@@ -78,6 +78,10 @@ Revision 12 narrows how much an outfielder’s turn before a throw differs from 
 
 Revision 13 adds checked swings and foul tips. A batter who has started may see late that the pitch is off the plate and answer `{ swing: "check" }`. How far the bat came around, `check.reach`, is luck, with less of it for a better contact hitter, and the umpire rules whether he went (`ruleOnCheck`). The plate umpire decides the plain ones and the umpire at first or third the close ones. If he held up, the pitch is called like any other. A ball that only brushes the bat and goes straight back is a foul tip: the `call` event says `swingingStrike` with `tip: true` when the catcher holds it, and the ball is live. If he drops it, it is a foul. Every foul now has a launch, in `playOver` or in `deflection`. Batters swing a little more to make up for those they hold back, and fielders make about 6% fewer mistakes, because runners on more bases had raised the number of errors over the majors.
 
+Revision 14 lets Rapier move every batted ball: air, hops, rolling and walls. See [`@blipit/physics`](../physics/README.md).
+
+Revision 15 lets Rapier work out the blow of bat on ball. A struck bat now also tips along its own length, so mishits leave with up to a sixth more sidespin. Speeds and angles stay within 0.2 m/s and half a degree of the formula it replaces, which is still there for ports without `strike`.
+
 ### Saving
 
 `saveGame(running)` gives plain data that can be written after every pitch, or in the middle of a play. The positions kept for the picture (`tracks`) are left out, because they are far bigger than the rest. Once the game is over, `snapshot` is `null` and the box score remains.
