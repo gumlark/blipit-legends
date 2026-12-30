@@ -1120,6 +1120,18 @@ const stillTurned = (track: ActorTrack, reach: ReachConstraint, t: number): numb
   const since = t - reach.t;
   if (!reach.opens || since <= 0) return 0;
   if (!onDive(track, reach.t)) return 0;
+  // Two in a row, as when the ball jumps out again: he turns back from the last one only.
+  const dive = segmentIndex(track.segments, reach.t);
+  const last = track.reaches.every(
+    ({ hand, target, opens, t: at }) =>
+      hand !== reach.hand ||
+      !target ||
+      !opens ||
+      at <= reach.t ||
+      at > t ||
+      segmentIndex(track.segments, at) !== dive,
+  );
+  if (!last) return 0;
   const { elbow, turn } = reach.opens;
   const lasts = Math.max(reach.ease, Math.max(Math.abs(elbow), Math.abs(turn)) / DIVE_TURNS_BACK);
   return smooth(clamp01(1 - since / easeToward(track, reach, t, lasts)));
@@ -1565,7 +1577,8 @@ export const sampleActor = (track: ActorTrack, t: number): ActorFrame => {
     t,
   );
   /** A tag that keeps the glove as it was at the catch, and how much of that it has already. */
-  let kept: { opens: Opening; share: number } | null = null;
+  let kept: { of: readonly (Opening | undefined)[]; share: number } | null = null;
+  const keptOf = (opens: Opening) => (kept?.of.includes(opens) ? kept.share : 0);
   for (const hand of ["glove", "throwing"] as const) {
     // From one point to the next in one go: pulled to both in turn, an arm ties itself in knots.
     let [pull, goal]: [number, Vec3] = [0, [0, 0, 0]];
@@ -1626,7 +1639,11 @@ export const sampleActor = (track: ActorTrack, t: number): ActorFrame => {
       }
       if (opens) {
         solved = openBy(solved, opens, weight, throws);
-        kept = { opens, share: weight };
+        // By what was blended for it: the blend itself is a new one.
+        kept = {
+          of: pulls.filter((one) => one.motion === motion).map((one) => one.opens),
+          share: weight,
+        };
       }
       pose = total ? blendPoses(pose, solved, share / (total + share)) : solved;
       total += share;
@@ -1637,12 +1654,12 @@ export const sampleActor = (track: ActorTrack, t: number): ActorFrame => {
     // A glove that its movement brings to the ball only has to open to it.
     if (!reach.opens) continue;
     if (reach.target) {
-      const more = stillTurned(track, reach, t) - (kept?.opens === reach.opens ? kept.share : 0);
+      const more = stillTurned(track, reach, t) - keptOf(reach.opens);
       if (more > 0) pose = openBy(pose, reach.opens, more, throws);
       continue;
     }
     const share = 1 - Math.abs(t - reach.t) / easeToward(track, reach, t);
-    const rest = smooth(clamp01(share)) - (kept?.opens === reach.opens ? kept.share : 0);
+    const rest = smooth(clamp01(share)) - keptOf(reach.opens);
     if (rest > 0) pose = openBy(pose, reach.opens, rest, throws);
   }
   for (const reach of track.reaches) {
