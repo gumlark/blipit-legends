@@ -27,13 +27,44 @@ const gameDiagnostics = {
   ],
 };
 
-export const { connect, startRecording, stopRecording } = createPostHogClient<Reporter>({
+/** The ID the recorder was last started under. */
+let recordingAs: string | undefined;
+
+/**
+ * Whether the recorder still goes by the reports' ID. Another window can change a player's ID while
+ * this one records: what the recorder holds then is under the old one. It is dropped, and the
+ * recorder starts again.
+ */
+const sameId = (report: Reporter): boolean => {
+  if (report.tabId === recordingAs) return true;
+  if (recordingAs !== undefined) {
+    recordingAs = undefined;
+    // Not from inside the SDK's own send.
+    queueMicrotask(() => {
+      core.stopRecording();
+      void startRecording(report);
+    });
+  }
+  return false;
+};
+
+const core = createPostHogClient<Reporter>({
   page: () => window.location.origin + openRoute(),
   diagnostics: window.blipitVisitConfig?.helpRoute ? undefined : gameDiagnostics,
   replay: {
     allowed: (report) =>
-      report.environment === "production" && report.answer === "yes" && !report.isTest,
+      report.environment === "production" &&
+      report.answer === "yes" &&
+      !report.isTest &&
+      sameId(report),
     maskAttribute,
     maskText,
   },
 });
+
+export const { connect, stopRecording } = core;
+
+export const startRecording = (report: Reporter): Promise<boolean> => {
+  recordingAs = report.tabId;
+  return core.startRecording(report);
+};
