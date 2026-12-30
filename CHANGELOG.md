@@ -2,6 +2,16 @@
 
 Every release of BlipIt Baseball Legends, newest first. Releases began in December 2026.
 
+## 3.14.2
+
+- In batting practice, a pitch that hits you says so, and your hitter knocks the ball away with the bat before stepping back in.
+- The first batting lesson waits until you have hit the ball, and tells you whether you swung too soon or too late, before it goes on to fly balls and grounders.
+- The question about recording your visit is simpler: OK or No thanks. Your earlier answer stays.
+- An Install button on the home screen puts BlipIt on your phone or computer like any other app.
+- A bench player who filled in for a starter gets his own position back when he returns to the bench.
+- A quick drag in the lineup now always moves the player, also on a slower device.
+- Going to the next player no longer leaves the previous one in the 3D picture.
+
 ## 3.14.1
 
 - Update now shows that it's working, and the new version no longer waits for a slow or stuck download in the old one.
