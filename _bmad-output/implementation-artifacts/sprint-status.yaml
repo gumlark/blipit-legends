@@ -12,7 +12,7 @@
 #   Its own pull request may then show as closed, so check the files on master.
 # Draft or ready changes often; GitHub has the latest state of each pull request.
 generated: "2026-05-11T18:47:41.946Z"
-last_updated: "2026-12-30T20:25:00.000Z"
+last_updated: "2026-12-30T20:40:00.000Z"
 project: blipit-legends
 project_key: BL
 tracking_system: github
@@ -720,6 +720,11 @@ development_status:
     status: in-progress
     priority: P1
     description: "Story 14.32: 102 of the 201 names are live with 3.12.0, by Walt only (PRs 775 and 831). 99 to go, then Jim. First names as a stand-in are an option"
+
+  14-33-ads-for-each-others-games:
+    status: backlog
+    priority: P3
+    description: "Story 14.33: Asked for by the owner on 2026-12-30. Later, once the hockey game is playable for everyone"
 
   epic-14-retrospective:
     status: optional

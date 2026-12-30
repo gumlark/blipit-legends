@@ -352,6 +352,7 @@ Why the stories in [epics.md](epics.md) are the way they are: what the owner ask
 
 ## Sound and announcers
 
+- **Ads for each other's games (14.33):** Asked on 2026-12-30. Walt and Jim advertise the studio's hockey game, and the other way around. Not before that game is really playable, so that nobody is sent to something unfinished.
 - **New takes (14.29, 14.31):** The owner listens on staging. Takes that pass the automatic checks may go into a release unheard, and faults are fixed in the next one. **Replaces** the rule that no unheard take is released.
 - **Size:** The voices may grow. The main set may now be 38 MB instead of 18 MB. The starter set stays at 5 MB and the extra takes at 36 MB. **Turned down:** Leaving out good lines to stay under 18 MB.
 - **New last names (19.32, 14.32):** The 201 names go into the game right away and are recorded in batches at the same time. **Replaces** the rule that each waits for its recording. **The owner's idea for names without one:** the announcer uses the first name. No first name is recorded today, so that needs 245 recordings of its own and stays an option until its sound and size are known.

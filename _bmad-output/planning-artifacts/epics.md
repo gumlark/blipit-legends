@@ -1012,6 +1012,15 @@ The owner on 2026-12-29: put the names into the game, record them, and can't the
 - **State:** 102 names in eight calls each by Walt are live with 3.12.0 since 2026-12-30 ([#775](https://github.com/gumlark/blipit-legends/pull/775), [#831](https://github.com/gumlark/blipit-legends/pull/831)). The other 99 are listed in `namesToRecord.ts`, and Jim's follow.
 - **Depends on:** Nothing unfinished.
 
+### Story 14.33: Ads for each other's games
+
+The owner on 2026-12-30: once the studio's hockey game is going, Walt and Jim could read an ad for it, and the other way around in the hockey game.
+
+- **What it does:** Between innings, Walt and Jim read a short ad for the studio's hockey game. That game plays one for this one. Where the screen allows, it links to the other game.
+- **Done when:** The owner has read the scripts before they are recorded. The ads share the breaks with the commercials (14.20) and promos (14.22) under the same rules, stay rare, and the link opens the other game without losing the one in progress.
+- **When:** Not before the hockey game is really playable for everyone.
+- **Depends on:** 14.20. **Owner:** Improve sound and announcers
+
 ## Epic 15: 3D that is fast, stable and tested
 
 3D starts quickly, never gets stuck and works on the devices people own.
