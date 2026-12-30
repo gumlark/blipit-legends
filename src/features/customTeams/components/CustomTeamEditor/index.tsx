@@ -32,10 +32,11 @@ import { PlayerIndex } from "./PlayerIndex";
 import { PlayerMenu } from "./PlayerMenu";
 import { openButtonId } from "./PlayerRow";
 import { PlayerScreen } from "./PlayerScreen";
+import { POINTS_ID } from "./PlayerStatFields";
 import { PictureActions, PictureButton, PictureMessage, Toast } from "./playerStyles";
 import { rolled } from "./randomLooks";
+import { rolledRatings } from "./randomRatings";
 import { RosterSections, sectionHeadingId } from "./RosterSections";
-import { Scroller } from "./Scroller";
 import { StepNav } from "./StepNav";
 import {
   ButtonRow,
@@ -70,6 +71,7 @@ import {
   Picture,
   RosterBar,
   RosterSwitch,
+  ScrollArea,
   Side,
   SrOnly,
   Workspace,
@@ -364,6 +366,14 @@ const CustomTeamEditor: React.FunctionComponent<Props> = ({
       picked: view.part,
     });
   };
+  const canRollRatings = view.tab === "ratings" && !isExistingPlayer && !isLocked;
+  const rollRatings = () => {
+    if (!open) return;
+    const { section, index, player } = open;
+    const { text, patch } = rolledRatings(player);
+    dispatch({ type: "UPDATE_PLAYER", section, index, player: patch, rolls: "ratings" });
+    setSaid(text);
+  };
   const changeMany = (next: Record<string, PlayerLook>, what: string) => {
     dispatch({ type: "SET_LOOKS", looks: next, what });
     setToast({ text: `Changed ${what}`, offers: "undo" });
@@ -591,7 +601,7 @@ const CustomTeamEditor: React.FunctionComponent<Props> = ({
         )}
         <Main>
           {layout === "name" && (
-            <Scroller>
+            <ScrollArea>
               {notesHere}
               <TeamInfoSection
                 state={state}
@@ -604,7 +614,7 @@ const CustomTeamEditor: React.FunctionComponent<Props> = ({
                 dispatch={dispatch}
               />
               {isNew && <WholeTeam state={state} takenNames={takenNames} dispatch={dispatch} />}
-            </Scroller>
+            </ScrollArea>
           )}
           {layout === "look" && (
             <LookPart
@@ -643,7 +653,7 @@ const CustomTeamEditor: React.FunctionComponent<Props> = ({
                   </GenerateBtn>
                 )}
               </RosterBar>
-              <Scroller>
+              <ScrollArea>
                 {notesHere}
                 {!isDesktop && !isLocked && (
                   <FillRoster state={state} savedNumbers={savedNumbers} dispatch={dispatch} />
@@ -660,7 +670,7 @@ const CustomTeamEditor: React.FunctionComponent<Props> = ({
                   onOpenPlayer={openPlayer}
                   onAddPlayer={addPlayer}
                 />
-              </Scroller>
+              </ScrollArea>
             </>
           )}
           {open && (
@@ -683,12 +693,31 @@ const CustomTeamEditor: React.FunctionComponent<Props> = ({
             >
               {notesHere}
               <PictureActions>
-                <PictureMessage role="status" data-testid="picture-message">
+                <PictureMessage
+                  id={POINTS_ID}
+                  role="status"
+                  $warns={view.tooManyPoints}
+                  data-testid="picture-message"
+                >
+                  {view.tooManyPoints && (
+                    <>
+                      <Icon name="warning" />{" "}
+                    </>
+                  )}
                   {view.message}
                 </PictureMessage>
                 {view.part && view.look && !isLocked && (
                   <PictureButton type="button" onClick={roll} data-testid="roll-look-button">
                     <Icon name="random" /> Random {view.part}
+                  </PictureButton>
+                )}
+                {canRollRatings && (
+                  <PictureButton
+                    type="button"
+                    onClick={rollRatings}
+                    data-testid="roll-ratings-button"
+                  >
+                    <Icon name="random" /> Random ratings
                   </PictureButton>
                 )}
                 {view.part && view.isLookChanged && (

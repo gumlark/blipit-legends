@@ -264,7 +264,7 @@ describe("the form of a new team", () => {
     openList("bench");
     click("custom-team-add-bench-player-button");
     openTab("ratings");
-    expect(screen.getByText(/= 180 \/ 180/)).toBeInTheDocument();
+    expect(screen.getByTestId("picture-message")).toHaveTextContent("180 of 180 points");
   });
 
   it("marks the first step while the name is missing, and leaves that out of the look", () => {

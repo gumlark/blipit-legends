@@ -18,7 +18,7 @@ test("hitters and pitchers show their own stats and what they add up to", async 
   await openWholeNewTeam(page);
   const hitter = await openPlayer(page);
   await page.getByTestId("player-tab-ratings").click();
-  await expect(hitter.getByText(/Total:/)).toBeVisible();
+  await expect(page.getByTestId("picture-message")).toHaveText(/^\d+ (of 180 )?points/);
   await expect(hitter.getByText("Contact", { exact: true })).toBeVisible();
   await expect(hitter.getByText("Velocity")).toBeHidden();
   const overflow = await page.evaluate(
@@ -29,7 +29,7 @@ test("hitters and pitchers show their own stats and what they add up to", async 
   await page.getByTestId("team-editor-back").click();
   const pitcher = await openPlayer(page, { section: "pitchers" });
   await page.getByTestId("player-tab-ratings").click();
-  await expect(pitcher.getByText(/Total:/)).toBeVisible();
+  await expect(page.getByTestId("picture-message")).toHaveText(/^\d+ of 160 points$/);
   await expect(pitcher.getByText("Velocity")).toBeVisible();
   await expect(pitcher.getByText("Contact", { exact: true })).toBeHidden();
 });
@@ -48,6 +48,7 @@ test("a named cap error opens the hitter and saving at the limit locks only main
     await page.getByTestId("custom-team-player-done").click();
     await page.getByTestId("custom-team-save-button").click();
   };
+  const points = page.getByTestId("picture-message");
   await name.fill("Dylan Baker");
   await ratings.click();
   await slider("Contact").fill("43");
@@ -55,9 +56,9 @@ test("a named cap error opens the hitter and saving at the limit locks only main
   await slider("Speed").fill("50");
   await slider("Fielding").fill("60");
   await slider("Stamina").fill("65");
-  await expect(hitter.getByText(/Total: .* = 173 \/ 180/)).toBeVisible();
+  await expect(points).toHaveText("173 of 180 points");
   await slider("Contact").fill("51");
-  await expect(hitter.getByText(/181 \/ 180 \(1 over cap\)/)).toBeVisible();
+  await expect(points).toHaveText("181 of 180 points, 1 too many");
   await submit();
 
   const problems = page.getByTestId("custom-team-editor-error-summary");
@@ -67,7 +68,7 @@ test("a named cap error opens the hitter and saving at the limit locks only main
   await expect(page.getByRole("heading", { name: "Dylan Baker" })).toBeVisible();
   await expect(ratings).toHaveAttribute("aria-selected", "true");
   await hitter.getByRole("button", { name: "Contact down" }).click();
-  await expect(hitter.getByText(/Total: .* = 180 \/ 180/)).toBeVisible();
+  await expect(points).toHaveText("180 of 180 points");
   await expect(problems).toBeHidden();
 
   await submit();
