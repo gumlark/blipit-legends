@@ -6,6 +6,8 @@ import { distanceToWall, WALL } from "../ballpark/layout";
 
 const LOWEST = 0.3;
 const HIGHEST = 38;
+/** Metres up that the point a camera turns about may be. */
+export const HIGHEST_TARGET = 12;
 /** Dugout rails and roofs reach in from the wall line, so low cameras keep farther off. */
 const LOW_MARGIN = 2.3;
 const HIGH_MARGIN = 0.8;
@@ -76,5 +78,5 @@ export const keepCameraInPark = (
 /** What the camera turns around: somewhere on or a little above the field. */
 export const keepTargetInPark = ([x, y, z]: Vec3): [number, number, number] => {
   const at = insideWall([x, z], 0);
-  return [at[0], Math.min(12, Math.max(0, y)), at[1]];
+  return [at[0], Math.min(HIGHEST_TARGET, Math.max(0, y)), at[1]];
 };

@@ -150,4 +150,16 @@ describe("FreeCamera", () => {
     expect(camera.position.y).toBeLessThan(home.y);
     free.dispose();
   });
+
+  it("does not swing round when zooming out ends at the backstop", () => {
+    const { canvas, camera, free } = setup();
+    canvas.getBoundingClientRect = () => ({ left: 0, top: 0, width: 100, height: 100 }) as DOMRect;
+    const before = camera.getWorldDirection(new Vector3()).clone();
+    for (let i = 0; i < 30; i++) {
+      canvas.dispatchEvent(new WheelEvent("wheel", { deltaY: 100, clientX: 50, clientY: 50 }));
+      free.update([]);
+    }
+    expect(camera.getWorldDirection(new Vector3()).angleTo(before)).toBeLessThan(0.15);
+    free.dispose();
+  });
 });

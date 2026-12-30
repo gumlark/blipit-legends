@@ -3,7 +3,7 @@ import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 
 import type { GroundPoint } from "../../field/geometry";
 import { distanceToWall } from "../ballpark/layout";
-import { keepCameraInPark, keepTargetInPark } from "./parkBounds";
+import { HIGHEST_TARGET, keepCameraInPark, keepTargetInPark } from "./parkBounds";
 
 /** Behind home plate, looking out over the infield. */
 const HOME_VIEW = { position: [-6, 6.5, 14.5], target: [0, 1, -16], fov: 45 } as const;
@@ -23,6 +23,7 @@ export class FreeCamera {
   private press: { t: number; x: number; y: number } | null = null;
   private lastTap: { t: number; x: number; y: number } | null = null;
   private readonly fingers = new Map<number, { x: number; y: number }>();
+  private people: readonly GroundPoint[] = [];
 
   constructor(
     private readonly camera: PerspectiveCamera,
@@ -58,6 +59,7 @@ export class FreeCamera {
   }
 
   update(people: readonly GroundPoint[]): void {
+    this.people = people;
     const { target } = this.controls;
     this.controls.update();
     this.pushAhead();
@@ -102,8 +104,17 @@ export class FreeCamera {
     const far = way.y < -0.01 ? this.camera.position.y / -way.y : Infinity;
     const metres = Math.min(far, Math.max(AHEAD, this.camera.position.distanceTo(target)), REACH);
     const move = way.multiplyScalar(metres * (1 - scale));
-    this.camera.position.add(move);
-    target.add(move);
+    // Both go by what the camera really moves: held at a wall, the view does not turn after it.
+    const from = this.camera.position.clone();
+    const { x, y, z } = from.clone().add(move);
+    this.camera.position.set(...keepCameraInPark([x, y, z], this.people));
+    const moved = this.camera.position.clone().sub(from);
+    // Nor past where the point that it turns about may be.
+    if (moved.y > 0 && target.y + moved.y > HIGHEST_TARGET) {
+      moved.multiplyScalar(Math.max(0, (HIGHEST_TARGET - target.y) / moved.y));
+      this.camera.position.copy(from).add(moved);
+    }
+    target.add(moved);
     // Turned about a point under the ground, the view would tip as that point is brought up.
     if (target.y < 0 && this.camera.position.y > 0)
       target.lerpVectors(
@@ -153,7 +164,8 @@ export class FreeCamera {
   private handleWheel = (event: WheelEvent): void => {
     event.preventDefault();
     // Lines are what some mice count in.
-    const turned = event.deltaY * (event.deltaMode === 1 ? 33 : 1);
+    // A trackpad's pinch comes as a wheel with Ctrl held, in much smaller numbers.
+    const turned = event.deltaY * (event.deltaMode === 1 ? 33 : 1) * (event.ctrlKey ? 10 : 1);
     const scale = Math.min(1.4, Math.max(0.7, Math.exp(turned * WHEEL)));
     this.zoom(this.ray(event.clientX, event.clientY), scale);
   };

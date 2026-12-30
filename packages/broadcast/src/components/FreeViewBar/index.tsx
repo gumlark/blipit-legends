@@ -12,7 +12,7 @@ const SEEN = "broadcastFreeViewHint";
 
 /** How to fly the camera, the first time only. */
 const useHint = (): string | null => {
-  const [hint] = React.useState(() => {
+  const [hint, setHint] = React.useState<string | null>(() => {
     try {
       if (localStorage.getItem(SEEN)) return null;
       localStorage.setItem(SEEN, "1");
@@ -23,6 +23,11 @@ const useHint = (): string | null => {
       ? "Pinch to get closer. Drag with two fingers to move. Double-tap a spot to go there."
       : "Scroll to get closer. Right-drag to move. Double-click a spot to go there.";
   });
+  React.useEffect(() => {
+    // Long enough to read, then out of the picture.
+    const later = window.setTimeout(() => setHint(null), 9000);
+    return () => window.clearTimeout(later);
+  }, []);
   return hint;
 };
 
