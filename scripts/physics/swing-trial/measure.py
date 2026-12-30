@@ -52,7 +52,7 @@ def measure(o):
                 mujoco.mj_contactForce(m, d, c, f)
                 push = con.frame.reshape(3, 3).T @ f[:3] * (1 if sides[0] == 0 else -1)
                 ground += push
-                if m.body(max(sides)).name in ("foot_l", "toe_l"):
+                if m.body(max(sides)).name in ("foot_l", "toes_l"):
                     foot += push[1]
         got["ground"].append(ground)
         got["foot"].append(foot)

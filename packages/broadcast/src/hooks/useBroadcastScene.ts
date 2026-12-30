@@ -1,6 +1,7 @@
 import * as React from "react";
 
 import type { TimeOfDay } from "@blipit/league";
+import { loadRealSwings } from "@blipit/scene3d/motion";
 import type { TeamLook } from "@blipit/scene3d/renderer/types";
 import { useGamePlace } from "@feat/gameplay/context/gamePlace";
 import type { State } from "@feat/gameplay/context/index";
@@ -46,7 +47,12 @@ export type SceneStatus =
 let arrived = false;
 const pictureCode = async () => {
   if (!arrived) await fetchCode({ picture: true });
-  const code = await import("../renderer/stadium");
+  // Full swings swung by forces (story 18.68) come with the picture. Without them, as when their
+  // file can't be fetched, the recorded swing is drawn.
+  const [code] = await Promise.all([
+    import("../renderer/stadium"),
+    loadRealSwings().catch(() => {}),
+  ]);
   arrived = true;
   return code;
 };

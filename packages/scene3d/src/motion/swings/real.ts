@@ -155,5 +155,8 @@ export const swungByForce = (
   const share = smooth(clamp(Math.min(seconds - from, to - seconds) / HANDOVER, 0, 1));
   const pose = onTheBall(learned(seconds, target), params, seconds);
   if (share >= 1) return pose;
-  return { ...between(today, pose, share), blades: pose.blades, rolls: pose.rolls };
+  // The shoulder blades, the spine and the rolled feet only the learned swing has: they hand over
+  // by the same share, or a shoulder and a toe would jump at the ends.
+  const rolls = pose.rolls && ([pose.rolls[0] * share, pose.rolls[1] * share] as const);
+  return { ...between(today, pose, share), blades: pose.blades, rolls, learned: share };
 };

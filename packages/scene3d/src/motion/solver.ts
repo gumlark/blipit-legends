@@ -51,13 +51,15 @@ export interface TorsoFrame {
 
 /** Forward kinematics from the pelvis to the chest. */
 export const solveTorso = (
-  pose: Pick<BodyPose, "pelvis" | "pelvisRot" | "chestRot" | "blades">,
+  pose: Pick<BodyPose, "pelvis" | "pelvisRot" | "chestRot" | "blades" | "learned">,
   rest: SkeletonRest,
 ): TorsoFrame => {
   const pelvis = fromYawPitchRoll(pose.pelvisRot);
   const bend = fromYawPitchRoll(pose.chestRot);
   // A learned swing bends the spine as its own body does.
-  const [low, mid] = pose.blades ? LEARNED_SPINE : SPINE_SHARE;
+  const learned = pose.blades ? (pose.learned ?? 1) : 0;
+  const share = (i: 0 | 1) => SPINE_SHARE[i] + (LEARNED_SPINE[i] - SPINE_SHARE[i]) * learned;
+  const [low, mid] = [share(0), share(1)];
   const s1 = multiply(pelvis, fraction(bend, low));
   const s2 = multiply(pelvis, fraction(bend, low + mid));
   const chest = multiply(pelvis, bend);
@@ -212,7 +214,8 @@ export const solvePose: SolvePose = (pose, rest) => {
     const left = side === "l";
     const wrist = left ? pose.handL : pose.handR;
     const blade = pose.blades?.[left ? 0 : 1];
-    const clavicle = blade ? multiply(torso.chest, blade) : solveClavicle(torso, rest, side, wrist);
+    const own = () => solveClavicle(torso, rest, side, wrist);
+    const clavicle = blade ? slerp(own(), multiply(torso.chest, blade), pose.learned ?? 1) : own();
     const shoulder = add(
       clavicleOrigin(torso, rest, side),
       rotate(clavicle, boneOffset(rest, `upperarm_${side}`)),

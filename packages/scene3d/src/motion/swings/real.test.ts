@@ -45,6 +45,26 @@ describe.each(["R", "L"] as const)("a swing by forces, %s", (side) => {
 });
 
 describe("the feet and body of a swing by forces", () => {
+  it("take over and give back without a jump", async () => {
+    await loadRealSwings();
+    const params: MotionParams = { side: "R", style: 0.5, target: [0, 0.55, 0.55], impact };
+    const { contact = 0 } = getMotionInfo("bat_swing", params).markers;
+    const joints = (t: number) => jointsOf(sampleMotion("bat_swing", contact + t, params));
+    // Where the learned swing starts, and where it ends.
+    for (const edge of [-0.32, -0.32 + 35 / 60]) {
+      const [before, after] = [joints(edge - 1e-4), joints(edge + 1e-4)];
+      for (const bone of [
+        "upperarm_l",
+        "upperarm_r",
+        "ball_l",
+        "ball_r",
+        "head",
+        "pelvis",
+      ] as const)
+        expect(Math.hypot(...before[bone].map((v, i) => v - after[bone][i]))).toBeLessThan(0.005);
+    }
+  });
+
   it("stay near the ground and move smoothly for either hand and any spot", async () => {
     await loadRealSwings();
     for (const side of ["R", "L"] as const)

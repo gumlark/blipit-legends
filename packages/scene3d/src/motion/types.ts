@@ -51,6 +51,8 @@ export interface BodyPose {
   batDir: Vec3 | null;
   /** Each shoulder blade's turn on the chest, where the pose says it itself (a learned swing). */
   blades?: readonly [left: Quat, right: Quat];
+  /** How far a swing by forces has taken over, for what only it has: 0 to 1, or 1 when not said. */
+  learned?: number;
   /** Each foot's roll onto its side, left and right, likewise. */
   rolls?: readonly [left: number, right: number];
 }
