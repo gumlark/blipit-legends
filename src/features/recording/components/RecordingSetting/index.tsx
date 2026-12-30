@@ -9,7 +9,9 @@ import { Choice, Note, Setting } from "./styles";
 /** Where players change their answer to RecordingQuestion. */
 const RecordingSetting: React.FunctionComponent = () => {
   const answer = React.useSyncExternalStore(onAnswer, currentAnswer);
-  if (!canAsk()) return null;
+  // Not only at first: a new address holds the question until the old one has answered.
+  const askable = React.useSyncExternalStore(onAnswer, canAsk);
+  if (!askable) return null;
   return (
     <Setting role="group" aria-label="Recording and counting" {...SHOWN_IN_RECORDINGS}>
       <Choice>
