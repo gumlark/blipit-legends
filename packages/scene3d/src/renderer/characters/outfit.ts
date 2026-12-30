@@ -142,7 +142,9 @@ export const createOutfit = (spec: CharacterSpec, identity: Identity): Outfit =>
   const trim = umpire ? 0xb9bcc0 : letterColor(cloth, primary, secondary);
   const piping = umpire || crew ? slacks : contrasting(slacks, primary, secondary);
   const sleeve = identity.sleeves === "both" && !umpire;
-  const gloves = spec.head === "helmet" && identity.battingGloves && !umpire;
+  // A hitter without his helmet keeps them on. A fielder without a cap has his other glove.
+  const hits = spec.head === "helmet" || (spec.head === "none" && spec.glove === "none");
+  const gloves = hits && identity.battingGloves && !umpire;
   const bare: Paint = { base: identity.skin, trim: identity.skin };
 
   const edged = !umpire && !crew && trimmingOf(spec.look!)[1] > 0;
