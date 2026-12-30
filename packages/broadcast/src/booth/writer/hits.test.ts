@@ -16,14 +16,25 @@ import { hitReaction } from "./hits";
 import { createCommentaryWriter } from "./index";
 import { FELL_BETWEEN, FIRST_TO_THIRD, HIT_REACTION, OUT_ON_HIT } from "./phrases/hits";
 
+const quiet = (e: PitchEvent) => !e.runs && !e.endsGame;
+const isFirstToThird = (e: PitchEvent) => quiet(e) && firstToThird(e) && !outOnHit(e);
+
 let hits: PitchEvent[];
 beforeAll(async () => {
   const games: PitchEvent[] = [];
-  // Runners thrown out on a hit are rare, and any change to the engine deals other games.
-  const outs = () => games.filter((e) => typeof outOnHit(e)?.from === "number").length;
-  for (let seed = 1; seed <= 40 || (outs() < 3 && seed <= 120); seed++) {
+  // Some plays are rare, so the games with a runner thrown out on a hit come first. Any change to
+  // the engine deals other games, and then it plays on until there are enough of each.
+  const seeds = new Set([9, 40, 43, ...Array.from({ length: 120 }, (_, i) => i + 1)]);
+  const enough = () =>
+    games.filter((e) => typeof outOnHit(e)?.from === "number").length > 2 &&
+    games.filter(isFirstToThird).length > 5 &&
+    games.filter((e) => quiet(e) && fellBetween(e)).length > 2;
+  let played = 0;
+  for (const seed of seeds) {
+    if (played >= 16 && enough()) break;
     for (const event of await playEngineGame(seed))
       if (event.kind === "pitch" && isHit(event)) games.push(event);
+    played++;
   }
   hits = games;
 }, 60_000);
@@ -46,11 +57,10 @@ const words = (event: PitchEvent, beat: "result" | "aftermath" = "result", avail
 };
 const anyOf = (text: string, bank: readonly string[]) =>
   bank.some((line) => text.includes(line.replace(/^(.*\{\w+\} |\{\w+\})/, "")));
-const quiet = (e: PitchEvent) => !e.runs && !e.endsGame;
 
 describe("a base hit with more to it", () => {
   it("tells of a runner who goes from first to third", () => {
-    const took = hits.filter((e) => quiet(e) && firstToThird(e) && !outOnHit(e));
+    const took = hits.filter(isFirstToThird);
     expect(took.length).toBeGreaterThan(5);
     for (const event of took) {
       const bank = throwToThird(event) ? FIRST_TO_THIRD.throw : FIRST_TO_THIRD.any;

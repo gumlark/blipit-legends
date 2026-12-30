@@ -30,7 +30,7 @@ const teamNames = (page: Page) =>
  * A game must never open as a dead "Unknown Team" screen: every way back into /game either
  * brings the game back or says that there is none.
  */
-test.describe("Stuck games", () => {
+test.describe("Stuck games", { tag: "@once-per-engine" }, () => {
   test.beforeEach(async ({ page }) => {
     await resetAppState(page);
   });

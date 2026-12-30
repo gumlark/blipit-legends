@@ -38,6 +38,9 @@ it("turns the pocket to the ball on every dive in a game, and never flips it ove
     game.playOut(() => game.events().forEach((event) => all.set(event.seq, event)));
     for (const event of all.values()) {
       if (event.kind !== "pitch" || event.outcome !== "in_play") continue;
+      // Drawing every play of ten games is slow, and only these can have a dive.
+      const steps = event.recorded?.steps ?? [];
+      if (!steps.some((step) => "effort" in step && step.effort === "dive")) continue;
       await takeTurn();
       const script = buildPlayScript(event, {
         stage: null,

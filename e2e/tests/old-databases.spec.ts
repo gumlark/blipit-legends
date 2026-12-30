@@ -74,31 +74,35 @@ for (const { name, title } of [
   { name: "2026-12-22d", title: "in the snapshot format" },
   { name: "2026-12-24-release", title: "from version 1.4.0" },
 ])
-  test(`games ${title} are listed, open where they stopped, and go on`, async ({ page }) => {
-    const { saves } = read<Shown>(`${name}.shown.json`);
-    await restoreDatabase(page, name);
-    await page.goto("/saves");
+  test(
+    `games ${title} are listed, open where they stopped, and go on`,
+    { tag: "@once-per-engine" },
+    async ({ page }) => {
+      const { saves } = read<Shown>(`${name}.shown.json`);
+      await restoreDatabase(page, name);
+      await page.goto("/saves");
 
-    const listed = page.getByTestId("saves-list-item");
-    await expect(listed).toHaveCount(saves.length, { timeout: 30_000 });
-    for (const save of saves)
-      await expect(listed.filter({ hasText: save.name }).first()).toBeVisible();
+      const listed = page.getByTestId("saves-list-item");
+      await expect(listed).toHaveCount(saves.length, { timeout: 30_000 });
+      for (const save of saves)
+        await expect(listed.filter({ hasText: save.name }).first()).toBeVisible();
 
-    const unfinished = saves.find((save) => /Inning \d+$/.test(save.name))!;
-    // Slow, so that the first look at the game comes before many more pitches.
-    await page.evaluate(() => localStorage.setItem("speed", "1200"));
-    await listed.filter({ hasText: unfinished.name }).getByTestId("load-save-button").click();
-    await expect(gameScore(page)).toBeVisible({ timeout: 30_000 });
-    await expect
-      .poll(async () => (await gameNow(page)).pitch, { timeout: 30_000 })
-      .toBeGreaterThan(0);
+      const unfinished = saves.find((save) => /Inning \d+$/.test(save.name))!;
+      // Slow, so that the first look at the game comes before many more pitches.
+      await page.evaluate(() => localStorage.setItem("speed", "1200"));
+      await listed.filter({ hasText: unfinished.name }).getByTestId("load-save-button").click();
+      await expect(gameScore(page)).toBeVisible({ timeout: 30_000 });
+      await expect
+        .poll(async () => (await gameNow(page)).pitch, { timeout: 30_000 })
+        .toBeGreaterThan(0);
 
-    const opened = await gameNow(page);
-    expect(opened.pitch).toBeGreaterThanOrEqual(unfinished.progressIdx - 2);
-    expect(opened.pitch).toBeLessThan(unfinished.progressIdx + 15);
-    expect(opened.score[0]).toBeGreaterThanOrEqual(unfinished.scoreSnapshot.away);
-    expect(opened.score[1]).toBeGreaterThanOrEqual(unfinished.scoreSnapshot.home);
-    await expect
-      .poll(async () => (await gameNow(page)).pitch, { timeout: 60_000 })
-      .toBeGreaterThan(opened.pitch + 2);
-  });
+      const opened = await gameNow(page);
+      expect(opened.pitch).toBeGreaterThanOrEqual(unfinished.progressIdx - 2);
+      expect(opened.pitch).toBeLessThan(unfinished.progressIdx + 15);
+      expect(opened.score[0]).toBeGreaterThanOrEqual(unfinished.scoreSnapshot.away);
+      expect(opened.score[1]).toBeGreaterThanOrEqual(unfinished.scoreSnapshot.home);
+      await expect
+        .poll(async () => (await gameNow(page)).pitch, { timeout: 60_000 })
+        .toBeGreaterThan(opened.pitch + 2);
+    },
+  );

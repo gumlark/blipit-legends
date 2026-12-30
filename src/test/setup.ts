@@ -40,3 +40,16 @@ vi.mock("@feat/teamLogos/hooks/useLogoArt", () => ({ useLogoArt: () => null }));
 configure({ asyncUtilTimeout: 10_000 });
 
 afterEach(takeTurn);
+
+// A file that ends while a page it opened is still loading asks the runner for modules whose answers
+// get lost once the next file starts, and that file then waits for them for minutes. The limit is
+// for a module that a test keeps from ever loading. Real timers, kept before a test fakes them.
+const wait = globalThis.setTimeout;
+afterAll(async () => {
+  await Promise.race([
+    vi.dynamicImportSettled(),
+    new Promise((resolve) => {
+      wait(resolve, 5_000);
+    }),
+  ]);
+});

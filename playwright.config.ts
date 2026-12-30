@@ -22,12 +22,12 @@ export default defineConfig({
   expect: { timeout: 20_000 },
   // In CI: each shard writes a blob report; the merge-reports job combines them
   // into a single HTML report (playwright-report-merged artifact, 14-day retention).
-  // "line" reporter prints each test result immediately as it finishes, so
+  // "list" prints each test with its seconds as it finishes, which shows what makes a run slow, and
   // failures surface during the run rather than only at the end.  This lets
   // you start fixing the first failing test while remaining shards are still
   // running, instead of waiting for the full shard to complete.
   reporter: isCI
-    ? [["github"], ["blob"], ["line"]]
+    ? [["github"], ["blob"], ["list"]]
     : [["line"], ["json", { outputFile: "playwright-report/report.json" }]],
   use: {
     baseURL: "http://localhost:5173",
@@ -93,6 +93,8 @@ export default defineConfig({
       },
     },
 
+    // Tests tagged @once-per-engine come out the same on every device: they set their own screen
+    // size, or check saved games. They run in "desktop" (Chrome) and "iphone-15" (Safari) only.
     // ── All other tests ────────────────────────────────────────────────────
     {
       name: "desktop",
@@ -119,7 +121,8 @@ export default defineConfig({
         "**/take-screenshots.spec.ts",
       ],
       // Tablet excludes desktop-, chromium-, iPhone-15-, and phone-only tests.
-      grepInvert: /@desktop-only|@chromium-only|@iphone-15-only|@mobile-only|@flaky/,
+      grepInvert:
+        /@desktop-only|@chromium-only|@iphone-15-only|@mobile-only|@once-per-engine|@flaky/,
       use: { ...devices["iPad (gen 7)"], viewport: { width: 820, height: 1180 } },
     },
     {
@@ -134,7 +137,7 @@ export default defineConfig({
         "**/take-screenshots.spec.ts",
       ],
       // Pro Max runs mobile tests, but not desktop/chromium/iPhone-15-specific ones.
-      grepInvert: /@desktop-only|@chromium-only|@iphone-15-only|@flaky/,
+      grepInvert: /@desktop-only|@chromium-only|@iphone-15-only|@once-per-engine|@flaky/,
       use: { ...devices["iPhone 15 Pro Max"] },
     },
     {
@@ -164,7 +167,7 @@ export default defineConfig({
         "**/take-screenshots.spec.ts",
       ],
       // Pixel runs mobile and chromium tests, but excludes desktop/iPhone-15-specific ones.
-      grepInvert: /@desktop-only|@iphone-15-only|@flaky/,
+      grepInvert: /@desktop-only|@iphone-15-only|@once-per-engine|@flaky/,
       use: { ...devices["Pixel 7"] },
     },
     {
@@ -179,7 +182,7 @@ export default defineConfig({
         "**/take-screenshots.spec.ts",
       ],
       // Pixel runs mobile and chromium tests, but excludes desktop/iPhone-15-specific ones.
-      grepInvert: /@desktop-only|@iphone-15-only|@flaky/,
+      grepInvert: /@desktop-only|@iphone-15-only|@once-per-engine|@flaky/,
       use: { ...devices["Pixel 5"] },
     },
   ],

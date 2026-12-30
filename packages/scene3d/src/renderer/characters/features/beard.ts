@@ -50,9 +50,12 @@ export function* growBeard(job: HairJob, color: Color): Growing<Grown | null> {
   // Fuller on the chin than up the cheeks, and never over the lips.
   const chinOf = ({ x, v }: Root) => (1 - smooth(0.05, 0.17, x)) * (1 - smooth(0.555, 0.6, v));
   const lipOf = ({ x, v }: Root) => smooth(0.585, 0.6, v) * (1 - smooth(0.06, 0.1, x));
+  // Short beside the ear, as sideburns are.
+  const besideEar = ({ x, v }: Root) => smooth(0.14, 0.17, x) * smooth(0.61, 0.7, v);
   const reach = (root: Root): Vector => {
     const chin = chinOf(root);
-    const out = depth * (0.35 + 0.65 * chin) * (1 - 0.6 * lipOf(root));
+    const out =
+      depth * (0.35 + 0.65 * chin) * (1 - 0.6 * lipOf(root)) * (1 - 0.75 * besideEar(root));
     const hang = long ? 0.05 * chin : beard === "full" ? 0.012 * chin : 0;
     return add([0, -hang, 0.25 * hang], root.n, out);
   };
@@ -87,6 +90,8 @@ export function* growBeard(job: HairJob, color: Color): Growing<Grown | null> {
     if (k % PAUSE === 0) yield;
     const { at, n, thick, shade, i } = root;
     const lip = lipOf(root);
+    // Thin and light where it goes over into the hair on the head.
+    const ear = besideEar(root);
     const tip = reach(root);
     const size = (0.4 + 0.6 * thick) * random.range(0.75, 1.2);
     const lies = full ? 0.012 : 0.0075;
@@ -106,8 +111,8 @@ export function* growBeard(job: HairJob, color: Color): Growing<Grown | null> {
       holds: long ? (t) => swung(root, t) : root.hold,
       normal: lit(unit(add(n, side, random.range(-0.35, 0.35)))),
       color: toneOf(color, random),
-      light: [0.45 * shade, 1.1 * shade],
-      wide: 0.0007 * wider,
+      light: [0.45 * shade * (1 + 0.5 * ear), 1.1 * shade * (1 + 0.5 * ear)],
+      wide: 0.0007 * wider * (1 - 0.2 * ear),
       follows: i,
     });
   }

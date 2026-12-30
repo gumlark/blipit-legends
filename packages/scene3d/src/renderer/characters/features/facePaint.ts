@@ -399,8 +399,14 @@ export const paintFace = (photo: Pixels, job: PaintJob): Pixels => {
         const strand = short ? strandAt(curls, u * 13, v * 13) : strandAt(straight, u * 7, v * 6);
         const share = short
           ? 0.55 * growth + 0.6 * growth * strand
-          : Math.max(0.8 * growth ** 3, smooth(0.65 - growth, 1.3 - growth, 0.1 + 0.9 * strand));
-        mix(beardColor, share * Math.min(1, growth * 3) * 0.93, 0.6 + 0.55 * strand);
+          : Math.max(growth ** 3, smooth(0.65 - growth, 1.3 - growth, 0.1 + 0.9 * strand));
+        // No skin shines through between grown hairs.
+        const most = short ? 0.93 : 0.985;
+        mix(
+          beardColor,
+          share * Math.min(1, growth * 3) * most,
+          0.6 + (short ? 0.55 : 0.3) * strand,
+        );
       }
       if (brow > 0) {
         // Every hair moves away from the middle of the brow, or toward it, and its skin stays.

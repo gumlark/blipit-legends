@@ -100,100 +100,114 @@ test.describe("Manager Mode", () => {
     ["the navigation menu", /^More pages and settings$/],
   ];
   for (const [name, opener] of COVERS) {
-    test(`a waiting decision is not skipped behind ${name} on a phone`, async ({ page }) => {
-      await page.setViewportSize({ width: 390, height: 844 });
+    test(
+      `a waiting decision is not skipped behind ${name} on a phone`,
+      { tag: "@once-per-engine" },
+      async ({ page }) => {
+        await page.setViewportSize({ width: 390, height: 844 });
+        await page.clock.install();
+        await importDecision(page, "3-0 count");
+        const panel = page.getByTestId("manager-decision-panel");
+        await expect(panel).toContainText("auto-skip", { timeout: 10_000 });
+
+        if (name === "Decision Tuning") await openClassicPanel(page);
+        await page.getByRole("button", { name: opener }).first().click();
+        await expect(panel).toContainText("timer paused");
+        const left = await secondsLeft(panel);
+        await page.clock.runFor(30_000);
+        expect(await secondsLeft(panel)).toBe(left);
+
+        await page.keyboard.press("Escape");
+        if (name === "Decision Tuning") {
+          await expect(page.getByTestId("manager-decision-tuning-panel")).toBeHidden();
+          const close = page.getByLabel("Close manager");
+          if (await close.isVisible()) await close.click();
+        }
+        await expect(panel).toBeVisible();
+        await expect(panel).toContainText("auto-skip");
+        expect(Number(await secondsLeft(panel))).toBeGreaterThanOrEqual(Number(left) - 1);
+      },
+    );
+  }
+
+  test(
+    "Decision Tuning never hides a running clock when the phone is turned",
+    { tag: "@once-per-engine" },
+    async ({ page }) => {
+      await page.setViewportSize({ width: 844, height: 390 });
       await page.clock.install();
       await importDecision(page, "3-0 count");
       const panel = page.getByTestId("manager-decision-panel");
       await expect(panel).toContainText("auto-skip", { timeout: 10_000 });
 
-      if (name === "Decision Tuning") await openClassicPanel(page);
-      await page.getByRole("button", { name: opener }).first().click();
+      const skip = panel.getByRole("button", { name: "Skip" });
+      await expect(skip).toBeInViewport({ ratio: 0.99 });
+      await skip.click({ trial: true });
+      // The shared phone dock has room for one sheet, even in short landscape.
+      await openClassicPanel(page);
+      await page.getByRole("button", { name: /Decision Tuning/ }).click();
       await expect(panel).toContainText("timer paused");
       const left = await secondsLeft(panel);
-      await page.clock.runFor(30_000);
+      await page.setViewportSize({ width: 390, height: 844 });
+      await expect(panel).toContainText("timer paused");
+      await page.clock.runFor(12_000);
       expect(await secondsLeft(panel)).toBe(left);
-
-      await page.keyboard.press("Escape");
-      if (name === "Decision Tuning") {
-        await expect(page.getByTestId("manager-decision-tuning-panel")).toBeHidden();
-        const close = page.getByLabel("Close manager");
-        if (await close.isVisible()) await close.click();
-      }
-      await expect(panel).toBeVisible();
+      await page.getByLabel("Close manager").click();
+      await expect(skip).toBeInViewport({ ratio: 0.99 });
+      await skip.click({ trial: true });
       await expect(panel).toContainText("auto-skip");
-      expect(Number(await secondsLeft(panel))).toBeGreaterThanOrEqual(Number(left) - 1);
-    });
-  }
-
-  test("Decision Tuning never hides a running clock when the phone is turned", async ({ page }) => {
-    await page.setViewportSize({ width: 844, height: 390 });
-    await page.clock.install();
-    await importDecision(page, "3-0 count");
-    const panel = page.getByTestId("manager-decision-panel");
-    await expect(panel).toContainText("auto-skip", { timeout: 10_000 });
-
-    const skip = panel.getByRole("button", { name: "Skip" });
-    await expect(skip).toBeInViewport({ ratio: 0.99 });
-    await skip.click({ trial: true });
-    // The shared phone dock has room for one sheet, even in short landscape.
-    await openClassicPanel(page);
-    await page.getByRole("button", { name: /Decision Tuning/ }).click();
-    await expect(panel).toContainText("timer paused");
-    const left = await secondsLeft(panel);
-    await page.setViewportSize({ width: 390, height: 844 });
-    await expect(panel).toContainText("timer paused");
-    await page.clock.runFor(12_000);
-    expect(await secondsLeft(panel)).toBe(left);
-    await page.getByLabel("Close manager").click();
-    await expect(skip).toBeInViewport({ ratio: 0.99 });
-    await skip.click({ trial: true });
-    await expect(panel).toContainText("auto-skip");
-  });
+    },
+  );
 
   for (const [width, height] of [
     [1280, 650],
     [1000, 700],
   ]) {
-    test(`a decision comes into view under an open panel at ${width}x${height}`, async ({
-      page,
-    }) => {
-      test.setTimeout(165_000);
-      await page.setViewportSize({ width, height });
-      await setFixturePacing(page, "fast");
-      await importDecision(page, "3-0 count");
-      const panel = page.getByTestId("manager-decision-panel");
-      await expect(panel).toBeVisible({ timeout: 10_000 });
-      await openClassicPanel(page);
-      await page.getByRole("button", { name: /Decision Tuning/ }).click();
-      await page.getByRole("button", { name: /Substitution/ }).click();
-      // A roster change deliberately holds play. Leave only Decision Tuning open.
-      await page.getByLabel("Close substitution panel").click();
-      await expect(page.getByTestId("substitution-panel")).toHaveCount(0);
-      await expect(page.getByTestId("manager-decision-tuning-panel")).toBeVisible();
-      await panel.getByRole("button", { name: "Skip" }).click();
-      await page.getByRole("main").evaluate((main) => {
-        main.scrollTo(0, 0);
-        window.scrollTo(0, 0);
-      });
-      // The game goes on by itself; the next question must be in plain sight.
-      await expect(panel).toBeVisible({ timeout: 120_000 });
-      await expect(panel).toBeInViewport({ ratio: 0.99 });
-      await expect(panel).toContainText("auto-skip");
-    });
+    test(
+      `a decision comes into view under an open panel at ${width}x${height}`,
+      { tag: "@once-per-engine" },
+      async ({ page }) => {
+        test.setTimeout(165_000);
+        await page.setViewportSize({ width, height });
+        await setFixturePacing(page, "fast");
+        await importDecision(page, "3-0 count");
+        const panel = page.getByTestId("manager-decision-panel");
+        await expect(panel).toBeVisible({ timeout: 10_000 });
+        await openClassicPanel(page);
+        await page.getByRole("button", { name: /Decision Tuning/ }).click();
+        await page.getByRole("button", { name: /Substitution/ }).click();
+        // A roster change deliberately holds play. Leave only Decision Tuning open.
+        await page.getByLabel("Close substitution panel").click();
+        await expect(page.getByTestId("substitution-panel")).toHaveCount(0);
+        await expect(page.getByTestId("manager-decision-tuning-panel")).toBeVisible();
+        await panel.getByRole("button", { name: "Skip" }).click();
+        await page.getByRole("main").evaluate((main) => {
+          main.scrollTo(0, 0);
+          window.scrollTo(0, 0);
+        });
+        // The game goes on by itself; the next question must be in plain sight.
+        await expect(panel).toBeVisible({ timeout: 120_000 });
+        await expect(panel).toBeInViewport({ ratio: 0.99 });
+        await expect(panel).toContainText("auto-skip");
+      },
+    );
   }
 
-  test("closing Decision Tuning after turning the phone resumes the game", async ({ page }) => {
-    await page.setViewportSize({ width: 390, height: 844 });
-    await startGameViaPlayBall(page, { seed: "turned" });
-    await openClassicPanel(page);
-    await page.getByRole("button", { name: /Decision Tuning/ }).click();
-    const pause = playbackButton(page);
-    await expect(pause).toHaveAttribute("aria-label", "Resume");
-    await page.setViewportSize({ width: 844, height: 390 });
-    await page.keyboard.press("Escape");
-    await expect(pause).toHaveAttribute("aria-label", "Pause");
-  });
+  test(
+    "closing Decision Tuning after turning the phone resumes the game",
+    { tag: "@once-per-engine" },
+    async ({ page }) => {
+      await page.setViewportSize({ width: 390, height: 844 });
+      await startGameViaPlayBall(page, { seed: "turned" });
+      await openClassicPanel(page);
+      await page.getByRole("button", { name: /Decision Tuning/ }).click();
+      const pause = playbackButton(page);
+      await expect(pause).toHaveAttribute("aria-label", "Resume");
+      await page.setViewportSize({ width: 844, height: 390 });
+      await page.keyboard.press("Escape");
+      await expect(pause).toHaveAttribute("aria-label", "Pause");
+    },
+  );
 
   test("the pinch hitter list can be read and stays inside its panel", async ({ page }) => {
     await loadFixture(
@@ -295,22 +309,26 @@ test.describe("Manager Mode", () => {
     });
   }
 
-  test("a substitution can be made on a small phone while a decision waits", async ({ page }) => {
-    await page.setViewportSize({ width: 360, height: 640 });
-    await page.clock.install();
-    await importDecision(page, "pinch hitter", TIRED_BATTER);
-    await expect(page.getByTestId("manager-decision-panel")).toBeVisible({ timeout: 10_000 });
-    // The clock runs on until it is told to stop, which takes a slow machine a while.
-    await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
-    await openClassicPanel(page);
-    await page.getByRole("button", { name: /Substitution/ }).click();
-    const controls = page.getByTestId("substitution-panel").locator("button, select");
-    await expect(controls.first()).toBeVisible();
-    for (const control of await controls.all()) {
-      if (await control.isDisabled()) continue;
-      await control.click({ trial: true, timeout: 3_000 });
-    }
-  });
+  test(
+    "a substitution can be made on a small phone while a decision waits",
+    { tag: "@once-per-engine" },
+    async ({ page }) => {
+      await page.setViewportSize({ width: 360, height: 640 });
+      await page.clock.install();
+      await importDecision(page, "pinch hitter", TIRED_BATTER);
+      await expect(page.getByTestId("manager-decision-panel")).toBeVisible({ timeout: 10_000 });
+      // The clock runs on until it is told to stop, which takes a slow machine a while.
+      await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
+      await openClassicPanel(page);
+      await page.getByRole("button", { name: /Substitution/ }).click();
+      const controls = page.getByTestId("substitution-panel").locator("button, select");
+      await expect(controls.first()).toBeVisible();
+      for (const control of await controls.all()) {
+        if (await control.isDisabled()) continue;
+        await control.click({ trial: true, timeout: 3_000 });
+      }
+    },
+  );
 
   test("a question waits as long as it takes with no limit", async ({ page }) => {
     await page.addInitScript(() => localStorage.setItem("decisionSeconds", "0"));

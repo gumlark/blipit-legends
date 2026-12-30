@@ -31,18 +31,19 @@ interface Aired {
 }
 let aired: Aired[] = [];
 
+// One step at a time, because the limit on a step also has to hold on GitHub's slowest machines.
 beforeAll(() => {
   aired = SEEDS.map((seed) => {
     // Every fourth game uses stock rosters, which have positions but no player names.
     const initial = seed % 4 === 0 ? makeMatchupState() : makeNamedMatchup(seed);
-    const game = playGame(seed, initial);
-    return {
-      initial,
-      game,
-      tv: narrate(game.events, initial),
-      radio: narrate(game.events, initial, { style: "radio" }),
-    };
+    return { initial, game: playGame(seed, initial), tv: [], radio: [] };
   });
+});
+beforeAll(() => {
+  for (const a of aired) a.tv = narrate(a.game.events, a.initial);
+});
+beforeAll(() => {
+  for (const a of aired) a.radio = narrate(a.game.events, a.initial, { style: "radio" });
 });
 
 const allBeats = () => aired.flatMap((a) => [...a.tv, ...a.radio]);

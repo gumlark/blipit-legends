@@ -474,32 +474,36 @@ for (const [name, viewport] of [
   ["a phone", { width: 393, height: 780 }],
   ["a desktop", { width: 1280, height: 800 }],
 ] as const)
-  test(`the notice of a new version doesn't cover Save on ${name}`, async ({ page }) => {
-    await page.setViewportSize(viewport);
-    await page.goto("/teams/new?_sw_update=1");
-    const notice = page.getByTestId("update-banner");
-    await expect(notice).toBeVisible();
-    const bar = page.getByTestId("custom-team-cancel-button");
-    await expect(bar).toBeInViewport({ ratio: 1 });
-    // boundingBox waits until the bar stops moving. The 3D picture and the notice
-    // keep shifting it, so the wait never ends even when the notice is already clear.
-    await expect
-      .poll(
-        () =>
-          page.evaluate(() => {
-            const button = document.querySelector("[data-testid='custom-team-cancel-button']");
-            const below = document.querySelector("[data-testid='update-banner']");
-            if (!(button instanceof HTMLElement) || !(below instanceof HTMLElement)) return -1;
-            const bar = button.getBoundingClientRect();
-            const notice = below.getBoundingClientRect();
-            return notice.top - (bar.top + bar.height);
-          }),
-        { timeout: 15_000 },
-      )
-      .toBeGreaterThanOrEqual(0);
-  });
+  test(
+    `the notice of a new version doesn't cover Save on ${name}`,
+    { tag: "@once-per-engine" },
+    async ({ page }) => {
+      await page.setViewportSize(viewport);
+      await page.goto("/teams/new?_sw_update=1");
+      const notice = page.getByTestId("update-banner");
+      await expect(notice).toBeVisible();
+      const bar = page.getByTestId("custom-team-cancel-button");
+      await expect(bar).toBeInViewport({ ratio: 1 });
+      // boundingBox waits until the bar stops moving. The 3D picture and the notice
+      // keep shifting it, so the wait never ends even when the notice is already clear.
+      await expect
+        .poll(
+          () =>
+            page.evaluate(() => {
+              const button = document.querySelector("[data-testid='custom-team-cancel-button']");
+              const below = document.querySelector("[data-testid='update-banner']");
+              if (!(button instanceof HTMLElement) || !(below instanceof HTMLElement)) return -1;
+              const bar = button.getBoundingClientRect();
+              const notice = below.getBoundingClientRect();
+              return notice.top - (bar.top + bar.height);
+            }),
+          { timeout: 15_000 },
+        )
+        .toBeGreaterThanOrEqual(0);
+    },
+  );
 
-test.describe("The team editor on a phone", () => {
+test.describe("The team editor on a phone", { tag: "@once-per-engine" }, () => {
   test.use({ viewport: { width: 393, height: 659 } });
 
   for (const [width, height] of [
@@ -551,7 +555,10 @@ test.describe("The team editor on a phone", () => {
   test("the list shows players as they really look, also where it hides the 3D picture", async ({
     page,
   }, testInfo) => {
-    test.skip(!["desktop", "pixel-7"].includes(testInfo.project.name), "One wide, one narrow.");
+    test.skip(
+      testInfo.project.name !== "desktop",
+      "Slow, and every device gets the same size here.",
+    );
     test.setTimeout(150_000);
     await openWholeNewTeam(page);
     await page.getByTestId("team-step-players").click();
