@@ -1,5 +1,7 @@
 """Sew one continuous folded hide through recessed, punched eyelets at the rim."""
 
+from itertools import pairwise
+
 import numpy as np
 
 
@@ -29,10 +31,10 @@ def thread(body):
         tip = np.mean([body.points[edge[j]] for j in (i, (i + 1) % len(edge))], axis=0)
         rows[side, i] = eye, a, tip, u, size
 
-    for side, i in rows:
+    for (side, i), row in rows.items():
         if side != "palm":
             continue
-        start, a, tip, u, size = rows[side, i]
+        start, a, tip, u, size = row
         end, b, base, _, _ = rows["back", i]
         out = tip - a
         out[2] = 0
@@ -56,5 +58,5 @@ def thread(body):
             ring = [body.vertex(0.5 * (body.points[a] + body.points[b])) for a, b in zip(chain[2], chain[3])]
             chain.insert(3, ring)
         chain.append(end)
-        for prev, nxt in zip(chain, chain[1:]):
+        for prev, nxt in pairwise(chain):
             body.bridge(prev, nxt, "lace", loop=True)

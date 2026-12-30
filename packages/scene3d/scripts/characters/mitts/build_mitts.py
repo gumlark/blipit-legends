@@ -26,7 +26,7 @@ HERE = Path(__file__).resolve().parent
 MODELS = HERE / "models"
 SOURCE = HERE.parents[2] / "src"
 sys.path.insert(0, str(HERE.parent))
-from glb import Writer  # noqa: E402
+from glb import Writer
 
 # equipment.Hand and rig.ts use this same rest frame and joint order.
 rest = json.loads((SOURCE / "motion/skeletonRest.json").read_text())

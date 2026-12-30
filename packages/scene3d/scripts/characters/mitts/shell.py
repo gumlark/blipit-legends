@@ -1,5 +1,7 @@
 """Sew the body, lining, wrist and web with shared boundary loops. No glued-on solids."""
 
+from itertools import pairwise
+
 import numpy as np
 import trimesh
 
@@ -87,7 +89,7 @@ class Shell:
                     self.parts.append(side)
         for i in range(N):
             k = (i + 1) % N
-            for j, h in zip(levels, levels[1:]):
+            for j, h in pairwise(levels):
                 if len(grid[j]) < N:
                     continue
                 if not outside and j >= self.limit(i):
@@ -144,7 +146,7 @@ class Shell:
                 b = [row[i] for j, row in inner.items() if low <= j <= high]
                 if len(b) == 2 and len(a) > 2:
                     self.patch([a[0], a[1], b[1], b[0]], "binding")
-                    for u, v in zip(a[1:], a[2:]):
+                    for u, v in pairwise(a[1:]):
                         self.faces.append((u, v, b[1]))
                         self.parts.append("binding")
                 else:
