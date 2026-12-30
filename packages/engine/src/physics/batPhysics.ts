@@ -1,6 +1,6 @@
 import type { BodyMeasurements, Weather } from "../contract";
 import type { BodyResponse } from "./bodyResponse";
-import type { Name, Part, Pose } from "./solid";
+import type { Name, Part, Pose, Thing } from "./solid";
 
 /** Metric, right handed. Positive x toward first, y up and z toward the catcher. */
 export interface Vector {
