@@ -14,6 +14,7 @@ import {
   resetAppState,
   saveTeam,
 } from "../utils/helpers";
+import { formTest as it } from "../utils/helpers.pages";
 
 const FIELD_POSITIONS = ["C", "1B", "2B", "3B", "SS", "LF", "CF", "RF", "DH"];
 
@@ -68,7 +69,7 @@ test.describe("The guide for a new team", () => {
     await expect(page.getByTestId("custom-team-list")).toContainText("Otters");
   });
 
-  test("makes the whole team at once, ready to save from the first step", async ({ page }) => {
+  it("makes the whole team at once, ready to save from the first step", async ({ page }) => {
     await openNewTeam(page);
     const whole = page.getByTestId("custom-team-regenerate-defaults-button");
     await expect(whole).toContainText("Make the whole team for me");
@@ -150,7 +151,7 @@ test.describe("A saved team's page", () => {
     await expect(saved.getByTestId("locked-contact")).toBeVisible();
   });
 
-  test("asks before changes are thrown away", async ({ page }) => {
+  it("asks before changes are thrown away", async ({ page }) => {
     await openWholeNewTeam(page, "Keep Asking");
     await saveTeam(page);
     await editTeam(page, "Keep Asking");
@@ -343,7 +344,7 @@ test.describe("A player's screen", () => {
     await expect(player.getByLabel("Nose width")).toHaveValue("0.5");
   });
 
-  test("offers every position, and readable words for how they bat and throw", async ({ page }) => {
+  it("offers every position, and readable words for how they bat and throw", async ({ page }) => {
     await openWholeNewTeam(page);
     const hitter = await openPlayer(page);
     const positions = hitter.getByTestId("custom-team-player-position-select").locator("option");
@@ -363,7 +364,7 @@ test.describe("A player's screen", () => {
     await expect(pitcher.getByLabel("Bats")).toHaveCount(0);
   });
 
-  test("offers to swap when a position is taken", async ({ page }) => {
+  it("offers to swap when a position is taken", async ({ page }) => {
     await openWholeNewTeam(page);
     const screen = await openPlayer(page);
     const position = screen.getByTestId("custom-team-player-position-select");
@@ -375,7 +376,7 @@ test.describe("A player's screen", () => {
     await saveTeam(page);
   });
 
-  test("previous and next go through the whole roster", async ({ page }) => {
+  it("previous and next go through the whole roster", async ({ page }) => {
     await openWholeNewTeam(page);
     await openPlayer(page);
     const name = page.getByTestId("custom-team-player-name-input");
