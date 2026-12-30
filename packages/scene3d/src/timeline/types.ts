@@ -92,6 +92,14 @@ export interface ReachConstraint {
   like?: "high_five" | "handshake";
 }
 
+/** A glove that sets off at `speed`, metres a second along each axis of the park, at `t`. */
+export interface Knock {
+  t: number;
+  speed: Vec3;
+  /** When the glove has to be somewhere else, for a tag or to give the ball away. */
+  until: number;
+}
+
 export interface ActorTrack {
   movement?: import("./stance").Movement;
   role: ActorRole;
@@ -116,6 +124,8 @@ export interface ActorTrack {
   standingPlant?: { bag: 1 | 2; at: number };
   /** Observed positions after the glove loses a sliding catch. */
   spills?: { t: number; at: Vec3 }[][];
+  /** Balls that hit the glove hard enough to be seen in the arm. */
+  knocks?: readonly Knock[];
   /** When a ball is in the throwing hand, whose fingers close on it. */
   ballInHand?: readonly (readonly [from: number, to: number, grip?: PitchGrip])[];
   /** When a ball is in the glove, which shuts around it. One that jumps out leaves it half shut. */
