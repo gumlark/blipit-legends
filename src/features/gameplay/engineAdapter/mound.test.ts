@@ -46,4 +46,19 @@ describe("a ground ball over the pitcher's mound", () => {
     expect(moundHeight(x, z)).toBeGreaterThan(0);
     expect(height).toBeCloseTo(moundHeight(x, z), 2);
   });
+
+  it("stays in the air when it is hit over the mound", () => {
+    let over = 0;
+    for (const speed of [32, 38, 45, 50])
+      for (const angle of [2, 3, 4, 6])
+        for (const spray of [-2.4, 0, 3]) {
+          const { lands, points } = path(hit(speed, angle, spray));
+          const down = points.find(([tick]) => tick === lands)!;
+          const before = points[points.indexOf(down) - 1]!;
+          // It falls the last bit at 6 m/s or less, and isn't down from one moment to the next.
+          expect(before[2] - down[2]).toBeLessThan(0.12 * (down[0] - before[0]) + 0.02);
+          if (-down[3] > 25) over++;
+        }
+    expect(over).toBeGreaterThan(15);
+  });
 });
