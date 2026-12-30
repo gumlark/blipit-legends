@@ -1,4 +1,4 @@
-import { markEraseFinished, markEraseStarted } from "./eraseMark";
+import { isEraseUnfinished, markEraseFinished, markEraseStarted } from "./eraseMark";
 import { exclusive, isProfileKey, PROFILE_KEY, releaseFailedGame } from "./progressProfile";
 import { CAPTURED_AT, REMIND_AFTER, SHORTCUT_COPY, VERIFIED_DESTINATION } from "./progressReminder";
 import { deleteRawDatabases } from "./rawIndexedDb";
@@ -43,11 +43,15 @@ function progressKeys(storage: Storage, tab: boolean) {
 /**
  * Only the confirmation on the failed-upgrade screen may call this. If it fails after it started
  * to delete, `isEraseUnfinished` stays true, on this device and after a reload, until it works.
+ *
+ * @param finishing To finish an erase that stopped halfway. If another tab has finished it since,
+ *   this deletes nothing: what is there now is new.
  */
-export async function eraseProgress(): Promise<boolean> {
+export async function eraseProgress(finishing = false): Promise<boolean> {
   if (!navigator.locks || typeof globalThis.indexedDB?.databases !== "function") return false;
   await releaseFailedGame();
   return exclusive(async () => {
+    if (finishing && !isEraseUnfinished()) return true;
     // Check both storage areas before deleting anything. Keep the directory, which
     // also contains earlier drafts, until the databases have actually gone.
     const settings = progressKeys(localStorage, false);

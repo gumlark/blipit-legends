@@ -215,6 +215,8 @@ async function initDb(
 /** Explicitly named, short-lived handles for the isolated recovery page. */
 export function openTransferDatabase(name: string): Promise<BallgameDb> {
   if (!validName(name)) throw new Error("Invalid progress name.");
+  // What is left is no whole copy, and finishing would erase a new one.
+  if (isEraseUnfinished()) throw eraseUnfinishedError();
   return initDb(getRxStorageDexie(), name, true);
 }
 let dbPromise: Promise<BallgameDb> | null = null;

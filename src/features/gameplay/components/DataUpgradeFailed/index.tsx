@@ -93,7 +93,7 @@ const DataUpgradeFailed: React.FunctionComponent<Props> = ({ error, onUpdate }) 
   const handleErase = async () => {
     setBusy(true);
     try {
-      if (!(await eraseProgress())) {
+      if (!(await eraseProgress(eraseBegan))) {
         setNotice("erase-unavailable");
         setBusy(false);
         handleKeep();
@@ -103,6 +103,11 @@ const DataUpgradeFailed: React.FunctionComponent<Props> = ({ error, onUpdate }) 
       window.location.assign("/");
     } catch (err: unknown) {
       const began = isEraseUnfinished();
+      if (eraseBegan && !began) {
+        // Another tab has finished it. This page knows nothing about what is there now.
+        window.location.assign("/");
+        return;
+      }
       setEraseBegan(began);
       if (err instanceof ProgressInUse) setNotice("in-use");
       else {

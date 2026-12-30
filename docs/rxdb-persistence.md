@@ -73,7 +73,8 @@ Browsers without Web Locks or database enumeration cannot verify a complete eras
 Erasure can fail partway through, and a blocked deletion can finish later. One database that can't be deleted doesn't keep the others, but the catalogs stay until every collection has gone. `eraseMark.ts` notes in local storage that erasing has begun, just before the first deletion, and takes the note back as the very last step. While it is there, on every page load:
 
 - `getDb` refuses to open what is left, even when that would work, and `DataUpgradeFailed` shows **Some data may remain** and **Try erasing again**, never "Your data is safe".
-- The recovery page selects no other profile, because finishing would erase that one too.
+- The recovery page makes no copy, because it would be incomplete, and selects no other profile, because finishing would erase that one too.
+- A tab that still offers **Try erasing again** after another tab has finished deletes nothing and goes home.
 
 The mark belongs to the device and is never part of a backup.
 

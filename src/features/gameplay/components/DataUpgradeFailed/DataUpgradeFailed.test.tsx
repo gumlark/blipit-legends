@@ -196,6 +196,31 @@ describe("DataUpgradeFailed", () => {
     expect(localStorage).toHaveLength(0);
   });
 
+  it("deletes nothing new when another tab has finished erasing meanwhile", async () => {
+    vi.mocked(deleteRawDatabases).mockRejectedValueOnce(new Error("blocked"));
+    fireEvent.click(screen.getByTestId("erase-data"));
+    fireEvent.click(screen.getByTestId("confirm-erase-data"));
+    await screen.findByText(/Not everything could be erased/);
+    localStorage.clear();
+    localStorage.setItem("teamDraft:new", "made since");
+
+    // First while the other tab is still open, then after it has closed.
+    request.mockImplementationOnce(async (_name, _options, run) => run(null));
+    for (const times of [1, 2]) {
+      fireEvent.click(screen.getByTestId("erase-data"));
+      fireEvent.click(screen.getByTestId("confirm-erase-data"));
+      await vi.waitFor(() => expect(assign).toHaveBeenCalledTimes(times));
+      expect(assign).toHaveBeenLastCalledWith("/");
+      expect(screen.queryByText(/is safe|Nothing was deleted/)).toBeNull();
+      cleanup();
+      localStorage.setItem("ballgame:eraseUnfinished", "1");
+      render(<DataUpgradeFailed error={{ code: "DM4" }} onUpdate={onUpdate} />);
+      localStorage.removeItem("ballgame:eraseUnfinished");
+    }
+    expect(deleteRawDatabases).toHaveBeenCalledTimes(1);
+    expect(localStorage.getItem("teamDraft:new")).toBe("made since");
+  });
+
   it("deletes nothing when it can't note that it has started", async () => {
     vi.spyOn(localStorage, "setItem").mockImplementation(() => {
       throw new DOMException("full", "QuotaExceededError");

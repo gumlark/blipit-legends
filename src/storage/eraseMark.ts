@@ -18,10 +18,14 @@ export const isEraseUnfinished = (): boolean => {
   }
 };
 
+/** Its message is shown on the page for backups. */
 export const eraseUnfinishedError = (): Error =>
-  Object.assign(new Error("Erasing the data on this device was started but not finished."), {
-    code: ERASE_UNFINISHED_CODE,
-  });
+  Object.assign(
+    new Error("Erasing your data isn't finished. Open the game and finish that first."),
+    {
+      code: ERASE_UNFINISHED_CODE,
+    },
+  );
 
 /**
  * Throws, with nothing deleted, when the mark can't be stored. When there is no room left for it,

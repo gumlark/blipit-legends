@@ -1,4 +1,4 @@
-import { isEraseUnfinished } from "./eraseMark";
+import { eraseUnfinishedError, isEraseUnfinished } from "./eraseMark";
 
 // This file must stay independent of the game. Both entry points use it before opening RxDB.
 export const PROFILE_LOCK = "blipit-legends-progress";
@@ -135,8 +135,7 @@ export function undoInterruptedSwitch() {
 
 export function selectProfile(next: Profile, prefs: Preferences) {
   // Finishing it would erase the newly selected games too.
-  if (isEraseUnfinished())
-    throw new Error("Erasing your data isn't finished. Open the game and finish that first.");
+  if (isEraseUnfinished()) throw eraseUnfinishedError();
   const before = directory();
   if (!validName(next.name) || next.name === before.active.name || before.rollback)
     throw new Error("Reload this page before switching.");
