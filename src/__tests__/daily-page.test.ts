@@ -141,6 +141,7 @@ describe("the pull requests on the daily page", () => {
     const again = { ...job("lint", "completed", "success"), id: 2 };
     expect(say(good, again, job("lint", "completed", "failure"))).toBe("checks green");
     expect(say(good, job("lint", "in_progress"))).toBe("checks running");
+    expect(say(good, job("tests before lint", "in_progress"))).toBe("checks running");
     expect(say(good, job("lint", "completed", "skipped"))).toBe("not all checks have run");
     expect(say()).toBe("no checks yet");
   });

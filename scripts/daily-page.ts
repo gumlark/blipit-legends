@@ -217,7 +217,8 @@ export const checksIn = (required: string[], checks: Check[]): string => {
   const red = known.filter(({ conclusion }) => ["failure", "timed_out"].includes(conclusion ?? ""));
   if (red.length > 0) return `checks red: ${red.map(({ name }) => name).join(", ")}`;
   if (known.length === 0) return "no checks yet";
-  if (known.some(({ status }) => status !== "completed")) return "checks running";
+  // A check shows up only when it starts, so one that waits for another counts as running too.
+  if (checks.some(({ status }) => status !== "completed")) return "checks running";
   return newest.every((one) => one?.conclusion === "success")
     ? "checks green"
     : "not all checks have run";
