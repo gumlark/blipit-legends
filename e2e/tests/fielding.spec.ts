@@ -9,6 +9,7 @@ import {
   showEveryPitch,
   startGameViaPlayBall,
 } from "../utils/helpers";
+import { formTest } from "../utils/helpers.pages";
 
 const SPEED_INSTANT = "0";
 
@@ -40,7 +41,7 @@ test.describe("Hits and fielding", () => {
     ).toEqual([]);
   });
 
-  test("a player's fielding can be set in the team editor and sticks", async ({ page }) => {
+  formTest("a player's fielding can be set in the team editor and sticks", async ({ page }) => {
     await resetAppState(page);
     await importTeamsFixture(page, "fixture-teams.json", { minTeams: 1 });
     await page.goto("/teams");
