@@ -177,7 +177,7 @@ describe("the daily page", () => {
     open: [{ pull: evil, checks: "checks green" }],
     merged: [],
     releases: [],
-    storiesAt: "epics.md",
+    storiesAt: "What each story is: epics.md",
     now: new Date("2026-12-30T12:17:00Z"),
   });
 
