@@ -154,7 +154,7 @@ One dot of the park's shadow map is often half as wide as a ball, and keeps a ce
 
 - On the ground its shadow is an exact oval (`scene/contactShadows.ts`), for a ball that lies there, rolls, flies or is held.
 - `renderer/ballShade.ts` draws a small, fine shadow map round the ball, 56 cm wide, with only the players in it who are within 75 cm of it. The ball and every player's material read it, so the rim of a glove or a finger throws a real shadow. It is not drawn while nobody is close, or while the ball is a speck. What the ball itself hides from leather, skin and cloth is worked out exactly. It keeps one ball for the whole page: the held one in the picture, or the nearest.
-- `timeline/ballHold.ts` says which way the glove is open and how far it is shut. `scene/baseball.ts` lets the sky's light in only from there, and gives back the sun in the color of the player's glove or skin.
+- `timeline/ballHold.ts` says which way the glove is open and how far it is shut. `scene/baseball.ts` lets the sky's light in only from there, and gives back the sun in the color of the player's glove or skin. Between bare fingers hardly any light is lost, and what the ball keeps is lifted a little (`rim.z`): its white is kept low for the sun, and would be gray in the shade.
 - `timeline/ballSoil.ts` works out how dirty it is from the hops and rolls on dirt that are behind it at that moment. It never shines by itself up close on the ground or in a hand.
 
 A ball has its real size, near and far, in the air and on the ground (`scene/BallView.ts`). Three things are larger, each with its own test in `scene/baseball.test.ts`:
