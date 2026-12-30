@@ -198,7 +198,7 @@ test.describe("A player's screen", () => {
     await expectNoSidewaysScroll(page);
   });
 
-  test("the help on ratings opens on top, and going back closes only that", async ({ page }) => {
+  it("the help on ratings opens on top, and going back closes only that", async ({ page }) => {
     await openWholeNewTeam(page, "Still Here");
     await openPlayer(page);
     await page.getByTestId("player-tab-ratings").click();
