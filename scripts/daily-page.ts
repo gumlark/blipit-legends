@@ -102,16 +102,21 @@ export interface Pull {
 export const inBatches = (pulls: Pull[]): { pull: Pull; depth: number }[] => {
   // A fork's branch can have the name of one of ours, such as master.
   const isOurs = ({ head, base }: Pull) => head.repo?.full_name === base.repo.full_name;
-  const into = (one: Pull, above: Pull) => isOurs(above) && one.base.ref === above.head.ref;
+  // Nothing is above master, also when master itself is being brought into another branch.
+  const into = (one: Pull, above: Pull) =>
+    one.base.ref !== "master" && isOurs(above) && one.base.ref === above.head.ref;
   const under = (pull: Pull, depth: number): { pull: Pull; depth: number }[] => [
     { pull, depth },
     ...pulls.filter((one) => into(one, pull)).flatMap((one) => under(one, depth + 1)),
   ];
   const rank = ({ base }: Pull) => ["next", "master"].indexOf(base.ref);
-  return pulls
+  const listed = pulls
     .filter((one) => !pulls.some((above) => into(one, above)))
     .sort((a, b) => rank(b) - rank(a) || a.number - b.number)
     .flatMap((pull) => under(pull, 0));
+  // Two that go into each other's branch have no first one.
+  const left = pulls.filter((one) => !listed.some(({ pull }) => pull === one));
+  return [...listed, ...left.map((pull) => ({ pull, depth: 0 }))];
 };
 
 export interface Row {

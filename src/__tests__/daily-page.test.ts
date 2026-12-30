@@ -120,6 +120,17 @@ describe("the pull requests on the daily page", () => {
     ]);
   });
 
+  it("leaves none out when two go into each other's branch", () => {
+    const crossed = [pull(1, "next", "master"), pull(2, "master", "next"), pull(3, "a", "next")];
+    expect(inBatches(crossed).map(({ pull: { number }, depth }) => [number, depth])).toEqual([
+      [1, 0],
+      [2, 1],
+      [3, 1],
+    ]);
+    const others = inBatches([pull(4, "a", "b"), pull(5, "b", "a")]);
+    expect(others.map(({ pull: { number } }) => number)).toEqual([4, 5]);
+  });
+
   it("isn't fooled by a fork whose branch is called master", () => {
     const fork = pull(9, "master", "master");
     fork.head.repo = { full_name: "someone/r" };
