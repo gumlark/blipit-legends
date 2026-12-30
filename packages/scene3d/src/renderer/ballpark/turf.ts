@@ -3,7 +3,6 @@ import {
   BufferGeometry,
   Color,
   DoubleSide,
-  InstancedBufferAttribute,
   InstancedBufferGeometry,
   type IUniform,
   Mesh,
@@ -17,6 +16,7 @@ import {
 import { BALL_AROUND, BALL_LIGHT, nearBall } from "../ballShade";
 import type { QualityLevel } from "../types";
 import { TURF_FLOOR } from "./groundShader";
+import { rowsInView } from "./turfView";
 import { pick } from "./variety";
 
 /** How the lawn is kept: metres high and wide, how far blades lean, and how many there are. */
@@ -27,26 +27,27 @@ export interface TurfLook {
   /** To a tuft, and tufts to each level. */
   blades: number;
   tufts: number;
-  /** Whether blades close by bend. It takes three times the triangles. */
+  /** Whether the finest blades bend. It takes three times the triangles. */
   bends: boolean;
 }
 
 /** The lawn for each picture setting: fewer and wider blades where the picture has to be cheap. */
 export const LAWNS: Record<QualityLevel, TurfLook> = {
-  low: { high: 0.024, wide: 0.0066, lean: 1.5, blades: 8, tufts: 5500, bends: false },
+  low: { high: 0.024, wide: 0.0072, lean: 1.5, blades: 8, tufts: 4500, bends: false },
   medium: { high: 0.028, wide: 0.0046, lean: 1.5, blades: 10, tufts: 7000, bends: true },
   high: { high: 0.028, wide: 0.0036, lean: 1.5, blades: 11, tufts: 12000, bends: true },
   ultra: { high: 0.028, wide: 0.0034, lean: 1.5, blades: 13, tufts: 16000, bends: true },
 };
 
-/** Metres from side to side of the finest level. Each next one is twice as large, of wider blades. */
-const TILE = 3;
-const LEVELS = 3;
+/** How many sizes of blades there are, each for ground that looks half as large as the one before. */
+export const LEVELS = 4;
+/** Metres to a side of a square of the finest level that all of its tufts would fill. */
+const FINEST = 3;
 /** How much wider and shorter the blades of each next level are. */
 const WIDER = 1.6;
-const SHORTER = 0.8;
-/** Metres from the camera up to which the finest level is used, however long the lens is. */
-export const REACH = 3;
+const SHORTER = 0.9;
+/** How many more tufts the coarser levels have for their size, so that they look as thick. */
+const THICKER = 2.6;
 /** Metres to a dot of the picture up to which the finest level is used. */
 export const DOT = 0.0011;
 /** Metres that the blades of a tuft lie apart: farther than tufts do, or there would be clumps. */
@@ -88,12 +89,14 @@ const tuftGeometry = (blades: number, bends: boolean): BufferGeometry => {
 const DECLARATIONS = /* glsl */ `
 attribute vec2 along;
 attribute vec4 foot;
-attribute vec4 seat;
 uniform vec4 heldBall;
 uniform float ballRests;
-// Middle of the level's tile, its size and how much wider its blades are; and those of the finer one.
-uniform vec4 turfTile;
-uniform vec4 turfFiner;
+// The rows of cells in the picture; see TurfRows. First row, step, cells to a row, and which way they run.
+uniform ivec4 turfRows;
+// Where the first row begins, metres sideways for each metre on, metres to a cell, and how many between are left.
+uniform vec4 turfCells;
+// Metres to a dot up to which the level is for, as a share of the finest level's, and the finer one's.
+uniform vec2 turfFor;
 // Metres to a dot for each metre from the camera.
 uniform float turfDot;
 // How much wider and shorter this level's blades are.
@@ -103,21 +106,39 @@ uniform vec3 turfLook;
 varying vec3 vTurf;
 varying vec2 vBlade;
 ${TURF_FLOOR}
-/** How much of the lawn a level covers at a place: near enough to the camera, and on its tile. */
-float turfCover(vec2 p, vec4 tile, float dots) {
-  vec2 off = abs(p - tile.xy) / tile.z;
-  return (1.0 - smoothstep(0.36, 0.49, max(off.x, off.y))) * (1.0 - smoothstep(0.6, 1.0, dots / tile.w));
+/** How much of the lawn a level covers where one dot is this large. */
+float turfCover(float dots, float upTo) { return 1.0 - smoothstep(0.6, 1.0, dots / upTo); }
+/** Every cell of the park has its own tuft. */
+vec4 turfDice(ivec2 at) {
+  uvec4 h = uvec4(at.x, at.y, turfFor.x, 7) * uvec4(0x9e3779b1u, 0x85ebca6bu, 0xc2b2ae35u, 0x27d4eb2fu);
+  uint k = h.x ^ (h.y >> 3) ^ h.y ^ h.z ^ h.w;
+  vec4 dice;
+  for (int i = 0; i < 4; i++) {
+    k = (k ^ (k >> 15)) * 0x2c1b3c6du;
+    k = (k ^ (k >> 12)) * 0x297a2d39u;
+    k ^= k >> 15;
+    dice[i] = float(k >> 8) / 16777216.0;
+  }
+  return dice;
 }
 `;
 
 const PLACE = /* glsl */ `
-vec2 p = turfTile.xy + (fract(seat.xy - turfTile.xy / turfTile.z) - 0.5) * turfTile.z + foot.xy * turfTile.w;
+int nth = gl_InstanceID / turfRows.z;
+int row = turfRows.x + nth * turfRows.y;
+float on = float(nth * turfRows.y) * turfCells.z;
+int col = int(floor((turfCells.x + turfCells.y * on) / turfCells.z)) + gl_InstanceID % turfRows.z;
+ivec2 cell = turfRows.w == 1 ? ivec2(col, row) : ivec2(row, col);
+vec4 seat = turfDice(cell);
+vec2 p = (vec2(cell) + seat.xy) * turfCells.z + foot.xy * turfFor.x;
 vec3 toEye = cameraPosition - vec3(p.x, 0.0, p.y);
-float dots = length(toEye) * max(turfDot / ${DOT.toFixed(5)}, ${(1 / REACH).toFixed(5)});
+float dots = length(toEye) * turfDot / ${DOT.toFixed(5)};
 float dice = fract(seat.w * 7.31 + foot.w * 3.17);
 // Blade by blade, a level gives way to the next, and the last one to the painted ground.
-float here = smoothstep(dice * 0.7, dice * 0.7 + 0.3, turfCover(p, turfTile, dots));
-if (turfFiner.z > 0.0) here *= smoothstep(dice * 0.7, dice * 0.7 + 0.3, 1.0 - turfCover(p, turfFiner, dots));
+float here = smoothstep(dice * 0.7, dice * 0.7 + 0.3, turfCover(dots, turfFor.x));
+if (turfFor.y > 0.0) here *= smoothstep(dice * 0.7, dice * 0.7 + 0.3, 1.0 - turfCover(dots, turfFor.y));
+// Rows go one after the other when a view runs too far across the lawn for all of them.
+if (((row / turfRows.y) & 1) == 1) here *= smoothstep(0.0, 0.3, turfCells.w * 1.3 - fract(dice * 5.0));
 vec3 transformed = vec3(p.x, -1.0, p.y);
 vBlade = vec2(along.x, dice);
 vTurf = vec3(0.0);
@@ -127,6 +148,8 @@ here *= smoothstep(-0.02, 0.05, edge - (dice - 0.4) * 0.10);
 if (here > 0.0) {
   float tall = textureLod(detailMap, p * 0.42, 0.0).g;
   float high = turfLook.x * (0.6 + 0.55 * foot.w) * (0.8 + 0.4 * tall) * turfSize.y * here;
+  // Farther off, tufts of their own height are what is left of the relief.
+  high *= 1.0 + (seat.w - 0.5) * 0.8 * (1.0 - 1.0 / turfSize.x);
   float wide = turfLook.y * turfSize.x * (0.7 + 0.6 * dice);
   if (heldBall.w > 0.0) {
     // What a ball has pushed aside stands up round it.
@@ -155,6 +178,8 @@ if (here > 0.0) {
   }
   // Paint is taken from what is right below, or lines and logos would grow whiskers.
   vTurf = turfColor(transformed.xz, toEye);
+  // Tufts stand a little apart from each other, which is what is left to see from a seat.
+  vTurf *= 1.0 + (seat.w - 0.5) * 0.5 * (1.0 - 1.0 / turfSize.x);
 }
 `;
 
@@ -167,36 +192,37 @@ export interface Turf {
   dispose(): void;
 }
 
-/** Blades of grass that stand up from the ground near the camera, wherever groundColor paints grass. */
+/** Blades of grass that stand up from the ground wherever it looks large, on what groundColor paints as grass. */
 export const createTurf = (uniforms: Record<string, IUniform>, look: TurfLook): Turf => {
   const [bent, straight] = [look.bends, false].map((bends) => tuftGeometry(look.blades, bends)) as [
     BufferGeometry,
     BufferGeometry,
   ];
-  // Wider blades lie farther apart, so the coarser levels need more of them to look as thick.
-  const most = Math.round(look.tufts * 1.6);
-  const counts = [look.tufts, most, most, most];
-  const seats = Float32Array.from({ length: most * 4 }, (_, i) => pick(SEED + 1, i >> 2, i & 3));
-  const seat = new InstancedBufferAttribute(seats, 4);
+  const most = Math.round(look.tufts * THICKER);
+  const counts = Array.from({ length: LEVELS }, (_, i) => (i ? most : look.tufts));
   const dot = { value: 0 };
   const size = new Vector2();
-  const ahead = new Vector3();
-  const tiles = Array.from({ length: LEVELS + 1 }, (_, i) => ({
-    value: i ? new Vector4(0, 0, TILE * 2 ** (i - 1), 2 ** (i - 1)) : new Vector4(),
+  const levels = counts.map((most, i) => ({
+    most,
+    upTo: 2 ** i,
+    // Cells hold one tuft each, and those of the coarser levels are larger.
+    cell: ((i ? FINEST / Math.sqrt(THICKER) : FINEST) * 2 ** i) / Math.sqrt(look.tufts),
+    rows: { value: new Vector4(0, 1, 1, 1) },
+    cells: { value: new Vector4(0, 0, 1, 1) },
   }));
-  const meshes = tiles.slice(1).map((tile, level) => {
+  const meshes = levels.map(({ rows, cells, upTo }, level) => {
     const geometry = new InstancedBufferGeometry();
-    const tuft = level < 2 ? bent : straight;
+    const tuft = level ? straight : bent;
     geometry.index = tuft.index;
     for (const [name, attribute] of Object.entries(tuft.attributes)) geometry.setAttribute(name, attribute); // prettier-ignore
-    geometry.setAttribute("seat", seat);
     geometry.instanceCount = counts[level]!;
     const material = new MeshStandardMaterial({ roughness: 1, metalness: 0, side: DoubleSide, color: new Color(1, 1, 1) }); // prettier-ignore
     material.defines = { ...material.defines, OPEN_GROUND: "" };
     material.onBeforeCompile = (shader) => {
       Object.assign(shader.uniforms, uniforms, nearBall, {
-        turfTile: tile,
-        turfFiner: tiles[level],
+        turfRows: rows,
+        turfCells: cells,
+        turfFor: { value: new Vector2(upTo, level ? upTo / 2 : 0) },
         turfDot: dot,
         turfSize: { value: new Vector2(WIDER ** level, SHORTER ** level) },
         turfLook: { value: new Vector3(look.high, look.wide, look.lean) },
@@ -216,8 +242,8 @@ export const createTurf = (uniforms: Record<string, IUniform>, look: TurfLook): 
           // Hardly any light gets down to the foot, and the sun shines through the tips.
           float light = mix(0.3, 1.45, pow(clamp(vBlade.x, 0.0, 1.0), 0.8)) * (0.7 + 0.6 * vBlade.y);
           // Farther off, a dot of the picture holds several real blades, light ones and dark ones.
-          float apart = 1.0 / turfSize.x;
-          diffuseColor.rgb = vTurf * vec3(1.36, 1.36, 1.1) * mix(0.8, light, apart);
+          float apart = max(0.7, 1.0 / turfSize.x);
+          diffuseColor.rgb = vTurf * vec3(1.52, 1.52, 1.24) * mix(0.8, light, apart);
           float kind = fract(vBlade.y * 17.0);
           diffuseColor.rgb *= mix(vec3(1.0), vec3(1.3, 1.1, 0.7), vBlade.x * fract(vBlade.y * 5.0) * 0.6 * apart);
           // Some have a bluer green, and here and there one is dry.
@@ -243,26 +269,15 @@ export const createTurf = (uniforms: Record<string, IUniform>, look: TurfLook): 
     const lens = camera as PerspectiveCamera;
     const height = renderer.getRenderTarget()?.height ?? renderer.getDrawingBufferSize(size).y;
     dot.value = (2 * Math.tan((lens.fov * Math.PI) / 360)) / height;
-    ahead.set(0, 0, -1).transformDirection(lens.matrixWorld);
-    const { x, y, z } = lens.position;
-    const flat = Math.hypot(ahead.x, ahead.z) || 1;
-    const hits = ahead.y < -0.001 ? (y * flat) / -ahead.y : Infinity;
-    // The nearest ground in the picture is at the bottom of it, which can be shifted.
-    const down =
-      Math.asin(Math.max(-1, Math.min(1, -ahead.y))) +
-      Math.atan((1 - lens.projectionMatrix.elements[9]!) / lens.projectionMatrix.elements[5]!);
-    const nearest = down <= 0 ? Infinity : y / Math.sin(Math.min(down, Math.PI / 2));
-    // How coarse a level has to be for each metre from the camera.
-    const coarse = Math.max(dot.value / DOT, 1 / REACH);
-    tiles.forEach(({ value }, i) => {
-      if (!i) return;
-      // Round the middle of the picture, or as far ahead as this level is for.
-      const far = Math.min(hits, (value.w * 0.6) / coarse);
-      value.x = x + (ahead.x / flat) * far;
-      value.y = z + (ahead.z / flat) * far;
-      // Where none of the ground in the picture is close enough, there is nothing to draw.
-      (meshes[i - 1]!.geometry as InstancedBufferGeometry).instanceCount =
-        nearest * coarse < value.w ? counts[i - 1]! : 0;
+    levels.forEach(({ rows, cells, upTo, cell, most }, i) => {
+      const far = (upTo * DOT) / dot.value;
+      // The finer level is still whole up to here.
+      const near = i ? 0.3 * far : 0;
+      const view = rowsInView(lens, { cell, near, far, most, spread: SPREAD * upTo + cell });
+      (meshes[i]!.geometry as InstancedBufferGeometry).instanceCount = view ? view.rows * view.cells : 0; // prettier-ignore
+      if (!view) return;
+      rows.value.set(view.first, view.every, view.cells, Number(view.alongX));
+      cells.value.set(view.start, view.slope, cell, view.between);
     });
   };
   for (const mesh of meshes) mesh.onBeforeRender = place;

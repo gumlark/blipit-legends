@@ -1,11 +1,18 @@
-import { type InstancedBufferGeometry, type Mesh, PerspectiveCamera, Texture } from "three";
+import {
+  type InstancedBufferGeometry,
+  type Mesh,
+  PerspectiveCamera,
+  Texture,
+  Vector3,
+} from "three";
 import { describe, expect, it } from "vitest";
 
 import { surfaceAt } from "../../field/playingSurface";
 import { STATIONS } from "../cameras/stations";
 import { GROUND_DECLARATIONS, TURF_FLOOR } from "./groundShader";
 import { distanceToWall } from "./layout";
-import { createTurf, DOT, LAWNS, REACH } from "./turf";
+import { createTurf, DOT, LAWNS, LEVELS } from "./turf";
+import { rowsInView, type TurfRows } from "./turfView";
 
 /** The shader's own rule for where grass grows, run here, without the ragged edge. */
 const turfEdge = (() => {
@@ -29,22 +36,54 @@ const turfEdge = (() => {
   )(distanceToWall) as (p: { x: number; y: number }) => number;
 })();
 
-const blades = () =>
-  createTurf({ detailMap: { value: new Texture() } }, { ...LAWNS.high, blades: 2, tufts: 10 });
+const lawn = (look = LAWNS.medium) => createTurf({ detailMap: { value: new Texture() } }, look);
 
-/** What each level would draw for a camera this high above the grass, 1080 dots of picture below it. */
-const seenFrom = (metres: number, fov = 30, [x, z] = [20, -60]) => {
-  const turf = blades();
-  const camera = new PerspectiveCamera(fov, 16 / 9);
-  camera.position.set(x!, metres, z!);
-  if (x === 20) camera.lookAt(20, 0, -60 - metres);
-  else camera.lookAt(0, 0, -60);
+/** A camera from here to there, for a picture of 1080 dots from top to bottom. */
+const lens = (from: number[], to: number[], fov: number, aspect = 16 / 9): PerspectiveCamera => {
+  const camera = new PerspectiveCamera(fov, aspect);
+  camera.position.set(from[0]!, from[1]!, from[2]!);
+  camera.lookAt(to[0]!, to[1]!, to[2]!);
   camera.updateMatrixWorld();
-  const renderer = { getRenderTarget: () => ({ height: 1080 }) };
-  turf.place.call(turf.meshes[0]!, renderer as never, null!, camera, null!, null!, null!);
-  const counts = turf.meshes.map((mesh: Mesh) => (mesh.geometry as InstancedBufferGeometry).instanceCount); // prettier-ignore
-  return { counts, dots: (turf.dots.value * metres) / DOT };
+  return camera;
 };
+const renderer = { getRenderTarget: () => ({ height: 1080 }) } as never;
+
+/** How many tufts each level draws. */
+const seenFrom = (camera: PerspectiveCamera, look = LAWNS.medium): number[] => {
+  const turf = lawn(look);
+  turf.place.call(turf.meshes[0]!, renderer, null!, camera, null!, null!, null!);
+  return turf.meshes.map((mesh: Mesh) => (mesh.geometry as InstancedBufferGeometry).instanceCount);
+};
+
+/** Where on the ground a dot of the picture lies, and how far from the camera. */
+const groundAt = (camera: PerspectiveCamera, u: number, v: number) => {
+  const { position } = camera;
+  const way = new Vector3(u, v, 0.5).unproject(camera).sub(position).normalize();
+  if (way.y >= 0) return null;
+  const far = -position.y / way.y;
+  return { x: position.x + way.x * far, z: position.z + way.z * far, far };
+};
+/** Whether the shader draws the cell that this spot lies in. */
+const draws = (view: TurfRows, cell: number, x: number, z: number): boolean => {
+  const [on, across] = view.alongX ? [z, x] : [x, z];
+  const row = Math.floor(on / cell / view.every);
+  const nth = row - view.first / view.every;
+  const begins = Math.floor((view.start + view.slope * nth * view.every * cell) / cell);
+  const col = Math.floor(across / cell) - begins;
+  return nth >= 0 && nth < view.rows && col >= 0 && col < view.cells;
+};
+
+/** Seats, television cameras and somebody down on the grass, near and with a long lens, wide and upright. */
+const VIEWS = [
+  ...Object.values(STATIONS).map((at) => [[...at], [4, 0, -40]] as const),
+  [[0, 7, 15], [0, 0, -30]], // prettier-ignore
+  [[45, 12, -10], [-10, 0, -60]], // prettier-ignore
+  [[20, 0.4, -60], [30, 0, -61]], // prettier-ignore
+  [[20, 1.6, -60], [20.1, 0, -60]], // prettier-ignore
+  [[-12, 3, -60], [-16, 0, -56]], // prettier-ignore
+].flatMap(([from, to]) =>
+  [2, 6, 20, 45, 74].flatMap((fov) => [16 / 9, 9 / 19].map((aspect) => lens([...from!], [...to!], fov, aspect))),
+); // prettier-ignore
 
 describe("the blades of grass", () => {
   it("grow exactly where the field is grass", () => {
@@ -85,17 +124,71 @@ describe("the blades of grass", () => {
     );
   });
 
-  it("are all drawn close by, only the widest from farther off, and none in a wide shot", () => {
-    expect(seenFrom(0.5).counts).toEqual([10, 16, 16]);
-    expect(seenFrom(3).counts).toEqual([0, 16, 16]);
-    expect(seenFrom(7).counts).toEqual([0, 0, 16]);
-    expect(seenFrom(14).counts).toEqual([0, 0, 0]);
+  it("stand wherever the ground looks large, from a seat with a long lens too, and never in a wide shot", () => {
+    const down = (metres: number, fov = 30) =>
+      seenFrom(lens([20, metres, -60], [20, 0, -60 - metres], fov)).map((count) => count > 0);
+    expect(down(0.4)).toEqual([true, false, false, false]);
+    expect(down(1)).toEqual([true, true, false, false]);
+    expect(down(2)).toEqual([false, true, true, false]);
+    expect(down(12)).toEqual([false, false, false, true]);
+    expect(down(30)).toEqual([false, false, false, false]);
+    // From a seat 45 metres away: with the naked eye, and through binoculars.
+    const seat = (fov: number) => seenFrom(lens([0, 7, 15], [0, 0, -30], fov));
+    expect(seat(40)).toEqual([0, 0, 0, 0]);
+    expect(seat(5)[3]).toBeGreaterThan(1000);
+    expect(seat(2)[1]).toBeGreaterThan(1000);
   });
 
-  it("are not drawn for a long lens far away, which would show an island of them", () => {
-    for (const [x, y, z] of Object.values(STATIONS))
-      if (Math.hypot(x, z + 60) > 2 * REACH * 4)
-        for (const fov of [1.5, 5]) expect(seenFrom(y, fov, [x, z]).counts).toEqual([0, 0, 0]);
+  it("fill all of the picture where they are due, whatever the lens: no islands", () => {
+    let spots = 0;
+    for (const camera of VIEWS) {
+      const dot = (2 * Math.tan((camera.fov * Math.PI) / 360)) / 1080;
+      for (let level = 0; level < LEVELS; level++) {
+        const cell = 0.03 * 2 ** level;
+        const far = (DOT * 2 ** level) / dot;
+        const near = level ? 0.3 * far : 0;
+        const view = rowsInView(camera, {
+          cell,
+          near,
+          far,
+          most: 20000,
+          spread: 0.11 * 2 ** level,
+        });
+        for (let u = -0.98; u < 1; u += 0.14)
+          for (let v = -0.98; v < 1; v += 0.14) {
+            const spot = groundAt(camera, u, v);
+            if (!spot || spot.far > far || spot.far < near) continue;
+            spots++;
+            expect(view).not.toBeNull();
+            expect(draws(view!, cell, spot.x, spot.z)).toBe(true);
+          }
+      }
+    }
+    expect(spots).toBeGreaterThan(5000);
+  });
+
+  it("never cost more than their setting allows", () => {
+    for (const look of Object.values(LAWNS))
+      for (const camera of VIEWS)
+        seenFrom(camera, look).forEach((count, level) => {
+          expect(count).toBeLessThanOrEqual(Math.round(look.tufts * (level ? 2.6 : 1)));
+        });
+  });
+
+  it("skip rows by halves when a view runs too far across the lawn, and not at once", () => {
+    const view = (metres: number) =>
+      rowsInView(lens([0, metres, 15], [0, 0, -30], 3), { cell: 0.05, near: 0, far: 90, most: 3000, spread: 0.2 })!; // prettier-ignore
+    let last = view(1);
+    const steps = new Set<number>();
+    for (let metres = 1; metres < 9; metres += 0.02) {
+      const next = view(metres);
+      expect(Number.isInteger(next.first / next.every)).toBe(true);
+      const thick = ({ every, between }: TurfRows): number => (1 + between) / every;
+      expect(Math.abs(Math.log2(thick(next) / thick(last)))).toBeLessThan(0.2);
+      steps.add(next.every);
+      last = next;
+    }
+    expect(steps.size).toBeGreaterThan(2);
   });
 
   it("get cheaper with every lower setting", () => {
@@ -109,8 +202,8 @@ describe("the blades of grass", () => {
       );
     const { low, medium, high, ultra } = LAWNS;
     const [least, ...others] = [low, medium, high, ultra].map((look) => cost(look) / 1000);
-    expect(least).toBeLessThan(190);
-    expect(others.map(Math.round)).toEqual([658, 1241, 1955]);
+    expect(least).toBeLessThan(320);
+    expect(others.map(Math.round)).toEqual([756, 1426, 2246]);
     const thick = ({ wide, blades, tufts }: (typeof LAWNS)["low"]): number => wide * blades * tufts;
     // Fewer blades are wider, so that the ground between them stays covered.
     expect(thick(low)).toBeGreaterThan(0.35 * thick(high));

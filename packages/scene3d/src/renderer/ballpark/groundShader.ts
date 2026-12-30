@@ -164,9 +164,11 @@ vec3 groundColor(vec3 world, vec3 toEye) {
   vec3 grass = vec3(0.040, 0.084, 0.013) * mix(vec3(1.0), blades, 0.85) * mix(vec3(1.0), tufts, 0.4);
   #ifdef TURF
   // Where blades stand up from it (turf.ts), this is the shade between them.
-  float under = 1.0 - smoothstep(0.0, 2.0, log2(max(0.01, length(toEye) * max(turfDot / TURF, TURF_REACH))));
-  blades = mix(blades, vec3(1.0), 0.45 * under);
-  grass *= 1.0 - 0.45 * under;
+  float level = log2(max(0.01, length(toEye) * turfDot / TURF));
+  float under = 1.0 - smoothstep(1.0, TURF_ENDS, level);
+  blades = mix(blades, vec3(1.0), 0.8 * under);
+  // The finest blades hide the most of it, so it can be the darkest there.
+  grass *= 1.0 - 0.15 * under - 0.3 * (1.0 - smoothstep(0.0, 2.0, level));
   blade *= 1.0 - 0.9 * under;
   #endif
   // Turf is tended, so its colour hardly changes over metres: only faint wear and a drier edge.

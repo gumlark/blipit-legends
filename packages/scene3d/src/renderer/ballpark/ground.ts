@@ -26,7 +26,7 @@ import { GROUND_DECLARATIONS, groundHeight, MOUND_CENTRE_Z, MOUND_RADIUS } from 
 import { BULLPEN, distanceToWall, offsetPoint, stops, WALL } from "./layout";
 import { MeshBuilder, type Point } from "./meshBuilder";
 import type { Photos } from "./photos";
-import { createTurf, DOT, REACH, type TurfLook } from "./turf";
+import { createTurf, DOT, LEVELS, type TurfLook } from "./turf";
 
 /** `logos` is a row of two: what is painted on the grass on the third-base side, and on the first. */
 export type GroundPictures = Pick<Photos, "grass" | "clay"> & { logos: Texture };
@@ -162,7 +162,7 @@ const groundMaterial = (
     material.defines = {
       ...material.defines,
       TURF: DOT.toFixed(5),
-      TURF_REACH: (1 / REACH).toFixed(5),
+      TURF_ENDS: (LEVELS - 1).toFixed(1),
     };
   material.onBeforeCompile = (shader) => {
     shader.uniforms.wetness = wetness;
