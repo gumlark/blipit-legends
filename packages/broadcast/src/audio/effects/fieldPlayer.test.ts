@@ -5,6 +5,7 @@ import { FakeAudioContext, type FakeNode } from "../fakeAudio.testHelper";
 import type { Sounding } from "../sounding";
 import type { Stage } from "../stage";
 import { createFieldPlayer } from "./fieldPlayer";
+import { isKnock } from "./knocks";
 
 beforeEach(() => void vi.useFakeTimers());
 afterEach(() => void vi.useRealTimers());
@@ -35,7 +36,8 @@ const JAMMED = { speed: 40, slip: 10, off: -0.2, out: 30 };
 const PLAY = [cue(1, "bat_foul", JAMMED), cue(2, "grass", { speed: 1, slip: 0 })];
 const play = ({ player }: ReturnType<typeof setUp>, cues: readonly Cue[]) => {
   for (const c of cues)
-    if (c.kind === "sound") player.play(c.sound, c.at, c.gain, undefined, c.touch);
+    if (c.kind === "sound" && !isKnock(c.sound))
+      player.play(c.sound, c.at, c.gain, undefined, c.touch);
 };
 
 it("makes the sounds of a play ahead, one by one, and none when they are heard", () => {

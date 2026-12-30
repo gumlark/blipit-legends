@@ -12,9 +12,9 @@ import type { PitchEvent } from "@feat/gameplay/context/playEvents";
 import { currentMovement } from "@feat/gameplay/engineAdapter/physics";
 
 import { bouncesOn } from "./bouncesOn";
-import { besideCage } from "./catcherThrows";
 import { CRAWLS, type Downswing, goesOn, goesThrough, staysReady } from "./downswing";
 import { intoTheNet, type Stop } from "./intoTheNet";
+import { shakesItOff } from "./knocksAway";
 import { netBehind } from "./outOfBigNet";
 import { touchedIt } from "./words";
 
@@ -34,9 +34,9 @@ export const armOf = ({ actors }: PlayScript) =>
 const NEVER = [Infinity, Infinity] as const;
 /**
  * Nobody catches what is hit, so nobody may stand where it comes down. The catcher would be between
- * the batter's camera and the ball, and has the balls for the pitcher beside the cage.
+ * the batter's camera and the ball.
  */
-const isAbsent = (role: ActorRole): boolean => role !== "P" && role !== "batter" && role !== "C";
+const isAbsent = (role: ActorRole): boolean => role !== "P" && role !== "batter";
 
 /** How long after the ball has passed a swing still counts as a late one. */
 export const TOO_LATE = 0.13;
@@ -87,7 +87,6 @@ const scriptOf = (event: PitchEvent, saved: SavedPlayerLooks): PlayScript => {
     ...script,
     ball,
     actors: script.actors.map((track) => {
-      if (track.role === "C") return besideCage(track, armOf(script));
       if (track.role === "P" && !isHit) return getsNoneBack(track, { ...script, ball });
       return isAbsent(track.role) ? { ...track, visible: NEVER } : track;
     }),
@@ -150,16 +149,26 @@ const standsUp = (track: ActorTrack, release: number): ActorTrack => {
   };
 };
 
+/** The end of the barrel against a ball on the ground: wood, and not much of it. */
+const TAPS_BALL = 0.3;
+
 /** A pitch as it looks for as long as nobody swings. The hitter loads up for every one. */
 export const showPitch = (taken: PitchEvent, saved: SavedPlayerLooks = {}): LivePitch => {
   const script = scriptOf(taken, saved);
   const plate = script.thrownAt!;
-  const { ball, stop } = intoTheNet(script, { after: plate + 0.001, arm: armOf(script) });
+  const flown = intoTheNet(script, { after: plate + 0.001, arm: armOf(script) });
+  const { stop } = flown;
   const release = plate - taken.recorded!.flight.arrives;
-  const cues = goesBy(script, { plate, stop });
+  const batter = script.actors.find(({ role }) => role === "batter")!;
+  const { track: hitter, ball, touchedAt } = shakesItOff(batter, flown.ball);
+  const tap: Cue[] =
+    touchedAt === null
+      ? []
+      : [{ kind: "sound", sound: "bat_bunt", t: touchedAt, at: sampleBall({ ...script, ball }, touchedAt)!, gain: TAPS_BALL }]; // prettier-ignore
+  const cues = [...goesBy(script, { plate, stop }), ...tap];
   const actors = script.actors.map((track) => {
     if (track.role === "P") return standsUp(track, release);
-    return track.role === "batter" ? staysReady(track, plate + TOO_LATE) : track;
+    return track === batter ? staysReady(hitter, plate + TOO_LATE) : track;
   });
   return { script: { ...script, ball, cues, actors }, plate, release, stop };
 };

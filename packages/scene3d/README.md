@@ -67,7 +67,9 @@ Once Rapier is here, that push is worked out as a net with weight. `src/physics/
 
 Within 1.4 m of the ball the net isn't a picture on a sheet any more: `ballpark/cords.ts` draws each cord as a round thread that turns to the camera and never gets thinner than a point of the picture, only fainter. Close to the ball `cordNet.ts` lays those threads around its back. The cords also rub the spin off the ball, by `spinLeft` in `bigNet.ts`, and turn it a little as it slides down (the grip of cord on leather, 0.3, is an estimate): `BigNetTouch.turns` tells `sampleBallTurn` how it is turned. On the ground it rolls to a stop as in the engine, and `thudFromNet` in the broadcast package lets it be heard when it lands. After a foul the catcher soon has the next ball (`BigNetTouch.until`); `sampleLeftBall` is where the old one falls and lies meanwhile, and `dust.ts` raises the dirt where it really comes down.
 
-`ballpark/practiceGear.ts` makes the batting cage, the pitcher's screen and the baskets of balls for the pitcher and the catcher (`field/ballBasket.ts` says where they stand), which only practice shows. Whoever draws practice says with `fill` where the pitcher's balls are.
+`ballpark/practiceGear.ts` makes the batting cage, the pitcher's screen and his basket of balls (`field/ballBasket.ts` says where it stands), which only practice shows. Whoever draws practice says with `fill` where the balls are. A coach brings more in a bucket: an actor with the `equipment.tool` `bucket` and the motions `bucket_walk`, `bucket_jog`, `bucket_hold` and `bucket_pour`. The bucket hangs from the right hand by its bail, and `bucketOf` in `timeline/bucket.ts` says where it is and how far it is tipped, for whoever draws it and for the physics of the balls in it. What the balls knock on is heard as `bucket_knock`, `basket_knock`, `ball_knock` or `grass`; the knocks are recordings of real baseballs (`packages/broadcast/src/audio/effects/knocks.ts`).
+
+`bat_nudge` knocks away a ball that lies between the hitter and the plate, and steps in. Its `target` is where the sweet spot goes at the `touch` marker: the middle of the ball plus `NUDGES`. It doesn't move the ball. Practice works out from the bat's own speed how the ball rolls off (`src/features/practice/utils/knocksAway.ts`).
 
 An `ActorSegment` may have a `rate`, the seconds of its movement in each second of the clock. Practice uses it for a swing that starts late. Whatever asks for a time inside a movement must go through `localTime`. A movement may be cut in several segments with different rates; while the feet are still changing into it, `playingAt` finds the part whose clock counts.
 
@@ -144,7 +146,22 @@ On Low, every visible seating section uses the distant seat model. Zooming acros
 
 ## How a ball is held
 
-A ball on its own draws its own shadow (`scene/contactShadows.ts`), because one dot of the shadow map is often larger than a ball. In a hand or a glove it goes into the map, so that it shades what holds it. `timeline/ballSoil.ts` works out how dirty it is from the hops and rolls on dirt that are behind it at that moment. It never shines on the ground up close.
+One dot of the park's shadow map is often half as wide as a ball, and keeps a centimeter off whatever casts it. So the light close to a ball has its own code, and the ball isn't in that map, except near the outfield wall:
+
+- On the ground its shadow is an exact oval (`scene/contactShadows.ts`), for a ball that lies there, rolls, flies or is held.
+- `renderer/ballShade.ts` draws a small, fine shadow map round the ball, 56 cm wide, with only the players in it who are within 75 cm of it. The ball and every player's material read it, so the rim of a glove or a finger throws a real shadow. It is not drawn while nobody is close, or while the ball is a speck. What the ball itself hides from leather, skin and cloth is worked out exactly. It keeps one ball for the whole page: the held one in the picture, or the nearest.
+- `timeline/ballHold.ts` says which way the glove is open and how far it is shut. `scene/baseball.ts` lets the sky's light in only from there, and gives back the sun in the color of the player's glove or skin.
+- `timeline/ballSoil.ts` works out how dirty it is from the hops and rolls on dirt that are behind it at that moment. It never shines by itself up close on the ground or in a hand.
+
+A ball has its real size, near and far, in the air and on the ground (`scene/BallView.ts`). Three things are larger, each with its own test in `scene/baseball.test.ts`:
+
+- One smaller than a dot of the page is drawn one dot high, or one of the dots that are really drawn if a low resolution makes them larger (`dots`). On an upright phone that begins about 180 feet from the camera and comes to twice the real size at the wall. On a wide screen it takes a low one, such as a phone on its side.
+- A pitch in batting practice is drawn a little larger until it is hit, since somebody has to time it. On an upright phone it grows to 1.9 times as it leaves the hand, and has its real size again from about 14 feet before the plate.
+- Whoever asked for less movement watches a hit from the plate, and sees it 1.5 dots high.
+
+What makes a hit easy to follow is the camera that flies along, the ball's shine against the sky and the streak it leaves while the shutter is open.
+
+The balls in the baskets of batting practice are the same ball with fewer corners, all in one draw call.
 
 `PitchGrip` (`timeline/types.ts`) names the seven ways to hold a pitch. A `held` stretch of the ball's way carries one; without it the hand uses a fastball's. `renderer/characters/rig.json` has the fingers for each, made by `GRIPS` in `scripts/characters/grip.py`, and `SEAMS` in `timeline/ballTurn.ts` says how the seams lie under them. Both were matched by eye to photos in [Pitching grips](https://commons.wikimedia.org/wiki/Category:Pitching_grips) on Wikimedia Commons, which are only a reference and don't ship.
 

@@ -71,7 +71,12 @@ Why the stories in [epics.md](epics.md) are the way they are: what the owner ask
 - **Asked:** Pitching and swinging by hand, first against the computer and later against a friend, with ideas from 25 years of baseball games.
 - **Decided:** After trying a test page on a phone, the owner chose "Time it" for batting (tap as the ball arrives) and "Draw it" for pitching (draw the pitch's line). Swapping the sides of the controls is a must. The picture fills the screen, also sideways.
 - **Turned down:** The other two ways to pitch on the test page. Free aiming of the bat: in a measurement with a simulated person it broke the statistics.
-- **Recommended, not answered yet:** The first version in real games is batting only, in key moments, in exhibition games. In leagues, at-bats played by hand count but are marked, and records leave them out (27.9).
+- **When, 2026-12-30:** The owner asked to work on in-game batting for the managed team once the first version of `next` is in. **Decided:** 27.1, 27.2 and 27.4 to 27.7 move up to come right after that release, then leagues (27.9). Nothing is built before it.
+- **Before or after the batter's own strength (18.68)?** **Settled by us:** Batting yourself can come first. You choose when, the ratings and the engine's swing do the rest, so a better swing can take its place later without new taps, screens or saves. Waiting would put solid players (18.47), a trial and a new swing in front of it. **The price:** The measurements with thumbs and seasons are done twice.
+- **A tall picture (27.4):** The owner on 2026-12-30: the TV picture needs more height for it on a phone, as in batting practice. **Our proposal, not answered yet:** It is tall for the whole game when you bat, so it doesn't change size at each at-bat.
+- **Walt's quips (27.6):** The owner on 2026-12-30: "Also can incorporate walts practice quips too lol". **Settled by us:** Only those that fit a real game, after the call of the play.
+- **Single games first (27.9):** We asked whether leagues should come from the start. **Decided:** The owner agreed on 2026-12-30: single games first, then leagues once hitting feels fair, because at-bats played by hand change a league's stats and records.
+- **Recommended, not answered yet:** The first version is batting only, in key moments. In leagues, at-bats played by hand count but are marked, and records leave them out (27.9).
 
 ### Batting practice (27.14)
 
@@ -158,6 +163,32 @@ Why the stories in [epics.md](epics.md) are the way they are: what the owner ask
 - **Pitches by forces (18.57):** Working out one pitch takes half a second, and a skipped game has 300. **Decided:** Each arm slot and pitch is worked out once and shipped as numbers, for watched and skipped games alike. Pace and aim follow from two rules that were checked against the full throw. **Open:** At big league speed the elbow carries more than the strongest pitchers measured, by one of the two ways it was measured.
 - **Why the park is hard coded (18.45, 13.58):** The owner's question. **Decided:** A park describes itself, and one wrong number turns the whole description down. The picture comes later as a story of its own, because stands, crowd and cameras all hang on it.
 - **Caps, helmets and masks (18.63):** The owner on 2026-12-30: they move by real physics and never by a drawn pop. The drafts wait until the owner has seen them.
+
+### Replays for Walt's quips (27.33)
+
+- **Asked:** The owner on 2026-12-30, laughing at the clip of the hitter who knocks the ball away: replays like that one for Walt's quips too.
+- **Why a story of its own:** 27.26 is about great hits. This one is about funny moments, with other lines and a view from the side. They share the replay and its switch, so they are built together.
+- **Our limits, not asked for:** Rare, short, and one touch ends it. Practice is about the next pitch.
+
+### Bunts and bats after a playtest (18.72, 12.34)
+
+- **Asked:** The owner on 2026-12-30 passed on a tester's notes on the preview of batch 6: do with it as you will. **Open:** Whether a bunt may be called at any count and with nobody on. The tester recommends it, with a warning at two strikes and the manager's own choice, and says that the owner suggested the same but wasn't sure. We recommend it too, because real managers may do it. The owner tries it in a preview before it is settled.
+- **Why it was refused until now:** The button was made as a sacrifice sign, which only makes sense with a runner to move and an out to give.
+- **Bats:** The notes only suspect the same marks. The code confirms that all bats share one piece of painted wood. How much of it can be seen is checked before anything is made.
+- **Not here:** The pitcher who seems to slide backward in a crouch, and the points on batting practice, are with the areas that own them.
+
+### Node 26 (22.34)
+
+- **Asked:** The owner on 2026-12-30, with Node 26 on his own computer: should the app's Node version be updated? **Our proposal, not answered yet:** Yes, right after the first release of `next`. **Turned down for now:** Before it. Players get nothing from it, Node 24 has security fixes until April 2028, and a problem in that release should have as few possible causes as can be.
+
+### Solid players with weight (18.47, 18.66, 18.71)
+
+- **Asked:** The owner on 2026-12-30: "The bodies need to be rigid inside with soft outside", and "their weight and frame should effect their running etc and it should show through their frame". **Decided:** One body with a firm inside and a soft outside, the same in the world and in the picture.
+- **Players may touch:** **Replaces** the rule that nobody ever runs into anybody. It happens as rarely as in the majors, and an umpire rules on it.
+- **Running by weight is a story of its own (18.71):** **Settled by us:** It changes the engine and the balance of games, while 18.47 is about who can't go through whom. Together they would be too much for one step.
+- **The speed rating stays (18.71):** **Settled by us:** Weight changes how a player gets to his speed and stops, not how fast he is. **Turned down:** Weight that lowers the rating, because it would change every team that exists.
+- **What the soft outside may change:** **Settled by us:** A touch counts in the game (18.47). The wobble of a body that runs doesn't (18.66), so that a slow device can leave it out.
+- **Open:** How often players touch in the majors, and how much weight costs at the same top speed. Both are looked up first.
 
 ### Batters who swing with their own strength (18.68, 18.48, 27.21, 27.22)
 
