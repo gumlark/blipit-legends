@@ -7,6 +7,7 @@ import {
   keepUp,
   openSaved,
   saveGame,
+  seatKey,
   startRunning,
 } from "../index";
 import { testSetup } from "../testing/teams";
@@ -67,8 +68,10 @@ describe("per-call contact physics", () => {
   };
 
   it("applies condition and prior turns once to the committed bat speed and path", () => {
-    const swing = (condition: number, turns: number, contact = 0, power = 0) => {
+    const swing = (condition: number, turns: number, contact = 0, power = 0, byHand = false) => {
       const game = committed();
+      const by = { side: game.now.batting, role: "player", id: batterNow(game).id } as const;
+      if (byHand) game.held = [seatKey(by)];
       const player = batterNow(game);
       player.condition = condition;
       player.ratings = { ...player.ratings, contact, power, stamina: 0 };
@@ -96,6 +99,9 @@ describe("per-call contact physics", () => {
     expect(tired).toEqual(swing(1, 0, -7, -5));
     expect(tired.rate).toBeLessThan(fresh.rate);
     expect(tired.poses[0]!.pivot).not.toEqual(swing(1, 0, 0, -5).poses[0]!.pivot);
+    // Somebody who swings by hand has the full speed of the majors, however well they aim.
+    expect(swing(1, 0, 0, 0, true).rate / swing(1, 0, 0, 0).rate).toBeCloseTo(72 / 69.2, 1);
+    expect(swing(1, 0, 0, 0, true).rate).toBeGreaterThan(swing(1, 0, 0, 0).rate * 1.03);
   });
 
   it("records a dead foul for replay without creating a live ball or counting an extra swing", () => {

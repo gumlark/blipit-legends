@@ -132,7 +132,7 @@ const thrower = (game: Game): Pitcher3D => {
   };
 };
 
-// Fraction of the original location error remaining after the batter tracks
+// About the fraction of the original location error remaining after the batter tracks
 // the first part of the delivery. Calibrated across full games. See
 // docs/realism-game-balance.md. No second draw or adjustment after contact.
 const REMAINING_ERROR = 0.54;
@@ -251,7 +251,9 @@ export const atThePlate = (
   const glove = playerOf(game.setup, fielding(game), catcher).ratings;
   const ratings = batterRatings(game);
   const strategy = now.style ?? now.teams[batting(game)].strategy;
-  const by = { batter: ratings, side, strategy, strikes, protect: now.order === "protect" };
+  const byHand = isHeld(game, playerSeat(batting(game), batter.id));
+  const protect = now.order === "protect";
+  const by = { batter: ratings, side, strategy, strikes, protect, byHand };
   const answer: SwingAnswer =
     "at" in swing
       ? {

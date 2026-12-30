@@ -2,7 +2,7 @@
 
 ## Engine 28, with the majors' mix of batted balls
 
-Every setting before this one had too many grounders and pop-ups and too few line drives. Hitters now put a small misread right and stay fooled by a big one. That gives more balls that are met well, and as many misses. In return the bat is slower and aims less far below the ball.
+Every setting before this one had too many grounders and pop-ups and too few line drives. Hitters now put a small misread right and stay fooled by a big one. That gives more balls that are met well, and as many misses. In return the bat is slower and aims less far below the ball. A person's bat in batting practice keeps its speed.
 
 Engine 26 is fixtures 100 to 219 of `majorsSchedule`. Engine 28 was chosen on fixtures 100 to 339. Fixtures 520 to 759 weren't used to choose anything.
 

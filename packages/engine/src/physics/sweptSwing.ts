@@ -26,8 +26,11 @@ const BRUSH = 0.005;
 /** Degrees a ball may be turned by the bat and still go into the catcher's glove. */
 const TIPS = 12;
 const DRIVE = { balanced: 0, patient: 0, power: 1.3, contact: -0.5, aggressive: 0.2 };
-/** An average hitter's bat, m/s at the sweet spot. Chosen for how hard balls leave it. */
-const USUAL_SPEED = 69.2 * 0.44704;
+/**
+ * An average hitter's bat, m/s at the sweet spot. The computer's hitters meet the ball so well that
+ * it would leave too hard at the 72 mph of the majors. Whoever swings by hand gets all of it.
+ */
+const USUAL_SPEED = { computer: 69.2 * 0.44704, byHand: 72 * 0.44704 };
 /** Metres below its middle that a hitter aims at the ball. */
 const UNDER = 0.008;
 type Cut = Extract<SwingAnswer, { swing: true }>;
@@ -35,7 +38,7 @@ type Cut = Extract<SwingAnswer, { swing: true }>;
 /** A rigid swing in the hitting zone. This function only knows the hitter's own read. */
 export const planBat = (
   swing: Cut,
-  { batter, side, strategy, strikes, protect }: SwingBy,
+  { batter, side, strategy, strikes, protect, byHand }: SwingBy,
   dice: Dice,
   height?: number,
 ) => {
@@ -51,7 +54,11 @@ export const planBat = (
   const spread = precision * (1 - batter.contact * 0.009);
   const vary = (key: string) => spread * clamp(dice.normal(key), -3, 3);
   const speed = clamp(
-    USUAL_SPEED + batter.power * 0.18 + DRIVE[strategy] - shorter + 1.6 * vary("batSpeed"),
+    USUAL_SPEED[byHand ? "byHand" : "computer"] +
+      batter.power * 0.18 +
+      DRIVE[strategy] -
+      shorter +
+      1.6 * vary("batSpeed"),
     22,
     39,
   );

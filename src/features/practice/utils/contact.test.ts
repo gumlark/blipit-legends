@@ -46,8 +46,9 @@ describe.each(["R", "L"] as const)("where a bat meets the ball, batting %s", (ha
       const contact = contactOf(event);
       if (!contact) continue;
       const { angle, spray } = event.recorded!.launch!;
-      // Seen from the front, so that a foul straight back counts as steeper than one straight up.
-      angles[contact.height].push(angle > 0 && Math.abs(spray) > 90 ? 180 - angle : angle);
+      // Straight up is 90 degrees and straight back 180, so a foul back from under counts as steeper.
+      const isBack = contact.height === "under" && Math.abs(spray) > 90;
+      angles[contact.height].push(isBack ? 180 - angle : angle);
     }
     for (const each of Object.values(angles)) expect(each.length).toBeGreaterThan(10);
     expect(Math.max(...angles.top)).toBeLessThan(8);
