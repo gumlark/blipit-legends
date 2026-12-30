@@ -1,5 +1,6 @@
-import type { BodyMeasurements, Weather } from "../contract";
+import type { BodyMeasurements, GroundSpot, Weather } from "../contract";
 import type { BodyResponse } from "./bodyResponse";
+import type { Trunk } from "./bump";
 import type { Mover, Name, Part, Pose, Thing } from "./solid";
 
 /** Metric, right handed. Positive x toward first, y up and z toward the catcher. */
@@ -121,6 +122,12 @@ export interface BatPhysics {
     glove: HeldGlove,
     after: number,
   ): (MetBall & { seen: Vector; way?: readonly InGlove[] }) | null;
+  /** Where people who touch each other are after `seconds`, and how fast, by their weight and with
+   * soft tissue around a hard core. Without it nobody pushes anybody. */
+  jostle?(
+    people: readonly (Trunk & { at: GroundSpot; velocity: GroundSpot })[],
+    seconds: number,
+  ): { at: [x: number, z: number]; velocity: [x: number, z: number] }[];
   /** Whether two things on their way touch within `seconds`, when and where. Null if they don't.
    * Without it, a tag is a ball-shaped glove against each limb by itself. */
   meet?(a: Moving, b: Moving, seconds: number): { seconds: number; at: Vector } | null;

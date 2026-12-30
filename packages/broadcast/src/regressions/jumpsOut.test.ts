@@ -43,7 +43,7 @@ it("a ball that jumps out of a glove goes through the drawn one as the engine ha
   const engine = await loadGameEngine();
   const drops: Seen[] = [];
   // About every other game has one. A change in the engine moves them to other games.
-  for (const seed of [8, 40, 10, 3, 13, 1, 5]) {
+  for (const seed of [10, 3, 13, 2, 4]) {
     const game = startEngineGame(seed, {}, engine);
     const events = new Map<number, PlayEvent>();
     game.playOut(() =>

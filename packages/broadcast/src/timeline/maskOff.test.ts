@@ -15,7 +15,7 @@ import type { ScriptDraft } from "./scriptDraft";
 import { type Stage, stageAfter } from "./stage";
 
 /** Early in this game the catcher gets under a pop fly. */
-const SEED = 13;
+const SEED = 43;
 /** Early in this one a pitch gets away with a man on base. */
 const WILD_SEED = 1;
 const catcherOf = ({ actors }: PlayScript) => actors.find(({ role }) => role === "C")!;

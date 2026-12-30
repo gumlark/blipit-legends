@@ -7,7 +7,7 @@ import { advance, createGame, keepUp, startRunning } from "@blipit/engine";
 import { TEAM_KINDS, testSetup } from "@blipit/engine/testing";
 import { log } from "node:console";
 
-import { BAG_AT, onPath, slidePoint, TICKS } from "../../packages/engine/src/physics";
+import { BAG_AT, runnerSpot, TICKS } from "../../packages/engine/src/physics";
 import { loadGamePhysics } from "../../src/features/gameplay/engineAdapter/physics";
 
 /** Metres between the middles of two people who touch. */
@@ -71,7 +71,7 @@ const main = async () => {
         ...play.runners
           .filter((r) => r.done === null)
           .map((r) => {
-            const [x, z] = r.slide ? slidePoint(r.slide) : onPath(r.along);
+            const [x, z] = runnerSpot(r);
             return { id: r.id, who: `R`, x, z, pace: Math.abs(r.pace), slides: !!r.slide };
           }),
       ];

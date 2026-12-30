@@ -161,6 +161,12 @@ const isSwing = (swing: SwingAnswer): boolean =>
     isSpot(swing.aim) &&
     isShape(swing.shape));
 
+/** Beside his line, or on the ground after a collision. */
+const validAside = ({ aside, down }: RunnerNow): boolean =>
+  (aside === undefined ||
+    (isObject(aside) && [aside.x, aside.z, aside.vx, aside.vz].every(Number.isFinite))) &&
+  (down === undefined || Number.isFinite(down));
+
 const validSlide = (r: RunnerNow, tick: number): boolean => {
   if (r.sliding !== undefined && typeof r.sliding !== "boolean") return false;
   const s = r.slide;
@@ -297,6 +303,7 @@ const isWholePhase = (phase: Phase): boolean => {
         runners.every(
           (r) =>
             [r.along, r.pace, r.speed, r.from, r.touched, r.starts].every(Number.isFinite) &&
+            validAside(r) &&
             validSlide(r, tick),
         ) &&
         (path === null ||

@@ -148,6 +148,8 @@ export type EventBody =
   | { type: "threw"; by: PlayerId; to: ThrowTo; tick: number; path?: BallPath; fromKnees?: true }
   /** A throw struck a runner and bounced off him. The ball stays live. `by` threw it. */
   | { type: "struck"; runner: PlayerId; by: PlayerId; tick: number; path?: BallPath }
+  /** Somebody ran into `by`, or the other way round, and went down. He is up again at tick `stands`. */
+  | { type: "fell"; who: PlayerId; by: PlayerId; tick: number; stands: number; skid?: FieldSkid }
   | { type: "touched"; runner: PlayerId; bag: Bag; tick: number }
   | { type: "out"; out: OutMade }
   | { type: "ballOver"; how: "fence" | "bounce" | "foul"; tick: number }

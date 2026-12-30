@@ -10,7 +10,7 @@ import type {
   RunnerNow,
   Situation,
 } from "../contract";
-import { BAG_AT, ballAt, battedPath, landingOf, LEG, restTick } from "../physics";
+import { BAG_AT, ballAt, battedPath, coverSpot, landingOf, LEG, restTick } from "../physics";
 import { diceFor } from "../random";
 import { advance, createGame } from "../steps";
 import { stepPlay } from "../steps/play";
@@ -584,7 +584,7 @@ describe("over many games", () => {
 describe("close plays under physical rules", () => {
   const race = (bag: 1 | 2 | 3 | 4, gap: number) => {
     const from = (bag - 1) as 0 | 1 | 2 | 3;
-    const [x, z] = BAG_AT[bag];
+    const [x, z] = coverSpot(bag);
     const lead = { ...runner("lead", from, bag * LEG - gap), pace: 8 };
     const trailing = Array.from({ length: from }, (_, i) =>
       runner("r" + i, (from - 1 - i) as 0 | 1 | 2),
@@ -723,7 +723,7 @@ describe("close plays under physical rules", () => {
     const crossing = (gap: number) => {
       const p = race(1, gap);
       const f = p.fielders[0]!;
-      f.x += 1.3;
+      f.x = BAG_AT[1][0] + 1.3;
       f.vx = -5;
       p.ball = { mode: "held", by: "SS", since: 8 };
       p.intents.SS = { do: "cover", bag: 1 };
@@ -898,8 +898,8 @@ describe("close plays under physical rules", () => {
       p.runners.pop();
       p.ball = { mode: "held", by: "SS", since };
       const f = p.fielders[0]!;
-      f.x -= beyond / Math.sqrt(2);
-      f.z -= beyond / Math.sqrt(2);
+      f.x = BAG_AT[2][0] - beyond / Math.sqrt(2);
+      f.z = BAG_AT[2][1] - beyond / Math.sqrt(2);
       tick(p);
       return p;
     };
@@ -962,7 +962,7 @@ describe("close plays under physical rules", () => {
   it("keeps a force when a receiver steps off after possession and the runner is still far away", () => {
     const p = race(1, 6);
     const f = p.fielders[0]!;
-    f.x -= 1.16;
+    f.x = BAG_AT[1][0] - 1.16;
     f.vx = -6;
     p.intents.SS = { do: "go", to: [f.x - 5, f.z] };
     if (p.ball.mode !== "thrown") throw new Error("Expected a throw");
@@ -978,7 +978,7 @@ describe("close plays under physical rules", () => {
   it("denies a force when the fielder leaves the base before securing the throw", () => {
     const p = race(1, 0.12);
     const f = p.fielders[0]!;
-    f.x -= 1.23;
+    f.x = BAG_AT[1][0] - 1.23;
     f.vx = -5;
     // Ball ends in the moving fielder's reach, but only after the foot has left.
     if (p.ball.mode !== "thrown") throw new Error("expected a throw");

@@ -26,7 +26,9 @@ import {
   ballAt,
   type BatPhysics,
   beginSlide,
+  bump,
   closingGlove,
+  coverSpot,
   crossingFirst,
   distance,
   diveContact,
@@ -34,9 +36,11 @@ import {
   type Dropped,
   FIRST_TOUCH,
   fromRest,
+  giveWay,
   gloveMargin,
   gloveMeets,
   groundFielder,
+  headingOf,
   HOME,
   insidePark,
   isFair,
@@ -57,6 +61,7 @@ import {
   offRunner,
   onPath,
   type OnTheMound,
+  type OnTheRun,
   outOfGlove,
   planted,
   REACH,
@@ -64,14 +69,16 @@ import {
   receiveThrow,
   roundBag,
   runnerPace,
+  runnerSpot,
   SHAKEN,
+  sidestep,
   skidFielder,
   slideAlong,
-  slidePoint,
   strikesHim,
   struckHim,
   thrownPath,
   TICKS,
+  trunkOf,
   TURN,
   wholeThrow,
 } from "../physics";
@@ -112,6 +119,7 @@ export type PlayFact =
     }
   | { type: "threw"; by: PlayerId; to: ThrowTo; tick: number; path?: BallPath; fromKnees?: true }
   | { type: "struck"; runner: PlayerId; by: PlayerId; tick: number; path?: BallPath }
+  | { type: "fell"; who: PlayerId; by: PlayerId; tick: number; stands: number; skid?: FieldSkid }
   | { type: "touched"; runner: PlayerId; bag: Bag; tick: number }
   | { type: "out"; out: LivePlay["outs"][number] }
   | { type: "ballOver"; how: "fence" | "bounce" | "foul"; tick: number }
@@ -228,9 +236,135 @@ const effortOf = (play: LivePlay, f: FielderNow, inAir: boolean): Effort => {
   return f.ran > (inAir ? 3 : 5.5) && f.ran > 0.9 * flatOut ? "running" : "routine";
 };
 
+/** The rules let him go where the ball takes him, and everyone else has to keep clear. */
+const playsBall = (play: LivePlay, f: FielderNow): boolean => {
+  const intent = play.intents[f.id] as FieldIntent | undefined;
+  return (
+    intent?.do === "dive" ||
+    (intent?.do === "go" && !!intent.ball) ||
+    (play.ball.mode === "held" && play.ball.by === f.id)
+  );
+};
+
+/** Metres that somebody who plays the ball still has to go. */
+const toGo = (play: LivePlay, f: FielderNow): number => {
+  const intent = play.intents[f.id] as FieldIntent | undefined;
+  return intent?.do === "go" || intent?.do === "dive" ? distance([f.x, f.z], intent.to) : 0;
+};
+
+/** Metres a second below which somebody who plays the ball lets a runner by before he sets out. */
+const SETS_OUT = 2.5;
+
+/** Whom a fielder keeps clear of. Of two on the move, whoever is nearer to the ball goes first. */
+const inHisWay = (
+  play: LivePlay,
+  f: FielderNow,
+  runners: readonly OnTheRun[],
+): readonly OnTheRun[] => {
+  const plays = playsBall(play, f);
+  const own = plays ? toGo(play, f) : Infinity;
+  const mates = play.fielders.filter((o, i) => {
+    if (o === f || distance([o.x, o.z], [f.x, f.z]) > 12) return false;
+    // Whoever just stands there makes room for the one who plays the ball, not the other way round.
+    if (hypot(o.vx, o.vz) < 0.5 && (!plays || play.tick < o.busyUntil)) return true;
+    const his = playsBall(play, o) ? toGo(play, o) : Infinity;
+    return his === own ? i < play.fielders.indexOf(f) : his < own;
+  });
+  const hasIt = play.ball.mode === "held" && play.ball.by === f.id;
+  const keepsGoing = hasIt || (plays && hypot(f.vx, f.vz) > SETS_OUT);
+  return [
+    ...(keepsGoing ? [] : runners),
+    ...mates.map((o): OnTheRun => ({ at: [o.x, o.z], velocity: [o.vx, o.vz] })),
+    ...(plays ? [] : mates).flatMap((o): OnTheRun[] => {
+      const intent = play.intents[o.id] as FieldIntent | undefined;
+      const isNear = intent?.do === "go" && intent.ball && toGo(play, o) < 3;
+      return isNear ? [{ at: intent.to, velocity: [0, 0] }] : [];
+    }),
+  ];
+};
+
+/**
+ * GUESS from fourteen collisions on film: by how many m/s a push changes the speed of somebody who has
+ * to find his feet again, and of somebody who goes down.
+ */
+const [STAGGERS, KNOCKS_DOWN] = [1.5, 4];
+/** Ticks for which the push of one collision lasts. */
+const BLOW = 6;
+/** GUESS from the same: seconds until he can play on after a push, and after a fall. */
+const [SHAKES, LIES] = [0.3, 1.4];
+
+/** Nobody goes through anybody: those who touch push each other by their weight. */
+const peopleMeet = (
+  play: LivePlay,
+  hands: Hands,
+  runners: readonly RunnerNow[],
+  before: ReadonlyMap<RunnerNow, number>,
+  facts: PlayFact[],
+) => {
+  if (!hands.physics?.jostle) return;
+  const average = trunkOf();
+  const people = [
+    ...play.fielders
+      .filter((f) => !f.lunge && !f.skid)
+      .map((who) => ({ who, trunk: supportOf(hands, who)?.trunk ?? average })),
+    ...runners
+      .filter((r) => r.done === null && !r.slide && !r.sliding && r.along > 0.5)
+      .map((who) => ({
+        who,
+        trunk: hands.runners?.get(who.id)?.trunk ?? average,
+        before: before.get(who) ?? who.along,
+      })),
+  ];
+  // Somebody who has just reached a bag, or stands on one, keeps it.
+  const pushed = bump(hands.physics, people, (r) => isOnBag(r.along) || crossingFirst(r));
+  for (const { who, change, by } of pushed) {
+    const last = who.pushed && who.pushed.tick >= play.tick - 2 ? who.pushed : null;
+    const since = last?.since ?? play.tick;
+    // Two who lean on each other for longer than a blow lasts stay on their feet.
+    const more = play.tick - since < BLOW ? change : 0;
+    const all = (last?.change ?? 0) + more;
+    who.pushed = { since, tick: play.tick, change: all };
+    if (all < STAGGERS) continue;
+    // One blow counts once, in the tick in which it gets that hard.
+    const isNew = all - more < STAGGERS;
+    const falls = all >= KNOCKS_DOWN && all - more < KNOCKS_DOWN;
+    if ("along" in who) {
+      if (falls && !isOnBag(who.along)) who.down = play.tick + Math.round(LIES * TICKS);
+      if (!falls || !who.down) continue;
+      facts.push({ type: "fell", who: who.id, by, tick: play.tick, stands: who.down });
+    } else {
+      if (isNew) who.busyUntil = Math.max(who.busyUntil, play.tick + Math.round(SHAKES * TICKS));
+      if (!falls) continue;
+      who.skid = groundFielder(who, play.tick, hands.weather, supportOf(hands, who));
+      who.busyUntil = who.skid.stand;
+      const { skid } = who;
+      facts.push({ type: "fell", who: who.id, by, tick: play.tick, stands: skid.stand, skid });
+    }
+  }
+};
+
+/**
+ * Where a runner is and which way he goes, for those who have to keep out of his way. Whoever nears a
+ * base may turn there, so he is seen on the way to the next one too, as far from the corner as he is.
+ */
+const asSeen = (r: RunnerNow): OnTheRun[] => {
+  const [ux, uz] = headingOf(r.along);
+  const now: OnTheRun = { at: runnerSpot(r), velocity: [ux * r.pace, uz * r.pace] };
+  const next = (Math.floor(r.along / LEG) + 1) as Bag;
+  if (r.slide || r.pace < 2 || next > 3) return [now];
+  const [vx, vz] = headingOf(next * LEG);
+  const left = next * LEG - r.along;
+  const corner = BAG_AT[next];
+  return [
+    now,
+    { at: [corner[0] - vx * left, corner[1] - vz * left], velocity: [vx * r.pace, vz * r.pace] },
+  ];
+};
+
 const moveFielder = (
   play: LivePlay,
   f: FielderNow,
+  runners: readonly OnTheRun[],
   weather?: Weather,
   body?: BatPhysics["body"],
 ) => {
@@ -247,12 +381,13 @@ const moveFielder = (
     return;
   }
   const intent = play.intents[f.id];
-  const to =
+  const wants =
     intent?.do === "go" || intent?.do === "dive"
       ? intent.to
       : intent?.do === "cover"
-        ? BAG_AT[intent.bag as Bag]
+        ? coverSpot(intent.bag as Bag)
         : null;
+  const to = giveWay(f, wants, inHisWay(play, f, runners));
   if (!to && f.vx === 0 && f.vz === 0) return;
   // Off the ground, nobody stops or turns.
   if (f.lunge && (f.lunge.kind || intent?.do !== "dive")) drift(f);
@@ -290,6 +425,24 @@ const skid = (
   }
 };
 
+/** Metres that two runners on the same path stay apart. */
+const APART = 1;
+/** Somebody who was knocked down slides on over the dirt, never as far as a base. */
+const tumble = (r: RunnerNow, ahead?: RunnerNow, behind?: RunnerNow) => {
+  const slower = Math.max(0, Math.abs(r.pace) - (0.5 * 9.81) / TICKS);
+  r.pace = r.pace < 0 ? -slower : slower;
+  const least = Math.max(
+    r.touched * LEG + (r.along > r.touched * LEG ? 0.02 : 0),
+    behind?.along ?? 0,
+  );
+  const most = Math.min((r.touched + 1) * LEG - 0.5, ahead?.along ?? Infinity);
+  const to = r.along + r.pace / TICKS;
+  if (to > least && to < most) r.along = to;
+  else r.pace = 0;
+};
+/** Metres beside his line from which a runner can still go down for a base. */
+const OFF_LINE = 0.15;
+
 const moveRunner = (
   play: LivePlay,
   r: RunnerNow,
@@ -303,6 +456,10 @@ const moveRunner = (
 ) => {
   clock?.starts.set(r, r.along);
   if (play.tick < r.starts) return;
+  if (r.down !== undefined) {
+    if (play.tick < r.down) return tumble(r, ahead, behind);
+    delete r.down;
+  }
   if (crossingFirst(r)) {
     r.pace = nextPace(r, 1);
     return crossFirst(r, 1);
@@ -336,7 +493,7 @@ const moveRunner = (
         way > 0
           ? !ahead || ahead.along >= target * LEG + 0.5
           : !behind || behind.along <= target * LEG - 0.5;
-      if (room) {
+      if (room && hypot(r.aside?.x ?? 0, r.aside?.z ?? 0) < OFF_LINE) {
         const defender = play.fielders.find((f) => distance([f.x, f.z], BAG_AT[target]) < 2);
         const slide = beginSlide(
           r,
@@ -361,7 +518,7 @@ const moveRunner = (
   let to = r.along + r.pace / TICKS;
   if (r.pace > 0) {
     // Nobody may pass the runner in front.
-    if (ahead) to = Math.max(r.along, Math.min(to, ahead.along - 0.5));
+    if (ahead) to = Math.max(r.along, Math.min(to, ahead.along - APART));
     const next = (r.touched + 1) as Bag;
     const contact = toFirst ? FIRST_TOUCH : next * LEG;
     if (to < contact) {
@@ -382,7 +539,7 @@ const moveRunner = (
   if (r.pace < 0) {
     const bag = r.mustReturn ? r.from : r.touched;
     // Nor may anyone go back to a bag, or past a runner, that is behind them.
-    const free = behind ? Math.max(bag * LEG, behind.along + 0.5) : bag * LEG;
+    const free = behind ? Math.max(bag * LEG, behind.along + APART) : bag * LEG;
     if (clock && bag && to <= bag * LEG && free === bag * LEG && r.along > free) {
       const when = ((free - r.along) * TICKS) / r.pace;
       clock.arrivals.push({ runner: r, bag, when, returning: true });
@@ -405,7 +562,14 @@ const release = (play: LivePlay, path: BallPath) => {
 
 /** Where a throw is aimed. */
 const targetOf = (play: LivePlay, to: ThrowTo): GroundSpot => {
-  if (typeof to === "number") return BAG_AT[to];
+  if (typeof to === "number") {
+    // To the chest of whoever covers, who stands beside the base.
+    const isCovered = play.fielders.some((f) => {
+      const intent = play.intents[f.id];
+      return intent?.do === "cover" && intent.bag === to;
+    });
+    return isCovered ? coverSpot(to) : BAG_AT[to];
+  }
   const mate = play.fielders.find((f) => f.id === to);
   return mate ? [mate.x, mate.z] : HOME;
 };
@@ -745,7 +909,7 @@ const hitBack = (play: LivePlay, { pitcher }: Hands, path: BallPath) => {
 };
 
 const placesOf = (runners: readonly RunnerNow[]) =>
-  new Map(runners.map((r) => [r.id, r.slide ? slidePoint(r.slide) : onPath(r.along)]));
+  new Map(runners.map((r) => [r.id, runnerSpot(r)]));
 
 /**
  * A throw that strikes a runner bounces off him and stays live: he is out only if he gets in its way
@@ -1097,11 +1261,12 @@ export const tickPlay = (
   followThrow(play, hands);
   const held = play.ball.mode === "held" ? play.ball : null;
   const clock = physical ? fieldClock(play) : undefined;
+  const onTheRun = running(play).flatMap(asSeen);
   for (const f of play.fielders) {
     if (clock && (!held || held.by === f.id)) clock.previous.set(f, [f.x, f.z]);
     lunge(play, f, facts, hands);
     if (f.tag && held?.by !== f.id) delete f.tag;
-    moveFielder(play, f, hands.weather, supportOf(hands, f));
+    moveFielder(play, f, onTheRun, hands.weather, supportOf(hands, f));
     if (held?.by !== f.id || play.tick < f.busyUntil) continue;
     const intent = play.intents[f.id];
     if (intent?.do !== "throw") continue;
@@ -1132,9 +1297,13 @@ export const tickPlay = (
   const runners = running(play);
   const were = placesOf(runners);
   const crossing = runners.find((r) => crossingFirst(r));
-  runners.forEach((r, i) =>
-    moveRunner(play, r, runners[i - 1], runners[i + 1], facts, hands, dice, physical, clock),
-  );
+  const startedAt = new Map(runners.map((r) => [r, r.along]));
+  const inTheWay = hands.physics?.jostle ? play.fielders.filter((f) => playsBall(play, f)) : [];
+  runners.forEach((r, i) => {
+    if (r.aside || inTheWay.length) sidestep(r, inTheWay);
+    moveRunner(play, r, runners[i - 1], runners[i + 1], facts, hands, dice, physical, clock);
+  });
+  peopleMeet(play, hands, runners, startedAt, facts);
   if (!strikesRunner(play, hands, were, facts)) moveBall(play, hands, dice, facts, clock, physical);
   if (clock) {
     for (const event of contacts(play, clock, hands, dice)) {

@@ -14,8 +14,8 @@ import { roleOf } from "../timeline/inPlay";
 const FRAME = 1 / 60;
 /** Meters the ball may go from one picture to the next: faster than any throw. */
 const FARTHEST = 50 * FRAME;
-/** Games in which a throw hits a runner. It happens about once in thirty. */
-const GAMES = [1031, 2017, 4039];
+/** Games in which a throw hits a runner. It happens about once in forty. */
+const GAMES = [1039, 1092, 1214];
 
 it.each(GAMES)(
   "game %i: a throw comes off the runner it hits, where he is seen",

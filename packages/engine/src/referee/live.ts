@@ -1,5 +1,5 @@
 import type { Bag, FielderNow, LivePlay, OutMade, PlayerId, RunnerNow } from "../contract";
-import { BAG_AT, distance, isOnBag, LEG, onPath, REACH, TICKS } from "../physics";
+import { BAG_AT, distance, isOnBag, LEG, REACH, runnerSpot, TICKS } from "../physics";
 
 /** Runners still in the play, lead runner first. */
 export const running = (play: LivePlay): RunnerNow[] => play.runners.filter((r) => r.done === null);
@@ -67,7 +67,7 @@ export const outsNow = (
       !isOnBag(runner.along) &&
       runner.along > 0.5 &&
       play.tick - since > 4 &&
-      distance(at, onPath(runner.along)) < (physical ? REACH.standing.reach : TAG)
+      distance(at, runnerSpot(runner)) < (physical ? REACH.standing.reach : TAG)
     )
       out(runner, physical && forced ? "force" : "tag", null);
     // One at a time: an out can take a force off the others.

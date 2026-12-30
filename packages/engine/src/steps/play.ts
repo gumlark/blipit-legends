@@ -31,11 +31,11 @@ import {
 } from "../people";
 import type { Alignment, BatPhysics, OnTheMound } from "../physics";
 import {
-  BAG_AT,
   ballAt,
   battedPath,
   type Block,
   blocksFrom,
+  coverSpot,
   distance,
   forecastBall,
   freshness,
@@ -46,8 +46,8 @@ import {
   landingOf,
   LEG,
   loosePath,
-  onPath,
   readySpot,
+  runnerSpot,
   slidePoint,
   TICKS,
   upAgain,
@@ -123,10 +123,10 @@ const spotAt = (
   const [x, z] = park?.fence ? insidePark(ready, park) : ready;
   if (going === 2 && spot === (by.bats === "R" ? "2B" : "SS")) {
     // On his way since the pitcher moved.
-    const [bx, bz] = BAG_AT[2];
+    const [bx, bz] = coverSpot(2);
     return [bx + (x - bx) * 0.25, bz + (z - bz) * 0.25];
   }
-  if (going === 3 && spot === "3B") return BAG_AT[3];
+  if (going === 3 && spot === "3B") return coverSpot(3);
   return [x, z];
 };
 
@@ -450,7 +450,7 @@ const sample = (play: LivePlay): void => {
   track.rows.push([
     ...play.fielders.flatMap((f) => [cm(f.x), cm(f.z)]),
     ...play.runners.flatMap((r) => {
-      const [x, z] = r.slide ? slidePoint(r.slide) : onPath(Math.min(r.along, 4 * LEG));
+      const [x, z] = runnerSpot(r);
       return [cm(x), cm(z)];
     }),
     ...ballSpot(play).map(cm),

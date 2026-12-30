@@ -239,6 +239,13 @@ export interface FieldSkid {
   stand: number;
 }
 
+/** The last time somebody ran into him, and by how much that has changed his speed, in m/s. */
+export interface Pushed {
+  since: number;
+  tick: number;
+  change: number;
+}
+
 export interface FielderNow {
   /** Glove offset at the end of the last tag sweep. */
   tag?: { since: number; began?: number; runner: PlayerId; offset: Triple };
@@ -260,6 +267,7 @@ export interface FielderNow {
   /** In the middle of a dive or a leap, until that tick. */
   lunge: { how: "dive" | "leap"; until: number; kind?: FieldSkid["kind"] } | null;
   skid?: FieldSkid;
+  pushed?: Pushed;
   /** An airborne ball in the closing glove, still to survive landing. */
   pocket?: FlyTouch & {
     landing: number;
@@ -304,6 +312,11 @@ export interface RunnerNow {
     lost?: number;
     retouch?: number;
   };
+  /** Metres beside the base path and how fast he goes there, after a step around somebody or a push. */
+  aside?: { x: number; z: number; vx: number; vz: number };
+  /** Knocked down, until this tick. */
+  down?: number;
+  pushed?: Pushed;
   /** Tick from which this runner may move. */
   starts: number;
   /** Has to go back and touch `from` after a catch. */

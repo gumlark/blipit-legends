@@ -8,6 +8,7 @@ export {
   type Throw,
 } from "./ballFlight";
 export { flyInto, type Pouch } from "./flyInto";
+export { jostle, type Jostled, type Upright } from "./jostle";
 export { meet, type Meeting, type Moving } from "./meet";
 export { wall } from "./shapes";
 export { type Blow, type Loose, strike, type Struck } from "./strike";

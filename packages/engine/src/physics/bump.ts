@@ -1,0 +1,172 @@
+import type { BodyMeasurements, FielderNow, GroundSpot, PlayerId, RunnerNow } from "../contract";
+import { clamp, hypot } from "../math";
+import { TICKS } from "./ball";
+import type { BatPhysics } from "./batPhysics";
+import { LEG, onPath } from "./field";
+import { CLEAR } from "./giveWay";
+import { slidePoint } from "./slide";
+
+/** Somebody's trunk from above, for when he runs into somebody. */
+export interface Trunk {
+  mass: number;
+  /** Metres from the middle to where bones and muscle begin, and of soft tissue around them. */
+  core: number;
+  soft: number;
+}
+
+/**
+ * Half of a ribcage's breadth and depth, averaged, at 183 cm and 84 kg, as in the body that Rapier
+ * runs (bodyRig.ts). The soft layer is an estimate.
+ */
+const [CORE, SOFT, BELLY] = [0.155, 0.045, 0.06];
+
+export const trunkOf = (fit: BodyMeasurements = {}): Trunk => {
+  const size = (fit.heightCm ?? 183) / 183;
+  const mass = fit.weightKg ?? 84;
+  const width = clamp(Math.sqrt(mass / 84 / size), 0.8 * size, 1.25 * size);
+  return { mass, core: CORE * width, soft: SOFT * width + BELLY * (fit.softness ?? 0) };
+};
+
+/** Where a runner is: on the base path, or as far beside it as he stepped or was pushed. */
+export const runnerSpot = (r: Readonly<RunnerNow>, along = r.along): GroundSpot => {
+  if (r.slide) return slidePoint(r.slide);
+  const [x, z] = onPath(Math.min(along, 4 * LEG));
+  return r.aside ? [x + r.aside.x, z + r.aside.z] : [x, z];
+};
+
+/** Which way the base path goes where he is, a metre long. */
+export const headingOf = (along: number): GroundSpot => {
+  const leg = clamp(Math.floor(along / LEG), 0, 3) * LEG;
+  const [from, to] = [onPath(leg), onPath(leg + LEG)];
+  return [(to[0] - from[0]) / LEG, (to[1] - from[1]) / LEG];
+};
+
+/** GUESS: how hard a runner at speed pushes to the side, m/s², and how fast he then goes sideways. */
+const [SHIFTS, SIDEWAYS] = [5, 2.5];
+/** Metres a runner leaves his line at most. The rules allow three feet when somebody has the ball. */
+const WIDEST = 0.9;
+/** Seconds ahead for which he looks. */
+const LOOKS = 1;
+
+/** One tick in which a runner steps around those who play the ball, or gets back to his line. */
+export const sidestep = (r: RunnerNow, inTheWay: readonly FielderNow[]): void => {
+  const at = runnerSpot(r);
+  const [ux, uz] = headingOf(r.along);
+  const way = r.pace < 0 ? -1 : 1;
+  const pace = Math.abs(r.pace);
+  const next = way > 0 ? (r.touched + 1) * LEG - r.along : r.along - r.touched * LEG;
+  // He still has to touch first with his foot, and to be on his line for a slide elsewhere.
+  const room = r.from === 0 && r.touched === 0 ? 0.35 + next * 0.1 : (next - 4) * 0.3;
+  const widest = clamp(room, 0, WIDEST);
+  let across = 0;
+  for (const f of pace > 2 ? inTheWay : []) {
+    const [dx, dz] = [f.x - at[0], f.z - at[1]];
+    const ahead = (dx * ux + dz * uz) * way;
+    const closing = pace - (f.vx * ux + f.vz * uz) * way;
+    if (ahead < 0 || closing < 0.5 || ahead > closing * LOOKS) continue;
+    const then = dz * ux - dx * uz + ((f.vz * ux - f.vx * uz) * ahead) / closing;
+    const lacks = CLEAR + 0.1 - Math.abs(then);
+    if (lacks > 0) across = (then > 0 ? -1 : 1) * lacks;
+  }
+  if (!r.aside && across === 0) return;
+  const now = r.aside ?? { x: 0, z: 0, vx: 0, vz: 0 };
+  const beside = now.z * ux - now.x * uz;
+  const goal = across === 0 ? 0 : clamp(beside + across, -widest, widest);
+  const [wantX, wantZ] = [(-uz * goal - now.x) * 4, (ux * goal - now.z) * 4];
+  const fast = hypot(wantX, wantZ);
+  const share = fast > SIDEWAYS ? SIDEWAYS / fast : 1;
+  const [ax, az] = [wantX * share - now.vx, wantZ * share - now.vz];
+  const change = hypot(ax, az);
+  const part = change > SHIFTS / TICKS ? SHIFTS / TICKS / change : 1;
+  const [vx, vz] = [now.vx + ax * part, now.vz + az * part];
+  const [x, z] = [now.x + vx / TICKS, now.z + vz / TICKS];
+  if (goal === 0 && hypot(x, z) < 0.01 && hypot(vx, vz) < 0.1) delete r.aside;
+  else r.aside = { x, z, vx, vz };
+};
+
+type Person = { who: FielderNow; trunk: Trunk } | { who: RunnerNow; trunk: Trunk; before: number };
+/** Somebody who was pushed in this tick, by how many m/s, and who did it. */
+export interface Bump {
+  who: FielderNow | RunnerNow;
+  by: PlayerId;
+  change: number;
+}
+
+const isRunner = (p: Person): p is Extract<Person, { before: number }> => "before" in p;
+
+/** Whoever touches somebody else in this tick is where Rapier puts him, and as fast. */
+export const bump = (
+  physics: BatPhysics,
+  people: readonly Person[],
+  settled: (r: RunnerNow) => boolean,
+): Bump[] => {
+  if (!physics.jostle) return [];
+  const spots = people.map(
+    (p): GroundSpot => (isRunner(p) ? runnerSpot(p.who) : [p.who.x, p.who.z]),
+  );
+  const wide = people.map(({ trunk }) => trunk.core + trunk.soft);
+  const bumps: Bump[] = [];
+  const done = new Set<number>();
+  for (let i = 0; i < people.length; i++) {
+    if (done.has(i)) continue;
+    // Everyone who touches him, or touches somebody who does.
+    const group = [i];
+    for (const a of group)
+      for (let b = 0; b < people.length; b++) {
+        if (group.includes(b) || done.has(b) || (isRunner(people[a]!) && isRunner(people[b]!)))
+          continue;
+        if (hypot(spots[a]![0] - spots[b]![0], spots[a]![1] - spots[b]![1]) < wide[a]! + wide[b]!)
+          group.push(b);
+      }
+    if (group.length < 2) continue;
+    group.sort((a, b) => a - b);
+    for (const g of group) done.add(g);
+    const velocities = group.map((g): GroundSpot => {
+      const p = people[g]!;
+      if (!isRunner(p)) return [p.who.vx, p.who.vz];
+      const [ux, uz] = headingOf(p.before);
+      const pace = settled(p.who) ? 0 : p.who.pace;
+      return [ux * pace + (p.who.aside?.vx ?? 0), uz * pace + (p.who.aside?.vz ?? 0)];
+    });
+    const starts = group.map(
+      (g, k): GroundSpot => [
+        spots[g]![0] - velocities[k]![0] / TICKS,
+        spots[g]![1] - velocities[k]![1] / TICKS,
+      ],
+    );
+    const after = physics.jostle(
+      group.map((g, k) => ({ ...people[g]!.trunk, at: starts[k]!, velocity: velocities[k]! })),
+      1 / TICKS,
+    );
+    group.forEach((g, k) => {
+      const p = people[g]!;
+      const { at, velocity } = after[k]!;
+      const [vx, vz] = velocity;
+      const change = hypot(vx - velocities[k]![0], vz - velocities[k]![1]);
+      const by = people[group[k === 0 ? 1 : 0]!]!.who.id;
+      if (change > 0) bumps.push({ who: p.who, by, change });
+      if (!isRunner(p)) {
+        [p.who.x, p.who.z] = at;
+        [p.who.vx, p.who.vz] = velocity;
+        return;
+      }
+      const r = p.who;
+      const [ux, uz] = headingOf(p.before);
+      if (!settled(r)) {
+        const leg = Math.floor(p.before / LEG) * LEG;
+        const gone = (at[0] - starts[k]![0]) * ux + (at[1] - starts[k]![1]) * uz;
+        r.along = clamp(p.before + gone, Math.max(leg, r.touched * LEG), leg + LEG - 0.001);
+        r.pace = clamp(vx * ux + vz * uz, -r.speed, r.speed);
+      }
+      const line = onPath(Math.min(r.along, 4 * LEG));
+      const pace = settled(r) ? 0 : r.pace;
+      r.aside = {
+        x: at[0] - line[0],
+        z: at[1] - line[1],
+        vx: vx - ux * pace,
+        vz: vz - uz * pace,
+      };
+    });
+  }
+  return bumps;
+};

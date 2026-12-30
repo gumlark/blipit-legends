@@ -12,6 +12,7 @@ export {
   placeOf,
   type Ran,
   thrownPath,
+  trunkOf,
   validPark,
 } from "./physics";
 export {

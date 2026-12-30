@@ -6,6 +6,7 @@ Lets a ball fly, bounce and roll in a [Rapier](https://rapier.rs) world. It know
 - `meet(R, a, b, seconds)` asks whether two things on their way will touch, when and where. Nothing bounces.
 - `strike(R, ball, struck, body)` tells how a ball leaves something loose that it has just met, such as a bat. Both have to be placed at the touch, as found by a sweep. Fast things that are only stepped into each other miss, or fly off the wrong way.
 - `flyInto(R, ball, struck, pouch, after)` tells where a ball is a moment after it has touched something soft and open, such as a glove. Whoever asked says what counts as inside. `way` tells how ball and pouch moved until then.
+- `jostle(R, people, seconds)` tells where people who run into each other are a moment later, and how fast. Each is a hard core with a soft layer that pushes back like a spring, seen from above, and nobody turns or tips over.
 - `wall(name, line)` makes a wall from a line on the ground.
 
 ## How things are defined
@@ -44,7 +45,7 @@ Ground that isn't flat goes into `hills`, each with a function for its height. R
 ## Rules that keep it the same everywhere
 
 - **A new world for every ball.** The same throw gives the same path, on every device and in any order.
-- **50 steps a second in the air and when it rolls, 200 near anything it can hit, 1,600 right before something that moves, 50,000 within a `strike`, one every 4 mm of the ball's way in `flyInto`, but at least 1,000 a second.** These numbers are part of the result. Other numbers let a ground ball stop somewhere else, so changing them needs a new engine version.
+- **50 steps a second in the air and when it rolls, 200 near anything it can hit, 1,600 right before something that moves, 50,000 within a `strike`, one every 4 mm of the ball's way in `flyInto`, but at least 1,000 a second, 1,000 in `jostle`.** These numbers are part of the result. Other numbers let a ground ball stop somewhere else, so changing them needs a new engine version.
 - **Things in a fixed order, and poses without the browser's own sine.** A bat that swings at the ball is too fast for `flyBall`: find the touch with a sweep, then ask `strike`.
 - **The bounce and grip of two things are multiplied.** Each number is then right for the ball it was measured with, and another ball only changes its own.
 - **Rapier is handed in, already loaded.** There is one copy, [our own build](../../vendor/rapier/README.md), and this package imports only its types.

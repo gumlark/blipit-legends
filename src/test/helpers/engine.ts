@@ -163,7 +163,7 @@ export const startEngineGame = (
  * engine moves them to other seeds. The throws themselves are still to come.
  */
 export const gameBeforePickoffs = (
-  suits: (throws: PickoffEvent[]) => boolean,
+  suits: (throws: PickoffEvent[], session: Session) => boolean,
   { throws = 1, engine = gameEngine }: { throws?: number; engine?: GameEngine } = {},
 ) => {
   /** What comes next, found on a copy, since a session is never changed in place. */
@@ -183,7 +183,7 @@ export const gameBeforePickoffs = (
     while (!game.view().gameOver) {
       const isOn = game.view().baseLayout.some(Boolean);
       const next = isOn ? lookAhead(game.session()) : [];
-      if (next.length === throws && suits(next)) return game;
+      if (next.length === throws && suits(next, game.session())) return game;
       game.pitch();
     }
   }

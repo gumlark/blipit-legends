@@ -23,6 +23,7 @@ import {
   plantTime,
   REACH,
   reachForTag,
+  runnerSpot,
   slidePoint,
   TICKS,
   touchRunner,
@@ -192,7 +193,7 @@ const aimGlove = (
     if (runner.done !== null || from < 0.5) continue;
     const slide = clock.slides?.get(runner);
     if (!slide && (isOnBag(from) || crossingFirst(runner, from))) continue;
-    const point = slide ? slidePoint(slide) : onPath(from);
+    const point = slide ? slidePoint(slide) : runnerSpot(runner, from);
     const far = distance(previous, point);
     if (far < nearest) {
       target = runner;
@@ -301,8 +302,8 @@ export const contacts = (
     if (start < 0 || start >= until) continue;
     if (hands.physics) {
       if (!glove) continue;
-      const first = prior ? slidePoint(prior) : onPath(from);
-      const last = runner.slide ? slidePoint(runner.slide) : onPath(runner.along);
+      const first = prior ? slidePoint(prior) : runnerSpot(runner, from);
+      const last = runnerSpot(runner);
       const limb = interpolate(first, last, start / until);
       const touch =
         touchRunner(hands.physics, glove, limb, last, slide, start, until) ??

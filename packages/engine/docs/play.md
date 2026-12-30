@@ -109,6 +109,17 @@ Flies and line drives go into the same glove (`receiveFly`). The hand is farther
 
 A ball that the hand doesn't hold is followed until it is clear of the leather (`outOfGlove`). Its loose path starts at that moment and place, and until then nobody else can take it. Half of them are free within 0.04 s of the touch, nearly all within 0.15 s. With tracks on, the `misplayed` event has the way there as `glove`: where the ball and the middle of the palm are at each moment, and which way the glove looks. A glove right in front of a wall is held back by it. If the ball gets to the wall before it is clear of the leather, it is loose there and comes off the wall. Saves keep the event without `glove`, as they do with tracks.
 
+### Room for everyone
+
+Nobody goes through anybody. `physics/giveWay.ts` keeps players out of each other's way, and `physics/bump.ts` works out what happens when that fails.
+
+- **The runner has the base path.** Whoever covers a base stands beside it, on the inner edge (`coverSpot`), as first basemen do on film. A fielder without a play on the ball waits at the edge of the path until the runner is by, unless he is surely across in time. Mates who stand still are walked around.
+- **The fielder who plays the ball has his way to it.** Runners step around him (`sidestep`), at most 0.9 m off their line, and are back on it for the base. A teammate makes room as well.
+- **Whoever still touches somebody is pushed.** Rapier shares the blow out by their weight: a hard core that nothing gets into, and a soft layer around it that gives. That is `jostle` of the `BatPhysics` port. Without it nobody pushes anybody.
+- **A push of 1.5 m/s makes somebody stagger, one of 4 m/s knocks him down.** The event `fell` says who, by whom and until when he lies. These two numbers, 0.3 s to recover and 1.4 s on the ground are guesses from watching games.
+
+In 60 games, players shared a spot about 78 times a game before. Now about one time in two games somebody touches somebody else, and in 100 games two players went down 7 times. The rules about it, obstruction and interference between runners and fielders, are not called yet. `scripts/physics/crowding.ts` counts again.
+
 ## Mistakes
 
 A fielder can drop a ball or throw it away. A dive or a leap can come up empty, which is `missed` and never an error. Every mistake carries the effort of the chance: `routine`, `running`, `dive`, or `leap`.

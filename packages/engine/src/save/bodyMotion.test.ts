@@ -41,6 +41,14 @@ const live = () => {
 const damaged = { ok: false, why: "damaged" };
 
 describe("mid-play saves with physical movement", () => {
+  it("refuses a runner whose place beside his line is damaged", () => {
+    const { saved, runner } = live();
+    runner.aside = { x: 0.2, z: 0, vx: 0, vz: 0 };
+    expect(openSaved(saved).ok).toBe(true);
+    Object.assign(runner.aside, { x: null });
+    expect(openSaved(saved)).toEqual(damaged);
+  });
+
   it("keeps the committed line, call and result through JSON, with no old tracking rows", () => {
     const { saved } = live();
     const opened = openSaved(saved);
