@@ -6,6 +6,7 @@ import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-libra
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { TeamWithRoster } from "@storage/types";
+import { clearDrafts } from "@test/clearDrafts";
 import {
   click,
   openList,
@@ -84,7 +85,7 @@ const ace = {
 describe("CustomTeamEditor — create mode", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    sessionStorage.clear();
+    clearDrafts();
   });
 
   it("starts with the team's names, and leaves with Cancel", () => {
@@ -323,7 +324,7 @@ describe("CustomTeamEditor — renaming a saved team", () => {
 
   beforeEach(async () => {
     vi.clearAllMocks();
-    sessionStorage.clear();
+    clearDrafts();
     // The kept mascot is read from this module the first time a renamed team is saved.
     await import("@feat/teamLogos/art");
   });

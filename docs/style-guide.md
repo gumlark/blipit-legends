@@ -227,7 +227,7 @@ Use `theme.spacing.*` values (`xxs` through `s48`) instead of raw px values.
 
 ### Footer
 
-Every page ends with the site footer, which has the way to report a problem. `PageContainer` brings it. Elsewhere, `PageFooter` goes at the end of whatever scrolls: after the content, and at the bottom of the window when the page is short. It never covers anything. In a game or an unsaved form its links open in a new tab (`newTab`).
+Almost every page ends with the site footer, which has the way to report a problem. `PageContainer` brings it. Elsewhere, `PageFooter` goes at the end of whatever scrolls: after the content, and at the bottom of the window when the page is short. It never covers anything, and nothing of the page comes after it: where a bar of buttons stays at the bottom and only the part above it scrolls (the team editor up to a tablet, the league setup in a low window), there is no footer. In a game or an unsaved form its links open in a new tab (`newTab`).
 
 ### Bars at the bottom
 

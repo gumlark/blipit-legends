@@ -120,11 +120,14 @@ export const pursue = (
     yaw: facing,
     target,
     there,
+    watch = HOME,
     pace = LOW.has(motion) ? RUN : SPRINT,
   }: {
     t0: number;
     /** When they are under the ball and wait for it, if that is sooner. */
     there?: number;
+    /** Where a ball on the ground comes from. */
+    watch?: GroundPoint;
     /** The fastest they can go, metres a second over the whole way. */
     pace?: number;
   } & NonNullable<BattedPlan["fielded"]>,
@@ -168,7 +171,7 @@ export const pursue = (
     if (settled && sideways && metres > 0.15 && metres < SLIDES && seconds < t1 - t0 + QUICKER) {
       actor.shuffle({ t0, t1: Math.min(t1, t0 + seconds), to: reachable, yaw });
     } else {
-      running = sideways && metres > 0.5 && motion === "field_backhand";
+      running = sideways && metres > 0.5 && motion === "field_backhand" && watch === HOME;
       actor.go({
         t0,
         t1,
@@ -176,7 +179,7 @@ export const pursue = (
         yaw,
         turnIn: sideways ? 0.24 : undefined,
         square: running,
-        watch: LOW.has(motion) ? HOME : undefined,
+        watch: LOW.has(motion) || watch !== HOME ? watch : undefined,
         gait: sideways || layout ? "run" : undefined,
         carry: running || DIVES.has(motion),
       });

@@ -69,6 +69,8 @@ Delete `$W/ao.npz` after moving a surface without changing its vertex count, so 
 | `people.py`                                             | Collar, arms, hands, cap, helmet, faces, beards                                                             |
 | `glb.py`, `build.py`                                    | Quantized, meshopt-compressed GLB files                                                                     |
 
+After adding or changing a face, run `python brows.py /tmp/brows.jpg` from this folder. It finds the eyebrows for `features/brows.json` and needs only NumPy and Pillow. Look at the picture: the lines must enclose every eyebrow.
+
 ## Gloves
 
 - The three kinds, `glove` (fielders and pitchers), `mitt` (catcher) and `first` (first baseman), move with the same thumb and finger joints as a bare hand. `leather.py` hangs the leather on them.

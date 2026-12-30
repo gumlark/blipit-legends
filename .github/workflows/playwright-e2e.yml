@@ -15,13 +15,13 @@ on:
       - next
   workflow_dispatch:
 
-# Cancel any in-progress or queued run for the same ref when a new push lands,
-# so that stale runs don't consume unnecessary workflow compute time.
+# A newer commit on a pull request replaces the run for its older one. On master a running run
+# finishes, because Cut release can be waiting for it, and only the newest waiting one follows it.
 # By the pull request's number, because github.ref is the base branch once it has merged.
 # The merge of a release has a group of its own, since release.yml waits for its checks.
 concurrency:
   group: playwright-e2e-${{ github.event.pull_request.number && format('refs/pull/{0}/merge', github.event.pull_request.number) || github.event_name == 'push' && contains(github.event.head_commit.message, '/release/') && github.sha || github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 # Yarn's extra check of the lockfile makes every install slower on a pull request. `lint` does it.
 env:
@@ -34,6 +34,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
+      actions: read
     outputs:
       browser: ${{ steps.changes.outputs.browser }}
     steps:
@@ -44,7 +45,6 @@ jobs:
 
       # First, so that no slow test starts for a pull request that still needs a push.
       - name: Use Node.js
-        if: github.event_name == 'pull_request' && github.base_ref == 'master'
         uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
@@ -55,8 +55,17 @@ jobs:
           BRANCH: ${{ github.head_ref }}
         run: node scripts/release.ts check HEAD^1 "$BRANCH"
 
+      - name: See whether this only cuts a release from a tested commit
+        id: tested
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: node scripts/release.ts passed-on >> "$GITHUB_OUTPUT"
+
       - name: See what the pull request needs
         id: changes
+        env:
+          PASSED_ON: ${{ steps.tested.outputs.passed-on }}
         run: node scripts/what-to-check.mjs
 
   e2e:

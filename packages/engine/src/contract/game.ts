@@ -149,7 +149,7 @@ export interface SeenPitch {
 }
 
 /** Pitches that muscles and fingers threw, see `physics/forcedThrow.ts`. */
-export type ForcedThrowName = "forces-fastball";
+export type ForcedThrowName = "forces-fastball" | "forces-curveball";
 
 export interface PitchPlan {
   kind: PitchKind;

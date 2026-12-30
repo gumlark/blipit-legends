@@ -59,6 +59,8 @@ export const INTRODUCE_BY_POSITION = [
   "{ifRecorded}Here comes the {position}.",
   "{ifRecorded}That brings up the {position}.",
 ];
+/** Not every position is recorded that way. His place in the order nearly always is. */
+export const INTRODUCE_BY_PLACE = ["{ifRecorded}Batting {place}, the {position}."];
 /** The same, when there is nobody on base and an out or two to mention. */
 export const INTRODUCE_WITH_OUTS = [
   "{ifRecorded}{ifOuts}With {outs}, that brings up the {position}.",

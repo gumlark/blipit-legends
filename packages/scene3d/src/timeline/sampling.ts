@@ -35,7 +35,14 @@ import {
 } from "../motion";
 import { placedFoot } from "../motion/footwork";
 import { ankleOver, hipDrop } from "../motion/frame";
-import { openBy, type Opening, palmPoint, solePoint } from "../motion/reach";
+import {
+  facingAfter,
+  openBy,
+  type Opening,
+  palmPoint,
+  solePoint,
+  turnToReach,
+} from "../motion/reach";
 import { boneLength, boneOffset, REST_SKELETON, type Side, SIDES } from "../motion/skeleton";
 import { solveJoint } from "../motion/solver";
 import type { BodyPose, MotionName } from "../motion/types";
@@ -1032,12 +1039,14 @@ const carried = (track: ActorTrack, point: Vec3, from: number, t: number): Vec3 
   return toWorld(sampleRoot(track, t), scale, toLocal(sampleRoot(track, from), scale, point));
 };
 
+const CATCHES = new Set<MotionName>(["field_catch_high", "field_catch_chest", "field_catch_run"]);
+
 /** The points a hand is on its way to or from, and how much each has of it. */
 const pullsOn = (
   track: ActorTrack,
   hand: HandKind,
   t: number,
-): { target: Vec3; share: number; motion: MotionName; opens?: Opening }[] =>
+): { target: Vec3; share: number; motion: MotionName; reach: ReachConstraint; opens?: Opening }[] =>
   track.reaches.flatMap((reach) => {
     const off = Math.abs(t - reach.t);
     const ease = easeToward(track, reach, t);
@@ -1050,8 +1059,20 @@ const pullsOn = (
     // the ball will be, it would pull him forward, and left where the ball was, back.
     const target =
       motion === "field_catch_run" ? carried(track, reach.target, reach.t, t) : reach.target;
-    return [{ target, share: smooth(1 - off / ease), motion, opens: reach.opens }];
+    return [{ target, share: smooth(1 - off / ease), motion, reach, opens: reach.opens }];
   });
+
+const UNTURNED: Opening = { elbow: 0, turn: 0, bend: 0 };
+
+/** On the way from one opening of the glove to the next. */
+const between = (a = UNTURNED, b = UNTURNED, share: number): Opening => {
+  const way = (from: number, to: number) => from + (to - from) * share;
+  return {
+    elbow: way(a.elbow, b.elbow),
+    turn: way(a.turn, b.turn),
+    bend: way(a.bend, b.bend),
+  };
+};
 
 /** Seconds around letting go in which the hand is turned for the pitch, and in which it stays so. */
 const TURNS_IN = 0.1;
@@ -1450,6 +1471,18 @@ const forcedInto = (track: ActorTrack, pose: BodyPose, t: number): BodyPose => {
   return throwByForce(pose, now.moment, { share: now.share, throws: track.throws });
 };
 
+/** How the glove turns for a catch, or for the tag after it: the same all the way there and back. */
+const turnAt = (track: ActorTrack, { t, target }: ReachConstraint): Quat => {
+  const root = sampleRoot(track, t);
+  const { height } = track.physique;
+  const pose = kneeling(
+    onSlope(shiftArms(bodyAt(track, t), clearanceAt(track, t)), root, height, 0),
+    track,
+    t,
+  );
+  return turnToReach(pose, "glove", toLocal(root, height, target!), track.throws);
+};
+
 export const sampleActor = (track: ActorTrack, t: number): ActorFrame => {
   const root = sampleRoot(track, t);
   const scale = track.physique.height;
@@ -1477,11 +1510,32 @@ export const sampleActor = (track: ActorTrack, t: number): ActorFrame => {
     if (pull <= 0) continue;
     const target = toLocal(root, scale, goal.map((v) => v / pull) as unknown as Vec3);
     const weight = Math.min(1, pull);
+    const facing =
+      hand === "glove" && pulls.every(({ motion }) => CATCHES.has(motion))
+        ? facingAfter(
+            pose,
+            hand,
+            pulls.map(({ reach, share }) => ({ turn: turnAt(track, reach), share })),
+            throws,
+          )
+        : undefined;
     // Solve once for the common point. If two kinds of reach overlap,
     // crossfade their stances instead of changing at a clip boundary.
     const base = pose;
     let total = 0;
-    for (const { motion, share, opens } of pulls) {
+    // A catch and the tag right after it are of one kind: blended with itself, an arm can turn its wrist.
+    const kinds = pulls.reduce<{ motion: MotionName; share: number; opens?: Opening }[]>(
+      (soFar, { motion, share, opens }) => {
+        const same = soFar.find((one) => one.motion === motion);
+        if (!same) return [...soFar, { motion, share, opens }];
+        if (same.opens || opens)
+          same.opens = between(same.opens, opens, share / (same.share + share));
+        same.share += share;
+        return soFar;
+      },
+      [],
+    );
+    for (const { motion, share, opens } of kinds) {
       if (share <= 0) continue;
       let solved: BodyPose;
       if (hand === "glove" && motion === "field_slide") {
@@ -1490,18 +1544,18 @@ export const sampleActor = (track: ActorTrack, t: number): ActorFrame => {
         // Start leaning before full extension. Interpolate just the torso:
         // rebuilding the elbow from a pose blend can rotate the wrist
         // differently on either side of the exact ball contact frame.
-        const full = applyReach(base, hand, target, 1, throws);
+        const full = applyReach(base, hand, target, 1, throws, facing);
         solved =
           weight === 1
             ? full
             : {
-                ...applyReach(base, hand, target, weight, throws),
+                ...applyReach(base, hand, target, weight, throws, facing),
                 pelvis: mix(base.pelvis, full.pelvis, weight),
                 chestRot: mix(base.chestRot, full.chestRot, weight),
               };
         if (motion === "field_ground") solved = squat(solved);
       } else {
-        solved = applyReach(base, hand, target, weight, throws);
+        solved = applyReach(base, hand, target, weight, throws, facing);
       }
       if (opens) solved = openBy(solved, opens, weight, throws);
       pose = total ? blendPoses(pose, solved, share / (total + share)) : solved;

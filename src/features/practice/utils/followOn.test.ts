@@ -75,7 +75,7 @@ describe("from one pitch to the next", () => {
   });
 
   // A tap asks for the next pitch early on. A foul goes by itself, just as the pitcher stands up.
-  it.each([0.6, 0.65, 1.6, 1.7, 1.8])(
+  it.each([0.6, 0.65, 0.8, 1, 1.2, 1.4, 1.6, 1.7, 1.8])(
     "the pitcher's arms don't jump %s s after the plate, whether he winds up or not",
     async (after) => {
       const view = startEngineGame().view();

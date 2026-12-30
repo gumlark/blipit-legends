@@ -1,6 +1,7 @@
-import { expect, test } from "@playwright/test";
+import { expect } from "@playwright/test";
 
 import { disableAnimations, resetAppState } from "../../utils/helpers";
+import { pageTest as test } from "../../utils/helpers.pages";
 
 test.describe("Header and start screen", { tag: "@desktop-only" }, () => {
   test("one row of named touch targets at each breakpoint", async ({ page }) => {
@@ -57,6 +58,13 @@ test.describe("Header and start screen", { tag: "@desktop-only" }, () => {
     const start = page.getByTestId("hub-start-season");
     await expect(start).toBeVisible();
     await page.evaluate(() => document.fonts.ready);
+    // The footer names the version, which every release changes.
+    await page
+      .getByRole("contentinfo")
+      .getByText(/^Version \d/)
+      .evaluate((version) => {
+        version.textContent = "Version 3.9.2";
+      });
     await expect(page).toHaveScreenshot("leagues-320.png");
     await start.click();
     const next = page.getByTestId("wizard-next-button");

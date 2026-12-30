@@ -92,9 +92,13 @@ export class BallView {
     scene.add(this.mesh);
   }
 
-  /** Makes it easy to follow, and draws it over whatever is marked on the picture. */
+  /** Makes it easy to follow. */
   standOut(): void {
     this.standsOut = true;
+  }
+
+  /** Draws it over whatever is marked on the picture. */
+  overMarks(): void {
     this.mesh.renderOrder = 71;
     this.mesh.material.transparent = true;
   }

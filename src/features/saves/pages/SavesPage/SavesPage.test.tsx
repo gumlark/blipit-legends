@@ -77,7 +77,7 @@ describe("SavesPage", () => {
     const note = screen.getByRole("note");
     expect(note).toHaveTextContent("A backup keeps all of your progress in one .blipit file.");
     expect(note).toHaveTextContent("You can't export a single save yet.");
-    expect(screen.getAllByRole("button", { name: /^back to/i })).toHaveLength(1);
+    expect(screen.queryAllByRole("button", { name: /^back to/i })).toHaveLength(0);
     expect(screen.getByRole("link", { name: "Back up or restore progress" })).toHaveAttribute(
       "href",
       "/recover/",
@@ -133,12 +133,10 @@ describe("SavesPage", () => {
     await waitFor(() => expect(mockOnSaveDeleted).toHaveBeenCalledTimes(1));
   });
 
-  it("Back to Home button navigates to /", async () => {
+  it("leaves Home to the header when the list is empty", async () => {
     renderSavesPage();
-    await waitFor(() => expect(screen.getByTestId("saves-page-back-button")).toBeInTheDocument());
-    const user = userEvent.setup();
-    await user.click(screen.getByTestId("saves-page-back-button"));
-    expect(screen.getByTestId("home-screen")).toBeInTheDocument();
+    expect(await screen.findByTestId("saves-page-empty")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /back to home/i })).not.toBeInTheDocument();
   });
 
   it("keeps local saves loadable without JSON import or export controls", async () => {

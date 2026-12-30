@@ -12,9 +12,10 @@ import {
   waitForLogLines,
   waitForNewGameDialog,
 } from "../utils/helpers";
+import { pageTest } from "../utils/helpers.pages";
 
 test.describe("Smoke", () => {
-  test("app loads and shows the Home screen", async ({ page }) => {
+  pageTest("app loads and shows the Home screen", async ({ page }) => {
     await resetAppState(page);
     await expect(page.getByTestId("home-screen")).toBeVisible({ timeout: 15_000 });
     await expect(page.getByTestId("home-new-game-button")).toBeVisible();
@@ -22,7 +23,7 @@ test.describe("Smoke", () => {
     await expect(page.getByTestId("home-manage-teams-button")).toBeVisible();
   });
 
-  test("Exhibition button on Home screen shows the Exhibition Setup page", async ({ page }) => {
+  pageTest("Exhibition button on Home screen shows the Exhibition Setup page", async ({ page }) => {
     await resetAppState(page);
     await waitForNewGameDialog(page);
     await expect(page.getByTestId("exhibition-setup-page")).toBeVisible({ timeout: 15_000 });
@@ -55,7 +56,7 @@ test.describe("Smoke", () => {
   // submits the Exhibition Setup page ("Play Ball!").
   // ---------------------------------------------------------------------------
 
-  test("game does not start (no log entries) before Play Ball is clicked", async ({ page }) => {
+  pageTest("game does not start (no log entries) before Play Ball is clicked", async ({ page }) => {
     await resetAppState(page);
     await waitForNewGameDialog(page);
 

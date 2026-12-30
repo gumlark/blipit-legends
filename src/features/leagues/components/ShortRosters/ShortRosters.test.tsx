@@ -19,6 +19,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { type BallgameDb, getDb } from "@storage/db";
 import type { SeasonRecord, TeamRoster } from "@storage/types";
+import { clearDrafts } from "@test/clearDrafts";
 import { rosterOf } from "@test/helpers/customTeams";
 import { createTestDb } from "@test/helpers/db";
 
@@ -96,7 +97,7 @@ beforeEach(async () => {
   HTMLDialogElement.prototype.showModal = function () {
     this.setAttribute("open", "");
   };
-  sessionStorage.clear();
+  clearDrafts();
   _resetLockCacheForTests();
   db = await createTestDb(getRxStorageMemory());
   vi.mocked(getDb).mockResolvedValue(db);
