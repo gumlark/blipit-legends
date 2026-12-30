@@ -86,6 +86,16 @@ describe("UniformScene shots", () => {
     const portraitDistance = camera.position.z;
     await scene.dress({ ...team, site: "road" }, [SAMPLE_PLAYERS[0]]);
     expect(dressed).toHaveBeenLastCalledWith(SAMPLE_PLAYERS[0].id, false);
+    const { cast } = scene as unknown as { cast: { object: Group }[] };
+    expect(cast[0].object.visible).toBe(true);
+    scene.clear();
+    expect(cast[0].object.visible).toBe(false);
+    // Nor does somebody who was still on the way when it was cleared.
+    const late = scene.dress(team, [SAMPLE_PLAYERS[1]]);
+    dressed.mockClear();
+    scene.clear();
+    await late;
+    expect(dressed).not.toHaveBeenCalled();
     await scene.dress({ ...team, site: "road" });
     expect(dressed).toHaveBeenLastCalledWith(SAMPLE_PLAYERS[1].id, false);
     await scene.dress({ ...team, site: "home" });

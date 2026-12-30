@@ -247,7 +247,7 @@ test(
     await page.goto("/");
     await expect.poll(() => matching("$pageview").length).toBe(1);
     expect(snapshots).toHaveLength(0);
-    await page.getByRole("button", { name: "Allow recording" }).click();
+    await page.getByRole("button", { name: "OK", exact: true }).click();
     // The SDK holds the first batch until activity *after* the lazy recorder starts.
     // Stay on the home page while it starts, then verify delivery before navigating.
     await expect

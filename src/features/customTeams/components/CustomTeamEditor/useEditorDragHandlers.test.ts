@@ -6,6 +6,7 @@ import {
   BENCH_DROPPABLE_ID,
   closestPlayer,
   LINEUP_DROPPABLE_ID,
+  PatientPointerSensor,
   useEditorDragHandlers,
 } from "./useEditorDragHandlers";
 
@@ -16,6 +17,7 @@ vi.mock("@dnd-kit/core", async (importOriginal) => {
     ...actual,
     PointerSensor: class {
       static activators = [];
+      constructor(readonly props: unknown) {}
     },
     useSensor: vi.fn((_cls, _opts) => ({})),
     useSensors: vi.fn((...args: unknown[]) => args),
@@ -276,5 +278,39 @@ describe("closestPlayer", () => {
 
   it("aims at a list with nobody on it", () => {
     expect(aimAt(190, [...lists, starter])).toBe(BENCH_DROPPABLE_ID);
+  });
+});
+
+describe("PatientPointerSensor", () => {
+  const start = (current: object) => {
+    const context = { current };
+    const calls = { onMove: vi.fn(), onEnd: vi.fn() };
+    const { props } = new PatientPointerSensor({ ...calls, context } as never) as unknown as {
+      props: typeof calls;
+    };
+    return { context, calls, props };
+  };
+
+  it("ends at once when the list knows where the player is", () => {
+    const { calls, props } = start({ collisions: [{ id: "p2" }], over: { id: "p2" } });
+    props.onEnd();
+    expect(calls.onEnd).toHaveBeenCalledTimes(1);
+  });
+
+  it("draws the last move and waits for the list before it ends", () => {
+    const frames: FrameRequestCallback[] = [];
+    vi.stubGlobal("requestAnimationFrame", (then: FrameRequestCallback) => frames.push(then));
+    const { context, calls, props } = start({ collisions: null, over: null });
+    props.onMove({ x: 1, y: 2 });
+    props.onEnd();
+    expect(calls.onMove).toHaveBeenCalledTimes(2);
+    expect(calls.onMove).toHaveBeenLastCalledWith({ x: 1, y: 2 });
+    context.current = { collisions: [{ id: "p2" }], over: { id: "p1" } };
+    frames.shift()!(0);
+    expect(calls.onEnd).not.toHaveBeenCalled();
+    context.current = { collisions: [{ id: "p2" }], over: { id: "p2" } };
+    frames.shift()!(0);
+    expect(calls.onEnd).toHaveBeenCalledTimes(1);
+    vi.unstubAllGlobals();
   });
 });

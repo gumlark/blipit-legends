@@ -81,7 +81,7 @@ test("the recording question is asked once and leaves the menu usable", async ({
     Object.assign(window, { blipitReport: reporter });
   });
   await page.goto("/");
-  const question = page.getByRole("region", { name: /May we record/ });
+  const question = page.getByRole("region", { name: /Can we record/ });
   await expect(question).toBeInViewport();
   await page.getByTestId("home-help-button").click({ trial: true });
   await question.getByRole("button", { name: "No thanks" }).click();
@@ -96,8 +96,8 @@ test(
   { tag: "@once-per-engine" },
   async ({ page }) => {
     await page.addInitScript(() => Object.assign(window, { blipitReport: () => {} }));
-    const question = page.getByRole("region", { name: /May we record/ });
-    const choices = question.getByRole("button");
+    const question = page.getByRole("region", { name: /Can we record/ });
+    const choices = question.getByRole("button", { name: /^(Don’t count me|No thanks|OK)$/ });
     for (const [width, height] of [
       [360, 640],
       [640, 360],

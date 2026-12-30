@@ -13,6 +13,7 @@ import { startRecordingIfAllowed } from "@feat/recording/recording";
 import { reportFull } from "@feat/space/reportFull";
 import StudioIntro from "@shared/components/StudioIntro";
 import { theme } from "@shared/theme";
+import { sendEvent } from "@shared/utils/analytics";
 import { appLog } from "@shared/utils/logger";
 import { titlePages } from "@shared/utils/pageTitles";
 import { reportPages } from "@shared/utils/reportPages";
@@ -31,6 +32,7 @@ titlePages(router);
 reportPages(router);
 reportFull();
 startRecordingIfAllowed();
+window.addEventListener("appinstalled", () => sendEvent("app_installed"));
 if (__IS_VERCEL_BUILD__) startWebAnalytics();
 
 /** Whoever saved 3D for offline gets its newer files too, once the page has settled. */
