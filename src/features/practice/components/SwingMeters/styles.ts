@@ -71,7 +71,7 @@ export const Panel = styled.div<{
   position: absolute;
   /* On a short phone just above the Swing button, or above where that would be. */
   bottom: ${({ $isShort, $isLifted }) =>
-    $isShort ? ($isLifted ? "128px" : "24px") : `calc(${resultHeight($isLifted)} + 10px)`};
+    $isShort ? ($isLifted ? "128px" : "24px") : `calc(${resultHeight($isLifted)}px + 10px)`};
   ${({ $side }) => $side}: max(${EDGE}, calc(50% - 300px));
   display: flex;
   flex-direction: column;

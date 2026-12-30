@@ -125,7 +125,7 @@ const stepsTo = (
 
 /** Seconds that a change of feet and arms from one movement to the next takes. */
 const CHANGES = 0.46;
-const isDelivery = ({ motion }: ActorSegment) =>
+export const isDelivery = ({ motion }: ActorSegment) =>
   motion === "pitch_windup" || motion === "pitch_stretch";
 
 /**

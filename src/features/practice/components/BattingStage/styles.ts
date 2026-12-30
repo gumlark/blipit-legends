@@ -201,10 +201,10 @@ export const SwingButton = styled.button<{ $isOff: boolean }>`
 `;
 
 /**
- * How far up the bottom of the picture belongs to the words about a hit. They start at its top
+ * Pixels at the bottom of the picture that belong to the words about a hit. They start at its top
  * and grow down, so that nothing moves when the rest is known. The Swing button stays free.
  */
-export const resultHeight = (isLifted: boolean): string => (isLifted ? "324px" : "224px");
+export const resultHeight = (isLifted: boolean): number => (isLifted ? 324 : 224);
 
 /** Sideways it moves to the side that the hitter leaves free, off the pitcher and the ball. */
 export const Feedback = styled.div<{
@@ -215,7 +215,7 @@ export const Feedback = styled.div<{
 }>`
   position: absolute;
   /* While a hit flies, the ball is in the middle and the scoreboard above it. */
-  top: ${({ $isLow, $isLifted }) => ($isLow ? `calc(100% - ${resultHeight($isLifted)})` : "17%")};
+  top: ${({ $isLow, $isLifted }) => ($isLow ? `calc(100% - ${resultHeight($isLifted)}px)` : "17%")};
   left: 50%;
   width: min(320px, 66vw);
   transform: translateX(-50%);
@@ -226,7 +226,7 @@ export const Feedback = styled.div<{
   ${({ $isShort, $side }) =>
     $isShort &&
     css`
-      top: calc(100% - ${resultHeight(false)});
+      top: calc(100% - ${resultHeight(false)}px);
       left: auto;
       ${$side === "right" ? "left" : "right"}: ${EDGE};
       width: calc(100% - 2 * ${EDGE} - 114px);
