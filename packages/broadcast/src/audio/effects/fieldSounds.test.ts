@@ -17,7 +17,7 @@ describe("field sounds", () => {
   });
 
   it("lands contact at once, so it meets the picture", () => {
-    for (const sound of ["bat_solid", "bat_foul", "glove_pop"] as const) {
+    for (const sound of ["bat_solid", "bat_foul", "glove_pop", "mask"] as const) {
       const samples = renderFieldSound(sound, 0, RATE);
       const peak = samples.reduce(
         (best, v, i) => (Math.abs(v) > Math.abs(samples[best]) ? i : best),

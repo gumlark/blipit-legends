@@ -61,6 +61,7 @@ export type MotionName =
   | "catcher_throw"
   | "catcher_toss_knee"
   | "catcher_toss_crouch"
+  | "catcher_masked"
   | "umpire_ready"
   | "umpire_strike"
   | "umpire_strikeout"
@@ -68,6 +69,7 @@ export type MotionName =
   | "umpire_safe"
   | "umpire_foul"
   | "umpire_fair"
+  | "umpire_masked"
   // Batter
   | "bat_stance"
   | "bat_swing"
