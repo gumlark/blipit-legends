@@ -6,6 +6,7 @@ import type { BatPhysics } from "./batPhysics";
 import { insidePark } from "./field";
 import { gloveContact } from "./glove";
 import { REACH } from "./move";
+import { closingOf, gloveAt } from "./pocket";
 import { slideFriction } from "./surface";
 
 const G = 9.81;
@@ -111,7 +112,10 @@ export function diveContact(
   const across = offset("diveSide");
   // The palm cannot drop any farther once its heel drags along the surface.
   const high = Math.max(offset("diveHeight"), 0.045 - at.height);
-  const contact = gloveContact(physics, incoming, hand, across, high);
+  const contact = gloveContact(physics, incoming, hand, across, high, {
+    glove: gloveAt(f.spot),
+    fingers: closingOf(difficulty, dice.normal("diveCloses", f.spot, f.lunge!.until)),
+  });
   if (contact.kind !== "held") return contact;
   // Estimate how firmly the glove will have to close at impact. Model grip as
   // the relative speed the leather can absorb, lower on an off-centre catch.

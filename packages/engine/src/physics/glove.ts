@@ -3,15 +3,30 @@ import { clamp, hypot } from "../math";
 import type { Dice } from "../random";
 import { ballAt, freeFlight, TICKS } from "./ball";
 import type { BatPhysics, Vector } from "./batPhysics";
-import { add, cross, dot, RADIUS, scale } from "./impact";
+import { add, cross, dot, RADIUS, scale, STRUCK_BALL } from "./impact";
+import {
+  closedAfter,
+  type Closing,
+  closingOf,
+  type Glove,
+  gloveAt,
+  GLOVES,
+  inFront,
+  isInPocket,
+  READY,
+  stops,
+} from "./pocket";
+
+/** An average fielder's chance to drop a ball on an ordinary play. */
+const USUAL = 0.0245;
 
 const zero = { x: 0, y: 0, z: 0 };
 const length = (v: Vector) => Math.sqrt(dot(v, v));
 const unit = (v: Vector) => scale(v, 1 / length(v));
 
 /**
- * Local moving frame of a rounded palm with a longer pocket along the fingers.
- * Errors here are metres of glove placement, never a roll deciding the result.
+ * What becomes of a ball that comes at a glove. `across` and `high` are how far the palm is from
+ * the ball's line, to the ball's left and up. Errors here are metres of glove placement, never a roll deciding the result.
  * Only the last segment of the flight is known to the receiver.
  */
 export function gloveContact(
@@ -20,13 +35,29 @@ export function gloveContact(
   hand: Vector,
   across: number,
   high: number,
+  { glove = GLOVES.fielder, fingers = READY }: { glove?: Glove; fingers?: Closing } = {},
 ) {
   const v = add(incoming, hand, -1);
   const speed = length(v);
-  if (speed < 0.1) return { kind: "held" } as const;
+  if (!(speed >= 0.5)) return { kind: "held" } as const;
   const forward = unit(v);
   const right = hypot(v.x, v.z) > 0.001 ? unit({ x: v.z, y: 0, z: -v.x }) : { x: 1, y: 0, z: 0 };
   const vertical = cross(forward, right);
+  if (physics.flyInto) {
+    // The ball's own turning is left out: the flight doesn't say what is left of it.
+    const start = { x: -across, y: -high, z: -inFront(glove) };
+    const met = { position: start, velocity: { x: 0, y: 0, z: speed }, spin: zero };
+    const after = physics.flyInto(STRUCK_BALL, met, glove.held, closedAfter(fingers));
+    if (!after) return { kind: "missed" } as const;
+    // A hard ball may still be on its way out, faster than these fingers can stop it.
+    const seen = add(after.velocity, after.pouch, -1);
+    const isIn = isInPocket(glove, after.position, seen.z);
+    if (isIn && (seen.z > 0 || length(seen) <= stops(fingers, STRUCK_BALL.mass)))
+      return { kind: "held" } as const;
+    const { x, y, z } = after.velocity;
+    const exit = add(add(add(hand, right, x), vertical, y), forward, z);
+    return { kind: "deflected", exit } as const;
+  }
   const centre = add(scale(right, across), vertical, high);
   const contact = physics.sweepSphereCapsule({
     duration: 0.35 / speed,
@@ -85,7 +116,17 @@ export function receiveThrow(
     (0.012 + 0.32 * clamp(drop, 0, 0.06)) *
     (1 + 0.45 * low + 0.4 * high + 0.25 * moving + 0.2 * stretch + (hop ? 0.6 : 0));
   const offset = (key: string) => spread * dice.normal(key, throwNo, receiver.spot);
-  const contact = gloveContact(physics, velocity, hand, offset("gloveSide"), offset("gloveHeight"));
+  const contact = gloveContact(
+    physics,
+    velocity,
+    hand,
+    offset("gloveSide"),
+    offset("gloveHeight"),
+    {
+      glove: gloveAt(receiver.spot),
+      fingers: closingOf(drop / USUAL, dice.normal("gloveCloses", throwNo, receiver.spot)),
+    },
+  );
   if (contact.kind !== "deflected") return contact;
   const loose = freeFlight([at.x, at.z], at.height, contact.exit, tick, weather);
   return { kind: "deflected", path: loose } as const;
