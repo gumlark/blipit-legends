@@ -72,4 +72,26 @@ describe("a runner who loses his helmet", () => {
     const again = buildPlayScript(event, { stage: before, pacing: "realistic" });
     expect(loserIn(again)!.headgear).toEqual(loserIn(lost)!.headgear);
   });
+
+  it("goes round the first baseman on the way to it and back", () => {
+    const game = startEngineGame(3);
+    let stage: Stage | null = null;
+    while (game.events().length < 23) game.pitch();
+    for (const now of game.events().filter(({ seq }) => seq < 23))
+      stage = stageAfter(buildPlayScript(now, { stage, pacing: "realistic" }));
+    // Whoever just singled.
+    const runner = stage!.players.find(({ role }) => role === "batter")!;
+    // Just off the line, where the straight way back leads through the first baseman.
+    runner.gear = [15.24, -16.13];
+    const entry = game.events().find(({ seq }) => seq === 23)!;
+    const { actors } = buildPlayScript(entry, { stage, pacing: "realistic" });
+    const [track, first] = ["runner_1", "1B"].map(
+      (one) => actors.find(({ role }) => role === one)!,
+    );
+    expect(track.headgear?.lies).toEqual(runner.gear);
+    for (let t = 0; t < track.headgear!.on!; t += 0.05) {
+      const [a, b] = [sampleRoot(track, t).at, sampleRoot(first, t).at];
+      expect(Math.hypot(a[0] - b[0], a[1] - b[1]), `at ${t.toFixed(2)}`).toBeGreaterThan(0.6);
+    }
+  });
 });

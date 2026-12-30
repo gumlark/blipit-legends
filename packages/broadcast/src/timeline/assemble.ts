@@ -942,6 +942,13 @@ export const assemble = (
     const busy = role === "C" && stage?.holder === "C" ? Math.max(0, thrownBackBy(draft)) : 0;
     return fetchGear(draft.get(role), lies, { post: member, from: busy });
   });
+  const fetched = Math.max(...covered);
+  if (fetched > 0)
+    keepApart(draft.actors.values(), {
+      until: fetched,
+      // Only who fetches something goes round the others: they had their ways already.
+      movable: (role) => Boolean(draft.actors.get(role)?.track.headgear),
+    });
   const seen = { edited, after: stage?.shot, announced: stage?.announced };
   if (!BREAKS.has(kind))
     return {

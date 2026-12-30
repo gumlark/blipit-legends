@@ -36,8 +36,9 @@ export class LooseGear {
       // Made as the play begins, not at the moment it comes off.
       const mesh = this.of(track);
       const loose = mesh && looseGear(track, time);
-      if (mesh) mesh.visible = Boolean(loose);
       if (!loose) continue;
+      // Somebody else in the same kind may have his on.
+      mesh.visible = true;
       mesh.position.fromArray(loose.at);
       mesh.quaternion.fromArray(loose.turn);
       mesh.scale.setScalar(loose.scale);

@@ -55,6 +55,8 @@ export const loseHelmet = (draft: ScriptDraft, event: PitchEvent): void => {
     const actor = draft.actors.get(roleOf(move));
     if (!playerId || !actor || actor.track.equipment.head !== "helmet") continue;
     const { track } = actor;
+    // He has only just put it back on.
+    if (track.headgear) continue;
     const vary = cosmeticFor(`helmet:${playerId}:${event.seq}`);
     if (!vary.chance(chanceOf(playerId, basesOf(move)))) continue;
     const t = momentAt(track, bagSpot(to as 0 | 1 | 2), vary.range(FALLS.from, FALLS.to));
