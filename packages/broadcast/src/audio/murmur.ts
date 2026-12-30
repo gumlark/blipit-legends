@@ -7,10 +7,12 @@ export interface Murmur {
   setOn(on: boolean): void;
   /** 0–1, as the crowd's own fader. */
   setVolume(volume: number): void;
+  /** Call when the hum has arrived, and on a tap: a phone call can stop the clock. */
+  refresh(): void;
   dispose(): void;
 }
 
-/** About half as loud as the same hum during a game, which the mixer brings to 1.24. */
+/** A little below the same hum in a quiet stretch of a game, measured at the loudspeaker. */
 const QUIET = 0.6;
 const FADE = 0.08;
 const STOPS_AFTER_MS = 120;
@@ -32,6 +34,11 @@ export const createMurmur = (clips: Pick<ClipLibrary, "get">): Murmur => {
     void Promise.resolve(change).catch(() => undefined);
   const fade = (level: number) => fader?.gain.setTargetAtTime(level, ctx!.currentTime, FADE / 4);
 
+  const sound = (): void => {
+    bed?.setRunning(true);
+    settle(ctx?.resume());
+  };
+
   const update = (): void => {
     const next = on && volume > 0;
     if (next && !ctx) {
@@ -40,18 +47,14 @@ export const createMurmur = (clips: Pick<ClipLibrary, "get">): Murmur => {
       fader = ctx.createGain();
       fader.gain.value = 0;
       fader.connect(ctx.destination);
-      bed = createBed(ctx, clips, fader);
+      bed = createBed(ctx, clips, fader, FADE / 4);
     }
     if (next) fade(volume * QUIET);
     if (next === playing) return;
     playing = next;
     if (stopping !== null) clearTimeout(stopping);
     stopping = null;
-    if (next) {
-      bed?.setRunning(true);
-      settle(ctx?.resume());
-      return;
-    }
+    if (next) return sound();
     fade(0);
     stopping = setTimeout(() => {
       stopping = null;
@@ -69,12 +72,21 @@ export const createMurmur = (clips: Pick<ClipLibrary, "get">): Murmur => {
       volume = next;
       update();
     },
+    refresh: () => {
+      if (playing) sound();
+    },
     dispose: () => {
       if (stopping !== null) clearTimeout(stopping);
-      bed?.setRunning(false);
-      settle(ctx?.close());
+      const [last, hum] = [ctx, bed];
+      fade(0);
+      // Closed at once, it would click for whoever leaves the game from the menu.
+      if (last)
+        setTimeout(() => {
+          hum?.setRunning(false);
+          settle(last.close());
+        }, STOPS_AFTER_MS);
       ctx = fader = bed = null;
-      on = false;
+      on = playing = false;
     },
   };
 };

@@ -98,11 +98,43 @@ describe("the crowd behind the menu", () => {
     expect(murmur()!.state).toBe("suspended");
   });
 
+  it("comes in when its recording arrives with the menu already open", async () => {
+    audio.dispose();
+    let arrive = () => {};
+    const arrived = new Promise<void>((resolve) => (arrive = resolve));
+    vi.stubGlobal("fetch", async (url: string) => {
+      await arrived;
+      return {
+        ok: true,
+        arrayBuffer: () => Promise.resolve({ name: /([^/]+)\.mp3$/.exec(url)![1] }),
+      };
+    });
+    audio = createStadiumAudio({ identity: "Mesa Foxes" });
+    await audio.unlock();
+    game = FakeAudioContext.latest!;
+    audio.setPaused(true, true);
+    await wait();
+    expect(murmur()!.sounding()).toEqual([]);
+    arrive();
+    await settle();
+    expect(murmur()!.sounding()).toHaveLength(2);
+  });
+
+  it("comes back with a tap after a phone call", async () => {
+    audio.setPaused(true, true);
+    await wait();
+    murmur()!.state = "interrupted";
+    await audio.unlock();
+    expect(murmur()!.state).toBe("running");
+    expect(murmur()!.sounding()).toHaveLength(2);
+  });
+
   it("ends with the game", async () => {
     audio.setPaused(true, true);
     await wait();
     const crowd = murmur()!;
     audio.dispose();
+    await wait();
     expect(crowd.sounding()).toEqual([]);
     audio.setPaused(true, true);
     await wait();

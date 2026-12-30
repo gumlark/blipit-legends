@@ -6,6 +6,7 @@ import {
   PACING_OPTIONS,
   useBroadcastSettings,
 } from "@blipit/broadcast/components/settings";
+import { useDocumentHidden } from "@blipit/broadcast/components/useDocumentHidden";
 import { onOtherGameOpened, tellGameOpened } from "@feat/engineGames/storage/gameTabs";
 import { useTimePlayed } from "@feat/gameplay/analytics/timePlayed";
 import { useGameStuckReport } from "@feat/gameplay/analytics/useGameStuckReport";
@@ -21,7 +22,7 @@ import {
 } from "@feat/gameplay/context/managerDecisionValues";
 import { usePresentationGate } from "@feat/gameplay/context/presentation";
 import { useAutoPlayScheduler } from "@feat/gameplay/hooks/useAutoPlayScheduler";
-import { useAway, useOutOfView } from "@feat/gameplay/hooks/useAway";
+import { useAway } from "@feat/gameplay/hooks/useAway";
 import { useClassicBooth } from "@feat/gameplay/hooks/useClassicBooth";
 import { useGameAudio } from "@feat/gameplay/hooks/useGameAudio";
 import { usePitchDispatch } from "@feat/gameplay/hooks/usePitchDispatch";
@@ -129,8 +130,9 @@ export const useGameControls = ({
   const [helpOpen, setHelpOpen] = React.useState(false);
   const [covered, setCovered] = React.useState(false);
   const paused = pausedByUser || helpOpen || covered || away || browsing;
-  const outOfView = useOutOfView();
-  const behindMenu = browsing && !pausedByUser && !helpOpen && !covered && !outOfView;
+  // Whoever leaves with the menu open hears nothing, even with the picture popped out.
+  const hidden = useDocumentHidden();
+  const behindMenu = browsing && !pausedByUser && !helpOpen && !covered && !hidden;
   const [currentSaveId, setCurrentSaveId] = React.useState<string | null>(null);
 
   // Sanitize values read from localStorage — invalid entries are coerced to safe defaults

@@ -88,7 +88,11 @@ export const createStadiumAudio: CreateStadiumAudio = ({ identity, game }) => {
       if (disposed) return;
       if (!ctx) open();
       if (!ctx || !engine) return;
-      void engine.load(() => hold?.over);
+      murmur.refresh();
+      void engine.load(() => {
+        murmur.refresh();
+        return hold?.over;
+      });
       await resume();
       // The gesture unlocks the context even when the broadcast itself is paused.
       if (paused && !disposed) await settle(ctx.suspend());

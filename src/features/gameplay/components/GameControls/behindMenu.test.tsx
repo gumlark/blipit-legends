@@ -35,6 +35,7 @@ const setHidden = (hidden: boolean) => {
 
 afterEach(() => {
   Reflect.deleteProperty(document, "hidden");
+  Reflect.deleteProperty(document, "pictureInPictureElement");
   sessionStorage.clear();
   localStorage.clear();
 });
@@ -58,7 +59,12 @@ it.each(["setPaused", "setHelpOpen", "setCovered"] as const)(
   },
 );
 
-it("is a full pause at once when somebody leaves with the menu open", () => {
+it.each([false, true])("is a full pause once somebody leaves, popped out: %s", (popsOut) => {
+  if (popsOut)
+    Object.defineProperty(document, "pictureInPictureElement", {
+      configurable: true,
+      get: () => document.body,
+    });
   const { setMenu, now } = play();
   setMenu(true);
   setHidden(true);

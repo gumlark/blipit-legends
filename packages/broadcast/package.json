@@ -39,6 +39,7 @@
     "./components/settings": "./src/components/settings.ts",
     "./components/settingsFields": "./src/components/settingsFields.tsx",
     "./components/shared.styles": "./src/components/shared.styles.ts",
+    "./components/useDocumentHidden": "./src/components/useDocumentHidden.ts",
     "./components/useFullscreen": "./src/components/useFullscreen.ts",
     "./components/useOutOfSight": "./src/components/useOutOfSight.ts",
     "./highlights/useBestPlays": "./src/highlights/useBestPlays.ts",
