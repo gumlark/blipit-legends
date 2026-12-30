@@ -1710,7 +1710,7 @@ Later that evening the owner widened it: the pitcher should push for real, with 
 
 The owner on 2026-12-29: the hand has a palm and fingers of its own, and that also decides how tight or loose a batter holds the bat, how a fielder throws to another, and how he closes his glove and reacts to a catch.
 
-- **Done when:** There is one hand with a palm, a thumb and four jointed fingers, made once and used everywhere: the grip of a pitch, a fielder's throw, both hands on the bat, and the hand inside the glove. A loose or tight hold on the bat can be felt in the hit as far as real measurements support it. A fielder's throw is made like a pitch: arm, grip and release give it its speed and spin. The glove closes around the ball, and a glove that closes late or badly can drop it. The hand that is drawn is the hand that decides.
+- **Done when:** There is one hand with a palm, a thumb and four jointed fingers, made once and used by every player everywhere: the grip of a pitch, a fielder's throw, both hands on the bat, and the hand inside the glove. A loose or tight hold on the bat can be felt in the hit as far as real measurements support it. A fielder's throw is made like a pitch: arm, grip and release give it its speed and spin. The glove closes around the ball, and a glove that closes late or badly can drop it. The hand that is drawn is the hand that decides.
 - **Skill decides:** How well a hand does its job follows from the player's ratings, so a good fielder closes his glove in time more often. Hits, errors and throws stay in balance over 10,000 games.
 - **Same game everywhere:** A skipped game ends the same as a watched one. If jointed fingers cost too much for skipped games, a simpler rule decides in both, and the fingers show it.
 - **In steps:** The pitch first, with 18.57. Then the fielder's throw, the grip on the bat with 18.37, and the glove with 18.46. Those stories don't wait for the hand.
@@ -1734,6 +1734,16 @@ The owner said yes to it on 2026-12-29. With 18.45 a simple shape stops the ball
 - **Done when:** The net behind home plate is a soft body in Rapier, hung from its posts and cables. A ball pushes it in, loses its speed there and drops down along it, and the net swings back. What is seen is what Rapier worked out. A skipped game ends the same as a watched one. If the soft net can't promise that, the simple shape goes on deciding where the ball goes, and the owner gets the numbers. The net is awake only when it is hit. The cage in batting practice works the same way. It keeps the picture smooth on a phone.
 - **Part of:** the one stadium world (18.52), and the first soft thing in it.
 - **Depends on:** 18.45. **Owner:** Make the 3D sky match the weather
+
+### Story 18.61: Gloves that are broken in and really close
+
+The owner on 2026-12-29: a glove should close much more, and be much more pliable, because it is well used. In the game today they all look like new mitts that nobody has broken in. The hand inside should be built like the pitcher's, for all players.
+
+- **Done when:** A glove looks and moves like well-used leather: it hangs a little open, folds at the pocket and the heel, and closes around the ball until the ball is held. It gives as the ball comes in. Fielders wear a fielder's glove, the catcher a round, thick mitt, and the first baseman a long scoop, each with a shape of its own that is drawn as well as hit. The fingers that close it are those of the hand inside. The glove that is drawn is the glove that decides, and no ball or finger goes through the leather. It works for lefties and righties, with every body size, and on a phone.
+- **The owner sees it first:** A clip of a catch with each of the three, close up and slowed down.
+- **In steps:** First softer leather that closes further, on the gloves of 18.46. Then the shared hand (18.58) moves it from inside. The first step doesn't wait for the second.
+- **Uses what is there:** The physical gloves of [#731](https://github.com/gumlark/blipit-legends/pull/731) have the three kinds already. A first baseman's mitt isn't drawn yet.
+- **Depends on:** 18.46. **Owner:** Make 3D players move naturally, with Make the 3D picture look real
 
 ## Epic 19: Teams, saves, leagues and stats
 

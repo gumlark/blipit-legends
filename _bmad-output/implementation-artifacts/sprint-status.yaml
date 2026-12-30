@@ -1159,6 +1159,11 @@ development_status:
     priority: P2
     description: "Story 18.60: The owner said yes on 2026-12-29. After 18.45"
 
+  18-61-gloves-that-are-broken-in-and-really-close:
+    status: backlog
+    priority: P2
+    description: "Story 18.61: The owner's wish of 2026-12-29. First softer leather that closes further, then the shared hand inside"
+
   epic-18-retrospective:
     status: optional
     description: "Epic 18 retrospective"

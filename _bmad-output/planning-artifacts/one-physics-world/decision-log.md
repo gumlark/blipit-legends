@@ -24,6 +24,7 @@ status: planned, nothing swapped yet
 - **One hand for everything:** a palm, a thumb and four jointed fingers for pitches, throws, the bat and the glove. Ratings decide how well it works. Story 18.58.
 - **The pitcher throws for real:** his whole body has masses and torques, recordings are only the aim, speed and spin come out at release, and no luck is added. Story 18.57.
 - **The form makes the pitch,** and forms may differ much more, all realistic. Story 18.59.
+- **Gloves are broken in:** pliable leather that closes around the ball, with every player's hand inside. Story 18.61.
 - **The net becomes a soft body in Rapier,** after the simple shape. Story 18.60. The steel foul poles belong to 18.45.
 
 ## The discussion: for and against
