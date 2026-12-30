@@ -45,7 +45,7 @@ The home page has four pictures in [`public/images/home/`](../public/images/home
 1. Start an exhibition with the seeded demo teams, Lakewood Legends and Riverside Rockets. Enter `pennant` as the game seed, use sunset or night, dry weather, 3D Broadcast and Ultra quality. Skip the introductions.
 2. In a local capture build, pause the camera and the clock, and pose the scene at the script and second below. The second can differ by a few tenths from one run to the next, and later engine revisions change the sequence, so look for the play itself.
 3. Set the render pixel ratio to one. For each size set the camera aspect, near plane 0.06, eye, target and field of view below. Apply the horizontal offset with `setViewOffset(width, height, x, 0, width, height)`. Update the projection and world matrices, pose the players, update the park and draw the scene. Capture the canvas only, before the HTML scorebug and transport.
-4. Encode as WebP. The page applies a 1.08 contrast and 1.15 saturation filter and a green gradient. The service worker saves all eight files for offline use, about 0.8 MB together. With no picture the dark panel still carries all text and buttons.
+4. Encode as WebP. The page applies a 1.08 contrast and 1.15 saturation filter and a green gradient. The service worker saves all eight files for offline use, about 0.9 MB together. With no picture the dark panel still carries all text and buttons.
 
 Desktop is 2200 × 910 with x at −0.2 × width (batter −0.22). Phone is 1200 × 960 from the same eye.
 
