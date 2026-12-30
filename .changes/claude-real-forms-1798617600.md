@@ -2,4 +2,4 @@
 level: minor
 ---
 
-- Real throws in batting practice come at big league speed, from four kinds of pitchers: overhand, three-quarter, sidearm and submarine. Each keeps his own stance and windup, throws harder or softer by his velocity, and aims high and low.
+- Every pitch in batting practice is now a real throw at big league speed: fastball, sinker, cutter, slider, curveball, changeup and splitter come out of muscles, fingers and grip. Pitchers throw overhand, three-quarter, sidearm or submarine. Each keeps his own stance and windup, throws harder or softer by his velocity, and aims high and low.

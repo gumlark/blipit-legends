@@ -12,7 +12,7 @@ import { handFrame } from "./reach";
 import { sampleMotion } from "./sample";
 import { dot, fromYawPitchRoll, length, multiply, rotate, scale, sub } from "./vec";
 
-const thrown = FORCED["forces-fastball"];
+const thrown = FORCED["forces-three-quarter-fastball"];
 const H = 0.0005;
 
 describe("a throw that came out of forces", () => {
@@ -36,13 +36,15 @@ describe("a throw that came out of forces", () => {
   });
 
   it("starts a pitcher's pitches from the same movement, so that the hitter can't tell them apart", () => {
-    expect(FORCED["forces-curveball"].motion).toEqual(FORCED["forces-fastball"].motion);
+    expect(FORCED["forces-three-quarter-curveball"].motion).toEqual(
+      FORCED["forces-three-quarter-fastball"].motion,
+    );
   });
 
   it("lets the ball go from four clearly different heights, over the top to under the belt", () => {
-    const heights = (
-      ["overhand-fastball", "fastball", "sidearm-fastball", "submarine-fastball"] as const
-    ).map((name) => FORCED[`forces-${name}`].release.at[1]);
+    const heights = (["overhand", "three-quarter", "sidearm", "submarine"] as const).map(
+      (form) => FORCED[`forces-${form}-fastball`].release.at[1],
+    );
     for (let i = 1; i < heights.length; i += 1)
       expect(heights[i - 1]! - heights[i]!).toBeGreaterThan(0.1);
   });

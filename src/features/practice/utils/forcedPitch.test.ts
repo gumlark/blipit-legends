@@ -1,23 +1,13 @@
 import "fake-indexeddb/auto";
 
-import {
-  type ArmForm,
-  armFormOf,
-  FORCED_THROWS,
-  type ForcedThrowName,
-  forcedThrowOf,
-} from "@blipit/engine";
+import { type ArmForm, armFormOf, FORCED_THROWS, type ForcedThrowName } from "@blipit/engine";
 import type { Vec3 } from "@blipit/scene3d/field/geometry";
 import { jointsOf } from "@blipit/scene3d/motion";
 import { FORCED } from "@blipit/scene3d/motion/forcedThrows";
 import { sampleActor, sampleBall, toWorld } from "@blipit/scene3d/timeline/sampling";
 import type { State } from "@feat/gameplay/context/gameStateTypes";
 import { loadGamePhysics } from "@feat/gameplay/engineAdapter/physics";
-import {
-  type PitchCall,
-  type PracticeGame,
-  practiceGame,
-} from "@feat/gameplay/engineAdapter/practice";
+import { type PracticeGame, practiceGame } from "@feat/gameplay/engineAdapter/practice";
 import { beforeAll, describe, expect, it } from "vitest";
 
 import { startEngineGame } from "@test/helpers/engine";
@@ -27,8 +17,8 @@ import { type LivePitch, showPitch, showSwing } from "./livePitch";
 import { chooseCall } from "./pitches";
 import { pitchWords } from "./words";
 
-const NAME = "forces-fastball";
-const CURVE = "forces-curveball";
+const NAME = "forces-three-quarter-fastball";
+const CURVE = "forces-three-quarter-curveball";
 const apart = (a: Vec3, b: Vec3) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
 
 let physics: Awaited<ReturnType<typeof loadGamePhysics>>;
@@ -146,25 +136,26 @@ describe("the pitch that muscles and fingers throw", () => {
     expect(pitcherOf(after).forced!.t).toBeCloseTo(pitcherOf(before).forced!.t - after.back);
   });
 
-  it("comes now and then among the others, always when it is asked for, and by its own name", () => {
-    const kinds = ["fastball", "slider", "curveball"] as const;
-    const calls = (family: "mix" | "forces" | "breaking", pitcher = nameOf("three-quarter")) =>
-      Array.from({ length: 60 }, (_, number) =>
-        chooseCall({ seed: 3, number, kinds, pitcher, family, level: 0 }),
-      );
-    const some = calls("mix").filter(({ forced }) => forced).length;
-    expect(some).toBeGreaterThan(5);
-    expect(some).toBeLessThan(30);
-    expect(new Set(calls("forces").map(({ forced }) => forced))).toEqual(new Set([NAME, CURVE]));
-    const low = calls("forces", nameOf("sidearm")).map(({ forced }) => forced);
-    expect(new Set(low)).toEqual(new Set(["forces-sidearm-fastball"]));
-    const fits = ({ kind, forced }: PitchCall) => !forced || FORCED_THROWS[forced].kind === kind;
-    expect([...calls("mix"), ...calls("breaking")].every(fits)).toBe(true);
-    expect(pitchWords(thrown(1).answer({ swing: false }))).toMatch(
-      /^Real throw: Fastball, 9\d mph$/,
-    );
+  it("comes for every pitch, from the arm slot of whoever throws, and by its own name", () => {
+    const kinds = Object.values(FORCED_THROWS).map(({ kind }) => kind);
+    for (const form of ["overhand", "three-quarter", "sidearm", "submarine"] as const)
+      for (let number = 0; number < 40; number++) {
+        const all = {
+          seed: 3,
+          number,
+          kinds,
+          pitcher: nameOf(form),
+          family: "mix",
+          level: 0,
+        } as const;
+        for (const easy of [false, true]) {
+          const { kind, forced } = chooseCall({ ...all, easy });
+          expect(forced).toBe(`forces-${form}-${kind}`);
+        }
+      }
+    expect(pitchWords(thrown(1).answer({ swing: false }))).toMatch(/^Fastball, 9\d mph$/);
     expect(pitchWords(thrown(1, { name: CURVE }).answer({ swing: false }))).toMatch(
-      /^Real throw: Curveball, (7|8)\d mph$/,
+      /^Curveball, (7|8)\d mph$/,
     );
   });
 });

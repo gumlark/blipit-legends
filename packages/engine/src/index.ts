@@ -6,7 +6,6 @@ export { baseball, battedPath, boundaryAt, fenceDistance, placeOf, validPark } f
 export { BODY_SURFACES, type BodyThing, catcherBody, pitcherBody } from "./physics/bodies";
 export { type BodyResponse, bodyResponse } from "./physics/bodyResponse";
 export type { BodyFrame, BodyRig } from "./physics/bodyRig";
-export type { ArmForm } from "./physics/forcedThrow";
 export { armFormOf, FORCED_THROWS, forcedThrowOf } from "./physics/forcedThrow";
 export {
   type BallNow,

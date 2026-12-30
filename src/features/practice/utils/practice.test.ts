@@ -58,13 +58,13 @@ describe("the pitches", () => {
   it("are of the family that was asked for", () => {
     for (let number = 1; number < 20; number++)
       expect(call(number, { family: "breaking" }).kind).toBe("slider");
-    expect(familiesOf(["fastball", "cutter"])).toEqual(["mix", "fast", "forces"]);
+    expect(familiesOf(["fastball", "cutter"])).toEqual(["mix", "fast"]);
     expect(chooseCall({ seed: 1, number: 1, kinds: ["slider"], pitcher: "p", family: "slow", level: 0 }).kind).toBe("slider"); // prettier-ignore
     expect([isFamily("slow"), isFamily("odd")]).toEqual([true, false]);
   });
 
   it("start down the middle, and some miss the plate only later on", () => {
-    expect(call(1, { easy: true })).toEqual({ kind: "fastball", target: { x: 0, y: 0 } });
+    expect(call(1, { easy: true })).toMatchObject({ kind: "fastball", target: { x: 0, y: 0 } });
     const widest = (level: number) =>
       Math.max(...Array.from({ length: 60 }, (_, n) => Math.abs(call(n, { level }).target.x)));
     expect(widest(0)).toBeLessThan(1);

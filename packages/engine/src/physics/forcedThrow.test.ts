@@ -1,11 +1,12 @@
 import { describe, expect, it } from "vitest";
 
 import type { ForcedThrowName } from "../contract";
+import { PITCH_KINDS } from "../people";
 import { armFormOf, FORCED_THROWS, forcedThrowOf, leavesHand } from "./forcedThrow";
 import { forcedDelivery, pitchAtPlate, type Pitcher3D } from "./pitchFlight3d";
 
 const names = Object.keys(FORCED_THROWS) as ForcedThrowName[];
-const name = "forces-fastball";
+const name = "forces-three-quarter-fastball";
 const by: Pitcher3D = { throws: "R", movement: 0, heightCm: 187 };
 const speedOf = ({ x, y, z }: { x: number; y: number; z: number }) => Math.hypot(x, y, z);
 
@@ -77,11 +78,9 @@ describe("a pitch that muscles and fingers threw", () => {
     expect(share("sidearm")).toBeGreaterThan(0.03);
     expect(share("submarine")).toBeGreaterThan(0.005);
     expect(share("submarine")).toBeLessThan(0.05);
-    for (const id of ids.slice(0, 100)) {
-      const name = forcedThrowOf(id, "fastball")!;
-      expect(FORCED_THROWS[name].kind).toBe("fastball");
-      expect(forcedThrowOf(id, "splitter")).toBeUndefined();
-    }
+    for (const id of ids.slice(0, 100))
+      for (const kind of PITCH_KINDS)
+        expect(FORCED_THROWS[forcedThrowOf(id, kind)].kind).toBe(kind);
   });
 
   it("is a mirror image from the left, and higher from somebody taller", () => {
