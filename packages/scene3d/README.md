@@ -124,7 +124,7 @@ On Low, every visible seating section uses the distant seat model. Zooming acros
 
 ## How a ball is held
 
-A ball on its own draws its own shadow (`scene/contactShadows.ts`), because one dot of the shadow map is often larger than a ball. In a hand or a glove it goes into the map, so that it shades what holds it. `scene/ballSoil.ts` works out how dirty it is from the hops and rolls on dirt that are behind it at that moment. It never shines on the ground up close.
+A ball on its own draws its own shadow (`scene/contactShadows.ts`), because one dot of the shadow map is often larger than a ball. In a hand or a glove it goes into the map, so that it shades what holds it. `timeline/ballSoil.ts` works out how dirty it is from the hops and rolls on dirt that are behind it at that moment. It never shines on the ground up close.
 
 `PitchGrip` (`timeline/types.ts`) names the seven ways to hold a pitch. A `held` stretch of the ball's way carries one; without it the hand uses a fastball's. `renderer/characters/rig.json` has the fingers for each, made by `GRIPS` in `scripts/characters/grip.py`, and `SEAMS` in `timeline/ballTurn.ts` says how the seams lie under them. Both were matched by eye to photos in [Pitching grips](https://commons.wikimedia.org/wiki/Category:Pitching_grips) on Wikimedia Commons, which are only a reference and don't ship.
 
@@ -146,7 +146,7 @@ A ball on its own draws its own shadow (`scene/contactShadows.ts`), because one 
 
 ## Dust and chalk
 
-Both come from the play. `puffsBetween` (`renderer/scene/dust.ts`) finds who slides, where the ball hops and which steps land on a foul line; `surfaceAt` (`renderer/ballpark/surface.ts`) knows what the field is made of there. Change it together with `groundShader.ts`, which paints the field. `renderer/scene/dustView.ts` draws all of it in one call, or in none while the air is clear. Clouds between the camera and the ball thin out.
+Both come from the play. `puffsBetween` (`renderer/scene/dust.ts`) finds who slides, where the ball hops and which steps land on a foul line; `surfaceAt` (`field/playingSurface.ts`) knows what the field is made of there. Change it together with `groundShader.ts`, which paints the field. `renderer/scene/dustView.ts` draws all of it in one call, or in none while the air is clear. Clouds between the camera and the ball thin out.
 
 ## Tests
 

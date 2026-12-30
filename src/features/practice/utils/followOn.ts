@@ -5,7 +5,7 @@ import type { Vec3 } from "@blipit/scene3d/field/geometry";
 import { RUBBER } from "@blipit/scene3d/field/geometry";
 import { openSide } from "@blipit/scene3d/field/practiceNets";
 import { BLEND_SECONDS, getMotionInfo } from "@blipit/scene3d/motion";
-import { soilOf } from "@blipit/scene3d/renderer/scene/ballSoil";
+import { soilOf } from "@blipit/scene3d/timeline/ballSoil";
 import { sampleBallTurn } from "@blipit/scene3d/timeline/ballTurn";
 import { sampleBall, sampleRoot } from "@blipit/scene3d/timeline/sampling";
 import type {

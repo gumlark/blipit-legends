@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 
-import type { Vec3 } from "../../field/geometry";
-import { BALL_RADIUS } from "../../field/geometry";
-import type { BallSegment } from "../../timeline/types";
+import type { Vec3 } from "../field/geometry";
+import { BALL_RADIUS } from "../field/geometry";
 import { soilOf } from "./ballSoil";
+import type { BallSegment } from "./types";
 
 const low = (x: number, z: number): Vec3 => [x, BALL_RADIUS, z];
 const flight = (t0: number, from: Vec3, to: Vec3): BallSegment => ({

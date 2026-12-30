@@ -1,11 +1,11 @@
 import type { GroundPoint, Vec3 } from "../../field/geometry";
 import { BALL_RADIUS } from "../../field/geometry";
 import { groundHeight } from "../../field/ground";
+import { chalkAway, surfaceAt } from "../../field/playingSurface";
 import { ANKLE_HEIGHT } from "../../motion/skeleton";
 import type { MotionName } from "../../motion/types";
 import { sampleActor, sampleRoot, toWorld } from "../../timeline/sampling";
 import type { ActorTrack, BallSegment, PlayScript } from "../../timeline/types";
-import { chalkAway, surfaceAt } from "../ballpark/surface";
 
 /** Dust or chalk that something knocks loose. The same play always raises the same ones. */
 export interface Puff {
@@ -46,7 +46,7 @@ const clamp01 = (k: number) => Math.min(1, Math.max(0, k));
 
 type Flight = Extract<BallSegment, { kind: "flight" }>;
 /** Metres a second at the start of a flight, or at its end. */
-export const speedOf = ({ from, to, accel, t0, t1 }: Flight, end: "start" | "end"): Vec3 => {
+const speedOf = ({ from, to, accel, t0, t1 }: Flight, end: "start" | "end"): Vec3 => {
   const span = Math.max(1e-3, t1 - t0);
   const half = end === "end" ? span / 2 : -span / 2;
   const [x, y, z] = [0, 1, 2].map((n) => (to[n] - from[n]) / span + accel[n] * half);

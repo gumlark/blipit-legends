@@ -1,9 +1,9 @@
-import type { Vec3 } from "../../field/geometry";
-import { BALL_RADIUS } from "../../field/geometry";
-import { groundHeight } from "../../field/ground";
-import type { BallSegment } from "../../timeline/types";
-import { surfaceAt } from "../ballpark/surface";
-import { speedOf } from "./dust";
+import type { Vec3 } from "../field/geometry";
+import { BALL_RADIUS } from "../field/geometry";
+import { groundHeight } from "../field/ground";
+import { surfaceAt } from "../field/playingSurface";
+import { flightVelocity } from "./ballistics";
+import type { BallSegment } from "./types";
 
 /** What a hard hop on the dirt rubs into the leather, and what each metre rolled there adds. */
 const HOP = 0.32;
@@ -23,9 +23,9 @@ const addedBy = (segment: BallSegment, next?: BallSegment): { rolls: number; hop
   const { from, to, t0, t1 } = segment;
   const rolls = ROLLED * Math.hypot(to[0] - from[0], to[2] - from[2]);
   if (segment.kind === "roll") return { rolls, hop: 0 };
-  const falls = -speedOf(segment, "end")[1];
+  const falls = -flightVelocity(segment, t1)[1];
   // A recorded arc comes in pieces, and the last but one can end just above the ground.
-  const goesOnDown = next?.kind === "flight" && -speedOf(next, "start")[1] > FALLS.least;
+  const goesOnDown = next?.kind === "flight" && -flightVelocity(next, next.t0)[1] > FALLS.least;
   if (falls > FALLS.least) return { rolls: 0, hop: goesOnDown ? 0 : HOP * Math.min(1, falls / FALLS.hard) }; // prettier-ignore
   const rises = (Math.abs(segment.accel[1]) * (t1 - t0) ** 2) / 8;
   return touches(from) && rises < TOUCHES ? { rolls, hop: 0 } : none;
