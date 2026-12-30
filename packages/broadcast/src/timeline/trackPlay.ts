@@ -209,6 +209,9 @@ const FROM_BEHIND = 1;
 /** Metres beyond the pickup that he looks. */
 const LOOKS_TO = 6;
 
+/** Metres a second at which a glove comes down for a tag at most. */
+const SWINGS = 7;
+
 /** Seconds that the glove takes to close before the feet turn him round. */
 const CLOSES = 0.1;
 
@@ -1083,7 +1086,16 @@ export class Defense {
         const running = actor.track.segments.some(
           (s) => s.motion === "field_catch_run" && s.t0 <= t && t < s.t1,
         );
-        actor.reach("glove", t, point ?? call.tagPoint, late ? 0.35 : running ? 0.3 : 0.17);
+        const touch = point ?? call.tagPoint;
+        // The engine lets a tag start at the chest, also after a catch overhead.
+        const caught = steps.findLast(
+          (one): one is StepOf<"fielded"> =>
+            one.type === "fielded" && one.by === call.by && one.tick <= call.contactTick,
+        );
+        const since = caught ? this.clock(caught.tick) : -Infinity;
+        const high = Math.max(0, actor.hand("glove", Math.min(t, since))[1] - touch[1]);
+        const swung = Math.max(t, since + high / SWINGS);
+        actor.reach("glove", swung, touch, late ? 0.35 : running ? 0.3 : 0.17);
       }
     }
   }

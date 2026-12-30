@@ -8,6 +8,8 @@ import type { ActorRole, ActorTrack, BallSegment } from "@blipit/scene3d/timelin
 const COMING = 0.03;
 /** Seconds of ease for a glove that its movement brings to the ball, without a reach. */
 const EASE = 0.25;
+/** Seconds after the catch in which a tag is part of the same movement. */
+const TAGS = 0.25;
 
 /** Has every glove that catches this ball open to where it comes from. */
 export const openGloves = (
@@ -28,5 +30,10 @@ export const openGloves = (
     const from = sub(before, flightPosition(comes, t));
     const { pose, root } = sampleActor(track, t);
     reach.opens = openingTo(pose, rotate(axisAngle([0, 1, 0], -root.yaw), from), track.throws);
+    // On the run there is no time to turn the glove back for a tag on somebody who is right there.
+    if (track.segments.findLast(({ t0 }) => t0 <= t)?.motion !== "field_catch_run") return;
+    for (const tag of track.reaches)
+      if (tag.hand === "glove" && tag.target && tag.t > t && tag.t < t + TAGS)
+        tag.opens ??= reach.opens;
   });
 };
