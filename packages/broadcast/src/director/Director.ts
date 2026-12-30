@@ -14,6 +14,8 @@ import { buildPregame, isUntouched } from "../timeline/pregame";
 import type { Stage } from "../timeline/stage";
 import { stageAfter } from "../timeline/stage";
 import { attempt } from "./attempt";
+import type { PlayPlanner } from "./planner";
+import type { PlanOptions } from "./planner.messages";
 
 /**
  * Owns presentation time. Events go in as the simulator produces them; scripts, cues and the
@@ -138,6 +140,16 @@ const LAST_MOMENT = 0.05;
 export const COVER = { closed: 0.15, closing: 0.35 } as const;
 /** Real seconds in which a second press of Skip still means the introductions, not the first pitch. */
 const ONE_PRESS = 0.8;
+/** Real seconds between two looks at the clock from which on nobody is watching a moving picture. */
+const UNSEEN_STEP = 0.25;
+/** Real seconds to wait for a play that is planned beside the page before planning it here. */
+const PATIENCE = 0.9;
+/** So many plays in a row that were waited for in vain, and the page plans all of them. */
+const IN_VAIN = 2;
+/** The longest that people are left standing on purpose while the next play is planned, seconds. */
+const LONGEST_LEAD = 0.4;
+/** Two pictures, in which a finished plan may go unnoticed. */
+const NOTICED_IN = 0.034;
 const BEFORE_THE_FIRST: PregameMoment = { t: 0, board: null };
 const HIGHLIGHT_SOUNDS: ReadonlySet<Cue["kind"]> = new Set(["sound", "umpire", "player", "crowd"]);
 
@@ -160,6 +172,20 @@ export interface DirectorFrame {
   shownAgain?: boolean;
 }
 
+/** A play that is being planned beside the page, while everybody idles on the one before. */
+interface Planning {
+  event: PlayEvent;
+  /** The script it follows. */
+  last: PlayScript;
+  /** When in that script it begins: where everybody stands then is what it was planned from. */
+  startsAt: number;
+  options: PlanOptions;
+  /** Real seconds since it was asked for. */
+  waited: number;
+  /** Undefined until the answer comes, null when there is none. */
+  script?: PlayScript | null;
+}
+
 /** Whether `next` belongs to the turn at bat that `last` left open. */
 const sameTurn = (last: PlayEvent | null, next: PlayEvent): boolean => {
   if (last?.kind !== "pitch" && last?.kind !== "steal") return false;
@@ -170,6 +196,14 @@ const sameTurn = (last: PlayEvent | null, next: PlayEvent): boolean => {
 
 export class Director {
   private queue: PlayEvent[] = [];
+  private planner: PlayPlanner | null = null;
+  private planning: Planning | null = null;
+  /** Real seconds that planning has taken lately. */
+  private plansIn = 0.05;
+  /** Plays in a row that were waited for in vain. */
+  private inVain = 0;
+  /** Nobody sees the picture move, so there is nothing to keep moving. */
+  private unseen = false;
   private script: PlayScript | null = null;
   private time = 0;
   private nextCue = 0;
@@ -348,7 +382,7 @@ export class Director {
       replayComing: this.coming !== null,
       clip: this.clipView(),
       canReplay: this.lastPlay !== null && (this.script !== this.lastPlay || this.shownReveal),
-      canSkip: this.playing,
+      canSkip: this.playing || this.planning !== null,
     };
     next.thrown = this.thrown(next);
     const keys = Object.keys(next) as (keyof DirectorSnapshot)[];
@@ -370,7 +404,7 @@ export class Director {
     while (this.queue.length > MAX_QUEUE) this.settleOne(this.queue.shift()!);
     // With a replay on its way the last picture stays up, or the next would flash past.
     while (!this.playing && !this.coming && !this.replayingThirdOut && this.queue.length > 0)
-      this.startNext();
+      if (!this.startNext()) break;
     this.revealManagerMoves();
     this.publish();
   }
@@ -378,6 +412,7 @@ export class Director {
   private reset(event: PlayEvent): void {
     attempt("stopping the sound", () => this.listener.onFlush?.());
     this.queue = [];
+    this.planning = null;
     this.standBy(event);
     this.clearClips();
     this.lastPlay = null;
@@ -503,32 +538,103 @@ export class Director {
   }
 
   private settleAll(): void {
+    this.planning = null;
     if (this.script && this.playing) this.skipCurrent();
     this.queue.splice(0).forEach((event) => this.settleOne(event));
   }
 
-  private startNext(): void {
-    const event = this.queue.shift();
-    if (!event || this.pacing === "instant") return;
+  /** Whoever plans plays beside the page from now on. Without one they are planned here. */
+  setPlanner(planner: PlayPlanner | null): void {
+    this.planner = planner;
+    this.planning = null;
+  }
+
+  /** What the next play is planned from when it begins `lead` seconds from now in the last one. */
+  private optionsIn(lead: number): PlanOptions | null {
     const { script: last, time, pacing, fromStands, plans, saved } = this;
-    const script = attempt("building a play", () => {
-      const joining = !last || (last.event.kind === "session" && !last.boards);
-      const act = last && actAt(last, time);
-      return buildPlayScript(event, {
-        movement: currentMovement,
-        stage: joining || !act ? this.stage : stageAfter(act.script, act.time),
-        pacing,
-        fromStands,
-        plans,
-        saved,
-      });
+    if (pacing === "instant") return null;
+    const joining = !last || (last.event.kind === "session" && !last.boards);
+    const act = last && actAt(last, time);
+    const from =
+      joining || !act ? { stage: this.stage } : { script: act.script, at: act.time + lead };
+    return { from, pacing, fromStands, plans, saved };
+  }
+
+  private build(event: PlayEvent): PlayScript | null {
+    return attempt("building a play", () => {
+      const { from, ...options } = this.optionsIn(0)!;
+      const stage = "stage" in from ? from.stage : stageAfter(from.script, from.at);
+      return buildPlayScript(event, { ...options, stage, movement: currentMovement });
     });
+  }
+
+  private isStillRight({ event, last, options }: Planning): boolean {
+    return (
+      event === this.queue[0] &&
+      last === this.script &&
+      options.pacing === this.pacing &&
+      options.fromStands === this.fromStands &&
+      options.plans === this.plans &&
+      options.saved === this.saved
+    );
+  }
+
+  /** Asks for a play to be planned beside the page. Returns null when it has to be done here. */
+  private ask(event: PlayEvent): Planning | null {
+    const { planner, script: last, time } = this;
+    if (!planner || !last || this.unseen) return null;
+    const lead = Math.min(LONGEST_LEAD, this.plansIn + NOTICED_IN) * RATE[this.pacing];
+    return attempt("asking for a play", () => {
+      const options = this.optionsIn(lead);
+      const coming = options && planner.plan(event, options);
+      if (!coming) return null;
+      const planning: Planning = { event, last, startsAt: time + lead, options, waited: 0 };
+      const take = (script: PlayScript | null) => {
+        planning.script = script;
+        // Follows a slower stretch at once, and a quicker one little by little.
+        if (script) this.plansIn = Math.max(planning.waited, this.plansIn * 0.9);
+      };
+      coming.then(take, () => take(null));
+      return planning;
+    });
+  }
+
+  /** The script of the play that is next. Undefined: it is not ready, or not yet time for it. */
+  private nextScript(event: PlayEvent): PlayScript | null | undefined {
+    if (this.planning && !this.isStillRight(this.planning)) this.planning = null;
+    const { planning } = this;
+    if (!planning) {
+      this.planning = this.ask(event);
+      return this.planning ? undefined : this.build(event);
+    }
+    const { script, startsAt, waited } = planning;
+    if (script && this.time >= startsAt) {
+      this.inVain = 0;
+      return script;
+    }
+    if (script !== null && waited < PATIENCE && !this.unseen) return undefined;
+    if (waited >= PATIENCE && ++this.inVain >= IN_VAIN) this.planner = null;
+    return this.build(event);
+  }
+
+  /** Returns whether it went on: not while the next play is still being planned, unless `now`. */
+  private startNext(now = false): boolean {
+    const [event] = this.queue;
+    if (!event) return false;
+    if (this.pacing === "instant") {
+      this.queue.shift();
+      return true;
+    }
+    const script = now ? this.build(event) : this.nextScript(event);
+    if (script === undefined) return false;
+    this.planning = null;
+    this.queue.shift();
     if (!script) {
       // Whoever comes next takes their places afresh, not where this play would have left them.
       const { seq, after, inning, battingTeam } = event;
       this.standBy({ kind: "session", seq, before: after, after, inning, battingTeam });
       this.settleOne(event);
-      return;
+      return true;
     }
     this.script = script;
     this.time = 0;
@@ -540,12 +646,14 @@ export class Director {
     this.shownAgain = cut !== null;
     this.cutAt = cut ?? Infinity;
     attempt("preparing a play", () => this.listener.onScript?.(script));
+    return true;
   }
 
   /** Moves presentation time on by `dt` real seconds. */
   advance(dt: number): void {
     if (dt <= 0) return;
     this.sinceIntro += dt;
+    this.unseen = dt > UNSEEN_STEP;
     if (this.replayState) {
       if (!this.replayPaused) {
         this.advanceReplay(dt);
@@ -560,21 +668,24 @@ export class Director {
       this.bringReplay(dt);
       return;
     }
+    if (this.planning) this.planning.waited += dt;
     let left = Math.min(dt, MAX_STEP) * RATE[this.pacing];
     // Nothing to show at all, not even players in their places: go on to what is waiting.
-    while (!this.script && this.queue.length > 0) this.startNext();
+    while (!this.script && this.queue.length > 0) if (!this.startNext()) break;
     while (this.script) {
       const wasPlaying = this.playing;
       const room = wasPlaying ? this.script.duration - this.time : left;
-      const step = Math.min(left, room);
-      this.time += step;
+      // The next play begins from where everybody is then. Going on would only move them back.
+      const until = this.planning ? Math.max(this.time, this.planning.startsAt) : Infinity;
+      const step = Math.min(left, room, until - this.time);
+      this.time = step < until - this.time ? this.time + step : until;
       left -= step;
       this.emitCues();
       if (this.leave(this.script)) break;
       if (wasPlaying && !this.playing && this.finish(this.script)) break;
       // Players keep idling on the last script while the simulator or a manager thinks.
       if (this.playing || this.queue.length === 0) break;
-      this.startNext();
+      if (!this.startNext()) break;
     }
     this.publish();
   }
@@ -686,6 +797,8 @@ export class Director {
     if (this.introducing) this.sinceIntro = 0;
     this.coming = null;
     if (this.replayState) this.endReplay();
+    // It would have begun by now, had it been planned here.
+    if (this.planning) this.startNext(true);
     if (this.playing) this.skipCurrent();
     this.publish();
   }

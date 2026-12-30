@@ -997,7 +997,7 @@ type Looks = Map<number, ArmShift>;
 /** Enough for somebody who is seen moving; anything older is worked out again if it is needed. */
 const REMEMBERED = 48;
 const remember = (known: Looks, look: number, shift: ArmShift): ArmShift => {
-  if (known.size >= REMEMBERED) known.clear();
+  if (known.size >= REMEMBERED) known.delete(known.keys().next().value!);
   known.set(look, shift);
   return shift;
 };
@@ -1036,6 +1036,22 @@ export const clearanceAt = (track: ActorTrack, t: number): ArmShift => {
   const eased = new Float64Array(12);
   for (let i = 0; i < 12; i++) eased[i] = a[i] * wa + b[i] * wb + c[i] * wc;
   return eased;
+};
+const turns = new WeakMap<ActorTrack, number>();
+let lastTurn = 0;
+/**
+ * For a picture that moves on from `t`: works out this person's next look before it is needed, each
+ * at a moment of their own. Everybody's looks are due at once, which would be a lot for one picture.
+ */
+export const lookAhead = (track: ActorTrack, t: number): void => {
+  const looks = clearances.get(track);
+  if (!looks) return;
+  let turn = turns.get(track);
+  // Steps of the golden ratio spread any number of people evenly.
+  if (turn === undefined) turns.set(track, (turn = lastTurn = (lastTurn + 0.618) % 1));
+  const passed = t / LOOKS + 0.5;
+  const middle = Math.floor(passed);
+  if (passed - middle >= turn) askedAt(track, looks, middle + 2);
 };
 /**
  * Motions are made for level ground. On the mound each foot comes down on the dirt below it, and
