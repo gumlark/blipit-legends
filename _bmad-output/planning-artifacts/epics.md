@@ -1163,7 +1163,7 @@ The owner on 2026-12-30: make the live game better and not janky.
 
 - **What it is:** Everything that makes a watched, managed or listened-to game stop for a moment, or a button answer late: between pitches, at contact, at a change of camera, at an inning break and when a menu opens.
 - **Measure first:** The engine's thread times the page's hitches in whole games on 4.0.0: how often, how long, and what the page was doing. The list is ranked by what a player would notice, and mended from the top.
-- **What is known:** Each play is worked out on the page itself, and real physics makes that heavier. That cause is 18.50. The pauses at inning breaks on a computer are 15.6.
+- **What is known:** The largest part measured so far is planning the 3D picture of each play on the page, and the engine's own step is much smaller. Both are 18.50, with the numbers. The pauses at inning breaks on a computer are 15.6.
 - **Done when:** The numbers before and after are in the pull requests, on a computer, an Android phone and an iPhone. In a complete game on High on a computer no picture takes longer than 100 ms after the first pitch (the goal of 15.6), and a tap shows its answer at once also while a play is worked out. Phones get a goal of their own once they are measured. Nothing is made uglier or left out to get there without the owner seeing it.
 - **Depends on:** Nothing. **Owner:** Switch to the new engine for the measuring and 18.50, with the 3D lead for the picture
 
@@ -1755,13 +1755,18 @@ The owner's wish of 2026-12-29: balls can hit heads, helmets, masks and faces to
 
 The owner asked on 2026-12-29 how a live game can use the worker of the skipped games (18.38), and pointed out that the next play can't be worked out ahead when somebody manages or bats.
 
-- **How it works:** The worker holds the running game. The page asks for the next step and shows it. The page keeps the picture, the saving and the buttons.
+- **Measured on 2026-12-30:** When a live game hitches, the larger part is planning the 3D picture of a play, not the engine. On one computer the planning takes 40 ms in a typical play and 86 ms in the worst, and 164 and 436 ms at a quarter of the speed. The engine takes 8 to 13 ms a pitch. Looking for the ball in the pitcher's glove is a third of the planning.
+- **In this order:**
+  1. Plan each play's picture in a worker, while the picture on the screen keeps moving. The way it works today stays as the fallback.
+  2. Make that planning cheaper, starting with the ball in the pitcher's glove.
+  3. The engine's own step beside the page, a person's swing included.
+- **How the third step works:** The worker holds the running game. The page asks for the next step and shows it. The page keeps the picture, the saving and the buttons.
 - **Never ahead of a person:** In a managed game, nothing is worked out past the next question to the manager. A play is worked out after the answer, never before and then thrown away, so nothing that hasn't happened can leak or be lost. A game that is only watched may be one step ahead.
 - **A person's swing, planned in from the start:** Batting in a game (27.1, 27.4) is built on this worker, so the messages between page and worker have a place for a swing and for a pitch that is still in the air. The page notes the time of the tap itself, so a busy page or a slow message never makes a swing late. The worker works out what the bat did with it.
-- **Second part, practice:** Batting practice, and pitching practice later (27.15), use the same worker, so there is one of it. Practice moves over only if the time from the tap to the hit is measured to be no longer than today, on a phone too. Otherwise the moment of contact stays on the page there.
+- **After that, practice:** Batting practice, and pitching practice later (27.15), use the same worker, so there is one of it. Practice moves over only if the time from the tap to the hit is measured to be no longer than today, on a phone too. Otherwise the moment of contact stays on the page there.
 - **Why now:** The owner on 2026-12-30: a live game that is smoother and not janky is a first priority, with the other follow-ups after 4.0.0. The page then only draws and takes taps, and the math runs beside it.
-- **Measure first:** Slow pictures while a play is worked out, with Rapier moving the ball, on a computer, an Android phone and an iPhone. The other causes of hitches are 15.16. The same numbers are taken after it.
-- **Done when:** The first part is done without the second. The same seed and the same choices give the same game with and without the worker. Manager Mode keeps all it can do: every question comes in time and every answer counts. Speed changes, pausing, leaving the page, a second tab, saving and reopening work as before. Only what the page needs is sent, since the whole state of a game is about 700 KB. If the worker fails in the middle of a game, the page goes on from the last step without losing a pitch. It works offline and right after an update.
+- **Still to measure:** The same numbers on an Android phone and an iPhone, and all of them again after each step. The other causes of hitches are 15.16.
+- **Done when:** Each step can go out without the next, and practice doesn't hold up the others. The picture of a play is the same whether the worker or the page planned it. The same seed and the same choices give the same game with and without the worker. Manager Mode keeps all it can do: every question comes in time and every answer counts. Speed changes, pausing, leaving the page, a second tab, saving and reopening work as before. Only what the page needs is sent, since the whole state of a game is about 700 KB. If the worker fails in the middle of a game, the page goes on from the last step without losing a pitch. It works offline and right after an update.
 - **Depends on:** 18.38, 18.41. **Owner:** Switch to the new engine
 
 ### Story 18.51: Offer our Rapier change to its makers

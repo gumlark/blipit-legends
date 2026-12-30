@@ -66,7 +66,7 @@ For later or as research: jointed players (18.48), dirt that reacts (13.53), the
 2. Batters who really swing: 18.68 (trial in draft [#880](https://github.com/gumlark/blipit-legends/pull/880)).
 3. One player page for practice and the team editor: 27.17 (draft [#903](https://github.com/gumlark/blipit-legends/pull/903)).
 
-Beside them, also first priority: a live game without hitches. The hitches are measured first (15.16). Then watched and managed games move into the worker (18.50), which is made for a person's swing from the start, because batting in a game (27.1 to 27.7) is built on it. Batting practice, and pitching practice later, follow only if a tap is answered no slower than today.
+Beside them, also first priority: a live game without hitches. The first numbers say that planning the 3D picture of each play costs more than the engine's own step. So 18.50 goes in this order: that planning moves into a worker while the picture keeps moving, then it is made cheaper, then the engine's step moves too. The last one is made for a person's swing from the start, because batting in a game (27.1 to 27.7) is built on it. The other hitches are 15.16. Batting practice, and pitching practice later, follow only if a tap is answered no slower than today.
 
 In the first follow-up release ([#902](https://github.com/gumlark/blipit-legends/pull/902)): the new traditional mask on every catcher (21.27, models in [#850](https://github.com/gumlark/blipit-legends/pull/850)).
 

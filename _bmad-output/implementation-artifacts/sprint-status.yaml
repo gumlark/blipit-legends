@@ -12,7 +12,7 @@
 #   Its own pull request may then show as closed, so check the files on master.
 # Draft or ready changes often; GitHub has the latest state of each pull request.
 generated: "2026-05-11T18:47:41.946Z"
-last_updated: "2026-12-30T21:27:00.000Z"
+last_updated: "2026-12-30T22:08:00.000Z"
 project: blipit-legends
 project_key: BL
 tracking_system: github
@@ -810,7 +810,7 @@ development_status:
   15-16-a-live-game-without-hitches:
     status: backlog
     priority: P1
-    description: "Story 15.16: First-priority follow-up to 4.0.0 (the owner, 2026-12-30). Measure the hitches first, then mend the worst. The worker is 18.50"
+    description: "Story 15.16: First-priority follow-up to 4.0.0 (the owner, 2026-12-30). The largest cause measured so far is planning each play's picture, mended in 18.50. The other hitches are ranked and mended from the worst"
 
   epic-15-retrospective:
     status: optional
@@ -1155,7 +1155,7 @@ development_status:
   18-50-work-out-watched-and-managed-games-in-the-worker:
     status: backlog
     priority: P1
-    description: "Story 18.50: First-priority follow-up to 4.0.0 (the owner, 2026-12-30). Measured first. Made for a person's swing from the start; practice follows as a second part. Never works out a play before the manager has decided"
+    description: "Story 18.50: First-priority follow-up to 4.0.0 (the owner, 2026-12-30), and the engine thread's next work. Measured: planning each play's picture costs more than the engine. First that planning in a worker, then make it cheaper, then the engine's step, a person's swing included. Practice follows. Never works out a play before the manager has decided"
 
   18-51-offer-our-rapier-change-to-its-makers:
     status: in-progress
