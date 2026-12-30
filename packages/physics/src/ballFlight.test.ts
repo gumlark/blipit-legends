@@ -325,6 +325,33 @@ describe("flyBall", () => {
     expect(last.touch).toEqual({ id: "block", kind: "block" });
   });
 
+  it.each<[string, Shape]>([
+    ["a low box", { kind: "box", half: { x: 0.23, y: 0.04, z: 3 } }],
+    [
+      "a shin",
+      { kind: "capsule", from: { x: 0, y: 0.1, z: -3 }, to: { x: 0, y: 0.1, z: 3 }, radius: 0.06 },
+    ],
+  ])("names %s that a falling ball strikes close to the ground", (id, shape) => {
+    const low: Thing = {
+      id,
+      kind: "low",
+      parts: [
+        {
+          shape,
+          pose: { position: { x: 0, y: shape.kind === "box" ? 0.04 : 0, z: 0 } },
+          surface: hard,
+        },
+      ],
+    };
+    // Some meet the front of it, some the top, all while they still come down.
+    for (const height of [0.23, 0.25, 0.27, 0.29]) {
+      const thrown = at({ x: 20, y: -3, z: 0 }, { position: { x: -1, y: height, z: 0 } });
+      const first = fly(hardball, thrown, { ...open, things: [low] }, untilTouch).at(-1)!;
+      expect(first.position.x).toBeGreaterThan(-0.5);
+      expect(first.touch).toEqual({ id, kind: "low" });
+    }
+  });
+
   it("gives the same path again, whatever flew before", () => {
     const thrown = at({ x: 30, y: 8, z: -20 }, { spin: { x: 100, y: 20, z: 180 } });
     const first = fly(hardball, thrown);

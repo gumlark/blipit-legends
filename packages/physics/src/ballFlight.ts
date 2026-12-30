@@ -277,7 +277,10 @@ export const flyBall = (
       turn = body.angvel();
       const down = at.y < radius + 0.004 + 9.81 / (hz * hz);
       let touch: Moment["touch"] = null;
-      if (before.y < -MIN_HOP && velocity.y > before.y + BLOW && at.y < radius + 0.3) {
+      // One that hopped can't be higher than its new speed takes it in one step. Anything else that turned
+      // it back up is a thing low down.
+      const fromGround = at.y < radius + 0.01 + Math.max(0, velocity.y) / hz;
+      if (before.y < -MIN_HOP && velocity.y > before.y + BLOW && fromGround) {
         touch = GROUND;
         const kept = keptBy(ball, surface, before);
         velocity = {
