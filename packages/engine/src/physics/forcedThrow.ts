@@ -34,9 +34,9 @@ export const FORCED_THROWS: Record<ForcedThrowName, Leaves> = {
   },
   "forces-overhand-cutter": {
     kind: "cutter",
-    at: [-0.2918, 1.8102, 1.7012],
-    velocity: [5.3258, -1.6435, 39.7993],
-    spin: [-42.8343, 99.041, 229.8722],
+    at: [-0.5096, 1.7235, 1.6693],
+    velocity: [5.1491, -1.3524, 39.8332],
+    spin: [-34.2438, 87.6681, 219.1425],
   },
   "forces-overhand-slider": {
     kind: "slider",
@@ -46,9 +46,9 @@ export const FORCED_THROWS: Record<ForcedThrowName, Leaves> = {
   },
   "forces-overhand-curveball": {
     kind: "curveball",
-    at: [-0.0292, 1.7662, 1.6913],
-    velocity: [0.6447, 0.7953, 35.5717],
-    spin: [182.2247, 20.2646, 155.3803],
+    at: [-0.4458, 1.7231, 1.6176],
+    velocity: [-0.1396, 0.9017, 35.5742],
+    spin: [178.019, 33.7301, 190.3336],
   },
   "forces-overhand-changeup": {
     kind: "changeup",
@@ -112,9 +112,9 @@ export const FORCED_THROWS: Record<ForcedThrowName, Leaves> = {
   },
   "forces-sidearm-sinker": {
     kind: "sinker",
-    at: [-0.9368, 0.9712, 1.7039],
-    velocity: [5.0159, 1.0652, 40.3935],
-    spin: [31.1124, -191.7879, 108.6599],
+    at: [-0.9862, 1.1125, 1.6942],
+    velocity: [4.5476, 0.6958, 40.4568],
+    spin: [26.07, -201.3452, 94.9965],
   },
   "forces-sidearm-cutter": {
     kind: "cutter",
@@ -130,15 +130,15 @@ export const FORCED_THROWS: Record<ForcedThrowName, Leaves> = {
   },
   "forces-sidearm-curveball": {
     kind: "curveball",
-    at: [-0.8032, 1.4306, 1.6775],
-    velocity: [3.2769, 0.7556, 34.3892],
-    spin: [54.322, 157.7312, 192.4251],
+    at: [-0.8719, 1.2583, 1.7325],
+    velocity: [6.1724, 1.0568, 33.9824],
+    spin: [46.6659, 193.506, 144.323],
   },
   "forces-sidearm-changeup": {
     kind: "changeup",
-    at: [-1.003, 0.9191, 1.623],
-    velocity: [3.7812, 1.6143, 36.9741],
-    spin: [40.5306, -153.6099, 66.1296],
+    at: [-0.9285, 1.0566, 1.685],
+    velocity: [5.4939, 1.22, 36.7733],
+    spin: [31.154, -150.0652, 64.5301],
   },
   "forces-sidearm-splitter": {
     kind: "splitter",
@@ -160,9 +160,9 @@ export const FORCED_THROWS: Record<ForcedThrowName, Leaves> = {
   },
   "forces-submarine-cutter": {
     kind: "cutter",
-    at: [-0.9697, 0.9016, 1.6786],
-    velocity: [5.3232, 0.8215, 36.9453],
-    spin: [-39.7484, -75.6847, 207.7807],
+    at: [-0.9672, 0.787, 1.6917],
+    velocity: [4.2395, 1.0624, 37.0802],
+    spin: [-43.2954, -63.9503, 217.89],
   },
   "forces-submarine-slider": {
     kind: "slider",
@@ -172,15 +172,15 @@ export const FORCED_THROWS: Record<ForcedThrowName, Leaves> = {
   },
   "forces-submarine-curveball": {
     kind: "curveball",
-    at: [-0.9117, 1.0171, 1.6953],
-    velocity: [2.7267, 1.202, 32.9247],
-    spin: [-39.32, 171.9564, 199.6432],
+    at: [-0.964, 0.8816, 1.6252],
+    velocity: [1.6411, 1.318, 32.9929],
+    spin: [-75.4385, 166.2987, 158.8324],
   },
   "forces-submarine-changeup": {
     kind: "changeup",
-    at: [-0.8727, 0.537, 1.7109],
-    velocity: [4.8094, 3.0067, 35.1397],
-    spin: [102.8375, -104.2033, 92.8265],
+    at: [-0.9562, 0.7327, 1.6963],
+    velocity: [4.4174, 2.6432, 35.2197],
+    spin: [110.7146, -100.9655, 69.8022],
   },
   "forces-submarine-splitter": {
     kind: "splitter",

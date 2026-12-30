@@ -35,6 +35,24 @@ const knee = (hip, foot, l1, l2, toward) => {
   return add(add(hip, way, l1 * c), side, l1 * Math.sqrt(Math.max(0, 1 - c * c)));
 };
 const end = (b, v) => add(at(b.translation()), Q.turn(turn(b.rotation()), v));
+const DEG = Math.PI / 180;
+/** The two fingers that don't throw: root in the palm, bones, spread, and the bends of their joints in degrees. */
+const IDLE = {
+  ring: {
+    root: [0.021, 0.092, 0],
+    long: [0.041, 0.028, 0.022],
+    aside: 0.08,
+    folded: [87, 56, 31],
+    loose: [24, 36, 18],
+  },
+  pinky: {
+    root: [0.04, 0.082, 0],
+    long: [0.033, 0.022, 0.019],
+    aside: 0.15,
+    folded: [73, 58, 32],
+    loose: [18, 36, 20],
+  },
+};
 const all = [];
 let n = 0;
 const result = throwBall(readAim(recorded, { lean: Number(process.env.LEAN ?? 0) }), {
@@ -82,23 +100,18 @@ const result = throwBall(readAim(recorded, { lean: Number(process.env.LEAN ?? 0)
       wrist: end(s.palm, [0, -0.05, 0]),
     });
     const palm = (v) => end(s.palm, add(v, [0, -0.05, 0]));
-    // Ring and little finger aren't in the trial: curled beside the ball, and loose once it is gone.
+    // Ring and little finger aren't in the trial: folded beside each other under the ball, as the
+    // player in the game holds it (`grip.py`), and loose once it is gone.
     const open = s.gone === null ? 0 : Math.min(1, Math.max(0, (s.t - s.gone) / 0.05));
-    const eased = (curled, loose) => palm(add(mul(curled, 1 - open), loose, open));
-    Object.assign(bones, {
-      ring: [
-        palm([0.021, 0.092, 0]),
-        eased([0.034, 0.128, -0.018], [0.026, 0.134, -0.013]),
-        eased([0.034, 0.133, -0.046], [0.027, 0.157, -0.027]),
-        eased([0.03, 0.118, -0.062], [0.026, 0.172, -0.043]),
-      ],
-      pinky: [
-        palm([0.04, 0.082, 0]),
-        eased([0.05, 0.11, -0.016], [0.047, 0.116, -0.012]),
-        eased([0.049, 0.112, -0.038], [0.049, 0.134, -0.024]),
-        eased([0.044, 0.1, -0.05], [0.048, 0.146, -0.037]),
-      ],
-    });
+    for (const [k, { root, long, aside, folded, loose }] of Object.entries(IDLE)) {
+      let [at, angle] = [root, 0];
+      bones[k] = [palm(at)];
+      long.forEach((l, n) => {
+        angle += (folded[n] + (loose[n] - folded[n]) * open) * DEG;
+        at = add(at, [aside * l * Math.cos(angle), Math.cos(angle) * l, -Math.sin(angle) * l]);
+        bones[k].push(palm(at));
+      });
+    }
     for (const [k, f] of Object.entries(s.fingers)) {
       const [a, b] = f.links;
       const top = b.link;

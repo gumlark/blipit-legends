@@ -70,6 +70,8 @@ describe("a throw that came out of forces", () => {
 
   // Measured in healthy wrists: 80 degrees forward, 70 back, 30 toward the little finger, 20 to the
   // thumb, and the forearm rolls 80 either way. Drawn arms are a little longer than the thrower's.
+  // That is why it may go 15% past the wrist's reach here and 10 degrees past the forearm's. It looks
+  // as long as the throw has the whole body, until about 55 ms after the release.
   it.each(Object.entries(FORCED))(
     "%s asks nothing of a wrist that no wrist can do",
     (_, thrown) => {
