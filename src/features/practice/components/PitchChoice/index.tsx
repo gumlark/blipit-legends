@@ -1,0 +1,61 @@
+import * as React from "react";
+
+import type { PitchKind } from "@blipit/engine";
+
+import { FAMILIES, familiesOf, type Family } from "../../utils/pitches";
+import { Choice, Tool } from "../BattingStage/styles";
+import { Later, Options } from "./styles";
+
+interface Props {
+  kinds: readonly PitchKind[];
+  value: Family;
+  /** The pitch on its way was chosen before. */
+  isLater: boolean;
+  onChange: (family: Family) => void;
+}
+
+/** One small button for which pitches come, which opens the others. */
+const PitchChoice: React.FunctionComponent<Props> = ({ kinds, value, isLater, onChange }) => {
+  const [isOpen, setOpen] = React.useState(false);
+  /** The choice that was pressed is gone, so the keyboard goes back to where it opened. */
+  const [wasOpen, setWasOpen] = React.useState(false);
+  const families = familiesOf(kinds);
+  const family = families.includes(value) ? value : "mix";
+  const { label } = FAMILIES.find((each) => each.value === family)!;
+  if (!isOpen)
+    return (
+      <Tool
+        type="button"
+        data-tool
+        autoFocus={wasOpen}
+        aria-expanded={false}
+        onClick={() => setOpen(true)}
+      >
+        <span role="status">
+          Pitches: {label.toLowerCase()}
+          {isLater && <Later>from the next one</Later>}
+        </span>
+      </Tool>
+    );
+  return (
+    <Options data-tool role="group" aria-label="Which pitches come">
+      {FAMILIES.filter((each) => families.includes(each.value)).map((each) => (
+        <Choice
+          key={each.value}
+          type="button"
+          autoFocus={each.value === family}
+          aria-pressed={each.value === family}
+          onClick={() => {
+            onChange(each.value);
+            setOpen(false);
+            setWasOpen(true);
+          }}
+        >
+          {each.label}
+        </Choice>
+      ))}
+    </Options>
+  );
+};
+
+export default PitchChoice;
