@@ -1,5 +1,6 @@
 import * as React from "react";
 
+import type { Told } from "@blipit/broadcast/booth/practice";
 import LoadingPicture from "@blipit/broadcast/components/LoadingPicture";
 import { useBroadcastSettings } from "@blipit/broadcast/components/settings";
 import { useFullscreen } from "@blipit/broadcast/components/useFullscreen";
@@ -32,6 +33,7 @@ import type { Hitter } from "../../utils/picks";
 import { chooseCall } from "../../utils/pitches";
 import type { Control } from "../../utils/practiceReport";
 import { keepProgress, type Landmark, type Progress } from "../../utils/progress";
+import { swingOf } from "../../utils/swingOf";
 import { boardOf, isFarthest, NOTHING, withResult, withSwing } from "../../utils/tally";
 import { flicked, type Height, hitWords, isPerfect, isSolid, LOFT, pitchWords, readAs, resultWords, SPEED_WORDS, swingWords } from "../../utils/words"; // prettier-ignore
 import PauseMenu from "../PauseMenu";
@@ -124,10 +126,13 @@ const BattingStage: React.FunctionComponent<Props> = ({
     swings.current = [];
     setOffer("later");
   }, [rung]);
-  const swung = (settled: Outcome) => {
+  const swung = (settled: Outcome, landing: Landing | null = null) => {
     const { level, climbs } = settings;
     swings.current.push(isSolid(settled.event));
-    if (climbs && level < LEVELS - 1 && hasClimbed(swings.current)) {
+    const climbed = climbs && level < LEVELS - 1 && hasClimbed(swings.current);
+    const isLongest = isFarthest(tally, settled.event, landing);
+    onSwung(swingOf(settled, landing, { faster: climbed, isLongest }));
+    if (climbed) {
       setNews(`Level ${level + 2}! Faster pitches`);
       update({ level: level + 1 });
     } else if (level > 0 && offer === "later" && isTooHard(swings.current)) setOffer("now");
@@ -200,10 +205,14 @@ const BattingStage: React.FunctionComponent<Props> = ({
     playerLooks,
   });
   const marks = React.useRef<Landmark[]>(progress?.marks ?? []);
-  const { onHeard, onSwing, onLanded } = usePracticeSound(identity, paused);
+  const visit = {
+    ...{ seed, isBack: progress !== null },
+    onTold: (told: Told) => report.current?.announced(told),
+  };
+  const { onHeard, onSwing, onLanded, onSwung } = usePracticeSound(identity, paused, visit);
   const onShown = (shown: Outcome, landing: Landing | null) => {
     setShown(true);
-    swung(shown);
+    swung(shown, landing);
     const isGone = shown.event.result === "homerun";
     // After a tap for the next pitch it may still be in the air.
     if (landing && round.time >= landing.t) onLanded({ feet: landing.feet, isGone });

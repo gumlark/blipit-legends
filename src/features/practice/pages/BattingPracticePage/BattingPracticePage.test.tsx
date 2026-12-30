@@ -18,7 +18,17 @@ import BattingPracticePage from ".";
 
 const sendEvent = vi.hoisted(() => vi.fn());
 const playSound = vi.hoisted(() => vi.fn());
+const tellReport = vi.hoisted(() => vi.fn<(told: string) => void>());
+const walt = vi.hoisted(() => ({
+  ...{ welcomeBack: vi.fn(), swung: vi.fn(), setPaused: vi.fn(), setOn: vi.fn() },
+  dispose: vi.fn(),
+}));
 vi.mock("@shared/utils/analytics", async (load) => ({ ...(await load<object>()), sendEvent }));
+// The same pitches in every run.
+vi.mock("@shared/utils/rng", async (load) => ({
+  ...(await load<object>()),
+  generateFreshSeed: () => 7,
+}));
 vi.mock("@shared/hooks/useCustomTeams", () => ({ useCustomTeams: vi.fn() }));
 vi.mock("@blipit/broadcast/support", () => ({
   broadcastSupport: () => null,
@@ -38,9 +48,16 @@ vi.mock("@blipit/broadcast/components/BroadcastGate/useSavedLooks", () => {
 vi.mock("@blipit/broadcast/hooks/useBroadcastScene", () => ({ useBroadcastScene: vi.fn() }));
 vi.mock("@blipit/broadcast/audio", () => ({
   createStadiumAudio: () => ({
-    ...{ playSound, unlock: vi.fn(), dispose: vi.fn(), setVolume: vi.fn() },
+    ...{ playSound, unlock: () => Promise.resolve(), dispose: vi.fn(), setVolume: vi.fn() },
     ...{ setExcitement: vi.fn(), setPaused: vi.fn(), playCrowd: vi.fn() },
   }),
+}));
+
+vi.mock("@blipit/broadcast/booth/practice", () => ({
+  createPracticeWalt: (options: { onTold: (told: string) => void }) => {
+    tellReport.mockImplementation(options.onTold);
+    return walt;
+  },
 }));
 
 const scene = {
@@ -366,6 +383,58 @@ describe("batting", () => {
     });
   });
 
+  describe("Walt", () => {
+    type Told = { came: string; feet: number | null; isLongest: boolean; faster: boolean };
+    const told = (): Told[] => walt.swung.mock.calls.map(([swing]) => swing);
+    /** Swings as the ball comes over the plate, and sees at once whom that told what. */
+    const swingInTime = (isNow: () => boolean) => {
+      for (let i = 0; i < 400 && !isNow(); i++) play(0.05);
+      fireEvent.keyDown(window, { code: "Space" });
+      play(0.3);
+    };
+    const watch = () => {
+      const timing = vi.spyOn(BattingRound.prototype, "timing", "get");
+      return () => timing.mock.results.at(-1)?.value?.isNow === true;
+    };
+
+    it("is told of a hit once everybody has seen what came of it, and only once", async () => {
+      const isNow = watch();
+      await start();
+      for (let i = 0; i < 5; i++) {
+        const before = told().length;
+        swingInTime(isNow);
+        const atOnce = told().slice(before);
+        expect(atOnce.filter(({ came }) => came !== "miss")).toEqual([]);
+        play(10);
+        expect(told()).toHaveLength(Number(swings()));
+      }
+      expect(told().some(({ came }) => came !== "miss")).toBe(true);
+    });
+
+    it("is told how far it went, whether that is the longest, and of faster pitches", async () => {
+      const isNow = watch();
+      await start();
+      const level = () => JSON.parse(localStorage.getItem("battingPractice") ?? "{}").level ?? 0;
+      let longest = 0;
+      const seen = { longest: new Set<boolean>(), faster: new Set<boolean>() };
+      for (let i = 0; i < 30 && seen.longest.size + seen.faster.size < 4; i++) {
+        const [was, before] = [level(), told().length];
+        swingInTime(isNow);
+        play(10);
+        for (const { came, feet, isLongest, faster } of told().slice(before)) {
+          expect(faster).toBe(level() !== was);
+          seen.faster.add(faster);
+          if (feet === null || came === "foul") continue;
+          expect(isLongest).toBe(feet > longest);
+          seen.longest.add(isLongest);
+          longest = Math.max(longest, feet);
+          expect(screen.getByTestId("practice-farthest")).toHaveTextContent(`${longest} ft`);
+        }
+      }
+      expect(seen).toEqual({ longest: new Set([true, false]), faster: new Set([true, false]) });
+    });
+  });
+
   it("has the 3D game's picture and sound settings on a page of the pause menu", async () => {
     await start();
     fireEvent.click(screen.getByRole("button", { name: "Pause" }));
@@ -374,9 +443,12 @@ describe("batting", () => {
     expect(screen.getByRole("button", { name: "Back to the pause menu" })).toHaveFocus();
     fireEvent.change(screen.getByLabelText("3D resolution"), { target: { value: "75" } });
     fireEvent.click(screen.getByRole("button", { name: "Mute crowd" }));
+    expect(walt.setOn).toHaveBeenLastCalledWith(true);
+    fireEvent.click(screen.getByRole("button", { name: "Mute announcer" }));
+    expect(walt.setOn).toHaveBeenLastCalledWith(false);
     expect(JSON.parse(localStorage.getItem("broadcastSettings")!)).toMatchObject({
       renderScale: 75,
-      muted: { crowd: true, effects: false },
+      muted: { crowd: true, effects: false, booth: true },
     });
     // Escape goes back a page, and then on with practice, wherever the focus went.
     screen.getByTestId("batting-stage").focus();
@@ -543,11 +615,18 @@ describe("batting", () => {
   it("reports what was played on the way back to the players", async () => {
     await start();
     play(6);
+    tellReport("heard");
     fireEvent.click(screen.getByTestId("practice-leave"));
     await waitFor(() => expect(screen.getByTestId("start-practice")).toBeInTheDocument());
     expect(sendEvent).toHaveBeenCalledWith(
       "practice_played",
-      expect.objectContaining({ mode: "batting", pitches: 1, swings: 0, speed: "slow" }),
+      expect.objectContaining({
+        mode: "batting",
+        pitches: 1,
+        swings: 0,
+        speed: "slow",
+        announcer: "heard",
+      }),
     );
   });
 
@@ -591,6 +670,7 @@ describe("batting", () => {
     await start();
     swingOnce();
     expect(swings()).toBe("1");
+    expect(walt.welcomeBack).not.toHaveBeenCalled();
     cleanup();
     const kept = JSON.parse(localStorage.getItem("battingProgress")!);
     const cone = { at: [5, 0, -90], isLongest: true };
@@ -605,6 +685,7 @@ describe("batting", () => {
     await waitFor(() => expect(scene.setScoreboard).toHaveBeenCalled());
     expect(swings()).toBe("1");
     expect(scene.markPractice).toHaveBeenCalledWith([5, 0, -90], true);
+    expect(walt.welcomeBack).toHaveBeenCalledOnce();
     swingOnce();
     expect(swings()).toBe("2");
   });

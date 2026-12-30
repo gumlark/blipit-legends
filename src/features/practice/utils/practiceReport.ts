@@ -1,3 +1,4 @@
+import type { Told } from "@blipit/broadcast/booth/practice";
 import { sendEvent } from "@shared/utils/analytics";
 
 import { type Speed } from "./ladder";
@@ -18,6 +19,9 @@ export interface Controlled {
 
 const NONE = { pitches: 0, swings: 0, contacts: 0 };
 
+/** The best that is known of the announcer. "quiet": nothing called for a word. */
+const TOLD: readonly (Told | "quiet")[] = ["quiet", "muted", "failed", "heard"];
+
 /**
  * Counts how much practice is played: totals and fixed words, never who or where. Each report has
  * only what was added since the last one, because a phone may end a hidden page without a word.
@@ -26,6 +30,7 @@ export class PracticeReport {
   private counts = { ...NONE };
   private seconds = 0;
   private told = "";
+  private announcer: Told | "quiet" = "quiet";
 
   constructor(
     private readonly mode: Mode,
@@ -53,6 +58,11 @@ export class PracticeReport {
     if (touched) this.counts.contacts += 1;
   }
 
+  /** Once a line was heard, that counts, whatever else went wrong. */
+  announced(told: Told): void {
+    if (TOLD.indexOf(told) > TOLD.indexOf(this.announcer)) this.announcer = told;
+  }
+
   /** Each report has one speed, so what was played at the old one goes first. */
   changeSpeed(speed: Speed): void {
     if (speed === this.speed) return;
@@ -62,8 +72,12 @@ export class PracticeReport {
 
   send(): void {
     if (this.counts.pitches === 0) return;
-    const { mode, counts, speed, seconds } = this;
-    sendEvent("practice_played", { mode, ...counts, speed, seconds: Math.round(seconds) });
+    const { mode, counts, speed, announcer } = this;
+    const seconds = Math.round(this.seconds);
+    // Nobody talks at pitching practice.
+    const talk: Record<string, string> = mode === "batting" ? { announcer } : {};
+    sendEvent("practice_played", { mode, ...counts, speed, seconds, ...talk });
+    this.announcer = "quiet";
     this.counts = { ...NONE };
     this.seconds = 0;
   }
