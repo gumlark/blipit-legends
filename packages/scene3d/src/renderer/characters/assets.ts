@@ -4,6 +4,7 @@ import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.j
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 
 import type { QualityLevel } from "../types";
+import { BALD_FACE } from "./features/facePaint";
 import { LENDERS, lendHead, TOPLESS, withinPhoto } from "./features/lentHead";
 import { easeHips } from "./hips";
 import people from "./people.json";
@@ -36,6 +37,9 @@ export interface CharacterTextures {
   armNormal: Texture;
   beards: Texture;
   leagueMark: Texture;
+  /** A bald man's face, for the skin under hair that somebody else had in their photograph. */
+  baldSkin: Texture;
+  baldNormal: Texture;
 }
 
 /** One photographed person: a head at every level, and its textures. */
@@ -160,9 +164,11 @@ const TEXTURES: Record<keyof CharacterTextures, string> = {
   beards: "beards",
   armNormal: "arm-normal",
   leagueMark: "league-mark",
+  baldSkin: `faces/${BALD_FACE}`,
+  baldNormal: `faces/${BALD_FACE}-normal`,
 };
 /** Those that hold colors; the others hold measurements. */
-const COLORED: ReadonlySet<string> = new Set(["leagueMark"]);
+const COLORED: ReadonlySet<string> = new Set(["leagueMark", "baldSkin"]);
 /** Clothes and hats, and the shoes, gloves and protective gear, come from separate builds. */
 const MODELS = ["people", "equipment"];
 

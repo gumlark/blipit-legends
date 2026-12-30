@@ -1,7 +1,8 @@
 /** The points a player can spend on stats, in the team editor. */
-import { expect, test } from "@playwright/test";
+import { expect } from "@playwright/test";
 
 import { editTeam, openPlayer, openWholeNewTeam, resetAppState, saveTeam } from "../utils/helpers";
+import { formTest as test } from "../utils/helpers.pages";
 
 test.beforeEach(async ({ page }) => {
   await resetAppState(page);

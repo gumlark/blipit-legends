@@ -1,6 +1,7 @@
-import { expect, test } from "@playwright/test";
+import { expect } from "@playwright/test";
 
 import { disableAnimations, resetAppState } from "../../utils/helpers";
+import { pageTest as test } from "../../utils/helpers.pages";
 
 test.describe("Header and start screen", { tag: "@desktop-only" }, () => {
   test("one row of named touch targets at each breakpoint", async ({ page }) => {

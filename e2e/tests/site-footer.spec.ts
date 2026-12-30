@@ -1,6 +1,7 @@
-import { expect, test } from "@playwright/test";
+import { expect } from "@playwright/test";
 
 import { resetAppState, startGameViaPlayBall } from "../utils/helpers";
+import { formTest as test } from "../utils/helpers.pages";
 
 const PAGES = [
   "/",
