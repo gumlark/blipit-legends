@@ -3,7 +3,7 @@
 The existing field glove in the left column is the game's adapted CC BY 4.0
 scan by lamont-media, https://sketchfab.com/3d-models/521804314ee74a3e976c84e235757ea0
 https://creativecommons.org/licenses/by/4.0/ . Existing parts use the
-shared kit mask with a constant tan dye. All columns use the study poses.
+shared kit mask with a constant tan dye. All columns use the published glove poses.
 """
 
 import io
@@ -17,7 +17,7 @@ from PIL import Image, ImageDraw, ImageFont
 from budget import EQUIPMENT
 from build_mitts import AXES, HERE, MODELS
 from patterns import BALL, RADIUS, STYLES
-from poses import fold
+from poses import LOOSE, pose, unpack
 from readback import local, read
 
 
@@ -42,14 +42,14 @@ def make(m, name, tex):
 
 def draw(shapes, direction=(0, 0, 1), size=344, samples=88, up=(0, 1, 0)):
     T = mi.ScalarTransform4f
-    aim = np.array([-0.022, 0.121, 0.048])
+    aim = np.array([-0.026, 0.131, 0.046])
     origin = aim + np.array(direction, dtype=float)
     scene = {
         "type": "scene",
         "integrator": {"type": "path", "max_depth": 4},
         "sensor": {
             "type": "orthographic",
-            "to_world": T.look_at(origin=origin, target=aim, up=up) @ T.scale(0.167),
+            "to_world": T.look_at(origin=origin, target=aim, up=up) @ T.scale(0.203),
             "film": {
                 "type": "hdrfilm",
                 "width": size,
@@ -79,7 +79,7 @@ def draw(shapes, direction=(0, 0, 1), size=344, samples=88, up=(0, 1, 0)):
     return Image.fromarray((rgb**0.4545 * 255 + 0.5).astype("uint8"))
 
 
-BASE = {0: "mitt", 1: "glove", 2: "glove"}
+BASE = {0: "mitt", 1: "first", 2: "glove"}
 NAMES = ["Catcher’s mitt", "First baseman’s mitt", "Fielder’s glove"]
 FILE = ["catcher", "first-base", "fielder"]
 
@@ -89,10 +89,8 @@ def drawpart(category, p, amount):
     name = BASE[category] if old else p.role
     a, f, targets, swatch = read(EQUIPMENT / "equipment-near.glb" if old else MODELS / (p.style + ".glb"), name)
     xy = a["POSITION"]
-    v = local(xy)
+    v = pose(local(xy), unpack(a), ["mitt", "first", "field"][category], amount)
     if old:
-        if amount:
-            v = fold(v, amount)
         r, g, _ = (
             np.asarray(Image.open(EQUIPMENT / "kit-mask.webp").convert("RGB"), dtype="f")[::-1].transpose(2, 0, 1)
             / 255
@@ -102,12 +100,10 @@ def drawpart(category, p, amount):
             * np.sqrt(r[..., None])
         ).astype("uint8")
     else:
-        if amount:
-            v = local(xy + targets["studyHalf" if amount == 0.5 else "studyShut"])
         tex = np.asarray(Image.open(io.BytesIO(swatch)).convert("RGB"))
     m = trimesh.Trimesh(v, f, process=False)
     m.vertex_attributes["uv"] = a["TEXCOORD_0"] / 65535.0
-    if amount:
+    if amount != LOOSE:
         _, ids, inv = np.unique(xy, axis=0, return_index=True, return_inverse=True)
         q = trimesh.Trimesh(v[ids], inv[f], process=False)
         m.vertex_normals = q.vertex_normals[inv]
@@ -137,7 +133,7 @@ def ball():
     }
 
 
-def sheet(i, N=336, spp=48):
+def sheet(i, N=312, spp=25):
 
     labels = ["Pocket", "Back", "Thumb edge", "Finger edge", "Tips", "Wrist", "Open", "Half", "Shut"]
     angles = [
@@ -187,7 +183,7 @@ def sheet(i, N=336, spp=48):
         for j, v in enumerate(angles):
             up = (0, 0, 1) if j in (4, 5) else (0, 1, 0)
             if j >= 6:
-                scene = {**drawpart(i, p, (j - 6) * 0.5), **ball()}
+                scene = {**drawpart(i, p, [0, LOOSE, 1][j - 6]), **ball()}
             picture = draw(scene, v, N, spp, up)
             page.paste(picture, (x0, top + j * N))
     for j in range(1, 9):
@@ -202,8 +198,8 @@ def sheet(i, N=336, spp=48):
         19,
         bold=True,
     )
-    txt(20, H - 32, "Three study poses with a 73.6 mm ball. Game poses are pending.", 18)
-    if i:
+    txt(20, H - 32, "Published joint poses with a 73.6 mm ball at the game pocket.", 18)
+    if i == 2:
         txt(W - 474, H - 32, "Existing glove adapted from lamont-media · CC BY 4.0", 16)
     out = HERE / "tests"
     out.mkdir(exist_ok=True)
@@ -213,5 +209,6 @@ def sheet(i, N=336, spp=48):
 
 if __name__ == "__main__":
     mi.set_variant("scalar_rgb")
+    mi.set_log_level(mi.LogLevel.Error)
     for category in range(3):
         sheet(category)

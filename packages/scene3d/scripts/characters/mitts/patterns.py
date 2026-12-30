@@ -10,7 +10,9 @@ from dataclasses import dataclass
 import numpy as np
 from scipy.interpolate import CubicSpline
 
-BALL = np.array([-22.0, 102.0, 58.0])
+from poses import leather
+
+BALL = leather.POCKET * 1000
 RADIUS = 36.8
 N = 44
 
@@ -95,6 +97,8 @@ def outline(p):
             (-149, 150),
         ]
     xy = np.array(pts, float)
+    if p.role == "first":
+        xy[:, 1] += np.maximum(0, xy[:, 1] - 120) * 0.14
     if p.long:
         xy[:, 1] += np.maximum(0, xy[:, 1] - 110) * 0.084
         xy[:, 0] *= 0.957
@@ -116,22 +120,21 @@ def curve(p, i, r, xy):
     x, y = xy
     d = math.dist(xy, BALL[:2])
     # The ball sits on a thin palm. The heel and thumb have their own break lines.
-    bowl = 19.85 + 0.0124 * min(d, 27) ** 2 + 1.24 * np.clip(d - 27, 0, 18) + 0.10 * np.clip(d - 45, 0, 15)
-    bowl -= 2.02 * math.exp(-(((d - 30) / 13) ** 2))
+    bowl = 4.2 + 0.003 * min(d, 60) ** 2 + 0.022 * np.clip(d - 60, 0, 92)
     heel = max(0.0, min(1.0, (62 - y) / 68))
     web = 0 < i < 8
     scallop = max(0.0, min(1.0, (r - 0.44) / 0.45))
-    flare = (y - 90) * (0.123 if p.catcher else 0.22) + (4 if x > 0 else 1)
+    flare = (y - 90) * (0.18 if p.catcher else 0.21) + (12 if x > 0 else 10)
     if web:
         flare -= (10 if p.catcher else 14) * math.sin(math.pi * i / 8)
     hinge = (12 if p.long else 17) * math.exp(-(((i - 28) / 0.8) ** 2))
     hinge += (16 if p.long else 9) * math.exp(-(((i - 32) / 0.8) ** 2))
     pad = 1 if not web else 0
-    rise = 33 if p.catcher else 14
+    rise = 24 if p.catcher else 10
     crown = math.exp(-(((r - (0.788 if p.catcher else 0.87)) / (0.145 if p.catcher else 0.105)) ** 2))
-    front = bowl + scallop * (flare - 5 * heel - hinge) + rise * crown * pad
+    front = bowl + scallop * (flare - hinge) + rise * crown * pad + 12 * heel
     if 25 <= i <= 35 and d > 50:
-        front = max(37.0, front)
+        front = max(32.0, front)
     if r > 0.94:
         front -= 1.5 * pad * ((r - 0.94) / 0.06) ** 2
     # Clearance over the knuckles and a rolled, scooped tip.
@@ -156,6 +159,6 @@ def curve(p, i, r, xy):
         # The sides of the hand opening turn down sharply at the wrist.
         edge = max(0, abs(i - 30) - 3)
         taper = min(1.0, edge / 2) * np.clip((r - 0.68) / 0.32, 0, 1) ** 2
-        front -= taper * 21
-        back += taper * 21
+        front -= taper * 18
+        back += taper * 18
     return float(front), float(back)

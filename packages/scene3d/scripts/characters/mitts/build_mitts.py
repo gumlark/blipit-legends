@@ -3,7 +3,7 @@
 Run python build_mitts.py here, then python -m unittest -v test_mitts.
 Use the character pipeline's meshoptimizer==0.2.30a0, numpy, scipy and Pillow
 with WebP, plus trimesh and networkx. No scan, photo, external data or Blender
-installation is needed. The two extra targets are local studies of the fold.
+installation is needed. The existing gloves.json supplies the joint turns.
 """
 
 import io
@@ -19,7 +19,7 @@ from PIL import Image
 from budget import sizes
 from finish import paint, pigment
 from patterns import STYLES
-from poses import ease, fold
+from poses import AXES, SLOTS, WRIST, broken_in, mounts, rig, top_four
 from shell import Shell
 
 HERE = Path(__file__).resolve().parent
@@ -27,27 +27,6 @@ MODELS = HERE / "models"
 SOURCE = HERE.parents[2] / "src"
 sys.path.insert(0, str(HERE.parent))
 from glb import Writer
-
-# equipment.Hand and rig.ts use this same rest frame and joint order.
-rest = json.loads((SOURCE / "motion/skeletonRest.json").read_text())
-rig = json.loads((SOURCE / "renderer/characters/rig.json").read_text())
-BONES = list(rest["bones"]) + [h["name"] for h in rig["helpers"]]
-hand = rest["hands"]["hand_l"]
-direction, palm = hand["direction"], hand["palm"]
-AXES = np.array([np.cross(direction, palm), direction, palm])
-WRIST = np.array(rest["bones"]["hand_l"]["position"])
-
-
-def weights(points, field):
-    """Follow scans.glove for the fingered patterns and mitt.mitt for the solid pads."""
-    x, y = points[:, :2].T
-    if field:
-        finger = 0.5 * ease((y - 0.085) / 0.065) * ease((x + 0.075) / 0.04)
-        thumb = 0.5 * ease((-x - 0.045) / 0.04) * ease((y - 0.04) / 0.08)
-    else:
-        finger = 0.4 * ease((y - 0.10) / 0.08) * ease((x + 0.05) / 0.05)
-        thumb = 0.4 * ease((-x - 0.06) / 0.04) * ease((y - 0.05) / 0.07)
-    return np.column_stack([1 - finger - thumb, finger, thumb, np.zeros(len(x))])
 
 
 def atlas(pattern, mesh):
@@ -115,14 +94,17 @@ def add_swatch(path, data):
 def build(pattern, path):
     mesh = Shell(pattern).mesh()
     ids, faces, uv, swatch = atlas(pattern, mesh)
+    shares = mounts(pattern, mesh.vertices)
+    mesh.vertices = broken_in(pattern, mesh.vertices, shares)
     points = mesh.vertices[ids]
-    joints = np.tile([BONES.index(name) for name in ("hand_l", "fingers_l", "thumb_l")] + [0], (len(ids), 1))
+    joints, weights = top_four(shares[ids])
+    joints = np.take(SLOTS, joints)
 
     def quantize(v):
         return np.rint((WRIST + v @ AXES) * 32767 / 2) * 2 / 32767
 
     bind = quantize(points)
-    targets = np.stack([quantize(fold(points, a)) - bind for a in (0.5, 1.0)], axis=1)
+    targets = np.zeros((len(points), 0, 3))
     writer = Writer("GPL-3.0, original procedural leather")
     # Keep signed short normals like the equipment writer. Eight significant bits
     # are enough for the brushed surface and avoid noisy deltas in meshopt.
@@ -134,10 +116,10 @@ def build(pattern, path):
         normals,
         uv,
         joints,
-        weights(points, pattern.field),
+        weights,
         np.full(len(ids), rig["zones"].index("glove")),
         targets,
-        ["studyHalf", "studyShut"],
+        [],
     )
     writer.save(path)
     add_swatch(path, swatch)

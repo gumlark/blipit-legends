@@ -70,7 +70,7 @@ class Shell:
         outside = side in ("palm", "back")
         levels = {"palm": range(12), "back": range(3, 12), "lining": range(12), "strap": range(3, 12)}[side]
         grid = self.panels[side] = {}
-        hub = self.vertex((*BALL[:2], {"palm": 19.7, "back": -31, "lining": 15.4, "strap": -26}[side]))
+        hub = self.vertex((*BALL[:2], {"palm": 4.5, "back": -31, "lining": 1.7, "strap": -26}[side]))
         for j in levels:
             stride = 4 if j == 0 else (2 if j < 3 else 1)
             grid[j] = [self.point(side, i, j) for i in range(0, N, stride)]
