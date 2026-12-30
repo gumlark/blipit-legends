@@ -1042,9 +1042,10 @@ const pullsOn = (
     // A quick throw can start before the glove has released a pickup.
     // Keep the motion that owns the reach until its influence fades.
     const motion = track.segments[segmentIndex(track.segments, reach.t)].motion;
-    // Whoever catches it on the run takes it along: the glove isn't left behind where the ball was.
-    const past = motion === "field_catch_run" && t > reach.t;
-    const target = past ? carried(track, reach.target, reach.t, t) : reach.target;
+    // Whoever catches it on the run brings the glove along and takes it with him: held out to where
+    // the ball will be, it would pull him forward, and left where the ball was, back.
+    const target =
+      motion === "field_catch_run" ? carried(track, reach.target, reach.t, t) : reach.target;
     return [{ target, share: smooth(1 - off / ease), motion, opens: reach.opens }];
   });
 
@@ -1479,6 +1480,12 @@ export const sampleActor = (track: ActorTrack, t: number): ActorFrame => {
     }
   }
   pose = letItGo(track, pose, t);
+  for (const reach of track.reaches) {
+    // A glove that its movement brings to the ball only has to open to it.
+    if (!reach.opens || reach.target) continue;
+    const share = 1 - Math.abs(t - reach.t) / easeToward(track, reach, t);
+    if (share > 0) pose = openBy(pose, reach.opens, smooth(share), throws);
+  }
   for (const reach of track.reaches) {
     if (!reach.like) continue;
     const off = Math.abs(t - reach.t);

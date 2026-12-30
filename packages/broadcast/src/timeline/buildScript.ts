@@ -20,7 +20,6 @@ import { retireSide } from "./halfEnd";
 import { LOFT, playBall } from "./inPlay";
 import { keepApart } from "./keepApart";
 import { mixUpOf, sortItOut } from "./mixUp";
-import { openGloves } from "./openGloves";
 import type { SavedPlayerLooks } from "./physique";
 import { pickoffSetup, playPickoff } from "./pickoff";
 import type { Delivery } from "./pitchSequence";
@@ -184,7 +183,6 @@ const plan = (event: PlayEvent, options: BuildOptions): PlayScript => {
   fillBench(draft, event, bench(duration));
   workInBreak(draft, assembly);
   draft.quiet.push([relaxed, duration]);
-  openGloves(draft);
   const script = draft.finish(event, duration);
   // At high speed a shout would still be going on in the next play.
   return pacing === "fast" ? script : withBenchCall(withFieldCalls(script));

@@ -74,7 +74,7 @@ export interface ActorSegment {
 export interface ReachConstraint {
   t: number;
   hand: "glove" | "throwing";
-  /** Null for a gesture that touches nothing. */
+  /** Null for a gesture that touches nothing, and for a glove that only opens. */
   target: Vec3 | null;
   /** Seconds of ease on either side. */
   ease: number;

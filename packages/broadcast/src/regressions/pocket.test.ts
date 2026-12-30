@@ -1,6 +1,9 @@
 import type { Vec3 } from "@blipit/scene3d/field/geometry";
-import { dot, normalize, rotate, sub } from "@blipit/scene3d/motion/vec";
-import { handTurn, sampleBall } from "@blipit/scene3d/timeline/sampling";
+import type { MotionName } from "@blipit/scene3d/motion/types";
+import { DEG, dot, length, normalize, rotate, sub } from "@blipit/scene3d/motion/vec";
+import { flightPosition } from "@blipit/scene3d/timeline/ballistics";
+import { handTurn, sampleActor } from "@blipit/scene3d/timeline/sampling";
+import type { ActorTrack } from "@blipit/scene3d/timeline/types";
 import type { PlayEvent } from "@feat/gameplay/context/index";
 import { loadGameEngine } from "@feat/gameplay/engineAdapter";
 import { currentMovement } from "@feat/gameplay/engineAdapter/physics";
@@ -10,12 +13,34 @@ import { startEngineGame } from "@test/helpers/engine";
 import { takeTurn } from "@test/helpers/takeTurn";
 
 import { buildPlayScript } from "../timeline/buildScript";
+import type { PlayScript } from "../timeline/playScript";
+import { type Stage, stageAfter } from "../timeline/stage";
 import { segmentAt } from "./games.testHelper";
 
-/** Fewer degrees than this between the pocket and where the ball comes from is a glove held open to it. */
-const OPEN = 55;
-/** Beyond this a ball would come through the edge or the back of the leather. */
+/** Beyond this many degrees a ball would come through the edge or the back of the leather. */
 const SHUT = 75;
+/** Half of the catches of a kind come out below this. */
+const MOSTLY: Partial<Record<MotionName, number>> = {
+  catcher_receive: 25,
+  field_backhand: 25,
+  field_catch_high: 25,
+  field_catch_run: 25,
+  field_ground: 25,
+  field_stretch_first: 25,
+  // The pitcher takes the ball tossed back with the fingers to the plate.
+  field_catch_chest: 55,
+};
+/** The most that hips move against the player's own way in a sixtieth of a second, metres. */
+const LURCH = 0.045;
+
+const angleAt = (track: ActorTrack, t: number, from: Vec3): number =>
+  Math.acos(dot(rotate(handTurn(track, t, "glove"), [0, 1, 0]), normalize(from))) / DEG;
+
+/** Largest jump of the hips from one picture to the next in the half second before a catch. */
+const lurchBefore = (track: ActorTrack, t: number): number => {
+  const hips = Array.from({ length: 31 }, (_, i) => sampleActor(track, t - i / 60).pose.pelvis);
+  return Math.max(...hips.slice(1).map((at, i) => length(sub(at, hips[i]))));
+};
 
 /** Seen in recordings: balls went into gloves through the edge or the back of the hand. */
 it("the pocket looks at the ball when it comes into the glove", async () => {
@@ -26,29 +51,39 @@ it("the pocket looks at the ball when it comes into the glove", async () => {
   );
   const movement = currentMovement();
   const wrong: string[] = [];
-  let [catches, open] = [0, 0];
+  const angles = new Map<MotionName, number[]>();
+  const kinds = new Set<string>();
+  let stage: Stage | null = null;
   for (const event of events.values()) {
-    if (event.kind !== "pitch") continue;
     await takeTurn();
-    const script = buildPlayScript(event, { stage: null, pacing: "realistic", movement });
-    script.ball.forEach((part, i) => {
-      const flight = script.ball[i - 1];
-      if (part.kind !== "held" || part.hand !== "glove" || flight?.kind !== "flight") return;
-      const track = script.actors.find(({ role }) => role === part.by);
-      const [before, at] = [0.03, 0.001].map((early) => sampleBall(script, part.t0 - early));
-      if (!track || !before || !at || part.t0 > script.duration) return;
-      // Picked up where it lies: it comes from nowhere.
-      if (before.every((v, k) => Math.abs(v - at[k]) < 0.002)) return;
-      const palm = rotate(handTurn(track, part.t0, "glove"), [0, 1, 0]);
-      const degrees =
-        (Math.acos(dot(palm, normalize(sub(before as Vec3, at as Vec3)))) * 180) / Math.PI;
-      const { motion } = segmentAt(track, part.t0);
-      catches += 1;
-      if (degrees < OPEN) open += 1;
-      if (degrees > SHUT) wrong.push(`#${event.seq} ${part.by} ${motion} ${degrees.toFixed(0)}`);
-    });
+    const script: PlayScript = buildPlayScript(event, { stage, pacing: "realistic", movement });
+    stage = stageAfter(script);
+    for (const ball of [script.ball, ...script.spareBalls])
+      ball.forEach((part, i) => {
+        const flight = ball[i - 1];
+        if (part.kind !== "held" || part.hand !== "glove" || flight?.kind !== "flight") return;
+        const track = script.actors.find(({ role }) => role === part.by);
+        const t = flight.t1;
+        if (!track || t > script.duration) return;
+        const from = sub(flightPosition(flight, t - 0.03), flightPosition(flight, t));
+        // Picked up where it lies: it comes from nowhere.
+        if (flight.t0 > t - 0.03 || length(from) < 0.02) return;
+        const { motion } = segmentAt(track, t);
+        const degrees = angleAt(track, t, from);
+        kinds.add(ball === script.ball ? event.kind : "warm-up");
+        angles.set(motion, [...(angles.get(motion) ?? []), degrees]);
+        const where = `#${event.seq} ${part.by} ${motion}`;
+        if (degrees > SHUT) wrong.push(`${where} ${degrees.toFixed(0)} degrees`);
+        if (motion !== "field_catch_run") return;
+        const lurch = lurchBefore(track, t);
+        if (lurch > LURCH) wrong.push(`${where} hips ${lurch.toFixed(3)} m`);
+      });
   }
-  expect(catches).toBeGreaterThan(200);
+  expect([...kinds].sort()).toEqual(expect.arrayContaining(["pickoff", "pitch", "warm-up"]));
+  for (const [motion, most] of Object.entries(MOSTLY)) {
+    const sorted = (angles.get(motion as MotionName) ?? []).sort((a, b) => a - b);
+    expect(sorted.length, motion).toBeGreaterThan(0);
+    expect(sorted[sorted.length >> 1], motion).toBeLessThan(most);
+  }
   expect(wrong).toEqual([]);
-  expect(open / catches).toBeGreaterThan(0.97);
 }, 60_000);

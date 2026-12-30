@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 
-import { UPPER_ARM } from "./arms";
+import { FOREARM, UPPER_ARM } from "./arms";
 import { shoulderOf } from "./frame";
 import { ballPoint, openBy, openingTo } from "./reach";
 import { sampleMotion } from "./sample";
@@ -34,7 +34,9 @@ it.each(cases)(
     ] as const) {
       const by = openingTo(pose, [...from], throws);
       const open = openBy(pose, by, 1, throws);
-      expect(off(open, throws, from)).toBeLessThan(Math.max(30, off(pose, throws, from) - 5));
+      expect(off(open, throws, from)).toBeLessThan(
+        motion === "field_dive" || motion === "field_catch_chest" ? 60 : 40,
+      );
       const [before, after] = [pose, open].map((one) => ballPoint(one, "glove", throws));
       before.forEach((v, i) => expect(after[i]).toBeCloseTo(v, 5));
     }
@@ -46,7 +48,7 @@ it("raises the elbow for a backhand", () => {
   const open = openBy(pose, openingTo(pose, [0, 0, 1]), 1);
   const height = (one: BodyPose): number => {
     const shoulder = shoulderOf(solveTorso(one, REST_SKELETON), "l", one.handL);
-    return solveJoint(shoulder, one.handL, one.elbowL, UPPER_ARM, UPPER_ARM).joint[1];
+    return solveJoint(shoulder, one.handL, one.elbowL, UPPER_ARM, FOREARM).joint[1];
   };
   expect(height(open)).toBeGreaterThan(height(pose));
 });

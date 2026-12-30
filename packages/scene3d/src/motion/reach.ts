@@ -135,9 +135,14 @@ interface WristAngles {
   turn: number;
 }
 
-const wristOf = (pose: BodyPose, side: Side): WristAngles => {
+/** `torso` is the trunk of `pose`, for whoever has it already. */
+const wristOf = (
+  pose: BodyPose,
+  side: Side,
+  torso = solveTorso(pose, REST_SKELETON),
+): WristAngles => {
   const { wrist, dir, palm } = handOf(pose, side);
-  const shoulder = shoulderOf(solveTorso(pose, REST_SKELETON), side, wrist);
+  const shoulder = shoulderOf(torso, side, wrist);
   const pole = side === "l" ? pose.elbowL : pose.elbowR;
   const { joint, bend: elbow } = solveJoint(shoulder, wrist, pole, UPPER_ARM, FOREARM);
   const forearm = normalize(sub(wrist, joint));
@@ -471,7 +476,12 @@ const withElbow = (pose: BodyPose, side: Side, elbow: Vec3): BodyPose =>
   side === "l" ? { ...pose, elbowL: elbow } : { ...pose, elbowR: elbow };
 
 /** The arm turned by that much, with the ball where it is in the glove. */
-const opened = (pose: BodyPose, side: Side, { elbow, turn, bend }: Opening): BodyPose => {
+const opened = (
+  pose: BodyPose,
+  side: Side,
+  { elbow, turn, bend }: Opening,
+  torso = solveTorso(pose, REST_SKELETON),
+): BodyPose => {
   const { wrist, dir, palm } = handOf(pose, side);
   const twist = axisAngle(dir, turn);
   const across = cross(dir, rotate(twist, palm));
@@ -481,7 +491,7 @@ const opened = (pose: BodyPose, side: Side, { elbow, turn, bend }: Opening): Bod
   const moved = sub(held, handPoint(side, hand, GLOVE_POCKET));
   const next = withHand(pose, side, { ...hand, wrist: add(wrist, moved) });
   if (!elbow) return next;
-  const shoulder = shoulderOf(solveTorso(pose, REST_SKELETON), side, wrist);
+  const shoulder = shoulderOf(torso, side, wrist);
   const swing = axisAngle(normalize(sub(wrist, shoulder), dir), elbow);
   return withElbow(next, side, rotate(swing, side === "l" ? pose.elbowL : pose.elbowR));
 };
@@ -494,8 +504,9 @@ const opened = (pose: BodyPose, side: Side, { elbow, turn, bend }: Opening): Bod
 export const openingTo = (pose: BodyPose, toward: Vec3, throws: "L" | "R" = "R"): Opening => {
   const side: Side = throws === "R" ? "l" : "r";
   const from = normalize(toward);
-  const before = wristOf(pose, side);
+  // Only the arm turns, so the trunk is the same for every way to turn it.
   const torso = solveTorso(pose, REST_SKELETON);
+  const before = wristOf(pose, side, torso);
   const reachOf = (one: BodyPose): number => {
     const { wrist } = handOf(one, side);
     return length(sub(wrist, shoulderOf(torso, side, wrist)));
@@ -503,9 +514,9 @@ export const openingTo = (pose: BodyPose, toward: Vec3, throws: "L" | "R" = "R")
   const longest = Math.max(ARM_LIMIT, reachOf(pose));
   const shortest = Math.min(ELBOW_ROOM, reachOf(pose));
   const costOf = (by: Opening): number => {
-    const next = opened(pose, side, by);
+    const next = opened(pose, side, by, torso);
     const off = Math.acos(clamp(dot(handOf(next, side).palm, from), -1, 1));
-    const after = wristOf(next, side);
+    const after = wristOf(next, side, torso);
     // Past half a circle a turn looks like one the other way: go by the one that is nearer to
     // what the hand itself turned.
     const [swung, own] = [after.turn - before.turn, by.turn];
@@ -524,6 +535,7 @@ export const openingTo = (pose: BodyPose, toward: Vec3, throws: "L" | "R" = "R")
   };
   let best: Opening = { elbow: 0, turn: 0, bend: 0 };
   let least = costOf(best);
+  if (least <= 0) return best;
   const look = (step: number, [elbows, turns, bends]: readonly number[]): void => {
     const { elbow, turn, bend } = best;
     for (let e = -elbows; e <= elbows; e += 1)
@@ -550,11 +562,9 @@ export const openBy = (
   const share = clamp(weight, 0, 1);
   const side: Side = throws === "R" ? "l" : "r";
   const { wrist } = handOf(pose, side);
-  const out = length(sub(wrist, shoulderOf(solveTorso(pose, REST_SKELETON), side, wrist)));
-  const next = opened(pose, side, {
-    elbow: elbow * share,
-    turn: turn * share,
-    bend: bend * share,
-  });
+  const torso = solveTorso(pose, REST_SKELETON);
+  const out = length(sub(wrist, shoulderOf(torso, side, wrist)));
+  const by = { elbow: elbow * share, turn: turn * share, bend: bend * share };
+  const next = opened(pose, side, by, torso);
   return leanInto(next, side, { limit: Math.max(ARM_LIMIT, out) });
 };
