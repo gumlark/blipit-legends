@@ -466,6 +466,7 @@ const throwBall = (
   physical: boolean,
 ) => {
   play.throws++;
+  play.lastThrow = { by: f.id, tick: play.tick };
   const wild = dice.chance("wild", play.throws, f.spot) < (hands.wild[f.id] ?? 0);
   const side = dice.chance("wildSide", play.throws) < 0.5 ? -1 : 1;
   const target = targetOf(play, to);
@@ -532,17 +533,29 @@ const mistake = (
   facts.push({ type: "misplayed", by, how, effort, tick: play.tick });
 };
 
-/** The bags that a dead ball gives a runner: from where he began, or where he was at the throw. */
+/**
+ * The bags that a dead ball gives a runner. An infielder's first play counts from the pitch, unless
+ * everybody has moved up by then. Any other throw counts from the bag he had as it was let go.
+ */
 const basesFor = (play: LivePlay, r: RunnerNow): number => {
-  const { ball, throws, handled, fielders } = play;
+  const { throws, lastThrow, fielders, outs } = play;
   // A pitch that got away gives one.
-  if (throws === 0) return r.from + (play.start === "contact" ? 2 : 1);
-  const thrower = fielders.find(({ id }) => id === handled[handled.length - 1]);
-  // On the first throw of an infielder nobody has got far yet, so the rules count from the pitch.
-  if (throws === 1 && thrower && !isOutfield(thrower.spot)) return r.from + 2;
-  const thrown = ball.mode === "held" ? play.tick : ball.path.startTick;
-  const had = play.reached.filter(({ id, tick }) => id === r.id && tick <= thrown);
-  return Math.max(r.from, ...had.map(({ bag }) => bag)) + 2;
+  if (!lastThrow) return r.from + (play.start === "contact" ? 2 : 1);
+  const thrown = lastThrow.tick;
+  const caught = outs.find(({ how }) => how === "caught")?.tick ?? -Infinity;
+  // Bags passed before a catch don't count: he owes the one where he began.
+  const had = ({ id, from }: RunnerNow) =>
+    Math.max(
+      from,
+      ...play.reached
+        .filter((one) => one.id === id && one.tick > caught && one.tick <= thrown)
+        .map(({ bag }) => bag),
+    );
+  const thrower = fielders.find(({ id }) => id === lastThrow.by);
+  const infield = thrower !== undefined && !isOutfield(thrower.spot);
+  const firstPlay = throws === 1 && infield && !outs.some(({ tick }) => tick <= thrown);
+  const allMovedUp = running(play).every((one) => had(one) > one.from);
+  return (firstPlay && !allMovedUp ? r.from : had(r)) + 2;
 };
 
 /** A throw or a loose ball in a dugout or among the seats ends the play, and the runners move up. */
