@@ -19,26 +19,33 @@ export interface Opens {
   by: ActorRole;
   t: number;
   toward: Vec3;
-  /** Until then, if it stays so for a while. */
+  /** Until then, if the ball is in it for a while and turns it. */
   until?: number;
+  /** Toward where it is open by then. */
+  after?: Vec3;
 }
 
 /** Has each of these gloves open that way. */
 export const openTo = (actors: Actors, gloves: readonly Opens[]): void => {
-  for (const { by, t, until, toward } of gloves) {
+  for (const { by, t, until, toward, after = toward } of gloves) {
     const track = actors.get(by)?.track;
     if (!track) continue;
     const reachAt = (when: number) =>
       track.reaches.find(
         (one) => one.hand === "glove" && !one.like && Math.abs(one.t - when) < 0.01,
       );
+    const opens = (when: number, way: Vec3) => {
+      const { pose, root } = sampleActor(track, when);
+      const from = rotate(axisAngle([0, 1, 0], -root.yaw), way);
+      return openingTo(pose, from, track.throws, until === undefined ? undefined : 0);
+    };
     let reach = reachAt(t);
     if (!reach) track.reaches.push((reach = { t, hand: "glove", target: null, ease: EASE }));
-    const { pose, root } = sampleActor(track, t);
-    const from = rotate(axisAngle([0, 1, 0], -root.yaw), toward);
-    reach.opens = openingTo(pose, from, track.throws, until === undefined ? undefined : 0);
     const last = until === undefined ? undefined : reachAt(until);
-    if (last) last.opens = reach.opens;
+    // Both before either is set, because each is worked out for an arm that isn't turned yet.
+    const [first, then] = [opens(t, toward), last && opens(until!, after)];
+    reach.opens = first;
+    if (last) last.opens = then;
   }
 };
 
