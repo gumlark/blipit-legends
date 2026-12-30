@@ -5,13 +5,13 @@
  */
 import { readFileSync, writeFileSync } from "node:fs";
 
-import { frameOf, Q, readAim, throwBall, V } from "./throw.mjs";
+import { frameOf, partsOf, Q, readAim, throwBall, V } from "./throw.mjs";
 
 const { add, len, mul, sub, unit, dot } = V;
 const [, , file, seq, kind, learned, out, after = 0.06] = process.argv;
 const recorded = JSON.parse(readFileSync(file))[seq];
 const x = Float64Array.from(JSON.parse(readFileSync(learned)).best);
-const tempo = 1 + Math.max(-1, Math.min(2, x.at(-2))) * 0.25;
+const tempo = 1 + Math.max(-1, Math.min(2, partsOf(x)[0].at(-2))) * 0.25;
 const at = (v) => [v.x, v.y, v.z];
 const turn = (q) => [q.x, q.y, q.z, q.w];
 const { frames } = recorded;
@@ -37,7 +37,7 @@ const knee = (hip, foot, l1, l2, toward) => {
 const end = (b, v) => add(at(b.translation()), Q.turn(turn(b.rotation()), v));
 const all = [];
 let n = 0;
-const result = throwBall(readAim(recorded), {
+const result = throwBall(readAim(recorded, { lean: Number(process.env.LEAN ?? 0) }), {
   x,
   kind,
   hz: 5000,

@@ -105,6 +105,23 @@ How far a small error goes, at the plate: one degree at one joint moves the ball
 
 The code is in `scripts/physics/throw-trial`. The recorded motion he aims at is too big for the repository.
 
+### Result: four arm slots, and a rule instead of tables
+
+Overhand, three-quarter, sidearm and submarine: the upper arm stays square to the trunk, and the trunk leans 0.7 radians farther away from the arm for overhand, 0.6 toward it for sidearm and 1.15 for submarine. Each threw 86 to 89 mph after an hour of learning, with the ball leaving 2.0, 1.75, 1.4 and 0.9 m up. The overhand pitch only rises, the sidearm one runs about 50 cm to the arm side, and the submarine one sinks. Nobody asked for that; it follows from the way the hand comes round. The owner has seen them side by side and likes them.
+
+A fastball averages 94.7 mph in 2026 ([AP](https://www.nbcsports.com/mlb/news/the-heat-is-on-the-average-mlb-fastball-velocity-is-up-for-the-6th-straight-year-to-94-7-mph)). The pitchers whose torques were measured threw about 85 to 87.
+
+Two rules replace most of the tables planned below, both checked against the full throw:
+
+| Rule                                                                                                                        | Why it holds                                 | Off by                                        |
+| --------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------- | --------------------------------------------- |
+| Somebody who does the same movement `pace` times as fast needs the square of it in strength; ball speed and spin grow along | Every force grows alike, only weight doesn't | Speed up to 2%, spin up to 8% from 0.9 to 1.1 |
+| Bending the whole body by a degree or two aims higher or lower                                                              | Weight pulls almost the same way             | Speed under 1%, up to 0.03 radians            |
+
+So ratings, tiredness and big league speed set the pace, the way he faces and bends sets the aim, and one throw for each slot and pitch is enough. Height scales places, as before. 20 random bodies are still to be compared.
+
+Where the fingertips lie decides the spin: the same movement gave 1,280 to 1,970 rpm for tips a few millimeters apart. So the grip is learned together with the timing now.
+
 ### What follows from the cost
 
 Agreed with the lead of the physics world:

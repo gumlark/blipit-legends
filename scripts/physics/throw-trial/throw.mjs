@@ -99,7 +99,23 @@ const segments = (f, shift = [0, 0, 18.44]) => {
 
 export const frameOf = (posed) => segments(posed, [0, 0, 0]);
 
-export const readAim = (recorded) => {
+/**
+ * The arm slot of a form. A pitcher's upper arm stands about square to his trunk whatever the slot;
+ * what makes a sidearmer is that his trunk doesn't lean away from the arm. So the trunk leans, in
+ * radians toward the glove side, and arm and hand go with it, from the stride to the release.
+ */
+const leaning = (moment, lean, t) => {
+  if (!lean) return moment;
+  const k = clamp((t + 0.24) / 0.16, 0, 1);
+  const q = Q.about([0, 0, 1], -lean * k * k * (3 - 2 * k));
+  const out = { ...moment };
+  for (const n of ["chest", "upper", "fore", "hand"]) out[n] = Q.mul(q, moment[n]);
+  for (const n of ["neck", "collar", "sh", "el", "wr"])
+    out[n] = add(moment.waist, Q.turn(q, sub(moment[n], moment.waist)));
+  return out;
+};
+
+export const readAim = (recorded, { lean = 0 } = {}) => {
   const all = recorded.frames.map((f) => ({ t: f.t, ...segments(f) }));
   const dt = all[1].t - all[0].t;
   const at = (t) => {
@@ -109,13 +125,19 @@ export const readAim = (recorded) => {
     for (const n of ["pelvis", "chest", "upper", "fore", "hand"]) out[n] = Q.mix(a[n], b[n], k);
     for (const n of ["pelvisAt", "waist", "neck", "collar", "sh", "el", "wr"])
       out[n] = add(mul(a[n], 1 - k), b[n], k);
-    return out;
+    return leaning(out, lean, t);
   };
   return at;
 };
 
+/**
+ * How much stronger today's average pitcher is than those who were measured. They threw about 85 to
+ * 87 mph, today's right-handers 95 (2026), and the same pitcher's torque grows about with the square
+ * of the speed. Legs and trunk are estimates, and grow along.
+ */
+const TODAY = Number(globalThis.process?.env.TODAY ?? 1);
 /** Newton metres a professional gives at most, and radians a second at which nothing is left. */
-export const STRENGTH = {
+const MEASURED = {
   // Legs on hips (what feet 0.7 m apart can give on the ground), then the trunk: turning, bending
   // forward, bending aside. Estimates.
   hips: { most: [380, 380, 380], fades: [30, 30, 30] },
@@ -135,6 +157,16 @@ export const STRENGTH = {
   legs: { push: 0.45, brace: 1.3, up: 1.6 },
   /** Newtons of index or middle finger, and of the thumb. */
   finger: [140, 110],
+};
+const stronger = ({ most, ...rest }) => ({
+  ...rest,
+  most: Array.isArray(most) ? most.map((n) => n * TODAY) : most * TODAY,
+});
+export const STRENGTH = {
+  ...MEASURED,
+  ...Object.fromEntries(
+    ["hips", "trunk", "shoulder", "blade", "elbow", "wrist"].map((k) => [k, stronger(MEASURED[k])]),
+  ),
 };
 
 const MASS = { hips: 0.27, chest: 0.44, upper: 0.0271, fore: 0.0162, palm: 0.0043 };
@@ -163,6 +195,16 @@ export const GRIPS = {
   curveball: {
     ball: [-0.004, 0.134, -0.046],
     tips: { index: [-0.55, 0.55, 0.55], middle: [-0.12, 0.72, 0.68], thumb: [0.1, -0.78, -0.55] },
+  },
+  // Off the middle of the ball, on its outer side, so that the fingers go past it more than behind it.
+  slider: {
+    ball: [-0.005, 0.138, -0.0465],
+    tips: { index: [-0.42, 0.6, 0.66], middle: [0.06, 0.68, 0.72], thumb: [0, -0.77, -0.58] },
+  },
+  // Deep in the hand and fingers apart: the arm goes as fast as ever and the ball doesn't.
+  changeup: {
+    ball: [-0.004, 0.138, -0.047],
+    tips: { index: [-0.5, 0.55, 0.68], middle: [0.3, 0.6, 0.72], thumb: [-0.15, -0.74, -0.6] },
   },
 };
 
@@ -216,6 +258,27 @@ export const LEARNED = [
 const LAYOUTS = { 83: [11, FEWER], 94: [11, KNOTS] };
 export const SIZE = LEARNED.length * KNOTS.length + 6;
 const TAIL = 6;
+/**
+ * Last of all, for those who learn it, how the grip differs: both fingertips along and up the ball,
+ * the thumb's, and how far out the ball lies.
+ */
+const GRIP = 7;
+/** What was learned about moving, and about the grip. */
+export const partsOf = (x) =>
+  [83, 94, SIZE].includes(x.length - GRIP) ? [x.slice(0, -GRIP), x.slice(-GRIP)] : [x, null];
+const gripped = ({ ball, tips }, by) => {
+  if (!by) return { ball, tips };
+  const [ix, iy, mx, my, tx, ty, out] = Array.from(by, (v) => clamp(v, -2.5, 2.5) * 0.12);
+  const { index, middle, thumb } = tips;
+  return {
+    ball: add(ball, [0, out * 0.05, 0]),
+    tips: {
+      index: add(index, [ix, iy, 0]),
+      middle: add(middle, [mx, my, 0]),
+      thumb: add(thumb, [tx, ty, 0]),
+    },
+  };
+};
 export const layoutOf = (x) => LAYOUTS[x.length] ?? [LEARNED.length, KNOTS];
 const knotAt = (x, row, t) => {
   const [rows, knots] = layoutOf(x);
@@ -238,7 +301,7 @@ export const inFull = (x) => [
 export const throwBall = (
   recorded,
   {
-    x = new Float64Array(SIZE),
+    x: learned = new Float64Array(SIZE),
     kind = "fastball",
     kg = 95,
     from = -0.26,
@@ -247,9 +310,21 @@ export const throwBall = (
     see,
     hz = HZ,
     strength = STRENGTH,
+    /**
+     * How many times as fast somebody throws who does all of this the same and has the square of it in
+     * strength. Then every force grows alike, but for weight: so this only makes weight count less.
+     */
+    pace = 1,
+    /** Radians the whole of him bends farther forward, to throw lower: only weight pulls another way. */
+    bow = 0,
   } = {},
 ) => {
-  const world = new R.World({ x: 0, y: -9.81, z: 0 });
+  const [x, hold] = partsOf(learned);
+  const world = new R.World({
+    x: 0,
+    y: (-9.81 / pace ** 2) * Math.cos(bow),
+    z: (9.81 / pace ** 2) * Math.sin(bow),
+  });
   world.timestep = 1 / hz;
   world.numSolverIterations = 8;
   // Fingertips give two or three millimetres when pressed hard.
@@ -399,7 +474,7 @@ export const throwBall = (
       .setRestitution(0)
       .setFrictionCombineRule(R.CoefficientCombineRule.Multiply)
       .setCollisionGroups(0x00010002);
-  const grip = GRIPS[kind];
+  const grip = gripped(GRIPS[kind], hold);
   const fingers = {};
   for (const [name, finger] of Object.entries(FINGERS)) {
     const b = bend(finger, grip.ball, grip.tips[name]);
@@ -461,7 +536,7 @@ export const throwBall = (
       .setCollisionGroups(0x00020001),
     ball,
   );
-  const weight = kg * 9.81;
+  const weight = (kg * 9.81) / pace ** 2;
   const peak = {};
   const note = (n, v) => {
     peak[n] = Math.max(peak[n] ?? 0, Math.abs(v));
@@ -515,7 +590,7 @@ export const throwBall = (
   for (let i = 0; i < steps; i += 1) {
     const t = from + i / hz;
     const [aim, next] = [aimAt(t), aimAt(t + 0.002)];
-    const learned = (n) => knotAt(x, n, t) * LEARNED[n][1];
+    const ahead = (n) => knotAt(x, n, t) * LEARNED[n][1];
     const rate = (n) => mul(Q.log(Q.mul(next[n], Q.inv(aim[n]))), 500);
     const [qh, qc, qu, qf, qp] = [hips, chest, upperArm, foreArm, palm].map((b) =>
       arrQ(b.rotation()),
@@ -537,7 +612,7 @@ export const throwBall = (
     note("push", push[2] > 0 ? push[2] : 0);
     note("brace", push[2] < 0 ? push[2] : 0);
     const up = [0, 1, 0];
-    const hipsAim = Q.mul(Q.about(up, learned(0)), aim.pelvis);
+    const hipsAim = Q.mul(Q.about(up, ahead(0)), aim.pelvis);
     const eh = Q.log(Q.mul(hipsAim, Q.inv(qh)));
     const rh = sub(rate("pelvis"), wh);
     hips.addTorque(
@@ -582,8 +657,8 @@ export const throwBall = (
       [0, 0, 1],
     ].map((v) => Q.turn(qc, v));
     const chestAim = Q.mul(
-      Q.about(cz, learned(3)),
-      Q.mul(Q.about(cx, learned(2)), Q.mul(Q.about(cy, learned(1)), chestIn)),
+      Q.about(cz, ahead(3)),
+      Q.mul(Q.about(cx, ahead(2)), Q.mul(Q.about(cy, ahead(1)), chestIn)),
     );
     both(
       hips,
@@ -610,7 +685,7 @@ export const throwBall = (
       const now = 2 * Math.atan2(turned[1], turned[3]);
       const rel = dot(sub(arr(blade.angvel()), wc), cy);
       const { most, fades, reach } = strength.blade;
-      const wanted = clamp(forward(aim) + learned(11), -reach, reach);
+      const wanted = clamp(forward(aim) + ahead(11), -reach, reach);
       let got = drive((wanted - now) * 900 - rel * 8, rel, most, fades, "shoulder blade");
       torque["shoulder blade"] = got;
       // Ribs and ligaments end the way.
@@ -625,8 +700,8 @@ export const throwBall = (
     const lifted = unit(cross(a, cross(cy, a)));
     const aside = cross(a, lifted);
     const armAim = Q.mul(
-      Q.about(a, learned(5)),
-      Q.mul(Q.about(aside, learned(6)), Q.mul(Q.about(lifted, learned(4)), armIn)),
+      Q.about(a, ahead(5)),
+      Q.mul(Q.about(aside, ahead(6)), Q.mul(Q.about(lifted, ahead(4)), armIn)),
     );
     const armTorque = spin3(
       chest,
@@ -653,7 +728,7 @@ export const throwBall = (
     );
     const er = dot(sub(wf, wu), h);
     let et = drive(
-      (aimBent - learned(7) - is) * 260 - er * 1.6,
+      (aimBent - ahead(7) - is) * 260 - er * 1.6,
       er,
       strength.elbow.most,
       strength.elbow.fades,
@@ -678,8 +753,8 @@ export const throwBall = (
     }
     const handIn = Q.mul(qf, Q.mul(Q.inv(aim.fore), aim.hand));
     const handAim = Q.mul(
-      Q.about(py, learned(10)),
-      Q.mul(Q.about(pz, learned(9)), Q.mul(Q.about(px, learned(8)), handIn)),
+      Q.about(py, ahead(10)),
+      Q.mul(Q.about(pz, ahead(9)), Q.mul(Q.about(px, ahead(8)), handIn)),
     );
     both(
       foreArm,

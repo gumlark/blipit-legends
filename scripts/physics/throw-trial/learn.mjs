@@ -8,22 +8,44 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { isMainThread, parentPort, Worker, workerData } from "node:worker_threads";
 
-import { inFull, KNOTS, layoutOf, readAim, SIZE, throwBall, V } from "./throw.mjs";
+import { inFull, KNOTS, layoutOf, partsOf, Q, readAim, SIZE, throwBall, V } from "./throw.mjs";
 
-const { len, sub } = V;
+const { add, cross, len, sub, unit } = V;
 const [, , file, seq, kind, out, seconds = "60", seed = "1"] = isMainThread
   ? process.argv
   : [0, 0, ...workerData];
 const recorded = JSON.parse(readFileSync(file))[seq];
-const aim = readAim(recorded);
+const lean = Number(process.env.LEAN ?? 0);
+const aim = readAim(recorded, { lean });
 export const target = {
-  v: [recorded.v[0], kind === "fastball" ? -1.45 : 0.5, recorded.v[2]],
-  spin: recorded.spin,
+  v: V.mul(recorded.v, process.env.MPH ? Number(process.env.MPH) / 2.23694 / len(recorded.v) : 1),
+  // The hand comes from another side, so the ball turns about a leaning axis too.
+  spin: Q.turn(Q.about([0, 0, 1], -lean), recorded.spin),
   at: [recorded.release[0], recorded.release[1], recorded.release[2] + 18.44],
 };
 
-/** Metres a second up or down that bring each to the middle of the strike zone, spin and all. */
-const RISES = { fastball: -1.45, curveball: 0.5 };
+/** How high the ball crosses the front of the plate, with drag and the usual fit for lift by spin. */
+export const heightAtPlate = (r) => {
+  let [at, v] = [[...r.at], [...r.v]];
+  const dt = 0.004;
+  while (at[2] < 18.44 - 0.43) {
+    // Thrown backward or at the ground: it never gets there.
+    if (v[2] < 5 || at[1] < -20) return -1;
+    const speed = len(v);
+    const turned = cross(r.spin, unit(v));
+    const share = (0.0366 * len(turned)) / speed;
+    const much = (0.5 * 1.2 * Math.PI * 0.0366 ** 2 * speed ** 2) / 0.1453;
+    v = add(v, unit(turned), much * (share / (0.4 + 2.32 * share)) * dt);
+    v = add(v, unit(v), -much * 0.35 * dt);
+    v[1] -= 9.81 * dt;
+    at = add(at, v, dt);
+  }
+  return at[1];
+};
+/** The middle of the strike zone of a batter 183 cm tall. */
+const MIDDLE = 0.74;
+
+const SPIN = Number(process.env.SPIN ?? (kind === "fastball" ? 25 : 45));
 
 export const judge = (r) => {
   if (!r.v.every(Number.isFinite)) return 1e3;
@@ -32,9 +54,11 @@ export const judge = (r) => {
   // A miss in speed counts evenly to the end: squared, the last few miles an hour cost next to nothing.
   const slow = Math.max(0, speed - len(r.v)) * 1.5;
   // A breaking ball is its spin: which way it turns matters as much as how fast it comes.
-  const spin =
-    (len(sub(r.spin, target.spin)) / len(target.spin)) ** 2 * (kind === "fastball" ? 25 : 45);
-  const place = (len(sub(r.at, target.at)) / 0.3) ** 2 * 2;
+  const spin = (len(sub(r.spin, target.spin)) / len(target.spin)) ** 2 * SPIN;
+  // From another slot the ball leaves higher or lower and more or less to the side: only how far
+  // ahead stays asked for.
+  const miss = sub(r.at, target.at);
+  const place = (len(lean ? [0, 0, miss[2]] : miss) / 0.3) ** 2 * 2;
   const early = r.gone === null ? 0 : Math.max(0, -0.012 - r.gone) * 600;
   const never = r.held ? 25 : 0;
   // An elbow straightens at about 2,300 degrees a second in good pitchers, not at 3,600.
@@ -43,9 +67,10 @@ export const judge = (r) => {
   const lazy = (Math.max(0, 125 - r.rates["shoulder turns in"]) / 125) ** 2;
   // About 25 degrees are left in a good pitcher's elbow at the release.
   const folded = (Math.max(0, r.bent - 0.45) / 0.35) ** 2 * 3;
-  // Real pitchers load the elbow with 64 to 73 newton metres sideways, the strongest about 110.
-  const strained = (Math.max(0, r.sideways - 85) / 20) ** 2 * 2;
-  const high = Math.min(30, ((r.v[1] - RISES[kind]) / 0.5) ** 2 * 1.5);
+  // Pitchers of 85 mph loaded the elbow with 64 to 73 newton metres sideways, the strongest about
+  // 110. It grows about with the square of the speed.
+  const strained = (Math.max(0, r.sideways - 85 * (speed / 40.7) ** 2) / 20) ** 2 * 2;
+  const high = Math.min(30, ((heightAtPlate(r) - MIDDLE) / 0.2) ** 2 * 1.5);
   return (
     high +
     strained +
@@ -54,7 +79,7 @@ export const judge = (r) => {
     lazy +
     slow +
     wrongWay +
-    Math.min(spin, 40) +
+    Math.min(spin, SPIN) +
     Math.min(place, 40) +
     early +
     never
@@ -88,7 +113,7 @@ if (!isMainThread) {
   const normal = () => Math.sqrt(-2 * Math.log(rand() + 1e-12)) * Math.cos(2 * Math.PI * rand());
   const before = existsSync(out) ? JSON.parse(readFileSync(out)) : null;
   // Somebody who learned without a shoulder blade that moves goes on without it.
-  const N = before?.x && layoutOf(before.x)[1] === KNOTS ? before.x.length : SIZE;
+  const N = before?.x && layoutOf(partsOf(before.x)[0])[1] === KNOTS ? before.x.length : SIZE;
   const workers = Array.from(
     { length: Number(process.env.WORKERS ?? 4) },
     () => new Worker(fileURLToPath(import.meta.url), { workerData: process.argv.slice(2) }),
@@ -229,6 +254,8 @@ if (!isMainThread) {
         "rpm",
         "bent",
         ((best.r.bent * 180) / Math.PI).toFixed(0),
+        "plate",
+        heightAtPlate(best.r).toFixed(2),
         "elbow",
         best.r.sideways.toFixed(0),
         "gone",
