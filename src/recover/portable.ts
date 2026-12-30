@@ -337,10 +337,12 @@ async function holds(name: string, { tables }: Data) {
       ),
     );
     const moved = tables.saves.records.some((row) => movedFrom.has(String(row.id)));
+    // A finished game keeps its result and drops its plays, so `engineGames` speaks for both.
     return keys.every(
       (key) =>
         !tables[key].records.length ||
         kept[key].records.length ||
+        key === "engineEvents" ||
         (moved && (key === "saves" || key === "events")),
     );
   } catch {
