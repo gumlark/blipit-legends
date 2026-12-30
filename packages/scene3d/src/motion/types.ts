@@ -166,6 +166,7 @@ export type MotionName =
   | "bat_plunked_fall"
   | "bat_plunked_fired"
   | "bat_step_in"
+  | "bat_nudge"
   | "bat_relax"
   | "bat_leave"
   | "bat_gloves"

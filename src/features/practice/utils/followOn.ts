@@ -19,6 +19,7 @@ import type {
 
 import { sideOf } from "./battingView";
 import { comesOut, goesOnWith, isFull, joined, poursThem, startsAt } from "./bucketCoach";
+import { isBackAt } from "./knocksAway";
 import { armOf, type LivePitch } from "./livePitch";
 
 /** Where the last pitch was left, for the next one to go on from. */
@@ -46,6 +47,8 @@ const IN_GLOVE = 1.95;
 /** What is shown of the first pitcher before his first ball comes. */
 const WINDUP = 2;
 const STANDS_IN = 2.7;
+/** With the bat up for only so long he can still hit, after he got hit by the last one. */
+const STANDS_READY = 1.2;
 /** Seconds until he has walked back up the mound and has the ball, and before that. */
 const STEPS_BACK = 1.6;
 const PAUSES = 0.1;
@@ -87,8 +90,9 @@ const endOf = (
   // Rounded, so that the end of a movement and the step it leaves stay at the same moment.
   const on = (t: number) => (Math.abs(t) < 1e5 ? Math.round((t + begins - left) * 1e6) / 1e6 : t);
   const time = left + stays;
-  const until = <T extends { t: number }>(keys: T[]) =>
-    keys.filter(({ t }) => t <= time && t > time - 3).map((key) => ({ ...key, t: on(key.t) }));
+  const between = <T extends { t: number }>(keys: T[], from: number, to: number) =>
+    keys.filter(({ t }) => t <= to && t > from).map((key) => ({ ...key, t: on(key.t) }));
+  const until = <T extends { t: number }>(keys: T[]) => between(keys, time - 3, time);
   const { at, yaw } = sampleRoot(track, time);
   const { at: was, yaw: faced } = sampleRoot(track, time - 3);
   const first = { at: was, yaw: faced };
@@ -96,6 +100,8 @@ const endOf = (
     here: { t: begins + stays, at, yaw },
     // Where it began too: a step at the very first key would not be seen as one.
     path: [{ ...first, t: begins - left + time - 3 }, ...until(track.path)],
+    /** Where he still goes by himself. */
+    goes: between(track.path, time, time + ahead),
     segments: track.segments
       .filter(({ t0, t1 }) => t0 < time + ahead && t1 > time - 3)
       .map((segment) => ({ ...segment, t0: on(segment.t0), t1: on(segment.t1) })),
@@ -196,6 +202,10 @@ const pitcherAgain = (
 const hasSwung = ({ segments }: ActorTrack, time: number): boolean =>
   segments.findLast(({ t0 }) => t0 < time)?.motion !== "bat_take";
 
+/** Seconds that somebody who got hit still needs to get back into the box. */
+const shakenFor = (track: ActorTrack, time: number): number =>
+  Math.max(0, (isBackAt(track) ?? time) - time);
+
 /**
  * The hitter, who stays in the box from one pitch to the next. The game has everybody walk up and dig
  * in before a pitch, some of them later than others. Nothing of that is taken over, not even where
@@ -205,7 +215,8 @@ const batterAgain = (
   next: ActorTrack,
   { before, begins, left, release }: { before: ActorTrack | null; begins: number; left: number; release: number }, // prettier-ignore
 ): ActorTrack => {
-  const ready = before ? Math.max(begins, release - STANDS_IN) : begins;
+  const shaken = before ? shakenFor(before, left) : 0;
+  const ready = before ? Math.max(begins + shaken, release - STANDS_IN) : begins;
   const swung = before !== null && hasSwung(before, left);
   const last = before && endOf(before, { left, begins, ahead: swung ? ready - begins : 0 });
   const { at, yaw } = sampleRoot(next, release);
@@ -216,7 +227,7 @@ const batterAgain = (
   return {
     ...next,
     path: [
-      ...(last ? [...last.path, last.here] : []),
+      ...(last ? [...last.path, last.here, ...last.goes] : []),
       { t: ready, at, yaw },
       ...next.path.filter(({ t }) => t > release),
     ],
@@ -267,27 +278,38 @@ const goesOnBy = (ball: Loose[], later: number): Loose[] =>
  */
 const ballsFrom = (
   { script, release }: LivePitch,
-  { left, begins, takes }: { left: LeftAt; begins: number; takes: number },
+  { left, begins, takes, isKnocked }: { left: LeftAt; begins: number; takes: number; isKnocked: boolean }, // prettier-ignore
 ): { ball: BallSegment[]; spareBalls: BallSegment[][] } => {
   const { script: was, time } = left;
   const later = begins - time;
-  const last = goesOnBy(looseFrom(was, was.ball, time), later);
-  const lies = goesOnBy(looseFrom(was, was.ball, takes - later), later);
+  // Whoever still had to knock it away is gone, and so is the ball.
+  const isGone = !isKnocked && was.actors.some((track) => shakenFor(track, time) > 0);
+  const last = isGone ? [] : goesOnBy(looseFrom(was, was.ball, time), later);
+  const lies = isGone ? [] : goesOnBy(looseFrom(was, was.ball, takes - later), later);
   const lying = was.spareBalls.map((ball) => goesOnBy(looseFrom(was, ball, time), later));
   // With no room left, the oldest one makes way.
   const oldest = lying.length < LEFT_LYING ? [] : lying.shift()!;
   const inGlove = release - IN_GLOVE;
   const next = script.ball.filter(({ t1 }) => t1 > inGlove);
-  const here = sampleBall({ ...was, ball: lies }, takes);
+  const here = isGone ? null : sampleBall({ ...was, ball: lies }, takes);
   return {
     ball: [
       ...last.filter(({ t0 }) => t0 < takes),
       // Nobody picks it up, so it isn't drawn to fit a hand.
       ...(here ? [{ t0: takes, t1: takes, kind: "dead", at: here } as const] : []),
-      { t0: takes, t1: inGlove, kind: "held", by: "P", hand: "throwing", soil: 0 },
+      {
+        t0: isGone ? begins : takes,
+        t1: inGlove,
+        kind: "held",
+        by: "P",
+        hand: "throwing",
+        soil: 0,
+      },
       ...next.map((segment, i) => (i === 0 ? { ...segment, t0: inGlove } : segment)),
     ],
-    spareBalls: [...lying, [...oldest.filter(({ t0 }) => t0 < takes), ...lies]],
+    spareBalls: isGone
+      ? [...(oldest.length ? [oldest] : []), ...lying]
+      : [...lying, [...oldest.filter(({ t0 }) => t0 < takes), ...lies]],
   };
 };
 
@@ -358,20 +380,23 @@ export const followOn = (
   }
   const walks = isSamePitcher ? STEPS_BACK + pauses : 0;
   const { coach, poured, isNewBucket } = coachNow(script, { left, balls });
-  const begins = takes - Math.max(walks, poured + REACHES_IN, APPEARS);
+  const batter = sameAs("batter");
+  // The pitcher waits for him.
+  const shaken = batter ? shakenFor(batter, left.time) + STANDS_READY - TAKES : 0;
+  const begins = takes - Math.max(walks, poured + REACHES_IN, APPEARS, shaken);
   const actors = script.actors.map((track) => {
     if (track.role === "P") {
       const last = pitcher && endOf(pitcher, { left: left.time, begins, stays: pauses });
       return pitcherAgain(track, { last, begins, release });
     }
     if (track.role !== "batter") return track;
-    return batterAgain(track, { before: sameAs("batter"), begins, left: left.time, release });
+    return batterAgain(track, { before: batter, begins, left: left.time, release });
   });
   // The coach may need so long that this begins before the play does.
   const seen = actors.map((track) =>
     track.visible[0] > 0 ? track : { ...track, visible: [begins, track.visible[1]] as const },
   );
-  const onField = ballsFrom(pitch, { left, begins, takes });
+  const onField = ballsFrom(pitch, { left, begins, takes, isKnocked: batter !== null });
   const withCoach = coach
     ? [...seen.filter(({ role }) => role !== coach.role), startsAt(coach, begins)]
     : seen;

@@ -14,6 +14,7 @@ import { currentMovement } from "@feat/gameplay/engineAdapter/physics";
 import { bouncesOn } from "./bouncesOn";
 import { CRAWLS, type Downswing, goesOn, goesThrough, staysReady } from "./downswing";
 import { intoTheNet, type Stop } from "./intoTheNet";
+import { shakesItOff } from "./knocksAway";
 import { touchedIt } from "./words";
 
 /** The picture of a pitch, with the moments in it that a batter goes by, in seconds. */
@@ -136,16 +137,26 @@ const standsUp = (track: ActorTrack, release: number): ActorTrack => {
   };
 };
 
+/** The end of the barrel against a ball on the ground: wood, and not much of it. */
+const TAPS_BALL = 0.3;
+
 /** A pitch as it looks for as long as nobody swings. The hitter loads up for every one. */
 export const showPitch = (taken: PitchEvent, saved: SavedPlayerLooks = {}): LivePitch => {
   const script = scriptOf(taken, saved);
   const plate = script.thrownAt!;
-  const { ball, stop } = intoTheNet(script, { after: plate + 0.001, arm: armOf(script) });
+  const flown = intoTheNet(script, { after: plate + 0.001, arm: armOf(script) });
+  const { stop } = flown;
   const release = plate - taken.recorded!.flight.arrives;
-  const cues = goesBy(script, { plate, stop });
+  const batter = script.actors.find(({ role }) => role === "batter")!;
+  const { track: hitter, ball, touchedAt } = shakesItOff(batter, flown.ball);
+  const tap: Cue[] =
+    touchedAt === null
+      ? []
+      : [{ kind: "sound", sound: "bat_bunt", t: touchedAt, at: sampleBall({ ...script, ball }, touchedAt)!, gain: TAPS_BALL }]; // prettier-ignore
+  const cues = [...goesBy(script, { plate, stop }), ...tap];
   const actors = script.actors.map((track) => {
     if (track.role === "P") return standsUp(track, release);
-    return track.role === "batter" ? staysReady(track, plate + TOO_LATE) : track;
+    return track === batter ? staysReady(hitter, plate + TOO_LATE) : track;
   });
   return { script: { ...script, ball, cues, actors }, plate, release, stop };
 };
