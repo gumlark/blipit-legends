@@ -18,7 +18,7 @@ export const pitchRub: ClipBuilder = ({ style }) => {
   return gesture({
     from: STANDING,
     duration: 3.6,
-    markers: { touch: 0.96, release: 2.6 },
+    markers: { touch: 1.02, release: 2.5 },
     chest: [
       [0.6, 0, 10, 0],
       [2.6, 0, 9, 0],
@@ -205,6 +205,8 @@ const signs = (
       [go + 0.95, 1, 0.16],
       [go + 1.25, 1, 0],
     ],
+    // Nothing to close on until he is at the ball.
+    gripR: [[go + 1.05, 0.4]],
     pelvis: [
       [0.7, ...lean.pelvis],
       [go, ...lean.pelvis],
