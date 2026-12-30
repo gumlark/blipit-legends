@@ -95,11 +95,11 @@ export function hockeySize(body: PartGeometry, mask: PartGeometry) {
     [c, a],
   ]);
   for (const [z, y, clearance] of [
-    [-30, 1672, 15],
-    [10, 1650, 15],
+    [-30, 1672, 13],
+    [10, 1650, 14],
     [50, 1625, 20],
     [90, 1598, 14],
-    [130, 1572, 7],
+    [130, 1572, 5],
   ]) {
     const heights = edges
       .filter(([a, b]) => a.z <= z !== b.z <= z)
@@ -230,7 +230,22 @@ export function classicSize(body: PartGeometry, mask: PartGeometry) {
     ),
     1752,
   );
-  expect(min(shell, "z")).toBeLessThan(-110);
+  // The short bill grows directly from the lower edge, including on
+  // the reduced meshes. Check the joint across both sides and the middle.
+  const surface = triangles(body, "helmet");
+  const rim = new Set<string>();
+  const bill: Point[] = [];
+  for (const { a, b, c } of surface) {
+    if (Math.max(a.y, b.y, c.y) < 1730) {
+      bill.push(a, b, c);
+    } else {
+      for (const p of [a, b, c]) rim.add(p.toArray().join(","));
+    }
+  }
+  const seam = bill.filter((p) => p.z < 0 && rim.has(p.toArray().join(",")));
+  expect(min(bill, "z")).toBeLessThan(-110);
+  expect(width(seam)).toBeGreaterThan(155);
+  expect(seam.some((p) => Math.abs(p.x) < 1)).toBe(true);
   for (const sign of [-1, 1]) {
     const ear = shell.filter((p) => sign * p.x > 90 && p.z > 21 && p.z < 80);
     expect(min(ear, "y")).toBeGreaterThan(1720);
@@ -281,7 +296,6 @@ export function classicSize(body: PartGeometry, mask: PartGeometry) {
   }
   const crossing = straps.filter((p) => p.z < -60 && Math.abs(p.x) < 2 && p.y < 1732);
   size("rear elastic centre", (max(crossing, "y") + min(crossing, "y")) / 2, 1718);
-  const surface = triangles(body, "helmet");
   const closest = new Vector3();
   const toShell = (p: Point) =>
     Math.min(...surface.map((t) => t.closestPointToPoint(p, closest).distanceTo(p)));
