@@ -12,6 +12,9 @@ import { effectiveVolume, useBroadcastSettings } from "@blipit/broadcast/compone
 import { isOnTime, thudFromNet } from "@blipit/broadcast/timeline/intoBigNet";
 import type { PlayScript } from "@blipit/broadcast/timeline/playScript";
 
+import type { Knock } from "../utils/ballBasket";
+import { createKnocks } from "../utils/knocksHeard";
+
 /** Seconds by which the hiss may miss the ball before anybody would notice. */
 const UNNOTICED = 0.03;
 /** Where the bat goes by. */
@@ -63,6 +66,7 @@ export const usePracticeSound = (
   const coming = React.useRef<{ hiss: Lasting; there: number } | null>(null);
   /** The pitch whose sounds are made already. A swing makes another one of it. */
   const heard = React.useRef<PlayScript | null>(null);
+  const knocks = React.useRef(createKnocks());
   const swish = React.useRef<Lasting | null>(null);
   const [settings] = useBroadcastSettings();
   React.useEffect(() => {
@@ -129,6 +133,7 @@ export const usePracticeSound = (
       if (cue.t > from) {
         // The ball stops the bat's rush of air. Over the crack, it made the bat sound hollow.
         if (cue.sound.startsWith("bat_")) swish.current?.lasts(0);
+        if (cue.sound.startsWith("bat_")) knocks.current.onBat(now);
         const sound = audio.current?.playSound(cue.sound, cue.at, cue.gain, left, cue.touch);
         if (sound && left) coming.current = { hiss: sound, there: now + left };
       } else if (coming.current && left !== undefined) {
@@ -147,6 +152,12 @@ export const usePracticeSound = (
       audio.current?.playSound(thud.sound, thud.at, thud.gain, undefined, thud.touch);
   }, []);
 
+  /** The balls in the coach's bucket and in the basket. */
+  const onKnocks = React.useCallback((met: readonly Knock[]) => {
+    const heard = knocks.current.pick(met, performance.now() / 1000);
+    if (heard) audio.current?.playSound(heard.sound, heard.at, heard.gain);
+  }, []);
+
   /** What the people make of a hit, once they have seen what came of it. */
   const onLanded = React.useCallback(({ feet, isGone }: { feet: number; isGone: boolean }) => {
     if (isGone) audio.current?.playCrowd("cheer", 0.7, 1);
@@ -163,5 +174,5 @@ export const usePracticeSound = (
     return seconds;
   }, []);
 
-  return { onHeard, onSwing, onLanded, onSwung, welcomesFor };
+  return { onHeard, onKnocks, onSwing, onLanded, onSwung, welcomesFor };
 };
