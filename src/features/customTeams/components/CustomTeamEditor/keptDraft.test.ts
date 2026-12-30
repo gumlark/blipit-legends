@@ -94,6 +94,64 @@ it("leaves another tab's draft on the device alone", () => {
   expect(nameOf()).toBe("First");
 });
 
+/** What a reload keeps: this tab's storage and the device's, but nothing in memory. */
+const reloaded = async () => {
+  leaveApp();
+  vi.resetModules();
+  return import("./keptDraft");
+};
+
+it("never writes one tab's changes to a saved team over another's", async () => {
+  keepDraft("t3", draftOf("t3", "First", "monday"));
+  leaveApp();
+  keepDraft("t3", draftOf("t3", "Second", "monday"), { onDevice: false });
+
+  // The first tab is closed, so the second has the team to itself after a reload.
+  const second = await reloaded();
+  expect(second.readDraft("t3", "monday")?.state.name).toBe("Second");
+  second.keepDraft("t3", draftOf("t3", "Second again", "monday"));
+  leaveApp();
+  expect(localStorage.getItem("teamDraft:t3")).toContain("First");
+  expect(second.readDraft("t3", "monday")?.state.name).toBe("Second again");
+
+  // Thrown away, it makes room for the first one.
+  second.forgetDraft("t3");
+  second.keepDraft("t3", draftOf("t3", "Third", "monday"));
+  second.forgetDraft("t3");
+  expect(second.readDraft("t3", "monday")?.state.name).toBe("First");
+  second.keepDraft("t3", draftOf("t3", "First again", "monday"));
+  leaveApp();
+  expect(localStorage.getItem("teamDraft:t3")).toContain("First again");
+
+  second.keepDraft("t3", draftOf("t3", "Fourth", "monday"), { onDevice: false });
+  second.forgetDraft("t3", "t3", { isTeamGone: true });
+  expect(localStorage.getItem("teamDraft:t3")).toBeNull();
+});
+
+it("moves to the device once the other tab's changes are gone or don't fit any more", () => {
+  for (const other of [null, draftOf("t3", "First", "monday")]) {
+    if (other) keepDraft("t3", other);
+    leaveApp();
+    keepDraft("t3", draftOf("t3", "Second", "tuesday"), { onDevice: false });
+    leaveApp();
+    expect(localStorage.getItem("teamDraft:t3") ?? "").not.toContain("Second");
+    keepDraft("t3", draftOf("t3", "Second", "tuesday"));
+    leaveApp();
+    expect(localStorage.getItem("teamDraft:t3")).toContain("Second");
+    expect(sessionStorage.getItem("teamDraft:t3")).toBeNull();
+    forgetDraft("t3");
+  }
+});
+
+it("takes the place of a draft that nobody can open", () => {
+  for (const text of ["{", JSON.stringify({ version: 99, teamId: "t1" })]) {
+    localStorage.setItem(NEW, text);
+    keepDraft(undefined, draftOf("t2", "Herons"));
+    leaveApp();
+    expect(localStorage.getItem(NEW)).toContain("Herons");
+  }
+});
+
 it("tells when the team was saved again since", () => {
   keepDraft("t3", draftOf("t3", "Otters", "monday"));
   leaveApp();
