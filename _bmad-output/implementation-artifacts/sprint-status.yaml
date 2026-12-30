@@ -12,7 +12,7 @@
 #   Its own pull request may then show as closed, so check the files on master.
 # Draft or ready changes often; GitHub has the latest state of each pull request.
 generated: "2026-05-11T18:47:41.946Z"
-last_updated: "2026-12-30T18:52:00.000Z"
+last_updated: "2026-12-30T20:16:00.000Z"
 project: blipit-legends
 project_key: BL
 tracking_system: github
@@ -565,6 +565,16 @@ development_status:
     status: backlog
     priority: P3
     description: "Story 13.58: LATER. From the owner's question of 2026-12-29. After 18.45. The engine's side is PR 815, for next"
+
+  13-59-move-the-camera-freely:
+    status: backlog
+    priority: P2
+    description: "Story 13.59: Asked for by the owner on 2026-12-30. Zoom and move more freely. After real grass"
+
+  13-60-grass-gives-under-the-players:
+    status: backlog
+    priority: P3
+    description: "Story 13.60: Asked for by the owner on 2026-12-30. Blades press under shoes. After real grass"
 
   epic-13-retrospective:
     status: optional
@@ -1948,6 +1958,11 @@ development_status:
     status: done
     description: "Story 24.15: Live with 3.9.0 since 2026-12-29 (PR 726)"
 
+  24-16-designs-that-are-settled-can-be-reused:
+    status: backlog
+    priority: P2
+    description: "Story 24.16: Asked for by the owner on 2026-12-30. Settled designs move into the shared components, the recording question first"
+
   epic-24-retrospective:
     status: optional
     description: "Epic 24 retrospective"
@@ -2373,6 +2388,11 @@ development_status:
   27-34-the-hitter-who-got-hit-and-a-lesson-that-waits:
     status: done
     description: "Story 27.34: PRs 868 and 871, in master since 2026-12-30, for the release after 3.14.0"
+
+  27-35-change-the-level-while-batting:
+    status: backlog
+    priority: P2
+    description: "Story 27.35: Asked for by the owner on 2026-12-30. Its own pull request after a design round"
 
   epic-27-retrospective:
     status: optional

@@ -192,6 +192,14 @@ Why the stories in [epics.md](epics.md) are the way they are: what the owner ask
 - **Order:** The three faults now, the rest after the first release of `next`.
 - **Asked, not a story yet:** Do ratings change as a player plays in leagues? Today they don't, only a pitcher's tiredness goes from game to game. Whether players should get better or worse over seasons is the owner's to decide.
 
+### Designs to share, the camera, the grass and gloves (24.16, 13.59, 13.60, 21.33, 27.35)
+
+- **Shared designs (24.16):** The owner on 2026-12-30: "And have all these designs been backported to blipit-components or elsewhere in core for reuse?", then "Yes please". A design moves once it is settled, the recording question first.
+- **Camera (13.59):** Asked on 2026-12-30: zoom in and move more freely, not only around one point.
+- **Grass (13.60):** Asked on 2026-12-30: walking on the grass should press it down.
+- **Gloves (21.33):** From the team editor test: one glove size for every position. Our reading: a size by position would be fair.
+- **Level while batting (27.35):** The owner asked for a quick way and then a design round, so it left #876.
+
 ### Replays for Walt's quips (27.33)
 
 - **Asked:** The owner on 2026-12-30, laughing at the clip of the hitter who knocks the ball away: replays like that one for Walt's quips too.
