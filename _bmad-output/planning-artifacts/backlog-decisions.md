@@ -164,6 +164,12 @@ Why the stories in [epics.md](epics.md) are the way they are: what the owner ask
 - **Why the park is hard coded (18.45, 13.58):** The owner's question. **Decided:** A park describes itself, and one wrong number turns the whole description down. The picture comes later as a story of its own, because stands, crowd and cameras all hang on it.
 - **Caps, helmets and masks (18.63):** The owner on 2026-12-30: they move by real physics and never by a drawn pop. The drafts wait until the owner has seen them.
 
+### Replays for Walt's quips (27.33)
+
+- **Asked:** The owner on 2026-12-30, laughing at the clip of the hitter who knocks the ball away: replays like that one for Walt's quips too.
+- **Why a story of its own:** 27.26 is about great hits. This one is about funny moments, with other lines and a view from the side. They share the replay and its switch, so they are built together.
+- **Our limits, not asked for:** Rare, short, and one touch ends it. Practice is about the next pitch.
+
 ### Bunts and bats after a playtest (18.72, 12.34)
 
 - **Asked:** The owner on 2026-12-30 passed on a tester's notes on the preview of batch 6: do with it as you will. **Open:** Whether a bunt may be called at any count and with nobody on. The tester recommends it, with a warning at two strikes and the manager's own choice, and says that the owner suggested the same but wasn't sure. We recommend it too, because real managers may do it. The owner tries it in a preview before it is settled.

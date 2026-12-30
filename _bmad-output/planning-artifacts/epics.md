@@ -1779,7 +1779,9 @@ Later that evening the owner widened it: the pitcher should push for real, with 
   - The fastball spins about 15% too little, and the slider rises too much for one.
   - The overhand fastball loads the elbow more than the strongest pitchers measured.
   - Each pitcher keeps his own delivery: the throws are learned along the first recorded one too, not only along one form for each arm slot.
-  - The games.
+  - The games, in draft [#867](https://github.com/gumlark/blipit-legends/pull/867).
+  - All 28 throws learned again within what real joints can do, with spin close to the majors', in draft [#869](https://github.com/gumlark/blipit-legends/pull/869). The first ones bent the wrist up to five times as far as a real one goes.
+  - Pitches of one arm slot should leave the hand close together. From the side and from below they are up to half a meter apart in height, so a hitter could tell them apart.
 - **The hand in the glove:** Before a throw the pitcher's bare hand goes into the glove through its opening and stays out of the leather, in [#846](https://github.com/gumlark/blipit-legends/pull/846), on `next` with batch 5 ([#834](https://github.com/gumlark/blipit-legends/pull/834)). The owner saw it go through on 2026-12-30.
 - **Depends on:** 18.41. **Owner:** Plan live pitching and swinging, with Switch to the new engine for its place in the engine
 
@@ -2817,7 +2819,7 @@ The owner asked on 2026-12-30 whether the app's Node version should be updated, 
 On a phone, Update now did nothing on 2026-12-30: no reload and no word.
 
 - **Done when:** A tap on Update now always shows at once that something happens. If the new version can't be fetched, it says so and can be tried again, and the game in progress is kept. A browser test does it on a slow and on a broken connection.
-- **State:** Draft [#863](https://github.com/gumlark/blipit-legends/pull/863), into `master`.
+- **State:** In `master` since 2026-12-30 with [#863](https://github.com/gumlark/blipit-legends/pull/863), for the release after 3.14.0.
 - **Known gap:** While a second window still holds the old version, reloading the updated window brings the old one back until it lets go.
 - **Later:** The service worker gives up its own stuck downloads when it is asked to let go. Then the way around it is hardly ever needed.
 - **Depends on:** Nothing unfinished. **Owner:** Run releases, analytics and search
@@ -3756,4 +3758,23 @@ When the pitcher's basket is empty in batting practice, the catcher threw new ba
 - **State:** [#844](https://github.com/gumlark/blipit-legends/pull/844), live since 2026-12-30 with 3.14.0. The owner on 2026-12-30: two balls dropped out before the pour, since he lifted the bucket too fast. He lifts it smoothly now, and in 32 refills of an independent check none left it early or went through him.
 - **His sound:** The balls rattle and clatter with sounds cut from recordings of real baseballs, in `master` since 2026-12-30 with [#856](https://github.com/gumlark/blipit-legends/pull/856), for the release after 3.14.0. The first ones, which were computed, sounded like ping pong balls to the owner.
 - **Later:** If the pitcher's arm is changed while the coach waits, another one walks all the way from the other dugout, about 17 seconds.
+- **Depends on:** 27.31. **Owner:** Plan live pitching and swinging
+
+### Story 27.33: Side replays while Walt jokes
+
+The owner on 2026-12-30, after a clip from the side of a hitter who knocks away the ball that hit him: "we can add replays like this for walt quips too".
+
+- **What it does:** Now and then batting practice shows the last pitch once more from the side, while Walt says one of his recorded lines about it: a pitch that hit the hitter, a big miss, a monster home run.
+- **Done when:** The replay shows what really happened, and the line fits it. It is short and stays rare, never before every pitch, and the next pitch waits for it. A tap, a click or a key skips it at once and never counts as a swing. One switch turns it off, together with the replays of 27.26. With less motion turned on in the device's settings, it doesn't start by itself. Without Walt's voice there is no such replay, only those of 27.26.
+- **Our reading, not the owner's words:** short, rare, easy to skip and with a switch. The owner sees a clip before it goes out.
+- **When:** After the first release of `next`. Built together with 27.26, which needs the same replay.
+- **Depends on:** 27.23. Walt's lines for practice are there since 3.14.0. **Owner:** Plan live pitching and swinging, with Improve sound and announcers
+
+### Story 27.34: The hitter who got hit, and a lesson that waits
+
+Two things from playing batting practice on 2026-12-30. A pitch that hit the hitter was called a ball, and it lay at his feet for the rest of the round. And the first lesson went on to fly balls and grounders after a swing that missed.
+
+- **The hitter:** The words say that it hit him. Once it stops hurting he knocks the ball away with the bat, as fast as the bat really sends it, and steps back in. The pitcher waits for him.
+- **The lesson:** It stays with the timing until the bat has met the ball, says whether the last swing came too soon or too late, and goes on after three tries.
+- **Pull requests:** [#868](https://github.com/gumlark/blipit-legends/pull/868), [#871](https://github.com/gumlark/blipit-legends/pull/871)
 - **Depends on:** 27.31. **Owner:** Plan live pitching and swinging
