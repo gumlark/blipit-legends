@@ -1,4 +1,4 @@
-import type { BallPath, Track } from "@blipit/engine";
+import type { BallPath, GloveMoment, Track } from "@blipit/engine";
 import type { Vec3 } from "@blipit/scene3d/field/geometry";
 import { BALL_RADIUS } from "@blipit/scene3d/field/geometry";
 import type { BallSegment } from "@blipit/scene3d/timeline/types";
@@ -89,7 +89,8 @@ export const legsThrough = (keys: BallKey[]): Flight[] => {
   return turns.slice(1).map((to, i) => smoothly(keys.slice(turns[i], to + 1)));
 };
 
-const onField = ([x, height, z]: readonly [number, number, number]): Vec3 => [
+/** Where the ball is drawn for a point of a path. */
+export const onField = ([x, height, z]: readonly [number, number, number]): Vec3 => [
   x,
   Math.max(BALL_RADIUS, height),
   z,
@@ -165,6 +166,29 @@ export const battedKeys = (
 const LOW_CATCH = 0.25;
 /** Metres a second at which a thrown ball can come up off the ground. */
 const QUICKEST_HOP = 12;
+
+/** Where the glove would hold the ball at that moment, by the middle of its palm. */
+export const pocketAt = ({ palm, opens }: GloveMoment): Vec3 => {
+  const at = (n: number) => palm[n] + BALL_RADIUS * opens[n];
+  // The points of a path are those under the ball, and the ball is drawn there.
+  return [at(0), at(1) - BALL_RADIUS, at(2)];
+};
+
+/** The ball's way from `t` on through a glove that doesn't hold it. */
+export const throughGlove = (glove: readonly GloveMoment[], t: number): Flight[] => {
+  const keys = glove.map(({ tick, ball }) => ({
+    t: t + (tick - glove[0].tick) / TICKS,
+    at: onField(ball),
+  }));
+  return keys.slice(1).map((next, i) => ({
+    t0: keys[i].t,
+    t1: next.t,
+    kind: "flight",
+    from: keys[i].at,
+    to: next.at,
+    accel: [0, 0, 0],
+  }));
+};
 
 /** Play the measured throw at its recorded pace. The simulation works at
  * player centres. Blend the endpoint offsets to meet the animated hand

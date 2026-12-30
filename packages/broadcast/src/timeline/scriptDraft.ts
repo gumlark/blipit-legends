@@ -28,8 +28,9 @@ import { handleBall } from "./ballInHand";
 import { ballLands } from "./ballLands";
 import { comesDown } from "./comesDown";
 import { pocketed, stoppedByNet } from "./intoBigNet";
+import { type Drop, offTheGlove } from "./offTheGlove";
 import { onFoulPole } from "./offThePole";
-import { openGloves } from "./openGloves";
+import { openGloves, openTo } from "./openGloves";
 import { overHeads, type ThrowSpan } from "./overHeads";
 import { physiqueOf, type SavedPlayerLooks } from "./physique";
 import type { PlayScript } from "./playScript";
@@ -77,6 +78,8 @@ interface Throw {
   ball?: BallDraft;
   /** The way from hand to glove, when it isn't straight through the air. */
   path?: (from: Vec3, to: Vec3) => BallSegment[];
+  /** Where the ball meets the glove, and where the pocket is then, if it doesn't come to lie in it. */
+  into?: { pocket: Vec3; ball: Vec3 };
   /** A deflection touches the pocket without giving the receiver possession. */
   secured?: boolean;
   /** How loud the catch is. */
@@ -192,6 +195,23 @@ export class ScriptDraft {
     track.ballInGlove = [...(track.ballInGlove ?? []), [t, t + JUMPS_OUT]];
   }
 
+  /**
+   * A ball jumps out of the glove of this actor from `t` to `until`, and pushes the pocket along.
+   * The glove is open `toward` where the ball came from.
+   */
+  letsGo(drop: Drop, { from, to }: { from: Vec3; to: Vec3 }): void {
+    const { by, t, until } = drop;
+    const actor = this.get(by);
+    const { reaches } = actor.track;
+    if (!reaches.some((one) => one.hand === "glove" && one.t === t && one.target))
+      actor.reach("glove", t, from, 0.25);
+    actor.reach("glove", until, to, 0.25);
+    this.drops.push(drop);
+  }
+
+  /** Gloves that a ball jumps out of. */
+  private readonly drops: Drop[] = [];
+
   /** The ball goes from the glove to the throwing hand while the two are together. */
   passToHand(
     by: ActorRole,
@@ -243,11 +263,12 @@ export class ScriptDraft {
       },
     ],
     secured = true,
+    into,
     gain = secured ? 0.7 : 0.35,
   }: Throw): Vec3 {
     const thrower = this.get(from);
     const catcher = this.get(to);
-    const target = this.receive({
+    const pocket = this.receive({
       to,
       from,
       arrive,
@@ -256,7 +277,9 @@ export class ScriptDraft {
       onward,
       then,
       stillComing,
+      reaches: into?.pocket,
     });
+    const target = into?.ball ?? pocket;
     if (throwMotion && FROM_DOWN_THERE.has(throwMotion)) {
       thrower.sync({
         motion: throwMotion,
@@ -293,8 +316,9 @@ export class ScriptDraft {
     onward,
     then,
     stillComing,
+    reaches,
   }: Required<Pick<Throw, "to" | "from" | "arrive" | "catchMotion" | "then" | "stillComing">> &
-    Pick<Throw, "onward" | "catchYaw">): Vec3 {
+    Pick<Throw, "onward" | "catchYaw"> & { reaches?: Vec3 }): Vec3 {
     const catcher = this.get(to);
     const source = this.get(from).where(arrive).at;
     if (!catchMotion) {
@@ -309,7 +333,7 @@ export class ScriptDraft {
     const there = stillComing ? Math.min(catcher.arrival, arrive - SQUARES.latest) : 0;
     catcher.face(Math.max(0, arrive - SQUARES.first, there), yaw, 0.25);
     catcher.sync({ motion: catchMotion, marker: "catch", at: arrive, then, turn });
-    const point = catcher.markerPoint(catchMotion, "catch", { at: here.at, yaw });
+    const point = reaches ?? catcher.markerPoint(catchMotion, "catch", { at: here.at, yaw });
     catcher.reach("glove", arrive, point);
     return point;
   }
@@ -330,6 +354,8 @@ export class ScriptDraft {
       openGloves(this.actors, ball);
       comesDown(this.actors, ball, this.cues);
     }
+    openTo(this.actors, this.drops);
+    offTheGlove(this.actors, this.ball, this.drops);
     const waited = [...this.actors.values()].map((actor) =>
       actor.finished(
         fillWaits(actor.track, {

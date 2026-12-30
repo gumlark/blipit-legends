@@ -1,0 +1,384 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - master
+  pull_request:
+    # No "edited" here: a title or description edit would add an empty run for the same commit,
+    # and GitHub then blocks the merge although every required check has passed.
+    branches:
+      - master
+      - next
+  workflow_dispatch:
+
+# A newer commit on a pull request replaces the run for its older one. On master a running run
+# finishes, and only the newest waiting one follows it, so a commit in between has no run of its own.
+# The merge of a release has a group of its own, since release.yml waits for its checks.
+concurrency:
+  group: ci-${{ github.event_name == 'push' && contains(github.event.head_commit.message, '/release/') && github.sha || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+# Yarn's extra check of the lockfile makes every install slower on a pull request. `lint` does it.
+env:
+  YARN_ENABLE_HARDENED_MODE: "0"
+
+jobs:
+  select-broadcast:
+    name: select broadcast tests
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+      issues: read
+      pull-requests: read
+    outputs:
+      passed_on: ${{ steps.tested.outputs.passed-on }}
+      tested_in: ${{ steps.pull.outputs.tested-in }}
+      needed: ${{ steps.select.outputs.needed }}
+      engine_coverage: ${{ steps.select-engine.outputs.needed }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      # First, so that no slow test starts for a pull request that still needs a push.
+      - name: Use Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+
+      - name: Look for the note for the next release
+        if: github.event_name == 'pull_request' && github.base_ref == 'master'
+        env:
+          BRANCH: ${{ github.head_ref }}
+        run: node scripts/release.ts check HEAD^1 "$BRANCH"
+
+      - name: See whether this only cuts a release from a tested commit
+        id: tested
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: node scripts/release.ts passed-on >> "$GITHUB_OUTPUT"
+
+      - name: See whether a pull request has tested these files
+        id: pull
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: node scripts/release.ts tested-in >> "$GITHUB_OUTPUT"
+
+      - name: See what the pull request needs
+        id: changes
+        env:
+          PASSED_ON: ${{ steps.tested.outputs.passed-on }}
+          TESTED_IN: ${{ steps.pull.outputs.tested-in }}
+        run: node scripts/what-to-check.mjs
+
+      - name: Select broadcast tests
+        id: select
+        env:
+          PACKAGES: ${{ steps.changes.outputs.packages }}
+        run: |
+          if [[ -z "$PACKAGES" || " $PACKAGES " == *" --filter=@blipit/broadcast "* ]]; then
+            echo "needed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "needed=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Select engine coverage shards
+        id: select-engine
+        env:
+          PACKAGES: ${{ steps.changes.outputs.packages }}
+        run: |
+          if [[ -z "$PACKAGES" || " $PACKAGES " == *" --filter=@blipit/engine "* ]]; then
+            echo "needed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "needed=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  # The unit tests play hundreds of complete games, so they run in parts. scripts/unit-tests.mjs says
+  # what is in each. Keep the parts about equally long: a pull request waits for the longest.
+  unit:
+    name: unit tests (${{ matrix.part }})
+    needs: [select-broadcast]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [counted, long 1/3, long 2/3, long 3/3]
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      # The job still runs and passes, because a required check that never reports blocks the merge.
+      - name: See what the pull request needs
+        id: changes
+        env:
+          PASSED_ON: ${{ needs.select-broadcast.outputs.passed_on }}
+          TESTED_IN: ${{ needs.select-broadcast.outputs.tested_in }}
+        run: node scripts/what-to-check.mjs
+
+      - name: Use Node.js
+        if: steps.changes.outputs.unit != 'none'
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+
+      - name: Enable Corepack
+        if: steps.changes.outputs.unit != 'none'
+        run: corepack enable
+
+      - name: Install dependencies
+        if: steps.changes.outputs.unit != 'none'
+        uses: ./.github/actions/yarn-install
+
+      # Vitest leaves a processor free of its own accord, which here is one of four doing nothing. The
+      # long files play whole seasons and have limits per test, so only two of them share a machine.
+      - name: Test
+        if: steps.changes.outputs.unit != 'none' && steps.changes.outputs.unit != 'changed'
+        run: >-
+          node scripts/unit-tests.mjs ${{ matrix.part }}
+          --maxWorkers=${{ matrix.part == 'counted' && 4 || 2 }}
+          --minWorkers=${{ matrix.part == 'counted' && 4 || 2 }}
+          --reporter=default --reporter=github-actions
+
+      # Neither the app nor its tests changed, so its coverage isn't counted here. A package can
+      # still move it a little, which the run on master counts.
+      - name: Test what uses the changed packages
+        if: steps.changes.outputs.unit == 'changed'
+        run: >-
+          node scripts/unit-tests.mjs ${{ matrix.part }} --changed=HEAD^1
+          --maxWorkers=${{ matrix.part == 'counted' && 4 || 2 }}
+          --minWorkers=${{ matrix.part == 'counted' && 4 || 2 }}
+          --reporter=default --reporter=github-actions
+
+      - name: Upload coverage report
+        if: >-
+          always() && matrix.part == 'counted' &&
+          steps.changes.outputs.unit != 'none' && steps.changes.outputs.unit != 'changed'
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-report
+          path: src/coverage/
+          retention-days: 30
+
+  # Keep the remaining package tests together: their setup costs more than splitting these checks.
+  packages:
+    name: package tests, types and build
+    needs: [select-broadcast]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: See what the pull request needs
+        id: changes
+        env:
+          PASSED_ON: ${{ needs.select-broadcast.outputs.passed_on }}
+          TESTED_IN: ${{ needs.select-broadcast.outputs.tested_in }}
+        run: node scripts/what-to-check.mjs
+
+      - name: Use Node.js
+        if: steps.changes.outputs.docs-only != 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+
+      - name: Enable Corepack
+        if: steps.changes.outputs.docs-only != 'true'
+        run: corepack enable
+
+      - name: Install dependencies
+        if: steps.changes.outputs.docs-only != 'true'
+        uses: ./.github/actions/yarn-install
+
+      - name: Typecheck source files
+        if: steps.changes.outputs.docs-only != 'true'
+        run: yarn typecheck
+
+      - name: Build
+        if: steps.changes.outputs.docs-only != 'true'
+        run: yarn build
+
+      - name: Typecheck packages
+        if: steps.changes.outputs.packages != 'none'
+        run: yarn packages:typecheck ${{ steps.changes.outputs.packages }}
+
+      - name: Test remaining package coverage
+        if: steps.changes.outputs.packages != 'none'
+        env:
+          PACKAGES: ${{ steps.changes.outputs.packages }}
+        run: |
+          if [[ -z "${PACKAGES// /}" ]]; then
+            yarn packages:test:coverage --filter='!@blipit/broadcast' --filter='!@blipit/engine'
+          else
+            packages=${PACKAGES//--filter=@blipit\/broadcast/}
+            packages=${packages//--filter=@blipit\/engine/}
+            if [[ -n "${packages// /}" ]]; then
+              yarn packages:test:coverage $packages
+            fi
+          fi
+
+  # Engine tests are expensive with coverage enabled. Split their files across
+  # three jobs, then merge the blob reports before applying the unchanged global thresholds.
+  engine-coverage:
+    name: engine coverage (${{ matrix.shard }}/3)
+    needs: [select-broadcast]
+    if: needs.select-broadcast.outputs.engine_coverage == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Use Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+
+      - name: Enable Corepack
+        run: corepack enable
+
+      - name: Install dependencies
+        uses: ./.github/actions/yarn-install
+
+      # Vitest resolves --config relative to --root, not the checkout.
+      - name: Test engine with coverage
+        run: >-
+          yarn vitest --config vitest.config.ts --root packages/engine run
+          --coverage
+          --shard=${{ matrix.shard }}/3
+          --coverage.thresholds.lines=0 --coverage.thresholds.functions=0
+          --coverage.thresholds.branches=0 --coverage.thresholds.statements=0
+          --coverage.reporter=json-summary
+          --reporter=default --reporter=github-actions --reporter=blob
+          --outputFile.blob=.vitest-reports/engine-${{ matrix.shard }}.json
+
+      - name: Upload engine coverage
+        uses: actions/upload-artifact@v4
+        with:
+          name: engine-coverage-${{ matrix.shard }}
+          path: packages/engine/.vitest-reports/engine-${{ matrix.shard }}.json
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 1
+
+  engine-coverage-merge:
+    name: engine coverage
+    needs: [select-broadcast, engine-coverage]
+    if: needs.select-broadcast.outputs.engine_coverage == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Download coverage
+        uses: actions/download-artifact@v4
+        with:
+          pattern: engine-coverage-*
+          path: .vitest-reports
+          merge-multiple: true
+
+      - name: Check merged engine coverage
+        run: node scripts/merge-engine-coverage.mjs .vitest-reports
+
+  # `counted` holds the package to its coverage limits. The long files, which film complete games, run
+  # without coverage, which makes them take over half as long again. A worker per processor: a test
+  # file keeps one processor busy, so fewer leave the machine idle.
+  broadcast:
+    name: broadcast tests (${{ matrix.part }})
+    needs: [select-broadcast]
+    if: needs.select-broadcast.outputs.needed == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      # Bound this run without making other refs wait for the same part.
+      max-parallel: 6
+      matrix:
+        part: [counted, long 1/5, long 2/5, long 3/5, long 4/5, long 5/5]
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Use Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+
+      - name: Enable Corepack
+        run: corepack enable
+
+      - name: Install dependencies
+        uses: ./.github/actions/yarn-install
+
+      - name: Test
+        run: >-
+          node scripts/broadcast-tests.mjs ${{ matrix.part }}
+          --maxWorkers=4 --minWorkers=4
+          --reporter=default --reporter=github-actions
+
+  # The required check. It needs no files, so it takes seconds once the others are done.
+  build:
+    needs: [unit, packages, select-broadcast, broadcast, engine-coverage-merge]
+    # cancelled() refers to the workflow, not needs.*.result. An isolated dependency
+    # cancellation still runs this gate and fails its shell checks.
+    # This explicit status function overrides the implicit success() guard and keeps full-run
+    # supersession cancellable rather than holding up its replacement.
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    permissions: {}
+
+    steps:
+      - name: The tests and the build have passed
+        env:
+          UNIT: ${{ needs.unit.result }}
+          PACKAGES: ${{ needs.packages.result }}
+          SELECTION: ${{ needs.select-broadcast.result }}
+          BROADCAST_NEEDED: ${{ needs.select-broadcast.outputs.needed }}
+          BROADCAST: ${{ needs.broadcast.result }}
+          ENGINE_COVERAGE_NEEDED: ${{ needs.select-broadcast.outputs.engine_coverage }}
+          ENGINE_COVERAGE: ${{ needs.engine-coverage-merge.result }}
+        run: |
+          echo "Unit tests: $UNIT, package tests, types and build: $PACKAGES, selection: $SELECTION, broadcast: $BROADCAST, engine coverage: $ENGINE_COVERAGE"
+          test "$UNIT" = success && test "$PACKAGES" = success && test "$SELECTION" = success || exit 1
+          if [ "$BROADCAST_NEEDED" = true ]; then
+            test "$BROADCAST" = success || exit 1
+          elif [ "$BROADCAST_NEEDED" = false ]; then
+            test "$BROADCAST" = skipped || exit 1
+          else
+            echo "Broadcast selection was missing or invalid" >&2
+            exit 1
+          fi
+          if [ "$ENGINE_COVERAGE_NEEDED" = true ]; then
+            test "$ENGINE_COVERAGE" = success || exit 1
+          elif [ "$ENGINE_COVERAGE_NEEDED" = false ]; then
+            test "$ENGINE_COVERAGE" = skipped || exit 1
+          else
+            echo "Engine coverage selection was missing or invalid" >&2
+            exit 1
+          fi

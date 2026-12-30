@@ -86,8 +86,19 @@ test("Playwright report validation checks the downloaded directory before mergin
   try {
     for (const name of expectedPlaywrightReports) writeFileSync(join(directory, name), "blob");
     validatePlaywrightReports(directory);
+    // The leagues don't run on the phones that a pull request left out.
+    assert.throws(
+      () => validatePlaywrightReports(directory, "extra"),
+      /unexpected: report-league-/,
+    );
+    rmSync(join(directory, "report-league-1.zip"));
+    validatePlaywrightReports(directory, "extra");
+    assert.throws(() => validatePlaywrightReports(directory, "all"), /missing: report-league-/);
     rmSync(join(directory, expectedPlaywrightReports[0]));
-    assert.throws(() => validatePlaywrightReports(directory), /missing: report-chromium-1\.zip/);
+    assert.throws(
+      () => validatePlaywrightReports(directory, "extra"),
+      /missing: report-chromium-1\.zip/,
+    );
   } finally {
     rmSync(directory, { recursive: true, force: true });
   }

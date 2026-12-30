@@ -102,6 +102,8 @@ Revision 25 has the catcher drop to his knees for a pitch in the dirt and block 
 
 Revision 26 lets Rapier move [throws, pickoffs and loose balls](docs/play.md), where a formula without spin or drag did before. A throw can bounce off a runner now, so fielders throw past him or step aside first. Batters also track a pitch a little better, see [the balance notes](../../docs/realism-game-balance.md).
 
+Revision 27 has a ball that jumps out of a glove on its own from where and when it leaves the leather, about 0.05 seconds after the touch.
+
 ### Saving
 
 `saveGame(running)` gives plain data that can be written after every pitch, or in the middle of a play. The positions kept for the picture (`tracks`) are left out, because they are far bigger than the rest. Once the game is over, `snapshot` is `null` and the box score remains.

@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { describe, expect, it } from "vitest";
 
-import { isDocument, whatToCheck, withUsers } from "../../scripts/what-to-check.mjs";
+import { isDocument, leftAfter, whatToCheck, withUsers } from "../../scripts/what-to-check.mjs";
 
 const TESTS = import.meta.glob<string>(
   [
@@ -93,16 +93,36 @@ describe("checks by what changed", () => {
         env: { ...process.env, GITHUB_EVENT_NAME: "push", GITHUB_OUTPUT: "", PASSED_ON },
       });
     expect(outputs("abc123")).toMatch(
-      /abc123.*\ndocs-only=true\npackages=none\nunit=none\nbrowser=false\n$/,
+      /abc123.*\ndocs-only=true\npackages=none\nunit=none\nbrowser=false\nphones=all\n$/,
     );
     for (const nothing of ["", undefined]) {
       expect(outputs(nothing)).toContain("docs-only=false\n");
-      expect(outputs(nothing)).toMatch(/unit=all\nbrowser=true\n$/);
+      expect(outputs(nothing)).toMatch(/unit=all\nbrowser=true\nphones=all\n$/);
     }
   });
 
   // Not spelled out, so that a new package needs no change here.
   const ALL = whatToCheck([]).packages;
+
+  it.each([
+    ["src/index.tsx"],
+    ["src/index.test.ts"],
+    ["packages/engine/src/index.ts"],
+    ["packages/league/src/index.test.ts"],
+    ["e2e/tests/smoke.spec.ts"],
+    ["docs/architecture.md"],
+    ["yarn.lock"],
+  ])("are, once %s is merged, all that its pull request left out", (file) => {
+    const before = whatToCheck([file]);
+    const after = leftAfter([file]);
+    expect([...before.packages, ...after.packages].sort()).toEqual([...ALL].sort());
+    // Only a run of all of them counts the app's coverage.
+    expect([before.unit, after.unit].filter((unit) => unit === "all")).toHaveLength(1);
+    // Two phones are never in a pull request, so something is always left.
+    expect([after.browser, after.phones]).toEqual([true, before.browser ? "extra" : "all"]);
+    // The app's types and the build, which package tests need the setup of too.
+    expect(after.docsOnly).toBe(!before.docsOnly && after.packages.length === 0);
+  });
 
   it.each([
     // A package, its tests, and the parts of it that a test may read without importing them.

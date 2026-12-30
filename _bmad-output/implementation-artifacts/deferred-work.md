@@ -167,3 +167,9 @@ Nobody has approved these:
 - Day turning to night during a game (rebuilds the whole park, so it could freeze)
 - Win probability (needs the new engine's odds)
 - A home run derby
+
+## Batches 4 and 5 for next (reviews of 2026-12-30)
+
+- The numbers of the pitcher's throws, about 250 KB ([#814](https://github.com/gumlark/blipit-legends/pull/814)), load with the engine. Only practice needs them so far, so load them there.
+- `steps/play.ts` and `referee/play.ts` in the engine keep players inside the wall only for a park with `park.fence`. Use `ownPark(park)` ([#828](https://github.com/gumlark/blipit-legends/pull/828)) before a game gets a park with only its own side walls.
+- About one caught ball in 270 is drawn beside the glove. It was so before [#833](https://github.com/gumlark/blipit-legends/pull/833) too.

@@ -1,4 +1,4 @@
-import type { BagCall, BallPath, Track } from "@blipit/engine";
+import type { BagCall, BallPath, GloveMoment, Track } from "@blipit/engine";
 import type { DefensivePosition, GroundPoint, Vec3 } from "@blipit/scene3d/field/geometry";
 import {
   bagInset,
@@ -14,6 +14,7 @@ import { groundHeight } from "@blipit/scene3d/field/ground";
 import { getMotionInfo, sampleMotion, slideSeconds } from "@blipit/scene3d/motion";
 import { solePoint } from "@blipit/scene3d/motion/reach";
 import type { MotionName } from "@blipit/scene3d/motion/types";
+import { sub } from "@blipit/scene3d/motion/vec";
 import { BULLPEN, distanceToWall } from "@blipit/scene3d/renderer/ballpark/layout";
 import { handsNear } from "@blipit/scene3d/renderer/ballpark/stands";
 import { flight, flightPosition, flightVelocity } from "@blipit/scene3d/timeline/ballistics";
@@ -24,6 +25,7 @@ import type { PitchEvent, RecordedPitch, RecordedStep } from "@feat/gameplay/con
 import type { ActorDraft } from "./actorDraft";
 import { behindCenter } from "./behindCenter";
 import { callCatch, callFair } from "./calls";
+import { LONGER } from "./comesDown";
 import type { Bag } from "./fielding";
 import { bagSpot, inFrontOf, offBag, pursue } from "./fielding";
 import {
@@ -64,8 +66,11 @@ import {
   battedKeys,
   dropsFrom,
   legsThrough,
+  onField,
   partOf,
+  pocketAt,
   recordedThrow,
+  throughGlove,
   TICKS,
   trackedKeys,
   untilPicked,
@@ -363,6 +368,7 @@ export class Defense {
         ? this.clock(step.touchTick ?? step.tick)
         : this.meets(role, step.tick);
     const recovering = !!this.loosePath;
+    const inside = step.type === "misplayed" ? step.glove : undefined;
     const at = this.flies(t);
     if (step.type === "fielded" && role === "C" && this.kneels(t)) {
       // Nothing to go after: he puts the mitt on it where he is.
@@ -404,10 +410,11 @@ export class Defense {
     pursue(draft, role, {
       t0: this.free.get(role)!,
       t,
-      at,
+      at: inside ? pocketAt(inside[0]!) : at,
       motion,
       there,
       pace: FULL_TILT,
+      falls: step.type === "fielded" ? falls * LONGER : 0,
       yaw:
         step.skid?.kind === "slide"
           ? yawToward(actor.setsOffFrom(this.free.get(role)!).at, [at[0], at[2]])
@@ -458,21 +465,24 @@ export class Defense {
     );
     if (step.type === "misplayed") {
       this.loose = control;
-      if (step.deflection) {
+      if (inside && step.deflection) {
+        this.jumpsOut(role, inside, t);
+        this.loosePath = step.deflection;
+      } else if (step.deflection) {
         if (control > t) {
           draft.hold(t, role, "glove");
           const first = step.deflection.points[0]!;
           this.lastSeen = [first[1], Math.max(BALL_RADIUS, first[2]), first[3]];
           actor.reach("glove", control, this.lastSeen, Math.min(0.14, control - t));
         } else draft.drop(t, role);
-        if (motion === "field_slide") {
-          const seen = step.deflection.points
-            .filter(([tick]) => tick <= TICKS)
-            .map(([tick, x, y, z]) => ({ t: control + tick / TICKS, at: [x, y, z] as Vec3 }));
-          if (seen.length) (actor.track.spills ??= []).push(seen);
-        }
         this.loosePath = step.deflection;
       } else if (!step.untouched) draft.drop(t, role);
+      if (step.deflection && motion === "field_slide") {
+        const seen = step.deflection.points
+          .filter(([tick]) => tick <= TICKS)
+          .map(([tick, x, y, z]) => ({ t: this.loose + tick / TICKS, at: [x, y, z] as Vec3 }));
+        if (seen.length) (actor.track.spills ??= []).push(seen);
+      }
       draft.sound(t, "glove_catch", at, 0.35);
       return;
     }
@@ -510,6 +520,30 @@ export class Defense {
 
   private inAirAt(t: number): boolean {
     return this.play.path !== null && t < this.clock(this.play.path.lands);
+  }
+
+  /** The ball goes through the glove as the engine recorded it, from `t` on, and pushes it along. */
+  private jumpsOut(role: DefensivePosition, glove: readonly GloveMoment[], t: number): void {
+    const { draft } = this.live;
+    const [first, last] = [glove[0], glove[glove.length - 1]];
+    const legs = throughGlove(glove, t);
+    draft.fly(...legs);
+    const { t1: until, to } = legs[legs.length - 1];
+    draft.drop(t, role);
+    draft.letsGo(
+      {
+        by: role,
+        t,
+        until,
+        toward: [...first.opens],
+        after: [...last.opens],
+        ball: sub(legs[0].from, pocketAt(first)),
+        flights: legs.length,
+      },
+      { from: pocketAt(first), to: pocketAt(last) },
+    );
+    this.loose = until;
+    this.lastSeen = to;
   }
 
   /** The motion clip provides the reach. Beyond contact the measured ground
@@ -905,8 +939,12 @@ export class Defense {
           : engineSpot;
     const near = distance(thrownFrom, spot) < TOSS;
     const shortHop = step.path && step.path.lands < next.tick - step.tick;
-    const tip = next.type === "misplayed" ? next.deflection?.points[0] : undefined;
-    const deflectedAt = tip?.[2];
+    const inside = next.type === "misplayed" ? next.glove : undefined;
+    const first = next.type === "misplayed" ? next.deflection?.points[0] : undefined;
+    const tip: Vec3 | undefined = inside
+      ? pocketAt(inside[0])
+      : first && [first[1], first[2], first[3]];
+    const deflectedAt = tip?.[1];
     const receiveMotion: MotionName =
       shortHop || (deflectedAt !== undefined && deflectedAt < LOW)
         ? "field_ground"
@@ -917,7 +955,8 @@ export class Defense {
       ? "field_pivot"
       : swipe
         ? "field_tag"
-        : covers && bag === 0
+        : // One that he drops is where the engine has it, close to the bag: no stretch reaches it there.
+          covers && bag === 0 && !inside
           ? "field_stretch_first"
           : receiveMotion;
     const lead = getMotionInfo(catchMotion).markers.catch ?? 0.5;
@@ -967,7 +1006,7 @@ export class Defense {
         (catchMotion === "field_stretch_first"
           ? stretchAtFirst(catcher, { yaw, lead })
           : tip
-            ? catcher.spotFor(catchMotion, "catch", [tip[1], tip[2], tip[3]], yaw)
+            ? catcher.spotFor(catchMotion, "catch", tip, yaw)
             : spot);
       if (catchMotion === "field_stretch_first")
         this.comesToFirst(catcher, way, { starts, until, planted, yaw });
@@ -985,6 +1024,7 @@ export class Defense {
     const target = draft.throwTo({
       stillComing: true,
       secured,
+      into: inside && { pocket: pocketAt(inside[0]), ball: onField(inside[0].ball) },
       from,
       to,
       release: leaves,
@@ -1024,6 +1064,7 @@ export class Defense {
       if (covers) this.atBags.push({ bag: bag!, t: arrive });
     } else {
       this.loose = arrive;
+      if (inside) this.jumpsOut(to, inside, arrive);
       this.loosePath = next.deflection;
     }
     this.taken = next;

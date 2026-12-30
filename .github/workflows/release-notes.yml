@@ -1,0 +1,39 @@
+name: Release notes
+
+# Asks a pull request for its line in the next release (.changes/README.md). The other workflows ask
+# the same before they start a slow test, so a pull request without its note finds out in a minute.
+# Pull requests into other branches aren't asked: their notes are checked on the way into master.
+on:
+  pull_request:
+    branches:
+      - master
+  workflow_call:
+
+# By the calling workflow's name too, or the workflows that call this one would stop each other.
+concurrency:
+  group: release-notes-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  note:
+    name: note for the next release
+    if: github.event_name == 'pull_request' && github.base_ref == 'master'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          # The merge with master, and master itself.
+          fetch-depth: 2
+
+      - name: Use Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+
+      - name: Look for a note
+        env:
+          BRANCH: ${{ github.head_ref }}
+        run: node scripts/release.ts check HEAD^1 "$BRANCH"

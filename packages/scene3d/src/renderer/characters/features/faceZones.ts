@@ -182,34 +182,47 @@ const NEAT_TOP: Line = [
   [0.045, 0.572],
   [0.075, 0.6],
   [0.12, 0.597],
-  [0.165, 0.63],
-  [0.19, 0.69],
-  [0.21, 0.71],
+  [0.155, 0.63],
+  [0.174, 0.69],
+  [0.186, 0.76],
 ];
 const NEAT_BOTTOM: Line = [
   [0, 0.462],
   [0.08, 0.468],
   [0.14, 0.492],
-  [0.185, 0.535],
-  [0.21, 0.59],
+  [0.185, 0.525],
+  [0.21, 0.56],
+  [0.225, 0.6],
 ];
-const cheeks = between(NEAT_TOP, NEAT_BOTTOM, 0.011);
+/** Back to the ear, and up beside it into the hair on the head, thinner and thinner. */
+const intoSideburns =
+  (top: Line, bottom: Line, soft: number): Zone =>
+  (x, v) =>
+    smooth(at(bottom, x) - soft, at(bottom, x) + soft, v) *
+    (1 - smooth(at(top, x) - soft, at(top, x) + soft, v)) *
+    (1 - smooth(0.215, 0.228, x)) *
+    (1 - smooth(0.635, 0.735, v)) *
+    (1 - oval(x, v, EAR_OUTLINE, 0.06)) *
+    (1 - bareLips(x, v));
+const cheeks = intoSideburns(NEAT_TOP, NEAT_BOTTOM, 0.011);
 const neat: Zone = (x, v) => Math.max(cheeks(x, v), goatee(x, v));
 const STRAP_TOP: Line = [
   [0, 0.53],
   [0.08, 0.538],
   [0.13, 0.553],
-  [0.165, 0.6],
-  [0.183, 0.66],
-  [0.19, 0.7],
-  [0.21, 0.71],
+  [0.16, 0.6],
+  [0.174, 0.66],
+  [0.186, 0.76],
 ];
-const strap = between(STRAP_TOP, NEAT_BOTTOM, 0.006);
+const strap = intoSideburns(STRAP_TOP, NEAT_BOTTOM, 0.006);
+const STUBBLE_TOP: Line = [...JAW_TOP.slice(0, 5), [0.16, 0.65], [0.172, 0.69], [0.18, 0.76]];
+const STUBBLE_BOTTOM: Line = [...JAW_BOTTOM.slice(0, 3), [0.19, 0.505], [0.225, 0.57]];
+const stubble = intoSideburns(STUBBLE_TOP, STUBBLE_BOTTOM, 0.012);
 
 /** Where each beard grows, and how thick, from 0 to 1. */
 export const BEARDS: Readonly<Record<BeardStyle, Zone>> = {
   shaved: () => 0,
-  stubble: (x, v) => 0.42 * jawZone(x, v),
+  stubble: (x, v) => 0.42 * stubble(x, v),
   mustache,
   goatee,
   chinstrap: strap,

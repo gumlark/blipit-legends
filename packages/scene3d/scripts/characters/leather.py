@@ -148,6 +148,8 @@ def plates(part, hand, names):
 def write(hand, parts, names):
     """`gloves.json`: each joint's turns as a glove closes, in the actor's frame, for the left hand."""
     at = {h["name"]: h["position"] for h in json.loads(RIG.read_text())["helpers"]}
+    if parts.keys() != POSES.keys() and parts.keys() != {"mitt", "first"}:
+        raise ValueError("Solve all gloves or both position mitts together.")
     gloves = {
         kind: {
             "apart": kind == "field",  # it alone has separate fingers
@@ -158,9 +160,19 @@ def write(hand, parts, names):
                 for name, a, b in zip(JOINTS, *(np.radians(poses[way].reshape(-1, 3)) @ hand.axes for way in ("open", "pull")))
             ],
         }
-        for kind, poses in POSES.items()
+        for kind, poses in POSES.items() if kind in parts
     }
     with tempfile.TemporaryDirectory() as folder:
         plan = Path(folder) / "gloves.json"
         plan.write_text(json.dumps(gloves))
-        subprocess.run(["node", str(Path(__file__).with_name("fold.mjs")), str(plan), str(OUT)], check=True)
+        solved = Path(folder) / "solved.json"
+        subprocess.run(["node", str(Path(__file__).with_name("fold.mjs")), str(plan), str(solved)], check=True)
+        result = json.loads(solved.read_text())
+    if gloves.keys() != POSES.keys():
+        # Incremental builds don't have the scanned glove. Retain its own track.
+        previous = json.loads(OUT.read_text())
+        if previous["grips"] != result["grips"]:
+            raise ValueError("Grip sampling changed. Rebuild all three gloves together.")
+        previous["turns"].update(result["turns"])
+        result = previous
+    OUT.write_text(json.dumps(result, separators=(",", ":")) + "\n", newline="\n")
