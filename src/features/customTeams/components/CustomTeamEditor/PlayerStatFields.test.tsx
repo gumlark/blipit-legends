@@ -5,13 +5,17 @@ import {
   DEFAULT_PITCHING_STAMINA,
 } from "@feat/customTeams/storage/customTeamSanitizers";
 import { estimatedFielding } from "@shared/utils/fielding";
-import { act, fireEvent, render, renderHook, screen } from "@testing-library/react";
+import { act, fireEvent, render as renderAlone, renderHook, screen } from "@testing-library/react";
+import { MemoryRouter } from "react-router";
 import { describe, expect, it, vi } from "vitest";
 
 import type { EditorPlayer } from "./editorState";
 import { initEditorState } from "./editorState";
 import PlayerStatFields from "./PlayerStatFields";
 import { usePlayerView } from "./usePlayerView";
+
+/** The link to the help needs the app's addresses. */
+const render = (page: React.ReactElement) => renderAlone(page, { wrapper: MemoryRouter });
 
 const makeHitter = (contact = 30, power = 30, speed = 30) => ({
   id: "p1",
@@ -40,7 +44,7 @@ const slider = (name: string) => screen.queryByRole("slider", { name });
 describe("PlayerStatFields", () => {
   it("links to what each stat does", () => {
     render(<PlayerStatFields player={makeHitter()} onChange={vi.fn()} />);
-    const link = screen.getByRole("link", { name: "What each stat does (new tab)" });
+    const link = screen.getByRole("link", { name: "What each stat does" });
     expect(link).toHaveAttribute("href", "/help/teams/#what-each-stat-does");
   });
 

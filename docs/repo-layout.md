@@ -143,7 +143,7 @@ new code. Its [README](../packages/league/README.md) has the rules it keeps to.
     │   ├── help/                   # In-game help window (the help itself is in help-site/)
     │   │   ├── helpAddress.ts          # Addresses and the close message shared with help-site/
     │   │   ├── pages/HelpFallbackPage/ # /help addresses that are not a help page
-    │   │   └── components/InstructionsModal/
+    │   │   └── components/InstructionsModal/   # The "?" window of a game; HelpLink/ does the same over a form, both with HelpWindow/
     │   │       ├── index.tsx           # "?" button and the window that frames /help/
     │   │       └── styles.ts           # Styled components for modal; HelpButton re-exported from GameControls/styles
     │   ├── saves/                  # /saves route + save persistence
