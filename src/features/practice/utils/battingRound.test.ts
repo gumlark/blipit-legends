@@ -606,3 +606,81 @@ describe("batting practice", () => {
     expect(Math.abs(round.time - round.picture.plate)).toBeLessThan(0.02);
   });
 });
+
+describe("other pitches or another speed", () => {
+  const two = () => {
+    const asked = { kind: game.kinds[0]!, slower: 3.5 };
+    const round = new BattingRound({
+      game: () => game,
+      choose: () => ({ kind: asked.kind, target: { x: 0, y: 0 } }),
+      slower: () => asked.slower,
+      onSettled: () => {},
+    });
+    const comesNext = () => {
+      const { number } = round;
+      run(round, () => round.isOver);
+      round.next();
+      expect(round.number).toBe(number + 1);
+    };
+    /** Every joint of the pitcher and of the batter, and the balls. */
+    const shown = () => {
+      const { script } = round.picture;
+      const joints = script.actors.flatMap((track) => {
+        const { root, scale, pose } = sampleActor(track, round.time);
+        return Object.values(jointsOf(pose)).map((at) => toWorld(root, scale, at));
+      });
+      const balls = [script.ball, ...script.spareBalls].map((ball) =>
+        sampleBall({ ...script, ball }, round.time),
+      );
+      return [...joints, ...balls.filter((at) => at !== null)];
+    };
+    return { round, asked, comesNext, shown };
+  };
+  const thrownBy = (round: BattingRound) => round["watched"].recorded!.flight.kind;
+
+  it.each([0, 0.3, 1, 1.6])(
+    "are for the pitch that he is getting ready for, and nobody jumps, %s s into it",
+    (seconds) => {
+      const { round, asked, comesNext, shown } = two();
+      comesNext();
+      run(round, () => round.time >= round.takes - 1.6 + seconds);
+      expect(round.time).toBeLessThan(round.windsUpAt);
+      const { time } = round;
+      const [before, ahead] = [shown(), round.windsUpAt - round.time];
+      asked.kind = game.kinds.find((kind) => kind !== asked.kind)!;
+      expect(round.chooseAgain()).toBe(true);
+      const after = shown();
+      expect(after).toHaveLength(before.length);
+      const jumps = after.map((at, i) => Math.hypot(...at.map((x, k) => x - before[i]![k]!)));
+      expect(Math.max(...jumps)).toBeLessThan(0.02);
+      expect(round.time).toBeCloseTo(time, 1);
+      expect(round.windsUpAt - round.time).toBeCloseTo(ahead, 1);
+      expect(thrownBy(round)).toBe(asked.kind);
+    },
+  );
+
+  it("are for the next pitch once he winds up", () => {
+    const { round, asked, comesNext } = two();
+    comesNext();
+    run(round, () => round.time >= round.windsUpAt);
+    const { kind: was } = asked;
+    asked.kind = game.kinds.find((kind) => kind !== was)!;
+    const { picture, time } = round;
+    expect(round.chooseAgain()).toBe(false);
+    expect([round.picture, round.time]).toEqual([picture, time]);
+    expect(thrownBy(round)).toBe(was);
+    comesNext();
+    expect(thrownBy(round)).toBe(asked.kind);
+  });
+
+  it("change only the speed when the pitch stays", () => {
+    const { round, asked, comesNext } = two();
+    comesNext();
+    const { picture } = round;
+    asked.slower = 1;
+    expect(round.chooseAgain()).toBe(true);
+    expect(round.picture).toBe(picture);
+    run(round, () => round.time > round.picture.release);
+    expect(round.rate).toBe(1);
+  });
+});
