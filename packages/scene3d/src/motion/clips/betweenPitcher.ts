@@ -1,8 +1,8 @@
 import { hand } from "../arms";
-import { pin, styled } from "../clip";
+import { type ArmKey, pin, styled } from "../clip";
 import type { PitchingForm } from "../types";
 import { COME_SET, CROUCHED, gesture, repeat, STANDING } from "./neutral";
-import { PLAIN, waiting } from "./pitching";
+import { AROUND_HAND, PLAIN, together, waiting } from "./pitching";
 import type { ClipBuilder } from "./shared";
 import { gatherL, gatherR, STAND, standArmR } from "./shared";
 
@@ -12,12 +12,13 @@ import { gatherL, gatherR, STAND, standArmR } from "./shared";
  */
 export const pitchRub: ClipBuilder = ({ style }) => {
   const turns = 6;
-  const beat = 0.34;
-  const low = styled(style, -0.3, -0.22);
+  const beat = 0.28;
+  const low = styled(style, -0.36, -0.28);
+  const held = [together(low), together(low + 0.03)];
   return gesture({
     from: STANDING,
     duration: 3.6,
-    markers: { touch: 0.55, release: 2.6 },
+    markers: { touch: 0.96, release: 2.6 },
     chest: [
       [0.6, 0, 10, 0],
       [2.6, 0, 9, 0],
@@ -27,26 +28,28 @@ export const pitchRub: ClipBuilder = ({ style }) => {
       [2.2, 0, 0.5, 1.7],
       [2.9, 0, 1.2, 16],
     ],
-    armL: repeat(turns, (i) => [
-      [
-        0.55 + i * beat,
-        hand("l", [-0.12, low + (i % 2) * 0.03, 0.28], {
-          elbow: [0.7, -0.7, -0.1],
-          turn: 25 + (i % 2) * 25,
-          flex: 20,
-        }),
-      ],
-    ]),
-    armR: repeat(turns, (i) => [
-      [
-        0.55 + i * beat,
-        hand("r", [-0.09 - (i % 2) * 0.03, low + 0.03, 0.27 + (i % 2) * 0.03], {
-          elbow: [0.7, -0.7, -0.1],
-          turn: 60 - (i % 2) * 45,
-          flex: 30,
-        }),
-      ],
-    ]),
+    // The fingers work the ball in the open glove, and lift and turn it from beat to beat.
+    armL: [
+      [0.4, held[0].armL],
+      ...repeat<ArmKey>(turns, (i) => [[0.98 + i * beat, held[i % 2].armL]]),
+    ],
+    armR: [
+      [0.4, held[0].armR],
+      ...repeat<ArmKey>(turns, (i) => [[0.98 + i * beat, held[i % 2].armR]]),
+    ],
+    inGlove: [
+      [0.25, 0, 0.16],
+      [0.42, 1, 0.16],
+      // The leather opens before he reaches in.
+      [0.84, 1, 0.16],
+      ...repeat<number[]>(turns, (i) => [[1.04 + i * beat, 1, i % 2 ? 0.05 : 0.01]]),
+      [2.75, 1, 0.16],
+      [2.95, 0, 0.16],
+    ],
+    gripL: [
+      [0.35, AROUND_HAND],
+      [2.8, AROUND_HAND],
+    ],
   });
 };
 
@@ -190,11 +193,18 @@ const signs = (
   const lean = { pelvis: [0, 0.93, -0.13], hips: [-6, 36, 0], chest: [0, 10, 0] };
   const glove = pin("l", [0.2, 0.68, 0.2], { elbow: [0.9, 0, -0.5], turn: 50, flex: 10 });
   const hidden = hand("r", [-0.08, -0.46, -0.14], { elbow: [1, -0.5, 0.3], turn: 100 });
+  const set = { ...COME_SET, ...waiting(form) };
   return gesture({
     from: STANDING,
-    to: { ...COME_SET, ...waiting(form) },
+    to: set,
     duration: go + 1.45,
     markers: { call: agreed },
+    // The hand comes to the open side of the glove first, then goes in.
+    inGlove: [
+      [go + 0.6, 0, 0.16],
+      [go + 0.95, 1, 0.16],
+      [go + 1.25, 1, 0],
+    ],
     pelvis: [
       [0.7, ...lean.pelvis],
       [go, ...lean.pelvis],
@@ -239,13 +249,13 @@ const signs = (
     armL: [
       [0.75, glove],
       [go, glove],
-      [go + 0.45, hand("l", [0.0, -0.36, 0.26], { elbow: [0.7, -0.7, -0.1], turn: 15, flex: 15 })],
+      [go + 0.7, set.armL],
     ],
     armR: [
       [0.75, hidden],
       [go, hidden],
       [go + 0.35, standArmR],
-      [go + 0.7, hand("r", [0.02, -0.38, 0.2], { elbow: [0.7, -0.6, -0.3], turn: 15, flex: 15 })],
+      [go + 0.9, set.armR],
     ],
   });
 };

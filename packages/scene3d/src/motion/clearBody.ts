@@ -197,8 +197,8 @@ const freeArm = (
   return { wrist, pole };
 };
 
-/** Wrists nearer than this belong together, on a bat or around a ball; from `APART` on, not. */
-const [TOGETHER, APART] = [0.2, 0.32];
+/** Wrists nearer than this belong together, on a bat or with one hand in the glove; from `APART` on, not. */
+const [TOGETHER, APART] = [0.36, 0.5];
 
 /**
  * How far a pose's arms have to go to be out of the body: twelve numbers, for the left and right

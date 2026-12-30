@@ -1,5 +1,6 @@
 import type { Vec3 } from "../field/geometry";
 import { type ArmGoal, FOREARM, orientHand, UPPER_ARM } from "./arms";
+import { handInGlove } from "./handInGlove";
 import {
   ANKLE_HEIGHT,
   BALL_HEIGHT,
@@ -31,8 +32,10 @@ import {
   fromYawPitchRoll,
   mix,
   normalize,
+  perpendicular,
   reject,
   rotate,
+  scale,
   smooth,
   sub,
 } from "./vec";
@@ -78,6 +81,8 @@ export interface Frame {
   /** Fingers of the right hand held out on their own. */
   fingersR?: Fingers;
   bat: BatGoal | null;
+  /** How far the right hand is in the glove rather than at its own goal, and metres on its way out. */
+  inGlove?: { share: number; out: number };
 }
 
 export const shoulderOf = (torso: TorsoFrame, side: Side, wrist: Vec3): Vec3 =>
@@ -123,6 +128,16 @@ export const reachGoal = (torso: TorsoFrame, side: Side, wrist: Vec3, base: ArmG
   ...base,
   at: rotate(conjugate(torso.chest), sub(wrist, restingShoulder(torso, side))),
 });
+
+/** As far as a wrist goes, in radians. */
+const WRIST_BENDS = 60 * DEG;
+/** The direction of a hand, no farther off its forearm than a wrist can bend. */
+const wristBends = (forearm: Vec3, dir: Vec3): Vec3 => {
+  const along = clamp(dot(forearm, dir), -1, 1);
+  if (along >= Math.cos(WRIST_BENDS)) return dir;
+  const aside = normalize(reject(dir, forearm), perpendicular(forearm));
+  return addScaled(scale(forearm, Math.cos(WRIST_BENDS)), aside, Math.sin(WRIST_BENDS));
+};
 
 /** Wrap a hand around a handle through `grip` along the unit vector `handle`. */
 const holdHandle = (
@@ -237,6 +252,17 @@ export const finishFrame = (frame: Frame): BodyPose => {
   const left = placeArm(torso, "l", frame.armL);
   const right = placeArm(torso, "r", frame.armR);
   let batDir: Vec3 | null = null;
+  if (frame.inGlove && frame.inGlove.share > 0) {
+    const { share, out } = frame.inGlove;
+    const held = handInGlove(left, out);
+    right.wrist = mix(right.wrist, held.wrist, share);
+    const shoulder = shoulderOf(torso, "r", right.wrist);
+    right.elbowDir = elbowBend(torso, "r", shoulder, right.wrist, right.pole);
+    const { joint } = solveJoint(shoulder, right.wrist, right.elbowDir, UPPER_ARM, FOREARM);
+    const forearm = normalize(sub(right.wrist, joint));
+    right.dir = wristBends(forearm, normalize(mix(right.dir, held.dir, share)));
+    right.palm = normalize(reject(mix(right.palm, held.palm, share), right.dir));
+  }
   if (frame.bat) {
     const { grip, spread, bottom, top } = frame.bat;
     const handle = normalize(frame.bat.dir);

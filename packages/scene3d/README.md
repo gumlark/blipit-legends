@@ -147,6 +147,8 @@ On Low, every visible seating section uses the distant seat model. Zooming acros
 
 A glove shuts around the ball by itself. An actor's `ballInGlove` says from when to when a ball is in it, and `closeHands` (`timeline/sampling.ts`) brings the gloved hand's grip, `gripL` or for a left-handed thrower `gripR`, to 1 within 0.045 seconds of the touch. For a gloved hand 0 is a glove wide open and 1 is shut around a baseball, never more; a waiting one is at 0.35 to 0.55, as its movement has it. While the pitcher's hand is inside at the ball, the glove stays open for it. A ball that jumps out after 0.02 seconds leaves it half shut.
 
+While a pitcher's hands are together, his bare hand is not placed by itself. A clip's `inGlove` track (`[t, share, metres]`) puts it where `handInGlove` (`motion/handInGlove.ts`) has found it a place in the leather, or that many metres back out the way it went in, over the open heel of the palm. `together(up)` in `clips/pitching.ts` gives both arms by the height of the glove, its opening toward him. So a new pose needs only a glove the other arm can reach into. `handInGlove.test.ts` skins both and fails if an edge of the hand goes through leather.
+
 ## Sliding and getting up
 
 `field_slide` uses the bent-leg slide with a separate glove reach. The path can have two keys at the same time when a motion ends. The first anchors the outgoing pose at takeoff and the second places the next pose at the end of the skid. Turning the first key can swing the player metres away from the ball. Check the hips in world coordinates on both sides of the transition.
