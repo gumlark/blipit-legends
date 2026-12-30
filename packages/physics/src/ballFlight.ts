@@ -95,6 +95,9 @@ const add = (
     body,
   );
 
+/** Metres that a ball goes before it is looked again which of the fixed things are near. */
+const STRETCH = 5;
+
 /** Metres from a spot to the nearest part. */
 const gap = ({ parts }: Thing | Mover, pose: Pose, spot: Vector) =>
   Math.min(...parts.map((part) => gapTo(part, pose, spot)));
@@ -241,6 +244,20 @@ export const flyBall = (
       body: null,
       round: "poseAt" in thing ? null : roundThing(thing),
     }));
+    const moving = obstacles.filter(({ round }) => !round);
+    /** Those that the ball can meet on its next few steps, in the same order. */
+    let ahead: readonly Obstacle[] = [];
+    let lookedFrom: { spot: Vector; reach: number } | null = null;
+    const lookAhead = (spot: Vector, reach: number): readonly Obstacle[] => {
+      if (lookedFrom) {
+        const { x, y, z } = lookedFrom.spot;
+        const gone = lengthOf({ x: spot.x - x, y: spot.y - y, z: spot.z - z });
+        if (gone + reach <= lookedFrom.reach) return ahead;
+      }
+      lookedFrom = { spot: { ...spot }, reach: reach + STRETCH };
+      const { reach: far } = lookedFrom;
+      return (ahead = obstacles.filter(({ round }) => !round || !isFar(round, spot, far)));
+    };
     const body = world.createRigidBody(
       R.RigidBodyDesc.dynamic()
         .setCanSleep(false)
@@ -276,7 +293,7 @@ export const flyBall = (
       const reach = radius + 0.05 + (1.5 * speed) / AIR_HZ;
       const now = steps / MEET_HZ;
       let [close, meets] = [false, false];
-      for (const obstacle of obstacles) {
+      for (const obstacle of lookAhead(at, reach)) {
         const { thing, round } = obstacle;
         if (obstacle.gone || (round && isFar(round, at, reach))) continue;
         if ("until" in thing && now >= thing.until!) {
@@ -350,11 +367,11 @@ export const flyBall = (
       }
       body.resetForces(true);
       body.addForce({ x: force.x * mass, y: force.y * mass, z: force.z * mass }, true);
-      for (const { thing, body: moving } of obstacles) {
-        if (!moving) continue;
+      for (const { thing, body: mover } of moving) {
+        if (!mover) continue;
         const { position, turn } = poseOf(thing, now + 1 / hz);
-        moving.setNextKinematicTranslation(position);
-        if (turn) moving.setNextKinematicRotation(turn);
+        mover.setNextKinematicTranslation(position);
+        if (turn) mover.setNextKinematicRotation(turn);
       }
       world.step();
       steps += MEET_HZ / hz;
