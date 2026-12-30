@@ -1,6 +1,8 @@
 import { armSlot, type PlayerId } from "@blipit/engine";
+import { gripPitch } from "@blipit/engine/testing";
 import type { Vec3 } from "@blipit/scene3d/field/geometry";
 import { jointsOf } from "@blipit/scene3d/motion";
+import { REFERENCE_HEIGHT } from "@blipit/scene3d/motion/physique";
 import {
   conjugate,
   dot,
@@ -40,7 +42,10 @@ interface Thrown {
   flight: NonNullable<PitchEvent["recorded"]>["flight"];
 }
 
+/** Pitches of games saved before pitchers threw by forces. */
 const thrown: Thrown[] = [];
+/** The same ones as games have them now. */
+const byForces: Thrown[] = [];
 
 const build = (event: PitchEvent): Thrown => {
   const script = buildPlayScript(event, {
@@ -53,6 +58,17 @@ const build = (event: PitchEvent): Thrown => {
     (leg, i) => leg.kind === "held" && leg.grip && script.ball[i + 1]?.kind === "flight",
   )!.t1;
   return { script, pitcher, release, flight: event.recorded!.flight };
+};
+
+const asBefore = ({ script, pitcher, flight }: Thrown): PitchEvent => {
+  const event = script.event as PitchEvent;
+  const by = {
+    pitcherId: pitcher.playerId!,
+    throws: pitcher.throws,
+    movement: 0,
+    heightCm: pitcher.physique.height * REFERENCE_HEIGHT,
+  };
+  return { ...event, recorded: { ...event.recorded!, flight: gripPitch(flight, by) } };
 };
 
 /** Hand, height and how high the arm goes, from -1 (sidearm or lower) to 1 (over the top). */
@@ -98,7 +114,9 @@ beforeAll(async () => {
     const pitches = [...seen.values()].filter((event) => event.recorded?.flight.releaseVelocity);
     for (const event of pitches.slice(0, PITCHES)) {
       await takeTurn();
-      thrown.push(build(event));
+      const now = build(event);
+      byForces.push(now);
+      thrown.push(build(asBefore(now)));
     }
   }
 }, 180_000);
@@ -122,8 +140,22 @@ it("has the hand where the ball leaves, as fast as the ball and going the same w
   }
 });
 
+it("has the ball where the engine lets go of it in a throw by forces, on its way already", () => {
+  for (const { script, flight, pitcher, release } of byForces) {
+    expect(flight.forced).toBeDefined();
+    expect(pitcher.forced).toBeDefined();
+    const at = (t: number) => sampleBall(script, t)!;
+    expect(length(sub(at(release - 1e-4), flight.release as Vec3))).toBeLessThan(0.02);
+    const way = sub(at(release - 1e-3), at(release - 2e-3));
+    expect(length(way) * 1000).toBeGreaterThan(flight.speed * 0.9);
+    expect(dot(normalize(way), normalize(flight.releaseVelocity as Vec3))).toBeGreaterThan(
+      Math.cos(0.12),
+    );
+  }
+});
+
 it("lets go of the ball without a jump, however tall he is and however high his arm goes", () => {
-  for (const { script, pitcher, release } of thrown) {
+  for (const { script, pitcher, release } of [...thrown, ...byForces]) {
     const at = (t: number) => sampleBall(script, t)!;
     const jumps = length(sub(at(release + 1e-5), at(release - 1e-5)));
     expect(jumps, `${pitcher.playerId} ${pitcher.physique.height}`).toBeLessThan(0.005);

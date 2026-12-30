@@ -1038,3 +1038,77 @@ describe("close plays under physical rules", () => {
     expect(drop.outs).toEqual([]);
   });
 });
+
+/** It lies in the dugout by third after half a second. */
+const inTheDugout = (startTick = 0): BallPath => ({
+  startTick,
+  points: [
+    [0, -10, 1.5, -30],
+    [25, -27, 0, -2],
+  ],
+  lands: 20,
+  arrives: 15,
+  leaves: { tick: startTick + 25, how: "outOfPlay" },
+});
+const bagsAfter = (p: LivePlay) => {
+  const facts = run(p, 60);
+  expect(facts).toContainEqual({ type: "ballOver", how: "outOfPlay", tick: p.tick });
+  expect(isPlayOver(p, facts)).toBe(true);
+  return p.runners.map(({ touched }) => touched);
+};
+
+describe("a ball in a dugout", () => {
+  const thrown = (change: Partial<LivePlay> = {}) =>
+    play({
+      ball: { mode: "thrown", path: inTheDugout(), to: 3, wild: true },
+      throws: 1,
+      ...change,
+    });
+
+  it("gives two bases from the pitch on an infielder's first throw", () => {
+    const [ahead, batter] = [runner("a", 1), runner("b", 0)];
+    // He was at second already when the ball left the hand. It still counts from the pitch.
+    Object.assign(ahead, { touched: 2, along: 2 * LEG });
+    const p = thrown({ runners: [ahead, batter], reached: [{ id: "a", bag: 2, tick: 0 }] });
+    expect(bagsAfter(p)).toEqual([3, 2]);
+    expect(p.errors).toMatchObject([{ id: "SS", how: "throw" }]);
+  });
+
+  it("gives two bases from the throw on any other", () => {
+    const [ahead, batter] = [runner("a", 1), runner("b", 0)];
+    Object.assign(ahead, { touched: 2, along: 2 * LEG });
+    Object.assign(batter, { touched: 1, along: LEG });
+    const reached = [
+      { id: "a", bag: 2 as const, tick: 0 },
+      { id: "b", bag: 1 as const, tick: 0 },
+    ];
+    const p = thrown({
+      runners: [ahead, batter],
+      reached,
+      fielders: [fielder("LF", -40, -60)],
+      handled: ["LF"],
+    });
+    expect(bagsAfter(p)).toEqual([4, 3]);
+    expect(p.scored).toMatchObject([{ id: "a" }]);
+  });
+
+  it("gives one base on a pitch that gets away", () => {
+    const p = play({
+      start: "loose",
+      away: "wildPitch",
+      ball: { mode: "loose", path: inTheDugout() },
+      fielders: [fielder("C", 0, 1)],
+      handled: [],
+      runners: [runner("a", 2), runner("b", 1)],
+    });
+    expect(bagsAfter(p)).toEqual([3, 2]);
+    expect(p.errors).toEqual([]);
+  });
+
+  it("gives the bases to a runner who still had to go back", () => {
+    const back = { ...runner("a", 1, 1.4 * LEG), mustReturn: true };
+    const p = thrown({ runners: [back], caught: true });
+    expect(bagsAfter(p)).toEqual([3]);
+    expect(p.runners[0]!.mustReturn).toBe(false);
+  });
+});

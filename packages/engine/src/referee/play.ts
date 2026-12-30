@@ -22,6 +22,7 @@ import { clamp, hypot } from "../math";
 import { isOutfield, releaseTime, turnSpread, turnTime } from "../people";
 import {
   alongLine,
+  anyNear,
   BAG_AT,
   ballAt,
   type BatPhysics,
@@ -130,7 +131,7 @@ export type PlayFact =
     }
   | { type: "touched"; runner: PlayerId; bag: Bag; tick: number }
   | { type: "out"; out: LivePlay["outs"][number] }
-  | { type: "ballOver"; how: "fence" | "bounce" | "foul"; tick: number }
+  | { type: "ballOver"; how: "fence" | "bounce" | "foul" | "outOfPlay"; tick: number }
   | { type: "stopped"; tick: number };
 
 /** How sure each fielder's hands and throws are: chance of a mistake, by player. */
@@ -263,23 +264,30 @@ const toGo = (play: LivePlay, f: FielderNow): number => {
 /** Metres a second below which somebody who plays the ball lets a runner by before he sets out. */
 const SETS_OUT = 2.5;
 
+/** Metres within which fielders look out for each other. */
+const NEAR = 12;
 /** Whom a fielder keeps clear of. Of two on the move, whoever is nearer to the ball goes first. */
 const inHisWay = (
   play: LivePlay,
   f: FielderNow,
   runners: readonly OnTheRun[],
 ): readonly OnTheRun[] => {
+  const near: FielderNow[] = [];
+  for (const o of play.fielders)
+    if (o !== f && Math.abs(o.x - f.x) <= NEAR && Math.abs(o.z - f.z) <= NEAR) near.push(o);
+  if (!near.length && !runners.length) return runners;
   const plays = playsBall(play, f);
   const own = plays ? toGo(play, f) : Infinity;
-  const mates = play.fielders.filter((o, i) => {
-    if (o === f || distance([o.x, o.z], [f.x, f.z]) > 12) return false;
+  const mates = near.filter((o) => {
+    if (hypot(o.x - f.x, o.z - f.z) > NEAR) return false;
     // Whoever just stands there makes room for the one who plays the ball, not the other way round.
     if (hypot(o.vx, o.vz) < 0.5 && (!plays || play.tick < o.busyUntil)) return true;
     const his = playsBall(play, o) ? toGo(play, o) : Infinity;
-    return his === own ? i < play.fielders.indexOf(f) : his < own;
+    return his === own ? play.fielders.indexOf(o) < play.fielders.indexOf(f) : his < own;
   });
   const hasIt = play.ball.mode === "held" && play.ball.by === f.id;
   const keepsGoing = hasIt || (plays && hypot(f.vx, f.vz) > SETS_OUT);
+  if (!mates.length) return keepsGoing ? [] : runners;
   return [
     ...(keepsGoing ? [] : runners),
     ...mates.map((o): OnTheRun => ({ at: [o.x, o.z], velocity: [o.vx, o.vz] })),
@@ -310,18 +318,21 @@ const peopleMeet = (
   facts: PlayFact[],
 ) => {
   if (!hands.physics?.jostle) return;
+  const upright = play.fielders.filter((f) => !f.lunge && !f.skid);
+  const onFoot = runners.filter((r) => r.done === null && !r.slide && !r.sliding && r.along > 0.5);
+  const spots = [
+    ...upright.map((f): GroundSpot => [f.x, f.z]),
+    ...onFoot.map((r) => runnerSpot(r)),
+  ];
+  if (!anyNear(spots)) return;
   const average = trunkOf();
   const people = [
-    ...play.fielders
-      .filter((f) => !f.lunge && !f.skid)
-      .map((who) => ({ who, trunk: supportOf(hands, who)?.trunk ?? average })),
-    ...runners
-      .filter((r) => r.done === null && !r.slide && !r.sliding && r.along > 0.5)
-      .map((who) => ({
-        who,
-        trunk: hands.runners?.get(who.id)?.trunk ?? average,
-        before: before.get(who) ?? who.along,
-      })),
+    ...upright.map((who) => ({ who, trunk: supportOf(hands, who)?.trunk ?? average })),
+    ...onFoot.map((who) => ({
+      who,
+      trunk: hands.runners?.get(who.id)?.trunk ?? average,
+      before: before.get(who) ?? who.along,
+    })),
   ];
   // Somebody who has just reached a bag, or stands on one, keeps it.
   const pushed = bump(hands.physics, people, (r) => isOnBag(r.along) || crossingFirst(r));
@@ -380,7 +391,8 @@ const NEARS_SECOND = 14;
 const crossingSecond = (f: FielderNow, runners: readonly OnTheRun[]): boolean =>
   f.z < BAG_AT[2][1] &&
   runners.some(
-    ({ at, velocity }) => hypot(...velocity) > 0.5 && distance(at, BAG_AT[2]) < NEARS_SECOND,
+    ({ at, velocity }) =>
+      hypot(velocity[0], velocity[1]) > 0.5 && distance(at, BAG_AT[2]) < NEARS_SECOND,
   );
 const coversAt = (f: FielderNow, bag: Bag, runners: readonly OnTheRun[]): GroundSpot =>
   coverSpot(bag, crossingSecond(f, runners) ? [f.x, f.z] : undefined);
@@ -720,6 +732,33 @@ const mistake = (
   facts.push({ type: "misplayed", by, how, effort, tick: play.tick });
 };
 
+/** The bags that a dead ball gives a runner: from where he began, or where he was at the throw. */
+const basesFor = (play: LivePlay, r: RunnerNow): number => {
+  const { ball, throws, handled, fielders } = play;
+  // A pitch that got away gives one.
+  if (throws === 0) return r.from + (play.start === "contact" ? 2 : 1);
+  const thrower = fielders.find(({ id }) => id === handled[handled.length - 1]);
+  // On the first throw of an infielder nobody has got far yet, so the rules count from the pitch.
+  if (throws === 1 && thrower && !isOutfield(thrower.spot)) return r.from + 2;
+  const thrown = ball.mode === "held" ? play.tick : ball.path.startTick;
+  const had = play.reached.filter(({ id, tick }) => id === r.id && tick <= thrown);
+  return Math.max(r.from, ...had.map(({ bag }) => bag)) + 2;
+};
+
+/** A throw or a loose ball in a dugout or among the seats ends the play, and the runners move up. */
+const deadBall = (play: LivePlay, facts: PlayFact[]) => {
+  const thrower = play.handled[play.handled.length - 1];
+  if (play.ball.mode === "thrown" && play.ball.wild && thrower)
+    mistake(play, thrower, "throw", false, "routine", facts);
+  play.over = "outOfPlay";
+  facts.push({ type: "ballOver", how: "outOfPlay", tick: play.tick });
+  for (const r of running(play)) {
+    const last = Math.min(4, basesFor(play, r));
+    r.mustReturn = false;
+    while (r.touched < last) touch(play, r, (r.touched + 1) as Bag, facts);
+  }
+};
+
 /** Once in a row: a pitcher may pick up what came off his own leg. */
 const handles = ({ handled }: LivePlay, id: PlayerId) => {
   if (handled[handled.length - 1] !== id) handled.push(id);
@@ -997,6 +1036,7 @@ const moveBall = (
   const at = ballAt(ball.path, tick);
   const { leaves } = ball.path;
   if (leaves && tick >= leaves.tick) {
+    if (leaves.how === "outOfPlay") return deadBall(play, facts);
     play.over = leaves.how;
     facts.push({ type: "ballOver", how: leaves.how, tick });
     if (leaves.how === "foul") return;

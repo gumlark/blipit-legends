@@ -278,8 +278,9 @@ interface Forced {
 export const forcedDelivery = (name: ForcedThrowName, { spot, pace }: Forced, by: Pitcher3D) => {
   const [windX, windZ] = by.weather?.wind ?? [0, 0];
   const wanted = plate(spot, by.batterHeightCm);
+  const gripper = by.pitcherId ? { id: by.pitcherId, movement: by.movement } : undefined;
   const from = (facing: number, bow: number) => {
-    const faced = { throws: by.throws, heightCm: by.heightCm, facing, bow, pace };
+    const faced = { throws: by.throws, gripper, heightCm: by.heightCm, facing, bow, pace };
     const leaves = leavesHand(name, faced);
     const release = { x: leaves.at.x, y: leaves.at.y + MOUND, z: leaves.at.z - RUBBER };
     const densityFactor = airAt(by.weather?.celsius ?? MILD);

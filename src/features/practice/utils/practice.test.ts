@@ -8,6 +8,7 @@ import { hasClimbed, isTooHard, levelOf, SLOWER, speedOf } from "./ladder";
 import { chooseCall, familiesOf, isFamily } from "./pitches";
 import { PracticeReport } from "./practiceReport";
 import {
+  distanceWords,
   flicked,
   hitWords,
   LOFT,
@@ -76,10 +77,22 @@ describe("the words", () => {
   it("say what was thrown and how fast it went back", () => {
     const flight = { kind: "curveball", speed: 35.3 };
     const taken = { outcome: "ball", recorded: { flight, launch: null } } as unknown as PitchEvent;
-    expect(pitchWords(taken)).toBe("Curveball, 79 mph");
+    expect(pitchWords(taken, false)).toBe("Curveball, 79 mph");
+    // Slowed down for the hitter, it is still a real pitch.
+    expect(pitchWords(taken, true)).toBe("Curveball, 79 mph at full speed");
     expect(hitWords(taken)).toBe("");
     const foul = { outcome: "foul", recorded: { flight, launch: { speed: 45 } } };
     expect(hitWords(foul as unknown as PitchEvent)).toBe("101 mph off the bat");
+  });
+
+  it.each([
+    [-3, "in_play", "First bounce at 6 feet"],
+    [18, "in_play", "First bounce at 6 feet"],
+    [33, "in_play", "Landed at 6 feet"],
+    [33, "homerun", "6 feet"],
+  ])("say whether %d degrees is where it landed or only bounced, %s", (angle, result, words) => {
+    const hit = { result, recorded: { launch: { angle } } } as unknown as PitchEvent;
+    expect(distanceWords(hit, 6)).toBe(words);
   });
 
   it("say early or late plainly", () => {
@@ -193,6 +206,8 @@ describe("the reports", () => {
     report.announced("failed");
     report.announced("heard");
     report.announced("muted");
+    report.chose("level");
+    report.chose("shortcut");
     report.changeSpeed("slow");
     report.changeSpeed("medium");
     report.pitched({ swung: true, touched: false });
@@ -207,6 +222,9 @@ describe("the reports", () => {
         speed: "slow",
         seconds: 12,
         announcer: "heard",
+        level_choice: "changed",
+        pitch_choice: "kept",
+        shortcuts: "used",
       },
       {
         mode: "batting",
@@ -216,12 +234,16 @@ describe("the reports", () => {
         speed: "medium",
         seconds: 0,
         announcer: "quiet",
+        level_choice: "kept",
+        pitch_choice: "kept",
+        shortcuts: "none",
       },
     ]);
     const pitching = new PracticeReport("pitching", "slow");
     pitching.pitched({ swung: false, touched: false });
     pitching.send();
     expect(played().at(-1)![1]).not.toHaveProperty("announcer");
+    expect(played().at(-1)![1]).not.toHaveProperty("level_choice");
   });
 
   it("say once how it is played", () => {

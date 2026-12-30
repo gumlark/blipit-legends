@@ -9,6 +9,7 @@ import type {
   Setup,
   Triple,
 } from "../contract";
+import { hypot } from "../math";
 import {
   BAG_AT,
   ballAt,
@@ -176,6 +177,17 @@ type Contact =
       call?: BagCall;
     };
 
+/** Metres from the middle of a base within which a foot in full stride is on it. */
+const STRIDE = 0.9;
+/** True for a fielder on his way to first who steps on it before the batter does. He needs no tag. */
+const stepsOnFirst = (holder: FielderNow, spot: GroundSpot, runner: RunnerNow, from: number) => {
+  if (runner.from !== 0 || runner.touched > 0 || runner.pace <= 0) return false;
+  const [dx, dz] = [BASE_MIDDLE[1][0] - spot[0], BASE_MIDDLE[1][1] - spot[1]];
+  const far = hypot(dx, dz);
+  const closing = far && (dx * holder.vx + dz * holder.vz) / far;
+  return closing > 1 && (far - STRIDE) / closing < (FIRST_TOUCH - from) / runner.pace;
+};
+
 /** Choose one target using only the last observation. A late change in the
  * runner's route doesn't move the glove until the next sample. */
 const aimGlove = (
@@ -193,6 +205,7 @@ const aimGlove = (
     if (runner.done !== null || from < 0.5) continue;
     const slide = clock.slides?.get(runner);
     if (!slide && (isOnBag(from) || crossingFirst(runner, from))) continue;
+    if (stepsOnFirst(holder, previous, runner, from)) continue;
     const point = slide ? slidePoint(slide) : runnerSpot(runner, from);
     const far = distance(previous, point);
     if (far < nearest) {

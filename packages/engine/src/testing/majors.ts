@@ -61,6 +61,8 @@ export interface Measured {
   value: number;
   /** One standard error: what luck alone does to the value. */
   luck: number;
+  /** For things that are counted, how much luck² grows with the value. */
+  grows?: number;
 }
 export type Season = Record<Measure, Measured>;
 
@@ -147,6 +149,7 @@ export class SeasonTally {
     const each = (count: number, varies = 1): Measured => ({
       value: count / teams,
       luck: Math.sqrt((varies * count) / teams / teams),
+      grows: varies / teams,
     });
     const inGames = (want: (margin: number) => boolean) =>
       share(this.margins.filter(want).length, games);
@@ -208,8 +211,10 @@ export class SeasonTally {
 export const outOfRange = (season: Season, errors = 3): string[] =>
   (Object.keys(MAJORS) as Measure[]).flatMap((measure) => {
     const { low, high } = MAJORS[measure];
-    const { value, luck } = season[measure];
-    const wrong = value < low - errors * luck || value > high + errors * luck;
+    const { value, luck, grows = 0 } = season[measure];
+    // Two of something rare say little about luck, so a low count is judged by what the lowest has.
+    const below = Math.max(luck, Math.sqrt(grows * low));
+    const wrong = value < low - errors * below || value > high + errors * luck;
     return wrong ? [`${measure} ${show(value)}, not ${show(low)} to ${show(high)}`] : [];
   });
 

@@ -7,6 +7,7 @@ import type { BallSegment, BigNetTouch } from "@blipit/scene3d/timeline/types";
 import type { RecordedPitch } from "@feat/gameplay/context/playEvents";
 
 import { dropFromNet, stoppedByNet, throughNet } from "./intoBigNet";
+import { bendInto } from "./intoTheSeats";
 import { battedKeys, legsThrough, TICKS } from "./recordedBall";
 import { lateness, underneath } from "./recordedPitch";
 
@@ -150,7 +151,7 @@ export const followFoul = (
     const { to } = legs[legs.length - 1];
     return { kind: "back", to, hang: stopped.t - t0, flies: legs, net: stopped };
   }
-  const flies: BallSegment[] = [];
+  const flies: ReturnType<typeof legsThrough> = [];
   let over: Vec3 | null = null;
   for (const leg of legs) {
     const metres = Math.hypot(leg.to[0] - leg.from[0], leg.to[2] - leg.from[2]);
@@ -171,8 +172,7 @@ export const followFoul = (
       const at = flightPosition(leg, t);
       const ends = (kind: FoulKind, to: Vec3): FoulPlan => {
         // The same way up to there, and straight into the hands.
-        flies.push({ ...leg, t1: t, to });
-        return { kind, to, hang: t - t0, flies };
+        return { kind, to, hang: t - t0, flies: bendInto([...flies, leg], t, to) };
       };
       const seat = handsNear(at[0], at[2]);
       if (seat && isFoul(seat)) over = seat;

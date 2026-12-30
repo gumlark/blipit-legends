@@ -114,6 +114,7 @@ A ball that the hand doesn't hold is followed until it is clear of the leather (
 Nobody goes through anybody. `physics/giveWay.ts` keeps players out of each other's way, and `physics/bump.ts` works out what happens when that fails.
 
 - **The runner has the base path.** Whoever covers a base stands beside it, on the inner edge (`coverSpot`), as first basemen do on film. A fielder without a play on the ball waits at the edge of the path until the runner is by, unless he is surely across in time. Mates who stand still are walked around.
+- **Whoever covers first steps on it.** On his way there with the ball he doesn't reach for the batter if his foot is on the base first (`stepsOnFirst` in `src/referee/timing.ts`).
 - **Nobody cuts across a runner at second.** A middle infielder who comes to cover it from the outfield side waits on that side until a runner within 14 m of the base is past (`coversAt`), and throws go to him there.
 - **The fielder who plays the ball has his way to it.** Runners step around him (`sidestep`), at most 0.9 m off their line, and are back on it for the base. A teammate makes room as well.
 - **Whoever still touches somebody is pushed.** Rapier shares the blow out by their weight: a hard core that nothing gets into, and a soft layer around it that gives. That is `jostle` of the `BatPhysics` port. Without it nobody pushes anybody.

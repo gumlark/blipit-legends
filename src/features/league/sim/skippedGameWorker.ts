@@ -1,4 +1,5 @@
-/** The page's side of the worker that plays skipped games. */
+/** The page's side of the workers that play skipped games. */
+import { isTouch } from "@blipit/broadcast/isTouch";
 import { getDefaultDecisionValues } from "@feat/gameplay/context/managerDecisionValues";
 import type { HeadlessGame, HeadlessGameOptions } from "@feat/gameplay/sim/headless";
 import { appLog } from "@shared/utils/logger";
@@ -10,70 +11,90 @@ const SILENCE_MS = 60_000;
 /** Memory goes back once a batch is over. */
 const IDLE_MS = 10_000;
 
-let worker: Worker | null = null;
-/** Something went wrong with it, so this visit plays on the page, as before there was a worker. */
-let gaveUp = false;
-let idle: ReturnType<typeof setTimeout> | undefined;
-/** Games are played one after the other, also when two callers ask at once. */
-let last: Promise<unknown> = Promise.resolve();
-
-const close = () => {
-  clearTimeout(idle);
-  worker?.terminate();
-  worker = null;
+/**
+ * How many games to play side by side here; a day has four in a small league, eight in the biggest.
+ * Each worker has its own engine and physics, about 100 MB. A phone with little memory plays one
+ * after the other, one with 4 GB two at once. Safari and Firefox don't tell the memory, so there a
+ * phone or tablet plays two and a computer goes by its cores. Eight are for a big computer.
+ */
+export const gamesSideBySide = (): number => {
+  if (gaveUp || typeof Worker === "undefined") return 1;
+  const { hardwareConcurrency: cores = 1, deviceMemory: gigabytes } = navigator as Navigator & {
+    deviceMemory?: number;
+  };
+  if (cores < 4 || (gigabytes !== undefined && gigabytes < 4)) return 1;
+  const hasRoom = gigabytes === undefined ? cores >= 8 && !isTouch() : gigabytes >= 8;
+  if (!hasRoom) return 2;
+  return cores >= 12 ? 8 : 4;
 };
 
-const ask = (message: PlayGame): Promise<PlayedGame> =>
+/** Every worker plays one game at a time. The second one starts only when two games are asked for. */
+const free: Worker[] = [];
+let playing = 0;
+const waiting: (() => void)[] = [];
+/** Something went wrong with one, so this visit plays on the page, as before there were workers. */
+let gaveUp = false;
+let idle: ReturnType<typeof setTimeout> | undefined;
+
+const closeFree = () => {
+  clearTimeout(idle);
+  for (const worker of free.splice(0)) worker.terminate();
+};
+
+const ask = (worker: Worker, message: PlayGame): Promise<PlayedGame> =>
   new Promise((resolve, reject) => {
-    clearTimeout(idle);
-    worker ??= new Worker(new URL("./playSkippedGames.ts", import.meta.url), { type: "module" });
-    const current = worker;
     const silence = setTimeout(() => stop(new Error("The worker didn't answer")), SILENCE_MS);
     const done = () => {
       clearTimeout(silence);
-      current.onmessage = current.onerror = current.onmessageerror = null;
+      worker.onmessage = worker.onerror = worker.onmessageerror = null;
     };
     const stop = (error: Error) => {
       done();
       reject(error);
     };
-    current.onmessage = ({ data }: MessageEvent<PlayedGame>) => {
+    worker.onmessage = ({ data }: MessageEvent<PlayedGame>) => {
       done();
       resolve(data);
     };
     // Also when its file can't be loaded, or is of another version and gone from the server.
-    current.onerror = ({ message: reason }) => stop(new Error(reason || "The worker didn't start"));
-    current.onmessageerror = () => stop(new Error("The worker's answer couldn't be read"));
-    current.postMessage(message);
+    worker.onerror = ({ message: reason }) => stop(new Error(reason || "The worker didn't start"));
+    worker.onmessageerror = () => stop(new Error("The worker's answer couldn't be read"));
+    worker.postMessage(message);
   });
 
-const playInTurn = async (
+/**
+ * Plays a game in a worker, from its seed. Its result doesn't depend on what else is played.
+ * @returns Null when that didn't work and the page has to play it. `game` is null when the teams
+ *   can't play.
+ */
+export const playInWorker = async (
   setup: HeadlessGameOptions["setup"],
 ): Promise<{ game: HeadlessGame | null } | null> => {
-  if (gaveUp || typeof Worker === "undefined") return null;
+  // Whoever is done hands its place over, so `playing` stays as it is.
+  if (playing >= gamesSideBySide()) await new Promise<void>((resolve) => waiting.push(resolve));
+  else playing++;
+  clearTimeout(idle);
+  let worker: Worker | undefined;
   try {
-    const answer = await ask({ setup, decisionValues: getDefaultDecisionValues() });
+    if (gaveUp || typeof Worker === "undefined") return null;
+    worker =
+      free.pop() ??
+      new Worker(new URL("./playSkippedGames.ts", import.meta.url), { type: "module" });
+    const answer = await ask(worker, { setup, decisionValues: getDefaultDecisionValues() });
     if ("failed" in answer) throw new Error(answer.failed);
-    idle = setTimeout(close, IDLE_MS);
+    free.push(worker);
     return answer;
   } catch (error) {
     // Its result would have been the same game, so playing it on the page changes nothing.
     appLog.warn("Skipped games are played on the page from now on:", error);
     gaveUp = true;
-    close();
+    worker?.terminate();
     return null;
+  } finally {
+    const next = waiting.shift();
+    if (next) next();
+    else playing--;
+    if (gaveUp) closeFree();
+    else if (playing === 0) idle = setTimeout(closeFree, IDLE_MS);
   }
-};
-
-/**
- * Plays a game in the worker, from its seed.
- * @returns Null when that didn't work and the page has to play it. `game` is null when the teams
- *   can't play.
- */
-export const playInWorker = (
-  setup: HeadlessGameOptions["setup"],
-): Promise<{ game: HeadlessGame | null } | null> => {
-  const turn = last.then(() => playInTurn(setup));
-  last = turn;
-  return turn;
 };

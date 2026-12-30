@@ -8,44 +8,62 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { isMainThread, parentPort, Worker, workerData } from "node:worker_threads";
 
-import { inFull, KNOTS, layoutOf, partsOf, Q, readAim, SIZE, throwBall, V } from "./throw.mjs";
+import { heightAtPlate, seenFrom } from "./plate.mjs";
+import {
+  inFull,
+  KNOTS,
+  layoutOf,
+  partsOf,
+  Q,
+  REACH,
+  readAim,
+  SIZE,
+  throwBall,
+  V,
+} from "./throw.mjs";
 
-const { add, cross, len, sub, unit } = V;
+const { len, sub, unit } = V;
 const [, , file, seq, kind, out, seconds = "60", seed = "1"] = isMainThread
   ? process.argv
   : [0, 0, ...workerData];
 const recorded = JSON.parse(readFileSync(file))[seq];
 const lean = Number(process.env.LEAN ?? 0);
 const aim = readAim(recorded, { lean });
+/**
+ * What a major league right-hander's pitch spins like: miles an hour and, at that speed, turns a minute, the share of it that moves the
+ * ball (the rest turns about the line of flight, like a bullet), and which way it moves it, up and to
+ * his glove side. Sources are in the plan.
+ */
+const MAJORS = {
+  fastball: [94.7, 2307, 0.9, 15.7, -7.5],
+  sinker: [93.8, 2211, 0.89, 8.3, -15.2],
+  cutter: [89.9, 2387, 0.49, 8, 2.5],
+  slider: [85.6, 2411, 0.36, 1.5, 4.5],
+  curveball: [79.6, 2531, 0.69, -10, 9],
+  changeup: [85.7, 1768, 0.89, 6, -14],
+  splitter: [86.5, 1359, 0.75, 2.9, -11.3],
+};
+const [mph, rpm, share, up, glove] = MAJORS[kind];
+const all = (rpm * 2 * Math.PI) / 60;
+const drift = Q.turn(Q.about([0, 0, 1], -lean), unit([-up, glove, 0]));
 export const target = {
   v: V.mul(recorded.v, process.env.MPH ? Number(process.env.MPH) / 2.23694 / len(recorded.v) : 1),
-  // The hand comes from another side, so the ball turns about a leaning axis too.
-  spin: Q.turn(Q.about([0, 0, 1], -lean), recorded.spin),
+  // Seen along the flight. The hand comes from another side in another slot, and the axis goes along.
+  across: V.mul(drift, all * share),
+  along: all * Math.sqrt(1 - share * share),
+  all,
   at: [recorded.release[0], recorded.release[1], recorded.release[2] + 18.44],
 };
-
-/** How high the ball crosses the front of the plate, with drag and the usual fit for lift by spin. */
-export const heightAtPlate = (r) => {
-  let [at, v] = [[...r.at], [...r.v]];
-  const dt = 0.004;
-  while (at[2] < 18.44 - 0.43) {
-    // Thrown backward or at the ground: it never gets there.
-    if (v[2] < 5 || at[1] < -20) return -1;
-    const speed = len(v);
-    const turned = cross(r.spin, unit(v));
-    const share = (0.0366 * len(turned)) / speed;
-    const much = (0.5 * 1.2 * Math.PI * 0.0366 ** 2 * speed ** 2) / 0.1453;
-    v = add(v, unit(turned), much * (share / (0.4 + 2.32 * share)) * dt);
-    v = add(v, unit(v), -much * 0.35 * dt);
-    v[1] -= 9.81 * dt;
-    at = add(at, v, dt);
-  }
-  return at[1];
-};
+/** Where this slot's fastball leaves the hand, from the file it was learned in: `FASTBALL`. */
+const fastball = process.env.FASTBALL
+  ? JSON.parse(readFileSync(process.env.FASTBALL)).result.at
+  : null;
 /** The middle of the strike zone of a batter 183 cm tall. */
 const MIDDLE = 0.74;
 
-const SPIN = Number(process.env.SPIN ?? (kind === "fastball" ? 25 : 45));
+/** Steps a second: one length to find the way quickly, two at the end. */
+const LENGTHS = (process.env.STEPS ?? "4000,6500").split(",").map(Number);
+const SPIN = Number(process.env.SPIN ?? 150);
 
 export const judge = (r) => {
   if (!r.v.every(Number.isFinite)) return 1e3;
@@ -54,11 +72,22 @@ export const judge = (r) => {
   // A miss in speed counts evenly to the end: squared, the last few miles an hour cost next to nothing.
   const slow = Math.max(0, speed - len(r.v)) * 1.5;
   // A breaking ball is its spin: which way it turns matters as much as how fast it comes.
-  const spin = (len(sub(r.spin, target.spin)) / len(target.spin)) ** 2 * SPIN;
-  // From another slot the ball leaves higher or lower and more or less to the side: only how far
-  // ahead stays asked for.
-  const miss = sub(r.at, target.at);
-  const place = (len(lean ? [0, 0, miss[2]] : miss) / 0.3) ** 2 * 2;
+  // Thrown a little faster or slower the same way, spin and speed grow alike.
+  const quick = Math.max(0.7, (len(r.v) * 2.23694) / mph);
+  const [right, over, along] = seenFrom(r.spin, r.v).map((s) => s / quick);
+  const spin =
+    (((right - target.across[0]) ** 2 +
+      (over - target.across[1]) ** 2 +
+      0.25 * (along - target.along) ** 2) /
+      target.all ** 2) *
+    SPIN;
+  // From another slot the ball leaves higher or lower and more or less to the side. There the place is
+  // that of the slot's fastball, once it is known: pitches that leave from elsewhere give themselves
+  // away. Big leaguers let all of theirs go within a few inches.
+  const miss = sub(r.at, fastball ?? target.at);
+  const place = fastball
+    ? (Math.max(0, len(miss) - 0.06) / 0.1) ** 2 * 3
+    : (len(lean ? [0, 0, miss[2]] : miss) / 0.3) ** 2 * 2;
   const early = r.gone === null ? 0 : Math.max(0, -0.012 - r.gone) * 600;
   const never = r.held ? 25 : 0;
   // An elbow straightens at about 2,300 degrees a second in good pitchers, not at 3,600.
@@ -70,10 +99,18 @@ export const judge = (r) => {
   // Pitchers of 85 mph loaded the elbow with 64 to 73 newton metres sideways, the strongest about
   // 110. It grows about with the square of the speed.
   const strained = (Math.max(0, r.sideways - 85 * (speed / 40.7) ** 2) / 20) ** 2 * 2;
+  // Nobody's hand goes farther than bone and ligament let it, thrown or followed through.
+  const past =
+    (Math.max(0, r.farthest - 0.98) / 0.1) ** 2 * 5 +
+    (Math.max(0, r.laidBack - REACH.shoulder.back) / 0.06) ** 2 * 3;
+  // The quickest wrists of good pitchers bend at 2,600 to 3,000 degrees a second.
+  const flung = (Math.max(0, r.rates["wrist bends"] - 55) / 15) ** 2 * 2;
   // A degree or two of bending over the front foot puts right what is left of this.
   const high = Math.min(30, ((heightAtPlate(r) - MIDDLE) / 0.5) ** 2 * 1.5);
   return (
     high +
+    Math.min(past, 40) +
+    flung +
     strained +
     folded +
     wild +
@@ -93,11 +130,13 @@ if (!isMainThread) {
     let r = null;
     try {
       // Two lengths of step, so that he can't live off the rounding of one.
-      const tries = [4000, 6500].map((hz) => throwBall(aim, { x, kind, hz }));
+      const tries = LENGTHS.map((hz) =>
+        throwBall(aim, { x, kind, hz, until: 0.055, follow: 0.035 }),
+      );
       [r] = tries;
       let much = 0;
       for (const v of x) much += Math.max(0, Math.abs(v) - 1) ** 2 + 0.004 * v * v;
-      cost = (judge(tries[0]) + judge(tries[1])) / 2 + much;
+      cost = tries.reduce((sum, r) => sum + judge(r), 0) / tries.length + much;
     } catch {
       /* A body that flies apart is a bad pitch. */
     }
@@ -262,6 +301,10 @@ if (!isMainThread) {
         best.r.sideways.toFixed(0),
         "gone",
         best.r.gone?.toFixed(3),
+        "reach",
+        best.r.farthest.toFixed(2),
+        "wrist",
+        best.r.rates["wrist bends"].toFixed(0),
         "v",
         best.r.v.map((v) => v.toFixed(1)).join(","),
         "spin",

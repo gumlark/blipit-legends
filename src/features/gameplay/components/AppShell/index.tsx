@@ -4,6 +4,7 @@ import VolumeControls from "@feat/gameplay/components/GameControls/VolumeControl
 import { GameHeaderActions, HeaderPanelOpen } from "@feat/gameplay/context/headerActions";
 import { useHomeScreenMusic } from "@feat/gameplay/hooks/useHomeScreenMusic";
 import { useVolumeControls } from "@feat/gameplay/hooks/useVolumeControls";
+import RecordingSetting from "@feat/recording/components/RecordingSetting";
 import Icon from "@shared/components/Icon";
 import UpdateButton from "@shared/components/UpdateButton";
 import { isGamePath } from "@shared/utils/gamePath";
@@ -245,6 +246,7 @@ const AppShell: React.FunctionComponent = () => {
                 onToggleMusicMute={volume.handleToggleMusicMute}
               />
             </AppVolumeBar>
+            <RecordingSetting />
             {!isGameRoute && (
               <a href="/recover/">
                 <Icon name="saves" size={20} />

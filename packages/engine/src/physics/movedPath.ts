@@ -1,4 +1,4 @@
-import type { BallPath, BallPoint, GroundSpot, Launch, Weather } from "../contract";
+import type { Ballpark, BallPath, BallPoint, GroundSpot, Launch, Weather } from "../contract";
 import { hypot, keep } from "../math";
 import type { BallMoment, BatPhysics, Vector } from "./batPhysics";
 import { inTheWay, isPitcher, type OnTheMound } from "./comebacker";
@@ -20,6 +20,11 @@ const AFTER = 2;
 const AFTER_POLE = 4;
 /** Out of play, a ball that gets there is somebody's, or never comes back. */
 const STAYS: ReadonlySet<string> = new Set(["seats", "roof", "board", "darkWall", "dugout"]);
+/** Has a throw or a loose ball ended up in a dugout or among the seats? Off a rail it comes back. */
+export const isOutOfPlay = (
+  { position: { x, z }, down, touch }: Pick<BallMoment, "position" | "down" | "touch">,
+  park?: Ballpark,
+): boolean => (down || (touch !== null && STAYS.has(touch.kind))) && roomAt([x, z], park) < -BEHIND;
 /** Seconds after contact in which the catcher and the umpire are still where the pitch found them. */
 const STAY = 0.4;
 /** Whoever is in the way of a ball that goes back. */

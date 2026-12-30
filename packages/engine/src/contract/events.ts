@@ -163,7 +163,7 @@ export type EventBody =
     }
   | { type: "touched"; runner: PlayerId; bag: Bag; tick: number }
   | { type: "out"; out: OutMade }
-  | { type: "ballOver"; how: "fence" | "bounce" | "foul"; tick: number }
+  | { type: "ballOver"; how: "fence" | "bounce" | "foul" | "outOfPlay"; tick: number }
   /** The last-resort stop: a play ran too long and runners were sent to their bags. */
   | { type: "stopped"; tick: number }
   | {

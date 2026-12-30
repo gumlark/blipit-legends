@@ -17,8 +17,8 @@ beforeAll(async () => {
 
 describe("players in a whole game", () => {
   it("never go through each other, and two who crash go down and get up again", () => {
-    // In this game the first baseman runs into somebody on his way to the ball.
-    let game = createGame(testSetup(3003, { spread: TEAM_KINDS.generated }));
+    // In this game two of them crash. A change in the engine moves it to another game.
+    let game = createGame(testSetup(3212, { spread: TEAM_KINDS.generated }));
     const falls: Fell[] = [];
     const down = new Set<string>();
     const [outside, crossed] = [new Set<string>(), [] as string[]];

@@ -5,7 +5,7 @@
  */
 import { readFileSync, writeFileSync } from "node:fs";
 
-import { frameOf, partsOf, Q, readAim, throwBall, V } from "./throw.mjs";
+import { frameOf, partsOf, Q, readAim, shoulderOf, throwBall, V, wristOf } from "./throw.mjs";
 
 const { add, len, mul, sub, unit, dot } = V;
 const [, , file, seq, kind, learned, out, after = 0.06] = process.argv;
@@ -35,6 +35,24 @@ const knee = (hip, foot, l1, l2, toward) => {
   return add(add(hip, way, l1 * c), side, l1 * Math.sqrt(Math.max(0, 1 - c * c)));
 };
 const end = (b, v) => add(at(b.translation()), Q.turn(turn(b.rotation()), v));
+const DEG = Math.PI / 180;
+/** The two fingers that don't throw: root in the palm, bones, spread, and the bends of their joints in degrees. */
+const IDLE = {
+  ring: {
+    root: [0.021, 0.092, 0],
+    long: [0.041, 0.028, 0.022],
+    aside: 0.08,
+    folded: [87, 56, 31],
+    loose: [24, 36, 18],
+  },
+  pinky: {
+    root: [0.04, 0.082, 0],
+    long: [0.033, 0.022, 0.019],
+    aside: 0.15,
+    folded: [73, 58, 32],
+    loose: [18, 36, 20],
+  },
+};
 const all = [];
 let n = 0;
 const result = throwBall(readAim(recorded, { lean: Number(process.env.LEAN ?? 0) }), {
@@ -82,21 +100,18 @@ const result = throwBall(readAim(recorded, { lean: Number(process.env.LEAN ?? 0)
       wrist: end(s.palm, [0, -0.05, 0]),
     });
     const palm = (v) => end(s.palm, add(v, [0, -0.05, 0]));
-    // Ring and little finger aren't in the trial: they lie curled beside the ball.
-    Object.assign(bones, {
-      ring: [
-        palm([0.021, 0.092, 0]),
-        palm([0.034, 0.128, -0.018]),
-        palm([0.034, 0.133, -0.046]),
-        palm([0.03, 0.118, -0.062]),
-      ],
-      pinky: [
-        palm([0.04, 0.082, 0]),
-        palm([0.05, 0.11, -0.016]),
-        palm([0.049, 0.112, -0.038]),
-        palm([0.044, 0.1, -0.05]),
-      ],
-    });
+    // Ring and little finger aren't in the trial: folded beside each other under the ball, as the
+    // player in the game holds it (`grip.py`), and loose once it is gone.
+    const open = s.gone === null ? 0 : Math.min(1, Math.max(0, (s.t - s.gone) / 0.05));
+    for (const [k, { root, long, aside, folded, loose }] of Object.entries(IDLE)) {
+      let [at, angle] = [root, 0];
+      bones[k] = [palm(at)];
+      long.forEach((l, n) => {
+        angle += (folded[n] + (loose[n] - folded[n]) * open) * DEG;
+        at = add(at, [aside * l * Math.cos(angle), Math.cos(angle) * l, -Math.sin(angle) * l]);
+        bones[k].push(palm(at));
+      });
+    }
     for (const [k, f] of Object.entries(s.fingers)) {
       const [a, b] = f.links;
       const top = b.link;
@@ -122,6 +137,8 @@ const result = throwBall(readAim(recorded, { lean: Number(process.env.LEAN ?? 0)
       hips: qh,
       chest: qc,
       palm: turn(s.palm.rotation()),
+      wrist: wristOf(turn(s.foreArm.rotation()), turn(s.palm.rotation())),
+      shoulder: shoulderOf(qc, turn(s.upperArm.rotation()), turn(s.foreArm.rotation())),
       gone: s.gone,
     });
   },

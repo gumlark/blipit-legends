@@ -143,7 +143,7 @@ Auto-play is implemented in `src/features/gameplay/hooks/useAutoPlayScheduler.ts
 
 ### The engine plugged in
 
-`packages/engine` plays exhibitions and league games. `Game/index.tsx` loads the adapter and Rapier before play. If loading fails, the player can retry without losing progress. `engineAdapter/headless.ts` simulates skipped league games with the same physics, in a worker (`features/league/sim/skippedGameWorker.ts`). If the worker fails, the page plays the game itself from the same seed. A startup failure there leaves the scheduled game open for retry.
+`packages/engine` plays exhibitions and league games. `Game/index.tsx` loads the adapter and Rapier before play. If loading fails, the player can retry without losing progress. `engineAdapter/headless.ts` simulates skipped league games with the same physics, in workers (`features/league/sim/skippedGameWorker.ts`). The games of one day are played side by side, up to eight at once where the device has the memory and cores for it. If a worker fails, the page plays the game itself from the same seed. A startup failure there leaves the scheduled game open for retry.
 
 - `src/features/gameplay/context/engine.ts` defines the interface between the screens and the adapter. Keep the implementation behind the dynamic import.
 - `engineAdapter/` is imported dynamically as `@feat/gameplay/engineAdapter` by `Game/index.tsx`. It translates actions into orders and answers, and shows the engine's game as the screens' `State`, play-by-play lines and play events. The service worker keeps that chunk for offline play.

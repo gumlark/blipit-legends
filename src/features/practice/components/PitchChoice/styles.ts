@@ -6,3 +6,9 @@ export const Options = styled.div`
   grid-auto-rows: minmax(50px, auto);
   gap: ${({ theme }) => theme.spacing.sm};
 `;
+
+export const Later = styled.small`
+  display: block;
+  color: ${({ theme }) => theme.colors.textMuted};
+  font-weight: 500;
+`;

@@ -160,6 +160,10 @@ export const runAsRecorded = (
     return { move, way, touched, out: outs.find((one) => one.id === id) };
   });
 
+  /** From here on a dead ball gives the bags. Nobody has got there yet, they walk or trot over. */
+  const dead = play.steps.find((step) => step.type === "ballOver" && step.how === "outOfPlay");
+  const given = (t: number) => dead !== undefined && "tick" in dead && t >= clock(dead.tick);
+
   /** When someone sets off for good: at once, or from the bag after a catch. */
   const startOf = ({ move, way }: Trip, { to, arrive }: { to: Bag; arrive: number }): number => {
     if (move.from === "batter") return leaveBox(live);
@@ -269,6 +273,7 @@ export const runAsRecorded = (
       (to === 1 || afterOverthrow) &&
       trip.move.to === to &&
       arrive > start &&
+      !given(arrive) &&
       trip.touched.some((touch) => touch.bag === to && touch.t === arrive);
     if (plant) start = measuredStart;
     runBases(draft, roleOf(trip.move), {

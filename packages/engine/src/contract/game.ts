@@ -343,8 +343,11 @@ export interface BallPath {
   lands: number;
   /** Relative target crossing on a throw, distinct from a short hop or a missed catch. */
   arrives?: number;
-  /** Leaves play, and when: over the fence, over it on a bounce, or down in foul ground. */
-  leaves: { tick: number; how: "fence" | "bounce" | "foul" } | null;
+  /**
+   * Leaves play, and when: over the fence, over it on a bounce, or down in foul ground. A throw or a
+   * loose ball that ends up in a dugout or among the seats is "outOfPlay".
+   */
+  leaves: { tick: number; how: "fence" | "bounce" | "foul" | "outOfPlay" } | null;
   /**
    * What it struck besides the ground, such as a wall, a base or a mask, and when. The ticks count
    * from the start of the path, like those of its points, while `leaves` counts the game's.
@@ -526,7 +529,7 @@ export interface LivePlay {
   }[];
   caught: boolean;
   infieldFly: boolean;
-  over: "fence" | "bounce" | "foul" | null;
+  over: "fence" | "bounce" | "foul" | "outOfPlay" | null;
   throws: number;
   /** Ticks in a row in which nothing was left to happen. */
   quiet: number;

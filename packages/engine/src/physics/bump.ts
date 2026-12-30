@@ -34,11 +34,26 @@ export const runnerSpot = (r: Readonly<RunnerNow>, along = r.along): GroundSpot 
   return r.aside ? [x + r.aside.x, z + r.aside.z] : [x, z];
 };
 
-/** Which way the base path goes where he is, a metre long. */
-export const headingOf = (along: number): GroundSpot => {
-  const leg = clamp(Math.floor(along / LEG), 0, 3) * LEG;
-  const [from, to] = [onPath(leg), onPath(leg + LEG)];
+const HEADINGS = [0, 1, 2, 3].map((leg): GroundSpot => {
+  const [from, to] = [onPath(leg * LEG), onPath((leg + 1) * LEG)];
   return [(to[0] - from[0]) / LEG, (to[1] - from[1]) / LEG];
+});
+/** Which way the base path goes where he is, a metre long. */
+export const headingOf = (along: number): Readonly<GroundSpot> =>
+  HEADINGS[clamp(Math.floor(along / LEG), 0, 3)]!;
+
+/** Metres between two middles beyond which not even the two widest touch. */
+const FAR = 2;
+/** True when any two are so near that they could touch. Asked in every tick, so it is quick. */
+export const anyNear = (spots: readonly GroundSpot[]): boolean => {
+  for (let i = 1; i < spots.length; i++) {
+    const [x, z] = spots[i]!;
+    for (let k = 0; k < i; k++) {
+      const other = spots[k]!;
+      if (Math.abs(other[0] - x) < FAR && Math.abs(other[1] - z) < FAR) return true;
+    }
+  }
+  return false;
 };
 
 /** GUESS: how hard a runner at speed pushes to the side, m/s², and how fast he then goes sideways. */
