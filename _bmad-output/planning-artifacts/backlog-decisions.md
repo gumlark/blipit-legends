@@ -71,7 +71,12 @@ Why the stories in [epics.md](epics.md) are the way they are: what the owner ask
 - **Asked:** Pitching and swinging by hand, first against the computer and later against a friend, with ideas from 25 years of baseball games.
 - **Decided:** After trying a test page on a phone, the owner chose "Time it" for batting (tap as the ball arrives) and "Draw it" for pitching (draw the pitch's line). Swapping the sides of the controls is a must. The picture fills the screen, also sideways.
 - **Turned down:** The other two ways to pitch on the test page. Free aiming of the bat: in a measurement with a simulated person it broke the statistics.
-- **Recommended, not answered yet:** The first version in real games is batting only, in key moments, in exhibition games. In leagues, at-bats played by hand count but are marked, and records leave them out (27.9).
+- **When, 2026-12-30:** The owner asked to work on in-game batting for the managed team once the first version of `next` is in. **Decided:** 27.1, 27.2 and 27.4 to 27.7 move up to come right after that release, then leagues (27.9). Nothing is built before it.
+- **Before or after the batter's own strength (18.68)?** **Settled by us:** Batting yourself can come first. You choose when, the ratings and the engine's swing do the rest, so a better swing can take its place later without new taps, screens or saves. Waiting would put solid players (18.47), a trial and a new swing in front of it. **The price:** The measurements with thumbs and seasons are done twice.
+- **A tall picture (27.4):** The owner on 2026-12-30: the TV picture needs more height for it on a phone, as in batting practice. **Our proposal, not answered yet:** It is tall for the whole game when you bat, so it doesn't change size at each at-bat.
+- **Walt's quips (27.6):** The owner on 2026-12-30: "Also can incorporate walts practice quips too lol". **Settled by us:** Only those that fit a real game, after the call of the play.
+- **Single games first (27.9):** We asked whether leagues should come from the start. **Decided:** The owner agreed on 2026-12-30: single games first, then leagues once hitting feels fair, because at-bats played by hand change a league's stats and records.
+- **Recommended, not answered yet:** The first version is batting only, in key moments. In leagues, at-bats played by hand count but are marked, and records leave them out (27.9).
 
 ### Batting practice (27.14)
 
