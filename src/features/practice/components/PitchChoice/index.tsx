@@ -1,6 +1,7 @@
 import * as React from "react";
 
 import type { PitchKind } from "@blipit/engine";
+import Icon from "@shared/components/Icon";
 
 import { FAMILIES, familiesOf, type Family } from "../../utils/pitches";
 import { Choice, Tool } from "../BattingStage/styles";
@@ -35,6 +36,7 @@ const PitchChoice: React.FunctionComponent<Props> = ({ kinds, value, isLater, on
           Pitches: {label.toLowerCase()}
           {isLater && <Later>from the next one</Later>}
         </span>
+        <Icon name="edit" size={14} />
       </Tool>
     );
   return (

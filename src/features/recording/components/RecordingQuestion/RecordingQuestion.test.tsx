@@ -5,6 +5,7 @@ import type { Reporter } from "@shared/utils/analytics";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
+import RecordingSetting from "../RecordingSetting";
 import RecordingQuestion from "./index";
 
 const recorder = vi.hoisted(() => ({ startRecorder: vi.fn(), stopRecorder: vi.fn() }));
@@ -20,6 +21,7 @@ const reporter = (answer?: "yes" | "no" | "off"): Reporter => {
   } as unknown as Reporter;
   return made;
 };
+const box = (name: string) => screen.getByRole("checkbox", { name });
 const click = (name: string | RegExp) => fireEvent.click(screen.getByRole("button", { name }));
 
 beforeEach(() => {
@@ -53,58 +55,57 @@ it.each([{ environment: "staging" }, { environment: "production", isTest: true }
   },
 );
 
-it("asks nobody where nothing is reported", () => {
-  delete window.blipitReport;
-  const { container } = render(<RecordingQuestion />);
-  expect(container).toBeEmptyDOMElement();
-});
+it.each([RecordingQuestion, RecordingSetting])(
+  "shows nothing where nothing is reported",
+  (Part) => {
+    delete window.blipitReport;
+    const { container } = render(<Part />);
+    expect(container).toBeEmptyDOMElement();
+  },
+);
 
-it("records after a yes, and stops when the player changes their mind", async () => {
-  render(<RecordingQuestion />);
+it("records after a yes, and stops when the player changes their mind in Settings", async () => {
+  render(
+    <>
+      <RecordingQuestion />
+      <RecordingSetting />
+    </>,
+  );
   startRecordingIfAllowed();
   expect(recorder.startRecorder).not.toHaveBeenCalled();
   click("OK");
   await waitFor(() => expect(recorder.startRecorder).toHaveBeenCalledWith(window.blipitReport));
-  expect(screen.getByRole("button", { name: /Screen recording is on/ })).toHaveFocus();
-  click(/Screen recording is on/);
-  expect(screen.getByRole("heading", { name: /Can we record/ })).toHaveFocus();
-  click("No thanks");
+  expect(screen.queryByRole("region")).not.toBeInTheDocument();
+  expect(box("Record my visits")).toBeChecked();
+  fireEvent.click(box("Record my visits"));
   await waitFor(() => expect(recorder.stopRecorder).toHaveBeenCalled());
   expect(window.blipitReport!.setAnswer).toHaveBeenLastCalledWith("no");
-  expect(screen.getByRole("button", { name: /Screen recording is off/ })).toBeInTheDocument();
+  expect(box("Record my visits")).not.toBeChecked();
 });
 
 it("keeps counting separate from recording and lets players stop both", async () => {
-  render(<RecordingQuestion />);
-  startRecordingIfAllowed();
-  click("No thanks");
-  expect(window.blipitReport!.answer).toBe("no");
-  click(/Screen recording is off/);
-  click("Don’t count me");
-  expect(window.blipitReport!.answer).toBe("off");
-  click(/Counting and recording are off/);
-  expect(screen.getByText(/turns it on again/)).toBeInTheDocument();
-  expect(screen.queryByRole("button", { name: "Don’t count me" })).not.toBeInTheDocument();
-  click("No thanks");
-  expect(window.blipitReport!.answer).toBe("no");
+  window.blipitReport = reporter("yes");
+  render(<RecordingSetting />);
+  fireEvent.click(box("Don’t count me"));
+  expect(window.blipitReport.answer).toBe("off");
+  expect(box("Record my visits")).not.toBeChecked();
+  fireEvent.click(box("Don’t count me"));
+  expect(window.blipitReport.answer).toBe("no");
   await Promise.resolve();
   expect(recorder.startRecorder).not.toHaveBeenCalled();
 });
 
 it.each([
-  [undefined, "no"],
-  ["yes", "yes"],
-  ["no", "no"],
-  ["off", "off"],
-] as const)("never takes closing for a yes: %s becomes %s", async (before, after) => {
-  window.blipitReport = reporter(before);
-  render(<RecordingQuestion />);
-  if (before) click(/Change/);
-  click("Close");
-  expect(window.blipitReport.answer).toBe(after);
-  expect(screen.queryByRole("heading")).not.toBeInTheDocument();
+  ["Close", "no"],
+  ["No thanks", "no"],
+  ["Don’t count me", "off"],
+])("takes %s for %s, and leaves nothing on the page", async (name, after) => {
+  const { container } = render(<RecordingQuestion />);
+  click(name);
+  expect(window.blipitReport!.answer).toBe(after);
+  expect(container).toBeEmptyDOMElement();
   await Promise.resolve();
-  if (!before) expect(recorder.startRecorder).not.toHaveBeenCalled();
+  expect(recorder.startRecorder).not.toHaveBeenCalled();
 });
 
 it("links to the studio's policy", () => {
@@ -148,10 +149,10 @@ it("stops when the player says no in another tab", async () => {
   const open = reporter("yes");
   window.blipitReport = open;
   vi.mocked(open.readAnswer).mockImplementation(() => (open.answer = "no"));
-  render(<RecordingQuestion />);
+  render(<RecordingSetting />);
   startRecordingIfAllowed();
   await waitFor(() => expect(recorder.startRecorder).toHaveBeenCalled());
   act(() => void window.dispatchEvent(new Event("storage")));
   await waitFor(() => expect(recorder.stopRecorder).toHaveBeenCalled());
-  expect(screen.getByRole("button", { name: /Screen recording is off/ })).toBeInTheDocument();
+  expect(box("Record my visits")).not.toBeChecked();
 });

@@ -17,6 +17,8 @@ const SIDES: readonly { value: ButtonSide; label: string }[] = [
 const KEYS = [
   ["Space", "Swing, or the next pitch after a hit"],
   ["Hold ↑ or ↓", "Swing up or down"],
+  ["M", "Other pitches"],
+  ["L", "Change the level"],
   ["P", "Pause and go on"],
 ] as const;
 
@@ -52,6 +54,13 @@ const BattingHelp: React.FunctionComponent<Props> = ({ settings, update, hasKeyb
           label="Show my swipe"
           checked={settings.swipe}
           onChange={(swipe) => update({ swipe })}
+        />
+      )}
+      {settings.flicks && !hasKeyboard && (
+        <SwitchField
+          label="Flick hint on screen"
+          checked={settings.keys}
+          onChange={(keys) => update({ keys })}
         />
       )}
       <Note as="h3">Swing button</Note>
