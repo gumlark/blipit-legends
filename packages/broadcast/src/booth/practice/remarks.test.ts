@@ -22,6 +22,11 @@ const session = (seed: number, swings: number) => {
 };
 
 describe("the lines", () => {
+  it("of a welcome are over before the first pitch, two seconds later", () => {
+    // He says about 17 letters in a second.
+    for (const text of PRACTICE.back) expect(text.length, text).toBeLessThanOrEqual(35);
+  });
+
   it("are short, whole sentences without digits, and all different", () => {
     expect(new Set(all).size).toBe(all.length);
     for (const text of all) {

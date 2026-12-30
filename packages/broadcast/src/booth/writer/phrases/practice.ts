@@ -4,12 +4,15 @@
  * nothing early. The first ones of some moments are his calls from a game, recorded long ago.
  */
 export const PRACTICE = {
-  /** Practice is opened again, after an earlier visit. */
+  /**
+   * Practice is opened again, after an earlier visit. The first pitch comes about two seconds
+   * later, so these are the shortest.
+   */
   back: [
-    "You came back. The baseballs were hoping you wouldn't.",
-    "Same bat, same cage. Let's see about the results.",
-    "Good, you're here. I was running out of things to say to the bucket.",
-    "Welcome back. We kept the bucket full for you.",
+    "Back again? Good.",
+    "Same bat, same cage.",
+    "The bucket's full. Let's go.",
+    "You came back. Brave.",
   ],
   homer: [
     "It got out!",
