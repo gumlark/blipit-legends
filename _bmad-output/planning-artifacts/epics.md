@@ -312,6 +312,17 @@ The owner asked on 2026-12-29 for a live 3D picture without clipping and other t
 - **Done when:** The list and the count for each kind are written down, before and after. The worst kinds are gone or have a reason. A smaller version of the check runs with the tests, and fails when a kind that was fixed comes back. The owner has seen a clip from a game that wasn't used for the fixes.
 - **Order:** After 12.30, which changes the pitchers' bodies.
 
+### Story 12.34: Every bat has its own marks
+
+From playtest notes that the owner passed on, on 2026-12-30: the bats of two batters differ in color, but seem to have the same nicks and wear. The tester couldn't be sure from the broadcast's distance.
+
+In the code every bat wraps the same painted piece of wood around it, and only its color changes. So the grain and any mark in it are the same on all of them.
+
+- **First compare:** Close-ups of several bats, side by side, show what can be seen and from how near.
+- **Done when:** Bats of different players differ in grain and wear: ball marks on the barrel, a worn grip, pine tar, some nearly new. A player keeps his bat through a game. It costs no large download, and it holds up in the close-ups of batters on a phone too.
+- **When:** After the first release of `next`.
+- **Depends on:** Nothing unfinished. **Owner:** Make the 3D picture look real
+
 ## Epic 13: A ballpark and picture that pass for television
 
 The park, light, sound and cameras feel like a real broadcast.
@@ -1948,6 +1959,20 @@ The owner on 2026-12-30: a player's weight and frame should affect his running, 
 - **State:** The second part of draft [#860](https://github.com/gumlark/blipit-legends/pull/860). Not begun.
 - **Depends on:** 18.47. **Owner:** Switch to the new engine, with Make 3D players move naturally
 
+### Story 18.72: Bunt whenever the manager says so
+
+From playtest notes that the owner passed on, on 2026-12-30. The manager can call a bunt only as a sacrifice: with a runner on first or second, fewer than two outs and fewer than two strikes. The tester expected to bunt at any count and with nobody on, as in real baseball.
+
+**Recommended, not decided yet.** The tester and we recommend it. The owner leans toward a warning instead of a refusal, but isn't sure. It is built in a preview first, and the owner tries it there before it is settled.
+
+- **Proposal:** A bunt can be called with nobody on, with any number of outs and at two strikes. At two strikes, and with two outs, the panel warns instead of refusing. A foul bunt with two strikes stays strike three.
+- **Two kinds, two names:** A bunt for a hit and a sacrifice have their own words in the panel, in the play-by-play and from the announcers. On the first the hitter runs with the bunt, on the second he gives himself up. The box score follows rule 9.08: whoever bunts for a hit and is out gets no sacrifice, even if a runner moved up.
+- **The panel:** Today Call bunt sets the sign and the game waits until Done. The tester found that extra step hard to guess. Choosing the bunt and letting the game go on become one clear step, with a way to take the sign back.
+- **Done when:** All of that works in 3D, on Radio with the field and with the keyboard. Infielders come in for a hitter who may bunt. Over thousands of games, the share of bunts that become hits stays close to the majors, with the source noted, so that bunting every time is no way to win. The computer's managers may use it too, no more often than real ones. Games in progress go on.
+- **Uses what is there:** `buntBlock` in `packages/engine/src/steps/bunt.ts` holds the limits of today, and `docs/bunting.md` the reasons for them. The scorer calls a bunt with nobody on an out or a hit already.
+- **When:** After the first release of `next`. It needs a new engine version.
+- **Depends on:** 18.41. **Owner:** Switch to the new engine, with Improve screens for new users for the panel
+
 ## Epic 19: Teams, saves, leagues and stats
 
 Seasons you can trust, then playoffs, injuries, trades and carry-over. Requirements: the [league PRD](league-module/prd.md), approved by the owner on 2026-12-21; LG numbers below are its. It replaces the order of versions 2 to 4 in `league-mode-distillate/`. Release 1 is stories 19.9 to 19.15 with 16.10, 18.9 and 18.10, and 19.2 is its final check. The storage package, backup and new-season rules (19.12, 19.13, 19.15) no longer have to be finished before the switch to the new engine (18.18), because old saves stay as they are. Order: 19.11, 18.9, 19.12, 19.13, 19.15, with the others beside them. Beside those, since 2026-12-22: 19.27, the home games and ties of 19.15, 19.3 and 19.4. Stories 19.4 to 19.8 are whole releases; split each once its requirements are written.
@@ -2793,6 +2818,8 @@ On a phone, Update now did nothing on 2026-12-30: no reload and no word.
 
 - **Done when:** A tap on Update now always shows at once that something happens. If the new version can't be fetched, it says so and can be tried again, and the game in progress is kept. A browser test does it on a slow and on a broken connection.
 - **State:** Draft [#863](https://github.com/gumlark/blipit-legends/pull/863), into `master`.
+- **Known gap:** While a second window still holds the old version, reloading the updated window brings the old one back until it lets go.
+- **Later:** The service worker gives up its own stuck downloads when it is asked to let go. Then the way around it is hardly ever needed.
 - **Depends on:** Nothing unfinished. **Owner:** Run releases, analytics and search
 
 ## Epic 23: Later, once the current work is in
@@ -3727,6 +3754,6 @@ When the pitcher's basket is empty in batting practice, the catcher threw new ba
 
 - **Done when:** No ball leaves the bucket before he pours, none goes through it or through him, and those that miss the basket roll away. The pitcher never reaches into an empty basket. The wait stays below 10 seconds, at any frame rate and for both arms. Changing the pitcher's arm on the way gives no second bucket. The owner has seen the clip.
 - **State:** [#844](https://github.com/gumlark/blipit-legends/pull/844), live since 2026-12-30 with 3.14.0. The owner on 2026-12-30: two balls dropped out before the pour, since he lifted the bucket too fast. He lifts it smoothly now, and in 32 refills of an independent check none left it early or went through him.
-- **His sound:** The balls rattle and clatter in draft [#856](https://github.com/gumlark/blipit-legends/pull/856). They sound like ping pong balls to the owner, so the sounds are being made anew.
+- **His sound:** The balls rattle and clatter with sounds cut from recordings of real baseballs, in `master` since 2026-12-30 with [#856](https://github.com/gumlark/blipit-legends/pull/856), for the release after 3.14.0. The first ones, which were computed, sounded like ping pong balls to the owner.
 - **Later:** If the pitcher's arm is changed while the coach waits, another one walks all the way from the other dugout, about 17 seconds.
 - **Depends on:** 27.31. **Owner:** Plan live pitching and swinging

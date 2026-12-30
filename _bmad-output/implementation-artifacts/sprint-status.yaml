@@ -12,7 +12,7 @@
 #   Its own pull request may then show as closed, so check the files on master.
 # Draft or ready changes often; GitHub has the latest state of each pull request.
 generated: "2026-05-11T18:47:41.946Z"
-last_updated: "2026-12-30T16:36:00.000Z"
+last_updated: "2026-12-30T17:13:00.000Z"
 project: blipit-legends
 project_key: BL
 tracking_system: github
@@ -289,6 +289,11 @@ development_status:
   12-33-nothing-goes-through-anything-else-in-3d:
     status: done
     description: "Story 12.33: PR 684. Released with 3.8.0 on 2026-12-29"
+
+  12-34-every-bat-has-its-own-marks:
+    status: backlog
+    priority: P3
+    description: "Story 12.34: From playtest notes of 2026-12-30. Every bat has the same painted wood, only the color differs. After the first release of next"
 
   epic-12-retrospective:
     status: optional
@@ -1231,6 +1236,11 @@ development_status:
     status: in-progress
     priority: P2
     description: "Story 18.71: The owner's wish of 2026-12-30. The second part of draft PR 860, after solid players (18.47)"
+
+  18-72-bunt-whenever-the-manager-says-so:
+    status: backlog
+    priority: P2
+    description: "Story 18.72: Recommended after a playtest on 2026-12-30, the owner tries it in a preview before it is settled. Bunt with nobody on, at any count, with a warning at two strikes. After the first release of next"
 
   epic-18-retrospective:
     status: optional
