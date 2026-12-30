@@ -1,6 +1,6 @@
 # Legends 3.x handoff for Claude
 
-Updated 2026-12-29, 7:15 PM Eastern (00:15 UTC on December 30). Start here. Why each story is the way it is, and what was turned down, is in [backlog-decisions.md](../_bmad-output/planning-artifacts/backlog-decisions.md). Claude took over coordination from Codex on 2026-12-29, and Codex has stopped its work. Production is 3.8.0, live since about 00:08 UTC. Staging has everything on `master`. Change this file in small documents-only pull requests. Use disposable data for tests and never start device authorization without consent. The sections after "Codex's work without a pull request" are Codex's record up to the handover.
+Updated 2026-12-29, 7:45 PM Eastern (00:45 UTC on December 30). Start here. Why each story is the way it is, and what was turned down, is in [backlog-decisions.md](../_bmad-output/planning-artifacts/backlog-decisions.md). Claude took over coordination from Codex on 2026-12-29, and Codex has stopped its work. Production is 3.8.0, live since about 00:08 UTC. Staging has everything on `master`. Change this file in small documents-only pull requests. Use disposable data for tests and never start device authorization without consent. The sections after "Codex's work without a pull request" are Codex's record up to the handover.
 
 **[BMAD review map](../_bmad-output/planning-artifacts/3x-review.md) · [Story acceptance criteria](../_bmad-output/planning-artifacts/epics.md#epic-25-a-first-game-and-a-season-players-can-trust) · [Sprint status](../_bmad-output/implementation-artifacts/sprint-status.yaml) · [Source checkpoints](../_bmad-output/planning-artifacts/league-and-staging-qa.md#source-checkpoints-and-reproduction-protocol)**
 
@@ -47,13 +47,15 @@ Also new: players choose a face, beard, hair, eyes, nose and mouth for their own
 3. A ball off a base (18.42), then walls, back fences, the backstop and the high, soft net (18.45, [#721](https://github.com/gumlark/blipit-legends/pull/721), on top of #717).
 4. Bats (18.37), then gloves, tags and bodies (18.46).
 5. A comebacker off the pitcher (18.43), a throw that hits a runner (18.44), balls off helmets, masks and faces (18.49, [#720](https://github.com/gumlark/blipit-legends/pull/720), on top of #717).
-6. Players as Rapier characters (18.47), then flags and cloth (13.52).
+6. A park that keeps divots, wet ground and moved bases for the whole game (18.53), after step 3.
+7. Everything in one stadium world, hair and flags included, after a trial (18.52).
+8. Players as Rapier characters (18.47), then flags and cloth (13.52).
 
 After step 2, next to the others: watched and managed games in the worker (18.50). It never works out a play before the manager has decided.
 
 For later or as research: jointed players (18.48), dirt that reacts (13.53), the fans' own world (13.54), a funky home run derby (27.18). The Rapier skill and its reviewer are in (22.29, PR 686), with corrections in PR 687.
 
-**Follow-ups to PR 677:** pitching practice (27.15), one player picker for practice and the team editor (27.17), fewer Home buttons (24.10). **Also started:** a window while a team is saved (24.13), distances on the wall (13.55), main buttons that match the rest of the app (24.15), and why an update takes a minute (22.31). **Next:** usage reports with every new feature (22.30), and Ultra again on Android (15.15). **Later:** replays of great hits with Walt (27.26).
+**Follow-ups to PR 677:** pitching practice (27.15), one player picker for practice and the team editor (27.17), fewer Home buttons (24.10). **Also started:** a window while a team is saved (24.13), distances on the wall (13.55), main buttons that match the rest of the app (24.15), and faster updates (22.31, [#724](https://github.com/gumlark/blipit-legends/pull/724)). **Next:** usage reports with every new feature (22.30), and Ultra again on Android (15.15). **Later:** replays of great hits with Walt (27.26).
 
 **Planned for later:** two people who each manage a team on their own phone, joined by a QR code (Epic 26). The owner said yes to the plan on 2026-12-29. First comes a proof on a real iPhone and Android phone (26.1), right after 18.7. And batting and pitching yourself in the big moments, first against the computer (Epic 27, which replaces 23.1); 27.2, measuring real thumbs on real phones, can start any time.
 

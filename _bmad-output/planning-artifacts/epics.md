@@ -684,6 +684,7 @@ The owner on 2026-12-29, about the weather picture (13.26): "make sure players i
 Step 1 of the [one-world plan](one-physics-world/architecture.md#steps), and the follow-up to the hair of 13.38. The owner wants hair to follow the same world as everything else (2026-12-29). Today hair can fold up in a run.
 
 - **Done when:** Hair and long beards hang, trail and settle with movement, gravity and the game's wind. They are links with springs in one picture world for everybody, so hair can touch a shoulder or a wall. Two or three heads near the camera get full detail, the others one chain. Nothing folds, stretches or goes through the head, neck, shirt or cap, also in a slide, in the catcher's crouch, in a helmet, under a dome, right after a cut, in a replay, while paused and in the team editor. No result of a game depends on it. It takes no more than 3 ms a picture on a real phone in 95 of 100 pictures. Today's hair stays for one release as the way back.
+- **Later:** This hair moves into the one stadium world with 18.52.
 - **Order:** Can be built now, on top of PR 677. It waits for no other step of the plan. 13.49 (single hairs) comes on top of it later. **Owner:** Let players customize faces and beards, with Switch to the new engine for the world and Make the 3D sky match the weather for the wind
 
 ### Story 13.52: Flags and loose cloth as soft bodies
@@ -706,6 +707,7 @@ The owner's wish of 2026-12-29, for later. It builds on the dust of 13.31.
 The owner's idea of 2026-12-29, for later. For the picture only, and apart from the world that decides plays.
 
 - **Done when:** A foul ball or a home run that lands in the seats is handed from the deciding world to the fans' world. There it bounces between seats and hands, and people near it duck, reach or go after it. Nothing goes back: the ruling and the score are the same with the fans' world on and off. Only people near the ball are in it, and it sleeps the rest of the time. Phones may keep today's reaction.
+- **To settle:** The owner decided the same evening on one stadium world for everything (18.52). Whether the fans belong in it as well, or stay apart as they said before, is asked when this story comes up.
 - **Depends on:** 13.51 for the picture world, 18.45 for the shapes of the stands. **Owner:** Make the 3D picture look real
 
 ### Story 13.55: Distances on the outfield wall
@@ -1608,7 +1610,7 @@ The owner's wish of 2026-12-29. Rapier's character controller moves one body at 
 
 A question, not a promise. The owner asked for it on 2026-12-29: bodies made of joints with limits and motors, which follow today's movements.
 
-- **Clothing belongs to it:** A jersey and trousers rest on simple bone and muscle shapes made from the player's own size, instead of on guessed distances. One player first, because of phones.
+- **Clothing belongs to it:** A jersey and trousers rest on simple bone and muscle shapes made from the player's own size, instead of on guessed distances. One player first, because of phones. The owner added in the evening that clothes can decide a play, such as a pitch that touches the jersey, so worn clothes belong to the world that decides (18.52).
 - **Done when:** One batter's swing is shown next to today's. A short report says whether it looks at least as natural, what it costs with everybody on the field, whether it is stable at 50 steps a second, whether skipped games need it, and whether it is equal on every device. An earlier measurement: 13 such bodies took about 0.3 s for a play of 6 seconds, far too much for skipped games.
 - **Depends on:** 18.36. **Owner:** Make 3D players move naturally, with Switch to the new engine
 
@@ -1640,8 +1642,26 @@ The owner on 2026-12-29 asked whether our change to Rapier (18.40) should go to 
 
 - **Found so far:** The JavaScript package doesn't have it, and nobody has asked for it there. Its makers take code written with AI if a person has checked it.
 - **Done when:** The smallest general change is written with a test that passes in their package, and a short description that stands on its own. It says nothing about our plans. The owner has read the exact text and said yes before anything is opened outside our repositories. Their answer is written here. Once a published package has the switch, our own build goes, with a check that games stay the same.
-- **State:** The change and its test are written. The text goes to the owner after #700. The owner agreed to a fork made from their own computer.
+- **State:** Open at Rapier as [pull request 1123](https://github.com/dimforge/rapier/pull/1123). Now it is up to its makers.
 - **Depends on:** 18.40. **Owner:** Switch to the new engine
+
+### Story 18.52: One stadium world for everything, hair and flags included
+
+The owner on 2026-12-29, evening: a person and their hair shouldn't live in two worlds. So the game has one Rapier world, with ball, bat, gloves, players, their clothes, park, hair, flags and nets. This replaces the picture's own world.
+
+- **Done when:** Watched games and batting practice have one world, and the small ones for single moments are gone. Hair and flags are pushed by players, ball and wind and never push back. The same game ends the same with hair and flags, without them, and skipped, compared over many games on several devices, to the last digit of the ball's path. Leaving out hair on a weak phone changes nothing in the game. Clothes that a player wears can decide a play: a pitch or a tag that touches the jersey counts. So they are in skipped games too, in a form that gives the same answer every time.
+- **First a trial:** The same games with everything in one world and with the picture apart, for results and speed, with the full park and all players. A split comes back only if the trial shows that one world can't do this, and only with the owner's yes.
+- **Clothes:** They follow once 18.48 has shown how, and the rest doesn't wait for them.
+- **Depends on:** 13.51, 18.45, 18.46. **Owner:** Switch to the new engine
+
+### Story 18.53: A park that keeps what happens to it for the whole game
+
+The owner on 2026-12-29: the world should stay during a game, because divots can be made in the ground and other things can change.
+
+- **Done when:** Divots, scuffed and dug-up dirt, wet ground and a base knocked out of place last for the rest of the game. They are saved with it, are the same after reopening and in a skipped game, and a ball that meets them bounces accordingly. The picture shows each one where the ball feels it, so that a bad hop has a cause one can see. The grounds crew drags the dirt smooth and puts a base back (13.24). Hits, errors and double plays stay in balance over 10,000 games.
+- **Open:** Whether one Rapier world lives for the whole game, or is made new for each play with all these changes put in. The first is what the owner expects. The second makes it easier for a reopened game to go on exactly the same. The player sees no difference. The owner hasn't answered this yet.
+- **Next to it:** 13.53 has the look of dirt that flies.
+- **Depends on:** 18.41, 18.42, 13.24. **Owner:** Switch to the new engine, with the grounds crew's owner for the ground
 
 ## Epic 19: Teams, saves, leagues and stats
 
@@ -2424,7 +2444,22 @@ The owner on 2026-12-29 wondered why the installed app on a phone takes about a 
 
 - **First, find out:** When the app looks for a new version, how much it loads before the message appears, and how much of that hasn't changed since the last version. Then say what would make it quicker.
 - **Done when:** The answer is written here with measurements from a phone, and the owner has chosen what to build, if anything. An update still works offline afterwards and never interrupts a game.
+- **Found:** The browser fetches only three files of a new version at a time, and most are tiny. [#724](https://github.com/gumlark/blipit-legends/pull/724) fetches six at a time. On a slowed test server, with 0.3 s for each answer, an update took 16 s instead of 46. Not measured on a real phone yet. What else would help is in 22.32 and 22.33.
 - **Order:** After the next release. **Depends on:** Nothing unfinished. **Owner:** Run releases, analytics and search
+
+### Story 22.32: Fewer and larger files in an update
+
+Found while looking for the reason in 22.31. From 3.7.0 to 3.8.0 an update fetched 146 files, 1.2 MB in all, and 79 of them were under 3 kB. Most of the wait is asking for each one.
+
+- **Done when:** The many tiny files are joined, so that an update asks for far fewer. A small change still doesn't make people load everything again. The first page isn't slower, and offline play works. Time and number of files before and after are written here, from a real phone if possible.
+- **Depends on:** 22.31. **Owner:** Run releases, analytics and search
+
+### Story 22.33: Save the help pages after an update, outside of it
+
+Found while looking for the reason in 22.31. Of the 146 files in the update to 3.8.0, 25 were help pages.
+
+- **Done when:** An update is ready without waiting for the help. The help is saved right afterwards and still works offline, always in the version of the game.
+- **Depends on:** 22.31. **Owner:** Run releases, analytics and search
 
 ## Epic 23: Later, once the current work is in
 

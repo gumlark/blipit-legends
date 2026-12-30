@@ -12,7 +12,7 @@
 #   Its own pull request may then show as closed, so check the files on master.
 # Draft or ready changes often; GitHub has the latest state of each pull request.
 generated: "2026-05-11T18:47:41.946Z"
-last_updated: "2026-12-29T22:45:00.000Z"
+last_updated: "2026-12-30T00:45:00.000Z"
 project: blipit-legends
 project_key: BL
 tracking_system: github
@@ -1112,7 +1112,17 @@ development_status:
   18-51-offer-our-rapier-change-to-its-makers:
     status: in-progress
     priority: P2
-    description: "Story 18.51: The owner's idea of 2026-12-29. Written, waits for the owner to read the text"
+    description: "Story 18.51: The owner's idea of 2026-12-29. Open at Rapier as pull request 1123, waits for its makers"
+
+  18-52-one-stadium-world-for-everything-hair-and-flags-included:
+    status: backlog
+    priority: P2
+    description: "Story 18.52: Decided by the owner on 2026-12-29. A trial first. After 13.51, 18.45 and 18.46"
+
+  18-53-a-park-that-keeps-what-happens-to-it-for-the-whole-game:
+    status: backlog
+    priority: P2
+    description: "Story 18.53: Asked for by the owner on 2026-12-29. After 18.41 and 18.42"
 
   epic-18-retrospective:
     status: optional
@@ -1596,9 +1606,19 @@ development_status:
     description: "Story 22.30: Asked for by the owner on 2026-12-29. After the next release"
 
   22-31-offer-an-update-sooner:
-    status: in-progress
+    status: review
     priority: P2
-    description: "Story 22.31: Asked for by the owner on 2026-12-29. Started. Finding the reason first"
+    description: "Story 22.31: The owner's question of 2026-12-29. PR 724 fetches six files at a time. Not timed on a real phone yet"
+
+  22-32-fewer-and-larger-files-in-an-update:
+    status: backlog
+    priority: P3
+    description: "Story 22.32: LATER. Found in 22.31. The owner hasn't been asked to pick it"
+
+  22-33-save-the-help-pages-after-an-update-outside-of-it:
+    status: backlog
+    priority: P3
+    description: "Story 22.33: LATER. Found in 22.31. The owner hasn't been asked to pick it"
 
   epic-22-retrospective:
     status: optional
