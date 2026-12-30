@@ -51,7 +51,6 @@ export const Words = styled.div`
     margin: 0 0 ${({ theme }) => theme.spacing.xs};
     font-size: ${({ theme }) => theme.fontSizes.lg};
     color: ${({ theme }) => theme.colors.textPrimary};
-    outline: none;
   }
 
   p {
@@ -128,24 +127,6 @@ export const Answer = styled.button`
     border-color: ${({ theme }) => theme.colors.textSecondaryLink};
     color: ${({ theme }) => theme.colors.textBody};
   }
-
-  &:focus-visible {
-    outline: 2px solid ${({ theme }) => theme.colors.accentPrimary};
-    outline-offset: 2px;
-  }
-`;
-
-export const ChangeButton = styled.button`
-  min-height: ${({ theme }) => theme.sizes.btnXl};
-  padding: 0 ${({ theme }) => theme.spacing.md};
-  background: none;
-  border: none;
-  color: ${({ theme }) => theme.colors.textLink};
-  font-size: ${({ theme }) => theme.fontSizes.sub};
-  font-family: inherit;
-  text-decoration: underline;
-  text-underline-offset: 2px;
-  cursor: pointer;
 
   &:focus-visible {
     outline: 2px solid ${({ theme }) => theme.colors.accentPrimary};
