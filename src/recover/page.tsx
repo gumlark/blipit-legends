@@ -12,7 +12,7 @@ import { extension, maxFileBytes, SaveFileError } from "@gumlark/blipit-saves";
 import { installIdentity } from "@shared/utils/installation";
 import { askOldAddress, type OldAddress } from "@shared/utils/oldAddress";
 
-import { directory, exclusive } from "@storage/progressProfile";
+import { directory, exclusive, ProgressInUse } from "@storage/progressProfile";
 import {
   askOldAddressAgainIn,
   NEVER_AGAIN,
@@ -24,6 +24,7 @@ import InstalledApp from "./InstalledApp";
 import {
   backupFile,
   canForwardShortcut,
+  copyFile,
   current,
   isInUse,
   prepareHandoff,
@@ -33,6 +34,7 @@ import {
   reviewFile,
   switchBack,
 } from "./portable";
+import { LARGE_COPY } from "./room";
 import { dropUnfinishedCopy } from "./unfinishedCopy";
 
 installIdentity();
@@ -62,7 +64,11 @@ function App() {
   const [done, setDone] = React.useState(false);
   const [sent, setSent] = React.useState(false);
   const [received, setReceived] = React.useState<Pick<Copy, "summary" | "created"> | null>(null);
-  const [here, setHere] = React.useState<Awaited<ReturnType<typeof current>>>(null);
+  // Null when nothing was played here, undefined when that couldn't be checked.
+  const [here, setHere] = React.useState<Awaited<ReturnType<typeof current>> | undefined>(null);
+  // The file of a large copy, and whether the player has taken it.
+  const [kept, setKept] = React.useState<{ href: string; file: File } | null>(null);
+  const [copySaved, setCopySaved] = React.useState(false);
   const [disconnected, setDisconnected] = React.useState(false);
   const original = React.useRef<Receipt | null>(null);
   const captured = React.useRef(0);
@@ -109,7 +115,9 @@ function App() {
   // A copy next to what is here now, so that nobody swaps a newer game for an older one unseen.
   const show = React.useCallback(async (copy: Copy) => {
     // A game that can't be read is no reason to refuse a backup of it.
-    setHere(await current().catch(() => null));
+    setHere(await current().catch(() => undefined));
+    setKept(null);
+    setCopySaved(false);
     setPending(copy);
   }, []);
 
@@ -157,6 +165,12 @@ function App() {
       if (download) URL.revokeObjectURL(download);
     },
     [download],
+  );
+  React.useEffect(
+    () => () => {
+      if (kept) URL.revokeObjectURL(kept.href);
+    },
+    [kept],
   );
   React.useEffect(() => {
     let active = true;
@@ -272,11 +286,42 @@ function App() {
       setStatus("Review your backup before using it.");
     });
   }
+  // Only a copy that came over from the old address has no file yet.
+  const large = Boolean(viaTab && pending && pending.size > LARGE_COPY);
+  function keep() {
+    if (!pending) return;
+    void run(async () => {
+      const file = new File([await copyFile(pending)], filename + "-copy" + extension, {
+        type: "application/octet-stream",
+      });
+      setKept({ href: URL.createObjectURL(file), file });
+      setStatus("The file of this copy is ready. Download it and check that it was saved.");
+    });
+  }
   function confirm() {
     if (!pending) return;
+    if (large && !copySaved) {
+      setStatus("This is a large copy. Save a file of it first.");
+      return;
+    }
     void run(async () => {
       const again = viaTab && (await isInUse(pending));
       if (!again) {
+        // Another tab can have kept the game here from being read for the review.
+        if (!here) {
+          const now = await current().catch((error: unknown) => {
+            if (error instanceof ProgressInUse) throw error;
+            // A game that can't be read is no reason to refuse a copy. The review says so.
+            return null;
+          });
+          if (now) {
+            setHere(now);
+            setStatus(
+              "There is already a game on this address. Read the note, then choose Use this copy again.",
+            );
+            return;
+          }
+        }
         await restore(pending);
         resetVerifiedCopy();
       }
@@ -429,6 +474,41 @@ function App() {
                             {new Date(here.played).toLocaleString()}.{" "}
                             {pending.played > 0 &&
                               `The copy was last played ${new Date(pending.played).toLocaleString()}. `}
+                          </b>
+                        )}
+                        {here === undefined && "What is on this address couldn’t be checked. "}
+                        {large && (
+                          <b>
+                            This is a large copy. Save a file of it first: if your device runs out
+                            of room, the browser can erase the games on both addresses.{" "}
+                            {kept ? (
+                              <>
+                                <a
+                                  href={kept.href}
+                                  download={kept.file.name}
+                                  onClick={() => setCopySaved(true)}
+                                >
+                                  Download the file of this copy
+                                </a>{" "}
+                                {navigator.canShare?.({ files: [kept.file] }) && (
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      void navigator
+                                        .share({ files: [kept.file] })
+                                        .then(() => setCopySaved(true))
+                                        .catch(() => undefined)
+                                    }
+                                  >
+                                    Save or share the copy
+                                  </button>
+                                )}
+                              </>
+                            ) : (
+                              <button type="button" aria-disabled={busy} onClick={keep}>
+                                Save a file of this copy
+                              </button>
+                            )}{" "}
                           </b>
                         )}
                         Only open a backup you trust. This copy will become active. Your current

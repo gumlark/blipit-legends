@@ -3,6 +3,11 @@ import { isOutOfSpace } from "@storage/deviceSpace";
 const MB = 1024 * 1024;
 /** The database keeps its own indexes and notes beside the records. */
 const OVERHEAD = 2;
+/**
+ * A copy of more characters than this is saved as a file first. On a really full disk Chromium can
+ * erase every site's storage, the original with it, and only a file outside the browser survives.
+ */
+export const LARGE_COPY = 4 * MB;
 
 /**
  * What to tell the player when a copy of `size` characters surely doesn't fit, or null. Browsers
@@ -22,7 +27,7 @@ export async function noRoomFor(size: number): Promise<string | null> {
 export const ranOutOfRoom = (error: unknown): Error | null =>
   isOutOfSpace(error)
     ? new Error(
-        "This device ran out of room for a second copy. Free some space, then try again. Nothing has changed.",
+        "This device ran out of room for a second copy. Free some space, then check that your games still open before you try again.",
         { cause: error },
       )
     : null;

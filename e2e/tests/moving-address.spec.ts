@@ -312,3 +312,75 @@ test.describe("a device that is out of room", () => {
       expect(await speed(second)).toBe("3");
     });
 });
+
+/** Makes the saved game on the old address as large as a long history would. */
+const grow = (page: Page) =>
+  page.evaluate(async () => {
+    const info = (await indexedDB.databases()).find(({ name }) => /--\d+--saves$/.test(name!))!;
+    const db = await new Promise<IDBDatabase>((resolve) => {
+      const open = indexedDB.open(info.name!);
+      open.onsuccess = () => resolve(open.result);
+    });
+    const [row] = await new Promise<{ id: string }[]>((resolve) => {
+      const all = db.transaction("docs").objectStore("docs").getAll();
+      all.onsuccess = () => resolve(all.result);
+    });
+    const write = db.transaction("docs", "readwrite");
+    for (let i = 0; i < 800; i++)
+      write
+        .objectStore("docs")
+        .put({ ...row, id: `${row.id}_${i}`, name: "a long name ".repeat(600) });
+    await new Promise((resolve) => (write.oncomplete = resolve));
+    db.close();
+  });
+
+test("a large copy is saved as a file before it can be used", async ({ page }) => {
+  await grow(page);
+  const popup = page.waitForEvent("popup");
+  await page.getByRole("button", { name: /Copy to/ }).click();
+  const receiver = await popup;
+  await useCopy(receiver).click({ timeout });
+  await expect(receiver.getByRole("status")).toContainText("Save a file of it first");
+  expect(await speed(receiver)).toBeNull();
+
+  await receiver.getByRole("button", { name: "Save a file of this copy" }).click();
+  const download = receiver.waitForEvent("download");
+  await receiver.getByRole("link", { name: "Download the file of this copy" }).click();
+  expect((await download).suggestedFilename()).toMatch(/-copy\.blipit$/);
+  await useCopy(receiver).click();
+  await expect(receiver.getByRole("status")).toContainText("saved and verified", { timeout });
+});
+
+test("the warning about a game here is not lost to another open tab", async ({ page, context }) => {
+  const there = await context.newPage();
+  await there.goto(to + "/recover/");
+  await there.getByRole("button", { name: "Prepare backup" }).click();
+  await expect(there.getByRole("link", { name: "Download backup" })).toBeVisible({ timeout });
+  await seedSaveFixture(there, "sample-save.json");
+  await there.goto(to + "/robots.txt");
+  // Stands for a game open in another tab.
+  await there.evaluate(
+    () =>
+      new Promise<void>((held) => {
+        void navigator.locks.request("blipit-legends-progress", () => {
+          held();
+          return new Promise(() => {});
+        });
+      }),
+  );
+
+  const popup = page.waitForEvent("popup");
+  await page.getByRole("button", { name: /Copy to/ }).click();
+  const receiver = await popup;
+  await expect(useCopy(receiver)).toBeVisible({ timeout });
+  await expect(receiver.getByText("couldn’t be checked")).toBeVisible();
+  await useCopy(receiver).click();
+  await expect(receiver.getByRole("status")).toContainText("Close the other Legends tabs");
+  await there.close();
+
+  await useCopy(receiver).click();
+  await expect(receiver.getByRole("status")).toContainText("already a game on this address");
+  await expect(receiver.getByText("Here now:")).toBeVisible();
+  await useCopy(receiver).click();
+  await expect(receiver.getByRole("status")).toContainText("saved and verified", { timeout });
+});

@@ -28,7 +28,7 @@ Keep the apex and www serving Legends. Keep staging.blipit.net working. Publishi
 
 On blipit.net and staging.blipit.net, Home offers a one-time copy when this browser has saved games or a season. You can keep playing or postpone the reminder for 30 days. Each address can inspect only its own storage. No automatic redirect or transfer happens. A confirmed handoff suppresses the reminder until this profile has new game or season writes.
 
-On the receiving site, check the season names, saved game and score, then choose **Use this copy**. The original always stays: neither address offers to delete it, and nothing here deletes a game that was in use. Ways to remove an original existed until 3.14.2 and are in the history (`src/recover/recheck.ts`).
+On the receiving site, check the season names, saved game and score, then choose **Use this copy**. The original always stays: neither address offers to delete it, and nothing here deletes a game that was in use. One exception is outside the page’s control: on a disk with nothing left, Chromium can erase the storage of both addresses. A copy over 4 MB is therefore saved as a file before it can be used. Ways to remove an original existed until 3.14.2 and are in the history (`src/recover/recheck.ts`).
 
 When there is already a game on the receiving address, the review shows it beside the copy, with when each was last played. Nothing is merged. What was there stays under **Earlier progress**.
 

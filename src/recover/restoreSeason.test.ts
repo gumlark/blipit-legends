@@ -151,7 +151,9 @@ it.each(["before it begins", "while the records are written", "while the setting
         },
       });
     }
-    await expect(restore(copy)).rejects.toThrow(/ran out of room.*Nothing has changed/);
+    await expect(restore(copy)).rejects.toThrow(
+      /ran out of room.*check that your games still open/,
+    );
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
     await expectUnchanged();

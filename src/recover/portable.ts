@@ -159,6 +159,8 @@ export async function prepareHandoff() {
 }
 export type Receipt = Awaited<ReturnType<typeof prepareHandoff>>["receipt"];
 export const backupFile = async () => encodeFile({ ...stamp, data: await readProgress() });
+/** A file of a copy that isn't in use yet, with the records as they came. */
+export const copyFile = ({ data }: { data: object }) => encodeFile({ ...stamp, data });
 export const review = async (file: string) => checkProgress(await decodeBackup(file, stamp.game));
 export const reviewFile = async (file: ArrayBuffer) => checkProgress(await decodeFile(file, stamp));
 
@@ -252,7 +254,15 @@ async function checkProgress({ data, created }: { data: unknown; created: string
       );
     }
   }
-  return { progress, created, fingerprint, summary: items.join(" · "), played: lastPlayed(rows) };
+  return {
+    progress,
+    data: data as object,
+    size: JSON.stringify(rows).length,
+    created,
+    fingerprint,
+    summary: items.join(" · "),
+    played: lastPlayed(rows),
+  };
 }
 
 /** Never import into the active database. Close and reopen the copy so verification
