@@ -24,7 +24,6 @@ export default defineConfig({
     poolOptions: { vmForks: { memoryLimit: "2GB" } },
     environment: "happy-dom",
     environmentOptions: { happyDOM: { settings: { disableIframePageLoading: true } } },
-    fileParallelism: false,
     globals: true,
     testTimeout: 60_000,
     sequence: { sequencer: LongestFirst },

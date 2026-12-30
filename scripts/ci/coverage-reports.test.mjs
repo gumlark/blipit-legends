@@ -5,13 +5,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
-import {
-  belowThreshold,
-  expectedCoverageReports,
-  parseBlob,
-  summarize,
-  thresholdsFrom,
-} from "../merge-broadcast-coverage.mjs";
+import { belowThreshold, parseBlob, summarize, thresholdsFrom } from "../coverage-reports.mjs";
 import { assertReportSet } from "../ci/validate-report-set.mjs";
 import {
   expectedPlaywrightReports,
@@ -47,7 +41,10 @@ test("adds hit counts from two shards", () => {
   assert.equal(summary.statements.pct, 100);
   assert.deepEqual(belowThreshold(summary, { statements: 100 }), []);
   assert.deepEqual(
-    belowThreshold({ ...summary, statements: { ...summary.statements, pct: 50 } }, { statements: 85 }),
+    belowThreshold(
+      { ...summary, statements: { ...summary.statements, pct: 50 } },
+      { statements: 85 },
+    ),
     ["Coverage for statements (50%) does not meet global threshold (85%)"],
   );
 });
@@ -61,35 +58,8 @@ test("reads a flatted blob report", () => {
   assert.equal(coverage["a.ts"].statementMap[0].start.line, 1);
 });
 
-test("requires every expected broadcast shard report and rejects extras", () => {
-  assert.equal(expectedCoverageReports.length, 13);
-  assertReportSet(expectedCoverageReports, expectedCoverageReports, "broadcast coverage reports");
-  assert.throws(
-    () => assertReportSet(expectedCoverageReports.slice(1), expectedCoverageReports, "coverage"),
-    /missing: coverage-0\.json/,
-  );
-  assert.throws(
-    () =>
-      assertReportSet(
-        [...expectedCoverageReports, "unexpected.json"],
-        expectedCoverageReports,
-        "coverage",
-      ),
-    /unexpected: unexpected\.json/,
-  );
-  assert.throws(
-    () =>
-      assertReportSet(
-        [...expectedCoverageReports, expectedCoverageReports[0]],
-        expectedCoverageReports,
-        "coverage",
-      ),
-    /duplicate report names/,
-  );
-});
-
 test("requires every Playwright shard report and rejects missing or extra blobs", () => {
-  assert.equal(expectedPlaywrightReports.length, 9);
+  assert.equal(expectedPlaywrightReports.length, 10);
   assertReportSet(expectedPlaywrightReports, expectedPlaywrightReports, "Playwright blob reports");
   assert.throws(
     () =>

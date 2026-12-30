@@ -145,12 +145,16 @@ test.describe("Team colors", () => {
     await expect(reset).toBeFocused();
   });
 
-  test("shows the uniform beside the swatches on a sideways phone", async ({ page }) => {
-    await page.setViewportSize({ width: 852, height: 393 });
-    await resetAppState(page);
-    await openNewTeam(page);
-    await page.getByTestId("team-step-look").click();
-    await page.getByTestId("custom-team-colors-reset").scrollIntoViewIfNeeded();
-    await expect(page.getByTestId("team-stage")).toBeInViewport({ ratio: 1 });
-  });
+  test(
+    "shows the uniform beside the swatches on a sideways phone",
+    { tag: "@once-per-engine" },
+    async ({ page }) => {
+      await page.setViewportSize({ width: 852, height: 393 });
+      await resetAppState(page);
+      await openNewTeam(page);
+      await page.getByTestId("team-step-look").click();
+      await page.getByTestId("custom-team-colors-reset").scrollIntoViewIfNeeded();
+      await expect(page.getByTestId("team-stage")).toBeInViewport({ ratio: 1 });
+    },
+  );
 });

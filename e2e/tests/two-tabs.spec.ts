@@ -52,7 +52,7 @@ const openInNewTab = async (context: BrowserContext, address: string): Promise<P
 };
 
 /** The newest tab gets the game, and the one that had it stops. */
-test.describe("A game in two tabs", () => {
+test.describe("A game in two tabs", { tag: "@once-per-engine" }, () => {
   test("goes on in the new tab, and can be brought back", async ({ page, context }) => {
     await startGameViaPlayBall(page, { pacing: "fast" });
     await expect.poll(() => pitchStored(page), { timeout: 30_000 }).toBeGreaterThan(2);

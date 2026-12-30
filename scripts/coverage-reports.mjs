@@ -1,30 +1,18 @@
 /**
- * Merges the broadcast shards' Vitest blob reports and checks coverage thresholds.
- *
- *   node scripts/merge-broadcast-coverage.mjs .vitest-reports
+ * Reads Vitest blob reports, adds up their coverage and holds it to limits, for
+ * merge-engine-coverage.mjs.
  *
  * Each report already holds Istanbul counts for every file. They are merged with
  * istanbul-lib-coverage 3.2.2, the same library Vitest 3.2.4 uses, copied under
- * scripts/vendor so this job does not install the workspace. Thresholds are read
- * from the broadcast Vitest config, which is the check `vitest --merge-reports` made.
+ * scripts/vendor so that the job does not install the workspace.
  */
 import { createRequire } from "node:module";
-import { readdirSync, readFileSync } from "node:fs";
-import path from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
-
-import { assertReportSet } from "./ci/validate-report-set.mjs";
+import { readFileSync } from "node:fs";
 
 const require = createRequire(import.meta.url);
 const { createCoverageMap } = require("./vendor/istanbul-lib-coverage");
 
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const CONFIG = path.join(ROOT, "packages/broadcast/vitest.config.ts");
 const KINDS = ["lines", "statements", "functions", "branches"];
-export const expectedCoverageReports = Array.from(
-  { length: 13 },
-  (_, index) => `coverage-${index}.json`,
-);
 
 // Vitest writes blob reports with flatted (ISC, (c) 2020-present Andrea Giammarchi).
 const { parse: parseJson } = JSON;
@@ -64,8 +52,7 @@ export const thresholdsFrom = (source) => {
   const found = source.match(
     /thresholds:\s*\{\s*lines:\s*(\d+),\s*functions:\s*(\d+),\s*branches:\s*(\d+),\s*statements:\s*(\d+),?\s*\}/,
   );
-  if (!found)
-    throw new Error("Could not read coverage thresholds from the broadcast Vitest config.");
+  if (!found) throw new Error("Could not read coverage thresholds from the Vitest config.");
   const [, lines, functions, branches, statements] = found;
   return {
     lines: Number(lines),
@@ -108,23 +95,3 @@ export const coverageFrom = (file) => {
     throw new Error(`${file} is not a Vitest blob report.`);
   return report[4];
 };
-
-const main = (directory) => {
-  const reports = readdirSync(directory).filter((name) => name.endsWith(".json"));
-  assertReportSet(reports, expectedCoverageReports, "broadcast coverage reports");
-  const files = reports.map((name) => path.join(directory, name));
-  const summary = summarize(files.map(coverageFrom));
-  const thresholds = thresholdsFrom(readFileSync(CONFIG, "utf8"));
-  for (const name of KINDS) {
-    const counts = summary[name];
-    console.log(
-      `${name} ${counts.pct}% (${counts.covered}/${counts.total}), threshold ${thresholds[name]}%`,
-    );
-  }
-  const failures = belowThreshold(summary, thresholds);
-  for (const failure of failures) console.error(`ERROR: ${failure}`);
-  if (failures.length > 0) process.exitCode = 1;
-};
-
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href)
-  main(path.resolve(process.argv[2] ?? ""));

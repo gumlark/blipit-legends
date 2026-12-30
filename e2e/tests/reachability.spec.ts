@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 
 import { canReach } from "../utils/helpers";
 
-test.describe("Reachability helper", () => {
+test.describe("Reachability helper", { tag: "@once-per-engine" }, () => {
   test("scrolls the document when its root has visible overflow", async ({ page }) => {
     await page.setViewportSize({ width: 800, height: 600 });
     await page.setContent(`
