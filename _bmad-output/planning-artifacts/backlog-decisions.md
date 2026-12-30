@@ -164,6 +164,15 @@ Why the stories in [epics.md](epics.md) are the way they are: what the owner ask
 - **Why the park is hard coded (18.45, 13.58):** The owner's question. **Decided:** A park describes itself, and one wrong number turns the whole description down. The picture comes later as a story of its own, because stands, crowd and cameras all hang on it.
 - **Caps, helmets and masks (18.63):** The owner on 2026-12-30: they move by real physics and never by a drawn pop. The drafts wait until the owner has seen them.
 
+### Solid players with weight (18.47, 18.66, 18.71)
+
+- **Asked:** The owner on 2026-12-30: "The bodies need to be rigid inside with soft outside", and "their weight and frame should effect their running etc and it should show through their frame". **Decided:** One body with a firm inside and a soft outside, the same in the world and in the picture.
+- **Players may touch:** **Replaces** the rule that nobody ever runs into anybody. It happens as rarely as in the majors, and an umpire rules on it.
+- **Running by weight is a story of its own (18.71):** **Settled by us:** It changes the engine and the balance of games, while 18.47 is about who can't go through whom. Together they would be too much for one step.
+- **The speed rating stays (18.71):** **Settled by us:** Weight changes how a player gets to his speed and stops, not how fast he is. **Turned down:** Weight that lowers the rating, because it would change every team that exists.
+- **What the soft outside may change:** **Settled by us:** A touch counts in the game (18.47). The wobble of a body that runs doesn't (18.66), so that a slow device can leave it out.
+- **Open:** How often players touch in the majors, and how much weight costs at the same top speed. Both are looked up first.
+
 ### Batters who swing with their own strength (18.68, 18.48, 27.21, 27.22)
 
 - **Asked:** The owner on 2026-12-30: do the batters use real muscle power yet? The answer was no, only the hit is real. **Decided:** "Whenever it makes sense to do it", so right after solid players (18.47).

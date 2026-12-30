@@ -1657,9 +1657,12 @@ Step 7 of the [one-world plan](one-physics-world/architecture.md#steps), one kin
 
 The owner's wish of 2026-12-29. Rapier's character controller moves one body at a time, stops it at things and lets it slide along them. It moves no arms or legs.
 
+- **Firm inside, soft outside:** The owner on 2026-12-30: "The bodies need to be rigid inside with soft outside", and weight and frame should change how a player runs, and be seen. Bones and muscle are the firm inside, made from his own height, weight and build. It decides where he stands and what he can't go through. A layer over it gives in at a touch, by a size that is measured or named, and springs back. The drawn body is the same one: what is wide in the picture is wide in the world. How that layer moves by itself is 18.66, how weight changes his running is 18.71.
+- **Players do touch, as in the majors:** Today they never run into each other. Two fielders after one ball, a runner and a fielder on the base path, and a play at the plate can end in a bump, as rarely as in real games. Weight and speed decide who gives how much. Nobody is badly hurt.
+- **An umpire rules on it:** Obstruction by a fielder without the ball, interference by a runner, and the rule for collisions at the plate. Gil (umpire) checks each. A call shows on screen, is heard, and is told in Classic too.
 - **First a trial:** Everybody on the field in a skipped game, and what that costs. Whether it can replace today's rule that keeps players from going through each other. Two people who run at each other still overlapped in a first test, unless the world was stepped between the two moves.
 - **To work out with it:** Who gives way, a collision on purpose, a slide into a base and a climb at the wall. Those stay decisions of the game.
-- **Done when:** The trial's numbers are written down and the owner has said yes or no. If yes, nobody goes through a person, a wall, a rail or a mat in whole games, and the time of a skipped game stays within the limit of 18.36.
+- **Done when:** The trial's numbers are written down, and how often players touch in the majors, from a source that is named or within a stated range. The owner has seen a clip with a light and a heavy player and said yes or no. If yes, contact and its calls come about as often as that, nobody goes through a person, a wall, a rail or a mat in whole games, and the time of a skipped game stays within the limit of 18.36.
 - **Depends on:** 18.46. **Owner:** Switch to the new engine, with Make 3D players move naturally
 
 ### Story 18.48: Research: jointed players that follow our movements
@@ -1870,12 +1873,13 @@ The owner on 2026-12-29: also how glasses are worn when they aren't on the face,
 
 The owner on 2026-12-29: whatever isn't bone and muscle, such as fat, should move as much as it does on real people when they run, swing or pitch. Today a body is one firm shape.
 
+- **One body with 18.47:** There he gets a firm inside and an outside that gives in when something touches it. Here that same outside also moves by itself when he runs, swings or stops. There is no second body for the picture.
 - **What moves:** Belly, cheeks, chest, thighs and upper arms lag behind a little and settle. A lean player shows next to nothing, muscle a little, a heavy one more. How much follows from his weight and build and from how hard he really speeds up or stops.
 - **Always subtle:** It looks like a real athlete, never like a joke about anybody's body.
 - **How:** A few soft masses on springs for each player in the shared world, with the jersey lying on them. If that costs too much, only the nearest players have it, and a slow device leaves it out.
-- **Done when:** Running, swinging, pitching, sliding and being hit show it on a lean, a middle and a heavy player, next to video of real players. It never changes a play: the game comes out the same with it, without it, watched and skipped. No jersey, belt or arm goes through the body. It holds its frame rate on a phone.
+- **Done when:** Running, swinging, pitching, sliding and being hit show it on a lean, a middle and a heavy player, next to video of real players. This movement never changes a play: the game comes out the same with it, without it, watched and skipped. What the layer does at a touch belongs to 18.47, and is the same in all of them. No jersey, belt or arm goes through the body. It holds its frame rate on a phone.
 - **The owner sees it first:** The lean and the heavy player side by side, at normal speed and slowed down.
-- **Depends on:** 18.52, 21.29. **Owner:** Make 3D players move naturally, with Let players customize faces and beards
+- **Depends on:** 18.47, 18.52, 21.29. **Owner:** Make 3D players move naturally, with Let players customize faces and beards
 
 ### Story 18.67: Throws, pickoffs and dropped balls fly in Rapier
 
@@ -1928,6 +1932,19 @@ A hitter should get used to a pitcher, and the pitcher should answer. The owner 
 - **Before building:** The engine's owner agrees on how the card gets into a game and what a skipped game gives back, and the effect on speed is measured.
 - **Begins with 27.3:** There a hitter expects a pitch and a place from the last 10 to 15 he saw. The card is the longer memory of the same pitches, not a second system.
 - **Depends on:** 18.12, 18.57, 27.3. **Owner:** Switch to the new engine, with Improve leagues, stats and saves for what is kept over a season
+
+### Story 18.71: A player's weight and frame show in how he runs
+
+The owner on 2026-12-30: a player's weight and frame should affect his running, and it should show on his body.
+
+- **What is there today:** The engine already works out from height, weight and build how hard a fielder can push off and brake, and how a slide stops at the bag. Runners all speed up and stop alike, and the top speed comes from the rating alone.
+- **What changes:** One rule for everybody who runs, fielders and runners alike. How fast he gets going, how long he needs to stop, how wide he goes around a base, how he starts back, how hard he slides, and how he takes a bump. A heavy player needs longer for each and is harder to move. A light one is quick to turn and gets knocked aside.
+- **His speed rating stays in charge:** It says how fast he gets, so a heavy player with a high rating is still fast. Weight changes the way there. Nobody is punished twice, and teams that exist keep their ratings. Runners, fielders and skipped games use the same rule.
+- **How it looks:** Stride, lean, arms and steps to a stop follow from the same numbers, so what you see is why he was out. It looks like a real athlete, never like a joke about anybody's body.
+- **Real numbers first:** The numbers of today's rule are checked against times to first base and to top speed by weight and height, from public tracking data. Where nothing is found, a stated range.
+- **Done when:** A light, a middle and a heavy player with the same rating run from home to first, from first to third and after a fly, and the owner sees them side by side. Steals, infield hits, extra bases and double plays stay in balance over 10,000 games. The game is the same watched and skipped, and a league in progress goes on.
+- **Order:** Right behind 18.47, whose bodies it uses. The movement of soft parts (18.66) comes later and rests on it.
+- **Depends on:** 18.47. **Owner:** Switch to the new engine, with Make 3D players move naturally
 
 ## Epic 19: Teams, saves, leagues and stats
 

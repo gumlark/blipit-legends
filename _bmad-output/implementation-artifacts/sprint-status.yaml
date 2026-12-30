@@ -12,7 +12,7 @@
 #   Its own pull request may then show as closed, so check the files on master.
 # Draft or ready changes often; GitHub has the latest state of each pull request.
 generated: "2026-05-11T18:47:41.946Z"
-last_updated: "2026-12-30T15:51:00.000Z"
+last_updated: "2026-12-30T16:03:00.000Z"
 project: blipit-legends
 project_key: BL
 tracking_system: github
@@ -1110,7 +1110,7 @@ development_status:
   18-47-players-umpires-and-coaches-as-rapier-characters:
     status: backlog
     priority: P2
-    description: "Story 18.47: The owner's wish of 2026-12-29. A trial first, after 18.46. Batters who swing with their own strength (18.68) come right after it"
+    description: "Story 18.47: The owner's wish of 2026-12-29 and 30. Firm inside, soft outside, and players who can bump into each other, ruled on by an umpire. A trial first, after 18.46. Then 18.71 and 18.68"
 
   18-48-research-jointed-players-that-follow-our-movements:
     status: backlog
@@ -1205,7 +1205,7 @@ development_status:
   18-66-soft-parts-of-the-body-move-with-it:
     status: backlog
     priority: P3
-    description: "Story 18.66: The owner's wish of 2026-12-29. After the shared world (18.52) and faces that follow the weight (21.29)"
+    description: "Story 18.66: The owner's wish of 2026-12-29. The soft outside of 18.47 that moves by itself. After 18.47, the shared world (18.52) and faces that follow the weight (21.29)"
 
   18-67-throws-pickoffs-and-dropped-balls-fly-in-rapier:
     status: review
@@ -1226,6 +1226,11 @@ development_status:
     status: backlog
     priority: P3
     description: "Story 18.70: The owner's yes of 2026-12-30, for later, after the first release of next. Learning from pitches really seen, on both sides"
+
+  18-71-a-players-weight-and-frame-show-in-how-he-runs:
+    status: backlog
+    priority: P2
+    description: "Story 18.71: The owner's wish of 2026-12-30. Right behind solid players (18.47)"
 
   epic-18-retrospective:
     status: optional

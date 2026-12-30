@@ -52,7 +52,7 @@ Also new: players choose a face, beard, hair, eyes, nose and mouth for their own
 6. A park that keeps divots, wet ground and moved bases for the whole game (18.53), after step 3.
 7. Everything in one stadium world, hair and flags included, after a trial (18.52), and then one weather that acts on all of it (18.54).
 8. Pitches that get their speed and spin from the hand (18.57), with the whole body throwing for real, by the plan of [#755](https://github.com/gumlark/blipit-legends/pull/755). Then pitching forms that differ more and make the pitch (18.59), the same hand for throws, the bat and the glove (18.58), and fielders who throw for real with that body and hand (18.62).
-9. Players as Rapier characters (18.47), right after them batters who swing with their own strength (18.68), then flags and cloth (13.52), and soft parts of the body that move with it (18.66).
+9. Players as Rapier characters, firm inside and soft outside (18.47), right after them running that shows a player's weight (18.71) and batters who swing with their own strength (18.68), then flags and cloth (13.52), and soft parts of the body that move with it (18.66).
 
 After step 2, next to the others: watched and managed games in the worker (18.50). It never works out a play before the manager has decided.
 
