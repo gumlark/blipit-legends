@@ -363,8 +363,15 @@ export const flyBall = (
       at = body.translation();
       velocity = body.linvel();
       turn = body.angvel();
-      const down = above(at) < radius + 0.004 + 9.81 / (hz * hz);
       const climb = climbOf(place, at, velocity);
+      // Rapier can leave a rolling ball a little way in the ground, where nothing brakes it.
+      if (above(at) < radius - 0.001 && Math.abs(velocity.y - climb) < STILL) {
+        at = { x: at.x, y: radius + heightOf(place, at.x, at.z), z: at.z };
+        velocity = { x: velocity.x, y: climb, z: velocity.z };
+        body.setTranslation(at, true);
+        body.setLinvel(velocity, true);
+      }
+      const down = above(at) < radius + 0.004 + 9.81 / (hz * hz);
       let rises = velocity.y - climb;
       let touch: Moment["touch"] = null;
       // The ground can level out far below a ball in the air. That is no blow.

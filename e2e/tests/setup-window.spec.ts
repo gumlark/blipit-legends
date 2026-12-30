@@ -1,6 +1,7 @@
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 
 import { importTeamsFixture, preferClassic, pressPlayBall, resetAppState } from "../utils/helpers";
+import { pageTest as test } from "../utils/helpers.pages";
 
 // Not tagged @league: those run in Chrome only, and it was Safari that shrank this window.
 test("the season setup shows its choices, and doesn't shrink to a strip", async ({ page }) => {

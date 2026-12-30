@@ -11,6 +11,7 @@ import {
   resetAppState,
   startGameViaPlayBall,
 } from "../utils/helpers";
+import { pageTest } from "../utils/helpers.pages";
 
 /** New users with small phones saw a game without its field: the controls had taken all the room. */
 test.describe("Radio with field on a small phone", { tag: "@desktop-only" }, () => {
@@ -193,7 +194,7 @@ test.describe("Radio with field on a small phone", { tag: "@desktop-only" }, () 
     await tuning.click();
   });
 
-  test("Play Ball fits the screen and stays clear of the header", async ({ page }) => {
+  pageTest("Play Ball fits the screen and stays clear of the header", async ({ page }) => {
     await resetAppState(page);
     await page.goto("/exhibition/new");
     const play = page.getByTestId("play-ball-button");

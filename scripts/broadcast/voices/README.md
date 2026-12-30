@@ -45,4 +45,4 @@ Without isolation, computers reporting 8 GB or more run two copies of the model 
 
 ## Pronunciation
 
-`voice/phonemes.ts` converts eSpeak's symbols to the alphabet Kokoro was trained on, and pins the generated roster names eSpeak gets wrong. Every generated city, nickname, first name and surname was checked by reading its phonemes.
+`voice/phonemes.ts` converts eSpeak's symbols to the alphabet Kokoro was trained on, and pins the generated roster names eSpeak gets wrong. Every generated city, nickname and first name, and the surnames in `RECORDED_LAST_NAMES`, were checked by reading their phonemes. The ones in `NEWER_LAST_NAMES` have not been checked.
