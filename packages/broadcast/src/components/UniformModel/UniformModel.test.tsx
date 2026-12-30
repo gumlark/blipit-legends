@@ -129,6 +129,35 @@ describe("UniformModel", () => {
     expect(create).toHaveBeenCalledTimes(1);
   });
 
+  it("hides a player as soon as somebody else is asked for", async () => {
+    const { rerender } = render(
+      <UniformModel label={label} {...team} players={[smith]}>
+        Drawing
+      </UniformModel>,
+    );
+    const model = screen.getByTestId("uniform-model");
+    await waitFor(() => expect(model).toHaveAttribute("data-ready", "true"));
+    let arrive = () => {};
+    scene.dress.mockReturnValueOnce(new Promise<void>((resolve) => (arrive = resolve)));
+    const jones = { ...smith, id: "b", lastName: "Jones" };
+    rerender(
+      <UniformModel label={label} {...team} players={[jones]}>
+        Drawing
+      </UniformModel>,
+    );
+    expect(model).toHaveAttribute("data-ready", "false");
+    expect(screen.getByText("Drawing")).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: label })).toHaveStyle({ opacity: 0 });
+    // Without the wait that typing gets.
+    await waitFor(() => expect(scene.dress).toHaveBeenCalledTimes(2), { timeout: 150 });
+    arrive();
+    await waitFor(() => expect(model).toHaveAttribute("data-ready", "true"));
+    expect(screen.queryByText("Drawing")).toBeNull();
+    // His own changes leave him there.
+    rerender(<UniformModel label={label} {...team} players={[{ ...jones, number: "8" }]} />);
+    expect(model).toHaveAttribute("data-ready", "true");
+  });
+
   it("frees the graphics card when it closes", async () => {
     const { unmount } = render(<UniformModel label={label} {...team} />);
     await waitFor(() => expect(scene.dress).toHaveBeenCalled());

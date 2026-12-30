@@ -664,6 +664,23 @@ test.describe("Moving players by hand", () => {
     await expect(bench.getByTestId(names)).toHaveCount(4);
   });
 
+  test("a quick drag moves a hitter on a slow device too", async ({ page, browserName }) => {
+    test.skip(browserName !== "chromium", "Only Chrome can be slowed down.");
+    await openWholeNewTeam(page);
+    const lineup = await openRoster(page);
+    const names = lineup.getByTestId("custom-team-open-player");
+    const handles = lineup.getByRole("button", { name: /^Move / });
+    const moved = (await names.nth(1).getAttribute("id"))!;
+    const [from, to] = [await handles.nth(1).boundingBox(), await handles.nth(2).boundingBox()];
+    const slow = await page.context().newCDPSession(page);
+    await slow.send("Emulation.setCPUThrottlingRate", { rate: 6 });
+    await page.mouse.move(from!.x + 10, from!.y + 10);
+    await page.mouse.down();
+    await page.mouse.move(to!.x + 10, to!.y + 10);
+    await page.mouse.up();
+    await expect(names.nth(2)).toHaveAttribute("id", moved);
+  });
+
   test("the keyboard moves a hitter down the batting order", async ({ page }) => {
     await openWholeNewTeam(page);
     const lineup = await openRoster(page);

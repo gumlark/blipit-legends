@@ -1,6 +1,6 @@
 import * as React from "react";
 
-import type { CollisionDetection, DragEndEvent } from "@dnd-kit/core";
+import type { CollisionDetection, DragEndEvent, PointerSensorProps } from "@dnd-kit/core";
 import { closestCenter, KeyboardSensor, PointerSensor, useSensor, useSensors } from "@dnd-kit/core";
 import { arrayMove, sortableKeyboardCoordinates } from "@dnd-kit/sortable";
 
@@ -23,6 +23,19 @@ export const closestPlayer: CollisionDetection = (args) => {
   });
 };
 
+const afterTwoFrames = (then: () => void) =>
+  requestAnimationFrame(() => requestAnimationFrame(then));
+
+/**
+ * Waits for the list to catch up before the player is let go. On a busy device the button can be
+ * up again before the last move was drawn, and the player would stay where they were.
+ */
+export class PatientPointerSensor extends PointerSensor {
+  constructor(props: PointerSensorProps) {
+    super({ ...props, onEnd: () => afterTwoFrames(props.onEnd) });
+  }
+}
+
 type Options = {
   lineup: EditorPlayer[];
   bench: EditorPlayer[];
@@ -39,7 +52,7 @@ type Return = {
 /** Returns configured DnD sensors and drag-end handlers for the team editor. */
 export function useEditorDragHandlers({ lineup, bench, pitchers, dispatch }: Options): Return {
   const sensors = useSensors(
-    useSensor(PointerSensor),
+    useSensor(PatientPointerSensor),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
   );
 

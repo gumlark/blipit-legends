@@ -126,6 +126,10 @@ const Players: React.FunctionComponent<PlayersProps> = ({
   // As text, because the editor makes a new object with every key typed.
   const logoText = JSON.stringify(logo);
   const playersText = players && JSON.stringify(players);
+  const people = players?.map(({ id }) => id).join() ?? "";
+  const [shownPeople, setShownPeople] = React.useState(people);
+  // Their name is on the page already, so nobody else may stay in the picture for long.
+  const isSomebodyElse = ready && shownPeople !== people;
   // Only the first ones: whoever comes later is fetched then.
   const [firstPlayers] = React.useState(players);
 
@@ -170,14 +174,15 @@ const Players: React.FunctionComponent<PlayersProps> = ({
     };
   }, [firstPlayers, fail]);
 
-  const previousSite = React.useRef(site);
+  const previousView = React.useRef({ site, people });
 
   React.useEffect(() => {
     if (!scene) return;
     let isCurrent = true;
     // New uniforms take a moment to make, so wait until typing or dragging a color pauses.
-    const delay = previousSite.current === site ? DRESS_DELAY : 0;
-    previousSite.current = site;
+    const last = previousView.current;
+    const delay = last.site === site && last.people === people ? DRESS_DELAY : 0;
+    previousView.current = { site, people };
     const timer = setTimeout(async () => {
       const team = {
         colors: { primary, secondary },
@@ -190,7 +195,9 @@ const Players: React.FunctionComponent<PlayersProps> = ({
           team,
           playersText ? (JSON.parse(playersText) as UniformPlayer[]) : undefined,
         );
-        if (isCurrent) setStatus("ready");
+        if (!isCurrent) return;
+        setShownPeople(people);
+        setStatus("ready");
       } catch (error: unknown) {
         if (!isCurrent) return;
         appLog.warn("[broadcast] Uniform preview unavailable:", error);
@@ -201,7 +208,7 @@ const Players: React.FunctionComponent<PlayersProps> = ({
       isCurrent = false;
       clearTimeout(timer);
     };
-  }, [scene, primary, secondary, abbreviation, site, logoText, playersText, fail]);
+  }, [scene, primary, secondary, abbreviation, site, logoText, playersText, people, fail]);
 
   const latestAlbum = React.useRef(album);
   React.useLayoutEffect(() => {
@@ -254,14 +261,21 @@ const Players: React.FunctionComponent<PlayersProps> = ({
       role="group"
       aria-label="Uniform preview"
       data-testid="uniform-model"
-      data-ready={ready}
+      data-ready={ready && !isSomebodyElse}
       data-turn={look.turn}
       data-zoom={look.zoom}
       data-shot={framing}
     >
       <ModelPicture>
-        {!ready && <StandIn>{children}</StandIn>}
-        {status !== "failed" && <Surface {...look.surfaceProps} ref={bindSurface} $shown={ready} />}
+        {(!ready || isSomebodyElse) && <StandIn>{children}</StandIn>}
+        {status !== "failed" && (
+          <Surface
+            {...look.surfaceProps}
+            ref={bindSurface}
+            $shown={ready}
+            $outdated={isSomebodyElse}
+          />
+        )}
         {status === "loading" && <ModelNote>Loading 3D…</ModelNote>}
         {status === "failed" && (
           <ModelNote role="status">
