@@ -77,7 +77,7 @@ interface Moment extends BallNow {
   seconds: number;
   touch: { id: string; kind: string } | null;
 }
-/** `flyBall` of `@blipit/physics` with Rapier, the baseball and the park already filled in. */
+/** `flyBall` of the physics package with Rapier, the baseball and the park already filled in. */
 export type FlyPast = (
   thrown: BallNow,
   movers: readonly Headgear[],
