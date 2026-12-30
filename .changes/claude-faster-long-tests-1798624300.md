@@ -2,4 +2,4 @@
 level: patch
 ---
 
-Skipped games play faster: a throw that somebody catches isn't worked out any further than that.
+- A throw that somebody catches is worked out only until then, which saves some time when games are skipped.
