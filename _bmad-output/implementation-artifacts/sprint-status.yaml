@@ -2427,7 +2427,7 @@ development_status:
   27-36-a-batting-language-of-swipes:
     status: backlog
     priority: P2
-    description: "Story 27.36: The owner's idea of 2026-12-30, right after the batter's real swing (18.68) and swiping left and right (27.21). A first list of shapes waits for the owner's choice"
+    description: "Story 27.36: The owner's idea of 2026-12-30, right after the batter's real swing (18.68) and swiping left and right (27.21). The pitcher never waits, also with two phones. A design round comes first"
 
   epic-27-retrospective:
     status: optional

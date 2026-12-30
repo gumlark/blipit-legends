@@ -230,7 +230,8 @@ Why the stories in [epics.md](epics.md) are the way they are: what the owner ask
 
 - **Asked:** The owner on 2026-12-30, after hearing that a swipe to the side does nothing yet: properly catalog the swipes right after the batter's real swing. A flat line means a bunt, and other shapes, such as an L in each direction, mean other things.
 - **Changed with it:** 27.21 goes from P3 to P2, since this comes right after it.
-- **Proposed by us, waiting for the owner:** Shapes belong before the pitch, the flick during it stays the swing. A flat line and a flick to the side are the same movement, and a shape takes longer than the ball's flight. The seven shapes of the [first list](swipe-swing/batting-language.md) are ours too.
+- **The owner's rule:** The pitcher never waits for a drawing, above all with two people on two phones: one pitches, the other swings, at nearly the same moment. **Turned down with it:** our first proposal, in which the pitcher waits until the finger is up.
+- **First a design round:** The owner wants several ideas from a group of specialists before choosing. The list of shapes comes from there.
 
 ### Batters who swing with their own strength (18.68, 18.48, 27.21, 27.22)
 
