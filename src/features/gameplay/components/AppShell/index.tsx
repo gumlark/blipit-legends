@@ -16,6 +16,7 @@ import type { AppShellOutletContext, ExhibitionGameSetup, SaveRecord } from "@st
 
 import Navigation from "./Navigation";
 import { AppVolumeBar, Shell, UpdateArea } from "./styles";
+import { useHeaderHeight } from "./useHeaderHeight";
 
 export type { AppShellOutletContext, ExhibitionGameSetup, GameLocationState } from "@storage/types";
 
@@ -47,6 +48,8 @@ const lookForGameToResume = async (): Promise<boolean | null> => {
 };
 
 const AppShell: React.FunctionComponent = () => {
+  const shell = React.useRef<HTMLDivElement>(null);
+  useHeaderHeight(shell);
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -219,7 +222,7 @@ const AppShell: React.FunctionComponent = () => {
   );
 
   return (
-    <Shell>
+    <Shell ref={shell}>
       <Navigation
         actions={outletContext}
         openHelp={openHelp}

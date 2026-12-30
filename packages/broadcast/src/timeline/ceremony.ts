@@ -77,6 +77,7 @@ export const holdStage = (draft: ScriptDraft, event: PlayEvent, stage: Stage | n
       yaw: from?.yaw ?? member.yaw,
       idle: crouched ? "catcher_crouch" : "stand",
     });
+    if (was?.gear) actor.track.headgear = { lies: was.gear };
     if (crouched) actor.play("catcher_rise", 0.2, "stand");
     // Still inside, and never all on one spot: only whoever has the ball has to be somewhere.
     if (away && member.role !== "P") actor.hide(NEVER);

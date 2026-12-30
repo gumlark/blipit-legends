@@ -159,6 +159,23 @@ Why the stories in [epics.md](epics.md) are the way they are: what the owner ask
 - **Why the park is hard coded (18.45, 13.58):** The owner's question. **Decided:** A park describes itself, and one wrong number turns the whole description down. The picture comes later as a story of its own, because stands, crowd and cameras all hang on it.
 - **Caps, helmets and masks (18.63):** The owner on 2026-12-30: they move by real physics and never by a drawn pop. The drafts wait until the owner has seen them.
 
+### Batters who swing with their own strength (18.68, 18.48, 27.21, 27.22)
+
+- **Asked:** The owner on 2026-12-30: do the batters use real muscle power yet? The answer was no, only the hit is real. **Decided:** "Whenever it makes sense to do it", so right after solid players (18.47).
+- **Why a story of its own:** 18.37 is the bat meeting the ball, and it is built. 18.48 is a question about everybody on the field. Neither builds a swing. The pitcher's throw (18.57) has shown that it works and how to pay for it.
+- **Changed with it:** 18.47 goes from P3 to P2, because 18.68 waits for it. Aiming and swinging hard by swipe wait for 18.68, no longer for a yes in 18.48. If the trial ends with a no, the owner decides again, as before. 18.48 comes after it.
+
+### A few pitchers who throw 102 or 103 (18.69)
+
+- **Asked:** Whether a handful of pitchers should reach 102 or 103 mph like the real ones. **Decided:** The owner on 2026-12-30: "Sure." It comes later, after the first release of `next`.
+- **Why not right away:** The first release of `next` only takes fixes now. The hardest throws already come near what a real elbow carries, so the load has to be worked out first, and more strikeouts can move the balance of whole leagues.
+
+### The majors' mix of batted balls (18.12)
+
+- **Decided for `next` ([#833](https://github.com/gumlark/blipit-legends/pull/833)):** Hitters put a small misread right and stay fooled by a big one, and the computer's bat is a little slower in return. That is what brought line drives up without fewer misses.
+- **Turned down in review:** The slower bat for people too. The same 350 swings in batting practice gave 18 home runs instead of 56. A person aims alone and gets nothing for it, so a person's bat keeps its speed.
+- **A ball counts in play** when it is fair or caught in foul ground, as the majors count it.
+
 ### Sight, sun, glasses and soft parts (18.64 to 18.66, 21.28, 21.29, 13.56, 13.57)
 
 - **Asked, on the evening of 2026-12-29:** Use Rapier's rays for what they are meant for. Sunglasses, and glare for players. Different kinds of glasses, bandanas or the like. How glasses are worn when they aren't on the face, and that they have gravity and can go flying. Why the face doesn't change with the body's weight. That everything besides bone and muscle, such as fat, moves as much as in real life.
@@ -179,6 +196,10 @@ Why the stories in [epics.md](epics.md) are the way they are: what the owner ask
 - **Asked:** The team editor should use the same player picker as batting practice, as one shared component that could also serve elsewhere.
 - **Decided:** A follow-up to PR 677. The component knows nothing about baseball. The owner sees pictures first.
 - **Turned down:** A copy for each screen.
+
+### A coach who refills the practice basket (27.32)
+
+- **Decided:** A coach pours a bucket of balls, in place of the catcher who threw them in from beside the cage. The balls are real bodies in Rapier. **Turned down:** Balls that appear in the basket or follow a drawn path. **The owner on 2026-12-30,** about the first clip: two balls dropped out before the pour. So the lift gets smoother.
 
 ## Two managers, two phones (Epic 26)
 

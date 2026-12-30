@@ -75,6 +75,7 @@ import type {
   PlayScript,
   ReachConstraint,
 } from "./types";
+import { type Gear, holdPoint, SETTLES } from "./worn";
 
 /** Pure sampling of a play script: the same time always gives the same frame. */
 
@@ -906,6 +907,21 @@ const steppingAt = (track: ActorTrack, t: number): BodyPose => {
 
 /** Seconds before and after a greeting that a hand is led to the other one. */
 const AIMED = 0.26;
+/** What a hand takes off or puts on in these. */
+const HELD: Partial<Record<NonNullable<ReachConstraint["like"]>, Gear>> = {
+  mask_off: "mask",
+  mask_on: "mask",
+  helmet_on: "helmet",
+  cap_on: "cap",
+};
+/** Seconds in which an arm leaves what it was doing to put on a hat. */
+const COMES_UP = 0.4;
+/** Seconds in which the hand that brings it up comes to be led along the head. */
+const LED = 0.65;
+/** Radians that somebody dips his head into a hat, or a mask. */
+const DIPS = 0.2;
+/** Seconds after which a hand that has taken the mask goes its own way with it. */
+const PULLS = 0.1;
 
 /** A nearby bobble after a feet-first stop is one recovery. Start the
  * scoop as the cleat plants, retaining the skid's feet and the turn's steps. */
@@ -1599,13 +1615,39 @@ export const sampleActor = (track: ActorTrack, t: number): ActorFrame => {
     if (off >= ease) continue;
     const side = (reach.hand === "glove") === (throws === "R") ? "l" : "r";
     const model = { motion: reach.like, marker: "touch", after: t - reach.t } as const;
-    pose = borrowArm(pose, model, side, Math.min(1, smooth(1 - off / ease) * 1.4));
+    const held = HELD[reach.like];
+    // An arm that goes up over the head is all in it while it still hangs down: halfway into it,
+    // the shortest way up from there would lead behind his back.
+    const takes = reach.like === "mask_off";
+    const share =
+      held && !takes
+        ? smooth(clamp01((ease - off) / (t < reach.t ? COMES_UP : ease * 0.6)))
+        : Math.min(1, smooth(1 - off / ease) * 1.4);
+    pose = borrowArm(pose, model, side, share);
+    if (held) {
+      // The head goes along with a running body, and turns up to the ball.
+      // It is led all the way from above the head until it sits.
+      const before = takes ? 0 : reach.t - t;
+      if (!takes) {
+        const dip = DIPS * smooth(clamp01(1 - Math.abs(before - 0.2) / 0.5));
+        const [yaw, pitch, tilt] = pose.headRot;
+        pose = { ...pose, headRot: [yaw, pitch + dip, tilt] };
+      }
+      const aim =
+        before > 0
+          ? smooth(clamp01((SETTLES + LED - before) / LED))
+          : smooth(clamp01(1 - off / (takes === t < reach.t ? AIMED : PULLS)));
+      const grip = holdPoint(pose, { gear: held, throws, before });
+      if (aim > 0) pose = reachWithArm(pose, reach.hand, grip, { side, weight: aim, throws });
+      continue;
+    }
     if (!reach.target) continue;
     // The arm comes up by itself; only the last bit is aimed, and nothing drags it back after.
     const aim = smooth(clamp01(1 - off / Math.min(ease, AIMED)));
     const target = toLocal(root, scale, reach.target);
     pose = reachWithArm(pose, reach.hand, target, { side, weight: aim, throws });
   }
+  pose = wipesBrow(track, pose, t);
   if (track.standingPlant !== undefined) pose = stepOntoBag(track, root, pose, t);
   pose = onTopOfBags(track, root, pose, t);
   if (track.spills) pose = followSpill(track, root, scale, pose, t);
@@ -1614,6 +1656,18 @@ export const sampleActor = (track: ActorTrack, t: number): ActorFrame => {
   const holding = { hasBat: holdsBat(track, t), onBall, grip: gripAt(track, t) };
   return { root, scale, pose: closeHands(pose, track, t, onBall), ...holding };
 };
+
+/** The hand stays at the bill of a cap as it takes it off to wipe the forehead, and puts it on. */
+function wipesBrow({ headgear, equipment, throws }: ActorTrack, pose: BodyPose, t: number) {
+  const { taken, on, lies, thrown } = headgear ?? {};
+  if (taken === undefined || on === undefined || lies || thrown) return pose;
+  const before = Math.min(t - taken, on - t);
+  const aim = smooth(clamp01(before > 0 ? (SETTLES + AIMED - before) / AIMED : 1 + before / PULLS));
+  if (aim <= 0) return pose;
+  const grip = holdPoint(pose, { gear: equipment.head as Gear, throws, before });
+  const side = throws === "R" ? "r" : "l";
+  return reachWithArm(pose, "throwing", grip, { side, weight: aim, throws });
+}
 
 /** Follow the observed carom after a reaction delay, never the future pickup. */
 function followSpill(track: ActorTrack, root: Root, scale: number, pose: BodyPose, t: number) {

@@ -55,3 +55,27 @@ export const strandAt = (tile: Float32Array, u: number, v: number): number => {
   const j = Math.floor(v * STRANDS) & (STRANDS - 1);
   return tile[j * STRANDS + i];
 };
+/** The same between two pixels, for what somebody close by would see is made of squares. */
+export const softStrandAt = (tile: Float32Array, u: number, v: number): number => {
+  let hair = 0;
+  for (let k = 0; k < 4; k++)
+    hair += strandAt(tile, u + ((k & 1) - 0.5) / STRANDS, v + ((k >> 1) - 0.5) / STRANDS) / 4;
+  return hair;
+};
+
+const ranked = new Map<Lay, Float32Array>();
+/** The same tile with every height equally common, for drawing lots between its hairs. */
+export const lotsOf = (lay: Lay): Float32Array => {
+  const known = ranked.get(lay);
+  if (known) return known;
+  const tile = strandsOf(lay);
+  const below = new Uint32Array(257);
+  for (const height of tile) below[Math.floor(height * 255) + 1]++;
+  for (let k = 1; k < below.length; k++) below[k] += below[k - 1];
+  const lots = tile.map((height) => {
+    const k = Math.floor(height * 255);
+    return (below[k] + below[k + 1]) / (2 * tile.length);
+  });
+  ranked.set(lay, lots);
+  return lots;
+};

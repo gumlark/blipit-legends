@@ -16,14 +16,18 @@ export const expectedPlaywrightReports = [
   "report-league-1.zip",
 ];
 
-export const validatePlaywrightReports = (directory) => {
+/** The leagues don't run on the phones that pull requests leave out (`phones` of what-to-check.mjs). */
+export const validatePlaywrightReports = (directory, phones = "all") => {
   const reports = readdirSync(directory).filter((name) => name.endsWith(".zip"));
-  assertReportSet(reports, expectedPlaywrightReports, "Playwright blob reports");
+  const expected = expectedPlaywrightReports.filter(
+    (name) => phones !== "extra" || !name.startsWith("report-league-"),
+  );
+  assertReportSet(reports, expected, "Playwright blob reports");
 };
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   try {
-    validatePlaywrightReports(process.argv[2] ?? "");
+    validatePlaywrightReports(process.argv[2] ?? "", process.argv[3]);
   } catch (error) {
     console.error(`ERROR: ${error.message}`);
     process.exitCode = 1;
