@@ -7,7 +7,7 @@ import { RUN_CATCH } from "./clips/fieldAir";
 import { CARRYING, POURING, PULLING, PUSHING } from "./clips/groundsWork";
 import type { AuthoredClip, ClipContext, ContactKind, MotionExit } from "./clips/shared";
 import { finishFrame, type Frame, placeArm, reachGoal } from "./frame";
-import { type Footfall, gaitFrame, type Journey, planFootfalls, WALK } from "./gait";
+import { contactOf, type Footfall, gaitFrame, type Journey, planFootfalls, WALK } from "./gait";
 import { mirrorPose, mirrorVec } from "./pose";
 import { applyReach, ballPoint, leanInto, palmPoint, solePoint } from "./reach";
 import { RECORDED_STRIDES } from "./recorded/people";
@@ -428,6 +428,10 @@ export const planMotionSteps = (
   distanceAt: (t: number) => number,
   journey: Journey,
 ): Footfall[] => (isLocomotion(name) ? planFootfalls(GAITS[name], distanceAt, journey) : []);
+
+/** Metres the body goes on over each of these steps before the foot leaves the ground. */
+export const stepContacts = (name: MotionName, falls: readonly Footfall[]): number[] =>
+  isLocomotion(name) ? falls.map((_, n) => contactOf(GAITS[name], falls, n)) : [];
 
 /** The way ahead as someone who does everything the other way round sees it. */
 const mirrorWay = ({ way, turning }: MotionParams): Pick<MotionParams, "way" | "turning"> => ({

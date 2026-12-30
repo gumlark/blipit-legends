@@ -29,6 +29,7 @@ import {
   reachWithArm,
   sampleMotion,
   shiftArms,
+  stepContacts,
   throwByForce,
   throwThrough,
   turnRoundBall,
@@ -113,7 +114,7 @@ export const turnBy = (from: number, to: number, k: number): number => {
 };
 
 const travelTables = new WeakMap<ActorTrack, number[]>();
-const travelTable = (track: ActorTrack): number[] => {
+export const travelTable = (track: ActorTrack): number[] => {
   let table = travelTables.get(track);
   if (!table) {
     let total = 0;
@@ -341,6 +342,27 @@ const footfallsOf = (track: ActorTrack, seg: ActorSegment, scale: number): Footf
     plans.set(seg, falls);
   }
   return falls;
+};
+
+/** Everybody's steps of a whole play, journey by journey, in metres of his own size. */
+export const footfallsIn = (track: ActorTrack) => {
+  const seen = new Set<ActorSegment>();
+  return track.segments.flatMap((seg) => {
+    if (!LOCOMOTION.has(seg.motion)) return [];
+    const [first, last] = journeyOf(track, seg);
+    if (seen.has(first)) return [];
+    seen.add(first);
+    const falls = footfallsOf(track, first, track.physique.height);
+    // The even steps are the left foot's, and the right one's of who does it the other way round.
+    const [even, odd]: Side[] = first.params.side === "L" ? ["r", "l"] : ["l", "r"];
+    const contacts = stepContacts(first.motion, falls);
+    const steps = falls.map(({ at }, n) => ({
+      at,
+      contact: contacts[n],
+      side: n % 2 ? odd : even,
+    }));
+    return [{ from: first.t0, until: last.t1, falls: steps }];
+  });
 };
 
 const clamp01 = (k: number): number => Math.min(1, Math.max(0, k));

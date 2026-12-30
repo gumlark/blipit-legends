@@ -75,6 +75,8 @@ An `ActorSegment` may have a `rate`, the seconds of its movement in each second 
 
 Who sets off from standing or from a catch pushes off the foot that stands (`pushOff` in `timeline/sampling.ts`), also when the way is only two steps long; then he settles as the second one comes down. Without it a short dash is one long glide. `regressions/shortChase.test.ts` in `packages/broadcast` measures it.
 
+`footPushes(track)` in `timeline/footPushes.ts` lists every step of a player's walks and runs: which foot, when it lands and lifts, where it stands, how hard he stands on it, and the push of the cleats on the ground as a force with a direction. It is worked out from his weight and how his speed changes, so it points backward at a start, forward at a stop and outward in a turn. It is never more than the cleats can hold (`CLEAT_GRIP`, an estimate, less on dirt than on grass).
+
 `field_shuffle` is an infielder's low side steps. With `slide.upright` it is a walk backward out of standing, one foot always on the ground: at brisk speed the pitcher goes back to the rubber with it, with his eyes on the plate.
 
 `MotionParams.shape` goes from -1 (a chop, which finishes low) to 1 (an uppercut, which finishes high). `bat_swing` and `bat_recover` need the same value, so that the way back starts where the swing ended. The clips know five steps of it (`stepShape`), because half a chop would pull the arms across the chest.

@@ -11,6 +11,8 @@ interface Sample {
   twist: number;
 }
 export interface Movement {
+  /** With his glove and the ball. */
+  massKg?: number;
   heightCm: number;
   stepSeconds: number;
   run: readonly Sample[];
