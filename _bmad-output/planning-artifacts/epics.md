@@ -1782,6 +1782,7 @@ Later that evening the owner widened it: the pitcher should push for real, with 
   - The games, in draft [#867](https://github.com/gumlark/blipit-legends/pull/867).
   - All 28 throws learned again within what real joints can do, with spin close to the majors', in draft [#869](https://github.com/gumlark/blipit-legends/pull/869). The first ones bent the wrist up to five times as far as a real one goes.
   - Pitches of one arm slot should leave the hand close together. From the side and from below they are up to half a meter apart in height, so a hitter could tell them apart.
+- **Left out on purpose, for later:** The ring finger is placed beside the ball and doesn't press on it, and the elbow is bent more at release than a real one. Both are 18.73.
 - **The hand in the glove:** Before a throw the pitcher's bare hand goes into the glove through its opening and stays out of the leather, in [#846](https://github.com/gumlark/blipit-legends/pull/846), on `next` with batch 5 ([#834](https://github.com/gumlark/blipit-legends/pull/834)). The owner saw it go through on 2026-12-30.
 - **Depends on:** 18.41. **Owner:** Plan live pitching and swinging, with Switch to the new engine for its place in the engine
 
@@ -1913,8 +1914,10 @@ The owner asked on 2026-12-30 whether batters use real muscle power yet, and sai
 - **The same way as the pitcher's throw (18.57):** The batter's body has masses and joints with torques. Legs, hips and shoulders bring the bat up to speed, and both hands hold it with real force. The recorded swing is only what the body aims for. How fast the bat is and where it goes at the ball follows from that, and no luck is added.
 - **Strength and balance count:** A strong hitter gets more bat speed. Somebody who is fooled and off balance, late or protecting the plate gets less. Ratings decide how strong and how exact a hitter is.
 - **What it costs:** Working out one of the pitcher's throws takes half a second, too long for a skipped game. As with the pitches, swings are worked out ahead and shipped as numbers, for watched and skipped games alike. A trial shows whether that is enough when every pitch comes somewhere else and a swing can be checked halfway.
+- **Also in the trial:** How firmly a batter grips the bat, and swings that finish with one hand.
 - **First a trial:** One right-handed and one left-handed batter, at pitches high, low, inside and outside, next to today's swing. The owner sees it before it goes into games.
 - **Done when:** In games and in batting practice, bat speed, the path of the bat and the hit come from the body's forces, for lefties and righties, light and heavy players, full, checked and defensive swings. Hands and bat never part. Average bat speed, its spread between hitters and the speed of the ball off the bat stay close to real ones, and so do hits, home runs and strikeouts. A game with the same seed is the same watched and skipped.
+- **State:** The trial began on 2026-12-30.
 - **Not in here:** Everybody else on the field as a jointed body. That stays a question (18.48).
 - **Batting yourself in games doesn't wait for it:** 27.1 to 27.7 work with today's swing. When this comes after them, their measurements are repeated.
 - **Swipes wait for it:** Aiming (27.21) and swinging hard (27.22) push on this body.
@@ -1975,6 +1978,21 @@ From playtest notes that the owner passed on, on 2026-12-30. The manager can cal
 - **Uses what is there:** `buntBlock` in `packages/engine/src/steps/bunt.ts` holds the limits of today, and `docs/bunting.md` the reasons for them. The scorer calls a bunt with nobody on an out or a hit already.
 - **When:** After the first release of `next`. It needs a new engine version.
 - **Depends on:** 18.41. **Owner:** Switch to the new engine, with Improve screens for new users for the panel
+
+### Story 18.73: The ring finger holds the ball, and a straighter elbow
+
+The owner on 2026-12-30, about a shortcut in the pitchers' real throws: "Can we log that shortcut in the backlog to fix?"
+
+- **The shortcut:** In the throws worked out from forces (18.57), only the thumb, the index and the middle finger push on the ball. The ring finger and the little finger are placed beside it and never press on it. On a real hand the ring finger rests against the ball and steadies it a little.
+- **What changes:** The ring finger touches the ball and presses on it with a real force, as the other three do. Where it lies and how hard it presses is learned, not set. The little finger stays off the ball in the grips where a real one does.
+- **A deeper hold:** Real hands hold the ball deeper, with the thumb tucked farther under it. A board of real grips beside the game's hand showed it. That changes the throw too, so it is learned in the same round.
+- **The elbow with it:** At release the arm is bent about 40 degrees at the elbow, and a real one about 25. Speed and spin shift a little with each of these, so all go into one round and all 28 throws are learned again only once, with their other grips.
+- **Real numbers first:** The bend at release and what the ring finger does in each grip are checked against published measurements and photos of real grips, with the sources noted.
+- **Done when:** In all 28 throws the ring finger touches the ball until release wherever the real grip has it there, with a force that the same body can give. The elbow is within the measured range at release. Every joint stays within what a real one can do, and the load on the elbow stays below that of the strongest pitchers measured. Speed, spin and break of each pitch stay as close to the majors as before, and over full games so do strikeouts, walks and runs. The drawn hand is the one that threw. The owner sees fastball, curveball and slider up close, bones beside the player.
+- **Games under way:** They play on. New throws need a new version of the engine, as with every change to the ball.
+- **Not here:** How those two fingers look is being fixed now with 18.57: they were tipped and turned in a way no hand can do.
+- **When:** A later round, after the first release of `next`.
+- **Depends on:** 18.57. **Owner:** Plan live pitching and swinging for the throws, Switch to the new engine for the full games
 
 ## Epic 19: Teams, saves, leagues and stats
 
@@ -3696,8 +3714,13 @@ Asked for by the owner on 2026-12-29, for later.
 
 Agreed with the owner on 2026-12-29, as a follow-up to PR 677.
 
-- **Done when:** Editing a team's players uses the same picker as batting practice: the player in 3D, arrows to the one before and the next, and the name as a menu. On a computer the player is on the left and the roster on the right. Changes that aren't saved stay when you switch players. The component knows nothing about baseball, so that other games can use it, and there is one copy of it. The owner sees pictures before it is built.
-- **Depends on:** 27.14 in master (PR 677). **Owner:** Improve screens for new users, with Let players customize faces and beards for the Hair and Face tabs
+- **When:** Right after the first release of `next`, said by the owner on 2026-12-30.
+- **One layout for both pages:** Practice's framed 3D picture, with the buttons to turn and zoom down its two sides, big arrows left and right of the name, and one orange button at the bottom: Start batting, or Done. The owner picked it on 2026-12-30 from pictures.
+- **The list:** On a phone the name opens a window with face, name and position of each player, under Lineup, Bench and Pitchers. On a computer that list is always open on the left, the picture is in the middle and the settings are on the right.
+- **Faces:** Plain faces show at once. Real ones are drawn on phones only after a real phone was timed.
+- **Done when:** Editing a team's players and batting practice use this one page. Every control works at 320 px, with doubled text, sideways, by keyboard and with a screen reader. Changes that aren't saved, and Undo, survive Done and switching players.
+- **One copy:** The component knows nothing about baseball, so that other games can use it, and there is one copy of it. The owner sees pictures before it is built.
+- **Depends on:** 27.14, and PR [#876](https://github.com/gumlark/blipit-legends/pull/876). **Owner:** Improve screens for new users, with Plan live pitching and swinging for practice's side and Let players customize faces and beards for the Hair and Face tabs
 
 ### Story 27.18: A funky home run derby
 

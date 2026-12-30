@@ -35,6 +35,23 @@ export const Stage = styled.section<{ $fills: boolean }>`
   }
 `;
 
+/** The way out, and under it what the air is like. */
+export const Corner = styled.div`
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: ${({ theme }) => theme.spacing.sm};
+`;
+
+export const Weather = styled.p`
+  max-width: 132px;
+  margin: 0;
+  padding: ${({ theme }) => theme.spacing.xs} ${({ theme }) => theme.spacing.sm};
+  background: ${({ theme }) => theme.colors.overlayDark};
+  border-radius: ${({ theme }) => theme.radii.card};
+  font: 500 ${({ theme }) => theme.fontSizes.sm} ${({ theme }) => theme.fonts.sans};
+`;
+
 /** Clear of a camera cut-out at either end. */
 export const EDGE = "max(12px, env(safe-area-inset-left), env(safe-area-inset-right))";
 
@@ -98,6 +115,26 @@ export const Tally = styled.p`
   }
 `;
 
+/** The level itself opens the choice of another. */
+export const LevelTool = styled.button`
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: ${({ theme }) => theme.spacing.s6};
+  min-height: 32px;
+  padding: 0 ${({ theme }) => theme.spacing.xs};
+  background: none;
+  color: inherit;
+  border: 0;
+  font: inherit;
+  cursor: pointer;
+
+  &:focus-visible {
+    outline: 3px solid ${({ theme }) => theme.colors.accentBright};
+    outline-offset: 2px;
+  }
+`;
+
 export const Controls = styled.div<{ $isLeft: boolean }>`
   position: absolute;
   inset: auto ${EDGE} max(14px, env(safe-area-inset-bottom));
@@ -124,6 +161,22 @@ export const KeyLine = styled.p`
   width: max-content;
   max-width: 50%;
   margin: 0 auto;
+  padding: ${({ theme }) => theme.spacing.xs} ${({ theme }) => theme.spacing.sm};
+  background: ${({ theme }) => theme.colors.overlayDark};
+  border-radius: ${({ theme }) => theme.radii.card};
+  font: 500 ${({ theme }) => theme.fontSizes.base} ${({ theme }) => theme.fonts.sans};
+  text-align: center;
+
+  && {
+    pointer-events: none;
+  }
+`;
+
+/** What a finger can do, beside the choice of pitches. */
+export const FlickLine = styled.p`
+  max-width: 190px;
+  margin: 0;
+  margin-inline-start: auto;
   padding: ${({ theme }) => theme.spacing.xs} ${({ theme }) => theme.spacing.sm};
   background: ${({ theme }) => theme.colors.overlayDark};
   border-radius: ${({ theme }) => theme.radii.card};
