@@ -110,16 +110,24 @@ interface TakesSign {
   event: PitchEvent | StealEvent;
   /** The pitch that is coming. */
   pitch: PitchType;
+  /** When he is back on the rubber and looks in. */
+  back: number;
 }
+
+/** Radians that a pitcher still turns while he takes the sign: he aims with his feet. */
+const AIMS = 0.35;
 
 /**
  * Catcher gets down and gives signs; the pitcher leans in and agrees, or shakes one off. Tells
  * whether the catcher is taken care of until the pitcher comes set.
  */
-const takeSign = (draft: ScriptDraft, { set, armed, vary, ...coming }: TakesSign): boolean => {
+const takeSign = (
+  draft: ScriptDraft,
+  { set, armed, vary, back, ...coming }: TakesSign,
+): boolean => {
   const pitcher = draft.get("P");
   // Nobody takes a sign with their back to the catcher.
-  const earliest = Math.max(armed + 0.8, 1.5, pitcher.arrival);
+  const earliest = Math.max(armed + 0.8, 1.5, back);
   const fits = (sign: MotionName) => set - pitcher.lasts(sign) >= earliest;
   const { event, pitch } = coming;
   const watched = Boolean(event.before.baseLayout[1]);
@@ -182,6 +190,7 @@ export const deliver = (
   // Whoever turned to take a throw, back up a base or chat has to square up again.
   const set = Math.max(0, release - lead - 0.9);
   const square = Math.max(0, set - 0.8);
+  let back = pitcher.arrival;
   for (const { role, yaw } of castFor(event.before)) {
     const actor = draft.actors.get(role);
     if (!actor || role === "on_deck") continue;
@@ -192,14 +201,16 @@ export const deliver = (
     );
     const latest = role === "P" ? set : release;
     const aims = role === "P" ? yaw + (forced ? facingOf(flown!, pitcher.track.throws) : 0) : yaw;
-    if (turnedFrom(actor.where(t).yaw, aims) > (aims === yaw ? 0.12 : 0))
-      actor.face(t, aims, Math.max(0.2, latest - t));
+    const turns = turnedFrom(actor.where(t).yaw, aims);
+    if (turns <= (aims === yaw ? 0.12 : 0)) continue;
+    const faces = actor.face(t, aims, Math.max(0.2, latest - t));
+    if (role === "P" && turns > AIMS) back = faces;
   }
   const recorded = shownPitchOf(event);
   // A steal is shown on its own, with the pitch it came on.
   const kind =
     event.recorded?.flight.kind ?? ((event.kind === "pitch" && event.pitchType) || "fastball");
-  const signing = takeSign(draft, { set, armed: assembly.armed, vary, event, pitch: kind });
+  const signing = takeSign(draft, { set, armed: assembly.armed, vary, event, pitch: kind, back });
   pitcher.loop("pitch_set", set);
   const letGo = recorded?.flight.releaseVelocity && recorded.flight.release;
   const strides = letGo && !forced ? stridesFor(letGo[2], pitcher.scale) : 0;

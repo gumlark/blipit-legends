@@ -33,8 +33,11 @@ export interface StadiumAudio {
   holdClips(held: boolean): void;
   /** 0–1. A channel at 0 schedules nothing. */
   setVolume(channel: AudioChannel, volume: number): void;
-  /** Freeze or resume everything, including tails, with a short fade. */
-  setPaused(paused: boolean): void;
+  /**
+   * Freeze or resume everything, including tails, with a short fade. `murmurs` leaves the stands
+   * quietly to be heard meanwhile.
+   */
+  setPaused(paused: boolean, murmurs?: boolean): void;
   /** Stop scheduled and sounding one-shots: skip, replay seek, view change. */
   flush(): void;
   /** Listener follows the camera in 3D; null = plain stereo for Classic. */

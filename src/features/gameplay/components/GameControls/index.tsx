@@ -79,6 +79,7 @@ const GameControls: React.FunctionComponent<Props> = ({
     speed,
     setSpeed,
     paused,
+    behindMenu,
     setPaused,
     setHelpOpen,
     setCovered,
@@ -338,6 +339,7 @@ const GameControls: React.FunctionComponent<Props> = ({
             onToggleMute: handleToggleAlertMute,
           }}
           paused={paused}
+          behindMenu={behindMenu}
           onPausedChange={handlePausedChange}
           onPlaysUnseenChange={setPlaysUnseen}
           onNewGame={onNewGame}
