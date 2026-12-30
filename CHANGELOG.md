@@ -4,16 +4,16 @@ Every release of BlipIt Baseball Legends, newest first. Releases began in Decemb
 
 ## 3.11.0
 
+- The home page has four new pictures from the game: a batter, a headfirst slide, a big swing and a pitcher under the lights. You see the next one each time you open the game.
 - A player's face goes with the weight of the body: fuller cheeks, chin and neck on heavy players, hollower ones on lean players.
+- Hair is cut around the ears: strands, curls and locks no longer lie across them, and short sideburns no longer hang down the cheek.
+- Sideburns start at the ear, for a player's own hair and for every hairstyle.
 - Eyebrows look like hair in every color, also when they are thick, and the shade of the cap no longer splits a face into two colors in the team editor.
 - Dyed hair no longer colors the front of the neck, the temples, bare cheeks or the inside of an ear.
 - Players have whole necks in their own skin color, without the shade or the edge of a collar.
-- Sideburns start at the ear, for a player's own hair and for every hairstyle.
 - Arms and hands have the same skin color as the face and neck.
-- A photo that fails to load no longer keeps 3D from starting.
-- Hair is cut around the ears: strands, curls and locks no longer lie across them, and short sideburns no longer hang down the cheek.
 - Caps and shirts no longer have fine wavy stripes in the team editor's sun.
-- The home page has four new pictures from the game: a batter, a headfirst slide, a big swing and a pitcher under the lights. You see the next one each time you open the game.
+- A photo that fails to load no longer keeps 3D from starting.
 
 ## 3.10.0
 
