@@ -17,9 +17,9 @@ export interface BallBasket {
   tidy(): void;
   /**
    * Where the coach has the bucket at the end of the next step. The first time it comes full of
-   * balls. Without one it is gone, with whatever is still in it.
+   * balls, or empty. Without one it is gone, with whatever is still in it.
    */
-  carry(bucket: BucketPose | null): void;
+  carry(bucket: BucketPose | null, isFull?: boolean): void;
   readonly hasBucket: boolean;
   /** Says whether any ball moved. */
   step(seconds: number): boolean;
@@ -190,8 +190,11 @@ export const createBasket = (
     bodies = bodies.filter((body) => !away.has(body));
     for (const body of away) world.removeRigidBody(body);
   };
+  const isLost = (body: Rapier.RigidBody) => body.translation().y < ground - 1;
   const advance = () => {
     world.step();
+    // Off the edge of what there is of the grass it would fall for ever.
+    if (bodies.some(isLost)) drop(isLost);
     isStill = bodies.every((body) => body.isSleeping());
   };
   const place = () => {
@@ -223,7 +226,7 @@ export const createBasket = (
       drop((body) => !isIn(body) && !isInBucket(body));
       place();
     },
-    carry(pose) {
+    carry(pose, isFull = true) {
       if (!pose) {
         if (!bucket) return;
         drop(isInBucket);
@@ -234,13 +237,19 @@ export const createBasket = (
         // way round in between, and fling the balls away.
         const [a, b, c, w] = pose.turn;
         const isSame = bucket.was.turn.reduce((sum, v, i) => sum + v * pose.turn[i]!, 0) >= 0;
-        bucket.now = isSame ? pose : { ...pose, turn: [-a, -b, -c, -w] };
+        const next = isSame ? pose : { ...pose, turn: [-a, -b, -c, -w] as const };
         const { was } = bucket;
-        if (Math.hypot(...pose.at.map((v, i) => v - was.at[i]!)) > 1e-5) isStill = false;
+        const moved = [...next.at.map((v, i) => v - was.at[i]!), ...next.turn.map((v, i) => v - was.turn[i]!)]; // prettier-ignore
+        if (Math.hypot(...moved) > 1e-5) {
+          // Rapier leaves those that sleep hanging in the air.
+          for (const ball of bodies) if (ball.isSleeping() && isInBucket(ball)) ball.wakeUp();
+          isStill = false;
+        }
+        bucket.now = next;
         return;
       } else {
         bucket = { body: buildBucket(pose), was: pose, now: pose };
-        fillBucket(pose);
+        if (isFull) fillBucket(pose);
       }
       place();
     },

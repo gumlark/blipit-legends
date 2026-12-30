@@ -117,6 +117,10 @@ export const goesOnWith = (left: { script: PlayScript; time: number }, begins: n
   return startsAt(track, begins - left.time);
 };
 
+/** He hasn't begun to pour yet. */
+export const isFullAt = ({ segments }: ActorTrack, time: number): boolean =>
+  !segments.some(({ motion, t0 }) => motion === "bucket_pour" && t0 <= time);
+
 /** What he did until now, and then what he does next. */
 export const joined = (was: ActorTrack, next: ActorTrack): ActorTrack => ({
   ...next,

@@ -2,6 +2,18 @@
 
 Every release of BlipIt Baseball Legends, newest first. Releases began in December 2026.
 
+## 3.13.0
+
+- Walt talks more in batting practice: after about every other swing, after every home run and every ball you crush, and when hits or misses come in a row. He also says hello when you start.
+- On some phones, an empty strip no longer stays at the bottom of the screen after the status bar was over the game.
+- A beard of another color than the hair blends into the sideburns hair by hair, and a dark beard fades out on a shaved head.
+
+## 3.12.0
+
+- Beards run up beside the ear into the sideburns, and no skin shines through a short beard.
+- Walt calls 66 more of the new last names, in hits, outs, home runs and more.
+- Walt has a quick hello when you come back to batting practice.
+
 ## 3.11.0
 
 - The home page has four new pictures from the game: a batter, a headfirst slide, a big swing and a pitcher under the lights. You see the next one each time you open the game.

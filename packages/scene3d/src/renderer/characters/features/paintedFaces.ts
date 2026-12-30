@@ -5,9 +5,13 @@ import type { Identity } from "../identity";
 import people from "../people.json";
 import { browsOf } from "./brows";
 import { needsPaint, paintFace, type PaintJob, type Pixels, smoothNormals } from "./facePaint";
+import { type Sideburn, sideburnOf } from "./sideburn";
 
 type Maps = Pick<Face, "color" | "normal">;
-interface Painted extends Maps {
+interface Finished extends Maps {
+  sideburn: Sideburn | null;
+}
+interface Painted extends Finished {
   /** Only one that was painted here is thrown away here. */
   ownNormal: boolean;
   wearers: number;
@@ -44,15 +48,16 @@ interface Bald {
   color: Pixels | undefined;
   normal: Pixels | undefined;
 }
-const paint = (face: Maps, job: PaintJob, bald: Bald): Maps | null => {
+const paint = (face: Maps, job: PaintJob, bald: Bald): Finished | null => {
   const photo = pixelsOf(face.color);
   if (!photo) return null;
-  const color = textureLike(face.color, paintFace(photo, { ...job, bald: bald.color }));
+  const painted = paintFace(photo, { ...job, bald: bald.color });
   const flattens =
     job.features.hair || job.features.hairColor || (job.features.beard && job.bearded);
   const bumps = flattens ? pixelsOf(face.normal) : null;
   return {
-    color,
+    color: textureLike(face.color, painted),
+    sideburn: job.features.beard ? sideburnOf(painted, photo, job.features.hair) : null,
     normal: bumps ? textureLike(face.normal, smoothNormals(bumps, job, bald.normal)) : face.normal,
   };
 };
@@ -67,8 +72,8 @@ export class PaintedFaces {
   constructor(private readonly skin: Maps) {}
 
   /** The photograph itself for those who changed nothing about it. */
-  wear(face: Maps, { face: name, features, tint, hair }: Identity): Maps & { release(): void } {
-    if (!features || !needsPaint(features)) return { ...face, release: () => {} };
+  wear(face: Maps, { face: name, features, tint, hair }: Identity): Finished & { release(): void } {
+    if (!features || !needsPaint(features)) return { ...face, sideburn: null, release: () => {} };
     // Sizes only move the skin, so a slider that is dragged paints nothing.
     const { beard, hair: style, brows, beardColor, hairColor: dye, browColor, eyeColor } = features;
     const key = JSON.stringify([name, tint, beard, style, brows, beardColor, dye, browColor, eyeColor]); // prettier-ignore
@@ -82,7 +87,7 @@ export class PaintedFaces {
       };
       const job = { features, bearded, brows: browsOf(name), tint, hairColor };
       const maps = paint(face, job, this.bald);
-      if (!maps) return { ...face, release: () => {} };
+      if (!maps) return { ...face, sideburn: null, release: () => {} };
       painted = { ...maps, ownNormal: maps.normal !== face.normal, wearers: 0 };
     }
     const mine = painted;
@@ -94,6 +99,7 @@ export class PaintedFaces {
     return {
       color: mine.color,
       normal: mine.normal,
+      sideburn: mine.sideburn,
       release: () => {
         if (!worn) return;
         worn = false;

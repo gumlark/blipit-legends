@@ -673,6 +673,52 @@ const passedOn = (): void => {
 };
 
 /**
+ * For the same workflows on a push to master. When a pull request brought exactly the files that its
+ * required checks passed on, prints `tested-in` with the commit that they ran on, and
+ * what-to-check.mjs leaves out what they ran. In any other case, also when it can't tell, all of it
+ * runs.
+ */
+const testedIn = (): void => {
+  const everything = (why: string) => console.error(`${why}, so everything runs.`);
+  try {
+    if (process.env.GITHUB_EVENT_NAME !== "push") return everything("This isn't a merge to master");
+    const repo = `repos/${process.env.GH_REPO}`;
+    const [master, head, ...others] = git("show", "-s", "--format=%P", "HEAD").split(" ");
+    if (!head || others.length > 0) return everything("This isn't the merge of a pull request");
+    // The checks test a merge with master as it was when they started. When the branch has all of
+    // master in it, that merge has the branch's own files.
+    if (!isIn(master, head) || git("diff", "--name-only", head, "HEAD"))
+      return everything("Master had something that the pull request wasn't tested with");
+    // Such a pull request may have passed without testing anything (`passedOn`).
+    if (onlyCuts(stepTo("HEAD", master))) return everything("This is only the cut of a release");
+    interface Pull {
+      number: number;
+      base: { ref: string };
+      head: { sha: string };
+    }
+    const pulls = github<Pull[]>(`${repo}/commits/${head}/pulls?per_page=100`).filter(
+      (pull) => pull.head.sha === head,
+    );
+    if (pulls.length !== 1 || pulls[0].base.ref !== "master")
+      return everything("Another pull request can have run these checks");
+    // Checks from before it pointed at master tested a merge with another branch.
+    const events = github<{ event: string }[]>(
+      `${repo}/issues/${pulls[0].number}/events?per_page=100`,
+    );
+    if (events.length >= 100 || events.some(({ event }) => event === "base_ref_changed"))
+      return everything("The pull request can have pointed at another branch");
+    const { jobs } = jobsOn(repo, head, ["pull_request"]);
+    const { missing, waiting, failed } = readChecks(requiredChecks(repo), jobs);
+    const open = [...missing, ...waiting, ...failed];
+    if (open.length > 0) return everything(`${head.slice(0, 9)} hasn't passed ${open.join(", ")}`);
+    console.error(`The same files have passed in #${pulls[0].number}, at ${head}.`);
+    console.log(`tested-in=${head}`);
+  } catch (error) {
+    everything(`Can't tell what the pull request tested (${error})`);
+  }
+};
+
+/**
  * Waits until the checks that master requires have passed on this commit, or throws. When they have
  * passed on the very same files in the release's pull request, there is nothing to wait for.
  */
@@ -768,10 +814,13 @@ const main = async ([command, ...args]: string[]): Promise<void> => {
   else if (command === "can-cut") canCut(args[0], args[1]);
   else if (command === "gate") await gate(args[0], args[1]);
   else if (command === "passed-on") passedOn();
+  else if (command === "tested-in") testedIn();
   else if (command === "saves") saves(args[0]);
   else if (command === "back") back(args[0]);
   else
-    throw new Error("Use cut, check, notes, decide, take, can-cut, gate, passed-on, saves or back");
+    throw new Error(
+      "Use cut, check, notes, decide, take, can-cut, gate, passed-on, tested-in, saves or back",
+    );
 };
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

@@ -10,7 +10,7 @@ import { sampleBall } from "@blipit/scene3d/timeline/sampling";
 import { type BallBasket, loadBasket } from "../../utils/ballBasket";
 import type { BattingRound } from "../../utils/battingRound";
 import { battingView, comeBack, liftOver, lookAfter, refillView, RETURNS, standsOf } from "../../utils/battingView"; // prettier-ignore
-import { coachOf } from "../../utils/bucketCoach";
+import { coachOf, isFullAt } from "../../utils/bucketCoach";
 import { armOf } from "../../utils/livePitch";
 
 /** Longer than this between two pictures and the pitch waited for the device. */
@@ -34,6 +34,8 @@ interface Options {
   /** Time to stop telling what came of the last pitch. */
   onRead: () => void;
   onSeen: (seconds: number) => void;
+  /** Seconds that the first pitch waits for Walt. */
+  welcomesFor: () => number;
   onHeard: (script: PlayScript, heard: { from: number; to: number; rate: number }) => void;
 }
 
@@ -51,6 +53,7 @@ export const useBattingPicture = (options: Options) => {
     if (status.phase !== "ready") return;
     const { scene, canvas } = status;
     if (import.meta.env.DEV) Object.assign(window, { practiceDebug: round });
+    round.waitFor(latest.current.welcomesFor());
     let frame = 0;
     let last = performance.now();
     let rest = 0;
@@ -58,18 +61,22 @@ export const useBattingPicture = (options: Options) => {
     let tells = round.number > 1 && round.waiting ? round.time : Infinity;
     let isLoading = false;
     let isStopped = false;
+    /** Where the coach has the bucket, and whether all the balls are in it. */
     const bucketNow = () => {
       const { script } = round.picture;
       const coach = coachOf(script);
       const isThere = coach && round.time >= coach.visible[0] && round.time <= coach.visible[1];
-      return isThere ? bucketOf(coach, round.time) : null;
+      return isThere
+        ? { pose: bucketOf(coach, round.time), isFull: isFullAt(coach, round.time) }
+        : null;
     };
     const drawBasket = (seconds: number) => {
       const { current } = basket;
       const arm = armOf(round.picture.script);
       if (current?.arm === arm) {
         const hadBucket = current.hasBucket;
-        current.carry(bucketNow());
+        const bucket = bucketNow();
+        current.carry(bucket?.pose ?? null, bucket?.isFull);
         const isStill = !current.step(seconds) && hadBucket === current.hasBucket;
         if (!isStill || drawnFor !== current) scene.fillBasket(current.balls);
         drawnFor = current;
@@ -77,8 +84,10 @@ export const useBattingPicture = (options: Options) => {
       }
       if (isLoading) return;
       isLoading = true;
-      // The other arm has its basket on the other side, with as many balls as there were.
-      void loadBasket(arm, current?.left)
+      // The other arm has its basket on the other side, with as many balls as there were. Those that
+      // the coach was pouring in are in it too.
+      const isPouring = round.isRefilling && bucketNow()?.isFull === false;
+      void loadBasket(arm, isPouring ? undefined : current?.left)
         .then((loaded) => {
           if (isStopped) return loaded.dispose();
           current?.dispose();

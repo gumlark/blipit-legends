@@ -110,6 +110,24 @@ describe("batting practice", () => {
     },
   );
 
+  it("has the first pitch wait for a welcome, and no other one", () => {
+    const { round } = newRound();
+    const comes = () => round.picture.release - round.time;
+    expect(comes()).toBeCloseTo(2);
+    round.waitFor(1);
+    expect(comes()).toBeCloseTo(2);
+    round.waitFor(5.5);
+    expect(comes()).toBeCloseTo(5.5);
+    round.advance(FRAME);
+    round.waitFor(7);
+    expect(comes()).toBeLessThan(5.5);
+    run(round, () => round.isOver);
+    round.next();
+    const usual = comes();
+    round.waitFor(9);
+    expect(comes()).toBe(usual);
+  });
+
   it.each([...SLOWER.keys()])(
     "leaves three seconds to read what came of a pitch before the next windup, at level %i",
     (level) => {

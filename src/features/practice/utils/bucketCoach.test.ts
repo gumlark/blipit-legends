@@ -15,7 +15,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { startEngineGame } from "@test/helpers/engine";
 
 import { loadBasket } from "./ballBasket";
-import { coachOf } from "./bucketCoach";
+import { coachOf, isFullAt } from "./bucketCoach";
 import { followOn } from "./followOn";
 import { showPitch } from "./livePitch";
 
@@ -140,6 +140,34 @@ it.each([
     basket.dispose();
   },
 );
+
+it("brings nothing more to the other arm's basket once he has poured, and no ball falls for ever", async () => {
+  const { pours } = visit("R");
+  const coach = coachOf(pours.pitch.script)!;
+  const { t0 } = coach.segments.find(({ motion }) => motion === "bucket_pour")!;
+  expect(isFullAt(coach, t0 - 0.1)).toBe(true);
+  for (const from of [t0 + 2, t0 + 5]) {
+    const basket = await loadBasket("L", 20);
+    for (let t = from; t < coach.visible[1]; t += FRAME) {
+      basket.carry(bucketOf(coach, t), isFullAt(coach, t));
+      basket.step(FRAME);
+    }
+    expect(basket.hasBucket).toBe(true);
+    expect(basket.balls).toHaveLength(20);
+    basket.dispose();
+  }
+  // Full of balls far from the basket, where there is no grass: they are gone, and it lies still.
+  const basket = await loadBasket("L", 3);
+  const far = bucketOf(coach, coach.visible[0]);
+  for (let t = 0; t < 6; t += FRAME) {
+    const half = (Math.min(1, t) * Math.PI) / 2;
+    basket.carry({ ...far, at: [60, 1, -20], turn: [Math.sin(half), 0, 0, Math.cos(half)] });
+    basket.step(FRAME);
+  }
+  expect(basket.balls).toHaveLength(3);
+  expect(basket.step(FRAME)).toBe(false);
+  basket.dispose();
+});
 
 it("doesn't keep the hitter waiting for long, and brings enough for twenty pitches", () => {
   const { pours } = visit("R");

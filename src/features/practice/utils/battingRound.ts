@@ -112,6 +112,7 @@ export class BattingRound {
   /** The coach has only just come out with a full bucket. */
   isNewBucket = false;
   private pours = false;
+  private begins = 0;
   /** The pitcher on the mound. */
   game!: PracticeGame;
   private pitch!: PracticePitch;
@@ -226,7 +227,13 @@ export class BattingRound {
     this.landing = null;
     this.settled = this.isShown = false;
     this.leavesAt = null;
-    this.time = begins;
+    this.time = this.begins = begins;
+  }
+
+  /** Has the first pitch take at least so many seconds to come. The pitcher jogs in meanwhile. */
+  waitFor(seconds: number): void {
+    if (this.number === 1 && this.time === this.begins)
+      this.time = Math.max(0, Math.min(this.time, this.live.release - seconds));
   }
 
   advance(seconds: number): void {
