@@ -5,7 +5,7 @@ import styled from "styled-components";
 export const Question = styled(FixedBottomBanner)`
   z-index: 9000;
   text-align: left;
-  max-height: 85dvh;
+  max-height: 70dvh;
   overflow-y: auto;
 `;
 
