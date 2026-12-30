@@ -201,7 +201,7 @@ describe("pickoffs on air", () => {
   });
 
   it.each([false, true])(
-    "keeps speech and captions on separate release and result cues with an old pack (muted %s)",
+    "shows captions, and nothing else, on separate cues with an old pack (muted %s)",
     async (muted) => {
       vi.useFakeTimers();
       const said: string[] = [];
@@ -254,7 +254,8 @@ describe("pickoffs on air", () => {
           expect(captions.at(-1)).toBe("Back in time.");
           expect(captions).toHaveLength(seq * 2);
         }
-        expect(said).toEqual(muted ? [] : captions);
+        // The device could say them, but it is not the announcer of this game.
+        expect(said).toEqual([]);
         if (!muted) expect(engine.kind).toBe("recorded");
         expect(recordings.settled()).toBe(false);
       } finally {

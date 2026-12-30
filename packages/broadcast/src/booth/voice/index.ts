@@ -47,6 +47,11 @@ export const createVoiceEngine = (options: VoiceEngineOptions): VoiceEngine => {
   let arriving = false;
   /** The recordings are here and will be used, though nobody has said anything yet. */
   let expected = false;
+  /** This game is called by the recordings, or will be as soon as they are here. */
+  const isRecorded = () =>
+    !!recordings && (onRecordings || (arriving && !recordings.settled()) || recordings.due());
+  /** Times the caption of a line that nobody recorded. */
+  const captions = createSilentEngine();
   const kindNow = () => (onRecordings || expected ? "recorded" : current().kind);
   const switchKind = (next: boolean) => {
     const before = onRecordings || expected;
@@ -110,6 +115,7 @@ export const createVoiceEngine = (options: VoiceEngineOptions): VoiceEngine => {
     },
     prepare(line: BoothLine, signal: AbortSignal) {
       if (recorded?.has(line)) return muted ? Promise.resolve() : recorded.prepare(line);
+      if (line.unrecorded && isRecorded()) return Promise.resolve();
       openStudio();
       // Before it is in use, this puts the studio voice to the test. Nobody waits for the result.
       const trial = studio?.prepare(line, signal).catch(() => undefined);
@@ -119,17 +125,12 @@ export const createVoiceEngine = (options: VoiceEngineOptions): VoiceEngine => {
       // A muted booth keeps time in the other engines, which know how long a line takes.
       const voice = recorded?.has(line) && !muted ? recorded : null;
       if (!muted && !voice && recordings) {
-        // A play the recordings never learned still has to be said. One sentence, then the
-        // recorded voice goes on. The kind of voice on the screen does not change for it.
-        if (line.unrecorded) {
-          openStudio();
-          return current()
-            .speak(line, signal)
-            .catch(() => false);
-        }
-        // Written before the recordings were known: one quiet line is better than two voices.
-        const awaited = arriving && !recordings.settled();
-        if (onRecordings || awaited || recordings.due()) return Promise.resolve(false);
+        // One quiet line is better than two voices. A play that nobody recorded can still be read,
+        // but it was not heard, so nobody answers it.
+        if (isRecorded())
+          return line.unrecorded
+            ? captions.speak(line, signal).then(() => false)
+            : Promise.resolve(false);
         // Where there is no other voice to be heard, the recordings are still welcome later.
         if (current().kind !== "silent") recordings.settleForAnother();
       }
@@ -139,6 +140,7 @@ export const createVoiceEngine = (options: VoiceEngineOptions): VoiceEngine => {
     setPaused(next) {
       recorded?.setPaused(next);
       backup.setPaused(next);
+      captions.setPaused(next);
       studio?.setPaused(next);
     },
     setVolume(next) {
@@ -161,6 +163,7 @@ export const createVoiceEngine = (options: VoiceEngineOptions): VoiceEngine => {
       studio?.dispose();
       studio = null;
       backup.dispose();
+      captions.dispose();
     },
   };
 };
