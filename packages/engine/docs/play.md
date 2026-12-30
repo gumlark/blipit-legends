@@ -21,6 +21,8 @@ A play begins with contact, with a runner who left on the pitch, or with a pitch
 
 In the app, Rapier moves the ball. `movedPath` hands `physics.flyBall` the speed and spin off the bat and gets the ball's place back after every step. The rules stay here: where the ball came down, whether it is fair, and how it left play. `ballpark.ts` describes the baseball, the ground and the walls for [`@blipit/physics`](../../physics/README.md): the same air as below, the same measured bounce and grip, and the wall in straight pieces that stray 3 cm from its curve at most. Anything else to strike goes into `things` there, in the shapes of `solid.ts`.
 
+First, second and third stand there as solid blocks, as high and as wide as the drawn ones. A ball that strikes one is fair, wherever it goes from there, and has bounced. Fielders see it coming off the base only once it has. The bounce and grip of a base are estimates.
+
 Compared with the formulas below, a ball in the air lands within a meter. On the ground it differs: Rapier lets a hard ground ball slide until it grips, so the hardest ones stop well before the fence. Fielders expect that: `forecastBall` lets a ball slide and slow down before it rolls.
 
 Most balls are fielded soon, so a path first ends 3 seconds after the ball came down and is marked `goesOn`. `stepPlay` works out the whole path when a play lasts that long. It is the same path, only longer.

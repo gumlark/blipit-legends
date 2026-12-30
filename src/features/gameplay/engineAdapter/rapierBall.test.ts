@@ -4,10 +4,15 @@ import {
   battedPath,
   fenceDistance,
   type Launch,
+  placeOf,
 } from "@blipit/engine";
+import { BAG_HALF, BAG_HEIGHT, bagInset, BASES } from "@blipit/scene3d/field/geometry";
 import { beforeAll, describe, expect, it } from "vitest";
 
 import { loadGamePhysics } from "./physics";
+
+/** The middle of first base. */
+const first = [BASES[0][0] + bagInset(1), BASES[0][1]] as const;
 
 let physics: BatPhysics;
 beforeAll(async () => {
@@ -91,5 +96,34 @@ describe("a batted ball that Rapier moves", () => {
     expect(whole).not.toHaveProperty("goesOn");
     expect(whole.points.length).toBeGreaterThan(start.points.length);
     expect(whole.points.slice(0, start.points.length)).toEqual(start.points);
+  });
+
+  /** Rolls or skips a ball at a spot from a few meters away. */
+  const at = ([x, z]: readonly [number, number], from: [number, number], speed: number) => {
+    const spray = (Math.atan2(x - from[0], -(z - from[1])) * 180) / Math.PI;
+    return rapier({ speed, angle: 0, spray, spin: [0, 0, 0], origin: [from[0], 0.0368, from[1]] });
+  };
+
+  it("bounces off a base, and calls that fair on its way to foul ground", () => {
+    const middle: [number, number] = [first[0], first[1]];
+    const path = at(middle, [first[0] - 6, first[1] + 6.4], 25);
+    expect(path.leaves).toBeNull();
+    const highest = Math.max(...path.points.map(([, , y]) => y));
+    expect(highest).toBeGreaterThan(0.05);
+    const missed = at([middle[0] + 1, middle[1] + 0.2], [first[0] - 6, first[1] + 6.4], 25);
+    expect(missed.leaves?.how).toBe("foul");
+  });
+
+  it("has every base where it is drawn, and as big", () => {
+    const bases = placeOf().things.filter(({ kind }) => kind === "base");
+    expect(bases.map(({ id }) => id)).toEqual(["base 1", "base 2", "base 3"]);
+    bases.forEach(({ pose, parts }, i) => {
+      const [x, z] = BASES[i];
+      expect(pose!.position.x).toBeCloseTo(x + bagInset(i + 1), 3);
+      expect(pose!.position.z).toBeCloseTo(z, 3);
+      expect(parts[0].shape).toMatchObject({
+        half: { x: BAG_HALF, y: BAG_HEIGHT / 2, z: BAG_HALF },
+      });
+    });
   });
 });

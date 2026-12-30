@@ -56,15 +56,18 @@ export const movedPath = (
   const see = ({ seconds, position, spin, down, touch }: BallMoment): boolean => {
     const tick = seconds * ticks;
     const grounded = touch?.kind === "ground";
+    const onBase = touch?.kind === "base";
     const spot = spotOf(position);
     if (!leaves && !fair) {
       const beyond = alongLine(position.x, position.z) >= LEG;
-      if (touch && !grounded) judge(tick, spot);
+      // A base is in fair ground, even when the ball meets the side of it from foul ground.
+      if (onBase) fair = true;
+      else if (touch && !grounded) judge(tick, spot);
       else if (beyond && lands !== null) judge(tick, passing(last, position));
       else if (beyond && grounded) judge(tick, spot);
     }
     if (touch) lands ??= tick;
-    if (grounded) bounced = true;
+    if (grounded || onBase) bounced = true;
     // On top of the wall it can still come back.
     if (!leaves && !isSurelyIn(position.x, position.z, park) && roomAt(spot, park) < -BEHIND)
       leave(tick, !fair && !isFair(spot) ? "foul" : bounced || !isFair(spot) ? "bounce" : "fence");
