@@ -160,5 +160,5 @@ export function createVisit(
 
     return facts;
   };
-  return { startVisit, restart, details };
+  return { startVisit, restart, details, tab: () => tabId };
 }

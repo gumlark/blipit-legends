@@ -221,6 +221,7 @@ it("sends what happened with the page, the kind of device and a random visit", (
     ...STAMP,
     environment: "production",
     $session_id: started.distinct_id,
+    tab: started.distinct_id,
     $process_person_profile: false,
     $geoip_disable: true,
     $host: "blipit.net",
@@ -860,4 +861,18 @@ it("F what a declined player's cookie holds", () => {
   visit(HOME).page.blipitReport!.setAnswer("no");
   const at = JSON.parse(decodeURIComponent(jar.get("blipit_player")!.value)).at;
   expect(at % DAY_MS).toBe(0);
+});
+
+it("keeps one tab ID on the events of a tab, through an OK and a recorder's visit", () => {
+  const { page, sent } = visit(HOME);
+  const report = page.blipitReport!;
+  report("$pageview", {}, "/");
+  report.setAnswer("yes");
+  report.follow("recorded");
+  report("$pageview", {}, "/");
+  const [before, after] = sent();
+  expect(after.distinct_id).not.toBe(before.distinct_id);
+  expect(after.properties.$session_id).toBe("recorded");
+  expect(after.properties.tab).toBe(before.properties.tab);
+  expect(before.properties.tab).toBe(before.distinct_id);
 });

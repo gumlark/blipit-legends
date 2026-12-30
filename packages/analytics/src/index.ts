@@ -45,6 +45,8 @@ export function startVisits(win: Window, config: VisitConfig): PageFilter {
       ...about,
       ...visit.details(),
       $session_id: session,
+      // This tab's own ID, for the return reports: after an OK the events go out under the player's.
+      tab: visit.tab(),
       $pathname: page,
       $current_url: `https://${about.$host}${page}`,
     };

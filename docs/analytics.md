@@ -72,13 +72,13 @@ The owner decided on 2026-12-22 that visits by tests and AI don't count. `packag
 - Finishes divided by starts is a trend, not an exact rate. A game continued from a save can finish days after it started, and a league game left halfway starts over, which counts as another start.
 - `manager` and `view` are the settings at that moment, and people can switch both during a game. Do not split the finish rate by them.
 - A game replayed from an older save counts as finished again. Offline play and blocked trackers are missing.
-- Read the [return visit report](#return-visits) for repeat play. PostHog’s built-in retention, lifecycle and unique user counts follow tab IDs and miss returns in fresh tabs.
+- Read the [return visit report](#return-visits) for repeat play. PostHog’s built-in retention, lifecycle and unique user counts follow `distinct_id`: the tab ID without an OK, so they miss returns in fresh tabs, and the player ID after one.
 - `storage_full` misses devices that were also offline, and files that the service worker keeps in the background. How much space a device has left is not in it: browsers do not tell.
 - `/stats` counts twice when it moves on to a team's stats. What is reported while a page closes, such as `broadcast_closed`, can carry the next page.
 
 ## Return visits
 
-The same fields as Verticopolis Web apply to production visits with available storage. The game and help pages use `$pageview` as their common event. A visit is one tab ID, even if the recorder changes `$session_id`. A visit to help counts too. To measure gameplay alone choose a gameplay event instead.
+The same fields as Verticopolis Web apply to production visits with available storage. The game and help pages use `$pageview` as their common event. A visit is one tab (`tab`), even if the recorder changes `$session_id`. A visit to help counts too. To measure gameplay alone choose a gameplay event instead.
 
 - `returning` is true if this origin has a prior visit note or the studio intro was already marked seen when the page opened. The first visit keeps its original value through reloads. This measures returning visits to the site. It does not establish whether a player completed a game.
 - `first_week` is the first Monday in UTC for that device’s first observed week, or `earlier` when the intro was already seen. `new_day` and `new_week` mark the first visit of a UTC day and Monday-based week. Count each tab once. The flags repeat on its events.
@@ -93,7 +93,7 @@ SELECT week, count() AS visits, countIf(played_before) AS returning_visits,
        countIf(week_start) AS active_devices,
        countIf(week_start AND first_week != toString(week)) AS returning_devices
 FROM (
-  SELECT properties.$session_id AS visit, toStartOfWeek(toDate(min(timestamp), 'UTC'), 1) AS week,
+  SELECT coalesce(toString(properties.tab), distinct_id) AS tab, toStartOfWeek(toDate(min(timestamp), 'UTC'), 1) AS week,
          argMin(properties.returning = true, timestamp) AS played_before,
          argMin(properties.new_week = true, timestamp) AS week_start,
          argMin(toString(properties.first_week), timestamp) AS first_week
@@ -105,14 +105,14 @@ FROM (
     AND properties.new_week IS NOT NULL
     AND timestamp >= toDateTime(toStartOfWeek(toDate(now(), 'UTC') - INTERVAL 7 WEEK, 1), 'UTC')
     AND timestamp <= now()
-  GROUP BY visit
+  GROUP BY tab
 )
 GROUP BY week ORDER BY week LIMIT 8
 ```
 
 ## First-week return curve
 
-A player who said OK keeps one `distinct_id`, so both queries group by the visit (`$session_id`).
+A player who said OK keeps one `distinct_id`, so both queries group by the `tab` property. Events sent before it was added have the tab ID as their `distinct_id`.
 
 Group the first visit of each device this week by the week it first visited. Week zero gives the starting number of devices. Later rows show the percentage seen again. This estimate excludes earlier devices with no known first week. A missing later row may reflect an incomplete week or no observed returns.
 
@@ -124,7 +124,7 @@ FROM (
   SELECT first_week, dateDiff('week', toDateOrNull(first_week), week) AS weeks_later,
          count() AS devices
   FROM (
-    SELECT properties.$session_id AS visit, toStartOfWeek(toDate(min(timestamp), 'UTC'), 1) AS week,
+    SELECT coalesce(toString(properties.tab), distinct_id) AS tab, toStartOfWeek(toDate(min(timestamp), 'UTC'), 1) AS week,
            argMin(properties.new_week = true, timestamp) AS week_start,
            argMin(toString(properties.first_week), timestamp) AS first_week
     FROM events
@@ -135,7 +135,7 @@ FROM (
       AND properties.new_week IS NOT NULL
       AND timestamp >= toDateTime(toStartOfWeek(toDate(now(), 'UTC') - INTERVAL 7 WEEK, 1), 'UTC')
       AND timestamp <= now()
-    GROUP BY visit
+    GROUP BY tab
 )
   WHERE week_start AND toDateOrNull(first_week) IS NOT NULL
     AND toDateOrNull(first_week) >= toStartOfWeek(toDate(now(), 'UTC') - INTERVAL 7 WEEK, 1)
