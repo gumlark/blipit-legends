@@ -49,7 +49,7 @@ const gap = (a, b) =>
 const good = ({ r, finer, is, high }) =>
   r.gone !== null &&
   !r.held &&
-  r.farthest < 1.0 &&
+  r.farthest < Math.max(1, own.r.farthest) + 0.01 &&
   Math.abs(r.mph / own.r.mph - 1) < 0.03 &&
   // He aims by bending, and a hand that throws much higher or lower would bend him too far.
   Math.abs(high - own.high) < 0.45 &&
