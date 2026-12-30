@@ -85,6 +85,8 @@ export const THROW_SET = 0.6;
 const FROM_DOWN_THERE = new Set<MotionName>(["catcher_toss_knee", "catcher_toss_crouch"]);
 /** By this long before the release the hands have long parted. */
 const LET_GO = 0.2;
+/** Seconds after the touch at which a dropped ball is out of the glove again. */
+const JUMPS_OUT = 0.02;
 
 /** The sounds of a bat that meets the ball. */
 const CRACKS: ReadonlySet<SoundId> = new Set(["bat_solid", "bat_weak", "bat_foul", "bat_bunt"]);
@@ -175,6 +177,12 @@ export class ScriptDraft {
     this.gameBall.hold(t0, by, hand);
   }
 
+  /** The ball jumps out of a glove that has only begun to shut. */
+  drop(t: number, by: ActorRole): void {
+    const { track } = this.get(by);
+    track.ballInGlove = [...(track.ballInGlove ?? []), [t, t + JUMPS_OUT]];
+  }
+
   /** The ball goes from the glove to the throwing hand while the two are together. */
   passToHand(
     by: ActorRole,
@@ -262,6 +270,7 @@ export class ScriptDraft {
     ball.fly(...path(thrower.hand("throwing", release), target));
     if (ball === this.gameBall) this.threw({ from, to, t0: release, t1: arrive });
     if (secured) ball.hold(arrive, to, "glove");
+    else this.drop(arrive, to);
     this.sound(arrive, "glove_catch", target, gain);
     return target;
   }

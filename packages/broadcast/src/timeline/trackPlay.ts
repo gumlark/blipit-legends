@@ -403,7 +403,7 @@ export class Defense {
           const first = step.deflection.points[0]!;
           this.lastSeen = [first[1], Math.max(BALL_RADIUS, first[2]), first[3]];
           actor.reach("glove", control, this.lastSeen, Math.min(0.14, control - t));
-        }
+        } else draft.drop(t, role);
         if (motion === "field_slide") {
           const seen = step.deflection.points
             .filter(([tick]) => tick <= TICKS)
@@ -411,7 +411,7 @@ export class Defense {
           if (seen.length) (actor.track.spills ??= []).push(seen);
         }
         this.loosePath = step.deflection;
-      }
+      } else if (!step.untouched) draft.drop(t, role);
       draft.sound(t, "glove_catch", at, 0.35);
       return;
     }
