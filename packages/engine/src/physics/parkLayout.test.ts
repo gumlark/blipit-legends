@@ -134,8 +134,20 @@ describe("a park that says itself what is built around it", () => {
     expect(parkThings({ layout: {} })).toEqual(parkThings());
   });
 
+  it("keeps a near fence of its own when it says nothing of the sides", () => {
+    const fence = [[-45, 94.5, 3], [0, 120, 3], [45, 92, 3]] as const; // prettier-ignore
+    const park: Ballpark = { fence, layout: { railHeight: 0.8 } };
+    expect(validPark(park)).toBe(true);
+    expect(roomAt([60, -60], park)).toBeCloseTo(roomAt([60, -60], { fence }));
+    expect(wallHeight([0, 18], park)).toBe(0.8);
+    // Its side walls begin nearer too, and a dugout has to end before that.
+    const dugouts = { ...USUAL_LAYOUT.dugouts, up: 87 };
+    expect(validPark({ layout: { dugouts } })).toBe(true);
+    expect(validPark({ fence, layout: { dugouts } })).toBe(false);
+  });
+
   it("is turned down as a whole when a part of it can't be built", () => {
-    const { sides, dugouts, net, stands, poles, materials, pens } = USUAL_LAYOUT;
+    const { sides, dugouts, net, stands, poles, materials, pens, batterEye } = USUAL_LAYOUT;
     const wrong: Record<string, unknown> = {
       nothing: null,
       "a part nobody knows": { moat: 3 },
@@ -154,6 +166,7 @@ describe("a park that says itself what is built around it", () => {
       "a screen above its pole": { poles: { ...poles, top: 10 } },
       "a hill of no stuff": { materials: { ...materials, hill: null } },
       "a wall that adds speed": { materials: { ...materials, steel: { restitution: 2, friction: 0 } } }, // prettier-ignore
+      "a dark wall all the way around": { batterEye: { ...batterEye, half: 180 } },
       "a bullpen in foul ground": { pens: { ...pens, right: { from: 40, to: 60 } } },
     };
     for (const [what, layout] of Object.entries(wrong)) {

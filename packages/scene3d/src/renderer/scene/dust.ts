@@ -191,7 +191,9 @@ const pieceOf = (script: Played, n: number): readonly Puff[] => {
       ...(net ? drops(net, span) : []),
       ...script.actors.flatMap((track) => [...falls(track, span), ...steps(track, n)]),
     ];
-    pieces.set(n, puffs);
+    // The net is worked out while it is watched. Until then nobody knows what comes down.
+    const isWhole = !net?.known || net.t + net.known() >= span.until;
+    if (isWhole) pieces.set(n, puffs);
   }
   return puffs;
 };
