@@ -1,7 +1,15 @@
 import { loadPhysics } from "@gumlark/blipit-physics";
 import { describe, expect, it } from "vitest";
 
-import type { FielderNow, GameEvent, LivePlay, OnBase, RunnerNow, Situation } from "../contract";
+import type {
+  BallPath,
+  FielderNow,
+  GameEvent,
+  LivePlay,
+  OnBase,
+  RunnerNow,
+  Situation,
+} from "../contract";
 import { BAG_AT, ballAt, battedPath, landingOf, LEG, restTick } from "../physics";
 import { diceFor } from "../random";
 import { advance, createGame } from "../steps";
@@ -845,7 +853,7 @@ describe("close plays under physical rules", () => {
   });
 
   it("judges bobbles before the bag at first touch", () => {
-    const bobble = (x: number, landed: boolean) => {
+    const bobble = (x: number, landed: boolean, strikes?: BallPath["strikes"]) => {
       const p = play({
         tick: 9,
         foul: false,
@@ -856,6 +864,7 @@ describe("close plays under physical rules", () => {
             startTick: 0,
             lands: landed ? 7 : 20,
             leaves: null,
+            strikes,
             points: [
               [9, x, 1, -10],
               [10, x, 1, -10],
@@ -869,6 +878,9 @@ describe("close plays under physical rules", () => {
     expect(bobble(11, false)).toBe("foul");
     expect(bobble(10, false)).toBeNull();
     expect(bobble(11, true)).toBe("foul");
+    // Off first base it is fair, although it comes back into foul ground. Not before it gets there.
+    expect(bobble(11, true, [{ tick: 8, id: "first", kind: "base" }])).toBeNull();
+    expect(bobble(11, true, [{ tick: 12, id: "first", kind: "base" }])).toBe("foul");
   });
 
   it("does not reinstate a force after a trailing out", () => {
