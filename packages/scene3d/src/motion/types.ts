@@ -125,6 +125,8 @@ export type MotionName =
   | "celebrate"
   | "dejected"
   | "high_five"
+  | "mask_off"
+  | "mask_on"
   | "clap"
   | "hop"
   | "handshake"

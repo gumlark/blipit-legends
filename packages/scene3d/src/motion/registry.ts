@@ -15,6 +15,7 @@ import { fieldShuffle } from "./clips/fieldShuffle";
 import * as wall from "./clips/fieldWall";
 import * as groundsWork from "./clips/groundsWork";
 import * as habits from "./clips/habits";
+import * as headgear from "./clips/headgear";
 import * as liveBall from "./clips/liveBall";
 import * as pitching from "./clips/pitching";
 import * as plunked from "./clips/plunked";
@@ -105,6 +106,8 @@ export const CLIPS: Record<Exclude<MotionName, LocomotionName>, ClipBuilder> = {
   stand: everyone.stand,
   celebrate: celebrating.celebrate,
   dejected: celebrating.dejected,
+  mask_off: headgear.maskOff,
+  mask_on: headgear.maskOn,
   high_five: celebrating.highFive,
   clap: celebrating.clap,
   hop: celebrating.hop,

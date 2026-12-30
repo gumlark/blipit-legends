@@ -25,6 +25,7 @@ import {
 } from "../motion";
 import { placedFoot } from "../motion/footwork";
 import { ankleOver, hipDrop } from "../motion/frame";
+import { onHead } from "../motion/onHead";
 import { openBy, palmPoint, solePoint } from "../motion/reach";
 import { boneLength, boneOffset, REST_SKELETON, type Side, SIDES } from "../motion/skeleton";
 import { solveJoint } from "../motion/solver";
@@ -875,6 +876,10 @@ const steppingAt = (track: ActorTrack, t: number): BodyPose => {
 
 /** Seconds before and after a greeting that a hand is led to the other one. */
 const AIMED = 0.26;
+/** The chin of a catcher's mask on the reference head, where a hand takes hold of it. */
+const MASK_CHIN: Vec3 = [0, 1.61, 0.215];
+/** Seconds after which a hand that has taken the mask goes its own way with it. */
+const PULLS = 0.1;
 
 /** A nearby bobble after a feet-first stop is one recovery. Start the
  * scoop as the cleat plants, retaining the skid's feet and the turn's steps. */
@@ -1390,6 +1395,14 @@ export const sampleActor = (track: ActorTrack, t: number): ActorFrame => {
     const side = (reach.hand === "glove") === (throws === "R") ? "l" : "r";
     const model = { motion: reach.like, marker: "touch", after: t - reach.t } as const;
     pose = borrowArm(pose, model, side, Math.min(1, smooth(1 - off / ease) * 1.4));
+    if (reach.like === "mask_off" || reach.like === "mask_on") {
+      // The head goes along with a running body, and turns up to the ball.
+      const early = reach.like === "mask_off" ? t < reach.t : t > reach.t;
+      const aim = smooth(clamp01(1 - off / (early ? AIMED : PULLS)));
+      const chin = onHead(pose, [side === "r" ? -0.03 : 0.03, MASK_CHIN[1], MASK_CHIN[2]]);
+      if (aim > 0) pose = reachWithArm(pose, reach.hand, chin, { side, weight: aim, throws });
+      continue;
+    }
     if (!reach.target) continue;
     // The arm comes up by itself; only the last bit is aimed, and nothing drags it back after.
     const aim = smooth(clamp01(1 - off / Math.min(ease, AIMED)));

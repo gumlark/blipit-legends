@@ -19,6 +19,7 @@ import { workInBreak } from "./groundsCrew";
 import { retireSide } from "./halfEnd";
 import { LOFT, playBall } from "./inPlay";
 import { keepApart } from "./keepApart";
+import { throwOffMask } from "./maskOff";
 import { mixUpOf, sortItOut } from "./mixUp";
 import { openGloves } from "./openGloves";
 import type { SavedPlayerLooks } from "./physique";
@@ -184,6 +185,7 @@ const plan = (event: PlayEvent, options: BuildOptions): PlayScript => {
   fillPens(draft, event, pens(duration));
   fillBench(draft, event, bench(duration));
   workInBreak(draft, assembly);
+  throwOffMask(draft);
   draft.quiet.push([relaxed, duration]);
   const script = draft.finish(event, duration);
   // At high speed a shout would still be going on in the next play.

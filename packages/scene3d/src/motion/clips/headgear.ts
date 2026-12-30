@@ -1,0 +1,46 @@
+import { hand } from "../arms";
+import { pin } from "../clip";
+import { gesture, STANDING } from "./neutral";
+import type { ClipBuilder } from "./shared";
+
+/** The chin of the cage from below: thumb inside, fingers round the wires. */
+const CHIN = pin("r", [-0.09, 1.55, 0.2], { elbow: [0.85, -0.5, 0.1], turn: 0, flex: 5 });
+
+/** One hand takes the mask by the chin (`touch`), pulls it forward off the face and flings it aside. */
+export const maskOff: ClipBuilder = () =>
+  gesture({
+    from: STANDING,
+    duration: 1.6,
+    markers: { touch: 0.5 },
+    armR: [
+      [0.28, hand("r", [0.04, -0.1, 0.3], { elbow: [0.8, -0.6, -0.1], turn: 0 })],
+      [0.5, CHIN],
+      [0.62, hand("r", [0.02, 0.1, 0.4], { elbow: [0.85, -0.5, 0.1], turn: 0 })],
+      [0.8, hand("r", [0.4, 0.02, 0.24], { elbow: [0.7, -0.6, -0.4], turn: 10 })],
+      [0.95, hand("r", [0.46, -0.16, -0.02], { elbow: [0.5, -0.4, -0.8], turn: 20 })],
+    ],
+    gripR: [
+      [0.38, 0.1],
+      [0.5, 0.75],
+      [0.78, 0.75],
+      [0.86, 0.1],
+    ],
+  });
+
+/** One hand brings the mask up in front of the face and sets it there (`touch`). */
+export const maskOn: ClipBuilder = () =>
+  gesture({
+    from: STANDING,
+    duration: 1.6,
+    markers: { touch: 0.8 },
+    armR: [
+      [0.45, hand("r", [0.08, -0.05, 0.42], { elbow: [0.85, -0.5, 0.1], turn: 0 })],
+      [0.8, CHIN],
+      [0.95, CHIN],
+    ],
+    gripR: [
+      [0.3, 0.75],
+      [0.86, 0.75],
+      [1, 0.1],
+    ],
+  });

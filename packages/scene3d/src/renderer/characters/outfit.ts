@@ -111,7 +111,9 @@ const pieces = (spec: CharacterSpec, identity: Identity) => {
   ];
   kit.push({ part: highSocks ? "pants_high" : "pants" });
   if (highSocks) kit.push(...pair("sock"));
-  if (spec.head === "mask") kit.push({ part: "catcher_helmet" }, { part: "mask" });
+  // A catcher who has thrown off his mask keeps the helmet behind it on.
+  if (spec.head === "shell") kit.push({ part: "catcher_helmet" });
+  else if (spec.head === "mask") kit.push({ part: "catcher_helmet" }, { part: "mask" });
   // The helmet is modelled with its flap on the left.
   else if (spec.head !== "none")
     kit.push({ part: spec.head, mirrored: spec.head === "helmet" && spec.earFlap === "r" });
