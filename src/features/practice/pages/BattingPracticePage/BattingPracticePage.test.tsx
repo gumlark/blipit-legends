@@ -283,11 +283,9 @@ describe("batting", () => {
     const stage = screen.getByTestId("batting-stage");
     const finger = { button: 0, pointerId: 1, pointerType: "touch", clientX: 50 };
     fireEvent.pointerDown(stage, { ...finger, clientY: 300 });
-    expect(swing).toHaveBeenLastCalledWith(
-      expect.objectContaining({ height: "level", mayFlick: true }),
-    );
+    expect(swing).toHaveBeenLastCalledWith(expect.objectContaining({ loft: 0, mayFlick: true }));
     fireEvent.pointerMove(stage, { ...finger, clientY: 180 });
-    expect(steer).toHaveBeenLastCalledWith("lift");
+    expect(steer).toHaveBeenLastCalledWith(5);
   });
 
   it("lets a slipping finger change nothing once Tap is chosen", async () => {
@@ -306,10 +304,8 @@ describe("batting", () => {
     // No line under the finger either.
     expect(stage.querySelector("polyline")).toBeNull();
     fireEvent.pointerUp(stage, { ...finger, clientY: 180 });
-    expect(swing).toHaveBeenLastCalledWith(
-      expect.objectContaining({ height: "low", mayFlick: false }),
-    );
-    expect(steer).not.toHaveBeenCalledWith("lift");
+    expect(swing).toHaveBeenLastCalledWith(expect.objectContaining({ loft: -10, mayFlick: false }));
+    expect(steer).not.toHaveBeenCalled();
     expect(JSON.parse(localStorage.getItem("battingPractice")!)).toMatchObject({
       ...{ flicks: false, height: "low" },
     });

@@ -1,4 +1,4 @@
-import type { Launch, PitchFlight, SwingAnswer } from "../contract";
+import type { Launch, PitchFlight, SwingAnswer, SwungBat } from "../contract";
 import { atan2, clamp, cos, hypot, keep, PI, radians, sin } from "../math";
 import type { Dice } from "../random";
 import type { BatPhysics, BatTouch, Vector } from "./batPhysics";
@@ -45,7 +45,7 @@ export const planBat = (
     39,
   );
   const rate = speed / (SWEET - BAT.pivot);
-  const attack = radians(10 + 4 * vary("attack"));
+  const attack = radians(10 + (swing.shape?.loft ?? 0) + 4 * vary("attack"));
   const tilt = radians(30 - clamp(swing.aim.y, -1.5, 1.5) * 6 + 3.25 * vary("batTilt"));
   const turn = radians(4 - across * swing.aim.x * 6 + 9 * vary("batHeading"));
   const along = { x: across * cos(tilt), y: -sin(tilt) * cos(attack), z: -sin(tilt) * sin(attack) };
@@ -57,6 +57,16 @@ export const planBat = (
   const pivot = add(add(aim, forward, -(BARREL + RADIUS)), direction(0), BAT.pivot - SWEET);
   const angularVelocity = scale(cross(along, forward), rate);
   return { pivot, angularVelocity, direction, rate };
+};
+
+/** The bat at the moment of the swing, for a picture of it. A miss has one too, however late. */
+export const swungBat = (...swing: Parameters<typeof planBat>): SwungBat => {
+  const { pivot, angularVelocity, direction } = planBat(...swing);
+  return {
+    direction: measured(direction(0)),
+    pivot: measured(pivot),
+    angularVelocity: measured(angularVelocity),
+  };
 };
 
 /** A ball that only brushed the bat goes on the way it came, a little slower. */

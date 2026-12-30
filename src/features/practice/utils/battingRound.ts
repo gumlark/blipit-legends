@@ -10,7 +10,7 @@ import type { Stop } from "./intoTheNet";
 import { type Forgiving, ON_TIME } from "./ladder";
 import { type Landing, landingOf } from "./landing";
 import { type LivePitch, showPitch, showSwing, TOO_LATE } from "./livePitch";
-import { type Height, RAISED, touchedIt } from "./words";
+import { LOFT, RAISED, touchedIt } from "./words";
 
 /** The picture slows down just before the ball leaves the hand. */
 const EASES = 0.05;
@@ -41,8 +41,8 @@ export interface Outcome {
   /** Seconds early (below zero) or late that count, in a real game's time; null without a swing. */
   off: number | null;
   touched: boolean;
-  /** What the finger or the key asked for. */
-  height: Height;
+  /** Degrees more or less of climb that the finger or the key asked for. */
+  loft: number;
   /** What stopped a ball that was hit. */
   stopped: Stop["by"] | null;
 }
@@ -70,8 +70,9 @@ interface Options {
 interface Tap {
   /** Seconds between the last picture and the tap. */
   since: number;
-  height?: Height;
-  /** The ball waits for the bat a moment, so that the finger can still say where to with `steer`. */
+  /** What the swing is without a flick. */
+  loft?: number;
+  /** The ball waits for the bat a moment, so that the finger can still say where to with `steer`, up to `letGo`. */
   isTouch?: boolean;
   mayFlick?: boolean;
 }
@@ -79,7 +80,7 @@ interface Tap {
 interface Swung {
   event: PitchEvent;
   off: number;
-  height: Height;
+  loft: number;
   meets: number;
   /** When the bat gets there in the picture, and how fast the clock goes until then. */
   cracks: number;
@@ -90,7 +91,9 @@ interface Swung {
 interface Started {
   /** When the bat gets there, by the clock of the ball's flight. The touch alone decides it. */
   at: number;
-  height: Height;
+  /** What was asked for so far, and what a swing without a flick would be. */
+  loft: number;
+  usual: number;
   down: Downswing;
   /** The picture before it. */
   before: LivePitch;
@@ -240,8 +243,8 @@ export class BattingRound {
   private get outcome(): Outcome {
     const { swung, watched, isHit: touched, stopped } = this;
     return swung
-      ? { event: swung.event, off: swung.off, height: swung.height, touched, stopped }
-      : { event: watched, off: null, height: "level", touched, stopped };
+      ? { event: swung.event, off: swung.off, loft: swung.loft, touched, stopped }
+      : { event: watched, off: null, loft: 0, touched, stopped };
   }
 
   private show(): void {
@@ -257,7 +260,7 @@ export class BattingRound {
     this.options.onSettled(this.outcome);
   }
 
-  swing({ since, height = "level", isTouch = false, mayFlick = false }: Tap): boolean {
+  swing({ since, loft = 0, isTouch = false, mayFlick = false }: Tap): boolean {
     if (!this.canSwing) return false;
     const { release } = this.live;
     const now = this.time + since * this.rate;
@@ -269,7 +272,7 @@ export class BattingRound {
     const seen = (hold - time) / this.rate;
     const down = { now: time, hold, before: seen / (seen + DECIDES) };
     this.live = { ...before, script: startsDown(before.script, down, before.plate) };
-    this.started = { at, height, down, before, waited: 0, isDecided: !mayFlick };
+    this.started = { at, loft, usual: loft, down, before, waited: 0, isDecided: !mayFlick };
     return true;
   }
 
@@ -287,25 +290,31 @@ export class BattingRound {
     return this.started !== null || (this.swung !== null && this.time < this.swung.cracks);
   }
 
-  /** The finger went up or down, or came off again. When it touched stays what counts. */
-  steer(height: Height | null): void {
+  /** How far the finger has gone up or down by now, in degrees; null for not far enough. */
+  steer(loft: number | null): void {
     const { started } = this;
     if (!started || started.isDecided) return;
-    started.isDecided = true;
-    started.height = height ?? started.height;
+    started.loft = loft ?? started.usual;
+    // There is no more than all of it, so nothing is left to wait for.
+    started.isDecided = loft !== null && (loft >= LOFT.lift || loft <= LOFT.low);
   }
 
-  private answer({ at, height, down, before }: Started): void {
+  /** The finger or the key came off. When it touched stays what counts. */
+  letGo(): void {
+    if (this.started) this.started.isDecided = true;
+  }
+
+  private answer({ at, loft, down, before }: Started): void {
     const { flight, answer } = this.pitch;
     const { timing, read } = this.forgiving;
     const { spot } = flight;
     const seen = flight.tracked ?? flight.seen;
     const aim = {
       x: spot.x + (seen.x - spot.x) * read,
-      y: spot.y + (seen.y - spot.y) * read + RAISED[height],
+      y: spot.y + (seen.y - spot.y) * read + RAISED,
     };
     const off = (at - flight.arrives) * timing;
-    const event = answer({ swing: true, at: flight.arrives + off, aim });
+    const event = answer({ swing: true, at: flight.arrives + off, aim, shape: { loft } });
     const { saved } = this.options;
     const { meets, cracks, back, ...live } = showSwing(before, event, {
       now: down.now,
@@ -319,7 +328,7 @@ export class BattingRound {
     this.time -= back;
     const rate = Math.min(usual, (cracks - this.time) / THROUGH);
     this.started = null;
-    this.swung = { event, off, height, meets, cracks, rate };
+    this.swung = { event, off, loft, meets, cracks, rate };
     this.landing =
       event.outcome === "in_play" && !this.live.stop ? landingOf(this.live.script, meets) : null;
     if (!this.isHit) return;

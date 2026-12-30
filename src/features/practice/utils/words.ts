@@ -12,6 +12,11 @@ const SHAPES = [
   { below: Infinity, words: "Pop-up" },
 ] as const;
 
+/** Degrees from straight ahead up to which a ball goes to center field. */
+const CENTER = 15;
+const fieldOf = (spray: number): string =>
+  Math.abs(spray) <= CENTER ? "to center" : spray < 0 ? "to left" : "to right";
+
 const A_LITTLE = 0.014;
 const PLAIN = 0.03;
 
@@ -24,11 +29,15 @@ export const timingWords = (off: number): string => {
   return by <= PLAIN ? (off < 0 ? "Early" : "Late") : `Much too ${side}`;
 };
 
+/** Of half the strike zone's height. Any less, and it wasn't the height that he misjudged. */
+const READ = 0.1;
 /** Why a swing that was on time still missed. */
 const missWords = (event: PitchEvent): string => {
   const { swing, flight } = event.recorded!;
   if (swing.swing !== true || Math.abs(swing.at - flight.arrives) > A_LITTLE) return "Missed";
-  return swing.aim.y > flight.spot.y ? "Swung over it" : "Swung under it";
+  const over = swing.aim.y - RAISED - flight.spot.y;
+  if (Math.abs(over) < READ) return "Missed";
+  return over > 0 ? "Swung over it" : "Swung under it";
 };
 
 export const resultWords = (
@@ -39,8 +48,8 @@ export const resultWords = (
   if (stopped && event.outcome === "in_play") return "Into the cage";
   if (event.result === "homerun") return "Home run!";
   if (event.outcome === "in_play") {
-    const angle = event.recorded?.launch?.angle ?? 0;
-    return SHAPES.find(({ below }) => angle < below)!.words;
+    const { angle = 0, spray = 0 } = event.recorded?.launch ?? {};
+    return `${SHAPES.find(({ below }) => angle < below)!.words} ${fieldOf(spray)}`;
   }
   if (event.outcome === "foul") return "Foul ball";
   if (event.outcome === "swinging_strike" || event.swung) return missWords(event);
@@ -75,11 +84,10 @@ export const HEIGHTS: readonly { value: Height; label: string; detail: string }[
   { value: "level", label: "Straight", detail: "A normal swing" },
   { value: "low", label: "Down", detail: "Grounders and low line drives" },
 ];
-/**
- * Lifting a ball means getting a little under it. These are small on purpose: the bat is not much
- * thicker than the ball, so more would pop it up or miss it.
- */
-export const RAISED: Record<Height, number> = { level: 0.03, lift: -0.02, low: 0.12 };
+/** Degrees that an uppercut climbs more steeply than a level swing, and a chop less, at most. */
+export const LOFT: Record<Height, number> = { lift: 5, level: 0, low: -10 };
+/** The bat goes a little over the middle of the ball. Under it, every good swing would be a pop-up. */
+export const RAISED = 0.03;
 
 /** Why a swing that was on time didn't hit the ball well. */
 export const whyNot = (event: PitchEvent): string => {
@@ -90,13 +98,20 @@ export const whyNot = (event: PitchEvent): string => {
 };
 
 /** How a swing was read, for a player to see that the flick got through. */
-export const readAs = (height: Height): string =>
-  ({ lift: "Swung up", level: "", low: "Swung down" })[height];
+export const readAs = (loft: number): string =>
+  loft === 0 ? "" : loft > 0 ? "Swung up" : "Swung down";
 
-/** What a flick of the finger, `up` pixels long, asks for. A shorter one is still a tap. */
-export const flicked = (up: number): Height | null =>
-  Math.abs(up) < FLICK ? null : up > 0 ? "lift" : "low";
-const FLICK = 14;
+/** How far a finger has to go for a flick at all, and for all that one can do, in pixels. */
+const FLICK = { least: 14, most: 70 } as const;
+
+/** What a flick `up` pixels long asks of the swing, in degrees. A short one is still a tap. */
+export const flicked = (up: number): number | null => {
+  const far = Math.abs(up);
+  if (far < FLICK.least) return null;
+  // The shortest one is worth something already, so that it never turns into a level swing.
+  const share = Math.min(1, Math.max(0.01, (far - FLICK.least) / (FLICK.most - FLICK.least)));
+  return share * (up > 0 ? LOFT.lift : LOFT.low);
+};
 
 export const touchedIt = ({ outcome }: PitchEvent): boolean =>
   outcome === "foul" || outcome === "in_play";

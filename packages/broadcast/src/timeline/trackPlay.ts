@@ -1144,8 +1144,10 @@ export const playAsRecorded = (
   const pull = batter.where(contactAt).at[0] < 0 ? -1 : 1;
   const angle = ((play.launch?.spray ?? 0) * Math.PI) / 180;
   batter.aimSwing(contactAt, {
-    pull: (angle * pull) / (Math.PI / 5),
-    loft: LOFT[event.contact ?? "bunt"] ?? 0,
+    aim: {
+      pull: (angle * pull) / (Math.PI / 5),
+      loft: LOFT[event.contact ?? "bunt"] ?? 0,
+    },
   });
   const weak = event.contact === "weak_grounder" || event.contact === "pop_up";
   const sound = event.contact === "bunt" ? "bat_bunt" : weak ? "bat_weak" : "bat_solid";

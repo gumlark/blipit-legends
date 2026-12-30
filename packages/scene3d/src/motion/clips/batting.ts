@@ -119,7 +119,53 @@ const ONE_HANDED: typeof FINISH = {
   bat: [0.03, 1.5, -0.42, -0.6, -0.15, 0.65],
   onBat: [1, 0],
 };
-export const finishOf = (style: number): typeof FINISH => (letsGo(style) ? ONE_HANDED : FINISH);
+
+type Row = readonly number[];
+/** Where hands and bat go after an uppercut and after a chop: seconds after contact, and a row. */
+const SHAPED = {
+  /** Up over the front shoulder, beside the head. */
+  high: [
+    [0.018, 0.32, 0.95, 0.28, 0.74, -0.03, 0.66],
+    [0.045, 0.37, 1.04, 0.18, 0.97, 0.18, 0.08],
+    [0.085, 0.42, 1.19, -0.09, 0.66, 0.5, -0.56],
+    [0.14, 0.36, 1.45, -0.28, 0.0, 0.62, -0.78],
+    [0.21, 0.24, 1.62, -0.37, -0.58, 0.5, -0.62],
+    [0.3, 0.13, 1.71, -0.39, -0.93, 0.26, -0.1],
+    [0.42, 0.08, 1.75, -0.36, -0.82, 0.06, 0.45],
+  ],
+  /** Out in front of the belt, with both arms long. */
+  low: [
+    [0.018, 0.33, 0.9, 0.29, 0.74, -0.15, 0.66],
+    [0.045, 0.39, 0.91, 0.18, 0.99, -0.08, 0.05],
+    [0.085, 0.44, 0.94, -0.08, 0.7, 0.03, -0.7],
+    [0.14, 0.4, 1.0, -0.27, 0.0, 0.1, -1],
+    [0.21, 0.4, 1.02, -0.36, -0.2, 0.1, -0.95],
+    [0.3, 0.4, 1.05, -0.4, -0.45, 0.12, -0.88],
+    [0.42, 0.39, 1.06, -0.41, -0.55, 0.12, -0.82],
+  ],
+} as const;
+const FINISHED_HIGH = { bat: [0.1, 1.74, -0.33, -0.7, -0.06, 0.6], chest: [44, -24, 4], hip: 0.9 };
+const FINISHED_LOW = { bat: [0.39, 1.05, -0.41, -0.58, 0.1, -0.8], chest: [30, 6, -2], hip: 0.84 }; // prettier-ignore
+
+const between = (a: Row, b: Row, k: number): number[] => a.map((v, i) => v + (b[i]! - v) * k);
+const rowsOf = (shape: number) => (shape > 0 ? SHAPED.high : SHAPED.low);
+
+/** A chop is short, and whoever hits one keeps both hands on the bat. */
+const oneHand = (style: number, shape: number): boolean => letsGo(style) && shape >= 0;
+
+export const finishOf = (style: number, shape = 0): typeof FINISH => {
+  const level = oneHand(style, shape) ? ONE_HANDED : FINISH;
+  if (shape === 0) return level;
+  const { bat, chest, hip } = shape > 0 ? FINISHED_HIGH : FINISHED_LOW;
+  const k = Math.abs(shape);
+  const [x, y, z] = level.pelvis;
+  return {
+    ...level,
+    pelvis: [x, y + (hip - y) * k, z],
+    chest: between(level.chest, chest, k),
+    bat: between(level.bat, bat, k),
+  };
+};
 
 /** Seconds the recorded swing takes from the hands starting to contact. */
 const RECORDED_LAUNCH = 0.2;
@@ -130,16 +176,19 @@ interface SwingPlan {
   loadShift?: number;
   end: number;
   aim?: SwingAim;
+  shape?: number;
   finish?: typeof FINISH;
 }
 
 /** Load, stride, and swing with contact at `c`; `launch` seconds before it the hands go. */
 export const swing = (
   style: number,
-  { c, launch, loadShift = 0, end, aim, finish = FINISH }: SwingPlan,
+  { c, launch, loadShift = 0, end, aim, shape, finish = FINISH }: SwingPlan,
 ): AuthoredClip => {
   const s = stance(style);
-  const { pull = 0, loft = 0 } = aim ?? {};
+  const { pull = 0 } = aim ?? {};
+  // What he meant to do says how he finishes, if anybody knows it, and the ball otherwise.
+  const loft = shape === undefined ? (aim?.loft ?? 0) : 0;
   const go = c - launch;
   const plant = go - 0.07;
   const k = launch / 0.14;
@@ -153,17 +202,23 @@ export const swing = (
   /** The second swing coils less, so its hands go back less far for the same bend in the arm. */
   const hands = nth === 1 ? 0.0 : -0.045;
   /** The recorded trunk, from the load to the end of the follow-through, at a batter's tempo. */
-  const trunk = (from: readonly number[], keys: Keys, to: readonly number[], add: Vec3): Keys => {
+  const trunk = (
+    from: readonly number[],
+    keys: Keys,
+    { to, add, usual = to }: { to: readonly number[]; add: Vec3; usual?: readonly number[] },
+  ): Keys => {
     const first = keys[0][0];
     const played = keys.slice(1).map(([t, yaw, pitch, roll]) => {
+      const late = smooth((t - 0.02) / 0.2);
+      const on = (i: number): number => (to[i]! - usual[i]!) * late;
       const through = smooth((t + 0.1) / 0.1) * smooth(1 - (t - 0.05) / 0.2);
       return [
         t < -RECORDED_LAUNCH
           ? (go * (t - first)) / (-RECORDED_LAUNCH - first)
           : c + (t * launch) / RECORDED_LAUNCH,
-        yaw + add[0] * through,
-        pitch + add[1] * through,
-        roll + add[2] * through,
+        yaw + add[0] * through + on(0),
+        pitch + add[1] * through + on(1),
+        roll + add[2] * through + on(2),
       ];
     });
     return [key(0, from), ...played, key(end, to)];
@@ -175,10 +230,20 @@ export const swing = (
     const [sin, cos] = [Math.sin(turn), Math.cos(turn)];
     return [t, x, y, z, dx * cos + dz * sin, dy, dz * cos - dx * sin];
   };
+  const meant = shape ?? loft;
   const high = loft * 0.09;
   /** After it the arms come nearly as far up on a grounder. */
   const over = Math.max(high, high * 0.8);
   const tilt = Math.max(loft, 0);
+  /** Up or down from where a level swing would be then, as far as he meant to. */
+  const shaped = (row: number[]): number[] => {
+    if (!shape) return row;
+    const [t, ...level] = row;
+    const rows = rowsOf(shape);
+    const nth = rows.findIndex(([seconds]) => Math.abs(after(seconds) - t!) < 1e-6);
+    const [, ...goes] = rows[nth]!;
+    return [t!, ...between(level, goes, Math.abs(shape))];
+  };
   return {
     duration: end,
     loop: false,
@@ -193,16 +258,20 @@ export const swing = (
       [c, -0.01, 0.853, -0.1],
       [after(0.1), 0.02, 0.87, -0.08],
       [after(0.3), 0.1, 0.88, -0.05],
-      key(end, FINISH.pelvis),
+      key(end, finish.pelvis),
     ],
-    hips: trunk(s.hips, recorded.hips, FINISH.hips, [pull * 7, 0, 0]),
-    chest: trunk(s.chest, recorded.chest, FINISH.chest, [pull * 8 - 8, loft * -4, loft * 3]),
+    hips: trunk(s.hips, recorded.hips, { to: FINISH.hips, add: [pull * 7, 0, 0] }),
+    chest: trunk(s.chest, recorded.chest, {
+      to: finish.chest,
+      usual: FINISH.chest,
+      add: [pull * 8 - 8, meant * -4, meant * 3],
+    }),
     look: [
       [0, ...PITCHER],
       [go, ...PITCHER],
       [before(0.03), 1.0, 0.8, 0.95],
       [after(0.08), 0.6, 0.75, 0.9],
-      [after(0.4), 14, 2.5 + loft * 3, 5 - pull * 9],
+      [after(0.4), 14, 2.5 + meant * 3, 5 - pull * 9],
     ],
     armL: [
       [0, batArmL],
@@ -269,21 +338,23 @@ export const swing = (
       [before(0.037), 0.01, 0.955, 0.468, -0.87, -0.17, 0.45],
       barrel(before(0.015), [0.15, 0.91, 0.43, -0.36, -0.2, 0.91], 0.6),
       barrel(c, [0.25, 0.9, 0.36, 0.21, -0.17, 0.96], 1),
-      barrel(after(0.018), [0.32, 0.93 + high * 0.3, 0.28, 0.74, -0.11, 0.66], 0.8),
-      barrel(after(0.045), [0.37, 0.98 + high * 0.6, 0.18, 0.99, 0.02, 0.05], 0.5),
-      [after(0.085), 0.42, 1.06 + high, -0.1, 0.7, 0.24 + tilt * 0.15, -0.66],
-      [after(0.14), 0.36, 1.27 + over * 1.3, -0.29, 0.0, 0.32 + tilt * 0.2, -0.94],
-      ...(oneHanded
-        ? [
-            [after(0.21), 0.26, 1.42 + over, -0.46, -0.5, 0.28 + tilt * 0.1, -0.75],
-            [after(0.3), 0.1, 1.5 + over * 0.6, -0.52, -0.9, 0.1, -0.2],
-            [after(0.42), 0.0, 1.52 + over * 0.3, -0.47, -0.75, -0.05, 0.4],
-          ]
-        : [
-            [after(0.21), 0.2, 1.39 + over, -0.36, -0.66, 0.2 + tilt * 0.1, -0.62],
-            [after(0.3), 0.08, 1.45 + over * 0.6, -0.36, -0.93, 0.06, -0.05],
-            [after(0.42), 0.03, 1.48 + over * 0.3, -0.33, -0.78, -0.1, 0.45],
-          ]),
+      ...[
+        barrel(after(0.018), [0.32, 0.93 + high * 0.3, 0.28, 0.74, -0.11, 0.66], 0.8),
+        barrel(after(0.045), [0.37, 0.98 + high * 0.6, 0.18, 0.99, 0.02, 0.05], 0.5),
+        [after(0.085), 0.42, 1.06 + high, -0.1, 0.7, 0.24 + tilt * 0.15, -0.66],
+        [after(0.14), 0.36, 1.27 + over * 1.3, -0.29, 0.0, 0.32 + tilt * 0.2, -0.94],
+        ...(oneHanded
+          ? [
+              [after(0.21), 0.26, 1.42 + over, -0.46, -0.5, 0.28 + tilt * 0.1, -0.75],
+              [after(0.3), 0.1, 1.5 + over * 0.6, -0.52, -0.9, 0.1, -0.2],
+              [after(0.42), 0.0, 1.52 + over * 0.3, -0.47, -0.75, -0.05, 0.4],
+            ]
+          : [
+              [after(0.21), 0.2, 1.39 + over, -0.36, -0.66, 0.2 + tilt * 0.1, -0.62],
+              [after(0.3), 0.08, 1.45 + over * 0.6, -0.36, -0.93, 0.06, -0.05],
+              [after(0.42), 0.03, 1.48 + over * 0.3, -0.33, -0.78, -0.1, 0.45],
+            ]),
+      ].map(shaped),
       key(end, finish.bat),
     ],
   };
@@ -297,8 +368,14 @@ const facingPitch = (style: number) => ({
   loadShift: styled(style, -0.025, 0.025),
 });
 
-export const batSwing: ClipBuilder = ({ style, aim }) =>
-  swing(style, { ...facingPitch(style), end: 1.15, aim, finish: finishOf(style) });
+export const batSwing: ClipBuilder = ({ style, aim, shape }) =>
+  swing(style, {
+    ...facingPitch(style),
+    end: 1.15,
+    aim,
+    shape,
+    finish: finishOf(style, shape),
+  });
 
 /** Load and stride, recognize the pitch, hold up and watch it into the mitt. */
 export const batTake: ClipBuilder = ({ style }) => {
