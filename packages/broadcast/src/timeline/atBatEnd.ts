@@ -16,6 +16,7 @@ import type { FoulPlan } from "./foulBall";
 import { followFoul, foulLaunch, intoNet, planFoul } from "./foulBall";
 import { throughNet } from "./intoBigNet";
 import { intoTheSeats } from "./intoTheSeats";
+import { netLoudness } from "./netLoudness";
 import type { Delivery } from "./pitchSequence";
 import { receivePitch, swingAsRecorded, swingAt } from "./pitchSequence";
 import type { PlunkedPart } from "./plunk";
@@ -332,7 +333,10 @@ export const playFoul = (
     draft.dead(stops, rolls.to);
   } else draft.dead(cross + hang, to);
   draft.sound(cross, "bat_foul", crossing, 0.9);
-  if (net) draft.sound(net.t, net.at[1] > LOW_WALL_HEIGHT ? "net" : "backstop", net.at, 0.5);
+  if (net) {
+    const sound = net.at[1] > LOW_WALL_HEIGHT ? "screen" : "backstop";
+    draft.sound(net.t, sound, net.at, netLoudness(net.speed, net.t - cross));
+  }
   // The picture stays home for a foul that goes straight back.
   // From center field it is seen to make the net swing and drop from it.
   if (kind === "back")

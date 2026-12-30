@@ -171,6 +171,7 @@ export type SoundId =
   | "glove_pop"
   | "glove_catch"
   | "backstop"
+  | "screen"
   | "net"
   | "wall"
   | "slide"
