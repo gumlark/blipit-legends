@@ -28,7 +28,7 @@ import { bodies } from "./scene/contactSources";
  */
 
 /** Where the ball is in the park, and its radius: 0 without one. */
-const held: IUniform<Vector4> = { value: new Vector4() };
+const held: IUniform<Vector4> = { value: new Vector4(0, 0, 0, 0) };
 /** The fine map, how to get there from the park, and the way to the lamp that casts it. `w` is 0 while
  * there is none, or how much of the light from there is that lamp's: at sundown the sky shines too. */
 const fineMap: IUniform<DepthTexture | null> = { value: null };

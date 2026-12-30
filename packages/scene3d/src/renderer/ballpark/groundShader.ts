@@ -168,7 +168,8 @@ vec3 groundColor(vec3 world, vec3 toEye) {
   vec3 grass = vec3(0.040, 0.084, 0.013) * mix(vec3(1.0), blades, 0.85) * mix(vec3(1.0), tufts, 0.4);
   #ifdef TURF
   // Where blades stand up from it (turf.ts), this is the shade between them.
-  float level = log2(max(0.01, length(toEye) * turfDot / TURF));
+  // The photo that lights the park is taken with no dot size: no blades stand there to shade it.
+  float level = turfDot > 0.0 ? log2(max(0.01, length(toEye) * turfDot / TURF)) : 9.0;
   float under = 1.0 - smoothstep(1.0, TURF_ENDS, level);
   blades = mix(blades, vec3(1.0), 0.8 * under);
   // The finest blades hide the most of it, so it can be the darkest there.
