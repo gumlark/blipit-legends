@@ -118,6 +118,8 @@ const FREE = { catch: 0.55, throw: 0.6, deflection: 0.18 };
 const GATHERS = 0.38;
 /** Metres a second at which they get there when they need the time to come round first. */
 const HURRIES = 5;
+/** And when they are late for the out, a sprint. */
+const SPRINTS = 7;
 /** Seconds in which the hips come round with the first strides; slower, and the legs cross more. */
 const COMES_ROUND = 0.3;
 /** Seconds until both feet are down after a run to the bag; stepping off sooner crosses the legs. */
@@ -404,7 +406,7 @@ export class Defense {
           const first = step.deflection.points[0]!;
           this.lastSeen = [first[1], Math.max(BALL_RADIUS, first[2]), first[3]];
           actor.reach("glove", control, this.lastSeen, Math.min(0.14, control - t));
-        }
+        } else draft.drop(t, role);
         if (motion === "field_slide") {
           const seen = step.deflection.points
             .filter(([tick]) => tick <= TICKS)
@@ -412,7 +414,7 @@ export class Defense {
           if (seen.length) (actor.track.spills ??= []).push(seen);
         }
         this.loosePath = step.deflection;
-      }
+      } else if (!step.untouched) draft.drop(t, role);
       draft.sound(t, "glove_catch", at, 0.35);
       return;
     }
@@ -927,9 +929,9 @@ export class Defense {
     const { at, yaw } = actor.where(t);
     const round = turnBy(0, yawToward(at, to) - yaw, 1);
     const over = Math.abs(round) - OPENS_UP;
-    if (over <= 0 || by - t < 0.1) return t;
+    if (over <= 0) return t;
     actor.loop("stand", t);
-    return actor.face(t, yaw + Math.sign(round) * over, by - t);
+    return actor.face(t, yaw + Math.sign(round) * over, Math.max(QUICK_STEP, by - t));
   }
 
   /** An out on the bases, and whoever had to carry the ball there. */
@@ -944,10 +946,11 @@ export class Defense {
     const spot = out.at ? edgeOf((out.at - 1) as Bag) : spotOn(this.wayFor(holder.role), t);
     const from = Math.min(this.free.get(holder.role)!, holder.since + GATHERS);
     const metres = distance(actor.setsOffFrom(from).at, spot);
-    if (metres > 0.4 && t > from + 0.15) {
+    if (metres > 0.4) {
       actor.keepsBall(from);
       const t0 = this.stepsRound(actor, from, { to: spot, by: t - metres / HURRIES });
-      actor.go({ t0, t1: Math.max(t, t0 + metres / 8), via: [spot], turnIn: COMES_ROUND });
+      const quickest = t0 + metres / SPRINTS;
+      actor.go({ t0, t1: Math.max(t, quickest), via: [spot], turnIn: COMES_ROUND });
     }
     // On screen a hard run to the bag can end just after the engine's out.
     const done = Math.max(t + 0.1, from, actor.arrival);

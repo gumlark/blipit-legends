@@ -352,7 +352,10 @@ const takeThrow = (
   draft.fly(...recordedThrow(path, receive - release, release, receive, hand, glove));
   draft.threw({ from: "P", to: cover, t0: release, t1: receive });
   draft.sound(receive, "glove_catch", glove, miss ? 0.32 : 0.8);
-  if (miss === "drop") return chase(draft, move, zero, cover, glove);
+  if (miss === "drop") {
+    draft.drop(receive, cover);
+    return chase(draft, move, zero, cover, glove);
+  }
   draft.hold(receive, cover, "glove");
   return tag ?? receive;
 };
