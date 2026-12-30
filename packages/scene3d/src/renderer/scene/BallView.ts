@@ -15,13 +15,25 @@ import { lightRound } from "../ballShade";
 import { movesByItself } from "../finish/moving";
 import type { Smear, Surroundings } from "./baseball";
 import { baseballMaterial, baseballShape } from "./baseball";
-import { shadowBall } from "./contactSources";
+import { shadowBall, shadowFar } from "./contactSources";
 
-/** Smallest share of the picture's height the ball may shrink to, so a phone can follow it. */
-const MIN_SCREEN = 0.0052;
+/**
+ * The ball has its real size, near and far. Only where that is less than one dot of the page, as in
+ * the outfield on an upright phone, is it drawn as large as this many dots, so that it doesn't flicker.
+ */
+const LEAST_DOTS = 1;
+/** Who wants less movement watches a hit from the plate, up to the next pitch. */
+const LEAST_FROM_AFAR = 1.5;
+/** For whoever has to hit it, the smallest share of the picture's height that a pitch has. */
+const PITCH = 0.0099;
+/** Below this share of the picture's height it shines more and more, to be found against the sky. */
+const FAINT = 0.0052;
 const MAX_GROWTH = 7;
 
-/** Drawn this many times larger than life, a ball is too far away for its seams to be seen. */
+/** Dots high that a ball is where its shadow begins to lose its shape, and where only a spot is left. */
+const SHAPELESS = { from: 4, until: 1.5 };
+
+/** This many times smaller than where it begins to shine, a ball is too far away for its seams to be seen. */
 const SPECK = 4;
 
 /** Metres from a hand, a glove or the bat within which the ball has its true size, and full growth. */
@@ -92,13 +104,11 @@ const HOLDS = {
 /** Seconds a television camera's shutter is open for one picture of play at full speed. */
 const SHUTTER = 1 / 2000;
 
-/** How much larger a ball is drawn from afar for somebody who has to hit it. */
-const STANDS_OUT = 1.9;
-/**
- * The camera flies close behind a ball that was hit, so it is hardly ever larger than life.
- * Seen from the plate, for whoever wants less movement, it must be larger to be seen.
- */
-const FOLLOWED = { near: 2, far: 4.5 };
+/** The pitcher had it last. Not so a ball that was hit before, while he takes the next one. */
+const isFromPitcher = (ball: readonly BallSegment[], t: number): boolean => {
+  const held = ball.findLast((part) => part.t0 <= t && part.kind === "held");
+  return held?.kind === "held" && held.by === "P";
+};
 
 export interface BallMoment {
   ball: readonly BallSegment[];
@@ -109,13 +119,15 @@ export interface BallMoment {
   hold?: () => BallHold | null;
   /** Seconds of play in each second of the viewer's. */
   rate?: number;
+  /** How high the picture is, in dots of the page, or in those drawn if they are fewer. */
+  dots?: number;
 }
 
 export class BallView {
   private readonly mesh: Mesh<BufferGeometry, MeshStandardMaterial>;
 
-  private standsOut = false;
-  private followed: keyof typeof FOLLOWED | null = null;
+  private isPitch = false;
+  private followed: "near" | "far" | null = null;
 
   constructor(private readonly scene: Scene) {
     this.mesh = new Mesh(baseballShape(), movesByItself(baseballMaterial()));
@@ -125,9 +137,9 @@ export class BallView {
     scene.add(this.mesh);
   }
 
-  /** Makes it easy to follow. */
+  /** Somebody has to hit it, so a pitch is a little larger until it was hit. */
   standOut(): void {
-    this.standsOut = true;
+    this.isPitch = true;
   }
 
   /** Draws it over whatever is marked on the picture. */
@@ -137,13 +149,13 @@ export class BallView {
   }
 
   /** Everybody looks at it now: from near, with a camera that flies along, or from afar. */
-  follow(from: keyof typeof FOLLOWED | null): void {
+  follow(from: "near" | "far" | null): void {
     this.followed = from;
   }
 
   update(
     at: Vec3 | null,
-    { ball, time, turned, hold: held, rate = 1 }: BallMoment,
+    { ball, time, turned, hold: held, rate = 1, dots = 720 }: BallMoment,
     camera: PerspectiveCamera,
   ): void {
     this.mesh.visible = at !== null;
@@ -152,13 +164,19 @@ export class BallView {
     this.mesh.position.set(x, y, z);
     const metres = camera.position.distanceTo(this.mesh.position);
     const pictureHeight = 2 * metres * Math.tan((camera.fov * Math.PI) / 360);
+    const share = (2 * BALL_RADIUS) / pictureHeight;
+    const wanted = FAINT / share;
     const least =
-      MIN_SCREEN * (this.followed ? FOLLOWED[this.followed] : this.standsOut ? STANDS_OUT : 1);
-    const wanted = (least * pictureHeight) / (2 * BALL_RADIUS);
-    const grown = Math.min(MAX_GROWTH, Math.max(1, wanted)) - 1;
+      this.isPitch && !this.followed && isFromPitcher(ball, time)
+        ? PITCH
+        : (this.followed === "far" ? LEAST_FROM_AFAR : LEAST_DOTS) / dots;
+    const grown = Math.min(MAX_GROWTH, Math.max(1, least / share)) - 1;
     const freedom = freedomOf({ ball }, time, at);
     const size = 1 + grown * freedom;
     this.mesh.scale.setScalar(size);
+    const { from, until } = SHAPELESS;
+    const high = size * share * dots;
+    shadowFar.set(this.mesh, Math.min(1, Math.max(0, (from - high) / (from - until))));
     const ground = groundHeight(x, z);
     const up = Math.max(0, y - ground - BALL_RADIUS);
     // However large it is drawn, it lies on the ground, not in it.
@@ -197,7 +215,7 @@ export class BallView {
       gloved: hold && hold.gloved,
       metres,
       inPicture,
-      size: (2 * BALL_RADIUS) / pictureHeight,
+      size: share,
     });
     // Drawn larger than life, it still spins and rolls, until it is a speck without seams. In a
     // hand that far away nobody sees how it is turned.

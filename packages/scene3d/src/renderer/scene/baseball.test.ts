@@ -37,28 +37,71 @@ describe("the seam of a baseball", () => {
   });
 });
 
-describe("a ball the camera follows", () => {
-  it("is hardly larger than any other, but shines, and is larger when it is watched from afar", () => {
+describe("the size of a ball", () => {
+  /** An upright phone and a wide screen: how high the picture is on the page, and the camera's angle. */
+  const PHONE = { dots: 598, fov: 44 };
+  const WIDE = { dots: 1080, fov: 33 };
+  const inHand: BallSegment = { t0: -1, t1: 0, kind: "held", by: "P", hand: "throwing" };
+  const flies: BallSegment = {
+    ...{ t0: 0, t1: 4, kind: "flight", from: [0, 1, 0], to: [0, 1, -90], accel: [0, -9.8, 0] },
+  } as const;
+  type As = "hit" | "from afar" | "hit before" | "lying" | "pitch";
+  const drawnAt = (metres: number, { dots, fov }: typeof PHONE, as: As) => {
     const scene = new Scene();
     const view = new BallView(scene);
-    const camera = new PerspectiveCamera(30, 1, 0.1, 500);
-    camera.position.z = -40;
-    const ball: BallSegment[] = [
-      { t0: 0, t1: 4, kind: "flight", from: [0, 1, 0], to: [0, 30, -90], accel: [0, -9.8, 0] },
-    ];
-    const sizeOf = (from: "near" | "far" | null) => {
-      view.follow(from);
-      view.update([0, 30, -90], { ball, time: 2 }, camera);
-      return scene.children[0]!.scale.x;
-    };
-    const { material } = scene.children[0] as Mesh<BufferGeometry, MeshStandardMaterial>;
-    const usual = sizeOf(null);
-    const dim = material.emissiveIntensity;
-    expect(sizeOf("near")).toBeGreaterThan(usual);
-    expect(sizeOf("near")).toBeLessThanOrEqual(usual * 2);
-    expect(material.emissiveIntensity).toBeGreaterThan(dim);
-    expect(sizeOf("far")).toBeGreaterThan(sizeOf("near") * 1.2);
-    expect(sizeOf(null)).toBe(usual);
+    const camera = new PerspectiveCamera(fov, 1, 0.1, 500);
+    camera.position.set(0, 20, 0);
+    camera.lookAt(0, 20, -metres);
+    const at = [0, 20, -metres] as const;
+    const ball: BallSegment[] =
+      as === "lying"
+        ? [{ t0: 0, t1: 9, kind: "dead", at }]
+        : as === "hit before"
+          ? [flies]
+          : [inHand, flies];
+    view.standOut();
+    if (as === "hit") view.follow("near");
+    if (as === "from afar") view.follow("far");
+    view.update(at, { ball, time: 2, dots }, camera);
+    const { scale, material } = scene.children[0] as Mesh<BufferGeometry, MeshStandardMaterial>;
+    return { size: scale.x, shines: material.emissiveIntensity };
+  };
+  it("is its real one on a wide screen, all the way to the outfield wall, in the air and lying", () => {
+    for (const metres of [5, 20, 40, 70, 100])
+      for (const as of ["hit", "lying"] as const)
+        expect(drawnAt(metres, WIDE, as).size, `${as} at ${metres}`).toBeLessThan(1.05);
+  });
+  it("is its real one on an upright phone as far as the infield goes", () => {
+    for (const as of ["hit", "lying"] as const)
+      expect(drawnAt(50, PHONE, as).size).toBeCloseTo(1, 1);
+  });
+  it("grows on an upright phone only so far that it fills one dot of the page", () => {
+    for (const metres of [70, 100, 120])
+      for (const as of ["hit", "lying"] as const) {
+        const { size } = drawnAt(metres, PHONE, as);
+        const high = 2 * metres * Math.tan((PHONE.fov * Math.PI) / 360);
+        expect((size * 2 * BALL_RADIUS * PHONE.dots) / high).toBeCloseTo(1, 1);
+        expect(size).toBeLessThan(2.4);
+      }
+  });
+  it("is a little larger for a pitch, until it was hit, and for who watches a hit from the plate", () => {
+    const pitch = drawnAt(18, PHONE, "pitch").size;
+    expect(pitch).toBeGreaterThan(1.3);
+    expect(pitch).toBeLessThan(2.2);
+    expect(drawnAt(18, PHONE, "hit").size).toBe(1);
+    expect(drawnAt(100, PHONE, "from afar").size).toBeCloseTo(
+      1.5 * drawnAt(100, PHONE, "hit").size,
+      1,
+    );
+  });
+  it("stays as it is for a hit that is still up while the pitcher takes the next ball", () => {
+    for (const metres of [20, 50, 100])
+      expect(drawnAt(metres, PHONE, "hit before").size).toBe(drawnAt(metres, PHONE, "hit").size);
+  });
+  it("shines instead, once it was hit, to be found against the sky and the seats", () => {
+    const pitch = drawnAt(10, PHONE, "pitch").shines;
+    for (const metres of [10, 100])
+      expect(drawnAt(metres, PHONE, "hit").shines).toBeGreaterThan(pitch + 0.2);
   });
 });
 
@@ -94,13 +137,13 @@ describe("the turn of a ball", () => {
     const camera = new PerspectiveCamera(42, 1, 0.1, 500);
     const turn = { turn: [0, 1, 0, 0] as const, spin: 100, axis: [1, 0, 0] as const };
     const turned = () => turn as unknown as BallTurn;
-    view.update([0, 1, -metres], { ball: DEAD, time: 1, turned }, camera);
+    view.update([0, 1, -metres], { ball: DEAD, time: 1, turned, dots: 200 }, camera);
     return { by: scene.children[0]!.quaternion.y, size: scene.children[0]!.scale.x };
   };
   it("shows also when the ball is drawn larger than life", () => {
     expect(turnedAt(5)).toEqual({ by: 1, size: 1 });
     const far = turnedAt(40);
-    expect(far.size).toBeGreaterThan(1.5);
+    expect(far.size).toBeGreaterThan(1.8);
     expect(far.by).toBe(1);
   });
 });

@@ -150,7 +150,8 @@ describe("ground contact under moving objects", () => {
       const at = [0, BALL_RADIUS, 0] as const;
       for (const z of [2, 90]) {
         camera.position.set(0, 2, z);
-        view.update(at, { time: 0, ball: [{ kind: "dead", t0: 0, t1: 1, at }] }, camera);
+        const ball: BallSegment[] = [{ kind: "dead", t0: 0, t1: 1, at }];
+        view.update(at, { time: 0, ball }, camera);
         expect(frame().at(-1)!.power).toBeCloseTo(shade, 2);
       }
       view.dispose();
