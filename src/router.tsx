@@ -130,7 +130,7 @@ function HomeRoute() {
 /** Route element for `/teams`, `/teams/new`, `/teams/:teamId/edit`. */
 function TeamsRoute() {
   const ctx = useOutletContext<AppShellOutletContext>();
-  return <ManageTeamsScreen onBack={ctx.onBackToHome} hasActiveGame={ctx.hasActiveSession} />;
+  return <ManageTeamsScreen hasActiveGame={ctx.hasActiveSession} />;
 }
 
 /**
