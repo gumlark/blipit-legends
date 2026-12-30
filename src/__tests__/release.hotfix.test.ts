@@ -369,8 +369,8 @@ describe("a release, in a real repository", () => {
       head: { sha: cut },
       merge_commit_sha: merged,
     });
-    /** Runs the gate without waiting, with a `gh` that knows only these answers. */
-    const gate = (commit: string, runs: Record<string, Run[]>, pulls?: object[]) => {
+    /** Runs a command with a `gh` that knows only these answers. */
+    const asking = (args: string[], runs: Record<string, Run[]>, pulls?: object[]) => {
       const answers: Record<string, unknown> = {
         "repos/o/r/rules/branches/master": [
           { type: "deletion" },
@@ -400,8 +400,11 @@ console.log(JSON.stringify(answer));
 `,
         { mode: 0o755 },
       );
-      return runWith(["gate", commit, "0"], { GH_REPO: "o/r", PATH: `${bin}:${process.env.PATH}` });
+      return runWith(args, { GH_REPO: "o/r", PATH: `${bin}:${process.env.PATH}` });
     };
+    /** Runs the gate without waiting. */
+    const gate = (commit: string, runs: Record<string, Run[]>, pulls?: object[]) =>
+      asking(["gate", commit, "0"], runs, pulls);
 
     it("doesn't wait when the pull request's checks passed on the same files", () => {
       const at = merge();
@@ -498,6 +501,96 @@ console.log(JSON.stringify(answer));
       const { status, stdout } = gate(fixed, { [fixed]: [checks(5, "workflow_dispatch")] });
       expect(stdout).toContain(`have passed on ${fixed.slice(0, 9)}`);
       expect(status).toBe(0);
+    });
+
+    describe("which is only the cut of a release", () => {
+      /** Cuts a release with yarn release's own script, and lets a test add something to it. */
+      const cutAfter = (change?: () => void) => {
+        commit("Bats", {
+          ".changes/bats.md": "---\nlevel: patch\n---\n\n- Clubs.\n- Balls.\n",
+          ".changes/README.md": "# Notes\n",
+        });
+        const tested = git("rev-parse", "HEAD");
+        git("checkout", "--quiet", "-b", "release/1.2.0");
+        expect(run("cut").stderr).toBe("");
+        change?.();
+        commit("Release 1.2.0", {});
+        return tested;
+      };
+      const edit = (file: string, from: string, to: string) => {
+        expect(read(file)).toContain(from);
+        writeFileSync(join(work, file), read(file).replace(from, to));
+      };
+      const reuses = (tested: string, runs = [checks(1, "push")]) => {
+        const { status, stdout } = asking(["passed-on"], { [tested]: runs });
+        // It never stops a workflow, which then runs everything.
+        expect(status).toBe(0);
+        if (stdout) expect(stdout).toBe(`passed-on=${tested}\n`);
+        return stdout !== "";
+      };
+
+      it("has nothing left to test, neither in the pull request nor once merged", () => {
+        const tested = cutAfter();
+        expect(reuses(tested)).toBe(true);
+        git("checkout", "--quiet", "master");
+        git("merge", "--quiet", "--no-ff", "-m", "Merge the release", "release/1.2.0");
+        expect(reuses(tested)).toBe(true);
+      });
+
+      it("may have its lines in another order", () => {
+        const tested = cutAfter(() =>
+          edit(CHANGELOG, "- Hats.\n- Clubs.\n- Balls.\n", "- Balls.\n- Hats.\n- Clubs.\n"),
+        );
+        expect(reuses(tested)).toBe(true);
+      });
+
+      it.each<[string, () => void]>([
+        ["a changed line", () => edit(CHANGELOG, "- Hats.", "- Caps.")],
+        ["a missing line", () => edit(CHANGELOG, "- Hats.\n", "")],
+        ["a change to an older release", () => edit(CHANGELOG, "- Bats.", "- Gloves.")],
+        ["a change above the releases", () => edit(CHANGELOG, "# New", "# Old")],
+        ["more in package.json", () => edit("package.json", "{\n", '{\n  "type": "module",\n')],
+        ["code", () => edit("src/a.ts", "one", "two")],
+        ["a new file", () => writeFileSync(join(work, "src/b.ts"), "b\n")],
+        ["a deleted file", () => rmSync(join(work, "src/a.ts"))],
+        ["the notes' README gone", () => rmSync(join(work, ".changes/README.md"))],
+        [
+          "a note left waiting",
+          () => writeFileSync(join(work, ".changes/bats.md"), note("patch", "Clubs.")),
+        ],
+      ])("runs everything with %s", (_what, change) => {
+        expect(reuses(cutAfter(change))).toBe(false);
+      });
+
+      it("runs everything unless master itself has passed every check", () => {
+        const tested = cutAfter();
+        const going = checks(1, "push");
+        going.jobs[1] = { name: "build", status: "in_progress", conclusion: null };
+        expect(reuses(tested, [])).toBe(false);
+        expect(reuses(tested, [going])).toBe(false);
+        expect(reuses(tested, [{ ...going, jobs: [passed("lint")] }])).toBe(false);
+        expect(reuses(tested, [checks(1, "push", "failure")])).toBe(false);
+        // The newest run counts.
+        expect(reuses(tested, [checks(1, "push"), checks(2, "push", "cancelled")])).toBe(false);
+        // A pull request can have skipped some.
+        expect(reuses(tested, [checks(1, "pull_request")])).toBe(false);
+      });
+
+      it("runs everything when GitHub doesn't answer", () => {
+        cutAfter();
+        const { status, stdout, stderr } = asking(["passed-on"], {});
+        expect([status, stdout]).toEqual([0, ""]);
+        expect(stderr).toContain("so everything runs");
+      });
+
+      it("runs everything when master got something else since the cut", () => {
+        const tested = cutAfter();
+        git("checkout", "--quiet", "master");
+        const since = commit("Else", { "src/else.ts": "else\n" });
+        git("merge", "--quiet", "--no-ff", "-m", "Merge the release", "release/1.2.0");
+        const { stdout } = asking(["passed-on"], { [tested]: [checks(1, "push")], [since]: [] });
+        expect(stdout).toBe("");
+      });
     });
   });
 });

@@ -17,6 +17,7 @@ const fill = (text, github) =>
       "contains",
       "cancelled",
       "failure",
+      "needs",
       `return ${code.replace(/(?<=\w)\.(?=[a-z])/g, "?.")}`,
     )(
       github,
@@ -24,6 +25,7 @@ const fill = (text, github) =>
       (text = "", part) => text.includes(part),
       () => false,
       () => false,
+      {},
     ),
   );
 

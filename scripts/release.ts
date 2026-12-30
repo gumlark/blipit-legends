@@ -97,6 +97,48 @@ export const withoutRelease = (changelog: string, version: string): string =>
     .filter((section) => section.split(/\r?\n/, 1)[0].trim() !== `## ${version}`)
     .join("");
 
+/** What a commit and the one before it have, to see whether it only cuts a release. */
+export interface Step {
+  /** Every changed file, with git's letter for how. */
+  changed: { how: string; file: string }[];
+  /** The notes that waited before. */
+  notes: Note[];
+  json: [before: string, after: string];
+  changelog: [before: string, after: string];
+}
+
+/**
+ * Whether a step does what `yarn release` does and nothing else: a later version, all waiting notes
+ * gone, and their lines in the changelog, word for word. Only their order is free, since the first
+ * three are shown in the update notice.
+ */
+export const onlyCuts = ({ changed, notes, json, changelog }: Step): boolean => {
+  const expected = [
+    `M ${CHANGELOG}`,
+    "M package.json",
+    ...notes.map(({ file }) => `D ${file}`),
+  ].sort();
+  if (
+    changed
+      .map(({ how, file }) => `${how} ${file}`)
+      .sort()
+      .join("\n") !== expected.join("\n")
+  )
+    return false;
+  const [before, version] = json.map((text) => (JSON.parse(text) as { version: string }).version);
+  if (!VERSION.test(version) || compareVersions(version, before) <= 0) return false;
+  if (json[1] !== json[0].replace(`"version": "${before}"`, `"version": "${version}"`))
+    return false;
+  if (releaseLines(changelog[0], version) || toldAlready(changelog[0], notes).length > 0)
+    return false;
+  const wanted = addRelease(changelog[0], version, notes);
+  const sorted = (text: string) => text.split("\n").sort().join("\n");
+  return (
+    withoutRelease(changelog[1], version) === withoutRelease(wanted, version) &&
+    sorted(changelog[1]) === sorted(wanted)
+  );
+};
+
 /** The notes with a line that players have read already, with an earlier release. */
 export const toldAlready = (changelog: string, notes: Note[]): string[] => {
   const told = new Set(releasesIn(changelog).flatMap(({ notes: lines }) => lines));
@@ -534,7 +576,8 @@ const checkedIn = (repo: string, commit: string): { cut: string; branch: string 
   if (!cut || others.length > 0 || !isIn(master, cut)) return undefined;
   if (git("rev-parse", `${commit}^{tree}`) !== git("rev-parse", `${cut}^{tree}`)) return undefined;
   // A pull request skips the tests that its files don't need, and is green all the same. A new
-  // version changes package.json, for which what-to-check.mjs runs everything.
+  // version changes package.json, for which what-to-check.mjs runs everything, or nothing when
+  // everything had passed on the commit it was cut from (`passedOn`).
   const version = versionIn(git("show", `${cut}:package.json`));
   if (version === versionIn(git("show", `${master}:package.json`))) return undefined;
   interface Pull {
@@ -572,19 +615,69 @@ const alreadyPassed = (repo: string, commit: string, required: string[]): string
   }
 };
 
+const requiredChecks = (repo: string): string[] => {
+  interface Rule {
+    type: string;
+    parameters?: { required_status_checks?: { context: string }[] };
+  }
+  return github<Rule[]>(`${repo}/rules/branches/master`).flatMap(
+    ({ parameters }) => parameters?.required_status_checks?.map(({ context }) => context) ?? [],
+  );
+};
+
+const stepTo = (commit: string, before: string): Step => {
+  const at = (where: string, file: string) =>
+    execFileSync("git", ["show", `${where}:${file}`], { encoding: "utf8", maxBuffer: 1 << 26 });
+  const changed = list(git("diff", "--name-status", "--no-renames", before, commit)).map((line) => {
+    const [how, file] = line.split("\t");
+    return { how, file };
+  });
+  const notes = list(git("ls-tree", "--name-only", before, `${FOLDER}/`))
+    .filter((file) => file.endsWith(".md") && file !== `${FOLDER}/README.md`)
+    .sort()
+    .map((file) => readNote(file, at(before, file)));
+  return {
+    changed,
+    notes,
+    json: [at(before, "package.json"), at(commit, "package.json")],
+    changelog: [at(before, CHANGELOG), at(commit, CHANGELOG)],
+  };
+};
+
+/**
+ * For the workflows with the required checks. When the checked-out commit only cuts a release from
+ * the one before it, and that one passed them on master, there is nothing left to test: prints
+ * `passed-on` with that commit. In any other case, also when it can't tell, everything runs.
+ */
+const passedOn = (): void => {
+  try {
+    const repo = `repos/${process.env.GH_REPO}`;
+    const [commit, before] = [git("rev-parse", "HEAD"), git("rev-parse", "HEAD^1")];
+    if (!onlyCuts(stepTo(commit, before))) {
+      console.error("This isn't only the cut of a release, so it is checked like any change.");
+      return;
+    }
+    const { jobs } = jobsOn(repo, before, ["push", "workflow_dispatch"]);
+    const { missing, waiting, failed } = readChecks(requiredChecks(repo), jobs);
+    const open = [...missing, ...waiting, ...failed];
+    if (open.length > 0) {
+      console.error(`${before.slice(0, 9)} hasn't passed ${open.join(", ")}, so everything runs.`);
+      return;
+    }
+    console.error(`Only the version and the change notes differ from ${before}, which has passed.`);
+    console.log(`passed-on=${before}`);
+  } catch (error) {
+    console.error(`Can't tell whether this was tested before, so everything runs. ${error}`);
+  }
+};
+
 /**
  * Waits until the checks that master requires have passed on this commit, or throws. When they have
  * passed on the very same files in the release's pull request, there is nothing to wait for.
  */
 const gate = async (commit: string, minutes = "150"): Promise<void> => {
   const repo = `repos/${process.env.GH_REPO}`;
-  interface Rule {
-    type: string;
-    parameters?: { required_status_checks?: { context: string }[] };
-  }
-  const required = github<Rule[]>(`${repo}/rules/branches/master`).flatMap(
-    ({ parameters }) => parameters?.required_status_checks?.map(({ context }) => context) ?? [],
-  );
+  const required = requiredChecks(repo);
   const until = Date.now() + Number(minutes) * 60_000;
   const again =
     `Run them again on ${commit.slice(0, 9)}, then run this again. ` +
@@ -673,9 +766,11 @@ const main = async ([command, ...args]: string[]): Promise<void> => {
   else if (command === "take") take(args);
   else if (command === "can-cut") canCut(args[0], args[1]);
   else if (command === "gate") await gate(args[0], args[1]);
+  else if (command === "passed-on") passedOn();
   else if (command === "saves") saves(args[0]);
   else if (command === "back") back(args[0]);
-  else throw new Error("Use cut, check, notes, decide, take, can-cut, gate, saves or back");
+  else
+    throw new Error("Use cut, check, notes, decide, take, can-cut, gate, passed-on, saves or back");
 };
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
