@@ -1040,9 +1040,9 @@ development_status:
     description: "Story 18.36: The owner saw it side by side on 2026-12-29 and said to go on. The trial, PR 693, is on next"
 
   18-37-bat-meets-ball-in-the-shared-rapier-world:
-    status: in-progress
+    status: review
     priority: P2
-    description: "Story 18.37: Bats and gloves are next, said the owner on 2026-12-29. The first trial, PR 712, comes out like today's blow"
+    description: "Story 18.37: Bats and gloves are next, said the owner on 2026-12-29. PR 725, into next, is ready"
 
   18-38-play-skipped-games-in-a-web-worker:
     status: review
@@ -1060,14 +1060,14 @@ development_status:
     description: "Story 18.40: PR 693 and 700. On next since 2026-12-29, reaches master on the owner's word"
 
   18-41-rapier-moves-the-ball-in-games:
-    status: in-progress
+    status: review
     priority: P2
-    description: "Story 18.41: The owner said to go on, 2026-12-29. Draft PR 717, into next. A release of its own"
+    description: "Story 18.41: The owner said to go on, 2026-12-29. PR 717, into next, is reviewed and merges when its checks pass"
 
   18-42-a-ball-that-hits-a-base:
-    status: backlog
+    status: in-progress
     priority: P2
-    description: "Story 18.42: Chosen by the owner on 2026-12-29. After 18.41, the first of the three new plays"
+    description: "Story 18.42: Chosen by the owner on 2026-12-29. Batted balls are in draft PR 729, reviewed. Throws and the announcers follow"
 
   18-43-a-comebacker-off-the-pitcher:
     status: backlog
@@ -1085,9 +1085,9 @@ development_status:
     description: "Story 18.45: Asked for by the owner on 2026-12-29, with the net and the back fences. The shapes are in draft PR 721, on top of 717"
 
   18-46-mitts-tags-slides-and-bodies-in-the-shared-world:
-    status: backlog
+    status: in-progress
     priority: P2
-    description: "Story 18.46: Step 7 of the one-world plan, moved up by the owner on 2026-12-29. After 18.45 and 18.37, one kind of contact per release"
+    description: "Story 18.46: Moved up by the owner on 2026-12-29. Gloves for throws and dives are in draft PR 731. One kind of contact per release"
 
   18-47-players-umpires-and-coaches-as-rapier-characters:
     status: backlog
@@ -1102,7 +1102,7 @@ development_status:
   18-49-balls-that-hit-helmets-masks-and-faces:
     status: in-progress
     priority: P2
-    description: "Story 18.49: The owner's wish of 2026-12-29. The shapes are in draft PR 720, on top of 717. No blood, no serious injuries"
+    description: "Story 18.49: The owner's wish of 2026-12-29. Fouls off masks are in draft PR 729, reactions in draft PR 720. No blood, no serious injuries"
 
   18-50-work-out-watched-and-managed-games-in-the-worker:
     status: backlog
@@ -1140,14 +1140,24 @@ development_status:
     description: "Story 18.56: LATER. Hail and tornadoes were named by the owner on 2026-12-29. After 18.54 and the rain delay"
 
   18-57-the-hand-makes-the-pitch:
-    status: backlog
+    status: in-progress
     priority: P2
-    description: "Story 18.57: The owner's wish of 2026-12-29. Being measured and planned. After 18.41"
+    description: "Story 18.57: Widened by the owner on 2026-12-29: the whole body throws, and speed and spin come out at release. The plan is being written. PR 732 makes the drawn hand agree first"
 
   18-58-one-hand-for-pitches-throws-the-bat-and-the-glove:
     status: backlog
     priority: P2
     description: "Story 18.58: The owner's wish of 2026-12-29. After the pitch in 18.57"
+
+  18-59-pitching-forms-that-make-the-pitch:
+    status: backlog
+    priority: P2
+    description: "Story 18.59: The owner's wish of 2026-12-29. After 18.57. The owner sees the forms side by side first"
+
+  18-60-the-net-as-a-real-soft-body:
+    status: backlog
+    priority: P2
+    description: "Story 18.60: The owner said yes on 2026-12-29. After 18.45"
 
   epic-18-retrospective:
     status: optional

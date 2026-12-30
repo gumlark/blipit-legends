@@ -128,8 +128,15 @@ Why the stories in [epics.md](epics.md) are the way they are: what the owner ask
 - **Asked on December 29, 2026:** The grip and the angle of the throw should spin the ball. Later, in pitching practice, preset grips first and then your own.
 - **Decided:** The hand makes the pitch in every game (18.57), and the measured averages become the check instead of the source. Choosing and making grips comes later, after pitching practice (27.29).
 - **Settled by us:** The model takes the places of the fingers, not the name of a pitch. Otherwise it would have to be rebuilt for a grip of your own. An own grip stays in practice for now, so that no odd grip can upset a league.
-- **Open:** A simple model of the release, or fingers that touch the ball in Rapier. Measurements come first.
+- **Widened later that evening:** The owner asked whether the pitcher pushes for real. He didn't: speed and spin were picked first, and the arm was fitted to them. **Decided:** the whole body throws, with masses and torques. The recordings are only the aim, speed and spin come out at release, and no luck is added. That answers the question between a simple model of the release and fingers that touch the ball, as long as a skipped game can afford it. A plan comes first.
 - **One hand for everything (18.58), asked the same evening:** A palm and fingers of its own, which also decide how tight a batter holds the bat, how a fielder throws, and how he closes his glove. **Decided:** one hand is made once and used for all four, and it starts with the pitch. **Settled by us:** ratings decide how well a hand does its job, and bats and gloves don't wait for it. **Open:** how many of the fingers a skipped game can afford.
+- **Pitching forms (18.59):** The owner allows the forms to change and to differ much more, as long as all are realistic. **Decided:** the form makes the pitch, instead of being only a look, and the owner sees different forms side by side first. **Open:** pitchers in leagues that have begun.
+
+### The net and the foul poles (18.60, 18.45)
+
+- **Asked on December 29, 2026:** Should the net be a real soft body? And don't forget the metal foul poles.
+- **Decided:** The net becomes a soft body in Rapier (18.60), after the simple one that stops the ball (18.45). The poles are solid steel with a screen, a ball in the air that hits one is a home run, and it rings. That belongs to 18.45.
+- **Why the simple net stays first:** It gives the same answer every time, so games can be played with it now. If the soft one can't do that, the simple one goes on deciding.
 
 ### One player picker (27.17)
 

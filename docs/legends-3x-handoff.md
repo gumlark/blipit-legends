@@ -44,12 +44,12 @@ Also new: players choose a face, beard, hair, eyes, nose and mouth for their own
 
 1. On `next` since 2026-12-29: the trial and our own build of Rapier, one Rapier everywhere (18.36, 18.40), skipped games in a worker (18.38), and hair that follows movement and wind (13.51).
 2. Being built: Rapier moves the ball in games (18.41, [#717](https://github.com/gumlark/blipit-legends/pull/717)), with one definition for each thing (18.39) and the same game on every device (26.1).
-3. A ball off a base (18.42), then walls, back fences, the backstop and the high, soft net (18.45, [#721](https://github.com/gumlark/blipit-legends/pull/721), on top of #717).
-4. Bats (18.37), then gloves, tags and bodies (18.46).
+3. A ball off a base (18.42, [#729](https://github.com/gumlark/blipit-legends/pull/729)), then walls, back fences, steel foul poles, the backstop and the high net (18.45, [#721](https://github.com/gumlark/blipit-legends/pull/721), on top of #717), and the net as a real soft body (18.60).
+4. Bats (18.37, [#725](https://github.com/gumlark/blipit-legends/pull/725)), then gloves, tags and bodies (18.46, [#731](https://github.com/gumlark/blipit-legends/pull/731)).
 5. A comebacker off the pitcher (18.43), a throw that hits a runner (18.44), balls off helmets, masks and faces (18.49, [#720](https://github.com/gumlark/blipit-legends/pull/720), on top of #717).
 6. A park that keeps divots, wet ground and moved bases for the whole game (18.53), after step 3.
 7. Everything in one stadium world, hair and flags included, after a trial (18.52), and then one weather that acts on all of it (18.54).
-8. Pitches that get their speed and spin from the hand (18.57), being measured now, and then the same hand for throws, the bat and the glove (18.58).
+8. Pitches that get their speed and spin from the hand (18.57), with the whole body throwing for real, after a plan. Then pitching forms that differ more and make the pitch (18.59), and the same hand for throws, the bat and the glove (18.58).
 9. Players as Rapier characters (18.47), then flags and cloth (13.52).
 
 After step 2, next to the others: watched and managed games in the worker (18.50). It never works out a play before the manager has decided.

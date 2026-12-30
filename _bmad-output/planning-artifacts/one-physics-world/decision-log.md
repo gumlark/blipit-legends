@@ -22,6 +22,9 @@ status: planned, nothing swapped yet
 - **One weather acts on the whole world:** the same wind, rain, snow, sleet and hail on ball, hair, clothes, flags, net, dust and ground. Stories 18.54 to 18.56.
 - **The hand makes the pitch:** grip, arm angle, wrist and fingers give the ball its speed and spin, and the measured averages are the check. How closely the fingers are simulated is open. Story 18.57.
 - **One hand for everything:** a palm, a thumb and four jointed fingers for pitches, throws, the bat and the glove. Ratings decide how well it works. Story 18.58.
+- **The pitcher throws for real:** his whole body has masses and torques, recordings are only the aim, speed and spin come out at release, and no luck is added. Story 18.57.
+- **The form makes the pitch,** and forms may differ much more, all realistic. Story 18.59.
+- **The net becomes a soft body in Rapier,** after the simple shape. Story 18.60. The steel foul poles belong to 18.45.
 
 ## The discussion: for and against
 
