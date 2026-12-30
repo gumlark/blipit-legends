@@ -125,6 +125,7 @@ export const pursue = (
     there,
     watch = HOME,
     pace = LOW.has(motion) ? RUN : SPRINT,
+    falls = 0,
   }: {
     t0: number;
     /** When they are under the ball and wait for it, if that is sooner. */
@@ -133,6 +134,8 @@ export const pursue = (
     watch?: GroundPoint;
     /** The fastest they can go, metres a second over the whole way. */
     pace?: number;
+    /** How far, metres, the ball can still come down to the glove. */
+    falls?: number;
   } & NonNullable<BattedPlan["fielded"]>,
 ): void => {
   const actor = draft.get(who);
@@ -201,7 +204,9 @@ export const pursue = (
   });
   if (traveling) actor.loop("stand", t + PULLS_UP);
   actor.reach("glove", t, at, 0.25);
-  actor.closesIn(t, t0, STEP_OUT);
+  // Whoever is still moving is somewhere else by the time it is down.
+  const waits = motion === "field_catch_high";
+  actor.closesIn(t, t0, { most: STEP_OUT, falls: waits ? falls : 0 });
 };
 
 /** Metres by which a dive comes up short. */

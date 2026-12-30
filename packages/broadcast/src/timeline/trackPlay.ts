@@ -25,6 +25,7 @@ import type { PitchEvent, RecordedPitch, RecordedStep } from "@feat/gameplay/con
 import type { ActorDraft } from "./actorDraft";
 import { behindCenter } from "./behindCenter";
 import { callCatch, callFair } from "./calls";
+import { LONGER } from "./comesDown";
 import type { Bag } from "./fielding";
 import { bagSpot, inFrontOf, offBag, pursue } from "./fielding";
 import {
@@ -409,6 +410,7 @@ export class Defense {
       motion,
       there,
       pace: FULL_TILT,
+      falls: step.type === "fielded" ? falls * LONGER : 0,
       yaw:
         step.skid?.kind === "slide"
           ? yawToward(actor.setsOffFrom(this.free.get(role)!).at, [at[0], at[2]])

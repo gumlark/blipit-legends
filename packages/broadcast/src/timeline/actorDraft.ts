@@ -13,6 +13,7 @@ import {
 } from "@blipit/scene3d/motion";
 import type { Physique } from "@blipit/scene3d/motion/physique";
 import type { MotionMarker, MotionName, MotionParams } from "@blipit/scene3d/motion/types";
+import { add } from "@blipit/scene3d/motion/vec";
 import { personOf, styleOf } from "@blipit/scene3d/timeline/cosmetic";
 import type { ActorFrame, HandKind } from "@blipit/scene3d/timeline/sampling";
 import {
@@ -533,13 +534,25 @@ export class ActorDraft {
 
   /**
    * Brings the feet closer by what the arm falls short of the ball that it takes at `t`, `most`
-   * metres at most and not before `since`. Whatever comes after starts from there.
+   * metres at most and not before `since`. Whatever comes after starts from there. A ball that
+   * comes down gets to a shorter arm by itself: `falls` is how far, in metres.
    */
-  closesIn(t: number, since: number, most: number): void {
+  closesIn(t: number, since: number, { most, falls }: { most: number; falls: number }): void {
     let left = most;
+    const missing = (): Vec3 => {
+      const track = this.fresh();
+      const up = Math.min(falls, outOfReach(track, t)[1]);
+      if (up <= 0) return outOfReach(track, t);
+      const reaches = track.reaches.map((reach) =>
+        reach.hand === "glove" && reach.t === t && reach.target
+          ? { ...reach, target: add(reach.target, [0, -up, 0]) }
+          : reach,
+      );
+      return outOfReach({ ...track, reaches }, t);
+    };
     // From the new spot the arm is in another place, so a second look gets it right.
     for (let looks = 0; looks < 2; looks++) {
-      const [x, , z] = outOfReach(this.fresh(), t);
+      const [x, , z] = missing();
       const off = Math.hypot(x, z);
       if (off < CLOSE || left < CLOSE) return;
       const share = Math.min(1, left / off);

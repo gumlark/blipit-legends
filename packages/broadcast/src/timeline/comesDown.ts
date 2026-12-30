@@ -10,7 +10,7 @@ type Flight = Extract<BallSegment, { kind: "flight" }>;
 /** Metres that nobody sees a glove miss by. */
 const CLOSE = 0.01;
 /** Seconds that a ball may take longer to get there: a picture or two. */
-const LONGER = 0.05;
+export const LONGER = 0.05;
 
 /** From a glove at the end of a stretched arm to where it should be, in metres, as he sees it. */
 export const outOfReach = (track: ActorTrack, t: number): Vec3 => {
