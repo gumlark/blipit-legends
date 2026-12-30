@@ -192,24 +192,43 @@ const measureUnassisted = (script: PlayScript, track: ActorTrack): void => {
   });
 };
 
+/** With the ball and body physics of the game people play. */
+const playsOf = async (seed: number): Promise<PlayEvent[]> => {
+  const game = startEngineGame(seed, {}, await loadGameEngine());
+  const all = new Map<number, PlayEvent>();
+  game.playOut(() => game.events().forEach((event) => all.set(event.seq, event)));
+  return [...all.values()].sort((a, b) => a.seq - b.seq);
+};
+const draw = (event: PlayEvent, stage: Stage | null): PlayScript =>
+  buildPlayScript(event, { stage, pacing: "realistic", movement: currentMovement });
+
 /** Every play of a game, as the ballpark would show it. */
 const measure = async (
   seed: number,
   look: (script: PlayScript, event: PlayEvent, stage: Stage | null) => void,
 ): Promise<void> => {
-  // With the ball and body physics of the game people play.
-  const game = startEngineGame(seed, {}, await loadGameEngine());
-  const all = new Map<number, PlayEvent>();
-  game.playOut(() => game.events().forEach((event) => all.set(event.seq, event)));
   let stage: Stage | null = null;
-  for (const event of [...all.values()].sort((a, b) => a.seq - b.seq)) {
-    const script = buildPlayScript(event, {
-      stage,
-      pacing: "realistic",
-      movement: currentMovement,
-    });
+  for (const event of await playsOf(seed)) {
+    const script = draw(event, stage);
     look(script, event, stage);
     stage = stageAfter(script);
+    await takeTurn();
+  }
+};
+
+/** Whoever takes a ball to the bag himself has it and doesn't throw it. */
+const isKept = (event: PlayEvent): boolean => {
+  const steps = (event.kind === "pitch" && event.recorded?.steps) || [];
+  const got = steps.findIndex(({ type }) => type === "fielded");
+  return got >= 0 && steps[got + 1]?.type !== "threw";
+};
+/** Draws only the plays in which it can happen, each after the one before it. */
+const measureKept = async (seed: number): Promise<void> => {
+  const plays = await playsOf(seed);
+  for (const [i, event] of plays.entries()) {
+    if (!isKept(event)) continue;
+    const script = draw(event, i > 0 ? stageAfter(draw(plays[i - 1], null)) : null);
+    script.actors.forEach((track) => measureUnassisted(script, track));
     await takeTurn();
   }
 };
@@ -231,9 +250,7 @@ beforeAll(async () => {
   }
   // Balls taken to the bag are rare: a few games more, and on until there are enough.
   for (let game = 1; game < 5 || (game < 20 && unassisted.length < 4); game++)
-    await measure(game + OTHER_GAMES, (script) =>
-      script.actors.forEach((track) => measureUnassisted(script, track)),
-    );
+    await measureKept(game + OTHER_GAMES);
 }, 400_000);
 
 it("has everybody on their feet for a throw, but for the catcher's lob to the mound", () => {
