@@ -121,4 +121,18 @@ describe("dust in whole games", () => {
     expect(puffs[0].t).toBeCloseTo(5 + Math.sqrt(3.963 / 4.9), 1);
     expect(puffs[0].at[2]).toBe(z);
   });
+
+  it("comes up too when the net was only worked out until just before that", () => {
+    let until = 0.85;
+    const falls = (since: number): Vec3 => [
+      -0.7,
+      Math.max(0.037, 4 - 4.9 * Math.min(since, until) ** 2),
+      17.2,
+    ];
+    const net = { t: 5, at: [-0.7, 4, 18] as Vec3, way: [0, 0, 1] as Vec3, speed: 20, falls };
+    const script = { ...game[0], actors: [], ball: [], inNet: { ...net, known: () => until } };
+    expect(puffsBetween(script, 0, 5.84)).toEqual([]);
+    until = Infinity;
+    expect(puffsBetween(script, 0, 10)).toHaveLength(1);
+  });
 });
