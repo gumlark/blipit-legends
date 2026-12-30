@@ -31,6 +31,10 @@ export default defineConfig({
     : [["line"], ["json", { outputFile: "playwright-report/report.json" }]],
   use: {
     baseURL: "http://localhost:5173",
+    // On a Mac of GitHub's: the full Chromium with the machine's graphics.
+    ...(process.env.E2E_MAC_GRAPHICS && {
+      launchOptions: { channel: "chromium", args: ["--use-angle=metal"] },
+    }),
     // Standard projects follow the Classic scoreboard, including direct league and save routes.
     storageState: introSeenAt("http://localhost:5173", [
       { name: "gameView", value: JSON.stringify("classic") },

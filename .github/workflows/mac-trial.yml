@@ -1,0 +1,46 @@
+name: Mac trial
+# A trial, not for merging: how fast the team editor's 3D tests run on GitHub's free Mac
+# beside the Linux machine of today, and what draws the pictures.
+on:
+  push:
+    branches: [claude/mac-for-3d-tests-1230]
+permissions:
+  contents: read
+jobs:
+  trial:
+    name: ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, ubuntu-latest]
+    env:
+      CI: true
+      E2E_MAC_GRAPHICS: ${{ matrix.os == 'macos-latest' && '1' || '' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - run: corepack enable
+      - uses: ./.github/actions/yarn-install
+      - run: npx playwright install --with-deps chromium
+      - name: What draws
+        run: node scripts/mac-trial.mjs
+      - run: yarn build
+      - name: The team editor's 3D tests, three times each, two at once
+        run: >-
+          npx playwright test --project=desktop --workers=2 --retries=0 --repeat-each=3 --trace off --reporter=list
+          preview-controls.spec.ts custom-team-editor-accessibility.spec.ts custom-team-editor.spec.ts global-header.spec.ts || true
+      - name: The same on a Mac without its graphics
+        if: matrix.os == 'macos-latest'
+        env:
+          E2E_MAC_GRAPHICS: ""
+        run: >-
+          npx playwright test --project=desktop --workers=2 --retries=0 --repeat-each=3 --trace off --reporter=list
+          preview-controls.spec.ts || true
+      - name: The same beside other work, four at once
+        run: >-
+          npx playwright test --project=desktop --workers=4 --retries=0 --repeat-each=4 --trace off --reporter=list
+          preview-controls.spec.ts || true
