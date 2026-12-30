@@ -5,6 +5,7 @@ import type * as React from "react";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { TeamWithRoster } from "@storage/types";
+import { clearDrafts } from "@test/clearDrafts";
 import { makeTeam } from "@test/helpers/customTeams";
 import { click, openLook, renderEditor, save } from "@test/helpers/teamEditor";
 
@@ -63,7 +64,7 @@ describe("the jerseys in the team editor", () => {
   beforeAll(() => import("@feat/teamLogos/art"));
 
   beforeEach(() => {
-    sessionStorage.clear();
+    clearDrafts();
     vi.clearAllMocks();
     vi.mocked(canRun3D).mockReturnValue(false);
     createTeam.mockResolvedValue("ct_new");

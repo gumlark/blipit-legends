@@ -1,3 +1,5 @@
+import { isEraseUnfinished } from "./eraseMark";
+
 // This file must stay independent of the game. Both entry points use it before opening RxDB.
 export const PROFILE_LOCK = "blipit-legends-progress";
 export const PROFILE_KEY = "blipit:legends:profiles";
@@ -37,9 +39,9 @@ const tabKeys = new Set([
   "leagueGameChoicesFollowed",
 ]);
 export const isProfileKey = (key: string, tab: boolean) =>
-  tab
-    ? tabKeys.has(key) || /^teamDraft:.+$/.test(key)
-    : localKeys.has(key) || /^seasonGameInProgress:.+$/.test(key);
+  // Unsaved teams are on the device, or in the tab when that is full.
+  /^teamDraft:.+$/.test(key) ||
+  (tab ? tabKeys.has(key) : localKeys.has(key) || /^seasonGameInProgress:.+$/.test(key));
 
 type Values = Record<string, string>;
 export type Preferences = { local: Values; tab: Values };
@@ -132,6 +134,9 @@ export function undoInterruptedSwitch() {
 }
 
 export function selectProfile(next: Profile, prefs: Preferences) {
+  // Finishing it would erase the newly selected games too.
+  if (isEraseUnfinished())
+    throw new Error("Erasing your data isn't finished. Open the game and finish that first.");
   const before = directory();
   if (!validName(next.name) || next.name === before.active.name || before.rollback)
     throw new Error("Reload this page before switching.");

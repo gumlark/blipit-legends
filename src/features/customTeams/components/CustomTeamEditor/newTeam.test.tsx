@@ -1,7 +1,9 @@
 import { generateDefaultCustomTeamDraft } from "@feat/customTeams/generation/generateDefaultTeam";
+import { sendEvent } from "@shared/utils/analytics";
 import { fireEvent, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { clearDrafts } from "@test/clearDrafts";
 import {
   click,
   openList,
@@ -14,8 +16,10 @@ import {
 
 import { makeBlankBatter, makeBlankPitcher } from "./blankPlayers";
 import { editorReducer, initEditorState, listEditorProblems, openSpots } from "./editorState";
+import { readDraft } from "./keptDraft";
 
 const createTeam = vi.fn();
+vi.mock("@shared/utils/analytics", () => ({ sendEvent: vi.fn() }));
 vi.mock("@shared/hooks/useCustomTeams", () => ({
   useCustomTeams: () => ({
     teams: [{ id: "ct_x", name: "Marlins" }],
@@ -167,7 +171,10 @@ describe("starting a team", () => {
 });
 
 describe("the form of a new team", () => {
-  beforeEach(() => createTeam.mockReset().mockResolvedValue("ct_1"));
+  beforeEach(() => {
+    clearDrafts();
+    createTeam.mockReset().mockResolvedValue("ct_1");
+  });
   const open = (onCancel = vi.fn()) => renderEditor({ onCancel });
 
   it("has no border of the browser's around the team's names", () => {
@@ -259,7 +266,7 @@ describe("the form of a new team", () => {
     openList("bench");
     click("custom-team-add-bench-player-button");
     openTab("ratings");
-    expect(screen.getByText(/= 180 \/ 180/)).toBeInTheDocument();
+    expect(screen.getByTestId("picture-message")).toHaveTextContent("180 of 180 points");
   });
 
   it("marks the first step while the name is missing, and leaves that out of the look", () => {
@@ -315,6 +322,26 @@ describe("the form of a new team", () => {
     expect(screen.queryByTestId("custom-team-kept-draft")).toBeNull();
   });
 
+  it("reports a team that was continued, and each kind of random button once", () => {
+    vi.mocked(sendEvent).mockClear();
+    const { unmount } = open();
+    click("custom-team-regenerate-defaults-button");
+    openPart("players");
+    fireEvent.click(rows()[0]);
+    openTab("ratings");
+    click("roll-ratings-button");
+    click("roll-ratings-button");
+    openTab("face");
+    click("roll-look-button");
+    unmount();
+    expect(vi.mocked(sendEvent).mock.calls).toEqual([
+      ["random_used", { what: "ratings" }],
+      ["random_used", { what: "face" }],
+    ]);
+    open();
+    expect(sendEvent).toHaveBeenLastCalledWith("team_continued", { how: "new" });
+  });
+
   it("keeps a change to nothing but the logo on the uniforms", () => {
     const { unmount } = open();
     openLook("mascot");
@@ -332,7 +359,7 @@ describe("the form of a new team", () => {
       click("custom-team-regenerate-defaults-button");
       click(button);
       click("confirm-window-go-ahead");
-      await vi.waitFor(() => expect(sessionStorage).toHaveLength(0));
+      await vi.waitFor(() => expect(readDraft(undefined, undefined)).toBeNull());
       unmount();
       open();
       expect(screen.queryByTestId("custom-team-kept-draft")).toBeNull();

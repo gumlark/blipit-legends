@@ -127,7 +127,10 @@ export type PitchGrip =
   | "changeup"
   | "splitter";
 
-export type BallSegment =
+export type BallSegment = {
+  /** How the ball is turned as this begins, as a quaternion; missing where it goes on from before. */
+  turned?: readonly [x: number, y: number, z: number, w: number];
+} & (
   | {
       t0: number;
       t1: number;
@@ -150,7 +153,8 @@ export type BallSegment =
       /** Recorded angular velocity about world axes, rad/s. */ spin?: Vec3;
     }
   | { t0: number; t1: number; kind: "roll"; from: Vec3; to: Vec3 }
-  | { t0: number; t1: number; kind: "dead"; at: Vec3 };
+  | { t0: number; t1: number; kind: "dead"; at: Vec3 }
+);
 
 export type SoundId =
   | "bat_solid"
@@ -161,6 +165,7 @@ export type SoundId =
   | "glove_pop"
   | "glove_catch"
   | "backstop"
+  | "screen"
   | "net"
   | "wall"
   | "grass"

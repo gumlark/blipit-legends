@@ -262,6 +262,59 @@ test.describe("Database upgrades", () => {
     await page.waitForURL("/");
   });
 
+  for (const [what, name] of [
+    ["the data that can't be upgraded", "rxdb-dexie-ballgame--1--teams"],
+    ["another collection", "rxdb-dexie-ballgame--0--saves"],
+  ]) {
+    test(`a blocked deletion of ${what} is remembered after a reload`, async ({
+      page,
+      context,
+    }) => {
+      await downgradeTeams(page, { breakOne: true });
+      await page.goto("/teams");
+      const screen = page.getByTestId("data-upgrade-failed");
+      await expect(screen).toBeVisible();
+      await page.evaluate(() => localStorage.setItem("seasonGameInProgress:g1", "{}"));
+      const blocked = await page.evaluateHandle(
+        (database) =>
+          new Promise<IDBDatabase>((resolve, reject) => {
+            const request = indexedDB.open(database);
+            request.onsuccess = () => resolve(request.result);
+            request.onerror = () => reject(request.error);
+          }),
+        name,
+      );
+      await screen.getByTestId("erase-data").click();
+      await screen.getByTestId("confirm-erase-data").click();
+      await expect(screen.getByRole("status")).toContainText("Not everything could be erased");
+      await blocked.evaluate((db) => db.close());
+
+      // Whether the rest could be opened now or not, the player is told, on any page.
+      for (const path of ["/teams", "/"]) {
+        await page.goto(path);
+        await expect(screen.getByRole("heading")).toHaveText("Some data may remain");
+        await expect(screen.getByRole("status")).toContainText("Some data may already be gone");
+        await expect(screen.getByText(/Nothing was deleted|data is safe/)).toHaveCount(0);
+        await expect(screen.getByRole("button", { name: "Try again" })).toHaveCount(0);
+      }
+      const later = await context.newPage();
+      await later.goto("/teams");
+      await expect(later.getByRole("heading", { name: "Some data may remain" })).toBeVisible();
+      await later.close();
+
+      await screen.getByRole("button", { name: "Try erasing again" }).click();
+      await screen.getByTestId("confirm-erase-data").click();
+      await page.waitForURL("/");
+      await expect(screen).toHaveCount(0);
+      expect(await page.evaluate(() => localStorage.getItem("seasonGameInProgress:g1"))).toBeNull();
+      await page.goto("/teams");
+      await expect(page.getByTestId("manage-teams-create-button")).toBeVisible();
+      await expect(teamsShown(page)).toHaveCount(0);
+      await page.reload();
+      await expect(page.getByTestId("manage-teams-create-button")).toBeVisible();
+    });
+  }
+
   test("two tabs that upgrade at the same time lose nothing", async ({ page, context }) => {
     const { ids, name } = await downgradeTeams(page, { copies: 400 });
     const other = await context.newPage();

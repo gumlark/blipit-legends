@@ -68,7 +68,14 @@ Only **Erase everything** in `DataUpgradeFailed` calls `eraseProgress`. It gives
 - **Local storage** holds the profile directory with earlier settings and drafts, game preferences, starter team markers, unfinished league games, practice progress, import markers and transfer reminders. **Session storage** holds this tab's drafts, league setup, games awaiting a save, last position and navigation markers. See `progressProfile.ts` and `eraseProgress.ts` for the key lists.
 - **Cache Storage** holds the game, help, music, 3D files, voices and announcer recordings. These downloads contain no player records. They stay, as do device safety limits, analytics and privacy choices, unrelated data and exported files. The game cannot erase other sites, browser profiles or other tabs' session storage.
 
-Browsers without Web Locks or database enumeration cannot verify a complete erase. They can still open or upgrade data using the existing fallbacks. Erasure can fail partway through, and a blocked deletion can finish later. The warning stays up until another confirmed attempt succeeds. Only then does the game return home.
+Browsers without Web Locks or database enumeration cannot verify a complete erase. They can still open or upgrade data using the existing fallbacks. Before, they could start over, though not completely; now such a player has to update the browser first.
+
+Erasure can fail partway through, and a blocked deletion can finish later. One database that can't be deleted doesn't keep the others, but the catalogs stay until every collection has gone. `eraseMark.ts` notes in local storage that erasing has begun, just before the first deletion, and takes the note back as the very last step. While it is there, on every page load:
+
+- `getDb` refuses to open what is left, even when that would work, and `DataUpgradeFailed` shows **Some data may remain** and **Try erasing again**, never "Your data is safe".
+- The recovery page selects no other profile, because finishing would erase that one too.
+
+The mark belongs to the device and is never part of a backup.
 
 ### When the device is full
 

@@ -170,6 +170,43 @@ describe("DataUpgradeFailed", () => {
     expect(assign).not.toHaveBeenCalled();
   });
 
+  it("still says so after a reload, until erasing has worked", async () => {
+    vi.mocked(deleteRawDatabases).mockRejectedValueOnce(new Error("blocked"));
+    fireEvent.click(screen.getByTestId("erase-data"));
+    fireEvent.click(screen.getByTestId("confirm-erase-data"));
+    await screen.findByText(/Not everything could be erased/);
+    cleanup();
+
+    render(<DataUpgradeFailed error={{ code: "DM4" }} onUpdate={onUpdate} />);
+    expect(screen.getByRole("heading")).toHaveTextContent("Some data may remain");
+    expect(screen.getByRole("status")).toHaveTextContent("Some data may already be gone");
+    expect(screen.queryByText(/Nothing was deleted|is safe|hasn't changed/)).toBeNull();
+    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+
+    // Another tab in the way changes the advice, not what has happened.
+    request.mockImplementationOnce(async (_name, _options, run) => run(null));
+    fireEvent.click(screen.getByRole("button", { name: /Try erasing again/ }));
+    fireEvent.click(screen.getByTestId("confirm-erase-data"));
+    expect(await screen.findByText(/Close other tabs and windows with Legends/)).toBeVisible();
+    expect(screen.getByRole("heading")).toHaveTextContent("Some data may remain");
+
+    fireEvent.click(screen.getByRole("button", { name: /Try erasing again/ }));
+    fireEvent.click(screen.getByTestId("confirm-erase-data"));
+    await vi.waitFor(() => expect(assign).toHaveBeenCalledWith("/"));
+    expect(localStorage).toHaveLength(0);
+  });
+
+  it("deletes nothing when it can't note that it has started", async () => {
+    vi.spyOn(localStorage, "setItem").mockImplementation(() => {
+      throw new DOMException("full", "QuotaExceededError");
+    });
+    fireEvent.click(screen.getByTestId("erase-data"));
+    fireEvent.click(screen.getByTestId("confirm-erase-data"));
+    expect(await screen.findByText(/nothing was deleted\. Try again/)).toBeInTheDocument();
+    expect(screen.getByRole("heading")).toHaveTextContent("Your data is safe");
+    expect(deleteRawDatabases).not.toHaveBeenCalled();
+  });
+
   it("stays on the page when erasing fails", async () => {
     vi.mocked(deleteRawDatabases).mockRejectedValueOnce(new Error("blocked"));
     fireEvent.click(screen.getByTestId("erase-data"));

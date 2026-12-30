@@ -6,6 +6,11 @@ export const HELP_HOME = "/help/";
 /** Every release and what is new in it, made from CHANGELOG.md. */
 export const WHATS_NEW = "/help/whats-new/";
 
+/** What contact, power and the other ratings do, for the team editor. */
+export const STATS_HELP = "/help/teams/#what-each-stat-does";
+
+export const BASEBALL_BASICS = "/help/baseball-basics/";
+
 /** The heading in `help-site/src/content/docs/manager-mode.mdx` that explains each question. */
 const DECISION_HEADINGS: Record<DecisionType["kind"], string> = {
   steal: "steal-attempt",
@@ -26,6 +31,8 @@ export const decisionHelp = (kind: DecisionType["kind"]): string =>
 export const HELP_ADDRESSES = [
   HELP_HOME,
   WHATS_NEW,
+  STATS_HELP,
+  BASEBALL_BASICS,
   ...(Object.keys(DECISION_HEADINGS) as DecisionType["kind"][]).map(decisionHelp),
 ];
 

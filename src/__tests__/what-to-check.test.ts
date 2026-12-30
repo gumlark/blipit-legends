@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import { describe, expect, it } from "vitest";
 
 import { isDocument, whatToCheck, withUsers } from "../../scripts/what-to-check.mjs";
@@ -83,6 +84,21 @@ describe("checks by what changed", () => {
   it("are all of them for a new version", () => {
     const release = ["package.json", "CHANGELOG.md", ".changes/bats.md"];
     expect(whatToCheck(release)).toEqual(whatToCheck([]));
+  });
+
+  it("are none only when `release.ts passed-on` has named the commit that passed them", () => {
+    const outputs = (PASSED_ON?: string) =>
+      execFileSync(process.execPath, ["scripts/what-to-check.mjs"], {
+        encoding: "utf8",
+        env: { ...process.env, GITHUB_EVENT_NAME: "push", GITHUB_OUTPUT: "", PASSED_ON },
+      });
+    expect(outputs("abc123")).toMatch(
+      /abc123.*\ndocs-only=true\npackages=none\nunit=none\nbrowser=false\n$/,
+    );
+    for (const nothing of ["", undefined]) {
+      expect(outputs(nothing)).toContain("docs-only=false\n");
+      expect(outputs(nothing)).toMatch(/unit=all\nbrowser=true\n$/);
+    }
   });
 
   // Not spelled out, so that a new package needs no change here.

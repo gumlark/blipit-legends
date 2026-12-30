@@ -14,7 +14,7 @@ import { teamsCollection } from "@storage/db";
 import type { AppShellOutletContext } from "@storage/types";
 import type { SaveRecord, TeamRecord } from "@storage/types";
 
-import { BackBtn, LoadingState, PageContainer, PageHeader, PageTitle, StorageNote } from "./styles";
+import { LoadingState, PageContainer, PageTitle, StorageNote } from "./styles";
 
 /**
  * Standalone Saves page.
@@ -59,17 +59,6 @@ const SavesPage: React.FunctionComponent = () => {
 
   return (
     <PageContainer data-testid="saves-page">
-      <PageHeader>
-        <BackBtn
-          type="button"
-          onClick={() => navigate("/")}
-          data-testid="saves-page-back-button"
-          aria-label="Back to Home"
-        >
-          ← Back to Home
-        </BackBtn>
-      </PageHeader>
-
       <PageTitle>
         <Icon name="saves" /> Saves
       </PageTitle>

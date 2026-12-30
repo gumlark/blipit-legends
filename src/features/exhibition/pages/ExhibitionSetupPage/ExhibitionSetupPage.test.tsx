@@ -10,6 +10,9 @@ vi.mock("@blipit/broadcast/components/VoicePackSection", () => ({
   default: () => <div data-testid="broadcast-voices" />,
 }));
 
+// It loads all of the announcers. When the last test ends during that, the test run never does.
+vi.mock("@blipit/broadcast/booth/classic", () => ({ openClassicBooth: async () => null }));
+
 vi.mock("@shared/utils/rng", () => ({
   getSeed: vi.fn(() => 0xdeadbeef),
   generateFreshSeed: vi.fn(() => 0xdeadbeef),
@@ -317,11 +320,11 @@ describe("ExhibitionSetupPage", () => {
     expect(mockNavigate).toHaveBeenCalledWith("/saves");
   });
 
-  it("back button calls navigate('/')", async () => {
-    const user = userEvent.setup();
+  it("leaves Home to the header and keeps the team shortcut", async () => {
     renderPage();
-    await user.click(screen.getByTestId("new-game-back-home-button"));
-    expect(mockNavigate).toHaveBeenCalledWith("/");
+    expect(screen.queryByRole("button", { name: /back to home/i })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Go to Manage Teams" }));
+    expect(mockNavigate).toHaveBeenCalledWith("/teams");
   });
 
   it("shows validation error message when no custom teams are available on submit", async () => {

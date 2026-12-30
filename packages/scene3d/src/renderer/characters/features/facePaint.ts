@@ -1,15 +1,15 @@
 import type { PlayerFeatures } from "@blipit/league";
 
+import { browAt, type BrowLine, type Brows, BROWS_WITHIN, browsOf, browZone } from "./brows";
 import {
   BEARDS,
-  browLine,
-  browZone,
   earZone,
   hairZone,
   jawZone,
   lipsZone,
   LOCKS,
   napeZone,
+  razorZone,
   shavedZone,
   smooth,
   type Zone,
@@ -29,6 +29,10 @@ export interface PaintJob {
   features: PlayerFeatures;
   /** The photographed man has a beard, which has to go before another can be painted. */
   bearded: boolean;
+  /** Where his eyebrows are. Without them, they stay as they are. */
+  brows?: Brows;
+  /** A man without any hair on his head or chin, whose skin shows where hair is taken off. */
+  bald?: Pixels;
   /** What his hair looks like, "#rrggbb", for whatever has no color of its own. */
   hairColor: string;
   /** The skin is multiplied by this later, and hair should not be. */
@@ -48,6 +52,9 @@ interface Usual {
 const COARSE = 64;
 /** Where the lowest head still has skin on the map; below are collars, eyes and mouths. */
 const NECK = 0.44;
+/** Whose picture is used for bare skin. */
+export const BALD_FACE = "business-male-04";
+const BALD_BROWS = browsOf(BALD_FACE);
 /** No collar in a photograph reaches further up. */
 const NAPE_END = 0.57;
 /** The iris on every map, as in the skin's shader. */
@@ -68,8 +75,14 @@ const eyeSocket = (x: number, v: number): boolean =>
   Math.abs(x - 0.07) < 0.055 && Math.abs(v - 0.72) < 0.03;
 const nostrils = (x: number, v: number): boolean => x < 0.04 && v > 0.63 && v < 0.665;
 
+/** The brow at this place, whichever side of the face it is on. */
+const browOver = (brows: Brows, u: number, v: number): BrowLine | null =>
+  v > BROWS_WITHIN.low && v < BROWS_WITHIN.high && Math.abs(u - 0.5) < BROWS_WITHIN.across
+    ? brows[u < 0.5 ? 0 : 1]
+    : null;
+
 /** The skin under all hair, small and soft. */
-const skinUnder = ({ data, size }: Pixels, shaves: boolean): Float32Array => {
+const skinUnder = ({ data, size }: Pixels, shaves: boolean, brows?: Brows): Float32Array => {
   const step = size / COARSE;
   const color = new Float32Array(COARSE * COARSE * 3);
   const weight = new Float32Array(COARSE * COARSE);
@@ -80,8 +93,10 @@ const skinUnder = ({ data, size }: Pixels, shaves: boolean): Float32Array => {
       const i = y * COARSE + x;
       const away = Math.abs((x + 0.5) / COARSE - 0.5);
       if (eyeSocket(away, v) || nostrils(away, v)) continue;
-      if (Math.max(shavedZone(away, v), earZone(away, v), browZone(away, v)) > 0.02) continue;
-      if (lipsZone(away, v) > 0.02 || (shaves && jawZone(away, v) > 0.02)) continue;
+      if (Math.max(shavedZone(away, v), earZone(away, v), lipsZone(away, v)) > 0.02) continue;
+      if (shaves && razorZone(away, v) > 0.02) continue;
+      const line = brows && browOver(brows, (x + 0.5) / COARSE, v);
+      if (line && browZone(line, away, v) > 0.02) continue;
       // Black is where no face is.
       let count = 0;
       for (let py = 0; py < step; py++)
@@ -102,10 +117,53 @@ const skinUnder = ({ data, size }: Pixels, shaves: boolean): Float32Array => {
   return fillGaps({ size: COARSE, color, weight });
 };
 
+/** Every square of the map, small and soft, whatever is on it. */
+const averages = ({ data, size }: Pixels): Float32Array => {
+  const step = size / COARSE;
+  const color = new Float32Array(COARSE * COARSE * 3);
+  for (let y = 0; y < size; y++)
+    for (let x = 0; x < size; x++)
+      for (let k = 0; k < 3; k++)
+        color[(Math.floor(y / step) * COARSE + Math.floor(x / step)) * 3 + k] +=
+          data[(y * size + x) * 4 + k] / step ** 2;
+  return color;
+};
+/** The bald man's skin and how it looks from afar, once for each size of his picture. */
+const baldSkin = new WeakMap<Pixels, { under: Float32Array; around: Float32Array }>();
+const skinOf = (bald: Pixels) => {
+  const known = baldSkin.get(bald);
+  if (known) return known;
+  const skin = { under: skinUnder(bald, true, BALD_BROWS), around: averages(bald) };
+  baldSkin.set(bald, skin);
+  return skin;
+};
+
 /** How much darker or otherwise different from the skin around it a pixel is, 0 to 1. */
 const hairiness = (pixel: Color, skin: Color): number => {
   const off = Math.hypot(pixel[0] - skin[0], pixel[1] - skin[1], pixel[2] - skin[2]);
   return smooth(0.2, 0.46, off / (luma(...skin) + 12));
+};
+
+/** How much darker than skin a pixel is, 0 to 1. */
+const darkness = (pixel: Color, skin: Color): number =>
+  Math.max(0, 1 - luma(...pixel) / Math.max(1, luma(...skin)));
+/** How dark somebody's eyebrows are: blond ones hardly differ from skin. */
+const browStrength = ({ size, data }: Pixels, under: Float32Array, brows: Brows): number => {
+  const [spot, skin]: [[number, number], Color] = [
+    [0, 0],
+    [0, 0, 0],
+  ];
+  let [sum, count] = [0, 0];
+  brows.forEach((line, side) => {
+    for (let away = 0.03; away < 0.1; away += 0.002) {
+      const u = side ? 0.5 + away : 0.5 - away;
+      const v = 1 - browAt(line, away, spot)[0];
+      const at = (Math.floor(v * size) * size + Math.floor(u * size)) * 4;
+      sum += darkness([data[at], data[at + 1], data[at + 2]], colorAt(under, COARSE, u, v, skin));
+      count++;
+    }
+  });
+  return Math.max(0.05, sum / count);
 };
 
 const collarZone: Zone = (x, v) =>
@@ -145,7 +203,9 @@ export const paintFace = (photo: Pixels, job: PaintJob): Pixels => {
   const { beard, hair, brows = 0 } = features;
   const out = new Uint8ClampedArray(data);
   const shaves = Boolean(beard) && bearded;
-  const under = skinUnder(photo, bearded);
+  const under = skinUnder(photo, bearded, job.brows);
+  const bald = job.bald?.size === size ? job.bald : undefined;
+  const bare = bald && skinOf(bald);
   const chosen = (color: string | undefined) =>
     color === undefined ? undefined : beforeTint(rgbOf(color), tint);
   const hairColor = chosen(features.hairColor);
@@ -164,6 +224,23 @@ export const paintFace = (photo: Pixels, job: PaintJob): Pixels => {
   const pixel: Color = [0, 0, 0];
   const mix = (color: ArrayLike<number>, share: number, light = 1) => {
     for (let k = 0; k < 3; k++) pixel[k] += (color[k] * light - pixel[k]) * share;
+  };
+
+  const near: Color = [0, 0, 0];
+  const real: Color = [0, 0, 0];
+  /**
+   * Skin where there was hair: his own color, with the pores of the bald man. On the jaw, `shades`
+   * says to take over its shadow and folds as well, which one soft color hasn't got.
+   */
+  const bareSkin = (u: number, v: number, at: number, shades: number): Color => {
+    if (!bald || !bare) return skin;
+    colorAt(bare.around, COARSE, u, 1 - v, near);
+    if (shades) colorAt(bare.under, COARSE, u, 1 - v, behind);
+    for (let k = 0; k < 3; k++) {
+      const from = near[k] + (behind[k] - near[k]) * shades;
+      real[k] = skin[k] * Math.min(1.35, Math.max(0.4, bald.data[at + k] / Math.max(8, from)));
+    }
+    return real;
   };
 
   /** What the hair in the photograph is like where nearly everybody has some. */
@@ -209,7 +286,10 @@ export const paintFace = (photo: Pixels, job: PaintJob): Pixels => {
   };
   const usualHair = averageOf(hairZone);
   const usualBeard = averageOf(jawZone);
-  const thicker = 1 + 0.6 * Math.max(0, brows) + 0.5 * Math.min(0, brows);
+  const thicker = 1 + 0.4 * Math.max(0, brows) + 0.5 * Math.min(0, brows);
+  /** Fuller brows are darker as well, and plucked ones lighter. */
+  const dense = 1 + (brows > 0 ? 0.2 : 0.45) * brows;
+  const spot: [number, number] = [0, 0];
   const source: Color = [0, 0, 0];
   const behind: Color = [0, 0, 0];
   const forehead: Color = [0, 0, 0];
@@ -218,12 +298,13 @@ export const paintFace = (photo: Pixels, job: PaintJob): Pixels => {
   const on = (active: unknown, zone: Zone) => (active ? zoneMap(zone, size) : null);
   const wilds = on(hair || hairColor, shavedZone);
   const ears = on(hair || hairColor, earZone);
-  const jaws = on(beard || dyesBeard, jawZone);
-  const browed = on(brows || browColor, browZone);
+  const jaws = on(beard || dyesBeard, shaves ? razorZone : jawZone);
   const growths = grows ? zoneMap(grows, size) : null;
   const napes = on(hairColor && !hair, napeZone);
   const roots = on(hair || hairColor, hairZone);
   const half = size / 2;
+  const shaping = brows || browColor ? job.brows : undefined;
+  const usualBrow = shaping ? browStrength(photo, under, shaping) : 1;
   /** Up to where the photograph of the back of the neck shows a collar or nothing, by column. */
   const collars = napes && collarsIn(photo, under);
 
@@ -234,21 +315,22 @@ export const paintFace = (photo: Pixels, job: PaintJob): Pixels => {
       const wild = wilds ? wilds[place] / 255 : 0;
       const ear = ears ? ears[place] / 255 : 0;
       const jaw = jaws ? jaws[place] / 255 : 0;
-      const brow = browed ? browed[place] / 255 : 0;
       const growth = growths ? growths[place] / 255 : 0;
+      const u = (x + 0.5) / size;
+      const line = shaping ? browOver(shaping, u, v) : null;
+      const brow = line ? browZone(line, Math.abs(u - 0.5), v, thicker) : 0;
       if (wild + ear + jaw + brow + growth === 0) continue;
       const at = (y * size + x) * 4;
-      const u = (x + 0.5) / size;
       for (let k = 0; k < 3; k++) pixel[k] = data[at + k];
       colorAt(under, COARSE, u, 1 - v, skin);
 
       // The scalp is as pale as the forehead, whatever the sun did to the neck.
-      const inland = hair ? 0.75 * smooth(0.5, 0.64, v) * wild : 0;
+      const inland = hair ? (0.75 * smooth(0.5, 0.64, v) * roots![place]) / 255 : 0;
       for (let k = 0; k < 3; k++) skin[k] += (forehead[k] - skin[k]) * inland;
 
       if (wild > 0) {
         if (hair) {
-          mix(skin, wild);
+          mix(bareSkin(u, v, at, 0), wild);
           const strand = strandAt(scalp, u * 5, v * 5);
           const root = (roots![place] / 255) * cover;
           const single = smooth(1 - root - 0.3, 1 - root + 0.3, 0.12 + 0.88 * strand);
@@ -260,7 +342,7 @@ export const paintFace = (photo: Pixels, job: PaintJob): Pixels => {
             napes![place] / 255,
             1 - smooth(collars![x] + 0.02, collars![x] + 0.045, v),
           );
-          mix(skin, nape);
+          mix(bareSkin(u, v, at, 0), nape);
           const sure = Math.max(roots![place] / 255, 0.85 * smooth(0.53, 0.58, v));
           dye(hairColor!, wild * (1 - nape), usualHair, sure);
         }
@@ -271,7 +353,7 @@ export const paintFace = (photo: Pixels, job: PaintJob): Pixels => {
         else if (!usualHair.isBald) dye(hairColor!, ear, usualHair, 0.6);
       }
       if (jaw > 0) {
-        if (shaves) mix(skin, jaw);
+        if (shaves) mix(bareSkin(u, v, at, 1), jaw);
         // Whoever hasn't got a beard may still have a shadow of one.
         else if (beard)
           mix(skin, jaw * 0.7 * smooth(0.03, 0.2, 1 - luma(...pixel) / luma(...skin)));
@@ -287,20 +369,24 @@ export const paintFace = (photo: Pixels, job: PaintJob): Pixels => {
         mix(beardColor, share * Math.min(1, growth * 3) * 0.93, 0.6 + 0.55 * strand);
       }
       if (brow > 0) {
-        const line = browLine(Math.abs(u - 0.5));
-        const from = line + (v - line) / thicker;
-        const row = Math.min(size - 1, Math.floor((1 - from) * size));
+        // Every hair moves away from the middle of the brow, or toward it, and its skin stays.
+        const [middle, half] = browAt(line!, Math.abs(u - 0.5), spot);
+        const moved = (v - middle) / thicker;
+        // Past the brow there is only skin; further down are the lids.
+        const from = middle + Math.max(-1.7 * half, Math.min(1.7 * half, moved));
+        const row = Math.min(size - 1, Math.max(0, Math.floor((1 - from) * size)));
         colorAt(under, COARSE, u, 1 - from, behind);
         for (let k = 0; k < 3; k++) source[k] = data[(row * size + x) * 4 + k];
-        const dark = hairiness(source, behind);
-        const plucked = 1 + 0.9 * Math.min(0, brows);
-        const thin = 1 - (1 - plucked) * 0.5;
         if (brows)
           for (let k = 0; k < 3; k++) {
-            const worn = (skin[k] * source[k]) / Math.max(1, behind[k]);
-            pixel[k] += (skin[k] + (worn - skin[k]) * thin - pixel[k]) * brow;
+            const worn = Math.min(1.1, source[k] / Math.max(1, behind[k])) ** dense;
+            pixel[k] += (skin[k] * worn - pixel[k]) * brow;
           }
-        if (browColor) mix(browColor, brow * dark * 0.85, 0.6 + (0.5 * luma(...source)) / luma(...behind)); // prettier-ignore
+        if (browColor) {
+          const within = 1 - smooth(1, 1.5, Math.abs(moved) / half);
+          const dark = smooth(0.1, 0.6, darkness(source, behind) / usualBrow) * within;
+          mix(browColor, brow * dark * 0.85, 0.6 + (0.5 * luma(...source)) / luma(...behind));
+        }
       }
       for (let k = 0; k < 3; k++) out[at + k] = pixel[k];
     }
@@ -337,22 +423,31 @@ const paintEyes = (data: Uint8ClampedArray, size: number, color: Color): void =>
     }
 };
 
-/** Takes the bumps of hair out of a normal map where hair was painted over or shaved off. */
-export const smoothNormals = (bumps: Pixels, { features, bearded }: PaintJob): Pixels => {
+/**
+ * Takes the bumps of hair out of a normal map where hair was painted over or shaved off. There,
+ * `bald` shows how skin is, with its pores and folds; without it, it gets smooth.
+ */
+export const smoothNormals = (
+  bumps: Pixels,
+  { features, bearded }: PaintJob,
+  bald?: Pixels,
+): Pixels => {
   const { size } = bumps;
   const data = new Uint8ClampedArray(bumps.data);
+  const bare = bald?.size === size ? bald.data : null;
   const flat = [128, 128, 255];
   const bared = features.hair ? shavedZone : collarZone;
   const wilds = features.hair || features.hairColor ? zoneMap(bared, size) : null;
-  const jaws = features.beard && bearded ? zoneMap(jawZone, size) : null;
+  const jaws = features.beard && bearded ? zoneMap(razorZone, size) : null;
   const half = size / 2;
-  for (let y = 0; y < size * (1 - NECK); y++)
+  for (let y = 0; y < size * (1 - NECK + 0.1); y++)
     for (let x = 0; x < size; x++) {
       const place = y * half + (x < half ? x : size - 1 - x);
-      const share = Math.max(wilds ? wilds[place] : 0, jaws ? 0.75 * jaws[place] : 0) / 255;
+      const [wild, jaw] = [wilds ? wilds[place] : 0, jaws ? jaws[place] : 0];
+      const share = Math.max(wild, bare ? jaw : 0.75 * jaw) / 255;
       if (share === 0) continue;
       const at = (y * size + x) * 4;
-      for (let k = 0; k < 3; k++) data[at + k] += (flat[k] - data[at + k]) * share;
+      for (let k = 0; k < 3; k++) data[at + k] += ((bare ? bare[at + k] : flat[k]) - data[at + k]) * share; // prettier-ignore
     }
   return { size, data };
 };

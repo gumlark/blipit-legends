@@ -1,3 +1,4 @@
+import { markEraseFinished, markEraseStarted } from "./eraseMark";
 import { exclusive, isProfileKey, PROFILE_KEY, releaseFailedGame } from "./progressProfile";
 import { CAPTURED_AT, REMIND_AFTER, SHORTCUT_COPY, VERIFIED_DESTINATION } from "./progressReminder";
 import { deleteRawDatabases } from "./rawIndexedDb";
@@ -39,7 +40,10 @@ function progressKeys(storage: Storage, tab: boolean) {
   return keys;
 }
 
-/** Only the confirmation on the failed-upgrade screen may call this. */
+/**
+ * Only the confirmation on the failed-upgrade screen may call this. If it fails after it started
+ * to delete, `isEraseUnfinished` stays true, on this device and after a reload, until it works.
+ */
 export async function eraseProgress(): Promise<boolean> {
   if (!navigator.locks || typeof globalThis.indexedDB?.databases !== "function") return false;
   await releaseFailedGame();
@@ -48,6 +52,7 @@ export async function eraseProgress(): Promise<boolean> {
     // also contains earlier drafts, until the databases have actually gone.
     const settings = progressKeys(localStorage, false);
     const drafts = progressKeys(sessionStorage, true);
+    markEraseStarted(settings);
     await deleteRawDatabases();
     for (const key of settings) localStorage.removeItem(key);
     for (const key of drafts) sessionStorage.removeItem(key);
@@ -58,6 +63,7 @@ export async function eraseProgress(): Promise<boolean> {
       progressKeys(sessionStorage, true).length
     )
       throw new Error("Some settings or drafts remain.");
+    markEraseFinished();
     return true;
   });
 }

@@ -34,14 +34,23 @@ const shotOf = (tab: PlayerTab, gear: GearInView | undefined): UniformShot => {
   return "waist";
 };
 
-const pointsText = (player: EditorPlayer): string => {
+/** Whether there are too many points, and something on the page can still change that. */
+const hasTooMany = (player: EditorPlayer, isExisting: boolean): boolean => {
+  if (!isOverCap(player)) return false;
+  if (!isExisting) return true;
+  if (player.role === "pitcher") return false;
+  const { stats, given } = hitterBudgetOf(player);
+  return stats.fielding > given;
+};
+
+const pointsText = (player: EditorPlayer, tooMany: boolean): string => {
   const isPitcher = player.role === "pitcher";
   const total = isPitcher
     ? pitcherStatTotal(player.velocity, player.control, player.movement)
     : hitterStatTotal(hitterBudgetOf(player).stats);
   const cap = isPitcher ? PITCHER_STAT_CAP : HITTER_STAT_CAP;
   if (total > cap && !isOverCap(player)) return `${total} points, allowed with this fielding`;
-  return `${total} of ${cap} points${total > cap ? `, ${total - cap} too many` : ""}`;
+  return `${total} of ${cap} points${tooMany ? `, ${total - cap} too many` : ""}`;
 };
 
 /** What the picture of the open player is about: the tab, the gear in view, and how they were. */
@@ -83,11 +92,16 @@ export const usePlayerView = ({
       : undefined;
   const twinNumber = twin && (twin.jerseyNumber ?? savedNumbers.get(twin.id));
 
+  // Only a hitter's glove still uses points once the player is saved.
+  const showsPoints = tab === "ratings" && (!isExistingPlayer || player?.role === "batter");
+  const tooManyPoints = Boolean(
+    player && showsPoints && !isLocked && hasTooMany(player, isExistingPlayer),
+  );
   const message = (): string => {
     if (!player) return "";
     if (isLocked) return "Locked until the season ends";
     if (showsBefore) return "This is how they looked before";
-    if (tab === "ratings" && !isExistingPlayer) return pointsText(player);
+    if (showsPoints) return pointsText(player, tooManyPoints);
     if (twin)
       return `${twin.name.trim() || "A new player"}${twinNumber === undefined ? "" : `, #${twinNumber},`} has this face too`;
     return "";
@@ -111,5 +125,7 @@ export const usePlayerView = ({
     toggleBefore: () => setBeforeAt(showsBefore ? "" : now),
     shownLooks,
     message: message(),
+    /** The message is about points that have to go before the team can be saved. */
+    tooManyPoints,
   };
 };

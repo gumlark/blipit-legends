@@ -43,6 +43,7 @@ test("a new address verifies the copy and preserves earlier progress", async ({
   await page.evaluate(() => {
     localStorage.setItem("speed", "3");
     localStorage.setItem("other", "never-transfer");
+    localStorage.setItem("teamDraft:new", '{"teamId":"t1"}');
     sessionStorage.setItem("teamDraft:7", "{}");
   });
   const another = await context.newPage();
@@ -96,9 +97,10 @@ test("a new address verifies the copy and preserves earlier progress", async ({
   expect(
     await receiver.evaluate(() => [
       localStorage.getItem("speed"),
+      localStorage.getItem("teamDraft:new"),
       sessionStorage.getItem("teamDraft:7"),
     ]),
-  ).toEqual(["3", "{}"]);
+  ).toEqual(["3", '{"teamId":"t1"}', "{}"]);
   await receiver.goto(to + "/recover/");
   const upload = (content: Uint8Array) =>
     receiver.locator("input[type=file]").setInputFiles({

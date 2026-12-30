@@ -7,6 +7,7 @@ import type * as React from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { TeamWithRoster } from "@storage/types";
+import { clearDrafts } from "@test/clearDrafts";
 import { makeTeam } from "@test/helpers/customTeams";
 import {
   click,
@@ -74,7 +75,7 @@ const swatch = (field: "main" | "accent", name: string) =>
 describe("team colors in the editor", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    sessionStorage.clear();
+    clearDrafts();
     vi.mocked(canRun3D).mockReturnValue(true);
     createTeam.mockResolvedValue("ct_new");
     updateTeam.mockResolvedValue(undefined);

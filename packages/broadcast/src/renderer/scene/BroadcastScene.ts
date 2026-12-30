@@ -1,4 +1,4 @@
-import type { LooseBall } from "@blipit/scene3d/field/ballBasket";
+import { LEFT_LYING, type LooseBall } from "@blipit/scene3d/field/ballBasket";
 import type { Vec3 } from "@blipit/scene3d/field/geometry";
 import type { NetHit } from "@blipit/scene3d/field/practiceNets";
 import {
@@ -15,7 +15,7 @@ import { loadFilm } from "@blipit/scene3d/renderer/finish/filmCurve";
 import { type Focus, focusFor } from "@blipit/scene3d/renderer/finish/focus";
 import { PictureFinish } from "@blipit/scene3d/renderer/finish/PictureFinish";
 import { BallView } from "@blipit/scene3d/renderer/scene/BallView";
-import { comingDown, outOfSight } from "@blipit/scene3d/renderer/scene/comingDown";
+import { comingDown, outOfSight, spareBallSeen } from "@blipit/scene3d/renderer/scene/comingDown";
 import { CrewGear } from "@blipit/scene3d/renderer/scene/CrewGear";
 import { type DustAir, DustView } from "@blipit/scene3d/renderer/scene/dustView";
 import { FrameGovernor } from "@blipit/scene3d/renderer/scene/FrameGovernor";
@@ -42,12 +42,7 @@ import type {
 import { zoneShow } from "@blipit/scene3d/renderer/zone/zoneShow";
 import { ZoneView } from "@blipit/scene3d/renderer/zone/ZoneView";
 import { sampleBallTurn } from "@blipit/scene3d/timeline/ballTurn";
-import {
-  gameBallShows,
-  sampleBall,
-  sampleRoot,
-  sampleSpareBall,
-} from "@blipit/scene3d/timeline/sampling";
+import { gameBallShows, sampleBall, sampleRoot } from "@blipit/scene3d/timeline/sampling";
 import type { BallSegment, CrowdReaction, Shot } from "@blipit/scene3d/timeline/types";
 import { drawFieldLogo } from "@feat/teamLogos/drawFieldLogo";
 import { drawUniformLogos } from "@feat/teamLogos/drawUniformLogos";
@@ -171,7 +166,7 @@ export class BroadcastScene {
   private readonly scene = new Scene();
   private readonly rig = new CameraRig(this.camera);
   private readonly ball: BallView;
-  private readonly spares: readonly BallView[];
+  private readonly spares: BallView[];
   private readonly bat: LooseBat;
   private readonly crewGear: CrewGear;
   private readonly dust: DustView;
@@ -562,7 +557,10 @@ export class BroadcastScene {
     this.gear = arm && createPracticeGear(arm);
     if (this.gear) {
       this.scene.add(this.gear.group);
-      this.ball.standOut();
+      while (this.spares.length < LEFT_LYING) this.spares.push(new BallView(this.scene));
+      // Those that were hit before are as large as they were, or they would seem to vanish.
+      for (const view of [this.ball, ...this.spares]) view.standOut();
+      this.ball.overMarks();
     }
     this.invalidate();
   }
@@ -710,7 +708,7 @@ export class BroadcastScene {
     };
     show(this.ball, shows ? sampleBall(script, time) : null, script.ball);
     this.spares.forEach((view, n) =>
-      show(view, sampleSpareBall(script, n, time), script.spareBalls[n] ?? []),
+      show(view, spareBallSeen(script, n, time), script.spareBalls[n] ?? []),
     );
   }
 

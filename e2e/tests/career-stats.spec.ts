@@ -1,4 +1,4 @@
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 
 import {
   clickWithRetry,
@@ -8,6 +8,7 @@ import {
   playerRowButton,
   resetAppState,
 } from "../utils/helpers";
+import { pageTest as test } from "../utils/helpers.pages";
 
 /**
  * E2E smoke tests for the Career Stats hub.

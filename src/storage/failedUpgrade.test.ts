@@ -418,6 +418,38 @@ describe("erasing everything", () => {
     expect(await (await app.getDb()).teams.count().exec()).toBe(0);
   });
 
+  it("deletes all it can around a blocked one, and opens nothing until that is gone too", async () => {
+    const { deleteRawDatabases, listRawDatabases } = await import("./rawIndexedDb");
+    const { markEraseStarted, markEraseFinished } = await import("./eraseMark");
+    const before = await listRawDatabases();
+    expect(before.length).toBeGreaterThan(3);
+    const blocked = before.find((name) => name.includes("--saves") || name.includes("--events"))!;
+    const really = indexedDB.deleteDatabase.bind(indexedDB);
+    vi.spyOn(indexedDB, "deleteDatabase").mockImplementation((name) => {
+      if (name !== blocked) return really(name);
+      const request = {} as IDBOpenDBRequest;
+      queueMicrotask(() => request.onblocked?.({} as IDBVersionChangeEvent));
+      return request;
+    });
+    markEraseStarted([]);
+    try {
+      await expect(deleteRawDatabases()).rejects.toThrow("still has the database open");
+      // The catalog stays as long as there is something in it to find.
+      const catalog = before.filter((name) => name.endsWith("_rxdb_internal"));
+      expect(await listRawDatabases()).toEqual([...catalog, blocked].sort());
+
+      const app = await loadApp();
+      expect(app.getDbUpgradeError()).toMatchObject({ code: "ERASE_UNFINISHED" });
+      await expect(app.getDb()).rejects.toMatchObject({ code: "ERASE_UNFINISHED" });
+      expect(await listRawDatabases()).toEqual([...catalog, blocked].sort());
+    } finally {
+      vi.restoreAllMocks();
+      markEraseFinished();
+    }
+    await deleteRawDatabases();
+    expect(await listRawDatabases()).toEqual([]);
+  });
+
   it("reports blocked deletion instead of signaling a fresh start", async () => {
     const { deleteRawDatabases } = await import("./rawIndexedDb");
     vi.spyOn(indexedDB, "deleteDatabase").mockImplementationOnce(() => {

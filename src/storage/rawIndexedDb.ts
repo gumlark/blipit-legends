@@ -222,13 +222,18 @@ const allProfiles = async (): Promise<string[]> =>
     return name && profile && validName(profile) ? [name] : [];
   });
 
-/** Only after confirmation. Delete each collection before its profile's catalog so
- * an interruption leaves the remaining data discoverable. */
+/** Only after confirmation. One database that can't be deleted doesn't keep the others. The
+ * catalogs go last, and only once every collection has gone, so that what is left can be found. */
 export const deleteRawDatabases = async (): Promise<void> => {
   const names = await allProfiles();
   expectNoDatabase();
   const catalog = (name: string) => name.endsWith("--_rxdb_internal");
-  for (const name of names.filter((name) => !catalog(name))) await deleteRawDatabase(name);
-  for (const name of names.filter(catalog)) await deleteRawDatabase(name);
+  const deleteAll = async (some: string[]) => {
+    const results = await Promise.allSettled(some.map(deleteRawDatabase));
+    const failed = results.find((result) => result.status === "rejected");
+    if (failed) throw failed.reason;
+  };
+  await deleteAll(names.filter((name) => !catalog(name)));
+  await deleteAll(names.filter(catalog));
   if ((await allProfiles()).length) throw new Error("Some saved data remains.");
 };

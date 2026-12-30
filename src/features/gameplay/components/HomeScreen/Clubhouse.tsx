@@ -1,5 +1,6 @@
 import * as React from "react";
 
+import { readDraft } from "@feat/customTeams/components/CustomTeamEditor/keptDraft";
 import { SHOWN_IN_RECORDINGS } from "@feat/recording/masking";
 import Icon from "@shared/components/Icon";
 
@@ -41,7 +42,7 @@ const Clubhouse: React.FunctionComponent<Props> = ({
     {
       name: "Teams",
       icon: "teams",
-      detail: "Rosters & uniforms",
+      detail: readDraft(undefined, undefined) ? "A new team isn’t saved yet" : "Rosters & uniforms",
       open: onManageTeams,
       testId: "home-manage-teams-button",
     },

@@ -9,7 +9,7 @@ import type { BallSegment } from "../../timeline/types";
 import { movesByItself } from "../finish/moving";
 import type { Smear } from "./baseball";
 import { baseballMaterial, baseballShape } from "./baseball";
-import { shadowBall } from "./contactSources";
+import { FAR_BALL, shadowBall } from "./contactSources";
 
 /** Smallest share of the picture's height the ball may shrink to, so a phone can follow it. */
 const MIN_SCREEN = 0.0052;
@@ -92,9 +92,13 @@ export class BallView {
     scene.add(this.mesh);
   }
 
-  /** Makes it easy to follow, and draws it over whatever is marked on the picture. */
+  /** Makes it easy to follow. */
   standOut(): void {
     this.standsOut = true;
+  }
+
+  /** Draws it over whatever is marked on the picture. */
+  overMarks(): void {
     this.mesh.renderOrder = 71;
     this.mesh.material.transparent = true;
   }
@@ -122,6 +126,7 @@ export class BallView {
     const freedom = freedomOf({ ball }, time, at);
     const size = 1 + grown * freedom;
     this.mesh.scale.setScalar(size);
+    this.mesh.castShadow = size < FAR_BALL;
     // However large it is drawn, it lies on the ground and not in it.
     this.mesh.position.y = Math.max(BALL_RADIUS * size + groundHeight(x, z), y);
     const { material } = this.mesh;

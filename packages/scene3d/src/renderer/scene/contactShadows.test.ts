@@ -9,11 +9,11 @@ import { BallView } from "./BallView";
 import { createContactLayer } from "./contactShadows";
 import { shadowBat, shadowPlayer } from "./contactSources";
 
-const setup = () => {
+const setup = (toLight?: Vector3) => {
   const scene = new Scene();
   const previous = vi.fn();
   scene.onBeforeRender = previous;
-  const layer = createContactLayer(scene);
+  const layer = createContactLayer(scene, toLight);
   scene.add(layer.mesh);
   const frame = () => {
     scene.updateMatrixWorld();
@@ -82,6 +82,8 @@ describe("ground contact under moving objects", () => {
     };
     const patch = show(0)[0];
     expect(patch.centre.y).toBeCloseTo(h, 2);
+    // Dark enough to close the gap that the shadow map leaves right under it.
+    expect(patch.power).toBeGreaterThan(0.8);
     const ball = scene.children.find((o) => o.castShadow)!;
     expect(ball.receiveShadow).toBe(true);
     ball.rotation.x = Math.PI / 2;
@@ -91,11 +93,37 @@ describe("ground contact under moving objects", () => {
     expect(show(0.05)[0].power).toBeLessThan(patch.power);
     expect(show(1)).toHaveLength(0);
     camera.position.z += 120;
-    const distant = show(0)[0];
+    const [distant, ...cast] = show(0);
+    expect(cast).toHaveLength(1);
     expect(distant.span).toBeGreaterThan(patch.span);
     expect(distant.power).toBeCloseTo(patch.power);
     view.update(null, { time: 0, ball: [] }, camera);
     expect(frame()).toHaveLength(0);
+    view.dispose();
+    layer.dispose();
+  });
+
+  it("casts the shadow of a ball that is far away onto the ground, away from the light", () => {
+    const { scene, layer, frame } = setup(new Vector3(0.6, 0.8, 0));
+    const view = new BallView(scene);
+    const camera = new PerspectiveCamera(45, 1);
+    camera.position.set(0, 8, 0);
+    const show = (height: number) => {
+      const at = [10, BALL_RADIUS + height, -100] as const;
+      view.update(at, { time: 0, ball: [{ kind: "dead", t0: 0, t1: 1, at }] }, camera);
+      return frame().at(-1)!;
+    };
+    const [low, high] = [show(0), show(8)];
+    // Lying on the ground, only the light's slant takes it from under the ball.
+    expect(low.centre.x).toBeGreaterThan(9.5);
+    expect(high.centre.x).toBeCloseTo(4, 0);
+    expect(high.centre.y).toBeCloseTo(0, 2);
+    expect(low.power).toBeGreaterThan(0.4);
+    expect(high.power).toBeLessThan(low.power);
+    expect(high.power).toBeGreaterThan(0.1);
+    // One shadow is enough.
+    const ball = scene.children.find((o) => o instanceof Mesh && o !== layer.mesh)!;
+    expect(ball.castShadow).toBe(false);
     view.dispose();
     layer.dispose();
   });

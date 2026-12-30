@@ -44,6 +44,7 @@ addRxPlugin(RxDBMigrationSchemaPlugin);
 import { watchOpening, watchWrites } from "./deviceSpace";
 import { addEarlyRecords, setEarlyRecordsAside } from "./earlyDatabase";
 import { convertEarlyStats } from "./earlyStats";
+import { eraseUnfinishedError, isEraseUnfinished } from "./eraseMark";
 import { databaseName, validName } from "./progressProfile";
 import type {
   BatterGameStatRecord,
@@ -218,8 +219,11 @@ export function openTransferDatabase(name: string): Promise<BallgameDb> {
 }
 let dbPromise: Promise<BallgameDb> | null = null;
 
-/** Why the data on this device can't be opened by this version of the app, if it can't. */
-let upgradeError: unknown = null;
+/**
+ * Why the data on this device can't be opened by this version of the app, if it can't. Known from
+ * the start when erasing it stopped halfway: whatever is left must not open as if it were all.
+ */
+let upgradeError: unknown = isEraseUnfinished() ? eraseUnfinishedError() : null;
 const upgradeErrorListeners = new Set<() => void>();
 
 const setUpgradeError = (err: unknown): void => {
@@ -291,6 +295,7 @@ const openAlone = async (): Promise<BallgameDb> => {
  * reloaded, and `getDbUpgradeError` lets the app tell the player.
  */
 export const getDb = (): Promise<BallgameDb> => {
+  if (isEraseUnfinished()) return Promise.reject(eraseUnfinishedError());
   if (!dbPromise) {
     dbPromise = openAlone().catch((err: unknown) => {
       if (isUpgradeFailure(err)) {

@@ -73,6 +73,7 @@ export const PictureActions = styled.div`
   justify-content: space-between;
   align-items: center;
   gap: ${({ theme }) => theme.spacing.xs};
+  padding-top: ${({ theme }) => theme.spacing.s6};
 `;
 
 export const PictureButton = styled.button`
@@ -103,11 +104,11 @@ export const PictureButton = styled.button`
   }
 `;
 
-export const PictureMessage = styled.p`
+export const PictureMessage = styled.p<{ $warns?: boolean }>`
   width: 100%;
   margin: 0;
   padding: ${({ theme }) => theme.spacing.xs} ${({ theme }) => theme.spacing.md};
-  color: ${({ theme }) => theme.colors.textPrimary};
+  color: ${({ theme, $warns }) => ($warns ? theme.colors.dangerText : theme.colors.textPrimary)};
   background: ${({ theme }) => theme.colors.bgSurface};
   border-radius: ${({ theme }) => theme.radii.dialog};
   font-size: ${({ theme }) => theme.fontSizes.base};

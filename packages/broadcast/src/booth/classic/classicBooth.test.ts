@@ -1,4 +1,5 @@
 import { repositoryPath } from "@blipit/testing/paths";
+import { LAST_NAMES } from "@feat/customTeams/generation/nameConstants";
 import type { PlayEvent, State } from "@feat/gameplay/context/index";
 import type { PickoffEvent } from "@feat/gameplay/context/playEvents";
 import { derivePlayEvent } from "@feat/gameplay/context/playEvents";
@@ -12,6 +13,7 @@ import type { RecordedVoice } from "../recorded/engine";
 import { createRecordedVoice } from "../recorded/engine";
 import type { ClipLibrary } from "../recorded/library";
 import { createClipLibrary, sentencesOf } from "../recorded/library";
+import { NAMES_TO_RECORD } from "../recorded/namesToRecord";
 import { forOneGame } from "../recorded/oneVoice";
 import { makeNamedMatchup } from "../testing/transcript";
 import type { BoothLine } from "../types";
@@ -129,7 +131,8 @@ describe("the recorded announcers in Classic", () => {
       called.length * 0.1,
     );
     expect(talks.length).toBeGreaterThan(0);
-    expect(talks.length / pitches.length).toBeLessThan(0.1);
+    // 9% over ten games, and between 6% and 12% in each of them.
+    expect(talks.length / pitches.length).toBeLessThan(0.12);
     const jims = lines.filter(({ speaker }) => speaker === "color");
     expect(jims.length).toBeGreaterThan(8);
     expect(seconds(jims) / seconds(lines)).toBeLessThan(0.25);
@@ -141,6 +144,9 @@ describe("the recorded announcers in Classic", () => {
     const id = after.lineupOrder[after.atBat][after.batterIndex[after.atBat]];
     return after.playerOverrides[after.atBat][id]?.nickname?.split(" ").at(-1) ?? "?";
   };
+
+  const isRecorded = (name: string) =>
+    LAST_NAMES.some((one) => one === name) && !NAMES_TO_RECORD.includes(name);
 
   it("ends a break with who comes to bat, and names him once", async () => {
     const calls = [...(await callGame(4, "full")).calls, ...(await callGame(9, "full")).calls];
@@ -156,15 +162,20 @@ describe("the recorded announcers in Classic", () => {
       ({ event }, i) => times[i] > 1 && outgoing(event) !== lastNameUp(event),
     );
     expect(twice.map(({ lines }) => text(lines))).toEqual([]);
-    expect(times.filter(Boolean).length / times.length).toBeGreaterThan(0.7);
+    const known = times.filter((_, i) => isRecorded(lastNameUp(breaks[i].event)));
+    expect(known.length).toBeGreaterThan(10);
+    expect(known.filter(Boolean).length / known.length).toBeGreaterThan(0.7);
     expect(breaks.filter(({ lines }) => /seventh-inning stretch/.test(text(lines)))).toHaveLength(
       2,
     );
   });
 
-  it("names a pinch-hitter", async () => {
-    const { calls } = await callGame(4, "full");
-    const moves = calls.filter(({ event }) => event.kind === "pinch_hitter");
+  it("names a pinch-hitter it knows, and announces any other", async () => {
+    const games = [await callGame(3, "full"), await callGame(4, "full"), await callGame(6, "full")];
+    const calls = games.flatMap((game) => game.calls);
+    const all = calls.filter(({ event }) => event.kind === "pinch_hitter");
+    expect(all.filter(({ lines }) => lines.length === 0)).toEqual([]);
+    const moves = all.filter(({ event }) => isRecorded(lastNameUp(event)));
     expect(moves.length).toBeGreaterThan(2);
     const named = moves.filter(({ event, lines }) => text(lines).includes(lastNameUp(event)));
     expect(named.length / moves.length).toBeGreaterThan(0.7);
