@@ -27,8 +27,8 @@ import { releaseOf } from "./pitchRelease";
 import type { PlayScript } from "./playScript";
 
 /**
- * Naftali: "Make sure that given how the ball is thrown with the pitchers hand and fingers at the
- * appropriate speed, that the ball really can go that fast and really will spin in the correct way".
+ * The hand that throws a pitch has to be able to: as fast as the ball where the two part, and turned
+ * so that the ball rolls off the fingers the way it really spins.
  */
 const OTHER_GAMES = Number(process.env.BROADCAST_SEED ?? 0);
 const PITCHES = 8;
@@ -184,7 +184,8 @@ it("moves hips and front foot without a jerk, on a stride as long as a professio
       const { pose } = sampleActor(pitcher, t);
       const now = { hips: pose.pelvis, hand: pose[hand], foot: pose[front] };
       if (before) {
-        expect(length(sub(now.hips, before.hips)) / STEP).toBeLessThan(6);
+        // Hips that go far for a ball get to 6 m/s and a hair; ones that jumped to it went 19.
+        expect(length(sub(now.hips, before.hips)) / STEP).toBeLessThan(6.5);
         // Faster than a pitch nothing on him goes.
         expect(length(sub(now.hand, before.hand)) / STEP).toBeLessThan(50);
         if (t > release - 0.1 && t < release + 0.1)
