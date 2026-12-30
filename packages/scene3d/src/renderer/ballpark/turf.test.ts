@@ -2,9 +2,10 @@ import { type InstancedBufferGeometry, type Mesh, PerspectiveCamera, Texture } f
 import { describe, expect, it } from "vitest";
 
 import { surfaceAt } from "../../field/playingSurface";
+import { STATIONS } from "../cameras/stations";
 import { GROUND_DECLARATIONS, TURF_FLOOR } from "./groundShader";
 import { distanceToWall } from "./layout";
-import { createTurf, DOT, LAWNS } from "./turf";
+import { createTurf, DOT, LAWNS, REACH } from "./turf";
 
 /** The shader's own rule for where grass grows, run here, without the ragged edge. */
 const turfEdge = (() => {
@@ -32,11 +33,12 @@ const blades = () =>
   createTurf({ detailMap: { value: new Texture() } }, { ...LAWNS.high, blades: 2, tufts: 10 });
 
 /** What each level would draw for a camera this high above the grass, 1080 dots of picture below it. */
-const seenFrom = (metres: number, fov = 30) => {
+const seenFrom = (metres: number, fov = 30, [x, z] = [20, -60]) => {
   const turf = blades();
   const camera = new PerspectiveCamera(fov, 16 / 9);
-  camera.position.set(20, metres, -60);
-  camera.lookAt(20, 0, -60 - metres);
+  camera.position.set(x!, metres, z!);
+  if (x === 20) camera.lookAt(20, 0, -60 - metres);
+  else camera.lookAt(0, 0, -60);
   camera.updateMatrixWorld();
   const renderer = { getRenderTarget: () => ({ height: 1080 }) };
   turf.place.call(turf.meshes[0]!, renderer as never, null!, camera, null!, null!, null!);
@@ -75,11 +77,25 @@ describe("the blades of grass", () => {
       expect(rule.exec(TURF_FLOOR)![0]).toBe(rule.exec(GROUND_DECLARATIONS)![0]);
   });
 
+  it("show the same mowing as the painted grass, checks too", () => {
+    const checks = /lie = (lie \* 0\.8 \+ .*?);/;
+    const painted = checks.exec(GROUND_DECLARATIONS)![1]!;
+    expect(checks.exec(TURF_FLOOR)![1]).toBe(
+      painted.replace("stripe(p.y + sway, 4.6, soft)", "laidBy(p.y, 4.6)"),
+    );
+  });
+
   it("are all drawn close by, only the widest from farther off, and none in a wide shot", () => {
-    expect(seenFrom(0.5).counts).toEqual([10, 16, 16, 16]);
-    expect(seenFrom(4).counts).toEqual([0, 16, 16, 16]);
-    expect(seenFrom(12).counts).toEqual([0, 0, 0, 16]);
-    expect(seenFrom(40).counts).toEqual([0, 0, 0, 0]);
+    expect(seenFrom(0.5).counts).toEqual([10, 16, 16]);
+    expect(seenFrom(3).counts).toEqual([0, 16, 16]);
+    expect(seenFrom(7).counts).toEqual([0, 0, 16]);
+    expect(seenFrom(14).counts).toEqual([0, 0, 0]);
+  });
+
+  it("are not drawn for a long lens far away, which would show an island of them", () => {
+    for (const [x, y, z] of Object.values(STATIONS))
+      if (Math.hypot(x, z + 60) > 2 * REACH * 4)
+        for (const fov of [1.5, 5]) expect(seenFrom(y, fov, [x, z]).counts).toEqual([0, 0, 0]);
   });
 
   it("get cheaper with every lower setting", () => {
@@ -93,8 +109,8 @@ describe("the blades of grass", () => {
       );
     const { low, medium, high, ultra } = LAWNS;
     const [least, ...others] = [low, medium, high, ultra].map((look) => cost(look) / 1000);
-    expect(least).toBeLessThan(145);
-    expect(others.map(Math.round)).toEqual([660, 1089, 1716]);
+    expect(least).toBeLessThan(190);
+    expect(others.map(Math.round)).toEqual([658, 1241, 1955]);
     const thick = ({ wide, blades, tufts }: (typeof LAWNS)["low"]): number => wide * blades * tufts;
     // Fewer blades are wider, so that the ground between them stays covered.
     expect(thick(low)).toBeGreaterThan(0.35 * thick(high));

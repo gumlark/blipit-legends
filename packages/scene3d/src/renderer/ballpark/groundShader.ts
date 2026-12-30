@@ -124,8 +124,8 @@ vec3 groundColor(vec3 world, vec3 toEye) {
   float corners = min(min(length(vec2(a - BP, b)), length(vec2(a, b - BP))), length(vec2(a - BP, b - BP)));
   float grassIn = max(square_ + ragged * 0.6, ${f(13 * FT)} - corners + ragged * 0.6);
   float outer = max(arc, max(-a, -b) - 2.3 + ragged * 0.5);
-  float laneA = max(max(abs(b) - ${f(3.2 * FT)}, -a), a - 21.0) + ragged * 0.4;
-  float laneB = max(max(abs(a) - ${f(3.2 * FT)}, -b), b - 21.0) + ragged * 0.4;
+  float laneA = max(max(abs(b) - ${f(3.2 * FT)}, -a), a - 21.15) + ragged * 0.4;
+  float laneB = max(max(abs(a) - ${f(3.2 * FT)}, -b), b - 21.15) + ragged * 0.4;
   float infield = max(outer, -grassIn);
   infield = max(infield, 21.0 - max(a, b));
   float dirtD = min(infield, min(laneA, laneB));
@@ -164,7 +164,7 @@ vec3 groundColor(vec3 world, vec3 toEye) {
   vec3 grass = vec3(0.040, 0.084, 0.013) * mix(vec3(1.0), blades, 0.85) * mix(vec3(1.0), tufts, 0.4);
   #ifdef TURF
   // Where blades stand up from it (turf.ts), this is the shade between them.
-  float under = 1.0 - smoothstep(0.0, 3.0, log2(max(0.01, length(toEye) * turfDot / TURF)));
+  float under = 1.0 - smoothstep(0.0, 2.0, log2(max(0.01, length(toEye) * max(turfDot / TURF, TURF_REACH))));
   blades = mix(blades, vec3(1.0), 0.45 * under);
   grass *= 1.0 - 0.45 * under;
   blade *= 1.0 - 0.9 * under;
@@ -314,8 +314,8 @@ float turfEdge(vec2 p) {
   float arc = length(p - vec2(0.0, ${f(-RUBBER_DISTANCE)})) - ${f(95 * FT)} + ragged;
   float infield = max(max(arc, max(-a, -b) - 2.3 + ragged * 0.5), -turfSquare(a, b) - ragged * 0.6);
   infield = max(infield, 21.0 - max(a, b));
-  float laneA = max(max(abs(b) - ${f(3.2 * FT)}, -a), a - 21.0) + ragged * 0.4;
-  float laneB = max(max(abs(a) - ${f(3.2 * FT)}, -b), b - 21.0) + ragged * 0.4;
+  float laneA = max(max(abs(b) - ${f(3.2 * FT)}, -a), a - 21.15) + ragged * 0.4;
+  float laneB = max(max(abs(a) - ${f(3.2 * FT)}, -b), b - 21.15) + ragged * 0.4;
   float dirt = min(infield, min(laneA, laneB));
   dirt = min(dirt, length(p) - ${f(13 * FT)} + ragged * 0.6);
   dirt = min(dirt, length(p - vec2(0.0, ${f(MOUND_CENTRE_Z)})) - ${f(MOUND_RADIUS)} + ragged * 0.4);
@@ -326,8 +326,15 @@ float turfEdge(vec2 p) {
 vec2 turfLay(vec2 p) {
   float a = (p.x - p.y) * 0.70710678, b = (-p.x - p.y) * 0.70710678;
   if (turfSquare(a, b) < 0.0) return vec2(0.0, -laidBy(p.x, 1.9));
-  if (mowing > 1.5) return -(laidBy(b, 4.6) * vec2(0.7071, -0.7071) + laidBy(a, 4.6) * vec2(-0.7071, -0.7071)) * 0.7;
+  if (mowing > 1.5) return -(laidBy(b, 4.6) * vec2(0.7071, -0.7071) + laidBy(a, 4.6) * vec2(-0.7071, -0.7071));
   return vec2(0.0, -laidBy(p.x, 4.6));
+}
+/** How pale that makes them, from -1 to 1. */
+float turfLie(vec2 p, vec2 view) {
+  float a = (p.x - p.y) * 0.70710678, b = (-p.x - p.y) * 0.70710678;
+  float lie = -dot(turfLay(p), view);
+  if (mowing > 0.5 && mowing < 1.5 && turfSquare(a, b) >= 0.0) lie = lie * 0.8 + laidBy(p.y, 4.6) * (0.45 + 0.55 * abs(view.x)) * 0.8;
+  return lie;
 }
 vec3 turfColor(vec2 p, vec3 toEye) {
   vec4 near = textureLod(detailMap, p * 0.42, 0.0);
@@ -335,7 +342,7 @@ vec3 turfColor(vec2 p, vec3 toEye) {
   vec4 wide = textureLod(detailMap, p * 0.011 + 0.17, 0.0);
   float a = (p.x - p.y) * 0.70710678, b = (-p.x - p.y) * 0.70710678;
   vec2 view = normalize(toEye.xz + 1e-4);
-  float lie = -dot(turfLay(p), view);
+  float lie = turfLie(p, view);
   vec3 grass = vec3(0.040, 0.084, 0.013);
   grass *= 1.0 + (near.g - 0.5) * 0.20 + (mid.g - 0.5) * 0.16 + (wide.b - 0.5) * 0.16;
   float dry = smoothstep(0.60, 0.82, mid.b * 0.55 + near.b * 0.5) * 0.22;

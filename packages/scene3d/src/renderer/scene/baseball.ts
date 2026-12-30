@@ -327,7 +327,8 @@ function sew(this: MeshStandardMaterial, shader: WebGLProgramParametersWithUnifo
     .replace(
       "#include <normal_fragment_maps>",
       /* glsl */ `#include <normal_fragment_maps>
-      float ridge = 0.0009 * exp(-pow((side - 0.055) / 0.045, 2.0)) + 0.00045 * thread - 0.000014 * pores;
+      float beside = (side - 0.055) / 0.045;
+      float ridge = 0.0009 * exp(-beside * beside) + 0.00045 * thread - 0.000014 * pores;
       if (felt > 0.0) normal = normalize(mix(normal, bumped(-vViewPosition, normal, ridge), felt));`,
     )
     // The hand that holds it is in the fine map, so the coarse one only adds what is farther off.

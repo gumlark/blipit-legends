@@ -26,7 +26,7 @@ import { GROUND_DECLARATIONS, groundHeight, MOUND_CENTRE_Z, MOUND_RADIUS } from 
 import { BULLPEN, distanceToWall, offsetPoint, stops, WALL } from "./layout";
 import { MeshBuilder, type Point } from "./meshBuilder";
 import type { Photos } from "./photos";
-import { createTurf, DOT, type TurfLook } from "./turf";
+import { createTurf, DOT, REACH, type TurfLook } from "./turf";
 
 /** `logos` is a row of two: what is painted on the grass on the third-base side, and on the first. */
 export type GroundPictures = Pick<Photos, "grass" | "clay"> & { logos: Texture };
@@ -158,7 +158,12 @@ const groundMaterial = (
 ): MeshStandardMaterial => {
   const material = new MeshStandardMaterial({ roughness: 1, metalness: 0 });
   if (bullpen) material.defines = { ...material.defines, BULLPEN: "" };
-  if (look && !bullpen) material.defines = { ...material.defines, TURF: DOT.toFixed(5) };
+  if (look && !bullpen)
+    material.defines = {
+      ...material.defines,
+      TURF: DOT.toFixed(5),
+      TURF_REACH: (1 / REACH).toFixed(5),
+    };
   material.onBeforeCompile = (shader) => {
     shader.uniforms.wetness = wetness;
     shader.uniforms.turfDot = turf;
@@ -203,7 +208,9 @@ vDirt = dirt;
         float det = dot(sx, r1);
         float fade = 1.0 - smoothstep(0.004, 0.03, length(fwidth(vGround.xz)));
         vec3 grad = sign(det) * (dFdx(gBump) * r1 + dFdy(gBump) * r2) * 0.012 * fade;
-        normal = normalize(abs(det) * normal - grad);`
+        // Near the horizon both can be nothing at all, and then it stays as it is.
+        vec3 bumpy = abs(det) * normal - grad;
+        if (dot(bumpy, bumpy) > 1e-20) normal = normalize(bumpy);`
           : "",
       );
   };

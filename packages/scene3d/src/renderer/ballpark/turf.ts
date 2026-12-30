@@ -33,15 +33,20 @@ export interface TurfLook {
 
 /** The lawn for each picture setting: fewer and wider blades where the picture has to be cheap. */
 export const LAWNS: Record<QualityLevel, TurfLook> = {
-  low: { high: 0.028, wide: 0.006, lean: 1.5, blades: 8, tufts: 3000, bends: false },
-  medium: { high: 0.028, wide: 0.0046, lean: 1.5, blades: 10, tufts: 6000, bends: true },
-  high: { high: 0.028, wide: 0.0036, lean: 1.5, blades: 11, tufts: 9000, bends: true },
-  ultra: { high: 0.028, wide: 0.0034, lean: 1.5, blades: 13, tufts: 12000, bends: true },
+  low: { high: 0.024, wide: 0.0066, lean: 1.5, blades: 8, tufts: 5500, bends: false },
+  medium: { high: 0.028, wide: 0.0046, lean: 1.5, blades: 10, tufts: 7000, bends: true },
+  high: { high: 0.028, wide: 0.0036, lean: 1.5, blades: 11, tufts: 12000, bends: true },
+  ultra: { high: 0.028, wide: 0.0034, lean: 1.5, blades: 13, tufts: 16000, bends: true },
 };
 
 /** Metres from side to side of the finest level. Each next one is twice as large, of wider blades. */
-const TILE = 2.4;
-const LEVELS = 4;
+const TILE = 3;
+const LEVELS = 3;
+/** How much wider and shorter the blades of each next level are. */
+const WIDER = 1.6;
+const SHORTER = 0.8;
+/** Metres from the camera up to which the finest level is used, however long the lens is. */
+export const REACH = 3;
 /** Metres to a dot of the picture up to which the finest level is used. */
 export const DOT = 0.0011;
 /** Metres that the blades of a tuft lie apart: farther than tufts do, or there would be clumps. */
@@ -90,6 +95,8 @@ uniform vec4 turfTile;
 uniform vec4 turfFiner;
 // Metres to a dot for each metre from the camera.
 uniform float turfDot;
+// How much wider and shorter this level's blades are.
+uniform vec2 turfSize;
 // Metres high and wide, and how far they lean.
 uniform vec3 turfLook;
 varying vec3 vTurf;
@@ -105,7 +112,7 @@ float turfCover(vec2 p, vec4 tile, float dots) {
 const PLACE = /* glsl */ `
 vec2 p = turfTile.xy + (fract(seat.xy - turfTile.xy / turfTile.z) - 0.5) * turfTile.z + foot.xy * turfTile.w;
 vec3 toEye = cameraPosition - vec3(p.x, 0.0, p.y);
-float dots = length(toEye) * turfDot / ${DOT.toFixed(5)};
+float dots = length(toEye) * max(turfDot / ${DOT.toFixed(5)}, ${(1 / REACH).toFixed(5)});
 float dice = fract(seat.w * 7.31 + foot.w * 3.17);
 // Blade by blade, a level gives way to the next, and the last one to the painted ground.
 float here = smoothstep(dice * 0.7, dice * 0.7 + 0.3, turfCover(p, turfTile, dots));
@@ -118,8 +125,8 @@ float edge = here > 0.0 ? turfEdge(p) : -1.0;
 here *= smoothstep(-0.02, 0.05, edge - (dice - 0.4) * 0.10);
 if (here > 0.0) {
   float tall = textureLod(detailMap, p * 0.42, 0.0).g;
-  float high = turfLook.x * (0.6 + 0.55 * foot.w) * (0.8 + 0.4 * tall) * here;
-  float wide = turfLook.y * turfTile.w * (0.7 + 0.6 * dice);
+  float high = turfLook.x * (0.6 + 0.55 * foot.w) * (0.8 + 0.4 * tall) * turfSize.y * here;
+  float wide = turfLook.y * turfSize.x * (0.7 + 0.6 * dice);
   if (heldBall.w > 0.0) {
     // What a ball has pushed aside stands up round it.
     float away = length(vec3(p.x, 0.0, p.y) - heldBall.xyz) / heldBall.w;
@@ -128,7 +135,7 @@ if (here > 0.0) {
   float turned = foot.z + seat.z * 6.2832;
   vec2 way = vec2(cos(turned), sin(turned));
   // Every which way, but more the way that the mower went.
-  vec2 lean = (way * (0.25 + 0.75 * dice) + turfLay(p) * 0.45) * turfLook.z * (1.0 + 0.35 * log2(turfTile.w));
+  vec2 lean = (way * (0.25 + 0.75 * dice) + turfLay(p) * 0.45) * turfLook.z;
   float t = along.x;
   vec3 stem = vec3(lean.x * t * t, t * (1.0 - 0.35 * min(1.0, dot(lean, lean)) * t), lean.y * t * t) * high;
   transformed = vec3(p.x, 0.0, p.y) + stem + vec3(-way.y, 0.0, way.x) * along.y * wide * 0.5 * (1.0 - t * 0.3);
@@ -143,7 +150,8 @@ if (here > 0.0) {
       transformed.y = max(transformed.y, 0.001);
     }
   }
-  vTurf = turfColor(p, toEye);
+  // Paint is taken from what is right below, or lines and logos would grow whiskers.
+  vTurf = turfColor(transformed.xz, toEye);
 }
 `;
 
@@ -186,6 +194,7 @@ export const createTurf = (uniforms: Record<string, IUniform>, look: TurfLook): 
         turfTile: tile,
         turfFiner: tiles[level],
         turfDot: dot,
+        turfSize: { value: new Vector2(WIDER ** level, SHORTER ** level) },
         turfLook: { value: new Vector3(look.high, look.wide, look.lean) },
       });
       shader.vertexShader = shader.vertexShader
@@ -195,17 +204,20 @@ export const createTurf = (uniforms: Record<string, IUniform>, look: TurfLook): 
       shader.fragmentShader = shader.fragmentShader
         .replace(
           "#include <common>",
-          "#include <common>\nvarying vec3 vTurf;\nvarying vec2 vBlade;",
+          "#include <common>\nuniform vec2 turfSize;\nvarying vec3 vTurf;\nvarying vec2 vBlade;",
         )
         .replace(
           "#include <map_fragment>",
           /* glsl */ `
           // Hardly any light gets down to the foot, and the sun shines through the tips.
-          diffuseColor.rgb = vTurf * vec3(1.36, 1.36, 1.1) * mix(0.3, 1.45, pow(clamp(vBlade.x, 0.0, 1.0), 0.8)) * (0.7 + 0.6 * vBlade.y);
+          float light = mix(0.3, 1.45, pow(clamp(vBlade.x, 0.0, 1.0), 0.8)) * (0.7 + 0.6 * vBlade.y);
+          // Farther off, a dot of the picture holds several real blades, light ones and dark ones.
+          float apart = 1.0 / turfSize.x;
+          diffuseColor.rgb = vTurf * vec3(1.36, 1.36, 1.1) * mix(0.8, light, apart);
           float kind = fract(vBlade.y * 17.0);
-          diffuseColor.rgb *= mix(vec3(1.0), vec3(1.3, 1.1, 0.7), vBlade.x * fract(vBlade.y * 5.0) * 0.6);
+          diffuseColor.rgb *= mix(vec3(1.0), vec3(1.3, 1.1, 0.7), vBlade.x * fract(vBlade.y * 5.0) * 0.6 * apart);
           // Some have a bluer green, and here and there one is dry.
-          diffuseColor.rgb *= kind > 0.95 ? vec3(2.1, 1.35, 1.5) : mix(vec3(1.12, 1.0, 0.85), vec3(0.8, 0.94, 1.3), kind);`,
+          diffuseColor.rgb *= kind > 0.975 ? mix(vec3(1.0), vec3(1.8, 1.25, 1.4), apart) : mix(vec3(1.12, 1.0, 0.85), vec3(0.8, 0.94, 1.3), kind);`,
         )
         // Lit as the ground is, from whichever side one looks at them, so that near and far match.
         .replace(
@@ -231,15 +243,20 @@ export const createTurf = (uniforms: Record<string, IUniform>, look: TurfLook): 
     const { x, y, z } = lens.position;
     const flat = Math.hypot(ahead.x, ahead.z) || 1;
     const hits = ahead.y < -0.001 ? (y * flat) / -ahead.y : Infinity;
+    // The nearest ground in the picture is at the bottom of it.
+    const down = Math.asin(Math.max(-1, Math.min(1, -ahead.y))) + (lens.fov * Math.PI) / 360;
+    const nearest = down <= 0 ? Infinity : y / Math.sin(Math.min(down, Math.PI / 2));
+    // How coarse a level has to be for each metre from the camera.
+    const coarse = Math.max(dot.value / DOT, 1 / REACH);
     tiles.forEach(({ value }, i) => {
       if (!i) return;
       // Round the middle of the picture, or as far ahead as this level is for.
-      const far = Math.min(hits, (DOT * value.w * 0.6) / dot.value);
+      const far = Math.min(hits, (value.w * 0.6) / coarse);
       value.x = x + (ahead.x / flat) * far;
       value.y = z + (ahead.z / flat) * far;
-      // Not even straight below is close enough: then there is nothing to draw.
+      // Where none of the ground in the picture is close enough, there is nothing to draw.
       (meshes[i - 1]!.geometry as InstancedBufferGeometry).instanceCount =
-        y * dot.value < DOT * value.w ? counts[i - 1]! : 0;
+        nearest * coarse < value.w ? counts[i - 1]! : 0;
     });
   };
   for (const mesh of meshes) mesh.onBeforeRender = place;

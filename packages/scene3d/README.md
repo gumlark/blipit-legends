@@ -184,7 +184,7 @@ A `ReachConstraint` with `carries` and `leans` is a throw that doesn't stop at i
 
 ## The lawn
 
-`ballpark/groundShader.ts` paints the grass, and near the camera `ballpark/turf.ts` lets real blades stand up from it, in one draw call for each of up to four levels. Each level is twice as wide as the one before, of blades twice as wide, round the middle of the picture; blade by blade a level gives way to the next, and the last one to the painted ground at about 9 mm to a dot. `TURF_FLOOR` tells the blades where there is grass and in what color, one place at a time: change it together with `groundColor`. Blades reach a little over the dirt, lie the way the mower went, and make room for a ball. `LAWNS` says how many there are for each picture setting.
+`ballpark/groundShader.ts` paints the grass, and near the camera `ballpark/turf.ts` lets real blades stand up from it, in one draw call for each of up to three levels. Each level is twice as large as the one before, of blades that are wider, shorter and less light and dark, or they would look far too big beside a ball. Blade by blade a level gives way to the next, and the last one to the painted ground at about 4 mm to a dot, or 12 metres from the camera with a longer lens (`REACH`): a camera far away would see an island of blades in the paint. `TURF_FLOOR` tells the blades where there is grass and in what color, one place at a time: change it together with `groundColor`. Blades take the color of what is painted under each of their points, so lines and logos stay clean. They reach a little over the dirt, lie the way the mower went, and make room for the ball that `ballShade.ts` keeps, not for others lying about. `LAWNS` says how many there are for each picture setting.
 
 ## The grounds crew
 
