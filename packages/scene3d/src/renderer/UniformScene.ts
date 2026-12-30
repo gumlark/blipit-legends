@@ -149,7 +149,7 @@ export class UniformScene {
     renderer.shadowMap.type = PCFSoftShadowMap;
     this.scene.background = new Color(SKY);
     this.scene.fog = new Fog(SKY, 12, 45);
-    const sun = new DirectionalLight("#fff2dc", 3);
+    const sun = new DirectionalLight("#fff2dc", 2.6);
     sun.position.set(3, 7, 6);
     sun.castShadow = true;
     sun.shadow.mapSize.set(1024, 1024);
@@ -157,12 +157,12 @@ export class UniformScene {
     const grass = new Mesh(new CircleGeometry(60, 48), new MeshStandardMaterial({ color: GRASS }));
     grass.rotation.x = -Math.PI / 2;
     grass.receiveShadow = true;
-    this.scene.add(new HemisphereLight("#dfeaff", "#6a6048", 1.6), sun, grass, ...this.stands);
+    this.scene.add(new HemisphereLight("#fff4e6", "#857864", 2.1), sun, grass, ...this.stands);
     // Without shadows and with more light from below, or the cap's brim hides the eyes.
     const lamp = new DirectionalLight("#fff2dc", 2.4);
     lamp.position.set(1.5, 3, 6);
     this.studio.scene.background = new Color(SKY);
-    this.studio.scene.add(new HemisphereLight("#dfeaff", "#8a8068", 2), lamp);
+    this.studio.scene.add(new HemisphereLight("#fff4e6", "#8f8470", 2), lamp);
   }
 
   static async create(

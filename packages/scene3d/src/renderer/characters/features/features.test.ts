@@ -36,7 +36,8 @@ import { settleHead, unsettleHead } from "../head";
 import { createIdentity } from "../identity";
 import { CharacterRig } from "../rig";
 import { HAT_GAP, remembered, SKULL } from "../tuck";
-import { needsPaint, paintFace, type Pixels, rgbOf, smoothNormals } from "./facePaint";
+import { browAt, browsOf } from "./brows";
+import { BALD_FACE, needsPaint, paintFace, type Pixels, rgbOf, smoothNormals } from "./facePaint";
 import { atOnce } from "./growing";
 import { growHair, type HairJob, type HairPiece } from "./hair";
 import { PULLS } from "./hairdresser";
@@ -420,6 +421,26 @@ describe("hair", () => {
   });
 });
 
+describe("a bald man's photograph that doesn't arrive", () => {
+  it("keeps nobody else away", async () => {
+    const load = vi.spyOn(TextureLoader.prototype, "loadAsync").mockImplementation(async (url) => {
+      if (url.includes(BALD_FACE)) throw new Error("offline");
+      return new Texture();
+    });
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const loaded = await loadCharacterAssets({
+      quality: "high",
+      baseUrl: "/",
+      faces: [LONG_HAIRED],
+    });
+    expect([...loaded.faces.keys()]).toEqual([LONG_HAIRED]);
+    expect(loaded.textures.baldSkin.image).toBeNull();
+    expect(warn).toHaveBeenCalled();
+    warn.mockRestore();
+    load.mockImplementation(async () => new Texture());
+  });
+});
+
 describe("the painted picture of a face", () => {
   const SIZE = 128;
   const SKIN = [200, 150, 120];
@@ -481,6 +502,41 @@ describe("the painted picture of a face", () => {
     const job = { bearded: false, hairColor: "#20140c", tint: 1 };
     const dyed = paintFace(collared, { ...job, features: { hairColor: "#b98f52" } });
     for (const u of [0.02, 0.1, 0.9]) expect(at(dyed, u, 0.51)[0]).toBeGreaterThan(170);
+  });
+
+  it("dyes a brow as softly as it was photographed, not up to an edge", () => {
+    const line = browsOf(BALD_FACE)!;
+    const [[middle, half]] = [browAt(line[1], 0.06, [0, 0])];
+    const browed = photo();
+    // Dark in the middle and thinner toward both sides.
+    for (let y = 0; y < SIZE; y++)
+      for (let x = 0; x < SIZE; x++) {
+        const away = Math.abs(1 - (y + 0.5) / SIZE - middle) / (1.4 * half);
+        if (Math.abs(Math.abs((x + 0.5) / SIZE - 0.5) - 0.06) > 0.05 || away > 1) continue;
+        browed.data.set(
+          SKIN.map((c) => c * (1 - 0.7 * (1 - away))),
+          (y * SIZE + x) * 4,
+        );
+      }
+    const job = { bearded: false, hairColor: "#20140c", tint: 1, brows: line };
+    const dyed = paintFace(browed, { ...job, features: { browColor: "#c02010" } });
+    const redness = (v: number) => {
+      const [r, , b] = at(dyed, 0.56, v);
+      return r / Math.max(1, b);
+    };
+    expect(redness(middle)).toBeGreaterThan(redness(middle + half) * 1.15);
+    expect(redness(middle + 3 * half)).toBeLessThan(SKIN[0] / SKIN[2] + 0.05);
+  });
+
+  it("leaves the front of the neck alone, where one man has his long locks", () => {
+    const job = { bearded: false, hairColor: "#20140c", tint: 1 };
+    const without = photo();
+    for (let y = Math.floor(SIZE * 0.7); y < SIZE; y++)
+      for (let x = Math.floor(SIZE * 0.75); x < SIZE; x++)
+        without.data.set([0, 0, 0], (y * SIZE + x) * 4);
+    const features = { hairColor: "#c03010" };
+    expect(at(paintFace(without, { ...job, features }), 0.5, 0.3)).toEqual(SKIN);
+    expect(at(paintFace(photo(), { ...job, features }), 0.5, 0.3)).not.toEqual(SKIN);
   });
 
   it("gives the beard its own color, or that of the hair", () => {
