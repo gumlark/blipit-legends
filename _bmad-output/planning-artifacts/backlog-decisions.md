@@ -151,6 +151,14 @@ Why the stories in [epics.md](epics.md) are the way they are: what the owner ask
 - **Left for later:** His head, and how he looks when he is struck.
 - **One hand for everybody:** It knows bones, joints and forces, and nothing about baseball, so a bat, a glove and a throw can all use it.
 
+### Batch 4: runs, throws past runners and the park's description (18.67, 18.44, 18.57, 13.58)
+
+- **Runs with Rapier's ball (18.67, 18.12):** Rapier's ball falls in less often, and a team scored 4.0 runs instead of 4.5. **Decided for `next`:** Computer batters keep 56% of their first mistake about where a pitch goes, not 58%. That gives 4.18 runs. **Turned down:** 55%, which scores a little more, but then there are too few strikeouts. Also wider limits in the test: it plays 120 games now, and its limits stayed.
+- **A throw that hits a runner (18.44):** The first version hit one in every seventh game, some of them right in front of the thrower. **Decided:** Fielders look for a clear lane as real ones do. No count for real games was found, so once in 30 to 40 games is a guess.
+- **Pitches by forces (18.57):** Working out one pitch takes half a second, and a skipped game has 300. **Decided:** Each arm slot and pitch is worked out once and shipped as numbers, for watched and skipped games alike. Pace and aim follow from two rules that were checked against the full throw. **Open:** At big league speed the elbow carries more than the strongest pitchers measured, by one of the two ways it was measured.
+- **Why the park is hard coded (18.45, 13.58):** The owner's question. **Decided:** A park describes itself, and one wrong number turns the whole description down. The picture comes later as a story of its own, because stands, crowd and cameras all hang on it.
+- **Caps, helmets and masks (18.63):** The owner on 2026-12-30: they move by real physics and never by a drawn pop. The drafts wait until the owner has seen them.
+
 ### Sight, sun, glasses and soft parts (18.64 to 18.66, 21.28, 21.29, 13.56, 13.57)
 
 - **Asked, on the evening of 2026-12-29:** Use Rapier's rays for what they are meant for. Sunglasses, and glare for players. Different kinds of glasses, bandanas or the like. How glasses are worn when they aren't on the face, and that they have gravity and can go flying. Why the face doesn't change with the body's weight. That everything besides bone and muscle, such as fat, moves as much as in real life.
