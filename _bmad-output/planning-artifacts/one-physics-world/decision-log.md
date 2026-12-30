@@ -16,6 +16,16 @@ status: planned, nothing swapped yet
 - **Things are defined once and used many times,** so that another ball needs no new code. The general parts stay free of baseball, to be shared later.
 - **Players as jointed bodies are to be tried,** first with one swing. Clothing on their shapes belongs to that. Dirt reacts to what hits it.
 - **Before the ball swaps to Rapier, the owner sees both side by side.**
+- **One stadium world for everything, hair, flags and nets included** (evening). Hair and flags never push the ball or players, and a skipped game without them ends the same. A trial compares this with a separate picture world. Without a clear no from the trial, one world stays. Story 18.52.
+- **Worn clothes can decide a play,** such as a pitch or a tag that touches the jersey, so they belong to what decides.
+- **What changes in the park lasts for the whole game** and is saved with it: divots, scuffed dirt, wetness, a base out of place. Whether the world itself lives all game or is made new for each play with those changes put in is still open. Story 18.53.
+- **One weather acts on the whole world:** the same wind, rain, snow, sleet and hail on ball, hair, clothes, flags, net, dust and ground. Stories 18.54 to 18.56.
+- **The hand makes the pitch:** grip, arm angle, wrist and fingers give the ball its speed and spin, and the measured averages are the check. How closely the fingers are simulated is open. Story 18.57.
+- **One hand for everything:** a palm, a thumb and four jointed fingers for pitches, throws, the bat and the glove. Ratings decide how well it works. Story 18.58.
+- **The pitcher throws for real:** his whole body has masses and torques, recordings are only the aim, speed and spin come out at release, and no luck is added. Story 18.57.
+- **The form makes the pitch,** and forms may differ much more, all realistic. Story 18.59.
+- **Gloves are broken in:** pliable leather that closes around the ball, with every player's hand inside. Story 18.61.
+- **The net becomes a soft body in Rapier,** after the simple shape. Story 18.60. The steel foul poles belong to 18.45.
 
 ## The discussion: for and against
 
@@ -45,6 +55,8 @@ Six review roles from the repository's BMAD and GDS skills answered the same que
 **A correction that mattered.** The first bounce test had the spin of fly balls reversed and left out the turf loss, so Rapier looked much worse than it is. After the second round, a last check took out a wall and some dirt that only our side had, which brought the two closer still. The simulation developer suspected it from the numbers. With the test fixed, one argument fell away ("the solver never settles"). Cost and the look-ahead decided the matter.
 
 ### One world or two?
+
+> **Update, the same evening.** The owner decided for one world. A person and their hair shouldn't live in two. The arguments against it below became the conditions that the one world has to meet. See the list at the top.
 
 **For one world with hard and soft bodies together:** no copying of positions, and a soft net could stop a ball by itself.
 
