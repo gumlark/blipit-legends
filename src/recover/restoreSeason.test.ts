@@ -170,3 +170,29 @@ it.each(["before it begins", "while the records are written", "while the setting
   },
   60_000,
 );
+
+it("takes the file of a copy again when the browser erased what it had saved", async () => {
+  await startSeason("erased");
+  await _resetDbSingletonForTests();
+  const file = await backupFile();
+  await clearDevice();
+  const first = await restore(await reviewFile(buffer(file)));
+  await expect(restore(await reviewFile(buffer(file)))).rejects.toThrow(/already in use/);
+
+  // The databases go, and the list of games in local storage stays.
+  await _resetDbSingletonForTests();
+  for (const { name } of await indexedDB.databases()) await Dexie.delete(name!);
+  expect(directory().active.name).toBe(first);
+
+  const second = await restore(await reviewFile(buffer(file)));
+  expect(second).not.toBe(first);
+  expect(Object.keys((await describeNow()).games).length).toBeGreaterThan(0);
+  // The same when the lost copy is among the earlier ones.
+  await _resetDbSingletonForTests();
+  for (const { name } of await indexedDB.databases()) await Dexie.delete(name!);
+  localStorage.setItem(
+    PROFILE_KEY,
+    JSON.stringify({ active: { name: "ballgame" }, previous: directory().previous }),
+  );
+  await expect(restore(await reviewFile(buffer(file)))).resolves.toBeTruthy();
+}, 60_000);

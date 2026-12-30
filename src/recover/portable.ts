@@ -271,10 +271,12 @@ export function restore(request: Awaited<ReturnType<typeof review>>) {
   return exclusive(async () => {
     const { progress, fingerprint } = request;
     const current = directory();
-    if (current.active.fingerprint === fingerprint)
+    // The note of a copy can outlive its records, when the browser erased them.
+    if (current.active.fingerprint === fingerprint && (await holds(current.active.name, progress)))
       throw new Error("This copy is already in use. Your newer progress is safe.");
-    if (current.previous.some((p) => p.fingerprint === fingerprint))
-      throw new Error("You already have this copy. Select it from earlier progress.");
+    for (const saved of current.previous)
+      if (saved.fingerprint === fingerprint && (await holds(saved.name, progress)))
+        throw new Error("You already have this copy. Select it from earlier progress.");
     await dropUnfinishedCopy().catch(() => {
       throw new Error(
         "Part of an earlier try is still here. Close this page, open it again, then try again. Your progress is safe.",
@@ -316,16 +318,35 @@ export function restore(request: Awaited<ReturnType<typeof review>>) {
   });
 }
 
+/** Whether a profile still has records of every kind that the copy has. */
+async function holds(name: string, { tables }: Data) {
+  // Opening a database that is gone would create it, empty.
+  const gone =
+    "databases" in indexedDB &&
+    !(await indexedDB.databases()).some((db) => db.name?.startsWith("rxdb-dexie-" + name + "--"));
+  if (gone) return keys.every((key) => !tables[key].records.length);
+  let db: BallgameDb | undefined;
+  try {
+    db = await openTransferDatabase(name);
+    const kept = await read(db);
+    return keys.every((key) => !tables[key].records.length || kept[key].records.length);
+  } catch {
+    // What can't be read is no reason to refuse a copy: nothing is deleted by taking it.
+    return false;
+  } finally {
+    await db?.close().catch(() => undefined);
+  }
+}
+
 /**
  * Whether this very copy is the game in use here, from a move whose answer never reached the old
  * address. Then the old address can be told now. It may have been played on since.
  */
 export function isInUse({ progress, fingerprint }: Awaited<ReturnType<typeof review>>) {
   return exclusive(async () => {
-    if (directory().active.fingerprint !== fingerprint) return false;
+    const { active } = directory();
     // The note alone proves nothing: the browser can lose the records and keep it.
-    const { tables } = await snapshot();
-    return keys.every((key) => !progress.tables[key].records.length || tables[key].records.length);
+    return active.fingerprint === fingerprint && (await holds(active.name, progress));
   });
 }
 
