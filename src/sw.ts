@@ -6,13 +6,9 @@ import { WHATS_NEW } from "@feat/help/helpAddress";
 import { isGamePath } from "@shared/utils/gamePath";
 import { createLogger } from "@shared/utils/logger";
 import { NOT_PAGES } from "@shared/utils/notPages";
+import { QuickPrecacheController } from "@shared/utils/quickPrecache";
 import { clientsClaim } from "workbox-core";
-import {
-  cleanupOutdatedCaches,
-  createHandlerBoundToURL,
-  matchPrecache,
-  precacheAndRoute,
-} from "workbox-precaching";
+import { cleanupOutdatedCaches, PrecacheRoute } from "workbox-precaching";
 import { NavigationRoute, registerRoute } from "workbox-routing";
 import { CacheFirst, NetworkFirst } from "workbox-strategies";
 
@@ -21,6 +17,7 @@ declare const self: ServiceWorkerGlobalScope & {
 };
 
 const log = createLogger("SW");
+const game = new QuickPrecacheController();
 
 // ---------------------------------------------------------------------------
 // SKIP_WAITING prompt — the client sends this when the user clicks "Reload" in
@@ -42,7 +39,7 @@ self.addEventListener("message", (event) => {
 registerRoute(
   ({ url, sameOrigin }) => sameOrigin && url.pathname === WHATS_NEW,
   async ({ request }) => {
-    const saved = () => matchPrecache(`${WHATS_NEW}index.html`);
+    const saved = () => game.matchPrecache(`${WHATS_NEW}index.html`);
     const online = await fetch(request, { signal: AbortSignal.timeout(4000) }).catch(
       () => undefined,
     );
@@ -56,13 +53,16 @@ registerRoute(
 // Its integrity in this manifest prevents a missing script or sign-in page
 // from replacing the working game during a service worker update.
 // ---------------------------------------------------------------------------
-precacheAndRoute(self.__WB_MANIFEST, {
-  // Help addresses may carry a query, such as a share tag or the timestamp its search adds.
-  urlManipulation: ({ url }) =>
-    url.pathname.startsWith("/help/")
-      ? [new URL(url.pathname.replace(/\/$/, "/index.html"), url)]
-      : [],
-});
+game.precache(self.__WB_MANIFEST);
+registerRoute(
+  new PrecacheRoute(game, {
+    // Help addresses may carry a query, such as a share tag or the timestamp its search adds.
+    urlManipulation: ({ url }) =>
+      url.pathname.startsWith("/help/")
+        ? [new URL(url.pathname.replace(/\/$/, "/index.html"), url)]
+        : [],
+  }),
+);
 
 // Remove outdated Workbox precache entries (e.g., stale revision hashes from
 // previous builds). This only cleans up Workbox-managed caches; legacy
@@ -74,11 +74,13 @@ cleanupOutdatedCaches();
 // same-origin navigation request so client-side routes work while offline.
 // ---------------------------------------------------------------------------
 registerRoute(
-  new NavigationRoute(createHandlerBoundToURL("/recover/index.html"), {
+  new NavigationRoute(game.createHandlerBoundToURL("/recover/index.html"), {
     allowlist: [/^\/recover\/?(?:\?|$)/],
   }),
 );
-registerRoute(new NavigationRoute(createHandlerBoundToURL("/index.html"), { denylist: NOT_PAGES }));
+registerRoute(
+  new NavigationRoute(game.createHandlerBoundToURL("/index.html"), { denylist: NOT_PAGES }),
+);
 
 // ---------------------------------------------------------------------------
 // 3D Broadcast — too large to install for people who never open it, so whatever
