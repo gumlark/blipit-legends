@@ -44,7 +44,7 @@ const MIN_HOP = 0.7;
 const BLOW = 0.5;
 /** A ball slides while its underside is faster than this share of its own speed. */
 const SLIDES = 0.1;
-/** No hill is steeper than this. */
+/** How steep the foot of a hill is at most. Farther up it can be steeper: the ball is on it by then. */
 const STEEPEST = 0.2;
 /** Seconds, short enough to tell how steep a hill is where the ball is. */
 const MOMENT = 0.001;
@@ -367,7 +367,9 @@ export const flyBall = (
       const climb = climbOf(place, at, velocity);
       let rises = velocity.y - climb;
       let touch: Moment["touch"] = null;
-      const hopped = falls > MIN_HOP && rises > BLOW - falls;
+      // The ground can level out far below a ball in the air. That is no blow.
+      const reached = off < falls / hz + 0.01;
+      const hopped = reached && falls > MIN_HOP && rises > BLOW - falls;
       const push = lengthOf({
         x: velocity.x - before.x - pull.x / hz,
         y: velocity.y - before.y - pull.y / hz,
