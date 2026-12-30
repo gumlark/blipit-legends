@@ -9,12 +9,7 @@ from patterns import BALL, N, curve, outline
 
 RINGS = (0.11, 0.215, 0.325, 0.50, 0.60, 0.68, 0.75, 0.82, 0.89, 0.945, 0.985, 1.0)
 # Apertures left between the crossbars. Narrow vertical strips join the bars.
-SLOTS = {
-    "ladder": [(1, 4, 4, 5), (5, 6, 4, 5), (1, 4, 6, 7), (5, 6, 6, 7), (1, 4, 8, 9), (5, 6, 8, 9)],
-    "crossbar": [(1, 6, 4, 6), (1, 6, 7, 9)],
-    "infield": [(1, 3, 4, 9), (5, 6, 4, 9)],
-    "deep-field": [(1, 4, 4, 9), (5, 6, 4, 9)],
-}
+SLOTS = [(1, 6, 4, 6), (1, 6, 7, 9)]
 
 
 class Shell:
@@ -34,14 +29,11 @@ class Shell:
     def __init__(self, pattern):
         self.p = pattern
         self.uv = {}
+        self.roll = {}
         self.points, self.faces, self.parts = [], [], []
         self.edge = outline(pattern)
         self.panels = {}
-        self.holes = list(SLOTS.get(pattern.style, []))
-        if pattern.field:
-            # Three channels leave four distinct stalls on the regular glove only.
-            self.holes.extend((i, i + 1, 6, 11) for i in [11, 14, 17])
-        self.laces = []
+        self.holes = [] if pattern.catcher else SLOTS
         for side in ("palm", "back", "lining", "strap"):
             self.disk(side)
         self.close()
@@ -99,19 +91,7 @@ class Shell:
                 if side in ("back", "strap") and 27 <= i < 33 and 3 <= j < 6:
                     continue
                 face = [grid[j][i], grid[j][k], grid[h][k], grid[h][i]]
-                if outside and j == 9 and self.eyelet(i):
-                    self.laces.append((side, i, face))
-                else:
-                    label = "web" if outside and 0 <= i < 8 and j >= 4 else side
-                    self.patch(face, label)
-
-    def eyelet(self, i):
-        # Leave the first-base and fielder break clear of the crossing rim lace.
-        if not self.p.catcher and i == 20:
-            return False
-        return i in (0, 2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 22, 39, 41, 43) and not (
-            any(a <= i < b and c <= 9 < d for a, b, c, d in self.holes)
-        )
+                self.patch(face, side)
 
     def limit(self, i):
         if 25 <= i < 35:
@@ -122,8 +102,72 @@ class Shell:
             return 3
         return 5
 
+    def piping(self, palm, back):
+        # Turn the hide through a half round at the outside. The two ends
+        # come down to a single edge on either side of the hand opening.
+        prev = None
+        for j in range(35, N + 26):
+            i = j % N
+            a, b = self.points[palm[i]], self.points[back[i]]
+            normal = self.edge[(i + 1) % N] - self.edge[i - 1]
+            out = np.array([normal[1] * -1, normal[0], 0]) / np.linalg.norm(normal)
+            radius = min((a[2] - b[2]) * 0.48, 11)
+            row = [palm[i]]
+            if i not in (35, 25):
+                for angle in np.linspace(0, np.pi, 6)[1:-1]:
+                    z = (1 - np.cos(angle)) * 0.5
+                    row.append(self.vertex((1 - z) * a + z * b + radius * np.sin(angle) * out))
+            row.append(back[i])
+            for k, key in enumerate(row):
+                self.roll[key] = ((j - 35) / 34, k / (len(row) - 1))
+            if prev is not None:
+                if len(prev) == len(row):
+                    self.bridge(prev, row, "roll")
+                else:
+                    short, long = sorted([row, prev], key=len)
+                    for l, r in pairwise(long):
+                        self.faces.append((short[0], l, r))
+                        self.parts.append("binding")
+                    self.faces.append((short[0], short[1], long[-1]))
+                    self.parts.append("binding")
+            prev = row
+
+    def weave(self, first, last, lo, hi, palm, back):
+        """Bridge the lips of each window with flat rawhide. Lace ends
+        share the hole loop with the crossbar so they follow its fold."""
+
+        def hole(j, i, bias):
+            a, b, c, d = corners = [palm[j][i], palm[j][i + 1], back[j][i + 1], back[j][i]]
+
+            def at(t, z):
+                u, v = ((1 - t) * self.points[l] + t * self.points[r] for l, r in ((a, b), (d, c)))
+                return self.vertex((1 - z) * u + z * v)
+
+            center = 0.5 + bias
+            eye = [
+                at(center - 0.14, 0.18),
+                at(center + 0.14, 0.18),
+                at(center + 0.14, 0.8),
+                at(center - 0.14, 0.8),
+            ]
+            self.bridge(corners, eye, "binding", True)
+            return eye
+
+        for i in range(first, last):
+            skew = 0.065 * (-1 if (i + lo) % 2 else 1)
+            low, high = hole(lo, i, skew), hole(hi, i, -skew)
+            mid = []
+            for t, z in ((0.36, 0.18), (0.64, 0.18), (0.64, 0.8), (0.36, 0.8)):
+                a, b = (
+                    (1 - t) * self.points[g[lo + 1][i]] + t * self.points[g[lo + 1][i + 1]] for g in (palm, back)
+                )
+                mid.append(self.vertex((1 - z) * a + z * b))
+            self.bridge(low, mid, "lace", True)
+            self.bridge(mid, high, "lace", True)
+
     def close(self):
         palm, back, lining, strap = self.panels.values()
+        self.piping(palm[11], back[11])
         for i in range(N):
             k = (i + 1) % N
             j = self.limit(i)
@@ -132,8 +176,7 @@ class Shell:
                     self.patch([a[j][i], a[j][k], b[j][k], b[j][i]], "binding")
             else:
                 self.patch([lining[j][i], lining[j][k], strap[j][k], strap[j][i]], "lining")
-                if not any(a <= i < b and d == 11 for a, b, c, d in self.holes):
-                    self.patch([palm[11][i], palm[11][k], back[11][k], back[11][i]], "binding")
+
             low, high = sorted([self.limit((i - 1) % N), j])
             for j in range(low, high):
                 self.patch([lining[j][i], lining[j + 1][i], strap[j + 1][i], strap[j][i]], "lining")
@@ -154,18 +197,18 @@ class Shell:
             for j in (low, high):
                 if j == 11:
                     continue
-                self.bridge(skin[j][first : last + 1], inner[j][first : last + 1], "binding")
+                if skin is back:
+                    self.bridge(skin[j][first : last + 1], inner[j][first : last + 1], "binding")
 
         rim(27, 33, 3, 6, back, strap)
         for gap in self.holes:
             rim(*gap, palm, back)
+            self.weave(*gap, palm, back)
 
     def mesh(self):
-        from lacing import thread
-
-        thread(self)
         m = trimesh.Trimesh(np.array(self.points) * 0.001, self.faces, process=False)
         m.vertex_attributes["uv"] = np.array([self.uv.get(k, (0.5, 0.5)) for k in range(len(m.vertices))])
+        m.vertex_attributes["roll"] = np.array([self.roll.get(k, (0.0, 0.0)) for k in range(len(m.vertices))])
         m.remove_unreferenced_vertices()
         m.fix_normals()
         m.face_attributes["part"] = np.array(self.parts)

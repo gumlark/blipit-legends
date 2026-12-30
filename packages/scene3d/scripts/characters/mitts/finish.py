@@ -55,7 +55,7 @@ def paint(p, back=False, size=640):
             shade(1 + support * (0.26 * line(d + 0.025, 0.02) - 0.49 * line(d, 0.011)))
             stitch(np.where(support, d - 0.016, 1), r * 28)
         strap = (s >= 25) & (s <= 35) & (r > 0.74)
-        shade(1 - 0.23 * strap)
+        ink(base * 1.23, strap * 0.59)
         for q in (0.78, 0.94):
             stitch(np.where(strap, r - q, 1), s * 3)
     else:
@@ -92,4 +92,35 @@ def paint(p, back=False, size=640):
     worn = 0.23 * line(r - 0.978, 0.034) + 0.12 * line(welt - 0.016, 0.022) + 0.075 * (cloud + 0.5 * scuff)
     ink(np.array([0.95, 0.60, 0.32]), np.maximum(worn, 0))
     shade(1 + 0.072 * cloud + 0.044 * scuff + 0.041 * pores)
-    return (np.clip(hide, 0, 1) * 255 + 0.5).astype(np.uint8)
+    # Flat rawhide through dark punched holes. The corresponding return
+    # wraps the rounded edge at the same angular station on both sides.
+    around = (s + 0.55 + 0.60 * (r - 0.90)) % 2 - 1
+    run = (s < 24) | (s > 36)
+    hole = np.hypot(around * 0.124, r - 0.887)
+    ink(base * 0.12, run * line(hole, 0.034))
+    strap = run & (r > 0.886)
+    ink(base * 0.29, strap * line(around, 0.245))
+    ink(cord, strap * np.clip((0.185 - abs(around)) * 36, 0, 1))
+    shade(1 + 0.12 * line(around + 0.09, 0.04) * strap - 0.12 * line(around - 0.11, 0.04) * strap)
+    if back:
+        keeper = (s > 25.65) & (s < 34.35) & (r > 0.751) & (r < 0.97)
+        ink(base * 1.29, keeper * (0.64 + 0.09 * scuff))
+        for bound in (0.773, 0.949):
+            stitch(np.where(keeper, r - bound, 1), s * 2.9, 0.005)
+        for xend in (25.78, 34.22):
+            shade(1 - 0.67 * keeper * line(s - xend, 0.13))
+        # Rolled keeper and two doubled rows of stitches at the fastenings.
+        for j in (26.3, 33.7):
+            stitch(np.where((r > 0.76) & (r < 0.96), (s - j) * 0.13, 1), r * 36, 0.006)
+            for k in (0.81, 0.9):
+                eye = np.hypot((s - j) * 0.13, r - k)
+                ink(base * 0.18, line(eye, 0.041))
+                ink(cord * 0.83, line(eye, 0.025))
+
+    # Kit dye is chosen at run time. Convert the dyed swatch to the renderer's
+    # shade, trim and roughness channels, keeping lighter thread distinct.
+    light = hide @ np.array([0.30, 0.58, 0.12])
+    dye = base @ [0.30, 0.58, 0.12]
+    trim = np.clip((light / dye - 1.27) * 1.43, 0, 1)
+    shade = np.clip(0.78 * (light / dye) ** 1.7, 0.065, 1)
+    return np.stack([shade, trim, 0.64 + 0.045 * pores - 0.17 * line(r, 0.42)], axis=2)

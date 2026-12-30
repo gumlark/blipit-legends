@@ -29,18 +29,10 @@ class Pattern:
     def catcher(self):
         return self.role == "mitt"
 
-    @property
-    def field(self):
-        return self.role == "glove"
-
 
 STYLES = (
     Pattern("mitt", "bullpen", False, "9b4926", "e4ab6a"),
-    Pattern("mitt", "receiver", True, "4f2d22", "c88c4d"),
-    Pattern("first", "ladder", False, "b36531", "52301f"),
     Pattern("first", "crossbar", True, "663628", "e8ac67"),
-    Pattern("glove", "infield", False, "ab5831", "472617"),
-    Pattern("glove", "deep-field", True, "412823", "d28b50"),
 )
 
 
@@ -102,16 +94,8 @@ def outline(p):
     if p.long:
         xy[:, 1] += np.maximum(0, xy[:, 1] - 110) * 0.084
         xy[:, 0] *= 0.957
-    if p.field:
-        xy[4:11, 0] += [0, 3, 6, 8, 12, 8, 2]
-        xy[4:11, 1] += [-14, -7, -1, 5, 10, 18, 13]
     curve = CubicSpline(np.arange(0, N + 1, 2), np.vstack([xy, xy[0]]), bc_type="periodic")
     edge = curve(np.arange(N))
-    if p.field:
-        for j in (11, 14, 17):
-            edge[j] = 0.73 * edge[j] + 0.27 * edge[j + 1]
-            edge[j + 1] = 0.73 * edge[j + 1] + 0.27 * edge[j]
-            edge[j : j + 2] += 0.062 * (BALL[:2] - edge[j : j + 2])
     return edge
 
 
@@ -161,4 +145,8 @@ def curve(p, i, r, xy):
         taper = min(1.0, edge / 2) * np.clip((r - 0.68) / 0.32, 0, 1) ** 2
         front -= taper * 18
         back += taper * 18
+    if 24 <= i <= 36:
+        # Padded, curved keeper on the back of the wrist below the hand port.
+        lift = 9 * np.exp(-(((r - 0.853) / 0.109) ** 4)) * np.clip((6 - abs(i - 30)) * 0.7, 0, 1)
+        back -= lift
     return float(front), float(back)

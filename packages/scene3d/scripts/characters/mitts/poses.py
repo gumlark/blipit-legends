@@ -47,7 +47,7 @@ def unpack(a):
 
 
 def kind(p):
-    return "field" if p.field else p.role
+    return p.role
 
 
 def mounts(p, v):
@@ -59,6 +59,11 @@ def mounts(p, v):
     ray = np.interp(row, width, range(5))
     s = np.clip((y - 32) * 3 / (155 if p.catcher else 183), 0, 3)
     s = np.maximum(s, np.clip((-row - 20) / 28, 0, 3) * np.clip((y - 17) / 68, 0, 1))
+    # The heel of the web follows the knuckle more than the fingertip.
+    if p.catcher:
+        s -= 0.85 * leather.step(y, 135, 215) * leather.step(row, 78, -5)
+    else:
+        s -= 0.58 * leather.step(y, 155, 260)
     w = np.zeros((len(v), 16))
     for i in range(5):
         d = np.maximum(0, 1 - abs(i - ray))
@@ -69,7 +74,19 @@ def mounts(p, v):
 
 
 def broken_in(p, v, w):
+    # Roll the two wings up around the ball, leaving room at the heel
+    # for the wrist and under the index for the ball as the hand curls.
+    v = v.copy()
+    x, y, z = v.T * 1000
+    row = x + 0.21 * y
+    heel = leather.step(y, 83, 44) * leather.step(z, 0, 30)
+    wing = leather.step(row, 26 if p.catcher else 72, 85 if p.catcher else 108)
+    wing *= leather.step(y, 176, 100) * leather.step(y, 26, 80)
+    v[:, 2] += (0.020 if p.catcher else 0.033) * (heel + wing)
+    v[:, 2] -= 0.007 * leather.step(row, -60, -105) * leather.step(y, 20, 110)
+    if not p.catcher:
+        v[:, 2] -= 0.009 * np.exp(-(((x - 22) / 33) ** 2) - ((y - 126) / 35) ** 2)
     curl = leather.turns(
         (28, 10, 4), [(5, 8, 8), (6, 9, 9), (6, 9, 9), (4, 8, 8)], [(2, 2, 2), (8, 4, 3), (16, 6, 4), (26, 9, 5)]
     )
-    return leather.fold(v, w, AT, curl * (0.72 if p.catcher else 0.85 if p.field else 0.42))
+    return leather.fold(v, w, AT, curl * (0.72 if p.catcher else 0.42))

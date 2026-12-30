@@ -5,7 +5,7 @@ import struct
 
 import meshoptimizer as mo
 
-from build_mitts import AXES, WRIST
+from poses import AXES, WRIST
 
 
 def read(path, name):

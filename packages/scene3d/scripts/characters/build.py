@@ -71,7 +71,9 @@ if __name__ == "__main__":
     hand = Hand(athlete)
     parts["glove"] = scans.glove(sys.argv[3], hand, names, len(MORPHS))
     parts.update({part.name: part for part in mitts(hand, names, len(MORPHS))})
-    leather.write(hand, {"field": parts["glove"], "mitt": parts["mitt"], "first": parts["first"]}, names)
+    # Fitting leather must preserve the game's recorded joint track.
+    if "--refit" in sys.argv or not leather.OUT.exists():
+        leather.write(hand, {"field": parts["glove"], "mitt": parts["mitt"], "first": parts["first"]}, names)
     parts["shoe"] = scans.cleat(sys.argv[3], parts["shoe"], len(MORPHS))
     gear, cloth = ([parts[name] for name in names] for names in (GEAR, GARMENTS))
     pack(gear, KIT)

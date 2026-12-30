@@ -1,13 +1,8 @@
-"""Visual comparison test. Run python review_mitts.py here with mitsuba==3.10.0.
+"""Review the shipping equipment with Mitsuba 3.10, using the recorded finger motion."""
 
-The existing field glove in the left column is the game's adapted CC BY 4.0
-scan by lamont-media, https://sketchfab.com/3d-models/521804314ee74a3e976c84e235757ea0
-https://creativecommons.org/licenses/by/4.0/ . Existing parts use the
-shared kit mask with a constant tan dye. All columns use the published glove poses.
-"""
-
-import io
+import json
 import sys
+from pathlib import Path
 
 import mitsuba as mi
 import numpy as np
@@ -15,9 +10,8 @@ import trimesh
 from PIL import Image, ImageDraw, ImageFont
 
 from budget import EQUIPMENT
-from build_mitts import AXES, HERE, MODELS
 from patterns import BALL, RADIUS, STYLES
-from poses import LOOSE, pose, unpack
+from poses import HERE, LOOSE, pose, unpack
 from readback import local, read
 
 
@@ -79,37 +73,32 @@ def draw(shapes, direction=(0, 0, 1), size=344, samples=88, up=(0, 1, 0)):
     return Image.fromarray((rgb**0.4545 * 255 + 0.5).astype("uint8"))
 
 
-BASE = {0: "mitt", 1: "first", 2: "glove"}
-NAMES = ["Catcher’s mitt", "First baseman’s mitt", "Fielder’s glove"]
-FILE = ["catcher", "first-base", "fielder"]
+NAMES = ["Catcher’s mitt   /   Bullpen", "First base   /   Crossbar"]
+FILE = ["catcher", "first-base"]
 
 
-def drawpart(category, p, amount):
-    old = p is None
-    name = BASE[category] if old else p.role
-    a, f, targets, swatch = read(EQUIPMENT / "equipment-near.glb" if old else MODELS / (p.style + ".glb"), name)
+def drawpart(index, grip, folder, points=None):
+    p = STYLES[index]
+    a, f, _, _ = read(folder / "equipment-near.glb", p.role)
     xy = a["POSITION"]
-    v = pose(local(xy), unpack(a), ["mitt", "first", "field"][category], amount)
-    if old:
-        r, g, _ = (
-            np.asarray(Image.open(EQUIPMENT / "kit-mask.webp").convert("RGB"), dtype="f")[::-1].transpose(2, 0, 1)
-            / 255
-        )
-        tex = (
-            (np.array([170, 98, 55]) * (1 - g[..., None]) + np.array([234, 166, 102]) * g[..., None])
-            * np.sqrt(r[..., None])
-        ).astype("uint8")
-    else:
-        tex = np.asarray(Image.open(io.BytesIO(swatch)).convert("RGB"))
+    v = pose(local(xy), unpack(a), p.role, grip)
+    if points is not None:
+        actual = np.array(points[p.role + str(grip)])
+        np.testing.assert_allclose(v, actual, atol=0.0002)
+        v = actual
+    r, g, _ = (
+        np.asarray(Image.open(folder / "kit-mask.webp").convert("RGB"), dtype="f")[::-1].transpose(2, 0, 1) / 255
+    )
+    dye = np.array([177, 86, 46] if index == 0 else [128, 72, 50])
+    tex = ((dye * (1 - g[..., None]) + np.array([238, 177, 109]) * g[..., None]) * np.sqrt(r[..., None])).astype(
+        "uint8"
+    )
     m = trimesh.Trimesh(v, f, process=False)
     m.vertex_attributes["uv"] = a["TEXCOORD_0"] / 65535.0
-    if amount != LOOSE:
-        _, ids, inv = np.unique(xy, axis=0, return_index=True, return_inverse=True)
-        q = trimesh.Trimesh(v[ids], inv[f], process=False)
-        m.vertex_normals = q.vertex_normals[inv]
-    else:
-        m.vertex_normals = a["NORMAL"] / 32767.0 @ AXES.T
-    return {"glove": make(m, name, tex)}
+    _, ids, inv = np.unique(xy, axis=0, return_index=True, return_inverse=True)
+    q = trimesh.Trimesh(v[ids], inv[f], process=False)
+    m.vertex_normals = q.vertex_normals[inv]
+    return {"glove": make(m, p.role, tex)}
 
 
 def ball():
@@ -133,24 +122,13 @@ def ball():
     }
 
 
-def sheet(i, N=312, spp=25):
-
-    labels = ["Pocket", "Back", "Thumb edge", "Finger edge", "Tips", "Wrist", "Open", "Half", "Shut"]
-    angles = [
-        (0, 0, 1),
-        (0, 0, -1),
-        (-1, 0, 0),
-        (1, 0, 0),
-        (0, 1, 0),
-        (0, -1, 0),
-        (0.14, 0.23, 1),
-        (0.14, 0.23, 1),
-        (0.14, 0.23, 1),
-    ]
-    pad = 124
-    top = 164
-    W = 3 * N + pad
-    H = top + 9 * N + 94
+def sheet(i, original, points, N=380, spp=32):
+    labels = ["Pocket", "Back", "Thumb", "Fingers", "Tips", "Wrist", "With ball"]
+    angles = [(0, 0, 1), (0, 0, -1), (-1, 0, 0), (1, 0, 0), (0, 1, 0), (0, -1, 0), (0.14, 0.23, 1)]
+    pad = 108
+    top = 146
+    W = 4 * N + pad
+    H = top + len(labels) * N + 86
     page = Image.new("RGB", (W, H), "#faf8f3")
     drawtext = ImageDraw.Draw(page)
     fonts = "C:/Windows/Fonts/" if sys.platform == "win32" else None
@@ -164,51 +142,49 @@ def sheet(i, N=312, spp=25):
         )
         drawtext.text((x, y), s, font=f, fill=c, anchor="mm" if center else "lm")
 
-    drawtext.rectangle((0, 0, W, 96), fill="#123b35")
-    txt(26, 43, NAMES[i], 42, "#fffaf1", True)
-    txt(W - 333, 43, "LEFT HAND   /   " + str(i + 1).zfill(2) + "   OF   03", 22, "#f4ca8f", True)
+    drawtext.rectangle((0, 0, W, 88), fill="#123b35")
+    txt(26, 43, NAMES[i], 40, "#fffaf1", True)
+    txt(W - 306, 43, "LEFT HAND     /     NEAR", 21, "#f4ca8f", True)
     for j, label in enumerate(labels):
-        txt(14, top + N * (j + 0.5), label, 18, bold=True)
-    for col, p in enumerate([None, *STYLES[2 * i : 2 * i + 2]]):
+        txt(11, top + N * (j + 0.5), label, 18, bold=True)
+    for col, (label, grip) in enumerate(zip(["#772 open", "Open", "Half closed", "Shut"], [0, 0, LOOSE, 1])):
         x0 = pad + col * N
-        txt(
-            x0 + N * 0.5,
-            126,
-            "Existing " + BASE[i] if p is None else p.style.replace("-", " ").title(),
-            25,
-            bold=True,
-            center=True,
-        )
-        scene = drawpart(i, p, 0)
+        txt(x0 + N * 0.5, 116, label, 24, bold=True, center=True)
+        scene = drawpart(i, grip, EQUIPMENT if col else original, points if col else None)
         for j, v in enumerate(angles):
             up = (0, 0, 1) if j in (4, 5) else (0, 1, 0)
-            if j >= 6:
-                scene = {**drawpart(i, p, [0, LOOSE, 1][j - 6]), **ball()}
-            picture = draw(scene, v, N, spp, up)
+            picture = draw({**scene, **ball()} if j == 6 else scene, v, N, spp, up)
             page.paste(picture, (x0, top + j * N))
-    for j in range(1, 9):
+    for j in range(1, len(labels)):
         y = top + N * j
         drawtext.line((0, y, W, y), fill="#b8af9e" if j != 6 else "#17433a", width=2 if j != 6 else 5)
-    for x in [pad + N, pad + 2 * N]:
-        drawtext.line((x, top, x, H - 94), fill="#faf8f3", width=3)
+    for x in [pad + N, pad + 2 * N, pad + 3 * N]:
+        drawtext.line((x, top, x, H - 86), fill="#faf8f3", width=3)
     txt(
         20,
-        H - 65,
-        "Same scale and pocket center across all three columns. The first six views use the open geometry.",
+        H - 59,
+        "Same scale throughout. Bottom row includes the 73.6 mm ball at the game pocket.",
         19,
         bold=True,
     )
-    txt(20, H - 32, "Published joint poses with a 73.6 mm ball at the game pocket.", 18)
-    if i == 2:
-        txt(W - 474, H - 32, "Existing glove adapted from lamont-media · CC BY 4.0", 16)
+    txt(
+        20,
+        H - 29,
+        "Equipment mesh and kit mask in studio light. Grips 0, 0.45 and 1 use the game’s recorded joint turns.",
+        18,
+    )
     out = HERE / "tests"
     out.mkdir(exist_ok=True)
-    page.save(out / (FILE[i] + ".jpg"), quality=83, subsampling=2, optimize=True)
+    page.save(out / (FILE[i] + ".jpg"), quality=86, subsampling=2, optimize=True)
     print(FILE[i], flush=True)
 
 
 if __name__ == "__main__":
     mi.set_variant("scalar_rgb")
     mi.set_log_level(mi.LogLevel.Error)
-    for category in range(3):
-        sheet(category)
+    # First argument is the directory with the parent equipment and kit mask.
+    # Optional second argument is an export of CharacterRig's left-hand points.
+    for category in range(2):
+        sheet(
+            category, Path(sys.argv[1]), json.loads(Path(sys.argv[2]).read_text()) if len(sys.argv) > 2 else None
+        )
