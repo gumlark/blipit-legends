@@ -1,6 +1,7 @@
-import { expect, test } from "@playwright/test";
+import { expect } from "@playwright/test";
 
 import { resetAppState } from "../utils/helpers";
+import { formTest as test } from "../utils/helpers.pages";
 
 test.describe("Global navigation", () => {
   test.beforeEach(async ({ page }) => {
@@ -81,7 +82,10 @@ test.describe("Global navigation", () => {
       await expect(page.getByTestId("header-saves")).toHaveAttribute("aria-current", "page");
       await page.getByTestId("header-stats").tap();
       await expect(page.getByTestId("career-stats-no-teams")).toBeVisible();
-      await page.getByTestId("header-home").tap();
+      const logo = page.getByRole("link", { name: "BlipIt Baseball Legends Home", exact: true });
+      await expect(logo).toHaveAttribute("href", "/");
+      await expect(page.getByRole("button", { name: /go back to home/i })).toHaveCount(0);
+      await logo.tap();
       await expect(page.getByTestId("home-screen")).toBeVisible({ timeout: 15_000 });
       await more.tap();
       await page.getByTestId("header-help").tap();
@@ -92,3 +96,38 @@ test.describe("Global navigation", () => {
     },
   );
 });
+
+test(
+  "menu and form visits with Save Data leave game downloads until play",
+  { tag: "@desktop-only" },
+  async ({ context, page }) => {
+    const downloads: string[] = [];
+    context.on("request", (request) => {
+      const path = new URL(request.url()).pathname;
+      if (
+        path.startsWith("/assets/physics/") ||
+        path.startsWith("/assets/broadcast/") ||
+        path.startsWith("/broadcast/ballpark/") ||
+        (path.startsWith("/broadcast/characters/") && path !== "/broadcast/characters/faces.webp")
+      )
+        downloads.push(path);
+    });
+
+    await resetAppState(page);
+    for (const [path, screen] of [
+      ["/saves", "saves-page-empty"],
+      ["/stats", "career-stats-no-teams"],
+      ["/leagues", "leagues-hub"],
+      ["/teams", "manage-teams-screen"],
+    ]) {
+      await page.goto(path);
+      await expect(page.getByTestId(screen)).toBeVisible();
+    }
+    await page.getByTestId("manage-teams-create-button").click();
+    await expect(page.getByTestId("uniform-home")).toBeVisible();
+    await expect(page.getByTestId("uniform-model")).toHaveCount(0);
+    await page.goto("/help/");
+    await expect(page.getByRole("button", { name: "Search" })).toBeVisible();
+    expect(downloads).toEqual([]);
+  },
+);

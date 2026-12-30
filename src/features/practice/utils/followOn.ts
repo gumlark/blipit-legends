@@ -1,16 +1,18 @@
 import type { PlayScript } from "@blipit/broadcast/timeline/playScript";
 import { travel } from "@blipit/broadcast/timeline/route";
-import { BASKET, basketSpot } from "@blipit/scene3d/field/ballBasket";
+import { BASKET, basketSpot, LEFT_LYING } from "@blipit/scene3d/field/ballBasket";
 import type { Vec3 } from "@blipit/scene3d/field/geometry";
 import { RUBBER } from "@blipit/scene3d/field/geometry";
 import { openSide } from "@blipit/scene3d/field/practiceNets";
 import { BLEND_SECONDS, getMotionInfo } from "@blipit/scene3d/motion";
+import { sampleBallTurn } from "@blipit/scene3d/timeline/ballTurn";
 import { sampleBall, sampleRoot } from "@blipit/scene3d/timeline/sampling";
 import type {
   ActorRole,
   ActorSegment,
   ActorTrack,
   BallSegment,
+  Cue,
   PathKey,
 } from "@blipit/scene3d/timeline/types";
 
@@ -119,7 +121,7 @@ const walksBack = (from: PathKey, { until, side }: { until: number; side: 1 | -1
 
 /** Seconds that a change of feet and arms from one movement to the next takes. */
 const CHANGES = 0.46;
-const isDelivery = ({ motion }: ActorSegment) =>
+export const isDelivery = ({ motion }: ActorSegment) =>
   motion === "pitch_windup" || motion === "pitch_stretch";
 
 /**
@@ -214,20 +216,71 @@ const batterAgain = (
   };
 };
 
-/** The next ball lies in the basket until then. The one before stays where it came to lie. */
-const ballFrom = (
-  { script, release }: LivePitch,
-  { left, takes }: { left: LeftAt | null; takes: number },
-): BallSegment[] => {
-  const at = (left ? sampleBall(left.script, left.time) : null) ?? [0, -1, 0];
-  const inGlove = release - IN_GLOVE;
-  const later = script.ball.filter(({ t1 }) => t1 > inGlove);
-  return [
-    { t0: 0, t1: takes, kind: "dead", at },
-    { t0: takes, t1: inGlove, kind: "held", by: "P", hand: "throwing" },
-    ...later.map((segment, i) => (i === 0 ? { ...segment, t0: inGlove } : segment)),
-  ];
+/** A ball that lies on the field does so until the end. */
+const FOREVER = 1e6;
+
+type Loose = Exclude<BallSegment, { kind: "held" }>;
+const isLoose = (segment: BallSegment): segment is Loose => segment.kind !== "held";
+
+/** A ball that nobody holds any more, as it is from `time` on. */
+const looseFrom = (script: PlayScript, ball: BallSegment[], time: number): Loose[] => {
+  const now = Math.max(
+    0,
+    ball.findLastIndex(({ t0 }) => t0 <= time),
+  );
+  const rest = ball.slice(now).filter(isLoose);
+  const [first, ...others] = rest;
+  if (!first) return [];
+  const { turn: turned } = sampleBallTurn(script, ball, time);
+  const t0 = Math.max(first.t0, time);
+  // A flight and a roll that are cut in two go on just as they would have.
+  const cut: Loose = first.kind === "dead" ? { ...first, t0, turned } : { ...first, t0, turned, from: sampleBall({ ...script, ball }, t0)! }; // prettier-ignore
+  return [cut, ...others];
 };
+
+/** The same by the clock of the next pitch. Where a ball lies at the end, it stays. */
+const goesOnBy = (ball: Loose[], later: number): Loose[] =>
+  ball.map((segment, i) => ({
+    ...segment,
+    t0: segment.t0 + later,
+    t1: i === ball.length - 1 && segment.kind === "dead" ? FOREVER : segment.t1 + later,
+  }));
+
+/**
+ * The balls on the field. The last one flies and rolls on until it lies still. It is the game ball
+ * until the pitcher `takes` the next one out of the basket, and from then on one of the spare ones.
+ */
+const ballsFrom = (
+  { script, release }: LivePitch,
+  { left, begins, takes }: { left: LeftAt; begins: number; takes: number },
+): { ball: BallSegment[]; spareBalls: BallSegment[][] } => {
+  const { script: was, time } = left;
+  const later = begins - time;
+  const last = goesOnBy(looseFrom(was, was.ball, time), later);
+  const lies = goesOnBy(looseFrom(was, was.ball, takes - later), later);
+  const lying = was.spareBalls.map((ball) => goesOnBy(looseFrom(was, ball, time), later));
+  // With no room left, the oldest one makes way.
+  const oldest = lying.length < LEFT_LYING ? [] : lying.shift()!;
+  const inGlove = release - IN_GLOVE;
+  const next = script.ball.filter(({ t1 }) => t1 > inGlove);
+  const here = sampleBall({ ...was, ball: lies }, takes);
+  return {
+    ball: [
+      ...last.filter(({ t0 }) => t0 < takes),
+      // Nobody picks it up, so it isn't drawn to fit a hand.
+      ...(here ? [{ t0: takes, t1: takes, kind: "dead", at: here } as const] : []),
+      { t0: takes, t1: inGlove, kind: "held", by: "P", hand: "throwing" },
+      ...next.map((segment, i) => (i === 0 ? { ...segment, t0: inGlove } : segment)),
+    ],
+    spareBalls: [...lying, [...oldest.filter(({ t0 }) => t0 < takes), ...lies]],
+  };
+};
+
+/** What is still to be heard of the last ball, such as its last hops. */
+const stillHeard = (left: LeftAt, begins: number): Cue[] =>
+  left.script.cues
+    .filter((cue) => cue.kind === "sound" && cue.t > left.time)
+    .map((cue) => ({ ...cue, t: cue.t + begins - left.time }));
 
 /**
  * The next pitch as it goes on from the last one: the pitcher walks back up the mound and takes a
@@ -275,6 +328,7 @@ export const followOn = (pitch: LivePitch, left: LeftAt | null, isEmpty = false)
     if (track.role !== "batter") return track;
     return batterAgain(track, { before: sameAs("batter"), begins, left: left.time, release });
   });
-  const ball = ballFrom(pitch, { left, takes });
-  return { pitch: { ...pitch, script: { ...script, actors, ball } }, begins, takes, tosses: refill?.tosses ?? [] }; // prettier-ignore
+  const balls = ballsFrom(pitch, { left, begins, takes });
+  const cues = [...stillHeard(left, begins), ...script.cues];
+  return { pitch: { ...pitch, script: { ...script, ...balls, actors, cues } }, begins, takes, tosses: refill?.tosses ?? [] }; // prettier-ignore
 };

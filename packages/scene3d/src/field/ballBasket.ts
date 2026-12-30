@@ -12,6 +12,9 @@ export interface LooseBall {
   turn: readonly [x: number, y: number, z: number, w: number];
 }
 
+/** How many of the balls that were thrown before stay lying on the field. The oldest goes first. */
+export const LEFT_LYING = 12;
+
 /** From the rubber: on the side of the throwing arm, and out of its way. */
 const BESIDE = 0.82;
 const BEHIND = 0.26;

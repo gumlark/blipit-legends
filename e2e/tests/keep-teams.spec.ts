@@ -1,6 +1,7 @@
-import { expect, test } from "@playwright/test";
+import { expect } from "@playwright/test";
 
-import { createAutogenSeason } from "../utils/helpers";
+import { createAutogenSeason, goAhead } from "../utils/helpers";
+import { formTest as test } from "../utils/helpers.pages";
 
 /** Teams are there when they should be, and stay when something still needs them. */
 test.describe("Keeping teams", () => {
@@ -37,6 +38,7 @@ test.describe("Keeping teams", () => {
       const name = (await hide.getAttribute("aria-label"))!.replace("Hide ", "");
       await expect(last.getByTestId("custom-team-delete-button")).toHaveCount(0);
       await hide.click();
+      await goAhead(page);
       await expect(teams).toHaveCount(7);
 
       await page.reload();
@@ -85,10 +87,16 @@ test.describe("Keeping teams", () => {
   test("a new page takes over the keyboard's place when the pressed button is gone", async ({
     page,
   }) => {
-    await page.goto("/teams");
-    await page.getByTestId("manage-teams-back-button").focus();
+    await page.goto("/");
+    await page.getByTestId("home-manage-teams-button").focus();
+    await page.keyboard.press("Enter");
+    await page.waitForURL((url) => url.pathname === "/teams");
+    await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
+    const home = page.getByRole("link", { name: "BlipIt Baseball Legends Home", exact: true });
+    await home.focus();
     await page.keyboard.press("Enter");
     await page.waitForURL((url) => url.pathname === "/");
-    await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await expect(home).toBeFocused();
   });
 });

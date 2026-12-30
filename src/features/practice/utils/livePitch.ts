@@ -1,5 +1,6 @@
 import { ballLands, isLanding } from "@blipit/broadcast/timeline/ballLands";
 import { buildPlayScript } from "@blipit/broadcast/timeline/buildScript";
+import { followFoul } from "@blipit/broadcast/timeline/foulBall";
 import type { SavedPlayerLooks } from "@blipit/broadcast/timeline/physique";
 import type { PlayScript } from "@blipit/broadcast/timeline/playScript";
 import { battedKeys, legsThrough } from "@blipit/broadcast/timeline/recordedBall";
@@ -10,6 +11,7 @@ import type { ActorRole, ActorTrack, BallSegment, Cue } from "@blipit/scene3d/ti
 import type { PitchEvent } from "@feat/gameplay/context/playEvents";
 import { currentMovement } from "@feat/gameplay/engineAdapter/physics";
 
+import { bouncesOn } from "./bouncesOn";
 import { besideCage } from "./catcherThrows";
 import { CRAWLS, type Downswing, goesOn, goesThrough, staysReady } from "./downswing";
 import { intoTheNet, type Stop } from "./intoTheNet";
@@ -188,18 +190,30 @@ const untilPickedUp = (script: PlayScript): BallSegment[] => {
   return [...ball.slice(0, next), lies];
 };
 
+/** A foul goes into the seats, or bounces and rolls on until it lies still. */
+const foulGoesOn = (...way: Parameters<typeof followFoul>): BallSegment[] => {
+  const { kind, flies = [] } = followFoul(...way);
+  const last = flies.at(-1);
+  if (last?.kind !== "flight") return flies;
+  if (kind === "chopper") return [...flies, ...bouncesOn(last)];
+  return [...flies, { t0: last.t1, t1: last.t1 + 60, kind: "dead", at: last.to }];
+};
+
 /** The ball as if there were nobody in the field: it lands, hops and rolls until it lies still. */
 const untouched = (script: PlayScript, event: PitchEvent): BallSegment[] => {
   const { path, launch } = event.recorded!;
   // One that leaves the park comes down where the script has it, in the seats.
   if (event.result === "homerun") return script.ball;
-  if (event.outcome !== "in_play" || !path) return untilPickedUp(script);
+  if (!path) return untilPickedUp(script);
   const first = script.ball.findIndex(
     ({ kind, t0 }) => kind === "flight" && t0 >= script.thrownAt! - 0.001,
   );
   const hit = script.ball[first];
   if (hit?.kind !== "flight") return script.ball;
-  const legs = legsThrough(battedKeys(path, { t0: hit.t0, from: hit.from, launch }));
+  const start = { t0: hit.t0, from: hit.from, launch };
+  if (event.outcome !== "in_play")
+    return [...script.ball.slice(0, first), ...foulGoesOn(path, start)];
+  const legs = legsThrough(battedKeys(path, start));
   const { t1, to } = legs.at(-1)!;
   return [
     ...script.ball.slice(0, first),
@@ -262,6 +276,7 @@ export const showSwing = (
     script: {
       ...script,
       ball,
+      spareBalls: pitch.script.spareBalls,
       cues:
         isHit && stop
           ? [...cues.filter(({ t }) => t < stop.t), netSound(stop, stop.t - meets)]

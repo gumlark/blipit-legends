@@ -188,7 +188,7 @@ export async function waitForNewGameDialog(page: Page): Promise<void> {
 
 export async function closeNewGameDialog(page: Page): Promise<void> {
   if (await page.getByTestId("exhibition-setup-page").isVisible()) {
-    await page.getByTestId("new-game-back-home-button").click();
+    await page.getByTestId("header-home").click();
     await expect(page.getByTestId("exhibition-setup-page")).not.toBeVisible({ timeout: 15_000 });
   } else {
     await page.evaluate(() => {

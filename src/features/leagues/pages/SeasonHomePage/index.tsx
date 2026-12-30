@@ -207,14 +207,16 @@ const SeasonHomePageInner: React.FunctionComponent = () => {
 
   const logos = useSeasonLogos(seasonTeams);
 
+  const backButton = back.to !== "/" && (
+    <BackBtn type="button" onClick={() => navigate(back.to)} aria-label={back.label}>
+      {back.text}
+    </BackBtn>
+  );
+
   if (loading || gamesLoading) {
     return (
       <PageContainer data-testid="season-home">
-        <PageHeader>
-          <BackBtn type="button" onClick={() => navigate(back.to)} aria-label={back.label}>
-            {back.text}
-          </BackBtn>
-        </PageHeader>
+        {backButton && <PageHeader>{backButton}</PageHeader>}
         <EmptyState title="Loading…" body="Loading season data." />
       </PageContainer>
     );
@@ -223,11 +225,7 @@ const SeasonHomePageInner: React.FunctionComponent = () => {
   if (!season) {
     return (
       <PageContainer data-testid="season-home">
-        <PageHeader>
-          <BackBtn type="button" onClick={() => navigate(back.to)} aria-label={back.label}>
-            {back.text}
-          </BackBtn>
-        </PageHeader>
+        {backButton && <PageHeader>{backButton}</PageHeader>}
         <EmptyState title="Season not found" body="This season does not exist." />
       </PageContainer>
     );
@@ -269,9 +267,7 @@ const SeasonHomePageInner: React.FunctionComponent = () => {
   return (
     <PageContainer data-testid="season-home">
       <PageHeader>
-        <BackBtn type="button" onClick={() => navigate(back.to)} aria-label={back.label}>
-          {back.text}
-        </BackBtn>
+        {backButton}
         <ScheduleLink to={`/leagues/${seasonId}/schedule`} data-testid="season-nav-schedule">
           <Icon name="calendar" size={19} /> Schedule
         </ScheduleLink>

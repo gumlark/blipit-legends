@@ -4,6 +4,8 @@ import {
   DEFAULT_BATTING_STAMINA,
   DEFAULT_PITCHING_STAMINA,
 } from "@feat/customTeams/storage/customTeamSanitizers";
+import HelpLink from "@feat/help/components/HelpLink";
+import { STATS_HELP } from "@feat/help/helpAddress";
 import Icon from "@shared/components/Icon";
 import { estimatedFielding } from "@shared/utils/fielding";
 
@@ -175,9 +177,7 @@ const PlayerStatFields: React.FunctionComponent<Props> = ({
       </IdentityLockHint>
       {fieldingHint}
       <FieldHint>
-        <a href="/help/teams/#what-each-stat-does" target="_blank" rel="noreferrer">
-          What each stat does (new tab)
-        </a>
+        <HelpLink href={STATS_HELP}>What each stat does</HelpLink>
       </FieldHint>
     </>
   );

@@ -23,6 +23,8 @@ import {
 // ─── 1. /career-stats redirects to /stats ────────────────────────────────────
 
 test.describe("Routing — /career-stats redirects to /stats", { tag: "@desktop-only" }, () => {
+  test.use({ serviceWorkers: "block" });
+
   test("navigating to /career-stats ends up at /stats", async ({ page }) => {
     await resetAppState(page);
     await page.goto("/career-stats");
@@ -46,6 +48,8 @@ test.describe(
   "Career Stats — SV leader card suppressed when value is 0",
   { tag: "@desktop-only" },
   () => {
+    test.use({ serviceWorkers: "block" });
+
     test("no SV leader card when team has no game history (Bug 2 regression)", async ({ page }) => {
       // Import a team with NO game history — no game stats exist, so there are 0 saves.
       // This directly tests the fix: savesLeader.value > 0 required to show the card.
@@ -70,6 +74,8 @@ test.describe(
   "Player Career page — no raw ID for bench players with no stats (Bug 1)",
   { tag: "@desktop-only" },
   () => {
+    test.use({ serviceWorkers: "block" });
+
     test("bench player with no game history shows real name, not raw globalPlayerId", async ({
       page,
     }) => {
@@ -134,6 +140,8 @@ test.describe("Speed constants — Fast speed is ≤ 200 ms (Bug 5)", () => {
 // ─── 6. Help page documents short swing ────────────────────────────────────
 
 test.describe("Help page — short swing documented (Bug 6)", () => {
+  test.use({ serviceWorkers: "block" });
+
   test.beforeEach(async ({ page }) => {
     await resetAppState(page);
   });

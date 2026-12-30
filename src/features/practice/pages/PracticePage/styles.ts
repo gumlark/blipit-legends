@@ -1,26 +1,5 @@
 import { mq } from "@shared/utils/mediaQueries";
-import { Link } from "react-router";
 import styled from "styled-components";
-
-export const HomeLink = styled(Link)`
-  display: inline-flex;
-  align-items: center;
-  gap: ${({ theme }) => theme.spacing.sm};
-  min-height: ${({ theme }) => theme.sizes.btnLg};
-  padding-right: ${({ theme }) => theme.spacing.md};
-  color: ${({ theme }) => theme.colors.textLink};
-  font-size: ${({ theme }) => theme.fontSizes.bodyLg};
-  text-decoration: none;
-
-  &:hover {
-    text-decoration: underline;
-  }
-  &:focus-visible {
-    outline: 2px solid ${({ theme }) => theme.colors.accentBright};
-    outline-offset: -2px;
-    border-radius: ${({ theme }) => theme.radii.sm};
-  }
-`;
 
 /** The page's own landmark: `PageContainer` has the footer in it too. */
 export const Content = styled.main`

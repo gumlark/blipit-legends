@@ -14,6 +14,7 @@ import {
   resetAppState,
   saveTeam,
 } from "../utils/helpers";
+import { formTest as it } from "../utils/helpers.pages";
 
 const FIELD_POSITIONS = ["C", "1B", "2B", "3B", "SS", "LF", "CF", "RF", "DH"];
 
@@ -68,7 +69,7 @@ test.describe("The guide for a new team", () => {
     await expect(page.getByTestId("custom-team-list")).toContainText("Otters");
   });
 
-  test("makes the whole team at once, ready to save from the first step", async ({ page }) => {
+  it("makes the whole team at once, ready to save from the first step", async ({ page }) => {
     await openNewTeam(page);
     const whole = page.getByTestId("custom-team-regenerate-defaults-button");
     await expect(whole).toContainText("Make the whole team for me");
@@ -150,7 +151,7 @@ test.describe("A saved team's page", () => {
     await expect(saved.getByTestId("locked-contact")).toBeVisible();
   });
 
-  test("asks before changes are thrown away", async ({ page }) => {
+  it("asks before changes are thrown away", async ({ page }) => {
     await openWholeNewTeam(page, "Keep Asking");
     await saveTeam(page);
     await editTeam(page, "Keep Asking");
@@ -195,6 +196,54 @@ test.describe("A player's screen", () => {
     }
     await expect(player.getByRole("radiogroup", { name: "Batting gloves" })).toBeVisible();
     await expectNoSidewaysScroll(page);
+  });
+
+  it("the help on ratings opens on top, and going back closes only that", async ({ page }) => {
+    await openWholeNewTeam(page, "Still Here");
+    await openPlayer(page);
+    await page.getByTestId("player-tab-ratings").click();
+    const power = page.getByRole("slider", { name: "Power" });
+    await power.fill("12");
+    const link = page.getByRole("link", { name: "What each stat does" });
+    const help = page.getByRole("dialog", { name: "How to Play" });
+    const pages = page.context().pages().length;
+
+    await link.click();
+    const frame = page.frameLocator('[data-testid="instructions-frame"]');
+    await expect(frame.getByRole("heading", { name: "What each stat does" })).toBeInViewport();
+    await page.goBack();
+    await expect(help).toBeHidden();
+    await expect(power).toHaveValue("12");
+    await expect(link).toBeFocused();
+
+    // Pages read in the window don't have to be gone through again after it is closed.
+    await link.click();
+    const heading = frame.getByRole("heading", { level: 1 });
+    await expect(heading).toHaveText(/team/i);
+    // Links into the app would open a tab, which is how the team got lost.
+    await expect(frame.getByText("Manage Teams").first()).toBeAttached();
+    await expect(frame.locator('main a[href^="/"]:not([href^="/help/"])')).toHaveCount(0);
+    const before = await heading.textContent();
+    await frame.locator('main p a[href^="/help/"]').first().click();
+    await expect(heading).not.toHaveText(before!);
+    await help.getByTestId("instructions-close-button").click();
+    await expect(help).toBeHidden();
+    await expect(power).toHaveValue("12");
+    await link.click();
+    await expect(help).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(help).toBeHidden();
+    await expect(power).toHaveValue("12");
+    expect(page.context().pages()).toHaveLength(pages);
+
+    // A reload with the window open brings the page back without it.
+    await link.click();
+    await expect(help).toBeVisible();
+    await page.reload();
+    await page.getByTestId("player-tab-ratings").click();
+    await expect(power).toHaveValue("12");
+    await expect(page).not.toHaveURL(/help=open/);
+    await expect(help).toBeHidden();
   });
 
   test("saves a player's appearance and body after a reload", async ({ page }) => {
@@ -295,7 +344,7 @@ test.describe("A player's screen", () => {
     await expect(player.getByLabel("Nose width")).toHaveValue("0.5");
   });
 
-  test("offers every position, and readable words for how they bat and throw", async ({ page }) => {
+  it("offers every position, and readable words for how they bat and throw", async ({ page }) => {
     await openWholeNewTeam(page);
     const hitter = await openPlayer(page);
     const positions = hitter.getByTestId("custom-team-player-position-select").locator("option");
@@ -315,7 +364,7 @@ test.describe("A player's screen", () => {
     await expect(pitcher.getByLabel("Bats")).toHaveCount(0);
   });
 
-  test("offers to swap when a position is taken", async ({ page }) => {
+  it("offers to swap when a position is taken", async ({ page }) => {
     await openWholeNewTeam(page);
     const screen = await openPlayer(page);
     const position = screen.getByTestId("custom-team-player-position-select");
@@ -327,7 +376,7 @@ test.describe("A player's screen", () => {
     await saveTeam(page);
   });
 
-  test("previous and next go through the whole roster", async ({ page }) => {
+  it("previous and next go through the whole roster", async ({ page }) => {
     await openWholeNewTeam(page);
     await openPlayer(page);
     const name = page.getByTestId("custom-team-player-name-input");

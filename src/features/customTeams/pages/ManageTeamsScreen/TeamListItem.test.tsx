@@ -128,11 +128,20 @@ describe("TeamListItem", () => {
   const hideButton = () => screen.queryByRole("button", { name: "Hide Test Team" });
   const deleteButton = () => screen.queryByRole("button", { name: "Delete Test Team" });
 
-  it("offers to hide a team that has played, without a question, as that can be undone", () => {
-    const { onHide } = renderCard({ isLocked: false, hasPlayed: true });
+  it("offers to hide a team that has played, and says first why it can't be deleted", () => {
+    const { onDelete, onHide } = renderCard({ isLocked: false, hasPlayed: true });
     expect(deleteButton()).toBeNull();
     fireEvent.click(hideButton()!);
+    const question = screen.getByRole("alertdialog", { name: "Hide Test Team?" });
+    expect(question).toHaveTextContent("has played, so it can’t be deleted");
+    fireEvent.click(screen.getByTestId("confirm-window-way-out"));
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    expect(onHide).not.toHaveBeenCalled();
+
+    fireEvent.click(hideButton()!);
+    fireEvent.click(screen.getByTestId("confirm-window-go-ahead"));
     expect(onHide).toHaveBeenCalledWith("ct_test1");
+    expect(onDelete).not.toHaveBeenCalled();
   });
 
   it("waits with Delete until it is known whether the team has played", () => {
