@@ -6,7 +6,7 @@
  * Nothing depends on it: the same game and the same action always give the same step, so whenever
  * the worker isn't done, or expected something else, the page works it out as it did before.
  */
-import { isTouch } from "@blipit/broadcast/isTouch";
+import { hasRoomForWorker } from "@blipit/broadcast/roomForWorker";
 import {
   goOn,
   type ManagerChoices,
@@ -28,15 +28,8 @@ const LATE_PITCHES = 3;
 /** The worker takes the game up again once it has stood still for so long. */
 const QUIET_MS = 1_000;
 
-/** The worker has an engine and a physics of its own, about 100 MB. */
-const hasRoom = (): boolean => {
-  if (typeof Worker === "undefined") return false;
-  const { hardwareConcurrency: cores = 1, deviceMemory: gigabytes } = navigator as Navigator & {
-    deviceMemory?: number;
-  };
-  // Safari and Firefox don't tell the memory. Safari closes a page on a phone that takes too much.
-  return cores > 2 && (gigabytes === undefined ? !isTouch() : gigabytes >= 4);
-};
+/** Gigabytes. The worker has an engine and a physics of its own beside the page's. */
+const LEAST_MEMORY = 4;
 
 /** What the page does next if nobody steps in. */
 const comingUp = ({ view, answered }: Session, choices: ManagerChoices): GameAction | null => {
@@ -70,7 +63,7 @@ export class PlayAhead {
   private timer: ReturnType<typeof setTimeout> | undefined;
 
   constructor(private readonly onPage: Act) {
-    if (!hasRoom()) return;
+    if (!hasRoomForWorker(LEAST_MEMORY)) return;
     try {
       this.worker = new Worker(new URL("./playAhead.ts", import.meta.url), { type: "module" });
       this.worker.onmessage = ({ data }: MessageEvent<FromAhead>) => this.hear(data);
