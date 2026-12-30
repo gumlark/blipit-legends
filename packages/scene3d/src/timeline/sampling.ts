@@ -494,12 +494,17 @@ const ridingRoot = (track: ActorTrack, endedAt: number, now: Root): Root => ({
 export type HandKind = "glove" | "throwing";
 
 /** A reach lets go in time for the same hand's neighbouring one: catch first, then tag. */
-const easeToward = (track: ActorTrack, reach: ReachConstraint, t: number): number =>
+const easeToward = (
+  track: ActorTrack,
+  reach: ReachConstraint,
+  t: number,
+  own = reach.ease,
+): number =>
   track.reaches.reduce((ease, other) => {
     if (other === reach || other.hand !== reach.hand) return ease;
     const gap = other.t - reach.t;
     return Math.sign(gap) === Math.sign(t - reach.t) ? Math.min(ease, Math.abs(gap)) : ease;
-  }, reach.ease);
+  }, own);
 
 /** Where a bat would hang in a motion that says nothing about it; the hand decides how nearly it can. */
 const CARRIED_BAT: Vec3 = [0.08, -0.9, 0.42];
@@ -1059,6 +1064,12 @@ const carried = (track: ActorTrack, point: Vec3, from: number, t: number): Vec3 
 const CATCHES = new Set<MotionName>(["field_catch_high", "field_catch_chest", "field_catch_run"]);
 
 /** The points a hand is on its way to or from, and how much each has of it. */
+const onDive = (track: ActorTrack, t: number): boolean =>
+  track.segments[segmentIndex(track.segments, t)].motion === "field_dive";
+
+/** Seconds before a catch on a dive in which the glove turns to it: nearly from his jump on. */
+const DIVE_REACHES = 0.42;
+
 const pullsOn = (
   track: ActorTrack,
   hand: HandKind,
@@ -1066,7 +1077,8 @@ const pullsOn = (
 ): { target: Vec3; share: number; motion: MotionName; reach: ReachConstraint; opens?: Opening }[] =>
   track.reaches.flatMap((reach) => {
     const off = Math.abs(t - reach.t);
-    const ease = easeToward(track, reach, t);
+    const early = t < reach.t && onDive(track, reach.t) ? DIVE_REACHES : 0;
+    const ease = easeToward(track, reach, t, Math.max(reach.ease, early));
     if (reach.hand !== hand || reach.like || reach.carries || !reach.target || off >= ease)
       return [];
     // A quick throw can start before the glove has released a pickup.
@@ -1078,6 +1090,22 @@ const pullsOn = (
       motion === "field_catch_run" ? carried(track, reach.target, reach.t, t) : reach.target;
     return [{ target, share: smooth(1 - off / ease), motion, reach, opens: reach.opens }];
   });
+
+/** Radians a second a gloved arm turns back after a dive. */
+const DIVE_TURNS_BACK = 6;
+
+/**
+ * How much a glove is still turned to the ball it caught on a dive. An arm that lies stretched out
+ * on the ground turns back as he gets up, not as soon as its reach is over.
+ */
+const stillTurned = (track: ActorTrack, reach: ReachConstraint, t: number): number => {
+  const since = t - reach.t;
+  if (!reach.opens || since <= 0) return 0;
+  if (!onDive(track, reach.t)) return 0;
+  const { elbow, turn } = reach.opens;
+  const lasts = Math.max(reach.ease, Math.max(Math.abs(elbow), Math.abs(turn)) / DIVE_TURNS_BACK);
+  return smooth(clamp01(1 - since / easeToward(track, reach, t, lasts)));
+};
 
 const UNTURNED: Opening = { elbow: 0, turn: 0, bend: 0 };
 
@@ -1589,7 +1617,12 @@ export const sampleActor = (track: ActorTrack, t: number): ActorFrame => {
   pose = letItGo(track, pose, t);
   for (const reach of track.reaches) {
     // A glove that its movement brings to the ball only has to open to it.
-    if (!reach.opens || reach.target) continue;
+    if (!reach.opens) continue;
+    if (reach.target) {
+      const more = stillTurned(track, reach, t) - (kept?.opens === reach.opens ? kept.share : 0);
+      if (more > 0) pose = openBy(pose, reach.opens, more, throws);
+      continue;
+    }
     const share = 1 - Math.abs(t - reach.t) / easeToward(track, reach, t);
     const rest = smooth(clamp01(share)) - (kept?.opens === reach.opens ? kept.share : 0);
     if (rest > 0) pose = openBy(pose, reach.opens, rest, throws);
@@ -1622,11 +1655,14 @@ export const sampleActor = (track: ActorTrack, t: number): ActorFrame => {
 /** Seconds either side of a glove's reach in which its wrist is kept to what one does, and of ease. */
 const HANDLES = { all: 0.3, ease: 0.3 };
 
-/** How much a glove is busy with a ball or a tag, and free to turn round the ball in it. */
+/**
+ * How much a glove is busy with a ball or a tag, and free to turn round the ball in it. Under a man
+ * who lies on it after a dive it isn't: the arm would look for its way from one picture to the next.
+ */
 const nearCatch = (track: ActorTrack, t: number): number => {
   let [busy, exact] = [0, 0];
   for (const { hand, t: at, opens } of track.reaches) {
-    if (hand !== "glove") continue;
+    if (hand !== "glove" || onDive(track, at)) continue;
     const left = HANDLES.all + HANDLES.ease - Math.abs(t - at);
     const share = smooth(clamp01(left / HANDLES.ease));
     busy = Math.max(busy, share);
