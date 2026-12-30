@@ -10,6 +10,7 @@ from multiprocessing import Pool
 
 import mujoco
 import numpy as np
+from scipy.ndimage import gaussian_filter1d
 
 import swing as S
 from body import SWEET, Hitter
@@ -35,7 +36,7 @@ class Lesson:
         self.n = len(swing.names)
         self.hit = round(-S.START / S.TICK) - 1
         self.every = np.arange(9, len(swing.ticks), 10)
-        self.w = {"miss": 150, "deep": 25, "speed": 3, "attack": 20, "spray": 8, "bat": 12, "path": 0.35, "root": 3, "com": 6, "foot": 5, "limit": 25, "plan": 0.25, "jerk": 0.3, **(weights or {})}
+        self.w = {"miss": 150, "deep": 25, "speed": 3, "attack": 20, "spray": 8, "bat": 12, "path": 0.35, "root": 3, "com": 6, "foot": 5, "stand": 5, "bob": 4, "limit": 25, "plan": 0.25, "jerk": 0.3, **(weights or {})}
         self.t = swing.ticks[self.every] + S.TICK
         self.path, self.root = swing.path(self.t), swing.root(self.t)
         free = np.ones(self.n)
@@ -53,6 +54,15 @@ class Lesson:
         self.steady = after
         self.lands = np.where(self.t > -0.14, 1.5, 0.5)[:, None] * [1, 3, 1]
         self.com, self.foot = np.split(swing.balance(self.t), 2, axis=1)
+        # The drawn swing drops and rises faster than anybody falls, so of its bobbing only half is asked.
+        calm = gaussian_filter1d(self.com[:, 1], 2, mode="nearest")
+        calm = calm[0] + 0.5 * (calm - calm[0])
+        self.root[:, 1] += calm - self.com[:, 1]
+        self.com[:, 1] = calm
+        # What force plates under hitters show, in body weights: never both feet off the ground, and the
+        # front foot takes over from its landing to the hit (Orishimo 2024: 1.6, give or take 0.3).
+        self.least = np.where(self.t < 0.05, 0.7, 0.5)
+        self.front = np.where(self.t < -0.11, 0, np.where(self.t < 0.03, 0.6, 0.4))
 
     def misses(self, seen, plan):
         n, w = self.n, self.w
@@ -74,6 +84,11 @@ class Lesson:
         out.append((com * w["com"] * self.steady).ravel())
         # The front foot stays where it landed; without this he hops as he hits.
         out.append(((some[:, 27 + n : 30 + n] - self.foot) * w["foot"] * self.lands).ravel())
+        steps = seen[:, 30 + n : 32 + n].reshape(-1, 10, 2).mean(1)
+        both, front = steps.sum(1), steps[:, 0]
+        out.append(w["stand"] * (np.maximum(both - 1.8, 0) + np.maximum(self.least - both, 0)))
+        out.append(w["stand"] * (np.maximum(front - 1.6, 0) + np.maximum(self.front - front, 0)))
+        out.append(w["bob"] * np.gradient(some[:, 17 + n], 0.02))
         if self.s.fingers:
             # Hands that slip on the wood cost: he has to move so that his fingers can hold it.
             slip = some[:, 19 + n : 27 + n] * np.tile([30, 2.5, 2.5, 2.5], 2)
@@ -85,10 +100,12 @@ class Lesson:
             # handle and round it, and only the lower hand has the knob to pull on.
             load = seen[S.LOADS - 1 :: S.LOADS, 19 + n : 27 + n]
             pull, twist = load[:, [0, 4]], load[:, [1, 5]]
-            low, high = np.array([-900, -450]), np.array([250, 450])
-            out.append((0.012 * (np.maximum(pull - high, 0) + np.maximum(low - pull, 0))).ravel())
+            early = (self.s.ticks[S.LOADS - 1 :: S.LOADS] < -0.1)[:, None]
+            low = np.where(early, [-100, -100], [-900, -320])
+            high = np.where(early, [70, 70], [120, 320])
+            out.append((0.02 * (np.maximum(pull - high, 0) + np.maximum(low - pull, 0))).ravel())
             out.append((0.25 * np.maximum(np.abs(twist) - 7, 0)).ravel())
-            out.append((0.12 * np.maximum(load[:, [2, 6]] - 22, 0)).ravel())
+            out.append((0.12 * np.maximum(load[:, [2, 6]] - 19, 0)).ravel())
         over = np.maximum(q - self.s.hi, 0) + np.maximum(self.s.lo - q, 0)
         out.append((over * w["limit"]).ravel())
         P = plan.reshape(S.BUMPS, -1)
@@ -156,6 +173,7 @@ def report(lesson, seen):
         "spray": round(float(np.degrees(np.arctan2(vel[2], vel[0]))), 1),
         "tilt": round(float(np.degrees(np.arcsin(-bat[1]))), 1),
         **({"slip": [round(float(x), 1) for x in np.abs(seen[:lesson.hit, 19 + n : 27 + n]).max(0) * np.tile([1000, 57.3, 57.3, 57.3], 2)]} if lesson.s.fingers else {"pull": [int(x) for x in (seen[:, 19 + n].min(), seen[:, 19 + n].max(), seen[:, 23 + n].min(), seen[:, 23 + n].max())], "twist": round(float(np.abs(seen[:, [20 + n, 24 + n]]).max()), 1)}),
+        "feet": np.round(seen[:, 30 + n : 32 + n].reshape(-1, 20, 2).mean(1).T, 1).tolist(),
         "bend": round(float(seen[:, [21 + n, 25 + n]].max())),
         "over": [lesson.s.names[k], round(float(over[k]), 1)],
     }

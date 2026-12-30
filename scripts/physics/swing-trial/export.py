@@ -29,6 +29,12 @@ def pose(m, d, scale):
         "pelvis": row(at("pelvis")), "pelvisRot": row(turns(P)), "chestRot": row(turns(P.T @ C)),
         "headRot": row(turns(C.T @ H)), "gripL": 1, "gripR": 1, "batDir": row(mat("bat")[:, 1]),
     }  # fmt: skip
+    # Each shoulder blade as it is turned on the chest, x y z w.
+    out["blades"] = []
+    for s in ("_l", "_r"):
+        quat = np.zeros(4)
+        mujoco.mju_mat2Quat(quat, (C.T @ mat(f"blade{s}")).ravel())
+        out["blades"].append(row(quat[[1, 2, 3, 0]]))
     for s, x in (("_l", "L"), ("_r", "R")):
         hand, foot = mat(f"hand{s}"), mat(f"foot{s}")
         out["hand" + x] = row(at(f"wrist{s}"))
@@ -40,6 +46,7 @@ def pose(m, d, scale):
             v = B - A - line * ((B - A) @ line)
             out[name + x] = row(v / (np.linalg.norm(v) + 1e-9))
         out["foot" + x] = row(at(f"ankle{s}"))
+        out.setdefault("rolls", []).append(round(turns(foot)[2], 5))
         out["footRot" + x] = row([np.arctan2(foot[0, 2], foot[2, 2]), -np.arcsin(np.clip(foot[1, 2], -1, 1))])
     return out
 

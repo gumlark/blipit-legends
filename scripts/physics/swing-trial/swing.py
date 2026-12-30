@@ -30,6 +30,9 @@ BUMPS = round((END - START) / BUMP) + 2
 STRETCHED = 1.2
 # Seconds a muscle needs to follow what the nerves ask (10 to 15 ms on, slower off).
 RISE = 0.012
+# What his legs brace for, in body weights: his own weight goes from the rear foot to the front one as he
+# strides (time, rear, front). Only muscles act on it, with the strength they have.
+BRACE = np.array([[-0.32, 1, 0], [-0.2, 1.05, 0], [-0.13, 0.75, 0.3], [-0.06, 0.25, 1.05], [0.02, 0.1, 1.2], [0.1, 0.3, 0.8], [0.28, 0.4, 0.6]])
 
 
 def soft(kind):
@@ -63,7 +66,28 @@ def drawn_path(ref, hitter, chain, every=0.008):
         if out[i][3:7] @ out[i - 1][3:7] < 0:
             out[i][3:7] *= -1
     out = gaussian_filter1d(out, 1.5, axis=0, mode="nearest")
+    out = np.array([on_the_ground(hitter.model, f.d, q, t > -0.2) for t, q in zip(ts, out)])
     return ts, out[:, :7], out[:, f.q]
+
+
+def on_the_ground(m, d, pose, landed):
+    """The drawn feet sink up to 5 cm into the ground; here the legs bend until the soles are on it."""
+    d.qpos[:] = pose
+    J = np.zeros((6, m.nv))
+    for _ in range(8):
+        mujoco.mj_kinematics(m, d)
+        mujoco.mj_comPos(m, d)
+        for side in ("_l", "_r"):
+            low = min(d.geom_xpos[g][1] - m.geom_size[g][0] for g in range(m.ngeom) if m.geom_contype[g] == 1 and m.body(m.geom_bodyid[g]).name.endswith(side))
+            if low < 0 or landed:
+                at = [m.joint(j + side) for j in ("hip_flex", "hip_out", "hip_turn", "knee", "ankle", "ankle_roll")]
+                foot = m.body("foot" + side).id
+                mujoco.mj_jac(m, d, J[:3], J[3:], d.xpos[foot], foot)
+                A = J[:, [j.dofadr[0] for j in at]] * np.array([1, 1, 1, 0.1, 0.1, 0.1])[:, None]
+                step = A.T @ np.linalg.solve(A @ A.T + 1e-5 * np.eye(6), [0, -low, 0, 0, 0, 0])
+                for j, x in zip(at, step):
+                    d.qpos[j.qposadr[0]] = np.clip(d.qpos[j.qposadr[0]] + x, *j.range)
+    return d.qpos.copy()
 
 
 class Swing:
@@ -95,6 +119,10 @@ class Swing:
         self.bv = m.jnt_dofadr[m.joint("bat").id]
         self.hands = [m.body("hand_l").id, m.body("hand_r").id]
         self.batb = m.body("bat").id
+        self.rear = [int(m.body(i).name.endswith("_r")) for i in range(m.nbody)]
+        self.weight = 9.81 * m.body_subtreemass[1]
+        self.feet = [m.body("foot_r").id, m.body("foot_l").id]
+        self.presses = np.array([np.interp(self.ticks, BRACE[:, 0], BRACE[:, k]) for k in (1, 2)]).T
         if not hitter.fingers:
             for i, s in enumerate(("_l", "_r")):
                 turn, at = GRIP[s]
@@ -170,9 +198,18 @@ class Swing:
         mujoco.mju_mat2Quat(quat, Rb.ravel())
         d.qpos[self.bq + 3 : self.bq + 7] = quat
 
-    def torque(self, d, aim, aim_v, now):
+    def brace(self, d, i):
+        """What it takes in his joints to press on the ground that hard with each foot."""
+        out, J = np.zeros(self.m.nv), np.zeros((3, self.m.nv))
+        for foot, load in zip(self.feet, self.presses[i]):
+            if load > 0:
+                mujoco.mj_jac(self.m, d, J, None, d.xpos[foot] + d.xmat[foot].reshape(3, 3) @ [0, -0.07, 0.06], foot)
+                out -= J[1] * load * self.weight
+        return out[self.v]
+
+    def torque(self, d, aim, aim_v, now, i):
         q, v = d.qpos[self.q], d.qvel[self.v]
-        want = self.kp * (aim - q) + self.kd * (aim_v - v) + d.qfrc_bias[self.v]
+        want = self.kp * (aim - q) + self.kd * (aim_v - v) + d.qfrc_bias[self.v] + self.brace(d, i)
         x = v / self.fades
         fade = lambda s: np.where(s > 0, np.clip((1 - s) / (1 + s), 0, 1), np.clip(1 - 2 * s, 1, STRETCHED))  # noqa: E731
         want = np.clip(want, -self.minus * STRETCHED, self.plus * STRETCHED)
@@ -196,7 +233,7 @@ class Swing:
                 d.eq_active[1] = self.ticks[i] < self.release
             if self.fingers:
                 self.fingers.squeeze(d, self.hold(self.ticks[i]))
-            d.ctrl[self.u] = self.torque(d, aim[i], aim_v[i], pull)
+            d.ctrl[self.u] = self.torque(d, aim[i], aim_v[i], pull, i)
             mujoco.mj_step(m, d, self.sub)
             keep.append(self.look(d, i))
         return d, np.array(keep)
@@ -218,7 +255,7 @@ class Swing:
 
     def calm(self, d):
         """What the muscles already do in the stance."""
-        return np.clip(d.qfrc_bias[self.v], -self.minus, self.plus)
+        return np.clip(d.qfrc_bias[self.v] + self.brace(d, 0), -self.minus, self.plus)
 
     def slipped(self, d):
         """How far each hand has moved on the wood since the stance: metres along, radians round and over."""
@@ -255,7 +292,18 @@ class Swing:
         w, v = d.qvel[self.bv + 3 : self.bv + 6], d.qvel[self.bv : self.bv + 3]
         R = d.xmat[self.batb].reshape(3, 3)
         vel = v + np.cross(R @ w, s - d.xpos[self.batb])
-        return np.concatenate([d.qpos[:7], d.qpos[self.q], s, vel, R[:, 1], d.subtree_com[1], hands, d.site_xpos[self.front]])
+        return np.concatenate([d.qpos[:7], d.qpos[self.q], s, vel, R[:, 1], d.subtree_com[1], hands, d.site_xpos[self.front], self.stands(d)])
+
+    def stands(self, d):
+        """How hard the front and the rear foot press on the ground, in body weights."""
+        m, out, f = self.m, np.zeros(2), np.zeros(6)
+        for c in range(d.ncon):
+            k = d.contact[c]
+            body = max(m.geom_bodyid[k.geom1], m.geom_bodyid[k.geom2])
+            if min(m.geom_bodyid[k.geom1], m.geom_bodyid[k.geom2]) == 0 and body != self.batb:
+                mujoco.mj_contactForce(m, d, c, f)
+                out[self.rear[body]] += f[0]
+        return out / self.weight
 
 
 def holding(newton, release=None, open_in=0.03):
