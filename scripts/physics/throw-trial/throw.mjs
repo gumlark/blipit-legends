@@ -206,6 +206,21 @@ export const GRIPS = {
     ball: [-0.004, 0.138, -0.047],
     tips: { index: [-0.5, 0.55, 0.68], middle: [0.3, 0.6, 0.72], thumb: [-0.15, -0.74, -0.6] },
   },
+  // A fastball whose fingers press on the inner side: it turns about a leaning axis and runs.
+  sinker: {
+    ball: [-0.006, 0.142, -0.047],
+    tips: { index: [-0.4, 0.57, 0.7], middle: [0.14, 0.64, 0.73], thumb: [-0.14, -0.75, -0.6] },
+  },
+  // And on the outer side.
+  cutter: {
+    ball: [-0.006, 0.141, -0.047],
+    tips: { index: [-0.16, 0.62, 0.72], middle: [0.36, 0.59, 0.7], thumb: [-0.04, -0.76, -0.6] },
+  },
+  // Wide apart, and lower on the ball: they hardly pull it round.
+  splitter: {
+    ball: [-0.004, 0.138, -0.047],
+    tips: { index: [-0.66, 0.44, 0.6], middle: [0.56, 0.46, 0.64], thumb: [-0.08, -0.75, -0.6] },
+  },
 };
 
 /** Two links from `from` whose second one rests on the ball with its pad at `tip`. */
