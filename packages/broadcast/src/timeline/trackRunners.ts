@@ -76,6 +76,9 @@ const SLIDES_FROM = 4;
 const WANDERS = 9;
 /** Metres from where they were as the ball was hit that still count as waiting there. */
 const WAITS = 2.5;
+/** Metres from the plate from which a runner goes on past it when the half ends, beside the catcher. */
+const NEARS_PLATE = 6;
+const PULLS_UP_AT: GroundPoint = [-1.7, 1.5];
 /** Seconds longer than flat out that somebody needs who pulls up on a bag. */
 const SLOWS_DOWN = 0.8;
 const LEG = 27.43;
@@ -503,9 +506,12 @@ export const runAsRecorded = (
           settleOnBag(draft, role, move.from as Bag, returned + 2.2);
       } else if (!roams) bluff(draft, role, { base: move.from as Bag, t: contactAt });
       else {
-        follow(draft.get(role), way, { from: contactAt + 0.2, pace: FASTEST });
         // Once the half or the game is over nobody goes back.
-        if (!event.endsHalf && !event.endsGame)
+        const isOver = event.endsHalf || event.endsGame;
+        const atPlate = isOver && distance(way.at(-1)!.at, bagSpot(3)) < NEARS_PLATE;
+        const spot = atPlate ? PULLS_UP_AT : undefined;
+        follow(draft.get(role), way, { from: contactAt + 0.2, pace: FASTEST, spot });
+        if (!isOver)
           settleOnBag(draft, role, move.from as Bag, Math.max(way.at(-1)!.t, contactAt + 2));
       }
     }

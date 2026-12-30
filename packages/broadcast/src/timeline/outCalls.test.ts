@@ -17,7 +17,7 @@ import type { PlayScript } from "./playScript";
 import { TICKS } from "./recordedBall";
 
 /** Include snapshot fixtures as well as recorded sessions to cover infrequent ground-ball outs. */
-const GAMES = { recorded: 45, earlier: 30 };
+const GAMES = { recorded: 80, earlier: 30 };
 const GROUNDERS = /grounder/;
 
 interface Play {

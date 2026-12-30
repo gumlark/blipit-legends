@@ -48,6 +48,11 @@ it("runners touch the base that is drawn, where the engine says that they do", a
         const part = track?.segments.find(({ motion }) => isSlide(motion));
         if (!track || !part || !isSlide(part.motion) || contact === undefined || bag === 4)
           continue;
+        // Whoever goes on from there after an overthrow isn't drawn sliding at this one.
+        const goesOn = event.recorded!.steps.some(
+          (step) => step.type === "touched" && step.runner === slide.runner && step.bag > bag,
+        );
+        if (goesOn) continue;
         slides += 1;
         // The movement's own touch is when he goes past the near side, now and then before he gets it.
         const t = part.t0 - part.offset + getMotionInfo(part.motion).markers.touch!;
