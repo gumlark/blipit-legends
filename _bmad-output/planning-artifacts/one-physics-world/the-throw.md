@@ -43,11 +43,22 @@ The same throw takes how the feet stand and how fast the body already moves. A f
 
 `packages/engine/src/physics/hand.ts`, plain numbers without Rapier. Origin in the middle of the palm, fingers along +y, the thumb along +x, the palm looks toward -z, metres, right hand; the left one is its mirror. Joints have the names and order of the drawn hand: `thumb_1` to `thumb_3`, then index, middle, ring and pinky. A grip is a set of joint angles and one firmness, in newtons at the fingertip. Pitches, throws, the bat and the inside of a glove (0 open, 1 shut around a baseball) are grips of this one hand.
 
+## Two layers
+
+Decided with the owner: TypeScript, not Rust, and the body kept apart from baseball. Rust comes up again only if measurements show that the hand's own code is slow on phones.
+
+| Layer        | Knows                                                                      | Doesn't know                             |
+| ------------ | -------------------------------------------------------------------------- | ---------------------------------------- |
+| **Body**     | Bones, joints, muscles, forces, fingers and what they hold                 | Pitches, bases, ratings, rules           |
+| **Baseball** | Grips by name, forms, ratings turned into strength and skill, where to aim | How a joint or a finger works out a push |
+
+Baseball hands the body plain numbers (a build, strengths, an aim, a grip as finger places and firmness) and gets plain numbers back (motion, torques, the ball's place, speed and spin). The body never imports baseball code.
+
 ## Five questions
 
-1. **Without added luck, where do misses come from?** From the pitcher. His control and tiredness already decide, with the game's seed, how far a pitch goes astray. That stays, but it moves from the ball to the body: he aims a little off, or starts his arm a little early. Same seed, same pitch, watched or skipped.
-2. **What does a pitch cost in a skipped game?** The trial says. If one takes more than about 2 ms, it is worked out fully once for each pitcher, pitch and stage of tiredness, together with how a small change of aim and timing changes the ball. Every pitch then comes from that. The owner sees the numbers before that is chosen.
-3. **What about pitchers in begun leagues?** Their ratings stay, and so does who throws hard and who throws a good curveball: strength is fitted to the velocity they have. Their form may look different, as the owner wants. Finished games keep what was recorded.
+1. **Without added luck, where do misses come from?** From the pitcher. His control and tiredness already decide, with the game's seed, how far a pitch goes astray. That stays, but it moves from the ball to the body: he aims a little off, or starts his arm a little early. Same seed, same pitch, watched or skipped. How big those errors are gets measured, not guessed: the trial moves aim and timing a little and sees where the ball goes, and the errors are then set so that misses at the plate, and with them walks, stay as they are today.
+2. **What does a pitch cost in a skipped game?** The trial says. If one takes more than about 2 ms, it is worked out fully once for each pitcher, pitch and stage of tiredness, together with how a small change of aim and timing changes the ball. Every pitch then comes from that, **in watched games too**, because a skipped and a watched game must end the same. The body on screen is driven to that very ball. The owner sees the numbers before that is chosen.
+3. **What about pitchers in begun leagues?** Their ratings stay, and so does who throws hard and who throws a good curveball: strength is fitted to the velocity they have. A small pitcher who throws hard first gets better timing, then more strength, up to the strongest real pitchers measured (elbow 73 ± 20 N m, so about 113). If some still fall short, they are listed and shown to the owner. Neither their velocity nor the limit is changed quietly. Their form may look different, as the owner wants. Finished games keep what was recorded.
 4. **How do ratings, tiredness and the pitches he can throw go in?** Velocity is strength, control is how well he repeats his aim, movement is how firmly and how far from the middle his fingers press, tiredness takes strength and repeatability away. The pitches he can throw (18.24, 18.34) are the grips he has learned.
 5. **What if pitches don't come out like real ones?** The engine's version decides which way a game is thrown, so today's pitches stay beside the new ones until the check below passes. If only part of it passes, the part that does goes in and the rest is said openly.
 
@@ -61,6 +72,8 @@ One pitcher, one fastball and one curveball, by forces alone.
 | Curveball    | 75 to 82 mph, 2,300 to 2,800 rpm, spinning the other way                                                           |
 | Peak torques | Around the 67 and 64 N m above                                                                                     |
 | Spin         | Nothing until shortly before the release, then builds up in the fingers                                            |
+| Release      | Height, side and stretch toward home within a few centimeters of the recorded pitch                                |
+| Break        | The flight the game already uses, fed with this speed and spin, against the measured averages                      |
 | Cost         | Milliseconds for one pitch on the server, and steps a second                                                       |
 
 The result, good or bad, goes into this page, with the joint forces over time. The clip with bones and muscles is made from those.
