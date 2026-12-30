@@ -134,6 +134,8 @@ Under a pop fly the catcher throws off his mask (`throwOffMask` in `timeline/mas
 
 Now and then a runner loses his helmet at full speed (`loseHelmet` in `timeline/helmetOff.ts`), mostly on triples and doubles. A few players wear a loose one, for good. It is seeded by the player and the play, only happens to somebody who stays on a bag, and he goes back for it before the next pitch.
 
+Caps come off too (`loseCap` in `timeline/capOff.ts`): a fielder's at full speed on a long run or in a dive, and that of the few pitchers who throw so hard. About one a game. `timeline/looseGear.ts` says where a mask, helmet or cap lands and has its owner fetch it.
+
 A pitch that hits the batter stops on the clothes he wears and stays on them for `STAYS_ON` (`timeline/atBatEnd.ts`): a real one is gone between two pictures. `timeline/plunk.ts` finds the spot.
 
 Every pitcher has his own way of throwing, for good (`formOf` in `timeline/pitchingForm.ts`): how high his arm slot is, how high the knee comes up, whether he turns his back, kicks a straight leg or takes his hands over his head, where his hands wait (belt, chest or chin), and how far the throw carries him. The slot is the engine's `armSlot`, so the arm is where the ball leaves from. The rest is seeded by the player's ID. Never take any of it from the pitch: that would tell the viewer what is coming. One in four pitches from the stretch with nobody on, too.

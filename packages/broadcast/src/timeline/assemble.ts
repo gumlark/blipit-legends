@@ -29,7 +29,7 @@ import {
 } from "./dugoutWay";
 import { workBefore } from "./groundsCrew";
 import { keepApart, spotAt } from "./keepApart";
-import { fetchGear } from "./maskOff";
+import { fetchGear } from "./looseGear";
 import { offsetBy, routeLength, travel } from "./route";
 import type { ScriptDraft } from "./scriptDraft";
 import type { Stage, StagePlayer } from "./stage";
@@ -939,7 +939,8 @@ export const assemble = (
     const { role } = member;
     const lies = !edits && !BREAKS.has(kind) && origins.get(role)?.gear;
     if (!lies) return 0;
-    const busy = role === "C" && stage?.holder === "C" ? Math.max(0, thrownBackBy(draft)) : 0;
+    const busy =
+      role === stage?.holder ? Math.max(0, thrownBackBy(draft, role)) : role === "P" ? armed : 0;
     return fetchGear(draft.get(role), lies, { post: member, from: busy });
   });
   const fetched = Math.max(...covered);
@@ -972,9 +973,9 @@ export const assemble = (
 };
 
 /** When the catcher is done throwing the ball back, if he had it. */
-const thrownBackBy = (draft: ScriptDraft): number => {
+const thrownBackBy = (draft: ScriptDraft, role: ActorRole): number => {
   const throws = draft
-    .get("C")
+    .get(role)
     .track.segments.findLast(({ motion }) => /_(?:throw|toss)/.test(motion));
   return throws?.t1 ?? 0;
 };

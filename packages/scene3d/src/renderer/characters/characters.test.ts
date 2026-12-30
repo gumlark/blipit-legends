@@ -117,6 +117,7 @@ it.each([
   { head: "mask" as const },
   { head: "helmet" as const, earFlap: "l" as const },
   { head: "helmet" as const, earFlap: "r" as const },
+  { head: "cap" as const },
 ])("lays a loose $head ($earFlap) flat on the ground", (worn) => {
   const mesh = library.looseGear!(player.look!, worn)!;
   expect(mesh.geometry.hasAttribute("skinWeight")).toBe(false);

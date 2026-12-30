@@ -7,7 +7,7 @@ import type { PlayScript } from "../../timeline/playScript";
 
 type GearMesh = ReturnType<NonNullable<CharacterLibrary["looseGear"]>>;
 
-/** Masks and helmets that are off: in somebody's hand, in the air, and where they came to rest. */
+/** Masks, helmets and caps that are off: in somebody's hand, in the air, and where they came to rest. */
 export class LooseGear {
   /** One of each kind for each team, made when it is first needed. */
   private readonly meshes = new Map<string, GearMesh>();
@@ -19,7 +19,7 @@ export class LooseGear {
   ) {}
 
   private of({ team, equipment: { head, earFlap } }: ActorTrack): GearMesh {
-    if (team === null || head === "cap") return null;
+    if (team === null) return null;
     const key = [team, head, earFlap].join(":");
     const known = this.meshes.get(key);
     if (known !== undefined) return known;
@@ -42,6 +42,7 @@ export class LooseGear {
       mesh.position.fromArray(loose.at);
       mesh.quaternion.fromArray(loose.turn);
       mesh.scale.setScalar(loose.scale);
+      if (mesh.morphTargetInfluences?.length) mesh.morphTargetInfluences[0] = loose.give;
     }
   }
 

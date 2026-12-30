@@ -109,6 +109,7 @@ export const CLIPS: Record<Exclude<MotionName, LocomotionName>, ClipBuilder> = {
   mask_off: headgear.maskOff,
   mask_on: headgear.maskOn,
   helmet_on: headgear.helmetOn,
+  cap_on: headgear.capOn,
   mask_lift: headgear.maskLift,
   high_five: celebrating.highFive,
   clap: celebrating.clap,

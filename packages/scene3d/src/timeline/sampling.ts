@@ -881,6 +881,7 @@ const HELD: Partial<Record<NonNullable<ReachConstraint["like"]>, Vec3>> = {
   mask_off: [0, 1.61, 0.215],
   mask_on: [0, 1.61, 0.215],
   helmet_on: [0, 1.785, 0.23],
+  cap_on: [0, 1.765, 0.225],
 };
 /** Seconds after which a hand that has taken the mask goes its own way with it. */
 const PULLS = 0.1;

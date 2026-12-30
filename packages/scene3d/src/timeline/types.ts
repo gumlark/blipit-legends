@@ -79,7 +79,7 @@ export interface ReachConstraint {
   /** Radians the forearm turns meanwhile, for a glove that opens to the ball. */
   opens?: number;
   /** A greeting whose arm movement goes with it, for somebody who is walking meanwhile. */
-  like?: "high_five" | "handshake" | "mask_off" | "mask_on" | "helmet_on";
+  like?: "high_five" | "handshake" | "mask_off" | "mask_on" | "helmet_on" | "cap_on";
 }
 
 /** What becomes of a mask or a hat that somebody takes off. Nothing in it means that it stays on. */
@@ -115,7 +115,7 @@ export interface ActorTrack {
   spills?: { t: number; at: Vec3 }[][];
   /** When a ball is in the throwing hand, whose fingers close on it. */
   ballInHand?: readonly (readonly [from: number, to: number, grip?: PitchGrip])[];
-  /** For somebody whose mask or helmet comes off, or is still off. */
+  /** For somebody whose mask, helmet or cap comes off, or is still off. */
   headgear?: Headgear;
   equipment: {
     glove: "none" | "field" | "mitt";

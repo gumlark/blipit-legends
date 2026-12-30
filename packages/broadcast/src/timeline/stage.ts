@@ -27,7 +27,7 @@ import { resolveBatterPlayerId } from "@feat/gameplay/context/resolveBatterPlaye
 
 import type { ActorOptions } from "./actorDraft";
 import { battingSide, defenseOf, helmetOf, pitchingHand, throwingHand } from "./cast";
-import { gearLeft } from "./maskOff";
+import { gearLeft } from "./looseGear";
 import type { PlayScript } from "./playScript";
 
 /** Who was where when the previous script ended, so the next one starts from there. */
@@ -48,7 +48,7 @@ export interface StagePlayer {
   hasBall?: boolean;
   /** A catcher who is still down behind the plate. */
   crouched?: boolean;
-  /** Where his mask or helmet lies, if it is off. */
+  /** Where his mask, helmet or cap lies, if it is off. */
   gear?: GroundPoint;
 }
 

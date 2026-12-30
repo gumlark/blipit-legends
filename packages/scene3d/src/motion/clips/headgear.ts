@@ -49,8 +49,9 @@ const setsOn = (there: typeof CHIN) =>
 
 /** One hand brings the mask up in front of the face and sets it there (`touch`). */
 export const maskOn: ClipBuilder = () => setsOn(CHIN);
-/** … or a batting helmet by its bill onto the head. */
+/** … or a batting helmet or a cap by its bill onto the head. */
 export const helmetOn: ClipBuilder = () => setsOn(BILL);
+export const capOn = helmetOn;
 
 /** Stoops for the mask in the dirt, which lies ahead of the free hand (`touch`), and straightens up. */
 export const maskLift: ClipBuilder = () => {
