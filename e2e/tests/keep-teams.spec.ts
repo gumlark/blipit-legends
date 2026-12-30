@@ -1,6 +1,7 @@
-import { expect, test } from "@playwright/test";
+import { expect } from "@playwright/test";
 
 import { createAutogenSeason } from "../utils/helpers";
+import { formTest as test } from "../utils/helpers.pages";
 
 /** Teams are there when they should be, and stay when something still needs them. */
 test.describe("Keeping teams", () => {

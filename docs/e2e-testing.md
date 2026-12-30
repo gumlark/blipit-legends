@@ -56,6 +56,10 @@ A check waits up to 20 seconds (`expect.timeout` in `playwright.config.ts`), bec
 
 `e2e/utils/helpers.ts` is a barrel. Implementations are split by concern into `helpers.core.ts`, `helpers.flows.ts`, `helpers.saves.ts`, `helpers.teams.ts`, `helpers.broadcast.ts`, `helpers.network.ts` and `helpers.voices.ts`.
 
+For ordinary navigation and page checks, import `pageTest as test` from `../utils/helpers.pages`. Each fresh browser context skips installing the offline copy, which would download Rapier just to open a menu. A game or simulation still loads real physics when it starts.
+
+Use `formTest as test` when those checks also open the team editor. It adds the browser’s Save Data preference in every tab, so the editor shows its drawings until someone asks for the 3D preview. Keep the regular Playwright setup for tests of previews, batting practice, screenshots, service workers, notifications, installation, updates and offline play.
+
 | Helper                                               | Purpose                                                                                              |
 | ---------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
 | `resetAppState(page)`                                | Navigate to `/` and wait for DB loading to finish                                                    |

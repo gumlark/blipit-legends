@@ -7,6 +7,7 @@ import {
   startGameViaPlayBall,
   waitForNewGameDialog,
 } from "../../utils/helpers";
+import { pageTest } from "../../utils/helpers.pages";
 
 /**
  * Visual regression snapshots — run across all 6 non-determinism viewport projects
@@ -20,7 +21,7 @@ test.describe("Visual", () => {
     await disableAnimations(page);
   });
 
-  test("Home screen screenshot", async ({ page }) => {
+  pageTest("Home screen screenshot", async ({ page }) => {
     await expect(page.getByTestId("home-screen")).toBeVisible({ timeout: 15_000 });
     await expect(page.getByTestId("home-browse-leagues-button")).toBeEnabled();
     await page.getByTestId("home-art").evaluate((image: HTMLImageElement) => image.decode());
@@ -34,7 +35,7 @@ test.describe("Visual", () => {
     });
   });
 
-  test("Exhibition Setup page screenshot", async ({ page }) => {
+  pageTest("Exhibition Setup page screenshot", async ({ page }) => {
     await waitForNewGameDialog(page);
     await page.getByTestId("seed-input").fill("pennant");
     await page.getByTestId("seed-input").blur();
@@ -74,7 +75,7 @@ test.describe("Visual — Help page", () => {
     await disableAnimations(page);
   });
 
-  test("help page screenshot (desktop)", { tag: "@desktop-only" }, async ({ page }) => {
+  pageTest("help page screenshot (desktop)", { tag: "@desktop-only" }, async ({ page }) => {
     await page.getByTestId("home-help-button").click();
     await expect(page).toHaveURL(/\/help\/$/);
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
@@ -88,7 +89,7 @@ test.describe("Visual — Help page", () => {
    * iphone-15 representative: confirms the help page is readable and
    * the Home link is not obscured on narrow viewports.
    */
-  test("help page screenshot (iphone-15)", { tag: "@iphone-15-only" }, async ({ page }) => {
+  pageTest("help page screenshot (iphone-15)", { tag: "@iphone-15-only" }, async ({ page }) => {
     await page.getByTestId("home-help-button").click();
     await expect(page).toHaveURL(/\/help\/$/);
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
@@ -99,7 +100,7 @@ test.describe("Visual — Help page", () => {
   });
 
   /** A topic page with the topic list beside it, a drawing and a table. */
-  test("help topic screenshot (desktop)", { tag: "@desktop-only" }, async ({ page }) => {
+  pageTest("help topic screenshot (desktop)", { tag: "@desktop-only" }, async ({ page }) => {
     await page.goto("/help/game-screen/");
     await expect(page).toHaveScreenshot("help-topic.png", {
       maxDiffPixelRatio: 0.05,
@@ -107,7 +108,7 @@ test.describe("Visual — Help page", () => {
   });
 
   /** On a phone, three-column tables turn into one block per row. */
-  test("help topic screenshot (iphone-15)", { tag: "@iphone-15-only" }, async ({ page }) => {
+  pageTest("help topic screenshot (iphone-15)", { tag: "@iphone-15-only" }, async ({ page }) => {
     await page.goto("/help/manager-mode/#pick-a-strategy");
     await expect(page.getByRole("heading", { name: "Pick a strategy" })).toBeInViewport({
       timeout: 10_000,
@@ -130,7 +131,7 @@ test.describe("Visual — Saves page", () => {
     await disableAnimations(page);
   });
 
-  test(
+  pageTest(
     "saves page empty state screenshot (desktop)",
     { tag: "@desktop-only" },
     async ({ page }) => {
@@ -149,7 +150,7 @@ test.describe("Visual — Saves page", () => {
    * iphone-15 representative: confirms the page header and back button
    * fit without overflow on narrow viewports.
    */
-  test(
+  pageTest(
     "saves page empty state screenshot (iphone-15)",
     { tag: "@iphone-15-only" },
     async ({ page }) => {
@@ -166,7 +167,7 @@ test.describe("Visual — Saves page", () => {
 
 // When there is one active league, its name and next game are in the card below the picture.
 test.describe("Visual — Returning to a league", { tag: "@desktop-only" }, () => {
-  test("home keeps a long league name and its progress in view", async ({ page }) => {
+  pageTest("home keeps a long league name and its progress in view", async ({ page }) => {
     await resetAppState(page);
     const name = "IntercontinentalCoastChampionshipLeague";
     await createMixedManagedSeason(page, { name });
@@ -201,7 +202,7 @@ test.describe("Visual — Returning to a league", { tag: "@desktop-only" }, () =
  * checked before replacing it with a stable value for the screenshot.
  */
 test.describe("Visual — New Game seed auto-generated", { tag: "@desktop-only" }, () => {
-  test("New Game page with auto-generated seed (desktop)", async ({ page }) => {
+  pageTest("New Game page with auto-generated seed (desktop)", async ({ page }) => {
     await resetAppState(page);
     await disableAnimations(page);
     await waitForNewGameDialog(page);

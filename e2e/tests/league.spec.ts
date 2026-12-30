@@ -9,9 +9,10 @@
  *   /leagues/new         → LeagueSetupWizard
  */
 
-import { expect, test } from "@playwright/test";
+import { expect } from "@playwright/test";
 
 import { createAutogenSeason, playPlayoffs, resetAppState } from "../utils/helpers";
+import { pageTest as test } from "../utils/helpers.pages";
 
 test.describe("League Mode", () => {
   test.beforeEach(async ({ page }) => {

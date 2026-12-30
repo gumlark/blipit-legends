@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect } from "@playwright/test";
 
 import {
   expectGameOnScreen,
@@ -15,6 +15,7 @@ import {
   waitForLogLines,
   waitForNewGameDialog,
 } from "../utils/helpers";
+import { formTest as test } from "../utils/helpers.pages";
 
 test.describe("Manage Teams — team list and CRUD", () => {
   test.beforeEach(async ({ page }) => {

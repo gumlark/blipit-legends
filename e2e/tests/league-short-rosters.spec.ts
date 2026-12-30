@@ -1,6 +1,7 @@
-import { expect, test } from "@playwright/test";
+import { expect } from "@playwright/test";
 
 import { createMixedManagedSeason, resetAppState, startMixedLeague } from "../utils/helpers";
+import { pageTest as test } from "../utils/helpers.pages";
 
 test.describe("Some rosters are short", { tag: "@league" }, () => {
   test.beforeEach(async ({ page }) => {

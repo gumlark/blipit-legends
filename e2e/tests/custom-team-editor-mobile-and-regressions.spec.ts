@@ -9,7 +9,7 @@
  * 5. Stage 2A regression: Load Saved Game flow / saves modal close semantics
  * 6. Editor shell: consistent back navigation in create/edit mode
  */
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 
 import {
   expectGameOnScreen,
@@ -21,6 +21,7 @@ import {
   startGameViaPlayBall,
   waitForNewGameDialog,
 } from "../utils/helpers";
+import { formTest as test } from "../utils/helpers.pages";
 
 /** The first tap on WebKit can land while the editor is still moving, and only focuses the button. */
 const backToTeamList = async (page: Page): Promise<void> => {

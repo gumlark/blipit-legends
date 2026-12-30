@@ -1,4 +1,4 @@
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 
@@ -10,6 +10,7 @@ import {
   resetAppState,
   waitForNewGameDialog,
 } from "../utils/helpers";
+import { pageTest as test } from "../utils/helpers.pages";
 
 const AXE = readFileSync(createRequire(__filename).resolve("axe-core/axe.min.js"), "utf8");
 

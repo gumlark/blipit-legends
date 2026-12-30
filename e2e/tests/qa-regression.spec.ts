@@ -108,6 +108,8 @@ test.describe("Create Team — mobile portrait Team Info layout", () => {
 // ─── 2. Home buttons remain actionable after returning from flows ─────────────
 
 test.describe("Home button interactivity — regression guard", () => {
+  test.use({ serviceWorkers: "block" });
+
   test.beforeEach(async ({ page }) => {
     await resetAppState(page);
   });
@@ -178,6 +180,8 @@ test.describe("Home button interactivity — regression guard", () => {
 // ─── 3. Load Saved from fresh Home does NOT create a phantom game ─────────────
 
 test.describe("Load Saved from fresh Home — no phantom game creation", () => {
+  test.use({ serviceWorkers: "block" });
+
   test.beforeEach(async ({ page }) => {
     await resetAppState(page);
   });
