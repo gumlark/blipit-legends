@@ -6,6 +6,7 @@ import type {
   Effort,
   FieldSkid,
   Game,
+  GloveMoment,
   Launch,
   OutMade,
   Pickoff,
@@ -130,6 +131,8 @@ export type EventBody =
       touchTick?: number;
       skid?: FieldSkid;
       deflection?: BallPath;
+      /** The ball's way through the glove until `deflection` begins. */
+      glove?: readonly GloveMoment[];
       untouched?: boolean;
     }
   /** A dive or a leap that came up empty. Never an error. */

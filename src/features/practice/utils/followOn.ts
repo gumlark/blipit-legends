@@ -323,7 +323,8 @@ export const followOn = (pitch: LivePitch, before: LeftAt | null, isEmpty = fals
     const begins = Math.max(0, release - WINDUP);
     const actors = script.actors.map((track) =>
       track.role === "batter"
-        ? batterAgain(track, { before: null, begins, left: 0, release })
+        ? // There from the start, in case somebody has the first pitch wait.
+          batterAgain(track, { before: null, begins: 0, left: 0, release })
         : track,
     );
     return { pitch: { ...pitch, script: { ...script, actors } }, begins, takes: 0, tosses: [] };

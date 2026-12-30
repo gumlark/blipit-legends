@@ -238,11 +238,13 @@ describe("a ball that jumped out of somebody's own glove", () => {
     expect(after(outOfTheGlove(0.2, 1.9))).toBeLessThan(0.45);
   });
 
-  it.each([5, 4.4])(
+  it.each([5, 4.4, 7.5])(
     "is not back in the hand sooner than a hand gets down to it, from tick %d",
     (start) => {
-      // It jumps out between two ticks, and the drop is noted at the second of them.
-      const seconds = after(outOfTheGlove(0.9, 0.2, 0, 0.4, start));
+      // It jumps out between two ticks, and the drop is noted at the second of them. A ball that
+      // stays in the leather for a while is on its own later.
+      const seconds =
+        after(outOfTheGlove(0.9, 0.2, 0, 0.4, start)) - Math.max(0, start - 5) / TICKS;
       expect(seconds).toBeGreaterThan(0.7);
       expect(seconds).toBeLessThan(0.85);
     },

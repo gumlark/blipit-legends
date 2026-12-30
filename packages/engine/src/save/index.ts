@@ -71,8 +71,12 @@ export const startRunning = (game: Game): Running => ({
 });
 
 /** Tracks are only for the picture and far bigger than the rest, so they are never saved. */
-const withoutTrack = (e: GameEvent): GameEvent =>
-  e.type === "playOver" && e.track ? { ...e, track: null } : e;
+const withoutTrack = (e: GameEvent): GameEvent => {
+  if (e.type === "playOver" && e.track) return { ...e, track: null };
+  if (e.type !== "misplayed" || !e.glove) return e;
+  const { glove: _, ...rest } = e;
+  return rest;
+};
 
 /**
  * Adds what `advance` returned. Only the half inning in progress stays in `current`. Adding the
@@ -282,7 +286,7 @@ const isWholePhase = (phase: Phase): boolean => {
         (ball.mode !== "batted" ||
           ball.tip === undefined ||
           (validFlyTouch(ball.tip, ball.path.startTick) &&
-            ball.path.startTick <= tick &&
+            ball.tip.touchTick <= tick &&
             tick < ball.path.startTick + ball.path.lands)) &&
         fielders.length === 9 &&
         fielders.every(

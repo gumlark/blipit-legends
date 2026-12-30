@@ -1,3 +1,5 @@
+import { distance } from "@blipit/scene3d/field/geometry";
+import { sampleRoot } from "@blipit/scene3d/timeline/sampling";
 import type { PlayEvent } from "@feat/gameplay/context/index";
 import { loadGameEngine } from "@feat/gameplay/engineAdapter";
 import { currentMovement } from "@feat/gameplay/engineAdapter/physics";
@@ -30,7 +32,10 @@ const catches = async (seed: number) => {
       const { motion } = segmentAt(track, held.t0);
       const off = Math.hypot(...outOfReach(track, held.t0));
       const late = held.t0 - comes.t1;
-      return [{ seq: event.seq, by: held.by, motion, high: comes.to[1] > 1.8, off, late }];
+      // How far the feet still go right before it, once he stands under a high one.
+      const [now, before] = [held.t0, held.t0 - 0.45].map((t) => sampleRoot({ ...track }, t).at);
+      const steps = motion === "field_catch_high" ? distance(now, before) : 0;
+      return [{ steps, seq: event.seq, by: held.by, motion, high: comes.to[1] > 1.8, off, late }];
     });
   });
 };
@@ -41,7 +46,7 @@ const catches = async (seed: number) => {
  */
 it.each([
   { seed: 113, jumps: 0 },
-  { seed: 52, jumps: 1 },
+  { seed: 31, jumps: 1 },
 ])(
   "every ball is in the glove when it is caught, game $seed",
   async ({ seed, jumps }) => {
@@ -49,6 +54,8 @@ it.each([
     expect(caught.length).toBeGreaterThan(70);
     expect(caught.filter(({ high }) => high).length).toBeGreaterThan(10);
     expect(caught.filter(({ motion }) => motion === "field_leap").length).toBe(jumps);
+    // A ball that comes down gets to a short arm by itself. One in five had him step for it.
+    expect(caught.filter(({ steps }) => steps > 0.05).length).toBeLessThan(2);
     // Written this way round, a place that isn't a number counts as a miss.
     expect(caught.filter(({ off, late }) => !(off <= CLOSE && late === 0))).toEqual([]);
   },

@@ -18,8 +18,9 @@ import {
   type Zone,
   zoneMap,
 } from "./faceZones";
+import { type Sideburn, sideburnOf, takesAfterHead } from "./sideburn";
 import { colorAt, fillGaps } from "./skinFill";
-import { strandAt, STRANDS, strandsOf } from "./strands";
+import { lotsOf, softStrandAt, strandAt, strandsOf } from "./strands";
 
 /** A square picture, four bytes to a pixel, from the upper left corner. */
 export interface Pixels {
@@ -95,11 +96,7 @@ const browHairAt = (tile: Float32Array, away: number, up: number): number => {
   const lean = 1.1 - 1.2 * smooth(0.02, 0.09, away);
   const [across, along] = [Math.sin(lean), Math.cos(lean)];
   const [u, v] = [3 * (up * along - away * across), 3 * (away * along + up * across)];
-  // Between two pixels, or the brow of somebody close by is made of squares.
-  let hair = 0;
-  for (let k = 0; k < 4; k++)
-    hair += strandAt(tile, u + ((k & 1) - 0.5) / STRANDS, v + ((k >> 1) - 0.5) / STRANDS) / 4;
-  return hair;
+  return softStrandAt(tile, u, v);
 };
 
 /** The skin under all hair, small and soft. */
@@ -237,6 +234,7 @@ export const paintFace = (photo: Pixels, job: PaintJob): Pixels => {
   const grows = beard && BEARDS[beard];
   const straight = strandsOf("straight");
   const curls = strandsOf("curly");
+  const lots = lotsOf("straight");
   const scalp = hair === "curly" || hair === "dreadlocks" ? curls : straight;
   /** How dense the hair on the scalp looks from outside. */
   const cover = hair === "shaved" ? 0.1 : hair === "buzz" ? 0.72 : 1;
@@ -316,6 +314,7 @@ export const paintFace = (photo: Pixels, job: PaintJob): Pixels => {
   const source: Color = [0, 0, 0];
   const behind: Color = [0, 0, 0];
   const forehead: Color = [0, 0, 0];
+  const blend: Color = [0, 0, 0];
   colorAt(under, COARSE, 0.5 + 0.06, 1 - 0.82, forehead);
 
   const on = (active: unknown, zone: Zone) => (active ? zoneMap(zone, size) : null);
@@ -330,6 +329,8 @@ export const paintFace = (photo: Pixels, job: PaintJob): Pixels => {
   const usualBrow = shaping ? browStrength(photo, under, shaping) : 1;
   /** Up to where the photograph of the back of the neck shows a collar or nothing, by column. */
   const collars = napes && collarsIn(photo, under);
+  /** Looked up once everything above the beard is painted. */
+  let sideburn: Sideburn | null = null;
 
   for (let y = 0; y < Math.ceil(size * (1 - NECK + 0.1)); y++) {
     const v = 1 - (y + 0.5) / size;
@@ -391,7 +392,11 @@ export const paintFace = (photo: Pixels, job: PaintJob): Pixels => {
         else if (beard)
           mix(skin, jaw * 0.7 * smooth(0.03, 0.2, 1 - luma(...pixel) / luma(...skin)));
         // Cheeks are as pale as a pale beard, so only what stands out from them is one.
-        else dye(beardColor, jaw, usualBeard, 1, 0);
+        else {
+          const head = takesAfterHead(Math.abs(u - 0.5), v, softStrandAt(lots, u * 5, v * 4));
+          if (head > 0 && hairColor) dye(hairColor, jaw * head, usualBeard, 1, 0);
+          dye(beardColor, jaw * (1 - head), usualBeard, 1, 0);
+        }
       }
       if (growth > 0) {
         // A few days' growth is a shadow with short dots in it; more of it is hairs.
@@ -399,8 +404,23 @@ export const paintFace = (photo: Pixels, job: PaintJob): Pixels => {
         const strand = short ? strandAt(curls, u * 13, v * 13) : strandAt(straight, u * 7, v * 6);
         const share = short
           ? 0.55 * growth + 0.6 * growth * strand
-          : Math.max(0.8 * growth ** 3, smooth(0.65 - growth, 1.3 - growth, 0.1 + 0.9 * strand));
-        mix(beardColor, share * Math.min(1, growth * 3) * 0.93, 0.6 + 0.55 * strand);
+          : Math.max(growth ** 3, smooth(0.65 - growth, 1.3 - growth, 0.1 + 0.9 * strand));
+        // No skin shines through between grown hairs.
+        const most = short ? 0.93 : 0.985;
+        const light = 0.6 + (short ? 0.55 : 0.3) * strand;
+        const whole = share * Math.min(1, growth * 3) * most;
+        const own = softStrandAt(lots, u * 5 + 0.37, v * 4 + 0.61);
+        const head = takesAfterHead(Math.abs(u - 0.5), v, own);
+        if (head > 0) {
+          sideburn ??= sideburnOf({ size, data: out }, photo, hair);
+          // The head's color was seen from outside, with its shadows, so it needs few more.
+          for (let k = 0; k < 3; k++)
+            blend[k] =
+              beardColor[k] * light * (1 - head) + sideburn.color[k] * (light + 0.2) * head;
+          // Stubble is thin, but a sideburn isn't. A shaved one leaves the skin as it is.
+          const most = Math.max(whole, short ? 0.8 * head * Math.min(1, growth * 2.5) : 0);
+          mix(blend, most * (1 - head * sideburn.bare));
+        } else mix(beardColor, whole, light);
       }
       if (brow > 0) {
         // Every hair moves away from the middle of the brow, or toward it, and its skin stays.

@@ -546,7 +546,12 @@ const opened = (
  * ball comes from, as far as an arm goes. Work it out once, for the moment of the catch: which way
  * round is shorter can change from one picture to the next.
  */
-export const openingTo = (pose: BodyPose, toward: Vec3, throws: "L" | "R" = "R"): Opening => {
+export const openingTo = (
+  pose: BodyPose,
+  toward: Vec3,
+  throws: "L" | "R" = "R",
+  square = SQUARE,
+): Opening => {
   const side: Side = throws === "R" ? "l" : "r";
   const from = normalize(toward);
   // Only the arm turns, so the trunk is the same for every way to turn it.
@@ -564,7 +569,7 @@ export const openingTo = (pose: BodyPose, toward: Vec3, throws: "L" | "R" = "R")
     if (turning >= most) return turning;
     const next = opened(pose, side, by, torso);
     const off = Math.acos(clamp(dot(handOf(next, side).palm, from), -1, 1));
-    const aside = Math.max(0, off - SQUARE);
+    const aside = Math.max(0, off - square);
     if (aside + turning >= most) return aside + turning;
     const after = wristOf(next, side, torso);
     // Past half a circle a turn looks like one the other way: go by the one that is nearer to

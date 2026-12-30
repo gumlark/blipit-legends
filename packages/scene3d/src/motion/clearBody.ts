@@ -22,8 +22,10 @@ import {
   axisAngle,
   cross,
   DEG,
+  dot,
   length,
   lerp,
+  mix,
   normalize,
   rotate,
   scale,
@@ -210,7 +212,22 @@ export const UNMOVED: ArmShift = new Float64Array(12);
 
 const aboutUp = (yaw: number): Quat => axisAngle([0, 1, 0], yaw);
 
-export const armShift = (pose: BodyPose, wearer: Clothed): ArmShift => {
+/** Metres two joined hands may go beyond the middle of where each has to go. */
+const BEYOND = 0.05;
+/** Goes on from `way` until it is as far as each arm has to go, in that arm's direction. */
+const farEnough = (way: Vec3, arms: readonly Vec3[]): Vec3 => {
+  let out = way;
+  for (let round = 0; round < 4; round += 1)
+    for (const go of arms) {
+      const far = length(go);
+      if (far > 1e-9) out = addScaled(out, go, max(0, far - dot(out, go) / far) / far);
+    }
+  const more = sub(out, way);
+  const far = length(more);
+  return far > BEYOND ? addScaled(way, more, BEYOND / far) : out;
+};
+
+const shiftOnce = (pose: BodyPose, wearer: Clothed): ArmShift => {
   const torso = solveTorso(pose, REST_SKELETON);
   const body = placeBody(pose, torso, wearer.build, wearer.glove === "mitt");
   const left = freeArm(pose, "l", wearOn(wearer, "l"), torso, body);
@@ -219,9 +236,12 @@ export const armShift = (pose: BodyPose, wearer: Clothed): ArmShift => {
   const goL = left ? sub(left.wrist, pose.handL) : ORIGIN;
   const goR = right ? sub(right.wrist, pose.handR) : ORIGIN;
   const [farL, farR] = [length(goL), length(goR)];
-  const pair = 1 - smooth(ramp(length(sub(pose.handL, pose.handR)), TOGETHER, APART));
-  const both =
+  const inGlove = pose.inGlove ?? 0;
+  // A hand in the glove stays where it is in there, however far the wrists are from each other.
+  const pair = max(inGlove, 1 - smooth(ramp(length(sub(pose.handL, pose.handR)), TOGETHER, APART)));
+  const middle =
     farL + farR > 1e-9 ? scale(add(scale(goL, farL), scale(goR, farR)), 1 / (farL + farR)) : ORIGIN;
+  const both = inGlove > 0 ? mix(middle, farEnough(middle, [goL, goR]), inGlove) : middle;
   const hand = (go: Vec3): Vec3 => {
     const own = addScaled(scale(go, 1 - pair), both, pair);
     const far = length(own);
@@ -238,6 +258,18 @@ export const armShift = (pose: BodyPose, wearer: Clothed): ArmShift => {
   return shift;
 };
 
+const shiftBetween = (from: BodyPose, to: BodyPose): ArmShift => {
+  const toHips = aboutUp(-from.pelvisRot[0]);
+  const shift = new Float64Array(12);
+  [
+    sub(to.handL, from.handL),
+    sub(to.handR, from.handR),
+    sub(to.elbowL, normalize(from.elbowL)),
+    sub(to.elbowR, normalize(from.elbowR)),
+  ].forEach((way, i) => shift.set(rotate(toHips, way), 3 * i));
+  return shift;
+};
+
 export const shiftArms = (pose: BodyPose, by: ArmShift): BodyPose => {
   if (by === UNMOVED) return pose;
   const fromHips = aboutUp(pose.pelvisRot[0]);
@@ -249,4 +281,22 @@ export const shiftArms = (pose: BodyPose, by: ArmShift): BodyPose => {
     elbowL: add(normalize(pose.elbowL), at(6)),
     elbowR: add(normalize(pose.elbowR), at(9)),
   };
+};
+
+/** Times that arms which move as a pair are looked at again. */
+const AGAIN = 3;
+/**
+ * The way out of the body for both arms. One arm that takes the other along, because its hand is in
+ * the glove, may take it into the body: so where they got to is looked at again.
+ */
+export const armShift = (pose: BodyPose, wearer: Clothed): ArmShift => {
+  const first = shiftOnce(pose, wearer);
+  if (first === UNMOVED || !pose.inGlove) return first;
+  let moved = shiftArms(pose, first);
+  for (let round = 0; round < AGAIN; round++) {
+    const more = shiftOnce(moved, wearer);
+    if (more === UNMOVED) break;
+    moved = shiftArms(moved, more);
+  }
+  return shiftBetween(pose, moved);
 };

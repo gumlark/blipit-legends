@@ -49,6 +49,13 @@ it("shows the sliding fielder losing the ball on landing before recording a clea
   expect(sampleActor(truncated, looking).pose.headRot).toEqual(after);
   expect(look(landing + 0.08)).toEqual(sampleActor(plain, landing + 0.08).pose.headRot);
   expect(look(looking)).toEqual(after);
+  // A neck goes no further than this. Heads were thrown back, up to the sky.
+  for (let t = landing; t < landing + 1.5; t += 0.02) {
+    const free = sampleActor(plain, t).pose.headRot;
+    [0.95, 0.65].forEach((most, i) =>
+      expect(Math.abs(look(t)[i])).toBeLessThanOrEqual(Math.max(most, Math.abs(free[i])) + 1e-9),
+    );
+  }
   const bounce = landing + lost.deflection.lands / TICKS;
   const recover = contact + pickup.tick / TICKS;
   // During the pivot to collect the loose ball, the root changes from the
