@@ -30,8 +30,9 @@ interface Seen {
   glove: readonly GloveMoment[];
 }
 
+/** Not from fouls: the picture has those come down without the glove. */
 const dropsIn = (event: PlayEvent): Seen[] =>
-  event.kind === "pitch"
+  event.kind === "pitch" && event.outcome !== "foul"
     ? (event.recorded?.steps ?? []).flatMap((step) =>
         step.type === "misplayed" && step.glove ? [{ event, by: step.by, glove: step.glove }] : [],
       )
