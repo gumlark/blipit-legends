@@ -26,7 +26,10 @@ const BRUSH = 0.005;
 /** Degrees a ball may be turned by the bat and still go into the catcher's glove. */
 const TIPS = 12;
 const DRIVE = { balanced: 0, patient: 0, power: 1.3, contact: -0.5, aggressive: 0.2 };
-const MPH = 0.44704;
+/** An average hitter's bat, m/s at the sweet spot. Chosen for how hard balls leave it. */
+const USUAL_SPEED = 69.2 * 0.44704;
+/** Metres below its middle that a hitter aims at the ball. */
+const UNDER = 0.008;
 type Cut = Extract<SwingAnswer, { swing: true }>;
 
 /** A rigid swing in the hitting zone. This function only knows the hitter's own read. */
@@ -38,9 +41,9 @@ export const planBat = (
 ) => {
   const across = side === "R" ? 1 : -1;
   const aim = plate(swing.aim, height);
-  // A hitter reaches about a ball and a half outside the zone, and aims just under the centre.
+  // A hitter reaches about a ball and a half outside the zone, and aims just under the center.
   aim.x = clamp(aim.x, -0.37, 0.37);
-  aim.y = Math.max(0.22, aim.y - 0.015);
+  aim.y = Math.max(0.22, aim.y - UNDER);
   const shorter = protect ? 3.3 : strikes === 2 ? 0.45 : 0;
   // A shorter swing gives more control of the barrel. Each physical input gets its own
   // pitch-keyed draw. Replaying the same pitch uses exactly the same swing.
@@ -48,7 +51,7 @@ export const planBat = (
   const spread = precision * (1 - batter.contact * 0.009);
   const vary = (key: string) => spread * clamp(dice.normal(key), -3, 3);
   const speed = clamp(
-    72 * MPH + batter.power * 0.18 + DRIVE[strategy] - shorter + 1.6 * vary("batSpeed"),
+    USUAL_SPEED + batter.power * 0.18 + DRIVE[strategy] - shorter + 1.6 * vary("batSpeed"),
     22,
     39,
   );

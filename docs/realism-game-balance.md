@@ -1,5 +1,31 @@
 # MLB game balance
 
+## Engine 28, with the majors' mix of batted balls
+
+Every setting before this one had too many grounders and pop-ups and too few line drives. Hitters now put a small misread right and stay fooled by a big one. That gives more balls that are met well, and as many misses. In return the bat is slower and aims less far below the ball.
+
+Engine 26 is fixtures 100 to 219 of `majorsSchedule`. Engine 28 was chosen on fixtures 100 to 339. Fixtures 520 to 759 weren't used to choose anything.
+
+| Per team game or rate    |   MLB | Engine 26 | Engine 28, 100 to 339 | Engine 28, 520 to 759 |
+| ------------------------ | ----: | --------: | --------------------: | --------------------: |
+| Runs                     |  4.48 |      4.36 |                  4.36 |                  4.65 |
+| Hits                     |  8.20 |      8.05 |                  8.44 |                  8.65 |
+| Batting average          |  .244 |      .235 |                  .245 |                  .251 |
+| Slugging                 |  .401 |      .402 |                  .403 |                  .421 |
+| Average on balls in play |  .290 |      .269 |                  .292 |                  .295 |
+| Strikeout rate           | 22.1% |     21.4% |                 21.9% |                 21.5% |
+| Walk rate                |  8.9% |      8.9% |                  8.8% |                  8.7% |
+| Doubles                  |  1.54 |      1.52 |                  1.93 |                  1.94 |
+| Home runs                |  1.15 |      1.34 |                  1.09 |                  1.24 |
+| Grounders, under 10°     |   44% |     51.1% |                 43.6% |                 44.1% |
+| Line drives, 10° to 25°  | 24.5% |     17.8% |                 24.6% |                 24.4% |
+| Flies, 25° to 50°        | 24.5% |     21.5% |                 25.2% |                 25.0% |
+| Pop-ups, 50° and up      |    7% |      9.5% |                  6.6% |                  6.6% |
+
+- `SeasonTally` now counts exit speed and grounders on balls in play and on caught fouls. It used to leave out every ball that left past a foul line and to count fouls that nobody caught.
+- Still off: a quarter too many doubles, and hits by grounders look high.
+- Bat speed, the aim and how a misread is corrected are model parameters. No measurement of them was found.
+
 ## Engine 24, with Rapier's ball
 
 Rapier moves the ball since engine 17, and a team scored 4.0 runs. The share of the first location error that an AI hitter keeps goes back from 58% to 56%, the value from before engine 8.

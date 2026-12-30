@@ -135,7 +135,7 @@ const thrower = (game: Game): Pitcher3D => {
 // Fraction of the original location error remaining after the batter tracks
 // the first part of the delivery. Calibrated across full games. See
 // docs/realism-game-balance.md. No second draw or adjustment after contact.
-const REMAINING_ERROR = 0.56;
+const REMAINING_ERROR = 0.54;
 
 export const deliver = (work: Work, { plan }: At<"delivery">, physics?: BatPhysics): void => {
   const { game } = work;

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { Ratings } from "../contract";
 import { diceFor } from "../random";
-import { guessArrival, throwPitch } from "./pitch";
+import { guessArrival, stillWrong, throwPitch } from "./pitch";
 import { pitchAtPlate, plate } from "./pitchFlight3d";
 import { earlyPitch, projectPitch } from "./pitchRead";
 
@@ -79,4 +79,23 @@ describe("the batter's look before committing", () => {
       expect(miss(earlier.tracked)).toBeLessThan(miss(earlier.seen));
     },
   );
+});
+
+describe("a hitter who corrects his first look", () => {
+  it("puts a small misread right and stays fooled by a big one", () => {
+    expect(stillWrong(0.2, 0.1)).toBeLessThan(0.35);
+    expect(stillWrong(0, 2.2)).toBeGreaterThan(1.9);
+    // However far off he was, there is an end to it.
+    expect(stillWrong(9, 9)).toBe(stillWrong(4, 4));
+  });
+
+  it("is as wrong as before on average", () => {
+    let sum = 0;
+    for (let i = 0; i < 4000; i++) {
+      const dice = diceFor(5, i);
+      sum += stillWrong(dice.normal("across"), dice.normal("up"));
+    }
+    expect(sum / 4000).toBeGreaterThan(0.9);
+    expect(sum / 4000).toBeLessThan(1);
+  });
 });

@@ -44,7 +44,10 @@ describe.each(["R", "L"] as const)("where a bat meets the ball, batting %s", (ha
     const angles = { top: [] as number[], middle: [] as number[], under: [] as number[] };
     for (const { event } of swings) {
       const contact = contactOf(event);
-      if (contact) angles[contact.height].push(event.recorded!.launch!.angle);
+      if (!contact) continue;
+      const { angle, spray } = event.recorded!.launch!;
+      // Seen from the front, so that a foul straight back counts as steeper than one straight up.
+      angles[contact.height].push(angle > 0 && Math.abs(spray) > 90 ? 180 - angle : angle);
     }
     for (const each of Object.values(angles)) expect(each.length).toBeGreaterThan(10);
     expect(Math.max(...angles.top)).toBeLessThan(8);
