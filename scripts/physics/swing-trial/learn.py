@@ -36,7 +36,7 @@ class Lesson:
         self.n = len(swing.names)
         self.hit = round(-S.START / S.TICK) - 1
         self.every = np.arange(9, len(swing.ticks), 10)
-        self.w = {"miss": 150, "deep": 25, "speed": 3, "attack": 20, "spray": 8, "bat": 12, "path": 0.35, "root": 3, "com": 6, "foot": 5, "stand": 5, "bob": 4, "back": 700, "limit": 25, "plan": 0.25, "jerk": 0.3, **(weights or {})}
+        self.w = {"miss": 150, "deep": 25, "speed": 3, "attack": 20, "spray": 8, "bat": 12, "path": 0.35, "root": 3, "com": 6, "foot": 5, "stand": 5, "bob": 4, "back": 700, "hips": 3, "limit": 25, "plan": 0.25, "jerk": 0.3, **(weights or {})}
         self.t = swing.ticks[self.every] + S.TICK
         self.path, self.root = swing.path(self.t), swing.root(self.t)
         free = np.ones(self.n)
@@ -108,6 +108,11 @@ class Lesson:
             out.append((0.02 * (np.maximum(pull - high, 0) + np.maximum(low - pull, 0))).ravel())
             out.append((0.25 * np.maximum(np.abs(twist) - 7, 0)).ravel())
             out.append((0.12 * np.maximum(load[:, [2, 6]] - 19, 0)).ravel())
+        # The hips of measured hitters turn about 714 degrees a second (Welch 1995); without this asked,
+        # keeping the back toe down slows them.
+        turn = some[self.t < 0.02, 3:7]
+        rate = 2 * np.arccos(np.clip(np.abs((turn[1:] * turn[:-1]).sum(1)), 0, 1)) / (10 * S.TICK)
+        out.append([w["hips"] * max(np.radians(700) - rate.max(), 0)])
         over = np.maximum(q - self.s.hi, 0) + np.maximum(self.s.lo - q, 0)
         out.append((over * w["limit"]).ravel())
         P = plan.reshape(S.BUMPS, -1)

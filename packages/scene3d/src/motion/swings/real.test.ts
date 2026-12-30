@@ -1,8 +1,9 @@
 import { afterAll, describe, expect, it } from "vitest";
 
+import type { Vec3 } from "../../field/geometry";
 import { getMotionInfo, jointsOf, sampleMotion } from "../index";
 import type { MotionParams } from "../types";
-import { dropRealSwings, loadRealSwings } from "./real";
+import { barrelOf, dropRealSwings, learnedSwing, loadRealSwings, swingMeets } from "./real";
 
 const impact = {
   pivot: [0, 0.6, 0.1],
@@ -45,6 +46,17 @@ describe.each(["R", "L"] as const)("a swing by forces, %s", (side) => {
 });
 
 describe("the feet and body of a swing by forces", () => {
+  it("draw each learned swing where it meets its own ball", async () => {
+    await loadRealSwings();
+    const { middle, ...others } = swingMeets();
+    for (const [name, meet] of Object.entries(others)) {
+      // Off the middle one way only: by height for high and low, toward or away for the others.
+      const target: Vec3 = name === "high" || name === "low" ? [middle[0], meet[1], middle[2]] : [middle[0], middle[1], meet[2]]; // prettier-ignore
+      const barrel = barrelOf(learnedSwing(0, target));
+      expect(Math.hypot(barrel[1] - target[1], barrel[2] - target[2]), name).toBeLessThan(0.04);
+    }
+  });
+
   it("take over and give back without a jump", async () => {
     await loadRealSwings();
     const params: MotionParams = { side: "R", style: 0.5, target: [0, 0.55, 0.55], impact };
@@ -79,7 +91,7 @@ describe("the feet and body of a swing by forces", () => {
             // The ball of the back foot: 3 cm up is standing on it, and a toe may drag a little.
             expect(joints[rear][1]).toBeLessThan(0.1);
             if (before)
-              for (const bone of ["ball_r", "ball_l", "calf_r", "calf_l", "head", "pelvis"] as const)
+              for (const bone of ["ball_r", "ball_l", "calf_r", "calf_l", "head", "pelvis", "upperarm_l", "upperarm_r"] as const)
                 expect(Math.hypot(...joints[bone].map((v, i) => v - before![bone][i]))).toBeLessThan(0.08); // prettier-ignore
             before = joints;
           }

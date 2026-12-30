@@ -49,9 +49,11 @@ export const loadRealSwings = async (): Promise<void> => {
   table = { from: FROM, every: EVERY, to: FROM + (rows - 1) * EVERY, poses, meets: {} };
   for (const name of Object.keys(poses)) {
     const pose = at(name, 0);
-    table.meets[name] = addScaled(gripOf(pose), pose.batDir as Vec3, BAT.sweetSpot);
+    table.meets[name] = barrelOf(pose);
   }
 };
+/** Where the barrel of each learned swing meets its own ball. */
+export const swingMeets = (): Record<string, Vec3> => (table as Swings).meets;
 export const dropRealSwings = (): void => {
   table = null;
 };
@@ -97,6 +99,10 @@ const at = (name: string, t: number): BodyPose => {
 const gripOf = ({ handL, handDirL, palmL }: BodyPose): Vec3 =>
   add(addScaled(handL, handDirL, 0.088), scale(palmL, 0.03));
 
+/** Where the sweet spot of a learned pose's bat is. */
+export const barrelOf = (pose: BodyPose): Vec3 =>
+  addScaled(gripOf(pose), pose.batDir as Vec3, BAT.sweetSpot);
+
 /** How much of each learned swing a pitch takes, by where the barrel has to get to. */
 const shares = (target: Vec3): [string, number][] => {
   const { meets } = table as Swings;
@@ -111,10 +117,13 @@ const shares = (target: Vec3): [string, number][] => {
   return [part(1, "high", "low"), part(2, "outside", "inside")];
 };
 
-const learned = (t: number, target: Vec3): BodyPose => {
+export const learnedSwing = (t: number, target: Vec3): BodyPose => {
   let pose = at("middle", t);
-  let taken = 1;
-  for (const [name, share] of shares(target)) {
+  const parts = shares(target);
+  // The middle swing has what the others leave of it, so a pitch where one of them meets its ball
+  // is drawn as that one.
+  let taken = Math.max(0, 1 - parts[0][1] - parts[1][1]);
+  for (const [name, share] of parts) {
     if (share <= 0) continue;
     taken += share;
     pose = between(pose, at(name, t), share / taken);
@@ -153,7 +162,7 @@ export const swungByForce = (
   const { from, to } = table;
   if (seconds <= from || seconds >= to) return today;
   const share = smooth(clamp(Math.min(seconds - from, to - seconds) / HANDOVER, 0, 1));
-  const pose = onTheBall(learned(seconds, target), params, seconds);
+  const pose = onTheBall(learnedSwing(seconds, target), params, seconds);
   if (share >= 1) return pose;
   // The shoulder blades, the spine and the rolled feet only the learned swing has: they hand over
   // by the same share, or a shoulder and a toe would jump at the ends.
