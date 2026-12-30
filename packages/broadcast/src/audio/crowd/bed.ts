@@ -41,8 +41,10 @@ const DRIFT = 0.14;
 
 export const createBed = (
   ctx: BaseAudioContext,
-  clips: ClipLibrary,
+  clips: Pick<ClipLibrary, "get">,
   output: AudioNode,
+  /** How slowly the hum comes in when it starts. */
+  rise = 0.6,
 ): CrowdBed => {
   let excitement = RESTING_EXCITEMENT;
   const playing = new Map<Layer, { level: GainNode; stop: () => void }>();
@@ -63,7 +65,7 @@ export const createBed = (
     wander.connect(depth).connect(drift.gain);
     const level = ctx.createGain();
     level.gain.value = 0;
-    level.gain.setTargetAtTime(layer.level(excitement), ctx.currentTime, 0.6);
+    level.gain.setTargetAtTime(layer.level(excitement), ctx.currentTime, rise);
     source.connect(drift).connect(level).connect(output);
     source.start(ctx.currentTime, LOOP_MARGIN);
     wander.start();

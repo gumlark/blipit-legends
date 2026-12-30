@@ -23,6 +23,8 @@ const LAG = { touch: 0.05, other: 0.035 } as const;
 const LINGERS = { missed: 0.5, foul: 1.6, landed: 1.8 } as const;
 /** A ball that still rolls is watched until it lies still, and up to this long after it came down. */
 const ROLLS = 4;
+/** Seconds that it is then seen lying there, so that the picture never leaves on its last move. */
+const RESTS = 0.1;
 /** Seconds after the bat got there from which another tap asks for the next pitch. */
 const ENOUGH_SEEN = 0.6;
 /** Seconds, for whoever watches, that a finger has to say up or down. The bat comes down meanwhile. */
@@ -51,7 +53,7 @@ interface Options {
   /** Who throws this pitch. */
   game: (number: number) => PracticeGame;
   saved?: SavedPlayerLooks;
-  choose: (number: number, kinds: PracticeGame["kinds"]) => PitchCall;
+  choose: (number: number, by: Pick<PracticeGame, "kinds" | "pitcher">) => PitchCall;
   /** How many times slower the next pitch comes in. */
   slower: () => number;
   /** How much the bat makes up for. */
@@ -198,7 +200,7 @@ export class BattingRound {
     if (this.leavesAt !== null) return this.time > this.leavesAt;
     if (hitAt === null) return this.time > this.live.plate + LINGERS.missed;
     if (landing) {
-      const still = Math.min(this.live.script.ball.at(-1)!.t0, landing.t + ROLLS);
+      const still = Math.min(this.live.script.ball.at(-1)!.t0, landing.t + ROLLS) + RESTS;
       return this.time > Math.max(landing.t + LINGERS.landed, still);
     }
     return this.time > Math.max(hitAt + LINGERS.foul, this.clearAt + READS);
@@ -219,7 +221,7 @@ export class BattingRound {
     this.balls = ballsLeft?.();
     this.number += 1;
     this.game = game(this.number);
-    this.throws(choose(this.number, this.game.kinds));
+    this.throws(choose(this.number, this.game));
     this.started = this.swung = null;
     this.landing = null;
     this.settled = this.isShown = false;
@@ -252,7 +254,7 @@ export class BattingRound {
    */
   chooseAgain(): boolean {
     if (this.time >= this.windsUpAt) return false;
-    const call = this.options.choose(this.number, this.game.kinds);
+    const call = this.options.choose(this.number, this.game);
     const isSame =
       call.kind === this.call.kind &&
       call.target.x === this.call.target.x &&

@@ -1,13 +1,14 @@
-import { BALL_RADIUS } from "@blipit/scene3d/field/geometry";
+import { BALL_RADIUS, type Vec3 } from "@blipit/scene3d/field/geometry";
 import { REST_SKELETON, solvePose } from "@blipit/scene3d/motion";
 import { publicFile } from "@blipit/scene3d/publicFiles";
 import { loadCharacterLibrary } from "@blipit/scene3d/renderer/characters";
 import { loadCharacterAssets } from "@blipit/scene3d/renderer/characters/assets";
+import { sampleBallHold } from "@blipit/scene3d/timeline/ballHold";
 import { sampleActor, sampleBall, toLocal } from "@blipit/scene3d/timeline/sampling";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import type { SkinnedMesh } from "three";
-import { Texture, TextureLoader, Triangle, Vector3 } from "three";
+import { Ray, Texture, TextureLoader, Triangle, Vector3 } from "three";
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
 
 import type { PlayScript } from "../timeline/playScript";
@@ -18,6 +19,13 @@ const FULL = { quality: "high", baseUrl: "/" } as const;
 /** Metres of leather that may sink into the ball, and of air that may show around it. */
 const SUNK = 0.005;
 const LOOSE = 0.02;
+/** Ways out from the middle of the ball, evenly spread. */
+const WAYS = Array.from({ length: 160 }, (_, i) => {
+  const y = 1 - (2 * i + 1) / 160;
+  return new Vector3(Math.cos(i * 2.4), 0, Math.sin(i * 2.4))
+    .multiplyScalar(Math.sqrt(1 - y * y))
+    .setY(y);
+});
 
 let game: PlayScript[] = [];
 beforeAll(() => {
@@ -38,12 +46,16 @@ it.each([
   ["pitcher", "P", "glove"],
   ["catcher", "C", "mitt"],
   ["shortstop", "SS", "glove"],
+  ["first baseman", "1B", "first"],
 ] as const)(
   "holds the ball in the pocket: %s",
   async (_, role, part) => {
     const [library, assets] = [await loadCharacterLibrary(FULL), await loadCharacterAssets(FULL)];
     const parts = assets.levels.get("near")!;
     const gaps: { gap: number; name: string }[] = [];
+    /** How well the way that the light comes in fits the gap in the leather, and whether any comes in deep down. */
+    const comesIn: number[] = [];
+    const deep: boolean[] = [];
     for (const script of game) {
       const held = script.ball.find(
         (s) => s.kind === "held" && s.by === role && s.hand === "glove",
@@ -59,7 +71,7 @@ it.each([
         jerseyName: "",
         jerseyNumber: "1",
         head: part === "mitt" ? "mask" : "cap",
-        glove: part === "mitt" ? "mitt" : "field",
+        glove: part === "glove" ? "field" : part,
         throws: track.throws,
         catcherGear: part === "mitt",
       });
@@ -84,11 +96,28 @@ it.each([
         triangle.set(corner(i), corner(i + 1), corner(i + 2));
         nearest = Math.min(nearest, triangle.closestPointToPoint(ball, point).distanceTo(ball));
       }
+      // The light on the ball is worked out from where the glove opens, so that must be true of the leather.
+      const { opens } = sampleBallHold(script, script.ball, t)!;
+      const past = sampleBall(script, t)!.map((v, i) => v + opens[i]) as unknown as Vec3;
+      const out = new Vector3(...toLocal(root, scale, past)).sub(ball).normalize();
+      const free = new Vector3();
+      for (const way of WAYS) {
+        const ray = new Ray(ball, way);
+        let isFree = true;
+        for (let i = end - count(part); i < end && isFree; i += 3)
+          isFree = !ray.intersectTriangle(corner(i), corner(i + 1), corner(i + 2), false, point);
+        if (isFree) free.add(way);
+        if (way.dot(out) < -0.5) deep.push(isFree);
+      }
+      comesIn.push(free.normalize().dot(out));
       gaps.push({ gap: nearest * scale - BALL_RADIUS, name: label(script, role, t) });
       character.dispose();
     }
     library.dispose();
-    expect(gaps.length).toBeGreaterThan(role === "SS" ? 0 : 7);
+    expect(gaps.length).toBeGreaterThan(role === "SS" || role === "1B" ? 0 : 7);
+    // Within about 40 degrees, where the whole glove goes from open to shut.
+    expect(Math.min(...comesIn)).toBeGreaterThan(0.75);
+    expect(deep.filter(Boolean).length / deep.length).toBeLessThan(0.1);
     expect(gaps.filter(({ gap }) => gap < -SUNK || gap > LOOSE)).toEqual([]);
   },
   300_000,

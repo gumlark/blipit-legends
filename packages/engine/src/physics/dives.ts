@@ -1,11 +1,13 @@
 import type { BallPath, FielderNow, FieldSkid, GroundSpot, Weather } from "../contract";
 import { clamp, hypot } from "../math";
 import type { Dice } from "../random";
-import { ballAt, freeFlight, TICKS } from "./ball";
+import { ballAt, looseFlight, TICKS } from "./ball";
 import type { BatPhysics } from "./batPhysics";
 import { insidePark } from "./field";
 import { gloveContact } from "./glove";
 import { REACH } from "./move";
+import { closingOf, gloveAt } from "./pocket";
+import { speedAt } from "./speedAt";
 import { slideFriction } from "./surface";
 
 const G = 9.81;
@@ -95,14 +97,7 @@ export function diveContact(
   dice: Dice,
 ) {
   const at = ballAt(path, touchTick);
-  const age = touchTick - path.startTick;
-  const dt = age > path.lands ? Math.min(1, age - path.lands) : 1;
-  const before = ballAt(path, touchTick - dt);
-  const incoming = {
-    x: ((at.x - before.x) * TICKS) / dt,
-    y: ((at.height - before.height) * TICKS) / dt,
-    z: ((at.z - before.z) * TICKS) / dt,
-  };
+  const incoming = speedAt(path, touchTick);
   const hand = { x: f.vx, y: 0, z: f.vz };
   const { standing, dive } = REACH;
   const reach = clamp((far - standing.reach) / (dive.reach - standing.reach), 0, 1);
@@ -111,7 +106,10 @@ export function diveContact(
   const across = offset("diveSide");
   // The palm cannot drop any farther once its heel drags along the surface.
   const high = Math.max(offset("diveHeight"), 0.045 - at.height);
-  const contact = gloveContact(physics, incoming, hand, across, high);
+  const contact = gloveContact(physics, incoming, hand, across, high, {
+    glove: gloveAt(f.spot),
+    fingers: closingOf(difficulty, dice.normal("diveCloses", f.spot, f.lunge!.until)),
+  });
   if (contact.kind !== "held") return contact;
   // Estimate how firmly the glove will have to close at impact. Model grip as
   // the relative speed the leather can absorb, lower on an off-centre catch.
@@ -164,17 +162,18 @@ export function landingDrop(
   f: FielderNow,
   path: BallPath,
   weather?: Weather,
+  physics?: BatPhysics,
 ): BallPath | undefined {
   const { shock, grip, landing } = f.pocket!;
   const at = ballAt(path, landing);
   const drag = slideFriction(weather, [at.x, at.z]) * hypot(f.vx, f.vz);
   const kick = hypot(shock, drag) - grip;
   if (kick <= 0) return;
-  return freeFlight(
+  return looseFlight(
     [at.x, at.z],
     at.height,
     { x: f.vx * 0.7, y: 0.7 + kick, z: f.vz * 0.7 },
     landing,
-    weather,
+    { weather, physics },
   );
 }

@@ -48,6 +48,9 @@ What it means for a ball:
 
 - Friction and bounce belong to the collider. Two values are combined, by default to their average. The other rules are smallest, product and largest. When two colliders ask for different rules, the first of these wins: largest, product, smallest, average. Set the rule along with the number, or the ball's value changes the wall's.
 - One friction number serves both sticking and sliding.
+- **Friction in a blow comes out too weak.** Rapier limits it by the push that stops the ball and leaves out the push of the bounce, so a hop kept too much speed. We multiply the grip by one plus the bounce of both (`gripInBlow` in `packages/physics`), for blows only.
+- **A rolling ball sank into the ground** in the published 0.21.0. [Rapier 1071](https://github.com/dimforge/rapier/pull/1071) cures it and is in our build.
+- **A thing struck low down isn't the ground.** Both turn a falling ball back up. A ball that hopped can't be higher than its new speed takes it in one step. With a wider margin, half of the touches on an 8 cm base were taken for the ground.
 - There is no rolling resistance. In our test, balls were still rolling after 20 seconds.
 - Rapier keeps shapes slightly apart or overlapping: the solver allows a small error, set by `lengthUnit` and `numSolverIterations`. Don't use "distance is zero" as a test of touch.
 - `numSolverIterations` is 4. With 1, a grounder stopped 12 m early.

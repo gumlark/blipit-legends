@@ -111,20 +111,25 @@ export function classicClip({ kind, outcome, recorded, pickoff }: Source): Clip 
       step.type !== "fielded" &&
       step.type !== "misplayed" &&
       step.type !== "threw" &&
+      step.type !== "struck" &&
       step.type !== "ballOver"
     )
       continue;
     const until =
       step.type === "fielded" || step.type === "misplayed"
         ? (step.touchTick ?? step.tick)
-        : step.tick;
+        : step.type === "struck"
+          ? (step.path?.startTick ?? step.tick)
+          : step.tick;
     if (active) segments.push({ path: active, until });
     active =
       step.type === "threw"
         ? (step.path ?? null)
-        : step.type === "misplayed"
-          ? (step.deflection ?? null)
-          : null;
+        : step.type === "struck"
+          ? (step.path ?? null)
+          : step.type === "misplayed"
+            ? (step.deflection ?? null)
+            : null;
   }
   if (active && track?.rows.length) segments.push({ path: active, until: end });
   if (end <= from) return;

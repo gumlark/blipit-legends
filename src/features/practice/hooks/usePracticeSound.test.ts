@@ -13,6 +13,7 @@ const PLATE = [0, 0.9, 0] as const;
 const lasts = vi.fn();
 const setVolume = vi.fn();
 const playSound = vi.fn(() => ({ lasts }));
+const prepareSounds = vi.fn();
 const playCrowd = vi.fn();
 const walt = {
   ...{ welcome: vi.fn(), welcomesFor: () => 3, swung: vi.fn(), setPaused: vi.fn(), setOn: vi.fn() },
@@ -23,7 +24,7 @@ let clock = 0;
 beforeEach(() => {
   vi.spyOn(performance, "now").mockImplementation(() => clock * 1000);
   vi.spyOn(stadium, "createStadiumAudio").mockReturnValue({
-    ...{ playSound, playCrowd, unlock: () => Promise.resolve(), dispose: () => {} },
+    ...{ prepareSounds, playSound, playCrowd, unlock: () => Promise.resolve(), dispose: () => {} },
     ...{ setVolume, setExcitement: () => {}, setPaused: () => {} },
   } as unknown as StadiumAudio);
   vi.spyOn(booth, "createPracticeWalt").mockReturnValue(walt);
@@ -32,6 +33,7 @@ afterEach(() => {
   vi.restoreAllMocks();
   lasts.mockClear();
   playSound.mockClear();
+  prepareSounds.mockClear();
 });
 
 const comesIn = (seconds: number) =>
@@ -46,7 +48,13 @@ it("lets the hiss end with the ball, also when a swing speeds the picture up aga
     result.current.onHeard(comesIn(seconds), { from, to, rate });
   };
   hear(10, 1.95, 2, 0.25);
-  expect(playSound).toHaveBeenCalledExactlyOnceWith("pitch_hiss", PLATE, 0.5, expect.closeTo(1.6));
+  expect(playSound).toHaveBeenCalledExactlyOnceWith(
+    "pitch_hiss",
+    PLATE,
+    0.5,
+    expect.closeTo(1.6),
+    undefined,
+  );
   hear(10.4, 2, 2.1, 0.25);
   expect(lasts).not.toHaveBeenCalled();
   hear(10.44, 2.1, 2.11, 1);
@@ -62,18 +70,33 @@ it("lets the hiss end with the ball, also when a swing speeds the picture up aga
   unmount();
 });
 
+/** How the ball met what it met: the sound follows it. */
+const TOUCH = { speed: 40, slip: 12, off: 0.1 };
+
 it("ends the swish at the crack, and lets that of a miss go on", () => {
   const { result, unmount } = renderHook(() => usePracticeSound("Mesa Foxes", false, VISIT));
   const hears = (sound: string) =>
-    ({ cues: [{ t: 2, kind: "sound", sound, at: PLATE, gain: 1 }] }) as unknown as PlayScript;
+    ({
+      cues: [{ t: 2, kind: "sound", sound, at: PLATE, gain: 1, touch: TOUCH }],
+    }) as unknown as PlayScript;
   const step = { from: 1.99, to: 2.01, rate: 1 };
   result.current.onSwing();
   expect(playSound).toHaveBeenLastCalledWith("bat_miss", PLATE, 1);
   result.current.onHeard(hears("net"), step);
   expect(lasts).not.toHaveBeenCalled();
-  result.current.onHeard(hears("bat_solid"), step);
+  const hit = hears("bat_solid");
+  result.current.onHeard(hit, step);
+  result.current.onHeard(hit, { ...step, from: 2.01, to: 2.02 });
+  // Once for every pitch and every swing, from the moment that is shown.
+  expect(prepareSounds.mock.calls.filter(([cues]) => cues === hit.cues)).toEqual([
+    [hit.cues, step.from],
+  ]);
+  // A late swing sets the clock back.
+  const late = hears("bat_solid");
+  result.current.onHeard(late, { ...step, from: 2.004, to: 1.996 });
+  expect(prepareSounds).toHaveBeenLastCalledWith(late.cues, 1.996);
   expect(lasts).toHaveBeenCalledExactlyOnceWith(0);
-  expect(playSound).toHaveBeenLastCalledWith("bat_solid", PLATE, 1, undefined);
+  expect(playSound).toHaveBeenLastCalledWith("bat_solid", PLATE, 1, undefined, TOUCH);
   unmount();
 });
 
@@ -154,4 +177,23 @@ it("has Walt welcome everybody, new or back, once and while the picture loads", 
   await act(async () => {});
   expect(walt.welcome).toHaveBeenCalledTimes(2);
   late.unmount();
+});
+
+it("lets a ball that the big net dropped be heard once, when it comes down", () => {
+  const { result, unmount } = renderHook(() => usePracticeSound("Mesa Foxes", false, VISIT));
+  const script = {
+    // The rules have it land at 2.3, and the net that is seen at 3.
+    cues: [{ t: 2.3, kind: "sound", sound: "dirt", at: PLATE, gain: 0.5, touch: TOUCH }],
+    inNet: { t: 2, falls: (since: number) => [1, Math.max(0.04, 4 - 4 * since), 18] },
+  } as unknown as PlayScript;
+  for (let n = 0; n < 40; n++)
+    result.current.onHeard(script, { from: 2 + n * 0.05, to: 2.05 + n * 0.05, rate: 1 });
+  expect(playSound).toHaveBeenCalledExactlyOnceWith(
+    "dirt",
+    [1, expect.closeTo(0.05, 1), 18],
+    0.5,
+    undefined,
+    TOUCH,
+  );
+  unmount();
 });

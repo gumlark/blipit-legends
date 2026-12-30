@@ -14,6 +14,8 @@ const ROOM = 0.78;
 const FURTHEST = 1.1;
 /** Seconds it takes to step aside, and to be back in place for a slap or a stop. */
 const EASE = 0.3;
+/** Share of a step that is left at least when somebody is held up. With less he would step backward. */
+const ONWARD = 0.1;
 const ROUNDS = 30;
 /** Only people who come this close to each other can end up in each other's way. */
 const NEAR = ROOM + 1.3;
@@ -153,6 +155,21 @@ const calm = ({ x: atX, z: atZ, dx, dz, free }: Walk): void => {
         : Math.min(0, Math.max(planned, RAIL.before) - planned - outward);
     dx[k] += (Math.sign(atX[k]) * back) / 2;
     dz[k] += back / 2;
+  }
+  // Nor pushed back along his own way faster than he comes along it.
+  for (let k = 0; k < last; k += 1) {
+    const [x, z] = [atX[k + 1] - atX[k], atZ[k + 1] - atZ[k]];
+    const metres = Math.sqrt(x * x + z * z);
+    if (metres < TINY) continue;
+    const along = ((dx[k + 1] - dx[k]) * x + (dz[k + 1] - dz[k]) * z) / metres;
+    const short = -(1 - ONWARD) * metres - along;
+    const both = free[k] + free[k + 1];
+    if (short <= 0 || both === 0) continue;
+    const [first, second] = [free[k] / both, free[k + 1] / both];
+    dx[k] -= (x / metres) * short * first;
+    dz[k] -= (z / metres) * short * first;
+    dx[k + 1] += (x / metres) * short * second;
+    dz[k + 1] += (z / metres) * short * second;
   }
 };
 

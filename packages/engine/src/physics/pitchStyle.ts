@@ -29,6 +29,10 @@ const trait = (id: PlayerId, key: string, kind?: PitchKind) =>
 export const gripSpeed = (id: PlayerId, kind: PitchKind): number =>
   1.738 * bounded(trait(id, "speed", kind), 1);
 
+/** How far a pitcher's own way of holding this pitch goes from the usual one, about -1 to 1. */
+export const gripOf = (id: PlayerId, kind: PitchKind): number =>
+  0.4 * bounded(trait(id, "grip", kind), 1);
+
 const HIGHEST = 0.529;
 /** Feet by which someone lets go of the ball higher than others, whatever the pitch. */
 const heightOf = (id: PlayerId): number =>

@@ -12,6 +12,7 @@ on:
     types: [opened, synchronize, reopened, ready_for_review, converted_to_draft, closed]
     branches:
       - master
+      - next
   workflow_dispatch:
 
 # A newer commit on a pull request replaces the run for its older one. On master a running run

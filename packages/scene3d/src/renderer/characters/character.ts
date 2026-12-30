@@ -1,5 +1,6 @@
 import {
   type BufferGeometry,
+  Color,
   Group,
   MathUtils,
   Matrix4,
@@ -14,6 +15,8 @@ import {
 import { REST_HANDS } from "../../motion/skeleton";
 import skeletonRest from "../../motion/skeletonRest.json";
 import type { SolvedPose } from "../../motion/types";
+import type { PicturePhysics } from "../../physics/picturePhysics";
+import type { Lining } from "../ballShade";
 import { shadowPlayer } from "../scene/contactSources";
 import type { Character, CharacterSpec, QualityLevel } from "../types";
 import { assemble, liningOf } from "./assemble";
@@ -114,19 +117,23 @@ export const createCharacter = (
     team,
     painted,
     barber,
+    physics,
   }: {
     spec: CharacterSpec;
     identity: Identity;
     team: TeamMark | null;
     painted: PaintedFaces;
     barber: Barber;
+    physics: PicturePhysics;
   },
   quality: QualityLevel,
 ): Character => {
   const outfit = createOutfit(spec, identity);
   const face = assets.faces.get(identity.face);
   if (!face) throw new Error(`Unknown face ${identity.face}`);
-  const rig = new CharacterRig();
+  const rig = new CharacterRig(
+    spec.glove === "none" ? null : { kind: spec.glove, side: spec.throws === "R" ? "l" : "r" },
+  );
   const decals = createDecals(spec, DECAL_WIDTH[quality]);
   const lettering = decals && { map: decals, inks: decalInks(outfit) };
   const dirt = { value: new Vector3() };
@@ -159,6 +166,10 @@ export const createCharacter = (
   const object = new Group();
   object.name = `character-${spec.id}`;
   object.scale.setScalar(identity.scale);
+  object.userData.lining = {
+    glove: new Color(identity.leather),
+    skin: new Color(identity.skin),
+  } satisfies Lining;
   object.add(rig.root);
 
   const levels = new Map<Level, SkinnedMesh[]>();
@@ -198,7 +209,7 @@ export const createCharacter = (
     const worn = (["beard", "hair"] as const).flatMap((kind) => {
       const piece = grown[kind];
       if (!piece) return [];
-      const swing = (swings[kind] ??= new HairSwing(piece.chains, rig.skeleton, object, piece.chains && shirt())); // prettier-ignore
+      const swing = (swings[kind] ??= new HairSwing(piece.chains, rig.skeleton, object, piece.chains && shirt(), physics)); // prettier-ignore
       const look = (kind === "beard" && beardLook?.material) || hairMaterial();
       const mesh = wear(piece.geometry, look, swing.skeleton);
       // Single hairs would only cast stripes on each other.

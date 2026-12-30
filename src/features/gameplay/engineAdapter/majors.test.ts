@@ -5,7 +5,7 @@ import { majorsSchedule } from "./majorsSchedule";
 import { loadGamePhysics } from "./physics";
 
 /** Use real Rapier physics with measured players. ENGINE_GAMES also prints the comparison. */
-const GAMES = Number(process.env.ENGINE_GAMES ?? 60);
+const GAMES = Number(process.env.ENGINE_GAMES ?? 120);
 
 it(
   "generated leagues play with the numbers of the majors",
@@ -14,7 +14,8 @@ it(
     const tally = new SeasonTally();
     const fixture = majorsSchedule();
     for (let g = 0; g < GAMES; g++) {
-      tally.play(fixture(g), physics);
+      // No picture, so nobody has to keep where everyone was.
+      tally.play({ ...fixture(g), tracks: false }, physics);
       if (g % 10 === 0) await new Promise((done) => setTimeout(done));
     }
     const league = tally.sum();

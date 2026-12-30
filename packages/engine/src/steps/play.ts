@@ -29,11 +29,13 @@ import {
   playerOf,
   runSpeed,
 } from "../people";
-import type { Alignment } from "../physics";
+import type { Alignment, BatPhysics, OnTheMound } from "../physics";
 import {
   BAG_AT,
   ballAt,
   battedPath,
+  type Block,
+  blocksFrom,
   distance,
   forecastBall,
   freshness,
@@ -48,6 +50,7 @@ import {
   readySpot,
   slidePoint,
   TICKS,
+  upAgain,
   WINDUP,
 } from "../physics";
 import type { Dice } from "../random";
@@ -133,6 +136,8 @@ export interface PlayStart {
   /** Seconds from release to the plate, for runners who left with the pitch. */
   flight: number;
   going: PlayerId | null;
+  /** A pitch in the dirt that the catcher went down for. */
+  block?: Block;
   batterRuns: boolean;
   bunt: boolean;
   away: LivePlay["away"];
@@ -147,7 +152,13 @@ const activePlayer = (game: Game, side: Side, id: PlayerId, physical: boolean) =
   return onField(player, physical, team.turns[id], ready);
 };
 
-export const startPlay = (game: Game, dice: Dice, from: PlayStart, physical = false): LivePlay => {
+export const startPlay = (
+  game: Game,
+  dice: Dice,
+  from: PlayStart,
+  physical = false,
+  physics?: BatPhysics,
+): LivePlay => {
   const { setup, now } = game;
   const [off, def] = [batting(game), fielding(game)];
   const style = runningOf(game);
@@ -189,12 +200,14 @@ export const startPlay = (game: Game, dice: Dice, from: PlayStart, physical = fa
   const fielders = FIELD_SPOTS.map((spot): FielderNow => {
     const id = now.teams[def].fielders[spot];
     const player = activePlayer(game, def, id, physical);
-    const [x, z] = spotAt(
+    const stands = spotAt(
       spot,
       by,
       from.start === "steal" ? goingTo : null,
       physical ? setup.weather?.park : undefined,
     );
+    const block = spot === "C" ? from.block : undefined;
+    const [x, z] = block ? blocksFrom(block, stands) : stands;
     return {
       id,
       spot,
@@ -209,14 +222,21 @@ export const startPlay = (game: Game, dice: Dice, from: PlayStart, physical = fa
       busyUntil:
         from.start === "steal"
           ? 0
-          : Math.max(
-              2,
-              Math.round((firstStep(player, spot) + dice.normal("react", spot) * 0.03) * TICKS),
-            ),
+          : block
+            ? upAgain(block)
+            : Math.max(
+                2,
+                Math.round((firstStep(player, spot) + dice.normal("react", spot) * 0.03) * TICKS),
+              ),
     };
   });
   const catcher = now.teams[def].fielders.C;
-  const batted = from.launch ? battedPath(from.launch, 0, setup.weather) : null;
+  const batted = from.launch
+    ? battedPath(from.launch, 0, setup.weather, physics, {
+        onGround: ON_GROUND,
+        pitcher: onTheMound(game),
+      })
+    : null;
   const play: LivePlay = {
     tick: 0,
     start: from.start,
@@ -233,13 +253,16 @@ export const startPlay = (game: Game, dice: Dice, from: PlayStart, physical = fa
         ? { mode: "held", by: catcher, since: 0 }
         : {
             mode: "loose",
-            path: loosePath(
-              dice.normal("away") * 0.6,
-              4 + 7 * dice.chance("far"),
-              0,
-              undefined,
-              physical ? setup.weather?.park : undefined,
-            ),
+            path:
+              from.block?.path ??
+              loosePath(
+                dice.normal("away") * 0.6,
+                4 + 7 * dice.chance("far"),
+                0,
+                undefined,
+                physical ? setup.weather?.park : undefined,
+                physics,
+              ),
           },
     fielders,
     runners,
@@ -434,7 +457,28 @@ const sample = (play: LivePlay): void => {
   ]);
 };
 
+/** The pitcher as somebody whom a batted ball can strike. */
+const onTheMound = (game: Game): OnTheMound => {
+  const { throws, heightCm } = pitcherNow(game);
+  return { throws, heightCm };
+};
+
 const nobody = () => false;
+
+/** Seconds on the ground that are worked out at first. Most balls are in a glove by then. */
+const ON_GROUND = 3;
+/** Ticks before the end of an unfinished path at which the rest is worked out. */
+const AHEAD = 10;
+/** The same launch gives the same path again, only longer, so nothing that happened changes. */
+const followBall = (
+  { ball, launch, tick }: LivePlay,
+  { physics, weather, pitcher }: Hands,
+): void => {
+  if (ball.mode !== "batted" || !ball.path.goesOn || !launch) return;
+  const { startTick, points } = ball.path;
+  if (tick + AHEAD >= startTick + points[points.length - 1]![0])
+    ball.path = battedPath(launch, startTick, weather, physics, { pitcher });
+};
 
 /** One tick: look, decide, move, rule. True when the play is over. */
 export const stepPlay = (
@@ -445,6 +489,7 @@ export const stepPlay = (
   held: (id: PlayerId) => boolean = nobody,
   physical = false,
 ): boolean => {
+  followBall(play, hands);
   if (play.tick === 0) sample(play);
   if (play.tick % THINK === 0) think(play, held, facts, hands.weather?.park, physical, hands);
   const news = tickPlay(play, hands, dice, facts, physical);
@@ -458,7 +503,7 @@ export const stepPlay = (
 /** Chance of a mistake with the glove or the arm, by fielder. */
 export const handsOf = (game: Game, physical = false): Hands => {
   const def = fielding(game);
-  const hands: Hands = { drop: {}, wild: {}, hard: {} };
+  const hands: Hands = { drop: {}, wild: {}, hard: {}, pitcher: onTheMound(game) };
   if (physical && game.setup.weather) hands.weather = game.setup.weather;
   if (physical && game.setup.umpires) hands.umpires = game.setup.umpires;
   for (const spot of FIELD_SPOTS) {

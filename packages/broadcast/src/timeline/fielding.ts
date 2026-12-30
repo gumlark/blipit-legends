@@ -8,6 +8,7 @@ import {
 } from "@blipit/scene3d/field/geometry";
 import { getMotionInfo, slideSeconds } from "@blipit/scene3d/motion";
 import type { MotionName } from "@blipit/scene3d/motion/types";
+import { clamp } from "@blipit/scene3d/motion/vec";
 import { turnBy } from "@blipit/scene3d/timeline/sampling";
 
 import type { BattedPlan } from "./battedBall";
@@ -108,6 +109,23 @@ const WAITS_UNDER = 2.4;
 /** Metres a second on the way there. */
 const HURRIES = 5.4;
 
+/** Metres that the feet still get closer while the glove goes out to the ball. */
+const STEP_OUT = 0.9;
+
+/** Metres a second over a short way at which there is time for steps that look like steps. */
+const UNHURRIED = 2.5;
+/** Seconds in which there is no time for more than a few steps. */
+const SHORT_WAY = 1;
+/** Seconds of a pickup, at most, for which somebody in a hurry is still on the way: he bends as he comes. */
+const BENDS_LATE = 0.25;
+
+/**
+ * Radians between where somebody runs and where he faces as he goes down for a backhand on the run:
+ * his hips are across his way by then. Who runs back for the ball faces less toward home for it, unless he runs so
+ * far away from home that he turns over the last strides instead.
+ */
+const ACROSS = 1.65;
+
 /** Fielder breaks on contact, gets there on time and secures the ball with the right motion. */
 export const pursue = (
   draft: ScriptDraft,
@@ -120,13 +138,19 @@ export const pursue = (
     yaw: facing,
     target,
     there,
+    watch = HOME,
     pace = LOW.has(motion) ? RUN : SPRINT,
+    falls = 0,
   }: {
     t0: number;
     /** When they are under the ball and wait for it, if that is sooner. */
     there?: number;
+    /** Where a ball on the ground comes from. */
+    watch?: GroundPoint;
     /** The fastest they can go, metres a second over the whole way. */
     pace?: number;
+    /** How far, metres, the ball can still come down to the glove. */
+    falls?: number;
   } & NonNullable<BattedPlan["fielded"]>,
 ): void => {
   const actor = draft.get(who);
@@ -138,14 +162,33 @@ export const pursue = (
   // A catcher comes out after a ball in front of the plate with the field ahead of them.
   const layout = motion === "field_layout";
   const onward = traveling || layout || (who === "C" && LOW.has(motion));
-  const yaw = facing ?? (onward ? yawToward(from, ground) : yawToward(ground, HOME));
+  const home = onward ? yawToward(from, ground) : yawToward(ground, HOME);
+  const over = turnBy(
+    0,
+    yawToward(from, actor.spotFor(motion, "catch", at, home, target)) - home,
+    1,
+  );
+  const back =
+    motion === "field_backhand" &&
+    Math.abs(over) > ACROSS &&
+    Math.abs(over) < Math.PI - ASIDE &&
+    distance(from, ground) > SLIDES;
+  const yaw = facing ?? (back ? home + over - Math.sign(over) * ACROSS : home);
   const spot = actor.spotFor(motion, "catch", at, yaw, target);
   let running = false;
+  let late = 0;
   if (motion === "field_catch_run") {
     actor.go({ t0, t1: t, via: [spot], carry: true, gait: "run" });
     actor.coast(t, PULLS_UP);
   } else {
-    const latest = Math.max(t0 + 0.1, t - lead);
+    const early = Math.max(t0 + 0.1, t - lead);
+    // On a bullet the pickup has begun already: running on into it would turn them at once.
+    const short = LOW.has(motion) && t - lead >= t0 + 0.1 && early - t0 < SHORT_WAY;
+    const needs = distance(from, spot) / UNHURRIED - (early - t0);
+    // The first baseman gets out of the way of a runner who has just left his bag.
+    const crowded = who === "1B" && draft.actors.has("runner_1");
+    if (short && !crowded) late = clamp(needs, 0, BENDS_LATE);
+    const latest = early + late;
     // On a bullet there is no time for a step: the reach alone has to do it.
     const wanted = distance(from, spot);
     const k = Math.min(1, Math.max(0, (latest - t0 - 0.2) * pace) / Math.max(0.01, wanted));
@@ -168,7 +211,7 @@ export const pursue = (
     if (settled && sideways && metres > 0.15 && metres < SLIDES && seconds < t1 - t0 + QUICKER) {
       actor.shuffle({ t0, t1: Math.min(t1, t0 + seconds), to: reachable, yaw });
     } else {
-      running = sideways && metres > 0.5 && motion === "field_backhand";
+      running = sideways && metres > 0.5 && motion === "field_backhand" && watch === HOME;
       actor.go({
         t0,
         t1,
@@ -176,7 +219,7 @@ export const pursue = (
         yaw,
         turnIn: sideways ? 0.24 : undefined,
         square: running,
-        watch: LOW.has(motion) ? HOME : undefined,
+        watch: LOW.has(motion) || watch !== HOME ? watch : undefined,
         gait: sideways || layout ? "run" : undefined,
         carry: running || DIVES.has(motion),
       });
@@ -189,12 +232,16 @@ export const pursue = (
     marker: "catch",
     at: t,
     running,
+    late,
     target,
     height: traveling ? at[1] : undefined,
     then: traveling ? "jog" : undefined,
   });
   if (traveling) actor.loop("stand", t + PULLS_UP);
   actor.reach("glove", t, at, 0.25);
+  // Whoever is still moving is somewhere else by the time it is down.
+  const waits = motion === "field_catch_high";
+  actor.closesIn(t, t0, { most: STEP_OUT, falls: waits ? falls : 0 });
 };
 
 /** Metres by which a dive comes up short. */

@@ -28,9 +28,9 @@ const leather = [
 // sit on different vertices in the two scans. Each pair is the roll and pitch
 // of their supporting plane in radians, measured after tipping the pocket.
 const poses = {
-  pocket: { tip: -1.65, yaw: 0.15, near: [0.039, 0.167], mid: [0.062, 0.087] },
-  fingers: { tip: -2.5, yaw: 0.45, near: [0.33, -0.135], mid: [0.296, -0.083] },
-  wrist: { tip: 1.42, yaw: 1.43, near: [-0.025, -0.23], mid: [0.007, -0.307] },
+  pocket: { tip: -1.65, yaw: 0, near: [-0.002, -0.057], mid: [0.019, 0.099] },
+  fingers: { tip: -2.5, yaw: 0.3, near: [0.189, -0.047], mid: [0.125, 0.02] },
+  wrist: { tip: 1.42, yaw: 1.43, near: [0.287, -0.248], mid: [0.226, -0.2] },
 } as const;
 
 /** One stationary kit mesh for both dugouts, using the already loaded fielding gloves. */

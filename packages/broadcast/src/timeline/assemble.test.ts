@@ -199,3 +199,31 @@ it("finishes the closing step before changing the pitcher's stance at brisk spee
   }
   expect(checked).toBeGreaterThan(0);
 });
+
+it("walks the pitcher back up to the rubber on his feet at brisk speed", () => {
+  // Seen in a preview on 2026-12-30: he hopped backward in an infielder's low side steps.
+  let stage: ReturnType<typeof stageAfter> | null = null;
+  let checked = 0;
+  for (const event of playGame(42).events.slice(0, 7)) {
+    const script = buildPlayScript(event, { stage, pacing: "brisk" });
+    stage = stageAfter(script);
+    const pitcher = script.actors.find((actor) => actor.role === "P")!;
+    const back = pitcher.segments.find((seg) => seg.params.slide);
+    if (!back) continue;
+    const stands = sampleActor(pitcher, 0).pose.pelvis[1];
+    for (let t = back.t0; t < back.t1; t += 1 / 30) {
+      const { pose, root } = sampleActor(pitcher, t);
+      const joints = jointsOf(pose);
+      const over = [joints.foot_l, joints.foot_r].map((foot) => {
+        const [x, y, z] = toWorld(root, pitcher.physique.height, foot);
+        return y - groundHeight(x, z);
+      });
+      const where = `play ${event.seq} at ${t.toFixed(2)} s`;
+      // The ankle of a foot that stands is 9 cm up, and up to 12 as its heel comes off.
+      expect(Math.min(...over), where).toBeLessThan(0.12);
+      expect(pose.pelvis[1], where).toBeGreaterThan(stands - 0.12);
+    }
+    checked++;
+  }
+  expect(checked).toBeGreaterThan(2);
+});

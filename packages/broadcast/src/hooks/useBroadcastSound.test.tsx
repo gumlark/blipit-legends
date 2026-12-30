@@ -106,10 +106,44 @@ it("lets the hiss of a pitch end when the ball gets there, at any speed and even
   );
   try {
     result.current.onCue(hiss, script, 0.07, 1.9);
-    expect(played).toHaveBeenCalledExactlyOnceWith("pitch_hiss", at, 0.4, expect.closeTo(0.2, 5));
+    expect(played).toHaveBeenCalledExactlyOnceWith(
+      "pitch_hiss",
+      at,
+      0.4,
+      expect.closeTo(0.2, 5),
+      undefined,
+    );
     // Only its last moment would be left, which is a click.
     result.current.onCue(hiss, script, 0.39, 1);
     expect(played).toHaveBeenCalledOnce();
+  } finally {
+    unmount();
+    spy.mockRestore();
+  }
+});
+
+it("keeps the crowd behind the menu, and nobody for any other pause", () => {
+  const create = stadium.createStadiumAudio;
+  const setPaused = vi.fn();
+  const spy = vi
+    .spyOn(stadium, "createStadiumAudio")
+    .mockImplementation((options) => ({ ...create(options), setPaused }));
+  const { rerender, unmount } = renderHook(
+    (pause: { paused: boolean; behindMenu?: boolean }) =>
+      useBroadcastSound({
+        identity: "Mesa Foxes",
+        game: "a at b",
+        settings: DEFAULT_BROADCAST_SETTINGS,
+        state: makeState,
+        onMusic: () => {},
+        ...pause,
+      }),
+    { initialProps: { paused: true, behindMenu: true } },
+  );
+  try {
+    expect(setPaused).toHaveBeenLastCalledWith(true, true);
+    rerender({ paused: true, behindMenu: false });
+    expect(setPaused).toHaveBeenLastCalledWith(true, false);
   } finally {
     unmount();
     spy.mockRestore();

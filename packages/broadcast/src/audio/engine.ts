@@ -4,7 +4,7 @@ import type { OrganPiece, UmpireCall } from "@blipit/scene3d/timeline/types";
 import type { PlayerVoice } from "../timeline/fieldCalls";
 import { voiceOf } from "../timeline/fieldCalls";
 import { createAnnouncements } from "./announcements";
-import type { ClipName, FetchClip } from "./clips";
+import type { ClipLibrary, ClipName, FetchClip } from "./clips";
 import { CLIP_NAMES, createClipLibrary } from "./clips";
 import { CLAP_LEAD, createCrowdPlayer } from "./crowd/crowdPlayer";
 import { createDugout } from "./crowd/dugout";
@@ -30,6 +30,7 @@ export interface Engine extends Omit<
   "unlock" | "holdClips" | "setPaused" | "boothInput" | "onMusic"
 > {
   readonly booth: AudioNode;
+  clip: ClipLibrary["get"];
   setOpen(open: boolean, seconds: number): void;
   /** Fetches whatever has not arrived yet: the hum, then the rest once `turn` has passed. */
   load(turn?: () => Promise<void> | undefined): Promise<void>;
@@ -204,6 +205,7 @@ export const createEngine = (options: EngineOptions): Engine => {
 
   const engine: Engine = {
     booth: mixer.inputs.booth,
+    clip: clips.get,
     setOpen: mixer.setMasterOpen,
     load: async (turn) => {
       // The hum first, since silence is what people notice.
@@ -250,9 +252,10 @@ export const createEngine = (options: EngineOptions): Engine => {
       crowd.setExcitement(level);
       life.setExcitement(level);
     },
-    playSound: (sound, at, gain, seconds) => {
+    prepareSounds: field.prepare,
+    playSound: (sound, at, gain, seconds, touch) => {
       if (volumes.effects === 0 || !repeats.pass(sound, SAME_SOUND_GAP)) return null;
-      if (!isKnock(sound)) return field.play(sound, at, gain, seconds);
+      if (!isKnock(sound)) return field.play(sound, at, gain, seconds, touch);
       knock(sound, at, gain);
       return null;
     },
@@ -414,6 +417,7 @@ export const createEngine = (options: EngineOptions): Engine => {
     dispose: () => {
       fadeOrgan(0);
       disposed = true;
+      field.dispose();
       crowd.dispose();
       life.setRunning(false);
       organ.dispose();

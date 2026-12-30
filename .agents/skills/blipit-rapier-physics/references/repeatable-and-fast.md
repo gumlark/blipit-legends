@@ -18,12 +18,12 @@
 
 | Package                         | For                                                                |
 | ------------------------------- | ------------------------------------------------------------------ |
-| `rapier3d-compat`               | What the game uses. WebAssembly is inside the script               |
+| `rapier3d-compat`               | The normal build. The game uses `vendor/rapier` under this name    |
 | `rapier3d-deterministic-compat` | The same results everywhere. Not slower in our tests               |
 | `rapier3d-simd-compat`          | 10 to 30% faster in our tests. Not every browser has what it needs |
 
 - Call `await RAPIER.init()` once for each page and each worker.
-- Ship one build. Two are several megabytes, and their objects can't be mixed. `@gumlark/blipit-physics` imports the normal one by itself.
+- Ship one build. Two are several megabytes, and their objects can't be mixed. `@gumlark/blipit-physics` imports `@dimforge/rapier3d-compat` by itself, and `resolutions` in the root `package.json` points that name to `vendor/rapier`.
 - Each worker has its own WebAssembly memory. Worlds can't be shared between page and worker.
 
 ## Crashes
@@ -47,6 +47,8 @@ Measured with Node 24 on a cloud computer with 4 cores. A phone may take 4 to 6 
 | Making and freeing a small world                       | 0.23 ms       |
 | 13 jointed bodies, 6 seconds at 100 steps a second     | 280 to 300 ms |
 
+- Steps of the game's ball: 50 a second in the air and rolling, 200 near anything to hit, 1,600 right before something that moves.
+- Put a sphere around each fixed thing and pass over those far from the ball. With 250 pieces of wall that took a hit from 39 to 15 ms, with the same path to the last digit. A long thing has a big sphere, so split it.
 - Fewer steps save the most. Look for what forces short steps before making a step faster.
 - Then a smaller world. Put in only what the ball can reach.
 - Shapes that move cost more than fixed ones, because their place has to be sent for each step.

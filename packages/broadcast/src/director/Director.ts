@@ -6,6 +6,7 @@ import { currentMovement } from "@feat/gameplay/engineAdapter/physics";
 
 import { buildPlayScript } from "../timeline/buildScript";
 import type { PitchingPlans } from "../timeline/bullpen";
+import { isOnTime, thudFromNet } from "../timeline/intoBigNet";
 import type { SavedPlayerLooks } from "../timeline/physique";
 import type { PlayScript } from "../timeline/playScript";
 import { actAt } from "../timeline/playScript";
@@ -172,6 +173,8 @@ export class Director {
   private script: PlayScript | null = null;
   private time = 0;
   private nextCue = 0;
+  /** Whether the ball that the net let fall was heard to land, live and in the clip on screen. */
+  private thuds = { live: false, clip: false };
   /** When to leave the play on the air for a replay. */
   private cutAt = Infinity;
   /** A replay was planned in the middle of this play when it began. */
@@ -427,6 +430,7 @@ export class Director {
     this.script = script;
     this.time = 0;
     this.nextCue = 0;
+    this.thuds.live = false;
     this.shownReveal = true;
     attempt("preparing the introductions", () => this.listener.onScript?.(script));
     this.publish();
@@ -529,6 +533,7 @@ export class Director {
     this.script = script;
     this.time = 0;
     this.nextCue = 0;
+    this.thuds.live = false;
     this.shownReveal = false;
     this.goesOn = false;
     const cut = attempt("planning a cut", () => this.listener.cutAway?.(script)) ?? null;
@@ -639,10 +644,20 @@ export class Director {
     const rate = RATE[this.pacing];
     while (this.nextCue < script.cues.length && script.cues[this.nextCue].t <= this.time) {
       const cue = script.cues[this.nextCue++];
+      if (!isOnTime(cue, script)) continue;
       if (cue.kind === "reveal") this.reveal(script);
       const late = this.time - cue.t;
       attempt(`a ${cue.kind} cue`, () => this.listener.onCue?.(cue, script, late, rate));
     }
+    this.emitThud("live", script, this.time, rate);
+  }
+
+  /** A ball that dropped out of the net is heard when it lands, which only the net knows. */
+  private emitThud(where: "live" | "clip", script: PlayScript, now: number, rate: number): void {
+    const cue = this.thuds[where] ? null : thudFromNet(script, now);
+    if (!cue) return;
+    this.thuds[where] = true;
+    attempt("a landing", () => this.listener.onCue?.(cue, script, now - cue.t, rate));
   }
 
   private reveal(script: PlayScript): void {
@@ -753,6 +768,7 @@ export class Director {
     const clip = this.clips[index];
     this.clipIndex = index;
     this.replayState = { ...clip, time: clip.from, held: 0 };
+    this.thuds.clip = thudFromNet(clip.script, clip.from) !== null;
     this.emitTalk(clip, -Infinity, clip.from);
   }
 
@@ -790,8 +806,9 @@ export class Director {
 
   private emitClipCues({ script, time: last, rate }: Replay, now: number): void {
     for (const cue of script.cues)
-      if (cue.t > last && cue.t <= now && HIGHLIGHT_SOUNDS.has(cue.kind))
+      if (cue.t > last && cue.t <= now && HIGHLIGHT_SOUNDS.has(cue.kind) && isOnTime(cue, script))
         attempt(`a ${cue.kind} cue`, () => this.listener.onCue?.(cue, script, now - cue.t, rate));
+    this.emitThud("clip", script, now, rate);
   }
 
   seekReplay(position: number): void {
@@ -799,6 +816,7 @@ export class Director {
     const { from, to } = this.replayState;
     const time = from + (to - from) * Math.min(0.999, Math.max(0, position));
     this.replayState = { ...this.replayState, time };
+    this.thuds.clip = thudFromNet(this.replayState.script, time) !== null;
   }
 
   setReplayRate(rate: number): void {

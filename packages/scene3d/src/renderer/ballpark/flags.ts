@@ -19,6 +19,7 @@ import { BATTERS_EYE, fenceAt, offsetPoint, stops } from "./layout";
 import type { MeshBuilder, Point } from "./meshBuilder";
 import { SECTIONS, TIERS } from "./stands";
 import { pick } from "./variety";
+import { windAlong } from "./wind";
 
 /** Flags of the home team around the park. They fly the way the game's own wind blows. */
 
@@ -41,12 +42,6 @@ interface Pole {
 /** How far a flag flies out, from 0, hanging down its pole, to 1, straight out. */
 export const flying = (windMph: number): number =>
   1 - Math.exp(-((Math.max(0, windMph) / 8) ** 1.4));
-
-/** The way the wind blows over the ground, as x and z. Center field is at negative z. */
-export const windAlong = (windTowardDeg: number): readonly [number, number] => {
-  const angle = (windTowardDeg * Math.PI) / 180;
-  return [Math.sin(angle), -Math.cos(angle)];
-};
 
 /** Behind center field, where the cameras behind the plate see them, and round the roof. */
 export const flagPoles = (): Pole[] => {
