@@ -1,6 +1,7 @@
 import * as React from "react";
 
 import type { FaceSize, PlayerFeatures, PlayerLook } from "@blipit/league";
+import styled from "styled-components";
 
 import { RangeRow, SwatchesRow } from "./controls";
 import { ControlNote } from "./controlStyles";
@@ -37,6 +38,11 @@ const wordsFor =
     return `${word[0].toUpperCase()}${word.slice(1)}`;
   };
 
+/** Stands clear of the faces above. */
+const Section = styled.section`
+  margin-top: ${({ theme }) => theme.spacing.lg};
+`;
+
 /** Stands for eyes that stay as they are in the picture. */
 const OWN_EYES = "#5a5046";
 
@@ -59,7 +65,7 @@ export const FaceSizes: React.FunctionComponent<Props> = ({ look, onChange }) =>
   const isChanged = Object.keys(OWN_FACE).some((name) => name in features);
 
   return (
-    <section>
+    <Section>
       <SrOnly as="h3">Eyes, nose and mouth</SrOnly>
       <SwatchesRow<string | undefined>
         label="Eye color"
@@ -86,6 +92,6 @@ export const FaceSizes: React.FunctionComponent<Props> = ({ look, onChange }) =>
         </PictureButton>
       )}
       <ControlNote>None of this changes how anybody plays.</ControlNote>
-    </section>
+    </Section>
   );
 };

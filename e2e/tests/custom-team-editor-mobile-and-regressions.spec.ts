@@ -255,6 +255,11 @@ test("a player's own color, any color and the listed ones are all in words or in
     await page.getByTestId("player-tab-face").click();
     await expectTidy("Eye color", "Own color");
     await expectTidy("Brow color", "Same as hair");
+    const [faces, eyes] = await Promise.all([
+      page.getByTestId("face-grid").boundingBox(),
+      strip("Eye color").boundingBox(),
+    ]);
+    expect(eyes!.y - faces!.y - faces!.height, "space below the faces").toBeGreaterThan(11);
     await page.getByTestId("player-tab-hair").click();
   }
 
