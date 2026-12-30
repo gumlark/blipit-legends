@@ -119,6 +119,15 @@ export interface Knock {
   until: number;
 }
 
+/** Somebody whom a collision took off his feet at `t`, and who is up again at `until`. */
+export interface KnockedDown {
+  t: number;
+  until: number;
+  /** Metres a second over the ground: what the blow changed, and how fast he was before it. */
+  push: readonly [x: number, z: number];
+  velocity: readonly [x: number, z: number];
+}
+
 export interface ActorTrack {
   movement?: import("./stance").Movement;
   role: ActorRole;
@@ -149,6 +158,7 @@ export interface ActorTrack {
   ballInHand?: readonly (readonly [from: number, to: number, grip?: PitchGrip])[];
   /** When a ball is in the glove, which shuts around it. One that jumps out leaves it half shut. */
   ballInGlove?: readonly (readonly [from: number, to: number])[];
+  knockedDown?: readonly KnockedDown[];
   /** For somebody whose mask, helmet or cap comes off, or is still off. */
   headgear?: Headgear;
   equipment: {

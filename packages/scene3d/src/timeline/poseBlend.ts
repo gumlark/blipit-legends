@@ -1,6 +1,15 @@
 import type { Vec3 } from "../field/geometry";
 import { blendArms, mixFingers, mixLoose } from "../motion";
 import type { BodyPose } from "../motion/types";
+import {
+  add,
+  conjugate,
+  fromYawPitchRoll,
+  rotate,
+  slerp,
+  sub,
+  toYawPitchRoll,
+} from "../motion/vec";
 
 const mix = (a: number, b: number, k: number): number => a + (b - a) * k;
 
@@ -66,5 +75,32 @@ export const movePose = (pose: BodyPose, x: number, z: number, yaw: number): Bod
   out.footRotL = [pose.footRotL[0] + yaw, pose.footRotL[1]];
   out.footRotR = [pose.footRotR[0] + yaw, pose.footRotR[1]];
   out.batDir = pose.batDir && spin(pose.batDir);
+  return out;
+};
+
+/** Metres that somebody who rolls over comes up off the ground, and that a hand stays above it. */
+const [ROLLS_ON, ON_GROUND] = [0.1, 0.05];
+/**
+ * From one pose on the ground to another by rolling over. Arms and legs go round with his hips, not
+ * straight through him to where they end up.
+ */
+export const rollOver = (a: BodyPose, b: BodyPose, k: number): BodyPose => {
+  const [from, to] = [fromYawPitchRoll(a.pelvisRot), fromYawPitchRoll(b.pelvisRot)];
+  const turn = slerp(from, to, k);
+  const [x, y, z] = mixTuple(a.pelvis, b.pelvis, k);
+  const pelvis: Vec3 = [x, y + ROLLS_ON * Math.sin(Math.PI * k), z];
+  const out = { ...blendPoses(a, b, k), pelvis, pelvisRot: toYawPitchRoll(turn) };
+  for (const key of ["handL", "handR", "footL", "footR"] as const) {
+    const [p, q] = [
+      rotate(conjugate(from), sub(a[key], a.pelvis)),
+      rotate(conjugate(to), sub(b[key], b.pelvis)),
+    ];
+    const at = add(pelvis, rotate(turn, mixTuple(p, q, k)));
+    out[key] = [at[0], Math.max(at[1], Math.min(ON_GROUND, a[key][1], b[key][1])), at[2]];
+  }
+  for (const key of DIRECTIONS) {
+    const [p, q] = [rotate(conjugate(from), a[key]), rotate(conjugate(to), b[key])];
+    out[key] = rotate(turn, mixDirection(p, q, k));
+  }
   return out;
 };

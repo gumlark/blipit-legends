@@ -67,8 +67,10 @@ import {
 } from "../motion/vec";
 import { flightPosition } from "./ballistics";
 import { knockAt } from "./knock";
+import { knockedDown } from "./knockedDown";
 import { blendPoses, movePose } from "./poseBlend";
 import { loadStance } from "./stance";
+import { startedRapier } from "./startedRapier";
 import type {
   ActorSegment,
   ActorTrack,
@@ -1691,6 +1693,16 @@ export const sampleActor = (track: ActorTrack, t: number): ActorFrame => {
   pose = onTopOfBags(track, root, pose, t);
   if (track.spills) pose = followSpill(track, root, scale, pose, t);
   pose = forcedInto(track, pose, t);
+  const down = track.knockedDown?.findLast((one) => t >= one.t);
+  if (down) {
+    const untouched = { ...track, knockedDown: undefined };
+    const actor = {
+      rootAt: (when: number) => sampleRoot(track, when),
+      poseAt: (when: number) => sampleActor(untouched, when).pose,
+      size: scale,
+    };
+    pose = knockedDown(startedRapier(), down, actor, { t, pose });
+  }
   const onBall = graspAt(track, t);
   const holding = { hasBat: holdsBat(track, t), onBall, grip: gripAt(track, t) };
   return { root, scale, pose: closeHands(pose, track, t, onBall), ...holding };

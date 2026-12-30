@@ -25,6 +25,7 @@ import type { PitchEvent, RecordedPitch, RecordedStep } from "@feat/gameplay/con
 import type { ActorDraft } from "./actorDraft";
 import { behindCenter } from "./behindCenter";
 import { callCatch, callFair } from "./calls";
+import { collide, runnersStepAround } from "./collide";
 import { LONGER } from "./comesDown";
 import type { Bag } from "./fielding";
 import { bagSpot, inFrontOf, offBag, pursue } from "./fielding";
@@ -1162,7 +1163,7 @@ export class Defense {
       if (step.type === "out") return this.retire(step, steps.slice(i + 1));
       if (step.type === "threw") return this.throwFrom(step, steps.slice(i + 1));
       if (step.type === "struck") return this.strikes(step);
-      if (step.type === "touched" || step.type === "ballOver") return;
+      if (step.type === "touched" || step.type === "ballOver" || step.type === "fell") return;
       const role = this.roles.get(step.by);
       if (!role) return;
       if (step.type === "missed")
@@ -1409,6 +1410,7 @@ export const playAsRecorded = (
     outs: defense.outs,
     earliest: delivery.release - 0.4,
   });
+  runnersStepAround(draft, play.track, contactAt);
   defense.goOn();
   // The party at the plate waits for whoever ran all the way round.
   if (event.result === "homerun") draft.plateAt = settledAt;
@@ -1437,5 +1439,6 @@ export const playAsRecorded = (
     until: over + 4,
     movable: (role, motion) => out.has(role) && motion === "walk",
   });
+  collide(draft, play, contactAt);
   return over;
 };

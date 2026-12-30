@@ -114,11 +114,12 @@ A ball that the hand doesn't hold is followed until it is clear of the leather (
 Nobody goes through anybody. `physics/giveWay.ts` keeps players out of each other's way, and `physics/bump.ts` works out what happens when that fails.
 
 - **The runner has the base path.** Whoever covers a base stands beside it, on the inner edge (`coverSpot`), as first basemen do on film. A fielder without a play on the ball waits at the edge of the path until the runner is by, unless he is surely across in time. Mates who stand still are walked around.
+- **Nobody cuts across a runner at second.** A middle infielder who comes to cover it from the outfield side waits on that side until a runner within 14 m of the base is past (`coversAt`), and throws go to him there.
 - **The fielder who plays the ball has his way to it.** Runners step around him (`sidestep`), at most 0.9 m off their line, and are back on it for the base. A teammate makes room as well.
 - **Whoever still touches somebody is pushed.** Rapier shares the blow out by their weight: a hard core that nothing gets into, and a soft layer around it that gives. That is `jostle` of the `BatPhysics` port. Without it nobody pushes anybody.
-- **A push of 1.5 m/s makes somebody stagger, one of 4 m/s knocks him down.** The event `fell` says who, by whom and until when he lies. These two numbers, 0.3 s to recover and 1.4 s on the ground are guesses from watching games.
+- **A push of 1.5 m/s makes somebody stagger, one of 4 m/s knocks him down.** The event `fell` says who, by whom, how hard and which way he was pushed, and when he is up again. These two numbers, 0.3 s to recover and 2.2 s until he is up are guesses from watching games.
 
-In 60 games, players shared a spot about 78 times a game before. Now about one time in two games somebody touches somebody else, and in 100 games two players went down 7 times. The rules about it, obstruction and interference between runners and fielders, are not called yet. `scripts/physics/crowding.ts` counts again.
+In 60 games, players shared a spot about 78 times a game before. Now about one time in two games somebody touches somebody else, and somebody goes down in about 3 plays in 100 games. The rules about it, obstruction and interference between runners and fielders, are not called yet. `scripts/physics/crowding.ts` counts again.
 
 ## Mistakes
 

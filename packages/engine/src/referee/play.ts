@@ -119,7 +119,15 @@ export type PlayFact =
     }
   | { type: "threw"; by: PlayerId; to: ThrowTo; tick: number; path?: BallPath; fromKnees?: true }
   | { type: "struck"; runner: PlayerId; by: PlayerId; tick: number; path?: BallPath }
-  | { type: "fell"; who: PlayerId; by: PlayerId; tick: number; stands: number; skid?: FieldSkid }
+  | {
+      type: "fell";
+      who: PlayerId;
+      by: PlayerId;
+      tick: number;
+      stands: number;
+      push: GroundSpot;
+      skid?: FieldSkid;
+    }
   | { type: "touched"; runner: PlayerId; bag: Bag; tick: number }
   | { type: "out"; out: LivePlay["outs"][number] }
   | { type: "ballOver"; how: "fence" | "bounce" | "foul"; tick: number }
@@ -291,7 +299,7 @@ const [STAGGERS, KNOCKS_DOWN] = [1.5, 4];
 /** Ticks for which the push of one collision lasts. */
 const BLOW = 6;
 /** GUESS from the same: seconds until he can play on after a push, and after a fall. */
-const [SHAKES, LIES] = [0.3, 1.4];
+const [SHAKES, LIES] = [0.3, 2.2];
 
 /** Nobody goes through anybody: those who touch push each other by their weight. */
 const peopleMeet = (
@@ -317,13 +325,16 @@ const peopleMeet = (
   ];
   // Somebody who has just reached a bag, or stands on one, keeps it.
   const pushed = bump(hands.physics, people, (r) => isOnBag(r.along) || crossingFirst(r));
-  for (const { who, change, by } of pushed) {
+  for (const { who, change, push, by } of pushed) {
     const last = who.pushed && who.pushed.tick >= play.tick - 2 ? who.pushed : null;
     const since = last?.since ?? play.tick;
     // Two who lean on each other for longer than a blow lasts stay on their feet.
-    const more = play.tick - since < BLOW ? change : 0;
+    const isBlow = play.tick - since < BLOW;
+    const more = isBlow ? change : 0;
     const all = (last?.change ?? 0) + more;
-    who.pushed = { since, tick: play.tick, change: all };
+    const [x, z] = last?.push ?? [0, 0];
+    const blow: GroundSpot = isBlow ? [x + push[0], z + push[1]] : [x, z];
+    who.pushed = { since, tick: play.tick, change: all, push: blow };
     if (all < STAGGERS) continue;
     // One blow counts once, in the tick in which it gets that hard.
     const isNew = all - more < STAGGERS;
@@ -331,14 +342,16 @@ const peopleMeet = (
     if ("along" in who) {
       if (falls && !isOnBag(who.along)) who.down = play.tick + Math.round(LIES * TICKS);
       if (!falls || !who.down) continue;
-      facts.push({ type: "fell", who: who.id, by, tick: play.tick, stands: who.down });
+      facts.push({ type: "fell", who: who.id, by, tick: play.tick, stands: who.down, push: blow });
     } else {
       if (isNew) who.busyUntil = Math.max(who.busyUntil, play.tick + Math.round(SHAKES * TICKS));
       if (!falls) continue;
-      who.skid = groundFielder(who, play.tick, hands.weather, supportOf(hands, who));
-      who.busyUntil = who.skid.stand;
-      const { skid } = who;
-      facts.push({ type: "fell", who: who.id, by, tick: play.tick, stands: skid.stand, skid });
+      const skid = groundFielder(who, play.tick, hands.weather, supportOf(hands, who));
+      skid.stand = Math.max(skid.stand, play.tick + Math.round(LIES * TICKS));
+      who.skid = skid;
+      who.busyUntil = skid.stand;
+      const { stand: stands } = skid;
+      facts.push({ type: "fell", who: who.id, by, tick: play.tick, stands, push: blow, skid });
     }
   }
 };
@@ -360,6 +373,17 @@ const asSeen = (r: RunnerNow): OnTheRun[] => {
     { at: [corner[0] - vx * left, corner[1] - vz * left], velocity: [vx * r.pace, vz * r.pace] },
   ];
 };
+
+/** Metres from second base within which a runner on the move is about to get there, or just left. */
+const NEARS_SECOND = 14;
+/** On the infield side of second he would cross a runner's way. Until the runner is by, he waits. */
+const crossingSecond = (f: FielderNow, runners: readonly OnTheRun[]): boolean =>
+  f.z < BAG_AT[2][1] &&
+  runners.some(
+    ({ at, velocity }) => hypot(...velocity) > 0.5 && distance(at, BAG_AT[2]) < NEARS_SECOND,
+  );
+const coversAt = (f: FielderNow, bag: Bag, runners: readonly OnTheRun[]): GroundSpot =>
+  coverSpot(bag, crossingSecond(f, runners) ? [f.x, f.z] : undefined);
 
 const moveFielder = (
   play: LivePlay,
@@ -385,7 +409,7 @@ const moveFielder = (
     intent?.do === "go" || intent?.do === "dive"
       ? intent.to
       : intent?.do === "cover"
-        ? coverSpot(intent.bag as Bag)
+        ? coversAt(f, intent.bag as Bag, runners)
         : null;
   const to = giveWay(f, wants, inHisWay(play, f, runners));
   if (!to && f.vx === 0 && f.vz === 0) return;
@@ -564,11 +588,11 @@ const release = (play: LivePlay, path: BallPath) => {
 const targetOf = (play: LivePlay, to: ThrowTo): GroundSpot => {
   if (typeof to === "number") {
     // To the chest of whoever covers, who stands beside the base.
-    const isCovered = play.fielders.some((f) => {
+    const covers = play.fielders.find((f) => {
       const intent = play.intents[f.id];
       return intent?.do === "cover" && intent.bag === to;
     });
-    return isCovered ? coverSpot(to) : BAG_AT[to];
+    return covers ? coversAt(covers, to, running(play).flatMap(asSeen)) : BAG_AT[to];
   }
   const mate = play.fielders.find((f) => f.id === to);
   return mate ? [mate.x, mate.z] : HOME;

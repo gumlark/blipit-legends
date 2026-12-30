@@ -11,8 +11,9 @@ import {
   smooth,
   sub,
 } from "../motion/vec";
-import { type Fall, fallAt, KEPT, letFall, type Limb, type Rapier } from "../physics/gearFall";
+import { type Fall, fallAt, KEPT, letFall, type Limb } from "../physics/gearFall";
 import { limbsOf } from "./limbs";
+import { startedRapier } from "./startedRapier";
 import type { ActorTrack, Headgear, Lying } from "./types";
 import { type Gear, inHand, onHim, type Placed } from "./worn";
 
@@ -22,12 +23,7 @@ import { type Gear, inHand, onHim, type Placed } from "./worn";
  * the highlights build a play without what came before it, and then it can come to rest elsewhere.
  */
 
-let rapier: Rapier | null = null;
-/** Hands in Rapier, already started. Before that nothing comes off anybody's head. */
-export const handInRapier = (started: Rapier | null): void => {
-  rapier = started;
-};
-export const canFall = (): boolean => rapier !== null;
+export const canFall = (): boolean => startedRapier() !== null;
 
 /** Seconds in which it works itself loose on the head before it goes. */
 export const LOOSENS = 0.22;
@@ -156,7 +152,7 @@ function* letGo(track: ActorTrack, how: Loosened, limbs: Work["limbs"]): Work["r
   yield [];
   const from = before(track, t - 1e-4, how);
   yield [];
-  return yield* letFall(rapier!, {
+  return yield* letFall(startedRapier()!, {
     gear: equipment.head,
     mirrored: equipment.earFlap === "r",
     size: physique.height,
@@ -182,7 +178,7 @@ const judge = (track: ActorTrack, work: Work, way: readonly number[]): void => {
 /** Goes on with it until it is done or the time is up. Says whether it is done. */
 export const workOnFall = (track: ActorTrack, milliseconds = Infinity): boolean => {
   const { headgear } = track;
-  if (!headgear?.thrown || !rapier) return true;
+  if (!headgear?.thrown || !canFall()) return true;
   let work = works.get(headgear);
   if (!work) {
     // What a hand throws goes where it was thrown.

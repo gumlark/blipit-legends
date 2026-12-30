@@ -90,6 +90,8 @@ export interface Bump {
   who: FielderNow | RunnerNow;
   by: PlayerId;
   change: number;
+  /** The change with its direction. */
+  push: GroundSpot;
 }
 
 const isRunner = (p: Person): p is Extract<Person, { before: number }> => "before" in p;
@@ -142,9 +144,10 @@ export const bump = (
       const p = people[g]!;
       const { at, velocity } = after[k]!;
       const [vx, vz] = velocity;
-      const change = hypot(vx - velocities[k]![0], vz - velocities[k]![1]);
+      const push: GroundSpot = [vx - velocities[k]![0], vz - velocities[k]![1]];
+      const change = hypot(...push);
       const by = people[group[k === 0 ? 1 : 0]!]!.who.id;
-      if (change > 0) bumps.push({ who: p.who, by, change });
+      if (change > 0) bumps.push({ who: p.who, by, change, push });
       if (!isRunner(p)) {
         [p.who.x, p.who.z] = at;
         [p.who.vx, p.who.vz] = velocity;

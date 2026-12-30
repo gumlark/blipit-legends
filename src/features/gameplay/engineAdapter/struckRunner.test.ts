@@ -44,7 +44,7 @@ describe("a throw and a runner in its way", () => {
 describe("in a whole game", () => {
   it("leaves the ball live: somebody picks it up, and nobody is out for it", () => {
     const events: GameEvent[] = [];
-    playGame(testSetup(1093), { physics, observe: (news) => events.push(...news) });
+    playGame(testSetup(1106), { physics, observe: (news) => events.push(...news) });
     const at = events.findIndex((e) => e.type === "struck");
     expect(at).toBeGreaterThan(0);
     const next = events

@@ -4,7 +4,8 @@ import { comingLoose, fallenAt, LOOSENS } from "./fall";
 import type { ActorTrack, Lying } from "./types";
 import { comingOn, type Gear, inHand, onHim, type Placed, SETTLES } from "./worn";
 
-export { canFall, fallenAt, handInRapier, workOnFall } from "./fall";
+export { canFall, fallenAt, workOnFall } from "./fall";
+export { handInRapier } from "./startedRapier";
 export { CENTER, type Gear, gripOn } from "./worn";
 
 /** Where a mask or hat is that nobody wears, and which way it is turned. */

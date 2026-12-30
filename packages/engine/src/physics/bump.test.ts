@@ -61,6 +61,9 @@ describe("a runner and a fielder who meet", () => {
       ["SS", "R"],
       ["R", "SS"],
     ]);
+    const [onHim, onRunner] = pushed.map(({ push }) => push);
+    expect(onHim![0] * onRunner![0] + onHim![1] * onRunner![1]).toBeLessThan(0);
+    pushed.forEach(({ push, change }) => expect(Math.hypot(...push)).toBeCloseTo(change, 5));
     expect(r.pace).toBeLessThan(8);
     expect(Math.hypot(f.vx, f.vz)).toBeGreaterThan(0.5);
     expect(distance(runnerSpot(r), [f.x, f.z])).toBeGreaterThan(0.4);

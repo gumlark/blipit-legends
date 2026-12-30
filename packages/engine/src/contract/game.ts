@@ -244,6 +244,8 @@ export interface Pushed {
   since: number;
   tick: number;
   change: number;
+  /** The same with its direction over the ground. */
+  push: GroundSpot;
 }
 
 export interface FielderNow {
