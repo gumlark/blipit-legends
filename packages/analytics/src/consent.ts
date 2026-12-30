@@ -1,5 +1,4 @@
-import { type Choice, readChoice, validAge, writeChoice } from "./choice";
-import { newId } from "./storage";
+import { type Choice, readChoice, readId, renewId, validAge, writeChoice } from "./choice";
 import type { Answer, Reporter } from "./types";
 const ANSWER_KEY = "blipit:recordingAnswer";
 // Older builds discard answers they don't recognize. Keep the full opt-out separate.
@@ -61,6 +60,7 @@ export function consent(win: Window, environment: Reporter["environment"], mayRe
         : shared;
     if (keep && (keep !== shared || keep.answer === "off")) writeChoice(win, keep);
     if (keep) put(SHARED, "1");
+    if (keep?.answer === "yes") renewId(win, keep.at);
     return keep;
   };
   const optedOut = () =>
@@ -70,12 +70,11 @@ export function consent(win: Window, environment: Reporter["environment"], mayRe
     if (mayRemember) return sharedChoice()?.answer;
   };
   /** Only a player who said OK has one. */
-  const playerId = () => (mayRemember ? readChoice(win)?.id : undefined);
+  const playerId = () => (mayRemember ? readId(win) : undefined);
   const keep = (answer: Answer) => {
-    const before = readChoice(win);
     const at = Date.now();
-    const id = answer === "yes" ? (before?.id ?? newId()) : undefined;
-    writeChoice(win, { answer, at, id });
+    writeChoice(win, { answer, at });
+    if (answer === "yes") renewId(win, at);
     put(SHARED, "1");
     if (answer === "no") keepNo(at);
     else drop(ANSWER_KEY);

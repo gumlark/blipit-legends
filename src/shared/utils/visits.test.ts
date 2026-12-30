@@ -15,9 +15,9 @@ const EDGE = "Mozilla/5.0 (Windows NT 10.0) Chrome/143.0 Safari/537.36 Edg/143.0
 
 const STAMP = { version: "1.2.0", sha: "abc1234" };
 
-const ID = "01a29f87-3900-7c18-a214-dc5db859a1be";
 /** The cookies of every page here, as of one site. */
-const jar = new Map<string, string>();
+const jar = new Map<string, { value: string; until: number }>();
+const keptCookies = () => [...jar].filter(([, cookie]) => cookie.until > Date.now());
 
 /** Runs the file as a page of `url` would. */
 const visit = (
@@ -42,14 +42,17 @@ const visit = (
     referrer,
     currentScript: { dataset: { ...STAMP, ...(isHelp && { page: "help", route: helpRoute }) } },
     get cookie() {
-      return [...jar].map((pair) => pair.join("=")).join("; ");
+      return keptCookies()
+        .map(([name, { value }]) => `${name}=${value}`)
+        .join("; ");
     },
     set cookie(cookie: string) {
       cookies.push(cookie);
       const [pair, ...rest] = cookie.split("; ");
       const [name, value] = pair.split("=");
-      if (rest.includes("Max-Age=0")) jar.delete(name);
-      else jar.set(name, value);
+      const seconds = Number(rest.find((part) => part.startsWith("Max-Age="))!.slice(8));
+      if (seconds > 0) jar.set(name, { value, until: Date.now() + seconds * 1000 });
+      else jar.delete(name);
     },
   };
   const browser = {
@@ -650,9 +653,9 @@ it("keeps an older no through reload without granting recording permission", () 
   });
 });
 
-it("forgets an answer after half a year, and one it can't read", () => {
+it("forgets an answer after a year, and one it can't read", () => {
   visit(HOME).page.blipitReport!.setAnswer("yes");
-  const later = vi.spyOn(Date, "now").mockReturnValue(Date.now() + 181 * DAY_MS);
+  const later = vi.spyOn(Date, "now").mockReturnValue(Date.now() + 366 * DAY_MS);
   expect(visit(HOME).page.blipitReport!.answer).toBeUndefined();
   expect(localStorage.getItem("blipit:recordingAnswer")).toBeNull();
   later.mockRestore();
@@ -691,25 +694,40 @@ it("gives a player who says OK one id, shared by every page, until they take it 
   expect(later.sent()[0].distinct_id).toBe(id);
   expect(later.sent()[0].properties.$session_id).not.toBe(first.sent()[1].properties.$session_id);
   later.page.blipitReport!.setAnswer("no");
-  expect(jar.get("blipit_player")).not.toContain(id);
+  expect(jar.has("blipit_id")).toBe(false);
   report("$pageview", {}, "/");
   expect(first.sent()[2].distinct_id).not.toBe(id);
   later.page.blipitReport!.setAnswer("yes");
   expect(later.page.blipitReport!.tabId).not.toBe(id);
 });
 
-it("ends the id half a year after the OK, however often the player visits", () => {
+it("keeps the id while the player returns within half a year, and asks again after a year", () => {
+  const at = Date.now();
+  visit(HOME).page.blipitReport!.setAnswer("yes");
+  const later = (days: number) => {
+    vi.spyOn(Date, "now").mockReturnValue(at + days * DAY_MS + 60_000);
+    sessionStorage.clear();
+    return visit(HOME).page.blipitReport!;
+  };
+  const id = later(0).tabId;
+  expect(later(179).tabId).toBe(id);
+  expect(later(358).tabId).toBe(id);
+  const asked = later(366);
+  expect(asked.answer).toBeUndefined();
+  expect(asked.tabId).not.toBe(id);
+  expect(keptCookies().map(([name]) => name)).not.toContain("blipit_id");
+});
+
+it("starts a new id, without asking, after half a year away", () => {
   const at = Date.now();
   visit(HOME).page.blipitReport!.setAnswer("yes");
   const id = visit(HOME).page.blipitReport!.tabId;
-  vi.spyOn(Date, "now").mockReturnValue(at + 179 * DAY_MS);
-  sessionStorage.clear();
-  expect(visit(HOME).page.blipitReport!.tabId).toBe(id);
   vi.spyOn(Date, "now").mockReturnValue(at + 181 * DAY_MS);
   sessionStorage.clear();
-  const expired = visit(HOME).page.blipitReport!;
-  expect(expired.answer).toBeUndefined();
-  expect(expired.tabId).not.toBe(id);
+  const back = visit(HOME).page.blipitReport!;
+  expect(back.answer).toBe("yes");
+  expect(back.tabId).not.toBe(id);
+  expect(jar.has("blipit_id")).toBe(true);
 });
 
 it.each(["no", "off"] as const)(
@@ -721,10 +739,10 @@ it.each(["no", "off"] as const)(
     else localStorage.setItem("blipit:recordingAnswer", JSON.stringify({ answer, at: Date.now() }));
     expect(visit(LIVE).page.blipitReport!.answer).toBe(answer);
     // From then on the latest answer counts, whichever game it was given in.
-    jar.set(
-      "blipit_player",
-      encodeURIComponent(JSON.stringify({ a: "yes", at: Date.now(), id: ID })),
-    );
+    jar.set("blipit_player", {
+      value: encodeURIComponent(JSON.stringify({ a: "yes", at: Date.now() })),
+      until: Date.now() + DAY_MS,
+    });
     expect(visit(LIVE).page.blipitReport!.answer).toBe("yes");
   },
 );
@@ -732,8 +750,8 @@ it.each(["no", "off"] as const)(
 it("sets no cookie and gives no id on staging", () => {
   const { page, sent, cookies } = visit(STAGING);
   page.blipitReport!.setAnswer("yes");
-  expect(jar.has("blipit_player")).toBe(false);
-  expect(cookies.join()).not.toContain("blipit_player");
+  expect(jar.size).toBe(0);
+  expect(cookies.join()).not.toContain("blipit_");
   expect(sent()[0].distinct_id).toBe(page.blipitReport!.visit);
 });
 

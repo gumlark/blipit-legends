@@ -3,7 +3,7 @@
 What the game tells PostHog. What 3D Broadcast reports is in [broadcast/analytics.md](broadcast/analytics.md). Every new feature adds its own reports here, see "New features come with reports" in [AGENTS.md](../AGENTS.md).
 
 - Both `blipit.net` and `legends.blipit.net` report as production. Their staging sites, `staging.blipit.net` and `staging.legends.blipit.net`, report as staging. Previews, local builds, tests, robots and AI visits do not, see [below](#tests-and-ai-visits). Every event says which site it came from in `environment`: `production`, `staging` or `preview`, by the address of the page. Leave the last two out of every chart about players with "is not", because events from before 2026-12-23 have no `environment`. The [Legends analytics package](../packages/analytics/README.md) checks both sites. The game reaches it through `sendEvent` and `sendPageView` (`src/shared/utils/analytics.ts`).
-- No cookies or person profiles. Production keeps a random tab ID and visit facts in `sessionStorage` under `blipit:visit`. A reload or help page in that tab continues the visit for up to 24 hours. Recording requires a separate yes. No stable device ID is sent across visits.
+- No person profiles. Nobody is recognized across visits without an OK (see "Players who said OK" below). Production keeps a random tab ID and visit facts in `sessionStorage` under `blipit:visit`. A reload or help page in that tab continues the visit for up to 24 hours. Recording requires a separate yes.
 - Reports go to `https://e.gumlark.com`, the address all of the studio's sites share. It is a proxy that PostHog runs. To change it, change `SERVER` in `public/visits.js`.
 - Global Privacy Control or Do Not Track blocks both providers. `@blipit/analytics` checks the signals and connection again when a report leaves the idle queue. It drops blocked and offline events. `src/shared/utils/webAnalytics.ts` loads Vercel Analytics only on a Vercel build with an active reporter and page filter. A missing or blocked `visits.js` disables both providers.
 - No player, team or save names, no seeds, nothing anybody typed. `sendEvent` drops any text with a space or a capital letter, but that is a second check: only pass fixed codes. Pages are reported by their route, `/teams/:teamId/edit`, without the id.
@@ -144,7 +144,7 @@ ORDER BY first_week, weeks_later LIMIT 64
 
 ## Errors
 
-`src/shared/utils/reportErrors.ts` tells PostHog's error tracking about errors that nothing in the game catches, those behind the "something went wrong" page, and those the game logs with `appLog.error` before it goes on. They are sent like the events above: no cookies, nothing for a browser that asks not to be tracked.
+`src/shared/utils/reportErrors.ts` tells PostHog's error tracking about errors that nothing in the game catches, those behind the "something went wrong" page, and those the game logs with `appLog.error` before it goes on. They are sent like the events above: nothing for a browser that asks not to be tracked.
 
 - An error is sent as its type, the place in our code and a short fixed text: the beginning of a message that browsers write themselves, or an error code, with the part of the database it is about (such as `DB6 batterGameStats`). Anything else can hold a name or a whole save, so it is left out; the place in the code tells those errors apart.
 - Only JavaScript files in the published game and help asset folders qualify as stack frames. Reports strip script URL queries and fragments, and use a fixed set of error types.
@@ -162,12 +162,28 @@ The "something went wrong" page (`CrashScreen`) also offers a report to copy, wr
 
 The home screen offers recording separately from anonymous counting. The choice belongs to this origin.
 
-- **No thanks** keeps anonymous counting and stops replay. **OK** also loads the masked recorder. The game saves the answer for 180 days under `blipit:recordingAnswer`. Existing valid answers keep their original expiry and discard the old device ID. Closing the question the first time counts as **No thanks**; when changing an answer it changes nothing.
+- **No thanks** keeps anonymous counting and stops replay. **OK** also loads the masked recorder. An OK or a No thanks lasts a year from the day it was given. An earlier No thanks keeps its own day and loses any old device ID. An earlier OK, from before the question mentioned the ID, is asked again. Closing the question the first time counts as **No thanks**; when changing an answer it changes nothing.
 - **Don’t count me** stops both providers and recording. A separate flag in local storage (`blipit:countingOff`) survives the recording choice’s expiry and older builds clearing that choice. It applies to this origin until the player changes it or clears storage. Players change the choice in Settings (`RecordingSetting`). Open tabs follow changes. If storage is unavailable the choice may last only for this page.
 - `QUESTION_IS_ON` in `src/features/recording/switch.ts` controls the question and recording. The SDK uses memory only.
 - `masking.ts` hides all text but numbers (scores, counts, averages; no more than three digits in one piece of text), all fields and every attribute that isn't needed to draw the page. Words that are always the same can be shown with `SHOWN_IN_RECORDINGS`; never use it where a name can appear. The 3D picture is not recorded.
 
-Staging never asks and never records. PostHog records only while session replay is on in its project settings. The free recordings are shared by all of the studio's projects, so keep a spending limit on them. Children: the UK's Children's Code covers online games that children are likely to use and wants the private choice as the default, which it is here; the US children's law (COPPA) covers sites aimed at children, or that know a user is under 13, which as we read it is not this one. So the question tells anyone under 16 to say no. The question has the same words as in Verticopolis, the owner's choice of 2026-12-30, but for two things BlipIt doesn't do: use cookies and note the language. It links to the studio's policy at gumlark.com/privacy: keep the two in step. This was read on 2026-12-22 and is not legal advice.
+### Players who said OK
+
+After an OK on blipit.net or a subdomain, events and recordings go out under one random player ID (`packages/analytics/src/choice.ts`), so the same player can be followed from visit to visit and from one BlipIt sports game to another. Two cookies, readable only by blipit.net and its subdomains, hold it:
+
+| Cookie          | Holds                        | Lasts                                                             |
+| --------------- | ---------------------------- | ----------------------------------------------------------------- |
+| `blipit_player` | the answer and its day       | a year from the answer; "Don't count me" for as long as visits go |
+| `blipit_id`     | the player ID, only after OK | half a year from the last visit, never past the OK                |
+
+- No thanks and "Don't count me" delete the ID at once, in every game. Saying OK again starts a new one.
+- One answer covers every game. A game's own older No thanks or "Don't count me" is taken in once, and the more private answer wins.
+- Staging, previews and test visits have no ID.
+- Another BlipIt game joins by using the same question wording and this code.
+- Safari may drop a cookie set by a script after seven days without a visit. Such a player is asked again and gets a new ID. Not yet tried on a real device.
+- A recording that runs past 24 hours in one open tab stays under the player ID.
+
+Staging never asks and never records. PostHog records only while session replay is on in its project settings. The free recordings are shared by all of the studio's projects, so keep a spending limit on them. Children: the UK's Children's Code covers online games that children are likely to use and wants the private choice as the default, which it is here; the US children's law (COPPA) covers sites aimed at children, or that know a user is under 13, which as we read it is not this one. So the question tells anyone under 16 to say no. The question has the same words as in Verticopolis, the owner's choice of 2026-12-30, but it names all BlipIt sports games and the cookie, and leaves out the language, which BlipIt doesn't note. It links to the studio's policy at gumlark.com/privacy: keep the two in step. This was read on 2026-12-22 and is not legal advice.
 
 Recording more, or showing more of the screen, needs the owner's yes and a change to the Privacy section of `help-site/src/content/docs/saves.mdx`.
 
