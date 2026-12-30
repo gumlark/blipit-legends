@@ -21,7 +21,7 @@ import {
 } from "@feat/gameplay/context/managerDecisionValues";
 import { usePresentationGate } from "@feat/gameplay/context/presentation";
 import { useAutoPlayScheduler } from "@feat/gameplay/hooks/useAutoPlayScheduler";
-import { useAway } from "@feat/gameplay/hooks/useAway";
+import { useAway, useOutOfView } from "@feat/gameplay/hooks/useAway";
 import { useClassicBooth } from "@feat/gameplay/hooks/useClassicBooth";
 import { useGameAudio } from "@feat/gameplay/hooks/useGameAudio";
 import { usePitchDispatch } from "@feat/gameplay/hooks/usePitchDispatch";
@@ -129,6 +129,8 @@ export const useGameControls = ({
   const [helpOpen, setHelpOpen] = React.useState(false);
   const [covered, setCovered] = React.useState(false);
   const paused = pausedByUser || helpOpen || covered || away || browsing;
+  const outOfView = useOutOfView();
+  const behindMenu = browsing && !pausedByUser && !helpOpen && !covered && !outOfView;
   const [currentSaveId, setCurrentSaveId] = React.useState<string | null>(null);
 
   // Sanitize values read from localStorage — invalid entries are coerced to safe defaults
@@ -286,6 +288,7 @@ export const useGameControls = ({
     speed: safeSpeed,
     setSpeed,
     paused,
+    behindMenu,
     setPaused,
     setHelpOpen,
     setCovered,

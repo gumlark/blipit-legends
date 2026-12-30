@@ -41,7 +41,7 @@ const DRIFT = 0.14;
 
 export const createBed = (
   ctx: BaseAudioContext,
-  clips: ClipLibrary,
+  clips: Pick<ClipLibrary, "get">,
   output: AudioNode,
 ): CrowdBed => {
   let excitement = RESTING_EXCITEMENT;

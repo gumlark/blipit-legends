@@ -1,6 +1,8 @@
 import { fetchClip } from "./clips";
 import type { Engine } from "./engine";
 import { createEngine } from "./engine";
+import { createMurmur } from "./murmur";
+import { openContext } from "./openContext";
 import type { AudioChannel, CreateStadiumAudio, StadiumAudio } from "./types";
 
 /** How long after asking the clock to start a cue may count on it doing so. */
@@ -8,18 +10,6 @@ const STARTING_MS = 500;
 const PAUSE_FADE = 0.08;
 /** Lets the fade reach silence before the clock stops. */
 const SUSPEND_DELAY_MS = 120;
-
-const openContext = (): AudioContext | null => {
-  const Constructor =
-    window.AudioContext ??
-    (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-  if (!Constructor) return null;
-  try {
-    return new Constructor({ latencyHint: "interactive" });
-  } catch {
-    return null;
-  }
-};
 
 /**
  * Stadium sound for Classic and 3D. Browsers allow no audio before a gesture, so everything is
@@ -35,6 +25,7 @@ export const createStadiumAudio: CreateStadiumAudio = ({ identity, game }) => {
   let excitement: number | null = null;
   let onAir = true;
   const volumes = new Map<AudioChannel, number>();
+  const murmur = createMurmur({ get: (name) => engine?.clip(name) });
   const musicListeners = new Set<Parameters<StadiumAudio["onMusic"]>[0]>();
 
   let startedAt = -Infinity;
@@ -106,8 +97,10 @@ export const createStadiumAudio: CreateStadiumAudio = ({ identity, game }) => {
     setVolume: (channel, volume) => {
       volumes.set(channel, volume);
       engine?.setVolume(channel, volume);
+      if (channel === "crowd") murmur.setVolume(volume);
     },
-    setPaused: (next) => {
+    setPaused: (next, murmurs = false) => {
+      murmur.setOn(next && murmurs && !disposed);
       if (next === paused) return;
       paused = next;
       cancelSuspend();
@@ -158,6 +151,7 @@ export const createStadiumAudio: CreateStadiumAudio = ({ identity, game }) => {
       if (disposed) return;
       disposed = true;
       cancelSuspend();
+      murmur.dispose();
       engine?.dispose();
       engine = null;
       musicListeners.clear();
