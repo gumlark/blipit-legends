@@ -1,5 +1,5 @@
 import { expectNoDatabase } from "./deviceSpace";
-import { databaseName } from "./progressProfile";
+import { databaseName, validName } from "./progressProfile";
 
 /**
  * Direct access to the IndexedDB databases behind RxDB, for when RxDB itself can't open them.
@@ -66,7 +66,7 @@ const withDatabase = async <T>(
   }
 };
 
-/** Names of all databases that hold this app's data, whatever their version. */
+/** The active profile only. A backup must never mix two profiles. */
 export const listRawDatabases = async (): Promise<string[]> => {
   // Firefox before 126 can't list databases, so look in RxDB's own list of collections there.
   if (!("databases" in indexedDB)) {
@@ -205,26 +205,30 @@ export const readRawBackup = async (): Promise<RawBackup> => {
   };
 };
 
-/** Another open tab can hold this up without harm. */
+/** A blocked request can still finish later, but we cannot report success now. */
 export const deleteRawDatabase = (name: string): Promise<void> =>
   new Promise((resolve, reject) => {
     const request = indexedDB.deleteDatabase(name);
     request.onsuccess = () => resolve();
-    request.onblocked = () => resolve();
+    request.onblocked = () => reject(new Error("Another window still has the database open."));
     request.onerror = () => reject(request.error);
   });
 
-/**
- * Permanently deletes all of this app's records. Only ever call this when the player asks.
- *
- * The records go first and RxDB's list of collections last, so that what is left can still be
- * read if this is cut short. The empty databases are then removed, which another open tab can
- * hold up without harm.
- */
+/** Include interrupted imports that never made it into the directory. RxDB's own
+ * list alone cannot identify them, so an exhaustive erase requires enumeration. */
+const allProfiles = async (): Promise<string[]> =>
+  (await indexedDB.databases()).flatMap(({ name }) => {
+    const profile = name && /^rxdb-dexie-([^-]+)--\d+--.+$/.exec(name)?.[1];
+    return name && profile && validName(profile) ? [name] : [];
+  });
+
+/** Only after confirmation. Delete each collection before its profile's catalog so
+ * an interruption leaves the remaining data discoverable. */
 export const deleteRawDatabases = async (): Promise<void> => {
+  const names = await allProfiles();
   expectNoDatabase();
-  const names = (await listRawDatabases()).filter((name) => name !== INTERNAL_DATABASE);
-  names.push(INTERNAL_DATABASE);
-  for (const name of names) await clearRawDatabase(name);
-  await Promise.all(names.map(deleteRawDatabase));
+  const catalog = (name: string) => name.endsWith("--_rxdb_internal");
+  for (const name of names.filter((name) => !catalog(name))) await deleteRawDatabase(name);
+  for (const name of names.filter(catalog)) await deleteRawDatabase(name);
+  if ((await allProfiles()).length) throw new Error("Some saved data remains.");
 };

@@ -396,22 +396,39 @@ describe("saving shirt numbers", () => {
 });
 
 describe("erasing everything", () => {
-  it("leaves nothing behind and lets the app start afresh", async () => {
-    const { deleteRawDatabases, listRawDatabases, readRawBackup } = await import("./rawIndexedDb");
-    expect(await listRawDatabases()).not.toEqual([]);
-    vi.spyOn(indexedDB, "deleteDatabase").mockImplementation(() => {
-      // Another tab holds the database open, so the request waits.
+  it("removes every version, including earlier profiles and interrupted copies", async () => {
+    const { addRawRecords, deleteRawDatabases, getRawDatabaseName, getEarlyOriginalsName } =
+      await import("./rawIndexedDb");
+    const earlier = "ballgameimport" + "a".repeat(32);
+    const interrupted = "ballgameimport" + "b".repeat(32);
+    const unrelated = getRawDatabaseName("teams", 6, "ballgameimport123");
+    const extra = [
+      getRawDatabaseName("engineGames", 0, earlier),
+      getRawDatabaseName("teams", 1, earlier),
+      getEarlyOriginalsName(earlier),
+      getRawDatabaseName("saves", 0, interrupted),
+      unrelated,
+    ];
+    for (const name of extra) await addRawRecords(name, ["docs"], { docs: [ENGINE_GAME] });
+    await deleteRawDatabases();
+    // The earlier Firefox fallback test also leaves Dexie's shared __dbnames catalog.
+    const remaining = (await indexedDB.databases()).map(({ name }) => name);
+    expect(remaining.filter((name) => name?.startsWith("rxdb-dexie-"))).toEqual([unrelated]);
+    const app = await loadApp();
+    expect(await (await app.getDb()).teams.count().exec()).toBe(0);
+  });
+
+  it("reports blocked deletion instead of signaling a fresh start", async () => {
+    const { deleteRawDatabases } = await import("./rawIndexedDb");
+    vi.spyOn(indexedDB, "deleteDatabase").mockImplementationOnce(() => {
       const request = {} as IDBOpenDBRequest;
       queueMicrotask(() => request.onblocked?.({} as IDBVersionChangeEvent));
       return request;
     });
-
-    await deleteRawDatabases();
-
-    const { databases } = await readRawBackup();
-    expect(Object.values(databases).flatMap((stores) => Object.values(stores).flat())).toEqual([]);
-    vi.restoreAllMocks();
-    const app = await loadApp();
-    expect(await (await app.getDb()).teams.count().exec()).toBe(0);
+    try {
+      await expect(deleteRawDatabases()).rejects.toThrow();
+    } finally {
+      vi.restoreAllMocks();
+    }
   });
 });
