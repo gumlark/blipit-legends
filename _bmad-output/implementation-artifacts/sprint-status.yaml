@@ -12,7 +12,7 @@
 #   Its own pull request may then show as closed, so check the files on master.
 # Draft or ready changes often; GitHub has the latest state of each pull request.
 generated: "2026-05-11T18:47:41.946Z"
-last_updated: "2026-12-30T00:45:00.000Z"
+last_updated: "2026-12-30T02:50:00.000Z"
 project: blipit-legends
 project_key: BL
 tracking_system: github
@@ -543,9 +543,8 @@ development_status:
     description: "Story 13.54: LATER. The owner's idea of 2026-12-29, for the picture only"
 
   13-55-distances-on-the-outfield-wall:
-    status: in-progress
-    priority: P2
-    description: "Story 13.55: Asked for by the owner on 2026-12-29. Started. The owner sees pictures first"
+    status: done
+    description: "Story 13.55: Live with 3.9.0 since 2026-12-29 (PR 718)"
 
   epic-13-retrospective:
     status: optional
@@ -760,9 +759,8 @@ development_status:
     description: "Story 15.14: Merged with PR 672 on 2026-12-29. Needs a real iPhone before a release"
 
   15-15-ultra-again-on-android-phones-and-tablets:
-    status: backlog
-    priority: P2
-    description: "Story 15.15: Asked for by the owner on 2026-12-29. A follow-up to PR 704. Not on iPhones and iPads"
+    status: done
+    description: "Story 15.15: Live with 3.9.0 since 2026-12-29"
 
   epic-15-retrospective:
     status: optional
@@ -1042,7 +1040,7 @@ development_status:
   18-37-bat-meets-ball-in-the-shared-rapier-world:
     status: review
     priority: P2
-    description: "Story 18.37: Bats and gloves are next, said the owner on 2026-12-29. PR 725, into next, is ready"
+    description: "Story 18.37: Bats and gloves are next, said the owner on 2026-12-29. PR 725, in the first batch for next (PR 736)"
 
   18-38-play-skipped-games-in-a-web-worker:
     status: review
@@ -1062,12 +1060,12 @@ development_status:
   18-41-rapier-moves-the-ball-in-games:
     status: review
     priority: P2
-    description: "Story 18.41: The owner said to go on, 2026-12-29. PR 717, into next, is reviewed and merges when its checks pass"
+    description: "Story 18.41: The owner said to go on, 2026-12-29. PR 717, in the first batch for next (PR 736)"
 
   18-42-a-ball-that-hits-a-base:
     status: in-progress
     priority: P2
-    description: "Story 18.42: Chosen by the owner on 2026-12-29. Batted balls are in draft PR 729, reviewed. Throws and the announcers follow"
+    description: "Story 18.42: Chosen by the owner on 2026-12-29. Batted balls are in PR 729, in the first batch for next (PR 736). Throws and the announcers follow"
 
   18-43-a-comebacker-off-the-pitcher:
     status: backlog
@@ -1082,12 +1080,12 @@ development_status:
   18-45-walls-fences-and-the-net-in-the-shared-world:
     status: in-progress
     priority: P2
-    description: "Story 18.45: Asked for by the owner on 2026-12-29, with the net and the back fences. The shapes are in draft PR 721, on top of 717"
+    description: "Story 18.45: Asked for by the owner on 2026-12-29, with the net and the back fences. Draft PR 721, for the second batch for next (PR 739). First review done, corrections under way"
 
   18-46-mitts-tags-slides-and-bodies-in-the-shared-world:
     status: in-progress
     priority: P2
-    description: "Story 18.46: Moved up by the owner on 2026-12-29. Gloves for throws and dives are in draft PR 731. One kind of contact per release"
+    description: "Story 18.46: Moved up by the owner on 2026-12-29. Throws and dives are in PR 731, flies and line drives in draft PR 737. Ground balls, scoops and the catcher follow"
 
   18-47-players-umpires-and-coaches-as-rapier-characters:
     status: backlog
@@ -1102,7 +1100,7 @@ development_status:
   18-49-balls-that-hit-helmets-masks-and-faces:
     status: in-progress
     priority: P2
-    description: "Story 18.49: The owner's wish of 2026-12-29. Fouls off masks are in draft PR 729, reactions in draft PR 720. No blood, no serious injuries"
+    description: "Story 18.49: The owner's wish of 2026-12-29. Fouls off masks are in PR 729, reactions in PR 720, approved for the second batch. No blood, no serious injuries"
 
   18-50-work-out-watched-and-managed-games-in-the-worker:
     status: backlog
@@ -1160,9 +1158,14 @@ development_status:
     description: "Story 18.60: The owner said yes on 2026-12-29. After 18.45"
 
   18-61-gloves-that-are-broken-in-and-really-close:
+    status: in-progress
+    priority: P2
+    description: "Story 18.61: The owner's wish of 2026-12-29. Gloves shut at the catch in draft PR 738. Softer leather next, then the shared hand inside"
+
+  18-62-fielders-throw-for-real:
     status: backlog
     priority: P2
-    description: "Story 18.61: The owner's wish of 2026-12-29. First softer leather that closes further, then the shared hand inside"
+    description: "Story 18.62: The owner's wish of 2026-12-29. After the pitch in 18.57, with the same body, hand and release"
 
   epic-18-retrospective:
     status: optional
@@ -1646,9 +1649,8 @@ development_status:
     description: "Story 22.30: Asked for by the owner on 2026-12-29. After the next release"
 
   22-31-offer-an-update-sooner:
-    status: review
-    priority: P2
-    description: "Story 22.31: The owner's question of 2026-12-29. PR 724 fetches six files at a time. Not timed on a real phone yet"
+    status: done
+    description: "Story 22.31: Live with 3.9.0 since 2026-12-29 (PR 724). Not timed on a real phone yet"
 
   22-32-fewer-and-larger-files-in-an-update:
     status: backlog
@@ -1809,9 +1811,8 @@ development_status:
     description: "Story 24.14: PR 684. Released with 3.8.0 on 2026-12-29"
 
   24-15-main-buttons-in-settings-and-practice-match-the-rest-of-the-app:
-    status: in-progress
-    priority: P2
-    description: "Story 24.15: Asked for by the owner on 2026-12-29. Started. The owner sees pictures first"
+    status: done
+    description: "Story 24.15: Live with 3.9.0 since 2026-12-29 (PR 726)"
 
   epic-24-retrospective:
     status: optional
@@ -2010,9 +2011,8 @@ development_status:
     description: "Story 25.40: PR 659, on staging since 2026-12-29. No muscle or support was missing. See How the clothes stay together in packages/scene3d/README.md"
 
   25-41-a-pitchers-legs-turn-into-lines-from-the-side:
-    status: review
-    priority: P1
-    description: "Story 25.41: Reported by the owner with a video on 2026-12-29. PR 714, in batch PR 718"
+    status: done
+    description: "Story 25.41: Live with 3.9.0 since 2026-12-29 (PR 714)"
 
   epic-26:
     status: backlog
@@ -2175,9 +2175,8 @@ development_status:
     description: "Story 27.19: PR 688. Released with 3.8.0 on 2026-12-29"
 
   27-20-swipe-up-or-down-for-an-uppercut-or-a-chop:
-    status: in-progress
-    priority: P2
-    description: "Story 27.20: The owner approved the design on 2026-12-29. One answer at the crack is live with 3.8.0. The flick itself is in draft PR 711, which the owner plays"
+    status: done
+    description: "Story 27.20: Live with 3.9.0 since 2026-12-29 (PR 711)"
 
   27-21-swipe-left-or-right-to-aim:
     status: backlog
@@ -2198,9 +2197,8 @@ development_status:
     description: "Story 27.24: PR 704. Merged with batch PR 709 on 2026-12-29, not released yet"
 
   27-25-practice-and-3d-games-come-back-after-you-switch-apps:
-    status: review
-    priority: P2
-    description: "Story 27.25: From the owner's report on 2026-12-29. PR 713, in batch PR 718. Not tried on a real phone yet"
+    status: done
+    description: "Story 27.25: Live with 3.9.0 since 2026-12-29 (PR 713). Not tried in Safari yet"
 
   27-26-replays-of-your-great-hits:
     status: backlog
