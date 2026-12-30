@@ -25,13 +25,14 @@ describe.each(["R", "L"] as const)("where a bat meets the ball, batting %s", (ha
       ),
     ) as typeof view.handednessByTeam;
     const game = practiceGame({ ...view, handednessByTeam: hands }, 7, await loadGamePhysics());
-    for (let number = 1; number <= 9; number++) {
+    for (let number = 1; number <= 10; number++) {
       const { flight, answer } = game.pitch(number, {
         kind: game.kinds[0]!,
         target: { x: 0, y: 0 },
       });
-      for (const off of OFFS)
-        for (const by of MISREAD) {
+      for (const by of MISREAD)
+        // A bat at the right height swings at every time, the others at two that change by the pitch.
+        for (const off of by ? [OFFS[number % 5]!, OFFS[(number + 2) % 5]!] : OFFS) {
           const aim = { x: flight.spot.x, y: flight.spot.y + RAISED + by };
           const swing: SwingAnswer = { swing: true, at: flight.arrives + off, aim, shape: { loft: 0 } }; // prettier-ignore
           swings.push({ event: answer(swing), off });

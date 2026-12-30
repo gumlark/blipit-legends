@@ -22,9 +22,10 @@ export default defineConfig({
   test: {
     pool: "vmForks",
     poolOptions: { vmForks: { memoryLimit: "2GB" } },
+    // A VM context makes the engine and the movement slower. This file draws eight whole games.
+    poolMatchGlobs: [["**/timeline/catches.test.ts", "forks"]],
     environment: "happy-dom",
     environmentOptions: { happyDOM: { settings: { disableIframePageLoading: true } } },
-    fileParallelism: false,
     globals: true,
     testTimeout: 60_000,
     sequence: { sequencer: LongestFirst },
