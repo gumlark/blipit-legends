@@ -1,0 +1,192 @@
+"""Review the shipping equipment with Mitsuba 3.10, using the recorded finger motion."""
+
+import json
+import sys
+from pathlib import Path
+
+import mitsuba as mi
+import numpy as np
+import trimesh
+from PIL import Image, ImageDraw, ImageFont
+
+from budget import EQUIPMENT
+from patterns import BALL, RADIUS, STYLES
+from poses import HERE, pose, recorded, unpack
+from readback import local, read
+
+
+def make(m, name, tex):
+    f = m.faces
+    normal = m.vertex_normals.copy()
+    mat = {
+        "type": "roughplastic",
+        "alpha": 0.34,
+        "diffuse_reflectance": {"type": "bitmap", "bitmap": mi.Bitmap(np.ascontiguousarray(tex))},
+    }
+    buf = mi.Mesh(
+        name,
+        np.ascontiguousarray(f, dtype=np.uint32),
+        np.array(m.vertices, dtype=np.float32),
+        normal.astype("f"),
+        np.array(m.vertex_attributes.get("uv", np.zeros((len(m.vertices), 2))), dtype="f"),
+    )
+    buf.set_bsdf(mi.load_dict(mat))
+    return buf
+
+
+def draw(shapes, direction=(0, 0, 1), size=344, samples=88, up=(0, 1, 0)):
+    T = mi.ScalarTransform4f
+    aim = np.array([-0.026, 0.131, 0.046])
+    origin = aim + np.array(direction, dtype=float)
+    scene = {
+        "type": "scene",
+        "integrator": {"type": "path", "max_depth": 4},
+        "sensor": {
+            "type": "orthographic",
+            "to_world": T.look_at(origin=origin, target=aim, up=up) @ T.scale(0.203),
+            "film": {
+                "type": "hdrfilm",
+                "width": size,
+                "height": size,
+                "pixel_format": "rgba",
+                "rfilter": {"type": "tent"},
+            },
+            "sampler": {"type": "independent", "sample_count": samples},
+        },
+        "sky": {"type": "constant", "radiance": {"type": "rgb", "value": [0.53, 0.57, 0.64]}},
+        "key": {
+            "type": "directional",
+            "direction": [0.6, -0.9, -0.5],
+            "irradiance": {"type": "rgb", "value": [3.5, 3.1, 2.8]},
+        },
+        "fill": {
+            "type": "directional",
+            "direction": [-0.65, -0.50, 0.7],
+            "irradiance": {"type": "rgb", "value": [1.9, 1.65, 1.55]},
+        },
+        **shapes,
+    }
+    # Mitsuba 3.10's constant emitter rejects per-light visibility.
+    scene["integrator"]["hide_emitters"] = True
+    a = np.array(mi.render(mi.load_dict(scene), spp=samples))
+    rgb = np.clip(a[:, :, :3] + (1 - a[:, :, 3:4]) * np.array([0.76, 0.736, 0.69]), 0, 1)
+    return Image.fromarray((rgb**0.4545 * 255 + 0.5).astype("uint8"))
+
+
+NAMES = ["Catcher’s mitt   /   Bullpen", "First base   /   Crossbar"]
+FILE = ["catcher", "first-base"]
+
+
+def drawpart(index, grip, folder, points=None):
+    p = STYLES[index]
+    a, f, _, _ = read(folder / "equipment-near.glb", p.role)
+    xy = a["POSITION"]
+    v = pose(local(xy), unpack(a), p.role, grip)
+    if points is not None:
+        actual = np.array(points[p.role + str(grip)])
+        np.testing.assert_allclose(v, actual, atol=0.0002)
+        v = actual
+    r, g, _ = (
+        np.asarray(Image.open(folder / "kit-mask.webp").convert("RGB"), dtype="f")[::-1].transpose(2, 0, 1) / 255
+    )
+    dye = np.array([177, 86, 46] if index == 0 else [128, 72, 50])
+    tex = ((dye * (1 - g[..., None]) + np.array([238, 177, 109]) * g[..., None]) * np.sqrt(r[..., None])).astype(
+        "uint8"
+    )
+    m = trimesh.Trimesh(v, f, process=False)
+    m.vertex_attributes["uv"] = a["TEXCOORD_0"] / 65535.0
+    _, ids, inv = np.unique(xy, axis=0, return_index=True, return_inverse=True)
+    q = trimesh.Trimesh(v[ids], inv[f], process=False)
+    m.vertex_normals = q.vertex_normals[inv]
+    return {"glove": make(m, p.role, tex)}
+
+
+def ball():
+    a, b = np.mgrid[:256, :512] / 256
+    # The seams follow a curved double arc. Tiny red stitches give a scale cue.
+    d = a - 0.5 - 0.236 * np.sin(2 * np.pi * b)
+    stitch = (np.abs(d) < 0.029) & (np.abs((b * 48 - abs(d) * 12) % 1 - 0.5) < 0.14)
+    col = np.ones((256, 512, 3)) * [241, 234, 213]
+    col *= 1 - 0.28 * np.exp(-((d / 0.006) ** 2))[..., None]
+    col[stitch] = [156, 28, 19]
+    return {
+        "ball": {
+            "type": "sphere",
+            "center": BALL / 1000,
+            "radius": RADIUS / 1000,
+            "bsdf": {
+                "type": "diffuse",
+                "reflectance": {"type": "bitmap", "bitmap": mi.Bitmap(np.ascontiguousarray(col.astype("uint8")))},
+            },
+        }
+    }
+
+
+def sheet(i, original, points, N=380, spp=32):
+    labels = ["Pocket", "Back", "Thumb", "Fingers", "Tips", "Wrist", "With ball"]
+    angles = [(0, 0, 1), (0, 0, -1), (-1, 0, 0), (1, 0, 0), (0, 1, 0), (0, -1, 0), (0.14, 0.23, 1)]
+    pad = 108
+    top = 146
+    W = 4 * N + pad
+    H = top + len(labels) * N + 86
+    page = Image.new("RGB", (W, H), "#faf8f3")
+    drawtext = ImageDraw.Draw(page)
+    fonts = "C:/Windows/Fonts/" if sys.platform == "win32" else None
+
+    def txt(x, y, s, sz=24, c="#173e3a", bold=False, center=False):
+        f = ImageFont.truetype(
+            fonts + ("segoeuib.ttf" if bold else "segoeui.ttf")
+            if fonts
+            else ("DejaVuSans-Bold.ttf" if bold else "DejaVuSans.ttf"),
+            sz,
+        )
+        drawtext.text((x, y), s, font=f, fill=c, anchor="mm" if center else "lm")
+
+    drawtext.rectangle((0, 0, W, 88), fill="#123b35")
+    txt(26, 43, NAMES[i], 40, "#fffaf1", True)
+    txt(W - 306, 43, "LEFT HAND     /     NEAR", 21, "#f4ca8f", True)
+    for j, label in enumerate(labels):
+        txt(11, top + N * (j + 0.5), label, 18, bold=True)
+    for col, (label, grip) in enumerate(
+        zip(["#772 open", "Open", "Half closed", "Shut"], [0, 0, recorded()["grips"][1], 1])
+    ):
+        x0 = pad + col * N
+        txt(x0 + N * 0.5, 116, label, 24, bold=True, center=True)
+        scene = drawpart(i, grip, EQUIPMENT if col else original, points if col else None)
+        for j, v in enumerate(angles):
+            up = (0, 0, 1) if j in (4, 5) else (0, 1, 0)
+            picture = draw({**scene, **ball()} if j == 6 else scene, v, N, spp, up)
+            page.paste(picture, (x0, top + j * N))
+    for j in range(1, len(labels)):
+        y = top + N * j
+        drawtext.line((0, y, W, y), fill="#b8af9e" if j != 6 else "#17433a", width=2 if j != 6 else 5)
+    for x in [pad + N, pad + 2 * N, pad + 3 * N]:
+        drawtext.line((x, top, x, H - 86), fill="#faf8f3", width=3)
+    txt(
+        20,
+        H - 59,
+        "Same scale throughout. Bottom row includes the 73.6 mm ball at the game pocket.",
+        19,
+        bold=True,
+    )
+    txt(
+        20,
+        H - 29,
+        "Equipment mesh and kit mask in studio light. Grips 0, 0.45 and 1 use the game’s recorded joint turns.",
+        18,
+    )
+    out = HERE / "tests"
+    out.mkdir(exist_ok=True)
+    page.save(out / (FILE[i] + ".jpg"), quality=86, subsampling=2, optimize=True)
+    print(FILE[i], flush=True)
+
+
+if __name__ == "__main__":
+    mi.set_variant("scalar_rgb")
+    mi.set_log_level(mi.LogLevel.Error)
+    # First argument is the directory with the parent equipment and kit mask.
+    # Optional second argument is an export of CharacterRig's left-hand points.
+    for category in range(2):
+        sheet(
+            category, Path(sys.argv[1]), json.loads(Path(sys.argv[2]).read_text()) if len(sys.argv) > 2 else None
+        )
