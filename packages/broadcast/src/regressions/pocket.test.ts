@@ -44,7 +44,7 @@ const lurchBefore = (track: ActorTrack, t: number): number => {
 
 /** Seen in recordings: balls went into gloves through the edge or the back of the hand. */
 it("the pocket looks at the ball when it comes into the glove", async () => {
-  const game = startEngineGame(21, {}, await loadGameEngine());
+  const game = startEngineGame(26, {}, await loadGameEngine());
   const events = new Map<number, PlayEvent>();
   game.playOut(() =>
     (game.events() as PlayEvent[]).forEach((event) => events.set(event.seq, event)),

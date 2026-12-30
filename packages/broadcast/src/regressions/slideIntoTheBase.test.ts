@@ -13,7 +13,7 @@ import { isSlide, slidesWith } from "../timeline/baserunning";
 import { buildPlayScript } from "../timeline/buildScript";
 import { type Stage, stageAfter } from "../timeline/stage";
 
-const GAMES = [6, 42];
+const GAMES = [1, 3];
 /** The round tip of a hand or a shoe, metres. */
 const TIP = 0.056;
 /** The recording is in whole centimetres, and its next row can be a little after the touch. */

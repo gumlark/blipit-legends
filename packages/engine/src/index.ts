@@ -2,7 +2,18 @@ export { openBook, writeBook } from "./book";
 export type * from "./contract";
 export { playerOf, sheetProblem } from "./people";
 export type { BatPhysics } from "./physics";
-export { baseball, battedPath, boundaryAt, fenceDistance, placeOf, validPark } from "./physics";
+export {
+  ballAt,
+  baseball,
+  battedPath,
+  boundaryAt,
+  fenceDistance,
+  offRunner,
+  placeOf,
+  type Ran,
+  thrownPath,
+  validPark,
+} from "./physics";
 export {
   blockingCatcher,
   BODY_SURFACES,

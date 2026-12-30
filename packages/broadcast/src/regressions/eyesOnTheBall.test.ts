@@ -32,7 +32,7 @@ const awayFrom = (track: ActorTrack, t: number, ball: Vec3): number => {
 
 /** Reported for two doubles off the wall: taken with the back to the ball. */
 it("outfielders face the ball that comes back to them off the wall", async () => {
-  const game = startEngineGame(42, {}, await loadGameEngine());
+  const game = startEngineGame(28, {}, await loadGameEngine());
   const events = new Map<number, PlayEvent>();
   game.playOut(() =>
     (game.events() as PlayEvent[]).forEach((event) => events.set(event.seq, event)),
