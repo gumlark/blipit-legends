@@ -12,7 +12,7 @@
 #   Its own pull request may then show as closed, so check the files on master.
 # Draft or ready changes often; GitHub has the latest state of each pull request.
 generated: "2026-05-11T18:47:41.946Z"
-last_updated: "2026-12-30T22:08:00.000Z"
+last_updated: "2026-12-30T22:17:00.000Z"
 project: blipit-legends
 project_key: BL
 tracking_system: github
@@ -1153,7 +1153,7 @@ development_status:
     description: "Story 18.49: The owner's wish of 2026-12-29. Fouls off masks are in PR 729, reactions in PR 720, approved for the second batch. No blood, no serious injuries"
 
   18-50-work-out-watched-and-managed-games-in-the-worker:
-    status: backlog
+    status: in-progress
     priority: P1
     description: "Story 18.50: First-priority follow-up to 4.0.0 (the owner, 2026-12-30), and the engine thread's next work. Measured: planning each play's picture costs more than the engine. First that planning in a worker, then make it cheaper, then the engine's step, a person's swing included. Practice follows. Never works out a play before the manager has decided"
 

@@ -1760,6 +1760,7 @@ The owner asked on 2026-12-29 how a live game can use the worker of the skipped 
   1. Plan each play's picture in a worker, while the picture on the screen keeps moving. The way it works today stays as the fallback.
   2. Make that planning cheaper, starting with the ball in the pitcher's glove.
   3. The engine's own step beside the page, a person's swing included.
+- **Pull request:** [#909](https://github.com/gumlark/blipit-legends/pull/909), a draft with the first step
 - **How the third step works:** The worker holds the running game. The page asks for the next step and shows it. The page keeps the picture, the saving and the buttons.
 - **Never ahead of a person:** In a managed game, nothing is worked out past the next question to the manager. A play is worked out after the answer, never before and then thrown away, so nothing that hasn't happened can leak or be lost. A game that is only watched may be one step ahead.
 - **A person's swing, planned in from the start:** Batting in a game (27.1, 27.4) is built on this worker, so the messages between page and worker have a place for a swing and for a pitch that is still in the air. The page notes the time of the tap itself, so a busy page or a slow message never makes a swing late. The worker works out what the bat did with it.
