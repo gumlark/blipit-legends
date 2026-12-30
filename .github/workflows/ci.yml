@@ -30,8 +30,11 @@ jobs:
     permissions:
       contents: read
       actions: read
+      issues: read
+      pull-requests: read
     outputs:
       passed_on: ${{ steps.tested.outputs.passed-on }}
+      tested_in: ${{ steps.pull.outputs.tested-in }}
       needed: ${{ steps.select.outputs.needed }}
       engine_coverage: ${{ steps.select-engine.outputs.needed }}
     steps:
@@ -59,10 +62,18 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: node scripts/release.ts passed-on >> "$GITHUB_OUTPUT"
 
+      - name: See whether a pull request has tested these files
+        id: pull
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: node scripts/release.ts tested-in >> "$GITHUB_OUTPUT"
+
       - name: See what the pull request needs
         id: changes
         env:
           PASSED_ON: ${{ steps.tested.outputs.passed-on }}
+          TESTED_IN: ${{ steps.pull.outputs.tested-in }}
         run: node scripts/what-to-check.mjs
 
       - name: Select broadcast tests
@@ -111,6 +122,7 @@ jobs:
         id: changes
         env:
           PASSED_ON: ${{ needs.select-broadcast.outputs.passed_on }}
+          TESTED_IN: ${{ needs.select-broadcast.outputs.tested_in }}
         run: node scripts/what-to-check.mjs
 
       - name: Use Node.js
@@ -175,6 +187,7 @@ jobs:
         id: changes
         env:
           PASSED_ON: ${{ needs.select-broadcast.outputs.passed_on }}
+          TESTED_IN: ${{ needs.select-broadcast.outputs.tested_in }}
         run: node scripts/what-to-check.mjs
 
       - name: Use Node.js

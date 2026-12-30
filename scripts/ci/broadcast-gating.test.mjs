@@ -125,6 +125,38 @@ test("one ready PR cannot block another PR or master on a shared shard", () => {
   );
 });
 
+test("a merge of tested files runs the browser tests only on the phones that pull requests leave out", () => {
+  const rows = browserJob.split(/^          - browser: /m).slice(1);
+  const projects = (row, phones, event) =>
+    [
+      ...row
+        .match(/projects: ([\s\S]*?)\n            grep/)[1]
+        .replaceAll("needs.select-browser.outputs.phones != 'extra'", String(phones !== "extra"))
+        .replace(/\(github\.event_name.*?'release\/'\)\)/g, String(event === "push"))
+        .replace(/\$\{\{ (true|false) && '(.*?)' \|\| '' \}\}/g, (_, yes, then) =>
+          yes === "true" ? then : "",
+        )
+        .matchAll(/--project=([\w-]+)/g),
+    ].map(([, name]) => name);
+  for (const row of rows) {
+    const [all, pull, extra] = [
+      ["all", "push"],
+      ["all", "pull_request"],
+      ["extra", "push"],
+    ].map(([phones, event]) => projects(row, phones, event));
+    if (row.startsWith("league")) continue;
+    assert.ok(pull.length > 1 && extra.length === 1);
+    assert.deepEqual([...pull, ...extra].sort(), all.sort());
+  }
+  assert.match(
+    browserJob,
+    /NEEDED: \$\{\{ needs\.select-browser\.outputs\.browser == 'true' && \(needs\.select-browser\.outputs\.phones != 'extra' \|\| matrix\.browser != 'league'\) \}\}/,
+  );
+  // Every step but the first asks for it.
+  const steps = browserJob.split(/^      - name: /m).slice(2);
+  assert.ok(steps.every((step) => /^        if: .*env\.NEEDED == 'true'$/m.test(step)));
+});
+
 test("the checks that master asks for by name fail when any part of the browser tests does", () => {
   const job = browserWorkflow.split("\n  required-names:\n")[1].split("\n  merge-reports:\n")[0];
   assert.match(job, /^    name: E2E \(\$\{\{ matrix\.check \}\}\)$/m);
