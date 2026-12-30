@@ -11,6 +11,7 @@ import { makeBlankPitcher } from "./blankPlayers";
 import {
   type EditorPitcherPlayer,
   editorReducer,
+  type EditorState,
   editorStateToCreateInput,
   initEditorState,
   listEditorProblems,
@@ -945,6 +946,46 @@ describe("a full lineup", () => {
     expect(next.lineup).toHaveLength(9);
     expect(next.lineup[4]).toMatchObject({ name: "Benny", position: "SS" });
     expect(next.bench.map(({ name }) => name)).toEqual(["Starter SS", "Sam"]);
+  });
+
+  it("gives a substitute his own position back on the bench, whichever way he goes", () => {
+    const swap = (
+      from: EditorState,
+      fromSection: "lineup" | "bench",
+      id: string,
+      toIndex: number,
+    ) =>
+      editorReducer(from, {
+        type: "TRANSFER_PLAYER",
+        fromSection,
+        toSection: fromSection === "lineup" ? "bench" : "lineup",
+        playerId: id,
+        toIndex,
+      });
+    const swapped = swap(state, "lineup", starters[2].id, 0);
+    expect(swapped.lineup[2]).toMatchObject({ name: "Benny", position: "2B" });
+    // Either of the two can be the one who is moved, or the substitute goes alone.
+    expect(swap(swapped, "lineup", bench[0].id, 0)).toEqual(state);
+    expect(swap(swapped, "bench", starters[2].id, 2)).toEqual(state);
+    expect(swap(swapped, "lineup", bench[0].id, 2).bench.at(-1)).toEqual(bench[0]);
+  });
+
+  it("keeps a position that was picked for a substitute in the lineup", () => {
+    const swapped = move("lineup", starters[2].id, 0);
+    const picked = editorReducer(swapped, {
+      type: "UPDATE_PLAYER",
+      section: "lineup",
+      index: 2,
+      player: { position: "3B" },
+    });
+    const next = editorReducer(picked, {
+      type: "TRANSFER_PLAYER",
+      fromSection: "lineup",
+      toSection: "bench",
+      playerId: bench[0].id,
+      toIndex: 0,
+    });
+    expect(next.bench[0]).toMatchObject({ name: "Benny", position: "3B" });
   });
 
   it("lets a starter go to the end of the bench", () => {

@@ -15,6 +15,8 @@ import { ModelFrame, ModelNote, ModelPicture, StandIn, Surface } from "./styles"
 
 type Status = "loading" | "ready" | "failed";
 const DRESS_DELAY = 250;
+/** Time to clear the picture first: dressing somebody can hold a slow device up for a second. */
+const CLEAR_DELAY = 40;
 /** Between two photos, in milliseconds. */
 const [SHORTEST_REST, LONGEST_REST] = [20, 2000];
 
@@ -126,6 +128,10 @@ const Players: React.FunctionComponent<PlayersProps> = ({
   // As text, because the editor makes a new object with every key typed.
   const logoText = JSON.stringify(logo);
   const playersText = players && JSON.stringify(players);
+  const people = players?.map(({ id }) => id).join() ?? "";
+  const [shownPeople, setShownPeople] = React.useState(people);
+  // Their name is on the page already, so nobody else may stay in the picture.
+  const isSomebodyElse = ready && shownPeople !== people;
   // Only the first ones: whoever comes later is fetched then.
   const [firstPlayers] = React.useState(players);
 
@@ -170,14 +176,20 @@ const Players: React.FunctionComponent<PlayersProps> = ({
     };
   }, [firstPlayers, fail]);
 
-  const previousSite = React.useRef(site);
+  React.useEffect(() => {
+    if (isSomebodyElse) scene?.clear();
+    // Also for each of several in a row, or one in between could still turn up.
+  }, [scene, isSomebodyElse, people]);
+
+  const previousView = React.useRef({ site, people });
 
   React.useEffect(() => {
     if (!scene) return;
     let isCurrent = true;
     // New uniforms take a moment to make, so wait until typing or dragging a color pauses.
-    const delay = previousSite.current === site ? DRESS_DELAY : 0;
-    previousSite.current = site;
+    const last = previousView.current;
+    const delay = last.people !== people ? CLEAR_DELAY : last.site !== site ? 0 : DRESS_DELAY;
+    previousView.current = { site, people };
     const timer = setTimeout(async () => {
       const team = {
         colors: { primary, secondary },
@@ -190,7 +202,9 @@ const Players: React.FunctionComponent<PlayersProps> = ({
           team,
           playersText ? (JSON.parse(playersText) as UniformPlayer[]) : undefined,
         );
-        if (isCurrent) setStatus("ready");
+        if (!isCurrent) return;
+        setShownPeople(people);
+        setStatus("ready");
       } catch (error: unknown) {
         if (!isCurrent) return;
         appLog.warn("[broadcast] Uniform preview unavailable:", error);
@@ -201,7 +215,7 @@ const Players: React.FunctionComponent<PlayersProps> = ({
       isCurrent = false;
       clearTimeout(timer);
     };
-  }, [scene, primary, secondary, abbreviation, site, logoText, playersText, fail]);
+  }, [scene, primary, secondary, abbreviation, site, logoText, playersText, people, fail]);
 
   const latestAlbum = React.useRef(album);
   React.useLayoutEffect(() => {
@@ -254,7 +268,7 @@ const Players: React.FunctionComponent<PlayersProps> = ({
       role="group"
       aria-label="Uniform preview"
       data-testid="uniform-model"
-      data-ready={ready}
+      data-ready={ready && !isSomebodyElse}
       data-turn={look.turn}
       data-zoom={look.zoom}
       data-shot={framing}
