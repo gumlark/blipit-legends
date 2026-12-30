@@ -3,9 +3,13 @@ import { flushSync } from "react-dom";
 
 import { DEMO_TEAMS } from "@feat/customTeams/generation/demoTeams";
 import { CustomTeamLockedError } from "@feat/customTeams/storage/errors";
+import { PlayBallButton } from "@feat/exhibition/styles";
 import { problemText } from "@feat/space/problemText";
 import ConfirmWindow from "@shared/components/ConfirmWindow";
 import Icon from "@shared/components/Icon";
+import PlayerStage, { type ChosenBy, type Who } from "@shared/components/PlayerStage";
+import PlayerSide from "@shared/components/PlayerStage/PlayerSide";
+import { usePlayerReport } from "@shared/components/PlayerStage/usePlayerReport";
 import { useCustomTeams } from "@shared/hooks/useCustomTeams";
 import { useMediaQuery } from "@shared/hooks/useMediaQuery";
 import { sendEvent } from "@shared/utils/analytics";
@@ -28,7 +32,7 @@ import { nameOf } from "./InfoPanel";
 import { LookPart } from "./LookPart";
 import { LooksWindow } from "./LooksWindow";
 import { positionName } from "./playerConstants";
-import { PlayerIndex } from "./PlayerIndex";
+import { playerGroups } from "./playerGroups";
 import { PlayerMenu } from "./PlayerMenu";
 import type { LookPart as LookKind } from "./playerParts";
 import { openButtonId } from "./PlayerRow";
@@ -48,11 +52,8 @@ import {
   ErrorMsg,
   GenerateBtn,
   KeptNote,
-  NextBtn,
-  PlayerBar,
   SaveBar,
   SaveBtn,
-  SquareBtn,
 } from "./styles";
 import { changesTo, problemsOf, updatesFor } from "./teamChanges";
 import { TeamInfoSection } from "./TeamInfoSection";
@@ -65,11 +66,13 @@ import { usePlayerView } from "./usePlayerView";
 import { useTeamDraft } from "./useTeamDraft";
 import { useTeamLock } from "./useTeamLock";
 import {
+  DoneBar,
   EditorHeader,
   HeaderButton,
   HeaderText,
   Main,
   Picture,
+  PlayerTitle,
   RosterBar,
   RosterSwitch,
   ScrollArea,
@@ -203,8 +206,12 @@ const CustomTeamEditor: React.FunctionComponent<Props> = ({
     go(next, options);
   };
   const openPlayer = (playerId: string) => goTo({ part: open ? part : "players", playerId });
-  const openNeighbor = (by: 1 | -1) =>
-    goTo({ part, playerId: everyone[at + by].player.id }, "", { replace: true });
+  const reportPlayer = usePlayerReport("editor");
+  /** Somebody else on the open player's page. Focus stays, or goes back to what opened the list. */
+  const switchTo = (playerId: string, by: ChosenBy) => {
+    reportPlayer(by);
+    goTo({ part, playerId }, "", { replace: true });
+  };
 
   /** Whoever was just added by hand, to offer another one. */
   const [addedId, setAddedId] = React.useState("");
@@ -418,8 +425,6 @@ const CustomTeamEditor: React.FunctionComponent<Props> = ({
   // ── What is on the page ─────────────────────────────────────────────────────
   const step = STEPS.findIndex((one) => one === part);
   const nextStep = isNew && !open ? STEPS[step + 1] : undefined;
-  const next = open && everyone[at + 1]?.player;
-  const previous = open && everyone[at - 1]?.player;
   const canAddAnother =
     open?.player.id === addedId && !(open.section === "lineup" && state.lineup.length >= 9);
   const unfinished = new Set<EditorPart>(
@@ -428,19 +433,34 @@ const CustomTeamEditor: React.FunctionComponent<Props> = ({
   );
   const openName = open && (open.player.name.trim() || "New player");
   const teamName = [state.city, state.name].map((text) => text.trim()).filter(Boolean);
-  const title = openName ?? (teamName.join(" ") || "New team");
-  const subtitle = (): string => {
-    if (open) {
-      const { id, position, jerseyNumber } = open.player;
-      const number = jerseyNumber ?? savedNumbers.get(id);
-      return [
+  const title = teamName.join(" ") || "New team";
+  const named = (one?: { player: EditorPlayer }) =>
+    one && { id: one.player.id, name: one.player.name.trim() || "New player" };
+  const who = (): Who | undefined => {
+    if (!open || !openName) return undefined;
+    const { id, position, jerseyNumber } = open.player;
+    const number = jerseyNumber ?? savedNumbers.get(id);
+    return {
+      id,
+      name: openName,
+      facts: [
         positionName(position),
         number === undefined ? "" : `#${number}`,
         `${at + 1} of ${everyone.length}`,
       ]
         .filter(Boolean)
-        .join(", ");
-    }
+        .join(", "),
+      groups: playerGroups(teamId, state, savedNumbers, looks),
+      onChoose: switchTo,
+      previous: named(everyone[at - 1]),
+      next: named(everyone[at + 1]),
+      another: canAddAnother
+        ? { label: "Add another", onClick: () => addPlayer(open.section) }
+        : undefined,
+    };
+  };
+  const shown = who();
+  const subtitle = (): string => {
     if (isLocked) return "In a season. Players can’t change until it ends.";
     if (isNew) return "New team";
     return isDemoTeam(teamId) ? "Demo team" : "Edit team";
@@ -532,10 +552,18 @@ const CustomTeamEditor: React.FunctionComponent<Props> = ({
           </HeaderButton>
         )}
         <HeaderText>
-          <EditorTitle id={TITLE_ID} tabIndex={-1} data-testid="team-editor-title">
-            {title}
-          </EditorTitle>
-          <EditorKicker role={open ? "status" : undefined}>{subtitle()}</EditorKicker>
+          {open ? (
+            <PlayerTitle id={TITLE_ID} tabIndex={-1} data-testid="team-editor-title">
+              Player<SrOnly>: {openName}</SrOnly>
+            </PlayerTitle>
+          ) : (
+            <>
+              <EditorTitle id={TITLE_ID} tabIndex={-1} data-testid="team-editor-title">
+                {title}
+              </EditorTitle>
+              <EditorKicker>{subtitle()}</EditorKicker>
+            </>
+          )}
         </HeaderText>
         {onCareerStats && isDesktop && !open && (
           <GenerateBtn
@@ -589,25 +617,30 @@ const CustomTeamEditor: React.FunctionComponent<Props> = ({
 
       <Workspace $layout={layout}>
         <Picture $layout={layout}>
-          <TeamStage
-            teamId={teamId}
-            state={state}
-            player={open?.player}
-            looks={view.shownLooks}
-            savedNumbers={savedNumbers}
-            shot={view.shot}
-            withBat={view.withBat}
-            tab={view.tab}
+          <PlayerStage
+            who={shown}
+            aria-label={open ? "Player" : undefined}
+            picture={
+              <TeamStage
+                teamId={teamId}
+                state={state}
+                player={open?.player}
+                looks={view.shownLooks}
+                savedNumbers={savedNumbers}
+                shot={view.shot}
+                withBat={view.withBat}
+                tab={view.tab}
+              />
+            }
           />
         </Picture>
         {isDesktop && (
           <Side>
-            {open && (
-              <PlayerIndex
-                state={state}
-                savedNumbers={savedNumbers}
-                openId={open.player.id}
-                onOpenPlayer={(playerId) => goTo({ part, playerId }, "", { replace: true })}
+            {shown && (
+              <PlayerSide
+                groups={shown.groups}
+                chosen={shown.id}
+                onChoose={(playerId) => switchTo(playerId, "list")}
               />
             )}
             {layout === "players" && !isLocked && (
@@ -762,49 +795,15 @@ const CustomTeamEditor: React.FunctionComponent<Props> = ({
           </Toast>
         )}
         {open ? (
-          <PlayerBar>
-            <CancelBtn
+          <DoneBar>
+            <PlayBallButton
               type="button"
               onClick={() => goTo({ part: "players" })}
               data-testid="custom-team-player-done"
             >
               Done
-            </CancelBtn>
-            {canAddAnother ? (
-              <NextBtn
-                type="button"
-                onClick={() => addPlayer(open.section)}
-                data-testid="custom-team-add-another"
-              >
-                Add another
-              </NextBtn>
-            ) : (
-              <>
-                <SquareBtn
-                  type="button"
-                  disabled={!previous}
-                  aria-label={
-                    previous
-                      ? `Previous player: ${previous.name.trim() || "New player"}`
-                      : "Previous player"
-                  }
-                  onClick={() => openNeighbor(-1)}
-                  data-testid="previous-player"
-                >
-                  <Icon name="back" size={20} />
-                </SquareBtn>
-                <NextBtn
-                  type="button"
-                  disabled={!next}
-                  onClick={() => openNeighbor(1)}
-                  data-testid="next-player"
-                >
-                  {next ? "Next" : "Last player"}
-                  {next && <small>{next.name.trim() || "New player"}</small>}
-                </NextBtn>
-              </>
-            )}
-          </PlayerBar>
+            </PlayBallButton>
+          </DoneBar>
         ) : (
           <ButtonRow>
             {isNew && step > 0 ? (

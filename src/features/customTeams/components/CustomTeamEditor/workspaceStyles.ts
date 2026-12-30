@@ -1,3 +1,4 @@
+import { stageTitle } from "@shared/components/PlayerStage/styles";
 import { mq } from "@shared/utils/mediaQueries";
 import type * as React from "react";
 import styled, { css } from "styled-components";
@@ -8,6 +9,11 @@ export { SrOnly } from "@blipit/broadcast/components/shared.styles";
 
 /** Which screen is open: a part of the editor, or one player. */
 export type Layout = "name" | "look" | "players" | "player";
+
+/** The list, the picture and the fields of one player. */
+const PLAYER_COLUMNS = css`
+  grid-template-columns: 250px minmax(0, 1fr) minmax(0, 1fr);
+`;
 
 const DESKTOP_COLUMNS: Record<Layout, ReturnType<typeof css>> = {
   name: css`
@@ -24,7 +30,7 @@ const DESKTOP_COLUMNS: Record<Layout, ReturnType<typeof css>> = {
     grid-template-areas: "picture main" "side main";
   `,
   player: css`
-    grid-template-columns: 250px minmax(0, 1fr) minmax(0, 1fr);
+    ${PLAYER_COLUMNS}
     grid-template-areas: "side picture main";
   `,
 };
@@ -38,6 +44,20 @@ export const Workspace = styled.div<{ $layout: Layout }>`
   flex: 1;
   flex-direction: column;
   min-height: 0;
+
+  ${mq.phone} {
+    ${({ $layout }) =>
+      $layout === "player" &&
+      css`
+        /* On a low screen the picture scrolls away, or hardly a field would fit below it. */
+        overflow-y: auto;
+
+        > :last-child {
+          flex-shrink: 0;
+          min-height: 250px;
+        }
+      `}
+  }
 
   ${mq.twoColumns} {
     ${({ $layout }) =>
@@ -61,8 +81,11 @@ export const Workspace = styled.div<{ $layout: Layout }>`
 /** Holds the one 3D picture. It is never taken away, only hidden, so that it loads once. */
 export const Picture = styled.div<{ $layout: Layout }>`
   flex: none;
-  height: clamp(160px, 30dvh, 220px);
+  height: ${({ $layout }) =>
+    /* Room for the name below it, and on a low screen all of it scrolls. */
+    $layout === "player" ? "clamp(290px, 36dvh, 360px)" : "clamp(160px, 30dvh, 220px)"};
   ${({ $layout }) => $layout === "players" && "display: none;"}
+  ${({ $layout, theme }) => $layout === "player" && `padding-inline: ${theme.spacing.sm};`}
 
   ${mq.twoColumns} {
     height: 100%;
@@ -76,7 +99,12 @@ export const Picture = styled.div<{ $layout: Layout }>`
     position: ${({ $layout }) => ($layout === "players" ? "static" : "sticky")};
     top: calc(var(--header-height, 0px) + ${({ theme }) => theme.spacing.lg});
     height: ${({ $layout }) =>
-      $layout === "players" ? "280px" : "clamp(300px, 100dvh - 330px, 560px)"};
+      ({
+        players: "280px",
+        player: "clamp(380px, 100dvh - 260px, 640px)",
+        name: "clamp(300px, 100dvh - 330px, 560px)",
+        look: "clamp(300px, 100dvh - 330px, 560px)",
+      })[$layout]};
     max-height: none;
     padding: 0;
   }
@@ -100,6 +128,10 @@ export const Side = styled.div`
 
   ${mq.desktop} {
     grid-area: side;
+
+    > [data-testid="player-side"] {
+      max-height: clamp(380px, 100dvh - 260px, 640px);
+    }
   }
 `;
 
@@ -163,6 +195,34 @@ export const EditorHeader = styled.header`
   ${mq.desktop} {
     margin-bottom: ${({ theme }) => theme.spacing.md};
     padding: 0;
+  }
+`;
+
+/** Whose page it is stands below the picture. Here it says what kind of page, as in practice. */
+export const PlayerTitle = styled.h1`
+  margin: 0;
+  ${stageTitle}
+
+  &:focus {
+    outline: none;
+  }
+`;
+
+/** Below the fields on a desktop, where the two columns before them have the list and the picture. */
+export const DoneBar = styled.div`
+  button {
+    min-height: ${({ theme }) => theme.sizes.btnLg};
+    margin: 0;
+  }
+
+  ${mq.desktop} {
+    display: grid;
+    ${PLAYER_COLUMNS}
+    gap: ${({ theme }) => theme.spacing.xl};
+
+    button {
+      grid-column: 3;
+    }
   }
 `;
 
@@ -292,7 +352,7 @@ export const PictureNote = styled.div`
 `;
 
 /** Keep the centre of the shot open, especially in a face close-up. */
-export const UniformChoices = styled.div`
+export const UniformChoices = styled.div<{ $atCorners?: boolean }>`
   position: absolute;
   top: ${({ theme }) => theme.spacing.xs};
   left: ${({ theme }) => theme.spacing.xs};
@@ -312,14 +372,29 @@ export const UniformChoices = styled.div`
     grid-column: 1;
   }
 
-  /* On taller pictures the uniforms fill the width, so give these a row of their own. */
-  @container (min-height: 244px) {
-    position: static;
-    display: flex;
-    justify-content: center;
-    flex-wrap: wrap;
-    padding-bottom: ${({ theme }) => theme.spacing.xs};
-  }
+  ${({ $atCorners, theme }) =>
+    $atCorners
+      ? css`
+          top: ${theme.spacing.sm};
+          right: ${theme.spacing.sm};
+          left: ${theme.spacing.sm};
+
+          /* A low picture has its own buttons all the way down the sides, so these go beside them. */
+          @container (min-height: 164px) and (max-height: 211.9px) {
+            right: 60px;
+            left: 60px;
+          }
+        `
+      : css`
+          /* On taller pictures the uniforms fill the width, so give these a row of their own. */
+          @container (min-height: 244px) {
+            position: static;
+            display: flex;
+            justify-content: center;
+            flex-wrap: wrap;
+            padding-bottom: ${theme.spacing.xs};
+          }
+        `}
 
   button {
     pointer-events: auto;

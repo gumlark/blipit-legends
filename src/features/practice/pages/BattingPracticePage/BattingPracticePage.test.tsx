@@ -135,45 +135,49 @@ beforeEach(() => {
 describe("choosing the players", () => {
   it("takes one team and its batter and remembers them", () => {
     open();
-    const fourth = within(screen.getByTestId("practice-batter")).getAllByRole<HTMLInputElement>("radio")[3]!; // prettier-ignore
-    fireEvent.click(fourth);
-    const { name, batting } = teams[0]!.roster.lineup[3]!;
+    const everybody = () => within(screen.getByTestId("player-side")).getAllByRole("button");
+    fireEvent.click(everybody()[3]!);
+    const { id, name, batting } = teams[0]!.roster.lineup[3]!;
     expect(screen.getByTestId("batter-in-3d")).toHaveTextContent(`${name} with a bat`);
-    const about = screen.getByTestId("batter-stage");
-    expect(about).toHaveTextContent(/bats (right|left|both ways), throws (right|left)/);
-    expect(about).toHaveTextContent(`Contact ${batting!.contact}Power ${batting!.power}`);
+    expect(everybody()[3]).toHaveAttribute("aria-current", "true");
+    expect(screen.getByTestId("batter-stage")).toHaveTextContent(
+      /bats (right|left|both ways), throws (right|left)/,
+    );
+    expect(screen.getByTestId("practice-ratings")).toHaveTextContent(
+      `Contact ${batting!.contact}Power ${batting!.power}`,
+    );
     fireEvent.change(screen.getByTestId("practice-level"), { target: { value: "3" } });
     fireEvent.change(screen.getByTestId("practice-climbs"), { target: { value: "stay" } });
     fireEvent.change(screen.getByTestId("practice-throws"), { target: { value: "L" } });
     const saved = JSON.parse(localStorage.getItem("battingPractice")!);
     expect(saved).toMatchObject({
-      picked: { teamId: "ct_a", batterId: fourth.value },
+      picked: { teamId: "ct_a", batterId: id },
       ...{ level: 3, climbs: false, throws: "L" },
     });
     fireEvent.change(screen.getByTestId("practice-team"), { target: { value: "ct_b" } });
-    const first = within(screen.getByTestId("practice-batter")).getAllByRole("radio")[0];
-    expect(first).toBeChecked();
-    expect(first).toHaveAttribute("value", expect.stringContaining("ct_b"));
+    expect(everybody()[0]).toHaveAttribute("aria-current", "true");
+    expect(screen.getByTestId("batter-in-3d").dataset.player).toContain('"ct_b:');
   });
 
   it("goes through the batters with the arrows, round to the first again", () => {
     open();
     const { lineup, bench } = teams[0]!.roster;
-    const menu = screen.getByTestId<HTMLSelectElement>("practice-batter-menu");
-    const names = [...menu.options].map(({ text }) => text);
-    expect(names).toHaveLength(lineup.length + (bench ?? []).length);
-    const shown = () => screen.getByRole("status").textContent;
-    expect(shown()).toContain(names[0]);
-    fireEvent.click(screen.getByRole("button", { name: "Next batter" }));
-    expect(shown()).toContain(names[1]);
-    for (const last of [names[0], names.at(-1)]) {
-      fireEvent.click(screen.getByRole("button", { name: "Previous batter" }));
-      expect(shown()).toContain(last);
-    }
-    fireEvent.click(screen.getByRole("button", { name: "Next batter" }));
-    expect(shown()).toContain(names[0]);
-    fireEvent.change(menu, { target: { value: menu.options[4]!.value } });
-    expect(screen.getByTestId("batter-in-3d")).toHaveTextContent(names[4]!);
+    const names = [...lineup, ...(bench ?? [])].map(({ name }) => name);
+    const said = () => screen.getByRole("status").textContent;
+    // Nothing is read out before somebody else is chosen.
+    expect(said()).toBe("");
+    fireEvent.click(screen.getByRole("button", { name: `Next: ${names[1]}` }));
+    expect(said()).toContain(names[1]);
+    fireEvent.click(screen.getByRole("button", { name: `Previous: ${names[0]}` }));
+    fireEvent.click(screen.getByRole("button", { name: `Previous: ${names.at(-1)}` }));
+    expect(said()).toContain(names.at(-1));
+    expect(said()).toContain(`${names.length} of ${names.length}`);
+    fireEvent.click(screen.getByRole("button", { name: `Next: ${names[0]}` }));
+    expect(screen.getByTestId("batter-in-3d")).toHaveTextContent(names[0]!);
+    expect(sendEvent).toHaveBeenCalledExactlyOnceWith("player_chosen", {
+      where: "practice",
+      how: "arrow",
+    });
   });
 
   it("points to the teams when none can play, and says when they can't be read", () => {
@@ -753,7 +757,7 @@ describe("batting", () => {
     swingOnce();
     fireEvent.click(screen.getByTestId("practice-leave"));
     expect(screen.getByTestId("start-practice")).toHaveTextContent("Go on");
-    const others = within(screen.getByTestId("practice-batter")).getAllByRole("radio");
+    const others = within(screen.getByTestId("player-side")).getAllByRole("button");
     fireEvent.click(others[3]!);
     expect(screen.getByTestId("start-practice")).toHaveTextContent("Start batting");
     expect(screen.queryByRole("button", { name: "Start over" })).not.toBeInTheDocument();

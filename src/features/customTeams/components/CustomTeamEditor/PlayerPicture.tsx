@@ -12,8 +12,8 @@ type Props = {
 };
 
 /**
- * A player's head, with their own hair, beard and cap. Where 3D can't draw them, it is the plain
- * picture of the face they have.
+ * A player's head, with their own hair, beard and cap. Until that is drawn, and where 3D can't draw
+ * it, it is the plain picture of the face they have.
  */
 const PlayerPicture: React.FunctionComponent<Props> = ({ person, face, className }) => {
   const photo = usePlayerPhoto(person);
@@ -22,7 +22,7 @@ const PlayerPicture: React.FunctionComponent<Props> = ({ person, face, className
     <FacePicture
       className={className}
       $at={facePosition(face)}
-      $photo={isComing ? "none" : (photo ?? undefined)}
+      $photo={isComing ? undefined : (photo ?? undefined)}
       data-photo={isComing ? "coming" : photo ? "own" : "plain"}
     />
   );
