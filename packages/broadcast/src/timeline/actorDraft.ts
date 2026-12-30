@@ -74,6 +74,8 @@ interface MarkedMotion {
   height?: number;
   /** Metres farther down the mound that a throw takes the pitcher. */
   strides?: number;
+  /** Seconds of the motion that are left out at its start, for somebody who gets there late. */
+  late?: number;
 }
 
 interface Move {
@@ -366,10 +368,11 @@ export class ActorDraft {
     turn,
     height,
     strides,
+    late = 0,
   }: MarkedMotion): number {
     const info = getMotionInfo(motion, this.params(motion));
     const lead = info.markers[marker] ?? info.duration / 2;
-    const t0 = Math.max(0, at - lead);
+    const t0 = Math.max(0, at - lead + late);
     const end = at - lead + info.duration;
     this.interrupt(t0);
     this.push(motion, t0, end, t0 - (at - lead), target);

@@ -8,6 +8,7 @@ import {
 } from "@blipit/scene3d/field/geometry";
 import { getMotionInfo, slideSeconds } from "@blipit/scene3d/motion";
 import type { MotionName } from "@blipit/scene3d/motion/types";
+import { clamp } from "@blipit/scene3d/motion/vec";
 import { turnBy } from "@blipit/scene3d/timeline/sampling";
 
 import type { BattedPlan } from "./battedBall";
@@ -111,6 +112,13 @@ const HURRIES = 5.4;
 /** Metres that the feet still get closer while the glove goes out to the ball. */
 const STEP_OUT = 0.9;
 
+/** Metres a second over a short way at which there is time for steps that look like steps. */
+const UNHURRIED = 2.5;
+/** Seconds in which there is no time for more than a few steps. */
+const SHORT_WAY = 1;
+/** Seconds of a pickup, at most, for which somebody in a hurry is still on the way: he bends as he comes. */
+const BENDS_LATE = 0.25;
+
 /** Fielder breaks on contact, gets there on time and secures the ball with the right motion. */
 export const pursue = (
   draft: ScriptDraft,
@@ -150,11 +158,17 @@ export const pursue = (
   const yaw = facing ?? (onward ? yawToward(from, ground) : yawToward(ground, HOME));
   const spot = actor.spotFor(motion, "catch", at, yaw, target);
   let running = false;
+  let late = 0;
   if (motion === "field_catch_run") {
     actor.go({ t0, t1: t, via: [spot], carry: true, gait: "run" });
     actor.coast(t, PULLS_UP);
   } else {
-    const latest = Math.max(t0 + 0.1, t - lead);
+    const early = Math.max(t0 + 0.1, t - lead);
+    // On a bullet the pickup has begun already: running on into it would turn them at once.
+    const short = LOW.has(motion) && t - lead >= t0 + 0.1 && early - t0 < SHORT_WAY;
+    const needs = distance(from, spot) / UNHURRIED - (early - t0);
+    if (short) late = clamp(needs, 0, BENDS_LATE);
+    const latest = early + late;
     // On a bullet there is no time for a step: the reach alone has to do it.
     const wanted = distance(from, spot);
     const k = Math.min(1, Math.max(0, (latest - t0 - 0.2) * pace) / Math.max(0.01, wanted));
@@ -198,6 +212,7 @@ export const pursue = (
     marker: "catch",
     at: t,
     running,
+    late,
     target,
     height: traveling ? at[1] : undefined,
     then: traveling ? "jog" : undefined,
