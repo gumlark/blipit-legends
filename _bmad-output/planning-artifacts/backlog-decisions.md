@@ -164,6 +164,10 @@ Why the stories in [epics.md](epics.md) are the way they are: what the owner ask
 - **Why the park is hard coded (18.45, 13.58):** The owner's question. **Decided:** A park describes itself, and one wrong number turns the whole description down. The picture comes later as a story of its own, because stands, crowd and cameras all hang on it.
 - **Caps, helmets and masks (18.63):** The owner on 2026-12-30: they move by real physics and never by a drawn pop. The drafts wait until the owner has seen them.
 
+### Node 26 (22.34)
+
+- **Asked:** The owner on 2026-12-30, with Node 26 on his own computer: should the app's Node version be updated? **Our proposal, not answered yet:** Yes, right after the first release of `next`. **Turned down for now:** Before it. Players get nothing from it, Node 24 has security fixes until April 2028, and a problem in that release should have as few possible causes as can be.
+
 ### Solid players with weight (18.47, 18.66, 18.71)
 
 - **Asked:** The owner on 2026-12-30: "The bodies need to be rigid inside with soft outside", and "their weight and frame should effect their running etc and it should show through their frame". **Decided:** One body with a firm inside and a soft outside, the same in the world and in the picture.
