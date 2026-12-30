@@ -87,7 +87,7 @@ describe("a ball that Rapier moves into the glove", () => {
     const asked: MetBall[] = [];
     const flyInto: BatPhysics["flyInto"] = (_, met) => {
       asked.push(met);
-      return position && { position, velocity, spin: still, pouch: still };
+      return position && { position, velocity, spin: still, seen: velocity };
     };
     return { asked, physics: { ...physics, flyInto } };
   };
@@ -147,7 +147,7 @@ describe("the hand that closes", () => {
         position: still,
         velocity: { ...still, z: speed },
         spin: still,
-        pouch: { ...still, z: pouch },
+        seen: { ...still, z: speed - pouch },
       };
     };
     const { kind } = gloveContact({ ...physics, flyInto }, fast, still, 0, 0, { fingers });
@@ -239,6 +239,18 @@ describe("whose glove and hand it is", () => {
 
 describe("in Rapier", () => {
   beforeAll(() => R.init());
+
+  it("doesn't hold a ball on its way out of a glove that it has turned", () => {
+    let last: ReturnType<typeof flyInto> = null;
+    const real: BatPhysics = { ...physics, flyInto: (...asked) => (last = flyInto(R, ...asked)) };
+    const fingers = closingOf(2, 4);
+    const { kind } = gloveContact(real, { ...still, z: 47 }, still, 0.06, 0.01, { fingers });
+    // Still flying the way it came, but the opening no longer faces there.
+    expect(last!.velocity.z).toBeGreaterThan(0);
+    expect(last!.seen.z).toBeLessThan(0);
+    expect(last!.position.z).toBeLessThan(-GLOVES.fielder.deep);
+    expect(kind).toBe("deflected");
+  });
 
   it.each([3, 10, 20, 34, 47])("a better hand holds all that a poorer one does, at %i m/s", (z) => {
     const real: BatPhysics = { ...physics, flyInto: (...asked) => flyInto(R, ...asked) };

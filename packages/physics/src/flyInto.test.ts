@@ -65,6 +65,14 @@ describe("a ball that flies into something soft", () => {
     }
   });
 
+  it("is seen from the bucket as it turns", () => {
+    const at = (after: number) => flyInto(R, ball, thrown(0.05, 40), bucket(), after)!;
+    const { position, seen } = at(0.03);
+    const next = at(0.0301);
+    for (const axis of ["x", "y", "z"] as const)
+      expect((next.position[axis] - position[axis]) / 0.0001, axis).toBeCloseTo(seen[axis], 0);
+  });
+
   it("isn't touched when it flies past", () => {
     expect(flyInto(R, ball, thrown(0.17, 30), bucket(), 0.03)).toBeNull();
   });

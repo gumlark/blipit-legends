@@ -26,8 +26,8 @@ export interface Pouch {
 
 /** A ball in or beside a pouch. */
 export interface Landed extends Struck {
-  /** How fast the pouch itself moves by then. */
-  pouch: Vector;
+  /** Its velocity as seen from the pouch, which moves and turns itself by then. */
+  seen: Vector;
 }
 
 /**
@@ -62,8 +62,8 @@ const seenFrom = ({ x, y, z, w }: Turn, v: Vector): Vector => {
 /**
  * Where a ball is `after` seconds from the moment that it touches a pouch, for example when fingers
  * have closed. It starts in front of the pouch, as seen from there. The position that comes back is
- * seen from the pouch, which the ball has pushed and turned by then; its velocity and spin are those
- * for somebody who moves as the pouch did at first. Null if the ball flies past.
+ * seen from the pouch, which the ball has pushed and turned by then, and so is `seen`; its velocity and
+ * spin are those for somebody who moves as the pouch did at first. Null if the ball flies past.
  */
 export const flyInto = (
   R: Rapier,
@@ -149,11 +149,13 @@ export const flyInto = (
       else if (lengthOf(flying.translation()) > far) return null;
       last = now;
     }
+    const [at, turn] = [flying.translation(), pouch.rotation()];
+    const leather = pouch.velocityAtPoint(at);
     return {
-      position: seenFrom(pouch.rotation(), minus(flying.translation(), pouch.translation())),
+      position: seenFrom(turn, minus(at, pouch.translation())),
       velocity: flying.linvel(),
       spin: flying.angvel(),
-      pouch: pouch.linvel(),
+      seen: seenFrom(turn, minus(flying.linvel(), leather)),
     };
   } finally {
     world.free();
