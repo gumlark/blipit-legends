@@ -218,7 +218,7 @@ describe("names for 16 teams", () => {
   );
 
   it("are only used by a season of more than eight teams", () => {
-    expect([8, 16].map(autogenVersionFor)).toEqual([5, 6]);
+    expect([8, 16].map(autogenVersionFor)).toEqual([7, 8]);
     expect(generate()[0].autogen.version).toBe(3);
   });
 });

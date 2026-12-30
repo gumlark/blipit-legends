@@ -144,7 +144,10 @@ export type PitchGrip =
   | "changeup"
   | "splitter";
 
-export type BallSegment =
+export type BallSegment = {
+  /** How the ball is turned as this begins, as a quaternion; missing where it goes on from before. */
+  turned?: readonly [x: number, y: number, z: number, w: number];
+} & (
   | {
       t0: number;
       t1: number;
@@ -167,7 +170,27 @@ export type BallSegment =
       /** Recorded angular velocity about world axes, rad/s. */ spin?: Vec3;
     }
   | { t0: number; t1: number; kind: "roll"; from: Vec3; to: Vec3 }
-  | { t0: number; t1: number; kind: "dead"; at: Vec3 };
+  | { t0: number; t1: number; kind: "dead"; at: Vec3 }
+);
+
+/** Where a batted ball strikes a foul pole: the round steel, or the screen on its fair side. */
+export interface FoulPoleTouch {
+  t: number;
+  at: Vec3;
+  /** Metres a second, straight into it. */
+  speed: number;
+  part: "steel" | "screen";
+}
+
+/** A ball in the net behind the plate, at a moment of the script. */
+export interface BigNetTouch {
+  t: number;
+  at: Vec3;
+  /** Out of the net, away from the field. */
+  way: Vec3;
+  /** Metres a second, straight into it. */
+  speed: number;
+}
 
 export type SoundId =
   | "bat_solid"
@@ -186,6 +209,9 @@ export type SoundId =
   | "screen"
   | "net"
   | "wall"
+  | "pole"
+  | "pole_bright"
+  | "pole_screen"
   | "grass"
   | "dirt"
   | "seats"
@@ -390,6 +416,10 @@ export interface PlayScript<Event extends PlayFacts = PlayFacts> {
   highlight: readonly [from: number, to: number];
   actors: ActorTrack[];
   ball: BallSegment[];
+  /** Where the ball flew into the net behind the plate, which gives way there. */
+  inNet?: BigNetTouch | null;
+  /** Where the ball struck a foul pole. */
+  onPole?: FoulPoleTouch | null;
   /** Balls people warm up with, on the field and in the bullpens. Each is in the picture only while it has a segment. */
   spareBalls: BallSegment[][];
   cues: Cue[];

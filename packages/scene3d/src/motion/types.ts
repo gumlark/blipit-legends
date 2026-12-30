@@ -135,6 +135,7 @@ export type MotionName =
   // Between plays: one-shots that start and end in a neutral pose (see clips/neutral.ts)
   | "pitch_rub"
   | "pitch_rosin"
+  | "pitch_basket"
   | "pitch_sign_nod"
   | "pitch_sign_shake"
   | "catcher_signs"

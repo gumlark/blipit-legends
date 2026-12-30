@@ -29,7 +29,9 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
+      actions: read
     outputs:
+      passed_on: ${{ steps.tested.outputs.passed-on }}
       needed: ${{ steps.select.outputs.needed }}
       engine_coverage: ${{ steps.select-engine.outputs.needed }}
     steps:
@@ -40,7 +42,6 @@ jobs:
 
       # First, so that no slow test starts for a pull request that still needs a push.
       - name: Use Node.js
-        if: github.event_name == 'pull_request' && github.base_ref == 'master'
         uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
@@ -51,8 +52,17 @@ jobs:
           BRANCH: ${{ github.head_ref }}
         run: node scripts/release.ts check HEAD^1 "$BRANCH"
 
+      - name: See whether this only cuts a release from a tested commit
+        id: tested
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: node scripts/release.ts passed-on >> "$GITHUB_OUTPUT"
+
       - name: See what the pull request needs
         id: changes
+        env:
+          PASSED_ON: ${{ steps.tested.outputs.passed-on }}
         run: node scripts/what-to-check.mjs
 
       - name: Select broadcast tests
@@ -99,6 +109,8 @@ jobs:
       # The job still runs and passes, because a required check that never reports blocks the merge.
       - name: See what the pull request needs
         id: changes
+        env:
+          PASSED_ON: ${{ needs.select-broadcast.outputs.passed_on }}
         run: node scripts/what-to-check.mjs
 
       - name: Use Node.js
@@ -155,6 +167,8 @@ jobs:
 
       - name: See what the pull request needs
         id: changes
+        env:
+          PASSED_ON: ${{ needs.select-broadcast.outputs.passed_on }}
         run: node scripts/what-to-check.mjs
 
       - name: Use Node.js

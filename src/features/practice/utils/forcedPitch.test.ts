@@ -1,12 +1,16 @@
 import "fake-indexeddb/auto";
 
-import { FORCED_THROWS } from "@blipit/engine";
+import { FORCED_THROWS, type ForcedThrowName } from "@blipit/engine";
 import type { Vec3 } from "@blipit/scene3d/field/geometry";
 import { jointsOf } from "@blipit/scene3d/motion";
 import { FORCED } from "@blipit/scene3d/motion/forcedThrows";
 import { sampleActor, sampleBall, toWorld } from "@blipit/scene3d/timeline/sampling";
 import { loadGamePhysics } from "@feat/gameplay/engineAdapter/physics";
-import { type PracticeGame, practiceGame } from "@feat/gameplay/engineAdapter/practice";
+import {
+  type PitchCall,
+  type PracticeGame,
+  practiceGame,
+} from "@feat/gameplay/engineAdapter/practice";
 import { beforeAll, describe, expect, it } from "vitest";
 
 import { startEngineGame } from "@test/helpers/engine";
@@ -17,6 +21,7 @@ import { chooseCall } from "./pitches";
 import { pitchWords } from "./words";
 
 const NAME = "forces-fastball";
+const CURVE = "forces-curveball";
 const apart = (a: Vec3, b: Vec3) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
 
 let game: PracticeGame;
@@ -30,8 +35,13 @@ beforeAll(async () => {
   const turned = { ...hosts, [starter]: "L" as const };
   lefty = practiceGame({ ...view, handednessByTeam: [visitors, turned] }, 7, physics);
 });
-const thrown = (number: number, { x = 0.4, by = game } = {}) =>
-  by.pitch(number, { kind: "fastball", target: { x, y: 0 }, forced: NAME });
+interface Thrown {
+  x?: number;
+  by?: PracticeGame;
+  name?: ForcedThrowName;
+}
+const thrown = (number: number, { x = 0.4, by = game, name = NAME }: Thrown = {}) =>
+  by.pitch(number, { kind: FORCED_THROWS[name].kind, target: { x, y: 0 }, forced: name });
 
 const pitcherOf = ({ script }: LivePitch) => script.actors.find(({ role }) => role === "P")!;
 const jointsAt = (pitch: LivePitch, t: number): Vec3[] => {
@@ -40,13 +50,19 @@ const jointsAt = (pitch: LivePitch, t: number): Vec3[] => {
 };
 
 describe("the pitch that muscles and fingers throw", () => {
-  it("is the same throw in the engine and in the picture", () => {
-    const { at, velocity, spin } = FORCED_THROWS[NAME];
-    expect(FORCED[NAME].release).toEqual({ at, velocity, spin });
+  it.each([NAME, CURVE] as const)("is the same in the engine and in the picture: %s", (name) => {
+    const { at, velocity, spin } = FORCED_THROWS[name];
+    expect(FORCED[name].release).toEqual({ at, velocity, spin });
   });
 
-  it.each(["R", "L"])("leaves the %s hand where it is, as fast as the forces made it", (hand) => {
-    const pitch = thrown(1, { by: hand === "L" ? lefty : game });
+  it.each([
+    ["R", NAME],
+    ["L", NAME],
+    ["R", CURVE],
+    ["L", CURVE],
+  ] as const)("leaves the %s hand where it is, as the forces made it: %s", (hand, name) => {
+    const pitch = thrown(1, { by: hand === "L" ? lefty : game, name });
+    const { velocity, spin } = FORCED_THROWS[name];
     const { flight } = pitch;
     const live = showPitch(pitch.answer({ swing: false }));
     const { release, script } = live;
@@ -55,8 +71,8 @@ describe("the pitch that muscles and fingers throw", () => {
     expect(apart(before, flight.release!)).toBeLessThan(0.02);
     const speed = apart(sampleBall(script, release - 0.001)!, sampleBall(script, release - 0.002)!);
     expect(speed * 1000).toBeGreaterThan(flight.speed * 0.9);
-    expect(flight.speed * 2.237).toBeCloseTo(86, 0);
-    expect((Math.hypot(...flight.spin!) * 30) / Math.PI).toBeCloseTo(1808, -1);
+    expect(flight.speed).toBeCloseTo(Math.hypot(...velocity), 1);
+    expect(Math.hypot(...flight.spin!)).toBeCloseTo(Math.hypot(...spin), 0);
     expect(flight.spot.x).toBe(0.4);
     // It goes on the way the hand was moving, so the body faces the way it was worked out.
     const [a, b, c] = [-2e-3, -1e-4, 2e-3].map((off) => sampleBall(script, release + off)!);
@@ -73,7 +89,7 @@ describe("the pitch that muscles and fingers throw", () => {
   ] as const)("joins windup and finish without a jump, as %s, %s", (_, hand, watched) => {
     const by = hand === "L" ? lefty : game;
     const first = showPitch(thrown(1, { x: -0.5, by }).answer({ swing: false }));
-    const next = showPitch(thrown(2, { by }).answer({ swing: false }));
+    const next = showPitch(thrown(2, { by, name: CURVE }).answer({ swing: false }));
     const left = watched === null ? null : { script: first.script, time: first.plate + watched };
     const { pitch, begins } = followOn(next, left);
     const frame = 1 / 60;
@@ -99,16 +115,22 @@ describe("the pitch that muscles and fingers throw", () => {
   });
 
   it("comes now and then among the others, always when it is asked for, and by its own name", () => {
-    const kinds = ["fastball", "slider"] as const;
+    const kinds = ["fastball", "slider", "curveball"] as const;
     const calls = (family: "mix" | "forces" | "breaking") =>
       Array.from({ length: 60 }, (_, number) =>
         chooseCall({ seed: 3, number, kinds, family, level: 0 }),
       );
     const some = calls("mix").filter(({ forced }) => forced).length;
     expect(some).toBeGreaterThan(5);
-    expect(some).toBeLessThan(25);
-    expect(calls("forces").every(({ forced }) => forced === NAME)).toBe(true);
-    expect(calls("breaking").some(({ forced }) => forced)).toBe(false);
-    expect(pitchWords(thrown(1).answer({ swing: false }))).toBe("Real throw: Fastball, 86 mph");
+    expect(some).toBeLessThan(30);
+    expect(new Set(calls("forces").map(({ forced }) => forced))).toEqual(new Set([NAME, CURVE]));
+    const fits = ({ kind, forced }: PitchCall) => !forced || FORCED_THROWS[forced].kind === kind;
+    expect([...calls("mix"), ...calls("breaking")].every(fits)).toBe(true);
+    expect(pitchWords(thrown(1).answer({ swing: false }))).toMatch(
+      /^Real throw: Fastball, 9\d mph$/,
+    );
+    expect(pitchWords(thrown(1, { name: CURVE }).answer({ swing: false }))).toMatch(
+      /^Real throw: Curveball, (7|8)\d mph$/,
+    );
   });
 });

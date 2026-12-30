@@ -1,4 +1,4 @@
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 
@@ -10,6 +10,7 @@ import {
   resetAppState,
   waitForNewGameDialog,
 } from "../utils/helpers";
+import { pageTest as test } from "../utils/helpers.pages";
 
 const AXE = readFileSync(createRequire(__filename).resolve("axe-core/axe.min.js"), "utf8");
 
@@ -77,8 +78,26 @@ test.describe("Accessible global navigation", { tag: "@desktop-only" }, () => {
       ).toBeDisabled();
       await page.getByTestId("practice-batting").focus();
       await page.keyboard.press("Shift+Tab");
-      const home = page.getByRole("main").getByRole("link", { name: "Home", exact: true });
+      const home = page.getByRole("link", { name: "BlipIt Baseball Legends Home", exact: true });
+      await expect(
+        page.getByRole("main").getByRole("link", { name: "Home", exact: true }),
+      ).toHaveCount(0);
+      // Move back through the same header controls a keyboard user reaches.
+      await expect(
+        page.getByTestId(width === 320 ? "header-more" : "header-settings"),
+      ).toBeFocused();
+      for (const name of width === 320
+        ? ["teams", "leagues", "home"]
+        : ["help", "stats", "saves", "teams", "leagues", "home"]) {
+        await page.keyboard.press("Shift+Tab");
+        await expect(page.getByTestId("header-" + name)).toBeFocused();
+      }
       await expect(home).toBeFocused();
+      await expect(home).toHaveAttribute("href", "/");
+      const box = (await home.boundingBox())!;
+      expect(box.height).toBeGreaterThanOrEqual(44);
+      expect(box.width).toBeGreaterThanOrEqual(44);
+      await expect(home).toHaveCSS("outline-style", "solid");
       await expect(home).toBeInViewport({ ratio: 1 });
       const covered = await home.evaluate((el) => {
         const { left, top, height } = el.getBoundingClientRect();

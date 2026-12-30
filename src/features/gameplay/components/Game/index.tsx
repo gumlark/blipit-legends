@@ -69,7 +69,7 @@ const Game: React.FunctionComponent<Props> = ({
   onSavingStateChange,
   onGameOver,
 }) => {
-  const { leadsTo } = useGamePlace();
+  const { leadsTo, seasonGameId } = useGamePlace();
   const actionBufferRef = React.useRef<GameAction[]>([]);
   const [db, setDb] = React.useState<BallgameDb | null>(null);
 
@@ -83,7 +83,13 @@ const Game: React.FunctionComponent<Props> = ({
   // Do not dispatch a game action until collision detection is ready.
   const [gameEngine, setGameEngine] = React.useState<GameEngine | undefined>(undefined);
   const [unavailable, setUnavailable] = React.useState(false);
+  // A bare /game may have nothing to resume. Let the existing save lookup tell us.
+  // Keep the loader active after a setup has been consumed so roster preparation can finish.
+  const hasSetup = Boolean(pendingGameSetup || pendingLoadSave || seasonGameId);
+  const [resuming, requestEngine] = React.useReducer(() => true, false);
+  const needsEngine = hasSetup || resuming || gameEngine !== undefined;
   React.useEffect(() => {
+    if (!needsEngine) return;
     let live = true;
     void import("@feat/gameplay/engineAdapter")
       .then((adapter) => {
@@ -114,7 +120,7 @@ const Game: React.FunctionComponent<Props> = ({
     return () => {
       live = false;
     };
-  }, []);
+  }, [needsEngine]);
 
   // Cancel any in-flight TTS when the game page unmounts (e.g. user navigates away).
   React.useEffect(() => {
@@ -161,7 +167,7 @@ const Game: React.FunctionComponent<Props> = ({
     </>
   );
   if (unavailable) return failure;
-  if (!db || gameEngine === undefined) return <LoadingScreen>Loading game…</LoadingScreen>;
+  if (!db || (hasSetup && !gameEngine)) return <LoadingScreen>Loading game…</LoadingScreen>;
 
   return (
     <OpeningBoundary failure={failure}>
@@ -178,6 +184,7 @@ const Game: React.FunctionComponent<Props> = ({
           gameEngine={gameEngine}
         >
           <GameInner
+            requestEngine={gameEngine ? undefined : requestEngine}
             actionBufferRef={actionBufferRef}
             onBackToHome={onBackToHome}
             onNewGame={onNewGame}

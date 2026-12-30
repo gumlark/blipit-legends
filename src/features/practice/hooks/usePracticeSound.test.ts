@@ -1,5 +1,6 @@
 import * as stadium from "@blipit/broadcast/audio";
 import type { StadiumAudio } from "@blipit/broadcast/audio/types";
+import * as booth from "@blipit/broadcast/booth/practice";
 import { useBroadcastSettings } from "@blipit/broadcast/components/settings";
 import type { PlayScript } from "@blipit/broadcast/timeline/playScript";
 import { act, renderHook } from "@testing-library/react";
@@ -7,12 +8,17 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { usePracticeSound } from "./usePracticeSound";
 
+const VISIT = { seed: 1, isBack: false };
 const PLATE = [0, 0.9, 0] as const;
 const lasts = vi.fn();
 const setVolume = vi.fn();
 const playSound = vi.fn(() => ({ lasts }));
 const prepareSounds = vi.fn();
 const playCrowd = vi.fn();
+const walt = {
+  ...{ welcomeBack: vi.fn(), swung: vi.fn(), setPaused: vi.fn(), setOn: vi.fn() },
+  dispose: vi.fn(),
+};
 let clock = 0;
 
 beforeEach(() => {
@@ -21,6 +27,7 @@ beforeEach(() => {
     ...{ prepareSounds, playSound, playCrowd, unlock: () => Promise.resolve(), dispose: () => {} },
     ...{ setVolume, setExcitement: () => {}, setPaused: () => {} },
   } as unknown as StadiumAudio);
+  vi.spyOn(booth, "createPracticeWalt").mockReturnValue(walt);
 });
 afterEach(() => {
   vi.restoreAllMocks();
@@ -35,7 +42,7 @@ const comesIn = (seconds: number) =>
   }) as unknown as PlayScript;
 
 it("lets the hiss end with the ball, also when a swing speeds the picture up again", () => {
-  const { result, unmount } = renderHook(() => usePracticeSound("Mesa Foxes", false));
+  const { result, unmount } = renderHook(() => usePracticeSound("Mesa Foxes", false, VISIT));
   const hear = (at: number, from: number, to: number, rate: number, seconds = 0.4) => {
     clock = at;
     result.current.onHeard(comesIn(seconds), { from, to, rate });
@@ -67,7 +74,7 @@ it("lets the hiss end with the ball, also when a swing speeds the picture up aga
 const TOUCH = { speed: 40, slip: 12, off: 0.1 };
 
 it("ends the swish at the crack, and lets that of a miss go on", () => {
-  const { result, unmount } = renderHook(() => usePracticeSound("Mesa Foxes", false));
+  const { result, unmount } = renderHook(() => usePracticeSound("Mesa Foxes", false, VISIT));
   const hears = (sound: string) =>
     ({
       cues: [{ t: 2, kind: "sound", sound, at: PLATE, gain: 1, touch: TOUCH }],
@@ -94,7 +101,7 @@ it("ends the swish at the crack, and lets that of a miss go on", () => {
 });
 
 it("gets a cheer for a home run, a hand for a long one, and nothing for a short one", () => {
-  const { result, unmount } = renderHook(() => usePracticeSound("Mesa Foxes", false));
+  const { result, unmount } = renderHook(() => usePracticeSound("Mesa Foxes", false, VISIT));
   result.current.onLanded({ feet: 240, isGone: false });
   expect(playCrowd).not.toHaveBeenCalled();
   result.current.onLanded({ feet: 350, isGone: false });
@@ -106,13 +113,54 @@ it("gets a cheer for a home run, a hand for a long one, and nothing for a short 
 
 it("is as loud as the settings of the 3D game say, also when they change", () => {
   const { result, unmount } = renderHook(() => {
-    usePracticeSound("Mesa Foxes", true);
+    usePracticeSound("Mesa Foxes", true, VISIT);
     return useBroadcastSettings();
   });
   const last = (channel: string) =>
     setVolume.mock.calls.findLast(([name]) => name === channel)?.[1];
   expect(last("effects")).toBeGreaterThan(0);
   act(() => result.current[1]({ soundOff: true }));
-  expect([last("effects"), last("crowd")]).toEqual([0, 0]);
+  expect([last("effects"), last("crowd"), last("booth")]).toEqual([0, 0, 0]);
+  expect(walt.setOn).toHaveBeenLastCalledWith(false);
+  act(() => result.current[1]({ soundOff: false }));
+  expect(last("booth")).toBeGreaterThan(0);
+  expect(walt.setOn).toHaveBeenLastCalledWith(true);
   unmount();
+});
+
+it("tells Walt what came of a swing, has him stop with the game, and leaves with him", () => {
+  const { result, rerender, unmount } = renderHook(
+    ({ paused }) => usePracticeSound("Mesa Foxes", paused, VISIT),
+    { initialProps: { paused: false } },
+  );
+  const swing = { came: "homer", feet: 420, faster: false } as const;
+  result.current.onSwung(swing);
+  expect(walt.swung).toHaveBeenCalledExactlyOnceWith(swing);
+  rerender({ paused: true });
+  expect(walt.setPaused).toHaveBeenLastCalledWith(true);
+  unmount();
+  expect(walt.dispose).toHaveBeenCalled();
+});
+
+it("has Walt welcome whoever is back, once and at the start, and nobody new", async () => {
+  const visit = (isBack: boolean) =>
+    renderHook(({ team }) => usePracticeSound(team, false, { seed: 1, isBack }), {
+      initialProps: { team: "Mesa Foxes" },
+    });
+  visit(false).unmount();
+  await act(async () => {});
+  expect(walt.welcomeBack).not.toHaveBeenCalled();
+  const { rerender, unmount } = visit(true);
+  await act(async () => {});
+  expect(walt.welcomeBack).toHaveBeenCalledOnce();
+  rerender({ team: "Alden Aces" });
+  await act(async () => {});
+  expect(walt.welcomeBack).toHaveBeenCalledOnce();
+  unmount();
+  // Sound is allowed only by a later tap.
+  const late = visit(true);
+  clock += 3;
+  await act(async () => {});
+  expect(walt.welcomeBack).toHaveBeenCalledOnce();
+  late.unmount();
 });

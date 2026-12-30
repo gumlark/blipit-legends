@@ -56,20 +56,19 @@ const column = css`
 const Column = styled.div<{ $hasRoom: boolean }>`
   ${({ $hasRoom }) => ($hasRoom ? column : "display: contents;")}
 `;
-/** A step of the setup, with the site's footer below it, or at the end of it in a low window. */
+/**
+ * A step of the setup, with the site's footer below it. A low window has none: inside the step it
+ * would stand in the middle of the page, above the buttons.
+ */
 const SetupPage: React.FunctionComponent<React.ComponentProps<typeof WizardPage>> = ({
   children,
   ...rest
 }) => {
   const hasRoom = useMediaQuery(ROOM_FOR_FOOTER);
-  const footer = <PageFooter newTab />;
   return (
     <Column $hasRoom={hasRoom}>
-      <WizardPage {...rest}>
-        {children}
-        {!hasRoom && footer}
-      </WizardPage>
-      {hasRoom && footer}
+      <WizardPage {...rest}>{children}</WizardPage>
+      {hasRoom && <PageFooter newTab />}
     </Column>
   );
 };
