@@ -2,6 +2,7 @@
 import { BroadcastScene } from "@blipit/broadcast/renderer/scene/BroadcastScene";
 import { teamLooks } from "@blipit/broadcast/renderer/scene/teamLooks";
 import type { PlayScript } from "@blipit/broadcast/timeline/playScript";
+import { loadRealSwings } from "@blipit/scene3d/motion";
 import { createBallpark } from "@blipit/scene3d/renderer/ballpark";
 import { loadCharacterLibrary } from "@blipit/scene3d/renderer/characters";
 import type { QualityLevel, TimeOfDay } from "@blipit/scene3d/renderer/types";
@@ -68,6 +69,7 @@ const aimAt = (
 };
 
 const api = {
+  realSwings: loadRealSwings,
   open: async (
     script: PlayScript,
     quality: QualityLevel,

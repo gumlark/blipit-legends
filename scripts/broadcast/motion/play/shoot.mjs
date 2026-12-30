@@ -9,6 +9,7 @@
  * metres, lens height, target height and field of view; without it the broadcast's cameras film.
  * `--eye x,y,z,x,y,z,fov` films from one spot toward another instead, as somebody in the stands sees it.
  * `--time sunset --inning 5` films the play as if it happened in the top of that inning.
+ * `--real-swings` draws full swings as the draft swung by forces (story 18.68).
  * `--sound file.webm` also records the stadium at normal speed; `--fps 0` records only that.
  * Runs on software rendering when no GPU is present, so it is slow and says nothing about speed.
  */
@@ -35,6 +36,7 @@ const { values } = parseArgs({
     time: text("day"),
     inning: { type: "string" },
     sound: { type: "string" },
+    "real-swings": { type: "boolean", default: false },
   },
 });
 const plays = JSON.parse(readFileSync(values.scripts, "utf8"));
@@ -67,6 +69,7 @@ try {
     [script, values.quality, values.time, width, height],
   );
   await page.evaluate((all) => void (window.script = all), script);
+  if (values["real-swings"]) await page.evaluate(() => window.plays.realSwings());
   const [from, to, fps] = [values.from, values.to, values.fps].map(Number);
   if (values.sound) {
     const sound = await page.evaluate(
