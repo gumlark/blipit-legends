@@ -57,7 +57,7 @@ test.describe("Hits and fielding", () => {
     await expect(page.getByText(/estimated for this player/i).first()).toBeVisible();
     // This hitter's points all went into the bat, so a better glove is over the cap.
     await slider.fill("91");
-    await expect(page.getByText(/over cap/i).first()).toBeVisible();
+    await expect(page.getByText(/too many/)).toBeVisible();
     await slider.fill("31");
 
     await page.getByTestId("custom-team-player-done").click();

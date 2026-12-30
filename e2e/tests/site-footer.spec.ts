@@ -22,7 +22,10 @@ test("every page ends with the footer, at the bottom of the window when the page
   page,
 }) => {
   test.slow();
+  const isDesktop = page.viewportSize()!.width >= 1024;
   for (const path of PAGES) {
+    // Up to a tablet its buttons stay at the bottom, and nothing comes after them.
+    if (path === "/teams/new" && !isDesktop) continue;
     await page.goto(path);
     const footer = page.locator("footer");
     const report = footer.getByRole("link", { name: /^Report a bug or idea/ });
@@ -57,11 +60,14 @@ test("every page ends with the footer, at the bottom of the window when the page
   }
 });
 
-test("the footer adds no empty space below a page in a low window", async ({ page }) => {
+test("where the buttons stay at the bottom, no footer stands above them", async ({ page }) => {
   await page.setViewportSize({ width: 820, height: 700 });
   for (const path of ["/leagues/new", "/teams/new"]) {
     await page.goto(path);
-    await expect(page.locator("footer"), path).toHaveCount(1, { timeout: 15_000 });
+    await expect(page.getByRole("button", { name: /^Next/ }), path).toBeInViewport({
+      timeout: 15_000,
+    });
+    await expect(page.locator("footer"), path).toHaveCount(0);
     expect(
       await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight),
       path,
