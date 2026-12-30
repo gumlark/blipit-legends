@@ -1,6 +1,5 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
-
 import { BaseSequencer, type TestSpecification } from "vitest/node";
 
 const seconds: Record<string, number> = JSON.parse(
@@ -17,3 +16,12 @@ export class LongestFirst extends BaseSequencer {
     return usual.sort((a, b) => secondsOf(b) - secondsOf(a));
   }
 }
+
+/**
+ * The long files play and film whole games. A VM context makes the engine up to half as fast and
+ * the movement a quarter slower, so they run in an ordinary process: the same tests, sooner.
+ */
+export const LONG_WITHOUT_CONTEXT = Object.keys(seconds).map((file): [string, "forks"] => [
+  `**/${file}`,
+  "forks",
+]);
