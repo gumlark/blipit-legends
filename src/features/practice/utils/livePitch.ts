@@ -211,7 +211,7 @@ const untouched = (script: PlayScript, event: PitchEvent): BallSegment[] => {
   const hit = script.ball[first];
   if (hit?.kind !== "flight") return script.ball;
   const start = { t0: hit.t0, from: hit.from, launch };
-  if (event.outcome !== "in_play")
+  if (event.outcome !== "in_play" || path.leaves?.how === "foul")
     return [...script.ball.slice(0, first), ...foulGoesOn(path, start)];
   const legs = legsThrough(battedKeys(path, start));
   const { t1, to } = legs.at(-1)!;
