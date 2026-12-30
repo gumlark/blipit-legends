@@ -130,6 +130,31 @@ describe("a ball that lies on the ground near the camera", () => {
   });
 });
 
+describe("the shade of whoever holds the ball", () => {
+  /** What a place on it that faces sideways keeps of the light in the shade, by the shader's own sums. */
+  const keeps = (gloved: number): number => {
+    const scene = new Scene();
+    const view = new BallView(scene);
+    const camera = new PerspectiveCamera(42, 1, 0.1, 500);
+    const hold = () => ({ gloved, opens: [0, 1, 0], shut: 1, share: 1 }) as const;
+    const ball: BallSegment[] = [{ t0: 0, t1: 9, kind: "held", by: "P", hand: "throwing" }];
+    view.update([0, 1, -3], { ball, time: 1, hold }, camera);
+    const { material } = scene.children[0] as Mesh<
+      BufferGeometry,
+      ReturnType<typeof baseballMaterial>
+    >;
+    const { opens, rim } = material.userData.around;
+    const k = 0.55 / 1.6;
+    const open = k * k * (3 - 2 * k) * (1 - 0.35 * rim.value.y);
+    return (1 + opens.value.w * (0.12 + 0.88 * open - 1)) * (1 + 0.35 * rim.value.z);
+  };
+  it("leaves it white between fingers and dark in a shut glove", () => {
+    expect(keeps(0)).toBeGreaterThan(0.95);
+    expect(keeps(0)).toBeLessThan(1.2);
+    expect(keeps(1)).toBeLessThan(0.35);
+  });
+});
+
 describe("the turn of a ball", () => {
   const turnedAt = (metres: number) => {
     const scene = new Scene();
