@@ -16,6 +16,7 @@ import type {
   ActorRole,
   ActorSegment,
   ActorTrack,
+  Lying,
   PathKey,
   ReachConstraint,
   ShotKind,
@@ -49,7 +50,7 @@ export interface StagePlayer {
   /** A catcher who is still down behind the plate. */
   crouched?: boolean;
   /** Where his mask, helmet or cap lies, if it is off. */
-  gear?: GroundPoint;
+  gear?: Lying;
 }
 
 export interface Stage {

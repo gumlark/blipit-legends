@@ -42,8 +42,10 @@ import type {
 import { zoneShow } from "@blipit/scene3d/renderer/zone/zoneShow";
 import { ZoneView } from "@blipit/scene3d/renderer/zone/ZoneView";
 import { sampleBallTurn } from "@blipit/scene3d/timeline/ballTurn";
+import { handInRapier } from "@blipit/scene3d/timeline/headgear";
 import { gameBallShows, sampleBall, sampleRoot } from "@blipit/scene3d/timeline/sampling";
 import type { BallSegment, CrowdReaction, Shot } from "@blipit/scene3d/timeline/types";
+import { loadGameRapier } from "@feat/gameplay/engineAdapter/physics";
 import { drawFieldLogo } from "@feat/teamLogos/drawFieldLogo";
 import { drawUniformLogos } from "@feat/teamLogos/drawUniformLogos";
 import { theme } from "@shared/theme";
@@ -346,6 +348,8 @@ export class BroadcastScene {
           },
         }),
         people,
+        // Without it caps and helmets stay on.
+        loadGameRapier().then(handInRapier, () => undefined),
       ]);
       goOn();
       park.stockDugouts?.(library);

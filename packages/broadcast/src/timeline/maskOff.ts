@@ -1,5 +1,6 @@
 import type { GroundPoint } from "@blipit/scene3d/field/geometry";
 import type { MotionName } from "@blipit/scene3d/motion/types";
+import { canFall } from "@blipit/scene3d/timeline/headgear";
 import { sampleRoot } from "@blipit/scene3d/timeline/sampling";
 import type { ActorTrack } from "@blipit/scene3d/timeline/types";
 
@@ -78,7 +79,7 @@ const chaseOf = (draft: ScriptDraft, { segments, reaches, path }: ActorTrack) =>
  */
 export const throwOffMask = (draft: ScriptDraft): void => {
   const catcher = draft.actors.get("C");
-  if (!catcher || catcher.track.equipment.head !== "mask") return;
+  if (!canFall() || !catcher || catcher.track.equipment.head !== "mask") return;
   const { track } = catcher;
   // One he has only just fetched stays on, and one that still lies there can't be thrown.
   if (track.headgear) return;
@@ -110,6 +111,6 @@ export const throwOffMask = (draft: ScriptDraft): void => {
   // Somebody is in the way wherever he throws it.
   if (free.length === 0) return;
   const to = free.reduce((best, spot) => (room(spot) > room(best) + 0.05 ? spot : best));
-  track.headgear = { taken, thrown: { t: thrown, to } };
+  track.headgear = { taken, thrown: { t: thrown, toward: to } };
   catcher.reach("throwing", taken, null, ARM, "mask_off");
 };
