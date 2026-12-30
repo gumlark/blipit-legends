@@ -24,57 +24,75 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
+      actions: read
 
     steps:
       - name: Checkout
         uses: actions/checkout@v4
         with:
           # Pull requests need full history for the empty-commit check below;
-          # pushes only need a shallow checkout.
-          fetch-depth: ${{ fromJSON(github.event_name == 'pull_request' && '0' || '1') }}
+          # pushes only need the commit before.
+          fetch-depth: ${{ fromJSON(github.event_name == 'pull_request' && '0' || '2') }}
 
       - name: Use Node.js
         uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
 
+      - name: See whether this only cuts a release from a tested commit
+        id: tested
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: node scripts/release.ts passed-on >> "$GITHUB_OUTPUT"
+
       - name: Enable Corepack
+        if: ${{ !steps.tested.outputs.passed-on }}
         run: corepack enable
 
       - name: Install dependencies
+        if: ${{ !steps.tested.outputs.passed-on }}
         uses: ./.github/actions/yarn-install
         with:
           # A cache hit must not bypass the repository's lockfile/registry gate.
           validate: "true"
 
       - name: Lint
+        if: ${{ !steps.tested.outputs.passed-on }}
         run: yarn lint
 
       - name: Format check
+        if: ${{ !steps.tested.outputs.passed-on }}
         run: yarn format:check
 
       # Here because lint always runs: ci.yml skips the unit tests for some of the files this reads.
       - name: Check the list of what each change needs
+        if: ${{ !steps.tested.outputs.passed-on }}
         run: yarn vitest run src/__tests__/what-to-check.test.ts
 
       - name: Check E2E spec sizes
+        if: ${{ !steps.tested.outputs.passed-on }}
         run: node scripts/check-spec-sizes.mjs
 
       - name: Check the workflows
+        if: ${{ !steps.tested.outputs.passed-on }}
         run: node --test scripts/ci/yarn-cache.test.mjs scripts/ci/broadcast-gating.test.mjs scripts/ci/stop-old-runs.test.mjs scripts/ci/preview-comment.test.mjs scripts/ci/merge-broadcast-coverage.test.mjs scripts/ci/merge-engine-coverage.test.mjs
 
       - name: Check for circular dependencies
+        if: ${{ !steps.tested.outputs.passed-on }}
         run: yarn check:circular-deps
         continue-on-error: true
 
       - name: Typecheck E2E tests
+        if: ${{ !steps.tested.outputs.passed-on }}
         run: yarn typecheck:e2e
 
       - name: Typecheck help site
+        if: ${{ !steps.tested.outputs.passed-on }}
         run: yarn typecheck:help
 
       - name: Check for empty commits
-        if: github.event_name == 'pull_request'
+        if: ${{ github.event_name == 'pull_request' && !steps.tested.outputs.passed-on }}
         run: |
           set -euo pipefail
           BASE_SHA="${{ github.event.pull_request.base.sha }}"
