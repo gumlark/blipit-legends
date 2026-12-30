@@ -1,5 +1,6 @@
 import { Group, type Material, Mesh, OrthographicCamera, type Texture } from "three";
 
+import { createFineShadow } from "../ballShade";
 import { createContactLayer } from "../scene/contactShadows";
 import type { Ballpark, CreateBallpark, ParkWeather, QualityLevel, ShelfGlove } from "../types";
 import { buildBowl } from "./bowl";
@@ -153,6 +154,7 @@ const assemble = async (
   const seats = own(createSeats(design, quality));
 
   const contacts = own(createContactLayer(scene, lighting));
+  own(createFineShadow(scene, lighting, quality === "low" ? 256 : 512));
   root.add(
     sky,
     lighting.group,
@@ -241,6 +243,8 @@ const assemble = async (
     setPortrait: board.setPortrait,
     setLivePicture: board.setLivePicture,
     openGate: fences.openGate,
+    pushNet: fences.pushNet,
+    usePhysics: fences.usePhysics,
     turnSign: fences.turnSign,
     tendGround: ground.tend,
     setPlayed,

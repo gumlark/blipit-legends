@@ -127,12 +127,16 @@ it("knows the outline of everyone's clothed body", async () => {
   );
   const wrist = joint("hand_l");
   /** A dozen points as far from each other as they can be. */
-  const spread = (name: string, fingers: boolean, count: number): number[][] => {
+  const spread = (name: string, kind: "solid" | "fingers" | "all", count: number): number[][] => {
     const mesh = meshes.get(name)!;
     const { position } = applyShapes(mesh, {});
     const points = Array.from({ length: mesh.count }, (_, i) => i)
       .filter((i) => /^(hand|fingers|thumb|index|middle|ring|pinky)/.test(mainBone(mesh, i)))
-      .filter((i) => /^(index|middle|ring|pinky)/.test(mainBone(mesh, i)) === fingers)
+      .filter(
+        (i) =>
+          kind === "all" ||
+          /^(index|middle|ring|pinky)/.test(mainBone(mesh, i)) === (kind === "fingers"),
+      )
       .map((i) => new Vector3().fromArray(position, i * 3).sub(wrist));
     if (!points.length) return [];
     const chosen = [points.reduce((a, b) => (a.length() > b.length() ? a : b))];
@@ -142,10 +146,13 @@ it("knows the outline of everyone's clothed body", async () => {
     }
     return chosen.map((p) => p.toArray().map((v) => Math.round(v * 1000) / 1000));
   };
+  /** Leather hangs on the fingers too, and is kept clear as it lies in an easy hand. */
+  const outside = (name: string) => spread(name, "all", 16);
   const hands = {
-    bare: { solid: spread("hand", false, 8), fingers: spread("hand", true, 10) },
-    glove: { solid: spread("glove", false, 16), fingers: [] },
-    mitt: { solid: spread("mitt", false, 16), fingers: [] },
+    bare: { solid: spread("hand", "solid", 8), fingers: spread("hand", "fingers", 10) },
+    glove: { solid: outside("glove"), fingers: [] },
+    mitt: { solid: outside("mitt"), fingers: [] },
+    first: { solid: outside("first"), fingers: [] },
   };
   const outline = { ROWS, SECTORS, ABOVE, BELOW, parts, hands };
   const text = await format(JSON.stringify(outline), { parser: "json", printWidth: 100 });

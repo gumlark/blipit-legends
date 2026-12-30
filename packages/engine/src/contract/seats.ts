@@ -1,3 +1,4 @@
+import type { PitchPlan } from "./game";
 import type { Bag, PlayerId, Side } from "./people";
 
 /** The place where decisions for one manager or one player are made. */
@@ -84,7 +85,7 @@ export interface AskMap {
   pitch: {
     /** `kinds` is what this pitcher knows how to throw; an answer with another kind is refused. */
     context: { batter: PlayerId; kinds: PitchKind[] };
-    answer: { kind: PitchKind; target: PlateSpot };
+    answer: PitchPlan;
   };
   swing: {
     /** What a batter can see on the way in, not where the pitch will end up. */

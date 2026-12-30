@@ -446,6 +446,9 @@ export const directResult = (draft: ScriptDraft, event: PlayEvent, pacing: Pacin
 /** Seconds a face is on the air. */
 const FACE_SECONDS = 2.2;
 
+/** Seconds that a caught throw stays in the picture. */
+const CAUGHT_SECONDS = 0.3;
+
 /** Seconds on the fielder who made the play. */
 const HERO_SECONDS = 2;
 
@@ -478,8 +481,10 @@ export const showFeeling = (
   if (event.result === "homerun" || (!long && event.runs === 0)) return 0;
   const subject = event.outs > 0 ? "P" : "batter";
   const actor = draft.get(subject);
-  // Not while they are still running.
-  const t = Math.max(draft.revealAt + 1.2, Math.min(actor.idleFrom, draft.revealAt + 2.6));
+  // Not while they are still running, nor before the last throw is seen to be caught.
+  const calm = Math.max(draft.revealAt + 1.2, Math.min(actor.idleFrom, draft.revealAt + 2.6));
+  const lastFlight = draft.ball.findLast(({ kind }) => kind === "flight");
+  const t = Math.max(calm, (lastFlight?.t1 ?? 0) + CAUGHT_SECONDS);
   if (actor.track.visible[1] < t + FACE_SECONDS) return 0;
   draft.shot({ t, kind: "face_close", subject });
   return t + FACE_SECONDS;

@@ -1,3 +1,5 @@
+import { PicturePhysics } from "../../physics/picturePhysics";
+import { windAlong } from "../ballpark/wind";
 import type { Character, LoadCharacterLibrary } from "../types";
 import { disposeAssets, loadCharacterAssets } from "./assets";
 import { Casting, type Look, VETERAN_FACES } from "./casting";
@@ -32,6 +34,7 @@ export const loadCharacterLibrary: LoadCharacterLibrary = async ({ rosters, ...o
     normal: assets.textures.baldNormal,
   });
   const barber = new Barber();
+  const physics = new PicturePhysics();
   const teamMarks = new TeamMarks(options);
   let open = true;
 
@@ -75,6 +78,7 @@ export const loadCharacterLibrary: LoadCharacterLibrary = async ({ rosters, ...o
           team: teamMarks.of(spec.kind === "crew" ? null : spec.look),
           painted,
           barber,
+          physics,
         },
         options.quality,
       );
@@ -88,6 +92,12 @@ export const loadCharacterLibrary: LoadCharacterLibrary = async ({ rosters, ...o
       return character;
     },
     tend: (milliseconds) => barber.tend(milliseconds),
+    usePhysics: (rapier) => {
+      if (open) physics.use(rapier);
+    },
+    setWind: (weather) =>
+      physics.setWind(weather?.windMph ?? 0, windAlong(weather?.windTowardDeg ?? 0)),
+    moveHair: (time) => physics.move(time),
     welcome: async (people) => {
       for (const { id, look } of people) if (look) casting.remember(id, look);
       await assets.fetchFaces(facesOf(people.map(({ id }) => id)));
@@ -104,6 +114,7 @@ export const loadCharacterLibrary: LoadCharacterLibrary = async ({ rosters, ...o
     dispose: () => {
       open = false;
       for (const character of [...cast.keys()]) character.dispose();
+      physics.dispose();
       teamMarks.dispose();
       painted.dispose();
       disposeHair();

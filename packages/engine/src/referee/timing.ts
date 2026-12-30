@@ -12,6 +12,7 @@ import type {
 import {
   BAG_AT,
   ballAt,
+  BASE_MIDDLE,
   type BatPhysics,
   crossingFirst,
   distance,
@@ -119,12 +120,14 @@ export const reception = (
         distance(at, throwTarget) <= 4)
     );
   };
+  // Nobody has it before it is on its own: a ball that a glove lets go starts later than its touch.
+  const starts = Math.max(0, 1 - last);
   let hi = 1,
-    lo = 0;
+    lo = starts;
   for (let i = path.points.length - 1; i >= 0; i--) {
     const t = path.points[i]![0] - (last - 1);
     if (t >= 1) continue;
-    if (t <= 0) break;
+    if (t <= starts) break;
     if (!close(t)) {
       lo = t;
       break;
@@ -274,7 +277,7 @@ export const contacts = (
       events.push({ runner, when: time, along: along(time), at, how, ...(call && { call }) });
     };
     if (bag) {
-      const at = BAG_AT[bag];
+      const at = hands.physics ? BASE_MIDDLE[bag] : BAG_AT[bag];
       const foot = hands.physics
         ? plantTime(hands.physics, bag, holder, previous, clock.possession)
         : Math.max(clock.possession, enters(previous, end, at, at, TOUCH));

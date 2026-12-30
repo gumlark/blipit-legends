@@ -4,6 +4,7 @@ import { armSpeed, playerOf, releaseTime, runSpeed } from "../people";
 import {
   BAG_AT,
   ballAt,
+  type BatPhysics,
   distance,
   LEG,
   pickoffRace,
@@ -62,7 +63,7 @@ const rule = ({ now }: Game, move: Pickoff): Ruling => {
 
 /** Before delivery, watch the lead runner. The defense sees the lead,
  * never a private sign, the return time or the accuracy of a future throw. */
-export const tryPickoff = (work: Work): boolean => {
+export const tryPickoff = (work: Work, physics?: BatPhysics): boolean => {
   const { game } = work;
   const { now, setup } = game;
   const base = now.bases[2] ? 3 : now.bases[1] ? 2 : 1;
@@ -95,6 +96,7 @@ export const tryPickoff = (work: Work): boolean => {
     receiver,
     runner,
     weather: setup.weather,
+    physics,
     dice: {
       normal: (...draw) => roll.normal(...draw, ...key),
       chance: (...draw) => roll.chance(...draw, ...key),

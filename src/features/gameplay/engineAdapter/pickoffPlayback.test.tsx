@@ -121,7 +121,7 @@ describe("throws to a base between pitches", () => {
   });
 
   it("scores a pickoff out without charging a caught stealing or ending the turn at bat", () => {
-    const event = play(ready(2077));
+    const event = play(ready(3502));
     expect(event).toMatchObject({
       outs: 1,
       runs: 0,
@@ -145,7 +145,7 @@ describe("throws to a base between pitches", () => {
 
   it("closes the half on a third out at first and leaves the same hitter due up", () => {
     const event = play(
-      ready(2077, (now) => {
+      ready(3502, (now) => {
         now.outs = 2;
       }),
     );

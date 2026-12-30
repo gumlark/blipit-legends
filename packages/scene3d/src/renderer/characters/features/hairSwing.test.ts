@@ -8,7 +8,7 @@ import { CharacterRig } from "../rig";
 import { FALLS, headFallAt, outward } from "./hairFall";
 import { type Chains, curtain, HAIR_BONES, HairSwing, holdAt } from "./hairSwing";
 
-const SWAY = { air: 1.3, rub: 10, bend: 110, shape: [240, 40] } as const;
+const SWAY = { air: 1.3, rub: 10, bend: 110, shape: [240, 40], sags: 1.1, lifts: 1.5 } as const;
 const LONG: Chains = curtain({ from: FALLS, to: 1.52, out: 0.008 }, SWAY, (a, y, out) =>
   outward(a, y, headFallAt(a, y) + out),
 );

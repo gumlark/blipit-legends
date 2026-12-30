@@ -274,6 +274,9 @@ def paint(athlete, parts, near, size):
     filled = np.zeros((size, size), bool)
     grains = [noise(size, r, r) for r in (1, 3, 9)]
     for part in parts:
+        if hasattr(part.scan, "layout"):
+            part.scan.paint(part.uv, mask, filled)
+            continue
         owner, bary = rasterize(part.uv, part.f, size)
         flat = np.zeros(len(part.f), bool)
         patch = np.zeros(len(part.f), int)

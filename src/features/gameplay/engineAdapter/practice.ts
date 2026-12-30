@@ -7,14 +7,15 @@ import {
   type GameEvent,
   type PitchFlight,
   type PitchKind,
-  type PlateSpot,
+  type PitchPlan,
+  type PlayerId,
   type Seat,
   type SwingAnswer,
 } from "@blipit/engine";
 import type { State } from "@feat/gameplay/context/gameStateTypes";
 import type { PitchEvent } from "@feat/gameplay/context/playEvents";
 
-import { start, tellPlay } from "./session";
+import { start, tellPlay } from "./simulation";
 
 /** A pitch on its way, with a person at bat. */
 export interface PracticePitch {
@@ -26,14 +27,12 @@ export interface PracticePitch {
   answer: (swing: SwingAnswer) => PitchEvent;
 }
 
-export interface PitchCall {
-  kind: PitchKind;
-  target: PlateSpot;
-}
+export type PitchCall = PitchPlan;
 
 export interface PracticeGame {
   /** The first batter of the visitors faces the pitcher who starts for the home side. */
   view: State;
+  pitcher: PlayerId;
   /** What this pitcher knows how to throw. */
   kinds: readonly PitchKind[];
   /** Each number is a pitch of its own, with nobody on base and no count. */
@@ -50,10 +49,12 @@ const after = (before: Waiting, next: Advance): Waiting => ({
   events: [...before.events, ...next.events],
 });
 
+const pitcherOf = (view: State): PlayerId => view.rosterPitchers[1][view.activePitcherIdx[1]]!;
+
 /** Both people in the matchup are played from outside, so the engine asks for the pitch and the swing. */
 const seatsOf = (view: State): [batter: Seat, pitcher: Seat] => [
   { side: 0, role: "player", id: view.lineupOrder[0][0]! },
-  { side: 1, role: "player", id: view.rosterPitchers[1][view.activePitcherIdx[1]]! },
+  { side: 1, role: "player", id: pitcherOf(view) },
 ];
 
 /** Moves on to a question, which practice always has an answer to. */
@@ -65,11 +66,20 @@ const askedFor = <K extends "pitch" | "swing">({ game }: Waiting, kind: K) => {
 
 const isPitch = (event: GameEvent): event is EventOf<"pitch"> => event.type === "pitch";
 
+/** The same physics without a catcher and an umpire, because practice has neither. */
+const alone = (physics: BatPhysics): BatPhysics => ({
+  ...physics,
+  ...(physics.flyBall && {
+    flyBall: (ball, see) => physics.flyBall!({ ...ball, people: [] }, see),
+  }),
+});
+
 /**
  * Practice at the plate or on the mound with the real engine. Every pitch starts a game of its
  * own that ends with it, so nobody tires, no count runs, and there is nothing to store.
  */
-export const practiceGame = (teams: State, seed: number, physics?: BatPhysics): PracticeGame => {
+export const practiceGame = (teams: State, seed: number, loaded?: BatPhysics): PracticeGame => {
+  const physics = loaded && alone(loaded);
   const ready = (number: number) => {
     const session = start(teams, seed + number);
     const orders = seatsOf(session.view).map((seat) => ({ do: "takeSeat", seat }) as const);
@@ -80,6 +90,7 @@ export const practiceGame = (teams: State, seed: number, physics?: BatPhysics): 
   const first = ready(0);
   return {
     view: first.session.view,
+    pitcher: pitcherOf(first.session.view),
     kinds: askedFor(first.asked, "pitch").context.kinds,
     pitch: (number, call) => {
       const { session, asked } = ready(number);

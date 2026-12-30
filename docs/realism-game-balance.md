@@ -1,3 +1,55 @@
+# MLB game balance
+
+## Engine 28, with the majors' mix of batted balls
+
+Every setting before this one had too many grounders and pop-ups and too few line drives. Hitters now put a small misread right and stay fooled by a big one. That gives more balls that are met well, and as many misses. In return the bat is slower and aims less far below the ball. A person's bat in batting practice keeps its speed.
+
+Engine 26 is fixtures 100 to 219 of `majorsSchedule`. Engine 28 was chosen on fixtures 100 to 339. Fixtures 520 to 759 weren't used to choose anything.
+
+| Per team game or rate    |   MLB | Engine 26 | Engine 28, 100 to 339 | Engine 28, 520 to 759 |
+| ------------------------ | ----: | --------: | --------------------: | --------------------: |
+| Runs                     |  4.48 |      4.36 |                  4.36 |                  4.65 |
+| Hits                     |  8.20 |      8.05 |                  8.44 |                  8.65 |
+| Batting average          |  .244 |      .235 |                  .245 |                  .251 |
+| Slugging                 |  .401 |      .402 |                  .403 |                  .421 |
+| Average on balls in play |  .290 |      .269 |                  .292 |                  .295 |
+| Strikeout rate           | 22.1% |     21.4% |                 21.9% |                 21.5% |
+| Walk rate                |  8.9% |      8.9% |                  8.8% |                  8.7% |
+| Doubles                  |  1.54 |      1.52 |                  1.93 |                  1.94 |
+| Home runs                |  1.15 |      1.34 |                  1.09 |                  1.24 |
+| Grounders, under 10°     |   44% |     51.1% |                 43.6% |                 44.1% |
+| Line drives, 10° to 25°  | 24.5% |     17.8% |                 24.6% |                 24.4% |
+| Flies, 25° to 50°        | 24.5% |     21.5% |                 25.2% |                 25.0% |
+| Pop-ups, 50° and up      |    7% |      9.5% |                  6.6% |                  6.6% |
+
+- `SeasonTally` now counts exit speed and grounders on balls in play and on caught fouls. It used to leave out every ball that left past a foul line and to count fouls that nobody caught.
+- Still off: a quarter too many doubles, and hits by grounders look high.
+- Bat speed, the aim and how a misread is corrected are model parameters. No measurement of them was found.
+
+## Engine 24, with Rapier's ball
+
+Rapier moves the ball since engine 17, and a team scored 4.0 runs. The share of the first location error that an AI hitter keeps goes back from 58% to 56%, the value from before engine 8.
+
+The engine 21 columns are fixtures 0 to 399 of `majorsSchedule`. Engine 24 has the walls and throws that Rapier moves, on fixtures 0 to 239 and 400 to 519. Fixtures 400 to 519 weren't used to choose anything.
+
+| Per team game or rate    |   MLB | Engine 21, 58% | Engine 21, 55% | Engine 24, 56% |
+| ------------------------ | ----: | -------------: | -------------: | -------------: |
+| Runs                     |  4.48 |           4.03 |           4.25 |           4.18 |
+| Hits                     |  8.20 |           7.76 |           8.25 |           8.06 |
+| Batting average          |  .244 |           .230 |           .242 |           .237 |
+| Slugging                 |  .401 |           .383 |           .406 |           .402 |
+| Average on balls in play |  .290 |           .273 |           .278 |           .274 |
+| Strikeout rate           | 22.1% |          22.6% |          20.7% |          21.3% |
+| Walk rate                |  8.9% |           9.2% |           9.0% |           9.1% |
+| Home runs                |  1.15 |           1.16 |           1.24 |           1.29 |
+| Double plays             |  0.75 |           0.86 |           0.84 |           0.80 |
+| Shutouts                 | 12.4% |          11.0% |          10.2% |          11.4% |
+| One-run games            | 27.5% |          35.8% |          34.2% |          37.2% |
+
+- 55% scores a little more, but strikeouts drop below the accepted range. Aiming the bat lower, a narrower spread of the swing, and more swings with two strikes brought neither runs nor strikeouts.
+- `majors.test.ts` plays 120 fixtures instead of 60. The first 60 score less than the rest at every setting, and more games allow less luck. The accepted ranges didn't change.
+- Still off: the average on balls in play is low and home runs are high. Fewer line drives leave the bat than in the majors, and more ground balls and pop-ups. Too few hits bring a run home: about 40% of runners on second scored on a single in the [earlier study](mlb-balance-followup.md).
+
 # MLB game balance in engine 8
 
 ## What changed

@@ -135,6 +135,25 @@ export const setOffFrom = (way: Stop[], here: GroundPoint): Stop[] => {
   });
 };
 
+/** Metres off, at most, that a step the wrong way is left out. */
+const STEPS_BACK = 1.5;
+
+/**
+ * For whoever already stands nearer to where the way ends than it begins: they stay put until it
+ * is no longer a step the wrong way, rather than walk off and have to come all the way round.
+ */
+export const noStepBack = (way: Stop[], from: number, here: GroundPoint): Stop[] => {
+  if (way.length === 0) return way;
+  const end = way[way.length - 1].at;
+  const left = distance(here, end);
+  let waits = true;
+  return way.map((stop) => {
+    if (stop.t < from) return stop;
+    waits &&= distance(stop.at, end) >= left - 0.05 && distance(stop.at, here) < STEPS_BACK;
+    return waits ? { t: stop.t, at: here } : stop;
+  });
+};
+
 /** One pair of steps on a bag turns somebody this far, radians. More than that begins on the way. */
 const ONE_PAIR = 0.6;
 /** The most, radians, that the way in bends toward the throw, and over how many metres. */

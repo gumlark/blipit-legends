@@ -1,21 +1,8 @@
-import { drawBody, type PlayerLook } from "@blipit/league";
+import type { PlayerLook } from "@blipit/league";
 import { type Physique, REFERENCE_HEIGHT, shapeOf } from "@blipit/scene3d/motion/physique";
 import { cosmeticFor } from "@blipit/scene3d/timeline/cosmetic";
 import type { State } from "@feat/gameplay/context/index";
-import { generateRoster } from "@shared/utils/roster";
-
-/** The largest rating adjustment a player can have. */
-const FULL = 20;
-
-/** The position on the team sheet, which moving someone around mid-game does not change. */
-const listedAt = (state: State, team: 0 | 1, id: string): string => {
-  if (state.rosterPitchers?.[team]?.includes(id)) return "P";
-  const position =
-    state.playerOverrides?.[team]?.[id]?.position ??
-    generateRoster(state.teams[team]).batters.find((p) => p.id === id)?.position ??
-    "";
-  return position;
-};
+import { bodyFromId, heightOf } from "@feat/gameplay/context/playerBody";
 
 /** A repeatable value from −1 to 1 that is usually near 0. */
 const own = (id: string, name: string): number => {
@@ -59,21 +46,11 @@ export const physiqueOf = (
     Number.isFinite(fit.softness)
   ) {
     return shapeOf({
-      height: Math.max(160, Math.min(215, fit.heightCm)),
+      height: heightOf(state, team, playerId),
       bulk: Math.max(-1, Math.min(1, fit.bulk)),
       softness: Math.max(0, Math.min(0.8, fit.softness)),
     });
   }
   if (look) return shapeOf(look);
-  const mods = state.resolvedMods?.[team]?.[playerId];
-  const { powerMod = 0, speedMod = 0, velocityMod = 0, staminaMod = 0 } = mods ?? {};
-  return shapeOf(
-    drawBody(playerId, {
-      position: listedAt(state, team, playerId),
-      power: powerMod / FULL,
-      speed: speedMod / FULL,
-      velocity: velocityMod / FULL,
-      stamina: staminaMod / FULL,
-    }),
-  );
+  return shapeOf(bodyFromId(state, team, playerId));
 };

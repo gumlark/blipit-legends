@@ -44,7 +44,7 @@ const drawn = (time: number, metres: number) => {
   camera.position.set(at[0], at[1] + 1, at[2] + metres);
   new BallView(scene).update(
     at,
-    { ball, time, turned: () => sampleBallTurn(script, ball, time) },
+    { ball, time, turned: () => sampleBallTurn(script, ball, time), dots: 200 },
     camera,
   );
   const [{ position, quaternion, scale }] = scene.children;

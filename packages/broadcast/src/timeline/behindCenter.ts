@@ -1,5 +1,5 @@
 import type { Vec3 } from "@blipit/scene3d/field/geometry";
-import { BALL_RADIUS } from "@blipit/scene3d/field/geometry";
+import { BALL_RADIUS, GRAVITY } from "@blipit/scene3d/field/geometry";
 import { groundHeight } from "@blipit/scene3d/field/ground";
 import { lawnHeight } from "@blipit/scene3d/field/lawn";
 import { angleOf, BATTERS_EYE, distanceToWall } from "@blipit/scene3d/renderer/ballpark/layout";
@@ -33,14 +33,28 @@ const meetsWall = ([x, y, z]: Vec3): boolean => {
   return past >= -BEFORE && past < BEHIND;
 };
 
+/** Metres under the grass at which the middle of a ball went through it. */
+const THROUGH = 0.02;
+/** Whether the play was recorded without the grass. The engine knows it now, but older games don't. */
+const sinks = (flies: Flight[], gone: number): boolean =>
+  flies.some((leg) => {
+    for (let t = Math.max(leg.t0, gone); t <= leg.t1; t += STEP) {
+      const [x, y, z] = flightPosition(leg, t);
+      if (y < (lawnHeight(x, z) ?? -Infinity) - THROUGH) return true;
+    }
+    return false;
+  });
+
 /**
  * A ball that leaves the park in straight center comes down on the grass there, or against the big
- * wall behind it. Null for one that goes anywhere else.
+ * wall behind it. The engine is done with it once it strikes that wall, and this lets it drop. Null
+ * for one that goes anywhere else.
  */
 export const behindCenter = (
   flies: Flight[],
   gone: number,
 ): { flies: Flight[]; t: number; at: Vec3 } | null => {
+  const wasThrough = sinks(flies, gone);
   for (const [i, leg] of flies.entries()) {
     for (let t = Math.max(leg.t0, gone); t <= leg.t1; t += STEP) {
       const at = flightPosition(leg, t);
@@ -61,7 +75,7 @@ export const behindCenter = (
           at: rests,
         };
       }
-      const grass = lawnHeight(at[0], at[2]);
+      const grass = wasThrough ? lawnHeight(at[0], at[2]) : null;
       if (grass === null || at[1] > grass + BALL_RADIUS) continue;
       const lands = onGrass(at[0], at[2]);
       const isNearWall = -distanceToWall(at[0], at[2]) > BATTERS_EYE.out - 1.5;
@@ -73,5 +87,14 @@ export const behindCenter = (
       };
     }
   }
-  return null;
+  const last = flies[flies.length - 1];
+  if (!last || lawnHeight(last.to[0], last.to[2]) === null) return null;
+  // It bounced there, and lies down where the engine left it.
+  const at = onGrass(last.to[0], last.to[2]);
+  const falls = Math.max(0.05, Math.sqrt((2 * Math.max(0, last.to[1] - at[1])) / GRAVITY));
+  return {
+    flies: [...flies, flight(last.t1, last.t1 + falls, last.to, at)],
+    t: last.t1 + falls,
+    at,
+  };
 };

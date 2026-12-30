@@ -12,8 +12,11 @@ import type { PlayScript } from "../timeline/playScript";
 import type { Stage } from "../timeline/stage";
 import { stageAfter } from "../timeline/stage";
 
-/** Every play of a complete game, each picked up where the one before left off. */
-const film = (events: PlayEvent[], pacing: Exclude<Pacing, "instant">): PlayScript[] => {
+/** Plays that follow each other, such as a complete game's, each picked up where the last left off. */
+export const film = (
+  events: PlayEvent[],
+  pacing: Exclude<Pacing, "instant"> = "realistic",
+): PlayScript[] => {
   let stage: Stage | null = null;
   return events.map((event) => {
     const script = buildPlayScript(event, { stage, pacing });
