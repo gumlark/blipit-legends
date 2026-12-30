@@ -55,6 +55,7 @@ const SHELL = { before: 0.35, after: 1.1 };
 const BUSY: ReadonlySet<MotionName> = new Set<MotionName>([
   "habit_face",
   "idle_cap",
+  "cap_wipe",
   "habit_think",
   "habit_spit",
   "sit_habit",
