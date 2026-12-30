@@ -198,6 +198,54 @@ test.describe("A player's screen", () => {
     await expectNoSidewaysScroll(page);
   });
 
+  it("the help on ratings opens on top, and going back closes only that", async ({ page }) => {
+    await openWholeNewTeam(page, "Still Here");
+    await openPlayer(page);
+    await page.getByTestId("player-tab-ratings").click();
+    const power = page.getByRole("slider", { name: "Power" });
+    await power.fill("12");
+    const link = page.getByRole("link", { name: "What each stat does" });
+    const help = page.getByRole("dialog", { name: "How to Play" });
+    const pages = page.context().pages().length;
+
+    await link.click();
+    const frame = page.frameLocator('[data-testid="instructions-frame"]');
+    await expect(frame.getByRole("heading", { name: "What each stat does" })).toBeInViewport();
+    await page.goBack();
+    await expect(help).toBeHidden();
+    await expect(power).toHaveValue("12");
+    await expect(link).toBeFocused();
+
+    // Pages read in the window don't have to be gone through again after it is closed.
+    await link.click();
+    const heading = frame.getByRole("heading", { level: 1 });
+    await expect(heading).toHaveText(/team/i);
+    // Links into the app would open a tab, which is how the team got lost.
+    await expect(frame.getByText("Manage Teams").first()).toBeAttached();
+    await expect(frame.locator('main a[href^="/"]:not([href^="/help/"])')).toHaveCount(0);
+    const before = await heading.textContent();
+    await frame.locator('main p a[href^="/help/"]').first().click();
+    await expect(heading).not.toHaveText(before!);
+    await help.getByTestId("instructions-close-button").click();
+    await expect(help).toBeHidden();
+    await expect(power).toHaveValue("12");
+    await link.click();
+    await expect(help).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(help).toBeHidden();
+    await expect(power).toHaveValue("12");
+    expect(page.context().pages()).toHaveLength(pages);
+
+    // A reload with the window open brings the page back without it.
+    await link.click();
+    await expect(help).toBeVisible();
+    await page.reload();
+    await page.getByTestId("player-tab-ratings").click();
+    await expect(power).toHaveValue("12");
+    await expect(page).not.toHaveURL(/help=open/);
+    await expect(help).toBeHidden();
+  });
+
   test("saves a player's appearance and body after a reload", async ({ page }) => {
     await openWholeNewTeam(page, "Appearance Team");
     await saveTeam(page);
