@@ -129,6 +129,7 @@ Why the stories in [epics.md](epics.md) are the way they are: what the owner ask
 - **Decided:** The hand makes the pitch in every game (18.57), and the measured averages become the check instead of the source. Choosing and making grips comes later, after pitching practice (27.29).
 - **Settled by us:** The model takes the places of the fingers, not the name of a pitch. Otherwise it would have to be rebuilt for a grip of your own. An own grip stays in practice for now, so that no odd grip can upset a league.
 - **Open:** A simple model of the release, or fingers that touch the ball in Rapier. Measurements come first.
+- **One hand for everything (18.58), asked the same evening:** A palm and fingers of its own, which also decide how tight a batter holds the bat, how a fielder throws, and how he closes his glove. **Decided:** one hand is made once and used for all four, and it starts with the pitch. **Settled by us:** ratings decide how well a hand does its job, and bats and gloves don't wait for it. **Open:** how many of the fingers a skipped game can afford.
 
 ### One player picker (27.17)
 

@@ -49,7 +49,7 @@ Also new: players choose a face, beard, hair, eyes, nose and mouth for their own
 5. A comebacker off the pitcher (18.43), a throw that hits a runner (18.44), balls off helmets, masks and faces (18.49, [#720](https://github.com/gumlark/blipit-legends/pull/720), on top of #717).
 6. A park that keeps divots, wet ground and moved bases for the whole game (18.53), after step 3.
 7. Everything in one stadium world, hair and flags included, after a trial (18.52), and then one weather that acts on all of it (18.54).
-8. Pitches that get their speed and spin from the hand (18.57), being measured now.
+8. Pitches that get their speed and spin from the hand (18.57), being measured now, and then the same hand for throws, the bat and the glove (18.58).
 9. Players as Rapier characters (18.47), then flags and cloth (13.52).
 
 After step 2, next to the others: watched and managed games in the worker (18.50). It never works out a play before the manager has decided.

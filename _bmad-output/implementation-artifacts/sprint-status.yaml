@@ -1144,6 +1144,11 @@ development_status:
     priority: P2
     description: "Story 18.57: The owner's wish of 2026-12-29. Being measured and planned. After 18.41"
 
+  18-58-one-hand-for-pitches-throws-the-bat-and-the-glove:
+    status: backlog
+    priority: P2
+    description: "Story 18.58: The owner's wish of 2026-12-29. After the pitch in 18.57"
+
   epic-18-retrospective:
     status: optional
     description: "Epic 18 retrospective"
