@@ -49,6 +49,7 @@ const ROUTINES: Record<IdleKind, Routine> = {
       ["habit_face", 3],
       ["habit_spit", 1.5],
       ["idle_cap", 1],
+      ["cap_wipe", 1.2],
       ["idle_look", 2],
       ["idle_fidget", 1],
     ],
@@ -87,6 +88,7 @@ const ROUTINES: Record<IdleKind, Routine> = {
       ["habit_face", 1.5],
       ["habit_spit", 2],
       ["idle_cap", 1],
+      ["cap_wipe", 0.8],
       ["idle_hips", 1],
       ["idle_fidget", 2],
       ["field_outs", 1],
@@ -104,6 +106,7 @@ const ROUTINES: Record<IdleKind, Routine> = {
       ["idle_hips", 1.5],
       ["field_punch", 2],
       ["idle_cap", 1],
+      ["cap_wipe", 0.8],
       ["idle_fidget", 2],
       ["field_outs", 1],
     ],
@@ -182,6 +185,7 @@ const ONCE: ReadonlySet<MotionName> = new Set([
   "idle_stretch",
   "habit_spit",
   "habit_think",
+  "cap_wipe",
 ]);
 
 /** How many waits leave room for a spit. */

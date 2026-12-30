@@ -1,10 +1,10 @@
 import type { GroundPoint } from "@blipit/scene3d/field/geometry";
-import { distance, yawToward } from "@blipit/scene3d/field/geometry";
 import type { MotionName } from "@blipit/scene3d/motion/types";
+import { canFall } from "@blipit/scene3d/timeline/headgear";
 import { sampleRoot } from "@blipit/scene3d/timeline/sampling";
 import type { ActorTrack } from "@blipit/scene3d/timeline/types";
 
-import type { ActorDraft } from "./actorDraft";
+import { clearOf } from "./looseGear";
 import type { ScriptDraft } from "./scriptDraft";
 
 /** Catches of a ball that came down from high up. */
@@ -34,17 +34,6 @@ const ASIDE: readonly GroundPoint[] = [
 
 /** Share of his own way during the flight that the mask goes along with him. */
 const CARRIED = 0.3;
-
-/** How near this player comes to a spot in the seconds after `from`, metres. */
-export const clearOf = (track: ActorTrack, spot: GroundPoint, from: number): number => {
-  let nearest = Infinity;
-  for (let t = from; t < from + 4; t += 0.2) {
-    if (t > track.visible[1]) break;
-    const { at } = sampleRoot(track, t);
-    nearest = Math.min(nearest, Math.hypot(at[0] - spot[0], at[1] - spot[1]));
-  }
-  return nearest;
-};
 
 /** Seconds from the hand to the ground, and how near it may fly by somebody's middle, metres. */
 const FLIES = 0.6;
@@ -90,7 +79,7 @@ const chaseOf = (draft: ScriptDraft, { segments, reaches, path }: ActorTrack) =>
  */
 export const throwOffMask = (draft: ScriptDraft): void => {
   const catcher = draft.actors.get("C");
-  if (!catcher || catcher.track.equipment.head !== "mask") return;
+  if (!canFall() || !catcher || catcher.track.equipment.head !== "mask") return;
   const { track } = catcher;
   // One he has only just fetched stays on, and one that still lies there can't be thrown.
   if (track.headgear) return;
@@ -122,55 +111,6 @@ export const throwOffMask = (draft: ScriptDraft): void => {
   // Somebody is in the way wherever he throws it.
   if (free.length === 0) return;
   const to = free.reduce((best, spot) => (room(spot) > room(best) + 0.05 ? spot : best));
-  track.headgear = { taken, thrown: { t: thrown, to } };
+  track.headgear = { taken, thrown: { t: thrown, toward: to } };
   catcher.reach("throwing", taken, null, ARM, "mask_off");
-};
-
-/** Seconds after the last thing he did, or after the cut, before he goes for it. */
-const SETS_OFF = 0.4;
-/** Metres a second there and back. */
-const STROLLS = 1.9;
-/** How far beside his foot he picks it up, metres. */
-const BESIDE = 0.42;
-/** Seconds before he is back that it is on. */
-const ON_THE_WAY = 0.35;
-
-/** Where a mask or helmet lies at the end of a play, if its owner has not got it. */
-export const gearLeft = (track: ActorTrack, t: number): GroundPoint | undefined => {
-  const { headgear } = track;
-  if (!headgear || t >= (headgear.on ?? Infinity)) return undefined;
-  if (headgear.thrown) return t >= headgear.thrown.t ? headgear.thrown.to : undefined;
-  return headgear.lies && t < (headgear.taken ?? Infinity) ? headgear.lies : undefined;
-};
-
-/**
- * After the last play somebody goes by his mask or helmet, picks it up and puts it on as he gets
- * to his post. Says when he is there.
- */
-export const fetchGear = (
-  owner: ActorDraft,
-  lies: GroundPoint,
-  { post, from }: { post: { at: GroundPoint; yaw: number }; from: number },
-): number => {
-  const { track } = owner;
-  const start = from + SETS_OFF;
-  const here = owner.where(start).at;
-  // He comes to it so that it lies ahead of his free hand.
-  const heading = yawToward(here, lies);
-  const out = (track.throws === "R" ? -1 : 1) * BESIDE * 0.6;
-  const spot: GroundPoint = [
-    lies[0] - Math.sin(heading) * BESIDE - Math.cos(heading) * out,
-    lies[1] - Math.cos(heading) * BESIDE + Math.sin(heading) * out,
-  ];
-  const walk = (a: GroundPoint, b: GroundPoint) => distance(a, b) / STROLLS + 0.6;
-  const there = start + walk(here, spot);
-  owner.go({ t0: start, t1: there, via: [spot], yaw: heading });
-  const taken = there + owner.markerOf("mask_lift", "touch");
-  const up = owner.play("mask_lift", there);
-  const back = up + walk(spot, post.at) + 0.3;
-  owner.go({ t0: up, t1: back, via: [post.at], yaw: post.yaw });
-  const on = back - ON_THE_WAY;
-  track.headgear = { lies, taken, on };
-  owner.reach("throwing", on, null, ARM, track.equipment.head === "mask" ? "mask_on" : "helmet_on");
-  return on + ARM;
 };

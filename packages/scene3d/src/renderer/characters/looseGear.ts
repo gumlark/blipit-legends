@@ -1,15 +1,16 @@
 import { Mesh } from "three";
 
-import { GEAR, type Gear } from "../../timeline/headgear";
+import { CENTER, type Gear } from "../../timeline/headgear";
 import { movesByItself } from "../finish/moving";
 import type { QualityLevel, TeamLook } from "../types";
 import { assemble } from "./assemble";
 import type { CharacterAssets } from "./assets";
+import { bindCrown } from "./crown";
 import { createIdentity } from "./identity";
 import { createKitMaterial } from "./kitMaterial";
 import { createOutfit } from "./outfit";
 
-/** A mask or a helmet that nobody wears, turning about its own middle. */
+/** A mask, a helmet or a cap that nobody wears, turning about its own middle. */
 export const looseGear = (
   assets: CharacterAssets,
   quality: QualityLevel,
@@ -34,8 +35,9 @@ export const looseGear = (
   const geometry = assemble(parts, [{ part: head, mirrored: earFlap === "r" }], outfit, {}, true);
   geometry.deleteAttribute("skinIndex");
   geometry.deleteAttribute("skinWeight");
-  const [x, y, z] = GEAR[head].center;
+  const [x, y, z] = CENTER[head];
   geometry.translate(-x, -y, -z);
+  if (head === "cap") bindCrown(geometry);
   const material = createKitMaterial(assets.textures, null, [0, 0, 0], null);
   // It flies and is carried, so it stays sharp when the camera swings along with it.
   const mesh = new Mesh(geometry, movesByItself(material));

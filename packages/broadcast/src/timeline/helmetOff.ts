@@ -1,13 +1,13 @@
 import type { GroundPoint } from "@blipit/scene3d/field/geometry";
 import { distance } from "@blipit/scene3d/field/geometry";
 import { cosmeticFor } from "@blipit/scene3d/timeline/cosmetic";
+import { canFall } from "@blipit/scene3d/timeline/headgear";
 import { sampleRoot } from "@blipit/scene3d/timeline/sampling";
 import type { ActorTrack } from "@blipit/scene3d/timeline/types";
 import type { PitchEvent, RunnerMove } from "@feat/gameplay/context/playEvents";
 
 import { bagSpot } from "./fielding";
 import { roleOf } from "./inPlay";
-import { clearOf } from "./maskOff";
 import type { ScriptDraft } from "./scriptDraft";
 
 /**
@@ -21,9 +21,6 @@ const LOOSE = { share: 0.05, times: 5, most: 0.9 };
 const FALLS = { from: 6.5, to: 11 };
 /** Metres a second at which he has to be running. */
 const FULL_SPEED = 5;
-/** Seconds of his own way that it goes along, and how far aside, metres. */
-const CARRIED = 0.4;
-const ASIDE = 0.45;
 
 const chanceOf = (id: string, bases: number): number => {
   const isLoose = cosmeticFor(`helmet:${id}`).next() < LOOSE.share;
@@ -49,9 +46,9 @@ const momentAt = (track: ActorTrack, bag: GroundPoint, away: number): number | n
  * it fell until he goes back for it. One at a time, and the same one whenever the play is shown.
  */
 export const loseHelmet = (draft: ScriptDraft, event: PitchEvent): void => {
-  if (event.endsGame) return;
+  if (!canFall() || event.endsGame) return;
   for (const move of event.moves) {
-    const { playerId, to } = move;
+    const { playerId, to: base } = move;
     const actor = draft.actors.get(roleOf(move));
     if (!playerId || !actor || actor.track.equipment.head !== "helmet") continue;
     const { track } = actor;
@@ -59,19 +56,9 @@ export const loseHelmet = (draft: ScriptDraft, event: PitchEvent): void => {
     if (track.headgear) continue;
     const vary = cosmeticFor(`helmet:${playerId}:${event.seq}`);
     if (!vary.chance(chanceOf(playerId, basesOf(move)))) continue;
-    const t = momentAt(track, bagSpot(to as 0 | 1 | 2), vary.range(FALLS.from, FALLS.to));
+    const t = momentAt(track, bagSpot(base as 0 | 1 | 2), vary.range(FALLS.from, FALLS.to));
     if (t === null) continue;
-    const [{ at }, { at: soon }] = [sampleRoot(track, t), sampleRoot(track, t + 0.1)];
-    const way = [(soon[0] - at[0]) / 0.1, (soon[1] - at[1]) / 0.1];
-    const speed = Math.hypot(...way);
-    const spots = [1, -1].map((side): GroundPoint => {
-      const aside = (side * ASIDE) / speed;
-      return [at[0] + way[0] * CARRIED - way[1] * aside, at[1] + way[1] * CARRIED + way[0] * aside];
-    });
-    const room = (spot: GroundPoint): number =>
-      Math.min(...[...draft.actors.values()].map((one) => clearOf(one.track, spot, t + 0.5)));
-    const spot = room(spots[0]) >= room(spots[1]) ? spots[0] : spots[1];
-    track.headgear = { thrown: { t, to: spot } };
+    track.headgear = { thrown: { t } };
     return;
   }
 };

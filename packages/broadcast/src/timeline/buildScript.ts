@@ -8,6 +8,7 @@ import { fillBench } from "./bench";
 import { withBenchCall } from "./benchCalls";
 import type { PitchingPlans } from "./bullpen";
 import { fillPens } from "./bullpen";
+import { loseCap } from "./capOff";
 import { celebrateWin } from "./celebration";
 import { changePitcher, holdStage, pinchHit, pinchRun, shiftDefense } from "./ceremony";
 import { keepCoaches, postCoaches } from "./coaches";
@@ -187,7 +188,10 @@ const plan = (event: PlayEvent, options: BuildOptions): PlayScript => {
   fillBench(draft, event, bench(duration));
   workInBreak(draft, assembly);
   throwOffMask(draft);
-  if (event.kind === "pitch") loseHelmet(draft, event);
+  if (event.kind === "pitch") {
+    loseHelmet(draft, event);
+    loseCap(draft, event);
+  }
   draft.quiet.push([relaxed, duration]);
   const script = draft.finish(event, duration);
   // At high speed a shout would still be going on in the next play.
