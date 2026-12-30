@@ -34,6 +34,7 @@ import {
   follow,
   insideTheFence,
   leaveItTo,
+  noStepBack,
   setOffFrom,
   slideApproach,
   spotOn,
@@ -79,6 +80,7 @@ import {
 import { roomAtBag } from "./roomAtBag";
 import { offsetBy } from "./route";
 import { type ScriptDraft, THROW_SET } from "./scriptDraft";
+import { holdsRunner } from "./stage";
 import { directionOf } from "./toward";
 import { type BallAtBag, type OutOnBases, runAsRecorded } from "./trackRunners";
 
@@ -227,7 +229,7 @@ const LOOKS_TO = 6;
 const SWINGS = 7;
 
 /** Seconds that the glove takes to close before the feet turn him round. */
-const CLOSES = 0.1;
+const CLOSES = 0.04;
 /** Seconds into a block until he is on his way up. A ball he gets before that lies at his knees. */
 const KNEELS = 1.05;
 /** Seconds before a throw in which a catcher who is still down has to pop up. */
@@ -293,6 +295,14 @@ export class Defense {
 
   private wayFor(role: DefensivePosition): Stop[] {
     return this.ways.get(role)!;
+  }
+
+  /** The way on from his own part. A first baseman who held a runner is already part of it. */
+  private wayBack(role: DefensivePosition): Stop[] {
+    const way = this.wayFor(role);
+    if (role !== "1B" || !holdsRunner(this.live.event.before)) return way;
+    const from = this.free.get(role)!;
+    return noStepBack(way, from, this.live.draft.get(role).setsOffFrom(from).at);
   }
 
   /** Every spot the ball was seen at since it was last touched, and before. */
@@ -722,7 +732,11 @@ export class Defense {
           : HOME;
     const starts = faced.since + CLOSES;
     const set = release - THROW_SET;
-    if (set > starts) this.live.draft.get(from).face(starts, target, set - starts);
+    if (set <= starts) return;
+    const actor = this.live.draft.get(from);
+    // His feet bring him round. Hips that also set up for the throw would whip round.
+    actor.keepsBall(starts);
+    actor.face(starts, target, set - starts);
   }
 
   /** Out of the crouch, a catcher who has the pitch comes up throwing. */
@@ -1304,7 +1318,7 @@ export class Defense {
   /** Everybody goes on where the engine sent them once their own part is played. */
   goOn(): void {
     for (const role of DEFENSIVE_POSITIONS)
-      follow(this.live.draft.get(role), this.wayFor(role), { from: this.free.get(role)! });
+      follow(this.live.draft.get(role), this.wayBack(role), { from: this.free.get(role)! });
     const { draft, contactAt } = this.live;
     const ends = [...draft.actors.values()].map(({ track }) => track.path.at(-1)!.t);
     const caught = this.first?.caught ? this.first.t : Infinity;

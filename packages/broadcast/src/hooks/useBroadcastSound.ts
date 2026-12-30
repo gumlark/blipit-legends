@@ -83,6 +83,8 @@ interface Options {
   settings: BroadcastSettings;
   musicMaster?: number;
   paused: boolean;
+  /** The menu alone holds the game up, so the stands stay to be heard. */
+  behindMenu?: boolean;
   /** Without movement the big screen has no shows, so the organist never waits for one. */
   reducedMotion?: boolean;
   /** Reads the game as the simulator knows it, for resetting the booth's memory. */
@@ -124,7 +126,7 @@ const isClapNext = (
 /** Stadium sound and the booth, for as long as the broadcast is on screen. */
 export const useBroadcastSound = (options: Options): BroadcastSound => {
   const { identity, game, settings, musicMaster = 1, paused, state, onMusic } = options;
-  const { reducedMotion = false } = options;
+  const { reducedMotion = false, behindMenu = false } = options;
   const audioRef = React.useRef<StadiumAudio | null>(null);
   const boothRef = React.useRef<BoothConductor | null>(null);
   const engineRef = React.useRef<SwitchingEngine | null>(null);
@@ -277,9 +279,9 @@ export const useBroadcastSound = (options: Options): BroadcastSound => {
   React.useEffect(() => () => setChimeShare(1), []);
 
   React.useEffect(() => {
-    audioRef.current?.setPaused(paused);
+    audioRef.current?.setPaused(paused, behindMenu);
     boothRef.current?.setPaused(paused);
-  }, [paused]);
+  }, [paused, behindMenu]);
 
   const onScript = React.useCallback(
     (script: PlayScript, breakdown: Clip | null = null) => {
