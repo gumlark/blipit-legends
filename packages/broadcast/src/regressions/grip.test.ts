@@ -99,3 +99,40 @@ it("the pitcher rubs up the ball itself, taken out of the glove and put back", (
       }
   expect(rubs).toBeGreaterThan(20);
 });
+
+const gloveGrip = (track: ActorTrack, t: number): number => {
+  const { pose } = sampleActor(track, t);
+  return track.throws === "R" ? pose.gripL : pose.gripR;
+};
+/** Seconds after the touch by which it has had time to shut. */
+const SHUT_BY = 0.05;
+
+/** Reported: "the glove should close much more". It stayed open around every ball. */
+it("a glove shuts around the ball and stays shut until the ball is taken out", async () => {
+  const open: string[] = [];
+  const early: string[] = [];
+  let caught = 0;
+  for (const script of game) {
+    await takeTurn();
+    for (const ball of [script.ball, ...script.spareBalls])
+      for (const [i, s] of ball.entries()) {
+        if (s.kind !== "held" || s.hand !== "glove") continue;
+        const track = script.actors.find(({ role }) => role === s.by);
+        const until = Math.min(s.t1, script.duration);
+        if (!track || until - s.t0 < 0.3) continue;
+        // Nor is a ball that is not drawn in anyone's glove.
+        if (ball === script.ball && !gameBallShows(script, s.t0)) continue;
+        const flew = ball[i - 1]?.kind === "flight";
+        if (flew) caught++;
+        const name = `${s.by} ${segmentAt(track, s.t0).motion}`;
+        if (flew && s.t0 > 0.1 && gloveGrip(track, s.t0 - 0.02) > 0.75)
+          early.push(label(script, name, s.t0));
+        for (let t = s.t0 + SHUT_BY; t < until - 0.11; t += 0.1)
+          if (gloveGrip(track, t) < 0.98 || gloveGrip(track, t) > 1)
+            open.push(label(script, name, t));
+      }
+  }
+  expect(caught).toBeGreaterThan(200);
+  expect(open.length, open.slice(0, 9).join()).toBe(0);
+  expect(early.length, early.slice(0, 9).join()).toBe(0);
+}, 600_000);

@@ -103,6 +103,8 @@ export interface ActorTrack {
   spills?: { t: number; at: Vec3 }[][];
   /** When a ball is in the throwing hand, whose fingers close on it. */
   ballInHand?: readonly (readonly [from: number, to: number, grip?: PitchGrip])[];
+  /** When a ball is in the glove, which shuts around it. One that jumps out leaves it half shut. */
+  ballInGlove?: readonly (readonly [from: number, to: number])[];
   equipment: {
     glove: "none" | "field" | "mitt";
     head: "cap" | "helmet" | "mask";

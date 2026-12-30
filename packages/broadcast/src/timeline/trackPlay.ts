@@ -403,7 +403,7 @@ export class Defense {
           const first = step.deflection.points[0]!;
           this.lastSeen = [first[1], Math.max(BALL_RADIUS, first[2]), first[3]];
           actor.reach("glove", control, this.lastSeen, Math.min(0.14, control - t));
-        }
+        } else draft.drop(t, role);
         if (motion === "field_slide") {
           const seen = step.deflection.points
             .filter(([tick]) => tick <= TICKS)

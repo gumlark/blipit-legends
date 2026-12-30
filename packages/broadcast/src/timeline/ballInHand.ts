@@ -1,5 +1,5 @@
 import { getMotionInfo } from "@blipit/scene3d/motion";
-import { gameBallShows } from "@blipit/scene3d/timeline/sampling";
+import { gameBallShows, hidesGameBall } from "@blipit/scene3d/timeline/sampling";
 import type { ActorSegment, ActorTrack, BallSegment } from "@blipit/scene3d/timeline/types";
 
 /** Hands and ball agree: nobody works a ball they don't have, and fingers close only on a real one. */
@@ -36,6 +36,43 @@ const takeOut = (
         ]
       : [s],
   );
+
+/** The bare hand needs the glove open to get at the ball: seconds before it has it. */
+const REACHES_IN = 0.1;
+
+type Span = readonly [from: number, to: number];
+/** When a ball lies in the glove of `role`, from its touch until the bare hand reaches in for it. */
+const inGlove = (ball: readonly BallSegment[], role: ActorTrack["role"]): Span[] =>
+  ball.flatMap((s, i): Span[] => {
+    if (s.kind !== "held" || s.by !== role || s.hand !== "glove") return [];
+    const next = ball[i + 1];
+    const taken = next?.kind === "held" && next.by === role && next.hand === "throwing";
+    return [[s.t0, taken ? Math.max(s.t0, s.t1 - REACHES_IN) : s.t1]];
+  });
+
+const without = (spans: readonly Span[], [from, to]: Span): Span[] =>
+  spans.flatMap(([a, b]): Span[] =>
+    [[a, Math.min(b, from)] as const, [Math.max(a, to), b] as const].filter(([x, y]) => x < y),
+  );
+
+/** One after the other, and as one where the next starts as the last ends. */
+const joined = (spans: readonly Span[]): Span[] =>
+  [...spans]
+    .sort(([a], [b]) => a - b)
+    .reduce<Span[]>((all, span) => {
+      const last = all.at(-1);
+      if (!last || span[0] > last[1] + 1e-6) return [...all, span];
+      return [...all.slice(0, -1), [last[0], Math.max(last[1], span[1])]];
+    }, []);
+
+/** Nobody's glove is shut around the game ball while another one is played with. */
+const glovesOn = ({ ball, spareBalls }: Balls, role: ActorTrack["role"]): Span[] => {
+  const hidden = hidesGameBall({ spareBalls });
+  return joined([
+    ...hidden.reduce(without, inGlove(ball, role)),
+    ...spareBalls.flatMap((spare) => inGlove(spare, role)),
+  ]);
+};
 
 export const handleBall = (
   actors: readonly ActorTrack[],
@@ -74,6 +111,10 @@ export const handleBall = (
           ? [[s.t0, s.t1, s.grip] as const]
           : [],
       ),
+      ballInGlove: [
+        ...(track.ballInGlove ?? []),
+        ...glovesOn({ ball: played, spareBalls: spares }, track.role),
+      ],
     })),
   };
 };
