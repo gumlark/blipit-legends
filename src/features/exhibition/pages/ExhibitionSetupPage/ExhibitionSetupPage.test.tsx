@@ -10,6 +10,9 @@ vi.mock("@blipit/broadcast/components/VoicePackSection", () => ({
   default: () => <div data-testid="broadcast-voices" />,
 }));
 
+// It loads all of the announcers. When the last test ends during that, the test run never does.
+vi.mock("@blipit/broadcast/booth/classic", () => ({ openClassicBooth: async () => null }));
+
 vi.mock("@shared/utils/rng", () => ({
   getSeed: vi.fn(() => 0xdeadbeef),
   generateFreshSeed: vi.fn(() => 0xdeadbeef),
