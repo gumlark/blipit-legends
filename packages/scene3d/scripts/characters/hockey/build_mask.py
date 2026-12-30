@@ -150,8 +150,8 @@ def shell(mesh, lod):
     # Handed foam wedges taper down toward the chin cup.
     for s in (-1, 1):
         sections = [
-            (1616, 72, 162),
-            (1645, 73, 143),
+            (1612, 57, 178),
+            (1645, 66, 157),
             (1680, 73, 112),
             (1720, 78, 94),
             (1756, 78, 96),
@@ -161,13 +161,13 @@ def shell(mesh, lod):
         v = []
         for y, x, z in sections:
             depth = 12 if y < 1660 else 16
-            wide = 5 if y < 1645 else 12
+            wide = 16 if y <= 1645 else 12
             v.extend(
                 [
                     [s * x, y, z],
                     [s * (x + wide), y, z - depth],
                     [s * (x + wide), y, z - depth - 12],
-                    [s * x, y, z - 22],
+                    [s * max(x, 72), y, z - 22],
                 ]
             )
         f = []
