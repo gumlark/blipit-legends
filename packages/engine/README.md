@@ -88,6 +88,8 @@ Revision 19 lets flies and line drives land in the same glove. A ball that jumps
 
 Revision 20 tags a runner with the glove itself, shut around the ball, instead of a ball of its size. About 3 tags in 100 come out differently.
 
+Revision 21 gives a hand time to get back to a ball that jumped out of its glove: 0.2 seconds to see it, then 4 metres a second. Before, a first baseman could have it again 0.6 seconds later on the ground two metres away.
+
 ### Saving
 
 `saveGame(running)` gives plain data that can be written after every pitch, or in the middle of a play. The positions kept for the picture (`tracks`) are left out, because they are far bigger than the rest. Once the game is over, `snapshot` is `null` and the box score remains.

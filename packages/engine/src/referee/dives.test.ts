@@ -207,6 +207,38 @@ describe("a fly tipped by a diving fielder", () => {
   });
 });
 
+describe("a ball that jumped out of somebody's own glove", () => {
+  /** It drops from over the head to `x` metres beside that fielder, who has nothing else to do. */
+  const outOfTheGlove = (x: number, height: number): PlayFact[] => {
+    const play = chance();
+    const f = play.fielders[0]!;
+    [f.x, f.z, f.vx, play.intents] = [0, -36, 0, {}];
+    play.errors = [{ id: "SS", tick: 5, how: "drop", inAir: true, effort: "routine" }];
+    f.busyUntil = 5 + 0.32 * TICKS;
+    const [seconds, up] = [0.4 * TICKS, 2.1];
+    const points: [number, number, number, number][] = [
+      [0, 0, up, -36],
+      [seconds, x, height, -36],
+      [10 * TICKS, x, height, -36],
+    ];
+    const path = { startTick: 5, points, lands: 10 * TICKS, leaves: null };
+    play.ball = { mode: "batted", path, tip: { touchTick: 5, foul: false, tagged: [] } };
+    return until(play, 5 + 1.5 * TICKS);
+  };
+  const after = ([first]: PlayFact[]): number =>
+    first?.type === "fielded" ? (first.tick - 5) / TICKS : Infinity;
+
+  it("can be grabbed again at once when it hangs there", () => {
+    expect(after(outOfTheGlove(0.2, 1.9))).toBeLessThan(0.45);
+  });
+
+  it("is not back in the hand sooner than a hand gets down to it", () => {
+    const seconds = after(outOfTheGlove(0.9, 0.2));
+    expect(seconds).toBeGreaterThan(0.7);
+    expect(seconds).toBeLessThan(0.85);
+  });
+});
+
 describe("going to ground with a batted ball", () => {
   it("keeps momentum after an empty dive, changing skid distance with the surface", () => {
     const skid = (weather: Weather) => {
