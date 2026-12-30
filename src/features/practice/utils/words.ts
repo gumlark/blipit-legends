@@ -60,7 +60,9 @@ export const resultWords = (
 
 /** What was thrown, for after it went by or was swung at. */
 export const pitchWords = ({ recorded }: PitchEvent): string =>
-  recorded ? `${pitchName(recorded.flight.kind)}, ${milesPerHour(recorded.flight.speed)} mph` : "";
+  recorded
+    ? `${recorded.flight.forced ? "Real throw: " : ""}${pitchName(recorded.flight.kind)}, ${milesPerHour(recorded.flight.speed)} mph`
+    : "";
 
 /** How fast it came off the bat, fouls too. */
 export const hitWords = ({ recorded }: PitchEvent): string =>

@@ -33,7 +33,7 @@ const hit = (
   origin: [0, 0.9, 0],
 });
 const rapier = (launch: Launch, onGround?: number) =>
-  battedPath(launch, 0, undefined, physics, onGround);
+  battedPath(launch, 0, undefined, physics, { onGround });
 const formulas = (launch: Launch) => battedPath(launch, 0);
 const landing = (path: BallPath) => path.points.find(([tick]) => tick === path.lands)!;
 const end = (path: BallPath) => path.points.at(-1)!;
@@ -102,6 +102,23 @@ describe("a batted ball that Rapier moves", () => {
     const far = Math.hypot(end(path)[1], end(path)[3]);
     expect(far).toBeGreaterThan(60);
     expect(far).toBeLessThan(fenceDistance(10));
+  });
+
+  it("comes off the pitcher and is still in flight, and goes past where nobody stands", () => {
+    const liner = hit(45, 3, -2.4);
+    const pitcher = { throws: "R", heightCm: 188 } as const;
+    const [off, past] = [
+      battedPath(liner, 0, undefined, physics, { pitcher }),
+      battedPath(liner, 0, undefined, physics),
+    ];
+    expect(past.strikes).toBeUndefined();
+    const [first] = off.strikes!;
+    expect(first!.id).toMatch(/^pitcher:/);
+    expect(first!.tick).toBeGreaterThan(17);
+    expect(first!.tick).toBeLessThan(23);
+    expect(off.lands).toBeGreaterThan(first!.tick);
+    expect(Math.hypot(end(off)[1], end(off)[3])).toBeLessThan(35);
+    expect(Math.hypot(end(past)[1], end(past)[3])).toBeGreaterThan(50);
   });
 
   it("works out the start of a path first, and the same path when the rest is needed", () => {

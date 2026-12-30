@@ -30,6 +30,8 @@ export interface ClipContext {
   turn?: number;
   /** Everything a pitcher does from the sign to the throw: whose delivery it is. */
   form?: PitchingForm;
+  /** Metres farther down the mound that a pitcher goes with this throw. */
+  strides?: number;
   /** `field_ground` and `field_backhand`: stays square to where the ball came from instead of setting up to throw. */
   keeps?: boolean;
   /** `catcher_receive`: how high the pitch comes in. */

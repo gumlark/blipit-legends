@@ -1,4 +1,5 @@
 import type {
+  ForcedThrowName,
   Hand,
   PitchFlight,
   PitchKind,
@@ -10,6 +11,7 @@ import type {
 import { clamp, hypot, PI } from "../math";
 import type { Dice } from "../random";
 import type { Vector } from "./batPhysics";
+import { leavesHand } from "./forcedThrow";
 import { add, BALL_MASS, cross, dot, measured, RADIUS, scale } from "./impact";
 import { pitchStyle } from "./pitchStyle";
 
@@ -254,6 +256,41 @@ const delivery = (flight: PitchFlight, by: Pitcher3D, position: Vector, dice?: D
   const heading = unit(add(position, release, -1));
   const turn = rotation(grip, heading, hand, by.movement, delta.rpm);
   return { release, spin: dice ? vector(measured(turn)) : turn };
+};
+
+/** Steps to the plate of a throw that has to get there by itself, without an aim to correct it. */
+const FINE = 48;
+
+/**
+ * A pitch that muscles and fingers threw, faced so that it comes to `x` at the plate. Nothing about
+ * the throw changes for that, and how high it comes is whatever the throw makes of it.
+ */
+export const forcedDelivery = (name: ForcedThrowName, x: number, by: Pitcher3D) => {
+  const [windX, windZ] = by.weather?.wind ?? [0, 0];
+  const wanted = plate({ x, y: 0 }).x;
+  const from = (facing: number) => {
+    const leaves = leavesHand(name, { throws: by.throws, heightCm: by.heightCm, facing });
+    const release = { x: leaves.at.x, y: leaves.at.y + MOUND, z: leaves.at.z - RUBBER };
+    const densityFactor = airAt(by.weather?.celsius ?? MILD);
+    const air = { windX, windZ, spin: leaves.spin, densityFactor };
+    const { position } = advance(release, leaves.velocity, -0.5 - release.z, FINE, air);
+    return { ...leaves, release, position };
+  };
+  let facing = 0;
+  let thrown = from(facing);
+  for (let i = 0; i < 4; i++) {
+    // The ball turns with the pitcher, about the rubber.
+    facing += (wanted - thrown.position.x) / RUBBER;
+    thrown = from(facing);
+  }
+  const { position, velocity } = thrown;
+  const height = (by.batterHeightCm ?? 183) * 0.01;
+  return {
+    release: measured(thrown.release),
+    spin: measured(thrown.spin),
+    speed: Math.sqrt(dot(velocity, velocity)),
+    spot: { x, y: (position.y - 0.4025 * height) / (0.1325 * height + RADIUS) },
+  };
 };
 
 /** Solve the release direction for the already sampled command error. Supply dice once at

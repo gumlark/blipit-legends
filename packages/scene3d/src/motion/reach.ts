@@ -13,7 +13,7 @@ import {
   type Side,
 } from "./skeleton";
 import { footTurn, MAX_FOLD, solveJoint, solveTorso } from "./solver";
-import type { BodyPose } from "./types";
+import type { BodyPose, Quat } from "./types";
 import {
   add,
   addScaled,
@@ -22,9 +22,12 @@ import {
   cross,
   DEG,
   dot,
+  fraction,
+  fromBasis,
   fromYawPitchRoll,
   length,
   lerp,
+  multiply,
   normalize,
   perpendicular,
   reject,
@@ -34,6 +37,8 @@ import {
 } from "./vec";
 
 const ARM_LIMIT = 0.535;
+/** As far as an arm goes with the elbow all but straight. */
+const ARM_STRAIGHT = (UPPER_ARM + FOREARM) * 0.995;
 /** From hip to ankle with the knee bent as far as it goes, metres. */
 const LEG_FOLDED = LEG_REACH * MAX_FOLD * 1.02;
 /** How far a wrist bends any way, and how far a forearm turns either way from thumb-up. */
@@ -44,6 +49,13 @@ const handOf = (pose: BodyPose, side: Side) =>
   side === "l"
     ? { wrist: pose.handL, dir: pose.handDirL, palm: pose.palmL }
     : { wrist: pose.handR, dir: pose.handDirR, palm: pose.palmR };
+
+/** How a hand is turned: x across it, y out of the palm, z toward the fingertips. */
+export const handFrame = ({ dir, palm }: { dir: Vec3; palm: Vec3 }): Quat => {
+  const ahead = normalize(dir, [0, 0, 1]);
+  const out = normalize(reject(palm, ahead));
+  return fromBasis(cross(out, ahead), out, ahead);
+};
 
 const withHand = (
   pose: BodyPose,
@@ -123,9 +135,14 @@ interface WristAngles {
   turn: number;
 }
 
-const wristOf = (pose: BodyPose, side: Side): WristAngles => {
+/** `torso` is the trunk of `pose`, for whoever has it already. */
+const wristOf = (
+  pose: BodyPose,
+  side: Side,
+  torso = solveTorso(pose, REST_SKELETON),
+): WristAngles => {
   const { wrist, dir, palm } = handOf(pose, side);
-  const shoulder = shoulderOf(solveTorso(pose, REST_SKELETON), side, wrist);
+  const shoulder = shoulderOf(torso, side, wrist);
   const pole = side === "l" ? pose.elbowL : pose.elbowR;
   const { joint, bend: elbow } = solveJoint(shoulder, wrist, pole, UPPER_ARM, FOREARM);
   const forearm = normalize(sub(wrist, joint));
@@ -243,51 +260,311 @@ export const applyReach = (
   return leanInto(withHand(pose, side, { ...eased, wrist }), side, { limit });
 };
 
-/** What a degree of turning is worth: the long way round only pays when it brings a lot more. */
-const TURN_COSTS = 0.4;
+/** What the body does for a throw: where the hips go, and how far the trunk bends and tips aside. */
+export interface Lean {
+  shift: Vec3;
+  bend: number;
+  tips: number;
+}
 
-/** Radians that a forearm turned by `turn` still has from here to `by`, within what an arm does. */
-const withinArm = (turn: number, by: number): number => {
-  const most = Math.max(FOREARM_TURNS, Math.abs(turn));
-  return clamp(turn + by, -most, most) - turn;
+const throwingSide = (throws: "L" | "R"): Side => (throws === "R" ? "r" : "l");
+
+const ELBOWS = { l: "elbowL", r: "elbowR" } as const;
+
+interface Leaning {
+  lean: Lean;
+  /** How much of the lean there is by now. */
+  share: number;
+  throws: "L" | "R";
+}
+
+const leanOut = (pose: BodyPose, { lean, share, throws }: Leaning): BodyPose => {
+  const [glove, back]: ["handL" | "handR", "footL" | "footR"] =
+    throws === "R" ? ["handL", "footR"] : ["handR", "footL"];
+  const shift = scale(lean.shift, share);
+  const [yaw, pitch, roll] = pose.chestRot;
+  return {
+    ...pose,
+    pelvis: add(pose.pelvis, shift),
+    chestRot: [yaw, pitch + lean.bend * share, roll + lean.tips * share],
+    [glove]: add(pose[glove], shift),
+    // Dragged along, and never into the dirt.
+    [back]: add(pose[back], [shift[0], Math.max(0, shift[1]), shift[2]]),
+  };
+};
+
+/** From the throwing shoulder of somebody who leans that much to a point, or to the ball he holds. */
+export const reachOut = (pose: BodyPose, leaning: Leaning, to?: Vec3): Vec3 => {
+  const point = ballPoint(pose, "throwing", leaning.throws);
+  const torso = solveTorso(leanOut(pose, leaning), REST_SKELETON);
+  return sub(to ?? point, shoulderOf(torso, throwingSide(leaning.throws), point));
+};
+
+/** The arm swung over as one to hold the ball at `arm`, even where it isn't long enough for that. */
+const swingArm = (pose: BodyPose, arm: Vec3 | null, leaning: Leaning): BodyPose => {
+  const side = throwingSide(leaning.throws);
+  const leaned = leanOut(pose, leaning);
+  const before = handOf(pose, side);
+  const point = ballPoint(pose, "throwing", leaning.throws);
+  const was = sub(point, shoulderOf(solveTorso(pose, REST_SKELETON), side, point));
+  const from = shoulderOf(solveTorso(leaned, REST_SKELETON), side, point);
+  const now = arm ?? sub(point, from);
+  const swing = axisAngle(
+    normalize(cross(was, now), perpendicular(was)),
+    Math.acos(clamp(dot(normalize(was), normalize(now)), -1, 1)),
+  );
+  const hand = {
+    wrist: add(add(from, now), rotate(swing, sub(before.wrist, point))),
+    dir: rotate(swing, before.dir),
+    palm: rotate(swing, before.palm),
+  };
+  const elbow = rotate(swing, pose[ELBOWS[side]]);
+  return { ...withHand(leaned, side, hand), [ELBOWS[side]]: elbow };
 };
 
 /**
- * Radians by which the forearm has to turn for the pocket of the glove to look toward where the ball
- * comes from, as far as a forearm goes. Work it out once, for the moment of the catch: which way
- * round is shorter can change from one picture to the next.
+ * Has the throwing arm hold the ball at `arm` from its shoulder, or where it is without one, with so
+ * much of a lean that is known beforehand: hips that followed a hand as fast as a pitch would be
+ * pulled along just as fast. The arm swings over as one, hand and elbow with it, as there is no
+ * telling a wrist held back from one that flips round.
  */
-export const turnToOpen = (pose: BodyPose, toward: Vec3, throws: "L" | "R" = "R"): number => {
-  const side: Side = throws === "R" ? "l" : "r";
-  const { dir, palm } = handOf(pose, side);
-  const wanted = reject(normalize(toward), dir);
-  // With the fingers at the ball, no turn of the forearm shows it the pocket.
-  const share = clamp((length(wanted) - 0.2) / 0.3, 0, 1);
-  if (share <= 0) return 0;
-  const facing = normalize(wanted);
-  const { turn } = wristOf(pose, side);
-  const needed = Math.atan2(dot(cross(palm, facing), dir), dot(palm, facing));
-  const other = needed - Math.sign(needed) * 2 * Math.PI;
-  const [near, far] = [needed, other].map((by) => {
-    const goes = withinArm(turn, by);
-    return { goes, cost: Math.abs(by - goes) + TURN_COSTS * Math.abs(goes) };
-  });
-  return share * (far.cost < near.cost ? far.goes : near.goes);
+export const throwThrough = (pose: BodyPose, arm: Vec3 | null, leaning: Leaning): BodyPose => {
+  const side = throwingSide(leaning.throws);
+  const swung = swingArm(pose, arm, leaning);
+  // Once the ball is gone, the hand goes no farther than the arm lets it.
+  const hand = handOf(swung, side);
+  const shoulder = shoulderOf(solveTorso(swung, REST_SKELETON), side, hand.wrist);
+  const line = sub(hand.wrist, shoulder);
+  const wrist = addScaled(shoulder, normalize(line), Math.min(length(line), ARM_STRAIGHT));
+  return withHand(swung, side, { ...hand, wrist });
 };
 
-/** Turns the forearm of the glove by that much. The ball stays where it is in the glove. */
-export const openBy = (
+/** Between the shoulder and the wrist at the release, metres; the elbow ends up bent 20 to 50 degrees. */
+const LETS_GO_AT = [0.5, 0.534] as const;
+/**
+ * How much of the ball's speed the arm may bring by getting longer. An elbow that is almost straight
+ * lengthens it slowly, so nearly all of the speed has to come from swinging it.
+ */
+const LENGTHENS = 0.45;
+/** Radians from upright that a trunk goes before it gets hard. */
+const BENT_OVER = 0.75;
+/** What each part of a lean costs: hips across, up and out, a metre; bend and tip, a radian. */
+const COSTS = [0.45, 0.5, 0.2, 0.3, 0.3];
+const ROUNDS = 16;
+const NUDGE = 1e-4;
+
+/** The step that brings `off` closest to nothing, given what each part does to it. */
+const bestStep = (parts: readonly (readonly number[])[], off: readonly number[]): number[] => {
+  const sum = (a: readonly number[], b: readonly number[]) =>
+    a.reduce((total, v, i) => total + v * b[i], 0);
+  // The costs are among the parts, so that there is always one answer. Gauss, without exchanges.
+  const rows = parts.map((part) => [...parts.map((other) => sum(part, other)), -sum(part, off)]);
+  for (const [i, row] of rows.entries())
+    for (const [n, other] of rows.entries()) {
+      if (n === i) continue;
+      const share = other[i] / row[i];
+      for (let k = i; k < other.length; k += 1) other[k] -= share * row[k];
+    }
+  return rows.map((row, i) => row[row.length - 1] / row[i]);
+};
+
+/**
+ * What the body has to do for the throwing hand to let go of a ball at `target` that leaves toward
+ * `way`: the arm long enough, and square enough to the throw. Only the front foot stands by then:
+ * the hips have pulled the back one off the rubber. Always worked out from no lean at all, a few
+ * rounds of least squares, so that nearly the same pitch gets nearly the same lean.
+ */
+export const leanFor = (pose: BodyPose, target: Vec3, way: Vec3, throws: "L" | "R" = "R"): Lean => {
+  const side = throwingSide(throws);
+  const front: Side = side === "r" ? "l" : "r";
+  const ankle = front === "l" ? pose.footL : pose.footR;
+  const socket = rotate(
+    fromYawPitchRoll(pose.pelvisRot),
+    boneOffset(REST_SKELETON, `thigh_${front}`),
+  );
+  const leanOf = ([x, y, z, bend, tips]: readonly number[]): Lean => ({
+    shift: [x, y, z],
+    bend,
+    tips,
+  });
+  const over = (v: number, most: number): number => Math.max(0, v - most);
+  /** Everything that is wrong with a lean, each in its own measure. */
+  const wrongs = (tried: readonly number[]): number[] => {
+    const leaning = { lean: leanOf(tried), share: 1, throws };
+    const swung = swingArm(pose, reachOut(pose, leaning, target), leaning);
+    const { wrist } = handOf(swung, side);
+    const torso = solveTorso(swung, REST_SKELETON);
+    const shoulder = shoulderOf(torso, side, wrist);
+    const arm = length(sub(wrist, shoulder));
+    const neck = add(torso.chestOrigin, rotate(torso.chest, boneOffset(REST_SKELETON, "neck_01")));
+    const up = normalize(sub(neck, swung.pelvis));
+    return [
+      60 * over(arm, LETS_GO_AT[1]),
+      3 * over(LETS_GO_AT[0], arm),
+      0.4 * over(dot(normalize(sub(target, shoulder)), way), LENGTHENS),
+      20 * over(length(sub(add(swung.pelvis, socket), ankle)), LEG_REACH * 0.99),
+      1.5 * over(Math.acos(clamp(up[1], -1, 1)), BENT_OVER),
+      ...tried.map((v, i) => COSTS[i] * v),
+    ];
+  };
+  const amount = (off: readonly number[]) => off.reduce((sum, v) => sum + v * v, 0);
+  let lean = COSTS.map(() => 0);
+  let off = wrongs(lean);
+  for (let round = 0; round < ROUNDS; round += 1) {
+    const parts = lean.map((_, i) =>
+      wrongs(lean.map((v, n) => (n === i ? v + NUDGE : v))).map((v, k) => (v - off[k]) / NUDGE),
+    );
+    const step = bestStep(parts, off);
+    // Not all the way at once: what is far off now looks different from nearer by.
+    let most = Math.min(1, 0.2 / Math.max(...step.map(Math.abs), 1e-9));
+    const before = amount(off);
+    for (let tries = 0; tries < 5; tries += 1, most /= 2) {
+      const next = lean.map((v, i) => v + step[i] * most);
+      const left = wrongs(next);
+      if (amount(left) >= before) continue;
+      [lean, off] = [next, left];
+      break;
+    }
+    if (before - amount(off) < 1e-7) break;
+  }
+  return leanOf(lean);
+};
+
+/** Turns the throwing hand round the ball in it, by a turn in the hand's own frame (`handFrame`). */
+export const turnRoundBall = (
   pose: BodyPose,
-  turned: number,
+  turn: Quat,
   weight: number,
   throws: "L" | "R" = "R",
 ): BodyPose => {
-  if (weight <= 0 || !turned) return pose;
-  const side: Side = throws === "R" ? "l" : "r";
+  if (weight <= 0) return pose;
+  const side = throwingSide(throws);
+  const before = handOf(pose, side);
+  const turned = multiply(handFrame(before), fraction(turn, clamp(weight, 0, 1)));
+  const hand = {
+    wrist: before.wrist,
+    dir: rotate(turned, [0, 0, 1]),
+    palm: rotate(turned, [0, 1, 0]),
+  };
+  const moved = sub(
+    handPoint(side, before, BALL_IN_FINGERS),
+    handPoint(side, hand, BALL_IN_FINGERS),
+  );
+  return withHand(pose, side, { ...hand, wrist: add(hand.wrist, moved) });
+};
+
+/** How a gloved arm turns to show a ball the pocket, in radians. */
+export interface Opening {
+  /** Of the elbow round the line from shoulder to wrist: up for a backhand. */
+  elbow: number;
+  /** Of the forearm. */
+  turn: number;
+  /** Of the wrist after that: forward, or back when below zero. */
+  bend: number;
+}
+
+/** A pocket this close to square on is as good as square on. */
+const SQUARE = 15 * DEG;
+/** What a degree of turning is worth: a long way round only pays when it brings a lot more. */
+const TURN_COSTS = 0.15;
+/** What a degree beyond what a wrist or a forearm does is worth. */
+const STRAIN_COSTS = 4;
+/** Nearer to the shoulder than this, metres, a wrist has no room for the elbow. */
+const ELBOW_ROOM = 0.3;
+
+const withElbow = (pose: BodyPose, side: Side, elbow: Vec3): BodyPose =>
+  side === "l" ? { ...pose, elbowL: elbow } : { ...pose, elbowR: elbow };
+
+/** The arm turned by that much, with the ball where it is in the glove. */
+const opened = (
+  pose: BodyPose,
+  side: Side,
+  { elbow, turn, bend }: Opening,
+  torso = solveTorso(pose, REST_SKELETON),
+): BodyPose => {
   const { wrist, dir, palm } = handOf(pose, side);
-  const twist = axisAngle(dir, turned * clamp(weight, 0, 1));
+  const twist = axisAngle(dir, turn);
+  const across = cross(dir, rotate(twist, palm));
+  const fold = axisAngle(across, bend);
+  const hand = { wrist, dir: rotate(fold, dir), palm: rotate(fold, rotate(twist, palm)) };
   const held = handPoint(side, { wrist, dir, palm }, GLOVE_POCKET);
-  const hand = { wrist, dir, palm: rotate(twist, palm) };
   const moved = sub(held, handPoint(side, hand, GLOVE_POCKET));
-  return withHand(pose, side, { ...hand, wrist: add(wrist, moved) });
+  const next = withHand(pose, side, { ...hand, wrist: add(wrist, moved) });
+  if (!elbow) return next;
+  const shoulder = shoulderOf(torso, side, wrist);
+  const swing = axisAngle(normalize(sub(wrist, shoulder), dir), elbow);
+  return withElbow(next, side, rotate(swing, side === "l" ? pose.elbowL : pose.elbowR));
+};
+
+/**
+ * How the elbow, the forearm and the wrist have to turn for the pocket of the glove to look toward where the
+ * ball comes from, as far as an arm goes. Work it out once, for the moment of the catch: which way
+ * round is shorter can change from one picture to the next.
+ */
+export const openingTo = (pose: BodyPose, toward: Vec3, throws: "L" | "R" = "R"): Opening => {
+  const side: Side = throws === "R" ? "l" : "r";
+  const from = normalize(toward);
+  // Only the arm turns, so the trunk is the same for every way to turn it.
+  const torso = solveTorso(pose, REST_SKELETON);
+  const before = wristOf(pose, side, torso);
+  const reachOf = (one: BodyPose): number => {
+    const { wrist } = handOf(one, side);
+    return length(sub(wrist, shoulderOf(torso, side, wrist)));
+  };
+  const longest = Math.max(ARM_LIMIT, reachOf(pose));
+  const shortest = Math.min(ELBOW_ROOM, reachOf(pose));
+  const costOf = (by: Opening): number => {
+    const next = opened(pose, side, by, torso);
+    const off = Math.acos(clamp(dot(handOf(next, side).palm, from), -1, 1));
+    const after = wristOf(next, side, torso);
+    // Past half a circle a turn looks like one the other way: go by the one that is nearer to
+    // what the hand itself turned.
+    const [swung, own] = [after.turn - before.turn, by.turn];
+    const turned = before.turn + own + Math.atan2(Math.sin(swung - own), Math.cos(swung - own));
+    const out = reachOf(next);
+    const strain =
+      Math.max(0, after.bend - Math.max(WRIST_BENDS, before.bend)) +
+      Math.max(0, Math.abs(turned) - Math.max(FOREARM_TURNS, Math.abs(before.turn))) +
+      Math.max(0, out - longest) +
+      Math.max(0, shortest - out);
+    return (
+      Math.max(0, off - SQUARE) +
+      TURN_COSTS * (Math.abs(by.elbow) + Math.abs(by.turn) + Math.abs(by.bend)) +
+      STRAIN_COSTS * strain
+    );
+  };
+  let best: Opening = { elbow: 0, turn: 0, bend: 0 };
+  let least = costOf(best);
+  if (least <= 0) return best;
+  const look = (step: number, [elbows, turns, bends]: readonly number[]): void => {
+    const { elbow, turn, bend } = best;
+    for (let e = -elbows; e <= elbows; e += 1)
+      for (let i = -turns; i <= turns; i += 1)
+        for (let k = -bends; k <= bends; k += 1) {
+          const by = { elbow: elbow + e * step, turn: turn + i * step, bend: bend + k * step };
+          const cost = costOf(by);
+          if (cost < least - 1e-9) [best, least] = [by, cost];
+        }
+  };
+  look(45 * DEG, [2, 4, 1]);
+  for (const step of [20, 8, 3]) look(step * DEG, [1, 1, 1]);
+  return best;
+};
+
+/** Turns the gloved hand by that much. The ball stays where it is in the glove. */
+export const openBy = (
+  pose: BodyPose,
+  { elbow, turn, bend }: Opening,
+  weight: number,
+  throws: "L" | "R" = "R",
+): BodyPose => {
+  if (weight <= 0 || (!elbow && !turn && !bend)) return pose;
+  const share = clamp(weight, 0, 1);
+  const side: Side = throws === "R" ? "l" : "r";
+  const { wrist } = handOf(pose, side);
+  const torso = solveTorso(pose, REST_SKELETON);
+  const out = length(sub(wrist, shoulderOf(torso, side, wrist)));
+  const by = { elbow: elbow * share, turn: turn * share, bend: bend * share };
+  const next = opened(pose, side, by, torso);
+  return leanInto(next, side, { limit: Math.max(ARM_LIMIT, out) });
 };

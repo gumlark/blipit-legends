@@ -7,6 +7,7 @@ import { insidePark } from "./field";
 import { gloveContact } from "./glove";
 import { REACH } from "./move";
 import { closingOf, gloveAt } from "./pocket";
+import { speedAt } from "./speedAt";
 import { slideFriction } from "./surface";
 
 const G = 9.81;
@@ -96,14 +97,7 @@ export function diveContact(
   dice: Dice,
 ) {
   const at = ballAt(path, touchTick);
-  const age = touchTick - path.startTick;
-  const dt = age > path.lands ? Math.min(1, age - path.lands) : 1;
-  const before = ballAt(path, touchTick - dt);
-  const incoming = {
-    x: ((at.x - before.x) * TICKS) / dt,
-    y: ((at.height - before.height) * TICKS) / dt,
-    z: ((at.z - before.z) * TICKS) / dt,
-  };
+  const incoming = speedAt(path, touchTick);
   const hand = { x: f.vx, y: 0, z: f.vz };
   const { standing, dive } = REACH;
   const reach = clamp((far - standing.reach) / (dive.reach - standing.reach), 0, 1);
