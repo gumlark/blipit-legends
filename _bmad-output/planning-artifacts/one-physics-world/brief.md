@@ -2,12 +2,12 @@
 title: "One physics world: brief"
 created: 2026-12-29
 updated: 2026-12-29
-status: planned, nothing swapped yet
+status: in progress on the branch `next`
 ---
 
 # One physics world, and skipped games in the background
 
-**Status: a plan. This folder changes no game code.** Trials and code go into pull requests of their own, one per step. They can be built now, stacked on the branches they need, but reach master only after PRs [684](https://github.com/gumlark/blipit-legends/pull/684) and [677](https://github.com/gumlark/blipit-legends/pull/677) and the follow-ups to batting practice. Results and finer specs follow in later documentation changes. Written on December 29, 2026.
+**Status, evening of December 29, 2026: being built.** This folder changes no game code. Everything goes to the branch `next` in pull requests of its own, one per step, and from there to master only when the owner says so. Rapier's ball (step 4) won its trial. What was decided since this brief was written is in the [decision log](decision-log.md#decided-later-on-december-29-2026), above all that there is one stadium world and no second one for the picture.
 
 - [Architecture](architecture.md): what is in the world, the technical decisions, and the eight steps in detail
 - [Test plan](test-plan.md): the checks and limits of each step
@@ -19,7 +19,7 @@ The first versions of the stories (13.51, 18.36, 18.37, 18.38 and 26.1) are in t
 ## In short
 
 - **The direction to prove or disprove: one Rapier world decides everything it can,** with as few equations of our own as possible. It finds every touch (walls, bases, bat, gloves, tags, bodies) and also moves the ball. Drag, wind and lift from spin go in as a force. If the trial in step 4 fails, Rapier still finds every touch and our formulas keep moving the ball.
-- **A second, picture-only world** moves hair, nets, flags and cloth together. It never changes a play and doesn't run in skipped games.
+- **Hair, nets, flags and cloth are in the same world.** They feel everything and push nothing, so leaving them out of a skipped game doesn't change it.
 - **Skipped games play in one web worker.** The page keeps the schedule and does all the saving. Watched games and hand-played swings stay on the page.
 - **Eight steps in small releases,** each with a way back. Steps 5 and 7 are several releases, and the ball gets one of its own if the trial succeeds.
 

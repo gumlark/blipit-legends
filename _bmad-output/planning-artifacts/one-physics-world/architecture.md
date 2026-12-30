@@ -2,7 +2,7 @@
 title: "One physics world: architecture"
 created: 2026-12-29
 updated: 2026-12-29
-status: planned, nothing swapped yet
+status: in progress on the branch `next`
 ---
 
 # Architecture: one physics world, and skipped games in the background
@@ -20,8 +20,8 @@ What is built, step by step. Why, and what a player gets, is in the [brief](brie
 | Players, umpires, coaches: where they can go                                                       | Rapier's character controller on a kinematic body       | To be tried. It stops at and slides along obstacles, but moves no arms or legs                                                                     |
 | Gloves, hands, legs, bat                                                                           | Hard shapes that follow the animation, kinematic        | Catches, tags and hits                                                                                                                             |
 | Grass, dirt, warning track                                                                         | Hard, or a small soft patch that travels under the ball | Step 4 compares both. The whole outfield as a soft body is not planned                                                                             |
-| Hair                                                                                               | Jointed links, picture only                             | In the shared picture world, so it can touch a shoulder or a wall                                                                                  |
-| Nets, flags, cloth                                                                                 | Soft, picture only                                      | Awake only when hit or near                                                                                                                        |
+| Hair                                                                                               | Jointed links, never pushes                             | Feels shoulders and walls. Left out of skipped games                                                                                               |
+| Nets, flags, cloth                                                                                 | Soft, never pushes                                      | Awake only when hit or near. A simple shape decides, such as the outline of a jersey or the plane of a net                                         |
 
 **One definition for each kind of thing (a requirement).** Ball, bat, base, wall, grass and dirt are each defined once, with their physical values. Any number of them can be made from that definition, in one world or in several.
 
@@ -44,13 +44,19 @@ What is built, step by step. Why, and what a player gets, is in the [brief](brie
 
 ## Decisions
 
-1. **Deciding world: two candidates until step 4.** One set of shapes per game either way.
+1. **Deciding world: A won.** The ball moved by Rapier is on `next` (18.41). How it steps is in the [measurements](measurements.md#rapiers-ball-in-the-game). One set of shapes per game.
    - **A, the direction to prove:** the ball is a body in a small Rapier world that is stepped, with air as a force. The engine runs it ahead to get the finished path that fielders read (`path.lands`, `ballAt(future tick)`), and again after a new touch.
    - **B, the way back:** the engine only asks the world for contacts (casts), and `spinningPath.ts`, `environment.ts`, `ball.ts`, `throwFlight.ts` and `impact.ts` give the response.
    - **The fielders' forecast moves with the ball.** `forecastBall` in `track.ts` has a roll of its own (4.2 for a hit, 5 for a throw) and takes the wind through `environmentImpact`. Under A it has to follow Rapier's ball, or fielders misjudge it.
 2. The engine never holds a Rapier object. It gets a wider synchronous `BatPhysics` port. `openWorld()` per game with a dispose, never in the cache of `engineAdapter/physics.ts`, since a watched and a skipped game can interleave. Shapes added in a fixed order, ties broken by our own shape id. The world is rebuilt from engine state, never saved. No Rapier snapshots in saves.
 3. Under B the ground's hop crossing stays ours, since it is exact. Under A it goes.
-4. **Picture world: one, separate from the deciding one**, on the page, for hair, nets, flags and cloth, with only what they touch, not a copy of the park. A head that starts anew settles in a throwaway world first and is copied over, so nobody else's hair moves. Shape definitions are shared. It reads poses, gravity and wind, uses no game dice, resets on jumps, and never writes back. Both worlds share one WASM instance: test that a crash in hair can't break contacts; if it can, isolate it.
+4. **One stadium world** (decided after this plan was written, see the [decision log](decision-log.md#decided-later-on-december-29-2026)). The trial comes once the ball and the park are in. Rapier's solver gives another result when bodies are added, even far away, so "never pushes" has to be shown, not assumed. Three ways to try, in this order:
+   - Hair, flags and nets in the same world, in groups whose contacts and solver groups work one way only.
+   - The same, but made after everything that decides and stepped in the same call, with a test that the bytes of ball and bodies are the same with and without them.
+   - If neither gives the same bytes: numbers to the owner before anything is split.
+
+   What follows was planned for a picture world of its own. Today's hair still works that way. **Before:** a world on the page, for hair, nets, flags and cloth, with only what they touch, not a copy of the park. A head that starts anew settles in a throwaway world first and is copied over, so nobody else's hair moves. Shape definitions are shared. It reads poses, gravity and wind, uses no game dice, resets on jumps, and never writes back. Both worlds share one WASM instance: test that a crash in hair can't break contacts; if it can, isolate it.
+
 5. **Worker:** whole skipped games, one worker, reused for a batch, closed when idle. The page keeps claims, order and saving. Watched games and swings stay on the page.
 6. **One deterministic build everywhere:** page, worker, picture world and `@gumlark/blipit-physics`. Until the ball needs the switch for fast spin, that is `@dimforge/rapier3d-deterministic-compat`, pinned. It was not slower. Then our own build takes its place everywhere, made with the same settings from the same commit. It keeps the Apache 2.0 license and says which files we changed. The switch is on for the ball only: Rapier's source warns that a quarter turn a step breaks its sweep for fast things, and that matters for everything that isn't round. Never two builds at once: `@gumlark/blipit-physics/index.js` imports the normal one itself and uses `Math.sin/cos`; needs `loadPhysics(rapier)` in a blipit-core release, or a Yarn resolution [untested].
 7. Any changed result raises `ENGINE_VERSION`. A Rapier upgrade is an engine change. Running games and leagues go on under the new version (`continuedBy`), as today, if 10,000 paired games show no unpredicted shift over 3 standard errors. If candidate A wins, results will shift more, so the 10,000 games are run again before leagues in progress move over.
@@ -71,7 +77,7 @@ Two changes that are already under way fit here: smarter baserunning (engine rev
 
 **3. Same game everywhere (26.1, wider).** Deterministic build and the engine's own math in `bodyRig.ts`, `tagArm.ts` and blipit-physics.
 
-**4. Trial (18.36, reshaped).** Flight, hops and roll, 1,000 launches from real games. Three versions: candidate A; Rapier's contact with our response (B); today's code. A runs with our two ground formulas, with each one alone and with neither, using friction, bounciness and damping per surface instead.
+**4. Trial (18.36, reshaped). Done, A won.** Flight, hops and roll, 1,000 launches from real games. Three versions: candidate A; Rapier's contact with our response (B); today's code. A runs with our two ground formulas, with each one alone and with neither, using friction, bounciness and damping per surface instead.
 
 - Speed: fixed steps at 100, 200, 400 and 800 Hz, and large steps in the air with finer ones near a touch. Continuous collision detection on. Count pitches and throws too.
 - Find a way to roll that the spin limit doesn't spoil, with our own small build that has the switch, and try running ahead for the fielders.
