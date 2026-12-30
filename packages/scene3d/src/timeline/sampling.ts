@@ -214,7 +214,8 @@ const strideGoesOn = (track: ActorTrack, before: ActorSegment, after: ActorSegme
  * last turn. Planting stopping steps here leaves the trail foot behind. */
 const slidesOn = (before: ActorSegment, after: ActorSegment): boolean =>
   after.motion === "field_slide" ||
-  (before.motion === "field_ready" && after.motion === "field_shuffle") ||
+  (after.motion === "field_shuffle" &&
+    (before.motion === "field_ready" || !!after.params.slide?.upright)) ||
   before.motion === "field_shuffle";
 
 /** All the runs and jogs that make up one journey with this one. */

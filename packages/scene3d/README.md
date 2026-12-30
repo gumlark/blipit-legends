@@ -73,6 +73,8 @@ An `ActorSegment` may have a `rate`, the seconds of its movement in each second 
 
 Who sets off from standing or from a catch pushes off the foot that stands (`pushOff` in `timeline/sampling.ts`), also when the way is only two steps long; then he settles as the second one comes down. Without it a short dash is one long glide. `regressions/shortChase.test.ts` in `packages/broadcast` measures it.
 
+`field_shuffle` is an infielder's low side steps. With `slide.upright` it is a walk backward out of standing, one foot always on the ground: at brisk speed the pitcher goes back to the rubber with it, with his eyes on the plate.
+
 `MotionParams.shape` goes from -1 (a chop, which finishes low) to 1 (an uppercut, which finishes high). `bat_swing` and `bat_recover` need the same value, so that the way back starts where the swing ended. The clips know five steps of it (`stepShape`), because half a chop would pull the arms across the chest.
 
 `ballpark/evening.ts` has the times and colors. The park is photographed for three times of the evening while it loads, and `blendedLight.ts` mixes two of them. A change of light sets numbers and draws small textures, and must never add or remove a lamp or a shader define, which would stop the picture while shaders compile. To see it: `node scripts/broadcast/ballpark/preview/shoot.mjs --time sunset --played 0,4,8,13 high plate`.
