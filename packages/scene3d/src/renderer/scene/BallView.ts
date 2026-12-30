@@ -70,7 +70,7 @@ const STANDS_OUT = 1.9;
  */
 const FOLLOWED = { near: 2, far: 4.5 };
 
-interface BallMoment {
+export interface BallMoment {
   ball: readonly BallSegment[];
   time: number;
   /** How it is turned. Asked only while somebody could see it: a hand takes time to work out. */

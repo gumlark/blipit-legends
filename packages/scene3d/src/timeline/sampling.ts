@@ -1477,9 +1477,13 @@ export const gameBallShows = ({ spareBalls }: Pick<PlayScript, "spareBalls">, t:
 
 export const sampleBall = (script: PlayScript, t: number): Vec3 | null => {
   const { inNet } = script;
-  if (inNet?.falls && t > inNet.t) return inNet.falls(t - inNet.t);
+  if (inNet?.falls && t > inNet.t && t < (inNet.until ?? Infinity)) return inNet.falls(t - inNet.t);
   return sampleSegments(script, script.ball, t);
 };
+
+/** The ball that the net let fall, once the next one is in play. */
+export const sampleLeftBall = ({ inNet }: Pick<PlayScript, "inNet">, t: number): Vec3 | null =>
+  inNet?.falls && t >= (inNet.until ?? Infinity) ? inNet.falls(t - inNet.t) : null;
 
 const sampleSegments = (script: PlayScript, ball: BallSegment[], t: number): Vec3 | null => {
   let i = 0;

@@ -1,10 +1,11 @@
+import type { BallPath } from "@blipit/engine";
 import { BALL_RADIUS } from "@blipit/scene3d/field/geometry";
 import { distanceToWall } from "@blipit/scene3d/renderer/ballpark/layout";
 import { handsNear } from "@blipit/scene3d/renderer/ballpark/stands";
 import type { RecordedPitch } from "@feat/gameplay/context/playEvents";
 import { describe, expect, it } from "vitest";
 
-import { foulLaunch, planFoul } from "./foulBall";
+import { followFoul, foulLaunch, planFoul } from "./foulBall";
 
 const bunted: RecordedPitch = {
   flight: {
@@ -79,5 +80,28 @@ describe("foulLaunch", () => {
   it("uses what the engine says when it says it", () => {
     const launch = { speed: 31, angle: 40, spray: 60 };
     expect(foulLaunch({ ...bunted, launch }, "R")).toBe(launch);
+  });
+});
+
+describe("followFoul", () => {
+  it("lets nobody behind the net catch a ball that it stopped", () => {
+    // A foul of a real game, which comes down in front of the first row.
+    const points = [
+      [0, 0.24, 0.84, -0.54],
+      [10, 1.09, 2.07, 6.38],
+      [20, 1.92, 2.95, 12.98],
+      [28.75, 2.61, 3.44, 18.38],
+      [35, 2.64, 3.48, 18.14],
+      [45, 2.69, 3.23, 17.76],
+      [55, 2.74, 2.59, 17.37],
+      [65, 2.78, 1.56, 17],
+      [76, 2.81, 0, 16.58],
+    ];
+    const path = { startTick: 0, points, lands: 28.75 } as unknown as BallPath;
+    const plan = followFoul(path, { t0: 0, from: [0.24, 0.84, -0.54] });
+    expect(plan.kind).toBe("back");
+    expect(plan.net?.at[2]).toBeCloseTo(18.4, 1);
+    const last = plan.flies![plan.flies!.length - 1];
+    expect("to" in last && last.to[2]).toBeLessThan(17);
   });
 });

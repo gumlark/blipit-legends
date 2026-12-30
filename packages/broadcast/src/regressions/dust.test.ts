@@ -111,4 +111,14 @@ describe("dust in whole games", () => {
         }
     expect(least).toBeGreaterThan(0.6);
   });
+
+  it("comes up where a ball lands that the net let fall", () => {
+    const [x, z] = [-0.7, 17.2];
+    const falls = (since: number): Vec3 => [x, Math.max(0.037, 4 - 4.9 * since ** 2), z];
+    const net = { t: 5, at: [x, 4, 18] as Vec3, way: [0, 0, 1] as Vec3, speed: 20, falls };
+    const puffs = puffsBetween({ ...game[0], actors: [], ball: [], inNet: net }, 0, 10);
+    expect(puffs).toHaveLength(1);
+    expect(puffs[0].t).toBeCloseTo(5 + Math.sqrt(3.963 / 4.9), 1);
+    expect(puffs[0].at[2]).toBe(z);
+  });
 });

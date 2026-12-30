@@ -20,7 +20,7 @@ const FADES = 1;
 const SETTLES = 0.4;
 /** Steps a second: until when, how many, and how many of them are kept. */
 const PACE = [
-  { until: 0.1, hz: 480, keeps: 2 },
+  { until: 0.15, hz: 480, keeps: 2 },
   { until: 0.6, hz: 240, keeps: 2 },
   { until: LASTS, hz: 120, keeps: 2 },
 ] as const;

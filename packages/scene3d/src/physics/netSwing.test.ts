@@ -81,7 +81,7 @@ describe("a net that swings by its own weight", () => {
     }
   }, 60000);
 
-  it("rubs the spin off the ball quickly, and never turns it the other way", () => {
+  it("rubs the spin off the ball quickly, and turns it only as it rolls down the cords", () => {
     // Backspin of 2,400 turns a minute.
     const came = 251;
     const { turns, falls } = swingOf({ ...into(5, [1, 5, 32]), spin: [-came, 0, 0] });
@@ -89,16 +89,29 @@ describe("a net that swings by its own weight", () => {
     expect(left(0.001)).toBeGreaterThan(0.9);
     expect(left(0.06)).toBeLessThan(0.05);
     let was = 1;
-    for (let since = 0; since < 0.5; since += 0.002) {
+    for (let since = 0; since < 0.08; since += 0.002) {
       expect(left(since)).toBeGreaterThan(-0.001);
       expect(left(since)).toBeLessThan(was + 0.001);
       was = left(since);
     }
+    for (let since = 0.08; since < 0.5; since += 0.002)
+      expect(Math.abs(left(since))).toBeLessThan(0.15);
     // On the ground it rolls the way that it goes, and lies still with the ball.
     const rolls = Array.from({ length: 300 }, (_, i) => 1 + i / 100).filter((t) => falls(t)[1] < BALL_RADIUS + 0.005); // prettier-ignore
     const fast = rolls.find((t) => falls(t + 0.05)[2] - falls(t)[2] < -0.02);
     if (fast) expect(turns(fast + 0.03).spin[0]).toBeLessThan(0);
     expect(Math.hypot(...turns(5).spin)).toBeLessThan(0.5);
+  });
+
+  it("lets the ball fall freely as soon as the cords can't hold it", () => {
+    for (const touch of [into(4, [0, 4, 35]), into(6.9, [-1, 2, 22]), into(4, [20, 3, 22])]) {
+      const { falls } = swingOf(touch);
+      const fast = (since: number) => (falls(since + 0.02)[1] - falls(since - 0.02)[1]) / 0.04;
+      // It hangs in the net for a few tenths of a second at most.
+      expect(fast(0.3)).toBeLessThan(-1);
+      for (let since = 0.45; falls(since)[1] > touch.at[1] - 2; since += 0.05)
+        expect((fast(since + 0.05) - fast(since)) / 0.05).toBeCloseTo(-9.8, -0.3);
+    }
   });
 
   it("gives way at the ball first, passes that on, and swings out", () => {

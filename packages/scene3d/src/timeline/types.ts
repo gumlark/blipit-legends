@@ -172,6 +172,8 @@ export interface BigNetTouch {
   speed: number;
   /** How it came, for a ball that nobody touches any more. The net then decides how it falls. */
   velocity?: Vec3;
+  /** When a player is handed the next ball, and this one is left where it lies. */
+  until?: number;
   /** Radians a second about each axis that it came with. */
   spin?: Vec3;
   /** Where the ball is, seconds after the touch, as soon as whoever draws the net worked it out. */

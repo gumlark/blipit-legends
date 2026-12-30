@@ -189,6 +189,9 @@ const ON_BALL = BALL_RADIUS + CORD_THICK / 2;
 /** Metres around the ball in which the net comes off it in a curve. */
 const ROUNDS = 0.07;
 
+/** Metres that a ball which slides down the net pushes it out beyond its knots, at most. */
+const PUSHES = 0.45;
+
 /** Lays the cords around the back of a ball that they hold. */
 const wrap = ({ places }: Drawn, [bx, by, bz]: Vec3, way: Vec3): void => {
   const close: { i: number; beside: number; out: number }[] = [];
@@ -197,18 +200,21 @@ const wrap = ({ places }: Drawn, [bx, by, bz]: Vec3, way: Vec3): void => {
     const [x, y, z] = [places[3 * i]! - bx, places[3 * i + 1]! - by, places[3 * i + 2]! - bz];
     const out = x * way[0] + z * way[2];
     const beside = Math.hypot(x * way[2] - z * way[0], y);
-    if (beside > 3 * ROUNDS || Math.abs(out) > 4 * ROUNDS) continue;
+    if (beside > 3 * (ROUNDS + PUSHES / 2) || Math.abs(out) > 2 * PUSHES) continue;
     close.push({ i, beside, out });
     if (beside < least) [middle, least] = [out, beside];
   }
   // The ball is right in the net while that holds it, and away from it once it has let go.
-  const holds = near(1 - Math.abs(middle) / ON_BALL);
+  // A ball between the knots pushes the net out farther than they are.
+  const more = middle < -PUSHES ? 0 : Math.max(0, -middle);
+  const push = middle < -PUSHES ? 0 : ON_BALL * near(1 - Math.max(0, middle) / ON_BALL) + more;
+  const wide = ROUNDS + more / 2;
   for (const { i, beside, out } of close) {
-    const curve = out + holds * ON_BALL * Math.exp(-((beside / ROUNDS) ** 2));
+    const curve = out + push * Math.exp(-((beside / wide) ** 2));
     const back = beside < ON_BALL ? Math.sqrt(ON_BALL ** 2 - beside ** 2) : -Infinity;
-    const more = Math.max(curve, back) - out;
-    places[3 * i]! += way[0] * more;
-    places[3 * i + 2]! += way[2] * more;
+    const moves = Math.max(curve, push > 0 ? back : -Infinity) - out;
+    places[3 * i]! += way[0] * moves;
+    places[3 * i + 2]! += way[2] * moves;
   }
 };
 

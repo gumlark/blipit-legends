@@ -74,8 +74,8 @@ export const dropFromNet = (leg: Flight, { t, at, way }: BigNetTouch): BallSegme
 /** Metres a second. A slower ball does not move the net. */
 const SLOWEST = 3;
 
-/** Where the ball flies into the net and is stopped. */
-export const stoppedByNet = (ball: readonly BallSegment[]): BigNetTouch | null => {
+/** Where the ball flies into the net and is stopped. After a foul, whoever holds a ball has a new one. */
+export const stoppedByNet = (ball: readonly BallSegment[], isFoul = false): BigNetTouch | null => {
   for (let i = 0; i < ball.length - 1; i++) {
     const [leg, next] = [ball[i], ball[i + 1]];
     if (leg.kind !== "flight" || next.kind !== "flight" || next.t0 - leg.t1 > 1e-3) continue;
@@ -89,8 +89,10 @@ export const stoppedByNet = (ball: readonly BallSegment[]): BigNetTouch | null =
     if (into < SLOWEST || dot(plus(is, hit.at, -1), hit.way) > 0) continue;
     const t = Math.max(leg.t1, leg.t1 - 0.002 + (dt + 0.002) * hit.share);
     // A ball that is still in play goes where the engine says.
-    const isDone = !ball.slice(i + 1).some(({ kind }) => kind === "held");
-    return { t, at: hit.at, way: hit.way, speed: into, spin: flightSpin(leg), ...(isDone && { velocity: speed }) }; // prettier-ignore
+    const held = ball.slice(i + 1).find(({ kind }) => kind === "held");
+    const touch = { t, at: hit.at, way: hit.way, speed: into, spin: flightSpin(leg) };
+    if (held && !isFoul) return touch;
+    return { ...touch, velocity: speed, ...(held && { until: held.t0 }) };
   }
   return null;
 };

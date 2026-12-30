@@ -100,7 +100,7 @@ export const netFree = (y: number, foot: number): number =>
  * Friction of cord on leather, an estimate, and how much a push on its skin turns a ball: it is as
  * hard to turn as a solid one.
  */
-const GRIP = 0.3;
+export const GRIP = 0.3;
 const TURNS = GRIP / (0.4 * BALL_RADIUS);
 
 /**

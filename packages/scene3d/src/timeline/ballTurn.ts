@@ -168,14 +168,20 @@ const turnIn = (script: PlayScript, ball: BallSegment[], i: number, t: number): 
   };
 };
 
+/** How a ball is turned that the net let fall: the net knows, and also how it rolls away. */
+export const turnFromNet = (script: PlayScript, t: number): BallTurn | null => {
+  const { inNet } = script;
+  if (!inNet?.turns || t <= inNet.t) return null;
+  const { turn, spin } = inNet.turns(t - inNet.t);
+  const came = sampleBallTurn(script, script.ball, inNet.t - 1e-6).turn;
+  return { turn: multiply(turn, came), spin: length(spin), axis: normalize(spin, [1, 0, 0]) };
+};
+
 /** How the game ball or a spare is turned at a moment. Its place is `sampleBall`'s. */
 export const sampleBallTurn = (script: PlayScript, ball: BallSegment[], t: number): BallTurn => {
-  const { inNet } = script;
-  if (inNet?.turns && ball === script.ball && t > inNet.t) {
-    // The net knows how the ball in it turns, and how it rolls away.
-    const { turn, spin } = inNet.turns(t - inNet.t);
-    const came = sampleBallTurn(script, ball, inNet.t - 1e-6).turn;
-    return { turn: multiply(turn, came), spin: length(spin), axis: normalize(spin, [1, 0, 0]) };
+  if (ball === script.ball && t < (script.inNet?.until ?? Infinity)) {
+    const falling = turnFromNet(script, t);
+    if (falling) return falling;
   }
   let i = 0;
   while (i < ball.length - 1 && ball[i + 1].t0 <= t) i++;

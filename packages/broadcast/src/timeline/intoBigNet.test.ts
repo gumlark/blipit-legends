@@ -4,6 +4,7 @@ import { bigNetBetween, netHolds, netPushed } from "@blipit/scene3d/renderer/bal
 import { createCordNet } from "@blipit/scene3d/renderer/ballpark/cordNet";
 import { flight, flightPosition, flightVelocity } from "@blipit/scene3d/timeline/ballistics";
 import { sampleBallTurn } from "@blipit/scene3d/timeline/ballTurn";
+import { sampleBall, sampleLeftBall } from "@blipit/scene3d/timeline/sampling";
 import type { BallSegment, BigNetTouch, Cue } from "@blipit/scene3d/timeline/types";
 import type { Mesh } from "three";
 import { describe, expect, it } from "vitest";
@@ -158,6 +159,22 @@ describe("a ball in the net behind the plate", () => {
     const { t1 } = falls.at(-1)!;
     const picked: BallSegment = { t0: t1, t1: t1 + 1, kind: "held", by: "C", hand: "glove" };
     expect(stoppedByNet([...ball, picked])!.velocity).toBeUndefined();
+    // After a foul the catcher has the next ball, and this one falls as the net lets it.
+    expect(stoppedByNet([...ball, picked], true)).toMatchObject({ until: t1 });
+    expect(stoppedByNet([...ball, picked], true)!.velocity).toBeDefined();
+  });
+
+  it("leaves a foul where it fell, while the next ball is in play", () => {
+    const touch = throughNet(straightBack)!;
+    const falls = (since: number): Vec3 => [1, Math.max(0.04, 5 - 4.9 * since ** 2), 17];
+    const held: BallSegment = { t0: 2, t1: 9, kind: "dead", at: [0, 1, 0] };
+    const ball = [{ ...straightBack, t1: touch.t, to: touch.at }, held];
+    const inNet = { ...touch, t: 1, falls, until: 2 };
+    const script = { ball, inNet, actors: [], spareBalls: [] } as unknown as PlayScript;
+    expect(sampleBall(script, 1.5)).toEqual(falls(0.5));
+    expect(sampleLeftBall(script, 1.5)).toBeNull();
+    expect(sampleBall(script, 3)).toEqual([0, 1, 0]);
+    expect(sampleLeftBall(script, 3)).toEqual(falls(2));
   });
 
   it("starts out as fast as the ball and hangs still in the end", () => {

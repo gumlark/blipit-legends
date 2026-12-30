@@ -144,6 +144,12 @@ export const followFoul = (
 ): FoulPlan => {
   const { t0 } = start;
   const legs = legsThrough(battedKeys(path, start));
+  // The engine's own net stopped it, so nobody behind that can catch it.
+  const stopped = stoppedByNet(legs);
+  if (stopped) {
+    const { to } = legs[legs.length - 1];
+    return { kind: "back", to, hang: stopped.t - t0, flies: legs, net: stopped };
+  }
   const flies: BallSegment[] = [];
   let over: Vec3 | null = null;
   for (const leg of legs) {
@@ -175,9 +181,6 @@ export const followFoul = (
     flies.push(leg);
   }
   const { t1, to } = legs[legs.length - 1];
-  // The engine's own net stopped it.
-  const net = stoppedByNet(legs);
-  if (net) return { kind: "back", to, hang: net.t - t0, flies, net };
   const hang = path.lands / TICKS;
   return { kind: "chopper", to, hang, rolls: { to, seconds: t1 - t0 - hang }, flies };
 };

@@ -1,8 +1,8 @@
 import type { ImpulseJoint, RigidBody, World } from "@dimforge/rapier3d-compat";
 
-import { BALL_RADIUS, type Vec3 } from "../field/geometry";
+import { BALL_RADIUS, GRAVITY, type Vec3 } from "../field/geometry";
 import type { Quat } from "../motion/types";
-import { spinLeft } from "../renderer/ballpark/bigNet";
+import { GRIP, spinLeft } from "../renderer/ballpark/bigNet";
 import type { Rapier } from "./rapier";
 
 /** A piece of a hanging net as it is before anything hits it. */
@@ -60,8 +60,16 @@ const ROLL = 4.2;
 /** Metres above the ground up to which it rolls, and metres a second down or up at most. */
 const ROLLS = { over: 0.01, hops: 0.3 };
 
-/** Metres a second at most that a ball leaves with. One that hits near the cable would glance off. */
-const LEAVES = 4;
+/** Metres a second below which it can lose its hold, and seconds that this looks back. */
+const SLOW = 3;
+const SMOOTH = 0.01;
+/** Newtons below which the net doesn't press on it any more. */
+const HARDLY = 0.05;
+/** Metres beside the ball up to which a knot can meet it, and that it swings over it in one step. */
+const FAR_OFF = 0.3;
+const JUST = 0.05;
+/** Seconds in which the knot that holds a ball back gets right behind it. */
+const FOLLOWS = 0.01;
 const spread = (lines: readonly number[], i: number): number =>
   (lines[Math.min(lines.length - 1, i + 1)]! - lines[Math.max(0, i - 1)]!) / 2;
 
@@ -72,8 +80,12 @@ export class NetBodies {
   /** Holds the ball in the net. */
   private seat: ImpulseJoint | null = null;
   private ball: RigidBody | null = null;
-  /** Metres a second by which the ball last went on into the net. */
-  private deeper = Infinity;
+  /** How hard the net has pressed on the ball lately, and pulled along itself. */
+  private pressed = 0;
+  private along = 0;
+  /** Whether it only leans on the net, and on which knot. */
+  private leans = false;
+  private on: RigidBody | null = null;
 
   constructor(
     private readonly rapier: Rapier,
@@ -118,6 +130,11 @@ export class NetBodies {
     );
   }
 
+  /** The knot that the ball flies into. */
+  private get meets(): [number, number] {
+    return [this.spec.us.indexOf(this.spec.along), this.spec.ys.indexOf(this.spec.hit)];
+  }
+
   private knot(i: number, row: number): RigidBody {
     return this.knots[row * this.spec.us.length + i]!;
   }
@@ -158,7 +175,7 @@ export class NetBodies {
   throwIn({ at, velocity, spin = [0, 0, 0] }: Thrown): void {
     const { ColliderDesc, JointData, RigidBodyDesc } = this.rapier;
     const { spec } = this;
-    const { us, ys, way } = spec;
+    const { ys, way } = spec;
     this.putGround(ys[0]!, at);
     const back = BALL_RADIUS;
     this.ball = this.world.createRigidBody(
@@ -177,7 +194,7 @@ export class NetBodies {
         .setCollisionGroups(meeting(FLIES, GROUND)),
       this.ball,
     );
-    const hit = this.knot(us.indexOf(spec.along), ys.indexOf(spec.hit));
+    const hit = this.knot(...this.meets);
     this.seat = this.world.createImpulseJoint(
       JointData.spherical({ x: 0, y: 0, z: -BALL_RADIUS }, NOWHERE),
       hit,
@@ -186,23 +203,110 @@ export class NetBodies {
     );
   }
 
+  /** How hard the net pressed on the ball in the last step, and pulled along itself, smoothed. */
+  private feel(before: Vec3, seconds: number): void {
+    const { ball, spec } = this;
+    if (!ball || !this.seat) return;
+    const { x, y, z } = ball.linvel();
+    const [dx, dy, dz] = [x - before[0], y - before[1] + GRAVITY * seconds, z - before[2]];
+    const mass = BALL_MASS / seconds;
+    const pressed = -mass * (dx * spec.way[0] + dz * spec.way[2]);
+    const along = mass * Math.hypot(dx * spec.way[2] - dz * spec.way[0], dy);
+    const k = Math.min(1, seconds / SMOOTH);
+    this.pressed += (pressed - this.pressed) * k;
+    this.along += (along - this.along) * k;
+  }
+
   /**
-   * A ball sits deep in the squares, which are a little over half as wide, and can't slide in them
-   * while the net presses on it. The net stops it, throws it back a little, and has no hold on it
-   * from the moment that it would have to pull.
+   * A ball that flies in sits deep in the squares and can't slide in them while the net stops it. As
+   * soon as the cords would need more grip than they have to hold it up, it only leans on them: they
+   * still push it back, but it slides and rolls down them. A net can't pull, so it is free at last.
    */
   private letGo(): void {
-    const { ball, seat, spec } = this;
+    const { ball, seat, world } = this;
     if (!ball || !seat) return;
+    if (this.leans) {
+      if (this.pressed > HARDLY) return;
+      world.removeImpulseJoint(seat, true);
+      this.seat = null;
+      this.on = null;
+      return;
+    }
     const { x, y, z } = ball.linvel();
-    const deeper = x * spec.way[0] + z * spec.way[2];
-    const isPressed = deeper > 0 || deeper < this.deeper;
-    this.deeper = deeper;
-    if (isPressed) return;
-    const k = Math.min(1, LEAVES / Math.hypot(x, y, z));
-    ball.setLinvel({ x: x * k, y: y * k, z: z * k }, true);
-    this.world.removeImpulseJoint(seat, true);
-    this.seat = null;
+    if (Math.hypot(x, y, z) > SLOW || this.along < GRIP * this.pressed) return;
+    world.removeImpulseJoint(seat, true);
+    this.leanOn(this.knot(...this.meets));
+  }
+
+  /** From now on that knot pushes the ball back, and lets it move along the net. */
+  private leanOn(knot: RigidBody): void {
+    const { JointAxesMask, JointData } = this.rapier;
+    const behind = { x: 0, y: 0, z: -BALL_RADIUS };
+    const into = JointData.generic(behind, NOWHERE, { x: 0, y: 0, z: 1 }, JointAxesMask.LinX);
+    this.seat = this.world.createImpulseJoint(into, knot, this.ball!, true);
+    this.leans = true;
+    this.on = knot;
+  }
+
+  /**
+   * The net gives way right behind a ball that slides down it, whichever cords those are by then. So the
+   * knot that holds it back goes with it along the net, and the rest hangs on that.
+   */
+  private follow(seconds: number): void {
+    const { ball, leans, on, seat, spec } = this;
+    if (!ball || !leans || !on || !seat) return;
+    const [wx, , wz] = spec.way;
+    const [at, is, v, goes] = [ball.translation(), on.translation(), ball.linvel(), on.linvel()];
+    const k = Math.min(1, seconds / FOLLOWS);
+    const beside = ((at.x - is.x) * wz - (at.z - is.z) * wx) * k;
+    const along = v.x * wz - v.z * wx;
+    const out = goes.x * wx + goes.z * wz;
+    on.setTranslation({ x: is.x + beside * wz, y: is.y + (at.y - is.y) * k, z: is.z - beside * wx }, true); // prettier-ignore
+    on.setLinvel({ x: out * wx + along * wz, y: v.y, z: out * wz - along * wx }, true);
+  }
+
+  /** The net swings back faster than a ball that it let go, and meets it again. */
+  private meetAgain(): void {
+    const { ball, leans, seat, spec } = this;
+    if (!ball || !leans || seat) return;
+    const at = ball.translation();
+    // Its foot is laced to the wall, and what lies on the ground is out of its reach.
+    if (at.y < spec.ys[0]! + BALL_RADIUS) return;
+    const v = ball.linvel();
+    const [wx, , wz] = spec.way;
+    let [closest, least]: [RigidBody | null, number] = [null, FAR_OFF];
+    for (const knot of this.knots) {
+      if (knot.isFixed()) continue;
+      const { x, y, z } = knot.translation();
+      const beside = Math.hypot((x - at.x) * wz - (z - at.z) * wx, y - at.y);
+      if (beside < least) [closest, least] = [knot, beside];
+    }
+    if (!closest) return;
+    const [is, goes] = [closest.translation(), closest.linvel()];
+    const out = (is.x - at.x) * wx + (is.z - at.z) * wz;
+    const nears = (v.x - goes.x) * wx + (v.z - goes.z) * wz;
+    if (out > BALL_RADIUS || out < BALL_RADIUS - JUST || nears <= 0) return;
+    this.pressed = this.along = 2 * HARDLY;
+    this.leanOn(closest);
+  }
+
+  /** The cords that it slides over rub on the skin of a ball, which slows its fall and turns it. */
+  private rub(seconds: number): void {
+    const { ball, leans, seat, spec } = this;
+    if (!ball || !seat || !leans) return;
+    const [v, spin] = [ball.linvel(), ball.angvel()];
+    const [wx, wz] = [spec.way[0] * BALL_RADIUS, spec.way[2] * BALL_RADIUS];
+    // Its skin where the net is, which hangs still but for its swing, without what goes into the net.
+    const over = [v.x + spin.y * wz, v.y + spin.z * wx - spin.x * wz, v.z - spin.y * wx];
+    const into = over[0]! * spec.way[0] + over[2]! * spec.way[2];
+    const slips = [over[0]! - into * spec.way[0], over[1]!, over[2]! - into * spec.way[2]];
+    const speed = Math.hypot(slips[0]!, slips[1]!, slips[2]!);
+    if (speed < 1e-6) return;
+    // A push on the skin of a solid ball moves it and turns it, 1 to 2.5.
+    const impulse = Math.min(GRIP * Math.max(0, this.pressed) * seconds, (speed * BALL_MASS) / 3.5);
+    const [x, y, z] = slips.map((s) => (-s * impulse) / speed) as [number, number, number];
+    ball.applyImpulse({ x, y, z }, true);
+    ball.applyTorqueImpulse({ x: -wz * y, y: wz * x - wx * z, z: wx * y }, true);
   }
 
   /** What still air does to it before the next step. */
@@ -220,7 +324,7 @@ export class NetBodies {
   /** The cords around the ball rub off its spin, as hard as the net presses on it. */
   private grip(speed: number): void {
     const { ball, seat } = this;
-    if (!ball || !seat) return;
+    if (!ball || !seat || this.leans) return;
     const { x, y, z } = ball.angvel();
     const k = spinLeft(Math.hypot(x, y, z), speed - this.into());
     ball.setAngvel({ x: x * k, y: y * k, z: z * k }, true);
@@ -249,10 +353,15 @@ export class NetBodies {
     this.world.numSolverIterations = SOLVED;
     this.world.timestep = seconds;
     this.slow();
+    this.rub(seconds);
     const into = this.into();
+    const { x, y, z } = this.ball?.linvel() ?? NOWHERE;
     this.world.step();
     this.grip(into);
+    this.feel([x, y, z], seconds);
     this.letGo();
+    this.meetAgain();
+    this.follow(seconds);
     this.roll(seconds);
   }
 
