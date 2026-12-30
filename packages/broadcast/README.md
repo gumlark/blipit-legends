@@ -22,7 +22,7 @@ A batted path measures clearance above the grass. The scene positions the ball b
 
 `src/features/practice` draws live pitches without the director. It gives `BroadcastScene.render` a `view`
 of its own, says with `helpHitter` how near the pitch is, and puts the cage and the screen on the field with
-`setUpPractice`. `fillBasket` draws the balls beside the pitcher. A page that does this keeps its own clock.
+`setUpPractice`. `fillBasket` draws the balls beside the pitcher and in the bucket of the coach who brings more. A page that does this keeps its own clock.
 
 ## Caption size and motion
 
@@ -129,6 +129,12 @@ The engine puts whoever covers a bag on the middle of it, where the runner goes 
 Nobody throws to a base out of a crouch: `throwTo` has the thrower up (`upBy` in `timeline/actorDraft.ts`) by the release, and a catcher who gets up to toss the ball back does it only once on his feet. Mostly he stays down for that: `lobsWith` (`timeline/lob.ts`) gives each catcher his own habit, a knee or the crouch, and has him up more often with a runner on. The shares follow a small count of real games. A first baseman comes round to the throw over the last strides (`comesRound` in `timeline/followTrack.ts`), and from close by steps over to the bag sideways. He does the same for a throw that will get away from him (`expects` in `timeline/trackPlay.ts`), so his way to the bag gives nothing away. An infielder who takes the ball to a bag himself is told so with `keepsBall`, so he comes up square instead of setting up for a throw.
 
 On a dive the glove goes wherever the ball is, so `openGloves` (`timeline/openGloves.ts`) works out once, for the moment of the catch, how far the forearm turns to show the ball the pocket (`ReachConstraint.opens`).
+
+Under a pop fly the catcher throws off his mask (`throwOffMask` in `timeline/maskOff.ts`), unless there is no time for it, and so he does when he runs after a pitch that got by him with somebody on. `ActorTrack.headgear` says when he takes it, when he lets go and where to, where it lies and when it is on again. The next play finds it there: `fetchGear` has him pick it up on his way back. Between two halves, and at Brisk and Fast, it is simply back on after the cut.
+
+Now and then a runner loses his helmet at full speed (`loseHelmet` in `timeline/helmetOff.ts`), mostly on triples and doubles. A few players wear a loose one, for good. It is seeded by the player and the play, only happens to somebody who stays on a bag, and he goes back for it before the next pitch.
+
+Caps come off too (`loseCap` in `timeline/capOff.ts`): a fielder's at full speed on a long run or in a dive, and that of the few pitchers who throw so hard, unless the pitch comes within seven seconds, too soon for a slow phone to work out the fall. About one a game. The scripts only say when it comes off, and where a hand throws it to: Rapier works out the fall (see the 3D package), and `timeline/looseGear.ts` has its owner fetch it from wherever it came to rest. `BroadcastScene` hands in the same Rapier that plays the game; without it everything stays on. In a quiet moment pitchers and fielders also take their cap off to wipe their forehead (`cap_wipe`, `wipeForehead` in `timeline/waiting.ts`): one person in a play at most, since somebody without his cap is a second model.
 
 A pitch that hits the batter stops on the clothes he wears and stays on them for `STAYS_ON` (`timeline/atBatEnd.ts`): a real one is gone between two pictures. `timeline/plunk.ts` finds the spot.
 

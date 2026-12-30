@@ -12,7 +12,7 @@
 #   Its own pull request may then show as closed, so check the files on master.
 # Draft or ready changes often; GitHub has the latest state of each pull request.
 generated: "2026-05-11T18:47:41.946Z"
-last_updated: "2026-12-30T15:03:00.000Z"
+last_updated: "2026-12-30T16:03:00.000Z"
 project: blipit-legends
 project_key: BL
 tracking_system: github
@@ -1110,7 +1110,7 @@ development_status:
   18-47-players-umpires-and-coaches-as-rapier-characters:
     status: backlog
     priority: P2
-    description: "Story 18.47: The owner's wish of 2026-12-29. A trial first, after 18.46. Batters who swing with their own strength (18.68) come right after it"
+    description: "Story 18.47: The owner's wish of 2026-12-29 and 30. Firm inside, soft outside, and players who can bump into each other, ruled on by an umpire. A trial first, after 18.46. Then 18.71 and 18.68"
 
   18-48-research-jointed-players-that-follow-our-movements:
     status: backlog
@@ -1160,7 +1160,7 @@ development_status:
   18-57-the-hand-makes-the-pitch:
     status: in-progress
     priority: P2
-    description: "Story 18.57: The plan, the trial (PR 755) and four arm slots at big league speed (PR 814) are on next. Batting practice throws that way (PRs 782 and 800). Then the other pitches and the games"
+    description: "Story 18.57: The plan, the trial (PR 755) and four arm slots at big league speed (PR 814) are on next. Batting practice throws that way (PRs 782 and 800). The hand in the glove (846) is in batch 5. Then the other pitches and the games"
 
   18-58-one-hand-for-pitches-throws-the-bat-and-the-glove:
     status: in-progress
@@ -1190,7 +1190,7 @@ development_status:
   18-63-caps-helmets-and-masks-that-come-off:
     status: in-progress
     priority: P2
-    description: "Story 18.63: Whole heads without a hat (PR 802) are live with 3.11.0. The masks, helmets and caps (805, 808, 809, 813) now fall by real physics in PR 826, and PR 829 has the wiped brow. They wait until the owner has seen them"
+    description: "Story 18.63: Whole heads (PR 802) are live with 3.11.0. Masks, helmets and caps that come off and fall in Rapier (PR 805 with 808, 809, 813, 826, 829) are in master, not released yet. Left: wind, balls that hit gear, batters who take the helmet off"
 
   18-64-players-only-react-to-what-they-can-see:
     status: backlog
@@ -1205,7 +1205,7 @@ development_status:
   18-66-soft-parts-of-the-body-move-with-it:
     status: backlog
     priority: P3
-    description: "Story 18.66: The owner's wish of 2026-12-29. After the shared world (18.52) and faces that follow the weight (21.29)"
+    description: "Story 18.66: The owner's wish of 2026-12-29. The soft outside of 18.47 that moves by itself. After 18.47, the shared world (18.52) and faces that follow the weight (21.29)"
 
   18-67-throws-pickoffs-and-dropped-balls-fly-in-rapier:
     status: review
@@ -1221,6 +1221,16 @@ development_status:
     status: backlog
     priority: P3
     description: "Story 18.69: The owner's yes of 2026-12-30, for later, after the first release of next. As rare as in the majors"
+
+  18-70-hitters-and-pitchers-who-learn-each-other:
+    status: backlog
+    priority: P3
+    description: "Story 18.70: The owner's yes of 2026-12-30, for later, after the first release of next. Learning from pitches really seen, on both sides"
+
+  18-71-a-players-weight-and-frame-show-in-how-he-runs:
+    status: backlog
+    priority: P2
+    description: "Story 18.71: The owner's wish of 2026-12-30. Right behind solid players (18.47)"
 
   epic-18-retrospective:
     status: optional
@@ -2150,38 +2160,38 @@ development_status:
 
   27-1-show-a-pitch-before-its-result-is-known:
     status: backlog
-    priority: P3
-    description: "LATER: after 18.7. Story 27.1"
+    priority: P2
+    description: "Story 27.1: First of batting in real games, right after the first release of next. Side by side with 27.2"
 
   27-2-measure-real-thumbs-and-real-phones:
     status: backlog
-    priority: P3
-    description: "LATER: Can start with the test page. Story 27.2"
+    priority: P2
+    description: "Story 27.2: Right after the first release of next, next to 27.1. Needs ten people with phones"
 
   27-3-hitters-notice-a-pitcher-who-repeats-himself:
     status: backlog
     priority: P3
-    description: "LATER: after 18.7. Story 27.3"
+    description: "Story 27.3: LATER: before pitching in games (27.8). The scouting card (18.70) builds on it"
 
   27-4-bat-yourself-with-one-tap:
     status: backlog
-    priority: P3
-    description: "LATER: after 27.1, 27.2. Story 27.4"
+    priority: P2
+    description: "Story 27.4: After 27.1 and 27.2. A tall picture on upright phones, asked for by the owner on 2026-12-30"
 
   27-5-pause-leave-and-come-back-in-the-middle-of-an-at-bat:
     status: backlog
-    priority: P3
-    description: "LATER: after 27.4. Story 27.5"
+    priority: P2
+    description: "Story 27.5: After 27.4, before any release. May need a new version of the database"
 
   27-6-watch-manage-or-play-with-key-moments:
     status: backlog
-    priority: P3
-    description: "LATER: after 25.1, 27.4, 27.5. Story 27.6"
+    priority: P2
+    description: "Story 27.6: After 27.4 and 27.5. For the team you manage"
 
   27-7-new-players-try-it-then-batting-is-released:
     status: backlog
-    priority: P3
-    description: "LATER: after 27.6, 27.14. Story 27.7"
+    priority: P2
+    description: "Story 27.7: After 27.6. Single games first, agreed with the owner on 2026-12-30"
 
   27-8-pitch-yourself-with-draw-it:
     status: backlog
@@ -2190,8 +2200,8 @@ development_status:
 
   27-9-at-bats-played-by-hand-in-leagues-and-careers:
     status: backlog
-    priority: P3
-    description: "LATER: after 27.7, and 27.8 before pitching counts. The owner decides first what counts. Story 27.9"
+    priority: P2
+    description: "Story 27.9: After 27.7. Leagues follow once hitting feels fair in single games. The owner decides first what counts"
 
   27-10-play-every-pitch-or-one-player:
     status: backlog
@@ -2295,9 +2305,9 @@ development_status:
     description: "Story 27.31: Live with 3.10.0 since 2026-12-30 (PRs 765 and 766)"
 
   27-32-a-coach-pours-the-balls-into-the-basket:
-    status: in-progress
+    status: review
     priority: P2
-    description: "Story 27.32: Draft PR 844. The owner saw two balls drop out before the pour, being mended"
+    description: "Story 27.32: PR 844, ready and reviewed. No ball drops out before the pour any more"
 
   epic-27-retrospective:
     status: optional

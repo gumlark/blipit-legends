@@ -7,6 +7,7 @@ import type {
   CharacterSpec,
   TeamLook,
 } from "@blipit/scene3d/renderer/types";
+import { headAt } from "@blipit/scene3d/timeline/headgear";
 import {
   bottomHand,
   sampleActor,
@@ -61,12 +62,19 @@ const NO_CUT = 1.2;
 /** Half-angle tangent of the 50° lens that detail distances are measured with. */
 const REFERENCE_LENS = Math.tan((25 * Math.PI) / 180);
 
-const keyOf = (track: ActorTrack): string => {
-  const { head, glove, earFlap } = track.equipment;
+type Head = ReturnType<typeof headAt>;
+const keyOf = (track: ActorTrack, head: Head): string => {
+  const { glove, earFlap } = track.equipment;
   // The glove is built onto one hand. Without one, either hand is the same person.
   const gloved = glove !== "none" && track.throws;
   const player = track.playerId ?? track.role;
   return [track.team ?? "ump", player, head, glove, earFlap, gloved].join(":");
+};
+
+/** Everything he has on his head in this play, one after the other, as separate characters. */
+const headsOf = (track: ActorTrack): Head[] => {
+  const { head } = track.equipment;
+  return track.headgear ? [head, head === "mask" ? "shell" : "none"] : [head];
 };
 
 /** The umpires of a game, as `CharacterSpec` ids. They always work together. */
@@ -105,7 +113,7 @@ export class ActorPool {
     private readonly shirts = new Shirts(),
   ) {}
 
-  private specFor(track: ActorTrack, script: PlayScript): CharacterSpec {
+  private specFor(track: ActorTrack, script: PlayScript, head: Head): CharacterSpec {
     const { team, playerId, equipment, throws } = track;
     const own = playerId ?? track.role;
     const grounds = track.role.startsWith("crew_");
@@ -121,7 +129,7 @@ export class ActorPool {
       kind: grounds ? "crew" : team === null ? "umpire" : staff ? "coach" : "player",
       look: grounds ? this.looks[1] : team === null ? null : this.looks[team],
       ...this.shirts.wornBy(track, script),
-      head: equipment.head,
+      head,
       earFlap: equipment.earFlap,
       glove: equipment.glove,
       throws,
@@ -129,12 +137,12 @@ export class ActorPool {
     };
   }
 
-  private entryFor(track: ActorTrack, script: PlayScript): Entry {
-    const key = keyOf(track);
+  private entryFor(track: ActorTrack, script: PlayScript, head: Head): Entry {
+    const key = keyOf(track, head);
     let entry = this.entries.get(key);
     if (!entry) {
       // New people count as just used: otherwise the first to go would be whoever was built last.
-      const character = this.library.create(this.specFor(track, script));
+      const character = this.library.create(this.specFor(track, script, head));
       const hair = { at: NaN, swung: NaN, still: Infinity, before: Infinity };
       entry = { character, usedAt: this.frameNumber, hair };
       entry.character.object.name = `actor:${key}`;
@@ -189,11 +197,14 @@ export class ActorPool {
   prepare(script: PlayScript): boolean {
     this.refresh();
     // Whoever is never seen in this play needs no body, and no face that somebody else could have.
-    const missing = script.actors.find(
-      (track) => track.visible[1] > 0 && !this.entries.has(keyOf(track)),
-    );
-    if (missing) this.entryFor(missing, script).character.object.visible = false;
-    return missing !== undefined;
+    for (const track of script.actors) {
+      if (track.visible[1] <= 0) continue;
+      const head = headsOf(track).find((worn) => !this.entries.has(keyOf(track, worn)));
+      if (!head) continue;
+      this.entryFor(track, script, head).character.object.visible = false;
+      return true;
+    }
+    return false;
   }
 
   /**
@@ -224,8 +235,9 @@ export class ActorPool {
     for (const track of script.actors) {
       if (time < track.visible[0] || time > track.visible[1]) continue;
       // As a play opens, people still being built join over the next frames instead of all in one.
-      if (time < SETTING_UP && !this.entries.has(keyOf(track))) continue;
-      const entry = this.entryFor(track, script);
+      const head = headAt(track, time);
+      if (time < SETTING_UP && !this.entries.has(keyOf(track, head))) continue;
+      const entry = this.entryFor(track, script, head);
       entry.usedAt = this.frameNumber;
       entry.character.setHeadless?.(track === own?.track);
       entry.character.setDirt?.(this.laundry.dirtOf(script, track, time));
@@ -296,7 +308,9 @@ export class ActorPool {
 
   /** Lets the longest unused go, but never anyone in this play: the clock waits for its cast. */
   private evict(script: PlayScript): void {
-    const cast = new Set(script.actors.map(keyOf));
+    const cast = new Set(
+      script.actors.flatMap((track) => headsOf(track).map((head) => keyOf(track, head))),
+    );
     const old = [...this.entries]
       .filter(([key]) => !cast.has(key))
       .sort((a, b) => a[1].usedAt - b[1].usedAt);

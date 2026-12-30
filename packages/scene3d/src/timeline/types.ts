@@ -1,5 +1,6 @@
 import type { GroundPoint, Vec3 } from "../field/geometry";
 import type { Physique } from "../motion/physique";
+import type { Quat } from "../motion/types";
 import type { MotionName, MotionParams } from "../motion/types";
 
 /**
@@ -79,7 +80,26 @@ export interface ReachConstraint {
   /** Radians the forearm turns meanwhile, for a glove that opens to the ball. */
   opens?: number;
   /** A greeting whose arm movement goes with it, for somebody who is walking meanwhile. */
-  like?: "high_five" | "handshake";
+  like?: "high_five" | "handshake" | "mask_off" | "mask_on" | "helmet_on" | "cap_on";
+}
+
+/** A mask or a hat somewhere: its middle, its turn, and how each point of a crown has given way. */
+export interface Lying {
+  at: Vec3;
+  turn: Quat;
+  crown?: readonly number[];
+}
+
+/** What becomes of a mask or a hat that somebody takes off. Nothing in it means that it stays on. */
+export interface Headgear {
+  /** Where it lies as the script begins. Without this it is on the head then. */
+  lies?: Lying;
+  /** When the throwing hand takes it, off the head or from the ground. */
+  taken?: number;
+  /** When that hand lets go of it, and where to, or when it falls off by itself. */
+  thrown?: { t: number; toward?: readonly [x: number, z: number] };
+  /** When it is back on the head. */
+  on?: number;
 }
 
 export interface ActorTrack {
@@ -103,13 +123,15 @@ export interface ActorTrack {
   spills?: { t: number; at: Vec3 }[][];
   /** When a ball is in the throwing hand, whose fingers close on it. */
   ballInHand?: readonly (readonly [from: number, to: number, grip?: PitchGrip])[];
+  /** For somebody whose mask, helmet or cap comes off, or is still off. */
+  headgear?: Headgear;
   equipment: {
     glove: "none" | "field" | "mitt";
     head: "cap" | "helmet" | "mask";
     /** Which ear a batting helmet covers: the one toward the pitcher. */
     earFlap?: "l" | "r";
-    /** What somebody of the grounds crew works with. */
-    tool?: "mat" | "hose" | "cart" | "stencil";
+    /** What somebody of the grounds crew works with, or the bucket of baseballs of a coach. */
+    tool?: "mat" | "hose" | "cart" | "stencil" | "bucket";
     /** Bat is in hand until this time; undefined = never holds one. */
     batUntil?: number;
   };
@@ -173,6 +195,9 @@ export type SoundId =
   | "grass"
   | "dirt"
   | "seats"
+  | "bucket_knock"
+  | "basket_knock"
+  | "ball_knock"
   | "slide"
   | "run_steps"
   | "bat_drop"

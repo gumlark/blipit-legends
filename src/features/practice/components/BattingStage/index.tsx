@@ -177,7 +177,7 @@ const BattingStage: React.FunctionComponent<Props> = ({
         },
         slower: () => SLOWER[latest.current.settings.level]!,
         forgiving: () => forgivingAt(latest.current.settings.level),
-        isEmpty: () => basket.current?.left === 0,
+        ballsLeft: () => basket.current?.left,
         onSettled: (settled) => latest.current.onSettled(settled),
         onShown: (shown, landing) => latest.current.onShown(shown, landing),
       }),
@@ -210,7 +210,7 @@ const BattingStage: React.FunctionComponent<Props> = ({
     onTold: (told: Told) => report.current?.announced(told),
   };
   const sound = usePracticeSound(identity, paused, visit);
-  const { onHeard, onSwing, onLanded, onSwung, welcomesFor } = sound;
+  const { onHeard, onKnocks, onSwing, onLanded, onSwung, welcomesFor } = sound;
   const onShown = (shown: Outcome, landing: Landing | null) => {
     setShown(true);
     swung(shown, landing);
@@ -280,6 +280,7 @@ const BattingStage: React.FunctionComponent<Props> = ({
       isFaint: speed === "fast" || speed === "real",
     },
     onHeard,
+    onKnocks,
     welcomesFor,
     onSeen: (seconds) => report.current?.watched(seconds),
     onThrower: setArm,
