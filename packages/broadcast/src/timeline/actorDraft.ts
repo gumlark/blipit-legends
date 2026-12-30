@@ -30,6 +30,7 @@ import type {
   ReachConstraint,
 } from "@blipit/scene3d/timeline/types";
 
+import { outOfReach } from "./comesDown";
 import { formOf } from "./pitchingForm";
 import type { Release } from "./pitchRelease";
 import { releaseOf } from "./pitchRelease";
@@ -149,6 +150,12 @@ const DELIVERIES = new Set<MotionName>([
   "pitch_windup",
   "pitch_stretch",
 ]);
+
+/** Metres that nobody sees a glove miss by. */
+const CLOSE = 0.01;
+/** The shortest time for a small step to the ball, in seconds, and metres a second in a longer one. */
+const LEAST_STEP = 0.4;
+const STEPS_AT = 1.8;
 
 /** Mutable builder for one actor. Later calls interrupt earlier ones from their start time on. */
 export class ActorDraft {
@@ -521,6 +528,37 @@ export class ActorDraft {
       const s = (seconds * i) / steps;
       const metres = speed * (s - (s * s) / (2 * seconds));
       this.track.path.push({ t: t + s, at: offsetBy(at, yaw, 0, metres), yaw });
+    }
+  }
+
+  /**
+   * Brings the feet closer by what the arm falls short of the ball that it takes at `t`, `most`
+   * metres at most and not before `since`. Whatever comes after starts from there.
+   */
+  closesIn(t: number, since: number, most: number): void {
+    let left = most;
+    // From the new spot the arm is in another place, so a second look gets it right.
+    for (let looks = 0; looks < 2; looks++) {
+      const [x, , z] = outOfReach(this.fresh(), t);
+      const off = Math.hypot(x, z);
+      if (off < CLOSE || left < CLOSE) return;
+      const share = Math.min(1, left / off);
+      left -= off * share;
+      const by = offsetBy([0, 0], this.where(t).yaw, x * share, z * share);
+      const t0 = Math.max(since, t - Math.max(LEAST_STEP, off / STEPS_AT));
+      if (t0 >= t) return;
+      const { path } = this.track;
+      const pieces = Math.ceil((t - t0) / 0.05);
+      const between = Array.from({ length: pieces + 1 }, (_, i) => t0 + ((t - t0) * i) / pieces)
+        .filter((when) => path.every((key) => Math.abs(key.t - when) > 0.005))
+        .map((when) => ({ t: when, ...this.where(when) }));
+      this.track.path = [...path, ...between]
+        .sort((one, other) => one.t - other.t)
+        .map((key) => {
+          const s = Math.min(1, Math.max(0, (key.t - t0) / (t - t0)));
+          const far = s * s * (3 - 2 * s);
+          return { ...key, at: [key.at[0] + by[0] * far, key.at[1] + by[1] * far] };
+        });
     }
   }
 

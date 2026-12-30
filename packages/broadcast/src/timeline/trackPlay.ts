@@ -16,7 +16,7 @@ import { solePoint } from "@blipit/scene3d/motion/reach";
 import type { MotionName } from "@blipit/scene3d/motion/types";
 import { BULLPEN, distanceToWall } from "@blipit/scene3d/renderer/ballpark/layout";
 import { handsNear } from "@blipit/scene3d/renderer/ballpark/stands";
-import { flight, flightPosition } from "@blipit/scene3d/timeline/ballistics";
+import { flight, flightPosition, flightVelocity } from "@blipit/scene3d/timeline/ballistics";
 import { isLocomotion, turnBy } from "@blipit/scene3d/timeline/sampling";
 import type { ActorRole, BallSegment } from "@blipit/scene3d/timeline/types";
 import type { PitchEvent, RecordedPitch, RecordedStep } from "@feat/gameplay/context/playEvents";
@@ -109,6 +109,10 @@ const TOSS = 7;
 const TURNS = 1.1;
 /** Metres up from which a glove has to leave the ground, and below which it is held low. */
 const LEAPS = 2.45;
+/** Metres up to where somebody gets who stays on the ground. A ball that falls slower than this many
+ * metres a second goes by above that, so it takes a jump. A faster one comes down into the glove. */
+const GETS_UP_TO = 2.2;
+const COMES_DOWN = 8;
 const LOW = 0.95;
 /** Metres up to which a ball is taken in front of the chest; above it the glove goes over the head. */
 const CHEST = 1.6;
@@ -191,9 +195,11 @@ const stanceForTag = (
 /** The movement that takes a ball where it was taken. */
 const takesWith = (
   { inAir, effort }: Pick<StepOf<"fielded">, "inAir" | "effort">,
-  { height, gloveSide }: { height: number; gloveSide: boolean },
+  { height, gloveSide, falls }: { height: number; gloveSide: boolean; falls: number },
 ): MotionName => {
   if (height > LEAPS || (effort === "leap" && height > 2)) return "field_leap";
+  if (inAir && height > GETS_UP_TO && falls < COMES_DOWN && effort !== "running")
+    return "field_leap";
   if (effort === "dive" && height < 1.6) return gloveSide ? "field_dive" : "field_backhand";
   if (inAir && height > LOW && effort === "running") return "field_catch_run";
   if (height > LOW) return height < CHEST ? "field_catch_chest" : "field_catch_high";
@@ -353,7 +359,10 @@ export class Defense {
     // Their left as they face the plate, where a right-hander wears the glove.
     const left = dx * Math.cos(yaw) - dz * Math.sin(yaw);
     const gloveSide = actor.track.throws === "R" ? left > -0.4 : left < 0.4;
-    const usual = takesWith({ inAir, effort: step.effort }, { height: at[1], gloveSide });
+    const comes = draft.ball[draft.ball.length - 1];
+    const falls = comes?.kind === "flight" ? -flightVelocity(comes, comes.t1)[1] : 0;
+    const where = { height: at[1], gloveSide, falls };
+    const usual = takesWith({ inAir, effort: step.effort }, where);
     // Whoever drops it stops for it instead of running on.
     const drops = usual === "field_catch_run" && step.type === "misplayed";
     const motion = step.skid
@@ -361,7 +370,7 @@ export class Defense {
         ? "field_slide"
         : "field_dive"
       : drops
-        ? takesWith({ inAir, effort: "routine" }, { height: at[1], gloveSide })
+        ? takesWith({ inAir, effort: "routine" }, where)
         : usual;
     const there = way.find(({ at: spot, t: when }) => when >= t || distance(spot, stands) < 0.5)!.t;
     pursue(draft, role, {
