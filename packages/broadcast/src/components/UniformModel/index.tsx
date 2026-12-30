@@ -15,6 +15,8 @@ import { ModelFrame, ModelNote, ModelPicture, StandIn, Surface } from "./styles"
 
 type Status = "loading" | "ready" | "failed";
 const DRESS_DELAY = 250;
+/** Time to clear the picture first: dressing somebody can hold a slow device up for a second. */
+const CLEAR_DELAY = 40;
 /** Between two photos, in milliseconds. */
 const [SHORTEST_REST, LONGEST_REST] = [20, 2000];
 
@@ -128,7 +130,7 @@ const Players: React.FunctionComponent<PlayersProps> = ({
   const playersText = players && JSON.stringify(players);
   const people = players?.map(({ id }) => id).join() ?? "";
   const [shownPeople, setShownPeople] = React.useState(people);
-  // Their name is on the page already, so nobody else may stay in the picture for long.
+  // Their name is on the page already, so nobody else may stay in the picture.
   const isSomebodyElse = ready && shownPeople !== people;
   // Only the first ones: whoever comes later is fetched then.
   const [firstPlayers] = React.useState(players);
@@ -174,6 +176,10 @@ const Players: React.FunctionComponent<PlayersProps> = ({
     };
   }, [firstPlayers, fail]);
 
+  React.useEffect(() => {
+    if (isSomebodyElse) scene?.clear();
+  }, [scene, isSomebodyElse]);
+
   const previousView = React.useRef({ site, people });
 
   React.useEffect(() => {
@@ -181,7 +187,7 @@ const Players: React.FunctionComponent<PlayersProps> = ({
     let isCurrent = true;
     // New uniforms take a moment to make, so wait until typing or dragging a color pauses.
     const last = previousView.current;
-    const delay = last.site === site && last.people === people ? DRESS_DELAY : 0;
+    const delay = last.people !== people ? CLEAR_DELAY : last.site !== site ? 0 : DRESS_DELAY;
     previousView.current = { site, people };
     const timer = setTimeout(async () => {
       const team = {
@@ -267,15 +273,8 @@ const Players: React.FunctionComponent<PlayersProps> = ({
       data-shot={framing}
     >
       <ModelPicture>
-        {(!ready || isSomebodyElse) && <StandIn>{children}</StandIn>}
-        {status !== "failed" && (
-          <Surface
-            {...look.surfaceProps}
-            ref={bindSurface}
-            $shown={ready}
-            $outdated={isSomebodyElse}
-          />
-        )}
+        {!ready && <StandIn>{children}</StandIn>}
+        {status !== "failed" && <Surface {...look.surfaceProps} ref={bindSurface} $shown={ready} />}
         {status === "loading" && <ModelNote>Loading 3D…</ModelNote>}
         {status === "failed" && (
           <ModelNote role="status">

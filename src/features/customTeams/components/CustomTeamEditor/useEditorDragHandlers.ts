@@ -1,8 +1,10 @@
 import * as React from "react";
+import { flushSync } from "react-dom";
 
 import type { CollisionDetection, DragEndEvent, PointerSensorProps } from "@dnd-kit/core";
 import { closestCenter, KeyboardSensor, PointerSensor, useSensor, useSensors } from "@dnd-kit/core";
 import { arrayMove, sortableKeyboardCoordinates } from "@dnd-kit/sortable";
+import type { Coordinates } from "@dnd-kit/utilities";
 
 import type { EditorAction, EditorPlayer } from "./editorState";
 
@@ -23,16 +25,35 @@ export const closestPlayer: CollisionDetection = (args) => {
   });
 };
 
-const afterTwoFrames = (then: () => void) =>
-  requestAnimationFrame(() => requestAnimationFrame(then));
+/** A stop for a list that never catches up, in frames. */
+const LONGEST_WAIT = 60;
 
 /**
- * Waits for the list to catch up before the player is let go. On a busy device the button can be
+ * Lets go of a player only when the list knows where they are. On a busy device the button can be
  * up again before the last move was drawn, and the player would stay where they were.
  */
 export class PatientPointerSensor extends PointerSensor {
   constructor(props: PointerSensorProps) {
-    super({ ...props, onEnd: () => afterTwoFrames(props.onEnd) });
+    const { context, onMove, onEnd } = props;
+    let last: Coordinates | undefined;
+    const endOnceSettled = (frames: number) => {
+      const { collisions, over } = context.current;
+      const nearest = collisions?.[0]?.id;
+      if (frames === 0 || (nearest !== undefined && nearest === over?.id)) onEnd();
+      else requestAnimationFrame(() => endOnceSettled(frames - 1));
+    };
+    super({
+      ...props,
+      onMove: (coordinates) => {
+        last = coordinates;
+        onMove(coordinates);
+      },
+      onEnd: () => {
+        // The last move may still be waiting its turn, and who is nearest depends on it.
+        if (last) flushSync(() => onMove(last!));
+        endOnceSettled(LONGEST_WAIT);
+      },
+    });
   }
 }
 

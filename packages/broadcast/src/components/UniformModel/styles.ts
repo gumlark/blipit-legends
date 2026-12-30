@@ -39,13 +39,10 @@ export const ModelPicture = styled.div`
   overflow: hidden;
 `;
 
-export const Surface = styled.div<{ $shown: boolean; $outdated: boolean }>`
+export const Surface = styled.div<{ $shown: boolean }>`
   position: absolute;
   inset: 0;
   visibility: ${({ $shown }) => ($shown ? "visible" : "hidden")};
-  /* Mostly the next player is there sooner than this, and then nothing flickers. */
-  opacity: ${({ $outdated }) => ($outdated ? 0 : 1)};
-  transition: opacity 0s ${({ $outdated }) => ($outdated ? "150ms" : "0s")};
 
   &:focus-visible {
     outline: 3px solid ${({ theme }) => theme.colors.bgSurface};
