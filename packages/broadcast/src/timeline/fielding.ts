@@ -167,7 +167,9 @@ export const pursue = (
     // On a bullet the pickup has begun already: running on into it would turn them at once.
     const short = LOW.has(motion) && t - lead >= t0 + 0.1 && early - t0 < SHORT_WAY;
     const needs = distance(from, spot) / UNHURRIED - (early - t0);
-    if (short) late = clamp(needs, 0, BENDS_LATE);
+    // The first baseman gets out of the way of a runner who has just left his bag.
+    const crowded = who === "1B" && draft.actors.has("runner_1");
+    if (short && !crowded) late = clamp(needs, 0, BENDS_LATE);
     const latest = early + late;
     // On a bullet there is no time for a step: the reach alone has to do it.
     const wanted = distance(from, spot);

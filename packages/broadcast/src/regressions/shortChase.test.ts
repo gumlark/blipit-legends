@@ -5,7 +5,7 @@ import type { ActorTrack } from "@blipit/scene3d/timeline/types";
 import type { PlayEvent } from "@feat/gameplay/context/index";
 import { loadGameEngine } from "@feat/gameplay/engineAdapter";
 import { currentMovement } from "@feat/gameplay/engineAdapter/physics";
-import { expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import { startEngineGame } from "@test/helpers/engine";
 
@@ -50,47 +50,55 @@ const inAir = (track: ActorTrack, from: number, until: number): number => {
 };
 
 /** Seen by Naftali: after a drop the first baseman glided to the ball in one leap. */
-it("whoever goes a few steps after a ball on the ground takes them on his feet", async () => {
-  const engine = await loadGameEngine();
-  const movement = currentMovement();
-  let [first, loose] = [0, 0];
-  for (const seed of [8, 3, 21]) {
-    const game = startEngineGame(seed, {}, engine);
-    const events = new Map<number, PlayEvent>();
-    game.playOut(() =>
-      (game.events() as PlayEvent[]).forEach((event) => events.set(event.seq, event)),
-    );
-    for (const event of events.values()) {
-      if (event.kind !== "pitch") continue;
-      const steps = event.recorded?.steps ?? [];
-      const takes = steps.filter(({ type }) => type === "fielded" || type === "misplayed");
-      if (!takes.length) continue;
-      const script = buildPlayScript(event, { stage: null, pacing: "realistic", movement });
-      for (const track of script.actors.filter(({ playerId }) =>
-        takes.some((step) => "by" in step && step.by === playerId),
-      ))
-        for (const { motion, t0 } of track.segments)
-          if (motion === "field_ground" || motion === "field_backhand")
-            expect(
-              turnsAtOnce(track, t0 - 0.05, t0 + 0.3),
-              `${seed}:${event.seq}, ${track.role}, turn at ${t0.toFixed(2)} s`,
-            ).toBeLessThan(TURNS);
-      for (const { track, before, after } of script.actors.flatMap((track) =>
-        track.segments.slice(1).map((after, i) => ({ track, before: track.segments[i], after })),
-      )) {
-        const short = before.t1 - before.t0 < 0.8;
-        const took = takes.findIndex((step) => "by" in step && step.by === track.playerId);
-        if (took < 0 || !short || !["jog", "run"].includes(before.motion)) continue;
-        if (!["field_ground", "field_backhand", "stand"].includes(after.motion)) continue;
-        if (!track.segments.some((s) => s.motion === "field_ground" && s.t0 - before.t1 < 0.3))
-          continue;
-        if (took) loose++;
-        else first++;
-        const name = `${seed}:${event.seq}, ${track.role}, ${before.t0.toFixed(2)} s`;
-        expect(inAir(track, before.t0, after.t1), name).toBeLessThan(FLIES);
+describe("whoever goes a few steps after a ball on the ground", () => {
+  const seen = { first: 0, loose: 0 };
+
+  it.each([8, 3, 21])(
+    "takes them on his feet in game %i",
+    async (seed) => {
+      const engine = await loadGameEngine();
+      const movement = currentMovement();
+      const game = startEngineGame(seed, {}, engine);
+      const events = new Map<number, PlayEvent>();
+      game.playOut(() =>
+        (game.events() as PlayEvent[]).forEach((event) => events.set(event.seq, event)),
+      );
+      for (const event of events.values()) {
+        if (event.kind !== "pitch") continue;
+        const steps = event.recorded?.steps ?? [];
+        const takes = steps.filter(({ type }) => type === "fielded" || type === "misplayed");
+        if (!takes.length) continue;
+        const script = buildPlayScript(event, { stage: null, pacing: "realistic", movement });
+        for (const track of script.actors.filter(({ playerId }) =>
+          takes.some((step) => "by" in step && step.by === playerId),
+        ))
+          for (const { motion, t0 } of track.segments)
+            if (motion === "field_ground" || motion === "field_backhand")
+              expect(
+                turnsAtOnce(track, t0 - 0.05, t0 + 0.3),
+                `${seed}:${event.seq}, ${track.role}, turn at ${t0.toFixed(2)} s`,
+              ).toBeLessThan(TURNS);
+        for (const { track, before, after } of script.actors.flatMap((track) =>
+          track.segments.slice(1).map((after, i) => ({ track, before: track.segments[i], after })),
+        )) {
+          const short = before.t1 - before.t0 < 0.8;
+          const took = takes.findIndex((step) => "by" in step && step.by === track.playerId);
+          if (took < 0 || !short || !["jog", "run"].includes(before.motion)) continue;
+          if (!["field_ground", "field_backhand", "stand"].includes(after.motion)) continue;
+          if (!track.segments.some((s) => s.motion === "field_ground" && s.t0 - before.t1 < 0.3))
+            continue;
+          if (took) seen.loose++;
+          else seen.first++;
+          const name = `${seed}:${event.seq}, ${track.role}, ${before.t0.toFixed(2)} s`;
+          expect(inAir(track, before.t0, after.t1), name).toBeLessThan(FLIES);
+        }
       }
-    }
-  }
-  expect(first).toBeGreaterThan(1);
-  expect(loose).toBeGreaterThan(1);
-}, 60_000);
+    },
+    60_000,
+  );
+
+  it("does so to a first ball and to a loose one", () => {
+    expect(seen.first).toBeGreaterThan(1);
+    expect(seen.loose).toBeGreaterThan(1);
+  });
+});
