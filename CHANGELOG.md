@@ -2,6 +2,29 @@
 
 Every release of BlipIt Baseball Legends, newest first. Releases began in December 2026.
 
+## 3.9.0
+
+- You can hear a hit ball come down, in games and in batting practice: on grass, on dirt, off the wall and in the seats. The harder it lands, the louder it is.
+- The people at batting practice are a bit easier to hear. They clap for long hits and cheer for home runs.
+- In batting practice your flick now shapes the whole swing. Flick up for an uppercut that ends high, or down for a chop that ends low; the farther you flick, the steeper the swing. On a keyboard, hold the up or down arrow while you press Space.
+- The result says how you swung and which field the ball went to.
+- When you swing very early, the hitter's swing no longer hangs for a moment and then jumps.
+- A ball that lands between you and the pitcher no longer leaves a cone in the way, so you can always see the next pitch.
+- The broadcast settings are short now: sound, speed and announcers first, and the rest behind four rows that say what is set.
+- One slider and one button turn all sound down or off at once.
+- Batting practice has the same settings for picture, resolution, motion and sound, in a pause menu that leaves the ballpark in view.
+- In batting practice you choose how you swing: Flick, where a flick up or down shapes the swing, or Tap, where every tap swings up, straight or down.
+- A new Camera button under the picture has every camera, your seat in the park and the view of a player or umpire, all in one menu.
+- Android phones and tablets can choose Ultra graphics again. It is marked as heavy, and a device that can't carry it goes back to a lighter picture by itself.
+- In 3D, the outfield wall shows how far it is from home plate, in feet: 330 at the foul poles, 380 in the gaps and 400 in center field.
+- The yellow buttons and choices in batting practice, the broadcast's settings and camera menus and the team editor now look like those on the exhibition page.
+- A new version is ready sooner after you open BlipIt, most of all on a phone: it downloads several files at a time.
+- When the 3D picture can't be shown, the message says more clearly what happened, that your hits or your game are safe, and what to do.
+- A game in 3D Broadcast stays in 3D when a phone takes the picture away while you use another app. It comes back by itself.
+- Batting practice remembers the hits of the last batter for 12 hours, also when the phone closes BlipIt. Go on where you were, or start over.
+- Players far from the camera have round legs. From the side, their legs below the knee were as thin as a line, most of all the pitcher's in batting practice on a phone.
+- In 3D, long hair and beards lie on the shirt properly wherever a player stands, not only near the middle of the park.
+
 ## 3.8.0
 
 - In batting practice, your touch alone decides when you swing, and the swipe counts until your finger lifts or a tenth of a second has passed. The bat comes down smoothly and meets the ball at the crack, for early and late swings too.
