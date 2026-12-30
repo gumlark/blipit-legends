@@ -10,6 +10,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import {
   type BufferGeometry,
+  Color,
   Group,
   type Material,
   Ray,
@@ -503,6 +504,22 @@ describe("a bald man's photograph that doesn't arrive", () => {
     expect(warn).toHaveBeenCalled();
     warn.mockRestore();
     load.mockImplementation(async () => new Texture());
+  });
+});
+
+describe("single hairs beside the ear", () => {
+  it("take the color of the head, and get few on a shaved one", () => {
+    const features: PlayerFeatures = { beard: "short", beardColor: "#ffffff" };
+    const beardOf = (sideburn?: HairJob["sideburn"]) => {
+      const [{ geometry }] = pieces({ ...worn(features), sideburn });
+      const array = [...(geometry.getAttribute("tone").array as Uint8Array)];
+      return { corners: array.length, light: array.reduce((sum, one) => sum + one, 0) };
+    };
+    const white = beardOf();
+    const dark = beardOf({ color: new Color(0, 0, 0), bare: 0 });
+    expect(dark.corners).toBe(white.corners);
+    expect(dark.light).toBeLessThan(0.97 * white.light);
+    expect(beardOf({ color: new Color(0, 0, 0), bare: 1 }).corners).toBeLessThan(white.corners);
   });
 });
 
