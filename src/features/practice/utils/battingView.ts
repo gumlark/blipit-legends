@@ -57,8 +57,9 @@ export const refillView = (shape: number, arm: "L" | "R"): CameraView => {
   const side = openSide(arm);
   const isTall = shape < 0.8;
   return {
-    at: [side * 3.6, 2.2, isTall ? -12 : -13.4],
-    to: [side * 1.15, 1.1, -18.7],
+    at: [side * 3, 2.1, isTall ? -12 : -13.2],
+    // High enough for their heads to stay below what came of the last pitch.
+    to: [side * 0.95, isTall ? 1.3 : 1.45, -18.7],
     fov: isTall ? 40 : 34,
     shift: 0,
   };

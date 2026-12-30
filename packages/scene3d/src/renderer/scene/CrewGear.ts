@@ -97,19 +97,21 @@ const linkTexture = (): DataTexture => {
 
 /** From the middle of its bottom up the outside, over the lip and down the inside. */
 const bucketShape = (): LatheGeometry => {
-  const { radius, foot, deep } = BUCKET;
+  const { deep } = BUCKET;
+  // A little wider than the balls get to, or they would show through it.
+  const radius = BUCKET.radius + 0.008;
   const [wall, lip] = [0.006, 0.012];
   const outline: [number, number][] = [
     [0, -deep - wall],
-    [foot, -deep - wall],
-    [radius + wall - 0.003, -0.05],
+    [radius + wall - 0.004, -deep - wall],
+    [radius + wall, -0.05],
     [radius + lip, -0.045],
     [radius + lip, -0.034],
     [radius + wall, -0.03],
     [radius + wall, -0.004],
     [radius + lip, 0],
     [radius, 0.003],
-    [foot - wall, -deep],
+    [radius, -deep],
     [0, -deep],
   ];
   return new LatheGeometry(outline.map(([x, y]) => new Vector2(x, y)), 28); // prettier-ignore
@@ -284,11 +286,11 @@ export class CrewGear {
     const plastic = this.paint(0xe9e7df, 0.5);
     plastic.side = DoubleSide;
     this.shapes.bucket ??= bucketShape();
-    this.shapes.bail ??= new TorusGeometry(BUCKET.radius + 0.008, 0.0035, 6, 20, Math.PI);
+    this.shapes.bail ??= new TorusGeometry(BUCKET.radius + 0.016, 0.0035, 6, 20, Math.PI);
     const pail = new Mesh(this.shapes.bucket, plastic);
     const bail = new Mesh(this.shapes.bail, this.steel);
     // Half a circle that is stretched up to the hand.
-    bail.scale.y = BUCKET.bail / (BUCKET.radius + 0.008);
+    bail.scale.y = BUCKET.bail / (BUCKET.radius + 0.016);
     pail.castShadow = pail.receiveShadow = bail.castShadow = true;
     group.add(pail, bail);
     this.group.add(group);

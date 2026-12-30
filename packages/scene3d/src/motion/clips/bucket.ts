@@ -10,7 +10,7 @@ import { at, idleWaves, STAND, standArmL, still, stillArm } from "./shared";
  * A bucket of baseballs, metres. Its bail turns on two pins at the rim, and whoever carries it has
  * the top of the bail in the right hand.
  */
-export const BUCKET = { radius: 0.148, foot: 0.128, deep: 0.34, bail: 0.17 } as const;
+export const BUCKET = { radius: 0.148, deep: 0.34, bail: 0.17 } as const;
 /** Where the hand closes on the bail, from the wrist. */
 export const ON_BAIL = { along: 0.085, out: 0.025 } as const;
 
@@ -60,7 +60,7 @@ export const tippedAt = (t: number): number => {
 };
 
 /** Metres in front of him and up at which the pins of the bail are while he pours. */
-export const POURS_AT = { ahead: 0.58, up: 1.2, aside: -0.13 } as const;
+export const POURS_AT = { ahead: 0.55, up: 1.2, aside: -0.13 } as const;
 /** Upright it is held higher and nearer, or its bottom would be in the basket. */
 const UPRIGHT = { back: 0.1, up: 0.11, until: 50 * DEG } as const;
 

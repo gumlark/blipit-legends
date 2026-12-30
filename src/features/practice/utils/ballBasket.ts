@@ -26,6 +26,10 @@ export interface BallBasket {
   dispose(): void;
 }
 
+/**
+ * Short enough that no ball gets through anything. Rapier's own guard against that (CCD) has to stay
+ * off: it holds a ball back while the wall of a bucket on the move goes on, right through it.
+ */
 const STEP = 1 / 120;
 /** Seconds of falling at most before the first picture. */
 const SETTLES = 2;
@@ -49,12 +53,6 @@ const BOARDS = 12;
 const SHELL = { rim: 0.012, rest: 0.035 } as const;
 /** Metres from the rim down to where it is thicker. */
 const LIP = 0.1;
-/**
- * A ball that falls is stopped where it would go through something thin. In a bucket that is carried
- * the same holds it back while the wall goes on, right through it. So there it is off, until the
- * bucket is tipped farther than this, as the cosine.
- */
-const UPRIGHT = 0.98;
 /** Balls that lie round the one in the middle, and how far from it. */
 const ROUND = { balls: 6, out: 0.082, each: 0.076 } as const;
 /** Metres more to every side in which a ball still is in the bucket. */
@@ -127,7 +125,6 @@ export const createBasket = (
     body: Rapier.RigidBody;
     was: BucketPose;
     now: BucketPose;
-    isTipped: boolean;
   } | null = null;
   const place3 = ([a, b, c]: Vec3) => ({ x: a, y: b, z: c });
   const quat = ([a, b, c, w]: BucketPose["turn"]) => ({ x: a, y: b, z: c, w });
@@ -239,15 +236,10 @@ export const createBasket = (
         const isSame = bucket.was.turn.reduce((sum, v, i) => sum + v * pose.turn[i]!, 0) >= 0;
         bucket.now = isSame ? pose : { ...pose, turn: [-a, -b, -c, -w] };
         const { was } = bucket;
-        const isTipped = inBucket({ ...pose, at: [0, 0, 0] }, [0, 1, 0])[1] > -UPRIGHT;
-        if (isTipped !== bucket.isTipped) {
-          bucket.isTipped = isTipped;
-          for (const body of bodies.filter(isInBucket)) body.enableCcd(isTipped);
-        }
         if (Math.hypot(...pose.at.map((v, i) => v - was.at[i]!)) > 1e-5) isStill = false;
         return;
       } else {
-        bucket = { body: buildBucket(pose), was: pose, now: pose, isTipped: false };
+        bucket = { body: buildBucket(pose), was: pose, now: pose };
         fillBucket(pose);
       }
       place();
