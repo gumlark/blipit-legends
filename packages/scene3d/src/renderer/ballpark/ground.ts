@@ -4,6 +4,7 @@ import {
   DataTexture,
   Group,
   HalfFloatType,
+  type IUniform,
   LinearFilter,
   Mesh,
   MeshStandardMaterial,
@@ -25,6 +26,7 @@ import { GROUND_DECLARATIONS, groundHeight, MOUND_CENTRE_Z, MOUND_RADIUS } from 
 import { BULLPEN, distanceToWall, offsetPoint, stops, WALL } from "./layout";
 import { MeshBuilder, type Point } from "./meshBuilder";
 import type { Photos } from "./photos";
+import { createTurf, DOT, type TurfLook } from "./turf";
 
 /** `logos` is a row of two: what is painted on the grass on the third-base side, and on the first. */
 export type GroundPictures = Pick<Photos, "grass" | "clay"> & { logos: Texture };
@@ -143,17 +145,23 @@ const groundMaterial = (
     bullpen,
     care,
     wetness,
+    turf,
+    look,
   }: {
     bumps: boolean;
     bullpen: boolean;
     care: ReturnType<typeof careUniforms>;
     wetness: { value: number };
+    turf: IUniform<number>;
+    look: boolean;
   },
 ): MeshStandardMaterial => {
   const material = new MeshStandardMaterial({ roughness: 1, metalness: 0 });
   if (bullpen) material.defines = { ...material.defines, BULLPEN: "" };
+  if (look && !bullpen) material.defines = { ...material.defines, TURF: DOT.toFixed(5) };
   material.onBeforeCompile = (shader) => {
     shader.uniforms.wetness = wetness;
+    shader.uniforms.turfDot = turf;
     shader.uniforms.detailMap = { value: detail };
     shader.uniforms.grassPhoto = { value: pictures.grass };
     shader.uniforms.clayPhoto = { value: pictures.clay };
@@ -237,6 +245,7 @@ export const createGround = (
   pictures: GroundPictures,
   design: ParkDesign,
   bumps: boolean,
+  look: TurfLook | null = null,
 ): Ground => {
   const wall = createWallMap();
   const wetness = { value: 0 };
@@ -257,8 +266,29 @@ export const createGround = (
     care.careBoxes.value.set(boxes[0], boxes[1], laneFrom);
   };
   tend(FRESH_GROUND);
+  const turf =
+    look &&
+    createTurf(
+      {
+        detailMap: { value: detail },
+        logoMap: { value: pictures.logos },
+        wallMap: { value: wall.texture },
+        wallMapFrame: { value: wall.frame },
+        mowing: { value: ["stripes", "checker", "diamond"].indexOf(design.mowing) },
+        wetness,
+      },
+      look,
+    );
+  const dots = turf?.dots ?? { value: 0 };
   const [material, pens] = [false, true].map((bullpen) =>
-    groundMaterial(detail, pictures, wall, design, { bumps, bullpen, care, wetness }),
+    groundMaterial(detail, pictures, wall, design, {
+      bumps,
+      bullpen,
+      care,
+      wetness,
+      turf: dots,
+      look: !!look,
+    }),
   );
   const white = new MeshStandardMaterial({ vertexColors: true, roughness: 0.7 });
   const group = new Group();
@@ -275,6 +305,10 @@ export const createGround = (
     mesh.receiveShadow = true;
     group.add(mesh);
   }
+  if (turf) {
+    group.add(...turf.meshes);
+    parts[0].onBeforeRender = turf.place;
+  }
   return {
     group,
     tend,
@@ -282,6 +316,7 @@ export const createGround = (
       wetness.value = Math.min(1, Math.max(0, share));
     },
     dispose: () => {
+      turf?.dispose();
       parts.forEach((mesh) => mesh.geometry.dispose());
       material.dispose();
       pens.dispose();

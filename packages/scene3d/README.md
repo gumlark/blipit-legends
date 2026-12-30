@@ -181,6 +181,10 @@ A `ReachConstraint` with `carries` and `leans` is a throw that doesn't stop at i
 
 `ActorTrack.kneeThrows` carries release times in seconds. The sampler lowers the hips, plants the opposite foot and moves the hands with the torso. This keeps the release in the throwing hand when a replay seeks to the middle of the throw.
 
+## The lawn
+
+`ballpark/groundShader.ts` paints the grass, and near the camera `ballpark/turf.ts` lets real blades stand up from it, in one draw call for each of up to four levels. Each level is twice as wide as the one before, of blades twice as wide, round the middle of the picture; blade by blade a level gives way to the next, and the last one to the painted ground at about 9 mm to a dot. `TURF_FLOOR` tells the blades where there is grass and in what color, one place at a time: change it together with `groundColor`. Blades reach a little over the dirt, lie the way the mower went, and make room for a ball. `LAWNS` says how many there are for each picture setting.
+
 ## The grounds crew
 
 - `timeline/groundsCrew.ts` says in which breaks a park's crew comes out. It depends on the home team's id and nothing else, so a park keeps its routine from game to game.
