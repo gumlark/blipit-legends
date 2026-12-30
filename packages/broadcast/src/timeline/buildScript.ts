@@ -17,6 +17,7 @@ import { withFieldCalls } from "./fieldCalls";
 import { gotAwayOf, playGotAway, wildStealOf } from "./gotAway";
 import { workInBreak } from "./groundsCrew";
 import { retireSide } from "./halfEnd";
+import { loseHelmet } from "./helmetOff";
 import { LOFT, playBall } from "./inPlay";
 import { keepApart } from "./keepApart";
 import { throwOffMask } from "./maskOff";
@@ -186,6 +187,7 @@ const plan = (event: PlayEvent, options: BuildOptions): PlayScript => {
   fillBench(draft, event, bench(duration));
   workInBreak(draft, assembly);
   throwOffMask(draft);
+  if (event.kind === "pitch") loseHelmet(draft, event);
   draft.quiet.push([relaxed, duration]);
   const script = draft.finish(event, duration);
   // At high speed a shout would still be going on in the next play.

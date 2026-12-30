@@ -876,8 +876,12 @@ const steppingAt = (track: ActorTrack, t: number): BodyPose => {
 
 /** Seconds before and after a greeting that a hand is led to the other one. */
 const AIMED = 0.26;
-/** The chin of a catcher's mask on the reference head, where a hand takes hold of it. */
-const MASK_CHIN: Vec3 = [0, 1.61, 0.215];
+/** Where a hand holds what it takes off or puts on: the chin of a mask, the bill of a helmet. */
+const HELD: Partial<Record<NonNullable<ReachConstraint["like"]>, Vec3>> = {
+  mask_off: [0, 1.61, 0.215],
+  mask_on: [0, 1.61, 0.215],
+  helmet_on: [0, 1.785, 0.23],
+};
 /** Seconds after which a hand that has taken the mask goes its own way with it. */
 const PULLS = 0.1;
 
@@ -1395,11 +1399,12 @@ export const sampleActor = (track: ActorTrack, t: number): ActorFrame => {
     const side = (reach.hand === "glove") === (throws === "R") ? "l" : "r";
     const model = { motion: reach.like, marker: "touch", after: t - reach.t } as const;
     pose = borrowArm(pose, model, side, Math.min(1, smooth(1 - off / ease) * 1.4));
-    if (reach.like === "mask_off" || reach.like === "mask_on") {
+    const held = HELD[reach.like];
+    if (held) {
       // The head goes along with a running body, and turns up to the ball.
       const early = reach.like === "mask_off" ? t < reach.t : t > reach.t;
       const aim = smooth(clamp01(1 - off / (early ? AIMED : PULLS)));
-      const chin = onHead(pose, [side === "r" ? -0.03 : 0.03, MASK_CHIN[1], MASK_CHIN[2]]);
+      const chin = onHead(pose, [side === "r" ? -0.03 : 0.03, held[1], held[2]]);
       if (aim > 0) pose = reachWithArm(pose, reach.hand, chin, { side, weight: aim, throws });
       continue;
     }

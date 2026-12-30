@@ -1,6 +1,6 @@
 import { Mesh } from "three";
 
-import { MASK_CENTER } from "../../timeline/headgear";
+import { GEAR, type Gear } from "../../timeline/headgear";
 import { movesByItself } from "../finish/moving";
 import type { QualityLevel, TeamLook } from "../types";
 import { assemble } from "./assemble";
@@ -9,32 +9,37 @@ import { createIdentity } from "./identity";
 import { createKitMaterial } from "./kitMaterial";
 import { createOutfit } from "./outfit";
 
-/** A catcher's mask that nobody wears, turning about its own middle. */
-export const looseMask = (assets: CharacterAssets, quality: QualityLevel, look: TeamLook) => {
+/** A mask or a helmet that nobody wears, turning about its own middle. */
+export const looseGear = (
+  assets: CharacterAssets,
+  quality: QualityLevel,
+  { look, head, earFlap }: { look: TeamLook; head: Gear; earFlap?: "l" | "r" },
+) => {
   const parts = assets.levels.get(quality === "low" ? "mid" : "near");
-  if (!parts?.get("mask")) return null;
+  if (!parts?.get(head)) return null;
   const outfit = createOutfit(
     {
-      id: "mask",
+      id: head,
       kind: "player",
       look,
       jerseyName: "",
       jerseyNumber: "",
-      head: "mask",
+      head,
       glove: "none",
       throws: "R",
-      catcherGear: true,
+      catcherGear: head === "mask",
     },
-    createIdentity({ id: "mask", kind: "player" }),
+    createIdentity({ id: head, kind: "player" }),
   );
-  const geometry = assemble(parts, [{ part: "mask" }], outfit, {}, true);
+  const geometry = assemble(parts, [{ part: head, mirrored: earFlap === "r" }], outfit, {}, true);
   geometry.deleteAttribute("skinIndex");
   geometry.deleteAttribute("skinWeight");
-  geometry.translate(-MASK_CENTER[0], -MASK_CENTER[1], -MASK_CENTER[2]);
+  const [x, y, z] = GEAR[head].center;
+  geometry.translate(-x, -y, -z);
   const material = createKitMaterial(assets.textures, null, [0, 0, 0], null);
   // It flies and is carried, so it stays sharp when the camera swings along with it.
   const mesh = new Mesh(geometry, movesByItself(material));
-  mesh.name = "loose-mask";
+  mesh.name = `loose-${head}`;
   mesh.castShadow = quality !== "low";
   mesh.receiveShadow = true;
   return mesh;

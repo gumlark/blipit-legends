@@ -155,8 +155,11 @@ export interface ShelfGlove {
 export interface CharacterLibrary {
   /** Available once the equipment models and uniform textures are loaded. */
   shelfGloves?(places: readonly ShelfGlove[]): Mesh<BufferGeometry, MeshStandardMaterial> | null;
-  /** A catcher's mask by itself, in his team's colors, about `MASK_CENTER`. */
-  looseMask?(look: TeamLook): Mesh<BufferGeometry, MeshStandardMaterial> | null;
+  /** A catcher's mask or a batting helmet by itself, in the team's colors, about its middle. */
+  looseGear?(
+    look: TeamLook,
+    worn: { head: "mask" | "helmet"; earFlap?: "l" | "r" },
+  ): Mesh<BufferGeometry, MeshStandardMaterial> | null;
   create(spec: CharacterSpec): Character;
   /** Gets people ready who weren't in the rosters: their saved looks, if any, and their faces. */
   welcome(people: readonly { id: string; look?: PlayerLook }[]): Promise<void>;

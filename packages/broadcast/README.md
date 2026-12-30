@@ -130,7 +130,9 @@ Nobody throws to a base out of a crouch: `throwTo` has the thrower up (`upBy` in
 
 On a dive the glove goes wherever the ball is, so `openGloves` (`timeline/openGloves.ts`) works out once, for the moment of the catch, how far the forearm turns to show the ball the pocket (`ReachConstraint.opens`).
 
-Under a pop fly the catcher throws off his mask (`throwOffMask` in `timeline/maskOff.ts`), unless there is no time for it, and so he does when he runs after a pitch that got by him with somebody on. `ActorTrack.headgear` says when he takes it, when he lets go, where it lies and when it is on again. The next play finds it there: `fetchMask` has him pick it up on his way back. Between two halves, and at Brisk and Fast, it is simply back on after the cut.
+Under a pop fly the catcher throws off his mask (`throwOffMask` in `timeline/maskOff.ts`), unless there is no time for it, and so he does when he runs after a pitch that got by him with somebody on. `ActorTrack.headgear` says when he takes it, when he lets go, where it lies and when it is on again. The next play finds it there: `fetchGear` has him pick it up on his way back. Between two halves, and at Brisk and Fast, it is simply back on after the cut.
+
+Now and then a runner loses his helmet at full speed (`loseHelmet` in `timeline/helmetOff.ts`), mostly on triples and doubles. A few players wear a loose one, for good. It is seeded by the player and the play, only happens to somebody who stays on a bag, and he goes back for it before the next pitch.
 
 A pitch that hits the batter stops on the clothes he wears and stays on them for `STAYS_ON` (`timeline/atBatEnd.ts`): a real one is gone between two pictures. `timeline/plunk.ts` finds the spot.
 

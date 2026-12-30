@@ -74,7 +74,7 @@ const keyOf = (track: ActorTrack, head: Head): string => {
 /** Everything he has on his head in this play, one after the other, as separate characters. */
 const headsOf = (track: ActorTrack): Head[] => {
   const { head } = track.equipment;
-  return track.headgear && head === "mask" ? ["mask", "shell"] : [head];
+  return track.headgear ? [head, head === "mask" ? "shell" : "none"] : [head];
 };
 
 /** The umpires of a game, as `CharacterSpec` ids. They always work together. */

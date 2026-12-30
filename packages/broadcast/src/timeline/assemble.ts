@@ -29,7 +29,7 @@ import {
 } from "./dugoutWay";
 import { workBefore } from "./groundsCrew";
 import { keepApart, spotAt } from "./keepApart";
-import { fetchMask } from "./maskOff";
+import { fetchGear } from "./maskOff";
 import { offsetBy, routeLength, travel } from "./route";
 import type { ScriptDraft } from "./scriptDraft";
 import type { Stage, StagePlayer } from "./stage";
@@ -935,19 +935,18 @@ export const assemble = (
       movable: (role, motion) => motion !== "bat_walk" || (role !== "batter" && role !== "exit_0"),
     });
   const armed = returnBall(draft, stage, { kind, ready, pacing, cast, state, vary });
-  const lies = !edits && !BREAKS.has(kind) && origins.get("C")?.mask;
-  const catches = lies && cast.find(({ role }) => role === "C");
-  const masked = catches
-    ? fetchMask(draft.get("C"), lies, {
-        post: catches,
-        from: stage?.holder === "C" ? Math.max(0, thrownBackBy(draft)) : 0,
-      })
-    : 0;
+  const covered = cast.map((member) => {
+    const { role } = member;
+    const lies = !edits && !BREAKS.has(kind) && origins.get(role)?.gear;
+    if (!lies) return 0;
+    const busy = role === "C" && stage?.holder === "C" ? Math.max(0, thrownBackBy(draft)) : 0;
+    return fetchGear(draft.get(role), lies, { post: member, from: busy });
+  });
   const seen = { edited, after: stage?.shot, announced: stage?.announced };
   if (!BREAKS.has(kind))
     return {
       kind,
-      ready: Math.max(ready, armed + 0.9, setAfterReturn, masked),
+      ready: Math.max(ready, armed + 0.9, setAfterReturn, ...covered),
       armed,
       moments: [],
       ...seen,

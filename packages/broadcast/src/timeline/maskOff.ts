@@ -35,7 +35,8 @@ const ASIDE: readonly GroundPoint[] = [
 /** Share of his own way during the flight that the mask goes along with him. */
 const CARRIED = 0.3;
 
-const clearOf = (track: ActorTrack, spot: GroundPoint, from: number): number => {
+/** How near this player comes to a spot in the seconds after `from`, metres. */
+export const clearOf = (track: ActorTrack, spot: GroundPoint, from: number): number => {
   let nearest = Infinity;
   for (let t = from; t < from + 4; t += 0.2) {
     if (t > track.visible[1]) break;
@@ -131,11 +132,11 @@ const SETS_OFF = 0.4;
 const STROLLS = 1.9;
 /** How far beside his foot he picks it up, metres. */
 const BESIDE = 0.42;
-/** Seconds before he is back at the plate that the mask is on. */
+/** Seconds before he is back that it is on. */
 const ON_THE_WAY = 0.35;
 
-/** Where a mask lies at the end of a play, if its owner has not got it. */
-export const maskLeft = (track: ActorTrack, t: number): GroundPoint | undefined => {
+/** Where a mask or helmet lies at the end of a play, if its owner has not got it. */
+export const gearLeft = (track: ActorTrack, t: number): GroundPoint | undefined => {
   const { headgear } = track;
   if (!headgear || t >= (headgear.on ?? Infinity)) return undefined;
   if (headgear.thrown) return t >= headgear.thrown.t ? headgear.thrown.to : undefined;
@@ -143,17 +144,17 @@ export const maskLeft = (track: ActorTrack, t: number): GroundPoint | undefined 
 };
 
 /**
- * Back from the last play he goes by his mask, picks it up and puts it on as he gets to the plate.
- * Says when he is there.
+ * After the last play somebody goes by his mask or helmet, picks it up and puts it on as he gets
+ * to his post. Says when he is there.
  */
-export const fetchMask = (
-  catcher: ActorDraft,
+export const fetchGear = (
+  owner: ActorDraft,
   lies: GroundPoint,
   { post, from }: { post: { at: GroundPoint; yaw: number }; from: number },
 ): number => {
-  const { track } = catcher;
+  const { track } = owner;
   const start = from + SETS_OFF;
-  const here = catcher.where(start).at;
+  const here = owner.where(start).at;
   // He comes to it so that it lies ahead of his free hand.
   const heading = yawToward(here, lies);
   const out = (track.throws === "R" ? -1 : 1) * BESIDE * 0.6;
@@ -163,13 +164,13 @@ export const fetchMask = (
   ];
   const walk = (a: GroundPoint, b: GroundPoint) => distance(a, b) / STROLLS + 0.6;
   const there = start + walk(here, spot);
-  catcher.go({ t0: start, t1: there, via: [spot], yaw: heading });
-  const taken = there + catcher.markerOf("mask_lift", "touch");
-  const up = catcher.play("mask_lift", there);
+  owner.go({ t0: start, t1: there, via: [spot], yaw: heading });
+  const taken = there + owner.markerOf("mask_lift", "touch");
+  const up = owner.play("mask_lift", there);
   const back = up + walk(spot, post.at) + 0.3;
-  catcher.go({ t0: up, t1: back, via: [post.at], yaw: post.yaw });
+  owner.go({ t0: up, t1: back, via: [post.at], yaw: post.yaw });
   const on = back - ON_THE_WAY;
   track.headgear = { lies, taken, on };
-  catcher.reach("throwing", on, null, ARM, "mask_on");
+  owner.reach("throwing", on, null, ARM, track.equipment.head === "mask" ? "mask_on" : "helmet_on");
   return on + ARM;
 };

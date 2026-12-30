@@ -1,6 +1,6 @@
 import type { GroundPoint, Vec3 } from "@blipit/scene3d/field/geometry";
 import { groundHeight } from "@blipit/scene3d/field/ground";
-import { headAt, looseMask } from "@blipit/scene3d/timeline/headgear";
+import { headAt, looseGear } from "@blipit/scene3d/timeline/headgear";
 import { handPoint, sampleRoot } from "@blipit/scene3d/timeline/sampling";
 import type { ActorTrack } from "@blipit/scene3d/timeline/types";
 import { beforeAll, describe, expect, it } from "vitest";
@@ -53,7 +53,7 @@ beforeAll(() => {
 const expectWhole = (script: PlayScript, from: number, until: number) => {
   const track = catcherOf(script);
   for (let t = from; t < until; t += 0.01) {
-    const [a, b] = [looseMask(track, t)!, looseMask(track, t + 0.01)!];
+    const [a, b] = [looseGear(track, t)!, looseGear(track, t + 0.01)!];
     // Flung by a man who turns and runs, 15 m/s at most.
     expect(apart(a.at, b.at), `at ${t.toFixed(2)}`).toBeLessThan(0.15);
     expect(a.at[1] - groundHeight(a.at[0], a.at[2])).toBeGreaterThan(0.05);
@@ -67,7 +67,7 @@ describe("a catcher under a pop fly", () => {
     const caught = track.reaches.find(({ hand }) => hand === "glove")!;
     expect(thrown!.t).toBeLessThan(caught.t - 0.5);
     expect(headAt(track, taken! - 0.01)).toBe("mask");
-    expect(looseMask(track, taken! - 0.01)).toBeNull();
+    expect(looseGear(track, taken! - 0.01)).toBeNull();
     expect(headAt(track, taken!)).toBe("shell");
     expect(headAt(track, pop.duration)).toBe("shell");
   });
@@ -76,9 +76,9 @@ describe("a catcher under a pop fly", () => {
     const track = catcherOf(pop);
     const { taken, thrown } = track.headgear!;
     for (const t of [taken!, thrown!.t - 0.01])
-      expect(apart(looseMask(track, t)!.at, handPoint(track, t, "throwing"))).toBeLessThan(0.2);
+      expect(apart(looseGear(track, t)!.at, handPoint(track, t, "throwing"))).toBeLessThan(0.2);
     expectWhole(pop, taken!, thrown!.t + 1.5);
-    const { at } = looseMask(track, pop.duration)!;
+    const { at } = looseGear(track, pop.duration)!;
     expect([at[0], at[2]]).toEqual([...thrown!.to]);
   });
 
@@ -91,7 +91,7 @@ describe("a catcher under a pop fly", () => {
     expect(Math.hypot(x - lies![0], z - lies![1])).toBeLessThan(0.2);
     expect(on!).toBeLessThan(next.thrownAt! - 2);
     expect(headAt(track, on!)).toBe("mask");
-    expect(stageAfter(next).players.find(({ role }) => role === "C")?.mask).toBeUndefined();
+    expect(stageAfter(next).players.find(({ role }) => role === "C")?.gear).toBeUndefined();
   });
 
   it("simply has it on again when the time between two pitches is cut short", () => {

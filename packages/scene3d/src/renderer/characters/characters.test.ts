@@ -17,10 +17,12 @@ import {
 } from "three";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
+import { groundHeight } from "../../field/ground";
 import type { Physique } from "../../motion/physique";
 import rest from "../../motion/skeletonRest.json";
 import { BONES, type SolvedPose } from "../../motion/types";
-import { MASK_LIES } from "../../timeline/headgear";
+import { looseGear } from "../../timeline/headgear";
+import type { ActorTrack } from "../../timeline/types";
 import { DUGOUT, dugoutCentre, offsetPoint, wallAt } from "../ballpark/layout";
 import { STATIONS } from "../cameras/stations";
 import type { CharacterLibrary, CharacterSpec } from "../types";
@@ -111,17 +113,32 @@ afterAll(() => {
   vi.restoreAllMocks();
 });
 
-it("lays a loose mask on its padding, not into the ground", () => {
-  const mesh = library.looseMask!(player.look!)!;
-  mesh.geometry.computeBoundingBox();
-  const { min, max } = mesh.geometry.boundingBox!;
+it.each([
+  { head: "mask" as const },
+  { head: "helmet" as const, earFlap: "l" as const },
+  { head: "helmet" as const, earFlap: "r" as const },
+])("lays a loose $head ($earFlap) flat on the ground", (worn) => {
+  const mesh = library.looseGear!(player.look!, worn)!;
   expect(mesh.geometry.hasAttribute("skinWeight")).toBe(false);
-  // It lies on its back: what was behind is below.
-  expect(-min.z).toBeCloseTo(MASK_LIES, 2);
-  expect(Math.abs(max.x + min.x)).toBeLessThan(0.01);
-  expect(Math.abs(max.y + min.y)).toBeLessThan(0.03);
-  // Marked as moving by itself: the park streaks behind it when the camera swings, not the mask.
+  // Marked as moving by itself: the park streaks behind it when the camera swings, not the thing.
   expect(mesh.material).toHaveProperty("blending", NoBlending);
+  const track = {
+    ...{ equipment: { glove: "none", ...worn }, physique: { height: 1 } },
+    headgear: { lies: [12, -30] },
+  } as unknown as ActorTrack;
+  const { at, turn } = looseGear(track, 0)!;
+  mesh.position.fromArray(at);
+  mesh.quaternion.fromArray(turn);
+  mesh.updateMatrixWorld();
+  const { position } = mesh.geometry.attributes;
+  const heights = Array.from({ length: position.count }, (_, i) => {
+    const { x, y, z } = new Vector3()
+      .fromBufferAttribute(position, i)
+      .applyMatrix4(mesh.matrixWorld);
+    return y - groundHeight(x, z);
+  });
+  expect(Math.min(...heights)).toBeGreaterThan(-0.004);
+  expect(Math.min(...heights)).toBeLessThan(0.004);
 });
 
 describe.each(["pocket", "fingers", "wrist"] as const)("dugout fielding gloves, %s out", (pose) => {
