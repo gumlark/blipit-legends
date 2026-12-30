@@ -7,6 +7,14 @@ export const Question = styled(FixedBottomBanner)`
   text-align: left;
   max-height: 70dvh;
   overflow-y: auto;
+
+  /* On a phone held sideways, answers below the words would start out of sight. */
+  ${mq.phoneLandscape} {
+    display: grid;
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr) auto;
+    align-items: start;
+    column-gap: ${({ theme }) => theme.spacing.lg};
+  }
 `;
 
 /** Beside the title, whose line it shares. */
@@ -22,6 +30,10 @@ export const CloseButton = styled.button`
   border: none;
   color: ${({ theme }) => theme.colors.textBody};
   cursor: pointer;
+
+  ${mq.phoneLandscape} {
+    order: 1;
+  }
 
   &:focus-visible {
     outline: 2px solid ${({ theme }) => theme.colors.accentPrimary};
@@ -106,6 +118,9 @@ export const Answer = styled.button`
 
   ${mq.mobile} {
     /* An answer moves to the next row as text grows. */
+    flex: 1 1 6em;
+  }
+  ${mq.phoneLandscape} {
     flex: 1 1 6em;
   }
 
