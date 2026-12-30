@@ -92,6 +92,13 @@ describe("the backlog on the daily page", () => {
     const broken = STATUS.replace("    status: ready-for-dev\n", "    state: ready\n");
     expect(() => readBacklog(broken, STORIES)).toThrow("isn't written the way");
     expect(() => readBacklog("", STORIES)).toThrow("isn't written the way");
+    for (const key of ["    1-3-later-in-the-list:", '  "1-3-later-in-the-list":'])
+      expect(() => readBacklog(STATUS.replace("  1-3-later-in-the-list:", key), STORIES)).toThrow(
+        "isn't written the way",
+      );
+    expect(() => readBacklog(STATUS, STORIES.replace("Epic 2:", "Epic 2 -"))).toThrow(
+      'no heading "## Epic 2: "',
+    );
   });
 });
 

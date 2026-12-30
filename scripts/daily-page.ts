@@ -62,9 +62,11 @@ export const readBacklog = (status: string, texts: string): Backlog => {
     },
   );
   // Better no page than one that quietly leaves work out.
-  const keys = listed.match(/^ {2}\d+-\d+-/gm)?.length ?? 0;
+  const keys = listed.match(/^\s+["']?\d+-\d+-[^:]*:/gm)?.length ?? 0;
   if (stories.length === 0 || stories.length !== keys || stories.some((one) => !one.status))
     throw new Error(`${STATUS} isn't written the way this script reads it.`);
+  const lost = stories.find(({ epic }) => !epics.some(({ number }) => number === epic));
+  if (lost) throw new Error(`${STORIES} has no heading "## Epic ${lost.epic}: ".`);
   return { stories, epics };
 };
 
