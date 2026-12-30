@@ -52,10 +52,11 @@ const updateIs = (state: "none" | "new" | "put off") =>
     closeNotice,
     openNotice,
     updateNow,
+    step: null,
   });
 
-function renderLayout(path = "/") {
-  return render(
+function layout(path: string) {
+  return (
     <MemoryRouter initialEntries={[path]}>
       <Routes>
         <Route element={<RootLayout />}>
@@ -71,9 +72,10 @@ function renderLayout(path = "/") {
           <Route path="/contact" element={<div data-testid="contact">contact</div>} />
         </Route>
       </Routes>
-    </MemoryRouter>,
+    </MemoryRouter>
   );
 }
+const renderLayout = (path = "/") => render(layout(path));
 
 describe("RootLayout", () => {
   beforeEach(() => {
@@ -186,6 +188,27 @@ describe("RootLayout", () => {
     await waitFor(() => expect(updateNow).toHaveBeenCalledOnce());
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     stop();
+  });
+
+  it("shows that Update now is at work, and says when it didn't work", async () => {
+    updateIs("new");
+    const { rerender } = renderLayout();
+    let saved = (_: boolean) => {};
+    const stop = keepGameWhenAsked(() => new Promise<boolean>((done) => (saved = done)));
+    press("Update now");
+    press("Update now");
+    expect(banner()).toHaveTextContent("Updating…");
+    expect(screen.getByRole("status")).toHaveTextContent("Updating…");
+    await act(async () => saved(true));
+    expect(updateNow).toHaveBeenCalledOnce();
+    stop();
+
+    const waiting = mockUseUpdate.mock.results[0].value;
+    mockUseUpdate.mockReturnValue({ ...waiting, step: "failed" });
+    rerender(layout("/"));
+    expect(banner()).toHaveTextContent("couldn't start");
+    press("Update now");
+    await waitFor(() => expect(updateNow).toHaveBeenCalledTimes(2));
   });
 
   it("waits for a break in the game, then stays, but never covers a decision", () => {
