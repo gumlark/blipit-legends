@@ -34,7 +34,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { _resetDbSingletonForTests, type DbCollections, getDb } from "@storage/db";
 
-// This is about what is saved, so the games are made up, except for the newest recording.
+// This is about what is saved, so the games are made up, except for the oldest and the newest recording.
 vi.mock("@feat/gameplay/engineAdapter", async (importActual) => {
   const actual = await importActual<typeof import("@feat/gameplay/engineAdapter")>();
   return {

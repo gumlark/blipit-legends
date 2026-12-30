@@ -91,6 +91,7 @@
   "src/features/practice/utils/battingRound.test.ts": 54,
   "src/recover/olderFiles.test.ts": 88,
   "src/recover/restoreSeason.test.ts": 114,
+  "src/test/safetyNet/oldDatabase.2026-12-22-before-numbers.test.ts": 173,
   "src/test/safetyNet/oldDatabase.2026-12-24-release.test.ts": 173,
   "src/test/seasons/managedSeason.test.ts": 179,
   "src/test/seasons/sameSeason.realGames.test.ts": 327

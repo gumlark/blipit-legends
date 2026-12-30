@@ -38,7 +38,6 @@
   "src/features/practice/utils/staysInBox.test.ts": 35,
   "src/storage/earlyDatabase.test.ts": 38,
   "src/test/safetyNet/oldDatabase.2026-12-22-before-looks.test.ts": 20,
-  "src/test/safetyNet/oldDatabase.2026-12-22-before-numbers.test.ts": 20,
   "src/test/safetyNet/oldDatabase.2026-12-22.test.ts": 20,
   "src/test/safetyNet/oldDatabase.2026-12-22b.test.ts": 20,
   "src/test/safetyNet/oldDatabase.2026-12-22c.test.ts": 20,

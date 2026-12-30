@@ -555,7 +555,10 @@ test.describe("The team editor on a phone", { tag: "@once-per-engine" }, () => {
   test("the list shows players as they really look, also where it hides the 3D picture", async ({
     page,
   }, testInfo) => {
-    test.skip(!["desktop", "pixel-7"].includes(testInfo.project.name), "One wide, one narrow.");
+    test.skip(
+      testInfo.project.name !== "desktop",
+      "Slow, and every device gets the same size here.",
+    );
     test.setTimeout(150_000);
     await openWholeNewTeam(page);
     await page.getByTestId("team-step-players").click();
