@@ -190,7 +190,7 @@ A video is recorded only when a failed test runs again: recording them all took 
 
 `.github/workflows/ci.yml` runs the app's unit tests in four parts at once (`scripts/unit-tests.mjs`). The part `counted` holds the total to the coverage limits. The other three share the long files, which play and film complete games in 3D: counting coverage makes those take nearly twice as long, and the limits hold without them. `yarn test:coverage` counts the whole app suite.
 
-The broadcast package runs its counted tests and five parts of its long tests in parallel (`scripts/broadcast-tests.mjs`). Only `counted` collects coverage, and holds the package to its usual limits. The required `build` waits for every part. Each part runs four test files at a time, one per processor.
+The broadcast package runs its counted tests and six parts of its long tests in parallel (`scripts/broadcast-tests.mjs`). Only `counted` collects coverage, and holds the package to its usual limits. The required `build` waits for every part. Each part runs four test files at a time, one per processor.
 
 `scripts/long-unit-tests.json` lists both app and broadcast files with their seconds. Add a new test file there once it takes 30 seconds or more on GitHub, and correct the numbers when one of the parts takes much longer than the others. Take those seconds from the timestamps in a GitHub log, not from the milliseconds that Vitest prints for a file: those leave out what a file does while it loads. `booth/onAir.test.ts` printed 263 ms and took 211 seconds, because it films its games inside `describe`. Forgetting a file does no harm: one that isn't listed runs in `counted`.
 
@@ -198,7 +198,7 @@ The broadcast package runs its counted tests and five parts of its long tests in
 
 A pull request waits for the longest of its jobs, and all jobs together set how long others wait for a machine. On 2026-12-30 the round of [#777](https://github.com/gumlark/blipit-legends/actions/runs/52711727869) took 38 minutes. Waiting for machines was seconds of that and setup less than a minute per job. These made it long:
 
-- The broadcast tests ran one file at a time, so three of the four processors of 13 machines did nothing. They now run four at a time, on 6 machines.
+- The broadcast tests ran one file at a time, so three of the four processors of 13 machines did nothing. They now run four at a time, on 7 machines.
 - Broadcast's long tests counted coverage, which makes them take over half as long again.
 - Whole seasons and databases of older versions, over 20 minutes of tests in all, sat in the app's `counted` part, and 18 long files in broadcast's.
 - WebKit and Chromium ran in three parts each. WebKit has five now and Chromium four.

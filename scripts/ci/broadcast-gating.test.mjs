@@ -93,7 +93,7 @@ test("historical rounded averages improve held-out balance without changing hist
 
 test("one ready PR cannot block another PR or master on a shared shard", () => {
   for (const [source, job, prefix, size] of [
-    [workflow, broadcastJob, "ci-", 6],
+    [workflow, broadcastJob, "ci-", 7],
     [browserWorkflow, browserJob, "playwright-e2e-", 11],
   ]) {
     // A run may supersede its own stale revision. Independent runs share only runner capacity.
@@ -105,7 +105,7 @@ test("one ready PR cannot block another PR or master on a shared shard", () => {
     assert.match(job, /^      fail-fast: false$/m);
     assert.equal(Number(job.match(/max-parallel: (\d+)/)?.[1]), size);
   }
-  assert.equal(new Set(broadcastParts()).size, 6);
+  assert.equal(new Set(broadcastParts()).size, 7);
   assert.match(browserJob, /^    needs: \[select-browser\]$/m);
   assert.match(browserJob, /^    if: \$\{\{ !cancelled\(\) && /m);
   assert.match(

@@ -52,8 +52,8 @@ describe("the unit tests in parts", () => {
           .filter(([file]) => file.startsWith("packages/broadcast/"))
           .map(([file, seconds]) => [file.slice("packages/broadcast/".length), seconds]),
       );
-      const parts = Array.from({ length: 5 }, (_, index) =>
-        broadcastArguments(["long", `${index + 1}/5`], listed),
+      const parts = Array.from({ length: 6 }, (_, index) =>
+        broadcastArguments(["long", `${index + 1}/6`], listed),
       );
       expect(parts.every(Boolean)).toBe(true);
       expect(
