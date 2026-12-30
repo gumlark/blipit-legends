@@ -180,12 +180,16 @@ it("moves hips and front foot without a jerk, on a stride as long as a professio
   for (const { pitcher, release } of thrown) {
     const [front, hand] = pitcher.throws === "R" ? ["footL", "handR"] as const : ["footR", "handL"] as const; // prettier-ignore
     let before: { hips: Vec3; hand: Vec3; foot: Vec3 } | null = null;
+    let speed = 0;
     for (let t = release - 0.2; t < release + 0.2; t += STEP) {
       const { pose } = sampleActor(pitcher, t);
       const now = { hips: pose.pelvis, hand: pose[hand], foot: pose[front] };
       if (before) {
-        // Hips that go far for a ball get to 6 m/s and a hair; ones that jumped to it went 19.
-        expect(length(sub(now.hips, before.hips)) / STEP).toBeLessThan(6.5);
+        // Hips that go far for a ball are fast, but get there bit by bit. A jerk went 19 in one step.
+        const was = speed;
+        speed = length(sub(now.hips, before.hips)) / STEP;
+        expect(speed).toBeLessThan(8);
+        if (was) expect(Math.abs(speed - was)).toBeLessThan(1);
         // Faster than a pitch nothing on him goes.
         expect(length(sub(now.hand, before.hand)) / STEP).toBeLessThan(50);
         if (t > release - 0.1 && t < release + 0.1)

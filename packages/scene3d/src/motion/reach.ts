@@ -334,7 +334,7 @@ export const throwThrough = (pose: BodyPose, arm: Vec3 | null, leaning: Leaning)
   return withHand(swung, side, { ...hand, wrist });
 };
 
-/** Between the shoulder and the wrist at the release, metres. The first is only a wish: elbows are bent 20 to 50 degrees. */
+/** Between the shoulder and the wrist at the release, metres; the elbow ends up bent 20 to 50 degrees. */
 const LETS_GO_AT = [0.5, 0.534] as const;
 /**
  * How much of the ball's speed the arm may bring by getting longer. An elbow that is almost straight
