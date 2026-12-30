@@ -127,8 +127,9 @@ export const HEIGHTS: readonly { value: Height; label: string; detail: string }[
 ];
 /** Degrees that an uppercut climbs more steeply than a level swing, and a chop less, at most. */
 export const LOFT: Record<Height, number> = { lift: 5, level: 0, low: -10 };
-/** The bat goes a little over the middle of the ball. Under it, every good swing would be a pop-up. */
-export const RAISED = 0.03;
+/** The bat aims a little under the ball by itself. This takes some of it back, or every good swing
+ * would be a pop-up. */
+export const RAISED = 0.005;
 
 /** How a swing was read, for a player to see that the flick got through. */
 export const readAs = (loft: number): string =>

@@ -1,3 +1,5 @@
+import { meet } from "@blipit/physics";
+import R from "@dimforge/rapier3d-compat";
 import { loadPhysics } from "@gumlark/blipit-physics";
 import { beforeAll, describe, expect, it } from "vitest";
 
@@ -12,6 +14,7 @@ import {
   slidePoint,
   touchRunner,
 } from "../physics";
+import { BASE_MIDDLE } from "../physics/bases";
 import { diceFor } from "../random";
 import { judgeBase } from "./judgeBase";
 import { type PlayFact, tickPlay } from "./play";
@@ -19,7 +22,8 @@ import { fieldClock } from "./timing";
 
 let physics: BatPhysics;
 beforeAll(async () => {
-  physics = await loadPhysics();
+  const [solver] = await Promise.all([loadPhysics(), R.init()]);
+  physics = { ...solver, meet: (a, b, seconds) => meet(R, a, b, seconds) };
 });
 const dice = diceFor(3, 9);
 const umpire: Umpire = { id: "second", name: "A", zone: "average", missRate: 0 };
@@ -226,26 +230,31 @@ describe("foot contact with the base", () => {
   });
   it.each([1, 2, 3, 4] as const)("sweeps the shoe onto base %i only during possession", (bag) => {
     const holder = atSecond(pose()).fielders[0]!;
-    const [x, z] = BAG_AT[bag];
+    const [x, z] = BASE_MIDDLE[bag];
     const at = (m: number) => [x + m * Math.SQRT1_2, z + m * Math.SQRT1_2] as const;
     // At full speed the planted foot can extend 0.68 m past the hips. Move
     // another 0.14 m per tick to cross one straight edge of the bag.
     const speed = 7;
     holder.vx = holder.vz = -speed * Math.SQRT1_2;
-    const [endX, endZ] = at(0.9);
+    const near = bag === 4 ? 0.8 : 0.9;
+    const [endX, endZ] = at(near);
     holder.x = endX;
     holder.z = endZ;
-    const reach = 0.68 + 0.055 + ((bag === 4 ? 17 : 18) * 0.0254) / 2;
-    const before = at(1.04);
-    const expected = (1.04 - reach) / 0.14;
+    // Home plate lies in the dirt: the round toe touches it later than the side of a base, and
+    // from here at one of its slanted sides.
+    const reach =
+      0.68 +
+      (bag === 4 ? Math.sqrt(0.055 ** 2 - 0.043 ** 2) + 0.2159 / Math.SQRT2 : 0.055 + 0.2286);
+    const before = at(near + 0.14);
+    const expected = (near + 0.14 - reach) / 0.14;
     expect(plantTime(physics, bag, holder, before, 0)).toBeCloseTo(expected, 4);
     expect(plantTime(physics, bag, holder, before, 0.9)).toBeCloseTo(0.9, 6);
     expect(planted(before, bag, holder)).toBe(false);
-    expect(planted(at(0.9), bag, holder)).toBe(true);
+    expect(planted(at(near), bag, holder)).toBe(true);
     holder.x = before[0];
     holder.z = before[1];
     holder.vx = holder.vz = speed * Math.SQRT1_2;
-    expect(plantTime(physics, bag, holder, at(0.9), 0.9)).toBe(Infinity);
+    expect(plantTime(physics, bag, holder, at(near), 0.9)).toBe(Infinity);
   });
   it("doesn't count an airborne defender or a long reach as a planted foot", () => {
     const holder = atSecond(pose()).fielders[0]!;

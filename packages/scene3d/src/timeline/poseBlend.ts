@@ -46,6 +46,7 @@ export const blendPoses = (a: BodyPose, b: BodyPose, k: number): BodyPose => {
   out.fingers = mixFingers(a, b, k);
   out.gripL = mix(a.gripL, b.gripL, k);
   out.gripR = mix(a.gripR, b.gripR, k);
+  if (a.inGlove || b.inGlove) out.inGlove = mix(a.inGlove ?? 0, b.inGlove ?? 0, k);
   return blendArms({ a, b, body: out }, k);
 };
 

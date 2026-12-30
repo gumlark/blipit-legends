@@ -1,10 +1,10 @@
 # Keeping 3.x responsive during simulation
 
-**Proposal for a follow-up.** Keep the shipping path available throughout. Start with a single dedicated Web Worker for a game the user skips. Test player decisions in a later experiment. Consider threaded WebAssembly only if profiling still finds enough independent work to pay for synchronization and memory.
+**The first step is built:** a single dedicated Web Worker plays the games the user skips. The rest is a proposal. Keep the shipping path available throughout. Test player decisions in a later experiment. Consider threaded WebAssembly only if profiling still finds enough independent work to pay for synchronization and memory.
 
 ## What to measure first
 
-[Headless play](../src/features/gameplay/engineAdapter/headless.ts) loads the game engine, starts it with isolated randomness, advances one pitch at a time and yields via MessageChannel after 30 ms of work. A single pitch can run longer. The caller owns the write. [Body measurements](realism-body-rig.md) show why cold and warm results matter. Preparing nine different builds took 189 ms on one PC and 648 ms with 4× CPU throttling. A hundred repeated groups took 0.5 and 2 ms. These measurements cover body preparation only.
+[Headless play](../src/features/gameplay/engineAdapter/headless.ts) loads the game engine, starts it with isolated randomness, advances one pitch at a time and yields via MessageChannel after 30 ms of work. A single pitch can run longer. Skipped league games do this [in a worker](../src/features/league/sim/skippedGameWorker.ts), and on the page only if that fails. The caller owns the write. [Body measurements](realism-body-rig.md) show why cold and warm results matter. Preparing nine different builds took 189 ms on one PC and 648 ms with 4× CPU throttling. A hundred repeated groups took 0.5 and 2 ms. These measurements cover body preparation only.
 
 1. Compare the current cache with the worker using identical recorded inputs. Include first pitch with a new roster, advancing a day, skipping to the playoffs and managing a live game with a busy infield. Measure cold start and warm reuse separately.
 2. Time loading, shape construction, perception and decisions, Rapier, recording, message transfer and applying results separately. Track p50/p95 tap latency, tasks over 50 ms, frame intervals, elapsed time per game, peak memory and retained memory after cancellation. Record sample counts, browser, device, build and warm-up. Use local test fixtures and keep measurements local.

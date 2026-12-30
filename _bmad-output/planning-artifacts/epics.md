@@ -756,6 +756,24 @@ The owner on 2026-12-29 asked why the shapes and distances of the park are hard 
 - **Not in here:** Parks for players to choose or build. Nobody has asked for that yet.
 - **Depends on:** 18.45. **Owner:** Make the 3D sky match the weather
 
+### Story 13.59: Move the camera freely
+
+The owner on 2026-12-30: "Maybe let me zoom in and control movement more? I seem to be stuck around a center point, ya?"
+
+- **What it does:** "Move it yourself" goes closer to the ground, the ball and the players, zooms toward the fingers and on past the circled point, and a tap on a spot looks from there. A short hint says how. Mouse and keyboard do the same.
+- **Done when:** The camera stays inside the park and out of people, on phone and computer, and the frame rate doesn't drop.
+- **When:** After the first release of `next`, after the real grass (13.29).
+- **Depends on:** 13.29. **Owner:** Make the 3D picture look real
+
+### Story 13.60: Grass gives under the players
+
+The owner on 2026-12-30: "Also walking on the grass should have pressure by players too?"
+
+- **What it does:** Blades press down under shoes and stand up slowly, shoes sink in, and heavier players press more. Slides, dives and rolling balls leave a trace if it is cheap. Only the places near the camera are kept.
+- **Done when:** The traces come from the recorded steps alone, so a replay shows the same. Blades never stand through a shoe. The cost is measured on a phone; the guess is well under half a millisecond a frame.
+- **When:** After the real grass (13.29) and players' weights (18.47). How deep feet go is agreed with the movement work.
+- **Depends on:** 13.29, 18.47. **Owner:** Make the 3D picture look real
+
 ## Epic 14: Broadcast presentation and ways to watch
 
 Everything around the play: graphics, announcers, breaks and where you watch from.
@@ -993,6 +1011,15 @@ The owner on 2026-12-29: put the names into the game, record them, and can't the
 - **Runs next to** the work for the shared world, the owner's word of the same evening.
 - **State:** 102 names in eight calls each by Walt are live with 3.12.0 since 2026-12-30 ([#775](https://github.com/gumlark/blipit-legends/pull/775), [#831](https://github.com/gumlark/blipit-legends/pull/831)). The other 99 are listed in `namesToRecord.ts`, and Jim's follow.
 - **Depends on:** Nothing unfinished.
+
+### Story 14.33: Ads for each other's games
+
+The owner on 2026-12-30: once the studio's hockey game is going, Walt and Jim could read an ad for it, and the other way around in the hockey game.
+
+- **What it does:** Between innings, Walt and Jim read a short ad for the studio's hockey game. That game plays one for this one. Where the screen allows, it links to the other game.
+- **Done when:** The owner has read the scripts before they are recorded. The ads share the breaks with the commercials (14.20) and promos (14.22) under the same rules, stay rare, and the link opens the other game without losing the one in progress.
+- **When:** Not before the hockey game is really playable for everyone.
+- **Depends on:** 14.20. **Owner:** Improve sound and announcers
 
 ## Epic 15: 3D that is fast, stable and tested
 
@@ -2603,6 +2630,7 @@ From a test that the owner passed on on 2026-12-30: small pictures of the player
 From a test that the owner passed on on 2026-12-30.
 
 - **Done when:** A player can wear the index finger outside the glove, as many real fielders do, chosen in the editor. An infielder's glove has been compared with a real one, in size and pocket, and what is off is mended. Catches and the glove's shape in the physics still fit.
+- **Also the size:** Today every fielder has the same open glove, 29.8 cm (11.7 in) from heel to tip and 27.7 cm across. That is large for an infielder and small for an outfielder, so a size by position would be fair. The finger outside changes nothing in how the ball meets the glove; whether it can be drawn without a new model isn't known.
 - **Open:** How much work the finger is, asked of the thread that makes the gloves.
 - **When:** After the first release of `next`.
 - **Depends on:** 18.61. **Owner:** Make 3D players move naturally, with Let players customize faces and beards for the editor
@@ -2911,6 +2939,7 @@ The owner on 2026-12-30: the question with three buttons is confusing and may sc
 - **With it:** An Install button on the home screen, as in Verticopolis: the browser's own window where there is one, otherwise the steps, and gone in the installed app.
 - **Pull request:** [#875](https://github.com/gumlark/blipit-legends/pull/875)
 - **Later:** On a phone held sideways the two answers can lie below the edge until you scroll; beside the words they would show. The country in the text comes from Vercel Analytics. Look at that sentence again when it goes. The studio's policy has to name the same button for people under 16.
+- **Since then:** [#886](https://github.com/gumlark/blipit-legends/pull/886) keeps both answers in sight on a phone held sideways and puts the choice and the policy link in Settings.
 - **Depends on:** Nothing unfinished. **Owner:** Run releases, analytics and search
 
 ## Epic 23: Later, once the current work is in
@@ -3029,6 +3058,15 @@ Asked for by the owner on 2026-12-29, for later: the whole game, with the practi
   - Developer accounts. They cost money and belong to the studio, so the owner opens them.
 - **Done when:** Requirements written and agreed with the owner. Then: the app installs from both stores on real phones, plays a whole 3D game with voices without a connection, and opens a backup made in the browser with nothing lost.
 - **Depends on:** 27.14, 27.15
+
+### Story 23.17: A hidden bonus for one player name
+
+A wish of 2026-12-30, just for fun.
+
+- **What it does:** A player given one particular name gets some extra powers. The name is not written down here.
+- **To settle when it is built:** What the powers are, and whether that player stays out of league results and records or is plainly marked, so that games stay fair.
+- **Done when:** The powers work, nothing changes for any other name, and league results and records stay fair.
+- **Depends on:** Nothing unfinished. **Owner:** Improve leagues, stats and saves
 
 ### Story 23.11: Replace RxDB with plain Dexie
 
@@ -3155,6 +3193,15 @@ The owner on 2026-12-29, looking at the new settings and batting practice ([#704
 - **Done when:** The main buttons in the broadcast settings and on every batting practice screen look like the main buttons elsewhere, taken from the button rules in `docs/style-guide.md` and the shared colors, not from colors of their own. That includes how they look when pointed at, focused, pressed and switched off. Text on them is easy to read (contrast of at least 4.5 to 1). If the style guide and the app disagree, the difference is settled in the style guide first. The owner has seen pictures on a phone and a desktop, beside a button from another page.
 - **Order:** A follow-up, after 24.12 is in.
 - **Depends on:** 24.12. **Owner:** Improve screens for new users
+
+### Story 24.16: Designs that are settled can be reused
+
+The owner asked on 2026-12-30 whether the new designs have been carried over to the shared components or elsewhere for reuse, and said "Yes please" to putting that in the backlog.
+
+- **What it does:** A design moves into the shared components package once it is settled, so that there is one copy of it.
+- **Order:** First the two-button recording question and the Install button (22.36), after 3.14.3. Then the player page with the buttons at the sides (27.17), built from the start so that it can move. Then the controls over the practice picture, once the owner has picked their design.
+- **Done when:** Each of these lives in the shared package, this game uses it from there, and it looks and works as before, at phone and desktop sizes, by keyboard and with a screen reader.
+- **Depends on:** 22.36. **Owner:** Improve screens for new users
 
 ## Shipped without a story
 
@@ -3873,3 +3920,12 @@ Two things from playing batting practice on 2026-12-30. A pitch that hit the hit
 - **The lesson:** It stays with the timing until the bat has met the ball, says whether the last swing came too soon or too late, and goes on after three tries.
 - **Pull requests:** [#868](https://github.com/gumlark/blipit-legends/pull/868), [#871](https://github.com/gumlark/blipit-legends/pull/871)
 - **Depends on:** 27.31. **Owner:** Plan live pitching and swinging
+
+### Story 27.35: Change the level while batting
+
+The owner asked for a quick way to change the level while batting, and then for a design round first.
+
+- **What it does:** A small control on the picture lowers or raises the level without leaving practice.
+- **Done when:** The owner has picked a design from pictures. It works at 320 px, with doubled text, sideways and by keyboard, it never covers the result, and the new level counts from the next pitch.
+- **When:** In its own pull request after [#876](https://github.com/gumlark/blipit-legends/pull/876), which had a first version that was taken out for this.
+- **Depends on:** 27.23. **Owner:** Polish batting practice

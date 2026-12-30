@@ -1,5 +1,5 @@
 import type { Vec3 } from "@blipit/scene3d/field/geometry";
-import { bagInset, BALL_RADIUS, distance, SECOND, THIRD } from "@blipit/scene3d/field/geometry";
+import { BALL_RADIUS, distance, SECOND, THIRD } from "@blipit/scene3d/field/geometry";
 import { getMotionInfo, jointsOf } from "@blipit/scene3d/motion";
 import { ballPoint, solePoint } from "@blipit/scene3d/motion/reach";
 import { contactOf } from "@blipit/scene3d/timeline/contact";
@@ -539,6 +539,16 @@ it("a loose relay skips away from second without a tag or possession until recov
       (s) => s.kind === "held" && s.by === receiver.role && Math.abs(s.t0 - recovery) < 1e-6,
     ),
   ).toBe(true);
+  // The glove gets half shut before the ball is out, and falls open again.
+  const hand = receiver.throws === "R" ? "gripL" : "gripR";
+  const shut = (t: number) => {
+    const empty = sampleActor({ ...receiver, ballInGlove: [] }, t).pose[hand];
+    return (sampleActor(receiver, t).pose[hand] - empty) / (1 - empty);
+  };
+  expect(shut(heldAt)).toBeCloseTo(0);
+  expect(shut(heldAt + 0.02)).toBeGreaterThan(0.2);
+  expect(shut(heldAt + 0.05)).toBeLessThan(0.7);
+  expect(shut(heldAt + 0.2)).toBeCloseTo(0);
   // Scrub in both directions. The sampled player track has no such rebound.
   for (const tickAfter of [18, 24, 32, 24, 18]) {
     const ball = sampleBall(script, heldAt + tickAfter / TICKS)!;
@@ -743,7 +753,7 @@ it.each([
     const actor = script.actors.find((a) => a.playerId === call.by)!;
     const runner = script.actors.find((a) => a.playerId === call.runner)!;
     const [x, y, z] = call.tagPoint;
-    const target: Vec3 = [x + bagInset(call.bag), y, z];
+    const target: Vec3 = [x, y, z];
     const tag = actor.segments.find((s) => s.motion === "field_tag")!;
     expect(moment(tag, "catch")).toBeCloseTo(caught, 6);
     const gap = (a: Vec3, b: Vec3) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);

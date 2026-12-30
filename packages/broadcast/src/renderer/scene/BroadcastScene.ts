@@ -1,6 +1,7 @@
 import { LEFT_LYING, type LooseBall } from "@blipit/scene3d/field/ballBasket";
 import type { Vec3 } from "@blipit/scene3d/field/geometry";
 import type { NetHit } from "@blipit/scene3d/field/practiceNets";
+import { bringPhysics } from "@blipit/scene3d/physics/loadRapier";
 import {
   createPracticeGear,
   type PracticeGear,
@@ -14,7 +15,7 @@ import { EyesView } from "@blipit/scene3d/renderer/eyes/EyesView";
 import { loadFilm } from "@blipit/scene3d/renderer/finish/filmCurve";
 import { type Focus, focusFor } from "@blipit/scene3d/renderer/finish/focus";
 import { PictureFinish } from "@blipit/scene3d/renderer/finish/PictureFinish";
-import { BallView } from "@blipit/scene3d/renderer/scene/BallView";
+import { type BallMoment, BallView } from "@blipit/scene3d/renderer/scene/BallView";
 import { comingDown, outOfSight, spareBallSeen } from "@blipit/scene3d/renderer/scene/comingDown";
 import { CrewGear } from "@blipit/scene3d/renderer/scene/CrewGear";
 import { type DustAir, DustView } from "@blipit/scene3d/renderer/scene/dustView";
@@ -41,9 +42,15 @@ import type {
 } from "@blipit/scene3d/renderer/types";
 import { zoneShow } from "@blipit/scene3d/renderer/zone/zoneShow";
 import { ZoneView } from "@blipit/scene3d/renderer/zone/ZoneView";
-import { sampleBallTurn } from "@blipit/scene3d/timeline/ballTurn";
+import { sampleBallHold } from "@blipit/scene3d/timeline/ballHold";
+import { sampleBallTurn, turnFromNet } from "@blipit/scene3d/timeline/ballTurn";
 import { handInRapier } from "@blipit/scene3d/timeline/headgear";
-import { gameBallShows, sampleBall, sampleRoot } from "@blipit/scene3d/timeline/sampling";
+import {
+  gameBallShows,
+  sampleBall,
+  sampleLeftBall,
+  sampleRoot,
+} from "@blipit/scene3d/timeline/sampling";
 import type { BallSegment, CrowdReaction, Shot } from "@blipit/scene3d/timeline/types";
 import { loadGameRapier } from "@feat/gameplay/engineAdapter/physics";
 import { drawFieldLogo } from "@feat/teamLogos/drawFieldLogo";
@@ -170,6 +177,8 @@ export class BroadcastScene {
   private readonly rig = new CameraRig(this.camera);
   private readonly ball: BallView;
   private readonly spares: BallView[];
+  /** A foul that lies where the net let it fall, while the next ball is in play. */
+  private readonly left: BallView;
   private readonly bat: LooseBat;
   private readonly looseGear: LooseGear;
   private readonly crewGear: CrewGear;
@@ -238,6 +247,7 @@ export class BroadcastScene {
     renderer.info.autoReset = false;
     this.ball = new BallView(scene);
     this.spares = Array.from({ length: SPARE_BALLS }, () => new BallView(scene));
+    this.left = new BallView(scene);
     this.bat = new LooseBat(scene, options.playerLooks);
     this.looseGear = new LooseGear(scene, library, options.looks);
     this.crewGear = new CrewGear(scene);
@@ -353,6 +363,8 @@ export class BroadcastScene {
       ]);
       goOn();
       park.stockDugouts?.(library);
+      library.setWind?.(options.weather ?? null);
+      void bringPhysics(library, park);
       onProgress?.(LOADED.files, false);
       const opened = new BroadcastScene(renderer, park, library, options, scene);
       created = opened;
@@ -511,6 +523,7 @@ export class BroadcastScene {
   setWeather(weather: ParkWeather | null): void {
     this.invalidate();
     this.park.setWeather(weather);
+    this.library.setWind?.(weather);
   }
 
   /** See `Ballpark.hearScreen`. */
@@ -565,8 +578,7 @@ export class BroadcastScene {
     if (this.gear) {
       this.scene.add(this.gear.group);
       while (this.spares.length < LEFT_LYING) this.spares.push(new BallView(this.scene));
-      // Those that were hit before are as large as they were, or they would seem to vanish.
-      for (const view of [this.ball, ...this.spares]) view.standOut();
+      this.ball.standOut();
       this.ball.overMarks();
     }
     this.invalidate();
@@ -629,6 +641,9 @@ export class BroadcastScene {
       this.park.turnSign(half);
       this.park.setPlayed(half + Math.min(outs, 2) / 3);
       this.park.tendGround(groundCareAt(frame.script, frame.time));
+      // The net says where a ball in it is, so it comes before whatever draws or follows that ball.
+      const { inNet = null } = frame.script;
+      this.park.pushNet(inNet, inNet ? frame.time - inNet.t : 0);
       // A lens easing back to its subject can still be moving when pause is pressed.
       const before =
         dt === 0 && !this.interactive && !this.free ? this.camera.matrixWorld.clone() : null;
@@ -651,9 +666,9 @@ export class BroadcastScene {
           viewer: this.camera,
           clock: this.clock,
           dt,
-          pose: (camera) => this.pose(frame, camera, FEED_IS_SMALLER),
+          pose: (camera, dots) => this.pose(frame, camera, dots, FEED_IS_SMALLER),
         });
-      this.pose(frame, this.camera);
+      this.pose(frame, this.camera, this.dots);
       const { script, time, rate = 1 } = frame;
       for (const team of [0, 1] as const) this.park.openGate(team, gateOpen(script, team, time));
       // The scoreboard follows the ball in play, never one that is only thrown to get loose.
@@ -701,8 +716,18 @@ export class BroadcastScene {
     this.camera.updateProjectionMatrix();
   }
 
+  /** How high the picture is, in dots of the page, or in the dots it is drawn with if they are larger. */
+  private get dots(): number | undefined {
+    return this.size ? this.size[1] * Math.min(1, this.governor.ratio) : undefined;
+  }
+
   /** Puts the players and the ball where they belong. Only those `camera` can see are shown. */
-  private pose({ script, time, rate }: SceneFrame, camera: PerspectiveCamera, smaller = 1): void {
+  private pose(
+    { script, time, rate }: SceneFrame,
+    camera: PerspectiveCamera,
+    dots?: number,
+    smaller = 1,
+  ): void {
     const own = camera === this.camera ? this.eyes.own : null;
     this.actors.update(script, time, camera, { own, smaller });
     this.bat.update(script, time);
@@ -710,14 +735,24 @@ export class BroadcastScene {
     this.crewGear.update(script.actors, time);
     this.dust.update(script, time, airOf(script), camera);
     const shows = gameBallShows(script, time) && !outOfSight(script, time);
-    const show = (view: BallView, at: Vec3 | null, ball: BallSegment[]): void => {
-      const turned = () => sampleBallTurn(script, ball, time);
-      view.update(at, { ball, time, turned, rate }, camera);
+    const show = (
+      view: BallView,
+      at: Vec3 | null,
+      ball: BallSegment[],
+      turned: BallMoment["turned"] = () => sampleBallTurn(script, ball, time),
+    ): void => {
+      const hold = () => sampleBallHold(script, ball, time);
+      view.update(at, { ball, time, turned, hold, rate, dots }, camera);
     };
     show(this.ball, shows ? sampleBall(script, time) : null, script.ball);
     this.spares.forEach((view, n) =>
       show(view, spareBallSeen(script, n, time), script.spareBalls[n] ?? []),
     );
+    const left = sampleLeftBall(script, time);
+    const until = script.inNet?.until ?? 0;
+    // Its flight ended when the next ball came into play.
+    const flown = left ? script.ball.filter(({ t0 }) => t0 < until) : [];
+    show(this.left, left, flown, () => turnFromNet(script, time)!);
   }
 
   private draw(focus: Focus, dt: number): void {
@@ -752,6 +787,7 @@ export class BroadcastScene {
     this.actors.dispose();
     this.ball.dispose();
     this.spares.forEach((view) => view.dispose());
+    this.left.dispose();
     this.bat.dispose();
     this.looseGear.dispose();
     this.crewGear.dispose();

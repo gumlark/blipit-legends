@@ -53,7 +53,7 @@ test.describe("Manager Mode", () => {
     await showEveryPitch(page);
     await expect(page.getByText("Shift the infield?")).toHaveCount(0);
     await expect(page.getByTestId("play-by-play-log")).toContainText(
-      /ball 1|strike 1|out|single|double|triple|home run|foul/i,
+      /ball 1|strike 1|out|single|base hit|double|triple|home run|foul/i,
       { timeout: 30000 },
     );
     await expect(page.getByTestId("play-by-play-log")).not.toContainText("Defensive shift on");

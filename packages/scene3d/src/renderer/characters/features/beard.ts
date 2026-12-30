@@ -22,7 +22,14 @@ import {
 import { type Chains, type Hold, holdAt } from "./hairSwing";
 import { takesAfterHead } from "./sideburn";
 
-const CHIN_BLOWS = { air: 1.2, rub: 30, bend: 300, shape: [2000, 1200] } as const;
+const CHIN_BLOWS = {
+  air: 1.2,
+  rub: 30,
+  bend: 300,
+  shape: [2000, 1200],
+  sags: 0.25,
+  lifts: 0.5,
+} as const;
 
 export interface Grown {
   hair: Hairdresser;

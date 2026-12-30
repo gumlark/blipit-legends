@@ -29,9 +29,9 @@ const DEGREES = 180 / Math.PI;
 const BENDS = 1.695;
 const lowestOf = (length: number): number => 1.665 - 0.15 * length;
 
-const LOOSE = { air: 1.3, rub: 10, bend: 110, shape: [240, 40] } as const;
-const HEAVY = { air: 0.7, rub: 11, bend: 240, shape: [260, 50] } as const;
-const TIED = { air: 1.6, rub: 8, bend: 130, shape: [150, 10] } as const;
+const LOOSE = { air: 1.3, rub: 10, bend: 110, shape: [240, 40], sags: 1.1, lifts: 1.5 } as const;
+const HEAVY = { air: 0.7, rub: 11, bend: 240, shape: [260, 50], sags: 0.8, lifts: 1.5 } as const;
+const TIED = { air: 1.6, rub: 8, bend: 130, shape: [150, 10], sags: 1, lifts: 1.5 } as const;
 
 /** How far around, in degrees from the back, loose hair hangs: up to the ears. */
 const SIDE = 84;

@@ -129,12 +129,13 @@ const backToRubber = (
     const quickest = start + slideSeconds(metres);
     const until = draft.fromStands ? start + walk : deadline;
     if (Math.abs(turnBy(0, member.yaw - origin.yaw, 1)) < 0.4 && until >= quickest) {
-      const pitcher = draft.add({ ...member, at: origin.at, yaw: origin.yaw, idle: "field_ready" });
+      const pitcher = draft.add({ ...member, at: origin.at, yaw: origin.yaw, idle: "stand" });
       pitcher.shuffle({
         t0: start,
         t1: Math.min(start + walk, until),
         to: member.at,
         yaw: member.yaw,
+        upright: true,
       });
       // The shuffle rounds its exit angle. Square up on the rubber and let
       // the closing step settle before the sign or set changes the stance.

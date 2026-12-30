@@ -289,7 +289,7 @@ export const castFor = (state: State): CastMember[] => {
       side: throws,
       throws,
       equipment: {
-        glove: position === "C" ? "mitt" : "field",
+        glove: position === "C" ? "mitt" : position === "1B" ? "first" : "field",
         head: position === "C" ? "mask" : "cap",
       },
     };

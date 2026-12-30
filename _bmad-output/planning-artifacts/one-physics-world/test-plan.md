@@ -2,7 +2,7 @@
 title: "One physics world: test plan"
 created: 2026-12-29
 updated: 2026-12-29
-status: planned, nothing swapped yet
+status: in progress on the branch `next`
 ---
 
 # Test plan: one physics world
@@ -42,6 +42,15 @@ Every step also gets the usual unit and browser tests, a code review, and a game
 ## Step 8: nets, flags, cloth
 
 - The event hash is the same with soft bodies on and off.
+
+## One stadium world
+
+- Hash of ball, bodies and events over whole games: with and without hair, flags and nets, the same bytes.
+- Force a crash in a soft part in the middle of a play. The world is set up again without the soft parts, and the bytes match a game that never had them.
+- The same game four ways, the same bytes: played through, saved and reopened in the middle of an inning, skipped from the fifth, and on a second kind of processor.
+- A divot from the first inning turns the same grounder in the ninth, also after a save.
+- Time and memory of a skipped game and a watched one, kept world against one set up again at each play. The cost of a list with a few hundred changes in the ground.
+- A pitch that only brushes the jersey, and a tag on a loose shirt, get the same call watched and skipped.
 
 ## Baseball numbers
 

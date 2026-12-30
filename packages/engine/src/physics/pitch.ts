@@ -11,13 +11,13 @@ import type {
 import { clamp, keep } from "../math";
 import type { Dice } from "../random";
 import { measured } from "./impact";
-import { pitchAtPlate, type Pitcher3D } from "./pitchFlight3d";
+import { forcedDelivery, pitchAtPlate, type Pitcher3D } from "./pitchFlight3d";
 import { earlyPitch } from "./pitchRead";
 import { gripSpeed } from "./pitchStyle";
 import { outsideBy } from "./umpire";
 
 /** Metres a second out of an average hand: 94.6, 93.5, 89.5, 85.5, 80.3, 86 and 86.8 mph. */
-const TYPICAL_SPEED: Record<PitchKind, number> = {
+export const TYPICAL_SPEED: Record<PitchKind, number> = {
   ...{ fastball: 42.3, sinker: 41.8, cutter: 40, slider: 38.2 },
   ...{ curveball: 35.9, changeup: 38.4, splitter: 38.8 },
 };
@@ -61,6 +61,18 @@ export interface PitchBy {
   observer?: Pitcher3D;
 }
 
+/** How much more of a misread is left along the bat than up and down. */
+const ALONG = 1.3;
+/** How much a hitter's correction depends on how wrong he was, from 0 for not at all to 1. */
+const FOOLED = 0.7;
+
+/**
+ * A hitter puts a small misread right and stays fooled by a big one. Takes the misread across and
+ * up, each as a multiple of the usual one. The answer goes with `tracking` and averages nearly 1.
+ */
+export const stillWrong = (across: number, up: number): number =>
+  1 - FOOLED + FOOLED * Math.min((across * across + up * up) / 2, 2.5);
+
 export const throwPitch = (
   plan: PitchPlan,
   { pitcherId, pitcher, batter, sameSide, fresh, tracking, observer }: PitchBy,
@@ -77,6 +89,9 @@ export const throwPitch = (
     x: keep(plan.target.x + dice.normal("missX") * SCATTER.x * wide, 4),
     y: keep(plan.target.y + dice.normal("missY") * SCATTER.y * wide, 4),
   };
+  // As much faster or slower than the throw was worked out as his arm is than an average one.
+  const pace = speed / TYPICAL_SPEED[plan.kind];
+  const forced = plan.forced && observer && forcedDelivery(plan.forced, { spot, pace }, observer);
   const { drop, blur } = LOOK[plan.kind];
   const break_ = (1 + pitcher.movement * 0.007) * (0.88 + 0.12 * fresh);
   const side = 1 + (sameSide ? 1 : -1) * SIDE[plan.kind];
@@ -90,8 +105,17 @@ export const throwPitch = (
     spot,
     seen: { x: 0, y: 0 },
   };
-  let first = spot;
-  let later = spot;
+  if (forced)
+    Object.assign(flight, {
+      forced: plan.forced,
+      speed: keep(forced.speed, 3),
+      arrives: keep(17 / forced.speed, 4),
+      spot: { x: keep(forced.spot.x, 4), y: keep(forced.spot.y, 4) },
+      release: forced.release,
+      spin: forced.spin,
+    });
+  let first = flight.spot;
+  let later = flight.spot;
   if (observer) {
     const pitch = pitchAtPlate(flight, observer, dice);
     flight.arrives = keep(pitch.arrives, 4);
@@ -108,11 +132,13 @@ export const throwPitch = (
     flight.readTime = keep(read.arrives, 4);
   }
   flight.seen = { x: keep(first.x + missedX, 4), y: keep(first.y + drop * break_ + missedY, 4) };
-  if (tracking !== undefined)
+  if (tracking !== undefined) {
+    const left = tracking * stillWrong(missedX / fooled, missedY / fooled);
     flight.tracked = {
-      x: keep(later.x + missedX * tracking, 4),
-      y: keep(later.y + (drop * break_ + missedY) * tracking, 4),
+      x: keep(later.x + missedX * left * ALONG, 4),
+      y: keep(later.y + (drop * break_ + missedY) * left, 4),
     };
+  }
   return flight;
 };
 
