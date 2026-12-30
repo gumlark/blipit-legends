@@ -16,6 +16,8 @@ export interface Puff {
   /** 0, hardly to be seen, to 1, a hard slide. */
   force: number;
   chalk: boolean;
+  /** Thrown up by a shoe: a small, thick burst. */
+  shoe?: boolean;
 }
 
 /** What a cleat, a hop or a rolling ball leaves pressed into the dirt. */
@@ -250,6 +252,7 @@ const kicked = (track: ActorTrack, span: Span): Puff[] =>
         // Never as much as a slide raises.
         force: Math.min(0.3, 0.1 + 0.2 * share + 0.08 * fast),
         chalk: false,
+        shoe: true,
       };
     });
   });

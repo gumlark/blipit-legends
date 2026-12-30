@@ -47,7 +47,7 @@ export interface Cloud {
 
 /** What one of a puff's clouds looks like `age` seconds after it was raised, or null once gone. */
 export const cloudOf = (
-  { t, at, along, force, chalk }: Puff,
+  { t, at, along, force, chalk, shoe }: Puff,
   n: number,
   age: number,
   { wind, wetness }: DustAir,
@@ -70,7 +70,8 @@ export const cloudOf = (
       at[2] + along[1] * thrown + Math.sin(way) * spread + wind[1] * NEAR_GROUND * age,
     ],
     radius: (0.08 + 0.23 * force) * (0.5 + 0.9 * Math.sqrt(k)),
-    alpha: (0.13 + 0.26 * force) * loose * Math.min(1, age / 0.05) * (1 - k) ** 1.4,
+    alpha:
+      (0.13 + 0.26 * force) * (shoe ? 1.8 : 1) * loose * Math.min(1, age / 0.05) * (1 - k) ** 1.4,
   };
 };
 
