@@ -13,6 +13,7 @@ status: in progress on the branch `next`
 - [Test plan](test-plan.md): the checks and limits of each step
 - [Decision log](decision-log.md): what the owner decided, and the arguments for and against
 - [Measurements](measurements.md): what was measured, how, and what wasn't
+- [The real throw](the-throw.md): pitches and throws by forces, the shared hand, and the trial
 
 The first versions of the stories (13.51, 18.36, 18.37, 18.38 and 26.1) are in the backlog on [PR 611](https://github.com/gumlark/blipit-legends/pull/611). This plan would change them; the stories themselves are updated there, not here. Earlier work: [Rapier contact study](../../../docs/rapier-contact-study.md) and [worker proposal](../../../docs/wasm-threading.md).
 
