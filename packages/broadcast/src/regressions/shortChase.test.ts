@@ -61,12 +61,14 @@ const inAir = (track: ActorTrack, from: number, until: number): number => {
   return longest;
 };
 
+let [first, loose] = [0, 0];
+
 /** Seen by Naftali: after a drop the first baseman glided to the ball in one leap. */
-it("whoever goes a few steps after a ball on the ground takes them on his feet", async () => {
-  const engine = await loadGameEngine();
-  const movement = currentMovement();
-  let [first, loose] = [0, 0];
-  for (const seed of [8, 2, 19]) {
+it.each([8, 2, 19])(
+  "whoever goes a few steps after a ball on the ground takes them on his feet, game %i",
+  async (seed) => {
+    const engine = await loadGameEngine();
+    const movement = currentMovement();
     const game = startEngineGame(seed, {}, engine);
     const events = new Map<number, PlayEvent>();
     game.playOut(() =>
@@ -103,7 +105,11 @@ it("whoever goes a few steps after a ball on the ground takes them on his feet",
         expect(inAir(track, before.t0, after.t1), name).toBeLessThan(FLIES);
       }
     }
-  }
+  },
+  60_000,
+);
+
+it("sees enough of them", () => {
   expect(first).toBeGreaterThan(1);
   expect(loose).toBeGreaterThan(1);
-}, 60_000);
+});

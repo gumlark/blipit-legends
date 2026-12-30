@@ -15,7 +15,9 @@ export const slideSeconds = (metres: number): number => 0.36 + metres * 0.36;
 type Row = readonly number[];
 
 /** Metres that each step backward takes somebody who walks. */
-const BACK_STEP = 0.55;
+const BACK_STEP = 0.42;
+/** Share of the way back in which the body gets going, and in which it stops. */
+const SETS_OFF = 0.2;
 
 /**
  * Backward out of standing and into it again, as a pitcher goes back up to the rubber with his eyes
@@ -58,18 +60,25 @@ const stepsBack = ({ x, z, yaw, seconds }: NonNullable<ClipContext["slide"]>): A
     );
     foot.at = to;
   }
+  /** Share of the way that the body has come: gets going, walks on evenly, stops. */
+  const goneBy = (s: number): number => {
+    if (s > 0.5) return 1 - goneBy(1 - s);
+    const eased = Math.min(1, s / SETS_OFF);
+    const set = SETS_OFF * (eased ** 3 - eased ** 4 / 2);
+    return (set + Math.max(0, s - SETS_OFF)) / (1 - SETS_OFF);
+  };
   const pelvis: number[][] = [];
   const hips: number[][] = [];
   const chest: number[][] = [];
   for (let n = 0; n <= steps * 6; n += 1) {
     const s = n / (steps * 6);
     const t = s * seconds;
-    const share = s - (0.45 * Math.sin(2 * Math.PI * s)) / (2 * Math.PI);
+    const share = goneBy(s);
     const ends = Math.min(1, Math.min(s, 1 - s) * 5);
     const [px, , pz] = there(STAND.pelvis, share);
     // Lowest while the feet are apart, and over the one that stands: the left one first.
     const sway = Math.sin(Math.PI * s * steps);
-    const low = 0.035 + 0.015 * Math.cos(2 * Math.PI * s * steps);
+    const low = 0.06 + 0.015 * Math.cos(2 * Math.PI * s * steps);
     pelvis.push([t, px + 0.03 * sway * ends, STAND.pelvis[1] - low * ends, pz]);
     hips.push([t, STAND.hips[0] + (yaw * share) / DEG, STAND.hips[1] + 3 * ends, STAND.hips[2]]);
     chest.push([t, STAND.chest[0], STAND.chest[1] + 3 * ends, STAND.chest[2]]);
