@@ -100,17 +100,7 @@ export const Tool = styled.button`
   }
 `;
 
-/** Told to screen readers. It stands beside its button, inside one many of them stay silent. */
-export const Told = styled.div.attrs({ role: "status" })`
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-`;
-
-export const Tally = styled.div`
+export const Tally = styled.p`
   margin: 0;
   padding: ${({ theme }) => theme.spacing.s6} ${({ theme }) => theme.spacing.md};
   background: ${({ theme }) => theme.colors.overlayDark};
@@ -118,10 +108,30 @@ export const Tally = styled.div`
   font: 700 ${({ theme }) => theme.fontSizes.bodyLg} ${({ theme }) => theme.fonts.heading};
   text-align: center;
 
-  > span {
+  span {
     display: block;
     color: ${({ theme }) => theme.colors.textMuted};
     font: 500 ${({ theme }) => theme.fontSizes.sm} ${({ theme }) => theme.fonts.sans};
+  }
+`;
+
+/** The level itself opens the choice of another. */
+export const LevelTool = styled.button`
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: ${({ theme }) => theme.spacing.s6};
+  min-height: 32px;
+  padding: 0 ${({ theme }) => theme.spacing.xs};
+  background: none;
+  color: inherit;
+  border: 0;
+  font: inherit;
+  cursor: pointer;
+
+  &:focus-visible {
+    outline: 3px solid ${({ theme }) => theme.colors.accentBright};
+    outline-offset: 2px;
   }
 `;
 
