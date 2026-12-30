@@ -121,6 +121,11 @@ export type MotionName =
   | "crew_cart"
   | "crew_carry"
   | "crew_chalk"
+  // A coach with a bucket of baseballs
+  | "bucket_walk"
+  | "bucket_jog"
+  | "bucket_hold"
+  | "bucket_pour"
   // The grounds crew, watering, and laying down and lifting a stencil
   | "crew_hose"
   | "crew_lay"
