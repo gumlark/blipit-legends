@@ -26,6 +26,7 @@ status: planned, nothing swapped yet
 - **The form makes the pitch,** and forms may differ much more, all realistic. Story 18.59.
 - **Gloves are broken in:** pliable leather that closes around the ball, with every player's hand inside. Story 18.61.
 - **Fielders throw for real too:** with the pitcher's body, hand and release, and every kind of catch is decided by the glove. Stories 18.62 and 18.46.
+- **Caps, helmets and masks are bodies too, once they leave a head:** caps soft, helmets and masks hard. Stories 18.63 and 21.27.
 - **The net becomes a soft body in Rapier,** after the simple shape. Story 18.60. The steel foul poles belong to 18.45.
 
 ## The discussion: for and against

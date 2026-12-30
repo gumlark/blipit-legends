@@ -12,7 +12,7 @@
 #   Its own pull request may then show as closed, so check the files on master.
 # Draft or ready changes often; GitHub has the latest state of each pull request.
 generated: "2026-05-11T18:47:41.946Z"
-last_updated: "2026-12-30T02:50:00.000Z"
+last_updated: "2026-12-30T03:20:00.000Z"
 project: blipit-legends
 project_key: BL
 tracking_system: github
@@ -1167,6 +1167,11 @@ development_status:
     priority: P2
     description: "Story 18.62: The owner's wish of 2026-12-29. After the pitch in 18.57, with the same body, hand and release"
 
+  18-63-caps-helmets-and-masks-that-come-off:
+    status: backlog
+    priority: P2
+    description: "Story 18.63: The owner's wish of 2026-12-29: caps, batting helmets and the catcher's mask, off and back on. Being planned"
+
   epic-18-retrospective:
     status: optional
     description: "Epic 18 retrospective"
@@ -1507,6 +1512,11 @@ development_status:
     status: backlog
     priority: P3
     description: "Story 21.25: Approved by the owner on 2026-12-29. After 21.24, with Improve sound and announcers"
+
+  21-27-choose-the-catchers-mask:
+    status: backlog
+    priority: P2
+    description: "Story 21.27: The owner's wish of 2026-12-29: the one-piece helmet beside today's mask"
 
   epic-21-retrospective:
     status: optional

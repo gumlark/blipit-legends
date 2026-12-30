@@ -1628,7 +1628,7 @@ A question, not a promise. The owner asked for it on 2026-12-29: bodies made of 
 The owner's wish of 2026-12-29: balls can hit heads, helmets, masks and faces too. There is no blood and no serious injury.
 
 - **What can happen:** A foul tip off the catcher's or the umpire's mask, a pitch or a throw off a helmet, a hit that strikes a player in the face or on the head. A helmet, a mask and a face each have their own shape and bounce.
-- **How it looks:** The player flinches, shakes it off or goes down on a knee, and somebody comes to look. A helmet or mask can be knocked loose. He then plays on.
+- **How it looks:** The player flinches, shakes it off or goes down on a knee, and somebody comes to look. A helmet or mask can be knocked loose (18.63). He then plays on.
 - **Who decides:** Rapier says what the ball touched and where it goes. The engine keeps the rules: a pitch that hits the batter's helmet is a hit by pitch, a ball off a runner or an umpire has its own ruling, and Gil (umpire) has checked each.
 - **Done when:** It happens as often as in real games, from a source that is named, or within a stated range where no count exists. In 3D the cause can be seen, and the ball never goes through a helmet, a mask or a face. The announcers sound concerned and never make fun of it. Classic says it too. No player is out of the game because of it.
 - **State:** Fouls off the catcher's and the umpire's masks are in [#729](https://github.com/gumlark/blipit-legends/pull/729), reviewed. The reaction, and the pitcher's body, are in [#720](https://github.com/gumlark/blipit-legends/pull/720).
@@ -1764,6 +1764,21 @@ The owner on 2026-12-29: real throwing from the players, and real catching too. 
 - **The owner sees it first:** Clips of a throw across the infield, one from the outfield and a double play, close up and slowed down.
 - **In steps:** The infielder's throw to first as a trial, then the catcher and the outfield, then the short ones. The body, the hand and the release are those of 18.57 and 18.58, and nothing is built twice.
 - **Depends on:** 18.57, 18.46. **Owner:** Make 3D players move naturally, with Switch to the new engine and Plan live pitching and swinging
+
+### Story 18.63: Caps, helmets and masks that come off
+
+The owner on 2026-12-29: a cap can fall off a head, and it is a soft body. Somebody has to put it back on. The pitcher and other players take theirs off now and then. The same goes for helmets, and for the catcher's mask on a pop fly. Today nothing ever leaves a head: the catcher chases a pop fly with his mask on.
+
+- **By itself:** A cap flies off in a hard sprint, a dive, a slide or a leap at the wall, and strong wind can take it. A batting helmet comes off on a hard run, a slide or a swing that spins the batter around, and a ball can knock off a helmet or a mask (18.49). It happens because of what the head and the air do, and about as often as in real games, from a named source or within a stated range.
+- **By hand:** The catcher throws his mask away from the ball on a pop fly, and gets it back before the next pitch. Pitchers and others lift the cap to wipe the brow or fix their hair, between pitches only. Batters take the helmet off after an out, on the way in and when they celebrate.
+- **What it does out there:** A cap is soft: it flutters, folds and lies flat. A helmet and a mask are hard: they bounce, roll and come to rest. All of them are bodies in the shared world, so wind moves a cap and nothing sinks into the ground or goes through a player.
+- **Back on:** The player, a teammate, a coach or the bat boy picks it up and puts it on properly before the next pitch, with a hand that really holds it. Nobody bats or runs in the next play without a helmet, and nothing stays on the field after the inning.
+- **The rules:** A ball that touches a cap or a mask on the ground by accident stays in play. Nobody ever throws his gear at a ball. A runner who loses his helmet runs on. Gil (umpire) checks each of them.
+- **Done when:** All of this can be seen in 3D, for left-handers, right-handers and every hairstyle. The hair under a cap that comes off looks right, moves, and fits back under it. The same game comes out watched and skipped, and leaving out what is only for the eye changes nothing in the game. It holds its frame rate on a phone.
+- **The owner sees it first:** A cap lost on a dive, a helmet lost on a slide, and the catcher's mask on a pop fly, each until it is back on.
+- **In steps:** The catcher's mask on a pop fly, then the hard helmet, then the soft cap. The small habits come last.
+- **State:** Being planned, after the catcher's blocks with chest protector and shin guards. No code yet.
+- **Depends on:** 18.49. **Uses:** the hair of 13.51 and the hand of 18.58, if that is there by then. **Owner:** Switch to the new engine, with Make 3D players move naturally
 
 ## Epic 19: Teams, saves, leagues and stats
 
@@ -2311,6 +2326,16 @@ One of the ideas for a player's look that the owner said yes to on 2026-12-29.
 
 - **Done when:** You can choose the song that plays when a player of your team walks up at home, and listen to it first. Only songs that the game has, each with its source and license. Without a choice, the song follows the batting order as today. Saved in the same optional part of the look as 21.19, and nobody who exists changes.
 - **Order:** After 21.24, agreed with Improve sound and announcers. **Owner:** Let players customize faces and beards.
+
+### Story 21.27: Choose the catcher's mask
+
+The owner on 2026-12-29: consider the other kind of catcher's mask as an option too.
+
+- **Two kinds:** The traditional one of today, bars and pads over a skull cap, and the one-piece helmet that looks like a hockey goalie's.
+- **Done when:** You can choose the kind for each catcher in the team editor, and see it in 3D there and in the game, in the team's colors, on every picture quality. Saved in the same optional part of the look as 21.19. Without a choice a catcher keeps what he has. Teams that the game makes get both kinds. The shape that a ball meets is the one that is drawn, so it leaves each of them in its own way. The head and beard fit inside.
+- **Taken off (18.63):** The traditional mask is flipped off and the skull cap stays on. The one-piece helmet comes off whole.
+- **Umpires:** They wear both kinds too, if it is the same work.
+- **Depends on:** 18.49. **Owner:** Let players customize faces and beards, with Switch to the new engine
 
 ## Epic 22: Project tools and older open work
 
