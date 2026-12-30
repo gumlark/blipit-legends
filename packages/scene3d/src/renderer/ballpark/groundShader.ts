@@ -2,12 +2,15 @@ import { BASES, RUBBER_DISTANCE } from "../../field/geometry";
 import { groundHeight, MOUND_CENTRE_Z, MOUND_RADIUS } from "../../field/ground";
 import { BATTERS_BOX, LANE_ENDS, LANE_TURN, LANES } from "../../field/groundCare";
 import { FIELD_LOGO } from "../../field/logos";
+import { TRAIL_PRESS } from "./trail";
 
 export { groundHeight, MOUND_CENTRE_Z, MOUND_RADIUS };
 
 const FT = 0.3048;
 const BASE_PATH = Math.hypot(BASES[0][0], BASES[0][1]);
 const f = (n: number): string => n.toFixed(4);
+/** How much paler pressed grass shows. */
+const PALER = f(0.4);
 
 /**
  * The field is painted per pixel from its real dimensions instead of from a picture, so chalk
@@ -100,6 +103,7 @@ float marksAt(float metres, float angle, vec4 fronts, float ragged) {
 }
 #endif
 
+${TRAIL_PRESS}
 vec3 groundColor(vec3 world, vec3 toEye) {
   vec2 p = world.xz;
   float px = max(length(fwidth(p)) * 0.7, 0.004);
@@ -181,6 +185,9 @@ vec3 groundColor(vec3 world, vec3 toEye) {
   dry += (1.0 - smoothstep(0.0, 0.7, dirtD + (near.g - 0.5) * 0.7)) * 0.4;
   grass = mix(grass, grass * vec3(1.75, 1.28, 0.95), clamp(dry, 0.0, 0.75));
   grass *= vec3(1.0) + lie * vec3(0.33, 0.27, 0.36);
+  // Where a ball has just rolled, the blades lie and show their paler side.
+  vec2 went;
+  grass *= 1.0 + ${PALER} * trailPress(p, went);
   #ifndef BULLPEN
   // Logos are sprayed on the blades: a little ragged at the edge, thinner between the tufts, and
   // with only a hint of the mowing left.
@@ -295,7 +302,7 @@ vec3 groundColor(vec3 world, vec3 toEye) {
  * the same rules, but for one place at a time.
  */
 export const TURF_FLOOR = /* glsl */ `
-uniform sampler2D detailMap;
+${TRAIL_PRESS}uniform sampler2D detailMap;
 uniform sampler2D wallMap;
 uniform sampler2D logoMap;
 uniform vec4 wallMapFrame;
@@ -353,6 +360,8 @@ vec3 turfColor(vec2 p, vec3 toEye) {
   dry += (1.0 - smoothstep(0.0, 0.7, turfEdge(p) + (near.g - 0.5) * 0.7)) * 0.4;
   grass = mix(grass, grass * vec3(1.75, 1.28, 0.95), clamp(dry, 0.0, 0.75));
   grass *= vec3(1.0) + lie * vec3(0.33, 0.27, 0.36);
+  vec2 went;
+  grass *= 1.0 + ${PALER} * trailPress(p, went);
   float side = p.x < 0.0 ? -1.0 : 1.0;
   vec2 at = vec2(side * (max(a, b) - ${f(FIELD_LOGO.along)}), min(a, b) + ${f(FIELD_LOGO.outside)}) / ${f(FIELD_LOGO.size)};
   if (max(abs(at.x), abs(at.y)) < 0.5) {

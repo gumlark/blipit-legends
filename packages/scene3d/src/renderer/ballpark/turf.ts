@@ -16,6 +16,7 @@ import {
 import { BALL_AROUND, BALL_LIGHT, nearBall } from "../ballShade";
 import type { QualityLevel } from "../types";
 import { TURF_FLOOR } from "./groundShader";
+import { grassTrail } from "./trail";
 import { rowsInView } from "./turfView";
 import { pick } from "./variety";
 
@@ -164,8 +165,14 @@ if (here > 0.0) {
   vec2 way = vec2(cos(turned), sin(turned));
   // Every which way, but more the way that the mower went.
   vec2 lean = (way * (0.25 + 0.75 * dice) + turfLay(p) * 0.45) * turfLook.z;
+  // What the ball went over lies down the way it went, and shows its paler side.
+  vec2 went;
+  float pressed = trailPress(p, went);
+  // They lie their whole length, side by side, so they cover more.
+  wide *= 1.0 + 0.8 * pressed;
   float t = along.x;
   vec3 stem = vec3(lean.x * t * t, t * (1.0 - 0.35 * min(1.0, dot(lean, lean)) * t), lean.y * t * t) * high;
+  stem = mix(stem, vec3(went.x * t, 0.12 + 0.1 * t, went.y * t) * high, pressed);
   transformed = vec3(p.x, 0.0, p.y) + stem + vec3(-way.y, 0.0, way.x) * along.y * wide * 0.5 * (1.0 - t * 0.3);
   if (heldBall.w > 0.0) {
     // Under a ball they are pressed flat, and round it they are pushed aside.
@@ -221,7 +228,7 @@ export const createTurf = (uniforms: Record<string, IUniform>, look: TurfLook): 
     const material = new MeshStandardMaterial({ roughness: 1, metalness: 0, side: DoubleSide, color: new Color(1, 1, 1) }); // prettier-ignore
     material.defines = { ...material.defines, OPEN_GROUND: "" };
     material.onBeforeCompile = (shader) => {
-      Object.assign(shader.uniforms, uniforms, nearBall, {
+      Object.assign(shader.uniforms, uniforms, nearBall, grassTrail, {
         turfRows: rows,
         turfCells: cells,
         turfFor: { value: new Vector2(upTo, level ? upTo / 2 : 0) },

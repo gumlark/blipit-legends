@@ -11,6 +11,7 @@ import {
 import type { GroundPoint, Vec3 } from "../../field/geometry";
 import { sampleBall } from "../../timeline/sampling";
 import type { PlayScript } from "../../timeline/types";
+import { layTrail } from "../ballpark/trail";
 import { type Puff, puffsBetween } from "./dust";
 
 /** What the day does to dust. */
@@ -169,6 +170,7 @@ export class DustView {
   }
 
   update(script: PlayScript, time: number, air: DustAir, camera?: Camera): void {
+    layTrail(script.ball, time);
     const ball = camera && sampleBall(script, time);
     const eye = camera?.position.toArray();
     let count = 0;
