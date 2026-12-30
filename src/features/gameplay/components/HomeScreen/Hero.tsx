@@ -4,6 +4,7 @@ import NameStamp from "@feat/gameplay/components/NameStamp";
 import type { HomeLeagues } from "@feat/leagues/utils/homeLeagues";
 import { SHOWN_IN_RECORDINGS } from "@feat/recording/masking";
 import Icon from "@shared/components/Icon";
+import InstallButton from "@shared/components/InstallButton";
 import { TitleScreen } from "@shared/components/TitleScreen";
 import { stackedTitle } from "@shared/utils/mediaQueries";
 
@@ -40,15 +41,18 @@ const Hero: React.FunctionComponent<Props> = ({
       name="BlipIt Baseball Legends"
       tagline="Build your roster. Call the shots. Chase the pennant."
       artwork={
-        <Artwork>
-          <source media={stackedTitle} srcSet={`/images/home/${picture}-phone.webp`} />
-          <img
-            src={`/images/home/${picture}.webp`}
-            alt=""
-            fetchPriority="high"
-            data-testid="home-art"
-          />
-        </Artwork>
+        <>
+          <Artwork>
+            <source media={stackedTitle} srcSet={`/images/home/${picture}-phone.webp`} />
+            <img
+              src={`/images/home/${picture}.webp`}
+              alt=""
+              fetchPriority="high"
+              data-testid="home-art"
+            />
+          </Artwork>
+          <InstallButton />
+        </>
       }
     >
       <Play role="group" aria-label="Play">

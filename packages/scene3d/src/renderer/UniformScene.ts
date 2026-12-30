@@ -196,7 +196,7 @@ export class UniformScene {
     }
   }
 
-  /** Resolves once they are in the picture. Until then, whoever was there stays. */
+  /** Resolves once they are in the picture. Until then, whoever was there stays, unless they were cleared. */
   async dress(
     { colors, abbreviation, logo, site }: UniformTeam,
     players: readonly UniformPlayer[] = SAMPLE_PLAYERS,
@@ -308,6 +308,14 @@ export class UniformScene {
     character.dispose();
     this.library.rest?.();
     return print.canvas.toDataURL("image/webp", 0.85);
+  }
+
+  /** Leaves the field empty until somebody else is dressed, which can take a while. */
+  clear(): void {
+    // Whoever is still on the way isn't wanted any more.
+    this.asked++;
+    for (const { object } of this.cast) object.visible = false;
+    this.draw();
   }
 
   /** Turns everybody on the spot, in radians. */

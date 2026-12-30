@@ -61,6 +61,8 @@ export interface EditorBatterPlayer {
   fielding?: number;
   /** The fielding they came with, which the stat cap allows. Absent when it is the estimate. */
   givenFielding?: number;
+  /** Where they played before they took over a starter's position. Theirs again on the bench. */
+  ownPosition?: string;
 }
 
 /** A pitcher row as edited in the form. */
@@ -245,6 +247,17 @@ const withPositions = (lineup: EditorBatterPlayer[]): EditorBatterPlayer[] => {
   );
 };
 
+const takeOver = (player: EditorBatterPlayer, position: string): EditorBatterPlayer => {
+  const ownPosition = player.ownPosition ?? player.position;
+  const { ownPosition: _, ...rest } = player;
+  return { ...rest, position, ...(ownPosition && ownPosition !== position && { ownPosition }) };
+};
+
+const toOwnPosition = (player: EditorBatterPlayer): EditorBatterPlayer => {
+  const { ownPosition, ...rest } = player;
+  return ownPosition ? { ...rest, position: ownPosition } : player;
+};
+
 type Roster = Pick<EditorState, "lineup" | "bench" | "pitchers">;
 
 /** Who a team still needs before it is as complete as a generated one, with 26 players. */
@@ -350,6 +363,8 @@ function reduceEditor(state: EditorState, action: EditorAction): EditorState {
       const list = [...(state[action.section] as EditorPlayer[])];
       const current = list[action.index];
       const updated = { ...current, ...action.player } as EditorPlayer;
+      // A position picked by hand is theirs from now on.
+      if (updated.role === "batter" && "position" in action.player) delete updated.ownPosition;
       // The role decides who can start or relieve, so it follows a newly chosen position.
       if (
         updated.role === "pitcher" &&
@@ -406,8 +421,8 @@ function reduceEditor(state: EditorState, action: EditorAction): EditorState {
       const isFull =
         action.toSection === "lineup" && toList.length >= DEFAULT_LINEUP_POSITIONS.length;
       if (isFull && starter) {
-        toList[action.toIndex] = { ...player, position: starter.position };
-        const bench = state.bench.map((p) => (p.id === player.id ? starter : p));
+        toList[action.toIndex] = takeOver(player, starter.position);
+        const bench = state.bench.map((p) => (p.id === player.id ? toOwnPosition(starter) : p));
         return { ...state, lineup: toList, bench, error: "" };
       }
       // Nor can a full lineup spare one, so a starter dropped on somebody trades places too.
@@ -417,9 +432,9 @@ function reduceEditor(state: EditorState, action: EditorAction): EditorState {
       if (wasFull && substitute) {
         const trade = <T extends EditorBatterPlayer>(p: T): T | EditorBatterPlayer =>
           p.id === player.id
-            ? { ...substitute, position: player.position }
+            ? takeOver(substitute, player.position)
             : p.id === substitute.id
-              ? player
+              ? toOwnPosition(player)
               : p;
         return {
           ...state,
@@ -429,7 +444,7 @@ function reduceEditor(state: EditorState, action: EditorAction): EditorState {
         };
       }
       const clampedIndex = Math.max(0, Math.min(action.toIndex, toList.length));
-      toList.splice(clampedIndex, 0, player);
+      toList.splice(clampedIndex, 0, action.toSection === "bench" ? toOwnPosition(player) : player);
       return { ...state, [action.fromSection]: fromList, [action.toSection]: toList };
     }
     case "MOVE_UP":

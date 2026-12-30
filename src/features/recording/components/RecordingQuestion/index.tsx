@@ -2,8 +2,12 @@ import * as React from "react";
 
 import { SHOWN_IN_RECORDINGS } from "@feat/recording/masking";
 import { answerQuestion, canAsk, currentAnswer, onAnswer } from "@feat/recording/recording";
+import Icon from "@shared/components/Icon";
 
-import { Answer, Answers, ChangeButton, Question, Words } from "./styles";
+import { Answer, Answers, ChangeButton, CloseButton, Links, Question, Words } from "./styles";
+
+/** The words are Verticopolis's, but for what BlipIt doesn't do: use cookies and note the language. */
+const POLICY = "https://gumlark.com/privacy";
 
 /** Anonymous visit counts and screen recording have separate controls. */
 const RecordingQuestion: React.FunctionComponent = () => {
@@ -35,6 +39,8 @@ const RecordingQuestion: React.FunctionComponent = () => {
     answerQuestion(chosen);
     setChanging(false);
   };
+  // Closing is never a yes. The first time it counts as "No thanks", later nothing changes.
+  const close = () => choose(answer ?? "no");
   const askAgain = () => {
     touched.current = true;
     setChanging(true);
@@ -61,25 +67,42 @@ const RecordingQuestion: React.FunctionComponent = () => {
         data-testid="recording-question"
         {...SHOWN_IN_RECORDINGS}
       >
+        <CloseButton type="button" aria-label="Close" onClick={close}>
+          <Icon name="close" />
+        </CloseButton>
         <Words>
           <h2 id="recording-question" ref={title} tabIndex={-1}>
-            May we record how you use BlipIt?
+            Can we record your visit?
           </h2>
           <p>
-            We count return visits using dates saved on this device. Screen recording is optional.
-            It helps us find problems. Names, what you type and the 3D picture stay hidden.{" "}
-            <a href="/help/saves/#privacy">What we collect</a>
+            If you say OK, we record your taps, clicks and scrolling in the game, to see what works.
+            Names and what you type stay hidden. You can change your answer here at any time. Under
+            16? Please choose No thanks.
           </p>
-          <p>Under 16? Choose Don’t count me.</p>
+          <p>
+            Either way, we count visits, clicks and errors with PostHog, and note your country,
+            browser, system and kind of device. We work out the country from your IP address, and
+            don’t keep the address with our counts.
+          </p>
+          {answer === "off" && <p>Counting is off now. Either answer turns it on again.</p>}
         </Words>
         <Answers>
-          <Answer onClick={() => choose("no")}>
-            {answer === "off" ? "Count visits only" : "No thanks"}
+          <Links>
+            <a href={POLICY} target="_blank" rel="noopener noreferrer">
+              Full privacy policy
+            </a>
+            {answer !== "off" && (
+              <button type="button" onClick={() => choose("off")}>
+                Don’t count me
+              </button>
+            )}
+          </Links>
+          <Answer type="button" onClick={() => choose("no")}>
+            No thanks
           </Answer>
-          <Answer onClick={() => choose("yes")}>
-            {answer === "off" ? "Count and record" : "Allow recording"}
+          <Answer type="button" onClick={() => choose("yes")}>
+            OK
           </Answer>
-          <Answer onClick={() => choose("off")}>Don’t count me</Answer>
         </Answers>
       </Question>
     </>
