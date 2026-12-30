@@ -19,6 +19,7 @@ status: planned, nothing swapped yet
 - **One stadium world for everything, hair, flags and nets included** (evening). Hair and flags never push the ball or players, and a skipped game without them ends the same. A trial compares this with a separate picture world. Without a clear no from the trial, one world stays. Story 18.52.
 - **Worn clothes can decide a play,** such as a pitch or a tag that touches the jersey, so they belong to what decides.
 - **What changes in the park lasts for the whole game** and is saved with it: divots, scuffed dirt, wetness, a base out of place. Whether the world itself lives all game or is made new for each play with those changes put in is still open. Story 18.53.
+- **One weather acts on the whole world:** the same wind, rain, snow, sleet and hail on ball, hair, clothes, flags, net, dust and ground. Stories 18.54 to 18.56.
 
 ## The discussion: for and against
 

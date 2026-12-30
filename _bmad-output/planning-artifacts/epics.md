@@ -1663,6 +1663,29 @@ The owner on 2026-12-29: the world should stay during a game, because divots can
 - **Next to it:** 13.53 has the look of dirt that flies.
 - **Depends on:** 18.41, 18.42, 13.24. **Owner:** Switch to the new engine, with the grounds crew's owner for the ground
 
+### Story 18.54: One weather for the whole stadium world
+
+The owner on 2026-12-29: the same wind, rain, snow, sleet, hail, tornado and so on should affect the entire physics world.
+
+- **Done when:** There is one weather for each moment of a game, and everything in the world reads it: ball, hair, clothes, flags, net, dust and ground. No part has a wind or rain of its own, and a test finds one that does. A gust that carries a fly ball also lifts the flag and the hair at that moment. Wet or snowy ground changes grip and bounce, dries or gets worse, and belongs to what lasts for the whole game (18.53). The weather follows from the game's seed, so the same game has the same weather watched, skipped and reopened. A new kind of weather needs only another definition: what it does to the air, the ground and a wet ball.
+- **Uses what is there:** Wind and temperature that change (18.30), light rain (18.32), and a sky, ground and flags that match (13.26). Snow and sleet are 18.55, hail, lightning and tornadoes 18.56.
+- **Depends on:** 18.30, 18.52, 18.53. **Owner:** Switch to the new engine, with Make the 3D sky match the weather for the picture
+
+### Story 18.55: Snow and sleet
+
+Named by the owner on 2026-12-29 as weather that should act on the whole world. None of our weather stories had them.
+
+- **Done when:** On rare cold days early or late in a season it snows or sleets, only where the park and the date make it believable. Flakes and sleet move in the game's own wind. Snow that stays on the ground slows a rolling ball and dampens its bounce, and players slip a little sooner. A cold ball carries less. As in real baseball, a light flurry is played through, and the umpires stop play when it covers the field or nobody can see the ball. The delay, the end of the game and a postponement work as with rain (18.31, 18.33, 19.45). The grounds crew clears the field. Each size has a public source or is marked as an estimate.
+- **Depends on:** 18.54, 18.31. **Owner:** Switch to the new engine, then the picture and sound threads
+
+### Story 18.56: Hail, lightning and tornadoes stop the game
+
+Hail and tornadoes were named by the owner on 2026-12-29. Lightning is our addition, because it is the usual reason to stop at once.
+
+- **Done when:** In these the game isn't played on. As in real baseball, the umpires stop play and everybody leaves the field, and the game goes on, ends early or is postponed by the same rules as with rain (18.31, 18.33, 19.45). Before that, the storm acts on the whole world: gusts on the ball, flags, net and clothes, and hailstones that bounce off ground, seats and roofs. Hail that lies on the grass is cleared before play goes on. A tornado is very rare and stays far away: a dark sky, a siren, the warning from the announcers, and the stands empty. Nobody gets hurt and no park is destroyed. A watching player can skip the wait. How often each happens, and how a real park handles it, has a public source.
+- **Settled by us, for the owner to change:** The tornado stays far away, and nobody gets hurt.
+- **Depends on:** 18.54, 18.31. **Owner:** Switch to the new engine, then the picture and sound threads
+
 ## Epic 19: Teams, saves, leagues and stats
 
 Seasons you can trust, then playoffs, injuries, trades and carry-over. Requirements: the [league PRD](league-module/prd.md), approved by the owner on 2026-12-21; LG numbers below are its. It replaces the order of versions 2 to 4 in `league-mode-distillate/`. Release 1 is stories 19.9 to 19.15 with 16.10, 18.9 and 18.10, and 19.2 is its final check. The storage package, backup and new-season rules (19.12, 19.13, 19.15) no longer have to be finished before the switch to the new engine (18.18), because old saves stay as they are. Order: 19.11, 18.9, 19.12, 19.13, 19.15, with the others beside them. Beside those, since 2026-12-22: 19.27, the home games and ties of 19.15, 19.3 and 19.4. Stories 19.4 to 19.8 are whole releases; split each once its requirements are written.
