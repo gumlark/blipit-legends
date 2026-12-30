@@ -2864,8 +2864,9 @@ On a phone, Update now did nothing on 2026-12-30: no reload and no word.
 The owner on 2026-12-30: the question with three buttons is confusing and may scare people. It should be like the one in Verticopolis, with its words and two buttons, OK and No thanks. As soon as possible.
 
 - **Done when:** Two buttons, and links to the studio's policy and to "Don't count me". Nothing is recorded before OK, closing the question is never a yes, and earlier answers stay. Every sentence is true for BlipIt, so the ones about cookies and the main language are left out. On small phones held sideways the home page stays within reach.
+- **With it:** An Install button on the home screen, as in Verticopolis: the browser's own window where there is one, otherwise the steps, and gone in the installed app.
 - **Pull request:** [#875](https://github.com/gumlark/blipit-legends/pull/875)
-- **Later:** The country in the text comes from Vercel Analytics. Look at that sentence again when it goes. The studio's policy has to name the same button for people under 16.
+- **Later:** On a phone held sideways the two answers can lie below the edge until you scroll; beside the words they would show. The country in the text comes from Vercel Analytics. Look at that sentence again when it goes. The studio's policy has to name the same button for people under 16.
 - **Depends on:** Nothing unfinished. **Owner:** Run releases, analytics and search
 
 ## Epic 23: Later, once the current work is in

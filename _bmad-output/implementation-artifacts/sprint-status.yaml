@@ -1780,9 +1780,9 @@ development_status:
     description: "Story 22.35: PR 863, in master since 2026-12-30, for the release after 3.14.0"
 
   22-36-a-simpler-question-about-recording:
-    status: in-progress
+    status: review
     priority: P1
-    description: "Story 22.36: Asked for by the owner on 2026-12-30, for the next release. PR 875, reviewed once, one fault being mended"
+    description: "Story 22.36: Asked for by the owner on 2026-12-30, for the next release. PR 875, reviewed, with an Install button"
 
   epic-22-retrospective:
     status: optional
