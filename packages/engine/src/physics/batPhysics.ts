@@ -1,6 +1,6 @@
 import type { BodyMeasurements, Weather } from "../contract";
 import type { BodyResponse } from "./bodyResponse";
-import type { Name } from "./solid";
+import type { Name, Part, Pose } from "./solid";
 
 /** Metric, right handed. Positive x toward first, y up and z toward the catcher. */
 export interface Vector {
@@ -31,6 +31,24 @@ export interface BallMoment {
   touch: Name | null;
 }
 
+/** A ball that has just met something, in m, m/s and rad/s. */
+export interface MetBall {
+  position: Vector;
+  velocity: Vector;
+  spin: Vector;
+}
+
+/** A bat that nothing holds back while it strikes, seen from its centre of mass. */
+export interface FreeBat {
+  parts: readonly Part[];
+  pose: Required<Pose>;
+  velocity: Vector;
+  spin: Vector;
+  mass: number;
+  /** About its own axes, kg m². */
+  inertia: Vector;
+}
+
 /** A synchronous subset of the shared physics port. The game never holds a WASM object. */
 export interface BatPhysics {
   /**
@@ -50,6 +68,13 @@ export interface BatPhysics {
     standing: readonly number[];
     skid: readonly number[];
   };
+  /** How a ball leaves a bat that it touches. Null if they don't push each other. Without it,
+   * `rebound` in impact.ts works out the blow. */
+  strike?(
+    ball: { radius: number; mass: number; bounce: number; grip: number; sideways: number },
+    met: MetBall,
+    bat: FreeBat,
+  ): { velocity: Vector; spin: Vector } | null;
   sweepSphereCapsule(query: {
     duration: number;
     sphere: { position: Vector; velocity: Vector; radius: number };

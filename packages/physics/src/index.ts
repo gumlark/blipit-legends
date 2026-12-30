@@ -9,6 +9,7 @@ export {
 } from "./ballFlight";
 export { meet, type Meeting, type Moving } from "./meet";
 export { wall } from "./shapes";
+export { type Blow, type Loose, strike, type Struck } from "./strike";
 export type {
   Ball,
   Mover,

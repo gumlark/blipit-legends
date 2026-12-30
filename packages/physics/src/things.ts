@@ -16,6 +16,9 @@ export interface Ball {
   grip: number;
   /** What the air and gravity do to it, in m/s². `height` is that of its underside. */
   pull: (velocity: Vector, height: number, spin: Vector) => Vector;
+  /** The share of a sideways push that it gives back once it grips, as spin and speed. A `strike`
+   * uses it. None if left out. */
+  sideways?: number;
 }
 
 export interface Surface {
