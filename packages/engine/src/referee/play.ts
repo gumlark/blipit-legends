@@ -34,6 +34,7 @@ import {
   freeFlight,
   fromRest,
   gloveMargin,
+  gloveMeets,
   groundFielder,
   HOME,
   insidePark,
@@ -51,13 +52,16 @@ import {
   moveSlide,
   moveToward,
   nextPace,
+  type OnTheMound,
   planted,
   REACH,
   receiveThrow,
   roundBag,
   runnerPace,
+  SHAKEN,
   skidFielder,
   slideAlong,
+  strikesHim,
   thrownPath,
   TICKS,
   TURN,
@@ -111,6 +115,8 @@ export interface Hands {
   /** Fixed for the whole play. Supplied by the physical engine. */
   weather?: Weather;
   heights?: Record<PlayerId, number>;
+  /** Whose body is in the way of a ball hit back at him. */
+  pitcher?: OnTheMound;
   drop: Record<PlayerId, number>;
   wild: Record<PlayerId, number>;
   /** How often a hard chance gets away: 1 for an average fielder, never when absent. */
@@ -463,6 +469,11 @@ const mistake = (
   facts.push({ type: "misplayed", by, how, effort, tick: play.tick });
 };
 
+/** Once in a row: a pitcher may pick up what came off his own leg. */
+const handles = ({ handled }: LivePlay, id: PlayerId) => {
+  if (handled[handled.length - 1] !== id) handled.push(id);
+};
+
 const gather = (
   hands: Hands,
   play: LivePlay,
@@ -487,7 +498,7 @@ const gather = (
     f.busyUntil = play.tick + Math.round(turnTime(f.spot, f.ran, settled) * some * TICKS);
   }
   play.ball = { mode: "held", by: f.id, since: play.tick };
-  play.handled.push(f.id);
+  handles(play, f.id);
   play.firstUp ??= f.id;
   facts.push({
     type: "fielded",
@@ -626,6 +637,21 @@ const tipDown = (play: LivePlay, path: BallPath, tip: FlyTouch, facts: PlayFact[
   if (tip.foul) callFoul(play, facts);
 };
 
+/** A ball back at the pitcher: his glove has the first chance, and what gets by can strike him. */
+const hitBack = (play: LivePlay, { pitcher }: Hands, path: BallPath) => {
+  const { tick } = play;
+  const by = play.fielders.find(({ spot }) => spot === "P");
+  if (!pitcher || !by) return null;
+  const part = gloveMeets(path, tick, pitcher, TICKS);
+  if (part !== null) return { by, part };
+  if (strikesHim(path, tick)) {
+    by.busyUntil = Math.max(by.busyUntil, tick + Math.round(SHAKEN * TICKS));
+    // Whoever turns it into an out had it from him.
+    handles(play, by.id);
+  }
+  return null;
+};
+
 const moveBall = (
   play: LivePlay,
   hands: Hands,
@@ -669,8 +695,9 @@ const moveBall = (
   // six ticks that protect the original release from instant pickups.
   if (gone < 6 && !tip) return;
   if (tip) retouches(play, tip);
-  let near: FielderNow | null = null;
-  let least = Infinity;
+  const comebacker = batted && physical && !tip ? hitBack(play, hands, ball.path) : null;
+  let near: FielderNow | null = comebacker?.by ?? null;
+  let least = near ? 0 : Infinity;
   let glove = 0,
     top = 0;
   // Nobody cuts off a throw on its way to a bag.
@@ -678,7 +705,7 @@ const moveBall = (
     ball.mode !== "thrown" ||
     distance([at.x, at.z], targetOf(play, ball.to)) < 4 ||
     gone > (ball.path.arrives ?? ball.path.lands);
-  if (there)
+  if (there && !near)
     for (const f of play.fielders) {
       const far = distance([f.x, f.z], [at.x, at.z]);
       const limits = f.lunge
@@ -703,16 +730,18 @@ const moveBall = (
     }
   if (near) {
     if (clock) {
-      clock.possession = reception(
-        ball.path,
-        tick,
-        near,
-        clock.previous.get(near)!,
-        glove,
-        top,
-        ball.mode === "thrown" ? targetOf(play, ball.to) : null,
-        !!tip,
-      );
+      clock.possession =
+        comebacker?.part ??
+        reception(
+          ball.path,
+          tick,
+          near,
+          clock.previous.get(near)!,
+          glove,
+          top,
+          ball.mode === "thrown" ? targetOf(play, ball.to) : null,
+          !!tip,
+        );
     }
     const inAir =
       batted &&
