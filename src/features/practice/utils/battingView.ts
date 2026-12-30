@@ -78,9 +78,10 @@ const NEAREST = 9;
 /** Metres that the camera flies behind the ball and above it. */
 const BEHIND = 6;
 const ABOVE = 2.2;
-/** How fast it gets there and how fast it turns, in shares of what is left in a second. */
+/** How fast it gets there and how fast it turns, in shares of what is left in a second.
+ * Any slower and a high fly drops out of the picture's middle, under the words. */
 const FLIES = 5;
-const TURNS = 9;
+const TURNS = 18;
 
 /** Degrees a second that the picture turns at most, and seconds until it turns that fast. */
 const QUICKEST = 110;
@@ -121,10 +122,16 @@ const keptOver = (at: Vec3, was: Vec3): Vec3 => {
   return [was[0], Math.max(lowest(was) ?? 0, at[1]), was[2]];
 };
 
+/** As far down the picture as the ball that the camera follows should be, in what is left free. */
+const BALL_AT = 0.6;
+/** How far up the picture goes, so that the words in the lowest `covered` share don't hide the ball. */
+export const liftOver = (covered: number): number =>
+  Math.min(0.25, Math.max(0, 0.5 - BALL_AT * (1 - covered)));
+
 /** Flies after a ball that was hit, the way it goes. */
 export const lookAfter = (
   view: CameraView,
-  { ball, seconds, since }: { ball: Vec3; seconds: number; since: number },
+  { ball, seconds, since, lift = 0 }: { ball: Vec3; seconds: number; since: number; lift?: number },
 ): CameraView => {
   const [x, y, z] = ball;
   const away = Math.hypot(x, z);
@@ -140,7 +147,7 @@ export const lookAfter = (
     at: flown,
     to: minus(flown, times(way, -1)),
     fov: view.fov + (CHASES - view.fov) * share(FLIES),
-    shift: (view.shift ?? 0) * (1 - share(FLIES)),
+    shift: (view.shift ?? 0) + (lift - (view.shift ?? 0)) * share(FLIES),
   };
 };
 

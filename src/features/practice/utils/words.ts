@@ -2,6 +2,7 @@ import { pitchName } from "@feat/gameplay/constants/pitchTypes";
 import type { PitchEvent } from "@feat/gameplay/context/playEvents";
 import { milesPerHour } from "@feat/gameplay/engineAdapter/play";
 
+import { type Contact, contactOf } from "./contact";
 import { LEVELS, ON_TIME, speedOf } from "./ladder";
 
 /** How a ball left the bat, in degrees, for want of anybody to catch it. */
@@ -23,7 +24,7 @@ const PLAIN = 0.03;
 /** In plain words. Below zero the swing came before the ball. */
 export const timingWords = (off: number): string => {
   const by = Math.abs(off);
-  if (by <= ON_TIME) return "Perfect";
+  if (by <= ON_TIME) return "Right on time";
   const side = off < 0 ? "early" : "late";
   if (by <= A_LITTLE) return `A little ${side}`;
   return by <= PLAIN ? (off < 0 ? "Early" : "Late") : `Much too ${side}`;
@@ -32,12 +33,38 @@ export const timingWords = (off: number): string => {
 /** Of half the strike zone's height. Any less, and it wasn't the height that he misjudged. */
 const READ = 0.1;
 /** Why a swing that was on time still missed. */
-const missWords = (event: PitchEvent): string => {
-  const { swing, flight } = event.recorded!;
-  if (swing.swing !== true || Math.abs(swing.at - flight.arrives) > A_LITTLE) return "Missed";
-  const over = swing.aim.y - RAISED - flight.spot.y;
-  if (Math.abs(over) < READ) return "Missed";
-  return over > 0 ? "Swung over it" : "Swung under it";
+const missedBy = ({ recorded }: PitchEvent): string => {
+  if (recorded?.swing.swing !== true) return "missed it";
+  const over = recorded.swing.aim.y - RAISED - recorded.flight.spot.y;
+  if (Math.abs(over) < READ) return "missed it";
+  return over > 0 ? "over the ball" : "under the ball";
+};
+
+const faultOf = ({ height, wood }: Contact): string | null => {
+  if (height === "under") return "under the ball";
+  if (height === "top") return "on top of the ball";
+  if (wood === "sweet") return null;
+  return wood === "end" ? "off the end of the bat" : "off the handle";
+};
+
+/** On time, on the middle of the ball, with the best part of the bat, and it went that way too. */
+export const isPerfect = (event: PitchEvent, off: number): boolean => {
+  const contact = contactOf(event);
+  return Math.abs(off) <= ON_TIME && !!contact && !faultOf(contact) && isSolid(event);
+};
+
+/** Both halves of a swing in one line: when the bat came, and where it met the ball. */
+export const swingWords = (event: PitchEvent, off: number): string => {
+  if (isPerfect(event, off)) return "Perfect";
+  const isOnTime = Math.abs(off) <= ON_TIME;
+  const when = timingWords(off);
+  // A swing at the wrong time says enough about a miss.
+  if (!touchedIt(event)) return isOnTime ? `${when}, but ${missedBy(event)}` : when;
+  const contact = contactOf(event);
+  const fault = contact ? faultOf(contact) : "barely touched it";
+  if (fault) return `${when}, ${isOnTime ? "but" : "and"} ${fault}`;
+  if (isOnTime) return "Good contact";
+  return isSolid(event) ? `${when}, but hit well` : when;
 };
 
 export const resultWords = (
@@ -52,7 +79,7 @@ export const resultWords = (
     return `${SHAPES.find(({ below }) => angle < below)!.words} ${fieldOf(spray)}`;
   }
   if (event.outcome === "foul") return "Foul ball";
-  if (event.outcome === "swinging_strike" || event.swung) return missWords(event);
+  if (event.outcome === "swinging_strike" || event.swung) return "Missed";
   return event.outcome === "ball" || event.result === "walk"
     ? "Good eye, that was a ball"
     : "That one was a strike";
@@ -88,14 +115,6 @@ export const HEIGHTS: readonly { value: Height; label: string; detail: string }[
 export const LOFT: Record<Height, number> = { lift: 5, level: 0, low: -10 };
 /** The bat goes a little over the middle of the ball. Under it, every good swing would be a pop-up. */
 export const RAISED = 0.03;
-
-/** Why a swing that was on time didn't hit the ball well. */
-export const whyNot = (event: PitchEvent): string => {
-  const angle = event.recorded?.launch?.angle;
-  if (angle === undefined || isSolid(event)) return "";
-  if (angle > SOLID.high) return "Got under it";
-  return angle < SOLID.low ? "On top of it" : "";
-};
 
 /** How a swing was read, for a player to see that the flick got through. */
 export const readAs = (loft: number): string =>

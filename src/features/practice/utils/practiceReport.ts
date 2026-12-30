@@ -7,6 +7,15 @@ export type Control = "touch" | "mouse" | "keyboard";
 /** What decides how high a swing goes: the flick itself, or one choice for every tap. */
 export type SwingChoice = "flick" | "tap_up" | "tap_straight" | "tap_down";
 
+export interface Controlled {
+  control: Control;
+  /** Where the button for swinging is. */
+  side: "off" | "left" | "right";
+  swing: SwingChoice;
+  /** Whether a swing shows when and where the bat met the ball. */
+  meters: "on" | "off";
+}
+
 const NONE = { pitches: 0, swings: 0, contacts: 0 };
 
 /**
@@ -16,7 +25,7 @@ const NONE = { pitches: 0, swings: 0, contacts: 0 };
 export class PracticeReport {
   private counts = { ...NONE };
   private seconds = 0;
-  private told: SwingChoice | null = null;
+  private told = "";
 
   constructor(
     private readonly mode: Mode,
@@ -31,10 +40,11 @@ export class PracticeReport {
   }
 
   /** Once a practice, and again after another choice was tried. */
-  controlled(control: Control, side: "off" | "left" | "right", swing: SwingChoice): void {
-    if (this.told === swing) return;
-    this.told = swing;
-    sendEvent("practice_controls", { mode: this.mode, control, side, swing });
+  controlled({ control, side, swing, meters }: Controlled): void {
+    const told = `${swing} ${meters}`;
+    if (this.told === told) return;
+    this.told = told;
+    sendEvent("practice_controls", { mode: this.mode, control, side, swing, meters });
   }
 
   pitched({ swung, touched }: { swung: boolean; touched: boolean }): void {

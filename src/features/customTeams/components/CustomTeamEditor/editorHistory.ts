@@ -55,10 +55,10 @@ const describe = (state: EditorState, action: EditorAction): Description => {
       const player = playerAt(state, action.section, action.index);
       const field = Object.keys(action.player)[0] ?? "";
       const playerId = player?.id;
-      const { picked } = action;
-      const word = picked ?? FIELD_WORDS[field] ?? field;
+      const { picked, rolls } = action;
+      const word = picked ?? rolls ?? FIELD_WORDS[field] ?? field;
       // Each face, button or choice is a step of its own; typing and sliders go on.
-      const goesOn = picked ? picked === "body" : !(field in CHOICES);
+      const goesOn = picked ? picked === "body" : !rolls && !(field in CHOICES);
       return {
         what: `${owned(nameOf(player))} ${word}`,
         playerId,

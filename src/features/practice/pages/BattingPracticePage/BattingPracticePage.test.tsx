@@ -39,7 +39,7 @@ vi.mock("@blipit/broadcast/hooks/useBroadcastScene", () => ({ useBroadcastScene:
 vi.mock("@blipit/broadcast/audio", () => ({
   createStadiumAudio: () => ({
     ...{ playSound, unlock: vi.fn(), dispose: vi.fn(), setVolume: vi.fn() },
-    ...{ setExcitement: vi.fn(), setPaused: vi.fn() },
+    ...{ setExcitement: vi.fn(), setPaused: vi.fn(), playCrowd: vi.fn() },
   }),
 }));
 
@@ -191,10 +191,12 @@ describe("batting", () => {
     fireEvent.pointerDown(screen.getByTestId("swing-button"), { button: 0, pointerType: "touch" });
     play(0.6);
     expect(swings()).toBe("1");
-    expect(screen.getByTestId("practice-result")).toHaveTextContent(/early|late|perfect|feet/i);
+    expect(screen.getByTestId("practice-result")).toHaveTextContent(
+      /early|late|perfect|right on time|good contact/i,
+    );
     expect(screen.getByTestId("practice-pitch")).toHaveTextContent(/^[A-Z][a-z]+, \d{2,3} mph$/);
     expect(sendEvent).toHaveBeenCalledWith("practice_controls", {
-      ...{ mode: "batting", control: "touch", side: "off", swing: "flick" },
+      ...{ mode: "batting", control: "touch", side: "off", swing: "flick", meters: "on" },
     });
     play(4);
     expect(screen.getByTestId("practice-result")).toBeEmptyDOMElement();
@@ -207,6 +209,59 @@ describe("batting", () => {
     fireEvent.keyUp(window, { code: "ArrowUp" });
     expect(swings()).toBe("2");
     expect(scene.setUpPractice).toHaveBeenCalled();
+  });
+
+  it("shows when and where the bat met the ball, until somebody turns that off", async () => {
+    const timing = vi.spyOn(BattingRound.prototype, "timing", "get");
+    await start();
+    const isNow = () => timing.mock.results.at(-1)?.value?.isNow === true;
+    for (let i = 0; i < 100 && !isNow(); i++) play(0.05);
+    const button = screen.getByTestId("swing-button");
+    fireEvent.pointerDown(button, { button: 0, pointerType: "touch" });
+    fireEvent.pointerUp(button, { pointerType: "touch" });
+    play(0.6);
+    expect(screen.getByTestId("timing-meter")).toBeInTheDocument();
+    expect(screen.getByTestId("contact-meter")).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Pause" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Batting help/ }));
+    fireEvent.click(screen.getByLabelText("Swing meters"));
+    fireEvent.click(screen.getByRole("button", { name: "Close and play" }));
+    expect(screen.queryByTestId("timing-meter")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("contact-meter")).not.toBeInTheDocument();
+    expect(screen.getByTestId("practice-result")).not.toBeEmptyDOMElement();
+    expect(JSON.parse(localStorage.getItem("battingPractice")!).meters).toBe(false);
+  });
+
+  it("keeps what came of a swing up until the next windup, or until the next tap", async () => {
+    const timing = vi.spyOn(BattingRound.prototype, "timing", "get");
+    const next = vi.spyOn(BattingRound.prototype, "next");
+    await start();
+    const isNow = () => timing.mock.results.at(-1)?.value?.isNow === true;
+    const tap = () => {
+      const button = screen.getByTestId("swing-button");
+      fireEvent.pointerDown(button, { button: 0, pointerType: "touch" });
+      fireEvent.pointerUp(button, { pointerType: "touch" });
+    };
+    const hitUntilNext = () => {
+      for (let i = 0; i < 200 && !isNow(); i++) play(0.05);
+      tap();
+      const { length } = next.mock.calls;
+      for (let i = 0; i < 400 && next.mock.calls.length === length; i++) play(0.05);
+    };
+    const result = screen.getByTestId("practice-result");
+    hitUntilNext();
+    play(2);
+    expect(result).not.toBeEmptyDOMElement();
+    expect(screen.getByTestId("contact-meter")).toBeVisible();
+    // Which pitches come can be chosen again meanwhile.
+    expect(screen.getByRole("button", { name: /^Pitches/ })).toBeVisible();
+    play(1.2);
+    expect(result).toBeEmptyDOMElement();
+    hitUntilNext();
+    play(0.5);
+    expect(result).not.toBeEmptyDOMElement();
+    tap();
+    expect(result).toBeEmptyDOMElement();
   });
 
   it("lets the ball hiss for as long as it takes to come, however slow the pitch is", async () => {
