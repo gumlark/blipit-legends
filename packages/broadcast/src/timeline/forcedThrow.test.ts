@@ -1,4 +1,4 @@
-import { type ArmForm, armFormOf, forcedThrowOf } from "@blipit/engine";
+import { type ArmForm, armFormOf, forcedThrowOf, type PitchKind } from "@blipit/engine";
 import type { Vec3 } from "@blipit/scene3d/field/geometry";
 import { jointsOf } from "@blipit/scene3d/motion";
 import { sampleActor, toWorld } from "@blipit/scene3d/timeline/sampling";
@@ -25,16 +25,29 @@ const apart = (a: Vec3, b: Vec3) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - 
 
 describe("a throw by muscles and fingers in a pitcher's own movement", () => {
   const forms = ["overhand", "three-quarter", "sidearm", "submarine"] as const;
-  const ways = forms.flatMap((form) => [true, false].map((winds) => [form, winds] as const));
-  it.each(ways)("comes out of it without a jump: %s, winding up: %s", (form, winds) => {
+  const kinds = ["fastball", "sinker", "cutter", "slider", "curveball", "changeup", "splitter"] as const; // prettier-ignore
+  const ways = forms.flatMap((form) => [
+    ...kinds.map((kind) => [form, kind, true] as const),
+    [form, "fastball", false] as const,
+  ]);
+  /** What somebody throws follows from his name, so one is looked for who throws this. */
+  const gameOf = (id: string, kind: PitchKind) => {
     const view = startEngineGame().view();
     const starter = view.rosterPitchers[1][view.activePitcherIdx[1]]!;
-    const id = nameOf(form, winds);
     const named = JSON.parse(JSON.stringify(view).replaceAll(`"${starter}"`, `"${id}"`)) as State;
-    const by = practiceGame(named, 7, physics);
+    const [visitors, hosts] = named.playerOverrides;
+    for (let i = 0; ; i++) {
+      const own = { ...hosts, [id]: { ...hosts[id], nickname: `Pitcher ${i}` } };
+      const by = practiceGame({ ...named, playerOverrides: [visitors, own] }, 7, physics);
+      if (by.kinds.includes(kind)) return by;
+    }
+  };
+  it.each(ways)("comes out of it without a jump: %s, %s, winding up: %s", (form, kind, winds) => {
+    const id = nameOf(form, winds);
+    const by = gameOf(id, kind);
     expect(by.pitcher).toBe(id);
-    const forced = forcedThrowOf(id, "fastball");
-    const pitch = by.pitch(1, { kind: "fastball", target: { x: 0.4, y: -0.3 }, forced });
+    const forced = forcedThrowOf(id, kind);
+    const pitch = by.pitch(1, { kind, target: { x: 0.4, y: -0.3 }, forced });
     const script = buildPlayScript(pitch.answer({ swing: false }), {
       stage: null,
       pacing: "realistic",
