@@ -172,47 +172,48 @@ test.describe("Preview controls", () => {
     },
   );
 
-  test(
-    "both previews respond to taps on a small phone",
-    { tag: ["@mobile-only", "@chromium-only"] },
-    async ({ page }) => {
-      await page.setViewportSize({ width: 320, height: 568 });
-      await page.getByTestId("team-step-look").click();
-      for (const kind of ["uniform", "player"]) {
-        await test.step(kind, async () => {
-          if (kind === "player") await openPlayer(page);
-          const { surface, button } = await preview(page);
-          // Keep the Home and Road selectors clear of both faces on short, wide previews.
-          const picture = (await surface.boundingBox())!;
-          const choices = page.getByRole("group", { name: "Uniform", exact: true });
-          await expect(choices.getByRole("button")).toHaveCount(kind === "uniform" ? 3 : 2);
-          for (const choice of await choices.getByRole("button").all()) {
-            const box = (await choice.boundingBox())!;
-            expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
-            if (box.y + box.height > picture.y && box.y < picture.y + picture.height) {
-              const left = box.x - picture.x;
-              expect(left + box.width <= picture.width / 4 || left >= picture.width * 0.75).toBe(
-                true,
-              );
-            }
+  // Two tests, since each view alone takes most of a minute on a machine without a graphics card.
+  for (const kind of ["team", "player"] as const) {
+    test(
+      `the ${kind} preview responds to taps on a small phone`,
+      { tag: ["@mobile-only", "@chromium-only"] },
+      async ({ page }) => {
+        await page.setViewportSize({ width: 320, height: 568 });
+        await page.getByTestId("team-step-look").click();
+        if (kind === "player") await openPlayer(page);
+        const { surface, button } = await preview(page);
+        // Keep the Home and Road selectors clear of both faces on short, wide previews.
+        const picture = (await surface.boundingBox())!;
+        const choices = page.getByRole("group", { name: "Uniform", exact: true });
+        await expect(choices.getByRole("button")).toHaveCount(kind === "team" ? 3 : 2);
+        for (const choice of await choices.getByRole("button").all()) {
+          const box = (await choice.boundingBox())!;
+          expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
+          if (box.y + box.height > picture.y && box.y < picture.y + picture.height) {
+            const left = box.x - picture.x;
+            expect(left + box.width <= picture.width / 4 || left >= picture.width * 0.75).toBe(
+              true,
+            );
           }
-          await button("Turn left").tap();
-          await expect(surface).not.toHaveAttribute("data-turn", "0");
-          await button("Zoom in").tap();
-          await expect.poll(() => zoom(surface)).toBeGreaterThan(1);
-          await button("Zoom out").tap();
-          await expect(surface).toHaveAttribute("data-zoom", "1");
-          await button("Turn right").tap();
-          await button("Zoom in").tap();
-          await button("Reset view").tap();
-          await expectReset(surface);
-          expect(
-            await page.evaluate(() => document.documentElement.scrollWidth),
-          ).toBeLessThanOrEqual(320);
-        });
-      }
-      await page.getByTestId("custom-team-player-done").tap();
-      await expect(page.getByTestId("custom-team-lineup-section")).toBeVisible();
-    },
-  );
+        }
+        await button("Turn left").tap();
+        await expect(surface).not.toHaveAttribute("data-turn", "0");
+        await button("Zoom in").tap();
+        await expect.poll(() => zoom(surface)).toBeGreaterThan(1);
+        await button("Zoom out").tap();
+        await expect(surface).toHaveAttribute("data-zoom", "1");
+        await button("Turn right").tap();
+        await button("Zoom in").tap();
+        await button("Reset view").tap();
+        await expectReset(surface);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+          320,
+        );
+        if (kind === "player") {
+          await page.getByTestId("custom-team-player-done").tap();
+          await expect(page.getByTestId("custom-team-lineup-section")).toBeVisible();
+        }
+      },
+    );
+  }
 });
