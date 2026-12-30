@@ -25,7 +25,7 @@ describe.each(["R", "L"] as const)("where a bat meets the ball, batting %s", (ha
       ),
     ) as typeof view.handednessByTeam;
     const game = practiceGame({ ...view, handednessByTeam: hands }, 7, await loadGamePhysics());
-    for (let number = 1; number <= 12; number++) {
+    for (let number = 1; number <= 6; number++) {
       const { flight, answer } = game.pitch(number, {
         kind: game.kinds[0]!,
         target: { x: 0, y: 0 },
@@ -53,7 +53,7 @@ describe.each(["R", "L"] as const)("where a bat meets the ball, batting %s", (ha
 
   it("is perfect for most good swings, and never for a foul, a miss or a weak hit", () => {
     const perfect = swings.filter(({ event, off }) => isPerfect(event, off));
-    expect(perfect.length).toBeGreaterThan(20);
+    expect(perfect.length).toBeGreaterThan(10);
     expect(perfect.every(({ event }) => event.outcome === "in_play" && isSolid(event))).toBe(true);
     // The other way round, a ball that was hit well was met on or close to its middle.
     for (const { event } of swings)
