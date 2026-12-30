@@ -119,14 +119,6 @@ export interface Knock {
   until: number;
 }
 
-/** A glove that sets off at `speed`, metres a second along each axis of the park, at `t`. */
-export interface Knock {
-  t: number;
-  speed: Vec3;
-  /** When the glove has to be somewhere else, for a tag or to give the ball away. */
-  until: number;
-}
-
 export interface ActorTrack {
   movement?: import("./stance").Movement;
   role: ActorRole;
