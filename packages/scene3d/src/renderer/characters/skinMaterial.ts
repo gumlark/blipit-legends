@@ -237,6 +237,8 @@ export const BRIMS = {
   helmet: { shape: [1.763, 0.12, 2, 0.246], width: 0.09 },
   mask: { shape: [1.777, 0, 6, 0.165], width: 0.08 },
 } as const;
+/** A bare forehead is in the sun. */
+const NO_BRIM = { shape: [0, 0, 0, 0], width: 1 } as const;
 
 let pores: Texture | null = null;
 /** Lets go of what every wearer's skin shares; it is drawn again when next needed. */
@@ -254,8 +256,9 @@ export const createSkinMaterial = ({
   textures: CharacterTextures;
   face: Pick<Face, "color" | "normal">;
   identity: Pick<Identity, "tint" | "beard" | "drawnBeard">;
-  hat: keyof typeof BRIMS;
+  hat: keyof typeof BRIMS | "none";
 }): MeshStandardMaterial => {
+  const brim = hat === "none" ? NO_BRIM : BRIMS[hat];
   const material = new MeshStandardMaterial({
     vertexColors: true,
     normalMap: face.normal,
@@ -284,8 +287,8 @@ export const createSkinMaterial = ({
       beardColor: { value: new Color(drawnBeard) },
       tint: { value: tint },
       pores: { value: (pores ??= createPores()) },
-      brim: { value: new Vector4(...BRIMS[hat].shape) },
-      brimSide: { value: new Vector2(BRIMS[hat].width, 0) },
+      brim: { value: new Vector4(...brim.shape) },
+      brimSide: { value: new Vector2(brim.width, 0) },
     },
   });
   return material;
