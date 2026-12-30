@@ -341,6 +341,38 @@ const footfallsOf = (track: ActorTrack, seg: ActorSegment, scale: number): Footf
   return falls;
 };
 
+/** A foot that comes down on a journey: when, and how fast and hard. */
+export interface Step {
+  t: number;
+  speed: number;
+  /** Change of speed, m/s²: above 0 he is starting, below 0 he is stopping. */
+  push: number;
+}
+
+const stepTimes = new WeakMap<Footfall[], Step[]>();
+/** Every step of one segment of a track that goes anywhere, as planned for the legs. */
+export const stepsOf = (track: ActorTrack, seg: ActorSegment): readonly Step[] => {
+  if (!isLocomotion(seg.motion)) return [];
+  const scale = track.physique.height;
+  const falls = footfallsOf(track, seg, scale);
+  let steps = stepTimes.get(falls);
+  if (!steps) {
+    const [from, to] = [journeyOf(track, seg)[0].t0, track.path[track.path.length - 1]!.t];
+    steps = falls.map(({ at, speed, push }) => {
+      // When that much ground has been covered.
+      let [lo, hi] = [from, to];
+      for (let i = 0; i < 24; i++) {
+        const mid = (lo + hi) / 2;
+        if (sampleRoot(track, mid).travelled / scale < at) lo = mid;
+        else hi = mid;
+      }
+      return { t: hi, speed: speed * scale, push };
+    });
+    stepTimes.set(falls, steps);
+  }
+  return steps;
+};
+
 const clamp01 = (k: number): number => Math.min(1, Math.max(0, k));
 const smooth = (k: number): number => k * k * (3 - 2 * k);
 
