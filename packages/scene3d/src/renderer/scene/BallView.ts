@@ -1,10 +1,11 @@
 import type { BufferGeometry, MeshStandardMaterial, PerspectiveCamera, Scene } from "three";
-import { Mesh } from "three";
+import { Mesh, Vector3 } from "three";
 
 import type { Vec3 } from "../../field/geometry";
 import { BALL_RADIUS } from "../../field/geometry";
 import { groundHeight } from "../../field/ground";
 import { type Surface, surfaceAt } from "../../field/playingSurface";
+import { lerp } from "../../motion/vec";
 import type { BallHold } from "../../timeline/ballHold";
 import { soilOf } from "../../timeline/ballSoil";
 import type { BallTurn } from "../../timeline/ballTurn";
@@ -86,8 +87,8 @@ const FROM_BELOW: Record<Surface, Vec3> = {
  */
 const HOLDS = {
   glove: { round: 1, open: 0.5, shut: 2 },
-  throwing: { round: 0.5, open: -0.4, shut: 0.2 },
-} as const;
+  bare: { round: 0.5, open: -0.4, shut: 0.2 },
+};
 /** Seconds a television camera's shutter is open for one picture of play at full speed. */
 const SHUTTER = 1 / 2000;
 
@@ -145,8 +146,7 @@ export class BallView {
     camera: PerspectiveCamera,
   ): void {
     this.mesh.visible = at !== null;
-    shadeHand(this, hold && at, hold?.share);
-    if (!at) return;
+    if (!at) return shadeHand(this, null);
     const [x, y, z] = at;
     this.mesh.position.set(x, y, z);
     const metres = camera.position.distanceTo(this.mesh.position);
@@ -179,10 +179,20 @@ export class BallView {
     around.below.value.set(...FROM_BELOW[surfaceAt([x, z])]);
     around.soil.value = soilOf(ball, time);
     if (hold) {
-      const { round, open, shut } = HOLDS[hold.hand];
-      around.opens.value.set(...hold.opens, round * hold.share);
-      around.rim.value.set(open + (shut - open) * hold.shut, hold.shut);
-    } else around.opens.value.w = 0;
+      const { bare, glove } = HOLDS;
+      const [inBare, inGlove] = [bare, glove].map((hand) => lerp(hand.open, hand.shut, hold.shut));
+      around.opens.value.set(
+        ...hold.opens,
+        lerp(bare.round, glove.round, hold.gloved) * hold.share,
+      );
+      around.rim.value.set(lerp(inBare, inGlove, hold.gloved), hold.shut);
+      const [across, upward, depth] = new Vector3(x, y, z).project(camera).toArray();
+      const inPicture = Math.max(Math.abs(across), Math.abs(upward), depth) < 1.1;
+      shadeHand(this, { at, share: hold.share, metres, inPicture });
+    } else {
+      around.opens.value.w = 0;
+      shadeHand(this, null);
+    }
     // Drawn larger than life, it still spins and rolls, until it is a speck without seams. In a
     // hand that far away nobody sees how it is turned.
     const seen = wanted < (freedom > 0 ? SPECK : 1) ? turned?.() : undefined;

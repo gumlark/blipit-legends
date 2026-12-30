@@ -193,7 +193,7 @@ reflectedLight.indirectSpecular *= fromBelow;`;
 const CUPPED = /* glsl */ `
 if (opens.w > 0.0) {
   float outward = dot(transformDirectionByInverseViewMatrix(normal, viewMatrix), opens.xyz);
-  float open = smoothstep(-0.55, 1.05, outward) * mix(1.0, 0.5, rim.y);
+  float open = smoothstep(-0.55, 1.05, outward) * mix(1.0, 0.65, rim.y);
   vec3 inside = 0.12 * vec3(1.0, 0.65, 0.42) + 0.88 * open * mix(vec3(1.0, 0.84, 0.68), vec3(1.0), open);
   // The green of the grass doesn't get in there either.
   reflectedLight.indirectDiffuse = mix(reflectedLight.indirectDiffuse, vec3(luminance(reflectedLight.indirectDiffuse)), 0.8 * opens.w * (1.0 - open));
@@ -210,7 +210,7 @@ void RE_Direct_Cupped(const in IncidentLight lamp, const in vec3 geometryPositio
   vec3 axis = (viewMatrix * vec4(opens.xyz, 0.0)).xyz;
   float up = dot(lamp.direction, axis);
   float height = dot(geometryNormal, axis) + 2.2 * up / sqrt(max(0.02, 1.0 - up * up));
-  directLight.color *= 1.0 - opens.w * (1.0 - smoothstep(rim.x - 0.5, rim.x + 0.5, height));
+  directLight.color *= 1.0 - 0.9 * opens.w * (1.0 - smoothstep(rim.x - 0.5, rim.x + 0.5, height));
   RE_Direct_Physical(directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight);
 }
 #undef RE_Direct

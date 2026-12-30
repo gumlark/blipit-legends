@@ -165,7 +165,7 @@ describe("the ball that is drawn", () => {
     const camera = new PerspectiveCamera(30, 1);
     camera.position.set(0, 1, 2);
     const ball = [{ t0: 0, t1: 9, kind: "held", by: "C", hand: "glove" }] as const;
-    const hold = { hand: "glove", opens: [0, 0, 1], shut: 0, share: 1 } as const;
+    const hold = { gloved: 1, opens: [0, 0, 1], shut: 0, share: 1 } as const;
     view.update([0, 1, 0], { ball, time: 1, hold }, camera);
     expect(opens.value.toArray()).toEqual([0, 0, 1, 1]);
     expect(heldBall.heldBall.value.toArray()).toEqual([0, 1, 0, BALL_RADIUS]);
@@ -173,7 +173,7 @@ describe("the ball that is drawn", () => {
     const lowRim = rim.value.x;
     view.update([0, 1, 0], { ball, time: 1, hold: { ...hold, shut: 1 } }, camera);
     expect(rim.value.x).toBeGreaterThan(lowRim + 1);
-    view.update([0, 1, 0], { ball, time: 1, hold: { ...hold, hand: "throwing" } }, camera);
+    view.update([0, 1, 0], { ball, time: 1, hold: { ...hold, gloved: 0 } }, camera);
     expect(opens.value.w).toBeLessThan(0.7);
     view.update([0, 1, 0], { ball: DEAD, time: 1 }, camera);
     expect(opens.value.w).toBe(0);

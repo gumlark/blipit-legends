@@ -1,7 +1,7 @@
 import type { IUniform } from "three";
 import { Vector4 } from "three";
 
-import { BALL_RADIUS } from "../field/geometry";
+import { BALL_RADIUS, type Vec3 } from "../field/geometry";
 
 /**
  * What a ball in a hand or a glove takes from the leather and skin round it: the sun that it
@@ -13,16 +13,29 @@ import { BALL_RADIUS } from "../field/geometry";
 const held: IUniform<Vector4> = { value: new Vector4() };
 export const heldBall = { heldBall: held };
 
-let holder: object | null = null;
-/** `by` is whoever draws the ball; one that isn't held any more takes only its own shade away. */
-export const shadeHand = (by: object, at: readonly number[] | null, share = 1): void => {
-  if (at) {
-    holder = by;
-    held.value.set(at[0], at[1], at[2], BALL_RADIUS * share);
-  } else if (holder === by) {
-    holder = null;
-    held.value.w = 0;
-  }
+interface HeldBall {
+  at: Vec3;
+  /** From 0 to 1 while a hand takes it. */
+  share: number;
+  /** From the camera to it, and whether it is in the picture. */
+  metres: number;
+  inPicture: boolean;
+}
+/** Relievers hold balls of their own in the bullpen. One ball is enough: the nearest to be seen. */
+const all = new Map<object, HeldBall>();
+/** `by` is whoever draws the ball. Without `ball` it isn't held any more. */
+export const shadeHand = (by: object, ball: HeldBall | null): void => {
+  if (ball) all.set(by, ball);
+  else if (!all.delete(by)) return;
+  let first: HeldBall | null = null;
+  for (const next of all.values())
+    if (
+      !first ||
+      (next.inPicture === first.inPicture ? next.metres < first.metres : next.inPicture)
+    )
+      first = next;
+  if (first) held.value.set(...first.at, BALL_RADIUS * first.share);
+  else held.value.w = 0;
 };
 
 /** For the fragment shader of whatever can hold a ball, after its own direct lighting. */
@@ -37,8 +50,10 @@ float behindBall( const in vec3 place, const in vec3 lamp ) {
   vec3 way = towardBall( place );
   float ahead = dot( way, lamp );
   float past = sqrt( max( 0.0, dot( way, way ) - ahead * ahead ) );
-  float soft = 0.0015 + 0.03 * max( ahead, 0.0 );
-  return smoothstep( 0.0, 0.3 * heldBall.w, ahead ) * ( 1.0 - smoothstep( heldBall.w - soft, heldBall.w + soft, past ) );
+  // Lamps are wide, and farther off the hand and the arm are in the way, or the park's own shadows do.
+  float soft = 0.004 + 0.1 * max( ahead, 0.0 );
+  float near = smoothstep( 0.0, 0.3 * heldBall.w, ahead ) * ( 1.0 - smoothstep( 1.5 * heldBall.w, 3.5 * heldBall.w, ahead ) );
+  return 0.9 * near * ( 1.0 - smoothstep( heldBall.w - soft, heldBall.w + soft, past ) );
 }
 /** How much of the light from all around it hides. */
 float besideBall( const in vec3 place, const in vec3 facing ) {

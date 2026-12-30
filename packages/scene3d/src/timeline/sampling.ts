@@ -1441,15 +1441,21 @@ export const handPoint = (track: ActorTrack, t: number, hand: HandKind): Vec3 =>
   return toWorld(root, scale, ballPoint(pose, hand, track.throws));
 };
 
-/** Which way that hand is turned: x across it, y out of the palm, z toward the fingertips. */
-export const handTurn = (track: ActorTrack, t: number, hand: HandKind): Quat => {
-  const { pose, root } = sampleActor(track, t);
-  const left = (hand === "glove") === (track.throws === "R");
+/** Which way a hand is turned: x across it, y out of the palm, z toward the fingertips. */
+export const turnOfHand = (
+  { pose, root }: ActorFrame,
+  throws: ActorTrack["throws"],
+  hand: HandKind,
+): Quat => {
+  const left = (hand === "glove") === (throws === "R");
   const [palm, dir] = left ? [pose.palmL, pose.handDirL] : [pose.palmR, pose.handDirR];
   const ahead = normalize(dir, [0, 0, 1]);
   const out = normalize(reject(palm, ahead));
   return multiply(axisAngle([0, 1, 0], root.yaw), fromBasis(cross(out, ahead), out, ahead));
 };
+
+export const handTurn = (track: ActorTrack, t: number, hand: HandKind): Quat =>
+  turnOfHand(sampleActor(track, t), track.throws, hand);
 
 /** Seconds a ball takes to pass between a player's own hands. */
 export const HAND_CHANGE = 0.07;
