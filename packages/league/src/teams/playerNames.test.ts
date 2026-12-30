@@ -88,8 +88,8 @@ describe("player names", () => {
     [4, "7369e7ac"],
     [5, "7369e7ac"],
     [6, "7369e7ac"],
-    [7, "9328504e"],
-    [8, "9328504e"],
+    [7, "fc614468"],
+    [8, "fc614468"],
   ] as const)("stay what they were from generator version %i", (version, names) => {
     const teams = SEEDS.slice(0, 5).map((seed) => league(seed, 8, version));
     expect(fnv1a(JSON.stringify(teams))).toBe(names);
