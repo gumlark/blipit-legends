@@ -4,6 +4,7 @@ import { createNoise } from "../variety";
 import { cageNet, padding, screenNet } from "./cordNets";
 import type { Mode } from "./dsp";
 import { addModes, addNoise, finish, silence } from "./dsp";
+import { pole, poleBright, poleScreen } from "./foulPole";
 import { air, effort } from "./pitchSounds";
 
 type Recipe = (rate: number, noise: () => number) => Float32Array;
@@ -190,6 +191,9 @@ const RECIPES: Record<SoundId, Recipe> = {
   screen: screenNet,
   net: cageNet,
   backstop: padding,
+  pole,
+  pole_bright: poleBright,
+  pole_screen: poleScreen,
   wall: (rate, noise) => {
     const out = silence(0.6, rate);
     addNoise(out, rate, noise, { at: 0, attack: 0.002, decay: 0.16, low: 50, high: 700, gain: 1 });

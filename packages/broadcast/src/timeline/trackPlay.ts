@@ -51,7 +51,7 @@ import {
   slideFor,
 } from "./inPlay";
 import { keepApart } from "./keepApart";
-import { backOnField } from "./offThePole";
+import { backOnField, onFoulPole } from "./offThePole";
 import { ontoTheHill } from "./ontoTheHill";
 import { cueOuts } from "./outCalls";
 import { outOfTheWay } from "./outOfTheWay";
@@ -138,6 +138,8 @@ const SLOWS_DOWN = 0.7;
 /** A later putout needs a separate carry after the catch (see retire). */
 const ONE_STRIDE = 0.3;
 
+/** Seconds after a ball strikes a foul pole until the crowd reacts. */
+const CLANGS = 0.5;
 const HANDLED = new Set<RecordedStep["type"]>(["fielded", "misplayed", "ballOver"]);
 
 const nearestBag = (at: GroundPoint): Bag | null =>
@@ -1174,7 +1176,8 @@ export const playAsRecorded = (
       .sort((a, b) => a.far - b.far)[0].role;
     draft.hit = { toward: directionOf(angle), fielder, chased: chasedBy(fielder), great: null };
     if (event.result === "homerun") {
-      draft.revealAt = gone;
+      // The pole is heard before the crowd is, as far out as it stands.
+      draft.revealAt = onFoulPole(draft.ball) ? gone + CLANGS : gone;
       draft.highlight = [start, gone + 1.5];
       const over: Vec3 = [wall[0][1], wall[0][2], wall[0][3]];
       const segments = [flight(contactAt, gone, delivery.crossing, over)];

@@ -1,4 +1,3 @@
-import type { Vec3 } from "@blipit/scene3d/field/geometry";
 import { BALL_RADIUS, fenceDistance } from "@blipit/scene3d/field/geometry";
 import { distanceToWall } from "@blipit/scene3d/renderer/ballpark/layout";
 import { flightVelocity } from "@blipit/scene3d/timeline/ballistics";

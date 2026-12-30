@@ -7,40 +7,21 @@ import { currentMovement, loadGamePhysics } from "@feat/gameplay/engineAdapter/p
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 
 import { startEngineGame } from "@test/helpers/engine";
+import { AT_POLE, hitTheFoulPole } from "@test/helpers/foulPole";
 
 import { buildPlayScript } from "./buildScript";
 import { TICKS } from "./recordedBall";
 
-type Hit = Parameters<NonNullable<BatPhysics["flyBall"]>>[0];
-
 let physics: BatPhysics;
-let flyBall: NonNullable<BatPhysics["flyBall"]>;
+let undo = () => {};
 beforeAll(async () => {
   physics = await loadGamePhysics();
-  flyBall = physics.flyBall!;
 }, 60000);
-afterEach(() => {
-  physics.flyBall = flyBall;
-});
+afterEach(() => undo());
 
-const rad = Math.PI / 180;
-const HARD = { speed: 45, angle: 24, spin: 180 };
 /** A whole game in which every hard fly ball leaves the bat toward the pole, up to the first of them. */
 const struck = async (spray: number) => {
-  const across = HARD.speed * Math.cos(HARD.angle * rad);
-  const toward = (ball: Hit): Hit => ({
-    ...ball,
-    position: { x: 0, y: 1, z: 0 },
-    velocity: {
-      x: across * Math.sin(spray * rad),
-      y: HARD.speed * Math.sin(HARD.angle * rad),
-      z: -across * Math.cos(spray * rad),
-    },
-    spin: { x: HARD.spin, y: 0, z: 0 },
-    weather: { ...ball.weather, wind: [0, 0], celsius: 22 },
-  });
-  const isHard = ({ velocity: { x, y, z } }: Hit) => Math.hypot(x, z) > 30 && y > 12 && -z > 0;
-  physics.flyBall = (ball, see) => flyBall(isHard(ball) ? toward(ball) : ball, see);
+  undo = hitTheFoulPole(physics, spray);
   const game = startEngineGame(37, {}, await loadGameEngine());
   for (let i = 0; i < 600; i++) {
     game.pitch();
@@ -74,8 +55,11 @@ describe("a ball off a foul pole", () => {
       const pole = script.onPole!;
       expect(pole.part).toBe(part);
       expect(pole.speed).toBeGreaterThan(5);
-      expect(pole.speed).toBeLessThan(HARD.speed);
+      expect(pole.speed).toBeLessThan(AT_POLE.speed);
       expect(pole.t).toBeCloseTo(contactOf(script) + path!.leaves!.tick / TICKS, 1);
+      const heard = script.cues.filter((c) => c.kind === "sound" && c.sound.startsWith("pole"));
+      expect(heard.map(({ t }) => t)).toEqual(part === "steel" ? [pole.t, pole.t] : [pole.t]);
+      expect(script.revealAt - pole.t).toBeGreaterThan(0.48);
       const end = script.ball.at(-1)!;
       expect(end.kind).toBe("dead");
       // Back on the field, and nothing sinks into the grass.

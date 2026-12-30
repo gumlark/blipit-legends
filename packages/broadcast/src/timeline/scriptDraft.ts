@@ -23,6 +23,7 @@ import type { PlayEvent } from "@feat/gameplay/context/playEvents";
 import type { ActorOptions } from "./actorDraft";
 import { ActorDraft } from "./actorDraft";
 import { BallDraft } from "./ballDraft";
+import { ballHitsPole } from "./ballHitsPole";
 import { handleBall } from "./ballInHand";
 import { pocketed, stoppedByNet } from "./intoBigNet";
 import { onFoulPole } from "./offThePole";
@@ -91,6 +92,7 @@ const LET_GO = 0.2;
 export type MovementSource =
   | ActorTrack["movement"]
   | ((measurements?: PlayerCustomization["physical"]) => ActorTrack["movement"]);
+
 export class ScriptDraft {
   readonly actors = new Map<ActorRole, ActorDraft>();
   private readonly gameBall = new BallDraft();
@@ -310,6 +312,8 @@ export class ScriptDraft {
     });
     const flown = overHeads(ball, actors, this.throws);
     const inNet = stoppedByNet(flown);
+    const onPole = onFoulPole(flown);
+    if (onPole) this.cues.push(...ballHitsPole(onPole));
     return {
       event,
       duration,
@@ -320,7 +324,7 @@ export class ScriptDraft {
       actors,
       ball: inNet ? pocketed(flown, inNet) : flown,
       inNet,
-      onPole: onFoulPole(flown),
+      onPole,
       spareBalls,
       cues: [...this.cues].sort((a, b) => a.t - b.t),
       shots: [...this.shots].sort((a, b) => a.t - b.t),

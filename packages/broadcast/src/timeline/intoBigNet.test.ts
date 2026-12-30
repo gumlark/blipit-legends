@@ -1,6 +1,6 @@
 import type { Vec3 } from "@blipit/scene3d/field/geometry";
 import { BALL_RADIUS } from "@blipit/scene3d/field/geometry";
-import { bigNetBetween, netPushed } from "@blipit/scene3d/renderer/ballpark/bigNet";
+import { bigNetBetween, netHolds, netPushed } from "@blipit/scene3d/renderer/ballpark/bigNet";
 import { flight, flightPosition } from "@blipit/scene3d/timeline/ballistics";
 import type { BallSegment } from "@blipit/scene3d/timeline/types";
 import { describe, expect, it } from "vitest";
@@ -49,6 +49,26 @@ describe("a ball in the net behind the plate", () => {
     expect(deepest).toBeGreaterThan(0.4);
     expect(was[1]).toBeCloseTo(BALL_RADIUS, 5);
     expect(was[2]).toBeLessThan(touch.at[2] - 0.5);
+  });
+
+  it("stays in the pocket when it was still rising, and doesn't climb up the net", () => {
+    const rising = flight(0, 0.75, [0, 1, 0], [1.5, 7.5, 19.5]);
+    const touch = throughNet(rising)!;
+    // The engine's ball slides on along its still net.
+    const [x, y, z] = touch.at;
+    const on = flight(touch.t, touch.t + 0.6, touch.at, [x + 0.4, y + 0.7, z - 0.6]);
+    const ball = pocketed([{ ...rising, t1: touch.t, to: touch.at }, on], touch);
+    const deep = (after: number) => netPushed(touch.speed, after);
+    let was = placeOf(ball, touch.t);
+    for (let after = 0; after < netHolds(touch.speed); after += 1 / 120) {
+      const is = placeOf(ball, touch.t + after);
+      const off = is.map((v, n) => v - touch.at[n]!);
+      const out = off.reduce((sum, v, n) => sum + v * touch.way[n]!, 0);
+      const beside = Math.hypot(...off.map((v, n) => v - out * touch.way[n]!));
+      if (after < 0.2) expect(beside).toBeLessThan(0.06);
+      expect(Math.hypot(...is.map((v, n) => v - was[n]))).toBeLessThan(0.35);
+      was = is;
+    }
   });
 
   it("sees a stop that the engine wrote down before the ball was there", () => {

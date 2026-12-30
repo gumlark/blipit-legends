@@ -116,8 +116,8 @@ export const pocketed = (ball: BallSegment[], touch: BigNetTouch): BallSegment[]
     const k = i / steps;
     // From the face of the net, wherever that is by now, back to where the engine has the ball.
     const net = plus(surface, way, netPushed(speed, t - t0));
-    const out = dot(net, way) * (1 - k * k) + dot(engine, way) * k * k;
-    return { t, at: plus(engine, way, out - dot(engine, way)) };
+    // The pocket holds it sideways and up and down as well: it slides out only as the net lets go.
+    return { t, at: plus(net, plus(engine, net, -1), k ** 3) };
   });
   const lead = before[before.length - 1];
   if (lead?.kind === "flight") {

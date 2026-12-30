@@ -12,6 +12,8 @@ export interface FieldPlayer {
   play(sound: SoundId, at: Vec3 | null, gain: number, seconds?: number): Lasting | null;
 }
 
+/** Far out, and heard after it is seen. */
+const LATE: ReadonlySet<SoundId> = new Set(["pole", "pole_bright", "pole_screen"]);
 /** How much slower or faster the air goes round for the next pitch, so that no two are the same. */
 const AIR_SPEEDS = [1, 1.05, 0.96, 1.02];
 
@@ -41,7 +43,7 @@ export const createFieldPlayer = (
       const count = counts.get(sound) ?? 0;
       counts.set(sound, count + 1);
       const source = ctx.createBufferSource();
-      const { node, seconds } = stage.place(at);
+      const { node, seconds } = LATE.has(sound) ? stage.placeFar(at) : stage.place(at);
       const out = { gain, destination: node, when: ctx.currentTime + seconds };
       if (sound === "pitch_hiss") {
         source.buffer = take(sound, 0);
