@@ -104,8 +104,8 @@ class Shell:
                     self.patch(face, label)
 
     def eyelet(self, i):
-        # Leave the first-base break clear of the crossing rim lace.
-        if self.p.role == "first" and i == 20:
+        # Leave the first-base and fielder break clear of the crossing rim lace.
+        if not self.p.catcher and i == 20:
             return False
         return i in (0, 2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 22, 39, 41, 43) and not (
             any(a <= i < b and c <= 9 < d for a, b, c, d in self.holes)

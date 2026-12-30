@@ -152,4 +152,10 @@ def curve(p, i, r, xy):
         mid = 0.50 * (front + back)
         front += 0.14 * roll * (mid + 4.8 - front)
         back += 0.14 * roll * (mid - 4.8 - back)
+    if 24 <= i <= 36:
+        # The sides of the hand opening turn down sharply at the wrist.
+        edge = max(0, abs(i - 30) - 3)
+        taper = min(1.0, edge / 2) * np.clip((r - 0.68) / 0.32, 0, 1) ** 2
+        front -= taper * 21
+        back += taper * 21
     return float(front), float(back)
