@@ -124,6 +124,18 @@ describe("createPracticeWalt", () => {
     expect(speak).not.toHaveBeenCalled();
   });
 
+  it("fetches the words for the next great hits before there is one", async () => {
+    const walt = createPracticeWalt({ seed: 1, output: sound("running"), library });
+    walt.swung({ came: "other" });
+    await vi.waitFor(() => expect(prepare).toHaveBeenCalled());
+    const fetched = (prepare.mock.calls as unknown as [{ text: string }][]).map(
+      ([line]) => line.text,
+    );
+    walt.swung(LONG_ONE);
+    await vi.waitFor(() => expect(speak).toHaveBeenCalledOnce());
+    expect(fetched).toContain(speak.mock.calls[0]![0].text);
+  });
+
   it("fetches the list of recordings ahead, and is silent when it comes too late", async () => {
     let clock = 0;
     vi.spyOn(performance, "now").mockImplementation(() => clock);

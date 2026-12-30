@@ -61,7 +61,7 @@ export const PRACTICE = {
     "That ball left in a hurry.",
     "Now that is how you do it.",
     "There's a dent in that one.",
-    "That's the one they put on the poster.",
+    "Save some for the rest of us.",
     "Ring the bell for that one.",
     "My coffee just jumped.",
     "That baseball has a story to tell now.",
@@ -96,7 +96,7 @@ export const PRACTICE = {
     "Straight into the dirt. The dirt won.",
     "Somebody tell that ball about the sky.",
     "A little more under it next time.",
-    "Well, the grass got a haircut.",
+    "That one went the whole way on foot.",
     "That one never left the ground floor.",
   ],
   popUp: [

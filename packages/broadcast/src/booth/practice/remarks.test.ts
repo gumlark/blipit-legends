@@ -100,12 +100,23 @@ describe("Walt at the cage", () => {
     for (let i = 0; i < 5; i++) {
       const next = ahead();
       expect(ahead()).toEqual(next);
-      expect(next).toEqual([of("homer"), of("crushed")]);
+      expect(next.slice(0, 3)).toEqual([of("homer"), of("crushed"), of("moonshot")]);
       expect(next).toContain(about({ came: "homer" })());
       about({ came: "foul" });
       expect(next).toContain(about({ came: "hit", mph: 101 })());
       about({ came: "foul" });
     }
+  });
+
+  it("goes by what can be played now, for those too", () => {
+    let isGone = (_: string) => (PRACTICE.crushed as readonly string[]).includes(_);
+    const { about, ahead } = createRemarks(3, (text) => !isGone(text));
+    const [homer, hit] = ahead();
+    expect(hit).toEqual(of("hit"));
+    isGone = (text) => text === homer;
+    const [other] = ahead();
+    expect(other).not.toBe(homer);
+    expect(about({ came: "homer" })()).toBe(other);
   });
 
   it("says nothing else twice in a visit, however long", () => {

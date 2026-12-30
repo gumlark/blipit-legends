@@ -51,7 +51,8 @@ export interface Remarks {
   ahead(): string[];
 }
 
-const GREAT = ["homer", "crushed"] as const;
+/** What can be said of a great hit. Of each group the first one with words left will be used. */
+const GREAT = [["homer"], ["crushed", "hit"], ["moonshot"], ["newLongest"], ["faster"]] as const;
 
 const isStreak = (length: number, { first, many }: { first: number; many: number }): boolean =>
   length === first || (length >= many && (length - many) % AGAIN_AFTER === 0);
@@ -71,12 +72,15 @@ export const createRemarks = (seed: number | string, canSay: CanSay): Remarks =>
   const upNext = new Map<PracticeMoment, string>();
   const roll = (sides: number) => parseInt(fnv1a(`${seed}|${++clock}`), 16) % sides;
 
+  const leftOf = (moment: PracticeMoment): readonly string[] =>
+    PRACTICE[moment].filter((text) => !said.has(text) && canSay(text));
+
   const draw = (moment: PracticeMoment): string | null => {
-    const isLeft = (text: string) => !said.has(text) && canSay(text);
+    const left: readonly string[] = leftOf(moment);
     const next = upNext.get(moment);
     upNext.delete(moment);
-    const left = PRACTICE[moment].filter(isLeft);
-    const text = next && isLeft(next) ? next : (left[roll(Math.max(1, left.length))] ?? null);
+    const text =
+      next && left.includes(next) ? next : (left[roll(Math.max(1, left.length))] ?? null);
     if (text) said.add(text);
     return text;
   };
@@ -135,12 +139,17 @@ export const createRemarks = (seed: number | string, canSay: CanSay): Remarks =>
     },
     unheard: (text) => void said.delete(text),
     ahead() {
-      for (const moment of GREAT) {
-        const left = PRACTICE[moment].filter((text) => !said.has(text) && canSay(text));
-        const text = left[roll(Math.max(1, left.length))];
-        if (text && !upNext.has(moment)) upNext.set(moment, text);
-      }
-      return [...upNext.values()];
+      return GREAT.flatMap((moments) => {
+        for (const moment of moments) {
+          const left = leftOf(moment);
+          const known = left.find((text) => text === upNext.get(moment));
+          const text = known ?? left[roll(Math.max(1, left.length))];
+          if (!text) continue;
+          upNext.set(moment, text);
+          return [text];
+        }
+        return [];
+      });
     },
   };
 };
