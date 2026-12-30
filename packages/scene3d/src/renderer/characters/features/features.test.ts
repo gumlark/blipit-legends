@@ -121,6 +121,57 @@ describe("sizes of a face", () => {
   });
 });
 
+describe("the controls of a face", () => {
+  /** How far apart, wide or thick what a control changes is, in metres. */
+  const measure = (name: string, { position, uv, count }: PartGeometry): number => {
+    const at = (u: number, v: number): number => {
+      let [best, least] = [0, Infinity];
+      for (let i = 0; i < count; i++) {
+        const off = Math.hypot(uv[i * 2] - u, uv[i * 2 + 1] - v);
+        if (off < least) [best, least] = [i, off];
+      }
+      return best * 3;
+    };
+    const apart = (a: number, b: number) =>
+      Math.hypot(...[0, 1, 2].map((k) => position[a + k] - position[b + k]));
+    const across = (x: number, v: number) => apart(at(0.5 - x, v), at(0.5 + x, v));
+    switch (name) {
+      case "eyeSize":
+        return apart(at(0.535, 0.722), at(0.61, 0.722));
+      case "eyeSpacing":
+        return across(0.072, 0.74);
+      case "noseWidth":
+        return across(0.033, 0.655);
+      case "noseLength":
+        return position[at(0.5, 0.65) + 2];
+      case "mouthWidth":
+        return across(0.05, 0.596);
+      case "lips":
+        return position[at(0.5, 0.588) + 2];
+      default:
+        return across(0.13, 0.53);
+    }
+  };
+
+  it.each(["eyeSize", "eyeSpacing", "noseWidth", "noseLength", "mouthWidth", "lips", "jaw"])(
+    "makes more of it with more %s, a step at a time",
+    (name) => {
+      const sizes = [-1, -0.5, 0, 0.5, 1].map((size) =>
+        measure(name, reshapeHead(heads, "near", { [name]: size })),
+      );
+      for (let i = 1; i < sizes.length; i++) expect(sizes[i]).toBeGreaterThan(sizes[i - 1]);
+    },
+  );
+
+  it("always starts from the face itself, however often a slider moves", () => {
+    const before = heads.get("near")!.position.slice();
+    const once = reshapeHead(heads, "near", { jaw: 0.4, lips: 1 }).position.slice();
+    for (let i = 0; i < 20; i++) reshapeHead(heads, "near", { jaw: i / 10 - 1, noseWidth: 1 });
+    expect(reshapeHead(heads, "near", { jaw: 0.4, lips: 1 }).position).toEqual(once);
+    expect(reshapeHead(heads, "near", { jaw: 0 }).position).toEqual(before);
+  });
+});
+
 describe("hair", () => {
   it("presses long hair of the photograph down to the skull", () => {
     const head = heads.get("near")!;
@@ -575,7 +626,7 @@ describe("somebody with chosen features", () => {
     const spec = { id: "ann", kind: "player" } as const;
     const wearing = (features?: PlayerFeatures) =>
       createIdentity(spec, { face: LONG_HAIRED, tint: 1, beard: [0, 0, 0], features });
-    const painted = new PaintedFaces();
+    const painted = new PaintedFaces(photo);
     expect(painted.wear(photo, wearing()).color).toBe(photo.color);
     expect(painted.wear(photo, wearing({ lips: 1 })).color).toBe(photo.color);
 
