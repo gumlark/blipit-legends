@@ -29,15 +29,19 @@ it("waits nowhere but on a new address that hasn't heard yet", () => {
   expect(askOldAddress).not.toHaveBeenCalled();
 });
 
-it.each([true, false])("goes on after the answer %s", async (played) => {
+it("goes on once the old address has said what it has noted", async () => {
   at("https://legends.blipit.net");
-  answers(played);
+  answers(true);
+  vi.mocked(askOldAddress).mockImplementationOnce((...args) => {
+    noteTold();
+    return vi.mocked(askOldAddress)(...args);
+  });
   expect(await beforeCounting()).toBe(true);
 });
 
-it("stays held without an answer, and asks again next time", async () => {
+it.each([true, false, null])("stays held after only %s, and asks again", async (played) => {
   at("https://staging.legends.blipit.net");
-  answers(null);
+  answers(played);
   expect(await beforeCounting()).toBe(false);
   expect(wasTold()).toBe(false);
 });

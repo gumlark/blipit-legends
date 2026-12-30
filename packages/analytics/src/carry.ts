@@ -24,7 +24,10 @@ const kept = (win: Window): { answer?: unknown; at?: unknown } => {
   }
 };
 
-/** What this address has to hand on, or null when there is nothing. */
+/**
+ * What this address has to hand on, an empty object when there is nothing. Null only when storage
+ * can't be read: the new address must not take that for "nothing".
+ */
 export const readCarried = (win: Window): string | null => {
   try {
     const { answer, at } = kept(win);
@@ -34,7 +37,7 @@ export const readCarried = (win: Window): string | null => {
       no: answer === "no" && typeof at === "number" ? at : undefined,
       dates: readVisitDates(win) ?? undefined,
     };
-    return carried.no === undefined && !carried.dates ? null : JSON.stringify(carried);
+    return JSON.stringify(carried);
   } catch {
     return null; // Storage blocked.
   }

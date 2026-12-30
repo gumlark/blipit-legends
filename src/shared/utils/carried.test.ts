@@ -45,7 +45,7 @@ it("carries Don't count me, which forgets what was noted here", () => {
 
 it("carries a No thanks, and never a yes", () => {
   localStorage.setItem(ANSWER, JSON.stringify({ version: 2, answer: "yes", at: 5 }));
-  expect(readCarried(window)).toBeNull();
+  expect(readCarried(window)).toBe("{}");
   take({ no: 5 });
   expect(JSON.parse(localStorage.getItem(ANSWER)!)).toEqual({ version: 2, answer: "no", at: 5 });
   take({ no: 9 });

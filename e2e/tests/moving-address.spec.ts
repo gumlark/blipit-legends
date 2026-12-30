@@ -120,6 +120,22 @@ test.describe("without a second window", () => {
     expect(
       await page.evaluate(() => JSON.parse(localStorage.getItem("blipit:visitDates")!)),
     ).toMatchObject({ first: note.first, made: note.made });
+    expect(
+      await page.evaluate(() => localStorage.getItem("blipit:old-address-told")),
+    ).not.toBeNull();
+  });
+
+  test("an old version that says nothing about the player is asked again", async ({ page }) => {
+    // Answers the question about games, as the version before this one does.
+    await page.route(from + "/recover/", (route) =>
+      route.fulfill({
+        contentType: "text/html",
+        body: `<script>parent.postMessage({ protocol: "blipit-transfer/1", type: "here", payload: "yes" }, "${to}")</script>`,
+      }),
+    );
+    await page.goto(to + "/");
+    await expect(notice(page)).toBeVisible({ timeout });
+    expect(await page.evaluate(() => localStorage.getItem("blipit:old-address-told"))).toBeNull();
   });
 
   test("a game open on the old address is no reason to lose anything", async ({ page }) => {

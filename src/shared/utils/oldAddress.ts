@@ -71,9 +71,7 @@ export function askOldAddress(origin = location.origin): OldAddress | null {
 
   const played = next(ANSWER_MS, (event) => {
     if (isFrom(event, CARRIED)) takeFromOld(String(event.data.payload));
-    if (!isFrom(event, HERE)) return undefined;
-    noteTold();
-    return { value: event.data.payload === "yes" };
+    return isFrom(event, HERE) ? { value: event.data.payload === "yes" } : undefined;
   });
   document.body.append(frame);
   return {

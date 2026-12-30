@@ -24,7 +24,7 @@ const NEW_ADDRESSES = ["legends.blipit.net", "staging.legends.blipit.net"];
 
 /**
  * Null where nothing has to wait. On a new address that hasn't heard yet, asks the old one and
- * resolves to whether it answered. Without an answer nothing may be counted on this visit.
+ * resolves to whether it has heard. Without that nothing may be counted on this visit.
  */
 export function beforeCounting(): Promise<boolean> | null {
   if (!NEW_ADDRESSES.includes(window.location.hostname) || wasTold()) return null;
@@ -32,9 +32,10 @@ export function beforeCounting(): Promise<boolean> | null {
     .then(async ({ askOldAddress }) => {
       const address = askOldAddress();
       if (!address) return false;
-      const answered = (await address.played) !== null;
+      await address.played;
       address.close();
-      return answered;
+      // A version there from before this says whether it has games, and nothing about the player.
+      return wasTold();
     })
     .catch(() => false);
 }
