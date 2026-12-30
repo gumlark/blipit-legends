@@ -1,5 +1,6 @@
 export * from "./ball";
 export { baseball, placeOf } from "./ballpark";
+export { BASE_MIDDLE } from "./bases";
 export type { BatPhysics } from "./batPhysics";
 export { gloveMeets, type OnTheMound, SHAKEN, strikesHim, struckHim } from "./comebacker";
 export * from "./dives";

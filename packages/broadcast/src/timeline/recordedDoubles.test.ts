@@ -381,9 +381,8 @@ it("slides over the inside corner of third, loses the bag and gets a foot back",
     const [x, , z] = toWorld(root, scale, pose.pelvis);
     return [x, z] as const;
   };
-  // Two people side by side need about 60 cm from hips to hips.
   for (let t = zero + slide.contact! / TICKS; t < zero + slide.retouch! / TICKS; t += 0.01)
-    expect(distance(hips(covering, t), hips(runner, t))).toBeGreaterThan(0.75);
+    expect(distance(hips(covering, t), hips(runner, t))).toBeGreaterThan(0.85);
   const reach = 0.055;
   expect(gap(Math.floor((slide.lost! + slide.retouch!) / 2))).toBeGreaterThan(reach);
   expect(gap(Math.ceil(slide.contact!))).toBeLessThan(reach + 0.008);

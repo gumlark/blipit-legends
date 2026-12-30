@@ -156,5 +156,8 @@ export const wayTo = (bag: Bag, way: 1 | -1) => {
     /** From where the base paths meet to the middle of the base, along that way and to its right. */
     along: (mx - x) * dx + (mz - z) * dz,
     across: (mz - z) * dx - (mx - x) * dz,
+    /** How far the base reaches from its middle to the right of that way, or to the left. */
+    reaches: (side: number): number =>
+      Math.max(...cornersOf(bag).map(([cx, cz]) => Math.sign(side) * (cz * dx - cx * dz))),
   };
 };

@@ -2,7 +2,7 @@ import type { Bag, FielderNow, GroundSpot, RunnerNow, Weather } from "../contrac
 import { clamp, hypot } from "../math";
 import type { Dice } from "../random";
 import { TICKS } from "./ball";
-import { BASE_MIDDLE, fromBase, reachesBase, wayTo } from "./bases";
+import { BASE_HALF, BASE_MIDDLE, fromBase, reachesBase, wayTo } from "./bases";
 import type { BatPhysics } from "./batPhysics";
 import { BAG_AT, LEG } from "./field";
 import { slideFriction } from "./surface";
@@ -39,6 +39,9 @@ export const slidePoint = ({ bag, way, offset, lateral, kind }: Slide): GroundSp
   const along = offset - front(bag, kind);
   return [x + dx * along - dz * lateral, z + dz * along + dx * lateral];
 };
+
+/** Where the way to a base runs, seen from the base's middle: along the foul line, or right at it. */
+export const lineBeside = (bag: Bag, way: 1 | -1): number => -wayTo(bag, way).across;
 
 /** Commit to a particular line while the throw is still live. Effort and foot
  * placement vary, never a draw for whether the runner will be safe. */
@@ -78,7 +81,9 @@ export const beginSlide = (
   // Tuning parameters for lateral accuracy and capacity to brace. A late
   // start and poor traction reduce control. Player speed already reflects fatigue.
   const late = clamp(1 - gap / (speed * 0.35), 0, 1);
-  const aim = (kind === "hook" ? 0.145 : kind === "head" ? 0.072 : 0.038) * side;
+  // Seen from third, home plate is far narrower on its foul side than any base.
+  const narrow = Math.min(1, to.reaches(side) / BASE_HALF);
+  const aim = (kind === "hook" ? 0.145 : kind === "head" ? 0.072 : 0.038) * side * narrow;
   const error =
     (0.046 + late * 0.025 + (0.4 - friction) * 0.12) * dice.normal("slideAim", runner.id, bag);
   // Headfirst slides brace with the hands, outside the measured leg action.
@@ -91,7 +96,7 @@ export const beginSlide = (
     start: tick,
     phase: "enter",
     offset: -entry,
-    lateral: -to.across,
+    lateral: lineBeside(bag, way),
     speed,
     entry,
     aim: clamp(aim + error, -0.45, 0.45),
@@ -128,8 +133,9 @@ const PAST = 1;
 const farSide = (physics: BatPhysics, slide: Slide): number => {
   const beyond = { ...slide, offset: front(slide.bag, slide.kind) + PAST };
   const back = touches(physics, beyond, 0, -2 * PAST, 1);
-  // It holds on by no more than a graze of a corner.
-  return back === undefined ? slide.offset : beyond.offset - back * 2 * PAST;
+  if (back !== undefined) return beyond.offset - back * 2 * PAST;
+  // A cast that only grazes a corner can come back empty, and once in 100,000 any other.
+  return fromBase(slidePoint(slide), slide.bag) <= radius(slide.kind) ? Infinity : slide.offset;
 };
 
 /** Where a defender's shoe is, who reaches for the middle of the base with it.
@@ -206,7 +212,7 @@ const approach = (slide: Slide, physics: BatPhysics, tick: number): Step => {
     const progress = clamp(1 + (slide.offset + dz) / slide.entry, 0, 1);
     const arc = slide.kind === "hook" ? 0.82 * Math.sign(slide.aim) * progress * (1 - progress) : 0;
     // He runs along the foul line, or from second with the middle of it, and slides over from there.
-    const line = -wayTo(slide.bag, slide.way).across;
+    const line = lineBeside(slide.bag, slide.way);
     dx = line + progress * (slide.aim - line) + arc - slide.lateral;
   }
   // Home plate is widest before its middle, and a corner of it can lie nearer than its front.
@@ -216,7 +222,9 @@ const approach = (slide: Slide, physics: BatPhysics, tick: number): Step => {
   slide.lateral += dx * (hit ?? 1);
   if (hit === undefined) {
     const past = !returning && slide.offset > 0;
-    if (past && touches(physics, slide, 0, PAST, 1) === undefined) slide.phase = "miss";
+    // He has gone by, or he has come to rest in front of a slanted side of the plate.
+    if (past && (!slide.speed || touches(physics, slide, 0, PAST, 1) === undefined))
+      slide.phase = "miss";
     return {};
   }
   const at = tick - 1 + hit;

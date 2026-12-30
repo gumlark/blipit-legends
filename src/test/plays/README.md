@@ -14,3 +14,5 @@ They were picked by eye for a reason, such as a runner who brakes twice or a cat
 - `712-252.json`: the first baseman picks up a grounder 7 m from first and runs it to the bag himself.
 
 All of them were recorded by engine 11 (commit 5761070e1), except `over-heads-*`, recorded on commit d0b90ff62, and `712-252`, by engine 17 (commit 35d583347). Don't edit them. A test for how the engine plays now belongs on a live game and looks for the play it needs.
+
+Engines before 22 slid at a square around the corner where the base paths meet. All of first and third lies inside that corner, so `recordedGame.ts` moves those slides and their tags onto the real base as it reads them.

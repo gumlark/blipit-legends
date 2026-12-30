@@ -46,6 +46,7 @@ import {
   landingDrop,
   leaveFeet,
   LEG,
+  lineBeside,
   loosePath,
   LUNGE_LASTS,
   lungeReach,
@@ -1012,7 +1013,11 @@ export const tickPlay = (
         const beforeSlide =
           clock.slides?.get(runner) ??
           (afterSlide?.start === play.tick
-            ? { ...afterSlide, lateral: 0, offset: -afterSlide.entry }
+            ? {
+                ...afterSlide,
+                lateral: lineBeside(afterSlide.bag, afterSlide.way),
+                offset: -afterSlide.entry,
+              }
             : undefined);
         if (beforeSlide && afterSlide) {
           const end = clock.arrivals.find((a) => a.runner === runner)?.when ?? 1;
