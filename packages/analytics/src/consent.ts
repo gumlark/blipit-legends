@@ -1,98 +1,112 @@
-import { DAY_MS, VISITOR } from "./storage";
+import { type Choice, readChoice, validAge, writeChoice } from "./choice";
+import { newId } from "./storage";
 import type { Answer, Reporter } from "./types";
 const ANSWER_KEY = "blipit:recordingAnswer";
-// Recording permission expires. A full opt-out lasts until the player changes it.
-const ANSWER_LASTS_MS = 180 * DAY_MS;
 // Older builds discard answers they don't recognize. Keep the full opt-out separate.
 const OPT_OUT = "blipit:countingOff";
+/** Set once this site's own older answer has been merged into the shared one. */
+const SHARED = "blipit:choiceShared";
+
+const PRIVATE: Record<Answer, number> = { off: 2, no: 1, yes: 0 };
 
 export function consent(win: Window, environment: Reporter["environment"], mayRemember: boolean) {
-  const optedOut = () => {
-    if (environment !== "production") return false;
+  const get = (key: string) => {
     try {
-      return win.localStorage.getItem(OPT_OUT) === "1";
+      return win.localStorage.getItem(key);
     } catch {
-      return false; // The in-memory choice still applies.
+      return null; // The in-memory choice still applies.
     }
   };
-  const removeAnswer = () => {
+  const put = (key: string, value: string) => {
     try {
-      win.localStorage.removeItem(ANSWER_KEY);
+      win.localStorage.setItem(key, value);
+      return true;
     } catch {
-      /* This page still honors the choice. */
+      return false;
     }
   };
-  const saveAnswer = (answer: Answer, at: number) => {
+  const drop = (key: string) => {
     try {
-      win.localStorage.setItem(ANSWER_KEY, JSON.stringify({ version: 2, answer, at }));
+      win.localStorage.removeItem(key);
+      return true;
     } catch {
-      removeAnswer();
+      return false;
     }
   };
-  const keptAnswer = (): Answer | undefined => {
-    if (!mayRemember) return;
-    if (optedOut()) return "off";
+  const keepNo = (at: number) => put(ANSWER_KEY, JSON.stringify({ version: 3, answer: "no", at }));
+  /** A no or an opt-out kept on this site. A yes is never kept here: older ones are asked again. */
+  const localChoice = (): Choice | undefined => {
+    if (get(OPT_OUT) === "1") return { answer: "off", at: Date.now() };
     try {
-      const kept = JSON.parse(win.localStorage.getItem(ANSWER_KEY) ?? "null");
+      const kept = JSON.parse(get(ANSWER_KEY) ?? "null");
       if (!kept) return;
-      if (kept.version === 2 && kept.answer === "off") return "off";
-      const age = Date.now() - kept.at;
-      const validYes =
-        kept.answer === "yes" &&
-        (kept.version === 2 ||
-          (kept.version === undefined &&
-            typeof kept.visitor === "string" &&
-            VISITOR.test(kept.visitor)));
-      if (
-        Number.isSafeInteger(kept.at) &&
-        age >= 0 &&
-        age < ANSWER_LASTS_MS &&
-        (kept.answer === "no" || validYes)
-      ) {
-        // Migrate the old answer without retaining its device id or extending consent.
-        if (kept.version !== 2 || "visitor" in kept) saveAnswer(kept.answer, kept.at);
-        return kept.answer;
+      if (kept.answer === "off") return { answer: "off", at: Date.now() };
+      if (kept.answer === "no" && validAge(kept.at)) {
+        // Older records may hold more, such as a device id. Keep the answer and its day only.
+        if (kept.version !== 3) keepNo(kept.at);
+        return { answer: "no", at: kept.at };
       }
-      removeAnswer();
     } catch {
-      // Storage unavailable or corrupt. Never infer recording permission.
+      /* Corrupt. Never infer recording permission. */
     }
+    drop(ANSWER_KEY);
+  };
+  /** The shared answer. It takes in this site's older one once, and the more private one wins. */
+  const sharedChoice = (): Choice | undefined => {
+    const shared = readChoice(win);
+    const own = localChoice();
+    const keep =
+      own && (!shared || (!get(SHARED) && PRIVATE[own.answer] > PRIVATE[shared.answer]))
+        ? own
+        : shared;
+    if (keep && (keep !== shared || keep.answer === "off")) writeChoice(win, keep);
+    if (keep) put(SHARED, "1");
+    return keep;
+  };
+  const optedOut = () =>
+    environment === "production" &&
+    (readChoice(win)?.answer ?? (get(OPT_OUT) === "1" ? "off" : undefined)) === "off";
+  const keptAnswer = (): Answer | undefined => {
+    if (mayRemember) return sharedChoice()?.answer;
+  };
+  /** Only a player who said OK has one. */
+  const playerId = () => (mayRemember ? readChoice(win)?.id : undefined);
+  const keep = (answer: Answer) => {
+    const before = readChoice(win);
+    const at = Date.now();
+    const id = answer === "yes" ? (before?.id ?? newId()) : undefined;
+    writeChoice(win, { answer, at, id });
+    put(SHARED, "1");
+    if (answer === "no") keepNo(at);
+    else drop(ANSWER_KEY);
   };
 
   const attach = (report: Reporter, forget: () => void, restart: () => void) => {
     const applyAnswer = (answer: Answer | undefined) => {
       if (answer === report.answer) return;
-      const wasOff = report.answer === "off";
+      const before = report.answer;
       report.answer = answer;
       if (answer === "off") forget();
-      if (answer === "off" || wasOff) restart();
+      // Nothing after a yes is taken back is to be joined to what came before.
+      if (answer === "off" || before === "off" || before === "yes") restart();
     };
     report.readAnswer = () => applyAnswer(keptAnswer());
     report.setAnswer = (answer) => {
       if (!mayRemember || !["yes", "no", "off"].includes(answer)) return;
       if (answer === "off") {
         applyAnswer("off");
-        removeAnswer();
-        try {
-          win.localStorage.setItem(OPT_OUT, "1");
-        } catch {
-          saveAnswer("off", Date.now());
-        }
+        keep("off");
+        put(OPT_OUT, "1");
         return;
       }
       // A stale recording prompt must not cancel another tab's opt-out.
       if (report.answer !== "off" && optedOut()) return applyAnswer("off");
-      saveAnswer(answer, Date.now());
-      if (report.answer === "off") {
-        try {
-          win.localStorage.removeItem(OPT_OUT);
-        } catch {
-          return;
-        }
-      }
+      if (report.answer === "off" && get(OPT_OUT) && !drop(OPT_OUT)) return;
+      drop(OPT_OUT);
+      keep(answer);
       applyAnswer(answer);
     };
     report.readAnswer();
   };
-  return { attach, optedOut };
+  return { attach, optedOut, playerId };
 }

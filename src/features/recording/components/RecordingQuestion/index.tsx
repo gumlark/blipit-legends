@@ -43,9 +43,10 @@ const RecordingQuestion: React.FunctionComponent = () => {
         <Words>
           <h2 id="recording-question">Can we record your visit?</h2>
           <p>
-            If you say OK, we record your taps, clicks and scrolling in the game, to see what works.
-            Names and what you type stay hidden. You can change your answer in Settings at any time.
-            Under 16? Please choose No thanks.
+            If you say OK, we record your taps, clicks and scrolling in all BlipIt sports games, to
+            see what works. Names and what you type stay hidden. We also use a cookie to know when
+            you come back and which BlipIt sports games you play. You can change your answer in
+            Settings at any time. Under 16? Please choose No thanks.
           </p>
           <p>
             Either way, we count visits, clicks and errors with PostHog, and note your country,

@@ -56,7 +56,7 @@ export function startVisits(win: Window, config: VisitConfig): PageFilter {
   report.canSend = canSend;
 
   report.project = config.project;
-  const visit = createVisit(win, report, mayRemember);
+  const visit = createVisit(win, report, mayRemember, choices.playerId);
   choices.attach(
     report,
     () => {

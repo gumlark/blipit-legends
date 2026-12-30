@@ -15,6 +15,10 @@ const EDGE = "Mozilla/5.0 (Windows NT 10.0) Chrome/143.0 Safari/537.36 Edg/143.0
 
 const STAMP = { version: "1.2.0", sha: "abc1234" };
 
+const ID = "01a29f87-3900-7c18-a214-dc5db859a1be";
+/** The cookies of every page here, as of one site. */
+const jar = new Map<string, string>();
+
 /** Runs the file as a page of `url` would. */
 const visit = (
   url: string,
@@ -37,8 +41,15 @@ const visit = (
   const document = {
     referrer,
     currentScript: { dataset: { ...STAMP, ...(isHelp && { page: "help", route: helpRoute }) } },
+    get cookie() {
+      return [...jar].map((pair) => pair.join("=")).join("; ");
+    },
     set cookie(cookie: string) {
       cookies.push(cookie);
+      const [pair, ...rest] = cookie.split("; ");
+      const [name, value] = pair.split("=");
+      if (rest.includes("Max-Age=0")) jar.delete(name);
+      else jar.set(name, value);
     },
   };
   const browser = {
@@ -76,6 +87,7 @@ afterEach(() => {
 });
 
 beforeEach(() => {
+  jar.clear();
   localStorage.clear();
   sessionStorage.clear();
 });
@@ -367,7 +379,8 @@ it.each([{ onLine: false }, { globalPrivacyControl: true }, { doNotTrack: "1" }]
 it("hands the recorder the new tab id before the first event at 24 hours", () => {
   vi.useFakeTimers();
   const began = Date.now();
-  const { page, sent, capture } = visit(HOME);
+  // Staging gives no player ID, so the visit's own ID is the one that changes.
+  const { page, sent, capture } = visit("https://staging.blipit.net/");
   const report = page.blipitReport!;
   report.setAnswer("yes");
   const original = report.tabId;
@@ -497,11 +510,12 @@ it.each(["yes", "no", undefined] as const)(
     expect(JSON.stringify({ ...localStorage })).not.toContain(report.visit);
     const again = () => visit("https://legends.blipit.net/help/").sent()[0];
     const reload = again();
-    expect(reload.distinct_id).toBe(report.visit);
+    expect(reload.properties.$session_id).toBe(report.visit);
     expect(reload.properties.returning).toBe(false);
     sessionStorage.clear();
     const later = again();
-    expect(later.distinct_id).not.toBe(report.visit);
+    expect(later.properties.$session_id).not.toBe(report.visit);
+    expect(later.distinct_id === report.tabId).toBe(answer === "yes");
     expect(later.properties).toMatchObject({ returning: true, new_day: false, new_week: false });
     sessionStorage.clear();
     vi.setSystemTime(new Date("2026-12-27T12:00:00Z"));
@@ -517,17 +531,13 @@ it.each(["yes", "no", undefined] as const)(
   },
 );
 
-it("migrates an earlier yes without reusing its id or renewing it", () => {
+it("asks an earlier yes again, without using its id", () => {
   const visitor = "01a29f87-3900-7c18-a214-dc5db859a1be";
   const at = Date.now() - DAY_MS;
   localStorage.setItem("blipit:recordingAnswer", JSON.stringify({ answer: "yes", visitor, at }));
   const { page, sent } = visit(LIVE);
-  expect(page.blipitReport!.answer).toBe("yes");
-  expect(JSON.parse(localStorage.getItem("blipit:recordingAnswer")!)).toEqual({
-    version: 2,
-    answer: "yes",
-    at,
-  });
+  expect(page.blipitReport!.answer).toBeUndefined();
+  expect(localStorage.getItem("blipit:recordingAnswer")).toBeNull();
   expect(JSON.stringify(sent())).not.toContain(visitor);
 });
 
@@ -634,7 +644,7 @@ it("keeps an older no through reload without granting recording permission", () 
   expect(visit(LIVE).page.blipitReport!.answer).toBe("no");
   expect(visit(LIVE).page.blipitReport!.answer).toBe("no");
   expect(JSON.parse(localStorage.getItem("blipit:recordingAnswer")!)).toEqual({
-    version: 2,
+    version: 3,
     answer: "no",
     at,
   });
@@ -644,8 +654,9 @@ it("forgets an answer after half a year, and one it can't read", () => {
   visit(HOME).page.blipitReport!.setAnswer("yes");
   const later = vi.spyOn(Date, "now").mockReturnValue(Date.now() + 181 * DAY_MS);
   expect(visit(HOME).page.blipitReport!.answer).toBeUndefined();
-  expect(localStorage.length).toBe(0);
+  expect(localStorage.getItem("blipit:recordingAnswer")).toBeNull();
   later.mockRestore();
+  jar.clear();
   localStorage.setItem("blipit:recordingAnswer", "{");
   expect(visit(HOME).page.blipitReport!.answer).toBeUndefined();
 });
@@ -657,4 +668,86 @@ it("reports under the visit that is being recorded", () => {
   page.blipitReport!("$pageview", {}, "/");
   expect(sent()[0].properties.$session_id).toBe("recorded");
   expect(sent()[0].distinct_id).toBe(tabId);
+});
+
+it("gives a player who says OK one id, shared by every page, until they take it back", () => {
+  const first = visit(LIVE);
+  const report = first.page.blipitReport!;
+  const before = report.visit;
+  expect(first.sent()[0].distinct_id).toBe(before);
+  report.setAnswer("yes");
+  report("$pageview", {}, "/");
+  const id = first.sent()[1].distinct_id;
+  expect(id).not.toBe(before);
+  expect(first.sent()[1].properties.$session_id).not.toBe(id);
+  const cookie = first.cookies.at(-1)!;
+  expect(cookie).toContain("Domain=blipit.net");
+  expect(cookie).toContain("Secure");
+  expect(cookie).toContain("SameSite=Lax");
+  // Another tab, another day: the same player, in another visit.
+  sessionStorage.clear();
+  const later = visit(HOME);
+  later.page.blipitReport!("$pageview", {}, "/");
+  expect(later.sent()[0].distinct_id).toBe(id);
+  expect(later.sent()[0].properties.$session_id).not.toBe(first.sent()[1].properties.$session_id);
+  later.page.blipitReport!.setAnswer("no");
+  expect(jar.get("blipit_player")).not.toContain(id);
+  report("$pageview", {}, "/");
+  expect(first.sent()[2].distinct_id).not.toBe(id);
+  later.page.blipitReport!.setAnswer("yes");
+  expect(later.page.blipitReport!.tabId).not.toBe(id);
+});
+
+it("ends the id half a year after the OK, however often the player visits", () => {
+  const at = Date.now();
+  visit(HOME).page.blipitReport!.setAnswer("yes");
+  const id = visit(HOME).page.blipitReport!.tabId;
+  vi.spyOn(Date, "now").mockReturnValue(at + 179 * DAY_MS);
+  sessionStorage.clear();
+  expect(visit(HOME).page.blipitReport!.tabId).toBe(id);
+  vi.spyOn(Date, "now").mockReturnValue(at + 181 * DAY_MS);
+  sessionStorage.clear();
+  const expired = visit(HOME).page.blipitReport!;
+  expect(expired.answer).toBeUndefined();
+  expect(expired.tabId).not.toBe(id);
+});
+
+it.each(["no", "off"] as const)(
+  "lets this site's older %s overrule another game's yes, once",
+  (answer) => {
+    visit(HOME).page.blipitReport!.setAnswer("yes");
+    localStorage.clear();
+    if (answer === "off") localStorage.setItem("blipit:countingOff", "1");
+    else localStorage.setItem("blipit:recordingAnswer", JSON.stringify({ answer, at: Date.now() }));
+    expect(visit(LIVE).page.blipitReport!.answer).toBe(answer);
+    // From then on the latest answer counts, whichever game it was given in.
+    jar.set(
+      "blipit_player",
+      encodeURIComponent(JSON.stringify({ a: "yes", at: Date.now(), id: ID })),
+    );
+    expect(visit(LIVE).page.blipitReport!.answer).toBe("yes");
+  },
+);
+
+it("sets no cookie and gives no id on staging", () => {
+  const { page, sent, cookies } = visit(STAGING);
+  page.blipitReport!.setAnswer("yes");
+  expect(jar.has("blipit_player")).toBe(false);
+  expect(cookies.join()).not.toContain("blipit_player");
+  expect(sent()[0].distinct_id).toBe(page.blipitReport!.visit);
+});
+
+it("keeps the player's ID when a day-old tab starts its next visit", () => {
+  const { page, sent } = visit(HOME);
+  const report = page.blipitReport!;
+  report.setAnswer("yes");
+  const player = report.tabId;
+  const rollover = vi.fn();
+  report.onTabRollover = rollover;
+  const before = report.visit;
+  vi.spyOn(Date, "now").mockReturnValue(Date.now() + DAY_MS);
+  report("$pageview", {}, "/");
+  expect(sent()[0].distinct_id).toBe(player);
+  expect(sent()[0].properties.$session_id).not.toBe(before);
+  expect(rollover).not.toHaveBeenCalled();
 });

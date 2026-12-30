@@ -57,6 +57,10 @@ export const startRecordingIfAllowed = (): void => {
   });
   window.addEventListener("online", follow);
   window.addEventListener("offline", follow);
+  // Another BlipIt game, on its own address, may have changed the answer meanwhile.
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") lookAgain();
+  });
   // A page that comes back as it was left has missed those messages.
   window.addEventListener("pageshow", (event) => event.persisted && lookAgain());
   follow();

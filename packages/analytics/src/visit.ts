@@ -1,17 +1,5 @@
-import { DATES, DAY_MS, TAB, VISITOR } from "./storage";
+import { DATES, DAY_MS, newId, TAB, VISITOR } from "./storage";
 import type { Reporter } from "./types";
-// PostHog groups a visit's events by a UUID version 7: the time, then random digits.
-const newVisit = () => {
-  const bytes = crypto.getRandomValues(new Uint8Array(16));
-  const now = Date.now();
-  new DataView(bytes.buffer).setUint32(0, Math.floor(now / 2 ** 16));
-  new DataView(bytes.buffer).setUint16(4, now % 2 ** 16);
-  bytes[6] = (bytes[6] & 0x0f) | 0x70;
-  bytes[8] = (bytes[8] & 0x3f) | 0x80;
-  const hex = [...bytes].map((byte) => byte.toString(16).padStart(2, "0")).join("");
-  return hex.replace(/^(.{8})(.{4})(.{4})(.{4})/, "$1-$2-$3-$4-");
-};
-
 // The help that opens inside a game belongs to that game's visit.
 const visitAround = (window: Window) => {
   try {
@@ -39,7 +27,12 @@ const read = (store: Storage, key: string) => {
   }
 };
 
-export function createVisit(win: Window, report: Reporter, mayRemember: boolean) {
+export function createVisit(
+  win: Window,
+  report: Reporter,
+  mayRemember: boolean,
+  playerId: () => string | undefined,
+) {
   const canSend = report.canSend;
   let playedBefore = false;
   const countVisit = (now: number) => {
@@ -115,7 +108,7 @@ export function createVisit(win: Window, report: Reporter, mayRemember: boolean)
         /* A tab without storage gets a fresh visit. */
       }
     }
-    visit ??= newVisit();
+    visit ??= newId();
     tabId = visit;
   };
   /** The recorder names its visits itself; events then belong to the one being recorded. */
@@ -123,7 +116,10 @@ export function createVisit(win: Window, report: Reporter, mayRemember: boolean)
     visit = next;
     keepTab();
   };
-  Object.defineProperty(report, "tabId", { get: () => tabId });
+  /** Events go out under the player's ID after an OK, and otherwise under this tab's. */
+  Object.defineProperty(report, "tabId", {
+    get: () => (report.answer === "yes" && !report.isTest && playerId()) || tabId,
+  });
   Object.defineProperty(report, "visit", {
     get() {
       // PostHog keeps no visit longer than a day, and an installed game can stay open for weeks.
@@ -131,10 +127,12 @@ export function createVisit(win: Window, report: Reporter, mayRemember: boolean)
         playedBefore = true;
         facts = undefined;
         began = Date.now();
-        tabId = newVisit();
+        tabId = newId();
         report.follow(tabId);
         try {
-          report.onTabRollover?.(tabId);
+          // A player's ID stays as it is, and PostHog starts its own new visit. Handing the recorder
+          // this tab's ID would take the recording off the player's.
+          if (report.tabId === tabId) report.onTabRollover?.(tabId);
         } catch {
           // A blocked recorder must not prevent the game from reporting the new visit.
         }
@@ -144,7 +142,7 @@ export function createVisit(win: Window, report: Reporter, mayRemember: boolean)
   });
 
   const restart = () => {
-    visit = newVisit();
+    visit = newId();
     tabId = visit;
     began = Date.now();
     facts = undefined;
