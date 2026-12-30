@@ -551,19 +551,51 @@ describe("batting", () => {
     expect(inMenu).toHaveFocus();
   });
 
-  it("changes the pitches with M, and goes to the level with L or a press on it", async () => {
+  it("changes the pitches with M", async () => {
     await start();
     fireEvent.keyDown(window, { code: "KeyM" });
     expect(screen.getByRole("button", { name: /^Pitches: fastballs/ })).toBeInTheDocument();
     // Held down, it doesn't run through all of them.
     fireEvent.keyDown(window, { code: "KeyM", repeat: true });
     expect(screen.getByRole("button", { name: /^Pitches: fastballs/ })).toBeInTheDocument();
-    fireEvent.keyDown(window, { code: "KeyL" });
-    expect(screen.getByTestId("practice-level")).toHaveFocus();
-    fireEvent.click(screen.getByRole("button", { name: "Go on" }));
-    fireEvent.click(screen.getByTestId("practice-change-level"));
-    expect(screen.getByTestId("practice-level")).toHaveFocus();
   });
+
+  it.each(["touch", "mouse"])(
+    "changes the level right on the picture with a %s, without a pause or a swing",
+    async (pointerType) => {
+      await start();
+      const press = (button: HTMLElement) => {
+        fireEvent.pointerDown(button, { button: 0, pointerId: 1, pointerType });
+        fireEvent.pointerUp(button, { pointerId: 1, pointerType });
+        fireEvent.click(button, { detail: 1 });
+      };
+      const harder = () => screen.queryByRole("button", { name: "Harder level" });
+      play(2.2);
+      const level = screen.getByTestId("practice-change-level");
+      expect(harder()).toBeNull();
+      press(level);
+      press(harder()!);
+      press(harder()!);
+      expect(level).toHaveTextContent("Level 3 of 9");
+      // This pitch is on its way at the old speed.
+      expect(screen.getByTestId("practice-tally")).toHaveTextContent("From the next pitch");
+      press(screen.getByRole("button", { name: "Easier level" }));
+      press(screen.getByRole("button", { name: "Easier level" }));
+      expect(level).toHaveTextContent("Level 1 of 9");
+      // Back at the level it came with, nothing waits for the next one.
+      expect(screen.getByTestId("practice-tally")).not.toHaveTextContent("From the next pitch");
+      expect(screen.getByTestId("practice-result")).toBeEmptyDOMElement();
+      expect(screen.queryByRole("button", { name: "Go on" })).toBeNull();
+      // L does the same as a press.
+      fireEvent.keyDown(window, { code: "KeyL" });
+      expect(harder()).toBeNull();
+      fireEvent.keyDown(window, { code: "KeyL" });
+      expect(harder()).toBeInTheDocument();
+      // The swing is still there to take, and puts it away.
+      fireEvent.keyDown(window, { code: "Space" });
+      expect(harder()).toBeNull();
+    },
+  );
 
   it("says in a corner what the air is like", async () => {
     await start();
