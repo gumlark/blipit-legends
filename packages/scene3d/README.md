@@ -73,6 +73,8 @@ Within 1.4 m of the ball the net isn't a picture on a sheet any more: `ballpark/
 
 An `ActorSegment` may have a `rate`, the seconds of its movement in each second of the clock. Practice uses it for a swing that starts late. Whatever asks for a time inside a movement must go through `localTime`. A movement may be cut in several segments with different rates; while the feet are still changing into it, `playingAt` finds the part whose clock counts.
 
+Who sets off from standing or from a catch pushes off the foot that stands (`pushOff` in `timeline/sampling.ts`), also when the way is only two steps long; then he settles as the second one comes down. Without it a short dash is one long glide. `regressions/shortChase.test.ts` in `packages/broadcast` measures it.
+
 `MotionParams.shape` goes from -1 (a chop, which finishes low) to 1 (an uppercut, which finishes high). `bat_swing` and `bat_recover` need the same value, so that the way back starts where the swing ended. The clips know five steps of it (`stepShape`), because half a chop would pull the arms across the chest.
 
 `ballpark/evening.ts` has the times and colors. The park is photographed for three times of the evening while it loads, and `blendedLight.ts` mixes two of them. A change of light sets numbers and draws small textures, and must never add or remove a lamp or a shader define, which would stop the picture while shaders compile. To see it: `node scripts/broadcast/ballpark/preview/shoot.mjs --time sunset --played 0,4,8,13 high plate`.
