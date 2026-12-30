@@ -54,6 +54,7 @@ export const goesOn = (track: ActorTrack, back: number): ActorTrack => {
     reaches: sooner(track.reaches),
     segments: track.segments.map((s) => ({ ...s, t0: s.t0 - back, t1: s.t1 - back })),
     ballInHand: track.ballInHand?.map(([from, to, grip]) => [from - back, to - back, grip]),
+    ballInGlove: track.ballInGlove?.map(([from, to]) => [from - back, to - back]),
   };
 };
 

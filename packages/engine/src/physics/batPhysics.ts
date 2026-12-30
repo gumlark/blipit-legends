@@ -103,14 +103,14 @@ export interface BatPhysics {
     met: MetBall,
     bat: FreeBat,
   ): { velocity: Vector; spin: Vector } | null;
-  /** Where a ball is, seen from the glove, `after` seconds from their first touch. Null if it flies
-   * past. Without it, a rule in glove.ts decides what the glove holds. */
+  /** Where a ball is, and how fast (`seen`), as seen from the glove, `after` seconds from their first
+   * touch. Null if it flies past. Without it, a rule in glove.ts decides what the glove holds. */
   flyInto?(
     ball: { radius: number; mass: number; bounce: number; grip: number },
     met: MetBall,
     glove: HeldGlove,
     after: number,
-  ): (MetBall & { pouch: Vector }) | null;
+  ): (MetBall & { seen: Vector }) | null;
   /** Whether two things on their way touch within `seconds`, when and where. Null if they don't.
    * Without it, a tag is a ball-shaped glove against each limb by itself. */
   meet?(a: Moving, b: Moving, seconds: number): { seconds: number; at: Vector } | null;
