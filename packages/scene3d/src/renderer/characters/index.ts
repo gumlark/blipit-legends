@@ -28,7 +28,10 @@ export const loadCharacterLibrary: LoadCharacterLibrary = async ({ rosters, ...o
   const assets = await loadCharacterAssets({ ...options, faces: first });
   /** Who is there, and whose face they wear. */
   const cast = new Map<Character, string>();
-  const painted = new PaintedFaces();
+  const painted = new PaintedFaces({
+    color: assets.textures.baldSkin,
+    normal: assets.textures.baldNormal,
+  });
   const barber = new Barber();
   const physics = new PicturePhysics();
   const teamMarks = new TeamMarks(options);

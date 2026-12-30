@@ -135,6 +135,7 @@ const heldTurn = (script: PlayScript, ball: BallSegment[], i: number, t: number)
 
 /** How the ball was turned when a stretch on its own began. */
 const startOf = (script: PlayScript, ball: BallSegment[], i: number): Quat => {
+  if (ball[i].turned) return ball[i].turned;
   if (i === 0) return IDENTITY;
   let begins = beginnings.get(ball[i]);
   if (!begins) {

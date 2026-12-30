@@ -9,6 +9,7 @@ import {
   showEveryPitch,
   startGameViaPlayBall,
 } from "../utils/helpers";
+import { formTest } from "../utils/helpers.pages";
 
 const SPEED_INSTANT = "0";
 
@@ -40,7 +41,7 @@ test.describe("Hits and fielding", () => {
     ).toEqual([]);
   });
 
-  test("a player's fielding can be set in the team editor and sticks", async ({ page }) => {
+  formTest("a player's fielding can be set in the team editor and sticks", async ({ page }) => {
     await resetAppState(page);
     await importTeamsFixture(page, "fixture-teams.json", { minTeams: 1 });
     await page.goto("/teams");
@@ -57,7 +58,7 @@ test.describe("Hits and fielding", () => {
     await expect(page.getByText(/estimated for this player/i).first()).toBeVisible();
     // This hitter's points all went into the bat, so a better glove is over the cap.
     await slider.fill("91");
-    await expect(page.getByText(/over cap/i).first()).toBeVisible();
+    await expect(page.getByText(/too many/)).toBeVisible();
     await slider.fill("31");
 
     await page.getByTestId("custom-team-player-done").click();

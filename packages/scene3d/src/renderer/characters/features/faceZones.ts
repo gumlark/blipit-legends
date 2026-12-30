@@ -84,11 +84,6 @@ export const lipsZone: Zone = (x, v) => oval(x, v, LIPS, 0.12);
 /** Hair grows right up to the red of the lips. */
 const bareLips: Zone = (x, v) => oval(x, v, [0, 0.596, 0.053, 0.0165], 0.12);
 
-export const browZone: Zone = (x, v) => oval(x, v, [0.07, 0.768, 0.062, 0.026], 0.25);
-/** The middle line of an eyebrow. */
-export const browLine = (x: number): number =>
-  at([[0.015, 0.757], [0.05, 0.765], [0.085, 0.772], [0.13, 0.752]], x); // prettier-ignore
-
 /** Everywhere a beard can grow. */
 const JAW_TOP: Line = [
   [0, 0.643],
@@ -115,6 +110,41 @@ const between =
     (1 - smooth(0.203, 0.217, x)) *
     (1 - bareLips(x, v));
 export const jawZone: Zone = between(JAW_TOP, JAW_BOTTOM, 0.012);
+
+/**
+ * Where a photographed beard goes when it is shaved off: a little further than one is grown, up to
+ * where sideburns end, and with a wide edge, over which somebody's own skin takes over.
+ */
+const SHAVED_TOP: Line = [
+  [0, 0.643],
+  [0.03, 0.643],
+  [0.055, 0.638],
+  [0.08, 0.645],
+  [0.12, 0.665],
+  [0.15, 0.68],
+  [0.175, 0.668],
+  [0.25, 0.675],
+];
+const SHAVED_BOTTOM: Line = [
+  [0, 0.4],
+  [0.08, 0.41],
+  [0.15, 0.43],
+  [0.2, 0.49],
+  [0.25, 0.55],
+];
+export const razorZone: Zone = (x, v) => {
+  const top = at(SHAVED_TOP, x);
+  const bottom = at(SHAVED_BOTTOM, x);
+  // Closely round the nose. Across a cheek, and where a sideburn thins out, there is more room.
+  const soft = 0.006 + 0.014 * smooth(0.06, 0.12, x);
+  return (
+    smooth(bottom, bottom + 0.05, v) *
+    (1 - smooth(top - soft, top + soft, v)) *
+    (1 - smooth(0.212, 0.24, x)) *
+    (1 - earZone(x, v)) *
+    (1 - bareLips(x, v))
+  );
+};
 
 const mustache: Zone = (x, v) => {
   // Above the lip, and a little way down beside the corners of the mouth.
