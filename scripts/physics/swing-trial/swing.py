@@ -1,0 +1,279 @@
+"""A swing by forces: muscles aim along a path of joint angles and give at most what they have.
+
+Between the first moment and the last nothing is placed: body, bat, ground and hands only feel
+torques, weight and contact. Learning moves the path the muscles aim along (`plan`), never the body.
+"""
+
+import json
+import pickle
+from copy import copy
+
+import mujoco
+import numpy as np
+from scipy.interpolate import BSpline, CubicSpline, PchipInterpolator
+from scipy.ndimage import gaussian_filter1d
+
+from aim import Fit, grips, wants
+from body import FIRM, MUSCLE, RANGE, SWEET, Hitter
+
+GRIP = grips(apart=-2.9, leans=(0.55, 0.55))
+START, END = -0.32, 0.28
+TICK = 0.002
+# Every how many ticks the load on joined hands is read.
+LOADS = 4
+# Where the middle of each hand is, metres from the knob: `grips` in aim.py.
+HELD_AT = (0.074, 0.162)
+# The learned part is a sum of bumps 0.16 s wide, one every 0.04 s.
+BUMP = 0.04
+BUMPS = round((END - START) / BUMP) + 2
+# A muscle that is being stretched gives more than one that holds (Hill; measured 1.1 to 1.5).
+STRETCHED = 1.2
+# Seconds a muscle needs to follow what the nerves ask (10 to 15 ms on, slower off).
+RISE = 0.012
+
+
+def soft(kind):
+    for k, v in FIRM.items():
+        if kind == k or kind.startswith(k + "_"):
+            return v
+    raise KeyError(kind)
+
+
+def drawn_path(ref, hitter, chain, every=0.008):
+    """The drawn swing with one constant grip, fine enough for the muscles to aim along."""
+    f = Fit(hitter, GRIP)
+    T, Q = chain
+    T = np.array(T) / 1000
+    joints = PchipInterpolator(T, np.array([q[f.q] for q in Q]))
+    rows = {round(r["t"] * 1000): r for r in ref["rows"]}
+    out = []
+    ts = np.arange(round((END - START) / every) + 1) * every + START
+    for t in ts:
+        w = wants(rows[round(t * 1000)], ref["physique"]["height"], hitter.scale)
+        w["points"] = [(n, p, 1.2 if "elbow" in n else x) for n, p, x in w["points"]]
+        k = np.argmin(abs(T - t))
+        f.d.qpos[:7] = Q[k][:7]
+        q = joints(t)
+        f.d.qpos[f.q] = q
+        w["steady"] = 1.0
+        f.solve(w, q, 40)
+        out.append(f.d.qpos.copy())
+    out = np.array(out)
+    for i in range(1, len(out)):
+        if out[i][3:7] @ out[i - 1][3:7] < 0:
+            out[i][3:7] *= -1
+    out = gaussian_filter1d(out, 1.5, axis=0, mode="nearest")
+    return ts, out[:, :7], out[:, f.q]
+
+
+class Swing:
+    def __init__(self, hitter, path):
+        self.h, self.m = hitter, hitter.model
+        m = self.m
+        self.names = [n for n, _ in hitter.muscles]
+        self.q = np.array([m.jnt_qposadr[m.joint(n).id] for n in self.names])
+        self.v = np.array([m.jnt_dofadr[m.joint(n).id] for n in self.names])
+        self.u = np.array([m.actuator(n).id for n in self.names])
+        lim = np.array([hitter.torque(k) for _, k in hitter.muscles])
+        self.plus, self.minus, self.fades = lim.T
+        self.kp, self.kd = np.array([soft(k) for _, k in hitter.muscles]).T
+        self.lo = np.radians([RANGE[k][0] for _, k in hitter.muscles])
+        self.hi = np.radians([RANGE[k][1] for _, k in hitter.muscles])
+        ts, root, q = path
+        self.path = CubicSpline(ts, q)
+        self.root = CubicSpline(ts, root)
+        self.ticks = np.arange(START, END - 1e-9, TICK)
+        self.aim = self.path(self.ticks)
+        self.aim_v = self.path(self.ticks, 1)
+        self.fingers, self.hold, self.ready = None, None, None
+        # Seconds after the hit at which the rear hand lets go; None keeps both on.
+        self.release = None
+        self.sub = round(TICK / m.opt.timestep)
+        self.sweet, self.front = m.site("sweet").id, m.site("ball_l").id
+        self.learn = np.array([i for i, n in enumerate(self.names) if not n.startswith("toe")])
+        self.bq = m.jnt_qposadr[m.joint("bat").id]
+        self.bv = m.jnt_dofadr[m.joint("bat").id]
+        self.hands = [m.body("hand_l").id, m.body("hand_r").id]
+        self.batb = m.body("bat").id
+        if not hitter.fingers:
+            for i, s in enumerate(("_l", "_r")):
+                turn, at = GRIP[s]
+                quat = np.zeros(4)
+                mujoco.mju_mat2Quat(quat, turn.T.ravel())
+                m.eq_data[i, :3] = 0
+                m.eq_data[i, 3:6] = -turn.T @ at
+                m.eq_data[i, 6:10] = quat
+                m.eq_data[i, 10] = 0.3
+        knots = START + BUMP * np.arange(-2, BUMPS + 2)
+        parts = [BSpline.basis_element(knots[i : i + 5], extrapolate=False) for i in range(BUMPS)]
+        self.basis = np.nan_to_num(np.array([p(self.ticks) for p in parts])).T
+        self.basis_v = np.nan_to_num(np.array([p.derivative()(self.ticks) for p in parts])).T
+        self.since = [max(0, int(np.flatnonzero(self.basis[:, i] > 0)[0]) - 1) for i in range(BUMPS)]
+
+    def let_go(self, release):
+        """From then on the rear arm swings on by itself, down to his side."""
+        self.release = release
+        side = {"rear_plane": 15, "rear_lift": 35, "rear_turn": 0, "elbow_r": 55, "forearm_r": 85, "wrist_r": 0, "wrist_side_r": 0}
+        ts = np.arange(START, END + 0.02, 0.008)
+        q = self.path(ts)
+        k = np.clip((ts - release) / 0.22, 0, 1)
+        k = k * k * (3 - 2 * k)
+        for name, to in side.items():
+            i = self.names.index(name)
+            q[:, i] += (np.radians(to) - q[:, i]) * k
+        self.path = CubicSpline(ts, q)
+        self.aim, self.aim_v = self.path(self.ticks), self.path(self.ticks, 1)
+
+    def shape(self, plan):
+        off = np.zeros((len(self.ticks), len(self.names)))
+        off_v = off.copy()
+        P = plan.reshape(BUMPS, len(self.learn))
+        off[:, self.learn] = self.basis @ P
+        off_v[:, self.learn] = self.basis_v @ P
+        return self.aim + off, self.aim_v + off_v
+
+    def balance(self, ts):
+        """Where the middle of the weight and the front foot are on the path."""
+        d, out = mujoco.MjData(self.m), []
+        for t in ts:
+            d.qpos[:7] = self.root(t)
+            d.qpos[self.q] = self.path(t)
+            self.place_bat(d)
+            mujoco.mj_comPos(self.m, d)
+            out.append(np.concatenate([d.subtree_com[1], d.site_xpos[self.front]]))
+        return np.array(out)
+
+    def begin(self):
+        """In the stance, moving as the path moves, the bat in the hands."""
+        m, d = self.m, mujoco.MjData(self.m)
+        d.qpos[:7] = self.root(START)
+        d.qpos[3:7] /= np.linalg.norm(d.qpos[3:7])
+        d.qpos[self.q] = self.aim[0]
+        self.place_bat(d)
+        # Stand on the ground, not in it.
+        mujoco.mj_forward(m, d)
+        low = min(d.geom_xpos[g][1] - m.geom_size[g][0] for g in range(m.ngeom) if m.geom_contype[g] == 1)
+        d.qpos[1] -= low - 0.0005
+        d.qpos[self.bq + 1] -= low - 0.0005
+        if not self.h.fingers:
+            d.eq_active[:] = 1
+        mujoco.mj_forward(m, d)
+        return d
+
+    def place_bat(self, d):
+        mujoco.mj_kinematics(self.m, d)
+        R = d.xmat[self.hands[0]].reshape(3, 3)
+        turn, at = GRIP["_l"]
+        Rb = R @ turn.T
+        d.qpos[self.bq : self.bq + 3] = d.xpos[self.hands[0]] - Rb @ at
+        quat = np.zeros(4)
+        mujoco.mju_mat2Quat(quat, Rb.ravel())
+        d.qpos[self.bq + 3 : self.bq + 7] = quat
+
+    def torque(self, d, aim, aim_v, now):
+        q, v = d.qpos[self.q], d.qvel[self.v]
+        want = self.kp * (aim - q) + self.kd * (aim_v - v) + d.qfrc_bias[self.v]
+        x = v / self.fades
+        fade = lambda s: np.where(s > 0, np.clip((1 - s) / (1 + s), 0, 1), np.clip(1 - 2 * s, 1, STRETCHED))  # noqa: E731
+        want = np.clip(want, -self.minus * STRETCHED, self.plus * STRETCHED)
+        now += (want - now) * (TICK / RISE)
+        return np.clip(now, -self.minus * fade(-x), self.plus * fade(x))
+
+    def run(self, plan, d=None, first=0, last=None, watch=None, pull=None):
+        m = self.m
+        aim, aim_v = self.shape(plan)
+        if d is None:
+            d = self.start()
+        if pull is None:
+            pull = self.calm(d)
+        pull = pull.copy()
+        n = last or len(self.ticks)
+        keep = []
+        for i in range(first, n):
+            if watch:
+                watch(i, d, pull)
+            if self.release is not None and not self.fingers:
+                d.eq_active[1] = self.ticks[i] < self.release
+            if self.fingers:
+                self.fingers.squeeze(d, self.hold(self.ticks[i]))
+            d.ctrl[self.u] = self.torque(d, aim[i], aim_v[i], pull)
+            mujoco.mj_step(m, d, self.sub)
+            keep.append(self.look(d, i))
+        return d, np.array(keep)
+
+    def grasp(self, hold):
+        """From now on only fingers hold the bat, `hold(t)` newtons for each hand."""
+        from grip import Grip
+
+        self.fingers, self.hold = Grip(self), hold
+        d = self.begin()
+        self.fingers.close(d, hold(START))
+        self.ready = d
+        self.held = {side: self.fingers.place(d, side) for side in ("_l", "_r")}
+
+    def start(self):
+        if self.ready is None:
+            return self.begin()
+        return copy(self.ready)
+
+    def calm(self, d):
+        """What the muscles already do in the stance."""
+        return np.clip(d.qfrc_bias[self.v], -self.minus, self.plus)
+
+    def slipped(self, d):
+        """How far each hand has moved on the wood since the stance: metres along, radians round and over."""
+        if self.fingers is None:
+            return np.zeros(8)
+        out = []
+        for side in ("_l", "_r"):
+            at, R = self.fingers.place(d, side)
+            at0, R0 = self.held[side]
+            D = R @ R0.T
+            turn = np.array([D[2, 1] - D[1, 2], D[0, 2] - D[2, 0], D[1, 0] - D[0, 1]]) / 2
+            angle = np.arccos(np.clip((np.trace(D) - 1) / 2, -1, 1))
+            turn *= angle / max(np.linalg.norm(turn), 1e-9) if angle > 1e-6 else 1
+            out += [np.clip((at - at0)[1], -0.2, 0.2), *turn]
+        return np.array(out)
+
+    def loads(self, d):
+        """What each joined hand does to the bat: newtons along it, newton metres round it and across it."""
+        R = d.xmat[self.batb].reshape(3, 3)
+        J = d.efc_J.reshape(-1, self.m.nv)
+        out = np.zeros(8)
+        for k in (0, 1):
+            rows = (d.efc_type == 0) & (d.efc_id == k)
+            push = J[rows][:, self.bv : self.bv + 6].T @ d.efc_force[rows]
+            force = R.T @ push[:3]
+            # About the middle of that hand, not about the knob.
+            bend = push[3:] - np.cross([0, HELD_AT[k], 0], force)
+            out[4 * k : 4 * k + 3] = force[1], push[4], np.hypot(bend[0], bend[2])
+        return out
+
+    def look(self, d, i):
+        hands = self.slipped(d) if self.fingers else self.loads(d) if i % LOADS == LOADS - 1 else np.zeros(8)
+        s = d.site_xpos[self.sweet]
+        w, v = d.qvel[self.bv + 3 : self.bv + 6], d.qvel[self.bv : self.bv + 3]
+        R = d.xmat[self.batb].reshape(3, 3)
+        vel = v + np.cross(R @ w, s - d.xpos[self.batb])
+        return np.concatenate([d.qpos[:7], d.qpos[self.q], s, vel, R[:, 1], d.subtree_com[1], hands, d.site_xpos[self.front]])
+
+
+def holding(newton, release=None, open_in=0.03):
+    """How hard each hand holds over time; the rear hand can let go after the hit."""
+
+    def hold(t):
+        rear = newton
+        if release is not None and t > release:
+            rear = newton * max(0.0, 1 - (t - release) / open_in)
+            if t > release + open_in:
+                rear = -15.0
+        return {"_l": newton, "_r": rear}
+
+    return hold
+
+
+def load(name, hitter, folder="/tmp/sw"):
+    ref = json.load(open(f"{folder}/ref/{name}.json"))
+    chain = pickle.load(open(f"{folder}/chain/{name}.pkl", "rb"))
+    bare = hitter if not hitter.fingers else Hitter(hitter.cm, hitter.kg, hitter.strong, fingers=False)
+    return ref, drawn_path(ref, bare, chain)
