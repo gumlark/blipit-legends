@@ -92,8 +92,6 @@ Revision 20 puts the pitcher in the way of [a ball hit back at him](docs/play.md
 
 Revision 21 tags a runner with the glove itself, shut around the ball, instead of a ball of its size. About 3 tags in 100 come out differently.
 
-Revision 23 lets Rapier move [throws, pickoffs and loose balls](docs/play.md), where a formula without spin or drag did before.
-
 ### Saving
 
 `saveGame(running)` gives plain data that can be written after every pitch, or in the middle of a play. The positions kept for the picture (`tracks`) are left out, because they are far bigger than the rest. Once the game is over, `snapshot` is `null` and the box score remains.
