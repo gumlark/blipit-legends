@@ -1,4 +1,4 @@
-import type { LooseBall } from "@blipit/scene3d/field/ballBasket";
+import { LEFT_LYING, type LooseBall } from "@blipit/scene3d/field/ballBasket";
 import type { Vec3 } from "@blipit/scene3d/field/geometry";
 import type { NetHit } from "@blipit/scene3d/field/practiceNets";
 import {
@@ -171,7 +171,7 @@ export class BroadcastScene {
   private readonly scene = new Scene();
   private readonly rig = new CameraRig(this.camera);
   private readonly ball: BallView;
-  private readonly spares: readonly BallView[];
+  private readonly spares: BallView[];
   private readonly bat: LooseBat;
   private readonly crewGear: CrewGear;
   private readonly dust: DustView;
@@ -562,7 +562,10 @@ export class BroadcastScene {
     this.gear = arm && createPracticeGear(arm);
     if (this.gear) {
       this.scene.add(this.gear.group);
-      this.ball.standOut();
+      while (this.spares.length < LEFT_LYING) this.spares.push(new BallView(this.scene));
+      // Those that were hit before are as large as they were, or they would seem to vanish.
+      for (const view of [this.ball, ...this.spares]) view.standOut();
+      this.ball.overMarks();
     }
     this.invalidate();
   }

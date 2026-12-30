@@ -233,6 +233,7 @@ export const showSwing = (
     script: {
       ...script,
       ball,
+      spareBalls: pitch.script.spareBalls,
       cues:
         isHit && stop
           ? [...cues.filter(({ t }) => t < stop.t), netSound(stop, stop.t - meets)]
