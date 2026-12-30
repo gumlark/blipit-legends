@@ -20,6 +20,8 @@ export interface FootPush {
   force: GroundPoint;
   /** How hard he stands on it at the same time, newtons. */
   load: number;
+  /** What he weighs. */
+  kg: number;
   dirt: boolean;
 }
 
@@ -72,7 +74,16 @@ const pushesOf = (track: ActorTrack): FootPush[] => {
       const [fx, fz] = [0, 1].map((i) => (-kg * (after[i] - before[i])) / contactTime);
       const most = load * CLEAT_GRIP[dirt ? "dirt" : "grass"];
       const held = Math.min(1, most / Math.max(1e-6, Math.hypot(fx, fz)));
-      pushes.push({ side, lands, lifts, at: [x, z], force: [fx * held, fz * held], load, dirt });
+      pushes.push({
+        side,
+        lands,
+        lifts,
+        at: [x, z],
+        force: [fx * held, fz * held],
+        load,
+        kg,
+        dirt,
+      });
     }
   }
   return pushes;

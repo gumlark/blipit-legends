@@ -77,6 +77,8 @@ Who sets off from standing or from a catch pushes off the foot that stands (`pus
 
 `footPushes(track)` in `timeline/footPushes.ts` lists every step of a player's walks and runs: which foot, when it lands and lifts, where it stands, how hard he stands on it, and the push of the cleats on the ground as a force with a direction. It is worked out from his weight and how his speed changes, so it points backward at a start, forward at a stop and outward in a turn. It is never more than the cleats can hold (`CLEAT_GRIP`, an estimate, less on dirt than on grass).
 
+`softGive(track, time)` in `timeline/softGive.ts` works out from those pushes how far the softest part of a body goes on against its bones: a weight on a damped spring, never more than 2.5 cm. `Character.setGive` moves the belly under the jersey by it, more the heavier he is (`softnessOf` in `renderer/characters/frame.ts`). Lean players don't have `setGive`. It is only for the picture and never changes a play, and beyond 30 m the broadcast leaves it out.
+
 `field_shuffle` is an infielder's low side steps. With `slide.upright` it is a walk backward out of standing, one foot always on the ground: at brisk speed the pitcher goes back to the rubber with it, with his eyes on the plate.
 
 `MotionParams.shape` goes from -1 (a chop, which finishes low) to 1 (an uppercut, which finishes high). `bat_swing` and `bat_recover` need the same value, so that the way back starts where the swing ended. The clips know five steps of it (`stepShape`), because half a chop would pull the arms across the chest.

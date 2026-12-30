@@ -15,6 +15,7 @@ import {
   sampleRoot,
   toWorld,
 } from "@blipit/scene3d/timeline/sampling";
+import { softGive } from "@blipit/scene3d/timeline/softGive";
 import type { ActorTrack } from "@blipit/scene3d/timeline/types";
 import type { Object3D, PerspectiveCamera } from "three";
 import { Frustum, Matrix4, Sphere, Vector3 } from "three";
@@ -55,6 +56,9 @@ const FACES_WITHIN = 16;
  * and costs as much as close by.
  */
 export const HAIR_WITHIN = 24;
+/** Metres from the lens within which a belly is seen to move. */
+const SOFT_WITHIN = 30;
+const STILL = [0, 0, 0] as const;
 /** Stops it from starting and stopping all the time on somebody at just that distance. */
 const STICKINESS = 1.12;
 /** Between two pictures nobody comes closer by a larger share than this, except in a cut. */
@@ -242,6 +246,8 @@ export class ActorPool {
       entry.character.setHeadless?.(track === own?.track);
       entry.character.setDirt?.(this.laundry.dirtOf(script, track, time));
       const distance = this.place(entry, track, { time, opens }, camera, smaller);
+      if (entry.character.setGive)
+        entry.character.setGive(distance < SOFT_WITHIN ? softGive(track, time) : STILL);
       if (distance < FACES_WITHIN && track !== own?.track)
         entry.character.setFace?.(faceFor(script, track, time, surroundings));
       if (own?.unseen && track === own.track) entry.character.object.visible = false;

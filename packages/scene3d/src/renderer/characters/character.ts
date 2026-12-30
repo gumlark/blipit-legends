@@ -12,6 +12,7 @@ import {
   Vector3,
 } from "three";
 
+import type { Vec3 } from "../../field/geometry";
 import { REST_HANDS } from "../../motion/skeleton";
 import skeletonRest from "../../motion/skeletonRest.json";
 import type { SolvedPose } from "../../motion/types";
@@ -43,6 +44,7 @@ import { fullnessOf, reshapeHead } from "./features/reshape";
 import { Shirt } from "./features/shirt";
 import { lightOf } from "./features/sideburn";
 import { withCleanNape, withoutHair } from "./features/skull";
+import { softnessOf } from "./frame";
 import { lipsOf } from "./habits/lips";
 import { MouthProps } from "./habits/MouthProps";
 import type { Identity } from "./identity";
@@ -137,7 +139,9 @@ export const createCharacter = (
   const decals = createDecals(spec, DECAL_WIDTH[quality]);
   const lettering = decals && { map: decals, inks: decalInks(outfit) };
   const dirt = { value: new Vector3() };
-  const soiled = { amount: dirt, seed: trait(spec.id, "dirt") };
+  const give = { value: new Vector3() };
+  const softness = softnessOf(identity.shapes);
+  const soiled = { amount: dirt, seed: trait(spec.id, "dirt"), give };
   const marks = fitMarks(assets.levels.get("mid")?.get("jersey"), identity.shapes, identity.scale);
   const kit = createKitMaterial(assets.textures, lettering, outfit.trimming, soiled, marks, team);
   const maps = painted.wear(face, identity);
@@ -430,6 +434,12 @@ export const createCharacter = (
     setDirt: ({ worn, hip, chest }) => {
       dirt.value.set(worn, hip, chest);
     },
+    // Nobody asks for it on somebody who has nothing soft.
+    ...(softness > 0 && {
+      setGive: ([x, y, z]: Vec3) => {
+        give.value.set(x, y, z).multiplyScalar(softness);
+      },
+    }),
     setHeadless: (wanted) => {
       if (wanted === headless) return;
       headless = wanted;
