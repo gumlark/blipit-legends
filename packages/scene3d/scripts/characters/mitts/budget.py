@@ -12,7 +12,7 @@ def sizes(path):
     magic, version, length, size, kind = struct.unpack_from("<4sIII4s", data)
     if (magic, version, length, kind) != (b"glTF", 2, len(data), b"JSON"):
         raise ValueError(f"Expected a binary glTF 2.0 model in {path}")
-    scene = json.loads(data[20:20 + size])
+    scene = json.loads(data[20 : 20 + size])
     accessors = scene["accessors"]
     for mesh in scene["meshes"]:
         triangles = 0
