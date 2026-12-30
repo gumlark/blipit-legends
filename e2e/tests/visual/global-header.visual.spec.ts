@@ -63,7 +63,7 @@ test.describe("Header and start screen", { tag: "@desktop-only" }, () => {
       .getByRole("contentinfo")
       .getByText(/^Version \d/)
       .evaluate((version) => {
-        version.textContent = "Version 3.8.0";
+        version.textContent = "Version 3.9.2";
       });
     await expect(page).toHaveScreenshot("leagues-320.png");
     await start.click();
