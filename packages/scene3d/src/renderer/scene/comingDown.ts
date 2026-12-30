@@ -1,6 +1,7 @@
 import type { Vec3 } from "../../field/geometry";
 import { groundHeight } from "../../field/ground";
 import { flightSpanAt } from "../../timeline/flightSpan";
+import { sampleSpareBall } from "../../timeline/sampling";
 import type { PlayScript } from "../../timeline/types";
 import { handsNear } from "../ballpark/stands";
 
@@ -61,3 +62,7 @@ export const outOfSight = ({ ball }: Pick<PlayScript, "ball">, time: number): bo
   // On the grass behind center field it lies there for everybody to see.
   return y - groundHeight(x, z) > OFF_THE_GROUND;
 };
+
+/** Where a spare ball is to be seen. One that came down among people doesn't show up there again. */
+export const spareBallSeen = (script: PlayScript, n: number, time: number): Vec3 | null =>
+  outOfSight({ ball: script.spareBalls[n] ?? [] }, time) ? null : sampleSpareBall(script, n, time);
