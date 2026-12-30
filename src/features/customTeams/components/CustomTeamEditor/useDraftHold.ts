@@ -10,7 +10,8 @@ export type DraftHold = "asking" | "mine" | "elsewhere";
 
 /**
  * Lets only one open editor at a time have the draft that is kept on the device, so that two tabs
- * don't write over each other. The browser frees it by itself when a tab or the app is closed.
+ * don't write over each other. A page that goes away lets go of it at once: Safari frees it so late
+ * that after a reload the new page would take the one before for another tab.
  */
 export const useDraftHold = (editedId: string | undefined): DraftHold => {
   const [hold, setHold] = React.useState<DraftHold>(() =>
@@ -19,28 +20,45 @@ export const useDraftHold = (editedId: string | undefined): DraftHold => {
   React.useEffect(() => {
     const locks = globalThis.navigator?.locks;
     if (!locks) return;
-    let isGone = false;
-    let letGo = () => {};
-    const untilGone = new Promise<void>((resolve) => (letGo = resolve));
-    const asking = new AbortController();
-    const timer = setTimeout(() => asking.abort(), WAIT_MS);
-    locks
-      .request(`teamDraft:${editedId ?? "new"}`, { signal: asking.signal }, () => {
+
+    const ask = () => {
+      let isGone = false;
+      let letGo = () => {};
+      const untilGone = new Promise<void>((resolve) => (letGo = resolve));
+      const asking = new AbortController();
+      const timer = setTimeout(() => asking.abort(), WAIT_MS);
+      locks
+        .request(`teamDraft:${editedId ?? "new"}`, { signal: asking.signal }, () => {
+          clearTimeout(timer);
+          if (isGone) return;
+          setHold("mine");
+          return untilGone;
+        })
+        .catch(() => {
+          if (!isGone) setHold("elsewhere");
+        });
+      return () => {
+        isGone = true;
         clearTimeout(timer);
-        if (isGone) return;
-        setHold("mine");
-        return untilGone;
-      })
-      .catch(() => {
-        if (!isGone) setHold("elsewhere");
-      });
+        asking.abort();
+        // Whoever has the draft next must find the last changes on the device.
+        writeDrafts();
+        letGo();
+      };
+    };
+
+    let stop = ask();
+    const onHide = () => stop();
+    // The browser can bring a page back as it was, for instance with the back button.
+    const onShow = ({ persisted }: PageTransitionEvent) => {
+      if (persisted) stop = ask();
+    };
+    window.addEventListener("pagehide", onHide);
+    window.addEventListener("pageshow", onShow);
     return () => {
-      isGone = true;
-      clearTimeout(timer);
-      asking.abort();
-      // Whoever has the draft next must find the last changes on the device.
-      writeDrafts();
-      letGo();
+      window.removeEventListener("pagehide", onHide);
+      window.removeEventListener("pageshow", onShow);
+      stop();
     };
   }, [editedId]);
   return hold;

@@ -63,6 +63,22 @@ it("writes the last changes before the next editor gets the draft", async () => 
   expect(next.result.current.found).toContain("Herons");
 });
 
+it("lets go as its page goes away, and asks again if that page is brought back", async () => {
+  vi.stubGlobal("navigator", { locks: makeLocks() });
+  const onScreen = (type: "pagehide" | "pageshow") =>
+    window.dispatchEvent(Object.assign(new Event(type), { persisted: true }));
+  const before = renderHook(() => useDraftHold(undefined));
+  await waitFor(() => expect(before.result.current).toBe("mine"));
+
+  // The page before isn't taken down in a reload. It only goes away.
+  await act(async () => onScreen("pagehide"));
+  const after = renderHook(() => useDraftHold(undefined));
+  await waitFor(() => expect(after.result.current).toBe("mine"));
+
+  await act(async () => onScreen("pageshow"));
+  await waitFor(() => expect(before.result.current).toBe("elsewhere"));
+});
+
 it("goes on at once in a browser without locks", () => {
   vi.stubGlobal("navigator", {});
   expect(renderHook(() => useDraftHold(undefined)).result.current).toBe("mine");
