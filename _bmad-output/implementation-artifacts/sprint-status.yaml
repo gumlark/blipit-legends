@@ -12,7 +12,7 @@
 #   Its own pull request may then show as closed, so check the files on master.
 # Draft or ready changes often; GitHub has the latest state of each pull request.
 generated: "2026-05-11T18:47:41.946Z"
-last_updated: "2026-12-30T04:26:00.000Z"
+last_updated: "2026-12-30T05:32:00.000Z"
 project: blipit-legends
 project_key: BL
 tracking_system: github
@@ -1083,9 +1083,9 @@ development_status:
     description: "Story 18.42: Chosen by the owner on 2026-12-29. Batted balls are in PR 729, in the first batch for next (PR 736). Throws and the announcers follow"
 
   18-43-a-comebacker-off-the-pitcher:
-    status: backlog
+    status: review
     priority: P2
-    description: "Story 18.43: Chosen by the owner on 2026-12-29. After 18.46"
+    description: "Story 18.43: PR 756 for the next branch, reviewed. His head isn't in the way yet, and the picture still needs a look"
 
   18-44-a-throw-that-hits-a-runner:
     status: backlog
@@ -1158,9 +1158,9 @@ development_status:
     description: "Story 18.57: Widened by the owner on 2026-12-29: the whole body throws, and speed and spin come out at release. Outline in draft PR 755, trial running. PR 732 makes the drawn hand agree first"
 
   18-58-one-hand-for-pitches-throws-the-bat-and-the-glove:
-    status: backlog
+    status: in-progress
     priority: P2
-    description: "Story 18.58: The owner's wish of 2026-12-29. After the pitch in 18.57"
+    description: "Story 18.58: The owner's wish of 2026-12-29. Bones, joints and grip are in draft PR 769. No game uses them yet"
 
   18-59-pitching-forms-that-make-the-pitch:
     status: backlog
@@ -1201,6 +1201,11 @@ development_status:
     status: backlog
     priority: P3
     description: "Story 18.66: The owner's wish of 2026-12-29. After the shared world (18.52) and faces that follow the weight (21.29)"
+
+  18-67-throws-pickoffs-and-dropped-balls-fly-in-rapier:
+    status: in-progress
+    priority: P2
+    description: "Story 18.67: Being built for the next branch. 200 games before and after agree within luck"
 
   epic-18-retrospective:
     status: optional
@@ -2268,6 +2273,16 @@ development_status:
     status: backlog
     priority: P3
     description: "Story 27.29: LATER. The owner's wish of 2026-12-29. After pitching practice and 18.57"
+
+  27-30-see-where-the-bat-met-the-ball:
+    status: review
+    priority: P1
+    description: "Story 27.30: PR 761, reviewed, in batch PR 777"
+
+  27-31-the-pitcher-walks-to-his-basket-and-hit-balls-roll-until-they-lie-still:
+    status: review
+    priority: P1
+    description: "Story 27.31: PRs 765 and 766, reviewed, in batch PR 777"
 
   epic-27-retrospective:
     status: optional
