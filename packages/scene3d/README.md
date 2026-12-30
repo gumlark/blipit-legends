@@ -61,6 +61,8 @@ asset without depending on the current directory or repository layout.
 
 `ballpark/practiceGear.ts` makes the batting cage, the pitcher's screen and his basket of balls (`field/ballBasket.ts` says where it stands), which only practice shows. Whoever draws practice says with `fill` where the balls are. A coach brings more in a bucket: an actor with the `equipment.tool` `bucket` and the motions `bucket_walk`, `bucket_jog`, `bucket_hold` and `bucket_pour`. The bucket hangs from the right hand by its bail, and `bucketOf` in `timeline/bucket.ts` says where it is and how far it is tipped, for whoever draws it and for the physics of the balls in it.
 
+`bat_nudge` knocks away a ball that lies between the hitter and the plate, and steps in. Its `target` is where the sweet spot goes at the `touch` marker: the middle of the ball plus `NUDGES`. It doesn't move the ball. Practice works out from the bat's own speed how the ball rolls off (`src/features/practice/utils/knocksAway.ts`).
+
 An `ActorSegment` may have a `rate`, the seconds of its movement in each second of the clock. Practice uses it for a swing that starts late. Whatever asks for a time inside a movement must go through `localTime`. A movement may be cut in several segments with different rates; while the feet are still changing into it, `playingAt` finds the part whose clock counts.
 
 `MotionParams.shape` goes from -1 (a chop, which finishes low) to 1 (an uppercut, which finishes high). `bat_swing` and `bat_recover` need the same value, so that the way back starts where the swing ended. The clips know five steps of it (`stepShape`), because half a chop would pull the arms across the chest.
