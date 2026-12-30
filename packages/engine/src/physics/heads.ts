@@ -1,15 +1,16 @@
 import type { Hand } from "../contract";
 import { clamp } from "../math";
 import type { Vector } from "./batPhysics";
+import type { Pose, Turn } from "./solid";
 
 /**
  * Where people hold their heads. For now one place for each job, measured in the 3D picture as the
  * pitch gets to the plate. Once the movements give a head for every tick, only this file changes.
  */
-export interface HeadPose {
+export interface HeadPose extends Pose {
   /** The joint between neck and skull, in the park. */
   position: Vector;
-  turn: Vector & { w: number };
+  turn: Turn;
 }
 
 export type Standing =

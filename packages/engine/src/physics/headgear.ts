@@ -2,28 +2,17 @@ import type { Hand } from "../contract";
 import type { Vector } from "./batPhysics";
 import { HEADGEAR_POINTS } from "./headgearPoints";
 import { headAtPitch, type HeadPose, type Standing } from "./heads";
+import type { Mover, Part, Shape, Surface } from "./solid";
 
-/**
- * What a ball can hit on somebody's head. The definitions are those of `@blipit/physics`, written
- * out here because the engine imports no other package.
- */
-interface Surface {
-  bounce: number;
-  grip: number;
-}
-interface Part {
-  shape: { kind: "hull"; points: readonly Vector[] };
-  surface: Surface;
-}
+/** What a ball can hit on somebody's head. */
 export type HeadgearKind = "helmet" | "mask" | "head";
 /** Whose head it is. */
 export type Wearer = Standing["who"];
-/** A `Mover` of `@blipit/physics`. */
-export interface Headgear {
+type Hull = Part & { shape: Extract<Shape, { kind: "hull" }> };
+export interface Headgear extends Mover {
   id: `${Wearer}:${HeadgearKind}`;
   kind: HeadgearKind;
-  parts: readonly Part[];
-  poseAt: (seconds: number) => HeadPose;
+  parts: readonly Hull[];
 }
 
 /**
@@ -40,7 +29,7 @@ export const HEADGEAR_SURFACES: Record<HeadgearKind, Surface> = {
   head: { bounce: 0.25, grip: 0.45 },
 };
 
-const hulls = (kind: HeadgearKind, mirrored = false): readonly Part[] =>
+const hulls = (kind: HeadgearKind, mirrored = false): readonly Hull[] =>
   HEADGEAR_POINTS[kind].map((flat) => {
     const points: Vector[] = [];
     for (let i = 0; i < flat.length; i += 3)
@@ -62,7 +51,7 @@ const PARTS = {
 /** What somebody has on their head, ready to be put in the ball's way. */
 export const headgearOf = (standing: Standing, pose: HeadPose): readonly Headgear[] => {
   const { who } = standing;
-  const make = (kind: HeadgearKind, parts: readonly Part[]): Headgear => ({
+  const make = (kind: HeadgearKind, parts: readonly Hull[]): Headgear => ({
     id: `${who}:${kind}`,
     kind,
     parts,
