@@ -546,16 +546,15 @@ export const Grip = styled.span`
   font-size: ${({ theme }) => theme.fontSizes.base};
 `;
 
-export const OpenRow = styled.button<{ $short?: boolean }>`
+export const OpenRow = styled.button`
   display: grid;
-  grid-template-columns: ${({ $short }) =>
-    $short ? "30px minmax(0, 1fr) 32px" : "44px 34px minmax(0, 1fr) 34px 14px"};
+  grid-template-columns: 44px 34px minmax(0, 1fr) 34px 14px;
   align-items: center;
   gap: ${({ theme }) => theme.spacing.sm};
   flex: 1;
   width: 100%;
   min-width: 0;
-  min-height: ${({ $short, theme }) => ($short ? theme.sizes.btnLg : "52px")};
+  min-height: 52px;
   padding: ${({ theme }) => theme.spacing.xs} ${({ theme }) => theme.spacing.xs};
 
   ${mq.mobile} {
@@ -601,24 +600,6 @@ export const RowNumber = styled.span`
 
 export const RowProblem = styled.span`
   color: ${({ theme }) => theme.colors.textWarn};
-`;
-
-export const PlayerNavButton = styled.button`
-  min-width: ${({ theme }) => theme.sizes.btnLg};
-  min-height: ${({ theme }) => theme.sizes.btnLg};
-  color: ${({ theme }) => theme.colors.textSecondaryLink};
-  background: transparent;
-  border: 1px solid ${({ theme }) => theme.colors.borderForm};
-  border-radius: ${({ theme }) => theme.radii.md};
-  font-size: ${({ theme }) => theme.fontSizes.xl};
-  cursor: pointer;
-
-  &[aria-disabled="true"] {
-    opacity: 0.4;
-    cursor: not-allowed;
-  }
-
-  ${focusRing}
 `;
 
 /** Offers to solve a position that two players have. */
