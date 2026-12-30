@@ -11,7 +11,9 @@ vi.mock("../recorded/engine", () => ({
 
 const library = {
   ready: () => Promise.resolve(),
-  covers: () => true,
+  all: () => ["a.mp3"],
+  // Offline, with fewer lines on the device than a whole game needs.
+  covers: () => false,
   find: (_: string, text: string) => [`${text}.mp3`],
 } as unknown as ClipLibrary;
 const sound = (state: AudioContextState) => () => ({ context: { state } }) as unknown as AudioNode;
@@ -80,13 +82,15 @@ describe("createPracticeWalt", () => {
     let come = () => {};
     const ready = vi.fn(() => new Promise<void>((done) => (come = done)));
     const slow = { ...library, ready };
-    const walt = createPracticeWalt({ seed: 1, output: sound("running"), library: slow });
+    const onTold = vi.fn();
+    const output = sound("running");
+    const walt = createPracticeWalt({ seed: 1, output, library: slow, onTold });
     walt.setOn(true);
     expect(ready).toHaveBeenCalledOnce();
     walt.swung(LONG_ONE);
     clock = 1600;
     come();
-    await settle();
+    await vi.waitFor(() => expect(onTold).toHaveBeenCalledExactlyOnceWith("failed"));
     expect(speak).not.toHaveBeenCalled();
     walt.swung(LONG_ONE);
     clock = 2600;
@@ -111,17 +115,24 @@ describe("createPracticeWalt", () => {
     expect(told()).toEqual(["heard", "failed", "muted"]);
     onTold.mockClear();
     // Without the list there is nothing to pick from.
-    const none = { ...library, covers: () => false, find: () => null };
+    const none = { ...library, all: () => [], find: () => null };
     createPracticeWalt({ ...options, library: none }).swung(LONG_ONE);
     await vi.waitFor(() => expect(told()).toEqual(["failed"]));
     // Not every swing needs words, and leaving in the middle of them is no failure.
     onTold.mockClear();
     const one = { ...library, find: () => null };
     createPracticeWalt({ ...options, library: one }).swung(LONG_ONE);
-    const left = createPracticeWalt({ ...options, library });
-    left.swung(LONG_ONE);
-    left.dispose();
-    await settle();
+    for (const stop of ["leave", "mute"]) {
+      speak.mockClear();
+      let end = () => {};
+      speak.mockReturnValueOnce(new Promise<boolean>((done) => (end = () => done(false))));
+      const cut = createPracticeWalt({ ...options, library });
+      cut.swung(LONG_ONE);
+      await vi.waitFor(() => expect(speak).toHaveBeenCalledOnce());
+      if (stop === "leave") cut.dispose();
+      else cut.setOn(false);
+      end();
+    }
     await new Promise((done) => setTimeout(done, 5));
     expect(told()).toEqual([]);
   });
