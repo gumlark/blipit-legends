@@ -66,7 +66,7 @@ console.log(running.book.teams[0].runs, running.book.teams[1].runs);
 
 ### Rapier in the game
 
-The app loads the shared Rapier solver and passes its synchronous `sweepSphereCapsule` method, `flyBall`, which [moves a batted ball](../physics/README.md), `strike`, the blow of bat on ball, two sampled `tagArm` motion curves and a [movement profile](../../docs/realism-body-rig.md) with a `bodyFor` lookup for measured players through `advance(game, { until, physics })`. Supply that port on every call, including watched games, skipped games and after reopening. The engine stores only baseball data. Only comparisons and unit fixtures may omit `physics`. A production startup failure leaves the game available for retry. See [pitch and bat](docs/pitch.md#moving-bat) and [flight after contact](docs/play.md#when-the-launch-has-spin).
+The app loads the shared Rapier solver and passes its synchronous `sweepSphereCapsule` method, `flyBall`, which [moves a batted ball](../physics/README.md), `strike`, the blow of bat on ball, `flyInto`, the ball in a glove, two sampled `tagArm` motion curves and a [movement profile](../../docs/realism-body-rig.md) with a `bodyFor` lookup for measured players through `advance(game, { until, physics })`. Supply that port on every call, including watched games, skipped games and after reopening. The engine stores only baseball data. Only comparisons and unit fixtures may omit `physics`. A production startup failure leaves the game available for retry. See [pitch and bat](docs/pitch.md#moving-bat) and [flight after contact](docs/play.md#when-the-launch-has-spin).
 
 Use `loadGamePhysics()` from the app adapter for the same joint motion as live games. The testing helpers accept this option too. Use `playGame(setup, { physics })` for a whole game or `tally.play(setup, physics)` for each seed in a `SeasonTally`.
 
@@ -80,7 +80,9 @@ Revision 13 adds checked swings and foul tips. A batter who has started may see 
 
 Revision 14 lets Rapier move every batted ball: air, hops, rolling and walls. See [`@blipit/physics`](../physics/README.md).
 
-Revision 15 lets Rapier work out the blow of bat on ball. A struck bat now also tips along its own length, so mishits leave with up to a sixth more sidespin. Off the side of the wood, nine in ten balls leave within 0.2 m/s and half a degree up or down of the formula it replaces; off the round tip the two differ more. The formula is still there for ports without `strike`.
+Revision 17 lets Rapier work out the blow of bat on ball. A struck bat now also tips along its own length, so mishits leave with up to a sixth more sidespin. Off the side of the wood, nine in ten balls leave within 0.2 m/s and half a degree up or down of the formula it replaces; off the round tip the two differ more. The formula is still there for ports without `strike`.
+
+Revision 18 lets Rapier move throws and dived-for balls into [the glove](docs/play.md#the-glove). A weak or late hand lets a hard ball jump out. About 5 throws in 1,000 are dropped; before, hardly any were. Errors come to 0.50 a team and game, against 0.51 in the majors.
 
 ### Saving
 

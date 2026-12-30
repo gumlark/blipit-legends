@@ -21,6 +21,7 @@ import { nearestPart, staysOn } from "./plunk";
 import { GOES_DOWN, reactionTo } from "./plunkReaction";
 import { recordedPitchOf } from "./recordedPitch";
 import type { ScriptDraft } from "./scriptDraft";
+import { feelStrikes } from "./struckMask";
 
 /** Metres a second to first on a walk: an easy jog, or a run when the viewer is in a hurry. */
 const STROLL = 3.4;
@@ -317,6 +318,7 @@ export const playFoul = (
   batter.play(recorded?.swing.swing === "bunt" ? "bat_bunt_recover" : "bat_recover", swung);
   draft.fly(...(flies ?? [flight(cross, cross + hang, crossing, to)]));
   if (recorded?.track) chaseFoul(draft, { track: recorded.track, contactAt: cross });
+  const felt = recorded?.path ? feelStrikes(draft, recorded.path, cross) : null;
   if (flies) draft.dead(flies[flies.length - 1].t1, to);
   else if (rolls) {
     const stops = cross + hang + rolls.seconds;
@@ -329,10 +331,16 @@ export const playFoul = (
   if (kind === "back") draft.shot({ t: cross + 0.4, kind: "batter_close", subject: "ump_plate" });
   // One that the engine follows might still be caught: nobody says anything until it is down.
   const known = recorded ? cross + Math.max(hang, rolls ? 0.7 : 0) : cross + Math.min(1.2, hang);
-  const calledAt = recorded ? Math.max(cross + 0.75, known + ARMS_UP) : cross + 0.75;
+  const calledAt = Math.max(
+    recorded ? Math.max(cross + 0.75, known + ARMS_UP) : cross + 0.75,
+    felt?.by === "ump_plate" ? felt.until + ARMS_UP : 0,
+  );
   const struckOut = recorded?.swing.swing === "bunt" && event.result === "strikeout";
   if (!struckOut)
     callIt(draft, "ump_plate", { t: calledAt, call: "foul", silent: kind !== "back" });
+  // Once it is down, a look at whoever got it on the mask, if he isn't over it yet.
+  if (felt && kind !== "back" && known + 0.4 < felt.until)
+    draft.shot({ t: known, kind: "player_close", subject: felt.by });
   draft.revealAt = known;
   draft.highlight = [Math.max(0, delivery.release - 1), Math.max(cross + 1.5, known + 0.3)];
   // Nobody follows the camera back from the seats: cut home to whoever is getting ready again.

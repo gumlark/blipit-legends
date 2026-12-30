@@ -49,6 +49,20 @@ export interface FreeBat {
   inertia: Vector;
 }
 
+/** A glove that is held out for a ball, seen from its palm, with the open side towards -z. */
+export interface HeldGlove {
+  /** Fingers, web, thumb and heel. */
+  walls: readonly Part[];
+  /** The palm's leather, which is pushed back when the ball lands. */
+  bottom: Part;
+  /** Of glove, hand and forearm: kg, kg m², and the share of its speed the arm takes away a second. */
+  mass: number;
+  inertia: number;
+  braked: number;
+  /** The palm's leather by itself: kg, N/m, N s/m, and how many metres it gives. */
+  sheet: { mass: number; push: number; brake: number; give: number };
+}
+
 /** A synchronous subset of the shared physics port. The game never holds a WASM object. */
 export interface BatPhysics {
   /**
@@ -82,6 +96,14 @@ export interface BatPhysics {
     met: MetBall,
     bat: FreeBat,
   ): { velocity: Vector; spin: Vector } | null;
+  /** Where a ball is, and how fast (`seen`), as seen from the glove, `after` seconds from their first
+   * touch. Null if it flies past. Without it, a rule in glove.ts decides what the glove holds. */
+  flyInto?(
+    ball: { radius: number; mass: number; bounce: number; grip: number },
+    met: MetBall,
+    glove: HeldGlove,
+    after: number,
+  ): (MetBall & { seen: Vector }) | null;
   sweepSphereCapsule(query: {
     duration: number;
     sphere: { position: Vector; velocity: Vector; radius: number };

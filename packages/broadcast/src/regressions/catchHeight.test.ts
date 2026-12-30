@@ -30,6 +30,8 @@ const degrees = (a: Vec3, b: Vec3): number => (Math.acos(Math.min(1, dot(a, b)))
 
 it("holds the glove at the height of the ball, and never flips it over", async () => {
   const catches: { where: string; motion: string; above: number; quickest: number }[] = [];
+  /** Reaches with the ball already in the glove, for a runner who is right there. */
+  const tags: typeof catches = [];
   for (const seed of [1, 3, 5, 9, 12].map((game) => game + OTHER_GAMES)) {
     const game = startEngineGame(seed, {}, await loadGameEngine());
     const all = new Map<number, PlayEvent>();
@@ -59,7 +61,15 @@ it("holds the glove at the height of the ball, and never flips it over", async (
             const turns = [palm, dir].map((key) => degrees(before[key], after[key]));
             quickest = Math.max(quickest, ...turns);
           }
-          catches.push({
+          const caught = script.ball.some(
+            (part) =>
+              part.kind === "held" &&
+              part.by === actor.role &&
+              part.hand === "glove" &&
+              part.t0 < t - 0.05 &&
+              part.t1 > t,
+          );
+          (caught ? tags : catches).push({
             where: `seed ${seed} ${label(script, actor.role, t)}`,
             motion,
             above: pocket[1] - toLocal(bare.root, bare.scale, target)[1],
@@ -74,5 +84,5 @@ it("holds the glove at the height of the ball, and never flips it over", async (
   expect(how("field_catch_chest")).toBeGreaterThan(5);
   expect(how("field_catch_run")).toBeGreaterThan(2);
   expect(catches.filter(({ above }) => above > ABOVE)).toEqual([]);
-  expect(catches.filter(({ quickest }) => quickest > FASTEST)).toEqual([]);
+  expect([...catches, ...tags].filter(({ quickest }) => quickest > FASTEST)).toEqual([]);
 }, 240_000);
