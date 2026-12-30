@@ -7,7 +7,7 @@ import FreeSpaceDialog from "@feat/space/components/FreeSpaceDialog";
 import SpaceNotice from "@feat/space/components/SpaceNotice";
 import { isFreeSpaceOpen, setFreeSpaceOpen, subscribeToFreeSpace } from "@feat/space/freeSpace";
 import { useUnsaved } from "@feat/space/useUnsaved";
-import UpdateBanner, { updateInWords } from "@shared/components/UpdateBanner";
+import UpdateBanner, { STEPS, updateInWords } from "@shared/components/UpdateBanner";
 import { UPDATE_BUTTON_ID } from "@shared/components/UpdateButton";
 import { OpenUpdateNotice } from "@shared/components/UpdateButton/context";
 import { useSeedDemoTeams } from "@shared/hooks/useSeedDemoTeams";
@@ -39,7 +39,7 @@ import { SrOnly } from "./styles";
  */
 const RootLayout: React.FunctionComponent = () => {
   const update = useServiceWorkerUpdate();
-  const { isWaiting, isNoticeOpen, release, openNotice, closeNotice, updateNow } = update;
+  const { isWaiting, isNoticeOpen, release, openNotice, closeNotice, updateNow, step } = update;
   useSeedDemoTeams();
   const upgradeError = React.useSyncExternalStore(subscribeToDbUpgradeError, getDbUpgradeError);
   // The contact page needs no data, and it is where the problem gets reported.
@@ -60,6 +60,7 @@ const RootLayout: React.FunctionComponent = () => {
   const [takesFocus, setTakesFocus] = React.useState(false);
   if (takesFocus && moment === "decision") setTakesFocus(false);
   const [hasSaveFailed, setHasSaveFailed] = React.useState(false);
+  const [isSaving, setIsSaving] = React.useState(false);
   if (noticeShown !== isNoticeOpen && (!isNoticeOpen || !noticeHeld || wasAsked)) {
     setNoticeShown(isNoticeOpen);
   }
@@ -88,10 +89,15 @@ const RootLayout: React.FunctionComponent = () => {
     document.getElementById(UPDATE_BUTTON_ID)?.focus({ preventScroll: true });
   };
   const handleUpdate = async () => {
+    setHasSaveFailed(false);
+    setIsSaving(true);
     const isKept = await askToKeepGame();
+    setIsSaving(false);
     setHasSaveFailed(!isKept);
-    if (isKept) updateNow();
+    if (isKept) void updateNow();
   };
+
+  const updateStep = isSaving ? "updating" : step;
 
   const unsaved = useUnsaved();
   // The game screen says it itself, clear of its controls. Some game pages need the database first.
@@ -117,12 +123,15 @@ const RootLayout: React.FunctionComponent = () => {
         )}
       </OpenUpdateNotice.Provider>
       {/* Always there, because screen readers only read what changes in it. */}
-      <SrOnly role="status">{noticeShown && !wasAsked && updateInWords(release)}</SrOnly>
+      <SrOnly role="status">
+        {noticeShown && (updateStep ? STEPS[updateStep] : !wasAsked && updateInWords(release))}
+      </SrOnly>
       {/* On a phone it would cover the decision, which doesn't wait for long. */}
       {isNoticeInView && (
         <UpdateBanner
           release={release}
           moment={moment}
+          step={updateStep}
           hasSaveFailed={hasSaveFailed}
           takesFocus={takesFocus}
           onLater={handleLater}
