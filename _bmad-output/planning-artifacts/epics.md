@@ -1514,6 +1514,7 @@ Step 4 of the [one-world plan](one-physics-world/brief.md). The owner's directio
 
 Step 5 of the [one-world plan](one-physics-world/architecture.md#steps). Today the engine builds small worlds for single moments, such as a tag or a slide, and throws them away.
 
+- **First trial, 2026-12-29:** On 574 solid hits the usual hit is within 0.1 m/s and 0.2 degrees of today's when Rapier starts at the moment of touch. Letting bat and ball run into each other in normal steps loses hits, so the sweep that finds the touch stays ([#712](https://github.com/gumlark/blipit-legends/pull/712)).
 - **Done when:** A game has one Rapier world, made when it opens and freed when it closes, that is built again from the engine's numbers and never saved. Bat on ball is found there. Two games at once, such as one that is watched and one that is skipped, don't disturb each other. A turning bat meets the ball at every starting moment, at half the step as well. Over 10,000 games, runs, hits, home runs and extra bases move by no more than was expected. Running games and leagues go on. The picture shows the ball where the engine recorded it, within 2 cm. The old check stays for one release as the way back.
 - **Works either way:** Whether Rapier or our formulas move the ball is decided by 18.36 and built in 18.41. This story doesn't wait for a yes there, only for the result.
 - **Depends on:** 18.36, 26.1. **Owner:** Switch to the new engine, with Make 3D players move naturally
@@ -1582,6 +1583,7 @@ Step 6 of the [one-world plan](one-physics-world/architecture.md#steps), moved u
 - **Everything the ball can hit:** The outfield wall and the foul poles, the fences along the sides and at the back, the backstop, and the net. Padding, corners, rails and poles each have their own bounce.
 - **The net:** It is high, starts behind home plate and reaches past the far end of both dugouts, as in the big leagues. It is soft: it gives when a ball hits it, takes the speed, and the ball usually drops down along it.
 - **Two parts for the net:** The world that decides plays uses a simple shape that takes the ball's speed and gives the same answer every time. The picture's world shows the net bulge and swing back. A soft body doesn't decide a play, because its answer changes with the length of a step.
+- **State:** The shapes of everything in the park that a ball can hit are in [#721](https://github.com/gumlark/blipit-legends/pull/721). A ball costs about 84 ms with them and 9 ms without, so a quick check has to come first before they are connected.
 - **Done when:** The wall or net that is drawn, the one that the ball meets and the one that a fielder plans for have one shape. A ball off the foul pole stays a home run. No ball goes through at any speed that a game can reach. A ball off the backstop or the net comes back as far as in real games, from a source that is named, or within a stated range. The rulings on balls that touch the net or a fence are right, and Gil (umpire) has checked them. A foul ball over the net still reaches the fans. The net spoils no camera and no seat, on a phone too. A game has the same events with the soft picture on and off. Extra bases, wild pitches and passed balls stay in balance over 10,000 games. The old check stays for one release.
 - **Depends on:** 18.41, 18.39, and 13.51 for the net's picture. **Owner:** Switch to the new engine, with Make the 3D picture look real
 
@@ -2638,7 +2640,7 @@ The owner on 2026-12-29: the broadcast settings are far too long, worst on phone
 - **Done when:** A camera button sits on the picture's own bar on every size, with the ways to watch, the cameras and the automatic replays. The gear opens a short list that leads to pages, and each row shows its current value. Every setting of today is still there, a tester finds quality and resolution without help, and focus returns to the row it came from. The owner has seen real screenshots before it is merged.
 - **The same settings in batting practice:** Practice has the game's picture quality, resolution, motion and sound, and its pause screen looks like the game's settings. Both are built from the same parts: panel, header, rows, switches, sliders and pages. Each screen only says which rows it has. The shared parts hold no baseball words, so that other games can use them later. A change in one place counts in the other.
 - **Sound is easy to find:** One slider for all sound comes first, and the row for the single volumes right under it says what is inside. No sound option of 3.7.0 is gone.
-- **State:** Draft [#704](https://github.com/gumlark/blipit-legends/pull/704), with a preview. Left: practice's pause screen from the shared parts, new screenshots, tests in Chrome and Safari's engine, and an independent review.
+- **State:** In `master` with [#704](https://github.com/gumlark/blipit-legends/pull/704) (batch #709). [#716](https://github.com/gumlark/blipit-legends/pull/716), in batch #718, makes one camera menu of it: a seat and a player stay under the same tabs.
 - **Order:** After #694, which changes the same pause screen.
 - **Depends on:** Nothing unfinished. **Owner:** Improve screens for new users
 
@@ -2983,7 +2985,7 @@ See [the circled front view in the staging screenshot index](league-and-staging-
 
 The owner on 2026-12-29, with a video of batting practice in 3.7.0 on an Android phone: seen from the side, the pitcher's legs turn into lines. From the front they look right. In the video the shin and knee of the raised leg are only a line or two wide, though the shoe has the right size, and in the walk back the lower legs are too thin as well.
 
-- **Not known yet:** The cause. A guess to check first: the simplest model for far players has too few points around the leg, or a step that shapes or smooths the pants makes it flat.
+- **Cause and fix:** The simplest model for far players had flat pants and shin guards. [#714](https://github.com/gumlark/blipit-legends/pull/714) gives it round ones, and a test measures the leg's width from 12 sides.
 - **Done when:** It is reproduced with a phone's quality and resolution at the mound's distance. It is known which model level has it, since which version, and whether real games have it too. The cause is fixed, not hidden by another camera or level. A test sets a lowest width for thigh, knee and shin seen from every side, on every level and in the poses of a pitch and a walk. The owner sees a picture from before and after.
 - **See also:** 25.33, 25.36 and 25.40, about the shape of legs and pants.
 - **Depends on:** Nothing unfinished. **Owner:** Make the 3D picture look real
@@ -3230,7 +3232,8 @@ The owner on 2026-12-29, on a preview of batting practice: the scene jumps betwe
 The owner on 2026-12-29 asked whether the length and direction of a swipe change power and angle, because the player always looks as if he swings the same way. They want the swipe to affect everything about the swing, and to end at the crack of the bat. They approved the design the same day, in steps: up and down first. Left and right (27.21) and hard swings (27.22) follow with the bat as a jointed body.
 
 - **Design:** The [game design](swipe-swing/gdd.md), the full list of [eleven points](swipe-swing/stories.md) and the [limits](swipe-swing/test-plan.md).
-- **First part:** The engine is asked once for each swing, at the crack ([#705](https://github.com/gumlark/blipit-legends/pull/705), on top of #694). What a tap or a flick does stays the same there. The second part is the smooth amounts and the three finishes, and the owner plays that one.
+- **First part:** The engine is asked once for each swing, at the crack ([#705](https://github.com/gumlark/blipit-legends/pull/705)). Live with 3.8.0.
+- **Second part:** The smooth amounts, the finishes, the keys and the words are in [#711](https://github.com/gumlark/blipit-legends/pull/711), a draft that the owner plays before it goes in.
 - **Done when:** All eleven points hold. In short: the touch alone sets the timing. A move of less than 14 px is a tap, and a tap is today's swing. A longer swipe up or down makes the swing steeper or flatter, up to the limits. The hitter finishes high, level or low as asked, on a hit, a foul and a miss, right- and left-handed. Bat and ball are in the picture where the engine recorded them. The words say what you asked for and what came of it, and never claim that the ball obeyed when it didn't. The arrow keys give the same swings, and so does Tap (27.24), which also turns the swipe off. The words are Up, Straight and Down everywhere. A swipe to the side counts only by its height, and nothing on screen promises more. A game without a shape gives the same events as before.
 - **After it:** The owner's phone sets the sizes of the swipes before more is added.
 - **Depends on:** 27.14, 27.19, 27.23. **Owner:** Plan live pitching and swinging
@@ -3256,7 +3259,7 @@ The third step of the swings shaped by a swipe. The owner decided on 2026-12-29 
 From the owner's rounds of batting practice on 2026-12-29. They hit a home run to straight center and saw the ball go through the floor, missed their farthest hit on the screen, and wanted to know what was thrown and how hard they hit it.
 
 - **Done when:** A home run to straight center lands on the hill behind the fence or bounces off the big wall, in real games too, and ball, cone and camera are never below the drawn ground. When the basket is empty, a catcher throws the pitcher more balls. His arms don't jump after a foul, and the bat no longer sounds hollow. The farthest hit stands on the screen all the time, home runs included, fouls not. After the swing, never before it, one small panel says the kind of pitch and its speed, and after a hit how fast the ball left the bat. The pause screen says in plain words what a tap does: Up, Straight or Down.
-- **Pull request:** [#694](https://github.com/gumlark/blipit-legends/pull/694), which also holds #698, #699 and #703.
+- **Pull request:** [#694](https://github.com/gumlark/blipit-legends/pull/694) with #698, #703 and #705, and #699, together in #707.
 - **Depends on:** 27.19. **Owner:** Plan live pitching and swinging
 
 ### Story 27.24: Choose how you swing: Flick or Tap
@@ -3272,7 +3275,7 @@ The owner on 2026-12-29 couldn't tell what "Every swing without a flick: Lift, L
 The owner on 2026-12-29, on 3.7.0: after switching apps, practice had no picture, and going back and starting again lost the level and the results. Android takes the 3D graphics away from an app in the background. Practice starts its picture again by itself since #688.
 
 - **Done when:** A 3D game starts its picture again too, instead of falling back to Classic, with the same shared code. Practice in progress stays on the device for a few hours, also after the app was closed: level, pitches, results and the marks on the grass. The start page then offers "Go on" with the results so far, or "Start over". Practice still writes nothing to stats, teams or leagues. A browser test takes the graphics away and closes the page.
-- **State:** Built, in review. No pull request yet, and it comes after #694.
+- **State:** [#713](https://github.com/gumlark/blipit-legends/pull/713), in batch #718. Results stay for 12 hours. Not tried in Safari or on a real phone yet.
 - **Depends on:** 27.19. **Owner:** Make the 3D picture look real
 
 ### Story 27.26: Replays of your great hits
@@ -3297,5 +3300,5 @@ Our own proposal of 2026-12-29. The owner hasn't been asked yet. Today each prac
 The owner on 2026-12-29 asked why the fans at batting practice make no noise, and missed the sound of a hit ball coming down.
 
 - **Done when:** Every bounce on grass, dirt, wall and seats makes a sound, louder the harder it hits, in games and in practice. A caught or rolling ball and a throw stay silent, and a bounce right after the crack doesn't make the bat sound hollow. The people at practice can be heard, more quietly than in a game, with a hand for long hits and a cheer for home runs. The player's volumes count for all of it. The owner has listened.
-- **Pull request:** [#706](https://github.com/gumlark/blipit-legends/pull/706), a draft for after the next release.
+- **Pull request:** [#706](https://github.com/gumlark/blipit-legends/pull/706), in `master` with batch #709.
 - **Depends on:** 27.23. **Owner:** Improve sound and announcers
