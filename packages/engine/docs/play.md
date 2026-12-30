@@ -19,7 +19,19 @@ A play begins with contact, with a runner who left on the pitch, or with a pitch
 
 ### When the launch has spin
 
-`spinningPath` takes the measured ball centre from `launch.origin` and subtracts the 36.8 mm radius once. Path heights measure clearance under the ball. Zero means ground contact. The top of a wall uses the same clearance, while a side impact occurs one radius before the centre reaches the wall. Gravity, wind relative to the ball, drag and lift act every 10 ms. Pitches and batted balls use the same air density from temperature and the same [spin-dependent lift curve](https://baseball.physics.illinois.edu/lift.pdf). Lift acts along the cross product of the spin vector and the air-relative velocity. The spin parameter stops at 0.6, the high end of the measured range.
+In the app, Rapier moves the ball. `movedPath` hands `physics.flyBall` the speed and spin off the bat and gets the ball's place back after every step. The rules stay here: where the ball came down, whether it is fair, and how it left play. `ballpark.ts` describes the baseball, the ground and the walls for [`@blipit/physics`](../../physics/README.md): the same air as below, the same measured bounce and grip, and the wall in straight pieces that stray 3 cm from its curve at most. Anything else to strike goes into `things` there, in the shapes of `solid.ts`.
+
+The pitcher's mound is a hill of its own, ten inches high, as [mound.ts](../src/physics/mound.ts) describes it and the app draws it. A ground ball back to the middle hops off its front, and a slow one can stay lying on it. Heights in a path are counted from the flat field, so a ball that lies on the mound is as high as the mound is there.
+
+First, second and third stand there as solid blocks, as high and as wide as the drawn ones. A ball that strikes one is fair, wherever it goes from there, and has bounced. Fielders see it coming off the base only once it has. The bounce and grip of a base are estimates.
+
+The masks of the catcher and the plate umpire are in the way of a ball that goes straight back, where [heads.ts](../src/physics/heads.ts) puts them. They are gone 0.4 seconds after contact, because by then both have moved. Batting practice has neither of them. The ball is foul either way. The path lists what it struck in `strikes`, with the tick, so that whoever draws the play can show the mask being hit.
+
+Compared with the formulas below, a ball in the air lands within a meter. On the ground it differs: Rapier lets a hard ground ball slide until it grips, so the hardest ones stop well before the fence. Fielders expect that: `forecastBall` lets a ball slide and slow down before it rolls.
+
+Most balls are fielded soon, so a path first ends 3 seconds after the ball came down and is marked `goesOn`. `stepPlay` works out the whole path when a play lasts that long. It is the same path, only longer.
+
+Without `flyBall`, in unit fixtures and comparisons, the formulas move the ball: `spinningPath` takes the measured ball centre from `launch.origin` and subtracts the 36.8 mm radius once. Path heights measure clearance under the ball. Zero means ground contact. The top of a wall uses the same clearance, while a side impact occurs one radius before the centre reaches the wall. Gravity, wind relative to the ball, drag and lift act every 10 ms. Pitches and batted balls use the same air density from temperature and the same [spin-dependent lift curve](https://baseball.physics.illinois.edu/lift.pdf). Lift acts along the cross product of the spin vector and the air-relative velocity. The spin parameter stops at 0.6, the high end of the measured range.
 
 The drag coefficient starts near the [Statcast four-seam baseline](https://baseballsavant.mlb.com/drag-dashboard). Its rise toward lower speed approximates the [transition in airflow around a baseball](https://baseball.physics.illinois.edu/TrackingTechnologiesBaseball.pdf). The model interpolates from 0.34 at 40 m/s to 0.446 at 18 m/s. This slope is a calibration parameter. The model holds spin constant in free flight and assumes dry air at sea level.
 
@@ -54,9 +66,15 @@ Ratings become speeds, reaction times, and chances of a mistake in `src/people`.
 
 On a dive order, a fielder already moving fast along the approach can lead with a knee. A lateral dive gets one final push. The player then coasts along that line, even when the ball takes an unexpected hop. On landing, `src/physics/dives.ts` applies friction from the surface under the player. A miss leaves the ball in play while the player slides past. Wetness, dirt, grass and synthetic turf change stopping distance. The wall limits travel.
 
-The moving glove uses the same Rapier sphere and capsule sweep as a throw. A diving fielder can miss, tip the ball or get it into the pocket. On an airborne pocket catch the play stays live until the glove hits the ground, 2 to 9 ticks later. Runners may tag up at first touch. If the landing jars the ball loose, its new path starts there and the defense still has to recover it. Otherwise the out is recorded when control is secure. A glancing tip still in the air can be caught by a teammate. The first glove fixes fair or foul and starts the tag-up clock. A save during the deflection keeps that ruling and the runners who have already retouched. A ball scooped after a bounce remains a ground ball.
+The moving glove is the same as for a throw, see [the glove](#the-glove). A diving fielder can miss, tip the ball or get it into the pocket. On an airborne pocket catch the play stays live until the glove hits the ground, 2 to 9 ticks later. Runners may tag up at first touch. If the landing jars the ball loose, its new path starts there and the defense still has to recover it. Otherwise the out is recorded when control is secure. A glancing tip still in the air can be caught by a teammate. The first glove fixes fair or foul and starts the tag-up clock. A save during the deflection keeps that ruling and the runners who have already retouched. A ball scooped after a bounce remains a ground ball.
 
 The `skid` on a fielding event names the movement and gives absolute ticks for throwing from the knees and standing up. Short throws can leave from the knees at a lower height (0.84 m), with less speed and more scatter. The fielder stands for longer throws. Timing, grip and release parameters are tuning estimates. The game saves the outstanding catch and motion as plain data. `src/referee/dives.test.ts` covers a save between glove contact and control.
+
+### The glove
+
+`src/physics/pocket.ts` describes the gloves: eight panels of leather around a palm that gives. The catcher's mitt is rounder, with thick, soft padding. The first baseman's is a long scoop with thin padding. Everybody else has a fielder's glove. Size, depth and padding are values of the kind.
+
+How far the hand is from the ball's line comes from the player and the chance. Rapier then moves the ball into the leather until the hand has closed. A better fielder closes it more firmly (`firm`, in newtons) and starts earlier (`late`), 0.03 s after the touch for an average one. A ball behind the edge of the leather by then, or still on its way in, is held, unless it is on its way out faster than the fingers can stop it. So a hard throw jumps out of a weak or late hand and a soft one doesn't. A ball that isn't held leaves as Rapier says. `yarn tsx scripts/physics/glove-map.ts` draws what each glove holds. A question takes about 4 ms and a game asks some 35, so a skipped game takes about 0.15 s longer.
 
 ## Mistakes
 

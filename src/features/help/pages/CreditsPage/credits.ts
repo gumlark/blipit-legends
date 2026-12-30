@@ -193,7 +193,7 @@ export const CREDITS: readonly { title: string; items: readonly Credit[] }[] = [
       },
       {
         what: "Physics",
-        by: "Rapier. Copyright © 2020 Dimforge EURL. One switch added, so that a ball can keep its full spin.",
+        by: "Rapier. Copyright © 2020 Dimforge EURL. Two changes for the ball: it can keep its full spin, and it no longer sinks when it rolls, a fix by Paul Robello.",
         license: "Apache License 2.0",
         source: "https://github.com/dimforge/rapier",
         licenseUrl: "/licenses/rapier.txt",

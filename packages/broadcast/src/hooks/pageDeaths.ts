@@ -103,8 +103,12 @@ const judge = (): Comeback => {
   // A phone ends a page that takes too much memory. On a computer it was something else.
   if (isTouch()) refuse(quality);
   change({ open: undefined, deaths: lasted ? 0 : deaths + 1 });
-  // After a whole while it may have been the battery. Automatic has learned from it anyway.
-  if (lasted) return null;
+  if (lasted) {
+    // Heavy enough to end every page after a few minutes, and Automatic never goes there.
+    if (quality === "ultra" && isTouch() && lighterThan(open)) return "lighter";
+    // After a whole while it may have been the battery. Automatic has learned from it anyway.
+    return null;
+  }
   if (lighterThan(open) && deaths === 0) return "lighter";
   change({ without: Date.now() + WITHOUT_MS });
   return "without";

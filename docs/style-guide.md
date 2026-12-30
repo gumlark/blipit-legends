@@ -218,6 +218,8 @@ Use `theme.spacing.*` values (`xxs` through `s48`) instead of raw px values.
 ### Buttons
 
 - Primary CTA: use `theme.colors.btnPrimaryBg` + `theme.colors.accentPrimary`.
+- The main action of a page or menu, such as Play Ball or Start batting: solid `accentPrimary` with `btnPrimaryText`, corners of `theme.radii.lg`. Fully round ones remain in windows, on league pages and in the game's controls; new ones don't copy them.
+- A choice between two or three: separate buttons with corners of `theme.radii.lg`. The chosen one has an `accentPrimary` outline and `accentBright` text, not a solid fill, so that it isn't taken for the main action. The TV and Radio switch is the exception.
 - Secondary/quiet: use tokenized border/background from component style files.
 - Danger actions: use `theme.colors.dangerText` + `theme.colors.borderDanger`.
 - Focus state: use tokenized focus outlines (typically `accentPrimary`).

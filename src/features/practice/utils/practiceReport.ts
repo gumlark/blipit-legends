@@ -4,6 +4,8 @@ import { type Speed } from "./ladder";
 
 export type Mode = "batting" | "pitching";
 export type Control = "touch" | "mouse" | "keyboard";
+/** What decides how high a swing goes: the flick itself, or one choice for every tap. */
+export type SwingChoice = "flick" | "tap_up" | "tap_straight" | "tap_down";
 
 const NONE = { pitches: 0, swings: 0, contacts: 0 };
 
@@ -14,7 +16,7 @@ const NONE = { pitches: 0, swings: 0, contacts: 0 };
 export class PracticeReport {
   private counts = { ...NONE };
   private seconds = 0;
-  private told = false;
+  private told: SwingChoice | null = null;
 
   constructor(
     private readonly mode: Mode,
@@ -28,10 +30,11 @@ export class PracticeReport {
     this.seconds += seconds;
   }
 
-  controlled(control: Control, side: "off" | "left" | "right"): void {
-    if (this.told) return;
-    this.told = true;
-    sendEvent("practice_controls", { mode: this.mode, control, side });
+  /** Once a practice, and again after another choice was tried. */
+  controlled(control: Control, side: "off" | "left" | "right", swing: SwingChoice): void {
+    if (this.told === swing) return;
+    this.told = swing;
+    sendEvent("practice_controls", { mode: this.mode, control, side, swing });
   }
 
   pitched({ swung, touched }: { swung: boolean; touched: boolean }): void {

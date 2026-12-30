@@ -47,6 +47,8 @@ Measured with Node 24 on a cloud computer with 4 cores. A phone may take 4 to 6 
 | Making and freeing a small world                       | 0.23 ms       |
 | 13 jointed bodies, 6 seconds at 100 steps a second     | 280 to 300 ms |
 
+- Steps of the game's ball: 50 a second in the air and rolling, 200 near anything to hit, 1,600 right before something that moves.
+- Put a sphere around each fixed thing and pass over those far from the ball. With 250 pieces of wall that took a hit from 39 to 15 ms, with the same path to the last digit. A long thing has a big sphere, so split it.
 - Fewer steps save the most. Look for what forces short steps before making a step faster.
 - Then a smaller world. Put in only what the ball can reach.
 - Shapes that move cost more than fixed ones, because their place has to be sent for each step.

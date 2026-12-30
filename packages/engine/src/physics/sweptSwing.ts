@@ -1,18 +1,26 @@
-import type { Launch, PitchFlight, SwingAnswer } from "../contract";
+import type { Launch, PitchFlight, SwingAnswer, SwungBat } from "../contract";
 import { atan2, clamp, cos, hypot, keep, PI, radians, sin } from "../math";
 import type { Dice } from "../random";
 import type { BatPhysics, BatTouch, Vector } from "./batPhysics";
-import { add, BAT, cross, dot, measured, RADIUS, rebound, scale, SWEET } from "./impact";
+import {
+  add,
+  BARREL,
+  BAT,
+  cross,
+  dot,
+  freeBat,
+  launched,
+  measured,
+  RADIUS,
+  rebound,
+  scale,
+  STRUCK_BALL,
+  SWEET,
+  WOOD,
+} from "./impact";
 import { pitchAtPlate, type Pitcher3D, plate } from "./pitchFlight3d";
 import type { SwingBy, SwingResult } from "./swing";
 
-/** Batting grip ends at 20 cm. Three overlapping sections approximate the taper. */
-const BARREL = 0.033;
-const WOOD = [
-  [0.56, BAT.length - BARREL, BARREL],
-  [0.38, 0.56, 0.024],
-  [0.215, 0.38, 0.015],
-] as const;
 /** Metres past the wood within which a ball still brushes it: seams stand up, and leather gives. */
 const BRUSH = 0.005;
 /** Degrees a ball may be turned by the bat and still go into the catcher's glove. */
@@ -45,7 +53,7 @@ export const planBat = (
     39,
   );
   const rate = speed / (SWEET - BAT.pivot);
-  const attack = radians(10 + 4 * vary("attack"));
+  const attack = radians(10 + (swing.shape?.loft ?? 0) + 4 * vary("attack"));
   const tilt = radians(30 - clamp(swing.aim.y, -1.5, 1.5) * 6 + 3.25 * vary("batTilt"));
   const turn = radians(4 - across * swing.aim.x * 6 + 9 * vary("batHeading"));
   const along = { x: across * cos(tilt), y: -sin(tilt) * cos(attack), z: -sin(tilt) * sin(attack) };
@@ -57,6 +65,16 @@ export const planBat = (
   const pivot = add(add(aim, forward, -(BARREL + RADIUS)), direction(0), BAT.pivot - SWEET);
   const angularVelocity = scale(cross(along, forward), rate);
   return { pivot, angularVelocity, direction, rate };
+};
+
+/** The bat at the moment of the swing, for a picture of it. A miss has one too, however late. */
+export const swungBat = (...swing: Parameters<typeof planBat>): SwungBat => {
+  const { pivot, angularVelocity, direction } = planBat(...swing);
+  return {
+    direction: measured(direction(0)),
+    pivot: measured(pivot),
+    angularVelocity: measured(angularVelocity),
+  };
 };
 
 /** A ball that only brushed the bat goes on the way it came, a little slower. */
@@ -124,11 +142,20 @@ export const sweptSwingAt = (
       ? { hit: "tip", deflection: brushed(velocity) }
       : { hit: "miss" };
   const atContact = direction(first - late + touch.time);
-  const spot = BAT.pivot + dot(add(touch.point, pivot, -1), atContact);
-  const launch = rebound(incoming, touch, spot, radius);
-  if (!launch) return { hit: "miss" };
   const after = first + touch.time;
   const centre = add(incoming.position, velocity, after);
+  const blow = () => {
+    const spot = BAT.pivot + dot(add(touch.point, pivot, -1), atContact);
+    if (!physics.strike) return rebound(incoming, touch, spot, radius);
+    const left = physics.strike(
+      STRUCK_BALL,
+      { position: centre, velocity, spin: incoming.spin },
+      freeBat(pivot, atContact, angularVelocity, spot),
+    );
+    return left && launched(left.velocity, left.spin);
+  };
+  const launch = blow();
+  if (!launch) return { hit: "miss" };
   launch.origin = [keep(centre.x, 4), keep(Math.max(RADIUS, centre.y), 4), keep(centre.z, 4)];
   launch.after = keep(after, 4);
   launch.bat = {

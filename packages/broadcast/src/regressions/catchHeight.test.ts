@@ -30,7 +30,7 @@ const degrees = (a: Vec3, b: Vec3): number => (Math.acos(Math.min(1, dot(a, b)))
 
 it("holds the glove at the height of the ball, and never flips it over", async () => {
   const catches: { where: string; motion: string; above: number; quickest: number }[] = [];
-  for (const seed of [1, 5, 9, 12].map((game) => game + OTHER_GAMES)) {
+  for (const seed of [1, 3, 5, 9, 12].map((game) => game + OTHER_GAMES)) {
     const game = startEngineGame(seed, {}, await loadGameEngine());
     const all = new Map<number, PlayEvent>();
     game.playOut(() => game.events().forEach((event) => all.set(event.seq, event)));

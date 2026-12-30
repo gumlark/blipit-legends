@@ -1,3 +1,4 @@
+import { armSlot, type PlayerId } from "@blipit/engine";
 import type { Vec3 } from "@blipit/scene3d/field/geometry";
 import {
   conjugate,
@@ -10,7 +11,7 @@ import {
   sub,
 } from "@blipit/scene3d/motion/vec";
 import { sampleBallTurn } from "@blipit/scene3d/timeline/ballTurn";
-import { handPoint, handTurn, sampleActor } from "@blipit/scene3d/timeline/sampling";
+import { handPoint, handTurn, sampleActor, sampleBall } from "@blipit/scene3d/timeline/sampling";
 import type { ActorTrack } from "@blipit/scene3d/timeline/types";
 import type { PitchEvent } from "@feat/gameplay/context/playEvents";
 import { loadGameEngine } from "@feat/gameplay/engineAdapter";
@@ -28,7 +29,7 @@ import type { PlayScript } from "./playScript";
  * appropriate speed, that the ball really can go that fast and really will spin in the correct way".
  */
 const OTHER_GAMES = Number(process.env.BROADCAST_SEED ?? 0);
-const PITCHES = 14;
+const PITCHES = 8;
 
 interface Thrown {
   script: PlayScript;
@@ -52,18 +53,39 @@ const build = (event: PitchEvent): Thrown => {
   return { script, pitcher, release, flight: event.recorded!.flight };
 };
 
-/** Four pitchers from as many games, with either hand, so that several builds and slots throw. */
+/** Hand, height and how high the arm goes, from -1 (sidearm or lower) to 1 (over the top). */
+const PITCHERS = [
+  { hand: "R", tall: undefined, slots: [-0.4, 0.4] },
+  { hand: "L", tall: undefined, slots: [-0.4, 0.4] },
+  { hand: "L", tall: 205, slots: [0.7, 1] },
+  { hand: "R", tall: 205, slots: [0.7, 1] },
+  { hand: "R", tall: 165, slots: [0.7, 1] },
+  { hand: "L", tall: 165, slots: [-1, -0.7] },
+  { hand: "R", tall: 205, slots: [-1, -0.7] },
+] as const;
+
+/** A name with which both teams' first pitchers throw from such a slot. */
+const named = ([low, high]: readonly [number, number]): string => {
+  for (let i = 0; ; i++) {
+    const name = `-${OTHER_GAMES}n${i}arm`;
+    const slots = ["A", "H"].map((side) => armSlot(`${side}${name}1` as PlayerId));
+    if (slots.every((slot) => slot >= low && slot <= high)) return name;
+  }
+};
+
+/** As many games, so that several builds, both hands and very different slots throw. */
 beforeAll(async () => {
-  for (const [game, hand] of (["R", "L", "L", "R"] as const).entries()) {
+  for (const [game, { hand, tall, slots }] of PITCHERS.entries()) {
     const teams = JSON.parse(
-      JSON.stringify(makeEngineTeams()).replaceAll("-arm", `-${OTHER_GAMES}${game}arm`),
+      JSON.stringify(makeEngineTeams()).replaceAll("-arm", named(slots)),
     ) as ReturnType<typeof makeEngineTeams>;
     for (const team of teams.playerOverrides ?? [])
       for (const [id, player] of Object.entries(team))
-        if (id.includes("arm")) player.handedness = hand;
+        if (id.includes("arm"))
+          Object.assign(player, { handedness: hand }, tall && { heightCm: tall });
     const played = startEngineGame(3 + game + OTHER_GAMES, teams, await loadGameEngine());
     const seen = new Map<number, PitchEvent>();
-    for (let i = 0; i < 40; i++) {
+    for (let i = 0; i < 24; i++) {
       played.pitch();
       for (const event of played.events()) if (event.kind === "pitch") seen.set(event.seq, event);
     }
@@ -73,7 +95,7 @@ beforeAll(async () => {
       thrown.push(build(event));
     }
   }
-}, 120_000);
+}, 180_000);
 
 const handSpeed = ({ pitcher, release }: Thrown): Vec3 =>
   scale(
@@ -91,6 +113,14 @@ it("has the hand where the ball leaves, as fast as the ball and going the same w
     expect(length(speed) / length(velocity as Vec3)).toBeGreaterThan(0.93);
     expect(length(speed) / length(velocity as Vec3)).toBeLessThan(1.07);
     expect(dot(normalize(speed), normalize(velocity as Vec3))).toBeGreaterThan(Math.cos(0.12));
+  }
+});
+
+it("lets go of the ball without a jump, however tall he is and however high his arm goes", () => {
+  for (const { script, pitcher, release } of thrown) {
+    const at = (t: number) => sampleBall(script, t)!;
+    const jumps = length(sub(at(release + 1e-5), at(release - 1e-5)));
+    expect(jumps, `${pitcher.playerId} ${pitcher.physique.height}`).toBeLessThan(0.005);
   }
 });
 
@@ -118,7 +148,7 @@ it("builds the spin up in the fingers, with no jump as the ball leaves them", ()
   }
 });
 
-it("moves hips, elbow and feet without a jerk, on a stride as long as a professional's", () => {
+it("moves hips and front foot without a jerk, on a stride as long as a professional's", () => {
   const STEP = 0.004;
   for (const { pitcher, release } of thrown) {
     const [front, hand] = pitcher.throws === "R" ? ["footL", "handR"] as const : ["footR", "handL"] as const; // prettier-ignore

@@ -351,6 +351,9 @@ const LEANS: readonly (readonly [number, number])[] = [
 ];
 /** What each of them costs, so that nobody leans more than the throw needs. */
 const COSTS = [0.35, 0.35, 0.12, 0.12, 0.12];
+/** More than this, and the search looks once more, from a body that already leans well out. */
+const STRAINED = 0.1;
+const FARTHER = [0, -0.05, 0.3, 0.3, 0];
 const FIRST_STEP = 0.12;
 const LAST_STEP = 0.002;
 
@@ -389,21 +392,28 @@ export const leanFor = (pose: BodyPose, target: Vec3, way: Vec3, throws: "L" | "
       tried.reduce((sum, v, i) => sum + (COSTS[i] * v) ** 2, 0)
     );
   };
-  let best = LEANS.map(() => 0);
-  let least = strain(best);
-  for (let step = FIRST_STEP; step > LAST_STEP; ) {
-    let better = false;
-    for (const [i, [low, high]] of LEANS.entries())
-      for (const by of [step, -step]) {
-        const tried = best.map((v, n) => (n === i ? clamp(v + by, low, high) : v));
-        const strained = strain(tried);
-        if (strained >= least) continue;
-        [best, least, better] = [tried, strained, true];
-        break;
-      }
-    if (!better) step /= 2;
-  }
-  return leanOf(best);
+  const eased = (start: readonly number[]): { best: readonly number[]; least: number } => {
+    let best = start;
+    let least = strain(best);
+    for (let step = FIRST_STEP; step > LAST_STEP; ) {
+      let better = false;
+      for (const [i, [low, high]] of LEANS.entries())
+        for (const by of [step, -step]) {
+          const tried = best.map((v, n) => (n === i ? clamp(v + by, low, high) : v));
+          const strained = strain(tried);
+          if (strained >= least) continue;
+          [best, least, better] = [tried, strained, true];
+          break;
+        }
+      if (!better) step /= 2;
+    }
+    return { best, least };
+  };
+  const first = eased(LEANS.map(() => 0));
+  if (first.least < STRAINED) return leanOf(first.best);
+  // Stuck on the way there: from farther over the front leg there is often a better one.
+  const second = eased(FARTHER);
+  return leanOf(second.least < first.least ? second.best : first.best);
 };
 
 /** Turns the throwing hand round the ball in it, by a turn in the hand's own frame (`handFrame`). */

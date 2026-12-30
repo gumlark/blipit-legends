@@ -705,6 +705,16 @@ const pushOff = (
   };
 };
 
+/**
+ * What plays by `t` of a motion that started in `segments[from]`. It can be cut in parts that run at
+ * different speeds, such as a swing whose way down has to be quick: each part goes by its own clock.
+ */
+const playingAt = ({ segments }: ActorTrack, from: number, t: number): ActorSegment => {
+  let i = from;
+  while (segments[i + 1]?.t0 <= t && segments[i + 1].motion === segments[from].motion) i++;
+  return segments[i];
+};
+
 const planChange = (track: ActorTrack, start: Start, next: number): Change => {
   const scale = track.physique.height;
   const t0 = start.t;
@@ -721,7 +731,8 @@ const planChange = (track: ActorTrack, start: Start, next: number): Change => {
     // A motion that carries its own displacement hands it to the path as it ends: look just before.
     const last = Math.max(seg.t0, t1 - 1e-4);
     const to = sampleRoot(track, t1 === next ? last : t1);
-    const after = withBatOf(track, t1)(segmentPose(track, seg, last, to), seg);
+    const playing = start.segment < 0 ? seg : playingAt(track, start.segment, last);
+    const after = withBatOf(track, t1)(segmentPose(track, playing, last, to), playing);
     const [x, , z] = toLocal(from, scale, [to.at[0], groundHeight(...from.at), to.at[1]]);
     const turn = turnedSince(track, t0, t1);
     // Into a crouch the heel stays up, and into another run the foot swings on.
@@ -810,7 +821,8 @@ const steppingAt = (track: ActorTrack, t: number): BodyPose => {
   const current = segments[segmentIndex(segments, t)];
   if (!now) return equip(segmentPose(track, current, t, root), current);
   const { start, change } = now;
-  const seg = segments[start.segment < 0 ? segmentIndex(segments, t) : start.segment];
+  const begun = start.segment < 0 ? current : segments[start.segment];
+  const seg = start.segment < 0 ? current : playingAt(track, start.segment, t);
   let pose = equip(segmentPose(track, seg, Math.max(t, seg.t0), root), seg);
   if (t < change.blended) {
     // A finished motion stays where it ended even though the path has moved on under it.
@@ -829,7 +841,7 @@ const steppingAt = (track: ActorTrack, t: number): BodyPose => {
       scale,
     );
     // Let it ride along with the new motion, so the crossfade adds no speed of its own.
-    const first = segmentPose(track, seg, seg.t0, root).pelvis;
+    const first = segmentPose(track, begun, begun.t0, root).pelvis;
     const [dx, dz] = runsOn ? [0, 0] : [pose.pelvis[0] - first[0], pose.pelvis[2] - first[2]];
     const k = (t - change.t0) / Math.max(1e-6, change.blended - change.t0);
     pose = blendPoses(movePose(outgoing, dx, dz, 0), pose, smooth(clamp01(k)));

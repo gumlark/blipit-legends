@@ -1735,12 +1735,23 @@ __metadata:
 "@blipit/engine@workspace:*, @blipit/engine@workspace:packages/engine":
   version: 0.0.0-use.local
   resolution: "@blipit/engine@workspace:packages/engine"
+  dependencies:
+    "@blipit/physics": "workspace:*"
+    "@dimforge/rapier3d-compat": "npm:0.21.0"
   languageName: unknown
   linkType: soft
 
 "@blipit/league@workspace:*, @blipit/league@workspace:packages/league":
   version: 0.0.0-use.local
   resolution: "@blipit/league@workspace:packages/league"
+  languageName: unknown
+  linkType: soft
+
+"@blipit/physics@workspace:*, @blipit/physics@workspace:packages/physics":
+  version: 0.0.0-use.local
+  resolution: "@blipit/physics@workspace:packages/physics"
+  dependencies:
+    "@dimforge/rapier3d-compat": "npm:0.21.0"
   languageName: unknown
   linkType: soft
 
@@ -2014,8 +2025,8 @@ __metadata:
 
 "@dimforge/rapier3d-compat@file:./vendor/rapier::locator=blipit-legends%40workspace%3A.":
   version: 0.21.0
-  resolution: "@dimforge/rapier3d-compat@file:./vendor/rapier#./vendor/rapier::hash=3e4dff&locator=blipit-legends%40workspace%3A."
-  checksum: 10c0/a54e41b8eafd54ceb6878541a975914e8ddec8c5aa2b4dc6f2a96c1a556076b7db199105ef10343657f5a8d5bd725badf842a0f2becb25ad848ae801b522ccdf
+  resolution: "@dimforge/rapier3d-compat@file:./vendor/rapier#./vendor/rapier::hash=716530&locator=blipit-legends%40workspace%3A."
+  checksum: 10c0/ef1578db617366066908ad1b8bc501e53909374b66b85f05dcb41d1bbdb913356891a1da6df1720f3a1cb209167d50ae9a13dcd048db2eb38eba6698ba6158f0
   languageName: node
   linkType: hard
 
@@ -5691,6 +5702,7 @@ __metadata:
     "@blipit/broadcast": "workspace:*"
     "@blipit/engine": "workspace:*"
     "@blipit/league": "workspace:*"
+    "@blipit/physics": "workspace:*"
     "@blipit/scene3d": "workspace:*"
     "@blipit/testing": "workspace:*"
     "@dimforge/rapier3d-compat": "npm:0.21.0"

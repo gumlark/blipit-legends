@@ -8,6 +8,12 @@ export const setAlertVolume = (v: number): void => {
   _alertVolume = level(v);
 };
 
+let chimeShare = 1;
+/** The broadcast's own level over all sound, on top of the alert volume. */
+export const setChimeShare = (v: number): void => {
+  chimeShare = level(v);
+};
+
 /**
  * INTERNAL: set/cleared only by homeMusic.ts so setMusicVolume can update it live without a
  * circular dependency. Do not use from other modules.
@@ -49,7 +55,7 @@ export const getAlertVolume = (): number => _alertVolume;
 
 /** Play a short two-note chime to alert the manager. Skips when alert volume is 0. */
 export const playDecisionChime = (): void => {
-  if (_alertVolume === 0) return;
+  if (_alertVolume * chimeShare === 0) return;
   try {
     const AudioCtxConstructor: typeof AudioContext =
       window.AudioContext ??
@@ -65,7 +71,7 @@ export const playDecisionChime = (): void => {
       osc.type = "sine";
       osc.frequency.value = freq;
       gain.gain.setValueAtTime(0, start);
-      gain.gain.linearRampToValueAtTime(0.2 * _alertVolume, start + 0.02);
+      gain.gain.linearRampToValueAtTime(0.2 * _alertVolume * chimeShare, start + 0.02);
       gain.gain.exponentialRampToValueAtTime(0.001, start + dur);
       osc.start(start);
       osc.stop(start + dur);

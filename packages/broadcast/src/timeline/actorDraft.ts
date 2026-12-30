@@ -325,10 +325,10 @@ export class ActorDraft {
   }
 
   /** Shapes the swing in progress at `t` once it is known where the ball goes. */
-  aimSwing(t: number, aim: MotionParams["aim"], impact?: MotionParams["impact"]): void {
+  aimSwing(t: number, aimed: Pick<MotionParams, "aim" | "impact" | "shape">): void {
     this.track.segments = this.track.segments.map((s) =>
       s.motion === "bat_swing" && s.t0 <= t && t < s.t1
-        ? { ...s, params: { ...s.params, aim, ...(impact && { impact }) } }
+        ? { ...s, params: { ...s.params, ...aimed } }
         : s,
     );
   }

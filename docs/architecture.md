@@ -15,9 +15,9 @@ flowchart TB
     db[("RxDB<br/>src/storage")]
     store["Saved games<br/>features/engineGames"]
   end
-  physics["Rapier via @gumlark/blipit-physics<br/>and sampled body and arm motion"]
+  physics["Rapier, for the ball via @blipit/physics,<br/>for the bat via @gumlark/blipit-physics,<br/>and sampled body and arm motion"]
   adapter -- "prepare" --> physics
-  physics -- "sweeps and support measurements" --> engine
+  physics -- "ball flight, sweeps and support measurements" --> engine
   engine["@blipit/engine<br/>packages/engine"]
   rules["@blipit/league<br/>packages/league"]
   scene["@blipit/scene3d<br/>packages/scene3d"]
@@ -50,6 +50,7 @@ Each package describes itself, and its README is the place for details:
 | [`@blipit/broadcast`](../packages/broadcast/README.md) | Broadcast presentation: timeline scripts, director, announcers, stadium audio, UI overlays  | [Broadcast architecture](broadcast/architecture.md), [regressions](broadcast/regressions.md)                                                |
 | [`@blipit/engine`](../packages/engine/README.md)       | One game, pitch by pitch. Players decide and move, and the result follows                   | [A pitch](../packages/engine/docs/pitch.md), [a play](../packages/engine/docs/play.md), [who decides](../packages/engine/docs/decisions.md) |
 | [`@blipit/league`](../packages/league/README.md)       | The rules between games: teams, stats and seasons. The app uses it                          | [Seasons](../packages/league/docs/seasons.md), [teams and stats](../packages/league/docs/teams-and-stats.md)                                |
+| [`@blipit/physics`](../packages/physics/README.md)     | A ball in a Rapier world: flight, bounces, walls and roll, for any kind of ball             |                                                                                                                                             |
 | [`@blipit/scene3d`](../packages/scene3d/README.md)     | Draws 3D Broadcast: players, movements, ballpark and cameras. Knows no rules and no screens |                                                                                                                                             |
 | [`@blipit/testing`](../packages/testing/README.md)     | Shared Vitest setup modules used by root app tests and package tests                        |                                                                                                                                             |
 
@@ -210,6 +211,8 @@ In a league game, `leagueTeam` wins over the `managedTeam` in `localStorage` (`u
 Rapier is our own build in [`vendor/rapier`](../vendor/rapier/README.md). `resolutions` in `package.json` puts it in place of `@dimforge/rapier3d-compat` for every package. The build follows the static imports needed by the game and Rapier for offline play. Code shared with Classic, including people and studio voice helpers, must remain in the first install. **Optional 3D Broadcast** files stay outside this list. The worker keeps them once they have been used, the recordings in Classic too: code and announcer recordings cache-first; models, other sounds and the list of recordings network-first.
 
 **Logging**: imports `createLogger` from `@shared/utils/logger` and creates its own `log` singleton, tagged `SW`.
+
+**Updates**: `src/shared/utils/quickPrecache.ts` saves up to six files of a new version at a time, because one after the other took a phone up to a minute. Chrome itself allows three at once while a version installs. The version in use stays until every file is saved. What arrived before a lost connection is not fetched again.
 
 **Service worker must NOT initialize or use RxDB** — RxDB is window-only.
 

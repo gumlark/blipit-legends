@@ -186,12 +186,15 @@ const RECIPES: Record<SoundId, Recipe> = {
     });
     return finish(out, rate, 0.5);
   },
-  /** Loose netting that gives way and swallows the ball: a soft thump, and nothing that rings. */
+  /**
+   * Loose netting that gives way and swallows the ball: a rustle. No thump, which right after the
+   * crack of a bat made the bat sound hollow, and nothing that rings.
+   */
   net: (rate, noise) => {
     const out = silence(0.4, rate);
-    addNoise(out, rate, noise, { at: 0, attack: 0.008, decay: 0.14, low: 70, high: 380, gain: 1 });
-    const cloth = { at: 0.01, attack: 0.03, decay: 0.22 + noise() * 0.06 };
-    addNoise(out, rate, noise, { ...cloth, low: 300, high: 1400, gain: 0.35 });
+    const cloth = { at: 0, attack: 0.02, decay: 0.12 + noise() * 0.04 };
+    addNoise(out, rate, noise, { ...cloth, low: 700, high: 2600, gain: 1 });
+    addNoise(out, rate, noise, { ...cloth, at: 0.05, decay: 0.2, low: 500, high: 1600, gain: 0.4 });
     return finish(out, rate, 0.5);
   },
   backstop: (rate, noise) => {
@@ -206,6 +209,44 @@ const RECIPES: Record<SoundId, Recipe> = {
       addModes(out, rate, { at, modes, gain: 0.22 * (1 - at) });
     }
     return finish(out, rate, 0.65);
+  },
+  /** A ball into the turf: short, soft and dull. */
+  grass: (rate, noise) => {
+    const out = silence(0.25, rate);
+    addNoise(out, rate, noise, { at: 0, attack: 0.003, decay: 0.05, low: 130, high: 700, gain: 1 });
+    const blades = { at: 0.004, attack: 0.01, decay: 0.07 };
+    addNoise(out, rate, noise, { ...blades, low: 900, high: 2600, gain: 0.18 });
+    return finish(out, rate, 0.6);
+  },
+  /** Harder than turf, and a little of it sprays. */
+  dirt: (rate, noise) => {
+    const out = silence(0.3, rate);
+    addNoise(out, rate, noise, {
+      at: 0,
+      attack: 0.001,
+      decay: 0.03,
+      low: 160,
+      high: 1100,
+      gain: 1,
+    });
+    const spray = { at: 0.012, attack: 0.015, decay: 0.09 + noise() * 0.04 };
+    addNoise(out, rate, noise, { ...spray, low: 1200, high: 3200, gain: 0.22 });
+    return finish(out, rate, 0.6);
+  },
+  /** The back of a plastic seat, and then the one next to it. */
+  seats: (rate, noise) => {
+    const out = silence(0.4, rate);
+    [0, 0.11 + noise() * 0.05].forEach((at, i) => {
+      const gain = 1 / (1 + 2 * i);
+      addNoise(out, rate, noise, { at, attack: 0.001, decay: 0.02, low: 250, high: 2200, gain });
+      const shell = [
+        { hz: 310, decay: 0.05, level: 0.8 },
+        { hz: 740, decay: 0.035, level: 0.6 },
+        { hz: 1390, decay: 0.02, level: 0.3 },
+      ];
+      addModes(out, rate, { at, modes: vary(shell, noise, 0.15), gain: gain * 0.5 });
+    });
+    return finish(out, rate, 0.6);
   },
   wall: (rate, noise) => {
     const out = silence(0.6, rate);
