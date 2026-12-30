@@ -296,12 +296,12 @@ export class ScriptDraft {
     return point;
   }
 
-  /** Every bounce of a ball that was hit, but not where the backstop is already heard. */
+  /** Every bounce of a ball that was hit, but not where the net behind home is already heard. */
   private landings(): Cue[] {
     const heard = this.cues.flatMap((cue) => (cue.kind === "sound" ? [cue] : []));
     const crack = heard.find(({ sound }) => CRACKS.has(sound));
     if (!crack) return [];
-    const screens = heard.filter(({ sound }) => sound === "backstop");
+    const screens = heard.filter(({ sound }) => sound === "backstop" || sound === "screen");
     return ballLands(this.ball, crack.t).filter(
       ({ t }) => !screens.some((screen) => Math.abs(screen.t - t) < 0.1),
     );
