@@ -42,7 +42,7 @@ interface Person {
   yaw: number;
   build: Physique;
   home: boolean;
-  head: CharacterSpec["head"];
+  head: ActorTrack["equipment"]["head"];
   glove: CharacterSpec["glove"];
   name: string;
   number: string;

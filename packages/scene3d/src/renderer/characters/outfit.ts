@@ -119,7 +119,8 @@ const pieces = (spec: CharacterSpec, identity: Identity) => {
   if (highSocks) kit.push(...pair("sock"));
   if (spec.head === "mask") kit.push({ part: "catcher_helmet" }, { part: "mask" });
   // The helmet is modelled with its flap on the left.
-  else kit.push({ part: spec.head, mirrored: spec.head === "helmet" && spec.earFlap === "r" });
+  else if (spec.head !== "none")
+    kit.push({ part: spec.head, mirrored: spec.head === "helmet" && spec.earFlap === "r" });
   if (covered) kit.push({ part: gloveModel(spec.glove), mirrored: gloveOnRight });
   if (spec.catcherGear) kit.push({ part: "chest_protector" }, ...pair("shin_guard"));
   return { skin, kit };
@@ -147,7 +148,9 @@ export const createOutfit = (spec: CharacterSpec, identity: Identity): Outfit =>
   const trim = umpire ? 0xb9bcc0 : letterColor(cloth, primary, secondary);
   const piping = umpire || crew ? slacks : contrasting(slacks, primary, secondary);
   const sleeve = identity.sleeves === "both" && !umpire;
-  const gloves = spec.head === "helmet" && identity.battingGloves && !umpire;
+  // A hitter without his helmet keeps them on. A fielder without a cap has his other glove.
+  const hits = spec.head === "helmet" || (spec.head === "none" && spec.glove === "none");
+  const gloves = hits && identity.battingGloves && !umpire;
   const bare: Paint = { base: identity.skin, trim: identity.skin };
 
   const edged = !umpire && !crew && trimmingOf(spec.look!)[1] > 0;

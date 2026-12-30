@@ -7,6 +7,7 @@ import type { Level } from "../assets";
 import { ABOVE_NECK, settleHead, unsettleHead } from "../head";
 import { RIG_BONES } from "../rig";
 import { type Lining, SKULL, tuckUnder } from "../tuck";
+import { earZone } from "./faceZones";
 import type { Hairdresser } from "./hairdresser";
 import type { Vector } from "./hairFall";
 import { HAIR_BONES, type Hold } from "./hairSwing";
@@ -153,6 +154,42 @@ export const plot = (skin: BufferGeometry, { grows, below = Infinity }: Fur): Ro
 
 /** Skin with less than this has no hair that stands out. */
 const BARE = 0.12;
+/** From the back of the ears to the front, and from their lowest place to their top, in metres. */
+export interface Ears {
+  z: readonly [back: number, front: number];
+  y: readonly [bottom: number, top: number];
+}
+export const earsOf = (skin: BufferGeometry): Ears => {
+  const { position, uv, sheet } = skin.attributes;
+  const [y, z] = [
+    [Infinity, -Infinity],
+    [Infinity, -Infinity],
+  ];
+  for (let i = 0; i < position.count; i++) {
+    if (sheet.getX(i) !== 0 || earZone(Math.abs(uv.getX(i) - 0.5), uv.getY(i)) < 0.5) continue;
+    [y[0], y[1]] = [Math.min(y[0], position.getY(i)), Math.max(y[1], position.getY(i))];
+    [z[0], z[1]] = [Math.min(z[0], position.getZ(i)), Math.max(z[1], position.getZ(i))];
+  }
+  return { y: [y[0], y[1]], z: [z[0], z[1]] };
+};
+/** How far a hair can go from here before it lies on an ear, less `gap`. A barber cuts it there. */
+export const roomBeside = ({ y, z }: Ears, at: Vector, way: Vector, gap: number): number => {
+  let [enters, leaves] = [0, Infinity];
+  for (const [place, step, [low, high]] of [
+    [at[1], way[1], y],
+    [at[2], way[2], z],
+  ] as const) {
+    if (Math.abs(step) < 1e-6) {
+      if (place < low || place > high) return Infinity;
+      continue;
+    }
+    const [a, b] = [(low - place) / step, (high - place) / step];
+    enters = Math.max(enters, Math.min(a, b));
+    leaves = Math.min(leaves, Math.max(a, b));
+  }
+  return enters > leaves ? Infinity : Math.max(0, enters - gap);
+};
+
 /** Places for single hairs, as many as asked for, evenly spread over where they grow. */
 export const scatter = (
   plots: Root[][],

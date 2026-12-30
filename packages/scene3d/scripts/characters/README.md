@@ -69,6 +69,8 @@ Delete `$W/ao.npz` after moving a surface without changing its vertex count, so 
 | `people.py`                                             | Collar, arms, hands, cap, helmet, faces, beards                                                             |
 | `glb.py`, `build.py`                                    | Quantized, meshopt-compressed GLB files                                                                     |
 
+After building faces with `people.py`, run `python necks.py` and then `python sideburns.py`, with the names of the new ones: `python necks.py male-adult-04`. Without names they do all, so never run them without names on files that are done already. The photographs end at a collar, and leave bare skin between ear and sideburn. The first gives everybody a whole neck in his own skin, and writes the color of his arms (`arms` in `people.json`). The second lets his own hair run down along the ear of the model. Both need only NumPy and Pillow. `photographs.test.ts` checks every face.
+
 After adding or changing a face, run `python brows.py /tmp/brows.jpg` from this folder. It finds the eyebrows for `features/brows.json` and needs only NumPy and Pillow. Look at the picture: the lines must enclose every eyebrow.
 
 ## Gloves

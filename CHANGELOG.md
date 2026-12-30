@@ -2,6 +2,43 @@
 
 Every release of BlipIt Baseball Legends, newest first. Releases began in December 2026.
 
+## 3.11.0
+
+- The home page has four new pictures from the game: a batter, a headfirst slide, a big swing and a pitcher under the lights. You see the next one each time you open the game.
+- A player's face goes with the weight of the body: fuller cheeks, chin and neck on heavy players, hollower ones on lean players.
+- Hair is cut around the ears: strands, curls and locks no longer lie across them, and short sideburns no longer hang down the cheek.
+- Sideburns start at the ear, for a player's own hair and for every hairstyle.
+- Eyebrows look like hair in every color, also when they are thick, and the shade of the cap no longer splits a face into two colors in the team editor.
+- Dyed hair no longer colors the front of the neck, the temples, bare cheeks or the inside of an ear.
+- Players have whole necks in their own skin color, without the shade or the edge of a collar.
+- Arms and hands have the same skin color as the face and neck.
+- Caps and shirts no longer have fine wavy stripes in the team editor's sun.
+- A photo that fails to load no longer keeps 3D from starting.
+
+## 3.10.0
+
+- Walt Brannigan drops by at batting practice, with a dry word now and then about your best and worst swings. The new "Announcer" volume in the pause menu turns him down or off, together with the announcers of your 3D games.
+- A team you haven't saved yet stays on your device, even when the app closes. Go to Teams and press "Continue your new team" to pick up where you left off.
+- Batting practice shows where the bat met the ball as well as when, and says it in plain words, such as "Right on time, but under the ball".
+- A ball that you hit in batting practice no longer stops dead and vanishes while it still flies or rolls. The camera stays with a fair ball until it lies still, and the last 12 balls stay on the field.
+- The announcers now introduce every new batter, even one whose name they never recorded.
+- New teams and leagues draw from 301 last names instead of 99, so far fewer players share one. Teams you already have keep their players.
+- **Random face** in the team editor changes the eyes, nose, mouth and jaw too: mostly a little, and now and then a big nose or a wide jaw. So players with the same picture no longer look like twins.
+- New players can roll their ratings: **Random ratings** on the Ratings page makes a slugger, a speedster, a glove man, a hard thrower or another kind that suits the position, always within the points.
+- "Perfect" and green in batting practice now mean that the timing and the contact were both right. The swing meters can be turned off under "Batting help" in the pause menu.
+- The result of a swing in batting practice stays up until the pitcher starts his next windup, and the camera keeps the ball above it.
+- In the player editor, the colors for eyes, eyebrows, hair and beard are tidy on phones, and two choices are now in words: "Own color" or "Same as hair", and "Any color" for one that isn't listed.
+- "What each stat does" in the team editor and the baseball tip on the new game page open on top of the page, so going back never closes the app or loses a team you're working on.
+- Hiding a team now asks first, and says why a team that has played can't be deleted.
+- Walt has new calls for foul tips and checked swings, and Jim has eight more things to say.
+- Walt calls 36 of the new last names in hits, outs, home runs and more.
+- In batting practice, the pitcher walks back to his basket and reaches in for the next ball. He used to shuffle back in a squat. The basket stands waist-high beside him.
+- A foul in batting practice no longer stops dead at the line. It bounces, rolls and comes off the wall until it lies still.
+- A player's page shows one total of points, and no website footer in the middle of it.
+- Starting over after a failed update now clears earlier Legends profiles, unfinished games and team drafts. If the game can’t erase everything, it tells you, also after a reload, and lets you finish. Starting over needs Firefox 126, Safari 15.4 or a later version of them.
+- Use the BlipIt logo at the top left to go home. The extra Home buttons are gone.
+- Opening the game page with no game to continue no longer waits for the physics download.
+
 ## 3.9.2
 
 - Shaving a player or giving them another beard or hairstyle no longer leaves a flat patch on their face: the skin there has its pores, folds and shade again.

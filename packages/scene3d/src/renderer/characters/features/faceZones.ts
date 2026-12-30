@@ -25,6 +25,11 @@ const oval = (x: number, v: number, [cx, cv, rx, rv]: readonly number[], fade = 
 
 const EAR = [0.253, 0.655, 0.039, 0.06];
 export const earZone: Zone = (x, v) => oval(x, v, EAR, 0.1);
+/** Where long hair falls over the ear, but not the shadows inside it or behind its lobe. */
+export const overEarZone: Zone = (x, v) =>
+  (1 - oval(x, v, [EAR[0], EAR[1], 0.033, 0.053], 0.2)) * smooth(0.64, 0.67, v);
+/** The ear of the model, which begins a little further back than those in the photographs. */
+const EAR_OUTLINE = [0.264, 0.655, 0.036, 0.06];
 
 /** A barber's outline: across the forehead, down the sideburns, round the ears and the nape. */
 const HAIRLINE: Line = [
@@ -32,10 +37,10 @@ const HAIRLINE: Line = [
   [0.13, 0.85],
   [0.15, 0.79],
   [0.17, 0.735],
-  [0.187, 0.68],
-  [0.2, 0.655],
-  [0.212, 0.665],
-  [0.225, 0.715],
+  [0.185, 0.69],
+  [0.194, 0.655],
+  [0.224, 0.65],
+  [0.234, 0.71],
   [0.285, 0.715],
   [0.31, 0.63],
   [0.35, 0.585],
@@ -45,7 +50,13 @@ export const hairZone: Zone = (x, v) => {
   const line = at(HAIRLINE, x);
   // Clippers leave a soft edge at the nape and a sharper one at the forehead.
   const soft = x > 0.28 ? 0.022 : 0.01;
-  return smooth(line - soft, line + soft, v) * (1 - earZone(x, v));
+  return smooth(line - soft, line + soft, v) * (1 - oval(x, v, EAR_OUTLINE, 0.04));
+};
+
+/** Where the hair is certain, well inside its edge: pale hair looks like skin there. */
+export const deepHairZone: Zone = (x, v) => {
+  const line = at(HAIRLINE, x);
+  return smooth(line, line + 0.08, v) * (1 - oval(x, v, EAR_OUTLINE, 0.04));
 };
 
 /** Everywhere any of the photographed men has hair on his head. */
@@ -63,7 +74,10 @@ const WILD: Line = [
 ];
 export const wildHairZone: Zone = (x, v) => {
   const line = at(WILD, x);
-  return smooth(line - 0.012, line + 0.012, v) * (1 - earZone(x, v));
+  return Math.max(
+    smooth(line - 0.012, line + 0.012, v) * (1 - earZone(x, v)),
+    hairZone(x, v) * smooth(0.17, 0.2, x) * (1 - smooth(0.24, 0.27, x)),
+  );
 };
 /**
  * The back of the neck. The photographs end there, each at its own height, with a dark edge or the
@@ -145,6 +159,9 @@ export const razorZone: Zone = (x, v) => {
     (1 - bareLips(x, v))
   );
 };
+/** … and the same place where only the hair on his head goes: his own beard thins out toward it. */
+export const besideBeard: Zone = (x, v) =>
+  shavedZone(x, v) * (1 - razorZone(x, v) * (1 - smooth(0.575, 0.635, v)));
 
 const mustache: Zone = (x, v) => {
   // Above the lip, and a little way down beside the corners of the mouth.
