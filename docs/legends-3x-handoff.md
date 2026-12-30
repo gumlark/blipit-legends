@@ -70,6 +70,8 @@ Beside them, also first priority: a live game without hitches. The first numbers
 
 In the first follow-up release ([#902](https://github.com/gumlark/blipit-legends/pull/902)): the new traditional mask on every catcher (21.27, models in [#850](https://github.com/gumlark/blipit-legends/pull/850)).
 
+**Behind those three, second priority: a style for each player**, asked for by the owner on 2026-12-30. In order: every batter has a stance and swing of his own (12.35), once the learned swings reach every pitch. Then you choose a hitter's style (21.24) and a pitcher's windup (21.34) on the one player page, built together. These are only a look, are saved with the player and stay until they are changed. The arm slot (21.35) changes results, so it comes last, after 18.59 and 18.34.
+
 After 4.0.0 in the engine: doubles and one-run games (18.12), the spin of slider and curveball (18.57), and skipped games that work out only what counts (18.75).
 
 First priority too: the dusty dirt, 13.61 and 13.53 (draft [#899](https://github.com/gumlark/blipit-legends/pull/899), on top of the real grass #870), and trails in the grass, 13.60.

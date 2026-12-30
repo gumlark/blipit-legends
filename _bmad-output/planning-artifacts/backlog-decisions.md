@@ -183,6 +183,9 @@ Why the stories in [epics.md](epics.md) are the way they are: what the owner ask
 - **Why two stories:** Windup, kick, turn and hands are only a look and can change at any time. The arm slot changes how the ball moves, so it belongs to the player's saved record and the engine, with the care that ratings get.
 - **Nobody changes:** A team saved without choices keeps exactly what it has now.
 - **Joined with what was planned:** The forms are 18.59, the pitches 18.34 and 18.35, the own grip 27.29. The section only gathers them in one place.
+- **Batters too, and it stays (12.35, 21.24, 21.34):** The owner on 2026-12-30: "not all batters stand in the box the same and not all of them hit in the same way", and pitching stances "could be configured and stay with the player until changed". So 21.24 grew from a stance to a whole style, 12.35 is new, and both sections are built together as second priority.
+- **Why only a look at first:** A style that changed results would turn a matter of taste into a choice with one right answer, and would need its own balance. The arm slot is the exception, because it really moves the ball.
+- **Why the batter's own style comes before choosing one:** Players nobody edits are nearly all players. The learned swings must also work from every stance before a stance can be offered.
 - **Still the owner's to decide:** Whether the slot is locked after the first save, whether older teams may choose once, and whether an own grip may be used in real games.
 
 ### The team editor after a test (21.30 to 21.33)

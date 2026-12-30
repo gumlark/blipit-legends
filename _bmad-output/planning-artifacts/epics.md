@@ -323,6 +323,19 @@ In the code every bat wraps the same painted piece of wood around it, and only i
 - **When:** After the first release of `next`.
 - **Depends on:** Nothing unfinished. **Owner:** Make the 3D picture look real
 
+### Story 12.35: Every batter has a stance and swing of his own
+
+The owner on 2026-12-30: "not all batters stand in the box the same and not all of them hit in the same way". It is for batters what 12.30 is for pitchers.
+
+- **Today:** There are five stances, picked by who the player is, and all of them swing much alike. The first swings by real forces (18.68) are learned from one way of swinging.
+- **What differs:** Feet open, square or closed, and how wide. Crouched or upright. Hands high or low, and how the bat is held while he waits. A leg kick, a small stride or hardly any. A finish with both hands or with one. Build and strength shape the swing too, through 18.68.
+- **Everybody has one from the start:** A player nobody has edited gets a style that suits him, about as common as in the majors, from a source that is named. It is the same in every game. A player who exists keeps the stance he has now.
+- **Only a look:** When the bat meets the ball, how hard, where it goes, and every result stay as the engine says, checked over whole games with the same seed. Feet stay in the batter's box.
+- **With the learned swings:** Every stance has to lead into them without a jump, and the bat still meets the ball at every place a pitch can come. A trial says which is better: swings learned for each style, or one set that every stance flows into.
+- **Done when:** Next to each other, batters are easy to tell apart by how they wait and swing, for lefties and righties, in games and in batting practice, and no foot, hand or bat jumps. The size of the download and the frame rate are measured. The owner sees several side by side first.
+- **Order:** After the learned swings reach every pitch, which comes first.
+- **Depends on:** 18.68. **Owner:** Make batters swing with real strength
+
 ## Epic 13: A ballpark and picture that pass for television
 
 The park, light, sound and cameras feel like a real broadcast.
@@ -1865,7 +1878,7 @@ Since 12.30 every pitcher has a form, an arm height and a reach of his own, but 
 - **Done when:** The form makes the pitch, so a sidearm pitcher's ball runs to the side because of his arm. Forms differ much more: over the top, three-quarter, sidearm and now and then from below, high leg kicks and quick slide steps, big turns and compact ones. Each is a delivery that a real body can do, and each is about as common as in the majors, from a source that is named. A pitcher keeps his form from game to game. His kinds of pitches stay his (18.24, 18.34), and fit his arm. Strikeouts, walks and runs stay in balance over 10,000 games.
 - **The owner sees it first:** Different forms side by side, before they go in.
 - **Open:** What happens to a pitcher in a league that has begun, if his new form throws his pitches differently.
-- **Later:** The slot can be chosen by hand in the team editor (21.35).
+- **Later:** The slot can be chosen by hand in the team editor (21.35). Everything else about a pitcher's form is chosen in 21.34.
 - **Depends on:** 18.57. **Owner:** Plan live pitching and swinging, with Make 3D players move naturally
 
 ### Story 18.60: The net as a real soft body
@@ -1979,6 +1992,7 @@ The owner asked on 2026-12-30 whether batters use real muscle power yet, and sai
 - **First a trial:** One right-handed and one left-handed batter, at pitches high, low, inside and outside, next to today's swing. The owner sees it before it goes into games.
 - **Done when:** In games and in batting practice, bat speed, the path of the bat and the hit come from the body's forces, for lefties and righties, light and heavy players, full, checked and defensive swings. Hands and bat never part. Average bat speed, its spread between hitters and the speed of the ball off the bat stay close to real ones, and so do hits, home runs and strikeouts. A game with the same seed is the same watched and skipped.
 - **State:** The trial began on 2026-12-30.
+- **Next, a style for each batter:** 12.35 gives every hitter a stance and swing of his own, and 21.24 lets you choose it.
 - **Not in here:** Everybody else on the field as a jointed body. That stays a question (18.48).
 - **Batting yourself in games doesn't wait for it:** 27.1 to 27.7 work with today's swing. When this comes after them, their measurements are repeated.
 - **Swipes wait for it:** Aiming (27.21) and swinging hard (27.22) push on this body.
@@ -2609,17 +2623,21 @@ One of the ideas for a player's look that the owner said yes to on 2026-12-29.
 
 ### Story 21.24: Choose a batting stance
 
-One of the ideas for a player's look that the owner said yes to on 2026-12-29.
+A player's stance was one of the ideas that the owner said yes to on 2026-12-29. On 2026-12-30 the owner asked for more than the stance, because batters don't all hit the same way either, and for it to stay with the player until it is changed.
 
-- **Done when:** You can choose a hitter's stance and see it in 3D. The swing still starts and meets the ball at the same moment, so results don't change. Feet stay in the batter's box. Saved in the same optional part of the look as 21.19, and nobody who exists changes. Shown in 3D in the editor and in the game, on every picture quality.
-- **Order:** After 21.23, agreed with Make 3D players move naturally. **Owner:** Let players customize faces and beards.
+- **Done when:** A hitter has a Batting section. You choose how his feet stand (open, square or closed), how deep he crouches, how high he holds his hands, a leg kick, a small stride or hardly any, and a finish with one hand or two, each in plain words. The 3D player beside it takes one swing after each choice, the same as in a game, and again when you ask. It can be stopped, and with less motion turned on in the device's settings it waits for you.
+- **It stays with him:** The choice is saved in an optional part of his look, like `pitching` in 21.34. It goes along to another team, into leagues, an export, an import and a backup, and lasts until somebody changes it. Saves from before open as they are.
+- **Nobody changes by himself:** A hitter without a choice keeps the style he has from 12.35, also as an imported copy, which gets a new id today. One button brings his own style back.
+- **Only a look:** The swing still starts and meets the ball at the same moment, so results don't change, and he can change it at any time, also in a running season. Whether a style should ever help or cost something, such as a leg kick for more power, is a question for the owner once the engine's own swing comes from the body. It would need its own balance.
+- **Where:** On the one player page (27.17), built with 21.34 so that both sections look and work alike. The owner sees pictures first.
+- **Depends on:** 12.35, 27.17. **Owner:** Improve screens for new users, with Make batters swing with real strength for the swings
 
 ### Story 21.25: Choose a player's walk-up song
 
 One of the ideas for a player's look that the owner said yes to on 2026-12-29.
 
 - **Done when:** You can choose the song that plays when a player of your team walks up at home, and listen to it first. Only songs that the game has, each with its source and license. Without a choice, the song follows the batting order as today. Saved in the same optional part of the look as 21.19, and nobody who exists changes.
-- **Order:** After 21.24, agreed with Improve sound and announcers. **Owner:** Let players customize faces and beards.
+- **Order:** After 21.23, agreed with Improve sound and announcers. **Owner:** Let players customize faces and beards.
 
 ### Story 21.27: Choose the catcher's mask
 
@@ -2693,12 +2711,13 @@ From a test that the owner passed on on 2026-12-30.
 
 The owner asked on 2026-12-30 whether any of a pitcher's options can be set, and said "Yes please" to a Pitching section in the team editor. Today only ratings can, such as velocity, control and movement. How he throws follows from who he is. This story is the section and everything in it that is only a look. The arm slot is 21.35.
 
-- **Done when:** A pitcher has a Pitching section, for any player who is on the pitching staff. You choose windup, or always from the stretch, how high he kicks, how far he turns, and where he holds his hands, each in plain words. The 3D player beside it throws one pitch after each choice, with the same throw as in a game, and again when you ask. It can be stopped, and with less motion turned on in the device's settings it waits for you. With a runner on base he still pitches from the stretch.
+- **Done when:** A pitcher has a Pitching section, for any player who is on the pitching staff. You choose windup, or always from the stretch, how high he kicks, how far he turns, and where he holds his hands, each in plain words. The 3D player beside it throws one pitch after each choice, with the same throw as in a game, and again when you ask. How he stands while he takes the sign and comes set is part of it. It can be stopped, and with less motion turned on in the device's settings it waits for you. With a runner on base he still pitches from the stretch.
 - **Only a look:** Speed, movement, strikes and stolen bases stay the same, checked over whole games with the same seed. So it may change at any time, also in a running season, like hair.
-- **Nobody changes by himself:** A pitcher without a choice keeps exactly the form he has now. The choices are saved in the optional part `pitching` of his look, whose names are agreed, and go along in an export, an import and a backup.
+- **It stays with him:** The owner on 2026-12-30: chosen for each player, and it stays with him until it is changed. It goes along to another team and into leagues too.
+- **Nobody changes by himself:** A pitcher without a choice keeps exactly the form he has now, the same in every game. The form follows from his id today and an imported copy gets a new one, so his form is stored before he is copied. The choices are saved in the optional part `pitching` of his look, whose names are agreed, and go along in an export, an import and a backup.
 - **Pitches in the same place:** His pitches (18.34, 18.35) are shown here too once they are stored, so that there is one place for everything about his pitching.
-- **When:** After the first release of `next`. The owner sees pictures of the section first.
-- **Depends on:** 12.30, 21.19, 18.57 for the preview. **Owner:** Improve screens for new users, with Plan live pitching and swinging for the throws
+- **When:** After the first release of `next`, together with the Batting section (21.24), on the one player page (27.17). The owner sees pictures of the section first.
+- **Depends on:** 12.30, 21.19, 18.57 for the preview, 27.17. **Owner:** Improve screens for new users, with Plan live pitching and swinging for the throws
 
 ### Story 21.35: Choose a pitcher's arm slot
 
@@ -2708,7 +2727,7 @@ The second part of the owner's yes of 2026-12-30: overhand, three-quarter, sidea
 - **Nobody changes by himself:** Today the slot follows from the player's id, and an imported copy gets a new id, so its pitcher can throw from another slot. A stored slot ends that. Every existing pitcher gets the one he has now, and a team saved without a choice plays exactly as before with the same seed.
 - **No slot is simply the best:** Tests over thousands of games find none that always wins, and runs, strikeouts and walks stay within the targets.
 - **Games and seasons under way:** Each keeps the slot it started with, like the pitches in 18.34.
-- **Proposed, not decided:** You can choose until the team is saved the first time, then it is locked like the ratings. The owner decides whether teams saved before this may choose once.
+- **To settle with the owner:** The owner said later on 2026-12-30 that a style stays with the player until it is changed. For the slot, which changes results, that could mean: change it at any time, and games and seasons under way keep the old one. The proposal before that was: you can choose until the team is saved the first time, then it is locked like the ratings. The owner decides whether teams saved before this may choose once.
 - **Together with 18.34 and 18.35:** Slot, pitches and best pitch are stored in one step, so that saved players change their format only once. Pitches fit the arm, as 18.59 asks.
 - **Not here:** A grip for each pitch comes with 27.29, in practice first. Whether an own grip may be used in real games is still open.
 - **When:** After the first release of `next`.

@@ -12,7 +12,7 @@
 #   Its own pull request may then show as closed, so check the files on master.
 # Draft or ready changes often; GitHub has the latest state of each pull request.
 generated: "2026-05-11T18:47:41.946Z"
-last_updated: "2026-12-30T22:17:00.000Z"
+last_updated: "2026-12-30T23:55:00.000Z"
 project: blipit-legends
 project_key: BL
 tracking_system: github
@@ -294,6 +294,11 @@ development_status:
     status: backlog
     priority: P3
     description: "Story 12.34: From playtest notes of 2026-12-30. Every bat has the same painted wood, only the color differs. After the first release of next"
+
+  12-35-every-batter-has-a-stance-and-swing-of-his-own:
+    status: backlog
+    priority: P2
+    description: "Story 12.35: The owner's wish of 2026-12-30. Open or closed, crouch, hands, stride or leg kick, finish. Only a look. After 18.68 reaches every pitch"
 
   epic-12-retrospective:
     status: optional
@@ -1614,8 +1619,8 @@ development_status:
 
   21-24-choose-a-batting-stance:
     status: backlog
-    priority: P3
-    description: "Story 21.24: Approved by the owner on 2026-12-29. After 21.23, with Make 3D players move naturally"
+    priority: P2
+    description: "Story 21.24: Approved on 2026-12-29, widened by the owner on 2026-12-30: stance, stride and finish, kept until changed. Only a look. After 12.35 and 27.17, together with 21.34"
 
   21-25-choose-a-players-walk-up-song:
     status: backlog
@@ -1657,13 +1662,13 @@ development_status:
 
   21-34-a-pitching-section-how-he-winds-up:
     status: backlog
-    priority: P3
-    description: "Story 21.34: The owner said yes on 2026-12-30. Windup, kick, turn and hands, only a look. After the first release of next"
+    priority: P2
+    description: "Story 21.34: The owner said yes on 2026-12-30, and that it stays with the player until changed. Windup, set, kick, turn and hands, only a look. After 27.17, together with 21.24"
 
   21-35-choose-a-pitchers-arm-slot:
     status: backlog
     priority: P3
-    description: "Story 21.35: The owner said yes on 2026-12-30. Changes how the ball moves. After 21.34, 18.59 and 18.34"
+    description: "Story 21.35: The owner said yes on 2026-12-30. Changes how the ball moves, so it changes results. After 21.34, 18.59 and 18.34"
 
   epic-21-retrospective:
     status: optional
