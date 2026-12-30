@@ -130,6 +130,26 @@ describe("a ball that lies on the ground near the camera", () => {
   });
 });
 
+describe("a ball in the grass", () => {
+  const bladesRound = (x: number, up: number, z: number): number => {
+    const scene = new Scene();
+    const camera = new PerspectiveCamera(20, 1);
+    camera.position.set(x, 1, z + 2);
+    const at = [x, BALL_RADIUS + up, z] as const;
+    new BallView(scene).update(at, { ball: [{ t0: 0, t1: 9, kind: "dead", at }], time: 1 }, camera);
+    const { material } = scene.children[0] as Mesh<never, ReturnType<typeof baseballMaterial>>;
+    return material.userData.around.grass.value.x;
+  };
+  it("has the shadows of blades on it, up to a little over its middle", () => {
+    expect(bladesRound(20, 0, -60)).toBeGreaterThan(BALL_RADIUS);
+    expect(bladesRound(20, 0, -60)).toBeLessThan(1.5 * BALL_RADIUS);
+  });
+  it("has none on the dirt or in the air", () => {
+    expect(bladesRound(0, 0, -1)).toBe(0);
+    expect(bladesRound(20, 1, -60)).toBe(0);
+  });
+});
+
 describe("the turn of a ball", () => {
   const turnedAt = (metres: number) => {
     const scene = new Scene();
@@ -192,6 +212,8 @@ describe("the ball that is drawn", () => {
       "bumped(-vView",
       "*= diffuseColor.rgb;",
       "soil *",
+      "float rub = lumps",
+      "behindBlades(geometryPosition, lamp.direction)",
       "*= fromBelow",
       "opens.w > 0.0",
       "#define RE_Direct RE_Direct_Cupped",

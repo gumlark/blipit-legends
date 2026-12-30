@@ -1,0 +1,92 @@
+import { type InstancedBufferGeometry, type Mesh, PerspectiveCamera, Texture } from "three";
+import { describe, expect, it } from "vitest";
+
+import { surfaceAt } from "../../field/playingSurface";
+import { GROUND_DECLARATIONS, TURF_FLOOR } from "./groundShader";
+import { distanceToWall } from "./layout";
+import { createTurf, DOT, LAWNS } from "./turf";
+
+/** The shader's own rule for where grass grows, run here, without the ragged edge. */
+const turfEdge = (() => {
+  const body = /float turfEdge\(vec2 p\) \{([\s\S]*?)\n\}/.exec(TURF_FLOOR)![1]!;
+  const square = /float turfSquare\(float a, float b\) \{([\s\S]*?)\n\}/.exec(TURF_FLOOR)![1]!;
+  const js = (glsl: string): string =>
+    glsl
+      .replace(/ {2}vec4 .*;\n/g, "")
+      .replace(/float ragged = .*;/, "float ragged = 0.0;")
+      .replace(/textureLod\(wallMap.*\)\.r/, "wallAt(p.x, p.y)")
+      .replace(/length\(p - vec2\((.*?), (.*?)\)\)/g, "hypot(p.x - $1, p.y - $2)")
+      .replace(/length\(p\)/g, "hypot(p.x, p.y)")
+      .replace(/length\(vec2\((.*?), (.*?)\)\)/g, "hypot($1, $2)")
+      .replace(/- -/g, "+ ")
+      .replace(/\bfloat /g, "let ");
+  return new Function(
+    "wallAt",
+    `const { min, max, abs, hypot } = Math;
+    const turfSquare = (a, b) => {${js(square)}};
+    return (p) => {${js(body)}};`,
+  )(distanceToWall) as (p: { x: number; y: number }) => number;
+})();
+
+const blades = () =>
+  createTurf({ detailMap: { value: new Texture() } }, { ...LAWNS.high, blades: 2, tufts: 10 });
+
+/** What each level would draw for a camera this high above the grass, 1080 dots of picture below it. */
+const seenFrom = (metres: number, fov = 30) => {
+  const turf = blades();
+  const camera = new PerspectiveCamera(fov, 16 / 9);
+  camera.position.set(20, metres, -60);
+  camera.lookAt(20, 0, -60 - metres);
+  camera.updateMatrixWorld();
+  const renderer = { getRenderTarget: () => ({ height: 1080 }) };
+  turf.place.call(turf.meshes[0]!, renderer as never, null!, camera, null!, null!, null!);
+  const counts = turf.meshes.map((mesh: Mesh) => (mesh.geometry as InstancedBufferGeometry).instanceCount); // prettier-ignore
+  return { counts, dots: (turf.dots.value * metres) / DOT };
+};
+
+describe("the blades of grass", () => {
+  it("grow exactly where the field is grass", () => {
+    let [grass, dirt] = [0, 0];
+    for (let x = -80; x <= 80; x += 0.7)
+      for (let z = -125; z <= 12; z += 0.7) {
+        if (distanceToWall(x, z) < 0.3) continue;
+        const surface = surfaceAt([x, z]);
+        // Chalk lies on both.
+        if (surface === "chalk") continue;
+        const edge = turfEdge({ x, y: z });
+        if (Math.abs(edge) < 0.02) continue;
+        expect([x, z, edge > 0]).toEqual([x, z, surface === "grass"]);
+        if (surface === "grass") grass++;
+        else dirt++;
+      }
+    expect(grass).toBeGreaterThan(5000);
+    expect(dirt).toBeGreaterThan(1000);
+  });
+
+  it("have the color of the painted grass under them", () => {
+    const tone = /grass = vec3\(([^)]*)\)/;
+    expect(tone.exec(TURF_FLOOR)![1]).toBe(tone.exec(GROUND_DECLARATIONS)![1]);
+    for (const rule of [
+      /dry = smoothstep\(.*;/,
+      /dry \+= \(1\.0 - smoothstep\(0\.4.*;/,
+      /grass \*= vec3\(1\.0\) \+ lie \* .*;/,
+      /float soaked = .*;/,
+    ])
+      expect(rule.exec(TURF_FLOOR)![0]).toBe(rule.exec(GROUND_DECLARATIONS)![0]);
+  });
+
+  it("are all drawn close by, only the widest from farther off, and none in a wide shot", () => {
+    expect(seenFrom(0.5).counts).toEqual([10, 16, 16, 16]);
+    expect(seenFrom(4).counts).toEqual([0, 16, 16, 16]);
+    expect(seenFrom(12).counts).toEqual([0, 0, 0, 16]);
+    expect(seenFrom(40).counts).toEqual([0, 0, 0, 0]);
+  });
+
+  it("get cheaper with every lower setting", () => {
+    const cost = ({ blades, tufts }: (typeof LAWNS)["low"]): number => blades * tufts;
+    const { low, medium, high, ultra } = LAWNS;
+    expect([low, medium, high, ultra].map(cost)).toEqual([24_000, 60_000, 99_000, 156_000]);
+    // Fewer blades are wider, so that the ground between them stays covered.
+    expect(low.wide * cost(low)).toBeGreaterThan(0.35 * high.wide * cost(high));
+  });
+});

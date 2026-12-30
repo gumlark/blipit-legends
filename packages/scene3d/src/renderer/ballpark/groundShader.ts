@@ -352,8 +352,11 @@ vec3 turfColor(vec2 p, vec3 toEye) {
   }
   float soaked = clamp(pow(wetness, 0.6) * (0.74 + 0.5 * mid.b), 0.0, 1.0) * step(0.001, wetness);
   grass *= mix(vec3(1.0), vec3(0.72, 0.78, 0.7), soaked);
-  // The foul lines go on over the grass.
+  // The foul lines go on over the grass, and the coaches' boxes are painted on it.
   float painted = max(step(abs(b - 0.051), 0.051) * step(0.0, a), step(abs(a - 0.051), 0.051) * step(0.0, b));
+  vec2 coach = b < a ? vec2(a, -b) : vec2(b, -a);
+  float across = max(step(abs(coach.x - 18.6), 0.045), step(abs(coach.x - 24.7), 0.045)) * step(4.6, coach.y) * step(coach.y, 6.4);
+  painted = max(painted, max(across, step(abs(coach.y - 4.6), 0.045) * step(18.6, coach.x) * step(coach.x, 24.7)));
   return mix(grass, vec3(0.62, 0.61, 0.58), painted * 0.85);
 }
 `;

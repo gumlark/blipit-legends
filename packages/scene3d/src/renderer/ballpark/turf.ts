@@ -121,7 +121,7 @@ if (here > 0.0) {
   if (heldBall.w > 0.0) {
     // What a ball has pushed aside stands up round it.
     float away = length(vec3(p.x, 0.0, p.y) - heldBall.xyz) / heldBall.w;
-    high *= 1.0 + 0.45 * smoothstep(0.9, 1.2, away) * (1.0 - smoothstep(1.4, 2.2, away));
+    high *= 1.0 + 0.9 * smoothstep(0.9, 1.2, away) * (1.0 - smoothstep(1.4, 2.2, away));
   }
   float turned = foot.z + seat.z * 6.2832;
   vec2 way = vec2(cos(turned), sin(turned));
