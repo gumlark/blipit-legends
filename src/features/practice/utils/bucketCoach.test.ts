@@ -5,6 +5,7 @@ import { BASKET, basketSpot } from "@blipit/scene3d/field/ballBasket";
 import type { GroundPoint, Vec3 } from "@blipit/scene3d/field/geometry";
 import { openSide } from "@blipit/scene3d/field/practiceNets";
 import { jointsOf } from "@blipit/scene3d/motion";
+import { dot, length, mix, sub } from "@blipit/scene3d/motion/vec";
 import { BUCKET, bucketOf } from "@blipit/scene3d/timeline/bucket";
 import { sampleActor, sampleRoot, toWorld } from "@blipit/scene3d/timeline/sampling";
 import type { ActorTrack } from "@blipit/scene3d/timeline/types";
@@ -14,8 +15,8 @@ import { beforeAll, describe, expect, it } from "vitest";
 
 import { startEngineGame } from "@test/helpers/engine";
 
-import { loadBasket } from "./ballBasket";
-import { coachOf, isFullAt } from "./bucketCoach";
+import { type BodyPart, loadBasket } from "./ballBasket";
+import { bodyOf, coachOf, isFullAt } from "./bucketCoach";
 import { followOn } from "./followOn";
 import { showPitch } from "./livePitch";
 
@@ -41,6 +42,13 @@ const away = ([x, z]: GroundPoint, [a, , b]: Vec3) => Math.hypot(x - a, z - b);
 const bodyAt = (track: ActorTrack, t: number) => {
   const { root, scale, pose } = sampleActor(track, t);
   return Object.values(jointsOf(pose)).map((at) => toWorld(root, scale, at));
+};
+
+/** Metres from a point to the middle line of a part of his body. */
+const fromPart = (at: Vec3, { from, to }: BodyPart) => {
+  const along = sub(to, from);
+  const k = dot(sub(at, from), along) / dot(along, along);
+  return length(sub(at, mix(from, to, Math.min(1, Math.max(0, k)))));
 };
 
 /** Three pitches, with two balls left before the first and none before the last. */
@@ -111,6 +119,8 @@ describe.each(["R", "L"] as const)("the coach of a pitcher with a %s arm", (arm)
 it.each([
   ["R", 30],
   ["L", 60],
+  ["R", 60],
+  ["L", 24],
 ] as const)(
   "has every ball from the dugout to the basket of a %s arm, at %d pictures a second",
   async (arm, fps) => {
@@ -121,6 +131,7 @@ it.each([
       for (let t = Math.max(from, coach.visible[0]); t < to; t += 1 / fps) {
         const bucket = bucketOf(coach, t);
         basket.carry(bucket);
+        basket.stand(bodyOf(coach, t));
         basket.step(1 / fps);
         const lowest = Math.min(...basket.balls.map(({ at }) => at[1]));
         expect(lowest, t.toFixed(2)).toBeGreaterThan(bucket.at[1] - BUCKET.deep - 0.05);
@@ -132,11 +143,26 @@ it.each([
     const { t0 } = coach.segments.find(({ motion }) => motion === "bucket_pour")!;
     show(pours.pitch.script, pours.begins, t0 + 1);
     expect(basket.balls).toHaveLength(BASKET.holds);
+    const [x, ground, z] = basketSpot(arm);
     for (let t = t0 + 1; t < t0 + 5; t += 1 / fps) {
-      basket.carry(bucketOf(coach, t));
+      const bucket = bucketOf(coach, t);
+      const body = bodyOf(coach, t);
+      basket.carry(bucket);
+      basket.stand(body);
       basket.step(1 / fps);
+      const label = (t - t0).toFixed(2);
+      for (const { at } of basket.balls) {
+        // Until he has tipped it, none hops out over the rim on his side.
+        const isLow = at[1] < ground + BASKET.floor;
+        if (t < t0 + 2) expect(isLow, label).toBe(false);
+        // Nor does one ever go through him.
+        const nearest = Math.min(...body.map((part) => fromPart(at, part) - part.radius));
+        expect(nearest, label).toBeGreaterThan(-0.01);
+      }
     }
-    expect(basket.left).toBeGreaterThanOrEqual(17);
+    expect(basket.left).toBeGreaterThanOrEqual(20);
+    const strays = basket.balls.filter(({ at }) => Math.hypot(at[0] - x, at[2] - z) > 0.4);
+    expect(strays.length).toBeLessThanOrEqual(3);
     basket.dispose();
   },
 );

@@ -1,9 +1,25 @@
 import { BASKET, basketSpot, type LooseBall } from "@blipit/scene3d/field/ballBasket";
 import type { Vec3 } from "@blipit/scene3d/field/geometry";
-import { slerp } from "@blipit/scene3d/motion/vec";
+import {
+  cross,
+  fromBasis,
+  length,
+  mix,
+  normalize,
+  perpendicular,
+  slerp,
+  sub,
+} from "@blipit/scene3d/motion/vec";
 import { BUCKET, type BucketPose, inBucket } from "@blipit/scene3d/timeline/bucket";
 import type Rapier from "@dimforge/rapier3d-compat";
 import { loadGamePhysics } from "@feat/gameplay/engineAdapter/physics";
+
+/** Part of somebody's body, round and as long as it was the first time. */
+export interface BodyPart {
+  from: Vec3;
+  to: Vec3;
+  radius: number;
+}
 
 /** The balls that the pitcher takes his from. They only are something to look at. */
 export interface BallBasket {
@@ -20,6 +36,8 @@ export interface BallBasket {
    * balls, or empty. Without one it is gone, with whatever is still in it.
    */
   carry(bucket: BucketPose | null, isFull?: boolean): void;
+  /** Where his body is at the end of the next step, always the same parts. No ball goes through. */
+  stand(parts: readonly BodyPart[]): void;
   readonly hasBucket: boolean;
   /** Says whether any ball moved. */
   step(seconds: number): boolean;
@@ -44,6 +62,7 @@ const ROLLS = 3;
 const GRAVITY = 9.81;
 const WALL = 0.02;
 const PLASTIC = { friction: 0.25, bounce: 0.45 } as const;
+const CLOTH = { friction: 0.4, bounce: 0.2 } as const;
 /** The wall of the bucket is made of this many boards. */
 const BOARDS = 12;
 /**
@@ -126,6 +145,27 @@ export const createBasket = (
     was: BucketPose;
     now: BucketPose;
   } | null = null;
+  let parts: { body: Rapier.RigidBody; was: BodyPart; now: BodyPart }[] = [];
+  const poseOf = ({ from, to }: BodyPart) => {
+    const along = normalize(sub(to, from));
+    const aside = perpendicular(along);
+    return { at: mix(from, to, 0.5), turn: fromBasis(aside, along, cross(aside, along)) };
+  };
+  const buildPart = (part: BodyPart) => {
+    const { at, turn } = poseOf(part);
+    const body = world.createRigidBody(
+      rapier.RigidBodyDesc.kinematicPositionBased()
+        .setTranslation(...at)
+        .setRotation(quat(turn)),
+    );
+    world.createCollider(
+      rapier.ColliderDesc.capsule(length(sub(part.to, part.from)) / 2, part.radius)
+        .setFriction(CLOTH.friction)
+        .setRestitution(CLOTH.bounce),
+      body,
+    );
+    return { body, was: part, now: part };
+  };
   const place3 = ([a, b, c]: Vec3) => ({ x: a, y: b, z: c });
   const quat = ([a, b, c, w]: BucketPose["turn"]) => ({ x: a, y: b, z: c, w });
   /** A bottom and boards all round, open at the top. Its middle is that of its rim. */
@@ -253,6 +293,12 @@ export const createBasket = (
       }
       place();
     },
+    stand(next) {
+      if (next.length !== parts.length) {
+        for (const { body } of parts) world.removeRigidBody(body);
+        parts = next.map(buildPart);
+      } else parts.forEach((part, i) => (part.now = next[i]!));
+    },
     step(seconds) {
       if (isStill) return false;
       if (seconds <= 0) return true;
@@ -268,9 +314,16 @@ export const createBasket = (
           bucket.body.setNextKinematicTranslation(place3(at));
           bucket.body.setNextKinematicRotation(quat(slerp(was.turn, now.turn, k)));
         }
+        for (const { body, was, now } of parts) {
+          const [from, to] = [mix(was.from, now.from, i / steps), mix(was.to, now.to, i / steps)];
+          const { at, turn } = poseOf({ ...now, from, to });
+          body.setNextKinematicTranslation(place3(at));
+          body.setNextKinematicRotation(quat(turn));
+        }
         advance();
       }
       if (bucket) bucket.was = bucket.now;
+      for (const part of parts) part.was = part.now;
       place();
       return true;
     },

@@ -10,7 +10,7 @@ import { sampleBall } from "@blipit/scene3d/timeline/sampling";
 import { type BallBasket, loadBasket } from "../../utils/ballBasket";
 import type { BattingRound } from "../../utils/battingRound";
 import { battingView, comeBack, liftOver, lookAfter, refillView, RETURNS, standsOf } from "../../utils/battingView"; // prettier-ignore
-import { coachOf, isFullAt } from "../../utils/bucketCoach";
+import { bodyOf, coachOf, isFullAt } from "../../utils/bucketCoach";
 import { armOf } from "../../utils/livePitch";
 
 /** Longer than this between two pictures and the pitch waited for the device. */
@@ -67,7 +67,11 @@ export const useBattingPicture = (options: Options) => {
       const coach = coachOf(script);
       const isThere = coach && round.time >= coach.visible[0] && round.time <= coach.visible[1];
       return isThere
-        ? { pose: bucketOf(coach, round.time), isFull: isFullAt(coach, round.time) }
+        ? {
+            pose: bucketOf(coach, round.time),
+            isFull: isFullAt(coach, round.time),
+            body: bodyOf(coach, round.time),
+          }
         : null;
     };
     const drawBasket = (seconds: number) => {
@@ -77,6 +81,7 @@ export const useBattingPicture = (options: Options) => {
         const hadBucket = current.hasBucket;
         const bucket = bucketNow();
         current.carry(bucket?.pose ?? null, bucket?.isFull);
+        current.stand(bucket?.body ?? []);
         const isStill = !current.step(seconds) && hadBucket === current.hasBucket;
         if (!isStill || drawnFor !== current) scene.fillBasket(current.balls);
         drawnFor = current;

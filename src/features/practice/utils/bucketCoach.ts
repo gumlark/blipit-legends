@@ -6,9 +6,11 @@ import { routeLength } from "@blipit/broadcast/timeline/route";
 import { basketSpot } from "@blipit/scene3d/field/ballBasket";
 import { distance, type GroundPoint, yawToward } from "@blipit/scene3d/field/geometry";
 import { openSide } from "@blipit/scene3d/field/practiceNets";
-import { getMotionInfo } from "@blipit/scene3d/motion";
-import { sampleRoot } from "@blipit/scene3d/timeline/sampling";
+import { getMotionInfo, jointsOf } from "@blipit/scene3d/motion";
+import { sampleActor, sampleRoot, toWorld } from "@blipit/scene3d/timeline/sampling";
 import type { ActorTrack } from "@blipit/scene3d/timeline/types";
+
+import type { BodyPart } from "./ballBasket";
 
 /**
  * The coach who brings the pitcher more balls. While the pitcher throws the last ones he comes out
@@ -120,6 +122,24 @@ export const goesOnWith = (left: { script: PlayScript; time: number }, begins: n
 /** He hasn't begun to pour yet. */
 export const isFullAt = ({ segments }: ActorTrack, time: number): boolean =>
   !segments.some(({ motion, t0 }) => motion === "bucket_pour" && t0 <= time);
+
+/** What a ball can bump into: the trunk and both legs, and how thick they are in metres. */
+const SOLID = [
+  ["pelvis", "neck_01", 0.12],
+  ["thigh_l", "calf_l", 0.08],
+  ["thigh_r", "calf_r", 0.08],
+  ["calf_l", "foot_l", 0.06],
+  ["calf_r", "foot_r", 0.06],
+] as const;
+export const bodyOf = (track: ActorTrack, time: number): BodyPart[] => {
+  const { root, scale, pose } = sampleActor(track, time);
+  const joints = jointsOf(pose);
+  return SOLID.map(([from, to, radius]) => ({
+    from: toWorld(root, scale, joints[from]),
+    to: toWorld(root, scale, joints[to]),
+    radius,
+  }));
+};
 
 /** What he did until now, and then what he does next. */
 export const joined = (was: ActorTrack, next: ActorTrack): ActorTrack => ({

@@ -32,22 +32,22 @@ export const bucketHold: ClipBuilder = () => ({
 });
 
 /** Seconds from which the bucket is on its way back, when a hand can get to the basket again. */
-export const POURED = 3.4;
-const POUR_ENDS = 4.05;
-/** From when until when he has it out over the basket. Any quicker and the balls would fly out. */
-const [LIFTED, LOWERS] = [1.35, 3.25] as const;
+export const POURED = 3.6;
+const POUR_ENDS = 4.35;
+/** From when until when he has it out over the basket. Any quicker and the balls would hop out. */
+const [LIFTED, LOWERS] = [1.4, 3.4] as const;
 
 /** How far it is tipped, in degrees. Twice it goes a little further, for the last ones. */
 const TIPPED: readonly (readonly [t: number, degrees: number])[] = [
   [0, 0],
-  [1.2, 0],
-  [1.7, 52],
-  [2.2, 92],
-  [2.6, 114],
-  [2.75, 106],
-  [2.95, 120],
-  [3.1, 116],
-  [3.6, 0],
+  [LIFTED, 0],
+  [1.9, 52],
+  [2.4, 92],
+  [2.8, 114],
+  [2.95, 106],
+  [3.15, 120],
+  [3.3, 116],
+  [3.8, 0],
   [POUR_ENDS, 0],
 ];
 const smooth = (k: number): number => k * k * (3 - 2 * k);
@@ -60,14 +60,34 @@ export const tippedAt = (t: number): number => {
 };
 
 /** Metres in front of him and up at which the pins of the bail are while he pours. */
-export const POURS_AT = { ahead: 0.55, up: 1.2, aside: -0.13 } as const;
+export const POURS_AT = { ahead: 0.6, up: 1.2, aside: -0.08 } as const;
 /** Upright it is held higher and nearer, or its bottom would be in the basket. */
 const UPRIGHT = { back: 0.1, up: 0.11, until: 50 * DEG } as const;
 
-/** Moments at which the other hand is put to the bottom, wherever that has got to. */
-const UNDER = [1.2, 1.45, 1.7, 1.95, 2.2, 2.4, 2.6, 2.75, 2.95, 3.1, 3.25];
+/** Where the pins are while he only stands there with it, by his side. */
+const HANGS: Vec3 = [-0.386, 0.69, 0.07];
+/** Seconds after which it goes forward too. Until then it only goes up, clear of the basket. */
+const FORWARD = 0.35;
+/** From 0 to 1 without a jerk at either end, or the balls on top would fly on without the bucket. */
+const gently = (k: number): number => {
+  const x = Math.min(1, Math.max(0, k));
+  return x * x * x * (10 + x * (6 * x - 15));
+};
 
-const HOLDS = [1.2, 1.45, 1.7, 2.2, 3.1, 3.3, 3.45];
+/** From here on, in radians, the hand below holds it by the side. */
+const UNDERNEATH = 80 * DEG;
+/** It is poured a little to his left, so many metres on each metre ahead. */
+const ASLANT = 0.17;
+/** From the middle of the palm to its wrist. */
+const PALM: Vec3 = [0.05, 0.01, -0.05];
+
+const every = (from: number, to: number, step: number): number[] =>
+  Array.from({ length: Math.round((to - from) / step) + 1 }, (_, i) => from + i * step);
+/** Past that the balls drop straight from the rim, so he reaches further with every bit he tips it. */
+const UPSIDE_DOWN = { ahead: 0.12, from: 60 * DEG } as const;
+/** Moments at which the hand on the bail is put where the bucket has to be, and the one below it. */
+const HOLDS = every(0.1, 3.6, 0.1);
+const UNDER = every(0.8, LOWERS, 0.1);
 
 /**
  * Lifts the bucket over something in front of him by its bail, and tips it from below with the
@@ -78,23 +98,46 @@ export const bucketPour: ClipBuilder = ({ height = 1 }) => {
   const pins = (t: number): Vec3 => {
     const upright = 1 - Math.min(1, tippedAt(t) / UPRIGHT.until);
     const { ahead, up, aside } = POURS_AT;
-    return [aside, (up + UPRIGHT.up * upright) / height, ahead - UPRIGHT.back * upright];
+    const down = Math.max(0, tippedAt(t) / UPSIDE_DOWN.from - 1);
+    const over = [
+      aside,
+      (up + UPRIGHT.up * upright) / height,
+      ahead - UPRIGHT.back * upright + UPSIDE_DOWN.ahead * down,
+    ];
+    const raised = gently(t / LIFTED);
+    const forward = gently((t - FORWARD) / (LIFTED - FORWARD));
+    const [x, y, z] = HANGS.map((v, i) => v + (over[i]! - v) * (i === 1 ? raised : forward));
+    return [x!, y!, z!];
   };
-  const holds = ([x, y, z]: Vec3) =>
-    pin("r", [x, y + BUCKET.bail + ON_BAIL.out, z - ON_BAIL.along], {
-      elbow: [0.75, -0.65, -0.1],
-      turn: 110,
+  /** The hand turns on the way up, from how it carries to how it pours. */
+  const holds = (t: number, [x, y, z]: Vec3 = pins(t)) => {
+    const { turn, elbow } = CARRYING;
+    const k = gently(t / LIFTED);
+    const out = [-elbow[0], elbow[1], elbow[2]];
+    return pin("r", [x, y + BUCKET.bail + ON_BAIL.out, z - ON_BAIL.along], {
+      elbow: [0.75, -0.65, -0.1].map((v, i) => out[i]! + (v - out[i]!) * k) as unknown as Vec3,
+      turn: turn + (110 - turn) * k,
     });
+  };
+  /**
+   * The other palm is up all the time. It holds the bottom, and as that goes up, the side that comes
+   * to be below.
+   */
   const under = (t: number) => {
     const tip = tippedAt(t);
     const [x, y, z] = pins(t);
-    const far = BUCKET.deep + 0.03;
+    const k = smooth(Math.min(1, tip / UNDERNEATH));
+    const round = Math.sin(Math.PI * k) * 0.03;
+    const down = BUCKET.deep + 0.02 - 0.09 * k + round;
+    const front = 0.08 + (BUCKET.radius - 0.06) * k + round;
+    const [cos, sin] = [Math.cos(tip), Math.sin(tip)];
+    const ahead = front * cos - down * sin;
     const point: Vec3 = [
-      x + 0.03,
-      y - Math.cos(tip) * far - Math.sin(tip) * 0.02,
-      z - Math.sin(tip) * far - Math.cos(tip) * 0.08,
+      x + ahead * ASLANT + PALM[0],
+      y + (-front * sin - down * cos + PALM[1] + 0.05 * sin) / height,
+      z + ahead + PALM[2] - 0.06 * sin,
     ];
-    return pin("l", point, { elbow: [0.7, -0.6, -0.4], turn: -80 + 60 * Math.sin(tip), flex: -25 });
+    return pin("l", point, { elbow: [0.7, -0.6, -0.4], turn: -80, flex: 0 });
   };
   const bent = { pelvis: [0, 0.94, -0.05], hips: [0, 9, 0], chest: [0, 12, 0] };
   const rows = (row: keyof typeof bent): Keys => [
@@ -118,20 +161,18 @@ export const bucketPour: ClipBuilder = ({ height = 1 }) => {
     ],
     footL: still(STAND.footL),
     footR: still(STAND.footR),
-    armL: [[0, standArmL], ...UNDER.map((t) => [t, under(t)] as const), [3.7, standArmL]],
+    armL: [[0, standArmL], ...UNDER.map((t) => [t, under(t)] as const), [3.9, standArmL]],
     armR: [
       [0, CARRYING],
-      // Up beside him first, clear of the basket.
-      [0.75, holds([-0.3, 1.02 / height, 0.26])],
-      ...HOLDS.map((t) => [t, holds(pins(t))] as const),
-      [3.7, holds([-0.3, 1.02 / height, 0.26])],
+      ...HOLDS.map((t) => [t, holds(t)] as const),
+      [4, holds(4, [-0.3, 1.02 / height, 0.26])],
       [POUR_ENDS, CARRYING],
     ],
     gripL: [
       [0, 0.4],
-      [0.8, 0.05],
+      [0.7, 0.05],
       [LOWERS, 0.05],
-      [3.7, 0.4],
+      [3.9, 0.4],
     ],
     gripR: [[0, 1]],
   };

@@ -199,7 +199,7 @@ describe("what the grounds crew works with", () => {
     };
     expect(opensTo(0.5)).toBeCloseTo(1);
     // Farther over than on its side.
-    expect(opensTo(2.9)).toBeLessThan(-0.35);
+    expect(opensTo(3.15)).toBeLessThan(-0.35);
     expect(opensTo(4)).toBeCloseTo(1);
     const { at } = bucketOf(pours, 0.5);
     const hand = handPoint(pours, 0.5, "throwing");
