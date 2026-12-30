@@ -325,6 +325,59 @@ describe("flyBall", () => {
     expect(last.touch).toEqual({ id: "block", kind: "block" });
   });
 
+  it.each<[string, Shape]>([
+    ["a low box", { kind: "box", half: { x: 0.23, y: 0.04, z: 3 } }],
+    [
+      "a shin",
+      { kind: "capsule", from: { x: 0, y: 0.1, z: -3 }, to: { x: 0, y: 0.1, z: 3 }, radius: 0.06 },
+    ],
+  ])("names %s that a falling ball strikes close to the ground", (id, shape) => {
+    const low: Thing = {
+      id,
+      kind: "low",
+      parts: [
+        {
+          shape,
+          pose: { position: { x: 0, y: shape.kind === "box" ? 0.04 : 0, z: 0 } },
+          surface: hard,
+        },
+      ],
+    };
+    // Some meet the front of it, some the top, all while they still come down.
+    for (const height of [0.23, 0.25, 0.27, 0.29]) {
+      const thrown = at({ x: 20, y: -3, z: 0 }, { position: { x: -1, y: height, z: 0 } });
+      const first = fly(hardball, thrown, { ...open, things: [low] }, untilTouch).at(-1)!;
+      expect(first.position.x).toBeGreaterThan(-0.5);
+      expect(first.touch).toEqual({ id, kind: "low" });
+    }
+  });
+
+  it("doesn't name a wall near a ball that only skims the ground", () => {
+    const line = { from: [0.4, 2], to: [0.4, -2], height: 2, surface: hard } as const;
+    const things = [wall({ id: "fence", kind: "wall" }, line)];
+    const skims = at({ x: 10, y: -0.6, z: 0 }, { position: { x: 0, y: 0.044, z: 0 } });
+    const touches = fly(hardball, skims, { ...open, things }, ({ seconds }) => seconds > 0.06)
+      .filter(({ touch }) => touch)
+      .map(({ position, touch }) => ({ kind: touch!.kind, x: position.x }));
+    expect(touches.map(({ kind }) => kind)).toEqual(["ground", "wall"]);
+    expect(touches[0].x).toBeLessThan(0.2);
+    expect(touches[1].x).toBeGreaterThan(0.3);
+  });
+
+  it.each([
+    [0.5, "wall"],
+    [0.2, "ground"],
+  ])("forgets a thing after its time: %d s, then it meets the %s", (until, met) => {
+    // The ball gets there after 0.3 seconds, and to the ground after 0.45.
+    const ahead = wall(
+      { id: "w", kind: "wall" },
+      { from: [6, 2], to: [6, -2], height: 3, surface: hard },
+    );
+    const place = { ...open, things: [{ ...ahead, until }] };
+    const last = fly(hardball, at({ x: 20, y: 0, z: 0 }), place, untilTouch).at(-1)!;
+    expect(last.touch!.kind).toBe(met);
+  });
+
   it("gives the same path again, whatever flew before", () => {
     const thrown = at({ x: 30, y: 8, z: -20 }, { spin: { x: 100, y: 20, z: 180 } });
     const first = fly(hardball, thrown);

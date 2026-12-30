@@ -2,7 +2,15 @@ import type { Ballpark, BallSurface, GroundSpot, Weather } from "../contract";
 import { cos, radians, sin } from "../math";
 import type { Vector } from "./batPhysics";
 import { GROUND_OF, isDirt, WALL } from "./environment";
-import { railCorners, roomAt, sprayOf, validPark, wallHeight } from "./field";
+import {
+  BAG_AT,
+  fenceDistance,
+  railCorners,
+  roomAt,
+  sprayOf,
+  validPark,
+  wallHeight,
+} from "./field";
 import { BALL_MASS, dot, RADIUS } from "./impact";
 import { acceleration, airAt } from "./pitchFlight3d";
 import type { Surface, Thing, WallLine } from "./solid";
@@ -34,12 +42,42 @@ const surfaceOf = ({ restitution, friction, pace }: BallSurface): Surface => ({
   ...(pace !== undefined && { pace }),
 });
 
-const FARTHEST = 250;
-/** From the plate every part of the wall can be seen, so one distance for each direction is enough. */
-const wallAt = (degrees: number, park?: Ballpark): GroundSpot => {
+/** Half the width of a base, and its height. The app draws the same. */
+const BASE_HALF = 0.2286;
+const BASE_HEIGHT = 0.064;
+/**
+ * Rubber over padding, a little livelier than the padded wall. An estimate: nobody seems to have
+ * measured how a baseball leaves one.
+ */
+const BASE = { bounce: 0.42, grip: 0.5 };
+/** Turned by 45 degrees, so that two of its sides run along the base paths. */
+const EIGHTH = { x: 0, y: sin(radians(22.5)), z: 0, w: cos(radians(22.5)) };
+
+/** First, second and third. All of first and third is in fair ground, second is on its corner. */
+const BASES: readonly Thing[] = ([1, 2, 3] as const).map((bag) => {
+  const [x, z] = BAG_AT[bag];
+  const inward = BASE_HALF * Math.SQRT2 * (bag === 1 ? -1 : bag === 3 ? 1 : 0);
+  return {
+    id: `base ${bag}`,
+    kind: "base",
+    pose: { position: { x: x + inward, y: BASE_HEIGHT / 2, z }, turn: EIGHTH },
+    parts: [
+      {
+        shape: { kind: "box", half: { x: BASE_HALF, y: BASE_HEIGHT / 2, z: BASE_HALF } },
+        surface: BASE,
+      },
+    ],
+  };
+});
+
+/**
+ * From the plate every part of the wall can be seen, so one distance for each direction is enough.
+ * `farthest` is any distance that is behind all of it.
+ */
+const wallAt = (degrees: number, farthest: number, park?: Ballpark): GroundSpot => {
   const angle = radians(degrees);
   const at = (far: number): GroundSpot => [far * sin(angle), -far * cos(angle)];
-  let [near, far] = [0, FARTHEST];
+  let [near, far] = [0, farthest];
   for (let i = 0; i < 40; i++) {
     const middle = (near + far) / 2;
     if (roomAt(at(middle), park) > 0) near = middle;
@@ -64,7 +102,11 @@ const corners = (park?: Ballpark): number[] => {
 };
 
 const build = (park?: Ballpark) => {
-  const spots = corners(park).map((angle) => wallAt(angle, park));
+  const angles = corners(park);
+  // Foul ground never goes out as far as the fence, in any park.
+  const fair = angles.filter((angle) => Math.abs(angle) <= 45);
+  const farthest = 1 + Math.max(...fair.map((angle) => fenceDistance(angle, park)));
+  const spots = angles.map((angle) => wallAt(angle, farthest, park));
   const surface = surfaceOf(park?.wall ?? WALL);
   const grass = surfaceOf(park?.ground ?? GROUND_OF.grass);
   const dirt = surfaceOf(park?.dirt ?? GROUND_OF.dirt);
@@ -78,7 +120,7 @@ const build = (park?: Ballpark) => {
       return { id: `wall ${i}`, kind: "wall", from, to, height: wallHeight(middle, park), surface };
     }),
     /** Whatever else stands in the park. */
-    things: [] as readonly Thing[],
+    things: BASES,
     surfaceAt: (x: number, z: number) => (isDirt([x, z], park) ? dirt : grass),
   };
 };

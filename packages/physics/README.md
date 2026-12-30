@@ -16,7 +16,7 @@ Everything is plain numbers, so it can be written, tested and compared with the 
 | `Surface`  | `bounce` and `grip`, each multiplied by the ball's own, and a `pace` for ground that yields. One definition for each material, shared by all of it. |
 | `Shape`    | `box`, `ball`, `capsule` or `hull`. All solid: a fast ball could end up behind a sheet of triangles.                                                |
 | `Part`     | A shape with its surface, placed in its thing. A thing can have parts of different materials.                                                       |
-| `Thing`    | Parts that never move, such as a wall, a pole or a base.                                                                                            |
+| `Thing`    | Parts that never move, such as a wall, a pole or a base. With `until`, a thing is gone after so many seconds.                                       |
 | `Mover`    | Parts that follow `poseAt(seconds)` whatever strikes them, such as an arm. The ball gets their speed as well.                                       |
 | `Place`    | The ground, how fast a ball slows down on it, and all things.                                                                                       |
 

@@ -8,7 +8,7 @@ import { FENCE_HEIGHT, fenceDistance, roomAt } from "./field";
 import { RADIUS } from "./impact";
 
 const launch: Launch = { speed: 40, angle: 20, spray: 0, spin: [100, 0, 0], origin: [0, 1, 0] };
-type Told = [seconds: number, x: number, up: number, z: number, touch?: "ground" | "wall"];
+type Told = [seconds: number, x: number, up: number, z: number, touch?: "ground" | "wall" | "base"];
 
 /** Physics that tells of these moments, whatever was hit. */
 const telling = (moments: Told[]): { physics: BatPhysics; told: () => number } => {
@@ -72,6 +72,29 @@ describe("the rules for a ball that the physics moves", () => {
     expect(pathOf(over([[2, 0, 0, -90, "ground"]])).leaves!.how).toBe("bounce");
     const wide = 200;
     expect(pathOf([[3, wide, 5, -20]]).leaves!.how).toBe("foul");
+  });
+
+  it("calls a ball fair that strikes a base, wherever it goes from there", () => {
+    const roller: Told[] = [
+      [0.5, 14, 0, -14.1, "ground"],
+      [1, 19.3, 0.02, -19.28, "base"],
+      [1.5, 24, 0, -20, "ground"],
+      [2, 26, 0, -20],
+    ];
+    expect(pathOf(roller).leaves).toBeNull();
+    const wide = roller.map(([seconds, x, up, z]): Told => [seconds, x, up, z]);
+    wide[0]![4] = "ground";
+    expect(pathOf(wide).leaves!.how).toBe("foul");
+  });
+
+  it("gives two bases for a ball that hops off a base and over the fence", () => {
+    const path = pathOf([
+      [0.5, 0, 0.1, -38.8, "base"],
+      [3, 0, 2, -fence - 1],
+      [3.2, 0, 0, -fence - 3, "ground"],
+    ]);
+    expect(path.leaves!.how).toBe("bounce");
+    expect(path.lands).toBe(25);
   });
 
   it("goes on until a ball over the fence is down", () => {
@@ -180,6 +203,19 @@ describe("the ballpark as shapes", () => {
     const deepest = Math.min(...place.walls.map(({ from }) => from[1]));
     expect(deepest).toBeCloseTo(-130, 1);
     expect(placeOf({ fence: [] })).toBe(placeOf());
+  });
+
+  it.each([80, 130, 400])("puts the wall of any park where its fence is, %i m out", (metres) => {
+    const park = {
+      fence: [
+        [-45, metres, 3],
+        [45, metres, 3],
+      ] as [number, number, number][],
+    };
+    const { walls } = placeOf(park);
+    const ahead = walls.filter(({ from: [x, z] }) => -z >= Math.abs(x));
+    expect(ahead.length).toBeGreaterThan(20);
+    for (const { from } of ahead) expect(Math.hypot(...from)).toBeCloseTo(metres, 3);
   });
 
   it("knows grass from dirt", () => {

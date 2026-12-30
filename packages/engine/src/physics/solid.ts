@@ -45,6 +45,8 @@ export interface Name {
 export interface Thing extends Name {
   parts: readonly Part[];
   pose?: Pose;
+  /** Seconds after which it is gone. */
+  until?: number;
 }
 
 /** Something hard that moves by itself, `seconds` after the ball was let go. */

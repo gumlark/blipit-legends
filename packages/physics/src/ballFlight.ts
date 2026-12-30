@@ -107,6 +107,7 @@ interface Obstacle {
   colliders: Collider[] | null;
   /** Only for what moves. */
   body: RigidBody | null;
+  gone?: true;
   /** Only for what never moves. A park has hundreds of those, so the far ones are passed over. */
   round: Round | null;
 }
@@ -134,9 +135,10 @@ const putUp = (R: Rapier, world: World, ball: Ball, obstacle: Obstacle, seconds:
   });
 };
 
-/** Which of the things that are up is nearest to a spot. The first of two that are as near. */
-const nearest = (obstacles: readonly Obstacle[], spot: Vector): Name => {
-  let [name, least]: [Name, number] = [GROUND, Infinity];
+/** What pushed a ball at this spot: the nearest thing, or null if that is the ground. */
+const pusherOf = (obstacles: readonly Obstacle[], spot: Vector, push: Vector): Name | null => {
+  // The ground pushes up and holds the ball back by less than that. A wall pushes it aside.
+  let [name, least]: [Name | null, number] = [null, push.y > flat(push) ? spot.y : Infinity];
   for (const { thing, colliders } of obstacles) {
     for (const collider of colliders ?? []) {
       // Rapier knows the true shape of a hull. `gap` only knows the box around it.
@@ -210,7 +212,13 @@ export const flyBall = (
       let [close, meets] = [false, false];
       for (const obstacle of obstacles) {
         const { thing, round } = obstacle;
-        if (round && isFar(round, at, reach)) continue;
+        if (obstacle.gone || (round && isFar(round, at, reach))) continue;
+        if ("until" in thing && now >= thing.until!) {
+          obstacle.colliders?.forEach((collider) => world.removeCollider(collider, false));
+          obstacle.colliders = null;
+          obstacle.gone = true;
+          continue;
+        }
         const pose = poseOf(thing, now);
         let extra = 0;
         if ("poseAt" in thing) {
@@ -277,7 +285,10 @@ export const flyBall = (
       turn = body.angvel();
       const down = at.y < radius + 0.004 + 9.81 / (hz * hz);
       let touch: Moment["touch"] = null;
-      if (before.y < -MIN_HOP && velocity.y > before.y + BLOW && at.y < radius + 0.3) {
+      // One that hopped can't be higher than its new speed takes it in one step. Anything else that turned
+      // it back up is a thing low down.
+      const fromGround = at.y < radius + 0.01 + Math.max(0, velocity.y) / hz;
+      if (before.y < -MIN_HOP && velocity.y > before.y + BLOW && fromGround) {
         touch = GROUND;
         const kept = keptBy(ball, surface, before);
         velocity = {
@@ -288,15 +299,14 @@ export const flyBall = (
         turn = { x: turn.x * kept, y: turn.y, z: turn.z * kept };
         body.setLinvel(velocity, true);
         body.setAngvel(turn, true);
-      } else if (
-        lengthOf({
+      } else if (close) {
+        const push = {
           x: velocity.x - before.x - pull.x / hz,
           y: velocity.y - before.y - pull.y / hz,
           z: velocity.z - before.z - pull.z / hz,
-        }) > BLOW &&
-        close
-      )
-        touch = nearest(obstacles, at);
+        };
+        if (lengthOf(push) > BLOW) touch = pusherOf(obstacles, at, push);
+      }
       // One that comes down faster is about to bounce.
       if (down && !everDown && velocity.y > -MIN_HOP) {
         everDown = true;
