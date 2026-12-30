@@ -20,8 +20,8 @@ const PracticePage: React.FunctionComponent = () => {
         <Kinds>
           <Batting aria-labelledby={`${id}-batting`}>
             <picture>
-              <source media={stackedTitle} srcSet="/images/at-bat-phone.webp" />
-              <img src="/images/at-bat.webp" alt="" />
+              <source media={stackedTitle} srcSet="/images/home/batter-phone.webp" />
+              <img src="/images/home/batter.webp" alt="" />
             </picture>
             <div>
               <div>
