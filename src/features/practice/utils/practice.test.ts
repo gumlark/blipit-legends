@@ -99,6 +99,7 @@ describe("the words", () => {
     expect(words({ outcome: "foul" })).toBe("Foul ball");
     expect(words({ outcome: "ball" })).toMatch(/ball/);
     expect(words({ outcome: "called_strike" })).toMatch(/strike/);
+    expect(words({ outcome: "ball", recorded: { call: "hitBatter" } })).toBe("That one hit you");
     expect(words(missed(1))).toBe("Missed");
     const why = (y: number, off = 0) => swingWords(missed(y) as unknown as PitchEvent, off);
     expect(why(1)).toBe("Right on time, but over the ball");
