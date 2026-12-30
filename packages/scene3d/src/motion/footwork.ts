@@ -83,10 +83,8 @@ const NEAR = 0.05;
 const UNHURRIED = 0.8;
 /** Metres to the wrong side of the foot that stands at which the other one still goes past it. */
 const CROSSES = 0.2;
-/** Metres past that by which a foot can still be brought close. Farther out it only would jump. */
-const BRINGS = [0.22, 0.4] as const;
-/** Farther ahead or behind than the second one, metres, the feet aren't beside each other. */
-const BESIDE = [0.2, 0.6] as const;
+/** Most metres that a foot goes round for that. */
+const ROUND = 0.3;
 /** Shortest time, seconds, for a pair: with less, people swing round in one step. */
 const QUICKEST = 0.36;
 /** How far the hips stay with the feet while the way ahead has already swung round. */
@@ -241,13 +239,11 @@ const hipsRound = (work: Footwork): number => {
   return lerp(from, to, opened + (1 - HIP_SHARE) * during(beat, CLOSING, 1));
 };
 
-/** Where a foot is in the starting frame, stepping from spot to spot. */
-const stepping = (side: Side, work: Footwork, first: boolean): Placed => {
-  const { before, after, turn, progress, travel = STILL } = work;
+/** Where a foot stands in the starting frame after a share of the way. */
+const spotsOf = (side: Side, { before, after, turn, travel = STILL }: Footwork) => {
   const [a, b] = [placedFoot(before, side), placedFoot(after, side)];
   const bend = wrap(b.yaw - a.yaw);
-  const pairs = pairsOf(work);
-  const spot = (k: number): Placed => {
+  return (k: number): Placed => {
     const [x, y, z] = add(spin(mix(a.ball, b.ball, k), turn * k), [
       travel[0] * k,
       0,
@@ -262,6 +258,33 @@ const stepping = (side: Side, work: Footwork, first: boolean): Placed => {
       loose: stands ? 0 : lerp(a.loose, b.loose, k),
     };
   };
+};
+
+/**
+ * What takes a foot closer past the one that stands, on the ground, at the middle of its step. The
+ * straight way would cross the legs wide when it goes by on the wrong side.
+ */
+const goesRound = (side: Side, from: Vec3, to: Vec3, stands: Vec3): Ground => {
+  const [dx, dz] = [to[0] - from[0], to[2] - from[2]];
+  const far = Math.hypot(dx, dz);
+  if (far < 0.01) return STILL;
+  // Toward the side of its way on which the standing foot shouldn't be.
+  const out = side === "l" ? 1 : -1;
+  const [x, z] = [(out * dz) / far, (-out * dx) / far];
+  const [sx, sz] = [stands[0] - from[0], stands[2] - from[2]];
+  const past = (sx * dx + sz * dz) / far;
+  const wrong = clamp(sx * x + sz * z - CROSSES, 0, ROUND);
+  // Only where the standing foot is beside the way, and not behind or ahead of it.
+  const beside = smooth(clamp(Math.min(past, far - past) / 0.2, 0, 1));
+  return [x * wrong * beside, z * wrong * beside];
+};
+
+/** Where a foot is in the starting frame, stepping from spot to spot. */
+const stepping = (side: Side, work: Footwork, first: boolean): Placed => {
+  const { before, after, progress } = work;
+  const [a, b] = [placedFoot(before, side), placedFoot(after, side)];
+  const pairs = pairsOf(work);
+  const spot = spotsOf(side, work);
   const local = clamp(progress, 0, 1) * pairs;
   const done = Math.min(pairs - 1, Math.floor(local));
   const { opened, closing, closed } = rhythmOf(work);
@@ -294,10 +317,24 @@ const stepping = (side: Side, work: Footwork, first: boolean): Placed => {
   const far = Math.hypot(...sub(to.ball, from.ball));
   const air = Math.sin(Math.PI * swing);
   const ball = mix(from.ball, to.ball, k);
+  const other = spotsOf(side === "l" ? "r" : "l", work);
+  const [x, z] = work.stretching
+    ? goesRound(
+        side,
+        from.ball,
+        to.ball,
+        other(shareAfter(first ? done : done + 1, pairs, uneven)).ball,
+      )
+    : STILL;
+  const round = Math.sin(Math.PI * k) ** 2;
   // The heel of a foot that comes out of a run is up already.
   const peels = 1 - stays * clamp(from.pitch / HEEL_AT_TOUCH, 0, 1);
   return {
-    ball: [ball[0], ball[1] + (LIFT + LIFT_PER_METRE * far) * air ** 0.8, ball[2]],
+    ball: [
+      ball[0] + x * round,
+      ball[1] + (LIFT + LIFT_PER_METRE * far) * air ** 0.8,
+      ball[2] + z * round,
+    ],
     yaw: lerp(from.yaw, to.yaw, k),
     // The heel peels off first; how much depends on how far the foot is going.
     pitch:
@@ -305,26 +342,6 @@ const stepping = (side: Side, work: Footwork, first: boolean): Placed => {
       peels * (6 + 26 * Math.min(1, far)) * DEG * Math.sin(Math.PI * Math.min(1, swing * 1.25)),
     loose: lerp(from.loose, to.loose, k),
   };
-};
-
-/**
- * A foot goes straight to its new spot. Where that would take it far past the wrong side of the one
- * that stands, with the legs crossed, it goes by closer to the standing leg.
- */
-const passesClose = (
-  side: Side,
-  { moves, stands, hips, swing }: { moves: Placed; stands: Placed; hips: number; swing: number },
-): Placed => {
-  if (swing <= 0 || swing >= 1) return moves;
-  const out = side === "l" ? 1 : -1;
-  const [x, , z] = sub(moves.ball, stands.ball);
-  const [sin, cos] = [Math.sin(hips), Math.cos(hips)];
-  const [aside, ahead] = [(x * cos - z * sin) * out, x * sin + z * cos];
-  const beside = smooth(clamp((BESIDE[1] - Math.abs(ahead)) / (BESIDE[1] - BESIDE[0]), 0, 1));
-  const wide = Math.max(0, -CROSSES - aside);
-  const near = 1 - smooth(clamp((wide - BRINGS[0]) / (BRINGS[1] - BRINGS[0]), 0, 1));
-  const by = wide * near * beside * smooth(clamp(4 * swing * (1 - swing), 0, 1)) * out;
-  return { ...moves, ball: add(moves.ball, [by * cos, 0, -by * sin]) };
 };
 
 export const kneeOf = (pose: BodyPose, side: Side, foot: Placed): Vec3 => {
@@ -392,19 +409,8 @@ export const applyFootwork = (pose: BodyPose, work: Footwork): BodyPose => {
   };
   const pairs = pairsOf(work);
   const beat = p * pairs - Math.min(pairs - 1, Math.floor(p * pairs));
-  const { opened, closing: closes, closed } = rhythmOf(work);
-  const straight = { l: place("l"), r: place("r") };
-  const past = (side: Side): Placed => {
-    if (!work.stretching) return straight[side];
-    const first = (side === "l") === leftFirst;
-    return passesClose(side, {
-      moves: straight[side],
-      stands: straight[side === "l" ? "r" : "l"],
-      hips: body.pelvisRot[0],
-      swing: first ? beat / opened : (beat - closes) / (closed - closes),
-    });
-  };
-  const [left, right] = [past("l"), past("r")];
+  const { opened } = rhythmOf(work);
+  const [left, right] = [place("l"), place("r")];
   // Weight has to be over the foot that stays before the other can leave the ground.
   // Eased at both ends, or the hips would set off and stop with a jolt.
   const rise = (k: number): number => Math.sin(Math.PI * clamp(k, 0, 1)) ** 2;

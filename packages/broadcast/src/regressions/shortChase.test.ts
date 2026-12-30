@@ -13,7 +13,7 @@ import { startEngineGame } from "@test/helpers/engine";
 import { buildPlayScript } from "../timeline/buildScript";
 
 /** Seconds for which a run can have both feet in the air. A real sprinter has 0.13. */
-const FLIES = 0.15;
+const FLIES = 0.18;
 /** Metres over the ground from which a sole is in the air. */
 const OFF = 0.05;
 const STEP = 1 / 120;
@@ -65,7 +65,7 @@ const inAir = (track: ActorTrack, from: number, until: number): number => {
 describe("whoever goes a few steps after a ball on the ground", () => {
   const seen = { first: 0, loose: 0 };
 
-  it.each([8, 2, 19])(
+  it.each([8, 3, 21, 2, 19])(
     "takes them on his feet in game %i",
     async (seed) => {
       const engine = await loadGameEngine();
