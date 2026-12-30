@@ -1,7 +1,6 @@
 import type { HouseSign } from "@gumlark/blipit-components/boards";
 import {
   DataTexture,
-  DoubleSide,
   Group,
   LinearFilter,
   LinearMipmapLinearFilter,
@@ -9,14 +8,14 @@ import {
   Mesh,
   MeshStandardMaterial,
   RepeatWrapping,
-  type Texture,
 } from "three";
 
 import { penEnds, penGate } from "../../field/bullpen";
 import { FENCE_HEIGHT } from "../../field/geometry";
 import type { BigNetTouch } from "../../timeline/types";
-import { createNetBulge, NET_HEIGHT, NET_OUT, NET_PIECE, NET_STRETCHES } from "./bigNet"; // prettier-ignore
+import { NET_HEIGHT } from "./bigNet";
 import { shade } from "./bowl";
+import { createCordNet } from "./cordNet";
 import type { ParkDesign } from "./design";
 import {
   DUGOUT,
@@ -30,6 +29,7 @@ import {
   WALL_LENGTH,
 } from "./layout";
 import { MeshBuilder, type Point } from "./meshBuilder";
+import { sheer } from "./sheer";
 import type { SignSheet } from "./signs";
 import { rowPath } from "./stands";
 import { pick } from "./variety";
@@ -196,6 +196,8 @@ const createGate = (
  * from there would blur it away.
  */
 const OPEN_VIEW = 9;
+/** Metres that the rope of the net hangs lower between two posts. */
+const SAG = 0.12;
 
 /**
  * The board behind the plate that the pitching camera has in the middle of its picture. It turns.
@@ -374,22 +376,7 @@ export const createFences = (
   boardMesh.receiveShadow = true;
   const turning = turningBoard(sheet, besidePlate, design.seed, boardMaterial);
 
-  const netting = new MeshBuilder();
-  const cell = 1 / 0.2;
-  // On the low wall, and on the roofs of the dugouts instead of down into them.
-  for (const { from: a, to: b, foot } of NET_STRETCHES) {
-    // In pieces that can bulge, of whole squares of mesh, so that they meet without a seam.
-    const tall = Math.round((NET_HEIGHT - foot) * cell);
-    const rows = Math.round((NET_HEIGHT - foot) / NET_PIECE);
-    const line = (squares: number): Point[] =>
-      span(a, b, NET_OUT, foot + ((NET_HEIGHT - foot) * squares) / tall, NET_PIECE);
-    for (let row = 0; row < rows; row++) {
-      const [low, high] = [row, row + 1].map((n) => Math.round((tall * n) / rows)) as [number, number]; // prettier-ignore
-      netting.strip(line(low), line(high), "#ffffff", [cell, high - low]);
-    }
-  }
-  const net = new Mesh(netting.build(), sheer(texture, "#ffffff", 1));
-  net.material.vertexColors = true;
+  const net = createCordNet();
   const link = new MeshBuilder();
   for (const [a, b] of pens) {
     link.strip(span(a, b, 0, PEN_WALL), span(a, b, 0, FENCE_HEIGHT), "#ffffff", LINKS);
@@ -401,7 +388,12 @@ export const createFences = (
   ] as const) {
     for (const u of stops(a, b, 9))
       metal.beam(at(u, 0.2, 0), at(u, 0.2, NET_HEIGHT), 0.07, "#24292b");
-    const rope = span(a, b, 0.2, NET_HEIGHT, 3);
+    // The rope sags a little from post to post.
+    const posts = stops(a, b, 9);
+    const rope = stops(a, b, 1.5).map((u) => {
+      const along = ((u - a) / (posts[1]! - a)) % 1;
+      return at(u, 0.2, NET_HEIGHT - 4 * SAG * along * (1 - along));
+    });
     rope.slice(1).forEach((p, i) => metal.beam(rope[i]!, p, 0.012, "#24292b"));
   }
   for (const [a, b] of [leftPen, rightPen]) {
@@ -412,17 +404,17 @@ export const createFences = (
     for (const p of span(a, b, 0, FENCE_HEIGHT))
       metal.beam([p[0], PEN_WALL - 0.05, p[2]], p, 0.06, design.steel);
   const gates = ([0, 1] as const).map((team) => createGate(team, design, fence.material));
-  net.renderOrder = 5;
-  group.add(boardMesh, turning.group, net, fence, ...gates.map((gate) => gate.group));
+  group.add(boardMesh, turning.group, net.group, fence, ...gates.map((gate) => gate.group));
   return {
     group,
     openGate: (team, share) => gates[team]!.open(share),
-    pushNet: createNetBulge(net.geometry),
+    pushNet: net.push,
     turnSign: turning.turn,
     dispose: () => {
       turning.dispose();
+      net.dispose();
       gates.forEach((gate) => gate.dispose());
-      for (const mesh of [boardMesh, net, fence]) {
+      for (const mesh of [boardMesh, fence]) {
         mesh.geometry.dispose();
         (mesh.material as MeshStandardMaterial).dispose();
       }
@@ -430,14 +422,3 @@ export const createFences = (
     },
   };
 };
-
-export const sheer = (map: Texture, color: string, opacity: number): MeshStandardMaterial =>
-  new MeshStandardMaterial({
-    map,
-    color,
-    opacity,
-    transparent: true,
-    depthWrite: false,
-    side: DoubleSide,
-    roughness: 0.9,
-  });

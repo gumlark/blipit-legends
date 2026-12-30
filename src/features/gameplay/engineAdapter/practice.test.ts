@@ -50,3 +50,29 @@ describe("a pitch in practice", () => {
     expect(game.kinds.length).toBeGreaterThan(2);
   });
 });
+
+describe("the park around batting practice", () => {
+  it("stops home runs at the hill or the dark wall behind center field", () => {
+    let over = 0;
+    for (let number = 1; number <= 30; number++) {
+      const { flight, answer } = fastball(number);
+      const { x, y } = flight.spot;
+      for (const [off, under] of [
+        [-0.004, 0.02],
+        [0, 0.035],
+        [0.004, 0.02],
+      ] as const) {
+        const at = flight.arrives + off;
+        const { recorded } = answer({ swing: true, at, aim: { x, y: y - under } });
+        const { points, leaves } = recorded?.path ?? {};
+        const [, right, up, z] = points?.at(-1) ?? [0, 0, 0, 1];
+        if (leaves?.how !== "fence" || Math.abs(right / z) > 0.18) continue;
+        over++;
+        // Never down through them.
+        expect(up).toBeGreaterThan(0.4);
+        expect(Math.hypot(right, z)).toBeLessThan(136.2);
+      }
+    }
+    expect(over).toBeGreaterThan(1);
+  });
+});

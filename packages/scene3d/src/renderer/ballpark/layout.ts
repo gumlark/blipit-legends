@@ -165,6 +165,22 @@ export const distanceToWall = (x: number, z: number): number => {
 
 /** The dark wall behind center field: half its angle, metres behind the fence, and its top. */
 export const BATTERS_EYE = { half: 0.19, out: 14, top: 13 };
+/** The grassy hill before that wall, from its foot up: metres behind the fence, and high. */
+export const HILL = [
+  [0.34, 0.5],
+  [8, 2.2],
+  [BATTERS_EYE.out, 2.6],
+] as const;
+
+/** How high the hill behind center field is at a spot, or null where there is none. */
+export const hillAt = (x: number, z: number): number | null => {
+  if (Math.abs(angleOf(x, z)) > BATTERS_EYE.half) return null;
+  const out = -distanceToWall(x, z);
+  const upper = HILL.findIndex(([metres]) => metres >= out);
+  if (upper < 1) return null;
+  const [[from, low], [to, high]] = [HILL[upper - 1]!, HILL[upper]!];
+  return low + ((high - low) * (out - from)) / (to - from);
+};
 
 export const HOME_PLATE_U = ((): number => {
   const back = WALL.reduce((a, b) => (b.z > a.z ? b : a));

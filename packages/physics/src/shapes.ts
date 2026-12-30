@@ -34,7 +34,7 @@ const times = (a: Turn, b: Turn): Turn => ({
 });
 
 /** Where a part is when the thing it belongs to is at `whole`. */
-export const placed = (whole: Pose, part: Pose = ORIGIN): Required<Pose> => {
+export const placed = (whole: Pose = ORIGIN, part: Pose = ORIGIN): Required<Pose> => {
   const turn = whole.turn ?? NO_TURN;
   return {
     position: plus(whole.position, turned(part.position, turn)),
@@ -115,6 +115,43 @@ const boundsOf = (points: readonly Vector[]): readonly [Vector, Vector] => {
     known.set(points, bounds);
   }
   return bounds;
+};
+
+/** A ball that something fits into. */
+export interface Round {
+  middle: Vector;
+  radius: number;
+}
+const roundShape = (shape: Shape): Round => {
+  if (shape.kind === "box") return { middle: ORIGIN.position, radius: lengthOf(shape.half) };
+  if (shape.kind === "ball") return { middle: ORIGIN.position, radius: shape.radius };
+  const [low, high] = shape.kind === "capsule" ? [shape.from, shape.to] : boundsOf(shape.points);
+  const half = lengthOf(minus(high, low)) / 2;
+  return {
+    middle: { x: (low.x + high.x) / 2, y: (low.y + high.y) / 2, z: (low.z + high.z) / 2 },
+    radius: shape.kind === "capsule" ? half + shape.radius : half,
+  };
+};
+
+const rounds = new WeakMap<Thing, Round>();
+/** A ball that a thing fits into, where it stands. Worked out once for each thing. */
+export const roundThing = (thing: Thing): Round => {
+  let round = rounds.get(thing);
+  if (!round) {
+    const parts = thing.parts.map(({ shape, pose }) => {
+      const { middle, radius } = roundShape(shape);
+      const inThing = placed(pose, { position: middle }).position;
+      return { middle: placed(thing.pose, { position: inThing }).position, radius };
+    });
+    const sum = parts.reduce((all, { middle }) => plus(all, middle), ORIGIN.position);
+    const middle = { x: sum.x / parts.length, y: sum.y / parts.length, z: sum.z / parts.length };
+    // A hair more, so that no rounding leaves anything out.
+    const radius =
+      0.001 + Math.max(...parts.map((part) => lengthOf(minus(part.middle, middle)) + part.radius));
+    round = { middle, radius };
+    rounds.set(thing, round);
+  }
+  return round;
 };
 
 /**

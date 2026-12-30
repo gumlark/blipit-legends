@@ -15,10 +15,8 @@
     "test:coverage": "vitest run --coverage",
     "typecheck": "tsc --noEmit"
   },
-  "dependencies": {
-    "@blipit/physics": "workspace:*"
-  },
   "devDependencies": {
+    "@blipit/physics": "workspace:*",
     "@dimforge/rapier3d-compat": "0.21.0"
   }
 }

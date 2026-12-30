@@ -19,7 +19,15 @@ A play begins with contact, with a runner who left on the pitch, or with a pitch
 
 ### When the launch has spin
 
-`spinningPath` takes the measured ball centre from `launch.origin` and subtracts the 36.8 mm radius once. Path heights measure clearance under the ball. Zero means ground contact. The top of a wall uses the same clearance, while a side impact occurs one radius before the centre reaches the wall. Gravity, wind relative to the ball, drag and lift act every 10 ms. Pitches and batted balls use the same air density from temperature and the same [spin-dependent lift curve](https://baseball.physics.illinois.edu/lift.pdf). Lift acts along the cross product of the spin vector and the air-relative velocity. The spin parameter stops at 0.6, the high end of the measured range.
+In the app, Rapier moves the ball. `movedPath` hands `physics.flyBall` the speed and spin off the bat and gets the ball's place back after every step. The rules stay here: where the ball came down, whether it is fair, and how it left play. `ballpark.ts` describes the baseball and the ground for [`@blipit/physics`](../../physics/README.md): the same air as below, and the same measured bounce and grip. Everything there is to strike is in `things`, in the shapes of `solid.ts` ([what a ball can hit](#what-a-ball-can-hit)).
+
+Out of play, `movedPath` lets the ball fly on until it strikes seats, a roof, the big screen, the dark wall or a dugout, or until 2 seconds after its first touch out there. A fair ball that comes to rest on top of a wall is dead, for two bases.
+
+Compared with the formulas below, a ball in the air lands within a meter. On the ground it differs: Rapier lets a hard ground ball slide until it grips, so the hardest ones stop well before the fence. Fielders expect that: `forecastBall` lets a ball slide and slow down before it rolls.
+
+Most balls are fielded soon, so a path first ends 3 seconds after the ball came down and is marked `goesOn`. `stepPlay` works out the whole path when a play lasts that long. It is the same path, only longer.
+
+Without `flyBall`, in unit fixtures and comparisons, the formulas move the ball: `spinningPath` takes the measured ball centre from `launch.origin` and subtracts the 36.8 mm radius once. Path heights measure clearance under the ball. Zero means ground contact. The top of a wall uses the same clearance, while a side impact occurs one radius before the centre reaches the wall. Gravity, wind relative to the ball, drag and lift act every 10 ms. Pitches and batted balls use the same air density from temperature and the same [spin-dependent lift curve](https://baseball.physics.illinois.edu/lift.pdf). Lift acts along the cross product of the spin vector and the air-relative velocity. The spin parameter stops at 0.6, the high end of the measured range.
 
 The drag coefficient starts near the [Statcast four-seam baseline](https://baseballsavant.mlb.com/drag-dashboard). Its rise toward lower speed approximates the [transition in airflow around a baseball](https://baseball.physics.illinois.edu/TrackingTechnologiesBaseball.pdf). The model interpolates from 0.34 at 40 m/s to 0.446 at 18 m/s. This slope is a calibration parameter. The model holds spin constant in free flight and assumes dry air at sea level.
 
@@ -35,12 +43,12 @@ Between each pole and the first corner of the side wall, the wall is as high as 
 
 ### What a ball can hit
 
-`parkThings(park)` (`src/physics/parkThings.ts`) lists every solid thing in the park for [`@blipit/physics`](../../physics/README.md): walls, poles, dugouts, nets, bullpens, the hill and the dark wall behind center field, the stands and the big screen. It is plain numbers, always in the same order. `kind` says what was hit, and the rules decide what that means. The ground isn't in the list.
+`parkThings(park)` (`src/physics/parkThings.ts`) lists every solid thing in the park: walls, poles, dugouts, nets, bullpens, the hill and the dark wall behind center field, the stands and the big screen. It is plain numbers, always in the same order. `kind` says what was hit, and the rules decide what that means. The ground isn't in the list.
 
 - **The same park as in the picture.** `parkLine` follows the foot of the wall around the field, and everything stands so many metres along it and behind it, as in the 3D package's `ballpark/layout.ts`. The two packages can't import each other. Change both together: `packages/broadcast/src/regressions/parkAsHit.test.ts` looks around the park and compares what is drawn with what is hit.
 - **Straight pieces.** Curves are cut into boxes and blocks, within 4 cm where players play and more loosely in the stands. Every shape costs time for every ball, so add few.
 - **The net** is a thin box that takes nearly all of a ball's speed, and the ball drops. It never moves here. A net that bulges is only a picture.
-- **Estimates.** Padding keeps the bounce that the engine's wall always had. No measurement of a baseball against steel, concrete, chain link or netting was found, so those numbers are set beside it.
+- **Estimates.** The padding is the park's own `wall` surface, 0.38 of the speed unless the park says otherwise. No measurement of a baseball against steel, concrete, chain link or netting was found, so those numbers are set beside it.
 
 The low foul rails stretch from their 27 m post to the corresponding pole. The wall beside the infield and the backstop keep their places. This approximation cannot represent separately shaped foul rails, overhangs or multiple wall intersections on one ray. Custom profiles remain engine fixtures until the scene draws matching geometry.
 

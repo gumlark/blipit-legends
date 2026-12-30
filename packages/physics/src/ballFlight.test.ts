@@ -287,6 +287,71 @@ describe("flyBall", () => {
     expect(highest(bowlingBall)).toBeLessThan(0.05);
   });
 
+  it("names the thing that was struck, not one whose box is nearer", () => {
+    // A long slanted beam: the ball strikes the small block in the empty corner of the beam's box.
+    const beam: Thing = {
+      id: "beam",
+      kind: "beam",
+      parts: [
+        {
+          shape: {
+            kind: "hull",
+            points: [
+              { x: 5, y: 0, z: -4 },
+              { x: 5.2, y: 0, z: -4 },
+              { x: 9, y: 0, z: 4 },
+              { x: 9.2, y: 0, z: 4 },
+              { x: 5, y: 3, z: -4 },
+              { x: 9, y: 3, z: 4 },
+            ],
+          },
+          surface: hard,
+        },
+      ],
+    };
+    const block: Thing = {
+      id: "block",
+      kind: "block",
+      parts: [
+        {
+          shape: { kind: "box", half: { x: 0.2, y: 2, z: 0.5 } },
+          pose: { position: { x: 5.5, y: 1, z: 3 } },
+          surface: hard,
+        },
+      ],
+    };
+    const thrown = at({ x: 30, y: 1, z: 0 }, { position: { x: 0, y: 1, z: 3 } });
+    const last = fly(hardball, thrown, { ...open, things: [beam, block] }, untilTouch).at(-1)!;
+    expect(last.touch).toEqual({ id: "block", kind: "block" });
+  });
+
+  it.each<[string, Shape]>([
+    ["a low box", { kind: "box", half: { x: 0.23, y: 0.04, z: 3 } }],
+    [
+      "a shin",
+      { kind: "capsule", from: { x: 0, y: 0.1, z: -3 }, to: { x: 0, y: 0.1, z: 3 }, radius: 0.06 },
+    ],
+  ])("names %s that a falling ball strikes close to the ground", (id, shape) => {
+    const low: Thing = {
+      id,
+      kind: "low",
+      parts: [
+        {
+          shape,
+          pose: { position: { x: 0, y: shape.kind === "box" ? 0.04 : 0, z: 0 } },
+          surface: hard,
+        },
+      ],
+    };
+    // Some meet the front of it, some the top, all while they still come down.
+    for (const height of [0.23, 0.25, 0.27, 0.29]) {
+      const thrown = at({ x: 20, y: -3, z: 0 }, { position: { x: -1, y: height, z: 0 } });
+      const first = fly(hardball, thrown, { ...open, things: [low] }, untilTouch).at(-1)!;
+      expect(first.position.x).toBeGreaterThan(-0.5);
+      expect(first.touch).toEqual({ id, kind: "low" });
+    }
+  });
+
   it("gives the same path again, whatever flew before", () => {
     const thrown = at({ x: 30, y: 8, z: -20 }, { spin: { x: 100, y: 20, z: 180 } });
     const first = fly(hardball, thrown);

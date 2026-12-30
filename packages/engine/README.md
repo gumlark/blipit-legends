@@ -18,7 +18,7 @@ It knows nothing about seasons. A league's schedule, standings, and rest between
 
 ESLint checks these rules (`eslint.config.mjs`):
 
-- **Import nothing from outside `packages/engine/src`.** No app code, no other package, no library. One exception: `src/physics` may use [`@blipit/physics`](../physics/README.md), to write down what a ball can hit.
+- **Import nothing from outside `packages/engine/src`.** No app code, no other package, no library.
 - **Use no page, storage, clock, or network.** Times and IDs come in with the setup.
 - **Never call `Math.random()`.** Chance comes from `draw()` in `src/random`.
 - **Never use `Math.sin`, `Math.exp`, `**`, and the like.** Browsers can differ in the last digit, and then the same seed gives two different games. Use `src/math`.
@@ -66,7 +66,7 @@ console.log(running.book.teams[0].runs, running.book.teams[1].runs);
 
 ### Rapier in the game
 
-The app loads the shared Rapier solver and passes its synchronous `sweepSphereCapsule` method, two sampled `tagArm` motion curves and a [movement profile](../../docs/realism-body-rig.md) with a `bodyFor` lookup for measured players through `advance(game, { until, physics })`. Supply that port on every call, including watched games, skipped games and after reopening. The engine stores only baseball data. Only comparisons and unit fixtures may omit `physics`. A production startup failure leaves the game available for retry. See [pitch and bat](docs/pitch.md#moving-bat) and [flight after contact](docs/play.md#when-the-launch-has-spin).
+The app loads the shared Rapier solver and passes its synchronous `sweepSphereCapsule` method, `flyBall`, which [moves a batted ball](../physics/README.md), two sampled `tagArm` motion curves and a [movement profile](../../docs/realism-body-rig.md) with a `bodyFor` lookup for measured players through `advance(game, { until, physics })`. Supply that port on every call, including watched games, skipped games and after reopening. The engine stores only baseball data. Only comparisons and unit fixtures may omit `physics`. A production startup failure leaves the game available for retry. See [pitch and bat](docs/pitch.md#moving-bat) and [flight after contact](docs/play.md#when-the-launch-has-spin).
 
 Use `loadGamePhysics()` from the app adapter for the same joint motion as live games. The testing helpers accept this option too. Use `playGame(setup, { physics })` for a whole game or `tally.play(setup, physics)` for each seed in a `SeasonTally`.
 

@@ -50,6 +50,7 @@ import {
   slideFor,
 } from "./inPlay";
 import { keepApart } from "./keepApart";
+import { ontoTheHill } from "./ontoTheHill";
 import { cueOuts } from "./outCalls";
 import { outOfTheWay } from "./outOfTheWay";
 import type { Delivery } from "./pitchSequence";
@@ -1036,8 +1037,14 @@ export class Defense {
         return gone;
       }
     }
-    // Down behind the wall, where nobody sits.
     const last = flies[flies.length - 1];
+    const lying = ontoTheHill(last.t1, last.to);
+    if (lying) {
+      draft.fly(...flies, lying);
+      draft.dead(lying.t1, lying.to);
+      return gone;
+    }
+    // Down behind the wall, where nobody sits.
     const below: Vec3 = [last.to[0], -1.5, last.to[2]];
     draft.fly(...flies, flight(last.t1, last.t1 + 0.4, last.to, below));
     draft.dead(last.t1 + 0.4, below);

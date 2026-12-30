@@ -1,4 +1,5 @@
 export * from "./ball";
+export { baseball, placeOf } from "./ballpark";
 export type { BatPhysics } from "./batPhysics";
 export * from "./dives";
 export * from "./field";

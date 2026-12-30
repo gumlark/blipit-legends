@@ -3,8 +3,9 @@ import { type BufferAttribute, type BufferGeometry, Color, ConeGeometry, Group, 
 import { BASKET, basketSpot, type LooseBall } from "../../field/ballBasket";
 import type { Vec3 } from "../../field/geometry";
 import { CAGE, NET, type NetHit, openSide, pushedBy, SCREEN } from "../../field/practiceNets";
-import { meshTexture, sheer } from "./fences";
+import { meshTexture } from "./fences";
 import { MeshBuilder, type Point } from "./meshBuilder";
+import { sheer } from "./sheer";
 import { createTimingFrame, type ZoneHelp } from "./timingFrame";
 
 /** What is rolled onto the field for batting practice. */

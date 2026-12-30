@@ -1,9 +1,10 @@
-import { type Part, type Surface, type Thing, type Turn, type Vector, wall } from "@blipit/physics";
-
 import type { Ballpark } from "../contract";
 import { hypot, PI } from "../math";
+import type { Vector } from "./batPhysics";
+import { surfaceOf, WALL } from "./environment";
 import { DUGOUT, RAIL_HEIGHT, wallHeight } from "./park";
 import { type ParkLine, parkLine, straights } from "./parkLine";
+import type { Part, Surface, Thing, Turn, WallLine } from "./solid";
 
 /** What a ball in the park can strike. The rules say what each of them means. */
 export type ParkKind =
@@ -21,9 +22,7 @@ export type ParkKind =
   | "backstop"
   | "net";
 
-/** Padding: the share of speed that the engine's wall has always left, an estimate. */
-const PADDING: Surface = { bounce: 0.38, grip: 0.4 };
-// No measurement of a baseball against these was found: estimates, set beside padding.
+// No measurement of a baseball against these was found: estimates, set beside the padding of a park's own wall.
 const STEEL: Surface = { bounce: 0.55, grip: 0.3 };
 const CONCRETE: Surface = { bounce: 0.5, grip: 0.5 };
 const STANDS: Surface = { bounce: 0.3, grip: 0.6 };
@@ -142,6 +141,45 @@ const along = (ux: number, uz: number): Turn => ({
   w: Math.sqrt(Math.max(0, (1 + ux) / 2)),
 });
 
+/** An upright wall by its line on the ground, with the open side on the left. */
+const wall = ({
+  id,
+  kind,
+  from,
+  to,
+  height,
+  bottom = 0,
+  depth = THICK,
+  surface,
+}: WallLine): Thing => {
+  const [dx, dz] = [to[0] - from[0], to[1] - from[1]];
+  const length = hypot(dx, dz);
+  const [ux, uz] = [dx / length, dz / length];
+  return {
+    id,
+    kind,
+    pose: {
+      // From the middle of the face back into the wall, to the right of its direction.
+      position: {
+        x: (from[0] + to[0]) / 2 - (uz * depth) / 2,
+        y: (bottom + height) / 2,
+        z: (from[1] + to[1]) / 2 + (ux * depth) / 2,
+      },
+      turn: along(ux, uz),
+    },
+    parts: [
+      {
+        // A little longer than the line, so that there is no gap at an outer corner.
+        shape: {
+          kind: "box",
+          half: { x: length / 2 + 0.02, y: (height - bottom) / 2, z: depth / 2 },
+        },
+        surface,
+      },
+    ],
+  };
+};
+
 interface Piece {
   from: number;
   to: number;
@@ -192,11 +230,12 @@ const [NEAR, FAR] = [0.04, 0.07];
 const ROUGHLY = 0.4;
 
 /** Everything that is built along the wall line of one park. */
-const builder = (line: ParkLine) => ({
+const builder = (line: ParkLine, padding: Surface) => ({
+  padding,
   /** An upright wall, on straight pieces of the line. */
   upright: (
     { kind, of, from, to }: Stretch,
-    { height, out = 0, bottom, depth = THICK, surface = PADDING, within = NEAR }: Upright,
+    { height, out = 0, bottom, depth = THICK, surface = padding, within = NEAR }: Upright,
   ): Thing[] => {
     const ends = straights(line, { from, to }, { out, within });
     return ends.slice(1).flatMap((end, i) => {
@@ -206,7 +245,7 @@ const builder = (line: ParkLine) => ({
       if (hypot(a[0] - b[0], a[1] - b[1]) < 0.01) return [];
       const top = typeof height === "number" ? height : height((start + end) / 2);
       // The line has the field on its right, and a wall has its open side on the left.
-      return [wall(name(kind, of, i), { from: b, to: a, height: top, bottom, depth, surface })];
+      return [wall({ ...name(kind, of, i), from: b, to: a, height: top, bottom, depth, surface })];
     });
   },
   solids: (
@@ -294,7 +333,7 @@ const bullpen = (line: ParkLine, b: Builder, { of, from, to }: Omit<Stretch, "ki
     ...([from, to] as const).map(
       (u, i): Thing => ({
         ...name("wall", `${of} bullpen end`, i),
-        parts: [solid(line, { from: u - 0.03, to: u + 0.03, side: end, surface: PADDING })],
+        parts: [solid(line, { from: u - 0.03, to: u + 0.03, side: end, surface: b.padding })],
       }),
     ),
   ];
@@ -340,7 +379,8 @@ const bigScreen = (line: ParkLine): Thing => {
   const [x, z] = line.at(line.fenceAt(at), out);
   const far = hypot(x, z);
   const [ux, uz] = [-z / far, x / far];
-  return wall(name("board", "big screen", 0), {
+  return wall({
+    ...name("board", "big screen", 0),
     from: [x + ux * half, z + uz * half],
     to: [x - ux * half, z - uz * half],
     bottom: low,
@@ -353,7 +393,7 @@ const bigScreen = (line: ParkLine): Thing => {
 const build = (park?: Ballpark): Thing[] => {
   const line = parkLine(park);
   const { fenceAt, length, corners } = line;
-  const b = builder(line);
+  const b = builder(line, surfaceOf(park?.wall ?? WALL));
   /** As high as the engine says, a little in front of the wall. */
   const height = (u: number) => wallHeight(line.at(u, -0.001), park);
   const [rightPole, leftPole] = [fenceAt(45), fenceAt(-45)];
@@ -439,7 +479,7 @@ const others = new WeakMap<Ballpark, readonly Thing[]>();
  * long been out of play.
  */
 export const parkThings = (park?: Ballpark): readonly Thing[] => {
-  if (!park?.fence) return standard;
+  if (!park?.fence && !park?.wall) return standard;
   let things = others.get(park);
   if (!things) others.set(park, (things = build(park)));
   return things;

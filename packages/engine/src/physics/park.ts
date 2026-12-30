@@ -150,9 +150,13 @@ export const roomAt = (spot: GroundSpot, park?: Ballpark): number => {
   const rail = wide + ((far - up) / (far - near)) * (wider - wide) - out;
   return Math.min(rail - railAhead(up), end);
 };
+/** Metres from the face of a wall to its back. A ball that is past that has left the park. */
+export const BEHIND = 0.3;
+
 /** Between a foul pole and the first corner of the side wall, which is as high as the fence. */
 const isAtPole = ([x, z]: GroundSpot, park?: Ballpark): boolean =>
   (Math.abs(x) - z) * Math.SQRT1_2 > foulCorners(x, park)[0]![0];
+
 /** How high the wall is where a ball crosses it. */
 export const wallHeight = (spot: GroundSpot, park?: Ballpark): number =>
   isFair(spot) || isAtPole(spot, park)

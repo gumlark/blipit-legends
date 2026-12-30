@@ -1,4 +1,5 @@
-import type { BatPhysics, BodyMeasurements, BodyResponse } from "@blipit/engine";
+import type { Ballpark, BatPhysics, BodyMeasurements, BodyResponse } from "@blipit/engine";
+import type { Place } from "@blipit/physics";
 
 let cached: BatPhysics | undefined;
 
@@ -78,20 +79,25 @@ export async function loadGamePhysics(): Promise<BatPhysics> {
     { buildTagArm },
     { default: rapier },
     { buildBodyRig },
-    { bodyResponse },
+    { baseball, bodyResponse, placeOf },
+    { flyBall },
   ] = await Promise.all([
     import("@gumlark/blipit-physics"),
     import("./tagArm"),
     import("@dimforge/rapier3d-compat"),
     import("./bodyRig"),
     import("@blipit/engine"),
+    import("@blipit/physics"),
   ]);
   const solver = await loadPhysics();
   const bodyFor = profiles((fit) => bodyResponse(buildBodyRig(rapier, fit)));
+  const placeFor = (park?: Ballpark): Place => placeOf(park);
   return (cached ??= {
     tagArm: buildTagArm(rapier),
     body: bodyFor({}),
     bodyFor,
+    flyBall: ({ weather, ...start }, see) =>
+      flyBall(rapier, baseball(weather), start, placeFor(weather?.park), see),
     sweepSphereCapsule: (input) => solver.sweepSphereCapsule(input),
   });
 }

@@ -7,10 +7,19 @@ import { add, dot, RADIUS, scale } from "./impact";
 import { acceleration, airAt } from "./pitchFlight3d";
 
 const vector = ([x, y, z]: readonly [number, number, number]): Vector => ({ x, y, z });
-const ROLL = 4.2;
+export const ROLL = 4.2;
 const DT = 1 / 100;
 // High popups can still be hopping after fourteen seconds. Bound a pathological ricochet.
 const MAX_STEPS = 24 / DT;
+
+/** The drag coefficient of a hit ball. It rises as the ball slows into the transition range. */
+export const dragOf = (speed: number): number => 0.34 + 0.106 * clamp((40 - speed) / 22, 0, 1);
+
+export const velocityOf = ({ speed, angle, spray }: Launch): Vector => {
+  const [up, side] = [radians(angle), radians(spray)];
+  const across = speed * cos(up);
+  return { x: across * sin(side), y: speed * sin(up), z: -across * cos(side) };
+};
 
 /** A collision launch carries the ball's spin through the air, ground and wall. */
 export const spinningPath = (
@@ -19,14 +28,7 @@ export const spinningPath = (
   weather: Weather | undefined,
   ticks: number,
 ): BallPath => {
-  const angle = radians(launch.angle);
-  const spray = radians(launch.spray);
-  const across = launch.speed * cos(angle);
-  let velocity: Vector = {
-    x: across * sin(spray),
-    y: launch.speed * sin(angle),
-    z: -across * cos(spray),
-  };
+  let velocity = velocityOf(launch);
   // Contact records the centre. A path uses clearance under the ball, zero at a hop.
   let position = vector(launch.origin ?? [0, 0.9, 0]);
   if (launch.origin) position.y = Math.max(0, position.y - RADIUS);
@@ -74,10 +76,8 @@ export const spinningPath = (
       }
       velocity = scale(velocity, 1 - (ROLL * DT) / speed);
     } else {
-      // Drag rises as the ball slows into the transition range.
       const speed = Math.sqrt(dot(velocity, velocity));
-      const cd = 0.34 + 0.106 * clamp((40 - speed) / 22, 0, 1);
-      velocity = add(velocity, acceleration(velocity, position.y, air, cd), DT);
+      velocity = add(velocity, acceleration(velocity, position.y, air, dragOf(speed)), DT);
     }
     let left = DT;
     // After first contact even the rest of this 10 ms step can reach a second surface.
