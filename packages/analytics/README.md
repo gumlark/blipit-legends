@@ -16,4 +16,4 @@ From the repository root run `yarn turbo run typecheck test:coverage --filter=@b
 
 ## Moving to another address
 
-`readCarried` and `takeCarried` take "Don't count me", a "No thanks" and the dates of past visits from the old address to the new one (`src/recover/`). They only ever make the new address more private, and a yes to recording is asked again.  Nothing is counted on the new address until the old one has answered (`beforeCounting`), and it is taken over once.
+`readCarried` and `takeCarried` take "Don't count me", a "No thanks" and the dates of past visits from the old address to the new one (`src/recover/`). They only ever make the new address more private, and a yes to recording is asked again. Nothing is counted on the new address until the old one has answered (`beforeCounting`), and it is taken over once.
