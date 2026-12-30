@@ -6,6 +6,7 @@ import {
   Box3,
   type Mesh,
   type MeshStandardMaterial,
+  NoBlending,
   Quaternion,
   Raycaster,
   ShaderLib,
@@ -119,6 +120,8 @@ it("lays a loose mask on its padding, not into the ground", () => {
   expect(-min.z).toBeCloseTo(MASK_LIES, 2);
   expect(Math.abs(max.x + min.x)).toBeLessThan(0.01);
   expect(Math.abs(max.y + min.y)).toBeLessThan(0.03);
+  // Marked as moving by itself: the park streaks behind it when the camera swings, not the mask.
+  expect(mesh.material).toHaveProperty("blending", NoBlending);
 });
 
 describe.each(["pocket", "fingers", "wrist"] as const)("dugout fielding gloves, %s out", (pose) => {

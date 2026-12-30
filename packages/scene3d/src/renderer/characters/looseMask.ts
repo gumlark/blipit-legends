@@ -1,6 +1,7 @@
 import { Mesh } from "three";
 
 import { MASK_CENTER } from "../../timeline/headgear";
+import { movesByItself } from "../finish/moving";
 import type { QualityLevel, TeamLook } from "../types";
 import { assemble } from "./assemble";
 import type { CharacterAssets } from "./assets";
@@ -30,7 +31,9 @@ export const looseMask = (assets: CharacterAssets, quality: QualityLevel, look: 
   geometry.deleteAttribute("skinIndex");
   geometry.deleteAttribute("skinWeight");
   geometry.translate(-MASK_CENTER[0], -MASK_CENTER[1], -MASK_CENTER[2]);
-  const mesh = new Mesh(geometry, createKitMaterial(assets.textures, null, [0, 0, 0], null));
+  const material = createKitMaterial(assets.textures, null, [0, 0, 0], null);
+  // It flies and is carried, so it stays sharp when the camera swings along with it.
+  const mesh = new Mesh(geometry, movesByItself(material));
   mesh.name = "loose-mask";
   mesh.castShadow = quality !== "low";
   mesh.receiveShadow = true;
