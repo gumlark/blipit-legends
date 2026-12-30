@@ -170,6 +170,14 @@ Why the stories in [epics.md](epics.md) are the way they are: what the owner ask
 - **Changed from those words:** BlipIt sets no cookies and doesn't note the language, so it doesn't say so. It does keep the dates of visits on the device.
 - **Kept:** "Don't count me", now as a link. Closing counts as No thanks.
 
+### A Pitching section in the team editor (21.34, 21.35)
+
+- **Asked:** The owner on 2026-12-30: "Can we set any of these options?", about the ways a pitcher throws. To a Pitching section, for after the first release of `next`: "Yes please and add to bmad backlog appropriately".
+- **Why two stories:** Windup, kick, turn and hands are only a look and can change at any time. The arm slot changes how the ball moves, so it belongs to the player's saved record and the engine, with the care that ratings get.
+- **Nobody changes:** A team saved without choices keeps exactly what it has now.
+- **Joined with what was planned:** The forms are 18.59, the pitches 18.34 and 18.35, the own grip 27.29. The section only gathers them in one place.
+- **Still the owner's to decide:** Whether the slot is locked after the first save, whether older teams may choose once, and whether an own grip may be used in real games.
+
 ### The team editor after a test (21.30 to 21.33)
 
 - **Asked:** The owner passed on a test's notes on 2026-12-30 and would rather have face, height and skin fixed after saving. That is a wish, not a decision, so a preview comes first.

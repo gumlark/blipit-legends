@@ -1545,7 +1545,7 @@ Approved by the owner on 2026-12-29.
 Approved by the owner on 2026-12-29, who said that "certain pitchers can't do certain things". Five BMAD roles agreed on this first step. Today every pitcher throws three to six of seven pitches (18.24), but the set follows from his name (`packages/engine/src/people/arsenal.ts`). So a new name silently gives him other pitches, nothing is stored, and no screen shows them.
 
 - **Done when:** Each pitcher's pitches, and how often he throws each, are stored with him. Every existing pitcher keeps exactly what he has, and games with the same seed give the same results as before, checked over whole games. A new name, an export, an import and a backup don't change them. The team editor shows them in plain words, each with a short explanation, and so does the player's page. You can roll the dice for a new set until the team is saved. Then it is locked like the main ratings. The set always has three to six pitches, with at least one fastball, sinker or cutter. Each game and league keeps the set that it started with. Teams from before this, and imported ones without a stored set, get the one from their name.
-- **Leave room for:** the quality in 18.35, so that saved players need only one migration.
+- **Leave room for:** the arm slot of 21.35 and the quality in 18.35, so that saved players need only one migration.
 - **Order:** After 18.7. **Owner:** Switch to the new engine, with Let players customize faces and beards for the editor.
 
 ### Story 18.35: A best pitch, and picking pitches by hand
@@ -1804,6 +1804,7 @@ Since 12.30 every pitcher has a form, an arm height and a reach of his own, but 
 - **Done when:** The form makes the pitch, so a sidearm pitcher's ball runs to the side because of his arm. Forms differ much more: over the top, three-quarter, sidearm and now and then from below, high leg kicks and quick slide steps, big turns and compact ones. Each is a delivery that a real body can do, and each is about as common as in the majors, from a source that is named. A pitcher keeps his form from game to game. His kinds of pitches stay his (18.24, 18.34), and fit his arm. Strikeouts, walks and runs stay in balance over 10,000 games.
 - **The owner sees it first:** Different forms side by side, before they go in.
 - **Open:** What happens to a pitcher in a league that has begun, if his new form throws his pitches differently.
+- **Later:** The slot can be chosen by hand in the team editor (21.35).
 - **Depends on:** 18.57. **Owner:** Plan live pitching and swinging, with Make 3D players move naturally
 
 ### Story 18.60: The net as a real soft body
@@ -2587,6 +2588,31 @@ From a test that the owner passed on on 2026-12-30.
 - **Open:** How much work the finger is, asked of the thread that makes the gloves.
 - **When:** After the first release of `next`.
 - **Depends on:** 18.61. **Owner:** Make 3D players move naturally, with Let players customize faces and beards for the editor
+
+### Story 21.34: A Pitching section: how he winds up
+
+The owner asked on 2026-12-30 whether any of a pitcher's options can be set, and said "Yes please" to a Pitching section in the team editor. Today only ratings can, such as velocity, control and movement. How he throws follows from who he is. This story is the section and everything in it that is only a look. The arm slot is 21.35.
+
+- **Done when:** A pitcher has a Pitching section, for any player who is on the pitching staff. You choose windup, or always from the stretch, how high he kicks, how far he turns, and where he holds his hands, each in plain words. The 3D player beside it throws one pitch after each choice, with the same throw as in a game, and again when you ask. It can be stopped, and with less motion turned on in the device's settings it waits for you. With a runner on base he still pitches from the stretch.
+- **Only a look:** Speed, movement, strikes and stolen bases stay the same, checked over whole games with the same seed. So it may change at any time, also in a running season, like hair.
+- **Nobody changes by himself:** A pitcher without a choice keeps exactly the form he has now. The choices are saved in the optional part `pitching` of his look, whose names are agreed, and go along in an export, an import and a backup.
+- **Pitches in the same place:** His pitches (18.34, 18.35) are shown here too once they are stored, so that there is one place for everything about his pitching.
+- **When:** After the first release of `next`. The owner sees pictures of the section first.
+- **Depends on:** 12.30, 21.19, 18.57 for the preview. **Owner:** Improve screens for new users, with Plan live pitching and swinging for the throws
+
+### Story 21.35: Choose a pitcher's arm slot
+
+The second part of the owner's yes of 2026-12-30: overhand, three-quarter, sidearm or submarine. Unlike the windup, this changes how the ball moves, so it is a real choice and not only a look.
+
+- **Done when:** You choose the slot in the Pitching section (21.34) and the 3D player throws one from it. The game says in plain words what it does to the ball. The slot is stored with the player, apart from his look, and the engine and the picture read the same one. A watched game and a skipped one end the same.
+- **Nobody changes by himself:** Today the slot follows from the player's id, and an imported copy gets a new id, so its pitcher can throw from another slot. A stored slot ends that. Every existing pitcher gets the one he has now, and a team saved without a choice plays exactly as before with the same seed.
+- **No slot is simply the best:** Tests over thousands of games find none that always wins, and runs, strikeouts and walks stay within the targets.
+- **Games and seasons under way:** Each keeps the slot it started with, like the pitches in 18.34.
+- **Proposed, not decided:** You can choose until the team is saved the first time, then it is locked like the ratings. The owner decides whether teams saved before this may choose once.
+- **Together with 18.34 and 18.35:** Slot, pitches and best pitch are stored in one step, so that saved players change their format only once. Pitches fit the arm, as 18.59 asks.
+- **Not here:** A grip for each pitch comes with 27.29, in practice first. Whether an own grip may be used in real games is still open.
+- **When:** After the first release of `next`.
+- **Depends on:** 21.34, 18.59, 18.34. **Owner:** Improve screens for new users, with Plan live pitching and swinging for the throws and Switch to the new engine
 
 ## Epic 22: Project tools and older open work
 
@@ -3771,6 +3797,7 @@ Asked for by the owner on 2026-12-29 as a follow-up, once pitching practice is t
 
 - **Done when, step one:** In pitching practice you see the ball in the hand, close up, and choose a preset grip for each known pitch. Each says in plain words what it does. Only this pitcher's pitches are offered, as in 27.15.
 - **Done when, step two:** You make your own grip by placing the fingers on the ball, with a finger, a mouse or the keyboard. Speed, spin and break follow from it by the same model as every other pitch (18.57), so nothing is made up for it. You see the result right after the throw, next to a preset. Places that a hand can't reach aren't offered. A grip can be named, kept on this device and removed.
+- **In the team editor later:** The Pitching section (21.34) has a place for the grip of each pitch, if the owner says yes to the next point.
 - **Open:** Whether an own grip may ever be used in a real game. Until the owner decides, it stays in practice and changes no stats, saves or leagues.
 - **Depends on:** 27.15, 18.57. **Owner:** Play it yourself
 
