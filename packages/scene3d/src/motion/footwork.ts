@@ -79,6 +79,10 @@ const HEEL_SETTLES = 0.24;
 const NEAR = 0.05;
 /** Seconds a pair of steps needs for a full shift of weight; quicker ones hardly shift it. */
 const UNHURRIED = 0.8;
+/** Metres to the wrong side of the foot that stands at which the other one still goes past it. */
+const CROSSES = 0.2;
+/** Farther ahead or behind than the second one, metres, the feet aren't beside each other. */
+const BESIDE = [0.2, 0.6] as const;
 /** Shortest time, seconds, for a pair: with less, people swing round in one step. */
 const QUICKEST = 0.36;
 /** How far the hips stay with the feet while the way ahead has already swung round. */
@@ -299,6 +303,26 @@ const stepping = (side: Side, work: Footwork, first: boolean): Placed => {
   };
 };
 
+/**
+ * A foot goes straight to its new spot. Where that would take it far past the wrong side of the one
+ * that stands, with the legs crossed wide, it goes by close to the standing leg. All the way round on
+ * its own side would be too far for the time: the leg would jump.
+ */
+const passesClose = (
+  side: Side,
+  { moves, stands, hips, swing }: { moves: Placed; stands: Placed; hips: number; swing: number },
+): Placed => {
+  if (swing <= 0 || swing >= 1) return moves;
+  const out = side === "l" ? 1 : -1;
+  const [x, , z] = sub(moves.ball, stands.ball);
+  const [sin, cos] = [Math.sin(hips), Math.cos(hips)];
+  const [aside, ahead] = [(x * cos - z * sin) * out, x * sin + z * cos];
+  const beside = smooth(clamp((BESIDE[1] - Math.abs(ahead)) / (BESIDE[1] - BESIDE[0]), 0, 1));
+  const by =
+    Math.max(0, -CROSSES - aside) * beside * smooth(clamp(4 * swing * (1 - swing), 0, 1)) * out;
+  return { ...moves, ball: add(moves.ball, [by * cos, 0, -by * sin]) };
+};
+
 export const kneeOf = (pose: BodyPose, side: Side, foot: Placed): Vec3 => {
   const body = fromYawPitchRoll(pose.pelvisRot);
   const out = side === "l" ? 1 : -1;
@@ -362,13 +386,25 @@ export const applyFootwork = (pose: BodyPose, work: Footwork): BodyPose => {
     const ball = spin(sub(world.ball, [travelled[0], 0, travelled[1]]), -turned);
     return { ...world, ball, yaw: world.yaw - turned };
   };
-  const [left, right] = [place("l"), place("r")];
-  // Weight has to be over the foot that stays before the other can leave the ground.
   const pairs = pairsOf(work);
   const beat = p * pairs - Math.min(pairs - 1, Math.floor(p * pairs));
+  const { opened, closing: closes, closed } = rhythmOf(work);
+  const straight = { l: place("l"), r: place("r") };
+  const past = (side: Side): Placed => {
+    // Into a run people do step across.
+    if (work.running) return straight[side];
+    const first = (side === "l") === leftFirst;
+    return passesClose(side, {
+      moves: straight[side],
+      stands: straight[side === "l" ? "r" : "l"],
+      hips: body.pelvisRot[0],
+      swing: first ? beat / opened : (beat - closes) / (closed - closes),
+    });
+  };
+  const [left, right] = [past("l"), past("r")];
+  // Weight has to be over the foot that stays before the other can leave the ground.
   // Eased at both ends, or the hips would set off and stop with a jolt.
   const rise = (k: number): number => Math.sin(Math.PI * clamp(k, 0, 1)) ** 2;
-  const { opened } = rhythmOf(work);
   const opening = rise(beat / (opened + 0.04));
   const closing = rise((beat - opened + 0.04) / (1 - opened + 0.04));
   const [stays, moves] = leftFirst ? [right, left] : [left, right];
