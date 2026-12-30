@@ -49,15 +49,22 @@ const STILL = { x: 0, y: 0, z: 0 };
 /** The shoulder's height, standing and on the ground, in metres. */
 const SHOULDER = { standing: 1.35, down: 0.45 };
 
-/** Fingers away from the shoulder, and the palm towards where the glove is going. */
+/** Fingers away from the shoulder. The palm looks to where the glove is going, and once it is there,
+ * away from its owner. */
 const alongArm = (hand: Triple, aim: Triple, down: boolean): Turn => {
   const arm = { x: hand[0], y: hand[1] - (down ? SHOULDER.down : SHOULDER.standing), z: hand[2] };
   const length = Math.sqrt(dot(arm, arm));
   const fingers = length > 0.05 ? scale(arm, 1 / length) : { x: 0, y: 1, z: 0 };
   const way = { x: aim[0] - hand[0], y: aim[1] - hand[1], z: aim[2] - hand[2] };
   const palm = add(way, fingers, -dot(way, fingers));
-  // With nowhere to go but along the arm, the palm looks to the ground or, in front, to the runner.
-  const level = fingers.y * fingers.y > 0.5 ? { x: 1, y: 0, z: 0 } : { x: 0, y: -1, z: 0 };
+  // A steep arm has "away" in front of the body, and a level one has it below the hand.
+  const front = { x: hand[0], y: 0, z: hand[2] };
+  const steep = fingers.y * fingers.y > 0.5 && dot(front, front) > 1e-4;
+  const level = steep
+    ? front
+    : fingers.y * fingers.y > 0.5
+      ? { x: 1, y: 0, z: 0 }
+      : { x: 0, y: -1, z: 0 };
   const looks = dot(palm, palm) > 1e-4 ? palm : add(level, fingers, -dot(level, fingers));
   return facing(scale(looks, -1), fingers);
 };

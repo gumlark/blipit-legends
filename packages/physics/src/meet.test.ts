@@ -30,6 +30,33 @@ it("finds things that already touch", () => {
   expect(at.x).toBeLessThan(0.6);
 });
 
+it("finds a block that rests on a post when neither moves", () => {
+  const corners = [-1, 1].flatMap((x) => [-1, 1].flatMap((y) => [-1, 1].map((z) => ({ x, y, z }))));
+  const still = { x: 0, y: 0, z: 0 };
+  const block: Moving = {
+    parts: [{ shape: { kind: "hull", points: corners } }],
+    pose: { position: { x: 0, y: 0, z: 0 } },
+    velocity: still,
+  };
+  const post = (x: number): Moving => ({
+    parts: [
+      {
+        shape: {
+          kind: "capsule",
+          from: { x, y: -2, z: 0 },
+          to: { x, y: 2, z: 0 },
+          radius: 0.2,
+        },
+      },
+    ],
+    pose: { position: { x: 0, y: 0, z: 0 } },
+    velocity: still,
+  });
+  expect(meet(R, block, post(1.1), 1)).toMatchObject({ seconds: 0, parts: [0, 0] });
+  expect(meet(R, block, post(0.5), 1)?.seconds).toBe(0);
+  expect(meet(R, block, post(1.3), 1)).toBeNull();
+});
+
 it("tells where a turned one is touched", () => {
   // A long pole that stands on its end, seen from a ball that comes at its top.
   const half = Math.SQRT1_2;

@@ -18,6 +18,7 @@ const mix = {
   setPaused: vi.fn(),
   setOnAir: vi.fn(),
   unlock: vi.fn(),
+  prepareSounds: vi.fn(),
   playSound: vi.fn(),
   playCrowd: vi.fn(),
   flush: vi.fn(),
