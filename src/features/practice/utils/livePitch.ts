@@ -1,5 +1,6 @@
 import { ballLands, isLanding } from "@blipit/broadcast/timeline/ballLands";
 import { buildPlayScript } from "@blipit/broadcast/timeline/buildScript";
+import { followFoul } from "@blipit/broadcast/timeline/foulBall";
 import type { SavedPlayerLooks } from "@blipit/broadcast/timeline/physique";
 import type { PlayScript } from "@blipit/broadcast/timeline/playScript";
 import { battedKeys, legsThrough } from "@blipit/broadcast/timeline/recordedBall";
@@ -10,6 +11,7 @@ import type { ActorRole, ActorTrack, BallSegment, Cue } from "@blipit/scene3d/ti
 import type { PitchEvent } from "@feat/gameplay/context/playEvents";
 import { currentMovement } from "@feat/gameplay/engineAdapter/physics";
 
+import { bouncesOn } from "./bouncesOn";
 import { besideCage } from "./catcherThrows";
 import { CRAWLS, type Downswing, goesOn, goesThrough, staysReady } from "./downswing";
 import { intoTheNet, type Stop } from "./intoTheNet";
@@ -65,6 +67,12 @@ const pastThePlate = (script: PlayScript): BallSegment[] => {
   ];
 };
 
+/** Nobody throws the ball back to him here, so his glove has nothing to shut around. */
+const getsNoneBack = (track: ActorTrack, { ball }: PlayScript): ActorTrack => {
+  const plate = ball.findLast(({ kind }) => kind === "flight")?.t0 ?? 0;
+  return { ...track, ballInGlove: track.ballInGlove?.filter(([from]) => from < plate) };
+};
+
 const scriptOf = (event: PitchEvent, saved: SavedPlayerLooks): PlayScript => {
   const script = buildPlayScript(event, {
     movement: currentMovement,
@@ -72,11 +80,14 @@ const scriptOf = (event: PitchEvent, saved: SavedPlayerLooks): PlayScript => {
     pacing: "brisk",
     saved,
   });
+  const isHit = touchedIt(event);
+  const ball = isHit ? script.ball : pastThePlate(script);
   return {
     ...script,
-    ball: touchedIt(event) ? script.ball : pastThePlate(script),
+    ball,
     actors: script.actors.map((track) => {
       if (track.role === "C") return besideCage(track, armOf(script));
+      if (track.role === "P" && !isHit) return getsNoneBack(track, { ...script, ball });
       return isAbsent(track.role) ? { ...track, visible: NEVER } : track;
     }),
   };
@@ -102,11 +113,41 @@ const fromAfar = <C extends Cue & { kind: "sound" }>(cue: C): C => ({
 /** The bat is heard at the tap itself. The clock may stand still then, waiting for the finger. */
 const isSwish = (cue: Cue): boolean => cue.kind === "sound" && cue.sound === "bat_miss";
 
+const isPole = (cue: Cue): boolean => cue.kind === "sound" && cue.sound.startsWith("pole");
+
 /** Nobody catches a pitch that gets by: instead of the mitt, the net behind the plate is heard. */
 const goesBy = ({ cues }: PlayScript, { plate, stop }: { plate: number; stop: Stop | null }) => [
   ...cues.filter((cue) => cue.kind !== "sound" || (cue.t < plate && !isSwish(cue))),
   ...(stop ? [netSound(stop)] : []),
 ];
+
+/** Seconds that the pitcher stays down after his follow-through. */
+const STAYS_DOWN = 0.5;
+/** Longer than anybody waits for the next pitch. */
+const WAITS = 600;
+/**
+ * Behind his screen the pitcher has nothing to field, and nobody throws him the ball back. He stands
+ * up soon, instead of waiting in a crouch like in a game.
+ */
+const standsUp = (track: ActorTrack, release: number): ActorTrack => {
+  const throws = track.segments.findLast(({ t0 }) => t0 < release);
+  if (!throws) return track;
+  const { t1: done, params } = throws;
+  const rises = done + STAYS_DOWN;
+  return {
+    ...track,
+    path: track.path.filter(({ t }) => t <= done),
+    segments: [
+      ...track.segments
+        .filter(({ t0 }) => t0 < rises)
+        .map((segment) => ({ ...segment, t1: Math.min(segment.t1, rises) })),
+      // Not for ever: he would get up slowly then, and jump when the next pitch cuts it short.
+      { t0: rises, t1: rises + WAITS, motion: "stand", offset: 0, params },
+    ],
+    reaches: track.reaches.filter(({ t }) => t < done),
+    ballInHand: track.ballInHand?.filter(([from]) => from < release),
+  };
+};
 
 /** A pitch as it looks for as long as nobody swings. The hitter loads up for every one. */
 export const showPitch = (taken: PitchEvent, saved: SavedPlayerLooks = {}): LivePitch => {
@@ -115,9 +156,10 @@ export const showPitch = (taken: PitchEvent, saved: SavedPlayerLooks = {}): Live
   const { ball, stop } = intoTheNet(script, { after: plate + 0.001, arm: armOf(script) });
   const release = plate - taken.recorded!.flight.arrives;
   const cues = goesBy(script, { plate, stop });
-  const actors = script.actors.map((track) =>
-    track.role === "batter" ? staysReady(track, plate + TOO_LATE) : track,
-  );
+  const actors = script.actors.map((track) => {
+    if (track.role === "P") return standsUp(track, release);
+    return track.role === "batter" ? staysReady(track, plate + TOO_LATE) : track;
+  });
   return { script: { ...script, ball, cues, actors }, plate, release, stop };
 };
 
@@ -159,18 +201,30 @@ const untilPickedUp = (script: PlayScript): BallSegment[] => {
   return [...ball.slice(0, next), lies];
 };
 
+/** A foul goes into the seats, or bounces and rolls on until it lies still. */
+const foulGoesOn = (...way: Parameters<typeof followFoul>): BallSegment[] => {
+  const { kind, flies = [] } = followFoul(...way);
+  const last = flies.at(-1);
+  if (last?.kind !== "flight") return flies;
+  if (kind === "chopper") return [...flies, ...bouncesOn(last)];
+  return [...flies, { t0: last.t1, t1: last.t1 + 60, kind: "dead", at: last.to }];
+};
+
 /** The ball as if there were nobody in the field: it lands, hops and rolls until it lies still. */
 const untouched = (script: PlayScript, event: PitchEvent): BallSegment[] => {
   const { path, launch } = event.recorded!;
   // One that leaves the park comes down where the script has it, in the seats.
   if (event.result === "homerun") return script.ball;
-  if (event.outcome !== "in_play" || !path) return untilPickedUp(script);
+  if (!path) return untilPickedUp(script);
   const first = script.ball.findIndex(
     ({ kind, t0 }) => kind === "flight" && t0 >= script.thrownAt! - 0.001,
   );
   const hit = script.ball[first];
   if (hit?.kind !== "flight") return script.ball;
-  const legs = legsThrough(battedKeys(path, { t0: hit.t0, from: hit.from, launch }));
+  const start = { t0: hit.t0, from: hit.from, launch };
+  if (event.outcome !== "in_play" || path.leaves?.how === "foul")
+    return [...script.ball.slice(0, first), ...foulGoesOn(path, start)];
+  const legs = legsThrough(battedKeys(path, start));
   const { t1, to } = legs.at(-1)!;
   return [
     ...script.ball.slice(0, first),
@@ -218,11 +272,17 @@ export const showSwing = (
     cue.kind === "sound" && cue.sound.startsWith("bat_")
       ? { ...cue, t: Math.max(cue.t, cracks) }
       : cue;
-  // Of what the play sounds like only the bat and the seats are left: nobody throws or catches.
+  // Of what the play sounds like only the bat, a foul pole and the seats are left: nobody throws or catches.
   const isHeard = (cue: Cue) =>
-    cue.kind === "crowd" || (cue.t <= meets + CRACK && !isSwish(cue) && !isLanding(cue));
+    cue.kind === "crowd" ||
+    isPole(cue) ||
+    (cue.t <= meets + CRACK && !isSwish(cue) && !isLanding(cue));
+  // A foul pole has a sound of its own.
+  const landings = ballLands(ball, meets).filter(
+    ({ t }) => !script.onPole || Math.abs(t - script.onPole.t) > 0.1,
+  );
   const cues = isHit
-    ? [...script.cues.filter(isHeard).map(soundsNow), ...ballLands(ball, meets).map(fromAfar)]
+    ? [...script.cues.filter(isHeard).map(soundsNow), ...landings.map(fromAfar)]
     : goesBy(script, { plate: pitch.plate, stop });
   return {
     ...pitch,
@@ -233,6 +293,7 @@ export const showSwing = (
     script: {
       ...script,
       ball,
+      spareBalls: pitch.script.spareBalls,
       cues:
         isHit && stop
           ? [...cues.filter(({ t }) => t < stop.t), netSound(stop, stop.t - meets)]

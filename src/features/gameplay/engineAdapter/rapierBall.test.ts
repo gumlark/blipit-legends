@@ -33,7 +33,7 @@ const hit = (
   origin: [0, 0.9, 0],
 });
 const rapier = (launch: Launch, onGround?: number) =>
-  battedPath(launch, 0, undefined, physics, onGround);
+  battedPath(launch, 0, undefined, physics, { onGround });
 const formulas = (launch: Launch) => battedPath(launch, 0);
 const landing = (path: BallPath) => path.points.find(([tick]) => tick === path.lands)!;
 const end = (path: BallPath) => path.points.at(-1)!;
@@ -104,6 +104,23 @@ describe("a batted ball that Rapier moves", () => {
     expect(far).toBeLessThan(fenceDistance(10));
   });
 
+  it("comes off the pitcher and is still in flight, and goes past where nobody stands", () => {
+    const liner = hit(45, 3, -2.4);
+    const pitcher = { throws: "R", heightCm: 188 } as const;
+    const [off, past] = [
+      battedPath(liner, 0, undefined, physics, { pitcher }),
+      battedPath(liner, 0, undefined, physics),
+    ];
+    expect(past.strikes).toBeUndefined();
+    const [first] = off.strikes!;
+    expect(first!.id).toMatch(/^pitcher:/);
+    expect(first!.tick).toBeGreaterThan(17);
+    expect(first!.tick).toBeLessThan(23);
+    expect(off.lands).toBeGreaterThan(first!.tick);
+    expect(Math.hypot(end(off)[1], end(off)[3])).toBeLessThan(35);
+    expect(Math.hypot(end(past)[1], end(past)[3])).toBeGreaterThan(50);
+  });
+
   it("works out the start of a path first, and the same path when the rest is needed", () => {
     const launch = hit(38, 3, -15);
     const [start, whole] = [rapier(launch, 1), rapier(launch)];
@@ -123,8 +140,14 @@ describe("a batted ball that Rapier moves", () => {
     const middle: [number, number] = [first[0], first[1]];
     const path = at(middle, [first[0] - 6, first[1] + 6.4], 25);
     expect(path.leaves).toBeNull();
-    const highest = Math.max(...path.points.map(([, , y]) => y));
-    expect(highest).toBeGreaterThan(0.05);
+    // A fast one comes back off its side.
+    const farthest = Math.max(...path.points.map(([, x]) => x));
+    expect(farthest).toBeLessThan(first[0]);
+    expect(end(path)[1]).toBeLessThan(farthest - 2);
+    // One that rolls by then climbs its side, and hops higher than the base.
+    const slower = at(middle, [first[0] - 6, first[1] + 6.4], 15);
+    expect(slower.leaves).toBeNull();
+    expect(Math.max(...slower.points.map(([, , y]) => y))).toBeGreaterThan(0.064);
     const missed = at([middle[0] + 1, middle[1] + 0.2], [first[0] - 6, first[1] + 6.4], 25);
     expect(missed.leaves?.how).toBe("foul");
   });

@@ -256,3 +256,11 @@ export const pitcherBody = (pitcher: { throws: Hand; heightCm?: number }): reado
  */
 export const catcherBody = (catcher: { heightCm?: number } = {}): readonly BodyThing[] =>
   bodyOf("catcher", CATCHER, catcher);
+
+/** Where the pitcher's glove hangs meanwhile: at the end of his other forearm. */
+export const gloveHandOf = (pitcher: { throws: Hand; heightCm?: number }): Vector => {
+  const id = `pitcher:forearm:${pitcher.throws === "L" ? "right" : "left"}`;
+  const { shape } = pitcherBody(pitcher).find((part) => part.id === id)!.parts[0]!;
+  if (shape.kind !== "capsule") throw new Error("a forearm is a capsule");
+  return shape.to;
+};

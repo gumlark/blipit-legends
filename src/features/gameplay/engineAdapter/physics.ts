@@ -80,7 +80,7 @@ export async function loadGamePhysics(): Promise<BatPhysics> {
     { default: rapier },
     { buildBodyRig },
     { baseball, bodyResponse, placeOf },
-    { flyBall, flyInto, strike, wall },
+    { flyBall, flyInto, meet, strike },
   ] = await Promise.all([
     import("@gumlark/blipit-physics"),
     import("./tagArm"),
@@ -91,17 +91,7 @@ export async function loadGamePhysics(): Promise<BatPhysics> {
   ]);
   const solver = await loadPhysics();
   const bodyFor = profiles((fit) => bodyResponse(buildBodyRig(rapier, fit)));
-  /** The engine's ballpark as things to strike. It hands over the same park for a whole game. */
-  const things = new WeakMap<object, Place>();
-  const placeFor = (park?: Ballpark): Place => {
-    const place = placeOf(park);
-    let built = things.get(place);
-    if (!built) {
-      const walls = place.walls.map(({ id, kind, ...line }) => wall({ id, kind }, line));
-      things.set(place, (built = { ...place, things: [...walls, ...place.things] }));
-    }
-    return built;
-  };
+  const placeFor = (park?: Ballpark): Place => placeOf(park);
   return (cached ??= {
     tagArm: buildTagArm(rapier),
     body: bodyFor({}),
@@ -113,6 +103,7 @@ export async function loadGamePhysics(): Promise<BatPhysics> {
     },
     strike: (ball, met, bat) => strike(rapier, ball, met, bat),
     flyInto: (ball, met, glove, after) => flyInto(rapier, ball, met, glove, after),
+    meet: (a, b, seconds) => meet(rapier, a, b, seconds),
     sweepSphereCapsule: (input) => solver.sweepSphereCapsule(input),
   });
 }

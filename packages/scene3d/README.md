@@ -59,6 +59,10 @@ asset without depending on the current directory or repository layout.
 
 `setPlayed(halves)` tells the ballpark how much of the game had been played at the moment on screen, in half innings, with each out as a third of one. A sunset game gets darker with it: the lamps warm up in the second inning, the sun is gone by the fifth, and from the bottom of the seventh it is a night game. Day and night games ignore it. The light depends on that number alone, so a replay or a reopened game has the light of its moment.
 
+What a ball hits is described a second time in the engine, in `packages/engine/src/physics/parkThings.ts`. If you move a wall, a net, a dugout, the hill or a row of seats in `ballpark/layout.ts`, `field/lawn.ts` or `ballpark/stands.ts`, change it there too: `packages/broadcast/src/regressions/parkAsHit.test.ts` compares the two.
+
+`ballpark/cordNet.ts` draws the tall net behind the plate as thin green cord in 44 mm squares ([a maker's sheet](https://www.sportsfield.com/download/971/bssnucg/28038/bssnucg-ultra-cross-knotless-dyneema-netting-1-75-square-mesh-green.pdf)). `pushNet(touch, time)` on the ballpark pushes it in where a ball hit it, and lets it swing out again; how deep is an estimate, in `ballpark/bigNet.ts`.
+
 `ballpark/practiceGear.ts` makes the batting cage, the pitcher's screen and the baskets of balls for the pitcher and the catcher (`field/ballBasket.ts` says where they stand), which only practice shows. Whoever draws practice says with `fill` where the pitcher's balls are.
 
 An `ActorSegment` may have a `rate`, the seconds of its movement in each second of the clock. Practice uses it for a swing that starts late. Whatever asks for a time inside a movement must go through `localTime`. A movement may be cut in several segments with different rates; while the feet are still changing into it, `playingAt` finds the part whose clock counts.
@@ -88,7 +92,7 @@ Selected facial hair is layered over every face, including those photographed wi
 
 `look.features` holds what somebody chose to change (names and rules: `packages/league/src/teams/features.ts`). Without it, a player is drawn exactly as before. `renderer/characters/features/` does the rest, with no extra download:
 
-- `facePaint.ts` paints a copy of the photograph: it shaves the old beard or hair by filling in the skin around it, and draws stubble, roots, brows and eyes. `faceZones.ts` says where everything is. All faces share one layout, so a new face picture must keep it. `paintedFaces.ts` shares the copies and throws them away. Only choices that need paint make one.
+- `facePaint.ts` paints a copy of the photograph: it shaves the old beard or hair and draws stubble, roots, brows and eyes. Bare skin takes its color from the skin around it and its pores, folds and shade from the photograph of a bald man (`BALD_FACE`), because one soft color looks like a patch. That photograph is always loaded. `brows.json` says where each man's eyebrows are; `scripts/characters/brows.py` finds them. `faceZones.ts` says where everything is. All faces share one layout, so a new face picture must keep it. `paintedFaces.ts` shares the copies and throws them away. Only choices that need paint make one.
 - `reshape.ts` moves the skin for the sizes of eyes, nose, mouth and jaw, from landmarks on each head.
 - `skull.ts` presses hair that is modelled on a head down to the skull, and gives the back of the neck a clean strip of skin. `skull.json` is that skull, measured once.
 - `lentHead.ts` is for faces whose head is nothing but hair, with a hole behind it: they borrow a cropped head from another face, with their own face fitted on it. A new face with long hair may need it too; `features.test.ts` looks for holes in every head.
@@ -135,6 +139,8 @@ On Low, every visible seating section uses the distant seat model. Zooming acros
 
 `PitchGrip` (`timeline/types.ts`) names the seven ways to hold a pitch. A `held` stretch of the ball's way carries one; without it the hand uses a fastball's. `renderer/characters/rig.json` has the fingers for each, made by `GRIPS` in `scripts/characters/grip.py`, and `SEAMS` in `timeline/ballTurn.ts` says how the seams lie under them. Both were matched by eye to photos in [Pitching grips](https://commons.wikimedia.org/wiki/Category:Pitching_grips) on Wikimedia Commons, which are only a reference and don't ship.
 
+A glove shuts around the ball by itself. An actor's `ballInGlove` says from when to when a ball is in it, and `closeHands` (`timeline/sampling.ts`) brings the gloved hand's grip, `gripL` or for a left-handed thrower `gripR`, to 1 within 0.045 seconds of the touch. For a gloved hand 0 is a glove wide open and 1 is shut around a baseball, never more; a waiting one is at 0.35 to 0.55, as its movement has it. While the pitcher's hand is inside at the ball, the glove stays open for it. A ball that jumps out after 0.02 seconds leaves it half shut.
+
 ## Sliding and getting up
 
 `field_slide` uses the bent-leg slide with a separate glove reach. The path can have two keys at the same time when a motion ends. The first anchors the outgoing pose at takeoff and the second places the next pose at the end of the skid. Turning the first key can swing the player metres away from the ball. Check the hips in world coordinates on both sides of the transition.
@@ -142,6 +148,10 @@ On Low, every visible seating section uses the distant seat model. Zooming acros
 `ActorTrack.firstBaseTouch` marks the covering pitcher’s plant in seconds. The running stride aims at the bag during that journey only.
 
 `MotionParams.form` shapes `pitch_windup` and `pitch_stretch` for one pitcher (`PitchingForm` in `src/motion/types.ts`). A sidearmer stands up straight as he throws and somebody over the top leans away from his arm, so `slot` mostly moves the trunk. The markers stay where they are, whatever the form.
+
+`ActorTrack.forced` is a pitch that muscles and fingers threw, worked out offline ([throws](src/motion/throws/README.md)). `motion/forcedThrow.ts` puts body, arm, hand and ball where the forces had them, joins the windup and the finish to that, and mirrors it for a left-hander. No reach may lead the throwing hand meanwhile.
+
+A `ReachConstraint` with `carries` and `leans` is a throw that doesn't stop at its target. `motion/carry.ts` swings the arm round the shoulder through its keys, at their speeds. The lean of the body is worked out once, for the release: hips that followed a hand as fast as a pitch would jerk. `turned` turns the hand round the ball. Without these fields a reach works as it always did. `timeline/ballTurn.ts` builds the spin of a pitch up over the last 8 milliseconds in the fingers.
 
 `ActorTrack.kneeThrows` carries release times in seconds. The sampler lowers the hips, plants the opposite foot and moves the hands with the torso. This keeps the release in the throwing hand when a replay seeks to the middle of the throw.
 

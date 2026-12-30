@@ -34,7 +34,7 @@ Players get improvements in small steps, often, not in one large release. This h
 - A batch exists to save checks, not to collect features. Merge it when its first pieces are ready, and leave out what isn't.
 - Work that changes how saves are stored gets a release to itself where possible, because an older version can't be put back after it.
 
-Agents offer a release and, when the owner wants it, prepare it. Only the owner decides that it goes live. Nobody is asked again after a release pull request is merged: it goes live once the checks have passed, or at once when they passed in the pull request on exactly the same files. Merge nothing else between the cut and that merge. So starting Cut release, merging a release pull request, running the Release workflow or moving `production` needs the owner's yes for that very release.
+Agents offer a release and, when the owner wants it, prepare it. Only the owner decides that it goes live. Nobody is asked again after a release pull request is merged: it goes live once the checks have passed, which takes minutes when only the version and the notes changed since a tested commit. Merge nothing else from the start of Cut release until that merge. So starting Cut release, merging a release pull request, running the Release workflow or moving `production` needs the owner's yes for that very release.
 
 A release is cut from `master` by the "Cut release" workflow on GitHub. Never raise the version in a feature pull request. The few cases for `yarn release` by hand are under "Versioning" in [`CONTRIBUTING.md`](CONTRIBUTING.md#versioning).
 

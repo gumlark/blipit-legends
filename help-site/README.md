@@ -16,6 +16,7 @@ yarn typecheck:help
 
 - **Pages** are in `src/content/docs/`, one file for each topic. The side menu is in `astro.config.mjs`.
 - **A new topic** goes into the side menu and onto the start page (`index.mdx`), and raises `TOPIC_COUNT` in `e2e/tests/help-page.spec.ts`.
+- **Navigation:** The game header’s logo goes home. Keep the separate **← Home** link for readers of the standalone guide and hide it in the in-game help window.
 - **Write for players.** Say what they see and press, not how the code works. A change to a feature that a page explains changes the page too.
 - **Title and description** at the top of a page are what search results show ([docs/seo.md](../docs/seo.md)). Every page needs its own description, up to about 155 characters.
 - **Import numbers that the game decides**, where practical, so the help can't fall behind. `saves.mdx` takes the number of saves from the app's code.
@@ -24,7 +25,7 @@ yarn typecheck:help
 
 ## What it must not do
 
-- **Never leave the game from inside it.** The `?` button in a game frames these pages (`InstructionsModal`), because leaving `/game` would unmount the game. `src/scripts/inGame.ts` keeps help links inside the frame, opens a few pages of the app in a new tab, turns every other link into the app into plain text, and passes Escape on.
+- **Never leave the game from inside it.** The `?` button in a game frames these pages (`InstructionsModal`), because leaving `/game` would unmount the game. A form does the same with `HelpLink`, whose window is in the address, so that going back closes only the window. A link in a new tab closed the installed app instead, so over a form no link leads into the app. `src/scripts/inGame.ts` keeps help links inside the frame, opens a few pages of the app in a new tab, turns every other link into the app into plain text, and passes Escape on.
 - **Don't bring colors of its own.** They come from the app's `src/shared/theme.ts`, through `src/components/Head.astro`.
 
 ## How it fits with the app

@@ -41,6 +41,7 @@ export const besideCage = (track: ActorTrack, arm: "L" | "R"): ActorTrack => ({
   segments: [{ t0: 0, t1: 1e6, motion: "stand", offset: 0, params: PARAMS }],
   reaches: [],
   ballInHand: [],
+  ballInGlove: [],
   visible: [-1e6, 1e6],
 });
 

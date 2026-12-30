@@ -24,7 +24,7 @@ For hitters, `handedness` is the batting hand; optional `throwingHand` is separa
 
 The same seed gives the same teams, as long as the word lists and the order of the random numbers stay the same. A larger season needs more names, so the lists have versions: pass `version: autogenVersionFor(count)`, or `generateLeagueTeams` uses the oldest one, for eight teams of 20. Raise the version when a seed starts giving other teams. Teams that are already saved don't change, because their players are stored.
 
-Player names come from random numbers of their own (`playerNames.ts`), so a longer list of names changes no city, position, or rating.
+Player names come from random numbers of their own (`playerNames.ts`), so a longer list of names changes no city, position, or rating. There are 301 last names in two lists. `RECORDED_LAST_NAMES` holds the 99 that the announcers could say when the others came in, and every version before 7 deals only those, with `EARLIER_FIRST_NAMES`. `NEWER_LAST_NAMES` holds the rest. Of every two players on a new team, one gets a name from each list. A name stays in its list when it gets its recordings. A change to the lists or to `FAMOUS_NAMES` can change what a seed gives, so it needs a new version, and `playerNames.test.ts` fails without one.
 
 ## Fingerprints
 

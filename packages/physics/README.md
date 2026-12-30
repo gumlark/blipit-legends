@@ -3,7 +3,7 @@
 Lets a ball fly, bounce and roll in a [Rapier](https://rapier.rs) world. It knows nothing about baseball: whoever uses it says what the ball, the ground and the walls are made of.
 
 - `flyBall(R, ball, thrown, place, see, movers)` lets one ball go and calls `see` after every step with where the ball is, how fast it moves and spins, and what it touched. It ends when the ball lies still, or when `see` returns `true`.
-- `meet(R, a, b, seconds)` asks whether two things on their way will touch, and when. Nothing bounces.
+- `meet(R, a, b, seconds)` asks whether two things on their way will touch, when and where. Nothing bounces.
 - `strike(R, ball, struck, body)` tells how a ball leaves something loose that it has just met, such as a bat. Both have to be placed at the touch, as found by a sweep. Fast things that are only stepped into each other miss, or fly off the wrong way.
 - `flyInto(R, ball, struck, pouch, after)` tells where a ball is a moment after it has touched something soft and open, such as a glove. Whoever asked says what counts as inside.
 - `wall(name, line)` makes a wall from a line on the ground.

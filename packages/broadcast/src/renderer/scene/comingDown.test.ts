@@ -1,5 +1,5 @@
 import { handsNear } from "@blipit/scene3d/renderer/ballpark/stands";
-import { comingDown, outOfSight } from "@blipit/scene3d/renderer/scene/comingDown";
+import { comingDown, outOfSight, spareBallSeen } from "@blipit/scene3d/renderer/scene/comingDown";
 import { flight as fly } from "@blipit/scene3d/timeline/ballistics";
 import type { BallSegment } from "@blipit/scene3d/timeline/types";
 import { describe, expect, it } from "vitest";
@@ -76,6 +76,16 @@ describe("a ball coming down out of play", () => {
     expect(outOfSight({ ball: [flight, dead] }, 3.9)).toBe(false);
     expect(outOfSight({ ball: [flight, dead] }, 30)).toBe(true);
     expect(outOfSight({ ball: [flight, { ...dead, at: [18, 0.04, -5] }] }, 30)).toBe(false);
+  });
+
+  it("stays gone when practice goes on to the next ball, and one on the grass stays", () => {
+    const seat = { ...dead, t1: 99 };
+    const grass = { ...seat, at: [18, 0.04, -5] as const };
+    const script = { spareBalls: [[flight, seat], [flight, grass], []] } as unknown as PlayScript;
+    expect(spareBallSeen(script, 0, 3.9)).not.toBeNull();
+    expect(spareBallSeen(script, 0, 30)).toBeNull();
+    expect(spareBallSeen(script, 1, 30)).toEqual(grass.at);
+    expect(spareBallSeen(script, 2, 30)).toBeNull();
   });
 
   it("gives fans no hint of a home run before everyone may know, in whole games", () => {

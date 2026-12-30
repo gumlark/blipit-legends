@@ -34,6 +34,7 @@ import {
   freeFlight,
   fromRest,
   gloveMargin,
+  gloveMeets,
   groundFielder,
   HOME,
   insidePark,
@@ -51,13 +52,18 @@ import {
   moveSlide,
   moveToward,
   nextPace,
+  type OnTheMound,
   planted,
   REACH,
+  receiveFly,
   receiveThrow,
   roundBag,
   runnerPace,
+  SHAKEN,
   skidFielder,
   slideAlong,
+  strikesHim,
+  struckHim,
   thrownPath,
   TICKS,
   TURN,
@@ -111,6 +117,8 @@ export interface Hands {
   /** Fixed for the whole play. Supplied by the physical engine. */
   weather?: Weather;
   heights?: Record<PlayerId, number>;
+  /** Whose body is in the way of a ball hit back at him. */
+  pitcher?: OnTheMound;
   drop: Record<PlayerId, number>;
   wild: Record<PlayerId, number>;
   /** How often a hard chance gets away: 1 for an average fielder, never when absent. */
@@ -463,6 +471,11 @@ const mistake = (
   facts.push({ type: "misplayed", by, how, effort, tick: play.tick });
 };
 
+/** Once in a row: a pitcher may pick up what came off his own leg. */
+const handles = ({ handled }: LivePlay, id: PlayerId) => {
+  if (handled[handled.length - 1] !== id) handled.push(id);
+};
+
 const gather = (
   hands: Hands,
   play: LivePlay,
@@ -487,7 +500,7 @@ const gather = (
     f.busyUntil = play.tick + Math.round(turnTime(f.spot, f.ran, settled) * some * TICKS);
   }
   play.ball = { mode: "held", by: f.id, since: play.tick };
-  play.handled.push(f.id);
+  handles(play, f.id);
   play.firstUp ??= f.id;
   facts.push({
     type: "fielded",
@@ -578,6 +591,29 @@ const callFoul = (play: LivePlay, facts: PlayFact[]) => {
   facts.push({ type: "ballOver", how: "foul", tick: play.tick });
 };
 
+/** Ticks until somebody whose hand a ball has just left can reach for it again. */
+const PAST = Math.ceil(TICKS * 0.32);
+
+/** Seconds to see where a ball goes that jumps out, how fast a hand gets there, and how far at most. */
+const GRABS = { sees: 0.2, speed: 4, across: 2.2 };
+
+/**
+ * A hand that has just lost the ball has to get from there to wherever the ball is now. Beyond the
+ * reach of an arm his legs bring him, so the hand itself never has further to go than across.
+ */
+const grabsAgain = ({ errors }: LivePlay, f: FielderNow, path: BallPath, tick: number): boolean => {
+  // The drop is noted at the end of the tick in which the ball jumped out.
+  const drops = errors.some(
+    ({ id, how, tick: when }) =>
+      id === f.id && how === "drop" && when === Math.ceil(path.startTick),
+  );
+  if (!drops) return true;
+  const [from, to] = [ballAt(path, path.startTick), ballAt(path, tick)];
+  const away = hypot(hypot(to.x - from.x, to.z - from.z), to.height - from.height);
+  const since = (tick - path.startTick) / TICKS - GRABS.sees;
+  return Math.min(away, GRABS.across) <= GRABS.speed * Math.max(0, since);
+};
+
 /** Tagging up is legal from first touch, even if a different glove completes the catch. */
 const retouches = (play: LivePlay, { tagged }: FlyTouch) => {
   for (const r of play.runners) {
@@ -587,7 +623,7 @@ const retouches = (play: LivePlay, { tagged }: FlyTouch) => {
 };
 
 /** A tip can still be caught. A ball jarred loose on landing is already down. */
-const loseDive = (
+const loseCatch = (
   play: LivePlay,
   f: FielderNow,
   inAir: boolean,
@@ -599,17 +635,19 @@ const loseDive = (
 ) => {
   const { tick } = play;
   const by = f.id;
-  f.busyUntil = f.skid!.stand;
-  play.errors.push({ id: by, tick, how: "drop", inAir, effort: "dive" });
+  const effort = f.skid ? "dive" : effortOf(play, f, inAir);
+  endLunge(play, f);
+  f.busyUntil = f.skid?.stand ?? tick + PAST;
+  play.errors.push({ id: by, tick, how: "drop", inAir, effort });
   play.firstUp ??= by;
   facts.push({
     type: "misplayed",
     by,
     how: "drop",
-    effort: "dive",
+    effort,
     tick,
     touchTick,
-    skid: f.skid,
+    ...(f.skid && { skid: f.skid }),
     ...(play.track && { deflection }),
   });
   if (tip) {
@@ -624,6 +662,23 @@ const loseDive = (
 const tipDown = (play: LivePlay, path: BallPath, tip: FlyTouch, facts: PlayFact[]) => {
   release(play, path);
   if (tip.foul) callFoul(play, facts);
+};
+
+/** A ball back at the pitcher: his glove has the first chance, and what gets by can strike him. */
+const hitBack = (play: LivePlay, { pitcher }: Hands, path: BallPath) => {
+  const { tick } = play;
+  const by = play.fielders.find(({ spot }) => spot === "P");
+  if (!pitcher || !by) return null;
+  // A ball that has struck him already goes on past his glove.
+  const isPast = !!by.skid || struckHim(path, tick - 1);
+  const part = isPast ? null : gloveMeets(path, tick, pitcher, TICKS);
+  if (part !== null) return { by, part };
+  if (strikesHim(path, tick)) {
+    by.busyUntil = Math.max(by.busyUntil, tick + Math.round(SHAKEN * TICKS));
+    // Whoever turns it into an out had it from him.
+    handles(play, by.id);
+  }
+  return null;
 };
 
 const moveBall = (
@@ -645,7 +700,7 @@ const moveBall = (
       if (tick < landing) return;
       const lost = landingDrop(f, ball.path, hands.weather);
       delete f.pocket;
-      if (lost) return loseDive(play, f, true, foul, touchTick, lost, facts);
+      if (lost) return loseCatch(play, f, true, foul, touchTick, lost, facts);
       if (clock) clock.possession = 1;
       return gather(hands, play, f, true, dice, facts, touchTick, tagged);
     }
@@ -669,8 +724,9 @@ const moveBall = (
   // six ticks that protect the original release from instant pickups.
   if (gone < 6 && !tip) return;
   if (tip) retouches(play, tip);
-  let near: FielderNow | null = null;
-  let least = Infinity;
+  const comebacker = batted && physical && !tip ? hitBack(play, hands, ball.path) : null;
+  let near: FielderNow | null = comebacker?.by ?? null;
+  let least = near ? 0 : Infinity;
   let glove = 0,
     top = 0;
   // Nobody cuts off a throw on its way to a bag.
@@ -678,7 +734,7 @@ const moveBall = (
     ball.mode !== "thrown" ||
     distance([at.x, at.z], targetOf(play, ball.to)) < 4 ||
     gone > (ball.path.arrives ?? ball.path.lands);
-  if (there)
+  if (there && !near)
     for (const f of play.fielders) {
       const far = distance([f.x, f.z], [at.x, at.z]);
       const limits = f.lunge
@@ -695,6 +751,7 @@ const moveBall = (
           ? gloveMargin(ball.path, tick, f, hands.weather.sun, hands.heights?.[f.id])
           : 0;
       if (far >= reach - margin || at.height > limits.top - margin) continue;
+      if (!grabsAgain(play, f, ball.path, tick)) continue;
       if (getsEasier(play, f, ball.path, far, hands.weather?.park, physical)) continue;
       least = far;
       near = f;
@@ -703,16 +760,18 @@ const moveBall = (
     }
   if (near) {
     if (clock) {
-      clock.possession = reception(
-        ball.path,
-        tick,
-        near,
-        clock.previous.get(near)!,
-        glove,
-        top,
-        ball.mode === "thrown" ? targetOf(play, ball.to) : null,
-        !!tip,
-      );
+      clock.possession =
+        comebacker?.part ??
+        reception(
+          ball.path,
+          tick,
+          near,
+          clock.previous.get(near)!,
+          glove,
+          top,
+          ball.mode === "thrown" ? targetOf(play, ball.to) : null,
+          !!tip,
+        );
     }
     const inAir =
       batted &&
@@ -764,11 +823,12 @@ const moveBall = (
     }
     // A miss is no touch. A pickup or bobble before the bag fixes a
     // grounder's status at contact, even if it first bounced fair.
-    // Once it struck a base it is fair for good, wherever it goes from there.
+    // Once it struck a base or the pitcher it is fair for good, wherever it goes from there.
     if (
       foulTouch &&
       !inAir &&
       !ball.path.strikes?.some((one) => one.tick <= gone && one.kind === "base") &&
+      !struckHim(ball.path, tick) &&
       alongLine(touch.x, touch.z) < LEG &&
       !ball.path.points.some(
         ([t, x, , z]) => t >= ball.path.lands && t <= gone && alongLine(x, z) >= LEG,
@@ -781,7 +841,7 @@ const moveBall = (
       if (dive.kind === "deflected") {
         const path = freeFlight([touch.x, touch.z], touch.height, dive.exit, tick, hands.weather);
         const first = inAir ? (tip ?? { touchTick, foul: foulTouch, tagged: [] }) : undefined;
-        return loseDive(play, near, inAir, foulTouch, touchTick, path, facts, first);
+        return loseCatch(play, near, inAir, foulTouch, touchTick, path, facts, first);
       }
       if (!inAir) return gather(hands, play, near, false, dice, facts, touchTick);
       play.ball = {
@@ -847,8 +907,34 @@ const moveBall = (
               : {}),
         });
         endLunge(play, near);
-        near.busyUntil = tick + Math.ceil(TICKS * 0.32);
+        near.busyUntil = tick + PAST;
         release(play, result.kind === "missed" ? ball.path : result.path);
+        return;
+      }
+    }
+    // A fly or a line drive has to stay in the leather.
+    const inGlove = batted && inAir && hands.physics?.flyInto;
+    if (inGlove) {
+      const result = receiveFly(
+        hands.physics!,
+        ball.path,
+        touchTick,
+        near,
+        { running: effort === "running", careless: hands.hard[near.id] ?? 1 },
+        dice,
+        hands.weather,
+      );
+      if (result.kind === "deflected") {
+        const first = tip ?? { touchTick, foul: foulTouch, tagged: [] };
+        return loseCatch(play, near, inAir, foulTouch, touchTick, result.path, facts, first);
+      }
+      if (result.kind === "missed") {
+        // It flies on past the glove, still to be caught by somebody else.
+        play.errors.push({ id: near.id, tick, how: "drop", inAir, effort });
+        play.firstUp ??= near.id;
+        facts.push({ type: "misplayed", by: near.id, how: "drop", effort, tick, untouched: true });
+        endLunge(play, near);
+        near.busyUntil = tick + PAST;
         return;
       }
     }
@@ -856,7 +942,7 @@ const moveBall = (
       inAir && effort === "running"
         ? 0.07 * (hands.hard[near.id] ?? 0)
         : (hands.drop[near.id] ?? 0) * (inAir ? 0.25 : 1);
-    if (!batted || dice.chance("glove", near.spot, play.errors.length) >= slips)
+    if (!batted || inGlove || dice.chance("glove", near.spot, play.errors.length) >= slips)
       return gather(
         hands,
         play,

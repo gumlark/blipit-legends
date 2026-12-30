@@ -4,6 +4,7 @@ import type { RxCollection } from "rxdb";
 import { createAjv } from "rxdb/plugins/validate-ajv";
 
 import { type BallgameDb, COLLECTION_CONFIGS, openTransferDatabase } from "@storage/db";
+import { isEraseUnfinished } from "@storage/eraseMark";
 import {
   databaseName,
   directory,
@@ -340,7 +341,7 @@ export function removeOriginal(receipt: Receipt, verifyPeer: () => Promise<void>
 export async function canForwardShortcut(destination: string) {
   return exclusive(async () => {
     const before = directory();
-    if (before.previous.length) return false;
+    if (isEraseUnfinished() || before.previous.length) return false;
     const data = await snapshot();
     if (Object.keys(data.prefs.tab).length) return false;
     if (

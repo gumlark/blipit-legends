@@ -6,6 +6,7 @@ import {
   DEFENSIVE_POSITIONS,
   distance,
   FIRST,
+  GRAVITY,
   HOME,
   yawToward,
 } from "@blipit/scene3d/field/geometry";
@@ -39,6 +40,7 @@ import {
 } from "./followTrack";
 import { GREATNESS, greatPlayOf, isChased } from "./greatPlay";
 import { REACT } from "./handling";
+import { hearStrikes } from "./hearStrikes";
 import type { LiveBall, Shown } from "./inPlay";
 import {
   CALLS_APART,
@@ -53,6 +55,7 @@ import {
   slideFor,
 } from "./inPlay";
 import { keepApart } from "./keepApart";
+import { backOnField, onFoulPole } from "./offThePole";
 import { cueOuts } from "./outCalls";
 import { outOfTheWay } from "./outOfTheWay";
 import type { Delivery } from "./pitchSequence";
@@ -117,6 +120,8 @@ const FREE = { catch: 0.55, throw: 0.6, deflection: 0.18 };
 const GATHERS = 0.38;
 /** Metres a second at which they get there when they need the time to come round first. */
 const HURRIES = 5;
+/** And when they are late for the out, a sprint. */
+const SPRINTS = 7;
 /** Seconds in which the hips come round with the first strides; slower, and the legs cross more. */
 const COMES_ROUND = 0.3;
 /** Seconds until both feet are down after a run to the bag; stepping off sooner crosses the legs. */
@@ -138,6 +143,8 @@ const SLOWS_DOWN = 0.7;
 /** A later putout needs a separate carry after the catch (see retire). */
 const ONE_STRIDE = 0.3;
 
+/** Seconds after a ball strikes a foul pole until the crowd reacts. */
+const CLANGS = 0.5;
 const HANDLED = new Set<RecordedStep["type"]>(["fielded", "misplayed", "ballOver"]);
 
 const nearestBag = (at: GroundPoint): Bag | null =>
@@ -192,6 +199,18 @@ const takesWith = (
   if (height > LOW) return height < CHEST ? "field_catch_chest" : "field_catch_high";
   return gloveSide ? "field_ground" : "field_backhand";
 };
+
+/** Seconds before a pickup over which it shows where the ball comes from. */
+const READS = 0.2;
+/** Metres a second below which a ball as good as lies there. */
+const LIES = 1.5;
+/** Radians away from home from which a fielder has to turn to the ball. */
+const FROM_BEHIND = 1;
+/** Metres beyond the pickup that he looks. */
+const LOOKS_TO = 6;
+
+/** Seconds that the glove takes to close before the feet turn him round. */
+const CLOSES = 0.1;
 
 /** Everyone in the field, and the ball, as the engine moved them. */
 export class Defense {
@@ -286,6 +305,8 @@ export class Defense {
   }
 
   private lastSeen: Vec3 = [0, 1, 0];
+  /** Who took a ball with the back to the infield, and when. */
+  private faces: { role: DefensivePosition; since: number } | null = null;
 
   /**
    * On a bullet the engine's fielder gets to a spot that our body has no time to reach. The ball
@@ -324,9 +345,10 @@ export class Defense {
     const way = this.wayFor(role);
     const stands = spotOn(way, t);
     const inAir = step.type === "fielded" ? step.inAir : !this.touched && this.inAirAt(t);
+    const back = recovering || inAir ? null : this.comesBack(role, t, at);
     // Turn to the loose ball. Facing home while trying to gather it can
     // put the player on the far side, a full stride short of the glove.
-    const yaw = yawToward(stands, recovering ? [at[0], at[2]] : HOME);
+    const yaw = yawToward(stands, recovering ? [at[0], at[2]] : (back ?? HOME));
     const [dx, dz] = [at[0] - stands[0], at[2] - stands[1]];
     // Their left as they face the plate, where a right-hander wears the glove.
     const left = dx * Math.cos(yaw) - dz * Math.sin(yaw);
@@ -352,13 +374,15 @@ export class Defense {
       yaw:
         step.skid?.kind === "slide"
           ? yawToward(actor.setsOffFrom(this.free.get(role)!).at, [at[0], at[2]])
-          : recovering
+          : recovering || back
             ? yaw
             : undefined,
+      watch: back ?? undefined,
       // Place a backhand beyond the diving shoulder so the elbow can fold
       // without pulling the pocket short of the recorded ball.
       target: step.skid?.kind === "dive" && !gloveSide ? [-1.72, 0.29, 0.23] : undefined,
     });
+    this.faces = back && step.type === "fielded" ? { role, since: t } : null;
     if (recovering && motion === "field_ground") {
       // On an immediate second chance, finish turning while still low.
       // Spreading this turn over the whole clip turns the glove away at pickup.
@@ -403,7 +427,7 @@ export class Defense {
           const first = step.deflection.points[0]!;
           this.lastSeen = [first[1], Math.max(BALL_RADIUS, first[2]), first[3]];
           actor.reach("glove", control, this.lastSeen, Math.min(0.14, control - t));
-        }
+        } else draft.drop(t, role);
         if (motion === "field_slide") {
           const seen = step.deflection.points
             .filter(([tick]) => tick <= TICKS)
@@ -411,13 +435,34 @@ export class Defense {
           if (seen.length) (actor.track.spills ??= []).push(seen);
         }
         this.loosePath = step.deflection;
-      }
+      } else if (!step.untouched) draft.drop(t, role);
       draft.sound(t, "glove_catch", at, 0.35);
       return;
     }
     draft.hold(t, role, "glove");
     draft.sound(t, "glove_catch", at, 0.75);
     this.holder = { role, since: control };
+  }
+
+  /**
+   * Where a ball on the ground comes from when that isn't home: off the wall or a base. For one that
+   * lies there, a point beyond it, seen by whoever ran after it. Nobody turns his back on a ball to
+   * pick it up. Null for a ball from the infield side.
+   */
+  private comesBack(role: DefensivePosition, t: number, at: Vec3): GroundPoint | null {
+    const [{ at: before }] = partOf(this.whole(), t - READS, t);
+    const spot: GroundPoint = [at[0], at[2]];
+    const seen: GroundPoint = [before[0], before[2]];
+    const here = this.live.draft.get(role).setsOffFrom(this.free.get(role)!).at;
+    const lies = distance(seen, spot) < READS * LIES;
+    const from = lies ? here : spot;
+    const to = lies ? spot : seen;
+    const metres = distance(from, to);
+    if (metres < 0.05) return null;
+    const far = (n: 0 | 1): number => spot[n] + ((to[n] - from[n]) / metres) * LOOKS_TO;
+    const source: GroundPoint = [far(0), far(1)];
+    const aside = Math.abs(turnBy(0, yawToward(spot, source) - yawToward(spot, HOME), 1));
+    return aside > FROM_BEHIND ? source : null;
   }
 
   private inAirAt(t: number): boolean {
@@ -533,6 +578,7 @@ export class Defense {
       (one): one is StepOf<"fielded" | "misplayed"> =>
         one.type === "fielded" || one.type === "misplayed",
     );
+    this.turnsBack(from, step.to, release);
     this.holder = null;
     this.loose = release;
     const to = next && this.roles.get(next.by);
@@ -570,6 +616,23 @@ export class Defense {
       return;
     }
     this.receive({ from, to, release, step, next, rest });
+  }
+
+  /** With the ball in the glove he turns away from the wall, so that he is round when he throws. */
+  private turnsBack(from: DefensivePosition, to: StepOf<"threw">["to"], release: number): void {
+    const faced = this.faces;
+    this.faces = null;
+    if (faced?.role !== from) return;
+    const mate = typeof to === "number" ? null : this.roles.get(to);
+    const target =
+      typeof to === "number"
+        ? bagSpot((to - 1) as Bag)
+        : mate
+          ? spotOn(this.wayFor(mate), release)
+          : HOME;
+    const starts = faced.since + CLOSES;
+    const set = release - THROW_SET;
+    if (set > starts) this.live.draft.get(from).face(starts, target, set - starts);
   }
 
   /** Out of the crouch, a catcher who has the pitch comes up throwing. */
@@ -946,7 +1009,7 @@ export class Defense {
     if (metres > 0.4) {
       actor.keepsBall(from);
       const t0 = this.stepsRound(actor, from, { to: spot, by: t - metres / HURRIES });
-      const quickest = t0 + metres / HURRIES;
+      const quickest = t0 + metres / SPRINTS;
       actor.go({ t0, t1: Math.max(t, quickest), via: [spot], turnIn: COMES_ROUND });
     }
     // On screen a hard run to the bag can end just after the engine's out.
@@ -1040,19 +1103,31 @@ export class Defense {
       for (let t = Math.max(leg.t0, gone); t < leg.t1; t += 0.02) {
         const at = flightPosition(leg, t);
         const seat = handsNear(at[0], at[2]);
-        if (!seat || at[1] > seat[1]) continue;
+        // Nobody leans over the wall for one that a foul pole sent back.
+        if (!seat || at[1] > seat[1] || distanceToWall(at[0], at[2]) > 0) continue;
         draft.fly(...flies.slice(0, i), { ...leg, t1: t, to: seat });
         draft.dead(t, seat);
         return gone;
       }
     }
-    // Down behind the wall, where nobody sits: it lies in a bullpen, or is gone behind the stands.
     const last = flies[flies.length - 1];
+    const back = backOnField(last);
+    if (back) {
+      draft.fly(...flies, ...back);
+      const end = back[back.length - 1];
+      draft.dead(end.t1, end.kind === "roll" ? end.to : last.to);
+      return gone;
+    }
+    // Down behind the wall, where nobody sits: it lies in a bullpen, or is gone behind the stands.
     if (-distanceToWall(last.to[0], last.to[2]) < BULLPEN.depth + 2) {
       const [x, y, z] = last.to;
-      const at: Vec3 = [x, Math.max(y, groundHeight(x, z) + BALL_RADIUS), z];
-      draft.fly(...flies.slice(0, -1), { ...last, to: at });
-      draft.dead(last.t1, at);
+      const ground = groundHeight(x, z) + BALL_RADIUS;
+      const at: Vec3 = [x, ground, z];
+      const falls = Math.sqrt((2 * Math.max(0, y - ground)) / GRAVITY);
+      if (falls < 0.1) draft.fly(...flies.slice(0, -1), { ...last, to: at });
+      else draft.fly(...flies, flight(last.t1, last.t1 + falls, last.to, at));
+      const lies = falls < 0.1 ? last.t1 : last.t1 + falls;
+      draft.dead(lies, at);
       return Math.max(gone, contactAt);
     }
     const below: Vec3 = [last.to[0], -1.5, last.to[2]];
@@ -1153,6 +1228,7 @@ export const playAsRecorded = (
   const weak = event.contact === "weak_grounder" || event.contact === "pop_up";
   const sound = event.contact === "bunt" ? "bat_bunt" : weak ? "bat_weak" : "bat_solid";
   draft.sound(contactAt, sound, delivery.crossing, 1);
+  hearStrikes(draft, play.path, contactAt);
 
   const spots = new Map(
     DEFENSIVE_POSITIONS.map((role) => [role, draft.get(role).where(contactAt).at] as const),
@@ -1177,7 +1253,8 @@ export const playAsRecorded = (
       .sort((a, b) => a.far - b.far)[0].role;
     draft.hit = { toward: directionOf(angle), fielder, chased: chasedBy(fielder), great: null };
     if (event.result === "homerun") {
-      draft.revealAt = gone;
+      // The pole is heard before the crowd is, as far out as it stands.
+      draft.revealAt = onFoulPole(draft.ball) ? gone + CLANGS : gone;
       draft.highlight = [start, gone + 1.5];
       const over: Vec3 = [wall[0][1], wall[0][2], wall[0][3]];
       const segments = [flight(contactAt, gone, delivery.crossing, over)];

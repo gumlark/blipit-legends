@@ -19,9 +19,13 @@ A play begins with contact, with a runner who left on the pitch, or with a pitch
 
 ### When the launch has spin
 
-In the app, Rapier moves the ball. `movedPath` hands `physics.flyBall` the speed and spin off the bat and gets the ball's place back after every step. The rules stay here: where the ball came down, whether it is fair, and how it left play. `ballpark.ts` describes the baseball, the ground and the walls for [`@blipit/physics`](../../physics/README.md): the same air as below, the same measured bounce and grip, and the wall in straight pieces that stray 3 cm from its curve at most. Anything else to strike goes into `things` there, in the shapes of `solid.ts`.
+In the app, Rapier moves the ball. `movedPath` hands `physics.flyBall` the speed and spin off the bat and gets the ball's place back after every step. The rules stay here: where the ball came down, whether it is fair, and how it left play. `ballpark.ts` describes the baseball and the ground for [`@blipit/physics`](../../physics/README.md): the same air as below, and the same measured bounce and grip. Everything there is to strike is in `things`, in the shapes of `solid.ts` ([what a ball can hit](#what-a-ball-can-hit)).
+
+Out of play, `movedPath` lets the ball fly on until it strikes seats, a roof, the big screen, the dark wall or a dugout, or until 2 seconds after its first touch out there. A fair ball that comes to rest on top of a wall is dead, for two bases.
 
 The pitcher's mound is a hill of its own, ten inches high, as [mound.ts](../src/physics/mound.ts) describes it and the app draws it. A ground ball back to the middle hops off its front, and a slow one can stay lying on it. Heights in a path are counted from the flat field, so a ball that lies on the mound is as high as the mound is there.
+
+A ball hit back at the pitcher finds him where his follow-through left him ([comebacker.ts](../src/physics/comebacker.ts)). After 0.2 s, as measured on balls hit back at softball pitchers, his glove starts to move, faster and faster. If it gets to the ball before the ball passes him, the ball goes into the glove like any other. If not, it can strike his body and come off it. A ball off him is still in flight, so whoever catches it before it lands has an out. A player who gets the runner after it came off him shares the out with him, as the scoring rules say. He needs half a second before he can go after it himself. In 110 test games his glove had such a ball 0.35 times a game, and it struck him 0.19 times, mostly on a foot or a shin. In batting practice nobody stands there.
 
 First, second and third stand there as solid blocks, as high and as wide as the drawn ones. A ball that strikes one is fair, wherever it goes from there, and has bounced. Fielders see it coming off the base only once it has. The bounce and grip of a base are estimates.
 
@@ -43,7 +47,20 @@ The app still uses the standard park. For geometry tests, `weather.park.fence` g
 
 Use `fenceDistance(degrees, park)` for the fair wall and `boundaryAt([x, z], park)` for signed room, top height and the outward unit normal. At angle θ the fair wall is at `[distance × sin(θ), −distance × cos(θ)]`. Distance and height interpolate linearly in degrees. Room is radial in fair territory, positive inside. A shared vertex takes its normal from the segment to its left. The warning track extends inward by `warningTrackWidth` using the same room measurement. Ball paths, rebounds, defensive positions, wall leaps and robbery checks use this boundary.
 
-The low foul rails stretch from their 27 m post to the corresponding pole. The infield seats and backstop keep their original positions. This approximation cannot represent separately shaped foul rails, overhangs or multiple wall intersections on one ray. Custom profiles remain engine fixtures until the scene draws matching geometry.
+Between each pole and the first corner of the side wall, the wall is as high as the fence. In front of a dugout the boundary is its rail, 1.7 m closer to the field, and the wall beside it moves out to that over 2.5 m.
+
+### What a ball can hit
+
+`parkThings(park)` (`src/physics/parkThings.ts`) lists every solid thing in the park: walls, poles, dugouts, nets, bullpens, the hill and the dark wall behind center field, the stands and the big screen. It is plain numbers, always in the same order. `kind` says what was hit, and the rules decide what that means. The ground isn't in the list.
+
+A foul pole and its screen are fair. A ball that strikes them above the wall has left play there: a home run on the fly, two bases after a bounce. It moves on for up to four seconds if it comes back to the field, so that it can be shown. Lower down, it is a ball off the wall (`movedPath.ts`).
+
+- **The same park as in the picture.** `parkLine` follows the foot of the wall around the field, and everything stands so many metres along it and behind it, as in the 3D package's `ballpark/layout.ts`. The two packages can't import each other. Change both together: `packages/broadcast/src/regressions/parkAsHit.test.ts` looks around the park and compares what is drawn with what is hit.
+- **Straight pieces.** Curves are cut into boxes and blocks, within 4 cm where players play and more loosely in the stands. Every shape costs time for every ball, so add few.
+- **The net** is a thin box that takes nearly all of a ball's speed, and the ball drops. It never moves here. A net that bulges is only a picture.
+- **Estimates.** The padding is the park's own `wall` surface, 0.38 of the speed unless the park says otherwise. No measurement of a baseball against steel, concrete, chain link or netting was found, so those numbers are set beside it.
+
+The low foul rails stretch from their 27 m post to the corresponding pole. The wall beside the infield and the backstop keep their places. This approximation cannot represent separately shaped foul rails, overhangs or multiple wall intersections on one ray. Custom profiles remain engine fixtures until the scene draws matching geometry.
 
 ## The players
 
@@ -74,7 +91,9 @@ The `skid` on a fielding event names the movement and gives absolute ticks for t
 
 `src/physics/pocket.ts` describes the gloves: eight panels of leather around a palm that gives. The catcher's mitt is rounder, with thick, soft padding. The first baseman's is a long scoop with thin padding. Everybody else has a fielder's glove. Size, depth and padding are values of the kind.
 
-How far the hand is from the ball's line comes from the player and the chance. Rapier then moves the ball into the leather until the hand has closed. A better fielder closes it more firmly (`firm`, in newtons) and starts earlier (`late`), 0.03 s after the touch for an average one. A ball behind the edge of the leather by then, or still on its way in, is held, unless it is on its way out faster than the fingers can stop it. So a hard throw jumps out of a weak or late hand and a soft one doesn't. A ball that isn't held leaves as Rapier says. `yarn tsx scripts/physics/glove-map.ts` draws what each glove holds. A question takes about 4 ms and a game asks some 35, so a skipped game takes about 0.15 s longer.
+How far the hand is from the ball's line comes from the player and the chance. Rapier then moves the ball into the leather until the hand has closed. A better fielder closes it more firmly (`firm`, in newtons) and starts earlier (`late`), 0.03 s after the touch for an average one. A ball behind the edge of the leather by then, or still on its way in, is held, unless it is on its way out faster than the fingers can stop it. So a hard throw jumps out of a weak or late hand and a soft one doesn't. A ball that isn't held leaves as Rapier says. `yarn tsx scripts/physics/glove-map.ts` draws what each glove holds.
+
+Flies and line drives go into the same glove (`receiveFly`). The hand is farther from the ball's line on the run, and when the ball is there in less than 0.7 s, which also makes the hand close later. Nearly 1 in 100 comes out on an easy catch and 6 in 100 on a hard run. It stays in the air for the next glove. Ground balls that get away are still a matter of chance. A question takes about 4 ms and a game asks some 50, so a skipped game takes about 0.2 s longer.
 
 ## Mistakes
 
@@ -96,7 +115,7 @@ The chance shown to a manager is a formula (`stealChance` in `src/steps/forecast
 
 `physics/slide.ts` follows the leading hand or shoe through the approach, contact, loss of grip and a possible reach back. A runner can slide past second without advancing toward third. A force depends on whether the runner arrived before the defender touched the bag with control. A later tag can still get the runner while the hand or shoe is off the bag.
 
-`physics/tag.ts` sweeps the glove relative to the runner. When a defender begins to tag, the glove follows a travel budget sampled from Rapier shoulder and elbow joints. Standing and sliding use different curves. The starting tick and the previous glove position carry across saves. Sixteen capsules cover the runner from helmet to shoes in a reference pose for running, leading off or sliding headfirst, feet first or around the tag. A bounds check rejects distant limbs. Rapier tests the remaining candidates in the runner's moving frame. The first measured contact counts. The 17-inch plate is projected into the approach plane. Grip, braking, surface friction and umpire sight lines are approximations. `referee/judgeBase.ts` preserves the measured contact times even when the umpire gets a very close play wrong.
+`physics/tag.ts` sweeps the glove relative to the runner. When a defender begins to tag, the glove follows a travel budget sampled from Rapier shoulder and elbow joints. Standing and sliding use different curves. The starting tick and the previous glove position carry across saves. Sixteen capsules cover the runner from helmet to shoes in a reference pose for running, leading off or sliding headfirst, feet first or around the tag. `runnerBody` gives them as solid parts. The glove is the one that the fielder wears, shut around the ball: a hull with the fingers away from the shoulder and the palm towards where it is going, or away from its owner once it is there (`shut` in `physics/pocket.ts`). A bounds check rejects distant limbs, and Rapier's `meet` finds when and where the glove first touches one of the others. Without `meet`, a ball-shaped glove is swept against each limb by itself; both find the same tags 97 times in 100. The 17-inch plate is projected into the approach plane. Grip, braking, surface friction and umpire sight lines are approximations. `referee/judgeBase.ts` preserves the measured contact times even when the umpire gets a very close play wrong.
 
 ## Tracks
 

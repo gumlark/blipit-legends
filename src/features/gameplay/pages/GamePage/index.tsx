@@ -7,6 +7,7 @@ import GameNote from "@feat/gameplay/components/GameNote";
 import GamePageWrapper from "@feat/gameplay/components/GamePageWrapper";
 import type { GamePlace } from "@feat/gameplay/context/gamePlace";
 import { GamePlaceProvider } from "@feat/gameplay/context/gamePlace";
+import { GameHeaderActions } from "@feat/gameplay/context/headerActions";
 import { useTellNoGame } from "@feat/gameplay/hooks/useTellGameMoment";
 import { continueLeagueGameFromSave, lastLeagueGameId } from "@feat/leagues/storage/keptLeagueGame";
 import { leagueGameIdOfSave } from "@feat/leagues/utils/leagueSave";
@@ -28,6 +29,7 @@ const position = ({ inning, pitch }: { inning: number; pitch: number }) =>
 
 const GamePage: React.FunctionComponent = () => {
   const ctx = useOutletContext<AppShellOutletContext>();
+  const header = React.useContext(GameHeaderActions);
   const location = useLocation();
   const navigate = useNavigate();
   const navigateRef = React.useRef(navigate);
@@ -174,7 +176,7 @@ const GamePage: React.FunctionComponent = () => {
       <GamePageWrapper>
         {(onSavingStateChange) => (
           <Game
-            onBackToHome={ctx.onBackToHome}
+            onBackToHome={header ? undefined : ctx.onBackToHome}
             onNewGame={handleNewGame}
             onGameSessionStarted={ctx.onGameSessionStarted}
             pendingGameSetup={pendingSetupRef.current}

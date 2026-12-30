@@ -15,7 +15,7 @@ import { STARTERS_TOLD } from "./pregame";
 import { flag, viewTokens } from "./tokens";
 import type { BoothView } from "./view";
 import { buildView, leverage } from "./view";
-import { estimateSeconds } from "./words";
+import { estimateSeconds, ordinal } from "./words";
 
 /** Beats before the pitch. They are given only what the audience already knows. */
 
@@ -113,12 +113,18 @@ export const matchup = (booth: Booth, state: State): BoothLine[] => {
       deck.draw(OPEN.RETURNING, tokens, budget) ??
       deck.draw(OPEN.WALKED_EARLIER, tokens, budget) ??
       deck.draw(OPEN.RETURNING_PLAIN, tokens, budget);
-    const facts = {
-      ...tokens,
-      ifOuts: flag(state.outs > 0 && view.runnersOn === 0 && !booth.outsTold),
-    };
-    const withOuts = named ? null : deck.draw(OPEN.INTRODUCE_WITH_OUTS, facts, budget);
-    const intro = withOuts ?? named ?? deck.draw(OPEN.INTRODUCE_BY_POSITION, tokens, budget);
+    const withOutsIf = (fits: boolean) =>
+      deck.draw(OPEN.INTRODUCE_WITH_OUTS, { ...tokens, ifOuts: flag(fits) }, budget);
+    const mayTellOuts = state.outs > 0 && view.runnersOn === 0;
+    const withOuts = named ? null : withOutsIf(mayTellOuts && !booth.outsTold);
+    const place = ordinal(state.batterIndex[view.batting] + 1);
+    const intro =
+      withOuts ??
+      named ??
+      deck.draw(OPEN.INTRODUCE_BY_POSITION, tokens, budget) ??
+      deck.draw(OPEN.INTRODUCE_BY_PLACE, { ...tokens, place }, budget) ??
+      // The outs once more are better than a hitter nobody introduces.
+      withOutsIf(mayTellOuts);
     const scene = view.runnersOn > 0 ? OPEN.TRAFFIC : radio && !withOuts ? OPEN.EMPTY : null;
     const setting = scene && deck.draw(scene, tokens);
     // The situation first: "That brings up the third baseman. Two outs." sounds like an afterthought.

@@ -1,40 +1,60 @@
 import { expect, it } from "vitest";
 
-import { ballPoint, openBy, turnToOpen } from "./reach";
+import { FOREARM, UPPER_ARM } from "./arms";
+import { shoulderOf } from "./frame";
+import { ballPoint, openBy, openingTo } from "./reach";
 import { sampleMotion } from "./sample";
-import { DEG, dot, normalize, reject } from "./vec";
+import { REST_SKELETON } from "./skeleton";
+import { solveJoint, solveTorso } from "./solver";
+import type { BodyPose, MotionName } from "./types";
+import { DEG, dot, normalize } from "./vec";
 
-const dive = (side: "L" | "R") => sampleMotion("field_dive", 0.46, { side, style: 0.3 });
+const CATCHES: [MotionName, number][] = [
+  ["field_catch_chest", 0.5],
+  ["field_catch_high", 0.5],
+  ["field_backhand", 0.5],
+  ["field_ground", 0.5],
+  ["field_dive", 0.46],
+];
+const cases = CATCHES.flatMap(([motion, t]) =>
+  (["L", "R"] as const).map((throws) => ({ motion, t, throws })),
+);
+const palmOf = (pose: BodyPose, throws: "L" | "R") => (throws === "R" ? pose.palmL : pose.palmR);
+const off = (pose: BodyPose, throws: "L" | "R", from: readonly [number, number, number]) =>
+  Math.acos(dot(palmOf(pose, throws), normalize(from))) / DEG;
 
-it.each(["L", "R"] as const)(
-  "turns the pocket to the ball, and leaves the ball where it is (%s)",
-  (side) => {
-    const pose = dive(side);
-    const [dir, palm] = side === "R" ? [pose.handDirL, pose.palmL] : [pose.handDirR, pose.palmR];
-    // Sixty degrees round from where the pocket looks now, toward either side.
-    const aside = normalize([
-      dir[1] * palm[2] - dir[2] * palm[1],
-      dir[2] * palm[0] - dir[0] * palm[2],
-      dir[0] * palm[1] - dir[1] * palm[0],
-    ]);
-    const [comes, other] = [60, -60].map((round) =>
-      normalize(
-        palm.map((v, i) => v * Math.cos(round * DEG) + aside[i] * Math.sin(round * DEG)) as never,
-      ),
-    );
-    for (const from of [comes, other]) {
-      const open = openBy(pose, turnToOpen(pose, from, side), 1, side);
-      const now = side === "R" ? open.palmL : open.palmR;
-      const wanted = normalize(reject(from, dir));
-      expect(dot(now, wanted)).toBeGreaterThanOrEqual(dot(palm, wanted) - 1e-6);
-      const [before, after] = [pose, open].map((one) => ballPoint(one, "glove", side));
+it.each(cases)(
+  "turns the pocket to a ball from the front and leaves the ball where it is ($motion, $throws)",
+  ({ motion, t, throws }) => {
+    const pose = sampleMotion(motion, t, { side: throws, style: 0.3 });
+    for (const from of [
+      [0, 0.1, 1],
+      [0.3, 0.2, 1],
+      [-0.3, 0, 1],
+    ] as const) {
+      const by = openingTo(pose, [...from], throws);
+      const open = openBy(pose, by, 1, throws);
+      expect(off(open, throws, from)).toBeLessThan(
+        motion === "field_dive" || motion === "field_catch_chest" ? 60 : 40,
+      );
+      const [before, after] = [pose, open].map((one) => ballPoint(one, "glove", throws));
       before.forEach((v, i) => expect(after[i]).toBeCloseTo(v, 5));
     }
-    expect(openBy(pose, 1, 0, side)).toBe(pose);
   },
 );
 
-it("does nothing about a ball that comes straight at the fingertips", () => {
-  const pose = dive("R");
-  expect(turnToOpen(pose, pose.handDirL)).toBe(0);
+it("raises the elbow for a backhand", () => {
+  const pose = sampleMotion("field_backhand", 0.5, { side: "R", style: 0.3 });
+  const open = openBy(pose, openingTo(pose, [0, 0, 1]), 1);
+  const height = (one: BodyPose): number => {
+    const shoulder = shoulderOf(solveTorso(one, REST_SKELETON), "l", one.handL);
+    return solveJoint(shoulder, one.handL, one.elbowL, UPPER_ARM, FOREARM).joint[1];
+  };
+  expect(height(open)).toBeGreaterThan(height(pose));
+});
+
+it("does nothing without weight, or to a pocket that looks at the ball already", () => {
+  const pose = sampleMotion("field_catch_high", 0.5, { side: "R", style: 0.3 });
+  expect(openBy(pose, { elbow: 1, turn: 1, bend: 1 }, 0)).toBe(pose);
+  expect(openBy(pose, openingTo(pose, pose.palmL), 1)).toBe(pose);
 });

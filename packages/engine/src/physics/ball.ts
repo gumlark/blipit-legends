@@ -1,6 +1,7 @@
 import type { Bag, Ballpark, BallPath, BallPoint, GroundSpot, Launch, Weather } from "../contract";
 import { clamp, cos, hypot, keep, radians, sin } from "../math";
 import type { BatPhysics, Vector } from "./batPhysics";
+import type { OnTheMound } from "./comebacker";
 import { intoWall, isFair, roomAt, validPark, wallHeight } from "./field";
 import { movedPath } from "./movedPath";
 import { spinningPath } from "./spinningPath";
@@ -139,16 +140,28 @@ const FROM_ZERO = 273.15;
 const FINE = 100;
 const LONGEST_FLIGHT = 14 * FINE;
 
+export interface Followed {
+  /** Seconds to follow the ball after it comes down. All the way when absent. */
+  onGround?: number;
+  /** Who stands on the mound, in the ball's way. Nobody does in batting practice. */
+  pitcher?: OnTheMound;
+}
+
 export const battedPath = (
   launch: Launch,
   startTick: number,
   weather?: Weather,
   physics?: BatPhysics,
-  /** Seconds to follow it after it comes down. */
-  onGround = Infinity,
+  { onGround = Infinity, pitcher }: Followed = {},
 ): BallPath => {
   if (launch.spin && physics?.flyBall)
-    return movedPath(physics.flyBall, launch, startTick, weather, TICKS, onGround);
+    return movedPath(physics.flyBall, launch, {
+      startTick,
+      weather,
+      ticks: TICKS,
+      onGround,
+      pitcher,
+    });
   if (launch.spin) return spinningPath(launch, startTick, weather, TICKS);
   const park = weather?.park?.fence && validPark(weather.park) ? weather.park : undefined;
   const angle = radians(launch.angle);

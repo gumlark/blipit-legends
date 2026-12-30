@@ -31,6 +31,7 @@ import { WELCOME, WELCOME_REPLY } from "../writer/phrases/opening";
 import { LAST_OUT, RESULT } from "../writer/phrases/results";
 import type { ClipLibrary, RecordedManifest } from "./library";
 import { createClipLibrary } from "./library";
+import { NAMES_TO_RECORD } from "./namesToRecord";
 
 /** The recordings that ship, over whole games with the timing of the 3D view. */
 const FOLDER = `${repositoryPath("public/broadcast/booth")}/`;
@@ -183,15 +184,18 @@ it("has every commercial, each line in one piece, fetched only by the games that
   expect(files.flat().filter((url) => !library.isName(url))).toEqual([]);
 });
 
-it("knows the last names that the game gives its players", () => {
+const RECORDED_NAMES = LAST_NAMES.filter((name) => !NAMES_TO_RECORD.includes(name));
+
+it("knows the last names that the game gives its players, but for those on the list", () => {
   const says = (text: string) => library.find("play_by_play", text) !== null;
   const unknown = LAST_NAMES.filter(
     (name) => ![`Here's ${name}.`, `${name} is next.`, `Here comes ${name}.`].some(says),
   );
-  expect(unknown).toEqual([]);
+  // Fails both ways: for a name nobody has recorded, and for one that has its recordings by now.
+  expect(unknown).toEqual(NAMES_TO_RECORD);
 });
 
-it("can call hits, homers, outs and a man on base by name, for every last name", () => {
+it("can call hits, homers, outs and a man on base by name, for every recorded name", () => {
   const says = (text: string) => library.find("play_by_play", text) !== null;
   const calls: ((name: string) => string[])[] = [
     (name) => [
@@ -208,7 +212,7 @@ it("can call hits, homers, outs and a man on base by name, for every last name",
     (name) => [`${name} is retired.`],
   ];
   const unknown = calls.flatMap((ways) =>
-    LAST_NAMES.filter((name) => !ways(name).some(says)).map((name) => ways(name)[0]),
+    RECORDED_NAMES.filter((name) => !ways(name).some(says)).map((name) => ways(name)[0]),
   );
   // No good take yet. Those plays are called without the name.
   const missing = (by: RegExp) => unknown.filter((text) => by.test(text));
@@ -216,38 +220,95 @@ it("can call hits, homers, outs and a man on base by name, for every last name",
     "Xiong goes down on strikes.",
     "Xiong is aboard.",
   ]);
-  expect(unknown.length / (calls.length * LAST_NAMES.length)).toBeLessThan(0.08);
+  expect(unknown.length / (calls.length * RECORDED_NAMES.length)).toBeLessThan(0.08);
   // A game fetches the names of its own players only, so the others must be known as names.
-  const files = LAST_NAMES.flatMap((name) =>
+  const files = RECORDED_NAMES.flatMap((name) =>
     calls.flatMap((ways) => ways(name).flatMap((t) => library.find("play_by_play", t) ?? [])),
   );
   expect(files.filter((url) => !library.isName(url))).toEqual([]);
 });
 
-it("names the hitter in a good part of the hits, walks and outs", { timeout: 300_000 }, () => {
-  const beats = [4, 5, 6].flatMap((seed) => {
-    const initial = makeNamedMatchup(seed);
-    return airGame(playGame(seed, initial).events, initial, { library });
-  });
-  const share = (results: RegExp) => {
-    const calls = beats.filter(
-      ({ beat, event, lines }) =>
-        beat === "result" &&
-        event.kind === "pitch" &&
-        results.test(event.result ?? "") &&
-        walts(lines).length > 0,
-    );
-    const named = calls.filter(({ lines }) =>
-      walts(lines).some(({ text }) => LAST_NAMES.some((name) => text.includes(name))),
-    );
-    return named.length / calls.length;
-  };
-  // Without the calls by name these are about 0.2 and 0.05.
-  expect(share(/^(single|walk)$/)).toBeGreaterThan(0.22);
-  expect(share(/^strikeout$/)).toBeGreaterThan(0.15);
-  expect(share(/^(homerun|double)$/)).toBeGreaterThan(0.25);
-  expect(share(/^(ground|fly|pop)_out$/)).toBeGreaterThan(0.1);
-});
+it(
+  "names a hitter it knows in a good part of the hits, walks and outs",
+  { timeout: 300_000 },
+  () => {
+    const beats = [4, 5, 6, 7, 8, 9].flatMap((seed) => {
+      const initial = makeNamedMatchup(seed);
+      const known = (id: string) =>
+        initial.playerOverrides.some((team) =>
+          RECORDED_NAMES.some((name) => team?.[id]?.nickname?.endsWith(` ${name}`)),
+        );
+      return airGame(playGame(seed, initial).events, initial, { library }).filter(
+        ({ event }) => event.kind === "pitch" && known(event.batterId),
+      );
+    });
+    const share = (results: RegExp) => {
+      const calls = beats.filter(
+        ({ beat, event, lines }) =>
+          beat === "result" &&
+          event.kind === "pitch" &&
+          results.test(event.result ?? "") &&
+          walts(lines).length > 0,
+      );
+      const named = calls.filter(({ lines }) =>
+        walts(lines).some(({ text }) => RECORDED_NAMES.some((name) => text.includes(name))),
+      );
+      return named.length / calls.length;
+    };
+    // Without the calls by name these are about 0.2 and 0.05.
+    expect(share(/^(single|walk)$/)).toBeGreaterThan(0.22);
+    expect(share(/^strikeout$/)).toBeGreaterThan(0.15);
+    expect(share(/^(homerun|double)$/)).toBeGreaterThan(0.25);
+    expect(share(/^(ground|fly|pop)_out$/)).toBeGreaterThan(0.1);
+  },
+);
+
+it(
+  "says who comes to bat when nobody has recorded his name, at every position",
+  { timeout: 300_000 },
+  () => {
+    const [name] = NAMES_TO_RECORD;
+    for (const style of ["television", "radio"] as const) {
+      const visits = [1, 2, 3, 4].flatMap((seed) => {
+        const matchup = makeNamedMatchup(seed);
+        const renamed = matchup.playerOverrides.map((team) =>
+          Object.fromEntries(
+            Object.entries(team).map(([id, player]) => [
+              id,
+              { ...player, nickname: player.nickname?.replace(/\S+$/, name) },
+            ]),
+          ),
+        );
+        const initial = { ...matchup, playerOverrides: renamed as typeof matchup.playerOverrides };
+        const announced = new Set<string>();
+        return airGame(playGame(seed, initial).events, initial, { style, library }).flatMap(
+          ({ beat, event, lines }) => {
+            const { before, after } = event;
+            // A pinch-hitter has been announced by then, without a position.
+            if (event.kind === "pinch_hitter")
+              announced.add(after.lineupOrder[after.atBat][after.batterIndex[after.atBat]]);
+            if (beat !== "matchup") return [];
+            const id = before.lineupOrder[before.atBat][before.batterIndex[before.atBat]];
+            if (announced.has(id)) return [];
+            const text = walts(lines).map((line) => line.text);
+            const position = before.playerOverrides[before.atBat][id]?.position ?? "";
+            return [{ position, text: text.join(" ") }];
+          },
+        );
+      });
+      expect(visits.filter(({ text }) => text.includes(name))).toEqual([]);
+      const POSITION = /fielder|baseman|shortstop|catcher|designated hitter/;
+      for (const position of ["C", "1B", "2B", "3B", "SS", "LF", "CF", "RF", "DH"]) {
+        const his = visits.filter((visit) => visit.position === position);
+        expect(his.length, position).toBeGreaterThan(5);
+        const told = his.filter(({ text }) => POSITION.test(text)).length / his.length;
+        expect(told, `${style}, ${position}`).toBeGreaterThan(0.65);
+      }
+      const silent = visits.filter(({ text }) => !text).length;
+      expect(silent / visits.length, style).toBeLessThan(0.05);
+    }
+  },
+);
 
 it(
   "tells who leads at the breaks, also when the score is not recorded",

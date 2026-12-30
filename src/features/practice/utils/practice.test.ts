@@ -14,8 +14,8 @@ import {
   pitchWords,
   readAs,
   resultWords,
+  swingWords,
   timingWords,
-  whyNot,
 } from "./words";
 
 const sendEvent = vi.hoisted(() => vi.fn());
@@ -58,7 +58,7 @@ describe("the pitches", () => {
   it("are of the family that was asked for", () => {
     for (let number = 1; number < 20; number++)
       expect(call(number, { family: "breaking" }).kind).toBe("slider");
-    expect(familiesOf(["fastball", "cutter"])).toEqual(["mix", "fast"]);
+    expect(familiesOf(["fastball", "cutter"])).toEqual(["mix", "fast", "forces"]);
     expect(chooseCall({ seed: 1, number: 1, kinds: ["slider"], family: "slow", level: 0 }).kind).toBe("slider"); // prettier-ignore
     expect([isFamily("slow"), isFamily("odd")]).toEqual([true, false]);
   });
@@ -84,7 +84,7 @@ describe("the words", () => {
 
   it("say early or late plainly", () => {
     expect([-0.2, -0.02, -0.01, 0, 0.01, 0.02, 0.2].map(timingWords)).toEqual([
-      ...["Much too early", "Early", "A little early", "Perfect"],
+      ...["Much too early", "Early", "A little early", "Right on time"],
       ...["A little late", "Late", "Much too late"],
     ]);
   });
@@ -99,20 +99,39 @@ describe("the words", () => {
     expect(words({ outcome: "foul" })).toBe("Foul ball");
     expect(words({ outcome: "ball" })).toMatch(/ball/);
     expect(words({ outcome: "called_strike" })).toMatch(/strike/);
-    expect(words(missed(1))).toBe("Swung over it");
-    expect(words(missed(-1))).toBe("Swung under it");
-    expect(words(missed(1, 0.6))).toBe("Missed");
-    expect(words(missed(0.05))).toBe("Missed");
+    expect(words(missed(1))).toBe("Missed");
+    const why = (y: number, off = 0) => swingWords(missed(y) as unknown as PitchEvent, off);
+    expect(why(1)).toBe("Right on time, but over the ball");
+    expect(why(-1)).toBe("Right on time, but under the ball");
+    expect(why(0.05)).toBe("Right on time, but missed it");
+    expect(why(1, 0.02)).toBe("Late");
     const went = (angle: number, spray: number) =>
       words({ outcome: "in_play", recorded: { launch: { angle, spray, speed: 40 } } });
     expect(went(-5, -30)).toBe("Ground ball to left");
     expect(went(15, 3)).toBe("Line drive to center");
     expect(went(35, 30)).toBe("Fly ball to right");
-    const hit = (angle: number) =>
-      ({ outcome: "in_play", recorded: { launch: { angle, speed: 40 } } }) as PitchEvent;
-    expect([-5, 20, 60].map((angle) => whyNot(hit(angle)))).toEqual([
-      ...["On top of it", "", "Got under it"],
-    ]);
+  });
+
+  it("say when the bat came and where it met the ball, and perfect only for both", () => {
+    /** `push` is how much the bat pushed the ball up, `out` how far out on the bat it was. */
+    const hit = (push: number, out = 0.7, more: object = {}) => {
+      const bat = { direction: [1, 0, 0], pivot: [0, 1, 0], point: [out, 1, 0], normal: [0, push, 0] }; // prettier-ignore
+      const launch = { angle: 20, speed: 40, bat };
+      return { outcome: "in_play", recorded: { launch }, ...more } as unknown as PitchEvent;
+    };
+    const foul = { outcome: "foul" };
+    expect(swingWords(hit(0.2), 0)).toBe("Perfect");
+    expect(swingWords(hit(0.7, 0.7, foul), 0)).toBe("Right on time, but under the ball");
+    expect(swingWords(hit(-0.2), 0.005)).toBe("Right on time, but on top of the ball");
+    expect(swingWords(hit(0.2, 0.5), 0)).toBe("Right on time, but off the handle");
+    expect(swingWords(hit(0.2, 0.8), 0)).toBe("Right on time, but off the end of the bat");
+    expect(swingWords(hit(0.7), 0.01)).toBe("A little late, and under the ball");
+    expect(swingWords(hit(0.2), -0.01)).toBe("A little early, but hit well");
+    // Straight into the seats beside the field, everything right and still not perfect.
+    expect(swingWords(hit(0.2, 0.7, foul), 0)).toBe("Good contact");
+    expect(swingWords(hit(0.2, 0.7, foul), 0.02)).toBe("Late");
+    const brushed = { ...foul, recorded: { launch: { angle: 0, speed: 30 } } };
+    expect(swingWords(brushed as unknown as PitchEvent, 0)).toMatch(/barely touched it$/);
   });
 });
 
@@ -170,25 +189,51 @@ describe("the reports", () => {
     report.watched(12.4);
     report.pitched({ swung: true, touched: true });
     report.pitched({ swung: false, touched: false });
+    report.announced("failed");
+    report.announced("heard");
+    report.announced("muted");
     report.changeSpeed("slow");
     report.changeSpeed("medium");
     report.pitched({ swung: true, touched: false });
     report.send();
     report.send();
     expect(played().map(([, details]) => details)).toEqual([
-      { mode: "batting", pitches: 2, swings: 1, contacts: 1, speed: "slow", seconds: 12 },
-      { mode: "batting", pitches: 1, swings: 1, contacts: 0, speed: "medium", seconds: 0 },
+      {
+        mode: "batting",
+        pitches: 2,
+        swings: 1,
+        contacts: 1,
+        speed: "slow",
+        seconds: 12,
+        announcer: "heard",
+      },
+      {
+        mode: "batting",
+        pitches: 1,
+        swings: 1,
+        contacts: 0,
+        speed: "medium",
+        seconds: 0,
+        announcer: "quiet",
+      },
     ]);
+    const pitching = new PracticeReport("pitching", "slow");
+    pitching.pitched({ swung: false, touched: false });
+    pitching.send();
+    expect(played().at(-1)![1]).not.toHaveProperty("announcer");
   });
 
   it("say once how it is played", () => {
     const report = new PracticeReport("batting", "slow");
-    report.controlled("touch", "left", "flick");
-    report.controlled("keyboard", "right", "flick");
-    report.controlled("touch", "left", "tap_up");
+    const usual = { control: "touch", side: "left", swing: "flick", meters: "on" } as const;
+    report.controlled(usual);
+    report.controlled({ ...usual, control: "keyboard", side: "right" });
+    report.controlled({ ...usual, swing: "tap_up" });
+    report.controlled({ ...usual, swing: "tap_up", meters: "off" });
     expect(sendEvent.mock.calls.slice(1)).toEqual([
-      ["practice_controls", { mode: "batting", control: "touch", side: "left", swing: "flick" }],
-      ["practice_controls", { mode: "batting", control: "touch", side: "left", swing: "tap_up" }],
+      ["practice_controls", { mode: "batting", ...usual }],
+      ["practice_controls", { mode: "batting", ...usual, swing: "tap_up" }],
+      ["practice_controls", { mode: "batting", ...usual, swing: "tap_up", meters: "off" }],
     ]);
   });
 });

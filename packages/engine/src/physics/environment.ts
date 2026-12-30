@@ -15,6 +15,7 @@ import {
 } from "./field";
 import { add, cross, dot, RADIUS, scale } from "./impact";
 import { moundHeight } from "./mound";
+import type { Surface } from "./solid";
 
 interface Segment {
   from: Vector;
@@ -45,6 +46,12 @@ const GROUND: BallSurface = { restitution: 0.4, friction: 0.4, pace: 0.378 };
 const DIRT: BallSurface = { restitution: 0.55, friction: 0.4, pace: 0.537 };
 export const WALL: BallSurface = { restitution: 0.38, friction: 0.4 };
 export const GROUND_OF = { grass: GROUND, dirt: DIRT };
+/** A surface of a park, for whoever moves the ball. */
+export const surfaceOf = ({ restitution, friction, pace }: BallSurface): Surface => ({
+  bounce: restitution,
+  grip: friction,
+  ...(pace !== undefined && { pace }),
+});
 const UP: Vector = { x: 0, y: 1, z: 0 };
 const FOOT = LEG / 90;
 const INERTIA = 0.4;

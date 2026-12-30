@@ -40,7 +40,6 @@ import {
 } from "../../styles";
 import {
   Actions,
-  BackBtn,
   CompactGroup,
   PageContainer,
   PageHeader,
@@ -140,14 +139,6 @@ const ExhibitionSetupPage: React.FunctionComponent = () => {
   return (
     <PageContainer newTab id="blipit-exhibition" data-testid="exhibition-setup-page">
       <PageHeader>
-        <BackBtn
-          type="button"
-          onClick={() => navigate("/")}
-          data-testid="new-game-back-home-button"
-          aria-label="Back to Home"
-        >
-          ← Back to Home
-        </BackBtn>
         <Utility type="button" aria-label="Go to Manage Teams" onClick={() => navigate("/teams")}>
           <Icon name="teams" size={18} /> Manage teams
         </Utility>

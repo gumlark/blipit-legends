@@ -65,6 +65,22 @@ export const addNoise = (
   }
 };
 
+/**
+ * Takes the hiss off. `addNoise` fades so slowly above its band that a rustle of cord still sounds
+ * like chain link, and a thud like a tick. This one falls away three times as fast.
+ */
+export const muffle = (out: Float32Array, rate: number, hz: number): Float32Array => {
+  const smooth = 1 - Math.exp((-2 * Math.PI * hz) / rate);
+  for (let pass = 0; pass < 3; pass++) {
+    let last = 0;
+    out.forEach((value, i) => {
+      last += (value - last) * smooth;
+      out[i] = last;
+    });
+  }
+  return out;
+};
+
 /** Scale to a peak and close the last few milliseconds. */
 export const finish = (out: Float32Array, rate: number, peak: number): Float32Array => {
   let largest = 0;
