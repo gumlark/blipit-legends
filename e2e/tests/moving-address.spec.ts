@@ -19,7 +19,10 @@ test.beforeEach(async ({ page, context, seedGame }) => {
   await context.route("**/*", (route) => {
     const url = new URL(route.request().url());
     if (![from, to].includes(url.origin)) return route.abort();
-    const file = resolve(root, "." + url.pathname.replace(/^\/recover\/?$/, "/recover/index.html"));
+    const pathname = url.pathname
+      .replace(/^\/$/, "/index.html")
+      .replace(/^\/recover\/?$/, "/recover/index.html");
+    const file = resolve(root, "." + pathname);
     if (!file.startsWith(root + sep) || !existsSync(file)) return route.abort();
     return route.fulfill({ path: file });
   });
@@ -75,6 +78,86 @@ test("a copy whose answer got lost can be confirmed by trying again", async ({ p
   expect(await speed(second)).toBe("8");
   await second.reload();
   await expect(second.getByRole("button", { name: /Switch to/ })).toHaveCount(1);
+});
+
+test.describe("without a second window", () => {
+  const notice = (page: Page) => page.getByRole("heading", { name: /You have games on/ });
+  const bring = (page: Page) => page.getByRole("link", { name: "Bring my games here" });
+
+  test("the new home page finds the games, and the old address hears that they arrived", async ({
+    page,
+  }) => {
+    await page.goto(to + "/");
+    await expect(notice(page)).toContainText("staging.blipit.net", { timeout });
+    await bring(page).click();
+    await expect(useCopy(page)).toBeVisible({ timeout });
+    await expect(page.getByText(/1 saved game/).first()).toBeVisible();
+    await useCopy(page).click();
+    await expect(page.getByRole("status")).toContainText("saved and verified", { timeout });
+    await expect(page.getByRole("heading", { name: /Did you install BlipIt/ })).toBeVisible();
+    expect(await speed(page)).toBe("3");
+    // The game goes on here, and nobody asks again.
+    await page.getByRole("link", { name: "Continue to Legends" }).click();
+    await expect(page.getByTestId("home-screen")).toBeVisible({ timeout });
+    await page.waitForTimeout(4000);
+    await expect(notice(page)).toBeHidden();
+
+    await page.goto(from + "/recover/");
+    expect(await page.evaluate(() => localStorage.getItem("blipit:verified-destination"))).toBe(to);
+    expect(await speed(page)).toBe("3");
+    await page.getByRole("button", { name: "Prepare backup" }).click();
+    await expect(page.getByRole("link", { name: "Download backup" })).toBeVisible({ timeout });
+  });
+
+  test("a game open on the old address is no reason to lose anything", async ({ page }) => {
+    const playing = await page.context().newPage();
+    await playing.goto(from + "/");
+    await expect(playing.getByTestId("home-screen")).toBeVisible({ timeout });
+    await page.goto(to + "/recover/#bring");
+    await expect(page.getByRole("status")).toContainText("Close the other Legends tabs", {
+      timeout,
+    });
+    await playing.close();
+    await page.getByRole("button", { name: /Bring my games from/ }).click();
+    await expect(useCopy(page)).toBeVisible({ timeout });
+  });
+
+  test("no other site gets an answer, nor a page to press on", async ({ page }) => {
+    for (const other of ["https://dynasty.blipit.net/", "https://example.com/"]) {
+      await page.route(other, (route) =>
+        route.fulfill({ contentType: "text/html", body: "<h1>Other</h1>" }),
+      );
+      await page.goto(other);
+      const heard = await page.evaluate(async (src) => {
+        const messages: unknown[] = [];
+        window.addEventListener("message", ({ data }) => messages.push(data));
+        const frame = document.createElement("iframe");
+        frame.src = src;
+        const loaded = new Promise((done) => (frame.onload = done));
+        document.body.append(frame);
+        await loaded;
+        for (let i = 0; i < 20; i++) {
+          frame.contentWindow!.postMessage({ protocol: "blipit-transfer/1", type: "ready" }, "*");
+          await new Promise((next) => setTimeout(next, 100));
+        }
+        return messages;
+      }, from + "/recover/");
+      expect(heard).toEqual([]);
+      await expect(page.frames()[1].getByRole("button")).toHaveCount(0);
+    }
+  });
+
+  test.describe("with nothing played there", () => {
+    test.use({ seedGame: false });
+    test("says nothing, and doesn't ask at every visit", async ({ page }) => {
+      await page.goto(to + "/");
+      await expect
+        .poll(() => page.evaluate(() => localStorage.getItem("blipit:ask-old-address-after")))
+        .not.toBeNull();
+      await expect(notice(page)).toBeHidden();
+      await expect(page.locator("iframe")).toHaveCount(0);
+    });
+  });
 });
 
 test("shows what is already on the new address beside the copy", async ({ page }) => {

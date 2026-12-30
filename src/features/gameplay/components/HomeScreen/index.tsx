@@ -9,6 +9,7 @@ import UpdateButton from "@shared/components/UpdateButton";
 
 import Clubhouse from "./Clubhouse";
 import Hero from "./Hero";
+import OldAddressNotice from "./OldAddressNotice";
 import PickUp, { type PickUpProps } from "./PickUp";
 import ProgressReminder from "./ProgressReminder";
 import { HomeContainer } from "./styles";
@@ -55,6 +56,8 @@ const HomeScreen: React.FunctionComponent<Props> = ({
   ...pickUp
 }) => {
   const clubhouse = React.useRef<HTMLElement>(null);
+  const focusClubhouse = () =>
+    clubhouse.current?.querySelector<HTMLButtonElement>("button:not([disabled])")?.focus();
   const items = leagues?.unfinished ?? [];
   const steppedBack = leagues?.unfinished ? items.length > 0 : leagues?.hadUnfinished;
   return (
@@ -68,11 +71,8 @@ const HomeScreen: React.FunctionComponent<Props> = ({
         onPractice={onPractice}
       />
       <PickUp {...pickUp} items={items} onOpenLeagues={onOpenLeagues} onLoadSaves={onLoadSaves} />
-      <ProgressReminder
-        onDismiss={() =>
-          clubhouse.current?.querySelector<HTMLButtonElement>("button:not([disabled])")?.focus()
-        }
-      />
+      <ProgressReminder onDismiss={focusClubhouse} />
+      <OldAddressNotice onDismiss={focusClubhouse} />
       <Clubhouse
         ref={clubhouse}
         leagueCount={leagues?.inPlay ?? 0}

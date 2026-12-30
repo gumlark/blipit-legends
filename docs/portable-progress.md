@@ -32,6 +32,17 @@ On the receiving site, check the season names, saved game and score, then choose
 
 When there is already a game on the receiving address, the review shows it beside the copy, with when each was last played. Nothing is merged. What was there stays under **Earlier progress**.
 
+## Without a second window
+
+Home on legends.blipit.net and staging.legends.blipit.net asks the old address once whether something was played there, two seconds after the page opened. It opens the old address's `/recover/` in a hidden frame (`src/shared/utils/oldAddress.ts`), which answers from `src/recover/asked.ts`. In a frame that page shows nothing and answers its own new address only. Both addresses belong to the same site, so Chrome gives the frame the same storage as a tab there. Firefox and Safari still have to be tried on real devices.
+
+- The question reads only whether there is a game or a season (`src/recover/hasPlayed.ts`), without opening the database.
+- **Bring my games here** then opens `/recover/#bring`, which fetches a copy and goes through the same review, check and restore as every other copy.
+- After "nothing there" it asks again in 7 days, after no answer in 1 day, after **Remind me in 30 days** then, and never again once a copy is in use. A version of the game from before this answers nothing: blipit.net has to be opened once, so that it updates.
+- An installed iPhone app keeps its storage to itself, so there the frame finds nothing and a file is the way.
+
+After a copy, the page tells players who installed BlipIt from the old address how to replace that app.
+
 ## When a copy is cut off
 
 - **Too little room.** `src/recover/room.ts` compares the size of the copy with what the browser allows this site, before anything is written. Browsers don't say how much the device itself has left, so a write can still fail. Then the half copy is deleted and the old game stays in use.

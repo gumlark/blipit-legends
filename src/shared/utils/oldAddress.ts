@@ -1,0 +1,86 @@
+import {
+  matchesTransfer,
+  transferMessage,
+  transferPair,
+  type TransferStep,
+} from "@gumlark/blipit-core/progress";
+
+/** Two answers from the frame that the shared list of steps doesn't have yet: whether something was
+ * played there, and why a copy couldn't be made. */
+export const HERE = "here" as TransferStep;
+export const FAILED = "failed" as TransferStep;
+
+/** An old version there answers nothing at all, and a slow phone needs a while. */
+const ANSWER_MS = 20_000;
+/** Long seasons take a while to read and check. */
+const COPY_MS = 90_000;
+
+export interface OldAddress {
+  /** Whether something was played there. Null when it didn't answer. */
+  played: Promise<boolean | null>;
+  /** The copy, as text for `review`. */
+  fetchCopy: () => Promise<string>;
+  /** Tells it that the copy is in use here. */
+  confirm: () => void;
+  close: () => void;
+}
+
+/** Null anywhere but on a new address. The frame stays until `close`. */
+export function askOldAddress(origin = location.origin): OldAddress | null {
+  const pair = transferPair(origin);
+  if (!pair || origin !== pair.to) return null;
+  const { from } = pair;
+  const frame = document.createElement("iframe");
+  frame.hidden = true;
+  frame.title = "Your games on " + new URL(from).hostname;
+  frame.src = from + "/recover/";
+  const closers = new Set<() => void>();
+
+  const next = <T>(patience: number, read: (event: MessageEvent) => { value: T } | undefined) =>
+    new Promise<T | null>((resolve) => {
+      const end = (value: T | null) => {
+        window.removeEventListener("message", listen);
+        window.clearTimeout(timer);
+        closers.delete(giveUp);
+        resolve(value);
+      };
+      const listen = (event: MessageEvent) => {
+        const found = frame.contentWindow && read(event);
+        if (found) end(found.value);
+      };
+      const giveUp = () => end(null);
+      const timer = window.setTimeout(giveUp, patience);
+      window.addEventListener("message", listen);
+      closers.add(giveUp);
+    });
+  const isFrom = (event: MessageEvent, type: TransferStep) =>
+    matchesTransfer(event, frame.contentWindow!, from, type);
+  const say = (type: TransferStep) => frame.contentWindow?.postMessage(transferMessage(type), from);
+
+  const played = next(ANSWER_MS, (event) =>
+    isFrom(event, HERE) ? { value: event.data.payload === "yes" } : undefined,
+  );
+  document.body.append(frame);
+  return {
+    played,
+    fetchCopy: async () => {
+      const waiting = next<{ copy?: string; problem?: string }>(COPY_MS, (event) => {
+        if (isFrom(event, "progress") && typeof event.data.payload === "string")
+          return { value: { copy: event.data.payload } };
+        if (isFrom(event, FAILED)) return { value: { problem: String(event.data.payload) } };
+      });
+      say("ready");
+      const reply = await waiting;
+      if (reply?.copy) return reply.copy;
+      throw new Error(
+        reply?.problem ||
+          `${new URL(from).hostname} did not answer. Open it once, let it update, then try again.`,
+      );
+    },
+    confirm: () => say("confirmed"),
+    close: () => {
+      closers.forEach((giveUp) => giveUp());
+      frame.remove();
+    },
+  };
+}
