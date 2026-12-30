@@ -1,15 +1,15 @@
 import type { Vec3 } from "@blipit/scene3d/field/geometry";
-import type { SoundId } from "@blipit/scene3d/timeline/types";
 
 import type { Sounding } from "../sounding";
 import type { Stage } from "../stage";
 import type { Lasting } from "../types";
+import type { MadeSound } from "./fieldSounds";
 import { renderFieldSound, SOUND_IDS, TAKES } from "./fieldSounds";
 import { startIncoming } from "./incoming";
 
 /** Bat, glove, wall and dirt, synthesized once per take and reused. */
 export interface FieldPlayer {
-  play(sound: SoundId, at: Vec3 | null, gain: number, seconds?: number): Lasting;
+  play(sound: MadeSound, at: Vec3 | null, gain: number, seconds?: number): Lasting;
 }
 
 /** Seconds in which a sound that is cut short fades, so that it doesn't click. */
@@ -23,9 +23,9 @@ export const createFieldPlayer = (
   sounding: Sounding,
 ): FieldPlayer => {
   const takes = new Map<string, AudioBuffer>();
-  const counts = new Map<SoundId, number>();
+  const counts = new Map<MadeSound, number>();
 
-  const take = (sound: SoundId, index: number): AudioBuffer => {
+  const take = (sound: MadeSound, index: number): AudioBuffer => {
     const key = `${sound}|${index}`;
     const ready = takes.get(key);
     if (ready) return ready;
