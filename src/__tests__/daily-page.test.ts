@@ -129,6 +129,8 @@ describe("the pull requests on the daily page", () => {
     ]);
     const others = inBatches([pull(4, "a", "b"), pull(5, "b", "a")]);
     expect(others.map(({ pull: { number } }) => number)).toEqual([4, 5]);
+    const below = inBatches([pull(6, "a", "master"), pull(7, "b", "a"), pull(8, "a", "b")]);
+    expect(below.map(({ pull: { number } }) => number)).toEqual([6, 7, 8]);
   });
 
   it("isn't fooled by a fork whose branch is called master", () => {

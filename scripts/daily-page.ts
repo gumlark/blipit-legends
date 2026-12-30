@@ -105,18 +105,18 @@ export const inBatches = (pulls: Pull[]): { pull: Pull; depth: number }[] => {
   // Nothing is above master, also when master itself is being brought into another branch.
   const into = (one: Pull, above: Pull) =>
     one.base.ref !== "master" && isOurs(above) && one.base.ref === above.head.ref;
-  const under = (pull: Pull, depth: number): { pull: Pull; depth: number }[] => [
-    { pull, depth },
-    ...pulls.filter((one) => into(one, pull)).flatMap((one) => under(one, depth + 1)),
-  ];
   const rank = ({ base }: Pull) => ["next", "master"].indexOf(base.ref);
-  const listed = pulls
-    .filter((one) => !pulls.some((above) => into(one, above)))
-    .sort((a, b) => rank(b) - rank(a) || a.number - b.number)
-    .flatMap((pull) => under(pull, 0));
-  // Two that go into each other's branch have no first one.
-  const left = pulls.filter((one) => !listed.some(({ pull }) => pull === one));
-  return [...listed, ...left.map((pull) => ({ pull, depth: 0 }))];
+  const sorted = [...pulls].sort((a, b) => rank(b) - rank(a) || a.number - b.number);
+  // Branches can go into each other, so each pull request is listed where it is met first.
+  const depths = new Map<Pull, number>();
+  const list = (pull: Pull, depth: number): void => {
+    if (depths.has(pull)) return;
+    depths.set(pull, depth);
+    pulls.filter((one) => into(one, pull)).forEach((one) => list(one, depth + 1));
+  };
+  sorted.filter((one) => !pulls.some((above) => into(one, above))).forEach((pull) => list(pull, 0));
+  sorted.forEach((pull) => list(pull, 0));
+  return [...depths].map(([pull, depth]) => ({ pull, depth }));
 };
 
 export interface Row {
