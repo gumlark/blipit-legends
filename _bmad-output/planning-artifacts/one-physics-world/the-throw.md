@@ -1,8 +1,8 @@
 ---
 title: "One physics world: the real throw"
 created: 2026-12-29
-updated: 2026-12-29
-status: fastball thrown by forces alone, curveball still learning
+updated: 2026-12-30
+status: fastball and curveball thrown by forces alone, both in batting practice
 ---
 
 # The real throw
@@ -76,21 +76,30 @@ One pitcher, one fastball and one curveball, by forces alone.
 | Break        | The flight the game already uses, fed with this speed and spin, against the measured averages                      |
 | Cost         | Milliseconds for one pitch on the server, and steps a second                                                       |
 
-### Result: the fastball
+### Result: both pitches
 
-A 95 kg pitcher whose joints turn by limited torques, and a ball that only touches his fingers. He learned the pitch in about 25 minutes by trying small changes of timing and keeping what threw better.
+A 95 kg pitcher whose joints turn by limited torques, and a ball that only touches his fingers. He learned each pitch in about an hour and a half by trying small changes of timing and keeping what threw better.
 
-| What                          | Trial                  | Real pitchers                                                                                                                                                                                           |
-| ----------------------------- | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Speed                         | 86 mph                 | 90 to 97 mph. **Too slow.**                                                                                                                                                                             |
-| Spin                          | 1,810 to 1,870 rpm     | 2,200 to 2,300 rpm. **Too little.** Backspin with some side spin, the right way round                                                                                                                   |
-| When the ball starts to turn  | In the last 10 ms      | Just before release                                                                                                                                                                                     |
-| Elbow, load sideways          | 70 N m                 | 64 N m, and 73 ± 20 N m in another study. Nobody set this: it follows from the motion                                                                                                                   |
-| Elbow straightens             | 2,520 degrees a second | About 2,300 to 2,450 ([review](https://pmc.ncbi.nlm.nih.gov/articles/PMC3445126/)). The learning was told not to go far beyond                                                                          |
-| Shoulder turns in             | 2,530 degrees a second | About 7,500. **Far too slow**, and most likely where the missing speed is: the recorded motion he aims at doesn't lay the arm back as far as a professional does                                        |
-| Rise and run from spin        | 36 cm up, 22 cm across | Worked out with the usual fit for lift by spin                                                                                                                                                          |
-| Longer or shorter time steps  | 86.0 to 86.6 mph       | 4,000 to 8,000 steps a second give the same pitch                                                                                                                                                       |
-| Cost of one pitch, once known | About half a second    | A skipped game has about 300, so **working out every pitch is out of the question**. It has to be worked out once for each pitcher, pitch and stage of tiredness (question 2), in watched games as well |
+| What                          | Fastball                                                 | Curveball                                   | Real pitchers                                                                                                                                            |
+| ----------------------------- | -------------------------------------------------------- | ------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Speed                         | 91 mph. Another try reached 93, but too low at the plate | 79 mph                                      | Fastball 90 to 97, curveball 75 to 82                                                                                                                    |
+| Spin                          | 1,860 to 1,940 rpm. **Too little**                       | 2,390 to 2,520 rpm                          | Fastball 2,200 to 2,300, curveball 2,300 to 2,800                                                                                                        |
+| When the ball starts to turn  | In the last 10 ms                                        | Slowly from 30 ms, most of it in the last 8 | Just before release                                                                                                                                      |
+| Elbow, load sideways          | 86 N m, up to 101 in the finest measurement              | 87 N m, up to 101                           | 64 N m, and 73 ± 20 N m in another study. Nobody set this at first; the learning was then told to stay near 85                                           |
+| Elbow bent at the release     | 33 degrees                                               | 33 degrees                                  | About 25                                                                                                                                                 |
+| Elbow straightens             | 2,780 degrees a second                                   | 2,410 degrees a second                      | About 2,300 to 2,450 ([review](https://pmc.ncbi.nlm.nih.gov/articles/PMC3445126/)). A little too fast                                                    |
+| Shoulder turns in             | 2,340 degrees a second                                   | 3,890 degrees a second                      | About 7,500. **Far too slow**                                                                                                                            |
+| Moved by spin                 | 35 cm up, 21 cm to his arm side                          | 29 cm down, 25 cm to his glove side         | Worked out with the usual fit for lift by spin                                                                                                           |
+| Longer or shorter time steps  | 90.6 to 91.1 mph                                         | 79.4 to 79.8 mph                            | 4,000 to 8,000 steps a second give the same pitch                                                                                                        |
+| Cost of one pitch, once known | About half a second                                      | The same                                    | A skipped game has about 300, so **working out every pitch is out of the question**. It has to be worked out once (question 2), in watched games as well |
+
+What brought the fastball from 86 to more than 90 mph: his elbow was still bent 50 degrees when the ball left. He now has more knots of timing in the last 45 ms and is told how straight a real elbow is by then. No joint got stronger.
+
+How high the ball comes had to be learned too: the first good curveball landed in front of the plate.
+
+The two recorded movements they aim at, windup and stretch, are the same to a few centimeters over the last quarter second. So one windup serves both pitches, and nobody can tell them apart early.
+
+Not tried to the end: a shoulder blade that swings forward round the ribs. Thorax, then shoulder blade, then arm is the order found in 72 pitchers (2023), and the trial can carry it, but its strength in pitchers was found nowhere.
 
 How far a small error goes, at the plate: one degree at one joint moves the ball 5 to 25 cm, letting go half a millisecond earlier 11 cm. So misses by a real pitcher's size need errors of a degree or two, and no luck.
 

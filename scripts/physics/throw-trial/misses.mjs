@@ -5,11 +5,13 @@
  */
 import { readFileSync } from "node:fs";
 
-import { KNOTS, LEARNED, readAim, throwBall } from "./throw.mjs";
+import { layoutOf, LEARNED, readAim, throwBall } from "./throw.mjs";
 
 const [, , file, seq, kind, learned] = process.argv;
 const aim = readAim(JSON.parse(readFileSync(file))[seq]);
 const x = Float64Array.from(JSON.parse(readFileSync(learned)).best);
+/** Knots of one learned row: how many depends on when it was learned. */
+const [rows, { length: each }] = layoutOf(x);
 const base = throwBall(aim, { x, kind });
 /** Metres off at the front of the plate, without the pull of air, which both share. */
 const plate = (r) => {
@@ -30,15 +32,15 @@ for (const ms of [-1, -0.5, 0.5, 1])
   say(
     `fingers ${ms} ms later`,
     throwBall(aim, {
-      x: x.map((v, i) => (i === LEARNED.length * KNOTS.length ? v + ms / 10 : v)),
+      x: x.map((v, i) => (i === x.length - 6 ? v + ms / 10 : v)),
       kind,
     }),
   );
-for (const [n, [name, range]] of LEARNED.entries())
+for (const [n, [name, range]] of LEARNED.slice(0, rows).entries())
   say(
     `${name} 1 degree more`,
     throwBall(aim, {
-      x: x.map((v, i) => (Math.floor(i / KNOTS.length) === n ? v + Math.PI / 180 / range : v)),
+      x: x.map((v, i) => (Math.floor(i / each) === n ? v + Math.PI / 180 / range : v)),
       kind,
     }),
   );

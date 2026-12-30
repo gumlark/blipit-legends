@@ -1,17 +1,17 @@
 /**
  * Writes one learned pitch as frames: where every bone and the ball are, and the force in each joint.
  *
- *   node record.mjs <recorded.json> <sequence> <fastball|curveball> <learned.json> <out.json>
+ *   node record.mjs <recorded.json> <sequence> <fastball|curveball> <learned.json> <out.json> [seconds after release]
  */
 import { readFileSync, writeFileSync } from "node:fs";
 
-import { frameOf, KNOTS, LEARNED, Q, readAim, throwBall, V } from "./throw.mjs";
+import { frameOf, Q, readAim, throwBall, V } from "./throw.mjs";
 
 const { add, len, mul, sub, unit, dot } = V;
-const [, , file, seq, kind, learned, out] = process.argv;
+const [, , file, seq, kind, learned, out, after = 0.06] = process.argv;
 const recorded = JSON.parse(readFileSync(file))[seq];
 const x = Float64Array.from(JSON.parse(readFileSync(learned)).best);
-const tempo = 1 + Math.max(-1, Math.min(2, x[LEARNED.length * KNOTS.length + 4])) * 0.25;
+const tempo = 1 + Math.max(-1, Math.min(2, x.at(-2))) * 0.25;
 const at = (v) => [v.x, v.y, v.z];
 const turn = (q) => [q.x, q.y, q.z, q.w];
 const { frames } = recorded;
@@ -40,8 +40,8 @@ let n = 0;
 const result = throwBall(readAim(recorded), {
   x,
   kind,
-  hz: 8000,
-  until: 0.06,
+  hz: 5000,
+  until: Number(after),
   stay: true,
   see: (s) => {
     n += 1;
@@ -119,6 +119,7 @@ const result = throwBall(readAim(recorded), {
       ball,
       bent: s.is,
       torque: s.torque,
+      hips: qh,
       chest: qc,
       palm: turn(s.palm.rotation()),
       gone: s.gone,
@@ -129,7 +130,7 @@ const gone =
   all.find((f, i) => f.gone !== null && all.slice(i).every((g) => g.gone !== null))?.gone ?? null;
 writeFileSync(
   out,
-  JSON.stringify({ kind, gone, result, frames: all }, (_, v) =>
+  JSON.stringify({ tempo, kind, gone, result, frames: all }, (_, v) =>
     typeof v === "number" ? Number(v.toFixed(5)) : v,
   ),
 );

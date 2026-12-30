@@ -88,6 +88,7 @@ const segments = (f, shift = [0, 0, 18.44]) => {
     fore: Q.basis(hinge, b, cross(hinge, b)),
     // Fingers along y, the thumb of a right hand toward -x, the palm looks toward -z.
     hand: spread(d, mul(thumb, -1)),
+    collar: at("clavicle_r"),
     waist: at("spine_02"),
     neck: at("neck_01"),
     sh,
@@ -106,7 +107,7 @@ export const readAim = (recorded) => {
     const [a, b, k] = [all[Math.floor(i)], all[Math.floor(i) + 1], i % 1];
     const out = {};
     for (const n of ["pelvis", "chest", "upper", "fore", "hand"]) out[n] = Q.mix(a[n], b[n], k);
-    for (const n of ["pelvisAt", "waist", "neck", "sh", "el", "wr"])
+    for (const n of ["pelvisAt", "waist", "neck", "collar", "sh", "el", "wr"])
       out[n] = add(mul(a[n], 1 - k), b[n], k);
     return out;
   };
@@ -121,6 +122,12 @@ export const STRENGTH = {
   trunk: { most: [200, 320, 280], fades: [25, 30, 25] },
   // Bringing the arm across, turning it in, lifting it. Fleisig et al. 1995 for the second.
   shoulder: { most: [110, 75, 95], fades: [70, 170, 70] },
+  /**
+   * The shoulder blade and collarbone, which carry the shoulder forward round the ribs. Thorax, then
+   * shoulder blade, then arm is the order in real pitchers. Nobody measured this torque in pitchers:
+   * 600 N at 17 cm from the breastbone is an estimate. Radians it goes to either side.
+   */
+  blade: { most: 100, fades: 25, reach: 0.4 },
   elbow: { most: 60, fades: 75 },
   // Bending the wrist, sideways, turning the forearm.
   wrist: { most: [22, 14, 10], fades: [90, 60, 90] },
@@ -188,7 +195,9 @@ const HZ = 5000;
 /** Newtons per metre of a finger holding on. */
 const PAD = 16000;
 /** Knots of what a pitcher has learned: how far each aim runs ahead of the recording, and when. */
-export const KNOTS = [-0.14, -0.1, -0.07, -0.045, -0.025, -0.01, 0.005];
+export const KNOTS = [-0.14, -0.1, -0.07, -0.045, -0.032, -0.021, -0.01, 0.005];
+/** The first throws were learned with fewer of them near the release. */
+const FEWER = [-0.14, -0.1, -0.07, -0.045, -0.025, -0.01, 0.005];
 export const LEARNED = [
   ["hipsTurn", 0.72],
   ["trunkTurn", 0.9],
@@ -201,17 +210,30 @@ export const LEARNED = [
   ["wristBend", 0.9],
   ["wristSide", 0.45],
   ["forearmTurn", 0.72],
+  ["shoulderForward", 0.5],
 ];
+/** Rows and knots by how much was learned: first without a shoulder blade that moves. */
+const LAYOUTS = { 83: [11, FEWER], 94: [11, KNOTS] };
 export const SIZE = LEARNED.length * KNOTS.length + 6;
+const TAIL = 6;
+export const layoutOf = (x) => LAYOUTS[x.length] ?? [LEARNED.length, KNOTS];
 const knotAt = (x, row, t) => {
-  const last = KNOTS.length - 1;
-  if (t <= KNOTS[0]) return x[row * KNOTS.length] * clamp((t + 0.24) / 0.1, 0, 1);
-  if (t >= KNOTS[last]) return x[row * KNOTS.length + last];
+  const [rows, knots] = layoutOf(x);
+  if (row >= rows) return 0;
+  const last = knots.length - 1;
+  const at = row * knots.length;
+  if (t <= knots[0]) return x[at] * clamp((t + 0.24) / 0.1, 0, 1);
+  if (t >= knots[last]) return x[at + last];
   let i = 0;
-  while (KNOTS[i + 1] < t) i += 1;
-  const k = (t - KNOTS[i]) / (KNOTS[i + 1] - KNOTS[i]);
-  return x[row * KNOTS.length + i] * (1 - k) + x[row * KNOTS.length + i + 1] * k;
+  while (knots[i + 1] < t) i += 1;
+  const k = (t - knots[i]) / (knots[i + 1] - knots[i]);
+  return x[at + i] * (1 - k) + x[at + i + 1] * k;
 };
+/** What was learned with fewer knots or joints, laid over all of them. */
+export const inFull = (x) => [
+  ...LEARNED.flatMap((_, row) => KNOTS.map((t) => knotAt(x, row, t))),
+  ...x.slice(-TAIL),
+];
 
 export const throwBall = (
   recorded,
@@ -232,7 +254,7 @@ export const throwBall = (
   world.numSolverIterations = 8;
   // Fingertips give two or three millimetres when pressed hard.
   world.integrationParameters.contact_natural_frequency = 250;
-  const tail = x.slice(LEARNED.length * KNOTS.length);
+  const tail = x.slice(-TAIL);
   // How much quicker than on the recording he goes about it.
   const tempo = 1 + clamp(tail[4], -1, 2) * 0.25;
   const aimAt = (t) => recorded(t * tempo);
@@ -289,6 +311,29 @@ export const throwBall = (
     going((p) => p.chest),
     spinOf("chest"),
   );
+  // The shoulder blade swings about an upright line of the chest, at the inner end of the collarbone.
+  const moves = layoutOf(x)[0] === LEARNED.length;
+  const collar = add(local(near.chest, near.collar, near.waist), [0, -chestUp, 0]);
+  const bladeAt = mul(add(collar, shoulder), 0.5);
+  const forward = (s) => {
+    const v = Q.turn(Q.inv(s.chest), sub(s.sh, s.collar));
+    const was = sub(shoulder, collar);
+    return clamp(
+      Math.atan2(v[0], v[2]) - Math.atan2(was[0], was[2]),
+      -strength.blade.reach,
+      strength.blade.reach,
+    );
+  };
+  const blade =
+    moves &&
+    body(
+      add(p0.chest, Q.turn(start.chest, bladeAt)),
+      start.chest,
+      kg * 0.02,
+      [0.006, 0.006, 0.006],
+      going((p, s) => add(p.chest, Q.turn(s.chest, bladeAt))),
+      spinOf("chest"),
+    );
   const middle = (s, p, n, joint, c) => add(p[joint], Q.turn(s[n], [0, c, 0]));
   const upperArm = body(
     middle(start, p0, "upper", "sh", uc),
@@ -327,7 +372,13 @@ export const throwBall = (
     return world.createImpulseJoint(j, a, b, true);
   };
   tie(hips, chest, waist, [0, -chestUp, 0]);
-  tie(chest, upperArm, shoulder, [0, -uc, 0]);
+  if (blade) {
+    tie(chest, blade, collar, sub(collar, bladeAt), [
+      [0, 1, 0],
+      [0, 1, 0],
+    ]);
+    tie(blade, upperArm, sub(shoulder, bladeAt), [0, -uc, 0]);
+  } else tie(chest, upperArm, shoulder, [0, -uc, 0]);
   tie(
     upperArm,
     foreArm,
@@ -430,6 +481,32 @@ export const throwBall = (
   };
   const steps = Math.round((until - from) * hz);
   let gone = null;
+  let bent = 0;
+  // What bone and ligament of the elbow carry sideways, from how forearm, hand and ball speed up over
+  // the last 4 ms. `numbers.mjs` measures the same on the recorded frames, more finely.
+  let sideways = 0;
+  const lag = Math.round((0.004 * hz) / 4);
+  const speeds = [];
+  const loadNow = (elbow, side) => {
+    const parts = [
+      foreArm,
+      palm,
+      ball,
+      ...Object.values(fingers).flatMap((f) => f.links.map((l) => l.link)),
+    ];
+    speeds.push(parts.map((b) => arr(b.linvel())));
+    if (speeds.length <= lag) return 0;
+    const before = speeds.shift();
+    const load = parts.reduce(
+      (sum, b, k) => {
+        const gains = mul(sub(speeds.at(-1)[k], before[k]), hz / 4 / lag);
+        const arm = sub(arr(b.translation()), elbow);
+        return add(sum, cross(arm, add(gains, [0, 9.81, 0])), b.mass());
+      },
+      [0, 0, 0],
+    );
+    return Math.abs(dot(load, side));
+  };
   const torque = {};
   const both = (a, b, t) => {
     b.addTorque(box3(t), true);
@@ -444,7 +521,7 @@ export const throwBall = (
       arrQ(b.rotation()),
     );
     const [wh, wc, wu, wf, wp] = [hips, chest, upperArm, foreArm, palm].map((b) => arr(b.angvel()));
-    for (const b of [hips, chest, upperArm, foreArm, palm]) {
+    for (const b of [hips, chest, upperArm, foreArm, palm, ...(blade ? [blade] : [])]) {
       b.resetForces(true);
       b.resetTorques(true);
     }
@@ -528,6 +605,20 @@ export const throwBall = (
       ),
     );
 
+    if (blade) {
+      const turned = Q.mul(Q.inv(qc), arrQ(blade.rotation()));
+      const now = 2 * Math.atan2(turned[1], turned[3]);
+      const rel = dot(sub(arr(blade.angvel()), wc), cy);
+      const { most, fades, reach } = strength.blade;
+      const wanted = clamp(forward(aim) + learned(11), -reach, reach);
+      let got = drive((wanted - now) * 900 - rel * 8, rel, most, fades, "shoulder blade");
+      torque["shoulder blade"] = got;
+      // Ribs and ligaments end the way.
+      const past = Math.abs(now) - reach;
+      if (past > 0) got -= Math.sign(now) * past * 3000 + rel * 6;
+      both(chest, blade, mul(cy, got));
+    }
+
     // Shoulder: across the chest, about the arm itself, and up.
     const armIn = Q.mul(qc, Q.mul(Q.inv(aim.chest), aim.upper));
     const a = Q.turn(qu, [0, 1, 0]);
@@ -569,7 +660,10 @@ export const throwBall = (
       "elbow",
     );
     torque.elbow = et;
-    if (gone === null) fastest("elbow straightens", -er);
+    if (gone === null) {
+      fastest("elbow straightens", -er);
+      bent = is;
+    }
     if (is < 0.2) et += (0.2 - is) * 500 - Math.min(0, er) * 3;
     both(upperArm, foreArm, mul(h, et));
 
@@ -644,6 +738,13 @@ export const throwBall = (
       torque[name] = Math.min(size, top);
     }
     world.step();
+    if ((i & 3) === 3 && gone === null) {
+      const qe = arrQ(foreArm.rotation());
+      const w = Q.turn(qe, [0, 1, 0]);
+      const elbow = add(arr(foreArm.translation()), w, -fc);
+      const load = loadNow(elbow, cross(Q.turn(qe, [1, 0, 0]), w));
+      if (t > -0.12) sideways = Math.max(sideways, load);
+    }
     if ((i & 3) === 3 || see) {
       let touched = false;
       world.contactPairsWith(ball.collider(0), () => {});
@@ -671,7 +772,7 @@ export const throwBall = (
         points: {
           waist: onto(chest, [0, -chestUp, 0]),
           neck: onto(chest, neckAt),
-          shoulder: onto(chest, shoulder),
+          shoulder: blade ? onto(blade, sub(shoulder, bladeAt)) : onto(chest, shoulder),
           elbow: onto(upperArm, [0, upper - uc, 0]),
         },
       });
@@ -692,6 +793,10 @@ export const throwBall = (
     peak,
     rates,
     held: gone === null,
+    /** Radians that the elbow is bent as the ball leaves. */
+    bent,
+    /** Newton metres that bend the elbow sideways at most. */
+    sideways,
     away: len(hand),
   };
   world.free();
