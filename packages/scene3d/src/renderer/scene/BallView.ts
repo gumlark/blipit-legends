@@ -97,11 +97,12 @@ const FROM_BELOW: Record<Surface, Vec3> = {
 };
 /**
  * How much of the ball each hand is round, and how far the rim stands up past the middle of the
- * ball, in its radii, with the hand open and shut. Fingers let far more light through than a glove.
+ * ball, in its radii, with the hand open and shut. Fingers let far more light through than a glove:
+ * white leather under them stays about as light as a shirt that is in the shade too.
  */
 const HOLDS = {
   glove: { round: 1, open: 0.5, shut: 2 },
-  bare: { round: 0.5, open: -0.4, shut: 0.2 },
+  bare: { round: 0.25, open: -0.4, shut: 0.2 },
 };
 /** Seconds a television camera's shutter is open for one picture of play at full speed. */
 const SHUTTER = 1 / 2000;
@@ -212,8 +213,12 @@ export class BallView {
         ...hold.opens,
         lerp(bare.round, glove.round, hold.gloved) * hold.share,
       );
-      around.rim.value.set(lerp(inBare, inGlove, hold.gloved), hold.shut);
-    } else around.opens.value.w = 0;
+      around.rim.value.set(
+        lerp(inBare, inGlove, hold.gloved),
+        hold.shut * hold.gloved,
+        (1 - hold.gloved) * hold.share,
+      );
+    } else around.opens.value.w = around.rim.value.z = 0;
     // On its own only the park's shadow map throws its shadow on the wall, which is close by then.
     this.mesh.castShadow = !inHand && distanceToWall(x, z) < NEAR_WALL;
     // Drawn larger than life, it still spins and rolls, until it is a speck without seams. In a

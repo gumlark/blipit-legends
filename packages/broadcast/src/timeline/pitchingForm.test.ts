@@ -1,7 +1,10 @@
+import { gripPitch } from "@blipit/engine/testing";
 import { getMotionInfo } from "@blipit/scene3d/motion";
+import { FORCED } from "@blipit/scene3d/motion/forcedThrows";
 import { distance } from "@blipit/scene3d/motion/testProbe";
 import { handPoint } from "@blipit/scene3d/timeline/sampling";
-import type { PlayEvent } from "@feat/gameplay/context/playEvents";
+import type { ActorTrack } from "@blipit/scene3d/timeline/types";
+import type { PitchEvent, PlayEvent } from "@feat/gameplay/context/playEvents";
 import { loadGameEngine } from "@feat/gameplay/engineAdapter";
 import { currentMovement } from "@feat/gameplay/engineAdapter/physics";
 import { expect, it } from "vitest";
@@ -45,6 +48,16 @@ it("gives a league pitchers who throw in clearly different ways", () => {
   expect(share(neverWindsUp)).toBeLessThan(0.35);
 });
 
+/** How he throws the same pitch in a game that was saved before pitchers threw by forces. */
+const formBefore = (event: PitchEvent, { throws, playerId }: ActorTrack) => {
+  const recorded = event.recorded!;
+  const flight = gripPitch(recorded.flight, { pitcherId: playerId!, throws, movement: 0 });
+  const saved = { ...event, recorded: { ...recorded, flight } };
+  const { actors } = buildPlayScript(saved, { stage: null, pacing: "realistic" });
+  const { segments } = actors.find(({ role }) => role === "P")!;
+  return segments.find(({ motion }) => /^pitch_(?:windup|stretch)$/.test(motion))!.params.form;
+};
+
 it("has every pitcher throw all his pitches alike, from where the engine lets go of the ball", async () => {
   const game = startEngineGame(6 + OTHER_GAMES, {}, await loadGameEngine());
   const all = new Map<number, PlayEvent>();
@@ -65,9 +78,15 @@ it("has every pitcher throw all his pitches alike, from where the engine lets go
       movement: currentMovement,
     });
     const pitcher = script.actors.find(({ role }) => role === "P")!;
-    const pitch = pitcher.segments.find(({ motion }) => /^pitch_(?:windup|stretch)$/.test(motion))!;
+    const pitch = pitcher.segments.findLast(({ motion }) =>
+      /^pitch_(?:windup|stretch)$/.test(motion),
+    )!;
     const { form } = pitch.params;
-    expect(form).toEqual(formOf(pitcher.playerId!));
+    // His arm comes from where the throw was worked out, and the rest of the delivery is his own.
+    const { slot } = FORCED[event.recorded!.flight.forced!].motion.form;
+    expect(form).toEqual({ ...formOf(pitcher.playerId!), slot });
+    if (!forms.has(pitcher.playerId!))
+      expect(formBefore(event, pitcher)).toEqual(formOf(pitcher.playerId!));
     const seen = forms.get(pitcher.playerId!) ?? new Set();
     forms.set(pitcher.playerId!, seen.add(JSON.stringify(form)));
     kinds.add(event.recorded!.flight.kind);

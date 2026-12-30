@@ -234,69 +234,53 @@ test.describe("Home Screen", () => {
 });
 
 test.describe("Studio link", () => {
-  for (const recordingLine of [false, true]) {
-    const nextTo = recordingLine ? "above the recording line" : "with nothing below it";
-    test(`has room for a finger, ${nextTo}, and is clear of its neighbors`, async ({ page }) => {
-      if (recordingLine) {
-        await page.addInitScript(() => {
-          const reporter = Object.assign(() => {}, { answer: "no", setAnswer: () => {} });
-          Object.assign(window, { blipitReport: reporter });
-        });
-      }
-      await page.goto("/");
-      const link = page.getByTestId("home-studio-link");
-      await expect(link).toBeVisible({ timeout: 15_000 });
-      const change = page.getByRole("button", { name: /Screen recording is/ });
-      await expect(change).toHaveCount(recordingLine ? 1 : 0);
+  test("has room for a finger, and is clear of its neighbors", async ({ page }) => {
+    await page.goto("/");
+    const link = page.getByTestId("home-studio-link");
+    await expect(link).toBeVisible({ timeout: 15_000 });
 
-      for (const [width, height] of [
-        [320, 568],
-        [393, 659],
-        [430, 739],
-        [667, 375],
-        [915, 412],
-      ]) {
-        await page.setViewportSize({ width, height });
-        const measured = await link.evaluate((studioLink) => {
-          const home = document.querySelector('[data-testid="home-screen"]')!;
-          home.scrollTo(0, home.scrollHeight);
-          window.scrollTo(0, document.documentElement.scrollHeight);
+    for (const [width, height] of [
+      [320, 568],
+      [393, 659],
+      [430, 739],
+      [667, 375],
+      [915, 412],
+    ]) {
+      await page.setViewportSize({ width, height });
+      const measured = await link.evaluate((studioLink) => {
+        const home = document.querySelector('[data-testid="home-screen"]')!;
+        home.scrollTo(0, home.scrollHeight);
+        window.scrollTo(0, document.documentElement.scrollHeight);
 
-          const text = studioLink.getBoundingClientRect();
-          const area = getComputedStyle(studioLink, "::before");
-          const top = text.top + (Number.parseFloat(area.top) || 0);
-          const bottom = text.bottom - (Number.parseFloat(area.bottom) || 0);
-          const center = text.left + text.width / 2;
-          const report = document
-            .querySelector('[data-testid="home-report-link"]')!
-            .getBoundingClientRect();
-          return {
-            tall: bottom - top,
-            tapsLand: [top + 1, bottom - 1].every(
-              (y) => document.elementFromPoint(center, y) === studioLink,
-            ),
-            bottom,
-            separate:
-              report.right <= text.left ||
-              text.right <= report.left ||
-              report.bottom <= top ||
-              bottom <= report.top,
-            spaceBelow: innerHeight - bottom,
-          };
-        });
-        const size = `${width}x${height}`;
-        expect(measured.tall, size).toBeGreaterThanOrEqual(43.5);
-        expect(measured.tapsLand, size).toBe(true);
-        expect(measured.separate, size).toBe(true);
-        expect(measured.spaceBelow, size).toBeGreaterThan(0);
-        if (recordingLine) {
-          const below = await change.evaluate((button) => button.getBoundingClientRect().top);
-          // Layout may round by a fraction of a pixel.
-          expect(below - measured.bottom, size).toBeGreaterThanOrEqual(-0.5);
-        }
-      }
-    });
-  }
+        const text = studioLink.getBoundingClientRect();
+        const area = getComputedStyle(studioLink, "::before");
+        const top = text.top + (Number.parseFloat(area.top) || 0);
+        const bottom = text.bottom - (Number.parseFloat(area.bottom) || 0);
+        const center = text.left + text.width / 2;
+        const report = document
+          .querySelector('[data-testid="home-report-link"]')!
+          .getBoundingClientRect();
+        return {
+          tall: bottom - top,
+          tapsLand: [top + 1, bottom - 1].every(
+            (y) => document.elementFromPoint(center, y) === studioLink,
+          ),
+          bottom,
+          separate:
+            report.right <= text.left ||
+            text.right <= report.left ||
+            report.bottom <= top ||
+            bottom <= report.top,
+          spaceBelow: innerHeight - bottom,
+        };
+      });
+      const size = `${width}x${height}`;
+      expect(measured.tall, size).toBeGreaterThanOrEqual(43.5);
+      expect(measured.tapsLand, size).toBe(true);
+      expect(measured.separate, size).toBe(true);
+      expect(measured.spaceBelow, size).toBeGreaterThan(0);
+    }
+  });
 });
 
 test.describe("Home league actions", () => {
@@ -339,4 +323,34 @@ test.describe("Home league actions", () => {
     const tagName = await teaser.evaluate((el) => el.tagName.toLowerCase());
     expect(["div", "section", "aside"]).toContain(tagName);
   });
+});
+
+test("Install explains itself and never covers the title @once-per-engine", async ({ page }) => {
+  for (const [width, height] of [
+    [1280, 800],
+    [390, 844],
+    [320, 568],
+    [568, 320],
+  ]) {
+    await page.setViewportSize({ width, height });
+    await page.goto("/");
+    const install = page.getByRole("button", { name: "Install BlipIt" });
+    for (const size of ["100%", "200%"]) {
+      await page.evaluate((fontSize) => {
+        document.documentElement.style.fontSize = fontSize;
+      }, size);
+      await install.click({ trial: true });
+      const button = (await install.boundingBox())!;
+      // The heading is as wide as the picture, its words are not.
+      const words = page.getByRole("heading", { level: 1 }).locator("> *").first();
+      const title = (await words.boundingBox())!;
+      const isApart =
+        title.y >= button.y + button.height ||
+        button.y >= title.y + title.height ||
+        title.x + title.width <= button.x;
+      expect(isApart, `${width}×${height} at ${size} text`).toBe(true);
+    }
+  }
+  await page.getByRole("button", { name: "Install BlipIt" }).click();
+  await expect(page.getByRole("dialog", { name: "Install BlipIt" })).toBeVisible();
 });

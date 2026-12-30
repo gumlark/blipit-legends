@@ -309,18 +309,18 @@ describe("pickoff graphics", () => {
   it.each([
     [449, "Back safely at third", "A DH"],
     [1461, "Back safely at first", "A DH"],
-    [2077, "Picked off at first", "A DH"],
+    [3502, "Picked off at first", "A DH"],
     [178, "Wild throw", "A DH takes second"],
     [3716, "Disengagement violation", "Each runner advances · 1 run scores"],
     [77168, "Wild throw", "A DH scores"],
   ] as const)("reports the actual ruling for seed %i", (seed, title, detail) => {
     const event = throwToBase(seed);
     expect(build(event)).toMatchObject([
-      { id: `${event.seq}-pickoff`, kind: "play", team: seed === 2077 ? 1 : 0, title, detail },
+      { id: `${event.seq}-pickoff`, kind: "play", team: seed === 3502 ? 1 : 0, title, detail },
     ]);
   });
   it("finishes the play before the break, except after the game ends", () => {
-    const event = throwToBase(2077, 2);
+    const event = throwToBase(3502, 2);
 
     expect(build(event).map((g) => g.kind)).toEqual(["play", "inning", "due"]);
     const state = event.after;

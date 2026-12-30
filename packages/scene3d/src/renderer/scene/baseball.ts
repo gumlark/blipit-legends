@@ -178,8 +178,9 @@ export interface Surroundings {
   wear: { value: number };
   /** In a hand: from the middle of the ball to where the light comes in, and how much of it is held. */
   opens: { value: Vector4 };
-  /** How far what holds it stands up round it, in radii past its middle, and how shut it is. */
-  rim: { value: Vector2 };
+  /** How far what holds it stands up round it, in radii past its middle, how shut a glove is, and
+   * how much of it is in a bare hand. */
+  rim: { value: Vector3 };
 }
 
 /** On the ground it keeps the sky's light from its own underside; the little that is left is the ground's. */
@@ -203,6 +204,8 @@ if (opens.w > 0.0) {
   // The green of the grass doesn't get in there either.
   reflectedLight.indirectDiffuse = mix(reflectedLight.indirectDiffuse, vec3(luminance(reflectedLight.indirectDiffuse)), 0.8 * opens.w * (1.0 - open));
   reflectedLight.indirectDiffuse *= mix(vec3(1.0), inside, opens.w);
+  // Its white is kept low so that the sun doesn't burn it out. In the shade of a hand it would be gray.
+  reflectedLight.indirectDiffuse *= 1.0 + 0.35 * rim.z;
   reflectedLight.indirectSpecular *= mix(1.0, open, opens.w);
 #if NUM_DIR_LIGHTS > 0
   // The sun that falls into the open glove comes back off the leather, in its color.
@@ -217,7 +220,7 @@ ${FINE_SHADOW}
 uniform vec4 heldBall;
 uniform vec3 lining;
 uniform vec4 opens;
-uniform vec2 rim;
+uniform vec3 rim;
 uniform vec2 grass;
 /** How much of a lamp blades of grass keep from a place on the ball: thin pointed shadows, denser lower down. */
 float behindBlades(vec3 place, vec3 lamp) {
@@ -335,7 +338,7 @@ function sew(this: MeshStandardMaterial, shader: WebGLProgramParametersWithUnifo
     .replace(
       "#include <lights_fragment_begin>",
       `isFineBall = fineLamp.w > 0.0 && heldBall.w > 0.0 && distance(heldBall.xyz, cameraPosition - vViewPosition * mat3(viewMatrix)) < 1.5 * heldBall.w;
-      float inHand = isFineBall ? min(1.0, 2.0 * opens.w) : 0.0;
+      float inHand = isFineBall ? min(1.0, 4.0 * opens.w) : 0.0;
       ${ShaderChunk.lights_fragment_begin.replace(
         "directionalLightShadow.shadowBias",
         `directionalLightShadow.shadowBias - inHand * ${SHADOW_BEFORE.toFixed(6)}`,
@@ -366,7 +369,7 @@ export const baseballMaterial = (): MeshStandardMaterial => {
     soil: { value: 0 },
     wear: { value: 0 },
     opens: { value: new Vector4(0, 1, 0, 0) },
-    rim: { value: new Vector2() },
+    rim: { value: new Vector3() },
   } satisfies Surroundings;
   material.onBeforeCompile = sew;
   return material;

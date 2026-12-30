@@ -1,7 +1,9 @@
 import "fake-indexeddb/auto";
 
+import { physiqueOf } from "@blipit/broadcast/timeline/physique";
 import { castFor } from "@blipit/broadcast/timeline/stage";
 import { advance, createGame, keepUp, openSaved, saveGame, startRunning } from "@blipit/engine";
+import { REFERENCE_HEIGHT } from "@blipit/scene3d/motion/physique";
 import { makeEngineGameStore } from "@feat/engineGames/storage/engineGameStore";
 import { NEUTRAL_WEATHER } from "@feat/gameplay/context/ballInPlay";
 import { AVERAGE_FIELDING, estimatedFielding } from "@shared/utils/fielding";
@@ -204,6 +206,20 @@ describe("what the engine is told before the first pitch", () => {
     expect(players.A1.ratings.contact).toBeCloseTo((60 - 10 - 50) / 3);
   });
 
+  it("counts everybody as tall as he is drawn, so that his hand is where the ball leaves it", () => {
+    const team = structuredClone(state);
+    const [first, second, third] = team.lineupOrder[0];
+    team.playerOverrides[0][first] = { physical: { heightCm: 168, bulk: 0.2, softness: 0.1 } };
+    team.playerOverrides[0][second] = { physical: { heightCm: 194 } };
+    team.playerOverrides[0][third] = {};
+    const { players } = setupFrom(team, 1).teams[0];
+    for (const [playerId, { heightCm }] of Object.entries(players)) {
+      const drawn = physiqueOf(team, { team: 0, playerId, role: "batter" });
+      expect(heightCm).toBeCloseTo(drawn.height * REFERENCE_HEIGHT, 6);
+    }
+    expect(new Set(Object.values(players).map((p) => p.heightCm)).size).toBeGreaterThan(10);
+  });
+
   it("applies small independent, bounded height and weight tradeoffs to hitters and pitchers", () => {
     const team = structuredClone(state);
     const batter = team.lineupOrder[0][0];
@@ -226,12 +242,12 @@ describe("what the engine is told before the first pitch", () => {
     expect(players[pitcher].ratings.velocity).toBe(original[pitcher].ratings.velocity);
 
     team.playerOverrides[0][batter].physical = { heightCm: 999, weightKg: -999 };
-    expect(setupFrom(team, 1).teams[0].players[batter].heightCm).toBe(201);
+    expect(setupFrom(team, 1).teams[0].players[batter].heightCm).toBe(215);
     const bounded = setupFrom(team, 1).teams[0].players[batter].ratings;
     expect(bounded.power - original[batter].ratings.power).toBeCloseTo(-0.5);
     expect(bounded.speed - original[batter].ratings.speed).toBeCloseTo(0.5);
     team.playerOverrides[0][batter].physical = { heightCm: NaN, weightKg: 100 };
-    expect(setupFrom(team, 1).teams[0].players[batter].heightCm).toBeUndefined();
+    expect(setupFrom(team, 1).teams[0].players[batter].heightCm).toBe(original[batter].heightCm);
     expect(setupFrom(team, 1).teams[0].players[batter].ratings.power).toBeCloseTo(
       original[batter].ratings.power + 0.4,
     );

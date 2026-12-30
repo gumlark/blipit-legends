@@ -17,6 +17,9 @@ export interface Controlled {
   meters: "on" | "off";
 }
 
+/** What a player did between two pitches: another level, other pitches, or a key instead of a button. */
+export type Choice = "level" | "pitches" | "shortcut";
+
 const NONE = { pitches: 0, swings: 0, contacts: 0 };
 
 /** The best that is known of the announcer. "quiet": nothing called for a word. */
@@ -31,6 +34,7 @@ export class PracticeReport {
   private seconds = 0;
   private told = "";
   private announcer: Told | "quiet" = "quiet";
+  private readonly chosen = new Set<Choice>();
 
   constructor(
     private readonly mode: Mode,
@@ -58,6 +62,11 @@ export class PracticeReport {
     if (touched) this.counts.contacts += 1;
   }
 
+  /** Only what the player chose. A level that goes up by itself doesn't count. */
+  chose(choice: Choice): void {
+    this.chosen.add(choice);
+  }
+
   /** Once a line was heard, that counts, whatever else went wrong. */
   announced(told: Told): void {
     if (TOLD.indexOf(told) > TOLD.indexOf(this.announcer)) this.announcer = told;
@@ -74,9 +83,18 @@ export class PracticeReport {
     if (this.counts.pitches === 0) return;
     const { mode, counts, speed, announcer } = this;
     const seconds = Math.round(this.seconds);
-    // Nobody talks at pitching practice.
-    const talk: Record<string, string> = mode === "batting" ? { announcer } : {};
-    sendEvent("practice_played", { mode, ...counts, speed, seconds, ...talk });
+    // Nobody talks at pitching practice, and there is nothing to choose yet.
+    const batting: Record<string, string> = {
+      announcer,
+      level_choice: this.chosen.has("level") ? "changed" : "kept",
+      pitch_choice: this.chosen.has("pitches") ? "changed" : "kept",
+      shortcuts: this.chosen.has("shortcut") ? "used" : "none",
+    };
+    sendEvent("practice_played", {
+      ...{ mode, ...counts, speed, seconds },
+      ...(mode === "batting" ? batting : {}),
+    });
+    this.chosen.clear();
     this.announcer = "quiet";
     this.counts = { ...NONE };
     this.seconds = 0;

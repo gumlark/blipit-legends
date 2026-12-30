@@ -61,7 +61,7 @@ const measure = (event: ReturnType<typeof attempt>) => {
 };
 
 it.each(
-  [13, 29, 449, 2077, 1461, 178, 3716, 77168].flatMap((seed) =>
+  [13, 29, 449, 3502, 1461, 178, 3716, 77168].flatMap((seed) =>
     [0, 160, 215].map((heightCm) => ({ seed, heightCm })),
   ),
 )(
@@ -186,7 +186,7 @@ it.each(
 );
 
 it.each([390 / 844, 16 / 9])("keeps the ball and returning runner on TV at aspect %f", (aspect) => {
-  for (const seed of [13, 2077, 1461, 178, 3716, 29, 449, 77168]) {
+  for (const seed of [13, 3502, 1461, 178, 3716, 29, 449, 77168]) {
     const event = attempt(seed);
     const { script, zero, when } = measure(event);
     const { base, returnTick, miss } = event.pickoff;
@@ -218,7 +218,7 @@ it.each([390 / 844, 16 / 9])("keeps the ball and returning runner on TV at aspec
 });
 
 it("closes the half only after the tag on the third out", () => {
-  const event = attempt(2077, 2);
+  const event = attempt(3502, 2);
   expect(event.endsHalf).toBe(true);
   const { script, when } = measure(event);
   expect(script.revealAt).toBeGreaterThan(when(event.pickoff.tagTick!));
@@ -341,7 +341,7 @@ it.each([390 / 844, 16 / 9])("shows the standing tag at third side-on at aspect 
   }
 });
 
-it.each([13, 29, 2077])("gives the diving runner room to stand after the tag, seed %i", (seed) => {
+it.each([13, 29, 3502])("gives the diving runner room to stand after the tag, seed %i", (seed) => {
   const event = attempt(seed);
   const { script, when } = measure(event);
   const runner = script.actors.find((a) => a.role === "runner_" + event.pickoff.base)!;

@@ -81,23 +81,58 @@ test("the recording question is asked once and leaves the menu usable", async ({
     Object.assign(window, { blipitReport: reporter });
   });
   await page.goto("/");
-  const question = page.getByRole("region", { name: /May we record/ });
+  const question = page.getByRole("region", { name: /Can we record/ });
   await expect(question).toBeInViewport();
   await page.getByTestId("home-help-button").click({ trial: true });
   await question.getByRole("button", { name: "No thanks" }).click();
   await expect(question).toBeHidden();
   await page.reload();
-  await expect(page.getByRole("button", { name: /Screen recording is off/ })).toBeVisible();
+  await expect(page.getByTestId("home-help-button")).toBeVisible();
   await expect(question).toBeHidden();
 });
+
+for (const name of ["OK", "No thanks", "Close"]) {
+  test(`the page stays where it is after ${name}`, async ({ page }) => {
+    await page.addInitScript(() => {
+      const setAnswer = (given: string) => (reporter.answer = given);
+      const reporter = Object.assign(() => {}, { answer: undefined as unknown, setAnswer });
+      Object.assign(window, { blipitReport: reporter });
+    });
+    // Low enough that the page has something to scroll, on a computer too.
+    const { width } = page.viewportSize()!;
+    await page.setViewportSize({ width, height: 420 });
+    await page.goto("/");
+    const question = page.getByRole("region", { name: /Can we record/ });
+    await expect(question).toBeInViewport();
+    const place = () =>
+      page.getByTestId("home-screen").evaluate((home) => ({
+        top: home.getBoundingClientRect().top,
+        inside: home.scrollTop,
+        scrolls: Math.max(
+          home.scrollHeight - home.clientHeight,
+          document.documentElement.scrollHeight - innerHeight,
+        ),
+      }));
+    const before = await place();
+    await question.getByRole("button", { name, exact: true }).click();
+    await expect(question).toBeHidden();
+    // Two frames, in which a focused element would have been scrolled to.
+    await page.evaluate(
+      () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
+    );
+    const after = await place();
+    expect(after.scrolls).toBeGreaterThan(50);
+    expect([after.top, after.inside]).toEqual([before.top, before.inside]);
+  });
+}
 
 test(
   "the question leaves the whole menu within reach on small screens",
   { tag: "@once-per-engine" },
   async ({ page }) => {
     await page.addInitScript(() => Object.assign(window, { blipitReport: () => {} }));
-    const question = page.getByRole("region", { name: /May we record/ });
-    const choices = question.getByRole("button");
+    const question = page.getByRole("region", { name: /Can we record/ });
+    const choices = question.getByRole("button", { name: /^(Don’t count me|No thanks|OK)$/ });
     for (const [width, height] of [
       [360, 640],
       [640, 360],

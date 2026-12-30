@@ -32,6 +32,12 @@ const within = (kinds: readonly PitchKind[], family: Family): readonly PitchKind
 export const familiesOf = (kinds: readonly PitchKind[]): Family[] =>
   FAMILIES.map(({ value }) => value).filter((family) => within(kinds, family).length > 0);
 
+/** The next one in line, and after the last one the first again. */
+export const familyAfter = (family: Family, kinds: readonly PitchKind[]): Family => {
+  const thrown = familiesOf(kinds);
+  return thrown[(thrown.indexOf(family) + 1) % thrown.length]!;
+};
+
 const MIDDLE: PlateSpot = { x: 0, y: 0 };
 /** From this level on some pitches miss the zone, so that letting one go by is worth something. */
 const SOME_MISS = 3;

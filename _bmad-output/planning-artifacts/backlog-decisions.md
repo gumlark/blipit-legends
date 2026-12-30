@@ -150,6 +150,13 @@ Why the stories in [epics.md](epics.md) are the way they are: what the owner ask
   - Of 596 professional catchers in 2015, 71% wore the two-piece mask and 30% the hockey style ([study](https://pmc.ncbi.nlm.nih.gov/articles/PMC5983467)).
   - **Settled by us:** the first version is only for the eye, and headgear lands where the play doesn't go. **Turned down for now:** gear on the ground that a ball can touch, because that changes results and needs the shared world.
 
+### The ring finger and the elbow (18.73)
+
+- **Asked:** The owner on 2026-12-30, after hearing that the ring finger is only placed beside the ball: "Can we log that shortcut in the backlog to fix?"
+- **Joined the same day:** Real hands hold the ball deeper, with the thumb farther under it, seen beside photos of real grips.
+- **Why one round:** All three change speed and spin a little, and each would need all 28 throws learned again.
+- **Why later:** The games get today's throws first ([#867](https://github.com/gumlark/blipit-legends/pull/867)). What looks wrong about the two outer fingers is fixed before that, apart from this.
+
 ### Balls hit back at the pitcher, throws and the hand (18.43, 18.67, 18.58)
 
 - **Glove first:** The pitcher reacts after 0.2 seconds, measured on balls hit back at softball pitchers. What gets by his glove can strike his foot, leg, body or arm. A ball off him is still in flight, so a catch is an out. In 180 games he gloved 0.52 a game and was struck 0.23 times. Runs and double plays stayed within luck.
@@ -163,6 +170,27 @@ Why the stories in [epics.md](epics.md) are the way they are: what the owner ask
 - **Pitches by forces (18.57):** Working out one pitch takes half a second, and a skipped game has 300. **Decided:** Each arm slot and pitch is worked out once and shipped as numbers, for watched and skipped games alike. Pace and aim follow from two rules that were checked against the full throw. **Open:** At big league speed the elbow carries more than the strongest pitchers measured, by one of the two ways it was measured.
 - **Why the park is hard coded (18.45, 13.58):** The owner's question. **Decided:** A park describes itself, and one wrong number turns the whole description down. The picture comes later as a story of its own, because stands, crowd and cameras all hang on it.
 - **Caps, helmets and masks (18.63):** The owner on 2026-12-30: they move by real physics and never by a drawn pop. The drafts wait until the owner has seen them.
+
+### A simpler question about recording (22.36)
+
+- **Asked:** The owner on 2026-12-30: two buttons and the words of Verticopolis, for the next release.
+- **Changed from those words:** BlipIt sets no cookies and doesn't note the language, so it doesn't say so. It does keep the dates of visits on the device.
+- **Kept:** "Don't count me", now as a link. Closing counts as No thanks.
+
+### A Pitching section in the team editor (21.34, 21.35)
+
+- **Asked:** The owner on 2026-12-30: "Can we set any of these options?", about the ways a pitcher throws. To a Pitching section, for after the first release of `next`: "Yes please and add to bmad backlog appropriately".
+- **Why two stories:** Windup, kick, turn and hands are only a look and can change at any time. The arm slot changes how the ball moves, so it belongs to the player's saved record and the engine, with the care that ratings get.
+- **Nobody changes:** A team saved without choices keeps exactly what it has now.
+- **Joined with what was planned:** The forms are 18.59, the pitches 18.34 and 18.35, the own grip 27.29. The section only gathers them in one place.
+- **Still the owner's to decide:** Whether the slot is locked after the first save, whether older teams may choose once, and whether an own grip may be used in real games.
+
+### The team editor after a test (21.30 to 21.33)
+
+- **Asked:** The owner passed on a test's notes on 2026-12-30 and would rather have face, height and skin fixed after saving. That is a wish, not a decision, so a preview comes first.
+- **Why old teams wait for their next save:** Their owners were told that looks can still change.
+- **Order:** The three faults now, the rest after the first release of `next`.
+- **Asked, not a story yet:** Do ratings change as a player plays in leagues? Today they don't, only a pitcher's tiredness goes from game to game. Whether players should get better or worse over seasons is the owner's to decide.
 
 ### Replays for Walt's quips (27.33)
 
@@ -235,6 +263,8 @@ Why the stories in [epics.md](epics.md) are the way they are: what the owner ask
 - **Asked:** The team editor should use the same player picker as batting practice, as one shared component that could also serve elsewhere.
 - **Decided:** A follow-up to PR 677. The component knows nothing about baseball. The owner sees pictures first.
 - **Turned down:** A copy for each screen.
+- **When, and which layout:** The owner on 2026-12-30: "Right after next next release we are making the batter page on practice consistent with the player page on team editor, ya?" From pictures the owner picked buttons at the sides of the 3D picture.
+- **Turned down:** The buttons in a row below the picture leave less room for the settings and are too wide for the narrowest phones. A big Next at the bottom would give orange two meanings. It is better for accessibility, so it comes back for the editor if people keep leaving by mistake.
 
 ### A coach who refills the practice basket (27.32)
 
