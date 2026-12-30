@@ -19,7 +19,10 @@ const ChooseWindow: React.FunctionComponent<Props> = ({ groups, chosen, onChoose
   const { windowProps, focusRef } = useQuestionWindow(onClose);
   const id = React.useId();
   // Whoever is chosen has the focus, so they are in view, but at the very edge.
-  React.useLayoutEffect(() => focusRef.current?.scrollIntoView?.({ block: "center" }), [focusRef]);
+  React.useLayoutEffect(() => {
+    // Newer browsers answer with a promise, which an effect must not return.
+    void focusRef.current?.scrollIntoView?.({ block: "center" });
+  }, [focusRef]);
   return (
     <WideWindow
       {...windowProps}
