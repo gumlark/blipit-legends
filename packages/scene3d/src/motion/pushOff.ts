@@ -132,6 +132,9 @@ export const applyPushOff = (pose: BodyPose, work: PushOff): BodyPose => {
 const FOOT_FROM_HIPS = 56 * DEG;
 const PIVOTS = 13 * DEG;
 
+/** The most that hips held back give before the foot is off the ground, and how far back that is. */
+const GIVES = { most: 1.05, at: 1.75 };
+
 /** A correction this large also decides where the knee points. */
 const CORRECTED = 10 * DEG;
 
@@ -168,10 +171,18 @@ export const easeLegs = (pose: BodyPose, share = 1): BodyPose => {
     return off - clamp(off, -FOOT_FROM_HIPS, FOOT_FROM_HIPS);
   };
   const feet = { l: placedFoot(pose, "l"), r: placedFoot(pose, "r") };
-  // From flat on the ground to free, by degrees: hips and foot share the twist in between.
-  const free = (side: Side): number =>
-    smooth(Math.max((feet[side].ball[1] - 0.004) / 0.03, feet[side].pitch / PIVOTS - 0.5));
-  const held = SIDES.map((side) => (1 - free(side)) * beyond(side, pose.pelvisRot[0]));
+  // From flat on the ground to free, by degrees: hips and foot share the twist in between. Hips that
+  // are held back far come round with the foot as it swings, instead of all at once as it lifts.
+  const free = (side: Side): number => {
+    const { ball, pitch } = feet[side];
+    const slower = 1 + 5 * Math.min(Math.abs(beyond(side, pose.pelvisRot[0])), 1);
+    return smooth(Math.max((ball[1] - 0.004) / 0.03, pitch / PIVOTS - 0.5) / slower);
+  };
+  const held = SIDES.map((side) => {
+    const back = beyond(side, pose.pelvisRot[0]);
+    const gives = Math.sign(back) * GIVES.most * smooth(Math.abs(back) / GIVES.at);
+    return (1 - free(side)) * (back - gives);
+  });
   const hips = share * farthest(held);
   const body = hips === 0 ? pose : turnTrunk(pose, hips, 0);
   const over = { l: 0, r: 0 };

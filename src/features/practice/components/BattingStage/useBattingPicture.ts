@@ -4,12 +4,13 @@ import type { SceneStatus } from "@blipit/broadcast/hooks/useBroadcastScene";
 import type { PlayScript } from "@blipit/broadcast/timeline/playScript";
 import { zoneBox } from "@blipit/scene3d/field/strikeZone";
 import type { ZoneHelp } from "@blipit/scene3d/renderer/ballpark/timingFrame";
+import { bucketOf } from "@blipit/scene3d/timeline/bucket";
 import { sampleBall } from "@blipit/scene3d/timeline/sampling";
 
 import { type BallBasket, loadBasket } from "../../utils/ballBasket";
 import type { BattingRound } from "../../utils/battingRound";
 import { battingView, comeBack, liftOver, lookAfter, refillView, RETURNS, standsOf } from "../../utils/battingView"; // prettier-ignore
-import { inHisHand } from "../../utils/catcherThrows";
+import { bodyOf, coachOf, isFullAt } from "../../utils/bucketCoach";
 import { armOf } from "../../utils/livePitch";
 
 /** Longer than this between two pictures and the pitch waited for the device. */
@@ -60,27 +61,38 @@ export const useBattingPicture = (options: Options) => {
     let tells = round.number > 1 && round.waiting ? round.time : Infinity;
     let isLoading = false;
     let isStopped = false;
-    /** The catcher had balls in his hand in the last picture. */
-    let hadSome = false;
-    const handful = (time: number) => {
-      const catcher = round.picture.script.actors.find(({ role }) => role === "C");
-      return catcher && round.tosses.length ? inHisHand(catcher, round.tosses, time) : [];
+    /** Where the coach has the bucket, and whether all the balls are in it. */
+    const bucketNow = () => {
+      const { script } = round.picture;
+      const coach = coachOf(script);
+      const isThere = coach && round.time >= coach.visible[0] && round.time <= coach.visible[1];
+      return isThere
+        ? {
+            pose: bucketOf(coach, round.time),
+            isFull: isFullAt(coach, round.time),
+            body: bodyOf(coach, round.time),
+          }
+        : null;
     };
     const drawBasket = (seconds: number) => {
       const { current } = basket;
       const arm = armOf(round.picture.script);
       if (current?.arm === arm) {
-        const held = handful(round.time);
-        const isStill = !current.step(seconds) && !held.length && !hadSome;
-        if (!isStill || drawnFor !== current) scene.fillBasket([...current.balls, ...held]);
-        hadSome = held.length > 0;
+        const hadBucket = current.hasBucket;
+        const bucket = bucketNow();
+        current.carry(bucket?.pose ?? null, bucket?.isFull);
+        current.stand(bucket?.body ?? []);
+        const isStill = !current.step(seconds) && hadBucket === current.hasBucket;
+        if (!isStill || drawnFor !== current) scene.fillBasket(current.balls);
         drawnFor = current;
         return;
       }
       if (isLoading) return;
       isLoading = true;
-      // The other arm has its basket on the other side, with as many balls as there were.
-      void loadBasket(arm, current?.left)
+      // The other arm has its basket on the other side, with as many balls as there were. Those that
+      // the coach was pouring in are in it too.
+      const isPouring = round.isRefilling && bucketNow()?.isFull === false;
+      void loadBasket(arm, isPouring ? undefined : current?.left)
         .then((loaded) => {
           if (isStopped) return loaded.dispose();
           current?.dispose();
@@ -92,7 +104,7 @@ export const useBattingPicture = (options: Options) => {
     };
     let drawnFor: BallBasket | null = null;
     let looking: ReturnType<typeof battingView> | null = null;
-    /** The camera was on the catcher, who throws more balls in. */
+    /** The camera was on the coach, who brings more balls. */
     let watched = false;
     /** From where the camera is on its way back, and for how long. */
     let returning: { from: ReturnType<typeof battingView>; since: number } | null = null;
@@ -162,10 +174,9 @@ export const useBattingPicture = (options: Options) => {
           latest.current.onThrower(armOf(round.picture.script));
           onNext();
           tells = isRead ? round.time : round.windsUpAt;
-          if (round.tosses.length) basket.current?.tidy();
+          if (round.isRefilling) basket.current?.tidy();
+          if (round.isNewBucket) basket.current?.carry(null);
         }
-        for (const { t } of round.tosses)
-          if (from < t && round.time >= t) basket.current?.toss(handful(t));
         if (from < round.takes && round.time >= round.takes) basket.current?.take();
         if (round.time >= tells) {
           tells = Infinity;

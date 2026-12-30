@@ -4,6 +4,7 @@ import * as betweenBat from "./clips/betweenBat";
 import * as betweenField from "./clips/betweenField";
 import * as battery from "./clips/betweenPitcher";
 import * as blocking from "./clips/blocking";
+import * as bucket from "./clips/bucket";
 import * as catching from "./clips/catching";
 import * as celebrating from "./clips/celebrating";
 import * as everyone from "./clips/everyone";
@@ -39,7 +40,9 @@ export type LocomotionName =
   | "crew_pull"
   | "crew_cart"
   | "crew_carry"
-  | "crew_chalk";
+  | "crew_chalk"
+  | "bucket_walk"
+  | "bucket_jog";
 
 export const GAITS: Record<LocomotionName, Gait> = {
   walk: WALK,
@@ -52,6 +55,8 @@ export const GAITS: Record<LocomotionName, Gait> = {
   crew_cart: WALK,
   crew_carry: JOG,
   crew_chalk: WALK,
+  bucket_walk: WALK,
+  bucket_jog: JOG,
 };
 export const isLocomotion = (name: MotionName): name is LocomotionName => name in GAITS;
 
@@ -194,4 +199,6 @@ export const CLIPS: Record<Exclude<MotionName, LocomotionName>, ClipBuilder> = {
   crew_hose: groundsWork.crewHose,
   crew_lay: groundsWork.crewLay,
   crew_lift: groundsWork.crewLift,
+  bucket_hold: bucket.bucketHold,
+  bucket_pour: bucket.bucketPour,
 };
