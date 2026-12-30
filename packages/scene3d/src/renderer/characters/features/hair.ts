@@ -11,12 +11,14 @@ import {
   add,
   amount,
   cross,
+  earsOf,
   flatOn,
   type HairJob,
   isUnder,
   lit,
   pad,
   plot,
+  roomBeside,
   type Root,
   scatter,
   toneOf,
@@ -52,6 +54,12 @@ const HANGS = 0.12;
 const falls = ({ hair, hairLength = USUAL_HAIR_LENGTH }: PlayerFeatures): boolean =>
   (hair === "straight" || hair === "curly") && hairLength > HANGS;
 
+/** Metres that a hair at least has, and that a curl stays away from an ear. */
+const [SHORTEST, CURL] = [0.002, 0.004];
+/** A sideburn is in front of an ear, and up to this much higher than its top. */
+const SIDEBURN = 0.02;
+/** How many times as many hairs grow on a whole head as below a hat. */
+const WHOLE = 1.8;
 /** Metres; the skull is about a ball of this size. */
 const ROUND = 0.16;
 
@@ -68,25 +76,34 @@ function* growScalp(hair: Hairdresser, job: HairJob, color: Color): Growing<void
   const looseness = curls ? 0.7 : 0.25;
   const plots = plot(skin, { grows: hairZone, below: hat ? COVERED : undefined });
   yield;
+  const ears = earsOf(skin);
+  const isSideburn = ([, y, z]: Vector) => z > ears.z[1] - 0.004 && y < ears.y[1] + SIDEBURN;
   /** Tied hair runs back to where it is tied, other hair falls down and a little back. */
-  const comb = ({ at, n }: Pick<Root, "at" | "n">): Vector =>
-    unit(flatOn(tied ? [-at[0] * 2, 1.72 - at[1], -0.09 - at[2]] : [0, -1, -0.45], n));
+  const comb = ({ at, n }: Pick<Root, "at" | "n">): Vector => {
+    if (isSideburn(at)) return unit(flatOn([0, -1, 0.05], n));
+    return unit(flatOn(tied ? [-at[0] * 2, 1.72 - at[1], -0.09 - at[2]] : [0, -1, -0.45], n));
+  };
   const height = level === "far" ? 0.9 : 0.2;
   // Close by, the skin itself has the color of hair that lies flat on it.
   if (level === "far" || !(tied || style === "buzz"))
-    pad(hair, plots, {
-      color,
-      light: level === "far" ? 0.8 : 0.5,
-      height: ({ n, thick }) => n.map((k) => k * off * height * Math.sqrt(thick)) as Vector,
-      over: 0.5,
-      along: comb,
-      hat,
-      looseness,
-    });
+    // … and a sideburn is too thin for more than its hairs.
+    pad(
+      hair,
+      level === "far" ? plots : plots.filter((all) => !all.some(({ at }) => isSideburn(at))),
+      {
+        color,
+        light: level === "far" ? 0.8 : 0.5,
+        height: ({ n, thick }) => n.map((k) => k * off * height * Math.sqrt(thick)) as Vector,
+        over: 0.5,
+        along: comb,
+        hat,
+        looseness,
+      },
+    );
   const { share, wider } = amount(job);
   /** Few hairs show behind the ears under others that hang there. */
   const hidden = falls(features) ? 0.8 : 0;
-  const planned = scatter(plots, cut.count * share, random, hairZone).filter(
+  const planned = scatter(plots, cut.count * share * (hat ? 1 : WHOLE), random, hairZone).filter(
     ({ at }) => at[2] > MIDDLE[2] - 0.03 || !random.chance(hidden),
   );
   const scalp = new ScalpMap(plots);
@@ -96,7 +113,11 @@ function* growScalp(hair: Hairdresser, job: HairJob, color: Color): Growing<void
     const { at, n, thick } = root;
     const way = comb(root);
     const side = cross(n, way);
-    const size = (0.25 + 0.75 * thick) * random.range(0.75, 1.15);
+    const grown = (0.25 + 0.75 * thick) * random.range(0.75, 1.15);
+    const room = roomBeside(ears, at, way, (curls ? CURL : 0) + SHORTEST);
+    // Sideburns are short, whatever the rest is like.
+    const most = isSideburn(at) ? Math.min(room, 0.015) : room;
+    const size = Math.min(grown, Math.max(SHORTEST, most) / lies);
     const [aside, start] = [random.range(-0.25, 0.25), random.range(0, 6.3)];
     const spin = random.range(6, 10) * (random.chance(0.5) ? 1 : -1);
     const round = curls ? 0.0035 * random.range(0.7, 1.3) : 0;

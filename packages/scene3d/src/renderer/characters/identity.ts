@@ -28,8 +28,9 @@ export interface Identity extends Omit<Look, "kit"> {
   bat: number;
 }
 
-const toneOf = (face: string, tint: number): number => {
-  const [r, g, b] = people.find((p) => p.face === face)!.tone;
+/** His arms and hands. The cheeks alone are paler: a studio's lamps shone on them. */
+const armsOf = (face: string, tint: number): number => {
+  const [r, g, b] = people.find((p) => p.face === face)!.arms;
   return new Color(r * tint, g * tint, b * tint).getHex();
 };
 const hairOf = (face: string): number => {
@@ -42,10 +43,20 @@ const hexOf = (color: string): number => parseInt(color.slice(1), 16);
 /** The bat somebody without a saved one brings to the plate, and leaves on the grass. */
 export const batColorOf = (id: string): number => hexOf(drawKit(id).batColor);
 
+/** They were photographed in a hat, so there is no picture of their hair for when it comes off. */
+const IN_A_HAT = ["male-adult-15", "pilot-male-02"];
+const featuresOf = (
+  { face, features }: Look,
+  head: CharacterSpec["head"] | undefined,
+): Look["features"] =>
+  head === "none" && !features?.hair && IN_A_HAT.includes(face)
+    ? { ...features, hair: "straight", hairLength: 0.05 }
+    : features;
+
 const AVERAGE: Physique = { height: 1, heavy: 0, lean: 0, power: 0.12 };
 
 export const createIdentity = (
-  spec: Pick<CharacterSpec, "id" | "kind" | "physique">,
+  spec: Pick<CharacterSpec, "id" | "kind" | "physique"> & Partial<Pick<CharacterSpec, "head">>,
   look: Look = new Casting().lookOf(spec),
 ): Identity => {
   const { id, kind, physique = AVERAGE } = spec;
@@ -59,8 +70,8 @@ export const createIdentity = (
     face,
     tint,
     beard,
-    features,
-    skin: toneOf(face, tint),
+    features: featuresOf(look, spec.head),
+    skin: armsOf(face, tint),
     hair,
     // Only a choice about hair touches it: a wider jaw doesn't.
     drawnBeard: dye ? hexOf(dye) : features?.hair ? hair : hairOf(face),
