@@ -21,8 +21,10 @@ export const trailOf = (ball: readonly BallSegment[], time: number): Trod[] => {
   // Fixed moments of the play, so that the trail stays where it is from picture to picture.
   const moments = [time];
   for (let n = Math.floor(time / STEP); n * STEP > time - RISE; n--) moments.push(n * STEP);
-  // And each moment at which a hop begins, which a look every eighth of a second could miss.
-  for (const { t0 } of ball) if (t0 <= time && t0 > time - RISE) moments.push(t0);
+  // And each moment at which a hop begins, which a look every eighth of a second could miss, and the
+  // last one before it: where a roll ends in a glove, the way there stays.
+  for (const { t0 } of ball)
+    for (const t of [t0, t0 - 0.001]) if (t <= time && t > time - RISE) moments.push(t);
   moments.sort((a, b) => b - a);
   const trail = moments.slice(0, POINTS).map((t): Trod => {
     const segment = [...ball].reverse().find(({ t0 }) => t0 <= t);
@@ -81,7 +83,8 @@ float trailPress(vec2 p, out vec2 went) {
     float press = mix(a.z, b.z, h) * (1.0 - smoothstep(${FLAT}, ${EDGE}, length(p - a.xy - back * h)));
     if (press > pressed) {
       pressed = press;
-      went = -back / max(length(back), 1e-3);
+      // A spot on its own, as where it hopped, splays them out from its middle.
+      went = dot(back, back) > 1e-6 ? -normalize(back) : normalize(p - a.xy + 1e-4);
     }
   }
   return pressed;

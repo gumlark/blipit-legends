@@ -25,6 +25,14 @@ describe("the trail that a ball leaves in the grass", () => {
     for (const x of at(1.5).slice(1, 8)) expect(later).toContain(x);
   });
 
+  it("stays where a roll ended in a glove", () => {
+    const caught: BallSegment[] = [
+      { t0: 0, t1: 1.01, kind: "roll", from: [0, 0.037, 0], to: [10, 0.037, 0] },
+      { t0: 1.01, t1: 9, kind: "held", by: "SS", hand: "glove" },
+    ];
+    expect(Math.max(...trailOf(caught, 1.02).map(([x]) => x))).toBeGreaterThan(9.99);
+  });
+
   it("is not laid by a ball in the air or in a glove", () => {
     const high: BallSegment[] = [{ t0: 0, t1: 2, kind: "roll", from: [0, 3, 0], to: [10, 3, 0] }];
     expect(trailOf(high, 1)).toEqual([]);

@@ -197,6 +197,7 @@ export class DustView {
   }
 
   dispose(): void {
+    layTrail([], 0);
     this.scene.remove(this.mesh);
     this.mesh.geometry.dispose();
     this.mesh.material.dispose();
