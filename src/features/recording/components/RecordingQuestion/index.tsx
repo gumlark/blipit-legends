@@ -4,12 +4,11 @@ import { SHOWN_IN_RECORDINGS } from "@feat/recording/masking";
 import { answerQuestion, canAsk, currentAnswer, onAnswer } from "@feat/recording/recording";
 import Icon from "@shared/components/Icon";
 
+import { POLICY } from "../policy";
 import { Answer, Answers, CloseButton, Links, Question, Words } from "./styles";
 
-/** The words are Verticopolis's, but for what BlipIt doesn't do: use cookies and note the language. */
-const POLICY = "https://gumlark.com/privacy";
-
 /**
+ * The words are Verticopolis's, but for what BlipIt doesn't do: use cookies and note the language.
  * Asks once, on the home screen. The answer can be changed in Settings (RecordingSetting).
  * Nothing takes the focus after an answer, or the page would jump to wherever that is.
  */

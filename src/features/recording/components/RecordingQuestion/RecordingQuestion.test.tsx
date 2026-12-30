@@ -108,6 +108,14 @@ it.each([
   expect(recorder.startRecorder).not.toHaveBeenCalled();
 });
 
+it("keeps the policy at hand in Settings after the answer", () => {
+  render(<RecordingSetting />);
+  expect(screen.getByRole("link", { name: "Full privacy policy" })).toHaveAttribute(
+    "href",
+    "https://gumlark.com/privacy",
+  );
+});
+
 it("links to the studio's policy", () => {
   render(<RecordingQuestion />);
   expect(screen.getByRole("link", { name: "Full privacy policy" })).toHaveAttribute(
