@@ -23,10 +23,15 @@ test("every page ends with the footer, at the bottom of the window when the page
   page,
 }) => {
   test.slow();
-  const isDesktop = page.viewportSize()!.width >= 1024;
+  const { width, height } = page.viewportSize()!;
+  // These keep their buttons at the bottom where there is no room for more, as on a phone or a
+  // low window, and nothing comes after them. The next test looks at that.
+  const withoutFooter = [
+    ...(width < 1024 ? ["/teams/new"] : []),
+    ...(height < 800 ? ["/leagues/new"] : []),
+  ];
   for (const path of PAGES) {
-    // Up to a tablet its buttons stay at the bottom, and nothing comes after them.
-    if (path === "/teams/new" && !isDesktop) continue;
+    if (withoutFooter.includes(path)) continue;
     await page.goto(path);
     const footer = page.locator("footer");
     const report = footer.getByRole("link", { name: /^Report a bug or idea/ });

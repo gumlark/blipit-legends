@@ -309,15 +309,17 @@ test.describe("A player's screen", () => {
     await expect(help).toBeHidden();
     await expect(power).toHaveValue("12");
     await link.click();
-    await expect(help).toBeVisible();
+    const onStats = frame.getByRole("heading", { name: "What each stat does" });
+    await expect(onStats).toBeInViewport();
     await page.keyboard.press("Escape");
     await expect(help).toBeHidden();
     await expect(power).toHaveValue("12");
     expect(page.context().pages()).toHaveLength(pages);
 
     // A reload with the window open brings the page back without it.
+    // Leaving while the help still loads can crash the test version of Safari, and its storage with it.
     await link.click();
-    await expect(help).toBeVisible();
+    await expect(onStats).toBeInViewport();
     await page.reload();
     await page.getByTestId("player-tab-ratings").click();
     await expect(power).toHaveValue("12");
