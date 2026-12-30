@@ -174,7 +174,7 @@ export const deliver = (
   const runnersOn = event.before.baseLayout.some(Boolean);
   const flown = shownPitchOf(event)?.flight;
   const forced = flown?.forced && FORCED[flown.forced];
-  if (forced) pitcher.throwsFrom(forced.motion.form.slot);
+  if (forced) pitcher.throwsAlong(forced.motion);
   const motion = runnersOn ? "pitch_stretch" : deliveryOf(personOf(pitcher.track));
   const lead = getMotionInfo(motion).markers.release ?? 1.2;
   const release = assembly.ready + vary.range(0.5, 1.1) + lead;

@@ -1,6 +1,7 @@
 import { type ArmForm, armFormOf, forcedThrowOf, type PitchKind } from "@blipit/engine";
 import type { Vec3 } from "@blipit/scene3d/field/geometry";
 import { jointsOf } from "@blipit/scene3d/motion";
+import { styleOf } from "@blipit/scene3d/timeline/cosmetic";
 import { sampleActor, toWorld } from "@blipit/scene3d/timeline/sampling";
 import type { State } from "@feat/gameplay/context/gameStateTypes";
 import { currentMovement, loadGamePhysics } from "@feat/gameplay/engineAdapter/physics";
@@ -17,9 +18,15 @@ beforeAll(async () => {
   physics = await loadGamePhysics();
 });
 
-const nameOf = (form: ArmForm, winds: boolean): string => {
-  for (let i = 0; ; i++)
-    if (armFormOf(`p${i}`) === form && neverWindsUp(`p${i}`) !== winds) return `p${i}`;
+const nameOf = (
+  form: ArmForm,
+  winds: boolean,
+  suits: (style: number) => boolean = () => true,
+): string => {
+  for (let i = 0; ; i++) {
+    const id = `p${i}`;
+    if (armFormOf(id) === form && neverWindsUp(id) !== winds && suits(styleOf(id))) return id;
+  }
 };
 const apart = (a: Vec3, b: Vec3) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
 
@@ -42,18 +49,20 @@ describe("a throw by muscles and fingers in a pitcher's own movement", () => {
       if (by.kinds.includes(kind)) return by;
     }
   };
-  it.each(ways)("comes out of it without a jump: %s, %s, winding up: %s", (form, kind, winds) => {
-    const id = nameOf(form, winds);
+  const shownBy = (id: string, kind: PitchKind, target = { x: 0.4, y: -0.3 }) => {
     const by = gameOf(id, kind);
     expect(by.pitcher).toBe(id);
-    const forced = forcedThrowOf(id, kind);
-    const pitch = by.pitch(1, { kind, target: { x: 0.4, y: -0.3 }, forced });
+    const pitch = by.pitch(1, { kind, target, forced: forcedThrowOf(id, kind) });
     const script = buildPlayScript(pitch.answer({ swing: false }), {
       stage: null,
       pacing: "realistic",
       movement: currentMovement(),
     });
-    const pitcher = script.actors.find(({ role }) => role === "P")!;
+    return script.actors.find(({ role }) => role === "P")!;
+  };
+  it.each(ways)("comes out of it without a jump: %s, %s, winding up: %s", (form, kind, winds) => {
+    const id = nameOf(form, winds);
+    const pitcher = shownBy(id, kind);
     const release = pitcher.forced!.t;
     const { motion } = pitcher.segments.find(({ t0, t1 }) => t0 < release - 0.1 && t1 > release)!;
     expect(motion).toBe(winds ? "pitch_windup" : "pitch_stretch");
@@ -71,4 +80,31 @@ describe("a throw by muscles and fingers in a pitcher's own movement", () => {
       );
     }
   });
+
+  // Two deliveries were recorded, and a player's style picks one.
+  const feet = forms.flatMap((form) =>
+    [true, false].flatMap((winds) => [
+      [form, winds, "first"] as const,
+      [form, winds, "second"] as const,
+    ]),
+  );
+  it.each(feet)(
+    "leaves the front foot planted: %s, winding up: %s, %s delivery",
+    (form, winds, which) => {
+      const id = nameOf(form, winds, (style) => style < 0.45 === (which === "first"));
+      const pitcher = shownBy(id, "fastball");
+      const front = pitcher.throws === "L" ? "foot_r" : "foot_l";
+      const footAt = (actor: typeof pitcher, t: number): Vec3 => {
+        const { root, scale, pose } = sampleActor(actor, t);
+        return toWorld(root, scale, jointsOf(pose)[front]);
+      };
+      const alone = { ...pitcher, forced: undefined };
+      const release = pitcher.forced!.t;
+      for (let off = -0.25; off < 0.15; off += 0.01)
+        expect(
+          apart(footAt(pitcher, release + off), footAt(alone, release + off)),
+          `${off.toFixed(2)} s from letting go`,
+        ).toBeLessThan(0.05);
+    },
+  );
 });

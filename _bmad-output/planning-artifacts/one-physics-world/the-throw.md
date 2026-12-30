@@ -159,7 +159,7 @@ What is in batting practice now. Every pitch started from another one that was c
 | submarine     | changeup  | 79.6 mph | 1,350 rpm | 26 cm down, 34 cm to his arm side   | 72 N m               |
 | submarine     | splitter  | 80.4 mph | 1,073 rpm | 17 cm down, 24 cm to his arm side   | 70 N m               |
 
-Close to real pitches: the way each one moves. Not yet: measured the finest way, which peaks about a sixth higher, the overhand fastball asks for more than the 113 N m of the strongest pitchers measured. The fastball's spin is about 15% too low, and the slider still rides too much.
+Close to real pitches: the way each one moves. Not yet: measured the finest way, which peaks about a sixth higher, the overhand fastball asks for more than the 113 N m of the strongest pitchers measured. A strong arm that throws 5% harder brings it to about 115 N m by the forces themselves. And every one of these throws goes with the second of the two recorded deliveries: learned along the first as well, a pitcher could keep his own. The fastball's spin is about 15% too low, and the slider still rides too much.
 
 ### What follows from the cost
 

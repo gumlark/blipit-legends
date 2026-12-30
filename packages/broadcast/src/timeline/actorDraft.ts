@@ -169,8 +169,8 @@ export class ActorDraft {
   private carrying: { t0: number; end: number; turns: number; until: number } | null = null;
 
   private release: Release | null = null;
-  /** The arm slot that a throw was worked out in, instead of the pitcher's own. */
-  private slot: number | null = null;
+  /** The movement that a throw was worked out along, instead of the pitcher's own. */
+  private along: ForcedThrow["motion"] | null = null;
 
   private isCarried(t: number): boolean {
     return this.carrying !== null && t > this.carrying.t0 && t < this.carrying.until;
@@ -276,8 +276,10 @@ export class ActorDraft {
     const side = RIGHT_HANDED.has(motion) ? "R" : this.side;
     const person = personOf(this.track);
     const params: MotionParams = { side, style: styleOf(person) };
-    if (DELIVERIES.has(motion))
-      params.form = { ...formOf(person), slot: this.slot ?? formOf(person).slot };
+    if (DELIVERIES.has(motion)) {
+      params.form = { ...formOf(person), slot: this.along?.form.slot ?? formOf(person).slot };
+      params.style = this.along?.style ?? params.style;
+    }
     return target ? { ...params, target } : params;
   }
 
@@ -703,11 +705,12 @@ export class ActorDraft {
   }
 
   /**
-   * Throws from this slot from now on, because the throw to come was worked out in it. How he stands,
-   * winds up and follows through stays his own: all of that is over before the arm starts forward.
+   * Throws along this movement from now on, because the throw to come was worked out in it: its arm
+   * slot, and its recorded delivery (`style`), or the hips would pull the planted front foot along. His
+   * kick, his turn and his follow-through stay his own.
    */
-  throwsFrom(slot: number): void {
-    this.slot = slot;
+  throwsAlong(motion: ForcedThrow["motion"]): void {
+    this.along = motion;
   }
 
   /** Muscles and fingers do the throw that lets the ball go at `t`; nothing has to lead the hand. */

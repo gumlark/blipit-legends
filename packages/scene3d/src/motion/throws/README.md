@@ -6,7 +6,7 @@ The name says from which arm slot and which pitch: seven pitches from four slots
 
 All pitches of a form come out of the same windup, so nobody can tell them apart early. How a pitch moves was never set: a sinker runs and a slider goes the other way because of where the fingers lie.
 
-`motion` is the movement and form that the forces were aimed along. In the game a pitcher keeps his own stance, windup and finish and takes only the arm slot from it.
+`motion` is the movement and form that the forces were aimed along. In the game a pitcher takes the arm slot and the recorded delivery (`style`) from it, and keeps his own kick, turn and finish. With another delivery the hips are 24 cm away from the throw's, and pull the planted front foot off the ground.
 
 The times are those of an average big league arm (Statcast: 94.7 mph for a fastball, 93.8 sinker, 89.9 cutter, 85.6 slider, 79.6 curveball, 85.7 changeup, 86.5 splitter; 3% less from the side and 7% less from below). The throw was worked out within 8% of that and then made quicker: with the square of the pace in strength every force grows alike, and only weight counts for less. A stronger or a tired pitcher throws it the same way (`pace`), and one who aims lower bends over his front foot (`bow`). Each file is also bent by up to a few degrees over the front foot, so that it comes through the middle of the zone before anybody aims it. `leavesHand` in the engine says how well both were checked.
 
