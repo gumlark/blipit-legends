@@ -1,3 +1,5 @@
+import { isOutOfSpace } from "@storage/deviceSpace";
+
 const MB = 1024 * 1024;
 /** The database keeps its own indexes and notes beside the records. */
 const OVERHEAD = 2;
@@ -15,3 +17,12 @@ export async function noRoomFor(size: number): Promise<string | null> {
   const missing = Math.ceil((needed - free) / MB);
   return `There isn't enough room for a second copy. Free about ${missing} MB on this device, then try again. Nothing has changed.`;
 }
+
+/** What to tell the player when a copy ran out of room halfway, or null when something else failed. */
+export const ranOutOfRoom = (error: unknown): Error | null =>
+  isOutOfSpace(error)
+    ? new Error(
+        "This device ran out of room for a second copy. Free some space, then try again. Nothing has changed.",
+        { cause: error },
+      )
+    : null;

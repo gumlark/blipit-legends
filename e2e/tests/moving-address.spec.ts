@@ -257,3 +257,58 @@ test.describe("Original installed icons after cutover", { tag: "@desktop-only" }
     await expect(page.getByRole("button", { name: "Prepare backup" })).toBeVisible();
   });
 });
+
+test.describe("a device that is out of room", () => {
+  const leftovers = (page: Page) =>
+    page.evaluate(async () =>
+      (await indexedDB.databases()).flatMap(({ name }) => (name?.includes("import") ? [name] : [])),
+    );
+  /** From now on nothing more fits into the databases of this collection. */
+  const fill = (page: Page, collection: string) =>
+    page.evaluate((ending) => {
+      for (const method of ["add", "put"] as const) {
+        const write = IDBObjectStore.prototype[method];
+        IDBObjectStore.prototype[method] = function (...args) {
+          if (this.transaction.db.name.endsWith(ending))
+            throw new DOMException("Encountered full disk", "QuotaExceededError");
+          return write.apply(this, args);
+        };
+      }
+    }, "--" + collection);
+
+  test("a copy that can't fit is refused up front", async ({ page }) => {
+    const popup = page.waitForEvent("popup");
+    await page.getByRole("button", { name: /Copy to/ }).click();
+    const receiver = await popup;
+    await expect(useCopy(receiver)).toBeVisible({ timeout });
+    await receiver.evaluate(() => {
+      navigator.storage.estimate = async () => ({ quota: 1000, usage: 0 });
+    });
+    await useCopy(receiver).click();
+    await expect(receiver.getByRole("status")).toContainText("isn't enough room", { timeout });
+    expect(await leftovers(receiver)).toEqual([]);
+    expect(await speed(receiver)).toBeNull();
+    expect(await speed(page)).toBe("3");
+  });
+
+  // The first is written to while the copy is only being opened.
+  for (const collection of ["_rxdb_internal", "saves"])
+    test(`running out at ${collection} leaves no half copy behind`, async ({ page }) => {
+      const popup = page.waitForEvent("popup");
+      await page.getByRole("button", { name: /Copy to/ }).click();
+      const receiver = await popup;
+      await expect(useCopy(receiver)).toBeVisible({ timeout });
+      await fill(receiver, collection);
+      await useCopy(receiver).click();
+      await expect(receiver.getByRole("status")).toContainText("ran out of room", { timeout });
+      await expect.poll(() => leftovers(receiver)).toEqual([]);
+      expect(await speed(receiver)).toBeNull();
+      expect(await speed(page)).toBe("3");
+
+      // With room again, the same copy works.
+      await receiver.close();
+      await page.reload();
+      const second = await copy(page);
+      expect(await speed(second)).toBe("3");
+    });
+});

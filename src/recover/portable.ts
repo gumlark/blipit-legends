@@ -16,7 +16,7 @@ import {
 } from "@storage/progressProfile";
 import { copiedThrough, SHORTCUT_COPY } from "@storage/progressReminder";
 
-import { noRoomFor } from "./room";
+import { noRoomFor, ranOutOfRoom } from "./room";
 import { dropUnfinishedCopy, noteUnfinishedCopy } from "./unfinishedCopy";
 
 type Key = keyof typeof COLLECTION_CONFIGS;
@@ -265,13 +265,19 @@ export function restore(request: Awaited<ReturnType<typeof review>>) {
       throw new Error("This copy is already in use. Your newer progress is safe.");
     if (current.previous.some((p) => p.fingerprint === fingerprint))
       throw new Error("You already have this copy. Select it from earlier progress.");
-    await dropUnfinishedCopy();
+    await dropUnfinishedCopy().catch(() => {
+      throw new Error(
+        "Part of an earlier try is still here. Close this page, open it again, then try again. Your progress is safe.",
+      );
+    });
     const problem = await noRoomFor(canonical(progress.tables).length);
     if (problem) throw new Error(problem);
     const name = "ballgameimport" + crypto.randomUUID().replaceAll("-", "");
-    noteUnfinishedCopy(name);
-    let db = await openTransferDatabase(name);
+    let db: BallgameDb | undefined;
     try {
+      // These two write as well, so a full device can already stop here.
+      noteUnfinishedCopy(name);
+      db = await openTransferDatabase(name);
       for (const key of keys) {
         const { records } = progress.tables[key];
         const store = collection(db, key);
@@ -288,11 +294,13 @@ export function restore(request: Awaited<ReturnType<typeof review>>) {
       selectProfile({ name, fingerprint }, progress.prefs);
       return name;
     } catch (error) {
-      // Only the newly allocated database can be discarded on a failed import.
-      if (databaseName() !== name) await db.remove().catch(() => undefined);
-      throw error;
+      // `dropUnfinishedCopy` can't list databases in older versions of Firefox. RxDB's own way needs
+      // to write, which a full device refuses, so it is only for them.
+      if (!("databases" in indexedDB) && databaseName() !== name)
+        await db?.remove().catch(() => undefined);
+      throw ranOutOfRoom(error) ?? error;
     } finally {
-      await db.close().catch(() => undefined);
+      await db?.close().catch(() => undefined);
       await dropUnfinishedCopy().catch(() => undefined);
     }
   });

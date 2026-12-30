@@ -45,7 +45,7 @@ After a copy, the page tells players who installed BlipIt from the old address h
 
 ## When a copy is cut off
 
-- **Too little room.** `src/recover/room.ts` compares the size of the copy with what the browser allows this site, before anything is written. Browsers don't say how much the device itself has left, so a write can still fail. Then the half copy is deleted and the old game stays in use.
+- **Too little room.** `src/recover/room.ts` compares the size of the copy with what the browser allows this site, before anything is written. Browsers don't say how much the device itself has left, so a write can still fail. Then the half copy is deleted, also when it stopped while still opening, and the old game stays in use.
 - **The app is closed while it copies.** The name of the new database is noted before the first write (`blipit:unfinished-copy`). The next visit to the page deletes that one database, unless it came into use. It never goes by what looks unused: were the list of games lost, a player's only game would look unused too.
 - **The answer gets lost.** If the new address has the copy in use but the old one never heard, sending it again confirms it, and what was played since stays.
 

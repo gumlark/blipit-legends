@@ -20,8 +20,13 @@ export async function dropUnfinishedCopy(): Promise<void> {
   const inUse = [active, ...previous].some((profile) => profile.name === name);
   if (!inUse && validName(name) && name !== "ballgame" && "databases" in indexedDB) {
     const prefix = `rxdb-dexie-${name}--`;
-    for (const database of await indexedDB.databases())
-      if (database.name?.startsWith(prefix)) await deleteRawDatabase(database.name);
+    const names = (await indexedDB.databases()).flatMap(({ name }) =>
+      name?.startsWith(prefix) ? [name] : [],
+    );
+    // One that is still open doesn't keep the others, and the note stays for the next time.
+    const results = await Promise.allSettled(names.map(deleteRawDatabase));
+    const failed = results.find((result) => result.status === "rejected");
+    if (failed) throw failed.reason;
   }
   localStorage.removeItem(UNFINISHED_COPY);
 }
