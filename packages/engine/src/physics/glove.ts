@@ -51,7 +51,7 @@ export function gloveContact(
     const after = physics.flyInto(STRUCK_BALL, met, glove.held, closedAfter(fingers));
     if (!after) return { kind: "missed" } as const;
     // A hard ball may still be on its way out, faster than these fingers can stop it.
-    const seen = add(after.velocity, after.pouch, -1);
+    const { seen } = after;
     const isIn = isInPocket(glove, after.position, seen.z);
     if (isIn && (seen.z > 0 || length(seen) <= stops(fingers, STRUCK_BALL.mass)))
       return { kind: "held" } as const;
