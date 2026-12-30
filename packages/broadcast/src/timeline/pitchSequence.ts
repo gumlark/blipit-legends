@@ -26,6 +26,7 @@ import type { Assembly } from "./assemble";
 import { giveSigns, ROW } from "./catcherSigns";
 import { lobsWith } from "./lob";
 import { deliveryOf } from "./pitchingForm";
+import { stridesFor } from "./pitchRelease";
 import { pitchSounds } from "./pitchSounds";
 import {
   DAYLIGHT,
@@ -173,7 +174,9 @@ export const deliver = (
     event.recorded?.flight.kind ?? ((event.kind === "pitch" && event.pitchType) || "fastball");
   const signing = takeSign(draft, { set, armed: assembly.armed, vary, event, pitch: kind });
   pitcher.loop("pitch_set", set);
-  pitcher.sync({ motion, marker: "release", at: release, then: "field_ready" });
+  const letGo = recorded?.flight.releaseVelocity && recorded.flight.release;
+  const strides = letGo ? stridesFor(letGo[2], pitcher.scale) : 0;
+  pitcher.sync({ motion, marker: "release", at: release, then: "field_ready", strides });
   // Only once back from a throw to the mound: the way back takes steps.
   const down = Math.max(0, Math.min(assembly.ready - 0.9, set - 1.8), catcher.arrival);
   // Signs are given to the end: cut off, the hand would shoot back through the thigh.
@@ -195,7 +198,15 @@ export const deliver = (
   const grip: PitchGrip = kind in PITCHES ? (kind as PitchGrip) : "fastball";
   const pitch = PITCHES[grip];
   const measured = recorded?.flight;
-  if (measured?.release) pitcher.reach("throwing", release, measured.release, 0.18);
+  if (measured?.release && measured.releaseVelocity)
+    pitcher.letsGo({
+      t: release,
+      at: measured.release,
+      velocity: measured.releaseVelocity,
+      spin: measured.spin,
+      grip,
+    });
+  else if (measured?.release) pitcher.reach("throwing", release, measured.release, 0.18);
   const from = measured?.release ?? pitcher.hand("throwing", release);
   const located = locate(event, { batterScale: draft.get("batter").scale, vary });
   const crossing = measured?.position ?? located;

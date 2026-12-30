@@ -1,6 +1,8 @@
 import type { GroundPoint, Vec3 } from "../field/geometry";
+import type { CarryKey } from "../motion/carry";
 import type { Physique } from "../motion/physique";
-import type { MotionName, MotionParams } from "../motion/types";
+import type { Lean } from "../motion/reach";
+import type { MotionName, MotionParams, Quat } from "../motion/types";
 
 /**
  * A play script is the single timeline that every presentation system reads: actors, ball,
@@ -78,6 +80,12 @@ export interface ReachConstraint {
   ease: number;
   /** Radians the forearm turns meanwhile, for a glove that opens to the ball. */
   opens?: number;
+  /** How the arm swings through `target`, for a hand that lets go of a pitch and doesn't stop there. */
+  carries?: readonly CarryKey[];
+  /** What the body does meanwhile so that the arm is long enough. */
+  leans?: Lean;
+  /** How the hand is turned as it lets go, from how its movement has it, in the hand's own frame. */
+  turned?: Quat;
   /** A greeting whose arm movement goes with it, for somebody who is walking meanwhile. */
   like?: "high_five" | "handshake";
 }

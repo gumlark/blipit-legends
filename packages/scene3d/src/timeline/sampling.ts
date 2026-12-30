@@ -1,7 +1,7 @@
 import type { GroundPoint, Vec3 } from "../field/geometry";
 import { BAG_HALF, BASES, HOME } from "../field/geometry";
 import { groundHeight } from "../field/ground";
-import type { ArmShift, Footfall, Touch } from "../motion";
+import type { ArmShift, CarryKey, Footfall, Lean, Touch } from "../motion";
 import {
   applyFootwork,
   applyPushOff,
@@ -11,16 +11,22 @@ import {
   batInFist,
   BLEND_SECONDS,
   borrowArm,
+  carriedArm,
   closeOnBat,
   easeLegs,
   footworkSeconds,
   getMotionInfo,
+  handFrame,
+  leanFor,
   needsSteps,
   placeBatArm,
   planMotionSteps,
+  reachOut,
   reachWithArm,
   sampleMotion,
   shiftArms,
+  throwThrough,
+  turnRoundBall,
   UNMOVED,
 } from "../motion";
 import { placedFoot } from "../motion/footwork";
@@ -37,7 +43,6 @@ import {
   clamp,
   cross,
   dot,
-  fromBasis,
   fromYawPitchRoll,
   length,
   mix,
@@ -1020,7 +1025,8 @@ const pullsOn = (
   track.reaches.flatMap((reach) => {
     const off = Math.abs(t - reach.t);
     const ease = easeToward(track, reach, t);
-    if (reach.hand !== hand || reach.like || !reach.target || off >= ease) return [];
+    if (reach.hand !== hand || reach.like || reach.carries || !reach.target || off >= ease)
+      return [];
     // A quick throw can start before the glove has released a pickup.
     // Keep the motion that owns the reach until its influence fades.
     const motion = track.segments[segmentIndex(track.segments, reach.t)].motion;
@@ -1029,6 +1035,66 @@ const pullsOn = (
     const target = past ? carried(track, reach.target, reach.t, t) : reach.target;
     return [{ target, share: smooth(1 - off / ease), motion, opens: reach.opens }];
   });
+
+/** Seconds around letting go in which the hand is turned for the pitch, and in which it stays so. */
+const TURNS_IN = 0.1;
+const STAYS_TURNED = 0.01;
+const TURNS_BACK = 0.15;
+
+const leaningAt = (reach: ReachConstraint, lean: Lean, after: number, throws: "L" | "R") => ({
+  lean,
+  share: smooth(clamp01(1 - Math.abs(after) / reach.ease)),
+  throws,
+});
+
+/** The hand goes through the release with the ball, as fast as the ball leaves and turned for it. */
+const letItGo = (track: ActorTrack, pose: BodyPose, t: number): BodyPose =>
+  track.reaches.reduce((soFar, reach) => {
+    const after = t - reach.t;
+    const { ease, carries, leans, turned } = reach;
+    if (!carries || !leans || Math.abs(after) >= ease) return soFar;
+    const turns =
+      after < 0 ? 1 + after / TURNS_IN : 1 - (after - STAYS_TURNED) / (TURNS_BACK - STAYS_TURNED);
+    const ready = turned
+      ? turnRoundBall(soFar, turned, smooth(clamp01(turns)), track.throws)
+      : soFar;
+    const leaning = leaningAt(reach, leans, after, track.throws);
+    return throwThrough(ready, carriedArm(carries, after), leaning);
+  }, pose);
+
+/** What the body has to do at `t` for the throwing hand, turned by that much, to be at a point. */
+export const leanToThrow = (track: ActorTrack, t: number, target: Vec3, turned?: Quat): Lean => {
+  const { pose, root, scale } = sampleActor(track, t);
+  const ready = turned ? turnRoundBall(pose, turned, 1, track.throws) : pose;
+  return leanFor(ready, toLocal(root, scale, target), track.throws);
+};
+
+/** Seconds over which the speed of an arm is watched. */
+const WATCHED = 0.002;
+
+/**
+ * How the throwing arm of somebody who leans as `reach` says holds the ball, by its own movement or,
+ * at the release, where and as fast as the ball leaves.
+ */
+export const armKey = (
+  track: ActorTrack,
+  reach: ReachConstraint & { leans: Lean },
+  after: number,
+  ball?: { at: Vec3; velocity: Vec3 },
+): CarryKey => {
+  const arm = (seconds: number): Vec3 => {
+    const { pose, root, scale } = sampleActor(track, reach.t + seconds);
+    const to = ball && addScaled(ball.at, ball.velocity, seconds - after);
+    const leaning = leaningAt(reach, reach.leans, seconds, track.throws);
+    return reachOut(pose, leaning, to && toLocal(root, scale, to));
+  };
+  const moved = sub(arm(after + WATCHED), arm(after - WATCHED));
+  return {
+    after,
+    arm: arm(after),
+    velocity: moved.map((v) => (v * 0.5) / WATCHED) as unknown as Vec3,
+  };
+};
 
 /** How far the fingers close on a ball; most clips describe an empty hand. */
 const BALL_GRIP = 0.7;
@@ -1370,6 +1436,7 @@ export const sampleActor = (track: ActorTrack, t: number): ActorFrame => {
       total += share;
     }
   }
+  pose = letItGo(track, pose, t);
   for (const reach of track.reaches) {
     if (!reach.like) continue;
     const off = Math.abs(t - reach.t);
@@ -1434,9 +1501,7 @@ export const handTurn = (track: ActorTrack, t: number, hand: HandKind): Quat => 
   const { pose, root } = sampleActor(track, t);
   const left = (hand === "glove") === (track.throws === "R");
   const [palm, dir] = left ? [pose.palmL, pose.handDirL] : [pose.palmR, pose.handDirR];
-  const ahead = normalize(dir, [0, 0, 1]);
-  const out = normalize(reject(palm, ahead));
-  return multiply(axisAngle([0, 1, 0], root.yaw), fromBasis(cross(out, ahead), out, ahead));
+  return multiply(axisAngle([0, 1, 0], root.yaw), handFrame({ dir, palm }));
 };
 
 /** Seconds a ball takes to pass between a player's own hands. */

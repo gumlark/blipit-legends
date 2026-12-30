@@ -30,6 +30,8 @@ import type {
 } from "@blipit/scene3d/timeline/types";
 
 import { formOf } from "./pitchingForm";
+import type { Release } from "./pitchRelease";
+import { releaseOf } from "./pitchRelease";
 import { offsetBy, travel } from "./route";
 
 export const FOREVER = 1e6;
@@ -67,6 +69,8 @@ interface MarkedMotion {
   turn?: number;
   /** Metres up at which a catch on the run is made. */
   height?: number;
+  /** Metres farther down the mound that a throw takes the pitcher. */
+  strides?: number;
 }
 
 interface Move {
@@ -340,6 +344,7 @@ export class ActorDraft {
     clear,
     turn,
     height,
+    strides,
   }: MarkedMotion): number {
     const info = getMotionInfo(motion, this.params(motion));
     const lead = info.markers[marker] ?? info.duration / 2;
@@ -347,7 +352,8 @@ export class ActorDraft {
     const end = at - lead + info.duration;
     this.interrupt(t0);
     this.push(motion, t0, end, t0 - (at - lead), target);
-    if (running || clear || turn || height) this.adjust({ running, clear, turn, height });
+    if (running || clear || turn || height || strides)
+      this.adjust({ running, clear, turn, height, strides });
     this.finish(motion, { t0, end }, then);
     return end;
   }
@@ -627,6 +633,11 @@ export class ActorDraft {
     like?: ReachConstraint["like"],
   ): void {
     this.track.reaches.push({ t, hand, target, ease, ...(like && { like }) });
+  }
+
+  /** Lets a pitch go, with the hand as fast as the ball and turned for its spin. */
+  letsGo(release: Release): void {
+    this.track.reaches.push(releaseOf(this.fresh(), release));
   }
 
   hand(hand: HandKind, t: number): Vec3 {
