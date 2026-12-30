@@ -25,6 +25,9 @@ const oval = (x: number, v: number, [cx, cv, rx, rv]: readonly number[], fade = 
 
 const EAR = [0.253, 0.655, 0.039, 0.06];
 export const earZone: Zone = (x, v) => oval(x, v, EAR, 0.1);
+/** Where long hair falls over the ear, but not the shadows inside it or behind its lobe. */
+export const overEarZone: Zone = (x, v) =>
+  (1 - oval(x, v, [EAR[0], EAR[1], 0.033, 0.053], 0.2)) * smooth(0.64, 0.67, v);
 /** The ear of the model, which begins a little further back than those in the photographs. */
 const EAR_OUTLINE = [0.264, 0.655, 0.036, 0.06];
 
@@ -48,6 +51,12 @@ export const hairZone: Zone = (x, v) => {
   // Clippers leave a soft edge at the nape and a sharper one at the forehead.
   const soft = x > 0.28 ? 0.022 : 0.01;
   return smooth(line - soft, line + soft, v) * (1 - oval(x, v, EAR_OUTLINE, 0.04));
+};
+
+/** Where the hair is certain, well inside its edge: pale hair looks like skin there. */
+export const deepHairZone: Zone = (x, v) => {
+  const line = at(HAIRLINE, x);
+  return smooth(line, line + 0.08, v) * (1 - oval(x, v, EAR_OUTLINE, 0.04));
 };
 
 /** Everywhere any of the photographed men has hair on his head. */

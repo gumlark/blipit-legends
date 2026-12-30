@@ -96,8 +96,10 @@ if ( vSheet < 0.5 ) {
   float grown = min( dot( hairs, beard ), 1.0 ) * within.x * within.y;
   diffuseColor.rgb = mix( diffuseColor.rgb, beardColor, grown * 0.92 );
   rough += 0.2 * grown;
+  // Behind the ears there is hair further down than above the brows.
+  float behindEars = 1.0 - smoothstep( 0.028, 0.040, vRest.z );
   float hair = 1.0 - smoothstep( 0.10, 0.24, dot( photo, vec3( 0.333 ) ) / max( tint, 0.4 ) );
-  float bare = 1.0 - max( grown, hair * step( 1.70, vRest.y ) );
+  float bare = 1.0 - max( grown, hair * max( step( 1.70, vRest.y ), behindEars ) );
   // Blood and sun never color a face evenly.
   diffuseColor.rgb *= 1.0 + bare * blotches * vec3( 0.10, 0.20, 0.20 );
   diffuseColor.rgb *= 1.0 - 0.12 * bare * fine.b;
@@ -109,7 +111,7 @@ if ( vSheet < 0.5 ) {
   rough = mix( 0.72, mix( 0.56, 0.43, oily ), bare ) + ( 0.22 * fine.b - 0.16 * blotches ) * bare;
   shine = bare * ( 0.35 + 0.65 * oily );
   // Ears let light through.
-  thin = bare * smoothstep( 0.080, 0.090, abs( vRest.x ) ) * smoothstep( 1.63, 1.65, vRest.y ) * ( 1.0 - smoothstep( 1.722, 1.735, vRest.y ) );
+  thin = bare * ( 1.0 - behindEars ) * smoothstep( 0.080, 0.090, abs( vRest.x ) ) * smoothstep( 1.63, 1.65, vRest.y ) * ( 1.0 - smoothstep( 1.722, 1.735, vRest.y ) );
   vec2 fromIris = vNormalMapUv - vec2( ${EYE.x}, ${EYE.y} );
   eyeball = step( ${EYE.left}, vNormalMapUv.x ) * step( vNormalMapUv.x, ${EYE.right} ) * step( vNormalMapUv.y, ${EYE.top} );
   if ( eyeball > 0.5 ) {
