@@ -52,8 +52,8 @@ it("keeps routine returns, drops and scoreless advances out of the reel", () => 
 });
 
 it("limits repeated tags but still shows the final out and the runner at the bag", () => {
-  const tag = attempt(2077);
-  const final = { ...attempt(2077, true), seq: 9 };
+  const tag = attempt(3502);
+  const final = { ...attempt(3502, true), seq: 9 };
   expect(final.endsGame).toBe(true);
   const tags = Array.from({ length: 8 }, (_, seq) => ({ ...tag, seq }));
   const kept = rememberPlays([], [...tags, final]);
@@ -75,8 +75,8 @@ it("keeps a go-ahead award and the final tag over a routine tag", () => {
     before: { ...award.before, inning: 8 },
     after: { ...award.after, inning: 8, gameOver: false },
   };
-  const final = { ...attempt(2077, true), seq: 8 };
-  const picked = pickHighlights(rememberPlays([], [attempt(2077), goAhead, final]));
+  const final = { ...attempt(3502, true), seq: 8 };
+  const picked = pickHighlights(rememberPlays([], [attempt(3502), goAhead, final]));
   expect(picked.map(({ seq }) => seq)).toEqual([7, 8]);
   expect(describeHighlight(goAhead, true).title).toBe("Disengagement violation");
 });

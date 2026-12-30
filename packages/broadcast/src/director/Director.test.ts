@@ -60,6 +60,21 @@ describe("Director", () => {
     expect(hidden).toHaveLength(smooth.length);
   });
 
+  it("lets a ball that the net let fall be heard once, when it lands", () => {
+    const cues: Cue[] = [];
+    const director = new Director("realistic", {
+      onScript: (script) => {
+        script.inNet = { t: 1, at: [0, 5, 18], way: [0, 0, 1], speed: 30, falls: (since) => [0, 0.04 + Math.max(0, 1 - since), 18] }; // prettier-ignore
+        script.cues = [{ t: 1.4, kind: "sound", sound: "dirt", at: [0, 0, 18], gain: 0.3 }];
+      },
+      onCue: (cue) => cues.push(cue),
+    });
+    director.enqueue([events.find(({ kind }) => kind === "pitch")!]);
+    for (let n = 0; n < 60; n++) director.advance(0.05);
+    expect(cues.filter((cue) => cue.kind === "sound")).toHaveLength(1);
+    expect(cues[0].t).toBeCloseTo(2, 1);
+  });
+
   it("survives skipping, pausing, replaying and changing speed at any moment", () => {
     const pace: Pacing[] = ["realistic", "fast", "brisk"];
     const { revealed } = watch(

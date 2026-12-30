@@ -290,6 +290,7 @@ export const useBroadcastSound = (options: Options): BroadcastSound => {
       nextVoice.current?.();
       const { commentary, pacing } = latest.current.settings;
       const broadcast = { style: commentary, rate: RATE[pacing], breakdown };
+      audioRef.current?.prepareSounds(script.cues);
       boothRef.current?.plan(boothRequests(script, broadcast));
       onBreak(script, commercialReader(latest.current.settings), boothRef.current);
     },
@@ -302,6 +303,7 @@ export const useBroadcastSound = (options: Options): BroadcastSound => {
 
   const onRevised = React.useCallback((script: PlayScript, time: number) => {
     const { commentary, pacing } = latest.current.settings;
+    audioRef.current?.prepareSounds(script.cues, time);
     const cues = script.cues.filter(({ t }) => t > time);
     const requests = boothRequests({ ...script, cues }, { style: commentary, rate: RATE[pacing] });
     boothRef.current?.plan(requests);
@@ -328,7 +330,7 @@ export const useBroadcastSound = (options: Options): BroadcastSound => {
           // One that starts late still has to be over when the ball gets there.
           const left = cue.seconds && (cue.seconds - late) / rate;
           if (left !== undefined && left < TOO_SHORT) break;
-          audio.playSound(cue.sound, cue.at, cue.gain, left);
+          audio.playSound(cue.sound, cue.at, cue.gain, left, cue.touch);
           break;
         }
         case "umpire":

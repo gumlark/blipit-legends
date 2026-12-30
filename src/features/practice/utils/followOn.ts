@@ -21,6 +21,7 @@ import { sideOf } from "./battingView";
 import { comesOut, goesOnWith, isFull, joined, poursThem, startsAt } from "./bucketCoach";
 import { isBackAt } from "./knocksAway";
 import { armOf, type LivePitch } from "./livePitch";
+import { outOfBigNet } from "./outOfBigNet";
 
 /** Where the last pitch was left, for the next one to go on from. */
 export interface LeftAt {
@@ -109,6 +110,9 @@ const endOf = (
     ballInHand: (track.ballInHand ?? [])
       .filter(([from]) => from < time)
       .map(([from, to, grip]) => [on(from), Math.min(on(to), begins + stays), grip] as const),
+    ballInGlove: (track.ballInGlove ?? [])
+      .filter(([from]) => from < time)
+      .map(([from, to]) => [on(from), Math.min(on(to), begins + stays)] as const),
   };
 };
 
@@ -171,6 +175,8 @@ const pitcherAgain = (
   const still = { offset: 0, params } as const;
   const set = next.segments.findLast(({ motion }) => motion === "pitch_set");
   const later = next.segments.filter(({ t0 }) => t0 > release - SETS);
+  // A throw worked out from its forces is aimed by which way he stands.
+  const faces = next.forced ? sampleRoot(next, release).yaw : 0;
   const isBack = release - TURNS_BACK.until;
   return {
     ...next,
@@ -178,7 +184,7 @@ const pitcherAgain = (
       ...(last && from ? [...last.path, from, ...walksBack(from, { until: arrives, side })] : []),
       { t: arrives, at: RUBBER, yaw: side * TURNS },
       { t: takes + TURNS_BACK.after, at: RUBBER, yaw: side * TURNS },
-      { t: isBack, at: RUBBER, yaw: 0 },
+      { t: isBack, at: RUBBER, yaw: faces },
       ...next.path.filter(({ t }) => t > isBack),
     ],
     segments: inTurn([
@@ -194,6 +200,12 @@ const pitcherAgain = (
       ...(last?.ballInHand ?? []),
       [takes, release - IN_GLOVE],
       ...(next.ballInHand ?? []).filter(([, to]) => to > release - IN_GLOVE),
+    ],
+    ballInGlove: [
+      ...(last?.ballInGlove ?? []),
+      ...(next.ballInGlove ?? [])
+        .filter(([, to]) => to > release - IN_GLOVE)
+        .map(([from, to]) => [Math.max(from, release - IN_GLOVE), to] as const),
     ],
   };
 };
@@ -341,9 +353,10 @@ const coachNow = (script: PlayScript, { left, balls }: { left: LeftAt; balls: nu
  */
 export const followOn = (
   pitch: LivePitch,
-  left: LeftAt | null,
+  before: LeftAt | null,
   balls: number = Infinity,
 ): Follows => {
+  const left = before && { ...before, script: outOfBigNet(before.script) };
   const { release, script } = pitch;
   const takes = release - TAKES;
   /** The same one on the last pitch, if it is the same one. */

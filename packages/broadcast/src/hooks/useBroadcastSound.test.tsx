@@ -106,7 +106,13 @@ it("lets the hiss of a pitch end when the ball gets there, at any speed and even
   );
   try {
     result.current.onCue(hiss, script, 0.07, 1.9);
-    expect(played).toHaveBeenCalledExactlyOnceWith("pitch_hiss", at, 0.4, expect.closeTo(0.2, 5));
+    expect(played).toHaveBeenCalledExactlyOnceWith(
+      "pitch_hiss",
+      at,
+      0.4,
+      expect.closeTo(0.2, 5),
+      undefined,
+    );
     // Only its last moment would be left, which is a click.
     result.current.onCue(hiss, script, 0.39, 1);
     expect(played).toHaveBeenCalledOnce();

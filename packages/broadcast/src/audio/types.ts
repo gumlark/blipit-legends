@@ -4,9 +4,11 @@ import type {
   ActorRole,
   BenchLine,
   CrowdReaction,
+  Cue,
   OrganPiece,
   PlayerCall,
   SoundId,
+  Touch,
   UmpireCall,
 } from "@blipit/scene3d/timeline/types";
 
@@ -48,11 +50,19 @@ export interface StadiumAudio {
   setOnAir(onAir: boolean): void;
   /** Baseline crowd energy 0–1 from the game situation. */
   setExcitement(level: number): void;
+  /** Makes the sounds of a play after a moment of it ahead, so that none keeps a picture waiting. */
+  prepareSounds(cues: readonly Cue[], after?: number): void;
   /**
    * `seconds` is how long it goes on, for a sound that lasts as long as what makes it. What comes
-   * back can change that later.
+   * back can change that later. `touch` is how hard it was, where that is known.
    */
-  playSound(sound: SoundId, at: Vec3 | null, gain: number, seconds?: number): Lasting | null;
+  playSound(
+    sound: SoundId,
+    at: Vec3 | null,
+    gain: number,
+    seconds?: number,
+    touch?: Touch,
+  ): Lasting | null;
   playUmpire(call: UmpireCall): void;
   /** A fielder shouting to the others. Nothing is heard if they have no recording of it. */
   playPlayer(call: PlayerCall, by: ActorRole, at: Vec3): void;

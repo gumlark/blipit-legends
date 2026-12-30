@@ -1,12 +1,12 @@
-import type { Ballpark, GroundSpot } from "../contract";
+import type { Ballpark, GroundSpot, ParkLayout, SideCorner } from "../contract";
 import { atan2, clamp, hypot, PI, radians } from "../math";
+import { USUAL_LAYOUT, validLayout } from "./usualPark";
 
 /** Metres between bases. */
 export const LEG = 27.432;
 const CLEARANCE = 0.4;
 
-/** Validate the whole host profile before using any part of it. No partial custom wall. */
-export const validPark = (park: Ballpark): boolean => {
+const validField = (park: Ballpark): boolean => {
   if (!park || typeof park !== "object" || Array.isArray(park)) return false;
   if (park.turf !== undefined && park.turf !== "synthetic" && park.turf !== "grass") return false;
   const { warningTrackWidth: width, fence } = park;
@@ -58,6 +58,39 @@ export const validPark = (park: Ballpark): boolean => {
   return true;
 };
 
+const checked = new WeakMap<Ballpark, boolean>();
+/** Validate the whole host profile before using any part of it. No partial custom wall. */
+export const validPark = (park: Ballpark): boolean => {
+  if (!park || typeof park !== "object" || !validField(park)) return false;
+  if (park.layout === undefined) return true;
+  // A layout has many parts, and this is asked of every ball.
+  let isValid = checked.get(park);
+  if (isValid === undefined) {
+    const usual = fenceDistance(45);
+    // The usual side walls reach to where the park's own fence ends.
+    const bare = { fence: park.fence };
+    const sides = { right: foulCorners(1, bare), left: foulCorners(-1, bare) };
+    const poles = { right: park.fence?.at(-1)?.[1] ?? usual, left: park.fence?.[0]?.[1] ?? usual };
+    checked.set(park, (isValid = validLayout(park.layout, { poles, sides })));
+  }
+  return isValid;
+};
+
+const layouts = new WeakMap<Ballpark, ParkLayout>();
+/** All that is built around a park, whether it says so itself or leaves it as usual. */
+export const layoutOf = (park?: Ballpark): ParkLayout => {
+  if (!park?.layout || !validPark(park)) return USUAL_LAYOUT;
+  const known = layouts.get(park);
+  if (known) return known;
+  const layout: ParkLayout = { ...USUAL_LAYOUT, ...park.layout };
+  layouts.set(park, layout);
+  return layout;
+};
+
+/** A park that sets its own fence or what is built around it, and describes it rightly. */
+export const ownPark = (park?: Ballpark): Ballpark | undefined =>
+  park && (park.fence || park.layout) && validPark(park) ? park : undefined;
+
 const profile = (park?: Ballpark) => (park?.fence && validPark(park) ? park.fence : undefined);
 
 /** Linear interpolation in spray angle. At a vertex take the segment on its left. */
@@ -86,20 +119,31 @@ export const fenceDistance = (degrees: number, park?: Ballpark): number => {
   return 121.92 - 21.336 * share * share;
 };
 export const FENCE_HEIGHT = 2.6;
-/** The low wall in front of the seats beside the field. */
-const RAIL_HEIGHT = 1.1;
-/** That wall as metres up the foul line and metres outside it, from the pole to the plate. */
-const FOUL_WALL: readonly (readonly [up: number, out: number])[] = [
-  [99.6, 5],
-  [92, 5.8],
-  [75, 8.6],
-  [55, 12.4],
-  [38, 16],
-  [27, 18.1],
-  [15, 18.5],
-  [5, 18.5],
-];
-const BACKSTOP = 18.5;
+/** Up to here a rail stays where it is, whatever fence the host has. Beyond, it reaches its pole. */
+const ANCHOR = 27;
+const poleOf = (side: number, shape?: NonNullable<Ballpark["fence"]>): number =>
+  shape ? (side < 0 ? shape[0]! : shape[shape.length - 1]!)[1] : fenceDistance(45);
+
+/** Metres beside a dugout over which the wall to plan with moves out to its rail. */
+const BESIDE_DUGOUT = 2.5;
+/** How far in front of the wall the rail of a dugout stands there. */
+const railAhead = (along: number, { up, half, ahead }: ParkLayout["dugouts"]): number =>
+  ahead * clamp(1 - (Math.abs(along - up) - half) / BESIDE_DUGOUT, 0, 1);
+
+const cornersOf = (side: number, park?: Ballpark): readonly SideCorner[] =>
+  layoutOf(park).sides[side < 0 ? "left" : "right"];
+/** The usual side walls are stretched to where a park's own fence ends. Its own are as it says. */
+const isStretched = (park?: Ballpark): boolean => layoutOf(park).sides === USUAL_LAYOUT.sides;
+
+/** The corners of a side wall as metres up the foul line and outside it, from the pole on. */
+export const foulCorners = (side: number, park?: Ballpark): SideCorner[] => {
+  const corners = cornersOf(side, park);
+  if (!isStretched(park)) return [...corners];
+  const stretch = (poleOf(side, profile(park)) - ANCHOR) / (fenceDistance(45) - ANCHOR);
+  return corners.map(([up, out]) => [up > ANCHOR ? ANCHOR + (up - ANCHOR) * stretch : up, out]);
+};
+/** Metres from the plate to the wall right behind it. */
+export const backstopOf = (park?: Ballpark): number => cornersOf(1, park).at(-1)![1];
 
 /** Degrees from center field, positive toward first base. */
 export const sprayOf = ([x, z]: GroundSpot): number => (atan2(x, -z) * 180) / PI;
@@ -112,27 +156,37 @@ export const roomAt = (spot: GroundSpot, park?: Ballpark): number => {
   if (isFair(spot)) return fenceDistance(sprayOf(spot), park) - hypot(x, z);
   let up = (Math.abs(x) - z) * Math.SQRT1_2;
   const out = (Math.abs(x) + z) * Math.SQRT1_2;
-  if (up < 5) return BACKSTOP - hypot(x, z);
-  // Beyond the 27 m rail post, stretch this side's rail to its pole. Cap its end
-  // at the pole radius. Leave the infield seats and backstop where they are.
-  const anchor = 27;
-  const shape = up > anchor && profile(park);
-  const pole = shape ? (x < 0 ? shape[0]! : shape[shape.length - 1]!)[1] : fenceDistance(45);
-  if (shape) up = anchor + ((up - anchor) * (fenceDistance(45) - anchor)) / (pole - anchor);
-  const next = FOUL_WALL.findIndex(([far]) => far <= up);
-  if (next <= 0) return Math.min(FOUL_WALL[0]![1] - out, pole - hypot(x, z));
-  const [far, wide] = FOUL_WALL[next - 1]!;
-  const [near, wider] = FOUL_WALL[next]!;
+  const corners = cornersOf(x, park);
+  if (up < 0) return corners[corners.length - 1]![1] - hypot(x, z);
+  const own = !isStretched(park);
+  // Beyond the 27 m rail post, stretch this side's rail to its pole.
+  const shape = up > ANCHOR && !own ? profile(park) : undefined;
+  const standard = own ? poleOf(x, profile(park)) : fenceDistance(45);
+  if (shape) up = ANCHOR + ((up - ANCHOR) * (standard - ANCHOR)) / (poleOf(x, shape) - ANCHOR);
+  // The high end piece runs from the pole to the first corner of the rail.
+  const [last, first] = corners[0]!;
+  // Of a park's own side wall it stops at that corner: carried on, it would cut off a wider rail.
+  const along = own ? Math.min(out, first) : out;
+  const end = standard - ((standard - last) * along) / first - up;
+  const next = corners.findIndex(([far]) => far <= up);
+  if (next <= 0) return Math.min(first - out, end);
+  const [far, wide] = corners[next - 1]!;
+  const [near, wider] = corners[next]!;
   const rail = wide + ((far - up) / (far - near)) * (wider - wide) - out;
-  return shape ? Math.min(rail, pole - hypot(x, z)) : rail;
+  return Math.min(rail - railAhead(up, layoutOf(park).dugouts), end);
 };
+/** Metres from the face of a wall to its back. A ball that is past that has left the park. */
+export const BEHIND = 0.3;
+
+/** Between a foul pole and the first corner of the side wall, which is as high as the fence. */
+const isAtPole = ([x, z]: GroundSpot, park?: Ballpark): boolean =>
+  (Math.abs(x) - z) * Math.SQRT1_2 > foulCorners(x, park)[0]![0];
+
 /** How high the wall is where a ball crosses it. */
 export const wallHeight = (spot: GroundSpot, park?: Ballpark): number =>
-  isFair(spot)
-    ? park?.fence
-      ? (section(sprayOf(spot), park)?.height ?? FENCE_HEIGHT)
-      : FENCE_HEIGHT
-    : RAIL_HEIGHT;
+  isFair(spot) || isAtPole(spot, park)
+    ? (section(sprayOf(spot), park)?.height ?? FENCE_HEIGHT)
+    : layoutOf(park).railHeight;
 
 /** Unit direction straight into the wall nearest to a spot. */
 export const intoWall = (spot: GroundSpot, park?: Ballpark): GroundSpot => {

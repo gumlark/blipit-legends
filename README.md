@@ -175,6 +175,7 @@ yarn build
 | [`packages/broadcast`](packages/broadcast/README.md) | `@blipit/broadcast`, broadcast timeline, director, audio, booth and UI       |
 | [`packages/engine`](packages/engine/README.md)       | `@blipit/engine`, the engine for watched and skipped games                   |
 | [`packages/league`](packages/league/README.md)       | `@blipit/league`, the rules between games: teams, stats and seasons          |
+| [`packages/physics`](packages/physics/README.md)     | `@blipit/physics`, how a ball flies, bounces and rolls, for any kind of ball |
 | [`packages/scene3d`](packages/scene3d/README.md)     | `@blipit/scene3d`, players, motion, ballpark, cameras and uniform previews   |
 | [`packages/testing`](packages/testing/README.md)     | `@blipit/testing`, shared test setup modules for app and package Vitest runs |
 | [`help-site/`](help-site/README.md)                  | The help pages at `/help/`                                                   |

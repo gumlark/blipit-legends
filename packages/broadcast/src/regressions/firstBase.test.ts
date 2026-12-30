@@ -121,3 +121,23 @@ it("keeps the covering pitcher in possession through the recorded force at first
     expect(distance(hipsAt(pitcher, time), hipsAt(batter, time))).toBeGreaterThan(0.6);
   expect(planted(force)).toBe(true);
 }, 60000);
+
+it("gets a first baseman who runs the ball to the bag there in time for the out", async () => {
+  const event = (await recordedGame(712, 252)).findLast((e) => e.kind === "pitch");
+  if (event?.kind !== "pitch" || !event.recorded?.track) throw Error("Missing pitch 252");
+  const out = event.recorded.steps.find((step) => step.type === "out")!.out;
+  const script = buildPlayScript(event, { stage: null, pacing: "realistic" });
+  const first = script.actors.find(({ role }) => role === "1B")!;
+  const called = contactOf(script) + (out.call?.contactTick ?? out.tick) / TICKS;
+  const onBag = (t: number) => {
+    const { pose, root, scale } = sampleActor(first, t);
+    return (["l", "r"] as const).some((side) => {
+      const [x, , z] = toWorld(root, scale, solePoint(pose, side));
+      return (Math.abs(x - MIDDLE) + Math.abs(z - FIRST[1])) / Math.SQRT2 <= HALF + 0.05;
+    });
+  };
+  let arrives = called - 1;
+  while (!onBag(arrives) && arrives < called + 2) arrives += 1 / 60;
+  // Up to 0.9 s at a jog, long enough for the batter to look safe.
+  expect(arrives - called).toBeLessThan(0.45);
+}, 60000);

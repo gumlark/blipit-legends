@@ -2,7 +2,7 @@
 title: "One physics world: measurements"
 created: 2026-12-29
 updated: 2026-12-29
-status: planned, nothing swapped yet
+status: in progress on the branch `next`
 ---
 
 # Measurements, December 29, 2026
@@ -110,3 +110,16 @@ Today's engine with Rapier, bundled without changes into a module worker.
 - A hash of every event was the same for the 6 games on the page, in the worker and in Node, and for all 12 games however many workers there were.
 - The app itself pauses every 30 ms, so a player doesn't see a freeze of 3.67 s today. How smooth the page feels then wasn't measured.
 - Rapier loaded in under 0.1 s in the worker. A game's setup is about 25 KB. The size of the result wasn't measured.
+
+## Rapier's ball in the game
+
+Measured on the branch for 18.41, on the same cloud computer.
+
+- **Steps.** 50 a second in the air and while rolling, 200 when the ball is near something to hit, 1,600 right before it meets something that moves. Which step is used is part of the result, so a change to it needs a new `ENGINE_VERSION`.
+- **Friction in a blow.** Rapier limits friction by the push that stops the ball and leaves out the push of the bounce. The grip is therefore multiplied by one plus the bounce of both. Hops then keep the speed that measured ones do.
+- **Rolling.** Without Rapier 1071 a rolling ball sank into the ground and stopped early.
+- **250 pieces of wall** took 39 ms a hit, and 15 ms once pieces far from the ball were passed over by a sphere around each. The path stayed the same to the last digit.
+- **600 games against 600.** All 22 numbers were within 3 standard errors. Hits (15.87 against 16.57 a game, 2.6) and double plays (1.31 against 1.50, 2.8) were close to it, so they are counted again with the new walls and seats.
+- **A skipped game** took 1.3 s before the last fixes, against 0.7 s with our formulas. A pitch in a watched game: median 1.6 ms, the worst 96 ms.
+- **Worlds in one whole 3D game.** Without Rapier's ball: 7 while loading, 6 more for each different body build, none in play. With it, one more for each ball worked out, 66 in that game, each freed at once.
+- **Things rarely struck.** A base in about one game of two or three; a mask, by a foul, in about one of eight.

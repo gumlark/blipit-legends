@@ -9,6 +9,7 @@ on:
     # and GitHub then blocks the merge although every required check has passed.
     branches:
       - master
+      - next
   # Cut release starts it on the branch of a hotfix.
   workflow_dispatch:
 

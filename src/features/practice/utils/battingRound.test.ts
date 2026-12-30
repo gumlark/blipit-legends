@@ -17,6 +17,7 @@ import { type PracticeGame, practiceGame } from "@feat/gameplay/engineAdapter/pr
 import { beforeAll, describe, expect, it } from "vitest";
 
 import { startEngineGame } from "@test/helpers/engine";
+import { hitTheFoulPole } from "@test/helpers/foulPole";
 
 import { BattingRound, type Outcome } from "./battingRound";
 import { standsOf } from "./battingView";
@@ -336,6 +337,25 @@ describe("batting practice", () => {
     const lined = launches.filter(({ angle, speed }) => angle > 8 && angle < 45 && speed > 38);
     expect(lined.length / N).toBeGreaterThan(0.5);
     expect(outcomes.filter(({ event }) => event.result === "homerun").length).toBeGreaterThan(1);
+  }, 60_000);
+
+  it("rings the foul pole for a home run, and lets the ball lie where it falls", async () => {
+    const undo = hitTheFoulPole(await loadGamePhysics(), 42.76);
+    try {
+      const { round, outcomes } = newRound(forgivingAt(0));
+      for (let i = 0; i < 15 && !round.picture.script.onPole; i++) {
+        if (i) round.next();
+        swingAt(round);
+        run(round, () => round.isOver);
+      }
+      expect(outcomes.at(-1)!.event.result).toBe("homerun");
+      const { script } = round.picture;
+      const sounds = script.cues.flatMap((cue) => (cue.kind === "sound" ? [cue.sound] : []));
+      expect(sounds).toEqual(expect.arrayContaining(["pole", "pole_bright"]));
+      expect(sampleBall(script, script.onPole!.t + 9)![1]).toBeCloseTo(0.0368, 2);
+    } finally {
+      undo();
+    }
   }, 60_000);
 
   /** Counts what the engine is asked, and starts at the first ball that is about to get there. */

@@ -82,6 +82,7 @@ const recordedPitch = ({
   swing,
   check,
   tip,
+  block,
   over,
   path,
   steps,
@@ -94,6 +95,7 @@ const recordedPitch = ({
         ...(swing.bat && { bat: swing.bat }),
         ...(check && { check: { went: check.went, by: check.by } }),
         ...(tip && { tip }),
+        ...(block && { block: { aside: block.aside, path: block.path } }),
         launch: over.launch ?? deflection ?? null,
         path,
         track: over.track,
@@ -159,7 +161,10 @@ export const pitchEvents = (play: Play, before: State, after: State): Unnumbered
     {
       ...thrown,
       // Everybody's way belongs to the steal.
-      recorded: thrown.recorded && { ...thrown.recorded, track: null, steps: [] },
+      recorded: thrown.recorded && {
+        ...thrown.recorded,
+        ...{ block: undefined, track: null, steps: [] },
+      },
       before,
       after: between,
       moves: [...held, ...moves.filter(({ from }) => from === "batter")],

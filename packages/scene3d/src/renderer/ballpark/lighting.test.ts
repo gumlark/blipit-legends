@@ -63,11 +63,11 @@ it.each(["low", "medium", "high", "ultra"] as const)(
       domElement: document.createElement("canvas"),
       shadowMap: {},
     } as unknown as WebGLRenderer;
-    const shadeIn = (light: Atmosphere, darkens = false) => {
+    const shadeIn = (light: Atmosphere, darkens = false, asks: "shade" | "direct" = "shade") => {
       const lighting = createLighting(new Scene(), renderer, quality, light, new Mesh(), darkens);
-      const { shade } = lighting;
+      const { shade, direct } = lighting;
       lighting.dispose();
-      return shade;
+      return asks === "shade" ? shade : direct;
     };
     const { day, night } = ATMOSPHERES;
     expect(shadeIn(day)).toBeGreaterThan(0.75);
@@ -80,6 +80,10 @@ it.each(["low", "medium", "high", "ultra"] as const)(
     const low = { ...day, sun: new Vector3(0.9, 0.3, 0.2).normalize() };
     expect(shadeIn(low)).toBeLessThan(shadeIn(day) - 0.1);
     expect(shadeIn({ ...low, haze: 3 }, true)).toBeLessThan(shadeIn(low) - 0.05);
+    // The glow of the sky at sundown comes from the same side, and casts no shadows.
+    expect(shadeIn(day, false, "direct")).toBe(1);
+    expect(shadeIn({ ...low, haze: 3 }, true, "direct")).toBeLessThan(0.9);
+    expect(shadeIn({ ...low, haze: 3, sunPower: 0 }, true, "direct")).toBe(0);
   },
 );
 

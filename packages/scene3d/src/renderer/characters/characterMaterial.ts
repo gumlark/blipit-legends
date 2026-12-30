@@ -5,6 +5,7 @@ import {
   type WebGLProgramParametersWithUniforms,
 } from "three";
 
+import { BALL_AROUND, BALL_LIGHT, nearBall } from "../ballShade";
 import { movesByItself } from "../finish/moving";
 
 /**
@@ -93,7 +94,7 @@ export const applySurface = (material: MeshStandardMaterial, surface: Surface): 
   const { name, uniforms, head, light, color, rough, metal, bumps, vertex, also = [] } = surface;
   if (!surface.stationary) movesByItself(material);
   material.onBeforeCompile = (shader: WebGLProgramParametersWithUniforms) => {
-    Object.assign(shader.uniforms, uniforms);
+    Object.assign(shader.uniforms, uniforms, nearBall);
     shader.vertexShader = shader.vertexShader
       .replace("#include <common>", `#include <common>\n${VERTEX_HEAD}${vertex?.head ?? ""}`)
       .replace("#include <begin_vertex>", `${VERTEX_BODY}${vertex?.body ?? ""}`)
@@ -102,12 +103,13 @@ export const applySurface = (material: MeshStandardMaterial, surface: Surface): 
       .replace("#include <common>", `#include <common>\n${FRAGMENT_HEAD}${head}`)
       .replace(
         "#include <lights_physical_pars_fragment>",
-        `#include <lights_physical_pars_fragment>\n${light}`,
+        `#include <lights_physical_pars_fragment>\n${light}${BALL_LIGHT}`,
       )
       .replace(
         "#include <normal_fragment_maps>",
         ShaderChunk.normal_fragment_maps.replace(BUMP_READ, bumps),
       )
+      .replace("#include <aomap_fragment>", `#include <aomap_fragment>${BALL_AROUND}`)
       .replace("#include <color_fragment>", color)
       .replace("#include <roughnessmap_fragment>", `float roughnessFactor = ${rough};`)
       .replace("#include <metalnessmap_fragment>", `float metalnessFactor = ${metal};`);

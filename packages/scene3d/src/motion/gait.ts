@@ -157,6 +157,13 @@ const STEP_LENGTHS: readonly (readonly [speed: number, metres: number])[] = [
 const STARTING_RATE = 4.4;
 const SHORTEST = 0.5;
 
+/** So few steps that one more or less makes each of them a lot shorter or longer. */
+const FEW = 3;
+/** Metres a second at the end of a journey that comes to a stop. */
+const STOPS = 2.5;
+/** Share of a step that the others make up for by being longer. */
+const SPARE = 0.2;
+
 /** Length of one step. Someone building up speed takes shorter, quicker ones. */
 export const stepLength = (gait: Gait, speed: number, push = 0): number => {
   if (gait === WALK) return clamp(0.42 + 0.243 * speed, 0.4, 0.95);
@@ -204,10 +211,11 @@ export const planFootfalls = (
   const raw = steps[count];
   // The left foot's steps are the even ones, counted from the one it would have started with.
   const lead = onRight ? 1 : 0;
+  // A few steps to a stop are short, quick ones: with one too few, both feet would hang in the air.
+  const stops = gait !== WALK && raw < FEW && speed[count] < STOPS;
+  const few = stops ? Math.ceil(raw - SPARE) : Math.round(raw);
   const whole =
-    speed[count] > 3 && raw > 3
-      ? 2 * Math.round((raw + lead) / 2) - lead
-      : Math.max(1, Math.round(raw));
+    speed[count] > 3 && raw > 3 ? 2 * Math.round((raw + lead) / 2) - lead : Math.max(1, few);
   // Whole steps, and where on the way, counted in raw ones, each of them falls.
   const anchors: { n: number; raw: number; rise?: number; aside?: number }[] = [{ n: 0, raw: 0 }];
   for (const { at: spot, rise, left } of touches) {

@@ -252,9 +252,10 @@ export const createEngine = (options: EngineOptions): Engine => {
       crowd.setExcitement(level);
       life.setExcitement(level);
     },
-    playSound: (sound, at, gain, seconds) => {
+    prepareSounds: field.prepare,
+    playSound: (sound, at, gain, seconds, touch) => {
       if (volumes.effects === 0 || !repeats.pass(sound, SAME_SOUND_GAP)) return null;
-      if (!isKnock(sound)) return field.play(sound, at, gain, seconds);
+      if (!isKnock(sound)) return field.play(sound, at, gain, seconds, touch);
       knock(sound, at, gain);
       return null;
     },
@@ -416,6 +417,7 @@ export const createEngine = (options: EngineOptions): Engine => {
     dispose: () => {
       fadeOrgan(0);
       disposed = true;
+      field.dispose();
       crowd.dispose();
       life.setRunning(false);
       organ.dispose();
