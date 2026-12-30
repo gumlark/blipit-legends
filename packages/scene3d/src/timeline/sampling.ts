@@ -885,6 +885,8 @@ const HELD: Partial<Record<NonNullable<ReachConstraint["like"]>, Gear>> = {
 };
 /** Seconds in which an arm leaves what it was doing to put on a hat. */
 const COMES_UP = 0.4;
+/** Seconds in which the hand that brings it up comes to be led along the head. */
+const LED = 0.65;
 /** Radians that somebody dips his head into a hat, or a mask. */
 const DIPS = 0.2;
 /** Seconds after which a hand that has taken the mask goes its own way with it. */
@@ -1423,7 +1425,7 @@ export const sampleActor = (track: ActorTrack, t: number): ActorFrame => {
       }
       const aim =
         before > 0
-          ? smooth(clamp01((SETTLES + AIMED - before) / AIMED))
+          ? smooth(clamp01((SETTLES + LED - before) / LED))
           : smooth(clamp01(1 - off / (takes === t < reach.t ? AIMED : PULLS)));
       const grip = holdPoint(pose, { gear: held, throws, before });
       if (aim > 0) pose = reachWithArm(pose, reach.hand, grip, { side, weight: aim, throws });

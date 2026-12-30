@@ -1,5 +1,5 @@
 import type R from "@dimforge/rapier3d-compat";
-import type { RigidBody, SoftBody, World } from "@dimforge/rapier3d-compat";
+import type { Collider, RigidBody, SoftBody, World } from "@dimforge/rapier3d-compat";
 
 import type { Vec3 } from "../field/geometry";
 import { groundHeight } from "../field/ground";
@@ -75,6 +75,8 @@ const KINDS: Record<Gear, { mass: number; bounce: number; grip: number }> = {
   helmet: { mass: 0.56, bounce: 0.42, grip: 0.45 },
   mask: { mass: 0.58, bounce: 0.25, grip: 0.55 },
 };
+/** Metres over the ground at which the crown of a cap turns to cloth. In the air it keeps its shape. */
+const SOFT = 0.35;
 /** Share of the cap's weight in its crown. The brim is a board with cloth around it. */
 const CROWN = 0.45;
 /** How stiff cloth with a lining is. */
@@ -112,7 +114,7 @@ interface Panel {
 }
 
 /**
- * Lets a hat go and writes down where it goes. It pauses after every picture and shows its way so
+ * Lets a hat go and writes down where it goes. It pauses after every step and shows its way so
  * far, so that whoever asks can spread the work; how it is spread makes no difference to what comes out.
  */
 export function* letFall(rapier: Rapier, falling: Falling): Generator<readonly number[], Fall> {
@@ -164,8 +166,11 @@ export function* letFall(rapier: Rapier, falling: Falling): Generator<readonly n
     const pieces = GEAR_SHAPES[gear];
     const panels: Panel[] = [];
     const stiff = pieces.filter(({ soft }) => !soft);
-    const own = gear === "cap" ? mass * (1 - CROWN) : mass;
-    const whole = stiff.reduce((sum, { panel }) => sum + panel[6], 0);
+    const heavy = stiff.reduce((sum, { panel }) => sum + panel[6], 0);
+    const light = pieces.reduce((sum, { panel }) => sum + panel[6], -heavy);
+    const own = light ? mass * (1 - CROWN) : mass;
+    /** The crown while it still keeps its shape. */
+    const hard: Collider[] = [];
     for (const { soft, hull, panel } of pieces) {
       const [nx, ny, nz] = [panel[3] * flip, panel[4], panel[5]];
       panels.push({
@@ -174,28 +179,33 @@ export function* letFall(rapier: Rapier, falling: Falling): Generator<readonly n
         area: panel[6] * 1e-4 * size * size,
         flat: ny > 0.9 && panel[1] < 20 && gear !== "mask",
       });
-      if (soft) continue;
       const points = new Float32Array(hull.length);
       for (let i = 0; i < hull.length; i += 3) points.set(point(hull, i), i);
       const desc = rapier.ColliderDesc.convexHull(points)!;
-      world.createCollider(
+      const weighs = soft ? (mass - own) / light : own / heavy;
+      const collider = world.createCollider(
         desc
-          .setMass((own * panel[6]) / whole)
+          .setMass(weighs * panel[6])
           .setFriction(grip)
           .setRestitution(bounce)
           .setCollisionGroups(GEAR_MEETS),
         body,
       );
+      if (soft) hard.push(collider);
     }
 
     // The crown of a cap: cloth, sewn onto the band.
     let crown: SoftBody | null = null;
     const rest: Vec3[] = [];
-    if (gear === "cap") {
-      const { points, triangles, held } = GEAR_SHAPES.crown;
-      for (let i = 0; i < points.length; i += 3) rest.push(point(points, i));
+    const { points: shape, triangles, held } = GEAR_SHAPES.crown;
+    if (gear === "cap") for (let i = 0; i < shape.length; i += 3) rest.push(point(shape, i));
+    const sew = () => {
+      const [at, turn] = [vec(body.translation()), quat(body.rotation())];
+      const [middle, moves] = [vec(body.worldCom()), vec(body.linvel())];
+      const spins = vec(body.angvel());
+      for (const collider of hard) world.removeCollider(collider, true);
       const desc = rapier.SoftBodyDesc.trimesh(
-        new Float32Array(rest.flatMap((p) => add(from.at, rotate(from.turn, p)))),
+        new Float32Array(rest.flatMap((p) => add(at, rotate(turn, p)))),
         new Uint32Array(triangles),
       )!;
       const material = new rapier.SoftBodyMaterial();
@@ -217,11 +227,11 @@ export function* letFall(rapier: Rapier, falling: Falling): Generator<readonly n
         );
       crown = world.createSoftBody(desc);
       rest.forEach((p, i) => {
-        const arm = rotate(from.turn, p);
-        crown!.setParticleVelocity(i, at3(add(falling.velocity, cross(falling.spin, arm))));
+        const arm = sub(add(at, rotate(turn, p)), middle);
+        crown!.setParticleVelocity(i, at3(add(moves, cross(spins, arm))));
         if (i < held) crown!.attachParticle(i, body);
       });
-    }
+    };
 
     const first = limbs(0);
     const people = first.map((limb) => {
@@ -245,7 +255,10 @@ export function* letFall(rapier: Rapier, falling: Falling): Generator<readonly n
     const keep = () => {
       const [at, turn] = [vec(body.translation()), quat(body.rotation())];
       way.push(...at, ...turn);
-      if (!crown) return;
+      if (!crown) {
+        for (let i = 0; i < rest.length; i++) gave.push(0, 0, 0);
+        return;
+      }
       const now = crown.particlePositions();
       const back = conjugate(turn);
       rest.forEach((p, i) => {
@@ -266,6 +279,7 @@ export function* letFall(rapier: Rapier, falling: Falling): Generator<readonly n
     for (let picture = 1; picture <= LONGEST * KEPT && still < KEPT / 3; picture++) {
       const even = 2 * Math.floor((picture - 1) / 2);
       const [a, b] = near ? [look(even), look(even + 2)] : [first, first];
+      yield way;
       for (let step = 1; step <= STEPS; step++) {
         const share = (picture - 1 - even + step / STEPS) / 2;
         if (near)
@@ -280,19 +294,20 @@ export function* letFall(rapier: Rapier, falling: Falling): Generator<readonly n
           });
         blow(body, panels, wind);
         world.step();
+        yield way;
       }
       const at = vec(body.translation());
       level(at);
       keep();
+      if (rest.length && !crown && at[1] - groundHeight(at[0], at[2]) < SOFT * size) sew();
       if (near && picture % 2 === 0 && length(sub(at, b[0].from)) > AWAY) {
         near = false;
         for (const one of people) world.removeRigidBody(one);
       }
       const slow = length(vec(body.linvel())) < 0.03 && length(vec(body.angvel())) < 0.3;
       still = slow ? still + 1 : 0;
-      yield way;
     }
-    return { way, ...(crown && { crown: gave }) };
+    return { way, ...(rest.length > 0 && { crown: gave }) };
   } finally {
     world.free();
   }

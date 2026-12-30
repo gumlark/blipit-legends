@@ -11,14 +11,15 @@ import {
   smooth,
   sub,
 } from "../motion/vec";
-import { type Fall, fallAt, KEPT, letFall, type Rapier } from "../physics/gearFall";
+import { type Fall, fallAt, KEPT, letFall, type Limb, type Rapier } from "../physics/gearFall";
 import { limbsOf } from "./limbs";
 import type { ActorTrack, Headgear, Lying } from "./types";
 import { type Gear, inHand, onHim, type Placed } from "./worn";
 
 /**
  * How something falls off a head or leaves a hand. Rapier works it out once, a little at a time,
- * and what comes out is written down, so that a replay and a reopened game show the same.
+ * and what comes out is written down, so that a replay shows the same. A game that is opened again and
+ * the highlights build a play without what came before it, and then it can come to rest elsewhere.
  */
 
 let rapier: Rapier | null = null;
@@ -77,9 +78,11 @@ const MOMENT = 0.02;
 const FLICK = 0.8;
 const GRAVITY = 9.81;
 
-const release = (track: ActorTrack, how: Loosened) => {
-  const { t, toward } = track.headgear!.thrown!;
-  const [a, b] = [before(track, t - MOMENT, how), before(track, t - 1e-4, how)];
+const release = (
+  track: ActorTrack,
+  { a, b, how }: Record<"a" | "b", Placed> & { how: Loosened },
+) => {
+  const { toward } = track.headgear!.thrown!;
   const [x, y, z, w] = multiply(b.turn, conjugate(a.turn));
   const spin = scale([x, y, z], (2 * Math.sign(w || 1)) / MOMENT);
   const velocity = scale(sub(b.at, a.at), 1 / MOMENT);
@@ -97,32 +100,45 @@ const release = (track: ActorTrack, how: Loosened) => {
   return { velocity: [way[0], up, way[1]] as Vec3, spin };
 };
 
-/** Off a head it goes no higher than this above where it sat, metres, and no faster past him, m/s. */
+/** Off a head it goes no higher than this above where it sat, metres. */
 const HIGHEST = 0.07;
+/** Nor is it knocked off faster than this, m/s, in its first seconds. Later the air holds it back. */
 const FASTEST = 4.5;
+const KNOCKED = 0.3;
 /** Seconds in which it has left him. */
 const GONE = 0.9;
 /** Metres from where it sat by which it has left him. */
 const LEFT = 0.4;
 /** How badly the beginning of a fall looks: 0 is fine. */
-const faults = (track: ActorTrack, way: readonly number[]): number => {
-  const { t } = track.headgear!.thrown!;
-  const { head } = track.equipment;
+const faults = (way: readonly number[], limbs: Work["limbs"]): number => {
   let worst = 0;
   let past: Vec3 | null = null;
-  for (let s = 0; s <= GONE; s += 0.05) {
+  // The head is known at every second picture.
+  for (let picture = 0; picture <= GONE * KEPT; picture += 4) {
+    const s = picture / KEPT;
     const { at } = fallAt(way, s);
     worst = Math.max(worst, (at[1] - way[1] - HIGHEST) * 10);
-    const own = sub(at, onHim(track, t + s, head).at);
-    if (past) worst = Math.max(worst, length(sub(own, past)) / 0.05 - FASTEST);
+    const own = sub(at, limbs(s)[0].from);
+    if (past && s < KNOCKED) worst = Math.max(worst, (length(sub(own, past)) * KEPT) / 4 - FASTEST);
     past = own;
   }
   return worst + 20 * Math.max(0, LEFT - length(past!));
 };
 
+/** What is looked up more than once, because it takes a while to work out. */
+const remembered = <T>(find: (seconds: number) => T): ((seconds: number) => T) => {
+  const known = new Map<number, T>();
+  return (seconds) => {
+    if (!known.has(seconds)) known.set(seconds, find(seconds));
+    return known.get(seconds)!;
+  };
+};
+
 interface Work {
   run: Generator<readonly number[], Fall>;
   how: Loosened;
+  /** The same man in every try. */
+  limbs: (seconds: number) => readonly Limb[];
   /** How many have been tried, and the best of them so far. */
   tried: number;
   best?: { how: Loosened; faults: number };
@@ -132,23 +148,27 @@ interface Work {
 }
 const works = new WeakMap<Headgear, Work>();
 
-const letGo = (track: ActorTrack, how: Loosened): Pick<Work, "run" | "how"> => {
+/** The whole of one try, in small bites from the start. */
+function* letGo(track: ActorTrack, how: Loosened, limbs: Work["limbs"]): Work["run"] {
   const { equipment, physique, headgear } = track;
   const { t } = headgear!.thrown!;
-  const run = letFall(rapier!, {
+  const earlier = before(track, t - MOMENT, how);
+  yield [];
+  const from = before(track, t - 1e-4, how);
+  yield [];
+  return yield* letFall(rapier!, {
     gear: equipment.head,
     mirrored: equipment.earFlap === "r",
     size: physique.height,
-    from: before(track, t - 1e-4, how),
-    ...release(track, how),
-    limbs: (seconds) => limbsOf(track, t + seconds, how.skull),
+    from,
+    ...release(track, { a: earlier, b: from, how }),
+    limbs,
   });
-  return { run, how };
-};
+}
 
 /** One that begins badly is given up, and the next one tried, or the best one taken after all. */
 const judge = (track: ActorTrack, work: Work, way: readonly number[]): void => {
-  const wrong = faults(track, way);
+  const wrong = faults(way, work.limbs);
   if (!work.best || wrong < work.best.faults) work.best = { how: work.how, faults: wrong };
   work.tried += 1;
   work.settled = wrong <= 0;
@@ -156,7 +176,7 @@ const judge = (track: ActorTrack, work: Work, way: readonly number[]): void => {
   work.run.return({ way: [] });
   work.settled = work.tried >= TRIES;
   const how = work.settled ? work.best.how : varied(LOOSE[track.equipment.head], work.tried);
-  Object.assign(work, letGo(track, how));
+  Object.assign(work, { how, run: letGo(track, how, work.limbs) });
 };
 
 /** Goes on with it until it is done or the time is up. Says whether it is done. */
@@ -167,7 +187,11 @@ export const workOnFall = (track: ActorTrack, milliseconds = Infinity): boolean 
   if (!work) {
     // What a hand throws goes where it was thrown.
     const settled = isThrown(headgear);
-    work = { tried: 0, settled, ...letGo(track, LOOSE[track.equipment.head]) };
+    const { t } = headgear.thrown;
+    const { head } = track.equipment;
+    const limbs = remembered((seconds) => limbsOf(track, t + seconds, LOOSE[head].skull));
+    const how = LOOSE[head];
+    work = { tried: 0, settled, limbs, how, run: letGo(track, how, limbs) };
     works.set(headgear, work);
   }
   const from = performance.now();

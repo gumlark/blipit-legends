@@ -8,8 +8,8 @@ import type { PlayScript } from "../../timeline/playScript";
 
 type GearMesh = ReturnType<NonNullable<CharacterLibrary["looseGear"]>>;
 
-/** Milliseconds of each picture for working out a fall that is still to come. */
-const SLICE = 3;
+/** Milliseconds of each picture for working out a fall that is still to come: more as it comes near. */
+const sliceFor = (secondsLeft: number): number => (secondsLeft > 4 ? 3 : secondsLeft > 2 ? 6 : 12);
 
 /** Masks, helmets and caps that are off: in somebody's hand, in the air, and where they came to rest. */
 export class LooseGear {
@@ -44,7 +44,7 @@ export class LooseGear {
     for (const track of actors) {
       if (!track.headgear) continue;
       // A little of it in every picture, long before it comes off.
-      workOnFall(track, SLICE);
+      workOnFall(track, sliceFor((track.headgear.thrown?.t ?? 0) - time));
       // Made as the play begins, not at the moment it comes off.
       const mesh = this.of(track, used);
       const loose = mesh && looseGear(track, time);

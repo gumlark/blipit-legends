@@ -41,8 +41,8 @@ const setsOn = (there: typeof CHIN, above: typeof CHIN) =>
       [1.5, there],
       [1.62, there],
       // Off to the side and down, not across the face.
-      [1.86, hand("r", [0.3, 0.02, 0.24], { elbow: [0.7, -0.6, -0.3], turn: 10 })],
-      [2.1, hand("r", [0.18, -0.34, 0.16], { elbow: [0.6, -0.4, -0.7], turn: 10 })],
+      [1.96, hand("r", [0.3, 0.02, 0.24], { elbow: [0.7, -0.6, -0.3], turn: 10 })],
+      [2.25, hand("r", [0.18, -0.34, 0.16], { elbow: [0.6, -0.4, -0.7], turn: 10 })],
     ],
     gripR: [
       [0.3, 0.75],
