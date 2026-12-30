@@ -21,6 +21,7 @@ import { DataUtils } from "three";
 import { penDirt, penEnds, penSpotAt } from "../../field/bullpen";
 import { BAG_HALF, BAG_HEIGHT, bagInset, BASES, RUBBER } from "../../field/geometry";
 import { FRESH_GROUND, type GroundCare } from "../../field/groundCare";
+import { createCrumbs } from "./crumbs";
 import type { ParkDesign } from "./design";
 import { GROUND_DECLARATIONS, groundHeight, MOUND_CENTRE_Z, MOUND_RADIUS } from "./groundShader";
 import { BULLPEN, distanceToWall, offsetPoint, stops, WALL } from "./layout";
@@ -287,6 +288,21 @@ export const createGround = (
       look,
     );
   const dots = turf?.dots ?? { value: 0 };
+  const crumbs =
+    look &&
+    createCrumbs(
+      {
+        detailMap: { value: detail },
+        logoMap: { value: pictures.logos },
+        wallMap: { value: wall.texture },
+        wallMapFrame: { value: wall.frame },
+        mowing: { value: 0 },
+        wetness,
+        careWater: care.careWater,
+      },
+      look,
+      dots,
+    );
   const [material, pens] = [false, true].map((bullpen) =>
     groundMaterial(detail, pictures, wall, design, {
       bumps,
@@ -314,7 +330,11 @@ export const createGround = (
   }
   if (turf) {
     group.add(...turf.meshes);
-    parts[0].onBeforeRender = turf.place;
+    group.add(...crumbs!.meshes);
+    parts[0].onBeforeRender = (...args) => {
+      turf.place.apply(parts[0], args);
+      crumbs!.place.apply(parts[0], args);
+    };
   }
   return {
     group,
@@ -324,6 +344,7 @@ export const createGround = (
     },
     dispose: () => {
       turf?.dispose();
+      crumbs?.dispose();
       parts.forEach((mesh) => mesh.geometry.dispose());
       material.dispose();
       pens.dispose();

@@ -213,7 +213,11 @@ vec3 groundColor(vec3 world, vec3 toEye) {
   // Combed by the mat, and duller again with every inning that is played on it.
   groove *= 1.8 - 0.8 * marks;
   vec3 grit = texture2D(clayPhoto, mat2(0.6, 0.8, -0.8, 0.6) * p * 0.55).rgb * 4.0;
-  clay *= (0.80 + 0.26 * drag_ + 0.14 * lanes + 0.07 * groove) * grit * mix(vec3(1.0), texture2D(clayPhoto, p * 0.09).rgb * 4.0, 0.45);
+  clay *= (0.80 + 0.26 * drag_ + 0.14 * lanes + 0.07 * groove) * grit * mix(vec3(1.0), texture2D(clayPhoto, p * 0.09).rgb * 4.0, 0.22);
+  // Loose grains, a centimetre or so, where one can be told from the next: pale ones and dark ones.
+  float fine = clamp(1.2 - px * 220.0, 0.0, 1.0);
+  float grain = (texture2D(detailMap, p * 3.1).g - 0.5) + (texture2D(detailMap, mat2(0.8, 0.6, -0.6, 0.8) * p * 7.3).b - 0.5);
+  clay *= 1.0 + 0.45 * grain * fine;
   // Cleat marks: small dark digs with a pale crumb beside them, thickest where people work.
   vec2 cell = floor(p * 3.4);
   vec4 dice = fract(sin(vec4(dot(cell, vec2(127.1, 311.7)), dot(cell, vec2(269.5, 183.3)), dot(cell, vec2(419.2, 371.9)), dot(cell, vec2(57.3, 97.1)))) * 43758.5453);
@@ -285,7 +289,7 @@ vec3 groundColor(vec3 world, vec3 toEye) {
   color = mix(color, lime, clamp(chalk, 0.0, 0.94));
 
   gRough = mix(0.93, 0.97, bare) - 0.22 * max(damp * dirt, soaked) * (1.0 - clamp(chalk, 0.0, 1.0));
-  gBump = mix(min(blade, 0.8) * 0.8, min(grit.g, 1.6) * 0.16 + near.g * 0.3 - worn * near.b * 0.8, bare) ;
+  gBump = mix(min(blade, 0.8) * 0.8, min(grit.g, 1.6) * 0.16 + near.g * 0.3 + grain * fine * 0.5 - worn * near.b * 0.8, bare) ;
   return color;
 }
 `;

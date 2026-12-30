@@ -86,6 +86,23 @@ const tuftGeometry = (blades: number, bends: boolean): BufferGeometry => {
   return geometry;
 };
 
+/** A random number or four for every cell of the park, the same in every picture. */
+export const TURF_DICE = /* glsl */ `
+/** Every cell of the park has its own tuft. */
+vec4 turfDice(ivec2 at) {
+  uvec4 h = uvec4(at.x, at.y, turfFor.x, 7) * uvec4(0x9e3779b1u, 0x85ebca6bu, 0xc2b2ae35u, 0x27d4eb2fu);
+  uint k = h.x ^ (h.y >> 3) ^ h.y ^ h.z ^ h.w;
+  vec4 dice;
+  for (int i = 0; i < 4; i++) {
+    k = (k ^ (k >> 15)) * 0x2c1b3c6du;
+    k = (k ^ (k >> 12)) * 0x297a2d39u;
+    k ^= k >> 15;
+    dice[i] = float(k >> 8) / 16777216.0;
+  }
+  return dice;
+}
+`;
+
 const DECLARATIONS = /* glsl */ `
 attribute vec2 along;
 attribute vec4 foot;
@@ -108,20 +125,7 @@ varying vec2 vBlade;
 ${TURF_FLOOR}
 /** How much of the lawn a level covers where one dot is this large. */
 float turfCover(float dots, float upTo) { return 1.0 - smoothstep(0.6, 1.0, dots / upTo); }
-/** Every cell of the park has its own tuft. */
-vec4 turfDice(ivec2 at) {
-  uvec4 h = uvec4(at.x, at.y, turfFor.x, 7) * uvec4(0x9e3779b1u, 0x85ebca6bu, 0xc2b2ae35u, 0x27d4eb2fu);
-  uint k = h.x ^ (h.y >> 3) ^ h.y ^ h.z ^ h.w;
-  vec4 dice;
-  for (int i = 0; i < 4; i++) {
-    k = (k ^ (k >> 15)) * 0x2c1b3c6du;
-    k = (k ^ (k >> 12)) * 0x297a2d39u;
-    k ^= k >> 15;
-    dice[i] = float(k >> 8) / 16777216.0;
-  }
-  return dice;
-}
-`;
+${TURF_DICE}`;
 
 const PLACE = /* glsl */ `
 int nth = gl_InstanceID / turfRows.z;
