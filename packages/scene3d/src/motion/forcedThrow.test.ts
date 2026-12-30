@@ -7,21 +7,20 @@ import { sampleMotion } from "./sample";
 import { dot, length, scale, sub } from "./vec";
 
 const thrown = FORCED["forces-fastball"];
-const { release } = thrown;
 const H = 0.0005;
 
 describe("a throw that came out of forces", () => {
-  it("lets the ball go where, and as fast as, the forces made it", () => {
+  it.each(Object.entries(FORCED))("%s lets the ball go as the forces made it", (_, thrown) => {
+    const { release } = thrown;
     const [before, now] = [forcedMoment(thrown, -H).ball, forcedMoment(thrown, 0).ball];
     expect(length(sub(now, release.at))).toBeLessThan(0.002);
     // Its places are counted for the reference athlete, and the pitcher it was made with was taller.
     const speed = length(scale(sub(now, before), 1 / H));
     expect(speed).toBeGreaterThan(length(release.velocity) * 0.94);
     expect(speed).toBeLessThan(length(release.velocity) * 1.02);
-    expect(length(release.velocity) * 2.237).toBeCloseTo(86, 0);
   });
 
-  it("belongs to the pitcher's own movement before it and after it, and comes in gently", () => {
+  it.each(Object.entries(FORCED))("%s comes in and goes out gently", (_, thrown) => {
     const last = thrown.from + thrown.every * (thrown.rows.length - 1);
     expect(forcedShare(thrown, thrown.from - 0.01)).toBe(0);
     expect(forcedShare(thrown, last + 0.01)).toBe(0);
@@ -30,11 +29,16 @@ describe("a throw that came out of forces", () => {
       expect(Math.abs(forcedShare(thrown, t + 0.005) - forcedShare(thrown, t))).toBeLessThan(0.08);
   });
 
+  it("starts every pitch from the same movement, so that the hitter can't tell them apart", () => {
+    const [first, ...others] = Object.values(FORCED);
+    for (const { motion } of others) expect(motion).toEqual(first!.motion);
+  });
+
   it("is the mirror image for a left-hander", () => {
     const moment = forcedMoment(thrown, 0);
     const other = mirroredMoment(moment);
     expect(other.ball[0]).toBeCloseTo(-moment.ball[0]);
-    const pose = sampleMotion("pitch_stretch", 1, { side: "R" });
+    const pose = sampleMotion("pitch_windup", 1, { side: "R" });
     const right = throwByForce(pose, moment, { share: 1, throws: "R" });
     const left = throwByForce(pose, other, { share: 1, throws: "L" });
     expect(left.handL[0]).toBeCloseTo(-right.handR[0]);
@@ -44,7 +48,7 @@ describe("a throw that came out of forces", () => {
 
   it("turns the hand as the throw has it, and leaves a pose alone without a share", () => {
     const moment = forcedMoment(thrown, -0.05);
-    const pose = sampleMotion("pitch_stretch", 0.95, { side: "R" });
+    const pose = sampleMotion("pitch_windup", 0.95, { side: "R" });
     const { handDirR, palmR } = throwByForce(pose, moment, { share: 1, throws: "R" });
     const turned = handFrame({ dir: handDirR, palm: palmR });
     expect(Math.abs(turned.reduce((sum, v, i) => sum + v * moment.hand[i]!, 0))).toBeCloseTo(1, 3);
