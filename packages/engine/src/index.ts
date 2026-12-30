@@ -6,6 +6,7 @@ export { baseball, battedPath, boundaryAt, fenceDistance, placeOf, validPark } f
 export { BODY_SURFACES, type BodyThing, catcherBody, pitcherBody } from "./physics/bodies";
 export { type BodyResponse, bodyResponse } from "./physics/bodyResponse";
 export type { BodyFrame, BodyRig } from "./physics/bodyRig";
+export { FORCED_THROWS } from "./physics/forcedThrow";
 export {
   type BallNow,
   type FlyPast,
@@ -14,7 +15,6 @@ export {
   type HeadHit,
   strikesHead,
 } from "./physics/headgear";
-export { FORCED_THROWS } from "./physics/forcedThrow";
 export { headAtPitch, type Standing } from "./physics/heads";
 export { moundHeight } from "./physics/mound";
 export { armSlot } from "./physics/pitchStyle";

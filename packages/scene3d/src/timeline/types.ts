@@ -1,6 +1,6 @@
-import type { ForcedThrow } from "../motion/forcedThrow";
 import type { GroundPoint, Vec3 } from "../field/geometry";
 import type { CarryKey } from "../motion/carry";
+import type { ForcedThrow } from "../motion/forcedThrow";
 import type { Physique } from "../motion/physique";
 import type { Lean } from "../motion/reach";
 import type { MotionName, MotionParams, Quat } from "../motion/types";
