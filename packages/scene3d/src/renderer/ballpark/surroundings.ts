@@ -20,8 +20,9 @@ import {
   Vector3,
 } from "three";
 
+import { LAWN } from "../../field/lawn";
 import type { ParkDesign } from "./design";
-import { BATTERS_EYE, fenceAt, HILL, HOME_PLATE_U, offsetPoint, WALL_LENGTH } from "./layout";
+import { BATTERS_EYE, fenceAt, HOME_PLATE_U, offsetPoint, WALL_LENGTH } from "./layout";
 import type { MeshBuilder, Point } from "./meshBuilder";
 import { FACADES, type Photos } from "./photos";
 import type { Atmosphere } from "./sky";
@@ -48,15 +49,15 @@ const batterEye = (painted: MeshBuilder, masonry: MeshBuilder): void => {
     const right = rowPath(0, to, out, 3).slice(1);
     return [...left, ...right].map(([x, z]) => [x, y, z]);
   };
-  const [foot, middle, back] = HILL;
-  masonry.strip(path(...foot), path(...middle), "#3c5a2b");
+  const [low, middle, high] = LAWN.map((edge) => path(edge.out, edge.y));
+  masonry.strip(low!, middle!, "#3c5a2b");
   // Kept low where the pitching camera looks over it, and tall behind that camera.
   const { out, top } = BATTERS_EYE;
   painted.strip(path(out, 0), path(out, top), "#2b5a40");
   // Boards, so it reads as something built instead of a hole in the picture.
   for (let y = 2.9; y < top; y += 0.72)
     painted.strip(path(out - 0.03, y), path(out - 0.07, y + 0.09), "#1d422e");
-  masonry.strip(path(...middle), path(...back), "#33502a");
+  masonry.strip(middle!, high!, "#33502a");
 };
 
 const towers = (metal: MeshBuilder, design: ParkDesign): { at: Point; aim: Point }[] => {

@@ -25,6 +25,7 @@ import { ActorDraft } from "./actorDraft";
 import { BallDraft } from "./ballDraft";
 import { ballHitsPole } from "./ballHitsPole";
 import { handleBall } from "./ballInHand";
+import { ballLands } from "./ballLands";
 import { pocketed, stoppedByNet } from "./intoBigNet";
 import { onFoulPole } from "./offThePole";
 import { overHeads, type ThrowSpan } from "./overHeads";
@@ -87,6 +88,11 @@ export const THROW_SET = 0.6;
 const FROM_DOWN_THERE = new Set<MotionName>(["catcher_toss_knee", "catcher_toss_crouch"]);
 /** By this long before the release the hands have long parted. */
 const LET_GO = 0.2;
+
+/** The sounds of a bat that meets the ball. */
+/** What a ball strikes that is heard by itself, so not as a landing too. */
+const HAS_ITS_OWN: ReadonlySet<SoundId> = new Set(["backstop", "screen", "pole", "pole_bright", "pole_screen"]); // prettier-ignore
+const CRACKS: ReadonlySet<SoundId> = new Set(["bat_solid", "bat_weak", "bat_foul", "bat_bunt"]);
 
 /** Everything one script needs while it is being written. */
 export type MovementSource =
@@ -296,6 +302,17 @@ export class ScriptDraft {
     return point;
   }
 
+  /** Every bounce of a ball that was hit, but not where what it struck is heard already. */
+  private landings(): Cue[] {
+    const heard = this.cues.flatMap((cue) => (cue.kind === "sound" ? [cue] : []));
+    const crack = heard.find(({ sound }) => CRACKS.has(sound));
+    if (!crack) return [];
+    const others = heard.filter(({ sound }) => HAS_ITS_OWN.has(sound));
+    return ballLands(this.ball, crack.t).filter(
+      ({ t }) => !others.some((other) => Math.abs(other.t - t) < 0.1),
+    );
+  }
+
   finish(event: PlayEvent, duration: number): PlayScript {
     const waited = [...this.actors.values()].map(({ track }) =>
       fillWaits(track, {
@@ -326,7 +343,7 @@ export class ScriptDraft {
       inNet,
       onPole,
       spareBalls,
-      cues: [...this.cues].sort((a, b) => a.t - b.t),
+      cues: [...this.cues, ...this.landings()].sort((a, b) => a.t - b.t),
       shots: [...this.shots].sort((a, b) => a.t - b.t),
       hit: this.hit,
       fieldwork: this.fieldwork,

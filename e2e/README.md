@@ -72,7 +72,7 @@ The `playwright-e2e` workflow runs **7 parallel jobs**:
 | webkit-shard-1, 2, 3   | WebKit   | tablet, iphone-15-pro-max, iphone-15   | 1/3 to 3/3 |
 | league-shard-1         | Chromium | desktop, `@league` tests only          | 1/1        |
 
-On a pull request, `pixel-5` and `iphone-15-pro-max` are left out. They run on `master` after the merge.
+On a pull request, `pixel-5` and `iphone-15-pro-max` are left out. They run on `master` after the merge, and in the pull request of a release (a `release/` branch).
 
 Each shard uploads a **blob report** artifact. After all shards complete, a
 `merge-reports` job merges them into a single HTML report (`playwright-report-merged`
@@ -203,7 +203,7 @@ All stable test selectors used across the suite:
 
 **Practice (`/practice`):** `practice-page`, `practice-batting`, `practice-pitching`
 
-**Batting practice (`/practice/batting`):** `batting-practice-page`, `practice-team`, `batter-stage`, `practice-batter-menu` (upright phones), `practice-batter` (everywhere else), `practice-level`, `practice-climbs`, `practice-throws`, `start-practice`, `batting-stage` (its `data-ready` is `true` once it plays), `swing-button`, `practice-keys`, `practice-news`, `practice-offer`, `practice-tally`, `practice-result`, `practice-lesson`, `practice-leave`
+**Batting practice (`/practice/batting`):** `batting-practice-page`, `practice-team`, `batter-stage`, `practice-batter-menu` (upright phones), `practice-batter` (everywhere else), `practice-level`, `practice-climbs`, `practice-throws`, `start-practice`, `batting-stage` (its `data-ready` is `true` once it plays), `swing-button`, `practice-keys`, `practice-news`, `practice-offer`, `practice-tally`, `practice-farthest`, `practice-result`, `practice-pitch`, `practice-lesson`, `practice-leave`
 
 **Saves page (`/saves`):** `saves-page`, `saves-page-back-button`, `saves-list`, `saves-list-item`, `saves-page-empty`, `load-save-button`, `delete-save-button`, `slot-date`
 

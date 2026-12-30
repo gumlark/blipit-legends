@@ -45,12 +45,23 @@ export interface Name {
 export interface Thing extends Name {
   parts: readonly Part[];
   pose?: Pose;
+  /** Seconds after which it is gone. */
+  until?: number;
 }
 
 /** Something hard that moves by itself, `seconds` after the ball was let go. */
 export interface Mover extends Name {
   parts: readonly Part[];
   poseAt: (seconds: number) => Pose;
+}
+
+/** Ground that is higher than the rest. A ball bounces and rolls on it as it does on the flat. */
+export interface Hill {
+  /** From above, a circle that all of it is in. */
+  middle: Vector;
+  radius: number;
+  /** Metres above the flat ground, 0 outside the circle. */
+  heightAt: (x: number, z: number) => number;
 }
 
 /** A wall by its line on the ground, seen from above, with the open side on the left. */

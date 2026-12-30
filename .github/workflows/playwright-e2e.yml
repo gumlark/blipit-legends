@@ -42,6 +42,19 @@ jobs:
         with:
           fetch-depth: 2
 
+      # First, so that no slow test starts for a pull request that still needs a push.
+      - name: Use Node.js
+        if: github.event_name == 'pull_request' && github.base_ref == 'master'
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+
+      - name: Look for the note for the next release
+        if: github.event_name == 'pull_request' && github.base_ref == 'master'
+        env:
+          BRANCH: ${{ github.head_ref }}
+        run: node scripts/release.ts check HEAD^1 "$BRANCH"
+
       - name: See what the pull request needs
         id: changes
         run: node scripts/what-to-check.mjs
@@ -67,6 +80,7 @@ jobs:
       max-parallel: 7
       # A pull request leaves out the Pixel 5 and the iPhone 15 Pro Max, whose screens are nearly the
       # same size as those of the Pixel 7 and the iPhone 15. They run after the merge, on master.
+      # A release runs them before it too, because release.yml then doesn't wait for master's run.
       matrix:
         include:
           # Chromium shard 1: determinism + desktop + Pixel devices
@@ -77,7 +91,7 @@ jobs:
               --project=determinism
               --project=desktop
               --project=pixel-7
-              ${{ github.event_name != 'pull_request' && '--project=pixel-5' || '' }}
+              ${{ (github.event_name != 'pull_request' || startsWith(github.head_ref, 'release/')) && '--project=pixel-5' || '' }}
             grepInvert: --grep-invert "@league"
           # Chromium shard 2: determinism + desktop + Pixel devices
           - browser: chromium
@@ -87,7 +101,7 @@ jobs:
               --project=determinism
               --project=desktop
               --project=pixel-7
-              ${{ github.event_name != 'pull_request' && '--project=pixel-5' || '' }}
+              ${{ (github.event_name != 'pull_request' || startsWith(github.head_ref, 'release/')) && '--project=pixel-5' || '' }}
             grepInvert: --grep-invert "@league"
           # Chromium shard 3: determinism + desktop + Pixel devices
           - browser: chromium
@@ -97,7 +111,7 @@ jobs:
               --project=determinism
               --project=desktop
               --project=pixel-7
-              ${{ github.event_name != 'pull_request' && '--project=pixel-5' || '' }}
+              ${{ (github.event_name != 'pull_request' || startsWith(github.head_ref, 'release/')) && '--project=pixel-5' || '' }}
             grepInvert: --grep-invert "@league"
           # WebKit shards: three workers, since a fourth leaves the four cores too busy and games
           # start too slowly for the tests' limits.
@@ -107,7 +121,7 @@ jobs:
             shardTotal: 3
             projects: >-
               --project=tablet
-              ${{ github.event_name != 'pull_request' && '--project=iphone-15-pro-max' || '' }}
+              ${{ (github.event_name != 'pull_request' || startsWith(github.head_ref, 'release/')) && '--project=iphone-15-pro-max' || '' }}
               --project=iphone-15
               --workers=3
             grepInvert: --grep-invert "@league"
@@ -117,7 +131,7 @@ jobs:
             shardTotal: 3
             projects: >-
               --project=tablet
-              ${{ github.event_name != 'pull_request' && '--project=iphone-15-pro-max' || '' }}
+              ${{ (github.event_name != 'pull_request' || startsWith(github.head_ref, 'release/')) && '--project=iphone-15-pro-max' || '' }}
               --project=iphone-15
               --workers=3
             grepInvert: --grep-invert "@league"
@@ -127,7 +141,7 @@ jobs:
             shardTotal: 3
             projects: >-
               --project=tablet
-              ${{ github.event_name != 'pull_request' && '--project=iphone-15-pro-max' || '' }}
+              ${{ (github.event_name != 'pull_request' || startsWith(github.head_ref, 'release/')) && '--project=iphone-15-pro-max' || '' }}
               --project=iphone-15
               --workers=3
             grepInvert: --grep-invert "@league"

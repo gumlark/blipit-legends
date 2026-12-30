@@ -9,8 +9,10 @@ import type { PlayScript } from "@blipit/broadcast/timeline/playScript";
 const UNNOTICED = 0.03;
 /** Where the bat goes by. */
 const PLATE = [0, 0.9, 0] as const;
-/** An almost empty park still hums a little. */
-const HUM = 0.15;
+/** The people who came early to watch: far fewer to be heard than at a game. */
+const EARLY_CROWD = 0.3;
+/** Feet from which on a ball that stays in the park gets a hand. */
+const LONG = 330;
 
 interface Heard {
   from: number;
@@ -23,6 +25,7 @@ export const usePracticeSound = (identity: string, paused: boolean) => {
   const audio = React.useRef<StadiumAudio | null>(null);
   /** The ball on its way, as it is heard, and when it gets there by the clock on the wall. */
   const coming = React.useRef<{ hiss: Lasting; there: number } | null>(null);
+  const swish = React.useRef<Lasting | null>(null);
   const [settings] = useBroadcastSettings();
   React.useEffect(() => {
     const created = createStadiumAudio({ identity });
@@ -41,14 +44,16 @@ export const usePracticeSound = (identity: string, paused: boolean) => {
   React.useEffect(() => {
     const now = audio.current;
     now?.setVolume("effects", effectiveVolume(settings, "effects"));
-    now?.setVolume("crowd", effectiveVolume(settings, "crowd") * HUM);
+    now?.setVolume("crowd", effectiveVolume(settings, "crowd") * EARLY_CROWD);
     for (const channel of ["booth", "music", "pa"] as const) now?.setVolume(channel, 0);
     now?.setExcitement(0);
   }, [identity, settings]);
   React.useEffect(() => audio.current?.setPaused(paused), [identity, paused]);
 
   /** Every swing swishes, hit or miss, the moment it is made. */
-  const onSwing = React.useCallback(() => audio.current?.playSound("bat_miss", PLATE, 1), []);
+  const onSwing = React.useCallback(() => {
+    swish.current = audio.current?.playSound("bat_miss", PLATE, 1) ?? null;
+  }, []);
 
   /** Plays what is heard between two moments. `rate` is how fast the picture runs. */
   const onHeard = React.useCallback((script: PlayScript, { from, to, rate }: Heard) => {
@@ -57,6 +62,8 @@ export const usePracticeSound = (identity: string, paused: boolean) => {
       if (cue.kind !== "sound" || cue.t > to) continue;
       const left = cue.seconds && Math.max(0, cue.t + cue.seconds - to) / rate;
       if (cue.t > from) {
+        // The ball stops the bat's rush of air. Over the crack, it made the bat sound hollow.
+        if (cue.sound.startsWith("bat_")) swish.current?.lasts(0);
         const sound = audio.current?.playSound(cue.sound, cue.at, cue.gain, left);
         if (sound && left) coming.current = { hiss: sound, there: now + left };
       } else if (coming.current && left !== undefined) {
@@ -71,5 +78,11 @@ export const usePracticeSound = (identity: string, paused: boolean) => {
     }
   }, []);
 
-  return { onHeard, onSwing };
+  /** What the people make of a hit, once they have seen what came of it. */
+  const onLanded = React.useCallback(({ feet, isGone }: { feet: number; isGone: boolean }) => {
+    if (isGone) audio.current?.playCrowd("cheer", 0.7, 1);
+    else if (feet >= LONG) audio.current?.playCrowd("applause", 0.5, 1);
+  }, []);
+
+  return { onHeard, onSwing, onLanded };
 };

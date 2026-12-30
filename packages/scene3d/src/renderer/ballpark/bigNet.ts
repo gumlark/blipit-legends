@@ -78,6 +78,24 @@ export const bigNetBetween = (a: Vec3, b: Vec3, orWall = false): BigNetHit | nul
   return first;
 };
 
+/** The place along the wall of a spot on the net, and the foot of the net there. */
+export const netPlaceOf = ([x, , z]: Vec3): { u: number; foot: number } => {
+  let best = { u: 0, foot: 0, away: Infinity };
+  for (const { from, to, foot } of NET_STRETCHES)
+    for (const u of stops(from, to, 0.05)) {
+      const [px, pz] = offsetPoint(u, NET_OUT);
+      const away = Math.hypot(px - x, pz - z);
+      if (away < best.away) best = { u, foot, away };
+    }
+  return best;
+};
+
+/** Metres from its foot and its rope to where it is free. */
+const EDGE = 1.3;
+/** Share of a push that is left at a height, since its foot and its rope hold it. */
+export const netFree = (y: number, foot: number): number =>
+  Math.min(1, Math.max(0, Math.min(NET_HEIGHT - y, y - foot) / EDGE));
+
 /** Seconds until it hangs still again. */
 export const NET_STILL = 2;
 /** Metres that the hardest ball pushes it, and the speed at which it gives most of that. */

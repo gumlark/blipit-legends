@@ -6,6 +6,7 @@ import {
   importTeamsFixture,
   loadFixture,
   loadLocalSaveByName,
+  openSettingsPage,
   pauseGame,
   preferClassic,
   resetAppState,
@@ -127,6 +128,11 @@ const openSettings = async (page: Page): Promise<Locator> => {
   return settings;
 };
 
+const openPictureQuality = async (page: Page): Promise<Locator> => {
+  await openSettings(page);
+  return openSettingsPage(page, "Picture quality");
+};
+
 /** Cuts the connection. `setOffline` is what tells the page about it, as a real browser would. */
 const goOffline = async (page: Page, context: BrowserContext, cable: Cable): Promise<void> => {
   await cable.unplug();
@@ -201,7 +207,7 @@ test.describe("3D offline", { tag: "@desktop-only" }, () => {
     await prepare(page, "broadcast");
     await startGame(page);
     await picture(page);
-    const settings = await openSettings(page);
+    const settings = await openPictureQuality(page);
     await expect(settings).toContainText(SAVED, { timeout: 60_000 });
 
     await goOffline(page, context, cable);
@@ -210,7 +216,7 @@ test.describe("3D offline", { tag: "@desktop-only" }, () => {
     await startGame(page);
     await picture(page);
     await waitForLogLines(page, 4, 90_000);
-    await expect(await openSettings(page)).toContainText(SAVED);
+    await expect(await openPictureQuality(page)).toContainText(SAVED);
     expect(missing).toEqual([]);
   });
 
@@ -218,7 +224,7 @@ test.describe("3D offline", { tag: "@desktop-only" }, () => {
     await prepare(page, "broadcast");
     await startGame(page);
     await picture(page);
-    await expect(await openSettings(page)).toContainText(SAVED, { timeout: 60_000 });
+    await expect(await openPictureQuality(page)).toContainText(SAVED, { timeout: 60_000 });
     const saveName = await seedSaveFixture(page, "mid-game-with-rbi.json");
     await goOffline(page, context, cable);
     const missing = watchMissing(page);
@@ -237,7 +243,7 @@ test.describe("3D offline", { tag: "@desktop-only" }, () => {
     await prepare(page, "broadcast");
     await startGame(page);
     await picture(page);
-    const settings = await openSettings(page);
+    const settings = await openPictureQuality(page);
     await expect(settings.getByRole("alert")).toContainText("3D could not be saved", {
       timeout: 60_000,
     });
@@ -266,10 +272,9 @@ test.describe("3D offline", { tag: "@desktop-only" }, () => {
       );
       await prepare(page, "broadcast");
       await startGame(page);
-      await expect(page.getByTestId("broadcast-unavailable")).toContainText(
-        "3D Broadcast could not be downloaded",
-        { timeout: 30_000 },
-      );
+      await expect(page.getByTestId("broadcast-unavailable")).toContainText("3D didn't download", {
+        timeout: 30_000,
+      });
       await expect(page.getByTestId("field-view")).toBeVisible();
       await waitForLogLines(page, 3);
       cut = false;
@@ -296,8 +301,10 @@ test.describe("3D offline", { tag: "@desktop-only" }, () => {
     await startGame(page);
     await picture(page);
     const settings = await openSettings(page);
+    await openSettingsPage(page, "Captions and voices");
     await settings.getByRole("button", { name: /^Download \(/ }).click();
     await expect(settings).toContainText("Studio voices are downloaded");
+    await openSettingsPage(page, "Picture quality");
     await expect(settings).toContainText(SAVED, { timeout: 60_000 });
     download.disconnect();
     await goOffline(page, context, cable);

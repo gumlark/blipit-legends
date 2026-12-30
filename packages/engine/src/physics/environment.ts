@@ -14,6 +14,7 @@ import {
   wallHeight,
 } from "./field";
 import { add, cross, dot, RADIUS, scale } from "./impact";
+import { moundHeight } from "./mound";
 import type { Surface } from "./solid";
 
 interface Segment {
@@ -64,6 +65,7 @@ export const isDirt = (spot: GroundSpot, park?: Ballpark): boolean => {
   const along = alongLine(x, z);
   const across = (-z - Math.abs(x)) * Math.SQRT1_2;
   return (
+    moundHeight(x, z) > 0 ||
     (along >= 0 && along <= LEG && Math.abs(across) <= 3 * FOOT) ||
     (along >= LEG - 3 * FOOT && across >= 0 && hypot(x, z + 60.5 * FOOT) <= 95 * FOOT) ||
     distance(spot, BAG_AT[4]) <= 13 * FOOT ||

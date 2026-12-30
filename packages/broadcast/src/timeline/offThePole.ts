@@ -1,6 +1,6 @@
-import { BALL_RADIUS, fenceDistance } from "@blipit/scene3d/field/geometry";
+import { BALL_RADIUS, fenceDistance, GRAVITY, type Vec3 } from "@blipit/scene3d/field/geometry";
 import { distanceToWall } from "@blipit/scene3d/renderer/ballpark/layout";
-import { flightVelocity } from "@blipit/scene3d/timeline/ballistics";
+import { flight, flightVelocity } from "@blipit/scene3d/timeline/ballistics";
 import type { BallSegment, FoulPoleTouch } from "@blipit/scene3d/timeline/types";
 
 type Flight = Extract<BallSegment, { kind: "flight" }>;
@@ -49,25 +49,32 @@ export const onFoulPole = (ball: readonly BallSegment[]): FoulPoleTouch | null =
 
 /** Seconds that it rolls on for after the engine's notes end. */
 const ROLLS = 1.2;
+/** Metres that a ball on the ground can be off it in those notes. */
+const DOWN = 0.1;
+/** Share of its pace that the grass leaves to a ball that drops on it. */
+const KEEPS = 0.5;
 
 /**
  * A home run off a foul pole that came back to the field. The engine is done with it while it still
- * rolls, and this lets it come to rest. Null for a ball that is out of the field.
+ * rolls or falls, and this lets it come to rest. Null for a ball that is out of the field.
  */
-export const backOnField = (last: Flight): Extract<BallSegment, { kind: "roll" }> | null => {
-  const [x, , z] = last.to;
-  const room = distanceToWall(x, z);
-  if (room < 0) return null;
-  const [vx, , vz] = flightVelocity(last, last.t1);
-  // A roll slows down evenly to nothing.
-  const share = ROLLS / 2;
-  const far = Math.hypot(vx, vz) * share;
-  const k = share * Math.min(1, Math.max(0, room - 0.2) / Math.max(1e-6, far));
-  return {
-    t0: last.t1,
-    t1: last.t1 + ROLLS,
-    kind: "roll",
-    from: last.to,
-    to: [x + vx * k, BALL_RADIUS, z + vz * k],
+export const backOnField = (last: Flight): BallSegment[] | null => {
+  const [x, y, z] = last.to;
+  if (distanceToWall(x, z) < 0) return null;
+  const [vx, vy, vz] = flightVelocity(last, last.t1);
+  const high = y - BALL_RADIUS;
+  const falls = high > DOWN ? (vy + Math.sqrt(vy * vy + 2 * GRAVITY * high)) / GRAVITY : 0;
+  /** As far as it goes at that pace, but not into the wall. */
+  const on = (from: Vec3, seconds: number): Vec3 => {
+    const far = Math.hypot(vx, vz) * seconds;
+    const room = Math.max(0, distanceToWall(from[0], from[2]) - 0.2);
+    const k = seconds * Math.min(1, room / Math.max(1e-6, far));
+    return [from[0] + vx * k, BALL_RADIUS, from[2] + vz * k];
   };
+  const lands = falls ? on(last.to, falls) : last.to;
+  const t0 = last.t1 + falls;
+  // A roll slows down evenly to nothing.
+  const to = on(lands, (ROLLS / 2) * (falls ? KEEPS : 1));
+  const roll: BallSegment = { t0, t1: t0 + ROLLS, kind: "roll", from: lands, to };
+  return falls ? [flight(last.t1, t0, last.to, lands), roll] : [roll];
 };

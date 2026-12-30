@@ -244,7 +244,7 @@ it("keeps the return throw and advancing runners in the TV picture, including po
     const fielder = script.hit?.fielder;
     if (!fielder?.endsWith("F")) continue;
     // A throw that races a runner to a bag gets a close shot of that bag instead.
-    if (script.shots.some((s) => s.kind === "infield_action" && s.size === "full")) continue;
+    if (script.shots.some((s) => s.kind.startsWith("infield_") && s.size === "full")) continue;
     // The recorded runner holds at first. Check the run-out even after the camera cuts away.
     const track = event.recorded.track;
     const column = track.who.indexOf(event.batterId) * 2;

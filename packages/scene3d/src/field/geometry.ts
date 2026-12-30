@@ -24,6 +24,7 @@ export const THIRD: GroundPoint = [-HALF_DIAGONAL, -HALF_DIAGONAL];
 /** Shift from the base path to the centre of the drawn 18-inch bag.
  * The first and third base path points are the outside corners. */
 export const BAG_HALF = 0.2286;
+export const BAG_HEIGHT = 0.064;
 export const bagInset = (bag: number): number =>
   (bag === 1 ? -1 : bag === 3 ? 1 : 0) * BAG_HALF * Math.SQRT2;
 export const RUBBER: GroundPoint = [0, -RUBBER_DISTANCE];

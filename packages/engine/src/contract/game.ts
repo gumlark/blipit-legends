@@ -183,6 +183,16 @@ export interface PitchFlight {
   crosses?: number;
 }
 
+/** A bat on its way through the zone: a rigid turn about a point near the knob. */
+export interface SwungBat {
+  /** Unit axis from knob to tip. */
+  direction: Triple;
+  /** Fixed point 16.5 mm along the axis from the knob, in metres. */
+  pivot: Triple;
+  /** Radians per second. */
+  angularVelocity: Triple;
+}
+
 export interface Launch {
   /** Metres a second off the bat. */
   speed: number;
@@ -197,13 +207,7 @@ export interface Launch {
   /** Contact time in seconds relative to the flight's nominal arrival. Negative means early. */
   after?: number;
   /** Measured at first touch. A replay can orient the bat without inferring a swing from the result. */
-  bat?: {
-    /** Unit axis from knob to tip. */
-    direction: Triple;
-    /** Fixed point 16.5 mm along the axis from the knob, in metres. */
-    pivot: Triple;
-    /** Radians per second. */
-    angularVelocity: Triple;
+  bat?: SwungBat & {
     /** Point on the wood in metres and its instantaneous velocity in m/s. */
     point: Triple;
     surfaceVelocity: Triple;
@@ -310,6 +314,11 @@ export interface BallPath {
   arrives?: number;
   /** Leaves play, and when: over the fence, over it on a bounce, or down in foul ground. */
   leaves: { tick: number; how: "fence" | "bounce" | "foul" } | null;
+  /**
+   * What it struck besides the ground, such as a wall, a base or a mask, and when. The ticks count
+   * from the start of the path, like those of its points, while `leaves` counts the game's.
+   */
+  strikes?: { tick: number; id: string; kind: string }[];
   /** It rolls on after the last point. `stepPlay` works out the rest if nobody has it by then. */
   goesOn?: true;
 }

@@ -1,7 +1,7 @@
 import type { Collider, ColliderDesc, RigidBody, World } from "@dimforge/rapier3d-compat";
 
 import { gapTo, inRapier, lengthOf, ORIGIN, placed, type Round, roundThing } from "./shapes";
-import type { Ball, Mover, Name, Place, Pose, Surface, Thing, Vector } from "./things";
+import type { Ball, Hill, Mover, Name, Place, Pose, Surface, Thing, Vector } from "./things";
 
 /** The loaded package, handed in, so that there is only one. */
 export type Rapier = typeof import("@dimforge/rapier3d-compat").default;
@@ -44,6 +44,10 @@ const MIN_HOP = 0.7;
 const BLOW = 0.5;
 /** A ball slides while its underside is faster than this share of its own speed. */
 const SLIDES = 0.1;
+/** No hill is steeper than this. */
+const STEEPEST = 0.2;
+/** Seconds, short enough to tell how steep a hill is where the ball is. */
+const MOMENT = 0.001;
 /** As good as at rest. */
 const STILL = 0.1;
 /** Share of its speed that a blow takes from a ball without spin that grips. By the book it is 2/7,
@@ -71,7 +75,7 @@ const keptBy = (ball: Ball, surface: Surface, into: Vector): number => {
  * Rapier limits the friction of a blow by the push that stops the ball, and adds the bounce after
  * that. In a real blow the push of the bounce rubs as well, so its share is added to the grip here.
  */
-export const gripInBlow = (ball: Ball, { bounce, grip }: Surface) =>
+export const gripInBlow = (ball: Pick<Ball, "bounce">, { bounce, grip }: Surface) =>
   grip * (1 + ball.bounce * bounce);
 
 /** Every collider is made here: the two things that touch have to be multiplied. */
@@ -107,6 +111,7 @@ interface Obstacle {
   colliders: Collider[] | null;
   /** Only for what moves. */
   body: RigidBody | null;
+  gone?: true;
   /** Only for what never moves. A park has hundreds of those, so the far ones are passed over. */
   round: Round | null;
 }
@@ -134,15 +139,74 @@ const putUp = (R: Rapier, world: World, ball: Ball, obstacle: Obstacle, seconds:
   });
 };
 
-/** Which of the things that are up is nearest to a spot. The first of two that are as near. */
-const nearest = (obstacles: readonly Obstacle[], spot: Vector): Name => {
-  let [name, least]: [Name, number] = [GROUND, Infinity];
+/** Metres between two corners of the net of triangles that a hill is made of. */
+const CELL = 0.05;
+/** Around its foot a hill runs on under the flat ground, so gently that nothing trips on it. */
+const [SKIRT, SINKS] = [0.5, 0.05];
+/** Heights take a moment to work out, and a hill stays as it is. */
+const heightsOf = new WeakMap<Hill, Float32Array>();
+
+/** A hill as Rapier has it. */
+const hillShape = (R: Rapier, hill: Hill): ColliderDesc => {
+  const { middle, radius, heightAt } = hill;
+  const cells = Math.ceil((2 * (radius + SKIRT)) / CELL);
+  const wide = cells * CELL;
+  let heights = heightsOf.get(hill);
+  if (!heights) {
+    heights = new Float32Array((cells + 1) * (cells + 1));
+    for (let column = 0; column <= cells; column++)
+      for (let row = 0; row <= cells; row++) {
+        const [x, z] = [column * CELL - wide / 2, row * CELL - wide / 2];
+        heights[column * (cells + 1) + row] =
+          heightAt(middle.x + x, middle.z + z) -
+          Math.max(0, lengthOf({ x, y: 0, z }) - radius) * SINKS;
+      }
+    heightsOf.set(hill, heights);
+  }
+  // Without the flag a ball that rolls over the net trips on the edges inside it.
+  const flags = R.HeightFieldFlags.FIX_INTERNAL_EDGES;
+  return R.ColliderDesc.heightfield(
+    cells,
+    cells,
+    heights,
+    { x: wide, y: 1, z: wide },
+    flags,
+  ).setTranslation(middle.x, 0, middle.z);
+};
+
+/** Metres that the ground at a spot is higher than the flat. */
+const heightOf = ({ hills = [] }: Place, x: number, z: number): number =>
+  hills.reduce((most, { heightAt }) => Math.max(most, heightAt(x, z)), 0);
+
+/** How fast the ground under a ball rises because of the way it goes. Below zero downhill. */
+const climbOf = (place: Place, { x, z }: Vector, velocity: Vector): number => {
+  if (!place.hills?.length) return 0;
+  const [dx, dz] = [velocity.x * MOMENT, velocity.z * MOMENT];
+  return (heightOf(place, x + dx, z + dz) - heightOf(place, x - dx, z - dz)) / (2 * MOMENT);
+};
+
+/** How hard two things pushed each other in the last step. */
+const pushOf = (world: World, one: Collider, other: Collider): number => {
+  let sum = 0;
+  world.contactPair(one, other, (contact) => {
+    for (let i = 0; i < contact.numContacts(); i++) sum += contact.contactImpulse(i);
+  });
+  return sum;
+};
+
+/** What pushed the ball hardest in the last step, or null if that was the ground. */
+const pusherOf = (
+  world: World,
+  ball: Collider,
+  ground: readonly Collider[],
+  obstacles: readonly Obstacle[],
+): Name | null => {
+  let name: Name | null = null;
+  let most = Math.max(...ground.map((part) => pushOf(world, ball, part)));
   for (const { thing, colliders } of obstacles) {
     for (const collider of colliders ?? []) {
-      // Rapier knows the true shape of a hull. `gap` only knows the box around it.
-      const { point } = collider.projectPoint(spot, true)!;
-      const far = lengthOf({ x: point.x - spot.x, y: point.y - spot.y, z: point.z - spot.z });
-      if (far < least) [name, least] = [{ id: thing.id, kind: thing.kind }, far];
+      const push = pushOf(world, ball, collider);
+      if (push > most) [name, most] = [{ id: thing.id, kind: thing.kind }, push];
     }
   }
   return name;
@@ -165,12 +229,12 @@ export const flyBall = (
   const world = new R.World({ x: 0, y: 0, z: 0 });
   try {
     let surface = place.surfaceAt(position.x, position.z);
-    const floor = add(
-      R,
-      world,
-      R.ColliderDesc.cuboid(500, 5, 500).setTranslation(0, -5, 0),
-      surface,
-    );
+    const flatGround = R.ColliderDesc.cuboid(500, 5, 500).setTranslation(0, -5, 0);
+    const ground = [add(R, world, flatGround, surface)];
+    /** The hills that are in the world already. */
+    const up = new Set<Hill>();
+    /** The ball's own height above the ground right under it. */
+    const above = ({ x, y, z }: Vector) => y - heightOf(place, x, z);
     const obstacles: Obstacle[] = [...place.things, ...movers].map((thing) => ({
       thing,
       colliders: null,
@@ -182,12 +246,16 @@ export const flyBall = (
         .setCanSleep(false)
         // Fixed things are safe without it. Something that moves would let a fast ball through.
         .setCcdEnabled(movers.length > 0)
-        .setTranslation(position.x, Math.max(radius, position.y), position.z)
+        .setTranslation(
+          position.x,
+          Math.max(radius + heightOf(place, position.x, position.z), position.y),
+          position.z,
+        )
         .setLinvel(thrown.x, thrown.y, thrown.z)
         .setAngvel(spin),
     );
     body.setAllowFastRotation(true);
-    world.createCollider(
+    const cover = world.createCollider(
       R.ColliderDesc.ball(radius)
         .setMass(mass)
         .setRestitution(ball.bounce)
@@ -210,7 +278,13 @@ export const flyBall = (
       let [close, meets] = [false, false];
       for (const obstacle of obstacles) {
         const { thing, round } = obstacle;
-        if (round && isFar(round, at, reach)) continue;
+        if (obstacle.gone || (round && isFar(round, at, reach))) continue;
+        if ("until" in thing && now >= thing.until!) {
+          obstacle.colliders?.forEach((collider) => world.removeCollider(collider, false));
+          obstacle.colliders = null;
+          obstacle.gone = true;
+          continue;
+        }
         const pose = poseOf(thing, now);
         let extra = 0;
         if ("poseAt" in thing) {
@@ -225,11 +299,26 @@ export const flyBall = (
           meets ||= away < radius + 0.05 + ((1.5 * speed) / AIR_HZ + extra) * (AIR_HZ / NEAR_HZ);
         if (!obstacle.colliders) putUp(R, world, ball, obstacle, now);
       }
+      let hilly = false;
+      for (const hill of place.hills ?? []) {
+        const { middle, radius: wide } = hill;
+        if (flat({ x: at.x - middle.x, y: 0, z: at.z - middle.z }) > wide + reach) continue;
+        hilly = true;
+        if (up.has(hill)) continue;
+        up.add(hill);
+        ground.push(add(R, world, hillShape(R, hill), surface));
+      }
+      const off = above(at) - radius;
+      const pace = flat(velocity);
+      /** How fast it comes nearer to the ground, which can also rise in front of it. */
+      const falls = -velocity.y + climbOf(place, at, velocity);
+      // The foot of a hill can be ahead of one that rolls.
+      const meetsHill = hilly ? STEEPEST * pace : 0;
       // One that stays down has nothing to hit.
-      const settled = at.y < radius + 0.002 && Math.abs(velocity.y) < 0.05;
+      const settled = !hilly && off < 0.002 && Math.abs(falls) < 0.05;
       const near =
         steps % (MEET_HZ / AIR_HZ) !== 0 ||
-        (!settled && at.y - radius < 0.05 + (1.5 * Math.max(0, -velocity.y)) / AIR_HZ) ||
+        (!settled && off < 0.05 + (1.5 * Math.max(0, falls + meetsHill)) / AIR_HZ) ||
         close;
       const fine = meets || steps % (MEET_HZ / NEAR_HZ) !== 0;
       const hz = fine ? MEET_HZ : near ? NEAR_HZ : AIR_HZ;
@@ -238,15 +327,14 @@ export const flyBall = (
       const next = place.surfaceAt(at.x + velocity.x / hz, at.z + velocity.z / hz);
       if (next !== surface) {
         surface = next;
-        floor.setRestitution(surface.bounce);
+        for (const part of ground) part.setRestitution(surface.bounce);
       }
-      floor.setFriction(velocity.y < -MIN_HOP ? gripInBlow(ball, surface) : surface.grip);
+      const grip = falls > MIN_HOP ? gripInBlow(ball, surface) : surface.grip;
+      for (const part of ground) part.setFriction(grip);
       const pull = ball.pull(velocity, Math.max(0, at.y - radius), turn);
       const force = { ...pull };
       // Between two steps gravity alone can lift or drop a rolling ball by this much.
-      const rolls =
-        at.y < radius + 0.004 + 9.81 / (hz * hz) && Math.abs(velocity.y) < 0.15 + 9.81 / hz;
-      const pace = flat(velocity);
+      const rolls = off < 0.004 + 9.81 / (hz * hz) && Math.abs(falls) < 0.15 + 9.81 / hz;
       if (rolls && pace > 0) {
         // How fast its underside slides over the ground. Until it grips, friction brakes it.
         const slip = flat({
@@ -275,39 +363,42 @@ export const flyBall = (
       at = body.translation();
       velocity = body.linvel();
       turn = body.angvel();
-      if (at.y < radius - 0.001 && Math.abs(velocity.y) < STILL) {
-        at = { x: at.x, y: radius, z: at.z };
-        velocity = { x: velocity.x, y: 0, z: velocity.z };
+      const climb = climbOf(place, at, velocity);
+      // Rapier can leave a rolling ball a little way in the ground, where nothing brakes it.
+      if (above(at) < radius - 0.001 && Math.abs(velocity.y - climb) < STILL) {
+        at = { x: at.x, y: radius + heightOf(place, at.x, at.z), z: at.z };
+        velocity = { x: velocity.x, y: climb, z: velocity.z };
         body.setTranslation(at, true);
         body.setLinvel(velocity, true);
       }
-      const down = at.y < radius + 0.004 + 9.81 / (hz * hz);
+      const down = above(at) < radius + 0.004 + 9.81 / (hz * hz);
+      let rises = velocity.y - climb;
       let touch: Moment["touch"] = null;
-      // One that hopped can't be higher than its new speed takes it in one step. Anything else that turned
-      // it back up is a thing low down.
-      const fromGround = at.y < radius + 0.01 + Math.max(0, velocity.y) / hz;
-      if (before.y < -MIN_HOP && velocity.y > before.y + BLOW && fromGround) {
+      const hopped = falls > MIN_HOP && rises > BLOW - falls;
+      const push = lengthOf({
+        x: velocity.x - before.x - pull.x / hz,
+        y: velocity.y - before.y - pull.y / hz,
+        z: velocity.z - before.z - pull.z / hz,
+      });
+      const pusher =
+        close && (hopped || push > BLOW) ? pusherOf(world, cover, ground, obstacles) : null;
+      if (hopped && !pusher) {
         touch = GROUND;
-        const kept = keptBy(ball, surface, before);
+        const kept = keptBy(ball, surface, { ...before, y: -falls });
+        if (rises < MIN_HOP) rises = 0;
         velocity = {
           x: velocity.x * kept,
-          y: velocity.y < MIN_HOP ? 0 : velocity.y,
+          y: rises + climb * kept,
           z: velocity.z * kept,
         };
         turn = { x: turn.x * kept, y: turn.y, z: turn.z * kept };
         body.setLinvel(velocity, true);
         body.setAngvel(turn, true);
-      } else if (
-        lengthOf({
-          x: velocity.x - before.x - pull.x / hz,
-          y: velocity.y - before.y - pull.y / hz,
-          z: velocity.z - before.z - pull.z / hz,
-        }) > BLOW &&
-        close
-      )
-        touch = nearest(obstacles, at);
+      } else if (pusher) {
+        touch = pusher;
+      }
       // One that comes down faster is about to bounce.
-      if (down && !everDown && velocity.y > -MIN_HOP) {
+      if (down && !everDown && rises > -MIN_HOP) {
         everDown = true;
         touch ??= GROUND;
       }

@@ -2,7 +2,7 @@
 title: "One physics world: decision log"
 created: 2026-12-29
 updated: 2026-12-29
-status: planned, nothing swapped yet
+status: in progress on the branch `next`
 ---
 
 # Decision log: one physics world
@@ -16,6 +16,23 @@ status: planned, nothing swapped yet
 - **Things are defined once and used many times,** so that another ball needs no new code. The general parts stay free of baseball, to be shared later.
 - **Players as jointed bodies are to be tried,** first with one swing. Clothing on their shapes belongs to that. Dirt reacts to what hits it.
 - **Before the ball swaps to Rapier, the owner sees both side by side.**
+
+## Decided later on December 29, 2026
+
+- **Rapier moves the ball.** The trial (step 4) proved candidate A. The swap is on `next` and reaches players only after the owner has played it.
+- **One stadium world for everything,** hair, flags, nets and clothing included (story 18.52). A player is in the same world as their hair. This overrules the two worlds in [the discussion below](#one-world-or-two). The arguments against them still name what can go wrong, so they became conditions (the third came out of the review of this plan):
+  1. Hair, flags and nets feel everything else and never push it.
+  2. A skipped game, or a slow phone, that leaves them out ends the same to the last bit.
+  3. When Rapier crashes in a strand of hair, a net or a flag, the game goes on and ends the same. The world is set up again from the engine's own numbers, without the soft parts.
+- **The world stays all game.** What changes in the ground, such as a divot or loose dirt, is still there an inning later (18.53). To be tried: one world kept for nine innings, against one set up again at each play from a saved list of what changed. Both have to give the same game after a save, after skipping ahead and on two devices. If the kept one can't, the owner decides with the numbers.
+- **Clothing decides too.** A pitch that brushes the jersey hits the batter, and a tag on the shirt counts. A watched game and a skipped one have to make the same call. So the outline of the clothing that decides is a simple shape on the body, and the cloth that is drawn hangs on it.
+- **One source of weather for the whole world.** The same wind, rain, snow, sleet, hail or tornado acts on ball, cloth, hair, flags, players and ground. Wind can differ by place and moment, and a surface can be wet, snowy or icy. Nothing of this is built yet. Air and surfaces are asked for by place, so that there is room for it (18.54, then snow and sleet in 18.55, hail and tornadoes in 18.56).
+- **The hand makes the pitch.** Grip, arm angle and speed at release give a pitch its spin (18.57). One hand with a palm and fingers serves pitches, throws, the grip on the bat and the glove (18.58). Ratings go on deciding how well a player does it. Today's measured averages for speed and spin stay as the check.
+- **A ball that hits a player pushes him** as hard as it really was, and the animation takes over from there. Nobody is seriously hurt.
+- **The parts go into `next` one by one,** each reviewed, none waiting for another: ball, bases, masks, park, bat, gloves, players, pitching. Flags, nets and clothes come with them. `next` goes to players only on the owner's word.
+- **Nothing about a stadium is fixed in the code.** Fences, walls, foul ground, dugouts, seats and nets belong to a park's description, because parks will differ.
+- **Every part works in batting practice as well.**
+- **Rapier's fixes go upstream.** The switch for fast spin is offered as [dimforge/rapier 1123](https://github.com/dimforge/rapier/pull/1123). Our build also carries [1071](https://github.com/dimforge/rapier/pull/1071), with credit, because without it a rolling ball sank into the ground.
 
 ## The discussion: for and against
 
@@ -50,7 +67,7 @@ Six review roles from the repository's BMAD and GDS skills answered the same que
 
 **Against:** extra bodies can change solver results and step cost, so hair could change an out. Skipped games would have to work out hair to get the same score. A weak phone couldn't show less without playing a different game.
 
-**Outcome:** keep the picture apart from the world that decides, with shared shape definitions. (Later, one world for each head was considered for hair and dropped: it cost 33 to 43% more, and hair could never touch another player.) The game architect had the draft changed: the picture's world gets only what soft things can touch, not a copy of the park.
+**Outcome at the time, overruled [the same day](#decided-later-on-december-29-2026):** keep the picture apart from the world that decides, with shared shape definitions. (Later, one world for each head was considered for hair and dropped: it cost 33 to 43% more, and hair could never touch another player.) The game architect had the draft changed: the picture's world gets only what soft things can touch, not a copy of the park.
 
 ### Hair
 

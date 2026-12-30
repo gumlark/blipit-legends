@@ -1,6 +1,6 @@
 # Legends 3.x handoff for Claude
 
-Updated 2026-12-29, 5:20 PM Eastern (22:20 UTC). Start here. Why each story is the way it is, and what was turned down, is in [backlog-decisions.md](../_bmad-output/planning-artifacts/backlog-decisions.md). Claude took over coordination from Codex on 2026-12-29, and Codex has stopped its work. Production is 3.7.0, live since about 22:10 UTC. Staging has everything on `master`. Change this file in small documents-only pull requests. Use disposable data for tests and never start device authorization without consent. The sections after "Codex's work without a pull request" are Codex's record up to the handover.
+Updated 2026-12-29, 7:15 PM Eastern (00:15 UTC on December 30). Start here. Why each story is the way it is, and what was turned down, is in [backlog-decisions.md](../_bmad-output/planning-artifacts/backlog-decisions.md). Claude took over coordination from Codex on 2026-12-29, and Codex has stopped its work. Production is 3.8.0, live since about 00:08 UTC. Staging has everything on `master`. Change this file in small documents-only pull requests. Use disposable data for tests and never start device authorization without consent. The sections after "Codex's work without a pull request" are Codex's record up to the handover.
 
 **[BMAD review map](../_bmad-output/planning-artifacts/3x-review.md) · [Story acceptance criteria](../_bmad-output/planning-artifacts/epics.md#epic-25-a-first-game-and-a-season-players-can-trust) · [Sprint status](../_bmad-output/implementation-artifacts/sprint-status.yaml) · [Source checkpoints](../_bmad-output/planning-artifacts/league-and-staging-qa.md#source-checkpoints-and-reproduction-protocol)**
 
@@ -38,26 +38,26 @@ Five BMAD roles (product, baseball, architecture, first-time player, TV director
 
 Also new: players choose a face, beard, hair, eyes, nose and mouth for their own players (21.19, thread "Let players customize faces and beards"), then hair that looks finer and moves (13.38), then new hair and beards once for every player on a device and for the demo teams (21.26, for the next version), then gear, age, tattoos, the cap, a batting stance and a walk-up song, one by one (21.20 to 21.25). It is the first part of 23.15.
 
-**Batting practice** (27.14) and the new home page (24.11) are live with 3.7.0 (PR 677), and so are the scene without cuts and the basket of balls (27.19, PR 688). Next comes a swipe up or down for an uppercut or a chop (27.20), whose design the owner has approved (PR 689). Aiming left and right (27.21) and hard swings (27.22) wait for the jointed bat in the Rapier world. Pitching practice (27.15) follows in a pull request of its own; batting doesn't wait for it. After that come the real games (27.1, 27.2, 27.4 to 27.7). Practice has pages of its own, so no real game changes, and it doesn't wait for 18.7. The owner chose the controls: tap as the ball arrives to bat ("Time it"), draw the pitch's line to throw ("Draw it").
+**Batting practice** (27.14) and the new home page (24.11) are live with 3.7.0 (PR 677). 3.8.0 brought the scene without cuts and the basket of balls (27.19), home runs to center, the catcher's refill, the farthest hit and the speeds (27.23), and one answer at the crack. In `master` for the next release: the game's settings in practice, Flick or Tap (24.12, 27.24) and the sound of the ball landing (27.28). In batch [#718](https://github.com/gumlark/blipit-legends/pull/718): practice that goes on after you switch apps (27.25). Then the flick up or down for an uppercut or a chop (27.20, [#711](https://github.com/gumlark/blipit-legends/pull/711), [plan](../_bmad-output/planning-artifacts/swipe-swing/gdd.md)), which the owner plays first. Aiming left and right (27.21) and hard swings (27.22) wait for the jointed bat in the Rapier world. Pitching practice (27.15) follows in a pull request of its own; batting doesn't wait for it. After that come the real games (27.1, 27.2, 27.4 to 27.7). Practice has pages of its own, so no real game changes, and it doesn't wait for 18.7. The owner chose the controls: tap as the ball arrives to bat ("Time it"), draw the pitch's line to throw ("Draw it").
 
 **One Rapier world** ([plan](../_bmad-output/planning-artifacts/one-physics-world/brief.md)). The owner's direction of 2026-12-29: Rapier decides everything it can. The owner saw the ball in Rapier next to today's and said to keep it coming. All of it goes into the shared branch `next` ([#695](https://github.com/gumlark/blipit-legends/pull/695), with a preview), and **nothing goes from `next` to `master` without the owner's word**. Start from `next`, and open pull requests against it. The owner is Switch to the new engine where nothing else is said. In this order:
 
-1. Being built: the trial and our own build of Rapier (18.36, 18.40, [#693](https://github.com/gumlark/blipit-legends/pull/693)), one Rapier everywhere ([#700](https://github.com/gumlark/blipit-legends/pull/700)), skipped games in a worker (18.38, [#697](https://github.com/gumlark/blipit-legends/pull/697)), and hair that follows movement and wind (13.51, [#691](https://github.com/gumlark/blipit-legends/pull/691), Let players customize faces and beards; joins `next` after #684).
-2. Rapier moves the ball in games (18.41), with one definition for each thing (18.39) and the same game on every device (26.1).
-3. A ball off a base (18.42), then walls, back fences, the backstop and the high, soft net (18.45).
+1. On `next` since 2026-12-29: the trial and our own build of Rapier, one Rapier everywhere (18.36, 18.40), skipped games in a worker (18.38), and hair that follows movement and wind (13.51).
+2. Being built: Rapier moves the ball in games (18.41, [#717](https://github.com/gumlark/blipit-legends/pull/717)), with one definition for each thing (18.39) and the same game on every device (26.1).
+3. A ball off a base (18.42), then walls, back fences, the backstop and the high, soft net (18.45, [#721](https://github.com/gumlark/blipit-legends/pull/721), on top of #717).
 4. Bats (18.37), then gloves, tags and bodies (18.46).
-5. A comebacker off the pitcher (18.43), a throw that hits a runner (18.44), balls off helmets, masks and faces (18.49).
+5. A comebacker off the pitcher (18.43), a throw that hits a runner (18.44), balls off helmets, masks and faces (18.49, [#720](https://github.com/gumlark/blipit-legends/pull/720), on top of #717).
 6. Players as Rapier characters (18.47), then flags and cloth (13.52).
 
 After step 2, next to the others: watched and managed games in the worker (18.50). It never works out a play before the manager has decided.
 
 For later or as research: jointed players (18.48), dirt that reacts (13.53), the fans' own world (13.54), a funky home run derby (27.18). The Rapier skill and its reviewer are in (22.29, PR 686), with corrections in PR 687.
 
-**Follow-ups to PR 677:** pitching practice (27.15), one player picker for practice and the team editor (27.17), fewer Home buttons (24.10). **Also waiting for the queue:** shorter broadcast settings with a camera button (24.12), a window while a team is saved (24.13), and a crash report to copy (24.14).
+**Follow-ups to PR 677:** pitching practice (27.15), one player picker for practice and the team editor (27.17), fewer Home buttons (24.10). **Also started:** a window while a team is saved (24.13), distances on the wall (13.55), main buttons that match the rest of the app (24.15), and why an update takes a minute (22.31). **Next:** usage reports with every new feature (22.30), and Ultra again on Android (15.15). **Later:** replays of great hits with Walt (27.26).
 
 **Planned for later:** two people who each manage a team on their own phone, joined by a QR code (Epic 26). The owner said yes to the plan on 2026-12-29. First comes a proof on a real iPhone and Android phone (26.1), right after 18.7. And batting and pitching yourself in the big moments, first against the computer (Epic 27, which replaces 23.1); 27.2, measuring real thumbs on real phones, can start any time.
 
-**Alongside:** the WebGPU trial (story 15.13). The owner chose "Three.js only, then test" on 2026-12-29: [#633](https://github.com/gumlark/blipit-legends/pull/633) goes on, on top of [#630](https://github.com/gumlark/blipit-legends/pull/630). Kiss3d ([#635](https://github.com/gumlark/blipit-legends/pull/635)) is closed without merging, and its branch stays. The review fixes come first, then the trial against today's picture on a good computer. Phones keep today's renderer. Jim's recordings still come first on the graphics card. No previews, labels or merges until the trial passes.
+**Alongside:** the WebGPU trial (story 15.13). The owner chose "Three.js only, then test" on 2026-12-29: [#633](https://github.com/gumlark/blipit-legends/pull/633) goes on. It holds the commits of [#630](https://github.com/gumlark/blipit-legends/pull/630), which is closed. Kiss3d ([#635](https://github.com/gumlark/blipit-legends/pull/635)) is closed without merging, and its branch stays. The review fixes come first, then the trial against today's picture on a good computer. Phones keep today's renderer. Jim's recordings still come first on the graphics card. No previews, labels or merges until the trial passes.
 
 **Set aside:** Walt's takes, balance runs (18.12, 18.13), Wasm threads (15.12), ballpark shapes (23.5), and look reports that were seen once (25.28, 25.31, 25.32, 25.38).
 
@@ -73,13 +73,14 @@ Reviewed and tested work may merge to staging. Every release after 3.4.0 needs i
 
 ## Open pull requests
 
-Last looked at on GitHub at 22:15 UTC on 2026-12-29. Into `master`, in this order:
+Last looked at on GitHub at 00:12 UTC on 2026-12-30. Into `master`:
 
-1. [#684](https://github.com/gumlark/blipit-legends/pull/684), ready and reviewed: each pitcher's own form (12.30), nobody runs through anybody (12.33), a livelier catcher, dust (13.31), richer nights, faces, a crash report to copy (24.14), and devices last used before March 17.
-2. Drafts for batting practice: [#698](https://github.com/gumlark/blipit-legends/pull/698) (the pitcher's arms after a foul), [#694](https://github.com/gumlark/blipit-legends/pull/694) (a catcher throws him more balls), [#699](https://github.com/gumlark/blipit-legends/pull/699) (the net no longer makes the bat sound hollow).
-3. Drafts: [#696](https://github.com/gumlark/blipit-legends/pull/696) (hair on the shirt far from the middle of the park), [#701](https://github.com/gumlark/blipit-legends/pull/701) (a release doesn't repeat checks), [#689](https://github.com/gumlark/blipit-legends/pull/689) (documents only, the plan for swings shaped by a swipe, 27.20 to 27.22).
+1. [#718](https://github.com/gumlark/blipit-legends/pull/718), the third batch, ready: one camera menu (#716), 3D and practice come back after another app (27.25, #713), round legs for far players (25.41, #714), and a check for the release note before any slow test (#715).
+2. [#711](https://github.com/gumlark/blipit-legends/pull/711), a draft on top of it: swing up or down with a flick (27.20).
 
-Into `next`: #693, #700, #697, and #691 once #684 is in.
+Into `next`, drafts: [#717](https://github.com/gumlark/blipit-legends/pull/717) (18.41), and on top of it [#720](https://github.com/gumlark/blipit-legends/pull/720) (18.49) and [#721](https://github.com/gumlark/blipit-legends/pull/721) (18.45). [#695](https://github.com/gumlark/blipit-legends/pull/695) is the draft from `next` to `master`, which waits for the owner's word.
+
+3.8.0 went live with #684, #688, #701 and batch #707, which stands for #694, #698, #699, #703 and #705. Batch [#709](https://github.com/gumlark/blipit-legends/pull/709), with #704, #706 and #696, merged at 00:09 UTC and waits for the next release. #691, #693, #697 and #700 are on `next`.
 
 [#683](https://github.com/gumlark/blipit-legends/pull/683) merged at 20:25 UTC with the grounds crew (13.24), the weather (13.26), more lines for Jim and faster hair. #685, #686 and #687, the one-world plan and the Rapier skill, are in too.
 

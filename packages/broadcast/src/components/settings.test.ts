@@ -25,19 +25,28 @@ import {
 describe("broadcast settings", () => {
   beforeEach(() => localStorage.clear());
 
-  it("takes Ultra, and the resolution chosen for it, off a phone", () => {
+  it.each([
+    ["iPhone", "Mozilla/5.0 (iPhone; CPU iPhone OS 27_3 like Mac OS X)"],
+    ["iPad", "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)"],
+    ["iPhone in an app that hides it", "SomeApp/1.0"],
+  ])("takes Ultra, and the resolution chosen for it, off an %s", (_, apple) => {
     const ultra = { quality: "ultra", renderScale: 125, captions: false };
-    const open = (touch: boolean) => {
+    const open = (touch: boolean, userAgent = "Mozilla/5.0 (Linux; Android 16; Pixel 9)") => {
+      vi.stubGlobal("navigator", { ...navigator, userAgent });
+      vi.stubGlobal("CSS", { supports: () => userAgent === apple });
       localStorage.setItem("broadcastSettings", JSON.stringify(ultra));
       vi.stubGlobal("matchMedia", () => ({ matches: touch }));
       return renderHook(useBroadcastSettings).result.current[0];
     };
     expect(open(false)).toMatchObject(ultra);
     expect(qualityOptions().map(({ value }) => value)).toContain("ultra");
-    expect(open(true)).toMatchObject({ quality: "auto", renderScale: 100, captions: false });
+    // Android phones and tablets keep it, as their player's own choice.
+    expect(open(true)).toMatchObject(ultra);
+    expect(qualityOptions().map(({ value }) => value)).toContain("ultra");
+    expect(open(true, apple)).toMatchObject({ quality: "auto", renderScale: 100, captions: false });
     expect(qualityOptions().map(({ value }) => value)).toEqual(["auto", "low", "medium", "high"]);
     ultra.renderScale = 75;
-    expect(open(true)).toMatchObject({ quality: "auto", renderScale: 75 });
+    expect(open(true, apple)).toMatchObject({ quality: "auto", renderScale: 75 });
     vi.unstubAllGlobals();
   });
 
@@ -147,6 +156,37 @@ describe("broadcast settings", () => {
     expect(goesOnUnseen(parkOnly, "silent")).toBe(true);
     const seat = { ...radio, commentary: "radio" as const, watching: "seat" as const };
     expect(goesOnUnseen(seat, "neural")).toBe(false);
+  });
+
+  it("turns all sound down without switching any channel or announcer off", () => {
+    const half = { ...DEFAULT_BROADCAST_SETTINGS, sound: 0.5 };
+    expect(effectiveVolume(half, "crowd")).toBeCloseTo(0.35);
+    const off = { ...half, soundOff: true };
+    expect(effectiveVolume(off, "booth")).toBe(0);
+    expect(announcerChoice(off)).toBe("television");
+    expect(goesOnUnseen({ ...off, watching: "radio" }, "recorded")).toBe(false);
+  });
+
+  it("starts older settings at full sound, and invalid ones too", () => {
+    for (const saved of [{}, { sound: 7, soundOff: "yes" }])
+      expect(sanitizeBroadcastSettings(saved)).toMatchObject({ sound: 1, soundOff: false });
+    expect(sanitizeBroadcastSettings({ sound: 0.2, soundOff: true })).toMatchObject({
+      sound: 0.2,
+      soundOff: true,
+    });
+  });
+
+  it("keeps a viewer's own mute through a seat, and lifts the seat's own quiet", () => {
+    const there = (from: BroadcastSettings) => ({ ...from, ...chooseWatching(from, "seat") });
+    const back = (from: BroadcastSettings) => ({ ...from, ...chooseWatching(from, "tv") });
+    const muted = {
+      ...DEFAULT_BROADCAST_SETTINGS,
+      muted: { ...DEFAULT_BROADCAST_SETTINGS.muted, booth: true },
+    };
+    expect(announcerChoice(there(muted))).toBe("off");
+    expect(announcerChoice(back(there(muted)))).toBe("off");
+    expect(announcerChoice(there(DEFAULT_BROADCAST_SETTINGS))).toBe("off");
+    expect(announcerChoice(back(there(DEFAULT_BROADCAST_SETTINGS)))).toBe("television");
   });
 });
 

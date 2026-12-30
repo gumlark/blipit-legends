@@ -4,10 +4,16 @@ import {
   battedPath,
   fenceDistance,
   type Launch,
+  placeOf,
+  type Thing,
 } from "@blipit/engine";
+import { BAG_HALF, BAG_HEIGHT, bagInset, BASES } from "@blipit/scene3d/field/geometry";
 import { beforeAll, describe, expect, it } from "vitest";
 
 import { loadGamePhysics } from "./physics";
+
+/** The middle of first base. */
+const first = [BASES[0][0] + bagInset(1), BASES[0][1]] as const;
 
 let physics: BatPhysics;
 beforeAll(async () => {
@@ -31,6 +37,20 @@ const rapier = (launch: Launch, onGround?: number) =>
 const formulas = (launch: Launch) => battedPath(launch, 0);
 const landing = (path: BallPath) => path.points.find(([tick]) => tick === path.lands)!;
 const end = (path: BallPath) => path.points.at(-1)!;
+
+/** A mask in the way that is gone after so many seconds. */
+const maskUntil = (until: number): Thing => ({
+  id: "catcher:mask",
+  kind: "mask",
+  pose: { position: { x: 0, y: 1, z: 1.54 } },
+  parts: [
+    {
+      shape: { kind: "box", half: { x: 0.2, y: 0.6, z: 0.1 } },
+      surface: { bounce: 0.25, grip: 0.3 },
+    },
+  ],
+  until,
+});
 
 describe("a batted ball that Rapier moves", () => {
   it.each([
@@ -91,5 +111,75 @@ describe("a batted ball that Rapier moves", () => {
     expect(whole).not.toHaveProperty("goesOn");
     expect(whole.points.length).toBeGreaterThan(start.points.length);
     expect(whole.points.slice(0, start.points.length)).toEqual(start.points);
+  });
+
+  /** Rolls or skips a ball at a spot from a few meters away. */
+  const at = ([x, z]: readonly [number, number], from: [number, number], speed: number) => {
+    const spray = (Math.atan2(x - from[0], -(z - from[1])) * 180) / Math.PI;
+    return rapier({ speed, angle: 0, spray, spin: [0, 0, 0], origin: [from[0], 0.0368, from[1]] });
+  };
+
+  it("bounces off a base, and calls that fair on its way to foul ground", () => {
+    const middle: [number, number] = [first[0], first[1]];
+    const path = at(middle, [first[0] - 6, first[1] + 6.4], 25);
+    expect(path.leaves).toBeNull();
+    // A fast one comes back off its side.
+    const farthest = Math.max(...path.points.map(([, x]) => x));
+    expect(farthest).toBeLessThan(first[0]);
+    expect(end(path)[1]).toBeLessThan(farthest - 2);
+    // One that rolls by then climbs its side, and hops higher than the base.
+    const slower = at(middle, [first[0] - 6, first[1] + 6.4], 15);
+    expect(slower.leaves).toBeNull();
+    expect(Math.max(...slower.points.map(([, , y]) => y))).toBeGreaterThan(0.064);
+    const missed = at([middle[0] + 1, middle[1] + 0.2], [first[0] - 6, first[1] + 6.4], 25);
+    expect(missed.leaves?.how).toBe("foul");
+  });
+
+  it("has every base where it is drawn, and as big", () => {
+    const bases = placeOf().things.filter(({ kind }) => kind === "base");
+    expect(bases.map(({ id }) => id)).toEqual(["base 1", "base 2", "base 3"]);
+    bases.forEach(({ pose, parts }, i) => {
+      const [x, z] = BASES[i];
+      expect(pose!.position.x).toBeCloseTo(x + bagInset(i + 1), 3);
+      expect(pose!.position.z).toBeCloseTo(z, 3);
+      expect(parts[0].shape).toMatchObject({
+        half: { x: BAG_HALF, y: BAG_HEIGHT / 2, z: BAG_HALF },
+      });
+    });
+  });
+
+  /** Straight back, a little up. */
+  const nicked = hit(36, 2, 180);
+
+  it("comes back off the catcher's mask after a foul tip", () => {
+    const path = rapier(nicked);
+    expect(path.strikes?.[0]).toMatchObject({ kind: "mask", id: "catcher:mask" });
+    expect(path.leaves?.how).toBe("foul");
+    const deepest = Math.max(...path.points.map(([, , , z]) => z));
+    expect(deepest).toBeLessThan(1.6);
+    expect(end(path)[3]).toBeLessThan(deepest - 0.5);
+  });
+
+  it("finds no mask there once the catcher has got up, or when nobody is there", () => {
+    const seen = (seconds: number, people?: readonly Thing[]) => {
+      const kinds = new Set<string>();
+      const mask = maskUntil(seconds);
+      physics.flyBall!(
+        {
+          position: { x: 0, y: 0.9, z: 0 },
+          velocity: { x: 0, y: 3, z: 2.4 },
+          spin: { x: 0, y: 0, z: 0 },
+          people: people ?? [mask],
+        },
+        ({ touch }) => {
+          if (touch) kinds.add(touch.kind);
+          return kinds.has("ground");
+        },
+      );
+      return [...kinds];
+    };
+    expect(seen(5)).toEqual(["mask", "ground"]);
+    expect(seen(0.2)).toEqual(["ground"]);
+    expect(seen(5, [])).toEqual(["ground"]);
   });
 });

@@ -33,7 +33,8 @@ STANDOFF = {
 
 
 # Hats sit on top of a player's outline, where a coarse one looks crumpled, and the sleeves carry the league's mark.
-FAR_MORE = {"jersey": 1.6, "cap": 3.4, "helmet": 3.8, "catcher_helmet": 4.5}
+# Legs and shin guards have to stay round, or they turn into lines and holes.
+FAR_MORE = {"jersey": 1.6, "pants": 1.7, "pants_high": 1.7, "shin_guard": 3.0, "cap": 3.4, "helmet": 3.8, "catcher_helmet": 4.5}
 
 
 def budget(part, level):
@@ -46,10 +47,37 @@ JOINTS = ("elbow", "knee", "hip", "shoulder")
 
 
 SLEEVE_ENDS = 8
+# Heights on each leg, from the hem to the middle of the thigh, that stay round from afar.
+LEG_RINGS, LEG_SIDES = (0.1, 0.24, 0.38, 0.5, 0.6, 0.72, 0.84), 6
 
 
-def kept(part):
-    """Points that stay at every level.
+def places(part):
+    """The same number for all vertices at one spot, which are split where the texture has a seam."""
+    return np.unique(part.v.round(5), axis=0, return_inverse=True)[1].reshape(-1)
+
+
+def leg_rings(part, place):
+    """Points around each leg of the pants.
+
+    To the simplifier a leg folded flat is a small error, since its two halves only move by a few
+    centimeters. From the side such a leg is a line.
+    """
+    v, points = part.v, []
+    for side in (-1, 1):
+        leg = v[:, 0] * side > 0.02
+        for y in LEG_RINGS:
+            y = max(y, v[leg, 1].min() + 0.02)
+            ring = np.flatnonzero(leg & (np.abs(v[:, 1] - y) < 0.025))
+            out = v[ring] - (v[ring].max(0) + v[ring].min(0)) / 2
+            angle, far = np.arctan2(out[:, 2], out[:, 0]), np.hypot(out[:, 0], out[:, 2])
+            for k in range(LEG_SIDES):
+                off = np.abs(np.angle(np.exp(1j * (angle - 2 * np.pi * k / LEG_SIDES))))
+                points.append(ring[(off * far.mean() + np.abs(out[:, 1]) + (far.mean() - far).clip(0)).argmin()])
+    return np.isin(place, place[points])
+
+
+def kept(part, afar):
+    """Points that stay at every level, or at the simplest one.
 
     The widest point of the hips on each side, or they come out narrower than the cloth hangs, and a
     ring around the end of each sleeve, or the arm shows through.
@@ -57,9 +85,9 @@ def kept(part):
     keep = np.zeros(len(part.v), np.uint8)
     if part.name == "jersey":
         # Cloth that is split along a seam still ends only where no other triangle has the same two places.
-        _, place = np.unique(part.v.round(5), axis=0, return_inverse=True)
-        e, n = edges(place.reshape(-1)[part.f])
-        rim = np.isin(place.reshape(-1), e[n == 1]) & (part.v[:, 1] > 1.1)
+        place = places(part)
+        e, n = edges(place[part.f])
+        rim = np.isin(place, e[n == 1]) & (part.v[:, 1] > 1.1)
         for side in (-1, 1):
             end = np.flatnonzero(rim & (part.v[:, 0] * side > 0.25))
             out = part.v[end] - part.v[end].mean(0)
@@ -67,10 +95,12 @@ def kept(part):
             angle = np.arctan2(out[:, 2], out[:, 0] * side + out[:, 1])
             for k in range(SLEEVE_ENDS):
                 off = np.abs(np.angle(np.exp(1j * (angle - 2 * np.pi * k / SLEEVE_ENDS))))
-                keep[place.reshape(-1) == place.reshape(-1)[end[off.argmin()]]] = 1
+                keep[place == place[end[off.argmin()]]] = 1
     if part.name.startswith("pants"):
         hips = np.flatnonzero((part.v[:, 1] >= 0.86) & (part.v[:, 1] < 1.0))
         keep[hips[[part.v[hips, 0].argmin(), part.v[hips, 0].argmax()]]] = 1
+        if afar:
+            keep[leg_rings(part, places(part))] = 1
     return keep
 
 
@@ -90,7 +120,7 @@ def simplify(part, target, weights, names):
     out = np.zeros(len(f), np.uint32)
     count = mo.simplify_with_attributes(
         out, f, part.v.astype(np.float32), np.ascontiguousarray(attributes), importance,
-        vertex_lock=kept(part), target_index_count=target * 3, target_error=1.0, options=0,
+        vertex_lock=kept(part, target < NEAR.get(part.name, 0) * 0.2), target_index_count=target * 3, target_error=1.0, options=0,
     )  # fmt: skip
     if count == 0:  # nothing left at this budget; the caller's coarser look is a small remnant
         return simplify(part, target * 2, weights, names)

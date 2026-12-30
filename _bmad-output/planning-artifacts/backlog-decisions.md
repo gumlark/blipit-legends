@@ -16,7 +16,7 @@ Why the stories in [epics.md](epics.md) are the way they are: what the owner ask
 - Write "the owner", never a name. This repository is public: no business or price thoughts, no private details, no visitor numbers, no other games.
 - Mark what was only recommended and not yet answered.
 
-**Work with a decision log of its own:** [one physics world](one-physics-world/decision-log.md), [new engine](new-engine/decision-log.md), [league module](league-module/decision-log.md). Their reasons are only summed up here.
+**Work with a decision log of its own:** [one physics world](one-physics-world/decision-log.md), [new engine](new-engine/decision-log.md), [league module](league-module/decision-log.md), [swings shaped by your swipe](swipe-swing/decision-log.md). Their reasons are only summed up here.
 
 ## How we work and release
 
@@ -28,6 +28,8 @@ Why the stories in [epics.md](epics.md) are the way they are: what the owner ask
 | Documents and code in one pull request                            | Separate pull requests. Plans and stories belong in the BMAD folder, not in `docs/`                                                                                                             | Keeping the physics plan in `docs/`                                          |
 | Rename `master` to `main` (22.26)                                 | Prepared so that everything works with either name. Done only after the release and with the owner's go                                                                                         | Renaming in the middle of a release                                          |
 | A study of five big-league seasons (18.28)                        | The study goes on, with video. Pull request #613 was closed, because its script and tests were already in `master`                                                                              | More balance runs before the study says what to change                       |
+| Does batting practice have proper usage reports? (22.30)          | It has three, with gaps. The owner made it a rule: a new feature ships with its reports and a chart. Totals and fixed words only, never who                                                     |                                                                              |
+| The installed app takes about a minute to get an update (22.31)   | Find the reason with measurements first, then choose what to build                                                                                                                              |                                                                              |
 
 ## Physics
 
@@ -42,6 +44,7 @@ Why the stories in [epics.md](epics.md) are the way they are: what the owner ask
 - **The order after the ball:** A ball off a base (18.42), walls, fences and the net (18.45), then bats and gloves (18.37, 18.46), a comebacker (18.43), a throw that hits a runner (18.44), and balls off helmets, masks and faces (18.49). Then players as characters (18.47). **Replaces** the order of the same afternoon, in which bat on ball and all three new plays came before the walls. Reason: the owner asked for bases, fences and the net as part of the next work, and then bats and gloves.
 - **The net (18.45):** The owner wants the net of today's big-league parks, high and soft, so that it gives and the ball rolls down. **Settled by us:** a simple shape decides where the ball goes, and the soft net is for the picture. The trial showed that a soft body's answer changes with the length of a step, so it can't decide plays. It moved here from 13.52, which keeps flags and cloth.
 - **Heads and faces (18.49):** The owner wants the ball to be able to hit them. **Our reading:** without blood or serious injuries, since the game is for everybody. Injuries that keep a player out would need a yes of their own.
+- **Our change to Rapier (18.51):** The owner asked whether it should go to Rapier's makers. **Decided:** yes, prepared here first, and nothing is opened before the owner has read the exact text. It spares us a build of our own. It comes after the work on `next`.
 - **What the trial left open:** Wind, how many steps the ground needs, and how far hard ground balls really roll. No published measurement was found, and three plays timed from video are too few. All three are in 18.41.
 - **Leagues in progress get the new physics,** as with earlier engine updates. Turned down: keeping old seasons on the old physics.
 - **Two worlds, not one** (a technical decision of the reviewers, explained to the owner, who had asked for one world)**:** The world that decides plays is apart from the picture's world for hair, nets and cloth. Otherwise hair could change an out, and a skipped game would have to work out hair.
@@ -78,7 +81,7 @@ Why the stories in [epics.md](epics.md) are the way they are: what the owner ask
 | Teams               | One team of your own. You choose the batter and the speed, and the game picks the pitcher                                              | A second team, and choosing each pitcher                                                                        |
 | Pitcher's hand      | Right- or left-handed, on the setup page and in the pause menu                                                                         | "Righties and lefties" mixed: the choice didn't make sense to the owner                                         |
 | Swinging            | Tap anywhere, flick, click or press Space                                                                                              | A Swing button by default. It can be turned on in the pause menu                                                |
-| Lift, Level and Low | Only in the pause menu, because a flick does the same                                                                                  | Buttons over the picture                                                                                        |
+| Lift, Level and Low | Only in the pause menu, because a flick does the same. Since 27.24: Up, Straight and Down, only for Tap                                | Buttons over the picture                                                                                        |
 | When to swing       | A strike zone outline that stands still, with switches for the timing help and the box                                                 | A box that shrinks or flashes, which was unpleasant to look at. A dark border around the ball                   |
 | Speed               | Nine levels that go up by themselves, with a message                                                                                   | Going down by itself                                                                                            |
 | After a hit         | Every ball lands, a cone marks the place, the camera follows it and the distance shows once the ball is down. Balls spin and roll      | Fielders who catch, the batter running, results before the ball is down. The timing word still comes at contact |
@@ -91,12 +94,25 @@ Why the stories in [epics.md](epics.md) are the way they are: what the owner ask
 
 - **Asked:** No jump from one pitch to the next, a place where the pitcher's next ball comes from, and a swipe that shapes everything about the swing.
 - **Decided:** Every pitch may come from a basket beside the pitcher, with balls that move like balls, and the catcher refills it. This gets round the catcher blocking the view on a return throw. It is a follow-up, so that 27.14 isn't held up.
-- **The swipe got a design first.** The owner asked for a proper round of specialists and saw one page before anything was built. Six roles agreed that the touch alone sets the timing, that a tap stays today's swing, and that extra power must cost something: in the measurements, a faster bat had no drawback at all. The plan is [#689](https://github.com/gumlark/blipit-legends/pull/689).
+- **The swipe got a design first.** The owner asked for a proper round of specialists and saw one page before anything was built. Six roles agreed that the touch alone sets the timing, that a tap stays today's swing, and that extra power must cost something: in the measurements, a faster bat had no drawback at all. The plan is in [swipe-swing](swipe-swing/gdd.md).
 - **Decided on the swipe, by the owner:** It ends at the crack of the bat. It comes in steps, not all at once: up and down now (27.20), then left and right (27.21) and hard swings (27.22) with the jointed bat of the shared Rapier world (18.37, 18.48).
 - **Why this split:** Side and hard depend most on the bat's weight and joints, and would otherwise be tuned twice. The gesture, the timing, the words and the keys stay the same with any bat. Waiting with all of it would have kept the complaint, that he always swings the same, until a research story is finished. If 18.48 ends with a no, the owner decides again about 27.21 and 27.22.
 - **Settled in the design:** Smooth amounts instead of a few steps. Pulling the ball no longer lifts it. A sloppy swipe costs nothing, a full one has a price with limits.
-- **Turned down:** A shorter time window for hard swings, because timing must never get harder. A power meter. Holding longer for power. The other reasons are in `swipe-swing/decision-log.md`, which comes with that pull request.
+- **Turned down:** A shorter time window for hard swings, because timing must never get harder. A power meter. Holding longer for power. The other reasons are in its [decision log](swipe-swing/decision-log.md).
 - **Still open:** Whether a hard swing needs an added price once the bat has real weight. Until always swinging hard stops paying off, it stays in practice.
+
+### After playing 3.7.0 (27.23 to 27.28, 24.12)
+
+- **Asked, on the evening of 2026-12-29:** Why a ball that lands on the field goes through the floor. The farthest hit on the screen. What was thrown and how fast, and how hard it was hit. The game's picture settings in practice too, in the same design. What "Lift, Level, Low" means. And practice that is still there after switching apps.
+- **The ball through the floor (27.23):** It was a real home run. Behind the fence in straight center lies a hill in front of the big wall, and ball, cone and camera didn't know about it, in real games either. It is fixed in today's code and doesn't wait for the Rapier world.
+- **Pitch and speed (27.23):** Only after the swing, so that nothing gives the pitch away before it.
+- **Flick or Tap (27.24):** The owner asked for the switch, with the three choices and their explanations only for Tap. **Settled by us:** Flick is what you start with, and the words are Up, Straight and Down everywhere. **Replaces** "Lift, Level and Low" in the pause menu, and "My usual swing" and "Swipe shapes my swing" in the plan for the swipe. "Level" was also the word for the difficulty.
+- **One set of parts for settings (24.12):** The owner confirmed that practice and games use the same parts. **Turned down:** A copy for practice, and putting the new settings inside practice's old pause screen, which looked older than the game's.
+- **Replays of great hits (27.26):** The owner wants them later, "when we have Walt especially", in practice and in the derby. **Our reading:** built on the replay cameras of real games, skipped with a tap, and never in the way of the next pitch. **Still open:** which hits count as great.
+- **No swipe line with Tap (27.24):** The owner's question, and right: with Tap nothing is read from the swipe, so a line would promise something.
+- **Sound (27.28):** People were there, but too quiet to notice. They get louder, still below a real game.
+- **One session instead of a game for each pitch (27.27):** Only proposed by us, not yet put to the owner.
+- **Practice that goes on (27.25):** **Settled by us:** It is kept for a few hours on the device only, and still counts for nothing.
 
 ### High scores (27.16) and the funky derby (27.18)
 
@@ -152,6 +168,17 @@ Why the stories in [epics.md](epics.md) are the way they are: what the owner ask
 - **How it moves (13.51):** Links with springs in one picture world. **Turned down:** Making today's hair simply faster or its springs weaker, because it then folds up in a run. Soft ropes, which cost about twice as much. A world for each head, which was slower and kept hair from touching a shoulder.
 - **After it, one by one:** Gear, age, tattoos, the cap, a stance and a walk-up song (21.20 to 21.25).
 
+### Ultra on phones (15.15)
+
+- **Before:** 3.5.0 took Ultra off all phones and tablets, after an iPhone ran out of memory and kept reloading.
+- **Asked:** The owner wants it back on Android, where it looked fine.
+- **Decided:** It comes back there as the player's own choice, because the game now returns with a lighter picture instead of looping. **Replaces** the rule for all phones. iPhones and iPads stay without it, because their browser gives a page less memory.
+
+### The ballpark and the pitcher's legs (13.55, 25.41)
+
+- **Asked, on the evening of 2026-12-29:** Distances on the wall in left, center and right, as in a real ballpark. And why the pitcher's legs turn into lines from the side.
+- **Decided:** The numbers are the engine's true distances, because the game already says how far a hit went and the two must agree. Pictures go to the owner first. **Order:** The legs come first, because that is a fault in the live version.
+
 ### Clipping (12.33)
 
 - **Asked:** Nothing should go through anything else in the live 3D picture.
@@ -159,16 +186,17 @@ Why the stories in [epics.md](epics.md) are the way they are: what the owner ask
 
 ## Screens
 
-| Story       | Asked                                                                        | Decided, and why                                                                                                                                                 | Turned down                                                                                                 |
-| ----------- | ---------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| 24.8, 24.9  | A game that is open in another tab gives an odd message                      | The newest tab gets the game, and the older one saves and stops. Backups should work the same way later                                                          | Only a clearer message: the owner would still have to find the old tab                                      |
-| 24.10       | The Home button on many pages is redundant                                   | It goes wherever the header with its logo shows. Links that lead somewhere else stay                                                                             |                                                                                                             |
-| 24.11       | Home buttons that line up with any number of them                            | The joint version of eight concepts. "Pick up where you left off" was approved from pictures of every mix of games in progress                                   | Seven other concepts. Buttons that move or change their words when something is in progress                 |
-| 24.12       | Broadcast settings are far too long. Cameras in a menu of their own?         | A camera button on the picture's own bar, and settings divided into pages                                                                                        | Cameras as a group inside the settings. In our own review also tabs and a search box                        |
-| 24.13       | Something should show while a team is being saved                            | A small window for saving a team, starting a league and starting the next season                                                                                 |                                                                                                             |
-| 24.14       | A way to get the crash data                                                  | A report to copy. It is never sent by itself, and holds no names                                                                                                 | "Reset & Reload", which claimed to delete saves but only cleared settings. The guess that saves are damaged |
-| In 3.6.0    | A footer on every page to report problems, and stats that are always in view | The footer is on every page, the game included. Stats and play-by-play stay open, and batting stats follow the team at bat. Saves has no "Back to Game" any more |                                                                                                             |
-| 19.14, 25.8 | Import and export                                                            | Only the full `.blipit` file for now. Sharing one team, game or season comes later                                                                               | JSON import and export, which are turned off                                                                |
+| Story       | Asked                                                                                   | Decided, and why                                                                                                                                                 | Turned down                                                                                                 |
+| ----------- | --------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| 24.8, 24.9  | A game that is open in another tab gives an odd message                                 | The newest tab gets the game, and the older one saves and stops. Backups should work the same way later                                                          | Only a clearer message: the owner would still have to find the old tab                                      |
+| 24.10       | The Home button on many pages is redundant                                              | It goes wherever the header with its logo shows. Links that lead somewhere else stay                                                                             |                                                                                                             |
+| 24.11       | Home buttons that line up with any number of them                                       | The joint version of eight concepts. "Pick up where you left off" was approved from pictures of every mix of games in progress                                   | Seven other concepts. Buttons that move or change their words when something is in progress                 |
+| 24.12       | Broadcast settings are far too long. Cameras in a menu of their own?                    | A camera button on the picture's own bar, and settings divided into pages                                                                                        | Cameras as a group inside the settings. In our own review also tabs and a search box                        |
+| 24.13       | Something should show while a team is being saved                                       | A small window for saving a team, starting a league and starting the next season                                                                                 |                                                                                                             |
+| 24.14       | A way to get the crash data                                                             | A report to copy. It is never sent by itself, and holds no names                                                                                                 | "Reset & Reload", which claimed to delete saves but only cleared settings. The guess that saves are damaged |
+| 24.15       | The yellow main buttons in the settings and in practice don't match the rest of the app | They follow the style guide's button rules, in a follow-up, so that 24.12 isn't held up                                                                          |                                                                                                             |
+| In 3.6.0    | A footer on every page to report problems, and stats that are always in view            | The footer is on every page, the game included. Stats and play-by-play stay open, and batting stats follow the team at bat. Saves has no "Back to Game" any more |                                                                                                             |
+| 19.14, 25.8 | Import and export                                                                       | Only the full `.blipit` file for now. Sharing one team, game or season comes later                                                                               | JSON import and export, which are turned off                                                                |
 
 ## Sound and announcers
 

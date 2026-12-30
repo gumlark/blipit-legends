@@ -34,9 +34,18 @@ Players get improvements in small steps, often, not in one large release. This h
 - A batch exists to save checks, not to collect features. Merge it when its first pieces are ready, and leave out what isn't.
 - Work that changes how saves are stored gets a release to itself where possible, because an older version can't be put back after it.
 
-Agents offer a release and, when the owner wants it, prepare it. Only the owner decides that it goes live. Nobody is asked again after a release pull request is merged: it goes live once the checks have passed. So starting Cut release, merging a release pull request, running the Release workflow or moving `production` needs the owner's yes for that very release.
+Agents offer a release and, when the owner wants it, prepare it. Only the owner decides that it goes live. Nobody is asked again after a release pull request is merged: it goes live once the checks have passed, or at once when they passed in the pull request on exactly the same files. Merge nothing else between the cut and that merge. So starting Cut release, merging a release pull request, running the Release workflow or moving `production` needs the owner's yes for that very release.
 
 A release is cut from `master` by the "Cut release" workflow on GitHub. Never raise the version in a feature pull request. The few cases for `yarn release` by hand are under "Versioning" in [`CONTRIBUTING.md`](CONTRIBUTING.md#versioning).
+
+## New features come with reports
+
+A feature that players can use ships with the reports that say whether they do. This holds for every agent and every feature, however small.
+
+- Decide first what the owner will want to know: how many open it, how many get something out of it, where they stop, and whether it fails. Two or three reports are usually enough. Look at what [`docs/analytics.md`](docs/analytics.md) lists already, and add a detail to an existing report where that answers it.
+- Send totals and fixed words only: never who, never a name, a seed or anything typed. The rules are at the top of that file.
+- In the same pull request, list each report in `docs/analytics.md` (3D Broadcast: `docs/broadcast/analytics.md`), test that it is sent, and say in "Testing" which reports the feature has. If it needs none, say why.
+- Name the chart that answers the question. Whoever looks after analytics adds it to the dashboard once the release is live and the first reports have arrived.
 
 ## Drafts and GitHub's checks
 

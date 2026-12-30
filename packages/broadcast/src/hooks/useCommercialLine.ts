@@ -7,7 +7,7 @@ import type { BoothConductor } from "../booth/index";
 import type { BoothLine } from "../booth/types";
 import { commercialPool, sponsorOf } from "../booth/writer/commercials";
 import type { BroadcastSettings } from "../components/settings";
-import { effectiveVolume, isInPark } from "../components/settings";
+import { channelVolume, isInPark } from "../components/settings";
 import type { PlayScript } from "../timeline/playScript";
 
 /** Undefined when nobody reads the commercial. */
@@ -19,8 +19,8 @@ export type CommercialReader = "booth" | "loudspeakers" | null;
 export const commercialReader = (settings: BroadcastSettings): CommercialReader => {
   const { pacing, watching } = settings;
   if (pacing !== "realistic" && pacing !== "brisk") return null;
-  if (effectiveVolume(settings, "booth") > 0) return "booth";
-  return isInPark(watching) && effectiveVolume(settings, "pa") > 0 ? "loudspeakers" : null;
+  if (channelVolume(settings, "booth") > 0) return "booth";
+  return isInPark(watching) && channelVolume(settings, "pa") > 0 ? "loudspeakers" : null;
 };
 
 const halfOf = ({ inning, atBat }: State): string => `${inning}:${atBat}`;

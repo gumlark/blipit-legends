@@ -1,6 +1,12 @@
 import type { Vec3 } from "@blipit/scene3d/field/geometry";
 import { BALL_RADIUS, GRAVITY } from "@blipit/scene3d/field/geometry";
-import { bigNetBetween, netHolds, netPushed } from "@blipit/scene3d/renderer/ballpark/bigNet";
+import {
+  bigNetBetween,
+  netFree,
+  netHolds,
+  netPlaceOf,
+  netPushed,
+} from "@blipit/scene3d/renderer/ballpark/bigNet";
 import { flight, flightPosition, flightVelocity } from "@blipit/scene3d/timeline/ballistics";
 import type { BallSegment, BigNetTouch } from "@blipit/scene3d/timeline/types";
 
@@ -110,12 +116,13 @@ export const pocketed = (ball: BallSegment[], touch: BigNetTouch): BallSegment[]
   });
   const steps = Math.ceil((t1 - t0) * RATE);
   const surface = plus(at, way, -BALL_RADIUS);
+  const free = netFree(at[1], netPlaceOf(at).foot);
   const keys = Array.from({ length: steps + 1 }, (_, i) => {
     const t = t0 + ((t1 - t0) * i) / steps;
     const engine = place(t) ?? end;
     const k = i / steps;
     // From the face of the net, wherever that is by now, back to where the engine has the ball.
-    const net = plus(surface, way, netPushed(speed, t - t0));
+    const net = plus(surface, way, free * netPushed(speed, t - t0));
     // The pocket holds it sideways and up and down as well: it slides out only as the net lets go.
     return { t, at: plus(net, plus(engine, net, -1), k ** 3) };
   });

@@ -10,7 +10,15 @@ import {
 } from "three";
 
 import type { BigNetTouch } from "../../timeline/types";
-import { NET_HEIGHT, NET_OUT, NET_STILL, NET_STRETCHES, netPushed } from "./bigNet";
+import {
+  NET_HEIGHT,
+  NET_OUT,
+  NET_STILL,
+  NET_STRETCHES,
+  netFree,
+  netPlaceOf,
+  netPushed,
+} from "./bigNet";
 import { offsetPoint, stops } from "./layout";
 import { sheer } from "./sheer";
 
@@ -95,9 +103,8 @@ const FINE = 0.1;
 /** Metres in which the fine piece takes over from the rest of the net. */
 const BLEND = 0.8;
 
-/** How far the ball draws the net out with it, and from its foot and its rope to where it is free. */
+/** How far the ball draws the net out with it. */
 const TENT = 0.95;
-const EDGE = 1.3;
 /** Metres a second at which the push runs out through the net. */
 const RUNS = 22;
 /** Share of the push by which the net is gathered in toward the ball. */
@@ -125,18 +132,6 @@ const near = (value: number): number => {
 };
 const shownAt = (along: number, up: number): number =>
   near((PATCH - Math.max(Math.abs(along), Math.abs(up))) / BLEND);
-
-/** The place along the wall of a spot on the net, and the foot of the net there. */
-const placeOf = ([x, , z]: BigNetTouch["at"]): { u: number; foot: number } => {
-  let best = { u: 0, foot: 0, away: Infinity };
-  for (const { from, to, foot } of NET_STRETCHES)
-    for (const u of stops(from, to, 0.05)) {
-      const [px, pz] = offsetPoint(u, NET_OUT);
-      const away = Math.hypot(px - x, pz - z);
-      if (away < best.away) best = { u, foot, away };
-    }
-  return best;
-};
 
 /** The big net, which gives way where a ball flies into it. */
 export const createCordNet = () => {
@@ -169,7 +164,7 @@ export const createCordNet = () => {
   };
 
   const start = ({ at }: BigNetTouch): void => {
-    const { u, foot } = placeOf(at);
+    const { u, foot } = netPlaceOf(at);
     const us = stops(u - PATCH, u + PATCH, FINE);
     const ys = stops(Math.max(foot, at[1] - PATCH), Math.min(NET_HEIGHT, at[1] + PATCH), FINE);
     const sheet = sheets([{ us, ys }]);
@@ -186,7 +181,7 @@ export const createCordNet = () => {
           up,
           away,
           tent,
-          held: Math.min(1, Math.max(0, Math.min(NET_HEIGHT - y, y - foot) / EDGE)),
+          held: netFree(y, foot),
           still: [0, 1, 2].map((k) => sheet.position.array[n + k]!) as [number, number, number],
           fold: Math.sin(around * FOLDS + Math.sin(around * 2) * 1.5) * near(away / 0.5),
           shown: shownAt(along, up),

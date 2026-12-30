@@ -30,6 +30,14 @@ export const handOf = ({ roster }: TeamWithRoster, throws: Throws): Throws =>
       ? "L"
       : "R";
 
+/** Both hands, for a list to choose from. */
+export const handOptions = (team: TeamWithRoster) =>
+  (["R", "L"] as const).map((hand) => {
+    const has = handOf(team, hand) === hand;
+    const words = hand === "R" ? "Right-handed" : "Left-handed";
+    return { value: hand, label: has ? words : `${words} (none on this team)`, disabled: !has };
+  });
+
 /** The team's pitchers of one hand, in the order they throw. */
 export const pitchersOf = (team: TeamWithRoster, throws: Throws): TeamPlayer[] => {
   const hand = handOf(team, throws);

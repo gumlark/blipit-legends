@@ -1,6 +1,5 @@
 import { BASKET, basketSpot, type LooseBall } from "@blipit/scene3d/field/ballBasket";
 import type { Vec3 } from "@blipit/scene3d/field/geometry";
-import { CAGE, openSide } from "@blipit/scene3d/field/practiceNets";
 import type Rapier from "@dimforge/rapier3d-compat";
 import { loadGamePhysics } from "@feat/gameplay/engineAdapter/physics";
 
@@ -12,8 +11,10 @@ export interface BallBasket {
   readonly left: number;
   /** Takes out the one on top, and the others settle. */
   take(): void;
-  /** Throws a new lot in from the plate. */
-  refill(): void;
+  /** Picks up those that lie beside it, before more come. */
+  tidy(): void;
+  /** Balls that somebody throws from where they are now. */
+  toss(from: readonly LooseBall[]): void;
   /** Says whether any ball moved. */
   step(seconds: number): boolean;
   dispose(): void;
@@ -30,11 +31,8 @@ const GRASS = { friction: 0.4, bounce: 0.73 } as const;
 const WIRE = { friction: 0.3, bounce: 0.5 } as const;
 const GRAVITY = 9.81;
 const WALL = 0.02;
-/** From one ball thrown in to the next, and how long each is in the air, in seconds. */
-const APART = 0.07;
-const FLIES = 1.25;
-/** Until the last one is in and lies still. */
-export const REFILL_SECONDS = BASKET.holds * APART + FLIES + 0.4;
+/** Seconds that a ball is on its way from the catcher. */
+export const FLIES = 1.25;
 
 export const createBasket = (
   rapier: typeof Rapier,
@@ -64,8 +62,6 @@ export const createBasket = (
     wall([half + WALL, tall, WALL], [x, middle, z + side * (half + WALL)]);
   }
   let bodies: Rapier.RigidBody[] = [];
-  let coming = 0;
-  let next = 0;
   let owed = 0;
   let isStill = false;
   const add = (at: Vec3, speed: Vec3 = [0, 0, 0]) => {
@@ -96,9 +92,9 @@ export const createBasket = (
     const at = body.translation();
     return Math.abs(at.x - x) < half && Math.abs(at.z - z) < half && at.y > ground + floor;
   };
-  const throwIn = (n: number) => {
-    // Beside the cage, where somebody has the line to the basket free.
-    const from: Vec3 = [openSide(arm) * (CAGE.half + 0.6), 1.5, CAGE.mouth];
+  let tossed = 0;
+  const throwIn = (from: Vec3) => {
+    const n = (tossed += 1);
     const to: Vec3 = [x + aside(n, 2.4), ground + rim, z + aside(n, 5.1)];
     add(from, [
       (to[0] - from[0]) / FLIES,
@@ -107,13 +103,8 @@ export const createBasket = (
     ]);
   };
   const advance = () => {
-    if (coming > 0 && (next -= STEP) <= 0) {
-      throwIn(coming);
-      coming -= 1;
-      next = APART;
-    }
     world.step();
-    isStill = coming === 0 && bodies.every((body) => body.isSleeping());
+    isStill = bodies.every((body) => body.isSleeping());
   };
   const place = () => {
     basket.balls = bodies.map((body) => {
@@ -125,7 +116,7 @@ export const createBasket = (
     arm,
     balls: [],
     get left() {
-      return bodies.filter(isIn).length + coming;
+      return bodies.filter(isIn).length;
     },
     take() {
       const inside = bodies.filter(isIn);
@@ -137,14 +128,16 @@ export const createBasket = (
       isStill = false;
       place();
     },
-    refill() {
-      // Those that bounced out are picked up and thrown again.
+    tidy() {
       // A body that is gone can't be asked where it is, so they are told apart first.
       const outside = bodies.filter((body) => !isIn(body));
       bodies = bodies.filter(isIn);
       for (const body of outside) world.removeRigidBody(body);
-      coming = holds - bodies.length;
-      isStill = false;
+      place();
+    },
+    toss(from) {
+      for (const { at } of from) throwIn(at);
+      place();
     },
     step(seconds) {
       if (isStill) return false;

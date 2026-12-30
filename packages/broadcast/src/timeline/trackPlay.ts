@@ -6,13 +6,15 @@ import {
   DEFENSIVE_POSITIONS,
   distance,
   FIRST,
+  GRAVITY,
   HOME,
   yawToward,
 } from "@blipit/scene3d/field/geometry";
+import { groundHeight } from "@blipit/scene3d/field/ground";
 import { getMotionInfo, sampleMotion, slideSeconds } from "@blipit/scene3d/motion";
 import { solePoint } from "@blipit/scene3d/motion/reach";
 import type { MotionName } from "@blipit/scene3d/motion/types";
-import { distanceToWall } from "@blipit/scene3d/renderer/ballpark/layout";
+import { BULLPEN, distanceToWall } from "@blipit/scene3d/renderer/ballpark/layout";
 import { handsNear } from "@blipit/scene3d/renderer/ballpark/stands";
 import { flight, flightPosition } from "@blipit/scene3d/timeline/ballistics";
 import { isLocomotion, turnBy } from "@blipit/scene3d/timeline/sampling";
@@ -20,6 +22,7 @@ import type { ActorRole, BallSegment } from "@blipit/scene3d/timeline/types";
 import type { PitchEvent, RecordedPitch, RecordedStep } from "@feat/gameplay/context/playEvents";
 
 import type { ActorDraft } from "./actorDraft";
+import { behindCenter } from "./behindCenter";
 import { callCatch, callFair } from "./calls";
 import type { Bag } from "./fielding";
 import { bagSpot, inFrontOf, offBag, pursue } from "./fielding";
@@ -52,7 +55,6 @@ import {
 } from "./inPlay";
 import { keepApart } from "./keepApart";
 import { backOnField, onFoulPole } from "./offThePole";
-import { ontoTheHill } from "./ontoTheHill";
 import { cueOuts } from "./outCalls";
 import { outOfTheWay } from "./outOfTheWay";
 import type { Delivery } from "./pitchSequence";
@@ -1031,6 +1033,12 @@ export class Defense {
     const { draft, contactAt } = this.live;
     const gone = this.clock(tick);
     const flies = legsThrough(this.batted);
+    const lies = behindCenter(flies, gone);
+    if (lies) {
+      draft.fly(...lies.flies);
+      draft.dead(lies.t, lies.at);
+      return gone;
+    }
     for (const [i, leg] of flies.entries()) {
       for (let t = Math.max(leg.t0, gone); t < leg.t1; t += 0.02) {
         const at = flightPosition(leg, t);
@@ -1043,19 +1051,25 @@ export class Defense {
       }
     }
     const last = flies[flies.length - 1];
-    const lying = ontoTheHill(last.t1, last.to);
-    if (lying) {
-      draft.fly(...flies, lying);
-      draft.dead(lying.t1, lying.to);
-      return gone;
-    }
     const back = backOnField(last);
     if (back) {
-      draft.fly(...flies, back);
-      draft.dead(back.t1, back.to);
+      draft.fly(...flies, ...back);
+      const end = back[back.length - 1];
+      draft.dead(end.t1, end.kind === "roll" ? end.to : last.to);
       return gone;
     }
-    // Down behind the wall, where nobody sits.
+    // Down behind the wall, where nobody sits: it lies in a bullpen, or is gone behind the stands.
+    if (-distanceToWall(last.to[0], last.to[2]) < BULLPEN.depth + 2) {
+      const [x, y, z] = last.to;
+      const ground = groundHeight(x, z) + BALL_RADIUS;
+      const at: Vec3 = [x, ground, z];
+      const falls = Math.sqrt((2 * Math.max(0, y - ground)) / GRAVITY);
+      if (falls < 0.1) draft.fly(...flies.slice(0, -1), { ...last, to: at });
+      else draft.fly(...flies, flight(last.t1, last.t1 + falls, last.to, at));
+      const lies = falls < 0.1 ? last.t1 : last.t1 + falls;
+      draft.dead(lies, at);
+      return Math.max(gone, contactAt);
+    }
     const below: Vec3 = [last.to[0], -1.5, last.to[2]];
     draft.fly(...flies, flight(last.t1, last.t1 + 0.4, last.to, below));
     draft.dead(last.t1 + 0.4, below);
@@ -1146,8 +1160,10 @@ export const playAsRecorded = (
   const pull = batter.where(contactAt).at[0] < 0 ? -1 : 1;
   const angle = ((play.launch?.spray ?? 0) * Math.PI) / 180;
   batter.aimSwing(contactAt, {
-    pull: (angle * pull) / (Math.PI / 5),
-    loft: LOFT[event.contact ?? "bunt"] ?? 0,
+    aim: {
+      pull: (angle * pull) / (Math.PI / 5),
+      loft: LOFT[event.contact ?? "bunt"] ?? 0,
+    },
   });
   const weak = event.contact === "weak_grounder" || event.contact === "pop_up";
   const sound = event.contact === "bunt" ? "bat_bunt" : weak ? "bat_weak" : "bat_solid";

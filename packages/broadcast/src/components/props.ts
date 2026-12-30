@@ -63,7 +63,7 @@ export interface PictureControls {
 
 /** Watching from the stands. */
 export interface SeatControls {
-  /** The seat map is open, which on a narrow stage covers the lower half of the picture. */
+  /** The camera menu is open, which on a narrow stage covers the lower half of the picture. */
   onCover: (covered: boolean) => void;
   onLook: (at: "play" | "screen") => void;
   attention: () => Attention;
@@ -72,7 +72,7 @@ export interface SeatControls {
 
 /** Watching through the eyes of a player or an umpire. */
 export interface EyesControls {
-  /** The list of people is open, which on a narrow stage covers the lower half of the picture. */
+  /** The camera menu is open, which on a narrow stage covers the lower half of the picture. */
   onCover: (covered: boolean) => void;
   /** Whose eyes these are now, after any substitution. */
   choice: EyesChoice;
@@ -114,30 +114,16 @@ export interface ManagerControls {
   tuning: React.ComponentProps<typeof ManagerDecisionValuesPanel>;
 }
 
-interface MoreRow {
+/** Something to do now, kept in More. The panel closes first. */
+export interface MoreItem {
   id: string;
   icon: IconName;
   label: string;
   /** A short line under the label: what it does, or why it can't be used now. */
   note?: string;
-}
-
-/** Something to do now. The panel closes first. */
-export interface MoreAction extends MoreRow {
-  kind: "action";
   /** Null while it can't be used; the row stays, greyed out. */
   onPress: (() => void) | null;
 }
-
-/** One of a few ways, kept until changed. The panel stays open. */
-export interface MoreChoice extends MoreRow {
-  kind: "choice";
-  value: string;
-  options: readonly { value: string; label: string }[];
-  onChange: (value: string) => void;
-}
-
-export type MoreItem = MoreAction | MoreChoice;
 
 export interface BroadcastOverlayProps {
   /** Phone matchup below the frame, driven by the scorebug's own graphic queue. */
