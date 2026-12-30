@@ -119,6 +119,18 @@ describe("useServiceWorkerUpdate", () => {
     expect(result.current.isNoticeOpen).toBe(false);
   });
 
+  it("only finishes the update on a page that is the new version already", () => {
+    vi.stubGlobal("navigator", { serviceWorker: { controller: null } });
+    vi.stubGlobal("fetch", vi.fn());
+    const { registration } = makeRegistration();
+    const postMessage = vi.fn();
+    registration.waiting = Object.assign(new EventTarget(), { postMessage });
+    const { result } = start(registration);
+    expect(postMessage).toHaveBeenCalledWith({ type: "SKIP_WAITING" });
+    expect(fetch).not.toHaveBeenCalled();
+    expect(result.current.isWaiting).toBe(false);
+  });
+
   it("says nothing on the first visit", async () => {
     const { registration, install } = makeRegistration("first visit");
     const { result } = start(registration);

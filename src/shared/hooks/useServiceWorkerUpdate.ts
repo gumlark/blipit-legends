@@ -78,6 +78,10 @@ export function useServiceWorkerUpdate(): ServiceWorkerUpdateHook {
         // Without an active one this is the first visit, and nothing is being replaced.
         if (!waiting || !active || waiting === lastWaitingRef.current) return;
         lastWaitingRef.current = waiting;
+        // This page came from the server, so it is the new version already: `updateNow` went around
+        // the old one, which another window still uses. There is nothing to tell, only to finish.
+        if (navigator.serviceWorker?.controller === null)
+          return waiting.postMessage({ type: "SKIP_WAITING" });
         void tell();
       };
       const follow = () => registration.installing?.addEventListener("statechange", look);
