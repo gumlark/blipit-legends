@@ -36,7 +36,7 @@ import { settleHead, unsettleHead } from "../head";
 import { createIdentity } from "../identity";
 import { CharacterRig } from "../rig";
 import { HAT_GAP, remembered, SKULL } from "../tuck";
-import { needsPaint, paintFace, type Pixels, rgbOf, smoothNormals } from "./facePaint";
+import { BALD_FACE, needsPaint, paintFace, type Pixels, rgbOf, smoothNormals } from "./facePaint";
 import { atOnce } from "./growing";
 import { growHair, type HairJob, type HairPiece } from "./hair";
 import { PULLS } from "./hairdresser";
@@ -417,6 +417,26 @@ describe("hair", () => {
 
   it("keeps the skin on its own sheet, for the hair to find", () => {
     expect(SHEETS.skin.head).toBe(0);
+  });
+});
+
+describe("a bald man's photograph that doesn't arrive", () => {
+  it("keeps nobody else away", async () => {
+    const load = vi.spyOn(TextureLoader.prototype, "loadAsync").mockImplementation(async (url) => {
+      if (url.includes(BALD_FACE)) throw new Error("offline");
+      return new Texture();
+    });
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const loaded = await loadCharacterAssets({
+      quality: "high",
+      baseUrl: "/",
+      faces: [LONG_HAIRED],
+    });
+    expect([...loaded.faces.keys()]).toEqual([LONG_HAIRED]);
+    expect(loaded.textures.baldSkin.image).toBeNull();
+    expect(warn).toHaveBeenCalled();
+    warn.mockRestore();
+    load.mockImplementation(async () => new Texture());
   });
 });
 

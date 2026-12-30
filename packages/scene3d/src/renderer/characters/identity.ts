@@ -28,8 +28,9 @@ export interface Identity extends Omit<Look, "kit"> {
   bat: number;
 }
 
-const toneOf = (face: string, tint: number): number => {
-  const [r, g, b] = people.find((p) => p.face === face)!.tone;
+/** His arms and hands. The cheeks alone are paler: a studio's lamps shone on them. */
+const armsOf = (face: string, tint: number): number => {
+  const [r, g, b] = people.find((p) => p.face === face)!.arms;
   return new Color(r * tint, g * tint, b * tint).getHex();
 };
 const hairOf = (face: string): number => {
@@ -60,7 +61,7 @@ export const createIdentity = (
     tint,
     beard,
     features,
-    skin: toneOf(face, tint),
+    skin: armsOf(face, tint),
     hair,
     // Only a choice about hair touches it: a wider jaw doesn't.
     drawnBeard: dye ? hexOf(dye) : features?.hair ? hair : hairOf(face),

@@ -326,7 +326,8 @@ export const paintFace = (photo: Pixels, job: PaintJob): Pixels => {
     for (let x = 0; x < size; x++) {
       const place = y * half + (x < half ? x : size - 1 - x);
       const wild = wilds ? wilds[place] / 255 : 0;
-      const ear = ears ? ears[place] / 255 : 0;
+      // The ears of the model are a little smaller than the photographed ones.
+      const ear = ears ? (ears[place] / 255) * (1 - (hair ? roots![place] / 255 : 0)) : 0;
       const jaw = jaws ? jaws[place] / 255 : 0;
       const growth = growths ? growths[place] / 255 : 0;
       const u = (x + 0.5) / size;

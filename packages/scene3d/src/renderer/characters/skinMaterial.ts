@@ -73,13 +73,22 @@ const SKIN_COLOR = /* glsl */ `
 vec2 pixel = fwidth( vNormalMapUv );
 vec3 plain = texture2D( faceMap, vNormalMapUv ).rgb;
 vec3 photo = plain * tint;
-// The arm map is centered on one half, so it can take any skin tone.
-vec3 flesh = texture2D( armMap, vNormalMapUv ).rgb * 2.0;
+// The arm map is centered on one half, so it can take any skin tone. The man it is from has
+// pinker hands than cheeks, which isn't so for everybody, and a face loses light to its pores.
+vec3 flesh = texture2D( armMap, vNormalMapUv ).rgb * vec3( 1.84, 1.67, 1.60 );
 vec2 jaw = ( vNormalMapUv - vec2( ${JAW.left}, ${JAW.bottom} ) ) / vec2( ${JAW.width}, ${JAW.height} );
 vec3 hairs = texture2D( beardMap, jaw ).rgb;
 float rough = 0.55;
 vec4 fine = texture2D( pores, vNormalMapUv * ( vSheet < 0.5 ? 17.0 : 9.0 ) );
-float blotches = texture2D( pores, vNormalMapUv * 3.1 ).a - 0.5;
+// Low on the neck the map is stretched over skin that no camera saw, and pores would be streaks.
+vec2 rightward = dFdx( vNormalMapUv );
+vec2 downward = dFdy( vNormalMapUv );
+float stretch = ( dot( rightward, rightward ) + dot( downward, downward ) ) / max( 1e-12, abs( rightward.x * downward.y - rightward.y * downward.x ) );
+vec2 onNeck = 29.0 * vec2( 0.0604 * atan( vRest.x, vRest.z ), vRest.y );
+float apart = 29.0 * float( textureSize( pores, 0 ).x ) * length( fwidth( vRest.xyz ) );
+float unseen = step( vSheet, 0.5 ) * smoothstep( 1.60, 1.57, vRest.y ) * smoothstep( 5.0, 12.0, stretch );
+fine = mix( fine, textureLod( pores, onNeck, log2( max( 1.0, apart ) ) ), unseen );
+float blotches = mix( texture2D( pores, vNormalMapUv * 3.1 ).a, textureLod( pores, onNeck * 0.18, log2( max( 1.0, apart * 0.18 ) ) ).a, unseen ) - 0.5;
 float gloss = 1.0;
 if ( vSheet < 0.5 ) {
   diffuseColor.rgb = photo * vColor.rgb;
