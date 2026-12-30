@@ -17,6 +17,7 @@ const makeLocks = () => {
         queues.set(name, mine);
         mine.then(resolve, reject);
       }),
+    query: async () => ({ held: [], pending: [] }),
   };
 };
 
@@ -61,6 +62,32 @@ it("writes the last changes before the next editor gets the draft", async () => 
   await act(async () => first.unmount());
   await waitFor(() => expect(next.result.current.hold).toBe("mine"));
   expect(next.result.current.found).toContain("Herons");
+});
+
+it("waits for an answer that a busy page hears only after the time is up", async () => {
+  vi.useFakeTimers();
+  try {
+    const locks = makeLocks();
+    // The lock is ours at once, but the page hears of it with the answer to its next question.
+    let hear = () => {};
+    const heard = new Promise<void>((resolve) => (hear = resolve));
+    vi.stubGlobal("navigator", {
+      locks: {
+        request: (...[name, options, run]: Parameters<typeof locks.request>) =>
+          locks.request(name, options, () => heard.then(() => !options.signal.aborted && run())),
+        query: async () => {
+          hear();
+          await new Promise((resolve) => setTimeout(resolve, 100));
+          return { held: [], pending: [] };
+        },
+      },
+    });
+    const { result } = renderHook(() => useDraftHold(undefined));
+    await act(async () => vi.advanceTimersByTimeAsync(1000));
+    expect(result.current).toBe("mine");
+  } finally {
+    vi.useRealTimers();
+  }
 });
 
 it("lets go as its page goes away, and asks again if that page is brought back", async () => {

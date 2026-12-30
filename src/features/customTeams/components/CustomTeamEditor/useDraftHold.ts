@@ -24,14 +24,21 @@ export const useDraftHold = (editedId: string | undefined): DraftHold => {
 
     const ask = () => {
       let isGone = false;
+      let isOurs = false;
       let letGo = () => {};
       const untilGone = new Promise<void>((resolve) => (letGo = resolve));
       const asking = new AbortController();
-      const timer = setTimeout(() => asking.abort(), WAIT_MS);
+      const giveUp = () => {
+        if (!isOurs) asking.abort();
+      };
+      // While the page is too busy to hear that the lock is ours, the time runs on. The browser
+      // answers in order, so once it says who has the locks, a lock of ours has arrived as well.
+      const timer = setTimeout(() => void locks.query().then(giveUp, giveUp), WAIT_MS);
       locks
         .request(`teamDraft:${editedId ?? "new"}`, { signal: asking.signal }, () => {
           clearTimeout(timer);
           if (isGone) return;
+          isOurs = true;
           setHold("mine");
           return untilGone;
         })
