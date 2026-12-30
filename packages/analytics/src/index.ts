@@ -24,7 +24,7 @@ export function startVisits(win: Window, config: VisitConfig): PageFilter {
   const choices = consent(win, environment, mayRemember);
   // Asked before every event and every piece of a recording.
   const canSend = (): boolean => {
-    choices.catchNo();
+    choices.catchUp();
     return online() && report.answer !== "off" && !choices.optedOut();
   };
   const { helpRoute } = config;

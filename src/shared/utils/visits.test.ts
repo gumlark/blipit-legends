@@ -905,3 +905,21 @@ it("starts a new visit for an OK after a No thanks", () => {
   expect(after.properties.tab).not.toBe(before.properties.tab);
   expect(after.properties.$session_id).not.toBe(before.properties.$session_id);
 });
+
+for (const between of ["no", "off"] as const)
+  it(`starts anew after another window said ${between} and then OK, with nothing asked between`, () => {
+    const open = visit("https://legends.blipit.net/");
+    const report = open.page.blipitReport!;
+    report.setAnswer("yes");
+    report("$pageview", {}, "/");
+    localStorage.clear();
+    const other = visit(HOME).page.blipitReport!;
+    other.setAnswer(between);
+    other.setAnswer("yes");
+    report.readAnswer();
+    report("$pageview", {}, "/");
+    const [before, after] = open.sent();
+    expect(after.distinct_id).not.toBe(before.distinct_id);
+    expect(after.properties.tab).not.toBe(before.properties.tab);
+    expect(after.properties.$session_id).not.toBe(before.properties.$session_id);
+  });

@@ -14,13 +14,17 @@ const reporterToAsk = (): Reporter | undefined => {
 let wanted = false;
 let recorderAsked = false;
 const listeners = new Set<() => void>();
-/** The answer last acted on. The reporter can take up a No thanks by itself, between two looks. */
-let followed: Answer | undefined;
+/**
+ * The answer and ID last acted on. The reporter can take up another window's answer by itself,
+ * between two looks.
+ */
+let followed: string | undefined;
+const inUse = () => `${currentAnswer()} ${reporterToAsk()?.tabId}`;
 
 /** Starts or stops recording, whichever the answer now calls for. */
 const follow = (): void => {
   const reporter = reporterToAsk();
-  followed = reporter?.answer;
+  followed = inUse();
   wanted = reporter?.answer === "yes" && reporter.canSend?.() !== false;
   if (reporter && (wanted || recorderAsked)) {
     recorderAsked = true;
@@ -50,8 +54,9 @@ export const answerQuestion = (answer: Answer): void => {
 /** Records a player who said yes before, and follows an answer given in another tab. */
 export const startRecordingIfAllowed = (): void => {
   const lookAgain = () => {
+    const before = currentAnswer();
     reporterToAsk()?.readAnswer();
-    if (currentAnswer() !== followed) follow();
+    if (currentAnswer() !== before || inUse() !== followed) follow();
   };
   window.addEventListener("storage", (event) => {
     if (!event.key || event.key === "blipit:recordingAnswer" || event.key === "blipit:countingOff")

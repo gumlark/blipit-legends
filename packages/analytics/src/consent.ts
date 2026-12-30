@@ -107,9 +107,11 @@ export function consent(win: Window, environment: Reporter["environment"], mayRe
   };
 
   /** Set once a page's reporter is attached. */
-  let catchNo = () => {};
+  let catchUp = () => {};
 
   const attach = (report: Reporter, forget: () => void, restart: () => void) => {
+    /** The player ID this page's visit goes by. */
+    let inUse: string | undefined;
     const applyAnswer = (answer: Answer | undefined) => {
       if (answer === report.answer) return;
       const before = report.answer;
@@ -119,13 +121,20 @@ export function consent(win: Window, environment: Reporter["environment"], mayRe
       // OK to what came after a No thanks.
       const afterNo = before === "no" && answer === "yes";
       if (answer === "off" || before === "off" || before === "yes" || afterNo) restart();
+      inUse = answer === "yes" ? playerId() : undefined;
     };
-    // Another window may have said No thanks, and this one must not wait to be looked at.
-    catchNo = () => {
-      if (report.answer === "yes" && mayRemember && readChoice(win)?.answer === "no")
-        applyAnswer("no");
+    // Another window may have said No thanks, or said it and then OK again. This one must not
+    // wait to be looked at.
+    catchUp = () => {
+      if (report.answer !== "yes" || !mayRemember) return;
+      if (readChoice(win)?.answer === "no") return applyAnswer("no");
+      const id = playerId();
+      if (!id || id === inUse) return;
+      inUse = id;
+      restart();
     };
     report.readAnswer = () => {
+      catchUp();
       const kept = keptAnswer();
       // Where the browser keeps nothing, "Don't count me" holds until the page is gone.
       if (kept || report.answer !== "off") applyAnswer(kept);
@@ -147,5 +156,5 @@ export function consent(win: Window, environment: Reporter["environment"], mayRe
     };
     report.readAnswer();
   };
-  return { attach, optedOut, playerId, share, catchNo: () => catchNo() };
+  return { attach, optedOut, playerId, share, catchUp: () => catchUp() };
 }
