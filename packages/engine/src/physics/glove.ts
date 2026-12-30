@@ -1,7 +1,7 @@
 import type { BallPath, FielderNow, Weather } from "../contract";
 import { clamp, hypot } from "../math";
 import type { Dice } from "../random";
-import { ballAt, freeFlight, TICKS } from "./ball";
+import { ballAt, looseFlight, TICKS } from "./ball";
 import type { BatPhysics, Vector } from "./batPhysics";
 import { add, cross, dot, RADIUS, scale, STRUCK_BALL } from "./impact";
 import {
@@ -128,7 +128,7 @@ export function receiveFly(
     },
   );
   if (contact.kind !== "deflected") return contact;
-  const loose = freeFlight([at.x, at.z], at.height, contact.exit, tick, weather);
+  const loose = looseFlight([at.x, at.z], at.height, contact.exit, tick, { weather, physics });
   return { kind: "deflected", path: loose } as const;
 }
 
@@ -168,6 +168,6 @@ export function receiveThrow(
     },
   );
   if (contact.kind !== "deflected") return contact;
-  const loose = freeFlight([at.x, at.z], at.height, contact.exit, tick, weather);
+  const loose = looseFlight([at.x, at.z], at.height, contact.exit, tick, { weather, physics });
   return { kind: "deflected", path: loose } as const;
 }

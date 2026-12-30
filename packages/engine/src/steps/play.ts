@@ -250,6 +250,7 @@ export const startPlay = (
               0,
               undefined,
               physical ? setup.weather?.park : undefined,
+              physics,
             ),
           },
     fielders,

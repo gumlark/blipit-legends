@@ -2,7 +2,8 @@ import type { FieldSpot, GroundSpot, PickoffRace, Player, Triple, Weather } from
 import { clamp, hypot } from "../math";
 import { armSpeed, fieldSpeed, firstStep, releaseTime, runSpeed } from "../people";
 import type { Dice } from "../random";
-import { ballAt, freeFlight, thrownPath, TICKS } from "./ball";
+import { ballAt, looseFlight, thrownPath, TICKS } from "./ball";
+import type { BatPhysics } from "./batPhysics";
 import { BAG_AT, distance, LEG, onPath, READY } from "./field";
 import { fielderTime, fromRest, REACH, runnerTime } from "./move";
 
@@ -16,6 +17,7 @@ interface PickoffInput {
   runner: Player;
   dice: Dice;
   weather?: Weather;
+  physics?: BatPhysics;
 }
 
 const RUBBER: GroundSpot = [0, -60.5 * 0.3048];
@@ -77,16 +79,12 @@ export const pickoffRace = (input: PickoffInput): PickoffRace => {
   const speed = armSpeed(pitcher, "P") * clamp(1 + 0.035 * error("pace"), 0.84, 1.1);
   const scatter = 0.33 * (1 - 0.012 * pitcher.ratings.control);
   const height = Math.max(0.05, 0.81 + 0.22 * error("height"));
-  const path = thrownPath(
-    from,
-    bag,
-    speed,
-    scatter * error("line"),
-    releaseTick,
-    input.weather,
-    height,
-    1.8,
-  );
+  const path = thrownPath(from, bag, speed, scatter * error("line"), releaseTick, {
+    weather: input.weather,
+    physics: input.physics,
+    targetHeight: height,
+    releaseHeight: 1.8,
+  });
   const catchTick = releaseTick + path.arrives!;
   const ball = ballAt(path, catchTick);
 
@@ -132,12 +130,12 @@ export const pickoffRace = (input: PickoffInput): PickoffRace => {
       const glance = clamp(offset / 0.085, -2, 2);
       const dx = bag[0] / length;
       const dz = (bag[1] - RUBBER[1]) / length;
-      race.loose = freeFlight(
+      race.loose = looseFlight(
         [ball.x, ball.z],
         ball.height,
         { x: 2 * dx - 3 * glance * dz, y: -1, z: 2 * dz + 3 * glance * dx },
         catchTick,
-        input.weather,
+        input,
       );
     }
   }

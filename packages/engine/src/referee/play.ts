@@ -31,7 +31,6 @@ import {
   diveContact,
   drift,
   FIRST_TOUCH,
-  freeFlight,
   fromRest,
   gloveMargin,
   gloveMeets,
@@ -46,6 +45,7 @@ import {
   landingDrop,
   leaveFeet,
   LEG,
+  looseFlight,
   loosePath,
   LUNGE_LASTS,
   lungeReach,
@@ -439,9 +439,12 @@ const throwBall = (
       arm * (1 + clamp(dice.normal("arm", play.throws), -2, 2) * 0.04),
       offLine,
       play.tick,
-      hands.weather,
-      targetHeight,
-      fromKnees ? 0.84 : undefined,
+      {
+        weather: hands.weather,
+        physics: hands.physics,
+        targetHeight,
+        ...(fromKnees && { releaseHeight: 0.84 }),
+      },
     ),
     to,
     wild,
@@ -675,7 +678,7 @@ const moveBall = (
       retouches(play, f.pocket);
       const { touchTick, landing, foul, tagged } = f.pocket;
       if (tick < landing) return;
-      const lost = landingDrop(f, ball.path, hands.weather);
+      const lost = landingDrop(f, ball.path, hands.weather, hands.physics);
       delete f.pocket;
       if (lost) return loseCatch(play, f, true, foul, touchTick, lost, facts);
       if (clock) clock.possession = 1;
@@ -814,7 +817,7 @@ const moveBall = (
     if (dive && dive.kind !== "missed") {
       land(play, near, "held", hands.weather, supportOf(hands, near));
       if (dive.kind === "deflected") {
-        const path = freeFlight([touch.x, touch.z], touch.height, dive.exit, tick, hands.weather);
+        const path = looseFlight([touch.x, touch.z], touch.height, dive.exit, tick, hands);
         const first = inAir ? (tip ?? { touchTick, foul: foulTouch, tagged: [] }) : undefined;
         return loseCatch(play, near, inAir, foulTouch, touchTick, path, facts, first);
       }
@@ -934,7 +937,14 @@ const moveBall = (
     const angle = dice.chance("bobble", play.errors.length) * 6.283;
     release(
       play,
-      loosePath(angle, 2 + 3 * dice.chance("kick"), tick, [at.x, at.z], hands.weather?.park),
+      loosePath(
+        angle,
+        2 + 3 * dice.chance("kick"),
+        tick,
+        [at.x, at.z],
+        hands.weather?.park,
+        hands.physics,
+      ),
     );
     if (physical ? foulTouch && inAir : play.foul) callFoul(play, facts);
     return;

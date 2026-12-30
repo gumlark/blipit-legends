@@ -52,7 +52,8 @@ export const forecastBall = (
   };
   let p = { x: now.x, y: now.height, z: now.z };
   let lift = 0;
-  const batted = mode === "batted";
+  // A throw or a dropped ball that Rapier moved slows down and rolls like a batted one.
+  const batted = mode === "batted" || path.spins !== undefined;
   // A ball already skimming the turf is closer to rolling than to a new, spinless ball on each hop.
   // While it hops it still slides, so it will slow down some more once it stays down.
   const grips = seen === null ? 0 : batted && now.height > 0 ? SLIDING : 1;

@@ -86,7 +86,7 @@ Revision 18 lets Rapier move throws and dived-for balls into [the glove](docs/pl
 
 Revision 19 lets flies and line drives land in the same glove. A ball that jumps out stays in the air, so a teammate can still catch it.
 
-Revision 20 puts the pitcher in the way of [a ball hit back at him](docs/play.md). Before, it went through him.
+Revision 20 puts the pitcher in the way of [a ball hit back at him](docs/play.md). Before, it went through him. It also lets Rapier move [throws, pickoffs and loose balls](docs/play.md), where a formula without spin or drag did before.
 
 ### Saving
 

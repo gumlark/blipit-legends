@@ -220,7 +220,7 @@ const finishPlay = (work: Work): void => {
   go(work, { at: "final" });
 };
 
-const between = (work: Work): void => {
+const between = (work: Work, physics?: BatPhysics): void => {
   const { game } = work;
   if (game.nextEvent === 0 || game.now.inning === 0) {
     emit(work, { type: "gameStart" });
@@ -237,7 +237,7 @@ const between = (work: Work): void => {
     game.now.asked.push(RETURNING_PITCHER);
   mound.finishedHalf = false;
   unmark(game, FRESH_HALF);
-  if (game.setup.rules.pickoffs && tryPickoff(work)) return;
+  if (game.setup.rules.pickoffs && tryPickoff(work, physics)) return;
   game.now.pitchNo++;
   go(work, { at: "set" });
 };
@@ -246,7 +246,7 @@ const step = (work: Work, physics?: BatPhysics): void => {
   const { phase } = work.game;
   switch (phase.at) {
     case "between":
-      return between(work);
+      return between(work, physics);
     case "set":
       return choosePitch(work);
     case "delivery":
