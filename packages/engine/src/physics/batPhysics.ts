@@ -1,5 +1,6 @@
-import type { BodyMeasurements } from "../contract";
+import type { BodyMeasurements, Weather } from "../contract";
 import type { BodyResponse } from "./bodyResponse";
+import type { Name } from "./solid";
 
 /** Metric, right handed. Positive x toward first, y up and z toward the catcher. */
 export interface Vector {
@@ -17,8 +18,29 @@ export interface BatTouch {
   surfaceVelocity: Vector;
 }
 
+/** A flying, hopping or rolling ball at the end of a step of the physics. */
+export interface BallMoment {
+  /** Since it was hit. */
+  seconds: number;
+  /** Its centre. */
+  position: Vector;
+  spin: Vector;
+  /** On the ground, not in the air. */
+  down: boolean;
+  /** What it struck in this step. The first time that it is down counts, however softly. */
+  touch: Name | null;
+}
+
 /** A synchronous subset of the shared physics port. The game never holds a WASM object. */
 export interface BatPhysics {
+  /**
+   * Moves a ball through the park until it lies still, or until `see` answers true. The same start
+   * gives the same path on every device. It knows no rules: `see` says what a touch means.
+   */
+  flyBall?(
+    ball: { position: Vector; velocity: Vector; spin: Vector; weather?: Weather },
+    see: (moment: BallMoment) => boolean,
+  ): void;
   body?: BodyResponse;
   bodyFor?(measurements: BodyMeasurements): BodyResponse;
   /** Cumulative glove travel in metres from a driven shoulder and elbow.

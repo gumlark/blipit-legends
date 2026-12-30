@@ -51,7 +51,7 @@ export const runEngineGameSim = async ({
   // Only the start draws from the generator that a game on screen may be using too.
   const started = withOwnRandomness(setup.seed, () => {
     try {
-      return start(setUpGame(setup), getSeed() ?? 0);
+      return start(setUpGame(setup), getSeed() ?? 0, false);
     } catch (error) {
       appLog.error("The engine can't play these teams:", error);
       return null;
