@@ -16,6 +16,7 @@ import { advance, createGame } from "../steps";
 import { stepPlay } from "../steps/play";
 import { testSetup } from "../testing";
 import { errorsIn, isPlayOver, type PlayFact, ruleOnPlay, tickPlay } from "./index";
+import { caughtFly } from "./live";
 
 const RULES = { innings: 9, extraInningRunner: true };
 const nobodyErrs = { drop: {}, wild: {}, hard: {} };
@@ -1136,12 +1137,61 @@ describe("a ball in a dugout", () => {
     const p = thrown({
       runners: [back],
       reached: [{ id: "a", bag: 2, tick: -20 }],
-      outs: [{ id: "b", how: "caught", at: null, credit: ["LF"], tick: -5 }],
       fielders: [fielder("LF", -40, -60)],
       handled: ["LF"],
-      caught: true,
     });
+    caughtFly(p);
     expect(bagsAfter(p)).toEqual([3]);
+  });
+
+  it("keeps the bag of a runner who left by the rules before the ball was held", () => {
+    // He tagged up at the first touch, and it was caught only after a bobble.
+    const p = thrown({
+      runners: [stands("a", 1, 2)],
+      reached: [{ id: "a", bag: 2, tick: -20 }],
+      fielders: [fielder("LF", -40, -60)],
+      handled: ["LF"],
+    });
+    caughtFly(p, ["a"]);
+    expect(bagsAfter(p)).toEqual([4]);
+  });
+
+  it("gives everybody his bases by where they all were, whoever scores first", () => {
+    // Only the batter had moved up, so it counts from the pitch for him too.
+    const p = thrown({
+      runners: [runner("a", 2), stands("b", 0, 1)],
+      reached: [{ id: "b", bag: 1, tick: 0 }],
+    });
+    expect(bagsAfter(p)).toEqual([4, 2]);
+  });
+
+  it("gives the plate back to a runner who crossed it too soon", () => {
+    const early = Object.assign(runner("a", 3), { touched: 4, along: 4 * LEG, done: "scored" });
+    const p = thrown({
+      runners: [early],
+      reached: [{ id: "a", bag: 4, tick: -9 }],
+      scored: [{ id: "a", tick: -9 }],
+      fielders: [fielder("LF", -40, -60)],
+      handled: ["LF"],
+    });
+    caughtFly(p);
+    expect(p.scored).toEqual([]);
+    expect(bagsAfter(p)).toEqual([4]);
+    expect(p.scored).toMatchObject([{ id: "a" }]);
+  });
+
+  it("is an error when the throw would have beaten the batter to first", () => {
+    const first = (tick: number) => {
+      const batter = stands("b", 0, 1);
+      const ball = { mode: "thrown" as const, path: inTheDugout(), to: 1 as const, wild: true };
+      const p = thrown({ runners: [batter], ball, reached: [{ id: "b", bag: 1, tick }] });
+      expect(bagsAfter(p)).toEqual([2]);
+      const { batter: result } = rule(p, situation({}));
+      return [result, errorsIn(p, result).length];
+    };
+    // It was due at tick 15.
+    expect(first(20)).toEqual(["error", 1]);
+    expect(first(10)).toEqual(["single", 1]);
   });
 
   it("gives one base on a pitch that gets away", () => {
