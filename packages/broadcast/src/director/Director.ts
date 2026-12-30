@@ -143,7 +143,9 @@ const ONE_PRESS = 0.8;
 /** Real seconds between two looks at the clock from which on nobody is watching a moving picture. */
 const UNSEEN_STEP = 0.25;
 /** Real seconds to wait for a play that is planned beside the page before planning it here. */
-const PATIENCE = 1.5;
+const PATIENCE = 0.9;
+/** So many plays in a row that were waited for in vain, and the page plans all of them. */
+const IN_VAIN = 2;
 /** The longest that people are left standing on purpose while the next play is planned, seconds. */
 const LONGEST_LEAD = 0.4;
 /** Two pictures, in which a finished plan may go unnoticed. */
@@ -198,6 +200,8 @@ export class Director {
   private planning: Planning | null = null;
   /** Real seconds that planning has taken lately. */
   private plansIn = 0.05;
+  /** Plays in a row that were waited for in vain. */
+  private inVain = 0;
   /** Nobody sees the picture move, so there is nothing to keep moving. */
   private unseen = false;
   private script: PlayScript | null = null;
@@ -604,9 +608,13 @@ export class Director {
       return this.planning ? undefined : this.build(event);
     }
     const { script, startsAt, waited } = planning;
-    if (script && this.time >= startsAt) return script;
-    const waits = script !== null && waited < PATIENCE && !this.unseen;
-    return waits ? undefined : this.build(event);
+    if (script && this.time >= startsAt) {
+      this.inVain = 0;
+      return script;
+    }
+    if (script !== null && waited < PATIENCE && !this.unseen) return undefined;
+    if (waited >= PATIENCE && ++this.inVain >= IN_VAIN) this.planner = null;
+    return this.build(event);
   }
 
   /** Returns whether it went on: not while the next play is still being planned, unless `now`. */
@@ -667,8 +675,10 @@ export class Director {
     while (this.script) {
       const wasPlaying = this.playing;
       const room = wasPlaying ? this.script.duration - this.time : left;
-      const step = Math.min(left, room);
-      this.time += step;
+      // The next play begins from where everybody is then. Going on would only move them back.
+      const until = this.planning ? Math.max(this.time, this.planning.startsAt) : Infinity;
+      const step = Math.min(left, room, until - this.time);
+      this.time = step < until - this.time ? this.time + step : until;
       left -= step;
       this.emitCues();
       if (this.leave(this.script)) break;

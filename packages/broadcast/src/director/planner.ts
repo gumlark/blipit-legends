@@ -5,6 +5,7 @@ import type { PlayEvent } from "@feat/gameplay/context/playEvents";
 import { currentMovement } from "@feat/gameplay/engineAdapter/physics";
 import { appLog } from "@shared/utils/logger";
 
+import { hasRoomForWorker } from "../roomForWorker";
 import type { PlayScript } from "../timeline/playScript";
 import { stageAfter } from "../timeline/stage";
 import type { FromPlanner, PlannedPlay, PlanOptions, PlanPlay, Prepare } from "./planner.messages";
@@ -17,13 +18,8 @@ export interface PlayPlanner {
   plan(event: PlayEvent, options: PlanOptions): Promise<PlayScript | null> | null;
 }
 
-/** A worker has a physics of its own, about 100 MB. The smallest devices plan on the page. */
-const hasRoom = (): boolean => {
-  const { hardwareConcurrency: cores = 1, deviceMemory: gigabytes = 4 } = navigator as Navigator & {
-    deviceMemory?: number;
-  };
-  return cores > 2 && gigabytes >= 3;
-};
+/** The smallest devices plan on the page. In GB. */
+const LEAST_MEMORY = 3;
 
 const whole = (event: PlayEvent, { script, builds }: PlannedPlay): PlayScript => ({
   ...script,
@@ -47,7 +43,7 @@ export class WorkerPlanner implements PlayPlanner {
 
   /** Loads the worker, and readies these players' bodies in it. */
   start(bodies: BodyMeasurements[]): void {
-    if (this.worker || typeof Worker === "undefined" || !hasRoom()) return;
+    if (this.worker || !hasRoomForWorker(LEAST_MEMORY)) return;
     try {
       this.worker = new Worker(new URL("./planPlays.worker.ts", import.meta.url), {
         type: "module",

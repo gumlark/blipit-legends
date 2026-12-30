@@ -69,12 +69,13 @@ describe("a director whose plays are planned beside the page", () => {
     const { director, asked, shown, run } = waiting();
     expect(asked).toHaveLength(1);
     const { script, time } = director.frame()!;
-    run(0.3);
+    run(0.06);
     expect(director.frame()!.script).toBe(script);
-    expect(director.frame()!.time).toBeCloseTo(time + 0.3, 1);
+    expect(director.frame()!.time).toBeCloseTo(time + 0.06, 1);
+    expect(director.frame()!.time).toBeGreaterThan(time + 0.05);
     expect(director.snapshot()).toMatchObject({ settled: false, canSkip: true });
     await asked[0].answer();
-    run(FRAME);
+    run(0.05);
     expect(director.frame()!.script.event).toBe(events[1]);
     expect(shown).toHaveLength(2);
     expect(asked).toHaveLength(1);
@@ -90,6 +91,31 @@ describe("a director whose plays are planned beside the page", () => {
     expect(director.frame()!.script.event).toBe(events[1]);
     expect(director.frame()!.time).toBeLessThan(0.2);
     expect(time).toBeGreaterThan(0);
+  });
+
+  it("stands still rather than walk on when the plan is late", async () => {
+    const { director, asked, run } = waiting();
+    const { time } = director.frame()!;
+    run(0.6);
+    const { time: stopped } = director.frame()!;
+    // Two pictures more than the plan was thought to take.
+    expect(stopped - time).toBeCloseTo(0.084, 3);
+    run(0.1);
+    expect(director.frame()!.time).toBe(stopped);
+    await asked[0].answer();
+    run(FRAME);
+    expect(director.frame()!.script.event).toBe(events[1]);
+  });
+
+  it("stops asking a planner that is always too slow", () => {
+    const { director, asked, run } = waiting();
+    for (const event of events.slice(1, 5)) {
+      if (event !== events[1]) director.enqueue([event]);
+      run(1);
+      expect(director.frame()!.script.event).toBe(event);
+      director.skip();
+    }
+    expect(asked).toHaveLength(2);
   });
 
   it("shows every outcome once and in order", async () => {
@@ -261,5 +287,15 @@ describe("WorkerPlanner", () => {
     vi.stubGlobal("navigator", device);
     new WorkerPlanner().start([]);
     expect(FakeWorker.made).toHaveLength(0);
+  });
+
+  it.each([
+    ["a phone", true, 0],
+    ["a computer", false, 1],
+  ])("on %s that doesn't tell its memory", (_, matches, workers) => {
+    vi.stubGlobal("navigator", { hardwareConcurrency: 6 });
+    vi.stubGlobal("matchMedia", () => ({ matches }));
+    new WorkerPlanner().start([]);
+    expect(FakeWorker.made).toHaveLength(workers);
   });
 });
