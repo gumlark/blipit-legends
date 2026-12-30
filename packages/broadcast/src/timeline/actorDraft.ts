@@ -169,8 +169,8 @@ export class ActorDraft {
   private carrying: { t0: number; end: number; turns: number; until: number } | null = null;
 
   private release: Release | null = null;
-  /** The form of a throw that fits no other, instead of the pitcher's own. */
-  private own: ForcedThrow["motion"] | null = null;
+  /** The movement that a throw was worked out along, instead of the pitcher's own. */
+  private along: ForcedThrow["motion"] | null = null;
 
   private isCarried(t: number): boolean {
     return this.carrying !== null && t > this.carrying.t0 && t < this.carrying.until;
@@ -275,8 +275,11 @@ export class ActorDraft {
   private params(motion: MotionName, target?: Vec3): MotionParams {
     const side = RIGHT_HANDED.has(motion) ? "R" : this.side;
     const person = personOf(this.track);
-    const params: MotionParams = { side, style: this.own?.style ?? styleOf(person) };
-    if (DELIVERIES.has(motion)) params.form = this.own?.form ?? formOf(person);
+    const params: MotionParams = { side, style: styleOf(person) };
+    if (DELIVERIES.has(motion)) {
+      params.form = { ...formOf(person), slot: this.along?.form.slot ?? formOf(person).slot };
+      params.style = this.along?.style ?? params.style;
+    }
     return target ? { ...params, target } : params;
   }
 
@@ -701,14 +704,22 @@ export class ActorDraft {
     this.track.reaches.push({ t, hand, target, ease, ...(like && { like }) });
   }
 
-  /** Pitches in this form from now on, because the throw to come was worked out in it. */
-  throwsLike(form: ForcedThrow["motion"]): void {
-    this.own = form;
+  /**
+   * Throws along this movement from now on, because the throw to come was worked out in it: its arm
+   * slot, and its recorded delivery (`style`), or the hips would pull the planted front foot along. His
+   * kick, his turn and his follow-through stay his own.
+   */
+  throwsAlong(motion: ForcedThrow["motion"]): void {
+    this.along = motion;
   }
 
   /** Muscles and fingers do the throw that lets the ball go at `t`; nothing has to lead the hand. */
-  throwsByForce(thrown: ForcedThrow, t: number, at?: Vec3): void {
-    this.track.forced = { t, thrown, at };
+  throwsByForce(
+    thrown: ForcedThrow,
+    t: number,
+    by: Omit<NonNullable<ActorTrack["forced"]>, "t" | "thrown"> = {},
+  ): void {
+    this.track.forced = { t, thrown, ...by };
   }
 
   /** Lets a pitch go, with the hand as fast as the ball and turned for its spin (`finished`). */

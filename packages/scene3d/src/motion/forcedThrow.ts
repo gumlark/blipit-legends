@@ -3,6 +3,7 @@ import type { BodyPose, Fingers, PitchingForm, Quat } from "./types";
 import {
   add,
   addScaled,
+  axisAngle,
   clamp,
   conjugate,
   fromYawPitchRoll,
@@ -110,6 +111,28 @@ export const forcedMoment = (thrown: ForcedThrow, after: number): ForcedMoment =
 const flipped = ([x, y, z]: Vec3): Vec3 => [-x, y, z];
 const flippedTurn = ([x, y, z, w]: Quat): Quat => [x, -y, -z, w];
 
+/** Metres of the reference athlete from the rubber to his front foot, as in the engine. */
+const FRONT_FOOT = 1.4;
+
+/** The same throw by somebody bent `bow` radians farther over his front foot, to throw lower. */
+export const bowedMoment = (moment: ForcedMoment, bow: number): ForcedMoment => {
+  if (bow === 0) return moment;
+  const over = axisAngle([1, 0, 0], bow);
+  const foot: Vec3 = [0, 0, FRONT_FOOT];
+  const place = (at: Vec3): Vec3 => add(foot, rotate(over, sub(at, foot)));
+  return {
+    ...moment,
+    pelvis: place(moment.pelvis),
+    hips: multiply(over, moment.hips),
+    chest: multiply(over, moment.chest),
+    wrist: place(moment.wrist),
+    hand: multiply(over, moment.hand),
+    elbow: rotate(over, moment.elbow),
+    ball: place(moment.ball),
+    turn: multiply(over, moment.turn),
+  };
+};
+
 /** The same throw by a left-hander: everything in a mirror. */
 export const mirroredMoment = (moment: ForcedMoment): ForcedMoment => ({
   ...moment,
@@ -145,7 +168,10 @@ const LOOSE: Fingers = [0, 0, 0, 0];
 /** Metres from the hips to the middle of the chest, which the arms turn round with it. */
 const CHEST_UP = 0.4;
 
-/** A pose with `share` of the throw's body, whose other arm and head go along with the chest. */
+/** How much of the way his eyes were level a pitcher keeps while the throw leans his trunk, 0 to 1. */
+const EYES_LEVEL = 0.5;
+
+/** A pose with `share` of the throw's body: the other arm goes along with the chest, the head halfway. */
 export const throwByForce = (
   pose: BodyPose,
   moment: ForcedMoment,
@@ -170,6 +196,8 @@ export const throwByForce = (
     ? (["handL", "handDirL", "palmL", "elbowL"] as const)
     : (["handR", "handDirR", "palmR", "elbowR"] as const);
   const way = (from: Vec3, to: Vec3): Vec3 => normalize(addScaled(from, sub(to, from), share), to);
+  const head = fromYawPitchRoll(pose.headRot);
+  const newHead = slerp(multiply(newChest, head), multiply(chest, head), EYES_LEVEL);
   const own = pose.fingers ?? [LOOSE, LOOSE];
   const fingers = straighter(own[right ? 1 : 0], moment.straight, share);
   return {
@@ -177,6 +205,7 @@ export const throwByForce = (
     pelvis,
     pelvisRot: toYawPitchRoll(newHips),
     chestRot: toYawPitchRoll(multiply(conjugate(newHips), newChest)),
+    headRot: toYawPitchRoll(multiply(conjugate(newChest), newHead)),
     [other]: along(pose[other]),
     [otherDir]: rotate(by, pose[otherDir]),
     [otherPalm]: rotate(by, pose[otherPalm]),

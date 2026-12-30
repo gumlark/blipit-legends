@@ -36,7 +36,7 @@ const teamOf = (bats: "L" | "R" | "S"): TeamWithRoster => {
 const roundOf = (game: (number: number) => PracticeGame, slower: number, isEmpty = () => false) =>
   new BattingRound({
     game,
-    choose: (n, kinds) => ({ kind: kinds[n % kinds.length]!, target: { x: 0, y: 0 } }),
+    choose: (n, { kinds }) => ({ kind: kinds[n % kinds.length]!, target: { x: 0, y: 0 } }),
     slower: () => slower,
     isEmpty,
     onSettled: () => {},

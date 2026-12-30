@@ -8,6 +8,7 @@ import {
   type PitchFlight,
   type PitchKind,
   type PitchPlan,
+  type PlayerId,
   type Seat,
   type SwingAnswer,
 } from "@blipit/engine";
@@ -31,6 +32,7 @@ export type PitchCall = PitchPlan;
 export interface PracticeGame {
   /** The first batter of the visitors faces the pitcher who starts for the home side. */
   view: State;
+  pitcher: PlayerId;
   /** What this pitcher knows how to throw. */
   kinds: readonly PitchKind[];
   /** Each number is a pitch of its own, with nobody on base and no count. */
@@ -47,10 +49,12 @@ const after = (before: Waiting, next: Advance): Waiting => ({
   events: [...before.events, ...next.events],
 });
 
+const pitcherOf = (view: State): PlayerId => view.rosterPitchers[1][view.activePitcherIdx[1]]!;
+
 /** Both people in the matchup are played from outside, so the engine asks for the pitch and the swing. */
 const seatsOf = (view: State): [batter: Seat, pitcher: Seat] => [
   { side: 0, role: "player", id: view.lineupOrder[0][0]! },
-  { side: 1, role: "player", id: view.rosterPitchers[1][view.activePitcherIdx[1]]! },
+  { side: 1, role: "player", id: pitcherOf(view) },
 ];
 
 /** Moves on to a question, which practice always has an answer to. */
@@ -86,6 +90,7 @@ export const practiceGame = (teams: State, seed: number, loaded?: BatPhysics): P
   const first = ready(0);
   return {
     view: first.session.view,
+    pitcher: pitcherOf(first.session.view),
     kinds: askedFor(first.asked, "pitch").context.kinds,
     pitch: (number, call) => {
       const { session, asked } = ready(number);

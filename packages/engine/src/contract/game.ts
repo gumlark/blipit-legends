@@ -151,8 +151,14 @@ export interface SeenPitch {
   call: Call;
 }
 
+/**
+ * How a pitcher's arm comes round. Everybody's upper arm stays about square to his trunk; the lower
+ * he throws from, the less the trunk leans away from the arm, and a submariner leans toward it.
+ */
+export type ArmForm = "overhand" | "three-quarter" | "sidearm" | "submarine";
+
 /** Pitches that muscles and fingers threw, see `physics/forcedThrow.ts`. */
-export type ForcedThrowName = "forces-fastball" | "forces-curveball";
+export type ForcedThrowName = `forces-${ArmForm}-${PitchKind}`;
 
 export interface PitchPlan {
   kind: PitchKind;

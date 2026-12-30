@@ -37,7 +37,8 @@ describe.each(["R", "L"] as const)("where a bat meets the ball, batting %s", (ha
           swings.push({ event: answer(swing), off });
         }
     }
-  });
+    // A few hundred swings, each with the bat and the ball as bodies.
+  }, 60_000);
 
   it("is on top for grounders and under for the ones that go up or back", () => {
     const angles = { top: [] as number[], middle: [] as number[], under: [] as number[] };

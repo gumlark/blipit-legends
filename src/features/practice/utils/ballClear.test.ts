@@ -36,7 +36,7 @@ it.each([
     const words = resultHeight(hasButton);
     const round = new BattingRound({
       game: () => game,
-      choose: (number, kinds) => chooseCall({ seed: 3, number, kinds, family: "mix", level: 0, easy: true }), // prettier-ignore
+      choose: (number, { kinds, pitcher }) => chooseCall({ seed: 3, number, kinds, pitcher, family: "mix", level: 0, easy: true }), // prettier-ignore
       slower: () => SLOWER[0],
       forgiving: () => forgivingAt(0),
       onSettled: () => {},
