@@ -271,7 +271,8 @@ describe("an ordinary catch of a batted ball", () => {
       let speed = 0;
       const flyInto: BatPhysics["flyInto"] = (_, { position, velocity }) => {
         speed = velocity.z;
-        return { position, velocity: { x: 0, y: 5, z: -2 }, spin: still, pouch: still };
+        const jumping = { x: 0, y: 5, z: -2 };
+        return { position, velocity: jumping, spin: still, seen: jumping };
       };
       const f = { ...receiver, vz };
       const weather = { wind: [wind, 0], celsius: 22 } as const;

@@ -81,9 +81,10 @@ const liner = (spot: "P" | "SS"): LivePlay => ({
 
 type Answer = ReturnType<NonNullable<BatPhysics["flyInto"]>>;
 const still = { x: 0, y: 0, z: 0 };
-const IN: Answer = { position: still, velocity: still, spin: still, pouch: still };
+const IN: Answer = { position: still, velocity: still, spin: still, seen: still };
 /** Up and out of the glove, back toward the plate. */
-const OUT: Answer = { ...IN, position: { ...still, z: -0.2 }, velocity: { x: 0, y: 4, z: -3 } };
+const AWAY = { x: 0, y: 4, z: -3 };
+const OUT: Answer = { ...IN, position: { ...still, z: -0.2 }, velocity: AWAY, seen: AWAY };
 
 const tick = (play: LivePlay, answer: () => Answer, ticks = 1, more: Partial<Hands> = {}) => {
   const facts: PlayFact[] = [];
