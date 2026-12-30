@@ -2316,7 +2316,7 @@ development_status:
 
   27-32-a-coach-pours-the-balls-into-the-basket:
     status: done
-    description: "Story 27.32: Merged with PR 844 on 2026-12-30, for 3.14.0"
+    description: "Story 27.32: Merged with PR 844 on 2026-12-30, live with 3.14.0"
 
   epic-27-retrospective:
     status: optional
