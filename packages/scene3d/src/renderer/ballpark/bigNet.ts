@@ -1,4 +1,4 @@
-import type { GroundPoint, Vec3 } from "../../field/geometry";
+import { BALL_RADIUS, type GroundPoint, type Vec3 } from "../../field/geometry";
 import { DUGOUT, dugoutCentre, LOW_WALL_HEIGHT, NET, offsetPoint, stops } from "./layout"; // prettier-ignore
 
 export const NET_HEIGHT = 9;
@@ -95,6 +95,21 @@ const EDGE = 1.3;
 /** Share of a push that is left at a height, since its foot and its rope hold it. */
 export const netFree = (y: number, foot: number): number =>
   Math.min(1, Math.max(0, Math.min(NET_HEIGHT - y, y - foot) / EDGE));
+
+/**
+ * Friction of cord on leather, an estimate, and how much a push on its skin turns a ball: it is as
+ * hard to turn as a solid one.
+ */
+export const GRIP = 0.3;
+const TURNS = GRIP / (0.4 * BALL_RADIUS);
+
+/**
+ * Share of its spin, radians a second, that a ball has left when the net has taken so many metres a
+ * second off its speed. A hard foul stops spinning in a small part of the time that it takes to stop
+ * it, and no friction ever turns it the other way.
+ */
+export const spinLeft = (spin: number, stopped: number): number =>
+  spin > 0 ? Math.max(0, 1 - (TURNS * Math.max(0, stopped)) / spin) : 0;
 
 /** Seconds until it hangs still again. */
 export const NET_STILL = 2;

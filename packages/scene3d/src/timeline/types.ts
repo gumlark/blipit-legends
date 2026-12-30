@@ -190,6 +190,18 @@ export interface BigNetTouch {
   way: Vec3;
   /** Metres a second, straight into it. */
   speed: number;
+  /** How it came, for a ball that nobody touches any more. The net then decides how it falls. */
+  velocity?: Vec3;
+  /** When a player is handed the next ball, and this one is left where it lies. */
+  until?: number;
+  /** Radians a second about each axis that it came with. */
+  spin?: Vec3;
+  /** Where the ball is, seconds after the touch, as soon as whoever draws the net worked it out. */
+  falls?: ((since: number) => Vec3) | undefined;
+  /** Seconds after the touch up to which that is worked out so far. Without end once all of it is. */
+  known?: (() => number) | undefined;
+  /** How it has turned since then, and radians a second about each axis. */
+  turns?: ((since: number) => { turn: Quat; spin: Vec3 }) | undefined;
 }
 
 export type SoundId =

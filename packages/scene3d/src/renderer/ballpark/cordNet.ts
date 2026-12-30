@@ -9,6 +9,9 @@ import {
   RepeatWrapping,
 } from "three";
 
+import { BALL_RADIUS, type Vec3 } from "../../field/geometry";
+import { between, NET_WIDE, NetSwing } from "../../physics/netSwing";
+import type { Rapier } from "../../physics/rapier";
 import type { BigNetTouch } from "../../timeline/types";
 import {
   NET_HEIGHT,
@@ -19,6 +22,7 @@ import {
   netPlaceOf,
   netPushed,
 } from "./bigNet";
+import { CORD_THICK, cordMaterial, cordMesh } from "./cords";
 import { offsetPoint, stops } from "./layout";
 import { sheer } from "./sheer";
 
@@ -98,10 +102,28 @@ const sheets = (all: readonly { us: readonly number[]; ys: readonly number[] }[]
 };
 
 /** Metres to each side of the ball that are drawn finely enough for folds, and the size of a piece. */
-const PATCH = 3.2;
+const PATCH = NET_WIDE;
 const FINE = 0.1;
+/** Half as wide as the round end of the pocket that the ball makes. */
+const ROUND = 0.04;
+/** The corners along one side of the fine piece. One is right at the ball, or the net would stop short of it. */
+const fineLines = (from: number, ball: number, to: number): number[] => [
+  ...stops(from, ball - ROUND, FINE),
+  ball,
+  ...stops(ball + ROUND, to, FINE),
+];
 /** Metres in which the fine piece takes over from the rest of the net. */
 const BLEND = 0.8;
+
+/** Metres to each side of the ball where every cord is a thread of its own, and in which they start. */
+const THREADS = 1.4;
+const STARTS = 0.4;
+/** Closer to the ball than this a cord bends between two knots as well, into so many pieces. */
+const BENDS = 0.13;
+const PIECES = 8;
+/** 1 where only the threads are drawn, 0 where only the picture of the net is. */
+const threadsAt = (along: number, up: number): number =>
+  near((THREADS - Math.max(Math.abs(along), Math.abs(up))) / STARTS);
 
 /** How far the ball draws the net out with it. */
 const TENT = 0.95;
@@ -126,6 +148,20 @@ interface Corner {
   shown: number;
 }
 
+/** Something drawn whose corners go with the net. */
+interface Drawn {
+  corners: Corner[];
+  places: Float32Array;
+  colors: Float32Array;
+  moved(): void;
+}
+
+interface Fine {
+  sheet: Drawn;
+  threads: Drawn;
+  meshes: Mesh[];
+}
+
 const near = (value: number): number => {
   const k = Math.min(1, Math.max(0, value));
   return k * k * (3 - 2 * k);
@@ -133,12 +169,127 @@ const near = (value: number): number => {
 const shownAt = (along: number, up: number): number =>
   near((PATCH - Math.max(Math.abs(along), Math.abs(up))) / BLEND);
 
+/** Milliseconds of a picture that go into working out a swing. */
+const WORKS = 2.5;
+/** Seconds that a swing on screen is worked out ahead, however long that takes. */
+const SOON = 0.05;
+/** Seconds from the touch until all of the net that moves has lit up. */
+const LIGHTS = 0.03;
+
+/** Metres that the net has to move to be lit up in full. */
+const LIT = 0.25;
+
+const light = ({ colors }: Drawn, i: number, lit: number, seen: number): void => {
+  for (let n = 0; n < 4; n++)
+    colors[4 * i + n] = (STILL[n]! + (MOVING[n]! - STILL[n]!) * lit) * (n === 3 ? seen : 1);
+};
+
+/** Metres from the middle of the ball to the middle of a cord that lies on it. */
+const ON_BALL = BALL_RADIUS + CORD_THICK / 2;
+/** Metres around the ball in which the net comes off it in a curve. */
+const ROUNDS = 0.07;
+
+/** Metres that a ball which slides down the net pushes it out beyond its knots, at most. */
+const PUSHES = 0.45;
+
+/** Lays the cords around the back of a ball that they hold. */
+const wrap = ({ places }: Drawn, [bx, by, bz]: Vec3, way: Vec3): void => {
+  const close: { i: number; beside: number; out: number }[] = [];
+  let [middle, least] = [0, Infinity];
+  for (let i = 0; i < places.length / 3; i++) {
+    const [x, y, z] = [places[3 * i]! - bx, places[3 * i + 1]! - by, places[3 * i + 2]! - bz];
+    const out = x * way[0] + z * way[2];
+    const beside = Math.hypot(x * way[2] - z * way[0], y);
+    if (beside > 3 * (ROUNDS + PUSHES / 2) || Math.abs(out) > 2 * PUSHES) continue;
+    close.push({ i, beside, out });
+    if (beside < least) [middle, least] = [out, beside];
+  }
+  // The ball is right in the net while that holds it, and away from it once it has let go.
+  // A ball between the knots pushes the net out farther than they are.
+  const more = middle < -PUSHES ? 0 : Math.max(0, -middle);
+  const push = middle < -PUSHES ? 0 : ON_BALL * near(1 - Math.max(0, middle) / ON_BALL) + more;
+  const wide = ROUNDS + more / 2;
+  for (const { i, beside, out } of close) {
+    const curve = out + push * Math.exp(-((beside / wide) ** 2));
+    const back = beside < ON_BALL ? Math.sqrt(ON_BALL ** 2 - beside ** 2) : -Infinity;
+    const moves = Math.max(curve, push > 0 ? back : -Infinity) - out;
+    places[3 * i]! += way[0] * moves;
+    places[3 * i + 2]! += way[2] * moves;
+  }
+};
+
+/** Hangs what is drawn on the knots of a swing, with smooth curves between them. */
+const weave = (net: NetSwing, all: readonly Drawn[], { at, way }: BigNetTouch) => {
+  const { us, ys, falls } = net;
+  const hung = all.map((drawn) => {
+    const [knots, shares]: [number[], number[]] = [[], []];
+    for (const { along, up } of drawn.corners)
+      for (const [row, high] of between(ys, at[1] + up))
+        for (const [i, wide] of between(us, net.u + along)) {
+          knots.push(3 * (row * us.length + i));
+          shares.push(high * wide);
+        }
+    return { drawn, knots: Uint32Array.from(knots), shares: Float32Array.from(shares) };
+  });
+  const moved = new Float32Array(3 * us.length * ys.length);
+  /** Knots that each corner hangs on. */
+  const each = 16;
+  return {
+    seconds: net.seconds,
+    show: (since: number): void => {
+      net.knots(since, moved);
+      const ball = falls(since);
+      for (const { drawn, knots, shares } of hung) {
+        drawn.corners.forEach(({ still, shown }, i) => {
+          let [x, y, z] = [0, 0, 0];
+          for (let k = i * each; k < (i + 1) * each; k++) {
+            const [knot, share] = [knots[k]!, shares[k]!];
+            x += moved[knot]! * share;
+            y += moved[knot + 1]! * share;
+            z += moved[knot + 2]! * share;
+          }
+          drawn.places.set([still[0] + x, still[1] + y, still[2] + z], 3 * i);
+          light(drawn, i, near(Math.hypot(x, y, z) / LIT), shown);
+        });
+        wrap(drawn, ball, way);
+      }
+    },
+  };
+};
+
+/** The points of the cords around the ball, and the cords through them: every one that the net has there. */
+const threadsAround = (u: number, up: number, [foot, top]: readonly [number, number]) => {
+  // In the picture of the net a cord begins at every whole square.
+  const cordsIn = (from: number, to: number): number[] => {
+    const [first, last] = [Math.ceil(from / SQUARE), Math.floor(to / SQUARE)];
+    return Array.from({ length: last - first + 1 }, (_, i) => (first + i) * SQUARE);
+  };
+  const [us, ys] = [cordsIn(u - THREADS, u + THREADS), cordsIn(Math.max(foot, up - THREADS), Math.min(top, up + THREADS))]; // prettier-ignore
+  const points: [number, number][] = [];
+  const add = (one: number, y: number): number => points.push([one, y]) - 1;
+  const knots = ys.map((y) => us.map((one) => add(one, y)));
+  /** A cord through its knots, in smaller pieces close to the ball. */
+  const cordOf = (through: readonly number[], place: (k: number) => [number, number]): number[] =>
+    through.flatMap((knot, i) => {
+      if (i === through.length - 1) return [knot];
+      const pieces = Array.from({ length: PIECES - 1 }, (_, n) => place(i + (n + 1) / PIECES));
+      const isClose = pieces.some(([one, y]) => Math.hypot(one - u, y - up) < BENDS);
+      return [knot, ...(isClose ? pieces.map(([one, y]) => add(one, y)) : [])];
+    });
+  const rows = [
+    ...knots.map((row, n) => cordOf(row, (k) => [us[0]! + k * SQUARE, ys[n]!])),
+    ...us.map((one, n) => cordOf(knots.map((row) => row[n]!), (k) => [one, ys[0]! + k * SQUARE])), // prettier-ignore
+  ];
+  return { points, rows };
+};
+
 /** The big net, which gives way where a ball flies into it. */
 export const createCordNet = () => {
   const texture = cordTexture();
   const material = sheer(texture, "#ffffff", 1);
   material.vertexColors = true;
   material.roughness = 1;
+  const cord = cordMaterial();
   const whole = sheets(
     NET_STRETCHES.map(({ from, to, foot }) => ({
       us: stops(from, to, 0.6),
@@ -151,13 +302,21 @@ export const createCordNet = () => {
   group.add(rest);
   const places = whole.position.array;
 
-  let fine: { sheet: Sheet; mesh: Mesh; corners: Corner[] } | null = null;
+  let fine: Fine | null = null;
   let shown: BigNetTouch | null = null;
+
+  let rapier: Rapier | null = null;
+  /** The swing that Rapier works out for the play on screen. */
+  let swing: { net: NetSwing; of: BigNetTouch } | null = null;
+  /** The same on the net that is drawn. Null if it came too late, and the formula draws it. */
+  let woven: ReturnType<typeof weave> | null = null;
 
   const hangStill = (): void => {
     if (!fine) return;
-    fine.mesh.removeFromParent();
-    fine.sheet.geometry.dispose();
+    for (const mesh of fine.meshes) {
+      mesh.removeFromParent();
+      mesh.geometry.dispose();
+    }
     fine = null;
     for (let i = 0; i < whole.color.count; i++) whole.color.setW(i, STILL[3]);
     whole.color.needsUpdate = true;
@@ -165,50 +324,101 @@ export const createCordNet = () => {
 
   const start = ({ at }: BigNetTouch): void => {
     const { u, foot } = netPlaceOf(at);
-    const us = stops(u - PATCH, u + PATCH, FINE);
-    const ys = stops(Math.max(foot, at[1] - PATCH), Math.min(NET_HEIGHT, at[1] + PATCH), FINE);
-    const sheet = sheets([{ us, ys }]);
-    const corners = ys.flatMap((y) =>
-      us.map((one, i): Corner => {
-        const n = (ys.indexOf(y) * us.length + i) * 3;
-        const [along, up] = [one - u, y - at[1]];
-        const away = Math.hypot(along, up);
-        // Round where the ball is, and straight from there on, like a sheet pulled at one point.
-        const tent = Math.exp(-(Math.hypot(away, 0.12) - 0.12) / TENT);
-        const around = Math.atan2(up, along);
-        return {
-          along,
-          up,
-          away,
-          tent,
-          held: netFree(y, foot),
-          still: [0, 1, 2].map((k) => sheet.position.array[n + k]!) as [number, number, number],
-          fold: Math.sin(around * FOLDS + Math.sin(around * 2) * 1.5) * near(away / 0.5),
-          shown: shownAt(along, up),
-        };
-      }),
-    );
-    // The foot and the rope are ends of the net: the fine piece reaches them.
+    const us = fineLines(u - PATCH, u, u + PATCH);
+    const ys = fineLines(Math.max(foot, at[1] - PATCH), at[1], Math.min(NET_HEIGHT, at[1] + PATCH));
     const [low, high] = [ys[0]!, ys[ys.length - 1]!];
-    for (const corner of corners)
-      corner.shown = shownAt(corner.along, low === foot && corner.up < 0 ? 0 : high === NET_HEIGHT && corner.up > 0 ? 0 : corner.up); // prettier-ignore
-    const mesh = new Mesh(sheet.geometry, material);
-    mesh.renderOrder = 5;
-    // It moves out of the box that was worked out for it hanging still.
-    mesh.frustumCulled = false;
-    group.add(mesh);
-    fine = { sheet, mesh, corners };
+    // The foot and the rope are ends of the net: the fine piece and the threads reach them.
+    const toEnd = (up: number): number =>
+      (low === foot && up < 0) || (high === NET_HEIGHT && up > 0) ? 0 : up;
+    const cornerAt = (one: number, y: number, shown: (along: number, up: number) => number) => {
+      const [along, up] = [one - u, y - at[1]];
+      const away = Math.hypot(along, up);
+      const [x, z] = offsetPoint(one, NET_OUT + looseAt(one, y));
+      const around = Math.atan2(up, along);
+      return {
+        along,
+        up,
+        away,
+        // Round where the ball is, and straight from there on, like a sheet pulled at one point.
+        tent: Math.exp(-(Math.hypot(away, 0.12) - 0.12) / TENT),
+        held: netFree(y, foot),
+        still: [x, y, z],
+        fold: Math.sin(around * FOLDS + Math.sin(around * 2) * 1.5) * near(away / 0.5),
+        shown: shown(along, toEnd(up)),
+      } satisfies Corner;
+    };
+
+    const sheet = sheets([{ us, ys }]);
+    const picture = new Mesh(sheet.geometry, material);
+    const threads = threadsAround(u, at[1], [low, high]);
+    const woven = cordMesh(threads.points.length, threads.rows, cord);
+    const meshes = [picture, woven.mesh];
+    for (const mesh of meshes) {
+      mesh.renderOrder = 5;
+      // It moves out of the box that was worked out for it hanging still.
+      mesh.frustumCulled = false;
+      group.add(mesh);
+    }
+    fine = {
+      sheet: {
+        corners: ys.flatMap(
+          (y) =>
+          us.map((one) => cornerAt(one, y, (along, up) => shownAt(along, up) * (1 - threadsAt(along, up)))), // prettier-ignore
+        ),
+        places: sheet.position.array as Float32Array,
+        colors: sheet.color.array as Float32Array,
+        moved: () => {
+          sheet.position.needsUpdate = sheet.color.needsUpdate = true;
+          sheet.geometry.computeVertexNormals();
+        },
+      },
+      threads: { ...woven, corners: threads.points.map(([one, y]) => cornerAt(one, y, threadsAt)) },
+      meshes,
+    };
     for (let i = 0; i < whole.color.count; i++) {
       const flat = Math.hypot(places[3 * i]! - at[0], places[3 * i + 2]! - at[2]);
       const y = places[3 * i + 1]!;
-      const up = low === foot && y < at[1] ? 0 : high === NET_HEIGHT && y > at[1] ? 0 : y - at[1];
-      whole.color.setW(i, STILL[3] * (1 - shownAt(flat, up)));
+      whole.color.setW(i, STILL[3] * (1 - shownAt(flat, toEnd(y - at[1]))));
     }
     whole.color.needsUpdate = true;
   };
 
+  /** Works on the swing, from the moment that the play is known until it is done. */
+  const prepare = (touch: BigNetTouch, since: number): void => {
+    const { velocity } = touch;
+    if (!rapier || !velocity) return;
+    try {
+      if (swing?.of !== touch) {
+        swing?.net.dispose();
+        swing = { net: new NetSwing(rapier, { ...touch, velocity }), of: touch };
+      }
+      swing.net.work(WORKS, shown === touch ? since + SOON : 0);
+    } catch (error) {
+      console.warn("[broadcast] The net does without physics:", error);
+      rapier = swing = null;
+    }
+  };
+
+  /** Where everything is by the formula. */
+  const pushByFormula = ({ way, speed }: BigNetTouch, since: number, drawn: Drawn) => {
+    const calms = 1 - since / NET_STILL;
+    drawn.corners.forEach(({ along, up, away, tent, held, still, fold, shown: seen }, i) => {
+      const pushed = netPushed(speed, since - away / RUNS) * tent * held;
+      const size = Math.abs(pushed);
+      const out = pushed + fold * size * 0.13;
+      const gathered = away > 1e-6 ? (-GATHERS * size * near(away / 0.4)) / away : 0;
+      // Along the net is a quarter turn from the way out of it.
+      const across = along * gathered;
+      drawn.places.set([still[0] + way[0] * out - way[2] * across, still[1] + up * gathered, still[2] + way[2] * out + way[0] * across], 3 * i); // prettier-ignore
+      light(drawn, i, near(since / LIGHTS) * calms * Math.exp(-((away / 2) ** 2)), seen);
+    });
+  };
+
   const push = (touch: BigNetTouch | null, since: number): void => {
-    if (!touch || since <= 0 || since >= NET_STILL) {
+    // Once the formula draws a play, the swing would come too late.
+    if (touch && (shown !== touch || woven)) prepare(touch, since);
+    const lasts = shown === touch && woven ? woven.seconds : NET_STILL;
+    if (!touch || since <= 0 || since >= lasts) {
       if (shown) hangStill();
       shown = null;
       return;
@@ -217,33 +427,30 @@ export const createCordNet = () => {
       hangStill();
       start(touch);
       shown = touch;
+      const ready = swing?.of === touch && swing.net.ready ? swing.net : null;
+      woven = ready && weave(ready, [fine!.sheet, fine!.threads], touch);
+      touch.falls = ready?.falls;
+      touch.known = ready?.known;
+      touch.turns = ready?.turns;
     }
-    const { sheet, corners } = fine!;
-    const { way, speed } = touch;
-    const calms = 1 - since / NET_STILL;
-    corners.forEach(({ along, up, away, tent, held, still, fold, shown: seen }, i) => {
-      const pushed = netPushed(speed, since - away / RUNS) * tent * held;
-      const size = Math.abs(pushed);
-      const out = pushed + fold * size * 0.13;
-      const gathered = away > 1e-6 ? (-GATHERS * size * near(away / 0.4)) / away : 0;
-      // Along the net is a quarter turn from the way out of it.
-      const across = along * gathered;
-      sheet.position.setXYZ(i, still[0] + way[0] * out - way[2] * across, still[1] + up * gathered, still[2] + way[2] * out + way[0] * across); // prettier-ignore
-      const lit = near(Math.min(1, since / 0.03)) * calms * Math.exp(-((away / 2) ** 2));
-      const [r, g, b, covers] = STILL.map((v, n) => v + (MOVING[n]! - v) * lit) as [number, number, number, number]; // prettier-ignore
-      sheet.color.setXYZW(i, r, g, b, covers * seen);
-    });
-    sheet.position.needsUpdate = sheet.color.needsUpdate = true;
-    sheet.geometry.computeVertexNormals();
+    const all = [fine!.sheet, fine!.threads];
+    if (woven) woven.show(since);
+    else for (const drawn of all) pushByFormula(touch, since, drawn);
+    for (const drawn of all) drawn.moved();
   };
 
   return {
     group,
     push,
+    usePhysics: (started: Rapier) => {
+      rapier = started;
+    },
     dispose: () => {
+      swing?.net.dispose();
       hangStill();
       whole.geometry.dispose();
       material.dispose();
+      cord.material.dispose();
       texture.dispose();
     },
   };

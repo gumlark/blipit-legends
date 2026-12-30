@@ -331,6 +331,8 @@ export interface Ballpark {
   openGate(team: 0 | 1, share: number): void;
   /** Pushes the net behind the plate out where a ball flew into it, `since` seconds ago. */
   pushNet(touch: BigNetTouch | null, since: number): void;
+  /** Lets that net swing by Rapier, which has to be started. Until then a formula moves it. */
+  usePhysics?(rapier: Rapier): void;
   /**
    * Turns the board behind the plate to its sign for a half inning, counted from 0. Give it the
    * half of the play on screen, so that a replay has the sign the play had.

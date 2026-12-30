@@ -9,6 +9,7 @@ import {
   type Told,
 } from "@blipit/broadcast/booth/practice";
 import { effectiveVolume, useBroadcastSettings } from "@blipit/broadcast/components/settings";
+import { isOnTime, thudFromNet } from "@blipit/broadcast/timeline/intoBigNet";
 import type { PlayScript } from "@blipit/broadcast/timeline/playScript";
 
 /** Seconds by which the hiss may miss the ball before anybody would notice. */
@@ -113,7 +114,7 @@ export const usePracticeSound = (
     if (heard.current !== script) audio.current?.prepareSounds(script.cues, Math.min(from, to));
     heard.current = script;
     for (const cue of script.cues) {
-      if (cue.kind !== "sound" || cue.t > to) continue;
+      if (cue.kind !== "sound" || cue.t > to || !isOnTime(cue, script)) continue;
       const left = cue.seconds && Math.max(0, cue.t + cue.seconds - to) / rate;
       if (cue.t > from) {
         // The ball stops the bat's rush of air. Over the crack, it made the bat sound hollow.
@@ -130,6 +131,10 @@ export const usePracticeSound = (
         if (left === 0) coming.current = null;
       }
     }
+    // The net itself says when a ball that it let fall comes down.
+    const thud = thudFromNet(script, to);
+    if (thud?.kind === "sound" && !thudFromNet(script, from))
+      audio.current?.playSound(thud.sound, thud.at, thud.gain, undefined, thud.touch);
   }, []);
 
   /** What the people make of a hit, once they have seen what came of it. */

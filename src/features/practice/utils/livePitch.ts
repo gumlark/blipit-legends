@@ -15,6 +15,7 @@ import { bouncesOn } from "./bouncesOn";
 import { besideCage } from "./catcherThrows";
 import { CRAWLS, type Downswing, goesOn, goesThrough, staysReady } from "./downswing";
 import { intoTheNet, type Stop } from "./intoTheNet";
+import { netBehind } from "./outOfBigNet";
 import { touchedIt } from "./words";
 
 /** The picture of a pitch, with the moments in it that a batter goes by, in seconds. */
@@ -293,6 +294,7 @@ export const showSwing = (
     script: {
       ...script,
       ball,
+      inNet: netBehind(script, stop !== null),
       spareBalls: pitch.script.spareBalls,
       cues:
         isHit && stop

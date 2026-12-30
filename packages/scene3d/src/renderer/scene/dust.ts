@@ -4,7 +4,7 @@ import { groundHeight } from "../../field/ground";
 import { ANKLE_HEIGHT } from "../../motion/skeleton";
 import type { MotionName } from "../../motion/types";
 import { sampleActor, sampleRoot, toWorld } from "../../timeline/sampling";
-import type { ActorTrack, BallSegment, PlayScript } from "../../timeline/types";
+import type { ActorTrack, BallSegment, BigNetTouch, PlayScript } from "../../timeline/types";
 import { chalkAway, surfaceAt } from "../ballpark/surface";
 
 /** Dust or chalk that something knocks loose. The same play always raises the same ones. */
@@ -18,7 +18,7 @@ export interface Puff {
   chalk: boolean;
 }
 
-type Played = Pick<PlayScript, "actors" | "ball">;
+type Played = Pick<PlayScript, "actors" | "ball"> & Partial<Pick<PlayScript, "inNet">>;
 
 /** Movements that take somebody down to the ground at speed. */
 const FALLS: ReadonlySet<MotionName> = new Set<MotionName>([
@@ -59,6 +59,38 @@ interface Span {
   until: number;
 }
 
+/** What a ball raises that comes down there at that speed, if anything. */
+const landing = (t: number, [x, , z]: Vec3, [vx, vy, vz]: Vec3): Puff[] => {
+  const surface = surfaceAt([x, z]);
+  if (surface === "grass" || -vy < HOP.least) return [];
+  return [
+    {
+      t,
+      at: [x, groundHeight(x, z), z],
+      along: [vx * 0.06, vz * 0.06],
+      force: 0.25 + 0.5 * clamp01((-vy - HOP.least) / (HOP.hard - HOP.least)),
+      chalk: surface === "chalk",
+    },
+  ];
+};
+
+/** Seconds between two looks at a ball that the net itself lets fall. */
+const LOOK = 1 / 120;
+
+const drops = ({ t: t0, falls }: BigNetTouch, { from, until }: Span): Puff[] => {
+  const puffs: Puff[] = [];
+  const isDown = ([x, y, z]: Vec3) => y - BALL_RADIUS - groundHeight(x, z) < 0.03;
+  for (let n = Math.max(1, Math.floor((from - t0) / LOOK)); t0 + n * LOOK < until; n++) {
+    if (t0 + n * LOOK < from) continue;
+    const [was, is] = [falls!((n - 1) * LOOK), falls!(n * LOOK)];
+    if (!isDown(is) || isDown(was)) continue;
+    const before = falls!(Math.max(0, (n - 2) * LOOK));
+    const speed = was.map((v, i) => (v - before[i]!) / LOOK) as unknown as Vec3;
+    puffs.push(...landing(t0 + n * LOOK, is, speed));
+  }
+  return puffs;
+};
+
 const hops = (ball: readonly BallSegment[], { from, until }: Span): Puff[] =>
   ball.flatMap((segment, i): Puff[] => {
     const next = ball[i + 1];
@@ -68,18 +100,7 @@ const hops = (ball: readonly BallSegment[], { from, until }: Span): Puff[] =>
     if (next.kind === "flight" && speedOf(next, "start")[1] <= 0) return [];
     const [x, y, z] = segment.to;
     if (y - BALL_RADIUS - groundHeight(x, z) > JOINED) return [];
-    const [vx, vy, vz] = speedOf(segment, "end");
-    const surface = surfaceAt([x, z]);
-    if (surface === "grass" || -vy < HOP.least) return [];
-    return [
-      {
-        t: segment.t1,
-        at: [x, groundHeight(x, z), z],
-        along: [vx * 0.06, vz * 0.06],
-        force: 0.25 + 0.5 * clamp01((-vy - HOP.least) / (HOP.hard - HOP.least)),
-        chalk: surface === "chalk",
-      },
-    ];
+    return landing(segment.t1, segment.to, speedOf(segment, "end"));
   });
 
 /** Where the hips are over the ground. During a slide they travel while the root waits. */
@@ -163,8 +184,11 @@ const pieceOf = (script: Played, n: number): readonly Puff[] => {
   let puffs = pieces.get(n);
   if (!puffs) {
     const span = { from: n * PIECE, until: (n + 1) * PIECE };
+    // Once the net itself lets the ball fall, that lands elsewhere than the game wrote down.
+    const net = script.inNet?.falls ? script.inNet : null;
     puffs = [
-      ...hops(script.ball, span),
+      ...hops(script.ball, span).filter(({ t }) => !net || t <= net.t),
+      ...(net ? drops(net, span) : []),
       ...script.actors.flatMap((track) => [...falls(track, span), ...steps(track, n)]),
     ];
     pieces.set(n, puffs);

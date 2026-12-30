@@ -343,7 +343,7 @@ export class ScriptDraft {
       spareBalls: this.spares.map(({ segments }) => segments),
     });
     const flown = overHeads(ball, actors, this.throws);
-    const inNet = stoppedByNet(flown);
+    const inNet = stoppedByNet(flown, event.kind === "pitch" && event.outcome === "foul");
     const onPole = onFoulPole(flown);
     if (onPole) this.cues.push(...ballHitsPole(onPole));
     return {
