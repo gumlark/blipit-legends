@@ -1,4 +1,4 @@
-import { startVisits } from "@blipit/analytics";
+import { shareChoice, startVisits } from "@blipit/analytics";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
@@ -19,6 +19,22 @@ const STAMP = { version: "1.2.0", sha: "abc1234" };
 const jar = new Map<string, { value: string; until: number }>();
 const keptCookies = () => [...jar].filter(([, cookie]) => cookie.until > Date.now());
 
+const fakeDocument = (cookies: string[] = []) => ({
+  get cookie() {
+    return keptCookies()
+      .map(([name, { value }]) => `${name}=${value}`)
+      .join("; ");
+  },
+  set cookie(cookie: string) {
+    cookies.push(cookie);
+    const [pair, ...rest] = cookie.split("; ");
+    const [name, value] = pair.split("=");
+    const seconds = Number(rest.find((part) => part.startsWith("Max-Age="))!.slice(8));
+    if (seconds > 0) jar.set(name, { value, until: Date.now() + seconds * 1000 });
+    else jar.delete(name);
+  },
+});
+
 /** Runs the file as a page of `url` would. */
 const visit = (
   url: string,
@@ -38,23 +54,13 @@ const visit = (
     matchMedia: () => ({ matches: standalone }),
   };
   const cookies: string[] = [];
-  const document = {
-    referrer,
-    currentScript: { dataset: { ...STAMP, ...(isHelp && { page: "help", route: helpRoute }) } },
-    get cookie() {
-      return keptCookies()
-        .map(([name, { value }]) => `${name}=${value}`)
-        .join("; ");
+  const document = Object.defineProperties(
+    {
+      referrer,
+      currentScript: { dataset: { ...STAMP, ...(isHelp && { page: "help", route: helpRoute }) } },
     },
-    set cookie(cookie: string) {
-      cookies.push(cookie);
-      const [pair, ...rest] = cookie.split("; ");
-      const [name, value] = pair.split("=");
-      const seconds = Number(rest.find((part) => part.startsWith("Max-Age="))!.slice(8));
-      if (seconds > 0) jar.set(name, { value, until: Date.now() + seconds * 1000 });
-      else jar.delete(name);
-    },
-  };
+    Object.getOwnPropertyDescriptors(fakeDocument(cookies)),
+  );
   const browser = {
     userAgent: IPHONE,
     onLine: true,
@@ -768,4 +774,19 @@ it("keeps the player's ID when a day-old tab starts its next visit", () => {
   expect(sent()[0].distinct_id).toBe(player);
   expect(sent()[0].properties.$session_id).not.toBe(before);
   expect(rollover).not.toHaveBeenCalled();
+});
+
+it('keeps "Don\'t count me" here too, in case the browser drops the cookie', () => {
+  visit(HOME).page.blipitReport!.setAnswer("off");
+  localStorage.clear();
+  expect(visit(HOME).page.blipitReport!.answer).toBe("off");
+  jar.clear();
+  expect(visit(HOME).page.blipitReport!.answer).toBe("off");
+});
+
+it("shares an older opt-out without counting anything", () => {
+  localStorage.setItem("blipit:countingOff", "1");
+  shareChoice({ location: new URL(HOME), localStorage, document: fakeDocument() } as never);
+  localStorage.clear();
+  expect(visit("https://legends.blipit.net/").page.blipitReport!.answer).toBe("off");
 });

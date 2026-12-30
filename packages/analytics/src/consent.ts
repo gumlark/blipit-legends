@@ -59,7 +59,12 @@ export function consent(win: Window, environment: Reporter["environment"], mayRe
         ? own
         : shared;
     if (keep && (keep !== shared || keep.answer === "off")) writeChoice(win, keep);
-    if (keep) put(SHARED, "1");
+    if (keep) {
+      put(SHARED, "1");
+      // A browser may drop the cookie early, so "Don't count me" is kept on this site as well.
+      if (keep.answer === "off") put(OPT_OUT, "1");
+      else drop(OPT_OUT);
+    }
     if (keep?.answer === "yes") renewId(win, keep.at);
     return keep;
   };
@@ -107,5 +112,5 @@ export function consent(win: Window, environment: Reporter["environment"], mayRe
     };
     report.readAnswer();
   };
-  return { attach, optedOut, playerId };
+  return { attach, optedOut, playerId, share: keptAnswer };
 }

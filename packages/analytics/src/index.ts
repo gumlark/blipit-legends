@@ -9,6 +9,14 @@ export type { Reporter, VisitConfig, VisitEvent } from "./types";
 
 const blocked: PageFilter = () => null;
 
+/**
+ * Puts this site's older answer into the shared cookie without counting anything, for a page that
+ * only hands a player on to another address. Call it on blipit.net itself, nowhere else.
+ */
+export const shareChoice = (win: Window): void => {
+  consent(win, "production", true).share();
+};
+
 export function startVisits(win: Window, config: VisitConfig): PageFilter {
   const policy = eligibility(win, config.host);
   if (!policy) return blocked;
