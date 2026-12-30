@@ -66,7 +66,7 @@ console.log(running.book.teams[0].runs, running.book.teams[1].runs);
 
 ### Rapier in the game
 
-The app loads the shared Rapier solver and passes its synchronous `sweepSphereCapsule` method, `flyBall`, which [moves a batted ball](../physics/README.md), `strike`, the blow of bat on ball, `flyInto`, the ball in a glove, two sampled `tagArm` motion curves and a [movement profile](../../docs/realism-body-rig.md) with a `bodyFor` lookup for measured players through `advance(game, { until, physics })`. Supply that port on every call, including watched games, skipped games and after reopening. The engine stores only baseball data. Only comparisons and unit fixtures may omit `physics`. A production startup failure leaves the game available for retry. See [pitch and bat](docs/pitch.md#moving-bat) and [flight after contact](docs/play.md#when-the-launch-has-spin).
+The app loads the shared Rapier solver and passes its synchronous `sweepSphereCapsule` method, `flyBall`, which [moves a batted ball](../physics/README.md), `strike`, the blow of bat on ball, `flyInto`, the ball in a glove, `meet`, whether a glove touches a runner, two sampled `tagArm` motion curves and a [movement profile](../../docs/realism-body-rig.md) with a `bodyFor` lookup for measured players through `advance(game, { until, physics })`. Supply that port on every call, including watched games, skipped games and after reopening. The engine stores only baseball data. Only comparisons and unit fixtures may omit `physics`. A production startup failure leaves the game available for retry. See [pitch and bat](docs/pitch.md#moving-bat) and [flight after contact](docs/play.md#when-the-launch-has-spin).
 
 Use `loadGamePhysics()` from the app adapter for the same joint motion as live games. The testing helpers accept this option too. Use `playGame(setup, { physics })` for a whole game or `tally.play(setup, physics)` for each seed in a `SeasonTally`.
 
@@ -89,6 +89,8 @@ Revision 18 lets Rapier move throws and dived-for balls into [the glove](docs/pl
 Revision 19 lets flies and line drives land in the same glove. A ball that jumps out stays in the air, so a teammate can still catch it.
 
 Revision 20 puts the pitcher in the way of [a ball hit back at him](docs/play.md). Before, it went through him.
+
+Revision 21 tags a runner with the glove itself, shut around the ball, instead of a ball of its size. About 3 tags in 100 come out differently.
 
 ### Saving
 
