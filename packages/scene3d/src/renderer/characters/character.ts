@@ -39,6 +39,7 @@ import { HairSwing } from "./features/hairSwing";
 import type { PaintedFaces } from "./features/paintedFaces";
 import { fullnessOf, reshapeHead } from "./features/reshape";
 import { Shirt } from "./features/shirt";
+import { lightOf } from "./features/sideburn";
 import { withCleanNape, withoutHair } from "./features/skull";
 import { lipsOf } from "./habits/lips";
 import { MouthProps } from "./habits/MouthProps";
@@ -138,6 +139,10 @@ export const createCharacter = (
   const marks = fitMarks(assets.levels.get("mid")?.get("jersey"), identity.shapes, identity.scale);
   const kit = createKitMaterial(assets.textures, lettering, outfit.trimming, soiled, marks, team);
   const maps = painted.wear(face, identity);
+  const sideburn = maps.sideburn && {
+    color: lightOf(maps.sideburn, identity.tint),
+    bare: maps.sideburn.bare,
+  };
   // A chosen beard is on the painted face already.
   const beard = identity.features?.beard ? CLEAN : identity.beard;
   const skin = createSkinMaterial({
@@ -224,6 +229,7 @@ export const createCharacter = (
         skin: meshes[1].geometry,
         features,
         hairColor: identity.hair,
+        sideburn,
         level,
         quality,
         hat: hat && { ...hat, lining: remembered(hat.lining), open: spec.head === "cap" },

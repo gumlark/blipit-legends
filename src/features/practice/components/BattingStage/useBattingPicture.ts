@@ -33,6 +33,8 @@ interface Options {
   /** Time to stop telling what came of the last pitch. */
   onRead: () => void;
   onSeen: (seconds: number) => void;
+  /** Seconds that the first pitch waits for Walt. */
+  welcomesFor: () => number;
   onHeard: (script: PlayScript, heard: { from: number; to: number; rate: number }) => void;
 }
 
@@ -50,6 +52,7 @@ export const useBattingPicture = (options: Options) => {
     if (status.phase !== "ready") return;
     const { scene, canvas } = status;
     if (import.meta.env.DEV) Object.assign(window, { practiceDebug: round });
+    round.waitFor(latest.current.welcomesFor());
     let frame = 0;
     let last = performance.now();
     let rest = 0;
