@@ -1437,6 +1437,7 @@ export const sampleActor = (track: ActorTrack, t: number): ActorFrame => {
     const target = toLocal(root, scale, reach.target);
     pose = reachWithArm(pose, reach.hand, target, { side, weight: aim, throws });
   }
+  pose = wipesBrow(track, pose, t);
   if (track.standingPlant !== undefined) pose = stepOntoBag(track, root, pose, t);
   pose = onTopOfBags(track, root, pose, t);
   if (track.spills) pose = followSpill(track, root, scale, pose, t);
@@ -1444,6 +1445,18 @@ export const sampleActor = (track: ActorTrack, t: number): ActorFrame => {
   const holding = { hasBat: holdsBat(track, t), onBall, grip: gripAt(track, t) };
   return { root, scale, pose: graspBall(pose, track, onBall), ...holding };
 };
+
+/** The hand stays at the bill of a cap as it takes it off to wipe the forehead, and puts it on. */
+function wipesBrow({ headgear, equipment, throws }: ActorTrack, pose: BodyPose, t: number) {
+  const { taken, on, lies, thrown } = headgear ?? {};
+  if (taken === undefined || on === undefined || lies || thrown) return pose;
+  const before = Math.min(t - taken, on - t);
+  const aim = smooth(clamp01(before > 0 ? (SETTLES + AIMED - before) / AIMED : 1 + before / PULLS));
+  if (aim <= 0) return pose;
+  const grip = holdPoint(pose, { gear: equipment.head as Gear, throws, before });
+  const side = throws === "R" ? "r" : "l";
+  return reachWithArm(pose, "throwing", grip, { side, weight: aim, throws });
+}
 
 /** Follow the observed carom after a reaction delay, never the future pickup. */
 function followSpill(track: ActorTrack, root: Root, scale: number, pose: BodyPose, t: number) {

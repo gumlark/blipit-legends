@@ -24,7 +24,10 @@ import { type Stage, stageAfter } from "./stage";
 /** The fielder of this game loses his cap on the way to a single. */
 const SEED = 4;
 const loserIn = ({ actors }: PlayScript) =>
-  actors.find(({ headgear, equipment }) => headgear && equipment.head === "cap");
+  actors.find(
+    ({ headgear, equipment }) =>
+      equipment.head === "cap" && Boolean(headgear?.thrown ?? headgear?.lies),
+  );
 
 /** Where it comes to rest. */
 const rest = (track: ActorTrack) => fallenAt(track, Infinity);
