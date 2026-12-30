@@ -16,6 +16,7 @@ import {
   READY,
   stops,
 } from "./pocket";
+import { speedAt } from "./speedAt";
 
 /** An average fielder's chance to drop a ball on an ordinary play. */
 const USUAL = 0.0245;
@@ -84,6 +85,53 @@ export function gloveContact(
   return { kind: "deflected", exit } as const;
 }
 
+/** Where a ball is at `tick`, how fast it comes in, and how long it has been on its way. */
+const arriving = (path: BallPath, tick: number) => ({
+  at: ballAt(path, tick),
+  age: tick - path.startTick,
+  velocity: speedAt(path, tick),
+});
+
+/** How far the hand is from the line of a batted ball, in metres, on two chances in three. */
+const ASIDE = { routine: 0.032, running: 0.045 };
+/** Seconds from the bat to the glove that leave no time to get set. */
+const HURRIED = 0.7;
+
+/**
+ * An ordinary catch of a fly or a line drive, on the feet. `careless` is how likely this fielder is
+ * to miss a hard chance, against an average one. A ball that is there at once finds the hand
+ * farther from its line, and closing later.
+ */
+export function receiveFly(
+  physics: BatPhysics,
+  path: BallPath,
+  tick: number,
+  fielder: FielderNow,
+  { running, careless }: { running: boolean; careless: number },
+  dice: Dice,
+  weather?: Weather,
+) {
+  const { at, age, velocity } = arriving(path, tick);
+  const rushed = clamp(1 - age / TICKS / HURRIED, 0, 1);
+  const spread = (running ? ASIDE.running : ASIDE.routine) * careless * (1 + 0.5 * rushed);
+  const luck = (key: string) => dice.normal(key, fielder.spot, path.startTick);
+  const closing = closingOf(careless, luck("flyCloses"));
+  const contact = gloveContact(
+    physics,
+    velocity,
+    { x: fielder.vx, y: 0, z: fielder.vz },
+    spread * luck("flySide"),
+    spread * luck("flyHeight"),
+    {
+      glove: gloveAt(fielder.spot),
+      fingers: { ...closing, late: closing.late + 0.02 * rushed },
+    },
+  );
+  if (contact.kind !== "deflected") return contact;
+  const loose = freeFlight([at.x, at.z], at.height, contact.exit, tick, weather);
+  return { kind: "deflected", path: loose } as const;
+}
+
 export function receiveThrow(
   physics: BatPhysics,
   path: BallPath,
@@ -94,15 +142,7 @@ export function receiveThrow(
   dice: Dice,
   weather?: Weather,
 ) {
-  const at = ballAt(path, tick);
-  const age = tick - path.startTick;
-  // After a bounce, don't average across the reversal in vertical speed.
-  const dt = age > path.lands ? Math.min(1, age - path.lands) : 1;
-  const last = ballAt(path, tick - dt);
-  const velocity = scale(
-    { x: at.x - last.x, y: at.height - last.height, z: at.z - last.z },
-    TICKS / dt,
-  );
+  const { at, age, velocity } = arriving(path, tick);
   const hand = { x: receiver.vx, y: 0, z: receiver.vz };
   const reach = hypot(at.x - receiver.x, at.z - receiver.z);
   const low = clamp((0.65 - at.height) / 0.65, 0, 1);

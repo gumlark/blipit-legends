@@ -84,6 +84,8 @@ Revision 17 lets Rapier work out the blow of bat on ball. A struck bat now also 
 
 Revision 18 lets Rapier move throws and dived-for balls into [the glove](docs/play.md#the-glove). A weak or late hand lets a hard ball jump out. About 5 throws in 1,000 are dropped; before, hardly any were. Errors come to 0.50 a team and game, against 0.51 in the majors.
 
+Revision 19 lets flies and line drives land in the same glove. A ball that jumps out stays in the air, so a teammate can still catch it.
+
 ### Saving
 
 `saveGame(running)` gives plain data that can be written after every pitch, or in the middle of a play. The positions kept for the picture (`tracks`) are left out, because they are far bigger than the rest. Once the game is over, `snapshot` is `null` and the box score remains.
