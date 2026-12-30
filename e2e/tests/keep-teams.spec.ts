@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { createAutogenSeason } from "../utils/helpers";
+import { createAutogenSeason, goAhead } from "../utils/helpers";
 
 /** Teams are there when they should be, and stay when something still needs them. */
 test.describe("Keeping teams", () => {
@@ -37,6 +37,7 @@ test.describe("Keeping teams", () => {
       const name = (await hide.getAttribute("aria-label"))!.replace("Hide ", "");
       await expect(last.getByTestId("custom-team-delete-button")).toHaveCount(0);
       await hide.click();
+      await goAhead(page);
       await expect(teams).toHaveCount(7);
 
       await page.reload();
