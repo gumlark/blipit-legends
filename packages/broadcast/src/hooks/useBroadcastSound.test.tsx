@@ -122,6 +122,34 @@ it("lets the hiss of a pitch end when the ball gets there, at any speed and even
   }
 });
 
+it("keeps the crowd behind the menu, and nobody for any other pause", () => {
+  const create = stadium.createStadiumAudio;
+  const setPaused = vi.fn();
+  const spy = vi
+    .spyOn(stadium, "createStadiumAudio")
+    .mockImplementation((options) => ({ ...create(options), setPaused }));
+  const { rerender, unmount } = renderHook(
+    (pause: { paused: boolean; behindMenu?: boolean }) =>
+      useBroadcastSound({
+        identity: "Mesa Foxes",
+        game: "a at b",
+        settings: DEFAULT_BROADCAST_SETTINGS,
+        state: makeState,
+        onMusic: () => {},
+        ...pause,
+      }),
+    { initialProps: { paused: true, behindMenu: true } },
+  );
+  try {
+    expect(setPaused).toHaveBeenLastCalledWith(true, true);
+    rerender({ paused: true, behindMenu: false });
+    expect(setPaused).toHaveBeenLastCalledWith(true, false);
+  } finally {
+    unmount();
+    spy.mockRestore();
+  }
+});
+
 it("tells the stands when the song starts and when it is cut short", async () => {
   const [song, stop, ...rest] = await listen(DEFAULT_BROADCAST_SETTINGS);
   expect(song).toMatchObject({ sung: true });

@@ -90,6 +90,8 @@ export interface BroadcastStageProps {
   /** Scale the stadium music mix without overwriting its channel fader or mute. */
   musicMaster?: number;
   paused: boolean;
+  /** Paused only because the menu is open. */
+  behindMenu?: boolean;
   onPausedChange: (paused: boolean) => void;
   /** Whether the game should go on while its page is hidden, as radio does. */
   onPlaysUnseenChange: (playsUnseen: boolean) => void;
@@ -122,6 +124,7 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
   onToggleMusicMute,
   musicMaster = 1,
   paused,
+  behindMenu,
   onPausedChange,
   onPlaysUnseenChange,
   onNewGame,
@@ -166,6 +169,7 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
     settings: mix,
     musicMaster,
     paused,
+    behindMenu,
     reducedMotion,
     state: currentState,
     onMusic: (music) => sceneRef.current?.keepTime(music),
