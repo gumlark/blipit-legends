@@ -7,7 +7,7 @@ import type { Vector } from "./batPhysics";
  * from the middle of the rubber on the mound, for somebody 183 cm tall; metres and radians a second.
  */
 interface Leaves {
-  kind: "fastball";
+  kind: "fastball" | "curveball";
   at: Triple;
   velocity: Triple;
   spin: Triple;
@@ -17,9 +17,15 @@ interface Leaves {
 export const FORCED_THROWS: Record<ForcedThrowName, Leaves> = {
   "forces-fastball": {
     kind: "fastball",
-    at: [-0.6098, 1.5374, 1.8299],
-    velocity: [4.7795, -0.8742, 38.141],
-    spin: [-161.2256, -98.8932, 7.9956],
+    at: [-0.6499, 1.5071, 1.8141],
+    velocity: [6.4603, -1.0868, 40.6329],
+    spin: [-145.8619, -92.2713, 30.9672],
+  },
+  "forces-curveball": {
+    kind: "curveball",
+    at: [-0.5613, 1.5925, 1.7604],
+    velocity: [3.1933, -2.3916, 35.3683],
+    spin: [147.8425, 83.5829, 200.1726],
   },
 };
 
