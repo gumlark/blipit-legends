@@ -12,7 +12,7 @@
 #   Its own pull request may then show as closed, so check the files on master.
 # Draft or ready changes often; GitHub has the latest state of each pull request.
 generated: "2026-05-11T18:47:41.946Z"
-last_updated: "2026-12-30T05:32:00.000Z"
+last_updated: "2026-12-30T07:02:00.000Z"
 project: blipit-legends
 project_key: BL
 tracking_system: github
@@ -1088,9 +1088,9 @@ development_status:
     description: "Story 18.43: PR 756 for the next branch, reviewed. His head isn't in the way yet, and the picture still needs a look"
 
   18-44-a-throw-that-hits-a-runner:
-    status: backlog
+    status: in-progress
     priority: P2
-    description: "Story 18.44: Chosen by the owner on 2026-12-29. After 18.43"
+    description: "Story 18.44: Chosen by the owner on 2026-12-29. In draft PR 804, reviewed once: too frequent, fielders have to look for a clear lane first"
 
   18-45-walls-fences-and-the-net-in-the-shared-world:
     status: in-progress
@@ -1183,9 +1183,9 @@ development_status:
     description: "Story 18.62: The owner's wish of 2026-12-29. After the pitch in 18.57, with the same body, hand and release"
 
   18-63-caps-helmets-and-masks-that-come-off:
-    status: backlog
+    status: in-progress
     priority: P2
-    description: "Story 18.63: The owner's wish of 2026-12-29: caps, batting helmets and the catcher's mask, off and back on. Being planned"
+    description: "Story 18.63: The owner's wish of 2026-12-29. Whole heads without a hat are in PR 802, the catcher's mask on a pop fly in draft PR 805. The other steps follow"
 
   18-64-players-only-react-to-what-they-can-see:
     status: backlog
@@ -1205,7 +1205,7 @@ development_status:
   18-67-throws-pickoffs-and-dropped-balls-fly-in-rapier:
     status: in-progress
     priority: P2
-    description: "Story 18.67: Being built for the next branch. 200 games before and after agree within luck"
+    description: "Story 18.67: In draft PR 784 for the next branch. Waits until games score as many runs as in the majors"
 
   epic-18-retrospective:
     status: optional
