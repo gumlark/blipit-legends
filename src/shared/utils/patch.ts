@@ -92,7 +92,10 @@ export const patchReader = () => {
       const old = was as Record<string, unknown>;
       const { parts, keys = Object.keys(old) } = patch;
       now = Object.fromEntries(
-        keys.map((key) => [key, key in parts ? applied(old[key], parts[key]) : old[key]]),
+        keys.map((key) => [
+          key,
+          Object.hasOwn(parts, key) ? applied(old[key], parts[key]) : old[key],
+        ]),
       );
     }
     read.set(patch, now);
