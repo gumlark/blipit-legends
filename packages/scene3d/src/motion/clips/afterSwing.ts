@@ -69,8 +69,8 @@ export const recovery = (t0: number, finish = FINISH) => {
 };
 
 /** After a swing that put nothing in play: unwinds and lets the bat down onto the shoulder. */
-export const batRecover: ClipBuilder = ({ style }) => {
-  const finish = finishOf(style);
+export const batRecover: ClipBuilder = ({ style, shape }) => {
+  const finish = finishOf(style, shape);
   const { armR, ...rest } = recovery(0, finish);
   return gesture({
     from: {

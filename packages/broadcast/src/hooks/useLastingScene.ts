@@ -1,25 +1,35 @@
 import * as React from "react";
 
-import { type SceneStatus, useBroadcastScene } from "@blipit/broadcast/hooks/useBroadcastScene";
+import { visitFailed } from "../analytics/visit";
+import { type SceneStatus, useBroadcastScene } from "./useBroadcastScene";
 
 /** Graphics that went away in the background are often only missed on the way back. */
 const BACK_FOR_MS = 5000;
+/** A floating window shows the picture over other apps and tabs. */
+const isUnseen = (): boolean => document.hidden && !document.pictureInPictureElement;
 const STARTING: SceneStatus = { phase: "loading", progress: 0 };
 
 type Options = Omit<Parameters<typeof useBroadcastScene>[0], "attempt"> & {
   /** The picture was there and went away. */
-  onLost: () => void;
+  onLost?: () => void;
 };
 
 /**
  * The 3D picture, started again when the player comes back to it. Phones take the graphics away
- * from pages in the background, and practice has no other view to go on in. Graphics lost in plain
- * view may be too much for the device, so then the player decides.
+ * from pages in the background. Graphics lost in plain view may be too much for the device, so then
+ * it is said that there is no picture.
  */
 export const useLastingScene = ({
   onLost,
   ...options
-}: Options): { status: SceneStatus; tryAgain: () => void } => {
+}: Options): {
+  status: SceneStatus;
+  tryAgain: () => void;
+  /** The picture failed and starts again when the player comes back. */
+  isAway: boolean;
+  /** This park has been on screen before. */
+  wasShown: boolean;
+} => {
   const [attempt, setAttempt] = React.useState(0);
   const tryAgain = React.useCallback(() => setAttempt((before) => before + 1), []);
   const status = useBroadcastScene({ ...options, attempt });
@@ -36,26 +46,37 @@ export const useLastingScene = ({
   }, []);
 
   const wasReady = React.useRef(false);
+  const shown = React.useRef<string | null>(null);
   // Set once nothing more happens by itself.
   const [asks, setAsks] = React.useState(false);
   const { phase } = status;
+  const { identity } = options;
+  const park = React.useRef(identity);
+  park.current = identity;
   // Two failures in a row can come without any loading in between, so each status counts.
   React.useEffect(() => {
-    if (phase === "ready") wasReady.current = true;
-    if (phase !== "failed") {
+    if (phase === "ready") {
+      wasReady.current = true;
+      shown.current = park.current;
+    }
+    if (status.phase !== "failed") {
       setAsks(false);
       return;
     }
-    if (wasReady.current) latest.current();
+    if (wasReady.current) latest.current?.();
     wasReady.current = false;
     const startAgain = () => {
       // Once per return, so that a picture that can't start doesn't try forever.
       backSince.current = -Infinity;
       tryAgain();
     };
-    if (!document.hidden) {
+    if (!isUnseen()) {
       if (performance.now() - backSince.current <= BACK_FOR_MS) startAgain();
-      else setAsks(true);
+      else {
+        // What mends itself is no failure to report.
+        visitFailed(status.cause ?? "crash", status.detail);
+        setAsks(true);
+      }
       return;
     }
     document.addEventListener("visibilitychange", startAgain, { once: true });
@@ -63,6 +84,11 @@ export const useLastingScene = ({
   }, [status, phase, tryAgain]);
 
   // A failure that mends itself is only more loading.
-  const shown: SceneStatus = phase === "failed" && !asks ? STARTING : status;
-  return { status: shown, tryAgain };
+  const isAway = phase === "failed" && !asks;
+  return {
+    status: isAway ? STARTING : status,
+    tryAgain,
+    isAway,
+    wasShown: shown.current === identity,
+  };
 };

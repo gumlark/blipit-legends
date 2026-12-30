@@ -9,8 +9,10 @@ import type { PlayScript } from "@blipit/broadcast/timeline/playScript";
 const UNNOTICED = 0.03;
 /** Where the bat goes by. */
 const PLATE = [0, 0.9, 0] as const;
-/** An almost empty park still hums a little. */
-const HUM = 0.15;
+/** The people who came early to watch: far fewer to be heard than at a game. */
+const EARLY_CROWD = 0.3;
+/** Feet from which on a ball that stays in the park gets a hand. */
+const LONG = 330;
 
 interface Heard {
   from: number;
@@ -42,7 +44,7 @@ export const usePracticeSound = (identity: string, paused: boolean) => {
   React.useEffect(() => {
     const now = audio.current;
     now?.setVolume("effects", effectiveVolume(settings, "effects"));
-    now?.setVolume("crowd", effectiveVolume(settings, "crowd") * HUM);
+    now?.setVolume("crowd", effectiveVolume(settings, "crowd") * EARLY_CROWD);
     for (const channel of ["booth", "music", "pa"] as const) now?.setVolume(channel, 0);
     now?.setExcitement(0);
   }, [identity, settings]);
@@ -76,5 +78,11 @@ export const usePracticeSound = (identity: string, paused: boolean) => {
     }
   }, []);
 
-  return { onHeard, onSwing };
+  /** What the people make of a hit, once they have seen what came of it. */
+  const onLanded = React.useCallback(({ feet, isGone }: { feet: number; isGone: boolean }) => {
+    if (isGone) audio.current?.playCrowd("cheer", 0.7, 1);
+    else if (feet >= LONG) audio.current?.playCrowd("applause", 0.5, 1);
+  }, []);
+
+  return { onHeard, onSwing, onLanded };
 };

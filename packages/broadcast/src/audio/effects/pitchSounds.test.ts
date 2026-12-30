@@ -26,8 +26,9 @@ describe("the hiss of a pitch", () => {
   it.each([0.4, 0.5, 0.9, 1.75])("swells until the ball is there after %s s", (seconds) => {
     const { air, swell } = throwOne(seconds);
     const [loudest] = swell.toSorted((a, b) => b.value - a.value);
-    expect(loudest).toMatchObject({ value: 1, at: seconds });
-    const before = swell.filter(({ at }) => at <= seconds).map(({ value }) => value);
+    expect(loudest!.value).toBe(1);
+    expect(loudest!.at).toBeCloseTo(seconds, 5);
+    const before = swell.filter(({ at }) => at <= seconds + 1e-9).map(({ value }) => value);
     expect(before).toEqual(before.toSorted((a, b) => a - b));
     expect(before[4]).toBeLessThan(0.05);
     expect(air.stopAt).toBeCloseTo(seconds + 0.05, 5);

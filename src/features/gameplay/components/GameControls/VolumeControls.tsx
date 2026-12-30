@@ -3,6 +3,7 @@ import * as React from "react";
 import {
   DEFAULT_BROADCAST_SETTINGS,
   effectiveVolume,
+  overallVolume,
   settingsForPresentation,
   useBroadcastSettings,
 } from "@blipit/broadcast/components/settings";
@@ -79,6 +80,10 @@ function RadioRows(props: Props) {
       const level = saved.volumes[key] || DEFAULT_BROADCAST_SETTINGS.volumes[key];
       update({
         volumes: { ...saved.volumes, [key]: level },
+        ...(overallVolume(saved) === 0 && {
+          sound: saved.sound || DEFAULT_BROADCAST_SETTINGS.sound,
+          soundOff: false,
+        }),
         muted: { ...saved.muted, [key]: false },
         ...(key === "booth" && {
           announcers: { ...saved.announcers, radio: field.commentary },

@@ -13,6 +13,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { makeTeam, rosterOf } from "@test/helpers/customTeams";
 
+import { BattingRound } from "../../utils/battingRound";
 import BattingPracticePage from ".";
 
 const sendEvent = vi.hoisted(() => vi.fn());
@@ -54,6 +55,8 @@ const scene = {
   pushNet: vi.fn(),
   fillBasket: vi.fn((_: unknown[]) => {}),
   react: vi.fn(),
+  stats: () => ({ quality: "medium" }),
+  drawingSize: () => null,
 };
 const teams = [
   makeTeam({ id: "ct_a", name: "Aces", city: "Alden", roster: rosterOf("ct_a") }),
@@ -191,7 +194,7 @@ describe("batting", () => {
     expect(screen.getByTestId("practice-result")).toHaveTextContent(/early|late|perfect|feet/i);
     expect(screen.getByTestId("practice-pitch")).toHaveTextContent(/^[A-Z][a-z]+, \d{2,3} mph$/);
     expect(sendEvent).toHaveBeenCalledWith("practice_controls", {
-      ...{ mode: "batting", control: "touch", side: "off" },
+      ...{ mode: "batting", control: "touch", side: "off", swing: "flick" },
     });
     play(4);
     expect(screen.getByTestId("practice-result")).toBeEmptyDOMElement();
@@ -271,9 +274,70 @@ describe("batting", () => {
     await waitFor(() => expect(line()).toBe(""), { timeout: 2000 });
   });
 
+  it("swings where the flick goes, and straight without one, whatever Tap was set to", async () => {
+    localStorage.setItem("battingPractice", JSON.stringify({ taught: true, height: "low" }));
+    const steer = vi.spyOn(BattingRound.prototype, "steer");
+    const swing = vi.spyOn(BattingRound.prototype, "swing");
+    await start();
+    play(2.2);
+    const stage = screen.getByTestId("batting-stage");
+    const finger = { button: 0, pointerId: 1, pointerType: "touch", clientX: 50 };
+    fireEvent.pointerDown(stage, { ...finger, clientY: 300 });
+    expect(swing).toHaveBeenLastCalledWith(expect.objectContaining({ loft: 0, mayFlick: true }));
+    fireEvent.pointerMove(stage, { ...finger, clientY: 180 });
+    expect(steer).toHaveBeenLastCalledWith(5);
+  });
+
+  it("lets a slipping finger change nothing once Tap is chosen", async () => {
+    const steer = vi.spyOn(BattingRound.prototype, "steer");
+    const swing = vi.spyOn(BattingRound.prototype, "swing");
+    await start();
+    fireEvent.click(screen.getByRole("button", { name: "Pause" }));
+    fireEvent.click(screen.getByRole("button", { name: "Tap" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Down/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Go on" }));
+    play(2.2);
+    const stage = screen.getByTestId("batting-stage");
+    const finger = { button: 0, pointerId: 1, pointerType: "touch", clientX: 50 };
+    fireEvent.pointerDown(stage, { ...finger, clientY: 300 });
+    fireEvent.pointerMove(stage, { ...finger, clientY: 180 });
+    // No line under the finger either.
+    expect(stage.querySelector("polyline")).toBeNull();
+    fireEvent.pointerUp(stage, { ...finger, clientY: 180 });
+    expect(swing).toHaveBeenLastCalledWith(expect.objectContaining({ loft: -10, mayFlick: false }));
+    expect(steer).not.toHaveBeenCalled();
+    expect(JSON.parse(localStorage.getItem("battingPractice")!)).toMatchObject({
+      ...{ flicks: false, height: "low" },
+    });
+  });
+
+  it("has the 3D game's picture and sound settings on a page of the pause menu", async () => {
+    await start();
+    fireEvent.click(screen.getByRole("button", { name: "Pause" }));
+    const row = () => screen.getByRole("button", { name: /^Picture and sound/ });
+    fireEvent.click(row());
+    expect(screen.getByRole("button", { name: "Back to the pause menu" })).toHaveFocus();
+    fireEvent.change(screen.getByLabelText("3D resolution"), { target: { value: "75" } });
+    fireEvent.click(screen.getByRole("button", { name: "Mute crowd" }));
+    expect(JSON.parse(localStorage.getItem("broadcastSettings")!)).toMatchObject({
+      renderScale: 75,
+      muted: { crowd: true, effects: false },
+    });
+    // Escape goes back a page, and then on with practice, wherever the focus went.
+    screen.getByTestId("batting-stage").focus();
+    expect(fireEvent.keyDown(document.activeElement!, { key: "Escape", code: "Escape" })).toBe(
+      false,
+    );
+    expect(row()).toHaveFocus();
+    expect(row()).toHaveTextContent("75%");
+    fireEvent.keyDown(row(), { key: "Escape", code: "Escape" });
+    expect(screen.queryByTestId("practice-pause")).not.toBeInTheDocument();
+  });
+
   it("moves the Swing button to the left and remembers it", async () => {
     await start();
     fireEvent.click(screen.getByRole("button", { name: "Pause" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Batting help/ }));
     fireEvent.click(screen.getByRole("button", { name: "Left" }));
     expect(localStorage.getItem("practiceButton")).toBe('"left"');
     const button = screen.getByTestId("swing-button");
@@ -367,8 +431,10 @@ describe("batting", () => {
     fireEvent.click(choices.getByRole("button", { name: "Fastballs" }));
     expect(screen.getByRole("button", { name: "Pitches: fastballs" })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Pause" }));
-    fireEvent.click(screen.getByRole("button", { name: "Up" }));
-    expect(screen.getByRole("button", { name: "Up" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.queryByRole("button", { name: /^Up/ })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Tap" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Up/ }));
+    expect(screen.getByRole("button", { name: /^Up/ })).toHaveAttribute("aria-pressed", "true");
     fireEvent.click(screen.getByRole("button", { name: "Go on" }));
     play(3);
     expect(swings()).toBe("0");
@@ -400,8 +466,10 @@ describe("batting", () => {
     play(0.2);
     expect(scene.helpHitter.mock.lastCall).toMatchObject([{ hasBox: true }, true]);
     fireEvent.click(screen.getByRole("button", { name: "Pause" }));
-    for (const name of [/Strike zone box/, /Timing help/])
-      fireEvent.click(screen.getByRole("switch", { name }));
+    fireEvent.click(screen.getByRole("button", { name: /^Batting help/ }));
+    for (const name of ["Strike zone box", "Timing help"])
+      fireEvent.click(screen.getByRole("checkbox", { name }));
+    fireEvent.click(screen.getByRole("button", { name: "Back to the pause menu" }));
     fireEvent.click(screen.getByRole("button", { name: "Go on" }));
     play(2.4);
     expect(scene.helpHitter.mock.lastCall).toMatchObject([{ hasBox: false, ahead: null }, true]);
@@ -442,7 +510,9 @@ describe("batting", () => {
     expect(fireEvent.keyDown(window, { code: "Space" })).toBe(true);
     fireEvent.keyDown(window, { code: "KeyP" });
     const message = screen.getByTestId("practice-no-picture");
-    expect(within(message).getByRole("alert")).toHaveTextContent("3D picture isn't working");
+    expect(within(message).getByRole("alert")).toHaveTextContent(
+      "We lost the picture. Your hits are kept.",
+    );
     expect(screen.queryByText("Paused")).not.toBeInTheDocument();
     scene.setScoreboard.mockClear();
     scene.setUpPractice.mockClear();
@@ -453,6 +523,53 @@ describe("batting", () => {
     expect(screen.getByText("Paused")).toBeVisible();
     expect(swings()).toBe("1");
     expect(scene.setUpPractice).toHaveBeenCalled();
+  });
+
+  /** One swing, long enough for whatever comes of it. */
+  const swingOnce = () => {
+    play(2.2);
+    fireEvent.keyDown(window, { code: "Space" });
+    play(0.6);
+  };
+
+  it("goes on with the same results after the phone closed the page", async () => {
+    await start();
+    swingOnce();
+    expect(swings()).toBe("1");
+    cleanup();
+    const kept = JSON.parse(localStorage.getItem("battingProgress")!);
+    const cone = { at: [5, 0, -90], isLongest: true };
+    localStorage.setItem("battingProgress", JSON.stringify({ ...kept, marks: [cone] }));
+
+    open();
+    const goOn = screen.getByTestId("start-practice");
+    expect(goOn).toHaveTextContent(/Go on: [01] of 1 hit/);
+    scene.setScoreboard.mockClear();
+    fireEvent.click(goOn);
+    await screen.findByTestId("batting-stage", {}, { timeout: 10_000 });
+    await waitFor(() => expect(scene.setScoreboard).toHaveBeenCalled());
+    expect(swings()).toBe("1");
+    expect(scene.markPractice).toHaveBeenCalledWith([5, 0, -90], true);
+    swingOnce();
+    expect(swings()).toBe("2");
+  });
+
+  it("starts from nothing when that is asked for, and for somebody else", async () => {
+    await start();
+    swingOnce();
+    fireEvent.click(screen.getByTestId("practice-leave"));
+    expect(screen.getByTestId("start-practice")).toHaveTextContent("Go on");
+    const others = within(screen.getByTestId("practice-batter")).getAllByRole("radio");
+    fireEvent.click(others[3]!);
+    expect(screen.getByTestId("start-practice")).toHaveTextContent("Start batting");
+    expect(screen.queryByRole("button", { name: "Start over" })).not.toBeInTheDocument();
+    fireEvent.click(others[0]!);
+    fireEvent.click(screen.getByRole("button", { name: "Start over" }));
+    await screen.findByTestId("batting-stage", {}, { timeout: 10_000 });
+    await waitFor(() => expect(swings()).toBe("0"));
+    // Pressed by mistake, nothing is lost before the first swing.
+    fireEvent.click(screen.getByTestId("practice-leave"));
+    expect(screen.getByTestId("start-practice")).toHaveTextContent("of 1 hit");
   });
 
   it("says why when the picture can't be downloaded", async () => {
@@ -468,5 +585,17 @@ describe("batting", () => {
     vi.mocked(vi.spyOn(navigator, "onLine", "get")).mockRestore();
     fireEvent.click(screen.getByRole("button", { name: "Choose another player" }));
     expect(screen.getByTestId("start-practice")).toBeVisible();
+  });
+
+  it("doesn't speak of a lost picture when there never was one", async () => {
+    vi.mocked(useBroadcastScene).mockReturnValue({
+      phase: "failed",
+      reason: "",
+      cause: "never_came",
+    } as never);
+    open();
+    fireEvent.click(screen.getByTestId("start-practice"));
+    expect(await screen.findByText(/The ballpark didn't open/)).toBeInTheDocument();
+    expect(screen.queryByText(/We lost the picture/)).not.toBeInTheDocument();
   });
 });

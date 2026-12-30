@@ -145,7 +145,7 @@ export const PlayBallButton = styled.button`
   background: ${({ theme }) => theme.colors.accentPrimary};
   color: ${({ theme }) => theme.colors.btnPrimaryText};
   border: none;
-  border-radius: ${({ theme }) => theme.radii.pill};
+  border-radius: ${({ theme }) => theme.radii.lg};
   padding: ${({ theme }) => theme.spacing.s10} ${({ theme }) => theme.spacing.xxl};
   font-family: inherit;
   font-size: ${({ theme }) => theme.fontSizes.lg};

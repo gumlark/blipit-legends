@@ -1,12 +1,14 @@
 import * as React from "react";
 
-import type { EyesChoice } from "@blipit/scene3d/renderer/eyes/roles";
+import type { EyesChoice, EyesRole } from "@blipit/scene3d/renderer/eyes/roles";
 import { ROLE_NAMES } from "@blipit/scene3d/renderer/eyes/roles";
 import type { State } from "@feat/gameplay/context/index";
 
 import { eyesFor, eyesGroups, eyesKey, QUICK_EYES } from "../eyesOptions";
-import { Favorites, Hint, Sections } from "../SeatPicker/styles";
-import { QuietButton, SelectBox, TextButton } from "../shared.styles";
+import { ChoiceField } from "../panel/fields";
+import { Hint } from "../SeatPicker/styles";
+import { SelectBox } from "../shared.styles";
+import { Everybody } from "./styles";
 
 type Props = {
   state: State;
@@ -22,26 +24,13 @@ const EyesPicker: React.FunctionComponent<Props> = ({ state, eyes, onChoose }) =
   const everybody = groups.flatMap(({ options }) => options);
   return (
     <div data-testid="eyes-picker">
-      <Favorites aria-label="Quick choices" role="group">
-        {QUICK_EYES.map((role) => {
-          const chosen = key === role;
-          const Quick = chosen ? TextButton : QuietButton;
-          return (
-            <Quick
-              key={role}
-              type="button"
-              aria-pressed={chosen}
-              onClick={(e) => {
-                e.currentTarget.scrollIntoView?.({ block: "nearest", inline: "center" });
-                onChoose({ kind: "role", role });
-              }}
-            >
-              {ROLE_NAMES[role]}
-            </Quick>
-          );
-        })}
-      </Favorites>
-      <Sections>
+      <ChoiceField
+        label="Quick choices"
+        value={key}
+        options={QUICK_EYES.map((role) => ({ value: role as string, label: ROLE_NAMES[role] }))}
+        onChange={(role) => onChoose({ kind: "role", role: role as EyesRole })}
+      />
+      <Everybody>
         <SelectBox
           value={everybody.some((one) => one.key === key) ? key : ""}
           onChange={(e) => {
@@ -63,7 +52,7 @@ const EyesPicker: React.FunctionComponent<Props> = ({ state, eyes, onChoose }) =
             </optgroup>
           ))}
         </SelectBox>
-      </Sections>
+      </Everybody>
       <Hint>
         {choice.kind === "player"
           ? "You stay with this player at bat, on base and in the field. On the bench you watch from the dugout, and if somebody comes in for them, you go on with the new player."

@@ -49,7 +49,11 @@ async function expectLiveShell(page: Page, display: "audio" | "field" | "tv") {
   }
   const replay = bar.getByRole("button", { name: "Replay the last play" });
   await expect(replay).toBeInViewport({ ratio: 1 });
-  await expect(bar.getByRole("button")).toHaveCount(6);
+  // Radio has no picture, and so no camera to choose.
+  await expect(bar.getByRole("button", { name: "Camera", exact: true })).toHaveCount(
+    display === "tv" ? 1 : 0,
+  );
+  await expect(bar.getByRole("button")).toHaveCount(display === "tv" ? 7 : 6);
   if (display === "audio") {
     await expect(replay).toBeDisabled();
     await expect(replay).toHaveAccessibleDescription(
@@ -582,11 +586,13 @@ test(
     await expect(people).toHaveValue("ump_plate");
     await people.selectOption({ index: 14 });
     await expect(picker).toContainText("You stay with this player");
-    await press(page, "Close whose eyes");
+    await press(page, "Close camera");
     await expect(picture(page)).toHaveAttribute("aria-label", /somebody's eyes/);
 
-    await press(page, "More");
-    await page.getByRole("combobox", { name: "Watch from" }).selectOption("seat");
+    await press(page, "Camera");
+    const from = page.getByRole("group", { name: "Watch from" });
+    await expect(from.getByRole("button", { name: "A player", pressed: true })).toBeVisible();
+    await from.getByRole("button", { name: "A seat" }).dispatchEvent("click");
     await expect(page.getByTestId("seat-picker")).toBeVisible();
     await expect(picture(page)).toHaveAttribute("aria-label", /^Your view of the ballpark/);
     await expect(picture(page)).toHaveCSS("touch-action", "none");
@@ -636,7 +642,7 @@ for (const [screen, [width, height]] of Object.entries(SCREENS))
         "aria-pressed",
         "true",
       );
-      await press(page, "Close seat map");
+      await press(page, "Close camera");
       await press(page, "Big screen");
       await expect(page.getByRole("button", { name: "Big screen" })).toHaveAttribute(
         "aria-pressed",

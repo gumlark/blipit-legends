@@ -328,3 +328,55 @@ it("follows the last out with the play of the game, and shows the score as it st
   expect(boardScore()).toEqual(final.score);
   expect(overlay()).toMatchObject({ autoReplay: false, expectsPlayOfTheGame: false });
 });
+
+it.each([true, false])(
+  "waits for its picture when a phone took it away in the background, heard: %s",
+  async (heard) => {
+    const away = vi.spyOn(document, "hidden", "get").mockReturnValue(false);
+    const look = (hidden: boolean) =>
+      act(async () => {
+        away.mockReturnValue(hidden);
+        document.dispatchEvent(new Event("visibilitychange"));
+      });
+    const sound = vi.mocked(useBroadcastSound).getMockImplementation()!;
+    if (heard)
+      vi.mocked(useBroadcastSound).mockImplementation((o) => ({ ...sound(o), voice: "neural" }));
+    const onUnavailable = vi.fn();
+    const { rerender } = render(stage(context, { onUnavailable }));
+    await look(true);
+    const lost = { phase: "failed", reason: "Lost", cause: "graphics_lost" } as never;
+    vi.mocked(useBroadcastScene).mockReturnValue(lost);
+    await act(async () => rerender(stage(context, { onUnavailable })));
+    // By ear the game goes on, voices included. Otherwise it stands still.
+    expect(vi.mocked(useBroadcastLoop).mock.lastCall![0].status.phase).toBe(
+      heard ? "sound" : "loading",
+    );
+    expect(holdClips).toHaveBeenLastCalledWith(!heard);
+
+    vi.mocked(useBroadcastScene).mockReturnValue({ phase: "loading", progress: 0 });
+    await look(false);
+    expect(vi.mocked(useBroadcastScene).mock.lastCall![0].attempt).toBe(1);
+    expect(vi.mocked(useBroadcastLoop).mock.lastCall![0].status.phase).toBe("loading");
+    expect(onUnavailable).not.toHaveBeenCalled();
+
+    // Once per return. After that the game goes on in Classic.
+    vi.mocked(useBroadcastScene).mockReturnValue(lost);
+    await act(async () => rerender(stage(context, { onUnavailable })));
+    expect(onUnavailable).toHaveBeenCalledWith("Lost", undefined);
+    away.mockRestore();
+    vi.mocked(useBroadcastSound).mockImplementation(sound);
+  },
+);
+
+it("isn't heard behind another app when its first picture fails there", async () => {
+  const away = vi.spyOn(document, "hidden", "get").mockReturnValue(true);
+  const sound = vi.mocked(useBroadcastSound).getMockImplementation()!;
+  vi.mocked(useBroadcastSound).mockImplementation((o) => ({ ...sound(o), voice: "neural" }));
+  vi.mocked(useBroadcastScene).mockReturnValue({ phase: "loading", progress: 0 });
+  const { rerender } = render(stage());
+  vi.mocked(useBroadcastScene).mockReturnValue({ phase: "failed", reason: "Lost" } as never);
+  await act(async () => rerender(stage()));
+  expect(vi.mocked(useBroadcastLoop).mock.lastCall![0].status.phase).toBe("loading");
+  away.mockRestore();
+  vi.mocked(useBroadcastSound).mockImplementation(sound);
+});

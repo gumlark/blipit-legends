@@ -1,7 +1,10 @@
 # Broadcast display settings
 
-Prioritize reading the call and following the ball. Keep one Broadcast settings sheet
-with the same order on phones and desktop.
+Prioritize reading the call and following the ball. Keep one settings sheet
+with the same order on phones and desktop: sound, speed and announcers first, then
+rows to **Captions and voices**, **All volumes**, **Picture quality** and **Motion**.
+Cameras have a button of their own. How it is built:
+[the package README](../../packages/broadcast/README.md#settings-and-the-camera-menu).
 [#637](https://github.com/gumlark/blipit-legends/pull/637) covers captions and motion.
 [#638](https://github.com/gumlark/blipit-legends/pull/638) owns the picture controls and
 their tests. The proposed wording and checks below use its limits at `fb1c034c0`.
@@ -9,13 +12,13 @@ Real-device performance and game timing still need verification.
 
 ## Player controls
 
-- **P0 · Commentary** — Keep Captions on by default. Add Caption size (Standard by default,
+- **P0 · Captions and voices** — Keep Captions on by default. Add Caption size (Standard by default,
   Larger). Preview “Two outs. Runner on second.” Use the next larger existing text style
   for speaker and call wherever shown, including the Radio transcript.
-- **P0 · Broadcast** — Add Motion (Follow device by default, Reduce). Explain “Steadier
+- **P0 · Motion** — Add Motion (Same as my device by default, Reduce). Explain “Steadier
   cameras and fewer animated effects.” Never override a device request for less motion.
   Keep the selected camera, ball flight, cuts, replay choices and timing.
-- **P1 · Picture** — Keep Graphics quality and 3D resolution together, in that order.
+- **P1 · Picture quality** — Keep Graphics quality and 3D resolution together, in that order.
   Hide Picture without a ready 3D scene. Keep the choices when switching to Radio.
   Radio needs no 3D download.
 
@@ -31,24 +34,25 @@ Give each control a short explanation immediately below it. Link it with
 
 **Graphics quality** · Automatic (Medium) ▾
 
-> Choose how much detail to draw in shadows, the crowd and lighting effects.
-> Low uses fewer effects. Ultra shows the most detail on supported devices.
+> Automatic picks what runs smoothly on this device and adjusts as you play. Low suits
+> older phones. Ultra draws the fullest crowd.
 
 Offer Automatic (default, showing the active preset), Low, Medium, High and Ultra.
-Phones and tablets don't get Ultra: it takes more memory than their browsers give a page, which
-then ends without a word and loads again. A page that ends that way under its picture comes back
-with a lighter picture. The second time in a row, or when there is none, games open without 3D for
-a day unless the player chooses TV (`hooks/pageDeaths.ts`). On a phone, a picture that gets no
-further for a minute after its downloads is given up, with lighter settings ready. While it
-downloads it gets five minutes without progress, and the settings stay.
+iPhones and iPads don't get Ultra: it takes more memory than their browsers give a page, which
+then ends without a word and loads again. Android phones and tablets do, marked "(heavy)" and with
+a word about battery and memory; Automatic never picks it. A page that ends that way under its
+picture comes back with a lighter picture. The second time in a row, or when there is none, games
+open without 3D for a day unless the player chooses TV (`hooks/pageDeaths.ts`). Ultra on a phone
+is given up even when it had lasted for a while. Batting practice asks the same guard before it
+starts. On a phone, a picture that gets no further for a minute after its downloads is given up,
+with lighter settings ready. While it downloads it gets five minutes without progress, and the
+settings stay.
 When Automatic has room to adapt, add “Automatic can lower sharpness if play stutters.”
 For a manual preset, hold resolution steady for the current window and display.
 
 **3D resolution** · 100% of preset ▾
 
-> 100% uses the selected preset’s starting width and height in pixels. This can differ
-> from your screen’s native resolution. Lower values may run more smoothly. Higher
-> values can sharpen the picture but take more work to draw. Text stays sharp.
+> Lower runs smoother, higher looks sharper. Text stays sharp.
 
 Offer 50%, 75%, 100% (default) and Up to 125%. Keep “of preset” visible beside the
 choices or in the hint. Recommend 75% first if play stutters. At 75% each dimension is
