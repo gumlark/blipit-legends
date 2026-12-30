@@ -39,7 +39,7 @@ async function createAndSaveTeam(
   await expect(page.getByTestId("custom-team-list").getByText(name)).toBeVisible({
     timeout: 5_000,
   });
-  await page.getByTestId("manage-teams-back-button").click();
+  await page.getByTestId("header-home").click();
   await expect(page.getByTestId("home-screen")).toBeVisible({ timeout: 10_000 });
 }
 

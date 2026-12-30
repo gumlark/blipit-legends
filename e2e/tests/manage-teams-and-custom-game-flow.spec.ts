@@ -72,7 +72,7 @@ test.describe("Manage Teams — team list and CRUD", () => {
     });
 
     // Confirm the saved team survives an in-app route cycle before hard reload.
-    await page.getByTestId("manage-teams-back-button").click();
+    await page.getByTestId("header-home").click();
     await expect(page.getByTestId("home-screen")).toBeVisible({ timeout: 10_000 });
     await page.getByTestId("home-manage-teams-button").click();
     await expect(page.getByTestId("manage-teams-screen")).toBeVisible({ timeout: 15_000 });
@@ -93,7 +93,7 @@ test.describe("Manage Teams — team list and CRUD", () => {
 
       const teamName = page.getByText("Persistent Eagles");
       if (!(await teamName.isVisible().catch(() => false))) {
-        await page.getByTestId("manage-teams-back-button").click();
+        await page.getByTestId("header-home").click();
         await expect(page.getByTestId("home-screen")).toBeVisible({ timeout: 10_000 });
         await page.getByTestId("home-manage-teams-button").click();
         await expect(manageScreen).toBeVisible({ timeout: 15_000 });
@@ -222,7 +222,7 @@ test.describe("Resume Current Game — gating and navigation", () => {
     await expect(page.getByTestId("manage-teams-screen")).toBeVisible({ timeout: 10_000 });
 
     // Return to home
-    await page.getByTestId("manage-teams-back-button").click();
+    await page.getByTestId("header-home").click();
     await expect(page.getByTestId("home-screen")).toBeVisible({ timeout: 10_000 });
 
     // Resume game
@@ -258,7 +258,7 @@ test.describe("Exhibition Setup — custom team picker", () => {
     });
 
     // Go back home and open New Game
-    await page.getByTestId("manage-teams-back-button").click();
+    await page.getByTestId("header-home").click();
     await page.getByTestId("home-new-game-button").click();
     await expect(page.getByTestId("exhibition-setup-page")).toBeVisible({ timeout: 10_000 });
 
@@ -292,7 +292,7 @@ test.describe("Exhibition Setup — custom team picker", () => {
     });
 
     // Go back to Home → New Game
-    await page.getByTestId("manage-teams-back-button").click();
+    await page.getByTestId("header-home").click();
     await page.getByTestId("home-new-game-button").click();
     await expect(page.getByTestId("exhibition-setup-page")).toBeVisible({ timeout: 10_000 });
 
@@ -327,7 +327,7 @@ test.describe("Exhibition Setup — custom team picker", () => {
     });
 
     // Start a game with the two custom teams.
-    await page.getByTestId("manage-teams-back-button").click();
+    await page.getByTestId("header-home").click();
     await page.getByTestId("home-new-game-button").click();
     await expect(page.getByTestId("exhibition-setup-page")).toBeVisible({ timeout: 10_000 });
     await expect(page.getByTestId("new-game-custom-away-team-select")).toBeVisible({
@@ -402,7 +402,7 @@ test.describe("Label resolution — no raw IDs in any user-facing surface", () =
       });
 
       // Start a game with the two custom teams.
-      await page.getByTestId("manage-teams-back-button").click();
+      await page.getByTestId("header-home").click();
       await page.getByTestId("home-new-game-button").click();
       await expect(page.getByTestId("exhibition-setup-page")).toBeVisible({ timeout: 10_000 });
       await expect(page.getByTestId("new-game-custom-away-team-select")).toBeVisible({
@@ -467,7 +467,7 @@ test.describe("Custom Teams — start game → local save → load flow", () => 
       await expect(page.getByTestId("manage-teams-screen")).toBeVisible({ timeout: 10_000 });
 
       // Start an exhibition game using the teams that remain in local storage.
-      await page.getByTestId("manage-teams-back-button").click();
+      await page.getByTestId("header-home").click();
       await expect(page.getByTestId("home-screen")).toBeVisible({ timeout: 15_000 });
       await page.getByTestId("home-new-game-button").click();
       await expect(page.getByTestId("exhibition-setup-page")).toBeVisible({ timeout: 10_000 });

@@ -86,10 +86,16 @@ test.describe("Keeping teams", () => {
   test("a new page takes over the keyboard's place when the pressed button is gone", async ({
     page,
   }) => {
-    await page.goto("/teams");
-    await page.getByTestId("manage-teams-back-button").focus();
+    await page.goto("/");
+    await page.getByTestId("home-manage-teams-button").focus();
+    await page.keyboard.press("Enter");
+    await page.waitForURL((url) => url.pathname === "/teams");
+    await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
+    const home = page.getByRole("link", { name: "BlipIt Baseball Legends Home", exact: true });
+    await home.focus();
     await page.keyboard.press("Enter");
     await page.waitForURL((url) => url.pathname === "/");
-    await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await expect(home).toBeFocused();
   });
 });

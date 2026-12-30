@@ -20,7 +20,7 @@ test.describe("Season sizes", { tag: "@league" }, () => {
     await page.getByRole("button", { name: "Back to leagues" }).click();
     await expect(page.getByTestId("hub-continue-card")).toContainText("Day 2 / 28");
     await expect(page.getByTestId("hub-continue-card")).toContainText("8 teams, 28 games each");
-    await page.getByRole("button", { name: "Back to home" }).click();
+    await page.getByRole("link", { name: "BlipIt Baseball Legends Home", exact: true }).click();
     await expect(page.getByTestId("home-continue-card")).toContainText("Day 2 of 28");
   });
 

@@ -107,11 +107,12 @@ describe("SeasonHomePage", () => {
   });
 
   it.each(["active", "complete"])(
-    "goes back to where the league was opened from (%s)",
+    "offers a separate way back only when opened from Leagues (%s)",
     (status) => {
       rememberLeagueOpenedFrom("home");
       openSeason(null, 1, { status });
-      expect(screen.getByRole("button", { name: "Back to home" })).toHaveTextContent("Home");
+      expect(screen.queryByRole("button", { name: "Back to home" })).not.toBeInTheDocument();
+      expect(screen.getByTestId("season-nav-schedule")).toBeVisible();
       cleanup();
       rememberLeagueOpenedFrom("leagues");
       openSeason(null, 1, { status });

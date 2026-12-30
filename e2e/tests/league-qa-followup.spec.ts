@@ -299,7 +299,9 @@ test.describe("League QA — abandon season", () => {
       await page.getByRole("button", { name: /Hill League/ }).click();
       await page.getByTestId("season-nav-schedule").click();
       await page.getByRole("button", { name: "Back to season" }).click();
-      await page.getByRole("button", { name: "Back to home" }).click();
+      await expect(page.getByTestId("season-home")).toBeVisible();
+      await expect(page.getByRole("button", { name: /back to (home|leagues)/i })).toHaveCount(0);
+      await page.getByRole("link", { name: "BlipIt Baseball Legends Home", exact: true }).click();
 
       await page.getByTestId("home-leagues-button").click();
       await page.getByRole("link", { name: "Continue Coast League" }).click();

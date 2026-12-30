@@ -122,7 +122,7 @@ test.describe("Visual — Help page", () => {
 // ─── Saves page (/saves) ──────────────────────────────────────────────────
 /**
  * Saves page — reachable via "Load Saved Game" on Home.
- * Captures the empty-state and the back-button layout.
+ * Captures the empty state and its navigation.
  * Desktop-only: one baseline is sufficient for a simple list page.
  */
 test.describe("Visual — Saves page", () => {
@@ -147,7 +147,7 @@ test.describe("Visual — Saves page", () => {
   );
 
   /**
-   * iphone-15 representative: confirms the page header and back button
+   * iphone-15 representative: confirms the page heading and home logo
    * fit without overflow on narrow viewports.
    */
   pageTest(

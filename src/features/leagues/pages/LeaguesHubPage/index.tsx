@@ -15,7 +15,7 @@ import { STATUS_LABELS } from "@feat/leagues/utils/statusLabels";
 import CouldNotRead from "@shared/components/CouldNotRead";
 import EmptyState from "@shared/components/EmptyState";
 import Icon from "@shared/components/Icon";
-import { BackBtn, PageContainer, PageHeader } from "@shared/components/PageLayout/styles";
+import { PageContainer } from "@shared/components/PageLayout/styles";
 import { appLog } from "@shared/utils/logger";
 import { useNavigate } from "react-router";
 import { RxDatabaseProvider } from "rxdb/plugins/react";
@@ -45,14 +45,8 @@ const ALL_TEAMS_QUERY = { selector: {} };
 const comingLater = <ComingLater>Coming later: trades and injuries.</ComingLater>;
 
 const CouldNotReadLeagues: React.FunctionComponent = () => {
-  const navigate = useNavigate();
   return (
     <PageContainer data-testid="leagues-hub">
-      <PageHeader>
-        <BackBtn type="button" onClick={() => navigate("/")} aria-label="Back to home">
-          ← Home
-        </BackBtn>
-      </PageHeader>
       <PageTitle>Leagues</PageTitle>
       <CouldNotRead what="Your leagues" />
     </PageContainer>
@@ -96,11 +90,6 @@ const LeaguesHubPageInner: React.FunctionComponent = () => {
   if (loading) {
     return (
       <PageContainer data-testid="leagues-hub">
-        <PageHeader>
-          <BackBtn type="button" onClick={() => navigate("/")} aria-label="Back to home">
-            ← Home
-          </BackBtn>
-        </PageHeader>
         <PageTitle>Leagues</PageTitle>
         <LoadingState>Loading…</LoadingState>
       </PageContainer>
@@ -112,11 +101,6 @@ const LeaguesHubPageInner: React.FunctionComponent = () => {
   if (!hasAnySeasons) {
     return (
       <PageContainer data-testid="leagues-hub">
-        <PageHeader>
-          <BackBtn type="button" onClick={() => navigate("/")} aria-label="Back to home">
-            ← Home
-          </BackBtn>
-        </PageHeader>
         <HubHeading>
           <PageTitle>Leagues</PageTitle>
           <PlayLink to="/leagues/new" data-testid="hub-start-season">
@@ -229,11 +213,6 @@ const LeaguesHubPageInner: React.FunctionComponent = () => {
 
   return (
     <PageContainer data-testid="leagues-hub">
-      <PageHeader>
-        <BackBtn type="button" onClick={() => navigate("/")} aria-label="Back to home">
-          ← Home
-        </BackBtn>
-      </PageHeader>
       <PageTitle>Leagues</PageTitle>
       {isAbandonedGone &&
         (isPlaying ? (
@@ -281,11 +260,6 @@ const LeaguesHubPage: React.FunctionComponent = () => {
   if (!db) {
     return (
       <PageContainer data-testid="leagues-hub">
-        <PageHeader>
-          <BackBtn type="button" disabled aria-label="Go back">
-            ← Home
-          </BackBtn>
-        </PageHeader>
         <PageTitle>Leagues</PageTitle>
         <LoadingState>Loading…</LoadingState>
       </PageContainer>

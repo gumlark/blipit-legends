@@ -47,7 +47,7 @@ async function createCustomTeam(page: Parameters<typeof resetAppState>[0], name:
     timeout: 5_000,
   });
   // Return to home
-  await page.getByTestId("manage-teams-back-button").click();
+  await page.getByTestId("header-home").click();
   await expect(page.getByTestId("home-screen")).toBeVisible({ timeout: 10_000 });
 }
 
@@ -151,15 +151,10 @@ test.describe("Resume Current Game — false-positive gating", () => {
     await page.getByTestId("home-new-game-button").click();
     await expect(page.getByTestId("exhibition-setup-page")).toBeVisible({ timeout: 10_000 });
 
-    // Navigate back to home via dialog's Back to Home button
-    const backBtn = page.getByRole("button", { name: /back to home/i });
-    if (await backBtn.isVisible()) {
-      await backBtn.click();
-      await expect(page.getByTestId("home-screen")).toBeVisible({ timeout: 10_000 });
-      // Resume should NOT appear — no real game was started
-      await expect(page.getByTestId("home-resume-current-game-button")).not.toBeVisible();
-    }
-    // (If no Back-to-Home in dialog, test is a no-op — that flow doesn't exist)
+    await page.getByRole("link", { name: "BlipIt Baseball Legends Home", exact: true }).click();
+    await expect(page.getByTestId("home-screen")).toBeVisible({ timeout: 10_000 });
+    // No game was started, so there is nothing to resume.
+    await expect(page.getByTestId("home-resume-current-game-button")).not.toBeVisible();
   });
 
   test("Resume button appears only after game session actually starts", async ({ page }) => {
@@ -189,8 +184,8 @@ test.describe("Custom Team Editor — editor shell navigation", () => {
     await page.getByTestId("home-manage-teams-button").click();
     await page.getByTestId("manage-teams-create-button").click();
     await backToTeamList(page);
-    // manage-teams-back-button (to Home) should be in the list view
-    await expect(page.getByTestId("manage-teams-back-button")).toBeVisible();
+    await expect(page.getByTestId("manage-teams-screen")).toBeVisible();
+    await expect(page.getByTestId("header-home")).toBeVisible();
   });
 
   test("edit mode shows a back button that returns to the team list", async ({ page }) => {
@@ -222,7 +217,7 @@ test.describe("Stage 2A regression guardrails", () => {
   test("Home screen flow is intact: Manage Teams button still works", async ({ page }) => {
     await page.getByTestId("home-manage-teams-button").click();
     await expect(page.getByTestId("manage-teams-screen")).toBeVisible({ timeout: 10_000 });
-    await page.getByTestId("manage-teams-back-button").click();
+    await page.getByTestId("header-home").click();
     await expect(page.getByTestId("home-screen")).toBeVisible({ timeout: 10_000 });
   });
 });

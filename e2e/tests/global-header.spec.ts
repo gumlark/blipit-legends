@@ -82,7 +82,10 @@ test.describe("Global navigation", () => {
       await expect(page.getByTestId("header-saves")).toHaveAttribute("aria-current", "page");
       await page.getByTestId("header-stats").tap();
       await expect(page.getByTestId("career-stats-no-teams")).toBeVisible();
-      await page.getByTestId("header-home").tap();
+      const logo = page.getByRole("link", { name: "BlipIt Baseball Legends Home", exact: true });
+      await expect(logo).toHaveAttribute("href", "/");
+      await expect(page.getByRole("button", { name: /go back to home/i })).toHaveCount(0);
+      await logo.tap();
       await expect(page.getByTestId("home-screen")).toBeVisible({ timeout: 15_000 });
       await more.tap();
       await page.getByTestId("header-help").tap();

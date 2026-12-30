@@ -119,8 +119,8 @@ test.describe("Home button interactivity — regression guard", () => {
     await waitForNewGameDialog(page);
     await expect(page.getByTestId("exhibition-setup-page")).toBeVisible({ timeout: 10_000 });
 
-    // Return to Home via the back button.
-    await page.getByTestId("new-game-back-home-button").click();
+    // Return to Home via the logo.
+    await page.getByTestId("header-home").click();
     await expect(page.getByTestId("home-screen")).toBeVisible({ timeout: 10_000 });
 
     // Home buttons must still be clickable — no backdrop should be blocking them.
@@ -137,8 +137,8 @@ test.describe("Home button interactivity — regression guard", () => {
     await page.getByTestId("home-load-saves-button").click();
     await expect(page.getByTestId("saves-page")).toBeVisible({ timeout: 10_000 });
 
-    // Back button on the saves page returns to Home.
-    await page.getByTestId("saves-page-back-button").click();
+    // The logo returns to Home from Saves.
+    await page.getByTestId("header-home").click();
     await expect(page.getByTestId("home-screen")).toBeVisible({ timeout: 10_000 });
 
     // Now click New Game from Home — must navigate to exhibition setup.
@@ -146,13 +146,13 @@ test.describe("Home button interactivity — regression guard", () => {
     await expect(page.getByTestId("exhibition-setup-page")).toBeVisible({ timeout: 10_000 });
   });
 
-  test("Home → New Game → Back (← Home) → Home buttons still work", async ({ page }) => {
+  test("Home → New Game → Home logo → Home buttons still work", async ({ page }) => {
     // Navigate into New Game flow (/exhibition/new).
     await waitForNewGameDialog(page);
     await expect(page.getByTestId("exhibition-setup-page")).toBeVisible({ timeout: 10_000 });
 
-    // Use the back button on the exhibition setup page to return Home.
-    await page.getByTestId("new-game-back-home-button").click();
+    // Use the logo on the exhibition setup page to return Home.
+    await page.getByTestId("header-home").click();
     await expect(page.getByTestId("home-screen")).toBeVisible({ timeout: 10_000 });
 
     // Home buttons must respond. Click Manage Teams as a representative button.
@@ -160,15 +160,13 @@ test.describe("Home button interactivity — regression guard", () => {
     await expect(page.getByTestId("manage-teams-screen")).toBeVisible({ timeout: 10_000 });
   });
 
-  test("Home → Load Saved → Back to Home (modal close) → re-enter Load Saved works", async ({
-    page,
-  }) => {
+  test("Home → Load Saved → Home logo → re-enter Load Saved works", async ({ page }) => {
     // Enter Load Saved — navigates to /saves page.
     await page.getByTestId("home-load-saves-button").click();
     await expect(page.getByTestId("saves-page")).toBeVisible({ timeout: 10_000 });
 
-    // Back button returns to Home screen.
-    await page.getByTestId("saves-page-back-button").click();
+    // The logo returns to the Home screen.
+    await page.getByTestId("header-home").click();
     await expect(page.getByTestId("home-screen")).toBeVisible({ timeout: 10_000 });
 
     // Repeated Load Saved click must work — no lingering backdrop should block it.
