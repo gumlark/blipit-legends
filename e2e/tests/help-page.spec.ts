@@ -4,7 +4,7 @@
  */
 
 import type { Page } from "@playwright/test";
-import { expect, test } from "@playwright/test";
+import { expect } from "@playwright/test";
 
 import {
   loadFixture,
@@ -12,6 +12,7 @@ import {
   playbackButton,
   startGameViaPlayBall,
 } from "../utils/helpers";
+import { pageTest as test } from "../utils/helpers.pages";
 
 const TOPIC_COUNT = 13;
 

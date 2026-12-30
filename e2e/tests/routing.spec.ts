@@ -12,7 +12,7 @@
  * - Incomplete game links offer recovery. Other unknown paths redirect to Home.
  */
 
-import { expect, test } from "@playwright/test";
+import { expect } from "@playwright/test";
 
 import {
   gameScore,
@@ -23,6 +23,7 @@ import {
   startGameViaPlayBall,
   waitForLogLines,
 } from "../utils/helpers";
+import { formTest as test } from "../utils/helpers.pages";
 
 test.describe("Routing — exhibition setup page", () => {
   test.beforeEach(async ({ page }) => {

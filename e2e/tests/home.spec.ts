@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect } from "@playwright/test";
 
 import {
   gameScore,
@@ -9,6 +9,7 @@ import {
   startGameViaPlayBall,
   waitForNewGameDialog,
 } from "../utils/helpers";
+import { pageTest as test } from "../utils/helpers.pages";
 
 test.describe("Home Screen", () => {
   test.beforeEach(async ({ page }) => {
