@@ -124,6 +124,7 @@ export const CLIPS: Record<Exclude<MotionName, LocomotionName>, ClipBuilder> = {
   warmup_throw: everyone.warmupThrow,
   pitch_rub: battery.pitchRub,
   pitch_rosin: battery.pitchRosin,
+  pitch_basket: battery.pitchBasket,
   pitch_sign_nod: battery.pitchSignNod,
   pitch_sign_shake: battery.pitchSignShake,
   catcher_signs: battery.catcherSigns,

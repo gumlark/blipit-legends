@@ -718,6 +718,24 @@ The owner on 2026-12-29: left, right and center have no numbers on them, as in a
 - **Order:** After 27.25 and 25.41, in a small pull request of its own. The parks all have the same shape today; with 23.5 each park shows its own numbers.
 - **Depends on:** Nothing unfinished. **Owner:** Make the 3D picture look real
 
+### Story 13.56: Cameras and light know what is in the way
+
+The owner on 2026-12-29 said yes to using Rapier's rays also for views that are blocked and for shade. This is only about the picture, and no play changes.
+
+- **Cameras:** Before a camera is chosen, rays say whether a player, a foul pole, a wall or a roof covers the ball or whoever has it. Then another camera is taken, or this one moves a little. The net behind home plate may be in the picture, as on television, but doesn't hide the play.
+- **Shade:** Whether a spot is in the shadow of the stands at that moment comes from the park itself. The picture, fans who squint and the lightness of a player who walks from shade into sun all use the same answer.
+- **Done when:** Over many whole games, the share of plays with a covered ball is counted before and after, and is clearly lower. Cameras don't jump more often than now. A replay chooses the same cameras. The rays cost less than a tenth of a millisecond a picture on a phone. It works with every park shape.
+- **Agree with:** 13.32, which changes the same light.
+- **Depends on:** 18.45. **Owner:** Make the 3D picture look real
+
+### Story 13.57: Reflections and softer shadows on strong devices
+
+The owner on 2026-12-29 said yes to this as the round of WebGPU after the next one.
+
+- **Done when:** Helmets, glasses, wet ground and the big screen reflect what is around them in the picture, and shadows are sharp at the feet and get softer farther away, as in real sunlight. Only strong devices with WebGPU get it, and it switches itself off where it costs too much. Nothing flickers at the edge of the picture. The owner compares moving clips without knowing which is which, and the frame time is measured.
+- **Waits for:** a passed trial (15.13).
+- **Owner:** Build and compare WebGPU renderers
+
 ## Epic 14: Broadcast presentation and ways to watch
 
 Everything around the play: graphics, announcers, breaks and where you watch from.
@@ -944,6 +962,16 @@ In Classic, the browser may read a line with an online voice, which sends the wo
 - **Choose:** Rank the lines by how often a game would use them and how much repetition they save. Fill the room that is left with the best ones. A bigger limit is the owner's decision.
 - **Done when:** The chosen lines are listed for the recording work of 14.29. Every other line is kept for later with a reason or removed. A count shows how many written lines have no recording, so the gap can't grow unseen.
 - **After:** #646, which changes the same writer files.
+
+### Story 14.32: Record the 201 new last names
+
+The owner on 2026-12-29: put the names into the game, record them, and can't the announcer use just the first name if he doesn't know the last one? A name without a recording is called by position or number today. No first name is recorded.
+
+- **Done when:** The radio and TV announcers and the stadium announcer say all 300 last names, in batches of about 50, each checked for its words and its sound, with the same voices as now. Each batch goes into the game as it is ready, and the names not recorded yet keep today's way out. The size of the voices stays within its limits (14.29), or the owner decides first.
+- **An option in the same story:** Record the 245 first names, so that an announcer can use the first name when the last one isn't recorded, as for names that players type themselves. The owner's idea. First it is shown what that sounds like in a real call and how much it adds to the download.
+- **Goes with:** 19.32, which puts the names into the game without waiting for the recordings.
+- **Runs next to** the work for the shared world, the owner's word of the same evening.
+- **Depends on:** Nothing unfinished.
 
 ## Epic 15: 3D that is fast, stable and tested
 
@@ -1710,6 +1738,7 @@ Later that evening the owner widened it: the pitcher should push for real, with 
 - **First, only the picture:** [#732](https://github.com/gumlark/blipit-legends/pull/732) makes the drawn hand carry the ball through the release and changes no result. Measured before it, the hand stood still as the ball left it, and about half the arms were too short for the recorded release point.
 - **Then a plan and a trial:** The plan goes into the [one-world folder](one-physics-world/brief.md) and is reviewed before anything is built. The trial has very different pitchers. It shows what a body and fingers in Rapier cost in a skipped game, and that the pitches come out like real ones.
 - **Uses what is there:** The grips and seams of 12.29, each pitcher's form (12.30) and his pitches (18.24).
+- **Plan:** The outline of the real throw is in draft [#755](https://github.com/gumlark/blipit-legends/pull/755), with a trial of one fastball and one curveball. The next steps become stories once its numbers are in.
 - **Depends on:** 18.41. **Owner:** Plan live pitching and swinging, with Switch to the new engine for its place in the engine
 
 ### Story 18.58: One hand for pitches, throws, the bat and the glove
@@ -1738,6 +1767,7 @@ Since 12.30 every pitcher has a form, an arm height and a reach of his own, but 
 The owner said yes to it on 2026-12-29. With 18.45 a simple shape stops the ball, and a formula of our own draws how the net bends.
 
 - **Done when:** The net behind home plate is a soft body in Rapier, hung from its posts and cables. A ball pushes it in, loses its speed there and drops down along it, and the net swings back. What is seen is what Rapier worked out. A skipped game ends the same as a watched one. If the soft net can't promise that, the simple shape goes on deciding where the ball goes, and the owner gets the numbers. The net is awake only when it is hit. The cage in batting practice works the same way. It keeps the picture smooth on a phone.
+- **State:** Draft [#750](https://github.com/gumlark/blipit-legends/pull/750), on top of #721: the drawn net hangs by the real weight of its cord, and the ball falls as that net lets it go. The simple shape in the engine goes on deciding, as said above.
 - **Part of:** the one stadium world (18.52), and the first soft thing in it.
 - **Depends on:** 18.45. **Owner:** Make the 3D sky match the weather
 
@@ -1772,13 +1802,60 @@ The owner on 2026-12-29: a cap can fall off a head, and it is a soft body. Someb
 - **By itself:** A cap flies off in a hard sprint, a dive, a slide or a leap at the wall, and strong wind can take it. A batting helmet comes off on a hard run, a slide or a swing that spins the batter around, and a ball can knock off a helmet or a mask (18.49). It happens because of what the head and the air do, and about as often as in real games, from a named source or within a stated range.
 - **By hand:** The catcher throws his mask away from the ball on a pop fly, and gets it back before the next pitch. Pitchers and others lift the cap to wipe the brow or fix their hair, between pitches only. Batters take the helmet off after an out, on the way in and when they celebrate.
 - **What it does out there:** A cap is soft: it flutters, folds and lies flat. A helmet and a mask are hard: they bounce, roll and come to rest. All of them are bodies in the shared world, so wind moves a cap and nothing sinks into the ground or goes through a player.
+- **A whole head underneath:** The owner added later that evening that whoever has no hat or helmet on must still have the top of his head. Under every cap, helmet and mask there is a closed skull with full hair, for every hairstyle and length, also bald, thinning and gray. No gap or cut edge shows where the cap sat, and the hair is pressed a little flat right after it comes off. The headgear itself is hollow inside, on the ground and in a hand.
 - **Back on:** The player, a teammate, a coach or the bat boy picks it up and puts it on properly before the next pitch, with a hand that really holds it. Nobody bats or runs in the next play without a helmet, and nothing stays on the field after the inning.
 - **The rules:** A ball that touches a cap or a mask on the ground by accident stays in play. Nobody ever throws his gear at a ball. A runner who loses his helmet runs on. Gil (umpire) checks each of them.
-- **Done when:** All of this can be seen in 3D, for left-handers, right-handers and every hairstyle. The hair under a cap that comes off looks right, moves, and fits back under it. The same game comes out watched and skipped, and leaving out what is only for the eye changes nothing in the game. It holds its frame rate on a phone.
+- **Done when:** All of this can be seen in 3D, for left-handers, right-handers and every hairstyle. The hair under a cap that comes off looks right, moves, and fits back under it. The same game comes out watched and skipped, and leaving out what is only for the eye changes nothing in the game. It holds its frame rate on a phone. A test goes through all faces, hairstyles and headgear, and fails if anybody shows an open or missing head.
 - **The owner sees it first:** A cap lost on a dive, a helmet lost on a slide, and the catcher's mask on a pop fly, each until it is back on.
 - **In steps:** The catcher's mask on a pop fly, then the hard helmet, then the soft cap. The small habits come last.
 - **State:** Being planned, after the catcher's blocks with chest protector and shin guards. No code yet.
 - **Depends on:** 18.49. **Uses:** the hair of 13.51 and the hand of 18.58, if that is there by then. **Owner:** Switch to the new engine, with Make 3D players move naturally
+
+### Story 18.64: Players only react to what they can see
+
+The owner on 2026-12-29 said yes to using Rapier's rays for what they are meant for: is anything between an eye and the ball? They also asked for sunglasses, and glare for players. Today the engine knows how close the ball is to the sun for batters and fielders, but nothing ever blocks a view, and nobody can protect his eyes.
+
+- **Who sees the ball:** A ray goes from the eyes to the ball, for the batter, the catcher, the fielders and the plate umpire. A player, a wall or the pitcher's own body can be in the way. Whoever sees the ball late reacts late, and whoever loses it for a moment goes on by what he saw last.
+- **The sun:** Glare follows the sun of that moment, also in a game that turns into evening, when the sun goes down. In the shade of the stands or of a cap's brim there is less of it. Sunglasses cut it for whoever wears them over his eyes, eye black a little if a source supports it. A fielder shields his eyes with his glove or hand, or flips his glasses down. At night, a ball in the lamps can be hard to see.
+- **As small as in real baseball:** Balls lost in the sun are rare. How much each part counts follows a named source or a stated range, and hits, errors and called strikes stay in balance over 10,000 games.
+- **Umpires:** A blocked view may only add to the few wrong calls that umpires make already, never come on top of them unseen.
+- **Done when:** A fielder behind another one starts late, a catcher in front of the umpire can hide a low pitch, and a fly ball out of the sun is harder without glasses than with them, each with a test. The same game comes out watched and skipped, on every device. The time that the rays cost a skipped game is measured first. It comes with an engine version of its own. The announcers may only say that somebody lost the ball if he did.
+- **In 3D:** The player squints or shields his eyes when the engine says that the sun bothers him.
+- **Goes with:** 18.30, whose changing weather shares the sun of the moment, and the glasses of 21.28.
+- **Depends on:** 18.46. **Owner:** Switch to the new engine
+
+### Story 18.65: Glasses and headbands on the move
+
+The owner on 2026-12-29: also how glasses are worn when they aren't on the face, and they have gravity and can go flying too.
+
+- **Where they sit:** Over the eyes, up on the brim or the crown, backwards on the back of the cap or the neck, or hanging from the collar. Each player has a habit of his own and keeps it.
+- **When they move:** Down for the sun and a high fly, up in the shade, at night and in the dugout, and off or up before batting if that is his habit. A hand does it, between pitches or on the way to the ball, never by itself.
+- **They can fly off:** Glasses are hard bodies with a weight and a hold that can give way in a dive, a slide, a collision or a sprint. They bounce, lie on the ground and go along when a cap falls off. A headband or bandana is soft and can slip.
+- **Afterwards:** The same rules as for caps (18.63). Somebody picks them up before the next pitch, a ball that touches them stays in play, and nothing stays on the field after the inning.
+- **Done when:** All of this can be seen in 3D on fielders, batters and catchers, with every cap, hairstyle and beard, and nothing goes through a face, a cap or a hand. Whoever wears his glasses up has no help against glare (18.64). The same game comes out watched and skipped. It holds its frame rate on a phone.
+- **How often:** The habits and how often glasses come off follow named sources or a stated range.
+- **The owner sees it first:** Glasses flipped down for a fly ball, and a pair lost on a dive, until it is back on.
+- **Depends on:** 18.63, 21.28. **Owner:** Switch to the new engine, with Make 3D players move naturally
+
+### Story 18.66: Soft parts of the body move with it
+
+The owner on 2026-12-29: whatever isn't bone and muscle, such as fat, should move as much as it does on real people when they run, swing or pitch. Today a body is one firm shape.
+
+- **What moves:** Belly, cheeks, chest, thighs and upper arms lag behind a little and settle. A lean player shows next to nothing, muscle a little, a heavy one more. How much follows from his weight and build and from how hard he really speeds up or stops.
+- **Always subtle:** It looks like a real athlete, never like a joke about anybody's body.
+- **How:** A few soft masses on springs for each player in the shared world, with the jersey lying on them. If that costs too much, only the nearest players have it, and a slow device leaves it out.
+- **Done when:** Running, swinging, pitching, sliding and being hit show it on a lean, a middle and a heavy player, next to video of real players. It never changes a play: the game comes out the same with it, without it, watched and skipped. No jersey, belt or arm goes through the body. It holds its frame rate on a phone.
+- **The owner sees it first:** The lean and the heavy player side by side, at normal speed and slowed down.
+- **Depends on:** 18.52, 21.29. **Owner:** Make 3D players move naturally, with Let players customize faces and beards
+
+### Story 18.67: Throws, pickoffs and dropped balls fly in Rapier
+
+The batted ball already flies in Rapier. Throws, pickoffs and balls that get away still follow the older formulas. This moves them over, so that every ball in a game follows one set of physics.
+
+- **Same for everybody:** Skipped, watched and managed games use the same path. The wind and the air of the day act on a throw as they do on a hit.
+- **Measured so far:** 200 games before and after: 15.2 hits a game both times, 7.99 and 7.83 runs, 1.23 and 1.33 double plays. All of that is within luck.
+- **Done when:** No ball in a game flies by the older formulas while the physics is loaded. The same seed gives the same game, a skipped league day takes no longer than the limit in 18.38, and the counts stay within luck.
+- **Depends on:** 18.41. **Owner:** Switch to the new engine
 
 ## Epic 19: Teams, saves, leagues and stats
 
@@ -2035,8 +2112,8 @@ The owner on 2026-12-22: the time of day should belong to the game, not to a set
 
 A player's feedback, passed on by the owner on 2026-12-22: "widen the naming pool a bit, at least with the last names of players". League teams drew from 23 last names, so one league had about 12 players with the same one.
 
-- **Done when:** New teams never have the same last name twice, and teams made together use every last name once before one comes back. Nobody is called Adam Adams or like a famous player. League and single teams share one list, of names that the recorded announcers know. First names go from 68 to 245. Saved teams keep their names.
-- **Then:** 201 more last names, for 300 in all. Each comes in with its recordings, in batches, with the announcers' work (Epic 14).
+- **Done when:** New teams never have the same last name twice, and teams made together use every last name once before one comes back. Nobody is called Adam Adams or like a famous player. League and single teams share one list. First names go from 68 to 245. Saved teams keep their names.
+- **Then:** 201 more last names, for 300 in all. They go into the game now, by the owner's word of 2026-12-29, and their recordings follow in 14.32. **Replaces** the rule that each name waits for its recording. Until then an announcer says the position or the number.
 
 ### Story 19.34: The empty champion banner starts the next season
 
@@ -2289,7 +2366,7 @@ The owner on 2026-12-29 asked that the next version gives the demo teams hair an
 
 One of the ideas for a player's look that the owner said yes to on 2026-12-29.
 
-- **Done when:** You can give a player eye black, sunglasses, a necklace, wristbands and one or two arm sleeves. Nothing goes through the face, cap, helmet, hands or sleeves while the player moves. Saved in the same optional part of the look as 21.19, and nobody who exists changes. Shown in 3D in the editor and in the game, on every picture quality.
+- **Done when:** You can give a player eye black, a necklace, wristbands and one or two arm sleeves. Glasses are 21.28. Nothing goes through the face, cap, helmet, hands or sleeves while the player moves. Saved in the same optional part of the look as 21.19, and nobody who exists changes. Shown in 3D in the editor and in the game, on every picture quality.
 - **Order:** After 21.26. **Owner:** Let players customize faces and beards.
 
 ### Story 21.21: Age, freckles and scars
@@ -2334,8 +2411,28 @@ The owner on 2026-12-29: consider the other kind of catcher's mask as an option 
 - **Two kinds:** The traditional one of today, bars and pads over a skull cap, and the one-piece helmet that looks like a hockey goalie's.
 - **Done when:** You can choose the kind for each catcher in the team editor, and see it in 3D there and in the game, in the team's colors, on every picture quality. Saved in the same optional part of the look as 21.19. Without a choice a catcher keeps what he has. Teams that the game makes get both kinds. The shape that a ball meets is the one that is drawn, so it leaves each of them in its own way. The head and beard fit inside.
 - **Taken off (18.63):** The traditional mask is flipped off and the skull cap stays on. The one-piece helmet comes off whole.
+- **Under both:** a whole head with hair, as in 18.63.
 - **Umpires:** They wear both kinds too, if it is the same work.
 - **Depends on:** 18.49. **Owner:** Let players customize faces and beards, with Switch to the new engine
+
+### Story 21.28: Choose glasses, headbands and bandanas
+
+The owner on 2026-12-29 asked for sunglasses, then for different kinds of glasses, and for bandanas or the like. The sunglasses that were part of 21.20 are here now.
+
+- **Glasses:** Sporty wraparounds, flip-downs, classic sunglasses, and clear ones for whoever needs them to see. The colors of lenses and frames can be chosen. No real brands and no copies of their designs.
+- **On the head:** Headbands and bandanas in plain colors or the team's, alone or under a cap or helmet. They are soft cloth, and the hair fits around them.
+- **How he wears them:** Over the eyes, on the cap, backwards on the neck, or on the collar.
+- **Done when:** You can choose all of this for a player in the team editor and see it in 3D there and in the game, on every picture quality. Nothing goes through the face, ears, hair, beard, cap, helmet or mask. The sky and the lamps shine in the lenses, and you can still tell who it is. Saved in the same optional part of the look as 21.19, so nobody who exists changes. Teams that the game makes wear them now and then. Every choice works with a keyboard and a screen reader.
+- **The owner sees it first:** Pictures of every kind, on several faces.
+- **Later parts:** What sunglasses do against glare is 18.64. How they move and fall off is 18.65.
+- **Depends on:** 21.19. **Owner:** Let players customize faces and beards
+
+### Story 21.29: A face that fits the body
+
+The owner on 2026-12-29: why doesn't the face change when the body's weight does? Today height and build change the body only, so a heavy player has a lean man's face.
+
+- **Done when:** Cheeks, chin, jaw and neck get fuller or leaner with the player's weight, smoothly, on every face, in the editor while you move the slider and in the game. It stays the same person: you recognize him at every weight. Beard, hair, cap, helmet, mask and glasses still fit, and the shape that a ball hits changes with the face. Nothing new is saved, since it follows from the weight that is there. An average player looks as before. The owner sees one face at three weights first.
+- **Depends on:** 21.19. **Owner:** Let players customize faces and beards
 
 ## Epic 22: Project tools and older open work
 
@@ -3473,3 +3570,24 @@ Asked for by the owner on 2026-12-29 as a follow-up, once pitching practice is t
 - **Done when, step two:** You make your own grip by placing the fingers on the ball, with a finger, a mouse or the keyboard. Speed, spin and break follow from it by the same model as every other pitch (18.57), so nothing is made up for it. You see the result right after the throw, next to a preset. Places that a hand can't reach aren't offered. A grip can be named, kept on this device and removed.
 - **Open:** Whether an own grip may ever be used in a real game. Until the owner decides, it stays in practice and changes no stats, saves or leagues.
 - **Depends on:** 27.15, 18.57. **Owner:** Play it yourself
+
+### Story 27.30: See where the bat met the ball
+
+In practice "Perfect" used to mean only that the timing was right, so a ball fouled straight back could be "Perfect". Now a swing shows when and where the bat met the ball.
+
+- **Two meters:** Early to late, and on top to under. They can be turned off in the pause menu, under "Batting help".
+- **One headline for both:** Such as "Right on time, but under the ball". "Perfect" and green need the timing, the middle of the ball, the good part of the bat and a ball that was hit well.
+- **Nothing is guessed:** The place comes from what the engine measured.
+- **Done when:** No foul, miss or weak hit is ever "Perfect", for both kinds of hitters, and everything fits on a small phone, upright and sideways.
+- **Pull request:** [#761](https://github.com/gumlark/blipit-legends/pull/761)
+- **Depends on:** 27.14. **Owner:** Play it yourself
+
+### Story 27.31: The pitcher walks to his basket, and hit balls roll until they lie still
+
+Two things between practice pitches that didn't look right. The pitcher shuffled to his basket in a crouch and reached through its wire. The next pitch came 1.8 seconds after a hit had landed, even with the ball still rolling, and then the ball was gone.
+
+- **The pitcher:** He stands up, walks over, takes a ball out over the rim and walks back. The basket is waist-high.
+- **The balls:** The camera stays with a fair ball until it lies still, at most 4 seconds. A tap still goes on at once. The last 12 balls stay on the field, and one that rolls on does so behind the next pitch.
+- **Done when:** His feet don't slide and his hand and legs stay clear of the wire, for both arms. No ball stops in the air or vanishes from the grass.
+- **Pull requests:** [#765](https://github.com/gumlark/blipit-legends/pull/765), [#766](https://github.com/gumlark/blipit-legends/pull/766)
+- **Depends on:** 27.19. **Owner:** Play it yourself, with Switch to the new engine

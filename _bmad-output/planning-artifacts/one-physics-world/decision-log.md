@@ -27,6 +27,9 @@ status: planned, nothing swapped yet
 - **Gloves are broken in:** pliable leather that closes around the ball, with every player's hand inside. Story 18.61.
 - **Fielders throw for real too:** with the pitcher's body, hand and release, and every kind of catch is decided by the glove. Stories 18.62 and 18.46.
 - **Caps, helmets and masks are bodies too, once they leave a head:** caps soft, helmets and masks hard. Stories 18.63 and 21.27.
+- **Sight by Rapier's rays:** who can see the ball, and how the sun gets in the way, is decided in the engine. Story 18.64. Cameras and shade use rays for the picture only. Story 13.56.
+- **Glasses are hard bodies, headbands and bandanas soft ones,** once they come loose. Story 18.65.
+- **Soft parts of a player's body move with it,** for the eye only. Story 18.66.
 - **The net becomes a soft body in Rapier,** after the simple shape. Story 18.60. The steel foul poles belong to 18.45.
 
 ## The discussion: for and against

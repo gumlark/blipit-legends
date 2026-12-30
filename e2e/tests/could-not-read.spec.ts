@@ -1,4 +1,6 @@
-import { expect, test } from "@playwright/test";
+import { expect } from "@playwright/test";
+
+import { pageTest as test } from "../utils/helpers.pages";
 
 /** A device whose storage can't be opened, which is what a full one can come to. */
 test.describe("Saved data that can't be opened", () => {

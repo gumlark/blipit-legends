@@ -56,18 +56,12 @@ function SavesRouteEl() {
     <div data-testid="saves-mock">
       {ctx.hasActiveSession && <span data-testid="back-to-game-mock" />}
       <button onClick={ctx.onSaveDeleted}>Delete</button>
-      <button onClick={ctx.onBackToHome}>Home</button>
     </div>
   );
 }
 
 function TeamsRouteEl() {
-  const ctx = useOutletContext<AppShellOutletContext>();
-  return (
-    <div data-testid="manage-teams-screen-mock">
-      <button onClick={ctx.onBackToHome}>Back</button>
-    </div>
-  );
+  return <div data-testid="manage-teams-screen-mock" />;
 }
 
 /**
@@ -333,6 +327,20 @@ describe("AppShell", () => {
     expect(screen.getByTestId("contact-page-mock")).toBeInTheDocument();
     expect(screen.queryByTestId("home-screen-mock")).not.toBeInTheDocument();
   });
+
+  it.each(["/teams", "/exhibition/new", "/saves", "/stats"])(
+    "returns home from %s through the logo",
+    async (path) => {
+      const user = userEvent.setup();
+      renderAppShell(path);
+      const logo = screen.getByRole("link", { name: "BlipIt Baseball Legends Home" });
+      expect(logo).toHaveAttribute("href", "/");
+      expect(logo).not.toHaveAttribute("aria-current");
+      await user.click(logo);
+      expect(screen.getByTestId("home-screen-mock")).toBeVisible();
+      expect(logo).toHaveAttribute("aria-current", "page");
+    },
+  );
 
   it("keeps the header across routes and marks nested sections", async () => {
     const user = userEvent.setup();

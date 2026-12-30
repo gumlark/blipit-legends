@@ -133,7 +133,7 @@ const PauseMenu: React.FunctionComponent<Props> = (props) => {
           )}
           <PageList
             pages={[
-              { name: "help", title: TITLES.help, now: "Timing, strike zone" },
+              { name: "help", title: TITLES.help, now: "Timing, strike zone, meters" },
               {
                 name: "shared",
                 title: TITLES.shared,
