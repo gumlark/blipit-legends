@@ -152,6 +152,8 @@ export class ActorDraft {
    */
   private carrying: { t0: number; end: number; turns: number; until: number } | null = null;
 
+  private release: Release | null = null;
+
   private isCarried(t: number): boolean {
     return this.carrying !== null && t > this.carrying.t0 && t < this.carrying.until;
   }
@@ -635,9 +637,25 @@ export class ActorDraft {
     this.track.reaches.push({ t, hand, target, ease, ...(like && { like }) });
   }
 
-  /** Lets a pitch go, with the hand as fast as the ball and turned for its spin. */
+  /** Lets a pitch go, with the hand as fast as the ball and turned for its spin (`finished`). */
   letsGo(release: Release): void {
-    this.track.reaches.push(releaseOf(this.fresh(), release));
+    this.release = release;
+    this.reach("throwing", release.t, release.at, 0.18);
+  }
+
+  /**
+   * `track` with the throw worked out. Only now, because what he does next, such as going after a ball
+   * that comes back at him, already changes how he stands as he lets go.
+   */
+  finished(track: ActorTrack): ActorTrack {
+    const { release } = this;
+    if (!release) return track;
+    const lets = track.reaches.findIndex((r) => r.t === release.t && r.hand === "throwing");
+    const others = track.reaches.filter((_, i) => i !== lets);
+    return {
+      ...track,
+      reaches: track.reaches.with(lets, releaseOf({ ...track, reaches: others }, release)),
+    };
   }
 
   hand(hand: HandKind, t: number): Vec3 {

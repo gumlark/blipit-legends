@@ -308,14 +308,16 @@ export class ScriptDraft {
   }
 
   finish(event: PlayEvent, duration: number): PlayScript {
-    const waited = [...this.actors.values()].map(({ track }) =>
-      fillWaits(track, {
-        quiet: this.quiet,
-        seed: `${event.seq}`,
-        duration,
-        shots: this.shots,
-        worn: weariness(event.before),
-      }),
+    const waited = [...this.actors.values()].map((actor) =>
+      actor.finished(
+        fillWaits(actor.track, {
+          quiet: this.quiet,
+          seed: `${event.seq}`,
+          duration,
+          shots: this.shots,
+          worn: weariness(event.before),
+        }),
+      ),
     );
     const { actors, ball, spareBalls } = handleBall(waited, {
       ball: this.ball,

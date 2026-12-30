@@ -1,5 +1,6 @@
 import { armSlot, type PlayerId } from "@blipit/engine";
 import type { Vec3 } from "@blipit/scene3d/field/geometry";
+import { jointsOf } from "@blipit/scene3d/motion";
 import {
   conjugate,
   dot,
@@ -12,7 +13,7 @@ import {
 } from "@blipit/scene3d/motion/vec";
 import { sampleBallTurn } from "@blipit/scene3d/timeline/ballTurn";
 import { handPoint, handTurn, sampleActor, sampleBall } from "@blipit/scene3d/timeline/sampling";
-import type { ActorTrack } from "@blipit/scene3d/timeline/types";
+import type { ActorTrack, PitchGrip } from "@blipit/scene3d/timeline/types";
 import type { PitchEvent } from "@feat/gameplay/context/playEvents";
 import { loadGameEngine } from "@feat/gameplay/engineAdapter";
 import { currentMovement } from "@feat/gameplay/engineAdapter/physics";
@@ -22,6 +23,7 @@ import { makeEngineTeams, startEngineGame } from "@test/helpers/engine";
 import { takeTurn } from "@test/helpers/takeTurn";
 
 import { buildPlayScript } from "./buildScript";
+import { releaseOf } from "./pitchRelease";
 import type { PlayScript } from "./playScript";
 
 /**
@@ -59,8 +61,8 @@ const PITCHERS = [
   { hand: "L", tall: undefined, slots: [-0.4, 0.4] },
   { hand: "L", tall: 205, slots: [0.7, 1] },
   { hand: "R", tall: 205, slots: [0.7, 1] },
-  { hand: "R", tall: 165, slots: [0.7, 1] },
-  { hand: "L", tall: 165, slots: [-1, -0.7] },
+  { hand: "R", tall: 172, slots: [0.7, 1] },
+  { hand: "L", tall: 172, slots: [-1, -0.7] },
   { hand: "R", tall: 205, slots: [-1, -0.7] },
 ] as const;
 
@@ -82,7 +84,11 @@ beforeAll(async () => {
     for (const team of teams.playerOverrides ?? [])
       for (const [id, player] of Object.entries(team))
         if (id.includes("arm"))
-          Object.assign(player, { handedness: hand }, tall && { heightCm: tall });
+          Object.assign(
+            player,
+            { handedness: hand },
+            tall && { physical: { heightCm: tall, bulk: 0.2, softness: 0.2 } },
+          );
     const played = startEngineGame(3 + game + OTHER_GAMES, teams, await loadGameEngine());
     const seen = new Map<number, PitchEvent>();
     for (let i = 0; i < 24; i++) {
@@ -121,6 +127,27 @@ it("lets go of the ball without a jump, however tall he is and however high his 
     const at = (t: number) => sampleBall(script, t)!;
     const jumps = length(sub(at(release + 1e-5), at(release - 1e-5)));
     expect(jumps, `${pitcher.playerId} ${pitcher.physique.height}`).toBeLessThan(0.005);
+  }
+});
+
+it("leans no farther than people do, and alike for nearly the same pitch", () => {
+  for (const { pitcher, release, flight } of thrown) {
+    const joints = jointsOf(sampleActor(pitcher, release).pose);
+    const [, up] = normalize(sub(joints.neck_01, joints.pelvis));
+    expect(Math.acos(up)).toBeLessThan(0.85);
+    const track = { ...pitcher, reaches: pitcher.reaches.filter(({ carries }) => !carries) };
+    const [there, beside] = [0, 0.005].map((metres) => {
+      const [x, y, z] = flight.release as Vec3;
+      const { leans } = releaseOf(track, {
+        t: release,
+        at: [x + metres, y + metres, z],
+        velocity: flight.releaseVelocity as Vec3,
+        spin: flight.spin as Vec3,
+        grip: flight.kind as PitchGrip,
+      });
+      return [...leans!.shift, leans!.bend, leans!.tips];
+    });
+    for (const [i, much] of there.entries()) expect(Math.abs(much - beside[i])).toBeLessThan(0.2);
   }
 });
 

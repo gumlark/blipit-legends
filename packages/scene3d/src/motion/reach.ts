@@ -340,27 +340,34 @@ const LETS_GO_AT = [0.5, 0.534] as const;
  * How much of the ball's speed the arm may bring by getting longer. An elbow that is almost straight
  * lengthens it slowly, so nearly all of the speed has to come from swinging it.
  */
-const LENGTHENS = 0.35;
-/** Hips across, up and out, metres, then the trunk's bend and tip, radians: at least and at most. */
-const LEANS: readonly (readonly [number, number])[] = [
-  [-0.35, 0.35],
-  [-0.15, 0.16],
-  [-0.1, 0.45],
-  [-0.15, 0.5],
-  [-0.5, 0.5],
-];
-/** What each of them costs, so that nobody leans more than the throw needs. */
-const COSTS = [0.35, 0.35, 0.12, 0.12, 0.12];
-/** More than this, and the search looks once more, from a body that already leans well out. */
-const STRAINED = 0.1;
-const FARTHER = [0, -0.05, 0.3, 0.3, 0];
-const FIRST_STEP = 0.12;
-const LAST_STEP = 0.002;
+const LENGTHENS = 0.45;
+/** Radians from upright that a trunk goes before it gets hard. */
+const BENT_OVER = 0.75;
+/** What each part of a lean costs: hips across, up and out, a metre; bend and tip, a radian. */
+const COSTS = [0.45, 0.5, 0.2, 0.3, 0.3];
+const ROUNDS = 16;
+const NUDGE = 1e-4;
+
+/** The step that brings `off` closest to nothing, given what each part does to it. */
+const bestStep = (parts: readonly (readonly number[])[], off: readonly number[]): number[] => {
+  const sum = (a: readonly number[], b: readonly number[]) =>
+    a.reduce((total, v, i) => total + v * b[i], 0);
+  // The costs are among the parts, so that there is always one answer. Gauss, without exchanges.
+  const rows = parts.map((part) => [...parts.map((other) => sum(part, other)), -sum(part, off)]);
+  for (const [i, row] of rows.entries())
+    for (const [n, other] of rows.entries()) {
+      if (n === i) continue;
+      const share = other[i] / row[i];
+      for (let k = i; k < other.length; k += 1) other[k] -= share * row[k];
+    }
+  return rows.map((row, i) => row[row.length - 1] / row[i]);
+};
 
 /**
  * What the body has to do for the throwing hand to let go of a ball at `target` that leaves toward
  * `way`: the arm long enough, and square enough to the throw. Only the front foot stands by then:
- * the hips have pulled the back one off the rubber.
+ * the hips have pulled the back one off the rubber. Always worked out from no lean at all, a few
+ * rounds of least squares, so that nearly the same pitch gets nearly the same lean.
  */
 export const leanFor = (pose: BodyPose, target: Vec3, way: Vec3, throws: "L" | "R" = "R"): Lean => {
   const side = throwingSide(throws);
@@ -376,44 +383,46 @@ export const leanFor = (pose: BodyPose, target: Vec3, way: Vec3, throws: "L" | "
     tips,
   });
   const over = (v: number, most: number): number => Math.max(0, v - most);
-  const strain = (tried: readonly number[]): number => {
+  /** Everything that is wrong with a lean, each in its own measure. */
+  const wrongs = (tried: readonly number[]): number[] => {
     const leaning = { lean: leanOf(tried), share: 1, throws };
     const swung = swingArm(pose, reachOut(pose, leaning, target), leaning);
     const { wrist } = handOf(swung, side);
-    const shoulder = shoulderOf(solveTorso(swung, REST_SKELETON), side, wrist);
+    const torso = solveTorso(swung, REST_SKELETON);
+    const shoulder = shoulderOf(torso, side, wrist);
     const arm = length(sub(wrist, shoulder));
-    const lengthens = dot(normalize(sub(target, shoulder)), way);
-    const leg = length(sub(add(swung.pelvis, socket), ankle));
-    return (
-      (40 * over(arm, LETS_GO_AT[1])) ** 2 +
-      (3 * over(LETS_GO_AT[0], arm)) ** 2 +
-      (0.8 * over(lengthens, LENGTHENS)) ** 2 +
-      (20 * over(leg, LEG_REACH * 0.99)) ** 2 +
-      tried.reduce((sum, v, i) => sum + (COSTS[i] * v) ** 2, 0)
+    const neck = add(torso.chestOrigin, rotate(torso.chest, boneOffset(REST_SKELETON, "neck_01")));
+    const up = normalize(sub(neck, swung.pelvis));
+    return [
+      60 * over(arm, LETS_GO_AT[1]),
+      3 * over(LETS_GO_AT[0], arm),
+      0.4 * over(dot(normalize(sub(target, shoulder)), way), LENGTHENS),
+      20 * over(length(sub(add(swung.pelvis, socket), ankle)), LEG_REACH * 0.99),
+      1.5 * over(Math.acos(clamp(up[1], -1, 1)), BENT_OVER),
+      ...tried.map((v, i) => COSTS[i] * v),
+    ];
+  };
+  const amount = (off: readonly number[]) => off.reduce((sum, v) => sum + v * v, 0);
+  let lean = COSTS.map(() => 0);
+  let off = wrongs(lean);
+  for (let round = 0; round < ROUNDS; round += 1) {
+    const parts = lean.map((_, i) =>
+      wrongs(lean.map((v, n) => (n === i ? v + NUDGE : v))).map((v, k) => (v - off[k]) / NUDGE),
     );
-  };
-  const eased = (start: readonly number[]): { best: readonly number[]; least: number } => {
-    let best = start;
-    let least = strain(best);
-    for (let step = FIRST_STEP; step > LAST_STEP; ) {
-      let better = false;
-      for (const [i, [low, high]] of LEANS.entries())
-        for (const by of [step, -step]) {
-          const tried = best.map((v, n) => (n === i ? clamp(v + by, low, high) : v));
-          const strained = strain(tried);
-          if (strained >= least) continue;
-          [best, least, better] = [tried, strained, true];
-          break;
-        }
-      if (!better) step /= 2;
+    const step = bestStep(parts, off);
+    // Not all the way at once: what is far off now looks different from nearer by.
+    let most = Math.min(1, 0.2 / Math.max(...step.map(Math.abs), 1e-9));
+    const before = amount(off);
+    for (let tries = 0; tries < 5; tries += 1, most /= 2) {
+      const next = lean.map((v, i) => v + step[i] * most);
+      const left = wrongs(next);
+      if (amount(left) >= before) continue;
+      [lean, off] = [next, left];
+      break;
     }
-    return { best, least };
-  };
-  const first = eased(LEANS.map(() => 0));
-  if (first.least < STRAINED) return leanOf(first.best);
-  // Stuck on the way there: from farther over the front leg there is often a better one.
-  const second = eased(FARTHER);
-  return leanOf(second.least < first.least ? second.best : first.best);
+    if (before - amount(off) < 1e-7) break;
+  }
+  return leanOf(lean);
 };
 
 /** Turns the throwing hand round the ball in it, by a turn in the hand's own frame (`handFrame`). */
