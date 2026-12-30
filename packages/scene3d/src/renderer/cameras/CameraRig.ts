@@ -173,7 +173,8 @@ export class CameraRig {
     this.metres = Math.hypot(...target.map((v, axis) => v - position[axis]));
     // The loose ball can travel well beyond the first-base line while a runner reaches third.
     const overthrow = shot === overthrows.get(script);
-    const widest = shot.includeRunners && upright ? (overthrow ? 106 : 92) : undefined;
+    // Nor does a narrower lens hold a throw from deep left with the runners on a tall phone.
+    const widest = shot.includeRunners && upright ? (overthrow ? 106 : 96) : undefined;
     const wanted = [...target, fovFor(framing, this.metres, this.camera.aspect, widest)];
 
     // The same camera swings round to its next subject; any other is a cut.

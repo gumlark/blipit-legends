@@ -71,7 +71,7 @@ const keptBy = (ball: Ball, surface: Surface, into: Vector): number => {
  * Rapier limits the friction of a blow by the push that stops the ball, and adds the bounce after
  * that. In a real blow the push of the bounce rubs as well, so its share is added to the grip here.
  */
-export const gripInBlow = (ball: Ball, { bounce, grip }: Surface) =>
+export const gripInBlow = (ball: Pick<Ball, "bounce">, { bounce, grip }: Surface) =>
   grip * (1 + ball.bounce * bounce);
 
 /** Every collider is made here: the two things that touch have to be multiplied. */
