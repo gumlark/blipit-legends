@@ -20,8 +20,8 @@ export interface BoothLine {
   /** Recordings that say exactly these words, in order. Without them the line is synthesized. */
   clips?: string[];
   /**
-   * Say it with the studio voice even in a recorded game. Used when the recordings have no line
-   * for this play, and silence would be worse than a second voice for one sentence.
+   * The recordings have no line for this play. A recorded game shows it as a caption for as long as
+   * it takes to read, and never says it with another voice.
    */
   unrecorded?: boolean;
 }
