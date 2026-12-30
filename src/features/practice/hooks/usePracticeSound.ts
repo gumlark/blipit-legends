@@ -60,7 +60,8 @@ export const usePracticeSound = (identity: string, paused: boolean) => {
   /** Plays what is heard between two moments. `rate` is how fast the picture runs. */
   const onHeard = React.useCallback((script: PlayScript, { from, to, rate }: Heard) => {
     const now = performance.now() / 1000;
-    if (heard.current !== script) audio.current?.prepareSounds(script.cues, from);
+    // A late swing sets the clock back, to before the crack.
+    if (heard.current !== script) audio.current?.prepareSounds(script.cues, Math.min(from, to));
     heard.current = script;
     for (const cue of script.cues) {
       if (cue.kind !== "sound" || cue.t > to) continue;

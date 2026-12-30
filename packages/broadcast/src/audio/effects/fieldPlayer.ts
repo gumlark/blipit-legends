@@ -96,7 +96,11 @@ export const createFieldPlayer = (
         const count = heard.get(sound) ?? 0;
         heard.set(sound, count + 1);
         const [made, blow] = metBy(sound, touch);
-        return [made, count % TAKES, blow];
+        const next = [made, count % TAKES, blow] as const;
+        // One that is there already counts as new, so that the others don't push it out.
+        const ready = blow && readyOf(...next);
+        if (ready && blows.delete(keyOf(...next))) blows.set(keyOf(...next), ready);
+        return next;
       });
       if (toMake.length) timer = setTimeout(makeNext, 0);
     },

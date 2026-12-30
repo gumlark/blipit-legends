@@ -84,6 +84,10 @@ it("ends the swish at the crack, and lets that of a miss go on", () => {
   expect(prepareSounds.mock.calls.filter(([cues]) => cues === hit.cues)).toEqual([
     [hit.cues, step.from],
   ]);
+  // A late swing sets the clock back.
+  const late = hears("bat_solid");
+  result.current.onHeard(late, { ...step, from: 2.004, to: 1.996 });
+  expect(prepareSounds).toHaveBeenLastCalledWith(late.cues, 1.996);
   expect(lasts).toHaveBeenCalledExactlyOnceWith(0);
   expect(playSound).toHaveBeenLastCalledWith("bat_solid", PLATE, 1, undefined, TOUCH);
   unmount();

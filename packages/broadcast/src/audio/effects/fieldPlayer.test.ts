@@ -62,6 +62,29 @@ it("only makes what is still to come, and stops for a newer play and at the end"
   expect(set.made).toHaveBeenCalledOnce();
 });
 
+it("keeps what the play still needs, however many others are made", () => {
+  const set = setUp();
+  // As many as are kept, all different.
+  const others = Array.from({ length: 59 }, (_, i) =>
+    cue(3 + i, "bat_foul", {
+      speed: 8 + 5 * (1 + (i % 9)),
+      slip: 0,
+      off: [-0.2, -0.1, 0, 0.1, 0.06, -0.06, 0.2][Math.floor(i / 9)],
+    }),
+  );
+  const [, landing] = PLAY;
+  set.player.prepare([landing!]);
+  vi.runAllTimers();
+  set.player.prepare(others);
+  vi.runAllTimers();
+  // It is the oldest by now, and the next one that is made pushes the oldest out.
+  set.player.prepare([landing!, cue(1, "bat_foul", { speed: 60, slip: 300 })]);
+  vi.runAllTimers();
+  set.made.mockClear();
+  play(set, [landing!]);
+  expect(set.made).not.toHaveBeenCalled();
+});
+
 it("has the full crack ready for any ball that is squared up", () => {
   const set = setUp();
   const square = { speed: 70, slip: 5, off: 0, out: 45 };
