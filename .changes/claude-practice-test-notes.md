@@ -1,5 +1,5 @@
 ---
-level: patch
+level: minor
 ---
 
 - Batting practice says how far a hit flew before its first bounce, and that a pitch's speed is its speed in a real game. Fouls count as contact.
