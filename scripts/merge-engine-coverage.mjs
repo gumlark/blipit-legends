@@ -7,12 +7,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
-import {
-  belowThreshold,
-  coverageFrom,
-  summarize,
-  thresholdsFrom,
-} from "./merge-broadcast-coverage.mjs";
+import { belowThreshold, coverageFrom, summarize, thresholdsFrom } from "./coverage-reports.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const CONFIG = path.join(ROOT, "packages/engine/vitest.config.ts");

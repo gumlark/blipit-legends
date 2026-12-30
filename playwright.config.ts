@@ -22,12 +22,12 @@ export default defineConfig({
   expect: { timeout: 20_000 },
   // In CI: each shard writes a blob report; the merge-reports job combines them
   // into a single HTML report (playwright-report-merged artifact, 14-day retention).
-  // "line" reporter prints each test result immediately as it finishes, so
+  // "list" prints each test with its seconds as it finishes, which shows what makes a run slow, and
   // failures surface during the run rather than only at the end.  This lets
   // you start fixing the first failing test while remaining shards are still
   // running, instead of waiting for the full shard to complete.
   reporter: isCI
-    ? [["github"], ["blob"], ["line"]]
+    ? [["github"], ["blob"], ["list"]]
     : [["line"], ["json", { outputFile: "playwright-report/report.json" }]],
   use: {
     baseURL: "http://localhost:5173",

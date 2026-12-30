@@ -8,24 +8,23 @@ import { fileURLToPath } from "node:url";
 
 import { vitestArguments } from "../broadcast-tests.mjs";
 import { split } from "../unit-tests.mjs";
-import { expectedCoverageReports } from "../merge-broadcast-coverage.mjs";
 import { expectedPlaywrightReports } from "./validate-playwright-reports.mjs";
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
 const workflows = join(root, ".github/workflows");
 const workflow = readFileSync(join(workflows, "ci.yml"), "utf8");
-const broadcastJob = workflow.split("\n  broadcast:\n")[1].split("\n  broadcast-coverage:\n")[0];
+const broadcastJob = workflow.split("\n  broadcast:\n")[1].split("\n  # The required check.")[0];
 const browserWorkflow = readFileSync(join(workflows, "playwright-e2e.yml"), "utf8");
-const browserJob = browserWorkflow.split("\n  e2e:\n")[1].split("\n  webkit:\n")[0];
+const browserJob = browserWorkflow.split("\n  e2e:\n")[1].split("\n  required-names:\n")[0];
 
 const broadcastParts = (job = broadcastJob) => {
   const matrix = job.match(/^      matrix:\n([\s\S]*?)^    steps:/m)?.[1];
   assert.ok(matrix, "broadcast matrix is missing");
-  const entries = matrix.match(/^[ \t]+part:[ \t]*\n[ \t]+\[[ \t]*\n([\s\S]*?)^[ \t]+\]/m)?.[1];
+  const entries = matrix.match(/^ +part:\s*\[([^\]]*)\]/m)?.[1];
   assert.ok(entries, "broadcast matrix.part must be a YAML flow list");
   return entries
-    .split("\n")
-    .map((part) => part.trim().replace(/,$/, ""))
+    .split(",")
+    .map((part) => part.trim())
     .filter(Boolean);
 };
 
@@ -51,7 +50,6 @@ test("CLI shards select current listed files once and counted excludes those sam
     parsed.map(({ index }) => index).sort((a, b) => a - b),
     Array.from({ length: count }, (_, index) => index + 1),
   );
-  assert.equal(expectedCoverageReports.length, parts.length);
   const selected = parsed.flatMap(({ part, index, count: shardCount }) => {
     const files =
       vitestArguments(["long", `${index}/${shardCount}`, "--coverage"])?.slice(1, -1) ?? [];
@@ -95,8 +93,8 @@ test("historical rounded averages improve held-out balance without changing hist
 
 test("one ready PR cannot block another PR or master on a shared shard", () => {
   for (const [source, job, prefix, size] of [
-    [workflow, broadcastJob, "ci-", 13],
-    [browserWorkflow, browserJob, "playwright-e2e-", 9],
+    [workflow, broadcastJob, "ci-", 6],
+    [browserWorkflow, browserJob, "playwright-e2e-", 10],
   ]) {
     // A run may supersede its own stale revision. Independent runs share only runner capacity.
     assert.match(source, /^  push:\n    branches:\n      - master$/m);
@@ -107,12 +105,12 @@ test("one ready PR cannot block another PR or master on a shared shard", () => {
     assert.match(job, /^      fail-fast: false$/m);
     assert.equal(Number(job.match(/max-parallel: (\d+)/)?.[1]), size);
   }
-  assert.equal(new Set(broadcastParts()).size, 13);
+  assert.equal(new Set(broadcastParts()).size, 6);
   assert.match(browserJob, /^    needs: \[select-browser\]$/m);
   assert.match(browserJob, /^    if: \$\{\{ !cancelled\(\) && /m);
   assert.match(
     browserJob,
-    /^    name: E2E \(\$\{\{ matrix\.browser \}\}-\$\{\{ matrix\.browser == 'webkit' && 'part' \|\| 'shard' \}\}-\$\{\{ matrix\.shardIndex \}\}\)$/m,
+    /^    name: E2E \(\$\{\{ matrix\.browser \}\}-\$\{\{ matrix\.browser == 'league' && 'shard' \|\| 'part' \}\}-\$\{\{ matrix\.shardIndex \}\}\)$/m,
   );
   assert.match(
     browserJob,
@@ -120,7 +118,7 @@ test("one ready PR cannot block another PR or master on a shared shard", () => {
   );
   assert.match(browserJob, /name: Require successful browser selection[\s\S]*?run: exit 1/);
   const rows = [...browserJob.matchAll(/- browser: (\w+)\n\s+shardIndex: (\d+)/g)];
-  assert.equal(rows.length, 9);
+  assert.equal(rows.length, 10);
   assert.deepEqual(
     expectedPlaywrightReports.slice().sort(),
     rows.map(([, browser, index]) => "report-" + browser + "-" + index + ".zip").sort(),
@@ -128,9 +126,16 @@ test("one ready PR cannot block another PR or master on a shared shard", () => {
 });
 
 test("the checks that master asks for by name fail when any part of the browser tests does", () => {
-  const job = browserWorkflow.split("\n  webkit:\n")[1].split("\n  merge-reports:\n")[0];
-  assert.match(job, /^    name: E2E \(webkit-shard-\$\{\{ matrix\.check \}\}\)$/m);
-  assert.match(job, /^        check: \[1, 2, 3\]$/m);
+  const job = browserWorkflow.split("\n  required-names:\n")[1].split("\n  merge-reports:\n")[0];
+  assert.match(job, /^    name: E2E \(\$\{\{ matrix\.check \}\}\)$/m);
+  assert.deepEqual(job.match(/\w+-shard-\d/g), [
+    "chromium-shard-1",
+    "chromium-shard-2",
+    "chromium-shard-3",
+    "webkit-shard-1",
+    "webkit-shard-2",
+    "webkit-shard-3",
+  ]);
   assert.match(job, /^    needs: \[e2e\]$/m);
   assert.match(job, /^    if: \$\{\{ !cancelled\(\) && /m);
   assert.match(job, /RESULT: \$\{\{ needs\.e2e\.result \}\}/);
@@ -149,10 +154,8 @@ test("the checks that master asks for by name fail when any part of the browser 
 });
 
 test("jobs time out and retain all merge inputs for retries", () => {
-  for (const job of [broadcastJob, browserJob]) {
-    assert.match(job, /^    timeout-minutes: 45$/m);
-    assert.match(job, /retention-days: 30/);
-  }
+  for (const job of [broadcastJob, browserJob]) assert.match(job, /^    timeout-minutes: 45$/m);
+  assert.match(browserJob, /retention-days: 30/);
   assert.match(browserWorkflow, /select-browser:\n[\s\S]*?run: node scripts\/what-to-check\.mjs/);
   assert.match(
     browserWorkflow,
@@ -288,7 +291,6 @@ test("required build accepts only expected coverage skips", () => {
     workflow,
     /needs: \[select-broadcast\]\s+if: needs\.select-broadcast\.outputs\.needed == 'true'/,
   );
-  assert.match(workflow, /needs: \[select-broadcast, broadcast\]/);
   assert.match(workflow, /engine-coverage-merge/);
   const script = scriptAfter("The tests and the build have passed");
   const good = {
@@ -297,29 +299,25 @@ test("required build accepts only expected coverage skips", () => {
     SELECTION: "success",
     BROADCAST_NEEDED: "false",
     BROADCAST: "skipped",
-    BROADCAST_COVERAGE: "skipped",
     ENGINE_COVERAGE_NEEDED: "false",
     ENGINE_COVERAGE: "skipped",
   };
   for (const [overrides, success] of [
-    [{ BROADCAST_NEEDED: "true", BROADCAST: "success", BROADCAST_COVERAGE: "success" }, true],
-    [{ BROADCAST_NEEDED: "false", BROADCAST: "skipped", BROADCAST_COVERAGE: "skipped" }, true],
+    [{ BROADCAST_NEEDED: "true", BROADCAST: "success" }, true],
+    [{ BROADCAST_NEEDED: "false", BROADCAST: "skipped" }, true],
     [{ ENGINE_COVERAGE_NEEDED: "true", ENGINE_COVERAGE: "success" }, true],
     [{ ENGINE_COVERAGE_NEEDED: "true", ENGINE_COVERAGE: "skipped" }, false],
     [{ ENGINE_COVERAGE_NEEDED: "false", ENGINE_COVERAGE: "success" }, false],
     [{ ENGINE_COVERAGE_NEEDED: "", ENGINE_COVERAGE: "skipped" }, false],
-    [{ BROADCAST_NEEDED: "true", BROADCAST: "skipped", BROADCAST_COVERAGE: "skipped" }, false],
-    [{ BROADCAST_NEEDED: "true", BROADCAST: "success", BROADCAST_COVERAGE: "failure" }, false],
-    [{ BROADCAST_NEEDED: "true", BROADCAST: "cancelled", BROADCAST_COVERAGE: "skipped" }, false],
-    [{ BROADCAST_NEEDED: "true", BROADCAST: "success", BROADCAST_COVERAGE: "cancelled" }, false],
-    [{ BROADCAST_NEEDED: "false", BROADCAST: "failure", BROADCAST_COVERAGE: "skipped" }, false],
-    [{ BROADCAST_NEEDED: "", BROADCAST: "skipped", BROADCAST_COVERAGE: "skipped" }, false],
+    [{ BROADCAST_NEEDED: "true", BROADCAST: "skipped" }, false],
+    [{ BROADCAST_NEEDED: "true", BROADCAST: "cancelled" }, false],
+    [{ BROADCAST_NEEDED: "false", BROADCAST: "failure" }, false],
+    [{ BROADCAST_NEEDED: "", BROADCAST: "skipped" }, false],
     [
       {
         UNIT: "failure",
         BROADCAST_NEEDED: "false",
         BROADCAST: "skipped",
-        BROADCAST_COVERAGE: "skipped",
       },
       false,
     ],
@@ -328,7 +326,6 @@ test("required build accepts only expected coverage skips", () => {
         SELECTION: "failure",
         BROADCAST_NEEDED: "false",
         BROADCAST: "skipped",
-        BROADCAST_COVERAGE: "skipped",
       },
       false,
     ],
