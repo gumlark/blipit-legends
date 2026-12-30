@@ -1799,7 +1799,7 @@ The owner on 2026-12-29: real throwing from the players, and real catching too. 
 
 The owner on 2026-12-29: a cap can fall off a head, and it is a soft body. Somebody has to put it back on. The pitcher and other players take theirs off now and then. The same goes for helmets, and for the catcher's mask on a pop fly. Today nothing ever leaves a head: the catcher chases a pop fly with his mask on.
 
-- **By itself:** A cap flies off in a hard sprint, a dive, a slide or a leap at the wall, and strong wind can take it. A batting helmet comes off on a hard run, a slide or a swing that spins the batter around, and a ball can knock off a helmet or a mask (18.49). It happens because of what the head and the air do, and about as often as in real games, from a named source or within a stated range.
+- **By itself:** A cap flies off in a hard sprint, a dive, a slide or a leap at the wall, and strong wind can take it. A batting helmet comes off on a hard run, a slide or a swing that spins the batter around, and a ball can knock off a helmet or a mask (18.49). It happens because of what the head and the air do, and about as often as in real games. Helmets come off mostly on triples, seldom on doubles and hardly ever on the way to first. No count for the whole league was found, so our own shares are guesses, marked as such and judged by eye. A loose cap or helmet is a player's habit, and he keeps it.
 - **By hand:** The catcher throws his mask away from the ball on a pop fly, and gets it back before the next pitch. Pitchers and others lift the cap to wipe the brow or fix their hair, between pitches only. Batters take the helmet off after an out, on the way in and when they celebrate.
 - **What it does out there:** A cap is soft: it flutters, folds and lies flat. A helmet and a mask are hard: they bounce, roll and come to rest. All of them are bodies in the shared world, so wind moves a cap and nothing sinks into the ground or goes through a player.
 - **A whole head underneath:** The owner added later that evening that whoever has no hat or helmet on must still have the top of his head. Under every cap, helmet and mask there is a closed skull with full hair, for every hairstyle and length, also bald, thinning and gray. No gap or cut edge shows where the cap sat, and the hair is pressed a little flat right after it comes off. The headgear itself is hollow inside, on the ground and in a hand.
@@ -1807,9 +1807,11 @@ The owner on 2026-12-29: a cap can fall off a head, and it is a soft body. Someb
 - **The rules:** A ball that touches a cap or a mask on the ground by accident stays in play. Nobody ever throws his gear at a ball. A runner who loses his helmet runs on. Gil (umpire) checks each of them.
 - **Done when:** All of this can be seen in 3D, for left-handers, right-handers and every hairstyle. The hair under a cap that comes off looks right, moves, and fits back under it. The same game comes out watched and skipped, and leaving out what is only for the eye changes nothing in the game. It holds its frame rate on a phone. A test goes through all faces, hairstyles and headgear, and fails if anybody shows an open or missing head.
 - **The owner sees it first:** A cap lost on a dive, a helmet lost on a slide, and the catcher's mask on a pop fly, each until it is back on.
-- **In steps:** The catcher's mask on a pop fly, then the hard helmet, then the soft cap. The small habits come last.
-- **State:** Being planned, after the catcher's blocks with chest protector and shin guards. No code yet.
-- **Depends on:** 18.49. **Uses:** the hair of 13.51 and the hand of 18.58, if that is there by then. **Owner:** Switch to the new engine, with Make 3D players move naturally
+- **In steps, each its own pull request:** First, whole heads without a hat ([#802](https://github.com/gumlark/blipit-legends/pull/802)). Then the catcher's mask on a pop fly, his mask after a ball that got away, the runner's helmet, the soft cap that falls and gets picked up, and the cap lifted to wipe the brow. The two kinds of mask (21.27) come last.
+- **The first version is for the eye only:** Headgear lands away from the ball, the bat and everybody's feet, so no result and no engine version changes. The same game shows the same hat at the same moment. Without Rapier, or on a slow device, it follows a worked-out path to the same place.
+- **After that:** Wind that takes a cap, a ball that knocks off a helmet or a mask (18.49), a ball that touches gear on the ground, and batters who take their helmet off.
+- **State:** Planned with sources, see [the decisions](backlog-decisions.md). The groundwork is in draft [#802](https://github.com/gumlark/blipit-legends/pull/802).
+- **Depends on:** Nothing for the first version. **Uses:** the hair of 13.51 and the hand of 18.58, if they are there by then, and 18.49 for what comes after. **Owner:** Let players customize faces and beards, with Make 3D players move naturally and Switch to the new engine
 
 ### Story 18.64: Players only react to what they can see
 
@@ -1833,7 +1835,7 @@ The owner on 2026-12-29: also how glasses are worn when they aren't on the face,
 - **They can fly off:** Glasses are hard bodies with a weight and a hold that can give way in a dive, a slide, a collision or a sprint. They bounce, lie on the ground and go along when a cap falls off. A headband or bandana is soft and can slip.
 - **Afterwards:** The same rules as for caps (18.63). Somebody picks them up before the next pitch, a ball that touches them stays in play, and nothing stays on the field after the inning.
 - **Done when:** All of this can be seen in 3D on fielders, batters and catchers, with every cap, hairstyle and beard, and nothing goes through a face, a cap or a hand. Whoever wears his glasses up has no help against glare (18.64). The same game comes out watched and skipped. It holds its frame rate on a phone.
-- **How often:** The habits and how often glasses come off follow named sources or a stated range.
+- **How often:** No source was found for how often glasses come off. Our share is a guess, says so, and is judged by eye. The habits of wearing them follow a source where there is one.
 - **The owner sees it first:** Glasses flipped down for a fly ball, and a pair lost on a dive, until it is back on.
 - **Depends on:** 18.63, 21.28. **Owner:** Switch to the new engine, with Make 3D players move naturally
 
@@ -2409,7 +2411,7 @@ One of the ideas for a player's look that the owner said yes to on 2026-12-29.
 The owner on 2026-12-29: consider the other kind of catcher's mask as an option too.
 
 - **Two kinds:** The traditional one of today, bars and pads over a skull cap, and the one-piece helmet that looks like a hockey goalie's.
-- **Done when:** You can choose the kind for each catcher in the team editor, and see it in 3D there and in the game, in the team's colors, on every picture quality. Saved in the same optional part of the look as 21.19. Without a choice a catcher keeps what he has. Teams that the game makes get both kinds. The shape that a ball meets is the one that is drawn, so it leaves each of them in its own way. The head and beard fit inside.
+- **Done when:** You can choose the kind for each catcher in the team editor, and see it in 3D there and in the game, in the team's colors, on every picture quality. Saved in the same optional part of the look as 21.19. Without a choice a catcher keeps what he has. Teams that the game makes get both kinds, about seven traditional masks to three of the other, as counted among professional catchers in 2015. The shape that a ball meets is the one that is drawn, so it leaves each of them in its own way. The head and beard fit inside.
 - **Taken off (18.63):** The traditional mask is flipped off and the skull cap stays on. The one-piece helmet comes off whole.
 - **Under both:** a whole head with hair, as in 18.63.
 - **Umpires:** They wear both kinds too, if it is the same work.
