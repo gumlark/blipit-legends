@@ -52,6 +52,14 @@ export default function Navigation({
       essential: !inGame,
     },
     {
+      id: "practice",
+      label: "Practice",
+      icon: <Icon name="ball" size={19} />,
+      href: "/practice",
+      onSelect: () => navigate("/practice"),
+      current: section === "practice",
+    },
+    {
       id: "saves",
       label: "Saves",
       icon: <Icon name="saves" size={18} />,
