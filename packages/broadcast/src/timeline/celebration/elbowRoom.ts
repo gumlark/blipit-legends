@@ -14,6 +14,9 @@ const ROOM = 0.78;
 const FURTHEST = 1.1;
 /** Seconds it takes to step aside, and to be back in place for a slap or a stop. */
 const EASE = 0.3;
+/** Metres aside for each metre of the way since the start and until the end of it. Pushed further, he
+ * would set off backward. */
+const ASIDE = 0.6;
 const ROUNDS = 30;
 /** Only people who come this close to each other can end up in each other's way. */
 const NEAR = ROOM + 1.3;
@@ -50,6 +53,14 @@ const plan = (actor: ActorDraft, from: number, count: number): Walk => {
     let ease = walk ? Math.min(t - walk.t0, walk.t1 - t, k * STEP, (count - 2 - k) * STEP) : 0;
     for (const reach of reaches) ease = Math.min(ease, Math.abs(reach.t - t) - reach.ease);
     free[k] = Math.max(0, Math.min(1, ease / EASE));
+  }
+  for (const order of [1, -1]) {
+    let come = 0;
+    for (let i = 1; i < count; i += 1) {
+      const k = order > 0 ? i : count - 1 - i;
+      come = free[k] > 0 ? come + Math.hypot(x[k] - x[k - order], z[k] - z[k - order]) : 0;
+      free[k] = Math.min(free[k], (ASIDE * come) / FURTHEST);
+    }
   }
   return { actor, x, z, free, seen, dx: numbers(), dz: numbers() };
 };
