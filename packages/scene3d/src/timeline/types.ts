@@ -1,7 +1,7 @@
 import type { GroundPoint, Vec3 } from "../field/geometry";
 import type { CarryKey } from "../motion/carry";
 import type { Physique } from "../motion/physique";
-import type { Lean } from "../motion/reach";
+import type { Lean, Opening } from "../motion/reach";
 import type { MotionName, MotionParams, Quat } from "../motion/types";
 
 /**
@@ -78,8 +78,8 @@ export interface ReachConstraint {
   target: Vec3 | null;
   /** Seconds of ease on either side. */
   ease: number;
-  /** Radians the forearm turns meanwhile, for a glove that opens to the ball. */
-  opens?: number;
+  /** How the hand turns meanwhile, for a glove that opens to the ball. */
+  opens?: Opening;
   /** How the arm swings through `target`, for a hand that lets go of a pitch and doesn't stop there. */
   carries?: readonly CarryKey[];
   /** What the body does meanwhile so that the arm is long enough. */

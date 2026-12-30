@@ -31,7 +31,7 @@ import {
 } from "../motion";
 import { placedFoot } from "../motion/footwork";
 import { ankleOver, hipDrop } from "../motion/frame";
-import { openBy, palmPoint, solePoint } from "../motion/reach";
+import { openBy, type Opening, palmPoint, solePoint } from "../motion/reach";
 import { boneLength, boneOffset, REST_SKELETON, type Side, SIDES } from "../motion/skeleton";
 import { solveJoint } from "../motion/solver";
 import type { BodyPose, MotionName } from "../motion/types";
@@ -1033,7 +1033,7 @@ const pullsOn = (
   track: ActorTrack,
   hand: HandKind,
   t: number,
-): { target: Vec3; share: number; motion: MotionName; opens?: number }[] =>
+): { target: Vec3; share: number; motion: MotionName; opens?: Opening }[] =>
   track.reaches.flatMap((reach) => {
     const off = Math.abs(t - reach.t);
     const ease = easeToward(track, reach, t);
@@ -1472,8 +1472,8 @@ export const sampleActor = (track: ActorTrack, t: number): ActorFrame => {
         if (motion === "field_ground") solved = squat(solved);
       } else {
         solved = applyReach(base, hand, target, weight, throws);
-        if (opens) solved = openBy(solved, opens, weight, throws);
       }
+      if (opens) solved = openBy(solved, opens, weight, throws);
       pose = total ? blendPoses(pose, solved, share / (total + share)) : solved;
       total += share;
     }

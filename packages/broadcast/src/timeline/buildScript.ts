@@ -147,7 +147,6 @@ const plan = (event: PlayEvent, options: BuildOptions): PlayScript => {
   draft.thrownAt = delivery.cross;
   directBuildUp(draft, event, { assembly, delivery, vary });
   let over = act(draft, event, { delivery, vary, hurried: pacing === "fast", stage, pacing });
-  openGloves(draft);
   directResult(draft, event, pacing);
 
   const deadAt = over;
@@ -185,6 +184,7 @@ const plan = (event: PlayEvent, options: BuildOptions): PlayScript => {
   fillBench(draft, event, bench(duration));
   workInBreak(draft, assembly);
   draft.quiet.push([relaxed, duration]);
+  openGloves(draft);
   const script = draft.finish(event, duration);
   // At high speed a shout would still be going on in the next play.
   return pacing === "fast" ? script : withBenchCall(withFieldCalls(script));
