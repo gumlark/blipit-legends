@@ -11,6 +11,7 @@ const local = new Set([
   "battingPractice",
   "battingProgress",
   "practiceButton",
+  "homePicture",
   "decisionHelpOpen",
   "countTipDismissed",
   "blipit:pitch-notes",
