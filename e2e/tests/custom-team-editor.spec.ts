@@ -127,7 +127,7 @@ test.describe("The guide for a new team", () => {
 });
 
 test.describe("Work that isn't saved", () => {
-  test("is still there after the app was closed, until it is thrown away", async ({
+  it("is still there after the app was closed, until it is thrown away", async ({
     page,
     context,
   }) => {
