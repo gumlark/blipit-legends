@@ -22,6 +22,7 @@ import { usePracticeSound } from "../../hooks/usePracticeSound";
 import type { BallBasket } from "../../utils/ballBasket";
 import { BattingRound, type Outcome } from "../../utils/battingRound";
 import { standsOf } from "../../utils/battingView";
+import { contactOf } from "../../utils/contact";
 import { forgivingAt, hasClimbed, isTooHard, LEVELS, SLOWER, speedOf } from "../../utils/ladder";
 import { coneSpot, type Landing } from "../../utils/landing";
 import { armOf } from "../../utils/livePitch";
@@ -31,23 +32,22 @@ import { chooseCall } from "../../utils/pitches";
 import type { Control } from "../../utils/practiceReport";
 import { keepProgress, type Landmark, type Progress } from "../../utils/progress";
 import { boardOf, isFarthest, NOTHING, withResult, withSwing } from "../../utils/tally";
-import { flicked, type Height, hitWords, isSolid, LOFT, pitchWords, readAs, resultWords, SPEED_WORDS, timingWords, whyNot } from "../../utils/words"; // prettier-ignore
+import { flicked, type Height, hitWords, isPerfect, isSolid, LOFT, pitchWords, readAs, resultWords, SPEED_WORDS, swingWords } from "../../utils/words"; // prettier-ignore
 import PauseMenu from "../PauseMenu";
 import PitchChoice from "../PitchChoice";
+import { ContactMeter, TimingMeter } from "../SwingMeters";
 import Swipe, { type SwipeLine } from "../Swipe";
 import NoPicture from "./NoPicture";
 import {
   Controls,
-  Ends,
   Feedback,
   KeyLine,
   Lesson,
-  Mark,
+  Result,
   Said,
   Stage,
   SwingButton,
   Tally,
-  Timing,
   Tool,
   Tools,
   TopBar,
@@ -79,8 +79,6 @@ const LESSONS = lessonFor(true, true).length;
 const TAPS = { lift: "tap_up", level: "tap_straight", low: "tap_down" } as const;
 /** Pitches until the next pitcher takes the mound. */
 const TURN = 10;
-/** Seconds early or late at either end of the bar. */
-const BAR = 0.035;
 const BattingStage: React.FunctionComponent<Props> = ({
   games,
   looks: saved,
@@ -283,7 +281,12 @@ const BattingStage: React.FunctionComponent<Props> = ({
     };
     if (!round.swing({ ...tap, isTouch: control === "touch" })) return false;
     onSwing();
-    report.current?.controlled(control, side, settings.flicks ? "flick" : TAPS[settings.height]);
+    report.current?.controlled({
+      control,
+      side,
+      swing: settings.flicks ? "flick" : TAPS[settings.height],
+      meters: settings.meters ? "on" : "off",
+    });
     return true;
   };
   // The header's menu covers the picture.
@@ -387,6 +390,9 @@ const BattingStage: React.FunctionComponent<Props> = ({
   const landed = isShown && off !== null ? (tally.last?.feet ?? null) : null;
   /** A hit is on its way, and nothing should be in front of it. */
   const isAway = outcome?.touched === true;
+  const isGood = off !== null && isPerfect(outcome!.event, off);
+  const contact = isAway && settings.meters ? contactOf(outcome.event) : null;
+  const openSide = standsOf(round.picture.script) < 0 ? "right" : "left";
   const isWide = useMediaQuery("(min-aspect-ratio: 4/5)");
   const hasKeyboard = hasKeys || !touches;
   const showsKeys = settings.keys && hasKeyboard && !isAway;
@@ -462,39 +468,44 @@ const BattingStage: React.FunctionComponent<Props> = ({
           </Tool>
         </Tools>
       </TopBar>
+      {contact && (
+        <ContactMeter
+          contact={contact}
+          isGood={isGood}
+          side={openSide}
+          isLifted={side !== "off"}
+          hidden={paused || hasFailed}
+        />
+      )}
       <Feedback
         hidden={paused || hasFailed}
         $isLow={isAway}
-        $side={standsOf(round.picture.script) < 0 ? "right" : "left"}
+        $isLifted={side !== "off"}
+        $side={openSide}
       >
-        <Said role="status" data-testid="practice-result">
-          {outcome && off === null && resultWords(outcome.event)}
-          {outcome && off !== null && (
-            <>
-              {landed === null ? timingWords(off) : `${landed} feet`}
-              <small>
-                {[readAs(outcome.loft), isShown && resultWords(outcome.event, outcome.stopped)]
-                  .filter(Boolean)
-                  .join(". ")}
-              </small>
-              {isShown && <small>{hitWords(outcome.event)}</small>}
-              {isShown && !news && whyNot(outcome.event) && <small>{whyNot(outcome.event)}</small>}
-              {isShown && news && <small data-testid="practice-news">{news}</small>}
-            </>
-          )}
-          {outcome && <small data-testid="practice-pitch">{pitchWords(outcome.event)}</small>}
-        </Said>
-        {off !== null && (
-          <>
-            <Timing aria-hidden="true">
-              <Mark style={{ left: `${50 + 50 * Math.max(-1, Math.min(1, off / BAR))}%` }} />
-            </Timing>
-            <Ends aria-hidden="true">
-              <span>Early</span>
-              <span>Late</span>
-            </Ends>
-          </>
-        )}
+        <Result $isShown={outcome !== null} $isGood={isGood}>
+          <Said role="status" data-testid="practice-result">
+            {outcome && off === null && resultWords(outcome.event)}
+            {outcome && off !== null && (
+              <>
+                {swingWords(outcome.event, off)}
+                <small>
+                  {[
+                    readAs(outcome.loft),
+                    isShown && resultWords(outcome.event, outcome.stopped),
+                    landed !== null && `${landed} feet`,
+                  ]
+                    .filter(Boolean)
+                    .join(". ")}
+                </small>
+                {isShown && <small>{hitWords(outcome.event)}</small>}
+                {isShown && news && <small data-testid="practice-news">{news}</small>}
+              </>
+            )}
+            {outcome && <small data-testid="practice-pitch">{pitchWords(outcome.event)}</small>}
+          </Said>
+          {off !== null && settings.meters && <TimingMeter off={off} isGood={isGood} />}
+        </Result>
         {offer === "now" && !isAway && (
           <Lesson data-tool data-testid="practice-offer">
             <p>Go down a level?</p>

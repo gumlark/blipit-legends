@@ -200,13 +200,23 @@ export const SwingButton = styled.button<{ $isOff: boolean }>`
     `}
 `;
 
+/**
+ * How far up the bottom of the picture belongs to the words about a hit. They start at its top
+ * and grow down, so that nothing moves when the rest is known. The Swing button stays free.
+ */
+export const resultHeight = (isLifted: boolean): string => (isLifted ? "324px" : "224px");
+
 /** Sideways it moves to the side that the hitter leaves free, off the pitcher and the ball. */
-export const Feedback = styled.div<{ $side: "left" | "right"; $isLow: boolean }>`
+export const Feedback = styled.div<{
+  $side: "left" | "right";
+  $isLow: boolean;
+  $isLifted: boolean;
+}>`
   position: absolute;
   /* While a hit flies, the ball is in the middle and the scoreboard above it. */
-  ${({ $isLow }) => ($isLow ? "bottom: 8%" : "top: 17%")};
+  top: ${({ $isLow, $isLifted }) => ($isLow ? `calc(100% - ${resultHeight($isLifted)})` : "17%")};
   left: 50%;
-  width: min(320px, 62vw);
+  width: min(320px, 66vw);
   transform: translateX(-50%);
   text-align: center;
   pointer-events: none;
@@ -219,60 +229,34 @@ export const Feedback = styled.div<{ $side: "left" | "right"; $isLow: boolean }>
   }
 `;
 
+/** Green, with a line around it, only when everything about the swing was good. */
+export const good = css`
+  outline: 3px solid ${({ theme }) => theme.colors.statusSuccess};
+`;
+
+/** The words and the bar on one dark ground. There is none while there is nothing to say. */
+export const Result = styled.div<{ $isShown: boolean; $isGood: boolean }>`
+  ${({ $isShown }) =>
+    $isShown &&
+    css`
+      padding: ${({ theme }) => theme.spacing.sm} ${({ theme }) => theme.spacing.md};
+      background: ${({ theme }) => theme.colors.overlayDark};
+      border-radius: ${({ theme }) => theme.radii.card};
+    `}
+  ${({ $isGood }) => $isGood && good}
+`;
+
+/** Always there for screen readers, which only tell what changes. */
 export const Said = styled.p`
   margin: 0;
-  padding: ${({ theme }) => theme.spacing.sm} ${({ theme }) => theme.spacing.md};
-  background: ${({ theme }) => theme.colors.overlayDark};
-  border-radius: ${({ theme }) => theme.radii.card};
   font: 700 ${({ theme }) => theme.fontSizes.h2} ${({ theme }) => theme.fonts.heading};
-
-  /* Still there for screen readers, which only tell what changes. */
-  &:empty {
-    padding: 0;
-    background: none;
-  }
+  text-wrap: balance;
 
   small {
     display: block;
     color: ${({ theme }) => theme.colors.textMuted};
     font: 500 ${({ theme }) => theme.fontSizes.base} ${({ theme }) => theme.fonts.sans};
   }
-`;
-
-/** Green in the middle is on time, the left end early and the right end late. */
-export const Timing = styled.div`
-  position: relative;
-  height: 14px;
-  margin-top: ${({ theme }) => theme.spacing.sm};
-  border: 1px solid ${({ theme }) => theme.colors.brandCream};
-  border-radius: ${({ theme }) => theme.radii.pill};
-  background: linear-gradient(
-    to right,
-    ${({ theme }) => theme.colors.btnActionBg},
-    ${({ theme }) => theme.colors.accentPrimary} 30%,
-    ${({ theme }) => theme.colors.statusSuccess} 42% 58%,
-    ${({ theme }) => theme.colors.accentPrimary} 70%,
-    ${({ theme }) => theme.colors.btnActionBg}
-  );
-`;
-
-export const Mark = styled.span`
-  position: absolute;
-  top: -6px;
-  width: 6px;
-  height: 24px;
-  margin-left: -3px;
-  background: ${({ theme }) => theme.colors.textPrimary};
-  border: 1px solid ${({ theme }) => theme.colors.bgVoid};
-  border-radius: ${({ theme }) => theme.radii.sm};
-`;
-
-export const Ends = styled.div`
-  display: flex;
-  justify-content: space-between;
-  margin-top: ${({ theme }) => theme.spacing.xs};
-  font: 600 ${({ theme }) => theme.fontSizes.label} ${({ theme }) => theme.fonts.sans};
-  text-shadow: 0 1px 3px ${({ theme }) => theme.colors.bgVoid};
 `;
 
 export const Lesson = styled.div`
