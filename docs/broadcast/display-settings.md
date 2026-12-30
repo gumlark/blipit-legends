@@ -38,12 +38,15 @@ Give each control a short explanation immediately below it. Link it with
 > older phones. Ultra draws the fullest crowd.
 
 Offer Automatic (default, showing the active preset), Low, Medium, High and Ultra.
-Phones and tablets don't get Ultra: it takes more memory than their browsers give a page, which
-then ends without a word and loads again. A page that ends that way under its picture comes back
-with a lighter picture. The second time in a row, or when there is none, games open without 3D for
-a day unless the player chooses TV (`hooks/pageDeaths.ts`). On a phone, a picture that gets no
-further for a minute after its downloads is given up, with lighter settings ready. While it
-downloads it gets five minutes without progress, and the settings stay.
+iPhones and iPads don't get Ultra: it takes more memory than their browsers give a page, which
+then ends without a word and loads again. Android phones and tablets do, marked "(heavy)" and with
+a word about battery and memory; Automatic never picks it. A page that ends that way under its
+picture comes back with a lighter picture. The second time in a row, or when there is none, games
+open without 3D for a day unless the player chooses TV (`hooks/pageDeaths.ts`). Ultra on a phone
+is given up even when it had lasted for a while. Batting practice asks the same guard before it
+starts. On a phone, a picture that gets no further for a minute after its downloads is given up,
+with lighter settings ready. While it downloads it gets five minutes without progress, and the
+settings stay.
 When Automatic has room to adapt, add “Automatic can lower sharpness if play stutters.”
 For a manual preset, hold resolution steady for the current window and display.
 
