@@ -16,6 +16,8 @@ export interface PlayPlanner {
    * once while it isn't ready, or has given up: then whoever asks plans the play.
    */
   plan(event: PlayEvent, options: PlanOptions): Promise<PlayScript | null> | null;
+  /** Nobody asks any more. */
+  close(): void;
 }
 
 /** The smallest devices plan on the page. In GB. */
