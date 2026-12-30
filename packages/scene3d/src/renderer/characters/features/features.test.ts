@@ -46,7 +46,7 @@ import { earsOf } from "./hairRoots";
 import { HAIR_BONES, HairSwing } from "./hairSwing";
 import { LENDERS } from "./lentHead";
 import { PaintedFaces } from "./paintedFaces";
-import { reshapeHead } from "./reshape";
+import { fullnessOf, reshapeHead } from "./reshape";
 import { Shirt } from "./shirt";
 import { skullRadius, withoutHair } from "./skull";
 import { strandsOf } from "./strands";
@@ -120,6 +120,53 @@ describe("sizes of a face", () => {
       expect(furthest).toBeGreaterThan(0.001);
       expect(furthest).toBeLessThan(0.015);
     }
+  });
+});
+
+describe("a face that follows the weight of the body", () => {
+  const widest = (position: Float32Array, [from, to]: readonly [number, number]) => {
+    let most = 0;
+    for (let i = 0; i < position.length; i += 3)
+      if (position[i + 1] > from && position[i + 1] < to && position[i + 2] > 0.045)
+        most = Math.max(most, Math.abs(position[i]));
+    return most;
+  };
+  const CHEEKS = [1.625, 1.645] as const;
+
+  it("is as photographed on an ordinary body, and fuller or leaner on others", () => {
+    expect(fullnessOf({ heavy: 0, lean: 0, power: 0.12 })).toBe(0);
+    expect(fullnessOf({ heavy: 0.8, power: 0.35 })).toBe(1);
+    expect(fullnessOf({ lean: 0.9 })).toBeLessThan(-0.9);
+    // Muscle is not fat.
+    expect(fullnessOf({ power: 0.97 })).toBeLessThan(0.35);
+  });
+
+  it("has wider cheeks the heavier he is, at every distance", () => {
+    for (const level of LEVELS) {
+      const [lean, usual, heavy] = [-1, 0, 1].map((fullness) =>
+        widest(reshapeHead(heads, level, undefined, fullness).position, CHEEKS),
+      );
+      expect(lean, level).toBeLessThan(usual - 0.003);
+      expect(heavy, level).toBeGreaterThan(usual + 0.005);
+    }
+  });
+
+  it("leaves eyes, lips and teeth, the skull and the neck in the collar alone", () => {
+    const head = heads.get("near")!;
+    const { position } = reshapeHead(heads, "near", undefined, 1);
+    for (let i = 0; i < position.length; i += 3) {
+      const [x, y, z] = head.position.subarray(i, i + 3);
+      const moved = Math.hypot(position[i] - x, position[i + 1] - y, position[i + 2] - z);
+      expect(moved).toBeLessThan(0.02);
+      const inTheMiddle = Math.abs(x) < 0.02 && y > 1.62;
+      if (inTheMiddle || y > 1.71 || y < 1.49) expect(moved).toBeLessThan(0.001);
+    }
+  });
+
+  it("adds to the sizes somebody chose", () => {
+    const wide = (jaw: number, fullness: number) =>
+      widest(reshapeHead(heads, "near", { jaw }, fullness).position, CHEEKS);
+    expect(wide(1, 1)).toBeGreaterThan(Math.max(wide(1, 0), wide(0, 1)));
   });
 });
 
