@@ -2,7 +2,7 @@
 title: "One physics world: the real swing"
 created: 2026-12-30
 updated: 2026-12-30
-status: trial done; a first draft draws the swings in the game, off unless asked for
+status: trial done; 3D games draw the learned swings for full swings
 ---
 
 # The real swing
@@ -19,14 +19,16 @@ Story 18.68, after the pitcher's [real throw](the-throw.md). The owner on 2026-1
 
 **Not solved yet.** Strength alone does not set bat speed (see below), so the player's speed rating would still choose it. The smaller left-hander misses a high pitch and an outside one by 3 to 4 cm. A held-up swing was only tried in the simulation, not on the drawn player.
 
-## In the game, as a draft
+## In the game
 
-The owner asked on 2026-12-30 to build this after 4.0.0. A first draft draws five learned swings (middle, high, low, inside, outside, mirrored for left-handers) when the page is opened with `?swings=real`.
+The owner saw the draft on 2026-12-30 and said "All looks good. Please full steam ahead". 3D now draws five learned swings (middle, high, low, inside, outside, mirrored for left-handers) for every full swing.
 
 - Picture only: the engine still sets bat speed, path, contact and result. For a moment around contact the drawn bat is on the engine's.
 - Full swings the engine recorded a bat for. Bunts, checked swings and everything else stay as before.
-- `bake.py` writes them to `packages/scene3d/src/motion/swings/data.json`, 60 poses a second, loaded only when asked for.
+- `bake.py` writes them to `packages/scene3d/src/motion/swings/data.json`, 60 poses a second. The file is kept with 3D's own files, so nobody who stays in Classic downloads it.
 - Their shape was learned from today's recorded swing (Carnegie Mellon), so the same rule holds: not to be sold on its own.
+- The back foot: the learning now costs any lift of the back toe over the recorded swing's. On the drawn player its ball rises at most 8 cm off the ground to its middle (3 cm is standing), from 12 cm before; the recorded swing drags it at 3.
+- A picture of a swinging batter takes about 80 millionths of a second to work out, from about 50.
 
 ## What was measured
 

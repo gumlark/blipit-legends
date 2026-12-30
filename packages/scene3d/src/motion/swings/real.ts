@@ -1,6 +1,6 @@
 /**
  * Swings that were swung by forces (story 18.68): muscles, joints, fingers on the bat and feet on
- * the ground, worked out ahead by scripts/physics/swing-trial. A draft that is off until asked for.
+ * the ground, worked out ahead by scripts/physics/swing-trial. Drawn once `loadRealSwings` has run.
  *
  * Picture only. The engine still says where the bat is at the ball and what becomes of the ball.
  */
@@ -29,10 +29,28 @@ interface Table {
   SWINGS: Record<string, number[][]>;
 }
 
-let table: Table | null = null;
+/** Every pose read once, and where each swing meets its ball, so that a picture costs only blends. */
+interface Swings {
+  from: number;
+  every: number;
+  to: number;
+  poses: Record<string, BodyPose[]>;
+  meets: Record<string, Vec3>;
+}
+
+let table: Swings | null = null;
 
 export const loadRealSwings = async (): Promise<void> => {
-  table = (await import("./data.json")).default as unknown as Table;
+  const { FROM, EVERY, SWINGS } = (await import("./data.json")).default as unknown as Table;
+  const poses = Object.fromEntries(
+    Object.entries(SWINGS).map(([name, rows]) => [name, rows.map(poseOf)]),
+  );
+  const rows = SWINGS.middle.length;
+  table = { from: FROM, every: EVERY, to: FROM + (rows - 1) * EVERY, poses, meets: {} };
+  for (const name of Object.keys(poses)) {
+    const pose = at(name, 0);
+    table.meets[name] = addScaled(gripOf(pose), pose.batDir as Vec3, BAT.sweetSpot);
+  }
 };
 export const dropRealSwings = (): void => {
   table = null;
@@ -69,29 +87,26 @@ const between = (a: BodyPose, b: BodyPose, w: number): BodyPose => ({
 const mix1 = (a: number, b: number, w: number) => a + (b - a) * w;
 
 const at = (name: string, t: number): BodyPose => {
-  const { FROM, EVERY, SWINGS } = table as Table;
-  const rows = SWINGS[name];
-  const k = clamp((t - FROM) / EVERY, 0, rows.length - 1);
+  const { from, every, poses } = table as Swings;
+  const rows = poses[name];
+  const k = clamp((t - from) / every, 0, rows.length - 1);
   const i = Math.min(Math.floor(k), rows.length - 2);
-  return between(poseOf(rows[i]), poseOf(rows[i + 1]), k - i);
+  return between(rows[i], rows[i + 1], k - i);
 };
 
 const gripOf = ({ handL, handDirL, palmL }: BodyPose): Vec3 =>
   add(addScaled(handL, handDirL, 0.088), scale(palmL, 0.03));
-const meets = (name: string): Vec3 => {
-  const pose = at(name, 0);
-  return addScaled(gripOf(pose), pose.batDir as Vec3, BAT.sweetSpot);
-};
 
 /** How much of each learned swing a pitch takes, by where the barrel has to get to. */
 const shares = (target: Vec3): [string, number][] => {
-  const middle = meets("middle");
+  const { meets } = table as Swings;
+  const middle = meets.middle;
   // Height is up; inside and outside are toward and away from the batter, who faces the plate (z).
   const part = (axis: 1 | 2, one: string, other: string): [string, number] => {
     const off = target[axis] - middle[axis];
-    const reach = meets(one)[axis] - middle[axis];
+    const reach = meets[one][axis] - middle[axis];
     if (off * reach >= 0) return [one, clamp(off / reach, 0, 1)];
-    return [other, clamp(off / (meets(other)[axis] - middle[axis]), 0, 1)];
+    return [other, clamp(off / (meets[other][axis] - middle[axis]), 0, 1)];
   };
   return [part(1, "high", "low"), part(2, "outside", "inside")];
 };
@@ -135,10 +150,9 @@ export const swungByForce = (
   params: MotionParams,
 ): BodyPose => {
   if (!table || !params.impact) return today;
-  const { FROM, EVERY, SWINGS } = table;
-  const to = FROM + (SWINGS.middle.length - 1) * EVERY;
-  if (seconds <= FROM || seconds >= to) return today;
-  const share = smooth(clamp(Math.min(seconds - FROM, to - seconds) / HANDOVER, 0, 1));
+  const { from, to } = table;
+  if (seconds <= from || seconds >= to) return today;
+  const share = smooth(clamp(Math.min(seconds - from, to - seconds) / HANDOVER, 0, 1));
   const pose = onTheBall(learned(seconds, target), params, seconds);
   if (share >= 1) return pose;
   return { ...between(today, pose, share), blades: pose.blades, rolls: pose.rolls };

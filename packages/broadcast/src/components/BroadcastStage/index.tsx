@@ -190,8 +190,9 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
   biggestPlay.current = (last) => buildPlayOfTheGame(bestPlays, last, { saved: playerLooks });
   const [director] = React.useState(() => {
     const seq = events[events.length - 1]?.seq ?? 0;
-    // A draft (story 18.68) that only shows when asked for.
-    if (new URLSearchParams(window.location.search).get("swings") === "real") void loadRealSwings();
+    // Full swings swung by forces (story 18.68). Without them, as when the file can't be fetched, the
+    // recorded swing is drawn.
+    void loadRealSwings().catch(() => {});
     const created = new Director(
       settings.pacing,
       {

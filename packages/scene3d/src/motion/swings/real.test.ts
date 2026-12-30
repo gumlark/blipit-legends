@@ -1,6 +1,6 @@
 import { afterAll, describe, expect, it } from "vitest";
 
-import { getMotionInfo, sampleMotion } from "../index";
+import { getMotionInfo, jointsOf, sampleMotion } from "../index";
 import type { MotionParams } from "../types";
 import { dropRealSwings, loadRealSwings } from "./real";
 
@@ -42,4 +42,28 @@ describe.each(["R", "L"] as const)("a swing by forces, %s", (side) => {
       }
     }
   });
+});
+
+describe("the feet and body of a swing by forces", () => {
+  it("stay near the ground and move smoothly for either hand and any spot", async () => {
+    await loadRealSwings();
+    for (const side of ["R", "L"] as const)
+      for (const height of [0.45, 0.6, 0.75])
+        for (const out of [0.4, 0.55, 0.75]) {
+          const params: MotionParams = { side, style: 0.5, target: [0, height, out], impact };
+          const { contact = 0 } = getMotionInfo("bat_swing", params).markers;
+          const rear = side === "R" ? "ball_r" : "ball_l";
+          let before: ReturnType<typeof jointsOf> | null = null;
+          for (let t = contact - 0.45; t < contact + 0.4; t += 1 / 120) {
+            const joints = jointsOf(sampleMotion("bat_swing", t, params));
+            // The ball of the back foot: 3 cm up is standing on it, and a toe may drag a little.
+            expect(joints[rear][1]).toBeLessThan(0.1);
+            if (before)
+              for (const bone of ["ball_r", "ball_l", "calf_r", "calf_l", "head", "pelvis"] as const)
+                expect(Math.hypot(...joints[bone].map((v, i) => v - before![bone][i]))).toBeLessThan(0.08); // prettier-ignore
+            before = joints;
+          }
+        }
+    dropRealSwings();
+  }, 60_000);
 });

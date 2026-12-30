@@ -79,6 +79,8 @@ Who sets off from standing or from a catch pushes off the foot that stands (`pus
 
 `MotionParams.shape` goes from -1 (a chop, which finishes low) to 1 (an uppercut, which finishes high). `bat_swing` and `bat_recover` need the same value, so that the way back starts where the swing ended. The clips know five steps of it (`stepShape`), because half a chop would pull the arms across the chest.
 
+`motion/swings/real.ts` draws a full swing as one swung by forces, once `loadRealSwings` has run: five swings learned offline by `scripts/physics/swing-trial` and blended by where the pitch is. It only changes the picture. See [the real swing](../../_bmad-output/planning-artifacts/one-physics-world/the-swing.md).
+
 `ballpark/evening.ts` has the times and colors. The park is photographed for three times of the evening while it loads, and `blendedLight.ts` mixes two of them. A change of light sets numbers and draws small textures, and must never add or remove a lamp or a shader define, which would stop the picture while shaders compile. To see it: `node scripts/broadcast/ballpark/preview/shoot.mjs --time sunset --played 0,4,8,13 high plate`.
 
 ### Weather
