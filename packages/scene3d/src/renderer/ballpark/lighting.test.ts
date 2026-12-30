@@ -3,7 +3,8 @@ import { Group, Mesh, PerspectiveCamera, Scene, Texture } from "three";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { createLighting } from "./lighting";
-import { ATMOSPHERES } from "./sky";
+import { type Atmosphere, ATMOSPHERES } from "./sky";
+import { weathered } from "./weather";
 
 /** What each picture of the park was lit by, and what the shaders were built for. */
 const log: { drawn: (Texture | null)[]; built: (Texture | null)[]; seen: boolean[] } = vi.hoisted(
@@ -54,6 +55,29 @@ describe.each(["day", "sunset", "night"] as const)("light at %s", (time) => {
     expect(sun.shadow.radius).toBeLessThanOrEqual(2);
   });
 });
+
+it.each(["low", "medium", "high", "ultra"] as const)(
+  "says how dark a shadow is: deep in the sun, faint under clouds, none at sundown, at %s",
+  (quality) => {
+    const renderer = {
+      domElement: document.createElement("canvas"),
+      shadowMap: {},
+    } as unknown as WebGLRenderer;
+    const shadeIn = (light: Atmosphere) => {
+      const lighting = createLighting(new Scene(), renderer, quality, light, new Mesh());
+      const { shade } = lighting;
+      lighting.dispose();
+      return shade;
+    };
+    const { day, night } = ATMOSPHERES;
+    expect(shadeIn(day)).toBeGreaterThan(0.75);
+    expect(shadeIn(night)).toBeGreaterThan(0.6);
+    const clouds = { temperatureF: 50, windMph: 5, windTowardDeg: 0, wetness: 0.6 };
+    expect(shadeIn(weathered(day, clouds))).toBeGreaterThan(0.4);
+    expect(shadeIn(weathered(day, clouds))).toBeLessThan(0.6);
+    expect(shadeIn({ ...day, sunPower: 0 })).toBe(0);
+  },
+);
 
 it.each(["low", "medium", "high", "ultra"] as const)(
   "keeps a single shadow pass near the soles at %s",
