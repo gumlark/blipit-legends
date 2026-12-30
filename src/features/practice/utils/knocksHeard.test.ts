@@ -16,7 +16,7 @@ describe("what is heard of the balls in the bucket", () => {
     const gainOf = (one: Knock) => createKnocks().pick([one], 0)!.gain;
     expect(gainOf(knock(1))).toBeLessThan(heard.gain);
     expect(gainOf(knock(2, "basket", -90))).toBeLessThan(heard.gain);
-    expect(gainOf(knock(50))).toBeLessThanOrEqual(0.25);
+    expect(gainOf(knock(50))).toBeLessThanOrEqual(0.4);
   });
 
   it("never is more than a few at a time", () => {

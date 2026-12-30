@@ -53,19 +53,6 @@ describe("field sounds", () => {
     return (44100 / (2 * Math.PI)) * Math.sqrt(slope / power);
   };
 
-  it.each(["bucket_knock", "basket_knock", "ball_knock"] as const)(
-    "a %s is short, dull and there at once",
-    (sound) => {
-      for (const take of [0, 1, 2]) {
-        const samples = renderFieldSound(sound, take, 44100);
-        const peak = samples.reduce((a, v, i) => (Math.abs(v) > Math.abs(samples[a]!) ? i : a), 0);
-        expect(peak / 44100).toBeLessThan(0.015);
-        expect(samples.length / 44100).toBeLessThan(0.15);
-        expect(pitchOf(samples)).toBeLessThan(1200);
-      }
-    },
-  );
-
   it.each([0, 1, 2, 3])("a ball thuds on the ground and doesn't tick, take %i", (take) => {
     const [grass, dirt] = (["grass", "dirt"] as const).map((sound) => renderFieldSound(sound, take, 44100)); // prettier-ignore
     expect(pitchOf(grass!)).toBeLessThan(600);

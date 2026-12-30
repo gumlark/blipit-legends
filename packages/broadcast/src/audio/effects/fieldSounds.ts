@@ -1,10 +1,10 @@
 import type { SoundId } from "@blipit/scene3d/timeline/types";
 
 import { createNoise } from "../variety";
-import { ballKnock, basketKnock, bucketKnock } from "./bucketSounds";
 import { cageNet, padding, screenNet } from "./cordNets";
 import type { Mode } from "./dsp";
 import { addModes, addNoise, finish, silence } from "./dsp";
+import type { Knock } from "./knocks";
 import { dirt, grass } from "./landingSounds";
 import { air, effort } from "./pitchSounds";
 
@@ -51,10 +51,10 @@ const steps = (rate: number, noise: () => number): Float32Array => {
   return finish(out, rate, 0.5);
 };
 
-const RECIPES: Record<SoundId, Recipe> = {
-  bucket_knock: bucketKnock,
-  basket_knock: basketKnock,
-  ball_knock: ballKnock,
+/** Every sound but the knocks of balls, which are recorded. */
+export type MadeSound = Exclude<SoundId, Knock>;
+
+const RECIPES: Record<MadeSound, Recipe> = {
   bat_solid: (rate, noise) => {
     const out = silence(0.4, rate);
     addNoise(out, rate, noise, {
@@ -262,8 +262,8 @@ const RECIPES: Record<SoundId, Recipe> = {
 };
 
 export const TAKES = 4;
-export const SOUND_IDS = Object.keys(RECIPES) as SoundId[];
+export const SOUND_IDS = Object.keys(RECIPES) as MadeSound[];
 
 /** One take of a field sound as raw samples. Same arguments, same sound. */
-export const renderFieldSound = (sound: SoundId, take: number, rate: number): Float32Array =>
+export const renderFieldSound = (sound: MadeSound, take: number, rate: number): Float32Array =>
   RECIPES[sound](rate, createNoise(`${sound}|${take}`));
