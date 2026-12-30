@@ -558,9 +558,14 @@ export const openingTo = (pose: BodyPose, toward: Vec3, throws: "L" | "R" = "R")
   };
   const longest = Math.max(ARM_LIMIT, reachOf(pose));
   const shortest = Math.min(ELBOW_ROOM, reachOf(pose));
-  const costOf = (by: Opening): number => {
+  /** Stops counting once it is sure to be no less than `most`. */
+  const costOf = (by: Opening, most = Infinity): number => {
+    const turning = TURN_COSTS * (Math.abs(by.elbow) + Math.abs(by.turn) + Math.abs(by.bend));
+    if (turning >= most) return turning;
     const next = opened(pose, side, by, torso);
     const off = Math.acos(clamp(dot(handOf(next, side).palm, from), -1, 1));
+    const aside = Math.max(0, off - SQUARE);
+    if (aside + turning >= most) return aside + turning;
     const after = wristOf(next, side, torso);
     // Past half a circle a turn looks like one the other way: go by the one that is nearer to
     // what the hand itself turned.
@@ -572,11 +577,7 @@ export const openingTo = (pose: BodyPose, toward: Vec3, throws: "L" | "R" = "R")
       Math.max(0, Math.abs(turned) - Math.max(FOREARM_TURNS, Math.abs(before.turn))) +
       Math.max(0, out - longest) +
       Math.max(0, shortest - out);
-    return (
-      Math.max(0, off - SQUARE) +
-      TURN_COSTS * (Math.abs(by.elbow) + Math.abs(by.turn) + Math.abs(by.bend)) +
-      STRAIN_COSTS * strain
-    );
+    return aside + turning + STRAIN_COSTS * strain;
   };
   let best: Opening = { elbow: 0, turn: 0, bend: 0 };
   let least = costOf(best);
@@ -587,7 +588,7 @@ export const openingTo = (pose: BodyPose, toward: Vec3, throws: "L" | "R" = "R")
       for (let i = -turns; i <= turns; i += 1)
         for (let k = -bends; k <= bends; k += 1) {
           const by = { elbow: elbow + e * step, turn: turn + i * step, bend: bend + k * step };
-          const cost = costOf(by);
+          const cost = costOf(by, least);
           if (cost < least - 1e-9) [best, least] = [by, cost];
         }
   };

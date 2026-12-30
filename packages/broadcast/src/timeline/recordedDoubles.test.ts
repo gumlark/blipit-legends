@@ -1,5 +1,5 @@
 import type { Vec3 } from "@blipit/scene3d/field/geometry";
-import { bagInset, BALL_RADIUS, distance, SECOND, THIRD } from "@blipit/scene3d/field/geometry";
+import { BALL_RADIUS, distance, SECOND, THIRD } from "@blipit/scene3d/field/geometry";
 import { getMotionInfo, jointsOf } from "@blipit/scene3d/motion";
 import { ballPoint, solePoint } from "@blipit/scene3d/motion/reach";
 import { contactOf } from "@blipit/scene3d/timeline/contact";
@@ -753,7 +753,7 @@ it.each([
     const actor = script.actors.find((a) => a.playerId === call.by)!;
     const runner = script.actors.find((a) => a.playerId === call.runner)!;
     const [x, y, z] = call.tagPoint;
-    const target: Vec3 = [x + bagInset(call.bag), y, z];
+    const target: Vec3 = [x, y, z];
     const tag = actor.segments.find((s) => s.motion === "field_tag")!;
     expect(moment(tag, "catch")).toBeCloseTo(caught, 6);
     const gap = (a: Vec3, b: Vec3) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);

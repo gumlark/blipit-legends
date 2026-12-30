@@ -12,6 +12,7 @@ import type {
 import {
   BAG_AT,
   ballAt,
+  BASE_MIDDLE,
   type BatPhysics,
   crossingFirst,
   distance,
@@ -274,7 +275,7 @@ export const contacts = (
       events.push({ runner, when: time, along: along(time), at, how, ...(call && { call }) });
     };
     if (bag) {
-      const at = BAG_AT[bag];
+      const at = hands.physics ? BASE_MIDDLE[bag] : BAG_AT[bag];
       const foot = hands.physics
         ? plantTime(hands.physics, bag, holder, previous, clock.possession)
         : Math.max(clock.possession, enters(previous, end, at, at, TOUCH));

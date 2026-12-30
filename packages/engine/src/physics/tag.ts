@@ -17,6 +17,7 @@ export interface GloveSweep {
   held?: { parts: readonly Part[]; turn: Turn };
 }
 
+/** Around the middle of a glove. */
 const GLOVE = 0.115;
 /** From the middle of a shut glove to its farthest corner. */
 const LONGEST = 0.175;
@@ -112,7 +113,8 @@ export const reachForTag = (
 
 /** Sweep in the runner's frame. Transform one glove into the reference pose
  * rather than rotating each capsule. The pose translates over this interval.
- * Use the original approach for the stationary tail after a mid-tick arrival. */
+ * Use the original approach for the stationary tail after a mid-tick arrival.
+ * With the ball's own radius it tells whether a ball strikes him. */
 export const touchRunner = (
   physics: BatPhysics,
   glove: GloveSweep,
@@ -122,6 +124,7 @@ export const touchRunner = (
   start: number,
   end: number,
   approach: GroundSpot = from,
+  round = GLOVE,
 ): { when: number; point: Triple } | null => {
   if (end <= start) return null;
   const motion = { approach, to, slide };
@@ -141,7 +144,7 @@ export const touchRunner = (
   // Bounds over the entire sweep only discard impossible pairs. Rapier
   // determines the contact, including a swipe that ends clear on both sides.
   const real = physics.meet && glove.held;
-  const reach = real ? LONGEST : GLOVE;
+  const reach = real ? LONGEST : round;
   const last = add(position, delta, span);
   const minX = Math.min(position.x, last.x) - reach,
     maxX = Math.max(position.x, last.x) + reach;
@@ -172,7 +175,7 @@ export const touchRunner = (
     return touch && { when: start + touch.seconds * TICKS, point: measured(touch.at) };
   }
 
-  const sphere = { position, velocity: scale(delta, TICKS), radius: GLOVE };
+  const sphere = { position, velocity: scale(delta, TICKS), radius: round };
   let earliest: { when: number; point: Triple } | null = null;
   for (const part of parts) {
     if (!near(part)) continue;

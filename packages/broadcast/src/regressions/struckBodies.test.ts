@@ -1,7 +1,9 @@
-import { type BodyThing, catcherBody, pitcherBody } from "@blipit/engine";
+import { blockingCatcher, type BodyThing, catcherBody, pitcherBody } from "@blipit/engine";
+import { getMotionInfo } from "@blipit/scene3d/motion";
 import type { PartSet } from "@blipit/scene3d/renderer/characters/assets";
 import { BodyCheck, loadParts } from "@blipit/scene3d/renderer/characters/bodyCheck.testHelper";
 import { sampleActor, toWorld } from "@blipit/scene3d/timeline/sampling";
+import type { ActorTrack } from "@blipit/scene3d/timeline/types";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { playEngineGame } from "@test/helpers/engineBroadcast";
@@ -30,9 +32,35 @@ const PEOPLE = [
   { name: "a right-handed pitcher", role: "P", throws: "R", home: 1, when: 0.4, stands: -0.67 },
   { name: "a left-handed pitcher", role: "P", throws: "L", home: 1, when: 0.4, stands: 0.67 },
   { name: "a catcher", role: "C", throws: "R", home: -1, when: 0.05, stands: 0 },
+  {
+    name: "a catcher on his knees",
+    role: "C",
+    throws: "R",
+    home: -1,
+    when: 0,
+    stands: 0,
+    down: true,
+  },
 ] as const;
-const engineBody = ({ role, throws }: (typeof PEOPLE)[number], heightCm: number) =>
-  role === "C" ? catcherBody({ heightCm }) : pitcherBody({ throws, heightCm });
+type Person = (typeof PEOPLE)[number];
+type Body = readonly Pick<BodyThing, "parts">[];
+const engineBody = (person: Person, heightCm: number): Body => {
+  if (person.role === "P") return pitcherBody({ throws: person.throws, heightCm });
+  // His mask and mitt have tests of their own.
+  if ("down" in person)
+    return blockingCatcher({ heightCm }).filter(({ id }) => !/mask|mitt|helmet/.test(id));
+  return catcherBody({ heightCm });
+};
+
+/** Somebody in the middle of a pitch, or as he blocks one in the dirt. */
+const poseOf = (person: Person, actor: ActorTrack, t: number) => {
+  if (!("down" in person)) return sampleActor(actor, t);
+  const params = { side: "R", style: 0.5 } as const;
+  const block = { t0: 0, t1: 9, motion: "catcher_block", offset: 0, params } as const;
+  const path = [{ t: 0, at: [0, 1.75] as const, yaw: Math.PI }];
+  const strikes = getMotionInfo("catcher_block").markers.contact!;
+  return sampleActor({ ...actor, segments: [block], path, reaches: [] } as ActorTrack, strikes);
+};
 
 /** A ball has to come off what is drawn: the pitcher's body and the catcher's. */
 vi.setConfig({ testTimeout: 300_000, hookTimeout: 300_000 });
@@ -70,7 +98,7 @@ afterAll(() => {
   vi.restoreAllMocks();
 });
 
-const frontOf = (body: readonly BodyThing[], home: number): Front => {
+const frontOf = (body: Body, home: number): Front => {
   const front: Front = new Map();
   for (const { shape } of body.flatMap((thing) => thing.parts)) {
     if (shape.kind !== "capsule") throw new Error("expected capsules only");
@@ -119,7 +147,7 @@ beforeAll(async () => {
         const { throws, physique } = actor;
         if (role === "P" && throws !== person.throws) return;
         if (pitches[i]++ % 4 || looks[i].length >= LOOKS) return;
-        const { pose, root, scale } = sampleActor(actor, script.thrownAt! + when);
+        const { pose, root, scale } = poseOf(person, actor, script.thrownAt! + when);
         check.body(pose, physique, { throws });
         const drawn: Front = new Map();
         const aside = stands - toWorld(root, scale, pose.pelvis)[0];

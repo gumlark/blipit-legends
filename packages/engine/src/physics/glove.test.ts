@@ -53,7 +53,8 @@ describe("receiving a throw with the game's Rapier sweep", () => {
     expect(gloveContact(physics, { ...fast, z: 20 }, still, 0.08, 0).kind).toBe("held");
   });
   it("keeps the throw above ground at the bag and records the real low bounce on a dirt throw", () => {
-    const path = (height: number) => thrownPath([0, -30], [0, 0], 30, 0, 17, undefined, height);
+    const path = (height: number) =>
+      thrownPath([0, -30], [0, 0], 30, 0, 17, { targetHeight: height });
     const clean = path(1.2),
       low = path(-0.55);
     expect(ballAt(clean, 17 + TICKS).height).toBeCloseTo(1.2, 2);
@@ -67,7 +68,7 @@ describe("receiving a throw with the game's Rapier sweep", () => {
   });
   it("ties glove placement to the receiver, the hop and the pitch seed", () => {
     const apply = (height: number, drop: number) => {
-      const path = thrownPath([0, -30], [0, 0], 30, 0, 0, undefined, height);
+      const path = thrownPath([0, -30], [0, 0], 30, 0, 0, { targetHeight: height });
       return Array.from({ length: 500 }, (_, seed) =>
         receiveThrow(physics, path, TICKS, receiver, 1, drop, diceFor(seed, 1)),
       ).filter((r) => r.kind !== "held");
@@ -199,7 +200,7 @@ describe("the kinds of glove", () => {
 });
 
 describe("whose glove and hand it is", () => {
-  const path = thrownPath([0, -30], [0, 0], 30, 0, 0, undefined, 1.2);
+  const path = thrownPath([0, -30], [0, 0], 30, 0, 0, { targetHeight: 1.2 });
   /** What a receiver or a diving fielder asks of Rapier. */
   const asks = (ask: (physics: BatPhysics) => unknown) => {
     let asked: { held: HeldGlove; after: number } | undefined;
@@ -240,7 +241,7 @@ describe("whose glove and hand it is", () => {
 describe("an ordinary catch of a batted ball", () => {
   /** How far the hand is aside on average, and when it closes, over many catches. */
   const catches = (ticks: number, how: { running: boolean; careless: number }) => {
-    const path = thrownPath([0, -30], [0, 0], 30, 0, 0, undefined, 1.2);
+    const path = thrownPath([0, -30], [0, 0], 30, 0, 0, { targetHeight: 1.2 });
     let [aside, closes] = [0, 0];
     for (let seed = 0; seed < 300; seed++) {
       const flyInto: BatPhysics["flyInto"] = (_, { position }, __, after) => {
@@ -265,7 +266,7 @@ describe("an ordinary catch of a batted ball", () => {
   });
 
   it("comes in slower for a hand that goes with it, and is blown about once it is out", () => {
-    const path = thrownPath([0, -30], [0, 0], 30, 0, 0, undefined, 1.2);
+    const path = thrownPath([0, -30], [0, 0], 30, 0, 0, { targetHeight: 1.2 });
     const how = { running: true, careless: 1 };
     const taken = (vz: number, wind: number) => {
       let speed = 0;

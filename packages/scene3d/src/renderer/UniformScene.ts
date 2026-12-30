@@ -40,8 +40,8 @@ export interface UniformPlayer {
   number: string;
   /** Saved with the player. Without it, it comes from the id. */
   look?: PlayerLook;
-  /** What they are shown with: a glove, a catcher's mitt or a bat. */
-  holds: "glove" | "mitt" | "bat";
+  /** What they are shown with: a glove, a catcher's or a first baseman's mitt, or a bat. */
+  holds: "glove" | "mitt" | "first" | "bat";
   /** The throwing arm, or the side they bat from. */
   side: "L" | "R";
 }
@@ -98,8 +98,8 @@ const facesOf = (players: readonly UniformPlayer[]): string[] => {
   return players.map(({ id }) => casting.lookOf({ id, kind: "player" }).face);
 };
 
-/** How much farther out the gloved hand hangs than in a game, metres. A mitt is thicker. */
-const GLOVE_ASIDE = { none: 0, field: 0.01, mitt: 0.05 };
+/** How much farther out the gloved hand hangs than in a game, metres. Mitts are thicker. */
+const GLOVE_ASIDE = { none: 0, field: 0.043, mitt: 0.05, first: 0.042 };
 
 /**
  * At rest a glove leans on the thigh, and its edge sinks into loose pants. Nobody sees that in a
@@ -213,7 +213,7 @@ export class UniformScene {
     this.cast = players.map(({ id, lastName, number, look, holds, side }, i) => {
       const bats = holds === "bat";
       const physique = shapeOf(look ?? { height: REFERENCE_HEIGHT, bulk: 0, softness: 0 });
-      const glove = bats ? "none" : holds === "mitt" ? "mitt" : "field";
+      const glove = bats ? "none" : holds === "glove" ? "field" : holds;
       const character = this.library.create({
         id,
         kind: "player",

@@ -95,6 +95,9 @@ const add = (
     body,
   );
 
+/** Metres that a ball goes before it is looked again which of the fixed things are near. */
+const STRETCH = 5;
+
 /** Metres from a spot to the nearest part. */
 const gap = ({ parts }: Thing | Mover, pose: Pose, spot: Vector) =>
   Math.min(...parts.map((part) => gapTo(part, pose, spot)));
@@ -194,22 +197,28 @@ const pushOf = (world: World, one: Collider, other: Collider): number => {
   return sum;
 };
 
+interface Pusher {
+  name: Name;
+  surface: Surface | undefined;
+}
 /** What pushed the ball hardest in the last step, or null if that was the ground. */
 const pusherOf = (
   world: World,
   ball: Collider,
   ground: readonly Collider[],
   obstacles: readonly Obstacle[],
-): Name | null => {
-  let name: Name | null = null;
+): Pusher | null => {
+  let pusher: Pusher | null = null;
   let most = Math.max(...ground.map((part) => pushOf(world, ball, part)));
   for (const { thing, colliders } of obstacles) {
-    for (const collider of colliders ?? []) {
+    colliders?.forEach((collider, i) => {
       const push = pushOf(world, ball, collider);
-      if (push > most) [name, most] = [{ id: thing.id, kind: thing.kind }, push];
-    }
+      if (push <= most) return;
+      most = push;
+      pusher = { name: { id: thing.id, kind: thing.kind }, surface: thing.parts[i]?.surface };
+    });
   }
-  return name;
+  return pusher;
 };
 
 /**
@@ -241,6 +250,20 @@ export const flyBall = (
       body: null,
       round: "poseAt" in thing ? null : roundThing(thing),
     }));
+    const moving = obstacles.filter(({ round }) => !round);
+    /** Those that the ball can meet on its next few steps, in the same order. */
+    let ahead: readonly Obstacle[] = [];
+    let lookedFrom: { spot: Vector; reach: number } | null = null;
+    const lookAhead = (spot: Vector, reach: number): readonly Obstacle[] => {
+      if (lookedFrom) {
+        const { x, y, z } = lookedFrom.spot;
+        const gone = lengthOf({ x: spot.x - x, y: spot.y - y, z: spot.z - z });
+        if (gone + reach <= lookedFrom.reach) return ahead;
+      }
+      lookedFrom = { spot: { ...spot }, reach: reach + STRETCH };
+      const { reach: far } = lookedFrom;
+      return (ahead = obstacles.filter(({ round }) => !round || !isFar(round, spot, far)));
+    };
     const body = world.createRigidBody(
       R.RigidBodyDesc.dynamic()
         .setCanSleep(false)
@@ -276,7 +299,7 @@ export const flyBall = (
       const reach = radius + 0.05 + (1.5 * speed) / AIR_HZ;
       const now = steps / MEET_HZ;
       let [close, meets] = [false, false];
-      for (const obstacle of obstacles) {
+      for (const obstacle of lookAhead(at, reach)) {
         const { thing, round } = obstacle;
         if (obstacle.gone || (round && isFar(round, at, reach))) continue;
         if ("until" in thing && now >= thing.until!) {
@@ -350,11 +373,11 @@ export const flyBall = (
       }
       body.resetForces(true);
       body.addForce({ x: force.x * mass, y: force.y * mass, z: force.z * mass }, true);
-      for (const { thing, body: moving } of obstacles) {
-        if (!moving) continue;
+      for (const { thing, body: mover } of moving) {
+        if (!mover) continue;
         const { position, turn } = poseOf(thing, now + 1 / hz);
-        moving.setNextKinematicTranslation(position);
-        if (turn) moving.setNextKinematicRotation(turn);
+        mover.setNextKinematicTranslation(position);
+        if (turn) mover.setNextKinematicRotation(turn);
       }
       world.step();
       steps += MEET_HZ / hz;
@@ -397,7 +420,16 @@ export const flyBall = (
         body.setLinvel(velocity, true);
         body.setAngvel(turn, true);
       } else if (pusher) {
-        touch = pusher;
+        touch = pusher.name;
+        const { leaves } = pusher.surface ?? {};
+        const [came, goes] = [lengthOf(before), lengthOf(velocity)];
+        if (leaves !== undefined && goes > leaves * came) {
+          const kept = (leaves * came) / goes;
+          velocity = { x: velocity.x * kept, y: velocity.y * kept, z: velocity.z * kept };
+          turn = { x: turn.x * kept, y: turn.y * kept, z: turn.z * kept };
+          body.setLinvel(velocity, true);
+          body.setAngvel(turn, true);
+        }
       }
       // One that comes down faster is about to bounce.
       if (down && !everDown && rises > -MIN_HOP) {

@@ -1,5 +1,5 @@
 import { getMotionInfo } from "@blipit/scene3d/motion";
-import { gameBallShows, handPoint, hidesGameBall } from "@blipit/scene3d/timeline/sampling";
+import { gameBallShows, handPoints, hidesGameBall } from "@blipit/scene3d/timeline/sampling";
 import type { ActorSegment, ActorTrack, BallSegment } from "@blipit/scene3d/timeline/types";
 
 /** Hands and ball agree: nobody works a ball they don't have, and fingers close only on a real one. */
@@ -78,6 +78,35 @@ const glovesOn = ({ ball, spareBalls }: Balls, role: ActorTrack["role"]): Span[]
 const INSIDE = 0.15;
 /** Seconds between two looks at where the hands are. */
 const LOOKS = 0.05;
+/** So many looks apart, two that find the hand inside leave no time between them open. */
+const SPEAKS_FOR = Math.floor((REACHES_IN + LOOKS) / LOOKS + 1e-6);
+/** Metres a second that a pitcher's hands come together at most. */
+const FASTEST = 5;
+
+/**
+ * The looks that find the hand inside. Each one takes long, so there is none where the ones around
+ * it speak for all of the time, or where the hand can't have come back yet.
+ */
+const looksInside = (track: ActorTrack, looks: readonly number[]): number[] => {
+  const seen: number[] = [];
+  const apart = (i: number): number => {
+    const { glove, throwing } = handPoints(track, looks[i]!);
+    return Math.hypot(...glove.map((v, axis) => v - throwing[axis]!));
+  };
+  const gapAt = (i: number): number => (seen[i] ??= apart(i));
+  const found: number[] = [];
+  for (let i = 0; i < looks.length; ) {
+    const room = gapAt(i) - INSIDE;
+    if (room >= 0) {
+      i += Math.max(1, Math.ceil(room / (FASTEST * LOOKS)));
+      continue;
+    }
+    found.push(looks[i]!);
+    const next = i + SPEAKS_FOR;
+    i = next < looks.length && gapAt(next) < INSIDE ? next : i + 1;
+  }
+  return found;
+};
 
 /** A pitcher's hand waits at the ball in his glove, which can't shut on it. */
 const handInside = (track: ActorTrack, spans: readonly Span[]): Span[] =>
@@ -87,12 +116,7 @@ const handInside = (track: ActorTrack, spans: readonly Span[]): Span[] =>
       .flatMap(({ t0, t1 }) => {
         const [a, b] = [Math.max(from, t0), Math.min(to, t1)];
         const looks = Array.from({ length: Math.ceil((b - a) / LOOKS) }, (_, i) => a + i * LOOKS);
-        return looks
-          .filter((t) => {
-            const [glove, bare] = [handPoint(track, t, "glove"), handPoint(track, t, "throwing")];
-            return Math.hypot(...glove.map((v, i) => v - bare[i]!)) < INSIDE;
-          })
-          .map((t) => [t - REACHES_IN, t + LOOKS] as const);
+        return looksInside(track, looks).map((t) => [t - REACHES_IN, t + LOOKS] as const);
       }),
   );
 

@@ -727,6 +727,9 @@ const playingAt = ({ segments }: ActorTrack, from: number, t: number): ActorSegm
   return segments[i];
 };
 
+/** Radians a second that hips turn at most from one motion to the next, as steps bring them round. */
+const HIPS_TURN = 10;
+
 const planChange = (track: ActorTrack, start: Start, next: number): Change => {
   const scale = track.physique.height;
   const t0 = start.t;
@@ -775,7 +778,10 @@ const planChange = (track: ActorTrack, start: Start, next: number): Change => {
     t1 = end(footworkSeconds(steps.before, steps.after, steps.turn));
     steps = reach(t1);
   }
-  const fade = settles ? t1 - t0 : BLEND_SECONDS;
+  const hips = steps.after.pelvisRot[0] + steps.turn - steps.before.pelvisRot[0];
+  const round = Math.abs(Math.atan2(Math.sin(hips), Math.cos(hips)));
+  // An eased change is half as fast again in its middle as on average.
+  const fade = settles ? t1 - t0 : Math.max(BLEND_SECONDS, (1.5 * round) / HIPS_TURN);
   return { t0, t1, blended: start.segment < 0 ? t0 : Math.min(t1, t0 + fade), steps };
 };
 
@@ -1502,6 +1508,8 @@ export const sampleActor = (track: ActorTrack, t: number): ActorFrame => {
     track,
     t,
   );
+  /** A tag that keeps the glove as it was at the catch, and how much of that it has already. */
+  let kept: { opens: Opening; share: number } | null = null;
   for (const hand of ["glove", "throwing"] as const) {
     // From one point to the next in one go: pulled to both in turn, an arm ties itself in knots.
     let [pull, goal]: [number, Vec3] = [0, [0, 0, 0]];
@@ -1560,7 +1568,10 @@ export const sampleActor = (track: ActorTrack, t: number): ActorFrame => {
       } else {
         solved = applyReach(base, hand, target, weight, throws, facing);
       }
-      if (opens) solved = openBy(solved, opens, weight, throws);
+      if (opens) {
+        solved = openBy(solved, opens, weight, throws);
+        kept = { opens, share: weight };
+      }
       pose = total ? blendPoses(pose, solved, share / (total + share)) : solved;
       total += share;
     }
@@ -1570,7 +1581,8 @@ export const sampleActor = (track: ActorTrack, t: number): ActorFrame => {
     // A glove that its movement brings to the ball only has to open to it.
     if (!reach.opens || reach.target) continue;
     const share = 1 - Math.abs(t - reach.t) / easeToward(track, reach, t);
-    if (share > 0) pose = openBy(pose, reach.opens, smooth(share), throws);
+    const rest = smooth(clamp01(share)) - (kept?.opens === reach.opens ? kept.share : 0);
+    if (rest > 0) pose = openBy(pose, reach.opens, rest, throws);
   }
   for (const reach of track.reaches) {
     if (!reach.like) continue;
@@ -1632,6 +1644,13 @@ export const handPoint = (track: ActorTrack, t: number, hand: HandKind): Vec3 =>
   return toWorld(root, scale, ballPoint(pose, hand, track.throws));
 };
 
+/** The same for both hands at once, which takes half as long as one after the other. */
+export const handPoints = (track: ActorTrack, t: number): Record<HandKind, Vec3> => {
+  const { pose, root, scale } = sampleActor(track, t);
+  const at = (hand: HandKind) => toWorld(root, scale, ballPoint(pose, hand, track.throws));
+  return { glove: at("glove"), throwing: at("throwing") };
+};
+
 /** Which way that hand is turned: x across it, y out of the palm, z toward the fingertips. */
 export const handTurn = (track: ActorTrack, t: number, hand: HandKind): Quat => {
   const { pose, root } = sampleActor(track, t);
@@ -1675,8 +1694,15 @@ export const hidesGameBall = ({
 export const gameBallShows = (script: Pick<PlayScript, "spareBalls">, t: number): boolean =>
   !hidesGameBall(script).some(([from, to]) => t >= from && t <= to);
 
-export const sampleBall = (script: PlayScript, t: number): Vec3 | null =>
-  sampleSegments(script, script.ball, t);
+export const sampleBall = (script: PlayScript, t: number): Vec3 | null => {
+  const { inNet } = script;
+  if (inNet?.falls && t > inNet.t && t < (inNet.until ?? Infinity)) return inNet.falls(t - inNet.t);
+  return sampleSegments(script, script.ball, t);
+};
+
+/** The ball that the net let fall, once the next one is in play. */
+export const sampleLeftBall = ({ inNet }: Pick<PlayScript, "inNet">, t: number): Vec3 | null =>
+  inNet?.falls && t >= (inNet.until ?? Infinity) ? inNet.falls(t - inNet.t) : null;
 
 const sampleSegments = (script: PlayScript, ball: BallSegment[], t: number): Vec3 | null => {
   let i = 0;

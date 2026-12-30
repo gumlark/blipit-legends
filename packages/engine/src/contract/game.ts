@@ -1,3 +1,4 @@
+import type { ParkLayout } from "./park";
 import type { Bag, FieldSpot, PlayerId, Side, TeamSheet } from "./people";
 import type {
   FieldIntent,
@@ -50,6 +51,8 @@ export interface Ballpark {
   warningTrackWidth?: number;
   /** Fair wall samples, ordered from -45 to +45 degrees. Distances and heights in metres. */
   fence?: readonly (readonly [spray: number, distance: number, height: number])[];
+  /** What else is built around the field. Each part that is left out is as in the usual park. */
+  layout?: Partial<ParkLayout>;
 }
 
 export interface Weather {

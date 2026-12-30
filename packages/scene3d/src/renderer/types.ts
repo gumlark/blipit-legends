@@ -14,6 +14,7 @@ import type { ScreenCall } from "../bigscreen/calls";
 import type { Vec3 } from "../field/geometry";
 import type { GroundCare } from "../field/groundCare";
 import type { Physique } from "../motion/physique";
+import type { GloveKind } from "../motion/skeleton";
 import type { SolvedPose } from "../motion/types";
 import type { Rapier } from "../physics/rapier";
 import type { Sponsor } from "../timeline/commercials";
@@ -57,7 +58,7 @@ export interface CharacterSpec {
   head: "cap" | "helmet" | "mask";
   /** The ear that a batting helmet covers; the left one if not said. */
   earFlap?: "l" | "r";
-  glove: "none" | "field" | "mitt";
+  glove: "none" | GloveKind;
   throws: "L" | "R";
   catcherGear: boolean;
 }
@@ -330,6 +331,8 @@ export interface Ballpark {
   openGate(team: 0 | 1, share: number): void;
   /** Pushes the net behind the plate out where a ball flew into it, `since` seconds ago. */
   pushNet(touch: BigNetTouch | null, since: number): void;
+  /** Lets that net swing by Rapier, which has to be started. Until then a formula moves it. */
+  usePhysics?(rapier: Rapier): void;
   /**
    * Turns the board behind the plate to its sign for a half inning, counted from 0. Give it the
    * half of the play on screen, so that a replay has the sign the play had.

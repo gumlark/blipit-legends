@@ -164,3 +164,22 @@ it("has Walt welcome whoever is back, once and at the start, and nobody new", as
   expect(walt.welcomeBack).toHaveBeenCalledOnce();
   late.unmount();
 });
+
+it("lets a ball that the big net dropped be heard once, when it comes down", () => {
+  const { result, unmount } = renderHook(() => usePracticeSound("Mesa Foxes", false, VISIT));
+  const script = {
+    // The rules have it land at 2.3, and the net that is seen at 3.
+    cues: [{ t: 2.3, kind: "sound", sound: "dirt", at: PLATE, gain: 0.5, touch: TOUCH }],
+    inNet: { t: 2, falls: (since: number) => [1, Math.max(0.04, 4 - 4 * since), 18] },
+  } as unknown as PlayScript;
+  for (let n = 0; n < 40; n++)
+    result.current.onHeard(script, { from: 2 + n * 0.05, to: 2.05 + n * 0.05, rate: 1 });
+  expect(playSound).toHaveBeenCalledExactlyOnceWith(
+    "dirt",
+    [1, expect.closeTo(0.05, 1), 18],
+    0.5,
+    undefined,
+    TOUCH,
+  );
+  unmount();
+});

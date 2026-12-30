@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 import { playGame } from "@test/helpers/broadcast";
 
 import { buildPlayScript } from "./buildScript";
+import { defenseOf } from "./cast";
 import { buildLoosening } from "./loosenUp";
 import type { PlayScript } from "./playScript";
 import { stageAfter } from "./stage";
@@ -136,10 +137,26 @@ describe("the teams loosening up before a game", () => {
       const next = buildPlayScript({ ...event }, { pacing: "realistic", stage: null });
       for (const actor of onTheGrass(build(seed)).filter(({ team }) => team === 1)) {
         const fielder = next.actors.find(({ role, team }) => role === actor.role && team === 1);
-        if (fielder) expect(actor.throws, `${seed} ${actor.role}`).toBe(fielder.throws);
-        expect(actor.equipment.glove).toBe("field");
+        if (!fielder) continue;
+        expect(actor.throws, `${seed} ${actor.role}`).toBe(fielder.throws);
+        expect(actor.equipment.glove, `${seed} ${actor.role}`).toBe(fielder.equipment.glove);
       }
     }
+  });
+
+  it("gives both first basemen their own mitt for a game of catch", () => {
+    let mitts = 0;
+    for (const seed of [42, 7, 3, 11, 12]) {
+      const { before } = opening(seed);
+      for (const { team, playerId, role, equipment } of onTheGrass(build(seed))) {
+        if (equipment.glove === "none") continue;
+        const isFirst = playerId === defenseOf(before, team as 0 | 1)["1B"];
+        expect(equipment.glove, `${seed} ${team} ${role}`).toBe(isFirst ? "first" : "field");
+        if (isFirst && team === before.atBat) mitts++;
+      }
+    }
+    // One of these five has a visiting first baseman among the four who play catch.
+    expect(mitts).toBeGreaterThan(0);
   });
 
   it("puts the reserves on both benches for somebody in the stands", () => {

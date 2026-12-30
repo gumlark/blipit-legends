@@ -98,7 +98,7 @@ export const drift = (f: FielderNow): void => {
   f.ran += hypot(f.vx, f.vz) / TICKS;
 };
 
-export { beginSlide, moveSlide, slideAlong, slidePoint } from "./slide";
+export { beginSlide, lineBeside, moveSlide, slideAlong, slidePoint } from "./slide";
 
 /** A runner's pace one tick later: `way` is 1 to go on, -1 to go back, 0 to stop. */
 export const nextPace = ({ pace, speed }: RunnerNow, way: -1 | 0 | 1): number => {

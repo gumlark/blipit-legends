@@ -29,9 +29,9 @@ const play = (path: BallPath, tick: number, fielders: FielderNow[]): LivePlay =>
   intents: {},
 });
 
-const ticks = (now: LivePlay, many: number) => {
+const ticks = (now: LivePlay, many: number, drop: Record<string, number> = {}) => {
   const facts: PlayFact[] = [];
-  const hands = { physics, hard: {}, wild: {}, drop: {}, pitcher: RIGHTY };
+  const hands = { physics, hard: {}, wild: {}, drop, pitcher: RIGHTY };
   for (let i = 0; i < many; i++) tickPlay(now, hands, diceFor(3, 1), facts, true);
   return facts;
 };
@@ -74,5 +74,26 @@ describe("a ball hit back at the pitcher", () => {
     ticks(now, 1);
     expect(now.over).toBe(over);
     if (struck) expect(now.ball).toMatchObject({ mode: "held", by: "1B" });
+  });
+
+  it.each([
+    [true, null],
+    [false, "foul"],
+  ])("stays fair when it pops off him and is dropped over the line: %s", (struck, over) => {
+    const popped: BallPath = {
+      ...wide(struck),
+      points: [
+        [0, 0, 1, 0],
+        [20, -0.5, 1, -16.5],
+        [50, 7, 5, -13],
+        [80, 14, 1.2, -10],
+        [90, 15, 0, -9],
+      ],
+      lands: 90,
+    };
+    const now = play(popped, 78, [fielder("1B", 14, -10)]);
+    const facts = ticks(now, 1, { "1B": 1 });
+    expect(facts).toContainEqual(expect.objectContaining({ type: "misplayed", by: "1B" }));
+    expect(now.over).toBe(over);
   });
 });

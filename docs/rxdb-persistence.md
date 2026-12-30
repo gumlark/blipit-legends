@@ -60,6 +60,24 @@ A collection with an early name must not reach its early version number again (s
 
 `restartUnfinishedUpgrades` (`src/storage/unfinishedUpgrades.ts`) runs before `addCollections` and makes RxDB start a failed or interrupted upgrade over, whether the fix ships at the same version or a later one. Don't remove it: RxDB would otherwise repeat the old failure forever, or skip the batch that failed and then delete the only complete copy. It empties an unfinished copy only if the version it was copied from still has every record in it, so a corrected strategy runs on all records. Tabs open the database one at a time (`navigator.locks`), so two of them don't upgrade the same data at once. Browsers without that API (Safari before 15.4) have no such protection.
 
+### Starting over after a failed upgrade
+
+Only **Erase everything** in `DataUpgradeFailed` calls `eraseProgress`. It gives up this failed game's shared lock and needs exclusive access to this site's Legends profiles. Close other tabs and installed windows first, including older versions that do not use locks.
+
+- **IndexedDB** holds all 13 collections, their other schema versions, RxDB catalogs and the original records from before March 17. Erasure checks the original `ballgame` and every valid `ballgameimport…` database, including interrupted imports. A backup still reads just the active profile.
+- **Local storage** holds the profile directory with earlier settings and drafts, game preferences, starter team markers, unfinished league games, practice progress, import markers and transfer reminders. **Session storage** holds this tab's drafts, league setup, games awaiting a save, last position and navigation markers. See `progressProfile.ts` and `eraseProgress.ts` for the key lists.
+- **Cache Storage** holds the game, help, music, 3D files, voices and announcer recordings. These downloads contain no player records. They stay, as do device safety limits, analytics and privacy choices, unrelated data and exported files. The game cannot erase other sites, browser profiles or other tabs' session storage.
+
+Browsers without Web Locks or database enumeration cannot verify a complete erase. They can still open or upgrade data using the existing fallbacks. Before, they could start over, though not completely; now such a player has to update the browser first.
+
+Erasure can fail partway through, and a blocked deletion can finish later. One database that can't be deleted doesn't keep the others, but the catalogs stay until every collection has gone. `eraseMark.ts` notes in local storage that erasing has begun, just before the first deletion, and takes the note back as the very last step. While it is there, on every page load:
+
+- `getDb` refuses to open what is left, even when that would work, and `DataUpgradeFailed` shows **Some data may remain** and **Try erasing again**, never "Your data is safe".
+- The recovery page makes no copy, because it would be incomplete, and selects no other profile, because finishing would erase that one too.
+- A tab that still offers **Try erasing again** after another tab has finished deletes nothing and goes home.
+
+The mark belongs to the device and is never part of a backup.
+
 ### When the device is full
 
 `src/storage/deviceSpace.ts` notes every write that fails for lack of space, by wrapping the storage in `db.ts`, and is told by `keepInCache` about downloads. Nothing changes for the code that writes: the error is still thrown. The app side is `src/features/space/`: a banner below the pages, a note above a game (a tag on the picture in full screen), the "Free up space" window and the `storage_full` event. A kind of data counts as saved again after the next write to the same collection that works; `isDeviceFull` only tells whether the last write of anything found space. A game that starts on a full device tries every five seconds to make its save, and one that ends there to save its result (`keepTrying`). Show errors of a write with `problemText`, which hides the browser's jargon.

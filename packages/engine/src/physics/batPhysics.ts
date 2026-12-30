@@ -1,6 +1,6 @@
 import type { BodyMeasurements, Weather } from "../contract";
 import type { BodyResponse } from "./bodyResponse";
-import type { Name, Part, Pose, Thing } from "./solid";
+import type { Mover, Name, Part, Pose, Thing } from "./solid";
 
 /** Metric, right handed. Positive x toward first, y up and z toward the catcher. */
 export interface Vector {
@@ -84,6 +84,8 @@ export interface BatPhysics {
       weather?: Weather;
       /** Whoever stands in the park, besides what always does. Nobody does in batting practice. */
       people?: readonly Thing[];
+      /** Whoever moves in the meantime. */
+      movers?: readonly Mover[];
     },
     see: (moment: BallMoment) => boolean,
   ): void;

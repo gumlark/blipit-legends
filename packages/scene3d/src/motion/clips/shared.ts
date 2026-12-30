@@ -36,6 +36,8 @@ export interface ClipContext {
   keeps?: boolean;
   /** `catcher_receive`: how high the pitch comes in. */
   level?: "chest" | "knees" | "shins";
+  /** Metres that he goes to his left while he goes down. */
+  aside?: number;
   /** Height relative to the reference athlete. */
   height?: number;
 }

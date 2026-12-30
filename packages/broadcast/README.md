@@ -132,9 +132,13 @@ A pitch leaves the hand as the engine says it did. `releaseOf` (`timeline/pitchR
 
 Every glove opens to where the ball comes from. `openGloves` (`timeline/openGloves.ts`) works out once per catch how the arm has to turn for that (`ReachConstraint.opens`): the elbow round the line from shoulder to wrist, then the forearm, then the wrist, within what an arm can do (`openingTo` in scene3d's `motion/reach.ts`). `ScriptDraft.finish` calls it for the game ball and for warm-up balls, when nobody moves any more. A glove that its movement brings to the ball gets a reach without a target, which only opens it. `regressions/pocket.test.ts` measures the angle over a whole game: most catches come out at about 15 degrees, the pitcher's catch of the ball tossed back at about 50.
 
+The engine lets every glove take a ball up to 2.4 m high, which is more than the arms of most players get to. `comesDown` (`timeline/comesDown.ts`), right after that, has such a ball fly on for up to 0.05 s until it is down in the glove. A line drive doesn't come down soon enough, so he jumps for it (`takesWith` in `timeline/trackPlay.ts`). Where the arm falls short to the side, the feet come that much closer as the glove goes out (`closesIn` in `timeline/actorDraft.ts`). `regressions/inTheGlove.test.ts` measures every catch of two games. In 11 games, 1,314 catches, one ended 13 cm from the ball and the others within 5 cm.
+
 A pitch that hits the batter stops on the clothes he wears and stays on them for `STAYS_ON` (`timeline/atBatEnd.ts`): a real one is gone between two pictures. `timeline/plunk.ts` finds the spot.
 
 A foul tip can strike the catcher's or the umpire's mask. The engine says so in the `strikes` of the ball's path, and `feelStrikes` (`timeline/struckMask.ts`) throws that head back at that moment, with the sound of it. The umpire clears his head before he signals the foul. A catcher who is already after the ball doesn't stop for it.
+
+A pitch in the dirt that the engine says was `blocked` belongs to the play from the front of the plate on. `goDown` (`timeline/block.ts`) has the catcher on his knees (`catcher_block`) the moment the ball strikes him, as far to the side as the engine put him, with a sound for each thing it strikes. If it lies at his knees, he puts the mitt on it where he is; otherwise he gets up and goes after it.
 
 ### Sounds that follow the blow
 
