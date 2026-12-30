@@ -102,6 +102,20 @@ describe("the hand", () => {
     expect(closeAround(right, { at: { x: 0, y: 0.12, z: 0 }, radius: RADIUS }).fits).toBe(false);
   });
 
+  it("says so too when only the palm is in the way, of a ball or of a handle", () => {
+    const { palm } = right;
+    // Low in the hand, where no finger reaches and the thumb is out of the way.
+    const place = (deep: number) => ({ x: 0.03, y: -0.04, z: -palm.z - 0.01 + deep });
+    const marble = (deep: number) => ({ at: place(deep), radius: 0.01 });
+    expect(closeAround(right, marble(0)).fits).toBe(true);
+    expect(closeAround(right, marble(0.012)).fits).toBe(false);
+    const stick = (deep: number): Held => ({ ...marble(deep), along: { x: 0, y: 1, z: 0 } });
+    expect(closeAround(right, stick(0)).fits).toBe(true);
+    // Its place is given well beyond the palm, and it still runs through the palm.
+    const far = { ...stick(0.012), at: { ...place(0.012), y: 0.15 } };
+    expect(closeAround(right, far).fits).toBe(false);
+  });
+
   it("is a palm and three parts for each digit", () => {
     expect(handParts(right, closedHand(0.4))).toHaveLength(16);
   });

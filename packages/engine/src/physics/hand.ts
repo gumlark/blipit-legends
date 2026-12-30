@@ -167,6 +167,27 @@ const nearest = (held: Held, chain: Chain, { bone, thick }: { bone: number; thic
   return least;
 };
 
+/** Metres that skin may give before something counts as inside of the palm. */
+const GIVES = 0.001;
+/** How far what is held stays from the palm: below 0 it is inside. */
+const offThePalm = ({ palm, length }: HandBuild, { at, radius, along }: Held): number => {
+  const farOf = (share: number): number => {
+    const { x, y, z } = along ? add(at, along, share) : at;
+    const out = (value: number, half: number) => Math.max(0, Math.abs(value) - half);
+    const over = { x: out(x, palm.x), y: out(y, palm.y), z: out(z, palm.z) };
+    return Math.sqrt(dot(over, over));
+  };
+  if (!along) return farOf(0) - radius;
+  // Along a handle the palm comes nearer until one place and then goes away, so thirds find it.
+  let [from, to] = [-length, length];
+  for (let i = 0; i < 30; i++) {
+    const third = (to - from) / 3;
+    if (farOf(from + third) < farOf(to - third)) to -= third;
+    else from += third;
+  }
+  return farOf((from + to) / 2) - radius;
+};
+
 const STEPS = 60;
 /** Halvings of the last step, after which a joint is within a hair of touching. */
 const HALVINGS = 8;
@@ -203,7 +224,7 @@ const isFree = (
 /**
  * Closes each digit as a hand does: at the first joint until something touches, then at the second,
  * then at the third. A thumb that would be inside of what is held swings back out of its way first.
- * `fits` is false where even that leaves something inside, for a thing too deep in the hand.
+ * `fits` is false where even that leaves something inside a digit, or where it is inside the palm.
  */
 export const closeAround = (
   build: HandBuild,
@@ -219,7 +240,7 @@ export const closeAround = (
     isFree({ build, held, thumbAcross: across }, "thumb", { bends: STRAIGHT, first: 0 });
   const thumbAcross = farthest(wantedAcross, clear);
   const grip = { build, held, thumbAcross };
-  let fits = clear(thumbAcross);
+  let fits = offThePalm(build, held) >= -GIVES && clear(thumbAcross);
   const bends = {} as Record<Digit, Bends>;
   for (const digit of DIGITS) {
     const now: [number, number, number] = [0, 0, 0];
