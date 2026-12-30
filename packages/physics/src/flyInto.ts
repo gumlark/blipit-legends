@@ -28,6 +28,16 @@ export interface Pouch {
 export interface Landed extends Struck {
   /** Its velocity as seen from the pouch, which moves and turns itself by then. */
   seen: Vector;
+  /** Ball and pouch from the first moment to the last, for somebody who moves as the pouch did at first. */
+  way: readonly OnTheWay[];
+}
+
+/** Where a ball and the pouch around it are. */
+export interface OnTheWay {
+  seconds: number;
+  ball: Vector;
+  /** The middle of the pouch, and how the ball has turned it. */
+  pouch: { position: Vector; turn: Turn };
 }
 
 /**
@@ -36,6 +46,8 @@ export interface Landed extends Struck {
  */
 const STRIDE = 0.004;
 const LONGEST = 1 / 1000;
+/** Seconds between two moments of the way through it. */
+const NOTED = 0.002;
 /** Tries to get all pushes of one step right at once. */
 const TRIES = 8;
 /** Nothing else changes the ball's speed here, so any change is a touch. In m/s, above rounding. */
@@ -139,15 +151,33 @@ export const flyInto = (
     const far = lengthOf(position) + 0.1;
     let last: Vector = velocity;
     let left: number | null = null;
+    let seconds = 0;
+    const way: OnTheWay[] = [];
+    const note = () => {
+      const [ball, middle, turn] = [flying.translation(), pouch.translation(), pouch.rotation()];
+      way.push({
+        seconds,
+        ball: { x: ball.x, y: ball.y, z: ball.z },
+        pouch: {
+          position: { x: middle.x, y: middle.y, z: middle.z },
+          turn: { x: turn.x, y: turn.y, z: turn.z, w: turn.w },
+        },
+      });
+    };
+    note();
     while (left === null || left > 1e-9) {
       const step = Math.min(LONGEST, STRIDE / lengthOf(last), left ?? Infinity);
       world.timestep = step;
       world.step();
+      seconds += step;
       const now = flying.linvel();
+      const touched = lengthOf(minus(now, last)) > TOUCH;
       if (left !== null) left -= step;
-      else if (lengthOf(minus(now, last)) > TOUCH) left = after;
+      else if (touched) left = after;
       else if (lengthOf(flying.translation()) > far) return null;
       last = now;
+      const done = left !== null && left <= 1e-9;
+      if (touched || done || seconds - way[way.length - 1]!.seconds >= NOTED) note();
     }
     const [at, turn] = [flying.translation(), pouch.rotation()];
     const leather = pouch.velocityAtPoint(at);
@@ -156,6 +186,7 @@ export const flyInto = (
       velocity: flying.linvel(),
       spin: flying.angvel(),
       seen: seenFrom(turn, minus(flying.linvel(), leather)),
+      way,
     };
   } finally {
     world.free();

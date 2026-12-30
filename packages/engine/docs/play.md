@@ -107,6 +107,8 @@ How far the hand is from the ball's line comes from the player and the chance. R
 
 Flies and line drives go into the same glove (`receiveFly`). The hand is farther from the ball's line on the run, and when the ball is there in less than 0.7 s, which also makes the hand close later. Nearly 1 in 100 comes out on an easy catch and 6 in 100 on a hard run. It stays in the air for the next glove. Ground balls that get away are still a matter of chance. A question takes about 4 ms and a game asks some 50, so a skipped game takes about 0.2 s longer.
 
+A ball that the hand doesn't hold is followed until it is clear of the leather (`outOfGlove`). Its loose path starts at that moment and place, and until then nobody else can take it. Half of them are free within 0.04 s of the touch, nearly all within 0.15 s. With tracks on, the `misplayed` event has the way there as `glove`: where the ball and the middle of the palm are at each moment, and which way the glove looks. A glove right in front of a wall is held back by it. If the ball gets to the wall before it is clear of the leather, it is loose there and comes off the wall. Saves keep the event without `glove`, as they do with tracks.
+
 ## Mistakes
 
 A fielder can drop a ball or throw it away. A dive or a leap can come up empty, which is `missed` and never an error. Every mistake carries the effort of the chance: `routine`, `running`, `dive`, or `leap`.

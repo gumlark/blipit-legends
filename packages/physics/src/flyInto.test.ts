@@ -2,6 +2,7 @@ import R from "@dimforge/rapier3d-compat";
 import { beforeAll, describe, expect, it } from "vitest";
 
 import { flyInto, type Part, type Pouch, type Vector } from "./index";
+import { gapTo } from "./shapes";
 
 beforeAll(() => R.init());
 
@@ -71,6 +72,40 @@ describe("a ball that flies into something soft", () => {
     const next = at(0.0301);
     for (const axis of ["x", "y", "z"] as const)
       expect((next.position[axis] - position[axis]) / 0.0001, axis).toBeCloseTo(seen[axis], 0);
+  });
+
+  it("tells its whole way, with the bucket that it pushes along", () => {
+    const { way, position, seen: _ } = flyInto(R, ball, thrown(0.135, 30), bucket(), 0.03)!;
+    const [first, last] = [way[0]!, way[way.length - 1]!];
+    expect(first.seconds).toBe(0);
+    expect(first.ball.z).toBeCloseTo(-0.16, 6);
+    expect(first.pouch.position).toEqual(still);
+    way.slice(1).forEach(({ seconds, ball: at }, i) => {
+      const before = way[i]!;
+      expect(seconds).toBeGreaterThan(before.seconds);
+      const far = Math.hypot(at.x - before.ball.x, at.y - before.ball.y, at.z - before.ball.z);
+      expect(far).toBeLessThan(31 * (seconds - before.seconds));
+    });
+    // It ends where the ball is in the end, seen from the bucket there.
+    const { position: middle, turn } = last.pouch;
+    expect(middle.z).toBeGreaterThan(0);
+    expect(Math.hypot(turn.x, turn.y, turn.z)).toBeGreaterThan(0.01);
+    const off = ["x", "y", "z"].map((n) => last.ball[n as "x"] - middle[n as "x"]);
+    expect(Math.hypot(...off)).toBeCloseTo(Math.hypot(position.x, position.y, position.z), 6);
+  });
+
+  it("never goes through a side on its way", () => {
+    const deepest = (x: number, speed: number) => {
+      const { way } = flyInto(R, ball, thrown(x, speed), bucket(), 0.05)!;
+      let into = 0;
+      for (const { ball: at, pouch } of way)
+        for (const wall of bucket().walls)
+          into = Math.max(into, ball.radius - gapTo(wall, pouch, at));
+      return into;
+    };
+    for (const speed of [4, 15, 30, 45])
+      for (const x of [0, 0.05, 0.08, 0.1, 0.12, 0.135])
+        expect(deepest(x, speed), `${x} m aside, ${speed} m/s`).toBeLessThan(0.004);
   });
 
   it("isn't touched when it flies past", () => {

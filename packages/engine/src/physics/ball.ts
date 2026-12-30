@@ -73,7 +73,7 @@ const trace = (arc: Arc, startTick: number): BallPath => {
   return { startTick, points, lands, leaves: null };
 };
 
-interface BallSpot {
+export interface BallSpot {
   readonly x: number;
   readonly z: number;
   readonly height: number;
