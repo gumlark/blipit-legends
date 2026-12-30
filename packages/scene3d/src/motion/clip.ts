@@ -50,6 +50,8 @@ export interface Clip extends MotionInfo {
   gripR?: Keys;
   /** How straight index, middle, ring and little finger of the right hand are held out. */
   fingersR?: Keys;
+  /** `[t, share, metres]`: how far the right hand is in the glove, and how far on its way out. */
+  inGlove?: Keys;
   /** `[t, grip xyz, direction xyz, spread?]`, actor frame. */
   bat?: Keys;
   /** `[t, bottom, top]`: how far each hand follows the bat. */
@@ -61,7 +63,15 @@ export interface Clip extends MotionInfo {
   sway?: { take: number; size: number };
 }
 
-type TrackName = WaveChannel | "armL" | "armR" | "gripL" | "gripR" | "fingersR" | "onBat";
+type TrackName =
+  | WaveChannel
+  | "armL"
+  | "armR"
+  | "gripL"
+  | "gripR"
+  | "fingersR"
+  | "inGlove"
+  | "onBat";
 const KEYED = [
   "pelvis",
   "hips",
@@ -74,6 +84,7 @@ const KEYED = [
   "gripL",
   "gripR",
   "fingersR",
+  "inGlove",
   "bat",
   "onBat",
 ] as const;
@@ -109,6 +120,7 @@ export const compileClip = <C extends Clip>(clip: C): CompiledClip<C> => {
   if (clip.gripL) tracks.gripL = buildTrack(clip.gripL);
   if (clip.gripR) tracks.gripR = buildTrack(clip.gripR);
   if (clip.fingersR) tracks.fingersR = buildTrack(clip.fingersR);
+  if (clip.inGlove) tracks.inGlove = buildTrack(clip.inGlove);
   if (clip.bat) tracks.bat = buildTrack(pad(clip.bat, 8, HANDLE_SPREAD));
   if (clip.onBat) tracks.onBat = buildTrack(clip.onBat);
   const armTrack = (side: Side, keys: readonly ArmKey[]): Track =>
@@ -175,6 +187,7 @@ export const sampleClip = ({ clip, tracks }: CompiledClip, time: number): Frame 
   const vec = (v: number[] | null, k = 1): Vec3 => (v ? [v[0] * k, v[1] * k, v[2] * k] : [0, 0, 0]);
   const { bat } = channels;
   const hold = tracks.onBat ? read("onBat") : [1, 1];
+  const [share, out] = tracks.inGlove ? read("inGlove") : [0, 0];
 
   return {
     pelvis: vec(channels.pelvis),
@@ -188,6 +201,7 @@ export const sampleClip = ({ clip, tracks }: CompiledClip, time: number): Frame 
     gripL: tracks.gripL ? read("gripL")[0] : 0.35,
     gripR: tracks.gripR ? read("gripR")[0] : 0.35,
     ...(tracks.fingersR && { fingersR: read("fingersR") as unknown as Fingers }),
+    ...(share > 0 && { inGlove: { share, out } }),
     bat: bat
       ? {
           grip: vec(bat),
