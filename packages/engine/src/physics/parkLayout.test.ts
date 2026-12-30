@@ -3,6 +3,7 @@ import R from "@dimforge/rapier3d-compat";
 import { beforeAll, describe, expect, it } from "vitest";
 
 import type { Ballpark, ParkLayout } from "../contract";
+import { battedPath, thrownPath } from "./ball";
 import { roomAt, validPark, wallHeight } from "./park";
 import { parkLine } from "./parkLine";
 import { parkThings } from "./parkThings";
@@ -144,6 +145,35 @@ describe("a park that says itself what is built around it", () => {
     const dugouts = { ...USUAL_LAYOUT.dugouts, up: 87 };
     expect(validPark({ layout: { dugouts } })).toBe(true);
     expect(validPark({ fence, layout: { dugouts } })).toBe(false);
+  });
+
+  it("reaches out to a wide side wall that turns in at the pole", () => {
+    const side = [[80, 5], [40, 15], [0, 18.5]] as const; // prettier-ignore
+    const wide: Ballpark = { layout: { sides: { left: side, right: side } } };
+    expect(validPark(wide)).toBe(true);
+    const at = (up: number, out: number) =>
+      roomAt([(up + out) * Math.SQRT1_2, (out - up) * Math.SQRT1_2], wide);
+    expect(at(40, 14.9)).toBeCloseTo(0.1, 6);
+    expect(at(60, 9.9)).toBeCloseTo(0.1, 6);
+    expect(at(60, 10.1)).toBeLessThan(0);
+    // No jump at the corner, and the short end piece still stands.
+    expect(at(80.001, 4.9)).toBeCloseTo(at(79.999, 4.9), 1);
+    expect(at(90, 4)).toBeLessThan(0);
+  });
+
+  it("stops the plain ball at its own side wall without a fence of its own", () => {
+    const side = [[90, 4], [40, 8], [0, 8]] as const; // prettier-ignore
+    const near: Ballpark = { layout: { sides: { left: side, right: side } } };
+    const weather = { celsius: 21, wind: [0, 0] as const, park: near };
+    const farthest = (points: readonly (readonly number[])[]) =>
+      Math.max(...points.map(([, x, , z]) => Math.hypot(x!, z!)));
+    const foul = battedPath({ speed: 30, angle: 0, spray: 100 }, 0, weather);
+    expect(farthest(foul.points)).toBeLessThan(9);
+    expect(farthest(battedPath({ speed: 30, angle: 0, spray: 100 }, 0).points)).toBeGreaterThan(12);
+    const wild = (park?: Ballpark) =>
+      farthest(thrownPath([0, 0], [6, 6], 30, 0, 0, { weather: { ...weather, park } }).points);
+    expect(wild(near)).toBeLessThan(9);
+    expect(wild()).toBeGreaterThan(12);
   });
 
   it("is turned down as a whole when a part of it can't be built", () => {
