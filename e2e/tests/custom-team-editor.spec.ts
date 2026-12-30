@@ -219,6 +219,9 @@ test.describe("A player's screen", () => {
     await link.click();
     const heading = frame.getByRole("heading", { level: 1 });
     await expect(heading).toHaveText(/team/i);
+    // Links into the app would open a tab, which is how the team got lost.
+    await expect(frame.getByText("Manage Teams").first()).toBeAttached();
+    await expect(frame.locator('main a[href^="/"]:not([href^="/help/"])')).toHaveCount(0);
     const before = await heading.textContent();
     await frame.locator('main p a[href^="/help/"]').first().click();
     await expect(heading).not.toHaveText(before!);
@@ -232,8 +235,14 @@ test.describe("A player's screen", () => {
     await expect(power).toHaveValue("12");
     expect(page.context().pages()).toHaveLength(pages);
 
-    await page.goBack();
-    await expect(page.getByTestId("custom-team-open-player").first()).toBeVisible();
+    // A reload with the window open brings the page back without it.
+    await link.click();
+    await expect(help).toBeVisible();
+    await page.reload();
+    await page.getByTestId("player-tab-ratings").click();
+    await expect(power).toHaveValue("12");
+    await expect(page).not.toHaveURL(/help=open/);
+    await expect(help).toBeHidden();
   });
 
   test("saves a player's appearance and body after a reload", async ({ page }) => {

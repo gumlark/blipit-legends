@@ -9,6 +9,8 @@ type Props = {
   dialogRef: React.RefObject<HTMLDialogElement | null>;
   /** The page to show. A new `visit` makes a new frame: changing `src` would add to the history. */
   page: { src: string; visit: number } | null;
+  /** Links to pages of the app become plain text: another tab could cost what was typed here. */
+  isOverForm?: boolean;
   /** Runs however it was closed: a button, the backdrop, Escape or the phone's Back. */
   onClose: () => void;
 };
@@ -17,7 +19,7 @@ type Props = {
  * The window that frames the help site, so that whatever is under it stays as it is. The page's
  * side of this is `help-site/src/scripts/inGame.ts`.
  */
-const HelpWindow: React.FunctionComponent<Props> = ({ dialogRef, page, onClose }) => {
+const HelpWindow: React.FunctionComponent<Props> = ({ dialogRef, page, isOverForm, onClose }) => {
   const frameRef = React.useRef<HTMLIFrameElement>(null);
   const close = () => dialogRef.current?.close();
 
@@ -71,6 +73,7 @@ const HelpWindow: React.FunctionComponent<Props> = ({ dialogRef, page, onClose }
           src={page.src}
           name={HELP_FRAME_NAME}
           title="How to Play"
+          data-over-form={isOverForm || undefined}
           data-testid="instructions-frame"
         />
       )}

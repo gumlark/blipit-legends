@@ -62,12 +62,13 @@ describe("HelpLink", () => {
     expect(window.history.back).toHaveBeenCalledTimes(1);
   });
 
-  it("stays on the page when its address was opened directly", async () => {
-    const router = draw("/teams/new?help=open");
-    expect(dialog().open).toBe(true);
-    fireEvent.click(screen.getByTestId("instructions-close-button"));
-    await waitFor(() => expect(router.state.location.search).toBe(""));
-    expect(window.history.back).not.toHaveBeenCalled();
+  it("doesn't open by itself after a reload, and still opens when it is pressed", async () => {
+    const router = draw("/teams/new?part=players&help=open");
+    await waitFor(() => expect(router.state.location.search).toBe("?part=players"));
+    expect(HTMLDialogElement.prototype.showModal).not.toHaveBeenCalled();
+    pressLink();
+    await waitFor(() => expect(dialog().open).toBe(true));
+    expect(screen.getByTestId("instructions-frame")).toHaveAttribute("data-over-form", "true");
   });
 
   it("leaves the browser's own way to open a tab alone", () => {

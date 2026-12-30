@@ -32,13 +32,9 @@ const HelpLink: React.FunctionComponent<Props> = ({ href, children }) => {
   const location = useLocation();
   const [params, setParams] = useSearchParams();
   const isOpen = params.get(PARAM) === "open";
-  const wasOpen = React.useRef(isOpen);
-
-  React.useEffect(() => {
-    wasOpen.current = isOpen;
-    if (isOpen && !ref.current?.open) ref.current?.showModal();
-    if (!isOpen && ref.current?.open) ref.current.close();
-  }, [isOpen]);
+  const wasOpen = React.useRef(false);
+  /** An address with the window open can only be left over from a reload, which closed it. */
+  const isLeftOver = React.useRef(isOpen);
 
   const setHelp = (open: boolean, replace: boolean) =>
     setParams(
@@ -51,6 +47,15 @@ const HelpLink: React.FunctionComponent<Props> = ({ href, children }) => {
       { replace, state: location.state, preventScrollReset: true },
     );
 
+  React.useEffect(() => {
+    if (!isOpen) isLeftOver.current = false;
+    if (isLeftOver.current) return setHelp(false, true);
+    wasOpen.current = isOpen;
+    if (isOpen && !ref.current?.open) ref.current?.showModal();
+    if (!isOpen && ref.current?.open) ref.current.close();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only when the address says so
+  }, [isOpen]);
+
   const open = (event: React.MouseEvent) => {
     // The browser's own ways to open a link elsewhere still work.
     if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
@@ -62,9 +67,7 @@ const HelpLink: React.FunctionComponent<Props> = ({ href, children }) => {
     // Going back closed it, so there is nothing left to step back from.
     if (!wasOpen.current) return;
     wasOpen.current = false;
-    // Somebody came straight to this address, so there is no page before it.
-    if (location.key === "default") setHelp(false, true);
-    else goBack();
+    goBack();
   };
 
   return (
@@ -77,6 +80,7 @@ const HelpLink: React.FunctionComponent<Props> = ({ href, children }) => {
         <HelpWindow
           dialogRef={ref}
           page={isOpen ? { src: href, visit: 1 } : null}
+          isOverForm
           onClose={handleClose}
         />,
         document.body,
