@@ -24,8 +24,8 @@ import { stateFor } from "./matchup";
 vi.setConfig({ testTimeout: 120_000, hookTimeout: 120_000 });
 
 const FRAME = 1 / 60;
-/** Seconds after the plate at which the next pitch begins by itself. */
-const OVER = 0.65;
+/** Seconds after the plate at which the next pitch begins by itself, LINGERS.missed in battingRound.ts. */
+const OVER = 0.5;
 
 let game: PracticeGame;
 /** Pitches that got the hitter, after which the ball lay at his feet. */
