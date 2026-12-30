@@ -1,4 +1,5 @@
 import type { PracticeSwing } from "@blipit/broadcast/booth/practice";
+import { milesPerHour } from "@feat/gameplay/engineAdapter/play";
 
 import type { Outcome } from "./battingRound";
 import type { Landing } from "./landing";
@@ -27,4 +28,9 @@ export const swingOf = (
   outcome: Outcome,
   landing: Landing | null,
   news: Pick<PracticeSwing, "faster" | "isLongest">,
-): PracticeSwing => ({ came: cameOf(outcome, landing), feet: landing?.feet ?? null, ...news });
+): PracticeSwing => ({
+  came: cameOf(outcome, landing),
+  feet: landing?.feet ?? null,
+  mph: outcome.touched ? milesPerHour(outcome.event.recorded?.launch?.speed ?? 0) : null,
+  ...news,
+});

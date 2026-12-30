@@ -2,14 +2,27 @@ import { recordings } from "../recorded";
 import { createRecordedVoice } from "../recorded/engine";
 import type { ClipLibrary } from "../recorded/library";
 import { PRIORITY } from "../writer/context";
+import { PRACTICE } from "../writer/phrases/practice";
 import type { PracticeSwing } from "./remarks";
 import { createRemarks } from "./remarks";
 
 export type { PracticeSwing } from "./remarks";
 
+interface Welcomed {
+  /** Goes on with an earlier practice. */
+  isBack: boolean;
+  /** The first pitch is about to come. */
+  isLate: () => boolean;
+}
+
 export interface PracticeWalt {
-  /** Practice is opened again after an earlier visit. To be told while the picture still loads. */
-  welcomeBack(): void;
+  /**
+   * Practice is opened. To be told while the picture still loads, so that there is time to fetch the
+   * words. Once it `isLate`, he doesn't start any more.
+   */
+  welcome(visit: Welcomed): void;
+  /** Seconds that the welcome may still take, for the first pitch to wait. */
+  welcomesFor(): number;
   /** Everybody has seen what came of a swing. Never before, or he gives it away. */
   swung(swing: PracticeSwing): void;
   setPaused(paused: boolean): void;
@@ -33,6 +46,10 @@ interface Options {
 
 /** A remark that starts later than this would run into the next pitch. */
 const IN_TIME_MS = 1500;
+/** Milliseconds after which a welcome is under way, if it still comes. */
+const STARTS_MS = 1200;
+/** Letters in a second, when he takes his time. */
+const LETTERS = 12;
 
 /**
  * Walt at batting practice, from recordings only. A line whose recording is missing is never
@@ -49,21 +66,10 @@ export const createPracticeWalt = ({
   const over = new AbortController();
   let on = true;
   let talking = false;
+  /** Letters of the welcome that is on its way, and since when it is heard. */
+  let greeting: { letters: number; since: number | null } | null = null;
 
-  const say = async (pick: () => string | null) => {
-    if (!on) return onTold?.("muted");
-    const asked = performance.now();
-    await library.ready();
-    if (!on || over.signal.aborted) return;
-    const within = IN_TIME_MS - (performance.now() - asked);
-    // The list of recordings came too late, or not at all.
-    if (within <= 0 || !library.all().length) return onTold?.("failed");
-    // A line that waits for the sound to be allowed would come out in the middle of a pitch.
-    const isHeard = output()?.context.state === "running";
-    if (talking || !isHeard) return;
-    const text = pick();
-    const clips = text && library.find("play_by_play", text);
-    if (!clips) return;
+  const speak = async (text: string, clips: string[], within: number) => {
     talking = true;
     const line = {
       speaker: "play_by_play",
@@ -80,8 +86,52 @@ export const createPracticeWalt = ({
     else if (on && !over.signal.aborted) onTold?.("failed");
   };
 
+  const welcome = async ({ isBack, isLate }: Welcomed) => {
+    if (!on) return onTold?.("muted");
+    const lines: readonly string[] = PRACTICE[isBack ? "back" : "hello"];
+    greeting = { letters: Math.max(...lines.map(({ length }) => length)), since: null };
+    await library.ready();
+    if (!library.all().length) return onTold?.("failed");
+    const text = remarks.welcome(isBack);
+    const clips = text && library.find("play_by_play", text);
+    if (!clips) return;
+    const line = { speaker: "play_by_play", text, energy: "calm", priority: 0, clips } as const;
+    await voice.prepare(line).catch(() => {});
+    if (!on || over.signal.aborted) return;
+    const isHeard = output()?.context.state === "running";
+    if (talking || !isHeard || isLate()) {
+      remarks.unheard(text);
+      return onTold?.("failed");
+    }
+    greeting = { letters: text.length, since: performance.now() };
+    await speak(text, clips, STARTS_MS);
+  };
+
+  const say = async (pick: () => string | null) => {
+    if (!on) return onTold?.("muted");
+    const asked = performance.now();
+    await library.ready();
+    if (!on || over.signal.aborted) return;
+    const within = IN_TIME_MS - (performance.now() - asked);
+    // The list of recordings came too late, or not at all.
+    if (within <= 0 || !library.all().length) return onTold?.("failed");
+    // A line that waits for the sound to be allowed would come out in the middle of a pitch.
+    const isHeard = output()?.context.state === "running";
+    if (talking || !isHeard) return;
+    const text = pick();
+    const clips = text && library.find("play_by_play", text);
+    if (!clips) return;
+    await speak(text, clips, within);
+  };
+
   return {
-    welcomeBack: () => void say(remarks.welcome),
+    welcome: (visit) => void welcome(visit).finally(() => (greeting = null)),
+    welcomesFor() {
+      if (!greeting) return 0;
+      const { letters, since } = greeting;
+      const gone = since === null ? 0 : performance.now() - since;
+      return Math.max(0, letters / LETTERS + (STARTS_MS - gone) / 1000);
+    },
     swung: (swing) => void say(remarks.about(swing)),
     setPaused: (paused) => voice.setPaused(paused),
     setOn(next) {

@@ -36,6 +36,7 @@ it.each([
   expect(told(hit)).toEqual({
     came,
     feet: "feet" in hit ? hit.feet : null,
+    mph: "touched" in hit ? null : 89,
     faster: true,
     isLongest: false,
   });
