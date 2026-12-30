@@ -10,7 +10,7 @@ import { BackupPanel } from "@gumlark/blipit-components/game/BackupPanel/index";
 import { matchesTransfer, transferMessage, transferPair } from "@gumlark/blipit-core/progress";
 import { extension, maxFileBytes, SaveFileError } from "@gumlark/blipit-saves";
 import { installIdentity } from "@shared/utils/installation";
-import { askOldAddress, type OldAddress } from "@shared/utils/oldAddress";
+import { askOldAddress, FIRST_VISIT, type OldAddress } from "@shared/utils/oldAddress";
 
 import { directory, exclusive, ProgressInUse } from "@storage/progressProfile";
 import {
@@ -26,6 +26,7 @@ import {
   canForwardShortcut,
   copyFile,
   current,
+  isEmpty,
   isInUse,
   prepareHandoff,
   type Receipt,
@@ -51,6 +52,8 @@ const installed =
     window.matchMedia?.("(display-mode: fullscreen)").matches ||
     (navigator as Navigator & { standalone?: boolean }).standalone === true);
 const fallback = "Use a backup file if the other window cannot connect.";
+/** A page of the game on the old address, where "/" is now the sports picker. */
+const OLD_GAME = "/saves";
 
 type Copy = Awaited<ReturnType<typeof review>>;
 function App() {
@@ -121,16 +124,38 @@ function App() {
     setPending(copy);
   }, []);
 
+  // The copy is in use here: say so on this side, and tell the old address if it asked to hear.
+  const finish = React.useCallback((copy: Copy, again: boolean, tell: () => void) => {
+    const { summary, created } = copy;
+    setReceived({ summary, created });
+    setPending(null);
+    setDone(true);
+    setStatus(
+      again
+        ? "This copy was already here and is in use. What you played since is safe."
+        : "Your copy was saved and verified. Continue in this window to resume your game.",
+    );
+    if (to) askOldAddressAgainIn(NEVER_AGAIN);
+    tell();
+  }, []);
+
   const bring = React.useCallback(
-    (address: OldAddress) =>
+    (address: OldAddress, byItself = false) =>
       run(async () => {
         const copy = await review(await address.fetchCopy());
         await show(copy);
         viaFrame.current = true;
         setViaTab(true);
+        // With nothing here at all there is nothing to choose. A large copy waits for its file.
+        if (byItself && copy.size <= LARGE_COPY && (await isEmpty().catch(() => false))) {
+          await restore(copy);
+          resetVerifiedCopy();
+          finish(copy, false, address.confirm);
+          return;
+        }
         setStatus("Review the copy before using it.");
       }),
-    [run, show],
+    [run, show, finish],
   );
   React.useEffect(() => {
     if (opener) return;
@@ -141,6 +166,7 @@ function App() {
       setOld(address);
       // The game's notice led here, so the player has asked for them already.
       if (location.hash === "#bring") void bring(address);
+      else if (location.hash === FIRST_VISIT) void bring(address, true);
     });
     return address.close;
   }, [bring]);
@@ -325,18 +351,10 @@ function App() {
         await restore(pending);
         resetVerifiedCopy();
       }
-      const { summary, created } = pending;
-      setReceived({ summary, created });
-      setPending(null);
-      setDone(true);
-      setStatus(
-        again
-          ? "This copy was already here and is in use. What you played since is safe."
-          : "Your copy was saved and verified. Continue in this window to resume your game.",
-      );
-      if (to) askOldAddressAgainIn(NEVER_AGAIN);
-      if (viaTab && viaFrame.current) old?.confirm();
-      else if (to && opener && viaTab) opener.postMessage(transferMessage("confirmed"), to.from);
+      finish(pending, Boolean(again), () => {
+        if (viaTab && viaFrame.current) old?.confirm();
+        else if (to && opener && viaTab) opener.postMessage(transferMessage("confirmed"), to.from);
+      });
     });
   }
   function cancel() {
@@ -366,7 +384,7 @@ function App() {
       {from && (
         <p>
           Open this page in the original browser or installed app. Keep that app until you have
-          checked the new copy.
+          checked the new copy. <a href={OLD_GAME}>Keep playing here for now</a>
         </p>
       )}
       {to && !opener && !done && (
@@ -420,7 +438,7 @@ function App() {
             </button>
           )}
           <p>Your original stays here. The two copies won’t sync.</p>
-          <a href="/">Back to home</a>
+          <a href={OLD_GAME}>Keep playing here</a>
         </section>
       ) : (
         <>

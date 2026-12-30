@@ -9,6 +9,20 @@ export const ASK_OLD_AFTER = "blipit:ask-old-address-after";
 const DAY = 24 * 60 * 60 * 1000;
 const MONTH = 30 * DAY;
 
+/** Set once the new address has tried to copy the games by itself. */
+const TRIED_BY_ITSELF = "blipit:copied-on-first-visit";
+
+/** True only the first time, so that a copy which fails never sends the player back here. */
+export function mayCopyByItself(): boolean {
+  try {
+    if (localStorage.getItem(TRIED_BY_ITSELF)) return false;
+    localStorage.setItem(TRIED_BY_ITSELF, String(Date.now()));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /** The games were brought over, or a file of them was opened. Asking again would only confuse. */
 export const NEVER_AGAIN = Number.MAX_SAFE_INTEGER;
 

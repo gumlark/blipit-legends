@@ -1,14 +1,19 @@
 import * as React from "react";
 
 import { askOldAddress } from "@shared/utils/oldAddress";
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { ASK_OLD_AFTER } from "@storage/progressReminder";
 
+import { hasPlayed } from "../../../../recover/hasPlayed";
 import OldAddressNotice from "./OldAddressNotice";
 
-vi.mock("@shared/utils/oldAddress", () => ({ askOldAddress: vi.fn() }));
+vi.mock("@shared/utils/oldAddress", () => ({
+  askOldAddress: vi.fn(),
+  FIRST_VISIT: "#first-visit",
+}));
+vi.mock("../../../../recover/hasPlayed", () => ({ hasPlayed: vi.fn(async () => true) }));
 
 const DAY = 24 * 60 * 60 * 1000;
 const close = vi.fn();
@@ -19,8 +24,9 @@ const answers = (played: boolean | null) =>
     confirm: vi.fn(),
     close,
   });
+const assign = vi.fn();
 const open = async (origin: string) => {
-  vi.stubGlobal("location", new URL(origin));
+  vi.stubGlobal("location", Object.assign(new URL(origin), { assign }));
   const onDismiss = vi.fn();
   render(<OldAddressNotice onDismiss={onDismiss} />);
   await act(() => vi.advanceTimersByTimeAsync(3000));
@@ -67,4 +73,20 @@ it.each([
   expect(waits()).toBeCloseTo(days, 1);
   await open("https://legends.blipit.net");
   expect(askOldAddress).toHaveBeenCalledTimes(1);
+});
+
+it("sends a first visit with nothing played here to copy the games, once only", async () => {
+  vi.mocked(hasPlayed).mockResolvedValueOnce(false);
+  answers(true);
+  await open("https://legends.blipit.net");
+  expect(assign).toHaveBeenCalledWith("/recover/#first-visit");
+  expect(screen.queryByRole("heading")).toBeNull();
+
+  // The copy didn't work out: from then on the player is asked, never sent away.
+  cleanup();
+  localStorage.removeItem(ASK_OLD_AFTER);
+  vi.mocked(hasPlayed).mockResolvedValueOnce(false);
+  await open("https://legends.blipit.net");
+  expect(assign).toHaveBeenCalledTimes(1);
+  expect(screen.getByRole("heading")).toHaveTextContent("You have games on blipit.net");
 });

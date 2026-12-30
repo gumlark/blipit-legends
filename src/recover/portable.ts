@@ -359,6 +359,23 @@ export function current() {
   });
 }
 
+/** The two teams that the game adds by itself on a first visit. */
+const DEMO_TEAM = /^ct_demo_/;
+
+/** Whether nothing of the player's own is here: no games, no teams, no earlier copy. */
+export function isEmpty() {
+  return exclusive(async () => {
+    if (isEraseUnfinished() || directory().previous.length) return false;
+    const { tables } = await snapshot();
+    return keys.every((key) =>
+      tables[key].records.every((row) => {
+        if (key === "teams") return DEMO_TEAM.test(String(row.id));
+        return key === "players" && DEMO_TEAM.test(String((row as { teamId?: unknown }).teamId));
+      }),
+    );
+  });
+}
+
 export async function switchBack(name: string) {
   await exclusive(async () => {
     const saved = directory().previous.find((item) => item.name === name);
