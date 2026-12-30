@@ -10,7 +10,7 @@ type Heard = Extract<Cue, { kind: "sound" }>;
 /** Metres a second against what it hits: hardly to be heard, and as loud as it gets. */
 const SPEED = { faintest: 1.5, loudest: 26 } as const;
 /** The crack of the bat is at 1. */
-const LOUDNESS = { from: 0.15, to: 0.75 } as const;
+const LOUDNESS = { from: 0.03, to: 0.75 } as const;
 /** Metres that a ball lying on the ground is off it, with some to spare. */
 const LIES = 0.15;
 /** Metres a second along the ground at which no ball stops by itself. */
@@ -85,7 +85,7 @@ export const ballLands = (ball: readonly BallSegment[], hitAt: number): Heard[] 
     const hard = Math.min(1, (speed - SPEED.faintest) / (SPEED.loudest - SPEED.faintest));
     const clear = Math.min(1, Math.max(0.15, (leg.t1 - hitAt) / CLEAR_OF_CRACK));
     const gain =
-      (LOUDNESS.from + (LOUDNESS.to - LOUDNESS.from) * hard) *
+      (LOUDNESS.from + (LOUDNESS.to - LOUDNESS.from) * hard ** 1.3) *
       clear *
       (sound === "seats" ? IN_THE_SEATS : 1);
     return [{ t: leg.t1, kind: "sound", sound, at: leg.to, gain }];
