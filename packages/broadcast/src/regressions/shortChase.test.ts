@@ -1,5 +1,6 @@
 import { groundHeight } from "@blipit/scene3d/field/ground";
 import { solePoint } from "@blipit/scene3d/motion/reach";
+import type { MotionName } from "@blipit/scene3d/motion/types";
 import { sampleActor, toWorld } from "@blipit/scene3d/timeline/sampling";
 import type { ActorTrack } from "@blipit/scene3d/timeline/types";
 import type { PlayEvent } from "@feat/gameplay/context/index";
@@ -16,6 +17,17 @@ const FLIES = 0.2;
 /** Metres over the ground from which a sole is in the air. */
 const OFF = 0.05;
 const STEP = 1 / 120;
+
+/** Movements in which somebody has a glove on the ball. */
+const HANDLES = new Set<MotionName>([
+  "field_ground",
+  "field_backhand",
+  "field_catch_chest",
+  "field_catch_high",
+  "field_catch_run",
+  "field_slide",
+  "field_dive",
+]);
 
 /** Radians that the hips can turn from one picture to the next, a sixtieth of a second later. */
 const TURNS = 1.2;
@@ -79,12 +91,13 @@ it("whoever goes a few steps after a ball on the ground takes them on his feet",
         track.segments.slice(1).map((after, i) => ({ track, before: track.segments[i], after })),
       )) {
         const short = before.t1 - before.t0 < 0.8;
-        const took = takes.findIndex((step) => "by" in step && step.by === track.playerId);
-        if (took < 0 || !short || !["jog", "run"].includes(before.motion)) continue;
+        if (!takes.some((step) => "by" in step && step.by === track.playerId)) continue;
+        if (!short || !["jog", "run"].includes(before.motion)) continue;
         if (!["field_ground", "field_backhand", "stand"].includes(after.motion)) continue;
         if (!track.segments.some((s) => s.motion === "field_ground" && s.t0 - before.t1 < 0.3))
           continue;
-        if (took) loose++;
+        // He had a glove on it before, and it is loose again.
+        if (track.segments.some((s) => s.t0 < before.t0 && HANDLES.has(s.motion))) loose++;
         else first++;
         const name = `${seed}:${event.seq}, ${track.role}, ${before.t0.toFixed(2)} s`;
         expect(inAir(track, before.t0, after.t1), name).toBeLessThan(FLIES);

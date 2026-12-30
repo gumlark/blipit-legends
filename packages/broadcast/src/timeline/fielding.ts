@@ -119,6 +119,13 @@ const SHORT_WAY = 1;
 /** Seconds of a pickup, at most, for which somebody in a hurry is still on the way: he bends as he comes. */
 const BENDS_LATE = 0.25;
 
+/**
+ * Radians between where somebody runs and where he faces as he goes down for a backhand on the run:
+ * his hips are across his way by then. Who runs back for the ball faces less toward home for it, unless he runs so
+ * far away from home that he turns over the last strides instead.
+ */
+const ACROSS = 1.65;
+
 /** Fielder breaks on contact, gets there on time and secures the ball with the right motion. */
 export const pursue = (
   draft: ScriptDraft,
@@ -155,7 +162,18 @@ export const pursue = (
   // A catcher comes out after a ball in front of the plate with the field ahead of them.
   const layout = motion === "field_layout";
   const onward = traveling || layout || (who === "C" && LOW.has(motion));
-  const yaw = facing ?? (onward ? yawToward(from, ground) : yawToward(ground, HOME));
+  const home = onward ? yawToward(from, ground) : yawToward(ground, HOME);
+  const over = turnBy(
+    0,
+    yawToward(from, actor.spotFor(motion, "catch", at, home, target)) - home,
+    1,
+  );
+  const back =
+    motion === "field_backhand" &&
+    Math.abs(over) > ACROSS &&
+    Math.abs(over) < Math.PI - ASIDE &&
+    distance(from, ground) > SLIDES;
+  const yaw = facing ?? (back ? home + over - Math.sign(over) * ACROSS : home);
   const spot = actor.spotFor(motion, "catch", at, yaw, target);
   let running = false;
   let late = 0;
