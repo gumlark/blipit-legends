@@ -161,5 +161,5 @@ describe("the hand with the glove", () => {
       expect(drawn(root, moved).map(({ userData }) => userData.throws)).toEqual([throws]);
     }
     pool.dispose();
-  }, 60_000);
+  }, 120_000);
 });

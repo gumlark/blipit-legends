@@ -25,7 +25,8 @@ export default defineConfig({
     environment: "happy-dom",
     environmentOptions: { happyDOM: { settings: { disableIframePageLoading: true } } },
     globals: true,
-    testTimeout: 60_000,
+    // For complete games filmed four at a time, which share a machine's processors.
+    testTimeout: 120_000,
     sequence: { sequencer: LongestFirst },
     setupFiles: [
       fromHere("../testing/src/setup/react-global.ts"),

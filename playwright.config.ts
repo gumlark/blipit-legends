@@ -93,6 +93,8 @@ export default defineConfig({
       },
     },
 
+    // Tests tagged @once-per-engine come out the same on every device: they set their own screen
+    // size, or check saved games. They run in "desktop" (Chrome) and "iphone-15" (Safari) only.
     // ── All other tests ────────────────────────────────────────────────────
     {
       name: "desktop",
@@ -119,7 +121,8 @@ export default defineConfig({
         "**/take-screenshots.spec.ts",
       ],
       // Tablet excludes desktop-, chromium-, iPhone-15-, and phone-only tests.
-      grepInvert: /@desktop-only|@chromium-only|@iphone-15-only|@mobile-only|@flaky/,
+      grepInvert:
+        /@desktop-only|@chromium-only|@iphone-15-only|@mobile-only|@once-per-engine|@flaky/,
       use: { ...devices["iPad (gen 7)"], viewport: { width: 820, height: 1180 } },
     },
     {
@@ -134,7 +137,7 @@ export default defineConfig({
         "**/take-screenshots.spec.ts",
       ],
       // Pro Max runs mobile tests, but not desktop/chromium/iPhone-15-specific ones.
-      grepInvert: /@desktop-only|@chromium-only|@iphone-15-only|@flaky/,
+      grepInvert: /@desktop-only|@chromium-only|@iphone-15-only|@once-per-engine|@flaky/,
       use: { ...devices["iPhone 15 Pro Max"] },
     },
     {
@@ -164,7 +167,7 @@ export default defineConfig({
         "**/take-screenshots.spec.ts",
       ],
       // Pixel runs mobile and chromium tests, but excludes desktop/iPhone-15-specific ones.
-      grepInvert: /@desktop-only|@iphone-15-only|@flaky/,
+      grepInvert: /@desktop-only|@iphone-15-only|@once-per-engine|@flaky/,
       use: { ...devices["Pixel 7"] },
     },
     {
@@ -179,7 +182,7 @@ export default defineConfig({
         "**/take-screenshots.spec.ts",
       ],
       // Pixel runs mobile and chromium tests, but excludes desktop/iPhone-15-specific ones.
-      grepInvert: /@desktop-only|@iphone-15-only|@flaky/,
+      grepInvert: /@desktop-only|@iphone-15-only|@once-per-engine|@flaky/,
       use: { ...devices["Pixel 5"] },
     },
   ],

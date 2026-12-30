@@ -26,7 +26,7 @@ beforeAll(async () => {
       if (event.kind === "pitch" && isHit(event)) games.push(event);
   }
   hits = games;
-}, 60_000);
+}, 120_000);
 
 const words = (event: PitchEvent, beat: "result" | "aftermath" = "result", available = 7) => {
   const writer = createCommentaryWriter();

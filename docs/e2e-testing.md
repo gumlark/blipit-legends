@@ -39,6 +39,7 @@ Project-specific tests should use tags plus `grepInvert` in `playwright.config.t
 - `@chromium-only`
 - `@iphone-15-only`
 - `@mobile-only` (iphone-15-pro-max, iphone-15, pixel-7, pixel-5)
+- `@once-per-engine` (desktop and iphone-15, so once in Chrome and once in Safari): for a test that comes out the same on every device, because it sets its own screen size or checks saved games
 
 This keeps CI skip counts clean and ensures project scoping is resolved at collection time.
 

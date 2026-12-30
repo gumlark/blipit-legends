@@ -20,7 +20,7 @@ const pitchNow = (page: Page): Promise<number> =>
     return Number(left?.stateSnapshot.state.pitchKey ?? -1);
   });
 
-test.describe("Save / Load", () => {
+test.describe("Save / Load", { tag: "@once-per-engine" }, () => {
   test.beforeEach(async ({ page }) => {
     await resetAppState(page);
   });

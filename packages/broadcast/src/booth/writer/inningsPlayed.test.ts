@@ -10,7 +10,7 @@ let ended: State[];
 beforeAll(async () => {
   ended = [];
   for (let seed = 1; seed <= 24; seed++) ended.push((await playEngineGame(seed)).at(-1)!.after);
-}, 60_000);
+}, 120_000);
 
 const closing = (state: State): string => {
   const writer = createCommentaryWriter();
