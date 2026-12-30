@@ -150,6 +150,12 @@ Why the stories in [epics.md](epics.md) are the way they are: what the owner ask
   - Of 596 professional catchers in 2015, 71% wore the two-piece mask and 30% the hockey style ([study](https://pmc.ncbi.nlm.nih.gov/articles/PMC5983467)).
   - **Settled by us:** the first version is only for the eye, and headgear lands where the play doesn't go. **Turned down for now:** gear on the ground that a ball can touch, because that changes results and needs the shared world.
 
+### The ring finger and the elbow (18.73)
+
+- **Asked:** The owner on 2026-12-30, after hearing that the ring finger is only placed beside the ball: "Can we log that shortcut in the backlog to fix?"
+- **Why one round:** Both change speed and spin a little, and each would need all 28 throws learned again.
+- **Why later:** The games get today's throws first ([#867](https://github.com/gumlark/blipit-legends/pull/867)). What looks wrong about the two outer fingers is fixed before that, apart from this.
+
 ### Balls hit back at the pitcher, throws and the hand (18.43, 18.67, 18.58)
 
 - **Glove first:** The pitcher reacts after 0.2 seconds, measured on balls hit back at softball pitchers. What gets by his glove can strike his foot, leg, body or arm. A ball off him is still in flight, so a catch is an out. In 180 games he gloved 0.52 a game and was struck 0.23 times. Runs and double plays stayed within luck.

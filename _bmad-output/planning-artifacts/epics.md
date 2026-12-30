@@ -1782,6 +1782,7 @@ Later that evening the owner widened it: the pitcher should push for real, with 
   - The games, in draft [#867](https://github.com/gumlark/blipit-legends/pull/867).
   - All 28 throws learned again within what real joints can do, with spin close to the majors', in draft [#869](https://github.com/gumlark/blipit-legends/pull/869). The first ones bent the wrist up to five times as far as a real one goes.
   - Pitches of one arm slot should leave the hand close together. From the side and from below they are up to half a meter apart in height, so a hitter could tell them apart.
+- **Left out on purpose, for later:** The ring finger is placed beside the ball and doesn't press on it, and the elbow is bent more at release than a real one. Both are 18.73.
 - **The hand in the glove:** Before a throw the pitcher's bare hand goes into the glove through its opening and stays out of the leather, in [#846](https://github.com/gumlark/blipit-legends/pull/846), on `next` with batch 5 ([#834](https://github.com/gumlark/blipit-legends/pull/834)). The owner saw it go through on 2026-12-30.
 - **Depends on:** 18.41. **Owner:** Plan live pitching and swinging, with Switch to the new engine for its place in the engine
 
@@ -1975,6 +1976,20 @@ From playtest notes that the owner passed on, on 2026-12-30. The manager can cal
 - **Uses what is there:** `buntBlock` in `packages/engine/src/steps/bunt.ts` holds the limits of today, and `docs/bunting.md` the reasons for them. The scorer calls a bunt with nobody on an out or a hit already.
 - **When:** After the first release of `next`. It needs a new engine version.
 - **Depends on:** 18.41. **Owner:** Switch to the new engine, with Improve screens for new users for the panel
+
+### Story 18.73: The ring finger holds the ball, and a straighter elbow
+
+The owner on 2026-12-30, about a shortcut in the pitchers' real throws: "Can we log that shortcut in the backlog to fix?"
+
+- **The shortcut:** In the throws worked out from forces (18.57), only the thumb, the index and the middle finger push on the ball. The ring finger and the little finger are placed beside it and never press on it. On a real hand the ring finger rests against the ball and steadies it a little.
+- **What changes:** The ring finger touches the ball and presses on it with a real force, as the other three do. Where it lies and how hard it presses is learned, not set. The little finger stays off the ball in the grips where a real one does.
+- **The elbow with it:** At release the arm is bent about 40 degrees at the elbow, and a real one about 25. Speed and spin shift a little with either change, so both go into one round and all 28 throws are learned again only once, with their other grips.
+- **Real numbers first:** The bend at release and what the ring finger does in each grip are checked against published measurements and photos of real grips, with the sources noted.
+- **Done when:** In all 28 throws the ring finger touches the ball until release wherever the real grip has it there, with a force that the same body can give. The elbow is within the measured range at release. Every joint stays within what a real one can do, and the load on the elbow stays below that of the strongest pitchers measured. Speed, spin and break of each pitch stay as close to the majors as before, and over full games so do strikeouts, walks and runs. The drawn hand is the one that threw. The owner sees fastball, curveball and slider up close, bones beside the player.
+- **Games under way:** They play on. New throws need a new version of the engine, as with every change to the ball.
+- **Not here:** How those two fingers look is being fixed now with 18.57: they were tipped and turned in a way no hand can do.
+- **When:** A later round, after the first release of `next`.
+- **Depends on:** 18.57. **Owner:** Plan live pitching and swinging for the throws, Switch to the new engine for the full games
 
 ## Epic 19: Teams, saves, leagues and stats
 
