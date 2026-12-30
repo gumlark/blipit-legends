@@ -100,7 +100,7 @@ export {
   type PlayersSoFar,
   rosterSize,
 } from "./missingPlayers";
-export { CITIES, FIRST_NAMES, LAST_NAMES, NICKNAMES } from "./nameConstants";
+export { CITIES, FIRST_NAMES, LAST_NAMES, NICKNAMES, RECORDED_LAST_NAMES } from "./nameConstants";
 export { BATTING_POSITIONS } from "./positions";
 export {
   HIGHEST_SHIRT_NUMBER,

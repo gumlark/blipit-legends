@@ -79,6 +79,7 @@ const park = {
   setPlayed: () => {},
   setWeather: () => {},
   openGate: () => {},
+  pushNet: () => {},
   watchBall: () => {},
   dispose: () => log.push("free park"),
 } as unknown as Ballpark;

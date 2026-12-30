@@ -1,8 +1,8 @@
 import * as React from "react";
 
 import { HELP_HOME } from "@feat/help/helpAddress";
-import { BackBtn, PageContainer, PageHeader } from "@shared/components/PageLayout/styles";
-import { useLocation, useNavigate } from "react-router";
+import { PageContainer } from "@shared/components/PageLayout/styles";
+import { useLocation } from "react-router";
 
 import { HelpHomeLink, Message } from "./styles";
 
@@ -12,7 +12,6 @@ import { HelpHomeLink, Message } from "./styles";
  */
 const HelpFallbackPage: React.FunctionComponent = () => {
   const { pathname, search, hash } = useLocation();
-  const navigate = useNavigate();
   const isPage = !pathname.endsWith("/");
 
   React.useEffect(() => {
@@ -22,11 +21,6 @@ const HelpFallbackPage: React.FunctionComponent = () => {
   if (isPage) return null;
   return (
     <PageContainer data-testid="help-not-found">
-      <PageHeader>
-        <BackBtn type="button" onClick={() => navigate("/")}>
-          ← Back to Home
-        </BackBtn>
-      </PageHeader>
       <Message role="alert">That help page doesn&apos;t exist.</Message>
       <HelpHomeLink href={HELP_HOME}>See all help topics</HelpHomeLink>
     </PageContainer>

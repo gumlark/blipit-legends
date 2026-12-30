@@ -23,8 +23,11 @@ import type { PlayEvent } from "@feat/gameplay/context/playEvents";
 import type { ActorOptions } from "./actorDraft";
 import { ActorDraft } from "./actorDraft";
 import { BallDraft } from "./ballDraft";
+import { ballHitsPole } from "./ballHitsPole";
 import { handleBall } from "./ballInHand";
 import { ballLands } from "./ballLands";
+import { pocketed, stoppedByNet } from "./intoBigNet";
+import { onFoulPole } from "./offThePole";
 import { openGloves } from "./openGloves";
 import { overHeads, type ThrowSpan } from "./overHeads";
 import { physiqueOf, type SavedPlayerLooks } from "./physique";
@@ -90,6 +93,8 @@ const LET_GO = 0.2;
 /** Seconds after the touch at which a dropped ball is out of the glove again. */
 const JUMPS_OUT = 0.02;
 
+/** What a ball strikes that is heard by itself, so not as a landing too. */
+const HAS_ITS_OWN: ReadonlySet<SoundId> = new Set(["backstop", "screen", "pole", "pole_bright", "pole_screen"]); // prettier-ignore
 /** The sounds of a bat that meets the ball. */
 const CRACKS: ReadonlySet<SoundId> = new Set(["bat_solid", "bat_weak", "bat_foul", "bat_bunt"]);
 
@@ -97,6 +102,7 @@ const CRACKS: ReadonlySet<SoundId> = new Set(["bat_solid", "bat_weak", "bat_foul
 export type MovementSource =
   | ActorTrack["movement"]
   | ((measurements?: PlayerCustomization["physical"]) => ActorTrack["movement"]);
+
 export class ScriptDraft {
   readonly actors = new Map<ActorRole, ActorDraft>();
   private readonly gameBall = new BallDraft();
@@ -307,14 +313,14 @@ export class ScriptDraft {
     return point;
   }
 
-  /** Every bounce of a ball that was hit, but not where the net behind home is already heard. */
+  /** Every bounce of a ball that was hit, but not where what it struck is heard already. */
   private landings(): Cue[] {
     const heard = this.cues.flatMap((cue) => (cue.kind === "sound" ? [cue] : []));
     const crack = heard.find(({ sound }) => CRACKS.has(sound));
     if (!crack) return [];
-    const screens = heard.filter(({ sound }) => sound === "backstop" || sound === "screen");
+    const others = heard.filter(({ sound }) => HAS_ITS_OWN.has(sound));
     return ballLands(this.ball, crack.t).filter(
-      ({ t }) => !screens.some((screen) => Math.abs(screen.t - t) < 0.1),
+      ({ t }) => !others.some((other) => Math.abs(other.t - t) < 0.1),
     );
   }
 
@@ -336,6 +342,10 @@ export class ScriptDraft {
       ball: this.ball,
       spareBalls: this.spares.map(({ segments }) => segments),
     });
+    const flown = overHeads(ball, actors, this.throws);
+    const inNet = stoppedByNet(flown);
+    const onPole = onFoulPole(flown);
+    if (onPole) this.cues.push(...ballHitsPole(onPole));
     return {
       event,
       duration,
@@ -344,7 +354,9 @@ export class ScriptDraft {
       significance: this.significance,
       highlight: this.highlight,
       actors,
-      ball: overHeads(ball, actors, this.throws),
+      ball: inNet ? pocketed(flown, inNet) : flown,
+      inNet,
+      onPole,
       spareBalls,
       cues: withTouches([...this.cues, ...this.landings()], {
         event,

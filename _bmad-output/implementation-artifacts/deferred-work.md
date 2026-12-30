@@ -162,7 +162,6 @@ From the game review of story 16.18:
 Nobody has approved these:
 
 - A "Previously" card when resuming a save
-- Field wear that grows by inning
 - A bat boy and fresh baseballs
 - Season stakes in the opening (needs story 19.2)
 - Day turning to night during a game (rebuilds the whole park, so it could freeze)

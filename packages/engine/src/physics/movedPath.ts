@@ -1,8 +1,8 @@
 import type { BallPath, BallPoint, GroundSpot, Launch, Weather } from "../contract";
-import { keep } from "../math";
+import { hypot, keep } from "../math";
 import type { BallMoment, BatPhysics, Vector } from "./batPhysics";
 import { inTheWay, isPitcher, type OnTheMound } from "./comebacker";
-import { alongLine, BEHIND, isFair, isSurelyIn, LEG, roomAt } from "./field";
+import { alongLine, BEHIND, isFair, isSurelyIn, LEG, roomAt, wallHeight } from "./field";
 import { headgearAtPitch } from "./headgear";
 import { RADIUS } from "./impact";
 import { moundHeight } from "./mound";
@@ -12,6 +12,14 @@ import { velocityOf } from "./spinningPath";
 /** Ticks between two points of a path in the air, besides the touches. */
 const STEP = 5;
 
+/** A ball slower than this, in metres a second, for so many seconds lies still. */
+const [STILL, RESTS] = [0.3, 0.3];
+/** Seconds that a ball is followed after its first touch out of play. */
+const AFTER = 2;
+/** And off a foul pole onto the field, where everybody sees it bounce. */
+const AFTER_POLE = 4;
+/** Out of play, a ball that gets there is somebody's, or never comes back. */
+const STAYS: ReadonlySet<string> = new Set(["seats", "roof", "board", "darkWall", "dugout"]);
 /** Seconds after contact in which the catcher and the umpire are still where the pitch found them. */
 const STAY = 0.4;
 /** Whoever is in the way of a ball that goes back. */
@@ -60,6 +68,9 @@ export const movedPath = (
   /** It touched the ground, so over the fence it is two bases and no home run. */
   let bounced = false;
   let goesOn = false;
+  let [lastTick, movedAt] = [0, 0];
+  /** Its first touch out of play. */
+  let goneAt: number | null = null;
   /** Nothing can make it foul anymore. */
   let fair = false;
 
@@ -76,7 +87,12 @@ export const movedPath = (
     const grounded = touch?.kind === "ground";
     const onBase = touch?.kind === "base";
     const spot = spotOf(position);
-    if (!leaves && !fair) {
+    if (!leaves && touch?.kind === "pole") {
+      // A foul pole is fair. Above the wall it ends the play, wherever the ball goes from there.
+      fair = true;
+      const top = wallHeight([position.x, -Math.abs(position.x)], park);
+      if (position.y > top) leave(tick, bounced ? "bounce" : "fence");
+    } else if (!leaves && !fair) {
       const beyond = alongLine(position.x, position.z) >= LEG;
       // A base is in fair ground, even when the ball meets the side of it from foul ground.
       if (onBase) fair = true;
@@ -92,8 +108,21 @@ export const movedPath = (
     if (!leaves && !isSurelyIn(position.x, position.z, park) && roomAt(spot, park) < -BEHIND)
       leave(tick, !fair && !isFair(spot) ? "foul" : bounced || !isFair(spot) ? "bounce" : "fence");
 
-    last = position;
-    const over = leaves !== null && down;
+    // On top of a wall or in a corner behind it, a ball may never get down.
+    const moved = hypot(hypot(position.x - last.x, position.y - last.y), position.z - last.z);
+    if (moved > (STILL * (tick - lastTick)) / ticks) movedAt = tick;
+    const lies = tick - movedAt > RESTS * ticks;
+    if (lies && !down) leave(tick, fair || isFair(spot) ? "bounce" : "foul");
+    [last, lastTick] = [position, tick];
+    if (leaves && touch) goneAt ??= tick;
+    // Two bases or a home run already, and back where the fielders are: only a pole does that.
+    const back = leaves !== null && fair && roomAt(spot, park) > 0;
+    const over =
+      leaves !== null &&
+      ((down && !back) ||
+        lies ||
+        (touch !== null && STAYS.has(touch.kind)) ||
+        (goneAt !== null && tick - goneAt > (back ? AFTER_POLE : AFTER) * ticks));
     const whole = Math.abs(tick / STEP - Math.round(tick / STEP)) < 1e-9;
     const hill = moundHeight(position.x, position.z);
     // Over the mound a few ticks are too long for a straight line between two points.

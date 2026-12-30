@@ -164,6 +164,10 @@ it("uses one SDK for templated visits, exits, errors, recording and numeric Web 
   expect(named?.properties.control).toBe("home-leagues-button");
   expect(JSON.stringify(named)).not.toContain("secret");
   expect(deadClick("home-leagues-button-secret")).toBeNull();
+  expect(deadClick("header-home")?.properties.control).toBe("header-home");
+  expect(deadClick("header-home-secret")).toBeNull();
+  expect(deadClick("manage-teams-back-button")).toBeNull();
+  expect(deadClick("new-game-back-home-button")).toBeNull();
   expect(deadClick("team-name-input")).toBeNull();
   report.answer = "yes";
   expect(await startRecording(report)).toBe(true);

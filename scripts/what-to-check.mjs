@@ -3,6 +3,9 @@
  * checked-out merge commit, with at least two commits of history. When in doubt, and on every push
  * to master, everything runs.
  *
+ * The one exception is the cut of a release from a commit that has passed everything. Then
+ * `node scripts/release.ts passed-on` has named that commit in PASSED_ON, and nothing runs again.
+ *
  * It prints these outputs. The workflows skip a check only when told to, so if one were missing,
  * the check would run.
  * - docs-only: "true" when there is nothing to test or build.
@@ -73,6 +76,7 @@ export const isDocument = (file) =>
   !REPORT_FORM.test(file) &&
   (file.endsWith(".md") || DOCUMENT_FOLDERS.test(file));
 
+const NOTHING = { docsOnly: true, packages: [], unit: "none", browser: false };
 const EVERYTHING = { packages: PACKAGES, unit: "all", browser: true };
 
 /** What one file calls for. A package never imports the app, but the app uses every package. */
@@ -129,6 +133,9 @@ const changedFiles = () =>
     .filter(Boolean);
 
 const main = () => {
+  const passedOn = process.env.PASSED_ON;
+  if (passedOn)
+    console.log(`All of it has passed on ${passedOn}, and only a release was cut since.`);
   let files = [];
   if (process.env.GITHUB_EVENT_NAME === "pull_request") {
     try {
@@ -137,7 +144,7 @@ const main = () => {
       console.warn(`Could not list the changed files, so everything runs. ${error}`);
     }
   }
-  const { docsOnly, packages, unit, browser } = whatToCheck(files);
+  const { docsOnly, packages, unit, browser } = passedOn ? NOTHING : whatToCheck(files);
   const outputs = [
     `docs-only=${docsOnly}`,
     `packages=${packages.map((name) => `--filter=${MANIFESTS[name].name}`).join(" ") || "none"}`,

@@ -4,6 +4,7 @@ import { createNoise } from "../variety";
 import { bunt, crack, drop, foul, swish, weak } from "./batSounds";
 import { type Blow, SQUARE } from "./blow";
 import { cageNet, padding, screenNet } from "./cordNets";
+import { pole, poleBright, poleScreen } from "./foulPole";
 import { body, caught, chest, helmet, mask, pop, shin } from "./gearSounds";
 import { dirt, grass, seats, wall } from "./landingSounds";
 import { air, effort } from "./pitchSounds";
@@ -27,6 +28,9 @@ const RECIPES: Record<SoundId, Recipe> = {
   screen: screenNet,
   net: cageNet,
   backstop: padding,
+  pole,
+  pole_bright: poleBright,
+  pole_screen: poleScreen,
   grass,
   dirt,
   wall,

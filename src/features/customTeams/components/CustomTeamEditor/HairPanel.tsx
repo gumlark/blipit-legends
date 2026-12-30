@@ -42,7 +42,6 @@ export const HairPanel: React.FunctionComponent<Props> = ({ look, onChange }) =>
   } = look.features ?? {};
   const set = (patch: PlayerFeatures) => onChange(withFeatures(look, patch));
   const own = ownHairColor(look.face);
-  const beardLikeHair = hairColor ?? own;
   const hasBeard = beard ? beard !== "shaved" : hasOwnBeard(look.face) || isDrawn(look);
 
   return (
@@ -64,11 +63,12 @@ export const HairPanel: React.FunctionComponent<Props> = ({ look, onChange }) =>
           onChange={(length) => set({ hairLength: length })}
         />
       )}
-      <SwatchesRow
+      <SwatchesRow<string | undefined>
         label="Hair color"
-        value={hairColor ?? own}
-        options={[{ value: own, label: "Own color", color: own }, ...HAIR_COLORS]}
-        onChange={(color) => set({ hairColor: color === own ? undefined : color })}
+        value={hairColor}
+        natural={{ label: "Own color", color: own }}
+        options={HAIR_COLORS}
+        onChange={(color) => set({ hairColor: color })}
         anyColor
       />
       <PickRow<BeardStyle | "own">
@@ -78,14 +78,12 @@ export const HairPanel: React.FunctionComponent<Props> = ({ look, onChange }) =>
         onChange={(style) => set({ beard: style === "own" ? undefined : style })}
       />
       {hasBeard && (
-        <SwatchesRow
+        <SwatchesRow<string | undefined>
           label="Beard color"
-          value={beardColor ?? beardLikeHair}
-          options={[
-            { value: beardLikeHair, label: "Like the hair", color: beardLikeHair },
-            ...HAIR_COLORS.filter(({ value }) => value !== beardLikeHair),
-          ]}
-          onChange={(color) => set({ beardColor: color === beardLikeHair ? undefined : color })}
+          value={beardColor}
+          natural={{ label: "Same as hair", color: hairColor ?? own }}
+          options={HAIR_COLORS}
+          onChange={(color) => set({ beardColor: color })}
           anyColor
         />
       )}

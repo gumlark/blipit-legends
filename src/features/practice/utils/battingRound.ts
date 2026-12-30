@@ -5,7 +5,7 @@ import type { PitchCall, PracticeGame, PracticePitch } from "@feat/gameplay/engi
 import { FLIES } from "./ballBasket";
 import type { Toss } from "./catcherThrows";
 import { CRAWLS, type Downswing, startsDown } from "./downswing";
-import { followOn } from "./followOn";
+import { followOn, isDelivery } from "./followOn";
 import type { Stop } from "./intoTheNet";
 import { type Forgiving, ON_TIME } from "./ladder";
 import { type Landing, landingOf } from "./landing";
@@ -23,6 +23,10 @@ const BAT_NEEDS = 0.05;
 const LAG = { touch: 0.05, other: 0.035 } as const;
 /** Seconds that the picture stays on, counted from the plate, the bat or where the ball came down. */
 const LINGERS = { missed: 0.5, foul: 1.6, landed: 1.8 } as const;
+/** A ball that still rolls is watched until it lies still, and up to this long after it came down. */
+const ROLLS = 4;
+/** Seconds that it is then seen lying there, so that the picture never leaves on its last move. */
+const RESTS = 0.1;
 /** Seconds after the bat got there from which another tap asks for the next pitch. */
 const ENOUGH_SEEN = 0.6;
 /** Seconds, for whoever watches, that a finger has to say up or down. The bat comes down meanwhile. */
@@ -163,6 +167,18 @@ export class BattingRound {
     return last !== undefined && this.time < last.t + FLIES;
   }
 
+  /** When the pitcher starts to throw. Until then there is time to read what came of the last one. */
+  get windsUpAt(): number {
+    const { script, release } = this.live;
+    const pitcher = script.actors.find(({ role }) => role === "P");
+    return pitcher?.segments.findLast(isDelivery)?.t0 ?? release;
+  }
+
+  /** A tap asked for the next pitch, before this one was over by itself. */
+  get isCutShort(): boolean {
+    return this.leavesAt !== null;
+  }
+
   /** Seconds of play in each second of the viewer's. */
   get rate(): number {
     const { release, plate } = this.live;
@@ -180,7 +196,10 @@ export class BattingRound {
     const { hitAt, landing } = this;
     if (this.leavesAt !== null) return this.time > this.leavesAt;
     if (hitAt === null) return this.time > this.live.plate + LINGERS.missed;
-    if (landing) return this.time > landing.t + LINGERS.landed;
+    if (landing) {
+      const still = Math.min(this.live.script.ball.at(-1)!.t0, landing.t + ROLLS) + RESTS;
+      return this.time > Math.max(landing.t + LINGERS.landed, still);
+    }
     return this.time > Math.max(hitAt + LINGERS.foul, this.clearAt + READS);
   }
 

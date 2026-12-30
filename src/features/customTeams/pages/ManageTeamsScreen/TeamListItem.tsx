@@ -137,7 +137,7 @@ const TeamListItem: React.FunctionComponent<Props> = ({
             <ActionBtn
               type="button"
               aria-label={`Hide ${displayName}`}
-              onClick={() => onHide(team.id)}
+              onClick={() => setAsking(true)}
               data-testid="custom-team-hide-button"
             >
               Hide
@@ -155,7 +155,23 @@ const TeamListItem: React.FunctionComponent<Props> = ({
             </ActionBtn>
           ))}
       </TeamActions>
-      {asking && (
+      {asking && hasPlayed && (
+        <ConfirmWindow
+          title={`Hide ${displayName}?`}
+          goAhead="Hide"
+          isSafe
+          onClose={() => setAsking(false)}
+          onGoAhead={() => {
+            setAsking(false);
+            onHide(team.id);
+          }}
+        >
+          This team has played, so it can’t be deleted: its results and stats need it. Hiding takes
+          it off your list. You can bring it back any time under Hidden teams, at the bottom of this
+          page.
+        </ConfirmWindow>
+      )}
+      {asking && !hasPlayed && (
         <ConfirmWindow
           title={`Delete ${displayName}?`}
           goAhead="Delete"

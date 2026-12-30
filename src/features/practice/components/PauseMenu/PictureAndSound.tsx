@@ -20,6 +20,7 @@ const PictureAndSound: React.FunctionComponent<Props> = ({ settings, onChange, p
       <SoundField {...shared} />
       <ChannelField {...shared} channel="crowd" label="Crowd" />
       <ChannelField {...shared} channel="effects" label="Field sounds" />
+      <ChannelField {...shared} channel="booth" label="Announcer" />
       <QualityField {...shared} picture={picture} />
       <MotionField {...shared} />
       <Note>These count for 3D games too.</Note>
