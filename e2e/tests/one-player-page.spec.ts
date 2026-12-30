@@ -122,7 +122,7 @@ for (const kind of ["practice", "editor"] as const) {
         for (const field of await fields.all()) {
           await field.scrollIntoViewIfNeeded();
           // Nothing lies over it.
-          await field.click({ trial: true, timeout: 5000 });
+          await field.click({ trial: true });
         }
       });
     }

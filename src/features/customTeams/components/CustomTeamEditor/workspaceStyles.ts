@@ -39,7 +39,9 @@ const DESKTOP_COLUMNS: Record<Layout, ReturnType<typeof css>> = {
  * Up to a tablet the editor is as high as the screen: the picture, tabs and buttons stay, and only
  * what is below the tabs scrolls when it has to. A desktop has room, so the page scrolls there.
  */
-export const Workspace = styled.div<{ $layout: Layout }>`
+export const Workspace = styled.div.attrs<{ "data-scrolls-around"?: string }>({
+  "data-scrolls-around": "",
+})<{ $layout: Layout }>`
   display: flex;
   flex: 1;
   flex-direction: column;
@@ -152,14 +154,25 @@ export const Main = styled.div`
   }
 `;
 
+/** Around what has the focus. */
+const OUTLINE = 4;
+
 /**
  * Chromium leaves a field where it is when half of it shows, so the rest stays under a bar. Up to
  * version 145 it also takes no notice of `scroll-margin` for a field that is inside the window, so
  * a desktop, where the page itself scrolls, is moved by hand.
  */
-const showWhole = ({ target }: React.FocusEvent) => {
+const showWhole = ({ target, currentTarget }: React.FocusEvent) => {
   if (!target.matches(":focus-visible")) return;
   target.scrollIntoView?.({ block: "nearest" });
+  // On a low phone the fields scroll inside a part that scrolls as well, and some browsers leave the
+  // last one half below its edge.
+  const around = currentTarget.closest<HTMLElement>("[data-scrolls-around]");
+  if (around) {
+    const below =
+      target.getBoundingClientRect().bottom + OUTLINE - around.getBoundingClientRect().bottom;
+    if (below > 0) around.scrollTop += below;
+  }
   const margin = parseFloat(getComputedStyle(target).scrollMarginBottom) || 0;
   const hidden = target.getBoundingClientRect().bottom + margin - window.innerHeight;
   if (margin > 0 && hidden > 0) window.scrollBy(0, hidden);
