@@ -466,6 +466,7 @@ const throwBall = (
   physical: boolean,
 ) => {
   play.throws++;
+  play.lastThrow = { by: f.id, tick: play.tick };
   const wild = dice.chance("wild", play.throws, f.spot) < (hands.wild[f.id] ?? 0);
   const side = dice.chance("wildSide", play.throws) < 0.5 ? -1 : 1;
   const target = targetOf(play, to);
@@ -537,11 +538,11 @@ const mistake = (
  * everybody has moved up by then. Any other throw counts from the bag he had as it was let go.
  */
 const basesFor = (play: LivePlay, r: RunnerNow): number => {
-  const { ball, throws, handled, fielders, outs } = play;
+  const { throws, lastThrow, fielders, outs } = play;
   // A pitch that got away gives one.
-  if (throws === 0) return r.from + (play.start === "contact" ? 2 : 1);
-  const thrown = ball.mode === "held" ? play.tick : ball.path.startTick;
-  const caught = outs.find(({ how }) => how === "caught")?.tick ?? -1;
+  if (!lastThrow) return r.from + (play.start === "contact" ? 2 : 1);
+  const thrown = lastThrow.tick;
+  const caught = outs.find(({ how }) => how === "caught")?.tick ?? -Infinity;
   // Bags passed before a catch don't count: he owes the one where he began.
   const had = ({ id, from }: RunnerNow) =>
     Math.max(
@@ -550,7 +551,7 @@ const basesFor = (play: LivePlay, r: RunnerNow): number => {
         .filter((one) => one.id === id && one.tick > caught && one.tick <= thrown)
         .map(({ bag }) => bag),
     );
-  const thrower = fielders.find(({ id }) => id === handled[handled.length - 1]);
+  const thrower = fielders.find(({ id }) => id === lastThrow.by);
   const infield = thrower !== undefined && !isOutfield(thrower.spot);
   const firstPlay = throws === 1 && infield && !outs.some(({ tick }) => tick <= thrown);
   const allMovedUp = running(play).every((one) => had(one) > one.from);

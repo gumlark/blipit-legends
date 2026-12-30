@@ -1062,6 +1062,7 @@ describe("a ball in a dugout", () => {
     play({
       ball: { mode: "thrown", path: inTheDugout(), to: 3, wild: true },
       throws: 1,
+      lastThrow: { by: change.handled?.[0] ?? "SS", tick: 0 },
       ...change,
     });
 
@@ -1113,6 +1114,21 @@ describe("a ball in a dugout", () => {
       outs: [out],
     });
     expect(bagsAfter(p).slice(1)).toEqual([4, 2]);
+  });
+
+  it("counts from the throw, not from the glove or runner it glances off on its way", () => {
+    const p = thrown({
+      runners: [stands("b", 0, 2)],
+      reached: [
+        { id: "b", bag: 1, tick: -3 },
+        { id: "b", bag: 2, tick: 0 },
+      ],
+      lastThrow: { by: "LF", tick: -2 },
+      ball: { mode: "loose", path: inTheDugout() },
+      fielders: [fielder("LF", -40, -60), fielder("3B", -20, -20)],
+      handled: ["LF", "3B"],
+    });
+    expect(bagsAfter(p)).toEqual([3]);
   });
 
   it("counts from the bag he owes after a catch, not from the one he had passed", () => {
