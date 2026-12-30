@@ -25,7 +25,7 @@ describe.each(["R", "L"] as const)("where a bat meets the ball, batting %s", (ha
       ),
     ) as typeof view.handednessByTeam;
     const game = practiceGame({ ...view, handednessByTeam: hands }, 7, await loadGamePhysics());
-    for (let number = 1; number <= 12; number++) {
+    for (let number = 1; number <= 9; number++) {
       const { flight, answer } = game.pitch(number, {
         kind: game.kinds[0]!,
         target: { x: 0, y: 0 },

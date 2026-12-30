@@ -1,7 +1,7 @@
 import type { BallPath, FielderNow, FieldSkid, GroundSpot, Weather } from "../contract";
 import { clamp, hypot } from "../math";
 import type { Dice } from "../random";
-import { ballAt, freeFlight, TICKS } from "./ball";
+import { ballAt, looseFlight, TICKS } from "./ball";
 import type { BatPhysics } from "./batPhysics";
 import { insidePark } from "./field";
 import { gloveContact } from "./glove";
@@ -162,17 +162,18 @@ export function landingDrop(
   f: FielderNow,
   path: BallPath,
   weather?: Weather,
+  physics?: BatPhysics,
 ): BallPath | undefined {
   const { shock, grip, landing } = f.pocket!;
   const at = ballAt(path, landing);
   const drag = slideFriction(weather, [at.x, at.z]) * hypot(f.vx, f.vz);
   const kick = hypot(shock, drag) - grip;
   if (kick <= 0) return;
-  return freeFlight(
+  return looseFlight(
     [at.x, at.z],
     at.height,
     { x: f.vx * 0.7, y: 0.7 + kick, z: f.vz * 0.7 },
     landing,
-    weather,
+    { weather, physics },
   );
 }

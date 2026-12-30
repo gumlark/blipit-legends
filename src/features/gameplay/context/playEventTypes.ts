@@ -65,7 +65,7 @@ export interface PlayEventBase {
 
 /** One thing somebody did while the ball was live, in the order in which it happened. */
 export type RecordedStep = EventOf<
-  "fielded" | "misplayed" | "missed" | "threw" | "touched" | "out" | "ballOver"
+  "fielded" | "misplayed" | "missed" | "threw" | "struck" | "touched" | "out" | "ballOver"
 >;
 
 /** What the engine worked out about one pitch, for a picture that shows it as it was. */
@@ -86,6 +86,8 @@ export interface RecordedPitch {
   launch: Launch | null;
   /** The way it went from there, in ticks of a fiftieth of a second; null without a launch. */
   path: BallPath | null;
+  /** A pitch in the dirt that the catcher took on his gear, or that got by him there. */
+  block?: Pick<EventOf<"blocked">, "aside" | "path">;
   /** Where everybody was while the ball was in play; null when it never was. */
   track: Track | null;
   /** Everything that happened while the ball was live, in the track's ticks. */

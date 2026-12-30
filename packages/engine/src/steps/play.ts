@@ -34,6 +34,8 @@ import {
   BAG_AT,
   ballAt,
   battedPath,
+  type Block,
+  blocksFrom,
   distance,
   forecastBall,
   freshness,
@@ -48,6 +50,7 @@ import {
   readySpot,
   slidePoint,
   TICKS,
+  upAgain,
   WINDUP,
 } from "../physics";
 import type { Dice } from "../random";
@@ -133,6 +136,8 @@ export interface PlayStart {
   /** Seconds from release to the plate, for runners who left with the pitch. */
   flight: number;
   going: PlayerId | null;
+  /** A pitch in the dirt that the catcher went down for. */
+  block?: Block;
   batterRuns: boolean;
   bunt: boolean;
   away: LivePlay["away"];
@@ -195,12 +200,14 @@ export const startPlay = (
   const fielders = FIELD_SPOTS.map((spot): FielderNow => {
     const id = now.teams[def].fielders[spot];
     const player = activePlayer(game, def, id, physical);
-    const [x, z] = spotAt(
+    const stands = spotAt(
       spot,
       by,
       from.start === "steal" ? goingTo : null,
       physical ? setup.weather?.park : undefined,
     );
+    const block = spot === "C" ? from.block : undefined;
+    const [x, z] = block ? blocksFrom(block, stands) : stands;
     return {
       id,
       spot,
@@ -215,10 +222,12 @@ export const startPlay = (
       busyUntil:
         from.start === "steal"
           ? 0
-          : Math.max(
-              2,
-              Math.round((firstStep(player, spot) + dice.normal("react", spot) * 0.03) * TICKS),
-            ),
+          : block
+            ? upAgain(block)
+            : Math.max(
+                2,
+                Math.round((firstStep(player, spot) + dice.normal("react", spot) * 0.03) * TICKS),
+              ),
     };
   });
   const catcher = now.teams[def].fielders.C;
@@ -244,13 +253,16 @@ export const startPlay = (
         ? { mode: "held", by: catcher, since: 0 }
         : {
             mode: "loose",
-            path: loosePath(
-              dice.normal("away") * 0.6,
-              4 + 7 * dice.chance("far"),
-              0,
-              undefined,
-              physical ? setup.weather?.park : undefined,
-            ),
+            path:
+              from.block?.path ??
+              loosePath(
+                dice.normal("away") * 0.6,
+                4 + 7 * dice.chance("far"),
+                0,
+                undefined,
+                physical ? setup.weather?.park : undefined,
+                physics,
+              ),
           },
     fielders,
     runners,

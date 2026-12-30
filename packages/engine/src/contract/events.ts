@@ -104,6 +104,11 @@ export type EventBody =
       /** Off the bat straight into the catcher's glove, and held: a strike like any miss, and live. */
       tip?: true;
     }
+  /**
+   * A pitch in the dirt that the catcher didn't pick: he went down in front of it, `aside` metres
+   * toward first base. `path` begins as the pitch passes the front of the plate, at tick 0 of the play.
+   */
+  | { type: "blocked"; by: PlayerId; aside: number; path: BallPath }
   | { type: "contact"; batter: PlayerId; launch: Launch }
   | { type: "going"; runner: PlayerId; to: Bag }
   | { type: "infieldFly" }
@@ -138,6 +143,8 @@ export type EventBody =
       tick: number;
     }
   | { type: "threw"; by: PlayerId; to: ThrowTo; tick: number; path?: BallPath; fromKnees?: true }
+  /** A throw struck a runner and bounced off him. The ball stays live. `by` threw it. */
+  | { type: "struck"; runner: PlayerId; by: PlayerId; tick: number; path?: BallPath }
   | { type: "touched"; runner: PlayerId; bag: Bag; tick: number }
   | { type: "out"; out: OutMade }
   | { type: "ballOver"; how: "fence" | "bounce" | "foul"; tick: number }

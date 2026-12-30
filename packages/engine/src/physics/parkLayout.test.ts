@@ -171,7 +171,7 @@ describe("a park that says itself what is built around it", () => {
     expect(farthest(foul.points)).toBeLessThan(9);
     expect(farthest(battedPath({ speed: 30, angle: 0, spray: 100 }, 0).points)).toBeGreaterThan(12);
     const wild = (park?: Ballpark) =>
-      farthest(thrownPath([0, 0], [6, 6], 30, 0, 0, { ...weather, park }).points);
+      farthest(thrownPath([0, 0], [6, 6], 30, 0, 0, { weather: { ...weather, park } }).points);
     expect(wild(near)).toBeLessThan(9);
     expect(wild()).toBeGreaterThan(12);
   });

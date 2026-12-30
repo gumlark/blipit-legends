@@ -396,6 +396,29 @@ describe("flyBall", () => {
     expect(last.touch!.kind).toBe(met);
   });
 
+  it("loses most of its speed and spin to padding", () => {
+    const pad = (leaves?: number): Place => ({
+      ...open,
+      things: [
+        wall(
+          { id: "pad", kind: "gear" },
+          { from: [6, 2], to: [6, -2], height: 3, surface: { bounce: 0.2, grip: 0.4, leaves } },
+        ),
+      ],
+    });
+    // Along the pad for the most part, which bounce and grip leave alone.
+    const thrown = at({ x: 10, y: 4, z: 14 }, { position: { x: 5, y: 1, z: -1.5 } });
+    const speed = (leaves?: number) => {
+      const { velocity, touch } = fly(hardball, thrown, pad(leaves), untilTouch).at(-1)!;
+      expect(touch!.id).toBe("pad");
+      return Math.hypot(velocity.x, velocity.y, velocity.z);
+    };
+    expect(speed()).toBeGreaterThan(9);
+    expect(speed(0.25)).toBeCloseTo(0.25 * Math.hypot(10, 4, 14), 0);
+    // It only ever takes away.
+    expect(speed(1)).toBeCloseTo(speed(), 5);
+  });
+
   describe("over a hill", () => {
     const slope = 0.1;
     // A cone, half a metre high.

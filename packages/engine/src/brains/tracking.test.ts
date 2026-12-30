@@ -72,6 +72,28 @@ const decisions = (
 };
 
 describe("the ball the defense sees", () => {
+  it("trusts a throw to carry before anybody can see that it does", () => {
+    // 36 m to first with backspin: as high at the bag as out of the hand.
+    const first = LEG / Math.SQRT2;
+    const from = [first - 25.5, -first - 25.5] as const;
+    const thrown: BallPath = {
+      startTick: 0,
+      points: Array.from({ length: 11 }, (_, i): [number, number, number, number] => {
+        const k = i / 10;
+        return [i * 5, from[0] + 25.5 * k, 1.2 + 2 * k * (1 - k), from[1] + 25.5 * k];
+      }),
+      lands: 75,
+      leaves: null,
+      spins: [[0, -133, 0, 133]],
+    };
+    for (let tick = 1; tick < 10; tick++) {
+      const ball = decisions(thrown, tick, "thrown").projection;
+      const lands = "path" in ball ? ball.path.lands : 0;
+      expect(lands).toBeGreaterThan(48);
+      expect(lands).toBeLessThan(58);
+    }
+  });
+
   it("a late read can leave the right fielder diving in vain", () => {
     const replay = (speed: number, angle: number, until = Infinity) => {
       const fresh = createGame(testSetup(3002, { spread: 8 }));

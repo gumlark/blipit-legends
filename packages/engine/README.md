@@ -96,6 +96,12 @@ Revision 22 lets the ball hit everything that stands in the park: the wall and w
 
 Revision 23 gives a hand time to get back to a ball that jumped out of its glove: 0.2 seconds to see it, then 4 metres a second, for as far as an arm can go. Before, a first baseman could have it again 0.6 seconds later on the ground two metres away.
 
+Revision 24 has a sliding or running player touch the base where it lies in the ballpark. All of first and third is in fair ground, so their near side is 9 inches nearer than it was, and home plate has its real five sides.
+
+Revision 25 has the catcher drop to his knees for a pitch in the dirt and block it with his body, so fewer get away.
+
+Revision 26 lets Rapier move [throws, pickoffs and loose balls](docs/play.md), where a formula without spin or drag did before. A throw can bounce off a runner now, so fielders throw past him or step aside first. Batters also track a pitch a little better, see [the balance notes](../../docs/realism-game-balance.md).
+
 ### Saving
 
 `saveGame(running)` gives plain data that can be written after every pitch, or in the middle of a play. The positions kept for the picture (`tracks`) are left out, because they are far bigger than the rest. Once the game is over, `snapshot` is `null` and the box score remains.

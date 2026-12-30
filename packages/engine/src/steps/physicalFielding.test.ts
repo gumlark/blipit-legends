@@ -52,7 +52,9 @@ const field = (condition?: number, physical = true, turns = 0, stamina = 0, pitc
 
 describe("the air around a field throw", () => {
   const throwAt = (along: number, across: number, celsius = 22.2) => {
-    const path = thrownPath([0, -67], [0, -7], 34, 0, 4, { wind: [across, along], celsius });
+    const path = thrownPath([0, -67], [0, -7], 34, 0, 4, {
+      weather: { wind: [across, along], celsius },
+    });
     return { path, arrival: ballAt(path, 4 + path.lands) };
   };
   it("starts from the existing still-air time and moves arrival in the wind direction", () => {
@@ -86,7 +88,7 @@ describe("the air around a field throw", () => {
       ],
     } as const;
     const weather = { park, wind: [0, 0] as const, celsius: 22.2 };
-    const wall = thrownPath([0, -7], [0, -67], 34, 0, 4, weather);
+    const wall = thrownPath([0, -7], [0, -67], 34, 0, 4, { weather });
     const empty = thrownPath([0, -7], [0, -67], 34, 0, 4);
     const roll = loosePath(PI, 9, 4, [0, -65], park);
     for (const path of [wall, roll]) {

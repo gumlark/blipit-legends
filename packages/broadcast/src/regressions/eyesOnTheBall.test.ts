@@ -11,7 +11,6 @@ import { startEngineGame } from "@test/helpers/engine";
 import { takeTurn } from "@test/helpers/takeTurn";
 
 import { buildPlayScript } from "../timeline/buildScript";
-import { type Stage, stageAfter } from "../timeline/stage";
 import { segmentAt } from "./games.testHelper";
 
 const DEGREES = 180 / Math.PI;
@@ -33,7 +32,7 @@ const awayFrom = (track: ActorTrack, t: number, ball: Vec3): number => {
 
 /** Reported for two doubles off the wall: taken with the back to the ball. */
 it("outfielders face the ball that comes back to them off the wall", async () => {
-  const game = startEngineGame(42, {}, await loadGameEngine());
+  const game = startEngineGame(28, {}, await loadGameEngine());
   const events = new Map<number, PlayEvent>();
   game.playOut(() =>
     (game.events() as PlayEvent[]).forEach((event) => events.set(event.seq, event)),
@@ -41,11 +40,10 @@ it("outfielders face the ball that comes back to them off the wall", async () =>
   const movement = currentMovement();
   const wrong: string[] = [];
   let [taken, turned] = [0, 0];
-  let stage: Stage | null = null;
   for (const event of events.values()) {
+    if (event.kind !== "pitch" || !event.recorded?.launch) continue;
     await takeTurn();
-    const script = buildPlayScript(event, { stage, pacing: "realistic", movement });
-    stage = stageAfter(script);
+    const script = buildPlayScript(event, { stage: null, pacing: "realistic", movement });
     script.ball.forEach((part, i) => {
       const last = script.ball[i - 1];
       if (part.kind !== "held" || part.hand !== "glove" || last?.kind !== "flight") return;

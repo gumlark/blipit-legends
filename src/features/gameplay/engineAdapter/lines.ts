@@ -20,6 +20,7 @@ import { Hit } from "@shared/constants/hitTypes";
 import { hitOf } from "./history";
 import {
   contactOf,
+  hitsRunner,
   mistakeOf,
   type Play,
   positionOf,
@@ -235,7 +236,8 @@ const errorLines = (play: Play, before: State): string[] => {
   const name = fielderName(play, before, who);
   const hit = hitOf(play.over.ruling.batter) !== undefined;
   const dropped = hit ? "bobbles it" : wasInAir(play) ? "drops it" : "can't handle it";
-  const did = how === "throw" ? "throws it away" : dropped;
+  const thrown = hitsRunner(play, who) ? "hits a runner with the throw" : "throws it away";
+  const did = how === "throw" ? thrown : dropped;
   const base = play.over.ruling.bases.findIndex((runner) => runner?.id === play.over.batter);
   const at = base < 0 ? "" : ` at ${["first", "second", "third"][base]}`;
   const safe = play.over.ruling.batter === "error" ? ` The batter is safe${at}.` : "";
@@ -376,7 +378,9 @@ const battedLines = (play: Play, before: State): string[] => {
       : wasCaught(play)
         ? caughtLines(play, before)
         : groundLines(play, before);
-  return lines;
+  // An error on the throw already tells it.
+  const strikes = stepsOf(play, "struck").filter(({ by }) => by !== play.over.errors[0]);
+  return strikes.length > 0 ? [...lines, "The throw hits a runner!"] : lines;
 };
 
 /** What happened on the bases with no ball in play: a steal, or a pitch that got away. */

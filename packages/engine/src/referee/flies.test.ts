@@ -4,7 +4,10 @@ import { beforeAll, describe, expect, it } from "vitest";
 import type { FielderNow, LivePlay } from "../contract";
 import { ballAt, type BatPhysics, LEG } from "../physics";
 import { diceFor } from "../random";
+import { createGame } from "../steps";
+import { testSetup } from "../testing";
 import { type Hands, type PlayFact, tickPlay } from "./play";
+import { ruleOnPlay } from "./ruling";
 
 let physics: BatPhysics;
 beforeAll(async () => {
@@ -149,6 +152,27 @@ describe.each(["P", "SS"] as const)("a line drive at the %s", (spot) => {
     const facts = tick(play, () => OUT, 90);
     expect(facts).toContainEqual(expect.objectContaining({ type: "misplayed", by: spot }));
     expect(play.over).toBe("foul");
+  });
+
+  it("isn't the first to get to a ball that he never touched, so it can be more than a single", () => {
+    const play = liner(spot);
+    // Past somebody on the run, and into the outfield.
+    const { fielders, errors, runners } = play;
+    fielders[0]!.ran = 6;
+    fielders.push({ ...fielder("LF", 0, -80), busyUntil: 40 });
+    const facts = tick(play, () => null, 40);
+    expect(facts).toContainEqual(expect.objectContaining({ by: spot, untouched: true }));
+    expect(errors).toMatchObject([{ id: spot, effort: "running" }]);
+    expect(play.firstUp).toBe("LF");
+
+    const { now, setup } = createGame(testSetup(1));
+    Object.assign(runners[0]!, { along: 2 * LEG, touched: 2 });
+    play.reached = [
+      { id: "hitter", bag: 1, tick: 200 },
+      { id: "hitter", bag: 2, tick: 420 },
+    ];
+    const { batter } = ruleOnPlay(play, now, setup.rules, "hitter", null, null, "P");
+    expect(batter).toBe("double");
   });
 
   it("flies on when the glove isn't where the ball is", () => {

@@ -130,6 +130,12 @@ On a pitch that wasn't swung at, `umpireSeesStrike` (`src/physics/umpire.ts`) ca
 
 A taken pitch can also hit the batter. Any other pitch that isn't fouled off or put in play can get past the catcher (`getsAway`), except ball four.
 
+## A pitch in the dirt
+
+`hopOf` (`src/physics/block.ts`) finds a pitch that bounces before the mitt can take it. `picksHop` says how often the catcher still picks it: a hop right at the mitt or a long one is easier than one in between, and one far to the side is hard. If he doesn't, and a runner or a third strike makes it matter, he goes down on both knees and `blockPitch` hands the ball to Rapier with the kneeling catcher in its way (`blockingCatcher` in `src/physics/bodies.ts`, mitt and mask included). It drops off the mitt or the chest protector, jumps off a shin guard, or gets by him. The `blocked` event has the ball's way from the front of the plate, what it struck, and how far to the side he went. The play then goes on from there: a ball at his knees is his after 0.45 s, for any other he has to get up first. What gets away after a bounce is a wild pitch. Without Rapier, `getsAway` decides as before.
+
+How often he picks one is a **guess**, since nobody publishes it. What comes of it was held to the majors: over 80 games there were 4.4 blocks a game, and wild pitches and passed balls together 0.83 for the two teams, where the majors have about 0.68.
+
 ## A ball off a helmet, a mask or a face
 
 `strikesHead` (`src/physics/headgear.ts`) takes the ball's place, speed and spin, for example after a foul tip. It says whose helmet, mask or face the ball strikes first, how fast it came and how it leaves. Rapier does the work in `flyBall` of [`@blipit/physics`](../../physics/README.md), which the caller hands in. A batted ball doesn't need it: the masks of the catcher and the umpire are in its own way (see [play.md](play.md)). **No game asks it yet for a pitch.** What a touch means stays with the referee.
@@ -142,7 +148,7 @@ A first count, made on December 29, 2026 and not tuned to anything: 40 games bet
 
 ## A ball off the pitcher or the catcher
 
-`pitcherBody` and `catcherBody` (`src/physics/bodies.ts`) give both below their heads as things that a ball can strike: trunk, upper arms, forearms, thighs, shins and feet, each a capsule, and a trunk a few. `kind` is "body" where somebody is bare, "cloth" where he wears something and "gear" for a catcher's chest protector and shin guards. Their heads are in `headgearAtPitch`. A batted ball asks for the pitcher's ([play.md](play.md)), and no game asks for the catcher's yet. Gloves and bare hands are left out: whether somebody catches the ball is for the fielding to say first.
+`pitcherBody` and `catcherBody` (`src/physics/bodies.ts`) give both below their heads as things that a ball can strike: trunk, upper arms, forearms, thighs, shins and feet, each a capsule, and a trunk a few. `kind` is "body" where somebody is bare, "cloth" where he wears something and "gear" for a catcher's chest protector and shin guards. Their heads are in `headgearAtPitch`. A batted ball asks for the pitcher's ([play.md](play.md)), and no game asks for the crouching catcher's yet. Gloves and bare hands are left out: whether somebody catches the ball is for the fielding to say first.
 
 - **Where they are** is one place each, the median over the drawn pitches of three games. The pitcher is as he stands 0.4 s after the pitch got to the plate, which holds from about 0.3 to 0.6 s. He stands up to 0.1 m further left or right from pitch to pitch. The catcher is in his crouch, where he stays within 2 cm for every pitch that the bat touches.
 - **Size.** `struckBodies.test.ts` in `packages/broadcast` looks at the drawn people from home plate. A ball finds them at about nine in ten places where they are drawn, and at most one place in ten is air. The body gets taller with a player, but not wider.

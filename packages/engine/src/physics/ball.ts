@@ -3,7 +3,9 @@ import { clamp, cos, hypot, keep, radians, sin } from "../math";
 import type { BatPhysics, Vector } from "./batPhysics";
 import type { OnTheMound } from "./comebacker";
 import { intoWall, isFair, ownPark, roomAt, wallHeight } from "./field";
+import { RADIUS } from "./impact";
 import { movedPath } from "./movedPath";
+import { movedLoose, throwFor } from "./movedThrow";
 import { spinningPath } from "./spinningPath";
 import { adjustThrow } from "./throwFlight";
 
@@ -357,6 +359,31 @@ export const freeFlight = (
   return weather && speed > 0 && lands > 0 ? adjustThrow(path, weather, dir, speed, TICKS) : path;
 };
 
+const NO_SPIN = { x: 0, y: 0, z: 0 };
+/** A ball that somebody touched and doesn't have: out of a glove or a hand, or off a body. */
+export const looseFlight = (
+  from: GroundSpot,
+  height: number,
+  velocity: Vector,
+  startTick: number,
+  { weather, physics }: { weather?: Weather; physics?: BatPhysics },
+): BallPath =>
+  physics?.flyBall
+    ? movedLoose(
+        physics.flyBall,
+        { from, height, velocity, spin: NO_SPIN },
+        { startTick, weather, ticks: TICKS },
+      )
+    : freeFlight(from, height, velocity, startTick, weather);
+
+interface ThrowIn {
+  weather?: Weather;
+  physics?: BatPhysics;
+  /** Of the ball at the target, in metres. */
+  targetHeight?: number;
+  releaseHeight?: number;
+}
+
 /** A throw at chest height. `offLine` is how far beside the target it goes, in metres. */
 export const thrownPath = (
   from: GroundSpot,
@@ -364,9 +391,7 @@ export const thrownPath = (
   speed: number,
   offLine: number,
   startTick: number,
-  weather?: Weather,
-  targetHeight?: number,
-  releaseHeight = 1.2,
+  { weather, targetHeight, releaseHeight = 1.2, physics }: ThrowIn = {},
 ): BallPath => {
   const dx = to[0] - from[0];
   // Dropped where the thrower stands, it still has to go some way.
@@ -377,6 +402,11 @@ export const thrownPath = (
   const length = hypot(aimX, aimZ);
   const hang = throwTime(far, speed);
   const dir: GroundSpot = [aimX / length, aimZ / length];
+  if (targetHeight !== undefined && physics?.flyBall) {
+    const aim = { from, height: releaseHeight, dir, far, at: targetHeight, seconds: hang };
+    const following = { startTick, weather, ticks: TICKS, toward: { dir, far } };
+    return movedLoose(physics.flyBall, throwFor(aim), following);
+  }
   if (targetHeight !== undefined) {
     const y = (GRAVITY * hang) / 2 + (targetHeight - releaseHeight) / hang;
     return freeFlight(
@@ -413,8 +443,20 @@ export const loosePath = (
   startTick: number,
   from: GroundSpot = [0, 1.75],
   park?: Ballpark,
+  physics?: BatPhysics,
 ): BallPath => {
   const dir: GroundSpot = [sin(side), cos(side)];
+  if (physics?.flyBall) {
+    const velocity = { x: dir[0] * speed, y: 0, z: dir[1] * speed };
+    const spin = { x: velocity.z / RADIUS, y: 0, z: -velocity.x / RADIUS };
+    // Nobody feels the wind on a ball that rolls.
+    const weather = park && { wind: [0, 0] as GroundSpot, celsius: MILD, park };
+    return movedLoose(
+      physics.flyBall,
+      { from, height: 0, velocity, spin },
+      { startTick, weather, ticks: TICKS },
+    );
+  }
   const wall = roomAhead(from, dir, 14, park);
   return trace({ from, dir, hang: 0, carry: 0, peak: 0, roll: speed, wall }, startTick);
 };

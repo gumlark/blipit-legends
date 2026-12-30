@@ -136,8 +136,7 @@ it.each(builds)("fits the $height cm build with softness $softness", async (buil
   // Undo the stand's starting yaw for the lateral clearance measurement.
   view.turn(-0.2);
   for (const side of ["R", "L"] as const) {
-    // Catchers wear mitts. First base and all other fielders wear the field glove.
-    for (const holds of ["mitt", "glove", "bat"] as const) {
+    for (const holds of ["mitt", "first", "glove", "bat"] as const) {
       const look = {
         ...player.look!,
         ...build,
@@ -166,7 +165,7 @@ it.each(["waist", "hands"] as const)(
     view.resize(300, 450);
     for (const build of builds)
       for (const side of ["R", "L"] as const)
-        for (const holds of ["mitt", "glove"] as const) {
+        for (const holds of ["mitt", "first", "glove"] as const) {
           await view.dress(team, [{ ...player, side, holds, look: { ...player.look!, ...build } }]);
           expect(measure(side).gloveSideways, `${build.height} ${side} ${holds}`).toBeLessThan(1);
         }

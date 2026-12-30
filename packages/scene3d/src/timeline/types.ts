@@ -3,6 +3,7 @@ import type { CarryKey } from "../motion/carry";
 import type { ForcedThrow } from "../motion/forcedThrow";
 import type { Physique } from "../motion/physique";
 import type { Lean, Opening } from "../motion/reach";
+import type { GloveKind } from "../motion/skeleton";
 import type { MotionName, MotionParams, Quat } from "../motion/types";
 
 /**
@@ -120,7 +121,7 @@ export interface ActorTrack {
   /** When a ball is in the glove, which shuts around it. One that jumps out leaves it half shut. */
   ballInGlove?: readonly (readonly [from: number, to: number])[];
   equipment: {
-    glove: "none" | "field" | "mitt";
+    glove: "none" | GloveKind;
     head: "cap" | "helmet" | "mask";
     /** Which ear a batting helmet covers: the one toward the pitcher. */
     earFlap?: "l" | "r";

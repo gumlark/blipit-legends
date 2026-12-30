@@ -35,9 +35,11 @@ export const forecastBall = (
   let lands = seen;
   let leaves: BallPath["leaves"] = null;
   // Until there are two observations the thrower's intended target is all we have.
-  if (since <= 0 || since === seen) {
-    if (mode === "thrown" && since <= 0 && target) {
-      lands = TICKS * throwTime(distance([now.x, now.z], target), 34);
+  // Nor does anybody see so soon how much its spin holds a throw up.
+  const isFresh = mode === "thrown" && !!path.spins && seen === null && since < STEP * 2;
+  if (since <= 0 || since === seen || (isFresh && target)) {
+    if (mode === "thrown" && (since <= 0 || isFresh) && target) {
+      lands = Math.max(0, since) + TICKS * throwTime(distance([now.x, now.z], target), 34);
       points.push([lands, target[0], 0, target[1]]);
     }
     return { startTick, points, lands: lands ?? STEP, leaves };
@@ -52,7 +54,8 @@ export const forecastBall = (
   };
   let p = { x: now.x, y: now.height, z: now.z };
   let lift = 0;
-  const batted = mode === "batted";
+  // A throw or a dropped ball that Rapier moved slows down and rolls like a batted one.
+  const batted = mode === "batted" || path.spins !== undefined;
   // A ball already skimming the turf is closer to rolling than to a new, spinless ball on each hop.
   // While it hops it still slides, so it will slow down some more once it stays down.
   const grips = seen === null ? 0 : batted && now.height > 0 ? SLIDING : 1;

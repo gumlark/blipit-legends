@@ -29,6 +29,11 @@ export interface Surface {
    * `PACE_SPEED` and 30 degrees. Bounce and grip alone would leave it more. Absent for hard things.
    */
   pace?: number;
+  /**
+   * For padding that the ball sinks into: the most of its speed that a blow leaves it, 0 to 1, in
+   * whatever direction. Bounce and grip alone would let it glance off almost as fast as it came.
+   */
+  leaves?: number;
 }
 
 /** A quaternion. Whoever makes one from an angle uses a sine that is the same in every browser. */
