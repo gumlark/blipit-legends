@@ -206,10 +206,11 @@ const BattingStage: React.FunctionComponent<Props> = ({
   });
   const marks = React.useRef<Landmark[]>(progress?.marks ?? []);
   const visit = {
-    ...{ seed, isBack: progress !== null },
+    ...{ seed, isBack: progress !== null, isReady: status.phase === "ready" },
     onTold: (told: Told) => report.current?.announced(told),
   };
-  const { onHeard, onSwing, onLanded, onSwung } = usePracticeSound(identity, paused, visit);
+  const sound = usePracticeSound(identity, paused, visit);
+  const { onHeard, onSwing, onLanded, onSwung, welcomesFor } = sound;
   const onShown = (shown: Outcome, landing: Landing | null) => {
     setShown(true);
     swung(shown, landing);
@@ -279,6 +280,7 @@ const BattingStage: React.FunctionComponent<Props> = ({
       isFaint: speed === "fast" || speed === "real",
     },
     onHeard,
+    welcomesFor,
     onSeen: (seconds) => report.current?.watched(seconds),
     onThrower: setArm,
     onRead,

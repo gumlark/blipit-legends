@@ -19,6 +19,8 @@ export interface HairJob {
   features: PlayerFeatures;
   /** Colors for whatever has none of its own. */
   hairColor: number;
+  /** What a beard goes over into beside the ears, if not into hair of its own color. */
+  sideburn?: { color: Color; bare: number } | null;
   level: Level;
   quality: QualityLevel;
   /** Hair gets out at the back of one that is open there. */

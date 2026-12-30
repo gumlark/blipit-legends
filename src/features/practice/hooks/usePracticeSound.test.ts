@@ -8,14 +8,14 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { usePracticeSound } from "./usePracticeSound";
 
-const VISIT = { seed: 1, isBack: false };
+const VISIT = { seed: 1, isBack: false, isReady: false };
 const PLATE = [0, 0.9, 0] as const;
 const lasts = vi.fn();
 const setVolume = vi.fn();
 const playSound = vi.fn(() => ({ lasts }));
 const playCrowd = vi.fn();
 const walt = {
-  ...{ welcomeBack: vi.fn(), swung: vi.fn(), setPaused: vi.fn(), setOn: vi.fn() },
+  ...{ welcome: vi.fn(), welcomesFor: () => 3, swung: vi.fn(), setPaused: vi.fn(), setOn: vi.fn() },
   dispose: vi.fn(),
 };
 let clock = 0;
@@ -119,25 +119,39 @@ it("tells Walt what came of a swing, has him stop with the game, and leaves with
   expect(walt.dispose).toHaveBeenCalled();
 });
 
-it("has Walt welcome whoever is back, once and at the start, and nobody new", async () => {
-  const visit = (isBack: boolean) =>
-    renderHook(({ team }) => usePracticeSound(team, false, { seed: 1, isBack }), {
-      initialProps: { team: "Mesa Foxes" },
+it("has Walt welcome everybody, new or back, once and while the picture loads", async () => {
+  const visit = (isBack: boolean, isReady = false) =>
+    renderHook(({ team, ...now }) => usePracticeSound(team, false, { seed: 1, isBack, ...now }), {
+      initialProps: { team: "Mesa Foxes", isReady },
     });
-  visit(false).unmount();
+  const fresh = visit(false);
   await act(async () => {});
-  expect(walt.welcomeBack).not.toHaveBeenCalled();
-  const { rerender, unmount } = visit(true);
+  expect(walt.welcome).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ isBack: false }));
+  expect(fresh.result.current.welcomesFor()).toBe(3);
+  fresh.unmount();
+  const { result, rerender, unmount } = visit(true);
   await act(async () => {});
-  expect(walt.welcomeBack).toHaveBeenCalledOnce();
-  rerender({ team: "Alden Aces" });
+  expect(walt.welcome).toHaveBeenCalledTimes(2);
+  const { isBack, isLate } = walt.welcome.mock.lastCall![0];
+  expect(isBack).toBe(true);
+  // However long the picture takes, it is only late once the first pitch is about to come.
+  clock += 30;
+  expect(isLate()).toBe(false);
+  rerender({ team: "Mesa Foxes", isReady: true });
+  // Unless that one waits for him.
+  expect(isLate()).toBe(true);
+  expect(result.current.welcomesFor()).toBe(3);
+  expect(isLate()).toBe(false);
+  clock += 1.1;
+  expect(isLate()).toBe(true);
+  rerender({ team: "Alden Aces", isReady: true });
   await act(async () => {});
-  expect(walt.welcomeBack).toHaveBeenCalledOnce();
+  expect(walt.welcome).toHaveBeenCalledTimes(2);
   unmount();
   // Sound is allowed only by a later tap.
-  const late = visit(true);
+  const late = visit(true, true);
   clock += 3;
   await act(async () => {});
-  expect(walt.welcomeBack).toHaveBeenCalledOnce();
+  expect(walt.welcome).toHaveBeenCalledTimes(2);
   late.unmount();
 });
