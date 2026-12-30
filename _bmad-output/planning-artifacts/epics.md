@@ -1848,6 +1848,15 @@ The owner on 2026-12-29: whatever isn't bone and muscle, such as fat, should mov
 - **The owner sees it first:** The lean and the heavy player side by side, at normal speed and slowed down.
 - **Depends on:** 18.52, 21.29. **Owner:** Make 3D players move naturally, with Let players customize faces and beards
 
+### Story 18.67: Throws, pickoffs and dropped balls fly in Rapier
+
+The batted ball already flies in Rapier. Throws, pickoffs and balls that get away still follow the older formulas. This moves them over, so that every ball in a game follows one set of physics.
+
+- **Same for everybody:** Skipped, watched and managed games use the same path. The wind and the air of the day act on a throw as they do on a hit.
+- **Measured so far:** 200 games before and after: 15.2 hits a game both times, 7.99 and 7.83 runs, 1.23 and 1.33 double plays. All of that is within luck.
+- **Done when:** No ball in a game flies by the older formulas while the physics is loaded. The same seed gives the same game, a skipped league day takes no longer than the limit in 18.38, and the counts stay within luck.
+- **Depends on:** 18.41. **Owner:** Switch to the new engine
+
 ## Epic 19: Teams, saves, leagues and stats
 
 Seasons you can trust, then playoffs, injuries, trades and carry-over. Requirements: the [league PRD](league-module/prd.md), approved by the owner on 2026-12-21; LG numbers below are its. It replaces the order of versions 2 to 4 in `league-mode-distillate/`. Release 1 is stories 19.9 to 19.15 with 16.10, 18.9 and 18.10, and 19.2 is its final check. The storage package, backup and new-season rules (19.12, 19.13, 19.15) no longer have to be finished before the switch to the new engine (18.18), because old saves stay as they are. Order: 19.11, 18.9, 19.12, 19.13, 19.15, with the others beside them. Beside those, since 2026-12-22: 19.27, the home games and ties of 19.15, 19.3 and 19.4. Stories 19.4 to 19.8 are whole releases; split each once its requirements are written.
@@ -3561,3 +3570,24 @@ Asked for by the owner on 2026-12-29 as a follow-up, once pitching practice is t
 - **Done when, step two:** You make your own grip by placing the fingers on the ball, with a finger, a mouse or the keyboard. Speed, spin and break follow from it by the same model as every other pitch (18.57), so nothing is made up for it. You see the result right after the throw, next to a preset. Places that a hand can't reach aren't offered. A grip can be named, kept on this device and removed.
 - **Open:** Whether an own grip may ever be used in a real game. Until the owner decides, it stays in practice and changes no stats, saves or leagues.
 - **Depends on:** 27.15, 18.57. **Owner:** Play it yourself
+
+### Story 27.30: See where the bat met the ball
+
+In practice "Perfect" used to mean only that the timing was right, so a ball fouled straight back could be "Perfect". Now a swing shows when and where the bat met the ball.
+
+- **Two meters:** Early to late, and on top to under. They can be turned off in the pause menu, under "Batting help".
+- **One headline for both:** Such as "Right on time, but under the ball". "Perfect" and green need the timing, the middle of the ball, the good part of the bat and a ball that was hit well.
+- **Nothing is guessed:** The place comes from what the engine measured.
+- **Done when:** No foul, miss or weak hit is ever "Perfect", for both kinds of hitters, and everything fits on a small phone, upright and sideways.
+- **Pull request:** [#761](https://github.com/gumlark/blipit-legends/pull/761)
+- **Depends on:** 27.14. **Owner:** Play it yourself
+
+### Story 27.31: The pitcher walks to his basket, and hit balls roll until they lie still
+
+Two things between practice pitches that didn't look right. The pitcher shuffled to his basket in a crouch and reached through its wire. The next pitch came 1.8 seconds after a hit had landed, even with the ball still rolling, and then the ball was gone.
+
+- **The pitcher:** He stands up, walks over, takes a ball out over the rim and walks back. The basket is waist-high.
+- **The balls:** The camera stays with a fair ball until it lies still, at most 4 seconds. A tap still goes on at once. The last 12 balls stay on the field, and one that rolls on does so behind the next pitch.
+- **Done when:** His feet don't slide and his hand and legs stay clear of the wire, for both arms. No ball stops in the air or vanishes from the grass.
+- **Pull requests:** [#765](https://github.com/gumlark/blipit-legends/pull/765), [#766](https://github.com/gumlark/blipit-legends/pull/766)
+- **Depends on:** 27.19. **Owner:** Play it yourself, with Switch to the new engine
