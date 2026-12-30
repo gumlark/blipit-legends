@@ -50,11 +50,17 @@ export const gloveMeets = (path: BallPath, tick: number, pitcher: OnTheMound, ti
   const at = (a: number, b: number) => a + (b - a) * part;
   const off = hypot(at(from.x, to.x) - glove.x, at(from.height, to.height) - glove.y);
   const seconds = (tick - 1 + part - path.startTick) / ticks;
+  // By then he has moved, and it is a grounder like any other.
+  if (seconds > STAY) return null;
   return off <= gloveReach(seconds) ? part : null;
 };
 
 /** Seconds that he needs to shake off a ball that struck him. GUESS, 0.3 to 1. */
 export const SHAKEN = 0.5;
+
+/** Did the ball strike him by then? He was over fair ground, so it is fair wherever it goes from there. */
+export const struckHim = ({ strikes, startTick }: BallPath, tick: number): boolean =>
+  !!strikes?.some(({ id, tick: when }) => isPitcher(id) && startTick + when <= tick);
 
 /** Did the ball strike him in the tick that ends now? */
 export const strikesHim = ({ strikes, startTick }: BallPath, tick: number): boolean =>

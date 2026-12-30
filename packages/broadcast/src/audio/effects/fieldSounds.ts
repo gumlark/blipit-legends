@@ -40,10 +40,11 @@ const RECIPES: Record<SoundId, Recipe> = {
   pitch_effort: effort,
   pitch_hiss: air,
 };
-/** Any bat that was measured is one and the same bat: only the blow is another. */
+/** Any bat that was measured is one and the same bat, and so is the glove: only the blow is another. */
 export const MEASURED: Partial<Record<SoundId, SoundId>> = {
   bat_weak: "bat_solid",
   bat_foul: "bat_solid",
+  glove_catch: "glove_pop",
 };
 
 export const TAKES = 4;

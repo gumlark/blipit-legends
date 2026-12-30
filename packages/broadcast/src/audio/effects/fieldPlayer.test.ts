@@ -24,7 +24,11 @@ const setUp = () => {
   made.mockClear();
   return { player, made, heard };
 };
-const cue = (t: number, sound: "bat_foul" | "grass" | "bat_solid", touch: Touch): Cue => ({
+const cue = (
+  t: number,
+  sound: "bat_foul" | "grass" | "bat_solid" | "glove_catch" | "glove_pop",
+  touch: Touch,
+): Cue => ({
   ...{ t, kind: "sound", sound, at: [0, 1, 0], gain: 1, touch },
 });
 const JAMMED = { speed: 40, slip: 10, off: -0.2, out: 30 };
@@ -91,4 +95,15 @@ it("has the full crack ready for any ball that is squared up", () => {
   play(set, [cue(1, "bat_solid", square), cue(2, "bat_foul", square)]);
   expect(set.made).not.toHaveBeenCalled();
   expect(set.heard[0]).toBe(set.heard[1]);
+});
+
+it("has the hardest catch sound as hard as a fastball, not like an ordinary throw", () => {
+  const set = setUp();
+  const straight = { speed: 40, slip: 0 };
+  play(set, [cue(1, "glove_catch", straight), cue(2, "glove_pop", straight)]);
+  const peaks = set.heard.map((buffer) =>
+    Math.max(...(buffer as AudioBuffer).getChannelData(0).map(Math.abs)),
+  );
+  expect(peaks[0]).toBeCloseTo(peaks[1]!);
+  expect(peaks[0]).toBeGreaterThan(0.7);
 });

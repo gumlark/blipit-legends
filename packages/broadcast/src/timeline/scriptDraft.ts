@@ -28,6 +28,7 @@ import { handleBall } from "./ballInHand";
 import { ballLands } from "./ballLands";
 import { pocketed, stoppedByNet } from "./intoBigNet";
 import { onFoulPole } from "./offThePole";
+import { openGloves } from "./openGloves";
 import { overHeads, type ThrowSpan } from "./overHeads";
 import { physiqueOf, type SavedPlayerLooks } from "./physique";
 import type { PlayScript } from "./playScript";
@@ -324,6 +325,8 @@ export class ScriptDraft {
   }
 
   finish(event: PlayEvent, duration: number): PlayScript {
+    for (const ball of [this.ball, ...this.spares.map(({ segments }) => segments)])
+      openGloves(this.actors, ball);
     const waited = [...this.actors.values()].map((actor) =>
       actor.finished(
         fillWaits(actor.track, {

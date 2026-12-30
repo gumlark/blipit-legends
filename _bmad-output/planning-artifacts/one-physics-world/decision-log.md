@@ -32,6 +32,8 @@ status: in progress on the branch `next`
 - **The parts go into `next` one by one,** each reviewed, none waiting for another: ball, bases, masks, park, bat, gloves, players, pitching. Flags, nets and clothes come with them. `next` goes to players only on the owner's word.
 - **Nothing about a stadium is fixed in the code.** Fences, walls, foul ground, dugouts, seats and nets belong to a park's description, because parks will differ.
 - **Every part works in batting practice as well.**
+- **What you see is the real thing.** A drawing that only follows a simpler shape is not enough, because no other force can act on it. A glove, for example, should close and give because of how it is made in Rapier. What is still only drawn, and when that changes, is [listed in the architecture](architecture.md#what-you-see-is-the-real-thing).
+- **Rapier's ray casts for what they are made for:** what a fielder or an umpire can see, whether something blocks a camera, whether a spot is in the shade. They don't draw light. See [the architecture](architecture.md#lines-of-sight).
 - **Rapier's fixes go upstream.** The switch for fast spin is offered as [dimforge/rapier 1123](https://github.com/dimforge/rapier/pull/1123). Our build also carries [1071](https://github.com/dimforge/rapier/pull/1071), with credit, because without it a rolling ball sank into the ground.
 
 ## The discussion: for and against
