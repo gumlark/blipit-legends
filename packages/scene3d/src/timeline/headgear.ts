@@ -58,6 +58,14 @@ export const looseGear = (track: ActorTrack, t: number): Loose | null => {
   if (lies && t < taken) return { ...lies, scale };
   if (thrown && t >= thrown.t) return { ...fallenAt(track, t), scale };
   if (thrown && headgear.taken === undefined) return { ...comingLoose(track, t), scale };
+  // Taken off to wipe a forehead, it leaves the head the way it goes back on.
+  const since = lies || thrown ? Infinity : t - taken;
+  if (since < SETTLES) {
+    const leaves = onHim(track, t, gear, comingOn(gear, since));
+    const share = smooth((since - SETTLES + HANDS_OVER) / HANDS_OVER);
+    if (share <= 0) return { ...leaves, scale };
+    return { ...between(leaves, inHand(track, t, gear), share), scale };
+  }
   const sets = on - SETTLES;
   const limp = lies?.crown && 1 - smooth((t - taken) / SPRINGS);
   const crown = limp ? { crown: lies.crown!.map((give) => give * limp) } : {};

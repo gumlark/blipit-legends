@@ -129,6 +129,7 @@ export type MotionName =
   | "mask_on"
   | "helmet_on"
   | "cap_on"
+  | "cap_wipe"
   | "mask_lift"
   | "clap"
   | "hop"

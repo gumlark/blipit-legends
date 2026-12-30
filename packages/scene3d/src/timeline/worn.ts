@@ -119,9 +119,16 @@ const hanging = ({ throws }: ActorTrack, yaw: number, gear: Gear): Quat => {
 
 /** In the throwing hand, held as it was when that hand took it, or as it will be put on. */
 export const inHand = (track: ActorTrack, t: number, gear: Gear): Placed => {
-  const { lies, taken = 0, on } = track.headgear!;
+  const { lies, thrown, on, ...headgear } = track.headgear!;
+  // Taken off to be put on again, it is in the hand alone once it is clear of the head.
+  const wipes = !lies && !thrown;
+  const taken = (headgear.taken ?? 0) + (wipes ? SETTLES : 0);
   const [point, turned] = [handPoint(track, t, "throwing"), handTurn(track, t, "throwing")];
-  const taking = seenFromHand(track, taken, lies ?? onHim(track, taken, gear));
+  const taking = seenFromHand(
+    track,
+    taken,
+    lies ?? onHim(track, taken, gear, wipes ? comingOn(gear, SETTLES) : ON),
+  );
   if (on === undefined)
     return { at: add(point, rotate(turned, taking.at)), turn: multiply(turned, taking.turn) };
   const sets = on - SETTLES;
@@ -130,7 +137,9 @@ export const inHand = (track: ActorTrack, t: number, gear: Gear): Placed => {
   const lifts = sets - raise;
   const down = Math.min(1, (lifts - taken) / HANGS.to);
   const hung = taken + HANGS.to * down;
-  const hangs = smooth((t - taken - HANGS.from * down) / (hung - taken - HANGS.from * down));
+  const hangs = wipes
+    ? 0
+    : smooth((t - taken - HANGS.from * down) / (hung - taken - HANGS.from * down));
   const rises = smooth((t - lifts) / raise);
   const back = conjugate(handTurn(track, Math.min(Math.max(t, hung), lifts), "throwing"));
   const yaw = sampleRoot(track, Math.min(Math.max(t, hung), lifts)).yaw;
