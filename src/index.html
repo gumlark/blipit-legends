@@ -1,0 +1,269 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="blipit-commit" content="%VITE_BUILD_COMMIT%" />
+    <meta name="blipit-channel" content="%VITE_BUILD_CHANNEL%" />
+    <meta name="blipit-deployment" content="%VITE_BUILD_DEPLOYMENT%" />
+    <meta name="blipit-branch" content="%VITE_BUILD_BRANCH%" />
+    <meta name="referrer" content="strict-origin" />
+    <title>BlipIt Baseball Legends: Free Baseball Sim in Your Browser</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+
+    <!-- Primary SEO -->
+    <meta
+      name="description"
+      content="Watch a baseball game that plays itself, pitch by pitch, or step in as manager and make the calls. Free in your browser, no download."
+    />
+    <meta name="author" content="Gumlark" />
+    <meta name="robots" content="index, follow, max-image-preview:large" />
+    <link rel="canonical" href="https://blipit.net/" />
+
+    <!-- Open Graph / Facebook / LinkedIn -->
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://blipit.net/" />
+    <meta property="og:site_name" content="BlipIt Baseball Legends" />
+    <meta property="og:title" content="BlipIt Baseball Legends" />
+    <meta
+      property="og:description"
+      content="Watch a baseball game that plays itself, pitch by pitch, or step in as manager and make the calls. Free in your browser, no download."
+    />
+    <meta property="og:image" content="https://blipit.net/share.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta
+      property="og:image:alt"
+      content="BlipIt Baseball Legends: a cap over a baseball-stitched handlebar mustache"
+    />
+    <meta property="og:locale" content="en_US" />
+
+    <!-- Twitter Card -->
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="BlipIt Baseball Legends" />
+    <meta
+      name="twitter:description"
+      content="Watch a baseball game that plays itself, pitch by pitch, or step in as manager and make the calls. Free in your browser, no download."
+    />
+    <meta name="twitter:image" content="https://blipit.net/share.png" />
+    <meta
+      name="twitter:image:alt"
+      content="BlipIt Baseball Legends: a cap over a baseball-stitched handlebar mustache"
+    />
+
+    <!-- What search engines may show about the game: docs/seo.md -->
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "WebSite",
+            "@id": "https://blipit.net/#site",
+            "url": "https://blipit.net/",
+            "name": "BlipIt Baseball Legends",
+            "alternateName": "BlipIt Legends",
+            "inLanguage": "en",
+            "publisher": {
+              "@id": "https://gumlark.com/#studio"
+            }
+          },
+          {
+            "@type": "VideoGame",
+            "@id": "https://blipit.net/#game",
+            "url": "https://blipit.net/",
+            "name": "BlipIt Baseball Legends",
+            "description": "Watch a baseball game that plays itself, pitch by pitch, or step in as manager and make the calls. Free in your browser, no download.",
+            "image": "https://blipit.net/share.png",
+            "genre": ["Sports", "Simulation"],
+            "applicationCategory": "GameApplication",
+            "operatingSystem": "Any",
+            "gamePlatform": "Web browser",
+            "playMode": "SinglePlayer",
+            "inLanguage": "en",
+            "isAccessibleForFree": true,
+            "offers": {
+              "@type": "Offer",
+              "price": "0",
+              "priceCurrency": "USD"
+            },
+            "author": {
+              "@id": "https://gumlark.com/#studio"
+            },
+            "publisher": {
+              "@id": "https://gumlark.com/#studio"
+            }
+          },
+          {
+            "@type": "Organization",
+            "@id": "https://gumlark.com/#studio",
+            "name": "Gumlark",
+            "url": "https://gumlark.com/"
+          }
+        ]
+      }
+    </script>
+
+    <!-- The game's screens don't scroll as a page, but the text for readers without scripts must. -->
+    <noscript>
+      <style>
+        body {
+          overflow: auto !important;
+          padding: 16px !important;
+        }
+      </style>
+    </noscript>
+
+    <!-- PWA / Mobile -->
+    <meta name="theme-color" content="#08221f" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black" />
+    <meta name="apple-mobile-web-app-title" content="BlipIt Legends" />
+    <link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials" />
+    <link rel="icon" type="image/svg+xml" sizes="any" href="/images/favicon.svg" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/images/favicon-32.png" />
+    <link rel="apple-touch-icon" href="/images/apple-touch-icon.png" />
+
+    <!-- How the game is used, docs/analytics.md -->
+    <script
+      defer
+      src="/visits.js"
+      data-version="%VITE_APP_VERSION%"
+      data-sha="%VITE_APP_SHA%"
+    ></script>
+  </head>
+  <body>
+    <div id="game"></div>
+    <!-- For readers that run no scripts, such as many AI assistants. -->
+    <noscript>
+      <h1>BlipIt Baseball Legends</h1>
+      <p>
+        Watch a baseball game that plays itself, pitch by pitch, or step in as manager and make the
+        calls. Free in your browser, no download.
+      </p>
+      <p>Build your own teams, run a league season, or watch in a 3D ballpark.</p>
+      <p>The game needs JavaScript. You can read how it works without it:</p>
+      <ul>
+        <li><a href="/help/">How to Play</a></li>
+        <li><a href="/help/getting-started/">Start here</a></li>
+        <li><a href="/help/baseball-basics/">Baseball in five minutes</a></li>
+        <li><a href="/help/3d-broadcast/">3D Broadcast</a></li>
+        <li><a href="/help/manager-mode/">Manager Mode</a></li>
+        <li><a href="/help/leagues/">League Mode</a></li>
+      </ul>
+      <p><a href="https://gumlark.com/?utm_source=blipit">A Gumlark game</a></p>
+    </noscript>
+    <!--
+      When the game's own files don't load. Also used by index.tsx, for what can fail after it.
+      A browser may stop the service worker while it is handing over those files, though nothing
+      is wrong with them or the connection. The page can't ask for a failed file again, so it
+      reloads once by itself. It says so only when that doesn't help.
+      The styles come with what didn't load.
+    -->
+    <script>
+      var TRIED_AGAIN = "legendsTriedAgain";
+      var openingFailed = false;
+
+      /** Waits for all the game's files, at most 8 seconds. True when every one of them came. */
+      function askForFilesAgain() {
+        // Safari remembers a file that failed and doesn't ask for it again on a plain reload.
+        var files = performance.getEntriesByType("resource").map(function (entry) {
+          return entry.name;
+        });
+        document.querySelectorAll("link[href], script[src]").forEach(function (tag) {
+          files.push(tag.href || tag.src);
+        });
+        var ours = Array.from(new Set(files)).filter(function (file) {
+          // Not visits.js beside them, which a blocker may stop and the game doesn't need.
+          return file.indexOf(location.origin + "/assets/") === 0 && /\.(js|css)$/.test(file);
+        });
+        var asked = ours.map(function (file) {
+          return fetch(file, { cache: "reload" })
+            .then(function (answer) {
+              return answer.arrayBuffer();
+            })
+            .then(
+              function () {
+                return true;
+              },
+              function () {
+                return false;
+              },
+            );
+        });
+        var longEnough = new Promise(function (done) {
+          setTimeout(done, 8000, false);
+        });
+        var arrived = Promise.all(asked).then(function (came) {
+          return came.every(Boolean);
+        });
+        return Promise.race([arrived, longEnough]);
+      }
+
+      function sayItCouldNotOpen() {
+        var game = document.getElementById("game");
+        var note = document.createElement("div");
+        note.setAttribute("role", "alert");
+        note.style.cssText =
+          "position:fixed;inset:0;padding:24px;background:#08221f;color:#fff;font:18px/1.5 system-ui,sans-serif";
+        note.textContent =
+          "Legends could not open. Check your connection and reload to try again. Your progress has not been cleared.";
+        var retry = document.createElement("button");
+        retry.type = "button";
+        retry.textContent = "Reload";
+        retry.style.cssText =
+          "display:block;min-height:44px;margin-top:16px;padding:0 24px;border:0;border-radius:8px;background:#fff;color:#08221f;font:inherit";
+        retry.onclick = function () {
+          retry.disabled = true;
+          retry.textContent = "Reloading…";
+          askForFilesAgain().then(function () {
+            location.reload();
+          });
+        };
+        note.append(retry);
+        game.replaceChildren(note);
+      }
+
+      /** Remembered for this tab only, so that a page that keeps failing can't reload forever. */
+      function mayTryAgain() {
+        try {
+          if (sessionStorage.getItem(TRIED_AGAIN)) return false;
+          sessionStorage.setItem(TRIED_AGAIN, "1");
+          return sessionStorage.getItem(TRIED_AGAIN) === "1";
+        } catch (_) {
+          return false;
+        }
+      }
+
+      function itCouldNotOpen() {
+        if (openingFailed) return;
+        openingFailed = true;
+        if (!mayTryAgain()) return sayItCouldNotOpen();
+        askForFilesAgain().then(function (arrived) {
+          // Without a connection, a reload could replace the page with the browser's own error.
+          if (arrived) location.reload();
+          else sayItCouldNotOpen();
+        });
+      }
+
+      function itOpened() {
+        try {
+          sessionStorage.removeItem(TRIED_AGAIN);
+        } catch (_) {
+          // Nothing was remembered either.
+        }
+      }
+
+      addEventListener(
+        "error",
+        function (event) {
+          var file = event.target;
+          // A browser extension can add a module of its own, which says nothing about the game.
+          var isOurs = file && file.type === "module" && file.src.indexOf(location.origin) === 0;
+          if (isOurs && !document.getElementById("game").firstChild) itCouldNotOpen();
+        },
+        true,
+      );
+    </script>
+    <script type="module" src="index.tsx"></script>
+  </body>
+</html>
