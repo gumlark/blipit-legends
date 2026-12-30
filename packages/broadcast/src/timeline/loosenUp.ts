@@ -262,6 +262,7 @@ export const buildLoosening = (
   for (const team of [0, 1] as const) {
     const people = squad(state, team);
     const goesIn = team === state.atBat;
+    const firstBaseman = defenseOf(state, team)["1B"];
     const stretching = people.length - PAIRS.length * 2 - RUNNERS.length;
     const places = [...PAIRS.flat(), ...STRETCHERS.slice(0, stretching), ...RUNNERS];
     const firstRunner = places.length - RUNNERS.length;
@@ -275,7 +276,7 @@ export const buildLoosening = (
           ? spotFor(team, [along, inward + RUN])
           : spotFor(team, [58.5 + vary.range(-0.5, 0.5), 6.3]);
       const hand = fieldingHand(state, team, playerId);
-      const own = role === "1B" ? "first" : "field";
+      const own = playerId && playerId === firstBaseman ? "first" : "field";
       return draft.add({
         role,
         team,

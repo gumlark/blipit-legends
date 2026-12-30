@@ -69,7 +69,7 @@ export const createIdentity = (
   const { height, ...shapes } = physique;
   const { face, tint, beard, features, kit = drawKit(id) } = look;
   // Known by what is saved with him, so that he takes his own glove along to another team.
-  const glove = [face, kit.gloveColor, kit.batColor].join();
+  const glove = [face, kit.gloveColor].join();
   const hair = grownOf(face);
   const dye = features?.beardColor ?? features?.hairColor;
   return {
