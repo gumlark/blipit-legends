@@ -1645,7 +1645,8 @@ Step 7 of the [one-world plan](one-physics-world/architecture.md#steps), one kin
   - Still to come: ground balls, also on a bad hop and backhanded. A throw in the dirt that the first baseman scoops. A leap at the wall, and a ball that sticks in the tip of the glove.
   - The catcher's blocks in the dirt, in [#797](https://github.com/gumlark/blipit-legends/pull/797), and slides into the real base, in [#806](https://github.com/gumlark/blipit-legends/pull/806).
   - A dropped ball bounces out through the opening of the glove, in [#811](https://github.com/gumlark/blipit-legends/pull/811).
-  - A line drive back at the pitcher, in draft [#838](https://github.com/gumlark/blipit-legends/pull/838). The owner on 2026-12-30: the liner into the pitcher's glove didn't look natural. He now stabs at it with the glove alone, still low from the pitch, and a hard ball drives any fielder's glove back.
+  - A line drive back at the pitcher, in draft [#838](https://github.com/gumlark/blipit-legends/pull/838). The owner on 2026-12-30: the liner into the pitcher's glove didn't look natural, and after three tries the movement still looks weird. It is being made anew.
+  - A hard ball drives any fielder's glove back, and elbow and forearm turn the glove to the ball instead of a wrist that folds back, in [#849](https://github.com/gumlark/blipit-legends/pull/849), reviewed.
   - Still to come: every pitch that the catcher takes, with foul tips and balls that get away from him. A ball taken with the bare hand. A ball that a tag or a collision knocks out of the glove.
   - Relays, pickoffs, the lob back to the pitcher and warm-ups use the same glove, so that all of them look alike.
 - **In the picture:** The glove shuts around the ball and stays shut until the bare hand takes it out, in [#738](https://github.com/gumlark/blipit-legends/pull/738).
@@ -1758,12 +1759,13 @@ Later that evening the owner widened it: the pitcher should push for real, with 
 - **Then a plan and a trial:** The plan goes into the [one-world folder](one-physics-world/brief.md) and is reviewed before anything is built. The trial has very different pitchers. It shows what a body and fingers in Rapier cost in a skipped game, and that the pitches come out like real ones.
 - **Uses what is there:** The grips and seams of 12.29, each pitcher's form (12.30) and his pitches (18.24).
 - **Plan:** [The real throw](one-physics-world/the-throw.md), with the trial's numbers, comes with [#755](https://github.com/gumlark/blipit-legends/pull/755). A fastball of 91 mph and a curveball of 79 mph came out of forces alone. Working out one pitch takes about half a second, so each arm slot and pitch is worked out once and shipped as numbers.
-- **State:** Batting practice throws both ([#782](https://github.com/gumlark/blipit-legends/pull/782), [#800](https://github.com/gumlark/blipit-legends/pull/800)), on `next`. Overhand, three-quarter, sidearm and submarine at big league speed are in [#814](https://github.com/gumlark/blipit-legends/pull/814), in batch 4. Left, in this order:
+- **State:** Batting practice throws both ([#782](https://github.com/gumlark/blipit-legends/pull/782), [#800](https://github.com/gumlark/blipit-legends/pull/800)), on `next`. Overhand, three-quarter, sidearm and submarine at big league speed are in [#814](https://github.com/gumlark/blipit-legends/pull/814), on `next` with batch 4 too. Left, in this order:
   - The other pitches, and 20 different bodies against the full throw.
   - The fastball spins about 15% too little, and the slider rises too much for one.
   - The overhand fastball loads the elbow more than the strongest pitchers measured.
   - Each pitcher keeps his own delivery: the throws are learned along the first recorded one too, not only along one form for each arm slot.
   - The games.
+- **The hand in the glove:** Before a throw the pitcher's bare hand goes into the glove through its opening and stays out of the leather, in [#846](https://github.com/gumlark/blipit-legends/pull/846), reviewed, for batch 5. The owner saw it go through on 2026-12-30.
 - **Depends on:** 18.41. **Owner:** Plan live pitching and swinging, with Switch to the new engine for its place in the engine
 
 ### Story 18.58: One hand for pitches, throws, the bat and the glove
@@ -1792,7 +1794,7 @@ Since 12.30 every pitcher has a form, an arm height and a reach of his own, but 
 The owner said yes to it on 2026-12-29. With 18.45 a simple shape stops the ball, and a formula of our own draws how the net bends.
 
 - **Done when:** The net behind home plate is a soft body in Rapier, hung from its posts and cables. A ball pushes it in, loses its speed there and drops down along it, and the net swings back. What is seen is what Rapier worked out. A skipped game ends the same as a watched one. If the soft net can't promise that, the simple shape goes on deciding where the ball goes, and the owner gets the numbers. The net is awake only when it is hit. The cage in batting practice works the same way. It keeps the picture smooth on a phone.
-- **State:** [#750](https://github.com/gumlark/blipit-legends/pull/750), in batch 4 for `next`: the drawn net hangs by the real weight of its cord, and the ball falls as that net lets it go. The simple shape in the engine goes on deciding, as said above.
+- **State:** [#750](https://github.com/gumlark/blipit-legends/pull/750), on `next` with batch 4: the drawn net hangs by the real weight of its cord, and the ball falls as that net lets it go. The simple shape in the engine goes on deciding, as said above.
 - **Part of:** the one stadium world (18.52), and the first soft thing in it.
 - **Depends on:** 18.45. **Owner:** Make the 3D sky match the weather
 
@@ -1804,7 +1806,7 @@ The owner on 2026-12-29: a glove should close much more, and be much more pliabl
 - **The owner sees it first:** A clip of a catch with each of the three, close up and slowed down.
 - **In steps:** First softer leather that closes further, on the gloves of 18.46. Then the shared hand (18.58) moves it from inside. The first step doesn't wait for the second.
 - **Uses what is there:** The physical gloves of [#731](https://github.com/gumlark/blipit-legends/pull/731) have the three kinds already. A first baseman's mitt isn't drawn yet.
-- **State:** The drawn glove shuts at the catch in [#738](https://github.com/gumlark/blipit-legends/pull/738). Everybody has a broken-in glove that folds shut around the ball, the catcher a padded mitt and the first baseman a long scoop, in [#772](https://github.com/gumlark/blipit-legends/pull/772). Sculpted shapes for both mitts are in draft [#774](https://github.com/gumlark/blipit-legends/pull/774), and gloves that give with a hard catch in draft [#838](https://github.com/gumlark/blipit-legends/pull/838).
+- **State:** The drawn glove shuts at the catch in [#738](https://github.com/gumlark/blipit-legends/pull/738). Everybody has a broken-in glove that folds shut around the ball, the catcher a padded mitt and the first baseman a long scoop, in [#772](https://github.com/gumlark/blipit-legends/pull/772). Sculpted shapes for both mitts are in [#774](https://github.com/gumlark/blipit-legends/pull/774), in batch 5 ([#834](https://github.com/gumlark/blipit-legends/pull/834)), and gloves that give with a hard catch in [#849](https://github.com/gumlark/blipit-legends/pull/849), for batch 6.
 - **Depends on:** 18.46. **Owner:** Make 3D players move naturally, with Make the 3D picture look real
 
 ### Story 18.62: Fielders throw for real
@@ -1881,7 +1883,7 @@ The batted ball already flies in Rapier. Throws, pickoffs and balls that get awa
 
 - **Same for everybody:** Skipped, watched and managed games use the same path. The wind and the air of the day act on a throw as they do on a hit.
 - **Measured:** In 360 games with the walls of 18.45, a team has 4.18 runs, 8.06 hits and 0.80 double plays. The majors have 4.48, 8.20 and 0.75. Computer batters see a pitch a little better than before (they keep 56% of their first mistake, not 58%), because Rapier's ball had brought the runs down to about 4.0. What is still off goes on in 18.12.
-- **State:** [#784](https://github.com/gumlark/blipit-legends/pull/784), in batch 4 for `next` ([#821](https://github.com/gumlark/blipit-legends/pull/821)). Shorter games follow from [#822](https://github.com/gumlark/blipit-legends/pull/822): a throw that is caught isn't worked out to its end, which saves about a fifth of the time and changes no result.
+- **State:** [#784](https://github.com/gumlark/blipit-legends/pull/784), on `next` with batch 4 ([#821](https://github.com/gumlark/blipit-legends/pull/821)). Shorter games follow from [#822](https://github.com/gumlark/blipit-legends/pull/822): a throw that is caught isn't worked out to its end, which saves about a fifth of the time and changes no result.
 - **Done when:** No ball in a game flies by the older formulas while the physics is loaded. The same seed gives the same game, a skipped league day takes no longer than the limit in 18.38, and the counts stay within luck.
 - **Depends on:** 18.41. **Owner:** Switch to the new engine
 
@@ -1897,6 +1899,16 @@ The owner asked on 2026-12-30 whether batters use real muscle power yet, and sai
 - **Not in here:** Everybody else on the field as a jointed body. That stays a question (18.48).
 - **Swipes wait for it:** Aiming (27.21) and swinging hard (27.22) push on this body.
 - **Depends on:** 18.37, 18.47, 18.57. **Owner:** Switch to the new engine, with Make 3D players move naturally and Plan live pitching and swinging
+
+### Story 18.69: A few pitchers who throw 102 or 103
+
+A handful of pitchers should reach 102 or 103 mph, like the few real ones who do. The owner said yes on 2026-12-30. For later: it is not in the first release of `next`.
+
+- **How many:** As rare as in the majors. The number of pitchers who reach 102 mph in a season is counted at [Baseball Savant](https://baseballsavant.mlb.com) first, with the date noted.
+- **The rating reaches that far:** The rating for a pitcher's speed has a top that gives such a fastball. Only a few generated pitchers get there, and nobody who is in a team already changes.
+- **The body has to carry it:** The same throw at a faster pace needs strength with the square of the speed: 103 mph against an average of 94.7 mph is about 18% more. By the forces, today's throws load the elbow with 52 to 104 N m, and the strongest real pitchers measured 113. What a throw at 103 mph needs is worked out before anything is built. If it is more than a real elbow takes, the way of throwing changes, not the limit.
+- **Done when:** Over many generated leagues as many pitchers reach 102 mph as counted, within a stated range. The throw comes out of the forces of 18.57 and looks right. Such a pitcher gets more misses, tires as others do, and isn't unbeatable. Strikeouts, walks and runs of a whole league stay where 18.12 has them, over full games. The speed on the screen and the announcers' words go with it.
+- **Depends on:** 18.57, 18.12. **Owner:** Plan live pitching and swinging for the throw, Switch to the new engine for how common they are and for the full games
 
 ## Epic 19: Teams, saves, leagues and stats
 
@@ -3634,3 +3646,12 @@ Two things between practice pitches that didn't look right. The pitcher shuffled
 - **Done when:** His feet don't slide and his hand and legs stay clear of the wire, for both arms. No ball stops in the air or vanishes from the grass.
 - **Pull requests:** [#765](https://github.com/gumlark/blipit-legends/pull/765), [#766](https://github.com/gumlark/blipit-legends/pull/766)
 - **Depends on:** 27.19. **Owner:** Play it yourself, with Switch to the new engine
+
+### Story 27.32: A coach pours the balls into the basket
+
+When the pitcher's basket is empty in batting practice, the catcher threw new balls into it from beside the cage. Now a coach comes out of the dugout with a full bucket, waits off to the side while the last balls are thrown, walks up, pours them in and goes back. The balls are real ones in Rapier: none appears, and none follows a drawn path.
+
+- **Done when:** No ball leaves the bucket before he pours, none goes through it or through him, and those that miss the basket roll away. The pitcher never reaches into an empty basket. The wait stays below 10 seconds, at any frame rate and for both arms. Changing the pitcher's arm on the way gives no second bucket. The owner has seen the clip.
+- **State:** Draft [#844](https://github.com/gumlark/blipit-legends/pull/844). The owner on 2026-12-30: two balls dropped out before the pour, since he lifts the bucket too fast. That is being mended.
+- **Later:** If the pitcher's arm is changed while the coach waits, another one walks all the way from the other dugout, about 17 seconds.
+- **Depends on:** 27.31. **Owner:** Plan live pitching and swinging
