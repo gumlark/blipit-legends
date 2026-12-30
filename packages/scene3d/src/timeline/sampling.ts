@@ -1618,7 +1618,7 @@ function followSpill(track: ActorTrack, root: Root, scale: number, pose: BodyPos
     const [x, , z] = toLocal(root, scale, at);
     const dx = x - pose.pelvis[0],
       dz = z - pose.pelvis[2];
-    const weight = smooth((age - 0.12) / 0.36) * smooth((1.4 - age) / 0.47);
+    const weight = smooth(clamp01((age - 0.12) / 0.36)) * smooth(clamp01((1.4 - age) / 0.47));
     const [yaw, pitch, tilt] = pose.headRot;
     const turn = Math.atan2(dx, Math.max(0.15, dz)) - pose.pelvisRot[0] - pose.chestRot[0];
     const dip =
