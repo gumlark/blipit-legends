@@ -74,7 +74,7 @@ import {
   wholeThrow,
 } from "../physics";
 import type { Dice } from "../random";
-import { caughtFly, contested, forcedTo, outsNow, running } from "./live";
+import { caughtFly, contested, forceAhead, forcedTo, outsNow, running } from "./live";
 import { contacts, type FieldClock, fieldClock, reception } from "./timing";
 
 /** Facts of a play that screens, records and the scorer read afterwards. */
@@ -745,7 +745,7 @@ const placesOf = (runners: readonly RunnerNow[]) =>
 
 /**
  * A throw that strikes a runner bounces off him and stays live: he is out only if he gets in its way
- * on purpose, and nobody here does. It is the thrower's error if somebody gets a base for it.
+ * on purpose, and nobody here does. It is the thrower's error if it cost a force out or somebody gets a base for it.
  */
 const strikesRunner = (
   play: LivePlay,
@@ -766,8 +766,10 @@ const strikesRunner = (
     const caught = ball.path.startTick + (ball.path.arrives ?? tick);
     if (!path || (caught > tick - 1 && blow! >= caught)) continue;
     const by = play.handled[play.handled.length - 1]!;
+    const forceAt = forceAhead(play);
     play.errors.push({
       ...{ id: by, tick, how: "throw", inAir: false, effort: "routine", receivedThrow: true },
+      ...(forceAt && { forceAt }),
     });
     facts.push({ type: "struck", runner: id, by, tick, ...(play.track && { path }) });
     release(play, path);

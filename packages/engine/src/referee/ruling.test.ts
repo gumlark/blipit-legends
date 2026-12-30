@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
 
 import type { Bag, FielderNow, LivePlay, RunnerNow } from "../contract";
-import { LEG } from "../physics";
+import { BAG_AT, LEG, TICKS } from "../physics";
 import { createGame } from "../steps";
 import { testSetup } from "../testing";
+import { forceAhead } from "./live";
 import { errorsIn, ruleOnPlay } from "./ruling";
 
 const fielder = (spot: FielderNow["spot"]): FielderNow => ({
@@ -130,4 +131,39 @@ it("scores a sacrifice fly when a teammate catches the ball that came out of a g
   p.scored = [{ id: "a", tick: 300 }];
   expect(score(p)).toMatchObject({ batter: "sacrificeFly", errors: [] });
   expect(score(p).runs).toMatchObject([{ id: "a", battedIn: true }]);
+});
+
+describe("a throw to first that strikes a runner", () => {
+  /** The batter is `left` metres from first; the throw needs half a second more. */
+  const thrown = (left: number, change: { wild?: boolean; cover?: number } = {}) => {
+    const p = dropped();
+    p.errors = [];
+    p.runners = [{ ...safe("b", 0, 1), touched: 0, along: LEG - left }];
+    p.reached = [];
+    p.ball = {
+      mode: "thrown",
+      to: 1,
+      wild: change.wild ?? false,
+      path: { startTick: p.tick - 10, arrives: 10 + TICKS / 2, xs: [], ys: [], zs: [] } as never,
+    };
+    const [x, z] = BAG_AT[1];
+    p.fielders = [{ ...fielder("1B"), x: x + (change.cover ?? 0), z }];
+    return p;
+  };
+
+  it("cost the force only if it was there in time for somebody at the bag", () => {
+    expect(forceAhead(thrown(8))).toBe(1);
+    expect(forceAhead(thrown(2))).toBeUndefined();
+    expect(forceAhead(thrown(8, { wild: true }))).toBeUndefined();
+    expect(forceAhead(thrown(8, { cover: 20 }))).toBeUndefined();
+  });
+
+  it("is the thrower's error when the batter then reaches first", () => {
+    const p = thrown(8);
+    const forceAt = forceAhead(p);
+    const error = { ...dropped({ id: "SS", how: "throw", tick: p.tick }).errors[0]!, forceAt };
+    const after = { ...dropped(), errors: [error], tick: p.tick + 100 } as LivePlay;
+    after.reached = [{ id: "b", bag: 1, tick: p.tick + 40 }];
+    expect(score(after)).toMatchObject({ batter: "error", errors: ["SS"] });
+  });
 });
