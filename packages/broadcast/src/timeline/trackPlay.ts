@@ -193,6 +193,15 @@ const takesWith = (
   return gloveSide ? "field_ground" : "field_backhand";
 };
 
+/** Seconds before a pickup over which it shows where the ball comes from. */
+const READS = 0.2;
+/** Metres a second below which a ball as good as lies there. */
+const LIES = 1.5;
+/** Radians away from home from which a fielder has to turn to the ball. */
+const FROM_BEHIND = 1;
+/** Metres beyond the pickup that he looks. */
+const LOOKS_TO = 6;
+
 /** Everyone in the field, and the ball, as the engine moved them. */
 export class Defense {
   private readonly ways = new Map<DefensivePosition, Stop[]>();
@@ -324,9 +333,10 @@ export class Defense {
     const way = this.wayFor(role);
     const stands = spotOn(way, t);
     const inAir = step.type === "fielded" ? step.inAir : !this.touched && this.inAirAt(t);
+    const back = recovering || inAir ? null : this.comesBack(role, t, at);
     // Turn to the loose ball. Facing home while trying to gather it can
     // put the player on the far side, a full stride short of the glove.
-    const yaw = yawToward(stands, recovering ? [at[0], at[2]] : HOME);
+    const yaw = yawToward(stands, recovering ? [at[0], at[2]] : (back ?? HOME));
     const [dx, dz] = [at[0] - stands[0], at[2] - stands[1]];
     // Their left as they face the plate, where a right-hander wears the glove.
     const left = dx * Math.cos(yaw) - dz * Math.sin(yaw);
@@ -352,9 +362,10 @@ export class Defense {
       yaw:
         step.skid?.kind === "slide"
           ? yawToward(actor.setsOffFrom(this.free.get(role)!).at, [at[0], at[2]])
-          : recovering
+          : recovering || back
             ? yaw
             : undefined,
+      watch: back ?? undefined,
       // Place a backhand beyond the diving shoulder so the elbow can fold
       // without pulling the pocket short of the recorded ball.
       target: step.skid?.kind === "dive" && !gloveSide ? [-1.72, 0.29, 0.23] : undefined,
@@ -418,6 +429,27 @@ export class Defense {
     draft.hold(t, role, "glove");
     draft.sound(t, "glove_catch", at, 0.75);
     this.holder = { role, since: control };
+  }
+
+  /**
+   * Where a ball on the ground comes from when that isn't home: off the wall or a base. For one that
+   * lies there, a point beyond it, seen by whoever ran after it. Nobody turns his back on a ball to
+   * pick it up. Null for a ball from the infield side.
+   */
+  private comesBack(role: DefensivePosition, t: number, at: Vec3): GroundPoint | null {
+    const [{ at: before }] = partOf(this.whole(), t - READS, t);
+    const spot: GroundPoint = [at[0], at[2]];
+    const seen: GroundPoint = [before[0], before[2]];
+    const here = this.live.draft.get(role).setsOffFrom(this.free.get(role)!).at;
+    const lies = distance(seen, spot) < READS * LIES;
+    const from = lies ? here : spot;
+    const to = lies ? spot : seen;
+    const metres = distance(from, to);
+    if (metres < 0.05) return null;
+    const far = (n: 0 | 1): number => spot[n] + ((to[n] - from[n]) / metres) * LOOKS_TO;
+    const source: GroundPoint = [far(0), far(1)];
+    const aside = Math.abs(turnBy(0, yawToward(spot, source) - yawToward(spot, HOME), 1));
+    return aside > FROM_BEHIND ? source : null;
   }
 
   private inAirAt(t: number): boolean {
