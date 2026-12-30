@@ -194,22 +194,28 @@ const pushOf = (world: World, one: Collider, other: Collider): number => {
   return sum;
 };
 
+interface Pusher {
+  name: Name;
+  surface: Surface | undefined;
+}
 /** What pushed the ball hardest in the last step, or null if that was the ground. */
 const pusherOf = (
   world: World,
   ball: Collider,
   ground: readonly Collider[],
   obstacles: readonly Obstacle[],
-): Name | null => {
-  let name: Name | null = null;
+): Pusher | null => {
+  let pusher: Pusher | null = null;
   let most = Math.max(...ground.map((part) => pushOf(world, ball, part)));
   for (const { thing, colliders } of obstacles) {
-    for (const collider of colliders ?? []) {
+    colliders?.forEach((collider, i) => {
       const push = pushOf(world, ball, collider);
-      if (push > most) [name, most] = [{ id: thing.id, kind: thing.kind }, push];
-    }
+      if (push <= most) return;
+      most = push;
+      pusher = { name: { id: thing.id, kind: thing.kind }, surface: thing.parts[i]?.surface };
+    });
   }
-  return name;
+  return pusher;
 };
 
 /**
@@ -397,7 +403,16 @@ export const flyBall = (
         body.setLinvel(velocity, true);
         body.setAngvel(turn, true);
       } else if (pusher) {
-        touch = pusher;
+        touch = pusher.name;
+        const { leaves } = pusher.surface ?? {};
+        const [came, goes] = [lengthOf(before), lengthOf(velocity)];
+        if (leaves !== undefined && goes > leaves * came) {
+          const kept = (leaves * came) / goes;
+          velocity = { x: velocity.x * kept, y: velocity.y * kept, z: velocity.z * kept };
+          turn = { x: turn.x * kept, y: turn.y * kept, z: turn.z * kept };
+          body.setLinvel(velocity, true);
+          body.setAngvel(turn, true);
+        }
       }
       // One that comes down faster is about to bounce.
       if (down && !everDown && rises > -MIN_HOP) {

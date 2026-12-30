@@ -136,6 +136,8 @@ A pitch that hits the batter stops on the clothes he wears and stays on them for
 
 A foul tip can strike the catcher's or the umpire's mask. The engine says so in the `strikes` of the ball's path, and `feelStrikes` (`timeline/struckMask.ts`) throws that head back at that moment, with the sound of it. The umpire clears his head before he signals the foul. A catcher who is already after the ball doesn't stop for it.
 
+A pitch in the dirt that the engine says was `blocked` belongs to the play from the front of the plate on. `goDown` (`timeline/block.ts`) has the catcher on his knees (`catcher_block`) the moment the ball strikes him, as far to the side as the engine put him, with a sound for each thing it strikes. If it lies at his knees, he puts the mitt on it where he is; otherwise he gets up and goes after it.
+
 ### Sounds that follow the blow
 
 Every bat, glove, bounce, wall and hit on a player sounds the way the two things met. `withTouches` (`timeline/touches.ts`) works that out once, as the script is written, from the ball's own way and spin and from the bat that the engine measured: speed straight in, speed along the surface, and on a bat how far off its best spot and how fast the ball left it. So a replay, a save and batting practice sound the same, and nothing more is stored. `blowOf` (`audio/effects/blow.ts`) turns those into how hard, how brushed and how far off it was, with ranges from three whole games. The recipes take from the full sound by that. A hard, square blow and a usual landing are the sound itself, unchanged, and no blow is louder than it. `prepareSounds` makes a play's sounds before they are heard, so nothing is computed at the crack.

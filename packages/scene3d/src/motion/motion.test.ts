@@ -246,6 +246,8 @@ describe("neighboring motions", () => {
     ["catcher_crouch", "catcher_toss_crouch"],
     ["catcher_toss_crouch", "catcher_crouch"],
     ["catcher_squat", "catcher_crouch"],
+    ["catcher_crouch", "catcher_block"],
+    ["catcher_block", "catcher_crouch"],
     ["catcher_crouch", "catcher_masked"],
     ["catcher_masked", "catcher_crouch"],
     ["umpire_ready", "umpire_masked"],

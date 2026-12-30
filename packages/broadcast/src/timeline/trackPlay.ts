@@ -211,6 +211,8 @@ const LOOKS_TO = 6;
 
 /** Seconds that the glove takes to close before the feet turn him round. */
 const CLOSES = 0.1;
+/** Seconds into a block until he is on his way up. A ball he gets before that lies at his knees. */
+const KNEELS = 1.05;
 
 /** Everyone in the field, and the ball, as the engine moved them. */
 export class Defense {
@@ -239,8 +241,11 @@ export class Defense {
   constructor(
     private readonly live: LiveBall,
     private readonly play: LiveRecord,
-    /** Where the ball was as it became live, and whether the catcher had it. */
-    { from, held = false }: { from: Vec3; held?: boolean },
+    /**
+     * Where the ball was as it became live, whether the catcher had it, and until when he is down on
+     * his knees for it.
+     */
+    { from, held = false, down }: { from: Vec3; held?: boolean; down?: number | null },
   ) {
     const { draft, contactAt } = live;
     for (const role of DEFENSIVE_POSITIONS) {
@@ -252,6 +257,7 @@ export class Defense {
       this.free.set(role, contactAt + REACT);
       if (playerId) this.roles.set(playerId, role);
     }
+    if (down) this.free.set("C", down);
     this.tracked = trackedKeys(play.track, contactAt);
     this.batted = play.path
       ? battedKeys(play.path, { t0: contactAt, from, launch: play.launch })
@@ -342,6 +348,18 @@ export class Defense {
         : this.meets(role, step.tick);
     const recovering = !!this.loosePath;
     const at = this.flies(t);
+    if (step.type === "fielded" && role === "C" && this.kneels(t)) {
+      // Nothing to go after: he puts the mitt on it where he is.
+      actor.reach("glove", t, at, 0.35);
+      draft.hold(t, role, "glove");
+      draft.sound(t, "glove_catch", at, 0.4);
+      this.first ??= { role, t, control: t, at, caught: false, motion: null };
+      this.touched = true;
+      this.lastSeen = at;
+      this.free.set(role, Math.max(t, this.free.get(role)!) + FREE.catch);
+      this.holder = { role, since: t };
+      return;
+    }
     const way = this.wayFor(role);
     const stands = spotOn(way, t);
     const inAir = step.type === "fielded" ? step.inAir : !this.touched && this.inAirAt(t);
@@ -463,6 +481,12 @@ export class Defense {
     const source: GroundPoint = [far(0), far(1)];
     const aside = Math.abs(turnBy(0, yawToward(spot, source) - yawToward(spot, HOME), 1));
     return aside > FROM_BEHIND ? source : null;
+  }
+
+  /** Whether the catcher is still on his knees, where he went down for the pitch. */
+  private kneels(t: number): boolean {
+    const { segments } = this.live.draft.get("C").track;
+    return segments.some((s) => s.motion === "catcher_block" && s.t0 < t && t < s.t0 + KNEELS);
   }
 
   private inAirAt(t: number): boolean {

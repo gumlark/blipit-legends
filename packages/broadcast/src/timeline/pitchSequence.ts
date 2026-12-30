@@ -258,7 +258,9 @@ export const deliver = (
 
   draft.passToHand("P", release, { earliest: release - lead, grip });
   let ballAt = (t: number): Vec3 => flightPosition(path, t);
-  if (low === null) draft.fly(path);
+  // One that the catcher goes down for belongs to the play from here on.
+  if (recorded?.block) draft.fly({ ...path, t1: cross, to: flightPosition(path, cross) });
+  else if (low === null) draft.fly(path);
   else {
     // Off the dirt into the mitt; one that would only just land is scooped before it does.
     const lands = flightReaches(path, BALL_RADIUS);

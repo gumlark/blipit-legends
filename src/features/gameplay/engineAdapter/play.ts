@@ -14,6 +14,8 @@ export interface Play {
   check?: EventOf<"call">["check"];
   /** The bat only brushed it, and the catcher held on. */
   tip?: EventOf<"call">["tip"];
+  /** The catcher went down for it in the dirt. */
+  block?: EventOf<"blocked">;
   swing: EventOf<"swing"> | null;
   /** Confirmed by the batter's swing event. A manager's sign alone is private. */
   bunt: boolean;

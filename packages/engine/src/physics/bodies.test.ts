@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { BODY_SURFACES, catcherBody, pitcherBody } from "./bodies";
+import { blockingCatcher, BODY_SURFACES, catcherBody, pitcherBody } from "./bodies";
 import { headAtPitch } from "./heads";
 import type { Thing } from "./solid";
 
@@ -54,7 +54,9 @@ describe("the pitcher's body", () => {
   });
 
   it("leaves a ball the most off a shin, and the least off a chest protector", () => {
-    for (const { bounce, grip } of Object.values(BODY_SURFACES)) {
+    const { mitt, ...worn } = BODY_SURFACES;
+    expect(mitt.bounce).toBeLessThan(worn.protector.bounce);
+    for (const { bounce, grip } of Object.values(worn)) {
       expect(bounce).toBeLessThanOrEqual(BODY_SURFACES.shin.bounce);
       expect(bounce).toBeGreaterThanOrEqual(BODY_SURFACES.protector.bounce);
       expect(grip).toBeGreaterThan(0);
@@ -81,5 +83,23 @@ describe("the catcher's body", () => {
     const head = headAtPitch({ who: "catcher" }).position;
     const top = Math.max(...capsules(body.slice(0, 1)).map(({ to, radius }) => to.y + radius));
     expect(Math.abs(head.y - top)).toBeLessThan(0.1);
+  });
+});
+
+describe("the catcher behind a pitch in the dirt", () => {
+  it("has his mask and his mitt, and a hard guard on each shin", () => {
+    const ids = blockingCatcher().map(({ id }) => id);
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(ids).toEqual(expect.arrayContaining(["catcher:mitt", "catcher:mask", "catcher:trunk"]));
+    expect(BODY_SURFACES["shin-guard"]).not.toHaveProperty("leaves");
+    expect(BODY_SURFACES.protector.leaves).toBeLessThan(BODY_SURFACES.trunk.leaves!);
+  });
+
+  it("goes down where the ball comes, all of him", () => {
+    const [here, there] = [blockingCatcher(), blockingCatcher({ aside: 0.4 })];
+    here.forEach(({ pose }, i) => {
+      expect(there[i]!.pose!.position.x - pose!.position.x).toBeCloseTo(0.4);
+      expect(there[i]!.pose!.position.z).toBeCloseTo(pose!.position.z);
+    });
   });
 });
