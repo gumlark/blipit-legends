@@ -1,10 +1,11 @@
 import { encodeBackup } from "@gumlark/blipit-core/progress";
 import { encodeFile } from "@gumlark/blipit-saves";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 
 import { COLLECTION_CONFIGS } from "@storage/db";
+import { markEraseStarted } from "@storage/eraseMark";
 
-import { review, reviewFile } from "./portable";
+import { backupFile, prepareHandoff, restore, review, reviewFile } from "./portable";
 const make = () => ({
   prefs: { local: {}, tab: {} },
   tables: Object.fromEntries(
@@ -50,5 +51,19 @@ describe("portable data review before opening a database", () => {
     await expect(inspect(data)).resolves.toBeTruthy();
     data.tables.engineGames.records.push(row);
     await expect(inspect(data)).rejects.toThrow(/duplicate/);
+  });
+});
+
+describe("after an erase that stopped halfway", () => {
+  afterEach(() => localStorage.clear());
+
+  it("makes no copy of what is left, restores nothing, and creates no database", async () => {
+    const request = await inspect(make());
+    const before = await indexedDB.databases();
+    markEraseStarted([]);
+    await expect(backupFile()).rejects.toThrow("finish that first");
+    await expect(prepareHandoff()).rejects.toThrow("finish that first");
+    await expect(restore(request)).rejects.toThrow(/finish that first|Web Locks/);
+    expect(await indexedDB.databases()).toEqual(before);
   });
 });

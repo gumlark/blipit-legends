@@ -18,7 +18,7 @@ describe("what the home bench shouts", () => {
         .map(({ t }) => ({ t, script, event: script.event })),
     );
   beforeAll(async () => {
-    scripts = await filmUntil(61, {
+    scripts = await filmUntil(67, {
       count: 12,
       wanted: (event) => event.kind === "pitch" && event.contact === "pop_up",
     });

@@ -1629,6 +1629,13 @@ export const handPoint = (track: ActorTrack, t: number, hand: HandKind): Vec3 =>
   return toWorld(root, scale, ballPoint(pose, hand, track.throws));
 };
 
+/** The same for both hands at once, which takes half as long as one after the other. */
+export const handPoints = (track: ActorTrack, t: number): Record<HandKind, Vec3> => {
+  const { pose, root, scale } = sampleActor(track, t);
+  const at = (hand: HandKind) => toWorld(root, scale, ballPoint(pose, hand, track.throws));
+  return { glove: at("glove"), throwing: at("throwing") };
+};
+
 /** Which way that hand is turned: x across it, y out of the palm, z toward the fingertips. */
 export const handTurn = (track: ActorTrack, t: number, hand: HandKind): Quat => {
   const { pose, root } = sampleActor(track, t);
