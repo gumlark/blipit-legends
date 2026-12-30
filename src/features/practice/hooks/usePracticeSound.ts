@@ -20,14 +20,16 @@ const EARLY_CROWD = 0.3;
 /** Feet from which on a ball that stays in the park gets a hand. */
 const LONG = 330;
 
-/** Sound that only a later tap allowed is too late for a welcome. */
-const AT_ONCE_MS = 1500;
+/** How long after the first picture a welcome may still begin, if the first pitch waits for it. */
+const STILL_GREETS_MS = 1000;
 
 interface Visit {
   /** Another one every time, so that Walt starts with other words. */
   seed: number;
   /** Whether it goes on with an earlier practice. */
   isBack: boolean;
+  /** The picture is there, and the first pitch is about to come. */
+  isReady: boolean;
   /** Whether Walt was heard, for the usage reports. */
   onTold?: (told: Told) => void;
 }
@@ -45,13 +47,17 @@ interface Heard {
 export const usePracticeSound = (
   identity: string,
   paused: boolean,
-  { seed, isBack, onTold }: Visit,
+  { seed, isBack, isReady, onTold }: Visit,
 ) => {
   const audio = React.useRef<StadiumAudio | null>(null);
   const walt = React.useRef<PracticeWalt | null>(null);
   const reports = React.useRef(onTold);
   reports.current = onTold;
-  const greets = React.useRef(isBack);
+  const greets = React.useRef(true);
+  const visit = React.useRef({ isBack, readyAt: null as number | null, waits: false });
+  React.useEffect(() => {
+    if (isReady) visit.current.readyAt ??= performance.now();
+  }, [isReady]);
   /** The ball on its way, as it is heard, and when it gets there by the clock on the wall. */
   const coming = React.useRef<{ hiss: Lasting; there: number } | null>(null);
   const swish = React.useRef<Lasting | null>(null);
@@ -68,12 +74,16 @@ export const usePracticeSound = (
     const unlock = () => void created.unlock();
     window.addEventListener("pointerdown", unlock);
     window.addEventListener("keydown", unlock);
-    const opened = performance.now();
+    // Sound that only a later tap allows is too late for it.
+    const isLate = () => {
+      const { readyAt, waits } = visit.current;
+      return readyAt !== null && (!waits || performance.now() - readyAt > STILL_GREETS_MS);
+    };
     // While the picture loads, or he would talk into the first pitch.
     void created.unlock().then(() => {
       if (!greets.current || walt.current !== talker) return;
       greets.current = false;
-      if (performance.now() - opened < AT_ONCE_MS) talker.welcomeBack();
+      if (!isLate()) talker.welcome({ isBack: visit.current.isBack, isLate });
     });
     return () => {
       window.removeEventListener("pointerdown", unlock);
@@ -136,5 +146,12 @@ export const usePracticeSound = (
   /** To be told of every swing once everybody has seen what came of it. */
   const onSwung = React.useCallback((swing: PracticeSwing) => walt.current?.swung(swing), []);
 
-  return { onHeard, onSwing, onLanded, onSwung };
+  /** Seconds that the first pitch should wait, for Walt to finish his welcome. */
+  const welcomesFor = React.useCallback(() => {
+    const seconds = walt.current?.welcomesFor() ?? 0;
+    visit.current.waits = seconds > 0;
+    return seconds;
+  }, []);
+
+  return { onHeard, onSwing, onLanded, onSwung, welcomesFor };
 };
