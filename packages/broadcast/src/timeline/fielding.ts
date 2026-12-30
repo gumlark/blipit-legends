@@ -108,6 +108,9 @@ const WAITS_UNDER = 2.4;
 /** Metres a second on the way there. */
 const HURRIES = 5.4;
 
+/** Metres that the feet still get closer while the glove goes out to the ball. */
+const STEP_OUT = 0.9;
+
 /** Fielder breaks on contact, gets there on time and secures the ball with the right motion. */
 export const pursue = (
   draft: ScriptDraft,
@@ -198,6 +201,7 @@ export const pursue = (
   });
   if (traveling) actor.loop("stand", t + PULLS_UP);
   actor.reach("glove", t, at, 0.25);
+  actor.closesIn(t, t0, STEP_OUT);
 };
 
 /** Metres by which a dive comes up short. */
