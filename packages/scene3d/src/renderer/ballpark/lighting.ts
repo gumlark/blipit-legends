@@ -20,6 +20,7 @@ import {
   type WebGLRenderer,
 } from "three";
 
+import { SHADOW_DEPTH } from "../ballShade";
 import { loadFilm } from "../finish/filmCurve";
 import { buildShaders } from "../scene/warmUp";
 import type { QualityLevel } from "../types";
@@ -32,7 +33,6 @@ const SHADOW_SIZE: Record<QualityLevel, number> = {
   high: 2048,
   ultra: 4096,
 };
-const SHADOW_DEPTH = 220;
 const LOW_NIGHT = 1.7;
 /** What reaches the ground from the sky and the park, next to as much straight down from a light.
  * Measured on the dirt, in a player's shadow and beside it. */

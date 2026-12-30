@@ -2,4 +2,4 @@
 level: patch
 ---
 
-- A ball in a glove or a hand no longer looks pasted in: the leather shades it, and it shades the leather.
+- The ball looks as if it is really there: a glove's rim and a hand's fingers throw their shadow on it, it shades them, and the balls in the practice basket have seams.

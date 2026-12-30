@@ -1,8 +1,9 @@
-import { type BufferAttribute, type BufferGeometry, Color, ConeGeometry, Group, IcosahedronGeometry, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, Quaternion, Vector3 } from "three"; // prettier-ignore
+import { type BufferAttribute, type BufferGeometry, Color, ConeGeometry, Group, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, Quaternion, Vector3 } from "three"; // prettier-ignore
 
 import { BASKET, basketSpot, type LooseBall, spareSpot } from "../../field/ballBasket";
 import type { Vec3 } from "../../field/geometry";
 import { CAGE, NET, type NetHit, openSide, pushedBy, SCREEN } from "../../field/practiceNets";
+import { baseballMaterial, baseballShape } from "../scene/baseball";
 import { meshTexture, sheer } from "./fences";
 import { MeshBuilder, type Point } from "./meshBuilder";
 import { createTimingFrame, type ZoneHelp } from "./timingFrame";
@@ -103,7 +104,6 @@ const addBasket = (steel: MeshBuilder, [x, ground, z]: Vec3): void => {
   });
 };
 
-const BALL = 0.0368;
 /** The catcher's basket never runs out. Nobody sees under its top layer. */
 const spareBalls = (arm: "L" | "R"): LooseBall[] => {
   const [x, y, z] = spareSpot(arm);
@@ -119,12 +119,16 @@ const spareBalls = (arm: "L" | "R"): LooseBall[] => {
 
 /** Those in both baskets, in the catcher's hand, in the air and beside the basket. */
 const MOST_BALLS = 80;
+const PILE_DETAIL = 4;
 const createBalls = (spare: readonly LooseBall[]) => {
-  const geometry = new IcosahedronGeometry(BALL, 2);
-  const paint = new MeshStandardMaterial({ color: "#efeae0", roughness: 0.6 });
+  // The game's own ball, with fewer corners, since there are so many.
+  const geometry = baseballShape(PILE_DETAIL);
+  const paint = baseballMaterial();
+  paint.emissiveIntensity = 0;
   const balls = new InstancedMesh(geometry, paint, MOST_BALLS);
   balls.count = 0;
-  balls.castShadow = true;
+  // Those below lie in the shade of those on top.
+  balls.castShadow = balls.receiveShadow = true;
   // Some are thrown in from afar, and the box that decides whether to draw them is made once.
   balls.frustumCulled = false;
   const [matrix, place, turned, size] = [new Matrix4(), new Vector3(), new Quaternion(), new Vector3(1, 1, 1)]; // prettier-ignore

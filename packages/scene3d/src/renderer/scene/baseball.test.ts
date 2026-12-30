@@ -11,7 +11,7 @@ import { BALL_RADIUS } from "../../field/geometry";
 import { seamPoint, STITCHES } from "../../field/seam";
 import type { BallTurn } from "../../timeline/ballTurn";
 import type { BallSegment } from "../../timeline/types";
-import { heldBall } from "../ballShade";
+import { nearBall } from "../ballShade";
 import { BallView } from "./BallView";
 import { baseballMaterial, baseballShape } from "./baseball";
 
@@ -168,7 +168,7 @@ describe("the ball that is drawn", () => {
     const hold = { gloved: 1, opens: [0, 0, 1], shut: 0, share: 1 } as const;
     view.update([0, 1, 0], { ball, time: 1, hold }, camera);
     expect(opens.value.toArray()).toEqual([0, 0, 1, 1]);
-    expect(heldBall.heldBall.value.toArray()).toEqual([0, 1, 0, BALL_RADIUS]);
+    expect(nearBall.heldBall.value.toArray()).toEqual([0, 1, 0, BALL_RADIUS]);
     expect(material.emissiveIntensity).toBeLessThan(0.01);
     const lowRim = rim.value.x;
     view.update([0, 1, 0], { ball, time: 1, hold: { ...hold, shut: 1 } }, camera);
@@ -177,7 +177,9 @@ describe("the ball that is drawn", () => {
     expect(opens.value.w).toBeLessThan(0.7);
     view.update([0, 1, 0], { ball: DEAD, time: 1 }, camera);
     expect(opens.value.w).toBe(0);
-    expect(heldBall.heldBall.value.w).toBe(0);
+    // On its way it still shades whoever is close.
+    expect(nearBall.heldBall.value.w).toBe(BALL_RADIUS);
+    view.dispose();
   });
 
   it("turns, blurs with its spin, and glows only from afar", () => {

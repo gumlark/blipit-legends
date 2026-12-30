@@ -4,6 +4,7 @@ import {
   Float32BufferAttribute,
   IcosahedronGeometry,
   MeshStandardMaterial,
+  ShaderChunk,
   Vector2,
   Vector3,
   Vector4,
@@ -12,6 +13,7 @@ import {
 import type { Vec3 } from "../../field/geometry";
 import { BALL_RADIUS } from "../../field/geometry";
 import { seamDirection, seamPoint, STITCHES } from "../../field/seam";
+import { FINE_SHADOW, nearBall, SHADOW_BEFORE } from "../ballShade";
 
 /**
  * A baseball: rubbed white leather and one raised seam with red stitches. Nothing is downloaded.
@@ -67,11 +69,12 @@ const evenly = (along: number): number => {
   return lengths[i] + (lengths[i + 1] - lengths[i]) * (at - i);
 };
 
-let shape: BufferGeometry | null = null;
+const shapes = new Map<number, BufferGeometry>();
 /** Its `seam` attribute: stitches along the seam, and radians beside it. `way` is where the seam goes. */
-export const baseballShape = (): BufferGeometry => {
-  if (shape) return shape;
-  const ball = new IcosahedronGeometry(1, DETAIL);
+export const baseballShape = (detail = DETAIL): BufferGeometry => {
+  const made = shapes.get(detail);
+  if (made) return made;
+  const ball = new IcosahedronGeometry(1, detail);
   const corners = ball.getAttribute("position");
   const known = new Map<string, { stitch: number; aside: number; way: Vec3 }>();
   const seam: number[] = [];
@@ -93,7 +96,7 @@ export const baseballShape = (): BufferGeometry => {
     seam.push(stitch, at.aside);
     ways.push(...at.way);
   }
-  shape = new BufferGeometry();
+  const shape = new BufferGeometry();
   shape.setAttribute(
     "position",
     new Float32BufferAttribute(
@@ -105,6 +108,7 @@ export const baseballShape = (): BufferGeometry => {
   shape.setAttribute("seam", new Float32BufferAttribute(seam, 2));
   shape.setAttribute("way", new Float32BufferAttribute(ways, 3));
   ball.dispose();
+  shapes.set(detail, shape);
   return shape;
 };
 
@@ -199,15 +203,28 @@ if (opens.w > 0.0) {
   reflectedLight.indirectDiffuse = mix(reflectedLight.indirectDiffuse, vec3(luminance(reflectedLight.indirectDiffuse)), 0.8 * opens.w * (1.0 - open));
   reflectedLight.indirectDiffuse *= mix(vec3(1.0), inside, opens.w);
   reflectedLight.indirectSpecular *= mix(1.0, open, opens.w);
+#if NUM_DIR_LIGHTS > 0
+  // The sun that falls into the open glove comes back off the leather, in its color.
+  if (fineLamp.w > 0.0)
+    reflectedLight.indirectDiffuse += opens.w * (1.0 - open) * max(0.0, dot(fineLamp.xyz, opens.xyz)) * 0.6 * directionalLights[0].color * lining * BRDF_Lambert(material.diffuseColor);
+#endif
 }`;
 
 /** The sun reaches it only past the rim. The park's shadows are too coarse for one glove. */
 const PAST_RIM = /* glsl */ `
+${FINE_SHADOW}
+uniform vec3 lining;
 uniform vec4 opens;
 uniform vec2 rim;
 void RE_Direct_Cupped(const in IncidentLight lamp, const in vec3 geometryPosition, const in vec3 geometryNormal, const in vec3 geometryViewDir, const in vec3 geometryClearcoatNormal, const in PhysicalMaterial material, inout ReflectedLight reflectedLight) {
   IncidentLight directLight = lamp;
   vec3 axis = (viewMatrix * vec4(opens.xyz, 0.0)).xyz;
+  if (isFineLamp(lamp.direction)) {
+    // The real shadow of the rim, the web or a finger.
+    directLight.color *= fineLight(geometryPosition, geometryNormal);
+    RE_Direct_Physical(directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight);
+    return;
+  }
   float up = dot(lamp.direction, axis);
   float height = dot(geometryNormal, axis) + 2.2 * up / sqrt(max(0.02, 1.0 - up * up));
   directLight.color *= 1.0 - 0.9 * opens.w * (1.0 - smoothstep(rim.x - 0.5, rim.x + 0.5, height));
@@ -230,7 +247,7 @@ if (soil > 0.0) {
 
 function sew(this: MeshStandardMaterial, shader: WebGLProgramParametersWithUniforms): void {
   shader.uniforms.smear = this.userData.smear as Smear;
-  Object.assign(shader.uniforms, this.userData.around as Surroundings);
+  Object.assign(shader.uniforms, this.userData.around as Surroundings, nearBall);
   shader.vertexShader = shader.vertexShader
     .replace(
       "#include <common>",
@@ -269,6 +286,14 @@ function sew(this: MeshStandardMaterial, shader: WebGLProgramParametersWithUnifo
       /* glsl */ `#include <normal_fragment_maps>
       float ridge = 0.0009 * exp(-pow((side - 0.055) / 0.045, 2.0)) + 0.00045 * thread + 0.000006 * grain(vCover * 1.6);
       if (felt > 0.0) normal = normalize(mix(normal, bumped(-vViewPosition, normal, ridge), felt));`,
+    )
+    // Whatever is closer than the fine map reaches is in there, so the coarse one only adds what is farther.
+    .replace(
+      "#include <lights_fragment_begin>",
+      ShaderChunk.lights_fragment_begin.replace(
+        "directionalLightShadow.shadowBias",
+        `directionalLightShadow.shadowBias - fineLamp.w * ${SHADOW_BEFORE.toFixed(6)}`,
+      ),
     )
     .replace("#include <aomap_fragment>", `#include <aomap_fragment>${RESTING}${CUPPED}`)
     .replace(

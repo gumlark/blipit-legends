@@ -10,7 +10,8 @@ import type { BallHold } from "../../timeline/ballHold";
 import { soilOf } from "../../timeline/ballSoil";
 import type { BallTurn } from "../../timeline/ballTurn";
 import type { BallSegment } from "../../timeline/types";
-import { shadeHand } from "../ballShade";
+import { distanceToWall } from "../ballpark/layout";
+import { lightRound } from "../ballShade";
 import { movesByItself } from "../finish/moving";
 import type { Smear, Surroundings } from "./baseball";
 import { baseballMaterial, baseballShape } from "./baseball";
@@ -44,9 +45,6 @@ const touchedAt = (
   return y - groundHeight(x, z) > BOUNCE ? after.from : null;
 };
 
-const isHeld = (ball: readonly BallSegment[], t: number): boolean =>
-  (ball.findLast(({ t0 }) => t0 <= t) ?? ball[0])?.kind === "held";
-
 /** 0 where the ball has to fit a hand, a glove or the bat, 1 where it is on its own. */
 export const freedomOf = ({ ball }: Pick<BallMoment, "ball">, t: number, at: Vec3): number => {
   let now = 0;
@@ -75,6 +73,8 @@ const GLOW = { near: 0.08, far: 0.25, followed: 0.4 };
 const ALOFT = { usual: 0.3, followed: 1 };
 /** Metres off the ground up to which its own shadow and the color of the ground reach it. */
 const NEAR_GROUND = 0.12;
+/** Metres to the outfield wall from which a ball throws its shadow on it. */
+const NEAR_WALL = 1.5;
 /** What light that comes back up from the ground does to white leather. */
 const FROM_BELOW: Record<Surface, Vec3> = {
   grass: [0.82, 0.94, 0.62],
@@ -119,7 +119,8 @@ export class BallView {
 
   constructor(private readonly scene: Scene) {
     this.mesh = new Mesh(baseballShape(), movesByItself(baseballMaterial()));
-    this.mesh.castShadow = this.mesh.receiveShadow = true;
+    // Its own shadow is drawn exactly: on the ground by shadowBall, on whoever is close by ballShade.
+    this.mesh.receiveShadow = true;
     shadowBall(this.mesh);
     scene.add(this.mesh);
   }
@@ -146,7 +147,7 @@ export class BallView {
     camera: PerspectiveCamera,
   ): void {
     this.mesh.visible = at !== null;
-    if (!at) return shadeHand(this, null);
+    if (!at) return lightRound(this, null);
     const [x, y, z] = at;
     this.mesh.position.set(x, y, z);
     const metres = camera.position.distanceTo(this.mesh.position);
@@ -158,9 +159,6 @@ export class BallView {
     const freedom = freedomOf({ ball }, time, at);
     const size = 1 + grown * freedom;
     this.mesh.scale.setScalar(size);
-    // One dot of the shadow map is often larger than a ball, so the shadow of one that is on its own
-    // is drawn exactly instead (see shadowBall). In a hand or a glove it shades what holds it.
-    this.mesh.castShadow = isHeld(ball, time);
     const ground = groundHeight(x, z);
     const up = Math.max(0, y - ground - BALL_RADIUS);
     // However large it is drawn, it lies on the ground, not in it.
@@ -186,13 +184,20 @@ export class BallView {
         lerp(bare.round, glove.round, hold.gloved) * hold.share,
       );
       around.rim.value.set(lerp(inBare, inGlove, hold.gloved), hold.shut);
-      const [across, upward, depth] = new Vector3(x, y, z).project(camera).toArray();
-      const inPicture = Math.max(Math.abs(across), Math.abs(upward), depth) < 1.1;
-      shadeHand(this, { at, share: hold.share, metres, inPicture });
-    } else {
-      around.opens.value.w = 0;
-      shadeHand(this, null);
-    }
+    } else around.opens.value.w = 0;
+    // On its own only the park's shadow map throws its shadow on the wall, which is close by then.
+    this.mesh.castShadow = !hold && distanceToWall(x, z) < NEAR_WALL;
+    camera.updateMatrixWorld();
+    const [across, upward, depth] = new Vector3(x, y, z).project(camera).toArray();
+    const inPicture = Math.max(Math.abs(across), Math.abs(upward), depth) < 1.1;
+    lightRound(this, {
+      at,
+      gloved: hold && hold.gloved,
+      share: hold ? hold.share : 1,
+      metres,
+      inPicture,
+      size: (2 * BALL_RADIUS) / pictureHeight,
+    });
     // Drawn larger than life, it still spins and rolls, until it is a speck without seams. In a
     // hand that far away nobody sees how it is turned.
     const seen = wanted < (freedom > 0 ? SPECK : 1) ? turned?.() : undefined;
@@ -203,7 +208,7 @@ export class BallView {
   }
 
   dispose(): void {
-    shadeHand(this, null);
+    lightRound(this, null);
     this.scene.remove(this.mesh);
     this.mesh.geometry.dispose();
     this.mesh.material.dispose();

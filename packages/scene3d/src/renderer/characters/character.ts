@@ -1,5 +1,6 @@
 import {
   type BufferGeometry,
+  Color,
   Group,
   MathUtils,
   Matrix4,
@@ -14,6 +15,7 @@ import {
 import { REST_HANDS } from "../../motion/skeleton";
 import skeletonRest from "../../motion/skeletonRest.json";
 import type { SolvedPose } from "../../motion/types";
+import type { Lining } from "../ballShade";
 import { shadowPlayer } from "../scene/contactSources";
 import type { Character, CharacterSpec, QualityLevel } from "../types";
 import { assemble, liningOf } from "./assemble";
@@ -159,6 +161,10 @@ export const createCharacter = (
   const object = new Group();
   object.name = `character-${spec.id}`;
   object.scale.setScalar(identity.scale);
+  object.userData.lining = {
+    glove: new Color(identity.leather),
+    skin: new Color(identity.skin),
+  } satisfies Lining;
   object.add(rig.root);
 
   const levels = new Map<Level, SkinnedMesh[]>();

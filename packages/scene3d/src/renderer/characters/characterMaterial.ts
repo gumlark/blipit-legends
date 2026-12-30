@@ -5,7 +5,7 @@ import {
   type WebGLProgramParametersWithUniforms,
 } from "three";
 
-import { BALL_AROUND, BALL_LIGHT, heldBall } from "../ballShade";
+import { BALL_AROUND, BALL_LIGHT, nearBall } from "../ballShade";
 import { movesByItself } from "../finish/moving";
 
 /**
@@ -94,7 +94,7 @@ export const applySurface = (material: MeshStandardMaterial, surface: Surface): 
   const { name, uniforms, head, light, color, rough, metal, bumps, vertex, also = [] } = surface;
   if (!surface.stationary) movesByItself(material);
   material.onBeforeCompile = (shader: WebGLProgramParametersWithUniforms) => {
-    Object.assign(shader.uniforms, uniforms, heldBall);
+    Object.assign(shader.uniforms, uniforms, nearBall);
     shader.vertexShader = shader.vertexShader
       .replace("#include <common>", `#include <common>\n${VERTEX_HEAD}${vertex?.head ?? ""}`)
       .replace("#include <begin_vertex>", `${VERTEX_BODY}${vertex?.body ?? ""}`)
