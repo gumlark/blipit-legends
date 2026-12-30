@@ -80,6 +80,7 @@ it("tells what players get from documents and tests", () => {
     "packages/engine/docs/play.md",
     ".github/workflows/ci.yml",
     "e2e/tests/home.spec.ts",
+    "packages/broadcast/vitest.config.ts",
   ];
   expect(reach.filter(reachesPlayers)).toEqual(reach);
   expect(dont.filter(reachesPlayers)).toEqual([]);
