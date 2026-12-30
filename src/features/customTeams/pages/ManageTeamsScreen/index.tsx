@@ -64,12 +64,11 @@ const SAVED_ID = "team-saved";
 const CREATE_ID = "create-team";
 
 type Props = {
-  onBack: () => void;
   /** When true, shows a non-blocking info banner that edits won't affect the current game. */
   hasActiveGame?: boolean;
 };
 
-const ManageTeamsScreen: React.FunctionComponent<Props> = ({ onBack, hasActiveGame }) => {
+const ManageTeamsScreen: React.FunctionComponent<Props> = ({ hasActiveGame }) => {
   const {
     teams: allTeams,
     loading,
@@ -321,9 +320,6 @@ const ManageTeamsScreen: React.FunctionComponent<Props> = ({ onBack, hasActiveGa
   return (
     <ScreenContainer id="blipit-teams" data-testid="manage-teams-screen">
       <ScreenHeader>
-        <BackBtn onClick={onBack} data-testid="manage-teams-back-button" aria-label="Back to Home">
-          ← Back to Home
-        </BackBtn>
         <CreateBtn
           id={CREATE_ID}
           type="button"

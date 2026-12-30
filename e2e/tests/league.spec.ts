@@ -140,11 +140,11 @@ test.describe("League Mode", () => {
   );
 
   // ---------------------------------------------------------------------------
-  // 8. Leagues hub back button returns to the home screen
+  // 8. The header logo returns to the home screen from Leagues
   // ---------------------------------------------------------------------------
 
   test(
-    "back button on the leagues hub navigates back to the home screen",
+    "the logo on the leagues hub returns to the home screen",
     { tag: "@league" },
     async ({ page }) => {
       // Build the history stack: home → /leagues.
@@ -153,10 +153,13 @@ test.describe("League Mode", () => {
       await browseBtn.click();
       await expect(page.getByTestId("leagues-hub")).toBeVisible({ timeout: 15_000 });
 
-      // The hub always renders a "← Back" button.
-      const backBtn = page.getByRole("button", { name: /back to home/i });
-      await expect(backBtn).toBeVisible({ timeout: 10_000 });
-      await backBtn.click();
+      await expect(page.getByRole("button", { name: /back to home/i })).toHaveCount(0);
+      const homeLogo = page.getByRole("link", {
+        name: "BlipIt Baseball Legends Home",
+        exact: true,
+      });
+      await expect(homeLogo).toBeVisible({ timeout: 10_000 });
+      await homeLogo.click();
 
       await expect(page.getByTestId("home-screen")).toBeVisible({ timeout: 15_000 });
     },

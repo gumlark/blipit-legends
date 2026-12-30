@@ -317,11 +317,11 @@ describe("ExhibitionSetupPage", () => {
     expect(mockNavigate).toHaveBeenCalledWith("/saves");
   });
 
-  it("back button calls navigate('/')", async () => {
-    const user = userEvent.setup();
+  it("leaves Home to the header and keeps the team shortcut", async () => {
     renderPage();
-    await user.click(screen.getByTestId("new-game-back-home-button"));
-    expect(mockNavigate).toHaveBeenCalledWith("/");
+    expect(screen.queryByRole("button", { name: /back to home/i })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Go to Manage Teams" }));
+    expect(mockNavigate).toHaveBeenCalledWith("/teams");
   });
 
   it("shows validation error message when no custom teams are available on submit", async () => {

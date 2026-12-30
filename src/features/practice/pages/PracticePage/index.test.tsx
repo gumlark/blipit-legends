@@ -14,7 +14,7 @@ it("starts batting, and names the pitching that isn't there yet", () => {
   );
   render(<RouterProvider router={router} />);
   expect(screen.getByRole("heading", { level: 1, name: "Practice" })).toBeVisible();
-  expect(screen.getByRole("link", { name: "Home" })).toHaveAttribute("href", "/");
+  expect(screen.queryByRole("link", { name: "Home" })).not.toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Pitching practice Coming soon" })).toBeDisabled();
   fireEvent.click(screen.getByRole("button", { name: "Start batting" }));
   expect(screen.getByText("Batter up")).toBeVisible();

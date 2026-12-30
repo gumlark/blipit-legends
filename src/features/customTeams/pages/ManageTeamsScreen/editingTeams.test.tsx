@@ -48,7 +48,7 @@ const startSeason = async (teamId: string) =>
   } as unknown as SeasonRecord);
 
 const openAt = (path: string) => {
-  const element = <ManageTeamsScreen onBack={vi.fn()} />;
+  const element = <ManageTeamsScreen />;
   const router = createMemoryRouter(
     [
       { path: "/teams", element },

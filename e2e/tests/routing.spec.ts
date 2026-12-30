@@ -41,10 +41,10 @@ test.describe("Routing — exhibition setup page", () => {
     await expect(page.getByTestId("play-ball-button")).toBeVisible();
   });
 
-  test("Exhibition Setup back button returns to Home (/)", async ({ page }) => {
+  test("Exhibition Setup logo returns to Home (/)", async ({ page }) => {
     await page.getByTestId("home-new-game-button").click();
     await expect(page.getByTestId("exhibition-setup-page")).toBeVisible({ timeout: 10_000 });
-    await page.getByTestId("new-game-back-home-button").click();
+    await page.getByTestId("header-home").click();
     await expect(page).toHaveURL("/");
     await expect(page.getByTestId("home-screen")).toBeVisible({ timeout: 10_000 });
   });
@@ -68,17 +68,15 @@ test.describe("Routing — game view navigation", () => {
     await expect(page.getByTestId("saves-page")).toBeVisible({ timeout: 10_000 });
   });
 
-  test("Load Saved Game → back button returns to Home screen", async ({ page }) => {
+  test("Load Saved Game → logo returns to Home screen", async ({ page }) => {
     await page.getByTestId("home-load-saves-button").click();
     await expect(page.getByTestId("saves-page")).toBeVisible({ timeout: 10_000 });
-    await page.getByTestId("saves-page-back-button").click();
+    await page.getByTestId("header-home").click();
     await expect(page.getByTestId("home-screen")).toBeVisible({ timeout: 10_000 });
     await expect(page).toHaveURL("/");
   });
 
-  test("saves page shows empty state and back button works when no saves exist", async ({
-    page,
-  }) => {
+  test("saves page shows empty state and the logo works when no saves exist", async ({ page }) => {
     await page.getByTestId("home-load-saves-button").click();
     await expect(page.getByTestId("saves-page")).toBeVisible({ timeout: 10_000 });
     // Wait for loading to finish
@@ -86,8 +84,8 @@ test.describe("Routing — game view navigation", () => {
     // Empty state message must be visible (no load button)
     await expect(page.getByTestId("saves-page-empty")).toBeVisible();
     await expect(page.getByTestId("load-save-button")).not.toBeVisible();
-    // Back button still works
-    await page.getByTestId("saves-page-back-button").click();
+    // The logo remains available.
+    await page.getByTestId("header-home").click();
     await expect(page.getByTestId("home-screen")).toBeVisible({ timeout: 10_000 });
   });
 
@@ -268,6 +266,8 @@ test.describe("Routing — deep-link and unknown paths", () => {
     const heading = page.getByRole("heading", { level: 1, name: "Game not found" });
     await page.goto(address);
     await expect(heading).toBeFocused();
+    await expect(page.getByTestId("header-home")).toHaveAttribute("href", "/");
+    await expect(page.locator('a[href="/"]')).toHaveCount(1);
     await page.reload();
     await expect(page).toHaveURL(address);
     await expect(heading).toBeFocused();
