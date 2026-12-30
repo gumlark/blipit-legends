@@ -49,7 +49,11 @@ async function expectLiveShell(page: Page, display: "audio" | "field" | "tv") {
   }
   const replay = bar.getByRole("button", { name: "Replay the last play" });
   await expect(replay).toBeInViewport({ ratio: 1 });
-  await expect(bar.getByRole("button")).toHaveCount(6);
+  // Radio has no picture, and so no camera to choose.
+  await expect(bar.getByRole("button", { name: "Camera", exact: true })).toHaveCount(
+    display === "tv" ? 1 : 0,
+  );
+  await expect(bar.getByRole("button")).toHaveCount(display === "tv" ? 7 : 6);
   if (display === "audio") {
     await expect(replay).toBeDisabled();
     await expect(replay).toHaveAccessibleDescription(
