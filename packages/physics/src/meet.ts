@@ -14,9 +14,17 @@ export interface Moving {
 export interface Meeting {
   /** From the start. Zero if they already touch. */
   seconds: number;
+  /** The spot where they touch. */
+  at: Vector;
   /** Which part of each it was. */
   parts: readonly [number, number];
 }
+
+/** Where a spot of a shape is after some seconds. */
+const onTheWay = (whole: Pose, spot: Vector, { x, y, z }: Vector, seconds: number): Vector => {
+  const { position } = placed(whole, { position: spot });
+  return { x: position.x + x * seconds, y: position.y + y * seconds, z: position.z + z * seconds };
+};
 
 /**
  * Whether two things on their way will touch, and when. Only a question: nothing bounces or stops.
@@ -46,7 +54,11 @@ export const meet = (R: Rapier, a: Moving, b: Moving, seconds: number): Meeting 
         true,
       );
       if (hit && (!first || hit.time_of_impact < first.seconds))
-        first = { seconds: hit.time_of_impact, parts: [i, j] };
+        first = {
+          seconds: hit.time_of_impact,
+          at: onTheWay(one.at, hit.witness1, a.velocity, hit.time_of_impact),
+          parts: [i, j],
+        };
     }),
   );
   return first;

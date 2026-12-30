@@ -2,17 +2,24 @@ import type { FielderNow, GroundSpot, RunnerNow, Triple } from "../contract";
 import { hypot } from "../math";
 import { TICKS } from "./ball";
 import type { BatPhysics, Vector } from "./batPhysics";
-import { add, measured, scale } from "./impact";
+import { facing } from "./heads";
+import { add, dot, measured, scale } from "./impact";
 import { REACH } from "./move";
-import { runnerShapes } from "./runnerShapes";
+import { gloveAt } from "./pocket";
+import { runnerBody, runnerShapes } from "./runnerShapes";
+import type { Part, Turn } from "./solid";
 
 type Slide = NonNullable<RunnerNow["slide"]>;
 export interface GloveSweep {
   from: Vector;
   delta: Vector;
+  /** The glove itself, shut around the ball, and how it is held. */
+  held?: { parts: readonly Part[]; turn: Turn };
 }
 
 const GLOVE = 0.115;
+/** From the middle of a shut glove to its farthest corner. */
+const LONGEST = 0.175;
 const BODY = 0.175;
 // The joint solve starts when the defender actually goes for the tag. A
 // receiver waiting at the bag can have had the ball for several seconds.
@@ -39,6 +46,21 @@ const sweepDistance = (arm: BatPhysics["tagArm"], down: boolean, age: number) =>
 };
 
 const STILL = { x: 0, y: 0, z: 0 };
+/** The shoulder's height, standing and on the ground, in metres. */
+const SHOULDER = { standing: 1.35, down: 0.45 };
+
+/** Fingers away from the shoulder, and the palm towards where the glove is going. */
+const alongArm = (hand: Triple, aim: Triple, down: boolean): Turn => {
+  const arm = { x: hand[0], y: hand[1] - (down ? SHOULDER.down : SHOULDER.standing), z: hand[2] };
+  const length = Math.sqrt(dot(arm, arm));
+  const fingers = length > 0.05 ? scale(arm, 1 / length) : { x: 0, y: 1, z: 0 };
+  const way = { x: aim[0] - hand[0], y: aim[1] - hand[1], z: aim[2] - hand[2] };
+  const palm = add(way, fingers, -dot(way, fingers));
+  // With nowhere to go but along the arm, the palm looks to the ground or, in front, to the runner.
+  const level = fingers.y * fingers.y > 0.5 ? { x: 1, y: 0, z: 0 } : { x: 0, y: -1, z: 0 };
+  const looks = dot(palm, palm) > 1e-4 ? palm : add(level, fingers, -dot(level, fingers));
+  return facing(scale(looks, -1), fingers);
+};
 
 /** A glove moves relative to its owner's body. Aim from the previous sample only.
  * A receiver has to gather and sweep down from chest height. A hook can slip
@@ -77,6 +99,7 @@ export const reachForTag = (
       y: offset[1] - from.y,
       z: holder.z + offset[2] - from.z,
     },
+    held: { parts: gloveAt(holder.spot).shut, turn: alongArm(offset, aim, down) },
   };
 };
 
@@ -94,7 +117,8 @@ export const touchRunner = (
   approach: GroundSpot = from,
 ): { when: number; point: Triple } | null => {
   if (end <= start) return null;
-  const { parts, x, z, side } = runnerShapes({ approach, to, slide });
+  const motion = { approach, to, slide };
+  const { parts, x, z, side } = runnerShapes(motion);
   const local = (v: Vector): Vector => ({
     x: v.x * x + v.z * z,
     y: v.y,
@@ -103,30 +127,49 @@ export const touchRunner = (
   const span = end - start;
   const origin = { x: from[0], y: 0, z: from[1] };
   const drift = { x: (to[0] - from[0]) / span, y: 0, z: (to[1] - from[1]) / span };
-  const position = local(add(add(glove.from, glove.delta, start), origin, -1));
+  const middle = add(glove.from, glove.delta, start);
+  const position = local(add(middle, origin, -1));
   const delta = local(add(glove.delta, drift, -1));
-  const sphere = { position, velocity: scale(delta, TICKS), radius: GLOVE };
 
   // Bounds over the entire sweep only discard impossible pairs. Rapier
   // determines the contact, including a swipe that ends clear on both sides.
+  const real = physics.meet && glove.held;
+  const reach = real ? LONGEST : GLOVE;
   const last = add(position, delta, span);
-  const minX = Math.min(position.x, last.x) - GLOVE,
-    maxX = Math.max(position.x, last.x) + GLOVE;
-  const minY = Math.min(position.y, last.y) - GLOVE,
-    maxY = Math.max(position.y, last.y) + GLOVE;
-  const minZ = Math.min(position.z, last.z) - GLOVE,
-    maxZ = Math.max(position.z, last.z) + GLOVE;
+  const minX = Math.min(position.x, last.x) - reach,
+    maxX = Math.max(position.x, last.x) + reach;
+  const minY = Math.min(position.y, last.y) - reach,
+    maxY = Math.max(position.y, last.y) + reach;
+  const minZ = Math.min(position.z, last.z) - reach,
+    maxZ = Math.max(position.z, last.z) + reach;
+  const near = ({ low, high }: (typeof parts)[number]) =>
+    minX <= high.x &&
+    maxX >= low.x &&
+    minY <= high.y &&
+    maxY >= low.y &&
+    minZ <= high.z &&
+    maxZ >= low.z;
+  if (real) {
+    const body = runnerBody(motion, from);
+    const limbs = body.parts.filter((_, i) => near(parts[i]!));
+    if (!limbs.length) return null;
+    const touch = physics.meet!(
+      {
+        parts: real.parts,
+        pose: { position: middle, turn: real.turn },
+        velocity: scale(glove.delta, TICKS),
+      },
+      { parts: limbs, pose: body.pose, velocity: scale(drift, TICKS) },
+      span / TICKS,
+    );
+    return touch && { when: start + touch.seconds * TICKS, point: measured(touch.at) };
+  }
+
+  const sphere = { position, velocity: scale(delta, TICKS), radius: GLOVE };
   let earliest: { when: number; point: Triple } | null = null;
-  for (const { start: a, end: b, radius, low, high } of parts) {
-    if (
-      minX > high.x ||
-      maxX < low.x ||
-      minY > high.y ||
-      maxY < low.y ||
-      minZ > high.z ||
-      maxZ < low.z
-    )
-      continue;
+  for (const part of parts) {
+    if (!near(part)) continue;
+    const { start: a, end: b, radius } = part;
     const hit = physics.sweepSphereCapsule({
       duration: span / TICKS,
       sphere,

@@ -105,11 +105,33 @@ const sew = ({ across, along, deep, palm, mass, padding }: Making): HeldGlove =>
   };
 };
 
+/**
+ * Shut around the ball, as it is held out for a tag, seen from the ball's middle with the fingers
+ * towards +y and the palm looking to -z. Folded, it is narrower than open and nearly as long.
+ */
+const shut = ({ across, along, deep }: Making): readonly Part[] => {
+  const rim = (width: number, length: number, z: number) =>
+    Array.from({ length: PANELS }, (_, i) => {
+      const around = (2 * PI * i) / PANELS;
+      return { x: width * cos(around), y: length * sin(around), z };
+    });
+  const [side, back] = [across * 0.72 + THICK, deep * 0.55 + THICK];
+  const points = [
+    ...rim(side * 0.7, along * 0.9, -back),
+    ...rim(side, along + THICK, 0),
+    ...rim(side * 0.7, along * 0.9, back),
+  ];
+  return [{ shape: { kind: "hull", points }, surface: LEATHER }];
+};
+
 const kinds = (Object.entries(MAKINGS) as [GloveKind, Making][]).map(
-  ([kind, made]) => [kind, { ...made, held: sew(made) }] as const,
+  ([kind, made]) => [kind, { ...made, held: sew(made), shut: shut(made) }] as const,
 );
 /** Every kind of glove, with its measures. */
-export const GLOVES = Object.fromEntries(kinds) as Record<GloveKind, Making & { held: HeldGlove }>;
+export const GLOVES = Object.fromEntries(kinds) as Record<
+  GloveKind,
+  Making & { held: HeldGlove; shut: readonly Part[] }
+>;
 export type Glove = (typeof GLOVES)[GloveKind];
 
 export const gloveAt = (spot: FieldSpot): Glove =>
