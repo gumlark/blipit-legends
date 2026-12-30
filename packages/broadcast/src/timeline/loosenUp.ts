@@ -275,6 +275,7 @@ export const buildLoosening = (
           ? spotFor(team, [along, inward + RUN])
           : spotFor(team, [58.5 + vary.range(-0.5, 0.5), 6.3]);
       const hand = fieldingHand(state, team, playerId);
+      const own = role === "1B" ? "first" : "field";
       return draft.add({
         role,
         team,
@@ -283,7 +284,7 @@ export const buildLoosening = (
         yaw: yawToward(at, toward),
         side: hand,
         throws: hand,
-        equipment: { glove: i < 4 || !goesIn ? "field" : "none", head: "cap" },
+        equipment: { glove: i < 4 || !goesIn ? own : "none", head: "cap" },
         idle: "stand",
       });
     });

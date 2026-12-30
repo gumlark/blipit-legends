@@ -136,8 +136,9 @@ describe("the teams loosening up before a game", () => {
       const next = buildPlayScript({ ...event }, { pacing: "realistic", stage: null });
       for (const actor of onTheGrass(build(seed)).filter(({ team }) => team === 1)) {
         const fielder = next.actors.find(({ role, team }) => role === actor.role && team === 1);
-        if (fielder) expect(actor.throws, `${seed} ${actor.role}`).toBe(fielder.throws);
-        expect(actor.equipment.glove).toBe("field");
+        if (!fielder) continue;
+        expect(actor.throws, `${seed} ${actor.role}`).toBe(fielder.throws);
+        expect(actor.equipment.glove, `${seed} ${actor.role}`).toBe(fielder.equipment.glove);
       }
     }
   });

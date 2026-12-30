@@ -12,7 +12,7 @@ import {
   type Torso,
 } from "./bodyShape";
 import { shoulderOf } from "./frame";
-import { LOOSE_GRIP, REST_HANDS, REST_SKELETON, type Side } from "./skeleton";
+import { type GloveKind, LOOSE_GRIP, REST_HANDS, REST_SKELETON, type Side } from "./skeleton";
 import { solveJoint, solveTorso } from "./solver";
 import type { BodyPose, Quat } from "./types";
 import {
@@ -39,18 +39,18 @@ const { max, min } = Math;
  * hangs beside a slim hip is inside a bigger one. The outline is measured on the player models
  * (`bodyOutline.test.ts`), so it is known here without loading them.
  */
-export type HandWear = "bare" | "glove" | "mitt";
+export type HandWear = "bare" | "glove" | "mitt" | "first";
 export interface Clothed {
   build: Build;
-  glove: "none" | "field" | "mitt";
+  glove: "none" | GloveKind;
   throws: "L" | "R";
 }
 const wearOn = ({ glove, throws }: Clothed, side: Side): HandWear =>
   glove === "none" || (side === "l") !== (throws === "R")
     ? "bare"
-    : glove === "mitt"
-      ? "mitt"
-      : "glove";
+    : glove === "field"
+      ? "glove"
+      : glove;
 
 /** Where along a forearm to look, from the elbow, and how thick the arm is there. */
 const FOREARM_AT = [
