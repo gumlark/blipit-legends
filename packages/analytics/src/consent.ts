@@ -106,14 +106,24 @@ export function consent(win: Window, environment: Reporter["environment"], mayRe
     else drop(ANSWER_KEY);
   };
 
+  /** Set once a page's reporter is attached. */
+  let catchNo = () => {};
+
   const attach = (report: Reporter, forget: () => void, restart: () => void) => {
     const applyAnswer = (answer: Answer | undefined) => {
       if (answer === report.answer) return;
       const before = report.answer;
       report.answer = answer;
       if (answer === "off") forget();
-      // Nothing after a yes is taken back is to be joined to what came before.
-      if (answer === "off" || before === "off" || before === "yes") restart();
+      // Nothing after a yes is taken back is to be joined to what came before, and nor is a new
+      // OK to what came after a No thanks.
+      const afterNo = before === "no" && answer === "yes";
+      if (answer === "off" || before === "off" || before === "yes" || afterNo) restart();
+    };
+    // Another window may have said No thanks, and this one must not wait to be looked at.
+    catchNo = () => {
+      if (report.answer === "yes" && mayRemember && readChoice(win)?.answer === "no")
+        applyAnswer("no");
     };
     report.readAnswer = () => {
       const kept = keptAnswer();
@@ -137,5 +147,5 @@ export function consent(win: Window, environment: Reporter["environment"], mayRe
     };
     report.readAnswer();
   };
-  return { attach, optedOut, playerId, share };
+  return { attach, optedOut, playerId, share, catchNo: () => catchNo() };
 }

@@ -863,7 +863,7 @@ it("F what a declined player's cookie holds", () => {
   expect(at % DAY_MS).toBe(0);
 });
 
-it("keeps one tab ID on the events of a tab, through an OK and a recorder's visit", () => {
+it("keeps one tab ID through a first OK and a recorder's visit", () => {
   const { page, sent } = visit(HOME);
   const report = page.blipitReport!;
   report("$pageview", {}, "/");
@@ -875,4 +875,33 @@ it("keeps one tab ID on the events of a tab, through an OK and a recorder's visi
   expect(after.properties.$session_id).toBe("recorded");
   expect(after.properties.tab).toBe(before.properties.tab);
   expect(before.properties.tab).toBe(before.distinct_id);
+});
+
+it("stops an open window at once when another game gets No thanks, without focus", () => {
+  const open = visit("https://legends.blipit.net/");
+  const report = open.page.blipitReport!;
+  report.setAnswer("yes");
+  report("$pageview", {}, "/");
+  localStorage.clear(); // The other window is on another address.
+  visit(HOME).page.blipitReport!.setAnswer("no");
+  // What a piece of a recording asks before it goes out.
+  expect(report.canSend()).toBe(true);
+  expect(report.answer).toBe("no");
+  report("$pageview", {}, "/");
+  const [before, after] = open.sent();
+  expect(after.properties.tab).not.toBe(before.properties.tab);
+  expect(after.properties.$session_id).not.toBe(before.properties.$session_id);
+  expect(after.distinct_id).not.toBe(before.distinct_id);
+});
+
+it("starts a new visit for an OK after a No thanks", () => {
+  const { page, sent } = visit(HOME);
+  const report = page.blipitReport!;
+  report.setAnswer("no");
+  report("$pageview", {}, "/");
+  report.setAnswer("yes");
+  report("$pageview", {}, "/");
+  const [before, after] = sent();
+  expect(after.properties.tab).not.toBe(before.properties.tab);
+  expect(after.properties.$session_id).not.toBe(before.properties.$session_id);
 });

@@ -22,7 +22,11 @@ export function startVisits(win: Window, config: VisitConfig): PageFilter {
   if (!policy) return blocked;
   const { environment, isTest, mayRemember, online } = policy;
   const choices = consent(win, environment, mayRemember);
-  const canSend = (): boolean => online() && report.answer !== "off" && !choices.optedOut();
+  // Asked before every event and every piece of a recording.
+  const canSend = (): boolean => {
+    choices.catchNo();
+    return online() && report.answer !== "off" && !choices.optedOut();
+  };
   const { helpRoute } = config;
   const pageOf = (path: string) => helpRoute || publicRoute(path);
   const { about, arrival } = pageContext(win, config, environment, isTest);
