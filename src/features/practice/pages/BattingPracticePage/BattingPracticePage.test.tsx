@@ -601,6 +601,25 @@ describe("batting", () => {
     },
   );
 
+  it("shows the keys for the first swings, and again when they are switched on", async () => {
+    await start();
+    fireEvent.keyDown(window, { code: "KeyL" });
+    expect(document.activeElement).toBe(screen.getByTestId("practice-change-level"));
+    for (let i = 0; i < 80 && Number(swings()) < 3; i++) {
+      fireEvent.keyDown(window, { code: "Space" });
+      play(0.5);
+    }
+    expect(screen.queryByTestId("practice-keys")).not.toBeInTheDocument();
+    for (let press = 0; press < 2; press++) {
+      fireEvent.click(screen.getByRole("button", { name: "Pause" }));
+      fireEvent.click(screen.getByRole("button", { name: /^Batting help/ }));
+      fireEvent.click(screen.getByRole("checkbox", { name: "Keys on screen" }));
+      fireEvent.click(screen.getByRole("button", { name: "Back to the pause menu" }));
+      fireEvent.click(screen.getByRole("button", { name: "Go on" }));
+    }
+    expect(screen.getByTestId("practice-keys")).toBeInTheDocument();
+  });
+
   it("says in a corner what the air is like", async () => {
     await start();
     expect(screen.getByTestId("practice-weather")).toHaveTextContent(/^\d+°, .*wind/);

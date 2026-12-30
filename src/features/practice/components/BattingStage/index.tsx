@@ -126,7 +126,10 @@ const BattingStage: React.FunctionComponent<Props> = ({
   }, [rung]);
   const swung = (settled: Outcome, landing: Landing | null = null) => {
     const { level, climbs } = settings;
-    swings.current.push(isSolid(settled.event));
+    // One thrown before the level was changed says nothing about the new one.
+    const { current: was } = thrown;
+    if (was.number !== round.number || was.chosen === level)
+      swings.current.push(isSolid(settled.event));
     const climbed = climbs && level < LEVELS - 1 && hasClimbed(swings.current);
     const isLongest = isFarthest(tally, settled.event, landing);
     onSwung(swingOf(settled, landing, { faster: climbed, isLongest }));
@@ -369,8 +372,11 @@ const BattingStage: React.FunctionComponent<Props> = ({
   /** L and M do what a button does, too. */
   const shortcut = (code: "KeyL" | "KeyM") => {
     report.current?.chose("shortcut");
-    if (code === "KeyL") setStepping((was) => !was);
-    else choose({ family: familyAfter(family, round.game.kinds) });
+    if (code === "KeyL") {
+      setStepping((was) => !was);
+      // Its plus and minus are then one Tab away.
+      stage.current?.querySelector<HTMLElement>('[data-testid="practice-change-level"]')?.focus();
+    } else choose({ family: familyAfter(family, round.game.kinds) });
   };
   const keys = React.useRef({ swing, round, paused, setPaused, hasFailed, shortcut });
   keys.current = { swing, round, paused, setPaused, hasFailed, shortcut };
@@ -468,7 +474,15 @@ const BattingStage: React.FunctionComponent<Props> = ({
   const meterSide = isShort && hasButton ? side : openSide;
   const isWide = useMediaQuery("(min-aspect-ratio: 4/5)");
   const hasKeyboard = hasKeys || !touches;
-  const showsKeys = settings.keys && tally.swings < 3 && !isChoosing && hasKeyboard && !isAway;
+  // On for the first swings, and for good once somebody switches it on themselves.
+  const [hadKeys, setHadKeys] = React.useState(settings.keys);
+  const [askedForKeys, setAskedForKeys] = React.useState(false);
+  if (hadKeys !== settings.keys) {
+    setHadKeys(settings.keys);
+    setAskedForKeys(settings.keys);
+  }
+  const showsKeys =
+    settings.keys && (tally.swings < 3 || askedForKeys) && !isChoosing && hasKeyboard && !isAway;
   /** The lesson says it already, and beside a Swing button there is no room on an upright phone. */
   const isLearning = tally.swings < 3 && !isChoosing;
   const showsFlicks =
