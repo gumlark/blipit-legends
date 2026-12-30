@@ -20,7 +20,7 @@ import { reshapeHead } from "./features/reshape";
 import { Shirt } from "./features/shirt";
 import { withoutHair } from "./features/skull";
 import { unsettleHead } from "./head";
-import { classicSize, hockeySize } from "./maskMeasurements.testHelper";
+import { classicSize, hockeyCrown, hockeySize } from "./maskMeasurements.testHelper";
 import people from "./people.json";
 import { RIG_BONES, ZONES } from "./rig";
 import { HAT_GAP, HatLining, remembered, SKULL, tuckUnder } from "./tuck";
@@ -93,6 +93,12 @@ describe.each(["hockey", "classic"])("%s catcher kit", (style) => {
     const measure = style === "hockey" ? hockeySize : classicSize;
     measure(parts.get("catcher_helmet")!, parts.get("mask")!);
   });
+
+  if (style === "hockey") {
+    it.each(levels)("has a smooth crown without lateral steps at %s", (level) => {
+      hockeyCrown(kit.get(level)!.get("catcher_helmet")!);
+    });
+  }
 
   // Look through the photographed eyeball UV islands used in skinMaterial.
   // Use the near face as the anatomical reference even when the LOD omits eyes.

@@ -54,6 +54,59 @@ const size = (name: string, value: number, want: number) => {
     .toBeLessThanOrEqual(5);
 };
 
+// Intersect the actual painted shell so a step between the guide heights
+// cannot pass by moving the vertices that happen to be at those heights.
+export function hockeyCrown(body: PartGeometry) {
+  const faces = triangles(body, "helmet");
+  const shell = vertices(body, "helmet");
+  const rows = [
+    ...new Set(shell.filter((p) => p.y >= 1770 && Math.abs(p.z - 50) < 0.1).map((p) => p.y)),
+  ].sort((a, b) => a - b);
+  expect(rows.length).toBeGreaterThanOrEqual(6);
+  for (const [y, target] of [
+    [1792, 104],
+    [1804, 101],
+    [1816, 95],
+    [1828, 87],
+    [1840, 77],
+    [1846, 69],
+    [1852, 58],
+    [1858, 38],
+  ]) {
+    const slice = section(faces, y);
+    for (const side of [-1, 1]) {
+      const half = Math.max(...slice.map((p) => p.x * side));
+      expect(Math.abs(half - target), "half width at " + y).toBeLessThanOrEqual(3.5);
+    }
+  }
+  for (const side of [-1, 1]) {
+    // Follow the outer meridian up to the pole. Ignore identical
+    // vertices duplicated by UV seams, but reject horizontal ledges.
+    const profile = rows.map((y) => {
+      const xs = shell
+        .filter((p) => p.y === y && p.x * side >= 0 && Math.abs(p.z - 50) < 0.1)
+        .map((p) => p.x * side);
+      expect(new Set(xs).size).toBe(1);
+      const half = xs[0];
+      expect(Math.max(...shell.filter((p) => p.y === y).map((p) => side * p.x))).toBeCloseTo(
+        half,
+        1,
+      );
+      return { y, half };
+    });
+    let angle = 0;
+    for (let i = 1; i < profile.length; i++) {
+      const a = profile[i - 1],
+        b = profile[i];
+      expect(b.half).toBeLessThan(a.half);
+      const turn = Math.atan2(a.half - b.half, b.y - a.y);
+      expect(turn).toBeGreaterThanOrEqual(angle - 0.025);
+      expect(turn - angle).toBeLessThan(0.6);
+      angle = turn;
+    }
+  }
+}
+
 export function hockeySize(body: PartGeometry, mask: PartGeometry) {
   const hard = vertices(body, "helmet");
   // The nape plate is the only painted part below the rear opening, between its two sides.
@@ -274,14 +327,14 @@ export function classicSize(body: PartGeometry, mask: PartGeometry) {
   expect(vertices(body, "strap")).toHaveLength(0);
   const straps = vertices(mask, "strap");
   expect(straps.length).toBeGreaterThan(0);
-  size(
-    "harness anchor",
-    min(
-      straps.filter((p) => p.z > 110),
-      "y",
-    ) + 12.5,
-    1720,
-  );
+  // At the front the strap turns in behind the upper side rail.
+  // Its low anchor used to hang below the dome at y=1720.
+  for (const side of [-1, 1]) {
+    const ends = straps.filter((p) => p.x * side > 50 && p.z > 130);
+    expect(ends.length).toBeGreaterThan(0);
+    expect(Math.max(...ends.map((p) => Math.abs(p.x)))).toBeLessThan(90);
+    size("strap at upper rail", (min(ends, "y") + max(ends, "y")) / 2, 1751);
+  }
   size("crown strap width", width(straps.filter((p) => p.y > 1858)), 25);
   // The 40 mm rear mark is centred at y=1752. Both arms of the Y
   // must leave its full width clear, including the spans between vertices.
@@ -300,16 +353,19 @@ export function classicSize(body: PartGeometry, mask: PartGeometry) {
   const toShell = (p: Point) =>
     Math.min(...surface.map((t) => t.closestPointToPoint(p, closest).distanceTo(p)));
   expect(Math.min(...pad.map(toShell))).toBeLessThan(3);
-  // The frame-to-ear span is free. Elsewhere even the outside of the
-  // 2 mm webbing must be within 3 mm of the actual reduced helmet.
-  let worst = 0;
-  for (const p of straps) {
-    if (p.y < 1747 && p.z > 110) {
-      expect(Math.abs(p.x)).toBeLessThan(93);
-      continue;
+  // No exemption for the front turns. Test the outside of the 2 mm
+  // elastic as well as the inside, including between the attachment points.
+  for (const point of straps) expect(toShell(point)).toBeLessThanOrEqual(3);
+  const middle = new Vector3();
+  for (const { a, b, c } of triangles(mask, "strap")) {
+    if (Math.max(a.y, b.y, c.y) > 1780) continue;
+    for (const [from, to] of [
+      [a, b],
+      [b, c],
+      [c, a],
+    ]) {
+      middle.lerpVectors(from, to, 0.5);
+      expect(toShell(middle)).toBeLessThanOrEqual(3);
     }
-    const gap = toShell(p);
-    worst = Math.max(worst, gap);
   }
-  expect(worst).toBeLessThanOrEqual(3.06);
 }
