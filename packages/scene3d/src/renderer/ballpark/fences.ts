@@ -146,6 +146,8 @@ export interface Fences {
 /** Height of the padding in front of the bullpens; chain link goes on from there. */
 const PEN_WALL = 1.25;
 const LINKS: readonly [number, number] = [4, 5.4];
+/** The wire in a foul pole's screen: squares of 5 cm, on end. */
+const POLE_WIRE: readonly [number, number] = [5, 5 * 20.5];
 /** How far a gate swings, into the pen and out of the way. */
 const WIDE_OPEN = 1.75;
 
@@ -347,6 +349,7 @@ export const createFences = (
     }
   }
 
+  const wire = new MeshBuilder();
   for (const side of [-1, 1]) {
     const x = side * Math.SQRT1_2 * Math.hypot(...offsetPoint(line, 0));
     const pole: Point = [x, 0, -Math.abs(x)];
@@ -364,6 +367,19 @@ export const createFences = (
       [x - side * 0.42, 23.5, pole[2] - 0.42],
       0.05,
       "#f0c419",
+    );
+    const edge = [x - side * 0.42, pole[2] - 0.42] as const;
+    wire.strip(
+      [
+        [x, 3, pole[2]],
+        [edge[0], 3, edge[1]],
+      ],
+      [
+        [x, 23.5, pole[2]],
+        [edge[0], 23.5, edge[1]],
+      ],
+      "#ffffff",
+      POLE_WIRE,
     );
   }
 
@@ -384,6 +400,7 @@ export const createFences = (
     link.strip(span(a, b, 0, PEN_WALL), span(a, b, 0, FENCE_HEIGHT), "#ffffff", LINKS);
   }
   const fence = new Mesh(link.build(), sheer(texture, "#4c5a52", 0.85));
+  const screens = new Mesh(wire.build(), sheer(texture, "#f0c419", 0.9));
   for (const [a, b] of [
     [NET.from, HOME_PLATE_U - OPEN_VIEW],
     [HOME_PLATE_U + OPEN_VIEW, NET.to],
@@ -406,7 +423,14 @@ export const createFences = (
     for (const p of span(a, b, 0, FENCE_HEIGHT))
       metal.beam([p[0], PEN_WALL - 0.05, p[2]], p, 0.06, design.steel);
   const gates = ([0, 1] as const).map((team) => createGate(team, design, fence.material));
-  group.add(boardMesh, turning.group, net.group, fence, ...gates.map((gate) => gate.group));
+  group.add(
+    boardMesh,
+    turning.group,
+    net.group,
+    fence,
+    screens,
+    ...gates.map((gate) => gate.group),
+  );
   return {
     group,
     openGate: (team, share) => gates[team]!.open(share),
@@ -416,7 +440,7 @@ export const createFences = (
       turning.dispose();
       net.dispose();
       gates.forEach((gate) => gate.dispose());
-      for (const mesh of [boardMesh, fence]) {
+      for (const mesh of [boardMesh, fence, screens]) {
         mesh.geometry.dispose();
         (mesh.material as MeshStandardMaterial).dispose();
       }

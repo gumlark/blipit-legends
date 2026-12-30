@@ -6,3 +6,4 @@ level: minor
 - In 3D, the net behind home plate is soft cord that gives way where a ball hits it, and it stands on the dugout roofs instead of hanging down into the dugouts.
 - Fielders now chase a foul ball only as far as the dugout rail, and the wall beside each foul pole is as high as it looks.
 - A ball off a foul pole, or off the screen beside it, is a home run, also when it bounces back onto the field. After a bounce it is two bases.
+- The foul poles' screens have wire between their bars.
