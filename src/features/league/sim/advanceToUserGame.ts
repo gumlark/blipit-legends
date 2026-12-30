@@ -1,13 +1,11 @@
 /**
  * Sim-to-next-user-game batch loop.
  *
- * Sequentially simulates every scheduled season game until the next game
- * involving the user's team is reached. Returns the ID of that game.
+ * Simulates every scheduled season game until the next game involving the user's team is
+ * reached, day by day. Returns the ID of that game.
  *
- * PRNG contract: each call to runHeadlessGame internally calls reinitSeed(),
- * which mutates the global mulberry32 PRNG. Games MUST be processed sequentially
- * (one at a time) — never in parallel. Parallel execution would interleave PRNG
- * calls and break determinism.
+ * Every game has its own seed, so games of one day can be played side by side. A day waits for
+ * the one before it, which decides how rested the pitchers are.
  *
  * Sort order: games are ordered by [gameDay ASC, id ASC]. The `id` field uses
  * nanoid with an `sg_` prefix — lexicographic tie-breaking within a game day is
@@ -19,11 +17,10 @@
 import { isPlayoffGame } from "@blipit/league";
 import { isSeasonActive } from "@feat/league/utils/seasonLock";
 import { appLog } from "@shared/utils/logger";
-import { nanoid } from "nanoid";
 
 import { getDb } from "@storage/db";
 
-import { runHeadlessGame } from "./runHeadlessGame";
+import { playGames } from "./playDay";
 
 // ---------------------------------------------------------------------------
 // Public API
@@ -55,8 +52,6 @@ export async function advanceToUserGame(
 ): Promise<AdvanceToUserGameResult> {
   const { seasonId, userSeasonTeamId } = input;
 
-  // Single claim token for the entire advance pass — helps with debugging.
-  const claimToken = nanoid(12);
   let gamesSimulated = 0;
 
   while (true) {
@@ -106,27 +101,20 @@ export async function advanceToUserGame(
       return { nextGameId: nextUserGame.id, gamesSimulated };
     }
 
-    // Simulate one game at a time — must be sequential (global PRNG).
     let madeProgress = false;
-    for (const game of headlessBefore) {
+    for (const day of new Set(headlessBefore.map(({ gameDay }) => gameDay))) {
+      await playGames(db, {
+        seasonId,
+        ids: headlessBefore.filter(({ gameDay }) => gameDay === day).map(({ id }) => id),
+        onOutcome: ({ status }, id) => {
+          if (status === "completed") gamesSimulated++;
+          // One that is complete already is forward progress too.
+          if (status === "completed" || status === "already_complete") madeProgress = true;
+          else appLog.warn(`[advanceToUserGame] Unexpected outcome for game ${id}: ${status}`);
+        },
+      });
       // The season can be abandoned from another page while this is still running.
       if (!(await isSeasonActive(db, seasonId))) return { nextGameId: null, gamesSimulated };
-
-      const outcome = await runHeadlessGame({
-        seasonGameId: game.id,
-        claimToken,
-      });
-
-      if (outcome.status === "completed") {
-        gamesSimulated++;
-        madeProgress = true;
-      } else if (outcome.status === "already_complete") {
-        madeProgress = true; // treat existing-complete as forward progress
-      } else {
-        appLog.warn(
-          `[advanceToUserGame] Unexpected outcome for game ${game.id}: ${outcome.status}`,
-        );
-      }
     }
 
     // If no progress was made (all headless games returned already_claimed /
