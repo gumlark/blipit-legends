@@ -211,6 +211,8 @@ const vary = (i: number): number => {
   const n = Math.sin(i * 127.1 + 11.7) * 43758.5453;
   return n - Math.floor(n);
 };
+/** Degrees that ropes, which are thick and swing sideways, hang further back than loose hair. */
+const ROPES = 10;
 export function* hangDreads(hair: Hairdresser, job: HairJob, color: Color): Growing<Chains> {
   const { features, level, hat, shirt } = job;
   const { hairLength = USUAL_HAIR_LENGTH } = features;
@@ -226,7 +228,7 @@ export function* hangDreads(hair: Hairdresser, job: HairJob, color: Color): Grow
   const fuzz = Math.round((24 * share * 46) / count);
   for (let i = 0; i < count; i++) {
     yield;
-    const side = ((i + 0.5) / count - 0.5) * 2 * SIDE + random.range(-2.5, 2.5);
+    const side = ((i + 0.5) / count - 0.5) * 2 * (SIDE - ROPES) + random.range(-2.5, 2.5);
     const out = 0.004 + 0.016 * random.next();
     const end = lowest + random.range(-0.01, 0.025);
     const sway = random.range(-4.5, 4.5);

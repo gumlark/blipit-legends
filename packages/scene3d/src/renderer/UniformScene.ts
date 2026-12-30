@@ -153,7 +153,10 @@ export class UniformScene {
     sun.position.set(3, 7, 6);
     sun.castShadow = true;
     sun.shadow.mapSize.set(1024, 1024);
-    Object.assign(sun.shadow.camera, { left: -3, right: 3, top: 3, bottom: -3 });
+    Object.assign(sun.shadow.camera, { left: -3, right: 3, top: 3, bottom: -3, near: 1, far: 21 });
+    // Cloth and caps shaded themselves in stripes, as wide as the points of the shadow's map (6 mm).
+    sun.shadow.bias = -0.004 / 20;
+    sun.shadow.normalBias = 0.011;
     const grass = new Mesh(new CircleGeometry(60, 48), new MeshStandardMaterial({ color: GRASS }));
     grass.rotation.x = -Math.PI / 2;
     grass.receiveShadow = true;

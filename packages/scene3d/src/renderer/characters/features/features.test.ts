@@ -42,6 +42,7 @@ import { atOnce } from "./growing";
 import { growHair, type HairJob, type HairPiece } from "./hair";
 import { PULLS } from "./hairdresser";
 import { FALLS } from "./hairFall";
+import { earsOf } from "./hairRoots";
 import { HAIR_BONES, HairSwing } from "./hairSwing";
 import { LENDERS } from "./lentHead";
 import { PaintedFaces } from "./paintedFaces";
@@ -397,6 +398,23 @@ describe("hair", () => {
       expect(lowest(long)).toBeGreaterThan(1.42);
       long.computeBoundingBox();
       expect(long.boundingBox!.max.y).toBeLessThan(1.87);
+    }
+  });
+
+  it("is cut around the ears", () => {
+    for (const hair of ["straight", "curly", "ponytail", "buzz"] as const) {
+      const job = worn({ hair, hairLength: 0.1 });
+      const { y, z } = earsOf(job.skin);
+      const { position } = Object.values(atOnce(growHair(job)))[0]!.geometry.attributes;
+      let across = 0;
+      for (let i = 0; i < position.count; i++) {
+        // An ear leans, so hair grows in the corners of the box around it.
+        const inside = 0.012;
+        const [up, ahead] = [position.getY(i), position.getZ(i)];
+        if (up > y[0] && up < y[1] - inside && ahead > z[0] + inside && ahead < z[1] - inside)
+          across++;
+      }
+      expect(across / position.count, hair).toBeLessThan(0.002);
     }
   });
 
