@@ -1735,6 +1735,9 @@ __metadata:
 "@blipit/engine@workspace:*, @blipit/engine@workspace:packages/engine":
   version: 0.0.0-use.local
   resolution: "@blipit/engine@workspace:packages/engine"
+  dependencies:
+    "@blipit/physics": "workspace:*"
+    "@dimforge/rapier3d-compat": "npm:0.21.0"
   languageName: unknown
   linkType: soft
 
