@@ -905,6 +905,7 @@ const steppingAt = (track: ActorTrack, t: number): BodyPose => {
     watching: seg.watch !== undefined,
     stopping,
     running,
+    stretching: seg.motion === "field_stretch_first",
     progress: (t - change.t0) / (change.t1 - change.t0),
     seconds: change.t1 - change.t0,
   });

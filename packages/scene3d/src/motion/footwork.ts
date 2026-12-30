@@ -48,6 +48,8 @@ export interface Footwork {
   stopping?: boolean;
   /** It leads into a run, so a foot that ends in the air swings on instead of waiting there. */
   running?: boolean;
+  /** A first baseman turns to a throw at the bag, where his feet pass each other closely. */
+  stretching?: boolean;
   /** How long all of it takes; unhurried when left out. */
   seconds?: number;
 }
@@ -81,6 +83,8 @@ const NEAR = 0.05;
 const UNHURRIED = 0.8;
 /** Metres to the wrong side of the foot that stands at which the other one still goes past it. */
 const CROSSES = 0.2;
+/** Metres past that by which a foot can still be brought close. Farther out it only would jump. */
+const BRINGS = [0.22, 0.4] as const;
 /** Farther ahead or behind than the second one, metres, the feet aren't beside each other. */
 const BESIDE = [0.2, 0.6] as const;
 /** Shortest time, seconds, for a pair: with less, people swing round in one step. */
@@ -305,8 +309,7 @@ const stepping = (side: Side, work: Footwork, first: boolean): Placed => {
 
 /**
  * A foot goes straight to its new spot. Where that would take it far past the wrong side of the one
- * that stands, with the legs crossed wide, it goes by close to the standing leg. All the way round on
- * its own side would be too far for the time: the leg would jump.
+ * that stands, with the legs crossed, it goes by closer to the standing leg.
  */
 const passesClose = (
   side: Side,
@@ -318,8 +321,9 @@ const passesClose = (
   const [sin, cos] = [Math.sin(hips), Math.cos(hips)];
   const [aside, ahead] = [(x * cos - z * sin) * out, x * sin + z * cos];
   const beside = smooth(clamp((BESIDE[1] - Math.abs(ahead)) / (BESIDE[1] - BESIDE[0]), 0, 1));
-  const by =
-    Math.max(0, -CROSSES - aside) * beside * smooth(clamp(4 * swing * (1 - swing), 0, 1)) * out;
+  const wide = Math.max(0, -CROSSES - aside);
+  const near = 1 - smooth(clamp((wide - BRINGS[0]) / (BRINGS[1] - BRINGS[0]), 0, 1));
+  const by = wide * near * beside * smooth(clamp(4 * swing * (1 - swing), 0, 1)) * out;
   return { ...moves, ball: add(moves.ball, [by * cos, 0, -by * sin]) };
 };
 
@@ -391,8 +395,7 @@ export const applyFootwork = (pose: BodyPose, work: Footwork): BodyPose => {
   const { opened, closing: closes, closed } = rhythmOf(work);
   const straight = { l: place("l"), r: place("r") };
   const past = (side: Side): Placed => {
-    // Into a run people do step across.
-    if (work.running) return straight[side];
+    if (!work.stretching) return straight[side];
     const first = (side === "l") === leftFirst;
     return passesClose(side, {
       moves: straight[side],
