@@ -171,6 +171,8 @@ export type MotionName =
   | "field_shrug"
   | "field_my_bad"
   | "field_catch_chest"
+  // A ball hit back so hard that only the glove gets there
+  | "field_stab"
   | "idle_cap"
   | "idle_hips"
   | "idle_stretch"

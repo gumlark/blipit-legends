@@ -123,6 +123,9 @@ const COMES_DOWN = 8;
 const LOW = 0.95;
 /** Metres up to which a ball is taken in front of the chest; above it the glove goes over the head. */
 const CHEST = 1.6;
+const KNEE = 0.45;
+/** Seconds from the bat to the glove in which there is time for the glove alone. */
+const SUDDEN = 0.55;
 /** Catches out of which an outfielder steps into the throw. */
 const GATHERS_FROM = new Set<MotionName>(["field_ground", "field_catch_high", "field_catch_chest"]);
 /** Seconds after a catch and after a throw at which someone is free to go somewhere else. */
@@ -202,8 +205,14 @@ const stanceForTag = (
 /** The movement that takes a ball where it was taken. */
 const takesWith = (
   { inAir, effort }: Pick<StepOf<"fielded">, "inAir" | "effort">,
-  { height, gloveSide, falls }: { height: number; gloveSide: boolean; falls: number },
+  {
+    height,
+    gloveSide,
+    falls,
+    sudden,
+  }: { height: number; gloveSide: boolean; falls: number; sudden: boolean },
 ): MotionName => {
+  if (inAir && sudden && effort !== "dive" && height > KNEE && height < CHEST) return "field_stab";
   if (height > LEAPS || (effort === "leap" && height > 2)) return "field_leap";
   if (inAir && height > GETS_UP_TO && falls < COMES_DOWN && effort !== "running")
     return "field_leap";
@@ -395,7 +404,8 @@ export class Defense {
     const gloveSide = actor.track.throws === "R" ? left > -0.4 : left < 0.4;
     const comes = draft.ball[draft.ball.length - 1];
     const falls = comes?.kind === "flight" ? -flightVelocity(comes, comes.t1)[1] : 0;
-    const where = { height: at[1], gloveSide, falls };
+    const sudden = !recovering && t - this.clock(0) < SUDDEN;
+    const where = { height: at[1], gloveSide, falls, sudden };
     const usual = takesWith({ inAir, effort: step.effort }, where);
     // Whoever drops it stops for it instead of running on.
     const drops = usual === "field_catch_run" && step.type === "misplayed";

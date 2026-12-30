@@ -28,6 +28,7 @@ import { handleBall } from "./ballInHand";
 import { ballLands } from "./ballLands";
 import { comesDown } from "./comesDown";
 import { pocketed, stoppedByNet } from "./intoBigNet";
+import { knockBack } from "./knockBack";
 import { type Drop, offTheGlove } from "./offTheGlove";
 import { onFoulPole } from "./offThePole";
 import { openGloves, openTo } from "./openGloves";
@@ -354,6 +355,7 @@ export class ScriptDraft {
     }
     openTo(this.actors, this.drops);
     offTheGlove(this.actors, this.ball, this.drops);
+    knockBack(this.actors, this.ball);
     const waited = [...this.actors.values()].map((actor) =>
       actor.finished(
         fillWaits(actor.track, {

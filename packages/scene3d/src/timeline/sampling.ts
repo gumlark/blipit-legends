@@ -65,6 +65,7 @@ import {
   sub,
 } from "../motion/vec";
 import { flightPosition } from "./ballistics";
+import { knockAt } from "./knock";
 import { blendPoses, movePose } from "./poseBlend";
 import { loadStance } from "./stance";
 import type {
@@ -1054,7 +1055,12 @@ const carried = (track: ActorTrack, point: Vec3, from: number, t: number): Vec3 
   return toWorld(sampleRoot(track, t), scale, toLocal(sampleRoot(track, from), scale, point));
 };
 
-const CATCHES = new Set<MotionName>(["field_catch_high", "field_catch_chest", "field_catch_run"]);
+const CATCHES = new Set<MotionName>([
+  "field_catch_high",
+  "field_catch_chest",
+  "field_catch_run",
+  "field_stab",
+]);
 
 /** The points a hand is on its way to or from, and how much each has of it. */
 const pullsOn = (
@@ -1606,6 +1612,7 @@ export const sampleActor = (track: ActorTrack, t: number): ActorFrame => {
     const target = toLocal(root, scale, reach.target);
     pose = reachWithArm(pose, reach.hand, target, { side, weight: aim, throws });
   }
+  pose = knockedBack(track, pose, t);
   if (track.standingPlant !== undefined) pose = stepOntoBag(track, root, pose, t);
   pose = onTopOfBags(track, root, pose, t);
   if (track.spills) pose = followSpill(track, root, scale, pose, t);
@@ -1614,6 +1621,17 @@ export const sampleActor = (track: ActorTrack, t: number): ActorFrame => {
   const holding = { hasBat: holdsBat(track, t), onBall, grip: gripAt(track, t) };
   return { root, scale, pose: closeHands(pose, track, t, onBall), ...holding };
 };
+
+/** The ball drives the glove back, arm and all, until the muscles have stopped it and bring it back. */
+function knockedBack(track: ActorTrack, pose: BodyPose, t: number): BodyPose {
+  return (track.knocks ?? []).reduce((soFar, knock) => {
+    const by = knockAt(knock, t - knock.t);
+    if (!by) return soFar;
+    const local = rotate(axisAngle([0, 1, 0], -sampleRoot(track, t).yaw), by);
+    const wrist = track.throws === "R" ? "handL" : "handR";
+    return { ...soFar, [wrist]: addScaled(soFar[wrist], local, 1 / track.physique.height) };
+  }, pose);
+}
 
 /** Follow the observed carom after a reaction delay, never the future pickup. */
 function followSpill(track: ActorTrack, root: Root, scale: number, pose: BodyPose, t: number) {
