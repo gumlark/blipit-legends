@@ -6,7 +6,7 @@ import type { BoneName } from "../../motion/types";
 
 /** World-space underside at each end of the footprint. Read synchronously. */
 export type Span = (a: Vector3, b: Vector3, width: number, dark?: number) => void;
-/** The shadow of a round thing, however high it is. `far` is 0 at its true size and 1 for a speck. */
+/** The shadow of a round thing, however high it is. `far` is 0 from near and 1 for a speck. */
 export type Cast = (underside: Vector3, radius: number, far: number) => void;
 export const contactSources = new WeakMap<Object3D, (span: Span, cast: Cast) => void>();
 
@@ -14,19 +14,18 @@ export const contactSources = new WeakMap<Object3D, (span: Span, cast: Cast) => 
 const a = new Vector3();
 const b = new Vector3();
 
-/** Drawn this many times larger than life, the ball is too far away for the shape of its shadow. */
-const FAR_BALL = 1.5;
+/** How far a ball is from having a shadow with a shape: 0 from near, 1 when it is a speck. */
+export const shadowFar = new WeakMap<Object3D, number>();
 
 export const shadowBall = (mesh: Object3D) => {
   contactSources.set(mesh, (span, cast) => {
-    // Growth in a wide shot affects the radius. Spin never moves the underside.
+    // Growth from afar affects the radius. Spin never moves the underside.
     const radius = BALL_RADIUS * mesh.scale.x;
     a.setFromMatrixPosition(mesh.matrixWorld).y -= radius;
     // Hardly any light gets in under a ball, from any side.
     span(a, a, radius * 2.1, 0.6);
-    // One dot of the shadow map is often larger than the ball. That is only good enough for one in
-    // somebody's hand, see BallView.
-    if (!mesh.castShadow) cast(a, radius, Math.min(1, (mesh.scale.x - 1) / (FAR_BALL - 1)));
+    // One dot of the shadow map is often larger than the ball, so it isn't in there.
+    cast(a, radius, shadowFar.get(mesh) ?? 0);
   });
 };
 
@@ -45,6 +44,9 @@ export const shadowBat = (mesh: Object3D) => {
   contactSources.set(mesh, (span) => batShadow(mesh, span));
 };
 
+/** Whoever may stand in the light of a ball, by the root of their model. */
+export const bodies = new WeakMap<Object3D, Pick<Player, "joint">>();
+
 interface Player {
   joint(name: BoneName, out: Vector3): Vector3;
   bat?(): Object3D | null;
@@ -58,6 +60,7 @@ const sides = ["l", "r"] as const;
  * In a dive or slide the hips may be four metres from that path. */
 export const shadowPlayer = (root: Object3D, player: Player) => {
   const { joint } = player;
+  bodies.set(root, player);
   contactSources.set(root, (span) => {
     const scale = root.scale.x;
     for (const side of sides) {
