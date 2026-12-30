@@ -67,13 +67,14 @@ jobs:
     permissions:
       contents: read
       actions: read
+      pull-requests: read
     outputs:
       passed_on: ${{ steps.tested.outputs.passed-on }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
         with:
-          fetch-depth: 2
+          fetch-depth: 0
 
       - name: Use Node.js
         uses: actions/setup-node@v4

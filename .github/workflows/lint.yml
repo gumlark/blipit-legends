@@ -25,14 +25,14 @@ jobs:
     permissions:
       contents: read
       actions: read
+      pull-requests: read
 
     steps:
       - name: Checkout
         uses: actions/checkout@v4
         with:
-          # Pull requests need full history for the empty-commit check below;
-          # pushes only need the commit before.
-          fetch-depth: ${{ fromJSON(github.event_name == 'pull_request' && '0' || '2') }}
+          # For the comparison with master and the empty-commit check below.
+          fetch-depth: 0
 
       - name: Use Node.js
         uses: actions/setup-node@v4

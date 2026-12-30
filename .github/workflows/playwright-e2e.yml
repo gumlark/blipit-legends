@@ -20,7 +20,7 @@ on:
 # The merge of a release has a group of its own, since release.yml waits for its checks.
 concurrency:
   group: playwright-e2e-${{ github.event.pull_request.number && format('refs/pull/{0}/merge', github.event.pull_request.number) || github.event_name == 'push' && contains(github.event.head_commit.message, '/release/') && github.sha || github.ref }}
-  cancel-in-progress: ${{ github.event_name != 'push' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 # Yarn's extra check of the lockfile makes every install slower on a pull request. `lint` does it.
 env:
@@ -34,13 +34,14 @@ jobs:
     permissions:
       contents: read
       actions: read
+      pull-requests: read
     outputs:
       browser: ${{ steps.changes.outputs.browser }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
         with:
-          fetch-depth: 2
+          fetch-depth: 0
 
       # First, so that no slow test starts for a pull request that still needs a push.
       - name: Use Node.js

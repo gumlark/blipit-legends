@@ -134,6 +134,7 @@ export const onlyCuts = ({ changed, notes, json, changelog }: Step): boolean => 
   const wanted = addRelease(changelog[0], version, notes);
   const sorted = (text: string) => text.split("\n").sort().join("\n");
   return (
+    releasesIn(changelog[1])[0]?.version === version &&
     withoutRelease(changelog[1], version) === withoutRelease(wanted, version) &&
     sorted(changelog[1]) === sorted(wanted)
   );
@@ -566,28 +567,23 @@ const jobsOn = (repo: string, commit: string, triggers: Trigger[], branch?: stri
 };
 
 /**
- * The release's pull request, when its checks tested exactly the files that this merge brought to
- * master, and all that a push to master tests.
+ * The pull request that a merge brought to master, when its checks tested exactly the files that
+ * master then had.
  */
 const checkedIn = (repo: string, commit: string): { cut: string; branch: string } | undefined => {
   const [master, cut, ...others] = git("show", "-s", "--format=%P", commit).split(" ");
-  // The checks test a merge with master as it was when they started. When master hasn't moved since
-  // the cut, every such merge has the release's own files.
+  // The checks test a merge with master as it was when they started. When the branch has all of
+  // master, that was this very commit of master, and the merge had the branch's own files.
   if (!cut || others.length > 0 || !isIn(master, cut)) return undefined;
   if (git("rev-parse", `${commit}^{tree}`) !== git("rev-parse", `${cut}^{tree}`)) return undefined;
-  // A pull request skips the tests that its files don't need, and is green all the same. A new
-  // version changes package.json, for which what-to-check.mjs runs everything, or nothing when
-  // everything had passed on the commit it was cut from (`passedOn`).
-  const version = versionIn(git("show", `${cut}:package.json`));
-  if (version === versionIn(git("show", `${master}:package.json`))) return undefined;
   interface Pull {
     base: { ref: string };
-    head: { sha: string };
+    head: { sha: string; ref: string };
     merge_commit_sha: string | null;
   }
-  // From a release/ branch, a pull request also tests every phone (playwright-e2e.yml). Another one
-  // from that branch could have tested other files.
-  const branch = `release/${version}`;
+  const branch = github<Pull[]>(`${repo}/commits/${commit}/pulls`)[0]?.head.ref;
+  if (!branch) return undefined;
+  // Another pull request from that branch could have tested other files.
   const owner = repo.split("/")[1];
   const pulls = github<Pull[]>(`${repo}/pulls?state=all&head=${owner}:${branch}&per_page=100`);
   const isIt =
@@ -598,16 +594,51 @@ const checkedIn = (repo: string, commit: string): { cut: string; branch: string 
   return isIt ? { cut, branch } : undefined;
 };
 
-/** The commit of the pull request whose passed checks count for this one, if there is any. */
+/** Whether this merge raised the version, from the branch that is named after it. */
+const isRelease = (commit: string, branch: string): boolean => {
+  const version = versionIn(git("show", `${commit}:package.json`));
+  return (
+    branch === `release/${version}` &&
+    version !== versionIn(git("show", `${commit}^1:package.json`))
+  );
+};
+
+/** How many merges in a row may count by their pull requests alone. */
+const IN_A_ROW = 10;
+
+/**
+ * The commit whose passed checks count for this one on master, if there is any: its own, or those
+ * of its pull request on the same files.
+ *
+ * A pull request leaves out the tests that its files can't change, so the commit before it has to
+ * count too. It also leaves out two phones, which only master's own run tests. A check that is red
+ * on master always stops this, but one that is still running doesn't. The pull request of a release
+ * tests everything, or has proved that the commit before it passed (`passedOn`).
+ */
+const passedAs = (
+  repo: string,
+  commit: string,
+  required: string[],
+  left = IN_A_ROW,
+): string | undefined => {
+  const own = readChecks(required, jobsOn(repo, commit, ["push", "workflow_dispatch"]).jobs);
+  if (own.failed.length > 0) return undefined;
+  if (own.missing.length + own.waiting.length === 0) return commit;
+  const checked = left > 0 ? checkedIn(repo, commit) : undefined;
+  if (!checked) return undefined;
+  const { missing, waiting, failed } = readChecks(
+    required,
+    jobsOn(repo, checked.cut, ["pull_request"], checked.branch).jobs,
+  );
+  if (missing.length + waiting.length + failed.length > 0) return undefined;
+  if (isRelease(commit, checked.branch)) return checked.cut;
+  return passedAs(repo, git("rev-parse", `${commit}^1`), required, left - 1) && checked.cut;
+};
+
+/** `passedAs`, for a release that can also wait. */
 const alreadyPassed = (repo: string, commit: string, required: string[]): string | undefined => {
   try {
-    const checked = checkedIn(repo, commit);
-    if (!checked) return undefined;
-    const { missing, waiting, failed } = readChecks(
-      required,
-      jobsOn(repo, checked.cut, ["pull_request"], checked.branch).jobs,
-    );
-    return missing.length + waiting.length + failed.length === 0 ? checked.cut : undefined;
+    return passedAs(repo, commit, required);
   } catch (error) {
     // Waiting is always right, so trouble here never stops a release.
     console.log(`Can't tell what the pull request's checks say. ${error}`);
@@ -646,7 +677,7 @@ const stepTo = (commit: string, before: string): Step => {
 
 /**
  * For the workflows with the required checks. When the checked-out commit only cuts a release from
- * the one before it, and that one passed them on master, there is nothing left to test: prints
+ * the one before it on master, and that one has passed them (`passedAs`), there is nothing left to test: prints
  * `passed-on` with that commit. In any other case, also when it can't tell, everything runs.
  */
 const passedOn = (): void => {
@@ -657,14 +688,15 @@ const passedOn = (): void => {
       console.error("This isn't only the cut of a release, so it is checked like any change.");
       return;
     }
-    const { jobs } = jobsOn(repo, before, ["push", "workflow_dispatch"]);
-    const { missing, waiting, failed } = readChecks(requiredChecks(repo), jobs);
-    const open = [...missing, ...waiting, ...failed];
-    if (open.length > 0) {
-      console.error(`${before.slice(0, 9)} hasn't passed ${open.join(", ")}, so everything runs.`);
+    const passed = passedAs(repo, before, requiredChecks(repo));
+    if (!passed) {
+      console.error(`${before} hasn't passed every required check, so everything runs.`);
       return;
     }
-    console.error(`Only the version and the change notes differ from ${before}, which has passed.`);
+    console.error(
+      `Only the version and the change notes differ from ${before}, ` +
+        `whose files have passed every required check, in the runs of ${passed}.`,
+    );
     console.log(`passed-on=${before}`);
   } catch (error) {
     console.error(`Can't tell whether this was tested before, so everything runs. ${error}`);
@@ -673,7 +705,7 @@ const passedOn = (): void => {
 
 /**
  * Waits until the checks that master requires have passed on this commit, or throws. When they have
- * passed on the very same files in the release's pull request, there is nothing to wait for.
+ * passed on the very same files in its pull request (`passedAs`), there is nothing to wait for.
  */
 const gate = async (commit: string, minutes = "150"): Promise<void> => {
   const repo = `repos/${process.env.GH_REPO}`;
@@ -688,15 +720,15 @@ const gate = async (commit: string, minutes = "150"): Promise<void> => {
     const { missing, waiting, failed } = readChecks(required, jobs);
     if (failed.length > 0) throw new Error(`Not passed: ${failed.join(", ")}. ${again}`);
     // Asked each time, since GitHub can be late with what it says about the merge.
-    const passedAs = alreadyPassed(repo, commit, required);
-    if (passedAs) {
+    if (missing.length + waiting.length === 0) break;
+    const passed = alreadyPassed(repo, commit, required);
+    if (passed) {
       console.log(
         `All ${required.length} required checks have passed on the same files, ` +
-          `in the pull request at ${passedAs.slice(0, 9)}.`,
+          `in the pull request at ${passed.slice(0, 9)}.`,
       );
       return;
     }
-    if (missing.length + waiting.length === 0) break;
     const left = [...missing, ...waiting].join(", ");
     quiet = going ? 0 : quiet + 1;
     if (quiet > 5) throw new Error(`Never ran: ${left}. ${again}`);
