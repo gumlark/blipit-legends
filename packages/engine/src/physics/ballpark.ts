@@ -2,7 +2,7 @@ import type { Ballpark, BallSurface, GroundSpot, Weather } from "../contract";
 import { cos, radians, sin } from "../math";
 import type { Vector } from "./batPhysics";
 import { GROUND_OF, isDirt, WALL } from "./environment";
-import { railCorners, roomAt, sprayOf, validPark, wallHeight } from "./field";
+import { fenceDistance, railCorners, roomAt, sprayOf, validPark, wallHeight } from "./field";
 import { BALL_MASS, dot, RADIUS } from "./impact";
 import { acceleration, airAt } from "./pitchFlight3d";
 import type { Surface, Thing, WallLine } from "./solid";
@@ -34,12 +34,14 @@ const surfaceOf = ({ restitution, friction, pace }: BallSurface): Surface => ({
   ...(pace !== undefined && { pace }),
 });
 
-const FARTHEST = 250;
-/** From the plate every part of the wall can be seen, so one distance for each direction is enough. */
-const wallAt = (degrees: number, park?: Ballpark): GroundSpot => {
+/**
+ * From the plate every part of the wall can be seen, so one distance for each direction is enough.
+ * `farthest` is any distance that is behind all of it.
+ */
+const wallAt = (degrees: number, farthest: number, park?: Ballpark): GroundSpot => {
   const angle = radians(degrees);
   const at = (far: number): GroundSpot => [far * sin(angle), -far * cos(angle)];
-  let [near, far] = [0, FARTHEST];
+  let [near, far] = [0, farthest];
   for (let i = 0; i < 40; i++) {
     const middle = (near + far) / 2;
     if (roomAt(at(middle), park) > 0) near = middle;
@@ -64,7 +66,11 @@ const corners = (park?: Ballpark): number[] => {
 };
 
 const build = (park?: Ballpark) => {
-  const spots = corners(park).map((angle) => wallAt(angle, park));
+  const angles = corners(park);
+  // Foul ground never goes out as far as the fence, in any park.
+  const fair = angles.filter((angle) => Math.abs(angle) <= 45);
+  const farthest = 1 + Math.max(...fair.map((angle) => fenceDistance(angle, park)));
+  const spots = angles.map((angle) => wallAt(angle, farthest, park));
   const surface = surfaceOf(park?.wall ?? WALL);
   const grass = surfaceOf(park?.ground ?? GROUND_OF.grass);
   const dirt = surfaceOf(park?.dirt ?? GROUND_OF.dirt);

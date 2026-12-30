@@ -182,6 +182,19 @@ describe("the ballpark as shapes", () => {
     expect(placeOf({ fence: [] })).toBe(placeOf());
   });
 
+  it.each([80, 130, 400])("puts the wall of any park where its fence is, %i m out", (metres) => {
+    const park = {
+      fence: [
+        [-45, metres, 3],
+        [45, metres, 3],
+      ] as [number, number, number][],
+    };
+    const { walls } = placeOf(park);
+    const ahead = walls.filter(({ from: [x, z] }) => -z >= Math.abs(x));
+    expect(ahead.length).toBeGreaterThan(20);
+    for (const { from } of ahead) expect(Math.hypot(...from)).toBeCloseTo(metres, 3);
+  });
+
   it("knows grass from dirt", () => {
     const { surfaceAt } = placeOf();
     expect(surfaceAt(0, -80)).not.toEqual(surfaceAt(20, -20));
