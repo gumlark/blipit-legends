@@ -6,17 +6,28 @@ import type { TeamWithRoster } from "@storage/types";
 import { historyReducer, startHistory } from "./editorHistory";
 import type { EditorAction } from "./editorState";
 import { initEditorState } from "./editorState";
-import { forgetDraft, keepDraft, readDraft, withSavedHair } from "./keptDraft";
+import { forgetDraft, hasOutdatedDraft, keepDraft, readDraft } from "./keptDraft";
+import { withSavedHair } from "./savedHair";
 import { draftText } from "./teamChanges";
+import type { EditorPart } from "./useEditorPlace";
 
-/** The team as it is being edited, kept in the tab until it is saved or thrown away. */
-export const useTeamDraft = (team: TeamWithRoster | undefined) => {
+type Options = {
+  part: EditorPart;
+  /** False while another tab has this draft open. */
+  onDevice: boolean;
+};
+
+/** The team as it is being edited, kept on the device until it is saved or thrown away. */
+export const useTeamDraft = (team: TeamWithRoster | undefined, { part, onDevice }: Options) => {
   const editedId = team?.id;
   const [savedState] = React.useState(() => initEditorState(team));
   const [kept, setKept] = React.useState(() => {
-    const draft = readDraft(editedId, team?.updatedAt);
+    const draft = readDraft(editedId, team?.updatedAt, { onDevice });
     return draft && { ...draft, state: withSavedHair(draft.state, savedState) };
   });
+  const [lostChanges] = React.useState(() =>
+    hasOutdatedDraft(editedId, team?.updatedAt, { onDevice }),
+  );
   const [history, change] = React.useReducer(
     historyReducer,
     kept?.state ?? savedState,
@@ -41,9 +52,9 @@ export const useTeamDraft = (team: TeamWithRoster | undefined) => {
   React.useEffect(() => {
     if (isSaved.current) return;
     // Looks at the content, so that opening a team, or undoing a change, keeps nothing.
-    if (isChanged) keepDraft(editedId, { teamId, savedAt, state });
-    else forgetDraft(editedId);
-  }, [state, isChanged, editedId, teamId, savedAt]);
+    if (isChanged) keepDraft(editedId, { teamId, savedAt, part, state }, { onDevice });
+    else forgetDraft(editedId, teamId, { onDevice });
+  }, [state, isChanged, editedId, teamId, savedAt, part, onDevice]);
 
   const startOver = () => {
     dispatch({ type: "RESET", state: savedState });
@@ -63,9 +74,11 @@ export const useTeamDraft = (team: TeamWithRoster | undefined) => {
     isChanged,
     /** Work from before a reload was brought back, and nothing was changed since. */
     wasKept: kept?.state === state,
+    /** Changes that weren't saved don't fit the team any more, because it was saved again since. */
+    lostChanges,
     startOver,
     setSavedAt,
     isSaved,
-    forget: () => forgetDraft(editedId),
+    forget: () => forgetDraft(editedId, teamId, { onDevice }),
   };
 };

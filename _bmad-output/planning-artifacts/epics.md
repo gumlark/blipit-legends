@@ -1802,9 +1802,10 @@ The owner on 2026-12-29: a cap can fall off a head, and it is a soft body. Someb
 - **By itself:** A cap flies off in a hard sprint, a dive, a slide or a leap at the wall, and strong wind can take it. A batting helmet comes off on a hard run, a slide or a swing that spins the batter around, and a ball can knock off a helmet or a mask (18.49). It happens because of what the head and the air do, and about as often as in real games, from a named source or within a stated range.
 - **By hand:** The catcher throws his mask away from the ball on a pop fly, and gets it back before the next pitch. Pitchers and others lift the cap to wipe the brow or fix their hair, between pitches only. Batters take the helmet off after an out, on the way in and when they celebrate.
 - **What it does out there:** A cap is soft: it flutters, folds and lies flat. A helmet and a mask are hard: they bounce, roll and come to rest. All of them are bodies in the shared world, so wind moves a cap and nothing sinks into the ground or goes through a player.
+- **A whole head underneath:** The owner added later that evening that whoever has no hat or helmet on must still have the top of his head. Under every cap, helmet and mask there is a closed skull with full hair, for every hairstyle and length, also bald, thinning and gray. No gap or cut edge shows where the cap sat, and the hair is pressed a little flat right after it comes off. The headgear itself is hollow inside, on the ground and in a hand.
 - **Back on:** The player, a teammate, a coach or the bat boy picks it up and puts it on properly before the next pitch, with a hand that really holds it. Nobody bats or runs in the next play without a helmet, and nothing stays on the field after the inning.
 - **The rules:** A ball that touches a cap or a mask on the ground by accident stays in play. Nobody ever throws his gear at a ball. A runner who loses his helmet runs on. Gil (umpire) checks each of them.
-- **Done when:** All of this can be seen in 3D, for left-handers, right-handers and every hairstyle. The hair under a cap that comes off looks right, moves, and fits back under it. The same game comes out watched and skipped, and leaving out what is only for the eye changes nothing in the game. It holds its frame rate on a phone.
+- **Done when:** All of this can be seen in 3D, for left-handers, right-handers and every hairstyle. The hair under a cap that comes off looks right, moves, and fits back under it. The same game comes out watched and skipped, and leaving out what is only for the eye changes nothing in the game. It holds its frame rate on a phone. A test goes through all faces, hairstyles and headgear, and fails if anybody shows an open or missing head.
 - **The owner sees it first:** A cap lost on a dive, a helmet lost on a slide, and the catcher's mask on a pop fly, each until it is back on.
 - **In steps:** The catcher's mask on a pop fly, then the hard helmet, then the soft cap. The small habits come last.
 - **State:** Being planned, after the catcher's blocks with chest protector and shin guards. No code yet.
@@ -1846,6 +1847,15 @@ The owner on 2026-12-29: whatever isn't bone and muscle, such as fat, should mov
 - **Done when:** Running, swinging, pitching, sliding and being hit show it on a lean, a middle and a heavy player, next to video of real players. It never changes a play: the game comes out the same with it, without it, watched and skipped. No jersey, belt or arm goes through the body. It holds its frame rate on a phone.
 - **The owner sees it first:** The lean and the heavy player side by side, at normal speed and slowed down.
 - **Depends on:** 18.52, 21.29. **Owner:** Make 3D players move naturally, with Let players customize faces and beards
+
+### Story 18.67: Throws, pickoffs and dropped balls fly in Rapier
+
+The batted ball already flies in Rapier. Throws, pickoffs and balls that get away still follow the older formulas. This moves them over, so that every ball in a game follows one set of physics.
+
+- **Same for everybody:** Skipped, watched and managed games use the same path. The wind and the air of the day act on a throw as they do on a hit.
+- **Measured so far:** 200 games before and after: 15.2 hits a game both times, 7.99 and 7.83 runs, 1.23 and 1.33 double plays. All of that is within luck.
+- **Done when:** No ball in a game flies by the older formulas while the physics is loaded. The same seed gives the same game, a skipped league day takes no longer than the limit in 18.38, and the counts stay within luck.
+- **Depends on:** 18.41. **Owner:** Switch to the new engine
 
 ## Epic 19: Teams, saves, leagues and stats
 
@@ -2401,6 +2411,7 @@ The owner on 2026-12-29: consider the other kind of catcher's mask as an option 
 - **Two kinds:** The traditional one of today, bars and pads over a skull cap, and the one-piece helmet that looks like a hockey goalie's.
 - **Done when:** You can choose the kind for each catcher in the team editor, and see it in 3D there and in the game, in the team's colors, on every picture quality. Saved in the same optional part of the look as 21.19. Without a choice a catcher keeps what he has. Teams that the game makes get both kinds. The shape that a ball meets is the one that is drawn, so it leaves each of them in its own way. The head and beard fit inside.
 - **Taken off (18.63):** The traditional mask is flipped off and the skull cap stays on. The one-piece helmet comes off whole.
+- **Under both:** a whole head with hair, as in 18.63.
 - **Umpires:** They wear both kinds too, if it is the same work.
 - **Depends on:** 18.49. **Owner:** Let players customize faces and beards, with Switch to the new engine
 
@@ -3559,3 +3570,24 @@ Asked for by the owner on 2026-12-29 as a follow-up, once pitching practice is t
 - **Done when, step two:** You make your own grip by placing the fingers on the ball, with a finger, a mouse or the keyboard. Speed, spin and break follow from it by the same model as every other pitch (18.57), so nothing is made up for it. You see the result right after the throw, next to a preset. Places that a hand can't reach aren't offered. A grip can be named, kept on this device and removed.
 - **Open:** Whether an own grip may ever be used in a real game. Until the owner decides, it stays in practice and changes no stats, saves or leagues.
 - **Depends on:** 27.15, 18.57. **Owner:** Play it yourself
+
+### Story 27.30: See where the bat met the ball
+
+In practice "Perfect" used to mean only that the timing was right, so a ball fouled straight back could be "Perfect". Now a swing shows when and where the bat met the ball.
+
+- **Two meters:** Early to late, and on top to under. They can be turned off in the pause menu, under "Batting help".
+- **One headline for both:** Such as "Right on time, but under the ball". "Perfect" and green need the timing, the middle of the ball, the good part of the bat and a ball that was hit well.
+- **Nothing is guessed:** The place comes from what the engine measured.
+- **Done when:** No foul, miss or weak hit is ever "Perfect", for both kinds of hitters, and everything fits on a small phone, upright and sideways.
+- **Pull request:** [#761](https://github.com/gumlark/blipit-legends/pull/761)
+- **Depends on:** 27.14. **Owner:** Play it yourself
+
+### Story 27.31: The pitcher walks to his basket, and hit balls roll until they lie still
+
+Two things between practice pitches that didn't look right. The pitcher shuffled to his basket in a crouch and reached through its wire. The next pitch came 1.8 seconds after a hit had landed, even with the ball still rolling, and then the ball was gone.
+
+- **The pitcher:** He stands up, walks over, takes a ball out over the rim and walks back. The basket is waist-high.
+- **The balls:** The camera stays with a fair ball until it lies still, at most 4 seconds. A tap still goes on at once. The last 12 balls stay on the field, and one that rolls on does so behind the next pitch.
+- **Done when:** His feet don't slide and his hand and legs stay clear of the wire, for both arms. No ball stops in the air or vanishes from the grass.
+- **Pull requests:** [#765](https://github.com/gumlark/blipit-legends/pull/765), [#766](https://github.com/gumlark/blipit-legends/pull/766)
+- **Depends on:** 27.19. **Owner:** Play it yourself, with Switch to the new engine

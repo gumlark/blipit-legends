@@ -16,7 +16,7 @@ import {
   readLeftGame,
 } from "@feat/saves/storage/leftGame";
 import { SaveStore } from "@feat/saves/storage/saveStore";
-import { readStartedGame } from "@feat/saves/storage/startedGame";
+import { keepStartedGame, readStartedGame } from "@feat/saves/storage/startedGame";
 import { SaveIsGone } from "@feat/saves/utils/savesMoved";
 import * as analytics from "@shared/utils/analytics";
 import * as rngModule from "@shared/utils/rng";
@@ -321,6 +321,42 @@ describe("GameInner — auto-save resume", () => {
       );
     };
     const onNew: SaveRecord = { ...slot, id: "game_new", onEngine: true };
+
+    it("waits for a game, then opens a save arriving from another tab once physics is ready", async () => {
+      const { useSaveStore } = await import("@feat/saves/hooks/useSaveStore");
+      const adapter = await import("@feat/gameplay/engineAdapter");
+      const ready = Promise.withResolvers<GameEngine>();
+      const load = vi.spyOn(adapter, "loadGameEngine").mockReturnValue(ready.promise);
+      const started = vi.fn();
+      const carryOver = vi.fn(async () => onNew);
+      const open = vi.fn<GameEngine["open"]>(async ({ id }) => gameAt(id, 33));
+      vi.mocked(SaveStore.listSaves).mockClear();
+      try {
+        const { container, rerender } = render(<Game onGameSessionStarted={started} />);
+        expect(await screen.findByTestId("no-game-new-game-button")).toBeVisible();
+        expect(load).not.toHaveBeenCalled();
+        expect(container.querySelector("[data-engine]")).toBeNull();
+
+        vi.mocked(useSaveStore).mockReturnValue({ ...useSaveStore(), saves: [slot] });
+        rerender(<Game onGameSessionStarted={started} />);
+        await vi.waitFor(() => expect(load).toHaveBeenCalledOnce());
+        expect(screen.queryByTestId("no-game-new-game-button")).toBeNull();
+        expect(container.querySelector("[data-engine]")).toBeNull();
+        expect(started).not.toHaveBeenCalled();
+        expect(rngModule.restoreRng).not.toHaveBeenCalled();
+
+        await act(async () =>
+          ready.resolve(makeIdleEngine({ requiresPhysics: true, carryOver, open })),
+        );
+        expect(carryOver).toHaveBeenCalledExactlyOnceWith(slot);
+        expect(open).toHaveBeenCalledOnce();
+        expect(started).toHaveBeenCalledOnce();
+        expect(container.querySelector("[data-engine]")).toHaveAttribute("data-engine", "new");
+        expect(SaveStore.listSaves).toHaveBeenCalledOnce();
+      } finally {
+        load.mockRestore();
+      }
+    });
 
     it("goes on with it", async () => {
       await resume([onNew], async ({ id }) => gameAt(id, 33));
@@ -1289,6 +1325,33 @@ describe("GameInner — pendingGameSetup prop (Exhibition Setup page auto-start)
     // restoreRng/restoreSeed are only called by the auto-resume (restore_game) path — must NOT fire
     expect(rngModule.restoreRng).not.toHaveBeenCalled();
     expect(rngModule.restoreSeed).not.toHaveBeenCalled();
+  });
+
+  it("waits for physics before restarting the same interrupted game", async () => {
+    const adapter = await import("@feat/gameplay/engineAdapter");
+    const ready = Promise.withResolvers<GameEngine>();
+    const load = vi.spyOn(adapter, "loadGameEngine").mockReturnValue(ready.promise);
+    const interrupted = {
+      setup: { ...pendingSetup, seed: SEED_STR },
+      gameInstanceId: "unfinished",
+      saveId: "first-save",
+    };
+    keepStartedGame(interrupted);
+    const begin = vi.fn(makeIdleEngine().begin);
+    try {
+      const { container } = render(<Game />);
+      await vi.waitFor(() => expect(load).toHaveBeenCalledOnce());
+      expect(readStartedGame()).toEqual(interrupted);
+      expect(screen.queryByTestId("no-game-new-game-button")).toBeNull();
+      expect(container.querySelector("[data-engine]")).toBeNull();
+
+      await act(async () => ready.resolve(makeIdleEngine({ requiresPhysics: true, begin })));
+      expect(begin).toHaveBeenCalledOnce();
+      expect(begin.mock.calls[0][0].view.gameInstanceId).toBe(interrupted.gameInstanceId);
+      expect(readStartedGame()).toBeNull();
+    } finally {
+      load.mockRestore();
+    }
   });
 
   it("starts the game again after a reload that came before its first save", async () => {

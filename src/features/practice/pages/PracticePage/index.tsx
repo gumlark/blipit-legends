@@ -3,11 +3,10 @@ import * as React from "react";
 import { PrimaryBtn } from "@gumlark/blipit-components/game/Home/styles";
 import Icon from "@shared/components/Icon";
 import PageContainer from "@shared/components/PageLayout/PageContainer";
-import { PageHeader } from "@shared/components/PageLayout/styles";
 import { stackedTitle } from "@shared/utils/mediaQueries";
 import { useNavigate } from "react-router";
 
-import { Batting, Content, HomeLink, Kinds, Lead, Pitching, Soon } from "./styles";
+import { Batting, Content, Kinds, Lead, Pitching, Soon } from "./styles";
 
 /** What there is to practice. */
 const PracticePage: React.FunctionComponent = () => {
@@ -16,11 +15,6 @@ const PracticePage: React.FunctionComponent = () => {
   return (
     <PageContainer data-testid="practice-page">
       <Content>
-        <PageHeader>
-          <HomeLink to="/">
-            <Icon name="back" size={18} /> Home
-          </HomeLink>
-        </PageHeader>
         <h1>Practice</h1>
         <Lead>Batting is ready. Pitching is coming soon.</Lead>
         <Kinds>

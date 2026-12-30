@@ -117,6 +117,11 @@ Why the stories in [epics.md](epics.md) are the way they are: what the owner ask
 - **One session instead of a game for each pitch (27.27):** Only proposed by us, not yet put to the owner.
 - **Practice that goes on (27.25):** **Settled by us:** It is kept for a few hours on the device only, and still counts for nothing.
 
+### Meters, the basket and rolling balls (27.30, 27.31)
+
+- **Two meters instead of one:** Timing alone was called "Perfect" even for a foul. **Turned down:** Working out the place from where the ball went, since the engine measures it.
+- **How long a rolling ball holds up the next pitch:** 4 seconds at most. In 500 test swings the next pitch came 3.3 seconds after a landing, against 1.8 before. **Turned down:** Waiting for every ball to stop, which would make a round drag.
+
 ### High scores (27.16) and the funky derby (27.18)
 
 - **Asked:** A list of best results, later. How long is a round?
@@ -133,7 +138,13 @@ Why the stories in [epics.md](epics.md) are the way they are: what the owner ask
 - **Pitching forms (18.59):** The owner allows the forms to change and to differ much more, as long as all are realistic. **Decided:** the form makes the pitch, instead of being only a look, and the owner sees different forms side by side first. **Open:** pitchers in leagues that have begun.
 - **Gloves (18.61), asked the same evening:** They should close much more and be pliable, because they are well used, and today they look like new mitts. The hand inside should be the pitcher's kind of hand, for all players. **Decided:** 18.58 is for every player, also inside the glove, and gloves get broken-in leather with a mitt for the catcher and a scoop for the first baseman. **Settled by us:** softer leather comes first and doesn't wait for the hand.
 - **Throwing and catching for real (18.62, 18.46), asked the same evening:** Real throwing from the players and real catching as well. **Decided:** fielders throw with the pitcher's body, hand and release, in a story of its own after 18.57, so that nothing is built twice. Catching was planned already, but its story only named throws, dives and ordinary catches. It now lists every kind, with ground balls, scoops in the dirt, leaps at the wall and everything the catcher takes. **Settled by us:** physics decides how a throw comes out, never where it goes. That stays with the fielders and the manager. **Open:** what a throwing body costs in a skipped game.
-- **Headgear that comes off (18.63, 21.27), asked the same evening:** Caps are soft and can fall off, somebody puts them back on, and players take them off now and then. Helmets the same, and the catcher's mask on a pop fly. A second kind of catcher's mask as an option. **Decided:** one story for all that leaves a head, because picking up, putting back on and lying on the ground are the same work, and a small one of its own for choosing the mask. **Settled by us:** the mask on a pop fly comes first, because it can be seen in most games. The soft cap comes after the hard helmet, because cloth costs more. A cap on the ground doesn't stop a play. **Open:** how often caps and helmets come off in real games.
+- **Headgear that comes off (18.63, 21.27), asked the same evening:** Caps are soft and can fall off, somebody puts them back on, and players take them off now and then. Helmets the same, and the catcher's mask on a pop fly. A second kind of catcher's mask as an option. **Decided:** one story for all that leaves a head, because picking up, putting back on and lying on the ground are the same work, and a small one of its own for choosing the mask. **Settled by us:** the mask on a pop fly comes first, because it can be seen in most games. The soft cap comes after the hard helmet, because cloth costs more. A cap on the ground doesn't stop a play. **Added by the owner the same night:** without a hat or helmet, the top of the head is still there. That is now a condition of 18.63, with a test over every face and hairstyle. **Open:** how often caps and helmets come off in real games.
+
+### Balls hit back at the pitcher, throws and the hand (18.43, 18.67, 18.58)
+
+- **Glove first:** The pitcher reacts after 0.2 seconds, measured on balls hit back at softball pitchers. What gets by his glove can strike his foot, leg, body or arm. A ball off him is still in flight, so a catch is an out. In 180 games he gloved 0.52 a game and was struck 0.23 times. Runs and double plays stayed within luck.
+- **Left for later:** His head, and how he looks when he is struck.
+- **One hand for everybody:** It knows bones, joints and forces, and nothing about baseball, so a bat, a glove and a throw can all use it.
 
 ### Sight, sun, glasses and soft parts (18.64 to 18.66, 21.28, 21.29, 13.56, 13.57)
 

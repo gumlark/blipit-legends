@@ -12,15 +12,10 @@
  *   - Pitching: A.Starter (36 outs, qualifies), R.Reliever (3 outs, does not qualify)
  */
 
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 
-import {
-  clickWithRetry,
-  importHistoryFixture,
-  loadFixture,
-  pauseGame,
-  startGameViaPlayBall,
-} from "../utils/helpers";
+import { clickWithRetry, importHistoryFixture, importTeamsFixture } from "../utils/helpers";
+import { pageTest as test } from "../utils/helpers.pages";
 
 // ── Team Summary + Leaders ────────────────────────────────────────────────────
 
@@ -32,8 +27,7 @@ test.describe("Team Summary and Leaders", () => {
    * Pitching: A.Starter (36 outs, qualifies), R.Reliever (3 outs, does not qualify).
    */
   async function seedSummaryAndOpen(page: Page) {
-    await loadFixture(page, "sample-save.json");
-    await pauseGame(page);
+    await importTeamsFixture(page, "fixture-teams.json", { minTeams: 2 });
     await importHistoryFixture(page, "team-summary-history.json");
     await page.goto("/stats");
     await expect(page.getByTestId("career-stats-page")).toBeVisible({ timeout: 15_000 });
@@ -134,8 +128,7 @@ test.describe("Team Summary and Leaders", () => {
 
 test.describe("Role-aware Player Career tabs", () => {
   async function seedForRoleAware(page: Page) {
-    await startGameViaPlayBall(page);
-    await pauseGame(page);
+    await importTeamsFixture(page, "fixture-teams.json", { minTeams: 2 });
     await importHistoryFixture(page, "team-summary-history.json");
   }
 

@@ -13,8 +13,8 @@ import { InfoPanel } from "./InfoPanel";
 import { type LookPart, PLAYER_TABS, type PlayerTab } from "./playerParts";
 import PlayerStatFields from "./PlayerStatFields";
 import { PlayerPanel } from "./playerStyles";
-import { Scroller } from "./Scroller";
 import { Tabs } from "./Tabs";
+import { ScrollArea } from "./workspaceStyles";
 
 type Props = {
   state: EditorState;
@@ -121,7 +121,7 @@ export const PlayerScreen: React.FunctionComponent<Props> = ({
         testId="player-tab"
         onOpen={onOpenTab}
       />
-      <Scroller
+      <ScrollArea
         role="tabpanel"
         id={PANEL_ID}
         aria-labelledby={tabId(PANEL_ID, tab)}
@@ -151,7 +151,7 @@ export const PlayerScreen: React.FunctionComponent<Props> = ({
             lookPanel()
           )}
         </PlayerPanel>
-      </Scroller>
+      </ScrollArea>
     </>
   );
 };
