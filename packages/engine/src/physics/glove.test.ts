@@ -264,6 +264,25 @@ describe("an ordinary catch of a batted ball", () => {
     expect(hard.closes).toBeGreaterThan(easy.closes + 0.005);
   });
 
+  it("comes in slower for a hand that goes with it, and is blown about once it is out", () => {
+    const path = thrownPath([0, -30], [0, 0], 30, 0, 0, undefined, 1.2);
+    const how = { running: true, careless: 1 };
+    const taken = (vz: number, wind: number) => {
+      let speed = 0;
+      const flyInto: BatPhysics["flyInto"] = (_, { position, velocity }) => {
+        speed = velocity.z;
+        return { position, velocity: { x: 0, y: 5, z: -2 }, spin: still, pouch: still };
+      };
+      const f = { ...receiver, vz };
+      const weather = { wind: [wind, 0], celsius: 22 } as const;
+      const out = receiveFly({ ...physics, flyInto }, path, 45, f, how, diceFor(1, 1), weather);
+      if (out.kind !== "deflected") throw Error("Expected it to jump out");
+      return { speed, x: ballAt(out.path, 45 + out.path.lands).x };
+    };
+    expect(taken(6, 0).speed).toBeLessThan(taken(0, 0).speed - 4);
+    expect(taken(0, 8).x).toBeGreaterThan(taken(0, 0).x + 0.02);
+  });
+
   it("is easier for a better fielder", () => {
     const good = catches(45, { running: false, careless: 0.6 });
     expect(good.aside).toBeLessThan(0.7 * easy.aside);

@@ -76,7 +76,7 @@ The `skid` on a fielding event names the movement and gives absolute ticks for t
 
 How far the hand is from the ball's line comes from the player and the chance. Rapier then moves the ball into the leather until the hand has closed. A better fielder closes it more firmly (`firm`, in newtons) and starts earlier (`late`), 0.03 s after the touch for an average one. A ball behind the edge of the leather by then, or still on its way in, is held, unless it is on its way out faster than the fingers can stop it. So a hard throw jumps out of a weak or late hand and a soft one doesn't. A ball that isn't held leaves as Rapier says. `yarn tsx scripts/physics/glove-map.ts` draws what each glove holds.
 
-Flies and line drives go into the same glove (`receiveFly`). The hand is farther from the ball's line on the run, and when the ball is there in less than 0.7 s, which also makes the hand close later. Nearly 1 in 100 comes out on an easy catch and 6 in 100 on a hard run. It stays in the air for the next glove. Ground balls that get away are still a matter of chance. A question takes about 4 ms and a game asks some 35, so a skipped game takes about 0.15 s longer.
+Flies and line drives go into the same glove (`receiveFly`). The hand is farther from the ball's line on the run, and when the ball is there in less than 0.7 s, which also makes the hand close later. Nearly 1 in 100 comes out on an easy catch and 6 in 100 on a hard run. It stays in the air for the next glove. Ground balls that get away are still a matter of chance. A question takes about 4 ms and a game asks some 50, so a skipped game takes about 0.2 s longer.
 
 ## Mistakes
 

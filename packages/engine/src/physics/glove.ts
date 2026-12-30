@@ -16,6 +16,7 @@ import {
   READY,
   stops,
 } from "./pocket";
+import { speedAt } from "./speedAt";
 
 /** An average fielder's chance to drop a ball on an ordinary play. */
 const USUAL = 0.0245;
@@ -85,18 +86,11 @@ export function gloveContact(
 }
 
 /** Where a ball is at `tick`, how fast it comes in, and how long it has been on its way. */
-const arriving = (path: BallPath, tick: number) => {
-  const at = ballAt(path, tick);
-  const age = tick - path.startTick;
-  // After a bounce, don't average across the reversal in vertical speed.
-  const dt = age > path.lands ? Math.min(1, age - path.lands) : 1;
-  const last = ballAt(path, tick - dt);
-  const velocity = scale(
-    { x: at.x - last.x, y: at.height - last.height, z: at.z - last.z },
-    TICKS / dt,
-  );
-  return { at, age, velocity };
-};
+const arriving = (path: BallPath, tick: number) => ({
+  at: ballAt(path, tick),
+  age: tick - path.startTick,
+  velocity: speedAt(path, tick),
+});
 
 /** How far the hand is from the line of a batted ball, in metres, on two chances in three. */
 const ASIDE = { routine: 0.032, running: 0.045 };

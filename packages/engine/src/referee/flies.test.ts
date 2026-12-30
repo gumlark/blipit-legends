@@ -2,9 +2,9 @@ import { loadPhysics } from "@gumlark/blipit-physics";
 import { beforeAll, describe, expect, it } from "vitest";
 
 import type { FielderNow, LivePlay } from "../contract";
-import { ballAt, type BatPhysics } from "../physics";
+import { ballAt, type BatPhysics, LEG } from "../physics";
 import { diceFor } from "../random";
-import { type PlayFact, tickPlay } from "./play";
+import { type Hands, type PlayFact, tickPlay } from "./play";
 
 let physics: BatPhysics;
 beforeAll(async () => {
@@ -85,9 +85,9 @@ const IN: Answer = { position: still, velocity: still, spin: still, pouch: still
 /** Up and out of the glove, back toward the plate. */
 const OUT: Answer = { ...IN, position: { ...still, z: -0.2 }, velocity: { x: 0, y: 4, z: -3 } };
 
-const tick = (play: LivePlay, answer: () => Answer, ticks = 1) => {
+const tick = (play: LivePlay, answer: () => Answer, ticks = 1, more: Partial<Hands> = {}) => {
   const facts: PlayFact[] = [];
-  const hands = { physics: { ...physics, flyInto: answer }, hard: {}, wild: {}, drop: {} };
+  const hands = { physics: { ...physics, flyInto: answer }, hard: {}, wild: {}, drop: {}, ...more };
   for (let i = 0; i < ticks; i++) tickPlay(play, hands, diceFor(3, 1), facts, true);
   return facts;
 };
@@ -117,6 +117,37 @@ describe.each(["P", "SS"] as const)("a line drive at the %s", (spot) => {
     const facts = tick(play, () => IN, 6);
     expect(facts).toContainEqual(expect.objectContaining({ type: "fielded", by: "3B" }));
     expect(play.caught).toBe(true);
+  });
+
+  it("is decided by the leather alone, and never dropped by chance after that", () => {
+    const play = liner(spot);
+    tick(play, () => IN, 1, { drop: { [spot]: 1000 }, hard: { [spot]: 1000 } });
+    expect(play.caught).toBe(true);
+  });
+
+  it("keeps whoever loses it busy, so that it isn't his again at once", () => {
+    const play = liner(spot);
+    tick(play, () => OUT);
+    expect(play.fielders[0]!.busyUntil).toBeGreaterThan(play.tick + 10);
+  });
+
+  it("lets a runner who waits on the bag go from the first touch", () => {
+    const play = liner(spot);
+    play.runners.push({ ...play.runners[0]!, id: "third", from: 3, touched: 3, along: 3 * LEG });
+    tick(play, () => OUT);
+    expect(play.ball).toMatchObject({ tip: { tagged: ["third"] } });
+  });
+
+  it("is a foul once it comes down, when it was first touched there", () => {
+    const play = liner(spot);
+    const wide = (x: number) => x + 40;
+    play.foul = true;
+    play.fielders[0]!.x = wide(0);
+    if (play.ball.mode !== "batted") throw Error("Expected a batted ball");
+    play.ball.path.points = play.ball.path.points.map(([t, x, y, z]) => [t, wide(x), y, z]);
+    const facts = tick(play, () => OUT, 90);
+    expect(facts).toContainEqual(expect.objectContaining({ type: "misplayed", by: spot }));
+    expect(play.over).toBe("foul");
   });
 
   it("flies on when the glove isn't where the ball is", () => {
