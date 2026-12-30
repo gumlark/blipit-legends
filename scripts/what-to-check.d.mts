@@ -5,6 +5,9 @@ export const whatToCheck: (files: string[]) => {
   unit: "none" | "changed" | "all";
   browser: boolean;
 };
+export const leftAfter: (
+  files: string[],
+) => ReturnType<typeof whatToCheck> & { phones: "extra" | "all" };
 export const withUsers: (
   name: string,
   manifests?: Record<

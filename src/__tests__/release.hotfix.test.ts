@@ -370,8 +370,14 @@ describe("a release, in a real repository", () => {
       merge_commit_sha: merged,
     });
     /** Runs a command with a `gh` that knows only these answers. */
-    const asking = (args: string[], runs: Record<string, Run[]>, pulls?: object[]) => {
+    const asking = (
+      args: string[],
+      runs: Record<string, Run[]>,
+      pulls?: object[],
+      more: { answers?: Record<string, unknown>; env?: Record<string, string> } = {},
+    ) => {
       const answers: Record<string, unknown> = {
+        ...more.answers,
         "repos/o/r/rules/branches/master": [
           { type: "deletion" },
           {
@@ -400,7 +406,7 @@ console.log(JSON.stringify(answer));
 `,
         { mode: 0o755 },
       );
-      return runWith(args, { GH_REPO: "o/r", PATH: `${bin}:${process.env.PATH}` });
+      return runWith(args, { GH_REPO: "o/r", PATH: `${bin}:${process.env.PATH}`, ...more.env });
     };
     /** Runs the gate without waiting. */
     const gate = (commit: string, runs: Record<string, Run[]>, pulls?: object[]) =>
@@ -501,6 +507,104 @@ console.log(JSON.stringify(answer));
       const { status, stdout } = gate(fixed, { [fixed]: [checks(5, "workflow_dispatch")] });
       expect(stdout).toContain(`have passed on ${fixed.slice(0, 9)}`);
       expect(status).toBe(0);
+    });
+
+    describe("which brings only what its pull request tested", () => {
+      const brings = (meanwhile?: () => void) => {
+        git("checkout", "--quiet", "-b", "claude/a");
+        const head = commit("Bats", { "src/a.ts": "two\n" });
+        git("checkout", "--quiet", "master");
+        meanwhile?.();
+        git("merge", "--quiet", "--no-ff", "-m", "Merge bats", "claude/a");
+        return head;
+      };
+      const pull = (head: string, base = "master") => ({
+        number: 5,
+        base: { ref: base },
+        head: { sha: head },
+      });
+      const green = checks(1, "pull_request");
+      const tested = (
+        head: string,
+        { runs = [green], pulls = [pull(head)], events = [{ event: "merged" }], on = "push" } = {},
+      ) => {
+        const { status, stdout } = asking(["tested-in"], { [head]: runs }, undefined, {
+          answers: {
+            [`repos/o/r/commits/${head}/pulls?per_page=100`]: pulls,
+            "repos/o/r/issues/5/events?per_page=100": events,
+          },
+          env: { GITHUB_EVENT_NAME: on },
+        });
+        // It never stops a workflow, which then runs everything.
+        expect(status).toBe(0);
+        if (stdout) expect(stdout).toBe(`tested-in=${head}\n`);
+        return stdout !== "";
+      };
+
+      it("names the commit that passed", () => {
+        const head = brings();
+        expect(tested(head)).toBe(true);
+        expect(tested(head, { on: "pull_request" })).toBe(false);
+        expect(tested(head, { on: "workflow_dispatch" })).toBe(false);
+      });
+
+      it("names none when something else was merged, even if the files are the same again", () => {
+        const head = brings(() => {
+          commit("Else", { "src/else.ts": "else\n" });
+          git("rm", "--quiet", "src/else.ts");
+          git("commit", "--quiet", "-m", "Not so");
+        });
+        expect(git("diff", head, "HEAD")).toBe("");
+        expect(tested(head)).toBe(false);
+      });
+
+      it("names none unless every check of the newest run is green", () => {
+        const head = brings();
+        const going = { ...green, jobs: [passed("lint"), { name: "build", status: "queued" }] };
+        for (const runs of [
+          [],
+          [going],
+          [{ ...green, jobs: [passed("lint")] }],
+          [checks(1, "pull_request", "failure")],
+          [green, checks(2, "pull_request", "cancelled")],
+          [checks(1, "push")],
+        ])
+          expect(tested(head, { runs })).toBe(false);
+      });
+
+      it("names none when the checks can have been those of another merge", () => {
+        const head = brings();
+        expect(tested(head, { pulls: [] })).toBe(false);
+        expect(tested(head, { pulls: [pull(head, "next")] })).toBe(false);
+        expect(tested(head, { pulls: [pull(head), pull(head, "next")] })).toBe(false);
+        expect(tested(head, { events: [{ event: "base_ref_changed" }] })).toBe(false);
+        // There may be more than one page of them.
+        expect(tested(head, { events: Array(100).fill({ event: "labeled" }) })).toBe(false);
+      });
+
+      it("names none for the cut of a release, which can pass without a test", () => {
+        git("checkout", "--quiet", "-b", "release/1.2.0");
+        expect(run("cut").stderr).toBe("");
+        const head = commit("Release 1.2.0", {});
+        git("checkout", "--quiet", "master");
+        git("merge", "--quiet", "--no-ff", "-m", "Merge the release", "release/1.2.0");
+        expect(tested(head)).toBe(false);
+      });
+
+      it("names none for a commit that is no merge, or when GitHub doesn't answer", () => {
+        const { stdout } = asking(["tested-in"], {}, undefined, {
+          answers: {},
+          env: { GITHUB_EVENT_NAME: "push" },
+        });
+        expect(stdout).toBe("");
+        brings();
+        const { status, stderr } = asking(["tested-in"], {}, undefined, {
+          answers: {},
+          env: { GITHUB_EVENT_NAME: "push" },
+        });
+        expect(status).toBe(0);
+        expect(stderr).toContain("so everything runs");
+      });
     });
 
     describe("which is only the cut of a release", () => {

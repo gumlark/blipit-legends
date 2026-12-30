@@ -3,8 +3,10 @@
  * checked-out merge commit, with at least two commits of history. When in doubt, and on every push
  * to master, everything runs.
  *
- * The one exception is the cut of a release from a commit that has passed everything. Then
- * `node scripts/release.ts passed-on` has named that commit in PASSED_ON, and nothing runs again.
+ * There are two exceptions. The cut of a release from a commit that has passed everything: then
+ * `node scripts/release.ts passed-on` has named that commit in PASSED_ON, and nothing runs again. And
+ * a merge of files that have passed in their pull request: then `node scripts/release.ts tested-in`
+ * has named its commit in TESTED_IN, and only what the pull request left out runs.
  *
  * It prints these outputs. The workflows skip a check only when told to, so if one were missing,
  * the check would run.
@@ -14,6 +16,7 @@
  * - unit: which of the app's unit tests run: "all", "changed" (those that import, directly or not,
  *   a file that changed) or "none".
  * - browser: "true" when the browser tests run.
+ * - phones: "extra" when they run only on the phones that pull requests leave out, or else "all".
  */
 import { execFileSync } from "node:child_process";
 import { appendFileSync, existsSync, readdirSync, readFileSync } from "node:fs";
@@ -123,7 +126,21 @@ export const whatToCheck = (files) => {
   };
 };
 
-/** What the pull request changes. A moved file counts under its old name too. */
+/** What a pull request with these files left out, which is what is left to run once it is merged. */
+export const leftAfter = (files) => {
+  const done = whatToCheck(files);
+  const packages = PACKAGES.filter((name) => !done.packages.includes(name));
+  return {
+    docsOnly: !done.docsOnly && packages.length === 0,
+    packages,
+    // Tests of only what changed don't count the coverage.
+    unit: done.unit === "all" ? "none" : "all",
+    browser: true,
+    phones: done.browser ? "extra" : "all",
+  };
+};
+
+/** What the pull request changes, also once it is merged. A moved file counts under its old name too. */
 const changedFiles = () =>
   execFileSync("git", ["diff", "--name-only", "--no-renames", "-z", "HEAD^1", "HEAD"], {
     encoding: "utf8",
@@ -133,23 +150,29 @@ const changedFiles = () =>
     .filter(Boolean);
 
 const main = () => {
-  const passedOn = process.env.PASSED_ON;
-  if (passedOn)
-    console.log(`All of it has passed on ${passedOn}, and only a release was cut since.`);
+  const { PASSED_ON, TESTED_IN, GITHUB_EVENT_NAME } = process.env;
+  if (PASSED_ON)
+    console.log(`All of it has passed on ${PASSED_ON}, and only a release was cut since.`);
+  else if (TESTED_IN) console.log(`These files have passed on ${TESTED_IN}. This runs the rest.`);
   let files = [];
-  if (process.env.GITHUB_EVENT_NAME === "pull_request") {
+  if (GITHUB_EVENT_NAME === "pull_request" || TESTED_IN) {
     try {
       files = changedFiles();
     } catch (error) {
       console.warn(`Could not list the changed files, so everything runs. ${error}`);
     }
   }
-  const { docsOnly, packages, unit, browser } = passedOn ? NOTHING : whatToCheck(files);
+  const choose = () => {
+    if (PASSED_ON) return NOTHING;
+    return TESTED_IN && files.length > 0 ? leftAfter(files) : whatToCheck(files);
+  };
+  const { docsOnly, packages, unit, browser, phones = "all" } = choose();
   const outputs = [
     `docs-only=${docsOnly}`,
     `packages=${packages.map((name) => `--filter=${MANIFESTS[name].name}`).join(" ") || "none"}`,
     `unit=${unit}`,
     `browser=${browser}`,
+    `phones=${phones}`,
   ].join("\n");
   console.log(outputs);
   if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `${outputs}\n`);

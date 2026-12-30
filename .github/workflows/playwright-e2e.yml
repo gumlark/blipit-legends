@@ -35,13 +35,16 @@ jobs:
     permissions:
       contents: read
       actions: read
+      issues: read
+      pull-requests: read
     outputs:
       browser: ${{ steps.changes.outputs.browser }}
+      phones: ${{ steps.changes.outputs.phones }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
         with:
-          fetch-depth: 2
+          fetch-depth: 0
 
       # First, so that no slow test starts for a pull request that still needs a push.
       - name: Use Node.js
@@ -62,10 +65,18 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: node scripts/release.ts passed-on >> "$GITHUB_OUTPUT"
 
+      - name: See whether a pull request has tested these files
+        id: pull
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: node scripts/release.ts tested-in >> "$GITHUB_OUTPUT"
+
       - name: See what the pull request needs
         id: changes
         env:
           PASSED_ON: ${{ steps.tested.outputs.passed-on }}
+          TESTED_IN: ${{ steps.pull.outputs.tested-in }}
         run: node scripts/what-to-check.mjs
 
   e2e:
@@ -89,6 +100,7 @@ jobs:
       max-parallel: 10
       # A pull request leaves out the Pixel 5 and the iPhone 15 Pro Max, whose screens are nearly the
       # same size as those of the Pixel 7 and the iPhone 15. They run after the merge, on master.
+      # When the same files have passed in a pull request, only those two are left (`phones`).
       # A release runs them before it too, because release.yml then doesn't wait for master's run.
       matrix:
         include:
@@ -97,36 +109,28 @@ jobs:
             shardIndex: 1
             shardTotal: 4
             projects: >-
-              --project=determinism
-              --project=desktop
-              --project=pixel-7
+              ${{ needs.select-browser.outputs.phones != 'extra' && '--project=determinism --project=desktop --project=pixel-7' || '' }}
               ${{ (github.event_name != 'pull_request' || startsWith(github.head_ref, 'release/')) && '--project=pixel-5' || '' }}
             grepInvert: --grep-invert "@league"
           - browser: chromium
             shardIndex: 2
             shardTotal: 4
             projects: >-
-              --project=determinism
-              --project=desktop
-              --project=pixel-7
+              ${{ needs.select-browser.outputs.phones != 'extra' && '--project=determinism --project=desktop --project=pixel-7' || '' }}
               ${{ (github.event_name != 'pull_request' || startsWith(github.head_ref, 'release/')) && '--project=pixel-5' || '' }}
             grepInvert: --grep-invert "@league"
           - browser: chromium
             shardIndex: 3
             shardTotal: 4
             projects: >-
-              --project=determinism
-              --project=desktop
-              --project=pixel-7
+              ${{ needs.select-browser.outputs.phones != 'extra' && '--project=determinism --project=desktop --project=pixel-7' || '' }}
               ${{ (github.event_name != 'pull_request' || startsWith(github.head_ref, 'release/')) && '--project=pixel-5' || '' }}
             grepInvert: --grep-invert "@league"
           - browser: chromium
             shardIndex: 4
             shardTotal: 4
             projects: >-
-              --project=determinism
-              --project=desktop
-              --project=pixel-7
+              ${{ needs.select-browser.outputs.phones != 'extra' && '--project=determinism --project=desktop --project=pixel-7' || '' }}
               ${{ (github.event_name != 'pull_request' || startsWith(github.head_ref, 'release/')) && '--project=pixel-5' || '' }}
             grepInvert: --grep-invert "@league"
           # WebKit takes longest, so it has five parts: tablet + iPhone devices. Three workers, since a
@@ -135,45 +139,40 @@ jobs:
             shardIndex: 1
             shardTotal: 5
             projects: >-
-              --project=tablet
+              ${{ needs.select-browser.outputs.phones != 'extra' && '--project=tablet --project=iphone-15' || '' }}
               ${{ (github.event_name != 'pull_request' || startsWith(github.head_ref, 'release/')) && '--project=iphone-15-pro-max' || '' }}
-              --project=iphone-15
               --workers=3
             grepInvert: --grep-invert "@league"
           - browser: webkit
             shardIndex: 2
             shardTotal: 5
             projects: >-
-              --project=tablet
+              ${{ needs.select-browser.outputs.phones != 'extra' && '--project=tablet --project=iphone-15' || '' }}
               ${{ (github.event_name != 'pull_request' || startsWith(github.head_ref, 'release/')) && '--project=iphone-15-pro-max' || '' }}
-              --project=iphone-15
               --workers=3
             grepInvert: --grep-invert "@league"
           - browser: webkit
             shardIndex: 3
             shardTotal: 5
             projects: >-
-              --project=tablet
+              ${{ needs.select-browser.outputs.phones != 'extra' && '--project=tablet --project=iphone-15' || '' }}
               ${{ (github.event_name != 'pull_request' || startsWith(github.head_ref, 'release/')) && '--project=iphone-15-pro-max' || '' }}
-              --project=iphone-15
               --workers=3
             grepInvert: --grep-invert "@league"
           - browser: webkit
             shardIndex: 4
             shardTotal: 5
             projects: >-
-              --project=tablet
+              ${{ needs.select-browser.outputs.phones != 'extra' && '--project=tablet --project=iphone-15' || '' }}
               ${{ (github.event_name != 'pull_request' || startsWith(github.head_ref, 'release/')) && '--project=iphone-15-pro-max' || '' }}
-              --project=iphone-15
               --workers=3
             grepInvert: --grep-invert "@league"
           - browser: webkit
             shardIndex: 5
             shardTotal: 5
             projects: >-
-              --project=tablet
+              ${{ needs.select-browser.outputs.phones != 'extra' && '--project=tablet --project=iphone-15' || '' }}
               ${{ (github.event_name != 'pull_request' || startsWith(github.head_ref, 'release/')) && '--project=iphone-15-pro-max' || '' }}
-              --project=iphone-15
               --workers=3
             grepInvert: --grep-invert "@league"
           # League shard: runs only @league-tagged tests on desktop chromium
@@ -185,6 +184,11 @@ jobs:
 
     outputs:
       browser: ${{ needs.select-browser.outputs.browser }}
+      phones: ${{ needs.select-browser.outputs.phones }}
+
+    # The leagues run on none of the phones that pull requests leave out.
+    env:
+      NEEDED: ${{ needs.select-browser.outputs.browser == 'true' && (needs.select-browser.outputs.phones != 'extra' || matrix.browser != 'league') }}
 
     steps:
       - name: Require successful browser selection
@@ -192,7 +196,7 @@ jobs:
         run: exit 1
 
       - name: Checkout
-        if: needs.select-browser.outputs.browser == 'true'
+        if: env.NEEDED == 'true'
         uses: actions/checkout@v4
         with:
           # The merge commit and what it was merged into.
@@ -203,31 +207,31 @@ jobs:
       # it here (with the real container HOME) makes git commands work correctly
       # (e.g. Husky hooks during yarn install).
       - name: Mark workspace as safe git directory
-        if: needs.select-browser.outputs.browser == 'true'
+        if: env.NEEDED == 'true'
         run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
 
       - name: Use Node.js
-        if: needs.select-browser.outputs.browser == 'true'
+        if: env.NEEDED == 'true'
         uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
 
       - name: Enable Corepack
-        if: needs.select-browser.outputs.browser == 'true'
+        if: env.NEEDED == 'true'
         run: corepack enable
 
       - name: Install dependencies
-        if: needs.select-browser.outputs.browser == 'true'
+        if: env.NEEDED == 'true'
         uses: ./.github/actions/yarn-install
         with:
           runtime: mcr.microsoft.com/playwright:v1.58.2-noble
 
       - name: Build app
-        if: needs.select-browser.outputs.browser == 'true'
+        if: env.NEEDED == 'true'
         run: yarn build
 
       - name: Run Playwright E2E tests
-        if: needs.select-browser.outputs.browser == 'true'
+        if: env.NEEDED == 'true'
         run: node scripts/browser-tests.mjs ${{ matrix.shardIndex }}/${{ matrix.shardTotal }} ${{ matrix.projects }} ${{ matrix.grep || '' }} ${{ matrix.grepInvert || '' }}
         env:
           CI: true
@@ -236,7 +240,7 @@ jobs:
 
       # Post a one-line summary to the GitHub Actions job summary for quick visibility.
       - name: Post job summary
-        if: always() && needs.select-browser.result == 'success' && needs.select-browser.outputs.browser == 'true'
+        if: always() && needs.select-browser.result == 'success' && env.NEEDED == 'true'
         run: |
           echo "## E2E Results" >> $GITHUB_STEP_SUMMARY
           echo "Shard: ${{ matrix.browser }}-${{ matrix.shardIndex }}/${{ matrix.shardTotal }} | Retries enabled: 2" >> $GITHUB_STEP_SUMMARY
@@ -244,7 +248,7 @@ jobs:
       # Always upload the blob report so the merge-reports job can combine
       # results from all shards into a single HTML report.
       - name: Upload blob report
-        if: always() && needs.select-browser.result == 'success' && needs.select-browser.outputs.browser == 'true'
+        if: always() && needs.select-browser.result == 'success' && env.NEEDED == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: blob-report-${{ matrix.browser }}-${{ matrix.shardIndex }}
@@ -255,7 +259,7 @@ jobs:
       # Keep raw test-results (traces, screenshots, videos) for debugging
       # failures without having to re-run.
       - name: Upload test artifacts on failure
-        if: failure() && needs.select-browser.result == 'success' && needs.select-browser.outputs.browser == 'true'
+        if: failure() && needs.select-browser.result == 'success' && env.NEEDED == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: test-results-${{ matrix.browser }}-${{ matrix.shardIndex }}
@@ -330,7 +334,7 @@ jobs:
           merge-multiple: true
 
       - name: Verify all shard reports are present
-        run: node scripts/ci/validate-playwright-reports.mjs all-blob-reports
+        run: node scripts/ci/validate-playwright-reports.mjs all-blob-reports ${{ needs.e2e.outputs.phones }}
 
       - name: Merge into HTML report
         run: npx playwright merge-reports --reporter html ./all-blob-reports

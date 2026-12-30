@@ -174,14 +174,11 @@ export const pocketAt = ({ palm, opens }: GloveMoment): Vec3 => {
   return [at(0), at(1) - BALL_RADIUS, at(2)];
 };
 
-/** The ball's way from `t` on through a glove that doesn't hold it and is `moved` that far. */
-export const throughGlove = (
-  glove: readonly GloveMoment[],
-  { t, moved }: { t: number; moved: Vec3 },
-): Flight[] => {
+/** The ball's way from `t` on through a glove that doesn't hold it. */
+export const throughGlove = (glove: readonly GloveMoment[], t: number): Flight[] => {
   const keys = glove.map(({ tick, ball }) => ({
     t: t + (tick - glove[0].tick) / TICKS,
-    at: onField([ball[0] + moved[0], ball[1] + moved[1], ball[2] + moved[2]]),
+    at: onField(ball),
   }));
   return keys.slice(1).map((next, i) => ({
     t0: keys[i].t,
