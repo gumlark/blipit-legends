@@ -20,11 +20,18 @@ const NAME = "forces-fastball";
 const apart = (a: Vec3, b: Vec3) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
 
 let game: PracticeGame;
+let lefty: PracticeGame;
 beforeAll(async () => {
-  game = practiceGame(startEngineGame().view(), 7, await loadGamePhysics());
+  const physics = await loadGamePhysics();
+  const view = startEngineGame().view();
+  game = practiceGame(view, 7, physics);
+  const starter = view.rosterPitchers[1][view.activePitcherIdx[1]]!;
+  const [visitors, hosts] = view.handednessByTeam;
+  const turned = { ...hosts, [starter]: "L" as const };
+  lefty = practiceGame({ ...view, handednessByTeam: [visitors, turned] }, 7, physics);
 });
-const thrown = (number: number, x = 0.4) =>
-  game.pitch(number, { kind: "fastball", target: { x, y: 0 }, forced: NAME });
+const thrown = (number: number, { x = 0.4, by = game } = {}) =>
+  by.pitch(number, { kind: "fastball", target: { x, y: 0 }, forced: NAME });
 
 const pitcherOf = ({ script }: LivePitch) => script.actors.find(({ role }) => role === "P")!;
 const jointsAt = (pitch: LivePitch, t: number): Vec3[] => {
@@ -38,11 +45,12 @@ describe("the pitch that muscles and fingers throw", () => {
     expect(FORCED[NAME].release).toEqual({ at, velocity, spin });
   });
 
-  it("leaves the hand where it is, as fast and turning as the forces made it", () => {
-    const pitch = thrown(1);
+  it.each(["R", "L"])("leaves the %s hand where it is, as fast as the forces made it", (hand) => {
+    const pitch = thrown(1, { by: hand === "L" ? lefty : game });
     const { flight } = pitch;
     const live = showPitch(pitch.answer({ swing: false }));
     const { release, script } = live;
+    expect(pitcherOf(live).throws).toBe(hand);
     const before = sampleBall(script, release - 1e-4)!;
     expect(apart(before, flight.release!)).toBeLessThan(0.02);
     const speed = apart(sampleBall(script, release - 0.001)!, sampleBall(script, release - 0.002)!);
@@ -50,14 +58,22 @@ describe("the pitch that muscles and fingers throw", () => {
     expect(flight.speed * 2.237).toBeCloseTo(86, 0);
     expect((Math.hypot(...flight.spin!) * 30) / Math.PI).toBeCloseTo(1808, -1);
     expect(flight.spot.x).toBe(0.4);
+    // It goes on the way the hand was moving, so the body faces the way it was worked out.
+    const [a, b, c] = [-2e-3, -1e-4, 2e-3].map((off) => sampleBall(script, release + off)!);
+    const bends =
+      Math.atan2(b![0] - a![0], b![2] - a![2]) - Math.atan2(c![0] - b![0], c![2] - b![2]);
+    expect(Math.abs(bends)).toBeLessThan(0.05);
   });
 
   it.each([
-    ["the first pitch", null],
-    ["one after another", 0.6],
-  ] as const)("joins the windup and the finish without a jump, as %s", (_, watched) => {
-    const first = showPitch(thrown(1, -0.5).answer({ swing: false }));
-    const next = showPitch(thrown(2).answer({ swing: false }));
+    ["the first pitch", "R", null],
+    ["one after another", "R", 0.6],
+    ["the first pitch", "L", null],
+    ["one after another", "L", 0.6],
+  ] as const)("joins windup and finish without a jump, as %s, %s", (_, hand, watched) => {
+    const by = hand === "L" ? lefty : game;
+    const first = showPitch(thrown(1, { x: -0.5, by }).answer({ swing: false }));
+    const next = showPitch(thrown(2, { by }).answer({ swing: false }));
     const left = watched === null ? null : { script: first.script, time: first.plate + watched };
     const { pitch, begins } = followOn(next, left);
     const frame = 1 / 60;

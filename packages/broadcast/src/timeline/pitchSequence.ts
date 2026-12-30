@@ -145,11 +145,11 @@ const turnedFrom = (a: number, b: number): number =>
   Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
 
 /** Radians that a throw is turned from the way it was worked out, which is how a pitcher aims it. */
-const facingOf = ({ forced, releaseVelocity }: PitchFlight): number => {
+const facingOf = ({ forced, releaseVelocity }: PitchFlight, throws: "L" | "R"): number => {
   if (!forced || !releaseVelocity) return 0;
   const [x, , z] = releaseVelocity;
   const [own, , ahead] = FORCED[forced].release.velocity;
-  return Math.atan2(x, z) - Math.atan2(own, ahead);
+  return Math.atan2(x, z) - Math.atan2(throws === "R" ? own : -own, ahead);
 };
 
 /** Pitcher comes set and throws; catcher, umpire and batter prepare; the ball is on its way. */
@@ -184,7 +184,7 @@ export const deliver = (
       actor.arrival,
     );
     const latest = role === "P" ? set : release;
-    const aims = role === "P" ? yaw + (forced ? facingOf(flown!) : 0) : yaw;
+    const aims = role === "P" ? yaw + (forced ? facingOf(flown!, pitcher.track.throws) : 0) : yaw;
     if (turnedFrom(actor.where(t).yaw, aims) > (aims === yaw ? 0.12 : 0))
       actor.face(t, aims, Math.max(0.2, latest - t));
   }
