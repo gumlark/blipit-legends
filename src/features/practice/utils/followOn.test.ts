@@ -103,6 +103,18 @@ describe("from one pitch to the next", () => {
     }
   });
 
+  it("never shuts a glove without a ball in it", () => {
+    const last = letGo(1);
+    expect(actorOf(last, "C").ballInGlove).toEqual([]);
+    const { pitch, takes } = followOn(letGo(2), { script: last.script, time: last.plate + 0.65 });
+    const pitcher = actorOf(pitch, "P");
+    // The ball goes into his glove with his hand around it, and nobody throws it back to him.
+    for (const [from, to] of pitcher.ballInGlove!) expect(to, `from ${from}`).toBeLessThan(takes);
+    const hand = pitcher.throws === "R" ? "gripL" : "gripR";
+    for (let t = takes; t < pitch.script.duration; t += 0.1)
+      expect(sampleActor(pitcher, t).pose[hand], (t - pitch.release).toFixed(1)).toBeLessThan(0.75);
+  });
+
   it("takes somebody who bats from the other side now for somebody new", async () => {
     const view = startEngineGame().view();
     const left = view.lineupOrder.map((ids) => Object.fromEntries(ids.map((id) => [id, "L"])));

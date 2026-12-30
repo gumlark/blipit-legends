@@ -1,5 +1,5 @@
 import { getMotionInfo } from "@blipit/scene3d/motion";
-import { gameBallShows, hidesGameBall } from "@blipit/scene3d/timeline/sampling";
+import { gameBallShows, handPoint, hidesGameBall } from "@blipit/scene3d/timeline/sampling";
 import type { ActorSegment, ActorTrack, BallSegment } from "@blipit/scene3d/timeline/types";
 
 /** Hands and ball agree: nobody works a ball they don't have, and fingers close only on a real one. */
@@ -74,6 +74,34 @@ const glovesOn = ({ ball, spareBalls }: Balls, role: ActorTrack["role"]): Span[]
   ]);
 };
 
+/** Metres between the hands within which the bare one is inside the glove. */
+const INSIDE = 0.15;
+/** Seconds between two looks at where the hands are. */
+const LOOKS = 0.05;
+
+/** A pitcher's hand waits at the ball in his glove, which can't shut on it. */
+const handInside = (track: ActorTrack, spans: readonly Span[]): Span[] =>
+  spans.flatMap(([from, to]) =>
+    track.segments
+      .filter(({ motion, t0, t1 }) => motion.startsWith("pitch_") && t0 < to && t1 > from)
+      .flatMap(({ t0, t1 }) => {
+        const [a, b] = [Math.max(from, t0), Math.min(to, t1)];
+        const looks = Array.from({ length: Math.ceil((b - a) / LOOKS) }, (_, i) => a + i * LOOKS);
+        return looks
+          .filter((t) => {
+            const [glove, bare] = [handPoint(track, t, "glove"), handPoint(track, t, "throwing")];
+            return Math.hypot(...glove.map((v, i) => v - bare[i]!)) < INSIDE;
+          })
+          .map((t) => [t - REACHES_IN, t + LOOKS] as const);
+      }),
+  );
+
+/** When his glove is shut around a ball. */
+const shutBy = (track: ActorTrack, balls: Balls): Span[] => {
+  const spans = joined([...(track.ballInGlove ?? []), ...glovesOn(balls, track.role)]);
+  return track.role === "P" ? joined(handInside(track, spans)).reduce(without, spans) : spans;
+};
+
 export const handleBall = (
   actors: readonly ActorTrack[],
   { ball, spareBalls }: Balls,
@@ -111,10 +139,7 @@ export const handleBall = (
           ? [[s.t0, s.t1, s.grip] as const]
           : [],
       ),
-      ballInGlove: [
-        ...(track.ballInGlove ?? []),
-        ...glovesOn({ ball: played, spareBalls: spares }, track.role),
-      ],
+      ballInGlove: shutBy(track, { ball: played, spareBalls: spares }),
     })),
   };
 };

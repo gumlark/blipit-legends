@@ -411,7 +411,7 @@ export class Defense {
           if (seen.length) (actor.track.spills ??= []).push(seen);
         }
         this.loosePath = step.deflection;
-      }
+      } else if (!step.untouched) draft.drop(t, role);
       draft.sound(t, "glove_catch", at, 0.35);
       return;
     }

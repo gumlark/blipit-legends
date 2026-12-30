@@ -2,10 +2,15 @@ import { getMotionInfo } from "@blipit/scene3d/motion";
 import type { MotionName } from "@blipit/scene3d/motion/types";
 import { gameBallShows, handPoint, sampleActor } from "@blipit/scene3d/timeline/sampling";
 import type { ActorTrack } from "@blipit/scene3d/timeline/types";
+import type { PlayEvent } from "@feat/gameplay/context/playEvents";
+import { loadGameEngine } from "@feat/gameplay/engineAdapter";
+import { currentMovement } from "@feat/gameplay/engineAdapter/physics";
 import { beforeAll, expect, it } from "vitest";
 
+import { startEngineGame } from "@test/helpers/engine";
 import { takeTurn } from "@test/helpers/takeTurn";
 
+import { buildPlayScript } from "../timeline/buildScript";
 import type { PlayScript } from "../timeline/playScript";
 import { distance, filmGame, isShown, label, segmentAt } from "./games.testHelper";
 
@@ -106,12 +111,18 @@ const gloveGrip = (track: ActorTrack, t: number): number => {
 };
 /** Seconds after the touch by which it has had time to shut. */
 const SHUT_BY = 0.05;
+/** Seconds that a glove takes to give way to the hand inside it, at most. */
+const GIVES_WAY = 0.15;
+const between = (track: ActorTrack, t: number) =>
+  distance(handPoint(track, t, "glove"), handPoint(track, t, "throwing"));
 
 /** Reported: "the glove should close much more". It stayed open around every ball. */
 it("a glove shuts around the ball and stays shut until the ball is taken out", async () => {
   const open: string[] = [];
   const early: string[] = [];
-  let caught = 0;
+  /** Shut although the bare hand is inside, or has just come for the ball. */
+  const inTheWay: string[] = [];
+  let [caught, taken, waits] = [0, 0, 0];
   for (const script of game) {
     await takeTurn();
     for (const ball of [script.ball, ...script.spareBalls])
@@ -127,12 +138,67 @@ it("a glove shuts around the ball and stays shut until the ball is taken out", a
         const name = `${s.by} ${segmentAt(track, s.t0).motion}`;
         if (flew && s.t0 > 0.1 && gloveGrip(track, s.t0 - 0.02) > 0.75)
           early.push(label(script, name, s.t0));
-        for (let t = s.t0 + SHUT_BY; t < until - 0.11; t += 0.1)
+        const next = ball[i + 1];
+        if (next?.kind === "held" && next.hand === "throwing" && next.t0 < script.duration) {
+          taken++;
+          if (gloveGrip(track, next.t0) > 0.75) inTheWay.push(label(script, name, next.t0));
+        }
+        for (let t = s.t0 + SHUT_BY; t < until - 0.11; t += 0.1) {
+          const pitches = [t - GIVES_WAY, t, t + GIVES_WAY].map((at) =>
+            segmentAt(track, at).motion.startsWith("pitch_"),
+          );
+          if (pitches[1] || pitches[2]) {
+            // The pitcher's hand waits in his glove, round the ball.
+            const near = [t - GIVES_WAY, t, t + GIVES_WAY].map((at) => between(track, at));
+            if (pitches.every(Boolean) && Math.max(...near) < 0.14 && t - GIVES_WAY > s.t0) {
+              waits++;
+              if (gloveGrip(track, t) > 0.75) inTheWay.push(label(script, `${name} in`, t));
+            }
+            if (Math.min(...near) < 0.35) continue;
+          }
           if (gloveGrip(track, t) < 0.98 || gloveGrip(track, t) > 1)
             open.push(label(script, name, t));
+        }
       }
   }
   expect(caught).toBeGreaterThan(200);
   expect(open.length, open.slice(0, 9).join()).toBe(0);
   expect(early.length, early.slice(0, 9).join()).toBe(0);
+  expect(taken).toBeGreaterThan(100);
+  expect(waits).toBeGreaterThan(100);
+  expect(inTheWay.length, inTheWay.slice(0, 9).join()).toBe(0);
+}, 600_000);
+
+/** Grounders and flies that got away left the glove open, as if the ball had missed it. */
+it("a glove starts to shut around a ball that jumps out of it, and opens again", async () => {
+  const engine = await loadGameEngine();
+  let dropped = 0;
+  for (const seed of [1, 2, 3, 20, 22]) {
+    await takeTurn();
+    const game = startEngineGame(seed, {}, engine);
+    const events = new Map<number, PlayEvent>();
+    game.playOut(() => game.events().forEach((event) => events.set(event.seq, event)));
+    for (const event of events.values()) {
+      if (event.kind !== "pitch") continue;
+      const steps = event.recorded?.steps ?? [];
+      const up = steps.find((s) => s.type === "fielded" || s.type === "misplayed");
+      if (up?.type !== "misplayed" || up.how !== "drop" || up.untouched || up.skid) continue;
+      const script = buildPlayScript(event, {
+        stage: null,
+        pacing: "realistic",
+        movement: currentMovement(),
+      });
+      const track = script.actors.find(({ playerId }) => playerId === up.by)!;
+      const touches = script.cues.filter((c) => c.kind === "sound" && c.sound === "glove_catch");
+      const [from, to] = track.ballInGlove?.find(([t]) => touches.some((c) => c.t === t)) ?? [0, 0];
+      const name = label(script, `${seed} ${track.role}`, from);
+      expect(to - from, name).toBeCloseTo(0.02);
+      const waiting = gloveGrip({ ...track, ballInGlove: [] }, to);
+      const share = (gloveGrip(track, to) - waiting) / (1 - waiting);
+      expect(share, name).toBeGreaterThan(0.2);
+      expect(share, name).toBeLessThan(0.7);
+      dropped++;
+    }
+  }
+  expect(dropped).toBeGreaterThan(2);
 }, 600_000);
