@@ -197,6 +197,8 @@ export interface BigNetTouch {
   spin?: Vec3;
   /** Where the ball is, seconds after the touch, as soon as whoever draws the net worked it out. */
   falls?: ((since: number) => Vec3) | undefined;
+  /** Seconds after the touch up to which that is worked out so far. Without end once all of it is. */
+  known?: (() => number) | undefined;
   /** How it has turned since then, and radians a second about each axis. */
   turns?: ((since: number) => { turn: Quat; spin: Vec3 }) | undefined;
 }

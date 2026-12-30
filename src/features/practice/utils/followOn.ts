@@ -266,8 +266,7 @@ const ballsFrom = (
   { script, release }: LivePitch,
   { left, begins, takes }: { left: LeftAt; begins: number; takes: number },
 ): { ball: BallSegment[]; spareBalls: BallSegment[][] } => {
-  const { time } = left;
-  const was = outOfBigNet(left.script);
+  const { script: was, time } = left;
   const later = begins - time;
   const last = goesOnBy(looseFrom(was, was.ball, time), later);
   const lies = goesOnBy(looseFrom(was, was.ball, takes - later), later);
@@ -300,7 +299,8 @@ const stillHeard = (left: LeftAt, begins: number): Cue[] =>
  * ball out of the basket, and the hitter gets ready again. Another pitcher is there already.
  * With an empty basket he waits until the catcher has thrown him more.
  */
-export const followOn = (pitch: LivePitch, left: LeftAt | null, isEmpty = false): Follows => {
+export const followOn = (pitch: LivePitch, before: LeftAt | null, isEmpty = false): Follows => {
+  const left = before && { ...before, script: outOfBigNet(before.script) };
   const { release, script } = pitch;
   const takes = release - TAKES;
   /** The same one on the last pitch, if it is the same one. */

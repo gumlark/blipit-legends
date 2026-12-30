@@ -2,10 +2,18 @@ import "fake-indexeddb/auto";
 
 import type { PlayScript } from "@blipit/broadcast/timeline/playScript";
 import type { Vec3 } from "@blipit/scene3d/field/geometry";
+import { groundHeight } from "@blipit/scene3d/field/ground";
 import type { Quat } from "@blipit/scene3d/motion/types";
+import { NetSwing } from "@blipit/scene3d/physics/netSwing";
+import {
+  distanceToWall,
+  HOME_PLATE_U,
+  offsetPoint,
+} from "@blipit/scene3d/renderer/ballpark/layout";
 import { sampleBallTurn } from "@blipit/scene3d/timeline/ballTurn";
 import { sampleBall, sampleSpareBall } from "@blipit/scene3d/timeline/sampling";
 import type { BigNetTouch } from "@blipit/scene3d/timeline/types";
+import R from "@dimforge/rapier3d-compat";
 import { loadGamePhysics } from "@feat/gameplay/engineAdapter/physics";
 import { practiceGame } from "@feat/gameplay/engineAdapter/practice";
 import { describe, expect, it } from "vitest";
@@ -16,6 +24,8 @@ import { BattingRound } from "./battingRound";
 import { netBehind, outOfBigNet } from "./outOfBigNet";
 
 const FRAME = 1 / 60;
+/** How far behind the plate the net hangs, a little to the side. */
+const bigNetSpot = (x: number) => Math.sqrt(offsetPoint(HOME_PLATE_U, 0.12)[1] ** 2 - x * x);
 const apart = (a: readonly number[], b: readonly number[]) =>
   Math.hypot(...a.map((v, i) => v - b[i]!));
 
@@ -48,6 +58,7 @@ describe("the big net in batting practice", () => {
 
   it("writes down how it lets a ball fall, until that lies still", () => {
     const script = {
+      cues: [],
       ball: [
         { t0: 2, t1: 3.2, kind: "flight", from: [0, 1, 0], to: [4, 3, 19], accel: [0, 0, 0] },
         { t0: 3.2, t1: 60, kind: "dead", at: [4, 3, 19] },
@@ -64,6 +75,42 @@ describe("the big net in batting practice", () => {
     const end = written.ball.at(-1)!;
     expect(end.kind).toBe("dead");
     expect(end.t0).toBeCloseTo(6.4, 1);
+  });
+
+  it("lets the ball fall on where the net wasn't worked out any further", async () => {
+    await R.init();
+    const at: Vec3 = [3, 4, bigNetSpot(3)];
+    for (const tapped of [0.4, 0.6, 0.8, 1, 1.4]) {
+      const hit = { t: 3, at, way: [0, 0, 1] as Vec3, speed: 28, velocity: [2, 1, 28] as Vec3 };
+      const swing = new NetSwing(R, hit);
+      swing.work(0, tapped + 0.05);
+      const script = {
+        ball: [{ t0: 2, t1: 3, kind: "flight", from: [0, 1, 0], to: at, accel: [0, 0, 0] }],
+        cues: [{ t: 3.2, kind: "sound", sound: "dirt", at, gain: 0.5 }],
+        inNet: { ...hit, falls: swing.falls, turns: swing.turns, known: swing.known },
+      } as unknown as PlayScript;
+      const written = outOfBigNet(script);
+      const what = `${tapped} s after the touch`;
+      let [was, speed] = [sampleBall(written, 3 + tapped)!, 0];
+      expect(apart(was, swing.falls(tapped)), what).toBeLessThan(0.02);
+      for (let t = 3 + tapped + FRAME; t < 12; t += FRAME) {
+        const is = sampleBall(written, t)!;
+        const goes = apart(is, was) / FRAME;
+        // It neither jumps nor gets faster than a fall does.
+        expect(goes, `${what}, at ${t}`).toBeLessThan(10);
+        [was, speed] = [is, goes];
+      }
+      expect(speed, what).toBe(0);
+      expect(was[1] - groundHeight(was[0], was[2]), what).toBeLessThan(0.05);
+      // On the field's side of the wall, for everybody to see.
+      expect(distanceToWall(was[0], was[2]), what).toBeGreaterThan(0);
+      // It is heard when it comes down.
+      const [thud] = written.cues;
+      expect(written.cues).toHaveLength(1);
+      expect(sampleBall(written, thud!.t)![1], what).toBeLessThan(0.07);
+      expect(sampleBall(written, thud!.t - 0.05)![1], what).toBeGreaterThan(0.07);
+      swing.dispose();
+    }
   });
 
   it("leaves the ball where it is when the next pitch begins", async () => {

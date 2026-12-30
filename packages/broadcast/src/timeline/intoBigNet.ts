@@ -169,7 +169,7 @@ export const isOnTime = (cue: Cue, { inNet }: Netted): boolean =>
   !inNet?.falls || cue.t <= inNet.t || !isLanding(cue);
 
 /** Metres above the ground at which it is heard to land. */
-const LANDS = BALL_RADIUS + 0.03;
+export const LANDS = BALL_RADIUS + 0.03;
 
 /** The landing of a ball that the net itself let fall, once it has come down by `time`. */
 export const thudFromNet = ({ cues, inNet }: Netted, time: number): Cue | null => {

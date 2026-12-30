@@ -191,6 +191,11 @@ export class NetSwing {
     };
   }
 
+  /** Up to when that is worked out so far. */
+  get known(): () => number {
+    return () => (this.now >= LASTS - 1e-6 ? Infinity : (this.balls.at(-1)?.t ?? 0));
+  }
+
   /** How it has turned since the touch, and how fast it still spins. */
   get turns(): NonNullable<BigNetTouch["turns"]> {
     const { balls } = this;

@@ -430,6 +430,7 @@ export const createCordNet = () => {
       const ready = swing?.of === touch && swing.net.ready ? swing.net : null;
       woven = ready && weave(ready, [fine!.sheet, fine!.threads], touch);
       touch.falls = ready?.falls;
+      touch.known = ready?.known;
       touch.turns = ready?.turns;
     }
     const all = [fine!.sheet, fine!.threads];
