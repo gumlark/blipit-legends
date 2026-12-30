@@ -45,4 +45,5 @@ export {
 export { REST_SKELETON } from "./skeleton";
 export { jointsOf } from "./solver";
 export { solvePose } from "./solver";
+export { dropRealSwings, loadRealSwings } from "./swings/real";
 export { BLEND_SECONDS } from "./types";

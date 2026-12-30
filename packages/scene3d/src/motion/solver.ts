@@ -36,6 +36,7 @@ import {
 
 /** How the bend between pelvis and chest is shared by the spine, lowest bone first. */
 const SPINE_SHARE = [0.3, 0.35, 0.35] as const;
+const LEARNED_SPINE = [0.25, 0.25] as const;
 const NECK_SHARE = 0.4;
 /** Never lock a limb completely straight; people do not, and the bend plane would be lost. */
 const MAX_EXTENSION = 0.998;
@@ -50,13 +51,15 @@ export interface TorsoFrame {
 
 /** Forward kinematics from the pelvis to the chest. */
 export const solveTorso = (
-  pose: Pick<BodyPose, "pelvis" | "pelvisRot" | "chestRot">,
+  pose: Pick<BodyPose, "pelvis" | "pelvisRot" | "chestRot" | "blades">,
   rest: SkeletonRest,
 ): TorsoFrame => {
   const pelvis = fromYawPitchRoll(pose.pelvisRot);
   const bend = fromYawPitchRoll(pose.chestRot);
-  const s1 = multiply(pelvis, fraction(bend, SPINE_SHARE[0]));
-  const s2 = multiply(pelvis, fraction(bend, SPINE_SHARE[0] + SPINE_SHARE[1]));
+  // A learned swing bends the spine as its own body does.
+  const [low, mid] = pose.blades ? LEARNED_SPINE : SPINE_SHARE;
+  const s1 = multiply(pelvis, fraction(bend, low));
+  const s2 = multiply(pelvis, fraction(bend, low + mid));
   const chest = multiply(pelvis, bend);
   let at = add(pose.pelvis, rotate(pelvis, boneOffset(rest, "spine_01")));
   at = add(at, rotate(s1, boneOffset(rest, "spine_02")));
@@ -178,7 +181,7 @@ const HANGING = axisAngle([1, 0, 0], 38 * DEG);
 const turnFoot = (pose: BodyPose, side: Side, shin: Quat): { foot: Quat; pitch: number } => {
   const [yaw, pitch] = side === "l" ? pose.footRotL : pose.footRotR;
   const loose = pose.footLoose?.[side === "l" ? 0 : 1] ?? 0;
-  const planted = fromYawPitchRoll([yaw, pitch, 0]);
+  const planted = fromYawPitchRoll([yaw, pitch, pose.rolls?.[side === "l" ? 0 : 1] ?? 0]);
   if (loose <= 0) return { foot: planted, pitch };
   return { foot: slerp(planted, multiply(shin, HANGING), loose), pitch: pitch * (1 - loose) };
 };
@@ -208,7 +211,8 @@ export const solvePose: SolvePose = (pose, rest) => {
   for (const side of SIDES) {
     const left = side === "l";
     const wrist = left ? pose.handL : pose.handR;
-    const clavicle = solveClavicle(torso, rest, side, wrist);
+    const blade = pose.blades?.[left ? 0 : 1];
+    const clavicle = blade ? multiply(torso.chest, blade) : solveClavicle(torso, rest, side, wrist);
     const shoulder = add(
       clavicleOrigin(torso, rest, side),
       rotate(clavicle, boneOffset(rest, `upperarm_${side}`)),

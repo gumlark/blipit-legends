@@ -2,7 +2,7 @@
 title: "One physics world: the real swing"
 created: 2026-12-30
 updated: 2026-12-30
-status: trial done, recommendation below, nothing in the game
+status: trial done; a first draft draws the swings in the game, off unless asked for
 ---
 
 # The real swing
@@ -18,6 +18,15 @@ Story 18.68, after the pitcher's [real throw](the-throw.md). The owner on 2026-1
 3. Then let the learned swing tell the engine where the bat goes.
 
 **Not solved yet.** Strength alone does not set bat speed (see below), so the player's speed rating would still choose it. The smaller left-hander misses a high pitch and an outside one by 3 to 4 cm. A held-up swing was only tried in the simulation, not on the drawn player.
+
+## In the game, as a draft
+
+The owner asked on 2026-12-30 to build this after 4.0.0. A first draft draws five learned swings (middle, high, low, inside, outside, mirrored for left-handers) when the page is opened with `?swings=real`.
+
+- Picture only: the engine still sets bat speed, path, contact and result. For a moment around contact the drawn bat is on the engine's.
+- Full swings the engine recorded a bat for. Bunts, checked swings and everything else stay as before.
+- `bake.py` writes them to `packages/scene3d/src/motion/swings/data.json`, 60 poses a second, loaded only when asked for.
+- Their shape was learned from today's recorded swing (Carnegie Mellon), so the same rule holds: not to be sold on its own.
 
 ## What was measured
 

@@ -1,5 +1,5 @@
 import type { Vec3 } from "../field/geometry";
-import type { BodyPose, Fingers } from "./types";
+import type { BodyPose, Fingers, Quat } from "./types";
 import {
   clamp,
   fromYawPitchRoll,
@@ -13,6 +13,7 @@ import {
 
 export const mirrorVec = (v: Vec3): Vec3 => [-v[0], v[1], v[2]];
 const mirrorTurn = (r: Vec3): Vec3 => [-r[0], r[1], -r[2]];
+const mirrorQuat = ([x, y, z, w]: Quat): Quat => [x, -y, -z, w];
 
 /** Reflect left and right. Bats, gloves and gait all follow. */
 export const mirrorPose = (p: BodyPose): BodyPose => ({
@@ -40,6 +41,8 @@ export const mirrorPose = (p: BodyPose): BodyPose => ({
   gripR: p.gripL,
   ...(p.inGlove && { inGlove: p.inGlove }),
   batDir: p.batDir && mirrorVec(p.batDir),
+  ...(p.blades && { blades: [mirrorQuat(p.blades[1]), mirrorQuat(p.blades[0])] as const }),
+  ...(p.rolls && { rolls: [-p.rolls[1], -p.rolls[0]] as const }),
 });
 
 const turnBetween = (a: Vec3, b: Vec3, w: number): Vec3 =>

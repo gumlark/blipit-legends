@@ -1,0 +1,145 @@
+/**
+ * Swings that were swung by forces (story 18.68): muscles, joints, fingers on the bat and feet on
+ * the ground, worked out ahead by scripts/physics/swing-trial. A draft that is off until asked for.
+ *
+ * Picture only. The engine still says where the bat is at the ball and what becomes of the ball.
+ */
+import type { Vec3 } from "../../field/geometry";
+import { blendPoses, mirrorVec } from "../pose";
+import { BAT } from "../skeleton";
+import type { BodyPose, MotionParams, Quat } from "../types";
+import {
+  add,
+  addScaled,
+  axisAngle,
+  clamp,
+  length,
+  mix,
+  normalize,
+  rotate,
+  scale,
+  slerp,
+  smooth,
+  sub,
+} from "../vec";
+
+interface Table {
+  FROM: number;
+  EVERY: number;
+  SWINGS: Record<string, number[][]>;
+}
+
+let table: Table | null = null;
+
+export const loadRealSwings = async (): Promise<void> => {
+  table = (await import("./data.json")).default as unknown as Table;
+};
+export const dropRealSwings = (): void => {
+  table = null;
+};
+
+/** Seconds over which today's swing hands over to the learned one, and takes it back. */
+const HANDOVER = 0.08;
+
+const poseOf = (row: number[]): BodyPose => {
+  let at = 0;
+  const take = (n: number) => row.slice(at, (at += n));
+  const v = () => take(3) as unknown as Vec3;
+  const [pelvis, pelvisRot, chestRot, headRot] = [v(), v(), v(), v()];
+  const [handL, handR, handDirL, handDirR, palmL, palmR] = [v(), v(), v(), v(), v(), v()];
+  const [elbowL, elbowR, kneeL, kneeR, footL, footR] = [v(), v(), v(), v(), v(), v()];
+  const footRotL = take(2) as unknown as [number, number];
+  const footRotR = take(2) as unknown as [number, number];
+  const batDir = v();
+  const blades = [take(4), take(4)] as unknown as [Quat, Quat];
+  const rolls = take(2) as unknown as [number, number];
+  return {
+    pelvis, pelvisRot, chestRot, headRot, handL, handR, handDirL, handDirR, palmL, palmR,
+    elbowL, elbowR, kneeL, kneeR, footL, footR, footRotL, footRotR, batDir, blades, rolls,
+    gripL: 1, gripR: 1,
+  }; // prettier-ignore
+};
+
+const between = (a: BodyPose, b: BodyPose, w: number): BodyPose => ({
+  ...blendPoses(a, b, w),
+  blades: a.blades &&
+    b.blades && [slerp(a.blades[0], b.blades[0], w), slerp(a.blades[1], b.blades[1], w)],
+  rolls: a.rolls && b.rolls && [mix1(a.rolls[0], b.rolls[0], w), mix1(a.rolls[1], b.rolls[1], w)],
+});
+const mix1 = (a: number, b: number, w: number) => a + (b - a) * w;
+
+const at = (name: string, t: number): BodyPose => {
+  const { FROM, EVERY, SWINGS } = table as Table;
+  const rows = SWINGS[name];
+  const k = clamp((t - FROM) / EVERY, 0, rows.length - 1);
+  const i = Math.min(Math.floor(k), rows.length - 2);
+  return between(poseOf(rows[i]), poseOf(rows[i + 1]), k - i);
+};
+
+const gripOf = ({ handL, handDirL, palmL }: BodyPose): Vec3 =>
+  add(addScaled(handL, handDirL, 0.088), scale(palmL, 0.03));
+const meets = (name: string): Vec3 => {
+  const pose = at(name, 0);
+  return addScaled(gripOf(pose), pose.batDir as Vec3, BAT.sweetSpot);
+};
+
+/** How much of each learned swing a pitch takes, by where the barrel has to get to. */
+const shares = (target: Vec3): [string, number][] => {
+  const middle = meets("middle");
+  // Height is up; inside and outside are toward and away from the batter, who faces the plate (z).
+  const part = (axis: 1 | 2, one: string, other: string): [string, number] => {
+    const off = target[axis] - middle[axis];
+    const reach = meets(one)[axis] - middle[axis];
+    if (off * reach >= 0) return [one, clamp(off / reach, 0, 1)];
+    return [other, clamp(off / (meets(other)[axis] - middle[axis]), 0, 1)];
+  };
+  return [part(1, "high", "low"), part(2, "outside", "inside")];
+};
+
+const learned = (t: number, target: Vec3): BodyPose => {
+  let pose = at("middle", t);
+  let taken = 1;
+  for (const [name, share] of shares(target)) {
+    if (share <= 0) continue;
+    taken += share;
+    pose = between(pose, at(name, t), share / taken);
+  }
+  return pose;
+};
+
+/** The engine's bat at the ball, which the drawn one is on for a moment around contact. */
+const onTheBall = (pose: BodyPose, { impact, side }: MotionParams, seconds: number): BodyPose => {
+  if (!impact || Math.abs(seconds) >= 0.045) return pose;
+  const { pivot, direction, omega, gripOffset } = impact;
+  const axis = rotate(axisAngle(normalize(omega), length(omega) * seconds), direction);
+  const weight = smooth((0.045 - Math.abs(seconds)) / 0.035);
+  // The engine's bat is given as it is; the pose is a right-handed hitter's until it is mirrored.
+  const own = (v: Vec3) => (side === "L" ? mirrorVec(v) : v);
+  const shift = scale(sub(own(addScaled(pivot, axis, gripOffset)), gripOf(pose)), weight);
+  return {
+    ...pose,
+    handL: add(pose.handL, shift),
+    handR: add(pose.handR, shift),
+    batDir: normalize(mix(pose.batDir as Vec3, own(axis), weight)),
+  };
+};
+
+/**
+ * Today's swing with the learned one in its place around contact. `seconds` are from contact; the
+ * pose and `target` are a right-handed hitter's.
+ */
+export const swungByForce = (
+  today: BodyPose,
+  seconds: number,
+  target: Vec3,
+  params: MotionParams,
+): BodyPose => {
+  if (!table || !params.impact) return today;
+  const { FROM, EVERY, SWINGS } = table;
+  const to = FROM + (SWINGS.middle.length - 1) * EVERY;
+  if (seconds <= FROM || seconds >= to) return today;
+  const share = smooth(clamp(Math.min(seconds - FROM, to - seconds) / HANDOVER, 0, 1));
+  const pose = onTheBall(learned(seconds, target), params, seconds);
+  if (share >= 1) return pose;
+  return { ...between(today, pose, share), blades: pose.blades, rolls: pose.rolls };
+};

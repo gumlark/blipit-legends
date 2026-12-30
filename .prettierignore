@@ -7,3 +7,4 @@ help-site/.astro
 src/test/plays/*.json
 vendor/rapier/rapier.mjs
 src/storage/*.recorded.json
+packages/scene3d/src/motion/swings/data.json

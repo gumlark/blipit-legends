@@ -49,6 +49,10 @@ export interface BodyPose {
   fingers?: readonly [left: Fingers, right: Fingers];
   /** Unit direction from knob to barrel when a bat is held; null otherwise. */
   batDir: Vec3 | null;
+  /** Each shoulder blade's turn on the chest, where the pose says it itself (a learned swing). */
+  blades?: readonly [left: Quat, right: Quat];
+  /** Each foot's roll onto its side, left and right, likewise. */
+  rolls?: readonly [left: number, right: number];
 }
 
 export type MotionName =
