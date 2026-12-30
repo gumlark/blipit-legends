@@ -5,7 +5,10 @@ type Recipe = (rate: number, noise: () => number) => Float32Array;
 /** Every ball hits another spot, which sounds a little higher or lower. */
 const spot = (noise: () => number) => 0.92 + noise() * 0.16;
 
-/** A ball on the wall of a plastic bucket: a dull, hollow knock that is over at once. */
+/**
+ * A ball on the wall of a plastic bucket: a dull, hollow knock that is over at once. The speaker of
+ * a phone gives little of the low part, so there is some above it.
+ */
 export const bucketKnock: Recipe = (rate, noise) => {
   const out = silence(0.14, rate);
   const k = spot(noise);
@@ -14,7 +17,7 @@ export const bucketKnock: Recipe = (rate, noise) => {
     attack: 0.002,
     decay: 0.045,
     low: 150,
-    high: 900,
+    high: 1400,
     gain: 0.7,
   });
   const modes = [
