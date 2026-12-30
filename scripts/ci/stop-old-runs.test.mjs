@@ -93,7 +93,7 @@ test("the run of a closed pull request skips every job, so it needs no machine",
 });
 
 test("on master a running run finishes, and only the newest one waits for it", () => {
-  for (const file of ["ci.yml", "lint.yml", "playwright-3d.yml"]) {
+  for (const file of ["ci.yml", "lint.yml", "playwright-e2e.yml", "playwright-3d.yml"]) {
     const { group, cancels } = concurrency(file, push(2));
     assert.equal(group, concurrency(file, push(3)).group, file);
     assert.equal(cancels, false, file);
