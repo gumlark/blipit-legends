@@ -143,6 +143,7 @@ it.each([
     const { t0 } = coach.segments.find(({ motion }) => motion === "bucket_pour")!;
     show(pours.pitch.script, pours.begins, t0 + 1);
     expect(basket.balls).toHaveLength(BASKET.holds);
+    const heard = new Set<string>();
     const [x, ground, z] = basketSpot(arm);
     for (let t = t0 + 1; t < t0 + 5; t += 1 / fps) {
       const bucket = bucketOf(coach, t);
@@ -150,6 +151,7 @@ it.each([
       basket.carry(bucket);
       basket.stand(body);
       basket.step(1 / fps);
+      for (const { on } of basket.knocks) heard.add(on);
       const label = (t - t0).toFixed(2);
       for (const { at } of basket.balls) {
         // Until he has tipped it, none hops out over the rim on his side.
@@ -161,6 +163,7 @@ it.each([
       }
     }
     expect(basket.left).toBeGreaterThanOrEqual(20);
+    for (const on of ["bucket", "basket", "ball"]) expect(heard).toContain(on);
     const strays = basket.balls.filter(({ at }) => Math.hypot(at[0] - x, at[2] - z) > 0.4);
     expect(strays.length).toBeLessThanOrEqual(3);
     basket.dispose();

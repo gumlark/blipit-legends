@@ -10,6 +10,7 @@ import { CLAP_LEAD, createCrowdPlayer } from "./crowd/crowdPlayer";
 import { createDugout } from "./crowd/dugout";
 import { createStadiumLife } from "./crowd/life";
 import { createFieldPlayer } from "./effects/fieldPlayer";
+import { createKnockPlayer, isKnock } from "./effects/knocks";
 import { createMixer } from "./mixer";
 import { createOrganIdentity } from "./organ/identity";
 import { createOrganist } from "./organ/organist";
@@ -98,6 +99,7 @@ export const createEngine = (options: EngineOptions): Engine => {
   const ceremony = createSounding(ctx);
 
   const field = createFieldPlayer(ctx, stage, effects);
+  const knock = createKnockPlayer(ctx, clips, stage, effects);
   const crowd = createCrowdPlayer({
     ctx,
     clips,
@@ -251,7 +253,9 @@ export const createEngine = (options: EngineOptions): Engine => {
     prepareSounds: field.prepare,
     playSound: (sound, at, gain, seconds, touch) => {
       if (volumes.effects === 0 || !repeats.pass(sound, SAME_SOUND_GAP)) return null;
-      return field.play(sound, at, gain, seconds, touch);
+      if (!isKnock(sound)) return field.play(sound, at, gain, seconds, touch);
+      knock(sound, at, gain);
+      return null;
     },
     playUmpire: (call) => {
       const count = calls.get(call) ?? 0;

@@ -14,6 +14,17 @@ import { BUCKET, type BucketPose, inBucket } from "@blipit/scene3d/timeline/buck
 import type Rapier from "@dimforge/rapier3d-compat";
 import { loadGamePhysics } from "@feat/gameplay/engineAdapter/physics";
 
+/** What a ball can knock on. */
+export type KnocksOn = "bucket" | "basket" | "ball" | "grass";
+
+/** A ball that hit something, hard enough to be heard. */
+export interface Knock {
+  on: KnocksOn;
+  at: Vec3;
+  /** By how many metres a second it was turned or stopped. */
+  speed: number;
+}
+
 /** Part of somebody's body, round and as long as it was the first time. */
 export interface BodyPart {
   from: Vec3;
@@ -41,6 +52,8 @@ export interface BallBasket {
   readonly hasBucket: boolean;
   /** Says whether any ball moved. */
   step(seconds: number): boolean;
+  /** What the balls knocked on in the last step. */
+  readonly knocks: readonly Knock[];
   dispose(): void;
 }
 
@@ -61,6 +74,8 @@ const WIRE = { friction: 0.3, bounce: 0.5 } as const;
 const ROLLS = 3;
 const GRAVITY = 9.81;
 const WALL = 0.02;
+/** Metres a second under which nobody hears a knock. A ball that only lies there makes none. */
+const HEARD = 0.5;
 const PLASTIC = { friction: 0.25, bounce: 0.45 } as const;
 const CLOTH = { friction: 0.4, bounce: 0.2 } as const;
 /** The wall of the bucket is made of this many boards. */
@@ -86,20 +101,29 @@ export const createBasket = (
   const { half, floor, rim, holds } = BASKET;
   const world = new rapier.World({ x: 0, y: -GRAVITY, z: 0 });
   world.timestep = COARSE;
+  /** Tells which balls have just met something. */
+  const meets = new rapier.EventQueue(true);
+  /** What the things are made of that a ball can knock on, by their number. */
+  const madeOf = new Map<number, KnocksOn>();
+  const bodyOf = new Map<number, Rapier.RigidBody>();
+  let knocks: Knock[] = [];
   const wall = (
     size: Vec3,
     at: Vec3,
     { friction, bounce }: { friction: number; bounce: number } = WIRE,
-  ) =>
-    world.createCollider(
+  ) => {
+    const { handle } = world.createCollider(
       rapier.ColliderDesc.cuboid(...size)
         .setTranslation(...at)
         .setFriction(friction)
         .setRestitution(bounce),
     );
+    madeOf.set(handle, "basket");
+    return handle;
+  };
   const [tall, middle] = [(rim - floor) / 2, ground + (floor + rim) / 2];
   wall([half + WALL, WALL, half + WALL], [x, ground + floor - WALL, z]);
-  wall([5, 0.1, 25], [x, ground - 0.1, z], GRASS);
+  madeOf.set(wall([5, 0.1, 25], [x, ground - 0.1, z], GRASS), "grass");
   for (const side of [-1, 1]) {
     wall([WALL, tall, half + WALL], [x + side * (half + WALL), middle, z]);
     wall([half + WALL, tall, WALL], [x, middle, z + side * (half + WALL)]);
@@ -112,13 +136,13 @@ export const createBasket = (
         .setTranslation(...at)
         .setLinvel(...speed)
         .setAngvel({ x: bodies.length % 5, y: 2, z: bodies.length % 3 })
-        .setAngularDamping(ROLLS)
-        .setCcdEnabled(!bucket),
+        .setAngularDamping(ROLLS),
     );
     const { radius, mass, friction, bounce } = BASEBALL;
     const { Multiply } = rapier.CoefficientCombineRule;
-    world.createCollider(
+    const { handle } = world.createCollider(
       rapier.ColliderDesc.ball(radius)
+        .setActiveEvents(rapier.ActiveEvents.COLLISION_EVENTS)
         .setMass(mass)
         .setFriction(friction)
         .setFrictionCombineRule(Multiply)
@@ -126,6 +150,8 @@ export const createBasket = (
         .setRestitutionCombineRule(Multiply),
       body,
     );
+    madeOf.set(handle, "ball");
+    bodyOf.set(handle, body);
     bodies.push(body);
     isStill = false;
   };
@@ -176,8 +202,10 @@ export const createBasket = (
         .setTranslation(...pose.at)
         .setRotation(quat(pose.turn)),
     );
-    const board = (desc: Rapier.ColliderDesc) =>
-      world.createCollider(desc.setFriction(PLASTIC.friction).setRestitution(PLASTIC.bounce), body);
+    const board = (desc: Rapier.ColliderDesc) => {
+      desc.setFriction(PLASTIC.friction).setRestitution(PLASTIC.bounce);
+      madeOf.set(world.createCollider(desc, body).handle, "bucket");
+    };
     board(
       rapier.ColliderDesc.cylinder(SHELL.rest, radius).setTranslation(0, -deep - SHELL.rest, 0),
     );
@@ -224,15 +252,40 @@ export const createBasket = (
     for (let t = 0; t < SETTLES / 2; t += COARSE) advance();
     world.timestep = STEP;
   };
+  const forget = (body: Rapier.RigidBody) => {
+    for (let i = 0; i < body.numColliders(); i++) {
+      const { handle } = body.collider(i);
+      madeOf.delete(handle);
+      bodyOf.delete(handle);
+    }
+    world.removeRigidBody(body);
+  };
   const drop = (gone: (body: Rapier.RigidBody) => boolean) => {
     // A body that is gone can't be asked where it is, so they are told apart first.
     const away = new Set(bodies.filter(gone));
     bodies = bodies.filter((body) => !away.has(body));
-    for (const body of away) world.removeRigidBody(body);
+    for (const body of away) forget(body);
   };
   const isLost = (body: Rapier.RigidBody) => body.translation().y < ground - 1;
+  /** How much faster, slower or otherwise a ball goes than before the step, but for its fall. */
+  const turnedBy = (body: Rapier.RigidBody, was: Rapier.Vector | undefined) => {
+    if (!was) return 0;
+    const now = body.linvel();
+    return Math.hypot(now.x - was.x, now.y - was.y + GRAVITY * world.timestep, now.z - was.z);
+  };
   const advance = () => {
-    world.step();
+    const before = new Map(bodies.map((body) => [body.handle, body.linvel()]));
+    world.step(meets);
+    meets.drainCollisionEvents((a, b, isMeeting) => {
+      const ball = bodyOf.get(a) ?? bodyOf.get(b);
+      if (!isMeeting || !ball) return;
+      const speed = turnedBy(ball, before.get(ball.handle));
+      if (speed < HEARD) return;
+      const on = madeOf.get(bodyOf.has(a) ? b : a);
+      const { x, y, z } = ball.translation();
+      // The coach's clothes make no sound.
+      if (on) knocks.push({ on, at: [x, y, z], speed });
+    });
     // Off the edge of what there is of the grass it would fall for ever.
     if (bodies.some(isLost)) drop(isLost);
     isStill = bodies.every((body) => body.isSleeping());
@@ -257,7 +310,7 @@ export const createBasket = (
       if (!inside.length) return;
       const top = inside.reduce((a, b) => (b.translation().y > a.translation().y ? b : a));
       bodies = bodies.filter((body) => body !== top);
-      world.removeRigidBody(top);
+      forget(top);
       for (const body of bodies) body.wakeUp();
       isStill = false;
       place();
@@ -270,7 +323,7 @@ export const createBasket = (
       if (!pose) {
         if (!bucket) return;
         drop(isInBucket);
-        world.removeRigidBody(bucket.body);
+        forget(bucket.body);
         bucket = null;
       } else if (bucket) {
         // Of the two ways to write down one turn, the one next to the last: else it would go all the
@@ -299,7 +352,11 @@ export const createBasket = (
         parts = next.map(buildPart);
       } else parts.forEach((part, i) => (part.now = next[i]!));
     },
+    get knocks() {
+      return knocks;
+    },
     step(seconds) {
+      knocks = [];
       if (isStill) return false;
       if (seconds <= 0) return true;
       // Whole steps in every picture. With some left over the bucket would go now faster, now
@@ -327,7 +384,10 @@ export const createBasket = (
       place();
       return true;
     },
-    dispose: () => world.free(),
+    dispose: () => {
+      meets.free();
+      world.free();
+    },
   };
   // Poured in a layer at a time, before anybody looks.
   for (let n = 0; n < Math.min(count, holds); n++) {

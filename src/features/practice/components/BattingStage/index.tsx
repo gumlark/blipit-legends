@@ -27,6 +27,7 @@ import { standsOf } from "../../utils/battingView";
 import { contactOf } from "../../utils/contact";
 import { forgivingAt, hasClimbed, isTooHard, LEVELS, SLOWER, speedOf } from "../../utils/ladder";
 import { coneSpot, type Landing } from "../../utils/landing";
+import { FIRST_LESSON, lessonAfter, lessonWords } from "../../utils/lesson";
 import { armOf } from "../../utils/livePitch";
 import { inOneUniform } from "../../utils/matchup";
 import type { Hitter } from "../../utils/picks";
@@ -68,18 +69,6 @@ interface Props {
   onLeave: () => void;
 }
 
-const lessonFor = (touches: boolean, flicks: boolean) => [
-  "Just watch: the box fills up as the ball comes.",
-  touches
-    ? "Tap anywhere to swing when the box turns thick green."
-    : "Click or press Space to swing when the box turns thick green.",
-  touches
-    ? flicks
-      ? "Flick up as you swing for a fly ball, or down for a grounder."
-      : "Pause to choose whether your taps swing up, straight or down."
-    : `Hold the up arrow for a fly ball or the down arrow for a grounder.${flicks ? " A flick with the mouse works too." : ""}`,
-];
-const LESSONS = lessonFor(true, true).length;
 const TAPS = { lift: "tap_up", level: "tap_straight", low: "tap_down" } as const;
 /** Pitches until the next pitcher takes the mound. */
 const TURN = 10;
@@ -103,7 +92,6 @@ const BattingStage: React.FunctionComponent<Props> = ({
   /** The next pitch is coming up, while there is still time to read what came of this one. */
   const [isBack, setBack] = React.useState(false);
   const [tally, setTally] = React.useState(progress?.tally ?? NOTHING);
-  const [thrown, setThrown] = React.useState(1);
   const stage = React.useRef<HTMLElement>(null);
   const canvas = React.useRef<HTMLCanvasElement>(null);
   const swipe = React.useRef<SwipeLine>(null);
@@ -114,7 +102,10 @@ const BattingStage: React.FunctionComponent<Props> = ({
   const [offer, setOffer] = React.useState<"later" | "now" | "over">("later");
   const held = React.useRef<Height | null>(null);
   const [seed] = React.useState(generateFreshSeed);
-  const lesson = settings.taught ? null : (lessonFor(touches, settings.flicks)[thrown - 1] ?? null);
+  const [lessonAt, setLessonAt] = React.useState(FIRST_LESSON);
+  const lesson = settings.taught
+    ? null
+    : lessonWords(lessonAt, { touches, flicks: settings.flicks });
   const speed = speedOf(settings.level);
   const report = usePracticeReport("batting", speed);
 
@@ -172,8 +163,7 @@ const BattingStage: React.FunctionComponent<Props> = ({
         saved: playerLooks,
         choose: (number, { kinds, pitcher }) => {
           const { family, level, taught } = latest.current.settings;
-          const easy = !taught && number <= LESSONS;
-          return chooseCall({ seed, number, kinds, pitcher, family, level, easy });
+          return chooseCall({ seed, number, kinds, pitcher, family, level, easy: !taught });
         },
         slower: () => SLOWER[latest.current.settings.level]!,
         forgiving: () => forgivingAt(latest.current.settings.level),
@@ -210,7 +200,7 @@ const BattingStage: React.FunctionComponent<Props> = ({
     onTold: (told: Told) => report.current?.announced(told),
   };
   const sound = usePracticeSound(identity, paused, visit);
-  const { onHeard, onSwing, onLanded, onSwung, welcomesFor } = sound;
+  const { onHeard, onKnocks, onSwing, onLanded, onSwung, welcomesFor } = sound;
   const onShown = (shown: Outcome, landing: Landing | null) => {
     setShown(true);
     swung(shown, landing);
@@ -280,14 +270,17 @@ const BattingStage: React.FunctionComponent<Props> = ({
       isFaint: speed === "fast" || speed === "real",
     },
     onHeard,
+    onKnocks,
     welcomesFor,
     onSeen: (seconds) => report.current?.watched(seconds),
     onThrower: setArm,
     onRead,
     onNext: () => {
       setBack(true);
-      setThrown(round.number);
-      if (!settings.taught && round.number > LESSONS) update({ taught: true });
+      if (settings.taught) return;
+      const next = lessonAfter(lessonAt, outcome);
+      setLessonAt(next);
+      if (next.step === "over") update({ taught: true });
     },
   });
   const fullscreen = useFullscreen(stage);

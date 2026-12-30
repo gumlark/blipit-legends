@@ -45,7 +45,7 @@ export const whyFailed = (error: unknown, lighterNext = false): string => {
       ? "3D didn't download, so your game is on Radio with the field. Check your connection, reload the page, then choose TV."
       : "You're offline and 3D isn't saved on this device yet, so your game is on Radio with the field. Connect, then choose TV.";
   if (reason === "old_version")
-    return "BlipIt has a new version, and 3D needs it. Choose Update now when it appears. Your game is saved first. If it doesn't appear, close every BlipIt window and open it again.";
+    return "BlipIt has a new version, and 3D needs it. Choose Update now when it appears. Your game is saved first. If it doesn't appear, close BlipIt and open it again.";
   if (lighterNext)
     return "The 3D picture was too heavy for this device, so your game is on Radio with the field. Choose TV to open it with a lighter picture.";
   return "The 3D picture isn't working, so your game is on Radio with the field. Nothing in your game is lost. Choose TV to try again. If it keeps stopping, reload the page first.";

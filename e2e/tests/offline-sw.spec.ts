@@ -79,4 +79,33 @@ test.describe("Offline — service worker navigation fallback", { tag: "@desktop
     await page.getByRole("textbox", { name: "Search" }).fill("shortstop");
     await expect(page.getByRole("dialog").getByRole("link").first()).toBeVisible();
   });
+
+  test("Update now gets the new version when the old one doesn't let go", async ({ page }) => {
+    // The old version goes on as if it had a download that hangs.
+    await page.addInitScript(() => {
+      const { postMessage } = ServiceWorker.prototype;
+      ServiceWorker.prototype.postMessage = function (message: { type?: string }) {
+        if (message.type !== "SKIP_WAITING") postMessage.call(this, message);
+      };
+    });
+    await resetAppState(page);
+    await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
+    const addresses = () =>
+      page.evaluate(async () => {
+        const registration = await navigator.serviceWorker.getRegistration();
+        return [registration?.active, registration?.waiting].map((worker) =>
+          worker ? new URL(worker.scriptURL).search : null,
+        );
+      });
+    // Another address counts as another version, without a second build.
+    await page.evaluate(async () => void (await navigator.serviceWorker.register("/sw.js?next")));
+    await expect.poll(addresses, { timeout: 30_000 }).toEqual(["", "?next"]);
+
+    const reloaded = page.waitForEvent("load", { timeout: 20_000 });
+    await page.getByRole("button", { name: "Update now" }).click();
+    await expect(page.getByTestId("update-banner")).toContainText("Updating…");
+    await reloaded;
+    await expect.poll(addresses, { timeout: 30_000 }).toEqual(["", null]);
+    await expect(page.getByTestId("update-banner")).toBeHidden();
+  });
 });

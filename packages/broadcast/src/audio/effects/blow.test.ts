@@ -1,13 +1,13 @@
-import type { SoundId, Touch } from "@blipit/scene3d/timeline/types";
+import type { Touch } from "@blipit/scene3d/timeline/types";
 import { describe, expect, it } from "vitest";
 
 import { type Blow, blowOf, SQUARE } from "./blow";
 import { muffle } from "./dsp";
-import { renderFieldSound, TAKES } from "./fieldSounds";
+import { type MadeSound, renderFieldSound, TAKES } from "./fieldSounds";
 
 const RATE = 44100;
 const takes = Array.from({ length: TAKES }, (_, take) => take);
-const heard = (sound: SoundId, blow: Partial<Blow> = {}, take = 0) =>
+const heard = (sound: MadeSound, blow: Partial<Blow> = {}, take = 0) =>
   renderFieldSound(sound, take, RATE, { ...SQUARE, ...blow });
 
 const peakOf = (samples: Float32Array) =>
@@ -19,7 +19,7 @@ const pitchOf = (samples: Float32Array): number => {
   return (RATE / (2 * Math.PI)) * Math.sqrt(slope / power);
 };
 
-const SHAPED: SoundId[] = [
+const SHAPED: MadeSound[] = [
   "bat_solid",
   "glove_pop",
   "grass",
@@ -31,7 +31,7 @@ const SHAPED: SoundId[] = [
   "chest",
   "shin",
 ];
-const LEVELLED_BY_GAIN = new Set<SoundId>(["grass", "dirt", "wall"]);
+const LEVELLED_BY_GAIN = new Set<MadeSound>(["grass", "dirt", "wall"]);
 
 /** Peak and height of each, measured from the sounds that were approved. */
 const APPROVED = {
@@ -45,7 +45,7 @@ const APPROVED = {
   body: [0.6, 482.2],
   chest: [0.65, 623.7],
   shin: [0.65, 1231.7],
-} as Partial<Record<SoundId, readonly [peak: number, pitch: number]>>;
+} as Partial<Record<MadeSound, readonly [peak: number, pitch: number]>>;
 
 describe("a sound that follows the blow", () => {
   it.each(SHAPED)("%s is what it always was for a hard, square one", (sound) => {
@@ -117,7 +117,7 @@ describe("a sound that follows the blow", () => {
 });
 
 describe("the blow that a touch makes", () => {
-  const blow = (sound: SoundId, speed: number, more: Partial<Touch> = {}) =>
+  const blow = (sound: MadeSound, speed: number, more: Partial<Touch> = {}) =>
     blowOf(sound, { speed, slip: 0, ...more });
 
   it("leaves a ball that is squared up at the full crack", () => {

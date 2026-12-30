@@ -341,10 +341,11 @@ const watching = (frame: Frame, [x, y, z]: Vec3): Frame => {
 };
 
 /**
- * Whoever carries something full gives with the arm, so that it hardly goes up and down with the
- * steps. This is how much of the way the hand goes along with the body.
+ * Whoever carries something full gives with the arm, so that it goes up and down less than the body
+ * does with the steps, and still enough for the balls in a bucket to rattle. This is how much of the
+ * way the hand goes along with the body.
  */
-const SHAKEN = 0.1;
+const SHAKEN = 0.6;
 let steadyHand: Vec3 | null = null;
 const carriedLevel = (frame: Frame): Frame => {
   const torso = solveTorso(frame, REST_SKELETON);

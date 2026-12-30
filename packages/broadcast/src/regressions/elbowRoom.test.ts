@@ -74,15 +74,24 @@ const measureSteppingOff = (script: PlayScript): void =>
     steppingOff.push({ where: label(script, track.role, off.t0), metres });
   });
 
+const isBatted = (event?: PlayEvent): boolean =>
+  event?.kind === "pitch" && event.outcome === "in_play";
+
+/** Shows a whole game, or only its batted balls, each after the play it starts from. */
 const showGame = async (
   seed: number,
-  look: (script: PlayScript, event: PlayEvent) => void,
+  look?: (script: PlayScript, event: PlayEvent) => void,
 ): Promise<void> => {
   const game = startEngineGame(seed, {}, await loadGameEngine());
   const all = new Map<number, PlayEvent>();
   game.playOut(() => game.events().forEach((event) => all.set(event.seq, event)));
   let stage: Stage | null = null;
-  for (const event of [...all.values()].sort((a, b) => a.seq - b.seq)) {
+  const events = [...all.values()].sort((a, b) => a.seq - b.seq);
+  for (const [i, event] of events.entries()) {
+    if (!look && !isBatted(event) && !isBatted(events[i + 1])) {
+      stage = null;
+      continue;
+    }
     await takeTurn();
     const script = buildPlayScript(event, {
       stage,
@@ -91,7 +100,7 @@ const showGame = async (
     });
     stage = stageAfter(script);
     measureSteppingOff(script);
-    look(script, event);
+    look?.(script, event);
   }
 };
 
@@ -127,7 +136,7 @@ beforeAll(async () => {
   }
   // Infielders seldom take the ball to a bag themselves: on until there are enough of them.
   for (let seed = 1 + OTHER_GAMES; seed < 21 + OTHER_GAMES && steppingOff.length < 5; seed++)
-    await showGame(seed, () => undefined);
+    await showGame(seed);
 }, 300_000);
 
 it("no runner stands in the same place as a fielder", () => {
