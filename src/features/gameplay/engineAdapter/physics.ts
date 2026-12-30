@@ -80,7 +80,7 @@ export async function loadGamePhysics(): Promise<BatPhysics> {
     { default: rapier },
     { buildBodyRig },
     { baseball, bodyResponse, placeOf },
-    { flyBall, strike, wall },
+    { flyBall, flyInto, strike, wall },
   ] = await Promise.all([
     import("@gumlark/blipit-physics"),
     import("./tagArm"),
@@ -109,6 +109,7 @@ export async function loadGamePhysics(): Promise<BatPhysics> {
     flyBall: ({ weather, ...start }, see) =>
       flyBall(rapier, baseball(weather), start, placeFor(weather?.park), see),
     strike: (ball, met, bat) => strike(rapier, ball, met, bat),
+    flyInto: (ball, met, glove, after) => flyInto(rapier, ball, met, glove, after),
     sweepSphereCapsule: (input) => solver.sweepSphereCapsule(input),
   });
 }
