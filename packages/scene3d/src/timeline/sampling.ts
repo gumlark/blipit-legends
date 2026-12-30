@@ -37,6 +37,7 @@ import {
 import { placedFoot } from "../motion/footwork";
 import { ankleOver, hipDrop } from "../motion/frame";
 import {
+  easeGlove,
   facingAfter,
   openBy,
   type Opening,
@@ -1613,6 +1614,7 @@ export const sampleActor = (track: ActorTrack, t: number): ActorFrame => {
     pose = reachWithArm(pose, reach.hand, target, { side, weight: aim, throws });
   }
   pose = knockedBack(track, pose, t);
+  pose = easeGlove(pose, nearCatch(track, t), throws);
   if (track.standingPlant !== undefined) pose = stepOntoBag(track, root, pose, t);
   pose = onTopOfBags(track, root, pose, t);
   if (track.spills) pose = followSpill(track, root, scale, pose, t);
@@ -1621,6 +1623,17 @@ export const sampleActor = (track: ActorTrack, t: number): ActorFrame => {
   const holding = { hasBat: holdsBat(track, t), onBall, grip: gripAt(track, t) };
   return { root, scale, pose: closeHands(pose, track, t, onBall), ...holding };
 };
+
+/** Seconds either side of a glove's reach in which its wrist is kept to what one does, and of ease. */
+const HANDLES = { all: 0.3, ease: 0.3 };
+
+/** How much a glove is busy with a ball or a tag. */
+const nearCatch = (track: ActorTrack, t: number): number =>
+  track.reaches.reduce((most, { hand, t: at }) => {
+    if (hand !== "glove") return most;
+    const left = HANDLES.all + HANDLES.ease - Math.abs(t - at);
+    return Math.max(most, smooth(clamp01(left / HANDLES.ease)));
+  }, 0);
 
 /** The ball drives the glove back, arm and all, until the muscles have stopped it and bring it back. */
 function knockedBack(track: ActorTrack, pose: BodyPose, t: number): BodyPose {

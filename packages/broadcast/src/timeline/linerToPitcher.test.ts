@@ -1,5 +1,9 @@
 import type { Vec3 } from "@blipit/scene3d/field/geometry";
-import { length, sub } from "@blipit/scene3d/motion/vec";
+import { FOREARM, UPPER_ARM } from "@blipit/scene3d/motion/arms";
+import { shoulderOf } from "@blipit/scene3d/motion/frame";
+import { REST_SKELETON } from "@blipit/scene3d/motion/skeleton";
+import { solveJoint, solveTorso } from "@blipit/scene3d/motion/solver";
+import { DEG, dot, length, normalize, sub } from "@blipit/scene3d/motion/vec";
 import { contactOf } from "@blipit/scene3d/timeline/contact";
 import { handPoint, handPoints, sampleActor, sampleBall } from "@blipit/scene3d/timeline/sampling";
 import type { ActorTrack, BallSegment } from "@blipit/scene3d/timeline/types";
@@ -56,6 +60,18 @@ describe("a line drive right back at the pitcher", () => {
     const { glove, throwing } = handPoints(pitcher, caught);
     expect(length(sub(sampleBall(script, caught - 1e-4)!, glove))).toBeLessThan(0.03);
     expect(length(sub(glove, throwing))).toBeGreaterThan(0.3);
+  });
+
+  it("is taken with the forearm across the body and a wrist that is hardly bent", () => {
+    for (let t = caught - 0.05; t < caught + 0.8; t += 0.05) {
+      const { pose } = sampleActor(pitcher, t);
+      const shoulder = shoulderOf(solveTorso(pose, REST_SKELETON), "l", pose.handL);
+      const { joint } = solveJoint(shoulder, pose.handL, pose.elbowL, UPPER_ARM, FOREARM);
+      const forearm = normalize(sub(pose.handL, joint));
+      expect(dot(forearm, normalize(pose.handDirL))).toBeGreaterThan(Math.cos(40 * DEG));
+      // Never folded in front of the chest: the elbow stays on the glove's side of the wrist.
+      if (t < caught + 0.2) expect(joint[0]).toBeGreaterThan(pose.handL[0] + 0.1);
+    }
   });
 
   it("drives the glove back with the ball in it, and turns him with the arm", () => {

@@ -28,6 +28,7 @@ import {
   fromYawPitchRoll,
   length,
   lerp,
+  mix,
   multiply,
   normalize,
   perpendicular,
@@ -45,6 +46,10 @@ const LEG_FOLDED = LEG_REACH * MAX_FOLD * 1.02;
 /** How far a wrist bends any way, and how far a forearm turns either way from thumb-up. */
 const WRIST_BENDS = 65 * DEG;
 const FOREARM_TURNS = 95 * DEG;
+/** How far a gloved hand is bent without looking forced: elbow and forearm turn it from there on. */
+const WRIST_EASY = 30 * DEG;
+/** How far one is bent back at most while it holds on to a ball that came hard. */
+const WRIST_FAR = 50 * DEG;
 
 const handOf = (pose: BodyPose, side: Side) =>
   side === "l"
@@ -305,6 +310,37 @@ export const applyReach = (
   return leanInto(withHand(pose, side, { ...eased, wrist }), side, { limit });
 };
 
+/**
+ * Straightens a gloved wrist that is bent farther than one goes. The glove turns round the ball in
+ * its pocket, so the ball stays where it is and the arm comes in line behind it.
+ */
+export const easeGlove = (pose: BodyPose, weight: number, throws: "L" | "R" = "R"): BodyPose => {
+  const side: Side = throws === "R" ? "l" : "r";
+  const before = handOf(pose, side);
+  if (weight <= 0 || wristOf(pose, side).bend <= WRIST_FAR) return pose;
+  const ball = handPoint(side, before, GLOVE_POCKET);
+  const torso = solveTorso(pose, REST_SKELETON);
+  let next = pose;
+  // Half way each time, since the forearm swings along with the wrist.
+  for (let i = 0; i < 8; i += 1) {
+    const { dir, palm } = handOf(next, side);
+    const { forearm, bend } = wristOf(next, side, torso);
+    const over = bend - WRIST_FAR;
+    if (over <= 0) break;
+    const back = axisAngle(normalize(cross(dir, forearm), perpendicular(forearm)), over / 2);
+    const hand = { wrist: before.wrist, dir: rotate(back, dir), palm: rotate(back, palm) };
+    const moved = sub(ball, handPoint(side, hand, GLOVE_POCKET));
+    next = withHand(pose, side, { ...hand, wrist: add(hand.wrist, moved) });
+  }
+  const eased = handOf(next, side);
+  const share = clamp(weight, 0, 1);
+  return withHand(pose, side, {
+    wrist: mix(before.wrist, eased.wrist, share),
+    dir: normalize(mix(before.dir, eased.dir, share), eased.dir),
+    palm: normalize(mix(before.palm, eased.palm, share), eased.palm),
+  });
+};
+
 /** What the body does for a throw: where the hips go, and how far the trunk bends and tips aside. */
 export interface Lean {
   shift: Vec3;
@@ -514,6 +550,8 @@ const SQUARE = 15 * DEG;
 const TURN_COSTS = 0.15;
 /** What a degree beyond what a wrist or a forearm does is worth. */
 const STRAIN_COSTS = 4;
+/** What a degree beyond an easy bend of the wrist is worth. */
+const BEND_COSTS = 0.7;
 /** Nearer to the shoulder than this, metres, a wrist has no room for the elbow. */
 const ELBOW_ROOM = 0.3;
 
@@ -582,7 +620,8 @@ export const openingTo = (
       Math.max(0, Math.abs(turned) - Math.max(FOREARM_TURNS, Math.abs(before.turn))) +
       Math.max(0, out - longest) +
       Math.max(0, shortest - out);
-    return aside + turning + STRAIN_COSTS * strain;
+    const bent = Math.max(0, after.bend - WRIST_EASY);
+    return aside + turning + BEND_COSTS * bent + STRAIN_COSTS * strain;
   };
   let best: Opening = { elbow: 0, turn: 0, bend: 0 };
   let least = costOf(best);

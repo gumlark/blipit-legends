@@ -23,6 +23,8 @@ const FALLING_OFF: Neutral = {
 export const fieldStab: ClipBuilder = () => {
   const c = 0.38;
   const elbow = [0.8, -0.6, -0.1] as const;
+  /** Out to the side, so that the forearm lies across the body and the pocket looks at the ball. */
+  const aside = [0.68, 0.4, 0.6] as const;
   const up = [0.9, -0.3, -0.1] as const;
   const [L, R] = [FALLING_OFF.footL, FALLING_OFF.footR];
   const beside = [-0.12, 0, 0.14, 4, 8];
@@ -82,9 +84,9 @@ export const fieldStab: ClipBuilder = () => {
       [c + 0.86, ...STAND.footR],
     ],
     armL: [
-      [0.17, hand("l", [0.08, -0.3, 0.32], { elbow, turn: -20 })],
-      [c, hand("l", [0, -0.12, 0.42], { elbow, turn: 5, flex: -30 })],
-      [c + 0.18, hand("l", [-0.06, -0.14, 0.32], { elbow, turn: 5, flex: -10 })],
+      [0.17, hand("l", [0, -0.2, 0.32], { elbow: [0.8, -0.3, 0.1], turn: 25, flex: -10 })],
+      [c, hand("l", [-0.3, 0.11, 0.25], { elbow: aside, turn: 90, flex: -25 })],
+      [c + 0.18, hand("l", [-0.14, -0.04, 0.26], { elbow: [0.8, -0.1, 0.3], turn: 55, flex: -10 })],
       [c + 0.34, hand("l", [-0.08, -0.18, 0.29], { elbow, turn: 8 })],
       [c + 0.46, hand("l", [-0.1, -0.2, 0.28], { elbow, turn: 15, flex: 15 })],
       [c + 0.86, hand("l", [-0.1, -0.2, 0.28], { elbow, turn: 15, flex: 15 })],
@@ -92,10 +94,10 @@ export const fieldStab: ClipBuilder = () => {
     armR: [
       [0.17, hand("r", [0.02, -0.38, 0.26], { elbow: [0.6, -0.5, -0.5], turn: -15 })],
       [c, hand("r", [0.12, -0.2, 0.26], { elbow: up, turn: -5 })],
-      [c + 0.18, hand("r", [0.04, 0.0, 0.32], { elbow: up, turn: 0, flex: -15 })],
-      [c + 0.34, hand("r", [-0.02, -0.12, 0.34], { elbow: up, turn: 5 })],
-      [c + 0.46, hand("r", [-0.08, -0.18, 0.3], { elbow, turn: 15, flex: 20 })],
-      [c + 0.86, hand("r", [-0.08, -0.2, 0.28], { elbow, turn: 15, flex: 20 })],
+      [c + 0.18, hand("r", [0.05, 0.02, 0.37], { elbow: up, turn: 0, flex: -15 })],
+      [c + 0.34, hand("r", [-0.06, -0.06, 0.39], { elbow: up, turn: 5 })],
+      [c + 0.46, hand("r", [-0.2, -0.13, 0.36], { elbow, turn: 15, flex: 25 })],
+      [c + 0.86, hand("r", [-0.2, -0.13, 0.37], { elbow, turn: 15, flex: 25 })],
     ],
   });
 };
