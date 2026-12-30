@@ -208,14 +208,14 @@ describe("a fly tipped by a diving fielder", () => {
 });
 
 describe("a ball that jumped out of somebody's own glove", () => {
-  /** It drops from over the head to `x` metres beside that fielder, who has nothing else to do. */
-  const outOfTheGlove = (x: number, height: number): PlayFact[] => {
+  /** It drops from over the head to `x` metres beside him in `down` seconds. He ends up at `stands`. */
+  const outOfTheGlove = (x: number, height: number, stands = 0, down = 0.4): PlayFact[] => {
     const play = chance();
     const f = play.fielders[0]!;
-    [f.x, f.z, f.vx, play.intents] = [0, -36, 0, {}];
+    [f.x, f.z, f.vx, play.intents] = [stands, -36, 0, {}];
     play.errors = [{ id: "SS", tick: 5, how: "drop", inAir: true, effort: "routine" }];
     f.busyUntil = 5 + 0.32 * TICKS;
-    const [seconds, up] = [0.4 * TICKS, 2.1];
+    const [seconds, up] = [down * TICKS, 2.1];
     const points: [number, number, number, number][] = [
       [0, 0, up, -36],
       [seconds, x, height, -36],
@@ -236,6 +236,10 @@ describe("a ball that jumped out of somebody's own glove", () => {
     const seconds = after(outOfTheGlove(0.9, 0.2));
     expect(seconds).toBeGreaterThan(0.7);
     expect(seconds).toBeLessThan(0.85);
+  });
+
+  it("is his as soon as he has run after it", () => {
+    expect(after(outOfTheGlove(10, 0.04, 10, 1))).toBeLessThan(1.1);
   });
 });
 

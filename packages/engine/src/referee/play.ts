@@ -593,16 +593,22 @@ const callFoul = (play: LivePlay, facts: PlayFact[]) => {
 /** Ticks until somebody whose hand a ball has just left can reach for it again. */
 const PAST = Math.ceil(TICKS * 0.32);
 
-/** Seconds to see where a ball goes that jumps out of the glove, and how fast a hand then gets there. */
-const GRABS = { sees: 0.2, speed: 4 };
+/** Seconds to see where a ball goes that jumps out, how fast a hand gets there, and how far at most. */
+const GRABS = { sees: 0.2, speed: 4, across: 2.2 };
 
-/** A hand that has just lost the ball has to get from there to wherever the ball is now. */
+/**
+ * A hand that has just lost the ball has to get from there to wherever the ball is now. Beyond the
+ * reach of an arm his legs bring him, so the hand itself never has further to go than across.
+ */
 const grabsAgain = ({ errors }: LivePlay, f: FielderNow, path: BallPath, tick: number): boolean => {
-  const lost = errors[errors.length - 1];
-  if (lost?.id !== f.id || lost.how !== "drop" || lost.tick !== path.startTick) return true;
+  const drops = errors.some(
+    ({ id, how, tick: when }) => id === f.id && how === "drop" && when === path.startTick,
+  );
+  if (!drops) return true;
   const [from, to] = [ballAt(path, path.startTick), ballAt(path, tick)];
   const away = hypot(hypot(to.x - from.x, to.z - from.z), to.height - from.height);
-  return away <= GRABS.speed * Math.max(0, (tick - path.startTick) / TICKS - GRABS.sees);
+  const since = (tick - path.startTick) / TICKS - GRABS.sees;
+  return Math.min(away, GRABS.across) <= GRABS.speed * Math.max(0, since);
 };
 
 /** Tagging up is legal from first touch, even if a different glove completes the catch. */
