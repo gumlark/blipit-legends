@@ -22,17 +22,20 @@ async function expectReset(surface: Locator) {
 }
 
 test.describe("Preview controls", () => {
+  // Without a graphics card every picture takes long, and a smaller one less so.
+  test.use({ viewport: { width: 1024, height: 600 } });
+
   test.beforeEach(async ({ page }) => {
     await resetAppState(page);
     await openWholeNewTeam(page, "Harbor Owls");
   });
 
   test(
-    "the team can turn and zoom without intercepting browser shortcuts",
+    "the keyboard turns and zooms the team without taking the browser's shortcuts",
     { tag: "@desktop-only" },
     async ({ page }) => {
       await page.getByTestId("team-step-look").click();
-      const { surface, button, model } = await preview(page);
+      const { surface, model } = await preview(page);
       await expectReset(surface);
       const canvas = model.locator("canvas");
       await surface.focus();
@@ -77,20 +80,32 @@ test.describe("Preview controls", () => {
       );
       expect(canScroll).toBe(true);
       await expectReset(surface);
+    },
+  );
 
-      const box = (await surface.boundingBox())!;
-      const x = box.x + box.width / 2;
-      const y = box.y + box.height / 2;
-      await page.mouse.move(x, y);
-      await page.mouse.down();
-      await page.mouse.move(x + 40, y, { steps: 3 });
-      await page.mouse.up();
-      await expect(surface).not.toHaveAttribute("data-turn", "0");
-      await page.mouse.wheel(0, -80);
-      await expect.poll(() => zoom(surface)).toBeGreaterThan(1);
-      await surface.press("0");
-      await expectReset(surface);
+  test("the mouse turns and zooms the team", { tag: "@desktop-only" }, async ({ page }) => {
+    await page.getByTestId("team-step-look").click();
+    const { surface } = await preview(page);
+    const box = (await surface.boundingBox())!;
+    const x = box.x + box.width / 2;
+    const y = box.y + box.height / 2;
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x + 40, y, { steps: 3 });
+    await page.mouse.up();
+    await expect(surface).not.toHaveAttribute("data-turn", "0");
+    await page.mouse.wheel(0, -80);
+    await expect.poll(() => zoom(surface)).toBeGreaterThan(1);
+    await surface.press("0");
+    await expectReset(surface);
+  });
 
+  test(
+    "the team's buttons choose the uniform and the face",
+    { tag: "@desktop-only" },
+    async ({ page }) => {
+      await page.getByTestId("team-step-look").click();
+      const { button, model } = await preview(page);
       await expect(button("Both")).toHaveAttribute("aria-pressed", "true");
       await button("Zoom in on face").click();
       await expect(model).toHaveAttribute("data-shot", "face");
