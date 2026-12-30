@@ -53,6 +53,15 @@ it("says how when the browser makes no offer", async () => {
   expect(sendEvent).toHaveBeenCalledWith("install_pressed", { way: "steps" });
 });
 
+it("says how at the next press after the browser's window was dismissed", async () => {
+  await open();
+  offer(() => Promise.resolve({ outcome: "dismissed" }));
+  await act(async () => void fireEvent.click(button()!));
+  expect(screen.queryByText(/browser’s menu/)).not.toBeInTheDocument();
+  await act(async () => void fireEvent.click(button()!));
+  expect(screen.getByText(/browser’s menu/)).toBeInTheDocument();
+});
+
 it("says how when the browser refuses its own offer", async () => {
   await open();
   offer(() => Promise.reject(new Error("no")));

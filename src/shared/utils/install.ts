@@ -52,5 +52,6 @@ export const installWay = (): InstallWay | undefined => {
 export const askToInstall = async (): Promise<void> => {
   const current = offer;
   offer = undefined;
+  tell();
   await current?.prompt();
 };
