@@ -9,8 +9,12 @@ import type { ScriptDraft } from "./scriptDraft";
 
 /** Catches of a ball that came down from high up. */
 const POPS = new Set<MotionName>(["field_catch_high", "field_catch_run"]);
-/** Seconds after he sets off in which he finds the ball first. */
+/** Seconds after he sets off in which he finds a ball in the air first. */
 const LOOKS_UP = 0.55;
+/** … and one behind him, which he goes after at once. */
+const TURNS = 0.2;
+/** How far behind the plate he picks up a ball that got by him, metres. Nearer, he just reaches. */
+const BEHIND = 2.5;
 /** Seconds from taking the mask to letting go of it. */
 const FLINGS = 0.33;
 /** Both hands are free again this long before the catch. */
@@ -38,27 +42,41 @@ const clearOf = (track: ActorTrack, spot: GroundPoint, from: number): number => 
   return nearest;
 };
 
+/** When he takes hold of his mask, and when he has the ball, if it is a play to do so. */
+const chaseOf = (draft: ScriptDraft, { segments, reaches, path }: ActorTrack) => {
+  const catches = segments.find(({ motion }) => POPS.has(motion));
+  const up = segments.findLast(
+    ({ motion, t1 }) => motion.startsWith("catcher_") && t1 <= (catches?.t0 ?? Infinity) + 0.01,
+  );
+  if (!up) return null;
+  const gets = reaches.find(
+    ({ hand, t, like }) => hand === "glove" && !like && t > up.t1 && t <= (catches?.t1 ?? Infinity),
+  );
+  if (!gets) return null;
+  if (catches) return { taken: up.t1 + LOOKS_UP, gets: gets.t };
+  // With nobody on it doesn't matter where the ball goes, and he keeps it on.
+  const batter = draft.actors.get("batter")?.track.segments ?? [];
+  const runs =
+    [...draft.actors.keys()].some((role) => role.startsWith("runner_")) ||
+    batter.some(({ motion }) => motion === "run");
+  const there = path.findLast(({ t }) => t <= gets.t);
+  return runs && there && there.at[1] > BEHIND ? { taken: up.t1 + TURNS, gets: gets.t } : null;
+};
+
 /**
  * A catcher under a pop fly finds the ball, then throws off his mask to see it, to the side of his
- * free hand and out of everybody's way.
+ * free hand and out of everybody's way. After a pitch that got by him he does so as he turns.
  */
 export const throwOffMask = (draft: ScriptDraft): void => {
   const catcher = draft.actors.get("C");
   if (!catcher || catcher.track.equipment.head !== "mask") return;
   const { track } = catcher;
-  const catches = track.segments.find(({ motion }) => POPS.has(motion));
-  if (!catches) return;
-  const caught = track.reaches.find(
-    ({ hand, t, like }) => hand === "glove" && !like && t >= catches.t0 && t <= catches.t1,
-  );
-  const up = track.segments.findLast(
-    ({ motion, t1 }) => motion.startsWith("catcher_") && t1 <= catches.t0 + 0.01,
-  );
-  if (!caught || !up) return;
-  const taken = up.t1 + LOOKS_UP;
+  const chase = chaseOf(draft, track);
+  if (!chase) return;
+  const { taken, gets } = chase;
   const thrown = taken + FLINGS;
-  // No time for it: he catches this one with the mask on.
-  if (thrown > caught.t - HANDS_FREE + FLINGS) return;
+  // No time for it: he gets this one with the mask on.
+  if (thrown > gets - HANDS_FREE + FLINGS) return;
   const { at, yaw } = sampleRoot(track, thrown);
   const soon = sampleRoot(track, thrown + 0.1).at;
   const going = [0, 1].map((i) => ((soon[i] - at[i]) / 0.1) * CARRIED);
