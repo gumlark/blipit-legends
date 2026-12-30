@@ -330,6 +330,18 @@ export interface BallPath {
   goesOn?: true;
 }
 
+/** A ball and the glove around it at one moment. */
+export interface GloveMoment {
+  /** Of the game, like the start of a path. */
+  tick: number;
+  /** The lowest point of the ball, like the points of a path. */
+  ball: Triple;
+  /** The middle of the palm. */
+  palm: Triple;
+  /** Which way the open side looks. */
+  opens: Triple;
+}
+
 /** Field ticks from the pitcher's first move. The throw path starts at release. */
 export interface PickoffRace {
   /** Runner's first reaction, in ticks from the pitcher's move. */

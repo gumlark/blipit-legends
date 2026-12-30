@@ -132,6 +132,8 @@ A pitch leaves the hand as the engine says it did. `releaseOf` (`timeline/pitchR
 
 Every glove opens to where the ball comes from. `openGloves` (`timeline/openGloves.ts`) works out once per catch how the arm has to turn for that (`ReachConstraint.opens`): the elbow round the line from shoulder to wrist, then the forearm, then the wrist, within what an arm can do (`openingTo` in scene3d's `motion/reach.ts`). `ScriptDraft.finish` calls it for the game ball and for warm-up balls, when nobody moves any more. A glove that its movement brings to the ball gets a reach without a target, which only opens it. `regressions/pocket.test.ts` measures the angle over a whole game: most catches come out at about 15 degrees, the pitcher's catch of the ball tossed back at about 50.
 
+A ball that jumps out goes through the drawn glove the way the engine recorded it (`offTheGlove`, `timeline/offTheGlove.ts`). An arm can't always hold the glove as the engine has it, so the ball keeps its place as seen from the glove, and its flight is bent to that over 0.2 s on either side.
+
 A pitch that hits the batter stops on the clothes he wears and stays on them for `STAYS_ON` (`timeline/atBatEnd.ts`): a real one is gone between two pictures. `timeline/plunk.ts` finds the spot.
 
 A foul tip can strike the catcher's or the umpire's mask. The engine says so in the `strikes` of the ball's path, and `feelStrikes` (`timeline/struckMask.ts`) throws that head back at that moment, with the sound of it. The umpire clears his head before he signals the foul. A catcher who is already after the ball doesn't stop for it.

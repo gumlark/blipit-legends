@@ -7,6 +7,7 @@ import type {
   FieldIntent,
   FieldSkid,
   FlyTouch,
+  GloveMoment,
   GroundSpot,
   LivePlay,
   PlayerId,
@@ -30,6 +31,7 @@ import {
   distance,
   diveContact,
   drift,
+  type Dropped,
   FIRST_TOUCH,
   fromRest,
   gloveMargin,
@@ -45,7 +47,6 @@ import {
   landingDrop,
   leaveFeet,
   LEG,
-  looseFlight,
   loosePath,
   LUNGE_LASTS,
   lungeReach,
@@ -55,6 +56,7 @@ import {
   offRunner,
   onPath,
   type OnTheMound,
+  outOfGlove,
   planted,
   REACH,
   receiveFly,
@@ -95,6 +97,7 @@ export type PlayFact =
       touchTick?: number;
       skid?: FieldSkid;
       deflection?: BallPath;
+      glove?: readonly GloveMoment[];
       untouched?: boolean;
     }
   | { type: "missed"; by: PlayerId; how: "dive" | "leap"; tick: number; skid?: FieldSkid }
@@ -616,7 +619,7 @@ const loseCatch = (
   inAir: boolean,
   foul: boolean,
   touchTick: number,
-  deflection: BallPath,
+  { path: deflection, glove }: Dropped,
   facts: PlayFact[],
   tip?: FlyTouch,
 ) => {
@@ -635,7 +638,7 @@ const loseCatch = (
     tick,
     touchTick,
     ...(f.skid && { skid: f.skid }),
-    ...(play.track && { deflection }),
+    ...(play.track && { deflection, ...(glove && { glove }) }),
   });
   if (tip) {
     retouches(play, tip);
@@ -720,7 +723,7 @@ const moveBall = (
       if (tick < landing) return;
       const lost = landingDrop(f, ball.path, hands.weather, hands.physics);
       delete f.pocket;
-      if (lost) return loseCatch(play, f, true, foul, touchTick, lost, facts);
+      if (lost) return loseCatch(play, f, true, foul, touchTick, { path: lost }, facts);
       if (clock) clock.possession = 1;
       return gather(hands, play, f, true, dice, facts, touchTick, tagged);
     }
@@ -740,9 +743,9 @@ const moveBall = (
   const gone = tick - ball.path.startTick;
   const batted = ball.mode === "batted";
   const tip = batted ? ball.tip : undefined;
-  // A second glove can reach a ricochet immediately, even in the first
+  // A second glove can reach a ricochet as soon as it leaves the first one, even in the
   // six ticks that protect the original release from instant pickups.
-  if (gone < 6 && !tip) return;
+  if (gone < (tip ? 0 : 6)) return;
   if (tip) retouches(play, tip);
   const comebacker = batted && physical && !tip ? hitBack(play, hands, ball.path) : null;
   let near: FielderNow | null = comebacker?.by ?? null;
@@ -860,9 +863,9 @@ const moveBall = (
     if (dive && dive.kind !== "missed") {
       land(play, near, "held", hands.weather, supportOf(hands, near));
       if (dive.kind === "deflected") {
-        const path = looseFlight([touch.x, touch.z], touch.height, dive.exit, tick, hands);
+        const dropped = outOfGlove(touch, dive.way ? touchTick : tick, dive, hands);
         const first = inAir ? (tip ?? { touchTick, foul: foulTouch, tagged: [] }) : undefined;
-        return loseCatch(play, near, inAir, foulTouch, touchTick, path, facts, first);
+        return loseCatch(play, near, inAir, foulTouch, touchTick, dropped, facts, first);
       }
       if (!inAir) return gather(hands, play, near, false, dice, facts, touchTick);
       play.ball = {
@@ -924,7 +927,7 @@ const moveBall = (
           ...(result.kind === "missed"
             ? { untouched: true }
             : play.track
-              ? { deflection: result.path }
+              ? { deflection: result.path, ...(result.glove && { glove: result.glove }) }
               : {}),
         });
         endLunge(play, near);
@@ -947,7 +950,7 @@ const moveBall = (
       );
       if (result.kind === "deflected") {
         const first = tip ?? { touchTick, foul: foulTouch, tagged: [] };
-        return loseCatch(play, near, inAir, foulTouch, touchTick, result.path, facts, first);
+        return loseCatch(play, near, inAir, foulTouch, touchTick, result, facts, first);
       }
       if (result.kind === "missed") {
         // It flies on past the glove, still to be caught by somebody else.

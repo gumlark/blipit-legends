@@ -3,13 +3,14 @@ import R from "@dimforge/rapier3d-compat";
 import { loadPhysics } from "@gumlark/blipit-physics";
 import { beforeAll, describe, expect, it } from "vitest";
 
-import type { FieldSpot } from "../contract";
+import type { FielderNow, FieldSpot, Weather } from "../contract";
 import { diceFor } from "../random";
 import { ballAt, thrownPath, TICKS } from "./ball";
 import type { BatPhysics, HeldGlove, MetBall, Vector } from "./batPhysics";
 import { diveContact } from "./dives";
 import { gloveContact, receiveFly, receiveThrow } from "./glove";
 import { dot } from "./impact";
+import { fenceDistance } from "./park";
 import { closedAfter, closingOf, type Glove, gloveAt, GLOVES, READY } from "./pocket";
 let physics: BatPhysics;
 beforeAll(async () => {
@@ -305,6 +306,67 @@ describe("in Rapier", () => {
     expect(last!.seen.z).toBeLessThan(0);
     expect(last!.position.z).toBeLessThan(-GLOVES.fielder.deep);
     expect(kind).toBe("deflected");
+  });
+
+  describe("a ball that it doesn't hold", () => {
+    const real = (): BatPhysics => ({ ...physics, flyInto: (...asked) => flyInto(R, ...asked) });
+    const path = thrownPath([0, -30], [0, 0], 34, 0, 0, { targetHeight: 1.2 });
+    const drops = (weather?: Weather, by: FielderNow = receiver, on = path, ticks = 45.4) =>
+      Array.from({ length: 60 }, (_, seed) =>
+        receiveFly(
+          real(),
+          on,
+          ticks,
+          by,
+          { running: true, careless: 2 },
+          diceFor(seed, 1),
+          weather,
+        ),
+      ).flatMap((out) => (out.kind === "deflected" ? [out] : []));
+
+    it("is on its own from where and when it leaves the leather", () => {
+      const all = drops();
+      expect(all.length).toBeGreaterThan(5);
+      for (const { path: loose, glove } of all) {
+        const [first, last] = [glove![0]!, glove![glove!.length - 1]!];
+        const at = ballAt(path, 45.4);
+        expect(first.tick).toBe(45.4);
+        expect(first.ball[0]).toBeCloseTo(at.x, 2);
+        expect(first.ball[1]).toBeCloseTo(at.height, 2);
+        expect(first.ball[2]).toBeCloseTo(at.z, 2);
+        expect(loose.startTick).toBe(last.tick);
+        expect(loose.points[0]!.slice(1)).toEqual(last.ball);
+        expect(last.tick - first.tick).toBeLessThan(0.2 * TICKS);
+        // The glove looks at where the ball comes from.
+        const from = ballAt(path, 40);
+        expect((from.z - at.z) * first.opens[2]).toBeGreaterThan(0);
+        // Clear of palm and fingers, so nothing is in its way anymore.
+        const off = [0, 1, 2].map((n) => last.ball[n]! - last.palm[n]!) as [number, number, number];
+        const deep = off[0] * last.opens[0] + off[1] * last.opens[1] + off[2] * last.opens[2];
+        const beside = Math.sqrt(Math.max(0, off[0] ** 2 + off[1] ** 2 + off[2] ** 2 - deep ** 2));
+        expect(Math.abs(deep) > 0.1 || beside > 0.09).toBe(true);
+      }
+    });
+
+    it("goes along with a hand on the run", () => {
+      const palmMoves = (by: FielderNow) => {
+        const { glove } = drops(undefined, by)[0]!;
+        const [first, last] = [glove![0]!, glove![glove!.length - 1]!];
+        return (last.palm[0] - first.palm[0]) / ((last.tick - first.tick) / TICKS);
+      };
+      expect(palmMoves({ ...receiver, vx: 6 })).toBeGreaterThan(palmMoves(receiver) + 3);
+    });
+
+    it("doesn't take the hand into the wall", () => {
+      const wall = fenceDistance(0);
+      const toWall = thrownPath([0, -wall + 30], [0, -wall + 0.15], 34, 0, 0, {
+        targetHeight: 1.2,
+      });
+      const all = drops(undefined, { ...receiver, z: -wall + 0.6 }, toWall);
+      expect(all.length).toBeGreaterThan(5);
+      for (const { glove } of all)
+        for (const { palm } of glove!) expect(palm[2]).toBeGreaterThan(-wall + 0.055);
+    });
   });
 
   it.each([3, 10, 20, 34, 47])("a better hand holds all that a poorer one does, at %i m/s", (z) => {

@@ -92,7 +92,7 @@ Revision 20 puts the pitcher in the way of [a ball hit back at him](docs/play.md
 
 Revision 21 tags a runner with the glove itself, shut around the ball, instead of a ball of its size. About 3 tags in 100 come out differently.
 
-Revision 23 lets Rapier move [throws, pickoffs and loose balls](docs/play.md), where a formula without spin or drag did before. A throw can also [bounce off a runner](docs/play.md) in its way.
+Revision 23 lets Rapier move [throws, pickoffs and loose balls](docs/play.md), where a formula without spin or drag did before. A throw can also [bounce off a runner](docs/play.md) in its way. A ball that jumps out of a glove is on its own from where and when it leaves the leather, about 0.05 seconds after the touch.
 
 ### Saving
 

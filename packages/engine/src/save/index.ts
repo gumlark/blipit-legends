@@ -282,7 +282,7 @@ const isWholePhase = (phase: Phase): boolean => {
         (ball.mode !== "batted" ||
           ball.tip === undefined ||
           (validFlyTouch(ball.tip, ball.path.startTick) &&
-            ball.path.startTick <= tick &&
+            ball.tip.touchTick <= tick &&
             tick < ball.path.startTick + ball.path.lands)) &&
         fielders.length === 9 &&
         fielders.every(
