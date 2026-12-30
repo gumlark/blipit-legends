@@ -111,15 +111,13 @@ it("has the points of the models", async () => {
     `/**
  * Hulls around the drawn helmets, masks and heads: x, y and z of each point in mm from the joint
  * between neck and skull, the face along z and the left ear along x. Made from the 3D models by
- * headgearShapes.test.ts of the app, with -u. Don't change them by hand.
+ * headgearShapes.test.ts of packages/broadcast, with -u. Don't change them by hand.
  */
 export const HEADGEAR_POINTS: Record<"helmet" | "mask" | "head", readonly (readonly number[])[]> =
   ${JSON.stringify(points)};`,
     { parser: "typescript", printWidth: 100 },
   );
-  await expect(text).toMatchFileSnapshot(
-    "../../../../packages/engine/src/physics/headgearPoints.ts",
-  );
+  await expect(text).toMatchFileSnapshot("../../../engine/src/physics/headgearPoints.ts");
 });
 
 describe("a ball stops where the picture shows something", () => {
