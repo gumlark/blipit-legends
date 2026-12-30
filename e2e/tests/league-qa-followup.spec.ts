@@ -10,6 +10,7 @@ import {
   resetAppState,
   waitForStored,
 } from "../utils/helpers";
+import { pageTest as it } from "../utils/helpers.pages";
 import { answerQuestion } from "../utils/helpers.questions";
 
 // ---------------------------------------------------------------------------
@@ -49,7 +50,7 @@ test.describe("League QA — mixed-mode wizard validation", () => {
     await resetAppState(page);
   });
 
-  test(
+  it(
     "mixed-mode review step requires explicit managed-team selection before create",
     { tag: "@league" },
     async ({ page }) => {
@@ -246,7 +247,7 @@ test.describe("League QA — abandon season", () => {
     await resetAppState(page);
   });
 
-  test("the leagues page can abandon the active season", { tag: "@league" }, async ({ page }) => {
+  it("the leagues page can abandon the active season", { tag: "@league" }, async ({ page }) => {
     await createMixedManagedSeason(page);
     await page.goto("/leagues");
 

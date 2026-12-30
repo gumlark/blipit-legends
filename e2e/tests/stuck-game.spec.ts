@@ -10,6 +10,7 @@ import {
   skipDrawing,
   startGameViaPlayBall,
 } from "../utils/helpers";
+import { pageTest } from "../utils/helpers.pages";
 
 // Let the game mount before polling for the names loaded from the team database.
 const openLineScore = async (page: Page) => {
@@ -142,7 +143,7 @@ test.describe("Stuck games", () => {
     expect(await pitchesKept(page)).toBeGreaterThan(5);
   });
 
-  test("the game page says so when there is no game", async ({ page }) => {
+  pageTest("the game page says so when there is no game", async ({ page }) => {
     await page.goto("/game");
     await page.getByTestId("no-game-new-game-button").click();
     await expect(page.getByTestId("exhibition-setup-page")).toBeVisible();

@@ -9,6 +9,7 @@ import {
   seedSaveData,
   setFixturePacing,
 } from "../utils/helpers";
+import { pageTest } from "../utils/helpers.pages";
 import { answerQuestion } from "../utils/helpers.questions";
 
 const dropKeptGames = (page: Page) =>
@@ -289,7 +290,7 @@ test.describe("League game page", { tag: "@league" }, () => {
     expect(await received(otherTab)).toEqual([]);
   });
 
-  test("a season keeps the name it was given, and can be renamed", async ({ page }) => {
+  pageTest("a season keeps the name it was given, and can be renamed", async ({ page }) => {
     const heading = page.getByRole("heading", { level: 1 });
     await expect(heading).toContainText("Harbor Summer");
     await page.getByTestId("rename-season-button").click();
