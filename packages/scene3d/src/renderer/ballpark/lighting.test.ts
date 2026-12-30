@@ -1,5 +1,5 @@
 import type { DirectionalLight, HemisphereLight, WebGLRenderer } from "three";
-import { Group, Mesh, PerspectiveCamera, Scene, Texture } from "three";
+import { Group, Mesh, PerspectiveCamera, Scene, Texture, Vector3 } from "three";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { createLighting } from "./lighting";
@@ -63,8 +63,8 @@ it.each(["low", "medium", "high", "ultra"] as const)(
       domElement: document.createElement("canvas"),
       shadowMap: {},
     } as unknown as WebGLRenderer;
-    const shadeIn = (light: Atmosphere) => {
-      const lighting = createLighting(new Scene(), renderer, quality, light, new Mesh());
+    const shadeIn = (light: Atmosphere, darkens = false) => {
+      const lighting = createLighting(new Scene(), renderer, quality, light, new Mesh(), darkens);
       const { shade } = lighting;
       lighting.dispose();
       return shade;
@@ -76,6 +76,10 @@ it.each(["low", "medium", "high", "ultra"] as const)(
     expect(shadeIn(weathered(day, clouds))).toBeGreaterThan(0.4);
     expect(shadeIn(weathered(day, clouds))).toBeLessThan(0.6);
     expect(shadeIn({ ...day, sunPower: 0 })).toBe(0);
+    // A low sun and lamps that are half on both make it fainter.
+    const low = { ...day, sun: new Vector3(0.9, 0.3, 0.2).normalize() };
+    expect(shadeIn(low)).toBeLessThan(shadeIn(day) - 0.1);
+    expect(shadeIn({ ...low, haze: 3 }, true)).toBeLessThan(shadeIn(low) - 0.05);
   },
 );
 

@@ -77,7 +77,7 @@ const SETTLES = 0.004;
 /** What light that comes back up from the ground does to white leather. */
 const FROM_BELOW: Record<Surface, Vec3> = {
   grass: [0.82, 0.94, 0.62],
-  dirt: [1.12, 0.78, 0.66],
+  dirt: [1.12, 0.92, 0.74],
   chalk: [1, 0.94, 0.86],
 };
 /** Seconds a television camera's shutter is open for one picture of play at full speed. */

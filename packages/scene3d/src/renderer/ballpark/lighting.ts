@@ -34,9 +34,12 @@ const SHADOW_SIZE: Record<QualityLevel, number> = {
 };
 const SHADOW_DEPTH = 220;
 const LOW_NIGHT = 1.7;
-/** What reaches the ground from the sky and the park, and from the far banks, next to as much from
- * the main light. Measured on the dirt, in a player's shadow and beside it. */
-const ALL_AROUND = { sky: 1.9, banks: 0.6 };
+/** What reaches the ground from the sky and the park, next to as much straight down from a light.
+ * Measured on the dirt, in a player's shadow and beside it. */
+const FROM_SKY = 1.42;
+/** What a light that isn't in the scene gives the ground, and one that is, by how high it stands. */
+const downFrom = (light: DirectionalLight): number =>
+  light.parent ? (light.intensity * light.position.y) / light.position.length() : 0;
 /** How bright one time of the evening is next to the one before. */
 const DARKER = 0.5;
 const LAMPS = ATMOSPHERES.night;
@@ -187,6 +190,7 @@ export const createLighting = (
   const fromLight = new Matrix4();
   const toSun = new Vector3();
   let current = a;
+  let skyShare = 0;
   const light = (now: Atmosphere): void => {
     current = now;
     key.color.set(now.sunColor);
@@ -205,7 +209,8 @@ export const createLighting = (
     fog.density = now.fogDensity;
     // Low goes without the far banks; more light from all around keeps its stands visible.
     const more = quality === "low" ? 1 + (LOW_NIGHT - 1) * now.banks : 1;
-    scene.environmentIntensity = now.environment * more;
+    skyShare = now.environment * more;
+    scene.environmentIntensity = skyShare;
     toSun.copy(now.sun);
     toLight.lookAt(toSun, new Vector3(), new Vector3(0, 1, 0));
     fromLight.copy(toLight).invert();
@@ -332,9 +337,9 @@ export const createLighting = (
     light,
     surround,
     get shade() {
-      const banks = fill.parent ? fill.intensity + back.intensity : 0;
-      const around = ALL_AROUND.sky * current.environment + ALL_AROUND.banks * banks;
-      return key.intensity / (key.intensity + around);
+      const straight = key.intensity * toSun.y;
+      const others = downFrom(fill) + downFrom(back) + downFrom(haze);
+      return straight / (straight + others + FROM_SKY * skyShare);
     },
     get night() {
       return current.night;

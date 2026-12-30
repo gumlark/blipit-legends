@@ -175,17 +175,20 @@ export interface Surroundings {
 const RESTING = /* glsl */ `
 float facesDown = smoothstep(-0.55, 0.9, -transformDirectionByInverseViewMatrix(normal, viewMatrix).y);
 vec3 fromBelow = mix(vec3(1.0), below * mix(1.0, 0.3, facesDown), ground * facesDown);
+// All the park's grass is in the light around, but what comes up here is the color of this ground.
+reflectedLight.indirectDiffuse = mix(reflectedLight.indirectDiffuse, vec3(luminance(reflectedLight.indirectDiffuse)), 0.85 * ground * facesDown);
 reflectedLight.indirectDiffuse *= fromBelow;
 reflectedLight.indirectSpecular *= fromBelow;`;
 
 /** Scuffs and smudges, on the same places of the leather however it turns. */
 const DIRTY = /* glsl */ `
 if (soil > 0.0) {
-  float patches = lumps(vCover * 2.3 + 4.0) * 0.6 + lumps(vCover * 6.0) * 0.4;
-  float grit = lumps(vCover * 21.0);
-  float smudge = smoothstep(0.72 - 0.42 * soil, 0.9 - 0.25 * soil, patches + 0.22 * (grit - 0.5));
-  float specks = smoothstep(0.74, 0.86, grit) * smoothstep(0.3, 0.6, patches);
-  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.30, 0.175, 0.105), clamp(soil * 0.12 + smudge * 0.55 + soil * specks * 0.5, 0.0, 0.8));
+  float patches = lumps(vCover * 1.9 + 4.0) * 0.65 + lumps(vCover * 5.0) * 0.35;
+  // It slides a little as it hops, so the marks are short strokes and not dots.
+  float strokes = max(lumps(vCover * vec3(26.0, 5.0, 19.0)), lumps(vCover * vec3(6.0, 23.0, 21.0) + 9.0));
+  float rubbed = smoothstep(0.68 - 0.42 * soil, 0.95 - 0.3 * soil, patches);
+  float scuffs = smoothstep(0.66, 0.9, strokes) * smoothstep(0.3, 0.55, patches);
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.31, 0.205, 0.135), clamp(soil * 0.14 + rubbed * 0.42 + soil * scuffs * 0.7, 0.0, 0.7));
 }`;
 
 function sew(this: MeshStandardMaterial, shader: WebGLProgramParametersWithUniforms): void {
