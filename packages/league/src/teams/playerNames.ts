@@ -1,5 +1,5 @@
 import { fnv1a, seededRandom, shuffle } from "../base";
-import { FAMOUS_NAMES, FIRST_NAMES, LAST_NAMES } from "./nameConstants";
+import { FAMOUS_NAMES, FIRST_NAMES, NEWER_LAST_NAMES, RECORDED_LAST_NAMES } from "./nameConstants";
 
 /** Deals names like cards: none comes back before all of them have been used. */
 function createDeck(rng: () => number, names: readonly string[]) {
@@ -21,23 +21,33 @@ export interface PlayerNamer {
 }
 
 /**
+ * In turn a name that the announcers can say and a newer one, so that they know half of every team.
+ * Dealt from one list, two thirds of the players would be "the right fielder" to them.
+ */
+const LAST_NAMES_IN_TURN = [RECORDED_LAST_NAMES, NEWER_LAST_NAMES];
+
+/**
  * Names the players of all teams that are made together. Nobody shares a last name with a teammate,
- * and a last name comes back only after every other one has been used. Teams that already exist,
+ * and a last name comes back only after all others of its list have been used. Teams that already exist,
  * such as the user's own in a mixed league, are not looked at.
  *
  * It rolls its own dice, so that a longer list of names changes no city, position or rating.
  */
-export function createPlayerNamer(seed: string): PlayerNamer {
+export function createPlayerNamer(
+  seed: string,
+  lastNames: readonly (readonly string[])[] = LAST_NAMES_IN_TURN,
+): PlayerNamer {
   const rng = seededRandom(parseInt(fnv1a(`${seed}:player-names`), 16));
   const dealFirst = createDeck(rng, FIRST_NAMES);
-  const dealLast = createDeck(rng, LAST_NAMES);
+  const dealLast = lastNames.map((names) => createDeck(rng, names));
   const used = new Set<string>();
 
   return {
     startTeam: () => {
       const teammates = new Set<string>();
       return () => {
-        const last = dealLast((name) => !teammates.has(name));
+        const deal = dealLast[teammates.size % dealLast.length];
+        const last = deal((name) => !teammates.has(name));
         const first = dealFirst((name) => !isOddPair(name, last) && !used.has(`${name} ${last}`));
         teammates.add(last);
         used.add(`${first} ${last}`);

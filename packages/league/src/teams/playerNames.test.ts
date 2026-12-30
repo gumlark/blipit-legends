@@ -1,21 +1,38 @@
 import { describe, expect, it } from "vitest";
 
+import { fnv1a } from "../base";
 import { generateDefaultCustomTeamDraft } from "./generateDefaultTeam";
-import { generateLeagueTeams } from "./generateLeagueTeams";
-import { FAMOUS_NAMES, FIRST_NAMES, LAST_NAMES } from "./nameConstants";
+import {
+  type AutogenVersion,
+  autogenVersionFor,
+  FULL_ROSTER,
+  generateLeagueTeams,
+} from "./generateLeagueTeams";
+import {
+  FAMOUS_NAMES,
+  FIRST_NAMES,
+  LAST_NAMES,
+  NEWER_LAST_NAMES,
+  RECORDED_LAST_NAMES,
+} from "./nameConstants";
 import { createPlayerNamer } from "./playerNames";
 import { surnameOf } from "./teamStaff";
 
 const SEEDS = Array.from({ length: 50 }, (_, i) => `names-${i}`);
 
-const league = (seed: string, count: number): string[][] =>
+const league = (
+  seed: string,
+  count: number,
+  version: AutogenVersion = autogenVersionFor(count),
+): string[][] =>
   generateLeagueTeams({
     count,
     theme: "classic",
     parity: "mixed",
     masterSeed: seed,
     autogenSubSeed: "a",
-    rosterMinimums: { lineup: 9, bench: 3, startingPitchers: 5, reliefPitchers: 3 },
+    version,
+    rosterMinimums: FULL_ROSTER,
   }).map(({ roster }) =>
     [...roster.lineup, ...(roster.bench ?? []), ...roster.pitchers].map(({ name }) => name),
   );
@@ -39,9 +56,25 @@ describe("player names", () => {
       expect(new Set(everyone).size).toBe(everyone.length);
       for (const team of teams) expect(mostShared(team.map(surnameOf))).toBe(1);
       const lastNames = everyone.map(surnameOf);
-      expect(new Set(lastNames.slice(0, LAST_NAMES.length)).size).toBe(LAST_NAMES.length);
-      expect(mostShared(lastNames)).toBe(Math.ceil(everyone.length / LAST_NAMES.length));
+      for (const list of [RECORDED_LAST_NAMES, NEWER_LAST_NAMES]) {
+        const dealt = lastNames.filter((name) => (list as readonly string[]).includes(name));
+        expect(dealt).toHaveLength(everyone.length / 2);
+        expect(new Set(dealt).size).toBe(Math.min(list.length, dealt.length));
+        expect(mostShared(dealt)).toBe(Math.ceil(dealt.length / list.length));
+      }
     }
+  });
+
+  it("let the announcers know five of the nine in every lineup, and half of the team", () => {
+    const known = new Set<string>(RECORDED_LAST_NAMES);
+    const knownOf = (names: string[]) => names.filter((name) => known.has(surnameOf(name))).length;
+    for (const team of SEEDS.flatMap((seed) => league(seed, 8)))
+      expect([knownOf(team.slice(0, 9)), knownOf(team)]).toEqual([5, 13]);
+  });
+
+  it.each([3, 4, 5, 6] as const)("stay what they were from generator version %i", (version) => {
+    const teams = SEEDS.slice(0, 5).map((seed) => league(seed, 8, version));
+    expect(fnv1a(JSON.stringify(teams))).toBe("7369e7ac");
   });
 
   it("give a single generated team no last name twice", () => {
