@@ -104,6 +104,8 @@ Revision 26 lets Rapier move [throws, pickoffs and loose balls](docs/play.md), w
 
 Revision 27 has a ball that jumps out of a glove on its own from where and when it leaves the leather, about 0.05 seconds after the touch.
 
+Revision 28 has the computer's hitters put a small misread right and stay fooled by a big one, and swing a little slower. Grounders, line drives, flies and pop-ups come in the shares of the majors, see [the balance notes](../../docs/realism-game-balance.md). A person's bat is as fast as before.
+
 ### Saving
 
 `saveGame(running)` gives plain data that can be written after every pitch, or in the middle of a play. The positions kept for the picture (`tracks`) are left out, because they are far bigger than the rest. Once the game is over, `snapshot` is `null` and the box score remains.

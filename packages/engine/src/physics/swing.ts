@@ -54,6 +54,8 @@ export interface SwingBy {
   strikes: number;
   /** Told to protect the plate. */
   protect: boolean;
+  /** Somebody swings for him, with an aim and a time of their own. */
+  byHand?: boolean;
 }
 
 /** How far around the bat comes before a batter who tries to hold up gets it stopped. */
