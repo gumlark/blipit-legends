@@ -1,6 +1,7 @@
 import type { SoundId } from "@blipit/scene3d/timeline/types";
 
 import { createNoise } from "../variety";
+import { cageNet, padding, screenNet } from "./cordNets";
 import type { Mode } from "./dsp";
 import { addModes, addNoise, finish, silence } from "./dsp";
 import { air, effort } from "./pitchSounds";
@@ -186,27 +187,9 @@ const RECIPES: Record<SoundId, Recipe> = {
     });
     return finish(out, rate, 0.5);
   },
-  /** Loose netting that gives way and swallows the ball: a soft thump, and nothing that rings. */
-  net: (rate, noise) => {
-    const out = silence(0.4, rate);
-    addNoise(out, rate, noise, { at: 0, attack: 0.008, decay: 0.14, low: 70, high: 380, gain: 1 });
-    const cloth = { at: 0.01, attack: 0.03, decay: 0.22 + noise() * 0.06 };
-    addNoise(out, rate, noise, { ...cloth, low: 300, high: 1400, gain: 0.35 });
-    return finish(out, rate, 0.5);
-  },
-  backstop: (rate, noise) => {
-    const out = silence(0.8, rate);
-    addNoise(out, rate, noise, { at: 0, attack: 0.002, decay: 0.12, low: 60, high: 500, gain: 1 });
-    for (let i = 0; i < 14; i++) {
-      const at = 0.01 + noise() ** 2 * 0.45;
-      const modes = [
-        { hz: 1900 + noise() * 2600, decay: 0.06, level: 0.5 },
-        { hz: 4200 + noise() * 2400, decay: 0.04, level: 0.3 },
-      ];
-      addModes(out, rate, { at, modes, gain: 0.22 * (1 - at) });
-    }
-    return finish(out, rate, 0.65);
-  },
+  screen: screenNet,
+  net: cageNet,
+  backstop: padding,
   wall: (rate, noise) => {
     const out = silence(0.6, rate);
     addNoise(out, rate, noise, { at: 0, attack: 0.002, decay: 0.16, low: 50, high: 700, gain: 1 });
