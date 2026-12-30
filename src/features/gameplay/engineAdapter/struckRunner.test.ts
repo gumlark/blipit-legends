@@ -43,9 +43,15 @@ describe("a throw and a runner in its way", () => {
 
 describe("in a whole game", () => {
   it("leaves the ball live: somebody picks it up, and nobody is out for it", () => {
-    const events: GameEvent[] = [];
-    playGame(testSetup(1033), { physics, observe: (news) => events.push(...news) });
-    const at = events.findIndex((e) => e.type === "struck");
+    // About one game in thirty has it. A change in the engine moves it to other games.
+    let events: GameEvent[] = [];
+    const struck = () => events.findIndex((e) => e.type === "struck");
+    for (const seed of [2, 114, 118]) {
+      events = [];
+      playGame(testSetup(seed), { physics, observe: (news) => events.push(...news) });
+      if (struck() > 0) break;
+    }
+    const at = struck();
     expect(at).toBeGreaterThan(0);
     const next = events
       .slice(at + 1)

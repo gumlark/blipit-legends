@@ -6,7 +6,7 @@ import { startEngineGame } from "@test/helpers/engine";
 import { buildPlayScript } from "./buildScript";
 
 it("knows how every ball of a game met the bat, the gloves and the ground", async () => {
-  const game = startEngineGame(5, {}, await loadGameEngine());
+  const game = startEngineGame(7, {}, await loadGameEngine());
   for (let i = 0; i < 260; i++) game.pitch();
   let hits = 0;
   for (const event of game.events()) {

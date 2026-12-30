@@ -290,9 +290,9 @@ describe("the recorded announcers in Classic", () => {
 /** Actual throws, including a last out with the home side ahead and an errant throw in a tie. */
 const seeds = {
   back: 13,
-  tag: 2077,
-  third: 2077,
-  last: 2077,
+  tag: 3502,
+  third: 3502,
+  last: 3502,
   wild: 178,
   run: 77168,
   balk: 3716,
