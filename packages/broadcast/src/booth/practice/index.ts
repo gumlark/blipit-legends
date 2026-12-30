@@ -66,8 +66,8 @@ export const createPracticeWalt = ({
   const over = new AbortController();
   let on = true;
   let talking = false;
-  /** Letters of the welcome that is on its way, and since when it is heard. */
   let pausedAt: number | null = null;
+  /** Letters of the welcome that is on its way, and since when it is heard. */
   let greeting: { letters: number; since: number | null } | null = null;
 
   const lineOf = (text: string, clips: string[]) =>
@@ -146,7 +146,8 @@ export const createPracticeWalt = ({
       const now = performance.now();
       if (paused) pausedAt ??= now;
       else {
-        if (pausedAt !== null && greeting?.since) greeting.since += now - pausedAt;
+        if (pausedAt !== null && greeting && greeting.since !== null)
+          greeting.since += now - pausedAt;
         pausedAt = null;
       }
       voice.setPaused(paused);
