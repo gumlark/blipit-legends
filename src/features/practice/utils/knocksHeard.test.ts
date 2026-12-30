@@ -11,11 +11,11 @@ const knock = (speed: number, on: Knock["on"] = "bucket", z = -18): Knock => ({
 
 describe("what is heard of the balls in the bucket", () => {
   it("is the hardest knock of a picture, louder the harder and the nearer it is", () => {
-    const heard = createKnocks().pick([knock(1), knock(3, "basket"), knock(2, "ball")], 0)!;
+    const heard = createKnocks().pick([knock(1), knock(2, "basket"), knock(1.5, "ball")], 0)!;
     expect(heard.sound).toBe("basket_knock");
     const gainOf = (one: Knock) => createKnocks().pick([one], 0)!.gain;
     expect(gainOf(knock(1))).toBeLessThan(heard.gain);
-    expect(gainOf(knock(3, "basket", -90))).toBeLessThan(heard.gain);
+    expect(gainOf(knock(2, "basket", -90))).toBeLessThan(heard.gain);
     expect(gainOf(knock(50))).toBeLessThanOrEqual(0.25);
   });
 

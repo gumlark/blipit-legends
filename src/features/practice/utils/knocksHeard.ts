@@ -10,7 +10,7 @@ const SOUNDS: Record<KnocksOn, SoundId> = {
   grass: "grass",
 };
 /** The loudest, far below the bat, and the metres a second from which on it is that loud. */
-const LOUDEST = { gain: 0.25, speed: 5 } as const;
+const LOUDEST = { gain: 0.25, speed: 2.5 } as const;
 /** Metres after which a sound is half as loud. */
 const HALF = 130;
 /** Seconds between two, or they would run into one buzz. */
