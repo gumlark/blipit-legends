@@ -6,6 +6,7 @@ import { currentMovement } from "@feat/gameplay/engineAdapter/physics";
 import { appLog } from "@shared/utils/logger";
 
 import type { PlayScript } from "../timeline/playScript";
+import { stageAfter } from "../timeline/stage";
 import type { FromPlanner, PlannedPlay, PlanOptions, PlanPlay, Prepare } from "./planner.messages";
 
 export interface PlayPlanner {
@@ -37,6 +38,8 @@ export class WorkerPlanner implements PlayPlanner {
   private worker: Worker | null = null;
   private ready = false;
   private asked = 0;
+  /** The newest script from the worker, which still has it too. */
+  private last: { id: number; script: PlayScript } | null = null;
   private readonly waiting = new Map<
     number,
     { event: PlayEvent; done: (script: PlayScript | null) => void }
@@ -63,8 +66,16 @@ export class WorkerPlanner implements PlayPlanner {
     const { worker } = this;
     if (!worker || !this.ready) return null;
     const id = ++this.asked;
+    const { from, ...others } = options;
     try {
-      worker.postMessage({ id, event, options, gearFalls: canFall() } satisfies PlanPlay);
+      const message: PlanPlay = {
+        id,
+        event,
+        options: others,
+        from: this.placesIn(from),
+        gearFalls: canFall(),
+      };
+      worker.postMessage(message);
     } catch (error) {
       this.giveUp(error);
       return null;
@@ -72,11 +83,21 @@ export class WorkerPlanner implements PlayPlanner {
     return new Promise((done) => this.waiting.set(id, { event, done }));
   }
 
+  /** Looking at everybody takes a moment, so the worker does that where it knows the script. */
+  private placesIn(from: PlanOptions["from"]): PlanPlay["from"] {
+    if ("stage" in from) return from;
+    const { script, at } = from;
+    return this.last?.script === script
+      ? { planned: this.last.id, at }
+      : { stage: stageAfter(script, at) };
+  }
+
   /** Everything still asked for is left to the page. */
   close(): void {
     this.worker?.terminate();
     this.worker = null;
     this.ready = false;
+    this.last = null;
     for (const { done } of this.waiting.values()) done(null);
     this.waiting.clear();
   }
@@ -97,6 +118,10 @@ export class WorkerPlanner implements PlayPlanner {
     if ("failed" in message) {
       appLog.warn("The worker could not plan a play:", message.failed);
       asked.done(null);
-    } else asked.done(whole(asked.event, message));
+    } else {
+      const script = whole(asked.event, message);
+      this.last = { id: message.id, script };
+      asked.done(script);
+    }
   }
 }

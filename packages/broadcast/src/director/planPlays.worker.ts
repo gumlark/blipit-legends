@@ -9,7 +9,10 @@ import type { ActorTrack } from "@blipit/scene3d/timeline/types";
 import { currentMovement, loadGameRapier } from "@feat/gameplay/engineAdapter/physics";
 
 import { buildPlayScript } from "../timeline/buildScript";
+import type { PlayScript } from "../timeline/playScript";
 import type { MovementSource } from "../timeline/scriptDraft";
+import type { Stage } from "../timeline/stage";
+import { stageAfter } from "../timeline/stage";
 import type { FromPlanner, PlannedPlay, PlanPlay, Prepare } from "./planner.messages";
 
 const answer = (message: FromPlanner) => postMessage(message);
@@ -22,10 +25,21 @@ const movement: MovementSource = (build) => {
   return moves;
 };
 
-const plan = async ({ id, event, options, gearFalls }: PlanPlay) => {
+/** The last script, which the next play mostly follows. */
+let last: { id: number; script: PlayScript } | null = null;
+
+const stageOf = (from: PlanPlay["from"]): Stage | null => {
+  if ("stage" in from) return from.stage;
+  if (last?.id !== from.planned) throw new Error("The script before it is gone");
+  return stageAfter(last.script, from.at);
+};
+
+const plan = async ({ id, event, options, from, gearFalls }: PlanPlay) => {
   const rapier = await loaded;
   handInRapier(gearFalls ? rapier : null);
-  const { event: _known, ...script } = buildPlayScript(event, { ...options, movement });
+  const whole = buildPlayScript(event, { ...options, stage: stageOf(from), movement });
+  last = { id, script: whole };
+  const { event: _known, ...script } = whole;
   const actors = script.actors.map(({ movement: _moves, ...actor }): ActorTrack => actor);
   answer({
     id,

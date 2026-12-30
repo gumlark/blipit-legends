@@ -7,10 +7,11 @@ import { playGame } from "@test/helpers/broadcast";
 
 import { buildPlayScript } from "../timeline/buildScript";
 import type { PlayScript } from "../timeline/playScript";
+import { stageAfter } from "../timeline/stage";
 import { Director } from "./Director";
 import type { PlayPlanner } from "./planner";
 import { WorkerPlanner } from "./planner";
-import type { FromPlanner, PlanPlay, Prepare } from "./planner.messages";
+import type { FromPlanner, PlanOptions, PlanPlay, Prepare } from "./planner.messages";
 
 vi.setConfig({ testTimeout: 120_000, hookTimeout: 120_000 });
 
@@ -20,6 +21,12 @@ beforeAll(async () => {
   await loadGamePhysics();
   events = playGame(42).events.slice(0, 24);
 });
+
+/** What the page plans by itself. */
+const onPage = (event: PlayEvent, { from, ...options }: PlanOptions) => {
+  const stage = "stage" in from ? from.stage : stageAfter(from.script, from.at);
+  return buildPlayScript(event, { ...options, stage, movement: currentMovement });
+};
 
 /** Lets answers arrive. */
 const settle = async () => {
@@ -32,12 +39,7 @@ const slowPlanner = () => {
   const planner: PlayPlanner = {
     plan: (event, options) =>
       new Promise((done) => {
-        const answer = (
-          script: PlayScript | null = buildPlayScript(event, {
-            ...options,
-            movement: currentMovement,
-          }),
-        ) => {
+        const answer = (script: PlayScript | null = onPage(event, options)) => {
           done(script);
           return settle();
         };
@@ -189,7 +191,7 @@ describe("WorkerPlanner", () => {
     );
     await import("./planPlays.worker");
   };
-  const options = { stage: null, pacing: "realistic" } as const;
+  const options = { from: { stage: null }, pacing: "realistic" } as const;
 
   beforeEach(() => {
     vi.resetModules();
@@ -210,13 +212,17 @@ describe("WorkerPlanner", () => {
     planner.start([{ heightCm: 190, weightKg: 95 }]);
     expect(planner.plan(events[0], options)).toBeNull();
     await vi.waitFor(() => expect(planner.plan(events[1], options)).not.toBeNull(), 60_000);
+    // Each follows the one before it, as in a game: the first after one that the page planned.
+    let last = onPage(events[0], options);
     for (const event of events.slice(1, 9)) {
-      const script = await planner.plan(event, options);
-      expect(script!.event).toBe(event);
-      const onPage = buildPlayScript(event, { ...options, movement: currentMovement });
-      expect(script).toEqual(structuredClone(onPage));
+      const after = { ...options, from: { script: last, at: last.duration + 0.1 } };
+      const script = (await planner.plan(event, after))!;
+      expect(script.event).toBe(event);
+      const own = onPage(event, after);
+      expect(script).toEqual(structuredClone(own));
       const moves = ({ actors }: PlayScript) => actors.map(({ movement }) => !!movement);
-      expect(moves(script!)).toEqual(moves(onPage));
+      expect(moves(script)).toEqual(moves(own));
+      last = script;
     }
   });
 

@@ -296,7 +296,7 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
   }, [director, status]);
 
   // The next play is worked out beside the page, so that the picture never stands still for it.
-  const isDrawn = status.phase === "ready";
+  const isDrawn = status.phase === "ready" || onRadio;
   React.useEffect(() => {
     if (!isDrawn) return;
     const planner = new WorkerPlanner();

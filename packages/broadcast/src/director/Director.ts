@@ -551,14 +551,17 @@ export class Director {
     if (pacing === "instant") return null;
     const joining = !last || (last.event.kind === "session" && !last.boards);
     const act = last && actAt(last, time);
-    const stage = joining || !act ? this.stage : stageAfter(act.script, act.time + lead);
-    return { stage, pacing, fromStands, plans, saved };
+    const from =
+      joining || !act ? { stage: this.stage } : { script: act.script, at: act.time + lead };
+    return { from, pacing, fromStands, plans, saved };
   }
 
   private build(event: PlayEvent): PlayScript | null {
-    return attempt("building a play", () =>
-      buildPlayScript(event, { ...this.optionsIn(0)!, movement: currentMovement }),
-    );
+    return attempt("building a play", () => {
+      const { from, ...options } = this.optionsIn(0)!;
+      const stage = "stage" in from ? from.stage : stageAfter(from.script, from.at);
+      return buildPlayScript(event, { ...options, stage, movement: currentMovement });
+    });
   }
 
   private isStillRight({ event, last, options }: Planning): boolean {
