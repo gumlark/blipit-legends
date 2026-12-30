@@ -264,6 +264,53 @@ it(
 );
 
 it(
+  "says who comes to bat when nobody has recorded his name, at every position",
+  { timeout: 300_000 },
+  () => {
+    const [name] = NAMES_TO_RECORD;
+    for (const style of ["television", "radio"] as const) {
+      const visits = [1, 2, 3, 4].flatMap((seed) => {
+        const matchup = makeNamedMatchup(seed);
+        const renamed = matchup.playerOverrides.map((team) =>
+          Object.fromEntries(
+            Object.entries(team).map(([id, player]) => [
+              id,
+              { ...player, nickname: player.nickname?.replace(/\S+$/, name) },
+            ]),
+          ),
+        );
+        const initial = { ...matchup, playerOverrides: renamed as typeof matchup.playerOverrides };
+        const announced = new Set<string>();
+        return airGame(playGame(seed, initial).events, initial, { style, library }).flatMap(
+          ({ beat, event, lines }) => {
+            const { before, after } = event;
+            // A pinch-hitter has been announced by then, without a position.
+            if (event.kind === "pinch_hitter")
+              announced.add(after.lineupOrder[after.atBat][after.batterIndex[after.atBat]]);
+            if (beat !== "matchup") return [];
+            const id = before.lineupOrder[before.atBat][before.batterIndex[before.atBat]];
+            if (announced.has(id)) return [];
+            const text = walts(lines).map((line) => line.text);
+            const position = before.playerOverrides[before.atBat][id]?.position ?? "";
+            return [{ position, text: text.join(" ") }];
+          },
+        );
+      });
+      expect(visits.filter(({ text }) => text.includes(name))).toEqual([]);
+      const POSITION = /fielder|baseman|shortstop|catcher|designated hitter/;
+      for (const position of ["C", "1B", "2B", "3B", "SS", "LF", "CF", "RF", "DH"]) {
+        const his = visits.filter((visit) => visit.position === position);
+        expect(his.length, position).toBeGreaterThan(5);
+        const told = his.filter(({ text }) => POSITION.test(text)).length / his.length;
+        expect(told, `${style}, ${position}`).toBeGreaterThan(0.65);
+      }
+      const silent = visits.filter(({ text }) => !text).length;
+      expect(silent / visits.length, style).toBeLessThan(0.05);
+    }
+  },
+);
+
+it(
   "tells who leads at the breaks, also when the score is not recorded",
   { timeout: 300_000 },
   () => {

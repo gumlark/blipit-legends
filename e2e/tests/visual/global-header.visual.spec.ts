@@ -58,6 +58,13 @@ test.describe("Header and start screen", { tag: "@desktop-only" }, () => {
     const start = page.getByTestId("hub-start-season");
     await expect(start).toBeVisible();
     await page.evaluate(() => document.fonts.ready);
+    // The footer names the version, which every release changes.
+    await page
+      .getByRole("contentinfo")
+      .getByText(/^Version \d/)
+      .evaluate((version) => {
+        version.textContent = "Version 3.9.2";
+      });
     await expect(page).toHaveScreenshot("leagues-320.png");
     await start.click();
     const next = page.getByTestId("wizard-next-button");
