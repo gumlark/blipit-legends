@@ -12,6 +12,7 @@ import type { GroundPoint, Vec3 } from "../../field/geometry";
 import { sampleBall } from "../../timeline/sampling";
 import type { PlayScript } from "../../timeline/types";
 import { type Puff, puffsBetween } from "./dust";
+import { ScuffView } from "./scuffView";
 
 /** What the day does to dust. */
 export interface DustAir {
@@ -143,6 +144,8 @@ export class DustView {
   readonly mesh: Mesh<InstancedBufferGeometry, MeshStandardMaterial>;
   private readonly cloud = new InstancedBufferAttribute(new Float32Array(LIMIT * 4), 4);
   private readonly tint = new InstancedBufferAttribute(new Float32Array(LIMIT * 4), 4);
+  /** What stays behind once the dust has blown away. */
+  readonly scuffs: ScuffView;
 
   constructor(
     private readonly scene: Scene,
@@ -166,9 +169,11 @@ export class DustView {
     this.mesh.frustumCulled = false;
     this.mesh.visible = false;
     scene.add(this.mesh);
+    this.scuffs = new ScuffView(scene);
   }
 
   update(script: PlayScript, time: number, air: DustAir, camera?: Camera): void {
+    this.scuffs.update(script, time);
     const ball = camera && sampleBall(script, time);
     const eye = camera?.position.toArray();
     let count = 0;
@@ -195,6 +200,7 @@ export class DustView {
   }
 
   dispose(): void {
+    this.scuffs.dispose();
     this.scene.remove(this.mesh);
     this.mesh.geometry.dispose();
     this.mesh.material.dispose();

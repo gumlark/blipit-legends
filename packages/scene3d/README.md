@@ -200,7 +200,11 @@ A `ReachConstraint` with `carries` and `leans` is a throw that doesn't stop at i
 
 ## Dust and chalk
 
-Both come from the play. `puffsBetween` (`renderer/scene/dust.ts`) finds who slides, where the ball hops and which steps land on a foul line; `surfaceAt` (`field/playingSurface.ts`) knows what the field is made of there. Change it together with `groundShader.ts`, which paints the field. `renderer/scene/dustView.ts` draws all of it in one call, or in none while the air is clear. Clouds between the camera and the ball thin out.
+Both come from the play. `puffsBetween` (`renderer/scene/dust.ts`) finds who slides, where the ball hops and which steps land on a foul line; `surfaceAt` (`field/playingSurface.ts`) knows what the field is made of there. Change it together with `groundShader.ts`, which paints the field. `renderer/scene/dustView.ts` draws all of it in one call, or in none while the air is clear. Clouds between the camera and the ball thin out. A runner's push-offs and stops throw dirt too: these take their place from the planned steps (`stepsOf`, `timeline/sampling.ts`), not from the legs, which are slow to work out.
+
+What stays behind is drawn by `renderer/scene/scuffView.ts`: a mark where each shoe came down (`marksUntil`, just where the legs put it), a dent at each hop, a faint line where the ball rolled, and crumbs that were thrown and lie where they fell. It all depends on nothing but the play, and the next play starts on smooth dirt.
+
+The dirt itself is loose: `renderer/ballpark/crumbs.ts` scatters grains and small clods over it wherever the ground looks large enough to tell them apart, placed as the lawn's blades are.
 
 ## Tests
 
