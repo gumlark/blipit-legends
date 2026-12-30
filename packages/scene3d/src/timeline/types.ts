@@ -109,6 +109,8 @@ export interface Headgear {
   thrown?: { t: number; toward?: readonly [x: number, z: number] };
   /** When it is back on the head. */
   on?: number;
+  /** An umpire takes it off with his other hand and keeps it there: the right one signals. */
+  hand?: "glove";
 }
 
 /** A glove that sets off at `speed`, metres a second along each axis of the park, at `t`. */

@@ -15,7 +15,15 @@ import {
   smooth,
   sub,
 } from "../motion/vec";
-import { type ActorFrame, handPoint, handTurn, sampleActor, sampleRoot, toWorld } from "./sampling";
+import {
+  type ActorFrame,
+  type HandKind,
+  handPoint,
+  handTurn,
+  sampleActor,
+  sampleRoot,
+  toWorld,
+} from "./sampling";
 import type { ActorTrack, Lying } from "./types";
 
 /** Masks, helmets and caps on heads and in hands. */
@@ -140,17 +148,27 @@ export const holdPoint = (
   { gear, throws, off }: { gear: Gear; throws: "L" | "R"; off: Placed },
 ): Vec3 => onHead(pose, movedBy(gear, off, holdOf(gear, throws)));
 
-/** How it lies in the throwing hand, seen from that hand. */
+/** The hand that has it, and the side of the body that hand is on, as if he threw with it. */
+export const heldBy = ({
+  throws,
+  headgear,
+}: Pick<ActorTrack, "throws" | "headgear">): { hand: HandKind; throws: "L" | "R" } => {
+  if (headgear?.hand !== "glove") return { hand: "throwing", throws };
+  return { hand: "glove", throws: throws === "R" ? "L" : "R" };
+};
+
+/** How it lies in the hand, seen from that hand. */
 const seenFromHand = (track: ActorTrack, t: number, { at, turn }: Placed): Placed => {
-  const back = conjugate(handTurn(track, t, "throwing"));
+  const { hand } = heldBy(track);
+  const back = conjugate(handTurn(track, t, hand));
   return {
-    at: rotate(back, sub(at, handPoint(track, t, "throwing"))),
+    at: rotate(back, sub(at, handPoint(track, t, hand))),
     turn: multiply(back, turn),
   };
 };
 /** The point where it is held, seen from its middle. */
 const gripOf = (track: ActorTrack, gear: Gear): Vec3 =>
-  scale(sub(holdOf(gear, track.throws), CENTER[gear]), track.physique.height);
+  scale(sub(holdOf(gear, heldBy(track).throws), CENTER[gear]), track.physique.height);
 
 /** Seconds after it is picked up in which it comes to hang from the fingers. */
 const HANGS = { from: 0.3, to: 0.9 };
@@ -160,8 +178,8 @@ const RAISES = 0.75;
 const CLEAR = 0.4;
 
 /** On its way with him: it hangs by its bill or its chin, with its outside away from his leg. */
-const hanging = ({ throws }: ActorTrack, yaw: number, gear: Gear): Quat => {
-  const side = throws === "R" ? -1 : 1;
+const hanging = (track: ActorTrack, yaw: number, gear: Gear): Quat => {
+  const side = heldBy(track).throws === "R" ? -1 : 1;
   const away: Vec3 = [side * Math.cos(yaw), 0, -side * Math.sin(yaw)];
   const bill = normalize(sub([0, 1, 0], scale(away, CLEAR)));
   const top = normalize(add(away, [0, CLEAR, 0]));
@@ -170,19 +188,24 @@ const hanging = ({ throws }: ActorTrack, yaw: number, gear: Gear): Quat => {
     : alignFrame([0, 0, 1], [0, 1, 0], bill, top);
 };
 
-/** In the throwing hand, held as it was when that hand took it, or as it will be put on. */
+/** In the hand, held as it was when that hand took it, or as it will be put on. */
 export const inHand = (track: ActorTrack, t: number, gear: Gear): Placed => {
   const { lies, thrown, on, ...headgear } = track.headgear!;
   // Taken off a head, it is in the hand alone once it is clear of that.
-  const wipes = !lies && !thrown;
-  const taken = (headgear.taken ?? 0) + (lies ? 0 : thrown ? LIFTS : SETTLES);
-  const clear = thrown ? goingOff(gear, LIFTS) : comingOn(gear, SETTLES);
-  const [point, turned] = [handPoint(track, t, "throwing"), handTurn(track, t, "throwing")];
+  const { hand } = heldBy(track);
+  const carries = hand === "glove";
+  const wipes = !lies && !thrown && !carries;
+  const taken = (headgear.taken ?? 0) + (lies ? 0 : wipes ? SETTLES : LIFTS);
+  const clear = wipes ? comingOn(gear, SETTLES) : goingOff(gear, LIFTS);
+  const [point, turned] = [handPoint(track, t, hand), handTurn(track, t, hand)];
   const taking = seenFromHand(track, taken, lies ?? onHim(track, taken, gear, clear));
-  if (on === undefined)
+  if (on === undefined && !carries)
     return { at: add(point, rotate(turned, taking.at)), turn: multiply(turned, taking.turn) };
-  const sets = on - SETTLES;
-  const putting = seenFromHand(track, sets, onHim(track, sets, gear, comingOn(gear, SETTLES)));
+  const sets = (on ?? Infinity) - SETTLES;
+  const putting =
+    on === undefined
+      ? taking
+      : seenFromHand(track, sets, onHim(track, sets, gear, comingOn(gear, SETTLES)));
   const raise = Math.min(RAISES, (sets - taken) / 2);
   const lifts = sets - raise;
   const down = Math.min(1, (lifts - taken) / HANGS.to);
@@ -190,8 +213,8 @@ export const inHand = (track: ActorTrack, t: number, gear: Gear): Placed => {
   const hangs = wipes
     ? 0
     : smooth((t - taken - HANGS.from * down) / (hung - taken - HANGS.from * down));
-  const rises = smooth((t - lifts) / raise);
-  const back = conjugate(handTurn(track, Math.min(Math.max(t, hung), lifts), "throwing"));
+  const rises = on === undefined ? 0 : smooth((t - lifts) / raise);
+  const back = conjugate(handTurn(track, Math.min(Math.max(t, hung), lifts), hand));
   const yaw = sampleRoot(track, Math.min(Math.max(t, hung), lifts)).yaw;
   // Everything is seen from the hand: it turns about the fingers, not about its own middle.
   const carried = multiply(back, hanging(track, yaw, gear));

@@ -18,7 +18,7 @@ const PIECES: Partial<Record<Gear, readonly string[]>> = {
 export const looseGear = (
   assets: CharacterAssets,
   quality: QualityLevel,
-  { look, head, earFlap }: { look: TeamLook; head: Gear; earFlap?: "l" | "r" },
+  { look, head, earFlap }: { look: TeamLook | null; head: Gear; earFlap?: "l" | "r" },
 ) => {
   const parts = assets.levels.get(quality === "low" ? "mid" : "near");
   const pieces = PIECES[head] ?? [head];
@@ -26,7 +26,7 @@ export const looseGear = (
   const outfit = createOutfit(
     {
       id: head,
-      kind: "player",
+      kind: look ? "player" : "umpire",
       look,
       jerseyName: "",
       jerseyNumber: "",

@@ -64,6 +64,9 @@ const fill = (
 /** A picture has settled on someone this long after the cut to them. */
 const SETTLED = 1;
 
+/** Seconds after a mask is on until that arm is down again. */
+const PUTS_ON = 1.5;
+
 interface Wait {
   quiet: readonly Span[];
   seed: string;
@@ -84,6 +87,9 @@ export const fillWaits = (
 ): ActorTrack => {
   const seenAt = shots.filter(({ subject }) => subject === track.role).map(({ t }) => t + SETTLED);
   const batUntil = track.equipment.batUntil ?? -1;
+  // An umpire with his mask in his hand has no hand free for his clicker.
+  const { hand, on = Infinity } = track.headgear ?? {};
+  const carried = hand ? on + PUTS_ON : 0;
   const segments = track.segments
     .flatMap((segment) => split(segment, batUntil))
     .map((segment): ActorSegment => {
@@ -91,8 +97,9 @@ export const fillWaits = (
       if (segment.motion === "stand") return { ...segment, motion: "bat_rest", offset: 0 };
       return segment.motion === "walk" ? { ...segment, motion: "bat_walk" } : segment;
     })
+    .flatMap((segment) => (carried ? split(segment, carried) : [segment]))
     .flatMap((segment) => {
-      if (!RESTING.has(segment.motion)) return [segment];
+      if (!RESTING.has(segment.motion) || segment.t0 < carried) return [segment];
       // Nothing is ever at stake on the bench.
       const atEase = segment.motion === "sit_bench" || segment.motion === "rail_lean";
       const edges = atEase ? [duration] : [...quiet.flat(), duration];
@@ -122,7 +129,7 @@ const isWiper = (track: ActorTrack): boolean =>
  */
 export const wipeForehead = (tracks: readonly ActorTrack[]): ActorTrack[] => {
   const wipeOf = ({ segments }: ActorTrack) => segments.find(({ motion }) => motion === "cap_wipe");
-  const wipers = tracks.some(({ headgear }) => headgear)
+  const wipers = tracks.some(({ headgear }) => headgear && !headgear.hand)
     ? []
     : tracks.filter((track) => isWiper(track) && wipeOf(track));
   const wiper = wipers.find(({ role }) => role === "P") ?? wipers[0];

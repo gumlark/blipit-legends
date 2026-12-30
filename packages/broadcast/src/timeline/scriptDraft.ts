@@ -152,11 +152,11 @@ export class ScriptDraft {
     return actor;
   }
 
-  /** A catcher with a mask of his own. Umpires and everybody else keep what they have on. */
+  /** A catcher or a plate umpire with a mask of his own. Nobody picks an umpire's. */
   private masked(options: ActorOptions): ActorOptions {
     const { team, playerId, equipment } = options;
-    if (equipment.head !== "mask" || team === null || !playerId) return options;
-    const look = this.saved?.[this.state.teams[team]]?.[playerId];
+    if (equipment.head !== "mask" || !playerId) return options;
+    const look = team === null ? undefined : this.saved?.[this.state.teams[team]]?.[playerId];
     if (catcherMaskOf(playerId, look) === "classic") return options;
     return { ...options, equipment: { ...equipment, head: "hockey" } };
   }
