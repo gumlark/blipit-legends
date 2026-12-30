@@ -17,6 +17,8 @@ const KINDS = ["mask", "helmet", "cap"] as const;
 const SHORT = 0.003;
 /** Share of a part that stops air: a helmet has two walls, and a cage is mostly open. */
 const STOPS: Record<Gear, number> = { mask: 0.5, helmet: 0.6, cap: 1 };
+/** The same for straps. Each piece weighs as much as it stops, and elastic is light. */
+const STRAPS = 0.1;
 
 interface Model {
   points: Vec3[];
@@ -80,7 +82,13 @@ const eighth = ([x, , z]: Vec3, behind: number): number =>
   Math.floor((Math.atan2(x, z + behind) / (2 * Math.PI) + 0.5) * 8 + 0.5) % 8;
 /** Which piece a spot belongs to. A hollow thing needs several, each without a hollow. */
 const pieceAt: Record<Gear, (spot: Vec3) => string> = {
-  mask: ([x, y]) => (y > 0.04 ? "t" : y < -0.04 ? "c" : "m") + third(x, 0.03),
+  mask: (spot) => {
+    const [x, y, z] = spot;
+    // The harness goes around the shell and over it.
+    if (y > 0.12) return `strap${z < -0.17 ? 0 : z < -0.08 ? 1 : 2}`;
+    if (z < -0.06) return `strap${z < -0.15 ? "back" : "side"}${third(x, 0.05)}`;
+    return (y > 0.04 ? "t" : y < -0.04 ? "c" : "m") + third(x, 0.03);
+  },
   helmet: (spot) => {
     const [x, y, z] = spot;
     if (z > 0.098 && y < 0.045 && Math.abs(x) < 0.09) return `brim${third(x, 0.03)}`;
@@ -128,7 +136,7 @@ const piecesOf = (kind: Gear) => {
       panel: [
         ...mm(scale(piece.middle, 1 / (piece.area || 1))),
         ...normalize(piece.out).map((value) => Number(value.toFixed(2))),
-        Math.round(length(piece.out) * 1e4 * STOPS[kind]),
+        Math.round(length(piece.out) * 1e4 * (name.startsWith("strap") ? STRAPS : STOPS[kind])),
       ],
     }));
 };

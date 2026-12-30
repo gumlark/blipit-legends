@@ -69,6 +69,17 @@ it("comes back off the catcher's mask, slower", () => {
   expect(share).toBeLessThan(0.6);
 });
 
+it("meets the forehead of the catcher's helmet, and passes just over it", () => {
+  const { position } = headAtPitch({ who: "catcher" });
+  const passing = (over: number) =>
+    strikesHead(fly, at(v(0, position.y + over, position.z), v(0, 0, 1), 38, 1), BEHIND);
+  // Drawn 19 mm higher than the one before, so this one used to go by.
+  const hit = passing(0.238);
+  expect(hit).toMatchObject({ who: "catcher", kind: "mask" });
+  expect(hit!.after.velocity.y).toBeGreaterThan(0);
+  expect(passing(0.258)?.who).not.toBe("catcher");
+});
+
 it("goes on to the umpire's mask when it misses the catcher", () => {
   const { position } = headAtPitch({ who: "umpire" });
   expect(strikesHead(fly, at(position, v(0, 0, 1), 36, 2.8), BEHIND)).toMatchObject({
