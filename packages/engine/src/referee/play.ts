@@ -586,8 +586,15 @@ const deadBall = (play: LivePlay, facts: PlayFact[]) => {
   wildThrow(play, facts);
   play.over = "outOfPlay";
   facts.push({ type: "ballOver", how: "outOfPlay", tick: play.tick });
-  // All of it is settled before the first of them moves.
-  const awards = running(play).map((r) => [r, Math.min(4, basesFor(play, r))] as const);
+  // All of it is settled before the first of them moves. Nobody gets as far as the one ahead of him.
+  let ahead = 5;
+  const awards = running(play)
+    .sort((a, b) => b.from - a.from)
+    .map((r) => {
+      const last = Math.min(4, ahead - 1, basesFor(play, r));
+      ahead = last === 4 ? 5 : last;
+      return [r, last] as const;
+    });
   for (const [r, last] of awards) {
     // Whoever had to go back owes every bag again, home too if he had crossed it.
     if (r.mustReturn) r.touched = r.from;

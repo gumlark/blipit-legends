@@ -1165,6 +1165,27 @@ describe("a ball in a dugout", () => {
     expect(bagsAfter(p)).toEqual([4, 2]);
   });
 
+  it("holds a batter up behind the runner ahead of him", () => {
+    // Rule 5.06(b)(4)(G): the one from first held up short of second, so both had first.
+    const p = thrown({
+      runners: [runner("a", 1), stands("b", 0, 1)],
+      reached: [{ id: "b", bag: 1, tick: -5 }],
+      fielders: [fielder("RF", 40, -60)],
+      handled: ["RF"],
+    });
+    expect(bagsAfter(p)).toEqual([3, 2]);
+  });
+
+  it("lets everybody score who has home coming", () => {
+    const p = thrown({
+      runners: [runner("a", 2), runner("b", 3)],
+      reached: [{ id: "a", bag: 3, tick: -5 }],
+      fielders: [fielder("RF", 40, -60)],
+      handled: ["RF"],
+    });
+    expect(bagsAfter(p)).toEqual([4, 4]);
+  });
+
   it("gives the plate back to a runner who crossed it too soon", () => {
     const early = Object.assign(runner("a", 3), { touched: 4, along: 4 * LEG, done: "scored" });
     const p = thrown({
