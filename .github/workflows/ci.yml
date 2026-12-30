@@ -126,10 +126,14 @@ jobs:
         if: steps.changes.outputs.unit != 'none'
         uses: ./.github/actions/yarn-install
 
+      # Vitest leaves a processor free of its own accord, which here is one of four doing nothing. The
+      # long files play whole seasons and have limits per test, so only two of them share a machine.
       - name: Test
         if: steps.changes.outputs.unit != 'none' && steps.changes.outputs.unit != 'changed'
         run: >-
           node scripts/unit-tests.mjs ${{ matrix.part }}
+          --maxWorkers=${{ matrix.part == 'counted' && 4 || 2 }}
+          --minWorkers=${{ matrix.part == 'counted' && 4 || 2 }}
           --reporter=default --reporter=github-actions
 
       # Neither the app nor its tests changed, so its coverage isn't counted here. A package can
@@ -138,6 +142,8 @@ jobs:
         if: steps.changes.outputs.unit == 'changed'
         run: >-
           node scripts/unit-tests.mjs ${{ matrix.part }} --changed=HEAD^1
+          --maxWorkers=${{ matrix.part == 'counted' && 4 || 2 }}
+          --minWorkers=${{ matrix.part == 'counted' && 4 || 2 }}
           --reporter=default --reporter=github-actions
 
       - name: Upload coverage report

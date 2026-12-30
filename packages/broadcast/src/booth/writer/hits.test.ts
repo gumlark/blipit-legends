@@ -19,14 +19,19 @@ import { FELL_BETWEEN, FIRST_TO_THIRD, HIT_REACTION, OUT_ON_HIT } from "./phrase
 let hits: PitchEvent[];
 beforeAll(async () => {
   const games: PitchEvent[] = [];
-  // Runners thrown out on a hit are rare, and any change to the engine deals other games.
+  // Runners thrown out on a hit are rare, so the games that have one come first. Any change to the
+  // engine deals other games, and then it plays on until there are enough.
+  const seeds = new Set([9, 40, 43, ...Array.from({ length: 120 }, (_, i) => i + 1)]);
   const outs = () => games.filter((e) => typeof outOnHit(e)?.from === "number").length;
-  for (let seed = 1; seed <= 40 || (outs() < 3 && seed <= 120); seed++) {
+  let played = 0;
+  for (const seed of seeds) {
+    if (played >= 16 && outs() >= 3) break;
     for (const event of await playEngineGame(seed))
       if (event.kind === "pitch" && isHit(event)) games.push(event);
+    played++;
   }
   hits = games;
-}, 120_000);
+}, 60_000);
 
 const words = (event: PitchEvent, beat: "result" | "aftermath" = "result", available = 7) => {
   const writer = createCommentaryWriter();

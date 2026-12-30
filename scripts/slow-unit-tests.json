@@ -1,5 +1,6 @@
 {
   "packages/broadcast/src/audio/walkUps.test.ts": 26,
+  "packages/broadcast/src/booth/writer/hits.test.ts": 20,
   "packages/broadcast/src/hooks/useAutoReplay.test.ts": 23,
   "packages/broadcast/src/regressions/arrivals.test.ts": 23,
   "packages/broadcast/src/regressions/bullpen.test.ts": 21,

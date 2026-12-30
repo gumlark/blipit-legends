@@ -147,7 +147,7 @@ describe("the view", () => {
       expect(all).toBeGreaterThan(100);
       expect(seen / all, name).toBeGreaterThan(0.88);
     }
-  }, 120_000);
+  }, 60_000);
 
   it("does not move or turn before the bat meets the ball, whatever happens next", () => {
     const results = ["homerun", "fly_out", "ground_out", "single", "strikeout", "walk"];
@@ -172,7 +172,7 @@ describe("the view", () => {
         }
       }
     }
-  }, 120_000);
+  }, 60_000);
 
   it("holds still with motion turned off, and only ever cuts", () => {
     view.setStill(true);
@@ -192,7 +192,7 @@ describe("the view", () => {
         // On arrival, after walking off, and perhaps for somebody new.
         expect(spots.size, `${name}, ${script.event.kind} #${script.event.seq}`).toBeLessThan(6);
       }
-  }, 120_000);
+  }, 60_000);
 
   it("has a place on the field for every position and umpire, all game long", () => {
     const missing: string[] = [];

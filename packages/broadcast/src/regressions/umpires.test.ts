@@ -120,7 +120,7 @@ describe.each(["realistic", "brisk", "fast"] as const)("umpires at %s speed", (p
       }
       expect(missed).toEqual([]);
     },
-    120_000,
+    60_000,
   );
 
   it("does not cut twice in a hurry on the way to a call", () => {

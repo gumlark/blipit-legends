@@ -294,7 +294,7 @@ it("has the home team's own logo drawn for the field, in the colors it plays in"
   expect(teams[1]).toBe(looks[1]);
   expect(await drawFieldLogo?.(teams[1])).toMatch(/^<svg .*#0a7f3c/s);
   scene.dispose();
-}, 60_000);
+}, 30_000);
 
 it("gives the board behind the plate the half inning of the play on screen, replays included", async () => {
   const scripts = filmGame(42);

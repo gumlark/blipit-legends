@@ -76,6 +76,6 @@ describe("the next hitter", () => {
       expect(mean).toBeLessThan(27.5);
       // A whole game takes a while on a busy build machine.
     },
-    120_000,
+    60_000,
   );
 });

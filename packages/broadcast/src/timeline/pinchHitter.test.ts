@@ -120,4 +120,4 @@ it("hitters sent up at Fast pass everybody with room to spare, also three in a r
     });
   }
   expect(chains).toBeGreaterThan(10);
-}, 120_000);
+}, 60_000);
