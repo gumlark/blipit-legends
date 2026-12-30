@@ -17,7 +17,7 @@ import type {
   TeamNow,
 } from "../contract";
 import { kindsOf, PITCH_KINDS, playerOf, sheetProblem } from "../people";
-import { isUmpire } from "../physics";
+import { isShape, isUmpire } from "../physics";
 import { ENGINE_VERSION } from "../steps";
 
 /**
@@ -154,7 +154,8 @@ const isSwing = (swing: SwingAnswer): boolean =>
   swing.swing === "bunt" ||
   ((swing.swing === true || swing.swing === "check") &&
     Number.isFinite(swing.at) &&
-    isSpot(swing.aim));
+    isSpot(swing.aim) &&
+    isShape(swing.shape));
 
 const validSlide = (r: RunnerNow, tick: number): boolean => {
   if (r.sliding !== undefined && typeof r.sliding !== "boolean") return false;

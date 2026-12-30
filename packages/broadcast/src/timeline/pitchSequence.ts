@@ -1,8 +1,9 @@
+import type { SwungBat } from "@blipit/engine";
 import type { Vec3 } from "@blipit/scene3d/field/geometry";
 import { BALL_RADIUS, distance, GRAVITY, HOME, yawToward } from "@blipit/scene3d/field/geometry";
 import { CONTACT_Z, pitchPoint } from "@blipit/scene3d/field/strikeZone";
 import { batSweetSpot, getMotionInfo, slideSeconds } from "@blipit/scene3d/motion";
-import type { MotionName } from "@blipit/scene3d/motion/types";
+import type { MotionName, MotionParams } from "@blipit/scene3d/motion/types";
 import {
   flight,
   flightPosition,
@@ -33,6 +34,7 @@ import {
   meetsAfter,
   pulled,
   recordedPitchOf,
+  shapeOf,
   underneath,
   wasHit,
 } from "./recordedPitch";
@@ -357,6 +359,29 @@ const missWith = (
   return end;
 };
 
+/** A swing in which the bat is at a moment where the engine had it then. */
+const withBat = (
+  draft: ScriptDraft,
+  { bat, at, aim, shape }: { bat: SwungBat; at: number } & Pick<MotionParams, "aim" | "shape">,
+): number => {
+  const batter = draft.get("batter");
+  const { root } = batter.frame(at);
+  const local = ([x, y, z]: Vec3): Vec3 => [
+    x * Math.cos(root.yaw) - z * Math.sin(root.yaw),
+    y,
+    x * Math.sin(root.yaw) + z * Math.cos(root.yaw),
+  ];
+  const direction = local(bat.direction);
+  const pivot = toLocal(root, batter.scale, bat.pivot);
+  // Rig grip centre is 70 mm up from the knob. The physical pivot is at 16.5 mm.
+  const gripOffset = 0.07 - 0.0165 / batter.scale;
+  const target = pivot.map((p, i) => p + direction[i] * (gripOffset + 0.62)) as unknown as Vec3;
+  const end = batter.sync({ motion: "bat_swing", marker: "contact", at, then: "stand", target });
+  const omega = local(bat.angularVelocity);
+  batter.aimSwing(at, { aim, shape, impact: { pivot, direction, omega, gripOffset } });
+  return end;
+};
+
 /** The swing the engine recorded: a hit where it met the ball, a miss where and when it went by. */
 export const swingAsRecorded = (
   draft: ScriptDraft,
@@ -367,40 +392,16 @@ export const swingAsRecorded = (
   const batter = draft.get("batter");
   const hands = Math.sign(batter.where(delivery.cross).at[0]);
   const motion = swing.swing === "bunt" ? "bat_bunt" : "bat_swing";
+  const aim = { pull: pulled(recorded, hands), loft: underneath(recorded) };
+  const shape = shapeOf(recorded);
   if (wasHit(recorded)) {
     // A bunt has no measured full swing. The outgoing spray and loft are
     // consequences of contact, not instructions for the pre-contact square.
     if (motion === "bat_bunt") return swingAt(draft, delivery, { motion });
     const bat = recorded.launch?.bat;
-    if (bat) {
-      const at = delivery.cross;
-      const { root } = batter.frame(at);
-      const local = ([x, y, z]: Vec3): Vec3 => [
-        x * Math.cos(root.yaw) - z * Math.sin(root.yaw),
-        y,
-        x * Math.sin(root.yaw) + z * Math.cos(root.yaw),
-      ];
-      const direction = local(bat.direction);
-      const pivot = toLocal(root, batter.scale, bat.pivot);
-      // Rig grip centre is 70 mm up from the knob. The physical pivot is at 16.5 mm.
-      const gripOffset = 0.07 - 0.0165 / batter.scale;
-      const target = pivot.map((p, i) => p + direction[i] * (gripOffset + 0.62)) as unknown as Vec3;
-      const end = batter.sync({ motion, marker: "contact", at, then: "stand", target });
-      batter.aimSwing(
-        at,
-        { pull: pulled(recorded, hands), loft: underneath(recorded) },
-        {
-          pivot,
-          direction,
-          omega: local(bat.angularVelocity),
-          gripOffset,
-        },
-      );
-      return end;
-    }
+    if (bat) return withBat(draft, { bat, at: delivery.cross, aim, shape });
     const end = swingAt(draft, delivery, { motion, loft: underneath(recorded) });
-    const aim = { pull: pulled(recorded, hands), loft: underneath(recorded) };
-    batter.aimSwing(delivery.cross, aim);
+    batter.aimSwing(delivery.cross, { aim, shape });
     return end;
   }
   const { cross, crossing, release, ballAt } = delivery;
@@ -413,6 +414,8 @@ export const swingAsRecorded = (
       point: [crossing[0], crossing[1] + over, crossing[2]],
     });
   }
+  // Where the bat really was, however near the ball.
+  if (recorded.bat) return withBat(draft, { bat: recorded.bat, at: release + swing.at, shape });
   const aimed = pitchPoint(swing.aim, batter.scale, CONTACT_Z);
   return missWith(draft, { at: release + swing.at, aimed, passes: cross, ballAt });
 };

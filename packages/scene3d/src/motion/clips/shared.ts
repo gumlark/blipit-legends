@@ -20,6 +20,8 @@ export interface ClipContext {
   /** Contact point in the authored (right-handed) frame. */
   target?: Vec3;
   aim?: SwingAim;
+  /** From -1, a chop, to 1, an uppercut. */
+  shape?: number;
   slide?: MotionParams["slide"];
   signs?: MotionParams["signs"];
   reads?: number;

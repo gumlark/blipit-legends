@@ -4,23 +4,24 @@ import { addNoise, finish, silence } from "./dsp";
 export const USUAL_FLIGHT = 0.45;
 /** The ball is past, and the sound of it with it. */
 export const PASSES = 0.05;
-/** The seams flutter: beats a second, a whole number so that it can go round, and how deep they cut. */
-const SEAMS = { hz: 74, depth: 0.28 };
+/** Longer than any pitch, slow ones in practice too, so that it is never heard to go round. */
+const AIR_LASTS = 3;
 /** Air rushing past sounds of nothing below this. */
 const LOWEST = 650;
 
-/** A second of air rushing past the ball, to go round and round. `startIncoming` gives it a shape. */
+/**
+ * Air rushing past the ball, all of it even: `startIncoming` gives it a shape. It must not beat. A
+ * flutter for the seams sounded like the rotor of a drone as soon as a pitch came in slowly.
+ */
 export const air = (rate: number, noise: () => number): Float32Array => {
-  const out = silence(1, rate);
+  const out = silence(AIR_LASTS, rate);
   const smooth = 1 - Math.exp((-2 * Math.PI * LOWEST) / rate);
   let deep = 0;
   for (let i = 0; i < out.length; i++) {
     const any = noise() * 2 - 1;
     deep += (any - deep) * smooth;
-    const flutter = 0.5 + 0.5 * Math.sin((2 * Math.PI * SEAMS.hz * i) / rate);
-    out[i] = (any - deep) * (1 - SEAMS.depth * flutter);
+    out[i] = any - deep;
   }
-  // Its last few milliseconds are closed, which is lost in the flutter as it goes round.
   return finish(out, rate, 0.45);
 };
 

@@ -24,6 +24,7 @@ import type { ActorOptions } from "./actorDraft";
 import { ActorDraft } from "./actorDraft";
 import { BallDraft } from "./ballDraft";
 import { handleBall } from "./ballInHand";
+import { ballLands } from "./ballLands";
 import { overHeads, type ThrowSpan } from "./overHeads";
 import { physiqueOf, type SavedPlayerLooks } from "./physique";
 import type { PlayScript } from "./playScript";
@@ -84,6 +85,9 @@ export const THROW_SET = 0.6;
 const FROM_DOWN_THERE = new Set<MotionName>(["catcher_toss_knee", "catcher_toss_crouch"]);
 /** By this long before the release the hands have long parted. */
 const LET_GO = 0.2;
+
+/** The sounds of a bat that meets the ball. */
+const CRACKS: ReadonlySet<SoundId> = new Set(["bat_solid", "bat_weak", "bat_foul", "bat_bunt"]);
 
 /** Everything one script needs while it is being written. */
 export type MovementSource =
@@ -292,6 +296,17 @@ export class ScriptDraft {
     return point;
   }
 
+  /** Every bounce of a ball that was hit, but not where the backstop is already heard. */
+  private landings(): Cue[] {
+    const heard = this.cues.flatMap((cue) => (cue.kind === "sound" ? [cue] : []));
+    const crack = heard.find(({ sound }) => CRACKS.has(sound));
+    if (!crack) return [];
+    const screens = heard.filter(({ sound }) => sound === "backstop");
+    return ballLands(this.ball, crack.t).filter(
+      ({ t }) => !screens.some((screen) => Math.abs(screen.t - t) < 0.1),
+    );
+  }
+
   finish(event: PlayEvent, duration: number): PlayScript {
     const waited = [...this.actors.values()].map(({ track }) =>
       fillWaits(track, {
@@ -316,7 +331,7 @@ export class ScriptDraft {
       actors,
       ball: overHeads(ball, actors, this.throws),
       spareBalls,
-      cues: [...this.cues].sort((a, b) => a.t - b.t),
+      cues: [...this.cues, ...this.landings()].sort((a, b) => a.t - b.t),
       shots: [...this.shots].sort((a, b) => a.t - b.t),
       hit: this.hit,
       fieldwork: this.fieldwork,

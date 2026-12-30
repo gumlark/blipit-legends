@@ -1,6 +1,7 @@
 import * as React from "react";
 
 import LoadingPicture from "@blipit/broadcast/components/LoadingPicture";
+import { allowPicture, comeBack, comebackShown } from "@blipit/broadcast/hooks/pageDeaths";
 import { broadcastSupport } from "@blipit/broadcast/support";
 import { validateCustomTeamForGame } from "@feat/customTeams/adapters/customTeamAdapter";
 import { BackBtn, PageTitle } from "@feat/exhibition/pages/ExhibitionSetupPage/styles";
@@ -24,13 +25,21 @@ import TeamPicker from "../../components/TeamPicker";
 import { usePractice } from "../../hooks/usePractice";
 import { useBattingSettings } from "../../hooks/usePracticeSettings";
 import { battersOf, canPractice, type Hitter, hitterFrom } from "../../utils/picks";
-import { Head, InReach, Levels, PlayPage, Setup, Sides, Waiting } from "./styles";
+import { type Progress, progressOf } from "../../utils/progress";
+import { Head, InReach, Levels, PlayPage, Setup, Sides, StartOver, Waiting } from "./styles";
 
 /** A morning practice: hardly anybody is in the stands. */
 const PLACE = { leadsTo: "home", attendance: { seed: 27, share: 0.03 } } as const;
 
-const Practice: React.FunctionComponent<{ hitter: Hitter; onLeave: () => void }> = ({
+interface Round {
+  hitter: Hitter;
+  /** What to go on with. */
+  progress: Progress | null;
+}
+
+const Practice: React.FunctionComponent<Round & { onLeave: () => void }> = ({
   hitter,
+  progress,
   onLeave,
 }) => {
   const { loaded, looks } = usePractice(hitter);
@@ -51,7 +60,13 @@ const Practice: React.FunctionComponent<{ hitter: Hitter; onLeave: () => void }>
     );
   return (
     <GamePlaceProvider value={PLACE}>
-      <BattingStage games={loaded.games} looks={looks} team={hitter.team} onLeave={onLeave} />
+      <BattingStage
+        games={loaded.games}
+        looks={looks}
+        hitter={hitter}
+        progress={progress}
+        onLeave={onLeave}
+      />
     </GamePlaceProvider>
   );
 };
@@ -60,13 +75,17 @@ const BattingPracticePage: React.FunctionComponent = () => {
   const navigate = useNavigate();
   const { teams: saved, loading, failed } = useCustomTeams();
   const [settings, update] = useBattingSettings();
-  const [playing, setPlaying] = React.useState<Hitter | null>(null);
+  const [playing, setPlaying] = React.useState<Round | null>(null);
   const [problem] = React.useState(broadcastSupport);
+  // How to go on if the last page died under its picture. The next one is lighter already.
+  const [comeback, setComeback] = React.useState(comeBack);
   const teams = React.useMemo(
     () => saved.filter((team) => validateCustomTeamForGame(team) === null && canPractice(team)),
     [saved],
   );
   const hitter = hitterFrom(teams, settings.picked);
+
+  const progress = hitter && progressOf(hitter);
 
   const team = hitter?.team;
   const batters = React.useMemo(() => (team ? battersOf(team) : []), [team]);
@@ -82,10 +101,17 @@ const BattingPracticePage: React.FunctionComponent = () => {
     return () => holdMenuMusic(false);
   }, [isPlaying]);
 
+  const start = (round: Round) => {
+    if (comeback) comebackShown();
+    allowPicture();
+    setComeback(null);
+    setPlaying(round);
+  };
+
   if (playing)
     return (
       <PlayPage data-practice-page>
-        <Practice hitter={playing} onLeave={() => setPlaying(null)} />
+        <Practice {...playing} onLeave={() => setPlaying(null)} />
         <PageFooter />
       </PlayPage>
     );
@@ -138,14 +164,33 @@ const BattingPracticePage: React.FunctionComponent = () => {
               <Icon name="warning" /> Practice needs the 3D picture. {problem}
             </TeamValidationError>
           )}
+          {comeback && (
+            <p role="status">
+              {comeback === "lighter"
+                ? "3D stopped last time, so its picture is lighter now."
+                : "3D keeps stopping on this device. You can still try it again."}
+            </p>
+          )}
           <InReach>
+            {progress && (
+              <StartOver
+                type="button"
+                disabled={problem !== null}
+                // What there was stays until the first new swing.
+                onClick={() => start({ hitter, progress: null })}
+              >
+                Start over
+              </StartOver>
+            )}
             <PlayBallButton
               type="button"
               disabled={problem !== null}
-              onClick={() => setPlaying(hitter)}
+              onClick={() => start({ hitter, progress })}
               data-testid="start-practice"
             >
-              Start batting
+              {progress
+                ? `Go on: ${progress.tally.touched} of ${progress.tally.swings} hit`
+                : "Start batting"}
             </PlayBallButton>
           </InReach>
         </>
