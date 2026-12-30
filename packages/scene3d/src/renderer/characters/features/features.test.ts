@@ -539,34 +539,37 @@ describe("hair", () => {
     near.forEach((moved, i) => expect(far[i].distanceTo(moved)).toBeLessThan(0.0001));
   });
 
-  it("comes out from under a helmet, not through it", () => {
-    const parts = assets.levels.get("near")!;
-    const lining = liningOf(parts, [{ part: "catcher_helmet" }], {})!;
-    const { position: shape, index, zone } = parts.get("catcher_helmet")!;
-    // Hair may lie against the thickness of the shell, right at its edge, where nobody sees it.
-    const outside = new HatLining(
-      shape,
-      index.filter((_, i) => ZONES[zone[index[i - (i % 3)]]] === "helmet"),
-    );
-    const shell = settleHead(shape);
-    let rim = Infinity;
-    for (let i = 0; i < shell.length; i += 3) {
-      // Behind that is the bill, and hair comes out below it.
-      const [x, y, z] = [shell[i], shell[i + 1], shell[i + 2]];
-      if (Math.abs(x) < 0.03 && z < -0.04 && z > -0.1) rim = Math.min(rim, y);
-    }
-    const job = worn({ hair: "ponytail", hairLength: 1 });
-    const [{ geometry }] = pieces({ ...job, hat: { lining, gap: HAT_GAP.near, open: false } });
-    const { position } = geometry.attributes;
-    let through = 0;
-    expect(rim).toBeLessThan(1.72);
-    for (let i = 0; i < position.count; i++) {
-      const at = [position.getX(i), position.getY(i), position.getZ(i)] as const;
-      const [x, y, z] = unsettleHead(new Float32Array(at)).map((value, k) => value - SKULL[k]);
-      if (at[1] > rim + 0.005 && Math.hypot(x, y, z) > outside.reach(x, y, z) + 0.004) through++;
-    }
-    expect(through).toBe(0);
-  });
+  it.each(["catcher_helmet", "hockey_shell"])(
+    "comes out from under a %s, not through it",
+    (hat) => {
+      const parts = assets.levels.get("near")!;
+      const lining = liningOf(parts, [{ part: hat }], {})!;
+      const { position: shape, index, zone } = parts.get(hat)!;
+      // Hair may lie against the thickness of the shell, right at its edge, where nobody sees it.
+      const outside = new HatLining(
+        shape,
+        index.filter((_, i) => ZONES[zone[index[i - (i % 3)]]] === "helmet"),
+      );
+      const shell = settleHead(shape);
+      let rim = Infinity;
+      for (let i = 0; i < shell.length; i += 3) {
+        // Behind that is the bill, and hair comes out below it.
+        const [x, y, z] = [shell[i], shell[i + 1], shell[i + 2]];
+        if (Math.abs(x) < 0.03 && z < -0.04 && z > -0.1) rim = Math.min(rim, y);
+      }
+      const job = worn({ hair: "ponytail", hairLength: 1 });
+      const [{ geometry }] = pieces({ ...job, hat: { lining, gap: HAT_GAP.near, open: false } });
+      const { position } = geometry.attributes;
+      let through = 0;
+      expect(rim).toBeLessThan(1.72);
+      for (let i = 0; i < position.count; i++) {
+        const at = [position.getX(i), position.getY(i), position.getZ(i)] as const;
+        const [x, y, z] = unsettleHead(new Float32Array(at)).map((value, k) => value - SKULL[k]);
+        if (at[1] > rim + 0.005 && Math.hypot(x, y, z) > outside.reach(x, y, z) + 0.004) through++;
+      }
+      expect(through).toBe(0);
+    },
+  );
 
   it("needs nothing extra for what is shaved or only painted", () => {
     for (const features of [

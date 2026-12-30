@@ -77,7 +77,7 @@ import type {
   PlayScript,
   ReachConstraint,
 } from "./types";
-import { type Gear, holdPoint, SETTLES } from "./worn";
+import { comingOn, type Gear, goingOff, holdPoint, LIFTS, SETTLES } from "./worn";
 
 /** Pure sampling of a play script: the same time always gives the same frame. */
 
@@ -934,8 +934,8 @@ const COMES_UP = 0.4;
 const LED = 0.65;
 /** Radians that somebody dips his head into a hat, or a mask. */
 const DIPS = 0.2;
-/** Seconds after which a hand that has taken the mask goes its own way with it. */
-const PULLS = 0.1;
+/** Seconds in which a hand that has the mask off the head goes its own way with it. */
+const PULLS = 0.18;
 
 /** A nearby bobble after a feet-first stop is one recovery. Start the
  * scoop as the cleat plants, retaining the skid's feet and the turn's steps. */
@@ -1666,15 +1666,18 @@ export const sampleActor = (track: ActorTrack, t: number): ActorFrame => {
   }
   for (const reach of track.reaches) {
     if (!reach.like) continue;
-    const off = Math.abs(t - reach.t);
+    // The hand stays with a mask until that is off the head.
+    const takes = reach.like === "mask_off";
+    const lifting = takes ? Math.min(LIFTS, Math.max(0, t - reach.t)) : 0;
+    const off = Math.abs(t - reach.t) - lifting;
     const ease = easeToward(track, reach, t);
     if (off >= ease) continue;
     const side = (reach.hand === "glove") === (throws === "R") ? "l" : "r";
     const model = { motion: reach.like, marker: "touch", after: t - reach.t } as const;
-    const held = HELD[reach.like];
+    const kind = HELD[reach.like];
+    const held = kind === "mask" ? track.equipment.head : kind;
     // An arm that goes up over the head is all in it while it still hangs down: halfway into it,
     // the shortest way up from there would lead behind his back.
-    const takes = reach.like === "mask_off";
     const share =
       held && !takes
         ? smooth(clamp01((ease - off) / (t < reach.t ? COMES_UP : ease * 0.6)))
@@ -1683,7 +1686,7 @@ export const sampleActor = (track: ActorTrack, t: number): ActorFrame => {
     if (held) {
       // The head goes along with a running body, and turns up to the ball.
       // It is led all the way from above the head until it sits.
-      const before = takes ? 0 : reach.t - t;
+      const before = reach.t - t;
       if (!takes) {
         const dip = DIPS * smooth(clamp01(1 - Math.abs(before - 0.2) / 0.5));
         const [yaw, pitch, tilt] = pose.headRot;
@@ -1691,9 +1694,10 @@ export const sampleActor = (track: ActorTrack, t: number): ActorFrame => {
       }
       const aim =
         before > 0
-          ? smooth(clamp01((SETTLES + LED - before) / LED))
-          : smooth(clamp01(1 - off / (takes === t < reach.t ? AIMED : PULLS)));
-      const grip = holdPoint(pose, { gear: held, throws, before });
+          ? smooth(clamp01(takes ? 1 - off / AIMED : (SETTLES + LED - before) / LED))
+          : smooth(clamp01(1 - (takes ? off / PULLS : off / AIMED)));
+      const placed = takes ? goingOff(held, -before) : comingOn(held, before);
+      const grip = holdPoint(pose, { gear: held, throws, off: placed });
       if (aim > 0) pose = reachWithArm(pose, reach.hand, grip, { side, weight: aim, throws });
       continue;
     }
@@ -1752,7 +1756,8 @@ function wipesBrow({ headgear, equipment, throws }: ActorTrack, pose: BodyPose, 
   const before = Math.min(t - taken, on - t);
   const aim = smooth(clamp01(before > 0 ? (SETTLES + AIMED - before) / AIMED : 1 + before / PULLS));
   if (aim <= 0) return pose;
-  const grip = holdPoint(pose, { gear: equipment.head as Gear, throws, before });
+  const gear = equipment.head;
+  const grip = holdPoint(pose, { gear, throws, off: comingOn(gear, before) });
   const side = throws === "R" ? "r" : "l";
   return reachWithArm(pose, "throwing", grip, { side, weight: aim, throws });
 }

@@ -2,6 +2,7 @@ import type { IdleKind } from "@blipit/scene3d/motion";
 import { getMotionInfo, planIdle } from "@blipit/scene3d/motion";
 import type { MotionName } from "@blipit/scene3d/motion/types";
 import { cosmeticFor, personOf } from "@blipit/scene3d/timeline/cosmetic";
+import { isMask } from "@blipit/scene3d/timeline/headgear";
 import type { ActorRole, ActorSegment, ActorTrack, Shot } from "@blipit/scene3d/timeline/types";
 
 /** Turns standing around into what ballplayers do while they stand around. */
@@ -39,7 +40,7 @@ const RESTING = new Set<MotionName>(["stand", "bat_rest", "sit_bench", "rail_lea
 const kindOf = ({ role, equipment }: ActorTrack, { motion }: ActorSegment): IdleKind => {
   if (motion === "sit_bench") return "bench";
   if (motion === "rail_lean") return "rail";
-  if (role === "C" && equipment.head === "mask") return "masked";
+  if (role === "C" && isMask(equipment.head)) return "masked";
   return motion === "bat_rest" ? withBat(role) : kindFor(role);
 };
 

@@ -25,6 +25,7 @@ const GEAR_SHOTS: Record<GearInView, UniformShot> = {
   sleeves: "hands",
   glove: "hands",
   bat: "hands",
+  mask: "face",
 };
 
 const shotOf = (tab: PlayerTab, gear: GearInView | undefined): UniformShot => {
@@ -118,6 +119,7 @@ export const usePlayerView = ({
     showGear: setGear,
     shot: shotOf(tab, gear),
     withBat: tab === "gear" && gear === "bat",
+    withMask: tab === "gear" && gear === "mask",
     look,
     before,
     isLookChanged,

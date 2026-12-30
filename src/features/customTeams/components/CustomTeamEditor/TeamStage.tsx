@@ -3,7 +3,7 @@ import * as React from "react";
 import UniformModel, { type PhotoAlbum } from "@blipit/broadcast/components/UniformModel";
 import { canRun3D } from "@blipit/broadcast/support";
 import { throwingHand } from "@blipit/broadcast/timeline/cast";
-import { surnameOf } from "@blipit/league";
+import { catcherMaskOf, surnameOf } from "@blipit/league";
 import type { UniformPlayer, UniformShot } from "@blipit/scene3d/renderer/UniformScene";
 import { resolvePitcherHandedness } from "@feat/gameplay/context/handednessMatchup";
 import { TEAM_COLOR_OPTIONS, teamColorsOf } from "@shared/utils/teamColors";
@@ -35,6 +35,8 @@ type Props = {
   shot?: UniformShot;
   /** Shows them with a bat, whatever they play. */
   withBat?: boolean;
+  /** Shows a catcher in the mask that he plays in. */
+  withMask?: boolean;
   tab?: string;
 };
 
@@ -69,6 +71,7 @@ export const TeamStage: React.FunctionComponent<Props> = ({
   savedNumbers,
   shot = "waist",
   withBat = false,
+  withMask = false,
   tab,
 }) => {
   const [canShow3D] = React.useState(canRun3D);
@@ -100,7 +103,10 @@ export const TeamStage: React.FunctionComponent<Props> = ({
     ? [
         inCap
           ? { ...uniformed(player), holds: "glove" as const, side: armOf(player) }
-          : uniformed(player, withBat),
+          : {
+              ...uniformed(player, withBat),
+              ...(withMask && { mask: catcherMaskOf(player.id, looks.get(player.id)) }),
+            },
       ]
     : pair && [uniformed(pair[0]), uniformed(pair[1], true)];
   const uniform = site === "both" ? "home and road uniforms" : site + " uniform";
@@ -173,7 +179,7 @@ export const TeamStage: React.FunctionComponent<Props> = ({
           focusOnLoad={defer3D}
           album={hasPhotos ? album : undefined}
           // Going through the players keeps the zoom and the turn, to compare them.
-          viewKey={player ? `${tab}:${withBat}` : teamId}
+          viewKey={player ? `${tab}:${withBat}:${withMask}` : teamId}
           onInspectHome={() => setTeamSite("home")}
         >
           {drawing}

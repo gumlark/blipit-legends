@@ -172,11 +172,12 @@ const TEXTURES: Record<keyof CharacterTextures, string> = {
 const SPARE: ReadonlySet<string> = new Set(["baldSkin", "baldNormal"]);
 /** Those that hold colors; the others hold measurements. */
 const COLORED: ReadonlySet<string> = new Set(["leagueMark", "baldSkin"]);
-/**
- * Clothes and hats, and the shoes, gloves and protective gear, come from separate builds. The mask
- * and helmet of `classic` take the place of those in `equipment`.
- */
-const MODELS = ["people", "equipment", "classic"];
+/** Clothes and hats, then shoes, gloves and protective gear, then each catcher's mask: separate builds. */
+const MODELS = ["people", "equipment", "classic", "hockey"];
+/** Both masks call their parts the same, and a team may have a catcher in each. */
+const RENAMED: Readonly<Record<string, Readonly<Record<string, string>>>> = {
+  hockey: { catcher_helmet: "hockey_shell", mask: "hockey_cage" },
+};
 
 const disposeArrived = (results: readonly PromiseSettledResult<Texture>[]): void =>
   results.forEach((r) => r.status === "fulfilled" && r.value.dispose());
@@ -275,7 +276,10 @@ export const loadCharacterAssets = async (options: {
   };
   const loadParts = async (level: Level): Promise<[Level, PartSet]> => {
     const sets = await Promise.all(MODELS.map((name) => model(`${name}-${level}`)));
-    return [level, sewTogether(new Map(sets.flatMap((set) => [...set])))];
+    const parts = sets.flatMap((set, i) =>
+      [...set].map(([part, shape]) => [RENAMED[MODELS[i]]?.[part] ?? part, shape] as const),
+    );
+    return [level, sewTogether(new Map(parts))];
   };
 
   try {
