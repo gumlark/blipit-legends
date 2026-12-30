@@ -1,6 +1,6 @@
 import { type BufferAttribute, type BufferGeometry, Color, ConeGeometry, Group, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, Quaternion, Vector3 } from "three"; // prettier-ignore
 
-import { BASKET, basketSpot, type LooseBall, spareSpot } from "../../field/ballBasket";
+import { BASKET, basketSpot, type LooseBall } from "../../field/ballBasket";
 import type { Vec3 } from "../../field/geometry";
 import { CAGE, NET, type NetHit, openSide, pushedBy, SCREEN } from "../../field/practiceNets";
 import { baseballMaterial, baseballShape } from "../scene/baseball";
@@ -16,7 +16,7 @@ export interface PracticeGear {
   mark(at: Vec3, isLongest: boolean): void;
   /** Pushes the net out where a ball flew into it, `since` seconds ago. */
   push(hit: Pick<NetHit, "at" | "way"> | null, since: number): void;
-  /** The balls for the pitcher, in the basket or on their way there. Those of the catcher stay. */
+  /** The balls for the pitcher, in the basket or on their way there. */
   fill(balls: readonly LooseBall[]): void;
   /** Shows the strike zone and when to swing, or neither. */
   help(help: ZoneHelp | null): void;
@@ -105,23 +105,10 @@ const addBasket = (steel: MeshBuilder, [x, ground, z]: Vec3): void => {
   });
 };
 
-/** The catcher's basket never runs out. Nobody sees under its top layer. */
-const spareBalls = (arm: "L" | "R"): LooseBall[] => {
-  const [x, y, z] = spareSpot(arm);
-  return Array.from({ length: 16 }, (_, i) => ({
-    at: [
-      x + ((i % 4) - 1.5) * 0.085,
-      y + BASKET.rim - 0.1 + 0.02 * Math.sin(i * 2.3),
-      z + (Math.floor(i / 4) - 1.5) * 0.085,
-    ],
-    turn: [Math.sin(i), 0, 0, Math.cos(i)],
-  }));
-};
-
-/** Those in both baskets, in the catcher's hand, in the air and beside the basket. */
+/** Those in the basket, in the bucket of the coach and beside the basket. */
 const MOST_BALLS = 80;
 const PILE_DETAIL = 4;
-const createBalls = (spare: readonly LooseBall[]) => {
+const createBalls = () => {
   // The game's own ball, with fewer corners, since there are so many.
   const geometry = baseballShape(PILE_DETAIL);
   const paint = baseballMaterial();
@@ -130,21 +117,20 @@ const createBalls = (spare: readonly LooseBall[]) => {
   balls.count = 0;
   // Those below lie in the shade of those on top.
   balls.castShadow = balls.receiveShadow = true;
-  // Some are thrown in from afar, and the box that decides whether to draw them is made once.
+  // The coach brings some from afar, and the box that decides whether to draw them is made once.
   balls.frustumCulled = false;
   const [matrix, place, turned, size] = [new Matrix4(), new Vector3(), new Quaternion(), new Vector3(1, 1, 1)]; // prettier-ignore
-  const put = (loose: readonly LooseBall[], first: number) => {
-    balls.count = Math.min(first + loose.length, MOST_BALLS);
-    for (let i = first; i < balls.count; i++) {
-      const { at, turn } = loose[i - first]!;
+  const fill = (loose: readonly LooseBall[]) => {
+    balls.count = Math.min(loose.length, MOST_BALLS);
+    for (let i = 0; i < balls.count; i++) {
+      const { at, turn } = loose[i]!;
       balls.setMatrixAt(i, matrix.compose(place.set(...at), turned.set(...turn), size));
     }
     balls.instanceMatrix.needsUpdate = true;
   };
-  put(spare, 0);
   return {
     balls,
-    fill: (loose: readonly LooseBall[]) => put(loose, spare.length),
+    fill,
     dispose: () => {
       balls.dispose();
       geometry.dispose();
@@ -228,7 +214,6 @@ export const createPracticeGear = (arm: "L" | "R"): PracticeGear => {
   addCage(steel, net);
   addScreen(steel, net, arm);
   addBasket(steel, basketSpot(arm));
-  addBasket(steel, spareSpot(arm));
   const texture = meshTexture();
   const paint = new MeshStandardMaterial({ vertexColors: true, roughness: 0.6 });
   const netting = sheer(texture, "#0c1011", 0.6);
@@ -238,7 +223,7 @@ export const createPracticeGear = (arm: "L" | "R"): PracticeGear => {
   sheet.renderOrder = 5;
   const group = new Group();
   const { cones, mark, dispose } = createCones();
-  const pile = createBalls(spareBalls(arm));
+  const pile = createBalls();
   const timing = createTimingFrame();
   group.add(frame, sheet, cones, timing.group, pile.balls);
   return {

@@ -33,6 +33,13 @@ const HEAD_MAP = 0.44;
  */
 const NAPE = { beside: 0.36, top: 1.59, v: 0.48, perMetre: 0.6 };
 
+/**
+ * How far a bare ear stands off the skull at most, by where it is on the map. Long hair makes the
+ * top of an ear wider than that, which left a point beside a shaved head.
+ */
+const earReach = (v: number): number =>
+  0.03 - 0.017 * smooth(0.64, 0.67, v) - 0.009 * smooth(0.67, 0.715, v);
+
 const spotOf = (position: Float32Array, i: number): string =>
   [0, 1, 2].map((k) => Math.round(position[i * 3 + k] * 5000)).join();
 
@@ -97,15 +104,20 @@ export const withoutHair = (head: PartGeometry): PartGeometry => {
     const [u, v] = [head.uv[i * 2], head.uv[i * 2 + 1]];
     if (u > LOCKS.beside && v < LOCKS.below && position[i * 3 + 1] > NECK[0]) lock[i] = 1;
     const away = Math.abs(u - 0.5);
-    if (v < HEAD_MAP || earZone(away, v) > 0.4) continue;
-    const share = wildHairZone(away, v) * smooth(NECK[0], NECK[1], position[i * 3 + 1]);
-    if (share <= 0) continue;
+    if (v < HEAD_MAP) continue;
+    const ear = earZone(away, v);
+    const share =
+      ear > 0.4 ? 0 : wildHairZone(away, v) * smooth(NECK[0], NECK[1], position[i * 3 + 1]);
+    if (share <= 0 && ear <= 0) continue;
     const [x, y, z] = SKULL.map((middle, k) => position[i * 3 + k] - middle);
     const r = Math.hypot(x, y, z);
     const flat = Math.hypot(x, z);
     const bare = skullRadius(Math.atan2(x, z) * DEGREES, Math.atan2(y, flat) * DEGREES) + 0.0015;
     if (r <= bare) continue;
-    const k = 1 + (bare / r - 1) * share;
+    const wanted = r + (bare - r) * share;
+    const most = ear > 0 ? Math.min(wanted, bare + earReach(v)) : wanted;
+    if (most >= r) continue;
+    const k = most / r;
     position[i * 3] = SKULL[0] + x * k;
     position[i * 3 + 1] = SKULL[1] + y * k;
     position[i * 3 + 2] = SKULL[2] + z * k;

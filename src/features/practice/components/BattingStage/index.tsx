@@ -177,7 +177,7 @@ const BattingStage: React.FunctionComponent<Props> = ({
         },
         slower: () => SLOWER[latest.current.settings.level]!,
         forgiving: () => forgivingAt(latest.current.settings.level),
-        isEmpty: () => basket.current?.left === 0,
+        ballsLeft: () => basket.current?.left,
         onSettled: (settled) => latest.current.onSettled(settled),
         onShown: (shown, landing) => latest.current.onShown(shown, landing),
       }),

@@ -12,7 +12,7 @@ import { withCrown } from "./crown";
 import { atOnce } from "./growing";
 import { growHair } from "./hair";
 import { Shirt } from "./shirt";
-import { withoutHair } from "./skull";
+import { skullRadius, withoutHair } from "./skull";
 
 const FOLDER = path.resolve("public/broadcast/characters");
 const DEGREES = 180 / Math.PI;
@@ -91,10 +91,35 @@ describe("a head without a hat", () => {
     expect(withCrown(whole, "near")).toBe(whole);
   });
 
-  it("has no picture of hair for the men in hats, so theirs grows", () => {
+  it("shows no black corner of a photograph on top", () => {
+    for (const [name, { heads, cropped }] of assets.faces)
+      // On his own he grows other hair as soon as nothing covers it.
+      for (const head of (name === "sports-male-03" ? cropped! : heads).values())
+        for (let i = 0; i < head.count; i++) {
+          const [beside, v] = [Math.abs(head.uv[i * 2] - 0.5), head.uv[i * 2 + 1]];
+          // The corners are empty above a slanted line, which starts at the back of the head.
+          if (v > 0.9) expect(beside, `${name} at ${v}`).toBeLessThan(0.48 - (v - 0.9));
+        }
+  });
+
+  it("has no point of hair left above an ear when it is shaved", () => {
+    for (const [name, { heads, cropped }] of assets.faces) {
+      const { count, position, uv } = withoutHair((cropped ?? heads).get("near")!);
+      for (let i = 0; i < count; i++) {
+        const [beside, v] = [Math.abs(uv[i * 2] - 0.5), uv[i * 2 + 1]];
+        if (beside < 0.23 || beside > 0.31 || v < 0.67 || v > 0.72) continue;
+        const [x, y, z] = SKULL.map((middle, k) => position[i * 3 + k] - middle);
+        const [around, up] = [Math.atan2(x, z), Math.atan2(y, Math.hypot(x, z))];
+        const over = Math.hypot(x, y, z) - skullRadius(around * DEGREES, up * DEGREES);
+        expect(over, `${name} at ${beside}, ${v}`).toBeLessThan(0.0145);
+      }
+    }
+  });
+
+  it("has no whole picture of hair for three men, so theirs grows", () => {
     const wearing = (face: string, head: "cap" | "none", features?: PlayerFeatures) =>
       createIdentity({ id: "a", kind: "player", head }, { face, tint: 1, beard: 0, features } as never).features; // prettier-ignore
-    for (const face of ["male-adult-15", "pilot-male-02"]) {
+    for (const face of ["male-adult-15", "pilot-male-02", "sports-male-03"]) {
       expect(wearing(face, "cap")).toBeUndefined();
       expect(wearing(face, "none")?.hair).toBe("straight");
       expect(wearing(face, "none", { hair: "buzz" })).toEqual({ hair: "buzz" });

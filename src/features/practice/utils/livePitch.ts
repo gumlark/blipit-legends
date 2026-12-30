@@ -12,7 +12,6 @@ import type { PitchEvent } from "@feat/gameplay/context/playEvents";
 import { currentMovement } from "@feat/gameplay/engineAdapter/physics";
 
 import { bouncesOn } from "./bouncesOn";
-import { besideCage } from "./catcherThrows";
 import { CRAWLS, type Downswing, goesOn, goesThrough, staysReady } from "./downswing";
 import { intoTheNet, type Stop } from "./intoTheNet";
 import { netBehind } from "./outOfBigNet";
@@ -34,9 +33,9 @@ export const armOf = ({ actors }: PlayScript) =>
 const NEVER = [Infinity, Infinity] as const;
 /**
  * Nobody catches what is hit, so nobody may stand where it comes down. The catcher would be between
- * the batter's camera and the ball, and has the balls for the pitcher beside the cage.
+ * the batter's camera and the ball.
  */
-const isAbsent = (role: ActorRole): boolean => role !== "P" && role !== "batter" && role !== "C";
+const isAbsent = (role: ActorRole): boolean => role !== "P" && role !== "batter";
 
 /** How long after the ball has passed a swing still counts as a late one. */
 export const TOO_LATE = 0.13;
@@ -87,7 +86,6 @@ const scriptOf = (event: PitchEvent, saved: SavedPlayerLooks): PlayScript => {
     ...script,
     ball,
     actors: script.actors.map((track) => {
-      if (track.role === "C") return besideCage(track, armOf(script));
       if (track.role === "P" && !isHit) return getsNoneBack(track, { ...script, ball });
       return isAbsent(track.role) ? { ...track, visible: NEVER } : track;
     }),

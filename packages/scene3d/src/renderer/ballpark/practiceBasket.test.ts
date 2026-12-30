@@ -9,15 +9,14 @@ it("draws as many balls as there are, where they are", () => {
   const pile = gear.group.children.find(
     (part) => (part as InstancedMesh).instanceMatrix?.count > BASKET.holds * 3,
   ) as InstancedMesh;
-  const spare = pile.count;
-  expect(spare).toBeGreaterThan(8);
+  expect(pile.count).toBe(0);
   const at = basketSpot("R");
   gear.fill([
     { at, turn: [0, 0, 0, 1] },
     { at: [1, 2, 3], turn: [0, 0, 0, 1] },
   ]);
-  expect(pile.count).toBe(spare + 2);
-  const last = (spare + 1) * 16 + 12;
+  expect(pile.count).toBe(2);
+  const last = 16 + 12;
   expect([...pile.instanceMatrix.array.slice(last, last + 3)]).toEqual([1, 2, 3]);
   gear.dispose();
 });

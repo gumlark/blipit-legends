@@ -256,9 +256,9 @@ export const createSkinMaterial = ({
   textures: CharacterTextures;
   face: Pick<Face, "color" | "normal">;
   identity: Pick<Identity, "tint" | "beard" | "drawnBeard">;
-  hat: keyof typeof BRIMS | "none";
+  hat: keyof typeof BRIMS | "shell" | "none";
 }): MeshStandardMaterial => {
-  const brim = hat === "none" ? NO_BRIM : BRIMS[hat];
+  const brim = hat === "none" ? NO_BRIM : BRIMS[hat === "shell" ? "mask" : hat];
   const material = new MeshStandardMaterial({
     vertexColors: true,
     normalMap: face.normal,

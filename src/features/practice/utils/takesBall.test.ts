@@ -42,7 +42,11 @@ const goesOn = ({ id, arm, after, isEmpty = false }: Case) => {
   const call = { kind: game.kinds[0]!, target: { x: 0, y: 0 } };
   const shown = (n: number) => showPitch(game.pitch(n, call).answer({ swing: false }));
   const last = shown(1);
-  const next = followOn(shown(2), { script: last.script, time: last.plate + after }, isEmpty);
+  const next = followOn(
+    shown(2),
+    { script: last.script, time: last.plate + after },
+    isEmpty ? 0 : 9,
+  );
   const track = next.pitch.script.actors.find(({ role }) => role === "P")!;
   return { ...next, track, release: next.pitch.release };
 };

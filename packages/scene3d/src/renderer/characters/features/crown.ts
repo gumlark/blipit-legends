@@ -7,6 +7,8 @@ const DEGREES = 180 / Math.PI;
 /** Above this a map of a head holds its hair. */
 const HAIR = 0.7;
 const TOP_OF_MAP = 0.99;
+/** A map is empty in its upper corners: up there it goes no further than this from the middle. */
+const CORNER = 0.265;
 const RINGS: Record<Level, number> = { near: 7, mid: 4, far: 2 };
 
 const spotOf = ({ position }: PartGeometry, i: number): string =>
@@ -67,6 +69,8 @@ export const withCrown = (head: PartGeometry, level: Level): PartGeometry => {
         position[at * 3 + axis] = SKULL[axis] + k * far;
         normal[at * 3 + axis] = k;
       });
+      const beside = uv[at * 2] - 0.5;
+      uv[at * 2] -= Math.sign(beside) * Math.max(0, Math.abs(beside) - CORNER) * t;
       uv[at * 2 + 1] += (TOP_OF_MAP - uv[at * 2 + 1]) * t;
     }
   });
