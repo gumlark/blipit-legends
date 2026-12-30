@@ -19,17 +19,21 @@ import { type ActorFrame, handPoint, handTurn, sampleActor, sampleRoot, toWorld 
 import type { ActorTrack, Lying } from "./types";
 
 /** Masks, helmets and caps on heads and in hands. */
-export type Gear = "mask" | "helmet" | "cap";
+export type Gear = "mask" | "hockey" | "helmet" | "cap";
+/** The two that a catcher wears over his face, each held by its chin. */
+export const isMask = (worn: string): boolean => worn === "mask" || worn === "hockey";
 
 /** The middle of each on the reference body, about which it turns. */
 export const CENTER: Readonly<Record<Gear, Vec3>> = {
   mask: [0, 1.6575, 0.158],
+  hockey: [0, 1.7, 0.055],
   helmet: [0, 1.7378, 0.0816],
   cap: [0, 1.7871, 0.0865],
 };
 /** Where fingers hold it, on the head: the bill, or the chin of a mask. To the left of its middle. */
 export const HOLD: Readonly<Record<Gear, Vec3>> = {
   mask: [0.03, 1.585, 0.185],
+  hockey: [0.03, 1.55, 0.2],
   helmet: [0.03, 1.755, 0.225],
   cap: [0.03, 1.765, 0.215],
 };
@@ -53,6 +57,8 @@ export const SETTLES = 0.6;
 const PULL = 0.2;
 const COMES: Readonly<Record<Gear, { from: Vec3; tip: number; loose: Vec3; tilt: number }>> = {
   mask: { from: [0, 0.05, 0.16], tip: 0.35, loose: [0, 0.012, 0.022], tilt: 0.1 },
+  // All round the head: it comes from above like a helmet, with the chin far enough ahead of the face.
+  hockey: { from: [0, 0.19, 0.1], tip: 0.7, loose: [0, 0.03, 0.012], tilt: 0.16 },
   helmet: { from: [0, 0.17, 0.05], tip: 0.55, loose: [0, 0.035, 0], tilt: 0.16 },
   cap: { from: [0, 0.13, 0.05], tip: 0.6, loose: [0, 0.02, -0.004], tilt: 0.2 },
 };
@@ -112,7 +118,7 @@ const hanging = ({ throws }: ActorTrack, yaw: number, gear: Gear): Quat => {
   const away: Vec3 = [side * Math.cos(yaw), 0, -side * Math.sin(yaw)];
   const bill = normalize(sub([0, 1, 0], scale(away, CLEAR)));
   const top = normalize(add(away, [0, CLEAR, 0]));
-  return gear === "mask"
+  return isMask(gear)
     ? alignFrame([0, -1, 0], [0, 0, 1], bill, top)
     : alignFrame([0, 0, 1], [0, 1, 0], bill, top);
 };

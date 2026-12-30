@@ -55,7 +55,7 @@ export interface CharacterSpec {
   look: TeamLook | null;
   jerseyName: string;
   jerseyNumber: string;
-  head: "cap" | "helmet" | "mask" | "shell" | "none";
+  head: "cap" | "helmet" | "mask" | "hockey" | "shell" | "none";
   /** The ear that a batting helmet covers; the left one if not said. */
   earFlap?: "l" | "r";
   glove: "none" | GloveKind;
@@ -161,7 +161,7 @@ export interface CharacterLibrary {
   /** A catcher's mask, a batting helmet or a cap by itself, in the team's colors, about its middle. */
   looseGear?(
     look: TeamLook,
-    worn: { head: "mask" | "helmet" | "cap"; earFlap?: "l" | "r" },
+    worn: { head: "mask" | "hockey" | "helmet" | "cap"; earFlap?: "l" | "r" },
   ): Mesh<BufferGeometry, MeshStandardMaterial> | null;
   create(spec: CharacterSpec): Character;
   /** Gets people ready who weren't in the rosters: their saved looks, if any, and their faces. */

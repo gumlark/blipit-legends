@@ -75,7 +75,11 @@ class Mesh:
             a, b = np.sign(np.cos(angle + 0.785)), np.sign(np.sin(angle + 0.785))
         else:
             a, b = np.cos(angle), np.sin(angle)
-        rings = p[:, None] + u[:, None] * (radius * a[:, None]) + v[:, None] * ((flat or radius) * b[:, None])
+        rings = (
+            p[:, None]
+            + u[:, None] * (radius * a[:, None])
+            + v[:, None] * ((flat or radius) * b[:, None])
+        )
         f = []
         for i in range(len(p) - 1):
             for j in range(sides):
@@ -143,7 +147,11 @@ def shell(mesh, lod):
                 continue
             # Match the aperture corners to the temples.
             angle = np.deg2rad(
-                np.interp(j, [0, cut, half], [0, opening or [34, 44, 66, 81, 76, 72, 68, 66, 66, 66][r], 180])
+                np.interp(
+                    j,
+                    [0, cut, half],
+                    [0, opening or [34, 44, 66, 81, 76, 72, 68, 66, 66, 66][r], 180],
+                )
             )
             c = np.cos(angle)
             x = np.sign(i) * width * np.sin(angle)
@@ -183,7 +191,9 @@ def shell(mesh, lod):
         # Dark inside of the chin and cheek wings, visible from behind.
         used, index = np.unique(lining, return_inverse=True)
         inside = np.array(points)[used]
-        mesh.add("lining", inside - unit(inside - [0, 1710, 50]) * 4, index.reshape(-1, 3))
+        mesh.add(
+            "lining", inside - unit(inside - [0, 1710, 50]) * 4, index.reshape(-1, 3)
+        )
     p = np.array(points)
     if lod < 2:
         # Swept ventilation insets, with a raised leading edge.
@@ -202,7 +212,9 @@ def shell(mesh, lod):
                     + n * 1.2
                 )
                 mesh.add("lining", vent, [[0, 1, 2][::s]])
-                mesh.add("helmet", [*vent, vent[2] + n * 3], [[1, 3, 2][::s], [2, 3, 0][::s]])
+                mesh.add(
+                    "helmet", [*vent, vent[2] + n * 3], [[1, 3, 2][::s], [2, 3, 0][::s]]
+                )
     inner = p - unit(p - [0, 1710, 50]) * 7
     if lod < 2:
         for a, b in border:
@@ -222,7 +234,12 @@ def shell(mesh, lod):
                 pad.extend(
                     [
                         [sign * x, y, z]
-                        for x, z in [(left, front), (right, front - 12), (right, front - 42), (left, front - 26)]
+                        for x, z in [
+                            (left, front),
+                            (right, front - 12),
+                            (right, front - 42),
+                            (left, front - 26),
+                        ]
                     ]
                 )
             # The front flap overlaps the chin cushion below the cheekbone.
@@ -245,8 +262,16 @@ def shell(mesh, lod):
         else:
             # At distance a folded foam panel closes the same ear opening.
             edge = p[[ids[i, sign * cut] for i in (1, 2, 3, 4)]]
-            foam = [[sign * 71, 1615, 150], [sign * 64, 1695, 95], [sign * 70, 1762, 84]]
-            mesh.add("lining", [*edge, *foam], [[0, 1, 4], [4, 1, 5], [5, 1, 2], [5, 2, 6], [6, 2, 3]])
+            foam = [
+                [sign * 71, 1615, 150],
+                [sign * 64, 1695, 95],
+                [sign * 70, 1762, 84],
+            ]
+            mesh.add(
+                "lining",
+                [*edge, *foam],
+                [[0, 1, 4], [4, 1, 5], [5, 1, 2], [5, 2, 6], [6, 2, 3]],
+            )
     for row in (1, 4):
         line = inner[[ids[row, i] for i in range(-cut, cut + 1)]]
         line[:, 1] += 6 if row == 1 else 0
@@ -255,10 +280,52 @@ def shell(mesh, lod):
         mesh.sweep("pad" if row == 1 else "lining", line, 11 if row == 1 else 7, 4)
 
 
+# Half the width of a strap, and how thick it is.
+STRAP, THICK = 10, 3
+# Degrees round from the front at which each strap is laid down, from the plate to its end.
+TURNS = [(168, 155, 141, 124, 106)] * 2 + [(168, 141, 106)]
+
+
+def onto(hard, way, start):
+    """The outermost point of the hard parts from `start` along `way`."""
+    way, start = np.array(way, float), np.array(start, float)
+    a, u, v = hard[:, 0], hard[:, 1] - hard[:, 0], hard[:, 2] - hard[:, 0]
+    h = np.cross(way, v)
+    whole = np.einsum("ij,ij->i", u, h)
+    ok = np.abs(whole) > 1e-9
+    whole = np.where(ok, whole, 1)
+    q = np.cross(start - a, u)
+    first, second = np.einsum("ij,ij->i", start - a, h) / whole, q @ way / whole
+    far = np.einsum("ij,ij->i", v, q) / whole
+    hit = ok & (first >= -1e-6) & (second >= -1e-6) & (first + second <= 1 + 1e-6)
+    return start + way * far[hit].max()
+
+
+def strap(mesh, hard, ways, turned):
+    """Webbing that follows the shell. Nobody sees the side that lies on it, so it has none."""
+    points = []
+    for way, start, wide in ways:
+        way, wide = np.array(way, float), np.array(wide, float)
+        for edge in (-1, 1):
+            at = onto(hard, way, start + edge * wide)
+            points.extend([at - way, at + way * THICK])
+    faces = [[0, 1, 3], [0, 3, 2]]
+    for i in range(0, len(points) - 4, 4):
+        for a, b in ((0, 1), (1, 3), (3, 2)):
+            faces.extend([[i + a, i + a + 4, i + b], [i + b, i + a + 4, i + b + 4]])
+    end = len(points) - 4
+    faces.extend([[end, end + 3, end + 1], [end, end + 2, end + 3]])
+    mesh.add("strap", points, np.array(faces)[:, ::turned])
+
+
 def harness(mesh, lod):
     # Raised occipital plate, flared at the top, with a centre spine.
     rows = [(1686, 39, -95), (1730, 58, -101), (1799, 46, -87)]
-    p = [[x * w, y, z + 17 * x * x - 4 * (x == 0)] for y, w, z in rows for x in [-1, -0.55, 0, 0.55, 1]]
+    p = [
+        [x * w, y, z + 17 * x * x - 4 * (x == 0)]
+        for y, w, z in rows
+        for x in [-1, -0.55, 0, 0.55, 1]
+    ]
     f = []
     for i in range(10):
         if i % 5 != 4:
@@ -273,17 +340,32 @@ def harness(mesh, lod):
     if lod < 2:
         for i in (0, 4):
             mesh.sweep("lining", [p[i + k] for k in [0, 5, 10]], 4, 4)
+    # The straps lie on whatever is under them: the plate first, and then the shell.
+    hard = np.concatenate(
+        [points[f] for zone, points, f in mesh.parts if zone == "helmet"]
+    )
     for s in (-1, 1):
-        for y, z, dy in [(1702, -97, 0), (1768, -99, -6)]:
-            mesh.sweep(
-                "strap",
-                [[s * 26, y, z - 5], [s * 62, y, z + 14], [s * 94, y + dy, -41], [s * 113, y + dy, 6]],
-                3,
-                4,
-                10,
-            )
+        for y, dy in [(1702, 0), (1768, -6)]:
+            path = [
+                (np.deg2rad(turn), y + dy * share)
+                for turn, share in zip(TURNS[lod], np.linspace(0, 1, len(TURNS[lod])))
+            ]
+            ways = [
+                [(s * np.sin(turn), 0, np.cos(turn)), (0, at, 40), (0, STRAP, 0)]
+                for turn, at in path
+            ]
+            strap(mesh, hard, ways, -s)
             if lod == 0:
-                mesh.sweep("metal", [[s * 102, y + dy, 5], [s * 117, y + dy, 5]], 5, 4)
+                end = onto(hard, *ways[-1][:2])
+                mesh.sweep(
+                    "metal",
+                    [
+                        [end[0] - s * 4, end[1], end[2] + 2],
+                        [end[0] + s * 5, end[1], end[2] + 2],
+                    ],
+                    5,
+                    4,
+                )
         if lod == 0:
             # Recessed ear slots and cage anchor studs.
             for y in [1710, 1726]:
@@ -291,14 +373,11 @@ def harness(mesh, lod):
             for y, z in [(1665, 106), (1755, 66)]:
                 mesh.sweep("metal", [[s * 109, y, z], [s * 120, y, z]], 5, 4)
     if lod < 2:
-        mesh.sweep(
-            "strap",
-            [[0, 1784, -96], [0, 1799, -93], [0, 1803, -73], [0, 1812, -65], [0, 1834, -38]],
-            3,
-            4,
-            10,
-            axis=[1, 0, 0],
-        )
+        ways = [
+            [(0, np.sin(rise), -np.cos(rise)), (0, 1740, 0), (STRAP, 0, 0)]
+            for rise in np.deg2rad([22, 34, 46, 58, 70])
+        ]
+        strap(mesh, hard, ways, 1)
 
 
 def cage(mesh, lod):
@@ -341,8 +420,7 @@ def build(level, path):
     harness(body, lod)
     cage(guard, lod)
     writer = Writer("BlipIt Legends | GPL-3.0-only")
-    # Alternative pair for the existing slots, loaded together in tests only.
-    count = body.export(writer, "catcher_helmet") + guard.export(writer, "mask")
+    count = body.export(writer, "hockey_shell") + guard.export(writer, "hockey_cage")
     print(level, count, writer.save(path))
 
 

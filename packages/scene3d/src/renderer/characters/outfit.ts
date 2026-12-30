@@ -120,6 +120,7 @@ const pieces = (spec: CharacterSpec, identity: Identity) => {
   // A catcher who has thrown off his mask keeps the helmet behind it on.
   if (spec.head === "shell") kit.push({ part: "catcher_helmet" });
   else if (spec.head === "mask") kit.push({ part: "catcher_helmet" }, { part: "mask" });
+  else if (spec.head === "hockey") kit.push({ part: "hockey_shell" }, { part: "hockey_cage" });
   // The helmet is modelled with its flap on the left.
   else if (spec.head !== "none")
     kit.push({ part: spec.head, mirrored: spec.head === "helmet" && spec.earFlap === "r" });

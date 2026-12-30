@@ -2,10 +2,10 @@ import type { Vec3 } from "../field/geometry";
 import { mix, slerp, smooth } from "../motion/vec";
 import { comingLoose, fallenAt, LOOSENS } from "./fall";
 import type { ActorTrack, Lying } from "./types";
-import { comingOn, type Gear, inHand, onHim, type Placed, SETTLES } from "./worn";
+import { comingOn, type Gear, inHand, isMask, onHim, type Placed, SETTLES } from "./worn";
 
 export { canFall, fallenAt, handInRapier, workOnFall } from "./fall";
-export { CENTER, type Gear, gripOn } from "./worn";
+export { CENTER, type Gear, gripOn, isMask } from "./worn";
 
 /** Where a mask or hat is that nobody wears, and which way it is turned. */
 export interface Loose extends Lying {
@@ -13,7 +13,7 @@ export interface Loose extends Lying {
   scale: number;
 }
 
-type Worn = "cap" | "helmet" | "mask" | "shell" | "none";
+type Worn = Gear | "shell" | "none";
 
 /** Where somebody's head is. */
 export const headPoint = (track: ActorTrack, t: number): Vec3 => onHim(track, t, "cap").at;
@@ -29,7 +29,7 @@ const isWorn = (track: ActorTrack, t: number): boolean =>
   t >= (track.headgear?.on ?? Infinity) || t < leavesAt(track);
 
 export const isMasked = (track: ActorTrack, t: number): boolean =>
-  track.equipment.head === "mask" && isWorn(track, t);
+  isMask(track.equipment.head) && isWorn(track, t);
 
 /** What somebody has on their head at that moment. */
 export const headAt = (track: ActorTrack, t: number): Worn => {

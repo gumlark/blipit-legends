@@ -1,6 +1,6 @@
 import type { GroundPoint } from "@blipit/scene3d/field/geometry";
 import type { MotionName } from "@blipit/scene3d/motion/types";
-import { canFall } from "@blipit/scene3d/timeline/headgear";
+import { canFall, isMask } from "@blipit/scene3d/timeline/headgear";
 import { sampleRoot } from "@blipit/scene3d/timeline/sampling";
 import type { ActorTrack } from "@blipit/scene3d/timeline/types";
 
@@ -79,7 +79,7 @@ const chaseOf = (draft: ScriptDraft, { segments, reaches, path }: ActorTrack) =>
  */
 export const throwOffMask = (draft: ScriptDraft): void => {
   const catcher = draft.actors.get("C");
-  if (!canFall() || !catcher || catcher.track.equipment.head !== "mask") return;
+  if (!canFall() || !catcher || !isMask(catcher.track.equipment.head)) return;
   const { track } = catcher;
   // One he has only just fetched stays on, and one that still lies there can't be thrown.
   if (track.headgear) return;

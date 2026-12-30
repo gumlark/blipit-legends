@@ -57,7 +57,7 @@ it.each(levels)(
   "keeps both head slots, team paint and the existing combined triangle budget at %s",
   (level) => {
     const parts = kit.get(level)!;
-    expect([...parts.keys()]).toEqual(["catcher_helmet", "mask"]);
+    expect([...parts.keys()]).toEqual(["hockey_shell", "hockey_cage"]);
     let count = 0,
       budget = 0;
     for (const [name, p] of parts) {
@@ -70,10 +70,10 @@ it.each(levels)(
       expect(p.normal.every(Number.isFinite)).toBe(true);
     }
     expect(count).toBeLessThanOrEqual(1.05 * budget);
-    const shell = parts.get("catcher_helmet")!;
+    const shell = parts.get("hockey_shell")!;
     const zones = new Set(Array.from(shell.zone, (i) => ZONES[i]));
     for (const z of ["helmet", "pad", "lining", "strap"]) expect(zones.has(z)).toBe(true);
-    expect(parts.get("mask")!.zone.every((z) => ZONES[z] === "cage")).toBe(true);
+    expect(parts.get("hockey_cage")!.zone.every((z) => ZONES[z] === "cage")).toBe(true);
   },
 );
 
@@ -130,8 +130,8 @@ const inside = (v: Float32Array, lining: HatLining) => {
 
 it.each(levels)("clears every head, ears and both sight lines at %s", (level) => {
   const parts = kit.get(level)!;
-  const shell = parts.get("catcher_helmet")!,
-    cage = parts.get("mask")!;
+  const shell = parts.get("hockey_shell")!,
+    cage = parts.get("hockey_cage")!;
   const lining = new HatLining(shell.position, shell.index);
   const bars = new HatLining(cage.position, cage.index);
   expect([...assets.faces.keys()].sort()).toEqual(people.map((p) => p.face).sort());
@@ -158,14 +158,14 @@ it.each(levels)("clears every head, ears and both sight lines at %s", (level) =>
 });
 
 it.each(levels)("leaves room for generated hair at %s", (level) => {
-  const shell = kit.get(level)!.get("catcher_helmet")!;
+  const shell = kit.get(level)!.get("hockey_shell")!;
   const lining = new HatLining(shell.position, shell.index);
   // The foam can compress. Hair must stay behind the hard shell and steel.
   const exterior = new HatLining(
     shell.position,
     shell.index.filter((i) => !["lining", "pad"].includes(ZONES[shell.zone[i]])),
   );
-  const cage = kit.get(level)!.get("mask")!;
+  const cage = kit.get(level)!.get("hockey_cage")!;
   const steel = new HatLining(cage.position, cage.index);
   const hat = { lining, gap: HAT_GAP[level], helmet: false };
   const outfit = { paints: {} } as never;
@@ -205,7 +205,7 @@ it.each(levels)("leaves room for generated hair at %s", (level) => {
 });
 // A wire must have a closed cross-section and capped ends, even at distance.
 it.each(levels)("uses closed steel tubes at %s", (level) => {
-  const { index, position } = kit.get(level)!.get("mask")!;
+  const { index, position } = kit.get(level)!.get("hockey_cage")!;
   const edges = new Set<number>();
   const a = new Vector3(),
     b = new Vector3(),
@@ -246,7 +246,7 @@ it.each(levels)("has no coincident triangles across the double-sided kit at %s",
 });
 
 it.each(levels)("unwraps every shell triangle inside the glossy helmet swatch at %s", (level) => {
-  const { index, uv, zone } = kit.get(level)!.get("catcher_helmet")!;
+  const { index, uv, zone } = kit.get(level)!.get("hockey_shell")!;
   for (let i = 0; i < index.length; i += 3) {
     if (ZONES[zone[index[i]]] !== "helmet") continue;
     const [a, b, c] = Array.from(index.subarray(i, i + 3), (j) => [

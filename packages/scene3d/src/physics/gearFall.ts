@@ -16,7 +16,7 @@ import {
   scale,
   sub,
 } from "../motion/vec";
-import type { Gear } from "../timeline/worn";
+import { type Gear, isMask } from "../timeline/worn";
 import { GEAR_SHAPES } from "./gearShapes";
 
 /** The physics engine, loaded and started. Nothing in here imports it. */
@@ -69,11 +69,14 @@ const AIR = 1.2;
 /**
  * Kilograms, and how it meets the ground. A fitted cap weighs about 90 grams, a helmet for one ear
  * a little over half a kilogram, and so does a mask with its pads.
+ * One that covers the whole head weighs much more: the umpire's model of a common one is sold as
+ * 3 lb 4 oz, 1.47 kg.
  */
 const KINDS: Record<Gear, { mass: number; bounce: number; grip: number }> = {
   cap: { mass: 0.09, bounce: 0.05, grip: 0.75 },
   helmet: { mass: 0.56, bounce: 0.42, grip: 0.45 },
   mask: { mass: 0.58, bounce: 0.25, grip: 0.55 },
+  hockey: { mass: 1.4, bounce: 0.32, grip: 0.5 },
 };
 /** Metres over the ground at which the crown of a cap turns to cloth. In the air it keeps its shape. */
 const SOFT = 0.35;
@@ -177,7 +180,7 @@ export function* letFall(rapier: Rapier, falling: Falling): Generator<readonly n
         mid: point(panel, 0),
         out: [nx, ny, nz],
         area: panel[6] * 1e-4 * size * size,
-        flat: ny > 0.9 && panel[1] < 20 && gear !== "mask",
+        flat: ny > 0.9 && panel[1] < 20 && !isMask(gear),
       });
       const points = new Float32Array(hull.length);
       for (let i = 0; i < hull.length; i += 3) points.set(point(hull, i), i);

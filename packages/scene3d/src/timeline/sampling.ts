@@ -1615,7 +1615,8 @@ export const sampleActor = (track: ActorTrack, t: number): ActorFrame => {
     if (off >= ease) continue;
     const side = (reach.hand === "glove") === (throws === "R") ? "l" : "r";
     const model = { motion: reach.like, marker: "touch", after: t - reach.t } as const;
-    const held = HELD[reach.like];
+    const kind = HELD[reach.like];
+    const held = kind === "mask" ? track.equipment.head : kind;
     // An arm that goes up over the head is all in it while it still hangs down: halfway into it,
     // the shortest way up from there would lead behind his back.
     const takes = reach.like === "mask_off";

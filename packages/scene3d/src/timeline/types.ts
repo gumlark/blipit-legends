@@ -143,7 +143,8 @@ export interface ActorTrack {
   headgear?: Headgear;
   equipment: {
     glove: "none" | GloveKind;
-    head: "cap" | "helmet" | "mask";
+    /** A `hockey` mask is a catcher's that covers his whole head, all in one piece. */
+    head: "cap" | "helmet" | "mask" | "hockey";
     /** Which ear a batting helmet covers: the one toward the pitcher. */
     earFlap?: "l" | "r";
     /** What somebody of the grounds crew works with. */

@@ -1,4 +1,5 @@
 import { getMotionInfo } from "@blipit/scene3d/motion";
+import { isMask } from "@blipit/scene3d/timeline/headgear";
 import type { MotionName } from "@blipit/scene3d/motion/types";
 import type { MouthAct, MouthHabit } from "@blipit/scene3d/renderer/types";
 import type { Cosmetic } from "@blipit/scene3d/timeline/cosmetic";
@@ -116,7 +117,7 @@ const act = (chews: "gum" | "seeds", t: number, vary: Cosmetic): Planned => {
 const plan = (script: PlayScript, track: ActorTrack): readonly Planned[] => {
   const id = personOf(track);
   const chews = chewsNow(track);
-  if (!chews || track.equipment.head === "mask") return [];
+  if (!chews || isMask(track.equipment.head)) return [];
   if (track.role === "P" && weariness(script.event.before) > WINDED) return [];
   const vary = cosmeticFor(`mouth:${script.event.seq}:${id}`);
   const wanted: Planned[] = [];

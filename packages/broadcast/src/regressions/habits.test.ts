@@ -1,4 +1,5 @@
 import { getMotionInfo } from "@blipit/scene3d/motion";
+import { isMask } from "@blipit/scene3d/timeline/headgear";
 import type { MotionName } from "@blipit/scene3d/motion/types";
 import type { MouthAct } from "@blipit/scene3d/renderer/types";
 import { sampleActor, sampleBall, sampleRoot } from "@blipit/scene3d/timeline/sampling";
@@ -159,7 +160,7 @@ it("blows bubbles, spits shells and talks, with no bubble or shell while the bal
     .filter(
       ({ script, track, t }) =>
         flying(script, t) ||
-        track.equipment.head === "mask" ||
+        isMask(track.equipment.head) ||
         sampleRoot(track, t).speed > 2.5 ||
         track.team === null,
     )
