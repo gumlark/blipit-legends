@@ -36,7 +36,7 @@ class Lesson:
         self.n = len(swing.names)
         self.hit = round(-S.START / S.TICK) - 1
         self.every = np.arange(9, len(swing.ticks), 10)
-        self.w = {"miss": 150, "deep": 25, "speed": 3, "attack": 20, "spray": 8, "bat": 12, "path": 0.35, "root": 3, "com": 6, "foot": 5, "stand": 5, "bob": 4, "back": 700, "hips": 3, "limit": 25, "plan": 0.25, "jerk": 0.3, **(weights or {})}
+        self.w = {"miss": 150, "deep": 100, "speed": 3, "attack": 20, "spray": 8, "bat": 12, "path": 0.35, "root": 3, "com": 6, "foot": 5, "stand": 5, "bob": 4, "back": 700, "hips": 3, "knee": 25, "limit": 25, "plan": 0.25, "jerk": 0.3, **(weights or {})}
         self.t = swing.ticks[self.every] + S.TICK
         self.path, self.root = swing.path(self.t), swing.root(self.t)
         free = np.ones(self.n)
@@ -113,6 +113,9 @@ class Lesson:
         turn = some[self.t < 0.02, 3:7]
         rate = 2 * np.arccos(np.clip(np.abs((turn[1:] * turn[:-1]).sum(1)), 0, 1)) / (10 * S.TICK)
         out.append([w["hips"] * max(np.radians(700) - rate.max(), 0)])
+        # Hitters' front knee is nearly straight at the ball: 11 to 20 degrees (Welch 1995, Escamilla 2009).
+        knee = seen[self.hit, 7 + self.s.names.index("knee_l")]
+        out.append([w["knee"] * max(knee - np.radians(20), 0)])
         over = np.maximum(q - self.s.hi, 0) + np.maximum(self.s.lo - q, 0)
         out.append((over * w["limit"]).ravel())
         P = plan.reshape(S.BUMPS, -1)
@@ -249,6 +252,7 @@ if __name__ == "__main__":
     a.add_argument("--squeeze", type=float, default=0, help="newtons a hand; 0 joins hands and bat")
     a.add_argument("--release", type=float, help="seconds after the hit at which the rear hand lets go")
     a.add_argument("--cores", type=int, default=4)
+    a.add_argument("--shift", type=float, nargs=3, default=(0, 0, 0), help="metres to move the ball to meet, as a right-hander's: back to front, up, away")
     o = a.parse_args()
     real = o.squeeze > 0
     h = Hitter(o.cm, o.kg, o.strong, fingers=real, step=0.0005 if real else 0.001)
@@ -258,7 +262,8 @@ if __name__ == "__main__":
         s.let_go(o.release)
     if real:
         s.grasp(S.holding(o.squeeze, o.release))
-    lesson = Lesson(s, *ball_at(ref, h.scale), mph=o.mph, release=o.release)
+    ball, bat = ball_at(ref, h.scale)
+    lesson = Lesson(s, ball + np.array(o.shift), bat, mph=o.mph, release=o.release)
     plan = np.array(json.load(open(o.start))["plan"]) if o.start else None
 
     def save(plan, cost, seen):
