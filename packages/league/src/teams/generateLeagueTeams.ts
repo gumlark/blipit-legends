@@ -1,19 +1,20 @@
 import { fnv1a, seededRandom } from "../base";
 import { buildRoster } from "./checkRoster";
-import { createPlayerNamer } from "./playerNames";
+import { createPlayerNamer, EARLIER_NAMES } from "./playerNames";
 import type { TeamRoster } from "./types";
 
 /**
  * Which word lists the team names come from. It also goes up when the same seed starts giving
  * different teams. Saved teams keep the version, and the players, that they were made with.
- * Versions 5 and 6 are for teams of 26 players: 5 has enough names for 8 teams, 6 for 16. Versions 3
- * and 4 have the same names, and were for teams of 20. Versions 1 and 2 make no new teams.
+ * 7 has enough team names for 8 teams, 8 for 16, and both know all names of players. Versions 5 and 6
+ * did the same with the first 99 last names. So did 3 and 4, for teams of 20 instead of 26. Versions 1
+ * and 2 make no new teams.
  */
-export type AutogenVersion = 3 | 4 | 5 | 6;
+export type AutogenVersion = 3 | 4 | 5 | 6 | 7 | 8;
 
 /** The generator that has enough names for a season of this many teams. */
 export const autogenVersionFor = (teamsInSeason: number): AutogenVersion =>
-  teamsInSeason > 8 ? 6 : 5;
+  teamsInSeason > 8 ? 8 : 7;
 
 export type AutogenTheme = "classic" | "scifi" | "whimsical" | "mix";
 export type AutogenParity = "balanced" | "mixed" | "random";
@@ -373,7 +374,14 @@ const WORDS_16: Words = {
   scifi: { cities: SCIFI_CITIES_16, nicknames: SCIFI_NICKS_16 },
   whimsical: { cities: WHIMSICAL_CITIES_16, nicknames: WHIMSICAL_NICKS_16 },
 };
-const WORDS: Record<AutogenVersion, Words> = { 3: WORDS_8, 4: WORDS_16, 5: WORDS_8, 6: WORDS_16 };
+const WORDS: Record<AutogenVersion, Words> = {
+  3: WORDS_8,
+  4: WORDS_16,
+  5: WORDS_8,
+  6: WORDS_16,
+  7: WORDS_8,
+  8: WORDS_16,
+};
 
 const LINEUP_POSITIONS = ["C", "1B", "2B", "3B", "SS", "LF", "CF", "RF", "DH"];
 /** Somebody for every part of the field: behind the plate, up the middle, in the outfield and at a corner. */
@@ -532,7 +540,7 @@ export function generateLeagueTeams(options: GenerateLeagueTeamsOptions): Genera
   const playerId =
     options.idFactory?.playerId ??
     ((index?: number) => `p_auto_${fnv1a(`${baseSeed}:player:${index ?? 0}`)}`);
-  const playerNamer = createPlayerNamer(baseSeed);
+  const playerNamer = createPlayerNamer(baseSeed, version < 7 ? EARLIER_NAMES : undefined);
   let playerIndex = 0;
   const nextPlayerId = () => playerId(playerIndex++);
 

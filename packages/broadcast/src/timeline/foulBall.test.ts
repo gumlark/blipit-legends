@@ -1,4 +1,5 @@
 import { BALL_RADIUS } from "@blipit/scene3d/field/geometry";
+import { distanceToWall } from "@blipit/scene3d/renderer/ballpark/layout";
 import { handsNear } from "@blipit/scene3d/renderer/ballpark/stands";
 import type { RecordedPitch } from "@feat/gameplay/context/playEvents";
 import { describe, expect, it } from "vitest";
@@ -36,9 +37,9 @@ describe("planFoul", () => {
             const seat = handsNear(to[0], to[2]);
             const held = kind === "stands" && seat !== null && Math.abs(seat[1] - to[1]) < 1e-9;
             const screen = kind === "back" && !rolls && to[1] > 0;
-            const down = Math.abs(to[1] - BALL_RADIUS) < 1e-9 && rolls !== undefined && !seat;
+            const down = Math.abs(to[1] - BALL_RADIUS) < 1e-9 && rolls !== undefined;
             if (!held && !screen && !down) floating.push(`${speed} m/s, ${angle}, ${spray * side}`);
-            if (rolls) expect(handsNear(rolls.to[0], rolls.to[2])).toBeNull();
+            if (rolls) expect(distanceToWall(rolls.to[0], rolls.to[2])).toBeGreaterThan(-0.1);
           }
     expect(floating).toEqual([]);
   });

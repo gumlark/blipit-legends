@@ -1,4 +1,4 @@
-import type { PitchKind, PlateSpot } from "@blipit/engine";
+import type { ForcedThrowName, PitchKind, PlateSpot } from "@blipit/engine";
 import { cosmeticFor } from "@blipit/scene3d/timeline/cosmetic";
 import type { PitchCall } from "@feat/gameplay/engineAdapter/practice";
 
@@ -10,7 +10,7 @@ export const FAMILIES: readonly { value: Family; label: string }[] = [
   { value: "fast", label: "Fastballs" },
   { value: "breaking", label: "Breaking" },
   { value: "slow", label: "Changeups" },
-  { value: "forces", label: "Real throw" },
+  { value: "forces", label: "Real throws" },
 ];
 
 const FAMILY_OF: Record<PitchKind, Exclude<Family, "mix" | "forces">> = {
@@ -26,14 +26,17 @@ const FAMILY_OF: Record<PitchKind, Exclude<Family, "mix" | "forces">> = {
 export const isFamily = (value: unknown): value is Family =>
   FAMILIES.some((family) => family.value === value);
 
-/** The one pitch so far that muscles and fingers throw, and how often it comes among the others. */
-const FORCED = { kind: "fastball", forced: "forces-fastball" } as const;
+/** The pitches so far that muscles and fingers throw, and how often one comes among the others. */
+const FORCED: Partial<Record<PitchKind, ForcedThrowName>> = {
+  fastball: "forces-fastball",
+  curveball: "forces-curveball",
+};
 const FORCED_SHARE = 0.4;
 
 const within = (kinds: readonly PitchKind[], family: Family): readonly PitchKind[] => {
   if (family === "mix") return kinds;
   return kinds.filter((kind) =>
-    family === "forces" ? kind === FORCED.kind : FAMILY_OF[kind] === family,
+    family === "forces" ? kind in FORCED : FAMILY_OF[kind] === family,
   );
 };
 
@@ -65,6 +68,7 @@ export const chooseCall = ({ seed, number, kinds, family, level, easy }: Wanted)
   const target = { x: vary.range(-0.65, 0.65), y: vary.range(-0.65, 0.65) };
   const misses = level >= SOME_MISS && vary.chance(0.2);
   const call = { kind, target: misses ? { ...target, x: vary.pick([-1, 1]) * 1.7 } : target };
-  const isForced = kind === FORCED.kind && (family === "forces" || vary.chance(FORCED_SHARE));
-  return isForced ? { ...call, ...FORCED } : call;
+  const forced = FORCED[kind];
+  const isForced = forced && (family === "forces" || vary.chance(FORCED_SHARE));
+  return isForced ? { ...call, forced } : call;
 };

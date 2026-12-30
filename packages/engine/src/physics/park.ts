@@ -87,7 +87,7 @@ export const fenceDistance = (degrees: number, park?: Ballpark): number => {
 };
 export const FENCE_HEIGHT = 2.6;
 /** The low wall in front of the seats beside the field. */
-const RAIL_HEIGHT = 1.1;
+export const RAIL_HEIGHT = 1.1;
 /** That wall as metres up the foul line and metres outside it, from the pole to the plate. */
 const FOUL_WALL: readonly (readonly [up: number, out: number])[] = [
   [99.6, 5],
@@ -98,8 +98,31 @@ const FOUL_WALL: readonly (readonly [up: number, out: number])[] = [
   [27, 18.1],
   [15, 18.5],
   [5, 18.5],
+  [0, 18.5],
 ];
-const BACKSTOP = 18.5;
+/** Metres from the plate to the wall right behind it. */
+export const BACKSTOP = 18.5;
+/** Up to here a rail stays where it is, whatever fence the host has. Beyond, it reaches its pole. */
+const ANCHOR = 27;
+const poleOf = (side: number, shape?: NonNullable<Ballpark["fence"]>): number =>
+  shape ? (side < 0 ? shape[0]! : shape[shape.length - 1]!)[1] : fenceDistance(45);
+
+/**
+ * A dugout as metres up the foul line and outside it. It stands out onto the field: its middle, half
+ * its length along the wall, the rail in front, the back, and the underside of its roof.
+ */
+export const DUGOUT = { up: 15, half: 8.5, front: -1.7, back: 2.3, roof: 2.45 } as const;
+/** Metres beside a dugout over which the wall to plan with moves out to its rail. */
+const BESIDE_DUGOUT = 2.5;
+/** How far in front of the wall the rail of a dugout stands there. */
+const railAhead = (up: number): number =>
+  -DUGOUT.front * clamp(1 - (Math.abs(up - DUGOUT.up) - DUGOUT.half) / BESIDE_DUGOUT, 0, 1);
+
+/** The corners of a side wall as metres up the foul line and outside it, from the pole on. */
+export const foulCorners = (side: number, park?: Ballpark): [up: number, out: number][] => {
+  const stretch = (poleOf(side, profile(park)) - ANCHOR) / (fenceDistance(45) - ANCHOR);
+  return FOUL_WALL.map(([up, out]) => [up > ANCHOR ? ANCHOR + (up - ANCHOR) * stretch : up, out]);
+};
 
 /** Degrees from center field, positive toward first base. */
 export const sprayOf = ([x, z]: GroundSpot): number => (atan2(x, -z) * 180) / PI;
@@ -112,40 +135,32 @@ export const roomAt = (spot: GroundSpot, park?: Ballpark): number => {
   if (isFair(spot)) return fenceDistance(sprayOf(spot), park) - hypot(x, z);
   let up = (Math.abs(x) - z) * Math.SQRT1_2;
   const out = (Math.abs(x) + z) * Math.SQRT1_2;
-  if (up < 5) return BACKSTOP - hypot(x, z);
-  // Beyond the 27 m rail post, stretch this side's rail to its pole. Cap its end
-  // at the pole radius. Leave the infield seats and backstop where they are.
-  const anchor = 27;
-  const shape = up > anchor && profile(park);
-  const pole = shape ? (x < 0 ? shape[0]! : shape[shape.length - 1]!)[1] : fenceDistance(45);
-  if (shape) up = anchor + ((up - anchor) * (fenceDistance(45) - anchor)) / (pole - anchor);
+  if (up < 0) return BACKSTOP - hypot(x, z);
+  // Beyond the 27 m rail post, stretch this side's rail to its pole.
+  const shape = up > ANCHOR ? profile(park) : undefined;
+  const standard = fenceDistance(45);
+  if (shape) up = ANCHOR + ((up - ANCHOR) * (standard - ANCHOR)) / (poleOf(x, shape) - ANCHOR);
+  // The high end piece runs from the pole to the first corner of the rail.
+  const [last, first] = FOUL_WALL[0]!;
+  const end = standard - ((standard - last) * out) / first - up;
   const next = FOUL_WALL.findIndex(([far]) => far <= up);
-  if (next <= 0) return Math.min(FOUL_WALL[0]![1] - out, pole - hypot(x, z));
+  if (next <= 0) return Math.min(first - out, end);
   const [far, wide] = FOUL_WALL[next - 1]!;
   const [near, wider] = FOUL_WALL[next]!;
   const rail = wide + ((far - up) / (far - near)) * (wider - wide) - out;
-  return shape ? Math.min(rail, pole - hypot(x, z)) : rail;
+  return Math.min(rail - railAhead(up), end);
 };
-/** Where the wall beside the field changes its direction, on the first-base side. */
-export const railCorners = (park?: Ballpark): GroundSpot[] => {
-  const fence = profile(park);
-  const pole = fence ? fence[fence.length - 1]![1] : fenceDistance(45);
-  const anchor = 27;
-  const longer = (pole - anchor) / (fenceDistance(45) - anchor);
-  return FOUL_WALL.map(([far, out]) => {
-    const up = far > anchor ? anchor + (far - anchor) * longer : far;
-    return [(up + out) * Math.SQRT1_2, (out - up) * Math.SQRT1_2];
-  });
-};
-
 /** Metres from the face of a wall to its back. A ball that is past that has left the park. */
 export const BEHIND = 0.3;
+
+/** Between a foul pole and the first corner of the side wall, which is as high as the fence. */
+const isAtPole = ([x, z]: GroundSpot, park?: Ballpark): boolean =>
+  (Math.abs(x) - z) * Math.SQRT1_2 > foulCorners(x, park)[0]![0];
+
 /** How high the wall is where a ball crosses it. */
 export const wallHeight = (spot: GroundSpot, park?: Ballpark): number =>
-  isFair(spot)
-    ? park?.fence
-      ? (section(sprayOf(spot), park)?.height ?? FENCE_HEIGHT)
-      : FENCE_HEIGHT
+  isFair(spot) || isAtPole(spot, park)
+    ? (section(sprayOf(spot), park)?.height ?? FENCE_HEIGHT)
     : RAIL_HEIGHT;
 
 /** Unit direction straight into the wall nearest to a spot. */

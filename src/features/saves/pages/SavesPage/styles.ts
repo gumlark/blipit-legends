@@ -10,7 +10,7 @@ export {
   SaveList,
   SaveName,
 } from "@feat/saves/components/SaveSlotList/styles";
-export { BackBtn, PageContainer, PageHeader } from "@shared/components/PageLayout/styles";
+export { PageContainer } from "@shared/components/PageLayout/styles";
 
 export const PageTitle = styled.h1`
   color: ${({ theme }) => theme.colors.textPrimary};

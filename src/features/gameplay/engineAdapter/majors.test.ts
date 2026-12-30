@@ -5,7 +5,7 @@ import { majorsSchedule } from "./majorsSchedule";
 import { loadGamePhysics } from "./physics";
 
 /** Use real Rapier physics with measured players. ENGINE_GAMES also prints the comparison. */
-const GAMES = Number(process.env.ENGINE_GAMES ?? 60);
+const GAMES = Number(process.env.ENGINE_GAMES ?? 120);
 
 it(
   "generated leagues play with the numbers of the majors",

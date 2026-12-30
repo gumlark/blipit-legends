@@ -140,8 +140,14 @@ describe("a batted ball that Rapier moves", () => {
     const middle: [number, number] = [first[0], first[1]];
     const path = at(middle, [first[0] - 6, first[1] + 6.4], 25);
     expect(path.leaves).toBeNull();
-    const highest = Math.max(...path.points.map(([, , y]) => y));
-    expect(highest).toBeGreaterThan(0.05);
+    // A fast one comes back off its side.
+    const farthest = Math.max(...path.points.map(([, x]) => x));
+    expect(farthest).toBeLessThan(first[0]);
+    expect(end(path)[1]).toBeLessThan(farthest - 2);
+    // One that rolls by then climbs its side, and hops higher than the base.
+    const slower = at(middle, [first[0] - 6, first[1] + 6.4], 15);
+    expect(slower.leaves).toBeNull();
+    expect(Math.max(...slower.points.map(([, , y]) => y))).toBeGreaterThan(0.064);
     const missed = at([middle[0] + 1, middle[1] + 0.2], [first[0] - 6, first[1] + 6.4], 25);
     expect(missed.leaves?.how).toBe("foul");
   });

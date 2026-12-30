@@ -405,6 +405,44 @@ const targetOf = (play: LivePlay, to: ThrowTo): GroundSpot => {
   return mate ? [mate.x, mate.z] : HOME;
 };
 
+/** GUESS, ticks that a fielder takes at most to get a runner out of the way of his throw. */
+const WAITS = 20;
+/** Metres a second at which he steps to the side meanwhile. */
+const SIDESTEP = 2.5;
+/** Metres between the middle of a runner and the ball that a fielder wants. */
+const LANE = 0.6;
+/** Metres before the target in which a runner who gets there with the ball is nobody's fault. */
+const AT_THE_BAG = 2;
+
+/**
+ * Which way a fielder steps so that his throw doesn't go into a runner, as he runs now: a metre long,
+ * or null when nobody is in the way. A slide is below the ball.
+ */
+const stepAside = (play: LivePlay, f: FielderNow, at: GroundSpot): GroundSpot | null => {
+  const far = distance([f.x, f.z], at);
+  const [x, z] = [(at[0] - f.x) / far, (at[1] - f.z) / far];
+  for (const r of running(play)) {
+    if (r.slide) continue;
+    for (let gone = 0; gone < far - AT_THE_BAG; gone += f.arm / TICKS) {
+      const spot = onPath(r.along + (r.pace * gone) / f.arm);
+      const [dx, dz] = [spot[0] - f.x - x * gone, spot[1] - f.z - z * gone];
+      if (hypot(dx, dz) < LANE) return dx * z - dz * x > 0 ? [-z, x] : [z, -x];
+    }
+  }
+  return null;
+};
+
+/** Metres beside the target where whoever waits there still reaches the ball easily. */
+const BESIDE = 0.5;
+
+/** Where he throws so that it passes a runner, and which way he has to step if that isn't enough. */
+const laneFor = (play: LivePlay, f: FielderNow, at: GroundSpot) => {
+  const aside = stepAside(play, f, at);
+  if (!aside) return { at, aside };
+  const past: GroundSpot = [at[0] + aside[0] * BESIDE, at[1] + aside[1] * BESIDE];
+  return { at: past, aside: stepAside(play, f, past) && aside };
+};
+
 const throwBall = (
   play: LivePlay,
   f: FielderNow,
@@ -417,7 +455,8 @@ const throwBall = (
   play.throws++;
   const wild = dice.chance("wild", play.throws, f.spot) < (hands.wild[f.id] ?? 0);
   const side = dice.chance("wildSide", play.throws) < 0.5 ? -1 : 1;
-  const at = targetOf(play, to);
+  const target = targetOf(play, to);
+  const at = hands.physics?.flyBall ? laneFor(play, f, target).at : target;
   const toBag = typeof to === "number";
   const distanceToTarget = distance([f.x, f.z], at);
   const scale = clamp(distanceToTarget / 30, 0.15, 1.7);
@@ -601,6 +640,26 @@ const callFoul = (play: LivePlay, facts: PlayFact[]) => {
 /** Ticks until somebody whose hand a ball has just left can reach for it again. */
 const PAST = Math.ceil(TICKS * 0.32);
 
+/** Seconds to see where a ball goes that jumps out, how fast a hand gets there, and how far at most. */
+const GRABS = { sees: 0.2, speed: 4, across: 2.2 };
+
+/**
+ * A hand that has just lost the ball has to get from there to wherever the ball is now. Beyond the
+ * reach of an arm his legs bring him, so the hand itself never has further to go than across.
+ */
+const grabsAgain = ({ errors }: LivePlay, f: FielderNow, path: BallPath, tick: number): boolean => {
+  // The drop is noted at the end of the tick in which the ball jumped out.
+  const drops = errors.some(
+    ({ id, how, tick: when }) =>
+      id === f.id && how === "drop" && when === Math.ceil(path.startTick),
+  );
+  if (!drops) return true;
+  const [from, to] = [ballAt(path, path.startTick), ballAt(path, tick)];
+  const away = hypot(hypot(to.x - from.x, to.z - from.z), to.height - from.height);
+  const since = (tick - path.startTick) / TICKS - GRABS.sees;
+  return Math.min(away, GRABS.across) <= GRABS.speed * Math.max(0, since);
+};
+
 /** Tagging up is legal from first touch, even if a different glove completes the catch. */
 const retouches = (play: LivePlay, { tagged }: FlyTouch) => {
   for (const r of play.runners) {
@@ -689,7 +748,10 @@ const strikesRunner = (
     const [from, to] = [were.get(id), now.get(id)!];
     if (!from) continue;
     const path = offRunner(hands.physics, ball.path, tick, { id, from, to, slide }, hands.weather);
-    if (!path) continue;
+    // Whoever it is for has it by then.
+    const blow = path && path.startTick + path.strikes![0]!.tick;
+    const caught = ball.path.startTick + (ball.path.arrives ?? tick);
+    if (!path || (caught > tick - 1 && blow! >= caught)) continue;
     const by = play.handled[play.handled.length - 1]!;
     play.errors.push({
       ...{ id: by, tick, how: "throw", inAir: false, effort: "routine", receivedThrow: true },
@@ -771,6 +833,7 @@ const moveBall = (
           ? gloveMargin(ball.path, tick, f, hands.weather.sun, hands.heights?.[f.id])
           : 0;
       if (far >= reach - margin || at.height > limits.top - margin) continue;
+      if (!grabsAgain(play, f, ball.path, tick)) continue;
       if (getsEasier(play, f, ball.path, far, hands.weather?.park, physical)) continue;
       least = far;
       near = f;
@@ -1035,7 +1098,17 @@ export const tickPlay = (
     if (play.tick - Math.max(f.busyUntil, f.skid?.knees ?? 0) < windup * TICKS) continue;
     const transfer = Math.max(0, releaseTime(f.spot, play.throws > 0) - windup);
     const wait = (windup + transfer * (1 + some * 0.1)) * TICKS;
-    if (play.tick - held.since >= wait) throwBall(play, f, intent.to, hands, dice, facts, physical);
+    const since = play.tick - held.since - wait;
+    if (since < 0) continue;
+    const aside =
+      hands.physics?.flyBall && since < WAITS && laneFor(play, f, targetOf(play, intent.to)).aside;
+    if (aside) {
+      if (f.skid) continue;
+      f.x += (aside[0] * SIDESTEP) / TICKS;
+      f.z += (aside[1] * SIDESTEP) / TICKS;
+      continue;
+    }
+    throwBall(play, f, intent.to, hands, dice, facts, physical);
   }
   const runners = running(play);
   const were = placesOf(runners);

@@ -25,6 +25,9 @@ export const meetRunners = (
     const move = step.type === "struck" && event.moves.find((m) => m.playerId === step.runner);
     if (!move || step.type !== "struck" || !step.path) continue;
     const { ball } = draft;
+    // A slide is drawn from the bag that its foot touches, so it is where the engine has it.
+    const { runner, path } = step;
+    if (track.slides?.some((s) => s.runner === runner && s.start <= path.startTick)) continue;
     const t = contactAt + (step.path.startTick + (step.path.strikes?.[0]?.tick ?? 0)) / TICKS;
     const [hit, before] = [
       draft.get(roleOf(move)).where(t).at,

@@ -1,22 +1,34 @@
 import { describe, expect, it } from "vitest";
 
+import type { ForcedThrowName } from "../contract";
 import { FORCED_THROWS, leavesHand } from "./forcedThrow";
 import { forcedDelivery, pitchAtPlate, type Pitcher3D } from "./pitchFlight3d";
 
-const name = "forces-fastball";
+const names = ["forces-fastball", "forces-curveball"] as const;
+const [name] = names;
 const by: Pitcher3D = { throws: "R", movement: 0, heightCm: 187 };
 const speedOf = ({ x, y, z }: { x: number; y: number; z: number }) => Math.hypot(x, y, z);
 
-const flown = (x: number, pitcher = by) => {
+const flown = (x: number, name: ForcedThrowName) => {
+  const pitcher = by;
   const thrown = forcedDelivery(name, x, pitcher);
   const { release, spin, speed, spot } = thrown;
-  const flight = { kind: "fastball", speed, spot, release, spin, arrives: 0, seen: spot } as const;
+  const flight = {
+    kind: FORCED_THROWS[name].kind,
+    speed,
+    spot,
+    release,
+    spin,
+    arrives: 0,
+    seen: spot,
+  } as const;
   return { thrown, plate: pitchAtPlate(flight, pitcher) };
 };
 
 describe("a pitch that muscles and fingers threw", () => {
-  it.each([-1.7, 0, 0.6])("comes to %d at the plate because he faces that way", (x) => {
-    const { thrown, plate } = flown(x);
+  const aims = names.flatMap((thrown) => [-1.7, 0, 0.6].map((x) => [thrown, x] as const));
+  it.each(aims)("%s comes to %d at the plate because he faces that way", (name, x) => {
+    const { thrown, plate } = flown(x, name);
     const { velocity } = FORCED_THROWS[name];
     // The way it leaves the hand is the throw's own, up and down too, and nothing bent it on the way.
     const { releaseVelocity } = plate;

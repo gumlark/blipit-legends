@@ -1,6 +1,6 @@
 import { distance } from "@blipit/scene3d/field/geometry";
 import { contactOf } from "@blipit/scene3d/timeline/contact";
-import { sampleBall, sampleRoot } from "@blipit/scene3d/timeline/sampling";
+import { sampleActor, sampleBall } from "@blipit/scene3d/timeline/sampling";
 import type { PlayEvent } from "@feat/gameplay/context/playEvents";
 import { loadGameEngine } from "@feat/gameplay/engineAdapter";
 import { currentMovement } from "@feat/gameplay/engineAdapter/physics";
@@ -14,8 +14,8 @@ import { roleOf } from "../timeline/inPlay";
 const FRAME = 1 / 60;
 /** Meters the ball may go from one picture to the next: faster than any throw. */
 const FARTHEST = 50 * FRAME;
-/** Games in which a throw hits a runner. It happens about once in fifteen. */
-const GAMES = [29, 76, 78];
+/** Games in which a throw hits a runner. It happens about once in thirty. */
+const GAMES = [1031, 3055, 4039];
 
 it.each(GAMES)(
   "game %i: a throw comes off the runner it hits, where he is seen",
@@ -38,7 +38,15 @@ it.each(GAMES)(
       const t = contactOf(script) + blow / 50;
       const runner = script.actors.find(({ role }) => role === roleOf(move))!;
       const [x, y, z] = sampleBall(script, t)!;
-      expect(distance([x, z], sampleRoot(runner, t).at)).toBeLessThan(0.75);
+      const { pose, root } = sampleActor(runner, t);
+      // In a slide the hips are well ahead of the spot where he went down.
+      const [sin, cos] = [Math.sin(root.yaw), Math.cos(root.yaw)];
+      const [right, , ahead] = pose.pelvis;
+      const hips = [
+        root.at[0] + right * cos + ahead * sin,
+        root.at[1] - right * sin + ahead * cos,
+      ] as const;
+      expect(distance([x, z], hips)).toBeLessThan(0.9);
       expect(y).toBeLessThan(2);
       for (let when = t - 0.3; when < t + 1; when += FRAME) {
         const [a, b] = [sampleBall(script, when)!, sampleBall(script, when + FRAME)!];

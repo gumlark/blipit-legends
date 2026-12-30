@@ -17,10 +17,11 @@ import { type PracticeGame, practiceGame } from "@feat/gameplay/engineAdapter/pr
 import { beforeAll, describe, expect, it } from "vitest";
 
 import { startEngineGame } from "@test/helpers/engine";
+import { hitTheFoulPole } from "@test/helpers/foulPole";
 
 import { BattingRound, type Outcome } from "./battingRound";
 import { standsOf } from "./battingView";
-import { forgivingAt } from "./ladder";
+import { forgivingAt, SLOWER } from "./ladder";
 import { LOFT } from "./words";
 
 const FRAME = 1 / 60;
@@ -110,6 +111,29 @@ describe("batting practice", () => {
     },
   );
 
+  it.each([...SLOWER.keys()])(
+    "leaves three seconds to read what came of a pitch before the next windup, at level %i",
+    (level) => {
+      const { round, outcomes } = newRound(forgivingAt(level), SLOWER[level]!);
+      const seen = new Set<string>();
+      // Hit, missed, let go.
+      for (const early of [0.1, 0.09, 0.4, null, 0.11, 0]) {
+        const before = outcomes.length;
+        if (early !== null) {
+          run(round, () => round.canSwing && round.time > round.picture.plate - early);
+          round.swing({ since: 0 });
+        }
+        run(round, () => outcomes.length > before);
+        seen.add(outcomes.at(-1)!.event.outcome);
+        const rest = run(round, () => round.isOver);
+        round.next();
+        expect(rest + run(round, () => round.time >= round.windsUpAt)).toBeGreaterThan(3);
+        expect(round.waiting).toBe(true);
+      }
+      expect(seen.size).toBeGreaterThan(1);
+    },
+  );
+
   it("lets every hit that no net stops be heard as it comes down, and never before", () => {
     const { round } = newRound(forgivingAt(0));
     let open = 0;
@@ -140,11 +164,13 @@ describe("batting practice", () => {
       expect(cues.map(({ sound }) => sound)).toContain("pitch_effort");
       expect(cues.filter(({ sound }) => /^glove/.test(sound))).toEqual([]);
       expect(stop?.by).toBe("cage");
-      expect(cues.filter(({ sound }) => sound === "net").map(({ t }) => t)).toEqual([stop!.t]);
+      // The last one may still be on its way there when this one begins.
+      const nets = cues.filter(({ sound, t }) => sound === "net" && t > round.takes);
+      expect(nets.map(({ t }) => t)).toEqual([stop!.t]);
       // One that is swung at and missed gets there too.
       swingAt(round, -0.4);
       if (round.hitAt !== null) continue;
-      const missed = heard(round).map(({ sound }) => sound);
+      const missed = heard(round).flatMap(({ sound, t }) => (t > round.takes ? [sound] : []));
       expect(missed.filter((sound) => sound === "net")).toHaveLength(1);
       expect(missed).not.toContain("glove_pop");
     }
@@ -293,6 +319,25 @@ describe("batting practice", () => {
     const lined = launches.filter(({ angle, speed }) => angle > 8 && angle < 45 && speed > 38);
     expect(lined.length / N).toBeGreaterThan(0.5);
     expect(outcomes.filter(({ event }) => event.result === "homerun").length).toBeGreaterThan(1);
+  }, 60_000);
+
+  it("rings the foul pole for a home run, and lets the ball lie where it falls", async () => {
+    const undo = hitTheFoulPole(await loadGamePhysics(), 42.76);
+    try {
+      const { round, outcomes } = newRound(forgivingAt(0));
+      for (let i = 0; i < 15 && !round.picture.script.onPole; i++) {
+        if (i) round.next();
+        swingAt(round);
+        run(round, () => round.isOver);
+      }
+      expect(outcomes.at(-1)!.event.result).toBe("homerun");
+      const { script } = round.picture;
+      const sounds = script.cues.flatMap((cue) => (cue.kind === "sound" ? [cue.sound] : []));
+      expect(sounds).toEqual(expect.arrayContaining(["pole", "pole_bright"]));
+      expect(sampleBall(script, script.onPole!.t + 9)![1]).toBeCloseTo(0.0368, 2);
+    } finally {
+      undo();
+    }
   }, 60_000);
 
   /** Counts what the engine is asked, and starts at the first ball that is about to get there. */

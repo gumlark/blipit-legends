@@ -15,11 +15,13 @@ A play begins with contact, with a runner who left on the pitch, or with a pitch
 
 ## The ball
 
-`battedPath` (`src/physics/ball.ts`) works out the whole path at contact, with drag, lift, wind, temperature, bounces, and walls. Throws, pickoffs and loose balls have a path of their own. With Rapier it moves them like a hit (`src/physics/movedThrow.ts`): a throw leaves the hand with backspin, as fast and as high as it takes to get to the target in the time the fielder needs in still air, and then drag, wind, the ground and the walls have their way with it. A throw that comes across a runner bounces off him (`src/physics/struckRunner.ts`): his body is made of the capsules that a tag is measured against, moving as fast as he does. `touchRunner` looks every tick whether the ball crosses one of them, and Rapier works out the bounce. The ball stays live (`struck` in the events), he is out only if he gets in its way on purpose, which nobody here does, and it is the thrower's error if somebody gets a base for it. He doesn't feel the blow yet. Any tick can be read from the path, so a skipped game and a watched one see the same ball.
+`battedPath` (`src/physics/ball.ts`) works out the whole path at contact, with drag, lift, wind, temperature, bounces, and walls. Throws, pickoffs and loose balls have a path of their own. With Rapier it moves them like a hit (`src/physics/movedThrow.ts`): a throw leaves the hand with backspin, as fast and as high as it takes to get to the target in the time the fielder needs in still air, and then drag, wind, the ground and the walls have their way with it. A throw that comes across a runner bounces off him (`src/physics/struckRunner.ts`): his body is made of the capsules that a tag is measured against, moving as fast as he does. `touchRunner` looks every tick whether the ball crosses one of them, and Rapier works out the bounce. The ball stays live (`struck` in the events), he is out only if he gets in its way on purpose, which nobody here does, and it is the thrower's error if somebody gets a base for it. He doesn't feel the blow yet. Before he throws, a fielder looks along the line (`laneFor` in `src/referee/play.ts`). With a runner in it he throws half a metre to the side, and if that isn't enough he first steps aside, for 0.4 seconds at most. That leaves about one throw in 1,100 that hits somebody, or once in 30 games. Any tick can be read from the path, so a skipped game and a watched one see the same ball.
 
 ### When the launch has spin
 
-In the app, Rapier moves the ball. `movedPath` hands `physics.flyBall` the speed and spin off the bat and gets the ball's place back after every step. The rules stay here: where the ball came down, whether it is fair, and how it left play. `ballpark.ts` describes the baseball, the ground and the walls for [`@blipit/physics`](../../physics/README.md): the same air as below, the same measured bounce and grip, and the wall in straight pieces that stray 3 cm from its curve at most. Anything else to strike goes into `things` there, in the shapes of `solid.ts`.
+In the app, Rapier moves the ball. `movedPath` hands `physics.flyBall` the speed and spin off the bat and gets the ball's place back after every step. The rules stay here: where the ball came down, whether it is fair, and how it left play. `ballpark.ts` describes the baseball and the ground for [`@blipit/physics`](../../physics/README.md): the same air as below, and the same measured bounce and grip. Everything there is to strike is in `things`, in the shapes of `solid.ts` ([what a ball can hit](#what-a-ball-can-hit)).
+
+Out of play, `movedPath` lets the ball fly on until it strikes seats, a roof, the big screen, the dark wall or a dugout, or until 2 seconds after its first touch out there. A fair ball that comes to rest on top of a wall is dead, for two bases.
 
 The pitcher's mound is a hill of its own, ten inches high, as [mound.ts](../src/physics/mound.ts) describes it and the app draws it. A ground ball back to the middle hops off its front, and a slow one can stay lying on it. Heights in a path are counted from the flat field, so a ball that lies on the mound is as high as the mound is there.
 
@@ -45,7 +47,20 @@ The app still uses the standard park. For geometry tests, `weather.park.fence` g
 
 Use `fenceDistance(degrees, park)` for the fair wall and `boundaryAt([x, z], park)` for signed room, top height and the outward unit normal. At angle θ the fair wall is at `[distance × sin(θ), −distance × cos(θ)]`. Distance and height interpolate linearly in degrees. Room is radial in fair territory, positive inside. A shared vertex takes its normal from the segment to its left. The warning track extends inward by `warningTrackWidth` using the same room measurement. Ball paths, rebounds, defensive positions, wall leaps and robbery checks use this boundary.
 
-The low foul rails stretch from their 27 m post to the corresponding pole. The infield seats and backstop keep their original positions. This approximation cannot represent separately shaped foul rails, overhangs or multiple wall intersections on one ray. Custom profiles remain engine fixtures until the scene draws matching geometry.
+Between each pole and the first corner of the side wall, the wall is as high as the fence. In front of a dugout the boundary is its rail, 1.7 m closer to the field, and the wall beside it moves out to that over 2.5 m.
+
+### What a ball can hit
+
+`parkThings(park)` (`src/physics/parkThings.ts`) lists every solid thing in the park: walls, poles, dugouts, nets, bullpens, the hill and the dark wall behind center field, the stands and the big screen. It is plain numbers, always in the same order. `kind` says what was hit, and the rules decide what that means. The ground isn't in the list.
+
+A foul pole and its screen are fair. A ball that strikes them above the wall has left play there: a home run on the fly, two bases after a bounce. It moves on for up to four seconds if it comes back to the field, so that it can be shown. Lower down, it is a ball off the wall (`movedPath.ts`).
+
+- **The same park as in the picture.** `parkLine` follows the foot of the wall around the field, and everything stands so many metres along it and behind it, as in the 3D package's `ballpark/layout.ts`. The two packages can't import each other. Change both together: `packages/broadcast/src/regressions/parkAsHit.test.ts` looks around the park and compares what is drawn with what is hit.
+- **Straight pieces.** Curves are cut into boxes and blocks, within 4 cm where players play and more loosely in the stands. Every shape costs time for every ball, so add few.
+- **The net** is a thin box that takes nearly all of a ball's speed, and the ball drops. It never moves here. A net that bulges is only a picture.
+- **Estimates.** The padding is the park's own `wall` surface, 0.38 of the speed unless the park says otherwise. No measurement of a baseball against steel, concrete, chain link or netting was found, so those numbers are set beside it.
+
+The low foul rails stretch from their 27 m post to the corresponding pole. The wall beside the infield and the backstop keep their places. This approximation cannot represent separately shaped foul rails, overhangs or multiple wall intersections on one ray. Custom profiles remain engine fixtures until the scene draws matching geometry.
 
 ## The players
 

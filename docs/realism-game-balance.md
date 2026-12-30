@@ -1,3 +1,29 @@
+# MLB game balance
+
+## Engine 24, with Rapier's ball
+
+Rapier moves the ball since engine 17, and a team scored 4.0 runs. The share of the first location error that an AI hitter keeps goes back from 58% to 56%, the value from before engine 8.
+
+The engine 21 columns are fixtures 0 to 399 of `majorsSchedule`. Engine 24 has the walls and throws that Rapier moves, on fixtures 0 to 239 and 400 to 519. Fixtures 400 to 519 weren't used to choose anything.
+
+| Per team game or rate    |   MLB | Engine 21, 58% | Engine 21, 55% | Engine 24, 56% |
+| ------------------------ | ----: | -------------: | -------------: | -------------: |
+| Runs                     |  4.48 |           4.03 |           4.25 |           4.18 |
+| Hits                     |  8.20 |           7.76 |           8.25 |           8.06 |
+| Batting average          |  .244 |           .230 |           .242 |           .237 |
+| Slugging                 |  .401 |           .383 |           .406 |           .402 |
+| Average on balls in play |  .290 |           .273 |           .278 |           .274 |
+| Strikeout rate           | 22.1% |          22.6% |          20.7% |          21.3% |
+| Walk rate                |  8.9% |           9.2% |           9.0% |           9.1% |
+| Home runs                |  1.15 |           1.16 |           1.24 |           1.29 |
+| Double plays             |  0.75 |           0.86 |           0.84 |           0.80 |
+| Shutouts                 | 12.4% |          11.0% |          10.2% |          11.4% |
+| One-run games            | 27.5% |          35.8% |          34.2% |          37.2% |
+
+- 55% scores a little more, but strikeouts drop below the accepted range. Aiming the bat lower, a narrower spread of the swing, and more swings with two strikes brought neither runs nor strikeouts.
+- `majors.test.ts` plays 120 fixtures instead of 60. The first 60 score less than the rest at every setting, and more games allow less luck. The accepted ranges didn't change.
+- Still off: the average on balls in play is low and home runs are high. Fewer line drives leave the bat than in the majors, and more ground balls and pop-ups. Too few hits bring a run home: about 40% of runners on second scored on a single in the [earlier study](mlb-balance-followup.md).
+
 # MLB game balance in engine 8
 
 ## What changed

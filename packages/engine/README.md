@@ -92,7 +92,11 @@ Revision 20 puts the pitcher in the way of [a ball hit back at him](docs/play.md
 
 Revision 21 tags a runner with the glove itself, shut around the ball, instead of a ball of its size. About 3 tags in 100 come out differently.
 
-Revision 23 lets Rapier move [throws, pickoffs and loose balls](docs/play.md), where a formula without spin or drag did before. A throw can also [bounce off a runner](docs/play.md) in its way.
+Revision 22 lets the ball hit everything that stands in the park: the wall and what is behind it, the foul poles, the backstop and the net.
+
+Revision 23 gives a hand time to get back to a ball that jumped out of its glove: 0.2 seconds to see it, then 4 metres a second, for as far as an arm can go. Before, a first baseman could have it again 0.6 seconds later on the ground two metres away.
+
+Revision 24 lets Rapier move [throws, pickoffs and loose balls](docs/play.md), where a formula without spin or drag did before. A throw can bounce off a runner now, so fielders throw past him or step aside first. Batters also track a pitch a little better, see [the balance notes](../../docs/realism-game-balance.md).
 
 ### Saving
 

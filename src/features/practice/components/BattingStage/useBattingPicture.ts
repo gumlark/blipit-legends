@@ -8,7 +8,7 @@ import { sampleBall } from "@blipit/scene3d/timeline/sampling";
 
 import { type BallBasket, loadBasket } from "../../utils/ballBasket";
 import type { BattingRound } from "../../utils/battingRound";
-import { battingView, comeBack, lookAfter, refillView, RETURNS, standsOf } from "../../utils/battingView"; // prettier-ignore
+import { battingView, comeBack, liftOver, lookAfter, refillView, RETURNS, standsOf } from "../../utils/battingView"; // prettier-ignore
 import { inHisHand } from "../../utils/catcherThrows";
 import { armOf } from "../../utils/livePitch";
 
@@ -24,16 +24,17 @@ interface Options {
   paused: boolean;
   /** Off for whoever asked their device for less movement. */
   follows: boolean;
+  /** Pixels at the bottom that the words about a hit cover. */
+  covered: number;
   help: { box: boolean; timing: boolean; isFaint: boolean };
   /** The arm of whoever throws from now on. What came of the last pitch may still be told. */
   onThrower: (arm: "L" | "R") => void;
   onNext: () => void;
+  /** Time to stop telling what came of the last pitch. */
+  onRead: () => void;
   onSeen: (seconds: number) => void;
   onHeard: (script: PlayScript, heard: { from: number; to: number; rate: number }) => void;
 }
-
-/** Seconds after the next pitch has begun until what came of the last one goes. */
-const STAYS = 0.9;
 
 const batterOf = (script: PlayScript) => script.actors.find(({ role }) => role === "batter")!;
 
@@ -128,7 +129,8 @@ export const useBattingPicture = (options: Options) => {
         return (looking = comeBack(from, still, since));
       }
       if (!ball) return (looking = still);
-      return (looking = lookAfter(looking ?? still, { ball, seconds, since: time - hitAt! }));
+      const lift = liftOver(latest.current.covered / Math.max(1, canvas.clientHeight));
+      return (looking = lookAfter(looking ?? still, { ball, seconds, since: time - hitAt!, lift }));
     };
 
     const draw = (now: number) => {
@@ -136,7 +138,7 @@ export const useBattingPicture = (options: Options) => {
       const seconds = Math.min(LONGEST_FRAME, Math.max(0, (now - last) / 1000));
       last = now;
       if (document.hidden) return;
-      const { paused, onNext, onSeen, onHeard } = latest.current;
+      const { paused, onNext, onRead, onSeen, onHeard } = latest.current;
       const building = scene.prepare(round.picture.script);
       const waits = paused || building;
       if (!paused) onSeen(seconds);
@@ -151,9 +153,12 @@ export const useBattingPicture = (options: Options) => {
         if (rest > BETWEEN) {
           rest = 0;
           if (looking && latest.current.follows) returning = { from: looking, since: 0 };
+          // Whoever is in a hurry has read it.
+          const isRead = round.isCutShort;
           round.next();
           latest.current.onThrower(armOf(round.picture.script));
-          tells = round.time + STAYS;
+          onNext();
+          tells = isRead ? round.time : round.windsUpAt;
           if (round.tosses.length) basket.current?.tidy();
         }
         for (const { t } of round.tosses)
@@ -161,7 +166,7 @@ export const useBattingPicture = (options: Options) => {
         if (from < round.takes && round.time >= round.takes) basket.current?.take();
         if (round.time >= tells) {
           tells = Infinity;
-          onNext();
+          onRead();
         }
       }
       drawnAt.current = now;

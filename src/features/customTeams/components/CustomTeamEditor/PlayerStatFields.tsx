@@ -4,29 +4,18 @@ import {
   DEFAULT_BATTING_STAMINA,
   DEFAULT_PITCHING_STAMINA,
 } from "@feat/customTeams/storage/customTeamSanitizers";
-import Icon from "@shared/components/Icon";
+import HelpLink from "@feat/help/components/HelpLink";
+import { STATS_HELP } from "@feat/help/helpAddress";
 import { estimatedFielding } from "@shared/utils/fielding";
 
 import { Slider, StepperButton } from "./controlStyles";
 import type { EditorPlayer, EditorPlayerPatch } from "./editorState";
 import { hitterBudgetOf } from "./editorState";
-import {
-  HITTER_STAT_CAP,
-  hitterStatTotal,
-  maxFielding,
-  PITCHER_STAT_CAP,
-  pitcherRemaining,
-  pitcherStatTotal,
-} from "./statBudget";
-import {
-  FieldHint,
-  IdentityLockHint,
-  LockedBar,
-  StatBudgetRow,
-  StatLabel,
-  StatRow,
-  StatValue,
-} from "./styles";
+import { HITTER_STAT_CAP, hitterStatTotal, maxFielding } from "./statBudget";
+import { FieldHint, IdentityLockHint, LockedBar, StatLabel, StatRow, StatValue } from "./styles";
+
+/** The id of the total, which stands at the top of the page. */
+export const POINTS_ID = "player-points";
 
 type Props = {
   player: EditorPlayer;
@@ -47,30 +36,23 @@ const PlayerStatFields: React.FunctionComponent<Props> = ({
   const vel = asPitcher?.velocity ?? 0;
   const ctrl = asPitcher?.control ?? 0;
   const mov = asPitcher?.movement ?? 0;
-  const pitcherTotal = pitcherStatTotal(vel, ctrl, mov);
-  const pitcherOverCap = pitcherRemaining(vel, ctrl, mov) < 0;
-
   const hitter = asBatter && hitterBudgetOf(asBatter);
 
-  const overCap = hitter ? hitter.overCap : pitcherOverCap;
-  const total = hitter ? hitterStatTotal(hitter.stats) : pitcherTotal;
-  const cap = isPitcher ? PITCHER_STAT_CAP : HITTER_STAT_CAP;
   const isEstimate = player.fielding === undefined;
   const fielding = player.fielding ?? estimatedFielding(player.id);
   const fieldingId = `fielding-${player.id}`;
-  // Locked stats can't be fixed here, but a glove raised too far can.
-  const canFix = !isExistingPlayer || (hitter !== null && hitter.stats.fielding > hitter.given);
-  const shouldShowOverCapWarning = canFix && overCap;
-  const keepsGivenGlove = hitter !== null && !overCap && total > cap;
   const fieldingLimit = hitter && maxFielding(hitter.stats, hitter.given);
-  const glovePoints =
-    hitter && hitterStatTotal(hitter.stats) - hitterStatTotal({ ...hitter.stats, fielding: 0 });
+  // Locked stats can't be fixed here, but a glove raised too far can.
+  const isGloveTooGood =
+    hitter !== null &&
+    hitter.overCap &&
+    (!isExistingPlayer || hitter.stats.fielding > hitter.given);
   const losesGivenGlove =
     hitter !== null &&
     fieldingLimit === hitter.given &&
     hitter.stats.fielding < hitter.given &&
-    hitterStatTotal({ ...hitter.stats, fielding: hitter.given }) > cap;
-  const totalId = `stat-total-${player.id}`;
+    hitterStatTotal({ ...hitter.stats, fielding: hitter.given }) > HITTER_STAT_CAP;
+  const limitId = `fielding-limit-${player.id}`;
 
   // Core stats are locked once a player is saved. Stamina and fielding stay editable.
   const renderRow = (
@@ -102,7 +84,9 @@ const PlayerStatFields: React.FunctionComponent<Props> = ({
           min={0}
           max={100}
           value={val}
-          aria-describedby={htmlFor === fieldingId && !isPitcher ? totalId : undefined}
+          aria-describedby={
+            htmlFor === fieldingId && !isPitcher ? `${POINTS_ID} ${limitId}` : undefined
+          }
           onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
             onChange(toPatch(Number(e.target.value)))
           }
@@ -130,8 +114,12 @@ const PlayerStatFields: React.FunctionComponent<Props> = ({
   const fieldingHint = (
     <FieldHint>
       {isEstimate && "Fielding is estimated for this player. Move the slider to change it. "}
-      {isPitcher ? "Fielding doesn't count toward the total. " : "2 points of fielding use 1. "}
-      It matters most at shortstop, third and second, and not at all for a DH.
+      {isPitcher
+        ? "Fielding uses none of a pitcher's points. A better glove covers more ground and makes fewer errors."
+        : "2 points of fielding use 1. It matters most at shortstop, third and second, and not at all for a DH."}
+      {isGloveTooGood && fieldingLimit !== null && (
+        <strong id={limitId}> Fielding can go up to {fieldingLimit}.</strong>
+      )}
       {losesGivenGlove &&
         ` They started with ${hitter.given}. Once you save a lower number, you can't go back to it.`}
     </FieldHint>
@@ -156,18 +144,6 @@ const PlayerStatFields: React.FunctionComponent<Props> = ({
       )}
       {fieldingRow}
       {staminaRow}
-      <StatBudgetRow id={totalId} aria-live="polite" $overCap={shouldShowOverCapWarning}>
-        {shouldShowOverCapWarning && <Icon name="warning" />}
-        {shouldShowOverCapWarning
-          ? ` ${total} / ${cap} (${total - cap} over cap)`
-          : glovePoints === null
-            ? `Total: ${total} / ${cap}`
-            : `Total: ${total - glovePoints} + ${glovePoints} for fielding = ${total} / ${cap}`}
-        {shouldShowOverCapWarning &&
-          fieldingLimit !== null &&
-          `. Fielding can go up to ${fieldingLimit}.`}
-        {keepsGivenGlove && ". That's allowed, because they came with this fielding."}
-      </StatBudgetRow>
       <IdentityLockHint>
         {isExistingPlayer
           ? "Main ratings are locked. Stamina and fielding can still change."
@@ -175,9 +151,7 @@ const PlayerStatFields: React.FunctionComponent<Props> = ({
       </IdentityLockHint>
       {fieldingHint}
       <FieldHint>
-        <a href="/help/teams/#what-each-stat-does" target="_blank" rel="noreferrer">
-          What each stat does (new tab)
-        </a>
+        <HelpLink href={STATS_HELP}>What each stat does</HelpLink>
       </FieldHint>
     </>
   );

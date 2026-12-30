@@ -5,11 +5,10 @@ import { tabId, useTabs } from "@gumlark/blipit-components/game/Tabs/index";
 import type { TeamColors } from "@storage/types";
 
 import type { EditorAction, EditorState } from "./editorState";
-import { Scroller } from "./Scroller";
 import { TeamColorsSection } from "./TeamColorsSection";
 import { TeamJerseySection } from "./TeamJerseySection";
 import { TeamLogoSection } from "./TeamLogoSection";
-import { LookTab, LookTabs } from "./workspaceStyles";
+import { LookTab, LookTabs, ScrollArea } from "./workspaceStyles";
 
 const TABS = [
   { id: "colors", label: "Colors" },
@@ -49,7 +48,7 @@ export const LookPart: React.FunctionComponent<Props> = ({
           </LookTab>
         ))}
       </LookTabs>
-      <Scroller role="tabpanel" id={PANEL_ID} aria-labelledby={tabId(PANEL_ID, open)}>
+      <ScrollArea role="tabpanel" id={PANEL_ID} aria-labelledby={tabId(PANEL_ID, open)}>
         {children}
         {open === "colors" && (
           <TeamColorsSection
@@ -63,7 +62,7 @@ export const LookPart: React.FunctionComponent<Props> = ({
           <TeamJerseySection teamId={teamId} state={state} dispatch={dispatch} />
         )}
         {open === "mascot" && <TeamLogoSection teamId={teamId} state={state} dispatch={dispatch} />}
-      </Scroller>
+      </ScrollArea>
     </>
   );
 };

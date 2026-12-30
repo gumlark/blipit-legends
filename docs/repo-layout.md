@@ -145,7 +145,7 @@ new code. Its [README](../packages/league/README.md) has the rules it keeps to.
     │   ├── help/                   # In-game help window (the help itself is in help-site/)
     │   │   ├── helpAddress.ts          # Addresses and the close message shared with help-site/
     │   │   ├── pages/HelpFallbackPage/ # /help addresses that are not a help page
-    │   │   └── components/InstructionsModal/
+    │   │   └── components/InstructionsModal/   # The "?" window of a game; HelpLink/ does the same over a form, both with HelpWindow/
     │   │       ├── index.tsx           # "?" button and the window that frames /help/
     │   │       └── styles.ts           # Styled components for modal; HelpButton re-exported from GameControls/styles
     │   ├── saves/                  # /saves route + save persistence
@@ -196,7 +196,9 @@ new code. Its [README](../packages/league/README.md) has the rules it keeps to.
     │   │   ├── components/CustomTeamEditor/
     │   │   │   ├── index.tsx           # A guide to make a team, a page to change it, and who has focus
     │   │   │   ├── useEditorPlace.ts   # Which part and which player is open, from the address (?part=&player=)
-    │   │   │   ├── useTeamDraft.ts     # What was typed and not saved yet, kept for the tab
+    │   │   │   ├── useTeamDraft.ts     # What was typed and not saved yet, kept on the device
+    │   │   │   ├── keptDraft.ts        # Reads and writes it: localStorage, or the tab when the device is full
+    │   │   │   ├── useDraftHold.ts     # Only one tab at a time has the draft that is on the device
     │   │   │   ├── teamChanges.ts      # What changed on a saved team, and what stops it from being saved
     │   │   │   ├── TeamStage.tsx       # The 3D picture, or a drawing where 3D can't run
     │   │   │   ├── TeamCards.tsx       # A saved team's page: the way to each part
