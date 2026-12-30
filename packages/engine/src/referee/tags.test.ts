@@ -1,0 +1,330 @@
+import { loadPhysics } from "@gumlark/blipit-physics";
+import { beforeAll, describe, expect, it } from "vitest";
+
+import type { Bag, FielderNow, LivePlay, RunnerNow, Umpire } from "../contract";
+import {
+  BAG_AT,
+  type BatPhysics,
+  LEG,
+  planted,
+  plantTime,
+  reachForTag,
+  slidePoint,
+  touchRunner,
+} from "../physics";
+import { diceFor } from "../random";
+import { judgeBase } from "./judgeBase";
+import { type PlayFact, tickPlay } from "./play";
+import { fieldClock } from "./timing";
+
+let physics: BatPhysics;
+beforeAll(async () => {
+  physics = await loadPhysics();
+});
+const dice = diceFor(3, 9);
+const umpire: Umpire = { id: "second", name: "A", zone: "average", missRate: 0 };
+const precise = { first: umpire, second: umpire, third: umpire, plate: umpire };
+const second = BAG_AT[2];
+type Slide = NonNullable<RunnerNow["slide"]>;
+const pose = (edit: Partial<Slide> = {}): Slide => ({
+  kind: "feet",
+  bag: 2,
+  way: 1,
+  start: 1,
+  phase: "enter",
+  offset: -0.09,
+  lateral: 0,
+  speed: 7,
+  entry: 2.5,
+  aim: 0,
+  drag: 4,
+  brace: 7,
+  ...edit,
+});
+const atSecond = (slide: Slide, since = 0): LivePlay => {
+  const lead: RunnerNow = {
+    id: "R",
+    from: 1,
+    touched: slide.contact === undefined ? 1 : 2,
+    along: 2 * LEG + Math.min(0, slide.offset),
+    pace: slide.speed,
+    speed: 8,
+    starts: 0,
+    mustReturn: false,
+    done: null,
+    sliding: true,
+    slide,
+  };
+  const ss: FielderNow = {
+    id: "SS",
+    spot: "SS",
+    x: second[0],
+    z: second[1],
+    speed: 7,
+    vx: 0,
+    vz: 0,
+    ran: 0,
+    arm: 32,
+    busyUntil: 0,
+    lunge: null,
+    tag: { since, runner: "R", offset: [0, 0.15, 0] },
+  };
+  return {
+    tick: 20,
+    start: "steal",
+    away: null,
+    going: "R",
+    launch: null,
+    bunt: false,
+    landing: null,
+    foul: false,
+    ball: { mode: "held", by: "SS", since },
+    fielders: [ss],
+    runners: [lead],
+    outsBefore: 0,
+    outs: [],
+    scored: [],
+    reached: [],
+    firstUp: "C",
+    handled: ["C", "SS"],
+    errors: [],
+    caught: false,
+    infieldFly: false,
+    over: null,
+    throws: 1,
+    quiet: 0,
+    control: {},
+    intents: { R: { do: "advance" } },
+    track: { every: 1, from: 0, who: ["SS", "R"], rows: [] },
+  };
+};
+function step(play: LivePlay) {
+  const facts: PlayFact[] = [];
+  tickPlay(play, { physics, drop: {}, hard: {}, wild: {}, umpires: precise }, dice, facts, true);
+  return facts;
+}
+
+describe("tagging a runner with the ball under control", () => {
+  it("starts the arm at the attempt, retains it on reload and resets after a new catch", () => {
+    const play = atSecond(pose());
+    const ss = play.fielders[0]!;
+    const runner = play.runners[0]!;
+    delete ss.tag;
+    const arm = {
+      stepSeconds: 0.02,
+      standing: [0, 0.03, 0.12, 0.16],
+      skid: [0, 0.01, 0.04, 0.065],
+    };
+    const sweep = (who: FielderNow, since: number, tick: number) =>
+      reachForTag(who, since, second, runner, second, runner.slide, tick, arm);
+    expect(sweep(ss, 0, 20).delta.y).toBeCloseTo(-0.03);
+    expect(play.fielders[0]!.tag?.began).toBe(20);
+    const restored: FielderNow = JSON.parse(JSON.stringify(ss));
+    expect(sweep(ss, 0, 21)).toEqual(sweep(restored, 0, 21));
+    expect(restored.tag?.offset[1]).toBeCloseTo(0.92 - 0.12);
+    expect(sweep(ss, 0, 22).delta.y).toBeCloseTo(-0.04);
+    expect(sweep(ss, 0, 23).delta.y).toBeLessThan(-0.04);
+    expect(sweep(ss, 0, 27).delta.y).toBeCloseTo(-0.16 / 3);
+    ss.skid = { kind: "slide", knees: 32, stand: 38 };
+    expect(sweep(ss, 28, 29).delta.y).toBeCloseTo(-0.01);
+    expect(play.fielders[0]!.tag?.began).toBe(29);
+  });
+
+  it("finds the first touch between samples in the moving runner's frame", () => {
+    const glove = { from: { x: -0.25, y: 0.85, z: 0 }, delta: { x: 0.5, y: 0, z: 0 } };
+    const hit = touchRunner(physics, glove, [0.15, 0], [-0.15, 0], undefined, 0, 1);
+    // 0.4 m initial separation, 0.8 m closing distance. The hands and body
+    // are apart again by the end of the sample.
+    const fraction = (0.4 - 0.115 - 0.175) / 0.8;
+    expect(hit?.when).toBeCloseTo(fraction, 4);
+    expect(hit?.point[0]).toBeCloseTo(0.15 - 0.3 * fraction - 0.175, 3);
+    expect(touchRunner(physics, glove, [0.15, 0.295], [-0.15, 0.295], undefined, 0, 1)).toBeNull();
+  });
+
+  it("a low glove can reach a straight shoe and miss a hook around it", () => {
+    const feet = pose();
+    const point = slidePoint(feet);
+    const glove = { from: { x: point[0], y: 0.34, z: point[1] }, delta: { x: 0, y: -0.2, z: 0 } };
+    const hit = (slide: Slide) =>
+      touchRunner(
+        physics,
+        glove,
+        slidePoint(slide),
+        slidePoint({ ...slide, offset: 0 }),
+        slide,
+        0,
+        1,
+      );
+    expect(hit(feet)).not.toBeNull();
+    expect(hit(pose({ kind: "head" }))).not.toBeNull();
+    expect(hit(pose({ kind: "hook", lateral: 0.34 }))).toBeNull();
+  });
+
+  it("waits for control and the downward sweep before awarding a tag", () => {
+    const late = atSecond(pose(), 17);
+    step(late);
+    expect(late.outs).toHaveLength(0);
+    expect(late.reached).toMatchObject([{ id: "R", bag: 2 }]);
+    const high = atSecond(pose());
+    high.fielders[0]!.tag!.offset = [0, 0.91, 0];
+    step(high);
+    expect(high.outs).toHaveLength(0);
+    const ready = atSecond(pose());
+    ready.fielders[0]!.tag!.offset = [0.1, 0.15, 0.1];
+    step(ready);
+    expect(ready.outs).toMatchObject([
+      { id: "R", how: "tag", call: { by: "SS", bag: 2, out: true, correct: true } },
+    ]);
+    const call = ready.outs[0]!.call!;
+    expect(call.contactTick).toBeLessThan(call.arrivalTick!);
+    expect(call.tagPoint![1]).toBeLessThan(0.25);
+    expect(ready.track!.calls).toEqual([call]);
+    expect(ready.reached).toHaveLength(0);
+  });
+
+  it("continues the same sweep across a save while the runner slides off second", () => {
+    const play = atSecond(pose({ phase: "held", contact: 18.4, offset: 0.49, speed: 3 }));
+    step(play);
+    expect(play.outs).toHaveLength(0);
+    const restored: LivePlay = JSON.parse(JSON.stringify(play));
+    for (const game of [play, restored]) {
+      step(game);
+      expect(game.outs).toMatchObject([{ id: "R", how: "tag", call: { bag: 2, correct: true } }]);
+      expect(game.outs[0]!.call!.contactTick).toBeGreaterThan(21);
+      expect(game.outs[0]!.call!.contactTick).toBeLessThanOrEqual(22);
+    }
+    expect(play).toEqual(restored);
+  });
+
+  it("protects a runner who scrambles back before a high glove comes down", () => {
+    const play = atSecond(pose({ phase: "return", contact: 16, lost: 18, offset: 0.58, speed: 0 }));
+    play.intents.R = { do: "hold" };
+    play.fielders[0]!.tag!.offset = [0, 0.94, 0];
+    for (let i = 0; i < 12; i++) step(play);
+    expect(play.outs).toHaveLength(0);
+    expect(play.runners[0]!.touched).toBe(2);
+    expect(play.reached).toHaveLength(0);
+  });
+});
+
+describe("foot contact with the base", () => {
+  it("times a ground-ball pickup beside the bag while the runner is still short", () => {
+    const play = atSecond(pose());
+    const r = play.runners[0]!;
+    delete r.slide;
+    r.along = 1.6 * LEG;
+    play.ball = {
+      mode: "batted",
+      path: {
+        startTick: 0,
+        lands: 10,
+        leaves: null,
+        points: [[20, second[0] + 1.1, 0, second[1]]],
+      },
+    };
+    expect(fieldClock(play)).toBeDefined();
+  });
+  it.each([1, 2, 3, 4] as const)("sweeps the shoe onto base %i only during possession", (bag) => {
+    const holder = atSecond(pose()).fielders[0]!;
+    const [x, z] = BAG_AT[bag];
+    const at = (m: number) => [x + m * Math.SQRT1_2, z + m * Math.SQRT1_2] as const;
+    // At full speed the planted foot can extend 0.68 m past the hips. Move
+    // another 0.14 m per tick to cross one straight edge of the bag.
+    const speed = 7;
+    holder.vx = holder.vz = -speed * Math.SQRT1_2;
+    const [endX, endZ] = at(0.9);
+    holder.x = endX;
+    holder.z = endZ;
+    const reach = 0.68 + 0.055 + ((bag === 4 ? 17 : 18) * 0.0254) / 2;
+    const before = at(1.04);
+    const expected = (1.04 - reach) / 0.14;
+    expect(plantTime(physics, bag, holder, before, 0)).toBeCloseTo(expected, 4);
+    expect(plantTime(physics, bag, holder, before, 0.9)).toBeCloseTo(0.9, 6);
+    expect(planted(before, bag, holder)).toBe(false);
+    expect(planted(at(0.9), bag, holder)).toBe(true);
+    holder.x = before[0];
+    holder.z = before[1];
+    holder.vx = holder.vz = speed * Math.SQRT1_2;
+    expect(plantTime(physics, bag, holder, at(0.9), 0.9)).toBe(Infinity);
+  });
+  it("doesn't count an airborne defender or a long reach as a planted foot", () => {
+    const holder = atSecond(pose()).fielders[0]!;
+    expect(planted([second[0] + 1.2, second[1]], 2, holder)).toBe(false);
+    holder.lunge = { how: "leap", until: 23 };
+    expect(plantTime(physics, 2, holder, second, 0)).toBe(Infinity);
+  });
+});
+
+describe("the base umpire's view", () => {
+  it("records both real contact times even when a late swipe is called out", () => {
+    const run = (rate: number) => {
+      const play = atSecond(pose());
+      play.fielders[0]!.tag!.offset = [0.014, 0.15, 0.014];
+      tickPlay(
+        play,
+        {
+          physics,
+          drop: {},
+          wild: {},
+          hard: {},
+          umpires: { ...precise, second: { ...umpire, missRate: rate } },
+        },
+        { ...dice, normal: () => 3 },
+        [],
+        true,
+      );
+      return play;
+    };
+    const clean = run(0),
+      missed = run(140);
+    expect(clean.reached).toHaveLength(1);
+    expect(clean.track?.calls).toHaveLength(1);
+    const call = clean.track!.calls![0]!;
+    expect(call.contactTick).toBeGreaterThan(call.arrivalTick!);
+    expect(missed.outs).toMatchObject([
+      { how: "tag", call: { ...call, out: true, correct: false } },
+    ]);
+    expect(missed.reached).toHaveLength(0);
+  });
+
+  const makeCall = (gap: number, rate: number, noise: number, bag: Bag = 2, screened = true) => {
+    const crew = { ...precise, second: { ...umpire, missRate: rate } };
+    const [x, z] = BAG_AT[bag];
+    return judgeBase(
+      crew,
+      { ...dice, normal: () => noise },
+      "R",
+      "SS",
+      bag,
+      "tag",
+      screened ? [x, z + 0.4] : [x + 0.4, z],
+      8,
+      8 + gap * 50,
+      [x, 0.2, z],
+    );
+  };
+  it("preserves the true ordering on a screened close call, including a tag that was late", () => {
+    const late = makeCall(-0.001, 70, 1);
+    expect(late).toMatchObject({
+      screened: true,
+      out: true,
+      correct: false,
+      contactTick: 8,
+      arrivalTick: 7.95,
+    });
+    expect(makeCall(-0.001, 70, 1, 2, false)).toMatchObject({
+      out: false,
+      correct: true,
+      screened: false,
+    });
+    expect(makeCall(0.001, 70, -1)).toMatchObject({ out: false, correct: false });
+  });
+  it("respects crew assignment, clear margins and exact ties", () => {
+    for (const base of [1, 2, 3, 4] as const) {
+      expect(makeCall(0.001, 0, -10, base).out).toBe(true);
+      expect(makeCall(0.01, 500, -10, base).out).toBe(true);
+      expect(makeCall(-0.01, 500, 10, base).out).toBe(false);
+      expect(makeCall(0, 500, 10, base).out).toBe(false);
+    }
+  });
+});
