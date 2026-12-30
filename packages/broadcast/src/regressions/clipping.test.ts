@@ -73,7 +73,7 @@ it("the ball meets the outside of the bat and leaves it", async () => {
   expect(inside.length / hits, inside.join()).toBeLessThan(0.05);
 }, 300_000);
 
-/** Reported: in the glove and on the ground. Far away the ball is drawn larger than it is. */
+/** Reported: in the glove and on the ground. In a small picture a far ball is drawn larger than it is. */
 it("the ball is drawn at its true size in a hand and never sinks into the ground", async () => {
   const scene = new Scene();
   const view = new BallView(scene);
@@ -85,7 +85,7 @@ it("the ball is drawn at its true size in a hand and never sinks into the ground
   for (const script of game) {
     await takeTurn();
     for (let t = 0; t < script.duration; t += 1 / 30) {
-      view.update(sampleBall(script, t), { ball: script.ball, time: t }, camera);
+      view.update(sampleBall(script, t), { ball: script.ball, time: t, dots: 360 }, camera);
       const at = sampleBall(script, t);
       if (!at) continue;
       largest = Math.max(largest, ball.scale.x);

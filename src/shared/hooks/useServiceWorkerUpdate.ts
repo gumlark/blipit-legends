@@ -12,8 +12,14 @@ export interface ServiceWorkerUpdateHook {
   isNoticeOpen: boolean;
   closeNotice: () => void;
   openNotice: () => void;
-  updateNow: () => void;
+  /** Reloads into the new version. Comes to an end only when that didn't work. */
+  updateNow: () => Promise<void>;
+  /** How far `updateNow` has got, for the player who waits for it. */
+  step: "updating" | "failed" | null;
 }
+
+/** How long the version in use may take to let go before the update goes around it. */
+export const LET_GO_MS = 4000;
 
 const UPDATE_INTERVAL_MS = 60 * 60 * 1000; // 60 minutes
 
@@ -51,6 +57,7 @@ export function useServiceWorkerUpdate(): ServiceWorkerUpdateHook {
   const lastWaitingRef = React.useRef<ServiceWorker | null>(null);
   const [update, setUpdate] = React.useState<{ release: Release | null } | null>(null);
   const [isNoticeOpen, setIsNoticeOpen] = React.useState(false);
+  const [step, setStep] = React.useState<ServiceWorkerUpdateHook["step"]>(null);
 
   // The news is fetched first, so that the notice opens, and is read out, complete.
   const tell = React.useCallback(async () => {
@@ -71,6 +78,10 @@ export function useServiceWorkerUpdate(): ServiceWorkerUpdateHook {
         // Without an active one this is the first visit, and nothing is being replaced.
         if (!waiting || !active || waiting === lastWaitingRef.current) return;
         lastWaitingRef.current = waiting;
+        // This page came from the server, so it is the new version already: `updateNow` went around
+        // the old one, which another window still uses. There is nothing to tell, only to finish.
+        if (navigator.serviceWorker?.controller === null)
+          return waiting.postMessage({ type: "SKIP_WAITING" });
         void tell();
       };
       const follow = () => registration.installing?.addEventListener("statechange", look);
@@ -107,13 +118,24 @@ export function useServiceWorkerUpdate(): ServiceWorkerUpdateHook {
   }, [update]);
   const openNotice = React.useCallback(() => setIsNoticeOpen(true), []);
 
-  const updateNow = React.useCallback(() => {
+  const updateNow = React.useCallback(async () => {
     const reload = () => window.location.reload();
+    const registration = registrationRef.current;
     // Another window may have put the new version in use already.
-    if (!registrationRef.current?.waiting) return reload();
+    if (!registration?.waiting) return reload();
+    setStep("updating");
     // The plugin reloads by itself, but not in the session that installed the app.
     navigator.serviceWorker.addEventListener("controllerchange", reload, { once: true });
     void updateServiceWorker(true);
+
+    // Chrome keeps the version in use until it has nothing left to do, for up to five minutes. One
+    // request that hangs is enough, from any window, and a reload doesn't end it. Without the
+    // registration a reload gets the new version from the server, which then installs itself.
+    await new Promise((done) => setTimeout(done, LET_GO_MS));
+    // The version in use is all there is without a connection.
+    const isGone = (await releaseOnline()) && (await registration.unregister().catch(() => false));
+    if (isGone) reload();
+    else setStep("failed");
   }, [updateServiceWorker]);
 
   return {
@@ -123,5 +145,6 @@ export function useServiceWorkerUpdate(): ServiceWorkerUpdateHook {
     closeNotice,
     openNotice,
     updateNow,
+    step,
   };
 }

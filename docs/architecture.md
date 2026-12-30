@@ -212,7 +212,7 @@ Rapier is our own build in [`vendor/rapier`](../vendor/rapier/README.md). `resol
 
 **Logging**: imports `createLogger` from `@shared/utils/logger` and creates its own `log` singleton, tagged `SW`.
 
-**Updates**: `src/shared/utils/quickPrecache.ts` saves up to six files of a new version at a time, because one after the other took a phone up to a minute. Chrome itself allows three at once while a version installs. The version in use stays until every file is saved. What arrived before a lost connection is not fetched again.
+**Updates**: `src/shared/utils/quickPrecache.ts` saves up to six files of a new version at a time, because one after the other took a phone up to a minute. Chrome itself allows three at once while a version installs. The version in use stays until every file is saved. What arrived before a lost connection is not fetched again. Chrome lets the version in use go only once it has nothing left to do, for up to five minutes: one request that hangs, from any window, is enough, and a reload doesn't end it. So `useServiceWorkerUpdate` waits four seconds after **Update now**, then removes the registration and reloads, which gets the new version from the server. Without a connection it stays with the version in use and the notice says so.
 
 **Service worker must NOT initialize or use RxDB** — RxDB is window-only.
 

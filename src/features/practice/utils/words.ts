@@ -71,6 +71,7 @@ export const resultWords = (
   event: PitchEvent,
   stopped: "screen" | "cage" | null = null,
 ): string => {
+  if (event.recorded?.call === "hitBatter") return "That one hit you";
   if (stopped === "screen") return "Off the screen";
   if (stopped && event.outcome === "in_play") return "Into the cage";
   if (event.result === "homerun") return "Home run!";

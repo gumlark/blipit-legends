@@ -156,8 +156,8 @@ export interface ActorTrack {
     head: "cap" | "helmet" | "mask";
     /** Which ear a batting helmet covers: the one toward the pitcher. */
     earFlap?: "l" | "r";
-    /** What somebody of the grounds crew works with. */
-    tool?: "mat" | "hose" | "cart" | "stencil";
+    /** What somebody of the grounds crew works with, or the bucket of baseballs of a coach. */
+    tool?: "mat" | "hose" | "cart" | "stencil" | "bucket";
     /** Bat is in hand until this time; undefined = never holds one. */
     batUntil?: number;
   };
@@ -260,6 +260,9 @@ export type SoundId =
   | "grass"
   | "dirt"
   | "seats"
+  | "bucket_knock"
+  | "basket_knock"
+  | "ball_knock"
   | "slide"
   | "run_steps"
   | "bat_drop"

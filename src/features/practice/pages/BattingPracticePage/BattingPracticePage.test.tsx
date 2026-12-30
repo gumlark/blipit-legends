@@ -193,12 +193,25 @@ describe("choosing the players", () => {
 });
 
 describe("batting", () => {
-  it("teaches three pitches first, which can be skipped", async () => {
+  it("teaches first, which can be skipped", async () => {
     await start();
     expect(screen.getByTestId("practice-lesson")).toHaveTextContent("Just watch");
     fireEvent.click(screen.getByRole("button", { name: "Skip the lesson" }));
     expect(screen.queryByTestId("practice-lesson")).not.toBeInTheDocument();
     expect(JSON.parse(localStorage.getItem("battingPractice")!).taught).toBe(true);
+  });
+
+  it("doesn't go on to up and down before somebody has hit the ball", async () => {
+    await start();
+    const lesson = () => screen.queryByTestId("practice-lesson")?.textContent ?? "";
+    for (let i = 0; i < 300 && !/swing when/.test(lesson()); i++) play(0.05);
+    const canSwing = vi.spyOn(BattingRound.prototype, "canSwing", "get");
+    for (let i = 0; i < 300 && canSwing.mock.results.at(-1)?.value !== true; i++) {
+      fireEvent.keyDown(window, { code: "Space" });
+      play(0.05);
+    }
+    for (let i = 0; i < 300 && !/too soon/.test(lesson()); i++) play(0.05);
+    expect(lesson()).toMatch(/too soon/);
   });
 
   it("swings with the button or Space, counts it, and throws the next pitch", async () => {

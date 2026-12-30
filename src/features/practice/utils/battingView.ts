@@ -52,14 +52,15 @@ export const hidesThePitch = ([x, y, z]: Vec3): boolean =>
     }),
   );
 
-/** From behind the catcher, over to the basket that he fills. `arm` is the pitcher's. */
+/** Beside the mound, on the coach who comes up to the basket and pours. `arm` is the pitcher's. */
 export const refillView = (shape: number, arm: "L" | "R"): CameraView => {
   const side = openSide(arm);
   const isTall = shape < 0.8;
   return {
-    at: [side * 5.1, 2.3, isTall ? 5 : 3.2],
-    to: [side * 3.1, isTall ? 1.35 : 1, -5],
-    fov: isTall ? 50 : 45,
+    at: [side * 3, 2.1, isTall ? -12 : -13.2],
+    // High enough for their heads to stay below what came of the last pitch.
+    to: [side * 0.95, isTall ? 1.3 : 1.45, -18.7],
+    fov: isTall ? 40 : 34,
     shift: 0,
   };
 };

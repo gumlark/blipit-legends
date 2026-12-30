@@ -2,6 +2,25 @@
 
 Every release of BlipIt Baseball Legends, newest first. Releases began in December 2026.
 
+## 3.14.1
+
+- Update now shows that it's working, and the new version no longer waits for a slow or stuck download in the old one.
+- You hear the balls when a coach refills the pitcher's basket in batting practice: a rattle in his bucket, then a clatter as they land.
+
+## 3.14.0
+
+- In batting practice, a coach walks out with a bucket and pours the pitcher more balls, instead of the catcher throwing them in from beside the cage.
+- Caps, helmets and masks fall by real physics: they slip off backwards, flutter or tumble, and roll. A player picks one up by its brim and pulls it down over his head.
+- Now and then a cap flies off: a fielder's on a long run or in a dive, or a pitcher's as he throws. The soft crown falls in, and he picks it up and puts it on again before the next pitch.
+- Now and then a runner at full speed loses his helmet, runs on without it, and goes back for it before the next pitch.
+- A catcher under a pop fly throws off his mask to see the ball, then picks it up and puts it on again.
+- A catcher who has to run after a wild pitch throws off his mask on the way.
+- Pitchers, and some fielders, now and then take off their cap, wipe their forehead with that arm, and put it on again.
+- Walt introduces himself at batting practice and says more: about great hits, home runs, misses and long streaks.
+- A ball that lies near you in batting practice looks like it belongs there: it casts a real shadow, picks up dirt where it hops, and no longer glows on the ground.
+- Walt calls Lubin by name in hits, outs, home runs and more.
+- Shaved players no longer have dark points above their ears.
+
 ## 3.13.0
 
 - Walt talks more in batting practice: after about every other swing, after every home run and every ball you crush, and when hits or misses come in a row. He also says hello when you start.

@@ -227,7 +227,7 @@ const farEnough = (way: Vec3, arms: readonly Vec3[]): Vec3 => {
   return far > BEYOND ? addScaled(way, more, BEYOND / far) : out;
 };
 
-export const armShift = (pose: BodyPose, wearer: Clothed): ArmShift => {
+const shiftOnce = (pose: BodyPose, wearer: Clothed): ArmShift => {
   const torso = solveTorso(pose, REST_SKELETON);
   const body = placeBody(pose, torso, wearer.build, wearer.glove === "mitt");
   const left = freeArm(pose, "l", wearOn(wearer, "l"), torso, body);
@@ -258,6 +258,18 @@ export const armShift = (pose: BodyPose, wearer: Clothed): ArmShift => {
   return shift;
 };
 
+const shiftBetween = (from: BodyPose, to: BodyPose): ArmShift => {
+  const toHips = aboutUp(-from.pelvisRot[0]);
+  const shift = new Float64Array(12);
+  [
+    sub(to.handL, from.handL),
+    sub(to.handR, from.handR),
+    sub(to.elbowL, normalize(from.elbowL)),
+    sub(to.elbowR, normalize(from.elbowR)),
+  ].forEach((way, i) => shift.set(rotate(toHips, way), 3 * i));
+  return shift;
+};
+
 export const shiftArms = (pose: BodyPose, by: ArmShift): BodyPose => {
   if (by === UNMOVED) return pose;
   const fromHips = aboutUp(pose.pelvisRot[0]);
@@ -269,4 +281,22 @@ export const shiftArms = (pose: BodyPose, by: ArmShift): BodyPose => {
     elbowL: add(normalize(pose.elbowL), at(6)),
     elbowR: add(normalize(pose.elbowR), at(9)),
   };
+};
+
+/** Times that arms which move as a pair are looked at again. */
+const AGAIN = 3;
+/**
+ * The way out of the body for both arms. One arm that takes the other along, because its hand is in
+ * the glove, may take it into the body: so where they got to is looked at again.
+ */
+export const armShift = (pose: BodyPose, wearer: Clothed): ArmShift => {
+  const first = shiftOnce(pose, wearer);
+  if (first === UNMOVED || !pose.inGlove) return first;
+  let moved = shiftArms(pose, first);
+  for (let round = 0; round < AGAIN; round++) {
+    const more = shiftOnce(moved, wearer);
+    if (more === UNMOVED) break;
+    moved = shiftArms(moved, more);
+  }
+  return shiftBetween(pose, moved);
 };

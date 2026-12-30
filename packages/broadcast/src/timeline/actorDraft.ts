@@ -635,7 +635,8 @@ export class ActorDraft {
     const unhurried = left > LEISURE && (topSpeed * (t1 - t0)) / left < HURRY;
     if (round > TURN_FIRST && topSpeed > WALKING && unhurried && !from) {
       const set = this.face(t0, heading);
-      this.loop("stand", t0);
+      // A bucket stays in the hand meanwhile.
+      this.loop(gait?.startsWith("bucket_") ? "bucket_hold" : "stand", t0);
       this.go({ t0: set, t1, via, yaw, then, carry, ramp, brake, behind, onward, gait });
       return;
     }

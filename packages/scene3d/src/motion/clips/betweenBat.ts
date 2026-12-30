@@ -267,6 +267,98 @@ export const batStepIn: ClipBuilder = ({ style }) => {
   });
 };
 
+/**
+ * From the middle of a ball on the ground to where the sweet spot goes, to meet it near the end of
+ * the barrel and from the side of the catcher.
+ */
+export const NUDGES = [-0.015, 0.128, -0.06] as const;
+
+/**
+ * Leans over a ball that lies between him and the plate, knocks it away toward the infield with the
+ * barrel, one hand on the bat, and steps in.
+ */
+export const batNudge: ClipBuilder = ({ style }) => {
+  const to = inStance(style);
+  const footR = at(0, to.footR, 0, OUT).slice(1);
+  const near = [-0.2, 0, 0.36, -12, 0];
+  const bent = 0.62;
+  return gesture({
+    from: BAT_REST,
+    to,
+    move: [0, OUT],
+    duration: 3.2,
+    settle: 0.2,
+    markers: { touch: 1.2 },
+    reach: { marker: "touch", with: "bat", before: 0.45, after: 0.4 },
+    pelvis: [
+      [0.3, -0.05, 0.94, 0.12],
+      [0.75, -0.04, 0.86, 0.26],
+      [1.2, -0.02, 0.83, 0.3],
+      [1.4, 0, 0.84, 0.32],
+      [1.85, 0.0, 0.91, 0.5],
+      [2.3, -0.02, 0.9, 0.7],
+    ],
+    hips: [
+      [0.75, -4, 26, 0],
+      [1.2, 2, 33, 0],
+      [1.4, 6, 31, 0],
+      [1.95, 0, 14, 0],
+    ],
+    chest: [
+      [0.75, -8, 24, 0],
+      [1.2, 2, 31, 0],
+      [1.4, 8, 28, 0],
+      [1.95, 0, 12, 0],
+    ],
+    look: [
+      [0.4, -0.38, 0.04, 1.05],
+      [1.25, -0.3, 0.04, 1.05],
+      // After it, as it rolls off.
+      [1.6, 2.4, 0.04, 1.3],
+      [2.1, 5, 0.3, 1.8],
+      [2.6, 10, 1.4, 1.5],
+    ],
+    footR: [
+      [0.1, ...BAT_REST.footR],
+      [0.32, -0.21, 0.07, 0.2, -10, 12],
+      [0.54, ...near],
+      [1.95, ...near],
+      [2.15, -0.28, 0.06, 0.56, -8, 12],
+      [2.38, ...footR],
+    ],
+    footL: [[1.4, ...BAT_REST.footL], [1.65, 0.27, 0.07, 0.42, 14, 14], at(1.9, to.footL, 0, OUT)],
+    bat: [
+      [0.35, 0.2, 1.12, 0.5, -0.1, 0.75, 0.6],
+      [0.62, 0.12, 0.92, 0.7, -0.45, -0.1, 0.85],
+      [0.96, -0.1, bent + 0.09, 0.62, -0.88, -0.55, 0.25],
+      [1.1, -0.11, bent + 0.05, 0.68, -0.78, -0.68, 0.32],
+      [1.2, -0.08, bent + 0.03, 0.72, -0.424, -0.777, 0.466],
+      [1.28, 0.02, bent + 0.06, 0.74, 0.24, -0.72, 0.62],
+      [1.5, 0.1, bent + 0.16, 0.76, 0.5, -0.4, 0.7],
+      [1.85, 0.12, 0.98, 0.96, 0.25, 0.2, 0.92],
+      [2.25, 0.0, 1.08, 1.14, 0.1, 0.5, 0.82],
+      [2.55, -0.15, 1.2, OUT + 0.44, 0, 0.95, 0.1],
+    ],
+    onBat: [
+      [1.9, 1, 0],
+      [2.35, 1, 1],
+    ],
+    gripR: [
+      [2.0, 0.48],
+      [2.2, 0.35],
+      [2.38, 1],
+      [2.9, 1],
+    ],
+    armL: [[1.6, batArmL]],
+    armR: [
+      // The free hand on the thigh, to lean on.
+      [0.8, hand("r", [0.02, -0.5, 0.12], { elbow: [0.5, -0.3, -0.8] })],
+      [1.7, hand("r", [0.06, -0.48, 0.16], { elbow: [0.5, -0.4, -0.8] })],
+      [2.4, batArmR],
+    ],
+  });
+};
+
 /** Bat upright in the bottom hand while the other tightens the strap at that wrist. */
 export const batGloves: ClipBuilder = () => {
   const up = [0.06, 1.14, 0.36, 0.1, 0.98, 0.12];
