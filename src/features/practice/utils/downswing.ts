@@ -55,6 +55,7 @@ export const goesOn = (track: ActorTrack, back: number): ActorTrack => {
     segments: track.segments.map((s) => ({ ...s, t0: s.t0 - back, t1: s.t1 - back })),
     ...(track.forced && { forced: { ...track.forced, t: track.forced.t - back } }),
     ballInHand: track.ballInHand?.map(([from, to, grip]) => [from - back, to - back, grip]),
+    ballInGlove: track.ballInGlove?.map(([from, to]) => [from - back, to - back]),
   };
 };
 

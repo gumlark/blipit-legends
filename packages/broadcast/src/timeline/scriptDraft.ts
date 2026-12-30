@@ -29,6 +29,7 @@ import { overHeads, type ThrowSpan } from "./overHeads";
 import { physiqueOf, type SavedPlayerLooks } from "./physique";
 import type { PlayScript } from "./playScript";
 import { backspin, throwCarry } from "./throwCarry";
+import { withTouches } from "./touches";
 import type { Span } from "./waiting";
 import { fillWaits } from "./waiting";
 import { weariness } from "./weariness";
@@ -85,6 +86,8 @@ export const THROW_SET = 0.6;
 const FROM_DOWN_THERE = new Set<MotionName>(["catcher_toss_knee", "catcher_toss_crouch"]);
 /** By this long before the release the hands have long parted. */
 const LET_GO = 0.2;
+/** Seconds after the touch at which a dropped ball is out of the glove again. */
+const JUMPS_OUT = 0.02;
 
 /** The sounds of a bat that meets the ball. */
 const CRACKS: ReadonlySet<SoundId> = new Set(["bat_solid", "bat_weak", "bat_foul", "bat_bunt"]);
@@ -175,6 +178,12 @@ export class ScriptDraft {
     this.gameBall.hold(t0, by, hand);
   }
 
+  /** The ball jumps out of a glove that has only begun to shut. */
+  drop(t: number, by: ActorRole): void {
+    const { track } = this.get(by);
+    track.ballInGlove = [...(track.ballInGlove ?? []), [t, t + JUMPS_OUT]];
+  }
+
   /** The ball goes from the glove to the throwing hand while the two are together. */
   passToHand(
     by: ActorRole,
@@ -262,6 +271,7 @@ export class ScriptDraft {
     ball.fly(...path(thrower.hand("throwing", release), target));
     if (ball === this.gameBall) this.threw({ from, to, t0: release, t1: arrive });
     if (secured) ball.hold(arrive, to, "glove");
+    else this.drop(arrive, to);
     this.sound(arrive, "glove_catch", target, gain);
     return target;
   }
@@ -296,12 +306,12 @@ export class ScriptDraft {
     return point;
   }
 
-  /** Every bounce of a ball that was hit, but not where the backstop is already heard. */
+  /** Every bounce of a ball that was hit, but not where the net behind home is already heard. */
   private landings(): Cue[] {
     const heard = this.cues.flatMap((cue) => (cue.kind === "sound" ? [cue] : []));
     const crack = heard.find(({ sound }) => CRACKS.has(sound));
     if (!crack) return [];
-    const screens = heard.filter(({ sound }) => sound === "backstop");
+    const screens = heard.filter(({ sound }) => sound === "backstop" || sound === "screen");
     return ballLands(this.ball, crack.t).filter(
       ({ t }) => !screens.some((screen) => Math.abs(screen.t - t) < 0.1),
     );
@@ -333,7 +343,10 @@ export class ScriptDraft {
       actors,
       ball: overHeads(ball, actors, this.throws),
       spareBalls,
-      cues: [...this.cues, ...this.landings()].sort((a, b) => a.t - b.t),
+      cues: withTouches([...this.cues, ...this.landings()], {
+        event,
+        balls: [this.ball, ...this.spares.map(({ segments }) => segments)],
+      }).sort((a, b) => a.t - b.t),
       shots: [...this.shots].sort((a, b) => a.t - b.t),
       hit: this.hit,
       fieldwork: this.fieldwork,

@@ -135,6 +135,8 @@ On Low, every visible seating section uses the distant seat model. Zooming acros
 
 `PitchGrip` (`timeline/types.ts`) names the seven ways to hold a pitch. A `held` stretch of the ball's way carries one; without it the hand uses a fastball's. `renderer/characters/rig.json` has the fingers for each, made by `GRIPS` in `scripts/characters/grip.py`, and `SEAMS` in `timeline/ballTurn.ts` says how the seams lie under them. Both were matched by eye to photos in [Pitching grips](https://commons.wikimedia.org/wiki/Category:Pitching_grips) on Wikimedia Commons, which are only a reference and don't ship.
 
+A glove shuts around the ball by itself. An actor's `ballInGlove` says from when to when a ball is in it, and `closeHands` (`timeline/sampling.ts`) brings the gloved hand's grip, `gripL` or for a left-handed thrower `gripR`, to 1 within 0.045 seconds of the touch. For a gloved hand 0 is a glove wide open and 1 is shut around a baseball, never more; a waiting one is at 0.35 to 0.55, as its movement has it. While the pitcher's hand is inside at the ball, the glove stays open for it. A ball that jumps out after 0.02 seconds leaves it half shut.
+
 ## Sliding and getting up
 
 `field_slide` uses the bent-leg slide with a separate glove reach. The path can have two keys at the same time when a motion ends. The first anchors the outgoing pose at takeoff and the second places the next pose at the end of the skid. Turning the first key can swing the player metres away from the ball. Check the hips in world coordinates on both sides of the transition.

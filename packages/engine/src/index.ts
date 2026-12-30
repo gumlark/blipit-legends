@@ -1,6 +1,6 @@
 export { openBook, writeBook } from "./book";
 export type * from "./contract";
-export { sheetProblem } from "./people";
+export { playerOf, sheetProblem } from "./people";
 export type { BatPhysics } from "./physics";
 export { baseball, battedPath, boundaryAt, fenceDistance, placeOf, validPark } from "./physics";
 export { BODY_SURFACES, type BodyThing, catcherBody, pitcherBody } from "./physics/bodies";

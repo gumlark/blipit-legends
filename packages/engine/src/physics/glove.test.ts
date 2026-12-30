@@ -8,7 +8,7 @@ import { diceFor } from "../random";
 import { ballAt, thrownPath, TICKS } from "./ball";
 import type { BatPhysics, HeldGlove, MetBall, Vector } from "./batPhysics";
 import { diveContact } from "./dives";
-import { gloveContact, receiveThrow } from "./glove";
+import { gloveContact, receiveFly, receiveThrow } from "./glove";
 import { dot } from "./impact";
 import { closedAfter, closingOf, type Glove, gloveAt, GLOVES, READY } from "./pocket";
 let physics: BatPhysics;
@@ -234,6 +234,60 @@ describe("whose glove and hand it is", () => {
   it("closes a better fielder's hand sooner, on a throw and in a dive", () => {
     expect(receives("SS", 0.012).after).toBeLessThan(receives("SS", 0.045).after);
     expect(dives("SS", 0.6).after).toBeLessThan(dives("SS", 1.4).after);
+  });
+});
+
+describe("an ordinary catch of a batted ball", () => {
+  /** How far the hand is aside on average, and when it closes, over many catches. */
+  const catches = (ticks: number, how: { running: boolean; careless: number }) => {
+    const path = thrownPath([0, -30], [0, 0], 30, 0, 0, undefined, 1.2);
+    let [aside, closes] = [0, 0];
+    for (let seed = 0; seed < 300; seed++) {
+      const flyInto: BatPhysics["flyInto"] = (_, { position }, __, after) => {
+        aside += Math.hypot(position.x, position.y) / 300;
+        closes += after / 300;
+        return null;
+      };
+      receiveFly({ ...physics, flyInto }, path, ticks, receiver, how, diceFor(seed, 1));
+    }
+    return { aside, closes };
+  };
+  const easy = catches(45, { running: false, careless: 1 });
+
+  it("is harder on the run", () => {
+    expect(catches(45, { running: true, careless: 1 }).aside).toBeGreaterThan(1.3 * easy.aside);
+  });
+
+  it("is harder when the ball is there at once: the hand is farther off and closes later", () => {
+    const hard = catches(12, { running: false, careless: 1 });
+    expect(hard.aside).toBeGreaterThan(1.2 * easy.aside);
+    expect(hard.closes).toBeGreaterThan(easy.closes + 0.005);
+  });
+
+  it("comes in slower for a hand that goes with it, and is blown about once it is out", () => {
+    const path = thrownPath([0, -30], [0, 0], 30, 0, 0, undefined, 1.2);
+    const how = { running: true, careless: 1 };
+    const taken = (vz: number, wind: number) => {
+      let speed = 0;
+      const flyInto: BatPhysics["flyInto"] = (_, { position, velocity }) => {
+        speed = velocity.z;
+        const jumping = { x: 0, y: 5, z: -2 };
+        return { position, velocity: jumping, spin: still, seen: jumping };
+      };
+      const f = { ...receiver, vz };
+      const weather = { wind: [wind, 0], celsius: 22 } as const;
+      const out = receiveFly({ ...physics, flyInto }, path, 45, f, how, diceFor(1, 1), weather);
+      if (out.kind !== "deflected") throw Error("Expected it to jump out");
+      return { speed, x: ballAt(out.path, 45 + out.path.lands).x };
+    };
+    expect(taken(6, 0).speed).toBeLessThan(taken(0, 0).speed - 4);
+    expect(taken(0, 8).x).toBeGreaterThan(taken(0, 0).x + 0.02);
+  });
+
+  it("is easier for a better fielder", () => {
+    const good = catches(45, { running: false, careless: 0.6 });
+    expect(good.aside).toBeLessThan(0.7 * easy.aside);
+    expect(good.closes).toBeLessThan(easy.closes);
   });
 });
 

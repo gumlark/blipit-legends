@@ -117,6 +117,8 @@ export interface ActorTrack {
   spills?: { t: number; at: Vec3 }[][];
   /** When a ball is in the throwing hand, whose fingers close on it. */
   ballInHand?: readonly (readonly [from: number, to: number, grip?: PitchGrip])[];
+  /** When a ball is in the glove, which shuts around it. One that jumps out leaves it half shut. */
+  ballInGlove?: readonly (readonly [from: number, to: number])[];
   equipment: {
     glove: "none" | "field" | "mitt";
     head: "cap" | "helmet" | "mask";
@@ -176,6 +178,11 @@ export type SoundId =
   | "glove_catch"
   | "backstop"
   | "mask"
+  | "helmet"
+  | "body"
+  | "chest"
+  | "shin"
+  | "screen"
   | "net"
   | "wall"
   | "grass"
@@ -250,9 +257,24 @@ export type BoothBeat =
 /** What the home bench shouts: "Good eye!", "Let's go, right here!", "Two hands!" and so on. */
 export type BenchLine = "eye" | "go" | "battle" | "runner" | "stay" | "hands";
 
+/**
+ * How two things met, worked out from the play itself. The same play always has the same one, so a
+ * replay sounds like the first time. Metres and seconds.
+ */
+export interface Touch {
+  /** Speed straight into what it hits. */
+  speed: number;
+  /** Speed along it at the spot where they touch, with the ball's own spin: a square hit has none. */
+  slip: number;
+  /** From the liveliest spot of a bat: toward the tip, or below zero toward the hands. */
+  off?: number;
+  /** How fast the ball leaves a bat. */
+  out?: number;
+}
+
 export type Cue = { t: number } &
   /** `seconds` is how long a sound goes on that lasts as long as what makes it. */
-  (| { kind: "sound"; sound: SoundId; at: Vec3; gain: number; seconds?: number }
+  (| { kind: "sound"; sound: SoundId; at: Vec3; gain: number; seconds?: number; touch?: Touch }
     | { kind: "umpire"; call: UmpireCall }
     | { kind: "player"; call: PlayerCall; by: ActorRole; at: Vec3 }
     | { kind: "bench"; line: BenchLine }

@@ -136,6 +136,7 @@ export const createStadiumAudio: CreateStadiumAudio = ({ identity, game }) => {
       excitement = level;
       engine?.setExcitement(level);
     },
+    prepareSounds: (cues, after) => engine?.prepareSounds(cues, after),
     playSound: (...sound) => live()?.playSound(...sound) ?? null,
     playUmpire: (call) => live()?.playUmpire(call),
     playPlayer: (call, by, at) => live()?.playPlayer(call, by, at),

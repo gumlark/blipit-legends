@@ -65,6 +65,12 @@ const pastThePlate = (script: PlayScript): BallSegment[] => {
   ];
 };
 
+/** Nobody throws the ball back to him here, so his glove has nothing to shut around. */
+const getsNoneBack = (track: ActorTrack, { ball }: PlayScript): ActorTrack => {
+  const plate = ball.findLast(({ kind }) => kind === "flight")?.t0 ?? 0;
+  return { ...track, ballInGlove: track.ballInGlove?.filter(([from]) => from < plate) };
+};
+
 const scriptOf = (event: PitchEvent, saved: SavedPlayerLooks): PlayScript => {
   const script = buildPlayScript(event, {
     movement: currentMovement,
@@ -72,11 +78,14 @@ const scriptOf = (event: PitchEvent, saved: SavedPlayerLooks): PlayScript => {
     pacing: "brisk",
     saved,
   });
+  const isHit = touchedIt(event);
+  const ball = isHit ? script.ball : pastThePlate(script);
   return {
     ...script,
-    ball: touchedIt(event) ? script.ball : pastThePlate(script),
+    ball,
     actors: script.actors.map((track) => {
       if (track.role === "C") return besideCage(track, armOf(script));
+      if (track.role === "P" && !isHit) return getsNoneBack(track, { ...script, ball });
       return isAbsent(track.role) ? { ...track, visible: NEVER } : track;
     }),
   };

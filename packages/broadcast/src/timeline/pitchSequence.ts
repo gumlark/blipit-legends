@@ -297,7 +297,10 @@ export const receivePitch = (
     target: toLocal(root, catcher.scale, mitt),
   });
   catcher.reach("glove", caught, mitt, 0.22);
-  if (!holds) return draft.sound(caught, "glove_catch", mitt, GLANCES);
+  if (!holds) {
+    draft.drop(caught, "C");
+    return draft.sound(caught, "glove_catch", mitt, GLANCES);
+  }
   draft.hold(caught, "C", "glove");
   draft.sound(caught, "glove_pop", mitt, 0.9);
 };
