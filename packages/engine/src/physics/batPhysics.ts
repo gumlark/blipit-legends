@@ -38,6 +38,14 @@ export interface MetBall {
   spin: Vector;
 }
 
+/** A ball and the glove around it at one moment, for somebody who moves as the hand did at first. The
+ * middle of the palm begins at the origin. */
+export interface InGlove {
+  seconds: number;
+  ball: Vector;
+  pouch: { position: Vector; turn: { x: number; y: number; z: number; w: number } };
+}
+
 /** A bat that nothing holds back while it strikes, seen from its centre of mass. */
 export interface FreeBat {
   parts: readonly Part[];
@@ -112,7 +120,7 @@ export interface BatPhysics {
     met: MetBall,
     glove: HeldGlove,
     after: number,
-  ): (MetBall & { seen: Vector }) | null;
+  ): (MetBall & { seen: Vector; way?: readonly InGlove[] }) | null;
   /** Whether two things on their way touch within `seconds`, when and where. Null if they don't.
    * Without it, a tag is a ball-shaped glove against each limb by itself. */
   meet?(a: Moving, b: Moving, seconds: number): { seconds: number; at: Vector } | null;

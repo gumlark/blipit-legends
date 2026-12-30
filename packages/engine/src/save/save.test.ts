@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import type { Answer, Order } from "../contract";
+import type { Answer, GameEvent, GloveMoment, Order } from "../contract";
 import { advance, createGame, ENGINE_VERSION } from "../steps";
 import { playGame, testSetup } from "../testing";
 import { keepUp, openSaved, SAVE_FORMAT, saveGame, startRunning, workloads } from "./index";
@@ -140,6 +140,19 @@ describe("a saved game", () => {
     const { events } = advance(opened.running.game, { until: "pitch" });
     const play = events.find((e) => e.type === "playOver");
     expect(play?.type === "playOver" && play.track?.from).toBe(105);
+  });
+
+  it("leaves out how a dropped ball went through the glove, which only the picture needs", () => {
+    const running = startRunning(createGame(testSetup(1)));
+    const drop = { type: "misplayed", by: "A6", how: "drop", effort: "routine", tick: 5 } as const;
+    const event = { ...drop, n: running.book.next, pitchNo: 1 };
+    const glove = [
+      { tick: 5, ball: [0, 1, -30], palm: [0, 1, -30], opens: [0, 0, 1] },
+    ] satisfies GloveMoment[];
+    const events: GameEvent[] = [{ ...event, glove }];
+    const kept = keepUp(running, { ...advance(running.game, { until: "pitch" }), events });
+    expect(kept.current).toEqual(events);
+    expect(saveGame(kept).current).toEqual([event]);
   });
 
   it("skips events it has already written down, and won't miss any", () => {

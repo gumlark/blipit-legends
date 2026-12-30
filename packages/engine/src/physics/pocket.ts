@@ -1,6 +1,7 @@
 import type { FieldSpot } from "../contract";
 import { clamp, cos, hypot, PI, sin } from "../math";
 import type { HeldGlove, Vector } from "./batPhysics";
+import { RADIUS } from "./impact";
 import type { Part } from "./solid";
 
 /*
@@ -168,6 +169,12 @@ export const closingOf = (careless: number, luck: number): Closing => {
 
 /** How far in front of the palm a ball is at first. */
 export const inFront = ({ deep }: Glove): number => deep + 0.06;
+
+/** Whether the leather can still touch a ball, seen from the glove. */
+export const isAround = (glove: Glove, { x, y, z }: Vector): boolean => {
+  const [side, tip] = [glove.across + THICK + RADIUS, glove.along + THICK + RADIUS];
+  return Math.abs(z) < glove.deep + THICK + RADIUS && hypot(x / side, y / tip) < 1;
+};
 
 /** Whether a ball lies behind the edge of the leather, or in front of it on its way in. Both as seen
  * from the glove. A slow ball may not be all the way in when quick fingers close around it. */
