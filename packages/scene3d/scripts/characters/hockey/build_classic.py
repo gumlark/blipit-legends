@@ -42,6 +42,12 @@ def helmet_body(mesh, lod):
     lower = bottom(theta)
     # Leave room for full-length hair at the nape, including the coarse far mesh.
     lower = np.maximum(lower, 1696 if lod < 2 else 1702)
+    # Round the transition from the open ear to the nape so the liner
+    # cannot form square black corners behind the harness in front view.
+    nape = dome(theta, lower)[:, 2]
+    lower = np.maximum(
+        lower, np.interp(nape, [-57, -40, -20, 0, 18], [1696, 1710, 1722, 1730, 1732])
+    )
     # A ring on either side of the horizontal elastic, then the rounded crown.
     levels = [
         [1773, 1791, 1808, 1825, 1839, 1851, 1860, 1865],
@@ -149,31 +155,38 @@ def contact(triangles, directions):
 
 
 def harness(mesh, lod, surface):
+    count = [36, 22, 16][lod]
     for side in (-1, 1):
-        # Align with the facets even at distance. The last two stations
-        # wrap around the nape, where the crown strap joins the sides.
-        count = [36, 22, 16][lod]
+        # Ease from behind the side rail to the temple, over the ear and
+        # down to the nape. Project both selvages onto the actual LOD.
         a = np.arange(round(count / 6), count // 2 + 1) * 2 * np.pi / count
-        direction = np.stack(
-            [side * 115 * np.sin(a), np.zeros_like(a), 115 * np.cos(a)], 1
-        )
+        a = np.r_[0.88, 1.03, a[1:]] if lod < 2 else np.r_[0.97, a]
+        y = np.interp(a, [0.9, 1.3, 1.7, 2.3, 2.85, np.pi], [1, -4, -4, -22, -40, -40])
+        direction = np.stack([side * 115 * np.sin(a), y, 115 * np.cos(a)], 1)
         left, right = [
-            contact(surface, unit(direction + [0, y, 0])) for y in (-12.5, 12.5)
+            contact(surface, unit(direction + [0, d, 0])) for d in (-12.5, 12.5)
         ]
-        # Bridge from the frame to the ear, then wrap the helmet.
-        edge = np.array([side * 89, 1720, 121])
+        # Stagger the two edges around the front corner, tucking the tip behind the frame.
+        right[0] = contact(surface, unit(np.array([[side * 93, 3, 70]])))[0]
+        left[0] = contact(surface, unit(np.array([[side * 86, -12, 78]])))[0]
+        lead = np.array(
+            [[side * 86, 1720, 121], [side * 86, 1728, 119], [side * 87, 1739, 119]]
+        )
+        if lod == 2:
+            lead = lead[:1]
+        spread = np.array([12.5, 9, 7])[: len(lead), None] * [0, 1, 0]
         band(
             mesh,
-            np.vstack([edge - [0, 12.5, 0], left]),
-            np.vstack([edge + [0, 12.5, 0], right]),
-            unit(np.vstack([[side, 0, 0], direction])),
+            np.vstack([lead - spread, left]),
+            np.vstack([lead + spread, right]),
+            unit(np.vstack([np.tile([side, 0, 0], (len(lead), 1)), direction])),
             lod == 0,
         )
-    # Follow the actual crown meridian. A third run of vertices on the
-    # centreline keeps a chord from cutting through the top at low detail.
+    # Divide around the 40 mm league patch before meeting the lower strap.
     all_points = surface.reshape(-1, 3) - CENTRE
     axis = all_points[(np.abs(all_points[:, 0]) < 0.001) & (all_points[:, 1] > 0)]
-    a = np.unique(np.r_[0.085, np.arctan2(axis[:, 1], axis[:, 2]), np.pi])
+    a = np.unique(np.r_[0.085, np.arctan2(axis[:, 1], axis[:, 2]), 2.88])
+    a = a[a <= 2.88]
     direction = np.stack([np.zeros_like(a), 115 * np.sin(a), 115 * np.cos(a)], 1)
     left, centre, right = [
         contact(surface, unit(direction + [x, 0, 0])) for x in (-12.5, 0, 12.5)
@@ -189,6 +202,18 @@ def harness(mesh, lod, surface):
                 np.stack([inner[:, edge], out[:, edge]], 1).reshape(-1, 3),
                 grid(len(a), 2),
             )
+    for sign in [-1, 1]:
+        # The shoulder of the fork stays above the lettering.
+        forks = [[0, 32, 11], [20, 27, 10], [35, 14, 10], [37, -6, 10], [34, -30, 10]]
+        if lod == 2:
+            forks = [forks[i] for i in (0, 2, 4)]
+        stations = []
+        for x, y, w in forks:
+            for edge in (-1, 1):
+                u, v = (0, edge * w) if x < 25 else (edge * w, 0)
+                stations.append([sign * (x + u), y + v, -125])
+        d = unit(np.array(stations))
+        mesh.add("strap", contact(surface, d) + 2 * d, grid(len(forks), 2))
 
 
 def mask(mesh, lod):
