@@ -299,6 +299,9 @@ Why the stories in [epics.md](epics.md) are the way they are: what the owner ask
 
 ## The 3D picture
 
+- **First-priority follow-ups to 4.0.0 (2026-12-30):** The owner asked for the list of what comes next to be prioritized as follow-ups, and for the backlog to say so. In order: players with real weight and bodies (18.47, 18.71, 18.66), batters who really swing (18.68), one player page for practice and the team editor (27.17). The dusty dirt (13.61, 13.53, 13.60, 18.74) is a first priority beside them. All stand behind the looks-only follow-up release. **Replaces** P2 and P3 for these. What they wait for is P1 too, down to the first parts of the shared world that still wait for `next` to reach `master`. 18.66 no longer waits for 18.52, because it is being built with the bodies.
+- **Dirt (13.61, 18.74):** New, the owner the same day: grains, puffs, dents and cleat marks, trails in the grass, and cleats that grip. Grains are a new story, marks and dust are 13.53, grass is 13.60, grip is 18.74.
+
 ### WebGPU (15.13, 13.39 to 13.49)
 
 - **Asked:** A much better picture than today's, and new features faster. Equal quality isn't the goal. Which renderer is the right one, and does it come before more recordings?
@@ -352,6 +355,8 @@ Why the stories in [epics.md](epics.md) are the way they are: what the owner ask
 
 ## Sound and announcers
 
+- **Taking over the recordings (14.29, 14.32):** The owner, 2026-12-30: note where the work is, so that a future agent can carry on if this one runs out, without saying what the computer is. The handoff names only the folder. **Turned down:** Paths, the computer's name or its hardware in a public repository.
+- **How many takes:** The owner agreed on 2026-12-30: three of the practice lines and the lines heard most, two of every other line. **Turned down:** Three of everything, which needs a higher size limit.
 - **Ads for each other's games (14.33):** Asked on 2026-12-30. Walt and Jim advertise the studio's hockey game, and the other way around. Not before that game is really playable, so that nobody is sent to something unfinished.
 - **New takes (14.29, 14.31):** The owner listens on staging. Takes that pass the automatic checks may go into a release unheard, and faults are fixed in the next one. **Replaces** the rule that no unheard take is released.
 - **Size:** The voices may grow. The main set may now be 38 MB instead of 18 MB. The starter set stays at 5 MB and the extra takes at 36 MB. **Turned down:** Leaving out good lines to stay under 18 MB.

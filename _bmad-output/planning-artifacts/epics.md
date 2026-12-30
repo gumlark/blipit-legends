@@ -708,7 +708,7 @@ Step 8 of the [one-world plan](one-physics-world/architecture.md#steps), in the 
 
 ### Story 13.53: Dirt that reacts to slides and hops
 
-The owner's wish of 2026-12-29, for later. It builds on the dust of 13.31.
+The owner's wish of 2026-12-29. On 2026-12-30 it became a first-priority follow-up to 4.0.0, with the dusty dirt (13.61, [#899](https://github.com/gumlark/blipit-legends/pull/899)). It builds on the dust of 13.31.
 
 - **Done when:** Where and how hard a slide, a dive, a foot or a hop meets the dirt decides how much dust rises and which mark stays. Marks last until the grounds crew drags the infield (13.24). Wet dirt marks more and dusts less. A hop off the grass leaves none. No grains are simulated, no result depends on it, and it costs no visible pictures on a phone.
 - **Depends on:** 13.31, 13.24. Better after 18.46, which gives truer contacts. **Owner:** Make the 3D picture look real
@@ -769,10 +769,21 @@ The owner on 2026-12-30: "Maybe let me zoom in and control movement more? I seem
 
 The owner on 2026-12-30: "Also walking on the grass should have pressure by players too?"
 
+- **Priority:** Part of the dusty-dirt wish, so a first-priority follow-up to 4.0.0: trails in the grass matter too.
 - **What it does:** Blades press down under shoes and stand up slowly, shoes sink in, and heavier players press more. Slides, dives and rolling balls leave a trace if it is cheap. Only the places near the camera are kept.
 - **Done when:** The traces come from the recorded steps alone, so a replay shows the same. Blades never stand through a shoe. The cost is measured on a phone; the guess is well under half a millisecond a frame.
 - **When:** After the real grass (13.29) and players' weights (18.47). How deep feet go is agreed with the movement work.
 - **Depends on:** 13.29, 18.47. **Owner:** Make the 3D picture look real
+
+### Story 13.61: Loose dirt with grains
+
+The owner on 2026-12-30: the dusty dirt is important too. Up close the infield dirt looks like a slab of stone.
+
+- **What it does:** Loose grains and small clods lie on the dirt wherever it is near enough to tell them apart, and the clay under them is grainier and less blotchy.
+- **The rest of the same wish:** Puffs of dust, hop marks and cleat marks are 13.53, trails in the grass are 13.60, and cleats that grip are 18.74.
+- **Done when:** Close up the dirt looks loose and dusty, next to a photo of a real infield. Low keeps a simpler version. The ball stays easy to see, and the cost is measured on a phone.
+- **State:** Draft [#899](https://github.com/gumlark/blipit-legends/pull/899), stacked on the real grass (#870).
+- **Depends on:** 13.29. **Owner:** Make the grass look real
 
 ## Epic 14: Broadcast presentation and ways to watch
 
@@ -1010,6 +1021,7 @@ The owner on 2026-12-29: put the names into the game, record them, and can't the
 - **Goes with:** 19.32, which puts the names into the game without waiting for the recordings.
 - **Runs next to** the work for the shared world, the owner's word of the same evening.
 - **State:** 102 names in eight calls each by Walt are live with 3.12.0 since 2026-12-30 ([#775](https://github.com/gumlark/blipit-legends/pull/775), [#831](https://github.com/gumlark/blipit-legends/pull/831)). The other 99 are listed in `namesToRecord.ts`, and Jim's follow.
+- **Taking over:** The recordings are made on the owner's recording computer, folder announcer-voices, which holds the guide. The order of the lists, the scripts and what makes a good take are in [the handoff](../../docs/legends-3x-handoff.md#voice-recordings-taking-over).
 - **Depends on:** Nothing unfinished.
 
 ### Story 14.33: Ads for each other's games
@@ -1922,7 +1934,8 @@ The owner on 2026-12-29: whatever isn't bone and muscle, such as fat, should mov
 - **How:** A few soft masses on springs for each player in the shared world, with the jersey lying on them. If that costs too much, only the nearest players have it, and a slow device leaves it out.
 - **Done when:** Running, swinging, pitching, sliding and being hit show it on a lean, a middle and a heavy player, next to video of real players. This movement never changes a play: the game comes out the same with it, without it, watched and skipped. What the layer does at a touch belongs to 18.47, and is the same in all of them. No jersey, belt or arm goes through the body. It holds its frame rate on a phone.
 - **The owner sees it first:** The lean and the heavy player side by side, at normal speed and slowed down.
-- **Depends on:** 18.47, 18.52, 21.29. **Owner:** Make 3D players move naturally, with Let players customize faces and beards
+- **Comes with the bodies:** Draft [#860](https://github.com/gumlark/blipit-legends/pull/860) does it with 18.47 and 18.71. It no longer waits for the one stadium world (18.52), which it joins when that exists.
+- **Depends on:** 18.47. **Owner:** Make 3D players move naturally, with Let players customize faces and beards
 
 ### Story 18.67: Throws, pickoffs and dropped balls fly in Rapier
 
@@ -2020,6 +2033,15 @@ The owner on 2026-12-30, about a shortcut in the pitchers' real throws: "Can we 
 - **Not here:** How those two fingers look is being fixed now with 18.57: they were tipped and turned in a way no hand can do.
 - **When:** A later round, after the first release of `next`.
 - **Depends on:** 18.57. **Owner:** Plan live pitching and swinging for the throws, Switch to the new engine for the full games
+
+### Story 18.74: Cleats grip the ground
+
+The owner on 2026-12-30, with the dusty dirt: cleats should grip.
+
+- **What it does:** A player's cleats hold the ground when he starts, stops, turns, plants and slides. How well they hold follows from what he stands on (grass, dirt, a base, wet ground), his weight and how hard he pushes. Feet that are planted don't skate.
+- **Done when:** Starts, stops and turns show planted feet on grass and on dirt, for a light and a heavy player, watched in slow motion. Steals, infield hits and extra bases stay in balance over many games, and watched and skipped games come out the same.
+- **Order:** With 18.47 and 18.71, whose bodies and weights it uses.
+- **Depends on:** 18.47. **Owner:** Give players real weight and bodies
 
 ## Epic 19: Teams, saves, leagues and stats
 
@@ -3926,6 +3948,7 @@ Two things from playing batting practice on 2026-12-30. A pitch that hit the hit
 The owner asked for a quick way to change the level while batting, and then for a design round first.
 
 - **What it does:** A small control on the picture lowers or raises the level without leaving practice.
+- **State:** Draft [#895](https://github.com/gumlark/blipit-legends/pull/895): the level at the right edge, the layout the owner picked.
 - **Done when:** The owner has picked a design from pictures. It works at 320 px, with doubled text, sideways and by keyboard, it never covers the result, and the new level counts from the next pitch.
 - **When:** In its own pull request after [#876](https://github.com/gumlark/blipit-legends/pull/876), which had a first version that was taken out for this.
 - **Depends on:** 27.23. **Owner:** Polish batting practice

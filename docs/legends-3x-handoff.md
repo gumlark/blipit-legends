@@ -60,6 +60,14 @@ For later or as research: jointed players (18.48), dirt that reacts (13.53), the
 
 **Asked for on 2026-12-30:** the level while batting, in its own pull request after a design round (27.35); settled designs shared as components, the recording question first (24.16); after real grass, a freer camera (13.59) and grass that gives under players (13.60).
 
+**First-priority follow-ups after 4.0.0** (the owner, 2026-12-30). They stand behind the looks-only follow-up release. Work on all of them has started. In order:
+
+1. Players with real weight and bodies: 18.47, 18.71, 18.66 (draft [#860](https://github.com/gumlark/blipit-legends/pull/860)). Cleats that grip (18.74) go with them.
+2. Batters who really swing: 18.68 (trial in draft [#880](https://github.com/gumlark/blipit-legends/pull/880)).
+3. One player page for practice and the team editor: 27.17.
+
+Beside them, also first priority: the dusty dirt, 13.61 and 13.53 (draft [#899](https://github.com/gumlark/blipit-legends/pull/899), on top of the real grass #870), and trails in the grass, 13.60.
+
 **Follow-ups to PR 677:** pitching practice (27.15), one player picker for practice and the team editor (27.17). Fewer Home buttons (24.10) are live with 3.10.0. **Also started:** a window while a team is saved (24.13). **Next:** usage reports with every new feature (22.30). Live with 3.9.0: distances on the wall (13.55), main buttons that match the rest of the app (24.15), round legs from the side (25.41), Ultra again on Android (15.15) and faster updates (22.31). **Later:** replays of great hits with Walt (27.26).
 
 **Right after the first release of `next`:** batting yourself in real games, for the team you manage, asked for by the owner on 2026-12-30. First a pitch that is shown before its result is known (27.1), next to a measurement with real thumbs and phones (27.2). Then the tap, with a tall picture on upright phones (27.4), leaving in the middle of an at-bat (27.5), key moments (27.6), and a test with new players before it is released (27.7). Leagues follow (27.9). The batter's own strength (18.68) isn't needed first. The owner is Plan live pitching and swinging, with the owners named in each story. Next to it, a small change of its own: Node 26 (22.34). From a playtest: bunts whenever the manager says so (18.72, not decided yet), and later bats with marks of their own (12.34).
@@ -225,6 +233,34 @@ In a 283-event Realistic simulation (seed 4, 7–0), five of 18 proposed lines w
 At 9cd196a7c the draft contains 2,482 performances, 180 by Jim and 2,302 by Walt. Jim needs 291 more for three takes per line, including 44 new-script takes and 247 alternates on existing lines. Walt’s 3,572 remain deferred. [#646](https://github.com/gumlark/blipit-legends/pull/646#changes) owns the live counts and queue. Verify the download budgets before scaling.
 
 For each batch, review the cuts and import approved recordings with `scripts/broadcast/voices/recorded/import_reviewed.py`. Check the dry run and hashes before `--apply`. Run `test_recorded.py`, the broadcast package’s recorded booth tests and a playback check. Avoid `publish.py`, which rebuilds the folder. Push the accepted MP3s and matching `public/broadcast/booth/manifest.json` together in one commit to #646. Update the draft’s remaining counts, tests and blockers, then record the checkpoint here.
+
+## Voice recordings: taking over
+
+The recordings are made on the owner's recording computer, folder announcer-voices, which holds the guide (being written on 2026-12-30). Read it first. Another agent can carry on from it: the recording is a script that performs a list of lines. An agent starts lists, checks the takes and puts the good ones into the game.
+
+**Lists, in order** (as of 2026-12-30, 4 PM Eastern; 14.29, 14.32):
+
+1. Last names 145 to 201 (27 of 64 scenes were done).
+2. The 62 calls still missing from earlier names. Then one pull request with all the new names.
+3. The first 24 new conversations.
+4. 205 new single lines.
+5. Three takes of every batting practice line, the hello lines first, then the quips.
+6. Three takes of the lines heard most in a game.
+7. Two takes of every other line, the calls with names included.
+
+After these come the lines for the studio's hockey game, with about 45 more last names. The extra takes must stay under 36 MB: tell the owner before leaving any out.
+
+**In the repository:**
+
+- Instructions: [scripts/broadcast/voices/recorded/README.md](../scripts/broadcast/voices/recorded/README.md).
+- Names still to record: `packages/broadcast/src/booth/recorded/namesToRecord.ts`. `yarn booth:unrecorded` lists the written lines nobody has recorded.
+- Making takes: `plan.py` (the take sheet), `render_one.py` (one scene), `cut.py` (cuts and checks), `voice.py` (marks cuts that don't sound like the announcer).
+- Import: `import_reviewed.py`, dry run first, then `--apply`. Never `publish.py`, which rebuilds the folder.
+- Checks: `test_recorded.py` and the recorded booth tests of the broadcast package.
+
+**A good take:** the same two invented voices with VibeVoice 1.5B, never another model, a real announcer or a broadcast recording; exactly the written words; a clean ending with no guard line in it; a question that sounds like one; no rushed, flat or unclear line. Both scripts pass it, and it is listened to in full where possible. Takes that pass the automatic checks may be released unheard (the owner).
+
+**Into the game:** the accepted MP3 files in `public/broadcast/booth/` and `manifest.json` go in one commit, in a pull request to `master` with a change note. A recorded name leaves `namesToRecord.ts` in the same change. Raw sessions and guard lines stay out of Git. Only one heavy job runs on the computer at a time.
 
 ## Physics investigation
 
