@@ -6,7 +6,7 @@ export * from "./block";
 export { gloveMeets, type OnTheMound, SHAKEN, strikesHim, struckHim } from "./comebacker";
 export * from "./dives";
 export * from "./field";
-export { FORCED_THROWS } from "./forcedThrow";
+export { FORCED_THROWS, forcedThrowOf } from "./forcedThrow";
 export { type Dropped, outOfGlove, receiveFly, receiveThrow } from "./glove";
 export { measured } from "./impact";
 export * from "./move";

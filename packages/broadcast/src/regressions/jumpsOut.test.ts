@@ -42,8 +42,8 @@ const dropsIn = (event: PlayEvent): Seen[] =>
 it("a ball that jumps out of a glove goes through the drawn one as the engine has it", async () => {
   const engine = await loadGameEngine();
   const drops: Seen[] = [];
-  // About every other game has one. A change in the engine moves them to other games.
-  for (const seed of [8, 40, 10, 3, 13, 1, 5]) {
+  // About one game in three has one. A change in the engine moves them to other games.
+  for (const seed of [8, 10, 7, 9, 11, 12, 14, 15, 16, 17]) {
     const game = startEngineGame(seed, {}, engine);
     const events = new Map<number, PlayEvent>();
     game.playOut(() =>

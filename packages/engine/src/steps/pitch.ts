@@ -20,6 +20,7 @@ import {
   battedPath,
   blockPitch,
   buntAt,
+  forcedThrowOf,
   freshness,
   getsAway,
   guessArrival,
@@ -143,8 +144,10 @@ export const deliver = (work: Work, { plan }: At<"delivery">, physics?: BatPhysi
   const batter = batterNow(game);
   const team = game.now.teams[fielding(game)];
   const fresh = freshness(team.pitches, pitcher.ratings.stamina) * pitcherShape(pitcher);
+  // His own arm throws it: release, speed and spin come from the forces that were worked out for it.
+  const forced = physics && (plan.forced ?? forcedThrowOf(pitcher.id, plan.kind));
   const flight = throwPitch(
-    plan,
+    forced ? { ...plan, forced } : plan,
     {
       pitcherId: physics ? pitcher.id : undefined,
       pitcher: pitcher.ratings,

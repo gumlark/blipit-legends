@@ -17,7 +17,7 @@ import { gripSpeed } from "./pitchStyle";
 import { outsideBy } from "./umpire";
 
 /** Metres a second out of an average hand: 94.6, 93.5, 89.5, 85.5, 80.3, 86 and 86.8 mph. */
-const TYPICAL_SPEED: Record<PitchKind, number> = {
+export const TYPICAL_SPEED: Record<PitchKind, number> = {
   ...{ fastball: 42.3, sinker: 41.8, cutter: 40, slider: 38.2 },
   ...{ curveball: 35.9, changeup: 38.4, splitter: 38.8 },
 };

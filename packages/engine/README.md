@@ -78,7 +78,7 @@ Revision 12 narrows how much an outfielder’s turn before a throw differs from 
 
 Revision 13 adds checked swings and foul tips. A batter who has started may see late that the pitch is off the plate and answer `{ swing: "check" }`. How far the bat came around, `check.reach`, is luck, with less of it for a better contact hitter, and the umpire rules whether he went (`ruleOnCheck`). The plate umpire decides the plain ones and the umpire at first or third the close ones. If he held up, the pitch is called like any other. A ball that only brushes the bat and goes straight back is a foul tip: the `call` event says `swingingStrike` with `tip: true` when the catcher holds it, and the ball is live. If he drops it, it is a foul. Every foul now has a launch, in `playOver` or in `deflection`. Batters swing a little more to make up for those they hold back, and fielders make about 6% fewer mistakes, because runners on more bases had raised the number of errors over the majors.
 
-`PitchPlan.forced` names a pitch from `physics/forcedThrow.ts` that muscles and fingers threw, worked out offline. Speed, spin and height are the throw's own. The pitcher aims it to the side by which way he faces, because gravity doesn't care. So far only batting practice asks for one.
+`PitchPlan.forced` names a pitch from `physics/forcedThrow.ts` that muscles and fingers threw, worked out offline. Speed and spin are the throw's own. The pitcher aims it by which way he faces and how far he bends over his front foot. Batting practice asks for one; in a game with physics every pitcher throws his own.
 
 Revision 14 lets Rapier move every batted ball: air, hops, rolling and walls. See [`@blipit/physics`](../physics/README.md).
 
@@ -105,6 +105,8 @@ Revision 26 lets Rapier move [throws, pickoffs and loose balls](docs/play.md), w
 Revision 27 has a ball that jumps out of a glove on its own from where and when it leaves the leather, about 0.05 seconds after the touch.
 
 Revision 28 has the computer's hitters put a small misread right and stay fooled by a big one, and swing a little slower. Grounders, line drives, flies and pop-ups come in the shares of the majors, see [the balance notes](../../docs/realism-game-balance.md). A person's bat is as fast as before.
+
+Revision 29 has every pitcher in a game throw his pitches by the forces worked out in `physics/forcedThrow.ts`, picked by his arm slot. Release, speed and spin come from that throw, and the flight follows from them. His ratings and how tired he is say how strong the arm is and how far he misses his aim.
 
 ### Saving
 
