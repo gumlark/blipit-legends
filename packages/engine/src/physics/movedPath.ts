@@ -2,11 +2,21 @@ import type { BallPath, BallPoint, GroundSpot, Launch, Weather } from "../contra
 import { keep } from "../math";
 import type { BallMoment, BatPhysics, Vector } from "./batPhysics";
 import { alongLine, BEHIND, isFair, isSurelyIn, LEG, roomAt } from "./field";
+import { headgearAtPitch } from "./headgear";
 import { RADIUS } from "./impact";
+import { moundHeight } from "./mound";
+import type { Thing } from "./solid";
 import { velocityOf } from "./spinningPath";
 
 /** Ticks between two points of a path in the air, besides the touches. */
 const STEP = 5;
+
+/** Seconds after contact in which the catcher and the umpire are still where the pitch found them. */
+const STAY = 0.4;
+/** Whoever is in the way of a ball that goes back. */
+const BEHIND_PLATE: readonly Thing[] = headgearAtPitch([{ who: "catcher" }, { who: "umpire" }]).map(
+  ({ id, kind, parts, poseAt }) => ({ id, kind, parts, pose: poseAt(0), until: STAY }),
+);
 
 const spotOf = ({ x, z }: Vector): GroundSpot => [x, z];
 
@@ -30,10 +40,11 @@ export const movedPath = (
   onGround: number,
 ): BallPath => {
   const [x, y, z] = launch.origin ?? [0, 0.9 + RADIUS, 0];
-  const start = { x, y: Math.max(RADIUS, y), z };
+  const start = { x, y: Math.max(RADIUS + moundHeight(x, z), y), z };
   const [sx, sy, sz] = launch.spin!;
   const points: BallPoint[] = [[0, x, start.y - RADIUS, z]];
   const spins: NonNullable<BallPath["spins"]> = [[0, sx, sy, sz]];
+  const strikes: NonNullable<BallPath["strikes"]> = [];
   const park = weather?.park;
 
   let last: Vector = start;
@@ -56,15 +67,19 @@ export const movedPath = (
   const see = ({ seconds, position, spin, down, touch }: BallMoment): boolean => {
     const tick = seconds * ticks;
     const grounded = touch?.kind === "ground";
+    const onBase = touch?.kind === "base";
     const spot = spotOf(position);
     if (!leaves && !fair) {
       const beyond = alongLine(position.x, position.z) >= LEG;
-      if (touch && !grounded) judge(tick, spot);
+      // A base is in fair ground, even when the ball meets the side of it from foul ground.
+      if (onBase) fair = true;
+      else if (touch && !grounded) judge(tick, spot);
       else if (beyond && lands !== null) judge(tick, passing(last, position));
       else if (beyond && grounded) judge(tick, spot);
     }
     if (touch) lands ??= tick;
-    if (grounded) bounced = true;
+    if (touch && !grounded) strikes.push({ tick, id: touch.id, kind: touch.kind });
+    if (grounded || onBase) bounced = true;
     // On top of the wall it can still come back.
     if (!leaves && !isSurelyIn(position.x, position.z, park) && roomAt(spot, park) < -BEHIND)
       leave(tick, !fair && !isFair(spot) ? "foul" : bounced || !isFair(spot) ? "bounce" : "fence");
@@ -72,8 +87,10 @@ export const movedPath = (
     last = position;
     const over = leaves !== null && down;
     const whole = Math.abs(tick / STEP - Math.round(tick / STEP)) < 1e-9;
-    if (touch || over || whole) {
-      const height = grounded || down ? 0 : Math.max(0, position.y - RADIUS);
+    const hill = moundHeight(position.x, position.z);
+    // Over the mound a few ticks are too long for a straight line between two points.
+    if (touch || over || whole || (hill > 0 && Math.abs(tick - Math.round(tick)) < 1e-9)) {
+      const height = grounded || down ? hill : Math.max(hill, position.y - RADIUS);
       points.push([tick, keep(position.x, 3), keep(height, 3), keep(position.z, 3)]);
       if (touch || down) spins.push([tick, keep(spin.x, 3), keep(spin.y, 3), keep(spin.z, 3)]);
     }
@@ -82,7 +99,13 @@ export const movedPath = (
     return true;
   };
   flyBall(
-    { position: start, velocity: velocityOf(launch), spin: { x: sx, y: sy, z: sz }, weather },
+    {
+      position: start,
+      velocity: velocityOf(launch),
+      spin: { x: sx, y: sy, z: sz },
+      weather,
+      people: BEHIND_PLATE,
+    },
     see,
   );
   const end = points[points.length - 1]![0];
@@ -93,6 +116,7 @@ export const movedPath = (
     spins,
     lands: lands ?? end,
     leaves,
+    ...(strikes.length > 0 && { strikes }),
     ...((goesOn as boolean) && { goesOn: true as const }),
   };
 };

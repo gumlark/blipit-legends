@@ -56,7 +56,14 @@ export interface BatPhysics {
    * gives the same path on every device. It knows no rules: `see` says what a touch means.
    */
   flyBall?(
-    ball: { position: Vector; velocity: Vector; spin: Vector; weather?: Weather },
+    ball: {
+      position: Vector;
+      velocity: Vector;
+      spin: Vector;
+      weather?: Weather;
+      /** Whoever stands in the park, besides what always does. Nobody does in batting practice. */
+      people?: readonly Thing[];
+    },
     see: (moment: BallMoment) => boolean,
   ): void;
   body?: BodyResponse;

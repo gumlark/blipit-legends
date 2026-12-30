@@ -5,6 +5,16 @@ export type { BatPhysics } from "./physics";
 export { baseball, battedPath, boundaryAt, fenceDistance, placeOf, validPark } from "./physics";
 export { type BodyResponse, bodyResponse } from "./physics/bodyResponse";
 export type { BodyFrame, BodyRig } from "./physics/bodyRig";
+export {
+  type BallNow,
+  type FlyPast,
+  HEADGEAR_SURFACES,
+  headgearAtPitch,
+  type HeadHit,
+  strikesHead,
+} from "./physics/headgear";
+export { headAtPitch, type Standing } from "./physics/heads";
+export { moundHeight } from "./physics/mound";
 export { armSlot } from "./physics/pitchStyle";
 export type { Mover, Part, Pose, Shape, Thing, Turn, WallLine } from "./physics/solid";
 export type { ClosedHalf, Opened, Running, SavedGame, Workload } from "./save";

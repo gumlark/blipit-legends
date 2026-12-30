@@ -17,7 +17,7 @@ Everything is plain numbers, so it can be written, tested and compared with the 
 | `Surface`  | `bounce` and `grip`, each multiplied by the ball's own, and a `pace` for ground that yields. One definition for each material, shared by all of it. |
 | `Shape`    | `box`, `ball`, `capsule` or `hull`. All solid: a fast ball could end up behind a sheet of triangles.                                                |
 | `Part`     | A shape with its surface, placed in its thing. A thing can have parts of different materials.                                                       |
-| `Thing`    | Parts that never move, such as a wall, a pole or a base.                                                                                            |
+| `Thing`    | Parts that never move, such as a wall, a pole or a base. With `until`, a thing is gone after so many seconds.                                       |
 | `Mover`    | Parts that follow `poseAt(seconds)` whatever strikes them, such as an arm. The ball gets their speed as well.                                       |
 | `Loose`    | Parts with a mass, an inertia, a speed and a spin of their own, such as a bat in a blow. A part with more bounce is a livelier spot.                |
 | `Place`    | The ground, how fast a ball slows down on it, and all things.                                                                                       |
@@ -35,6 +35,8 @@ Rapier moves the ball, lets it hit the ground and the walls, and works out the b
 - **Friction in a blow.** Rapier limits it by the push that stops the ball, before the bounce is added. In a real blow the bounce rubs too, so the grip is multiplied by one plus the bounce while the ball strikes.
 - **Rolling.** A ball that grips slows down by `roll`.
 - **Springing back sideways.** A ball that grips in a `strike` gets the share `sideways` of the sideways push back, as spin and speed. In Rapier it would only roll off.
+
+Ground that isn't flat goes into `hills`, each with a function for its height. Rapier gets it as a net of triangles, 5 cm wide, with `FIX_INTERNAL_EDGES`: without that flag, or when a hill is put together from several solid shapes, a fast ground ball trips on an edge inside and jumps meters high.
 
 ## Rules that keep it the same everywhere
 
