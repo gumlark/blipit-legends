@@ -6,6 +6,7 @@ import type { CharacterSpec } from "../types";
 import { Casting, type Look } from "./casting";
 import { ownHair } from "./ownHair";
 import people from "./people.json";
+import { trait } from "./traits";
 
 /** How one person looks. The same all game: it is saved, or comes from their id, body and team. */
 export interface Identity extends Omit<Look, "kit"> {
@@ -25,6 +26,10 @@ export interface Identity extends Omit<Look, "kit"> {
   battingGloveShade: KitShade;
   shoeShade: KitShade;
   leather: number;
+  /** How long he has had his glove, 0 to 1. Nobody plays with a new one. */
+  gloveAge: number;
+  /** The rawhide in his glove, and the second leather of a mitt that has two. */
+  laces: number;
   bat: number;
 }
 
@@ -39,6 +44,18 @@ const hairOf = (face: string): number => {
 const grownOf = (face: string): number => new Color(...ownHair(face)).multiplyScalar(0.8).getHex();
 const hexOf = (color: string): number => parseInt(color.slice(1), 16);
 
+const RAWHIDE = { pale: 0xc49a63, tan: 0x9c6a38, brown: 0x3b2114, black: 0x1d1a19 };
+
+/** Most laces stand out from their glove. A few are cut from much the same hide. */
+const lacesOf = (leather: number, choice: number): number => {
+  const [red, green, blue] = [leather >> 16, (leather >> 8) & 255, leather & 255];
+  const isDark = red + green + blue < 200;
+  if (choice > 0.8)
+    return new Color(leather).lerp(new Color(RAWHIDE.pale), isDark ? 0.12 : 0.3).getHex();
+  if (isDark) return choice < 0.45 ? RAWHIDE.pale : RAWHIDE.tan;
+  return choice < 0.4 ? RAWHIDE.black : RAWHIDE.brown;
+};
+
 /** The bat somebody without a saved one brings to the plate, and leaves on the grass. */
 export const batColorOf = (id: string): number => hexOf(drawKit(id).batColor);
 
@@ -51,6 +68,8 @@ export const createIdentity = (
   const { id, kind, physique = AVERAGE } = spec;
   const { height, ...shapes } = physique;
   const { face, tint, beard, features, kit = drawKit(id) } = look;
+  // Known by what is saved with him, so that he takes his own glove along to another team.
+  const glove = [face, kit.gloveColor].join();
   const hair = grownOf(face);
   const dye = features?.beardColor ?? features?.hairColor;
   return {
@@ -70,6 +89,8 @@ export const createIdentity = (
     battingGloveShade: kit.battingGloveShade,
     shoeShade: kit.shoeShade,
     leather: hexOf(kit.gloveColor),
+    laces: lacesOf(hexOf(kit.gloveColor), trait(glove, "laces")),
+    gloveAge: 0.25 + 0.75 * trait(glove, "glove age"),
     bat: hexOf(kit.batColor),
   };
 };

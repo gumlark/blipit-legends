@@ -128,7 +128,9 @@ export const createCharacter = (
   const outfit = createOutfit(spec, identity);
   const face = assets.faces.get(identity.face);
   if (!face) throw new Error(`Unknown face ${identity.face}`);
-  const rig = new CharacterRig();
+  const rig = new CharacterRig(
+    spec.glove === "none" ? null : { kind: spec.glove, side: spec.throws === "R" ? "l" : "r" },
+  );
   const decals = createDecals(spec, DECAL_WIDTH[quality]);
   const lettering = decals && { map: decals, inks: decalInks(outfit) };
   const dirt = { value: new Vector3() };

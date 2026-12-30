@@ -94,7 +94,9 @@ const KIT_COLOR = /* glsl */ `
 #include <color_fragment>
 vec3 detail = texture2D( kitMask, vNormalMapUv ).rgb;
 float drape = texture2D( clothMap, vNormalMapUv ).r;
-float metal = vTrim.a;
+float metal = max( vTrim.a, 0.0 );
+// Below zero it is the age of a glove: years of hands and catches darken the leather where it is dark.
+detail.r = pow( detail.r, 1.0 + 0.45 * max( - vTrim.a, 0.0 ) );
 if ( vSheet > 2.5 ) {
   detail = vec3( 1.0, 0.0, vTrim.a );
   metal = 0.0;
