@@ -583,14 +583,13 @@ const checkedIn = (repo: string, commit: string): { cut: string; branch: string 
   }
   const branch = github<Pull[]>(`${repo}/commits/${commit}/pulls`)[0]?.head.ref;
   if (!branch) return undefined;
-  // Another pull request from that branch could have tested other files.
+  // Another pull request from that branch at that commit could have tested other files.
   const owner = repo.split("/")[1];
-  const pulls = github<Pull[]>(`${repo}/pulls?state=all&head=${owner}:${branch}&per_page=100`);
+  const pulls = github<Pull[]>(
+    `${repo}/pulls?state=all&head=${owner}:${branch}&per_page=100`,
+  ).filter(({ head }) => head.sha === cut);
   const isIt =
-    pulls.length === 1 &&
-    pulls[0].base.ref === "master" &&
-    pulls[0].head.sha === cut &&
-    pulls[0].merge_commit_sha === commit;
+    pulls.length === 1 && pulls[0].base.ref === "master" && pulls[0].merge_commit_sha === commit;
   return isIt ? { cut, branch } : undefined;
 };
 
@@ -613,7 +612,8 @@ const IN_A_ROW = 10;
  * A pull request leaves out the tests that its files can't change, so the commit before it has to
  * count too. It also leaves out two phones, which only master's own run tests. A check that is red
  * on master always stops this, but one that is still running doesn't. The pull request of a release
- * tests everything, or has proved that the commit before it passed (`passedOn`).
+ * tests everything, unless it is only the cut: then it tests nothing, and the commit before it is
+ * looked at again, since its own run can have turned red meanwhile.
  */
 const passedAs = (
   repo: string,
@@ -631,8 +631,9 @@ const passedAs = (
     jobsOn(repo, checked.cut, ["pull_request"], checked.branch).jobs,
   );
   if (missing.length + waiting.length + failed.length > 0) return undefined;
-  if (isRelease(commit, checked.branch)) return checked.cut;
-  return passedAs(repo, git("rev-parse", `${commit}^1`), required, left - 1) && checked.cut;
+  const before = git("rev-parse", `${commit}^1`);
+  if (isRelease(commit, checked.branch) && !onlyCuts(stepTo(commit, before))) return checked.cut;
+  return passedAs(repo, before, required, left - 1) && checked.cut;
 };
 
 /** `passedAs`, for a release that can also wait. */
@@ -715,13 +716,14 @@ const gate = async (commit: string, minutes = "150"): Promise<void> => {
     `Run them again on ${commit.slice(0, 9)}, then run this again. ` +
     "A newer merge to master can have cancelled them.";
   // The checks of a push start beside this, so they may not be there yet.
-  for (let quiet = 0; ; ) {
+  for (let quiet = 0, round = 0; ; round++) {
     const { jobs, going } = jobsOn(repo, commit, ["push", "workflow_dispatch"]);
     const { missing, waiting, failed } = readChecks(required, jobs);
     if (failed.length > 0) throw new Error(`Not passed: ${failed.join(", ")}. ${again}`);
     // Asked each time, since GitHub can be late with what it says about the merge.
     if (missing.length + waiting.length === 0) break;
-    const passed = alreadyPassed(repo, commit, required);
+    // Every five minutes, since it asks a lot and GitHub answers only so many questions an hour.
+    const passed = round % 5 === 0 && alreadyPassed(repo, commit, required);
     if (passed) {
       console.log(
         `All ${required.length} required checks have passed on the same files, ` +

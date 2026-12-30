@@ -607,6 +607,40 @@ console.log(JSON.stringify(answer));
         expect(reuses(tested)).toBe(true);
       });
 
+      it("goes live only while the commit it was cut from isn't red", () => {
+        const { base, cut, own, merged, pull } = (() => {
+          const base = git("rev-parse", "HEAD");
+          git("checkout", "--quiet", "-b", "bats");
+          const cut = commit("More", { "src/more.ts": "more\n" });
+          git("checkout", "--quiet", "master");
+          git("merge", "--quiet", "--no-ff", "-m", "Merge bats", "bats");
+          const merged = git("rev-parse", "HEAD");
+          const own = [{ ...checks(7, "pull_request"), head_branch: "bats" }];
+          return { base, cut, own, merged, pull: pullOf({ cut, merged }, "bats") };
+        })();
+        git("checkout", "--quiet", "-b", "release/1.2.0");
+        expect(run("cut").stderr).toBe("");
+        const release = commit("Release 1.2.0", {});
+        git("checkout", "--quiet", "master");
+        git("merge", "--quiet", "--no-ff", "-m", "Merge the release", "release/1.2.0");
+        const at = { cut: release, merged: git("rev-parse", "HEAD") };
+        const goes = (onMaster: Run) =>
+          gate(
+            at.merged,
+            {
+              [base]: [checks(1, "push")],
+              [cut]: own,
+              [merged]: [onMaster],
+              [at.cut]: [checks(3, "pull_request")],
+              [at.merged]: [],
+            },
+            [pull, pullOf(at)],
+          );
+        const going = { ...checks(2, "push"), conclusion: null, jobs: [passed("lint")] };
+        expect(goes(going).status).toBe(0);
+        expect(goes(checks(2, "push", "failure")).stderr).toContain("Still not done: lint, build");
+      });
+
       it("may have its lines in another order", () => {
         const tested = cutAfter(() =>
           edit(CHANGELOG, "- Hats.\n- Clubs.\n- Balls.\n", "- Balls.\n- Hats.\n- Clubs.\n"),
