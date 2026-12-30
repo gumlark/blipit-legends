@@ -330,7 +330,19 @@ async function holds(name: string, { tables }: Data) {
   try {
     db = await openTransferDatabase(name);
     const kept = await read(db);
-    return keys.every((key) => !tables[key].records.length || kept[key].records.length);
+    // Resuming a save from before the engine moves it: the game and its plays leave their old places.
+    const movedFrom = new Set(
+      (kept.engineGames.records as Array<{ body?: { app?: { carriedFrom?: string } } }>).map(
+        (row) => row.body?.app?.carriedFrom,
+      ),
+    );
+    const moved = tables.saves.records.some((row) => movedFrom.has(String(row.id)));
+    return keys.every(
+      (key) =>
+        !tables[key].records.length ||
+        kept[key].records.length ||
+        (moved && (key === "saves" || key === "events")),
+    );
   } catch {
     // What can't be read is no reason to refuse a copy: nothing is deleted by taking it.
     return false;

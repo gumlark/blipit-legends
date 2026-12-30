@@ -76,6 +76,12 @@ The owner decided on 2026-12-22 that visits by tests and AI don't count. `packag
 - `storage_full` misses devices that were also offline, and files that the service worker keeps in the background. How much space a device has left is not in it: browsers do not tell.
 - `/stats` counts twice when it moves on to a team's stats. What is reported while a page closes, such as `broadcast_closed`, can carry the next page.
 
+## The BlipIt home page
+
+The picker on `blipit.net` (`public/chooser/`) sends no reports yet: it loads no analytics client, so
+neither its arrivals nor its clicks to a game are counted. Anything newly counted there needs the
+privacy page to say so first. Until then, only visits that go on into a game show up.
+
 ## Return visits
 
 The same fields as Verticopolis Web apply to production visits with available storage. The game and help pages use `$pageview` as their common event. A visit is one tab ID, even if the recorder changes `$session_id`. A visit to help counts too. To measure gameplay alone choose a gameplay event instead.
