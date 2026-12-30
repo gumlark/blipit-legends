@@ -4,8 +4,8 @@ Every release of BlipIt Baseball Legends, newest first. Releases began in Decemb
 
 ## 3.14.1
 
-- You hear the balls when a coach refills the pitcher's basket in batting practice: a rattle in his bucket, then a clatter as they land.
 - Update now shows that it's working, and the new version no longer waits for a slow or stuck download in the old one.
+- You hear the balls when a coach refills the pitcher's basket in batting practice: a rattle in his bucket, then a clatter as they land.
 
 ## 3.14.0
 
