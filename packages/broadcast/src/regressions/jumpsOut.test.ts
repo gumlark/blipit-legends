@@ -1,17 +1,7 @@
 import type { GloveMoment } from "@blipit/engine";
 import type { Vec3 } from "@blipit/scene3d/field/geometry";
 import { BALL_RADIUS } from "@blipit/scene3d/field/geometry";
-import {
-  add,
-  axisAngle,
-  cross,
-  dot,
-  length,
-  normalize,
-  perpendicular,
-  rotate,
-  sub,
-} from "@blipit/scene3d/motion/vec";
+import { dot, length, rotate, scale, sub } from "@blipit/scene3d/motion/vec";
 import { handPoint, handTurn, sampleBall } from "@blipit/scene3d/timeline/sampling";
 import type { PlayEvent } from "@feat/gameplay/context/index";
 import { loadGameEngine } from "@feat/gameplay/engineAdapter";
@@ -23,18 +13,14 @@ import { startEngineGame } from "@test/helpers/engine";
 import { buildPlayScript } from "../timeline/buildScript";
 import { pocketAt } from "../timeline/recordedBall";
 
-/** Metres between where a ball is in the drawn glove and where the engine had it in its own. */
-const CLOSE = 0.01;
-
-/** `v` turned the shortest way that brings one direction to another. */
-const turnedTo = (v: Vec3, from: Vec3, to: Vec3): Vec3 =>
-  rotate(
-    axisAngle(
-      normalize(cross(from, to), perpendicular(from)),
-      Math.acos(Math.min(1, dot(from, to))),
-    ),
-    v,
-  );
+/** Metres between the drawn pocket and the engine's: it speeds up and slows down between two of its places. */
+const CLOSE = 0.03;
+/** The same for the ball, whose way starts where it meets the drawn leather. */
+const ASIDE = 0.06;
+/** Cosine of 30 degrees between where the two gloves are open to. */
+const TURNED = 0.86;
+/** Metres a second by which a ball changes its way in the air as it leaves the glove. */
+const TURNS = 1.5;
 
 interface Seen {
   event: PlayEvent;
@@ -61,9 +47,9 @@ it("a ball that jumps out of a glove goes through the drawn one as the engine ha
       (game.events() as PlayEvent[]).forEach((event) => events.set(event.seq, event)),
     );
     drops.push(...[...events.values()].flatMap(dropsIn));
-    if (drops.length > 1) break;
+    if (drops.length > 3) break;
   }
-  expect(drops.length).toBeGreaterThan(1);
+  expect(drops.length).toBeGreaterThan(3);
   const movement = currentMovement();
   for (const { event, by, glove } of drops) {
     const script = buildPlayScript(event, { stage: null, pacing: "realistic", movement });
@@ -80,16 +66,26 @@ it("a ball that jumps out of a glove goes through the drawn one as the engine ha
     const t = script.ball[first].t0;
     glove.forEach((moment, i) => {
       const when = t + after[i];
+      const name = `${event.seq}, ${after[i]} s`;
+      // The glove is where the engine has it, open the same way, and so is the ball.
+      const pocket = handPoint(track, when, "glove");
+      expect(length(sub(pocket, pocketAt(moment))), name).toBeLessThan(CLOSE);
       const palm = rotate(handTurn(track, when, "glove"), [0, 1, 0]);
-      const from = turnedTo(sub(moment.ball, pocketAt(moment)), moment.opens, palm);
-      const [x, y, z] = add(handPoint(track, when, "glove"), from);
-      // Out of a glove on the ground it can go no lower than that.
+      expect(dot(palm, moment.opens), name).toBeGreaterThan(TURNED);
+      const [x, y, z] = moment.ball;
       const recorded: Vec3 = [x, Math.max(BALL_RADIUS, y), z];
-      expect(
-        length(sub(sampleBall(script, when)!, recorded)),
-        `${event.seq}, ${after[i]} s`,
-      ).toBeLessThan(CLOSE);
+      expect(length(sub(sampleBall(script, when)!, recorded)), name).toBeLessThan(ASIDE);
     });
+    // It leaves as fast and in the direction that the engine has, with nothing there to turn it.
+    const until = t + after[after.length - 1];
+    const speed = (from: number, to: number) =>
+      scale(sub(sampleBall(script, to)!, sampleBall(script, from)!), 1 / (to - from));
+    // Unless it is at the ground by then.
+    if (sampleBall(script, until + 0.03)![1] > 2 * BALL_RADIUS)
+      expect(
+        length(sub(speed(until, until + 0.01), speed(until - 0.01, until))),
+        `${event.seq}`,
+      ).toBeLessThan(TURNS);
     // And from there on without a jump.
     script.ball.slice(first).forEach((leg, i, legs) => {
       const next = legs[i + 1];
