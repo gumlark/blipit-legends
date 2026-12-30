@@ -59,4 +59,14 @@ describe("where a head is", () => {
     const tall = headAtPitch({ who: "batter", bats: "R", heightCm: 201 }).position.y;
     expect(tall).toBeCloseTo((headAtPitch({ who: "batter", bats: "R" }).position.y * 201) / 183, 9);
   });
+
+  it("goes down with a catcher who reaches for a low pitch", () => {
+    const reach = (pitch: number) => headAtPitch({ who: "catcher", pitch }).position;
+    expect(reach(0.1)).toEqual(reach(0.3));
+    expect(reach(0.45).y).toBeGreaterThan(reach(0.3).y);
+    expect(reach(0.65).y).toBeGreaterThan(reach(0.45).y);
+    expect(reach(1.2)).toEqual(reach(0.65));
+    // Still in his crouch when the bat got a piece of it.
+    expect(headAtPitch({ who: "catcher" }).position.y).toBeGreaterThan(reach(1.2).y);
+  });
 });

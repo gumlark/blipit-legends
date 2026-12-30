@@ -132,9 +132,9 @@ A taken pitch can also hit the batter. Any other pitch that isn't fouled off or 
 
 - **Shapes** (`headgearPoints.ts`) are hulls made from the drawn models by `headgearShapes.test.ts` in the app. That test also lets a ball fly at both from 200 sides: for 9 in 10 the two agree within 6 mm, for all within 2 cm. After a change to a model, run it with `-u`. All players share one usual face, and ears and the peak of a cap are left out.
 - **Bounce and grip** (`HEADGEAR_SURFACES`) are guesses, each with the range that seems possible. No published measurement was found.
-- **Where heads are** (`heads.ts`) is one place for each job, the median over 475 drawn pitches of two games. It doesn't follow a player's movement yet.
+- **Where heads are** (`heads.ts`) is one place for each job, the median over 475 drawn pitches of two games. A catcher who reaches for a pitch goes down with a low one. When the bat touches the ball he stays in his crouch, as he is drawn. Heads don't follow a player's movement yet.
 
-A first count, made on December 29, 2026 and not tuned to anything: 40 games between the computer's test teams, seeds 1 to 40, had 11,708 pitches and 7 foul balls that would strike a mask, 6 in 10,000. Balls that only brush the bat were left out, and there was no mitt in the way. A study of 648 major league games is said to have found 17.5 in 10,000, but that number comes from a search summary and is **unchecked**.
+A first count, made on December 29, 2026 and not tuned to anything: 40 games between the computer's test teams, seeds 1 to 40, had 11,708 pitches and 6 foul balls that would strike a mask, 5 in 10,000. Balls that only brush the bat were left out, and there was no mitt in the way. A study of 648 major league games is said to have found 17.5 in 10,000, but that number comes from a search summary and is **unchecked**.
 
 ## Where the numbers are
 
