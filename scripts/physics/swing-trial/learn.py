@@ -36,7 +36,7 @@ class Lesson:
         self.n = len(swing.names)
         self.hit = round(-S.START / S.TICK) - 1
         self.every = np.arange(9, len(swing.ticks), 10)
-        self.w = {"miss": 150, "deep": 25, "speed": 3, "attack": 20, "spray": 8, "bat": 12, "path": 0.35, "root": 3, "com": 6, "foot": 5, "stand": 5, "bob": 4, "limit": 25, "plan": 0.25, "jerk": 0.3, **(weights or {})}
+        self.w = {"miss": 150, "deep": 25, "speed": 3, "attack": 20, "spray": 8, "bat": 12, "path": 0.35, "root": 3, "com": 6, "foot": 5, "stand": 5, "bob": 4, "back": 100, "limit": 25, "plan": 0.25, "jerk": 0.3, **(weights or {})}
         self.t = swing.ticks[self.every] + S.TICK
         self.path, self.root = swing.path(self.t), swing.root(self.t)
         free = np.ones(self.n)
@@ -53,7 +53,7 @@ class Lesson:
         self.free = free * after
         self.steady = after
         self.lands = np.where(self.t > -0.14, 1.5, 0.5)[:, None] * [1, 3, 1]
-        self.com, self.foot = np.split(swing.balance(self.t), 2, axis=1)
+        self.com, self.foot, self.back = np.split(swing.balance(self.t), 3, axis=1)
         # The drawn swing drops and rises faster than anybody falls, so of its bobbing only half is asked.
         calm = gaussian_filter1d(self.com[:, 1], 2, mode="nearest")
         calm = calm[0] + 0.5 * (calm - calm[0])
@@ -89,6 +89,8 @@ class Lesson:
         out.append(w["stand"] * (np.maximum(both - 1.8, 0) + np.maximum(self.least - both, 0)))
         out.append(w["stand"] * (np.maximum(front - 1.6, 0) + np.maximum(self.front - front, 0)))
         out.append(w["bob"] * np.gradient(some[:, 17 + n], 0.02))
+        # His rear foot turns on its toe, which stays by the ground.
+        out.append(w["back"] * np.maximum(some[:, 33 + n] - self.back[:, 1] - 0.03, 0))
         if self.s.fingers:
             # Hands that slip on the wood cost: he has to move so that his fingers can hold it.
             slip = some[:, 19 + n : 27 + n] * np.tile([30, 2.5, 2.5, 2.5], 2)

@@ -2,7 +2,7 @@
 title: "One physics world: the real swing"
 created: 2026-12-30
 updated: 2026-12-30
-status: trial begun, nothing in the game
+status: trial done for one swing and more learning, nothing in the game
 ---
 
 # The real swing
@@ -28,3 +28,55 @@ So the crack is real and the swing isn't.
 - What a tight and a loose grip change, and a finish with one hand beside one with both.
 - Whether swings worked out ahead are enough when every pitch comes somewhere else and a swing can be held up.
 - What it costs in time and in file size.
+
+## How the trial swings
+
+A batter of bones, joints, muscles, ten fingers and a bat, in MuJoCo (offline, in Python). Nothing is placed during the swing. Muscles give at most what real ones give and fade as a joint speeds up, the bat is held by the fingers alone, and the feet only press on the ground. Learning changes what the muscles aim for, never the body.
+
+| Part                     | Where its numbers come from                                                                                                             |
+| ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------- |
+| Body weights and lengths | De Leva 1996, the drawn player's own bones                                                                                              |
+| Joint ranges             | AAOS tables                                                                                                                             |
+| Trunk strength           | [Trunk strength of athletes](https://pmc.ncbi.nlm.nih.gov/articles/PMC6037821/table/T2). Other joints are estimates from strength tests |
+| Grip                     | A professional's hand squeezes about 640 N ([213 pitchers](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC12214383/))                     |
+| Bat                      | The game's own weight and balance                                                                                                       |
+
+Each swing is for one pitch, one hitter and one strength. It takes about 3 minutes to learn on 4 cores.
+
+## How it compares
+
+|                               | This trial (middle pitch) | Measured hitters                                                                                                                                  |
+| ----------------------------- | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Bat speed at the ball         | 71 mph                    | 71.5 average, 62 to 81 ([Statcast](https://global.espn.com/mlb/story/_/id/40120458/mlb-statcast-bat-tracking-data-giancarlo-stanton-luis-arraez)) |
+| Front foot, times body weight | 1.3                       | 1.59 ± 0.29 ([Orishimo 2024](https://scholars.mssm.edu/en/publications/lower-extremity-kinematic-and-kinetic-factors-associated-with-bat/))       |
+| Hips, degrees a second        | 730                       | 714 (Welch 1995)                                                                                                                                  |
+| Shoulders                     | 660                       | 937 (Welch), 857 (Escamilla 2009)                                                                                                                 |
+| Front elbow                   | 860                       | 752 (Escamilla 2009)                                                                                                                              |
+| Path tilt                     | 21 degrees                | 32 average, 20 to 50 ([MLB](https://www.mlb.com/glossary/statcast/swing-path-tilt))                                                               |
+
+The energy adds up: muscles gave 740 J, joint friction and ends took 49, the feet and hands 83, and the body and bat gained 516 (354 in the bat). The push of the ground and weight over the swing equals the change in the body's and bat's momentum.
+
+## The grip
+
+The game's hands are drawn round the handle. Here only friction and finger strength hold it. The bat pulls on the hands with about 850 N (190 pounds) at the hit.
+
+| Each hand squeezes         | What happens (middle pitch)       |
+| -------------------------- | --------------------------------- |
+| 150 N (34 lb)              | The bat slides out before the hit |
+| 200 to 250 N (45 to 56 lb) | It flies out just after the hit   |
+| 300 N and up (67 lb)       | Stays in both hands               |
+
+A tighter grip changes what happens to the ball very little here: 69 to 72 mph from 200 N to 640 N.
+
+**Letting go with the top hand.** At or just after the hit it changes nothing about the hit, and the bat stays in the lower hand. Letting go before the hit, the lower hand can't keep it.
+
+## Holding up
+
+Every muscle works to stop the bat. Decided 100 ms before the ball, he stops it 30 degrees short of straight across. At 80 ms it goes through. That is what a real hitter's clock allows.
+
+## What isn't real
+
+- Each swing is worked out ahead for one pitch. A pitch between two learned ones needs blending, which is not yet tested.
+- His shape is learned from today's recorded swing. The physics moves him; the recording only says where to aim.
+- Joint limits are passed by up to 5 degrees at the wrists and forearms.
+- The ball still comes off the bat by the engine's own physics.

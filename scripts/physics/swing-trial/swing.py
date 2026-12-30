@@ -113,7 +113,7 @@ class Swing:
         # Seconds after the hit at which the rear hand lets go; None keeps both on.
         self.release = None
         self.sub = round(TICK / m.opt.timestep)
-        self.sweet, self.front = m.site("sweet").id, m.site("ball_l").id
+        self.sweet, self.front, self.back = m.site("sweet").id, m.site("ball_l").id, m.site("ball_r").id
         self.learn = np.array([i for i, n in enumerate(self.names) if not n.startswith("toe")])
         self.bq = m.jnt_qposadr[m.joint("bat").id]
         self.bv = m.jnt_dofadr[m.joint("bat").id]
@@ -168,7 +168,7 @@ class Swing:
             d.qpos[self.q] = self.path(t)
             self.place_bat(d)
             mujoco.mj_comPos(self.m, d)
-            out.append(np.concatenate([d.subtree_com[1], d.site_xpos[self.front]]))
+            out.append(np.concatenate([d.subtree_com[1], d.site_xpos[self.front], d.site_xpos[self.back]]))
         return np.array(out)
 
     def begin(self):
@@ -292,7 +292,7 @@ class Swing:
         w, v = d.qvel[self.bv + 3 : self.bv + 6], d.qvel[self.bv : self.bv + 3]
         R = d.xmat[self.batb].reshape(3, 3)
         vel = v + np.cross(R @ w, s - d.xpos[self.batb])
-        return np.concatenate([d.qpos[:7], d.qpos[self.q], s, vel, R[:, 1], d.subtree_com[1], hands, d.site_xpos[self.front], self.stands(d)])
+        return np.concatenate([d.qpos[:7], d.qpos[self.q], s, vel, R[:, 1], d.subtree_com[1], hands, d.site_xpos[self.front], self.stands(d), d.site_xpos[self.back]])
 
     def stands(self, d):
         """How hard the front and the rear foot press on the ground, in body weights."""
