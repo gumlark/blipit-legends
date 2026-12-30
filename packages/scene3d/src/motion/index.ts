@@ -13,6 +13,8 @@ export { applyFootwork, footworkSeconds, needsSteps, turnSeconds } from "./footw
 export type { Footfall, Touch } from "./gait";
 export type { IdleEntry, IdleKind } from "./idlePlan";
 export { planIdle } from "./idlePlan";
+export type { ForcedMoment, ForcedThrow } from "./forcedThrow";
+export { forcedMoment, forcedShare, mirroredMoment, throwByForce } from "./forcedThrow";
 export { blendPoses, mirrorPose, mixFingers, mixLoose } from "./pose";
 export { applyPushOff, easeLegs } from "./pushOff";
 export type { Lean } from "./reach";

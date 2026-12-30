@@ -14,6 +14,7 @@ export {
   type HeadHit,
   strikesHead,
 } from "./physics/headgear";
+export { FORCED_THROWS } from "./physics/forcedThrow";
 export { headAtPitch, type Standing } from "./physics/heads";
 export { moundHeight } from "./physics/mound";
 export { armSlot } from "./physics/pitchStyle";

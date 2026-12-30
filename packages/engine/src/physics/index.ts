@@ -3,6 +3,7 @@ export { baseball, placeOf } from "./ballpark";
 export type { BatPhysics } from "./batPhysics";
 export * from "./dives";
 export * from "./field";
+export { FORCED_THROWS } from "./forcedThrow";
 export { receiveThrow } from "./glove";
 export { measured } from "./impact";
 export * from "./move";

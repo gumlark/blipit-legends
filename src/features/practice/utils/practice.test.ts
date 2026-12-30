@@ -58,7 +58,7 @@ describe("the pitches", () => {
   it("are of the family that was asked for", () => {
     for (let number = 1; number < 20; number++)
       expect(call(number, { family: "breaking" }).kind).toBe("slider");
-    expect(familiesOf(["fastball", "cutter"])).toEqual(["mix", "fast"]);
+    expect(familiesOf(["fastball", "cutter"])).toEqual(["mix", "fast", "forces"]);
     expect(chooseCall({ seed: 1, number: 1, kinds: ["slider"], family: "slow", level: 0 }).kind).toBe("slider"); // prettier-ignore
     expect([isFamily("slow"), isFamily("odd")]).toEqual([true, false]);
   });

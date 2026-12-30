@@ -151,13 +151,15 @@ const pitcherAgain = (
   const stand = { motion: "stand", offset: 0, params } as const;
   const set = next.segments.findLast(({ motion }) => motion === "pitch_set");
   const later = next.segments.filter(({ t0 }) => t0 > release - SETS);
+  // A throw worked out from its forces is aimed by which way he stands.
+  const faces = next.forced ? sampleRoot(next, release).yaw : 0;
   return {
     ...next,
     path: [
       ...(last && back ? [...last.path, last.here, ...back.path] : []),
       { t: back?.end ?? begins, at: RUBBER, yaw: toBasket },
       { t: takes + 0.1, at: RUBBER, yaw: toBasket },
-      { t: release - IN_GLOVE + 0.1, at: RUBBER, yaw: 0 },
+      { t: release - IN_GLOVE + 0.1, at: RUBBER, yaw: faces },
       ...next.path.filter(({ t }) => t > release - IN_GLOVE + 0.1),
     ],
     segments: inTurn([
