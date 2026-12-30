@@ -63,7 +63,7 @@ it("still knows its copy after a save from before the engine has moved", async (
     status: "live",
     updated: 2,
     format: 1,
-    body: { app: { carriedFrom: "save_old" } },
+    body: { app: { carriedFrom: "save_old" } } as never,
   });
   await (await db.saves.findOne("save_old").exec())!.remove();
   await _resetDbSingletonForTests();
