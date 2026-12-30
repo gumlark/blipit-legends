@@ -15,6 +15,8 @@ const LOOSE = { share: 0.05, chance: 0.12 };
 const THROWS_IT_OFF = { share: 0.04, chance: 1 / 15 };
 /** Seconds before the ball is at the plate, when the pitcher's body stops short. */
 const FOLLOWS_THROUGH = 0.3;
+/** Seconds a slow phone may need, from the start of a play, to work out how his cap falls. */
+const WORKED_OUT = 7;
 /** Metres a second, and metres from where he set off, that make a long run. */
 const FAST = 6;
 const LONG = 12;
@@ -62,10 +64,11 @@ export const loseCap = (draft: ScriptDraft, event: PitchEvent): void => {
   // Nobody goes back for a cap from the dugout.
   if (!canFall() || event.endsHalf || event.endsGame || thrownAt === undefined) return;
   const pitcher = draft.actors.get("P")?.track;
-  if (pitcher?.playerId && !pitcher.headgear) {
+  const slips = thrownAt - FOLLOWS_THROUGH;
+  if (pitcher?.playerId && !pitcher.headgear && slips > WORKED_OUT) {
     const vary = cosmeticFor(`cap:${pitcher.playerId}:${event.seq}`);
     if (vary.chance(chanceFor(pitcher.playerId, THROWS_IT_OFF))) {
-      pitcher.headgear = { thrown: { t: thrownAt - FOLLOWS_THROUGH } };
+      pitcher.headgear = { thrown: { t: slips } };
       return;
     }
   }

@@ -116,11 +116,15 @@ describe("a fielder who loses his cap", () => {
 
 describe("a pitcher who throws his cap off", () => {
   /** The same pitch by so many others, until one of them loses it. */
-  const throwIt = (more: Partial<PitchEvent> = {}, worn = {}): ActorTrack[] => {
+  const throwIt = (
+    more: Partial<PitchEvent> = {},
+    worn = {},
+    { thrownAt } = first,
+  ): ActorTrack[] => {
     const pitcher = first.actors.find(({ role }) => role === "P")!;
     return Array.from({ length: 4000 }, (_, i) => {
       const track = { ...pitcher, ...worn, playerId: `pitcher-${i % 400}` } as ActorTrack;
-      const draft = { thrownAt: first.thrownAt, actors: new Map([["P", { track }]]) };
+      const draft = { thrownAt, actors: new Map([["P", { track }]]) };
       loseCap(draft as unknown as ScriptDraft, { seq: i, ...more } as PitchEvent);
       return track;
     }).filter(({ headgear }) => headgear?.thrown);
@@ -146,6 +150,10 @@ describe("a pitcher who throws his cap off", () => {
       throwIt({}, { headgear: { lies: { at: [0, 0, 0], turn: [0, 0, 0, 1] }, taken: 1, on: 3 } }),
     ).toEqual([]);
     expect(throwIt({ endsHalf: true })).toEqual([]);
+  });
+
+  it("keeps it on when he throws so soon that a slow phone couldn't work out the fall", () => {
+    expect(throwIt({}, {}, { ...first, thrownAt: 6 })).toEqual([]);
   });
 
   it("keeps it on as long as there is no physics to let it fall", () => {

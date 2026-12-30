@@ -9,7 +9,7 @@ import type { PlayScript } from "../../timeline/playScript";
 type GearMesh = ReturnType<NonNullable<CharacterLibrary["looseGear"]>>;
 
 /** Milliseconds of each picture for working out a fall that is still to come: more as it comes near. */
-const sliceFor = (secondsLeft: number): number => (secondsLeft > 4 ? 3 : secondsLeft > 2 ? 6 : 12);
+const sliceFor = (secondsLeft: number): number => (secondsLeft > 2 ? 6 : 12);
 
 /** Masks, helmets and caps that are off: in somebody's hand, in the air, and where they came to rest. */
 export class LooseGear {
