@@ -37,9 +37,9 @@ const tabKeys = new Set([
   "leagueGameChoicesFollowed",
 ]);
 const allowed = (key: string, tab: boolean) =>
-  tab
-    ? tabKeys.has(key) || /^teamDraft:.+$/.test(key)
-    : localKeys.has(key) || /^seasonGameInProgress:.+$/.test(key);
+  // Unsaved teams are on the device, or in the tab when that is full.
+  /^teamDraft:.+$/.test(key) ||
+  (tab ? tabKeys.has(key) : localKeys.has(key) || /^seasonGameInProgress:.+$/.test(key));
 
 type Values = Record<string, string>;
 export type Preferences = { local: Values; tab: Values };
