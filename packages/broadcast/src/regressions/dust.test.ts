@@ -2,6 +2,7 @@ import type { Vec3 } from "@blipit/scene3d/field/geometry";
 import { surfaceAt } from "@blipit/scene3d/field/playingSurface";
 import { marksUntil, type Puff, puffsBetween } from "@blipit/scene3d/renderer/scene/dust";
 import { cloudOf, keepClear } from "@blipit/scene3d/renderer/scene/dustView";
+import { treadsAt } from "@blipit/scene3d/renderer/scene/treads";
 import { sampleBall, sampleRoot } from "@blipit/scene3d/timeline/sampling";
 import { beforeAll, describe, expect, it } from "vitest";
 
@@ -131,6 +132,22 @@ describe("dust in whole games", () => {
       ({ force, chalk }) => !chalk && force <= 0.3,
     );
     expect(kicked.length).toBeGreaterThan(4);
+  });
+
+  it("has the grass give under shoes, and rise again behind them", () => {
+    const script = game[0]!;
+    const treads = treadsAt(script, 2);
+    // The outfield stands on grass, two shoes each.
+    expect(treads.length).toBeGreaterThanOrEqual(6);
+    expect(treads.every(([x, z]) => surfaceAt([x, z]) === "grass")).toBe(true);
+    let risen = 0;
+    for (let time = 0; time < script.duration; time += 0.5)
+      for (const [x, z, press] of treadsAt(script, time)) {
+        expect(surfaceAt([x, z])).toBe("grass");
+        expect(press).toBeGreaterThan(0);
+        if (press < 0.6) risen++;
+      }
+    expect(risen).toBeGreaterThan(0);
   });
 
   it("comes up where a ball lands that the net let fall", () => {

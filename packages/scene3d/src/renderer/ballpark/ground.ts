@@ -27,6 +27,7 @@ import { GROUND_DECLARATIONS, groundHeight, MOUND_CENTRE_Z, MOUND_RADIUS } from 
 import { BULLPEN, distanceToWall, offsetPoint, stops, WALL } from "./layout";
 import { MeshBuilder, type Point } from "./meshBuilder";
 import type { Photos } from "./photos";
+import { grassTrail } from "./trail";
 import { createTurf, DOT, LEVELS, type TurfLook } from "./turf";
 
 /** `logos` is a row of two: what is painted on the grass on the third-base side, and on the first. */
@@ -168,6 +169,7 @@ const groundMaterial = (
   material.onBeforeCompile = (shader) => {
     shader.uniforms.wetness = wetness;
     shader.uniforms.turfDot = turf;
+    Object.assign(shader.uniforms, grassTrail);
     shader.uniforms.detailMap = { value: detail };
     shader.uniforms.grassPhoto = { value: pictures.grass };
     shader.uniforms.clayPhoto = { value: pictures.clay };
