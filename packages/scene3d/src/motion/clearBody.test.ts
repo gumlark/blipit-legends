@@ -3,6 +3,7 @@ import { expect, it } from "vitest";
 import { BodyCheck, loadParts } from "../renderer/characters/bodyCheck.testHelper";
 import { armShift, shiftArms } from "./clearBody";
 import { sampleMotion } from "./sample";
+import { armOutside } from "./testProbe";
 import type { BodyPose } from "./types";
 import { length, sub } from "./vec";
 
@@ -37,4 +38,19 @@ it.each(PUSHED)("keeps a heavy player's arms out of his belly: %s", async (name)
     return Math.max(0, ...body.look(moved, HEAVY, worn).map(({ depth }) => depth));
   });
   expect(Math.max(...deepest)).toBeLessThan(0.025);
+});
+
+it("keeps the other arm out of his chest when a raised knee lifts the glove", () => {
+  const form = {
+    ...{ slot: -0.127, kick: 0.652, coil: 0.592, hands: 0 },
+    ...{ follow: 0.731, carries: -0.659, leg: 0 },
+  };
+  const build = { height: 1.036, heavy: 0, lean: 0.195, power: 0.087 };
+  for (let t = 0.9; t < 1.6; t += 0.02) {
+    const pose = sampleMotion("pitch_windup", t, { side: "L", style: 0.584, form });
+    const moved = shiftArms(pose, armShift(pose, { build, throws: "L", glove: "field" }));
+    // Nearer the spine than this a forearm is inside, not just pressed on the chest.
+    for (const side of ["l", "r"] as const)
+      expect(armOutside(moved, side), `${side} at ${t.toFixed(2)}`).toBeGreaterThan(0.68);
+  }
 });
