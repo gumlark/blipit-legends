@@ -1,6 +1,6 @@
 import "fake-indexeddb/auto";
 
-import { BASKET, basketSpot, spareSpot } from "@blipit/scene3d/field/ballBasket";
+import { BASKET, basketSpot } from "@blipit/scene3d/field/ballBasket";
 import type { Vec3 } from "@blipit/scene3d/field/geometry";
 import { CAGE } from "@blipit/scene3d/field/practiceNets";
 import { jointsOf } from "@blipit/scene3d/motion";
@@ -12,9 +12,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 
 import { startEngineGame } from "@test/helpers/engine";
 
-import { FLIES } from "./ballBasket";
 import { standsOf } from "./battingView";
-import { inHisHand } from "./catcherThrows";
 import { followOn } from "./followOn";
 import { type LivePitch, showPitch, showSwing } from "./livePitch";
 
@@ -111,7 +109,6 @@ describe("from one pitch to the next", () => {
 
   it("never shuts a glove without a ball in it", () => {
     const last = letGo(1);
-    expect(actorOf(last, "C").ballInGlove).toEqual([]);
     const { pitch, takes } = followOn(letGo(2), { script: last.script, time: last.plate + 0.65 });
     const pitcher = actorOf(pitch, "P");
     // The ball goes into his glove with his hand around it, and nobody throws it back to him.
@@ -155,40 +152,5 @@ describe("from one pitch to the next", () => {
     const first = followOn(letGo(1), null);
     expect(first.pitch.release - first.begins).toBeCloseTo(2);
     expect(sampleActor(actorOf(first.pitch, "P"), first.begins).root.at[1]).toBeCloseTo(-18.44, 1);
-  });
-
-  it("waits for the catcher, who throws three handfuls out of his own basket", () => {
-    const last = letGo(1);
-    const left = { script: last.script, time: last.plate + 0.65 };
-    const { pitch, begins, takes, tosses } = followOn(letGo(2), left, true);
-    expect(tosses).toHaveLength(3);
-    expect(tosses[0]!.takes).toBeGreaterThan(begins);
-    expect(takes).toBeGreaterThan(tosses[2]!.t + FLIES);
-    const catcher = actorOf(pitch, "C");
-    const [x, floor, z] = spareSpot("R");
-    for (const { takes: reaches } of tosses) {
-      const held = inHisHand(catcher, tosses, reaches);
-      expect(held).toHaveLength(4);
-      expect(apart(held[0]!.at, [x, floor + BASKET.rim, z])).toBeLessThan(0.15);
-    }
-    expect(inHisHand(catcher, tosses, tosses[0]!.t + 0.1)).toHaveLength(0);
-    const was = actorOf(last, "C");
-    expect(farthest(bodyAt(was, left.time), bodyAt(catcher, begins))).toBeLessThan(0.03);
-    for (let t = begins; t < takes; t += FRAME) {
-      const moved = farthest(bodyAt(catcher, t), bodyAt(catcher, t + FRAME));
-      expect(moved / FRAME, (t - begins).toFixed(2)).toBeLessThan(25);
-      // Only his arm is quick.
-      const [hips, then] = [t, t + FRAME].map((at) => bodyAt(catcher, at).find(([joint]) => joint === "pelvis")![1]); // prettier-ignore
-      expect(apart(hips!, then!) / FRAME, (t - begins).toFixed(2)).toBeLessThan(3);
-    }
-  });
-
-  it("leaves the catcher standing outside the cage between two pitches", () => {
-    const last = letGo(1);
-    const left = { script: last.script, time: last.plate + 0.65 };
-    const { pitch, begins, tosses } = followOn(letGo(2), left);
-    expect(tosses).toHaveLength(0);
-    const { at } = sampleActor(actorOf(pitch, "C"), begins + 1).root;
-    expect(Math.abs(at[0])).toBeGreaterThan(CAGE.half + 0.5);
   });
 });

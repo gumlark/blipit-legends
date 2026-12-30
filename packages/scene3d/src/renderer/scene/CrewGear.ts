@@ -1,10 +1,13 @@
 import {
   BoxGeometry,
+  type BufferGeometry,
   CylinderGeometry,
   DataTexture,
+  DoubleSide,
   Euler,
   Group,
   InstancedMesh,
+  LatheGeometry,
   LinearFilter,
   LinearMipmapLinearFilter,
   MathUtils,
@@ -15,6 +18,8 @@ import {
   type Scene,
   SphereGeometry,
   SRGBColorSpace,
+  TorusGeometry,
+  Vector2,
   Vector3,
 } from "three";
 
@@ -33,6 +38,7 @@ import {
 } from "../../field/groundCare";
 import { LAYING } from "../../motion/clips/groundsWork";
 import { boxWorkOf, chalkedRound } from "../../timeline/boxChalk";
+import { BUCKET, bucketOf } from "../../timeline/bucket";
 import { draggedBehind, sampleActor, sampleRoot, toWorld } from "../../timeline/sampling";
 import type { ActorTrack } from "../../timeline/types";
 import { movesByItself } from "../finish/moving";
@@ -89,7 +95,29 @@ const linkTexture = (): DataTexture => {
   return texture;
 };
 
-/** What the grounds crew works with: mats and their ropes, a hose and its water, chalk carts, stencils. */
+/** From the middle of its bottom up the outside, over the lip and down the inside. */
+const bucketShape = (): LatheGeometry => {
+  const { deep } = BUCKET;
+  // A little wider than the balls get to, or they would show through it.
+  const radius = BUCKET.radius + 0.008;
+  const [wall, lip] = [0.006, 0.012];
+  const outline: [number, number][] = [
+    [0, -deep - wall],
+    [radius + wall - 0.004, -deep - wall],
+    [radius + wall, -0.05],
+    [radius + lip, -0.045],
+    [radius + lip, -0.034],
+    [radius + wall, -0.03],
+    [radius + wall, -0.004],
+    [radius + lip, 0],
+    [radius, 0.003],
+    [radius, -deep],
+    [0, -deep],
+  ];
+  return new LatheGeometry(outline.map(([x, y]) => new Vector2(x, y)), 28); // prettier-ignore
+};
+
+/** What the grounds crew works with: mats and their ropes, a hose and its water, chalk carts, stencils. A coach's bucket too. */
 export class CrewGear {
   private readonly group = new Group();
   private readonly mats: {
@@ -102,6 +130,7 @@ export class CrewGear {
   private readonly drops: InstancedMesh;
   private readonly carts: Group[] = [];
   private readonly stencils: Stencil[] = [];
+  private bucket: { group: Group; pail: Mesh; bail: Mesh } | null = null;
   private readonly white: MeshStandardMaterial;
   private readonly powder: MeshStandardMaterial;
   private readonly body: MeshStandardMaterial;
@@ -114,7 +143,8 @@ export class CrewGear {
     opacity: 0.38,
     depthWrite: false,
   });
-  private readonly shapes = {
+  private readonly shapes: Record<"box" | "rod" | "wheel" | "drop", BufferGeometry> &
+    Partial<Record<"bucket" | "bail", BufferGeometry>> = {
     box: new BoxGeometry(1, 1, 1),
     rod: new CylinderGeometry(1, 1, 1, 7),
     wheel: new CylinderGeometry(0.11, 0.11, 0.045, 14),
@@ -237,6 +267,7 @@ export class CrewGear {
       stream.visible = false;
     });
     carried.forEach((track, n) => this.placeStencil(track, time, n));
+    this.placeBucket(withTool("bucket")[0], time);
     const pushed = withTool("cart");
     while (this.carts.length < pushed.length) this.carts.push(this.buildCart());
     this.carts.forEach((cart, n) => {
@@ -247,6 +278,35 @@ export class CrewGear {
       cart.position.set(x, groundHeight(x, z), z);
       cart.rotation.y = yaw;
     });
+  }
+
+  /** Only batting practice has one. */
+  private buildBucket() {
+    const group = new Group();
+    const plastic = this.paint(0xe9e7df, 0.5);
+    plastic.side = DoubleSide;
+    this.shapes.bucket ??= bucketShape();
+    this.shapes.bail ??= new TorusGeometry(BUCKET.radius + 0.016, 0.0035, 6, 20, Math.PI);
+    const pail = new Mesh(this.shapes.bucket, plastic);
+    const bail = new Mesh(this.shapes.bail, this.steel);
+    // Half a circle that is stretched up to the hand.
+    bail.scale.y = BUCKET.bail / (BUCKET.radius + 0.016);
+    pail.castShadow = pail.receiveShadow = bail.castShadow = true;
+    group.add(pail, bail);
+    this.group.add(group);
+    return { group, pail, bail };
+  }
+
+  private placeBucket(track: ActorTrack | undefined, time: number): void {
+    if (track) this.bucket ??= this.buildBucket();
+    if (!this.bucket) return;
+    const { group, pail, bail } = this.bucket;
+    group.visible = track !== undefined;
+    if (!track) return;
+    const pose = bucketOf(track, time);
+    group.position.set(...pose.at);
+    pail.quaternion.set(...pose.turn);
+    bail.quaternion.set(...pose.bail);
   }
 
   /** Two rails with an open slot between them, as wide as the line, and ties that hold them together. */
