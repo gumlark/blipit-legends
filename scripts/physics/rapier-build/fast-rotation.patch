@@ -1,0 +1,32 @@
+diff --git a/bindings/typescript/src.ts/dynamics/rigid_body.ts b/bindings/typescript/src.ts/dynamics/rigid_body.ts
+--- a/bindings/typescript/src.ts/dynamics/rigid_body.ts
++++ b/bindings/typescript/src.ts/dynamics/rigid_body.ts
+@@ -316,6 +316,14 @@ export class RigidBody {
+         this.rawSet.rbEnableCcd(this.handle, enabled);
+     }
+ 
++    /**
++     * Lets this rigid-body turn more than an eighth of a turn in one step.
++     * Added by BlipIt Baseball Legends; the Rust engine has the same switch.
++     */
++    public setAllowFastRotation(allow: boolean) {
++        this.rawSet.rbSetAllowFastRotation(this.handle, allow);
++    }
++
+     /**
+      * Sets the soft-CCD prediction distance for this rigid-body.
+      *
+diff --git a/bindings/typescript/src/dynamics/rigid_body.rs b/bindings/typescript/src/dynamics/rigid_body.rs
+--- a/bindings/typescript/src/dynamics/rigid_body.rs
++++ b/bindings/typescript/src/dynamics/rigid_body.rs
+@@ -510,6 +510,10 @@ impl RawRigidBodySet {
+         self.map_mut(handle, |rb| rb.enable_ccd(enabled))
+     }
+ 
++    pub fn rbSetAllowFastRotation(&mut self, handle: FlatHandle, allow: bool) {
++        self.map_mut(handle, |rb| rb.set_allow_fast_rotation(allow))
++    }
++
+     pub fn rbSetSoftCcdPrediction(&mut self, handle: FlatHandle, prediction: f32) {
+         self.map_mut(handle, |rb| rb.set_soft_ccd_prediction(prediction))
+     }
