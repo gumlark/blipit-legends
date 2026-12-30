@@ -138,6 +138,130 @@ test.describe("Database upgrades", () => {
     await expect(teamsShown(page)).toHaveCount(0);
   });
 
+  test("another game blocks starting over, then all profiles and drafts are erased", async ({
+    page,
+    context,
+  }) => {
+    const older = "ballgameimport" + "a".repeat(32);
+    const copy = `rxdb-dexie-${older}--0--engineGames`;
+    await page.evaluate(
+      async ({ older, copy }) => {
+        const game = { setup: { seasonGameId: "g1" }, stateSnapshot: { state: { pitchKey: 24 } } };
+        const draft = JSON.stringify({
+          teamId: "ct1",
+          state: { lineup: [], pitchers: [], bench: [] },
+        });
+        const prefs = { local: {}, tab: { "teamDraft:ct1": draft } };
+        localStorage.setItem(
+          "blipit:legends:profiles",
+          JSON.stringify({
+            active: { name: "ballgame" },
+            previous: [{ name: older, prefs, left: "2026-01-01" }],
+          }),
+        );
+        localStorage.setItem("seasonGameInProgress:g1", JSON.stringify(game));
+        localStorage.setItem("seasonGameWasLast", "g1");
+        sessionStorage.setItem("teamDraft:new", draft);
+        sessionStorage.setItem("gameLeft", JSON.stringify(game));
+        localStorage.setItem("blipit:countingOff", "1");
+        await new Promise<void>((resolve, reject) => {
+          const request = indexedDB.open(copy);
+          request.onupgradeneeded = () => request.result.createObjectStore("docs").put(game, "g1");
+          request.onsuccess = () => {
+            request.result.close();
+            resolve();
+          };
+          request.onerror = () => reject(request.error);
+        });
+      },
+      { older, copy },
+    );
+
+    const present = () =>
+      page.evaluate(
+        async (name) => [
+          (await indexedDB.databases()).some((db) => db.name === name),
+          localStorage.getItem("blipit:legends:profiles") !== null,
+          localStorage.getItem("seasonGameInProgress:g1") !== null,
+          localStorage.getItem("seasonGameWasLast") !== null,
+          sessionStorage.getItem("teamDraft:new") !== null,
+          sessionStorage.getItem("gameLeft") !== null,
+        ],
+        copy,
+      );
+    const intact = Array(6).fill(true);
+    await page.goto("/teams");
+    await expect(teamsShown(page).getByText("Visitors")).toBeVisible();
+    expect(await present()).toEqual(intact);
+    await downgradeTeams(page, { breakOne: true });
+    await page.reload();
+    const erase = page.getByTestId("erase-data");
+    await erase.click();
+    await expect(page.getByRole("button", { name: "Keep my data" })).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(erase).toBeFocused();
+    expect(await present()).toEqual(intact);
+
+    const other = await context.newPage();
+    await other.goto("/teams");
+    await expect(other.getByTestId("data-upgrade-failed")).toBeVisible();
+    await erase.click();
+    await page.getByTestId("confirm-erase-data").click();
+    await expect(page.getByTestId("data-upgrade-failed").getByRole("status")).toContainText(
+      "Close other tabs",
+    );
+    expect(await present()).toEqual(intact);
+    await other.close();
+
+    await erase.click();
+    await page.getByTestId("confirm-erase-data").click();
+    await page.waitForURL("/");
+    await page.goto("/teams");
+    await expect(page.getByTestId("manage-teams-create-button")).toBeVisible();
+    await expect(teamsShown(page)).toHaveCount(0);
+    expect(await present()).toEqual(Array(6).fill(false));
+    expect(await page.evaluate(() => localStorage.getItem("blipit:countingOff"))).toBe("1");
+  });
+
+  test("a blocked deletion stays on the warning even if the browser finishes it later", async ({
+    page,
+  }) => {
+    await downgradeTeams(page, { breakOne: true });
+    await page.goto("/teams");
+    const screen = page.getByTestId("data-upgrade-failed");
+    await expect(screen).toBeVisible();
+    // An older app without the shared profile lock can still have a connection open.
+    const name = "rxdb-dexie-ballgame--1--teams";
+    const blocked = await page.evaluateHandle(
+      (database) =>
+        new Promise<IDBDatabase>((resolve, reject) => {
+          const request = indexedDB.open(database);
+          request.onsuccess = () => resolve(request.result);
+          request.onerror = () => reject(request.error);
+        }),
+      name,
+    );
+    const confirm = async () => {
+      await screen.getByTestId("erase-data").click();
+      await screen.getByTestId("confirm-erase-data").click();
+    };
+    await confirm();
+    const warning = screen.getByRole("status");
+    await expect(warning).toContainText("Not everything could be erased");
+    await blocked.evaluate((db) => db.close());
+    await expect
+      .poll(() =>
+        page.evaluate(
+          async (database) => (await indexedDB.databases()).some((db) => db.name === database),
+          name,
+        ),
+      )
+      .toBe(false);
+    await expect(warning).toContainText("Not everything could be erased");
+    await confirm();
+    await page.waitForURL("/");
+  });
+
   test("two tabs that upgrade at the same time lose nothing", async ({ page, context }) => {
     const { ids, name } = await downgradeTeams(page, { copies: 400 });
     const other = await context.newPage();

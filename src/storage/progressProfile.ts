@@ -1,6 +1,6 @@
 // This file must stay independent of the game. Both entry points use it before opening RxDB.
 export const PROFILE_LOCK = "blipit-legends-progress";
-const KEY = "blipit:legends:profiles";
+export const PROFILE_KEY = "blipit:legends:profiles";
 // Backup files name these keys. Keep a key that the game stops using, or older files won't open.
 const localKeys = new Set([
   "ballgame:demoSeedDone",
@@ -36,7 +36,7 @@ const tabKeys = new Set([
   "league_wizard_v1",
   "leagueGameChoicesFollowed",
 ]);
-const allowed = (key: string, tab: boolean) =>
+export const isProfileKey = (key: string, tab: boolean) =>
   tab
     ? tabKeys.has(key) || /^teamDraft:.+$/.test(key)
     : localKeys.has(key) || /^seasonGameInProgress:.+$/.test(key);
@@ -51,7 +51,7 @@ const read = (storage: Storage, tab: boolean): Values => {
   const values: Values = {};
   for (let i = 0; i < storage.length; i++) {
     const key = storage.key(i);
-    if (key && allowed(key, tab)) values[key] = storage.getItem(key)!;
+    if (key && isProfileKey(key, tab)) values[key] = storage.getItem(key)!;
   }
   return values;
 };
@@ -68,7 +68,7 @@ export function validatePreferences(prefs: Preferences): void {
     if (!values || typeof values !== "object" || Array.isArray(values))
       throw new Error("Invalid settings.");
     for (const [key, value] of Object.entries(values)) {
-      if (!allowed(key, tab) || typeof value !== "string")
+      if (!isProfileKey(key, tab) || typeof value !== "string")
         throw new Error(
           "This backup has a setting that this version of Legends doesn't know. Update the game, then try again.",
         );
@@ -90,7 +90,7 @@ const apply = (prefs: Preferences) => {
 const legacy: Directory = { active: { name: "ballgame" }, previous: [] };
 export const validName = (name: string) => /^ballgame(?:import[a-f0-9]{32})?$/.test(name);
 export function directory(): Directory {
-  const stored = localStorage.getItem(KEY);
+  const stored = localStorage.getItem(PROFILE_KEY);
   if (!stored) return legacy;
   const result: Directory = JSON.parse(stored);
   if (
@@ -111,8 +111,8 @@ export function databaseName(): string {
 }
 function write(record: Directory) {
   const serialized = JSON.stringify(record);
-  localStorage.setItem(KEY, serialized);
-  if (localStorage.getItem(KEY) !== serialized)
+  localStorage.setItem(PROFILE_KEY, serialized);
+  if (localStorage.getItem(PROFILE_KEY) !== serialized)
     throw new Error("Could not select the saved games.");
 }
 
@@ -152,6 +152,42 @@ export function selectProfile(next: Profile, prefs: Preferences) {
   }
 }
 
+/** Each game holds a shared lock until it leaves. A failed upgrade cannot write
+ * again without reloading, so it can give up its own lock before asking to erase. */
+let leave: (() => Promise<unknown>) | undefined;
+export class ProgressInUse extends Error {}
+
+export async function releaseFailedGame() {
+  if (!leave) return;
+  // Keep this tab's lock if another game is already open. The exclusive
+  // request below also checks for tabs that open during the handoff.
+  const { held } = await navigator.locks.query();
+  if (held?.filter(({ name }) => name === PROFILE_LOCK).length !== 1) throw new ProgressInUse();
+  await leave();
+  leave = undefined;
+}
+
+export async function holdProfile(start: () => Promise<void>) {
+  if (!navigator.locks) return start();
+  const held = navigator.locks.request(PROFILE_LOCK, { mode: "shared" }, async () => {
+    let release: () => void;
+    const closed = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    leave = () => {
+      release();
+      return held;
+    };
+    window.addEventListener("pagehide", () => release(), { once: true });
+    window.addEventListener("pageshow", (event) => {
+      if (event.persisted) window.location.reload();
+    });
+    await start();
+    await closed;
+  });
+  await held;
+}
+
 export async function exclusive<T>(run: () => Promise<T>): Promise<T> {
   if (!navigator.locks)
     throw new Error("This browser cannot safely switch progress. Use a browser with Web Locks.");
@@ -160,7 +196,7 @@ export async function exclusive<T>(run: () => Promise<T>): Promise<T> {
     { mode: "exclusive", ifAvailable: true },
     async (lock) => {
       if (!lock)
-        throw new Error(
+        throw new ProgressInUse(
           "Close the other Legends tabs or app windows on this site, then try again.",
         );
       undoInterruptedSwitch();
