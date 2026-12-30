@@ -77,7 +77,7 @@ export const throwFor = (aim: Aim): Ball => {
 export const movedLoose = (
   flyBall: NonNullable<BatPhysics["flyBall"]>,
   { from: [x, z], height, velocity, spin }: Ball,
-  { startTick, weather, ticks, toward }: Following,
+  { startTick, weather, ticks, toward, after = Infinity }: Following,
 ): BallPath => {
   const start = { x, y: Math.max(height, moundHeight(x, z)) + RADIUS, z };
   const points: BallPoint[] = [[0, x, start.y - RADIUS, z]];
@@ -86,6 +86,7 @@ export const movedLoose = (
   let lands: number | null = null;
   let arrives: number | null = null;
   let [before, gone] = [0, 0];
+  let stopped = false as boolean;
 
   flyBall({ position: start, velocity, spin, weather }, (moment) => {
     const { seconds, position, spin: turn, down, touch } = moment;
@@ -108,7 +109,8 @@ export const movedLoose = (
       points.push([tick, keep(position.x, 3), keep(above, 3), keep(position.z, 3)]);
       if (touch || down) spins.push([tick, keep(turn.x, 3), keep(turn.y, 3), keep(turn.z, 3)]);
     }
-    return false;
+    stopped = !down && arrives !== null && tick >= arrives + after && whole(STEP);
+    return stopped;
   });
   const end = points[points.length - 1]![0];
   return {
@@ -119,7 +121,23 @@ export const movedLoose = (
     leaves: null,
     ...(toward && { arrives: arrives ?? end }),
     ...(strikes.length > 0 && { strikes }),
+    ...(stopped &&
+      toward && {
+        leftHand: { from: [x, z] as const, height, velocity, spin, ...toward },
+      }),
   };
+};
+
+/** All of a throw that was worked out only until just after it arrived. */
+export const wholeThrow = (
+  path: BallPath,
+  { weather, physics }: { weather?: Weather; physics?: BatPhysics },
+  ticks: number,
+): BallPath => {
+  if (!path.leftHand || !physics?.flyBall) return path;
+  const { dir, far, ...ball } = path.leftHand;
+  const following = { startTick: path.startTick, weather, ticks, toward: { dir, far } };
+  return movedLoose(physics.flyBall, ball, following);
 };
 
 interface Following {
@@ -128,4 +146,6 @@ interface Following {
   ticks: number;
   /** For a throw: which way its target is, and how far. */
   toward?: Pick<Aim, "dir" | "far">;
+  /** Ticks to work out once a throw has arrived. Until it lies still when absent. */
+  after?: number;
 }

@@ -70,6 +70,7 @@ import {
   thrownPath,
   TICKS,
   TURN,
+  wholeThrow,
 } from "../physics";
 import type { Dice } from "../random";
 import { caughtFly, contested, forcedTo, outsNow, running } from "./live";
@@ -443,6 +444,14 @@ const laneFor = (play: LivePlay, f: FielderNow, at: GroundSpot) => {
   return { at: past, aside: stepAside(play, f, past) && aside };
 };
 
+/** Ticks past its target that a throw is worked out at first. Most of them are in a glove by then. */
+const PAST_TARGET = 5;
+/** The rest of a throw that got past its target with nobody holding it. */
+const followThrow = ({ ball, tick }: LivePlay, hands: Hands) => {
+  if (ball.mode === "thrown" && tick > ball.path.startTick + (ball.path.arrives ?? 0) + 1)
+    ball.path = wholeThrow(ball.path, hands, TICKS);
+};
+
 const throwBall = (
   play: LivePlay,
   f: FielderNow,
@@ -487,6 +496,8 @@ const throwBall = (
         weather: hands.weather,
         physics: hands.physics,
         targetHeight,
+        // The picture needs all of it, whoever catches it.
+        ...(!play.track && { after: PAST_TARGET }),
         ...(fromKnees && { releaseHeight: 0.84 }),
       },
     ),
@@ -992,7 +1003,7 @@ const moveBall = (
         });
         endLunge(play, near);
         near.busyUntil = tick + PAST;
-        release(play, result.kind === "missed" ? ball.path : result.path);
+        release(play, result.kind === "missed" ? wholeThrow(ball.path, hands, TICKS) : result.path);
         return;
       }
     }
@@ -1076,6 +1087,7 @@ export const tickPlay = (
 ): boolean => {
   const before = facts.length;
   play.tick++;
+  followThrow(play, hands);
   const held = play.ball.mode === "held" ? play.ball : null;
   const clock = physical ? fieldClock(play) : undefined;
   for (const f of play.fielders) {

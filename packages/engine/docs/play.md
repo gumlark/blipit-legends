@@ -33,7 +33,7 @@ The masks of the catcher and the plate umpire are in the way of a ball that goes
 
 Compared with the formulas below, a ball in the air lands within a meter. On the ground it differs: Rapier lets a hard ground ball slide until it grips, so the hardest ones stop well before the fence. Fielders expect that: `forecastBall` lets a ball slide and slow down before it rolls.
 
-Most balls are fielded soon, so a path first ends 3 seconds after the ball came down and is marked `goesOn`. `stepPlay` works out the whole path when a play lasts that long. It is the same path, only longer.
+Most balls are fielded soon, so a path first ends 3 seconds after the ball came down and is marked `goesOn`. `stepPlay` works out the whole path when a play lasts that long. It is the same path, only longer. In a game that nobody watches a throw ends 0.1 seconds past its target, because it is nearly always caught there. It keeps how it left the hand (`leftHand`), and `wholeThrow` works out the rest if it got by.
 
 Without `flyBall`, in unit fixtures and comparisons, the formulas move the ball: `spinningPath` takes the measured ball centre from `launch.origin` and subtracts the 36.8 mm radius once. Path heights measure clearance under the ball. Zero means ground contact. The top of a wall uses the same clearance, while a side impact occurs one radius before the centre reaches the wall. Gravity, wind relative to the ball, drag and lift act every 10 ms. Pitches and batted balls use the same air density from temperature and the same [spin-dependent lift curve](https://baseball.physics.illinois.edu/lift.pdf). Lift acts along the cross product of the spin vector and the air-relative velocity. The spin parameter stops at 0.6, the high end of the measured range.
 

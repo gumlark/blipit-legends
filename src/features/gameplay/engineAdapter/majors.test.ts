@@ -14,7 +14,8 @@ it(
     const tally = new SeasonTally();
     const fixture = majorsSchedule();
     for (let g = 0; g < GAMES; g++) {
-      tally.play(fixture(g), physics);
+      // No picture, so nobody has to keep where everyone was.
+      tally.play({ ...fixture(g), tracks: false }, physics);
       if (g % 10 === 0) await new Promise((done) => setTimeout(done));
     }
     const league = tally.sum();
