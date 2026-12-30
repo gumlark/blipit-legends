@@ -21,7 +21,11 @@ export class FreeCamera {
   ) {
     this.controls = new OrbitControls(camera, canvas);
     this.controls.maxPolarAngle = Math.PI / 2 - 0.03;
-    this.controls.minDistance = 3;
+    this.controls.minDistance = 0.6;
+    // Toward the fingers or the mouse, not toward the middle of the picture.
+    this.controls.zoomToCursor = true;
+    // Two fingers walk over the field, not up into the sky.
+    this.controls.screenSpacePanning = false;
     this.controls.maxDistance = 90;
     this.controls.keyPanSpeed = 24;
     this.tabIndex = canvas.tabIndex;
