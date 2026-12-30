@@ -14,9 +14,8 @@ const ROOM = 0.78;
 const FURTHEST = 1.1;
 /** Seconds it takes to step aside, and to be back in place for a slap or a stop. */
 const EASE = 0.3;
-/** Metres aside for each metre of the way since the start and until the end of it. Pushed further, he
- * would set off backward. */
-const ASIDE = 0.6;
+/** Share of a step that is left at least when somebody is held up. With less he would step backward. */
+const ONWARD = 0.1;
 const ROUNDS = 30;
 /** Only people who come this close to each other can end up in each other's way. */
 const NEAR = ROOM + 1.3;
@@ -53,14 +52,6 @@ const plan = (actor: ActorDraft, from: number, count: number): Walk => {
     let ease = walk ? Math.min(t - walk.t0, walk.t1 - t, k * STEP, (count - 2 - k) * STEP) : 0;
     for (const reach of reaches) ease = Math.min(ease, Math.abs(reach.t - t) - reach.ease);
     free[k] = Math.max(0, Math.min(1, ease / EASE));
-  }
-  for (const order of [1, -1]) {
-    let come = 0;
-    for (let i = 1; i < count; i += 1) {
-      const k = order > 0 ? i : count - 1 - i;
-      come = free[k] > 0 ? come + Math.hypot(x[k] - x[k - order], z[k] - z[k - order]) : 0;
-      free[k] = Math.min(free[k], (ASIDE * come) / FURTHEST);
-    }
   }
   return { actor, x, z, free, seen, dx: numbers(), dz: numbers() };
 };
@@ -164,6 +155,21 @@ const calm = ({ x: atX, z: atZ, dx, dz, free }: Walk): void => {
         : Math.min(0, Math.max(planned, RAIL.before) - planned - outward);
     dx[k] += (Math.sign(atX[k]) * back) / 2;
     dz[k] += back / 2;
+  }
+  // Nor pushed back along his own way faster than he comes along it.
+  for (let k = 0; k < last; k += 1) {
+    const [x, z] = [atX[k + 1] - atX[k], atZ[k + 1] - atZ[k]];
+    const metres = Math.sqrt(x * x + z * z);
+    if (metres < TINY) continue;
+    const along = ((dx[k + 1] - dx[k]) * x + (dz[k + 1] - dz[k]) * z) / metres;
+    const short = -(1 - ONWARD) * metres - along;
+    const both = free[k] + free[k + 1];
+    if (short <= 0 || both === 0) continue;
+    const [first, second] = [free[k] / both, free[k + 1] / both];
+    dx[k] -= (x / metres) * short * first;
+    dz[k] -= (z / metres) * short * first;
+    dx[k + 1] += (x / metres) * short * second;
+    dz[k + 1] += (z / metres) * short * second;
   }
 };
 
