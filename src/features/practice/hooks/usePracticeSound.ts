@@ -19,6 +19,16 @@ const EARLY_CROWD = 0.3;
 /** Feet from which on a ball that stays in the park gets a hand. */
 const LONG = 330;
 
+/** Sound that only a later tap allowed is too late for a welcome. */
+const AT_ONCE_MS = 1500;
+
+interface Visit {
+  /** Another one every time, so that Walt starts with other words. */
+  seed: number;
+  /** Whether it goes on with an earlier practice. */
+  isBack: boolean;
+}
+
 interface Heard {
   from: number;
   to: number;
@@ -27,11 +37,12 @@ interface Heard {
 
 /**
  * Pitch, bat and net, as loud as they are in the 3D broadcast, and now and then a word from Walt.
- * No music. Another `seed` for every visit has him start with other words.
+ * No music.
  */
-export const usePracticeSound = (identity: string, paused: boolean, seed: number) => {
+export const usePracticeSound = (identity: string, paused: boolean, { seed, isBack }: Visit) => {
   const audio = React.useRef<StadiumAudio | null>(null);
   const walt = React.useRef<PracticeWalt | null>(null);
+  const greets = React.useRef(isBack);
   /** The ball on its way, as it is heard, and when it gets there by the clock on the wall. */
   const coming = React.useRef<{ hiss: Lasting; there: number } | null>(null);
   const swish = React.useRef<Lasting | null>(null);
@@ -44,7 +55,13 @@ export const usePracticeSound = (identity: string, paused: boolean, seed: number
     const unlock = () => void created.unlock();
     window.addEventListener("pointerdown", unlock);
     window.addEventListener("keydown", unlock);
-    unlock();
+    const opened = performance.now();
+    // While the picture loads, or he would talk into the first pitch.
+    void created.unlock().then(() => {
+      if (!greets.current || walt.current !== talker) return;
+      greets.current = false;
+      if (performance.now() - opened < AT_ONCE_MS) talker.welcomeBack();
+    });
     return () => {
       window.removeEventListener("pointerdown", unlock);
       window.removeEventListener("keydown", unlock);
@@ -105,8 +122,6 @@ export const usePracticeSound = (identity: string, paused: boolean, seed: number
 
   /** To be told of every swing once everybody has seen what came of it. */
   const onSwung = React.useCallback((swing: PracticeSwing) => walt.current?.swung(swing), []);
-  /** Practice goes on after an earlier visit. */
-  const onBack = React.useCallback(() => walt.current?.welcomeBack(), []);
 
-  return { onHeard, onSwing, onLanded, onSwung, onBack };
+  return { onHeard, onSwing, onLanded, onSwung };
 };

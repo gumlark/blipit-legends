@@ -68,10 +68,12 @@ describe("Walt at the cage", () => {
 
   it("notices the longest ball yet, once there are some to compare with", () => {
     const about = talks(1, anything);
-    const drive = (feet: number) => about({ came: "hit", feet });
+    const drive = (feet: number, isLongest = true) => about({ came: "hit", feet, isLongest });
     for (const feet of [260, 270, 280, 290, 300]) expect(drive(feet)).not.toEqual(of("newLongest"));
     expect(drive(301)).toEqual(of("newLongest"));
-    expect(drive(301)).not.toEqual(of("newLongest"));
+    // An earlier visit had a longer one.
+    expect(drive(302, false)).not.toEqual(of("newLongest"));
+    expect(drive(240)).not.toEqual(of("newLongest"));
   });
 
   it("is kind after three misses in a row, and only then", () => {
@@ -80,6 +82,7 @@ describe("Walt at the cage", () => {
     expect(about(miss)).not.toEqual(of("missesInARow"));
     expect(about(miss)).not.toEqual(of("missesInARow"));
     expect(about(miss)).toEqual(of("missesInARow"));
+    expect(about(miss)).not.toEqual(of("missesInARow"));
     about({ came: "foul" });
     about(miss);
     expect(about(miss)).not.toEqual(of("missesInARow"));
@@ -87,8 +90,8 @@ describe("Walt at the cage", () => {
 
   it("counts the swings he could not talk about", () => {
     const { about } = createRemarks(1, anything);
-    for (const feet of [260, 270, 280, 290, 300, 430]) about({ came: "hit", feet });
-    expect(about({ came: "hit", feet: 310 })()).not.toEqual(of("newLongest"));
+    for (const feet of [260, 270, 280, 290, 300]) about({ came: "hit", feet });
+    expect(about({ came: "hit", feet: 310, isLongest: true })()).toEqual(of("newLongest"));
     about({ came: "miss" });
     about({ came: "miss" });
     about({ came: "hit" });

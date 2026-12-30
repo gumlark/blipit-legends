@@ -15,7 +15,10 @@ const told = ({ angle = 15, feet, outcome = "in_play", ...rest }: Hit) => {
   const { result = null, touched = true, stopped = null } = rest;
   const event = { outcome, result, recorded: { launch: { angle, speed: 40, spray: 0 } } };
   const settled = { ...{ event, touched, stopped }, off: 0, loft: 0 } as unknown as Outcome;
-  return swingOf(settled, feet === undefined ? null : { t: 3, at: [0, 0, 0], feet }, false);
+  return swingOf(settled, feet === undefined ? null : { t: 3, at: [0, 0, 0], feet }, {
+    faster: true,
+    isLongest: false,
+  });
 };
 
 it.each([
@@ -30,5 +33,10 @@ it.each([
   ["other", { angle: 15, stopped: "screen" }],
   ["other", { angle: 60, outcome: "foul", stopped: "cage" }],
 ] as const)("tells Walt of a %s: %o", (came, hit) => {
-  expect(told(hit)).toEqual({ came, feet: "feet" in hit ? hit.feet : null, faster: false });
+  expect(told(hit)).toEqual({
+    came,
+    feet: "feet" in hit ? hit.feet : null,
+    faster: true,
+    isLongest: false,
+  });
 });

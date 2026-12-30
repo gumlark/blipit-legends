@@ -22,9 +22,9 @@ const cameOf = (
   return landing && landing.feet >= WELL_HIT ? "hit" : "other";
 };
 
-/** What Walt is told of a swing. `faster`: the pitches are, from here on. */
+/** What Walt is told of a swing. */
 export const swingOf = (
   outcome: Outcome,
   landing: Landing | null,
-  faster: boolean,
-): PracticeSwing => ({ came: cameOf(outcome, landing), feet: landing?.feet ?? null, faster });
+  news: Pick<PracticeSwing, "faster" | "isLongest">,
+): PracticeSwing => ({ came: cameOf(outcome, landing), feet: landing?.feet ?? null, ...news });

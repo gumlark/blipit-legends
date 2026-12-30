@@ -72,4 +72,26 @@ describe("createPracticeWalt", () => {
     await vi.waitFor(() => expect(speak).toHaveBeenCalledTimes(2));
     expect(speak.mock.calls[1]![0].text).toBe(speak.mock.calls[0]![0].text);
   });
+
+  it("fetches the list of recordings ahead, and is silent when it comes too late", async () => {
+    let clock = 0;
+    vi.spyOn(performance, "now").mockImplementation(() => clock);
+    let come = () => {};
+    const ready = vi.fn(() => new Promise<void>((done) => (come = done)));
+    const slow = { ...library, ready };
+    const walt = createPracticeWalt({ seed: 1, output: sound("running"), library: slow });
+    walt.setOn(true);
+    expect(ready).toHaveBeenCalledOnce();
+    walt.swung(LONG_ONE);
+    clock = 1600;
+    come();
+    await settle();
+    expect(speak).not.toHaveBeenCalled();
+    walt.swung(LONG_ONE);
+    clock = 2600;
+    come();
+    await vi.waitFor(() => expect(speak).toHaveBeenCalledOnce());
+    expect(speak.mock.calls[0]![0].within).toBeCloseTo(500);
+    vi.restoreAllMocks();
+  });
 });

@@ -9,6 +9,8 @@ export interface PracticeSwing {
   came: "miss" | "foul" | "grounder" | "popUp" | "hit" | "homer" | "other";
   /** How far it went, for a fair ball. */
   feet?: number | null;
+  /** Farther than any before it, those of earlier visits too. */
+  isLongest?: boolean;
   /** The pitches come in faster from here on. */
   faster?: boolean;
 }
@@ -41,7 +43,6 @@ export const createRemarks = (seed: number | string, canSay: CanSay): Remarks =>
   const said = new Set<string>();
   let clock = 0;
   let distances = 0;
-  let longest = 0;
   let misses = 0;
   let justSpoke = false;
   const roll = (sides: number) => parseInt(fnv1a(`${seed}|${++clock}`), 16) % sides;
@@ -54,11 +55,10 @@ export const createRemarks = (seed: number | string, canSay: CanSay): Remarks =>
   };
 
   /** Worth a remark every time, the best first. */
-  const special = ({ came, feet, faster }: PracticeSwing): PracticeMoment[] => {
+  const special = ({ came, feet, isLongest, faster }: PracticeSwing): PracticeMoment[] => {
     const far = feet ?? 0;
-    const isNews = distances >= LONGEST.after && far >= LONGEST.feet && far > longest;
+    const isNews = isLongest && distances >= LONGEST.after && far >= LONGEST.feet;
     if (feet) distances++;
-    longest = Math.max(longest, far);
     misses = came === "miss" ? misses + 1 : 0;
     return [
       ...(came === "homer" && far >= MOONSHOT ? (["moonshot"] as const) : []),

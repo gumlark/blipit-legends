@@ -8,7 +8,7 @@ import { createRemarks } from "./remarks";
 export type { PracticeSwing } from "./remarks";
 
 export interface PracticeWalt {
-  /** Practice is open again after an earlier visit, and sound is allowed. */
+  /** Practice is opened again after an earlier visit. To be told while the picture still loads. */
   welcomeBack(): void;
   /** Everybody has seen what came of a swing. Never before, or he gives it away. */
   swung(swing: PracticeSwing): void;
@@ -46,7 +46,11 @@ export const createPracticeWalt = ({
 
   const say = async (pick: () => string | null) => {
     if (!on) return;
+    const asked = performance.now();
     await library.ready();
+    const within = IN_TIME_MS - (performance.now() - asked);
+    // The list of recordings came too late.
+    if (within <= 0) return;
     // A line that waits for the sound to be allowed would come out in the middle of a pitch.
     const isHeard = output()?.context.state === "running";
     if (!on || talking || !isHeard || over.signal.aborted) return;
@@ -59,7 +63,7 @@ export const createPracticeWalt = ({
       text,
       energy: "calm",
       priority: PRIORITY.chatter,
-      within: IN_TIME_MS,
+      within,
     } as const;
     const isSaid = await voice.speak({ ...line, clips }, over.signal).catch(() => false);
     if (!isSaid) remarks.unheard(text);
@@ -72,6 +76,8 @@ export const createPracticeWalt = ({
     setPaused: (paused) => voice.setPaused(paused),
     setOn(next) {
       on = next;
+      // The first remark shouldn't have to wait for the list.
+      if (next) void library.ready();
       voice.setVolume(next ? 1 : 0);
     },
     dispose() {

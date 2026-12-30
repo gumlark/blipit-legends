@@ -129,7 +129,8 @@ const BattingStage: React.FunctionComponent<Props> = ({
     const { level, climbs } = settings;
     swings.current.push(isSolid(settled.event));
     const climbed = climbs && level < LEVELS - 1 && hasClimbed(swings.current);
-    onSwung(swingOf(settled, landing, climbed));
+    const isLongest = isFarthest(tally, settled.event, landing);
+    onSwung(swingOf(settled, landing, { faster: climbed, isLongest }));
     if (climbed) {
       setNews(`Level ${level + 2}! Faster pitches`);
       update({ level: level + 1 });
@@ -203,15 +204,8 @@ const BattingStage: React.FunctionComponent<Props> = ({
     playerLooks,
   });
   const marks = React.useRef<Landmark[]>(progress?.marks ?? []);
-  const { onHeard, onSwing, onLanded, onSwung, onBack } = usePracticeSound(identity, paused, seed);
-  const isReady = status.phase === "ready";
-  const isGreeted = React.useRef(progress === null);
-  React.useEffect(() => {
-    // Only once: another picture quality makes the picture ready again.
-    if (!isReady || isGreeted.current) return;
-    isGreeted.current = true;
-    onBack();
-  }, [isReady, onBack]);
+  const visit = { seed, isBack: progress !== null };
+  const { onHeard, onSwing, onLanded, onSwung } = usePracticeSound(identity, paused, visit);
   const onShown = (shown: Outcome, landing: Landing | null) => {
     setShown(true);
     swung(shown, landing);

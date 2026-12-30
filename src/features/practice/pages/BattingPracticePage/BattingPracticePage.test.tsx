@@ -42,7 +42,7 @@ vi.mock("@blipit/broadcast/components/BroadcastGate/useSavedLooks", () => {
 vi.mock("@blipit/broadcast/hooks/useBroadcastScene", () => ({ useBroadcastScene: vi.fn() }));
 vi.mock("@blipit/broadcast/audio", () => ({
   createStadiumAudio: () => ({
-    ...{ playSound, unlock: vi.fn(), dispose: vi.fn(), setVolume: vi.fn() },
+    ...{ playSound, unlock: () => Promise.resolve(), dispose: vi.fn(), setVolume: vi.fn() },
     ...{ setExcitement: vi.fn(), setPaused: vi.fn(), playCrowd: vi.fn() },
   }),
 }));
@@ -387,6 +387,19 @@ describe("batting", () => {
       expect(walt.swung).toHaveBeenCalledTimes(Number(swings()));
     }
     expect(shown).toHaveLength(1);
+  });
+
+  it("tells Walt how far a ball went, whether it is the longest, and of faster pitches", async () => {
+    await start();
+    let far;
+    for (let i = 0; i < 40 && !far; i++) {
+      play(2.2);
+      fireEvent.keyDown(window, { code: "Space" });
+      play(8);
+      far = walt.swung.mock.calls.map(([swing]) => swing).find(({ feet }) => feet);
+    }
+    expect(far).toMatchObject({ isLongest: true, faster: false });
+    expect(screen.getByTestId("practice-farthest")).toHaveTextContent(`${far.feet} ft`);
   });
 
   it("has the 3D game's picture and sound settings on a page of the pause menu", async () => {
