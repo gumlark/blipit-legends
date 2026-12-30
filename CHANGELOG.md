@@ -2,6 +2,33 @@
 
 Every release of BlipIt Baseball Legends, newest first. Releases began in December 2026.
 
+## 3.8.0
+
+- In batting practice, your touch alone decides when you swing, and the swipe counts until your finger lifts or a tenth of a second has passed. The bat comes down smoothly and meets the ball at the crack, for early and late swings too.
+- In 3D, every pitcher now has his own way of throwing, and keeps it: straight over the top, three-quarters or sidearm, with a high or a low leg kick, some with a straight leg, their back to the batter or their hands over their head, and some always from the stretch. They also wait for the pitch with the glove at the belt, the chest or the chin.
+- If you last played before March 17, 2026, BlipIt opens again with your teams, saves and stats. Since December 21 it could only say that your data couldn't be upgraded.
+- If the game ever crashes, you can copy a crash report and send it to us. It holds no teams, players or saves, and stays on the Contact page after a reload.
+- The crash page no longer says that your saves may be damaged, and it has a button to download the game again.
+- Players' faces and arms look less flat in 3D: light falls off in creases, eye sockets and under caps, helmets and masks, and the stripes of shadow on caps are softer.
+- In 3D, slides, dives and hard bounces on the dirt raise a little dust, and a foot on a foul line kicks up chalk. It drifts with the game's wind, and a damp field gives off less.
+- Night games in 3D look richer: deeper color and shade.
+- In 3D, the catcher now mostly stays down to lob the ball back to the pitcher, on a knee or out of the crouch, each in his own way. When he does stand up for it, he throws once he is on his feet.
+- In 3D, fielders catch a ball at chest height in front of the body, not with the glove over the head, and an outfielder who catches a low fly on the run takes the glove along.
+- In 3D, a pitch that hits the batter now really touches him, instead of stopping just short, and hands on hips rest closer to the body.
+- In 3D, players celebrate round each other instead of running through one another, and come out of the dugout one at a time.
+- In 3D, outfielders stop at the fence instead of running through it, feet stand on a base instead of in it, and neighbors on the bench no longer have an arm in each other.
+- In batting practice the bat no longer sounds hollow: the swish ends when the ball is hit, and the net of the cage is a quiet rustle without a thump.
+- A pitch no longer sounds like a drone. It is a soft rush of air that you notice when the ball is close.
+- In batting practice a catcher stands beside the cage. When the pitcher's basket is empty, he throws more balls in, a handful at a time, and the camera shows you.
+- A home run to straight center no longer falls through the ground: it lands on the grassy hill behind the fence, or bounces off the big wall. The camera in batting practice stays above the ground and the seats.
+- Batting practice shows your farthest hit on the screen all the time, home runs too.
+- The pause screen in batting practice says plainly what a swing does when you just tap: hit it up, straight or down.
+- In batting practice, the pitcher's arms no longer jump when the next pitch comes right after a foul ball.
+- After each pitch, batting practice says what was thrown and how fast. When you hit it, it also says how fast the ball came off the bat.
+- In batting practice the pitcher takes each ball from a basket beside him, and nobody jumps back to their spot between pitches. The balls in the basket tumble as he takes one, and more are thrown in when it is empty. The camera glides back to you after a hit.
+- Your swipe is drawn only when you swing.
+- After a phone takes the 3D picture away, batting practice comes back paused, with your level and hits kept.
+
 ## 3.7.0
 
 - Take batting practice in 3D with your own team, under Practice on the home page. See each batter in 3D as you pick one, and choose whether the pitcher throws right-handed or left-handed, there or from the pause screen. Tap anywhere, click or press Space when the outline of the strike zone is full. Flick up to lift the ball, or down to keep it low.

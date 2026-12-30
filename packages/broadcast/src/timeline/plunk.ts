@@ -1,7 +1,9 @@
 import type { Vec3 } from "@blipit/scene3d/field/geometry";
 import { BALL_RADIUS } from "@blipit/scene3d/field/geometry";
-import { jointsOf } from "@blipit/scene3d/motion";
-import { toWorld } from "@blipit/scene3d/timeline/sampling";
+import { jointsOf, REST_SKELETON } from "@blipit/scene3d/motion";
+import { isInside, placeBody } from "@blipit/scene3d/motion/bodyShape";
+import { solveTorso } from "@blipit/scene3d/motion/solver";
+import { toLocal, toWorld } from "@blipit/scene3d/timeline/sampling";
 
 import type { ActorDraft } from "./actorDraft";
 
@@ -20,6 +22,8 @@ const PARTS = [
   ["lowerarm_r", "hand_r", 0.045, "arm"],
   ["pelvis", "neck_01", 0.16, "trunk"],
 ] as const;
+
+type Limb = (typeof PARTS)[number];
 
 /** The same joint of the other arm or leg. */
 const OTHER_SIDE = {
@@ -48,7 +52,13 @@ export interface Plunk {
   part: PlunkedPart;
   /** Whether it is the arm or the leg away from the mound. */
   back: boolean;
+  /** Where on them that is: between which joints, and how far along. */
+  on: { limb: Limb; k: number };
 }
+
+/** Metres that a ball sinks into cloth and flesh, and the steps in which the cloth is looked for. */
+const SINKS_IN = 0.02;
+const FEELS = 0.003;
 
 /**
  * Metres closer that a part farther along the way has to be. A ball that would only just clear the
@@ -68,6 +78,44 @@ const between = (a: Vec3, b: Vec3, k: number): Vec3 => [
 ];
 const gapOf = (a: Vec3, b: Vec3): number => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
 
+/** The middle of the arm, leg or trunk at that spot. */
+const middleOf = (batter: ActorDraft, { limb, k }: Plunk["on"], t: number): Vec3 => {
+  const { pose, root } = batter.frame(t);
+  const joints = jointsOf(pose);
+  const [start, end] = [limb[0], limb[1]].map((bone) => toWorld(root, batter.scale, joints[bone]));
+  return between(start, end, k);
+};
+
+/**
+ * On to the clothes they really wear. The search goes by round limbs, and a leg is not as thick all
+ * around: without this a ball stopped short of it, as if by a force field.
+ */
+const ontoCloth = (batter: ActorDraft, { at, t, on }: Plunk): Vec3 => {
+  const { pose, root } = batter.frame(t);
+  const body = placeBody(pose, solveTorso(pose, REST_SKELETON), batter.track.physique, false);
+  const thick = (BALL_RADIUS - SINKS_IN) / batter.scale;
+  const middle = middleOf(batter, on, t);
+  const far = gapOf(at, middle);
+  for (let gone = 0; gone < far; gone += FEELS) {
+    const spot = between(at, middle, gone / far);
+    const local = toLocal(root, batter.scale, spot);
+    if (body.some((part) => isInside(part, local, thick, local))) return spot;
+  }
+  return at;
+};
+
+/** Where a ball is at `t` that has stayed on that spot since it got there, also as the knee bends. */
+export const staysOn = (batter: ActorDraft, plunk: Plunk, t: number): Vec3 => {
+  const [then, now] = [plunk.t, t].map((when) => middleOf(batter, plunk.on, when));
+  const { at } = plunk;
+  const moved: Vec3 = [
+    at[0] + now[0] - then[0],
+    at[1] + now[1] - then[1],
+    at[2] + now[2] - then[2],
+  ];
+  return ontoCloth(batter, { ...plunk, at: moved, t });
+};
+
 /** When a pitch is as far on its way as `at`, for one that is at `ball` now. */
 const levelWith = (at: Vec3, ballAt: (t: number) => Vec3, t: number): number => {
   const step = 0.002;
@@ -81,7 +129,7 @@ export const nearestPart = (
   ballAt: (t: number) => Vec3,
   { from, to }: { from: number; to: number },
 ): Plunk => {
-  const nearest = new Map<(typeof PARTS)[number], Plunk & { cost: number }>();
+  const nearest = new Map<Limb, Plunk & { cost: number }>();
   for (let t = from; t <= to; t += 0.002) {
     const ball = ballAt(t);
     const { pose, root } = batter.frame(t);
@@ -111,6 +159,7 @@ export const nearestPart = (
         off: gap,
         cost,
         part: partAt(part, k),
+        on: { limb, k },
         back: part !== "trunk" && place(b)[2] > other[2],
       });
     }
@@ -121,5 +170,7 @@ export const nearestPart = (
     .filter(({ cost }) => cost <= least + FIRST_COMES)
     .sort((a, b) => a.t - b.t || a.cost - b.cost);
   // Drawn aside, not ahead: a pitch keeps its pace to the end.
-  return { ...first, t: levelWith(first.at, ballAt, first.t) };
+  const plunk = { ...first, t: levelWith(first.at, ballAt, first.t) };
+  const onLimb = plunk.part === "arm" && first.on.limb[3] === "arm";
+  return onLimb ? plunk : { ...plunk, at: ontoCloth(batter, plunk) };
 };

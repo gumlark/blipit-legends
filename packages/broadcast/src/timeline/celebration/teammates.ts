@@ -11,6 +11,7 @@ import { isBelow } from "../dugoutWay";
 import { routeLength } from "../route";
 import type { ScriptDraft } from "../scriptDraft";
 import type { Stage } from "../stage";
+import { roundCrowd } from "./mob";
 
 export const sideOf = (team: 0 | 1): 1 | -1 => (team === 1 ? 1 : -1);
 
@@ -87,16 +88,36 @@ export const callOut = (
   });
 };
 
+/** Metres between two who come out one after the other: the gap in the rail takes one at a time. */
+const IN_FILE = 1.5;
+
+interface WayOut {
+  t: number;
+  to: GroundPoint;
+  yaw?: number;
+  pace?: number;
+  /** A crowd to go round, by its middle. */
+  crowd?: GroundPoint;
+  /** When the others are in the gap; whoever would be there with them waits for a moment. */
+  gaps?: number[];
+}
+
 /** Runs from the dugout to a spot, up the steps. Returns the arrival time. */
 export const runOut = (
   mate: ActorDraft,
-  { t, to, yaw, pace = RUSH }: { t: number; to: GroundPoint; yaw?: number; pace?: number },
+  { t: eager, to, yaw, pace = RUSH, crowd, gaps = [] }: WayOut,
 ): number => {
   const { team, visible } = mate.track;
-  mate.track.visible = [Math.min(visible[0], t), visible[1]];
-  const here = mate.where(t).at;
+  const here = mate.where(eager).at;
   const { before, inside, outside } = doorBetween(team!, here, to);
-  const via = [...(isBelow(here, team!) ? [before] : []), inside, outside, to];
+  const toGap = [...(isBelow(here, team!) ? [before] : []), inside];
+  const via = [...toGap, outside, ...(crowd ? roundCrowd(outside, to, crowd) : []), to];
+  const lead = routeLength([here, ...toGap]) / pace;
+  let t = eager;
+  for (const gap of [...gaps].sort((a, b) => a - b))
+    if (Math.abs(t + lead - gap) < IN_FILE / pace) t = gap + IN_FILE / pace - lead;
+  gaps.push(t + lead);
+  mate.track.visible = [Math.min(visible[0], t), visible[1]];
   const t1 = t + routeLength([here, ...via]) / pace + 0.6;
   mate.go({ t0: t, t1, via, yaw });
   return t1;

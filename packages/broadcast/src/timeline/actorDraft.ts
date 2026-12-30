@@ -29,6 +29,7 @@ import type {
   ReachConstraint,
 } from "@blipit/scene3d/timeline/types";
 
+import { formOf } from "./pitchingForm";
 import { offsetBy, travel } from "./route";
 
 export const FOREVER = 1e6;
@@ -64,6 +65,8 @@ interface MarkedMotion {
   clear?: boolean;
   /** Radians to the left between where the ball comes from and where it goes. */
   turn?: number;
+  /** Metres up at which a catch on the run is made. */
+  height?: number;
 }
 
 interface Move {
@@ -94,6 +97,8 @@ interface Move {
 
 /** Metres between glove and hand at which a ball passes unseen. */
 const TOGETHER = 0.1;
+/** Metres two hands that hold on to each other move apart and together all the same. */
+const DRIFT = 0.004;
 
 /** With time to spare, people first turn round, radians, and then set off. */
 const TURN_FIRST = 1.7;
@@ -122,6 +127,15 @@ export const runKeepsFacing = (
   const left = seconds - turnSeconds(round);
   return left > LEISURE && (topSpeed * seconds) / left < HURRY;
 };
+
+/** Thrown in the pitcher's own way. */
+const DELIVERIES = new Set<MotionName>([
+  "pitch_sign_nod",
+  "pitch_sign_shake",
+  "pitch_set",
+  "pitch_windup",
+  "pitch_stretch",
+]);
 
 /** Mutable builder for one actor. Later calls interrupt earlier ones from their start time on. */
 export class ActorDraft {
@@ -236,7 +250,9 @@ export class ActorDraft {
 
   private params(motion: MotionName, target?: Vec3): MotionParams {
     const side = RIGHT_HANDED.has(motion) ? "R" : this.side;
-    const params: MotionParams = { side, style: styleOf(personOf(this.track)) };
+    const person = personOf(this.track);
+    const params: MotionParams = { side, style: styleOf(person) };
+    if (DELIVERIES.has(motion)) params.form = formOf(person);
     return target ? { ...params, target } : params;
   }
 
@@ -314,14 +330,24 @@ export class ActorDraft {
   }
 
   /** Plays a motion so that its marker falls exactly at `at`. Returns when it ends. */
-  sync({ motion, marker, at, then = "stand", target, running, clear, turn }: MarkedMotion): number {
+  sync({
+    motion,
+    marker,
+    at,
+    then = "stand",
+    target,
+    running,
+    clear,
+    turn,
+    height,
+  }: MarkedMotion): number {
     const info = getMotionInfo(motion, this.params(motion));
     const lead = info.markers[marker] ?? info.duration / 2;
     const t0 = Math.max(0, at - lead);
     const end = at - lead + info.duration;
     this.interrupt(t0);
     this.push(motion, t0, end, t0 - (at - lead), target);
-    if (running || clear || turn) this.adjust({ running, clear, turn });
+    if (running || clear || turn || height) this.adjust({ running, clear, turn, height });
     this.finish(motion, { t0, end }, then);
     return end;
   }
@@ -395,6 +421,12 @@ export class ActorDraft {
     const last = this.track.segments[this.track.segments.length - 1];
     if (last.motion !== "catcher_crouch" || last.t0 >= t) return;
     this.play("catcher_rise_ball", Math.max(last.t0, t - this.lasts("catcher_rise_ball")), "stand");
+  }
+
+  /** Since when they have been crouching behind the plate, or null when they aren't. */
+  get crouchedSince(): number | null {
+    const { motion, t0 } = this.track.segments[this.track.segments.length - 1];
+    return motion === "catcher_crouch" ? t0 : null;
   }
 
   /** The soonest this motion's marker can come if they have to get up from a crouch first. */
@@ -601,10 +633,11 @@ export class ActorDraft {
     return handPoint(this.fresh(), t, hand);
   }
 
-  /** Closest point of the last exchange before the throwing arm opens. */
+  /** When glove and hand are last together before the throwing arm opens. */
   handsMeet(from: number, until: number): number {
     const track = this.fresh();
     let [closest, nearest] = [Infinity, from];
+    let later = { t: until, metres: Infinity };
     // Backward, because the hands part only just before the end.
     for (let t = until; t >= from; ) {
       const { pose } = sampleActor(track, t);
@@ -612,8 +645,10 @@ export class ActorDraft {
         ballPoint(pose, hand, track.throws),
       );
       const metres = Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
-      if (closest < TOGETHER && metres > closest) break;
+      // Held together they still drift by a hair: they part where they stop being hardly closer.
+      if (later.metres < TOGETHER && metres > later.metres - DRIFT) return later.t;
       if (metres < closest) [closest, nearest] = [metres, t];
+      later = { t, metres };
       // Hands far apart are not together a sixtieth of a second later either.
       t -= metres > 0.6 ? 1 / 30 : 1 / 60;
     }

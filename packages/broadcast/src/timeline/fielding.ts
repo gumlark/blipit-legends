@@ -102,7 +102,7 @@ const RUN = 6.4;
 /** Seconds they can take off those steps when the ball is on them. */
 const QUICKER = 0.35;
 /** Catches that people make standing still if there is time to get there first. */
-const CAUGHT_STANDING = new Set<MotionName>(["field_catch_high"]);
+const CAUGHT_STANDING = new Set<MotionName>(["field_catch_high", "field_catch_chest"]);
 /** Seconds before the catch by which they are there, at the earliest. */
 const WAITS_UNDER = 2.4;
 /** Metres a second on the way there. */
@@ -190,6 +190,7 @@ export const pursue = (
     at: t,
     running,
     target,
+    height: traveling ? at[1] : undefined,
     then: traveling ? "jog" : undefined,
   });
   if (traveling) actor.loop("stand", t + PULLS_UP);

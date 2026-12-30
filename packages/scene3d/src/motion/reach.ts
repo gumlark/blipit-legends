@@ -12,7 +12,7 @@ import {
   REST_SKELETON,
   type Side,
 } from "./skeleton";
-import { footTurn, solveJoint, solveTorso } from "./solver";
+import { footTurn, MAX_FOLD, solveJoint, solveTorso } from "./solver";
 import type { BodyPose } from "./types";
 import {
   add,
@@ -34,6 +34,8 @@ import {
 } from "./vec";
 
 const ARM_LIMIT = 0.535;
+/** From hip to ankle with the knee bent as far as it goes, metres. */
+const LEG_FOLDED = LEG_REACH * MAX_FOLD * 1.02;
 /** How far a wrist bends any way, and how far a forearm turns either way from thumb-up. */
 const WRIST_BENDS = 65 * DEG;
 const FOREARM_TURNS = 95 * DEG;
@@ -92,6 +94,25 @@ const legsAllow = (pose: BodyPose, shift: Vec3): Vec3 => {
   let [k, step] = [0, 0.5];
   for (let i = 0; i < 9; i += 1, step /= 2) if (fits(k + step)) k += step;
   return scale(shift, k);
+};
+
+/**
+ * How far down of `shift` the hips can go: a leg folds only so far, and lower than that they would
+ * push its foot into the ground.
+ */
+const foldsAllow = (pose: BodyPose, shift: Vec3): Vec3 => {
+  if (shift[1] >= 0) return shift;
+  const rotation = fromYawPitchRoll(pose.pelvisRot);
+  const legs = (["l", "r"] as const).map((side) => {
+    const socket = rotate(rotation, boneOffset(REST_SKELETON, `thigh_${side}`));
+    const hip = add(pose.pelvis, socket);
+    const ankle = side === "l" ? pose.footL : pose.footR;
+    const least = Math.min(LEG_FOLDED, length(sub(hip, ankle)));
+    // Straight above where the ankle is, the hip can come down to where the leg is folded.
+    const [x, y, z] = sub(add(hip, shift), ankle);
+    return Math.sqrt(Math.max(0, least * least - x * x - z * z)) - y;
+  });
+  return [shift[0], Math.min(0, shift[1] + Math.max(0, ...legs)), shift[2]];
 };
 
 interface WristAngles {
@@ -164,7 +185,8 @@ export const leanInto = (
     const short = length(line) - limit;
     if (short <= 0.001) break;
     const pull = scale(normalize(line), short);
-    const shift = legsAllow(next, [pull[0], clamp(pull[1], -0.25, 0.12), pull[2]]);
+    const wanted: Vec3 = [pull[0], clamp(pull[1], -0.25, 0.12), pull[2]];
+    const shift = foldsAllow(next, legsAllow(next, wanted));
     const [yaw, pitch, roll] = next.chestRot;
     const bend = clamp(-pull[1] * 0.9 + Math.hypot(pull[0], pull[2]) * 0.4, -0.12, 0.2);
     next = {

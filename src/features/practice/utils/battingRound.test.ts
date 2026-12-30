@@ -1,14 +1,24 @@
 import "fake-indexeddb/auto";
 
-import { sampleActor, sampleBall, sampleRoot } from "@blipit/scene3d/timeline/sampling";
+import type { SwingAnswer } from "@blipit/engine";
+import type { Vec3 } from "@blipit/scene3d/field/geometry";
+import { batSweetSpot, jointsOf } from "@blipit/scene3d/motion";
+import {
+  holdsBat,
+  sampleActor,
+  sampleBall,
+  sampleRoot,
+  toWorld,
+} from "@blipit/scene3d/timeline/sampling";
 import type { PitchEvent } from "@feat/gameplay/context/playEvents";
 import { loadGamePhysics } from "@feat/gameplay/engineAdapter/physics";
-import { practiceGame } from "@feat/gameplay/engineAdapter/practice";
+import { type PracticeGame, practiceGame } from "@feat/gameplay/engineAdapter/practice";
 import { beforeAll, describe, expect, it } from "vitest";
 
 import { startEngineGame } from "@test/helpers/engine";
 
 import { BattingRound, type Outcome } from "./battingRound";
+import { standsOf } from "./battingView";
 import { forgivingAt } from "./ladder";
 
 const FRAME = 1 / 60;
@@ -17,10 +27,10 @@ beforeAll(async () => {
   game = practiceGame(startEngineGame().view(), 7, await loadGamePhysics());
 });
 
-const newRound = (forgiving = { timing: 1, read: 1 }, slower = 3.5) => {
+const newRound = (forgiving = { timing: 1, read: 1 }, slower = 3.5, players = game) => {
   const outcomes: Outcome[] = [];
   const round = new BattingRound({
-    game: () => game,
+    game: () => players,
     choose: () => ({ kind: game.kinds[0]!, target: { x: 0, y: 0 } }),
     slower: () => slower,
     forgiving: () => forgiving,
@@ -43,6 +53,61 @@ const swingAt = (round: BattingRound, off = 0) => {
 };
 
 describe("batting practice", () => {
+  it.each(["R", "L"] as const)(
+    "never lets anybody jump between pitches, batting %s",
+    async (hand) => {
+      const view = startEngineGame().view();
+      const hands = view.handednessByTeam.map((team, i) =>
+        Object.fromEntries(
+          [...Object.keys(team), ...(view.lineupOrder[i] ?? [])].map((id) => [id, hand]),
+        ),
+      ) as typeof view.handednessByTeam;
+      const players = practiceGame(
+        { ...view, handednessByTeam: hands },
+        7,
+        await loadGamePhysics(),
+      );
+      const { round } = newRound(undefined, undefined, players);
+      expect(standsOf(round.picture.script)).toBe(hand === "R" ? -1 : 1);
+      const batter = () => round.picture.script.actors.find((actor) => actor.role === "batter")!;
+      const joints = (role: "P" | "batter") => {
+        const track = round.picture.script.actors.find((actor) => actor.role === role)!;
+        const { root, scale, pose } = sampleActor(track, round.time);
+        return Object.values(jointsOf(pose)).map((at) => toWorld(root, scale, at));
+      };
+      /** Where a bat a metre long ends, seen from the hands. */
+      const bat = () => {
+        const { root, pose } = sampleActor(batter(), round.time);
+        return toWorld({ ...root, at: [0, 0] }, 1, pose.batDir ?? [0, 0, 0]);
+      };
+      const all = () => [...joints("P"), ...joints("batter"), bat()];
+      let was = all();
+      for (let number = 1; number < 5; number++) {
+        for (let isLast = false; !isLast; ) {
+          const { release, plate } = round.picture;
+          // Missed by a lot, let go, hit.
+          if (number === 1 && round.time > release) round.swing({ since: 0 });
+          if (number === 3 && round.time > plate - 0.03) round.swing({ since: 0 });
+          // Tapped away as soon as it can be, or left to end by itself.
+          if (number % 2 === 0 || number === 3) round.skip();
+          isLast = round.isOver;
+          if (isLast) round.next();
+          else round.advance(FRAME);
+          expect(holdsBat(batter(), round.time)).toBe(true);
+          const is = all();
+          const moved = is.map((at, i) => Math.hypot(...at.map((v, n) => v - was[i]![n]!)));
+          // A swing and a throw are quicker than anything in between.
+          const isBetween = round.time < release - 0.2 || round.time > plate + 0.5;
+          if (isBetween || isLast) {
+            const limit = isLast ? 2 : 16;
+            expect(Math.max(...moved) / FRAME, `pitch ${number}`).toBeLessThan(limit);
+          }
+          was = is;
+        }
+      }
+    },
+  );
+
   it("sounds of the throw, the ball coming in and the net, and never of a mitt", () => {
     const heard = (round: BattingRound) =>
       round.picture.script.cues.flatMap((cue) => (cue.kind === "sound" ? [cue] : []));
@@ -211,30 +276,123 @@ describe("batting practice", () => {
     expect(outcomes.filter(({ event }) => event.result === "homerun").length).toBeGreaterThan(1);
   }, 60_000);
 
-  it("waits a moment for a finger that says where to, and lifts the ball when told", () => {
-    const { round, outcomes } = newRound();
-    const { release, plate } = round.picture;
-    run(round, () => round.time >= release + (plate - release) * 0.99);
+  /** Counts what the engine is asked, and starts at the first ball that is about to get there. */
+  const counted = () => {
+    const swings: SwingAnswer[] = [];
+    const players: PracticeGame = {
+      ...game,
+      pitch: (number, call) => {
+        const pitch = game.pitch(number, call);
+        const answer = (swing: SwingAnswer) => {
+          if (swing.swing !== false) swings.push(swing);
+          return pitch.answer(swing);
+        };
+        return { ...pitch, answer };
+      },
+    };
+    const made = newRound(forgivingAt(0), undefined, players);
+    const { release, plate } = made.round.picture;
+    run(made.round, () => made.round.time >= release + (plate - release) * 0.99);
+    return { ...made, swings };
+  };
+
+  it("asks the engine once, when the finger has said where to", () => {
+    const { round, outcomes, swings } = counted();
     round.swing({ since: 0, mayFlick: true, isTouch: true });
     round.advance(FRAME);
     round.advance(FRAME);
-    expect(outcomes).toHaveLength(0);
-    const { recorded } = round.picture.script.event as {
-      recorded: { swing: { aim: { y: number } } };
-    };
+    expect(swings).toHaveLength(0);
+    expect(round.isSwinging).toBe(true);
     round.steer("low");
-    const steered = round.picture.script.event as typeof round.picture.script.event & {
-      recorded: typeof recorded;
-    };
-    expect(steered.recorded.swing.aim.y).toBeGreaterThan(recorded.swing.aim.y);
+    // Whatever it does after that doesn't count.
+    round.steer("lift");
     run(round, () => outcomes.length > 0);
-    expect(outcomes).toHaveLength(1);
+    expect(swings).toHaveLength(1);
+    expect(outcomes).toMatchObject([{ height: "low" }]);
+  });
+
+  it("goes by the touch alone for when, however long the finger stays", () => {
+    const at = [1, 4, 60].map((frames) => {
+      const { round, outcomes, swings } = counted();
+      round.swing({ since: 0, mayFlick: true, isTouch: true });
+      for (let i = 0; i < frames && !outcomes.length; i++) round.advance(FRAME);
+      round.steer(null);
+      const waited = run(round, () => outcomes.length > 0);
+      expect(waited).toBeLessThan(0.3);
+      const [swing] = swings;
+      return swing && "at" in swing ? swing.at : null;
+    });
+    expect(at[0]).not.toBeNull();
+    expect(new Set(at).size).toBe(1);
+  });
+
+  it.each([
+    ["a tap", 0, 0.07, null],
+    ["a flick", 0, 0.03, "lift"],
+    ["a finger that stays", 0, 1, null],
+    ["an early tap", -0.04, 0.07, null],
+    ["a late tap", 0.04, 0.07, null],
+  ] as const)("brings the bat down to the ball without a jump, for %s", (_, off, lifts, height) => {
+    const { round } = newRound(forgivingAt(0));
+    const frame = 1 / 120;
+    run(round, () => round.time >= round.picture.plate - 0.02 + off);
+    while (round.time < round.picture.plate + off) round.advance(frame);
+    const seen = () => {
+      const { script } = round.picture;
+      const track = script.actors.find(({ role }) => role === "batter")!;
+      const { root, scale, pose } = sampleActor(track, round.time);
+      const { side } = track.segments.findLast(({ motion }) => motion.startsWith("bat_"))!.params;
+      return {
+        hand: toWorld(root, scale, pose.handR),
+        bat: toWorld(root, scale, batSweetSpot(pose, side)!),
+        ball: sampleBall(script, round.time)!,
+      };
+    };
+    const apart = (a: Vec3, b: Vec3) => Math.hypot(...a.map((v, i) => v - b[i]!));
+    let was = seen();
+    round.swing({ since: 0, mayFlick: true, isTouch: true });
+    let nearest = Infinity;
+    for (let t = 0; t < 0.6; t += frame) {
+      if (t < lifts && t + frame >= lifts) round.steer(height);
+      const { isSwinging } = round;
+      round.advance(frame);
+      const is = seen();
+      // Over the first frame he hardly moves, and the hands are never quicker than in a real swing.
+      expect(apart(is.hand, was.hand), t.toFixed(3)).toBeLessThan(t < frame ? 0.05 : 0.4);
+      if (isSwinging && !round.isSwinging) expect(round.hitAt).not.toBeNull();
+      if (round.hitAt !== null) nearest = Math.min(nearest, apart(is.bat, is.ball));
+      was = is;
+    }
+    expect(nearest).toBeLessThan(0.35);
+  });
+
+  it("doesn't throw the pitcher back when somebody hits it late", () => {
+    const { round } = newRound(forgivingAt(0));
+    const frame = 1 / 60;
+    run(round, () => round.time >= round.picture.plate + 0.06);
+    const hands = () => {
+      const track = round.picture.script.actors.find(({ role }) => role === "P")!;
+      const { root, scale, pose } = sampleActor(track, round.time);
+      return [pose.handR, pose.handL].map((hand) => toWorld(root, scale, hand));
+    };
+    round.swing({ since: 0, mayFlick: true, isTouch: true });
+    let [was, clock] = [hands(), round.time];
+    let wentBack = 0;
+    for (let t = 0; t < 0.5; t += frame) {
+      round.advance(frame);
+      const is = hands();
+      is.forEach((hand, i) => expect(Math.hypot(...hand.map((v, k) => v - was[i]![k]!))).toBeLessThan(0.13)); // prettier-ignore
+      wentBack = Math.max(wentBack, clock - round.time);
+      [was, clock] = [is, round.time];
+    }
+    expect(wentBack).toBeGreaterThan(0.01);
   });
 
   it("keeps the hitter in the box with the bat, whatever comes of it", () => {
     const { round } = newRound();
     for (let i = 0; i < 6; i++) {
       swingAt(round);
+      run(round, () => !round.isSwinging);
       const batter = round.picture.script.actors.find(({ role }) => role === "batter")!;
       const [now, later] = [round.time, round.time + 8].map((t) => sampleRoot(batter, t).at);
       expect(Math.hypot(later![0] - now![0], later![1] - now![1])).toBeLessThan(0.6);

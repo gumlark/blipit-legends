@@ -45,13 +45,14 @@ vi.mock("@blipit/broadcast/audio", () => ({
 const scene = {
   prepare: vi.fn(() => false),
   measure: vi.fn(),
-  render: vi.fn(),
+  render: vi.fn((_: any) => {}),
   resize: vi.fn(),
   setUpPractice: vi.fn((_: string) => {}),
   setScoreboard: vi.fn((_: any) => {}),
   markPractice: vi.fn(),
   helpHitter: vi.fn((_: unknown) => {}),
   pushNet: vi.fn(),
+  fillBasket: vi.fn((_: unknown[]) => {}),
   react: vi.fn(),
 };
 const teams = [
@@ -182,10 +183,13 @@ describe("batting", () => {
   it("swings with the button or Space, counts it, and throws the next pitch", async () => {
     await start();
     play(2.2);
+    // What is coming stays a secret until the swing.
+    expect(screen.getByTestId("practice-result")).toBeEmptyDOMElement();
     fireEvent.pointerDown(screen.getByTestId("swing-button"), { button: 0, pointerType: "touch" });
     play(0.6);
     expect(swings()).toBe("1");
     expect(screen.getByTestId("practice-result")).toHaveTextContent(/early|late|perfect|feet/i);
+    expect(screen.getByTestId("practice-pitch")).toHaveTextContent(/^[A-Z][a-z]+, \d{2,3} mph$/);
     expect(sendEvent).toHaveBeenCalledWith("practice_controls", {
       ...{ mode: "batting", control: "touch", side: "off" },
     });
@@ -232,6 +236,39 @@ describe("batting", () => {
     play(2);
     expect(swishes()).toHaveLength(1);
     expect(playSound).not.toHaveBeenCalledWith("backstop", expect.anything(), expect.anything());
+  });
+
+  it("draws the swipe only for a swing, and only until the bat gets there", async () => {
+    await start();
+    const stage = screen.getByTestId("batting-stage");
+    const line = () => stage.querySelector("polyline")!.getAttribute("points") ?? "";
+    const finger = (type: "pointerDown" | "pointerMove" | "pointerUp", clientY: number) =>
+      fireEvent[type](stage, {
+        button: 0,
+        pointerId: 1,
+        pointerType: "touch",
+        clientX: 50,
+        clientY,
+      });
+    // The ball is still in the pitcher's hand.
+    finger("pointerDown", 300);
+    finger("pointerMove", 250);
+    finger("pointerUp", 250);
+    expect(line()).toBe("");
+    play(2.2);
+    finger("pointerDown", 300);
+    finger("pointerMove", 295);
+    const drawn = line();
+    expect(drawn).not.toBe("");
+    // Long decided, and the bat is still on its way.
+    play(0.05);
+    finger("pointerMove", 200);
+    expect(line().length).toBeGreaterThan(drawn.length);
+    const until = line();
+    play(0.3);
+    finger("pointerMove", 100);
+    expect(line()).toBe(until);
+    await waitFor(() => expect(line()).toBe(""), { timeout: 2000 });
   });
 
   it("moves the Swing button to the left and remembers it", async () => {
@@ -330,8 +367,8 @@ describe("batting", () => {
     fireEvent.click(choices.getByRole("button", { name: "Fastballs" }));
     expect(screen.getByRole("button", { name: "Pitches: fastballs" })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Pause" }));
-    fireEvent.click(screen.getByRole("button", { name: "Lift" }));
-    expect(screen.getByRole("button", { name: "Lift" })).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(screen.getByRole("button", { name: "Up" }));
+    expect(screen.getByRole("button", { name: "Up" })).toHaveAttribute("aria-pressed", "true");
     fireEvent.click(screen.getByRole("button", { name: "Go on" }));
     play(3);
     expect(swings()).toBe("0");
@@ -340,13 +377,22 @@ describe("batting", () => {
   it("changes the pitchers' hand from the pause screen, from the next pitch on", async () => {
     await start();
     const arm = () => scene.setUpPractice.mock.lastCall![0];
+    let late = 0;
+    scene.render.mockImplementation(({ script }) => {
+      const throws = script.actors.find(({ role }: { role: string }) => role === "P").throws;
+      if (throws !== arm()) late += 1;
+    });
     for (const hand of ["L", "R", "L"]) {
       fireEvent.click(screen.getByRole("button", { name: "Pause" }));
       fireEvent.change(screen.getByLabelText("Pitcher throws"), { target: { value: hand } });
       fireEvent.click(screen.getByRole("button", { name: "Go on" }));
-      play(8);
+      // Frame by frame, so that React gets to work in between as it does in a browser.
+      for (let t = 0; t < 8; t += 0.05) play(0.05);
       expect(arm()).toBe(hand);
     }
+    // The screen and the basket change sides with the pitcher, a picture later at most.
+    expect(late).toBeLessThanOrEqual(3);
+    scene.render.mockReset();
   });
 
   it("turns the timing help and the strike zone box off, and remembers it", async () => {
@@ -382,11 +428,45 @@ describe("batting", () => {
     );
   });
 
-  it("says why when there is no 3D picture", async () => {
-    const failed = { phase: "failed", reason: "It could not be loaded." } as never;
-    vi.mocked(useBroadcastScene).mockReturnValue(failed);
+  it("offers another try when there is no 3D picture, and keeps the swings", async () => {
+    await start();
+    play(2.2);
+    fireEvent.keyDown(window, { code: "Space" });
+    play(0.6);
+    expect(swings()).toBe("1");
+    const ready = vi.mocked(useBroadcastScene).getMockImplementation()!;
+    vi.mocked(useBroadcastScene).mockReturnValue({ phase: "failed", reason: "Lost" } as never);
+    // The next pitch would come.
+    play(4);
+    // Nothing goes on behind the message.
+    expect(fireEvent.keyDown(window, { code: "Space" })).toBe(true);
+    fireEvent.keyDown(window, { code: "KeyP" });
+    const message = screen.getByTestId("practice-no-picture");
+    expect(within(message).getByRole("alert")).toHaveTextContent("3D picture isn't working");
+    expect(screen.queryByText("Paused")).not.toBeInTheDocument();
+    scene.setScoreboard.mockClear();
+    scene.setUpPractice.mockClear();
+    vi.mocked(useBroadcastScene).mockImplementation(ready);
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(vi.mocked(useBroadcastScene).mock.lastCall![0].attempt).toBe(1);
+    // It waits for the player.
+    expect(screen.getByText("Paused")).toBeVisible();
+    expect(swings()).toBe("1");
+    expect(scene.setUpPractice).toHaveBeenCalled();
+  });
+
+  it("says why when the picture can't be downloaded", async () => {
+    vi.mocked(useBroadcastScene).mockReturnValue({
+      phase: "failed",
+      reason: "",
+      cause: "download",
+    } as never);
+    vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
     open();
     fireEvent.click(screen.getByTestId("start-practice"));
-    expect(await screen.findByText(/It could not be loaded/)).toBeInTheDocument();
+    expect(await screen.findByText(/You're offline/)).toBeInTheDocument();
+    vi.mocked(vi.spyOn(navigator, "onLine", "get")).mockRestore();
+    fireEvent.click(screen.getByRole("button", { name: "Choose another player" }));
+    expect(screen.getByTestId("start-practice")).toBeVisible();
   });
 });

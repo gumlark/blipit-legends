@@ -1,8 +1,11 @@
 import * as React from "react";
 
+import CrashReport from "@feat/gameplay/components/CrashScreen/CrashReport";
+import { Heading, Text } from "@feat/gameplay/components/CrashScreen/styles";
 import { useBackFromHelp } from "@feat/help/hooks/useBackFromHelp";
 import { ContactPage as Contact } from "@gumlark/blipit-components/game/Contact/index";
 import WithFooter from "@shared/components/PageLayout/WithFooter";
+import { lastCrash } from "@shared/utils/crashReport";
 import {
   buildIssueUrl,
   buildReportEmailUrl,
@@ -10,6 +13,8 @@ import {
   describeReport,
 } from "@shared/utils/reportLinks";
 import { useSearchParams } from "react-router";
+
+import { LastCrash } from "./styles";
 
 const ISSUE_FORMS = [
   {
@@ -38,6 +43,7 @@ const ISSUE_FORMS = [
 const ContactPage: React.FunctionComponent = () => {
   const handleBack = useBackFromHelp("/");
   const [searchParams] = useSearchParams();
+  const [crash] = React.useState(lastCrash);
   const fromDataUpgrade = searchParams.get("source") === "data-upgrade";
   const code = /^\w{1,20}$/.exec(searchParams.get("code") ?? "")?.[0];
   const details = describeReport({
@@ -58,6 +64,16 @@ const ContactPage: React.FunctionComponent = () => {
         fromDataUpgrade={fromDataUpgrade}
         code={code}
       />
+      {crash && (
+        <LastCrash aria-labelledby="last-crash">
+          <Heading id="last-crash">The game crashed on this device</Heading>
+          <Text>
+            That was on {new Date(crash.at).toLocaleString()}. The crash report helps us find out
+            why.
+          </Text>
+          <CrashReport report={crash.report} />
+        </LastCrash>
+      )}
     </WithFooter>
   );
 };

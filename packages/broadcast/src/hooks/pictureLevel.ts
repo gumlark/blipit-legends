@@ -104,7 +104,7 @@ export class PictureTrial {
   private frames = 0;
   private good = 0;
   private bad = 0;
-  private inFrontSince = -Infinity;
+  private inFrontSince: number;
   private over = false;
   /** Slower than this is too slow. */
   private readonly least: number;
@@ -113,7 +113,9 @@ export class PictureTrial {
   /** What to draw. */
   readonly level: QualityLevel;
 
-  constructor(choice: QualityChoice) {
+  /** `again` is a picture in place of one that failed, often lost in the background. */
+  constructor(choice: QualityChoice, again = false) {
+    this.inFrontSince = again ? performance.now() : -Infinity;
     this.automatic = choice === "auto";
     this.level = choice === "auto" ? autoQuality() : choice;
     this.least = this.level === "medium" && hidesItsCores() ? STAYS_SMOOTH : STUTTERS;

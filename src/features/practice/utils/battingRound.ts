@@ -2,14 +2,16 @@ import type { SavedPlayerLooks } from "@blipit/broadcast/timeline/physique";
 import type { PitchEvent } from "@feat/gameplay/context/playEvents";
 import type { PitchCall, PracticeGame, PracticePitch } from "@feat/gameplay/engineAdapter/practice";
 
+import { FLIES } from "./ballBasket";
+import type { Toss } from "./catcherThrows";
+import { CRAWLS, type Downswing, startsDown } from "./downswing";
+import { followOn } from "./followOn";
 import type { Stop } from "./intoTheNet";
 import { type Forgiving, ON_TIME } from "./ladder";
 import { type Landing, landingOf } from "./landing";
-import { type LivePitch, showPitch, showSwing } from "./livePitch";
+import { type LivePitch, showPitch, showSwing, TOO_LATE } from "./livePitch";
 import { type Height, RAISED, touchedIt } from "./words";
 
-/** Seconds of the pitcher's movement that are shown before the ball comes. */
-const WINDUP = 2;
 /** The picture slows down just before the ball leaves the hand. */
 const EASES = 0.05;
 /** Seconds, for whoever watches, from a tap until the bat gets there. Nobody swings in no time. */
@@ -19,14 +21,14 @@ const BAT_NEEDS = 0.05;
  * as the ball gets there is on time, so this comes off again.
  */
 const LAG = { touch: 0.05, other: 0.035 } as const;
-/** How long after the ball has passed a swing still counts as a late one. */
-const TOO_LATE = 0.13;
 /** Seconds that the picture stays on, counted from the plate, the bat or where the ball came down. */
-const LINGERS = { missed: 0.9, foul: 1.6, landed: 1.8 } as const;
+const LINGERS = { missed: 0.5, foul: 1.6, landed: 1.8 } as const;
 /** Seconds after the bat got there from which another tap asks for the next pitch. */
 const ENOUGH_SEEN = 0.6;
-/** Seconds, for whoever watches, that a finger has to say up or down. The bat waits at the ball. */
+/** Seconds, for whoever watches, that a finger has to say up or down. The bat comes down meanwhile. */
 const DECIDES = 0.11;
+/** Seconds, for whoever watches, that the bat needs from there through the ball at least. */
+const THROUGH = 0.04;
 /** Seconds after the bat from which anybody can see that a ball is foul. */
 const FOUL_IS_CLEAR = 0.9;
 /** Seconds for reading what came of it, after a tap that asked for the next pitch before that. */
@@ -54,6 +56,8 @@ interface Options {
   slower: () => number;
   /** How much the bat makes up for. */
   forgiving?: () => Forgiving;
+  /** Whether the pitcher has no ball left to throw, so that the catcher throws him more first. */
+  isEmpty?: () => boolean;
   /** The bat has met the ball or missed it, or the ball has gone by. */
   onSettled: (outcome: Outcome) => void;
   /**
@@ -67,7 +71,7 @@ interface Tap {
   /** Seconds between the last picture and the tap. */
   since: number;
   height?: Height;
-  /** The bat waits at the ball for a moment, so that the finger can still say where to with `steer`. */
+  /** The ball waits for the bat a moment, so that the finger can still say where to with `steer`. */
   isTouch?: boolean;
   mayFlick?: boolean;
 }
@@ -77,19 +81,33 @@ interface Swung {
   off: number;
   height: Height;
   meets: number;
-  /** When it was tapped, in the script's time and in that of the ball's flight. */
-  now: number;
+  /** When the bat gets there in the picture, and how fast the clock goes until then. */
+  cracks: number;
+  rate: number;
+}
+
+/** Somebody touched, and the bat is on its way down. Nothing is known yet of what comes of it. */
+interface Started {
+  /** When the bat gets there, by the clock of the ball's flight. The touch alone decides it. */
   at: number;
+  height: Height;
+  down: Downswing;
   /** The picture before it. */
   before: LivePitch;
-  /** For how long a finger has been saying where the ball should go; null once it has. */
-  undecided: number | null;
+  /** For how long the ball has been waiting for the bat, for whoever watches. */
+  waited: number;
+  /** The finger has said all it can. */
+  isDecided: boolean;
 }
 
 /** One pitch after another. Knows the clock and the picture, and nothing about the screen. */
 export class BattingRound {
   time = 0;
   number = 0;
+  /** When the pitcher has the ball in his hand. */
+  takes = 0;
+  /** What the catcher throws to the basket before this pitch. */
+  tosses: Toss[] = [];
   /** The pitcher on the mound. */
   game!: PracticeGame;
   private pitch!: PracticePitch;
@@ -97,6 +115,7 @@ export class BattingRound {
   private watched!: PitchEvent;
   private slow = 1;
   private forgiving: Forgiving = { timing: 1, read: 1 };
+  private started: Started | null = null;
   private swung: Swung | null = null;
   private landing: Landing | null = null;
   private isShown = false;
@@ -127,12 +146,18 @@ export class BattingRound {
 
   get canSwing(): boolean {
     const { release, plate } = this.live;
-    return !this.swung && this.time >= release && this.time <= plate + TOO_LATE;
+    return !this.started && !this.swung && this.time >= release && this.time <= plate + TOO_LATE;
   }
 
   /** The ball has not left the hand yet. */
   get waiting(): boolean {
     return this.time < this.live.release;
+  }
+
+  /** The catcher is at it, and what he threw is still on its way. */
+  get isRefilling(): boolean {
+    const last = this.tosses.at(-1);
+    return last !== undefined && this.time < last.t + FLIES;
   }
 
   /** Seconds of play in each second of the viewer's. */
@@ -166,35 +191,45 @@ export class BattingRound {
   }
 
   next(): void {
-    const { game, choose, saved, slower } = this.options;
+    const { game, choose, saved, slower, isEmpty } = this.options;
+    const left = this.number > 0 ? { script: this.live.script, time: this.time } : null;
     this.number += 1;
     this.game = game(this.number);
     this.pitch = this.game.pitch(this.number, choose(this.number, this.game.kinds));
     this.watched = this.pitch.answer({ swing: false });
-    this.live = showPitch(this.watched, saved);
+    const { pitch, begins, takes, tosses } = followOn(showPitch(this.watched, saved), left, isEmpty?.()); // prettier-ignore
+    this.live = pitch;
+    this.takes = takes;
+    this.tosses = tosses;
     this.slow = slower();
     this.forgiving = this.options.forgiving?.() ?? { timing: 1, read: 1 };
-    this.swung = null;
+    this.started = this.swung = null;
     this.landing = null;
     this.settled = this.isShown = false;
     this.leavesAt = null;
-    this.time = Math.max(0, this.live.release - WINDUP);
+    this.time = begins;
   }
 
   advance(seconds: number): void {
+    if (this.started) return this.comeDown(this.started, seconds);
     const { swung } = this;
-    const until = this.time + seconds * this.rate;
-    if (swung?.undecided != null) {
-      swung.undecided += seconds;
-      if (swung.undecided < DECIDES) {
-        this.time = Math.max(this.time, Math.min(until, swung.meets - JUST_BEFORE));
-        return;
-      }
-      swung.undecided = null;
-    }
-    this.time = until;
+    const rate = swung && this.time < swung.cracks ? swung.rate : this.rate;
+    this.time += seconds * rate;
     this.settle();
     if (this.isHit && this.time >= this.clearAt) this.show();
+  }
+
+  /** The hitter goes on while the ball waits. Then the engine is asked, once. */
+  private comeDown(started: Started, seconds: number): void {
+    const { hold } = started.down;
+    const until = this.time + seconds * this.rate;
+    if (until <= hold) {
+      this.time = until;
+      return;
+    }
+    started.waited += Math.min(seconds, (until - hold) / this.rate);
+    this.time = hold + CRAWLS * Math.min(1, started.waited / DECIDES);
+    if (started.isDecided || started.waited >= DECIDES) this.answer(started);
   }
 
   /** From when on everybody can see what became of the hit. */
@@ -217,7 +252,7 @@ export class BattingRound {
 
   private settle(): void {
     const { swung, settled } = this;
-    if (settled || this.time < (swung ? swung.meets : this.live.plate + TOO_LATE)) return;
+    if (settled || this.time < (swung ? swung.cracks : this.live.plate + TOO_LATE)) return;
     this.settled = true;
     this.options.onSettled(this.outcome);
   }
@@ -228,31 +263,39 @@ export class BattingRound {
     const now = this.time + since * this.rate;
     const needs = BAT_NEEDS - (isTouch ? LAG.touch : LAG.other);
     const at = Math.max(0.05, now + needs * this.rate - release);
-    const swung = { at, now: this.time, before: this.live, undecided: mayFlick ? 0 : null };
-    this.answer(swung, height);
+    const { live: before, time } = this;
+    // The ball waits where the bat would meet it, or where it is, for a late one.
+    const hold = Math.max(time, Math.min(release + at, before.plate - JUST_BEFORE));
+    const seen = (hold - time) / this.rate;
+    const down = { now: time, hold, before: seen / (seen + DECIDES) };
+    this.live = { ...before, script: startsDown(before.script, down, before.plate) };
+    this.started = { at, height, down, before, waited: 0, isDecided: !mayFlick };
     return true;
   }
 
   /** How far a pitch still has to come, from 1 to 0, and whether a swing now would be on time. */
   get timing(): { ahead: number; isNow: boolean } | null {
     const { release, plate } = this.live;
-    if (this.swung || this.time < release || this.time > plate + TOO_LATE) return null;
+    if (this.started || this.swung || this.time < release || this.time > plate + TOO_LATE)
+      return null;
     const isNow = Math.abs(this.time - plate) <= ON_TIME / this.forgiving.timing;
     return { ahead: Math.max(0, (plate - this.time) / (plate - release)), isNow };
   }
 
-  /** The finger went up or down, or came off again. When it touched stays what counts. */
-  steer(height: Height | null): void {
-    const { swung } = this;
-    if (swung?.undecided == null) return;
-    if (height) this.answer({ ...swung, undecided: null }, height);
-    else swung.undecided = null;
+  /** The bat is on its way to the ball. */
+  get isSwinging(): boolean {
+    return this.started !== null || (this.swung !== null && this.time < this.swung.cracks);
   }
 
-  private answer(
-    { at, now, before, undecided }: Pick<Swung, "at" | "now" | "before" | "undecided">,
-    height: Height,
-  ): void {
+  /** The finger went up or down, or came off again. When it touched stays what counts. */
+  steer(height: Height | null): void {
+    const { started } = this;
+    if (!started || started.isDecided) return;
+    started.isDecided = true;
+    started.height = height ?? started.height;
+  }
+
+  private answer({ at, height, down, before }: Started): void {
     const { flight, answer } = this.pitch;
     const { timing, read } = this.forgiving;
     const { spot } = flight;
@@ -264,14 +307,19 @@ export class BattingRound {
     const off = (at - flight.arrives) * timing;
     const event = answer({ swing: true, at: flight.arrives + off, aim });
     const { saved } = this.options;
-    const { meets, ...live } = showSwing(before, event, {
-      now,
-      heard: this.time,
+    const { meets, cracks, back, ...live } = showSwing(before, event, {
+      now: down.now,
+      down,
+      from: this.time,
       swings: before.release + at,
       saved,
     });
     this.live = live;
-    this.swung = { event, off, height, meets, now, at, before, undecided };
+    const { rate: usual } = this;
+    this.time -= back;
+    const rate = Math.min(usual, (cracks - this.time) / THROUGH);
+    this.started = null;
+    this.swung = { event, off, height, meets, cracks, rate };
     this.landing =
       event.outcome === "in_play" && !this.live.stop ? landingOf(this.live.script, meets) : null;
     if (!this.isHit) return;

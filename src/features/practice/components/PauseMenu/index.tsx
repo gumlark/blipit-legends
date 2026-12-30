@@ -45,6 +45,11 @@ const PauseMenu: React.FunctionComponent<Props> = (props) => {
     props;
   const switches = SWITCHES.filter(({ key }) => hasKeyboard || key !== "keys");
   const [side, setSide] = useButtonSide();
+  const hint = React.useId();
+  const taps = hasKeyboard ? "When you just click or press Space" : "When you just tap";
+  const steers = hasKeyboard
+    ? "Or choose for one swing: hold ↑ or ↓, or flick up or down."
+    : "Or choose for one swing: flick up or down as you tap.";
   return (
     <Paused data-tool>
       Paused
@@ -75,8 +80,8 @@ const PauseMenu: React.FunctionComponent<Props> = (props) => {
               </Choice>
             ))}
           </Heights>
-          <small>Every swing without a flick</small>
-          <Heights role="group" aria-label="Every swing without a flick">
+          <small>{taps}, hit it</small>
+          <Heights role="group" aria-label={`${taps}, hit it`} aria-describedby={hint}>
             {HEIGHTS.map(({ value, label }) => (
               <Choice
                 key={value}
@@ -88,6 +93,7 @@ const PauseMenu: React.FunctionComponent<Props> = (props) => {
               </Choice>
             ))}
           </Heights>
+          <small id={hint}>{steers}</small>
         </section>
       </Panel>
       <Switches role="group" aria-label="What is shown">
@@ -108,7 +114,7 @@ const PauseMenu: React.FunctionComponent<Props> = (props) => {
           <dt>Space</dt>
           <dd>Swing, or the next pitch after a hit</dd>
           <dt>Hold ↑ or ↓</dt>
-          <dd>Lift the ball, or keep it low</dd>
+          <dd>Hit it up, or keep it down</dd>
           <dt>P</dt>
           <dd>Pause and go on</dd>
         </Keys>

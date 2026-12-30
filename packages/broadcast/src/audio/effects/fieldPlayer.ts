@@ -9,9 +9,11 @@ import { startIncoming } from "./incoming";
 
 /** Bat, glove, wall and dirt, synthesized once per take and reused. */
 export interface FieldPlayer {
-  play(sound: SoundId, at: Vec3 | null, gain: number, seconds?: number): Lasting | null;
+  play(sound: SoundId, at: Vec3 | null, gain: number, seconds?: number): Lasting;
 }
 
+/** Seconds in which a sound that is cut short fades, so that it doesn't click. */
+const ENDS = 0.02;
 /** How much slower or faster the air goes round for the next pitch, so that no two are the same. */
 const AIR_SPEEDS = [1, 1.05, 0.96, 1.02];
 
@@ -49,8 +51,14 @@ export const createFieldPlayer = (
         return startIncoming(ctx, { ...out, air: source, sounding, seconds: lasts });
       }
       source.buffer = take(sound, count % TAKES);
-      sounding.start(source, out);
-      return null;
+      const level = sounding.start(source, out);
+      return {
+        lasts: (left) => {
+          const until = ctx.currentTime + Math.max(0, left);
+          level.gain.setTargetAtTime(0, until, ENDS / 4);
+          source.stop(until + ENDS);
+        },
+      };
     },
   };
 };

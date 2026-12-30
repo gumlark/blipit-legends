@@ -142,6 +142,12 @@ From the game review of story 16.18:
 
 - Planning a way round everybody takes 70 to 155 ms more in an ordinary break, all at once, on a fast machine. Time it on a real phone before a release.
 
+## Batting practice (PR 694, 2026-12-29)
+
+- A screen reader hears the kind of pitch twice after a hit.
+- On a very small phone held sideways, the panel with the result comes about 20 px closer to the Swing button.
+- The engine's answer to a swing takes 0.15 to 0.19 s on a slow computer, all of it at the crack since PR 705. Time it on the owner's phone (27.20).
+
 ## The check before each commit (review of PR 668, 2026-12-29)
 
 - It leaves out about 20 test files that take under 20 seconds, because they are in `long-unit-tests.json`. GitHub runs them.

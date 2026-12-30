@@ -23,6 +23,7 @@ export const usePracticeSound = (identity: string, paused: boolean) => {
   const audio = React.useRef<StadiumAudio | null>(null);
   /** The ball on its way, as it is heard, and when it gets there by the clock on the wall. */
   const coming = React.useRef<{ hiss: Lasting; there: number } | null>(null);
+  const swish = React.useRef<Lasting | null>(null);
   const [settings] = useBroadcastSettings();
   React.useEffect(() => {
     const created = createStadiumAudio({ identity });
@@ -48,7 +49,9 @@ export const usePracticeSound = (identity: string, paused: boolean) => {
   React.useEffect(() => audio.current?.setPaused(paused), [identity, paused]);
 
   /** Every swing swishes, hit or miss, the moment it is made. */
-  const onSwing = React.useCallback(() => audio.current?.playSound("bat_miss", PLATE, 1), []);
+  const onSwing = React.useCallback(() => {
+    swish.current = audio.current?.playSound("bat_miss", PLATE, 1) ?? null;
+  }, []);
 
   /** Plays what is heard between two moments. `rate` is how fast the picture runs. */
   const onHeard = React.useCallback((script: PlayScript, { from, to, rate }: Heard) => {
@@ -57,6 +60,8 @@ export const usePracticeSound = (identity: string, paused: boolean) => {
       if (cue.kind !== "sound" || cue.t > to) continue;
       const left = cue.seconds && Math.max(0, cue.t + cue.seconds - to) / rate;
       if (cue.t > from) {
+        // The ball stops the bat's rush of air. Over the crack, it made the bat sound hollow.
+        if (cue.sound.startsWith("bat_")) swish.current?.lasts(0);
         const sound = audio.current?.playSound(cue.sound, cue.at, cue.gain, left);
         if (sound && left) coming.current = { hiss: sound, there: now + left };
       } else if (coming.current && left !== undefined) {

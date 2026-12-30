@@ -6,8 +6,11 @@ import { zoneBox } from "@blipit/scene3d/field/strikeZone";
 import type { ZoneHelp } from "@blipit/scene3d/renderer/ballpark/timingFrame";
 import { sampleBall } from "@blipit/scene3d/timeline/sampling";
 
+import { type BallBasket, loadBasket } from "../../utils/ballBasket";
 import type { BattingRound } from "../../utils/battingRound";
-import { battingView, lookAfter, standsOf } from "../../utils/battingView";
+import { battingView, comeBack, lookAfter, refillView, RETURNS, standsOf } from "../../utils/battingView"; // prettier-ignore
+import { inHisHand } from "../../utils/catcherThrows";
+import { armOf } from "../../utils/livePitch";
 
 /** Longer than this between two pictures and the pitch waited for the device. */
 const LONGEST_FRAME = 0.1;
@@ -17,14 +20,20 @@ const BETWEEN = 0.15;
 interface Options {
   status: SceneStatus;
   round: BattingRound;
+  basket: React.RefObject<BallBasket | null>;
   paused: boolean;
   /** Off for whoever asked their device for less movement. */
   follows: boolean;
   help: { box: boolean; timing: boolean; isFaint: boolean };
+  /** The arm of whoever throws from now on. What came of the last pitch may still be told. */
+  onThrower: (arm: "L" | "R") => void;
   onNext: () => void;
   onSeen: (seconds: number) => void;
   onHeard: (script: PlayScript, heard: { from: number; to: number; rate: number }) => void;
 }
+
+/** Seconds after the next pitch has begun until what came of the last one goes. */
+const STAYS = 0.9;
 
 const batterOf = (script: PlayScript) => script.actors.find(({ role }) => role === "batter")!;
 
@@ -34,6 +43,7 @@ export const useBattingPicture = (options: Options) => {
   const latest = React.useRef(options);
   latest.current = options;
   const drawnAt = React.useRef(0);
+  const { basket } = options;
 
   React.useEffect(() => {
     if (status.phase !== "ready") return;
@@ -42,7 +52,46 @@ export const useBattingPicture = (options: Options) => {
     let frame = 0;
     let last = performance.now();
     let rest = 0;
+    /** Until when what came of the last pitch is still told. */
+    let tells = round.number > 1 && round.waiting ? round.time : Infinity;
+    let isLoading = false;
+    let isStopped = false;
+    /** The catcher had balls in his hand in the last picture. */
+    let hadSome = false;
+    const handful = (time: number) => {
+      const catcher = round.picture.script.actors.find(({ role }) => role === "C");
+      return catcher && round.tosses.length ? inHisHand(catcher, round.tosses, time) : [];
+    };
+    const drawBasket = (seconds: number) => {
+      const { current } = basket;
+      const arm = armOf(round.picture.script);
+      if (current?.arm === arm) {
+        const held = handful(round.time);
+        const isStill = !current.step(seconds) && !held.length && !hadSome;
+        if (!isStill || drawnFor !== current) scene.fillBasket([...current.balls, ...held]);
+        hadSome = held.length > 0;
+        drawnFor = current;
+        return;
+      }
+      if (isLoading) return;
+      isLoading = true;
+      // The other arm has its basket on the other side, with as many balls as there were.
+      void loadBasket(arm, current?.left)
+        .then((loaded) => {
+          if (isStopped) return loaded.dispose();
+          current?.dispose();
+          basket.current = loaded;
+          isLoading = false;
+        })
+        // The pitcher does without a pile.
+        .catch(() => {});
+    };
+    let drawnFor: BallBasket | null = null;
     let looking: ReturnType<typeof battingView> | null = null;
+    /** The camera was on the catcher, who throws more balls in. */
+    let watched = false;
+    /** From where the camera is on its way back, and for how long. */
+    let returning: { from: ReturnType<typeof battingView>; since: number } | null = null;
 
     const helpWith = (script: PlayScript): ZoneHelp | null => {
       const { box: hasBox, timing, isFaint } = latest.current.help;
@@ -62,11 +111,22 @@ export const useBattingPicture = (options: Options) => {
 
     const viewNow = (script: PlayScript, seconds: number) => {
       const shape = canvas.clientWidth / Math.max(1, canvas.clientHeight);
-      const still = battingView(shape, standsOf(script));
+      const watchesRefill = latest.current.follows && round.isRefilling;
+      const still = watchesRefill
+        ? refillView(shape, armOf(script))
+        : battingView(shape, standsOf(script));
+      if (watchesRefill !== watched && looking) returning = { from: looking, since: 0 };
+      watched = watchesRefill;
       const { hitAt, time } = round;
       const follows =
         latest.current.follows && hitAt !== null && !round.picture.stop && time > hitAt;
       const ball = follows ? sampleBall(script, time) : null;
+      if (!ball && returning) {
+        returning.since += seconds;
+        const { from, since } = returning;
+        if (since >= RETURNS) returning = null;
+        return (looking = comeBack(from, still, since));
+      }
       if (!ball) return (looking = still);
       return (looking = lookAfter(looking ?? still, { ball, seconds, since: time - hitAt! }));
     };
@@ -90,11 +150,22 @@ export const useBattingPicture = (options: Options) => {
         rest = round.isOver ? rest + seconds : 0;
         if (rest > BETWEEN) {
           rest = 0;
+          if (looking && latest.current.follows) returning = { from: looking, since: 0 };
           round.next();
+          latest.current.onThrower(armOf(round.picture.script));
+          tells = round.time + STAYS;
+          if (round.tosses.length) basket.current?.tidy();
+        }
+        for (const { t } of round.tosses)
+          if (from < t && round.time >= t) basket.current?.toss(handful(t));
+        if (from < round.takes && round.time >= round.takes) basket.current?.take();
+        if (round.time >= tells) {
+          tells = Infinity;
           onNext();
         }
       }
       drawnAt.current = now;
+      drawBasket(waits ? 0 : seconds);
       const { script } = round.picture;
       const { time, rate } = round;
       const { stop } = round.picture;
@@ -110,10 +181,11 @@ export const useBattingPicture = (options: Options) => {
     observer.observe(canvas);
     frame = requestAnimationFrame(draw);
     return () => {
+      isStopped = true;
       cancelAnimationFrame(frame);
       observer.disconnect();
     };
-  }, [status, round]);
+  }, [status, round, basket]);
 
   return drawnAt;
 };
