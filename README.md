@@ -292,4 +292,6 @@ Quick links:
 
 ## License
 
-GPL-3.0-or-later © [Gumlark](https://gumlark.com/)
+[GPL-3.0-only](LICENSE) © [Gumlark](https://gumlark.com/)
+
+The license doesn't cover the names and logos of BlipIt, BlipIt Baseball Legends and Gumlark. You are welcome to copy, change and share the game under the GPL, but please give your copy a name and a logo of its own.
