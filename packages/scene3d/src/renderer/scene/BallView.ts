@@ -105,8 +105,8 @@ interface BallMoment {
   time: number;
   /** How it is turned. Asked only while somebody could see it: a hand takes time to work out. */
   turned?: () => BallTurn;
-  /** What is round it while somebody holds it. */
-  hold?: BallHold | null;
+  /** What is round it while somebody holds it. Asked only while that shows, for the same reason. */
+  hold?: () => BallHold | null;
   /** Seconds of play in each second of the viewer's. */
   rate?: number;
 }
@@ -143,7 +143,7 @@ export class BallView {
 
   update(
     at: Vec3 | null,
-    { ball, time, turned, hold = null, rate = 1 }: BallMoment,
+    { ball, time, turned, hold: held, rate = 1 }: BallMoment,
     camera: PerspectiveCamera,
   ): void {
     this.mesh.visible = at !== null;
@@ -164,13 +164,18 @@ export class BallView {
     // However large it is drawn, it lies on the ground, not in it.
     this.mesh.position.y = Math.max(BALL_RADIUS * size + ground, y);
     const { material } = this.mesh;
+    camera.updateMatrixWorld();
+    const [across, upward, depth] = new Vector3(x, y, z).project(camera).toArray();
+    const inPicture = Math.max(Math.abs(across), Math.abs(upward), depth) < 1.1;
+    const inHand = ball.findLast(({ t0 }) => t0 <= time)?.kind === "held";
+    const hold = (inPicture && wanted < SPECK && held?.()) || null;
     const far = Math.min(1, Math.max(0, wanted / 2));
     // From below, against the sky, it would be nearly black.
     const aloft = Math.min(1, up / (this.followed ? ALOFT.followed : ALOFT.usual));
     const speck = Math.min(1, Math.max(0, wanted - 1));
     const inAir = this.followed ? GLOW.followed : GLOW.near + (GLOW.far - GLOW.near) * far;
     // In a hand, as on the ground, it is no brighter than what is round it.
-    const shining = aloft * (1 - (hold?.share ?? 0));
+    const shining = aloft * (1 - (hold?.share ?? Number(inHand)));
     material.emissiveIntensity = GLOW.far * speck * (1 - shining) + inAir * shining;
     const around = material.userData.around as Surroundings;
     around.ground.value = Math.max(0, 1 - up / NEAR_GROUND);
@@ -186,14 +191,10 @@ export class BallView {
       around.rim.value.set(lerp(inBare, inGlove, hold.gloved), hold.shut);
     } else around.opens.value.w = 0;
     // On its own only the park's shadow map throws its shadow on the wall, which is close by then.
-    this.mesh.castShadow = !hold && distanceToWall(x, z) < NEAR_WALL;
-    camera.updateMatrixWorld();
-    const [across, upward, depth] = new Vector3(x, y, z).project(camera).toArray();
-    const inPicture = Math.max(Math.abs(across), Math.abs(upward), depth) < 1.1;
+    this.mesh.castShadow = !inHand && distanceToWall(x, z) < NEAR_WALL;
     lightRound(this, {
       at,
       gloved: hold && hold.gloved,
-      share: hold ? hold.share : 1,
       metres,
       inPicture,
       size: (2 * BALL_RADIUS) / pictureHeight,

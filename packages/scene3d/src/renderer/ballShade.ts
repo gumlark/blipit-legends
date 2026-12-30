@@ -29,7 +29,8 @@ import { bodies } from "./scene/contactSources";
 
 /** Where the ball is in the park, and its radius: 0 without one. */
 const held: IUniform<Vector4> = { value: new Vector4() };
-/** The fine map, how to get there from the park, and the way to the lamp that casts it: `w` is 1 while it is in use. */
+/** The fine map, how to get there from the park, and the way to the lamp that casts it. `w` is 0 while
+ * there is none, or how much of the light from there is that lamp's: at sundown the sky shines too. */
 const fineMap: IUniform<DepthTexture | null> = { value: null };
 const fineMatrix = { value: new Matrix4() };
 const fineLamp = { value: new Vector4() };
@@ -39,8 +40,6 @@ export const nearBall = { heldBall: held, fineMap, fineMatrix, fineLamp, lining 
 
 interface BallNearby {
   at: Vec3;
-  /** From 0 to 1 while a hand takes it. On its own it is always 1. */
-  share: number;
   /** What holds it: 1 for a glove, 0 for a bare hand, null for nothing. */
   gloved: number | null;
   /** From the camera to it, whether it is in the picture, and its share of the picture's height. */
@@ -60,7 +59,7 @@ export const lightRound = (by: object, ball: BallNearby | null): void => {
   first = null;
   for (const next of all.values())
     if (!first || rank(next) > rank(first) || (rank(next) === rank(first) && next.metres < first.metres)) first = next; // prettier-ignore
-  if (first) held.value.set(...first.at, BALL_RADIUS * first.share);
+  if (first) held.value.set(...first.at, BALL_RADIUS);
   else held.value.w = 0;
 };
 
@@ -86,7 +85,11 @@ const UNKNOWN: Lining = { glove: new Color(0.36, 0.2, 0.11), skin: new Color(0.4
 const TO_PAGE = new Matrix4().set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1);
 
 /** Draws the fine map before every picture of the scene in which a ball is close to somebody. */
-export const createFineShadow = (scene: Scene, light: MainLight, dots = 512) => {
+export const createFineShadow = (
+  scene: Scene,
+  light: Pick<MainLight, "toSun"> & { readonly direct: number },
+  dots = 512,
+) => {
   const map = new WebGLRenderTarget(dots, dots);
   const depth = new DepthTexture(dots, dots, UnsignedIntType);
   depth.compareFunction = LessEqualCompare;
@@ -106,18 +109,7 @@ export const createFineShadow = (scene: Scene, light: MainLight, dots = 512) => 
     if (!body || root.position.distanceTo(ball) > 7) return Infinity;
     return Math.min(...JOINTS.map((name) => body.joint(name, joint).distanceTo(ball)));
   };
-  const draw = (renderer: WebGLRenderer): void => {
-    fineLamp.value.w = 0;
-    if (!first?.inPicture || first.size < LEAST_SIZE) return;
-    ball.set(...first.at);
-    const casters: Object3D[] = [];
-    let [holder, nearest]: [Object3D | null, number] = [null, CLOSE];
-    for (const root of scene.children) {
-      const metres = metresTo(root);
-      if (metres < CLOSE) casters.push(root);
-      if (metres < nearest) [holder, nearest] = [root, metres];
-    }
-    if (!holder) return;
+  const film = (renderer: WebGLRenderer, casters: Object3D[]): void => {
     lens.position.copy(ball).addScaledVector(light.toSun, BEFORE);
     lens.up.set(0, Math.abs(light.toSun.y) > 0.99 ? 0 : 1, Math.abs(light.toSun.y) > 0.99 ? 1 : 0);
     lens.lookAt(ball);
@@ -129,9 +121,33 @@ export const createFineShadow = (scene: Scene, light: MainLight, dots = 512) => 
     renderer.render(stage, lens);
     renderer.setRenderTarget(before);
     stage.children = [];
+  };
+  let isReady = false;
+  const draw = (renderer: WebGLRenderer): void => {
+    fineLamp.value.w = 0;
+    if (!isReady) {
+      // Behind the loading screen, or its shaders would be built in the middle of the first pitch.
+      const people = scene.children.filter((root) => root.visible && bodies.has(root));
+      isReady = people.length > 0;
+      for (const root of people) {
+        bodies.get(root)!.joint("fingers_r", ball);
+        film(renderer, [root]);
+      }
+    }
+    if (!first?.inPicture || first.size < LEAST_SIZE) return;
+    ball.set(...first.at);
+    const casters: Object3D[] = [];
+    let [holder, nearest]: [Object3D | null, number] = [null, CLOSE];
+    for (const root of scene.children) {
+      const metres = metresTo(root);
+      if (metres < CLOSE) casters.push(root);
+      if (metres < nearest) [holder, nearest] = [root, metres];
+    }
+    if (!holder) return;
+    film(renderer, casters);
     fineMap.value = depth;
     fineMatrix.value.multiplyMatrices(lens.projectionMatrix, lens.matrixWorldInverse).premultiply(TO_PAGE); // prettier-ignore
-    fineLamp.value.set(...light.toSun.toArray(), 1);
+    fineLamp.value.set(...light.toSun.toArray(), light.direct);
     const { skin, glove } = (holder.userData.lining as Lining | undefined) ?? UNKNOWN;
     lining.value.lerpColors(skin, glove, first.gloved ?? 0);
   };
@@ -175,7 +191,9 @@ float fineLight( const in vec3 place, const in vec3 facing ) {
   float light = 0.0;
   for ( int i = - 1; i <= 1; i ++ )
     for ( int j = - 1; j <= 1; j ++ ) light += texture( fineMap, vec3( at.xy + vec2( float( i ), float( j ) ) * dot2, at.z ) );
-  return light / 9.0;
+  // It fades toward its edge, or a shadow on a sleeve would end in a straight line.
+  vec2 rim = min( at.xy, 1.0 - at.xy );
+  return mix( 1.0, light / 9.0, fineLamp.w * smoothstep( 0.0, 0.12, min( rim.x, rim.y ) ) );
 }
 `;
 
@@ -215,7 +233,7 @@ void RE_Direct_Behind( const in IncidentLight lamp, const in vec3 geometryPositi
 
 export const BALL_AROUND = /* glsl */ `
 {
-  float open = 1.0 - 0.9 * besideBall( - vViewPosition, normal );
+  float open = 1.0 - 0.75 * besideBall( - vViewPosition, normal );
   reflectedLight.indirectDiffuse *= open;
   reflectedLight.indirectSpecular *= open;
 }

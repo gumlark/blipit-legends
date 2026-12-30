@@ -11,7 +11,6 @@ const at = () => nearBall.heldBall.value.toArray();
 const [game, spare] = [{}, {}];
 const HELD = {
   at: [1, 2, 3],
-  share: 1,
   gloved: 1,
   metres: 20,
   inPicture: true,
@@ -96,7 +95,7 @@ describe("the fine shadow round a ball", () => {
   const setup = () => {
     const scene = new Scene();
     scene.add(somebody("near", 0.2), somebody("beside", 0.6), somebody("far", 5), new Group());
-    const shadow = createFineShadow(scene, { toSun } as Parameters<typeof createFineShadow>[1]);
+    const shadow = createFineShadow(scene, { toSun, direct: 1 });
     const frame = () => {
       drawn.length = 0;
       scene.onBeforeRender(
@@ -118,6 +117,9 @@ describe("the fine shadow round a ball", () => {
 
   it("is of everybody close to the ball, seen from the lamp, in the color of the glove", () => {
     const { shadow, frame, scene } = setup();
+    // Everybody is drawn once behind the loading screen, so that the shaders are there in time.
+    expect(frame().flatMap(({ casters }) => casters)).toEqual(["near", "beside", "far"]);
+    expect(inUse()).toBe(0);
     lightRound(game, ball);
     const [{ casters, lens }, ...more] = frame();
     expect(more).toHaveLength(0);

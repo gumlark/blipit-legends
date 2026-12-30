@@ -705,7 +705,7 @@ export class BroadcastScene {
     const shows = gameBallShows(script, time) && !outOfSight(script, time);
     const show = (view: BallView, at: Vec3 | null, ball: BallSegment[]): void => {
       const turned = () => sampleBallTurn(script, ball, time);
-      const hold = at && sampleBallHold(script, ball, time);
+      const hold = () => sampleBallHold(script, ball, time);
       view.update(at, { ball, time, turned, hold, rate }, camera);
     };
     show(this.ball, shows ? sampleBall(script, time) : null, script.ball);

@@ -67,6 +67,8 @@ export interface Lighting {
   surround(time: number, share: number): void;
   /** Points at the main light, and goes on doing so when that moves. */
   readonly toSun: Vector3;
+  /** How much of the light from there casts shadows, 0 to 1. The haze of the evening sky doesn't. */
+  readonly direct: number;
   /** How much darker the ground is where the main light doesn't reach, 0 to 1. */
   readonly shade: number;
   /** From 0 by day to 1 under the lights. */
@@ -340,6 +342,9 @@ export const createLighting = (
       const straight = key.intensity * toSun.y;
       const others = downFrom(fill) + downFrom(back) + downFrom(haze);
       return straight / (straight + others + FROM_SKY * skyShare);
+    },
+    get direct() {
+      return key.intensity / Math.max(1e-6, key.intensity + haze.intensity);
     },
     get night() {
       return current.night;

@@ -5,7 +5,7 @@ import {
   PerspectiveCamera,
   Scene,
 } from "three";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { BALL_RADIUS } from "../../field/geometry";
 import { seamPoint, STITCHES } from "../../field/seam";
@@ -166,19 +166,41 @@ describe("the ball that is drawn", () => {
     camera.position.set(0, 1, 2);
     const ball = [{ t0: 0, t1: 9, kind: "held", by: "C", hand: "glove" }] as const;
     const hold = { gloved: 1, opens: [0, 0, 1], shut: 0, share: 1 } as const;
-    view.update([0, 1, 0], { ball, time: 1, hold }, camera);
+    view.update([0, 1, 0], { ball, time: 1, hold: () => hold }, camera);
     expect(opens.value.toArray()).toEqual([0, 0, 1, 1]);
     expect(nearBall.heldBall.value.toArray()).toEqual([0, 1, 0, BALL_RADIUS]);
     expect(material.emissiveIntensity).toBeLessThan(0.01);
     const lowRim = rim.value.x;
-    view.update([0, 1, 0], { ball, time: 1, hold: { ...hold, shut: 1 } }, camera);
+    view.update([0, 1, 0], { ball, time: 1, hold: () => ({ ...hold, shut: 1 }) }, camera);
     expect(rim.value.x).toBeGreaterThan(lowRim + 1);
-    view.update([0, 1, 0], { ball, time: 1, hold: { ...hold, gloved: 0 } }, camera);
+    view.update([0, 1, 0], { ball, time: 1, hold: () => ({ ...hold, gloved: 0 }) }, camera);
     expect(opens.value.w).toBeLessThan(0.7);
     view.update([0, 1, 0], { ball: DEAD, time: 1 }, camera);
     expect(opens.value.w).toBe(0);
     // On its way it still shades whoever is close.
     expect(nearBall.heldBall.value.w).toBe(BALL_RADIUS);
+    view.dispose();
+  });
+
+  it("keeps on shading the glove while it lands in it", () => {
+    const view = new BallView(new Scene());
+    const camera = new PerspectiveCamera(30, 1);
+    camera.position.set(0, 1, 1);
+    const ball = [
+      { t0: 0, t1: 1, kind: "dead", at: [0, 1, 0] },
+      { t0: 1, t1: 9, kind: "held", by: "C", hand: "glove" },
+    ] as const;
+    const round = [0, 0.5, 1].map((share, i) => {
+      const hold = () => ({ gloved: 1, opens: [0, 0, 1] as const, shut: 0, share });
+      view.update([0, 1, 0], { ball, time: 0.99 + i * 0.02, hold }, camera);
+      return nearBall.heldBall.value.w;
+    });
+    expect(round).toEqual([BALL_RADIUS, BALL_RADIUS, BALL_RADIUS]);
+    // Working out a hand takes time, so nobody is asked about one that isn't in the picture.
+    const hold = vi.fn(() => null);
+    camera.lookAt(0, 1, 9);
+    view.update([0, 1, 0], { ball, time: 2, hold }, camera);
+    expect(hold).not.toHaveBeenCalled();
     view.dispose();
   });
 

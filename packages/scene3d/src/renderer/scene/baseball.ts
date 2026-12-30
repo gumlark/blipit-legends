@@ -205,29 +205,35 @@ if (opens.w > 0.0) {
   reflectedLight.indirectSpecular *= mix(1.0, open, opens.w);
 #if NUM_DIR_LIGHTS > 0
   // The sun that falls into the open glove comes back off the leather, in its color.
-  if (fineLamp.w > 0.0)
-    reflectedLight.indirectDiffuse += opens.w * (1.0 - open) * max(0.0, dot(fineLamp.xyz, opens.xyz)) * 0.6 * directionalLights[0].color * lining * BRDF_Lambert(material.diffuseColor);
+  if (isFineBall)
+    reflectedLight.indirectDiffuse += opens.w * (1.0 - open) * max(0.0, dot(fineLamp.xyz, opens.xyz)) * 0.6 * sunHere * lining * BRDF_Lambert(material.diffuseColor);
 #endif
 }`;
 
 /** The sun reaches it only past the rim. The park's shadows are too coarse for one glove. */
 const PAST_RIM = /* glsl */ `
 ${FINE_SHADOW}
+uniform vec4 heldBall;
 uniform vec3 lining;
 uniform vec4 opens;
 uniform vec2 rim;
+/** Whether this is the one ball that the fine map goes with. */
+bool isFineBall = false;
+/** What comes of its lamp to the place where the ball is. */
+vec3 sunHere = vec3(0.0);
 void RE_Direct_Cupped(const in IncidentLight lamp, const in vec3 geometryPosition, const in vec3 geometryNormal, const in vec3 geometryViewDir, const in vec3 geometryClearcoatNormal, const in PhysicalMaterial material, inout ReflectedLight reflectedLight) {
   IncidentLight directLight = lamp;
   vec3 axis = (viewMatrix * vec4(opens.xyz, 0.0)).xyz;
   if (isFineLamp(lamp.direction)) {
     // The real shadow of the rim, the web or a finger.
     directLight.color *= fineLight(geometryPosition, geometryNormal);
-    RE_Direct_Physical(directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight);
-    return;
+    sunHere += lamp.color;
   }
-  float up = dot(lamp.direction, axis);
-  float height = dot(geometryNormal, axis) + 2.2 * up / sqrt(max(0.02, 1.0 - up * up));
-  directLight.color *= 1.0 - 0.9 * opens.w * (1.0 - smoothstep(rim.x - 0.5, rim.x + 0.5, height));
+  if (!isFineBall || !isFineLamp(lamp.direction)) {
+    float up = dot(lamp.direction, axis);
+    float height = dot(geometryNormal, axis) + 2.2 * up / sqrt(max(0.02, 1.0 - up * up));
+    directLight.color *= 1.0 - 0.9 * opens.w * (1.0 - smoothstep(rim.x - 0.5, rim.x + 0.5, height));
+  }
   RE_Direct_Physical(directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight);
 }
 #undef RE_Direct
@@ -287,13 +293,15 @@ function sew(this: MeshStandardMaterial, shader: WebGLProgramParametersWithUnifo
       float ridge = 0.0009 * exp(-pow((side - 0.055) / 0.045, 2.0)) + 0.00045 * thread + 0.000006 * grain(vCover * 1.6);
       if (felt > 0.0) normal = normalize(mix(normal, bumped(-vViewPosition, normal, ridge), felt));`,
     )
-    // Whatever is closer than the fine map reaches is in there, so the coarse one only adds what is farther.
+    // The hand that holds it is in the fine map, so the coarse one only adds what is farther off.
     .replace(
       "#include <lights_fragment_begin>",
-      ShaderChunk.lights_fragment_begin.replace(
+      `isFineBall = fineLamp.w > 0.0 && heldBall.w > 0.0 && distance(heldBall.xyz, cameraPosition - vViewPosition * mat3(viewMatrix)) < 1.5 * heldBall.w;
+      float inHand = isFineBall ? min(1.0, 2.0 * opens.w) : 0.0;
+      ${ShaderChunk.lights_fragment_begin.replace(
         "directionalLightShadow.shadowBias",
-        `directionalLightShadow.shadowBias - fineLamp.w * ${SHADOW_BEFORE.toFixed(6)}`,
-      ),
+        `directionalLightShadow.shadowBias - inHand * ${SHADOW_BEFORE.toFixed(6)}`,
+      )}`,
     )
     .replace("#include <aomap_fragment>", `#include <aomap_fragment>${RESTING}${CUPPED}`)
     .replace(
