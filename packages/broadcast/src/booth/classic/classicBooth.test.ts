@@ -323,6 +323,9 @@ const pickoff = (situation: keyof typeof seeds) => {
   return event;
 };
 
+/** Walt has three ways to call the runner out, and says exactly one of them. */
+const PICKED_OFF = /out at the bag|picked him off|the tag! he's out/gi;
+
 describe.each(["quick", "full"] as const)("Classic pickoffs at %s pace", (pace) => {
   const quick = pace === "quick";
   const call = async (event: PickoffEvent) => {
@@ -380,6 +383,8 @@ describe.each(["quick", "full"] as const)("Classic pickoffs at %s pace", (pace) 
     // Walt has the ruling. Jim may add how the runner got back, and nothing else.
     const result = /(?:^| )(Safe!|Back in time\.|He's back\.)(?: He got back with a dive\.)?$/;
     expect(recorded).toMatch(result);
+    // The throw itself is in Walt's own voice, too.
+    if (!quick) expect(recorded).toMatch(/^Throw to first!/);
     expect(written.match(result)?.[1]).toBe(recorded.match(result)?.[1]);
     expect(written).not.toMatch(/strike|pitch|stolen|steal/i);
   });
@@ -388,7 +393,7 @@ describe.each(["quick", "full"] as const)("Classic pickoffs at %s pace", (pace) 
     for (const situation of ["tag", "third"] as const) {
       const event = pickoff(situation);
       const { recorded } = await call(event);
-      expect(recorded.match(/out at the bag/gi) ?? []).toHaveLength(1);
+      expect(recorded.match(PICKED_OFF) ?? []).toHaveLength(1);
       const beats = classicRequests(event, pace).map((r) => r.beat);
       expect(beats).toEqual(
         quick
@@ -421,7 +426,8 @@ describe.each(["quick", "full"] as const)("Classic pickoffs at %s pace", (pace) 
       const event = pickoff(situation);
       expect(event.endsGame).toBe(true);
       const { recorded } = await call(event);
-      expect(recorded).toMatch(walkoff ? /winning run is home/i : /out at the bag/i);
+      if (walkoff) expect(recorded).toMatch(/winning run is home/i);
+      else expect(recorded.match(PICKED_OFF)).toHaveLength(1);
       expect(recorded.match(/final/gi) ?? []).toHaveLength(1);
       expect(recorded.match(/one to nothing/gi) ?? []).toHaveLength(1);
       expect(classicRequests(event, pace).map((r) => r.beat)).toEqual(

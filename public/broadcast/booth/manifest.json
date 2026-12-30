@@ -182,6 +182,9 @@
 "that's ninety free feet walt": [
 "148349d6944d"
 ],
+"that's the second disengagement": [
+"c09da2c4a8b3"
+],
 "that's the tying run on base walt": [
 "b48fa33fba86"
 ],
@@ -353,6 +356,15 @@
 "at this rate the baseballs will ask for a day off": [
 "2ae81c88a722"
 ],
+"automatic ball": [
+"5f5022d44eb6"
+],
+"automatic strike": [
+"376da6c95094"
+],
+"back in time": [
+"5e64d144f1e6"
+],
 "ball four": [
 "f599da0b174c"
 ],
@@ -407,6 +419,9 @@
 ],
 "big swing nothing there": [
 "a0598ad636f4"
+],
+"both move up": [
+"b0771f910256"
 ],
 "both runners tag up and both move up a base": [
 "c219580c636b"
@@ -583,6 +598,15 @@
 ],
 "harris is aboard": [
 "993c63137ad7"
+],
+"he dropped it": [
+"0405dffc3fe5"
+],
+"he gets third": [
+"28a64e8feb61"
+],
+"he's back": [
+"43ff08a3153b"
 ],
 "held up and that's a walk": [
 "ecf20a23657e"
@@ -923,6 +947,9 @@
 "over to first in time": [
 "2ca142764ed8"
 ],
+"picked him off": [
+"bed344f8023b"
+],
 "plenty of swing left in that bat": [
 "2b1128104669"
 ],
@@ -1189,6 +1216,10 @@
 "the athletics lead it": [
 "c83fd2c9a795"
 ],
+"the ball gets away": [
+"afd0a86bded9",
+"97a4f326c8ad"
+],
 "the ball had other plans small ones": [
 "45573a4a286f"
 ],
@@ -1354,6 +1385,9 @@
 "the three two pitch": [
 "5f2643e08e70"
 ],
+"the throw gets away": [
+"176ad3410d9f"
+],
 "the throw gets ellis at first": [
 "23ddf377c089"
 ],
@@ -1473,6 +1507,18 @@
 ],
 "three to one": [
 "314913456ce1"
+],
+"throw to first": [
+"b5c126bf66b1",
+"48bc37c6d762"
+],
+"throw to second": [
+"35eadd09f4cb",
+"2930b4a3f412"
+],
+"throw to third": [
+"e80e7ad1ee69",
+"652af83c7172"
 ],
 "tied at one": [
 "bdae8082af5f"
@@ -1872,6 +1918,7 @@
 "that's the lead standing out there on the bases": "54e3e406d535",
 "that's the longest walk back there is": "e6f1a6771b50",
 "that's the right call": "f36caabb9ae3",
+"that's the second disengagement": "b269fb04a0d6",
 "that's the tying run on base walt": "50e45b82c7d2",
 "that's the whole job clean up somebody else's mess": "31d4e1c3493d",
 "that's three steps and one loud voice away from an out": "6f385fc878f9",
@@ -2224,6 +2271,7 @@
 "and the batter is safe at first": "dd8b56a1cb81",
 "and the count goes full": "4a873d996d25",
 "and the other runner moves up to second": "338ebaf26caf",
+"and the other runner moves up to third": "e72591a44a51",
 "and the runner moves up to second": "1390f47e0908",
 "and the runner moves up to third": "18a961d14bb8",
 "and the runner tags up and moves to third": "38c2224948be",
@@ -2249,6 +2297,8 @@
 "arroyo strikes out": "e9011972ebad",
 "at the middle of the first no score": "3e394f5d2fc1",
 "at this rate the baseballs will ask for a day off": "a27b2a05ee5b",
+"automatic ball": "f502299acac7",
+"automatic strike": "73bd9e955841",
 "avery is aboard": "47c2d29689cb",
 "avery is retired": "fb02eec0e531",
 "avery strikes out": "154a4e368a80",
@@ -2256,6 +2306,7 @@
 "ayala is retired": "22a874c60959",
 "ayala strikes out": "83e1449579d2",
 "back again good": "b1cf2916714e",
+"back in time": "e6135e6b6ae4",
 "backhand stop big throw got him oh that's pretty": "3a7628c6f77a",
 "bad buzz": "90e15f8a5fd7",
 "bailey is aboard": "bab74fdf5ade",
@@ -2268,6 +2319,10 @@
 "baldwin is aboard": "fc7779b78b76",
 "baldwin is retired": "eba7d9899bec",
 "baldwin strikes out": "8e9756f2b31a",
+"balk a run scores": "789d3792ebd7",
+"balk both move up": "f29fab85b315",
+"balk he gets second": "e815ef18d6f7",
+"balk he gets third": "610887095b41",
 "ball four": "1d0b8e056845",
 "ball four and that forces in a run": "2db654a91f59",
 "ball four and there's a runner at first": "8e51e01d0889",
@@ -2378,6 +2433,7 @@
 "bolton is aboard": "12eecf298e5f",
 "bolton is retired": "04788577f1a0",
 "bolton strikes out": "0058ba8d611e",
+"both move up": "8c91c68e2823",
 "both runners tag up and both move up a base": "82894a57a65c",
 "bouncer to the left side": "426be43e07e9",
 "bouncer to the right side": "4f04d7d05d93",
@@ -2971,6 +3027,9 @@
 "he dives and he's got it what a catch": "935231bf1430",
 "he dives for it he's got it and he gets the out oh what a play": "92a5beea25c2",
 "he dives he stops it and he throws him out what a play": "4afb3282d273",
+"he dropped it": "d2c03856e175",
+"he gets second": "0af46105338b",
+"he gets third": "45047ea6f482",
 "he got there he dove for it and he got there": "1bf47c444955",
 "he jumps and he pulls it down oh what a grab": "46ee8a0cfca2",
 "he left his feet and he held on unbelievable": "cb466ae0370e",
@@ -2978,6 +3037,7 @@
 "he runs it down that's a terrific play": "91c5f2eeb142",
 "he went a long way to get it and what a throw": "c1584e2670ae",
 "he went way up for it and he brought it back down": "02ea38d3cf1e",
+"he's back": "e5872b08369e",
 "he's got a long way to go": "3b322d9a4857",
 "he's on the run": "3cd2c1a7c004",
 "he's really moving": "e86ea761a6f2",
@@ -3841,6 +3901,7 @@
 "phillips is aboard": "c99d8d574f64",
 "phillips is on with a base hit": "ca401c46cdb3",
 "phillips is out on strikes": "82176d41310e",
+"picked him off": "1f468e9561aa",
 "plenty of height not much else": "d4254b6debdb",
 "plenty of swing left in that bat": "aac614044b12",
 "pop up to the left side": "dc5b318ccaef",
@@ -4151,6 +4212,7 @@
 "the athletics are coming to bat": "d8a1cac8452e",
 "the athletics lead it": "47ddc960ab41",
 "the athletics win it": "0f622a391c26",
+"the ball gets away": "d2410266d747",
 "the ball had other plans small ones": "b94fffb2c6dd",
 "the ball never felt a thing": "3d535cfe87b6",
 "the ball sends its regards": "74b3e82dba55",
@@ -4462,6 +4524,7 @@
 "the suns are coming to bat": "35ff7e64059f",
 "the suns lead it": "114793420ee2",
 "the suns win it": "c6e834775f47",
+"the tag he's out": "b9e4a1442ab5",
 "the three oh pitch": "e0ff5e8da782",
 "the three one pitch": "b55e1dd169a4",
 "the three two pitch": "93f3c3ff4d95",
@@ -4474,6 +4537,7 @@
 "the throw gets archer at first": "2e33e0b593c0",
 "the throw gets arroyo at first": "7541922e345b",
 "the throw gets avery at first": "cd3207bde2ae",
+"the throw gets away": "7b5efdb810e1",
 "the throw gets ayala at first": "e4b9af890f97",
 "the throw gets bailey at first": "a8b9f8a6b76c",
 "the throw gets baker at first": "c825180e6f89",
@@ -4775,6 +4839,9 @@
 "three to two": "f58dbb5074cb",
 "three two": "0b4cbd51b4ef",
 "through for a single": "f60806fd9f3f",
+"throw to first": "04cb09fee46c",
+"throw to second": "c87c6c6c5127",
+"throw to third": "c419589ebb9d",
 "tied at five": "684e9303d3ef",
 "tied at one": "7350c55f0d5b",
 "tied at three": "476fa41ef234",
@@ -4782,6 +4849,7 @@
 "tipped it and the catcher hangs on": "124937f0ac47",
 "to his backhand the long throw and he got him what a play": "c41b34506f76",
 "to second for one back to first double play": "ed7e013d9fdf",
+"too many disengagements that's a balk": "aa2159c104ff",
 "took it for a ball": "23c1d34fa71b",
 "took it for strike three": "454313e955bc",
 "torres": "2fec42d409d7",
@@ -5055,6 +5123,7 @@
 "0a8ffb178d24",
 "0a957f5ac762",
 "0aeb27629cda",
+"0af46105338b",
 "0af5fcd99e71",
 "0afd89a19802",
 "0b0101f4db7d",
@@ -5646,6 +5715,7 @@
 "44c379b4abfb",
 "44e110301c1a",
 "45032eed07b3",
+"45047ea6f482",
 "450ad4b07dc5",
 "45147369bbb7",
 "45409b38073b",
@@ -5936,6 +6006,7 @@
 "60ce4905228d",
 "60d63264a90c",
 "6104ad5a9676",
+"610887095b41",
 "611a77efa17d",
 "615ec70b48c4",
 "616dd75f062d",
@@ -6140,6 +6211,7 @@
 "73998544e6ea",
 "73af006fe759",
 "73bd4e3a7e91",
+"73bd9e955841",
 "73be860e301e",
 "73c8b7401ebb",
 "73e9135b5b1d",
@@ -6192,6 +6264,7 @@
 "786f9535eb0e",
 "78768de865ca",
 "789a5f5fe338",
+"789d3792ebd7",
 "78a41a7367a7",
 "78b77d28304b",
 "78d4f8788c24",
@@ -6217,6 +6290,7 @@
 "7af5932f463f",
 "7b0148680ab5",
 "7b056a292073",
+"7b5efdb810e1",
 "7b7dde33b841",
 "7baafebfee31",
 "7bbb16a565ea",
@@ -6403,6 +6477,7 @@
 "8c65ff4df3b0",
 "8c7da7133afe",
 "8c8069591e94",
+"8c91c68e2823",
 "8c9b678305fc",
 "8ccecae97b8b",
 "8d2184b8b47d",
@@ -6759,6 +6834,7 @@
 "a9fbe7df9c78",
 "aa0f4932cace",
 "aa14712063c9",
+"aa2159c104ff",
 "aa4692937ea3",
 "aa5b3da38ee1",
 "aa97844b494c",
@@ -6840,6 +6916,7 @@
 "b20fe962a5b7",
 "b215cc532f1c",
 "b2253027e4db",
+"b269fb04a0d6",
 "b278f2481c54",
 "b296de88c5b1",
 "b2a70045d730",
@@ -6922,6 +6999,7 @@
 "b9620fafd922",
 "b96cfe8495a1",
 "b983eb71adc3",
+"b9e4a1442ab5",
 "b9e62029fc26",
 "ba4b0ac4c762",
 "ba4c4cec2507",
@@ -7168,12 +7246,14 @@
 "d2149a470498",
 "d21e81904c67",
 "d2259dfcf4aa",
+"d2410266d747",
 "d241b82654b8",
 "d2484f355210",
 "d27dddb8377d",
 "d285c6bc5491",
 "d28c86f0c885",
 "d2984bc22e94",
+"d2c03856e175",
 "d2c753db762b",
 "d2dfc82697da",
 "d3082d0f1c98",
@@ -7402,6 +7482,7 @@
 "e705c6212c58",
 "e70e592b6a57",
 "e72208bd76ef",
+"e72591a44a51",
 "e750ec5a18f4",
 "e75af7ae23dc",
 "e76f1a4c4f17",
@@ -7413,6 +7494,7 @@
 "e7f4e24d2f5f",
 "e80b1df4fca3",
 "e80e86154052",
+"e815ef18d6f7",
 "e8199fc0ecac",
 "e833c740e651",
 "e83774f9087d",
@@ -7520,6 +7602,7 @@
 "f25f82bdba60",
 "f26314acd9a2",
 "f2810dcaa162",
+"f29fab85b315",
 "f2abd17e7ff7",
 "f2d0c58db108",
 "f2da52b4b99e",
@@ -7553,6 +7636,7 @@
 "f4d69c036bbf",
 "f4e707152a4f",
 "f4ebea7719c7",
+"f502299acac7",
 "f51a8fd3c906",
 "f5534fe31807",
 "f55765929aff",
