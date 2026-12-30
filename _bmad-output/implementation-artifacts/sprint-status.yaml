@@ -529,7 +529,7 @@ development_status:
 
   13-51-hair-that-follows-movement-gravity-and-wind:
     status: review
-    priority: P1
+    priority: P2
     description: "Story 13.51: PR 691. On next since 2026-12-29, reaches master on the owner's word"
 
   13-52-flags-and-loose-cloth-as-soft-bodies:
@@ -951,7 +951,7 @@ development_status:
 
   18-7-remove-the-old-engine:
     status: in-progress
-    priority: P1
+    priority: P2
     description: "Story 18.7: Built and reviewed at 85cd2f213 on claude/remove-old-engine-1798533600, on top of 18.21. Waits for the whole-game 3D tests, which now play on the new engine"
 
   18-8-save-resume-and-count-exhibition-games:
@@ -1094,7 +1094,7 @@ development_status:
 
   18-39-one-definition-for-every-ball-bat-and-surface:
     status: in-progress
-    priority: P1
+    priority: P2
     description: "Story 18.39: Asked for by the owner on 2026-12-29. Balls, surfaces and walls are definitions in draft PR 717, into next"
 
   18-40-our-own-small-build-of-rapier:
@@ -1104,7 +1104,7 @@ development_status:
 
   18-41-rapier-moves-the-ball-in-games:
     status: review
-    priority: P1
+    priority: P2
     description: "Story 18.41: The owner said to go on, 2026-12-29. PR 717, in the first batch for next (PR 736)"
 
   18-42-a-ball-that-hits-a-base:
@@ -1124,7 +1124,7 @@ development_status:
 
   18-45-walls-fences-and-the-net-in-the-shared-world:
     status: review
-    priority: P1
+    priority: P2
     description: "Story 18.45: PR 721, on next with batch 3 (PR 746)"
 
   18-46-mitts-tags-slides-and-bodies-in-the-shared-world:
@@ -2189,7 +2189,7 @@ development_status:
 
   26-1-prove-that-two-phones-can-play-the-same-game:
     status: backlog
-    priority: P1
+    priority: P2
     description: "Story 26.1: Right after 18.7. Also step 3 of the one-world plan. Chrome, Firefox and Safari's engine first, then real phones"
 
   26-2-two-people-s-seats-and-one-list-of-decisions:
