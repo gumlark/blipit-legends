@@ -1,7 +1,7 @@
 import * as React from "react";
 
 import { theme } from "@shared/theme";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { ThemeProvider } from "styled-components";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -23,7 +23,10 @@ const everybody = groups.flatMap(({ people }) => people);
 
 const onChoose = vi.fn();
 const onAdd = vi.fn();
-const Stage: React.FunctionComponent<{ adds?: boolean }> = ({ adds }) => {
+const Stage: React.FunctionComponent<{ adds?: boolean; addsAtEnd?: boolean }> = ({
+  adds,
+  addsAtEnd,
+}) => {
   const [id, setId] = React.useState("a");
   const at = everybody.findIndex((one) => one.id === id);
   return (
@@ -42,14 +45,22 @@ const Stage: React.FunctionComponent<{ adds?: boolean }> = ({ adds }) => {
           },
           previous: everybody[at - 1],
           next: everybody[at + 1],
-          another: adds ? { label: "Add another", onClick: onAdd } : undefined,
+          another:
+            adds || (addsAtEnd && !everybody[at + 1])
+              ? { label: "Add another", onClick: onAdd }
+              : undefined,
         }}
       />
     </ThemeProvider>
   );
 };
+const listeners = new Set<() => void>();
 const setScreen = (isDesktop: boolean) =>
-  vi.stubGlobal("matchMedia", () => ({ matches: isDesktop }));
+  vi.stubGlobal("matchMedia", () => ({
+    matches: isDesktop,
+    addEventListener: (_: string, changed: () => void) => listeners.add(changed),
+    removeEventListener: (_: string, changed: () => void) => listeners.delete(changed),
+  }));
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -97,6 +108,37 @@ describe("PlayerStage", () => {
     fireEvent.click(within(open()).getByRole("button", { name: /Cal/ }));
     expect(onChoose).toHaveBeenCalledExactlyOnceWith("c", "window");
     expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("ignores the second tap of a double tap on the name, but not the keyboard", () => {
+    render(<Stage />);
+    fireEvent.click(screen.getByTestId("choose-player"));
+    const cal = within(screen.getByRole("dialog")).getByRole("button", { name: /Cal/ });
+    fireEvent.click(cal, { detail: 2 });
+    expect(onChoose).not.toHaveBeenCalled();
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    fireEvent.click(cal, { detail: 0 });
+    expect(onChoose).toHaveBeenCalledExactlyOnceWith("c", "window");
+  });
+
+  it("keeps the focus near when the last step forward leads to adding somebody", () => {
+    render(<Stage addsAtEnd />);
+    fireEvent.click(screen.getByTestId("next-player"));
+    fireEvent.click(screen.getByTestId("next-player"));
+    expect(screen.getByRole("button", { name: "Add another" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Previous: Bob" })).toHaveFocus();
+    expect(onAdd).not.toHaveBeenCalled();
+  });
+
+  it("doesn't open the window again after a tablet was turned to desktop width and back", () => {
+    const { rerender } = render(<Stage />);
+    fireEvent.click(screen.getByTestId("choose-player"));
+    for (const isDesktop of [true, false]) {
+      setScreen(isDesktop);
+      act(() => listeners.forEach((changed) => changed()));
+      rerender(<Stage />);
+      expect(screen.queryByRole("dialog")).toBeNull();
+    }
   });
 
   it("offers to add somebody in words instead of with an arrow", () => {

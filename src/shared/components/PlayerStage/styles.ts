@@ -32,6 +32,11 @@ export const Card = styled.section<{ $framed: boolean }>`
         border: 0;
         border-radius: 0;
       }
+
+      /* A swipe up or down on the player scrolls the page, and one sideways turns the player. */
+      [data-testid="uniform-model"] :has(> canvas) {
+        touch-action: pan-y !important;
+      }
     `}
 `;
 
@@ -97,7 +102,9 @@ export const Step = styled.button<{ $isForward: boolean }>`
 
 export const Another = styled.button`
   ${button}
-  max-width: 96px;
+  /* As wide as its longest word. */
+  width: min-content;
+  min-width: 84px;
   padding: 0 ${({ theme }) => theme.spacing.sm};
   font-size: ${({ theme }) => theme.fontSizes.base};
   font-weight: 600;

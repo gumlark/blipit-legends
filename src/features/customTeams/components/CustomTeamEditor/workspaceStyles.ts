@@ -51,6 +51,9 @@ export const Workspace = styled.div<{ $layout: Layout }>`
       css`
         /* On a low screen the picture scrolls away, or hardly a field would fit below it. */
         overflow-y: auto;
+        overscroll-behavior: contain;
+        /* A swipe that has reached the end of the fields goes on here. */
+        --fields-overscroll: auto;
 
         > :last-child {
           flex-shrink: 0;
@@ -172,7 +175,7 @@ export const ScrollArea = styled.div.attrs({ onFocus: showWhole })`
   min-height: 64px;
   padding: 0 ${({ theme }) => theme.spacing.lg} ${({ theme }) => theme.spacing.xs};
   overflow-y: auto;
-  overscroll-behavior: contain;
+  overscroll-behavior: var(--fields-overscroll, contain);
   /* What gets focus comes fully into view, with its outline. */
   scroll-padding: ${({ theme }) => theme.spacing.lg} 0;
 

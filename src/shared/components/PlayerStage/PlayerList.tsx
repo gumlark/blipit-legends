@@ -23,7 +23,7 @@ export interface PlayerGroup {
 interface Props {
   groups: readonly PlayerGroup[];
   chosen: string;
-  onChoose: (id: string) => void;
+  onChoose: (id: string, tap: React.MouseEvent) => void;
   /** For whoever puts the focus on the one who is chosen. */
   chosenRef?: React.Ref<HTMLButtonElement>;
 }
@@ -43,7 +43,7 @@ const PlayerList: React.FunctionComponent<Props> = ({ groups, chosen, onChoose, 
                 type="button"
                 ref={one.id === chosen ? chosenRef : undefined}
                 aria-current={one.id === chosen ? "true" : undefined}
-                onClick={() => onChoose(one.id)}
+                onClick={(tap) => onChoose(one.id, tap)}
                 data-testid="player-choice"
               >
                 <Face aria-hidden="true">{one.face}</Face>

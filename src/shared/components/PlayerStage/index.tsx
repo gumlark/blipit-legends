@@ -65,13 +65,28 @@ const NamePlate: React.FunctionComponent<Who> = ({
   // There the list is beside the picture all the time.
   const isDesktop = useMediaQuery(mq.desktop);
   const [isChoosing, setIsChoosing] = React.useState(false);
+  // Turning a tablet and back must not open the window by itself.
+  if (isDesktop && isChoosing) setIsChoosing(false);
+  const previousRef = React.useRef<HTMLButtonElement>(null);
+  const hasAnother = another !== undefined;
+  const wentForward = React.useRef(false);
+  React.useLayoutEffect(() => {
+    // The arrow that had the focus is gone. Not to its replacement: a second press would add somebody.
+    if (hasAnother && wentForward.current) previousRef.current?.focus();
+    wentForward.current = false;
+  }, [id, hasAnother]);
   const step = (where: "Previous" | "Next", to: Who["next"]) => (
     <Step
       type="button"
+      ref={where === "Previous" ? previousRef : undefined}
       // Not `disabled`, which would take the focus away from whoever just got to the end.
       aria-disabled={!to}
       aria-label={to ? `${where}: ${to.name}` : `${where} player`}
-      onClick={() => to && onChoose(to.id, "arrow")}
+      onClick={() => {
+        if (!to) return;
+        wentForward.current = where === "Next";
+        onChoose(to.id, "arrow");
+      }}
       $isForward={where === "Next"}
       data-testid={`${where.toLowerCase()}-player`}
     >
@@ -110,7 +125,7 @@ const NamePlate: React.FunctionComponent<Who> = ({
       ) : (
         step("Next", next)
       )}
-      {isChoosing && !isDesktop && (
+      {isChoosing && (
         <ChooseWindow
           groups={groups}
           chosen={id}

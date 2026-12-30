@@ -53,11 +53,6 @@ export const Setup = styled.div`
     max-height: var(--stage);
   }
 
-  /* A swipe up or down on the player scrolls the page, and one sideways turns the player. */
-  [data-testid="uniform-model"] :has(> canvas) {
-    touch-action: pan-y !important;
-  }
-
   /* What gets the focus doesn't stop behind the Start button. */
   :is(button, select, input) {
     scroll-margin-bottom: 96px;

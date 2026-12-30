@@ -91,7 +91,7 @@ const TOO_SLOW = 200;
 const TURNS = 9;
 /** A small picture of somebody's head: cap, beard and the hair behind the neck. */
 const PHOTO = { at: 1.665, tall: 0.44, yaw: 0.5, width: 176, height: 152 };
-/** With a beard and without, so that both kinds stay ready to draw. */
+/** Two, so that somebody with a beard and somebody without mostly stay ready to draw. */
 const SITTERS_KEPT = 2;
 const SKY = "#a9c3d6";
 const GRASS = "#5d8344";

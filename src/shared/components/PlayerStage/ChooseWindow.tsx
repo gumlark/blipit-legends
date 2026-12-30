@@ -16,7 +16,7 @@ interface Props {
 
 /** Everybody in a window of its own, where there is no room for a list beside the picture. */
 const ChooseWindow: React.FunctionComponent<Props> = ({ groups, chosen, onChoose, onClose }) => {
-  const { windowProps, focusRef } = useQuestionWindow(onClose);
+  const { windowProps, focusRef, unlessTooSoon } = useQuestionWindow(onClose);
   const id = React.useId();
   // Whoever is chosen has the focus, so they are in view, but at the very edge.
   React.useLayoutEffect(() => {
@@ -37,7 +37,13 @@ const ChooseWindow: React.FunctionComponent<Props> = ({ groups, chosen, onChoose
         </Close>
       </Top>
       <Listed>
-        <PlayerList groups={groups} chosen={chosen} onChoose={onChoose} chosenRef={focusRef} />
+        <PlayerList
+          groups={groups}
+          chosen={chosen}
+          // A double tap on the name must not also pick whoever turns up under the finger.
+          onChoose={(id, tap) => unlessTooSoon(() => onChoose(id))(tap)}
+          chosenRef={focusRef}
+        />
       </Listed>
     </WideWindow>
   );

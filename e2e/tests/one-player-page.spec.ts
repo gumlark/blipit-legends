@@ -23,6 +23,18 @@ async function audit(region: Locator, screen: string) {
   expect.soft(issues, screen).toEqual([]);
 }
 
+/** Also the text that has its size in pixels, as when a browser enlarges only the text. */
+const doubleText = (region: Locator) =>
+  region.evaluate((element) => {
+    const all = [...element.querySelectorAll<HTMLElement>("button, span, strong")];
+    const sizes = all.map((one) => parseFloat(getComputedStyle(one).fontSize));
+    all.forEach((one, i) => one.style.setProperty("font-size", `${sizes[i] * 2}px`, "important"));
+    const cut = all.filter(
+      (one) => one.clientWidth > 1 && one.scrollWidth > one.clientWidth && one.textContent?.trim(),
+    );
+    if (cut.length) throw new Error(`Cut off: ${cut.map((one) => one.textContent).join(", ")}`);
+  });
+
 const PAGES = {
   practice: async (page: Page) => {
     await page.goto("/practice/batting");
@@ -99,10 +111,12 @@ for (const kind of ["practice", "editor"] as const) {
         await page.evaluate((size) => {
           document.documentElement.style.fontSize = size;
         }, fontSize);
+        if (fontSize === "200%") await doubleText(page.getByTestId("choose-player").locator(".."));
         await expectNoSidewaysScroll(page);
         // It is there without looking for it.
-        await expect(page.getByTestId(MAIN[kind])).toBeInViewport({ ratio: 1 });
-        await expect(page.getByTestId("next-player")).toBeInViewport({ ratio: 1 });
+        // Not 1: Safari rounds to a little less.
+        await expect(page.getByTestId(MAIN[kind])).toBeInViewport({ ratio: 0.99 });
+        await expect(page.getByTestId("next-player")).toBeInViewport({ ratio: 0.99 });
         const fields = page.getByTestId(REGION[kind]).locator("select:visible, input:visible");
         expect(await fields.count()).toBeGreaterThanOrEqual(4);
         for (const field of await fields.all()) {
@@ -114,6 +128,37 @@ for (const kind of ["practice", "editor"] as const) {
     }
   });
 }
+
+test.describe("The page of one player on a low phone", () => {
+  test.use({ viewport: { width: 320, height: 568 }, hasTouch: true });
+
+  test(
+    "a swipe on the fields goes on to the last one",
+    { tag: ["@desktop-only", "@chromium-only"] },
+    async ({ page }) => {
+      await PAGES.editor(page);
+      const last = page.getByTestId(REGION.editor).locator("select:visible, input:visible").last();
+      await expect(last).not.toBeInViewport();
+      const tab = (await page.getByRole("tab").first().boundingBox())!;
+      const done = (await page.getByTestId(MAIN.editor).boundingBox())!;
+      const start = (tab.y + tab.height + done.y) / 2;
+      const client = await page.context().newCDPSession(page);
+      const touch = (type: "touchStart" | "touchMove" | "touchEnd", y?: number) =>
+        client.send("Input.dispatchTouchEvent", {
+          type,
+          touchPoints: y === undefined ? [] : [{ x: 160, y }],
+        });
+      // One finger at a time: a browser scrolls one part after the other.
+      await expect(async () => {
+        await touch("touchStart", start);
+        for (let step = 1; step <= 10; step++) await touch("touchMove", start - step * 16);
+        await touch("touchEnd");
+        await expect(last).toBeInViewport({ ratio: 1, timeout: 500 });
+      }).toPass();
+      await last.click({ trial: true });
+    },
+  );
+});
 
 test.describe("The page of one player on a desktop", { tag: "@desktop-only" }, () => {
   test.use({ viewport: { width: 1280, height: 720 } });
