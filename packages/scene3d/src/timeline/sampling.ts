@@ -1084,15 +1084,20 @@ const carried = (track: ActorTrack, point: Vec3, from: number, t: number): Vec3 
   return toWorld(sampleRoot(track, t), scale, toLocal(sampleRoot(track, from), scale, point));
 };
 
-const CATCHES = new Set<MotionName>(["field_catch_high", "field_catch_chest", "field_catch_run"]);
+const CATCHES = new Set<MotionName>([
+  "field_catch_high",
+  "field_catch_chest",
+  "field_catch_run",
+  "field_stab",
+]);
 
-/** The points a hand is on its way to or from, and how much each has of it. */
 const onDive = (track: ActorTrack, t: number): boolean =>
   track.segments[segmentIndex(track.segments, t)].motion === "field_dive";
 
 /** Seconds before a catch on a dive in which the glove turns to it: nearly from his jump on. */
 const DIVE_REACHES = 0.42;
 
+/** The points a hand is on its way to or from, and how much each has of it. */
 const pullsOn = (
   track: ActorTrack,
   hand: HandKind,
