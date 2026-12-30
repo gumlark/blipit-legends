@@ -4,7 +4,7 @@ import { groundHeight } from "./ground";
 import { openSide } from "./practiceNets";
 
 /** Metres. A wire basket on legs, low enough to be seen under the rail of the screen, and high enough for a hand. */
-export const BASKET = { half: 0.19, floor: 0.46, rim: 0.72, holds: 24 } as const;
+export const BASKET = { half: 0.19, floor: 0.64, rim: 0.9, holds: 24 } as const;
 
 /** A ball in it or beside it, with its turn as a quaternion. */
 export interface LooseBall {
@@ -13,8 +13,8 @@ export interface LooseBall {
 }
 
 /** From the rubber: on the side of the throwing arm, and out of its way. */
-const BESIDE = 0.78;
-const BEHIND = 0.42;
+const BESIDE = 0.82;
+const BEHIND = 0.26;
 
 /** Metres. Outside the cage, beside its mouth, so that the net is between him and what is hit. */
 const CATCHER = { x: 3.85, z: -0.9 } as const;
