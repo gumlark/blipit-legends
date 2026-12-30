@@ -114,7 +114,7 @@ export const SettingsHeader = styled(AppHeader)`
     [data-volume-row] + [data-volume-row] {
       border-top: 1px solid ${({ theme }) => theme.colors.borderPanel};
     }
-    a {
+    > a {
       grid-column: 1/-1;
       display: flex;
       align-items: center;
@@ -150,7 +150,7 @@ export const SettingsHeader = styled(AppHeader)`
         border-top: 0;
         border-left: 1px solid ${({ theme }) => theme.colors.borderPanel};
       }
-      a {
+      > a {
         justify-self: start;
       }
     }

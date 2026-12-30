@@ -3,6 +3,7 @@ import * as React from "react";
 import { SHOWN_IN_RECORDINGS } from "@feat/recording/masking";
 import { answerQuestion, canAsk, currentAnswer, onAnswer } from "@feat/recording/recording";
 
+import { POLICY } from "../policy";
 import { Choice, Note, Setting } from "./styles";
 
 /** Where players change their answer to RecordingQuestion. */
@@ -27,7 +28,12 @@ const RecordingSetting: React.FunctionComponent = () => {
         />
         Don’t count me
       </Choice>
-      <Note>Under 16? Please leave recording off.</Note>
+      <Note>
+        Under 16? Please leave recording off.{" "}
+        <a href={POLICY} target="_blank" rel="noopener noreferrer">
+          Full privacy policy
+        </a>
+      </Note>
     </Setting>
   );
 };
