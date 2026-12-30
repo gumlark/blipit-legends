@@ -1,4 +1,4 @@
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 
 import {
   expectGameOnScreen,
@@ -10,6 +10,7 @@ import {
   startGameViaPlayBall,
   waitForLogLines,
 } from "../utils/helpers";
+import { pageTest as test } from "../utils/helpers.pages";
 
 /** Pitches thrown in the exhibition game on screen, as the page keeps it when it goes away. */
 const pitchNow = (page: Page): Promise<number> =>

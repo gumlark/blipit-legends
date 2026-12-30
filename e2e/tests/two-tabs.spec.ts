@@ -76,7 +76,10 @@ test.describe("A game in two tabs", () => {
 
     await other.bringToFront();
     await expect(movedNote(other)).toBeVisible();
-    await expect(other.getByRole("button", { name: "Back to Home" })).toBeVisible();
+    await expect(other.getByRole("button", { name: "Back to Home" })).toHaveCount(0);
+    await expect(
+      other.getByRole("link", { name: "BlipIt Baseball Legends Home", exact: true }),
+    ).toBeVisible();
     expect(await storedGames(other)).toHaveLength(1);
   });
 

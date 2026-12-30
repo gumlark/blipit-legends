@@ -23,10 +23,11 @@ describe("portable progress profiles", () => {
       expect(validName(bad)).toBe(false);
     localStorage.setItem("other", "private");
     localStorage.setItem("speed", "1");
+    localStorage.setItem("teamDraft:new", "{}");
     localStorage.setItem("decisionSeconds", "30");
     sessionStorage.setItem("teamDraft:4", "{}");
     expect(preferences()).toEqual({
-      local: { speed: "1", decisionSeconds: "30" },
+      local: { speed: "1", decisionSeconds: "30", "teamDraft:new": "{}" },
       tab: { "teamDraft:4": "{}" },
     });
     expect(() => validatePreferences({ local: { secret: "x" }, tab: {} })).toThrow();
@@ -64,6 +65,23 @@ describe("portable progress profiles", () => {
     expect(databaseName()).toBe("ballgame");
     expect(localStorage.getItem("speed")).toBe("1");
     expect(directory().rollback).toBeUndefined();
+  });
+  it("keeps the old profile when a big unsaved team doesn't fit twice", () => {
+    const team = "x".repeat(200_000);
+    localStorage.setItem("teamDraft:new", team);
+    const setItem = localStorage.setItem.bind(localStorage);
+    const full = vi.spyOn(localStorage, "setItem").mockImplementation((key, value) => {
+      if (value.length > team.length) throw new DOMException("Full", "QuotaExceededError");
+      setItem(key, value);
+    });
+    try {
+      expect(() => selectProfile({ name }, prefs)).toThrow(/Full/);
+    } finally {
+      full.mockRestore();
+    }
+    expect(databaseName()).toBe("ballgame");
+    expect(directory().rollback).toBeUndefined();
+    expect(localStorage.getItem("teamDraft:new")).toBe(team);
   });
   it("replays an interrupted switch on startup", () => {
     localStorage.setItem(

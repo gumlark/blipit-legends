@@ -3,16 +3,18 @@ name: Cut release
 # Makes a release without anyone running `yarn release` by hand (CONTRIBUTING.md, "Versioning").
 # Run it from the Actions tab on master.
 #
-# - Both fields empty, or only "app": everything on master. It cuts release/<version> from the
-#   waiting notes and opens the "Release <version>" pull request. Merging that is a person's call:
-#   it releases (release.yml).
+# - Both fields empty, or only "app": everything on master, as it is when this starts. It cuts
+#   release/<version> from the waiting notes, builds it, and waits until the required checks have
+#   passed on that commit of master; if one fails, so does this. Then it opens the
+#   "Release <version>" pull request, whose checks have nothing left to test and pass in a minute.
+#   Merging that is a person's call: it releases (release.yml).
 # - With "fixes": a hotfix. It takes only those commits, puts them on what is live, pushes
 #   release/<version> and starts the checks on that very commit. No pull request, because its
 #   checks would test a merge with master. Release is then run with that branch.
 #
 # It works with the default GITHUB_TOKEN, which needs "Allow GitHub Actions to create and approve
 # pull requests" (Settings, Actions, General). A pull request from that token starts no workflow
-# runs on its own, so a maintainer starts the required checks by closing and reopening it.
+# runs on its own, so this starts the required checks on the branch.
 on:
   workflow_dispatch:
     inputs:
@@ -38,11 +40,18 @@ jobs:
   cut:
     if: ${{ !inputs.fixes }}
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 180
     steps:
+      - name: Only from master
+        run: |
+          if [ "$GITHUB_REF" != refs/heads/master ]; then
+            echo "::error::Run this from master."
+            exit 1
+          fi
+      # Master as it was when this started, also when something is merged while it waits.
       - uses: actions/checkout@v7.0.1
         with:
-          ref: master
+          ref: ${{ github.sha }}
       - uses: actions/setup-node@v7.1.0
         with:
           node-version-file: ".nvmrc"
@@ -50,10 +59,10 @@ jobs:
         run: corepack enable
       - name: Install dependencies
         uses: ./.github/actions/yarn-install
-      - name: Cut the release and open the PR
+      - name: Cut the release
+        id: cut
         env:
           APP: ${{ inputs.app }}
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           NODE_OPTIONS: --disable-warning=MODULE_TYPELESS_PACKAGE_JSON
         run: |
           set -euo pipefail
@@ -63,7 +72,6 @@ jobs:
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          base=$(git rev-parse --short HEAD)
           git checkout -b release/pending
           if [ -n "$APP" ]; then yarn release "$APP"; else yarn release; fi
           app=$(node -p 'require("./package.json").version')
@@ -73,20 +81,67 @@ jobs:
             exit 1
           fi
           git branch -m "$branch"
-          title="Release $app"
           git add -A
-          git commit -m "$title"
+          git commit -m "Release $app"
+          echo "app=$app" >> "$GITHUB_OUTPUT"
+
+      # What the version and the notes can break, only a build shows. The pull request has none.
+      - name: Build it
+        env:
+          APP: ${{ steps.cut.outputs.app }}
+        run: |
+          set -euo pipefail
+          yarn prettier --check CHANGELOG.md
+          yarn build
+          if ! jq -e --arg app "$APP" \
+            '.version == $app and .releases[0].version == $app and (.releases[0].notes | length > 0)' \
+            dist/version.json > /dev/null; then
+            echo "::error::The build doesn't say that it is $APP, or what is new in it."
+            exit 1
+          fi
+
+      - name: Wait until master's checks have passed
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          NODE_OPTIONS: --disable-warning=MODULE_TYPELESS_PACKAGE_JSON
+        run: |
+          set -euo pipefail
+          if ! node scripts/release.ts gate "$GITHUB_SHA" 2> "$RUNNER_TEMP/why"; then
+            echo "::error::No release was made. $(tr '\n' ' ' < "$RUNNER_TEMP/why")"
+            exit 1
+          fi
+
+      - name: Open the pull request
+        env:
+          APP: ${{ steps.cut.outputs.app }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          NODE_OPTIONS: --disable-warning=MODULE_TYPELESS_PACKAGE_JSON
+        run: |
+          set -euo pipefail
+          # Again, because it can have waited for long.
+          if ! node scripts/release.ts can-cut "$APP" 2> "$RUNNER_TEMP/why"; then
+            echo "::error::$(tr '\n' ' ' < "$RUNNER_TEMP/why")"
+            exit 1
+          fi
+          branch="release/$APP"
           git push origin "$branch"
           {
-            echo "Cut by the **Cut release** workflow from the pending change notes on master $base."
+            echo "Cut by the **Cut release** workflow from master ${GITHUB_SHA:0:9}, which has passed the required checks. It differs only by the version and the change notes, and it has been built."
             echo
-            echo "- App: $app"
+            if [ "$(git rev-parse origin/master)" != "$GITHUB_SHA" ]; then
+              echo "**Something else was merged to master since.** Merging this brings that to players too, once all checks have run again."
+              echo
+            fi
+            echo "The checks compare it with that commit and pass within a minute or two. If they haven't started, close and reopen this."
             echo
-            echo "**Start the checks:** this PR was opened by the workflow token, which starts no runs on its own. Start the required checks with the run button on this PR if GitHub shows one, or else close and reopen this PR."
-            echo
-            echo "Review the changelog sections, then merge with a merge commit. Merging releases it: the Release workflow tags it and puts it live without asking again. If nothing else, not even documents, is merged before it, these checks count and it goes live at once; otherwise it waits for the checks on master."
+            echo "Read the changelog, then merge with a merge commit. You may change the order of the lines. Any other edit makes the checks run in full. Merging releases it: the Release workflow tags it and puts it live without asking again. Merge nothing else before it, not even documents."
           } > "$RUNNER_TEMP/body.md"
-          gh pr create --base master --head "$branch" --title "$title" --body-file "$RUNNER_TEMP/body.md"
+          gh pr create --base master --head "$branch" --title "Release $APP" --body-file "$RUNNER_TEMP/body.md"
+          for workflow in ci.yml lint.yml playwright-e2e.yml; do
+            gh workflow run "$workflow" --ref "$branch" ||
+              echo "::warning::$workflow didn't start. Close and reopen the pull request."
+          done
 
   hotfix:
     if: ${{ inputs.fixes }}

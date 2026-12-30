@@ -25,8 +25,8 @@ import { useLocation, useNavigate, useParams } from "react-router";
 
 import { isOutOfSpace } from "@storage/deviceSpace";
 
-import CustomTeamEditor from "../../components/CustomTeamEditor";
-import { readDraft } from "../../components/CustomTeamEditor/keptDraft";
+import { forgetDraft, readDraft } from "../../components/CustomTeamEditor/keptDraft";
+import HeldEditor from "./HeldEditor";
 import HiddenTeams from "./HiddenTeams";
 import {
   BackBtn,
@@ -64,12 +64,11 @@ const SAVED_ID = "team-saved";
 const CREATE_ID = "create-team";
 
 type Props = {
-  onBack: () => void;
   /** When true, shows a non-blocking info banner that edits won't affect the current game. */
   hasActiveGame?: boolean;
 };
 
-const ManageTeamsScreen: React.FunctionComponent<Props> = ({ onBack, hasActiveGame }) => {
+const ManageTeamsScreen: React.FunctionComponent<Props> = ({ hasActiveGame }) => {
   const {
     teams: allTeams,
     loading,
@@ -146,6 +145,7 @@ const ManageTeamsScreen: React.FunctionComponent<Props> = ({ onBack, hasActiveGa
     const neighbor = matches[filtered + 1] ?? matches[filtered - 1];
     try {
       await (isForGood ? deleteTeam(id) : setTeamHidden(id, true));
+      if (isForGood) forgetDraft(id, id, { isTeamGone: true });
       afterDelete.current = { gone: id, next: neighbor ? editButtonId(neighbor.id) : TITLE_ID };
       const name = customTeamToDisplayName(teams[at]);
       setGoneText(isForGood ? `${name} is deleted.` : `${name} is hidden.`);
@@ -244,6 +244,15 @@ const ManageTeamsScreen: React.FunctionComponent<Props> = ({ onBack, hasActiveGa
     target.focus();
   }, [isCreating, isEditing, returnTo, location.key, hiddenTeams]);
 
+  const newDraft = readDraft(undefined, undefined);
+  const newDraftId = newDraft?.teamId;
+  /** The app was closed right after the team was saved, before its draft was gone. */
+  const isDraftSaved = allTeams.some(({ id }) => id === newDraftId);
+  React.useEffect(() => {
+    if (isDraftSaved) forgetDraft(undefined, newDraftId);
+  }, [isDraftSaved, newDraftId]);
+  const draftToContinue = isDraftSaved ? null : newDraft;
+
   const editorHeader = (
     <EditorShellHeader>
       <BackBtn
@@ -259,12 +268,7 @@ const ManageTeamsScreen: React.FunctionComponent<Props> = ({ onBack, hasActiveGa
   if (isCreating) {
     return (
       <EditorShell data-testid="manage-teams-editor-shell">
-        <CustomTeamEditor
-          key="new"
-          onLeave={leaveEditor}
-          onSave={goToSavedTeam}
-          onCancel={leaveEditor}
-        />
+        <HeldEditor key="new" onLeave={leaveEditor} onSave={goToSavedTeam} onCancel={leaveEditor} />
         {isDesktop && <PageFooter newTab />}
       </EditorShell>
     );
@@ -305,7 +309,7 @@ const ManageTeamsScreen: React.FunctionComponent<Props> = ({ onBack, hasActiveGa
     return (
       <EditorShell data-testid="manage-teams-editor-shell">
         {/* The browser's history can go from one team straight to another. */}
-        <CustomTeamEditor
+        <HeldEditor
           key={editingTeam.id}
           team={editingTeam}
           onLeave={leaveEditor}
@@ -321,16 +325,17 @@ const ManageTeamsScreen: React.FunctionComponent<Props> = ({ onBack, hasActiveGa
   return (
     <ScreenContainer id="blipit-teams" data-testid="manage-teams-screen">
       <ScreenHeader>
-        <BackBtn onClick={onBack} data-testid="manage-teams-back-button" aria-label="Back to Home">
-          ← Back to Home
-        </BackBtn>
         <CreateBtn
           id={CREATE_ID}
           type="button"
-          onClick={() => navigate("/teams/new")}
+          onClick={() =>
+            navigate(
+              draftToContinue?.part ? `/teams/new?part=${draftToContinue.part}` : "/teams/new",
+            )
+          }
           data-testid="manage-teams-create-button"
         >
-          {readDraft(undefined, undefined) ? (
+          {draftToContinue ? (
             "Continue your new team"
           ) : (
             <>

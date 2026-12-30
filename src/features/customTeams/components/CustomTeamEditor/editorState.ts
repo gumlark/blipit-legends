@@ -148,6 +148,8 @@ export type EditorAction =
       player: EditorPlayerPatch;
       /** The part of their look that was picked by hand. */
       picked?: LookPart;
+      /** What several fields changed at once are called. That is a step of its own. */
+      rolls?: "ratings";
     }
   | {
       type: "ADD_PLAYER";

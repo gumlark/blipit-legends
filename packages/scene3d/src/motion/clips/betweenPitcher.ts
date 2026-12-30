@@ -130,6 +130,50 @@ export const pitchRosin: ClipBuilder = () => {
   });
 };
 
+/** Leans over to a basket at his right hand, takes a ball out (`touch`) and brings it to his glove. */
+export const pitchBasket: ClipBuilder = () => {
+  const glove = hand("l", [-0.02, -0.34, 0.24], { elbow: [0.7, -0.7, -0.2], turn: 15, flex: 10 });
+  const over = { elbow: [0.8, -0.1, -0.6], turn: 65, flex: 25 } as const;
+  return gesture({
+    from: STANDING,
+    duration: 1.1,
+    markers: { touch: 0.3 },
+    pelvis: [
+      [0.3, -0.05, 0.945, 0.03],
+      [0.75, 0, 0.97, 0],
+    ],
+    hips: [
+      [0.3, -10, 14, 0],
+      [0.75, -2, 4, 0],
+    ],
+    chest: [
+      [0.3, -14, 14, 6],
+      [0.75, 0, 5, 0],
+    ],
+    look: [
+      [0.2, -0.5, 0.8, 0.7],
+      [0.4, -0.4, 0.8, 0.9],
+      [0.7, 2, 1.2, 6],
+    ],
+    armL: [
+      [0.3, glove],
+      [0.8, glove],
+    ],
+    armR: [
+      // Over the wire on the way in and on the way out.
+      [0.14, hand("r", [0.16, -0.3, 0.36], over)],
+      [0.3, hand("r", [0.08, -0.46, 0.4], over)],
+      [0.42, hand("r", [0.08, -0.28, 0.38], over)],
+      [0.7, hand("r", [-0.04, -0.34, 0.26], { elbow: [0.7, -0.6, -0.3], turn: 15, flex: 15 })],
+    ],
+    gripR: [
+      [0.2, 0.1],
+      [0.35, 0.7],
+      [0.8, 0.6],
+    ],
+  });
+};
+
 /** Seconds from one shake of the head to the next, in which he is given another sign. */
 export const SHAKES_EVERY = 1.05;
 

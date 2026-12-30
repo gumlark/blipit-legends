@@ -1,5 +1,7 @@
 import * as React from "react";
 
+import HelpLink from "@feat/help/components/HelpLink";
+import { BASEBALL_BASICS } from "@feat/help/helpAddress";
 import Icon from "@shared/components/Icon";
 import { useLocalStorage } from "usehooks-ts";
 
@@ -14,9 +16,7 @@ const CountTip: React.FunctionComponent<{ onDismiss: () => void }> = ({ onDismis
       <Text>
         <strong>New to baseball?</strong> The count says balls first, then strikes. At 3-2, one more
         ball is a walk and one more strike is an out.{" "}
-        <a href="/help/baseball-basics/" target="_blank" rel="noreferrer">
-          Baseball in five minutes
-        </a>
+        <HelpLink href={BASEBALL_BASICS}>Baseball in five minutes</HelpLink>
       </Text>
       <Close
         type="button"
