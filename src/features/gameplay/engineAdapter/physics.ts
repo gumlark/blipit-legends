@@ -95,3 +95,9 @@ export async function loadGamePhysics(): Promise<BatPhysics> {
     sweepSphereCapsule: (input) => solver.sweepSphereCapsule(input),
   });
 }
+
+/** Rapier itself, started by the solver above, for what only the picture moves. */
+export async function loadGameRapier() {
+  await loadGamePhysics();
+  return (await import("@dimforge/rapier3d-compat")).default;
+}

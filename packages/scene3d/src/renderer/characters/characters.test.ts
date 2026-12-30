@@ -1,4 +1,5 @@
 import type { JerseyStripes, PlayerFeatures } from "@blipit/league";
+import RAPIER from "@dimforge/rapier3d-compat";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import {
@@ -21,8 +22,8 @@ import { groundHeight } from "../../field/ground";
 import type { Physique } from "../../motion/physique";
 import rest from "../../motion/skeletonRest.json";
 import { BONES, type SolvedPose } from "../../motion/types";
-import { looseGear } from "../../timeline/headgear";
-import type { ActorTrack } from "../../timeline/types";
+import { fallAt, letFall } from "../../physics/gearFall";
+import { GEAR_SHAPES } from "../../physics/gearShapes";
 import { DUGOUT, dugoutCentre, offsetPoint, wallAt } from "../ballpark/layout";
 import { STATIONS } from "../cameras/stations";
 import type { CharacterLibrary, CharacterSpec } from "../types";
@@ -32,6 +33,7 @@ import { assemble, DECAL_RECTS, decalAt } from "./assemble";
 import { type CharacterAssets, type Level, loadCharacterAssets, type PartGeometry } from "./assets";
 import { Casting } from "./casting";
 import { chooseLevel } from "./character";
+import { slump } from "./crown";
 import { createDecals, DECAL_TILES, decalInks } from "./decals";
 import { EXPRESSIONS } from "./expression";
 import {
@@ -103,6 +105,7 @@ const serveFiles = () => {
 let assets: CharacterAssets;
 let library: CharacterLibrary;
 beforeAll(async () => {
+  await RAPIER.init();
   serveFiles();
   assets = await loadCharacterAssets({ quality: "high", baseUrl: "/" });
   library = await loadCharacterLibrary({ quality: "high", baseUrl: "/" });
@@ -118,16 +121,25 @@ it.each([
   { head: "helmet" as const, earFlap: "l" as const },
   { head: "helmet" as const, earFlap: "r" as const },
   { head: "cap" as const },
-])("lays a loose $head ($earFlap) flat on the ground", (worn) => {
+])("rests a loose $head ($earFlap) on the ground where physics leaves it", (worn) => {
   const mesh = library.looseGear!(player.look!, worn)!;
   expect(mesh.geometry.hasAttribute("skinWeight")).toBe(false);
   // Marked as moving by itself: the park streaks behind it when the camera swings, not the thing.
   expect(mesh.material).toHaveProperty("blending", NoBlending);
-  const track = {
-    ...{ equipment: { glove: "none", ...worn }, physique: { height: 1 } },
-    headgear: { lies: [12, -30] },
-  } as unknown as ActorTrack;
-  const { at, turn } = looseGear(track, 0)!;
+  const way = letFall(RAPIER, {
+    gear: worn.head,
+    mirrored: "earFlap" in worn && worn.earFlap === "r",
+    size: 1,
+    from: { at: [12, 1.2, -30], turn: [0, 0, 0, 1] },
+    velocity: [1, 0, 1],
+    spin: [2, 1, 0],
+    // Nobody near it.
+    limbs: () => [{ from: [0, 0, 0], to: [0, 1, 0], radius: 0.1 }],
+  });
+  let step = way.next();
+  while (!step.done) step = way.next();
+  const { at, turn } = fallAt(step.value.way, Infinity);
+  slump(mesh.geometry, step.value.crown?.slice(-GEAR_SHAPES.crown.points.length));
   mesh.position.fromArray(at);
   mesh.quaternion.fromArray(turn);
   mesh.updateMatrixWorld();
@@ -138,8 +150,10 @@ it.each([
       .applyMatrix4(mesh.matrixWorld);
     return y - groundHeight(x, z);
   });
-  expect(Math.min(...heights)).toBeGreaterThan(-0.004);
-  expect(Math.min(...heights)).toBeLessThan(0.004);
+  // The shapes that fall are a little simpler than what is drawn.
+  expect(Math.min(...heights)).toBeGreaterThan(-0.012);
+  expect(Math.min(...heights)).toBeLessThan(0.012);
+  expect(Math.max(...heights)).toBeLessThan(0.36);
 });
 
 describe.each(["pocket", "fingers", "wrist"] as const)("dugout fielding gloves, %s out", (pose) => {

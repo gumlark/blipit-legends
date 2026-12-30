@@ -30,27 +30,35 @@ export const maskOff: ClipBuilder = () =>
 /** The bill of a helmet from the front: thumb below, fingers on top. */
 const BILL = pin("r", [-0.05, 1.74, 0.27], { elbow: [0.9, -0.2, 0.2], turn: 0, flex: 5 });
 
-const setsOn = (there: typeof CHIN) =>
+const setsOn = (there: typeof CHIN, above: typeof CHIN) =>
   gesture({
     from: STANDING,
-    duration: 1.6,
-    markers: { touch: 0.8 },
+    duration: 2.4,
+    markers: { touch: 1.5 },
     armR: [
-      [0.45, hand("r", [0.08, -0.05, 0.42], { elbow: [0.85, -0.5, 0.1], turn: 0 })],
-      [0.8, there],
-      [0.95, there],
+      [0.4, hand("r", [0.12, -0.3, 0.4], { elbow: [0.85, -0.5, 0.1], turn: 0 })],
+      [0.85, above],
+      [1.5, there],
+      [1.62, there],
+      // Off to the side and down, not across the face.
+      [1.96, hand("r", [0.3, 0.02, 0.24], { elbow: [0.7, -0.6, -0.3], turn: 10 })],
+      [2.25, hand("r", [0.18, -0.34, 0.16], { elbow: [0.6, -0.4, -0.7], turn: 10 })],
     ],
     gripR: [
       [0.3, 0.75],
-      [0.86, 0.75],
-      [1, 0.1],
+      [1.56, 0.75],
+      [1.7, 0.1],
     ],
   });
 
+/** In front of the face, and up over the forehead, on the way there. */
+const IN_FRONT = pin("r", [-0.1, 1.6, 0.42], { elbow: [0.85, -0.5, 0.1], turn: 0, flex: 5 });
+const OVER = pin("r", [-0.08, 1.95, 0.36], { elbow: [0.9, -0.3, 0.2], turn: 0, flex: 5 });
+
 /** One hand brings the mask up in front of the face and sets it there (`touch`). */
-export const maskOn: ClipBuilder = () => setsOn(CHIN);
-/** … or a batting helmet or a cap by its bill onto the head. */
-export const helmetOn: ClipBuilder = () => setsOn(BILL);
+export const maskOn: ClipBuilder = () => setsOn(CHIN, IN_FRONT);
+/** … or a batting helmet or a cap by its bill over the head, and pulls it down. */
+export const helmetOn: ClipBuilder = () => setsOn(BILL, OVER);
 export const capOn = helmetOn;
 
 /** Stoops for the mask in the dirt, which lies ahead of the free hand (`touch`), and straightens up. */

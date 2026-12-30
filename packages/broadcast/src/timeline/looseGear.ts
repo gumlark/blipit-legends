@@ -1,10 +1,11 @@
-import type { GroundPoint } from "@blipit/scene3d/field/geometry";
+import type { GroundPoint, Vec3 } from "@blipit/scene3d/field/geometry";
 import { distance, yawToward } from "@blipit/scene3d/field/geometry";
+import { groundHeight } from "@blipit/scene3d/field/ground";
+import { fallenAt, gripOn, headPoint } from "@blipit/scene3d/timeline/headgear";
 import { sampleRoot } from "@blipit/scene3d/timeline/sampling";
-import type { ActorTrack } from "@blipit/scene3d/timeline/types";
+import type { ActorTrack, Lying } from "@blipit/scene3d/timeline/types";
 
 import type { ActorDraft } from "./actorDraft";
-import type { ScriptDraft } from "./scriptDraft";
 
 /** How near this player comes to a spot in the seconds after `from`, metres. */
 export const clearOf = (track: ActorTrack, spot: GroundPoint, from: number): number => {
@@ -17,31 +18,23 @@ export const clearOf = (track: ActorTrack, spot: GroundPoint, from: number): num
   return nearest;
 };
 
+/** Seconds of one stride, about, in which a head goes up and down. */
+const STRIDE = 0.36;
 /**
- * Where something lands that falls off a moving head at `t`: `carried` seconds of his own way
- * further on, and `aside` metres to the side where nobody comes by. `from` says where he is if his
- * body is far ahead of his feet.
+ * The moment nearest after `t` at which somebody's head is at its highest: it drops away from under
+ * a loose hat then, where a head on its way up would toss it.
  */
-export const landsAt = (
-  draft: ScriptDraft,
-  track: ActorTrack,
-  { t, carried, aside, from }: { t: number; carried: number; aside: number; from?: GroundPoint },
-): GroundPoint => {
-  const [{ at, yaw }, { at: soon }] = [sampleRoot(track, t), sampleRoot(track, t + 0.1)];
-  const way = [0, 1].map((i) => ((soon[i] - at[i]) / 0.1) * carried);
-  const speed = Math.hypot(...way);
-  const [x, z] = speed > 0.1 ? [way[0] / speed, way[1] / speed] : [Math.sin(yaw), Math.cos(yaw)];
-  const [startX, startZ] = from ?? at;
-  const spots = [aside, -aside].map(
-    (side): GroundPoint => [startX + way[0] - z * side, startZ + way[1] + x * side],
-  );
-  const room = (spot: GroundPoint): number =>
-    Math.min(...[...draft.actors.values()].map((one) => clearOf(one.track, spot, t + 0.5)));
-  return room(spots[0]) >= room(spots[1]) ? spots[0] : spots[1];
+export const slipsAt = (track: ActorTrack, t: number): number => {
+  let [best, highest] = [t, -Infinity];
+  for (let when = t; when < t + STRIDE; when += 0.02) {
+    const [, y] = headPoint(track, when);
+    if (y > highest) [best, highest] = [when, y];
+  }
+  return best;
 };
 
-/** How far the arm's movement reaches on either side. */
-const ARM = 0.75;
+/** Seconds before and after it is on in which that arm is busy with it. */
+const ARM = 1.5;
 /** Seconds after the last thing he did, or after the cut, before he goes for it. */
 const SETS_OFF = 0.4;
 /** Metres a second there and back. */
@@ -51,14 +44,20 @@ const FAR = 9;
 const JOGS = 3.4;
 /** How far beside his foot he picks it up, metres. */
 const BESIDE = 0.42;
+/** The middle of a hand with its fingers under something on the ground, metres up. */
+const LOW = 0.035;
+/** Seconds in which that hand goes down to it, and up again. */
+const STOOPS = 0.45;
+/** Seconds at least from picking it up to having it on. */
+const WITH_IT = 2.3;
 /** Seconds before he is back that it is on. */
 const ON_THE_WAY = 0.35;
 
 /** Where a mask, helmet or cap lies at the end of a play, if its owner has not got it. */
-export const gearLeft = (track: ActorTrack, t: number): GroundPoint | undefined => {
+export const gearLeft = (track: ActorTrack, t: number): Lying | undefined => {
   const { headgear } = track;
   if (!headgear || t >= (headgear.on ?? Infinity)) return undefined;
-  if (headgear.thrown) return t >= headgear.thrown.t ? headgear.thrown.to : undefined;
+  if (headgear.thrown) return t >= headgear.thrown.t ? fallenAt(track, Infinity) : undefined;
   return headgear.lies && t < (headgear.taken ?? Infinity) ? headgear.lies : undefined;
 };
 
@@ -68,18 +67,22 @@ export const gearLeft = (track: ActorTrack, t: number): GroundPoint | undefined 
  */
 export const fetchGear = (
   owner: ActorDraft,
-  lies: GroundPoint,
+  lies: Lying,
   { post, from }: { post: { at: GroundPoint; yaw: number }; from: number },
 ): number => {
   const { track } = owner;
   const start = from + SETS_OFF;
   const here = owner.where(start).at;
+  // His fingers go to its bill or its chin, just where that lies.
+  const [x, y, z] = gripOn(track, lies);
+  const holds: GroundPoint = [x, z];
+  const grip: Vec3 = [x, Math.max(y, groundHeight(x, z) + LOW), z];
   // He comes to it so that it lies ahead of his free hand.
-  const heading = yawToward(here, lies);
+  const heading = yawToward(here, holds);
   const out = (track.throws === "R" ? -1 : 1) * BESIDE * 0.6;
   const spot: GroundPoint = [
-    lies[0] - Math.sin(heading) * BESIDE - Math.cos(heading) * out,
-    lies[1] - Math.cos(heading) * BESIDE + Math.sin(heading) * out,
+    holds[0] - Math.sin(heading) * BESIDE - Math.cos(heading) * out,
+    holds[1] - Math.cos(heading) * BESIDE + Math.sin(heading) * out,
   ];
   const walk = (a: GroundPoint, b: GroundPoint) => {
     const metres = distance(a, b);
@@ -91,8 +94,9 @@ export const fetchGear = (
   const up = owner.play("mask_lift", there);
   const back = up + walk(spot, post.at) + 0.3;
   owner.go({ t0: up, t1: back, via: [post.at], yaw: post.yaw });
-  const on = back - ON_THE_WAY;
+  const on = Math.max(back - ON_THE_WAY, taken + WITH_IT);
   track.headgear = { lies, taken, on };
+  owner.reach("throwing", taken, grip, STOOPS);
   owner.reach("throwing", on, null, ARM, `${track.equipment.head}_on`);
   return on + ARM;
 };

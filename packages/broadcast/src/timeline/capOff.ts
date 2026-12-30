@@ -1,11 +1,10 @@
-import type { GroundPoint } from "@blipit/scene3d/field/geometry";
 import { cosmeticFor } from "@blipit/scene3d/timeline/cosmetic";
-import { headPoint } from "@blipit/scene3d/timeline/headgear";
+import { canFall } from "@blipit/scene3d/timeline/headgear";
 import { sampleRoot } from "@blipit/scene3d/timeline/sampling";
 import type { ActorTrack } from "@blipit/scene3d/timeline/types";
 import type { PitchEvent } from "@feat/gameplay/context/playEvents";
 
-import { landsAt } from "./looseGear";
+import { slipsAt } from "./looseGear";
 import type { ScriptDraft } from "./scriptDraft";
 
 /** How often a cap comes off on a long run or a dive. Nobody has counted: these are estimates. */
@@ -16,9 +15,13 @@ const LOOSE = { share: 0.05, chance: 0.12 };
 const THROWS_IT_OFF = { share: 0.04, chance: 1 / 15 };
 /** Seconds before the ball is at the plate, when the pitcher's body stops short. */
 const FOLLOWS_THROUGH = 0.3;
+/** Seconds a slow phone may need, from the start of a play, to work out how his cap falls. */
+const WORKED_OUT = 7;
 /** Metres a second, and metres from where he set off, that make a long run. */
 const FAST = 6;
 const LONG = 12;
+/** Seconds that he runs on at that speed once it is off. */
+const GETS_PAST = 0.9;
 /** Seconds into a dive at which he lands. */
 const LANDS = 0.3;
 const FIELDERS = ["1B", "2B", "3B", "SS", "LF", "CF", "RF"] as const;
@@ -46,7 +49,9 @@ const momentFor = (track: ActorTrack, since: number, late: number): number | nul
     first ||= t;
     last = t;
   }
-  return first ? first + (last - first) * late : null;
+  // It has to get past him while he still runs, not as he pulls up.
+  const until = last - GETS_PAST;
+  return first && until >= first ? first + (until - first) * late : null;
 };
 
 /**
@@ -57,19 +62,13 @@ const momentFor = (track: ActorTrack, since: number, late: number): number | nul
 export const loseCap = (draft: ScriptDraft, event: PitchEvent): void => {
   const { thrownAt } = draft;
   // Nobody goes back for a cap from the dugout.
-  if (event.endsHalf || event.endsGame || thrownAt === undefined) return;
+  if (!canFall() || event.endsHalf || event.endsGame || thrownAt === undefined) return;
   const pitcher = draft.actors.get("P")?.track;
-  if (pitcher?.playerId && !pitcher.headgear) {
+  const slips = thrownAt - FOLLOWS_THROUGH;
+  if (pitcher?.playerId && !pitcher.headgear && slips > WORKED_OUT) {
     const vary = cosmeticFor(`cap:${pitcher.playerId}:${event.seq}`);
     if (vary.chance(chanceFor(pitcher.playerId, THROWS_IT_OFF))) {
-      const t = thrownAt - FOLLOWS_THROUGH;
-      // He is a long stride ahead of the rubber by then, and it goes on the way he threw.
-      const [x, , z] = headPoint(pitcher, t);
-      const { yaw } = sampleRoot(pitcher, t);
-      const on = vary.range(0.3, 0.6);
-      const from: GroundPoint = [x + Math.sin(yaw) * on, z + Math.cos(yaw) * on];
-      const to = landsAt(draft, pitcher, { t, carried: 0, aside: vary.range(0.25, 0.6), from });
-      pitcher.headgear = { thrown: { t, to } };
+      pitcher.headgear = { thrown: { t: slips } };
       return;
     }
   }
@@ -80,7 +79,7 @@ export const loseCap = (draft: ScriptDraft, event: PitchEvent): void => {
     if (!vary.chance(Math.max(ON_THE_RUN, chanceFor(track.playerId, LOOSE)))) continue;
     const t = momentFor(track, thrownAt, vary.range(0.2, 0.9));
     if (t === null) continue;
-    track.headgear = { thrown: { t, to: landsAt(draft, track, { t, carried: 0.3, aside: 0.5 }) } };
+    track.headgear = { thrown: { t: slipsAt(track, t) } };
     return;
   }
 };

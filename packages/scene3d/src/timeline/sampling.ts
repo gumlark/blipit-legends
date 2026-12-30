@@ -25,7 +25,6 @@ import {
 } from "../motion";
 import { placedFoot } from "../motion/footwork";
 import { ankleOver, hipDrop } from "../motion/frame";
-import { onHead } from "../motion/onHead";
 import { openBy, palmPoint, solePoint } from "../motion/reach";
 import { boneLength, boneOffset, REST_SKELETON, type Side, SIDES } from "../motion/skeleton";
 import { solveJoint } from "../motion/solver";
@@ -59,6 +58,7 @@ import type {
   PlayScript,
   ReachConstraint,
 } from "./types";
+import { type Gear, holdPoint, SETTLES } from "./worn";
 
 /** Pure sampling of a play script: the same time always gives the same frame. */
 
@@ -876,13 +876,19 @@ const steppingAt = (track: ActorTrack, t: number): BodyPose => {
 
 /** Seconds before and after a greeting that a hand is led to the other one. */
 const AIMED = 0.26;
-/** Where a hand holds what it takes off or puts on: the chin of a mask, the bill of a helmet. */
-const HELD: Partial<Record<NonNullable<ReachConstraint["like"]>, Vec3>> = {
-  mask_off: [0, 1.61, 0.215],
-  mask_on: [0, 1.61, 0.215],
-  helmet_on: [0, 1.785, 0.23],
-  cap_on: [0, 1.765, 0.225],
+/** What a hand takes off or puts on in these. */
+const HELD: Partial<Record<NonNullable<ReachConstraint["like"]>, Gear>> = {
+  mask_off: "mask",
+  mask_on: "mask",
+  helmet_on: "helmet",
+  cap_on: "cap",
 };
+/** Seconds in which an arm leaves what it was doing to put on a hat. */
+const COMES_UP = 0.4;
+/** Seconds in which the hand that brings it up comes to be led along the head. */
+const LED = 0.65;
+/** Radians that somebody dips his head into a hat, or a mask. */
+const DIPS = 0.2;
 /** Seconds after which a hand that has taken the mask goes its own way with it. */
 const PULLS = 0.1;
 
@@ -1399,14 +1405,30 @@ export const sampleActor = (track: ActorTrack, t: number): ActorFrame => {
     if (off >= ease) continue;
     const side = (reach.hand === "glove") === (throws === "R") ? "l" : "r";
     const model = { motion: reach.like, marker: "touch", after: t - reach.t } as const;
-    pose = borrowArm(pose, model, side, Math.min(1, smooth(1 - off / ease) * 1.4));
     const held = HELD[reach.like];
+    // An arm that goes up over the head is all in it while it still hangs down: halfway into it,
+    // the shortest way up from there would lead behind his back.
+    const takes = reach.like === "mask_off";
+    const share =
+      held && !takes
+        ? smooth(clamp01((ease - off) / (t < reach.t ? COMES_UP : ease * 0.6)))
+        : Math.min(1, smooth(1 - off / ease) * 1.4);
+    pose = borrowArm(pose, model, side, share);
     if (held) {
       // The head goes along with a running body, and turns up to the ball.
-      const early = reach.like === "mask_off" ? t < reach.t : t > reach.t;
-      const aim = smooth(clamp01(1 - off / (early ? AIMED : PULLS)));
-      const chin = onHead(pose, [side === "r" ? -0.03 : 0.03, held[1], held[2]]);
-      if (aim > 0) pose = reachWithArm(pose, reach.hand, chin, { side, weight: aim, throws });
+      // It is led all the way from above the head until it sits.
+      const before = takes ? 0 : reach.t - t;
+      if (!takes) {
+        const dip = DIPS * smooth(clamp01(1 - Math.abs(before - 0.2) / 0.5));
+        const [yaw, pitch, tilt] = pose.headRot;
+        pose = { ...pose, headRot: [yaw, pitch + dip, tilt] };
+      }
+      const aim =
+        before > 0
+          ? smooth(clamp01((SETTLES + LED - before) / LED))
+          : smooth(clamp01(1 - off / (takes === t < reach.t ? AIMED : PULLS)));
+      const grip = holdPoint(pose, { gear: held, throws, before });
+      if (aim > 0) pose = reachWithArm(pose, reach.hand, grip, { side, weight: aim, throws });
       continue;
     }
     if (!reach.target) continue;

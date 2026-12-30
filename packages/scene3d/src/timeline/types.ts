@@ -1,5 +1,6 @@
 import type { GroundPoint, Vec3 } from "../field/geometry";
 import type { Physique } from "../motion/physique";
+import type { Quat } from "../motion/types";
 import type { MotionName, MotionParams } from "../motion/types";
 
 /**
@@ -82,14 +83,21 @@ export interface ReachConstraint {
   like?: "high_five" | "handshake" | "mask_off" | "mask_on" | "helmet_on" | "cap_on";
 }
 
+/** A mask or a hat somewhere: its middle, its turn, and how each point of a crown has given way. */
+export interface Lying {
+  at: Vec3;
+  turn: Quat;
+  crown?: readonly number[];
+}
+
 /** What becomes of a mask or a hat that somebody takes off. Nothing in it means that it stays on. */
 export interface Headgear {
   /** Where it lies as the script begins. Without this it is on the head then. */
-  lies?: readonly [x: number, z: number];
+  lies?: Lying;
   /** When the throwing hand takes it, off the head or from the ground. */
   taken?: number;
-  /** When that hand lets go of it, or it falls off by itself, and where it comes to rest. */
-  thrown?: { t: number; to: readonly [x: number, z: number] };
+  /** When that hand lets go of it, and where to, or when it falls off by itself. */
+  thrown?: { t: number; toward?: readonly [x: number, z: number] };
   /** When it is back on the head. */
   on?: number;
 }
