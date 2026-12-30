@@ -601,8 +601,10 @@ const GRABS = { sees: 0.2, speed: 4, across: 2.2 };
  * reach of an arm his legs bring him, so the hand itself never has further to go than across.
  */
 const grabsAgain = ({ errors }: LivePlay, f: FielderNow, path: BallPath, tick: number): boolean => {
+  // The drop is noted at the end of the tick in which the ball jumped out.
   const drops = errors.some(
-    ({ id, how, tick: when }) => id === f.id && how === "drop" && when === path.startTick,
+    ({ id, how, tick: when }) =>
+      id === f.id && how === "drop" && when === Math.ceil(path.startTick),
   );
   if (!drops) return true;
   const [from, to] = [ballAt(path, path.startTick), ballAt(path, tick)];

@@ -209,7 +209,13 @@ describe("a fly tipped by a diving fielder", () => {
 
 describe("a ball that jumped out of somebody's own glove", () => {
   /** It drops from over the head to `x` metres beside him in `down` seconds. He ends up at `stands`. */
-  const outOfTheGlove = (x: number, height: number, stands = 0, down = 0.4): PlayFact[] => {
+  const outOfTheGlove = (
+    x: number,
+    height: number,
+    stands = 0,
+    down = 0.4,
+    startTick = 5,
+  ): PlayFact[] => {
     const play = chance();
     const f = play.fielders[0]!;
     [f.x, f.z, f.vx, play.intents] = [stands, -36, 0, {}];
@@ -221,7 +227,7 @@ describe("a ball that jumped out of somebody's own glove", () => {
       [seconds, x, height, -36],
       [10 * TICKS, x, height, -36],
     ];
-    const path = { startTick: 5, points, lands: 10 * TICKS, leaves: null };
+    const path = { startTick, points, lands: 10 * TICKS, leaves: null };
     play.ball = { mode: "batted", path, tip: { touchTick: 5, foul: false, tagged: [] } };
     return until(play, 5 + 1.5 * TICKS);
   };
@@ -232,11 +238,15 @@ describe("a ball that jumped out of somebody's own glove", () => {
     expect(after(outOfTheGlove(0.2, 1.9))).toBeLessThan(0.45);
   });
 
-  it("is not back in the hand sooner than a hand gets down to it", () => {
-    const seconds = after(outOfTheGlove(0.9, 0.2));
-    expect(seconds).toBeGreaterThan(0.7);
-    expect(seconds).toBeLessThan(0.85);
-  });
+  it.each([5, 4.4])(
+    "is not back in the hand sooner than a hand gets down to it, from tick %d",
+    (start) => {
+      // It jumps out between two ticks, and the drop is noted at the second of them.
+      const seconds = after(outOfTheGlove(0.9, 0.2, 0, 0.4, start));
+      expect(seconds).toBeGreaterThan(0.7);
+      expect(seconds).toBeLessThan(0.85);
+    },
+  );
 
   it("is his as soon as he has run after it", () => {
     expect(after(outOfTheGlove(10, 0.04, 10, 1))).toBeLessThan(1.1);
