@@ -9,7 +9,7 @@ const TONE = { far: 1300, near: 3400 };
 /** Makes up for what the filter takes away. */
 const MAKEUP = 1.3;
 /** Straight pieces that the swell is drawn with. */
-const PIECES = 8;
+const PIECES = 24;
 
 const nearAt = (along: number): number => 1 / (COMES_NEARER - (COMES_NEARER - 1) * along);
 

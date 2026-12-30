@@ -49,6 +49,7 @@ afterEach(() => vi.unstubAllGlobals());
 vi.mock("@feat/leagues/hooks/useSeasonGameSync", () => ({ useSeasonGameSync: vi.fn() }));
 
 vi.mock("@feat/gameplay/utils/announce", () => ({
+  setChimeShare: vi.fn(),
   playDecisionChime: vi.fn(),
   setAnnouncementVolume: vi.fn(),
   setAlertVolume: vi.fn(),

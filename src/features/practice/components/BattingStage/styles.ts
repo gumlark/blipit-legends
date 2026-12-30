@@ -35,7 +35,8 @@ export const Stage = styled.section<{ $fills: boolean }>`
   }
 `;
 
-const EDGE = "max(12px, env(safe-area-inset-left), env(safe-area-inset-right))";
+/** Clear of a camera cut-out at either end. */
+export const EDGE = "max(12px, env(safe-area-inset-left), env(safe-area-inset-right))";
 
 export const TopBar = styled.div`
   position: absolute;

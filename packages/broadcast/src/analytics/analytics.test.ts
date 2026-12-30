@@ -14,6 +14,7 @@ import { failureReason, GraphicsLost } from "../downloadProblem";
 import type { SceneStatus } from "../hooks/useBroadcastScene";
 import { downloadStep, type PictureReport, playName } from "./events";
 import { useBroadcastAnalytics } from "./useBroadcastAnalytics";
+import { usePanelReport } from "./usePanelReport";
 import { useStuckReport } from "./useStuckReport";
 import { openVisit, visitDraws, visitFailed, visitFinished, visitReady } from "./visit";
 
@@ -162,6 +163,9 @@ describe("a visit to 3D", () => {
         announcers: "radio",
         captions: "on",
         manager: "off",
+        motion: "device",
+        resolution: 100,
+        sound: "on",
       },
     ]);
   });
@@ -464,4 +468,60 @@ it("names a play by its result", () => {
   expect(playName(event)).toBe("homerun");
   expect(playName({ ...event, result: null } as PlayEvent)).toBe("in_play");
   expect(playName({ kind: "steal" } as PlayEvent)).toBe("steal");
+});
+
+describe("the panels over the picture", () => {
+  const open = (panel: "settings" | "camera" | null) =>
+    renderHook(({ panel, settings }) => usePanelReport(panel, settings), {
+      initialProps: { panel, settings: DEFAULT_BROADCAST_SETTINGS },
+    });
+
+  it("reports once, on closing, whether anything was changed", () => {
+    const view = open("settings");
+    expect(reports("broadcast_panel")).toEqual([]);
+    view.rerender({ panel: "settings", settings: { ...DEFAULT_BROADCAST_SETTINGS, sound: 0.4 } });
+    view.rerender({ panel: null, settings: { ...DEFAULT_BROADCAST_SETTINGS, sound: 0.4 } });
+    view.unmount();
+    expect(reports("broadcast_panel")).toEqual([{ panel: "settings", changed: "yes" }]);
+  });
+
+  it("counts what the panel sets elsewhere, such as the manager's chime", () => {
+    const view = renderHook(
+      ({ panel, alerts }: { panel: "settings" | null; alerts: number }) =>
+        usePanelReport(panel, DEFAULT_BROADCAST_SETTINGS, [alerts]),
+      {
+        initialProps: { panel: "settings", alerts: 1 } as {
+          panel: "settings" | null;
+          alerts: number;
+        },
+      },
+    );
+    view.rerender({ panel: "settings", alerts: 0 });
+    view.rerender({ panel: null, alerts: 0 });
+    expect(reports("broadcast_panel")).toEqual([{ panel: "settings", changed: "yes" }]);
+  });
+
+  it("reports a camera menu that was closed without a choice", () => {
+    const view = open("camera");
+    view.rerender({ panel: null, settings: DEFAULT_BROADCAST_SETTINGS });
+    expect(reports("broadcast_panel")).toEqual([{ panel: "camera", changed: "no" }]);
+  });
+
+  it("reports resolution, motion and all sound going off, but not a volume", () => {
+    const view = watch({ status: ready() });
+    view.rerender({ status: ready(), settings: { sound: 0.4 } });
+    act(() => void vi.advanceTimersByTime(3000));
+    view.rerender({ status: ready(), settings: { soundOff: true, renderScale: 75 } });
+    act(() => void vi.advanceTimersByTime(3000));
+    view.rerender({
+      status: ready(),
+      settings: { soundOff: true, renderScale: 75, motion: "reduce" },
+    });
+    act(() => void vi.advanceTimersByTime(3000));
+    expect(reports("broadcast_choice")).toEqual([
+      { setting: "resolution", choice: 75 },
+      { setting: "sound", choice: "off" },
+      { setting: "motion", choice: "reduce" },
+    ]);
+  });
 });

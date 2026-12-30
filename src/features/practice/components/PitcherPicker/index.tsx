@@ -5,13 +5,8 @@ import { FieldLabel, Select } from "@feat/exhibition/styles";
 import type { TeamWithRoster } from "@storage/types";
 
 import type { Throws } from "../../hooks/usePracticeSettings";
-import { handOf } from "../../utils/picks";
+import { handOf, handOptions } from "../../utils/picks";
 import { Field } from "../fields";
-
-const HANDS: readonly { value: Throws; label: string }[] = [
-  { value: "R", label: "Right-handed" },
-  { value: "L", label: "Left-handed" },
-];
 
 interface Props {
   team: TeamWithRoster;
@@ -22,7 +17,6 @@ interface Props {
 /** With which hand the pitchers throw, who are the team's own. */
 const PitcherPicker: React.FunctionComponent<Props> = ({ team, value, onChange }) => {
   const id = React.useId();
-  const has = (hand: Throws) => handOf(team, hand) === hand;
   return (
     <Field>
       <FieldLabel htmlFor={id}>Pitcher throws</FieldLabel>
@@ -32,10 +26,9 @@ const PitcherPicker: React.FunctionComponent<Props> = ({ team, value, onChange }
         value={handOf(team, value)}
         onChange={({ target }) => onChange(target.value as Throws)}
       >
-        {HANDS.map((hand) => (
-          <option key={hand.value} value={hand.value} disabled={!has(hand.value)}>
+        {handOptions(team).map((hand) => (
+          <option key={hand.value} value={hand.value} disabled={hand.disabled}>
             {hand.label}
-            {has(hand.value) ? "" : " (none on this team)"}
           </option>
         ))}
       </Select>

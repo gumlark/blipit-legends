@@ -3,7 +3,7 @@ import * as React from "react";
 import type { TimeOfDay } from "@blipit/league";
 
 import type { BroadcastSettings } from "../components/settings";
-import { announcerChoice } from "../components/settings";
+import { announcerChoice, overallVolume } from "../components/settings";
 import type { SceneStatus } from "../hooks/useBroadcastScene";
 import type { ViewerChoices } from "./events";
 import { track } from "./events";
@@ -37,7 +37,8 @@ const oneDecimal = (value: number): number => Math.round(value * 10) / 10;
 /** Watches 3D Broadcast for the reports. Returns what the drawing loop calls for each frame. */
 export const useBroadcastAnalytics = (options: Options): (() => void) => {
   const { settings, status, fullScreen, popOut, paused, managing, gameOver, finalPlay } = options;
-  const { camera, pacing: pace, quality: picture, captions } = settings;
+  const { camera, pacing: pace, quality: picture, captions, renderScale, motion } = settings;
+  const sound = onOff(overallVolume(settings) > 0);
   const announcers = announcerChoice(settings);
   const choices = React.useMemo<ViewerChoices>(
     () => ({
@@ -48,9 +49,24 @@ export const useBroadcastAnalytics = (options: Options): (() => void) => {
       captions: onOff(captions),
       full_screen: onOff(fullScreen),
       pop_out: onOff(popOut),
+      resolution: renderScale,
+      motion,
+      sound,
       manager: onOff(managing),
     }),
-    [camera, pace, picture, announcers, captions, fullScreen, popOut, managing],
+    [
+      camera,
+      pace,
+      picture,
+      announcers,
+      captions,
+      fullScreen,
+      popOut,
+      renderScale,
+      motion,
+      sound,
+      managing,
+    ],
   );
   const latest = React.useRef({
     status,

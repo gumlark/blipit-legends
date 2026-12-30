@@ -2,7 +2,7 @@ import { pitchName } from "@feat/gameplay/constants/pitchTypes";
 import type { PitchEvent } from "@feat/gameplay/context/playEvents";
 import { milesPerHour } from "@feat/gameplay/engineAdapter/play";
 
-import { ON_TIME } from "./ladder";
+import { LEVELS, ON_TIME, speedOf } from "./ladder";
 
 /** How a ball left the bat, in degrees, for want of anybody to catch it. */
 const SHAPES = [
@@ -64,11 +64,16 @@ export const SPEED_WORDS = {
   real: "Real game speed",
 } as const;
 
+export const LEVEL_OPTIONS = Array.from({ length: LEVELS }, (_, level) => ({
+  value: level,
+  label: `${level + 1} of ${LEVELS}, ${SPEED_WORDS[speedOf(level)].toLowerCase()}`,
+}));
+
 export type Height = "lift" | "level" | "low";
-export const HEIGHTS: readonly { value: Height; label: string }[] = [
-  { value: "lift", label: "Up" },
-  { value: "level", label: "Straight" },
-  { value: "low", label: "Down" },
+export const HEIGHTS: readonly { value: Height; label: string; detail: string }[] = [
+  { value: "lift", label: "Up", detail: "Fly balls and home runs" },
+  { value: "level", label: "Straight", detail: "A normal swing" },
+  { value: "low", label: "Down", detail: "Grounders and low line drives" },
 ];
 /**
  * Lifting a ball means getting a little under it. These are small on purpose: the bat is not much
@@ -86,7 +91,7 @@ export const whyNot = (event: PitchEvent): string => {
 
 /** How a swing was read, for a player to see that the flick got through. */
 export const readAs = (height: Height): string =>
-  ({ lift: "Lifted", level: "", low: "Kept low" })[height];
+  ({ lift: "Swung up", level: "", low: "Swung down" })[height];
 
 /** What a flick of the finger, `up` pixels long, asks for. A shorter one is still a tap. */
 export const flicked = (up: number): Height | null =>

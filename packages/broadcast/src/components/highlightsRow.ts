@@ -1,4 +1,4 @@
-import type { MoreAction } from "./props";
+import type { MoreItem } from "./props";
 
 interface Options {
   /** The result is known and its play is over. */
@@ -19,8 +19,7 @@ const noteFor = ({ gameOver, onRadio, partial, onWatch }: Options): string => {
 };
 
 /** The game's best plays, for whoever closed the final card or wants to see them again. */
-export const highlightsRow = (options: Options): MoreAction => ({
-  kind: "action",
+export const highlightsRow = (options: Options): MoreItem => ({
   id: "highlights",
   icon: "star",
   label: "Highlights",
