@@ -77,12 +77,11 @@ describe("a ball that lies on the ground near the camera", () => {
     expect(shown(0, null).material.emissiveIntensity).toBeLessThan(0.02);
     expect(shown(2).material.emissiveIntensity).toBeGreaterThan(0.3);
   });
-  it("takes its light from the ground, and settles into it by less than half a centimeter", () => {
+  it("takes its light from the ground, and lies on it and not in it", () => {
     const [low, high] = [shown(0), shown(2)];
     expect(low.material.userData.around.ground.value).toBe(1);
     expect(high.material.userData.around.ground.value).toBe(0);
-    expect(low.position.y).toBeLessThan(BALL_RADIUS);
-    expect(low.position.y).toBeGreaterThan(BALL_RADIUS - 0.005);
+    expect(low.position.y).toBe(BALL_RADIUS);
     expect(high.position.y).toBe(BALL_RADIUS + 2);
   });
 });
