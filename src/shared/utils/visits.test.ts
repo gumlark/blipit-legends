@@ -923,3 +923,23 @@ for (const between of ["no", "off"] as const)
     expect(after.properties.tab).not.toBe(before.properties.tab);
     expect(after.properties.$session_id).not.toBe(before.properties.$session_id);
   });
+
+it.each([
+  ["No thanks", ["no"]],
+  ["No thanks and a new OK", ["no", "yes"]],
+] as const)("leaves a saved visit behind after %s in another window", (_what, answers) => {
+  const report = (view: ReturnType<typeof visit>) => {
+    view.page.blipitReport!("game_started", {}, "/");
+    return view.sent().at(-1)!.properties;
+  };
+  const first = visit(HOME);
+  report(first); // The visit is saved before the OK.
+  first.page.blipitReport!.setAnswer("yes");
+  const agreed = report(first);
+  expect(report(visit(HOME)).$session_id).toBe(agreed.$session_id);
+  const other = visit(HOME).page.blipitReport!;
+  for (const answer of answers) other.setAnswer(answer);
+  const reloaded = report(visit(HOME));
+  expect(reloaded.$session_id).not.toBe(agreed.$session_id);
+  expect(reloaded.tab).not.toBe(agreed.tab);
+});

@@ -69,10 +69,14 @@ export function createVisit(
   let visit = visitAround(win);
   let tabId: string;
   let facts: Partial<ReturnType<typeof countVisit>> | undefined;
+  /** The player ID the saved visit was kept under, if it was one a player's reports went out in. */
+  let keptFor: string | undefined;
   const keepTab = () => {
     if (!mayRemember || !canSend()) return;
     try {
-      win.sessionStorage.setItem(TAB, JSON.stringify({ visit, tabId, began, facts }));
+      keptFor = playerId();
+      const kept = { visit, tabId, began, facts, player: keptFor };
+      win.sessionStorage.setItem(TAB, JSON.stringify(kept));
     } catch {
       /* In memory only. */
     }
@@ -92,6 +96,9 @@ export function createVisit(
           began >= tab.began &&
           began - tab.began < DAY_MS &&
           (!visit || visit === tab.visit) &&
+          // A visit that went out under a player ID goes on only under that one. A reload after No
+          // thanks, or after a new OK, must not join what follows to it.
+          (tab.player === undefined || tab.player === playerId()) &&
           validWeek(saved?.first_week) &&
           [saved.returning, saved.new_day, saved.new_week].every(
             (value) => typeof value === "boolean",
@@ -100,6 +107,7 @@ export function createVisit(
           visit = tab.visit;
           tabId = tab.tabId;
           began = tab.began;
+          keptFor = tab.player;
           const { returning, first_week, new_day, new_week } = saved;
           facts = { returning, first_week, new_day, new_week };
           return;
@@ -156,6 +164,8 @@ export function createVisit(
         facts = {};
       }
       keepTab();
+    } else if (keptFor !== playerId()) {
+      keepTab(); // The OK came after the visit was saved.
     }
 
     return facts;
