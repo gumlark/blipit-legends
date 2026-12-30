@@ -136,6 +136,14 @@ A taken pitch can also hit the batter. Any other pitch that isn't fouled off or 
 
 A first count, made on December 29, 2026 and not tuned to anything: 40 games between the computer's test teams, seeds 1 to 40, had 11,708 pitches and 6 foul balls that would strike a mask, 5 in 10,000. Balls that only brush the bat were left out, and there was no mitt in the way. A study of 648 major league games is said to have found 17.5 in 10,000, but that number comes from a search summary and is **unchecked**.
 
+## A ball hit back at the pitcher
+
+`pitcherBody` (`src/physics/bodies.ts`) gives the pitcher below his head as things that a ball can strike: trunk, upper arms, forearms, thighs, shins and feet, each a capsule or a few. `kind` is "body" where he is bare and "cloth" where he wears something. His head is `headgearAtPitch` with `who: "pitcher"`. **No game asks for them yet.** His glove and his bare hand are left out: whether he catches the ball is for the fielding to say first.
+
+- **Where he is** is one place, the median over 830 drawn pitches of three games, 0.4 s after the pitch got to the plate. By then his follow-through is over, so it holds from about 0.3 to 0.6 s. He stands up to 0.1 m further left or right from pitch to pitch.
+- **Size.** `pitcherBody.test.ts` in `packages/broadcast` looks at the drawn pitcher from home plate. A ball finds him at about nine in ten places where he is drawn, and about one place in ten is air. The body gets taller with him, but not wider.
+- **Bounce and grip** (`BODY_SURFACES`) are guesses, each with the range that seems possible. No published measurement was found.
+
 ## Where the numbers are
 
 Tables and constants sit at the top of the file that uses them. They are tuned against major league rates, so change them together with `src/testing/rates.test.ts`, `src/steps/pitching.test.ts`, and the season check in `src/testing/majors.ts`.
