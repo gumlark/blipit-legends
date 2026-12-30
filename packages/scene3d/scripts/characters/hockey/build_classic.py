@@ -40,13 +40,17 @@ def helmet_body(mesh, lod):
     count = [36, 22, 16][lod]
     theta = np.arange(count) * 2 * np.pi / count
     lower = bottom(theta)
-    # Leave room for full-length hair at the nape, including the coarse far mesh.
-    lower = np.maximum(lower, 1696 if lod < 2 else 1702)
+    # Seat the open rim just above the ear. Keep the brow pad at its
+    # original height and blend back into the skirt behind the ear.
+    depth = dome(theta, lower)[:, 2]
+    lower -= np.interp(depth, [-15, 18, 50, 90, 124, 155, 180], [0, 5, 14, 10, 8, 4, 3])
+    # Keep the skirt clear of full-length hair under the rear bill.
+    lower = np.maximum(lower, 1703)
     # Round the transition from the open ear to the nape so the liner
     # cannot form square black corners behind the harness in front view.
     nape = dome(theta, lower)[:, 2]
     lower = np.maximum(
-        lower, np.interp(nape, [-57, -40, -20, 0, 18], [1696, 1710, 1722, 1730, 1732])
+        lower, np.interp(nape, [-70, -52, -25, 0, 18], [1703, 1706, 1719, 1724, 1725])
     )
     # A ring on either side of the horizontal elastic, then the rounded crown.
     levels = [
@@ -112,22 +116,31 @@ def helmet_body(mesh, lod):
                     1,
                 )
                 mesh.add("lining", strip.reshape(-1, 3), grid(len(t), 2))
-    return p[f]
+    return p[f], p[:count]
 
 
-def bill(mesh, lod):
-    """A short visor at the nape. Keep the dome dimensions independent of it."""
-    columns = [15, 9, 5][lod]
+def bill(mesh, lod, edge):
+    """Grow the rear visor from the actual rim between the ears at each LOD."""
+    mid = len(edge) // 2
+    span = [6, 4, 2][lod]
+    root = edge[mid - span : mid + span + 1][::-1]
+    columns = len(root)
+    angle = np.linspace(-np.pi / 2, np.pi / 2, columns)
+    reach = np.cos(angle)
+    tip = np.stack(
+        [
+            (root[-1, 0] - 1) * np.sin(angle),
+            1694 + (root[-1, 1] - 1698) * (1 - reach) ** 2,
+            root[-1, 2] - 6 - (root[-1, 2] + 119) * reach,
+        ],
+        1,
+    )
+    # Blend the skirt into a gently curved bill with a rounded leading edge.
     points = []
-    for along in np.linspace(0, 1, [4, 3, 2][lod]):
-        for u in np.linspace(-1, 1, columns):
-            points.append(
-                [
-                    u * 77,
-                    1714 - 12 * u * u - 20 * along,
-                    -67 + 40 * u * u - along * (52 - 45 * u * u),
-                ]
-            )
+    for t in np.linspace(0, 1, [4, 3, 2][lod]):
+        curve = root * (1 - t) + tip * t
+        curve[:, 1] += 10 * t * (1 - t) * reach
+        points.extend(curve)
     f = grid(len(points) // columns, columns)
     p = np.array(points)
     mesh.add("helmet", p, f)
@@ -161,20 +174,24 @@ def harness(mesh, lod, surface):
         # down to the nape. Project both selvages onto the actual LOD.
         a = np.arange(round(count / 6), count // 2 + 1) * 2 * np.pi / count
         a = np.r_[0.88, 1.03, a[1:]] if lod < 2 else np.r_[0.97, a]
-        y = np.interp(a, [0.9, 1.3, 1.7, 2.3, 2.85, np.pi], [1, -4, -4, -22, -40, -40])
+        y = np.interp(
+            a, [0.9, 1.3, 1.7, 2.3, 2.85, np.pi], [-8, -17, -19, -23, -40, -40]
+        )
         direction = np.stack([side * 115 * np.sin(a), y, 115 * np.cos(a)], 1)
         left, right = [
             contact(surface, unit(direction + [0, d, 0])) for d in (-12.5, 12.5)
         ]
         # Stagger the two edges around the front corner, tucking the tip behind the frame.
-        right[0] = contact(surface, unit(np.array([[side * 93, 3, 70]])))[0]
-        left[0] = contact(surface, unit(np.array([[side * 86, -12, 78]])))[0]
+        right[:2] = contact(
+            surface, unit(np.array([[side * 93, -12, 70], [side * 101, -5, 60]]))
+        )
+        left[0] = contact(surface, unit(np.array([[side * 86, -21, 78]])))[0]
         lead = np.array(
-            [[side * 86, 1720, 121], [side * 86, 1728, 119], [side * 87, 1739, 119]]
+            [[side * 88, 1720, 121], [side * 89, 1723, 116], [side * 90, 1730, 112]]
         )
         if lod == 2:
             lead = lead[:1]
-        spread = np.array([12.5, 9, 7])[: len(lead), None] * [0, 1, 0]
+        spread = np.array([12.5, 12, 10])[: len(lead), None] * [0, 1, 0]
         band(
             mesh,
             np.vstack([lead - spread, left]),
@@ -225,7 +242,7 @@ def mask(mesh, lod):
         (1610, 69, 156, 214),
         (1654, 86, 134, 214),
         (1696, 89, 122, 214),
-        (1748, 88, 124, 210),
+        (1751, 90, 140, 210),
         (1781, 57, 161, 205),
     ]
     if lod == 2:
@@ -249,7 +266,7 @@ def mask(mesh, lod):
         if lod < 2:
             mesh.sweep(
                 "cage",
-                [[s * 89, 1696, 122], [s * 87, 1721, 110], [s * 88, 1748, 124]],
+                [[s * 89, 1696, 122], [s * 87, 1721, 110], [s * 90, 1751, 140]],
                 3.2,
                 4,
             )
@@ -262,7 +279,7 @@ def mask(mesh, lod):
         if lod == 2:
             pad.pop(1)
         cushion(mesh, pad, [1, 0, 0], lod)
-    for y, z in [(1767, 188), (1608, 197)]:
+    for y, z in [(1767, 190), (1608, 197)]:
         x = np.linspace(-1, 1, [7, 5, 3][lod])
         path = np.stack(
             [67 * x, y + (-1 if y > 1700 else 7) * x * x, z - 15 * x * x], 1
@@ -323,16 +340,27 @@ def cushion(mesh, path, axis, lod):
         vertices[[0, -1]] - path[[0, -1], None]
     )
     n = len(section)
+    # Leave the face of the brow cushion in dark leather, with the team's
+    # colour around the edges. Run the profile clockwise from the outside.
+    brow = path[0, 1] > 1750
+    face = 1 if lod else 2
     faces = []
     for i in range(len(path) - 1):
         for j in range(n):
+            if brow and j == face:
+                continue
             a, b = i * n + j, i * n + (j + 1) % n
             faces.extend([[a, b, a + n], [b, b + n, a + n]])
     end = n * (len(path) - 1)
     for j in range(1, n - 1):
         faces.extend([[0, j + 1, j], [end, end + j, end + j + 1]])
-    mesh.add("pad" if path[0, 1] > 1750 else "lining", vertices.reshape(-1, 3), faces)
-    if lod == 0 and path[0, 1] < 1750:
+    mesh.add(
+        "pad" if brow else "lining", vertices.reshape(-1, 3), np.array(faces)[:, ::-1]
+    )
+    if brow:
+        leather = vertices[:, face : face + 2]
+        mesh.add("lining", leather.reshape(-1, 3), grid(len(path), 2)[:, ::-1])
+    elif lod == 0:
         # Welt around the front edge of each leather pad.
         side = np.argmax(depth[len(depth) // 2, 2] * np.array(section)[:, 0])
         mesh.sweep("pad", vertices[:, side], 1.5, 4)
@@ -341,8 +369,8 @@ def cushion(mesh, path, axis, lod):
 def build(level):
     lod = LEVELS.index(level)
     body, guard = Mesh(), Mesh()
-    surface = helmet_body(body, lod)
-    bill(body, lod)
+    surface, edge = helmet_body(body, lod)
+    bill(body, lod, edge)
     harness(guard, lod, surface)
     mask(guard, lod)
     save("classic", level, body, guard)
