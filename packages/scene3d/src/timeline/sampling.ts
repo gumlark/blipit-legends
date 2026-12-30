@@ -11,6 +11,7 @@ import {
   batInFist,
   BLEND_SECONDS,
   borrowArm,
+  bowedMoment,
   carriedArm,
   closeOnBat,
   easeLegs,
@@ -1450,14 +1451,16 @@ const onTopOfBags = (track: ActorTrack, root: Root, pose: BodyPose, t: number): 
 export const forcedAt = (track: ActorTrack, t: number) => {
   const { forced, throws, physique } = track;
   if (!forced) return null;
-  const { thrown, at } = forced;
-  const share = forcedShare(thrown, t - forced.t);
+  const { thrown, at, pace = 1, bow = 0 } = forced;
+  // Somebody faster does the same in less time.
+  const after = (t - forced.t) * pace;
+  const share = forcedShare(thrown, after);
   if (share <= 0) return null;
   const own = (after: number) => {
-    const moment = forcedMoment(thrown, after);
+    const moment = bowedMoment(forcedMoment(thrown, after), bow);
     return throws === "R" ? moment : mirroredMoment(moment);
   };
-  const moment = own(t - forced.t);
+  const moment = own(after);
   if (!at) return { share, moment };
   const off = sub(toLocal(sampleRoot(track, forced.t), physique.height, at), own(0).ball);
   return {

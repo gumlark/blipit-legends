@@ -1,10 +1,16 @@
 import { describe, expect, it } from "vitest";
 
-import { forcedMoment, forcedShare, mirroredMoment, throwByForce } from "./forcedThrow";
+import {
+  bowedMoment,
+  forcedMoment,
+  forcedShare,
+  mirroredMoment,
+  throwByForce,
+} from "./forcedThrow";
 import { FORCED } from "./forcedThrows";
 import { handFrame } from "./reach";
 import { sampleMotion } from "./sample";
-import { dot, length, scale, sub } from "./vec";
+import { dot, fromYawPitchRoll, length, multiply, rotate, scale, sub } from "./vec";
 
 const thrown = FORCED["forces-fastball"];
 const H = 0.0005;
@@ -29,9 +35,37 @@ describe("a throw that came out of forces", () => {
       expect(Math.abs(forcedShare(thrown, t + 0.005) - forcedShare(thrown, t))).toBeLessThan(0.08);
   });
 
-  it("starts every pitch from the same movement, so that the hitter can't tell them apart", () => {
-    const [first, ...others] = Object.values(FORCED);
-    for (const { motion } of others) expect(motion).toEqual(first!.motion);
+  it("starts a pitcher's pitches from the same movement, so that the hitter can't tell them apart", () => {
+    expect(FORCED["forces-curveball"].motion).toEqual(FORCED["forces-fastball"].motion);
+  });
+
+  it("lets the ball go from four clearly different heights, over the top to under the belt", () => {
+    const heights = (
+      ["overhand-fastball", "fastball", "sidearm-fastball", "submarine-fastball"] as const
+    ).map((name) => FORCED[`forces-${name}`].release.at[1]);
+    for (let i = 1; i < heights.length; i += 1)
+      expect(heights[i - 1]! - heights[i]!).toBeGreaterThan(0.1);
+  });
+
+  it("keeps the head more level than a trunk that leans far over", () => {
+    const moment = forcedMoment(FORCED["forces-submarine-fastball"], 0);
+    const pose = sampleMotion("pitch_windup", 1, { side: "R" });
+    const up = ({ pelvisRot, chestRot, headRot }: typeof pose, head: boolean) => {
+      const chest = multiply(fromYawPitchRoll(pelvisRot), fromYawPitchRoll(chestRot));
+      return rotate(head ? multiply(chest, fromYawPitchRoll(headRot)) : chest, [0, 1, 0]);
+    };
+    const thrownPose = throwByForce(pose, moment, { share: 1, throws: "R" });
+    const turned = (head: boolean) => Math.acos(dot(up(pose, head), up(thrownPose, head)));
+    expect(turned(true)).toBeLessThan(turned(false) * 0.7);
+  });
+
+  it("bends the whole throw over the front foot to aim lower, and leaves it alone without a bow", () => {
+    const moment = forcedMoment(thrown, 0);
+    expect(bowedMoment(moment, 0)).toBe(moment);
+    const low = bowedMoment(moment, 0.03);
+    expect(low.ball[1]).toBeLessThan(moment.ball[1]);
+    // Hand and ball keep their places on each other.
+    expect(length(sub(low.ball, low.wrist))).toBeCloseTo(length(sub(moment.ball, moment.wrist)));
   });
 
   it("is the mirror image for a left-hander", () => {

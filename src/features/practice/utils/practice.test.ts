@@ -53,13 +53,13 @@ describe("the speeds", () => {
 describe("the pitches", () => {
   const kinds = ["fastball", "slider", "changeup"] as const;
   const call = (number: number, more: object) =>
-    chooseCall({ seed: 5, number, kinds, family: "mix", level: 0, ...more });
+    chooseCall({ seed: 5, number, kinds, pitcher: "p", family: "mix", level: 0, ...more });
 
   it("are of the family that was asked for", () => {
     for (let number = 1; number < 20; number++)
       expect(call(number, { family: "breaking" }).kind).toBe("slider");
     expect(familiesOf(["fastball", "cutter"])).toEqual(["mix", "fast", "forces"]);
-    expect(chooseCall({ seed: 1, number: 1, kinds: ["slider"], family: "slow", level: 0 }).kind).toBe("slider"); // prettier-ignore
+    expect(chooseCall({ seed: 1, number: 1, kinds: ["slider"], pitcher: "p", family: "slow", level: 0 }).kind).toBe("slider"); // prettier-ignore
     expect([isFamily("slow"), isFamily("odd")]).toEqual([true, false]);
   });
 

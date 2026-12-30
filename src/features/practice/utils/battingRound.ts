@@ -55,7 +55,7 @@ interface Options {
   /** Who throws this pitch. */
   game: (number: number) => PracticeGame;
   saved?: SavedPlayerLooks;
-  choose: (number: number, kinds: PracticeGame["kinds"]) => PitchCall;
+  choose: (number: number, by: Pick<PracticeGame, "kinds" | "pitcher">) => PitchCall;
   /** How many times slower the next pitch comes in. */
   slower: () => number;
   /** How much the bat makes up for. */
@@ -217,7 +217,7 @@ export class BattingRound {
     const left = this.number > 0 ? { script: this.live.script, time: this.time } : null;
     this.number += 1;
     this.game = game(this.number);
-    this.pitch = this.game.pitch(this.number, choose(this.number, this.game.kinds));
+    this.pitch = this.game.pitch(this.number, choose(this.number, this.game));
     this.watched = this.pitch.answer({ swing: false });
     const { pitch, begins, takes, tosses } = followOn(showPitch(this.watched, saved), left, isEmpty?.()); // prettier-ignore
     this.live = pitch;

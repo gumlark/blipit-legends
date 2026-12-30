@@ -170,10 +170,10 @@ const BattingStage: React.FunctionComponent<Props> = ({
       new BattingRound({
         game: (number) => games(Math.floor((number - 1) / TURN), latest.current.settings.throws),
         saved: playerLooks,
-        choose: (number, kinds) => {
+        choose: (number, { kinds, pitcher }) => {
           const { family, level, taught } = latest.current.settings;
           const easy = !taught && number <= LESSONS;
-          return chooseCall({ seed, number, kinds, family, level, easy });
+          return chooseCall({ seed, number, kinds, pitcher, family, level, easy });
         },
         slower: () => SLOWER[latest.current.settings.level]!,
         forgiving: () => forgivingAt(latest.current.settings.level),

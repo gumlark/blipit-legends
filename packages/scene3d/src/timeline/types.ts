@@ -110,7 +110,7 @@ export interface ActorTrack {
    * A pitch that comes out of forces, let go at `t`: body, arm and ball follow it around then. The
    * ball leaves from `at`, which is off a little where the engine doesn't know how tall somebody is.
    */
-  forced?: { t: number; thrown: ForcedThrow; at?: Vec3 };
+  forced?: { t: number; thrown: ForcedThrow; at?: Vec3; pace?: number; bow?: number };
   /** Zero-based bag and time of the final standing step, in script seconds. */
   standingPlant?: { bag: 1 | 2; at: number };
   /** Observed positions after the glove loses a sliding catch. */

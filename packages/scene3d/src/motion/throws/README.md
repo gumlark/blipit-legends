@@ -2,7 +2,11 @@
 
 Each file is one throw of a body with weight: hips, trunk, arm, palm, thumb and two fingers as Rapier bodies, turned by torques that a professional's joints can give. Only the push and friction of the fingers moved the ball. Nothing set its speed or its spin. How it is worked out, and what it costs: `_bmad-output/planning-artifacts/one-physics-world/the-throw.md` (the trial).
 
-`motion` is the pitcher's own movement and form before and after, which the forces were aimed along. A pitcher who throws this pitch uses that form for it.
+`fastball` and `curveball` are a three-quarter pitcher's, `overhand`, `sidearm` and `submarine` the fastballs of other forms. A form leans the trunk: the upper arm stays about square to it in every pitcher, so an upright trunk makes a sidearmer. Each was learned on its own, with the same strength.
+
+`motion` is the movement and form that the forces were aimed along. In the game a pitcher keeps his own stance, windup and finish and takes only the arm slot from it.
+
+The times are those of an average big league arm (Statcast: 94.7 mph for a fastball). The throw was worked out within 7% of that and then made quicker: with the square of the pace in strength every force grows alike, and only weight counts for less. A stronger or a tired pitcher throws it the same way (`pace`), and one who aims lower bends over his front foot (`bow`). `leavesHand` in the engine says how well both were checked.
 
 A row holds one moment, every `every` seconds from `from`, counted from letting go. Everything is a right-hander's, in the actor's own frame for the reference athlete:
 

@@ -152,6 +152,17 @@ const facingOf = ({ forced, releaseVelocity }: PitchFlight, throws: "L" | "R"): 
   return Math.atan2(x, z) - Math.atan2(throws === "R" ? own : -own, ahead);
 };
 
+/** How much faster his arm is than the throw was worked out with, and how far he bends to aim it. */
+const forcedBy = ({ forced, releaseVelocity }: PitchFlight): { pace: number; bow: number } => {
+  if (!forced || !releaseVelocity) return { pace: 1, bow: 0 };
+  const { velocity } = FORCED[forced].release;
+  const downward = ([x, y, z]: Vec3) => Math.atan2(-y, Math.hypot(x, z));
+  return {
+    pace: Math.hypot(...releaseVelocity) / Math.hypot(...velocity),
+    bow: downward(releaseVelocity) - downward(velocity),
+  };
+};
+
 /** Pitcher comes set and throws; catcher, umpire and batter prepare; the ball is on its way. */
 export const deliver = (
   draft: ScriptDraft,
@@ -163,12 +174,8 @@ export const deliver = (
   const runnersOn = event.before.baseLayout.some(Boolean);
   const flown = recordedPitchOf(event)?.flight;
   const forced = flown?.forced && FORCED[flown.forced];
-  if (forced) pitcher.throwsLike(forced.motion);
-  const motion = forced
-    ? forced.motion.name
-    : runnersOn
-      ? "pitch_stretch"
-      : deliveryOf(personOf(pitcher.track));
+  if (forced) pitcher.throwsFrom(forced.motion.form.slot);
+  const motion = runnersOn ? "pitch_stretch" : deliveryOf(personOf(pitcher.track));
   const lead = getMotionInfo(motion).markers.release ?? 1.2;
   const release = assembly.ready + vary.range(0.5, 1.1) + lead;
 
@@ -218,7 +225,7 @@ export const deliver = (
   const grip: PitchGrip = kind in PITCHES ? (kind as PitchGrip) : "fastball";
   const pitch = PITCHES[grip];
   const measured = recorded?.flight;
-  if (forced) pitcher.throwsByForce(forced, release, flown?.release);
+  if (forced) pitcher.throwsByForce(forced, release, { at: flown?.release, ...forcedBy(flown!) });
   else if (measured?.release && measured.releaseVelocity)
     pitcher.letsGo({
       t: release,

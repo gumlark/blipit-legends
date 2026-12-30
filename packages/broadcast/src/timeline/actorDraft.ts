@@ -162,8 +162,8 @@ export class ActorDraft {
   private carrying: { t0: number; end: number; turns: number; until: number } | null = null;
 
   private release: Release | null = null;
-  /** The form of a throw that fits no other, instead of the pitcher's own. */
-  private own: ForcedThrow["motion"] | null = null;
+  /** The arm slot that a throw was worked out in, instead of the pitcher's own. */
+  private slot: number | null = null;
 
   private isCarried(t: number): boolean {
     return this.carrying !== null && t > this.carrying.t0 && t < this.carrying.until;
@@ -268,8 +268,9 @@ export class ActorDraft {
   private params(motion: MotionName, target?: Vec3): MotionParams {
     const side = RIGHT_HANDED.has(motion) ? "R" : this.side;
     const person = personOf(this.track);
-    const params: MotionParams = { side, style: this.own?.style ?? styleOf(person) };
-    if (DELIVERIES.has(motion)) params.form = this.own?.form ?? formOf(person);
+    const params: MotionParams = { side, style: styleOf(person) };
+    if (DELIVERIES.has(motion))
+      params.form = { ...formOf(person), slot: this.slot ?? formOf(person).slot };
     return target ? { ...params, target } : params;
   }
 
@@ -663,14 +664,21 @@ export class ActorDraft {
     this.track.reaches.push({ t, hand, target, ease, ...(like && { like }) });
   }
 
-  /** Pitches in this form from now on, because the throw to come was worked out in it. */
-  throwsLike(form: ForcedThrow["motion"]): void {
-    this.own = form;
+  /**
+   * Throws from this slot from now on, because the throw to come was worked out in it. How he stands,
+   * winds up and follows through stays his own: all of that is over before the arm starts forward.
+   */
+  throwsFrom(slot: number): void {
+    this.slot = slot;
   }
 
   /** Muscles and fingers do the throw that lets the ball go at `t`; nothing has to lead the hand. */
-  throwsByForce(thrown: ForcedThrow, t: number, at?: Vec3): void {
-    this.track.forced = { t, thrown, at };
+  throwsByForce(
+    thrown: ForcedThrow,
+    t: number,
+    by: Omit<NonNullable<ActorTrack["forced"]>, "t" | "thrown"> = {},
+  ): void {
+    this.track.forced = { t, thrown, ...by };
   }
 
   /** Lets a pitch go, with the hand as fast as the ball and turned for its spin (`finished`). */
