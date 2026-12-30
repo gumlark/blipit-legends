@@ -1545,7 +1545,7 @@ Approved by the owner on 2026-12-29.
 Approved by the owner on 2026-12-29, who said that "certain pitchers can't do certain things". Five BMAD roles agreed on this first step. Today every pitcher throws three to six of seven pitches (18.24), but the set follows from his name (`packages/engine/src/people/arsenal.ts`). So a new name silently gives him other pitches, nothing is stored, and no screen shows them.
 
 - **Done when:** Each pitcher's pitches, and how often he throws each, are stored with him. Every existing pitcher keeps exactly what he has, and games with the same seed give the same results as before, checked over whole games. A new name, an export, an import and a backup don't change them. The team editor shows them in plain words, each with a short explanation, and so does the player's page. You can roll the dice for a new set until the team is saved. Then it is locked like the main ratings. The set always has three to six pitches, with at least one fastball, sinker or cutter. Each game and league keeps the set that it started with. Teams from before this, and imported ones without a stored set, get the one from their name.
-- **Leave room for:** the quality in 18.35, so that saved players need only one migration.
+- **Leave room for:** the arm slot of 21.35 and the quality in 18.35, so that saved players need only one migration.
 - **Order:** After 18.7. **Owner:** Switch to the new engine, with Let players customize faces and beards for the editor.
 
 ### Story 18.35: A best pitch, and picking pitches by hand
@@ -1804,6 +1804,7 @@ Since 12.30 every pitcher has a form, an arm height and a reach of his own, but 
 - **Done when:** The form makes the pitch, so a sidearm pitcher's ball runs to the side because of his arm. Forms differ much more: over the top, three-quarter, sidearm and now and then from below, high leg kicks and quick slide steps, big turns and compact ones. Each is a delivery that a real body can do, and each is about as common as in the majors, from a source that is named. A pitcher keeps his form from game to game. His kinds of pitches stay his (18.24, 18.34), and fit his arm. Strikeouts, walks and runs stay in balance over 10,000 games.
 - **The owner sees it first:** Different forms side by side, before they go in.
 - **Open:** What happens to a pitcher in a league that has begun, if his new form throws his pitches differently.
+- **Later:** The slot can be chosen by hand in the team editor (21.35).
 - **Depends on:** 18.57. **Owner:** Plan live pitching and swinging, with Make 3D players move naturally
 
 ### Story 18.60: The net as a real soft body
@@ -2553,6 +2554,66 @@ The owner on 2026-12-29: why doesn't the face change when the body's weight does
 - **State:** Live with 3.11.0 since 2026-12-30 ([#796](https://github.com/gumlark/blipit-legends/pull/796)).
 - **Depends on:** 21.19. **Owner:** Let players customize faces and beards
 
+### Story 21.30: A swapped player keeps his position, and drags always count
+
+Three faults that a test of the team editor found on 2026-12-30.
+
+- **Done when:** A substitute who goes back to the bench has his own position again, and one picked by hand stays. A quick drag on a busy device moves the player. The 3D picture never shows the previous player after "Next".
+- **Pull request:** [#874](https://github.com/gumlark/blipit-legends/pull/874)
+- **Depends on:** Nothing unfinished. **Owner:** Improve screens for new users
+
+### Story 21.31: A saved player keeps his face, height and skin
+
+From a test that the owner passed on on 2026-12-30. The owner would rather have a saved player's face, height and skin stay as they are, while hair, muscle and build stay open. Skin moves from Body to Face.
+
+- **Not settled:** The owner sees a preview first.
+- **Proposed:** Eyes, nose, mouth and jaw count as the face, beard and eyebrows as hair. A new player stays open until the first save. Teams saved before this were told that looks stay open, so they stay open until their next save, which warns first. That needs a mark on saved teams. "New looks" for many players skips what is fixed, and the window that asks before saving names it. Height also changes power and speed a little, and ratings are locked after saving already.
+- **Done when:** The owner has approved the preview, and old teams, unsaved drafts and backups are tested.
+- **When:** After the first release of `next`.
+- **Depends on:** 21.19. **Owner:** Improve screens for new users, with Let players customize faces and beards
+
+### Story 21.32: See the players while you set the lineup
+
+From a test that the owner passed on on 2026-12-30: small pictures of the players beside the lineup.
+
+- **Done when:** On wide screens the lineup shows the same small pictures as the rows of the player list, and so does "Move to the bench". That one is the browser's own list today, which can't show pictures, so it becomes a list of our own that works with the keyboard and with a screen reader. Phones keep their room.
+- **When:** After the first release of `next`, built with the shared player picker (27.17).
+- **Depends on:** 21.19. **Owner:** Improve screens for new users
+
+### Story 21.33: A finger outside the glove
+
+From a test that the owner passed on on 2026-12-30.
+
+- **Done when:** A player can wear the index finger outside the glove, as many real fielders do, chosen in the editor. An infielder's glove has been compared with a real one, in size and pocket, and what is off is mended. Catches and the glove's shape in the physics still fit.
+- **Open:** How much work the finger is, asked of the thread that makes the gloves.
+- **When:** After the first release of `next`.
+- **Depends on:** 18.61. **Owner:** Make 3D players move naturally, with Let players customize faces and beards for the editor
+
+### Story 21.34: A Pitching section: how he winds up
+
+The owner asked on 2026-12-30 whether any of a pitcher's options can be set, and said "Yes please" to a Pitching section in the team editor. Today only ratings can, such as velocity, control and movement. How he throws follows from who he is. This story is the section and everything in it that is only a look. The arm slot is 21.35.
+
+- **Done when:** A pitcher has a Pitching section, for any player who is on the pitching staff. You choose windup, or always from the stretch, how high he kicks, how far he turns, and where he holds his hands, each in plain words. The 3D player beside it throws one pitch after each choice, with the same throw as in a game, and again when you ask. It can be stopped, and with less motion turned on in the device's settings it waits for you. With a runner on base he still pitches from the stretch.
+- **Only a look:** Speed, movement, strikes and stolen bases stay the same, checked over whole games with the same seed. So it may change at any time, also in a running season, like hair.
+- **Nobody changes by himself:** A pitcher without a choice keeps exactly the form he has now. The choices are saved in the optional part `pitching` of his look, whose names are agreed, and go along in an export, an import and a backup.
+- **Pitches in the same place:** His pitches (18.34, 18.35) are shown here too once they are stored, so that there is one place for everything about his pitching.
+- **When:** After the first release of `next`. The owner sees pictures of the section first.
+- **Depends on:** 12.30, 21.19, 18.57 for the preview. **Owner:** Improve screens for new users, with Plan live pitching and swinging for the throws
+
+### Story 21.35: Choose a pitcher's arm slot
+
+The second part of the owner's yes of 2026-12-30: overhand, three-quarter, sidearm or submarine. Unlike the windup, this changes how the ball moves, so it is a real choice and not only a look.
+
+- **Done when:** You choose the slot in the Pitching section (21.34) and the 3D player throws one from it. The game says in plain words what it does to the ball. The slot is stored with the player, apart from his look, and the engine and the picture read the same one. A watched game and a skipped one end the same.
+- **Nobody changes by himself:** Today the slot follows from the player's id, and an imported copy gets a new id, so its pitcher can throw from another slot. A stored slot ends that. Every existing pitcher gets the one he has now, and a team saved without a choice plays exactly as before with the same seed.
+- **No slot is simply the best:** Tests over thousands of games find none that always wins, and runs, strikeouts and walks stay within the targets.
+- **Games and seasons under way:** Each keeps the slot it started with, like the pitches in 18.34.
+- **Proposed, not decided:** You can choose until the team is saved the first time, then it is locked like the ratings. The owner decides whether teams saved before this may choose once.
+- **Together with 18.34 and 18.35:** Slot, pitches and best pitch are stored in one step, so that saved players change their format only once. Pitches fit the arm, as 18.59 asks.
+- **Not here:** A grip for each pitch comes with 27.29, in practice first. Whether an own grip may be used in real games is still open.
+- **When:** After the first release of `next`.
+- **Depends on:** 21.34, 18.59, 18.34. **Owner:** Improve screens for new users, with Plan live pitching and swinging for the throws and Switch to the new engine
+
 ## Epic 22: Project tools and older open work
 
 Reviews, checks and pull requests from before the 3D work.
@@ -2822,6 +2883,16 @@ On a phone, Update now did nothing on 2026-12-30: no reload and no word.
 - **State:** In `master` since 2026-12-30 with [#863](https://github.com/gumlark/blipit-legends/pull/863), for the release after 3.14.0.
 - **Known gap:** While a second window still holds the old version, reloading the updated window brings the old one back until it lets go.
 - **Later:** The service worker gives up its own stuck downloads when it is asked to let go. Then the way around it is hardly ever needed.
+- **Depends on:** Nothing unfinished. **Owner:** Run releases, analytics and search
+
+### Story 22.36: A simpler question about recording
+
+The owner on 2026-12-30: the question with three buttons is confusing and may scare people. It should be like the one in Verticopolis, with its words and two buttons, OK and No thanks. As soon as possible.
+
+- **Done when:** Two buttons, and links to the studio's policy and to "Don't count me". Nothing is recorded before OK, closing the question is never a yes, and earlier answers stay. Every sentence is true for BlipIt, so the ones about cookies and the main language are left out. On small phones held sideways the home page stays within reach.
+- **With it:** An Install button on the home screen, as in Verticopolis: the browser's own window where there is one, otherwise the steps, and gone in the installed app.
+- **Pull request:** [#875](https://github.com/gumlark/blipit-legends/pull/875)
+- **Later:** On a phone held sideways the two answers can lie below the edge until you scroll; beside the words they would show. The country in the text comes from Vercel Analytics. Look at that sentence again when it goes. The studio's policy has to name the same button for people under 16.
 - **Depends on:** Nothing unfinished. **Owner:** Run releases, analytics and search
 
 ## Epic 23: Later, once the current work is in
@@ -3726,6 +3797,7 @@ Asked for by the owner on 2026-12-29 as a follow-up, once pitching practice is t
 
 - **Done when, step one:** In pitching practice you see the ball in the hand, close up, and choose a preset grip for each known pitch. Each says in plain words what it does. Only this pitcher's pitches are offered, as in 27.15.
 - **Done when, step two:** You make your own grip by placing the fingers on the ball, with a finger, a mouse or the keyboard. Speed, spin and break follow from it by the same model as every other pitch (18.57), so nothing is made up for it. You see the result right after the throw, next to a preset. Places that a hand can't reach aren't offered. A grip can be named, kept on this device and removed.
+- **In the team editor later:** The Pitching section (21.34) has a place for the grip of each pitch, if the owner says yes to the next point.
 - **Open:** Whether an own grip may ever be used in a real game. Until the owner decides, it stays in practice and changes no stats, saves or leagues.
 - **Depends on:** 27.15, 18.57. **Owner:** Play it yourself
 
