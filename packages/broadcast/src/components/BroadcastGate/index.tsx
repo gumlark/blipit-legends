@@ -94,8 +94,8 @@ const BroadcastGate: React.FunctionComponent<Props> = ({ teams, players, ...prop
     return (
       <>
         <p role="alert">
-          The game display could not load. The game is paused. Check your connection and try again;
-          if it still cannot open, reload the page.
+          The game view didn&apos;t load, so your game is paused. Check your connection, then try
+          again. If that doesn&apos;t help, reload the page.
         </p>
         <TextButton onClick={() => setStageFailed(false)}>Try again</TextButton>
       </>

@@ -1,6 +1,7 @@
 import * as React from "react";
 
 import LoadingPicture from "@blipit/broadcast/components/LoadingPicture";
+import { allowPicture, comeBack, comebackShown } from "@blipit/broadcast/hooks/pageDeaths";
 import { broadcastSupport } from "@blipit/broadcast/support";
 import { validateCustomTeamForGame } from "@feat/customTeams/adapters/customTeamAdapter";
 import { BackBtn, PageTitle } from "@feat/exhibition/pages/ExhibitionSetupPage/styles";
@@ -76,6 +77,8 @@ const BattingPracticePage: React.FunctionComponent = () => {
   const [settings, update] = useBattingSettings();
   const [playing, setPlaying] = React.useState<Round | null>(null);
   const [problem] = React.useState(broadcastSupport);
+  // How to go on if the last page died under its picture. The next one is lighter already.
+  const [comeback, setComeback] = React.useState(comeBack);
   const teams = React.useMemo(
     () => saved.filter((team) => validateCustomTeamForGame(team) === null && canPractice(team)),
     [saved],
@@ -97,6 +100,13 @@ const BattingPracticePage: React.FunctionComponent = () => {
     holdMenuMusic(true);
     return () => holdMenuMusic(false);
   }, [isPlaying]);
+
+  const start = (round: Round) => {
+    if (comeback) comebackShown();
+    allowPicture();
+    setComeback(null);
+    setPlaying(round);
+  };
 
   if (playing)
     return (
@@ -154,13 +164,20 @@ const BattingPracticePage: React.FunctionComponent = () => {
               <Icon name="warning" /> Practice needs the 3D picture. {problem}
             </TeamValidationError>
           )}
+          {comeback && (
+            <p role="status">
+              {comeback === "lighter"
+                ? "3D stopped last time, so its picture is lighter now."
+                : "3D keeps stopping on this device. You can still try it again."}
+            </p>
+          )}
           <InReach>
             {progress && (
               <StartOver
                 type="button"
                 disabled={problem !== null}
                 // What there was stays until the first new swing.
-                onClick={() => setPlaying({ hitter, progress: null })}
+                onClick={() => start({ hitter, progress: null })}
               >
                 Start over
               </StartOver>
@@ -168,7 +185,7 @@ const BattingPracticePage: React.FunctionComponent = () => {
             <PlayBallButton
               type="button"
               disabled={problem !== null}
-              onClick={() => setPlaying({ hitter, progress })}
+              onClick={() => start({ hitter, progress })}
               data-testid="start-practice"
             >
               {progress

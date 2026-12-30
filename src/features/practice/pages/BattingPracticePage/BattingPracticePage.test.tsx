@@ -510,7 +510,9 @@ describe("batting", () => {
     expect(fireEvent.keyDown(window, { code: "Space" })).toBe(true);
     fireEvent.keyDown(window, { code: "KeyP" });
     const message = screen.getByTestId("practice-no-picture");
-    expect(within(message).getByRole("alert")).toHaveTextContent("3D picture isn't working");
+    expect(within(message).getByRole("alert")).toHaveTextContent(
+      "We lost the picture. Your hits are kept.",
+    );
     expect(screen.queryByText("Paused")).not.toBeInTheDocument();
     scene.setScoreboard.mockClear();
     scene.setUpPractice.mockClear();
@@ -583,5 +585,17 @@ describe("batting", () => {
     vi.mocked(vi.spyOn(navigator, "onLine", "get")).mockRestore();
     fireEvent.click(screen.getByRole("button", { name: "Choose another player" }));
     expect(screen.getByTestId("start-practice")).toBeVisible();
+  });
+
+  it("doesn't speak of a lost picture when there never was one", async () => {
+    vi.mocked(useBroadcastScene).mockReturnValue({
+      phase: "failed",
+      reason: "",
+      cause: "never_came",
+    } as never);
+    open();
+    fireEvent.click(screen.getByTestId("start-practice"));
+    expect(await screen.findByText(/The ballpark didn't open/)).toBeInTheDocument();
+    expect(screen.queryByText(/We lost the picture/)).not.toBeInTheDocument();
   });
 });

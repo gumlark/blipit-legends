@@ -272,10 +272,9 @@ test.describe("3D offline", { tag: "@desktop-only" }, () => {
       );
       await prepare(page, "broadcast");
       await startGame(page);
-      await expect(page.getByTestId("broadcast-unavailable")).toContainText(
-        "3D Broadcast could not be downloaded",
-        { timeout: 30_000 },
-      );
+      await expect(page.getByTestId("broadcast-unavailable")).toContainText("3D didn't download", {
+        timeout: 30_000,
+      });
       await expect(page.getByTestId("field-view")).toBeVisible();
       await waitForLogLines(page, 3);
       cut = false;

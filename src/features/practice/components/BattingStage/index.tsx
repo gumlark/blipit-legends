@@ -183,7 +183,7 @@ const BattingStage: React.FunctionComponent<Props> = ({
     () => inOneUniform(teamLooks(games(0, "R").view, saved)),
     [games, saved],
   );
-  const { status, tryAgain } = useLastingScene({
+  const { status, tryAgain, wasShown } = useLastingScene({
     onLost: () => setPaused(true),
     canvas,
     settings: React.useMemo(() => ({ ...picture, watching: "tv" as const }), [picture]),
@@ -531,6 +531,7 @@ const BattingStage: React.FunctionComponent<Props> = ({
       {status.phase === "failed" && (
         <NoPicture
           cause={status.cause}
+          wasShown={wasShown}
           takesFocus={!isCovered}
           onTryAgain={tryAgain}
           onLeave={onLeave}

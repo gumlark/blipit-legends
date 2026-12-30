@@ -2,7 +2,7 @@ import type { QualityLevel } from "@blipit/scene3d/renderer/types";
 import { appLog } from "@shared/utils/logger";
 
 import type { QualityChoice } from "../components/settings";
-import { isTouch } from "../isTouch";
+import { isAppleTouch, isTouch } from "../isTouch";
 
 /** The levels Automatic picks from. Ultra is only ever the player's own choice. */
 type AutoLevel = Exclude<QualityLevel, "ultra">;
@@ -47,10 +47,7 @@ const write = (change: Partial<Learned>): void => {
  * Every browser on an iPhone or iPad says it has 4 cores when it has fewer than 8, and every
  * iPhone has fewer than 8. So "4" says nothing there, and means a slow phone anywhere else.
  */
-const hidesItsCores = () =>
-  isTouch() &&
-  navigator.hardwareConcurrency === 4 &&
-  (window.CSS?.supports?.("-webkit-touch-callout", "none") ?? false);
+const hidesItsCores = () => navigator.hardwareConcurrency === 4 && isAppleTouch();
 
 /** Conservative on phones: heat and battery matter more than the last bit of detail. */
 const firstGuess = (): AutoLevel => {

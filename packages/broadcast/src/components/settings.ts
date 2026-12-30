@@ -10,7 +10,7 @@ import { useLocalStorage } from "usehooks-ts";
 
 import type { AudioChannel } from "../audio/types";
 import type { CommentaryStyle, VoiceEngineKind } from "../booth/types";
-import { isTouch } from "../isTouch";
+import { isAppleTouch } from "../isTouch";
 import { SPEED_SLOW, SPEED_STEPS } from "./pacing";
 
 export type CameraChoice = "auto" | "free" | ShotKind;
@@ -113,14 +113,14 @@ export const QUALITY_OPTIONS: Option<QualityChoice>[] = [
 ];
 
 /**
- * Ultra takes more memory than a phone's browser gives a page, which then ends without a word.
- * One saved before phones stopped offering it goes, with the resolution chosen for it.
+ * Ultra takes more memory than an iPhone or iPad gives a page, which then ends without a word.
+ * One saved before they stopped offering it goes, with the resolution chosen for it.
  */
 export const qualityOptions = (): Option<QualityChoice>[] =>
-  isTouch() ? QUALITY_OPTIONS.filter(({ value }) => value !== "ultra") : QUALITY_OPTIONS;
+  isAppleTouch() ? QUALITY_OPTIONS.filter(({ value }) => value !== "ultra") : QUALITY_OPTIONS;
 
 const forDevice = (settings: BroadcastSettings): BroadcastSettings =>
-  settings.quality === "ultra" && isTouch()
+  settings.quality === "ultra" && isAppleTouch()
     ? {
         ...settings,
         quality: "auto",
