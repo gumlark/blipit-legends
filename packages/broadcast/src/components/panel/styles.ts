@@ -1,3 +1,4 @@
+import { mq } from "@shared/utils/mediaQueries";
 import styled, { css } from "styled-components";
 
 import { focusRing, panelSurface } from "../shared.styles";
@@ -209,8 +210,10 @@ export const ChoiceButton = styled.button`
     text-align: right;
   }
 
-  &:hover {
-    background: ${({ theme }) => theme.colors.helpButtonBgHover};
+  ${mq.canHover} {
+    &:hover {
+      background: ${({ theme }) => theme.colors.helpButtonBgHover};
+    }
   }
   /* The thicker line says it without the color. */
   &[aria-pressed="true"] {
