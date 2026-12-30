@@ -178,7 +178,7 @@ export const createCrumbs = (
         crumb: { value: across },
       });
       shader.vertexShader = shader.vertexShader
-        .replace("#include <common>", `#include <common>\nuniform vec4 careWater;\n${DECLARATIONS}`)
+        .replace("#include <common>", `#include <common>\nuniform vec3 careWater;\n${DECLARATIONS}`)
         .replace(
           "#include <beginnormal_vertex>",
           /* glsl */ `

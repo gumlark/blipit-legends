@@ -121,6 +121,8 @@ describe("dust in whole games", () => {
     const end = Math.max(...script.actors.map(({ path }) => path[path.length - 1]!.t));
     const marks = marksUntil(script, end).filter(({ cleat }) => cleat);
     expect(marks.length).toBeGreaterThan(8);
+    // One shoe, one mark: no step counts twice.
+    expect(new Set(marks.map(({ t, at }) => `${t} ${at.join()}`)).size).toBe(marks.length);
     for (const { at, long } of marks) {
       expect(surfaceAt(at)).toBe("dirt");
       expect(long).toBeGreaterThan(0.2);

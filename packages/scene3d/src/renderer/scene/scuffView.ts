@@ -6,7 +6,6 @@ import {
   InstancedBufferAttribute,
   InstancedMesh,
   Matrix4,
-  MeshBasicMaterial,
   MeshStandardMaterial,
   PlaneGeometry,
   Quaternion,
@@ -63,8 +62,8 @@ export const clodOf = ({ t, at, along, force }: Puff, n: number, age: number): C
   };
 };
 
-const markMaterial = (): MeshBasicMaterial => {
-  const material = new MeshBasicMaterial({ transparent: true, depthWrite: false });
+const markMaterial = (): MeshStandardMaterial => {
+  const material = new MeshStandardMaterial({ roughness: 1, transparent: true, depthWrite: false });
   // Pressed into the ground: always a hair before it.
   material.polygonOffset = true;
   material.polygonOffsetFactor = -2;
@@ -86,7 +85,7 @@ const markMaterial = (): MeshBasicMaterial => {
         float studs = vPress.y * (1.0 - smoothstep(0.16, 0.3, length(stud))) * (1.0 - smoothstep(0.7, 0.95, rim));
         // A pale lip of crumbs where it has been pushed up.
         float lip = smoothstep(0.55, 0.8, rim) * (1.0 - smoothstep(0.85, 1.0, rim)) * step(0.0, vSpot.y);
-        diffuseColor.rgb = mix(vec3(0.05, 0.022, 0.01), vec3(0.36, 0.22, 0.14), lip);
+        diffuseColor.rgb = mix(vec3(0.07, 0.033, 0.017), vec3(0.3, 0.17, 0.1), lip);
         diffuseColor.a = vPress.x * clamp(dent + studs * 0.5 + lip * 0.35, 0.0, 0.8);`,
       );
   };
@@ -97,7 +96,7 @@ const UP = new Vector3(0, 1, 0);
 
 /** The marks in the dirt and the crumbs thrown over it, as the play has left them by now. */
 export class ScuffView {
-  readonly marks: InstancedMesh<PlaneGeometry, MeshBasicMaterial>;
+  readonly marks: InstancedMesh<PlaneGeometry, MeshStandardMaterial>;
   readonly clods: InstancedMesh<IcosahedronGeometry, MeshStandardMaterial>;
   private readonly press = new InstancedBufferAttribute(new Float32Array(MOST_MARKS * 2), 2);
   private readonly matrix = new Matrix4();
@@ -110,6 +109,7 @@ export class ScuffView {
     flat.setAttribute("press", this.press.setUsage(DynamicDrawUsage));
     this.marks = new InstancedMesh(flat, markMaterial(), MOST_MARKS);
     this.marks.name = "scuffs";
+    this.marks.receiveShadow = true;
     const clay = new MeshStandardMaterial({ roughness: 1, color: new Color(0.2, 0.11, 0.062), flatShading: true }); // prettier-ignore
     this.clods = new InstancedMesh(new IcosahedronGeometry(1, 0), clay, MOST_CLODS);
     this.clods.name = "clods";

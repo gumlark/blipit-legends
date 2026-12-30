@@ -208,20 +208,23 @@ const cutAt = (track: ActorTrack, t: number, speed: number): number => {
 };
 
 /** What each step on a journey asks of the legs, 0 to 1, and how fast it is, as a share of the fastest. */
-const strides = (track: ActorTrack, { from, until }: Span) =>
-  track.segments.flatMap((segment) =>
-    segment.t0 >= until || segment.t1 + STANCE <= from
-      ? []
-      : stepsOf(track, segment)
-          .filter(({ t }) => t + STANCE >= from && t < until)
-          .map(({ t, speed, push }) => ({
-            t,
-            speed,
-            push,
-            share: clamp01(Math.hypot(push, cutAt(track, t, speed)) / HARD),
-            fast: clamp01(speed / FASTEST),
-          })),
+const strides = (track: ActorTrack, { from, until }: Span) => {
+  // The parts of one journey share its steps, which count once.
+  const steps = new Set(
+    track.segments.flatMap((segment) =>
+      segment.t0 >= until || segment.t1 + STANCE <= from ? [] : stepsOf(track, segment),
+    ),
   );
+  return [...steps]
+    .filter(({ t }) => t + STANCE >= from && t < until)
+    .map(({ t, speed, push }) => ({
+      t,
+      speed,
+      push,
+      share: clamp01(Math.hypot(push, cutAt(track, t, speed)) / HARD),
+      fast: clamp01(speed / FASTEST),
+    }));
+};
 
 /**
  * Dirt thrown behind where a runner pushes off, and ahead where he pulls up. It takes the place from
@@ -318,6 +321,7 @@ const pieceOf = (script: Played, n: number): Raised => {
       marks: [],
     };
     tracks(script.ball, span, raised);
+    if (net) raised.marks = raised.marks.filter(({ t }) => t <= net.t);
     for (const track of script.actors)
       raised.puffs.push(...chalkSteps(track, n), ...kicked(track, span));
     // The net is worked out while it is watched. Until then nobody knows what comes down.
