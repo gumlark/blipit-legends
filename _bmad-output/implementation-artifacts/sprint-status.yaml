@@ -12,7 +12,7 @@
 #   Its own pull request may then show as closed, so check the files on master.
 # Draft or ready changes often; GitHub has the latest state of each pull request.
 generated: "2026-05-11T18:47:41.946Z"
-last_updated: "2026-12-30T15:03:00.000Z"
+last_updated: "2026-12-30T15:17:00.000Z"
 project: blipit-legends
 project_key: BL
 tracking_system: github
@@ -1221,6 +1221,11 @@ development_status:
     status: backlog
     priority: P3
     description: "Story 18.69: The owner's yes of 2026-12-30, for later, after the first release of next. As rare as in the majors"
+
+  18-70-hitters-and-pitchers-who-learn-each-other:
+    status: backlog
+    priority: P3
+    description: "Story 18.70: The owner's yes of 2026-12-30, for later, after the first release of next. Learning from pitches really seen, on both sides"
 
   epic-18-retrospective:
     status: optional
