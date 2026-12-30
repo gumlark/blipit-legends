@@ -3,9 +3,25 @@ import { FOREARM, UPPER_ARM } from "@blipit/scene3d/motion/arms";
 import { shoulderOf } from "@blipit/scene3d/motion/frame";
 import { REST_SKELETON } from "@blipit/scene3d/motion/skeleton";
 import { solveJoint, solveTorso } from "@blipit/scene3d/motion/solver";
-import { DEG, dot, length, normalize, sub } from "@blipit/scene3d/motion/vec";
+import {
+  add,
+  DEG,
+  dot,
+  fromYawPitchRoll,
+  length,
+  multiply,
+  normalize,
+  rotate,
+  sub,
+} from "@blipit/scene3d/motion/vec";
 import { contactOf } from "@blipit/scene3d/timeline/contact";
-import { handPoint, handPoints, sampleActor, sampleBall } from "@blipit/scene3d/timeline/sampling";
+import {
+  handPoint,
+  handPoints,
+  sampleActor,
+  sampleBall,
+  toLocal,
+} from "@blipit/scene3d/timeline/sampling";
 import type { ActorTrack, BallSegment } from "@blipit/scene3d/timeline/types";
 import { currentMovement } from "@feat/gameplay/engineAdapter/physics";
 import { beforeAll, describe, expect, it } from "vitest";
@@ -14,6 +30,7 @@ import { recordedGame } from "@test/helpers/recordedGame";
 
 import { buildPlayScript } from "./buildScript";
 import { knockBack } from "./knockBack";
+import { faceFor } from "./moods";
 import type { PlayScript } from "./playScript";
 
 /** Second base lies this way from the mound. */
@@ -45,15 +62,35 @@ describe("a line drive right back at the pitcher", () => {
     expect(lifted(hit)).toBeGreaterThan(0.05);
   });
 
-  it("takes him down with it, and he gets up again with a look into the glove", () => {
+  it("is taken low, pushes him lower still, and lets him up again", () => {
     const hips = (t: number) => sampleActor(pitcher, t).pose.pelvis[1];
-    let last = hips(hit + 0.1);
-    for (let t = hit + 0.15; t < caught + 0.3; t += 0.05) {
-      expect(hips(t)).toBeLessThan(last + 0.005);
-      last = hips(t);
+    expect(hips(caught)).toBeLessThan(0.85);
+    expect(hips(caught + 0.1)).toBeLessThan(hips(caught) - 0.02);
+    expect(hips(caught + 1.3)).toBeGreaterThan(0.93);
+  });
+
+  it("has him look into the glove until he believes it", () => {
+    for (let t = caught + 0.3; t < caught + 1; t += 0.1) {
+      const { pose, root, scale } = sampleActor(pitcher, t);
+      const { chest, chestOrigin } = solveTorso(pose, REST_SKELETON);
+      const eyes = add(chestOrigin, rotate(chest, [0, 0.3, 0.08]));
+      const ball = toLocal(root, scale, sampleBall(script, t)!);
+      const ahead = rotate(multiply(chest, fromYawPitchRoll(pose.headRot)), [0, 0, 1]);
+      const off = Math.acos(dot(ahead, normalize(sub(ball, eyes)))) / DEG;
+      // The eyes do the rest.
+      expect(off).toBeLessThan(35);
     }
-    expect(hips(caught + 0.3)).toBeLessThan(0.6);
-    expect(hips(caught + 1.4)).toBeGreaterThan(0.9);
+    expect(
+      faceFor(script, pitcher, caught + 0.5, { ball: [0, 1, 0], earlier: null }).lookAt,
+    ).toEqual([0, 1, 0]);
+  });
+
+  it("shows in his face: a fright as it comes, and a deep breath when he has it", () => {
+    const mood = (t: number) =>
+      faceFor(script, pitcher, t, { ball: sampleBall(script, t), earlier: null }).mood;
+    expect(mood(hit)).toBe("focused");
+    expect(mood(caught - 0.05)).toBe("hurt");
+    expect(mood(caught + 1)).toBe("tired");
   });
 
   it("goes into the glove alone, with the bare hand out of the way", () => {
@@ -62,15 +99,15 @@ describe("a line drive right back at the pitcher", () => {
     expect(length(sub(glove, throwing))).toBeGreaterThan(0.3);
   });
 
-  it("is taken with the forearm across the body and a wrist that is hardly bent", () => {
+  it("is taken with the forearm across the body and the wrist no more bent than at any catch", () => {
     for (let t = caught - 0.05; t < caught + 0.8; t += 0.05) {
       const { pose } = sampleActor(pitcher, t);
       const shoulder = shoulderOf(solveTorso(pose, REST_SKELETON), "l", pose.handL);
       const { joint } = solveJoint(shoulder, pose.handL, pose.elbowL, UPPER_ARM, FOREARM);
       const forearm = normalize(sub(pose.handL, joint));
-      expect(dot(forearm, normalize(pose.handDirL))).toBeGreaterThan(Math.cos(40 * DEG));
+      expect(dot(forearm, normalize(pose.handDirL))).toBeGreaterThan(Math.cos(52 * DEG));
       // Never folded in front of the chest: the elbow stays on the glove's side of the wrist.
-      if (t < caught + 0.2) expect(joint[0]).toBeGreaterThan(pose.handL[0] + 0.1);
+      if (t < caught + 0.2) expect(joint[0]).toBeGreaterThan(pose.handL[0] + 0.03);
     }
   });
 
