@@ -37,6 +37,11 @@ describe("where field sounds come from", () => {
     expect(late([0, 12, 20])).toBeGreaterThan(0.25);
     expect(late([0, 12, 20])).toBeLessThan(0.4);
     expect(late([68, 10, -68])).toBeLessThan(0.02);
+    // Without a picture it is heard from home plate, and not as if one stood next to it.
+    stage.setListener(null);
+    const { node, seconds } = stage.placeFar(pole);
+    expect(seconds).toBeGreaterThan(0.25);
+    expect((node as GainNode).gain.value).toBeLessThan(0.6);
   });
 
   it("takes about a third of a second to cross the park to the bleachers", () => {
