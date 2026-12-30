@@ -33,5 +33,15 @@
       "type": "image/png",
       "purpose": "monochrome"
     }
+  ],
+  "related_applications": [
+    {
+      "platform": "webapp",
+      "url": "https://blipit.net/manifest.webmanifest"
+    },
+    {
+      "platform": "webapp",
+      "url": "https://legends.blipit.net/manifest.webmanifest"
+    }
   ]
 }
