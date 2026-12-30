@@ -1088,9 +1088,9 @@ development_status:
     description: "Story 18.43: PR 756 for the next branch, reviewed. His head isn't in the way yet, and the picture still needs a look"
 
   18-44-a-throw-that-hits-a-runner:
-    status: backlog
+    status: in-progress
     priority: P2
-    description: "Story 18.44: Chosen by the owner on 2026-12-29. After 18.43"
+    description: "Story 18.44: Chosen by the owner on 2026-12-29. In draft PR 804, reviewed once: too frequent, fielders have to look for a clear lane first"
 
   18-45-walls-fences-and-the-net-in-the-shared-world:
     status: in-progress
@@ -1205,7 +1205,7 @@ development_status:
   18-67-throws-pickoffs-and-dropped-balls-fly-in-rapier:
     status: in-progress
     priority: P2
-    description: "Story 18.67: Being built for the next branch. 200 games before and after agree within luck"
+    description: "Story 18.67: In draft PR 784 for the next branch. Waits until games score as many runs as in the majors"
 
   epic-18-retrospective:
     status: optional

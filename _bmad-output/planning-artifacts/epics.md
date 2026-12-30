@@ -1605,6 +1605,7 @@ One of three new plays that the owner chose on 2026-12-29. A hard hit through th
 One of three new plays that the owner chose on 2026-12-29. A throw strikes a runner and rolls away. The umpires decide whether the runner got in its way on purpose.
 
 - **Done when:** It happens as often as in real games, from a source that is named, or within a stated range where no count exists. The ruling and the scoring follow the rule book, and Gil (umpire) has checked them. In 3D the cause can be seen, players react, and the announcers have a line for it. Classic says it too. It can be left out by itself if something is wrong.
+- **State:** In draft [#804](https://github.com/gumlark/blipit-legends/pull/804). In 589 test games it came up once in 7, too often to be right. A fielder has to wait or step aside while a runner is right in front of him, so that comes in the same step. The catch comes first if the ball gets to the glove before it gets to the runner.
 - **Depends on:** 18.46 for the runner's body, and after 18.43. A release of its own. **Owner:** Switch to the new engine, with Make 3D players move naturally and Improve sound and announcers
 
 ### Story 18.45: Walls, fences and the net in the shared world
