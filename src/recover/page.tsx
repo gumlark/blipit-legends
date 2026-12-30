@@ -6,11 +6,18 @@ import "./styles.css";
 import * as React from "react";
 import { createRoot } from "react-dom/client";
 
+import { readCarried } from "@blipit/analytics";
 import { BackupPanel } from "@gumlark/blipit-components/game/BackupPanel/index";
 import { matchesTransfer, transferMessage, transferPair } from "@gumlark/blipit-core/progress";
 import { extension, maxFileBytes, SaveFileError } from "@gumlark/blipit-saves";
 import { installIdentity } from "@shared/utils/installation";
-import { askOldAddress, FIRST_VISIT, type OldAddress } from "@shared/utils/oldAddress";
+import {
+  askOldAddress,
+  CARRIED,
+  FIRST_VISIT,
+  type OldAddress,
+  takeFromOld,
+} from "@shared/utils/oldAddress";
 
 import { directory, exclusive, ProgressInUse } from "@storage/progressProfile";
 import {
@@ -241,6 +248,8 @@ function App() {
           setStatus("Review the copy before using it.");
         });
       }
+      if (to && opener && matchesTransfer(event, opener, to.from, CARRIED))
+        takeFromOld(String(event.data.payload));
       if (!from || !peer.current) return;
       const target = peer.current;
       if (!delivered.current && matchesTransfer(event, target, from.to, "ready")) {
@@ -249,6 +258,8 @@ function App() {
           const { payload, receipt } = await prepareHandoff();
           if (target.closed || peer.current !== target) throw new Error(fallback);
           delivered.current = true;
+          const carried = readCarried(window);
+          if (carried) target.postMessage(transferMessage(CARRIED, carried), from.to);
           original.current = receipt;
           target.postMessage(transferMessage("progress", payload), from.to);
           setStatus("Confirm the copy in the new window. " + fallback);

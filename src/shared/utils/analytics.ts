@@ -2,6 +2,8 @@ import { startVisits } from "@blipit/analytics";
 import { createAnalytics, isSharedEvent, type SharedEvents } from "@gumlark/blipit-core/analytics";
 import type { BeforeSend } from "@vercel/analytics";
 
+import { beforeCounting } from "./oldAddressTold";
+
 /**
  * Sends events to PostHog through the shared SDK, which leaves out tests, previews and robots.
  * Then, and when it is blocked or the device is offline, this does nothing.
@@ -55,7 +57,8 @@ export const connectAnalytics = (): void => {
   const config = window.blipitVisitConfig;
   if (config) {
     try {
-      window.webAnalyticsBeforeSend = startVisits(window, config) satisfies BeforeSend;
+      const pages = startVisits(window, config) satisfies BeforeSend;
+      window.webAnalyticsBeforeSend = (event) => (window.blipitReport?.held ? null : pages(event));
     } catch {
       return;
     }
@@ -66,9 +69,22 @@ export const connectAnalytics = (): void => {
     waiting = [];
   };
   window.addEventListener("pagehide", flush);
-  void import("@feat/recording/client")
-    .then(({ connect }) => connect(report))
-    .catch(() => undefined); // A blocked or missing chunk cannot stop play.
+  // Until the client connects, events only queue and nothing is sent.
+  const connectClient = () =>
+    void import("@feat/recording/client")
+      .then(({ connect }) => connect(report))
+      .catch(() => undefined); // A blocked or missing chunk cannot stop play.
+  const heard = beforeCounting();
+  if (!heard) return connectClient();
+  report.held = true;
+  void heard.then(async (answered) => {
+    if (!answered) return; // Nothing is sent on this visit, and the next one asks again.
+    report.readAnswer(); // An opt-out from the old address drops what was queued.
+    report.held = false;
+    const { followAnswer } = await import("@feat/recording/recording");
+    followAnswer();
+    connectClient();
+  });
 };
 
 const allowed = ([, value]: [string, EventValue]): boolean =>

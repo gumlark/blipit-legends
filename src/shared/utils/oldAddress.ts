@@ -1,3 +1,4 @@
+import { takeCarried } from "@blipit/analytics";
 import {
   matchesTransfer,
   transferMessage,
@@ -5,10 +6,21 @@ import {
   type TransferStep,
 } from "@gumlark/blipit-core/progress";
 
-/** Two answers from the frame that the shared list of steps doesn't have yet: whether something was
+import { noteTold, wasTold } from "./oldAddressTold";
+
+/** Taken over once: a choice made on this address afterwards stands. */
+export function takeFromOld(payload: string): void {
+  if (wasTold()) return;
+  takeCarried(window, payload);
+  noteTold();
+}
+
+/** Answers from the frame that the shared list of steps doesn't have yet: whether something was
  * played there, and why a copy couldn't be made. */
 export const HERE = "here" as TransferStep;
 export const FAILED = "failed" as TransferStep;
+/** The opt-out, the "No thanks" and the visit dates there, sent ahead of the answer. */
+export const CARRIED = "carried" as TransferStep;
 
 /** The recovery page, opened by the new home page on a first visit with nothing on the device. */
 export const FIRST_VISIT = "#first-visit";
@@ -60,9 +72,10 @@ export function askOldAddress(origin = location.origin): OldAddress | null {
     matchesTransfer(event, frame.contentWindow!, from, type);
   const say = (type: TransferStep) => frame.contentWindow?.postMessage(transferMessage(type), from);
 
-  const played = next(ANSWER_MS, (event) =>
-    isFrom(event, HERE) ? { value: event.data.payload === "yes" } : undefined,
-  );
+  const played = next(ANSWER_MS, (event) => {
+    if (isFrom(event, CARRIED)) takeFromOld(String(event.data.payload));
+    return isFrom(event, HERE) ? { value: event.data.payload === "yes" } : undefined;
+  });
   document.body.append(frame);
   return {
     played,

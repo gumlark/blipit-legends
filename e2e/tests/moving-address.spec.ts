@@ -123,6 +123,36 @@ test.describe("without a second window", () => {
     await arrived(page);
   });
 
+  test("the dates of past visits come along, so that nobody counts as new", async ({ page }) => {
+    const note = { first: "2026-07-06", made: "2026-07-08", day: "2026-12-01" };
+    await page.evaluate(
+      (note) => localStorage.setItem("blipit:visitDates", JSON.stringify(note)),
+      note,
+    );
+    // With nothing here yet, the games come along by themselves as well.
+    await page.goto(to + "/");
+    await arrived(page);
+    expect(
+      await page.evaluate(() => JSON.parse(localStorage.getItem("blipit:visitDates")!)),
+    ).toMatchObject({ first: note.first, made: note.made });
+    expect(
+      await page.evaluate(() => localStorage.getItem("blipit:old-address-told")),
+    ).not.toBeNull();
+  });
+
+  test("an old version that says nothing about the player is asked again", async ({ page }) => {
+    // Answers the question about games, as the version before this one does.
+    await page.route(from + "/recover/", (route) =>
+      route.fulfill({
+        contentType: "text/html",
+        body: `<script>parent.postMessage({ protocol: "blipit-transfer/1", type: "here", payload: "yes" }, "${to}")</script>`,
+      }),
+    );
+    await page.goto(to + "/");
+    await expect(page).toHaveURL(to + "/recover/#first-visit", { timeout });
+    expect(await page.evaluate(() => localStorage.getItem("blipit:old-address-told"))).toBeNull();
+  });
+
   test("a game open on the old address is no reason to lose anything", async ({ page }) => {
     const playing = await page.context().newPage();
     await playing.goto(from + "/");
@@ -172,6 +202,12 @@ test.describe("without a second window", () => {
       await expect(page.locator("iframe")).toHaveCount(0);
     });
   });
+});
+
+test("Don't count me goes to the window that Copy to opens", async ({ page }) => {
+  await page.evaluate(() => localStorage.setItem("blipit:countingOff", "1"));
+  const receiver = await copy(page);
+  expect(await receiver.evaluate(() => localStorage.getItem("blipit:countingOff"))).toBe("1");
 });
 
 test("shows what is already on the new address beside the copy", async ({ page }) => {

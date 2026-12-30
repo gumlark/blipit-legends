@@ -1,10 +1,11 @@
+import { readCarried } from "@blipit/analytics";
 import {
   matchesTransfer,
   transferMessage,
   transferPair,
   type TransferStep,
 } from "@gumlark/blipit-core/progress";
-import { FAILED, HERE } from "@shared/utils/oldAddress";
+import { CARRIED, FAILED, HERE } from "@shared/utils/oldAddress";
 
 import { noteVerifiedCopy } from "@storage/progressReminder";
 
@@ -39,6 +40,8 @@ export function answer(): void {
       noteVerifiedCopy(to, sent.at, sent.receipt);
     }
   });
+  const carried = readCarried(window);
+  if (carried) say(CARRIED, carried);
   void hasPlayed()
     .catch(() => false)
     .then((played) => say(HERE, played ? "yes" : "no"));
