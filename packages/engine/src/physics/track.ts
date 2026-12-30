@@ -2,7 +2,7 @@ import type { Ballpark, BallPath, BallPoint, GroundSpot } from "../contract";
 import { clamp } from "../math";
 import { ballAt, throwTime, TICKS } from "./ball";
 import type { Vector } from "./batPhysics";
-import { environmentImpact } from "./environment";
+import { environmentImpact, GROUND_OF } from "./environment";
 import { distance } from "./field";
 import { add, dot, RADIUS, scale } from "./impact";
 import { airAt } from "./pitchFlight3d";
@@ -11,8 +11,11 @@ const STEP = TICKS / 10;
 const DT = STEP / TICKS;
 const G = 9.81;
 const AIR = airAt(22.2);
-const ZERO = { x: 0, y: 0, z: 0 };
 const drag = (speed: number) => AIR * speed * (0.34 + 0.106 * clamp((40 - speed) / 22, 0, 1));
+
+const FRICTION = GROUND_OF.grass.friction;
+/** Share of its speed at which the underside of a hopping ball turns. */
+const SLIDING = 0.7;
 
 /** Project along the visible tangent. Infer vertical lift from observed curvature
  * only. Unknown side spin, wind and bad hops must show up before players adjust.
@@ -50,9 +53,10 @@ export const forecastBall = (
   let p = { x: now.x, y: now.height, z: now.z };
   let lift = 0;
   const batted = mode === "batted";
-  // A ball already skimming the turf is closer to rolling than to a new,
-  // spinless ball on each hop. Estimate no slip from visible displacement.
-  let spin = seen !== null ? { x: v.z / RADIUS, y: 0, z: -v.x / RADIUS } : ZERO;
+  // A ball already skimming the turf is closer to rolling than to a new, spinless ball on each hop.
+  // While it hops it still slides, so it will slow down some more once it stays down.
+  const grips = seen === null ? 0 : batted && now.height > 0 ? SLIDING : 1;
+  let spin = { x: (grips * v.z) / RADIUS, y: 0, z: (-grips * v.x) / RADIUS };
   if (batted && !now.landed && since >= STEP * 2) {
     const before = ballAt(path, tick - 2 * STEP);
     const ay = (now.height - 2 * prev.height + before.height) / (DT * DT);
@@ -81,8 +85,13 @@ export const forecastBall = (
     let next: Vector;
     if (rolling) {
       const speed = Math.sqrt(dot(v, v));
-      const loss = (batted ? 4.2 : 5) * DT;
+      // Friction brakes a sliding ball and turns it, two and a half times as fast, until it grips.
+      const slip = batted ? speed - RADIUS * Math.sqrt(spin.x * spin.x + spin.z * spin.z) : 0;
+      const slide = slip > 0.1 * speed ? Math.min(FRICTION * G * DT, slip / 3.5) : 0;
+      const loss = (slide || (batted ? 4.2 : 5) * DT) + (batted ? drag(speed) * speed * DT : 0);
       if (speed <= loss) break;
+      const turned = (speed - slip + 2.5 * slide) / (speed * RADIUS);
+      if (slide) spin = { x: turned * v.z, y: 0, z: -turned * v.x };
       next = scale(v, 1 - loss / speed);
     } else next = add(v, change(v), DT);
     const to = add(p, add(v, next), DT / 2);

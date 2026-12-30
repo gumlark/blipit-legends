@@ -42,7 +42,8 @@ interface Contact {
 // https://plantscience.psu.edu/research/centers/ssrc/documents/pennbounce.pdf
 const GROUND: BallSurface = { restitution: 0.4, friction: 0.4, pace: 0.378 };
 const DIRT: BallSurface = { restitution: 0.55, friction: 0.4, pace: 0.537 };
-const WALL: BallSurface = { restitution: 0.38, friction: 0.4 };
+export const WALL: BallSurface = { restitution: 0.38, friction: 0.4 };
+export const GROUND_OF = { grass: GROUND, dirt: DIRT };
 const UP: Vector = { x: 0, y: 1, z: 0 };
 const FOOT = LEG / 90;
 const INERTIA = 0.4;

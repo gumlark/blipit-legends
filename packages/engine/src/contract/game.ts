@@ -310,6 +310,8 @@ export interface BallPath {
   arrives?: number;
   /** Leaves play, and when: over the fence, over it on a bounce, or down in foul ground. */
   leaves: { tick: number; how: "fence" | "bounce" | "foul" } | null;
+  /** It rolls on after the last point. `stepPlay` works out the rest if nobody has it by then. */
+  goesOn?: true;
 }
 
 /** Field ticks from the pitcher's first move. The throw path starts at release. */

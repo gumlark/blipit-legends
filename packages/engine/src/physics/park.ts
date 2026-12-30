@@ -126,6 +126,20 @@ export const roomAt = (spot: GroundSpot, park?: Ballpark): number => {
   const rail = wide + ((far - up) / (far - near)) * (wider - wide) - out;
   return shape ? Math.min(rail, pole - hypot(x, z)) : rail;
 };
+/** Where the wall beside the field changes its direction, on the first-base side. */
+export const railCorners = (park?: Ballpark): GroundSpot[] => {
+  const fence = profile(park);
+  const pole = fence ? fence[fence.length - 1]![1] : fenceDistance(45);
+  const anchor = 27;
+  const longer = (pole - anchor) / (fenceDistance(45) - anchor);
+  return FOUL_WALL.map(([far, out]) => {
+    const up = far > anchor ? anchor + (far - anchor) * longer : far;
+    return [(up + out) * Math.SQRT1_2, (out - up) * Math.SQRT1_2];
+  });
+};
+
+/** Metres from the face of a wall to its back. A ball that is past that has left the park. */
+export const BEHIND = 0.3;
 /** How high the wall is where a ball crosses it. */
 export const wallHeight = (spot: GroundSpot, park?: Ballpark): number =>
   isFair(spot)

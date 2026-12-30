@@ -29,7 +29,7 @@ import {
   playerOf,
   runSpeed,
 } from "../people";
-import type { Alignment } from "../physics";
+import type { Alignment, BatPhysics } from "../physics";
 import {
   BAG_AT,
   ballAt,
@@ -147,7 +147,13 @@ const activePlayer = (game: Game, side: Side, id: PlayerId, physical: boolean) =
   return onField(player, physical, team.turns[id], ready);
 };
 
-export const startPlay = (game: Game, dice: Dice, from: PlayStart, physical = false): LivePlay => {
+export const startPlay = (
+  game: Game,
+  dice: Dice,
+  from: PlayStart,
+  physical = false,
+  physics?: BatPhysics,
+): LivePlay => {
   const { setup, now } = game;
   const [off, def] = [batting(game), fielding(game)];
   const style = runningOf(game);
@@ -216,7 +222,7 @@ export const startPlay = (game: Game, dice: Dice, from: PlayStart, physical = fa
     };
   });
   const catcher = now.teams[def].fielders.C;
-  const batted = from.launch ? battedPath(from.launch, 0, setup.weather) : null;
+  const batted = from.launch ? battedPath(from.launch, 0, setup.weather, physics, ON_GROUND) : null;
   const play: LivePlay = {
     tick: 0,
     start: from.start,
@@ -436,6 +442,18 @@ const sample = (play: LivePlay): void => {
 
 const nobody = () => false;
 
+/** Seconds on the ground that are worked out at first. Most balls are in a glove by then. */
+const ON_GROUND = 3;
+/** Ticks before the end of an unfinished path at which the rest is worked out. */
+const AHEAD = 10;
+/** The same launch gives the same path again, only longer, so nothing that happened changes. */
+const followBall = ({ ball, launch, tick }: LivePlay, { physics, weather }: Hands): void => {
+  if (ball.mode !== "batted" || !ball.path.goesOn || !launch) return;
+  const { startTick, points } = ball.path;
+  if (tick + AHEAD >= startTick + points[points.length - 1]![0])
+    ball.path = battedPath(launch, startTick, weather, physics);
+};
+
 /** One tick: look, decide, move, rule. True when the play is over. */
 export const stepPlay = (
   play: LivePlay,
@@ -445,6 +463,7 @@ export const stepPlay = (
   held: (id: PlayerId) => boolean = nobody,
   physical = false,
 ): boolean => {
+  followBall(play, hands);
   if (play.tick === 0) sample(play);
   if (play.tick % THINK === 0) think(play, held, facts, hands.weather?.park, physical, hands);
   const news = tickPlay(play, hands, dice, facts, physical);

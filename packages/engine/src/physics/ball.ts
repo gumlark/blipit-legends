@@ -1,7 +1,8 @@
 import type { Bag, Ballpark, BallPath, BallPoint, GroundSpot, Launch, Weather } from "../contract";
 import { clamp, cos, hypot, keep, radians, sin } from "../math";
-import type { Vector } from "./batPhysics";
+import type { BatPhysics, Vector } from "./batPhysics";
 import { intoWall, isFair, roomAt, validPark, wallHeight } from "./field";
+import { movedPath } from "./movedPath";
 import { spinningPath } from "./spinningPath";
 import { adjustThrow } from "./throwFlight";
 
@@ -138,7 +139,16 @@ const FROM_ZERO = 273.15;
 const FINE = 100;
 const LONGEST_FLIGHT = 14 * FINE;
 
-export const battedPath = (launch: Launch, startTick: number, weather?: Weather): BallPath => {
+export const battedPath = (
+  launch: Launch,
+  startTick: number,
+  weather?: Weather,
+  physics?: BatPhysics,
+  /** Seconds to follow it after it comes down. */
+  onGround = Infinity,
+): BallPath => {
+  if (launch.spin && physics?.flyBall)
+    return movedPath(physics.flyBall, launch, startTick, weather, TICKS, onGround);
   if (launch.spin) return spinningPath(launch, startTick, weather, TICKS);
   const park = weather?.park?.fence && validPark(weather.park) ? weather.park : undefined;
   const angle = radians(launch.angle);
