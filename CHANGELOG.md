@@ -4,10 +4,12 @@ Every release of BlipIt Baseball Legends, newest first. Releases began in Decemb
 
 ## 4.0.0
 
+- Pitchers in games really throw now. How a pitch leaves the hand, how fast it is and how it spins come from the forces of the body, the arm and the fingers that throw it, in games you watch and in games you skip.
+- Hitters meet the ball more like big leaguers: more line drives, fewer grounders and pop-ups, and more balls that fall in for hits.
+- Gloves in 3D look broken in: soft leather, dark palms and creases, and a different age for each player's glove. They fold shut around the ball, one side over the other, the way real leather does.
 - A ball that hits a base now bounces off it, and is fair wherever it goes from there.
 - A foul straight back can bounce off the catcher's or the umpire's mask.
 - The same physics engine now works out how every ball leaves the bat, in games and in batting practice. The bat turns and gives way as a real one does, also when its tip meets the ball.
-- Gloves in 3D look broken in: soft leather, dark palms and creases, and a different age for each player's glove. They fold shut around the ball, one side over the other, the way real leather does.
 - In 3D, catchers wear a round, thickly padded mitt, and first basemen a long, wide scoop with a laced web.
 - Catchers go down on their knees for a pitch in the dirt. The ball drops off the mitt or the chest protector, jumps off a shin guard, or gets by them, and the runners go when it does.
 - A ball hit straight back at the pitcher no longer goes through him. He catches it if his glove gets there in time. If not, it comes off his foot, leg or body and stays in play, and a teammate can still make the out.
@@ -15,7 +17,6 @@ Every release of BlipIt Baseball Legends, newest first. Releases began in Decemb
 - Throws now land in real leather. The catcher has a thick padded mitt, the first baseman a long scoop, and everybody else a fielder's glove. A hard throw can jump out of a hand that closes too weakly or too late, so good fielders hold on to more of them.
 - In 3D, gloves shut around the ball at a catch and stay shut until it is taken out. A dropped ball jumps out before the glove is closed.
 - Long hair and beards in 3D follow real physics: they hang, trail behind a runner, swing in a turn, lie on the shirt in a slide and blow with the game's wind.
-- Hitters meet the ball more like big leaguers: more line drives, fewer grounders and pop-ups, and more balls that fall in for hits.
 - A line drive or a fly has to stay in the leather now. A hard one can pop out of the glove, and a teammate may still catch it before it lands.
 - Every pitcher holds the ball a little in his own way, so two fastballs of the same speed can spin and move differently. More movement in his ratings means a grip that moves the ball more.
 - In 3D, players turn the glove's pocket to the ball at every catch, with elbow, forearm and wrist. Before, many balls went in through the edge or the back of the glove.
@@ -27,7 +28,6 @@ Every release of BlipIt Baseball Legends, newest first. Releases began in Decemb
 - Every pitch in batting practice is now a real throw at big league speed: fastball, sinker, cutter, slider, curveball, changeup and splitter come out of muscles, fingers and grip. Pitchers throw overhand, three-quarter, sidearm or submarine. Each keeps his own leg kick, throws harder or softer by his velocity, and aims high and low.
 - Pitchers bend their wrist, forearm and shoulder only as far as real pitchers can, and finish the throw loosely, as real arms do.
 - Pitches spin and move much more like the majors': fastballs and sinkers spin faster, and curveballs and sliders break more.
-- Pitchers in games really throw now. How a pitch leaves the hand, how fast it is and how it spins come from the forces of the body, the arm and the fingers that throw it, in games you watch and in games you skip.
 - You can hear how the ball is hit in the 3D game and in batting practice. A squared-up ball cracks, a nicked one ticks, and one off the handle hums.
 - Easy throws pat the glove and fastballs pop it, and a pitch that hits the batter is a dull thud.
 - A physics engine now moves every batted ball. Hops, spin and balls off the wall behave more like real ones, and hard ground balls slow down on the grass sooner. Games in progress go on with the new ball.
