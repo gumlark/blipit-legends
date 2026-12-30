@@ -151,6 +151,15 @@ describe("UniformModel", () => {
     expect(scene.clear).toHaveBeenCalledTimes(1);
   });
 
+  it("clears it again for each of two players in a row", async () => {
+    const { rerender } = render(<UniformModel label={label} {...team} players={[smith]} />);
+    const model = screen.getByTestId("uniform-model");
+    await waitFor(() => expect(model).toHaveAttribute("data-ready", "true"));
+    for (const id of ["b", "c"])
+      rerender(<UniformModel label={label} {...team} players={[{ ...smith, id }]} />);
+    expect(scene.clear).toHaveBeenCalledTimes(2);
+  });
+
   it("frees the graphics card when it closes", async () => {
     const { unmount } = render(<UniformModel label={label} {...team} />);
     await waitFor(() => expect(scene.dress).toHaveBeenCalled());

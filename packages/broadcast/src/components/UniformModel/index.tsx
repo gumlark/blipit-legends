@@ -178,7 +178,8 @@ const Players: React.FunctionComponent<PlayersProps> = ({
 
   React.useEffect(() => {
     if (isSomebodyElse) scene?.clear();
-  }, [scene, isSomebodyElse]);
+    // Also for each of several in a row, or one in between could still turn up.
+  }, [scene, isSomebodyElse, people]);
 
   const previousView = React.useRef({ site, people });
 

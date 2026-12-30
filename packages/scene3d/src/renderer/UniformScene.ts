@@ -312,6 +312,8 @@ export class UniformScene {
 
   /** Leaves the field empty until somebody else is dressed, which can take a while. */
   clear(): void {
+    // Whoever is still on the way isn't wanted any more.
+    this.asked++;
     for (const { object } of this.cast) object.visible = false;
     this.draw();
   }
