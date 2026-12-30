@@ -57,7 +57,7 @@ export const createPracticeWalt = ({
     if (!on || over.signal.aborted) return;
     const within = IN_TIME_MS - (performance.now() - asked);
     // The list of recordings came too late, or not at all.
-    if (within <= 0 || !library.covers()) return onTold?.("failed");
+    if (within <= 0 || !library.all().length) return onTold?.("failed");
     // A line that waits for the sound to be allowed would come out in the middle of a pitch.
     const isHeard = output()?.context.state === "running";
     if (talking || !isHeard) return;
