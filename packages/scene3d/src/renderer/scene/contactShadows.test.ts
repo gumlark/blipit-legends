@@ -24,7 +24,12 @@ const setup = (toSun?: Vector3, shade = 0.8) => {
     return Array.from({ length: geometry.drawRange.count / 6 }, (_, i) => {
       const pts = [0, 1, 2, 3].map((j) => new Vector3().fromBufferAttribute(position, 4 * i + j));
       const centre = new Vector3().lerpVectors(pts[0], pts[2], 0.5);
-      return { centre, power: strength.getX(4 * i), span: pts[0].distanceTo(pts[2]) };
+      return {
+        centre,
+        power: strength.getX(4 * i),
+        over: strength.getZ(4 * i) < 0,
+        span: pts[0].distanceTo(pts[2]),
+      };
     });
   };
   return { scene, layer, frame, previous };
@@ -69,6 +74,26 @@ describe("ground contact under moving objects", () => {
     },
   );
 
+  it("draws a player's over the blades of the grass, and on the dirt where it lies", () => {
+    const { scene, layer, frame } = setup();
+    const root = new Group();
+    const rig = new CharacterRig();
+    root.add(rig.root);
+    shadowPlayer(root, {
+      joint: (bone, p) => p.setFromMatrixPosition(rig.bone(bone).matrixWorld),
+    });
+    scene.add(root);
+    for (const [z, isGrass] of [
+      [-80, true],
+      [-44, false],
+    ] as const) {
+      root.position.set(0, 0, z);
+      const patches = frame();
+      expect(patches.length).toBeGreaterThan(0);
+      expect(patches.every(({ over }) => over === isGrass)).toBe(true);
+    }
+    layer.dispose();
+  });
   it("follows the visible baseball on the mound and fades as it rises", () => {
     const { scene, layer, frame } = setup();
     const view = new BallView(scene);

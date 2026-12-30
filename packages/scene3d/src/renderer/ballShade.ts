@@ -16,7 +16,7 @@ import {
 } from "three";
 
 import { BALL_RADIUS, type Vec3 } from "../field/geometry";
-import type { MainLight } from "./scene/contactShadows";
+import { EDGE, HALF_LEFT, type MainLight } from "./scene/contactShadows";
 import { bodies } from "./scene/contactSources";
 
 /**
@@ -36,7 +36,9 @@ const fineMatrix = { value: new Matrix4() };
 const fineLamp = { value: new Vector4() };
 /** What the leather or skin round the ball sends back of the light. */
 const lining = { value: new Color() };
-export const nearBall = { heldBall: held, fineMap, fineMatrix, fineLamp, lining };
+/** 1 while it lies or hardly moves, and 0 while it is fast: then grass is no sharp thing round it. */
+const rests = { value: 1 };
+export const nearBall = { heldBall: held, ballRests: rests, fineMap, fineMatrix, fineLamp, lining };
 
 interface BallNearby {
   at: Vec3;
@@ -46,7 +48,12 @@ interface BallNearby {
   metres: number;
   inPicture: boolean;
   size: number;
+  /** Turns a second, in radians. */
+  spin?: number;
 }
+/** Radians a second at which a rolling ball does a foot a second, and seven. */
+const SLOW = 8;
+const FAST = 60;
 /** Relievers hold balls of their own, and others lie about in practice. One is enough. */
 const all = new Map<object, BallNearby>();
 let first: BallNearby | null = null;
@@ -61,6 +68,7 @@ export const lightRound = (by: object, ball: BallNearby | null): void => {
     if (!first || rank(next) > rank(first) || (rank(next) === rank(first) && next.metres < first.metres)) first = next; // prettier-ignore
   if (first) held.value.set(...first.at, BALL_RADIUS);
   else held.value.w = 0;
+  rests.value = 1 - Math.min(1, Math.max(0, ((first?.spin ?? 0) - SLOW) / (FAST - SLOW)));
 };
 
 /** Metres from the ball to the edge of the fine map, and toward the lamp and away from it. */
@@ -210,8 +218,15 @@ float behindBall( const in vec3 place, const in vec3 lamp ) {
   float ahead = dot( way, lamp );
   float past = sqrt( max( 0.0, dot( way, way ) - ahead * ahead ) );
   // Lamps are wide, and farther off the hand and the arm are in the way, or the park's own shadows do.
+  float near = smoothstep( 0.0, 0.3 * heldBall.w, ahead );
+  #ifdef OPEN_GROUND
+  // Out on the grass nothing is in the way: as the ball's oval on the ground, in contactShadows.ts.
+  float soft = ${EDGE.least} + ${EDGE.up} * max( ahead, 0.0 );
+  near /= 1.0 + max( ahead, 0.0 ) / ${HALF_LEFT.toFixed(1)};
+  #else
   float soft = 0.004 + 0.1 * max( ahead, 0.0 );
-  float near = smoothstep( 0.0, 0.3 * heldBall.w, ahead ) * ( 1.0 - smoothstep( 1.5 * heldBall.w, 3.5 * heldBall.w, ahead ) );
+  near *= 1.0 - smoothstep( 1.5 * heldBall.w, 3.5 * heldBall.w, ahead );
+  #endif
   return 0.9 * near * ( 1.0 - smoothstep( heldBall.w - soft, heldBall.w + soft, past ) );
 }
 /** How much of the light from all around it hides. */

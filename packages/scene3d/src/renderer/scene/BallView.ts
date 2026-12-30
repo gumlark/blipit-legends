@@ -216,17 +216,18 @@ export class BallView {
     } else around.opens.value.w = 0;
     // On its own only the park's shadow map throws its shadow on the wall, which is close by then.
     this.mesh.castShadow = !inHand && distanceToWall(x, z) < NEAR_WALL;
+    // Drawn larger than life, it still spins and rolls, until it is a speck without seams. In a
+    // hand that far away nobody sees how it is turned.
+    const seen = wanted < (freedom > 0 ? SPECK : 1) ? turned?.() : undefined;
+    if (seen) this.mesh.quaternion.set(...seen.turn);
     lightRound(this, {
       at,
       gloved: hold && hold.gloved,
       metres,
       inPicture,
       size: share,
+      spin: seen?.spin,
     });
-    // Drawn larger than life, it still spins and rolls, until it is a speck without seams. In a
-    // hand that far away nobody sees how it is turned.
-    const seen = wanted < (freedom > 0 ? SPECK : 1) ? turned?.() : undefined;
-    if (seen) this.mesh.quaternion.set(...seen.turn);
     const smear = (material.userData.smear as Smear).value;
     smear.set(...(seen?.axis ?? [0, 0, 0])).multiplyScalar((seen?.spin ?? 0) * rate * SHUTTER);
     smear.applyQuaternion(this.mesh.quaternion.clone().conjugate());

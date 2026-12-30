@@ -90,6 +90,7 @@ attribute vec2 along;
 attribute vec4 foot;
 attribute vec4 seat;
 uniform vec4 heldBall;
+uniform float ballRests;
 // Middle of the level's tile, its size and how much wider its blades are; and those of the finer one.
 uniform vec4 turfTile;
 uniform vec4 turfFiner;
@@ -130,7 +131,9 @@ if (here > 0.0) {
   if (heldBall.w > 0.0) {
     // What a ball has pushed aside stands up round it.
     float away = length(vec3(p.x, 0.0, p.y) - heldBall.xyz) / heldBall.w;
-    high *= 1.0 + 0.9 * smoothstep(0.9, 1.2, away) * (1.0 - smoothstep(1.4, 2.2, away));
+    high *= 1.0 + 0.9 * ballRests * smoothstep(0.9, 1.2, away) * (1.0 - smoothstep(1.4, 2.2, away));
+    // Those that a fast ball passes streak as the lawn does, and none stands sharply before it.
+    high *= mix(0.3, 1.0, max(ballRests, smoothstep(1.4, 2.4, away)));
   }
   float turned = foot.z + seat.z * 6.2832;
   vec2 way = vec2(cos(turned), sin(turned));
@@ -189,6 +192,7 @@ export const createTurf = (uniforms: Record<string, IUniform>, look: TurfLook): 
     geometry.setAttribute("seat", seat);
     geometry.instanceCount = counts[level]!;
     const material = new MeshStandardMaterial({ roughness: 1, metalness: 0, side: DoubleSide, color: new Color(1, 1, 1) }); // prettier-ignore
+    material.defines = { ...material.defines, OPEN_GROUND: "" };
     material.onBeforeCompile = (shader) => {
       Object.assign(shader.uniforms, uniforms, nearBall, {
         turfTile: tile,
@@ -243,8 +247,10 @@ export const createTurf = (uniforms: Record<string, IUniform>, look: TurfLook): 
     const { x, y, z } = lens.position;
     const flat = Math.hypot(ahead.x, ahead.z) || 1;
     const hits = ahead.y < -0.001 ? (y * flat) / -ahead.y : Infinity;
-    // The nearest ground in the picture is at the bottom of it.
-    const down = Math.asin(Math.max(-1, Math.min(1, -ahead.y))) + (lens.fov * Math.PI) / 360;
+    // The nearest ground in the picture is at the bottom of it, which can be shifted.
+    const down =
+      Math.asin(Math.max(-1, Math.min(1, -ahead.y))) +
+      Math.atan((1 - lens.projectionMatrix.elements[9]!) / lens.projectionMatrix.elements[5]!);
     const nearest = down <= 0 ? Infinity : y / Math.sin(Math.min(down, Math.PI / 2));
     // How coarse a level has to be for each metre from the camera.
     const coarse = Math.max(dot.value / DOT, 1 / REACH);
