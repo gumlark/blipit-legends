@@ -189,15 +189,38 @@ describe("the reports", () => {
     report.watched(12.4);
     report.pitched({ swung: true, touched: true });
     report.pitched({ swung: false, touched: false });
+    report.announced("failed");
+    report.announced("heard");
+    report.announced("muted");
     report.changeSpeed("slow");
     report.changeSpeed("medium");
     report.pitched({ swung: true, touched: false });
     report.send();
     report.send();
     expect(played().map(([, details]) => details)).toEqual([
-      { mode: "batting", pitches: 2, swings: 1, contacts: 1, speed: "slow", seconds: 12 },
-      { mode: "batting", pitches: 1, swings: 1, contacts: 0, speed: "medium", seconds: 0 },
+      {
+        mode: "batting",
+        pitches: 2,
+        swings: 1,
+        contacts: 1,
+        speed: "slow",
+        seconds: 12,
+        announcer: "heard",
+      },
+      {
+        mode: "batting",
+        pitches: 1,
+        swings: 1,
+        contacts: 0,
+        speed: "medium",
+        seconds: 0,
+        announcer: "quiet",
+      },
     ]);
+    const pitching = new PracticeReport("pitching", "slow");
+    pitching.pitched({ swung: false, touched: false });
+    pitching.send();
+    expect(played().at(-1)![1]).not.toHaveProperty("announcer");
   });
 
   it("say once how it is played", () => {
