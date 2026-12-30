@@ -45,12 +45,14 @@ interface ContactProps {
   side: "left" | "right";
   /** Room for the Swing button below. */
   isLifted: boolean;
+  /** The words are beside it and not below. */
+  isShort: boolean;
   hidden: boolean;
 }
 
 /** Where on the ball the bat met it, in the place that the hitter leaves free. */
 export const ContactMeter: React.FunctionComponent<ContactProps> = (props) => {
-  const { contact, isGood, side, isLifted, hidden } = props;
+  const { contact, isGood, side, isLifted, isShort, hidden } = props;
   return (
     <Panel
       aria-hidden="true"
@@ -59,6 +61,7 @@ export const ContactMeter: React.FunctionComponent<ContactProps> = (props) => {
       hidden={hidden}
       $side={side}
       $isLifted={isLifted}
+      $isShort={isShort}
       $isGood={isGood}
     >
       Bat hit ball

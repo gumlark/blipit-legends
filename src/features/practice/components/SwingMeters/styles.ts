@@ -65,10 +65,13 @@ export const Ends = styled.div`
 export const Panel = styled.div<{
   $side: "left" | "right";
   $isLifted: boolean;
+  $isShort: boolean;
   $isGood: boolean;
 }>`
   position: absolute;
-  bottom: calc(${({ $isLifted }) => resultHeight($isLifted)} + 10px);
+  /* On a short phone just above the Swing button, or above where that would be. */
+  bottom: ${({ $isShort, $isLifted }) =>
+    $isShort ? ($isLifted ? "128px" : "24px") : `calc(${resultHeight($isLifted)} + 10px)`};
   ${({ $side }) => $side}: max(${EDGE}, calc(50% - 300px));
   display: flex;
   flex-direction: column;

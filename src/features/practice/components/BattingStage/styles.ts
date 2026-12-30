@@ -211,6 +211,7 @@ export const Feedback = styled.div<{
   $side: "left" | "right";
   $isLow: boolean;
   $isLifted: boolean;
+  $isShort: boolean;
 }>`
   position: absolute;
   /* While a hit flies, the ball is in the middle and the scoreboard above it. */
@@ -220,6 +221,17 @@ export const Feedback = styled.div<{
   transform: translateX(-50%);
   text-align: center;
   pointer-events: none;
+
+  /* Next to the meter and the button, which are on the other side. */
+  ${({ $isShort, $side }) =>
+    $isShort &&
+    css`
+      top: calc(100% - ${resultHeight(false)});
+      left: auto;
+      ${$side === "right" ? "left" : "right"}: ${EDGE};
+      width: calc(100% - 2 * ${EDGE} - 114px);
+      transform: none;
+    `}
 
   ${mq.phoneLandscape} {
     inset: 72px auto auto auto;

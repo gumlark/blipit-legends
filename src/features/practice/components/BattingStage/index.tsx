@@ -393,6 +393,13 @@ const BattingStage: React.FunctionComponent<Props> = ({
   const isGood = off !== null && isPerfect(outcome!.event, off);
   const contact = isAway && settings.meters ? contactOf(outcome.event) : null;
   const openSide = standsOf(round.picture.script) < 0 ? "right" : "left";
+  const hasButton = side !== "off";
+  /** Too short for the meter above the words, and above the Swing button if there is one. */
+  const isShort = useMediaQuery(
+    `(orientation: portrait) and (max-height: ${hasButton ? 760 : 655}px)`,
+  );
+  // The words go next to the meter, so the button and the meter have to share a side.
+  const meterSide = isShort && hasButton ? side : openSide;
   const isWide = useMediaQuery("(min-aspect-ratio: 4/5)");
   const hasKeyboard = hasKeys || !touches;
   const showsKeys = settings.keys && hasKeyboard && !isAway;
@@ -472,16 +479,18 @@ const BattingStage: React.FunctionComponent<Props> = ({
         <ContactMeter
           contact={contact}
           isGood={isGood}
-          side={openSide}
-          isLifted={side !== "off"}
+          side={meterSide}
+          isLifted={hasButton}
+          isShort={isShort}
           hidden={paused || hasFailed}
         />
       )}
       <Feedback
         hidden={paused || hasFailed}
         $isLow={isAway}
-        $isLifted={side !== "off"}
-        $side={openSide}
+        $isLifted={hasButton}
+        $isShort={isShort && isAway}
+        $side={isShort ? meterSide : openSide}
       >
         <Result $isShown={outcome !== null} $isGood={isGood}>
           <Said role="status" data-testid="practice-result">
