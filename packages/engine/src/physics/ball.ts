@@ -382,6 +382,8 @@ interface ThrowIn {
   /** Of the ball at the target, in metres. */
   targetHeight?: number;
   releaseHeight?: number;
+  /** Ticks to work out once it has arrived. `wholeThrow` does the rest. All of it when absent. */
+  after?: number;
 }
 
 /** A throw at chest height. `offLine` is how far beside the target it goes, in metres. */
@@ -391,7 +393,7 @@ export const thrownPath = (
   speed: number,
   offLine: number,
   startTick: number,
-  { weather, targetHeight, releaseHeight = 1.2, physics }: ThrowIn = {},
+  { weather, targetHeight, releaseHeight = 1.2, physics, after }: ThrowIn = {},
 ): BallPath => {
   const dx = to[0] - from[0];
   // Dropped where the thrower stands, it still has to go some way.
@@ -404,7 +406,7 @@ export const thrownPath = (
   const dir: GroundSpot = [aimX / length, aimZ / length];
   if (targetHeight !== undefined && physics?.flyBall) {
     const aim = { from, height: releaseHeight, dir, far, at: targetHeight, seconds: hang };
-    const following = { startTick, weather, ticks: TICKS, toward: { dir, far } };
+    const following = { startTick, weather, ticks: TICKS, toward: { dir, far }, after };
     return movedLoose(physics.flyBall, throwFor(aim), following);
   }
   if (targetHeight !== undefined) {

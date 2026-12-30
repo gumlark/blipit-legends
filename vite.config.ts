@@ -201,6 +201,8 @@ export default defineConfig(({ mode }) => ({
     // Start a fresh worker once one holds this much. The default is a third of the machine's
     // memory, which on GitHub is more than Node allows a process, so workers died instead.
     poolOptions: { vmForks: { memoryLimit: "2GB" } },
+    // A VM context makes the engine half as fast. This file plays 120 games and needs no page.
+    poolMatchGlobs: [["**/engineAdapter/majors.test.ts", "forks"]],
     // happy-dom is a lightweight DOM implementation that is significantly
     // faster and uses less memory than jsdom. It also makes window.location
     // fully configurable, which prevents the "Cannot redefine property:

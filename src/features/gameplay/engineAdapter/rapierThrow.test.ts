@@ -1,4 +1,5 @@
 import { ballAt, type BallPath, type BatPhysics, thrownPath } from "@blipit/engine";
+import { playGame, testSetup } from "@blipit/engine/testing";
 import { beforeAll, describe, expect, it } from "vitest";
 
 import { loadGamePhysics } from "./physics";
@@ -64,4 +65,11 @@ describe("a throw that Rapier moves", () => {
     expect(height).toBeLessThan(0.01);
     expect(points.every(([, , above]) => above >= 0)).toBe(true);
   });
+});
+
+it("makes a game nobody watches end like the one with a picture", () => {
+  const [watched, skipped] = [true, false].map(
+    (tracks) => playGame(testSetup(5, { tracks }), { physics }).book,
+  );
+  expect(skipped).toEqual(watched);
 });
