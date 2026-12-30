@@ -89,7 +89,26 @@ export interface ReachConstraint {
   /** How the hand is turned as it lets go, from how its movement has it, in the hand's own frame. */
   turned?: Quat;
   /** A greeting whose arm movement goes with it, for somebody who is walking meanwhile. */
-  like?: "high_five" | "handshake";
+  like?: "high_five" | "handshake" | "mask_off" | "mask_on" | "helmet_on" | "cap_on";
+}
+
+/** A mask or a hat somewhere: its middle, its turn, and how each point of a crown has given way. */
+export interface Lying {
+  at: Vec3;
+  turn: Quat;
+  crown?: readonly number[];
+}
+
+/** What becomes of a mask or a hat that somebody takes off. Nothing in it means that it stays on. */
+export interface Headgear {
+  /** Where it lies as the script begins. Without this it is on the head then. */
+  lies?: Lying;
+  /** When the throwing hand takes it, off the head or from the ground. */
+  taken?: number;
+  /** When that hand lets go of it, and where to, or when it falls off by itself. */
+  thrown?: { t: number; toward?: readonly [x: number, z: number] };
+  /** When it is back on the head. */
+  on?: number;
 }
 
 /** A glove that sets off at `speed`, metres a second along each axis of the park, at `t`. */
@@ -130,6 +149,8 @@ export interface ActorTrack {
   ballInHand?: readonly (readonly [from: number, to: number, grip?: PitchGrip])[];
   /** When a ball is in the glove, which shuts around it. One that jumps out leaves it half shut. */
   ballInGlove?: readonly (readonly [from: number, to: number])[];
+  /** For somebody whose mask, helmet or cap comes off, or is still off. */
+  headgear?: Headgear;
   equipment: {
     glove: "none" | GloveKind;
     head: "cap" | "helmet" | "mask";
@@ -157,6 +178,8 @@ export type PitchGrip =
 export type BallSegment = {
   /** How the ball is turned as this begins, as a quaternion; missing where it goes on from before. */
   turned?: readonly [x: number, y: number, z: number, w: number];
+  /** How dirty it is as this begins, 0 to 1; missing where it goes on from before. A new ball is 0. */
+  soil?: number;
 } & (
   | {
       t0: number;

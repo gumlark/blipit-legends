@@ -1,5 +1,5 @@
 import type { Vec3 } from "@blipit/scene3d/field/geometry";
-import { surfaceAt } from "@blipit/scene3d/renderer/ballpark/surface";
+import { surfaceAt } from "@blipit/scene3d/field/playingSurface";
 import { type Puff, puffsBetween } from "@blipit/scene3d/renderer/scene/dust";
 import { cloudOf, keepClear } from "@blipit/scene3d/renderer/scene/dustView";
 import { sampleBall, sampleRoot } from "@blipit/scene3d/timeline/sampling";

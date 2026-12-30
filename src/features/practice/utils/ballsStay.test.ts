@@ -4,6 +4,7 @@ import { LEFT_LYING } from "@blipit/scene3d/field/ballBasket";
 import type { Vec3 } from "@blipit/scene3d/field/geometry";
 import { groundHeight } from "@blipit/scene3d/field/ground";
 import { freedomOf } from "@blipit/scene3d/renderer/scene/BallView";
+import { soilOf } from "@blipit/scene3d/timeline/ballSoil";
 import { sampleBallTurn } from "@blipit/scene3d/timeline/ballTurn";
 import { sampleBall, sampleSpareBall } from "@blipit/scene3d/timeline/sampling";
 import { loadGamePhysics } from "@feat/gameplay/engineAdapter/physics";
@@ -67,6 +68,7 @@ describe("a ball that was hit in practice", () => {
     const round = roundOf();
     let moved = 0;
     let hits = 0;
+    let dirty = 0;
     for (let n = 0; n < 60; n++) {
       let was: Vec3 | null = null;
       let speed = 0;
@@ -78,8 +80,11 @@ describe("a ball that was hit in practice", () => {
       const isHit = round.hitAt !== null;
       let at = was!;
       const turn = sampleBallTurn(round.picture.script, round.picture.script.ball, round.time).turn;
+      const soil = soilOf(round.picture.script.ball, round.time);
       round.next();
       if (!isHit) continue;
+      if (soil > 0) dirty++;
+      expect(soilOf(round.picture.script.ball, round.time), `hit ${n}`).toBeCloseTo(soil, 5);
       hits++;
       if (speed > 3) moved++;
       const first = lastBall(round);
@@ -101,7 +106,12 @@ describe("a ball that was hit in practice", () => {
         expect(freedomOf({ ball }, round.time, is), what).toBeGreaterThan(0);
         [at, speed] = [is, goes];
       }
+      // It keeps its dirt, and the pitcher throws a clean one.
+      const { ball } = lastBall(round);
+      expect(soilOf(ball, round.time), `hit ${n}`).toBeGreaterThanOrEqual(soil - 1e-6);
+      expect(soilOf(round.picture.script.ball, round.picture.release)).toBe(0);
     }
+    expect(dirty).toBeGreaterThan(3);
     expect(hits).toBeGreaterThan(10);
     // Fouls in the air and balls on the ground stood still there before.
     expect(moved).toBeGreaterThan(0);

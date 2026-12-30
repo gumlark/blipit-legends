@@ -165,6 +165,11 @@ Why the stories in [epics.md](epics.md) are the way they are: what the owner ask
 - **Why a story of its own:** 18.37 is the bat meeting the ball, and it is built. 18.48 is a question about everybody on the field. Neither builds a swing. The pitcher's throw (18.57) has shown that it works and how to pay for it.
 - **Changed with it:** 18.47 goes from P3 to P2, because 18.68 waits for it. Aiming and swinging hard by swipe wait for 18.68, no longer for a yes in 18.48. If the trial ends with a no, the owner decides again, as before. 18.48 comes after it.
 
+### A few pitchers who throw 102 or 103 (18.69)
+
+- **Asked:** Whether a handful of pitchers should reach 102 or 103 mph like the real ones. **Decided:** The owner on 2026-12-30: "Sure." It comes later, after the first release of `next`.
+- **Why not right away:** The first release of `next` only takes fixes now. The hardest throws already come near what a real elbow carries, so the load has to be worked out first, and more strikeouts can move the balance of whole leagues.
+
 ### The majors' mix of batted balls (18.12)
 
 - **Decided for `next` ([#833](https://github.com/gumlark/blipit-legends/pull/833)):** Hitters put a small misread right and stay fooled by a big one, and the computer's bat is a little slower in return. That is what brought line drives up without fewer misses.
@@ -191,6 +196,10 @@ Why the stories in [epics.md](epics.md) are the way they are: what the owner ask
 - **Asked:** The team editor should use the same player picker as batting practice, as one shared component that could also serve elsewhere.
 - **Decided:** A follow-up to PR 677. The component knows nothing about baseball. The owner sees pictures first.
 - **Turned down:** A copy for each screen.
+
+### A coach who refills the practice basket (27.32)
+
+- **Decided:** A coach pours a bucket of balls, in place of the catcher who threw them in from beside the cage. The balls are real bodies in Rapier. **Turned down:** Balls that appear in the basket or follow a drawn path. **The owner on 2026-12-30,** about the first clip: two balls dropped out before the pour. So the lift gets smoother.
 
 ## Two managers, two phones (Epic 26)
 

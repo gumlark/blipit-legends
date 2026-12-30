@@ -1,9 +1,10 @@
 import type { DirectionalLight, HemisphereLight, WebGLRenderer } from "three";
-import { Group, Mesh, PerspectiveCamera, Scene, Texture } from "three";
+import { Group, Mesh, PerspectiveCamera, Scene, Texture, Vector3 } from "three";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { createLighting } from "./lighting";
-import { ATMOSPHERES } from "./sky";
+import { type Atmosphere, ATMOSPHERES } from "./sky";
+import { weathered } from "./weather";
 
 /** What each picture of the park was lit by, and what the shaders were built for. */
 const log: { drawn: (Texture | null)[]; built: (Texture | null)[]; seen: boolean[] } = vi.hoisted(
@@ -54,6 +55,33 @@ describe.each(["day", "sunset", "night"] as const)("light at %s", (time) => {
     expect(sun.shadow.radius).toBeLessThanOrEqual(2);
   });
 });
+
+it.each(["low", "medium", "high", "ultra"] as const)(
+  "says how dark a shadow is: deep in the sun, faint under clouds, none at sundown, at %s",
+  (quality) => {
+    const renderer = {
+      domElement: document.createElement("canvas"),
+      shadowMap: {},
+    } as unknown as WebGLRenderer;
+    const shadeIn = (light: Atmosphere, darkens = false) => {
+      const lighting = createLighting(new Scene(), renderer, quality, light, new Mesh(), darkens);
+      const { shade } = lighting;
+      lighting.dispose();
+      return shade;
+    };
+    const { day, night } = ATMOSPHERES;
+    expect(shadeIn(day)).toBeGreaterThan(0.75);
+    expect(shadeIn(night)).toBeGreaterThan(0.6);
+    const clouds = { temperatureF: 50, windMph: 5, windTowardDeg: 0, wetness: 0.6 };
+    expect(shadeIn(weathered(day, clouds))).toBeGreaterThan(0.4);
+    expect(shadeIn(weathered(day, clouds))).toBeLessThan(0.6);
+    expect(shadeIn({ ...day, sunPower: 0 })).toBe(0);
+    // A low sun and lamps that are half on both make it fainter.
+    const low = { ...day, sun: new Vector3(0.9, 0.3, 0.2).normalize() };
+    expect(shadeIn(low)).toBeLessThan(shadeIn(day) - 0.1);
+    expect(shadeIn({ ...low, haze: 3 }, true)).toBeLessThan(shadeIn(low) - 0.05);
+  },
+);
 
 it.each(["low", "medium", "high", "ultra"] as const)(
   "keeps a single shadow pass near the soles at %s",
