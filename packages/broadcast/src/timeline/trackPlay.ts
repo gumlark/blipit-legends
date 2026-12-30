@@ -926,9 +926,9 @@ export class Defense {
     const { at, yaw } = actor.where(t);
     const round = turnBy(0, yawToward(at, to) - yaw, 1);
     const over = Math.abs(round) - OPENS_UP;
-    if (over <= 0 || by - t < 0.1) return t;
+    if (over <= 0) return t;
     actor.loop("stand", t);
-    return actor.face(t, yaw + Math.sign(round) * over, by - t);
+    return actor.face(t, yaw + Math.sign(round) * over, Math.max(QUICK_STEP, by - t));
   }
 
   /** An out on the bases, and whoever had to carry the ball there. */
@@ -943,10 +943,11 @@ export class Defense {
     const spot = out.at ? edgeOf((out.at - 1) as Bag) : spotOn(this.wayFor(holder.role), t);
     const from = Math.min(this.free.get(holder.role)!, holder.since + GATHERS);
     const metres = distance(actor.setsOffFrom(from).at, spot);
-    if (metres > 0.4 && t > from + 0.15) {
+    if (metres > 0.4) {
       actor.keepsBall(from);
       const t0 = this.stepsRound(actor, from, { to: spot, by: t - metres / HURRIES });
-      actor.go({ t0, t1: Math.max(t, t0 + metres / 8), via: [spot], turnIn: COMES_ROUND });
+      const quickest = t0 + metres / HURRIES;
+      actor.go({ t0, t1: Math.max(t, quickest), via: [spot], turnIn: COMES_ROUND });
     }
     // On screen a hard run to the bag can end just after the engine's out.
     const done = Math.max(t + 0.1, from, actor.arrival);
