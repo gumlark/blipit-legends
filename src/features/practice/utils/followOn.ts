@@ -51,10 +51,13 @@ const TURNS = 0.7;
 const actorOf = ({ actors }: PlayScript, role: ActorRole) =>
   actors.find((track) => track.role === role);
 
-/** What somebody was doing, by the clock of the next pitch. Only the end of it is still needed. */
+/**
+ * What somebody was doing, by the clock of the next pitch. Only the end of it is still needed, and
+ * what comes within `ahead` seconds, for somebody who isn't done yet.
+ */
 const endOf = (
   track: ActorTrack,
-  { left, begins, stays = 0 }: { left: number; begins: number; stays?: number },
+  { left, begins, stays = 0, ahead = 0 }: { left: number; begins: number; stays?: number; ahead?: number }, // prettier-ignore
 ) => {
   // Rounded, so that the end of a movement and the step it leaves stay at the same moment.
   const on = (t: number) => (Math.abs(t) < 1e5 ? Math.round((t + begins - left) * 1e6) / 1e6 : t);
@@ -69,7 +72,7 @@ const endOf = (
     // Where it began too: a step at the very first key would not be seen as one.
     path: [{ ...first, t: begins - left + time - 3 }, ...until(track.path)],
     segments: track.segments
-      .filter(({ t0, t1 }) => t0 < time && t1 > time - 3)
+      .filter(({ t0, t1 }) => t0 < time + ahead && t1 > time - 3)
       .map((segment) => ({ ...segment, t0: on(segment.t0), t1: on(segment.t1) })),
     reaches: until(track.reaches),
     ballInHand: (track.ballInHand ?? [])
@@ -176,27 +179,40 @@ const pitcherAgain = (
   };
 };
 
+/** Somebody who swung comes back up and rests the bat on the shoulder. Others keep it up. */
+const hasSwung = ({ segments }: ActorTrack, time: number): boolean =>
+  segments.findLast(({ t0 }) => t0 < time)?.motion !== "bat_take";
+
+/**
+ * The hitter, who stays in the box from one pitch to the next. The game has everybody walk up and dig
+ * in before a pitch, some of them later than others. Nothing of that is taken over, not even where
+ * they are by then: only where they stand when the ball comes.
+ */
 const batterAgain = (
   next: ActorTrack,
-  { last, release }: { last: ReturnType<typeof endOf>; release: number },
+  { before, begins, left, release }: { before: ActorTrack | null; begins: number; left: number; release: number }, // prettier-ignore
 ): ActorTrack => {
-  const ready = release - STANDS_IN;
+  const ready = before ? Math.max(begins, release - STANDS_IN) : begins;
+  const swung = before !== null && hasSwung(before, left);
+  const last = before && endOf(before, { left, begins, ahead: swung ? ready - begins : 0 });
+  const { at, yaw } = sampleRoot(next, release);
   const stance = next.segments.findLast(({ motion, t0 }) => motion === "bat_stance" && t0 < release)!; // prettier-ignore
+  const from = Math.max(ready, stance.t0);
+  // Who let the ball go has the bat up already.
+  const gets = Math.min(ready, last?.segments.at(-1)?.t1 ?? ready);
   return {
     ...next,
     path: [
-      ...last.path,
-      last.here,
-      { ...last.here, t: Math.max(last.here.t, ready - 0.6) },
-      { t: ready, ...(({ at, yaw }) => ({ at, yaw }))(sampleRoot(next, ready)) },
-      ...next.path.filter(({ t }) => t > ready),
+      ...(last ? [...last.path, last.here] : []),
+      { t: ready, at, yaw },
+      ...next.path.filter(({ t }) => t > release),
     ],
     segments: inTurn([
-      ...last.segments,
-      { ...stance, t0: ready },
-      ...next.segments.filter(({ t0 }) => t0 > Math.max(ready, stance.t0)),
+      ...(last?.segments ?? []),
+      { ...stance, t0: Math.max(begins, gets) },
+      ...next.segments.filter(({ t0 }) => t0 > from),
     ]),
-    reaches: [...last.reaches, ...next.reaches.filter(({ t }) => t > ready)],
+    reaches: [...(last?.reaches ?? []), ...next.reaches.filter(({ t }) => t > from)],
   };
 };
 
@@ -223,7 +239,8 @@ const ballFrom = (
 export const followOn = (pitch: LivePitch, left: LeftAt | null, isEmpty = false): Follows => {
   const { release, script } = pitch;
   const takes = release - TAKES;
-  const lastOf = (role: ActorRole, begins: number, stays = 0) => {
+  /** The same one on the last pitch, if it is the same one. */
+  const sameAs = (role: ActorRole): ActorTrack | null => {
     const before = left && actorOf(left.script, role);
     const now = actorOf(script, role);
     if (!before || !now) return null;
@@ -232,22 +249,33 @@ export const followOn = (pitch: LivePitch, left: LeftAt | null, isEmpty = false)
       before.playerId === now.playerId &&
       before.throws === now.throws &&
       sideOf(before) === sideOf(now);
-    return isSame ? endOf(before, { left: left.time, begins, stays }) : null;
+    return isSame ? before : null;
   };
-  const isSamePitcher = lastOf("P", 0) !== null;
+  const pitcher = sameAs("P");
+  const isSamePitcher = pitcher !== null;
   const pauses = left ? settlesIn(actorOf(left.script, "P")?.segments ?? [], left.time) : PAUSES;
   // The first one of all has his ball already, so that nobody waits for the start.
-  if (!left) return { pitch, begins: Math.max(0, release - WINDUP), takes: 0, tosses: [] };
+  if (!left) {
+    const begins = Math.max(0, release - WINDUP);
+    const actors = script.actors.map((track) =>
+      track.role === "batter"
+        ? batterAgain(track, { before: null, begins, left: 0, release })
+        : track,
+    );
+    return { pitch: { ...pitch, script: { ...script, actors } }, begins, takes: 0, tosses: [] };
+  }
   const walks = isSamePitcher ? STEPS_BACK + pauses : 0;
   const begins = takes - Math.max(walks, isEmpty ? REFILL_SECONDS : 0, REACHES);
   const catcher = actorOf(script, "C");
   const refill = catcher && throwsMore(catcher, { last: actorOf(left.script, "C"), left: left.time, begins, isEmpty }); // prettier-ignore
   const actors = script.actors.map((track) => {
-    if (track.role === "P")
-      return pitcherAgain(track, { last: lastOf("P", begins, pauses), begins, release });
+    if (track.role === "P") {
+      const last = pitcher && endOf(pitcher, { left: left.time, begins, stays: pauses });
+      return pitcherAgain(track, { last, begins, release });
+    }
     if (track.role === "C") return refill!.track;
-    const last = track.role === "batter" ? lastOf("batter", begins) : null;
-    return last ? batterAgain(track, { last, release }) : track;
+    if (track.role !== "batter") return track;
+    return batterAgain(track, { before: sameAs("batter"), begins, left: left.time, release });
   });
   const ball = ballFrom(pitch, { left, takes });
   return { pitch: { ...pitch, script: { ...script, actors, ball } }, begins, takes, tosses: refill?.tosses ?? [] }; // prettier-ignore

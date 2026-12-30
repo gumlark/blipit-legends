@@ -152,7 +152,7 @@ const assemble = async (
   const windows = new Mesh(own(builders.glow.build()), glow);
   const seats = own(createSeats(design, quality));
 
-  const contacts = own(createContactLayer(scene));
+  const contacts = own(createContactLayer(scene, lighting.toSun));
   root.add(
     sky,
     lighting.group,

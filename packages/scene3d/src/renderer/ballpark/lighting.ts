@@ -59,6 +59,8 @@ export interface Lighting {
    * Lights everything with the park as it was in one of the `times`, and so much of the next one.
    */
   surround(time: number, share: number): void;
+  /** Points at the main light, and goes on doing so when that moves. */
+  readonly toSun: Vector3;
   /** From 0 by day to 1 under the lights. */
   readonly night: number;
   update(camera: Camera): void;
@@ -320,6 +322,7 @@ export const createLighting = (
 
   return {
     group,
+    toSun,
     settle,
     light,
     surround,
