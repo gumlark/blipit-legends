@@ -3,13 +3,13 @@ import { distanceToWall, WALL } from "../ballpark/layout";
 
 /** Where a camera the viewer flies themselves may go: over the field, inside the walls. */
 
-const LOWEST = 0.6;
+const LOWEST = 0.3;
 const HIGHEST = 38;
 /** Dugout rails and roofs reach in from the wall line, so low cameras keep farther off. */
 const LOW_MARGIN = 2.3;
 const HIGH_MARGIN = 0.8;
 /** Room around a person, up to just above head height. */
-const PERSONAL_SPACE = 1.2;
+const PERSONAL_SPACE = 0.75;
 const HEAD_HEIGHT = 2.2;
 
 const nearestOnWall = (x: number, z: number): GroundPoint => {

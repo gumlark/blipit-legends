@@ -11,7 +11,7 @@ describe("keepCameraInPark", () => {
       for (const r of [0, 12, 18.4, 30, 90, 150, 400])
         for (const height of [-20, 0, 2, 9, 200]) {
           const [x, y, z] = keepCameraInPark([Math.sin(a) * r, height, Math.cos(a) * r]);
-          expect(y).toBeGreaterThan(0.5);
+          expect(y).toBeGreaterThan(0.25);
           expect(y).toBeLessThan(40);
           expect(distanceToWall(x, z)).toBeGreaterThan(0.75);
         }
@@ -31,7 +31,7 @@ describe("keepCameraInPark", () => {
   it("steps around people but may fly over them", () => {
     const person = [3, -20] as const;
     const beside = keepCameraInPark([3.1, 1.6, -20], [person]);
-    expect(Math.hypot(beside[0] - 3, beside[2] + 20)).toBeGreaterThan(1.1);
+    expect(Math.hypot(beside[0] - 3, beside[2] + 20)).toBeGreaterThan(0.7);
     expect(keepCameraInPark([3.1, 6, -20], [person])).toEqual([3.1, 6, -20]);
   });
 
@@ -72,18 +72,41 @@ describe("FreeCamera", () => {
     free.dispose();
   });
 
-  it("returns behind the plate on a double tap or the Home key, not on a tap or the replay key", () => {
+  it("returns behind the plate on the Home key, not on a tap or the replay key", () => {
     const { canvas, camera, home, stray, free } = setup();
     stray();
     tap(canvas);
     expect(camera.position.distanceTo(home)).toBeGreaterThan(5);
-    tap(canvas);
-    expect(camera.position.distanceTo(home)).toBeLessThan(0.01);
-    stray();
     canvas.dispatchEvent(new KeyboardEvent("keydown", { key: "r" }));
     expect(camera.position.distanceTo(home)).toBeGreaterThan(5);
     canvas.dispatchEvent(new KeyboardEvent("keydown", { key: "Home" }));
     expect(camera.position.distanceTo(home)).toBeLessThan(0.01);
+    free.dispose();
+  });
+
+  it("goes closer to the spot on the field that was double tapped", () => {
+    const { canvas, camera, home, free } = setup();
+    canvas.getBoundingClientRect = () => ({ left: 0, top: 0, width: 100, height: 100 }) as DOMRect;
+    camera.updateMatrixWorld();
+    tap(canvas);
+    tap(canvas);
+    free.update([]);
+    expect(camera.position.y).toBeLessThan(home.y * 0.6);
+    free.dispose();
+  });
+
+  it("zooms on past the point it turns about, down to the grass and no further", () => {
+    const { canvas, camera, free, home } = setup();
+    const plus = () => {
+      canvas.dispatchEvent(new KeyboardEvent("keydown", { key: "+" }));
+      free.update([]);
+    };
+    for (let i = 0; i < 60; i++) plus();
+    expect(camera.position.distanceTo(home)).toBeGreaterThan(20);
+    expect(camera.position.y).toBeGreaterThanOrEqual(0.3);
+    expect(camera.position.y).toBeLessThan(0.6);
+    canvas.dispatchEvent(new KeyboardEvent("keydown", { key: "-" }));
+    free.update([]);
     free.dispose();
   });
 });
