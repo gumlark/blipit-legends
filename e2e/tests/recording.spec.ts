@@ -99,8 +99,9 @@ test.describe("PostHog delivery", { tag: "@desktop-only" }, () => {
       $lib_custom_api_host: SERVER,
     });
     expect(new Set(events.map((e) => e.properties.$session_id)).size).toBe(1);
-    await page.getByRole("button", { name: /Screen recording is off/ }).click();
-    await page.getByRole("button", { name: "Don’t count me" }).click();
+    await page.getByRole("button", { name: "Settings" }).click();
+    await page.getByRole("checkbox", { name: "Don’t count me" }).check();
+    await page.keyboard.press("Escape");
     const before = requests.length;
     await page.getByTestId("home-manage-teams-button").click();
     await expect(page.getByTestId("manage-teams-create-button")).toBeVisible();

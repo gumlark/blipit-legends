@@ -7,6 +7,14 @@ export const Question = styled(FixedBottomBanner)`
   text-align: left;
   max-height: 70dvh;
   overflow-y: auto;
+
+  /* On a phone held sideways, answers below the words would start out of sight. */
+  ${mq.phoneLandscape} {
+    display: grid;
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr) auto;
+    align-items: start;
+    column-gap: ${({ theme }) => theme.spacing.lg};
+  }
 `;
 
 /** Beside the title, whose line it shares. */
@@ -22,6 +30,10 @@ export const CloseButton = styled.button`
   border: none;
   color: ${({ theme }) => theme.colors.textBody};
   cursor: pointer;
+
+  ${mq.phoneLandscape} {
+    order: 1;
+  }
 
   &:focus-visible {
     outline: 2px solid ${({ theme }) => theme.colors.accentPrimary};
@@ -39,7 +51,6 @@ export const Words = styled.div`
     margin: 0 0 ${({ theme }) => theme.spacing.xs};
     font-size: ${({ theme }) => theme.fontSizes.lg};
     color: ${({ theme }) => theme.colors.textPrimary};
-    outline: none;
   }
 
   p {
@@ -108,29 +119,14 @@ export const Answer = styled.button`
     /* An answer moves to the next row as text grows. */
     flex: 1 1 6em;
   }
+  ${mq.phoneLandscape} {
+    flex: 1 1 6em;
+  }
 
   &:hover {
     border-color: ${({ theme }) => theme.colors.textSecondaryLink};
     color: ${({ theme }) => theme.colors.textBody};
   }
-
-  &:focus-visible {
-    outline: 2px solid ${({ theme }) => theme.colors.accentPrimary};
-    outline-offset: 2px;
-  }
-`;
-
-export const ChangeButton = styled.button`
-  min-height: ${({ theme }) => theme.sizes.btnXl};
-  padding: 0 ${({ theme }) => theme.spacing.md};
-  background: none;
-  border: none;
-  color: ${({ theme }) => theme.colors.textLink};
-  font-size: ${({ theme }) => theme.fontSizes.sub};
-  font-family: inherit;
-  text-decoration: underline;
-  text-underline-offset: 2px;
-  cursor: pointer;
 
   &:focus-visible {
     outline: 2px solid ${({ theme }) => theme.colors.accentPrimary};
