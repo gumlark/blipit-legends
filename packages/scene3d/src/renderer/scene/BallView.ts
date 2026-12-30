@@ -74,8 +74,6 @@ const GLOW = { near: 0.08, far: 0.25, followed: 0.4 };
 const ALOFT = { usual: 0.3, followed: 1 };
 /** Metres off the ground up to which its own shadow and the color of the ground reach it. */
 const NEAR_GROUND = 0.12;
-/** Metres that it settles into the ground, which is not as hard as a floor. */
-const SETTLES = 0.004;
 /** What light that comes back up from the ground does to white leather. */
 const FROM_BELOW: Record<Surface, Vec3> = {
   grass: [0.82, 0.94, 0.62],
@@ -165,9 +163,8 @@ export class BallView {
     this.mesh.castShadow = isHeld(ball, time);
     const ground = groundHeight(x, z);
     const up = Math.max(0, y - ground - BALL_RADIUS);
-    // However large it is drawn, it lies on the ground, and hardly in it.
-    const settled = SETTLES * Math.max(0, 1 - up / (2 * SETTLES));
-    this.mesh.position.y = Math.max(BALL_RADIUS * size + ground, y) - settled;
+    // However large it is drawn, it lies on the ground, not in it.
+    this.mesh.position.y = Math.max(BALL_RADIUS * size + ground, y);
     const { material } = this.mesh;
     const far = Math.min(1, Math.max(0, wanted / 2));
     // From below, against the sky, it would be nearly black.

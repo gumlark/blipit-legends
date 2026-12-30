@@ -1,12 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { ClipLibrary } from "../recorded/library";
+import { PRACTICE } from "../writer/phrases/practice";
 import { createPracticeWalt } from "./index";
 
 const speak = vi.hoisted(() => vi.fn());
 const setVolume = vi.hoisted(() => vi.fn());
+const prepare = vi.hoisted(() => vi.fn(() => Promise.resolve()));
 vi.mock("../recorded/engine", () => ({
-  createRecordedVoice: () => ({ speak, setVolume, setPaused: vi.fn(), dispose: vi.fn() }),
+  createRecordedVoice: () => ({ speak, prepare, setVolume, setPaused: vi.fn(), dispose: vi.fn() }),
 }));
 
 const library = {
@@ -20,6 +22,7 @@ const sound = (state: AudioContextState) => () => ({ context: { state } }) as un
 const LONG_ONE = { came: "homer", feet: 470 } as const;
 /** The only thing anybody recorded. */
 const ONE: Record<string, string[]> = { "That one should have packed a bag.": ["a.mp3"] };
+const NEW = { isBack: false, isLate: () => false };
 const settle = () => vi.waitFor(() => Promise.resolve());
 
 describe("createPracticeWalt", () => {
@@ -38,7 +41,7 @@ describe("createPracticeWalt", () => {
     off.setOn(false);
     off.swung(LONG_ONE);
     createPracticeWalt({ seed: 1, output: sound("suspended"), library }).swung(LONG_ONE);
-    createPracticeWalt({ seed: 1, output: () => null, library }).welcomeBack();
+    createPracticeWalt({ seed: 1, output: () => null, library }).welcome(NEW);
     await settle();
     expect(speak).not.toHaveBeenCalled();
     expect(setVolume).toHaveBeenCalledWith(0);
@@ -74,6 +77,63 @@ describe("createPracticeWalt", () => {
     walt.swung(LONG_ONE);
     await vi.waitFor(() => expect(speak).toHaveBeenCalledTimes(2));
     expect(speak.mock.calls[1]![0].text).toBe(speak.mock.calls[0]![0].text);
+  });
+
+  it("has the first pitch wait until he has said hello, and no longer", async () => {
+    let clock = 0;
+    vi.spyOn(performance, "now").mockImplementation(() => clock);
+    let fetched = () => {};
+    prepare.mockReturnValueOnce(new Promise((done) => (fetched = done)));
+    let finish = () => {};
+    speak.mockReturnValueOnce(new Promise<boolean>((done) => (finish = () => done(true))));
+    const walt = createPracticeWalt({ seed: 1, output: sound("running"), library });
+    expect(walt.welcomesFor()).toBe(0);
+    walt.welcome(NEW);
+    expect(walt.welcomesFor()).toBeGreaterThan(4);
+    await settle();
+    // Files may take long to come, as long as the picture does too.
+    clock = 9000;
+    fetched();
+    await vi.waitFor(() => expect(speak).toHaveBeenCalledOnce());
+    expect(PRACTICE.hello).toContain(speak.mock.calls[0]![0].text);
+    const left = walt.welcomesFor();
+    clock += 2000;
+    expect(walt.welcomesFor()).toBeCloseTo(left - 2);
+    // His voice stands still in a pause, and so does what is left of it.
+    walt.setPaused(true);
+    clock += 20_000;
+    expect(walt.welcomesFor()).toBeCloseTo(left - 2);
+    walt.setPaused(false);
+    expect(walt.welcomesFor()).toBeCloseTo(left - 2);
+    finish();
+    await vi.waitFor(() => expect(walt.welcomesFor()).toBe(0));
+    vi.restoreAllMocks();
+  });
+
+  it("keeps quiet when the welcome comes too late, or was never recorded", async () => {
+    const onTold = vi.fn();
+    const options = { seed: 1, output: sound("running"), onTold };
+    const walt = createPracticeWalt({ ...options, library });
+    walt.welcome({ isBack: true, isLate: () => true });
+    await vi.waitFor(() => expect(onTold).toHaveBeenCalledExactlyOnceWith("failed"));
+    expect(walt.welcomesFor()).toBe(0);
+    const none = createPracticeWalt({ ...options, library: { ...library, find: () => null } });
+    none.welcome(NEW);
+    await vi.waitFor(() => expect(none.welcomesFor()).toBe(0));
+    expect(onTold).toHaveBeenCalledOnce();
+    expect(speak).not.toHaveBeenCalled();
+  });
+
+  it("fetches the words for the next great hits before there is one", async () => {
+    const walt = createPracticeWalt({ seed: 1, output: sound("running"), library });
+    walt.swung({ came: "other" });
+    await vi.waitFor(() => expect(prepare).toHaveBeenCalled());
+    const fetched = (prepare.mock.calls as unknown as [{ text: string }][]).map(
+      ([line]) => line.text,
+    );
+    walt.swung(LONG_ONE);
+    await vi.waitFor(() => expect(speak).toHaveBeenCalledOnce());
+    expect(fetched).toContain(speak.mock.calls[0]![0].text);
   });
 
   it("fetches the list of recordings ahead, and is silent when it comes too late", async () => {
