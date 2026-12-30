@@ -10,6 +10,8 @@ export const expectedPlaywrightReports = [
   "report-webkit-1.zip",
   "report-webkit-2.zip",
   "report-webkit-3.zip",
+  "report-webkit-4.zip",
+  "report-webkit-5.zip",
   "report-league-1.zip",
 ];
 

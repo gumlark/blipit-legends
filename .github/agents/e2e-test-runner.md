@@ -56,7 +56,7 @@ Use the following pattern for all `docker run` invocations. The `n 24` step inst
 # The 3D specs run apart from these, in playwright-3d.yml: --project=broadcast --workers=2.
 # On a pull request CI leaves out --project=pixel-5 and --project=iphone-15-pro-max: do the same
 # to get the same parts.
-# CI runs 6 parallel jobs (3 Chromium + 3 WebKit shards); run them sequentially here.
+# CI runs 3 Chromium shards and 5 WebKit parts beside each other; here three parts each run one after the other.
 # Build once, then run each shard. `scripts/browser-tests.mjs N/3` deals the tests out evenly.
 
 # --- Build (shared for all shards) ---
@@ -359,17 +359,17 @@ docker run --rm \
   bash -c "npm install -g n && n 24 && hash -r && corepack enable && yarn install --immutable && node scripts/browser-tests.mjs 2/3 --project=determinism --project=desktop --project=pixel-7 --project=pixel-5 --grep-invert '@league'"
 sudo chown -hR "$(id -u):$(id -g)" dist/ node_modules/ .yarn/ e2e/tests/ 2>/dev/null || true
 
-# Reproduce webkit-shard-1 failure exactly
+# Reproduce webkit-part-1 failure exactly
 docker run --rm \
   -e CI=true \
   -v "$(pwd):/work" \
   -w /work \
   mcr.microsoft.com/playwright:v1.58.2-noble \
-  bash -c "npm install -g n && n 24 && hash -r && corepack enable && yarn install --immutable && node scripts/browser-tests.mjs 1/3 --project=tablet --project=iphone-15-pro-max --project=iphone-15 --grep-invert '@league'"
+  bash -c "npm install -g n && n 24 && hash -r && corepack enable && yarn install --immutable && node scripts/browser-tests.mjs 1/5 --project=tablet --project=iphone-15-pro-max --project=iphone-15 --grep-invert '@league'"
 sudo chown -hR "$(id -u):$(id -g)" dist/ node_modules/ .yarn/ e2e/tests/ 2>/dev/null || true
 ```
 
-> **Tip:** Always check the CI shard job name (e.g., `E2E (chromium-shard-2)`) to know which `--project` flags and part apply. The matrix in `.github/workflows/playwright-e2e.yml` maps each job name to its exact flags.
+> **Tip:** Always check the CI shard job name (e.g., `E2E (chromium-shard-2)` or `E2E (webkit-part-4)`) to know which `--project` flags and part apply. The matrix in `.github/workflows/playwright-e2e.yml` maps each job name to its exact flags.
 
 ## Debugging failing tests
 
