@@ -1,7 +1,15 @@
 import { loadPhysics } from "@gumlark/blipit-physics";
 import { describe, expect, it } from "vitest";
 
-import type { FielderNow, GameEvent, LivePlay, OnBase, RunnerNow, Situation } from "../contract";
+import type {
+  BallPath,
+  FielderNow,
+  GameEvent,
+  LivePlay,
+  OnBase,
+  RunnerNow,
+  Situation,
+} from "../contract";
 import { BAG_AT, ballAt, battedPath, landingOf, LEG, restTick } from "../physics";
 import { diceFor } from "../random";
 import { advance, createGame } from "../steps";
@@ -613,10 +621,11 @@ describe("close plays under physical rules", () => {
   };
 
   it("clocks the standing batter's shoe at the same near edge as the defender", async () => {
+    // All of first is in fair ground: its near side is a whole base before the corner.
     const physics = await loadPhysics();
     // The ball reaches the glove halfway through the tick. The runner covers 16 cm.
     const run = (gap: number) => {
-      const p = race(1, (18 * 0.0254) / 2 + 0.055 + gap);
+      const p = race(1, 18 * 0.0254 + 0.055 + gap);
       const facts: PlayFact[] = [];
       tickPlay(p, { ...nobodyErrs, physics }, dice, facts, true);
       return p;
@@ -627,12 +636,12 @@ describe("close plays under physical rules", () => {
     expect(tied.reached).toMatchObject([{ id: "lead", bag: 1, tick: 10 }]);
     expect(run(0.04).outs).toEqual([]);
     const hitter = tied.runners[0]!;
-    const at = LEG - (18 * 0.0254) / 2 - 0.055;
+    const at = LEG - 18 * 0.0254 - 0.055;
     expect(hitter.along).toBeCloseTo(at + 0.08, 8);
     expect(hitter.pace).toBe(8);
     const rounding = structuredClone(tied);
     // An aggressive runner must cover the rest of the same 16 cm strides.
-    for (let i = 0; i < 3; i++) {
+    for (let i = 0; i < 4; i++) {
       const r = rounding.runners[0]!;
       const from = r.along;
       tickPlay(rounding, { ...nobodyErrs, physics }, dice, [], true);
@@ -644,14 +653,14 @@ describe("close plays under physical rules", () => {
     const resume: LivePlay = JSON.parse(JSON.stringify(tied));
     for (const play of [tied, resume]) {
       play.intents.lead = { do: "hold" };
-      for (let i = 0; i < 2; i++) tickPlay(play, { ...nobodyErrs, physics }, dice, [], true);
+      for (let i = 0; i < 4; i++) tickPlay(play, { ...nobodyErrs, physics }, dice, [], true);
       expect(play.outs).toEqual([]);
       expect(play.reached).toHaveLength(1);
       expect(play.runners[0]!.along).toBe(LEG);
     }
     expect(resume).toEqual(tied);
 
-    const stopped = race(1, (18 * 0.0254) / 2 + 0.055);
+    const stopped = race(1, 18 * 0.0254 + 0.055);
     stopped.runners[0]!.pace = 0;
     stopped.intents.lead = { do: "hold" };
     tickPlay(stopped, { ...nobodyErrs, physics }, dice, [], true);
@@ -664,7 +673,7 @@ describe("close plays under physical rules", () => {
     const physics = await loadPhysics();
     const run = (gap: number, side: number) => {
       // These gaps measure remaining travel to first contact, not the bag centre.
-      const p = race(bag, gap + (bag === 1 ? (18 * 0.0254) / 2 + 0.055 : 0));
+      const p = race(bag, gap + (bag === 1 ? 18 * 0.0254 + 0.055 : 0));
       const facts: PlayFact[] = [];
       const placed = {
         ...dice,
@@ -845,7 +854,7 @@ describe("close plays under physical rules", () => {
   });
 
   it("judges bobbles before the bag at first touch", () => {
-    const bobble = (x: number, landed: boolean) => {
+    const bobble = (x: number, landed: boolean, strikes?: BallPath["strikes"]) => {
       const p = play({
         tick: 9,
         foul: false,
@@ -856,6 +865,7 @@ describe("close plays under physical rules", () => {
             startTick: 0,
             lands: landed ? 7 : 20,
             leaves: null,
+            strikes,
             points: [
               [9, x, 1, -10],
               [10, x, 1, -10],
@@ -869,6 +879,9 @@ describe("close plays under physical rules", () => {
     expect(bobble(11, false)).toBe("foul");
     expect(bobble(10, false)).toBeNull();
     expect(bobble(11, true)).toBe("foul");
+    // Off first base it is fair, although it comes back into foul ground. Not before it gets there.
+    expect(bobble(11, true, [{ tick: 8, id: "first", kind: "base" }])).toBeNull();
+    expect(bobble(11, true, [{ tick: 12, id: "first", kind: "base" }])).toBe("foul");
   });
 
   it("does not reinstate a force after a trailing out", () => {

@@ -46,13 +46,16 @@ it.each([
   ["pitcher", "P", "glove"],
   ["catcher", "C", "mitt"],
   ["shortstop", "SS", "glove"],
+  ["first baseman", "1B", "first"],
 ] as const)(
   "holds the ball in the pocket: %s",
   async (_, role, part) => {
     const [library, assets] = [await loadCharacterLibrary(FULL), await loadCharacterAssets(FULL)];
     const parts = assets.levels.get("near")!;
     const gaps: { gap: number; name: string }[] = [];
-    const shade = { open: [0, 0], deep: [0, 0] };
+    /** How well the way that the light comes in fits the gap in the leather, and whether any comes in deep down. */
+    const comesIn: number[] = [];
+    const deep: boolean[] = [];
     for (const script of game) {
       const held = script.ball.find(
         (s) => s.kind === "held" && s.by === role && s.hand === "glove",
@@ -68,7 +71,7 @@ it.each([
         jerseyName: "",
         jerseyNumber: "1",
         head: part === "mitt" ? "mask" : "cap",
-        glove: part === "mitt" ? "mitt" : "field",
+        glove: part === "glove" ? "field" : part,
         throws: track.throws,
         catcherGear: part === "mitt",
       });
@@ -97,24 +100,24 @@ it.each([
       const { opens } = sampleBallHold(script, script.ball, t)!;
       const past = sampleBall(script, t)!.map((v, i) => v + opens[i]) as unknown as Vec3;
       const out = new Vector3(...toLocal(root, scale, past)).sub(ball).normalize();
+      const free = new Vector3();
       for (const way of WAYS) {
-        const side = way.dot(out) > 0.75 ? shade.open : way.dot(out) < -0.5 ? shade.deep : null;
-        if (!side) continue;
         const ray = new Ray(ball, way);
-        side[1]++;
-        for (let i = end - count(part); i < end; i += 3)
-          if (ray.intersectTriangle(corner(i), corner(i + 1), corner(i + 2), false, point)) {
-            side[0]++;
-            break;
-          }
+        let isFree = true;
+        for (let i = end - count(part); i < end && isFree; i += 3)
+          isFree = !ray.intersectTriangle(corner(i), corner(i + 1), corner(i + 2), false, point);
+        if (isFree) free.add(way);
+        if (way.dot(out) < -0.5) deep.push(isFree);
       }
+      comesIn.push(free.normalize().dot(out));
       gaps.push({ gap: nearest * scale - BALL_RADIUS, name: label(script, role, t) });
       character.dispose();
     }
     library.dispose();
-    expect(gaps.length).toBeGreaterThan(role === "SS" ? 0 : 7);
-    expect(shade.open[0] / shade.open[1]).toBeLessThan(0.2);
-    expect(shade.deep[0] / shade.deep[1]).toBeGreaterThan(0.9);
+    expect(gaps.length).toBeGreaterThan(role === "SS" || role === "1B" ? 0 : 7);
+    // Within about 40 degrees, where the whole glove goes from open to shut.
+    expect(Math.min(...comesIn)).toBeGreaterThan(0.75);
+    expect(deep.filter(Boolean).length / deep.length).toBeLessThan(0.1);
     expect(gaps.filter(({ gap }) => gap < -SUNK || gap > LOOSE)).toEqual([]);
   },
   300_000,

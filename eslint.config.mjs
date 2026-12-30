@@ -1,9 +1,9 @@
-import globals from "globals";
-import tseslint from "typescript-eslint";
+import prettierRecommended from "eslint-plugin-prettier/recommended";
 import react from "eslint-plugin-react";
 import reactHooks from "eslint-plugin-react-hooks";
 import simpleImportSort from "eslint-plugin-simple-import-sort";
-import prettierRecommended from "eslint-plugin-prettier/recommended";
+import globals from "globals";
+import tseslint from "typescript-eslint";
 
 const noLongDashes = [
   "Literal[value=/[^—]—|—[^—]/]",
@@ -253,6 +253,51 @@ export default tseslint.config(
     },
   },
 
+  // The physics package: the same throw has to give the same path everywhere. Rapier is handed in.
+  {
+    files: ["packages/physics/src/**/*.ts"],
+    ignores: ["**/*.test.ts"],
+    languageOptions: { globals: {} },
+    rules: {
+      "@typescript-eslint/no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              regex: "^@dimforge/rapier3d-compat$",
+              allowTypeImports: true,
+              message: "Rapier is handed in, so that there is only one.",
+            },
+            {
+              regex: "^(?!\\./|@dimforge/rapier3d-compat$)|\\.\\.",
+              message: "The physics package imports only its own files and Rapier's types.",
+            },
+          ],
+        },
+      ],
+      "no-restricted-globals": ["error", "window", "document", "performance", "Date", "setTimeout"],
+      "no-restricted-properties": [
+        "error",
+        ...["random", "sin", "cos", "tan", "atan2", "exp", "log", "pow", "hypot"].map(
+          (property) => ({
+            object: "Math",
+            property,
+            message: "Browsers differ in the last digit. Only + - * / and Math.sqrt are the same.",
+          }),
+        ),
+      ],
+      "no-restricted-syntax": [
+        "error",
+        {
+          selector: "BinaryExpression[operator='**']",
+          message: "Browsers may differ in the last digit of **. Multiply.",
+        },
+        ...noLongDashes,
+      ],
+      "no-console": "error",
+    },
+  },
+
   // The league package: teams, stats and seasons. It runs with no database, page or clock, and
   // IDs are handed in, so that the same season always gives the same answer.
   {
@@ -345,9 +390,9 @@ export default tseslint.config(
           patterns: [
             {
               regex:
-                "^(?!\\.|three($|/)|@blipit/league$|@gumlark/blipit-components/boards$)|\\.\\./src/",
+                "^(?!\\.|three($|/)|@blipit/league$|@gumlark/blipit-components/boards$|@dimforge/rapier3d-compat$|@gumlark/blipit-physics$)|\\.\\./src/",
               message:
-                "The 3D package imports only local code, three, @blipit/league and the offline board renderer.",
+                "The 3D package imports only local code, three, Rapier, @blipit/league and the offline board renderer.",
             },
           ],
         },

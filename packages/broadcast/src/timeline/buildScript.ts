@@ -20,7 +20,6 @@ import { retireSide } from "./halfEnd";
 import { LOFT, playBall } from "./inPlay";
 import { keepApart } from "./keepApart";
 import { mixUpOf, sortItOut } from "./mixUp";
-import { openGloves } from "./openGloves";
 import type { SavedPlayerLooks } from "./physique";
 import { pickoffSetup, playPickoff } from "./pickoff";
 import type { Delivery } from "./pitchSequence";
@@ -147,7 +146,6 @@ const plan = (event: PlayEvent, options: BuildOptions): PlayScript => {
   draft.thrownAt = delivery.cross;
   directBuildUp(draft, event, { assembly, delivery, vary });
   let over = act(draft, event, { delivery, vary, hurried: pacing === "fast", stage, pacing });
-  openGloves(draft);
   directResult(draft, event, pacing);
 
   const deadAt = over;

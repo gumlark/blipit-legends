@@ -9,6 +9,7 @@ on:
     # and GitHub then blocks the merge although every required check has passed.
     branches:
       - master
+      - next
   workflow_dispatch:
 
 # A newer commit on a pull request replaces the run for its older one. On master a running run

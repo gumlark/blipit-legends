@@ -393,7 +393,7 @@ describe("hit by a pitch", () => {
 /** Beyond the lines from home plate. */
 const isFoul = ([x, , z]: Vec3) => Math.abs(x) > -z;
 
-it("tells a foul only once it is down, and never lets one end in fair ground", () => {
+it("tells a foul only once it is down or in the net, and never lets one end in fair ground", () => {
   const fouls = shown.filter(({ recorded }) => recorded.call === "foul");
   expect(fouls.length).toBeGreaterThan(50);
   for (const { script, release } of fouls) {
@@ -405,7 +405,9 @@ it("tells a foul only once it is down, and never lets one end in fair ground", (
       (s) =>
         s.kind === "flight" && s.t0 > release && s.t1 <= script.revealAt + 1e-3 && s.to[1] < 0.15,
     );
-    expect(stopped || landed, label(script, "told", script.revealAt)).toBe(true);
+    // Nobody can catch it any more from there on, though it still drops.
+    const netted = script.inNet != null && script.inNet.t <= script.revealAt + 1e-3;
+    expect(stopped || landed || netted, label(script, "told", script.revealAt)).toBe(true);
     expect(isFoul(at), label(script, "fair", script.revealAt)).toBe(true);
   }
 });

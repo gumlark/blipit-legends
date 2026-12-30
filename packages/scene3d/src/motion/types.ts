@@ -43,6 +43,8 @@ export interface BodyPose {
   /** 0 open hand … 1 fist. */
   gripL: number;
   gripR: number;
+  /** How far the bare hand is held in the glove, 0 to 1. */
+  inGlove?: number;
   /** Fingers of the left and right hand held out on their own, whatever the grip. */
   fingers?: readonly [left: Fingers, right: Fingers];
   /** Unit direction from knob to barrel when a bat is held; null otherwise. */
@@ -61,6 +63,8 @@ export type MotionName =
   | "catcher_throw"
   | "catcher_toss_knee"
   | "catcher_toss_crouch"
+  | "catcher_masked"
+  | "catcher_block"
   | "umpire_ready"
   | "umpire_strike"
   | "umpire_strikeout"
@@ -68,6 +72,7 @@ export type MotionName =
   | "umpire_safe"
   | "umpire_foul"
   | "umpire_fair"
+  | "umpire_masked"
   // Batter
   | "bat_stance"
   | "bat_swing"
@@ -272,6 +277,11 @@ export interface MotionParams {
   clear?: boolean;
   /** Everything a pitcher does from the sign to the throw: whose delivery it is. */
   form?: PitchingForm;
+  /**
+   * `pitch_windup` and `pitch_stretch`: metres farther down the mound that this throw carries the
+   * reference athlete, for a ball that is let go farther out. No farther than legs go.
+   */
+  strides?: number;
   /** `field_ground` and `field_backhand`: comes up facing the way he bent down, as somebody does who won't throw. */
   keeps?: boolean;
   /** `field_pivot`: radians to the left from where the ball comes from to where it goes. */

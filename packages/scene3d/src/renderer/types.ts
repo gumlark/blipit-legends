@@ -14,10 +14,12 @@ import type { ScreenCall } from "../bigscreen/calls";
 import type { Vec3 } from "../field/geometry";
 import type { GroundCare } from "../field/groundCare";
 import type { Physique } from "../motion/physique";
+import type { GloveKind } from "../motion/skeleton";
 import type { SolvedPose } from "../motion/types";
+import type { Rapier } from "../physics/rapier";
 import type { Sponsor } from "../timeline/commercials";
 import type { ShowKind } from "../timeline/shows";
-import type { CrowdReaction, Pacing, PitchGrip } from "../timeline/types";
+import type { BigNetTouch, CrowdReaction, Pacing, PitchGrip } from "../timeline/types";
 
 /** Contracts between the scene runner, the character library and the ballpark. */
 
@@ -56,7 +58,7 @@ export interface CharacterSpec {
   head: "cap" | "helmet" | "mask" | "none";
   /** The ear that a batting helmet covers; the left one if not said. */
   earFlap?: "l" | "r";
-  glove: "none" | "field" | "mitt";
+  glove: "none" | GloveKind;
   throws: "L" | "R";
   catcherGear: boolean;
 }
@@ -127,7 +129,8 @@ export interface Character {
   /**
    * Lets long hair and beards swing on to this moment. Call once the pose and place are set.
    * Without it they only go along with the head. `gradually` says that they could be seen to hang still in the
-   * picture before, so they go on from there. Says whether they still move.
+   * picture before, so they go on from there. Says whether they still move, unless that is up to
+   * the `moveHair` of their library, which has to follow.
    */
   swing?(carry: BatCarry, gradually?: boolean): boolean;
   /** Instead of `swing`, for somebody far away: lets the hair down and leaves it hanging still. */
@@ -163,6 +166,15 @@ export interface CharacterLibrary {
    * their single hairs before. Returns whether there is more to do.
    */
   tend?(milliseconds: number): boolean;
+  /** Hands in Rapier, already started. From then on hair moves by its physics. */
+  usePhysics?(rapier: Rapier): void;
+  /** The air that hair hangs in. Without weather it stands still. */
+  setWind?(weather: Pick<ParkWeather, "windMph" | "windTowardDeg"> | null): void;
+  /**
+   * Moves the hair of everybody who was asked to `swing`, all at once. Call it when they have their
+   * pose, before every picture of theirs, with the same time. Says whether any of it still moves.
+   */
+  moveHair?(time: number): boolean;
   /** Resolves once everybody's logos are drawn, or can't be. */
   logosDrawn?(): Promise<void>;
   /** Frees what the graphics card holds of faces that nobody wears now. They stay loaded. */
@@ -317,6 +329,10 @@ export interface Ballpark {
   keepTime(music: CrowdMusic | null): void;
   /** Swings the gate of a team's bullpen: 0 is shut, 1 is wide open. */
   openGate(team: 0 | 1, share: number): void;
+  /** Pushes the net behind the plate out where a ball flew into it, `since` seconds ago. */
+  pushNet(touch: BigNetTouch | null, since: number): void;
+  /** Lets that net swing by Rapier, which has to be started. Until then a formula moves it. */
+  usePhysics?(rapier: Rapier): void;
   /**
    * Turns the board behind the plate to its sign for a half inning, counted from 0. Give it the
    * half of the play on screen, so that a replay has the sign the play had.

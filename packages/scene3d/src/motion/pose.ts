@@ -38,6 +38,7 @@ export const mirrorPose = (p: BodyPose): BodyPose => ({
   fingers: p.fingers && [p.fingers[1], p.fingers[0]],
   gripL: p.gripR,
   gripR: p.gripL,
+  ...(p.inGlove && { inGlove: p.inGlove }),
   batDir: p.batDir && mirrorVec(p.batDir),
 });
 
@@ -98,6 +99,7 @@ export const blendPoses = (a: BodyPose, b: BodyPose, weight: number): BodyPose =
     fingers: mixFingers(a, b, w),
     gripL: lerp(a.gripL, b.gripL, w),
     gripR: lerp(a.gripR, b.gripR, w),
+    ...((a.inGlove || b.inGlove) && { inGlove: lerp(a.inGlove ?? 0, b.inGlove ?? 0, w) }),
     batDir: a.batDir && b.batDir ? aim(a.batDir, b.batDir, w) : w < 0.5 ? a.batDir : b.batDir,
   };
 };

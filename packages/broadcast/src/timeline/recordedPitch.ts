@@ -8,6 +8,14 @@ const REACHES = { front: 0.45, back: 0.4 };
 export const recordedPitchOf = (event: PlayEvent): RecordedPitch | null =>
   (event.kind === "pitch" && event.recorded) || null;
 
+/**
+ * The pitch to show, also for a steal on one that the catcher went down for: the ball has to come
+ * in where it strikes him. Any other steal is shown with a pitch of its own.
+ */
+export const shownPitchOf = (event: PlayEvent): RecordedPitch | null =>
+  recordedPitchOf(event) ??
+  (event.kind === "steal" && event.recorded?.block ? event.recorded : null);
+
 /** The bat touched it. */
 export const wasHit = ({ call }: RecordedPitch): boolean => call === "foul" || call === "inPlay";
 

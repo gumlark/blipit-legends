@@ -1,8 +1,9 @@
-import type { Track } from "@blipit/engine";
+import type { BallPath, Track } from "@blipit/engine";
 import type { Cosmetic } from "@blipit/scene3d/timeline/cosmetic";
 import type { PitchEvent, StealEvent } from "@feat/gameplay/context/playEvents";
 
 import { headIn } from "./baserunning";
+import { goDown } from "./block";
 import { callIt, showCall } from "./calls";
 import type { LiveBall, Shown } from "./inPlay";
 import { roleOf } from "./inPlay";
@@ -19,7 +20,10 @@ const ON_THE_GROUND = 0.3;
 
 /** A pitch that nobody hit and that somebody ran on all the same. */
 interface GotAway extends LiveRecord {
-  path: null;
+  /** The way of one that the catcher went down for, from the moment that it is at the plate. */
+  path: BallPath | null;
+  /** Metres toward first base that he went for it. */
+  aside?: number;
   /** The catcher had it; what got away is the throw. */
   held: boolean;
 }
@@ -34,7 +38,8 @@ const isLoose = ({ rows }: Track): boolean => rows[0][rows[0].length - 2] / 100 
 export const gotAwayOf = ({ recorded, outcome, result, moves }: PitchEvent): GotAway | null => {
   if (!recorded?.track?.rows.length || outcome === "in_play" || outcome === "foul") return null;
   if (recorded.call === "hitBatter" || result === "walk") return null;
-  const { track, steps } = recorded;
+  const { track, steps, block } = recorded;
+  if (block) return { ...block, track, steps, held: false };
   const held = !isLoose(track);
   const ran = moves.some(({ from, to }) => to !== from && from !== "batter");
   return held && !ran ? null : { path: null, track, steps, held };
@@ -48,7 +53,7 @@ const isPlainSteal = ({ moves, recorded, success }: StealEvent): boolean => {
   const goes =
     move?.to === "out" ? move.outAt === undefined || move.outAt === bag : move?.to === bag;
   const throws = steps.filter(({ type }) => type === "threw").length;
-  const caught = steps.every(({ type }) => type !== "misplayed");
+  const caught = steps.every(({ type }) => type !== "misplayed" && type !== "struck");
   return goes && success === (move?.to !== "out") && others.length === 0 && throws === 1 && caught;
 };
 
@@ -59,13 +64,14 @@ const isPlainSteal = ({ moves, recorded, success }: StealEvent): boolean => {
 export const wildStealOf = (event: StealEvent): GotAway | null => {
   const { recorded } = event;
   if (!recorded?.track?.rows.length) return null;
-  const held = !isLoose(recorded.track);
+  const { block } = recorded;
+  const held = !block && !isLoose(recorded.track);
   if (held && isPlainSteal(event)) return null;
   // The picture before this one had the strikeout, if there was one.
   const steps = recorded.steps.filter(
     (step) => step.type !== "out" || step.out.how !== "strikeout",
   );
-  return { path: null, track: recorded.track, steps, held };
+  return { path: null, ...block, track: recorded.track, steps, held };
 };
 
 /** A steal as the pitch it came on, for everything that asks how a pitch went. */
@@ -108,8 +114,10 @@ export const playGotAway = (
   const batter = draft.get("batter");
   const { caught } = delivery;
   const swung = event.outcome === "swinging_strike";
-  receivePitch(draft, delivery, { holds: away.held });
-  const from = delivery.ballAt(caught);
+  const liveAt = away.path ? delivery.cross : caught;
+  const from = delivery.ballAt(liveAt);
+  const down = away.path && goDown(draft, away.path, { liveAt, aside: away.aside });
+  if (!down) receivePitch(draft, delivery, { holds: away.held });
   if (swung && event.recorded) {
     const end = swingAsRecorded(draft, delivery, event.recorded);
     batter.play(event.recorded.swing.swing === "bunt" ? "bat_bunt_recover" : "bat_recover", end);
@@ -129,8 +137,8 @@ export const playGotAway = (
 
   // Whoever struck out has nothing to do with the rest of it.
   const moves = event.moves.filter((move) => !(struckOut && move.from === "batter"));
-  const live: LiveBall = { draft, event: { ...event, moves }, contactAt: caught, ...rest };
-  const defense = new Defense(live, away, { from, held: away.held });
+  const live: LiveBall = { draft, event: { ...event, moves }, contactAt: liveAt, ...rest };
+  const defense = new Defense(live, away, { from, held: away.held, down });
   defense.run();
   const { settledAt, wonAt } = runAsRecorded(live, {
     play: away,

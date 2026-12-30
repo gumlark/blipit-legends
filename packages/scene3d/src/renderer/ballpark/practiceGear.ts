@@ -4,8 +4,9 @@ import { BASKET, basketSpot, type LooseBall, spareSpot } from "../../field/ballB
 import type { Vec3 } from "../../field/geometry";
 import { CAGE, NET, type NetHit, openSide, pushedBy, SCREEN } from "../../field/practiceNets";
 import { baseballMaterial, baseballShape } from "../scene/baseball";
-import { meshTexture, sheer } from "./fences";
+import { meshTexture } from "./fences";
 import { MeshBuilder, type Point } from "./meshBuilder";
+import { sheer } from "./sheer";
 import { createTimingFrame, type ZoneHelp } from "./timingFrame";
 
 /** What is rolled onto the field for batting practice. */

@@ -43,6 +43,18 @@ describe("a home run to straight center", () => {
     expect(Math.min(seen.grass, seen.wall)).toBeGreaterThan(10);
   });
 
+  it("keeps the bounces that the engine worked out, and lies down after them", () => {
+    const at = (out: number, up: number): Vec3 => {
+      const z = -fenceDistance(0) - out;
+      return [0, lawnHeight(0, z)! + BALL_RADIUS + up, z];
+    };
+    const flies = [flight(3, 4, [0, 20, -100], at(5, 0)), flight(4, 4.6, at(5, 0), at(7, 0.3))];
+    const lies = behindCenter(flies, 3.5)!;
+    expect(lies.flies.slice(0, 2)).toEqual(flies);
+    expect(lies.at).toEqual(at(7, 0).map((v) => expect.closeTo(v, 5)));
+    expect(lies.t).toBeCloseTo(4.85, 1);
+  });
+
   it("is left alone over the seats, over the wall, and where it stays in the park", () => {
     expect(behindCenter([hit(0.4, 12)], 3)).toBeNull();
     expect(behindCenter([hit(0, 60)], 3)).toBeNull();

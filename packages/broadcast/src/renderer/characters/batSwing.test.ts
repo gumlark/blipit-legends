@@ -54,7 +54,7 @@ it("carries the bat without flicking it from side to side, on the biggest hitter
     for (const track of script.actors as ActorTrack[]) {
       if (track.equipment.batUntil === undefined) continue;
       const character = library.create({
-        id: "big", role: "batter", team: "home", throws: track.throws, physique: BIG, head: "helmet",
+        id: "big", role: "batter", team: "home", throws: track.throws, physique: BIG, head: "helmet", glove: "none",
       } as unknown as Parameters<typeof library.create>[0]); // prettier-ignore
       let before: { asked: Vector3; got: Vector3; parent: Object3D | null } | null = null;
       for (let t = 0; t < Math.min(script.duration, track.equipment.batUntil); t += FRAME) {
@@ -105,7 +105,7 @@ const fingerWatch = (root: Object3D) => {
 
 const hitter = (throws: "L" | "R") =>
   library.create({
-    id: "hitter", role: "batter", team: "home", throws, physique: BIG, head: "helmet",
+    id: "hitter", role: "batter", team: "home", throws, physique: BIG, head: "helmet", glove: "none",
   } as unknown as Parameters<typeof library.create>[0]); // prettier-ignore
 
 it("opens and closes the fingers without a snap, the bat dropped, thrown aside or let go", async () => {

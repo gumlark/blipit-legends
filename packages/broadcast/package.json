@@ -56,11 +56,13 @@
     "./renderer/scene/dirt": "./src/renderer/scene/dirt.ts",
     "./renderer/scene/teamLooks": "./src/renderer/scene/teamLooks.ts",
     "./support": "./src/support.ts",
+    "./timeline/ballHitsPole": "./src/timeline/ballHitsPole.ts",
     "./timeline/ballLands": "./src/timeline/ballLands.ts",
     "./timeline/buildScript": "./src/timeline/buildScript.ts",
     "./timeline/cast": "./src/timeline/cast.ts",
     "./timeline/dugoutWay": "./src/timeline/dugoutWay.ts",
     "./timeline/foulBall": "./src/timeline/foulBall.ts",
+    "./timeline/intoBigNet": "./src/timeline/intoBigNet.ts",
     "./timeline/physique": "./src/timeline/physique.ts",
     "./timeline/playScript": "./src/timeline/playScript.ts",
     "./timeline/recordedBall": "./src/timeline/recordedBall.ts",
@@ -83,6 +85,7 @@
     "usehooks-ts": "^3.1.1"
   },
   "devDependencies": {
-    "@blipit/testing": "workspace:*"
+    "@blipit/testing": "workspace:*",
+    "@dimforge/rapier3d-compat": "0.21.0"
   }
 }

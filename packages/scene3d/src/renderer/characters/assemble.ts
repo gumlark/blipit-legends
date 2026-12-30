@@ -98,7 +98,11 @@ export const assemble = (
     const paint = outfit.paints[zone] ?? FALLBACK;
     const base = new Color(paint.base);
     const second = new Color(paint.trim);
-    const extra = lettering ? (paint.rough ?? paint.metal ?? 0) : paint.covers ? 1 : 0;
+    const extra = lettering
+      ? (paint.rough ?? paint.metal ?? -(paint.aged ?? 0))
+      : paint.covers
+        ? 1
+        : 0;
     return { base, second, extra };
   });
 

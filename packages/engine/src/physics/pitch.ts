@@ -11,7 +11,7 @@ import type {
 import { clamp, keep } from "../math";
 import type { Dice } from "../random";
 import { measured } from "./impact";
-import { pitchAtPlate, type Pitcher3D } from "./pitchFlight3d";
+import { forcedDelivery, pitchAtPlate, type Pitcher3D } from "./pitchFlight3d";
 import { earlyPitch } from "./pitchRead";
 import { gripSpeed } from "./pitchStyle";
 import { outsideBy } from "./umpire";
@@ -77,6 +77,9 @@ export const throwPitch = (
     x: keep(plan.target.x + dice.normal("missX") * SCATTER.x * wide, 4),
     y: keep(plan.target.y + dice.normal("missY") * SCATTER.y * wide, 4),
   };
+  // As much faster or slower than the throw was worked out as his arm is than an average one.
+  const pace = speed / TYPICAL_SPEED[plan.kind];
+  const forced = plan.forced && observer && forcedDelivery(plan.forced, { spot, pace }, observer);
   const { drop, blur } = LOOK[plan.kind];
   const break_ = (1 + pitcher.movement * 0.007) * (0.88 + 0.12 * fresh);
   const side = 1 + (sameSide ? 1 : -1) * SIDE[plan.kind];
@@ -90,8 +93,17 @@ export const throwPitch = (
     spot,
     seen: { x: 0, y: 0 },
   };
-  let first = spot;
-  let later = spot;
+  if (forced)
+    Object.assign(flight, {
+      forced: plan.forced,
+      speed: keep(forced.speed, 3),
+      arrives: keep(17 / forced.speed, 4),
+      spot: { x: keep(forced.spot.x, 4), y: keep(forced.spot.y, 4) },
+      release: forced.release,
+      spin: forced.spin,
+    });
+  let first = flight.spot;
+  let later = flight.spot;
   if (observer) {
     const pitch = pitchAtPlate(flight, observer, dice);
     flight.arrives = keep(pitch.arrives, 4);

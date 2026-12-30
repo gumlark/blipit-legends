@@ -9,6 +9,7 @@ import {
   type Told,
 } from "@blipit/broadcast/booth/practice";
 import { effectiveVolume, useBroadcastSettings } from "@blipit/broadcast/components/settings";
+import { isOnTime, thudFromNet } from "@blipit/broadcast/timeline/intoBigNet";
 import type { PlayScript } from "@blipit/broadcast/timeline/playScript";
 
 /** Seconds by which the hiss may miss the ball before anybody would notice. */
@@ -60,6 +61,8 @@ export const usePracticeSound = (
   }, [isReady]);
   /** The ball on its way, as it is heard, and when it gets there by the clock on the wall. */
   const coming = React.useRef<{ hiss: Lasting; there: number } | null>(null);
+  /** The pitch whose sounds are made already. A swing makes another one of it. */
+  const heard = React.useRef<PlayScript | null>(null);
   const swish = React.useRef<Lasting | null>(null);
   const [settings] = useBroadcastSettings();
   React.useEffect(() => {
@@ -117,13 +120,16 @@ export const usePracticeSound = (
   /** Plays what is heard between two moments. `rate` is how fast the picture runs. */
   const onHeard = React.useCallback((script: PlayScript, { from, to, rate }: Heard) => {
     const now = performance.now() / 1000;
+    // A late swing sets the clock back, to before the crack.
+    if (heard.current !== script) audio.current?.prepareSounds(script.cues, Math.min(from, to));
+    heard.current = script;
     for (const cue of script.cues) {
-      if (cue.kind !== "sound" || cue.t > to) continue;
+      if (cue.kind !== "sound" || cue.t > to || !isOnTime(cue, script)) continue;
       const left = cue.seconds && Math.max(0, cue.t + cue.seconds - to) / rate;
       if (cue.t > from) {
         // The ball stops the bat's rush of air. Over the crack, it made the bat sound hollow.
         if (cue.sound.startsWith("bat_")) swish.current?.lasts(0);
-        const sound = audio.current?.playSound(cue.sound, cue.at, cue.gain, left);
+        const sound = audio.current?.playSound(cue.sound, cue.at, cue.gain, left, cue.touch);
         if (sound && left) coming.current = { hiss: sound, there: now + left };
       } else if (coming.current && left !== undefined) {
         // A swing or a pause changes when the ball gets there.
@@ -135,6 +141,10 @@ export const usePracticeSound = (
         if (left === 0) coming.current = null;
       }
     }
+    // The net itself says when a ball that it let fall comes down.
+    const thud = thudFromNet(script, to);
+    if (thud?.kind === "sound" && !thudFromNet(script, from))
+      audio.current?.playSound(thud.sound, thud.at, thud.gain, undefined, thud.touch);
   }, []);
 
   /** What the people make of a hit, once they have seen what came of it. */

@@ -1,7 +1,6 @@
 import type { HouseSign } from "@gumlark/blipit-components/boards";
 import {
   DataTexture,
-  DoubleSide,
   Group,
   LinearFilter,
   LinearMipmapLinearFilter,
@@ -9,12 +8,15 @@ import {
   Mesh,
   MeshStandardMaterial,
   RepeatWrapping,
-  type Texture,
 } from "three";
 
 import { penEnds, penGate } from "../../field/bullpen";
 import { FENCE_HEIGHT } from "../../field/geometry";
+import type { Rapier } from "../../physics/rapier";
+import type { BigNetTouch } from "../../timeline/types";
+import { NET_HEIGHT } from "./bigNet";
 import { shade } from "./bowl";
+import { createCordNet } from "./cordNet";
 import type { ParkDesign } from "./design";
 import {
   DUGOUT,
@@ -28,6 +30,7 @@ import {
   WALL_LENGTH,
 } from "./layout";
 import { MeshBuilder, type Point } from "./meshBuilder";
+import { sheer } from "./sheer";
 import type { SignSheet } from "./signs";
 import { rowPath } from "./stands";
 import { pick } from "./variety";
@@ -41,6 +44,11 @@ const at = (u: number, out: number, y: number): Point => {
 const span = (from: number, to: number, out: number, y: number, step = 2.4): Point[] =>
   rowPath(from, to, out, step).map(([x, z]) => [x, y, z]);
 
+/** Metres from the face of a pad back to its seam. */
+const SEAM = 0.09;
+/** Signs hang just before the padding. Nearer to it, they flicker from far away. */
+const SIGN = -0.06;
+
 /** Padded wall with seams, a cap and an optional home-run line. */
 const paddedWall = (
   b: MeshBuilder,
@@ -53,31 +61,32 @@ const paddedWall = (
   for (let i = 1; i < us.length; i++) {
     const [l, r] = [us[i - 1]!, us[i]!];
     const seam = 0.018;
-    // Each pad bulges a little, which catches the light along its edges.
+    // Each pad bulges a little, which catches the light along its edges. Its face is on the wall line,
+    // where the engine lets the ball strike it.
     b.quad(
-      at(l, 0, 0),
-      at(l + seam, -0.09, 0),
-      at(l + seam, -0.09, height),
-      at(l, 0, height),
+      at(l, SEAM, 0),
+      at(l + seam, 0, 0),
+      at(l + seam, 0, height),
+      at(l, SEAM, height),
       shade(color, 0.6),
     );
     b.quad(
-      at(l + seam, -0.09, 0),
-      at(r - seam, -0.09, 0),
-      at(r - seam, -0.09, height),
-      at(l + seam, -0.09, height),
+      at(l + seam, 0, 0),
+      at(r - seam, 0, 0),
+      at(r - seam, 0, height),
+      at(l + seam, 0, height),
       // Pads get replaced one at a time, so no two are quite the same age.
       shade(color, 0.92 + 0.16 * pick(Math.round(l * 10), 7)),
     );
     b.quad(
-      at(r - seam, -0.09, 0),
-      at(r, 0, 0),
-      at(r, 0, height),
-      at(r - seam, -0.09, height),
+      at(r - seam, 0, 0),
+      at(r, SEAM, 0),
+      at(r, SEAM, height),
+      at(r - seam, 0, height),
       shade(color, 0.6),
     );
   }
-  b.strip(span(from, to, -0.1, height), span(from, to, 0.34, height), shade(color, 1.25));
+  b.strip(span(from, to, -0.01, height), span(from, to, 0.34, height), shade(color, 1.25));
   b.strip(
     [...span(from, to, 0.34, 0)].reverse(),
     [...span(from, to, 0.34, height)].reverse(),
@@ -93,7 +102,7 @@ const sign = (
   width: number,
   y: number,
   height: number,
-  out = -0.17,
+  out = SIGN,
   tint = "#ffffff",
 ): void => {
   const [u0, v0, u1, v1] = sheet.rect(index);
@@ -107,14 +116,17 @@ const sign = (
 
 /** A tiling grid of thin lines, for netting and chain link. */
 export const meshTexture = (): DataTexture => {
-  const size = 64;
+  // Four squares wide, with a line a sixteenth of a square thick and soft at its edges, or it shows
+  // steps from close by.
+  const [size, square, half] = [256, 64, 2];
+  const covers = (place: number): number => {
+    const beside = Math.abs(((((place + square / 2) % square) + square) % square) - square / 2);
+    return Math.min(1, Math.max(0, half + 0.5 - beside));
+  };
   const data = new Uint8Array(size * size * 4);
-  for (let y = 0; y < size; y++) {
-    for (let x = 0; x < size; x++) {
-      const line = (x + y) % 16 < 1 || (x - y + size) % 16 < 1;
-      data.set([255, 255, 255, line ? 255 : 0], (y * size + x) * 4);
-    }
-  }
+  for (let y = 0; y < size; y++)
+    for (let x = 0; x < size; x++)
+      data.set([255, 255, 255, 255 * Math.max(covers(x + y), covers(x - y))], (y * size + x) * 4);
   const texture = new DataTexture(data, size, size);
   texture.wrapS = texture.wrapT = RepeatWrapping;
   texture.minFilter = LinearMipmapLinearFilter;
@@ -128,6 +140,9 @@ export interface Fences {
   group: Group;
   /** Swings a bullpen's gate: 0 is shut, 1 is wide open. */
   openGate(team: 0 | 1, share: number): void;
+  /** Pushes the big net out where a ball flew into it, `since` seconds ago. Null hangs it still. */
+  pushNet(touch: BigNetTouch | null, since: number): void;
+  usePhysics(rapier: Rapier): void;
   /** Turns the board behind the plate to its sign for this half inning, counted from 0. */
   turnSign(half: number): void;
   dispose(): void;
@@ -136,6 +151,8 @@ export interface Fences {
 /** Height of the padding in front of the bullpens; chain link goes on from there. */
 const PEN_WALL = 1.25;
 const LINKS: readonly [number, number] = [4, 5.4];
+/** The wire in a foul pole's screen: squares of 5 cm, on end. */
+const POLE_WIRE: readonly [number, number] = [5, 5 * 20.5];
 /** How far a gate swings, into the pen and out of the way. */
 const WIDE_OPEN = 1.75;
 
@@ -181,13 +198,14 @@ const createGate = (
   };
 };
 
-export const NET_HEIGHT = 9;
 /**
  * Metres to either side of the plate where the net hangs without posts, as in real parks. The
  * cable is left out too: the high camera looks right over it, and a lens focused on the plate
  * from there would blur it away.
  */
 const OPEN_VIEW = 9;
+/** Metres that the rope of the net hangs lower between two posts. */
+const SAG = 0.12;
 
 /**
  * The board behind the plate that the pitching camera has in the middle of its picture. It turns.
@@ -227,7 +245,7 @@ const turningBoard = (
       PITCHING_VIEW.width,
       0.12,
       0.86,
-      -0.17,
+      SIGN,
       tint,
     );
     const mesh = new Mesh(board.build(), material);
@@ -287,8 +305,8 @@ export const createFences = (
   for (const [a, b] of pens) paddedWall(painted, a, b, PEN_WALL, design.wall);
   const homeRun = (a: number, b: number): void => {
     painted.strip(
-      span(a, b, -0.108, FENCE_HEIGHT - 0.09),
-      span(a, b, -0.108, FENCE_HEIGHT),
+      span(a, b, -0.018, FENCE_HEIGHT - 0.09),
+      span(a, b, -0.018, FENCE_HEIGHT),
       "#e8c22e",
     );
   };
@@ -336,6 +354,7 @@ export const createFences = (
     }
   }
 
+  const wire = new MeshBuilder();
   for (const side of [-1, 1]) {
     const x = side * Math.SQRT1_2 * Math.hypot(...offsetPoint(line, 0));
     const pole: Point = [x, 0, -Math.abs(x)];
@@ -354,6 +373,19 @@ export const createFences = (
       0.05,
       "#f0c419",
     );
+    const edge = [x - side * 0.42, pole[2] - 0.42] as const;
+    wire.strip(
+      [
+        [x, 3, pole[2]],
+        [edge[0], 3, edge[1]],
+      ],
+      [
+        [x, 23.5, pole[2]],
+        [edge[0], 23.5, edge[1]],
+      ],
+      "#ffffff",
+      POLE_WIRE,
+    );
   }
 
   const texture = meshTexture();
@@ -367,28 +399,25 @@ export const createFences = (
   boardMesh.receiveShadow = true;
   const turning = turningBoard(sheet, besidePlate, design.seed, boardMaterial);
 
-  const netting = new MeshBuilder();
-  const { from, to } = NET;
-  const cell = 1 / 0.2;
-  netting.strip(
-    span(from, to, 0.12, LOW_WALL_HEIGHT, 3),
-    span(from, to, 0.12, NET_HEIGHT, 3),
-    "#ffffff",
-    [cell, (NET_HEIGHT - LOW_WALL_HEIGHT) * cell],
-  );
-  const net = new Mesh(netting.build(), sheer(texture, "#15181a", 0.16));
+  const net = createCordNet();
   const link = new MeshBuilder();
   for (const [a, b] of pens) {
     link.strip(span(a, b, 0, PEN_WALL), span(a, b, 0, FENCE_HEIGHT), "#ffffff", LINKS);
   }
   const fence = new Mesh(link.build(), sheer(texture, "#4c5a52", 0.85));
+  const screens = new Mesh(wire.build(), sheer(texture, "#f0c419", 0.9));
   for (const [a, b] of [
-    [from, HOME_PLATE_U - OPEN_VIEW],
-    [HOME_PLATE_U + OPEN_VIEW, to],
+    [NET.from, HOME_PLATE_U - OPEN_VIEW],
+    [HOME_PLATE_U + OPEN_VIEW, NET.to],
   ] as const) {
     for (const u of stops(a, b, 9))
       metal.beam(at(u, 0.2, 0), at(u, 0.2, NET_HEIGHT), 0.07, "#24292b");
-    const rope = span(a, b, 0.2, NET_HEIGHT, 3);
+    // The rope sags a little from post to post.
+    const posts = stops(a, b, 9);
+    const rope = stops(a, b, 1.5).map((u) => {
+      const along = ((u - a) / (posts[1]! - a)) % 1;
+      return at(u, 0.2, NET_HEIGHT - 4 * SAG * along * (1 - along));
+    });
     rope.slice(1).forEach((p, i) => metal.beam(rope[i]!, p, 0.012, "#24292b"));
   }
   for (const [a, b] of [leftPen, rightPen]) {
@@ -399,16 +428,25 @@ export const createFences = (
     for (const p of span(a, b, 0, FENCE_HEIGHT))
       metal.beam([p[0], PEN_WALL - 0.05, p[2]], p, 0.06, design.steel);
   const gates = ([0, 1] as const).map((team) => createGate(team, design, fence.material));
-  net.renderOrder = 5;
-  group.add(boardMesh, turning.group, net, fence, ...gates.map((gate) => gate.group));
+  group.add(
+    boardMesh,
+    turning.group,
+    net.group,
+    fence,
+    screens,
+    ...gates.map((gate) => gate.group),
+  );
   return {
     group,
     openGate: (team, share) => gates[team]!.open(share),
+    pushNet: net.push,
+    usePhysics: net.usePhysics,
     turnSign: turning.turn,
     dispose: () => {
       turning.dispose();
+      net.dispose();
       gates.forEach((gate) => gate.dispose());
-      for (const mesh of [boardMesh, net, fence]) {
+      for (const mesh of [boardMesh, fence, screens]) {
         mesh.geometry.dispose();
         (mesh.material as MeshStandardMaterial).dispose();
       }
@@ -416,14 +454,3 @@ export const createFences = (
     },
   };
 };
-
-export const sheer = (map: Texture, color: string, opacity: number): MeshStandardMaterial =>
-  new MeshStandardMaterial({
-    map,
-    color,
-    opacity,
-    transparent: true,
-    depthWrite: false,
-    side: DoubleSide,
-    roughness: 0.9,
-  });

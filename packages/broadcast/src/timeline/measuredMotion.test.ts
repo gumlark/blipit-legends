@@ -80,7 +80,7 @@ it("preserves the drift and timing of a deflected throw between the hand and glo
   expect(short.at(-1)!.t0).toBeCloseTo(1.4, 6);
 });
 it("keeps the actual physical hops, spin and glove time when sampling live play and scrubbing backwards", async () => {
-  const game = startEngineGame(1, {}, await loadGameEngine());
+  const game = startEngineGame(2, {}, await loadGameEngine());
   let checked = 0,
     seq = 0,
     throws = 0;

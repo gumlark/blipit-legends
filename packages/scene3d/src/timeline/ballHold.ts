@@ -24,8 +24,10 @@ const inHand = (frame: ActorFrame, throws: "L" | "R", hand: HandKind): Omit<Ball
   const left = (hand === "glove") === (throws === "R");
   const grip = left ? frame.pose.gripL : frame.pose.gripR;
   const shut = Math.min(1, Math.max(0, (grip - GRIP.open) / (GRIP.shut - GRIP.open)));
-  // Out of the palm and past the fingertips, never past the heel. The more so the more it is shut.
-  const opens = normalize(rotate(turnOfHand(frame, throws, hand), [0, 1, 0.55 + 0.6 * shut]));
+  // Out of the palm. A hand is open past the fingertips, and a glove that shuts comes down over them
+  // until the light is left only near the heel. Measured on the leather in glove.test.ts.
+  const ahead = hand === "glove" ? lerp(0.05, -0.5, shut) : 0.55 + 0.6 * shut;
+  const opens = normalize(rotate(turnOfHand(frame, throws, hand), [0, 1, ahead]));
   return { gloved: hand === "glove" ? 1 : 0, opens, shut };
 };
 

@@ -162,6 +162,7 @@ it.each(
         expect(
           new Vector3(...sampleBall(script, t)!).distanceTo(new Vector3(...pocket)),
         ).toBeLessThan(0.02);
+        expect(fielder.ballInGlove).toContainEqual([t, expect.closeTo(t + 0.02)]);
       }
       expect(script.ball.at(-1)).toMatchObject({ kind: "held", by: m.recoveredBy, t0: recovery });
       const backup = script.actors.find((a) => a.role === m.recoveredBy)!;
