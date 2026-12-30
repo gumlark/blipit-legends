@@ -932,7 +932,6 @@ const moveBall = (
       if (result.kind === "missed") {
         // It flies on past the glove, still to be caught by somebody else.
         play.errors.push({ id: near.id, tick, how: "drop", inAir, effort });
-        play.firstUp ??= near.id;
         facts.push({ type: "misplayed", by: near.id, how: "drop", effort, tick, untouched: true });
         endLunge(play, near);
         near.busyUntil = tick + PAST;
