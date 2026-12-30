@@ -4,9 +4,9 @@ Every release of BlipIt Baseball Legends, newest first. Releases began in Decemb
 
 ## 3.12.0
 
+- Beards run up beside the ear into the sideburns, and no skin shines through a short beard.
 - Walt calls 66 more of the new last names, in hits, outs, home runs and more.
 - Walt has a quick hello when you come back to batting practice.
-- Beards run up beside the ear into the sideburns, and no skin shines through a short beard.
 
 ## 3.11.0
 
