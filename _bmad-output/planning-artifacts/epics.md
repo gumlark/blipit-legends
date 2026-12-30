@@ -2553,6 +2553,41 @@ The owner on 2026-12-29: why doesn't the face change when the body's weight does
 - **State:** Live with 3.11.0 since 2026-12-30 ([#796](https://github.com/gumlark/blipit-legends/pull/796)).
 - **Depends on:** 21.19. **Owner:** Let players customize faces and beards
 
+### Story 21.30: A swapped player keeps his position, and drags always count
+
+Three faults that a test of the team editor found on 2026-12-30.
+
+- **Done when:** A substitute who goes back to the bench has his own position again, and one picked by hand stays. A quick drag on a busy device moves the player. The 3D picture never shows the previous player after "Next".
+- **Pull request:** [#874](https://github.com/gumlark/blipit-legends/pull/874)
+- **Depends on:** Nothing unfinished. **Owner:** Improve screens for new users
+
+### Story 21.31: A saved player keeps his face, height and skin
+
+From a test that the owner passed on on 2026-12-30. The owner would rather have a saved player's face, height and skin stay as they are, while hair, muscle and build stay open. Skin moves from Body to Face.
+
+- **Not settled:** The owner sees a preview first.
+- **Proposed:** Eyes, nose, mouth and jaw count as the face, beard and eyebrows as hair. A new player stays open until the first save. Teams saved before this were told that looks stay open, so they stay open until their next save, which warns first. That needs a mark on saved teams. "New looks" for many players skips what is fixed, and the window that asks before saving names it. Height also changes power and speed a little, and ratings are locked after saving already.
+- **Done when:** The owner has approved the preview, and old teams, unsaved drafts and backups are tested.
+- **When:** After the first release of `next`.
+- **Depends on:** 21.19. **Owner:** Improve screens for new users, with Let players customize faces and beards
+
+### Story 21.32: See the players while you set the lineup
+
+From a test that the owner passed on on 2026-12-30: small pictures of the players beside the lineup.
+
+- **Done when:** On wide screens the lineup shows the same small pictures as the rows of the player list, and so does "Move to the bench". That one is the browser's own list today, which can't show pictures, so it becomes a list of our own that works with the keyboard and with a screen reader. Phones keep their room.
+- **When:** After the first release of `next`, built with the shared player picker (27.17).
+- **Depends on:** 21.19. **Owner:** Improve screens for new users
+
+### Story 21.33: A finger outside the glove
+
+From a test that the owner passed on on 2026-12-30.
+
+- **Done when:** A player can wear the index finger outside the glove, as many real fielders do, chosen in the editor. An infielder's glove has been compared with a real one, in size and pocket, and what is off is mended. Catches and the glove's shape in the physics still fit.
+- **Open:** How much work the finger is, asked of the thread that makes the gloves.
+- **When:** After the first release of `next`.
+- **Depends on:** 18.61. **Owner:** Make 3D players move naturally, with Let players customize faces and beards for the editor
+
 ## Epic 22: Project tools and older open work
 
 Reviews, checks and pull requests from before the 3D work.
@@ -2822,6 +2857,15 @@ On a phone, Update now did nothing on 2026-12-30: no reload and no word.
 - **State:** In `master` since 2026-12-30 with [#863](https://github.com/gumlark/blipit-legends/pull/863), for the release after 3.14.0.
 - **Known gap:** While a second window still holds the old version, reloading the updated window brings the old one back until it lets go.
 - **Later:** The service worker gives up its own stuck downloads when it is asked to let go. Then the way around it is hardly ever needed.
+- **Depends on:** Nothing unfinished. **Owner:** Run releases, analytics and search
+
+### Story 22.36: A simpler question about recording
+
+The owner on 2026-12-30: the question with three buttons is confusing and may scare people. It should be like the one in Verticopolis, with its words and two buttons, OK and No thanks. As soon as possible.
+
+- **Done when:** Two buttons, and links to the studio's policy and to "Don't count me". Nothing is recorded before OK, closing the question is never a yes, and earlier answers stay. Every sentence is true for BlipIt, so the ones about cookies and the main language are left out. On small phones held sideways the home page stays within reach.
+- **Pull request:** [#875](https://github.com/gumlark/blipit-legends/pull/875)
+- **Later:** The country in the text comes from Vercel Analytics. Look at that sentence again when it goes. The studio's policy has to name the same button for people under 16.
 - **Depends on:** Nothing unfinished. **Owner:** Run releases, analytics and search
 
 ## Epic 23: Later, once the current work is in

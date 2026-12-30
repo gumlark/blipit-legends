@@ -164,6 +164,19 @@ Why the stories in [epics.md](epics.md) are the way they are: what the owner ask
 - **Why the park is hard coded (18.45, 13.58):** The owner's question. **Decided:** A park describes itself, and one wrong number turns the whole description down. The picture comes later as a story of its own, because stands, crowd and cameras all hang on it.
 - **Caps, helmets and masks (18.63):** The owner on 2026-12-30: they move by real physics and never by a drawn pop. The drafts wait until the owner has seen them.
 
+### A simpler question about recording (22.36)
+
+- **Asked:** The owner on 2026-12-30: two buttons and the words of Verticopolis, for the next release.
+- **Changed from those words:** BlipIt sets no cookies and doesn't note the language, so it doesn't say so. It does keep the dates of visits on the device.
+- **Kept:** "Don't count me", now as a link. Closing counts as No thanks.
+
+### The team editor after a test (21.30 to 21.33)
+
+- **Asked:** The owner passed on a test's notes on 2026-12-30 and would rather have face, height and skin fixed after saving. That is a wish, not a decision, so a preview comes first.
+- **Why old teams wait for their next save:** Their owners were told that looks can still change.
+- **Order:** The three faults now, the rest after the first release of `next`.
+- **Asked, not a story yet:** Do ratings change as a player plays in leagues? Today they don't, only a pitcher's tiredness goes from game to game. Whether players should get better or worse over seasons is the owner's to decide.
+
 ### Replays for Walt's quips (27.33)
 
 - **Asked:** The owner on 2026-12-30, laughing at the clip of the hitter who knocks the ball away: replays like that one for Walt's quips too.

@@ -12,7 +12,7 @@
 #   Its own pull request may then show as closed, so check the files on master.
 # Draft or ready changes often; GitHub has the latest state of each pull request.
 generated: "2026-05-11T18:47:41.946Z"
-last_updated: "2026-12-30T17:34:00.000Z"
+last_updated: "2026-12-30T18:06:00.000Z"
 project: blipit-legends
 project_key: BL
 tracking_system: github
@@ -1596,6 +1596,26 @@ development_status:
     status: done
     description: "Story 21.29: Live with 3.11.0 since 2026-12-30 (PR 796)"
 
+  21-30-a-swapped-player-keeps-his-position-and-drags-always-count:
+    status: review
+    priority: P2
+    description: "Story 21.30: Found by a test on 2026-12-30. PR 874"
+
+  21-31-a-saved-player-keeps-his-face-height-and-skin:
+    status: backlog
+    priority: P3
+    description: "Story 21.31: From a test the owner passed on on 2026-12-30. Not settled, a preview comes first. After the first release of next"
+
+  21-32-see-the-players-while-you-set-the-lineup:
+    status: backlog
+    priority: P3
+    description: "Story 21.32: From a test the owner passed on on 2026-12-30. After the first release of next, with the shared picker of 27.17"
+
+  21-33-a-finger-outside-the-glove:
+    status: backlog
+    priority: P3
+    description: "Story 21.33: From a test the owner passed on on 2026-12-30. After the first release of next"
+
   epic-21-retrospective:
     status: optional
     description: "Epic 21 retrospective"
@@ -1758,6 +1778,11 @@ development_status:
   22-35-update-now-does-something-on-a-poor-connection:
     status: done
     description: "Story 22.35: PR 863, in master since 2026-12-30, for the release after 3.14.0"
+
+  22-36-a-simpler-question-about-recording:
+    status: in-progress
+    priority: P1
+    description: "Story 22.36: Asked for by the owner on 2026-12-30, for the next release. PR 875, reviewed once, one fault being mended"
 
   epic-22-retrospective:
     status: optional
@@ -2333,9 +2358,8 @@ development_status:
     description: "Story 27.33: Asked for by the owner on 2026-12-30. Walt's quips over a short replay from the side. After the first release of next, together with 27.26"
 
   27-34-the-hitter-who-got-hit-and-a-lesson-that-waits:
-    status: review
-    priority: P2
-    description: "Story 27.34: PRs 868 and 871, reviewed on 2026-12-30"
+    status: done
+    description: "Story 27.34: PRs 868 and 871, in master since 2026-12-30, for the release after 3.14.0"
 
   epic-27-retrospective:
     status: optional
