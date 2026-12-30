@@ -163,6 +163,10 @@ const wristOf = (
   };
 };
 
+/** How far the wrist of the gloved hand is bent, in radians. */
+export const gloveBend = (pose: BodyPose, throws: "L" | "R" = "R"): number =>
+  wristOf(pose, throws === "R" ? "l" : "r").bend;
+
 /**
  * The hand keeps facing the way it did as the arm goes somewhere else, but no farther than a wrist
  * and a forearm go; past that it turns along with the arm.
