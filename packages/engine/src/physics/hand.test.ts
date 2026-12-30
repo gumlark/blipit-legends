@@ -112,8 +112,8 @@ describe("the hand", () => {
     const stick = (deep: number): Held => ({ ...marble(deep), along: { x: 0, y: 1, z: 0 } });
     expect(closeAround(right, stick(0)).fits).toBe(true);
     // Its place is given well beyond the palm, and it still runs through the palm.
-    const far = { ...stick(0.012), at: { ...place(0.012), y: 0.15 } };
-    expect(closeAround(right, far).fits).toBe(false);
+    for (const y of [0.15, 0.5, -2])
+      expect(closeAround(right, { ...stick(0.002), at: { ...place(0.002), y } }).fits).toBe(false);
   });
 
   it("is a palm and three parts for each digit", () => {

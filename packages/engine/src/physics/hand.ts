@@ -171,8 +171,10 @@ const nearest = (held: Held, chain: Chain, { bone, thick }: { bone: number; thic
 const GIVES = 0.001;
 /** How far what is held stays from the palm: below 0 it is inside. */
 const offThePalm = ({ palm, length }: HandBuild, { at, radius, along }: Held): number => {
+  // From the place of a handle that is nearest to the middle of the palm, wherever `at` is on it.
+  const middle = along ? add(at, along, -dot(at, along)) : at;
   const farOf = (share: number): number => {
-    const { x, y, z } = along ? add(at, along, share) : at;
+    const { x, y, z } = along ? add(middle, along, share) : middle;
     const out = (value: number, half: number) => Math.max(0, Math.abs(value) - half);
     const over = { x: out(x, palm.x), y: out(y, palm.y), z: out(z, palm.z) };
     return Math.sqrt(dot(over, over));
