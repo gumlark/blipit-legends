@@ -340,3 +340,33 @@ test.describe("Home league actions", () => {
     expect(["div", "section", "aside"]).toContain(tagName);
   });
 });
+
+test("Install explains itself and never covers the title @once-per-engine", async ({ page }) => {
+  for (const [width, height] of [
+    [1280, 800],
+    [390, 844],
+    [320, 568],
+    [568, 320],
+  ]) {
+    await page.setViewportSize({ width, height });
+    await page.goto("/");
+    const install = page.getByRole("button", { name: "Install BlipIt" });
+    for (const size of ["100%", "200%"]) {
+      await page.evaluate((fontSize) => {
+        document.documentElement.style.fontSize = fontSize;
+      }, size);
+      await install.click({ trial: true });
+      const button = (await install.boundingBox())!;
+      // The heading is as wide as the picture, its words are not.
+      const words = page.getByRole("heading", { level: 1 }).locator("> *").first();
+      const title = (await words.boundingBox())!;
+      const isApart =
+        title.y >= button.y + button.height ||
+        button.y >= title.y + title.height ||
+        title.x + title.width <= button.x;
+      expect(isApart, `${width}×${height} at ${size} text`).toBe(true);
+    }
+  }
+  await page.getByRole("button", { name: "Install BlipIt" }).click();
+  await expect(page.getByRole("dialog", { name: "Install BlipIt" })).toBeVisible();
+});

@@ -1,3 +1,4 @@
+import { watchForInstall } from "./shared/utils/install";
 import { installIdentity } from "./shared/utils/installation";
 import { holdProfile, undoInterruptedSwitch } from "./storage/progressProfile";
 
@@ -12,4 +13,5 @@ async function start() {
 }
 
 installIdentity();
+watchForInstall();
 void holdProfile(start).catch(() => itCouldNotOpen());

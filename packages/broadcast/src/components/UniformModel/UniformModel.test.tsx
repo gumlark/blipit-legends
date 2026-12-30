@@ -1,5 +1,5 @@
 import { UniformScene } from "@blipit/scene3d/renderer/UniformScene";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import UniformModel from ".";
@@ -8,6 +8,7 @@ vi.mock("@blipit/scene3d/renderer/UniformScene", () => ({ UniformScene: { create
 const create = vi.mocked(UniformScene.create);
 const scene = {
   dress: vi.fn(),
+  clear: vi.fn(),
   photograph: vi.fn(),
   turn: vi.fn(),
   zoom: vi.fn(),
@@ -127,6 +128,36 @@ describe("UniformModel", () => {
     rerender(<UniformModel label={label} {...team} players={[bat]} />);
     await waitFor(() => expect(scene.dress).toHaveBeenLastCalledWith(team, [bat]));
     expect(create).toHaveBeenCalledTimes(1);
+  });
+
+  it("clears the picture as soon as somebody else is asked for", async () => {
+    const { rerender } = render(<UniformModel label={label} {...team} players={[smith]} />);
+    const model = screen.getByTestId("uniform-model");
+    await waitFor(() => expect(model).toHaveAttribute("data-ready", "true"));
+    expect(scene.clear).not.toHaveBeenCalled();
+    let arrive = () => {};
+    scene.dress.mockReturnValueOnce(new Promise<void>((resolve) => (arrive = resolve)));
+    const jones = { ...smith, id: "b", lastName: "Jones" };
+    rerender(<UniformModel label={label} {...team} players={[jones]} />);
+    expect(scene.clear).toHaveBeenCalledTimes(1);
+    expect(model).toHaveAttribute("data-ready", "false");
+    // Without the wait that typing gets.
+    await waitFor(() => expect(scene.dress).toHaveBeenCalledTimes(2), { timeout: 200 });
+    await act(async () => arrive());
+    expect(model).toHaveAttribute("data-ready", "true");
+    // His own changes leave him there.
+    rerender(<UniformModel label={label} {...team} players={[{ ...jones, number: "8" }]} />);
+    expect(model).toHaveAttribute("data-ready", "true");
+    expect(scene.clear).toHaveBeenCalledTimes(1);
+  });
+
+  it("clears it again for each of two players in a row", async () => {
+    const { rerender } = render(<UniformModel label={label} {...team} players={[smith]} />);
+    const model = screen.getByTestId("uniform-model");
+    await waitFor(() => expect(model).toHaveAttribute("data-ready", "true"));
+    for (const id of ["b", "c"])
+      rerender(<UniformModel label={label} {...team} players={[{ ...smith, id }]} />);
+    expect(scene.clear).toHaveBeenCalledTimes(2);
   });
 
   it("frees the graphics card when it closes", async () => {
