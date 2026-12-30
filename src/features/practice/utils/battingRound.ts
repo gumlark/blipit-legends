@@ -5,7 +5,7 @@ import type { PitchCall, PracticeGame, PracticePitch } from "@feat/gameplay/engi
 import { FLIES } from "./ballBasket";
 import type { Toss } from "./catcherThrows";
 import { CRAWLS, type Downswing, startsDown } from "./downswing";
-import { followOn } from "./followOn";
+import { followOn, isDelivery } from "./followOn";
 import type { Stop } from "./intoTheNet";
 import { type Forgiving, ON_TIME } from "./ladder";
 import { type Landing, landingOf } from "./landing";
@@ -163,6 +163,18 @@ export class BattingRound {
   get isRefilling(): boolean {
     const last = this.tosses.at(-1);
     return last !== undefined && this.time < last.t + FLIES;
+  }
+
+  /** When the pitcher starts to throw. Until then there is time to read what came of the last one. */
+  get windsUpAt(): number {
+    const { script, release } = this.live;
+    const pitcher = script.actors.find(({ role }) => role === "P");
+    return pitcher?.segments.findLast(isDelivery)?.t0 ?? release;
+  }
+
+  /** A tap asked for the next pitch, before this one was over by itself. */
+  get isCutShort(): boolean {
+    return this.leavesAt !== null;
   }
 
   /** Seconds of play in each second of the viewer's. */

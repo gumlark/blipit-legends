@@ -41,6 +41,12 @@ const BattingHelp: React.FunctionComponent<Props> = ({ settings, update, hasKeyb
         checked={settings.box}
         onChange={(box) => update({ box })}
       />
+      <SwitchField
+        label="Swing meters"
+        checked={settings.meters}
+        onChange={(meters) => update({ meters })}
+      />
+      <Note>After a swing, they show when and where the bat met the ball.</Note>
       {settings.flicks && (
         <SwitchField
           label="Show my swipe"

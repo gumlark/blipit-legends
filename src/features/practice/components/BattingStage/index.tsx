@@ -12,6 +12,7 @@ import { type SavedLooks, teamLooks } from "@blipit/broadcast/renderer/scene/tea
 import { HeaderPanelOpen } from "@feat/gameplay/context/headerActions";
 import Icon from "@shared/components/Icon";
 import { setGameMoment } from "@shared/utils/gameMoment";
+import { mq } from "@shared/utils/mediaQueries";
 import { generateFreshSeed } from "@shared/utils/rng";
 import { useMediaQuery } from "usehooks-ts";
 
@@ -22,6 +23,7 @@ import { usePracticeSound } from "../../hooks/usePracticeSound";
 import type { BallBasket } from "../../utils/ballBasket";
 import { BattingRound, type Outcome } from "../../utils/battingRound";
 import { standsOf } from "../../utils/battingView";
+import { contactOf } from "../../utils/contact";
 import { forgivingAt, hasClimbed, isTooHard, LEVELS, SLOWER, speedOf } from "../../utils/ladder";
 import { coneSpot, type Landing } from "../../utils/landing";
 import { armOf } from "../../utils/livePitch";
@@ -31,23 +33,23 @@ import { chooseCall } from "../../utils/pitches";
 import type { Control } from "../../utils/practiceReport";
 import { keepProgress, type Landmark, type Progress } from "../../utils/progress";
 import { boardOf, isFarthest, NOTHING, withResult, withSwing } from "../../utils/tally";
-import { flicked, type Height, hitWords, isSolid, LOFT, pitchWords, readAs, resultWords, SPEED_WORDS, timingWords, whyNot } from "../../utils/words"; // prettier-ignore
+import { flicked, type Height, hitWords, isPerfect, isSolid, LOFT, pitchWords, readAs, resultWords, SPEED_WORDS, swingWords } from "../../utils/words"; // prettier-ignore
 import PauseMenu from "../PauseMenu";
 import PitchChoice from "../PitchChoice";
+import { ContactMeter, TimingMeter } from "../SwingMeters";
 import Swipe, { type SwipeLine } from "../Swipe";
 import NoPicture from "./NoPicture";
 import {
   Controls,
-  Ends,
   Feedback,
   KeyLine,
   Lesson,
-  Mark,
+  Result,
+  resultHeight,
   Said,
   Stage,
   SwingButton,
   Tally,
-  Timing,
   Tool,
   Tools,
   TopBar,
@@ -79,8 +81,6 @@ const LESSONS = lessonFor(true, true).length;
 const TAPS = { lift: "tap_up", level: "tap_straight", low: "tap_down" } as const;
 /** Pitches until the next pitcher takes the mound. */
 const TURN = 10;
-/** Seconds early or late at either end of the bar. */
-const BAR = 0.035;
 const BattingStage: React.FunctionComponent<Props> = ({
   games,
   looks: saved,
@@ -98,6 +98,8 @@ const BattingStage: React.FunctionComponent<Props> = ({
   const [outcome, setOutcome] = React.useState<Outcome | null>(null);
   /** A ball that was hit has shown what comes of it. */
   const [isShown, setShown] = React.useState(false);
+  /** The next pitch is coming up, while there is still time to read what came of this one. */
+  const [isBack, setBack] = React.useState(false);
   const [tally, setTally] = React.useState(progress?.tally ?? NOTHING);
   const [thrown, setThrown] = React.useState(1);
   const stage = React.useRef<HTMLElement>(null);
@@ -133,6 +135,7 @@ const BattingStage: React.FunctionComponent<Props> = ({
   const onSettled = (settled: Outcome) => {
     const { touched, off } = settled;
     setOutcome(settled);
+    setBack(false);
     setShown(!touched);
     report.current?.pitched({ swung: off !== null, touched });
     if (off === null) return;
@@ -243,12 +246,24 @@ const BattingStage: React.FunctionComponent<Props> = ({
     return () => setGameMoment(null);
   }, [isBatting]);
 
+  const hasButton = side !== "off";
+  /** Too short for the meter above the words, and above the Swing button if there is one. */
+  const isShort = useMediaQuery(
+    `(orientation: portrait) and (max-height: ${hasButton ? 760 : 655}px)`,
+  );
+  /** Sideways the words are beside the ball and not under it. */
+  const isSideways = useMediaQuery(mq.phoneLandscape.replace("@media ", ""));
+  const onRead = () => {
+    setOutcome(null);
+    setNews(null);
+  };
   const drawnAt = useBattingPicture({
     status,
     round,
     basket,
     paused,
     follows: !reducedMotion,
+    covered: isSideways ? 0 : resultHeight(hasButton && !isShort),
     help: {
       box: settings.box,
       timing: settings.timing,
@@ -257,9 +272,9 @@ const BattingStage: React.FunctionComponent<Props> = ({
     onHeard,
     onSeen: (seconds) => report.current?.watched(seconds),
     onThrower: setArm,
+    onRead,
     onNext: () => {
-      setOutcome(null);
-      setNews(null);
+      setBack(true);
       setThrown(round.number);
       if (!settings.taught && round.number > LESSONS) update({ taught: true });
     },
@@ -274,6 +289,8 @@ const BattingStage: React.FunctionComponent<Props> = ({
   /** Says whether the bat came round. */
   const swing = (stamp: number, control: Control): boolean => {
     if (paused || status.phase !== "ready" || round.skip()) return false;
+    // A tap before the next pitch comes means that it was read.
+    if (isBack && round.waiting) onRead();
     const since = Math.min(0.1, Math.max(0, (stamp - drawnAt.current) / 1000));
     const tap = {
       since,
@@ -283,7 +300,12 @@ const BattingStage: React.FunctionComponent<Props> = ({
     };
     if (!round.swing({ ...tap, isTouch: control === "touch" })) return false;
     onSwing();
-    report.current?.controlled(control, side, settings.flicks ? "flick" : TAPS[settings.height]);
+    report.current?.controlled({
+      control,
+      side,
+      swing: settings.flicks ? "flick" : TAPS[settings.height],
+      meters: settings.meters ? "on" : "off",
+    });
     return true;
   };
   // The header's menu covers the picture.
@@ -385,8 +407,14 @@ const BattingStage: React.FunctionComponent<Props> = ({
 
   const off = outcome?.off ?? null;
   const landed = isShown && off !== null ? (tally.last?.feet ?? null) : null;
+  const isHit = outcome?.touched === true;
   /** A hit is on its way, and nothing should be in front of it. */
-  const isAway = outcome?.touched === true;
+  const isAway = isHit && !isBack;
+  const isGood = off !== null && isPerfect(outcome!.event, off);
+  const contact = isHit && settings.meters ? contactOf(outcome.event) : null;
+  const openSide = standsOf(round.picture.script) < 0 ? "right" : "left";
+  // The words go next to the meter, so the button and the meter have to share a side.
+  const meterSide = isShort && hasButton ? side : openSide;
   const isWide = useMediaQuery("(min-aspect-ratio: 4/5)");
   const hasKeyboard = hasKeys || !touches;
   const showsKeys = settings.keys && hasKeyboard && !isAway;
@@ -408,7 +436,7 @@ const BattingStage: React.FunctionComponent<Props> = ({
       <canvas ref={canvas} aria-hidden="true" />
       {settings.swipe && settings.flicks && <Swipe ref={swipe} />}
       <Controls hidden={paused || hasFailed} $isLeft={side === "left"}>
-        {!isAway && !outcome && (
+        {!isAway && (!outcome || isBack) && (
           <PitchChoice
             kinds={round.game.kinds}
             value={settings.family}
@@ -462,40 +490,47 @@ const BattingStage: React.FunctionComponent<Props> = ({
           </Tool>
         </Tools>
       </TopBar>
+      {contact && (
+        <ContactMeter
+          contact={contact}
+          isGood={isGood}
+          side={meterSide}
+          isLifted={hasButton}
+          isShort={isShort}
+          hidden={paused || hasFailed}
+        />
+      )}
       <Feedback
         hidden={paused || hasFailed}
-        $isLow={isAway}
-        $side={standsOf(round.picture.script) < 0 ? "right" : "left"}
+        $isLow={isHit}
+        $isLifted={hasButton}
+        $isShort={isShort && isHit}
+        $side={isShort ? meterSide : openSide}
       >
-        <Said role="status" data-testid="practice-result">
-          {outcome && off === null && resultWords(outcome.event)}
-          {outcome && off !== null && (
-            <>
-              {landed === null ? timingWords(off) : `${landed} feet`}
-              <small>
-                {[readAs(outcome.loft), isShown && resultWords(outcome.event, outcome.stopped)]
-                  .filter(Boolean)
-                  .join(". ")}
-              </small>
-              {isShown && <small>{hitWords(outcome.event)}</small>}
-              {isShown && !news && whyNot(outcome.event) && <small>{whyNot(outcome.event)}</small>}
-              {isShown && news && <small data-testid="practice-news">{news}</small>}
-            </>
-          )}
-          {outcome && <small data-testid="practice-pitch">{pitchWords(outcome.event)}</small>}
-        </Said>
-        {off !== null && (
-          <>
-            <Timing aria-hidden="true">
-              <Mark style={{ left: `${50 + 50 * Math.max(-1, Math.min(1, off / BAR))}%` }} />
-            </Timing>
-            <Ends aria-hidden="true">
-              <span>Early</span>
-              <span>Late</span>
-            </Ends>
-          </>
-        )}
-        {offer === "now" && !isAway && (
+        <Result $isShown={outcome !== null} $isGood={isGood}>
+          <Said role="status" data-testid="practice-result">
+            {outcome && off === null && resultWords(outcome.event)}
+            {outcome && off !== null && (
+              <>
+                {swingWords(outcome.event, off)}
+                <small>
+                  {[
+                    readAs(outcome.loft),
+                    isShown && resultWords(outcome.event, outcome.stopped),
+                    landed !== null && `${landed} feet`,
+                  ]
+                    .filter(Boolean)
+                    .join(". ")}
+                </small>
+                {isShown && <small>{hitWords(outcome.event)}</small>}
+                {isShown && news && <small data-testid="practice-news">{news}</small>}
+              </>
+            )}
+            {outcome && <small data-testid="practice-pitch">{pitchWords(outcome.event)}</small>}
+          </Said>
+          {off !== null && settings.meters && <TimingMeter off={off} isGood={isGood} />}
+        </Result>
+        {offer === "now" && !isHit && (
           <Lesson data-tool data-testid="practice-offer">
             <p>Go down a level?</p>
             <Tool

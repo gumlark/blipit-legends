@@ -20,7 +20,7 @@ import { startEngineGame } from "@test/helpers/engine";
 
 import { BattingRound, type Outcome } from "./battingRound";
 import { standsOf } from "./battingView";
-import { forgivingAt } from "./ladder";
+import { forgivingAt, SLOWER } from "./ladder";
 import { LOFT } from "./words";
 
 const FRAME = 1 / 60;
@@ -107,6 +107,29 @@ describe("batting practice", () => {
           was = is;
         }
       }
+    },
+  );
+
+  it.each([...SLOWER.keys()])(
+    "leaves three seconds to read what came of a pitch before the next windup, at level %i",
+    (level) => {
+      const { round, outcomes } = newRound(forgivingAt(level), SLOWER[level]!);
+      const seen = new Set<string>();
+      // Hit, missed, let go.
+      for (const early of [0.1, 0.09, 0.4, null, 0.11, 0]) {
+        const before = outcomes.length;
+        if (early !== null) {
+          run(round, () => round.canSwing && round.time > round.picture.plate - early);
+          round.swing({ since: 0 });
+        }
+        run(round, () => outcomes.length > before);
+        seen.add(outcomes.at(-1)!.event.outcome);
+        const rest = run(round, () => round.isOver);
+        round.next();
+        expect(rest + run(round, () => round.time >= round.windsUpAt)).toBeGreaterThan(3);
+        expect(round.waiting).toBe(true);
+      }
+      expect(seen.size).toBeGreaterThan(1);
     },
   );
 
