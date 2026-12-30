@@ -33,6 +33,16 @@ export const outward = (around: number, y: number, flat: number): Vector => [
 export const wornAt = (around: number, y: number, out: number): Vector =>
   outward(around, y, headAt(around, y) + out);
 
+/** A place that far off the scalp, in a direction from the middle of the skull: 90 is the crown. */
+export const onScalp = (around: number, up: number, out: number): Vector => {
+  const r = skullRadius(aside(around), up) * (1 + LARGER) + out;
+  const [x, , z] = outward(around, 0, r * Math.cos(up / DEGREES));
+  return [x, MIDDLE[1] + r * Math.sin(up / DEGREES), z];
+};
+/** The direction in which a height is on somebody's scalp, for `onScalp`. */
+export const upAt = (around: number, y: number): number =>
+  Math.atan2(y - MIDDLE[1], headAt(around, y)) * DEGREES;
+
 /** Where hair stops clinging to the head and hangs down. */
 const NAPE = 1.64;
 export const FALLS = 1.68;

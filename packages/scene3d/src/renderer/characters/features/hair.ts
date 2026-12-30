@@ -58,6 +58,8 @@ const falls = ({ hair, hairLength = USUAL_HAIR_LENGTH }: PlayerFeatures): boolea
 const [SHORTEST, CURL] = [0.002, 0.004];
 /** A sideburn is in front of an ear, and up to this much higher than its top. */
 const SIDEBURN = 0.02;
+/** How many times as many hairs grow on a whole head as below a hat. */
+const WHOLE = 1.8;
 /** Metres; the skull is about a ball of this size. */
 const ROUND = 0.16;
 
@@ -101,7 +103,7 @@ function* growScalp(hair: Hairdresser, job: HairJob, color: Color): Growing<void
   const { share, wider } = amount(job);
   /** Few hairs show behind the ears under others that hang there. */
   const hidden = falls(features) ? 0.8 : 0;
-  const planned = scatter(plots, cut.count * share, random, hairZone).filter(
+  const planned = scatter(plots, cut.count * share * (hat ? 1 : WHOLE), random, hairZone).filter(
     ({ at }) => at[2] > MIDDLE[2] - 0.03 || !random.chance(hidden),
   );
   const scalp = new ScalpMap(plots);

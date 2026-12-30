@@ -43,6 +43,8 @@ export interface UniformPlayer {
   holds: "glove" | "mitt" | "bat";
   /** The throwing arm, or the side they bat from. */
   side: "L" | "R";
+  /** Without the cap or helmet. */
+  bareheaded?: boolean;
 }
 
 /** Stand in while a team has no players of its own. */
@@ -206,7 +208,7 @@ export class UniformScene {
     if (asked !== this.asked) return;
     this.cast.forEach((character) => character.dispose());
     this.places = players.length === 1 ? PLACES.alone : PLACES.pair;
-    this.cast = players.map(({ id, lastName, number, look, holds, side }, i) => {
+    this.cast = players.map(({ id, lastName, number, look, holds, side, bareheaded }, i) => {
       const bats = holds === "bat";
       const physique = shapeOf(look ?? { height: REFERENCE_HEIGHT, bulk: 0, softness: 0 });
       const glove = bats ? "none" : holds === "mitt" ? "mitt" : "field";
@@ -217,7 +219,7 @@ export class UniformScene {
         look: { ...colors, home: site !== "road" && i === 0, abbreviation, logo },
         jerseyName: lastName,
         jerseyNumber: number,
-        head: bats ? "helmet" : "cap",
+        head: bareheaded ? "none" : bats ? "helmet" : "cap",
         earFlap: side === "L" ? "r" : "l",
         glove,
         throws: side,

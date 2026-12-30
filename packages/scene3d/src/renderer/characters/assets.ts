@@ -4,6 +4,7 @@ import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.j
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 
 import type { QualityLevel } from "../types";
+import { withCrown } from "./features/crown";
 import { BALD_FACE } from "./features/facePaint";
 import { LENDERS, lendHead, TOPLESS, withinPhoto } from "./features/lentHead";
 import { easeHips } from "./hips";
@@ -233,7 +234,8 @@ export const loadCharacterAssets = async (options: {
       ] as const);
       const fitted = lent && lendHead(heads, lent);
       const cropped = fitted && name === TOPLESS ? withinPhoto(fitted) : fitted;
-      const worn = cropped && name === TOPLESS ? cropped : heads;
+      const whole = new Map([...heads].map(([level, head]) => [level, withCrown(head, level)]));
+      const worn = cropped && name === TOPLESS ? cropped : whole;
       faces.set(name, { heads: worn, cropped, color, normal });
     } catch (error) {
       void Promise.allSettled(maps).then(disposeArrived);
