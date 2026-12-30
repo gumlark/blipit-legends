@@ -17,15 +17,15 @@ interface Leaves {
 export const FORCED_THROWS: Record<ForcedThrowName, Leaves> = {
   "forces-fastball": {
     kind: "fastball",
-    at: [-0.6499, 1.5071, 1.8141],
-    velocity: [6.4603, -1.0868, 40.6329],
-    spin: [-145.8619, -92.2713, 30.9672],
+    at: [-0.6817, 1.5014, 1.7891],
+    velocity: [4.844, -1.7029, 40.1901],
+    spin: [-163.8831, -102.3087, 22.6536],
   },
   "forces-curveball": {
     kind: "curveball",
-    at: [-0.5613, 1.5925, 1.7604],
-    velocity: [3.1933, -2.3916, 35.3683],
-    spin: [147.8425, 83.5829, 200.1726],
+    at: [-0.5048, 1.5525, 1.7721],
+    velocity: [2.3949, 0.9852, 35.4184],
+    spin: [126.2509, 100.339, 205.4449],
   },
 };
 
