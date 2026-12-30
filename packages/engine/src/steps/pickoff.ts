@@ -1,4 +1,4 @@
-import type { Bag, Game, Pickoff, PickoffRace, Ruling } from "../contract";
+import type { Bag, Game, Pickoff, PickoffRace, Player, Ruling } from "../contract";
 import { clamp } from "../math";
 import { armSpeed, playerOf, releaseTime, runSpeed } from "../people";
 import {
@@ -8,6 +8,7 @@ import {
   distance,
   LEG,
   pickoffRace,
+  quicknessOf,
   runnerTime,
   throwTime,
   TICKS,
@@ -21,7 +22,7 @@ const PRIMARY = { 1: 3, 2: 3.65, 3: 2.4 } as const;
 
 // After a miss the returning runner must get up and cover a full base.
 // Take the open bag only with room to beat recovery and a relay.
-const advanceOnMiss = (game: Game, race: PickoffRace, next: Bag, speed: number) => {
+const advanceOnMiss = (game: Game, race: PickoffRace, next: Bag, runner: Player) => {
   if (race.recoveryTick === undefined || !race.recoveredBy) return undefined;
   const side = fielding(game);
   const fielder = playerOf(game.setup, side, game.now.teams[side].fielders[race.recoveredBy]);
@@ -30,7 +31,10 @@ const advanceOnMiss = (game: Game, race: PickoffRace, next: Bag, speed: number) 
     releaseTime(race.recoveredBy) +
     throwTime(distance([ball.x, ball.z], BAG_AT[next]), armSpeed(fielder, race.recoveredBy));
   const start = Math.max(race.catchTick, race.returnTick);
-  const arrival = start + TICKS * ((race.dive ? 0.85 : 0.35) + runnerTime(LEG, 0, speed));
+  const arrival =
+    start +
+    TICKS *
+      ((race.dive ? 0.85 : 0.35) + runnerTime(LEG, 0, runSpeed(runner), quicknessOf(runner.body)));
   return arrival + 0.15 * TICKS < race.recoveryTick + TICKS * relay ? arrival : undefined;
 };
 
@@ -102,7 +106,7 @@ export const tryPickoff = (work: Work, physics?: BatPhysics): boolean => {
       chance: (...draw) => roll.chance(...draw, ...key),
     },
   });
-  const advanceTick = advanceOnMiss(game, race, (base + 1) as Bag, speed);
+  const advanceTick = advanceOnMiss(game, race, (base + 1) as Bag, runner);
   const result =
     race.tagTick !== null && race.tagTick < race.returnTick
       ? "out"

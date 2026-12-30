@@ -6,6 +6,7 @@ import { ballAt, looseFlight, thrownPath, TICKS } from "./ball";
 import type { BatPhysics } from "./batPhysics";
 import { BAG_AT, distance, LEG, onPath, READY } from "./field";
 import { fielderTime, fromRest, REACH, runnerTime } from "./move";
+import { quicknessOf } from "./quickness";
 
 type Base = 1 | 2 | 3;
 interface PickoffInput {
@@ -94,8 +95,9 @@ export const pickoffRace = (input: PickoffInput): PickoffRace => {
   const reach = dive ? clamp((runner.heightCm ?? 183) * 0.006, 0.95, 1.25) : 0.38;
   const read = clamp(0.26 + 0.065 * error("read"), 0.12, 0.55);
   const pace = runSpeed(runner);
+  const quick = quicknessOf(runner.body);
   const back = (metres: number) =>
-    TICKS * (read + (runnerTime(lead - reach - metres, 0, 8.23) * 8.23) / pace);
+    TICKS * (read + (runnerTime(lead - reach - metres, 0, 8.23, quick) * 8.23) / pace);
   const returnTick = lead > 0 ? back(0) : 0;
   const race: PickoffRace = {
     readTick: read * TICKS,

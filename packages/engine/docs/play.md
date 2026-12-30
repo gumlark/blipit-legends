@@ -122,6 +122,12 @@ Nobody goes through anybody. `physics/giveWay.ts` keeps players out of each othe
 
 In 60 games, players shared a spot about 78 times a game before. Now about one time in two games somebody touches somebody else, and somebody goes down in about 3 plays in 100 games. The rules about it, obstruction and interference between runners and fielders, are not called yet. `scripts/physics/crowding.ts` counts again.
 
+### What weight does
+
+`quicknessOf` (`src/physics/quickness.ts`) says how well a player gets his own weight going, stops it and turns it. It is 1 for the average player, 1.15 for the lightest generated ones and 0.84 for the heaviest, and 1 for anybody without a weight. It goes into every start, stop, rounded base and pickoff return, on both sides, and into what the runners and fielders expect of each other. Top speed is still the speed rating's alone. Two men who both reach 8.2 m/s, 69 and 109 kg, are 1.8 m apart after 2.7 s.
+
+Slides and bumps go by the weight itself. 300 games with and without quickness score the same within chance: 4.53 and 4.39 runs, .257 and .253.
+
 ## Mistakes
 
 A fielder can drop a ball or throw it away. A dive or a leap can come up empty, which is `missed` and never an error. Every mistake carries the effort of the chance: `routine`, `running`, `dive`, or `leap`.

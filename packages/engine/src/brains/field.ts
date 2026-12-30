@@ -67,7 +67,7 @@ const withBall = (view: FieldView, read: Reading, me: Me): FieldIntent => {
     const sure = view.forced[r.id] !== undefined || r.mustReturn;
     const back = view.intents[r.id]?.do === "retreat" || r.mustReturn;
     const arrives = back
-      ? runnerTime(Math.abs(r.along - bag * LEG), -r.pace, r.speed)
+      ? runnerTime(Math.abs(r.along - bag * LEG), -r.pace, r.speed, r.quick)
       : isStranded(view, r, bag)
         ? 9
         : runnerTo(view, r, bag);

@@ -297,12 +297,15 @@ const isWholePhase = (phase: Phase): boolean => {
         fielders.length === 9 &&
         fielders.every(
           (f) =>
-            [f.x, f.z, f.vx, f.vz, f.speed, f.arm, f.ran, f.busyUntil].every(Number.isFinite) &&
-            validFieldMotion(f, tick),
+            [f.x, f.z, f.vx, f.vz, f.speed, f.quick ?? 1, f.arm, f.ran, f.busyUntil].every(
+              Number.isFinite,
+            ) && validFieldMotion(f, tick),
         ) &&
         runners.every(
           (r) =>
-            [r.along, r.pace, r.speed, r.from, r.touched, r.starts].every(Number.isFinite) &&
+            [r.along, r.pace, r.speed, r.quick ?? 1, r.from, r.touched, r.starts].every(
+              Number.isFinite,
+            ) &&
             validAside(r) &&
             validSlide(r, tick),
         ) &&

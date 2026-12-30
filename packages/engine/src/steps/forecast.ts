@@ -1,6 +1,6 @@
 import type { Game, Player, PlayerId } from "../contract";
 import { armSpeed, playerOf, releaseTime, runSpeed } from "../people";
-import { BAG_AT, distance, LEG, READY, runnerTime, throwTime } from "../physics";
+import { BAG_AT, distance, LEG, quicknessOf, READY, runnerTime, throwTime } from "../physics";
 import { under } from "../random";
 import { LEAD, runningOf } from "./play";
 import { batting, fielding, pitcherNow } from "./work";
@@ -26,7 +26,8 @@ export const stealChance = (game: Game, going: PlayerId): number => {
     pitchFlight(pitcher) +
     releaseTime("C") +
     throwTime(distance(READY.C, BAG_AT[from === 1 ? 2 : 3]), armSpeed(catcher, "C"));
-  const speed = runSpeed(playerOf(setup, batting(game), going));
-  const runs = runnerTime(LEG - LEAD[from] - runningOf(game).lead, 0, speed);
+  const runner = playerOf(setup, batting(game), going);
+  const gap = LEG - LEAD[from] - runningOf(game).lead;
+  const runs = runnerTime(gap, 0, runSpeed(runner), quicknessOf(runner.body));
   return under((throws + TAKES - runs) / SPREAD);
 };

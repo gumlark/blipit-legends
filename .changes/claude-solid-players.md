@@ -3,3 +3,4 @@ level: minor
 ---
 
 - Players no longer run through each other: fielders leave the base path to the runner, and when two do collide, the heavier one keeps more of his speed and both can go down.
+- A player's weight and build show in how fast he starts, stops and turns. Two players with the same speed rating still reach the same top speed.

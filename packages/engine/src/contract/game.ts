@@ -260,6 +260,8 @@ export interface FielderNow {
   vz: number;
   /** Metres a second at full speed. */
   speed: number;
+  /** How well he starts, stops and turns for his weight, 1 for the average and when left out. */
+  quick?: number;
   /** Metres a second on a throw. */
   arm: number;
   /** Tick until which this fielder can't move or play the ball. */
@@ -291,6 +293,8 @@ export interface RunnerNow {
   pace: number;
   /** Metres a second at full speed. */
   speed: number;
+  /** How well he starts, stops and turns for his weight, 1 for the average and when left out. */
+  quick?: number;
   /** In a committed slide. Absent for runners on their feet and for older saves. */
   sliding?: boolean;
   /** Persistent motion of the lead hand or shoe in a slide, including a scramble back. */

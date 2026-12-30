@@ -16,6 +16,7 @@ export { wholeThrow } from "./movedThrow";
 export { pickoffRace } from "./pickoff";
 export * from "./pitch";
 export { pitchAtPlate, type Pitcher3D } from "./pitchFlight3d";
+export { quicknessOf } from "./quickness";
 export { crossingFirst, FIRST_TOUCH, planted, plantTime, slidePoint } from "./slide";
 export * from "./spots";
 export { offRunner, type Ran } from "./struckRunner";

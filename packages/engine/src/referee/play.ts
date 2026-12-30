@@ -163,7 +163,7 @@ const outsIn = (play: LivePlay) => play.outsBefore + play.outs.length;
 // centre or turning toward second before the runner gets there.
 const crossFirst = (r: RunnerNow, fraction: number) => {
   r.along = Math.min(LEG, r.along + (fraction * r.pace) / TICKS);
-  if (r.along === LEG) r.pace = roundBag(r.pace);
+  if (r.along === LEG) r.pace = roundBag(r.pace, r.quick);
 };
 
 const touch = (play: LivePlay, runner: RunnerNow, bag: Bag, facts: PlayFact[], when?: number) => {
@@ -175,7 +175,7 @@ const touch = (play: LivePlay, runner: RunnerNow, bag: Bag, facts: PlayFact[], w
     runner.pace *= TURN.keeps;
   } else {
     runner.along = bag * LEG;
-    runner.pace = runner.sliding || bag === 4 ? 0 : roundBag(runner.pace);
+    runner.pace = runner.sliding || bag === 4 ? 0 : roundBag(runner.pace, runner.quick);
     delete runner.sliding;
   }
   play.reached.push({ id: runner.id, bag, tick: play.tick });

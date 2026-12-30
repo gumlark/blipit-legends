@@ -46,6 +46,7 @@ import {
   landingOf,
   LEG,
   loosePath,
+  quicknessOf,
   readySpot,
   runnerSpot,
   slidePoint,
@@ -163,15 +164,16 @@ export const startPlay = (
   const [off, def] = [batting(game), fielding(game)];
   const style = runningOf(game);
   const runner = (id: PlayerId, base: 0 | 1 | 2 | 3): RunnerNow => {
-    const speed =
-      runSpeed(activePlayer(game, off, id, physical)) * (1 + dice.normal("legs", id) * 0.02);
+    const player = activePlayer(game, off, id, physical);
+    const speed = runSpeed(player) * (1 + dice.normal("legs", id) * 0.02);
+    const quick = quicknessOf(player.body);
     const goes = id === from.going;
     let along = base === 0 ? 0 : base * LEG + (goes ? LEAD[base] + style.lead : SECOND_LEAD[base]);
     let pace = 0;
     if (goes) {
       // Left on the pitcher's first move, after a jump.
       const jump = JUMP + clamp(dice.normal("jump", id), -2.5, 2.5) * JUMP_LUCK;
-      const start = jumpOff(WINDUP + from.flight - jump, speed);
+      const start = jumpOff(WINDUP + from.flight - jump, speed, quick);
       along += start.ran;
       pace = start.pace;
     }
@@ -184,7 +186,7 @@ export const startPlay = (
           : 0.15;
     const starts = goes ? 0 : Math.max(1, Math.round(waits * TICKS));
     return {
-      ...{ id, from: base, touched: base, along, pace, speed, starts },
+      ...{ id, from: base, touched: base, along, pace, speed, quick, starts },
       ...{ mustReturn: false, done: null },
     };
   };
@@ -218,6 +220,7 @@ export const startPlay = (
       ran: 0,
       lunge: null,
       speed: fieldSpeed(player),
+      quick: quicknessOf(player.body),
       arm: armSpeed(player, spot),
       busyUntil:
         from.start === "steal"

@@ -21,14 +21,14 @@ const timeFor = (
 ): number => {
   if (distance <= 0) return 0;
   if (pace < 0)
-    return -pace / brake + timeFor(distance + (pace * pace) / (2 * brake), 0, top, pickup);
+    return -pace / brake + timeFor(distance + (pace * pace) / (2 * brake), 0, top, pickup, brake);
   const from = Math.min(pace, top);
   const build = (top * top - from * from) / (2 * pickup);
   if (distance < build) return (Math.sqrt(from * from + 2 * pickup * distance) - from) / pickup;
   return (top - from) / pickup + (distance - build) / top;
 };
 
-type Mover = Pick<FielderNow, "x" | "z" | "vx" | "vz" | "speed">;
+type Mover = Pick<FielderNow, "x" | "z" | "vx" | "vz" | "speed" | "quick">;
 
 /** Seconds a fielder needs to get within `reach` of a spot, from the way they are moving now. */
 export const fielderTime = (f: Mover, to: GroundSpot, reach: number): number => {
@@ -37,7 +37,8 @@ export const fielderTime = (f: Mover, to: GroundSpot, reach: number): number => 
   const far = hypot(dx, dz);
   if (far <= reach) return 0;
   const pace = (f.vx * dx + f.vz * dz) / far;
-  return timeFor(far - reach, pace, f.speed, FIELDER_PICKUP, FIELDER_BRAKE);
+  const { speed, quick = 1 } = f;
+  return timeFor(far - reach, pace, speed, FIELDER_PICKUP * quick, FIELDER_BRAKE * quick);
 };
 /** Metres a fielder covers in the first seconds from a standing start. */
 export const fromRest = (seconds: number, top: number): number => {
@@ -45,8 +46,8 @@ export const fromRest = (seconds: number, top: number): number => {
   return seconds < build ? (FIELDER_PICKUP * seconds * seconds) / 2 : top * (seconds - build / 2);
 };
 /** Seconds a runner needs for a distance along the bases, from the pace they have now. */
-export const runnerTime = (distance: number, pace: number, top: number): number =>
-  timeFor(distance, pace, top, RUNNER_PICKUP);
+export const runnerTime = (distance: number, pace: number, top: number, quick = 1): number =>
+  timeFor(distance, pace, top, RUNNER_PICKUP * quick, BRAKE * quick);
 
 /** One tick toward a spot, or to a stop. */
 export const moveToward = (
@@ -62,8 +63,9 @@ export const moveToward = (
   // A wet field cuts cleat traction. The wet penalty is a tuning factor,
   // distinct from uniform-on-ground skid friction.
   const grip = body && Number.isFinite(wetness) ? 1 - 0.25 * clamp(wetness, 0, 1) : 1;
-  const brake = body ? Math.min(FIELDER_BRAKE, body.stop * grip) : FIELDER_BRAKE;
-  const drive = body ? Math.min(FIELDER_PICKUP, body.drive) * grip : FIELDER_PICKUP;
+  const quick = f.quick ?? 1;
+  const brake = quick * (body ? Math.min(FIELDER_BRAKE, body.stop * grip) : FIELDER_BRAKE);
+  const drive = quick * (body ? Math.min(FIELDER_PICKUP, body.drive) * grip : FIELDER_PICKUP);
   if (far < 0.05 && hypot(f.vx, f.vz) < Math.min(0.2, brake / TICKS)) {
     f.vx = 0;
     f.vz = 0;
@@ -101,9 +103,9 @@ export const drift = (f: FielderNow): void => {
 export { beginSlide, lineBeside, moveSlide, slideAlong, slidePoint } from "./slide";
 
 /** A runner's pace one tick later: `way` is 1 to go on, -1 to go back, 0 to stop. */
-export const nextPace = ({ pace, speed }: RunnerNow, way: -1 | 0 | 1): number => {
+export const nextPace = ({ pace, speed, quick = 1 }: RunnerNow, way: -1 | 0 | 1): number => {
   const slows = way === 0 || pace * way < 0;
-  const step = (slows ? BRAKE : RUNNER_PICKUP) / TICKS;
+  const step = (quick * (slows ? BRAKE : RUNNER_PICKUP)) / TICKS;
   const aim = way * speed;
   return pace < aim ? Math.min(aim, pace + step) : Math.max(aim, pace - step);
 };
@@ -136,16 +138,21 @@ export const runnerPace = (r: RunnerNow, way: -1 | 0 | 1, gap: number, contested
 /** A right-angle turn on the diamond has limited room. Use a quarter
  * baseline as the effective rounding radius and a = v²/r as the lateral
  * acceleration limit. A slow approach need not shed another fixed percent. */
-export const roundBag = (pace: number): number =>
-  Math.min(pace, Math.sqrt((RUNNER_PICKUP * LEG) / 4));
+export const roundBag = (pace: number, quick = 1): number =>
+  Math.min(pace, Math.sqrt((quick * RUNNER_PICKUP * LEG) / 4));
 
 /** How far a runner has come, and how fast they go, after running from a standstill. */
-export const jumpOff = (seconds: number, speed: number): { ran: number; pace: number } => {
+export const jumpOff = (
+  seconds: number,
+  speed: number,
+  quick = 1,
+): { ran: number; pace: number } => {
+  const pickup = RUNNER_PICKUP * quick;
   const time = Math.max(0, seconds);
-  const build = speed / RUNNER_PICKUP;
+  const build = speed / pickup;
   return {
-    ran: time < build ? (RUNNER_PICKUP * time * time) / 2 : speed * (time - build / 2),
-    pace: clamp(RUNNER_PICKUP * time, 0, speed),
+    ran: time < build ? (pickup * time * time) / 2 : speed * (time - build / 2),
+    pace: clamp(pickup * time, 0, speed),
   };
 };
 /** Seconds lost on every bag rounded, and the share of the pace that is left. */
