@@ -7,7 +7,7 @@ on:
   pull_request:
     branches:
       - master
-      - next
+  workflow_call:
 
 # By the calling workflow's name too, or the workflows that call this one would stop each other.
 concurrency:
