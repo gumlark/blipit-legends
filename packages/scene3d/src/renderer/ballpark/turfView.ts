@@ -12,7 +12,7 @@ export interface TurfRows {
   first: number;
   rows: number;
   every: number;
-  /** How many of the rows that the next larger step skips are still there. */
+  /** How much is left of the rows that the next larger step skips: none, just before it does. */
   between: number;
   /** Metres along the first row where its cells begin, how much farther they do for each metre on, and how many. */
   start: number;
@@ -52,9 +52,6 @@ export const rowsInView = (
     return [on * far, across * far] as const;
   });
   const ons = spots.map(([on]) => on);
-  // The far edge is part of a circle, which bulges between the corners.
-  const bulge = Math.max(...ways.map(({ on, hits }) => (hits >= reach ? Math.abs(on) : 0)), 0);
-  if (bulge && oneWay) ons.push(sign * reach * Math.min(1, bulge));
   const slope = oneWay ? (alongX ? middle.dx / middle.dz : middle.dz / middle.dx) : 0;
   const sides = spots.map(([on, across]) => across - on * slope);
   const [low, high] = [Math.min(...ons) - spread, Math.max(...ons) + spread];
@@ -72,7 +69,7 @@ export const rowsInView = (
   const begins = first * every * cell - on;
   return {
     ...{ alongX, first: first * every, rows, every, cells, slope },
-    between: every === 1 ? 1 : Math.min(1, 2 * (1 - wanted / every)),
+    between: Math.min(1, 2 * (1 - wanted / every)),
     start: across + left + begins * slope,
   };
 };

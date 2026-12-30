@@ -176,19 +176,20 @@ describe("the blades of grass", () => {
   });
 
   it("skip rows by halves when a view runs too far across the lawn, and not at once", () => {
-    const view = (metres: number) =>
-      rowsInView(lens([0, metres, 15], [0, 0, -30], 3), { cell: 0.05, near: 0, far: 90, most: 3000, spread: 0.2 })!; // prettier-ignore
-    let last = view(1);
+    const camera = lens([0, 4, 15], [0, 0, -30], 3);
+    const view = (most: number) => rowsInView(camera, { cell: 0.05, near: 0, far: 90, most, spread: 0.2 })!; // prettier-ignore
+    let last = view(500);
     const steps = new Set<number>();
-    for (let metres = 1; metres < 9; metres += 0.02) {
-      const next = view(metres);
+    for (let most = 500; most < 200_000; most *= 1.01) {
+      const next = view(most);
       expect(Number.isInteger(next.first / next.every)).toBe(true);
       const thick = ({ every, between }: TurfRows): number => (1 + between) / every;
-      expect(Math.abs(Math.log2(thick(next) / thick(last)))).toBeLessThan(0.2);
+      expect(Math.abs(Math.log2(thick(next) / thick(last)))).toBeLessThan(0.05);
       steps.add(next.every);
       last = next;
     }
-    expect(steps.size).toBeGreaterThan(2);
+    expect(Math.min(...steps)).toBe(1);
+    expect(steps.size).toBeGreaterThan(4);
   });
 
   it("get cheaper with every lower setting", () => {

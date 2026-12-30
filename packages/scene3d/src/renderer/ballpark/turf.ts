@@ -151,6 +151,8 @@ if (here > 0.0) {
   // Farther off, tufts of their own height are what is left of the relief.
   high *= 1.0 + (seat.w - 0.5) * 0.8 * (1.0 - 1.0 / turfSize.x);
   float wide = turfLook.y * turfSize.x * (0.7 + 0.6 * dice);
+  // Where rows are left out, the others make up for a part of them.
+  wide *= min(1.7, inversesqrt((1.0 + turfCells.w) / float(2 * turfRows.y)));
   if (heldBall.w > 0.0) {
     // What a ball has pushed aside stands up round it.
     float away = length(vec3(p.x, 0.0, p.y) - heldBall.xyz) / heldBall.w;
