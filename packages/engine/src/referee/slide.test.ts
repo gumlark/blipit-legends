@@ -1,3 +1,5 @@
+import { meet } from "@blipit/physics";
+import R from "@dimforge/rapier3d-compat";
 import { loadPhysics } from "@gumlark/blipit-physics";
 import { beforeAll, describe, expect, it } from "vitest";
 
@@ -18,7 +20,8 @@ import { type PlayFact, tickPlay } from "./play";
 
 let physics: BatPhysics;
 beforeAll(async () => {
-  physics = await loadPhysics();
+  const [solver] = await Promise.all([loadPhysics(), R.init()]);
+  physics = { ...solver, meet: (a, b, seconds) => meet(R, a, b, seconds) };
 });
 
 const player = (pace = 8, bag: Bag = 2, gap = 2.6): RunnerNow => {

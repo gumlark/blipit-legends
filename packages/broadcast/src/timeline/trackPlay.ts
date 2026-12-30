@@ -630,14 +630,12 @@ export class Defense {
     });
   }
 
-  /** Translate a recorded tag the same way as the sliding hand or shoe. */
+  /** Where the glove met a sliding runner. */
   private slideTag(call: BagCall): Vec3 | undefined {
-    const slide = this.play.track.slides?.find(
+    const slid = this.play.track.slides?.some(
       (s) => s.runner === call.runner && s.bag === call.bag && s.start <= call.contactTick,
     );
-    if (!slide || !call.tagPoint) return;
-    const [x, y, z] = call.tagPoint;
-    return [x + bagInset(slide.bag), y, z];
+    return slid && call.tagPoint ? [...call.tagPoint] : undefined;
   }
 
   /** Over to first for a throw, the same whether it will be a good one or not. */

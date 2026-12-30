@@ -1,20 +1,13 @@
 import type { Ballpark, BallSurface, GroundSpot, Weather } from "../contract";
 import { cos, radians, sin } from "../math";
+import { BASES } from "./bases";
 import type { Vector } from "./batPhysics";
 import { GROUND_OF, isDirt, WALL } from "./environment";
-import {
-  BAG_AT,
-  fenceDistance,
-  railCorners,
-  roomAt,
-  sprayOf,
-  validPark,
-  wallHeight,
-} from "./field";
+import { fenceDistance, railCorners, roomAt, sprayOf, validPark, wallHeight } from "./field";
 import { BALL_MASS, dot, RADIUS } from "./impact";
 import { MOUND } from "./mound";
 import { acceleration, airAt } from "./pitchFlight3d";
-import type { Surface, Thing, WallLine } from "./solid";
+import type { Surface, WallLine } from "./solid";
 import { dragOf, ROLL } from "./spinningPath";
 
 /** The baseball for whoever moves it. The bounce and grip of every surface were measured with it. */
@@ -41,34 +34,6 @@ const surfaceOf = ({ restitution, friction, pace }: BallSurface): Surface => ({
   bounce: restitution,
   grip: friction,
   ...(pace !== undefined && { pace }),
-});
-
-/** Half the width of a base, and its height. The app draws the same. */
-const BASE_HALF = 0.2286;
-const BASE_HEIGHT = 0.064;
-/**
- * Rubber over padding, a little livelier than the padded wall. An estimate: nobody seems to have
- * measured how a baseball leaves one.
- */
-const BASE = { bounce: 0.42, grip: 0.5 };
-/** Turned by 45 degrees, so that two of its sides run along the base paths. */
-const EIGHTH = { x: 0, y: sin(radians(22.5)), z: 0, w: cos(radians(22.5)) };
-
-/** First, second and third. All of first and third is in fair ground, second is on its corner. */
-const BASES: readonly Thing[] = ([1, 2, 3] as const).map((bag) => {
-  const [x, z] = BAG_AT[bag];
-  const inward = BASE_HALF * Math.SQRT2 * (bag === 1 ? -1 : bag === 3 ? 1 : 0);
-  return {
-    id: `base ${bag}`,
-    kind: "base",
-    pose: { position: { x: x + inward, y: BASE_HEIGHT / 2, z }, turn: EIGHTH },
-    parts: [
-      {
-        shape: { kind: "box", half: { x: BASE_HALF, y: BASE_HEIGHT / 2, z: BASE_HALF } },
-        surface: BASE,
-      },
-    ],
-  };
 });
 
 /**
