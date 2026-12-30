@@ -1,3 +1,4 @@
+import { takeCarried } from "@blipit/analytics";
 import {
   matchesTransfer,
   transferMessage,
@@ -5,10 +6,12 @@ import {
   type TransferStep,
 } from "@gumlark/blipit-core/progress";
 
-/** Two answers from the frame that the shared list of steps doesn't have yet: whether something was
+/** Answers from the frame that the shared list of steps doesn't have yet: whether something was
  * played there, and why a copy couldn't be made. */
 export const HERE = "here" as TransferStep;
 export const FAILED = "failed" as TransferStep;
+/** The opt-out, the "No thanks" and the visit dates there, sent ahead of the answer. */
+export const CARRIED = "carried" as TransferStep;
 
 /** An old version there answers nothing at all, and a slow phone needs a while. */
 const ANSWER_MS = 20_000;
@@ -57,9 +60,10 @@ export function askOldAddress(origin = location.origin): OldAddress | null {
     matchesTransfer(event, frame.contentWindow!, from, type);
   const say = (type: TransferStep) => frame.contentWindow?.postMessage(transferMessage(type), from);
 
-  const played = next(ANSWER_MS, (event) =>
-    isFrom(event, HERE) ? { value: event.data.payload === "yes" } : undefined,
-  );
+  const played = next(ANSWER_MS, (event) => {
+    if (isFrom(event, CARRIED)) takeCarried(window, String(event.data.payload));
+    return isFrom(event, HERE) ? { value: event.data.payload === "yes" } : undefined;
+  });
   document.body.append(frame);
   return {
     played,

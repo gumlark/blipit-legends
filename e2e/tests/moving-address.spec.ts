@@ -109,6 +109,19 @@ test.describe("without a second window", () => {
     await expect(page.getByRole("link", { name: "Download backup" })).toBeVisible({ timeout });
   });
 
+  test("the dates of past visits come along, so that nobody counts as new", async ({ page }) => {
+    const note = { first: "2026-07-06", made: "2026-07-08", day: "2026-12-01" };
+    await page.evaluate(
+      (note) => localStorage.setItem("blipit:visitDates", JSON.stringify(note)),
+      note,
+    );
+    await page.goto(to + "/");
+    await expect(notice(page)).toBeVisible({ timeout });
+    expect(
+      await page.evaluate(() => JSON.parse(localStorage.getItem("blipit:visitDates")!)),
+    ).toMatchObject({ first: note.first, made: note.made });
+  });
+
   test("a game open on the old address is no reason to lose anything", async ({ page }) => {
     const playing = await page.context().newPage();
     await playing.goto(from + "/");
@@ -158,6 +171,12 @@ test.describe("without a second window", () => {
       await expect(page.locator("iframe")).toHaveCount(0);
     });
   });
+});
+
+test("Don't count me goes to the window that Copy to opens", async ({ page }) => {
+  await page.evaluate(() => localStorage.setItem("blipit:countingOff", "1"));
+  const receiver = await copy(page);
+  expect(await receiver.evaluate(() => localStorage.getItem("blipit:countingOff"))).toBe("1");
 });
 
 test("shows what is already on the new address beside the copy", async ({ page }) => {

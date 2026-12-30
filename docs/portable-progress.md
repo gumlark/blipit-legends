@@ -43,6 +43,16 @@ Home on legends.blipit.net and staging.legends.blipit.net asks the old address o
 
 After a copy, the page tells players who installed BlipIt from the old address how to replace that app.
 
+## What isn't a game: counting
+
+The copy holds games and settings, never what is counted about a player. The old address sends that separately (`readCarried`, `takeCarried` in `packages/analytics`), in the hidden frame and to the window that **Copy to** opens:
+
+- **"Don't count me"** and a **"No thanks"** to recording. An opt-out also forgets the dates noted on the new address.
+- **The dates of past visits**, so a returning player isn't counted as new. The older history wins.
+- A **yes to recording** stays behind, so the new address asks again.
+
+A backup file doesn't carry any of it. The first page view on the new address can happen before the old one has answered.
+
 ## When a copy is cut off
 
 - **Too little room.** `src/recover/room.ts` compares the size of the copy with what the browser allows this site, before anything is written. Browsers don't say how much the device itself has left, so a write can still fail. Then the half copy is deleted, also when it stopped while still opening, and the old game stays in use.
