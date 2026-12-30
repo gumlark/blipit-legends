@@ -12,7 +12,7 @@ const choice = vi.hoisted(() => ({ QUESTION_IS_ON: true }));
 vi.mock("@feat/recording/recorder", () => recorder);
 vi.mock("@feat/recording/switch", () => choice);
 
-const reporter = (answer?: "yes" | "no"): Reporter => {
+const reporter = (answer?: "yes" | "no" | "off"): Reporter => {
   const made = {
     answer,
     setAnswer: vi.fn((next) => (made.answer = next)),
@@ -63,11 +63,11 @@ it("records after a yes, and stops when the player changes their mind", async ()
   render(<RecordingQuestion />);
   startRecordingIfAllowed();
   expect(recorder.startRecorder).not.toHaveBeenCalled();
-  click("Allow recording");
+  click("OK");
   await waitFor(() => expect(recorder.startRecorder).toHaveBeenCalledWith(window.blipitReport));
   expect(screen.getByRole("button", { name: /Screen recording is on/ })).toHaveFocus();
   click(/Screen recording is on/);
-  expect(screen.getByRole("heading", { name: /May we record/ })).toHaveFocus();
+  expect(screen.getByRole("heading", { name: /Can we record/ })).toHaveFocus();
   click("No thanks");
   await waitFor(() => expect(recorder.stopRecorder).toHaveBeenCalled());
   expect(window.blipitReport!.setAnswer).toHaveBeenLastCalledWith("no");
@@ -83,10 +83,36 @@ it("keeps counting separate from recording and lets players stop both", async ()
   click("Don’t count me");
   expect(window.blipitReport!.answer).toBe("off");
   click(/Counting and recording are off/);
-  click("Count visits only");
+  expect(screen.getByText(/turns it on again/)).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Don’t count me" })).not.toBeInTheDocument();
+  click("No thanks");
   expect(window.blipitReport!.answer).toBe("no");
   await Promise.resolve();
   expect(recorder.startRecorder).not.toHaveBeenCalled();
+});
+
+it.each([
+  [undefined, "no"],
+  ["yes", "yes"],
+  ["no", "no"],
+  ["off", "off"],
+] as const)("never takes closing for a yes: %s becomes %s", async (before, after) => {
+  window.blipitReport = reporter(before);
+  render(<RecordingQuestion />);
+  if (before) click(/Change/);
+  click("Close");
+  expect(window.blipitReport.answer).toBe(after);
+  expect(screen.queryByRole("heading")).not.toBeInTheDocument();
+  await Promise.resolve();
+  if (!before) expect(recorder.startRecorder).not.toHaveBeenCalled();
+});
+
+it("links to the studio's policy", () => {
+  render(<RecordingQuestion />);
+  expect(screen.getByRole("link", { name: "Full privacy policy" })).toHaveAttribute(
+    "href",
+    "https://gumlark.com/privacy",
+  );
 });
 
 it("doesn't ask again after a no, nor record", async () => {
@@ -94,7 +120,7 @@ it("doesn't ask again after a no, nor record", async () => {
   render(<RecordingQuestion />);
   startRecordingIfAllowed();
   await Promise.resolve();
-  expect(screen.queryByText(/May we record/)).not.toBeInTheDocument();
+  expect(screen.queryByText(/Can we record/)).not.toBeInTheDocument();
   expect(recorder.startRecorder).not.toHaveBeenCalled();
 });
 
