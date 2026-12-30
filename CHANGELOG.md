@@ -2,6 +2,11 @@
 
 Every release of BlipIt Baseball Legends, newest first. Releases began in December 2026.
 
+## 3.9.2
+
+- Shaving a player or giving them another beard or hairstyle no longer leaves a flat patch on their face: the skin there has its pores, folds and shade again.
+- Eyebrow color and thickness now follow each player's own eyebrows, and thicker eyebrows are thicker on every face.
+
 ## 3.9.1
 
 - In 3D the ball no longer seems to float: its shadow touches it on the ground, and it has one in far shots too.
