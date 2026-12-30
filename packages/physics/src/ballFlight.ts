@@ -134,9 +134,10 @@ const putUp = (R: Rapier, world: World, ball: Ball, obstacle: Obstacle, seconds:
   });
 };
 
-/** Which of the things that are up is nearest to a spot. The first of two that are as near. */
-const nearest = (obstacles: readonly Obstacle[], spot: Vector): Name => {
-  let [name, least]: [Name, number] = [GROUND, Infinity];
+/** What pushed a ball at this spot: the nearest thing, or null if that is the ground. */
+const pusherOf = (obstacles: readonly Obstacle[], spot: Vector, push: Vector): Name | null => {
+  // The ground pushes up and holds the ball back by less than that. A wall pushes it aside.
+  let [name, least]: [Name | null, number] = [null, push.y > flat(push) ? spot.y : Infinity];
   for (const { thing, colliders } of obstacles) {
     for (const collider of colliders ?? []) {
       // Rapier knows the true shape of a hull. `gap` only knows the box around it.
@@ -291,15 +292,14 @@ export const flyBall = (
         turn = { x: turn.x * kept, y: turn.y, z: turn.z * kept };
         body.setLinvel(velocity, true);
         body.setAngvel(turn, true);
-      } else if (
-        lengthOf({
+      } else if (close) {
+        const push = {
           x: velocity.x - before.x - pull.x / hz,
           y: velocity.y - before.y - pull.y / hz,
           z: velocity.z - before.z - pull.z / hz,
-        }) > BLOW &&
-        close
-      )
-        touch = nearest(obstacles, at);
+        };
+        if (lengthOf(push) > BLOW) touch = pusherOf(obstacles, at, push);
+      }
       // One that comes down faster is about to bounce.
       if (down && !everDown && velocity.y > -MIN_HOP) {
         everDown = true;

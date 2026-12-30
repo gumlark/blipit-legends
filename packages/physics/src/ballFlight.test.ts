@@ -352,6 +352,18 @@ describe("flyBall", () => {
     }
   });
 
+  it("doesn't name a wall near a ball that only skims the ground", () => {
+    const line = { from: [0.4, 2], to: [0.4, -2], height: 2, surface: hard } as const;
+    const things = [wall({ id: "fence", kind: "wall" }, line)];
+    const skims = at({ x: 10, y: -0.6, z: 0 }, { position: { x: 0, y: 0.044, z: 0 } });
+    const touches = fly(hardball, skims, { ...open, things }, ({ seconds }) => seconds > 0.06)
+      .filter(({ touch }) => touch)
+      .map(({ position, touch }) => ({ kind: touch!.kind, x: position.x }));
+    expect(touches.map(({ kind }) => kind)).toEqual(["ground", "wall"]);
+    expect(touches[0].x).toBeLessThan(0.2);
+    expect(touches[1].x).toBeGreaterThan(0.3);
+  });
+
   it("gives the same path again, whatever flew before", () => {
     const thrown = at({ x: 30, y: 8, z: -20 }, { spin: { x: 100, y: 20, z: 180 } });
     const first = fly(hardball, thrown);
