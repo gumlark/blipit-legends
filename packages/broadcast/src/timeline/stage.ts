@@ -16,6 +16,7 @@ import type {
   ActorRole,
   ActorSegment,
   ActorTrack,
+  Lying,
   PathKey,
   ReachConstraint,
   ShotKind,
@@ -27,7 +28,7 @@ import { resolveBatterPlayerId } from "@feat/gameplay/context/resolveBatterPlaye
 
 import type { ActorOptions } from "./actorDraft";
 import { battingSide, defenseOf, helmetOf, pitchingHand, throwingHand } from "./cast";
-import { maskLeft } from "./maskOff";
+import { gearLeft } from "./looseGear";
 import type { PlayScript } from "./playScript";
 
 /** Who was where when the previous script ended, so the next one starts from there. */
@@ -48,8 +49,8 @@ export interface StagePlayer {
   hasBall?: boolean;
   /** A catcher who is still down behind the plate. */
   crouched?: boolean;
-  /** Where the mask lies that a catcher has thrown off. */
-  mask?: GroundPoint;
+  /** Where his mask, helmet or cap lies, if it is off. */
+  gear?: Lying;
 }
 
 export interface Stage {
@@ -134,8 +135,8 @@ export const stageAfter = (script: PlayScript, t = script.duration): Stage => {
     const player: StagePlayer = { role, team, playerId, throws, equipment, at, yaw, hasBat };
     if (role === "C") {
       player.crouched = pose.pelvis[1] < DOWN;
-      player.mask = maskLeft(track, t);
     }
+    player.gear = gearLeft(track, t);
     if (
       role === "P" &&
       event.kind === "pitch" &&
