@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -15,7 +15,7 @@ const workflows = join(root, ".github/workflows");
 const workflow = readFileSync(join(workflows, "ci.yml"), "utf8");
 const broadcastJob = workflow.split("\n  broadcast:\n")[1].split("\n  # The required check.")[0];
 const browserWorkflow = readFileSync(join(workflows, "playwright-e2e.yml"), "utf8");
-const browserJob = browserWorkflow.split("\n  e2e:\n")[1].split("\n  required-names:\n")[0];
+const browserJob = browserWorkflow.split("\n  e2e:\n")[1].split("\n  again:\n")[0];
 
 const broadcastParts = (job = broadcastJob) => {
   const matrix = job.match(/^      matrix:\n([\s\S]*?)^    steps:/m)?.[1];
@@ -94,7 +94,7 @@ test("historical rounded averages improve held-out balance without changing hist
 test("one ready PR cannot block another PR or master on a shared shard", () => {
   for (const [source, job, prefix, size] of [
     [workflow, broadcastJob, "ci-", 6],
-    [browserWorkflow, browserJob, "playwright-e2e-", 10],
+    [browserWorkflow, browserJob, "playwright-e2e-", 11],
   ]) {
     // A run may supersede its own stale revision. Independent runs share only runner capacity.
     assert.match(source, /^  push:\n    branches:\n      - master$/m);
@@ -110,7 +110,7 @@ test("one ready PR cannot block another PR or master on a shared shard", () => {
   assert.match(browserJob, /^    if: \$\{\{ !cancelled\(\) && /m);
   assert.match(
     browserJob,
-    /^    name: E2E \(\$\{\{ matrix\.browser \}\}-\$\{\{ matrix\.browser == 'league' && 'shard' \|\| 'part' \}\}-\$\{\{ matrix\.shardIndex \}\}\)$/m,
+    /^    name: E2E \(\$\{\{ matrix\.browser \}\}-part-\$\{\{ matrix\.shardIndex \}\}\)$/m,
   );
   assert.match(
     browserJob,
@@ -118,7 +118,7 @@ test("one ready PR cannot block another PR or master on a shared shard", () => {
   );
   assert.match(browserJob, /name: Require successful browser selection[\s\S]*?run: exit 1/);
   const rows = [...browserJob.matchAll(/- browser: (\w+)\n\s+shardIndex: (\d+)/g)];
-  assert.equal(rows.length, 10);
+  assert.equal(rows.length, 11);
   assert.deepEqual(
     expectedPlaywrightReports.slice().sort(),
     rows.map(([, browser, index]) => "report-" + browser + "-" + index + ".zip").sort(),
@@ -167,22 +167,30 @@ test("the checks that master asks for by name fail when any part of the browser 
     "webkit-shard-1",
     "webkit-shard-2",
     "webkit-shard-3",
+    "league-shard-1",
   ]);
-  assert.match(job, /^    needs: \[e2e\]$/m);
+  assert.match(job, /^    needs: \[e2e, again\]$/m);
   assert.match(job, /^    if: \$\{\{ !cancelled\(\) && /m);
   assert.match(job, /RESULT: \$\{\{ needs\.e2e\.result \}\}/);
-  const script = job.match(/run: (.+)$/m)[1];
-  for (const [result, status] of [
-    ["success", 0],
-    ["failure", 1],
-    ["cancelled", 1],
-    ["skipped", 1],
-  ])
-    assert.equal(
-      spawnSync("bash", ["-e", "-c", script], { env: { ...process.env, RESULT: result } }).status,
-      status,
-      result,
-    );
+  assert.match(job, /AGAIN: \$\{\{ needs\.again\.result \}\}/);
+  const script = job.match(/run: \|\n((?:          .*\n)+)/)[1].replace(/^          /gm, "");
+  const cwd = mkdtempSync(join(tmpdir(), "required-names-"));
+  const ends = (RESULT, AGAIN) =>
+    spawnSync("bash", ["-e", "-c", script], { cwd, env: { ...process.env, RESULT, AGAIN } }).status;
+  const all = ["success", "failure", "cancelled", "skipped"];
+  try {
+    // Nothing failed, so nothing ran again.
+    for (const result of all) assert.equal(ends(result, "skipped") === 0, result === "success");
+    // Handed-over failures count until they have passed, also when the job for that didn't start.
+    mkdirSync(join(cwd, "failed"));
+    writeFileSync(join(cwd, "failed/webkit-1.txt"), "[tablet] › home.spec.ts › opens");
+    for (const result of all) {
+      assert.equal(ends("success", result) === 0, result === "success");
+      assert.notEqual(ends("failure", result), 0);
+    }
+  } finally {
+    rmSync(cwd, { recursive: true });
+  }
 });
 
 test("jobs time out and retain all merge inputs for retries", () => {

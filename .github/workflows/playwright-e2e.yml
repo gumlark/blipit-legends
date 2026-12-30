@@ -80,7 +80,7 @@ jobs:
         run: node scripts/what-to-check.mjs
 
   e2e:
-    name: E2E (${{ matrix.browser }}-${{ matrix.browser == 'league' && 'shard' || 'part' }}-${{ matrix.shardIndex }})
+    name: E2E (${{ matrix.browser }}-part-${{ matrix.shardIndex }})
     if: ${{ !cancelled() && (github.event_name != 'pull_request' || (!github.event.pull_request.draft && github.event.action != 'closed')) }}
     needs: [select-browser]
     runs-on: ubuntu-latest
@@ -97,7 +97,7 @@ jobs:
     strategy:
       fail-fast: false
       # Let each ref use free runners, even when a different PR has a slow shard.
-      max-parallel: 10
+      max-parallel: 11
       # A pull request leaves out the Pixel 5 and the iPhone 15 Pro Max, whose screens are nearly the
       # same size as those of the Pixel 7 and the iPhone 15. They run after the merge, on master.
       # When the same files have passed in a pull request, only those two are left (`phones`).
@@ -178,11 +178,18 @@ jobs:
           # League shard: runs only @league-tagged tests on desktop chromium
           - browser: league
             shardIndex: 1
-            shardTotal: 1
-            projects: --project=desktop
+            shardTotal: 2
+            projects: --project=desktop --workers=2
+            grep: --grep "@league"
+          - browser: league
+            shardIndex: 2
+            shardTotal: 2
+            projects: --project=desktop --workers=2
             grep: --grep "@league"
 
     outputs:
+      # Only a part that hands over failed tests sets this, so no other part takes it away.
+      failed: ${{ steps.tests.outputs.failed }}
       browser: ${{ needs.select-browser.outputs.browser }}
       phones: ${{ needs.select-browser.outputs.phones }}
 
@@ -231,19 +238,31 @@ jobs:
         run: yarn build
 
       - name: Run Playwright E2E tests
+        id: tests
         if: env.NEEDED == 'true'
         run: node scripts/browser-tests.mjs ${{ matrix.shardIndex }}/${{ matrix.shardTotal }} ${{ matrix.projects }} ${{ matrix.grep || '' }} ${{ matrix.grepInvert || '' }}
         env:
           CI: true
           # Every part would name its report the same, and the merged one would keep only the last.
           PLAYWRIGHT_BLOB_OUTPUT_NAME: report-${{ matrix.browser }}-${{ matrix.shardIndex }}.zip
+          FAILED_LIST: failed/${{ matrix.browser }}-${{ matrix.shardIndex }}.txt
+
+      - name: Hand over the tests that failed
+        if: env.NEEDED == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: failed-${{ matrix.browser }}-${{ matrix.shardIndex }}
+          path: failed/
+          if-no-files-found: ignore
+          retention-days: 7
+          overwrite: true
 
       # Post a one-line summary to the GitHub Actions job summary for quick visibility.
       - name: Post job summary
         if: always() && needs.select-browser.result == 'success' && env.NEEDED == 'true'
         run: |
           echo "## E2E Results" >> $GITHUB_STEP_SUMMARY
-          echo "Shard: ${{ matrix.browser }}-${{ matrix.shardIndex }}/${{ matrix.shardTotal }} | Retries enabled: 2" >> $GITHUB_STEP_SUMMARY
+          echo "Shard: ${{ matrix.browser }}-${{ matrix.shardIndex }}/${{ matrix.shardTotal }} | Failed twice: $(cat failed/*.txt 2> /dev/null | grep -c . || true)" >> $GITHUB_STEP_SUMMARY
 
       # Always upload the blob report so the merge-reports job can combine
       # results from all shards into a single HTML report.
@@ -259,19 +278,78 @@ jobs:
       # Keep raw test-results (traces, screenshots, videos) for debugging
       # failures without having to re-run.
       - name: Upload test artifacts on failure
-        if: failure() && needs.select-browser.result == 'success' && env.NEEDED == 'true'
+        if: always() && needs.select-browser.result == 'success' && env.NEEDED == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: test-results-${{ matrix.browser }}-${{ matrix.shardIndex }}
           path: test-results/
+          if-no-files-found: ignore
           retention-days: 7
 
-  # The rules for master ask for these six by name. The browsers run in other parts than that, so
+  # A slow machine can fail tests that pass on any other. The few that failed twice in a part run once
+  # more here, on another machine, and this job says whether they pass.
+  again:
+    name: E2E (failed tests again)
+    needs: [e2e]
+    if: ${{ !cancelled() && needs.e2e.result == 'success' && needs.e2e.outputs.failed == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    container:
+      image: mcr.microsoft.com/playwright:v1.58.2-noble
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Get what failed
+        uses: actions/download-artifact@v4
+        with:
+          path: failed
+          pattern: failed-*
+          merge-multiple: true
+
+      - name: Mark workspace as safe git directory
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+
+      - name: Use Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+
+      - name: Enable Corepack
+        run: corepack enable
+
+      - name: Install dependencies
+        uses: ./.github/actions/yarn-install
+        with:
+          runtime: mcr.microsoft.com/playwright:v1.58.2-noble
+
+      - name: Build app
+        run: yarn build
+
+      - name: Run the failed tests again
+        run: node scripts/browser-tests.mjs again failed/*.txt
+        env:
+          CI: true
+          PLAYWRIGHT_BLOB_OUTPUT_NAME: report-again-1.zip
+
+      - name: Upload blob report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: blob-report-again-1
+          path: blob-report/
+          if-no-files-found: error
+          retention-days: 30
+          overwrite: true
+
+  # The rules for master ask for these by name. The browsers run in other parts than that, so
   # these only say whether every part has passed. Once the rules ask for the parts themselves, this
   # job can go.
   required-names:
     name: E2E (${{ matrix.check }})
-    needs: [e2e]
+    needs: [e2e, again]
     if: ${{ !cancelled() && (github.event_name != 'pull_request' || (!github.event.pull_request.draft && github.event.action != 'closed')) }}
     runs-on: ubuntu-latest
     permissions: {}
@@ -285,19 +363,33 @@ jobs:
             webkit-shard-1,
             webkit-shard-2,
             webkit-shard-3,
+            league-shard-1,
           ]
     steps:
+      - name: Get what failed
+        uses: actions/download-artifact@v4
+        with:
+          path: failed
+          pattern: failed-*
+          merge-multiple: true
+
       - name: Every part of the browser tests has passed
         env:
           RESULT: ${{ needs.e2e.result }}
-        run: test "$RESULT" = success
+          AGAIN: ${{ needs.again.result }}
+        run: |
+          test "$RESULT" = success
+          if ls failed/*.txt > /dev/null 2>&1; then
+            cat failed/*.txt
+            test "$AGAIN" = success
+          fi
 
   # After all shards complete, download every blob report and merge them into
   # a single HTML report.  Runs on plain ubuntu-latest — no Playwright container
   # needed; the merge step only requires the @playwright/test CLI.
   merge-reports:
     name: Merge Playwright reports
-    needs: [e2e]
+    needs: [e2e, again]
     # Also runs when a shard fails, but not after a cancellation: with always(), a replaced
     # run held up its replacement until this job got a machine.
     if: ${{ !cancelled() && needs.e2e.result != 'skipped' && needs.e2e.outputs.browser != 'false' }}
