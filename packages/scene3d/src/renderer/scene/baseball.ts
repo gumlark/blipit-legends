@@ -114,6 +114,19 @@ varying vec2 vBlur;
 
 const SEWING = /* glsl */ `
 ${VARYINGS}
+uniform float ground;
+uniform float soil;
+uniform vec3 below;
+float corner(vec3 p) { return fract(sin(dot(p, vec3(12.9, 78.2, 37.7))) * 4375.5); }
+float lumps(vec3 p) {
+  vec3 i = floor(p), f = fract(p);
+  f *= f * (3.0 - 2.0 * f);
+  vec2 o = vec2(0.0, 1.0);
+  return mix(
+    mix(mix(corner(i), corner(i + o.yxx), f.x), mix(corner(i + o.xyx), corner(i + o.yyx), f.x), f.y),
+    mix(mix(corner(i + o.xxy), corner(i + o.yxy), f.x), mix(corner(i + o.xyy), corner(i + o.yyy), f.x), f.y),
+    f.z);
+}
 // How much of a stretch from a to b a spot of this width covers.
 float within(float a, float b, float x, float width) {
   return clamp((x - a) / width + 0.5, 0.0, 1.0) * clamp((b - x) / width + 0.5, 0.0, 1.0);
@@ -148,8 +161,36 @@ export interface Smear {
   value: Vector3;
 }
 
+/** What lies around a ball. */
+export interface Surroundings {
+  /** 1 on the ground, 0 out of its reach. */
+  ground: { value: number };
+  /** The color that light has when it comes up from there. */
+  below: { value: Vector3 };
+  /** How dirty the leather is, 0 to 1. */
+  soil: { value: number };
+}
+
+/** On the ground it keeps the sky's light from its own underside; the little that is left is the ground's. */
+const RESTING = /* glsl */ `
+float facesDown = smoothstep(-0.55, 0.9, -inverseTransformDirection(normal, viewMatrix).y);
+vec3 fromBelow = mix(vec3(1.0), below * mix(1.0, 0.3, facesDown), ground * facesDown);
+reflectedLight.indirectDiffuse *= fromBelow;
+reflectedLight.indirectSpecular *= fromBelow;`;
+
+/** Scuffs and smudges, on the same places of the leather however it turns. */
+const DIRTY = /* glsl */ `
+if (soil > 0.0) {
+  float patches = lumps(vCover * 2.3 + 4.0) * 0.6 + lumps(vCover * 6.0) * 0.4;
+  float grit = lumps(vCover * 21.0);
+  float smudge = smoothstep(0.72 - 0.42 * soil, 0.9 - 0.25 * soil, patches + 0.22 * (grit - 0.5));
+  float specks = smoothstep(0.74, 0.86, grit) * smoothstep(0.3, 0.6, patches);
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.30, 0.175, 0.105), clamp(soil * 0.12 + smudge * 0.55 + soil * specks * 0.5, 0.0, 0.8));
+}`;
+
 function sew(this: MeshStandardMaterial, shader: WebGLProgramParametersWithUniforms): void {
   shader.uniforms.smear = this.userData.smear as Smear;
+  Object.assign(shader.uniforms, this.userData.around as Surroundings);
   shader.vertexShader = shader.vertexShader
     .replace(
       "#include <common>",
@@ -177,7 +218,7 @@ function sew(this: MeshStandardMaterial, shader: WebGLProgramParametersWithUnifo
       diffuseColor.rgb *= 1.0 - 0.14 * felt * within(-0.14, 0.14, vSeam.y, max(0.05, seamWidth.y));
       // Run together, thread and leather would look as good as white: keep the seam in sight.
       float mixed = smoothstep(0.02, 0.09, seamWidth.y);
-      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.42, 0.012, 0.022), min(1.0, thread * (1.0 + 1.1 * mixed)));`,
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.42, 0.012, 0.022), min(1.0, thread * (1.0 + 1.1 * mixed)));${DIRTY}`,
     )
     .replace(
       "#include <roughnessmap_fragment>",
@@ -189,6 +230,7 @@ function sew(this: MeshStandardMaterial, shader: WebGLProgramParametersWithUnifo
       float ridge = 0.0009 * exp(-pow((side - 0.055) / 0.045, 2.0)) + 0.00045 * thread + 0.000006 * grain(vCover * 1.6);
       if (felt > 0.0) normal = normalize(mix(normal, bumped(-vViewPosition, normal, ridge), felt));`,
     )
+    .replace("#include <aomap_fragment>", `#include <aomap_fragment>${RESTING}`)
     .replace(
       "#include <emissivemap_fragment>",
       "#include <emissivemap_fragment>\ntotalEmissiveRadiance *= diffuseColor.rgb;",
@@ -202,6 +244,11 @@ export const baseballMaterial = (): MeshStandardMaterial => {
     roughness: 0.55,
   });
   material.userData.smear = { value: new Vector3() } satisfies Smear;
+  material.userData.around = {
+    ground: { value: 0 },
+    below: { value: new Vector3(1, 1, 1) },
+    soil: { value: 0 },
+  } satisfies Surroundings;
   material.onBeforeCompile = sew;
   return material;
 };

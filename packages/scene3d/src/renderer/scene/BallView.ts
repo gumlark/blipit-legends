@@ -6,10 +6,12 @@ import { BALL_RADIUS } from "../../field/geometry";
 import { groundHeight } from "../../field/ground";
 import type { BallTurn } from "../../timeline/ballTurn";
 import type { BallSegment } from "../../timeline/types";
+import { type Surface, surfaceAt } from "../ballpark/surface";
 import { movesByItself } from "../finish/moving";
-import type { Smear } from "./baseball";
+import { soilOf } from "./ballSoil";
+import type { Smear, Surroundings } from "./baseball";
 import { baseballMaterial, baseballShape } from "./baseball";
-import { FAR_BALL, shadowBall } from "./contactSources";
+import { shadowBall } from "./contactSources";
 
 /** Smallest share of the picture's height the ball may shrink to, so a phone can follow it. */
 const MIN_SCREEN = 0.0052;
@@ -39,6 +41,9 @@ const touchedAt = (
   return y - groundHeight(x, z) > BOUNCE ? after.from : null;
 };
 
+const isHeld = (ball: readonly BallSegment[], t: number): boolean =>
+  (ball.findLast(({ t0 }) => t0 <= t) ?? ball[0])?.kind === "held";
+
 /** 0 where the ball has to fit a hand, a glove or the bat, 1 where it is on its own. */
 export const freedomOf = ({ ball }: Pick<BallMoment, "ball">, t: number, at: Vec3): number => {
   let now = 0;
@@ -57,8 +62,23 @@ export const freedomOf = ({ ball }: Pick<BallMoment, "ball">, t: number, at: Vec
   return k * k * (3 - 2 * k);
 };
 
-/** Light of its own: enough to follow a speck across the grass, hardly any up close. */
+/**
+ * Light of its own: enough to follow a speck across the grass or against the sky, hardly any up
+ * close. On the ground nothing is behind it but the ground, and a glow makes it look pasted on.
+ */
 const GLOW = { near: 0.08, far: 0.25, followed: 0.4 };
+/** Metres off the ground at which it may shine as in the air. */
+const ALOFT = 1.2;
+/** Metres off the ground up to which its own shadow and the color of the ground reach it. */
+const NEAR_GROUND = 0.12;
+/** Metres that it settles into the ground, which is not as hard as a floor. */
+const SETTLES = 0.004;
+/** What light that comes back up from the ground does to white leather. */
+const FROM_BELOW: Record<Surface, Vec3> = {
+  grass: [0.82, 0.94, 0.62],
+  dirt: [1.12, 0.78, 0.66],
+  chalk: [1, 0.94, 0.86],
+};
 /** Seconds a television camera's shutter is open for one picture of play at full speed. */
 const SHUTTER = 1 / 2000;
 
@@ -126,15 +146,25 @@ export class BallView {
     const freedom = freedomOf({ ball }, time, at);
     const size = 1 + grown * freedom;
     this.mesh.scale.setScalar(size);
-    this.mesh.castShadow = size < FAR_BALL;
-    // However large it is drawn, it lies on the ground and not in it.
-    this.mesh.position.y = Math.max(BALL_RADIUS * size + groundHeight(x, z), y);
+    // One dot of the shadow map is often larger than a ball, so the shadow of one that is on its own
+    // is drawn exactly instead (see shadowBall). In a hand or a glove it shades what holds it.
+    this.mesh.castShadow = isHeld(ball, time);
+    const ground = groundHeight(x, z);
+    const up = Math.max(0, y - ground - BALL_RADIUS);
+    // However large it is drawn, it lies on the ground, and hardly in it.
+    const settled = SETTLES * Math.max(0, 1 - up / (2 * SETTLES));
+    this.mesh.position.y = Math.max(BALL_RADIUS * size + ground, y) - settled;
     const { material } = this.mesh;
     const far = Math.min(1, Math.max(0, wanted / 2));
     // From below, against the sky, it would be nearly black.
-    material.emissiveIntensity = this.followed
-      ? GLOW.followed
-      : GLOW.near + (GLOW.far - GLOW.near) * far;
+    const aloft = Math.min(1, up / ALOFT);
+    const speck = Math.min(1, Math.max(0, wanted - 1));
+    const inAir = this.followed ? GLOW.followed : GLOW.near + (GLOW.far - GLOW.near) * far;
+    material.emissiveIntensity = GLOW.far * speck * (1 - aloft) + inAir * aloft;
+    const around = material.userData.around as Surroundings;
+    around.ground.value = Math.max(0, 1 - up / NEAR_GROUND);
+    around.below.value.set(...FROM_BELOW[surfaceAt([x, z])]);
+    around.soil.value = soilOf(ball, time);
     // Drawn larger than life, it still spins and rolls, until it is a speck without seams. In a
     // hand that far away nobody sees how it is turned.
     const seen = wanted < (freedom > 0 ? SPECK : 1) ? turned?.() : undefined;

@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import { BALL_RADIUS, RUBBER } from "../../field/geometry";
 import { groundHeight } from "../../field/ground";
 import { REST_SKELETON, sampleMotion, solvePose } from "../../motion";
+import type { BallSegment } from "../../timeline/types";
 import { CharacterRig } from "../characters/rig";
 import { BallView } from "./BallView";
 import { createContactLayer } from "./contactShadows";
@@ -80,18 +81,19 @@ describe("ground contact under moving objects", () => {
       view.update(at, { time: 0, ball: [{ kind: "dead", t0: 0, t1: 1, at }] }, camera);
       return frame();
     };
-    const patch = show(0)[0];
+    const [patch, sun] = show(0);
     expect(patch.centre.y).toBeCloseTo(h, 2);
-    // Dark enough to close the gap that the shadow map leaves right under it.
-    expect(patch.power).toBeGreaterThan(0.8);
-    const ball = scene.children.find((o) => o.castShadow)!;
+    expect(patch.power).toBeGreaterThan(0.5);
+    expect(sun.power).toBeGreaterThan(0.7);
+    const ball = scene.children.find((o) => o instanceof Mesh && o !== layer.mesh)!;
     expect(ball.receiveShadow).toBe(true);
     ball.rotation.x = Math.PI / 2;
     expect(frame()[0]).toEqual(patch);
     ball.rotation.x = Math.PI;
     expect(frame()[0]).toEqual(patch);
     expect(show(0.05)[0].power).toBeLessThan(patch.power);
-    expect(show(1)).toHaveLength(0);
+    // High up, only the shadow is left.
+    expect(show(1)).toHaveLength(1);
     camera.position.z += 120;
     const [distant, ...cast] = show(0);
     expect(cast).toHaveLength(1);
@@ -99,6 +101,40 @@ describe("ground contact under moving objects", () => {
     expect(distant.power).toBeCloseTo(patch.power);
     view.update(null, { time: 0, ball: [] }, camera);
     expect(frame()).toHaveLength(0);
+    view.dispose();
+    layer.dispose();
+  });
+
+  it("draws the shadow of a ball that lies near the camera in its true size and shape", () => {
+    const sun = new Vector3(0.6, 0.5, 0.2).normalize();
+    const { scene, layer, frame } = setup(sun);
+    const view = new BallView(scene);
+    const camera = new PerspectiveCamera(44, 0.5);
+    camera.position.set(-0.25, 1.7, 5);
+    const at = [0.75, BALL_RADIUS, 1.15] as const;
+    const lies: BallSegment = { kind: "dead", t0: 1, t1: 9, at };
+    const show = (ball: BallSegment[]) => {
+      view.update(at, { time: 2, ball }, camera);
+      return frame();
+    };
+    const [, cast, ...more] = show([lies]);
+    expect(more).toHaveLength(0);
+    // It begins where the ball touches the ground, and leads away from the light.
+    const away = BALL_RADIUS / sun.y;
+    expect(cast.centre.x).toBeCloseTo(at[0] - sun.x * away, 2);
+    expect(cast.centre.z).toBeCloseTo(at[2] - sun.z * away, 2);
+    const { position } = layer.mesh.geometry.attributes;
+    const [a, b, c] = [4, 5, 6].map((i) => new Vector3().fromBufferAttribute(position, i));
+    const [wide, long] = [a.distanceTo(b) / 2, b.distanceTo(c) / 2];
+    // Half a centimeter of it is the soft edge.
+    expect(wide).toBeGreaterThan(BALL_RADIUS);
+    expect(wide).toBeLessThan(BALL_RADIUS + 0.006);
+    expect(long / wide).toBeCloseTo(1 / sun.y, 1);
+    // One in a hand shades the hand, which only the shadow map can do.
+    const ball = scene.children.find((o) => o instanceof Mesh && o !== layer.mesh)!;
+    expect(ball.castShadow).toBe(false);
+    expect(show([{ kind: "held", t0: 0, t1: 9, by: "C", hand: "glove" }])).toHaveLength(1);
+    expect(ball.castShadow).toBe(true);
     view.dispose();
     layer.dispose();
   });

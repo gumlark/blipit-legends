@@ -5,6 +5,8 @@ import {
   Mesh,
   type Scene,
   ShaderMaterial,
+  UniformsLib,
+  UniformsUtils,
   Vector3,
 } from "three";
 
@@ -37,20 +39,24 @@ const geometryFor = () => {
 
 const OVERHEAD = new Vector3(0, 1, 0);
 /** How dark the ball's own shadow is in its middle, and metres up at which half of that is left. */
-const BALL_SHADOW = { dark: 0.7, half: 8 };
+const BALL_SHADOW = { dark: 0.8, half: 8 };
 /** The least height of its picture, as a share of its width. */
 const LEAST_TALL = 0.35;
+/** Metres that the edge of a shadow is soft on the ground, and what each metre up adds: the sun is
+ * half a degree wide. */
+const EDGE = { least: 0.005, up: 0.0093 };
 
 /** The directional map supplies the long cast shadow. This soft darkening
  * is only the missing ambient light close to the turf. Use the same batch
  * in daylight, under the floodlights and on the lowest mobile setting.
  *
- * In a wide shot one dot of that map is larger than the ball, so its cast shadow is drawn here too.
- * Without it nobody can tell how high the ball is. `toLight` points at the main light. */
+ * One dot of that map is often larger than the ball, so its cast shadow is drawn here too. Without
+ * it nobody can tell how high the ball is, and one that lies there looks pasted on. Where a player
+ * already keeps the light off, it adds nothing. `toLight` points at the main light. */
 export const createContactLayer = (scene: Scene, toLight: Vector3 = OVERHEAD) => {
   const geometry = geometryFor();
   const position = new BufferAttribute(new Float32Array(LIMIT * 12), 3).setUsage(DynamicDrawUsage);
-  const strength = new BufferAttribute(new Float32Array(LIMIT * 4), 1).setUsage(DynamicDrawUsage);
+  const strength = new BufferAttribute(new Float32Array(LIMIT * 12), 3).setUsage(DynamicDrawUsage);
   geometry.setAttribute("position", position);
   geometry.setAttribute("strength", strength);
   const material = new ShaderMaterial({
@@ -58,22 +64,51 @@ export const createContactLayer = (scene: Scene, toLight: Vector3 = OVERHEAD) =>
     depthWrite: false,
     polygonOffset: true,
     polygonOffsetUnits: -1,
+    lights: true,
+    uniforms: { ...UniformsUtils.clone(UniformsLib.lights), toPage: { value: false } },
+    // `strength` is how dark it is, how far in its edge begins, and whether the main light casts it.
     vertexShader: /* glsl */ `
-      attribute float strength;
-      varying vec3 patchData;
+      #include <common>
+      #include <shadowmap_pars_vertex>
+      attribute vec3 strength;
+      varying vec2 spot;
+      varying vec3 look;
       void main() {
-        patchData = vec3(uv, strength);
-        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.);
+        spot = uv;
+        look = strength;
+        vec3 transformedNormal = normalMatrix * vec3(0.0, 1.0, 0.0);
+        vec4 worldPosition = modelMatrix * vec4(position, 1.0);
+        gl_Position = projectionMatrix * viewMatrix * worldPosition;
+        #include <shadowmap_vertex>
       }`,
     fragmentShader: /* glsl */ `
-      varying vec3 patchData;
+      #include <common>
+      #include <packing>
+      #include <bsdfs>
+      #include <lights_pars_begin>
+      #include <shadowmap_pars_fragment>
+      #include <shadowmask_pars_fragment>
+      uniform bool toPage;
+      varying vec2 spot;
+      varying vec3 look;
       void main() {
-        float edge = max(0.0, 1.0 - dot(patchData.xy, patchData.xy));
-        gl_FragColor = vec4(0., 0., 0., patchData.z * edge * edge);
+        float out2 = dot(spot, spot);
+        float soft = max(0.0, 1.0 - out2);
+        float shade = look.y > 0.0 ? 1.0 - smoothstep(look.y, 1.0, sqrt(out2)) : soft * soft;
+        if (look.z > 0.0) shade *= getShadowMask();
+        float dark = look.x * shade;
+        // On the page itself half as much is not half as bright.
+        if (toPage && look.z > 0.0) dark = 1.0 - pow(1.0 - dark, 1.0 / 2.2);
+        gl_FragColor = vec4(0.0, 0.0, 0.0, dark);
       }`,
   });
+  material.onBeforeRender = (renderer) => {
+    material.uniforms.toPage!.value = renderer.getRenderTarget() === null;
+    material.uniformsNeedUpdate = true;
+  };
   const mesh = new Mesh(geometry, material);
   mesh.name = "field-contact";
+  mesh.receiveShadow = true;
   mesh.frustumCulled = false;
   mesh.visible = false;
   let count = 0;
@@ -83,13 +118,15 @@ export const createContactLayer = (scene: Scene, toLight: Vector3 = OVERHEAD) =>
     [ux, uz]: readonly [number, number],
     [along, across]: readonly [number, number],
     dark: number,
+    inner = 0,
+    isCast = 0,
   ) => {
     for (let i = 0; i < 4; i++) {
       const [u, v] = corners[i];
       const px = x + u * along * ux - v * across * uz;
       const pz = z + u * along * uz + v * across * ux;
       position.setXYZ(count * 4 + i, px, groundHeight(px, pz) + 0.002, pz);
-      strength.setX(count * 4 + i, dark);
+      strength.setXYZ(count * 4 + i, dark, inner, isCast);
     }
     count++;
   };
@@ -117,20 +154,29 @@ export const createContactLayer = (scene: Scene, toLight: Vector3 = OVERHEAD) =>
     oval([x, z], [ux, uz], [along, across], dark * close * close);
   };
   const eye = new Vector3();
-  const cast: Cast = (underside, radius, share) => {
-    if (count >= LIMIT) return;
+  const cast: Cast = (underside, radius, far) => {
     const { x, y, z } = underside;
     const up = Math.max(0, y - groundHeight(x, z));
     const away = (up + radius) / toLight.y;
     const spot = [x - toLight.x * away, z - toLight.z * away] as const;
+    const dark = BALL_SHADOW.dark / (1 + up / BALL_SHADOW.half);
+    if (far < 1 && count < LIMIT) {
+      // The true shape: as wide as the ball, and longer the lower the light is.
+      const edge = Math.min(radius, EDGE.least + EDGE.up * up);
+      const across = radius + edge;
+      const flat = Math.hypot(toLight.x, toLight.z);
+      const way = flat > 1e-4 ? ([toLight.x / flat, toLight.z / flat] as const) : ([1, 0] as const);
+      const inner = Math.max(0.01, (radius - edge) / across);
+      oval(spot, way, [across / toLight.y, across], dark * (1 - far), inner, 1);
+    }
+    if (far <= 0 || count >= LIMIT) return;
     // The oval fades toward its edge, so it reaches out farther than the ball is wide.
     const width = 2.2 * radius;
     const [dx, dy, dz] = [spot[0] - eye.x, eye.y, spot[1] - eye.z];
     const level = Math.hypot(dx, dz) || 1;
     // Seen from low it would be flatter than one dot of the picture, and come and go.
     const long = Math.max(1, (LEAST_TALL * Math.hypot(level, dy)) / Math.max(0.1, dy));
-    const dark = (BALL_SHADOW.dark * share) / (1 + up / BALL_SHADOW.half);
-    oval(spot, [dx / level, dz / level], [width * Math.min(8, long), width], dark);
+    oval(spot, [dx / level, dz / level], [width * Math.min(8, long), width], dark * far, 0, 1);
   };
 
   // Three calls the scene hook after updating all world matrices and before
