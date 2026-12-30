@@ -165,6 +165,13 @@ Why the stories in [epics.md](epics.md) are the way they are: what the owner ask
 - **Why a story of its own:** 18.37 is the bat meeting the ball, and it is built. 18.48 is a question about everybody on the field. Neither builds a swing. The pitcher's throw (18.57) has shown that it works and how to pay for it.
 - **Changed with it:** 18.47 goes from P3 to P2, because 18.68 waits for it. Aiming and swinging hard by swipe wait for 18.68, no longer for a yes in 18.48. If the trial ends with a no, the owner decides again, as before. 18.48 comes after it.
 
+### Hitters and pitchers who learn each other (18.70)
+
+- **Asked:** Whether hitters learn over time how a pitcher pitches, so that he gets easier to hit. They hardly do: they only remember the current time at bat. **Decided:** The owner on 2026-12-30: "Sure. Dynamic learning basically. Add to backlog". It comes later, after the first release of `next`.
+- **Both sides learn:** Without an answer from pitcher and catcher, every starter would just get worse.
+- **Turned down:** A flat bonus for the third time through the order. It would jump at a line that studies of the majors don't clearly see, and would treat a pitcher with two kinds of pitches like one with five.
+- **Open:** How much of the real effect is learning and how much a tired arm. The sources disagree, so both get measured apart before the size is set.
+
 ### A few pitchers who throw 102 or 103 (18.69)
 
 - **Asked:** Whether a handful of pitchers should reach 102 or 103 mph like the real ones. **Decided:** The owner on 2026-12-30: "Sure." It comes later, after the first release of `next`.
