@@ -150,7 +150,7 @@ def bill(mesh, lod, edge):
             mesh.add("lining", p - [0, 3, 0], f[:, ::-1])
 
 
-def contact(triangles, directions):
+def contact(triangles, directions, gap=0.78):
     """Ray to the actual reduced shell, not an ideal sphere."""
     a, b, c = triangles.transpose(1, 0, 2) - CENTRE
     distances = []
@@ -164,41 +164,29 @@ def contact(triangles, directions):
         t = ((c - a) * q).sum(1) * inv
         hit = (u >= -1e-6) & (v >= -1e-6) & (u + v <= 1.000001) & (t > 0)
         distances.append(t[hit].max())
-    return CENTRE + directions * (np.array(distances) + 0.78)[:, None]
+    return CENTRE + directions * (np.array(distances) + gap)[:, None]
 
 
 def harness(mesh, lod, surface):
     count = [36, 22, 16][lod]
     for side in (-1, 1):
-        # Ease from behind the side rail to the temple, over the ear and
-        # down to the nape. Project both selvages onto the actual LOD.
+        # Turn inward along the helmet right up to the brow rail.
+        # Both edges start behind the steel, then widen over the ear.
         a = np.arange(round(count / 6), count // 2 + 1) * 2 * np.pi / count
-        a = np.r_[0.88, 1.03, a[1:]] if lod < 2 else np.r_[0.97, a]
+        a = np.r_[0.76, 0.90, a]
         y = np.interp(
-            a, [0.9, 1.3, 1.7, 2.3, 2.85, np.pi], [-8, -17, -19, -23, -40, -40]
+            a,
+            [0.76, 0.9, 1.3, 1.7, 2.3, 2.85, np.pi],
+            [-10, -12, -17, -19, -23, -40, -40],
         )
+        width = np.interp(a, [0.76, 0.9, 1.2], [7, 10, 12.5])
         direction = np.stack([side * 115 * np.sin(a), y, 115 * np.cos(a)], 1)
+        gap = np.interp(a, [1.6, 2.0, 2.85, np.pi], [0.32, 0.10, 0.10, 0.78])
         left, right = [
-            contact(surface, unit(direction + [0, d, 0])) for d in (-12.5, 12.5)
+            contact(surface, unit(direction + delta[:, None] * [0, 1, 0]), gap)
+            for delta in (-width, width)
         ]
-        # Stagger the two edges around the front corner, tucking the tip behind the frame.
-        right[:2] = contact(
-            surface, unit(np.array([[side * 93, -12, 70], [side * 101, -5, 60]]))
-        )
-        left[0] = contact(surface, unit(np.array([[side * 86, -21, 78]])))[0]
-        lead = np.array(
-            [[side * 88, 1720, 121], [side * 89, 1723, 116], [side * 90, 1730, 112]]
-        )
-        if lod == 2:
-            lead = lead[:1]
-        spread = np.array([12.5, 12, 10])[: len(lead), None] * [0, 1, 0]
-        band(
-            mesh,
-            np.vstack([lead - spread, left]),
-            np.vstack([lead + spread, right]),
-            unit(np.vstack([np.tile([side, 0, 0], (len(lead), 1)), direction])),
-            lod == 0,
-        )
+        band(mesh, left, right, unit(direction), lod == 0)
     # Divide around the 40 mm league patch before meeting the lower strap.
     all_points = surface.reshape(-1, 3) - CENTRE
     axis = all_points[(np.abs(all_points[:, 0]) < 0.001) & (all_points[:, 1] > 0)]
