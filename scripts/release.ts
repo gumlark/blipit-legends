@@ -169,7 +169,7 @@ export const bringBack = (changelog: string, version: string, from: string): str
 export const reachesPlayers = (file: string): boolean => {
   if (/\.(test|spec|manual)\.[jt]sx?$|\/README\.md$|^src\/(test|__tests__)\//.test(file))
     return false;
-  if (/^packages\/[^/]+\/(docs|test|tests)\//.test(file)) return false;
+  if (/^packages\/[^/]+\/((docs|test|tests)\/|vitest\.config\.ts$)/.test(file)) return false;
   return (
     /^(src|public|packages|help-site|scripts\/broadcast\/voices)\//.test(file) ||
     ["package.json", "yarn.lock", "vite.config.ts", "vercel.json"].includes(file)

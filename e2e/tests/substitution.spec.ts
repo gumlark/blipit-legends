@@ -165,46 +165,50 @@ test.describe("Manager Substitution Panel", () => {
       ],
     ],
   ] as const) {
-    test(`controls and stats can be reached on ${group}`, async ({ page }) => {
-      test.setTimeout(150_000);
-      const { decision, panel, stats, scoreboard } = await pausedDecision(page);
-      for (const [width, height] of sizes) {
-        await page.setViewportSize({ width, height });
-        const cut = await scoreboard.evaluate((el) => el.scrollHeight - el.clientHeight);
-        expect(cut, `scoreboard at ${width}x${height}`).toBeLessThanOrEqual(1);
-        if (width > 768) {
-          const shown = await stats.evaluate((el) => el.clientHeight);
-          expect(shown, `height of the stats at ${width}x${height}`).toBeGreaterThan(200);
-        }
-        // A phone shows the two sheets in turn. Exercise each one when it is on top.
-        for (const sheet of [decision, panel]) {
-          if (sheet === panel) {
-            await openClassicPanel(page);
-            await page.getByRole("button", { name: /^substitution$/i }).click();
+    test(
+      `controls and stats can be reached on ${group}`,
+      { tag: "@once-per-engine" },
+      async ({ page }) => {
+        test.setTimeout(150_000);
+        const { decision, panel, stats, scoreboard } = await pausedDecision(page);
+        for (const [width, height] of sizes) {
+          await page.setViewportSize({ width, height });
+          const cut = await scoreboard.evaluate((el) => el.scrollHeight - el.clientHeight);
+          expect(cut, `scoreboard at ${width}x${height}`).toBeLessThanOrEqual(1);
+          if (width > 768) {
+            const shown = await stats.evaluate((el) => el.clientHeight);
+            expect(shown, `height of the stats at ${width}x${height}`).toBeGreaterThan(200);
           }
-          await expect(sheet).toBeVisible();
-          // Measure the paused sheet in one browser round trip at each size.
-          const controls = sheet.locator("select, button");
-          const targets = await controls.evaluateAll((elements) =>
-            elements.map((el) => {
-              const { width, height } = el.getBoundingClientRect();
-              return { name: el.getAttribute("aria-label") ?? el.textContent, width, height };
-            }),
-          );
-          expect(targets.length).toBeGreaterThan(0);
-          for (const [index, target] of targets.entries()) {
-            const label = `${target.name} at ${width}x${height}`;
-            if (width <= 768) {
-              expect(target.width, `width of ${label}`).toBeGreaterThanOrEqual(44);
-              expect(target.height, `height of ${label}`).toBeGreaterThanOrEqual(44);
+          // A phone shows the two sheets in turn. Exercise each one when it is on top.
+          for (const sheet of [decision, panel]) {
+            if (sheet === panel) {
+              await openClassicPanel(page);
+              await page.getByRole("button", { name: /^substitution$/i }).click();
             }
-            expect(await canReach(controls.nth(index)), label).toBe(true);
+            await expect(sheet).toBeVisible();
+            // Measure the paused sheet in one browser round trip at each size.
+            const controls = sheet.locator("select, button");
+            const targets = await controls.evaluateAll((elements) =>
+              elements.map((el) => {
+                const { width, height } = el.getBoundingClientRect();
+                return { name: el.getAttribute("aria-label") ?? el.textContent, width, height };
+              }),
+            );
+            expect(targets.length).toBeGreaterThan(0);
+            for (const [index, target] of targets.entries()) {
+              const label = `${target.name} at ${width}x${height}`;
+              if (width <= 768) {
+                expect(target.width, `width of ${label}`).toBeGreaterThanOrEqual(44);
+                expect(target.height, `height of ${label}`).toBeGreaterThanOrEqual(44);
+              }
+              expect(await canReach(controls.nth(index)), label).toBe(true);
+            }
           }
+          await page.getByLabel("Close manager").click();
+          await expect(panel).toBeHidden();
         }
-        await page.getByLabel("Close manager").click();
-        await expect(panel).toBeHidden();
-      }
-    });
+      },
+    );
   }
 
   test("the last stats control remains reachable after a decision in low windows", async ({

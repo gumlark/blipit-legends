@@ -1,6 +1,6 @@
 import type { Ballpark, GroundSpot } from "../contract";
 import { atan2, cos, hypot, PI, radians, sin } from "../math";
-import { BACKSTOP, fenceDistance, foulCorners } from "./park";
+import { backstopOf, fenceDistance, foulCorners } from "./park";
 
 /**
  * The foot of the wall around the field as one closed line, for whatever stands on it or behind it.
@@ -29,6 +29,8 @@ export interface ParkLine {
 const FENCE_STEPS = 40;
 const RAIL_STEP = 3;
 const BACK_STEPS = 14;
+/** Metres. The last piece before the half circle stays whole up to here. */
+const SHORT = 5;
 /** A sharper corner than this gets a fan of directions, so that the stands go around it. */
 const SHARP = 0.35;
 const FAN = 6;
@@ -50,17 +52,18 @@ const halfOf = (side: 1 | -1, park?: Ballpark): GroundSpot[] => {
   foul.forEach(([up, out], i) => {
     const [nextUp, nextOut] = foul[i + 1] ?? [up, out];
     // The way that things lean out from the wall changes along these.
-    const isLong = i < foul.length - 2;
     const metres = hypot(nextUp - up, nextOut - out);
+    const isLong = i < foul.length - 2 || metres > SHORT;
     const steps = isLong ? Math.max(1, Math.round(metres / RAIL_STEP)) : 1;
     for (let k = 0; k < steps; k++) {
       const [s, d] = [up + ((nextUp - up) * k) / steps, out + ((nextOut - out) * k) / steps];
       spots.push([side * (s + d) * Math.SQRT1_2, (d - s) * Math.SQRT1_2]);
     }
   });
+  const back = backstopOf(park);
   for (let i = 1; i <= BACK_STEPS; i++) {
     const angle = (PI * 3) / 4 + ((i / BACK_STEPS) * PI) / 4;
-    spots.push([side * sin(angle) * BACKSTOP, -cos(angle) * BACKSTOP]);
+    spots.push([side * sin(angle) * back, -cos(angle) * back]);
   }
   return spots;
 };
@@ -130,9 +133,9 @@ const lineOf = (park?: Ballpark): ParkLine => {
 const standard = lineOf();
 const others = new WeakMap<Ballpark, ParkLine>();
 
-/** The wall line of a park. A host's own fence moves it, and everything behind it. */
+/** The wall line of a park. A host's own fence or side walls move it, and everything behind it. */
 export const parkLine = (park?: Ballpark): ParkLine => {
-  if (!park?.fence) return standard;
+  if (!park?.fence && !park?.layout) return standard;
   let line = others.get(park);
   if (!line) others.set(park, (line = lineOf(park)));
   return line;

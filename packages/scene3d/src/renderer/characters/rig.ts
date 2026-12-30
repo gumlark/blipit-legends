@@ -1,6 +1,6 @@
 import { Bone, Matrix4, Quaternion, Skeleton, Vector3 } from "three";
 
-import { LOOSE_GRIP as LOOSE } from "../../motion/skeleton";
+import { type GloveKind, LOOSE_GRIP as LOOSE } from "../../motion/skeleton";
 import skeletonRest from "../../motion/skeletonRest.json";
 import {
   type BoneName,
@@ -10,6 +10,7 @@ import {
   type SolvedPose,
 } from "../../motion/types";
 import type { PitchGrip } from "../../timeline/types";
+import gloves from "./gloves.json";
 import rig from "./rig.json";
 
 const REST = skeletonRest as unknown as SkeletonRest;
@@ -140,6 +141,44 @@ const around = (held: readonly Quaternion[], lean: number, out: Quaternion): Qua
   return out.slerpQuaternions(held[next - 1], held[next], share);
 };
 
+/** The glove somebody wears, and on which hand. */
+export interface Worn {
+  kind: GloveKind;
+  side: "l" | "r";
+}
+
+/** The joints inside a glove that one bone of the pose closes: the thumb's, or all the fingers'. */
+interface Gloved {
+  driver: Bone;
+  /** How each stands at each of the `GRIPS`, from wide open to shut around a ball. */
+  joints: { bone: Bone; turns: Quaternion[] }[];
+}
+
+const GRIPS: readonly number[] = gloves.grips;
+
+/**
+ * Leather folds along the turns that Rapier found for it (`fold.mjs`), where nothing goes through
+ * anything else. They are for a left hand; the right one is its reflection.
+ */
+const glovedJoints = ({ kind, side }: Worn, bone: (name: string) => Bone): Gloved[] =>
+  ["thumb", "fingers"].map((driver) => ({
+    driver: bone(`${driver}_${side}`),
+    joints: Object.entries<number[][]>(gloves.turns[kind])
+      .filter(([name]) => name.startsWith("thumb") === (driver === "thumb"))
+      .map(([name, turns]) => ({
+        bone: bone(`${name}_${side}`),
+        turns: turns.map(([x, y, z, w]) =>
+          side === "l" ? new Quaternion(x, y, z, w) : new Quaternion(x, -y, -z, w),
+        ),
+      })),
+  }));
+
+/** How far a pose closes the hand that this bone belongs to, 0 to 1. */
+const gripOf = (driver: Bone): number => {
+  const angle = 2 * Math.acos(Math.min(1, Math.abs(driver.quaternion.w)));
+  return Math.min(1, angle / FULL_GRIP[driver.name.slice(0, -2)]);
+};
+
 /** One character's bones: the pose contract's, plus helpers for full joints and single fingers. */
 export class CharacterRig {
   readonly skeleton: Skeleton;
@@ -149,7 +188,9 @@ export class CharacterRig {
   private readonly gone = new Matrix4();
   private readonly neck = new Vector3();
 
-  constructor() {
+  private readonly gloved: Gloved[] = [];
+
+  constructor(private readonly worn: Worn | null = null) {
     const parents = new Map<string, string | null>([
       ...BONES.map((name) => [name, REST.bones[name].parent] as const),
       ...rig.helpers.map((h) => [h.name, h.parent] as const),
@@ -179,6 +220,10 @@ export class CharacterRig {
       finger: fingerJoint(h),
     }));
     for (const h of rig.helpers) if ("scale" in h) this.bone(h.name).scale.setScalar(h.scale!);
+    if (!worn) return;
+    this.gloved = glovedJoints(worn, (name) => this.bone(name));
+    // The scale fits bare fingers to the bones; a glove is made to size.
+    for (const { joints } of this.gloved) for (const { bone } of joints) bone.scale.setScalar(1);
   }
 
   bone(name: string): Bone {
@@ -212,8 +257,8 @@ export class CharacterRig {
     for (const { bone, driver, mode, share, axis, finger } of this.helpers) {
       const q = driver.quaternion;
       if (finger) {
-        const angle = 2 * Math.acos(Math.min(1, Math.abs(q.w)));
-        const grip = Math.min(1, angle / FULL_GRIP[driver.name.slice(0, -2)]);
+        if (finger.side === this.worn?.side) continue;
+        const grip = gripOf(driver);
         if (grip < LOOSE) bone.quaternion.identity().slerp(finger.loose, grip / LOOSE);
         else
           bone.quaternion.slerpQuaternions(finger.loose, finger.fist, (grip - LOOSE) / (1 - LOOSE));
@@ -231,11 +276,20 @@ export class CharacterRig {
         bone.quaternion.identity().slerp(q, share);
       }
     }
+    // Leather goes with the fingers inside it.
+    for (const { driver, joints } of this.gloved) {
+      const grip = gripOf(driver);
+      let next = 1;
+      while (next < GRIPS.length - 1 && GRIPS[next] < grip) next++;
+      const share = (grip - GRIPS[next - 1]) / (GRIPS[next] - GRIPS[next - 1]);
+      for (const { bone, turns } of joints)
+        bone.quaternion.slerpQuaternions(turns[next - 1], turns[next], share);
+    }
   }
 
   /** Closes a hand around a handle. Call after `apply`, which leaves the fingers as if empty. */
   hold(side: "l" | "r", { lean, share, open }: Hold): void {
-    if (share <= 0 && open <= 0) return;
+    if ((share <= 0 && open <= 0) || side === this.worn?.side) return;
     for (const { bone, finger } of this.helpers) {
       if (finger?.side !== side) continue;
       bone.quaternion
@@ -246,7 +300,7 @@ export class CharacterRig {
 
   /** Lays a hand's fingers on a ball, the way a pitch is held. Call after `apply`. */
   holdBall(side: "l" | "r", share: number, grip: PitchGrip = "fastball"): void {
-    if (share <= 0) return;
+    if (share <= 0 || side === this.worn?.side) return;
     for (const { bone, finger } of this.helpers)
       if (finger?.side === side) bone.quaternion.slerp(finger.ball[grip], Math.min(1, share));
   }

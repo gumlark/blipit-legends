@@ -73,13 +73,22 @@ const SKIN_COLOR = /* glsl */ `
 vec2 pixel = fwidth( vNormalMapUv );
 vec3 plain = texture2D( faceMap, vNormalMapUv ).rgb;
 vec3 photo = plain * tint;
-// The arm map is centered on one half, so it can take any skin tone.
-vec3 flesh = texture2D( armMap, vNormalMapUv ).rgb * 2.0;
+// The arm map is centered on one half, so it can take any skin tone. The man it is from has
+// pinker hands than cheeks, which isn't so for everybody, and a face loses light to its pores.
+vec3 flesh = texture2D( armMap, vNormalMapUv ).rgb * vec3( 1.84, 1.67, 1.60 );
 vec2 jaw = ( vNormalMapUv - vec2( ${JAW.left}, ${JAW.bottom} ) ) / vec2( ${JAW.width}, ${JAW.height} );
 vec3 hairs = texture2D( beardMap, jaw ).rgb;
 float rough = 0.55;
 vec4 fine = texture2D( pores, vNormalMapUv * ( vSheet < 0.5 ? 17.0 : 9.0 ) );
-float blotches = texture2D( pores, vNormalMapUv * 3.1 ).a - 0.5;
+// Low on the neck the map is stretched over skin that no camera saw, and pores would be streaks.
+vec2 rightward = dFdx( vNormalMapUv );
+vec2 downward = dFdy( vNormalMapUv );
+float stretch = ( dot( rightward, rightward ) + dot( downward, downward ) ) / max( 1e-12, abs( rightward.x * downward.y - rightward.y * downward.x ) );
+vec2 onNeck = 29.0 * vec2( 0.0604 * atan( vRest.x, vRest.z ), vRest.y );
+float apart = 29.0 * float( textureSize( pores, 0 ).x ) * length( fwidth( vRest.xyz ) );
+float unseen = step( vSheet, 0.5 ) * smoothstep( 1.60, 1.57, vRest.y ) * smoothstep( 5.0, 12.0, stretch );
+fine = mix( fine, textureLod( pores, onNeck, log2( max( 1.0, apart ) ) ), unseen );
+float blotches = mix( texture2D( pores, vNormalMapUv * 3.1 ).a, textureLod( pores, onNeck * 0.18, log2( max( 1.0, apart * 0.18 ) ) ).a, unseen ) - 0.5;
 float gloss = 1.0;
 if ( vSheet < 0.5 ) {
   diffuseColor.rgb = photo * vColor.rgb;
@@ -87,8 +96,10 @@ if ( vSheet < 0.5 ) {
   float grown = min( dot( hairs, beard ), 1.0 ) * within.x * within.y;
   diffuseColor.rgb = mix( diffuseColor.rgb, beardColor, grown * 0.92 );
   rough += 0.2 * grown;
+  // Behind the ears there is hair further down than above the brows.
+  float behindEars = 1.0 - smoothstep( 0.028, 0.040, vRest.z );
   float hair = 1.0 - smoothstep( 0.10, 0.24, dot( photo, vec3( 0.333 ) ) / max( tint, 0.4 ) );
-  float bare = 1.0 - max( grown, hair * step( 1.70, vRest.y ) );
+  float bare = 1.0 - max( grown, hair * max( step( 1.70, vRest.y ), behindEars ) );
   // Blood and sun never color a face evenly.
   diffuseColor.rgb *= 1.0 + bare * blotches * vec3( 0.10, 0.20, 0.20 );
   diffuseColor.rgb *= 1.0 - 0.12 * bare * fine.b;
@@ -100,7 +111,7 @@ if ( vSheet < 0.5 ) {
   rough = mix( 0.72, mix( 0.56, 0.43, oily ), bare ) + ( 0.22 * fine.b - 0.16 * blotches ) * bare;
   shine = bare * ( 0.35 + 0.65 * oily );
   // Ears let light through.
-  thin = bare * smoothstep( 0.080, 0.090, abs( vRest.x ) ) * smoothstep( 1.63, 1.65, vRest.y ) * ( 1.0 - smoothstep( 1.722, 1.735, vRest.y ) );
+  thin = bare * ( 1.0 - behindEars ) * smoothstep( 0.080, 0.090, abs( vRest.x ) ) * smoothstep( 1.63, 1.65, vRest.y ) * ( 1.0 - smoothstep( 1.722, 1.735, vRest.y ) );
   vec2 fromIris = vNormalMapUv - vec2( ${EYE.x}, ${EYE.y} );
   eyeball = step( ${EYE.left}, vNormalMapUv.x ) * step( vNormalMapUv.x, ${EYE.right} ) * step( vNormalMapUv.y, ${EYE.top} );
   if ( eyeball > 0.5 ) {
@@ -226,6 +237,8 @@ export const BRIMS = {
   helmet: { shape: [1.763, 0.12, 2, 0.246], width: 0.09 },
   mask: { shape: [1.777, 0, 6, 0.165], width: 0.08 },
 } as const;
+/** A bare forehead is in the sun. */
+const NO_BRIM = { shape: [0, 0, 0, 0], width: 1 } as const;
 
 let pores: Texture | null = null;
 /** Lets go of what every wearer's skin shares; it is drawn again when next needed. */
@@ -243,8 +256,9 @@ export const createSkinMaterial = ({
   textures: CharacterTextures;
   face: Pick<Face, "color" | "normal">;
   identity: Pick<Identity, "tint" | "beard" | "drawnBeard">;
-  hat: keyof typeof BRIMS;
+  hat: keyof typeof BRIMS | "none";
 }): MeshStandardMaterial => {
+  const brim = hat === "none" ? NO_BRIM : BRIMS[hat];
   const material = new MeshStandardMaterial({
     vertexColors: true,
     normalMap: face.normal,
@@ -273,8 +287,8 @@ export const createSkinMaterial = ({
       beardColor: { value: new Color(drawnBeard) },
       tint: { value: tint },
       pores: { value: (pores ??= createPores()) },
-      brim: { value: new Vector4(...BRIMS[hat].shape) },
-      brimSide: { value: new Vector2(BRIMS[hat].width, 0) },
+      brim: { value: new Vector4(...brim.shape) },
+      brimSide: { value: new Vector2(brim.width, 0) },
     },
   });
   return material;

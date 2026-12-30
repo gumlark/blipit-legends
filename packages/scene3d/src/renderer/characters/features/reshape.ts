@@ -57,17 +57,49 @@ const MOST = {
   chin: 0.005,
 };
 
-/** A head with the sizes somebody chose. The skin only moves, so its picture still fits. */
+/** Metres that the skin moves on the heaviest face, and as a share of that on the leanest one. */
+const FULLEST = { cheek: 0.0115, chin: 0.014, neck: 0.0085 };
+const HOLLOW = 0.6;
+
+/**
+ * How full a face goes with a body: 0 for an ordinary one, 1 for the softest and -1 for the leanest.
+ * Muscle shows a little too, in the jaw and the neck.
+ */
+export const fullnessOf = ({ heavy = 0, lean = 0, power = 0 }: Readonly<Record<string, number>>) =>
+  Math.min(1, Math.max(-1, 1.25 * heavy + 0.3 * (power - 0.12) - 1.1 * lean));
+
+/** Where the skin at this place goes on a full face, in metres: out, up and forward. */
+const fatten = ([wide, y, z]: Point, mouth: Point): Point => {
+  const above = y - mouth[1];
+  // The pads of the cheeks, from under the cheekbone to the jaw. Teeth and lips are nearer the middle.
+  const cheek = smooth(0.024, 0.048, wide) * smooth(-0.075, -0.02, above) * (1 - smooth(0.012, 0.055, above)) * smooth(-0.02, 0.03, z); // prettier-ignore
+  // What hangs under the chin, from ear to ear.
+  const under = smooth(-0.095, -0.06, above) * (1 - smooth(-0.052, -0.03, above)) * smooth(-0.01, 0.05, z); // prettier-ignore
+  // The neck keeps its size where the collar lies on it.
+  const neck = smooth(-0.13, -0.085, above) * (1 - smooth(-0.06, -0.02, above));
+  const round = Math.hypot(wide, z - 0.02) || 1;
+  const out = FULLEST.cheek * cheek + FULLEST.neck * neck * (1 - 0.6 * under);
+  return [
+    (wide / round) * out,
+    -0.8 * FULLEST.chin * under,
+    (Math.max(0, z - 0.02) / round) * (0.5 * out + 0.6 * FULLEST.chin * under),
+  ];
+};
+
+/** A head with the sizes somebody chose, as full as the body is. The skin only moves, so its picture still fits. */
 export const reshapeHead = (
   heads: ReadonlyMap<Level, PartGeometry>,
   level: Level,
   features: PlayerFeatures | undefined,
+  /** See `fullnessOf`. */
+  fullness = 0,
 ): PartGeometry => {
   const head = heads.get(level)!;
-  if (!features || !resizes(features)) return head;
+  if (!fullness && !(features && resizes(features))) return head;
+  const amount = fullness > 0 ? fullness : HOLLOW * fullness;
   const { nose, eye, mouth } = landmarksOf(heads.get("near") ?? head);
-  const { eyeSize = 0, eyeSpacing = 0, noseWidth = 0, noseLength = 0 } = features;
-  const { mouthWidth = 0, lips = 0, jaw = 0 } = features;
+  const { eyeSize = 0, eyeSpacing = 0, noseWidth = 0, noseLength = 0 } = features ?? {};
+  const { mouthWidth = 0, lips = 0, jaw = 0 } = features ?? {};
   const position = head.position.slice();
   const eyeScale = new Float32Array(head.count).fill(1);
   for (let i = 0; i < head.count; i++) {
@@ -109,6 +141,11 @@ export const reshapeHead = (
     const low = smooth(1.575, 1.612, y) * (1 - smooth(1.64, 1.69, y)) * smooth(0.02, 0.075, z);
     x += x * MOST.jaw * jaw * low;
     y -= MOST.chin * jaw * low * around(wide, 0.05) * (1 - smooth(1.625, 1.645, y));
+
+    const [out, up, ahead] = fatten([wide, y, z], mouth);
+    x += side * out * amount;
+    y += up * amount;
+    z += ahead * amount;
 
     position[at] = x;
     position[at + 1] = y;

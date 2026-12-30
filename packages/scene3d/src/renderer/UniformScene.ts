@@ -40,10 +40,12 @@ export interface UniformPlayer {
   number: string;
   /** Saved with the player. Without it, it comes from the id. */
   look?: PlayerLook;
-  /** What they are shown with: a glove, a catcher's mitt or a bat. */
-  holds: "glove" | "mitt" | "bat";
+  /** What they are shown with: a glove, a catcher's or a first baseman's mitt, or a bat. */
+  holds: "glove" | "mitt" | "first" | "bat";
   /** The throwing arm, or the side they bat from. */
   side: "L" | "R";
+  /** Without the cap or helmet. */
+  bareheaded?: boolean;
 }
 
 /** Stand in while a team has no players of its own. */
@@ -98,8 +100,8 @@ const facesOf = (players: readonly UniformPlayer[]): string[] => {
   return players.map(({ id }) => casting.lookOf({ id, kind: "player" }).face);
 };
 
-/** How much farther out the gloved hand hangs than in a game, metres. A mitt is thicker. */
-const GLOVE_ASIDE = { none: 0, field: 0.01, mitt: 0.05 };
+/** How much farther out the gloved hand hangs than in a game, metres. Mitts are thicker. */
+const GLOVE_ASIDE = { none: 0, field: 0.043, mitt: 0.05, first: 0.042 };
 
 /**
  * At rest a glove leans on the thigh, and its edge sinks into loose pants. Nobody sees that in a
@@ -150,20 +152,23 @@ export class UniformScene {
     renderer.shadowMap.type = PCFSoftShadowMap;
     this.scene.background = new Color(SKY);
     this.scene.fog = new Fog(SKY, 12, 45);
-    const sun = new DirectionalLight("#fff2dc", 3);
+    const sun = new DirectionalLight("#fff2dc", 2.6);
     sun.position.set(3, 7, 6);
     sun.castShadow = true;
     sun.shadow.mapSize.set(1024, 1024);
-    Object.assign(sun.shadow.camera, { left: -3, right: 3, top: 3, bottom: -3 });
+    Object.assign(sun.shadow.camera, { left: -3, right: 3, top: 3, bottom: -3, near: 1, far: 21 });
+    // Cloth and caps shaded themselves in stripes, as wide as the points of the shadow's map (6 mm).
+    sun.shadow.bias = -0.004 / 20;
+    sun.shadow.normalBias = 0.011;
     const grass = new Mesh(new CircleGeometry(60, 48), new MeshStandardMaterial({ color: GRASS }));
     grass.rotation.x = -Math.PI / 2;
     grass.receiveShadow = true;
-    this.scene.add(new HemisphereLight("#dfeaff", "#6a6048", 1.6), sun, grass, ...this.stands);
+    this.scene.add(new HemisphereLight("#fff4e6", "#857864", 2.1), sun, grass, ...this.stands);
     // Without shadows and with more light from below, or the cap's brim hides the eyes.
     const lamp = new DirectionalLight("#fff2dc", 2.4);
     lamp.position.set(1.5, 3, 6);
     this.studio.scene.background = new Color(SKY);
-    this.studio.scene.add(new HemisphereLight("#dfeaff", "#8a8068", 2), lamp);
+    this.studio.scene.add(new HemisphereLight("#fff4e6", "#8f8470", 2), lamp);
   }
 
   static async create(
@@ -210,10 +215,10 @@ export class UniformScene {
     if (asked !== this.asked) return;
     this.cast.forEach((character) => character.dispose());
     this.places = players.length === 1 ? PLACES.alone : PLACES.pair;
-    this.cast = players.map(({ id, lastName, number, look, holds, side }, i) => {
+    this.cast = players.map(({ id, lastName, number, look, holds, side, bareheaded }, i) => {
       const bats = holds === "bat";
       const physique = shapeOf(look ?? { height: REFERENCE_HEIGHT, bulk: 0, softness: 0 });
-      const glove = bats ? "none" : holds === "mitt" ? "mitt" : "field";
+      const glove = bats ? "none" : holds === "glove" ? "field" : holds;
       const character = this.library.create({
         id,
         kind: "player",
@@ -221,7 +226,7 @@ export class UniformScene {
         look: { ...colors, home: site !== "road" && i === 0, abbreviation, logo },
         jerseyName: lastName,
         jerseyNumber: number,
-        head: bats ? "helmet" : "cap",
+        head: bareheaded ? "none" : bats ? "helmet" : "cap",
         earFlap: side === "L" ? "r" : "l",
         glove,
         throws: side,

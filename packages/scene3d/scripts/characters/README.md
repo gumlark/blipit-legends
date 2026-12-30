@@ -31,7 +31,7 @@ P=/tmp/characters/bin/python; D=/tmp/anny/src/anny/data; W=/tmp/characters-work;
 $P skeleton.py $D                                   # motion/skeletonRest.json; changes the pose contract
 for g in jersey pants pants_high; do $P garments.py $D $W $g /tmp/rocketbox & done; wait   # cloth, a minute each
 $P parts.py $D $W                                   # every piece at full detail
-$P build.py $D $W /tmp/scans                        # gear and cloth textures, equipment-*.glb
+$P build.py $D $W /tmp/scans                        # gear and cloth textures, equipment-*.glb, gloves.json
 $P people.py $D /tmp/rocketbox $W                   # people-*.glb, faces/, rig.json, people.json
 yarn prettier --write ../../src/renderer/characters/*.json
 ```
@@ -60,14 +60,29 @@ Delete `$W/ao.npz` after moving a surface without changing its vertex count, so 
 | `paint_kit.py`, `occlusion.py`                          | Normal and mask textures                                                                                    |
 | `rocketbox.py`, `grip.py`                               | Fits an avatar to the skeleton; solves how each finger closes on a bat handle, hangs loose and makes a fist |
 | `helmet.py`                                             | Batting helmet, as a distance field                                                                         |
-| `mitt.py`                                               | Sculpts the catcher's mitt finely, and hands it on as if it were a scan                                     |
+| `mitt.py`                                               | Sculpts the catcher's and the first baseman's mitts finely, and hands them on as if they were scans         |
 | `scans.py`                                              | Turns 3D scans of a real glove and shoe into light, unbranded models                                        |
+| `leather.py`                                            | Which finger moves which leather, how wide a glove opens, and where the fingers pull it                     |
+| `fold.mjs`                                              | Shuts each glove around a ball in Rapier, and writes how its joints turn on the way (`gloves.json`)         |
 | `wardrobe.py`                                           | Caps, and the collar and undershirt that show at the neck                                                   |
 | `expressions.py`                                        | Which of the avatars' face shapes close-ups keep, for blinking, gaze and moods                              |
 | `people.py`                                             | Collar, arms, hands, cap, helmet, faces, beards                                                             |
 | `glb.py`, `build.py`                                    | Quantized, meshopt-compressed GLB files                                                                     |
 
+After building faces with `people.py`, run `python necks.py` and then `python sideburns.py`, with the names of the new ones: `python necks.py male-adult-04`. Without names they do all, so never run them without names on files that are done already. The photographs end at a collar, and leave bare skin between ear and sideburn. The first gives everybody a whole neck in his own skin, and writes the color of his arms (`arms` in `people.json`). The second lets his own hair run down along the ear of the model. Both need only NumPy and Pillow. `photographs.test.ts` checks every face.
+
 After adding or changing a face, run `python brows.py /tmp/brows.jpg` from this folder. It finds the eyebrows for `features/brows.json` and needs only NumPy and Pillow. Look at the picture: the lines must enclose every eyebrow.
+
+## Gloves
+
+- The three kinds, `glove` (fielders and pitchers), `mitt` (catcher) and `first` (first baseman), move with the same thumb and finger joints as a bare hand. `leather.py` hangs the leather on them.
+- A glove is modeled lying in a loose hand (grip 0.45). `POSES` in `leather.py` says how each joint turns from there until it is wide open (grip 0), and where the fingers would pull it if nothing were in the way.
+- `build.py` reads the finger joints from `rig.json`, which `people.py` writes after it. When the hand itself changes, run `build.py` once more at the end. It also needs Node and the repository's installed packages, for Rapier.
+- How it shuts comes from Rapier. `fold.mjs` gives every joint stiff plates cut out of the drawn model, holds a ball in the pocket and pulls. The plates stop at the ball and at each other, so the finger side comes to lie on the thumb side, and the fielder's separate fingers don't pass through each other. A glove shuts the same way each time, so eight moments of that run are stored and `rig.ts` blends between them; no game runs physics for it. Live, one glove would cost about a millisecond a step on a desktop computer.
+- The web's middle stays partly with the palm (`WEB`), so it folds between the two sides instead of shrinking.
+- `GLOVE_POCKET` in `src/motion/skeleton.ts` is where the ball lies in all three when shut. `gloves.test.ts` measures it, so run that after any change here.
+- The scan carries its maker's name, a signature and a badge. `plain` in `scans.py` takes them off. Look at the heel, the palm and the outside of the thumb after a change.
+- The spare gloves in the dugout lie on points measured on the model (`shelfGloves.ts`), so a new shape needs new angles there.
 
 ## Rules the assets follow
 

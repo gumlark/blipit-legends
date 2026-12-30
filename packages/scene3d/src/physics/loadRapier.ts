@@ -1,4 +1,3 @@
-import type { CharacterLibrary } from "../renderer/types";
 import type { Rapier } from "./rapier";
 
 /**
@@ -11,11 +10,18 @@ const loadRapier = async (): Promise<Rapier> => {
   return (await import("@dimforge/rapier3d-compat")).default;
 };
 
-/** Lets hair move by physics as soon as those are here. Until then, or without, it does as before. */
-export const bringPhysics = async (library: CharacterLibrary): Promise<void> => {
+/**
+ * Lets hair and the big net move by physics as soon as those are here. Until then, or without, they
+ * do as before.
+ */
+export const bringPhysics = async (
+  ...into: readonly { usePhysics?(rapier: Rapier): void }[]
+): Promise<void> => {
   try {
-    if (library.usePhysics) library.usePhysics(await loadRapier());
+    if (!into.some(({ usePhysics }) => usePhysics)) return;
+    const rapier = await loadRapier();
+    for (const one of into) one.usePhysics?.(rapier);
   } catch (error) {
-    console.warn("[broadcast] Hair does without physics:", error);
+    console.warn("[broadcast] Hair and the net do without physics:", error);
   }
 };

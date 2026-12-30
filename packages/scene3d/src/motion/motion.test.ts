@@ -246,6 +246,8 @@ describe("neighboring motions", () => {
     ["catcher_crouch", "catcher_toss_crouch"],
     ["catcher_toss_crouch", "catcher_crouch"],
     ["catcher_squat", "catcher_crouch"],
+    ["catcher_crouch", "catcher_block"],
+    ["catcher_block", "catcher_crouch"],
     ["catcher_crouch", "catcher_masked"],
     ["catcher_masked", "catcher_crouch"],
     ["umpire_ready", "umpire_masked"],
@@ -498,8 +500,8 @@ it.each([RIGHT, LEFT])("presents the glove and loads the legs before a tag ($sid
   const { markers } = getMotionInfo("field_tag");
   expect(markers.catch).toBe(0.36);
   expect(markers.touch).toBe(0.68);
-  expect(distance(pocket(0.36), [sign * 0.14336, 0.71177, 0.51498])).toBeLessThan(0.0001);
-  expect(distance(pocket(0.68), [sign * 0.13741, 0.28393, 0.53891])).toBeLessThan(0.0001);
+  expect(distance(pocket(0.36), [sign * 0.15218, 0.7255, 0.51116])).toBeLessThan(0.0001);
+  expect(distance(pocket(0.68), [sign * 0.14901, 0.29244, 0.54753])).toBeLessThan(0.0001);
   expect(pocket(0.15)[1]).toBeGreaterThan(0.86);
   const { joints } = at(0.36);
   expect(distance(joints.ball_l, joints.ball_r)).toBeGreaterThan(0.76);

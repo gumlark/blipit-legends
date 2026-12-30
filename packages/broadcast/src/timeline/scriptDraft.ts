@@ -26,6 +26,7 @@ import { BallDraft } from "./ballDraft";
 import { ballHitsPole } from "./ballHitsPole";
 import { handleBall } from "./ballInHand";
 import { ballLands } from "./ballLands";
+import { comesDown } from "./comesDown";
 import { pocketed, stoppedByNet } from "./intoBigNet";
 import { onFoulPole } from "./offThePole";
 import { openGloves } from "./openGloves";
@@ -325,8 +326,10 @@ export class ScriptDraft {
   }
 
   finish(event: PlayEvent, duration: number): PlayScript {
-    for (const ball of [this.ball, ...this.spares.map(({ segments }) => segments)])
+    for (const ball of [this.ball, ...this.spares.map(({ segments }) => segments)]) {
       openGloves(this.actors, ball);
+      comesDown(this.actors, ball, this.cues);
+    }
     const waited = [...this.actors.values()].map((actor) =>
       actor.finished(
         fillWaits(actor.track, {
@@ -343,7 +346,7 @@ export class ScriptDraft {
       spareBalls: this.spares.map(({ segments }) => segments),
     });
     const flown = overHeads(ball, actors, this.throws);
-    const inNet = stoppedByNet(flown);
+    const inNet = stoppedByNet(flown, event.kind === "pitch" && event.outcome === "foul");
     const onPole = onFoulPole(flown);
     if (onPole) this.cues.push(...ballHitsPole(onPole));
     return {

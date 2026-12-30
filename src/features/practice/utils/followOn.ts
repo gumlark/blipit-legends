@@ -19,6 +19,7 @@ import type {
 import { sideOf } from "./battingView";
 import { REFILL_SECONDS, throwsMore, type Toss } from "./catcherThrows";
 import type { LivePitch } from "./livePitch";
+import { outOfBigNet } from "./outOfBigNet";
 
 /** Where the last pitch was left, for the next one to go on from. */
 export interface LeftAt {
@@ -298,7 +299,8 @@ const stillHeard = (left: LeftAt, begins: number): Cue[] =>
  * ball out of the basket, and the hitter gets ready again. Another pitcher is there already.
  * With an empty basket he waits until the catcher has thrown him more.
  */
-export const followOn = (pitch: LivePitch, left: LeftAt | null, isEmpty = false): Follows => {
+export const followOn = (pitch: LivePitch, before: LeftAt | null, isEmpty = false): Follows => {
+  const left = before && { ...before, script: outOfBigNet(before.script) };
   const { release, script } = pitch;
   const takes = release - TAKES;
   /** The same one on the last pitch, if it is the same one. */

@@ -50,7 +50,7 @@ export const CREDITS: readonly { title: string; items: readonly Credit[] }[] = [
       },
       {
         what: "Fielders’ gloves",
-        by: "“glove_6-6-20_deci600k”, a 3D scan by lamont-media. Simplified, recolored and fitted to our players.",
+        by: "“glove_6-6-20_deci600k”, a 3D scan by lamont-media. Simplified, its maker’s marks removed, made to look used, recolored and fitted to our players.",
         source: "https://sketchfab.com/3d-models/521804314ee74a3e976c84e235757ea0",
         ...CC_BY,
       },

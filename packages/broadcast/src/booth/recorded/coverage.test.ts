@@ -1,14 +1,9 @@
 import { SPONSORS } from "@blipit/scene3d/timeline/commercials";
 import { repositoryPath } from "@blipit/testing/paths";
 import { CITIES, LAST_NAMES, NICKNAMES } from "@feat/customTeams/generation/nameConstants";
-import { DEFAULT_MANAGER_DECISION_VALUES } from "@feat/gameplay/context/managerDecisionValues";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, expect, it, vi } from "vitest";
 
-import { playGame } from "@test/helpers/broadcast";
-import { takeTurn } from "@test/helpers/takeTurn";
-
-import { airGame, makeNamedMatchup, RUN_WORDS } from "../testing/transcript";
 import type { Announcer } from "../types";
 import { BANTER } from "../writer/banter/index";
 import { commercialLines } from "../writer/commercials";
@@ -33,13 +28,11 @@ import type { ClipLibrary, RecordedManifest } from "./library";
 import { createClipLibrary } from "./library";
 import { NAMES_TO_RECORD } from "./namesToRecord";
 
-/** The recordings that ship, over whole games with the timing of the 3D view. */
+/** The recordings that ship. Whole games are in the two files beside this one. */
 const FOLDER = `${repositoryPath("public/broadcast/booth")}/`;
 const STARTER_BYTES = 5_000_000;
 const ORIGINAL_BYTES = 38_000_000;
 const EXTRA_BYTES = 36_000_000;
-/** Share of the calls that may be lost for want of a recording. */
-const SILENT = 0.03;
 
 let library: ClipLibrary;
 beforeAll(async () => {
@@ -48,9 +41,6 @@ beforeAll(async () => {
   await library.ready();
 });
 afterAll(() => void vi.unstubAllGlobals());
-
-const walts = <T extends { speaker: string }>(lines: T[]) =>
-  lines.filter((line) => line.speaker === "play_by_play");
 
 it("ships every file on the list, and nothing else, within the size agreed for it", () => {
   const listed = library.all().map((url) => url.slice(1));
@@ -226,164 +216,4 @@ it("can call hits, homers, outs and a man on base by name, for every recorded na
     calls.flatMap((ways) => ways(name).flatMap((t) => library.find("play_by_play", t) ?? [])),
   );
   expect(files.filter((url) => !library.isName(url))).toEqual([]);
-});
-
-it(
-  "names a hitter it knows in a good part of the hits, walks and outs",
-  { timeout: 300_000 },
-  () => {
-    const beats = [4, 5, 6, 7, 8, 9].flatMap((seed) => {
-      const initial = makeNamedMatchup(seed);
-      const known = (id: string) =>
-        initial.playerOverrides.some((team) =>
-          RECORDED_NAMES.some((name) => team?.[id]?.nickname?.endsWith(` ${name}`)),
-        );
-      return airGame(playGame(seed, initial).events, initial, { library }).filter(
-        ({ event }) => event.kind === "pitch" && known(event.batterId),
-      );
-    });
-    const share = (results: RegExp) => {
-      const calls = beats.filter(
-        ({ beat, event, lines }) =>
-          beat === "result" &&
-          event.kind === "pitch" &&
-          results.test(event.result ?? "") &&
-          walts(lines).length > 0,
-      );
-      const named = calls.filter(({ lines }) =>
-        walts(lines).some(({ text }) => RECORDED_NAMES.some((name) => text.includes(name))),
-      );
-      return named.length / calls.length;
-    };
-    // Without the calls by name these are about 0.2 and 0.05.
-    expect(share(/^(single|walk)$/)).toBeGreaterThan(0.22);
-    expect(share(/^strikeout$/)).toBeGreaterThan(0.15);
-    expect(share(/^(homerun|double)$/)).toBeGreaterThan(0.25);
-    expect(share(/^(ground|fly|pop)_out$/)).toBeGreaterThan(0.1);
-  },
-);
-
-it(
-  "says who comes to bat when nobody has recorded his name, at every position",
-  { timeout: 300_000 },
-  () => {
-    const [name] = NAMES_TO_RECORD;
-    for (const style of ["television", "radio"] as const) {
-      const visits = [1, 2, 3, 4].flatMap((seed) => {
-        const matchup = makeNamedMatchup(seed);
-        const renamed = matchup.playerOverrides.map((team) =>
-          Object.fromEntries(
-            Object.entries(team).map(([id, player]) => [
-              id,
-              { ...player, nickname: player.nickname?.replace(/\S+$/, name) },
-            ]),
-          ),
-        );
-        const initial = { ...matchup, playerOverrides: renamed as typeof matchup.playerOverrides };
-        const announced = new Set<string>();
-        return airGame(playGame(seed, initial).events, initial, { style, library }).flatMap(
-          ({ beat, event, lines }) => {
-            const { before, after } = event;
-            // A pinch-hitter has been announced by then, without a position.
-            if (event.kind === "pinch_hitter")
-              announced.add(after.lineupOrder[after.atBat][after.batterIndex[after.atBat]]);
-            if (beat !== "matchup") return [];
-            const id = before.lineupOrder[before.atBat][before.batterIndex[before.atBat]];
-            if (announced.has(id)) return [];
-            const text = walts(lines).map((line) => line.text);
-            const position = before.playerOverrides[before.atBat][id]?.position ?? "";
-            return [{ position, text: text.join(" ") }];
-          },
-        );
-      });
-      expect(visits.filter(({ text }) => text.includes(name))).toEqual([]);
-      const POSITION = /fielder|baseman|shortstop|catcher|designated hitter/;
-      for (const position of ["C", "1B", "2B", "3B", "SS", "LF", "CF", "RF", "DH"]) {
-        const his = visits.filter((visit) => visit.position === position);
-        expect(his.length, position).toBeGreaterThan(5);
-        const told = his.filter(({ text }) => POSITION.test(text)).length / his.length;
-        expect(told, `${style}, ${position}`).toBeGreaterThan(0.65);
-      }
-      const silent = visits.filter(({ text }) => !text).length;
-      expect(silent / visits.length, style).toBeLessThan(0.05);
-    }
-  },
-);
-
-it(
-  "tells who leads at the breaks, also when the score is not recorded",
-  { timeout: 300_000 },
-  () => {
-    const breaks = [3, 4, 5, 6].flatMap((seed) => {
-      const initial = makeNamedMatchup(seed);
-      const { events } = playGame(seed, initial);
-      return airGame(events, initial, { style: "television", pacing: "realistic", library }).filter(
-        ({ beat, lines }) => beat === "half_break" && walts(lines).length > 0,
-      );
-    });
-    expect(breaks.length).toBeGreaterThan(30);
-    const texts = breaks.map(({ lines }) => lines.map(({ text }) => text).join(" "));
-    expect(texts.filter((text) => /coming to bat|is next|Here/.test(text)).length).toBeGreaterThan(
-      10,
-    );
-
-    const nameless = breaks.filter(({ event, lines }) => {
-      const [away, home] = event.before.score;
-      return (
-        away !== home &&
-        lines.some(({ text }) => /And that's the (middle|end) of the \w+\.$/.test(text))
-      );
-    });
-    expect(nameless.map(({ event }) => event.before.score)).toEqual([]);
-  },
-);
-
-describe.each([
-  ["television", "realistic"],
-  ["television", "fast"],
-  ["radio", "brisk"],
-] as const)("the recorded booth on %s, at the %s pace", (style, pacing) => {
-  const play = async (recorded: boolean) => {
-    const beats: ReturnType<typeof airGame> = [];
-    for (const seed of [1, 2, 3]) {
-      await takeTurn();
-      const initial = makeNamedMatchup(seed);
-      const { events } = playGame(seed, initial, DEFAULT_MANAGER_DECISION_VALUES);
-      beats.push(...airGame(events, initial, { style, pacing, ...(recorded ? { library } : {}) }));
-    }
-    return beats;
-  };
-
-  it(
-    "has something to say whenever it matters, all of it recorded",
-    { timeout: 300_000 },
-    async () => {
-      const wanted = await play(false);
-      const spoken = await play(true);
-      expect(spoken.flatMap(({ lines }) => lines).filter(({ clips }) => !clips)).toEqual([]);
-
-      const calls = (beats: typeof spoken) =>
-        beats.filter(({ beat, lines }) => beat === "result" && walts(lines).length > 0).length;
-      // On television some pitches pass without a word, and not the same ones in both games.
-      expect(calls(spoken) / calls(wanted)).toBeGreaterThan(1 - SILENT);
-
-      const matters = spoken.filter(
-        ({ beat }, i) => (beat === "result" || beat === "final") && walts(wanted[i].lines).length,
-      );
-      const silent = matters.filter(({ lines }) => !walts(lines).length);
-      const kindOf = ({ event }: (typeof silent)[number]) =>
-        event.kind === "pitch" ? `${event.result ?? event.outcome}, ${event.runs} in` : event.kind;
-      // A play that ends an at-bat, a run, a move by a manager: never without a word.
-      const big = silent.filter(({ event }) => event.kind !== "pitch" || event.result);
-      expect(big.map(kindOf)).toEqual([]);
-
-      const runs = matters.filter(
-        ({ beat, event }) => beat === "result" && event.kind === "pitch" && event.runs > 0,
-      );
-      expect(runs.length).toBeGreaterThan(10);
-      const words = runs.map(({ lines }) => lines.map(({ text }) => text).join(" "));
-      const tellsOfRuns = /ball game|sacrifice fly|good for (two|three)/i;
-      expect(words.filter((t) => !RUN_WORDS.test(t) && !tellsOfRuns.test(t))).toEqual([]);
-    },
-  );
 });

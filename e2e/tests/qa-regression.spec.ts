@@ -24,60 +24,64 @@ import {
 
 // ─── 1. Mobile landscape Create Team layout ──────────────────────────────────
 
-test.describe("Create Team — mobile landscape Team Info layout (no overlap)", () => {
-  test.use({ viewport: { width: 892, height: 412 } }); // Pixel 8a landscape
+test.describe(
+  "Create Team — mobile landscape Team Info layout (no overlap)",
+  { tag: "@once-per-engine" },
+  () => {
+    test.use({ viewport: { width: 892, height: 412 } }); // Pixel 8a landscape
 
-  test.beforeEach(async ({ page }) => {
-    await resetAppState(page);
-  });
-
-  test("Abbrev and City fields are stacked (no horizontal overlap) on mobile landscape", async ({
-    page,
-  }) => {
-    await page.getByTestId("home-manage-teams-button").click();
-    await expect(page.getByTestId("manage-teams-screen")).toBeVisible({ timeout: 10_000 });
-
-    await page.getByTestId("manage-teams-create-button").click();
-    await expect(page.getByTestId("custom-team-abbreviation-input")).toBeVisible({
-      timeout: 5_000,
+    test.beforeEach(async ({ page }) => {
+      await resetAppState(page);
     });
 
-    // Scroll the fields into view so bounding boxes are reliable.
-    await page.getByTestId("custom-team-abbreviation-input").scrollIntoViewIfNeeded();
-    await page.getByTestId("custom-team-city-input").scrollIntoViewIfNeeded();
+    test("Abbrev and City fields are stacked (no horizontal overlap) on mobile landscape", async ({
+      page,
+    }) => {
+      await page.getByTestId("home-manage-teams-button").click();
+      await expect(page.getByTestId("manage-teams-screen")).toBeVisible({ timeout: 10_000 });
 
-    const abbrevBox = await page.getByTestId("custom-team-abbreviation-input").boundingBox();
-    const cityBox = await page.getByTestId("custom-team-city-input").boundingBox();
+      await page.getByTestId("manage-teams-create-button").click();
+      await expect(page.getByTestId("custom-team-abbreviation-input")).toBeVisible({
+        timeout: 5_000,
+      });
 
-    expect(abbrevBox).toBeTruthy();
-    expect(cityBox).toBeTruthy();
+      // Scroll the fields into view so bounding boxes are reliable.
+      await page.getByTestId("custom-team-abbreviation-input").scrollIntoViewIfNeeded();
+      await page.getByTestId("custom-team-city-input").scrollIntoViewIfNeeded();
 
-    // On non-desktop viewports (landscape phones ≤1023px) the grid is single-
-    // column so the abbreviation field's bottom edge must be at or above the
-    // city field's top edge (stacked), never side-by-side with overlapping x.
-    const abbrevBottom = abbrevBox!.y + abbrevBox!.height;
-    expect(abbrevBottom).toBeLessThanOrEqual(cityBox!.y + 2); // 2px tolerance
-  });
+      const abbrevBox = await page.getByTestId("custom-team-abbreviation-input").boundingBox();
+      const cityBox = await page.getByTestId("custom-team-city-input").boundingBox();
 
-  test("Abbrev input does not visually overflow its container on mobile landscape", async ({
-    page,
-  }) => {
-    await page.getByTestId("home-manage-teams-button").click();
-    await page.getByTestId("manage-teams-create-button").click();
-    await expect(page.getByTestId("custom-team-abbreviation-input")).toBeVisible({
-      timeout: 5_000,
+      expect(abbrevBox).toBeTruthy();
+      expect(cityBox).toBeTruthy();
+
+      // On non-desktop viewports (landscape phones ≤1023px) the grid is single-
+      // column so the abbreviation field's bottom edge must be at or above the
+      // city field's top edge (stacked), never side-by-side with overlapping x.
+      const abbrevBottom = abbrevBox!.y + abbrevBox!.height;
+      expect(abbrevBottom).toBeLessThanOrEqual(cityBox!.y + 2); // 2px tolerance
     });
 
-    await page.getByTestId("custom-team-abbreviation-input").scrollIntoViewIfNeeded();
-    const abbrevBox = await page.getByTestId("custom-team-abbreviation-input").boundingBox();
-    expect(abbrevBox).toBeTruthy();
-    // Field must not be wider than the visible viewport.
-    expect(abbrevBox!.x + abbrevBox!.width).toBeLessThanOrEqual(892 + 2);
-  });
-});
+    test("Abbrev input does not visually overflow its container on mobile landscape", async ({
+      page,
+    }) => {
+      await page.getByTestId("home-manage-teams-button").click();
+      await page.getByTestId("manage-teams-create-button").click();
+      await expect(page.getByTestId("custom-team-abbreviation-input")).toBeVisible({
+        timeout: 5_000,
+      });
+
+      await page.getByTestId("custom-team-abbreviation-input").scrollIntoViewIfNeeded();
+      const abbrevBox = await page.getByTestId("custom-team-abbreviation-input").boundingBox();
+      expect(abbrevBox).toBeTruthy();
+      // Field must not be wider than the visible viewport.
+      expect(abbrevBox!.x + abbrevBox!.width).toBeLessThanOrEqual(892 + 2);
+    });
+  },
+);
 
 // Also assert correct layout on portrait mobile (existing behaviour must stay).
-test.describe("Create Team — mobile portrait Team Info layout", () => {
+test.describe("Create Team — mobile portrait Team Info layout", { tag: "@once-per-engine" }, () => {
   test.use({ viewport: { width: 393, height: 852 } }); // iPhone 15 portrait
 
   test.beforeEach(async ({ page }) => {

@@ -21,6 +21,8 @@ export interface Paint {
   metal?: number;
   rough?: number;
   covers?: boolean;
+  /** How much older than new leather is, 0 to 1: its dark places are darker. */
+  aged?: number;
 }
 
 export interface Piece {
@@ -90,6 +92,10 @@ export const letterColor = (jersey: number, primary: number, secondary: number):
 
 const pair = (part: string): Piece[] => [{ part }, { part, mirrored: true }];
 
+/** The model of each kind of glove. */
+export const gloveModel = (glove: CharacterSpec["glove"]): string =>
+  glove === "field" ? "glove" : glove;
+
 /** Which modeled parts a character wears. */
 const pieces = (spec: CharacterSpec, identity: Identity) => {
   const gloveOnRight = spec.throws === "L";
@@ -113,16 +119,17 @@ const pieces = (spec: CharacterSpec, identity: Identity) => {
   if (highSocks) kit.push(...pair("sock"));
   if (spec.head === "mask") kit.push({ part: "catcher_helmet" }, { part: "mask" });
   // The helmet is modelled with its flap on the left.
-  else kit.push({ part: spec.head, mirrored: spec.head === "helmet" && spec.earFlap === "r" });
-  if (covered) kit.push({ part: spec.glove === "mitt" ? "mitt" : "glove", mirrored: gloveOnRight });
+  else if (spec.head !== "none")
+    kit.push({ part: spec.head, mirrored: spec.head === "helmet" && spec.earFlap === "r" });
+  if (covered) kit.push({ part: gloveModel(spec.glove), mirrored: gloveOnRight });
   if (spec.catcherGear) kit.push({ part: "chest_protector" }, ...pair("shin_guard"));
   return { skin, kit };
 };
 
-/** Rawhide laces take on the color of the leather around them. */
-export const glovePaint = (base: number): Paint => ({
+export const glovePaint = (base: number, laces: number, aged = 0): Paint => ({
   base,
-  trim: new Color(base).lerp(new Color(0xc9a878), 0.3).getHex(),
+  aged,
+  trim: laces,
 });
 
 export const createOutfit = (spec: CharacterSpec, identity: Identity): Outfit => {
@@ -141,7 +148,9 @@ export const createOutfit = (spec: CharacterSpec, identity: Identity): Outfit =>
   const trim = umpire ? 0xb9bcc0 : letterColor(cloth, primary, secondary);
   const piping = umpire || crew ? slacks : contrasting(slacks, primary, secondary);
   const sleeve = identity.sleeves === "both" && !umpire;
-  const gloves = spec.head === "helmet" && identity.battingGloves && !umpire;
+  // A hitter without his helmet keeps them on. A fielder without a cap has his other glove.
+  const hits = spec.head === "helmet" || (spec.head === "none" && spec.glove === "none");
+  const gloves = hits && identity.battingGloves && !umpire;
   const bare: Paint = { base: identity.skin, trim: identity.skin };
 
   const edged = !umpire && !crew && trimmingOf(spec.look!)[1] > 0;
@@ -152,7 +161,7 @@ export const createOutfit = (spec: CharacterSpec, identity: Identity): Outfit =>
 
   const batting = { club: primary, black: BLACK, light: 0xdededb }[identity.battingGloveShade];
 
-  const leather = glovePaint(identity.leather);
+  const leather = glovePaint(identity.leather, identity.laces, identity.gloveAge);
 
   return {
     ...pieces(spec, identity),
@@ -175,7 +184,7 @@ export const createOutfit = (spec: CharacterSpec, identity: Identity): Outfit =>
       bill: { base: primary, trim: primary, rough: 0.92 },
       button: { base: primary, trim: primary, rough: 0.92 },
       glove: leather,
-      lace: leather,
+      lace: { base: identity.laces, trim: identity.laces },
       helmet: { base: primary, trim: accent, rough: 0.3 },
       lining: { base: 0x1b1c1f, trim: 0x1b1c1f, rough: 0.95 },
       pad: { base: primary, trim: accent },

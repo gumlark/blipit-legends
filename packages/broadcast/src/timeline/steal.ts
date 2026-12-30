@@ -1,6 +1,5 @@
 import type { DefensivePosition, GroundPoint, Vec3 } from "@blipit/scene3d/field/geometry";
 import {
-  bagInset,
   batterSpot,
   DEFENSIVE_POSITIONS,
   distance,
@@ -115,11 +114,7 @@ export const playSteal = (
   const c = Math.cos(shin.root.yaw);
   const s = Math.sin(shin.root.yaw);
   const leg: Vec3 = call?.tagPoint
-    ? [
-        call.tagPoint[0] + (measured ? bagInset(measured.bag) : 0),
-        call.tagPoint[1],
-        call.tagPoint[2],
-      ]
+    ? [...call.tagPoint]
     : [
         shin.root.at[0] + (foot[0] * c + foot[2] * s) * shin.scale,
         Math.max(0.2, foot[1] + 0.12),

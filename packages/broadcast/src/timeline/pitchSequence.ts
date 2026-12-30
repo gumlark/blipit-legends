@@ -35,8 +35,8 @@ import {
   LOWEST_BAT,
   meetsAfter,
   pulled,
-  recordedPitchOf,
   shapeOf,
+  shownPitchOf,
   underneath,
   wasHit,
 } from "./recordedPitch";
@@ -152,6 +152,17 @@ const facingOf = ({ forced, releaseVelocity }: PitchFlight, throws: "L" | "R"): 
   return Math.atan2(x, z) - Math.atan2(throws === "R" ? own : -own, ahead);
 };
 
+/** How much faster his arm is than the throw was worked out with, and how far he bends to aim it. */
+const forcedBy = ({ forced, releaseVelocity }: PitchFlight): { pace: number; bow: number } => {
+  if (!forced || !releaseVelocity) return { pace: 1, bow: 0 };
+  const { velocity } = FORCED[forced].release;
+  const downward = ([x, y, z]: Vec3) => Math.atan2(-y, Math.hypot(x, z));
+  return {
+    pace: Math.hypot(...releaseVelocity) / Math.hypot(...velocity),
+    bow: downward(releaseVelocity) - downward(velocity),
+  };
+};
+
 /** Pitcher comes set and throws; catcher, umpire and batter prepare; the ball is on its way. */
 export const deliver = (
   draft: ScriptDraft,
@@ -161,14 +172,10 @@ export const deliver = (
   const pitcher = draft.get("P");
   const catcher = draft.get("C");
   const runnersOn = event.before.baseLayout.some(Boolean);
-  const flown = recordedPitchOf(event)?.flight;
+  const flown = shownPitchOf(event)?.flight;
   const forced = flown?.forced && FORCED[flown.forced];
-  if (forced) pitcher.throwsLike(forced.motion);
-  const motion = forced
-    ? forced.motion.name
-    : runnersOn
-      ? "pitch_stretch"
-      : deliveryOf(personOf(pitcher.track));
+  if (forced) pitcher.throwsAlong(forced.motion);
+  const motion = runnersOn ? "pitch_stretch" : deliveryOf(personOf(pitcher.track));
   const lead = getMotionInfo(motion).markers.release ?? 1.2;
   const release = assembly.ready + vary.range(0.5, 1.1) + lead;
 
@@ -188,7 +195,7 @@ export const deliver = (
     if (turnedFrom(actor.where(t).yaw, aims) > (aims === yaw ? 0.12 : 0))
       actor.face(t, aims, Math.max(0.2, latest - t));
   }
-  const recorded = recordedPitchOf(event);
+  const recorded = shownPitchOf(event);
   // A steal is shown on its own, with the pitch it came on.
   const kind =
     event.recorded?.flight.kind ?? ((event.kind === "pitch" && event.pitchType) || "fastball");
@@ -218,7 +225,7 @@ export const deliver = (
   const grip: PitchGrip = kind in PITCHES ? (kind as PitchGrip) : "fastball";
   const pitch = PITCHES[grip];
   const measured = recorded?.flight;
-  if (forced) pitcher.throwsByForce(forced, release, flown?.release);
+  if (forced) pitcher.throwsByForce(forced, release, { at: flown?.release, ...forcedBy(flown!) });
   else if (measured?.release && measured.releaseVelocity)
     pitcher.letsGo({
       t: release,
@@ -258,7 +265,9 @@ export const deliver = (
 
   draft.passToHand("P", release, { earliest: release - lead, grip });
   let ballAt = (t: number): Vec3 => flightPosition(path, t);
-  if (low === null) draft.fly(path);
+  // One that the catcher goes down for belongs to the play from here on.
+  if (recorded?.block) draft.fly({ ...path, t1: cross, to: flightPosition(path, cross) });
+  else if (low === null) draft.fly(path);
   else {
     // Off the dirt into the mitt; one that would only just land is scooped before it does.
     const lands = flightReaches(path, BALL_RADIUS);

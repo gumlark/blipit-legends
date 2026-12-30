@@ -1,3 +1,4 @@
+import type { ParkLayout } from "./park";
 import type { Bag, FieldSpot, PlayerId, Side, TeamSheet } from "./people";
 import type {
   FieldIntent,
@@ -50,6 +51,8 @@ export interface Ballpark {
   warningTrackWidth?: number;
   /** Fair wall samples, ordered from -45 to +45 degrees. Distances and heights in metres. */
   fence?: readonly (readonly [spray: number, distance: number, height: number])[];
+  /** What else is built around the field. Each part that is left out is as in the usual park. */
+  layout?: Partial<ParkLayout>;
 }
 
 export interface Weather {
@@ -148,8 +151,14 @@ export interface SeenPitch {
   call: Call;
 }
 
+/**
+ * How a pitcher's arm comes round. Everybody's upper arm stays about square to his trunk; the lower
+ * he throws from, the less the trunk leans away from the arm, and a submariner leans toward it.
+ */
+export type ArmForm = "overhand" | "three-quarter" | "sidearm" | "submarine";
+
 /** Pitches that muscles and fingers threw, see `physics/forcedThrow.ts`. */
-export type ForcedThrowName = "forces-fastball" | "forces-curveball";
+export type ForcedThrowName = `forces-${ArmForm}-${PitchKind}`;
 
 export interface PitchPlan {
   kind: PitchKind;
@@ -328,6 +337,22 @@ export interface BallPath {
   strikes?: { tick: number; id: string; kind: string }[];
   /** It rolls on after the last point. `stepPlay` works out the rest if nobody has it by then. */
   goesOn?: true;
+  /** A throw worked out only until just after it arrives, and how it left the hand to do the rest. */
+  leftHand?: LeftHand;
+}
+
+/** How a throw leaves the hand. The same start gives the same path again. */
+export interface LeftHand {
+  from: GroundSpot;
+  /** Of the ball's underside, in metres. */
+  height: number;
+  /** Metres a second. */
+  velocity: { x: number; y: number; z: number };
+  /** Radians a second. */
+  spin: { x: number; y: number; z: number };
+  /** Which way its target is, one metre long, and how far. */
+  dir: GroundSpot;
+  far: number;
 }
 
 /** Field ticks from the pitcher's first move. The throw path starts at release. */

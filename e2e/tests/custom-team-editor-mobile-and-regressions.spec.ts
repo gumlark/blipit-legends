@@ -52,7 +52,7 @@ async function createCustomTeam(page: Parameters<typeof resetAppState>[0], name:
 }
 
 // ─── Mobile scroll ────────────────────────────────────────────────────────────
-test.describe("Custom Team Editor — mobile scroll container", () => {
+test.describe("Custom Team Editor — mobile scroll container", { tag: "@once-per-engine" }, () => {
   test.use({ viewport: { width: 393, height: 659 } }); // iPhone 15 viewport
 
   test.beforeEach(async ({ page }) => {
@@ -91,7 +91,7 @@ test.describe("Custom Team Editor — mobile scroll container", () => {
 });
 
 // ─── Mobile layout ────────────────────────────────────────────────────────────
-test.describe("Custom Team Editor — mobile stat row layout", () => {
+test.describe("Custom Team Editor — mobile stat row layout", { tag: "@once-per-engine" }, () => {
   test.use({ viewport: { width: 393, height: 659 } });
 
   test.beforeEach(async ({ page }) => {
@@ -222,47 +222,49 @@ test.describe("Stage 2A regression guardrails", () => {
   });
 });
 
-test("a player's own color, any color and the listed ones are all in words or in one line on phones", async ({
-  page,
-}) => {
-  await page.setViewportSize({ width: 360, height: 780 });
-  await resetAppState(page);
-  await openWholeNewTeam(page);
-  const player = await openPlayer(page);
-  const strip = (name: string) => player.getByRole("group", { name });
-  const expectTidy = async (name: string, natural: string) => {
-    const words = strip(name).locator("label", { hasText: /color|hair/ });
-    await expect(words).toHaveText([natural, "Any color"]);
-    const boxes = await strip(name)
-      .locator("label")
-      .evaluateAll((all) => all.map((one) => one.getBoundingClientRect().toJSON()));
-    expect(boxes.length).toBeGreaterThan(6);
-    // The two in words side by side, and the circles on one line below them.
-    expect(new Set(boxes.map(({ top }) => Math.round(top))).size).toBe(2);
-    for (const { width, height } of boxes) expect(Math.min(width, height)).toBeGreaterThan(43.9);
-  };
+test(
+  "a player's own color, any color and the listed ones are all in words or in one line on phones",
+  { tag: "@once-per-engine" },
+  async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 780 });
+    await resetAppState(page);
+    await openWholeNewTeam(page);
+    const player = await openPlayer(page);
+    const strip = (name: string) => player.getByRole("group", { name });
+    const expectTidy = async (name: string, natural: string) => {
+      const words = strip(name).locator("label", { hasText: /color|hair/ });
+      await expect(words).toHaveText([natural, "Any color"]);
+      const boxes = await strip(name)
+        .locator("label")
+        .evaluateAll((all) => all.map((one) => one.getBoundingClientRect().toJSON()));
+      expect(boxes.length).toBeGreaterThan(6);
+      // The two in words side by side, and the circles on one line below them.
+      expect(new Set(boxes.map(({ top }) => Math.round(top))).size).toBe(2);
+      for (const { width, height } of boxes) expect(Math.min(width, height)).toBeGreaterThan(43.9);
+    };
 
-  await page.getByTestId("player-tab-hair").click();
-  await player.getByRole("radiogroup", { name: "Beard" }).getByLabel("Full").check();
-  for (const width of [360, 320]) {
-    await page.setViewportSize({ width, height: 780 });
-    await expectTidy("Hair color", "Own color");
-    await expectTidy("Beard color", "Same as hair");
-    await page.getByTestId("player-tab-face").click();
-    await expectTidy("Eye color", "Own color");
-    await expectTidy("Brow color", "Same as hair");
-    const [faces, eyes] = await Promise.all([
-      page.getByTestId("face-grid").boundingBox(),
-      strip("Eye color").boundingBox(),
-    ]);
-    expect(eyes!.y - faces!.y - faces!.height, "space below the faces").toBeGreaterThan(11);
     await page.getByTestId("player-tab-hair").click();
-  }
+    await player.getByRole("radiogroup", { name: "Beard" }).getByLabel("Full").check();
+    for (const width of [360, 320]) {
+      await page.setViewportSize({ width, height: 780 });
+      await expectTidy("Hair color", "Own color");
+      await expectTidy("Beard color", "Same as hair");
+      await page.getByTestId("player-tab-face").click();
+      await expectTidy("Eye color", "Own color");
+      await expectTidy("Brow color", "Same as hair");
+      const [faces, eyes] = await Promise.all([
+        page.getByTestId("face-grid").boundingBox(),
+        strip("Eye color").boundingBox(),
+      ]);
+      expect(eyes!.y - faces!.y - faces!.height, "space below the faces").toBeGreaterThan(11);
+      await page.getByTestId("player-tab-hair").click();
+    }
 
-  // Any color can be picked, and the way back is there.
-  await strip("Beard color").getByLabel("any color").fill("#ff0000");
-  await expect(strip("Beard color").getByLabel("any color, chosen")).toHaveValue("#ff0000");
-  await expect(strip("Beard color").locator("svg:visible")).toHaveCount(1);
-  await strip("Beard color").getByLabel("Same as hair").check();
-  await expect(strip("Beard color").getByLabel("any color, chosen")).toHaveCount(0);
-});
+    // Any color can be picked, and the way back is there.
+    await strip("Beard color").getByLabel("any color").fill("#ff0000");
+    await expect(strip("Beard color").getByLabel("any color, chosen")).toHaveValue("#ff0000");
+    await expect(strip("Beard color").locator("svg:visible")).toHaveCount(1);
+    await strip("Beard color").getByLabel("Same as hair").check();
+    await expect(strip("Beard color").getByLabel("any color, chosen")).toHaveCount(0);
+  },
+);

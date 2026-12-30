@@ -24,6 +24,7 @@ import { GameHistoryStore } from "@feat/careerStats/storage/gameHistoryStore";
 import { CustomTeamStore } from "@feat/customTeams/storage/customTeamStore";
 import { fillLooks } from "@feat/customTeams/storage/fillLooks";
 import { EngineGameStore } from "@feat/engineGames/storage/engineGameStore";
+import type { HeadlessGameOptions } from "@feat/gameplay/sim/headless";
 import { LeagueStore } from "@feat/league/storage/leagueStore";
 import { deriveStandings } from "@feat/league/utils/deriveStandings";
 import { SaveStore } from "@feat/saves/storage/saveStore";
@@ -33,10 +34,18 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { _resetDbSingletonForTests, type DbCollections, getDb } from "@storage/db";
 
-vi.mock("@feat/gameplay/sim/headless", async (importActual) => ({
-  ...(await importActual<typeof import("@feat/gameplay/sim/headless")>()),
-  runHeadlessGameSim: (await import("./madeUpGame")).playMadeUpGame,
-}));
+// This is about what is saved, so the games are made up, except for the oldest and the newest recording.
+vi.mock("@feat/gameplay/engineAdapter", async (importActual) => {
+  const actual = await importActual<typeof import("@feat/gameplay/engineAdapter")>();
+  return {
+    ...actual,
+    runEngineGameSim: vi.fn(async (options: HeadlessGameOptions) =>
+      process.env.REAL_GAMES === "1"
+        ? actual.runEngineGameSim(options)
+        : (await import("./madeUpGame")).playMadeUpGame(options),
+    ),
+  };
+});
 
 type Row = Record<string, unknown> & { id: string };
 
@@ -67,7 +76,7 @@ interface Recording {
 
 const RECORDINGS = path.join(__dirname, "databases");
 const TIMEOUT_MS = 60_000;
-/** Every game left in the season is played pitch by pitch, over a minute on a slow GitHub machine. */
+/** With REAL_GAMES the rest of the season is played pitch by pitch, minutes on a slow GitHub machine. */
 const SEASON_TIMEOUT_MS = 240_000;
 
 /** Where an app keeps the games it plays on the snapshot and session formats. */

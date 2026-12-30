@@ -7,6 +7,7 @@ import Icon from "@shared/components/Icon";
 import { TitleScreen } from "@shared/components/TitleScreen";
 import { stackedTitle } from "@shared/utils/mediaQueries";
 
+import { homePicture } from "./homePicture";
 import { Artwork, Play, Start, Way, Words } from "./styles";
 
 type Props = {
@@ -31,6 +32,7 @@ const Hero: React.FunctionComponent<Props> = ({
   onPractice,
   steppedBack,
 }) => {
+  const picture = homePicture();
   return (
     <TitleScreen
       presenter="Gumlark presents"
@@ -39,8 +41,13 @@ const Hero: React.FunctionComponent<Props> = ({
       tagline="Build your roster. Call the shots. Chase the pennant."
       artwork={
         <Artwork>
-          <source media={stackedTitle} srcSet="/images/at-bat-phone.webp" />
-          <img src="/images/at-bat.webp" alt="" fetchPriority="high" data-testid="home-art" />
+          <source media={stackedTitle} srcSet={`/images/home/${picture}-phone.webp`} />
+          <img
+            src={`/images/home/${picture}.webp`}
+            alt=""
+            fetchPriority="high"
+            data-testid="home-art"
+          />
         </Artwork>
       }
     >

@@ -14,6 +14,8 @@ export interface Play {
   check?: EventOf<"call">["check"];
   /** The bat only brushed it, and the catcher held on. */
   tip?: EventOf<"call">["tip"];
+  /** The catcher went down for it in the dirt. */
+  block?: EventOf<"blocked">;
   swing: EventOf<"swing"> | null;
   /** Confirmed by the batter's swing event. A manager's sign alone is private. */
   bunt: boolean;
@@ -59,9 +61,16 @@ export const positionOf = (before: State, { over }: Play, id: string): string =>
   return before.lineupPositions[side][before.lineupOrder[side].indexOf(id)] ?? "";
 };
 
+/** Did a throw of this fielder strike a runner? */
+export const hitsRunner = (play: Play, id: string): boolean =>
+  stepsOf(play, "struck").some(({ by }) => by === id);
+
 /** What a fielder who is charged with an error did wrong. */
-export const mistakeOf = ({ misplayed, over }: Play, id: string): "drop" | "throw" =>
-  over.pickoff?.miss ?? misplayed.find(({ by }) => by === id)?.how ?? "drop";
+export const mistakeOf = (play: Play, id: string): "drop" | "throw" =>
+  play.over.pickoff?.miss ??
+  (hitsRunner(play, id) ? "throw" : undefined) ??
+  play.misplayed.find(({ by }) => by === id)?.how ??
+  "drop";
 
 const IN_THE_AIR = ["pop_up", "line_drive", "medium_fly", "deep_fly"];
 

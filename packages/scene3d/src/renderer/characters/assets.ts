@@ -1,9 +1,10 @@
 import type { Mesh } from "three";
-import { NoColorSpace, SRGBColorSpace, type Texture, TextureLoader } from "three";
+import { NoColorSpace, SRGBColorSpace, Texture, TextureLoader } from "three";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 
 import type { QualityLevel } from "../types";
+import { withCrown } from "./features/crown";
 import { BALD_FACE } from "./features/facePaint";
 import { LENDERS, lendHead, TOPLESS, withinPhoto } from "./features/lentHead";
 import { easeHips } from "./hips";
@@ -167,6 +168,8 @@ const TEXTURES: Record<keyof CharacterTextures, string> = {
   baldSkin: `faces/${BALD_FACE}`,
   baldNormal: `faces/${BALD_FACE}-normal`,
 };
+/** Without these, skin under shaved hair is only plainer, so nobody has to go without a 3D game. */
+const SPARE: ReadonlySet<string> = new Set(["baldSkin", "baldNormal"]);
 /** Those that hold colors; the others hold measurements. */
 const COLORED: ReadonlySet<string> = new Set(["leagueMark", "baldSkin"]);
 /** Clothes and hats, and the shoes, gloves and protective gear, come from separate builds. */
@@ -231,7 +234,8 @@ export const loadCharacterAssets = async (options: {
       ] as const);
       const fitted = lent && lendHead(heads, lent);
       const cropped = fitted && name === TOPLESS ? withinPhoto(fitted) : fitted;
-      const worn = cropped && name === TOPLESS ? cropped : heads;
+      const whole = new Map([...heads].map(([level, head]) => [level, withCrown(head, level)]));
+      const worn = cropped && name === TOPLESS ? cropped : whole;
       faces.set(name, { heads: worn, cropped, color, normal });
     } catch (error) {
       void Promise.allSettled(maps).then(disposeArrived);
@@ -254,6 +258,14 @@ export const loadCharacterAssets = async (options: {
     // eslint-disable-next-line no-console
     console.warn(`[broadcast] the face ${name} did not load:`, error);
   };
+  const shared = (name: keyof CharacterTextures): Promise<Texture> => {
+    const work = texture(TEXTURES[name], COLORED.has(name));
+    if (!SPARE.has(name)) return work;
+    return work.catch((error: unknown) => {
+      missed(BALD_FACE)(error);
+      return new Texture();
+    });
+  };
   /** One that fails must not keep the others away. */
   const fetchFaces = async (names: readonly string[]): Promise<void> => {
     for (const name of names) await faceNamed(name).catch(missed(name));
@@ -266,7 +278,7 @@ export const loadCharacterAssets = async (options: {
   try {
     const [sets, maps] = await Promise.all([
       Promise.all(LEVELS.map(loadParts)),
-      Promise.all(names.map((name) => texture(TEXTURES[name], COLORED.has(name)))),
+      Promise.all(names.map(shared)),
       Promise.all(first.map((name) => faceNamed(name).catch(missed(name)))),
     ]);
     if (!faces.size) throw new Error("No faces could be loaded");

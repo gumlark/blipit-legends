@@ -2,11 +2,28 @@ export { openBook, writeBook } from "./book";
 export type * from "./contract";
 export { playerOf, sheetProblem } from "./people";
 export type { BatPhysics } from "./physics";
-export { baseball, battedPath, boundaryAt, fenceDistance, placeOf, validPark } from "./physics";
-export { BODY_SURFACES, type BodyThing, catcherBody, pitcherBody } from "./physics/bodies";
+export {
+  ballAt,
+  baseball,
+  battedPath,
+  boundaryAt,
+  fenceDistance,
+  offRunner,
+  placeOf,
+  type Ran,
+  thrownPath,
+  validPark,
+} from "./physics";
+export {
+  blockingCatcher,
+  BODY_SURFACES,
+  type BodyThing,
+  catcherBody,
+  pitcherBody,
+} from "./physics/bodies";
 export { type BodyResponse, bodyResponse } from "./physics/bodyResponse";
 export type { BodyFrame, BodyRig } from "./physics/bodyRig";
-export { FORCED_THROWS } from "./physics/forcedThrow";
+export { armFormOf, FORCED_THROWS, forcedThrowOf } from "./physics/forcedThrow";
 export {
   type BallNow,
   type FlyPast,

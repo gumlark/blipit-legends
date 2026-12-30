@@ -15,7 +15,7 @@ A play begins with contact, with a runner who left on the pitch, or with a pitch
 
 ## The ball
 
-`battedPath` (`src/physics/ball.ts`) works out the whole path at contact, with drag, lift, wind, temperature, bounces, and walls. Throws and loose balls have a path of their own. Any tick can be read from the path, so a skipped game and a watched one see the same ball.
+`battedPath` (`src/physics/ball.ts`) works out the whole path at contact, with drag, lift, wind, temperature, bounces, and walls. Throws, pickoffs and loose balls have a path of their own. With Rapier it moves them like a hit (`src/physics/movedThrow.ts`): a throw leaves the hand with backspin, as fast and as high as it takes to get to the target in the time the fielder needs in still air, and then drag, wind, the ground and the walls have their way with it. A throw that comes across a runner bounces off him (`src/physics/struckRunner.ts`): his body is made of the capsules that a tag is measured against, moving as fast as he does. `touchRunner` looks every tick whether the ball crosses one of them, and Rapier works out the bounce. The ball stays live (`struck` in the events), he is out only if he gets in its way on purpose, which nobody here does, and it is the thrower's error if somebody gets a base for it. He doesn't feel the blow yet. Before he throws, a fielder looks along the line (`laneFor` in `src/referee/play.ts`). With a runner in it he throws half a metre to the side, and if that isn't enough he first steps aside, for 0.4 seconds at most. That leaves about one throw in 1,100 that hits somebody, or once in 30 games. Any tick can be read from the path, so a skipped game and a watched one see the same ball.
 
 ### When the launch has spin
 
@@ -33,7 +33,7 @@ The masks of the catcher and the plate umpire are in the way of a ball that goes
 
 Compared with the formulas below, a ball in the air lands within a meter. On the ground it differs: Rapier lets a hard ground ball slide until it grips, so the hardest ones stop well before the fence. Fielders expect that: `forecastBall` lets a ball slide and slow down before it rolls.
 
-Most balls are fielded soon, so a path first ends 3 seconds after the ball came down and is marked `goesOn`. `stepPlay` works out the whole path when a play lasts that long. It is the same path, only longer.
+Most balls are fielded soon, so a path first ends 3 seconds after the ball came down and is marked `goesOn`. `stepPlay` works out the whole path when a play lasts that long. It is the same path, only longer. In a game that nobody watches a throw ends 0.1 seconds past its target, because it is nearly always caught there. It keeps how it left the hand (`leftHand`), and `wholeThrow` works out the rest if it got by.
 
 Without `flyBall`, in unit fixtures and comparisons, the formulas move the ball: `spinningPath` takes the measured ball centre from `launch.origin` and subtracts the 36.8 mm radius once. Path heights measure clearance under the ball. Zero means ground contact. The top of a wall uses the same clearance, while a side impact occurs one radius before the centre reaches the wall. Gravity, wind relative to the ball, drag and lift act every 10 ms. Pitches and batted balls use the same air density from temperature and the same [spin-dependent lift curve](https://baseball.physics.illinois.edu/lift.pdf). Lift acts along the cross product of the spin vector and the air-relative velocity. The spin parameter stops at 0.6, the high end of the measured range.
 
@@ -41,13 +41,25 @@ The drag coefficient starts near the [Statcast four-seam baseline](https://baseb
 
 `environmentImpact` finds the first ground or wall contact along each step. Any remaining fraction of the step uses the new velocity and spin. The first landing ends the chance to catch the ball in the air. A fair ball clearing a wall after it has bounced earns two bases. Old launches and bunts keep their original flight model and share the field boundary.
 
-### Park geometry for a future renderer
+### Park geometry
 
 The app still uses the standard park. For geometry tests, `weather.park.fence` gives triples of spray degrees, distance and height in metres. Supply at least two points in strictly increasing order from −45° at the left pole to +45° at the right pole. Keep every radius beyond second base plus 0.4 m and heights positive. `validPark(park)` checks the entire profile, including finite dimensions, nonnegative track width and surface parameters. Invalid input falls back to the standard park as a whole.
 
 Use `fenceDistance(degrees, park)` for the fair wall and `boundaryAt([x, z], park)` for signed room, top height and the outward unit normal. At angle θ the fair wall is at `[distance × sin(θ), −distance × cos(θ)]`. Distance and height interpolate linearly in degrees. Room is radial in fair territory, positive inside. A shared vertex takes its normal from the segment to its left. The warning track extends inward by `warningTrackWidth` using the same room measurement. Ball paths, rebounds, defensive positions, wall leaps and robbery checks use this boundary.
 
 Between each pole and the first corner of the side wall, the wall is as high as the fence. In front of a dugout the boundary is its rail, 1.7 m closer to the field, and the wall beside it moves out to that over 2.5 m.
+
+### A park that describes itself
+
+`weather.park.layout` says what is built around the field: the low wall on each side, the dugouts, the poles, the net, the bullpens, the dark wall and its hill, the big screen, the stands, and what they are made of. The two sides can differ. `ParkLayout` in `src/contract/park.ts` has every measure, in metres and in degrees from center field.
+
+- A part that a park leaves out is as in the usual park, `USUAL_LAYOUT` in `src/physics/usualPark.ts`. A part that it sets to `null` isn't there.
+- `validLayout` checks all of it. One measure that can't be built turns down the whole park, and the usual one is used.
+- No other file has a measure of its own. Add a new one to `ParkLayout` and `USUAL_LAYOUT`, never to `parkThings.ts`.
+- The two side walls end at the same distance behind the plate, and a half circle joins them there.
+- Weather goes the same way: what makes a surface wet or icy changes the surfaces that `materialsOf` returns.
+
+`parkLayout.test.ts` builds a park whose sides, wall, net and stands all differ from the usual one, and plays balls against it.
 
 ### What a ball can hit
 
@@ -60,7 +72,7 @@ A foul pole and its screen are fair. A ball that strikes them above the wall has
 - **The net** is a thin box that takes nearly all of a ball's speed, and the ball drops. It never moves here. A net that bulges is only a picture.
 - **Estimates.** The padding is the park's own `wall` surface, 0.38 of the speed unless the park says otherwise. No measurement of a baseball against steel, concrete, chain link or netting was found, so those numbers are set beside it.
 
-The low foul rails stretch from their 27 m post to the corresponding pole. The wall beside the infield and the backstop keep their places. This approximation cannot represent separately shaped foul rails, overhangs or multiple wall intersections on one ray. Custom profiles remain engine fixtures until the scene draws matching geometry.
+In a park with a fence of its own and no `layout.sides`, the low foul rails stretch from their 27 m post to the corresponding pole. The wall beside the infield and the backstop keep their places. Overhangs and several walls on one ray can't be described. Parks of their own remain engine fixtures until the scene draws them: the 3D package still has the usual park's measures in its own files.
 
 ## The players
 
@@ -113,7 +125,7 @@ The chance shown to a manager is a formula (`stealChance` in `src/steps/forecast
 
 ## Slides and close plays
 
-`physics/slide.ts` follows the leading hand or shoe through the approach, contact, loss of grip and a possible reach back. A runner can slide past second without advancing toward third. A force depends on whether the runner arrived before the defender touched the bag with control. A later tag can still get the runner while the hand or shoe is off the bag.
+`physics/slide.ts` follows the leading hand or shoe through the approach, contact, loss of grip and a possible reach back. The base is the one that a ball bounces off: `physics/bases.ts` has all four as solid parts, and Rapier says when the hand or shoe touches one. Where the base paths meet is the outside corner of first and third, not their middle. A defender's shoe is held against the same base. A runner can slide past second without advancing toward third. A force depends on whether the runner arrived before the defender touched the bag with control. A later tag can still get the runner while the hand or shoe is off the bag.
 
 `physics/tag.ts` sweeps the glove relative to the runner. When a defender begins to tag, the glove follows a travel budget sampled from Rapier shoulder and elbow joints. Standing and sliding use different curves. The starting tick and the previous glove position carry across saves. Sixteen capsules cover the runner from helmet to shoes in a reference pose for running, leading off or sliding headfirst, feet first or around the tag. `runnerBody` gives them as solid parts. The glove is the one that the fielder wears, shut around the ball: a hull with the fingers away from the shoulder and the palm towards where it is going, or away from its owner once it is there (`shut` in `physics/pocket.ts`). A bounds check rejects distant limbs, and Rapier's `meet` finds when and where the glove first touches one of the others. Without `meet`, a ball-shaped glove is swept against each limb by itself; both find the same tags 97 times in 100. The 17-inch plate is projected into the approach plane. Grip, braking, surface friction and umpire sight lines are approximations. `referee/judgeBase.ts` preserves the measured contact times even when the umpire gets a very close play wrong.
 

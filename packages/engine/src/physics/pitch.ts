@@ -67,8 +67,6 @@ export const throwPitch = (
   dice: Dice,
 ): PitchFlight => {
   const extra = pitcherId === undefined ? 0 : gripSpeed(pitcherId, plan.kind) * 0.44704;
-  // Its numbers are the throw's own, so neither a strong arm nor a tired one changes them.
-  const forced = plan.forced && observer && forcedDelivery(plan.forced, plan.target.x, observer);
   const speed = keep(
     (TYPICAL_SPEED[plan.kind] + extra) * (0.93 + 0.07 * fresh) * (1 + pitcher.velocity * 0.002) +
       dice.normal("speed") * 0.6,
@@ -79,6 +77,9 @@ export const throwPitch = (
     x: keep(plan.target.x + dice.normal("missX") * SCATTER.x * wide, 4),
     y: keep(plan.target.y + dice.normal("missY") * SCATTER.y * wide, 4),
   };
+  // As much faster or slower than the throw was worked out as his arm is than an average one.
+  const pace = speed / TYPICAL_SPEED[plan.kind];
+  const forced = plan.forced && observer && forcedDelivery(plan.forced, { spot, pace }, observer);
   const { drop, blur } = LOOK[plan.kind];
   const break_ = (1 + pitcher.movement * 0.007) * (0.88 + 0.12 * fresh);
   const side = 1 + (sameSide ? 1 : -1) * SIDE[plan.kind];

@@ -14,7 +14,7 @@ import {
 } from "./scripts/broadcast/chunkFileName";
 import { offlineList } from "./scripts/broadcast/offlineList";
 import { buildStamp } from "./scripts/buildStamp";
-import { LongestFirst } from "./scripts/longestFirst";
+import { LONG_WITHOUT_CONTEXT, LongestFirst } from "./scripts/longestFirst";
 import { releasesIn } from "./scripts/release";
 
 // Vite puts these into the game's code and into index.html.
@@ -201,6 +201,7 @@ export default defineConfig(({ mode }) => ({
     // Start a fresh worker once one holds this much. The default is a third of the machine's
     // memory, which on GitHub is more than Node allows a process, so workers died instead.
     poolOptions: { vmForks: { memoryLimit: "2GB" } },
+    poolMatchGlobs: LONG_WITHOUT_CONTEXT,
     // happy-dom is a lightweight DOM implementation that is significantly
     // faster and uses less memory than jsdom. It also makes window.location
     // fully configurable, which prevents the "Cannot redefine property:

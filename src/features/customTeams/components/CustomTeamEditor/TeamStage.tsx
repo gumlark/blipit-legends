@@ -46,7 +46,7 @@ const colorName = (value: string): string =>
   TEAM_COLOR_OPTIONS.find((option) => option.value === value)?.name ?? "Custom color";
 
 const holdsAt = (position: string): UniformPlayer["holds"] =>
-  position === "DH" ? "bat" : position === "C" ? "mitt" : "glove";
+  (({ DH: "bat", C: "mitt", "1B": "first" }) as const)[position] ?? "glove";
 
 const armOf = (player: EditorPlayer): "L" | "R" => {
   if (player.role === "pitcher") return resolvePitcherHandedness(player.handedness, player.id);

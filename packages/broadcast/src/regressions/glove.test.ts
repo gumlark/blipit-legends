@@ -38,6 +38,7 @@ it.each([
   ["pitcher", "P", "glove"],
   ["catcher", "C", "mitt"],
   ["shortstop", "SS", "glove"],
+  ["first baseman", "1B", "first"],
 ] as const)(
   "holds the ball in the pocket: %s",
   async (_, role, part) => {
@@ -59,7 +60,7 @@ it.each([
         jerseyName: "",
         jerseyNumber: "1",
         head: part === "mitt" ? "mask" : "cap",
-        glove: part === "mitt" ? "mitt" : "field",
+        glove: part === "glove" ? "field" : part,
         throws: track.throws,
         catcherGear: part === "mitt",
       });
@@ -88,7 +89,7 @@ it.each([
       character.dispose();
     }
     library.dispose();
-    expect(gaps.length).toBeGreaterThan(role === "SS" ? 0 : 7);
+    expect(gaps.length).toBeGreaterThan(role === "SS" || role === "1B" ? 0 : 7);
     expect(gaps.filter(({ gap }) => gap < -SUNK || gap > LOOSE)).toEqual([]);
   },
   300_000,

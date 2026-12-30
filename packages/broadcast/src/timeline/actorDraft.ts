@@ -30,6 +30,7 @@ import type {
   ReachConstraint,
 } from "@blipit/scene3d/timeline/types";
 
+import { outOfReach } from "./comesDown";
 import { formOf } from "./pitchingForm";
 import type { Release } from "./pitchRelease";
 import { releaseOf } from "./pitchRelease";
@@ -55,6 +56,9 @@ export interface ActorOptions extends Placement {
   equipment: ActorTrack["equipment"];
   idle: MotionName;
 }
+
+/** Seconds that the mitt takes to close on a ball on the ground. */
+const MITT_CLOSES = 0.1;
 
 interface MarkedMotion {
   motion: MotionName;
@@ -150,6 +154,12 @@ const DELIVERIES = new Set<MotionName>([
   "pitch_stretch",
 ]);
 
+/** Metres that nobody sees a glove miss by. */
+const CLOSE = 0.01;
+/** The shortest time for a small step to the ball, in seconds, and metres a second in a longer one. */
+const LEAST_STEP = 0.4;
+const STEPS_AT = 1.8;
+
 /** Mutable builder for one actor. Later calls interrupt earlier ones from their start time on. */
 export class ActorDraft {
   readonly track: ActorTrack;
@@ -162,8 +172,8 @@ export class ActorDraft {
   private carrying: { t0: number; end: number; turns: number; until: number } | null = null;
 
   private release: Release | null = null;
-  /** The form of a throw that fits no other, instead of the pitcher's own. */
-  private own: ForcedThrow["motion"] | null = null;
+  /** The movement that a throw was worked out along, instead of the pitcher's own. */
+  private along: ForcedThrow["motion"] | null = null;
 
   private isCarried(t: number): boolean {
     return this.carrying !== null && t > this.carrying.t0 && t < this.carrying.until;
@@ -268,8 +278,11 @@ export class ActorDraft {
   private params(motion: MotionName, target?: Vec3): MotionParams {
     const side = RIGHT_HANDED.has(motion) ? "R" : this.side;
     const person = personOf(this.track);
-    const params: MotionParams = { side, style: this.own?.style ?? styleOf(person) };
-    if (DELIVERIES.has(motion)) params.form = this.own?.form ?? formOf(person);
+    const params: MotionParams = { side, style: styleOf(person) };
+    if (DELIVERIES.has(motion)) {
+      params.form = { ...formOf(person), slot: this.along?.form.slot ?? formOf(person).slot };
+      params.style = this.along?.style ?? params.style;
+    }
     return target ? { ...params, target } : params;
   }
 
@@ -361,7 +374,7 @@ export class ActorDraft {
   }: MarkedMotion): number {
     const info = getMotionInfo(motion, this.params(motion));
     const lead = info.markers[marker] ?? info.duration / 2;
-    const t0 = Math.max(0, at - lead);
+    const t0 = this.offKnees(motion, Math.max(0, at - lead));
     const end = at - lead + info.duration;
     this.interrupt(t0);
     this.push(motion, t0, end, t0 - (at - lead), target);
@@ -369,6 +382,15 @@ export class ActorDraft {
       this.adjust({ running, clear, turn, height, strides });
     this.finish(motion, { t0, end }, then);
     return end;
+  }
+
+  /** A catcher on his knees after a block closes the mitt on the ball before he comes up to throw. */
+  private offKnees(motion: MotionName, t0: number): number {
+    const { segments, reaches } = this.track;
+    const down = segments.some((s) => s.motion === "catcher_block" && s.t0 < t0 && t0 < s.t1);
+    if (motion !== "catcher_throw" || !down) return t0;
+    const picksUp = reaches.findLast(({ hand, target }) => hand === "glove" && target);
+    return Math.max(t0, (picksUp?.t ?? 0) + MITT_CLOSES);
   }
 
   lasts(motion: MotionName): number {
@@ -524,6 +546,37 @@ export class ActorDraft {
     }
   }
 
+  /**
+   * Brings the feet closer by what the arm falls short of the ball that it takes at `t`, `most`
+   * metres at most and not before `since`. Whatever comes after starts from there.
+   */
+  closesIn(t: number, since: number, most: number): void {
+    let left = most;
+    // From the new spot the arm is in another place, so a second look gets it right.
+    for (let looks = 0; looks < 2; looks++) {
+      const [x, , z] = outOfReach(this.fresh(), t);
+      const off = Math.hypot(x, z);
+      if (off < CLOSE || left < CLOSE) return;
+      const share = Math.min(1, left / off);
+      left -= off * share;
+      const by = offsetBy([0, 0], this.where(t).yaw, x * share, z * share);
+      const t0 = Math.max(since, t - Math.max(LEAST_STEP, off / STEPS_AT));
+      if (t0 >= t) return;
+      const { path } = this.track;
+      const pieces = Math.ceil((t - t0) / 0.05);
+      const between = Array.from({ length: pieces + 1 }, (_, i) => t0 + ((t - t0) * i) / pieces)
+        .filter((when) => path.every((key) => Math.abs(key.t - when) > 0.005))
+        .map((when) => ({ t: when, ...this.where(when) }));
+      this.track.path = [...path, ...between]
+        .sort((one, other) => one.t - other.t)
+        .map((key) => {
+          const s = Math.min(1, Math.max(0, (key.t - t0) / (t - t0)));
+          const far = s * s * (3 - 2 * s);
+          return { ...key, at: [key.at[0] + by[0] * far, key.at[1] + by[1] * far] };
+        });
+    }
+  }
+
   /** Turns on the spot, in the time the steps take unless there is less. Returns when it ends. */
   face(t: number, toward: GroundPoint | number, seconds = Infinity): number {
     const here = this.cut(t);
@@ -663,14 +716,22 @@ export class ActorDraft {
     this.track.reaches.push({ t, hand, target, ease, ...(like && { like }) });
   }
 
-  /** Pitches in this form from now on, because the throw to come was worked out in it. */
-  throwsLike(form: ForcedThrow["motion"]): void {
-    this.own = form;
+  /**
+   * Throws along this movement from now on, because the throw to come was worked out in it: its arm
+   * slot, and its recorded delivery (`style`), or the hips would pull the planted front foot along. His
+   * kick, his turn and his follow-through stay his own.
+   */
+  throwsAlong(motion: ForcedThrow["motion"]): void {
+    this.along = motion;
   }
 
   /** Muscles and fingers do the throw that lets the ball go at `t`; nothing has to lead the hand. */
-  throwsByForce(thrown: ForcedThrow, t: number, at?: Vec3): void {
-    this.track.forced = { t, thrown, at };
+  throwsByForce(
+    thrown: ForcedThrow,
+    t: number,
+    by: Omit<NonNullable<ActorTrack["forced"]>, "t" | "thrown"> = {},
+  ): void {
+    this.track.forced = { t, thrown, ...by };
   }
 
   /** Lets a pitch go, with the hand as fast as the ball and turned for its spin (`finished`). */

@@ -3,6 +3,7 @@ import type { CarryKey } from "../motion/carry";
 import type { ForcedThrow } from "../motion/forcedThrow";
 import type { Physique } from "../motion/physique";
 import type { Lean, Opening } from "../motion/reach";
+import type { GloveKind } from "../motion/skeleton";
 import type { MotionName, MotionParams, Quat } from "../motion/types";
 
 /**
@@ -110,7 +111,7 @@ export interface ActorTrack {
    * A pitch that comes out of forces, let go at `t`: body, arm and ball follow it around then. The
    * ball leaves from `at`, which is off a little where the engine doesn't know how tall somebody is.
    */
-  forced?: { t: number; thrown: ForcedThrow; at?: Vec3 };
+  forced?: { t: number; thrown: ForcedThrow; at?: Vec3; pace?: number; bow?: number };
   /** Zero-based bag and time of the final standing step, in script seconds. */
   standingPlant?: { bag: 1 | 2; at: number };
   /** Observed positions after the glove loses a sliding catch. */
@@ -120,7 +121,7 @@ export interface ActorTrack {
   /** When a ball is in the glove, which shuts around it. One that jumps out leaves it half shut. */
   ballInGlove?: readonly (readonly [from: number, to: number])[];
   equipment: {
-    glove: "none" | "field" | "mitt";
+    glove: "none" | GloveKind;
     head: "cap" | "helmet" | "mask";
     /** Which ear a batting helmet covers: the one toward the pitcher. */
     earFlap?: "l" | "r";
@@ -189,6 +190,18 @@ export interface BigNetTouch {
   way: Vec3;
   /** Metres a second, straight into it. */
   speed: number;
+  /** How it came, for a ball that nobody touches any more. The net then decides how it falls. */
+  velocity?: Vec3;
+  /** When a player is handed the next ball, and this one is left where it lies. */
+  until?: number;
+  /** Radians a second about each axis that it came with. */
+  spin?: Vec3;
+  /** Where the ball is, seconds after the touch, as soon as whoever draws the net worked it out. */
+  falls?: ((since: number) => Vec3) | undefined;
+  /** Seconds after the touch up to which that is worked out so far. Without end once all of it is. */
+  known?: (() => number) | undefined;
+  /** How it has turned since then, and radians a second about each axis. */
+  turns?: ((since: number) => { turn: Quat; spin: Vec3 }) | undefined;
 }
 
 export type SoundId =

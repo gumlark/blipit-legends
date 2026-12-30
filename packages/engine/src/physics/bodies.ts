@@ -1,5 +1,7 @@
 import type { Hand } from "../contract";
 import type { Vector } from "./batPhysics";
+import { headgearOf } from "./headgear";
+import { facing } from "./heads";
 import type { Part, Surface, Thing } from "./solid";
 
 /**
@@ -19,7 +21,8 @@ type BodyPart =
   | "shin"
   | "foot"
   | "protector"
-  | "shin-guard";
+  | "shin-guard"
+  | "mitt";
 
 /**
  * GUESSES, all of them, as in `headgear.ts`: no published measurement was found. A ball keeps about
@@ -28,21 +31,23 @@ type BodyPart =
  */
 export const BODY_SURFACES: Record<BodyPart, Surface> = {
   /** A shirt over ribs and belly. Bounce 0.1 to 0.3, grip 0.3 to 0.6. */
-  trunk: { bounce: 0.18, grip: 0.45 },
+  trunk: { bounce: 0.18, grip: 0.45, leaves: 0.45 },
   /** A sleeve over muscle, and the arm swings away. Bounce 0.1 to 0.3, grip 0.3 to 0.6. */
-  "upper-arm": { bounce: 0.18, grip: 0.45 },
+  "upper-arm": { bounce: 0.18, grip: 0.45, leaves: 0.55 },
   /** Bone close under the skin, but light. Bounce 0.15 to 0.35, grip 0.3 to 0.6. */
   forearm: { bounce: 0.22, grip: 0.45 },
   /** The most muscle of all. Bounce 0.1 to 0.3, grip 0.3 to 0.6. */
-  thigh: { bounce: 0.18, grip: 0.45 },
+  thigh: { bounce: 0.18, grip: 0.45, leaves: 0.45 },
   /** Bone right under the skin, on a leg he stands on. Bounce 0.2 to 0.45, grip 0.3 to 0.6. */
   shin: { bounce: 0.33, grip: 0.45 },
   /** Leather over bone, on the ground. Bounce 0.2 to 0.4, grip 0.3 to 0.6. */
   foot: { bounce: 0.3, grip: 0.45 },
   /** Foam made to have the ball drop in front of him. Bounce 0.05 to 0.25, grip 0.3 to 0.6. */
-  protector: { bounce: 0.13, grip: 0.45 },
+  protector: { bounce: 0.13, grip: 0.45, leaves: 0.25 },
   /** Hard, smooth plastic on pads, over the knee too. Bounce 0.2 to 0.45, grip 0.15 to 0.35. */
   "shin-guard": { bounce: 0.33, grip: 0.25 },
+  /** Thick, broken-in leather on a hand that gives, held still. Bounce 0.03 to 0.15, grip 0.4 to 0.7. */
+  mitt: { bounce: 0.07, grip: 0.55, leaves: 0.08 },
 };
 
 /** The height of the body that was measured. */
@@ -218,6 +223,79 @@ const CATCHER: readonly Shaped[] = [
   },
 ];
 
+/**
+ * The catcher down on both knees behind a pitch in the dirt, as `catcher_block` draws him when it
+ * gets there: the mitt closes the gap between his knees, and his chest is over it.
+ */
+const BLOCKING: readonly Shaped[] = [
+  {
+    part: "trunk",
+    kind: "gear",
+    wears: "protector",
+    capsules: [
+      [v(-0.07, 0.45, 1.93), v(-0.09, 0.68, 1.64), 0.145],
+      [v(0.07, 0.45, 1.93), v(0.1, 0.68, 1.64), 0.145],
+    ],
+  },
+  {
+    part: "upper-arm",
+    side: "left",
+    kind: "cloth",
+    capsules: [[v(-0.22, 0.64, 1.59), v(-0.27, 0.4, 1.51), 0.065]],
+  },
+  {
+    part: "upper-arm",
+    side: "right",
+    kind: "cloth",
+    capsules: [[v(0.21, 0.65, 1.58), v(0.28, 0.4, 1.55), 0.07]],
+  },
+  {
+    part: "forearm",
+    side: "left",
+    kind: "body",
+    capsules: [[v(-0.27, 0.4, 1.51), v(-0.09, 0.2, 1.44), 0.045]],
+  },
+  {
+    part: "forearm",
+    side: "right",
+    kind: "body",
+    capsules: [[v(0.26, 0.39, 1.55), v(0.05, 0.22, 1.52), 0.045]],
+  },
+  {
+    part: "thigh",
+    side: "left",
+    kind: "cloth",
+    capsules: [[v(-0.12, 0.4, 1.95), v(-0.3, 0.14, 1.76), 0.09]],
+  },
+  {
+    part: "thigh",
+    side: "right",
+    kind: "cloth",
+    capsules: [[v(0.11, 0.4, 1.95), v(0.3, 0.14, 1.76), 0.09]],
+  },
+  {
+    part: "shin",
+    side: "left",
+    kind: "gear",
+    wears: "shin-guard",
+    capsules: [[v(-0.32, 0.09, 1.71), v(-0.38, 0.12, 2.12), 0.095]],
+  },
+  {
+    part: "shin",
+    side: "right",
+    kind: "gear",
+    wears: "shin-guard",
+    capsules: [[v(0.31, 0.09, 1.71), v(0.38, 0.12, 2.12), 0.095]],
+  },
+];
+/**
+ * The mitt, set down between his knees with its open side to the ball: an upright pad. It goes on
+ * behind the leather, where his bare hand is, as a fast ball gets past a thin one between two steps.
+ */
+const MITT = { middle: v(-0.05, 0.14, 1.5), half: v(0.13, 0.14, 0.12) };
+/** Where his neck and head are then. */
+const BLOCKING_HEAD: Vector = v(-0.02, 0.81, 1.44);
+
 const OTHER = { left: "right", right: "left" } as const;
 
 const bodyOf = (
@@ -263,4 +341,30 @@ export const gloveHandOf = (pitcher: { throws: Hand; heightCm?: number }): Vecto
   const { shape } = pitcherBody(pitcher).find((part) => part.id === id)!.parts[0]!;
   if (shape.kind !== "capsule") throw new Error("a forearm is a capsule");
   return shape.to;
+};
+/** The catcher behind a pitch in the dirt, mask and mitt included, `aside` metres toward first base. */
+export const blockingCatcher = ({
+  heightCm = USUAL,
+  aside = 0,
+}: { heightCm?: number; aside?: number } = {}): readonly Thing[] => {
+  const { x, y, z } = BLOCKING_HEAD;
+  const head = {
+    position: v(x + aside, (y * heightCm) / USUAL, z),
+    turn: facing(v(0, -0.35, -1), v(0, 1, -0.35)),
+  };
+  const worn = headgearOf({ who: "catcher", heightCm }, head).map(
+    ({ id, kind, parts, poseAt }): Thing => ({ id, kind, parts, pose: poseAt(0) }),
+  );
+  const body = bodyOf("catcher", BLOCKING, { heightCm });
+  const { middle, half } = MITT;
+  const mitt: Part = {
+    shape: { kind: "box", half },
+    pose: { position: middle },
+    surface: BODY_SURFACES.mitt,
+  };
+  const down: readonly Thing[] = [...body, { id: "catcher:mitt", kind: "gear", parts: [mitt] }];
+  return [
+    ...down.map((thing): Thing => ({ ...thing, pose: { position: v(aside, 0, 0) } })),
+    ...worn,
+  ];
 };
