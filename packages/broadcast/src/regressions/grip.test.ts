@@ -34,6 +34,14 @@ const RELAXED = 0.56;
 /** Hands this close together are one in the other: the hand is at the ball in the glove. */
 const TOGETHER = 0.2;
 
+/** Seconds in which a hand closes on its way down to a mask on the ground. */
+const GOES_FOR = 0.45;
+/** Whether that hand has his own mask in it, or is only just opening after it. */
+const hasOwnGear = ({ headgear }: ActorTrack, t: number): boolean => {
+  const { taken = Infinity, on, thrown } = headgear ?? {};
+  return t > taken - GOES_FOR && t < (on ?? thrown?.t ?? Infinity) + BLENDS;
+};
+
 const throwingGrip = (track: ActorTrack, t: number): number => {
   const { pose } = sampleActor(track, t);
   return track.throws === "R" ? pose.gripR : pose.gripL;
@@ -67,6 +75,7 @@ it("a hand closes on a ball only when the ball is in it", async () => {
         }
         if (grip <= RELAXED || has(t - 0.15, t + 0.15)) continue;
         if ([t, t - BLENDS].some((at) => CLOSES_FOR.has(segmentAt(track, at).motion))) continue;
+        if (hasOwnGear(track, t)) continue;
         if (distance(handPoint(track, t, "glove"), handPoint(track, t, "throwing")) < TOGETHER)
           continue;
         empty.push(label(script, `${track.role} ${motion}`, t));
