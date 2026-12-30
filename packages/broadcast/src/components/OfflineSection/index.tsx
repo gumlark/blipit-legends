@@ -1,8 +1,9 @@
 import * as React from "react";
 
 import { checkOffline, offlineState, saveOffline, watchOffline } from "../../offline/offlineCopy";
+import { Note } from "../panel/styles";
 import { QuietButton } from "../shared.styles";
-import { Note, Progress } from "../VoicePackSection/styles";
+import { Progress } from "../VoicePackSection/styles";
 
 const megabytes = (bytes: number): string => `${Math.max(1, Math.round(bytes / 1_000_000))} MB`;
 

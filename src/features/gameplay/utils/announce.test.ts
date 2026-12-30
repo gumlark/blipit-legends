@@ -20,6 +20,7 @@ import {
   setAlertVolume,
   setAnnouncementVolume,
   setBoothTalking,
+  setChimeShare,
   setMusicVolume,
   setSpeechRate,
   startHomeScreenMusic,
@@ -270,6 +271,17 @@ describe("playDecisionChime", () => {
     AudioCtxMock.mockClear();
     playDecisionChime();
     expect(AudioCtxMock).not.toHaveBeenCalled();
+  });
+
+  it("stays quiet while the broadcast has all sound off", () => {
+    setAlertVolume(1);
+    mockAudioCtx.createOscillator.mockClear();
+    setChimeShare(0);
+    playDecisionChime();
+    expect(mockAudioCtx.createOscillator).not.toHaveBeenCalled();
+    setChimeShare(1);
+    playDecisionChime();
+    expect(mockAudioCtx.createOscillator).toHaveBeenCalledTimes(2);
   });
 
   it("creates oscillators and gain nodes for the two notes", () => {

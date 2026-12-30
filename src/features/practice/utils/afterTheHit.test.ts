@@ -74,5 +74,8 @@ describe("the big screen", () => {
     const after = withResult(withSwing(down, missed), missed, null);
     expect(boardOf(after).big.value).toBe("Foul ball");
     expect(boardOf(after).totals.map(({ value }) => value)).toEqual(["2", "2", "1", "427 ft"]);
+    // A foul can go farther, but isn't the farthest hit.
+    const far = withResult(down, missed, { t: 4, at: [90, 8, -100], feet: 441 });
+    expect(far.longest).toBe(427);
   });
 });

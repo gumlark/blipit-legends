@@ -1,3 +1,4 @@
+import { ballLands, isLanding } from "@blipit/broadcast/timeline/ballLands";
 import { buildPlayScript } from "@blipit/broadcast/timeline/buildScript";
 import type { SavedPlayerLooks } from "@blipit/broadcast/timeline/physique";
 import type { PlayScript } from "@blipit/broadcast/timeline/playScript";
@@ -5,10 +6,12 @@ import { battedKeys, legsThrough } from "@blipit/broadcast/timeline/recordedBall
 import type { Vec3 } from "@blipit/scene3d/field/geometry";
 import { getMotionInfo } from "@blipit/scene3d/motion";
 import { sampleBall } from "@blipit/scene3d/timeline/sampling";
-import type { ActorRole, ActorSegment, ActorTrack, BallSegment, Cue } from "@blipit/scene3d/timeline/types"; // prettier-ignore
+import type { ActorRole, ActorTrack, BallSegment, Cue } from "@blipit/scene3d/timeline/types"; // prettier-ignore
 import type { PitchEvent } from "@feat/gameplay/context/playEvents";
 import { currentMovement } from "@feat/gameplay/engineAdapter/physics";
 
+import { besideCage } from "./catcherThrows";
+import { CRAWLS, type Downswing, goesOn, goesThrough, staysReady } from "./downswing";
 import { intoTheNet, type Stop } from "./intoTheNet";
 import { touchedIt } from "./words";
 
@@ -22,12 +25,18 @@ export interface LivePitch {
   stop: Stop | null;
 }
 
+export const armOf = ({ actors }: PlayScript) =>
+  actors.find(({ role }) => role === "P")?.throws ?? "R";
+
 const NEVER = [Infinity, Infinity] as const;
 /**
- * Only the pitcher and the hitter are out for practice. Nobody catches what is hit, so nobody may
- * stand where it comes down, and a catcher would be between the batter's camera and the ball.
+ * Nobody catches what is hit, so nobody may stand where it comes down. The catcher would be between
+ * the batter's camera and the ball, and has the balls for the pitcher beside the cage.
  */
-const isAbsent = (role: ActorRole): boolean => role !== "P" && role !== "batter";
+const isAbsent = (role: ActorRole): boolean => role !== "P" && role !== "batter" && role !== "C";
+
+/** How long after the ball has passed a swing still counts as a late one. */
+export const TOO_LATE = 0.13;
 
 /** Seconds that a ball which nobody catches still flies on, into the net behind the cage. */
 const TO_THE_NET = 0.35;
@@ -66,16 +75,29 @@ const scriptOf = (event: PitchEvent, saved: SavedPlayerLooks): PlayScript => {
   return {
     ...script,
     ball: touchedIt(event) ? script.ball : pastThePlate(script),
-    actors: script.actors.map((track) =>
-      isAbsent(track.role) ? { ...track, visible: NEVER } : track,
-    ),
+    actors: script.actors.map((track) => {
+      if (track.role === "C") return besideCage(track, armOf(script));
+      return isAbsent(track.role) ? { ...track, visible: NEVER } : track;
+    }),
   };
 };
 
-const netSound = ({ t, at, isFrame }: Stop): Cue => {
-  const thud = { kind: "sound", sound: "net", at } as const;
-  return { ...thud, t, gain: isFrame ? 1 : 0.7 };
+/** Seconds after the crack from which on the net is heard in full. Before that it stays behind it. */
+const CLEAR_OF_CRACK = 0.4;
+/** `since` the bat met the ball, or endless for a pitch that nobody touched. */
+const netSound = ({ t, at, isFrame }: Stop, since = Infinity): Cue => {
+  const rustle = { kind: "sound", sound: "net", at } as const;
+  const clear = Math.min(1, Math.max(0.4, since / CLEAR_OF_CRACK));
+  return { ...rustle, t, gain: (isFrame ? 0.6 : 0.4) * clear };
 };
+
+/** Metres in which what is heard at the plate loses half of its loudness. */
+const HALF_AS_LOUD = 130;
+/** The park is quiet, and the hitter hears the ball come down from where he stands. */
+const fromAfar = <C extends Cue & { kind: "sound" }>(cue: C): C => ({
+  ...cue,
+  gain: cue.gain / (1 + Math.hypot(cue.at[0], cue.at[2]) / HALF_AS_LOUD),
+});
 
 /** The bat is heard at the tap itself. The clock may stand still then, waiting for the finger. */
 const isSwish = (cue: Cue): boolean => cue.kind === "sound" && cue.sound === "bat_miss";
@@ -86,9 +108,6 @@ const goesBy = ({ cues }: PlayScript, { plate, stop }: { plate: number; stop: St
   ...(stop ? [netSound(stop)] : []),
 ];
 
-export const armOf = ({ actors }: PlayScript) =>
-  actors.find(({ role }) => role === "P")?.throws ?? "R";
-
 /** A pitch as it looks for as long as nobody swings. The hitter loads up for every one. */
 export const showPitch = (taken: PitchEvent, saved: SavedPlayerLooks = {}): LivePitch => {
   const script = scriptOf(taken, saved);
@@ -96,50 +115,10 @@ export const showPitch = (taken: PitchEvent, saved: SavedPlayerLooks = {}): Live
   const { ball, stop } = intoTheNet(script, { after: plate + 0.001, arm: armOf(script) });
   const release = plate - taken.recorded!.flight.arrives;
   const cues = goesBy(script, { plate, stop });
-  return { script: { ...script, ball, cues }, plate, release, stop };
-};
-
-/** From here on a hitter who loads up and one who swings do something different. */
-const COMMITS = 0.46;
-
-/**
- * Nobody knew that a swing was coming until `now`. So the hitter loads up as for any pitch, and the
- * bat then has only the time left until it meets the ball. That is quick, as swings are.
- */
-const swingFrom = (
-  track: ActorTrack,
-  { now, watched }: { now: number; watched: ActorTrack },
-): ActorTrack => {
-  const swing = track.segments.find(({ motion }) => motion === "bat_swing");
-  const load = watched.segments.findLast(({ motion }) => motion === "bat_take");
-  if (!swing || !load) return track;
-  const contact = getMotionInfo(swing.motion, swing.params).markers.contact!;
-  const meets = swing.t0 - swing.offset + contact;
-  const starts = Math.max(now, load.t0);
-  const loaded = Math.min(COMMITS, load.offset + (starts - load.t0));
-  // Loaded up and still waiting: the bat stays where it is.
-  const waits = load.t0 + loaded - load.offset;
-  const until = Math.max(meets, starts + 0.001);
-  const quick: ActorSegment[] = [
-    { ...swing, t0: load.t0, t1: waits, offset: load.offset },
-    { ...swing, t0: waits, t1: starts, offset: loaded, rate: 0 },
-    {
-      ...swing,
-      t0: starts,
-      t1: until,
-      offset: loaded,
-      rate: (contact - loaded) / (until - starts),
-    },
-    { ...swing, t0: until, offset: contact },
-  ];
-  return {
-    ...track,
-    segments: [
-      ...watched.segments.filter(({ t0 }) => t0 < load.t0).map((s) => ({ ...s, t1: Math.min(s.t1, load.t0) })), // prettier-ignore
-      ...quick.filter(({ t0, t1 }) => t1 > t0),
-      ...track.segments.filter(({ t0 }) => t0 > swing.t0),
-    ],
-  };
+  const actors = script.actors.map((track) =>
+    track.role === "batter" ? staysReady(track, plate + TOO_LATE) : track,
+  );
+  return { script: { ...script, ball, cues, actors }, plate, release, stop };
 };
 
 const FOLLOW_THROUGH = 0.53;
@@ -217,39 +196,50 @@ export const showSwing = (
   swung: PitchEvent,
   {
     now,
-    heard = now,
+    down = { now, hold: now, before: 0 },
+    from = now,
     swings,
     saved = {},
-  }: { now: number; heard?: number; swings: number; saved?: SavedPlayerLooks },
-): LivePitch & { meets: number } => {
+  }: { now: number; down?: Downswing; from?: number; swings: number; saved?: SavedPlayerLooks },
+): LivePitch & { meets: number; cracks: number; back: number } => {
   const script = scriptOf(swung, saved);
   const watched = pitch.script.actors.find(({ role }) => role === "batter")!;
   const isHit = touchedIt(swung);
   const meets = (isHit ? meetsIn(script) : null) ?? swings;
+  // Somebody who is late still hits it where it was, and not where it would be by now.
+  const back = isHit ? Math.max(0, from + CRAWLS - meets) : 0;
+  const cracks = Math.max(meets, from + CRAWLS - back);
   const after = isHit ? meets + 0.001 : pitch.plate + 0.001;
   const flown = { ...script, ball: untouched(script, swung) };
   const { ball, stop } = intoTheNet(flown, { after, arm: armOf(script) });
   const batter = script.actors.find(({ role }) => role === "batter")!;
-  const hitter = staysIn(swingFrom(batter, { now, watched }), meets);
-  // A bat that gets there late is heard then, and not at a moment that has already gone by.
+  const hitter = staysIn(goesThrough(batter, { watched, down, from, back, cracks }), cracks);
   const soundsNow = (cue: Cue): Cue =>
     cue.kind === "sound" && cue.sound.startsWith("bat_")
-      ? { ...cue, t: Math.max(cue.t, meets, heard + 0.001) }
+      ? { ...cue, t: Math.max(cue.t, cracks) }
       : cue;
   // Of what the play sounds like only the bat and the seats are left: nobody throws or catches.
-  const isHeard = (cue: Cue) => cue.kind === "crowd" || (cue.t <= meets + CRACK && !isSwish(cue));
+  const isHeard = (cue: Cue) =>
+    cue.kind === "crowd" || (cue.t <= meets + CRACK && !isSwish(cue) && !isLanding(cue));
   const cues = isHit
-    ? script.cues.filter(isHeard).map(soundsNow)
+    ? [...script.cues.filter(isHeard).map(soundsNow), ...ballLands(ball, meets).map(fromAfar)]
     : goesBy(script, { plate: pitch.plate, stop });
   return {
     ...pitch,
     meets,
+    cracks,
+    back,
     stop,
     script: {
       ...script,
       ball,
-      cues: isHit && stop ? [...cues.filter(({ t }) => t < stop.t), netSound(stop)] : cues,
-      actors: pitch.script.actors.map((track) => (track.role === "batter" ? hitter : track)),
+      cues:
+        isHit && stop
+          ? [...cues.filter(({ t }) => t < stop.t), netSound(stop, stop.t - meets)]
+          : cues,
+      actors: pitch.script.actors.map((track) =>
+        track.role === "batter" ? hitter : goesOn(track, back),
+      ),
     },
   };
 };

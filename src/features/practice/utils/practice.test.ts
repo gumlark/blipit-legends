@@ -7,7 +7,7 @@ import { battingView, lookAfter } from "./battingView";
 import { hasClimbed, isTooHard, levelOf, SLOWER, speedOf } from "./ladder";
 import { chooseCall, familiesOf, isFamily } from "./pitches";
 import { PracticeReport } from "./practiceReport";
-import { resultWords, timingWords, whyNot } from "./words";
+import { hitWords, pitchWords, resultWords, timingWords, whyNot } from "./words";
 
 const sendEvent = vi.hoisted(() => vi.fn());
 vi.mock("@shared/utils/analytics", () => ({ sendEvent }));
@@ -64,6 +64,15 @@ describe("the pitches", () => {
 });
 
 describe("the words", () => {
+  it("say what was thrown and how fast it went back", () => {
+    const flight = { kind: "curveball", speed: 35.3 };
+    const taken = { outcome: "ball", recorded: { flight, launch: null } } as unknown as PitchEvent;
+    expect(pitchWords(taken)).toBe("Curveball, 79 mph");
+    expect(hitWords(taken)).toBe("");
+    const foul = { outcome: "foul", recorded: { flight, launch: { speed: 45 } } };
+    expect(hitWords(foul as unknown as PitchEvent)).toBe("101 mph off the bat");
+  });
+
   it("say early or late plainly", () => {
     expect([-0.2, -0.02, -0.01, 0, 0.01, 0.02, 0.2].map(timingWords)).toEqual([
       ...["Much too early", "Early", "A little early", "Perfect"],
@@ -143,10 +152,12 @@ describe("the reports", () => {
 
   it("say once how it is played", () => {
     const report = new PracticeReport("batting", "slow");
-    report.controlled("touch", "left");
-    report.controlled("keyboard", "right");
+    report.controlled("touch", "left", "flick");
+    report.controlled("keyboard", "right", "flick");
+    report.controlled("touch", "left", "tap_up");
     expect(sendEvent.mock.calls.slice(1)).toEqual([
-      ["practice_controls", { mode: "batting", control: "touch", side: "left" }],
+      ["practice_controls", { mode: "batting", control: "touch", side: "left", swing: "flick" }],
+      ["practice_controls", { mode: "batting", control: "touch", side: "left", swing: "tap_up" }],
     ]);
   });
 });

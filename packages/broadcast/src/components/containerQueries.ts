@@ -11,7 +11,9 @@ export const cq = {
   /** Phone portrait and other narrow stages. */
   narrow: `@container ${STAGE_CONTAINER} (max-width: 640px)`,
   /** The smallest phones in portrait. */
-  slim: `@container ${STAGE_CONTAINER} (max-width: 360px)`,
+  slim: `@container ${STAGE_CONTAINER} (max-width: 370px)`,
+  /** Every phone in portrait. */
+  upright: `@container ${STAGE_CONTAINER} (max-width: 440px)`,
   /** Everything wider than a phone in portrait. */
   notNarrow: `@container ${STAGE_CONTAINER} (min-width: 641px)`,
   /** The Radio field and the score occupy separate columns. */
@@ -30,6 +32,8 @@ export const cq = {
   squat: `@container ${STAGE_CONTAINER} (max-height: 280px)`,
   /** Small phones held sideways: the controls bar and an open panel use the whole width. */
   smallSideways: `@container ${STAGE_CONTAINER} (min-width: 641px) and (max-width: 740px) and (max-height: 430px)`,
+  /** Too narrow for a word beside every button on the bar that could have one. */
+  unworded: `@container ${STAGE_CONTAINER} (max-width: 719px)`,
   /** Room for runner names, quick selects and full team names. */
   roomy: `@container ${STAGE_CONTAINER} (min-width: 900px) and (min-height: 431px)`,
   /** Everything else. */

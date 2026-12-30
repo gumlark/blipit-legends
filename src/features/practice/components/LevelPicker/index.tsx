@@ -3,8 +3,7 @@ import * as React from "react";
 import { FieldLabel, Select } from "@feat/exhibition/styles";
 
 import type { BattingSettings } from "../../hooks/usePracticeSettings";
-import { LEVELS, speedOf } from "../../utils/ladder";
-import { SPEED_WORDS } from "../../utils/words";
+import { LEVEL_OPTIONS } from "../../utils/words";
 import { Field } from "../fields";
 
 interface Props {
@@ -31,9 +30,9 @@ const LevelPicker: React.FunctionComponent<Props> = ({
           value={level}
           onChange={({ target }) => update({ level: Number(target.value) })}
         >
-          {Array.from({ length: LEVELS }, (_, each) => (
-            <option key={each} value={each}>
-              {each + 1} of {LEVELS}, {SPEED_WORDS[speedOf(each)].toLowerCase()}
+          {LEVEL_OPTIONS.map(({ value, label }) => (
+            <option key={value} value={value}>
+              {label}
             </option>
           ))}
         </Select>
