@@ -171,7 +171,7 @@ export const pursue = (
     if (settled && sideways && metres > 0.15 && metres < SLIDES && seconds < t1 - t0 + QUICKER) {
       actor.shuffle({ t0, t1: Math.min(t1, t0 + seconds), to: reachable, yaw });
     } else {
-      running = sideways && metres > 0.5 && motion === "field_backhand";
+      running = sideways && metres > 0.5 && motion === "field_backhand" && watch === HOME;
       actor.go({
         t0,
         t1,

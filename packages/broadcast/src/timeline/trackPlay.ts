@@ -202,6 +202,9 @@ const FROM_BEHIND = 1;
 /** Metres beyond the pickup that he looks. */
 const LOOKS_TO = 6;
 
+/** Seconds that the glove takes to close before the feet turn him round. */
+const CLOSES = 0.1;
+
 /** Everyone in the field, and the ball, as the engine moved them. */
 export class Defense {
   private readonly ways = new Map<DefensivePosition, Stop[]>();
@@ -295,6 +298,8 @@ export class Defense {
   }
 
   private lastSeen: Vec3 = [0, 1, 0];
+  /** Who took a ball with the back to the infield, and when. */
+  private faces: { role: DefensivePosition; since: number } | null = null;
 
   /**
    * On a bullet the engine's fielder gets to a spot that our body has no time to reach. The ball
@@ -370,6 +375,7 @@ export class Defense {
       // without pulling the pocket short of the recorded ball.
       target: step.skid?.kind === "dive" && !gloveSide ? [-1.72, 0.29, 0.23] : undefined,
     });
+    this.faces = back && step.type === "fielded" ? { role, since: t } : null;
     if (recovering && motion === "field_ground") {
       // On an immediate second chance, finish turning while still low.
       // Spreading this turn over the whole clip turns the glove away at pickup.
@@ -565,6 +571,7 @@ export class Defense {
       (one): one is StepOf<"fielded" | "misplayed"> =>
         one.type === "fielded" || one.type === "misplayed",
     );
+    this.turnsBack(from, step.to, release);
     this.holder = null;
     this.loose = release;
     const to = next && this.roles.get(next.by);
@@ -602,6 +609,23 @@ export class Defense {
       return;
     }
     this.receive({ from, to, release, step, next, rest });
+  }
+
+  /** With the ball in the glove he turns away from the wall, so that he is round when he throws. */
+  private turnsBack(from: DefensivePosition, to: StepOf<"threw">["to"], release: number): void {
+    const faced = this.faces;
+    this.faces = null;
+    if (faced?.role !== from) return;
+    const mate = typeof to === "number" ? null : this.roles.get(to);
+    const target =
+      typeof to === "number"
+        ? bagSpot((to - 1) as Bag)
+        : mate
+          ? spotOn(this.wayFor(mate), release)
+          : HOME;
+    const starts = faced.since + CLOSES;
+    const set = release - THROW_SET;
+    if (set > starts) this.live.draft.get(from).face(starts, target, set - starts);
   }
 
   /** Out of the crouch, a catcher who has the pitch comes up throwing. */

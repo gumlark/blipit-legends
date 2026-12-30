@@ -19,8 +19,8 @@ const DEGREES = 180 / Math.PI;
 const SEES = 0.3;
 /** Degrees to either side that a player sees well with a turn of the head. */
 const IN_FRONT = 60;
-/** The most that somebody turns on the spot in a sixtieth of a second, degrees. */
-const SPIN = 12;
+/** The most that hips turn in a sixtieth of a second, from before the catch to the throw, degrees. */
+const SPIN = 15;
 const OUTFIELD = ["LF", "CF", "RF"];
 
 const between = (a: number, b: number): number =>
@@ -66,12 +66,13 @@ it("outfielders face the ball that comes back to them off the wall", async () =>
       if (off > IN_FRONT) wrong.push(`${where} ${off.toFixed(0)} degrees from the ball`);
       if (between(yaw, Math.atan2(-at[0], -at[1])) <= IN_FRONT) return;
       turned += 1;
-      const yaws = Array.from(
-        { length: 31 },
-        (_, n) => sampleActor(track, last.t1 - n / 60).root.yaw,
-      );
+      const yaws = Array.from({ length: 121 }, (_, n) => {
+        const { root, pose } = sampleActor(track, last.t1 - 0.5 + n / 60);
+        return root.yaw + pose.pelvisRot[0];
+      });
       const spin = Math.max(...yaws.slice(1).map((now, n) => between(now, yaws[n])));
-      if (spin > SPIN) wrong.push(`${where} spins ${spin.toFixed(0)} degrees in a picture`);
+      if (spin > SPIN)
+        wrong.push(`${where} turns his hips ${spin.toFixed(0)} degrees in a picture`);
     });
   }
   expect(taken).toBeGreaterThan(20);
