@@ -129,37 +129,27 @@ const pitcher = (gameId: string, playerId: string) =>
 
 afterEach(closeAll);
 
-// Each comparison plays two or three four-game days twice, with the real engine in `realGames`.
-// Those 16 or 24 games can take over a minute on a slow GitHub machine.
-const comparisonTimeout = 180_000;
-
 describe("overlapping advances in one tab", () => {
-  it(
-    "play every game once, with the results of a season played one step at a time",
-    async () => {
-      const days = isReallyPlayed() ? 2 : 4;
-      const calm = await memoryDb();
-      const { id } = await startSeason();
-      const start = await copySeason(calm);
-      for (let day = 0; day < days; day++) await store.simulateNextDay(id);
-      const expected = await readScores(calm);
-      await closeAll();
+  it("play every game once, with the results of a season played one step at a time", async () => {
+    const days = isReallyPlayed() ? 2 : 4;
+    const calm = await memoryDb();
+    const { id } = await startSeason();
+    const start = await copySeason(calm);
+    for (let day = 0; day < days; day++) await store.simulateNextDay(id);
+    const expected = await readScores(calm);
+    await closeAll();
 
-      const busy = await memoryDb();
-      await pasteSeason(busy, start);
-      const played = await Promise.all(
-        Array.from({ length: days }, () => store.simulateNextDay(id)),
-      );
+    const busy = await memoryDb();
+    await pasteSeason(busy, start);
+    const played = await Promise.all(Array.from({ length: days }, () => store.simulateNextDay(id)));
 
-      expect(played.map((day) => day.gamesSimulated)).toEqual(Array(days).fill(4));
-      expect(await readScores(busy)).toEqual(expected);
-      for (const run of await busy.completedGames.find().exec())
-        expect(run.schemaVersion, "session history format").toBe(ENGINE_HISTORY_VERSION);
-      const wins = (await busy.seasonTeams.find().exec()).reduce((sum, team) => sum + team.wins, 0);
-      expect(wins).toBeLessThanOrEqual(days * 4);
-    },
-    comparisonTimeout,
-  );
+    expect(played.map((day) => day.gamesSimulated)).toEqual(Array(days).fill(4));
+    expect(await readScores(busy)).toEqual(expected);
+    for (const run of await busy.completedGames.find().exec())
+      expect(run.schemaVersion, "session history format").toBe(ENGINE_HISTORY_VERSION);
+    const wins = (await busy.seasonTeams.find().exec()).reduce((sum, team) => sum + team.wins, 0);
+    expect(wins).toBeLessThanOrEqual(days * 4);
+  });
 
   it("stops simulating a day once the season is abandoned", async () => {
     const db = await memoryDb();
@@ -189,6 +179,10 @@ describe("playing ahead", () => {
   /** The whole season, or its first three days when the games are really played. */
   const toPlay = () => (isReallyPlayed() ? { days: 3 } : {});
   const daysToPlay = () => toPlay().days ?? 14;
+
+  // Each comparison plays three four-game days twice with the real engine.
+  // Those 24 games can take over a minute even on a dedicated CI runner.
+  const comparisonTimeout = 180_000;
 
   /** The same season in a new database for each way of playing it. */
   const startTwice = async () => {
