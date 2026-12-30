@@ -1,6 +1,6 @@
 # Usage reports
 
-What the game tells PostHog. What 3D Broadcast reports is in [broadcast/analytics.md](broadcast/analytics.md).
+What the game tells PostHog. What 3D Broadcast reports is in [broadcast/analytics.md](broadcast/analytics.md). Every new feature adds its own reports here, see "New features come with reports" in [AGENTS.md](../AGENTS.md).
 
 - Both `blipit.net` and `legends.blipit.net` report as production. Their staging sites, `staging.blipit.net` and `staging.legends.blipit.net`, report as staging. Previews, local builds, tests, robots and AI visits do not, see [below](#tests-and-ai-visits). Every event says which site it came from in `environment`: `production`, `staging` or `preview`, by the address of the page. Leave the last two out of every chart about players with "is not", because events from before 2026-12-23 have no `environment`. The [Legends analytics package](../packages/analytics/README.md) checks both sites. The game reaches it through `sendEvent` and `sendPageView` (`src/shared/utils/analytics.ts`).
 - No cookies or person profiles. Production keeps a random tab ID and visit facts in `sessionStorage` under `blipit:visit`. A reload or help page in that tab continues the visit for up to 24 hours. Recording requires a separate yes. No stable device ID is sent across visits.
