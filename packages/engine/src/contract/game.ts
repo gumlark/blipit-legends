@@ -516,6 +516,8 @@ export interface LivePlay {
   infieldFly: boolean;
   over: "fence" | "bounce" | "foul" | "outOfPlay" | null;
   throws: number;
+  /** Who threw last, and when he let go. A ball that glances off somebody keeps its throw. */
+  lastThrow?: { by: PlayerId; tick: number };
   /** Ticks in a row in which nothing was left to happen. */
   quiet: number;
   /** Steady control from people, with the tick it came in. */
