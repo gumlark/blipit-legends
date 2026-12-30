@@ -3979,3 +3979,15 @@ The owner asked for a quick way to change the level while batting, and then for 
 - **Done when:** The owner has picked a design from pictures. It works at 320 px, with doubled text, sideways and by keyboard, it never covers the result, and the new level counts from the next pitch.
 - **When:** In its own pull request after [#876](https://github.com/gumlark/blipit-legends/pull/876), which had a first version that was taken out for this.
 - **Depends on:** 27.23. **Owner:** Polish batting practice
+
+### Story 27.36: A batting language of swipes
+
+The owner on 2026-12-30: a flat line is a bunt, an L one way does this, an L the other way does that. "We can have our own batting language."
+
+- **What it does:** You draw a shape and the hitter does what it stands for. A flat line is a bunt. The game has one list of shapes, and each means one thing everywhere.
+- **First list, for the owner to choose from:** [Seven shapes with pictures](swipe-swing/batting-language.md): bunt, bunt for a hit, hit and run, show bunt and swing, protect the plate, let it go by, and clear the plan.
+- **Proposed, not decided yet:** A shape drawn before the pitch is the plan. The touch and flick during the pitch stay the swing, as today. A flat line can't be told from a flick to the side (27.21), and most shapes take longer to draw than the ball is in the air.
+- **Done when:** The owner has chosen the shapes and tried them on a phone. A crooked, small or slow shape is still understood. One that isn't clear does nothing and says so, and never swings, bunts or starts the pitch. The plan shows as a word on the picture before the pitch, and can be changed or cleared until the windup. Everything a shape does also has a button and a key, named for a screen reader. A help page and the pause menu show the list with pictures. The shapes mean the same for left- and right-handed hitters, and Android's back gesture doesn't get in the way.
+- **In a game:** Only what the rules and the moment allow is offered. Practice has bunts and the short swing first. Runners' plans, such as hit and run, come with batting in a game (27.4).
+- **Before building:** Hit and run, and showing a bunt and then swinging, are new to the engine. Bunting for a hit goes with 18.72.
+- **Depends on:** 18.68, 27.21. **Owner:** Plan live pitching and swinging, with Switch to the new engine for the new plans

@@ -226,6 +226,12 @@ Why the stories in [epics.md](epics.md) are the way they are: what the owner ask
 - **What the soft outside may change:** **Settled by us:** A touch counts in the game (18.47). The wobble of a body that runs doesn't (18.66), so that a slow device can leave it out.
 - **Open:** How often players touch in the majors, and how much weight costs at the same top speed. Both are looked up first.
 
+### A batting language of swipes (27.36)
+
+- **Asked:** The owner on 2026-12-30, after hearing that a swipe to the side does nothing yet: properly catalog the swipes right after the batter's real swing. A flat line means a bunt, and other shapes, such as an L in each direction, mean other things.
+- **Changed with it:** 27.21 goes from P3 to P2, since this comes right after it.
+- **Proposed by us, waiting for the owner:** Shapes belong before the pitch, the flick during it stays the swing. A flat line and a flick to the side are the same movement, and a shape takes longer than the ball's flight. The seven shapes of the [first list](swipe-swing/batting-language.md) are ours too.
+
 ### Batters who swing with their own strength (18.68, 18.48, 27.21, 27.22)
 
 - **Asked:** The owner on 2026-12-30: do the batters use real muscle power yet? The answer was no, only the hit is real. **Decided:** "Whenever it makes sense to do it", so right after solid players (18.47).

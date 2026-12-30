@@ -12,7 +12,7 @@
 #   Its own pull request may then show as closed, so check the files on master.
 # Draft or ready changes often; GitHub has the latest state of each pull request.
 generated: "2026-05-11T18:47:41.946Z"
-last_updated: "2026-12-30T21:25:00.000Z"
+last_updated: "2026-12-30T21:27:00.000Z"
 project: blipit-legends
 project_key: BL
 tracking_system: github
@@ -2359,8 +2359,8 @@ development_status:
 
   27-21-swipe-left-or-right-to-aim:
     status: backlog
-    priority: P3
-    description: "Story 27.21: LATER. Decided by the owner on 2026-12-29. After 27.20 and the swing by forces (18.68)"
+    priority: P2
+    description: "Story 27.21: After 27.20 and the swing by forces (18.68). Moved up on 2026-12-30, because the batting language (27.36) comes right after it"
 
   27-22-swipe-big-to-swing-hard:
     status: backlog
@@ -2423,6 +2423,11 @@ development_status:
     status: in-progress
     priority: P2
     description: "Story 27.35: Asked for by the owner on 2026-12-30. Its own pull request after a design round"
+
+  27-36-a-batting-language-of-swipes:
+    status: backlog
+    priority: P2
+    description: "Story 27.36: The owner's idea of 2026-12-30, right after the batter's real swing (18.68) and swiping left and right (27.21). A first list of shapes waits for the owner's choice"
 
   epic-27-retrospective:
     status: optional
