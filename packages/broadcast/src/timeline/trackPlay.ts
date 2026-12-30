@@ -227,7 +227,7 @@ const LOOKS_TO = 6;
 const SWINGS = 7;
 
 /** Seconds that the glove takes to close before the feet turn him round. */
-const CLOSES = 0.1;
+const CLOSES = 0.04;
 /** Seconds into a block until he is on his way up. A ball he gets before that lies at his knees. */
 const KNEELS = 1.05;
 /** Seconds before a throw in which a catcher who is still down has to pop up. */
@@ -722,7 +722,11 @@ export class Defense {
           : HOME;
     const starts = faced.since + CLOSES;
     const set = release - THROW_SET;
-    if (set > starts) this.live.draft.get(from).face(starts, target, set - starts);
+    if (set <= starts) return;
+    const actor = this.live.draft.get(from);
+    // His feet bring him round. Hips that also set up for the throw would whip round.
+    actor.keepsBall(starts);
+    actor.face(starts, target, set - starts);
   }
 
   /** Out of the crouch, a catcher who has the pitch comes up throwing. */
