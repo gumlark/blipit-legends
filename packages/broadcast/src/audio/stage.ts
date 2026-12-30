@@ -38,6 +38,8 @@ const EARS = { model: "exponential", reference: 15, rolloff: 0.65, boost: 1.5 } 
  */
 const BACKSTOP: Vec3 = [0, 3, 18];
 const PICKED_UP = { reference: 15, fall: 0.65, level: 0.42, hz: 6500 } as const;
+/** Where a far sound is heard from without a picture, and how much of it gets there. */
+const FROM_HOME: { ears: Vec3; level: number } = { ears: [0, 1.7, 0], level: 0.45 };
 /** Metres a second, on a warm day. */
 const SOUND_SPEED = 345;
 /** Air takes the edge off: the highest pitch left at the reference distance, and how fast it falls. */
@@ -143,8 +145,13 @@ export const createStage = (ctx: BaseAudioContext, output: AudioNode): Stage => 
     },
     place,
     placeFar: (at) => {
-      const { node } = place(at);
-      return { node, seconds: pose && at ? metresFrom(pose.position, at) / SOUND_SPEED : 0 };
+      if (!at) return place(at);
+      if (pose) return { ...place(at), seconds: metresFrom(pose.position, at) / SOUND_SPEED };
+      // On radio and in batting practice nobody says where the ears are: at home plate, then.
+      const level = ctx.createGain();
+      level.gain.value = FROM_HOME.level;
+      level.connect(output);
+      return { node: level, seconds: metresFrom(FROM_HOME.ears, at) / SOUND_SPEED };
     },
     placeVoice: (at) => (seated && pose ? across(at, pose) : fromTheBackstop(at)),
     // Facing −z (from the plate) first base is on the right; from center field it is on the left.
