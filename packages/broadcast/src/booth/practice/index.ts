@@ -67,18 +67,16 @@ export const createPracticeWalt = ({
   let on = true;
   let talking = false;
   /** Letters of the welcome that is on its way, and since when it is heard. */
+  let pausedAt: number | null = null;
   let greeting: { letters: number; since: number | null } | null = null;
+
+  const lineOf = (text: string, clips: string[]) =>
+    ({ speaker: "play_by_play", text, energy: "calm", priority: PRIORITY.chatter, clips }) as const;
 
   const speak = async (text: string, clips: string[], within: number) => {
     talking = true;
-    const line = {
-      speaker: "play_by_play",
-      text,
-      energy: "calm",
-      priority: PRIORITY.chatter,
-      within,
-    } as const;
-    const isSaid = await voice.speak({ ...line, clips }, over.signal).catch(() => false);
+    const line = { ...lineOf(text, clips), within };
+    const isSaid = await voice.speak(line, over.signal).catch(() => false);
     if (!isSaid) remarks.unheard(text);
     talking = false;
     // Turned off or left in the middle of it, nothing went wrong.
@@ -95,16 +93,23 @@ export const createPracticeWalt = ({
     const text = remarks.welcome(isBack);
     const clips = text && library.find("play_by_play", text);
     if (!clips) return;
-    const line = { speaker: "play_by_play", text, energy: "calm", priority: 0, clips } as const;
-    await voice.prepare(line).catch(() => {});
+    await voice.prepare(lineOf(text, clips)).catch(() => {});
     if (!on || over.signal.aborted) return;
     const isHeard = output()?.context.state === "running";
     if (talking || !isHeard || isLate()) {
       remarks.unheard(text);
-      return onTold?.("failed");
+      return isHeard ? onTold?.("failed") : undefined;
     }
     greeting = { letters: text.length, since: performance.now() };
     await speak(text, clips, STARTS_MS);
+  };
+
+  /** The words for the next great hits. A ball doesn't fly for long enough to begin only then. */
+  const fetchAhead = () => {
+    for (const text of on && !over.signal.aborted ? remarks.ahead() : []) {
+      const clips = library.find("play_by_play", text);
+      if (clips) void voice.prepare(lineOf(text, clips)).catch(() => {});
+    }
   };
 
   const say = async (pick: () => string | null) => {
@@ -120,20 +125,32 @@ export const createPracticeWalt = ({
     if (talking || !isHeard) return;
     const text = pick();
     const clips = text && library.find("play_by_play", text);
-    if (!clips) return;
-    await speak(text, clips, within);
+    if (clips) await speak(text, clips, within);
+    fetchAhead();
   };
 
   return {
-    welcome: (visit) => void welcome(visit).finally(() => (greeting = null)),
+    welcome: (visit) =>
+      void welcome(visit).finally(() => {
+        greeting = null;
+        fetchAhead();
+      }),
     welcomesFor() {
       if (!greeting) return 0;
       const { letters, since } = greeting;
-      const gone = since === null ? 0 : performance.now() - since;
+      const gone = since === null ? 0 : (pausedAt ?? performance.now()) - since;
       return Math.max(0, letters / LETTERS + (STARTS_MS - gone) / 1000);
     },
     swung: (swing) => void say(remarks.about(swing)),
-    setPaused: (paused) => voice.setPaused(paused),
+    setPaused(paused) {
+      const now = performance.now();
+      if (paused) pausedAt ??= now;
+      else {
+        if (pausedAt !== null && greeting?.since) greeting.since += now - pausedAt;
+        pausedAt = null;
+      }
+      voice.setPaused(paused);
+    },
     setOn(next) {
       on = next;
       // The first remark shouldn't have to wait for the list.

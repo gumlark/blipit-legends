@@ -20,7 +20,7 @@ const EARLY_CROWD = 0.3;
 /** Feet from which on a ball that stays in the park gets a hand. */
 const LONG = 330;
 
-/** How long after the first picture a welcome may still begin. The first pitch waits that long. */
+/** How long after the first picture a welcome may still begin, if the first pitch waits for it. */
 const STILL_GREETS_MS = 1000;
 
 interface Visit {
@@ -54,7 +54,7 @@ export const usePracticeSound = (
   const reports = React.useRef(onTold);
   reports.current = onTold;
   const greets = React.useRef(true);
-  const visit = React.useRef({ isBack, readyAt: null as number | null });
+  const visit = React.useRef({ isBack, readyAt: null as number | null, waits: false });
   React.useEffect(() => {
     if (isReady) visit.current.readyAt ??= performance.now();
   }, [isReady]);
@@ -76,8 +76,8 @@ export const usePracticeSound = (
     window.addEventListener("keydown", unlock);
     // Sound that only a later tap allows is too late for it.
     const isLate = () => {
-      const { readyAt } = visit.current;
-      return readyAt !== null && performance.now() - readyAt > STILL_GREETS_MS;
+      const { readyAt, waits } = visit.current;
+      return readyAt !== null && (!waits || performance.now() - readyAt > STILL_GREETS_MS);
     };
     // While the picture loads, or he would talk into the first pitch.
     void created.unlock().then(() => {
@@ -147,7 +147,11 @@ export const usePracticeSound = (
   const onSwung = React.useCallback((swing: PracticeSwing) => walt.current?.swung(swing), []);
 
   /** Seconds that the first pitch should wait, for Walt to finish his welcome. */
-  const welcomesFor = React.useCallback(() => walt.current?.welcomesFor() ?? 0, []);
+  const welcomesFor = React.useCallback(() => {
+    const seconds = walt.current?.welcomesFor() ?? 0;
+    visit.current.waits = seconds > 0;
+    return seconds;
+  }, []);
 
   return { onHeard, onSwing, onLanded, onSwung, welcomesFor };
 };

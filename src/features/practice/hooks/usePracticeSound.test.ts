@@ -129,7 +129,7 @@ it("has Walt welcome everybody, new or back, once and while the picture loads", 
   expect(walt.welcome).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ isBack: false }));
   expect(fresh.result.current.welcomesFor()).toBe(3);
   fresh.unmount();
-  const { rerender, unmount } = visit(true);
+  const { result, rerender, unmount } = visit(true);
   await act(async () => {});
   expect(walt.welcome).toHaveBeenCalledTimes(2);
   const { isBack, isLate } = walt.welcome.mock.lastCall![0];
@@ -138,6 +138,9 @@ it("has Walt welcome everybody, new or back, once and while the picture loads", 
   clock += 30;
   expect(isLate()).toBe(false);
   rerender({ team: "Mesa Foxes", isReady: true });
+  // Unless that one waits for him.
+  expect(isLate()).toBe(true);
+  expect(result.current.welcomesFor()).toBe(3);
   expect(isLate()).toBe(false);
   clock += 1.1;
   expect(isLate()).toBe(true);

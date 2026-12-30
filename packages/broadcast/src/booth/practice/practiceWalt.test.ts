@@ -99,6 +99,12 @@ describe("createPracticeWalt", () => {
     const left = walt.welcomesFor();
     clock += 2000;
     expect(walt.welcomesFor()).toBeCloseTo(left - 2);
+    // His voice stands still in a pause, and so does what is left of it.
+    walt.setPaused(true);
+    clock += 20_000;
+    expect(walt.welcomesFor()).toBeCloseTo(left - 2);
+    walt.setPaused(false);
+    expect(walt.welcomesFor()).toBeCloseTo(left - 2);
     finish();
     await vi.waitFor(() => expect(walt.welcomesFor()).toBe(0));
     vi.restoreAllMocks();

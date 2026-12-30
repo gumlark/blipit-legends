@@ -86,6 +86,28 @@ describe("Walt at the cage", () => {
     expect(said).toEqual(["It got out!", null, null, null]);
   });
 
+  it("repeats only what can still be played", () => {
+    let gone = "";
+    const three = PRACTICE.homer.slice(0, 3) as readonly string[];
+    const about = talks(1, (text) => three.includes(text) && text !== gone);
+    const said = three.map(() => about({ came: "homer" }));
+    gone = said[0]!;
+    expect(about({ came: "homer" })).toBe(said[1]);
+  });
+
+  it("knows ahead what it will say about the next great hits", () => {
+    const { about, ahead } = createRemarks(3, anything);
+    for (let i = 0; i < 5; i++) {
+      const next = ahead();
+      expect(ahead()).toEqual(next);
+      expect(next).toEqual([of("homer"), of("crushed")]);
+      expect(next).toContain(about({ came: "homer" })());
+      about({ came: "foul" });
+      expect(next).toContain(about({ came: "hit", mph: 101 })());
+      about({ came: "foul" });
+    }
+  });
+
   it("says nothing else twice in a visit, however long", () => {
     const said = session(5, 600).filter((text) => text && !HOMERS.includes(text));
     expect(said.length).toBeGreaterThan(40);

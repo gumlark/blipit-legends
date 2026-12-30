@@ -47,7 +47,11 @@ export interface Remarks {
   about(swing: PracticeSwing): () => string | null;
   /** The recording didn't come in time, so these words are still to be used. */
   unheard(text: string): void;
+  /** What he will say about the next great hits. Those should never go without for a slow network. */
+  ahead(): string[];
 }
+
+const GREAT = ["homer", "crushed"] as const;
 
 const isStreak = (length: number, { first, many }: { first: number; many: number }): boolean =>
   length === first || (length >= many && (length - many) % AGAIN_AFTER === 0);
@@ -63,11 +67,16 @@ export const createRemarks = (seed: number | string, canSay: CanSay): Remarks =>
   let misses = 0;
   let hits = 0;
   let justSpoke = false;
+  /** What he will say about the next great hit, so that it can be fetched before there is one. */
+  const upNext = new Map<PracticeMoment, string>();
   const roll = (sides: number) => parseInt(fnv1a(`${seed}|${++clock}`), 16) % sides;
 
   const draw = (moment: PracticeMoment): string | null => {
-    const left = PRACTICE[moment].filter((text) => !said.has(text) && canSay(text));
-    const text = left[roll(Math.max(1, left.length))] ?? null;
+    const isLeft = (text: string) => !said.has(text) && canSay(text);
+    const next = upNext.get(moment);
+    upNext.delete(moment);
+    const left = PRACTICE[moment].filter(isLeft);
+    const text = next && isLeft(next) ? next : (left[roll(Math.max(1, left.length))] ?? null);
     if (text) said.add(text);
     return text;
   };
@@ -75,7 +84,7 @@ export const createRemarks = (seed: number | string, canSay: CanSay): Remarks =>
   /** One of these that was said already, the one that was heard the longest ago. */
   const repeat = (moments: readonly PracticeMoment[]): string | null => {
     const lines = moments.flatMap((moment): readonly string[] => PRACTICE[moment]);
-    const text = [...said].slice(0, -1).find((one) => lines.includes(one)) ?? null;
+    const text = [...said].slice(0, -1).find((one) => lines.includes(one) && canSay(one)) ?? null;
     // It was heard just now, so it goes to the end.
     if (text) said.delete(text);
     if (text) said.add(text);
@@ -125,5 +134,13 @@ export const createRemarks = (seed: number | string, canSay: CanSay): Remarks =>
       };
     },
     unheard: (text) => void said.delete(text),
+    ahead() {
+      for (const moment of GREAT) {
+        const left = PRACTICE[moment].filter((text) => !said.has(text) && canSay(text));
+        const text = left[roll(Math.max(1, left.length))];
+        if (text && !upNext.has(moment)) upNext.set(moment, text);
+      }
+      return [...upNext.values()];
+    },
   };
 };

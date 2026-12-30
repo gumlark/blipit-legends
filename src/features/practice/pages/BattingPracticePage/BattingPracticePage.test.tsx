@@ -20,7 +20,7 @@ const sendEvent = vi.hoisted(() => vi.fn());
 const playSound = vi.hoisted(() => vi.fn());
 const tellReport = vi.hoisted(() => vi.fn<(told: string) => void>());
 const walt = vi.hoisted(() => ({
-  ...{ welcome: vi.fn(), welcomesFor: () => 0, swung: vi.fn(), setPaused: vi.fn(), setOn: vi.fn() },
+  ...{ welcome: vi.fn(), welcomesFor: () => 1, swung: vi.fn(), setPaused: vi.fn(), setOn: vi.fn() },
   dispose: vi.fn(),
 }));
 vi.mock("@shared/utils/analytics", async (load) => ({ ...(await load<object>()), sendEvent }));
