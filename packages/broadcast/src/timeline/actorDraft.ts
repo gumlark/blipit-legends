@@ -77,6 +77,8 @@ interface MarkedMotion {
   height?: number;
   /** Metres farther down the mound that a throw takes the pitcher. */
   strides?: number;
+  /** Seconds of the motion that are left out at its start, for somebody who gets there late. */
+  late?: number;
 }
 
 interface Move {
@@ -372,10 +374,11 @@ export class ActorDraft {
     turn,
     height,
     strides,
+    late = 0,
   }: MarkedMotion): number {
     const info = getMotionInfo(motion, this.params(motion));
     const lead = info.markers[marker] ?? info.duration / 2;
-    const t0 = this.offKnees(motion, Math.max(0, at - lead));
+    const t0 = this.offKnees(motion, Math.max(0, at - lead + late));
     const end = at - lead + info.duration;
     this.interrupt(t0);
     this.push(motion, t0, end, t0 - (at - lead), target);
@@ -632,7 +635,8 @@ export class ActorDraft {
     const unhurried = left > LEISURE && (topSpeed * (t1 - t0)) / left < HURRY;
     if (round > TURN_FIRST && topSpeed > WALKING && unhurried && !from) {
       const set = this.face(t0, heading);
-      this.loop("stand", t0);
+      // A bucket stays in the hand meanwhile.
+      this.loop(gait?.startsWith("bucket_") ? "bucket_hold" : "stand", t0);
       this.go({ t0: set, t1, via, yaw, then, carry, ramp, brake, behind, onward, gait });
       return;
     }

@@ -61,6 +61,18 @@ export interface PitchBy {
   observer?: Pitcher3D;
 }
 
+/** How much more of a misread is left along the bat than up and down. */
+const ALONG = 1.3;
+/** How much a hitter's correction depends on how wrong he was, from 0 for not at all to 1. */
+const FOOLED = 0.7;
+
+/**
+ * A hitter puts a small misread right and stays fooled by a big one. Takes the misread across and
+ * up, each as a multiple of the usual one. The answer goes with `tracking` and averages nearly 1.
+ */
+export const stillWrong = (across: number, up: number): number =>
+  1 - FOOLED + FOOLED * Math.min((across * across + up * up) / 2, 2.5);
+
 export const throwPitch = (
   plan: PitchPlan,
   { pitcherId, pitcher, batter, sameSide, fresh, tracking, observer }: PitchBy,
@@ -120,11 +132,13 @@ export const throwPitch = (
     flight.readTime = keep(read.arrives, 4);
   }
   flight.seen = { x: keep(first.x + missedX, 4), y: keep(first.y + drop * break_ + missedY, 4) };
-  if (tracking !== undefined)
+  if (tracking !== undefined) {
+    const left = tracking * stillWrong(missedX / fooled, missedY / fooled);
     flight.tracked = {
-      x: keep(later.x + missedX * tracking, 4),
-      y: keep(later.y + (drop * break_ + missedY) * tracking, 4),
+      x: keep(later.x + missedX * left * ALONG, 4),
+      y: keep(later.y + (drop * break_ + missedY) * left, 4),
     };
+  }
   return flight;
 };
 

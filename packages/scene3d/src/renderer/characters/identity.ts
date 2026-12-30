@@ -60,14 +60,21 @@ const lacesOf = (leather: number, choice: number): number => {
 /** The bat somebody without a saved one brings to the plate, and leaves on the grass. */
 export const batColorOf = (id: string): number => hexOf(drawKit(id).batColor);
 
-/** They were photographed in a hat, so there is no picture of their hair for when it comes off. */
-const IN_A_HAT = ["male-adult-15", "pilot-male-02"];
+/**
+ * How long the hair is that grows on some men when their hat comes off. Two were photographed in
+ * one, and the long hair of the third is only whole below it.
+ */
+const GROWS: Readonly<Record<string, number>> = {
+  "male-adult-15": 0.05,
+  "pilot-male-02": 0.05,
+  "sports-male-03": 0.6,
+};
 const featuresOf = (
   { face, features }: Look,
   head: CharacterSpec["head"] | undefined,
 ): Look["features"] =>
-  head === "none" && !features?.hair && IN_A_HAT.includes(face)
-    ? { ...features, hair: "straight", hairLength: 0.05 }
+  head === "none" && !features?.hair && face in GROWS
+    ? { ...features, hair: "straight", hairLength: GROWS[face] }
     : features;
 
 const AVERAGE: Physique = { height: 1, heavy: 0, lean: 0, power: 0.12 };

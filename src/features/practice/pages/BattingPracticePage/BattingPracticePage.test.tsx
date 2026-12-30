@@ -20,7 +20,7 @@ const sendEvent = vi.hoisted(() => vi.fn());
 const playSound = vi.hoisted(() => vi.fn());
 const tellReport = vi.hoisted(() => vi.fn<(told: string) => void>());
 const walt = vi.hoisted(() => ({
-  ...{ welcomeBack: vi.fn(), swung: vi.fn(), setPaused: vi.fn(), setOn: vi.fn() },
+  ...{ welcome: vi.fn(), welcomesFor: () => 1, swung: vi.fn(), setPaused: vi.fn(), setOn: vi.fn() },
   dispose: vi.fn(),
 }));
 vi.mock("@shared/utils/analytics", async (load) => ({ ...(await load<object>()), sendEvent }));
@@ -671,7 +671,7 @@ describe("batting", () => {
     await start();
     swingOnce();
     expect(swings()).toBe("1");
-    expect(walt.welcomeBack).not.toHaveBeenCalled();
+    expect(walt.welcome).toHaveBeenLastCalledWith(expect.objectContaining({ isBack: false }));
     cleanup();
     const kept = JSON.parse(localStorage.getItem("battingProgress")!);
     const cone = { at: [5, 0, -90], isLongest: true };
@@ -686,7 +686,7 @@ describe("batting", () => {
     await waitFor(() => expect(scene.setScoreboard).toHaveBeenCalled());
     expect(swings()).toBe("1");
     expect(scene.markPractice).toHaveBeenCalledWith([5, 0, -90], true);
-    expect(walt.welcomeBack).toHaveBeenCalledOnce();
+    expect(walt.welcome).toHaveBeenLastCalledWith(expect.objectContaining({ isBack: true }));
     swingOnce();
     expect(swings()).toBe("2");
   });

@@ -1,3 +1,4 @@
+import type { Vec3 } from "../../field/geometry";
 import type { ArmGoal } from "../arms";
 import { hand } from "../arms";
 import { styled } from "../clip";
@@ -12,7 +13,7 @@ import {
   throwingWrist,
   tipped,
 } from "../recorded/fielding";
-import type { Keys } from "../tracks";
+import { buildTrack, type Keys, sampleTrack } from "../tracks";
 import type { PitchingForm } from "../types";
 import { axisAngle, DEG, lerp, rotate } from "../vec";
 import type { AuthoredClip, ClipBuilder } from "./shared";
@@ -42,16 +43,55 @@ export const SET = {
   footL: [-0.1, 0, 0.42, -80, 0],
   footR: [-0.1, 0, 0.0, -90, 0],
 };
-export const setArmL = hand("l", [-0.13, -0.24, 0.3], {
-  elbow: [0.75, -0.65, 0],
-  turn: 10,
-  flex: 20,
-});
-export const setArmR = hand("r", [-0.09, -0.25, 0.27], {
-  elbow: [0.75, -0.65, 0],
-  turn: 10,
-  flex: 25,
-});
+/** How far the leather is shut around a hand: it gives way to it. */
+export const AROUND_HAND = 0.25;
+/** How far that hand is shut, around the ball. */
+export const HOLDS_BALL = 0.7;
+/**
+ * Both arms with the hands together, by how high the glove is held: `[up, out, forward, turn, flex,
+ * ...elbow]`. The glove's open side is toward him, so the hand goes in from above and behind.
+ */
+const GLOVE_FACES_HIM: Keys = [
+  [-0.44, -0.09, 0.27, -60, 36, 0.4, -0.66, -0.7],
+  [-0.24, -0.09, 0.28, -60, 30, 0.35, -0.66, -0.72],
+  [-0.04, -0.1, 0.31, -47, 22, 0.33, -0.69, -0.7],
+  [0.15, -0.08, 0.33, -43, 22, 0.35, -0.82, -0.25],
+  [0.35, -0.08, 0.34, -47, 22, 0.37, -0.79, 0.06],
+  [0.5, -0.09, 0.33, -60, 29, 0.33, -0.75, 0.23],
+  [0.66, -0.22, 0.2, -60, 43, 0.35, -0.55, 0.46],
+];
+/** The other hand just outside that opening: `[glove's height, out, up, forward, turn, flex, ...elbow]`. */
+const BESIDE_GLOVE: Keys = [
+  [-0.44, -0.02, -0.34, 0.18, 24, -16, 0.75, -0.65, -0.2],
+  [-0.24, -0.04, -0.13, 0.13, 57, 3, 0.79, -0.61, -0.14],
+  [-0.04, -0.02, -0.01, 0.17, 51, 1, 0.83, -0.55, -0.02],
+  [0.15, -0.02, 0.07, 0.27, 50, -24, 0.83, -0.55, 0.03],
+  [0.35, -0.03, 0.25, 0.34, 27, -28, 0.83, -0.54, 0.08],
+  [0.5, -0.01, 0.42, 0.27, 13, -11, 0.84, -0.52, 0.13],
+  [0.66, 0.08, 0.49, 0.13, 7, -8, 0.8, -0.53, 0.22],
+];
+const facesHim = buildTrack(GLOVE_FACES_HIM);
+const beside = buildTrack(BESIDE_GLOVE);
+/** Metres below the shoulder where the glove usually waits. */
+const WAITS = -0.24;
+/** Both hands together, the glove this far above the shoulder. `handInGlove` then puts the hand in. */
+export const together = (up: number): { armL: ArmGoal; armR: ArmGoal } => {
+  const [outL, forwardL, turnL, flexL, ...elbowL] = sampleTrack(facesHim, up);
+  const [outR, upR, forwardR, turnR, flexR, ...elbowR] = sampleTrack(beside, up);
+  return {
+    armL: hand("l", [outL, up, forwardL], {
+      elbow: elbowL as unknown as Vec3,
+      turn: turnL,
+      flex: flexL,
+    }),
+    armR: hand("r", [outR, upR, forwardR], {
+      elbow: elbowR as unknown as Vec3,
+      turn: turnR,
+      flex: flexR,
+    }),
+  };
+};
+export const { armL: setArmL, armR: setArmR } = together(WAITS);
 
 /** Someone who throws in no way of his own, as the recorded men do. */
 export const PLAIN: PitchingForm = {
@@ -66,10 +106,8 @@ export const PLAIN: PitchingForm = {
 /** Metres somebody's hands wait above the usual place, or below it. */
 const CARRIED = 0.2;
 /** Glove and ball while he waits: at the belt, in front of the chest or under the chin. */
-export const waiting = ({ carries }: PitchingForm): { armL: ArmGoal; armR: ArmGoal } => {
-  const by = carries * CARRIED;
-  return { armL: lifted(setArmL, by), armR: lifted(setArmR, by) };
-};
+export const waiting = ({ carries }: PitchingForm): { armL: ArmGoal; armR: ArmGoal } =>
+  together(WAITS + carries * CARRIED);
 
 export const pitchSet: ClipBuilder = ({ style, form = PLAIN }) => ({
   ...heldReady(style, 0.25),
@@ -81,8 +119,9 @@ export const pitchSet: ClipBuilder = ({ style, form = PLAIN }) => ({
   armR: stillArm(waiting(form).armR),
   footL: still(SET.footL),
   footR: still(SET.footR),
-  gripL: [[0, 0.5]],
-  gripR: [[0, 0.45]],
+  inGlove: [[0, 1, 0]],
+  gripL: [[0, AROUND_HAND]],
+  gripR: [[0, HOLDS_BALL]],
   waves: [{ on: "chest", at: 1, size: 0.8, cycles: 3 }],
 });
 
@@ -134,15 +173,8 @@ const HANGING = (kick: number): readonly number[] => [
 /** Where it goes instead when it is kicked out straight, away from the body. */
 const STRAIGHT = (kick: number): readonly number[] => [-0.76, kick + 0.12, 0.2, -98, -12];
 
-/** Glove and ball together in front of the chest while the knee is up. */
-const gathered = (style: number, raised = 0): Pick<Moment, "armL" | "armR"> => {
-  const high = styled(style, -0.14, 0.04) + raised;
-  const elbow = [0.75, -0.65, 0] as const;
-  return {
-    armL: hand("l", [-0.12, high, 0.34], { elbow, turn: 10, flex: 20 }),
-    armR: hand("r", [-0.09, high - 0.01, 0.31], { elbow, turn: 10, flex: 25 }),
-  };
-};
+/** Metres above the shoulder where glove and hand are while the knee is up. */
+const gathers = (style: number): number => styled(style, -0.2, -0.04);
 
 /**
  * Degrees each recorded man's trunk is brought over toward the glove side as the ball leaves, so
@@ -180,6 +212,8 @@ const swungBack = ([x, y, z, yaw, ...rest]: readonly number[], degrees: number):
   const [sin, cos] = [Math.sin(-degrees * DEG), Math.cos(degrees * DEG)];
   return [x * cos + z * sin, y, z * cos - x * sin, yaw - degrees, ...rest];
 };
+/** Seconds the arms take to go their own ways. */
+const PARTS = 0.35;
 /** Metres glove and ball go up before the kick. */
 const RAISED = 0.62;
 const lowered = (arm: ArmGoal, degrees: number): ArmGoal => {
@@ -299,12 +333,11 @@ const delivery = (tempo: Tempo): AuthoredClip => {
     moment = { ...moment, footL: out };
     // The ball stays in the glove until the knee comes down.
     const raised = rocker ? rise(t, 0.08, lift * 0.75) * (1 - rise(t, lift, top)) : 0;
-    const together = rise(t, lift * 0.4, lift + 0.1) * (1 - rise(t, handBreak, handBreak + 0.22));
-    moment = mixMoment(
-      moment,
-      { ...moment, ...gathered(style, form.hands * RAISED * raised) },
-      { armL: together, armR: together },
-    );
+    const clasped = 1 - rise(t, handBreak + 0.05, handBreak + PARTS);
+    const up =
+      lerp(WAITS + form.carries * CARRIED, gathers(style), rise(t, 0, lift + 0.1)) +
+      form.hands * RAISED * raised;
+    moment = mixMoment(moment, { ...moment, ...together(up) }, { armL: clasped, armR: clasped });
     if (!rocker) {
       // It is picked up before it goes anywhere.
       const [x, y, ...rest] = moment.footL;
@@ -314,7 +347,12 @@ const delivery = (tempo: Tempo): AuthoredClip => {
     // Out of the set position. The front foot leaves it in the air, the back one never does.
     const joined = 1 - rise(t, 0, rocker ? lift * 0.8 : lift + 0.18);
     const front = rocker ? 1 : 1 - rise(t, 0.05, top);
-    moment = mixMoment(moment, setMoment, { body: joined, footL: rocker ? 0 : front, footR: 0 });
+    moment = mixMoment(moment, setMoment, {
+      body: joined,
+      armL: 0,
+      armR: 0,
+      footL: rocker ? 0 : front,
+    });
     if (farther) moment = goesOn(moment, t);
     // Into the fielding position.
     const settled = mixMoment(moment, ready, {
@@ -360,12 +398,21 @@ const delivery = (tempo: Tempo): AuthoredClip => {
         return [t, x, y, z, yaw, heel, splay, loose, kicks];
       },
     ),
+    // Back out the way it went in, before the arms go their own ways.
+    inGlove: [
+      [0, 1, 0],
+      [handBreak - 0.02, 1, 0],
+      [handBreak + 0.08, 1, 0.13],
+      [handBreak + 0.18, 0, 0.2],
+    ],
     gripL: [
-      [0, 0.5],
+      [0, AROUND_HAND],
+      [handBreak + 0.1, AROUND_HAND],
+      [plant, 0.45],
       [end, 0.4],
     ],
     gripR: [
-      [0, 0.7],
+      [0, HOLDS_BALL],
       [r - 0.01, 0.7],
       [r + 0.02, 0.2],
       [end, 0.35],

@@ -1,17 +1,7 @@
 import type { GloveMoment } from "@blipit/engine";
 import type { Vec3 } from "@blipit/scene3d/field/geometry";
 import { BALL_RADIUS } from "@blipit/scene3d/field/geometry";
-import {
-  add,
-  axisAngle,
-  cross,
-  dot,
-  length,
-  normalize,
-  perpendicular,
-  rotate,
-  sub,
-} from "@blipit/scene3d/motion/vec";
+import { dot, length, rotate, scale, sub } from "@blipit/scene3d/motion/vec";
 import { handPoint, handTurn, sampleBall } from "@blipit/scene3d/timeline/sampling";
 import type { PlayEvent } from "@feat/gameplay/context/index";
 import { loadGameEngine } from "@feat/gameplay/engineAdapter";
@@ -23,18 +13,16 @@ import { startEngineGame } from "@test/helpers/engine";
 import { buildPlayScript } from "../timeline/buildScript";
 import { pocketAt } from "../timeline/recordedBall";
 
-/** Metres between where a ball is in the drawn glove and where the engine had it in its own. */
-const CLOSE = 0.01;
-
-/** `v` turned the shortest way that brings one direction to another. */
-const turnedTo = (v: Vec3, from: Vec3, to: Vec3): Vec3 =>
-  rotate(
-    axisAngle(
-      normalize(cross(from, to), perpendicular(from)),
-      Math.acos(Math.min(1, dot(from, to))),
-    ),
-    v,
-  );
+/** Metres between the drawn pocket and the engine's: it speeds up and slows down between two of its places. */
+const CLOSE = 0.03;
+/** The same for the ball, whose way starts where it meets the drawn leather. */
+const ASIDE = 0.06;
+/** Cosine of 30 degrees between where the two gloves are open to. */
+const TURNED = 0.86;
+/** Metres a second by which a ball may change its way in the air as it leaves the glove. */
+const TURNS = 1.5;
+/** Seconds between two looks at the ball. */
+const STEP = 0.004;
 
 interface Seen {
   event: PlayEvent;
@@ -42,8 +30,9 @@ interface Seen {
   glove: readonly GloveMoment[];
 }
 
+/** Not from fouls: the picture has those come down without the glove. */
 const dropsIn = (event: PlayEvent): Seen[] =>
-  event.kind === "pitch"
+  event.kind === "pitch" && event.outcome !== "foul"
     ? (event.recorded?.steps ?? []).flatMap((step) =>
         step.type === "misplayed" && step.glove ? [{ event, by: step.by, glove: step.glove }] : [],
       )
@@ -54,16 +43,16 @@ it("a ball that jumps out of a glove goes through the drawn one as the engine ha
   const engine = await loadGameEngine();
   const drops: Seen[] = [];
   // About every other game has one. A change in the engine moves them to other games.
-  for (const seed of [8, 10, 3, 13, 1, 5, 12]) {
+  for (const seed of [8, 40, 10, 3, 13, 1, 5]) {
     const game = startEngineGame(seed, {}, engine);
     const events = new Map<number, PlayEvent>();
     game.playOut(() =>
       (game.events() as PlayEvent[]).forEach((event) => events.set(event.seq, event)),
     );
     drops.push(...[...events.values()].flatMap(dropsIn));
-    if (drops.length > 1) break;
+    if (drops.length > 3) break;
   }
-  expect(drops.length).toBeGreaterThan(1);
+  expect(drops.length).toBeGreaterThan(3);
   const movement = currentMovement();
   for (const { event, by, glove } of drops) {
     const script = buildPlayScript(event, { stage: null, pacing: "realistic", movement });
@@ -78,19 +67,35 @@ it("a ball that jumps out of a glove goes through the drawn one as the engine ha
     );
     expect(first, `${event.seq}`).toBeGreaterThan(0);
     const t = script.ball[first].t0;
+    const name = (when: number) => `${event.seq}, ${(when - t).toFixed(3)} s`;
     glove.forEach((moment, i) => {
       const when = t + after[i];
+      // The glove is where the engine has it, open the same way, and so is the ball.
+      const pocket = handPoint(track, when, "glove");
+      expect(length(sub(pocket, pocketAt(moment))), name(when)).toBeLessThan(CLOSE);
       const palm = rotate(handTurn(track, when, "glove"), [0, 1, 0]);
-      const from = turnedTo(sub(moment.ball, pocketAt(moment)), moment.opens, palm);
-      const [x, y, z] = add(handPoint(track, when, "glove"), from);
-      // Out of a glove on the ground it can go no lower than that.
+      expect(dot(palm, moment.opens), name(when)).toBeGreaterThan(TURNED);
+      const [x, y, z] = moment.ball;
       const recorded: Vec3 = [x, Math.max(BALL_RADIUS, y), z];
-      expect(
-        length(sub(sampleBall(script, when)!, recorded)),
-        `${event.seq}, ${after[i]} s`,
-      ).toBeLessThan(CLOSE);
+      expect(length(sub(sampleBall(script, when)!, recorded)), name(when)).toBeLessThan(ASIDE);
     });
-    // And from there on without a jump.
+    // It leaves as fast and in the direction that the engine has, with nothing there to turn it.
+    const until = t + after[after.length - 1];
+    const speed = (from: number, to: number) =>
+      scale(sub(sampleBall(script, to)!, sampleBall(script, from)!), 1 / (to - from));
+    // Unless it is at the ground by then.
+    if (sampleBall(script, until + 0.03)![1] > 2 * BALL_RADIUS)
+      expect(
+        length(sub(speed(until, until + 0.01), speed(until - 0.01, until))),
+        `${event.seq}`,
+      ).toBeLessThan(TURNS);
+    // One flight after the other, before the glove too, and nowhere a jump.
+    const air = script.ball.filter(({ t1, t0 }) => t1 > t - 0.7 && t0 < until + 0.7);
+    air.slice(1).forEach((leg, i) => expect(leg.t0, name(leg.t0)).toBeCloseTo(air[i].t1, 6));
+    const from = Math.max(air[0].t0, t - 0.6);
+    const fastest = length(speed(t - 0.02, t - 0.01)) * 1.5;
+    for (let when = from; when < t - STEP; when += STEP)
+      expect(length(speed(when, when + STEP)), name(when)).toBeLessThan(fastest);
     script.ball.slice(first).forEach((leg, i, legs) => {
       const next = legs[i + 1];
       if (leg.kind === "flight" && next?.kind === "flight" && next.t0 === leg.t1)

@@ -20,6 +20,7 @@ import {
   unit,
 } from "./hairRoots";
 import { type Chains, type Hold, holdAt } from "./hairSwing";
+import { takesAfterHead } from "./sideburn";
 
 const CHIN_BLOWS = {
   air: 1.2,
@@ -44,7 +45,7 @@ const COUNT: Partial<Record<string, number>> = {
   long: 4600,
 };
 export function* growBeard(job: HairJob, color: Color): Growing<Grown | null> {
-  const { skin, features, level } = job;
+  const { skin, features, level, sideburn } = job;
   const { beard } = features;
   const depth = beard && BEARD_DEPTH[beard];
   if (!depth) return null;
@@ -81,9 +82,11 @@ export function* growBeard(job: HairJob, color: Color): Growing<Grown | null> {
   };
   const { share, wider } = amount(job);
   const down = (root: Root): Vector => unit(flatOn([0, -1, 0.15], root.n));
+  const isOwn = ({ x, v }: Root) => takesAfterHead(x, v, 0.5) < 0.1;
   const height = level === "far" ? 0.9 : 0.3;
   if (full || level !== "near")
-    pad(hair, plots, {
+    // Its triangles are too large for two colors to go into each other.
+    pad(hair, sideburn ? plots.filter((corners) => corners.every(isOwn)) : plots, {
       color,
       light: level === "far" ? 0.8 : 0.5,
       height: (root) => reach(root).map((k) => k * height * Math.sqrt(root.thick)) as Vector,
@@ -93,9 +96,15 @@ export function* growBeard(job: HairJob, color: Color): Growing<Grown | null> {
       hold: (root) => swung(root, height),
     });
   const roots = scatter(plots, COUNT[beard]! * share, random, BEARDS[beard]);
+  const tone = color.clone();
   for (const [k, root] of roots.entries()) {
     if (k % PAUSE === 0) yield;
     const { at, n, thick, shade, i } = root;
+    const own = random.next();
+    const head = sideburn ? takesAfterHead(root.x, root.v, own) : 0;
+    // Into a shaved head there are fewer and fewer of them.
+    if (sideburn && random.next() < head * sideburn.bare) continue;
+    if (sideburn) tone.lerpColors(color, sideburn.color, head);
     const lip = lipOf(root);
     // Thin and light where it goes over into the hair on the head.
     const ear = besideEar(root);
@@ -117,7 +126,7 @@ export function* growBeard(job: HairJob, color: Color): Growing<Grown | null> {
       points: long || full ? [at, point(0.35), point(0.7), point(1)] : [at, point(0.5), point(1)],
       holds: long ? (t) => swung(root, t) : root.hold,
       normal: lit(unit(add(n, side, random.range(-0.35, 0.35)))),
-      color: toneOf(color, random),
+      color: toneOf(tone, random),
       light: [0.45 * shade * (1 + 0.5 * ear), 1.1 * shade * (1 + 0.5 * ear)],
       wide: 0.0007 * wider * (1 - 0.2 * ear),
       follows: i,

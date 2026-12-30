@@ -10,20 +10,14 @@ import pickle
 import sys
 from pathlib import Path
 
-import clothing
 import leather
 import numpy as np
-import occlusion
-import paint_kit
-import scans
 from athlete import MORPHS, REST, Athlete
-from equipment import Hand
 from glb import Writer
 from lod import LEVELS, STANDOFF, budget, ordered, simplify
 from mitt import mitts
 from PIL import Image
 from rig import full_weights, helpers, top_four
-from unwrap import pack
 
 ROOT = REST.parents[2]
 OUT = ROOT / "public/broadcast/characters"
@@ -49,6 +43,18 @@ def normal_image(n):
 
 
 if __name__ == "__main__":
+    if sys.argv[1] == "--mitts-only":
+        from mitts.repack import rebuild
+
+        rebuild(Path(sys.argv[2]), OUT)
+        sys.exit(0)
+    import clothing
+    import occlusion
+    import paint_kit
+    import scans
+    from equipment import Hand
+    from unwrap import pack
+
     athlete, work = Athlete(sys.argv[1]), Path(sys.argv[2])
     parts = pickle.loads((work / "parts.pickle").read_bytes())
     OUT.mkdir(parents=True, exist_ok=True)

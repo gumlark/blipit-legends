@@ -19,7 +19,7 @@ simplifier.lib.meshopt_simplifyWithAttributes.restype = _z
 NEAR = {
     "head": 2600, "eyes": 100, "arm": 420, "hand": 700, "wrist": 90, "hair_short": 420, "hair_full": 480,
     "jersey": 1950, "pants": 1700, "pants_high": 1550, "belt": 300, "sock": 260, "shoe": 900,
-    "cap": 560, "helmet": 660, "catcher_helmet": 360, "mask": 1000, "glove": 2400, "mitt": 1980, "first": 2360,
+    "cap": 560, "helmet": 660, "catcher_helmet": 360, "mask": 1000, "glove": 2400, "mitt": 3200, "first": 3200,
     "chest_protector": 800, "shin_guard": 620, "bat": 320,
 }  # fmt: skip
 LEVELS = {"near": 1.0, "mid": 0.32, "far": 0.085}
@@ -106,6 +106,10 @@ def kept(part, afar):
 
 
 def simplify(part, target, weights, names):
+    # Mitts have paired walls. Collapsing them independently tears the web
+    # and lets triangles cross the ball, so the pattern provides each cut.
+    if hasattr(part.scan, "middle") and target < NEAR[part.name]:
+        return part.scan.far if target < NEAR[part.name] * 0.2 else part.scan.middle
     f = part.f
     if target < NEAR.get(part.name, 0):  # studs are lost at a distance and only waste triangles
         f = f[~np.logical_or.reduce([m for label, m in part.patches if "studs" in label] or [np.zeros(len(f), bool)])]

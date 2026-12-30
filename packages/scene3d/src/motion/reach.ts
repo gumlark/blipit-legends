@@ -50,6 +50,8 @@ const FOREARM_TURNS = 95 * DEG;
 const WRIST_EASY = 30 * DEG;
 /** How far one is bent back at most while it holds on to a ball that came hard. */
 const WRIST_FAR = 50 * DEG;
+/** A glove at the ground has its fingers down and its pocket open to the ball: a wrist bends farther for that. */
+const offTheGround = (wrist: Vec3): number => 15 * DEG * clamp((0.65 - wrist[1]) / 0.25, 0, 1);
 
 const handOf = (pose: BodyPose, side: Side) =>
   side === "l"
@@ -167,6 +169,10 @@ const wristOf = (
     turn: Math.atan2(dot(cross(neutral, thumb), forearm), dot(neutral, thumb)),
   };
 };
+
+/** How far the wrist of the gloved hand is bent, in radians. */
+export const gloveBend = (pose: BodyPose, throws: "L" | "R" = "R"): number =>
+  wristOf(pose, throws === "R" ? "l" : "r").bend;
 
 /**
  * The hand keeps facing the way it did as the arm goes somewhere else, but no farther than a wrist
@@ -317,7 +323,8 @@ export const applyReach = (
 export const easeGlove = (pose: BodyPose, weight: number, throws: "L" | "R" = "R"): BodyPose => {
   const side: Side = throws === "R" ? "l" : "r";
   const before = handOf(pose, side);
-  if (weight <= 0 || wristOf(pose, side).bend <= WRIST_FAR) return pose;
+  const far = WRIST_FAR + offTheGround(before.wrist);
+  if (weight <= 0 || wristOf(pose, side).bend <= far) return pose;
   const ball = handPoint(side, before, GLOVE_POCKET);
   const torso = solveTorso(pose, REST_SKELETON);
   let next = pose;
@@ -325,7 +332,7 @@ export const easeGlove = (pose: BodyPose, weight: number, throws: "L" | "R" = "R
   for (let i = 0; i < 8; i += 1) {
     const { dir, palm } = handOf(next, side);
     const { forearm, bend } = wristOf(next, side, torso);
-    const over = bend - WRIST_FAR;
+    const over = bend - far;
     if (over <= 0) break;
     const back = axisAngle(normalize(cross(dir, forearm), perpendicular(forearm)), over / 2);
     const hand = { wrist: before.wrist, dir: rotate(back, dir), palm: rotate(back, palm) };
@@ -542,6 +549,8 @@ export interface Opening {
   turn: number;
   /** Of the wrist after that: forward, or back when below zero. */
   bend: number;
+  /** For a ball that jumps out of it: the glove has to be open just so. */
+  exact?: true;
 }
 
 /** A pocket this close to square on is as good as square on. */
@@ -620,10 +629,13 @@ export const openingTo = (
       Math.max(0, Math.abs(turned) - Math.max(FOREARM_TURNS, Math.abs(before.turn))) +
       Math.max(0, out - longest) +
       Math.max(0, shortest - out);
-    const bent = Math.max(0, after.bend - WRIST_EASY);
+    const bent = !by.exact
+      ? Math.max(0, after.bend - WRIST_EASY - offTheGround(handOf(next, side).wrist))
+      : 0;
     return aside + turning + BEND_COSTS * bent + STRAIN_COSTS * strain;
   };
-  let best: Opening = { elbow: 0, turn: 0, bend: 0 };
+  const exact = square > 0 ? {} : { exact: true as const };
+  let best: Opening = { elbow: 0, turn: 0, bend: 0, ...exact };
   let least = costOf(best);
   if (least <= 0) return best;
   const look = (step: number, [elbows, turns, bends]: readonly number[]): void => {
@@ -631,7 +643,12 @@ export const openingTo = (
     for (let e = -elbows; e <= elbows; e += 1)
       for (let i = -turns; i <= turns; i += 1)
         for (let k = -bends; k <= bends; k += 1) {
-          const by = { elbow: elbow + e * step, turn: turn + i * step, bend: bend + k * step };
+          const by = {
+            elbow: elbow + e * step,
+            turn: turn + i * step,
+            bend: bend + k * step,
+            ...exact,
+          };
           const cost = costOf(by, least);
           if (cost < least - 1e-9) [best, least] = [by, cost];
         }

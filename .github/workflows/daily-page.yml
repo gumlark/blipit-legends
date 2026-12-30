@@ -6,28 +6,46 @@ on:
   schedule:
     # 7:17 AM in New York (8:17 in summer). GitHub is late more often on the hour.
     - cron: "17 12 * * *"
+    # GitHub can skip a scheduled run without a word. This one makes the page only if it's missing.
+    - cron: "47 13 * * *"
   workflow_dispatch:
 
 permissions:
   contents: read
   pull-requests: read
   checks: read
+  actions: read
 
 jobs:
   daily-page:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
+      - name: See whether today's page is there
+        id: today
+        if: github.event.schedule == '47 13 * * *'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          pages=$(gh api -X GET "repos/$GH_REPO/actions/workflows/daily-page.yml/runs" \
+            -f status=success -f created=">=$(date -u +%Y-%m-%dT12:00:00Z)" --jq .total_count)
+          echo "pages=$pages" >> "$GITHUB_OUTPUT"
+          if [ "$pages" != 0 ]; then echo "Today's page is there already." >> "$GITHUB_STEP_SUMMARY"; fi
+
       - uses: actions/checkout@v4
+        if: ${{ !(steps.today.outputs.pages > 0) }}
         with:
           ref: master
           persist-credentials: false
 
       - uses: actions/setup-node@v4
+        if: ${{ !(steps.today.outputs.pages > 0) }}
         with:
           node-version-file: ".nvmrc"
 
       - name: Make the page
+        if: ${{ !(steps.today.outputs.pages > 0) }}
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
@@ -37,6 +55,7 @@ jobs:
           cat daily-page.md >> "$GITHUB_STEP_SUMMARY"
 
       - name: Keep the page
+        if: ${{ !(steps.today.outputs.pages > 0) }}
         uses: actions/upload-artifact@v7
         with:
           # A single page that opens in the browser, not a zip.

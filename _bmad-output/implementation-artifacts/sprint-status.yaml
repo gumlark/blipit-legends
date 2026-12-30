@@ -12,7 +12,7 @@
 #   Its own pull request may then show as closed, so check the files on master.
 # Draft or ready changes often; GitHub has the latest state of each pull request.
 generated: "2026-05-11T18:47:41.946Z"
-last_updated: "2026-12-30T10:20:00.000Z"
+last_updated: "2026-12-30T15:17:00.000Z"
 project: blipit-legends
 project_key: BL
 tracking_system: github
@@ -704,7 +704,7 @@ development_status:
   14-32-record-the-201-new-last-names:
     status: in-progress
     priority: P1
-    description: "Story 14.32: The first 36 of the 201 names are live with 3.10.0, by Walt only (PR 775). 165 to go, then Jim. First names as a stand-in are an option"
+    description: "Story 14.32: 102 of the 201 names are live with 3.12.0, by Walt only (PRs 775 and 831). 99 to go, then Jim. First names as a stand-in are an option"
 
   epic-14-retrospective:
     status: optional
@@ -951,7 +951,7 @@ development_status:
   18-12-tune-the-whole-engine-to-mlb-averages:
     status: in-progress
     priority: P2
-    description: "Story 18.12: PRs 441, 479, 605 and the study of PR 613. Left: one-run games are too common (about 37 percent against 28) and big wins too rare. PAUSED: no balance runs until the owner says so"
+    description: "Story 18.12: PR 833, for next, brings the majors' mix of batted balls and 4.5 runs a team. Left: a quarter too many doubles, and too many one-run games (about 40 percent against 28)"
 
   18-13-proof-at-full-size:
     status: backlog
@@ -1085,7 +1085,7 @@ development_status:
   18-42-a-ball-that-hits-a-base:
     status: in-progress
     priority: P2
-    description: "Story 18.42: Batted balls are on next (PR 729). Throws that hit a base come with PR 784, approved for batch 4. The announcers follow"
+    description: "Story 18.42: Batted balls (PR 729) and throws that hit a base (PR 784) are on next. The announcers follow"
 
   18-43-a-comebacker-off-the-pitcher:
     status: review
@@ -1095,27 +1095,27 @@ development_status:
   18-44-a-throw-that-hits-a-runner:
     status: review
     priority: P2
-    description: "Story 18.44: PR 804, approved for batch 4 for next. About once in 30 to 40 games. The announcers' line follows"
+    description: "Story 18.44: PR 804, on next with batch 4 (PR 821). About once in 30 to 40 games. The announcers' line follows"
 
   18-45-walls-fences-and-the-net-in-the-shared-world:
     status: review
     priority: P2
-    description: "Story 18.45: PR 721, reviewed, in batch 3 for next (PR 746)"
+    description: "Story 18.45: PR 721, on next with batch 3 (PR 746)"
 
   18-46-mitts-tags-slides-and-bodies-in-the-shared-world:
     status: in-progress
     priority: P2
-    description: "Story 18.46: Throws, dives, flies, line drives and tags are in up to batch 3 (PRs 731, 737, 760). Blocks in the dirt (797) and slides (806) are in batch 4. Ground balls and scoops follow"
+    description: "Story 18.46: Throws, dives, flies, line drives, tags, blocks in the dirt and slides are on next. A dropped ball that bounces out of the glove (811) is in batch 5 (PR 834). Gloves that give at a hard catch (849) are for batch 6. A liner back at the pitcher (838) is being made anew. Ground balls and scoops follow"
 
   18-47-players-umpires-and-coaches-as-rapier-characters:
     status: backlog
-    priority: P3
-    description: "Story 18.47: LATER. The owner's wish of 2026-12-29. A trial first, after 18.46"
+    priority: P2
+    description: "Story 18.47: The owner's wish of 2026-12-29. A trial first, after 18.46. Batters who swing with their own strength (18.68) come right after it"
 
   18-48-research-jointed-players-that-follow-our-movements:
     status: backlog
     priority: P3
-    description: "Story 18.48: LATER. Research, asked for by the owner on 2026-12-29. One swing first, after 18.36"
+    description: "Story 18.48: LATER. Research, asked for by the owner on 2026-12-29. After 18.68, for runners and fielders"
 
   18-49-balls-that-hit-helmets-masks-and-faces:
     status: in-progress
@@ -1160,12 +1160,12 @@ development_status:
   18-57-the-hand-makes-the-pitch:
     status: in-progress
     priority: P2
-    description: "Story 18.57: The plan and the trial are in PR 755, approved for batch 4. Batting practice throws both pitches that way (PRs 782 and 800). Four arm slots at big league speed are in draft PR 814"
+    description: "Story 18.57: The plan, the trial (PR 755) and four arm slots at big league speed (PR 814) are on next. Batting practice throws that way (PRs 782 and 800). Then the other pitches and the games"
 
   18-58-one-hand-for-pitches-throws-the-bat-and-the-glove:
     status: in-progress
     priority: P2
-    description: "Story 18.58: The hand is in batch 3 for next (PR 769), and practice pitches come from it. Fielders' throws, the bat and the inside of the glove follow"
+    description: "Story 18.58: The hand is on next (PR 769), and practice pitches come from it. Fielders' throws, the bat (18.68) and the inside of the glove follow"
 
   18-59-pitching-forms-that-make-the-pitch:
     status: backlog
@@ -1175,12 +1175,12 @@ development_status:
   18-60-the-net-as-a-real-soft-body:
     status: review
     priority: P2
-    description: "Story 18.60: PR 750, reviewed, in batch 4 for next. The drawn net hangs by its weight, the engine's still decides"
+    description: "Story 18.60: PR 750, on next with batch 4 (PR 821). The drawn net hangs by its weight, the engine's still decides"
 
   18-61-gloves-that-are-broken-in-and-really-close:
     status: in-progress
     priority: P2
-    description: "Story 18.61: Gloves that fold shut and real mitts (PR 772) are in batch 4 for next. New shapes for both mitts are in draft PR 774"
+    description: "Story 18.61: Gloves that fold shut and real mitts (PR 772) are on next with batch 4 (PR 821). New shapes for both mitts (774) are in batch 5 (PR 834), gloves that give with a hard catch (849) are for batch 6"
 
   18-62-fielders-throw-for-real:
     status: backlog
@@ -1190,7 +1190,7 @@ development_status:
   18-63-caps-helmets-and-masks-that-come-off:
     status: in-progress
     priority: P2
-    description: "Story 18.63: Whole heads without a hat (PR 802) are in batch PR 818. The catcher's mask on a pop fly is in PR 805, his mask after a pitch, helmets and caps in drafts 808, 809 and 813. They wait until the owner has seen them"
+    description: "Story 18.63: Whole heads without a hat (PR 802) are live with 3.11.0. The masks, helmets and caps (805, 808, 809, 813) now fall by real physics in PR 826, and PR 829 has the wiped brow. They wait until the owner has seen them"
 
   18-64-players-only-react-to-what-they-can-see:
     status: backlog
@@ -1210,7 +1210,22 @@ development_status:
   18-67-throws-pickoffs-and-dropped-balls-fly-in-rapier:
     status: review
     priority: P2
-    description: "Story 18.67: PR 784, approved for batch 4 for next, with the runs back near the majors"
+    description: "Story 18.67: PR 784, on next with batch 4 (PR 821)"
+
+  18-68-batters-swing-with-their-own-strength:
+    status: backlog
+    priority: P2
+    description: "Story 18.68: The owner's wish of 2026-12-30: real forces behind the swing. Right after 18.47, the way the pitcher throws in 18.57"
+
+  18-69-a-few-pitchers-who-throw-102-or-103:
+    status: backlog
+    priority: P3
+    description: "Story 18.69: The owner's yes of 2026-12-30, for later, after the first release of next. As rare as in the majors"
+
+  18-70-hitters-and-pitchers-who-learn-each-other:
+    status: backlog
+    priority: P3
+    description: "Story 18.70: The owner's yes of 2026-12-30, for later, after the first release of next. Learning from pitches really seen, on both sides"
 
   epic-18-retrospective:
     status: optional
@@ -1563,9 +1578,8 @@ development_status:
     description: "Story 21.28: The owner's wish of 2026-12-29: kinds of glasses, headbands and bandanas. Pictures go to the owner first"
 
   21-29-a-face-that-fits-the-body:
-    status: review
-    priority: P2
-    description: "Story 21.29: PR 796, reviewed, in batch PR 818"
+    status: done
+    description: "Story 21.29: Live with 3.11.0 since 2026-12-30 (PR 796)"
 
   epic-21-retrospective:
     status: optional
@@ -2239,12 +2253,12 @@ development_status:
   27-21-swipe-left-or-right-to-aim:
     status: backlog
     priority: P3
-    description: "Story 27.21: LATER. Decided by the owner on 2026-12-29. After 27.20, 18.37 and a yes in 18.48"
+    description: "Story 27.21: LATER. Decided by the owner on 2026-12-29. After 27.20 and the swing by forces (18.68)"
 
   27-22-swipe-big-to-swing-hard:
     status: backlog
     priority: P3
-    description: "Story 27.22: LATER. Decided by the owner on 2026-12-29. After 27.21, 18.37 and a yes in 18.48. Practice only at first"
+    description: "Story 27.22: LATER. Decided by the owner on 2026-12-29. After 27.21 and the swing by forces (18.68). Practice only at first"
 
   27-23-home-runs-to-center-a-catcher-for-the-refill-and-your-farthest-hit:
     status: done
@@ -2284,6 +2298,11 @@ development_status:
   27-31-the-pitcher-walks-to-his-basket-and-hit-balls-roll-until-they-lie-still:
     status: done
     description: "Story 27.31: Live with 3.10.0 since 2026-12-30 (PRs 765 and 766)"
+
+  27-32-a-coach-pours-the-balls-into-the-basket:
+    status: in-progress
+    priority: P2
+    description: "Story 27.32: Draft PR 844. The owner saw two balls drop out before the pour, being mended"
 
   epic-27-retrospective:
     status: optional

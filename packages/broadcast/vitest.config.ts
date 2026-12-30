@@ -1,7 +1,7 @@
 import { fileURLToPath, URL } from "node:url";
 import { defineConfig } from "vitest/config";
 
-import { LongestFirst } from "../../scripts/longestFirst";
+import { LONG_WITHOUT_CONTEXT, LongestFirst } from "../../scripts/longestFirst";
 
 const fromHere = (path: string) => fileURLToPath(new URL(path, import.meta.url));
 
@@ -22,8 +22,7 @@ export default defineConfig({
   test: {
     pool: "vmForks",
     poolOptions: { vmForks: { memoryLimit: "2GB" } },
-    // A VM context makes the engine and the movement slower. This file draws eight whole games.
-    poolMatchGlobs: [["**/timeline/catches.test.ts", "forks"]],
+    poolMatchGlobs: LONG_WITHOUT_CONTEXT,
     environment: "happy-dom",
     environmentOptions: { happyDOM: { settings: { disableIframePageLoading: true } } },
     globals: true,

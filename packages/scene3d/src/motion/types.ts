@@ -43,6 +43,8 @@ export interface BodyPose {
   /** 0 open hand … 1 fist. */
   gripL: number;
   gripR: number;
+  /** How far the bare hand is held in the glove, 0 to 1. */
+  inGlove?: number;
   /** Fingers of the left and right hand held out on their own, whatever the grip. */
   fingers?: readonly [left: Fingers, right: Fingers];
   /** Unit direction from knob to barrel when a bat is held; null otherwise. */
@@ -119,6 +121,11 @@ export type MotionName =
   | "crew_cart"
   | "crew_carry"
   | "crew_chalk"
+  // A coach with a bucket of baseballs
+  | "bucket_walk"
+  | "bucket_jog"
+  | "bucket_hold"
+  | "bucket_pour"
   // The grounds crew, watering, and laying down and lifting a stencil
   | "crew_hose"
   | "crew_lay"
@@ -128,6 +135,12 @@ export type MotionName =
   | "celebrate"
   | "dejected"
   | "high_five"
+  | "mask_off"
+  | "mask_on"
+  | "helmet_on"
+  | "cap_on"
+  | "cap_wipe"
+  | "mask_lift"
   | "clap"
   | "hop"
   | "handshake"

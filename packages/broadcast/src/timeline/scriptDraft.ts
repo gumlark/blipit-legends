@@ -38,7 +38,7 @@ import type { PlayScript } from "./playScript";
 import { backspin, throwCarry } from "./throwCarry";
 import { withTouches } from "./touches";
 import type { Span } from "./waiting";
-import { fillWaits } from "./waiting";
+import { fillWaits, wipeForehead } from "./waiting";
 import { weariness } from "./weariness";
 
 /** Seconds before a throw comes in between which whoever it is for turns to it. */
@@ -79,8 +79,8 @@ interface Throw {
   ball?: BallDraft;
   /** The way from hand to glove, when it isn't straight through the air. */
   path?: (from: Vec3, to: Vec3) => BallSegment[];
-  /** Where the ball meets a glove with its pocket there, if it doesn't come to lie in it. */
-  into?: (pocket: Vec3) => Vec3;
+  /** Where the ball meets the glove, and where the pocket is then, if it doesn't come to lie in it. */
+  into?: { pocket: Vec3; ball: Vec3 };
   /** A deflection touches the pocket without giving the receiver possession. */
   secured?: boolean;
   /** How loud the catch is. */
@@ -264,7 +264,7 @@ export class ScriptDraft {
       },
     ],
     secured = true,
-    into = (pocket) => pocket,
+    into,
     gain = secured ? 0.7 : 0.35,
   }: Throw): Vec3 {
     const thrower = this.get(from);
@@ -278,8 +278,9 @@ export class ScriptDraft {
       onward,
       then,
       stillComing,
+      reaches: into?.pocket,
     });
-    const target = into(pocket);
+    const target = into?.ball ?? pocket;
     if (throwMotion && FROM_DOWN_THERE.has(throwMotion)) {
       thrower.sync({
         motion: throwMotion,
@@ -316,8 +317,9 @@ export class ScriptDraft {
     onward,
     then,
     stillComing,
+    reaches,
   }: Required<Pick<Throw, "to" | "from" | "arrive" | "catchMotion" | "then" | "stillComing">> &
-    Pick<Throw, "onward" | "catchYaw">): Vec3 {
+    Pick<Throw, "onward" | "catchYaw"> & { reaches?: Vec3 }): Vec3 {
     const catcher = this.get(to);
     const source = this.get(from).where(arrive).at;
     if (!catchMotion) {
@@ -332,7 +334,7 @@ export class ScriptDraft {
     const there = stillComing ? Math.min(catcher.arrival, arrive - SQUARES.latest) : 0;
     catcher.face(Math.max(0, arrive - SQUARES.first, there), yaw, 0.25);
     catcher.sync({ motion: catchMotion, marker: "catch", at: arrive, then, turn });
-    const point = catcher.markerPoint(catchMotion, "catch", { at: here.at, yaw });
+    const point = reaches ?? catcher.markerPoint(catchMotion, "catch", { at: here.at, yaw });
     catcher.reach("glove", arrive, point);
     return point;
   }
@@ -367,7 +369,7 @@ export class ScriptDraft {
         }),
       ),
     );
-    const { actors, ball, spareBalls } = handleBall(waited, {
+    const { actors, ball, spareBalls } = handleBall(wipeForehead(waited), {
       ball: this.ball,
       spareBalls: this.spares.map(({ segments }) => segments),
     });

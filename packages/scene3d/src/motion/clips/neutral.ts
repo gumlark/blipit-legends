@@ -7,7 +7,7 @@ import type { Keys } from "../tracks";
 import { add, conjugate, DEG, multiply, rotate, sub } from "../vec";
 import { batArmL, batArmR, PITCHER, stance } from "./batting";
 import { bareSafe, CROUCH, mittOut, SLOT, slotArmL, slotArmR } from "./catching";
-import { HOME_LOOK, SET, setArmL, setArmR } from "./pitching";
+import { AROUND_HAND, HOLDS_BALL, HOME_LOOK, SET, setArmL, setArmR } from "./pitching";
 import { LEAD, leadArmL, leadArmR } from "./running";
 import type { AuthoredClip } from "./shared";
 import { at, key, READY, readyArmL, readyArmR, STAND, standArmL, standArmR } from "./shared";
@@ -27,6 +27,8 @@ export interface Neutral {
   bat?: Row;
   /** How far each hand holds the bat. */
   onBat?: Row;
+  /** How far each hand is shut, left and right, where that isn't the usual. */
+  grips?: Row;
 }
 
 export const STANDING: Neutral = { ...STAND, armL: standArmL, armR: standArmR };
@@ -34,7 +36,13 @@ export const READIED: Neutral = { ...READY, armL: readyArmL, armR: readyArmR };
 export const CROUCHED: Neutral = { ...CROUCH, armL: mittOut, armR: bareSafe };
 export const SLOTTED: Neutral = { ...SLOT, armL: slotArmL, armR: slotArmR };
 export const LEADING: Neutral = { ...LEAD, look: [3, 1.4, 14], armL: leadArmL, armR: leadArmR };
-export const COME_SET: Neutral = { ...SET, look: HOME_LOOK, armL: setArmL, armR: setArmR };
+export const COME_SET: Neutral = {
+  ...SET,
+  look: HOME_LOOK,
+  armL: setArmL,
+  armR: setArmR,
+  grips: [AROUND_HAND, HOLDS_BALL],
+};
 
 type Trunk = Pick<Neutral, "pelvis" | "hips" | "chest">;
 const trunkOf = ({ pelvis, hips, chest }: Trunk) => {
@@ -90,6 +98,7 @@ export interface Gesture {
   gripL?: Keys;
   gripR?: Keys;
   fingersR?: Keys;
+  inGlove?: Keys;
   bat?: Keys;
   onBat?: Keys;
   reach?: AuthoredClip["reach"];
@@ -114,12 +123,16 @@ export const gesture = (g: Gesture): AuthoredClip => {
     at(end, b, move[0], move[1]),
   ];
   const look = (row: Row): Row => [row[0] + move[0], row[1], row[2] + move[1]];
-  const grip = (mid: Keys | undefined): Keys => (mid ? [[0, 0.4], ...mid, [end, 0.4]] : [[0, 0.4]]);
+  const grip = (mid: Keys | undefined, hand: 0 | 1): Keys => {
+    const [a, b] = [from.grips?.[hand] ?? 0.4, to.grips?.[hand] ?? 0.4];
+    return mid || a !== b ? [[0, a], ...(mid ?? []), [end, b]] : [[0, a]];
+  };
   const bats = from.bat && to.bat;
   return {
     duration,
     loop: false,
     ...(g.fingersR && { fingersR: g.fingersR }),
+    ...(g.inGlove && { inGlove: g.inGlove }),
     markers: g.markers ?? {},
     reach: g.reach,
     exit: { x: move[0], z: move[1], yaw: 0 },
@@ -131,15 +144,15 @@ export const gesture = (g: Gesture): AuthoredClip => {
     footR: ground(g.footR, from.footR, to.footR),
     armL: [[0, from.armL], ...(g.armL ?? []), [end, to.armL]],
     armR: [[0, from.armR], ...(g.armR ?? []), [end, to.armR]],
-    gripL: bats ? [[0, 1]] : grip(g.gripL),
+    gripL: bats ? [[0, 1]] : grip(g.gripL, 0),
     gripR: g.gripR
-      ? grip(g.gripR)
+      ? grip(g.gripR, 1)
       : bats
         ? [
             [0, from.onBat?.[1] ? 1 : 0.4],
             [end, to.onBat?.[1] ? 1 : 0.4],
           ]
-        : grip(undefined),
+        : grip(undefined, 1),
     ...(bats
       ? {
           bat: ground(g.bat, from.bat as Row, to.bat as Row),
