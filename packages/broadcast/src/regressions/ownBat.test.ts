@@ -92,7 +92,7 @@ describe("a bat stays out of its owner", () => {
       const { pose, hasBat } = sampleActor(track, t);
       expect(hasBat && pose.batDir).toBeTruthy();
       const character = library.create({
-        id: "hitter", role: "batter", team: "home", throws: track.throws, physique: track.physique, head: "helmet",
+        id: "hitter", role: "batter", team: "home", throws: track.throws, physique: track.physique, head: "helmet", glove: "none",
       } as unknown as Parameters<typeof library.create>[0]); // prettier-ignore
       character.applyPose(solvePose(pose, REST_SKELETON));
       character.setBat(pose.batDir!, bottomHand(track), { time: t, pace: paceOf(track, t) });
