@@ -123,6 +123,13 @@ Why the stories in [epics.md](epics.md) are the way they are: what the owner ask
 - **Decided:** 10 swings or 10 pitches, a batting round ends after 20 pitches, and each difficulty has its own list. Practice without an end stays the default.
 - **Derby:** For later. It waits for one definition for every ball (18.39).
 
+### How a pitch gets its spin, and grips of your own (18.57, 27.29)
+
+- **Asked on December 29, 2026:** The grip and the angle of the throw should spin the ball. Later, in pitching practice, preset grips first and then your own.
+- **Decided:** The hand makes the pitch in every game (18.57), and the measured averages become the check instead of the source. Choosing and making grips comes later, after pitching practice (27.29).
+- **Settled by us:** The model takes the places of the fingers, not the name of a pitch. Otherwise it would have to be rebuilt for a grip of your own. An own grip stays in practice for now, so that no odd grip can upset a league.
+- **Open:** A simple model of the release, or fingers that touch the ball in Rapier. Measurements come first.
+
 ### One player picker (27.17)
 
 - **Asked:** The team editor should use the same player picker as batting practice, as one shared component that could also serve elsewhere.

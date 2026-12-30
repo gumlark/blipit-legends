@@ -1686,6 +1686,16 @@ Hail and tornadoes were named by the owner on 2026-12-29. Lightning is our addit
 - **Settled by us, for the owner to change:** The tornado stays far away, and nobody gets hurt.
 - **Depends on:** 18.54, 18.31. **Owner:** Switch to the new engine, then the picture and sound threads
 
+### Story 18.57: The hand makes the pitch
+
+The owner on 2026-12-29: the grip and the angle of the throw should spin the ball appropriately. Today speed, spin and release point come from measured averages for each kind of pitch, and the hand is moved to where the ball starts.
+
+- **Done when:** Speed, direction and spin follow from the grip, the arm's angle, the wrist, the path of the fingers and the speed of the hand, and the ball's break follows from its spin in the air. The hand that is drawn could really throw that pitch: ball and hand don't jump at release, for all seven pitches, lefties and righties, and different arm angles. The measured averages stay as the check: over thousands of pitches, speed, spin and break of each kind stay close to real ones, and so do strikeouts, walks and runs. A game with the same seed has the same pitches watched and skipped. It works in games and in batting practice.
+- **Shape of the model:** The grip comes in as places of the fingers on the ball, not as one of seven names, so that a grip of a player's own (27.29) works too. The arm can later be driven by a swipe (27.15).
+- **First:** Measure how well hand and ball agree today. Then compare a simple model of the release with fingers that really touch the ball in Rapier: what the second adds, and what it costs in a skipped game.
+- **Uses what is there:** The grips and seams of 12.29, each pitcher's form (12.30) and his pitches (18.24).
+- **Depends on:** 18.41. **Owner:** Plan live pitching and swinging, with Switch to the new engine for its place in the engine
+
 ## Epic 19: Teams, saves, leagues and stats
 
 Seasons you can trust, then playoffs, injuries, trades and carry-over. Requirements: the [league PRD](league-module/prd.md), approved by the owner on 2026-12-21; LG numbers below are its. It replaces the order of versions 2 to 4 in `league-mode-distillate/`. Release 1 is stories 19.9 to 19.15 with 16.10, 18.9 and 18.10, and 19.2 is its final check. The storage package, backup and new-season rules (19.12, 19.13, 19.15) no longer have to be finished before the switch to the new engine (18.18), because old saves stay as they are. Order: 19.11, 18.9, 19.12, 19.13, 19.15, with the others beside them. Beside those, since 2026-12-22: 19.27, the home games and ties of 19.15, 19.3 and 19.4. Stories 19.4 to 19.8 are whole releases; split each once its requirements are written.
@@ -3360,3 +3370,12 @@ The owner on 2026-12-29 asked why the fans at batting practice make no noise, an
 - **Done when:** Every bounce on grass, dirt, wall and seats makes a sound, louder the harder it hits, in games and in practice. A caught or rolling ball and a throw stay silent, and a bounce right after the crack doesn't make the bat sound hollow. The people at practice can be heard, more quietly than in a game, with a hand for long hits and a cheer for home runs. The player's volumes count for all of it. The owner has listened.
 - **Pull request:** [#706](https://github.com/gumlark/blipit-legends/pull/706), in `master` with batch #709.
 - **Depends on:** 27.23. **Owner:** Improve sound and announcers
+
+### Story 27.29: Preset grips, then your own
+
+Asked for by the owner on 2026-12-29 as a follow-up, once pitching practice is there: preset grips first, and then try your own.
+
+- **Done when, step one:** In pitching practice you see the ball in the hand, close up, and choose a preset grip for each known pitch. Each says in plain words what it does. Only this pitcher's pitches are offered, as in 27.15.
+- **Done when, step two:** You make your own grip by placing the fingers on the ball, with a finger, a mouse or the keyboard. Speed, spin and break follow from it by the same model as every other pitch (18.57), so nothing is made up for it. You see the result right after the throw, next to a preset. Places that a hand can't reach aren't offered. A grip can be named, kept on this device and removed.
+- **Open:** Whether an own grip may ever be used in a real game. Until the owner decides, it stays in practice and changes no stats, saves or leagues.
+- **Depends on:** 27.15, 18.57. **Owner:** Play it yourself

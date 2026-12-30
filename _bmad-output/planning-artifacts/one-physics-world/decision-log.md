@@ -20,6 +20,7 @@ status: planned, nothing swapped yet
 - **Worn clothes can decide a play,** such as a pitch or a tag that touches the jersey, so they belong to what decides.
 - **What changes in the park lasts for the whole game** and is saved with it: divots, scuffed dirt, wetness, a base out of place. Whether the world itself lives all game or is made new for each play with those changes put in is still open. Story 18.53.
 - **One weather acts on the whole world:** the same wind, rain, snow, sleet and hail on ball, hair, clothes, flags, net, dust and ground. Stories 18.54 to 18.56.
+- **The hand makes the pitch:** grip, arm angle, wrist and fingers give the ball its speed and spin, and the measured averages are the check. How closely the fingers are simulated is open. Story 18.57.
 
 ## The discussion: for and against
 
