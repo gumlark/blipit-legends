@@ -15,7 +15,7 @@ A play begins with contact, with a runner who left on the pitch, or with a pitch
 
 ## The ball
 
-`battedPath` (`src/physics/ball.ts`) works out the whole path at contact, with drag, lift, wind, temperature, bounces, and walls. Throws, pickoffs and loose balls have a path of their own. With Rapier it moves them like a hit (`src/physics/movedThrow.ts`): a throw leaves the hand with backspin, as fast and as high as it takes to get to the target in the time the fielder needs in still air, and then drag, wind, the ground and the walls have their way with it. Any tick can be read from the path, so a skipped game and a watched one see the same ball.
+`battedPath` (`src/physics/ball.ts`) works out the whole path at contact, with drag, lift, wind, temperature, bounces, and walls. Throws, pickoffs and loose balls have a path of their own. With Rapier it moves them like a hit (`src/physics/movedThrow.ts`): a throw leaves the hand with backspin, as fast and as high as it takes to get to the target in the time the fielder needs in still air, and then drag, wind, the ground and the walls have their way with it. A throw that comes across a runner bounces off him (`src/physics/struckRunner.ts`): his body is made of the capsules that a tag is measured against, moving as fast as he does. `touchRunner` looks every tick whether the ball crosses one of them, and Rapier works out the bounce. The ball stays live (`struck` in the events), he is out only if he gets in its way on purpose, which nobody here does, and it is the thrower's error if somebody gets a base for it. He doesn't feel the blow yet. Any tick can be read from the path, so a skipped game and a watched one see the same ball.
 
 ### When the launch has spin
 

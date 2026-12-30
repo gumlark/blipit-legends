@@ -8,7 +8,9 @@ export {
   battedPath,
   boundaryAt,
   fenceDistance,
+  offRunner,
   placeOf,
+  type Ran,
   thrownPath,
   validPark,
 } from "./physics";

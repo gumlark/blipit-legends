@@ -48,7 +48,7 @@ const isPlainSteal = ({ moves, recorded, success }: StealEvent): boolean => {
   const goes =
     move?.to === "out" ? move.outAt === undefined || move.outAt === bag : move?.to === bag;
   const throws = steps.filter(({ type }) => type === "threw").length;
-  const caught = steps.every(({ type }) => type !== "misplayed");
+  const caught = steps.every(({ type }) => type !== "misplayed" && type !== "struck");
   return goes && success === (move?.to !== "out") && others.length === 0 && throws === 1 && caught;
 };
 

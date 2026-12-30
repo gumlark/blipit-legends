@@ -106,10 +106,10 @@ export async function loadGamePhysics(): Promise<BatPhysics> {
     tagArm: buildTagArm(rapier),
     body: bodyFor({}),
     bodyFor,
-    flyBall: ({ weather, people = [], ...start }, see) => {
+    flyBall: ({ weather, people = [], movers, ...start }, see) => {
       const place = placeFor(weather?.park);
       const things = [...place.things, ...people];
-      flyBall(rapier, baseball(weather), start, { ...place, things }, see);
+      flyBall(rapier, baseball(weather), start, { ...place, things }, see, movers);
     },
     strike: (ball, met, bat) => strike(rapier, ball, met, bat),
     flyInto: (ball, met, glove, after) => flyInto(rapier, ball, met, glove, after),

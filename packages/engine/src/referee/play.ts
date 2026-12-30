@@ -52,6 +52,8 @@ import {
   moveSlide,
   moveToward,
   nextPace,
+  offRunner,
+  onPath,
   type OnTheMound,
   planted,
   REACH,
@@ -62,6 +64,7 @@ import {
   SHAKEN,
   skidFielder,
   slideAlong,
+  slidePoint,
   strikesHim,
   struckHim,
   thrownPath,
@@ -103,6 +106,7 @@ export type PlayFact =
       tick: number;
     }
   | { type: "threw"; by: PlayerId; to: ThrowTo; tick: number; path?: BallPath; fromKnees?: true }
+  | { type: "struck"; runner: PlayerId; by: PlayerId; tick: number; path?: BallPath }
   | { type: "touched"; runner: PlayerId; bag: Bag; tick: number }
   | { type: "out"; out: LivePlay["outs"][number] }
   | { type: "ballOver"; how: "fence" | "bounce" | "foul"; tick: number }
@@ -664,6 +668,39 @@ const hitBack = (play: LivePlay, { pitcher }: Hands, path: BallPath) => {
   return null;
 };
 
+const placesOf = (runners: readonly RunnerNow[]) =>
+  new Map(runners.map((r) => [r.id, r.slide ? slidePoint(r.slide) : onPath(r.along)]));
+
+/**
+ * A throw that strikes a runner bounces off him and stays live: he is out only if he gets in its way
+ * on purpose, and nobody here does. It is the thrower's error if somebody gets a base for it.
+ */
+const strikesRunner = (
+  play: LivePlay,
+  hands: Hands,
+  were: ReadonlyMap<PlayerId, GroundSpot>,
+  facts: PlayFact[],
+): boolean => {
+  const { ball, tick } = play;
+  if (ball.mode !== "thrown") return false;
+  const runners = running(play);
+  const now = placesOf(runners);
+  for (const { id, slide } of runners) {
+    const [from, to] = [were.get(id), now.get(id)!];
+    if (!from) continue;
+    const path = offRunner(hands.physics, ball.path, tick, { id, from, to, slide }, hands.weather);
+    if (!path) continue;
+    const by = play.handled[play.handled.length - 1]!;
+    play.errors.push({
+      ...{ id: by, tick, how: "throw", inAir: false, effort: "routine", receivedThrow: true },
+    });
+    facts.push({ type: "struck", runner: id, by, tick, ...(play.track && { path }) });
+    release(play, path);
+    return true;
+  }
+  return false;
+};
+
 const moveBall = (
   play: LivePlay,
   hands: Hands,
@@ -1001,11 +1038,12 @@ export const tickPlay = (
     if (play.tick - held.since >= wait) throwBall(play, f, intent.to, hands, dice, facts, physical);
   }
   const runners = running(play);
+  const were = placesOf(runners);
   const crossing = runners.find((r) => crossingFirst(r));
   runners.forEach((r, i) =>
     moveRunner(play, r, runners[i - 1], runners[i + 1], facts, hands, dice, physical, clock),
   );
-  moveBall(play, hands, dice, facts, clock, physical);
+  if (!strikesRunner(play, hands, were, facts)) moveBall(play, hands, dice, facts, clock, physical);
   if (clock) {
     for (const event of contacts(play, clock, hands, dice)) {
       if (outsIn(play) >= 3) break;

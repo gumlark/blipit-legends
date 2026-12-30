@@ -98,7 +98,16 @@ const accepted = ({ events }: Advance): boolean => {
   return !refusal;
 };
 
-const STEPS = new Set(["fielded", "misplayed", "missed", "threw", "touched", "out", "ballOver"]);
+const STEPS = new Set([
+  "fielded",
+  "misplayed",
+  "missed",
+  "threw",
+  "struck",
+  "touched",
+  "out",
+  "ballOver",
+]);
 const isStep = (e: GameEvent): e is RecordedStep => STEPS.has(e.type);
 
 /** Plays a game on and keeps the screens' state, the play-by-play and the events in step. */

@@ -260,14 +260,17 @@ export class Defense {
   }
 
   /** The ball on its own from when it was last touched until `t`, when it may be picked up. */
-  private flies(t: number, picked = true): Vec3 {
+  private flies(t: number, picked = true, strikes?: ActorRole): Vec3 {
     if (this.loosePath && t > this.loose) {
-      const legs = recordedThrow(this.loosePath, t - this.loose, this.loose, t, this.lastSeen);
+      // The hand can let go a moment later than the engine's. The ball makes up for it on the way.
+      const flown = t - this.clock(this.loosePath.startTick);
+      const legs = recordedThrow(this.loosePath, flown, this.loose, t, this.lastSeen);
+      const bounced = this.loosePath.strikes?.[0]?.kind === "runner";
       this.loosePath = undefined;
       const thrower = this.live.draft.ball.findLast((seg) => seg.kind === "held");
       this.live.draft.fly(...legs);
-      if (thrower?.kind === "held")
-        this.live.draft.threw({ from: thrower.by, t0: this.loose, t1: t });
+      if (thrower?.kind === "held" && !bounced)
+        this.live.draft.threw({ from: thrower.by, to: strikes, t0: this.loose, t1: t });
       return legs[legs.length - 1].to;
     }
     const rolls = this.touched || !this.play.path;
@@ -533,14 +536,16 @@ export class Defense {
     const release = this.clock(step.tick);
     if (step.fromKnees) (draft.get(from).track.kneeThrows ??= []).push(release);
     const next = rest.find(
-      (one): one is StepOf<"fielded" | "misplayed"> =>
-        one.type === "fielded" || one.type === "misplayed",
+      (one): one is StepOf<"fielded" | "misplayed" | "struck"> =>
+        one.type === "fielded" || one.type === "misplayed" || one.type === "struck",
     );
     this.holder = null;
     this.loose = release;
-    const to = next && this.roles.get(next.by);
-    const wild = next?.type === "misplayed" && (next.how === "throw" || next.untouched);
-    if (!next || !to || wild || to === from) {
+    const wild =
+      next?.type === "struck" ||
+      (next?.type === "misplayed" && (next.how === "throw" || next.untouched));
+    const to = next && next.type !== "struck" && this.roles.get(next.by);
+    if (!next || next.type === "struck" || !to || wild || to === from) {
       // A missed glove never changes the direction of a throw. Carry the
       // original flight through the miss until recovery or the end of play.
       if (wild) this.loosePath = step.path;
@@ -573,6 +578,16 @@ export class Defense {
       return;
     }
     this.receive({ from, to, release, step, next, rest });
+  }
+
+  /** It bounces off a runner, and from there it lies loose. He runs on as he did. */
+  private strikes({ path, runner }: StepOf<"struck">): void {
+    if (!path) return;
+    const t = this.clock(path.startTick);
+    const move = this.live.event.moves.find(({ playerId }) => playerId === runner);
+    this.lastSeen = this.flies(t, true, move && roleOf(move));
+    this.loose = t;
+    this.loosePath = path;
   }
 
   /** Out of the crouch, a catcher who has the pitch comes up throwing. */
@@ -992,6 +1007,7 @@ export class Defense {
       if (step === this.taken) return;
       if (step.type === "out") return this.retire(step, steps.slice(i + 1));
       if (step.type === "threw") return this.throwFrom(step, steps.slice(i + 1));
+      if (step.type === "struck") return this.strikes(step);
       if (step.type === "touched" || step.type === "ballOver") return;
       const role = this.roles.get(step.by);
       if (!role) return;
