@@ -1,10 +1,11 @@
 import "fake-indexeddb/auto";
 
-import { basketSpot } from "@blipit/scene3d/field/ballBasket";
+import type { PlayScript } from "@blipit/broadcast/timeline/playScript";
+import { BASKET, basketSpot } from "@blipit/scene3d/field/ballBasket";
 import type { GroundPoint, Vec3 } from "@blipit/scene3d/field/geometry";
 import { openSide } from "@blipit/scene3d/field/practiceNets";
 import { jointsOf } from "@blipit/scene3d/motion";
-import { bucketOf } from "@blipit/scene3d/timeline/bucket";
+import { BUCKET, bucketOf } from "@blipit/scene3d/timeline/bucket";
 import { sampleActor, sampleRoot, toWorld } from "@blipit/scene3d/timeline/sampling";
 import type { ActorTrack } from "@blipit/scene3d/timeline/types";
 import { loadGamePhysics } from "@feat/gameplay/engineAdapter/physics";
@@ -13,6 +14,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 
 import { startEngineGame } from "@test/helpers/engine";
 
+import { loadBasket } from "./ballBasket";
 import { coachOf } from "./bucketCoach";
 import { followOn } from "./followOn";
 import { showPitch } from "./livePitch";
@@ -105,6 +107,39 @@ describe.each(["R", "L"] as const)("the coach of a pitcher with a %s arm", (arm)
     expect(coachOf(followOn(shown(5, arm), left, 9).pitch.script)).toBeUndefined();
   });
 });
+
+it.each([
+  ["R", 30],
+  ["L", 60],
+] as const)(
+  "has every ball from the dugout to the basket of a %s arm, at %d pictures a second",
+  async (arm, fps) => {
+    const { out, waits, time, pours } = visit(arm);
+    const basket = await loadBasket(arm, 0);
+    const show = (script: PlayScript, from: number, to: number) => {
+      const coach = coachOf(script)!;
+      for (let t = Math.max(from, coach.visible[0]); t < to; t += 1 / fps) {
+        const bucket = bucketOf(coach, t);
+        basket.carry(bucket);
+        basket.step(1 / fps);
+        const lowest = Math.min(...basket.balls.map(({ at }) => at[1]));
+        expect(lowest, t.toFixed(2)).toBeGreaterThan(bucket.at[1] - BUCKET.deep - 0.05);
+      }
+    };
+    show(out.pitch.script, out.begins, out.pitch.plate + 0.65);
+    show(waits.pitch.script, waits.begins, time);
+    const coach = coachOf(pours.pitch.script)!;
+    const { t0 } = coach.segments.find(({ motion }) => motion === "bucket_pour")!;
+    show(pours.pitch.script, pours.begins, t0 + 1);
+    expect(basket.balls).toHaveLength(BASKET.holds);
+    for (let t = t0 + 1; t < t0 + 5; t += 1 / fps) {
+      basket.carry(bucketOf(coach, t));
+      basket.step(1 / fps);
+    }
+    expect(basket.left).toBeGreaterThanOrEqual(17);
+    basket.dispose();
+  },
+);
 
 it("doesn't keep the hitter waiting for long, and brings enough for twenty pitches", () => {
   const { pours } = visit("R");

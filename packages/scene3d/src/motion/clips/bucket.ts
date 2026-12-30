@@ -60,7 +60,7 @@ export const tippedAt = (t: number): number => {
 };
 
 /** Metres in front of him and up at which the pins of the bail are while he pours. */
-export const POURS_AT = { ahead: 0.58, up: 1.2, aside: -0.05 } as const;
+export const POURS_AT = { ahead: 0.58, up: 1.2, aside: -0.13 } as const;
 /** Upright it is held higher and nearer, or its bottom would be in the basket. */
 const UPRIGHT = { back: 0.1, up: 0.11, until: 50 * DEG } as const;
 
@@ -83,7 +83,7 @@ export const bucketPour: ClipBuilder = ({ height = 1 }) => {
   const holds = ([x, y, z]: Vec3) =>
     pin("r", [x, y + BUCKET.bail + ON_BAIL.out, z - ON_BAIL.along], {
       elbow: [0.75, -0.65, -0.1],
-      turn: 80,
+      turn: 110,
     });
   const under = (t: number) => {
     const tip = tippedAt(t);

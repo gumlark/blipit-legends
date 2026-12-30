@@ -35,13 +35,26 @@ const BASEBALL = { radius: 0.0368, mass: 0.145, friction: 1, bounce: 0.55 } as c
 const GRASS = { friction: 0.4, bounce: 0.73 } as const;
 /** Nobody has measured one. These look right. */
 const WIRE = { friction: 0.3, bounce: 0.5 } as const;
+/** How quickly the grass stops a ball that rolls, each second. */
+const ROLLS = 3;
 const GRAVITY = 9.81;
 const WALL = 0.02;
 const PLASTIC = { friction: 0.25, bounce: 0.45 } as const;
 /** The wall of the bucket is made of this many boards. */
 const BOARDS = 12;
-/** Half as thick as its wall and its bottom. */
-const SHELL = 0.012;
+/**
+ * Half as thick as its wall is at the rim, where the balls roll over it, and as the rest of it. The
+ * balls lie against that as he walks, and a thin one goes right through them. It grows outward.
+ */
+const SHELL = { rim: 0.012, rest: 0.035 } as const;
+/** Metres from the rim down to where it is thicker. */
+const LIP = 0.1;
+/**
+ * A ball that falls is stopped where it would go through something thin. In a bucket that is carried
+ * the same holds it back while the wall goes on, right through it. So there it is off, until the
+ * bucket is tipped farther than this, as the cosine.
+ */
+const UPRIGHT = 0.98;
 /** Balls that lie round the one in the middle, and how far from it. */
 const ROUND = { balls: 6, out: 0.082, each: 0.076 } as const;
 /** Metres more to every side in which a ball still is in the bucket. */
@@ -75,7 +88,6 @@ export const createBasket = (
     wall([half + WALL, tall, WALL], [x, middle, z + side * (half + WALL)]);
   }
   let bodies: Rapier.RigidBody[] = [];
-  let owed = 0;
   let isStill = false;
   const add = (at: Vec3, speed: Vec3 = [0, 0, 0]) => {
     const body = world.createRigidBody(
@@ -83,7 +95,8 @@ export const createBasket = (
         .setTranslation(...at)
         .setLinvel(...speed)
         .setAngvel({ x: bodies.length % 5, y: 2, z: bodies.length % 3 })
-        .setCcdEnabled(true),
+        .setAngularDamping(ROLLS)
+        .setCcdEnabled(!bucket),
     );
     const { radius, mass, friction, bounce } = BASEBALL;
     const { Multiply } = rapier.CoefficientCombineRule;
@@ -110,7 +123,12 @@ export const createBasket = (
       at.y < ground + rim + 0.05
     );
   };
-  let bucket: { body: Rapier.RigidBody; was: BucketPose; now: BucketPose } | null = null;
+  let bucket: {
+    body: Rapier.RigidBody;
+    was: BucketPose;
+    now: BucketPose;
+    isTipped: boolean;
+  } | null = null;
   const place3 = ([a, b, c]: Vec3) => ({ x: a, y: b, z: c });
   const quat = ([a, b, c, w]: BucketPose["turn"]) => ({ x: a, y: b, z: c, w });
   /** A bottom and boards all round, open at the top. Its middle is that of its rim. */
@@ -123,16 +141,24 @@ export const createBasket = (
     );
     const board = (desc: Rapier.ColliderDesc) =>
       world.createCollider(desc.setFriction(PLASTIC.friction).setRestitution(PLASTIC.bounce), body);
-    board(rapier.ColliderDesc.cylinder(SHELL, radius).setTranslation(0, -deep - SHELL, 0));
-    const wide = (radius + SHELL) * Math.tan(Math.PI / BOARDS) + SHELL / 2;
+    board(
+      rapier.ColliderDesc.cylinder(SHELL.rest, radius).setTranslation(0, -deep - SHELL.rest, 0),
+    );
     for (let i = 0; i < BOARDS; i++) {
       const angle = (i * 2 * Math.PI) / BOARDS;
-      const out = radius + SHELL;
-      board(
-        rapier.ColliderDesc.cuboid(wide, deep / 2, SHELL)
-          .setTranslation(Math.sin(angle) * out, -deep / 2, Math.cos(angle) * out)
-          .setRotation({ x: 0, y: Math.sin(angle / 2), z: 0, w: Math.cos(angle / 2) }),
-      );
+      const [sin, cos] = [Math.sin(angle), Math.cos(angle)];
+      for (const [thick, from, to] of [
+        [SHELL.rim, 0, LIP],
+        [SHELL.rest, LIP, deep],
+      ] as const) {
+        const out = radius + thick;
+        const wide = (radius + 2 * thick) * Math.tan(Math.PI / BOARDS);
+        board(
+          rapier.ColliderDesc.cuboid(wide, (to - from) / 2, thick)
+            .setTranslation(sin * out, -(from + to) / 2, cos * out)
+            .setRotation({ x: 0, y: Math.sin(angle / 2), z: 0, w: Math.cos(angle / 2) }),
+        );
+      }
     }
     return body;
   };
@@ -213,19 +239,26 @@ export const createBasket = (
         const isSame = bucket.was.turn.reduce((sum, v, i) => sum + v * pose.turn[i]!, 0) >= 0;
         bucket.now = isSame ? pose : { ...pose, turn: [-a, -b, -c, -w] };
         const { was } = bucket;
+        const isTipped = inBucket({ ...pose, at: [0, 0, 0] }, [0, 1, 0])[1] > -UPRIGHT;
+        if (isTipped !== bucket.isTipped) {
+          bucket.isTipped = isTipped;
+          for (const body of bodies.filter(isInBucket)) body.enableCcd(isTipped);
+        }
         if (Math.hypot(...pose.at.map((v, i) => v - was.at[i]!)) > 1e-5) isStill = false;
         return;
       } else {
-        bucket = { body: buildBucket(pose), was: pose, now: pose };
+        bucket = { body: buildBucket(pose), was: pose, now: pose, isTipped: false };
         fillBucket(pose);
       }
       place();
     },
     step(seconds) {
       if (isStill) return false;
-      owed += seconds;
-      const steps = Math.floor(owed / STEP);
-      owed -= steps * STEP;
+      if (seconds <= 0) return true;
+      // Whole steps in every picture. With some left over the bucket would go now faster, now
+      // slower, and its wall right through the balls.
+      const steps = Math.max(1, Math.round(seconds / STEP));
+      world.timestep = seconds / steps;
       const { was, now } = bucket ?? {};
       for (let i = 1; i <= steps; i++) {
         if (bucket && was && now) {
@@ -236,7 +269,7 @@ export const createBasket = (
         }
         advance();
       }
-      if (bucket && steps) bucket.was = bucket.now;
+      if (bucket) bucket.was = bucket.now;
       place();
       return true;
     },

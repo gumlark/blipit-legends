@@ -6,13 +6,14 @@ import { GREETING } from "./clips/celebrating";
 import { RUN_CATCH } from "./clips/fieldAir";
 import { CARRYING, POURING, PULLING, PUSHING } from "./clips/groundsWork";
 import type { AuthoredClip, ClipContext, ContactKind, MotionExit } from "./clips/shared";
-import { finishFrame, type Frame } from "./frame";
+import { finishFrame, type Frame, placeArm, reachGoal } from "./frame";
 import { type Footfall, gaitFrame, type Journey, planFootfalls, WALK } from "./gait";
 import { mirrorPose, mirrorVec } from "./pose";
 import { applyReach, ballPoint, leanInto, palmPoint, solePoint } from "./reach";
 import { RECORDED_STRIDES } from "./recorded/people";
 import { CLIPS, GAITS, isLocomotion, type LocomotionName } from "./registry";
-import { BAT } from "./skeleton";
+import { BAT, REST_SKELETON } from "./skeleton";
+import { solveTorso } from "./solver";
 import type {
   BodyPose,
   GetMotionInfo,
@@ -331,8 +332,19 @@ const watching = (frame: Frame, [x, y, z]: Vec3): Frame => {
   };
 };
 
-/** With something by the hip, in the right hand. */
-const BY_THE_HIP = new Set<LocomotionName>(["crew_carry", "bucket_walk", "bucket_jog"]);
+/**
+ * Whoever carries something full gives with the arm, so that it hardly goes up and down with the
+ * steps. This is how much of the way the hand goes along with the body.
+ */
+const SHAKEN = 0.1;
+let steadyHand: Vec3 | null = null;
+const carriedLevel = (frame: Frame): Frame => {
+  const torso = solveTorso(frame, REST_SKELETON);
+  const { wrist } = placeArm(torso, "r", CARRYING);
+  steadyHand ??= sampleMotion("bucket_hold", 0, { side: "R" }).handR;
+  const armR = reachGoal(torso, "r", mix(steadyHand, wrist, SHAKEN), CARRYING);
+  return { ...frame, armR, gripR: 1 };
+};
 
 const sampleLocomotion = (name: LocomotionName, t: number, params: MotionParams, target?: Vec3) => {
   const gait = GAITS[name];
@@ -356,7 +368,8 @@ const sampleLocomotion = (name: LocomotionName, t: number, params: MotionParams,
     const armR = unpackArm(mixRow(packArm(frame.armR), packArm(GREETING.arm), GREETING.held));
     return finishFrame({ ...frame, armR, gripR: 0.05 });
   }
-  if (name === "crew_pull" || name === "crew_cart" || BY_THE_HIP.has(name)) {
+  if (name === "bucket_walk" || name === "bucket_jog") return finishFrame(carriedLevel(frame));
+  if (name === "crew_pull" || name === "crew_cart" || name === "crew_carry") {
     const held = name === "crew_pull" ? PULLING : CARRYING;
     const { armL, armR } = name === "crew_cart" ? PUSHING : { armL: frame.armL, armR: held };
     return finishFrame({
