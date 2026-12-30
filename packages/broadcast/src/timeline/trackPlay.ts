@@ -39,6 +39,7 @@ import {
 } from "./followTrack";
 import { GREATNESS, greatPlayOf, isChased } from "./greatPlay";
 import { REACT } from "./handling";
+import { hearStrikes } from "./hearStrikes";
 import type { LiveBall, Shown } from "./inPlay";
 import {
   CALLS_APART,
@@ -117,6 +118,8 @@ const FREE = { catch: 0.55, throw: 0.6, deflection: 0.18 };
 const GATHERS = 0.38;
 /** Metres a second at which they get there when they need the time to come round first. */
 const HURRIES = 5;
+/** And when they are late for the out, a sprint. */
+const SPRINTS = 7;
 /** Seconds in which the hips come round with the first strides; slower, and the legs cross more. */
 const COMES_ROUND = 0.3;
 /** Seconds until both feet are down after a run to the bag; stepping off sooner crosses the legs. */
@@ -946,7 +949,7 @@ export class Defense {
     if (metres > 0.4) {
       actor.keepsBall(from);
       const t0 = this.stepsRound(actor, from, { to: spot, by: t - metres / HURRIES });
-      const quickest = t0 + metres / HURRIES;
+      const quickest = t0 + metres / SPRINTS;
       actor.go({ t0, t1: Math.max(t, quickest), via: [spot], turnIn: COMES_ROUND });
     }
     // On screen a hard run to the bag can end just after the engine's out.
@@ -1153,6 +1156,7 @@ export const playAsRecorded = (
   const weak = event.contact === "weak_grounder" || event.contact === "pop_up";
   const sound = event.contact === "bunt" ? "bat_bunt" : weak ? "bat_weak" : "bat_solid";
   draft.sound(contactAt, sound, delivery.crossing, 1);
+  hearStrikes(draft, play.path, contactAt);
 
   const spots = new Map(
     DEFENSIVE_POSITIONS.map((role) => [role, draft.get(role).where(contactAt).at] as const),

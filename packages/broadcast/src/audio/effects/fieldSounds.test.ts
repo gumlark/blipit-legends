@@ -45,4 +45,31 @@ describe("field sounds", () => {
       expect(band(net, 60, 400)).toBeLessThan(0.1 * band(net, 700, 2600));
     }
   });
+
+  /** How high a sound is: the slope of its wave grows with that. */
+  const pitchOf = (samples: Float32Array): number => {
+    const power = samples.reduce((sum, v) => sum + v * v, 0);
+    const slope = samples.reduce((sum, v, i) => sum + (i ? (v - samples[i - 1]!) ** 2 : 0), 0);
+    return (44100 / (2 * Math.PI)) * Math.sqrt(slope / power);
+  };
+
+  it.each([0, 1, 2, 3])("a ball thuds on the ground and doesn't tick, take %i", (take) => {
+    const [grass, dirt] = (["grass", "dirt"] as const).map((sound) => renderFieldSound(sound, take, 44100)); // prettier-ignore
+    expect(pitchOf(grass!)).toBeLessThan(600);
+    expect(pitchOf(dirt!)).toBeLessThan(1000);
+    expect(pitchOf(grass!)).toBeLessThan(pitchOf(dirt!));
+  });
+
+  it.each([0, 1, 2, 3])("nets are cord and not chain link, take %i", (take) => {
+    // Chain link rattles from 2 to 6 kHz.
+    expect(pitchOf(renderFieldSound("screen", take, 44100))).toBeLessThan(900);
+    expect(pitchOf(renderFieldSound("net", take, 44100))).toBeLessThan(1500);
+    expect(pitchOf(renderFieldSound("backstop", take, 44100))).toBeLessThan(700);
+    const screen = renderFieldSound("screen", take, RATE);
+    const loudest = (from: number, to: number) =>
+      screen.slice(from * RATE, to * RATE).reduce((max, v) => Math.max(max, Math.abs(v)), 0);
+    // It swells for a moment, as something soft does, and is over soon.
+    expect(loudest(0, 0.002)).toBeLessThan(0.5 * loudest(0, 0.75));
+    expect(loudest(0.55, 0.75)).toBeLessThan(0.1 * loudest(0, 0.75));
+  });
 });

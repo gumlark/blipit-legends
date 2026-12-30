@@ -86,7 +86,9 @@ Revision 18 lets Rapier move throws and dived-for balls into [the glove](docs/pl
 
 Revision 19 lets flies and line drives land in the same glove. A ball that jumps out stays in the air, so a teammate can still catch it.
 
-Revision 20 tags a runner with the glove itself, shut around the ball, instead of a ball of its size. About 3 tags in 100 come out differently.
+Revision 20 puts the pitcher in the way of [a ball hit back at him](docs/play.md). Before, it went through him.
+
+Revision 21 tags a runner with the glove itself, shut around the ball, instead of a ball of its size. About 3 tags in 100 come out differently.
 
 ### Saving
 
