@@ -23,6 +23,11 @@ const walt = vi.hoisted(() => ({
   dispose: vi.fn(),
 }));
 vi.mock("@shared/utils/analytics", async (load) => ({ ...(await load<object>()), sendEvent }));
+// The same pitches in every run.
+vi.mock("@shared/utils/rng", async (load) => ({
+  ...(await load<object>()),
+  generateFreshSeed: () => 7,
+}));
 vi.mock("@shared/hooks/useCustomTeams", () => ({ useCustomTeams: vi.fn() }));
 vi.mock("@blipit/broadcast/support", () => ({
   broadcastSupport: () => null,
@@ -372,34 +377,56 @@ describe("batting", () => {
     });
   });
 
-  it("tells Walt of a hit only once everybody has seen what came of it, and of it only once", async () => {
-    await start();
-    let shown: unknown[] = [];
-    // Until one is hit: each pitch comes at its own speed.
-    for (let i = 0; i < 12 && !shown.length; i++) {
-      play(2.2);
+  describe("Walt", () => {
+    type Told = { came: string; feet: number | null; isLongest: boolean; faster: boolean };
+    const told = (): Told[] => walt.swung.mock.calls.map(([swing]) => swing);
+    /** Swings as the ball comes over the plate, and sees at once whom that told what. */
+    const swingInTime = (isNow: () => boolean) => {
+      for (let i = 0; i < 400 && !isNow(); i++) play(0.05);
       fireEvent.keyDown(window, { code: "Space" });
       play(0.3);
-      const atOnce = walt.swung.mock.calls.map(([swing]) => swing.came);
-      expect(atOnce.filter((came) => came !== "miss")).toEqual([]);
-      play(8);
-      shown = walt.swung.mock.calls.filter(([swing]) => swing.came !== "miss");
-      expect(walt.swung).toHaveBeenCalledTimes(Number(swings()));
-    }
-    expect(shown).toHaveLength(1);
-  });
+    };
+    const watch = () => {
+      const timing = vi.spyOn(BattingRound.prototype, "timing", "get");
+      return () => timing.mock.results.at(-1)?.value?.isNow === true;
+    };
 
-  it("tells Walt how far a ball went, whether it is the longest, and of faster pitches", async () => {
-    await start();
-    let far;
-    for (let i = 0; i < 40 && !far; i++) {
-      play(2.2);
-      fireEvent.keyDown(window, { code: "Space" });
-      play(8);
-      far = walt.swung.mock.calls.map(([swing]) => swing).find(({ feet }) => feet);
-    }
-    expect(far).toMatchObject({ isLongest: true, faster: false });
-    expect(screen.getByTestId("practice-farthest")).toHaveTextContent(`${far.feet} ft`);
+    it("is told of a hit once everybody has seen what came of it, and only once", async () => {
+      const isNow = watch();
+      await start();
+      for (let i = 0; i < 5; i++) {
+        const before = told().length;
+        swingInTime(isNow);
+        const atOnce = told().slice(before);
+        expect(atOnce.filter(({ came }) => came !== "miss")).toEqual([]);
+        play(10);
+        expect(told()).toHaveLength(Number(swings()));
+      }
+      expect(told().some(({ came }) => came !== "miss")).toBe(true);
+    });
+
+    it("is told how far it went, whether that is the longest, and of faster pitches", async () => {
+      const isNow = watch();
+      await start();
+      const level = () => JSON.parse(localStorage.getItem("battingPractice") ?? "{}").level ?? 0;
+      let longest = 0;
+      const seen = { longest: new Set<boolean>(), faster: new Set<boolean>() };
+      for (let i = 0; i < 30 && seen.longest.size + seen.faster.size < 4; i++) {
+        const [was, before] = [level(), told().length];
+        swingInTime(isNow);
+        play(10);
+        for (const { came, feet, isLongest, faster } of told().slice(before)) {
+          expect(faster).toBe(level() !== was);
+          seen.faster.add(faster);
+          if (feet === null || came === "foul") continue;
+          expect(isLongest).toBe(feet > longest);
+          seen.longest.add(isLongest);
+          longest = Math.max(longest, feet);
+          expect(screen.getByTestId("practice-farthest")).toHaveTextContent(`${longest} ft`);
+        }
+      }
+      expect(seen).toEqual({ longest: new Set([true, false]), faster: new Set([true, false]) });
+    });
   });
 
   it("has the 3D game's picture and sound settings on a page of the pause menu", async () => {
