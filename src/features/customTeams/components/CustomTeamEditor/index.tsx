@@ -83,6 +83,8 @@ type Props = {
   onCareerStats?: () => void;
   onSave: (id: string) => void;
   onCancel: () => void;
+  /** False while another tab has this team's draft open. */
+  onDevice?: boolean;
 };
 
 const TITLE_ID = "team-editor-title";
@@ -110,8 +112,11 @@ const CustomTeamEditor: React.FunctionComponent<Props> = ({
   onCareerStats,
   onSave,
   onCancel,
+  onDevice = true,
 }) => {
   const isNew = !team;
+  const place = useEditorPlace(isNew ? "name" : "players");
+  const { part, go } = place;
   const {
     teamId,
     state: draft,
@@ -123,16 +128,15 @@ const CustomTeamEditor: React.FunctionComponent<Props> = ({
     nextStep: redoStep,
     isChanged,
     wasKept,
+    lostChanges,
     startOver,
     isSaved,
     forget,
-  } = useTeamDraft(team);
+  } = useTeamDraft(team, { part, onDevice });
   const { state, resolve: resolveKeptMascot } = useKeptMascot(teamId, draft, team && savedState);
   const { createTeam, updateTeam, teams: allTeams } = useCustomTeams({ includeHidden: true });
   const isDesktop = useMediaQuery(mq.desktop);
   const looks = usePlayerLooks(teamId, state);
-  const place = useEditorPlace(isNew ? "name" : "players");
-  const { part, go } = place;
 
   // ── Who is open ─────────────────────────────────────────────────────────────
   const everyone = SECTIONS.flatMap((section) =>
@@ -443,6 +447,18 @@ const CustomTeamEditor: React.FunctionComponent<Props> = ({
           >
             {team ? "Undo them" : "Start over"}
           </GenerateBtn>
+        </KeptNote>
+      )}
+      {!onDevice && !open && !isChanged && (
+        <KeptNote role="status" data-testid="custom-team-open-elsewhere">
+          {team
+            ? "This team is open in another tab or window too. Changes you haven’t saved there aren’t here."
+            : "You have a new team open in another tab or window. This is a second one."}
+        </KeptNote>
+      )}
+      {lostChanges && !open && !isChanged && (
+        <KeptNote role="status" data-testid="custom-team-lost-changes">
+          This team was saved again since, so the changes you hadn’t saved are gone.
         </KeptNote>
       )}
       {(error || shownProblems.length > 0) && (

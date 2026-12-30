@@ -103,7 +103,7 @@ describe("CareerStatsPage", () => {
     });
   });
 
-  it("goes home, to the editor and to another team", async () => {
+  it("opens the editor and another team, leaving Home to the header", async () => {
     const router = open();
     fireEvent.change(await screen.findByTestId("career-stats-team-select"), {
       target: { value: "them" },
@@ -112,8 +112,8 @@ describe("CareerStatsPage", () => {
     fireEvent.click(await screen.findByTestId("career-stats-edit-team-button"));
     await waitFor(() => expect(router.state.location.pathname).toBe("/teams/them/edit"));
     await router.navigate("/stats/us");
-    fireEvent.click(await screen.findByRole("button", { name: /back/i }));
-    await waitFor(() => expect(router.state.location.pathname).toBe("/"));
+    expect(await screen.findByTestId("career-stats-page")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /go back to home/i })).not.toBeInTheDocument();
   });
 
   it("shows a renamed player's new name, and the last name of one who left", async () => {

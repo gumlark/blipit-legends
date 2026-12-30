@@ -163,11 +163,13 @@ describe("batting practice", () => {
       expect(cues.map(({ sound }) => sound)).toContain("pitch_effort");
       expect(cues.filter(({ sound }) => /^glove/.test(sound))).toEqual([]);
       expect(stop?.by).toBe("cage");
-      expect(cues.filter(({ sound }) => sound === "net").map(({ t }) => t)).toEqual([stop!.t]);
+      // The last one may still be on its way there when this one begins.
+      const nets = cues.filter(({ sound, t }) => sound === "net" && t > round.takes);
+      expect(nets.map(({ t }) => t)).toEqual([stop!.t]);
       // One that is swung at and missed gets there too.
       swingAt(round, -0.4);
       if (round.hitAt !== null) continue;
-      const missed = heard(round).map(({ sound }) => sound);
+      const missed = heard(round).flatMap(({ sound, t }) => (t > round.takes ? [sound] : []));
       expect(missed.filter((sound) => sound === "net")).toHaveLength(1);
       expect(missed).not.toContain("glove_pop");
     }

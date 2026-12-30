@@ -7,7 +7,7 @@
  * 3. Selector only shows SP-eligible pitchers (SP or SP/RP roles)
  * 4. Selecting a starter and starting the game applies the chosen pitcher
  */
-import { expect, test } from "@playwright/test";
+import { expect } from "@playwright/test";
 
 import {
   disableAnimations,
@@ -19,6 +19,7 @@ import {
   waitForLogLines,
   waitForNewGameDialog,
 } from "../utils/helpers";
+import { formTest as test } from "../utils/helpers.pages";
 
 /** Helper: create and save a custom team, then return to the home screen. */
 async function createAndSaveTeam(
@@ -38,7 +39,7 @@ async function createAndSaveTeam(
   await expect(page.getByTestId("custom-team-list").getByText(name)).toBeVisible({
     timeout: 5_000,
   });
-  await page.getByTestId("manage-teams-back-button").click();
+  await page.getByTestId("header-home").click();
   await expect(page.getByTestId("home-screen")).toBeVisible({ timeout: 10_000 });
 }
 

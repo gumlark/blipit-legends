@@ -2,6 +2,18 @@
 
 Every release of BlipIt Baseball Legends, newest first. Releases began in December 2026.
 
+## 3.9.2
+
+- Shaving a player or giving them another beard or hairstyle no longer leaves a flat patch on their face: the skin there has its pores, folds and shade again.
+- Eyebrow color and thickness now follow each player's own eyebrows, and thicker eyebrows are thicker on every face.
+
+## 3.9.1
+
+- In 3D the ball no longer seems to float: its shadow touches it on the ground, and it has one in far shots too.
+- In batting practice, the batter stays in the batter's box between pitches. At times he slid out of it after a swing, or was still on his way in when the camera came back from a hit.
+- A foul into the net behind home plate no longer rattles like chain link. It is a muffled whump and a short rustle. The cage in batting practice sounds softer too.
+- A ball that lands makes a short, dull thud, softest on grass, and quieter with each hop.
+
 ## 3.9.0
 
 - The broadcast settings are short now: sound, speed and announcers first, and the rest behind four rows that say what is set.

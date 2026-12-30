@@ -12,6 +12,8 @@ import {
 test.use({ storageState: { cookies: [], origins: [] } });
 
 test.describe("Studio intro", () => {
+  test.use({ serviceWorkers: "block" });
+
   test("plays on the first visit, leaves by itself, and never comes back", async ({ page }) => {
     await page.goto("/");
     const intro = page.getByTestId("studio-intro");

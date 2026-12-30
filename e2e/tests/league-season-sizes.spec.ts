@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 import { resetAppState } from "../utils/helpers";
+import { pageTest } from "../utils/helpers.pages";
 import { answerQuestion } from "../utils/helpers.questions";
 
 test.describe("Season sizes", { tag: "@league" }, () => {
@@ -19,7 +20,7 @@ test.describe("Season sizes", { tag: "@league" }, () => {
     await page.getByRole("button", { name: "Back to leagues" }).click();
     await expect(page.getByTestId("hub-continue-card")).toContainText("Day 2 / 28");
     await expect(page.getByTestId("hub-continue-card")).toContainText("8 teams, 28 games each");
-    await page.getByRole("button", { name: "Back to home" }).click();
+    await page.getByRole("link", { name: "BlipIt Baseball Legends Home", exact: true }).click();
     await expect(page.getByTestId("home-continue-card")).toContainText("Day 2 of 28");
   });
 
@@ -49,7 +50,7 @@ test.describe("Season sizes", { tag: "@league" }, () => {
     await expect(page.getByRole("link", { name: /Open the box score/ })).toHaveCount(8);
   });
 
-  test("the divisions can be set up with the keyboard alone", async ({ page }) => {
+  pageTest("the divisions can be set up with the keyboard alone", async ({ page }) => {
     await resetAppState(page);
     await page.goto("/leagues/new?mode=allAutogen");
     await page.getByRole("radio", { name: "16 teams" }).check();

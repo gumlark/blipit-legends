@@ -188,7 +188,7 @@ Legends sends settled routes and sanitized errors through the SDK. Automatic his
 
 ### Finding unresponsive controls and slow components
 
-Group `$dead_click` by `control` and the route. The SDK looks for a click with no visible response. The game only names the ten fixed buttons in [the client policy](../src/features/recording/client.ts). A click on an icon can count for its parent button. Unknown controls are dropped. Audio-only feedback and animation can look unresponsive to the detector, so check the control before assuming it is broken.
+Group `$dead_click` by `control` and the route. The SDK looks for a click with no visible response. The game only names the fixed buttons and links in [the client policy](../src/features/recording/client.ts). A click on an icon can count for its parent button. Unknown controls are dropped. Audio-only feedback and animation can look unresponsive to the detector, so check the control before assuming it is broken.
 
 Break down `$web_vitals` by `inp_component` for a delayed interaction, `lcp_component` for a slow paint or `cls_component` for a layout shift. These optional labels name only approved regions of the home, team management, exhibition and game screens. A missing or unknown target still contributes its numeric measurement. Help pages retain numeric performance measurements. No raw selector, resource URL, text, click coordinates, element chain or team identifier is sent in these diagnostics. The same counting choice applies independently of replay consent.
 

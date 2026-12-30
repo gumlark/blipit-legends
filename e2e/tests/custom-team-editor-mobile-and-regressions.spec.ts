@@ -9,7 +9,7 @@
  * 5. Stage 2A regression: Load Saved Game flow / saves modal close semantics
  * 6. Editor shell: consistent back navigation in create/edit mode
  */
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 
 import {
   expectGameOnScreen,
@@ -21,6 +21,7 @@ import {
   startGameViaPlayBall,
   waitForNewGameDialog,
 } from "../utils/helpers";
+import { formTest as test } from "../utils/helpers.pages";
 
 /** The first tap on WebKit can land while the editor is still moving, and only focuses the button. */
 const backToTeamList = async (page: Page): Promise<void> => {
@@ -46,7 +47,7 @@ async function createCustomTeam(page: Parameters<typeof resetAppState>[0], name:
     timeout: 5_000,
   });
   // Return to home
-  await page.getByTestId("manage-teams-back-button").click();
+  await page.getByTestId("header-home").click();
   await expect(page.getByTestId("home-screen")).toBeVisible({ timeout: 10_000 });
 }
 
@@ -150,15 +151,10 @@ test.describe("Resume Current Game — false-positive gating", () => {
     await page.getByTestId("home-new-game-button").click();
     await expect(page.getByTestId("exhibition-setup-page")).toBeVisible({ timeout: 10_000 });
 
-    // Navigate back to home via dialog's Back to Home button
-    const backBtn = page.getByRole("button", { name: /back to home/i });
-    if (await backBtn.isVisible()) {
-      await backBtn.click();
-      await expect(page.getByTestId("home-screen")).toBeVisible({ timeout: 10_000 });
-      // Resume should NOT appear — no real game was started
-      await expect(page.getByTestId("home-resume-current-game-button")).not.toBeVisible();
-    }
-    // (If no Back-to-Home in dialog, test is a no-op — that flow doesn't exist)
+    await page.getByRole("link", { name: "BlipIt Baseball Legends Home", exact: true }).click();
+    await expect(page.getByTestId("home-screen")).toBeVisible({ timeout: 10_000 });
+    // No game was started, so there is nothing to resume.
+    await expect(page.getByTestId("home-resume-current-game-button")).not.toBeVisible();
   });
 
   test("Resume button appears only after game session actually starts", async ({ page }) => {
@@ -188,8 +184,8 @@ test.describe("Custom Team Editor — editor shell navigation", () => {
     await page.getByTestId("home-manage-teams-button").click();
     await page.getByTestId("manage-teams-create-button").click();
     await backToTeamList(page);
-    // manage-teams-back-button (to Home) should be in the list view
-    await expect(page.getByTestId("manage-teams-back-button")).toBeVisible();
+    await expect(page.getByTestId("manage-teams-screen")).toBeVisible();
+    await expect(page.getByTestId("header-home")).toBeVisible();
   });
 
   test("edit mode shows a back button that returns to the team list", async ({ page }) => {
@@ -221,7 +217,52 @@ test.describe("Stage 2A regression guardrails", () => {
   test("Home screen flow is intact: Manage Teams button still works", async ({ page }) => {
     await page.getByTestId("home-manage-teams-button").click();
     await expect(page.getByTestId("manage-teams-screen")).toBeVisible({ timeout: 10_000 });
-    await page.getByTestId("manage-teams-back-button").click();
+    await page.getByTestId("header-home").click();
     await expect(page.getByTestId("home-screen")).toBeVisible({ timeout: 10_000 });
   });
+});
+
+test("a player's own color, any color and the listed ones are all in words or in one line on phones", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 360, height: 780 });
+  await resetAppState(page);
+  await openWholeNewTeam(page);
+  const player = await openPlayer(page);
+  const strip = (name: string) => player.getByRole("group", { name });
+  const expectTidy = async (name: string, natural: string) => {
+    const words = strip(name).locator("label", { hasText: /color|hair/ });
+    await expect(words).toHaveText([natural, "Any color"]);
+    const boxes = await strip(name)
+      .locator("label")
+      .evaluateAll((all) => all.map((one) => one.getBoundingClientRect().toJSON()));
+    expect(boxes.length).toBeGreaterThan(6);
+    // The two in words side by side, and the circles on one line below them.
+    expect(new Set(boxes.map(({ top }) => Math.round(top))).size).toBe(2);
+    for (const { width, height } of boxes) expect(Math.min(width, height)).toBeGreaterThan(43.9);
+  };
+
+  await page.getByTestId("player-tab-hair").click();
+  await player.getByRole("radiogroup", { name: "Beard" }).getByLabel("Full").check();
+  for (const width of [360, 320]) {
+    await page.setViewportSize({ width, height: 780 });
+    await expectTidy("Hair color", "Own color");
+    await expectTidy("Beard color", "Same as hair");
+    await page.getByTestId("player-tab-face").click();
+    await expectTidy("Eye color", "Own color");
+    await expectTidy("Brow color", "Same as hair");
+    const [faces, eyes] = await Promise.all([
+      page.getByTestId("face-grid").boundingBox(),
+      strip("Eye color").boundingBox(),
+    ]);
+    expect(eyes!.y - faces!.y - faces!.height, "space below the faces").toBeGreaterThan(11);
+    await page.getByTestId("player-tab-hair").click();
+  }
+
+  // Any color can be picked, and the way back is there.
+  await strip("Beard color").getByLabel("any color").fill("#ff0000");
+  await expect(strip("Beard color").getByLabel("any color, chosen")).toHaveValue("#ff0000");
+  await expect(strip("Beard color").locator("svg:visible")).toHaveCount(1);
+  await strip("Beard color").getByLabel("Same as hair").check();
+  await expect(strip("Beard color").getByLabel("any color, chosen")).toHaveCount(0);
 });

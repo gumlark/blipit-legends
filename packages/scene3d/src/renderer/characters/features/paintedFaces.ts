@@ -3,6 +3,7 @@ import { CanvasTexture, type Texture } from "three";
 import type { Face } from "../assets";
 import type { Identity } from "../identity";
 import people from "../people.json";
+import { browsOf } from "./brows";
 import { needsPaint, paintFace, type PaintJob, type Pixels, smoothNormals } from "./facePaint";
 
 type Maps = Pick<Face, "color" | "normal">;
@@ -39,22 +40,31 @@ const textureLike = (original: Texture, { size, data }: Pixels): Texture => {
   return texture;
 };
 
-const paint = (face: Maps, job: PaintJob): Maps | null => {
+interface Bald {
+  color: Pixels | undefined;
+  normal: Pixels | undefined;
+}
+const paint = (face: Maps, job: PaintJob, bald: Bald): Maps | null => {
   const photo = pixelsOf(face.color);
   if (!photo) return null;
-  const color = textureLike(face.color, paintFace(photo, job));
+  const color = textureLike(face.color, paintFace(photo, { ...job, bald: bald.color }));
   const flattens =
     job.features.hair || job.features.hairColor || (job.features.beard && job.bearded);
   const bumps = flattens ? pixelsOf(face.normal) : null;
   return {
     color,
-    normal: bumps ? textureLike(face.normal, smoothNormals(bumps, job)) : face.normal,
+    normal: bumps ? textureLike(face.normal, smoothNormals(bumps, job, bald.normal)) : face.normal,
   };
 };
 
 /** The pictures of faces with somebody's own beard, hair or eyes, shared by everyone alike. */
 export class PaintedFaces {
   private readonly known = new Map<string, Painted>();
+
+  private bald: Bald | undefined;
+
+  /** `skin` is a bald man's, for where hair is taken off somebody's photograph. */
+  constructor(private readonly skin: Maps) {}
 
   /** The photograph itself for those who changed nothing about it. */
   wear(face: Maps, { face: name, features, tint, hair }: Identity): Maps & { release(): void } {
@@ -66,7 +76,12 @@ export class PaintedFaces {
     if (!painted) {
       const { bearded } = people.find((one) => one.face === name)!;
       const hairColor = `#${hair.toString(16).padStart(6, "0")}`;
-      const maps = paint(face, { features, bearded, tint, hairColor });
+      this.bald ??= {
+        color: pixelsOf(this.skin.color) ?? undefined,
+        normal: pixelsOf(this.skin.normal) ?? undefined,
+      };
+      const job = { features, bearded, brows: browsOf(name), tint, hairColor };
+      const maps = paint(face, job, this.bald);
       if (!maps) return { ...face, release: () => {} };
       painted = { ...maps, ownNormal: maps.normal !== face.normal, wearers: 0 };
     }

@@ -23,6 +23,8 @@ const BAT_NEEDS = 0.05;
 const LAG = { touch: 0.05, other: 0.035 } as const;
 /** Seconds that the picture stays on, counted from the plate, the bat or where the ball came down. */
 const LINGERS = { missed: 0.5, foul: 1.6, landed: 1.8 } as const;
+/** A ball that still rolls is watched until it lies still, and up to this long after it came down. */
+const ROLLS = 4;
 /** Seconds after the bat got there from which another tap asks for the next pitch. */
 const ENOUGH_SEEN = 0.6;
 /** Seconds, for whoever watches, that a finger has to say up or down. The bat comes down meanwhile. */
@@ -192,7 +194,10 @@ export class BattingRound {
     const { hitAt, landing } = this;
     if (this.leavesAt !== null) return this.time > this.leavesAt;
     if (hitAt === null) return this.time > this.live.plate + LINGERS.missed;
-    if (landing) return this.time > landing.t + LINGERS.landed;
+    if (landing) {
+      const still = Math.min(this.live.script.ball.at(-1)!.t0, landing.t + ROLLS);
+      return this.time > Math.max(landing.t + LINGERS.landed, still);
+    }
     return this.time > Math.max(hitAt + LINGERS.foul, this.clearAt + READS);
   }
 
