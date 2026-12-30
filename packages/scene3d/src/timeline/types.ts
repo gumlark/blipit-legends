@@ -130,6 +130,8 @@ export type PitchGrip =
 export type BallSegment = {
   /** How the ball is turned as this begins, as a quaternion; missing where it goes on from before. */
   turned?: readonly [x: number, y: number, z: number, w: number];
+  /** How dirty it is as this begins, 0 to 1; missing where it goes on from before. A new ball is 0. */
+  soil?: number;
 } & (
   | {
       t0: number;
