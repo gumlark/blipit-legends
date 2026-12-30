@@ -1,11 +1,11 @@
-import { pitcherBody, type PitcherPart } from "@blipit/engine";
+import { type BodyThing, catcherBody, pitcherBody } from "@blipit/engine";
 import { type Ball, flyBall } from "@blipit/physics";
 import RAPIER from "@dimforge/rapier3d-compat";
 import { beforeAll, describe, expect, it } from "vitest";
 
-/** A ball hit straight back at the pitcher, with the real Rapier. */
+/** A ball hit straight at the pitcher or nicked back at the catcher, with the real Rapier. */
 
-type Capsule = Extract<PitcherPart["parts"][number]["shape"], { kind: "capsule" }>;
+type Capsule = Extract<BodyThing["parts"][number]["shape"], { kind: "capsule" }>;
 type Vector = Capsule["from"];
 /** Without any air, so that every change of speed comes from a blow. */
 const BALL: Ball = {
@@ -20,7 +20,7 @@ const speedOf = ({ x, y, z }: Vector) => Math.hypot(x, y, z);
 /** Off the bat, from in front of the plate. */
 const FROM = v(0, 0.8, -0.5);
 
-const capsulesOf = ({ parts }: PitcherPart): Capsule[] =>
+const capsulesOf = ({ parts }: BodyThing): Capsule[] =>
   parts.map(({ shape }) => {
     if (shape.kind !== "capsule") throw new Error("expected capsules only");
     return shape;
@@ -41,7 +41,7 @@ const depthIn = ({ from, to, radius }: Capsule, ball: Vector): number => {
  * What a ball hit at a spot strikes first, how fast it is once it is clear of him, and the farthest
  * it gets into him. It can touch an arm and the leg behind it at once, so the first blow isn't all.
  */
-const hitAt = (body: readonly PitcherPart[], spot: Vector, speed: number) => {
+const hitAt = (body: readonly BodyThing[], spot: Vector, speed: number) => {
   const place = { surfaceAt: () => ({ bounce: 0.5, grip: 0.4 }), roll: 4, things: body };
   const way = minus(spot, FROM);
   const far = speedOf(way);
@@ -61,9 +61,25 @@ const hitAt = (body: readonly PitcherPart[], spot: Vector, speed: number) => {
 
 beforeAll(() => RAPIER.init());
 
-describe.each(["R", "L"] as const)("a ball hit back at a pitcher who throws %s", (throws) => {
-  const body = pitcherBody({ throws });
+const PEOPLE = [
+  {
+    name: "a right-handed pitcher",
+    body: pitcherBody({ throws: "R" }),
+    past: [v(0.3, 0.9, -16.7), v(-1.8, 0.9, -16.7), v(0, 2.3, -16.7)],
+  },
+  {
+    name: "a left-handed pitcher",
+    body: pitcherBody({ throws: "L" }),
+    past: [v(-0.3, 0.9, -16.7), v(1.8, 0.9, -16.7), v(0, 2.3, -16.7)],
+  },
+  {
+    name: "a catcher in his crouch",
+    body: catcherBody(),
+    past: [v(-0.8, 0.8, 1.8), v(0.8, 0.8, 1.8), v(0, 1.4, 1.8)],
+  },
+];
 
+describe.each(PEOPLE)("a ball hit at $name", ({ body, past }) => {
   it("bounces off whatever it is hit at, and never gets into him", () => {
     for (const part of body)
       for (const capsule of capsulesOf(part))
@@ -76,16 +92,20 @@ describe.each(["R", "L"] as const)("a ball hit back at a pitcher who throws %s",
         }
   });
 
-  it("says which part it was", () => {
-    for (const id of ["pitcher:trunk", "pitcher:shin:left", "pitcher:shin:right"])
-      expect(
-        hitAt(body, middleOf(capsulesOf(body.find((part) => part.id === id)!)[0]), 40).struck,
-      ).toBe(id);
+  it("says which part it was, also close to the ground", () => {
+    for (const part of body.filter(({ id }) => /trunk|shin/.test(id))) {
+      // The last one, since the catcher's left arm is in front of that half of his chest.
+      const spot = middleOf(capsulesOf(part).at(-1)!);
+      expect(hitAt(body, spot, 40).struck).toBe(part.id);
+    }
+    // Off a shoe it is on the shin in the same moment. What it must not say is the ground.
+    for (const part of body.filter(({ id }) => id.includes("foot"))) {
+      const { struck } = hitAt(body, middleOf(capsulesOf(part)[0]), 40);
+      expect([part.id, part.id.replace("foot", "shin")]).toContain(struck);
+    }
   });
 
   it("goes past him when it is hit past him", () => {
-    const side = throws === "L" ? -1 : 1;
-    for (const spot of [v(0.3 * side, 0.9, -16.7), v(-1.8 * side, 0.9, -16.7), v(0, 2.3, -16.7)])
-      expect(hitAt(body, spot, 40).struck).toBeNull();
+    for (const spot of past) expect(hitAt(body, spot, 40).struck).toBeNull();
   });
 });

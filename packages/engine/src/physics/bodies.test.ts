@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { BODY_SURFACES, pitcherBody } from "./bodies";
+import { BODY_SURFACES, catcherBody, pitcherBody } from "./bodies";
 import { headAtPitch } from "./heads";
 import type { Thing } from "./solid";
 
@@ -53,10 +53,33 @@ describe("the pitcher's body", () => {
     }
   });
 
-  it("leaves a ball less off soft parts than off a shin", () => {
+  it("leaves a ball the most off a shin, and the least off a chest protector", () => {
     for (const { bounce, grip } of Object.values(BODY_SURFACES)) {
       expect(bounce).toBeLessThanOrEqual(BODY_SURFACES.shin.bounce);
+      expect(bounce).toBeGreaterThanOrEqual(BODY_SURFACES.protector.bounce);
       expect(grip).toBeGreaterThan(0);
     }
+  });
+});
+
+describe("the catcher's body", () => {
+  const body = catcherBody();
+  const xOf = (id: string) => capsules(body.filter((part) => part.id === id))[0]!.from.x;
+
+  it("wears armor on his chest and shins", () => {
+    const armor = body.filter(({ kind }) => kind === "gear").map(({ id }) => id);
+    expect(armor).toEqual(["catcher:trunk", "catcher:shin:left", "catcher:shin:right"]);
+    expect(new Set(body.map(({ id }) => id)).size).toBe(body.length);
+  });
+
+  it("faces the pitcher, with his own left toward third base", () => {
+    for (const part of ["upper-arm", "forearm", "thigh", "shin", "foot"])
+      expect(xOf(`catcher:${part}:left`)).toBeLessThan(xOf(`catcher:${part}:right`));
+  });
+
+  it("is right under his mask", () => {
+    const head = headAtPitch({ who: "catcher" }).position;
+    const top = Math.max(...capsules(body.slice(0, 1)).map(({ to, radius }) => to.y + radius));
+    expect(Math.abs(head.y - top)).toBeLessThan(0.1);
   });
 });

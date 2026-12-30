@@ -136,12 +136,13 @@ A taken pitch can also hit the batter. Any other pitch that isn't fouled off or 
 
 A first count, made on December 29, 2026 and not tuned to anything: 40 games between the computer's test teams, seeds 1 to 40, had 11,708 pitches and 6 foul balls that would strike a mask, 5 in 10,000. Balls that only brush the bat were left out, and there was no mitt in the way. A study of 648 major league games is said to have found 17.5 in 10,000, but that number comes from a search summary and is **unchecked**.
 
-## A ball hit back at the pitcher
+## A ball off the pitcher or the catcher
 
-`pitcherBody` (`src/physics/bodies.ts`) gives the pitcher below his head as things that a ball can strike: trunk, upper arms, forearms, thighs, shins and feet, each a capsule or a few. `kind` is "body" where he is bare and "cloth" where he wears something. His head is `headgearAtPitch` with `who: "pitcher"`. **No game asks for them yet.** His glove and his bare hand are left out: whether he catches the ball is for the fielding to say first.
+`pitcherBody` and `catcherBody` (`src/physics/bodies.ts`) give both below their heads as things that a ball can strike: trunk, upper arms, forearms, thighs, shins and feet, each a capsule, and a trunk a few. `kind` is "body" where somebody is bare, "cloth" where he wears something and "gear" for a catcher's chest protector and shin guards. Their heads are in `headgearAtPitch`. **No game asks for them yet.** Gloves and bare hands are left out: whether somebody catches the ball is for the fielding to say first.
 
-- **Where he is** is one place, the median over 830 drawn pitches of three games, 0.4 s after the pitch got to the plate. By then his follow-through is over, so it holds from about 0.3 to 0.6 s. He stands up to 0.1 m further left or right from pitch to pitch.
-- **Size.** `pitcherBody.test.ts` in `packages/broadcast` looks at the drawn pitcher from home plate. A ball finds him at about nine in ten places where he is drawn, and about one place in ten is air. The body gets taller with him, but not wider.
+- **Where they are** is one place each, the median over the drawn pitches of three games. The pitcher is as he stands 0.4 s after the pitch got to the plate, which holds from about 0.3 to 0.6 s. He stands up to 0.1 m further left or right from pitch to pitch. The catcher is in his crouch, where he stays within 2 cm for every pitch that the bat touches.
+- **Size.** `struckBodies.test.ts` in `packages/broadcast` looks at the drawn people from home plate. A ball finds them at about nine in ten places where they are drawn, and at most one place in ten is air. The body gets taller with a player, but not wider.
+- **Several at once.** A ball often touches an arm and the leg behind it together. Its speed is final only when nothing touches it any more.
 - **Bounce and grip** (`BODY_SURFACES`) are guesses, each with the range that seems possible. No published measurement was found.
 
 ## Where the numbers are
