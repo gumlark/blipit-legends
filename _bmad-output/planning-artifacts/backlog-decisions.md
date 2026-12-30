@@ -153,7 +153,8 @@ Why the stories in [epics.md](epics.md) are the way they are: what the owner ask
 ### The ring finger and the elbow (18.73)
 
 - **Asked:** The owner on 2026-12-30, after hearing that the ring finger is only placed beside the ball: "Can we log that shortcut in the backlog to fix?"
-- **Why one round:** Both change speed and spin a little, and each would need all 28 throws learned again.
+- **Joined the same day:** Real hands hold the ball deeper, with the thumb farther under it, seen beside photos of real grips.
+- **Why one round:** All three change speed and spin a little, and each would need all 28 throws learned again.
 - **Why later:** The games get today's throws first ([#867](https://github.com/gumlark/blipit-legends/pull/867)). What looks wrong about the two outer fingers is fixed before that, apart from this.
 
 ### Balls hit back at the pitcher, throws and the hand (18.43, 18.67, 18.58)
@@ -262,6 +263,8 @@ Why the stories in [epics.md](epics.md) are the way they are: what the owner ask
 - **Asked:** The team editor should use the same player picker as batting practice, as one shared component that could also serve elsewhere.
 - **Decided:** A follow-up to PR 677. The component knows nothing about baseball. The owner sees pictures first.
 - **Turned down:** A copy for each screen.
+- **When, and which layout:** The owner on 2026-12-30: "Right after next next release we are making the batter page on practice consistent with the player page on team editor, ya?" From pictures the owner picked buttons at the sides of the 3D picture.
+- **Turned down:** The buttons in a row below the picture leave less room for the settings and are too wide for the narrowest phones. A big Next at the bottom would give orange two meanings. It is better for accessibility, so it comes back for the editor if people keep leaving by mistake.
 
 ### A coach who refills the practice basket (27.32)
 

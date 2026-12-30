@@ -12,7 +12,7 @@
 #   Its own pull request may then show as closed, so check the files on master.
 # Draft or ready changes often; GitHub has the latest state of each pull request.
 generated: "2026-05-11T18:47:41.946Z"
-last_updated: "2026-12-30T18:25:00.000Z"
+last_updated: "2026-12-30T18:52:00.000Z"
 project: blipit-legends
 project_key: BL
 tracking_system: github
@@ -1220,7 +1220,7 @@ development_status:
   18-68-batters-swing-with-their-own-strength:
     status: backlog
     priority: P2
-    description: "Story 18.68: The owner's wish of 2026-12-30: real forces behind the swing. Right after 18.47, the way the pitcher throws in 18.57"
+    description: "Story 18.68: The owner's wish of 2026-12-30: real forces behind the swing. The trial has begun. Right after 18.47"
 
   18-69-a-few-pitchers-who-throw-102-or-103:
     status: backlog
@@ -1245,7 +1245,7 @@ development_status:
   18-73-the-ring-finger-holds-the-ball-and-a-straighter-elbow:
     status: backlog
     priority: P3
-    description: "Story 18.73: The owner asked for it on 2026-12-30. Ring finger with real force and a straighter elbow, in one round. After the first release of next"
+    description: "Story 18.73: The owner asked for it on 2026-12-30. Ring finger with real force, a deeper hold and a straighter elbow, in one round. After the first release of next"
 
   epic-18-retrospective:
     status: optional
@@ -1602,9 +1602,8 @@ development_status:
     description: "Story 21.29: Live with 3.11.0 since 2026-12-30 (PR 796)"
 
   21-30-a-swapped-player-keeps-his-position-and-drags-always-count:
-    status: review
-    priority: P2
-    description: "Story 21.30: Found by a test on 2026-12-30. PR 874"
+    status: done
+    description: "Story 21.30: Found by a test on 2026-12-30. PR 874, merged"
 
   21-31-a-saved-player-keeps-his-face-height-and-skin:
     status: backlog
@@ -1795,9 +1794,8 @@ development_status:
     description: "Story 22.35: PR 863, in master since 2026-12-30, for the release after 3.14.0"
 
   22-36-a-simpler-question-about-recording:
-    status: review
-    priority: P1
-    description: "Story 22.36: Asked for by the owner on 2026-12-30, for the next release. PR 875, reviewed, with an Install button"
+    status: done
+    description: "Story 22.36: Asked for by the owner on 2026-12-30, for the next release. PR 875, merged, with an Install button"
 
   epic-22-retrospective:
     status: optional
@@ -2299,7 +2297,7 @@ development_status:
   27-17-one-player-picker-for-practice-and-the-team-editor:
     status: backlog
     priority: P2
-    description: "Story 27.17: Agreed with the owner on 2026-12-29. A follow-up to PR 677"
+    description: "Story 27.17: The owner picked the layout on 2026-12-30. Right after the first release of next and PR 876"
 
   27-18-a-funky-home-run-derby:
     status: backlog
