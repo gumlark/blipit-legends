@@ -24,6 +24,7 @@ import type { ActorOptions } from "./actorDraft";
 import { ActorDraft } from "./actorDraft";
 import { BallDraft } from "./ballDraft";
 import { handleBall } from "./ballInHand";
+import { pocketed, stoppedByNet } from "./intoBigNet";
 import { overHeads, type ThrowSpan } from "./overHeads";
 import { physiqueOf, type SavedPlayerLooks } from "./physique";
 import type { PlayScript } from "./playScript";
@@ -306,6 +307,8 @@ export class ScriptDraft {
       ball: this.ball,
       spareBalls: this.spares.map(({ segments }) => segments),
     });
+    const flown = overHeads(ball, actors, this.throws);
+    const inNet = stoppedByNet(flown);
     return {
       event,
       duration,
@@ -314,7 +317,8 @@ export class ScriptDraft {
       significance: this.significance,
       highlight: this.highlight,
       actors,
-      ball: overHeads(ball, actors, this.throws),
+      ball: inNet ? pocketed(flown, inNet) : flown,
+      inNet,
       spareBalls,
       cues: [...this.cues].sort((a, b) => a.t - b.t),
       shots: [...this.shots].sort((a, b) => a.t - b.t),

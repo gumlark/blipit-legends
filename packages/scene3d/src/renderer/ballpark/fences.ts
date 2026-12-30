@@ -14,6 +14,8 @@ import {
 
 import { penEnds, penGate } from "../../field/bullpen";
 import { FENCE_HEIGHT } from "../../field/geometry";
+import type { BigNetTouch } from "../../timeline/types";
+import { createNetBulge, NET_HEIGHT, NET_OUT, NET_PIECE, NET_STRETCHES } from "./bigNet"; // prettier-ignore
 import { shade } from "./bowl";
 import type { ParkDesign } from "./design";
 import {
@@ -133,6 +135,8 @@ export interface Fences {
   group: Group;
   /** Swings a bullpen's gate: 0 is shut, 1 is wide open. */
   openGate(team: 0 | 1, share: number): void;
+  /** Pushes the big net out where a ball flew into it, `since` seconds ago. Null hangs it still. */
+  pushNet(touch: BigNetTouch | null, since: number): void;
   /** Turns the board behind the plate to its sign for this half inning, counted from 0. */
   turnSign(half: number): void;
   dispose(): void;
@@ -186,7 +190,6 @@ const createGate = (
   };
 };
 
-export const NET_HEIGHT = 9;
 /**
  * Metres to either side of the plate where the net hangs without posts, as in real parks. The
  * cable is left out too: the high camera looks right over it, and a lens focused on the plate
@@ -372,30 +375,29 @@ export const createFences = (
   const turning = turningBoard(sheet, besidePlate, design.seed, boardMaterial);
 
   const netting = new MeshBuilder();
-  const { from, to } = NET;
   const cell = 1 / 0.2;
-  const hang = (a: number, b: number, foot: number): void => {
-    netting.strip(span(a, b, 0.12, foot, 1.5), span(a, b, 0.12, NET_HEIGHT, 1.5), "#ffffff", [
-      cell,
-      (NET_HEIGHT - foot) * cell,
-    ]);
-  };
   // On the low wall, and on the roofs of the dugouts instead of down into them.
-  const [homeSide, awaySide] = gaps as [number, number];
-  hang(from, homeSide - half, LOW_WALL_HEIGHT);
-  hang(homeSide - half, homeSide + half, DUGOUT.roof + 0.36);
-  hang(homeSide + half, awaySide - half, LOW_WALL_HEIGHT);
-  hang(awaySide - half, awaySide + half, DUGOUT.roof + 0.36);
-  hang(awaySide + half, to, LOW_WALL_HEIGHT);
-  const net = new Mesh(netting.build(), sheer(texture, "#15181a", 0.16));
+  for (const { from: a, to: b, foot } of NET_STRETCHES) {
+    // In pieces that can bulge, of whole squares of mesh, so that they meet without a seam.
+    const tall = Math.round((NET_HEIGHT - foot) * cell);
+    const rows = Math.round((NET_HEIGHT - foot) / NET_PIECE);
+    const line = (squares: number): Point[] =>
+      span(a, b, NET_OUT, foot + ((NET_HEIGHT - foot) * squares) / tall, NET_PIECE);
+    for (let row = 0; row < rows; row++) {
+      const [low, high] = [row, row + 1].map((n) => Math.round((tall * n) / rows)) as [number, number]; // prettier-ignore
+      netting.strip(line(low), line(high), "#ffffff", [cell, high - low]);
+    }
+  }
+  const net = new Mesh(netting.build(), sheer(texture, "#ffffff", 1));
+  net.material.vertexColors = true;
   const link = new MeshBuilder();
   for (const [a, b] of pens) {
     link.strip(span(a, b, 0, PEN_WALL), span(a, b, 0, FENCE_HEIGHT), "#ffffff", LINKS);
   }
   const fence = new Mesh(link.build(), sheer(texture, "#4c5a52", 0.85));
   for (const [a, b] of [
-    [from, HOME_PLATE_U - OPEN_VIEW],
-    [HOME_PLATE_U + OPEN_VIEW, to],
+    [NET.from, HOME_PLATE_U - OPEN_VIEW],
+    [HOME_PLATE_U + OPEN_VIEW, NET.to],
   ] as const) {
     for (const u of stops(a, b, 9))
       metal.beam(at(u, 0.2, 0), at(u, 0.2, NET_HEIGHT), 0.07, "#24292b");
@@ -415,6 +417,7 @@ export const createFences = (
   return {
     group,
     openGate: (team, share) => gates[team]!.open(share),
+    pushNet: createNetBulge(net.geometry),
     turnSign: turning.turn,
     dispose: () => {
       turning.dispose();

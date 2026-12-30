@@ -152,6 +152,16 @@ export type BallSegment =
   | { t0: number; t1: number; kind: "roll"; from: Vec3; to: Vec3 }
   | { t0: number; t1: number; kind: "dead"; at: Vec3 };
 
+/** A ball in the net behind the plate, at a moment of the script. */
+export interface BigNetTouch {
+  t: number;
+  at: Vec3;
+  /** Out of the net, away from the field. */
+  way: Vec3;
+  /** Metres a second, straight into it. */
+  speed: number;
+}
+
 export type SoundId =
   | "bat_solid"
   | "bat_weak"
@@ -349,6 +359,8 @@ export interface PlayScript<Event extends PlayFacts = PlayFacts> {
   highlight: readonly [from: number, to: number];
   actors: ActorTrack[];
   ball: BallSegment[];
+  /** Where the ball flew into the net behind the plate, which gives way there. */
+  inNet?: BigNetTouch | null;
   /** Balls people warm up with, on the field and in the bullpens. Each is in the picture only while it has a segment. */
   spareBalls: BallSegment[][];
   cues: Cue[];

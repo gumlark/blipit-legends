@@ -655,6 +655,8 @@ export class BroadcastScene {
       this.pose(frame, this.camera);
       const { script, time, rate = 1 } = frame;
       for (const team of [0, 1] as const) this.park.openGate(team, gateOpen(script, team, time));
+      const { inNet = null } = script;
+      this.park.pushNet(inNet, inNet ? time - inNet.t : 0);
       // The scoreboard follows the ball in play, never one that is only thrown to get loose.
       const soon = comingDown(script, time);
       this.park.watchBall(

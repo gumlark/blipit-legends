@@ -63,6 +63,7 @@ const park: Ballpark = {
   setPortrait: () => {},
   setReducedMotion: () => {},
   openGate: () => {},
+  pushNet: () => {},
   tendGround: () => {},
   turnSign: (half: number) => turned.push(half),
   setWeather: () => {},

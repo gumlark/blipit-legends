@@ -1,6 +1,7 @@
 import type { GroundPoint, Vec3 } from "@blipit/scene3d/field/geometry";
 import { BALL_RADIUS, batterSpot, distance, yawToward } from "@blipit/scene3d/field/geometry";
 import type { MotionName } from "@blipit/scene3d/motion/types";
+import { LOW_WALL_HEIGHT } from "@blipit/scene3d/renderer/ballpark/layout";
 import { flight, hops } from "@blipit/scene3d/timeline/ballistics";
 import type { Cosmetic } from "@blipit/scene3d/timeline/cosmetic";
 import { cosmeticFor } from "@blipit/scene3d/timeline/cosmetic";
@@ -12,7 +13,8 @@ import type { Bag } from "./fielding";
 import { bagSpot } from "./fielding";
 import { chaseFoul } from "./followTrack";
 import type { FoulPlan } from "./foulBall";
-import { followFoul, foulLaunch, planFoul } from "./foulBall";
+import { followFoul, foulLaunch, intoNet, planFoul } from "./foulBall";
+import { throughNet } from "./intoBigNet";
 import { intoTheSeats } from "./intoTheSeats";
 import type { Delivery } from "./pitchSequence";
 import { receivePitch, swingAsRecorded, swingAt } from "./pitchSequence";
@@ -282,19 +284,25 @@ export const playTaken = (
 };
 
 /** Made up, for a foul nobody recorded. `late` is the side a late swing sends it to. */
-const inventFoul = (late: 1 | -1, vary: Cosmetic): FoulPlan => {
+const inventFoul = (late: 1 | -1, vary: Cosmetic, { cross, crossing }: Delivery): FoulPlan => {
   const kind = vary.pick(["back", "back", "stands", "chopper"] as const);
   const hang = { back: 1.1, stands: vary.range(2.6, 3.8), chopper: 1.6 }[kind];
   const to = {
-    back: [vary.range(-6, 6), vary.range(5, 9), 17] as const,
+    back: [vary.range(-6, 6), vary.range(5, 7.5), 24] as const,
     stands: intoTheSeats([late * vary.range(38, 52), vary.range(5, 10), vary.range(-24, -4)]),
     chopper: [late * vary.range(14, 24), 0.04, vary.range(-10, 2)] as const,
   }[kind];
-  return { kind, hang, to };
+  const net = kind === "back" ? throughNet(flight(cross, cross + hang, crossing, to)) : null;
+  return net
+    ? intoNet([], flight(cross, cross + hang, crossing, to), net, cross)
+    : { kind, hang, to };
 };
 
 /** Seconds from the start of the signal for a foul until its arms are up. */
 const ARMS_UP = 0.5;
+
+/** Seconds for which a ball in the net is worth watching. */
+const IN_NET = 0.7;
 
 /** Contact, but out of play. */
 export const playFoul = (
@@ -306,11 +314,11 @@ export const playFoul = (
   const batter = draft.get("batter");
   const bats = batterSpot("R")[0] * batter.where(cross).at[0] > 0 ? "R" : "L";
   const recorded = recordedPitchOf(event);
-  const { kind, hang, to, rolls, flies } = recorded
+  const { kind, hang, to, rolls, flies, net } = recorded
     ? recorded.path
       ? followFoul(recorded.path, { t0: cross, from: crossing, launch: recorded.launch })
-      : planFoul(foulLaunch(recorded, bats))
-    : inventFoul(bats === "R" ? 1 : -1, vary);
+      : planFoul(foulLaunch(recorded, bats), cross, crossing)
+    : inventFoul(bats === "R" ? 1 : -1, vary, delivery);
   const swung = recorded
     ? swingAsRecorded(draft, delivery, recorded)
     : swingAt(draft, delivery, { loft: kind === "chopper" ? -1 : 1 });
@@ -324,9 +332,15 @@ export const playFoul = (
     draft.dead(stops, rolls.to);
   } else draft.dead(cross + hang, to);
   draft.sound(cross, "bat_foul", crossing, 0.9);
-  if (kind === "back" && !rolls) draft.sound(cross + hang, "backstop", to, 0.5);
+  if (net) draft.sound(net.t, net.at[1] > LOW_WALL_HEIGHT ? "net" : "backstop", net.at, 0.5);
   // The picture stays home for a foul that goes straight back.
-  if (kind === "back") draft.shot({ t: cross + 0.4, kind: "batter_close", subject: "ump_plate" });
+  // From center field it is seen to make the net swing and drop from it.
+  if (kind === "back")
+    draft.shot({
+      t: net ? net.t + IN_NET : cross + 0.4,
+      kind: "batter_close",
+      subject: "ump_plate",
+    });
   // One that the engine follows might still be caught: nobody says anything until it is down.
   const known = recorded ? cross + Math.max(hang, rolls ? 0.7 : 0) : cross + Math.min(1.2, hang);
   const calledAt = recorded ? Math.max(cross + 0.75, known + ARMS_UP) : cross + 0.75;
@@ -339,10 +353,15 @@ export const playFoul = (
   // Unless the fans are worth watching: now and then see who comes up with it.
   const linger = kind === "stands" && !hurried && vary.chance(0.5) ? 3 : 0.5;
   // Long enough to see a ball on the ground get away.
-  const still = cross + hang + Math.min(1.4, rolls?.seconds ?? 0);
+  const still = cross + hang + (net ? IN_NET : Math.min(1.4, rolls?.seconds ?? 0));
   const back = still + (kind === "back" ? 0.9 : linger);
   // The umpire hands out a fresh ball, but not while the camera is still on the old one.
-  draft.hold(kind === "back" ? still + 0.6 : back + 0.1, "C", "throwing");
+  const fresh = kind === "back" ? still + 0.6 : back + 0.1;
+  draft.hold(
+    net && flies ? Math.max(fresh, flies[flies.length - 1].t1 + 0.05) : fresh,
+    "C",
+    "throwing",
+  );
   if (struckOut) {
     // Both signals rise from a crouch. Give just the recorded strikeout,
     // after the foul is known and the camera is back at the plate.
