@@ -27,14 +27,16 @@ export interface TurfLook {
   /** To a tuft, and tufts to each level. */
   blades: number;
   tufts: number;
+  /** Whether blades close by bend. It takes three times the triangles. */
+  bends: boolean;
 }
 
 /** The lawn for each picture setting: fewer and wider blades where the picture has to be cheap. */
 export const LAWNS: Record<QualityLevel, TurfLook> = {
-  low: { high: 0.028, wide: 0.006, lean: 1.5, blades: 8, tufts: 3000 },
-  medium: { high: 0.028, wide: 0.0046, lean: 1.5, blades: 10, tufts: 6000 },
-  high: { high: 0.028, wide: 0.0036, lean: 1.5, blades: 11, tufts: 9000 },
-  ultra: { high: 0.028, wide: 0.0034, lean: 1.5, blades: 13, tufts: 12000 },
+  low: { high: 0.028, wide: 0.006, lean: 1.5, blades: 8, tufts: 3000, bends: false },
+  medium: { high: 0.028, wide: 0.0046, lean: 1.5, blades: 10, tufts: 6000, bends: true },
+  high: { high: 0.028, wide: 0.0036, lean: 1.5, blades: 11, tufts: 9000, bends: true },
+  ultra: { high: 0.028, wide: 0.0034, lean: 1.5, blades: 13, tufts: 12000, bends: true },
 };
 
 /** Metres from side to side of the finest level. Each next one is twice as large, of wider blades. */
@@ -156,7 +158,7 @@ export interface Turf {
 
 /** Blades of grass that stand up from the ground near the camera, wherever groundColor paints grass. */
 export const createTurf = (uniforms: Record<string, IUniform>, look: TurfLook): Turf => {
-  const [bent, straight] = [true, false].map((bends) => tuftGeometry(look.blades, bends)) as [
+  const [bent, straight] = [look.bends, false].map((bends) => tuftGeometry(look.blades, bends)) as [
     BufferGeometry,
     BufferGeometry,
   ];

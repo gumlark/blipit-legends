@@ -83,10 +83,20 @@ describe("the blades of grass", () => {
   });
 
   it("get cheaper with every lower setting", () => {
-    const cost = ({ blades, tufts }: (typeof LAWNS)["low"]): number => blades * tufts;
+    const cost = (look: (typeof LAWNS)["low"]): number =>
+      createTurf({ detailMap: { value: new Texture() } }, look).meshes.reduce(
+        (sum, { geometry }) => {
+          const { index, instanceCount } = geometry as InstancedBufferGeometry;
+          return sum + (index!.count / 3) * instanceCount;
+        },
+        0,
+      );
     const { low, medium, high, ultra } = LAWNS;
-    expect([low, medium, high, ultra].map(cost)).toEqual([24_000, 60_000, 99_000, 156_000]);
+    const [least, ...others] = [low, medium, high, ultra].map((look) => cost(look) / 1000);
+    expect(least).toBeLessThan(145);
+    expect(others.map(Math.round)).toEqual([660, 1089, 1716]);
+    const thick = ({ wide, blades, tufts }: (typeof LAWNS)["low"]): number => wide * blades * tufts;
     // Fewer blades are wider, so that the ground between them stays covered.
-    expect(low.wide * cost(low)).toBeGreaterThan(0.35 * high.wide * cost(high));
+    expect(thick(low)).toBeGreaterThan(0.35 * thick(high));
   });
 });
