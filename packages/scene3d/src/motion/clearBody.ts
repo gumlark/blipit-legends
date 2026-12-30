@@ -12,7 +12,7 @@ import {
   type Torso,
 } from "./bodyShape";
 import { shoulderOf } from "./frame";
-import { LOOSE_GRIP, REST_HANDS, REST_SKELETON, type Side } from "./skeleton";
+import { type GloveKind, LOOSE_GRIP, REST_HANDS, REST_SKELETON, type Side } from "./skeleton";
 import { solveJoint, solveTorso } from "./solver";
 import type { BodyPose, Quat } from "./types";
 import {
@@ -39,18 +39,18 @@ const { max, min } = Math;
  * hangs beside a slim hip is inside a bigger one. The outline is measured on the player models
  * (`bodyOutline.test.ts`), so it is known here without loading them.
  */
-export type HandWear = "bare" | "glove" | "mitt";
+export type HandWear = "bare" | "glove" | "mitt" | "first";
 export interface Clothed {
   build: Build;
-  glove: "none" | "field" | "mitt";
+  glove: "none" | GloveKind;
   throws: "L" | "R";
 }
 const wearOn = ({ glove, throws }: Clothed, side: Side): HandWear =>
   glove === "none" || (side === "l") !== (throws === "R")
     ? "bare"
-    : glove === "mitt"
-      ? "mitt"
-      : "glove";
+    : glove === "field"
+      ? "glove"
+      : glove;
 
 /** Where along a forearm to look, from the elbow, and how thick the arm is there. */
 const FOREARM_AT = [
@@ -64,6 +64,8 @@ const FOREARM_AT = [
 const PRESS = 0.006;
 /** Fingers bend at three joints and the outline only at one, so they are kept a little farther off. */
 const FINGER_MARGIN = 0.004;
+/** How much lower an elbow points, as a share of how far its hand was lifted. */
+const ELBOW_STAYS = 1;
 const ROUNDS = 8;
 /** Farther than this no arm is moved, metres: past that a movement needs its own correction. */
 const MOST = 0.35;
@@ -188,6 +190,9 @@ const freeArm = (
     // The elbow swings out about the line from shoulder to wrist.
     const middle = scale(add(shoulder, end), 0.5);
     pole = sub(addScaled(joint, elbow as unknown as Vec3, 1 / max(onArms, 1e-9)), middle);
+    // A thigh that comes up lifts the glove, and the elbow stays down.
+    const lifted = max(0, hand[1] / total);
+    pole = sub(pole, [0, ELBOW_STAYS * lifted, 0]);
   }
   return { wrist, pole };
 };

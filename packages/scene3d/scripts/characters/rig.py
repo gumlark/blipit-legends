@@ -59,7 +59,7 @@ def curl_shares(athlete):
 def full_weights(names, w, v, athlete, hand=False):
     """Moves shared joint weight onto the half-angle bones. `w` covers `names`.
 
-    `hand` also spreads the fingers over their three joints; gloves bend as one piece.
+    `hand` also spreads the fingers over their three joints. Gloves hang on them by `leather.py`.
     """
     w = w.copy()
     column = {n: i for i, n in enumerate(names)}

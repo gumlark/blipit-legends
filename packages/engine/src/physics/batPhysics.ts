@@ -63,6 +63,13 @@ export interface HeldGlove {
   sheet: { mass: number; push: number; brake: number; give: number };
 }
 
+/** Something on its way, for a short time in a straight line and without turning. */
+export interface Moving {
+  parts: readonly Part[];
+  pose: Pose;
+  velocity: Vector;
+}
+
 /** A synchronous subset of the shared physics port. The game never holds a WASM object. */
 export interface BatPhysics {
   /**
@@ -104,6 +111,9 @@ export interface BatPhysics {
     glove: HeldGlove,
     after: number,
   ): (MetBall & { seen: Vector }) | null;
+  /** Whether two things on their way touch within `seconds`, when and where. Null if they don't.
+   * Without it, a tag is a ball-shaped glove against each limb by itself. */
+  meet?(a: Moving, b: Moving, seconds: number): { seconds: number; at: Vector } | null;
   sweepSphereCapsule(query: {
     duration: number;
     sphere: { position: Vector; velocity: Vector; radius: number };

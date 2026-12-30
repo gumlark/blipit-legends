@@ -53,12 +53,14 @@ export const LOOSE_GRIP = 0.45;
 export const GRIP: HandPoint = { along: 0.088, out: 0.03 };
 /** Center of a ball held in the fingertips. */
 export const BALL_IN_FINGERS: HandPoint = { along: 0.118, out: 0.055 };
+/** A fielder's glove, the catcher's mitt, and the first baseman's long one. */
+export type GloveKind = "field" | "mitt" | "first";
 /**
- * Center of a ball in the pocket of a glove or mitt, between thumb and first finger. Measured on
- * the shapes in `packages/scene3d/scripts/characters` (`mitt.py`, `scans.py`): any higher and it sticks out through
- * the fingers when the glove closes.
+ * Center of a ball in the pocket of a glove or mitt that is shut around it. Measured on the shapes
+ * in `packages/scene3d/scripts/characters` (`leather.py`): the same place, to a few millimetres, in
+ * all three kinds. `gloves.test.ts` checks that leather is close around it.
  */
-export const GLOVE_POCKET: HandPoint = { along: 0.102, out: 0.058, across: -0.022 };
+export const GLOVE_POCKET: HandPoint = { along: 0.1, out: 0.044, across: -0.031 };
 
 /** Bat, measured from the bottom hand's grip center toward the barrel. */
 export const BAT = {

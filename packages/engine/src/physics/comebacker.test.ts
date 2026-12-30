@@ -47,7 +47,12 @@ describe("a ball hit back at the pitcher", () => {
   });
 
   it("is out of his reach a long step away, even when it is slow", () => {
-    expect(isGloved(through(glove.x + 1, glove.y, 20))).toBe(false);
+    expect(isGloved(through(glove.x + 1, glove.y, 29))).toBe(false);
+  });
+
+  it("is no longer his by a reach once he has had time to move", () => {
+    expect(isGloved(through(glove.x, glove.y, 30))).toBe(true);
+    expect(isGloved(through(glove.x, glove.y, 20))).toBe(false);
   });
 
   it("finds a left-hander's glove on his other side", () => {

@@ -148,9 +148,14 @@ export interface SeenPitch {
   call: Call;
 }
 
+/** Pitches that muscles and fingers threw, see `physics/forcedThrow.ts`. */
+export type ForcedThrowName = "forces-fastball";
+
 export interface PitchPlan {
   kind: PitchKind;
   target: PlateSpot;
+  /** Throws this one, aimed to the side as `target` says. How high it comes is up to the throw. */
+  forced?: ForcedThrowName;
 }
 
 /** World axes. x toward first, y up, z toward the catcher. */
@@ -181,6 +186,8 @@ export interface PitchFlight {
   /** Ball centre at the centre of home plate, with time in seconds since release. */
   crossing?: Triple;
   crosses?: number;
+  /** Set when the throw itself was worked out from muscles and fingers. */
+  forced?: ForcedThrowName;
 }
 
 /** A bat on its way through the zone: a rigid turn about a point near the knob. */

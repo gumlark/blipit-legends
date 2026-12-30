@@ -7,7 +7,7 @@ import {
   type GameEvent,
   type PitchFlight,
   type PitchKind,
-  type PlateSpot,
+  type PitchPlan,
   type Seat,
   type SwingAnswer,
 } from "@blipit/engine";
@@ -26,10 +26,7 @@ export interface PracticePitch {
   answer: (swing: SwingAnswer) => PitchEvent;
 }
 
-export interface PitchCall {
-  kind: PitchKind;
-  target: PlateSpot;
-}
+export type PitchCall = PitchPlan;
 
 export interface PracticeGame {
   /** The first batter of the visitors faces the pitcher who starts for the home side. */

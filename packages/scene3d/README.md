@@ -77,7 +77,7 @@ The weather may change during a game, and that adds no shader. Pass the first we
 
 The team editor imports `UniformScene` from `@blipit/scene3d/renderer/UniformScene`. `UniformScene.create(canvas, baseUrl, signal, drawLogos, players?)` loads the character library and creates a scene. `scene.dress(team, players?)` keeps the existing picture until the requested players are ready, then draws one player or a pair of home/road uniforms. `scene.turn(angle)`, `frameOn(shot)`, `resize(width, height)` and `dispose()` control the picture and its lifetime. `frameOn` moves the camera to the face, the hair and beard (seen from the side), the hands, the legs, the waist or the whole of a single player, stays after a resize or a change of clothes, and leaves a pair alone. `photograph(team, player)` returns a small picture of anybody's head as a data URL, for lists. It borrows a corner of the canvas and puts the big picture back, also while the canvas is hidden. Take one at a time, in idle time. `library.rest()` then frees the faces that nobody wears.
 
-`UniformTeam` supplies colors, abbreviation and logo metadata. `UniformPlayer` supplies a stable id, last name, number, saved look, held item (`glove`, `mitt` or `bat`) and side. `SAMPLE_PLAYERS` is the default pair for a team without roster players yet. The app shows a flat uniform drawing if WebGL or the 3D assets are unavailable.
+`UniformTeam` supplies colors, abbreviation and logo metadata. `UniformPlayer` supplies a stable id, last name, number, saved look, held item (`glove`, `mitt`, `first` for a first baseman's mitt, or `bat`) and side. `SAMPLE_PLAYERS` is the default pair for a team without roster players yet. The app shows a flat uniform drawing if WebGL or the 3D assets are unavailable.
 
 Height, build and softness determine a player's appearance in the preview and broadcast. A stored
 weight does not change the visual shape.
@@ -144,6 +144,8 @@ A glove shuts around the ball by itself. An actor's `ballInGlove` says from when
 `ActorTrack.firstBaseTouch` marks the covering pitcher’s plant in seconds. The running stride aims at the bag during that journey only.
 
 `MotionParams.form` shapes `pitch_windup` and `pitch_stretch` for one pitcher (`PitchingForm` in `src/motion/types.ts`). A sidearmer stands up straight as he throws and somebody over the top leans away from his arm, so `slot` mostly moves the trunk. The markers stay where they are, whatever the form.
+
+`ActorTrack.forced` is a pitch that muscles and fingers threw, worked out offline ([throws](src/motion/throws/README.md)). `motion/forcedThrow.ts` puts body, arm, hand and ball where the forces had them, joins the windup and the finish to that, and mirrors it for a left-hander. No reach may lead the throwing hand meanwhile.
 
 A `ReachConstraint` with `carries` and `leans` is a throw that doesn't stop at its target. `motion/carry.ts` swings the arm round the shoulder through its keys, at their speeds. The lean of the body is worked out once, for the release: hips that followed a hand as fast as a pitch would jerk. `turned` turns the hand round the ball. Without these fields a reach works as it always did. `timeline/ballTurn.ts` builds the spin of a pitch up over the last 8 milliseconds in the fingers.
 

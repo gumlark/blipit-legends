@@ -25,10 +25,12 @@ import { ActorDraft } from "./actorDraft";
 import { BallDraft } from "./ballDraft";
 import { handleBall } from "./ballInHand";
 import { ballLands } from "./ballLands";
+import { openGloves } from "./openGloves";
 import { overHeads, type ThrowSpan } from "./overHeads";
 import { physiqueOf, type SavedPlayerLooks } from "./physique";
 import type { PlayScript } from "./playScript";
 import { backspin, throwCarry } from "./throwCarry";
+import { withTouches } from "./touches";
 import type { Span } from "./waiting";
 import { fillWaits } from "./waiting";
 import { weariness } from "./weariness";
@@ -305,18 +307,20 @@ export class ScriptDraft {
     return point;
   }
 
-  /** Every bounce of a ball that was hit, but not where the backstop is already heard. */
+  /** Every bounce of a ball that was hit, but not where the net behind home is already heard. */
   private landings(): Cue[] {
     const heard = this.cues.flatMap((cue) => (cue.kind === "sound" ? [cue] : []));
     const crack = heard.find(({ sound }) => CRACKS.has(sound));
     if (!crack) return [];
-    const screens = heard.filter(({ sound }) => sound === "backstop");
+    const screens = heard.filter(({ sound }) => sound === "backstop" || sound === "screen");
     return ballLands(this.ball, crack.t).filter(
       ({ t }) => !screens.some((screen) => Math.abs(screen.t - t) < 0.1),
     );
   }
 
   finish(event: PlayEvent, duration: number): PlayScript {
+    for (const ball of [this.ball, ...this.spares.map(({ segments }) => segments)])
+      openGloves(this.actors, ball);
     const waited = [...this.actors.values()].map((actor) =>
       actor.finished(
         fillWaits(actor.track, {
@@ -342,7 +346,10 @@ export class ScriptDraft {
       actors,
       ball: overHeads(ball, actors, this.throws),
       spareBalls,
-      cues: [...this.cues, ...this.landings()].sort((a, b) => a.t - b.t),
+      cues: withTouches([...this.cues, ...this.landings()], {
+        event,
+        balls: [this.ball, ...this.spares.map(({ segments }) => segments)],
+      }).sort((a, b) => a.t - b.t),
       shots: [...this.shots].sort((a, b) => a.t - b.t),
       hit: this.hit,
       fieldwork: this.fieldwork,

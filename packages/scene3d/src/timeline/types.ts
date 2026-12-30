@@ -1,7 +1,9 @@
 import type { GroundPoint, Vec3 } from "../field/geometry";
 import type { CarryKey } from "../motion/carry";
+import type { ForcedThrow } from "../motion/forcedThrow";
 import type { Physique } from "../motion/physique";
-import type { Lean } from "../motion/reach";
+import type { Lean, Opening } from "../motion/reach";
+import type { GloveKind } from "../motion/skeleton";
 import type { MotionName, MotionParams, Quat } from "../motion/types";
 
 /**
@@ -74,12 +76,12 @@ export interface ActorSegment {
 export interface ReachConstraint {
   t: number;
   hand: "glove" | "throwing";
-  /** Null for a gesture that touches nothing. */
+  /** Null for a gesture that touches nothing, and for a glove that only opens. */
   target: Vec3 | null;
   /** Seconds of ease on either side. */
   ease: number;
-  /** Radians the forearm turns meanwhile, for a glove that opens to the ball. */
-  opens?: number;
+  /** How the hand turns meanwhile, for a glove that opens to the ball. */
+  opens?: Opening;
   /** How the arm swings through `target`, for a hand that lets go of a pitch and doesn't stop there. */
   carries?: readonly CarryKey[];
   /** What the body does meanwhile so that the arm is long enough. */
@@ -105,6 +107,11 @@ export interface ActorTrack {
   kneeThrows?: number[];
   /** Seconds at which a pitcher runs through first with the ball. */
   firstBaseTouch?: number;
+  /**
+   * A pitch that comes out of forces, let go at `t`: body, arm and ball follow it around then. The
+   * ball leaves from `at`, which is off a little where the engine doesn't know how tall somebody is.
+   */
+  forced?: { t: number; thrown: ForcedThrow; at?: Vec3 };
   /** Zero-based bag and time of the final standing step, in script seconds. */
   standingPlant?: { bag: 1 | 2; at: number };
   /** Observed positions after the glove loses a sliding catch. */
@@ -114,7 +121,7 @@ export interface ActorTrack {
   /** When a ball is in the glove, which shuts around it. One that jumps out leaves it half shut. */
   ballInGlove?: readonly (readonly [from: number, to: number])[];
   equipment: {
-    glove: "none" | "field" | "mitt";
+    glove: "none" | GloveKind;
     head: "cap" | "helmet" | "mask";
     /** Which ear a batting helmet covers: the one toward the pitcher. */
     earFlap?: "l" | "r";
@@ -172,6 +179,11 @@ export type SoundId =
   | "glove_catch"
   | "backstop"
   | "mask"
+  | "helmet"
+  | "body"
+  | "chest"
+  | "shin"
+  | "screen"
   | "net"
   | "wall"
   | "grass"
@@ -246,9 +258,24 @@ export type BoothBeat =
 /** What the home bench shouts: "Good eye!", "Let's go, right here!", "Two hands!" and so on. */
 export type BenchLine = "eye" | "go" | "battle" | "runner" | "stay" | "hands";
 
+/**
+ * How two things met, worked out from the play itself. The same play always has the same one, so a
+ * replay sounds like the first time. Metres and seconds.
+ */
+export interface Touch {
+  /** Speed straight into what it hits. */
+  speed: number;
+  /** Speed along it at the spot where they touch, with the ball's own spin: a square hit has none. */
+  slip: number;
+  /** From the liveliest spot of a bat: toward the tip, or below zero toward the hands. */
+  off?: number;
+  /** How fast the ball leaves a bat. */
+  out?: number;
+}
+
 export type Cue = { t: number } &
   /** `seconds` is how long a sound goes on that lasts as long as what makes it. */
-  (| { kind: "sound"; sound: SoundId; at: Vec3; gain: number; seconds?: number }
+  (| { kind: "sound"; sound: SoundId; at: Vec3; gain: number; seconds?: number; touch?: Touch }
     | { kind: "umpire"; call: UmpireCall }
     | { kind: "player"; call: PlayerCall; by: ActorRole; at: Vec3 }
     | { kind: "bench"; line: BenchLine }

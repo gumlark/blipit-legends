@@ -11,6 +11,7 @@ import fast_simplification
 import numpy as np
 import xatlas
 from garments import ramp
+from leather import hang, on_bones
 from meshops import Nearest, normals, smooth
 from part import ZONES, Part
 from scipy.sparse import coo_matrix
@@ -105,8 +106,11 @@ def load(folder, name):
     return Scan(v, f, mixed(v[f]), mixed(n[f]), pixels[y, x].astype(float))
 
 
-def solid(scan, reach):
-    """One closed skin around everything, without the folds and holes scanners leave."""
+def solid(scan, reach, even=3):
+    """One closed skin around everything, without the folds and holes scanners leave.
+
+    The more `even`, the less is left of thin things such as the loose ends of laces.
+    """
     step = reach * 0.6
     low = scan.points.min(0) - 3 * reach
     size = np.ceil((np.ptp(scan.points, 0) + 6 * reach) / step).astype(int)
@@ -124,7 +128,7 @@ def solid(scan, reach):
     if ((v - scan.points[near]) * n).sum() < 0:
         f, n = f[:, ::-1], -n
     # The skin floats one reach outside the scan; let it settle.
-    v = smooth(v - n * reach * 0.9, f, 3)
+    v = smooth(v - n * reach * 0.9, f, even)
     # An open scan was wrapped on both sides, and nobody sees the inner one.
     agree = smooth(np.sign((scan.facing[near] * n).sum(1))[:, None], f, 6)[:, 0]
     return biggest(v, f[agree[f].mean(1) > 0])
@@ -138,9 +142,9 @@ def biggest(v, f):
     return v[used], f.reshape(-1, 3)
 
 
-def reduced(scan, triangles, reach=0.0022):
+def reduced(scan, triangles, reach=0.0022, even=3):
     """A light mesh cut into flat charts that repeat the vertices along their seams."""
-    v, f = solid(scan, reach)
+    v, f = solid(scan, reach, even)
     v, f = fast_simplification.simplify(v.astype(np.float32), f.astype(np.int32), target_count=triangles, agg=4)
     f = f.astype(int)
     label = charts(v, f)
@@ -195,29 +199,62 @@ def charts(v, f, least=60):
     return label
 
 
+# Middles of the leather over each finger, before the glove is put on the hand.
+STALLS = {
+    "thumb": [(-0.045, 0.000, 0.010), (-0.075, 0.070, 0.060), (-0.100, 0.130, 0.080), (-0.115, 0.200, 0.095)],
+    "index": [(-0.045, 0.060, -0.050), (-0.055, 0.130, -0.055), (-0.075, 0.200, -0.035), (-0.090, 0.250, -0.020)],
+    "middle": [(-0.020, 0.060, -0.050), (-0.022, 0.130, -0.050), (-0.035, 0.200, -0.030), (-0.045, 0.255, -0.010)],
+    "ring": [(0.012, 0.060, -0.045), (0.018, 0.130, -0.035), (0.012, 0.200, -0.015), (0.005, 0.255, 0.010)],
+    "pinky": [(0.060, 0.020, -0.010), (0.072, 0.100, 0.010), (0.062, 0.170, 0.035), (0.035, 0.235, 0.045)],
+}
+# The scan leans back from a hand; this brings the palm of the glove to the palm in it.
+LEAN = np.radians(18)
+
+
 def glove(folder, hand, names, shapes):
-    """A left-hand fielder's glove. The fingers and thumb close a little with the hand."""
+    """A left-hand fielder's glove, old and soft, on the joints of the fingers inside it."""
     scan = load(folder, GLOVE)
     turn = np.array([[0.07172, -0.05167, -0.06877], [0.07913, 0.07474, 0.02638], [0.03372, -0.06549, 0.08437]])
     scan.move(turn, [0.467, -0.589, 0.625])
-    scan.color = plain(scan.color)
-    scan.move(hand.axes.T, hand.origin)
-    v, f, n, patches = reduced(scan, 2600)
-    q = (v - hand.origin) @ hand.axes.T
-    w = np.zeros((len(v), len(names)))
-    w[:, names.index("fingers_l")] = 0.5 * ramp(q[:, 1], 0.085, 0.15) * ramp(q[:, 0], -0.075, -0.035)
-    w[:, names.index("thumb_l")] = 0.5 * ramp(-q[:, 0], 0.045, 0.085) * ramp(q[:, 1], 0.04, 0.12)
-    w[:, names.index("hand_l")] = 1 - w.sum(1)
+    scan.color = darkened(scan.points, plain(scan.points, scan.color))
+    lean = np.array([[1, 0, 0], [0, np.cos(LEAN), -np.sin(LEAN)], [0, np.sin(LEAN), np.cos(LEAN)]])
+    scan.move(hand.axes.T @ lean, hand.origin)
+    v, f, n, patches = reduced(scan, 3200, even=16)
+    stalls = {finger: np.array(line) @ lean.T for finger, line in STALLS.items()}
+    w = on_bones(hang((v - hand.origin) @ hand.axes.T, stalls, 4, 0.012), names)
     part = Part("glove", v, f, w, np.zeros((len(v), shapes, 3)), "glove", n=n, density=1.3)
     part.patches, part.scan = patches, scan
     return part
 
 
-def plain(color):
-    """Ink on tan leather is dark without being brown; it takes the tone of the leather around it."""
+def darkened(p, color):
+    """Sweat, oil and a thousand catches: the pocket, and the way up from it into the web."""
+    off = np.hypot((p[:, 0] + 0.035) / 0.055, (p[:, 1] - 0.115) / 0.070)
+    inside = ramp(p[:, 2], -0.050, -0.040) * (p[:, 2] < 0.075)
+    return color * (1 - 0.48 * np.exp(-(off**2)) * inside)[:, None]
+
+
+BADGE, BADGE_SIZE = (0.018, 0.005), 0.026  # the maker's round sign outside the thumb: its y and z
+
+
+def plain(p, color):
+    """Takes the maker's name, model and signature off the leather, and fills them in from around them.
+
+    Ink is much less warm than the leather it is printed on, while a shadow is only darker.
+    """
     light, warm = color @ LIGHT, color[:, 0] - color[:, 2]
-    ink = np.clip((0.20 - warm) / 0.08, 0, 1) * np.clip((0.42 - light) / 0.10, 0, 1)
-    return color * (1 - ink[:, None]) + np.median(color, 0) * 0.85 * ink[:, None]
+    few = np.random.default_rng(0).choice(len(p), 40_000, replace=False)
+    around = KDTree(p[few]).query(p, 60, workers=-1)[1]
+    usual_light, usual_warm = (np.median(x[few][around], 1) for x in (light, warm))
+    ink = (warm < 0.80 * np.maximum(usual_warm, 0.05)) & (light < 0.97 * usual_light) & (light < 0.5) & (usual_light > 0.25)
+    ink |= (np.hypot(p[:, 1] - BADGE[0], p[:, 2] - BADGE[1]) < BADGE_SIZE) & (p[:, 0] < -0.050)
+    # Its edges are blurred into the leather.
+    ink |= KDTree(p[ink]).query(p, distance_upper_bound=0.0014, workers=-1)[0] < 0.0014
+    clean = np.flatnonzero(~ink & (light > 0.3))
+    clean = np.random.default_rng(1).choice(clean, min(len(clean), 200_000), replace=False)
+    color = color.copy()
+    color[ink] = np.median(color[clean][KDTree(p[clean]).query(p[ink], 40, workers=-1)[1]], 1)
+    return color
 
 
 def unmarked(scan):
@@ -270,8 +307,8 @@ def synthetic(p, color):
 
 
 def sculpted(p, color):
-    """The mitt is not photographed: `mitt.py` stores its shade, trim and roughness in place of a color."""
+    """The mitts are not photographed: `mitt.py` stores their shade, trim and roughness in place of a color."""
     return color.T
 
 
-SURFACES = {"glove": leather, "mitt": sculpted, "shoe": synthetic}
+SURFACES = {"glove": leather, "mitt": sculpted, "first": sculpted, "shoe": synthetic}
