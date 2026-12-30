@@ -19,6 +19,7 @@ import {
   addScaled,
   axisAngle,
   clamp,
+  conjugate,
   cross,
   DEG,
   dot,
@@ -216,9 +217,51 @@ export const leanInto = (
   return next;
 };
 
+/** Which way a hand points and its palm looks. */
+export interface Facing {
+  dir: Vec3;
+  palm: Vec3;
+}
+
+const basisOf = ({ dir, palm }: Facing): Quat => {
+  const up = normalize(reject(palm, dir), perpendicular(dir));
+  return fromBasis(cross(up, dir), up, dir);
+};
+
+/**
+ * How the hand turns, as seen from itself, to hold a ball at `target`. Work it out once, for the
+ * moment it gets there: from one picture to the next the arm can find another answer.
+ */
+export const turnToReach = (
+  pose: BodyPose,
+  held: "glove" | "throwing",
+  target: Vec3,
+  throws: "L" | "R" = "R",
+): Quat => {
+  const side: Side = (held === "glove") === (throws === "R") ? "l" : "r";
+  const there = applyReach(pose, held, target, 1, throws);
+  return multiply(conjugate(basisOf(handOf(pose, side))), basisOf(handOf(there, side)));
+};
+
+/** Which way a hand looks that has gone that share of each of these turns. */
+export const facingAfter = (
+  pose: BodyPose,
+  held: "glove" | "throwing",
+  turns: readonly { turn: Quat; share: number }[],
+  throws: "L" | "R" = "R",
+): Facing => {
+  const side: Side = (held === "glove") === (throws === "R") ? "l" : "r";
+  const turned = turns.reduce(
+    (basis, { turn, share }) => multiply(basis, fraction(turn, share)),
+    basisOf(handOf(pose, side)),
+  );
+  return { dir: rotate(turned, [0, 0, 1]), palm: rotate(turned, [0, 1, 0]) };
+};
+
 /**
  * Bring a held-ball point to `target`. The arm does what it can; what it cannot reach, the
- * trunk and legs make up by leaning, stepping the hips over and sinking.
+ * trunk and legs make up by leaning, stepping the hips over and sinking. `facing` is for a hand
+ * whose turn is known already.
  */
 export const applyReach = (
   pose: BodyPose,
@@ -226,6 +269,7 @@ export const applyReach = (
   target: Vec3,
   weight: number,
   throws: "L" | "R" = "R",
+  facing?: Facing,
 ): BodyPose => {
   if (weight <= 0) return pose;
   const side: Side = (held === "glove") === (throws === "R") ? "l" : "r";
@@ -239,9 +283,10 @@ export const applyReach = (
   // Begun from where the ball is: a wrist close to the body has the forearm swing round with it.
   const shoulderNow = shoulderOf(solveTorso(pose, REST_SKELETON), side, goal);
   let wrist = addScaled(goal, normalize(sub(shoulderNow, goal)), hold.along);
-  let eased: { dir: Vec3; palm: Vec3 } = before;
+  let eased: Facing = facing ?? before;
+  if (facing) wrist = wristFor(facing);
   // Half way each time: in full steps the wrist can swing between two answers, a hand's width apart.
-  for (let i = 0; i < 8; i += 1) {
+  for (let i = facing ? 8 : 0; i < 8; i += 1) {
     const next = easeWrist(withHand(pose, side, { ...eased, wrist }), side, authored);
     const dir = normalize(add(eased.dir, next.dir), next.dir);
     eased = { dir, palm: normalize(reject(add(eased.palm, next.palm), dir), next.palm) };
