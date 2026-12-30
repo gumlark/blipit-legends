@@ -6,7 +6,7 @@ Nobody real is imitated. The sound comes from four places:
 
 - **Invented people.** Every umpire, player, vendor, fan and stadium announcer is a voice invented by Qwen3-TTS 1.7B VoiceDesign (Apache 2.0) from the written descriptions in `cast.mjs`.
 - **Real crowds and hands.** `recordings.mjs` lists the applause, cheers, ballpark murmur and single claps, all CC0 1.0 from Freesound through the FSD50K set. Hundreds of invented voices and separate claps are mixed around them.
-- **Real baseballs.** `ball_knocks.mp3` is cut from two recordings of balls stirred together, by martinimeniscus, CC0 1.0: [199402](https://freesound.org/s/199402) and [199479](https://freesound.org/s/199479).
+- **Real baseballs.** `ball_knocks.mp3` is cut from two recordings of balls stirred together, by martinimeniscus, CC0 1.0: [Stirring Baseballs FF108.aif](https://freesound.org/s/199402) (199402) and [Stirring Baseballs FF113.aif](https://freesound.org/s/199479) (199479), both pages checked on December 30, 2026.
 - **The singalong.** The syllables of "Take Me Out to the Ball Game" (words and music 1908, public domain) are spoken by Kokoro-82M (Apache 2.0) with its stock voices and moved onto the melody by `sing.mjs`.
 
 ## Rebuild
