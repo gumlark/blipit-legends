@@ -6,7 +6,7 @@ import { type Contact, contactOf } from "./contact";
 import { LEVELS, ON_TIME, speedOf } from "./ladder";
 
 /** How a ball left the bat, in degrees, for want of anybody to catch it. */
-const SHAPES = [
+export const SHAPES = [
   { below: 4, words: "Ground ball" },
   { below: 25, words: "Line drive" },
   { below: 50, words: "Fly ball" },

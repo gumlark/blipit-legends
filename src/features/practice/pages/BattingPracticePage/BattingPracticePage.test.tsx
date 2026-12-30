@@ -18,6 +18,10 @@ import BattingPracticePage from ".";
 
 const sendEvent = vi.hoisted(() => vi.fn());
 const playSound = vi.hoisted(() => vi.fn());
+const walt = vi.hoisted(() => ({
+  ...{ welcomeBack: vi.fn(), swung: vi.fn(), setPaused: vi.fn(), setOn: vi.fn() },
+  dispose: vi.fn(),
+}));
 vi.mock("@shared/utils/analytics", async (load) => ({ ...(await load<object>()), sendEvent }));
 vi.mock("@shared/hooks/useCustomTeams", () => ({ useCustomTeams: vi.fn() }));
 vi.mock("@blipit/broadcast/support", () => ({
@@ -42,6 +46,8 @@ vi.mock("@blipit/broadcast/audio", () => ({
     ...{ setExcitement: vi.fn(), setPaused: vi.fn(), playCrowd: vi.fn() },
   }),
 }));
+
+vi.mock("@blipit/broadcast/booth/practice", () => ({ createPracticeWalt: () => walt }));
 
 const scene = {
   prepare: vi.fn(() => false),
@@ -366,6 +372,23 @@ describe("batting", () => {
     });
   });
 
+  it("tells Walt of a hit only once everybody has seen what came of it, and of it only once", async () => {
+    await start();
+    let shown: unknown[] = [];
+    // Until one is hit: each pitch comes at its own speed.
+    for (let i = 0; i < 12 && !shown.length; i++) {
+      play(2.2);
+      fireEvent.keyDown(window, { code: "Space" });
+      play(0.3);
+      const atOnce = walt.swung.mock.calls.map(([swing]) => swing.came);
+      expect(atOnce.filter((came) => came !== "miss")).toEqual([]);
+      play(8);
+      shown = walt.swung.mock.calls.filter(([swing]) => swing.came !== "miss");
+      expect(walt.swung).toHaveBeenCalledTimes(Number(swings()));
+    }
+    expect(shown).toHaveLength(1);
+  });
+
   it("has the 3D game's picture and sound settings on a page of the pause menu", async () => {
     await start();
     fireEvent.click(screen.getByRole("button", { name: "Pause" }));
@@ -374,9 +397,12 @@ describe("batting", () => {
     expect(screen.getByRole("button", { name: "Back to the pause menu" })).toHaveFocus();
     fireEvent.change(screen.getByLabelText("3D resolution"), { target: { value: "75" } });
     fireEvent.click(screen.getByRole("button", { name: "Mute crowd" }));
+    expect(walt.setOn).toHaveBeenLastCalledWith(true);
+    fireEvent.click(screen.getByRole("button", { name: "Mute announcer" }));
+    expect(walt.setOn).toHaveBeenLastCalledWith(false);
     expect(JSON.parse(localStorage.getItem("broadcastSettings")!)).toMatchObject({
       renderScale: 75,
-      muted: { crowd: true, effects: false },
+      muted: { crowd: true, effects: false, booth: true },
     });
     // Escape goes back a page, and then on with practice, wherever the focus went.
     screen.getByTestId("batting-stage").focus();
@@ -591,6 +617,7 @@ describe("batting", () => {
     await start();
     swingOnce();
     expect(swings()).toBe("1");
+    expect(walt.welcomeBack).not.toHaveBeenCalled();
     cleanup();
     const kept = JSON.parse(localStorage.getItem("battingProgress")!);
     const cone = { at: [5, 0, -90], isLongest: true };
@@ -605,6 +632,7 @@ describe("batting", () => {
     await waitFor(() => expect(scene.setScoreboard).toHaveBeenCalled());
     expect(swings()).toBe("1");
     expect(scene.markPractice).toHaveBeenCalledWith([5, 0, -90], true);
+    expect(walt.welcomeBack).toHaveBeenCalledOnce();
     swingOnce();
     expect(swings()).toBe("2");
   });
