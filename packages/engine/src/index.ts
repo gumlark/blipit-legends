@@ -15,6 +15,7 @@ export {
 export { BODY_SURFACES, type BodyThing, catcherBody, pitcherBody } from "./physics/bodies";
 export { type BodyResponse, bodyResponse } from "./physics/bodyResponse";
 export type { BodyFrame, BodyRig } from "./physics/bodyRig";
+export { FORCED_THROWS } from "./physics/forcedThrow";
 export {
   type BallNow,
   type FlyPast,

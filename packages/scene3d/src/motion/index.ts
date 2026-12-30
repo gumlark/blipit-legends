@@ -10,6 +10,8 @@ export { TAG_BAG } from "./clips/running";
 export { batInFist, closeOnBat, placeBatArm } from "./closeOnBat";
 export type { Footwork } from "./footwork";
 export { applyFootwork, footworkSeconds, needsSteps, turnSeconds } from "./footwork";
+export type { ForcedMoment, ForcedThrow } from "./forcedThrow";
+export { forcedMoment, forcedShare, mirroredMoment, throwByForce } from "./forcedThrow";
 export type { Footfall, Touch } from "./gait";
 export type { IdleEntry, IdleKind } from "./idlePlan";
 export { planIdle } from "./idlePlan";

@@ -35,9 +35,11 @@ export const forecastBall = (
   let lands = seen;
   let leaves: BallPath["leaves"] = null;
   // Until there are two observations the thrower's intended target is all we have.
-  if (since <= 0 || since === seen) {
-    if (mode === "thrown" && since <= 0 && target) {
-      lands = TICKS * throwTime(distance([now.x, now.z], target), 34);
+  // Nor does anybody see so soon how much its spin holds a throw up.
+  const isFresh = mode === "thrown" && !!path.spins && seen === null && since < STEP * 2;
+  if (since <= 0 || since === seen || (isFresh && target)) {
+    if (mode === "thrown" && (since <= 0 || isFresh) && target) {
+      lands = Math.max(0, since) + TICKS * throwTime(distance([now.x, now.z], target), 34);
       points.push([lands, target[0], 0, target[1]]);
     }
     return { startTick, points, lands: lands ?? STEP, leaves };

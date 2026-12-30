@@ -15,9 +15,12 @@ import {
   closeOnBat,
   easeLegs,
   footworkSeconds,
+  forcedMoment,
+  forcedShare,
   getMotionInfo,
   handFrame,
   leanFor,
+  mirroredMoment,
   needsSteps,
   placeBatArm,
   planMotionSteps,
@@ -25,13 +28,21 @@ import {
   reachWithArm,
   sampleMotion,
   shiftArms,
+  throwByForce,
   throwThrough,
   turnRoundBall,
   UNMOVED,
 } from "../motion";
 import { placedFoot } from "../motion/footwork";
 import { ankleOver, hipDrop } from "../motion/frame";
-import { facingAfter, openBy, palmPoint, solePoint, turnToReach } from "../motion/reach";
+import {
+  facingAfter,
+  openBy,
+  type Opening,
+  palmPoint,
+  solePoint,
+  turnToReach,
+} from "../motion/reach";
 import { boneLength, boneOffset, REST_SKELETON, type Side, SIDES } from "../motion/skeleton";
 import { solveJoint } from "../motion/solver";
 import type { BodyPose, MotionName } from "../motion/types";
@@ -1035,7 +1046,7 @@ const pullsOn = (
   track: ActorTrack,
   hand: HandKind,
   t: number,
-): { target: Vec3; share: number; motion: MotionName; reach: ReachConstraint; opens?: number }[] =>
+): { target: Vec3; share: number; motion: MotionName; reach: ReachConstraint; opens?: Opening }[] =>
   track.reaches.flatMap((reach) => {
     const off = Math.abs(t - reach.t);
     const ease = easeToward(track, reach, t);
@@ -1044,11 +1055,24 @@ const pullsOn = (
     // A quick throw can start before the glove has released a pickup.
     // Keep the motion that owns the reach until its influence fades.
     const motion = track.segments[segmentIndex(track.segments, reach.t)].motion;
-    // Whoever catches it on the run takes it along: the glove isn't left behind where the ball was.
-    const past = motion === "field_catch_run" && t > reach.t;
-    const target = past ? carried(track, reach.target, reach.t, t) : reach.target;
+    // Whoever catches it on the run brings the glove along and takes it with him: held out to where
+    // the ball will be, it would pull him forward, and left where the ball was, back.
+    const target =
+      motion === "field_catch_run" ? carried(track, reach.target, reach.t, t) : reach.target;
     return [{ target, share: smooth(1 - off / ease), motion, reach, opens: reach.opens }];
   });
+
+const UNTURNED: Opening = { elbow: 0, turn: 0, bend: 0 };
+
+/** On the way from one opening of the glove to the next. */
+const between = (a = UNTURNED, b = UNTURNED, share: number): Opening => {
+  const way = (from: number, to: number) => from + (to - from) * share;
+  return {
+    elbow: way(a.elbow, b.elbow),
+    turn: way(a.turn, b.turn),
+    bend: way(a.bend, b.bend),
+  };
+};
 
 /** Seconds around letting go in which the hand is turned for the pitch, and in which it stays so. */
 const TURNS_IN = 0.1;
@@ -1422,6 +1446,31 @@ const onTopOfBags = (track: ActorTrack, root: Root, pose: BodyPose, t: number): 
   return raised;
 };
 
+/** What the forces of a pitch have the body do at `t`, or null for somebody whose pitch has none. */
+export const forcedAt = (track: ActorTrack, t: number) => {
+  const { forced, throws, physique } = track;
+  if (!forced) return null;
+  const { thrown, at } = forced;
+  const share = forcedShare(thrown, t - forced.t);
+  if (share <= 0) return null;
+  const own = (after: number) => {
+    const moment = forcedMoment(thrown, after);
+    return throws === "R" ? moment : mirroredMoment(moment);
+  };
+  const moment = own(t - forced.t);
+  if (!at) return { share, moment };
+  const off = sub(toLocal(sampleRoot(track, forced.t), physique.height, at), own(0).ball);
+  return {
+    share,
+    moment: { ...moment, wrist: add(moment.wrist, off), ball: add(moment.ball, off) },
+  };
+};
+const forcedInto = (track: ActorTrack, pose: BodyPose, t: number): BodyPose => {
+  const now = forcedAt(track, t);
+  if (!now) return pose;
+  return throwByForce(pose, now.moment, { share: now.share, throws: track.throws });
+};
+
 /** How the glove turns for a catch, or for the tag after it: the same all the way there and back. */
 const turnAt = (track: ActorTrack, { t, target }: ReachConstraint): Quat => {
   const root = sampleRoot(track, t);
@@ -1475,11 +1524,13 @@ export const sampleActor = (track: ActorTrack, t: number): ActorFrame => {
     const base = pose;
     let total = 0;
     // A catch and the tag right after it are of one kind: blended with itself, an arm can turn its wrist.
-    const kinds = pulls.reduce<{ motion: MotionName; share: number; opens?: number }[]>(
+    const kinds = pulls.reduce<{ motion: MotionName; share: number; opens?: Opening }[]>(
       (soFar, { motion, share, opens }) => {
-        const same = soFar.find((one) => one.motion === motion && !one.opens && !opens);
-        if (same) same.share += share;
-        else soFar.push({ motion, share, opens });
+        const same = soFar.find((one) => one.motion === motion);
+        if (!same) return [...soFar, { motion, share, opens }];
+        if (same.opens || opens)
+          same.opens = between(same.opens, opens, share / (same.share + share));
+        same.share += share;
         return soFar;
       },
       [],
@@ -1505,13 +1556,19 @@ export const sampleActor = (track: ActorTrack, t: number): ActorFrame => {
         if (motion === "field_ground") solved = squat(solved);
       } else {
         solved = applyReach(base, hand, target, weight, throws, facing);
-        if (opens) solved = openBy(solved, opens, weight, throws);
       }
+      if (opens) solved = openBy(solved, opens, weight, throws);
       pose = total ? blendPoses(pose, solved, share / (total + share)) : solved;
       total += share;
     }
   }
   pose = letItGo(track, pose, t);
+  for (const reach of track.reaches) {
+    // A glove that its movement brings to the ball only has to open to it.
+    if (!reach.opens || reach.target) continue;
+    const share = 1 - Math.abs(t - reach.t) / easeToward(track, reach, t);
+    if (share > 0) pose = openBy(pose, reach.opens, smooth(share), throws);
+  }
   for (const reach of track.reaches) {
     if (!reach.like) continue;
     const off = Math.abs(t - reach.t);
@@ -1529,6 +1586,7 @@ export const sampleActor = (track: ActorTrack, t: number): ActorFrame => {
   if (track.standingPlant !== undefined) pose = stepOntoBag(track, root, pose, t);
   pose = onTopOfBags(track, root, pose, t);
   if (track.spills) pose = followSpill(track, root, scale, pose, t);
+  pose = forcedInto(track, pose, t);
   const onBall = graspAt(track, t);
   const holding = { hasBat: holdsBat(track, t), onBall, grip: gripAt(track, t) };
   return { root, scale, pose: closeHands(pose, track, t, onBall), ...holding };
@@ -1585,7 +1643,12 @@ export const HAND_CHANGE = 0.07;
 const heldAt = (script: PlayScript, seg: BallSegment, t: number): Vec3 | null => {
   if (seg.kind !== "held") return null;
   const holder = script.actors.find((a) => a.role === seg.by);
-  return holder ? handPoint(holder, t, seg.hand) : null;
+  if (!holder) return null;
+  const own = handPoint(holder, t, seg.hand);
+  const now = seg.hand === "throwing" ? forcedAt(holder, t) : null;
+  if (!now) return own;
+  const ball = toWorld(sampleRoot(holder, t), holder.physique.height, now.moment.ball);
+  return mix(own, ball, now.share);
 };
 
 /** Where a spare ball is, or null while it is out of the picture. */

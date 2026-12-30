@@ -1,7 +1,8 @@
 import type { GroundPoint, Vec3 } from "@blipit/scene3d/field/geometry";
 import { BALL_RADIUS, batterSpot, distance, yawToward } from "@blipit/scene3d/field/geometry";
 import type { MotionName } from "@blipit/scene3d/motion/types";
-import { flight, hops } from "@blipit/scene3d/timeline/ballistics";
+import { LOW_WALL_HEIGHT } from "@blipit/scene3d/renderer/ballpark/layout";
+import { flight, flightVelocity, hops } from "@blipit/scene3d/timeline/ballistics";
 import type { Cosmetic } from "@blipit/scene3d/timeline/cosmetic";
 import { cosmeticFor } from "@blipit/scene3d/timeline/cosmetic";
 import type { PitchEvent } from "@feat/gameplay/context/playEvents";
@@ -13,7 +14,9 @@ import { bagSpot } from "./fielding";
 import { chaseFoul } from "./followTrack";
 import type { FoulPlan } from "./foulBall";
 import { followFoul, foulLaunch, planFoul } from "./foulBall";
+import { hearStrikes } from "./hearStrikes";
 import { intoTheSeats } from "./intoTheSeats";
+import { netLoudness } from "./netLoudness";
 import type { Delivery } from "./pitchSequence";
 import { receivePitch, swingAsRecorded, swingAt } from "./pitchSequence";
 import type { PlunkedPart } from "./plunk";
@@ -196,7 +199,7 @@ const hitByPitch = (
   const from = staysOn(batter, plunk, leaves);
   draft.fly(flight(t, leaves, body, from, [0, 0, 0]));
   dropsOff(draft, { t: leaves, from, part, vary });
-  draft.sound(t, "glove_catch", body, 0.6);
+  draft.sound(t, "body", body, 0.8);
   // Both arms go up: the ball is dead. Nobody calls the pitch.
   callIt(draft, "ump_plate", { t: t + 0.6, call: "foul", silent: true });
   draft.revealAt = t + 0.6;
@@ -316,8 +319,10 @@ export const playFoul = (
     ? swingAsRecorded(draft, delivery, recorded)
     : swingAt(draft, delivery, { loft: kind === "chopper" ? -1 : 1 });
   batter.play(recorded?.swing.swing === "bunt" ? "bat_bunt_recover" : "bat_recover", swung);
-  draft.fly(...(flies ?? [flight(cross, cross + hang, crossing, to)]));
+  const flown = flies ?? [flight(cross, cross + hang, crossing, to)];
+  draft.fly(...flown);
   if (recorded?.track) chaseFoul(draft, { track: recorded.track, contactAt: cross });
+  if (recorded?.path) hearStrikes(draft, recorded.path, cross);
   const felt = recorded?.path ? feelStrikes(draft, recorded.path, cross) : null;
   if (flies) draft.dead(flies[flies.length - 1].t1, to);
   else if (rolls) {
@@ -326,7 +331,12 @@ export const playFoul = (
     draft.dead(stops, rolls.to);
   } else draft.dead(cross + hang, to);
   draft.sound(cross, "bat_foul", crossing, 0.9);
-  if (kind === "back" && !rolls) draft.sound(cross + hang, "backstop", to, 0.5);
+  const last = flown[flown.length - 1];
+  if (kind === "back" && !rolls && last?.kind === "flight") {
+    const speed = Math.hypot(...flightVelocity(last, last.t1));
+    const sound = to[1] < LOW_WALL_HEIGHT ? "backstop" : "screen";
+    draft.sound(cross + hang, sound, to, netLoudness(speed, hang));
+  }
   // The picture stays home for a foul that goes straight back.
   if (kind === "back") draft.shot({ t: cross + 0.4, kind: "batter_close", subject: "ump_plate" });
   // One that the engine follows might still be caught: nobody says anything until it is down.
