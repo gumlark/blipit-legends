@@ -14,7 +14,6 @@ import { groundHeight } from "@blipit/scene3d/field/ground";
 import { getMotionInfo, sampleMotion, slideSeconds } from "@blipit/scene3d/motion";
 import { solePoint } from "@blipit/scene3d/motion/reach";
 import type { MotionName } from "@blipit/scene3d/motion/types";
-import { sub } from "@blipit/scene3d/motion/vec";
 import { BULLPEN, distanceToWall } from "@blipit/scene3d/renderer/ballpark/layout";
 import { handsNear } from "@blipit/scene3d/renderer/ballpark/stands";
 import { flight, flightPosition, flightVelocity } from "@blipit/scene3d/timeline/ballistics";
@@ -58,6 +57,7 @@ import {
   slideFor,
 } from "./inPlay";
 import { bendInto } from "./intoTheSeats";
+import { jumpOut } from "./jumpOut";
 import { keepApart } from "./keepApart";
 import { backOnField, onFoulPole } from "./offThePole";
 import { cueOuts } from "./outCalls";
@@ -72,7 +72,6 @@ import {
   partOf,
   pocketAt,
   recordedThrow,
-  throughGlove,
   TICKS,
   trackedKeys,
   untilPicked,
@@ -545,24 +544,7 @@ export class Defense {
 
   /** The ball goes through the glove as the engine recorded it, from `t` on, and pushes it along. */
   private jumpsOut(role: DefensivePosition, glove: readonly GloveMoment[], t: number): void {
-    const { draft } = this.live;
-    const [first, last] = [glove[0], glove[glove.length - 1]];
-    const legs = throughGlove(glove, t);
-    draft.fly(...legs);
-    const { t1: until, to } = legs[legs.length - 1];
-    draft.drop(t, role);
-    draft.letsGo(
-      {
-        by: role,
-        t,
-        until,
-        toward: [...first.opens],
-        after: [...last.opens],
-        ball: sub(legs[0].from, pocketAt(first)),
-        flights: legs.length,
-      },
-      { from: pocketAt(first), to: pocketAt(last) },
-    );
+    const { until, to } = jumpOut(this.live.draft, role, glove, t);
     this.loose = until;
     this.lastSeen = to;
   }
