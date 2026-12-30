@@ -326,6 +326,10 @@
 "and the other runner moves up to second": [
 "144174147e7b"
 ],
+"and the other runner moves up to third": [
+"524256495356",
+"59cacf416832"
+],
 "and the runner moves up to second": [
 "4b72108fc666"
 ],
@@ -364,6 +368,21 @@
 ],
 "back in time": [
 "5e64d144f1e6"
+],
+"balk a run scores": [
+"bc619213163a",
+"2ab1cd7d7f84"
+],
+"balk both move up": [
+"e355a6d27e8c",
+"fd0c0df72638"
+],
+"balk he gets second": [
+"20997903fa53"
+],
+"balk he gets third": [
+"d9e01977ea1b",
+"fe160822cce5"
 ],
 "ball four": [
 "f599da0b174c"
@@ -1183,6 +1202,9 @@
 "that'll do nicely": [
 "94f0cfd6d977"
 ],
+"that's a balk": [
+"826e38212d18"
+],
 "that's a souvenir now": [
 "4a166bf8580e"
 ],
@@ -1378,6 +1400,10 @@
 ],
 "the stompers lead it": [
 "c01ec13d017d"
+],
+"the tag he's out": [
+"bcdf6548293e",
+"6ad0e20dc493"
 ],
 "the three oh pitch": [
 "76273a2724c8"
@@ -2271,7 +2297,7 @@
 "and the batter is safe at first": "dd8b56a1cb81",
 "and the count goes full": "4a873d996d25",
 "and the other runner moves up to second": "338ebaf26caf",
-"and the other runner moves up to third": "e72591a44a51",
+"and the other runner moves up to third": "c39132dbe75a",
 "and the runner moves up to second": "1390f47e0908",
 "and the runner moves up to third": "18a961d14bb8",
 "and the runner tags up and moves to third": "38c2224948be",
@@ -2321,7 +2347,7 @@
 "baldwin strikes out": "8e9756f2b31a",
 "balk a run scores": "789d3792ebd7",
 "balk both move up": "f29fab85b315",
-"balk he gets second": "e815ef18d6f7",
+"balk he gets second": "8cad49d25229",
 "balk he gets third": "610887095b41",
 "ball four": "1d0b8e056845",
 "ball four and that forces in a run": "2db654a91f59",
@@ -4135,6 +4161,7 @@
 "that'll do it for the inning": "8430a4e0bf74",
 "that'll do nicely": "f2599bd8374e",
 "that'll play anywhere they sell peanuts": "2c097216e9e3",
+"that's a balk": "a8b788d29eca",
 "that's a base hit for adams": "900a69b348fd",
 "that's a base hit for archer": "dc9a776ec73b",
 "that's a base hit for bennett": "a9a1a9522533",
@@ -4524,7 +4551,7 @@
 "the suns are coming to bat": "35ff7e64059f",
 "the suns lead it": "114793420ee2",
 "the suns win it": "c6e834775f47",
-"the tag he's out": "b9e4a1442ab5",
+"the tag he's out": "2b5a06211f2b",
 "the three oh pitch": "e0ff5e8da782",
 "the three one pitch": "b55e1dd169a4",
 "the three two pitch": "93f3c3ff4d95",
@@ -5446,6 +5473,7 @@
 "2b23c16f9352",
 "2b4385aec284",
 "2b43ce0857a9",
+"2b5a06211f2b",
 "2b83882b65bf",
 "2bbd24a536c8",
 "2bc87bd62216",
@@ -6479,6 +6507,7 @@
 "8c8069591e94",
 "8c91c68e2823",
 "8c9b678305fc",
+"8cad49d25229",
 "8ccecae97b8b",
 "8d2184b8b47d",
 "8d27babb3937",
@@ -6813,6 +6842,7 @@
 "a838443cae16",
 "a8718d671ad7",
 "a8a8750b2025",
+"a8b788d29eca",
 "a8b9f8a6b76c",
 "a8c978e21b00",
 "a8d9d7289aa1",
@@ -6999,7 +7029,6 @@
 "b9620fafd922",
 "b96cfe8495a1",
 "b983eb71adc3",
-"b9e4a1442ab5",
 "b9e62029fc26",
 "ba4b0ac4c762",
 "ba4c4cec2507",
@@ -7093,6 +7122,7 @@
 "c3594ff0a9d6",
 "c360a2bfd0f5",
 "c376c6c5a31d",
+"c39132dbe75a",
 "c3ce5bd5f438",
 "c3d5778591b1",
 "c3de48b0c95d",
@@ -7482,7 +7512,6 @@
 "e705c6212c58",
 "e70e592b6a57",
 "e72208bd76ef",
-"e72591a44a51",
 "e750ec5a18f4",
 "e75af7ae23dc",
 "e76f1a4c4f17",
@@ -7494,7 +7523,6 @@
 "e7f4e24d2f5f",
 "e80b1df4fca3",
 "e80e86154052",
-"e815ef18d6f7",
 "e8199fc0ecac",
 "e833c740e651",
 "e83774f9087d",
