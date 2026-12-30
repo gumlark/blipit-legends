@@ -22,6 +22,11 @@ const session = (seed: number, swings: number) => {
 };
 
 describe("the lines", () => {
+  it("of a welcome are over before the first pitch, two seconds later", () => {
+    // Two short sentences take the longest: about 12 letters in a second, and a pause.
+    for (const text of PRACTICE.back) expect(text.length, text).toBeLessThanOrEqual(28);
+  });
+
   it("are short, whole sentences without digits, and all different", () => {
     expect(new Set(all).size).toBe(all.length);
     for (const text of all) {
