@@ -59,6 +59,7 @@
     "./timeline/buildScript": "./src/timeline/buildScript.ts",
     "./timeline/cast": "./src/timeline/cast.ts",
     "./timeline/dugoutWay": "./src/timeline/dugoutWay.ts",
+    "./timeline/foulBall": "./src/timeline/foulBall.ts",
     "./timeline/physique": "./src/timeline/physique.ts",
     "./timeline/playScript": "./src/timeline/playScript.ts",
     "./timeline/recordedBall": "./src/timeline/recordedBall.ts",
