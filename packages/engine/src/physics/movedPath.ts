@@ -4,6 +4,7 @@ import type { BallMoment, BatPhysics, Vector } from "./batPhysics";
 import { alongLine, BEHIND, isFair, isSurelyIn, LEG, roomAt } from "./field";
 import { headgearAtPitch } from "./headgear";
 import { RADIUS } from "./impact";
+import { moundHeight } from "./mound";
 import type { Thing } from "./solid";
 import { velocityOf } from "./spinningPath";
 
@@ -39,7 +40,7 @@ export const movedPath = (
   onGround: number,
 ): BallPath => {
   const [x, y, z] = launch.origin ?? [0, 0.9 + RADIUS, 0];
-  const start = { x, y: Math.max(RADIUS, y), z };
+  const start = { x, y: Math.max(RADIUS + moundHeight(x, z), y), z };
   const [sx, sy, sz] = launch.spin!;
   const points: BallPoint[] = [[0, x, start.y - RADIUS, z]];
   const spins: NonNullable<BallPath["spins"]> = [[0, sx, sy, sz]];
@@ -86,8 +87,10 @@ export const movedPath = (
     last = position;
     const over = leaves !== null && down;
     const whole = Math.abs(tick / STEP - Math.round(tick / STEP)) < 1e-9;
-    if (touch || over || whole) {
-      const height = grounded || down ? 0 : Math.max(0, position.y - RADIUS);
+    const hill = moundHeight(position.x, position.z);
+    // Over the mound a few ticks are too long for a straight line between two points.
+    if (touch || over || whole || (hill > 0 && Math.abs(tick - Math.round(tick)) < 1e-9)) {
+      const height = grounded || down ? hill : Math.max(hill, position.y - RADIUS);
       points.push([tick, keep(position.x, 3), keep(height, 3), keep(position.z, 3)]);
       if (touch || down) spins.push([tick, keep(spin.x, 3), keep(spin.y, 3), keep(spin.z, 3)]);
     }

@@ -11,6 +11,7 @@ export { meet, type Meeting, type Moving } from "./meet";
 export { wall } from "./shapes";
 export type {
   Ball,
+  Hill,
   Mover,
   Name,
   Part,

@@ -352,6 +352,24 @@ describe("flyBall", () => {
     }
   });
 
+  it("names a low thing that a ball strikes fast and from high above", () => {
+    const half = { x: 0.23, y: 0.032, z: 0.23 };
+    const pose = { position: { x: 0, y: 0.032, z: 0 } };
+    const base = {
+      id: "base",
+      kind: "base",
+      parts: [{ shape: { kind: "box", half }, surface: hard }],
+    };
+    const place = { ...open, things: [{ ...base, pose } as Thing] };
+    for (let height = 1; height < 1.4; height += 0.02) {
+      const drop = at({ x: 3, y: -45, z: 0 }, { position: { x: -0.07, y: height, z: 0 } });
+      expect(fly(hardball, drop, place, untilTouch).at(-1)!.touch).toEqual({
+        id: "base",
+        kind: "base",
+      });
+    }
+  });
+
   it("doesn't name a wall near a ball that only skims the ground", () => {
     const line = { from: [0.4, 2], to: [0.4, -2], height: 2, surface: hard } as const;
     const things = [wall({ id: "fence", kind: "wall" }, line)];
@@ -376,6 +394,41 @@ describe("flyBall", () => {
     const place = { ...open, things: [{ ...ahead, until }] };
     const last = fly(hardball, at({ x: 20, y: 0, z: 0 }), place, untilTouch).at(-1)!;
     expect(last.touch!.kind).toBe(met);
+  });
+
+  describe("over a hill", () => {
+    const slope = 0.1;
+    // A cone, half a metre high.
+    const heightAt = (x: number, z: number) => Math.max(0, 0.5 - slope * Math.hypot(x - 10, z));
+    const cone = { middle: { x: 10, y: 0, z: 0 }, radius: 5, heightAt };
+    const place = { ...open, hills: [cone] };
+    const off = ({ position: { x, y, z } }: Moment) => y - 0.0366 - heightAt(x, z);
+
+    it.each([4, 12, 25])("goes up its side without a jump at %d m/s", (speed) => {
+      const rolls = at({ x: speed, y: 0, z: 0 }, { position: { x: 3, y: 0.0366, z: 0 } });
+      const up = fly(hardball, rolls, place, ({ position }) => position.x > 9.9);
+      expect(up.at(-1)!.position.x).toBeGreaterThan(speed > 4 ? 9.9 : 9);
+      for (const moment of up) {
+        expect(off(moment)).toBeGreaterThan(-0.01);
+        // The foot of this cone is a sharp bend, so a fast one hops there.
+        expect(off(moment)).toBeLessThan((speed * slope) ** 2 / (2 * GRAVITY) + 0.02);
+      }
+    });
+
+    it("bounces off its side as off tilted ground", () => {
+      const drop = at({ x: 0, y: -10, z: 0 }, { position: { x: 7, y: 1, z: 0 } });
+      const hop = fly(hardball, drop, place, untilTouch).at(-1)!;
+      expect(hop.touch!.kind).toBe("ground");
+      expect(hop.position.y).toBeCloseTo(0.0366 + 0.2, 1);
+      // The side faces the thrower.
+      expect(hop.velocity.x).toBeLessThan(-0.5);
+      expect(hop.velocity.y).toBeGreaterThan(3);
+    });
+
+    it("changes nothing for a ball that stays away", () => {
+      const away = at({ x: -20, y: 5, z: 0 });
+      expect(fly(hardball, away, place)).toEqual(fly(hardball, away));
+    });
   });
 
   it("gives the same path again, whatever flew before", () => {

@@ -33,6 +33,8 @@ Rapier moves the ball, lets it hit the ground and the walls, and works out the b
 - **Friction in a blow.** Rapier limits it by the push that stops the ball, before the bounce is added. In a real blow the bounce rubs too, so the grip is multiplied by one plus the bounce while the ball strikes.
 - **Rolling.** A ball that grips slows down by `roll`.
 
+Ground that isn't flat goes into `hills`, each with a function for its height. Rapier gets it as a net of triangles, 5 cm wide, with `FIX_INTERNAL_EDGES`: without that flag, or when a hill is put together from several solid shapes, a fast ground ball trips on an edge inside and jumps meters high.
+
 ## Rules that keep it the same everywhere
 
 - **A new world for every ball.** The same throw gives the same path, on every device and in any order.

@@ -79,10 +79,20 @@ export interface Mover extends Name {
   poseAt: (seconds: number) => Pose;
 }
 
+/** Ground that is higher than the rest. A ball bounces and rolls on it as it does on the flat. */
+export interface Hill {
+  /** From above, a circle that all of it is in. */
+  middle: Vector;
+  radius: number;
+  /** Metres above the flat ground, 0 outside the circle. */
+  heightAt: (x: number, z: number) => number;
+}
+
 export interface Place {
   surfaceAt: (x: number, z: number) => Surface;
   /** How fast a rolling ball slows down, m/s each second. */
   roll: number;
+  hills?: readonly Hill[];
   /** In a fixed order: with another one, the same throw can come out differently. */
   things: readonly Thing[];
 }

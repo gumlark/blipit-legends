@@ -14,6 +14,7 @@ export {
   strikesHead,
 } from "./physics/headgear";
 export { headAtPitch, type Standing } from "./physics/heads";
+export { moundHeight } from "./physics/mound";
 export { armSlot } from "./physics/pitchStyle";
 export type { Mover, Part, Pose, Shape, Thing, Turn, WallLine } from "./physics/solid";
 export type { ClosedHalf, Opened, Running, SavedGame, Workload } from "./save";

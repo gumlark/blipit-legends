@@ -12,6 +12,7 @@ import {
   wallHeight,
 } from "./field";
 import { BALL_MASS, dot, RADIUS } from "./impact";
+import { MOUND } from "./mound";
 import { acceleration, airAt } from "./pitchFlight3d";
 import type { Surface, Thing, WallLine } from "./solid";
 import { dragOf, ROLL } from "./spinningPath";
@@ -119,6 +120,7 @@ const build = (park?: Ballpark) => {
       const middle: GroundSpot = [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2];
       return { id: `wall ${i}`, kind: "wall", from, to, height: wallHeight(middle, park), surface };
     }),
+    hills: [MOUND],
     /** Whatever else stands in the park. */
     things: BASES,
     surfaceAt: (x: number, z: number) => (isDirt([x, z], park) ? dirt : grass),

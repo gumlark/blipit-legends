@@ -55,6 +55,15 @@ export interface Mover extends Name {
   poseAt: (seconds: number) => Pose;
 }
 
+/** Ground that is higher than the rest. A ball bounces and rolls on it as it does on the flat. */
+export interface Hill {
+  /** From above, a circle that all of it is in. */
+  middle: Vector;
+  radius: number;
+  /** Metres above the flat ground, 0 outside the circle. */
+  heightAt: (x: number, z: number) => number;
+}
+
 /** A wall by its line on the ground, seen from above, with the open side on the left. */
 export interface WallLine extends Name {
   from: readonly [x: number, z: number];
