@@ -23,8 +23,8 @@ const session = (seed: number, swings: number) => {
 
 describe("the lines", () => {
   it("of a welcome are over before the first pitch, two seconds later", () => {
-    // He says about 17 letters in a second.
-    for (const text of PRACTICE.back) expect(text.length, text).toBeLessThanOrEqual(35);
+    // Two short sentences take the longest: about 12 letters in a second, and a pause.
+    for (const text of PRACTICE.back) expect(text.length, text).toBeLessThanOrEqual(28);
   });
 
   it("are short, whole sentences without digits, and all different", () => {
