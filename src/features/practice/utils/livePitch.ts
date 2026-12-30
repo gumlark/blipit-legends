@@ -127,8 +127,8 @@ const staysIn = (track: ActorTrack, meets: number): ActorTrack => {
   const swing = track.segments.findLast(({ motion }) => motion === "bat_swing");
   const here = track.path.findLast(({ t }) => t <= meets);
   if (!swing || !here) return track;
-  const { side, style } = swing.params ?? {};
-  const params = { side, style };
+  const { side, style, shape } = swing.params ?? {};
+  const params = { side, style, shape };
   const done = meets + FOLLOW_THROUGH;
   const ready = done + getMotionInfo("bat_recover", params).duration;
   return {

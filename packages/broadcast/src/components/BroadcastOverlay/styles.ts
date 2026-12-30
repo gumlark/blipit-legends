@@ -15,7 +15,7 @@ export const Stage = styled.div`
   text-align: left;
 `;
 
-export const Frame = styled.div<{ $busy: boolean }>`
+export const Frame = styled.div<{ $busy: boolean; $panel: boolean }>`
   display: grid;
   grid-template:
     "bug side" auto
@@ -29,6 +29,19 @@ export const Frame = styled.div<{ $busy: boolean }>`
     max(${({ theme }) => theme.spacing.md}, env(safe-area-inset-right))
     max(${({ theme }) => theme.spacing.md}, env(safe-area-inset-bottom))
     max(${({ theme }) => theme.spacing.md}, env(safe-area-inset-left));
+
+  /* Beside an open panel, so that a caption that comes or goes never moves its buttons. */
+  ${cq.notNarrow} {
+    ${({ $panel }) =>
+      $panel &&
+      css`
+        grid-template-areas:
+          "bug side"
+          "lower side"
+          "caption side"
+          "transport transport";
+      `}
+  }
 
   /* Too short to stack: an open panel gets the full height, and the controls make room. */
   ${cq.short} {
@@ -226,12 +239,21 @@ export const SideSlot = styled.div`
  * On small stages a new decision takes the whole slot, and the panel returns afterwards. Opening
  * the panel while the decision waits puts it in front instead.
  */
-export const Panel = styled(PanelFrame)<{ $yields: boolean; $low: boolean }>`
+export const Panel = styled(PanelFrame)<{ $yields: boolean; $steady: boolean }>`
   pointer-events: auto;
+
+  /* The panel stands on its lower edge. At one height, its tabs stay under the finger. */
+  ${({ $steady, theme }) =>
+    $steady &&
+    css`
+      height: 24rem;
+      /* Clear of the title and the tabs, which stay on top of what scrolls. */
+      scroll-padding-top: calc(2 * ${theme.sizes.btnLg} + 3 * ${theme.spacing.sm});
+    `}
 
   /* Whoever picks a seat needs to see the view from it above the panel. */
   ${cq.narrow} {
-    max-height: ${({ $low }) => ($low ? "56cqh" : "none")};
+    max-height: ${({ $steady }) => ($steady ? "56cqh" : "none")};
   }
   ${cq.phone} {
     display: ${({ $yields }) => ($yields ? "none" : "block")};
@@ -312,5 +334,9 @@ export const TransportSlot = styled.div<{
   ${cq.narrow} {
     flex-wrap: wrap;
     display: ${({ $covered }) => ($covered ? "none" : "flex")};
+  }
+  /* Seven buttons of 44 px need a little more than the smallest phones have between the edges. */
+  ${cq.slim} {
+    margin: 0 -${({ theme }) => theme.spacing.xs};
   }
 `;

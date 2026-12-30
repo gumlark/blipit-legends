@@ -27,6 +27,7 @@ import {
   holdUp,
   isStrike,
   isSurelyIn,
+  keptShape,
   lateLook,
   pitchAtPlate,
   type Pitcher3D,
@@ -35,6 +36,7 @@ import {
   ruleOnCheck,
   sweptSwingAt,
   swingAt,
+  swungBat,
   throwPitch,
   umpireSeesStrike,
 } from "../physics";
@@ -244,8 +246,21 @@ export const atThePlate = (
   const catcher = now.teams[fielding(game)].fielders.C;
   const glove = playerOf(game.setup, fielding(game), catcher).ratings;
   const ratings = batterRatings(game);
-  const answer: SwingAnswer = "at" in swing ? { ...swing, at: keep(swing.at, 4) } : swing;
-  emit(work, { type: "swing", batter: batter.id, answer });
+  const strategy = now.style ?? now.teams[batting(game)].strategy;
+  const by = { batter: ratings, side, strategy, strikes, protect: now.order === "protect" };
+  const answer: SwingAnswer =
+    "at" in swing
+      ? {
+          ...swing,
+          at: keep(swing.at, 4),
+          ...(swing.shape && { shape: keptShape(swing.shape) }),
+        }
+      : swing;
+  const bat =
+    physics && answer.swing === true && answer.shape
+      ? swungBat(answer, by, d, thrower(game).batterHeightCm)
+      : null;
+  emit(work, { type: "swing", batter: batter.id, answer, ...(bat && { bat }) });
   const check: CheckedSwing | null =
     swing.swing === "check" ? ruleOnCheck(holdUp(ratings, d), side, game.setup.umpires, d) : null;
   const say = (call: Call, correct = true, more: { deflection?: Launch; tip?: true } = {}) => {
@@ -277,8 +292,6 @@ export const atThePlate = (
     call = "swingingStrike";
     say(call);
   } else {
-    const strategy = now.style ?? now.teams[batting(game)].strategy;
-    const by = { batter: ratings, side, strategy, strikes, protect: now.order === "protect" };
     const result =
       swing.swing === "bunt"
         ? buntAt(flight, ratings, d)

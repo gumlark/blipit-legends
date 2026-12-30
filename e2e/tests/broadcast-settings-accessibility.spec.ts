@@ -37,7 +37,7 @@ const wcagProblems = async (page: Page, name: string) => {
 };
 
 /** Everything in the panel, by Tab: in sight, not under its title, and large enough to tap. */
-const walk = async (page: Page, name: string) => {
+const walk = async (page: Page, name: string, key: "Tab" | "Shift+Tab" = "Tab") => {
   const panel = page.getByRole("region", { name, exact: true });
   const count = await panel.evaluate(
     (element) => element.querySelectorAll("button:enabled, input:enabled, select:enabled").length,
@@ -57,7 +57,7 @@ const walk = async (page: Page, name: string) => {
       return null;
     });
     if (problem) wrong.push(problem);
-    await page.keyboard.press("Tab");
+    await page.keyboard.press(key);
   }
   return wrong;
 };
@@ -105,6 +105,11 @@ for (const [screen, width, height] of [
     await expect(gear).toBeFocused();
 
     const camera = page.getByRole("button", { name: "Camera", exact: true });
+    const narrowest = await page
+      .getByTestId("broadcast-transport")
+      .getByRole("button")
+      .evaluateAll((all) => Math.min(...all.map((one) => one.getBoundingClientRect().width)));
+    expect(narrowest).toBeGreaterThanOrEqual(44);
     await camera.press("Enter");
     await expect(page.getByRole("button", { name: "Close camera" })).toBeFocused();
     expect(await wcagProblems(page, "Camera")).toEqual([]);
@@ -118,10 +123,48 @@ for (const [screen, width, height] of [
     await expect(behind).toHaveAttribute("aria-pressed", "false");
     await page.keyboard.press("Enter");
     await expect(choices.getByRole("button", { pressed: true })).toHaveText(chosen);
+
+    // A seat and a player stand in the same menu, under the same three ways, which stay put.
+    const ways = page.getByRole("group", { name: "Watch from" });
+    const menu = page.getByRole("region", { name: "Camera", exact: true });
+    await page.getByRole("button", { name: "Close camera" }).focus();
+    const before = [await menu.boundingBox(), await ways.boundingBox()];
+    for (const name of ["A seat", "A player"]) {
+      const way = ways.getByRole("button", { name });
+      await way.press("Enter");
+      await expect(way).toHaveAttribute("aria-pressed", "true");
+      await expect(way).toBeFocused();
+      expect([await menu.boundingBox(), await ways.boundingBox()], name).toEqual(before);
+      expect(await wcagProblems(page, "Camera"), name).toEqual([]);
+      await page.getByRole("button", { name: "Close camera" }).focus();
+      expect(await walk(page, "Camera"), name).toEqual([]);
+      // And back up, where the tabs lie over what scrolls.
+      const last = menu.locator("button, input, select").last();
+      await last.focus();
+      expect(await walk(page, "Camera", "Shift+Tab"), name).toEqual([]);
+      expect(await overflow(page)).toBeLessThanOrEqual(0);
+    }
+    await page.getByRole("button", { name: "Close camera" }).focus();
     await page.keyboard.press("Escape");
     await expect(camera).toBeFocused();
   });
 }
+
+test("the camera menu stays in front when the picture goes to full screen", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openIn(page, "broadcast");
+  await loadScenario(page, QUIET);
+  await page.getByRole("button", { name: "Pause", exact: true }).press("Enter");
+  await page.getByRole("button", { name: "Camera", exact: true }).press("Enter");
+  const seat = page.getByRole("button", { name: "A seat", exact: true });
+  await seat.press("Enter");
+  await page.keyboard.press("f");
+  await expect.poll(() => page.evaluate(() => !!document.fullscreenElement)).toBe(true);
+  await expect(seat).toBeFocused();
+  // A real tap, which fails if the picture lies over the button.
+  await page.getByRole("button", { name: "A player", exact: true }).click();
+  await expect(page.getByTestId("eyes-picker")).toBeVisible();
+});
 
 for (const [screen, width, height] of [
   ["a phone", 390, 844],

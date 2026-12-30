@@ -32,9 +32,19 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Before anything slow. See release-notes.yml.
+  note:
+    name: before the 3D photo booth
+    if: ${{ github.event_name != 'pull_request' || (!github.event.pull_request.draft && github.event.action != 'closed') }}
+    permissions:
+      contents: read
+    uses: ./.github/workflows/release-notes.yml
+
   pictures:
     name: 3D photo booth
-    if: ${{ github.event_name != 'pull_request' || (!github.event.pull_request.draft && github.event.action != 'closed') }}
+    needs: [note]
+    # The note's job is skipped where there is no note to look for, which would skip this one too.
+    if: ${{ !cancelled() && !failure() && (github.event_name != 'pull_request' || (!github.event.pull_request.draft && github.event.action != 'closed')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:

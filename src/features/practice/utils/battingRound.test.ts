@@ -21,6 +21,7 @@ import { startEngineGame } from "@test/helpers/engine";
 import { BattingRound, type Outcome } from "./battingRound";
 import { standsOf } from "./battingView";
 import { forgivingAt } from "./ladder";
+import { LOFT } from "./words";
 
 const FRAME = 1 / 60;
 let game: ReturnType<typeof practiceGame>;
@@ -168,7 +169,7 @@ describe("batting practice", () => {
       hear(FRAME);
       hear(FRAME);
       // The finger says where to a moment after it touched.
-      if (mayFlick) round.steer("lift");
+      if (mayFlick) round.steer(LOFT.lift);
       const until = round.time + 0.6;
       while (round.time < until) hear(FRAME);
       // The swish is heard at the tap, and must not come a second time.
@@ -321,12 +322,90 @@ describe("batting practice", () => {
     round.advance(FRAME);
     expect(swings).toHaveLength(0);
     expect(round.isSwinging).toBe(true);
-    round.steer("low");
+    round.steer(-3);
+    round.steer(-6);
+    round.letGo();
     // Whatever it does after that doesn't count.
-    round.steer("lift");
+    round.steer(LOFT.lift);
     run(round, () => outcomes.length > 0);
     expect(swings).toHaveLength(1);
-    expect(outcomes).toMatchObject([{ height: "low" }]);
+    expect(outcomes).toMatchObject([{ loft: -6 }]);
+    expect(swings).toMatchObject([{ shape: { loft: -6 } }]);
+  });
+
+  it("sends balls higher for a swipe up and lower for one down, without missing more", () => {
+    const PITCHES = 120;
+    const swung = (shape?: { loft: number }) => {
+      const angles: number[] = [];
+      let touched = 0;
+      for (let number = 1; number <= PITCHES; number++) {
+        const pitch = game.pitch(number, { kind: game.kinds[0]!, target: { x: 0, y: 0 } });
+        const { spot, arrives } = pitch.flight;
+        // A thumb that is up to 12 thousandths of a second off, by the same for every shape.
+        const at = arrives + (((number * 7) % 13) - 6) / 1000 / 3;
+        const aim = { x: spot.x, y: spot.y + 0.03 };
+        const { recorded } = pitch.answer({ swing: true, at, aim, ...(shape && { shape }) });
+        if (recorded?.launch) touched++;
+        angles.push(recorded?.launch?.angle ?? 0);
+      }
+      return { angles, touched, median: angles.toSorted((a, b) => a - b)[PITCHES / 2]! };
+    };
+    const [plain, level] = [swung(), swung({ loft: 0 })];
+    expect(level).toEqual(plain);
+    const [up, down] = [swung({ loft: LOFT.lift }), swung({ loft: LOFT.low })];
+    expect(up.median - level.median).toBeGreaterThan(5);
+    expect(level.median - down.median).toBeGreaterThan(9);
+    for (const { touched } of [up, down])
+      expect(touched).toBeGreaterThanOrEqual(level.touched - PITCHES * 0.02);
+  });
+
+  it("waits no longer once the finger has gone as far as counts", () => {
+    const seconds = [LOFT.lift, 2].map((loft) => {
+      const { round, outcomes } = counted();
+      round.swing({ since: 0, mayFlick: true, isTouch: true });
+      round.steer(loft);
+      return run(round, () => outcomes.length > 0);
+    });
+    expect(seconds[0]).toBeLessThan(seconds[1]! - 0.05);
+  });
+
+  it("is the usual swing again when the finger comes back or is taken away", () => {
+    const { round, outcomes } = counted();
+    round.swing({ since: 0, loft: LOFT.low, mayFlick: true, isTouch: true });
+    round.steer(3);
+    round.steer(null);
+    round.letGo();
+    run(round, () => outcomes.length > 0);
+    expect(outcomes).toMatchObject([{ loft: LOFT.low }]);
+  });
+
+  it.each([
+    ["a hit", 0.99],
+    ["a miss", 0.45],
+  ] as const)("finishes high or low as asked, on %s, and goes back from there", (_, share) => {
+    const [low, level, high] = [LOFT.low, 0, LOFT.lift].map((loft) => {
+      const { round } = newRound(forgivingAt(0));
+      const { release, plate } = round.picture;
+      run(round, () => round.time >= release + (plate - release) * share);
+      round.swing({ since: 0, loft });
+      run(round, () => !round.isSwinging);
+      expect(round.hitAt !== null).toBe(share > 0.9);
+      const track = round.picture.script.actors.find(({ role }) => role === "batter")!;
+      const handAt = (t: number) => {
+        const { root, scale, pose } = sampleActor(track, t);
+        return toWorld(root, scale, pose.handL);
+      };
+      let was = handAt(round.time);
+      for (let t = round.time; t < round.time + 1.6; t += 1 / 120) {
+        const is = handAt(t);
+        expect(Math.hypot(...is.map((v, i) => v - was[i]!)), t.toFixed(2)).toBeLessThan(0.145);
+        was = is;
+      }
+      const { t1 } = track.segments.findLast(({ motion }) => motion === "bat_swing")!;
+      return handAt(t1 - 0.01)[1] / track.physique.height;
+    });
+    expect(high! - level!).toBeGreaterThan(0.15);
+    expect(level! - low!).toBeGreaterThan(0.2);
   });
 
   it("goes by the touch alone for when, however long the finger stays", () => {
@@ -334,7 +413,7 @@ describe("batting practice", () => {
       const { round, outcomes, swings } = counted();
       round.swing({ since: 0, mayFlick: true, isTouch: true });
       for (let i = 0; i < frames && !outcomes.length; i++) round.advance(FRAME);
-      round.steer(null);
+      round.letGo();
       const waited = run(round, () => outcomes.length > 0);
       expect(waited).toBeLessThan(0.3);
       const [swing] = swings;
@@ -346,11 +425,12 @@ describe("batting practice", () => {
 
   it.each([
     ["a tap", 0, 0.07, null],
-    ["a flick", 0, 0.03, "lift"],
+    ["a flick up", 0, 0.03, 5],
+    ["a short flick down", 0, 0.05, -3],
     ["a finger that stays", 0, 1, null],
     ["an early tap", -0.04, 0.07, null],
     ["a late tap", 0.04, 0.07, null],
-  ] as const)("brings the bat down to the ball without a jump, for %s", (_, off, lifts, height) => {
+  ] as const)("brings the bat down to the ball without a jump, for %s", (_, off, lifts, loft) => {
     const { round } = newRound(forgivingAt(0));
     const frame = 1 / 120;
     run(round, () => round.time >= round.picture.plate - 0.02 + off);
@@ -371,7 +451,10 @@ describe("batting practice", () => {
     round.swing({ since: 0, mayFlick: true, isTouch: true });
     let nearest = Infinity;
     for (let t = 0; t < 0.6; t += frame) {
-      if (t < lifts && t + frame >= lifts) round.steer(height);
+      if (t < lifts && t + frame >= lifts) {
+        round.steer(loft);
+        round.letGo();
+      }
       const { isSwinging } = round;
       round.advance(frame);
       const is = seen();

@@ -12,6 +12,7 @@ import type {
   PitchFlight,
   Ruling,
   Situation,
+  SwungBat,
   Track,
 } from "./game";
 import type { Bag, FieldSpot, PlayerId, Side } from "./people";
@@ -82,7 +83,13 @@ export type EventBody =
   | { type: "pickoff"; pickoff: Pickoff }
   | { type: "pitch"; pitcher: PlayerId; batter: PlayerId; flight: PitchFlight }
   /** What the batter did with the pitch, just before the `call` or the `contact`. */
-  | { type: "swing"; batter: PlayerId; answer: SwingAnswer }
+  | {
+      type: "swing";
+      batter: PlayerId;
+      answer: SwingAnswer;
+      /** Where the bat is at `answer.at`, hit or miss. Only for a swing that somebody shaped. */
+      bat?: SwungBat;
+    }
   | {
       type: "call";
       call: Call;

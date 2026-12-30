@@ -50,6 +50,7 @@ interface Props {
   managing?: boolean;
   gameOver?: boolean;
   finalPlay?: number | null;
+  isAway?: boolean;
 }
 const watch = (initialProps: Props) => {
   leave = openVisit();
@@ -67,8 +68,10 @@ const visit = (initialProps: Props) =>
       managing = false,
       gameOver = false,
       finalPlay = null,
+      isAway = false,
     }: Props) =>
       useBroadcastAnalytics({
+        isAway,
         settings: { ...DEFAULT_BROADCAST_SETTINGS, ...settings },
         timeOfDay,
         status,
@@ -167,6 +170,20 @@ describe("a visit to 3D", () => {
         resolution: 100,
         sound: "on",
       },
+    ]);
+  });
+
+  it("doesn't count the time away as loading when a picture comes back", () => {
+    const view = watch({});
+    view.rerender({ status: ready() });
+    view.rerender({ status: LOADING, isAway: true });
+    vi.advanceTimersByTime(1_800_000);
+    view.rerender({ status: LOADING });
+    vi.advanceTimersByTime(4000);
+    view.rerender({ status: ready() });
+    expect(reports("broadcast_ready")).toMatchObject([
+      { load: "first" },
+      { load: "again", load_seconds: 4 },
     ]);
   });
 

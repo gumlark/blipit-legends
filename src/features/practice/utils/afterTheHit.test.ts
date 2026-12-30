@@ -40,6 +40,21 @@ describe("where a ball comes down", () => {
     expect(homer.feet).toBe(427);
     expect(coneSpot(homer)).toBeNull();
   });
+
+  it("leaves no cone that would hide the next pitch, and one everywhere else", () => {
+    const cone = (x: number, z: number) => coneSpot({ t: 1, at: [x, 0.04, z], feet: 5 });
+    // In front of the ball or behind it as the hitter sees it, all the way from the mound.
+    for (const z of [-14, -8, -3, -1, 0, 1.5]) expect(cone(0, z), `${z} m`).toBeNull();
+    expect(cone(-0.4, -1)).toBeNull();
+    // Beside the way of the ball, or past the pitcher.
+    for (const [x, z] of [
+      [4, -3],
+      [-4, -3],
+      [0, -25],
+      [0, -40],
+    ] as const)
+      expect(cone(x, z), `${x}, ${z}`).not.toBeNull();
+  });
 });
 
 describe("the nets", () => {

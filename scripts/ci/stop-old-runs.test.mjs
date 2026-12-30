@@ -15,8 +15,16 @@ const fill = (text, github) =>
       "github",
       "format",
       "contains",
+      "cancelled",
+      "failure",
       `return ${code.replace(/(?<=\w)\.(?=[a-z])/g, "?.")}`,
-    )(github, format, (text = "", part) => text.includes(part)),
+    )(
+      github,
+      format,
+      (text = "", part) => text.includes(part),
+      () => false,
+      () => false,
+    ),
   );
 
 /** The runs that a new run replaces or waits for, and whether it cancels them. */
@@ -69,7 +77,9 @@ test("a pull request that closes or merges stops its own runs, and none on maste
 
 test("the run of a closed pull request skips every job, so it needs no machine", () => {
   for (const file of LISTEN_THEMSELVES) {
-    const conditions = [...read(file).matchAll(/^    if: (?:>-\n      )?(\$\{\{ github.+\}\})$/gm)];
+    const conditions = [
+      ...read(file).matchAll(/^    if: (?:>-\n      )?(\$\{\{ .*github.+\}\})$/gm),
+    ];
     assert.ok(conditions.length > 0, file);
     for (const [, condition] of conditions) {
       assert.equal(fill(condition, merged), "false", file);

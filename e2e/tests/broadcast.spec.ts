@@ -806,7 +806,7 @@ test.describe("3D Broadcast", { tag: "@desktop-only" }, () => {
         picture.getExtension("WEBGL_lose_context")!.loseContext();
       });
       await expect(page.getByTestId("field-view")).toBeVisible({ timeout: 30_000 });
-      await expect(page.getByText(/3D Broadcast stopped working/)).toBeVisible();
+      await expect(page.getByText(/The 3D picture isn't working/)).toBeVisible();
       await page.getByRole("radio", { name: /3D/ }).click({ force: true });
       await expect(page.getByTestId("field-view")).toBeHidden({ timeout: 60_000 });
       await expect(stage(page).locator("canvas:not([hidden])")).toBeVisible({ timeout: 120_000 });

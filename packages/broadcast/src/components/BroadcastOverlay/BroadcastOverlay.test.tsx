@@ -841,6 +841,33 @@ describe("controls", () => {
     expect(props.onSettingsChange).toHaveBeenLastCalledWith({ quality: "ultra" });
   });
 
+  it.each([
+    ["a computer", false, "Mozilla/5.0 (Windows NT 10.0)", "Ultra", /fullest crowd\.$/],
+    [
+      "an Android phone",
+      true,
+      "Mozilla/5.0 (Linux; Android 16)",
+      "Ultra (heavy)",
+      /battery and memory/,
+    ],
+    ["an iPhone", true, "Mozilla/5.0 (iPhone)", undefined, /older phones\.$/],
+  ])("offers Ultra as it suits %s", (_, matches, userAgent, name, hint) => {
+    vi.stubGlobal("matchMedia", () => ({
+      matches,
+      addEventListener() {},
+      removeEventListener() {},
+    }));
+    vi.stubGlobal("CSS", { supports: () => userAgent.includes("iPhone") });
+    vi.spyOn(navigator, "userAgent", "get").mockReturnValue(userAgent);
+    setup();
+    openPage(/^Picture quality/);
+    const quality = screen.getByRole<HTMLSelectElement>("combobox", { name: "Graphics quality" });
+    expect([...quality.options].find(({ value }) => value === "ultra")?.text).toBe(name);
+    expect(quality).toHaveAccessibleDescription(hint);
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
   it("refreshes the cause of a size limit at the same dimensions without moving focus", () => {
     const { props } = setup();
     const preset = { width: 1000, height: 500 };
@@ -1077,10 +1104,22 @@ describe("extras", () => {
     expect(screen.getByTestId("broadcast-cameras")).toBeInTheDocument();
   });
 
-  it("leads from the park to another seat", () => {
-    setup({}, { settings: { ...DEFAULT_BROADCAST_SETTINGS, watching: "seat" } });
-    watchFrom("Choose another seat");
-    expect(screen.getByRole("region", { name: "Seat map" })).toBeVisible();
+  it.each([
+    ["tv", "TV cameras", null],
+    ["seat", "A seat", "seat-picker"],
+    ["eyes", "A player", "eyes-picker"],
+  ] as const)("keeps the same three ways on top for %s", (watching, name, picker) => {
+    setup({}, { settings: { ...DEFAULT_BROADCAST_SETTINGS, watching } });
+    press("Camera");
+    const ways = within(screen.getByRole("group", { name: "Watch from" }));
+    expect(ways.getAllByRole("button").map((way) => way.textContent)).toEqual([
+      "TV cameras",
+      "A seat",
+      "A player",
+    ]);
+    expect(ways.getByRole("button", { pressed: true })).toHaveTextContent(name);
+    for (const one of ["seat-picker", "eyes-picker"])
+      expect(screen.queryAllByTestId(one)).toHaveLength(one === picker ? 1 : 0);
   });
 
   it("has no camera button on the radio or without a picture", () => {
@@ -1093,19 +1132,26 @@ describe("extras", () => {
     expect(screen.queryByRole("button", { name: "Camera" })).toBeNull();
   });
 
-  it("goes on to the seats when a seat is chosen", () => {
-    setup();
-    watchFrom("A seat");
-    expect(screen.getByTestId("seat-picker")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Close seat map" })).toHaveFocus();
-  });
-
-  it("goes on to the people when a player or umpire is chosen", () => {
-    setup();
-    watchFrom("A player");
-    expect(screen.getByTestId("eyes-picker")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Close whose eyes" })).toHaveFocus();
-  });
+  it.each([
+    ["A seat", "seat", "seat-picker"],
+    ["A player", "eyes", "eyes-picker"],
+  ] as const)(
+    "stays in the camera menu, with the focus, on the way to %s",
+    (name, watching, picker) => {
+      const { props, update } = setup();
+      press("Camera");
+      const way = screen.getByRole("button", { name });
+      way.focus();
+      fireEvent.click(way);
+      const chosen = vi.mocked(props.onSettingsChange).mock.lastCall![0];
+      expect(chosen).toMatchObject({ watching });
+      update({}, { settings: { ...DEFAULT_BROADCAST_SETTINGS, ...chosen } });
+      expect(
+        within(screen.getByRole("region", { name: "Camera" })).getByTestId(picker),
+      ).toBeVisible();
+      expect(screen.getByRole("button", { name, pressed: true })).toHaveFocus();
+    },
+  );
 
   it("leaves a waiting decision answerable while the list is open", () => {
     const pendingDecision: DecisionType = { kind: "bunt" };
@@ -1130,14 +1176,41 @@ describe("through somebody's eyes", () => {
 
   it("leads whoever tries to look around to a seat, with the seat map open", () => {
     const view = eyes();
-    const { props } = setup({}, { settings, eyes: view });
+    const { props, update } = setup({}, { settings, eyes: view });
     act(() => view.onAttempt.mock.lastCall![0]());
     expect(screen.getByTestId("eyes-locked")).toHaveTextContent("take a seat");
     press("Take a seat");
     expect(props.onSettingsChange).toHaveBeenLastCalledWith(
       expect.objectContaining({ watching: "seat" }),
     );
+    update({}, { settings: { ...settings, watching: "seat" }, eyes: null });
     expect(screen.getByTestId("seat-picker")).toBeInTheDocument();
+  });
+
+  it("tells each view when the camera menu covers it, and when no longer", () => {
+    const people = eyes();
+    const seat = {
+      onCover: vi.fn(),
+      onLook: vi.fn(),
+      attention: () => "play" as const,
+      subscribe: () => () => {},
+    };
+    const { update } = setup({}, { settings, eyes: people });
+    press("Change person");
+    update({}, { settings: { ...settings, watching: "seat" }, eyes: null, seat });
+    expect(people.onCover).toHaveBeenLastCalledWith(false);
+    expect(seat.onCover).toHaveBeenLastCalledWith(true);
+    update({}, { settings: { ...settings, watching: "tv" }, eyes: null, seat: null });
+    expect(seat.onCover).toHaveBeenLastCalledWith(false);
+  });
+
+  it("gives the focus to the camera button when the button that opened the menu is gone", () => {
+    setup({}, { settings, eyes: eyes() });
+    const opener = screen.getByRole("button", { name: "Change person" });
+    opener.focus();
+    fireEvent.click(opener);
+    press("Close camera");
+    expect(screen.getByRole("button", { name: "Camera" })).toHaveFocus();
   });
 
   it("opens the list of people, clear of the picture, and goes to the next with C", () => {

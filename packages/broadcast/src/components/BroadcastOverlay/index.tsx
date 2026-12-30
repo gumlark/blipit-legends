@@ -16,7 +16,6 @@ import CallResult from "../CallResult";
 import CameraPanel from "../CameraPanel";
 import EyesBar from "../EyesBar";
 import { eyesName, nextEyes } from "../eyesOptions";
-import EyesPicker from "../EyesPicker";
 import FinalCard from "../FinalCard";
 import FreeViewBar from "../FreeViewBar";
 import GraphicCard from "../GraphicCard";
@@ -36,7 +35,6 @@ import Scorebug from "../Scorebug";
 import { pitchReading, scorebugView, thirdOutView } from "../scorebugView";
 import SeatBar from "../SeatBar";
 import SeatCall from "../SeatCall";
-import SeatPicker from "../SeatPicker";
 import { chooseWatching, nextCamera } from "../settings";
 import type { SettingsPage } from "../SettingsPanel";
 import SettingsPanel, { settingsPages } from "../SettingsPanel";
@@ -236,8 +234,12 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
   };
   const open = panel !== null;
   React.useEffect(() => {
-    if (!open && openerRef.current instanceof HTMLElement)
-      openerRef.current.focus({ preventScroll: true });
+    if (open || !(openerRef.current instanceof HTMLElement)) return;
+    // The buttons for the seat and the person go away while the menu is open.
+    const back = openerRef.current.isConnected
+      ? openerRef.current
+      : overlayRef.current?.querySelector<HTMLElement>('[data-testid="camera-button"]');
+    back?.focus({ preventScroll: true });
   }, [open]);
 
   // The bar with the focus in it goes away at the end.
@@ -257,12 +259,18 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
   const inPark = seat ?? eyes;
   const inParkRef = React.useRef(inPark);
   inParkRef.current = inPark;
-  const choosingView = (panel === "seat" && seat !== null) || (panel === "eyes" && eyes !== null);
+  const choosing = panel === "camera" && (seat ? "seat" : eyes && "eyes");
   React.useEffect(() => {
-    if (!choosingView) return;
-    inParkRef.current?.onCover(true);
-    return () => inParkRef.current?.onCover(false);
-  }, [choosingView]);
+    // From a seat to a player, each view hears about its own.
+    const chosen = choosing && inParkRef.current;
+    if (!chosen) return;
+    chosen.onCover(true);
+    return () => chosen.onCover(false);
+  }, [choosing]);
+  // Another way to watch starts at the top of what it has to choose.
+  React.useLayoutEffect(() => {
+    if (panelRef.current) panelRef.current.scrollTop = 0;
+  }, [settings.watching]);
 
   const onRadio = settings.watching === "radio";
   useShortcuts(settings.shortcuts, {
@@ -307,17 +315,9 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
     picture !== null &&
     !(deciding || panel !== null || showFinal || replaying || autoReplay);
 
-  /** From the camera menu straight on to where from. */
-  const goOnTo = (name: PanelName) => {
-    setPanel(name);
-    // The list with the focus in it goes away.
-    setOpenings((count) => count + 1);
-  };
   const titles: Record<PanelName, string> = {
     settings: page ? settingsPages(hasKeyboard)[page] : "Settings",
     camera: "Camera",
-    seat: "Seat map",
-    eyes: "Whose eyes",
     manager: controls ? "Manager" : "Simulation",
     more: "More",
   };
@@ -356,7 +356,7 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
           matchupDock,
         )}
       {hasLogo && <StationLogo cornerFree={controlsIdle || replaying} />}
-      <Frame $busy={deciding || panel !== null}>
+      <Frame $busy={deciding || panel !== null} $panel={panel !== null}>
         <BugSlot>
           <Scorebug
             field={!!field}
@@ -440,7 +440,7 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
               ref={panelRef}
               popover={isSheet ? "manual" : undefined}
               $yields={!inFront}
-              $low={choosingView}
+              $steady={panel === "camera"}
               aria-label={panelTitle}
             >
               <PanelHeading
@@ -463,19 +463,6 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
                   <MorePanel items={more} onClose={() => setPanel(null)} />
                 </>
               )}
-              {panel === "seat" && (
-                <SeatPicker
-                  seat={settings.seat}
-                  onChoose={(chosen) => onSettingsChange({ seat: chosen })}
-                />
-              )}
-              {panel === "eyes" && (
-                <EyesPicker
-                  state={state}
-                  eyes={eyes?.choice ?? settings.eyes}
-                  onChoose={(chosen) => onSettingsChange({ eyes: chosen })}
-                />
-              )}
               {panel === "settings" && (
                 <SettingsPanel
                   field={!!field}
@@ -491,7 +478,12 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
                 />
               )}
               {panel === "camera" && (
-                <CameraPanel settings={settings} onChange={onSettingsChange} onPick={goOnTo} />
+                <CameraPanel
+                  settings={settings}
+                  onChange={onSettingsChange}
+                  state={state}
+                  eyes={eyes?.choice ?? settings.eyes}
+                />
               )}
               {panel === "manager" && (
                 <ManagerPanel manager={manager} onSubstituted={afterSubstitution} />
@@ -559,7 +551,7 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
             seat={seat}
             idle={controlsIdle}
             dismissed={dismissed}
-            onChangeSeat={() => togglePanel("seat")}
+            onChangeSeat={() => togglePanel("camera")}
           />
         )}
         {eyes && !replaying && !deciding && panel === null && (
@@ -568,10 +560,10 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
             eyes={eyes}
             idle={controlsIdle}
             dismissed={dismissed}
-            onChangePerson={() => togglePanel("eyes")}
+            onChangePerson={() => togglePanel("camera")}
             onTakeSeat={() => {
               onSettingsChange(chooseWatching(settings, "seat"));
-              goOnTo("seat");
+              togglePanel("camera");
             }}
           />
         )}

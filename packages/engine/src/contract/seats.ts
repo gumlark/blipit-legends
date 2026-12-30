@@ -23,12 +23,18 @@ export type PitchKind =
   | "splitter";
 export type Strategy = "balanced" | "aggressive" | "patient" | "contact" | "power";
 
+/** What a person asks of the swing itself, apart from when and where. Left out by the computer. */
+export interface SwingShape {
+  /** Degrees by which the bat climbs more steeply than usual, from -10 (a chop) to 5 (an uppercut). */
+  loft: number;
+}
+
 export type SwingAnswer =
   | { swing: false }
   /** `at` is seconds after release; `aim` is where the barrel goes. */
-  | { swing: true; at: number; aim: PlateSpot }
+  | { swing: true; at: number; aim: PlateSpot; shape?: SwingShape }
   /** Started the same way, and tries to hold up. */
-  | { swing: "check"; at: number; aim: PlateSpot }
+  | { swing: "check"; at: number; aim: PlateSpot; shape?: SwingShape }
   | { swing: "bunt" };
 
 export type PitchOrder = "take" | "swing" | "protect" | "bunt" | null;

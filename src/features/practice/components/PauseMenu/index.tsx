@@ -120,8 +120,8 @@ const PauseMenu: React.FunctionComponent<Props> = (props) => {
           />
           {settings.flicks ? (
             <Note>
-              Flick up as you swing for fly balls, or down for grounders. A plain tap swings
-              straight.
+              Flick up as you swing for fly balls, or down for grounders. The farther you flick, the
+              steeper the swing. A plain tap swings straight.
             </Note>
           ) : (
             <ChoiceField
