@@ -69,11 +69,20 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Before anything slow. See release-notes.yml.
+  note:
+    name: before the snapshots
+    if: ${{ github.event_name != 'pull_request' || (!github.event.pull_request.draft && github.event.action != 'closed') }}
+    permissions:
+      contents: read
+    uses: ./.github/workflows/release-notes.yml
+
   update-snapshots:
     name: Update snapshots (${{ matrix.browser }})
     # A draft waits until it is ready. A fork's branch cannot be pushed to from here.
+    needs: [note]
     if: >-
-      ${{ github.event_name != 'pull_request' || (!github.event.pull_request.draft && github.event.action != 'closed' && github.event.pull_request.head.repo.full_name == github.repository) }}
+      ${{ !cancelled() && !failure() && (github.event_name != 'pull_request' || (!github.event.pull_request.draft && github.event.action != 'closed' && github.event.pull_request.head.repo.full_name == github.repository)) }}
     runs-on: ubuntu-latest
     # Same container as playwright-e2e.yml — ensures baselines match CI rendering.
     container:

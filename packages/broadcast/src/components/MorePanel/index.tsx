@@ -1,9 +1,8 @@
 import * as React from "react";
 
 import Icon from "../Icon";
-import type { MoreAction, MoreChoice, MoreItem } from "../props";
-import { SelectBox } from "../shared.styles";
-import { ActionRow, ChoiceRow, List, Note, Words } from "./styles";
+import type { MoreItem } from "../props";
+import { ActionRow, List, Note, Words } from "./styles";
 
 type Props = {
   items: readonly MoreItem[];
@@ -11,7 +10,7 @@ type Props = {
   onClose: () => void;
 };
 
-const Action: React.FunctionComponent<{ item: MoreAction; onClose: () => void }> = ({
+const Action: React.FunctionComponent<{ item: MoreItem; onClose: () => void }> = ({
   item: { icon, label, note, onPress },
   onClose,
 }) => {
@@ -30,39 +29,12 @@ const Action: React.FunctionComponent<{ item: MoreAction; onClose: () => void }>
   );
 };
 
-const Choice: React.FunctionComponent<{ item: MoreChoice }> = ({
-  item: { icon, label, note, value, options, onChange },
-}) => {
-  const noteId = React.useId();
-  return (
-    <ChoiceRow>
-      <Icon name={icon} />
-      <Words>
-        {label}
-        {note && <Note id={noteId}>{note}</Note>}
-      </Words>
-      <SelectBox
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        aria-label={label}
-        aria-describedby={note ? noteId : undefined}
-      >
-        {options.map((option) => (
-          <option key={option.value} value={option.value}>
-            {option.label}
-          </option>
-        ))}
-      </SelectBox>
-    </ChoiceRow>
-  );
-};
-
 /** The one place for extras, so the bar over the picture never grows with them. */
 const MorePanel: React.FunctionComponent<Props> = ({ items, onClose }) => (
   <List data-testid="broadcast-more">
     {items.map((item) => (
       <li key={item.id}>
-        {item.kind === "action" ? <Action item={item} onClose={onClose} /> : <Choice item={item} />}
+        <Action item={item} onClose={onClose} />
       </li>
     ))}
   </List>

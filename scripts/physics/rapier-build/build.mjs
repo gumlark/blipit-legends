@@ -1,4 +1,4 @@
-/** Builds Rapier 0.21.0 with one more switch, for the ball. See README.md. */
+/** Builds Rapier 0.21.0 with two changes for the ball. See README.md. */
 import { build } from "esbuild";
 import { execFileSync } from "node:child_process";
 import { log } from "node:console";
@@ -35,7 +35,11 @@ log("1. Source");
 run("git", ["init", "--quiet"]);
 run("git", ["fetch", "--quiet", "--depth", "1", "https://github.com/dimforge/rapier", COMMIT]);
 run("git", ["checkout", "--quiet", "FETCH_HEAD"]);
-run("git", ["apply", join(here, "fast-rotation.patch")]);
+for (const patch of ["fast-rotation.patch", "round-ball.patch"])
+  run("git", ["apply", join(here, patch)]);
+/** What the license asks us to tell. */
+const CHANGED =
+  "added RigidBody.setAllowFastRotation; rolling balls no longer sink into the ground (https://github.com/dimforge/rapier/pull/1071 by Paul Robello)";
 const license = readFileSync(join(source, "LICENSE"), "utf8");
 
 log("2. Rust to WebAssembly");
@@ -121,7 +125,7 @@ await build({
   // No "/*!": the page's build kept such a line and the worker's build dropped it, so players got the
   // file twice. The Credits page and public/licenses/rapier.txt tell them instead.
   banner: {
-    js: `/* Rapier 0.21.0, deterministic build, Copyright 2020 Dimforge EURL, Apache License 2.0, https://github.com/dimforge/rapier/tree/${COMMIT}. Changed: added RigidBody.setAllowFastRotation. Licenses: https://blipit.net/licenses/rapier.txt */`,
+    js: `/* Rapier 0.21.0, deterministic build, Copyright 2020 Dimforge EURL, Apache License 2.0, https://github.com/dimforge/rapier/tree/${COMMIT}. Changed: ${CHANGED}. Licenses: https://blipit.net/licenses/rapier.txt */`,
   },
 });
 const built = readFileSync(join(web, "rapier_wasm3d_bg.wasm"), "latin1");
@@ -134,7 +138,7 @@ const site = join(here, "../../../public/licenses");
 mkdirSync(site, { recursive: true });
 writeFileSync(
   join(site, "rapier.txt"),
-  `Rapier 0.21.0, Copyright 2020 Dimforge EURL. Changed: added RigidBody.setAllowFastRotation.\n\n${license}\n${readFileSync(join(out, "NOTICES"), "utf8")}`,
+  `Rapier 0.21.0, Copyright 2020 Dimforge EURL. Changed: ${CHANGED}.\n\n${license}\n${readFileSync(join(out, "NOTICES"), "utf8")}`,
 );
 if (!existsSync(lock)) cpSync(join(js, "Cargo.lock"), lock);
 log(`${join(out, "rapier.mjs")}: ${(statSync(join(out, "rapier.mjs")).size / 1e6).toFixed(1)} MB`);

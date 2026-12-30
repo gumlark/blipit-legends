@@ -162,6 +162,10 @@ describe("checks by what changed", () => {
     expect(withUsers("engine", manifests)).toEqual(["engine"]);
   });
 
+  /** Written by the test that reads it, which also imports it, so it runs when the file changes. */
+  const WRITTEN_BY_ITS_TEST =
+    '"../../../../packages/engine/src/physics/headgearPoints.ts" in ../features/gameplay/engineAdapter/headgearShapes.test.ts';
+
   // The files that a pull request can change without running the unit tests that use them.
   it("no unit test uses browser tests or the help site, or reads a package's code as a file", () => {
     const READS =
@@ -171,7 +175,7 @@ describe("checks by what changed", () => {
       .flatMap(([file, source]) =>
         [...source.matchAll(READS)].map(([text]) => `${text} in ${file}`),
       );
-    expect(found).toEqual([]);
+    expect(found.filter((read) => read !== WRITTEN_BY_ITS_TEST)).toEqual([]);
   });
 
   it("no package runtime code uses files from outside it", () => {

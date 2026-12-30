@@ -764,9 +764,11 @@ const moveBall = (
     }
     // A miss is no touch. A pickup or bobble before the bag fixes a
     // grounder's status at contact, even if it first bounced fair.
+    // Once it struck a base it is fair for good, wherever it goes from there.
     if (
       foulTouch &&
       !inAir &&
+      !ball.path.strikes?.some((one) => one.tick <= gone && one.kind === "base") &&
       alongLine(touch.x, touch.z) < LEG &&
       !ball.path.points.some(
         ([t, x, , z]) => t >= ball.path.lands && t <= gone && alongLine(x, z) >= LEG,

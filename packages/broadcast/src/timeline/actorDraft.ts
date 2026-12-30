@@ -100,8 +100,16 @@ const TOGETHER = 0.1;
 /** Metres two hands that hold on to each other move apart and together all the same. */
 const DRIFT = 0.004;
 
+/** Radians that somebody turns along these keys, to and fro. */
+const turnedIn = (from: number, keys: { yaw: number }[]): number =>
+  keys.reduce((sum, { yaw }, i) => sum + Math.abs(yaw - (keys[i - 1]?.yaw ?? from)), 0);
+
 /** With time to spare, people first turn round, radians, and then set off. */
 const TURN_FIRST = 1.7;
+/** Radians a second at which they turn as they go when the way comes round to them. */
+const TURNS_ON = 3;
+/** Facing within this, radians, of where they go, they have come round. */
+const CAME_ROUND = 0.3;
 /** Metres a second and seconds: with faster or shorter than this left, there is no time for that. */
 const HURRY = 5;
 const LEISURE = 1.5;
@@ -321,10 +329,10 @@ export class ActorDraft {
   }
 
   /** Shapes the swing in progress at `t` once it is known where the ball goes. */
-  aimSwing(t: number, aim: MotionParams["aim"], impact?: MotionParams["impact"]): void {
+  aimSwing(t: number, aimed: Pick<MotionParams, "aim" | "impact" | "shape">): void {
     this.track.segments = this.track.segments.map((s) =>
       s.motion === "bat_swing" && s.t0 <= t && t < s.t1
-        ? { ...s, params: { ...s.params, aim, ...(impact && { impact }) } }
+        ? { ...s, params: { ...s.params, ...aimed } }
         : s,
     );
   }
@@ -555,11 +563,26 @@ export class ActorDraft {
     const turning = turnIn ?? 0.45 + 0.3 * Math.max(0, round / (Math.PI / 2) - 1);
     // Followed all the way round: past half a circle the shortest way would change sides.
     let toward = here.yaw;
-    const turned = keys.map((k) => {
+    let turned = keys.map((k) => {
       toward = turnBy(toward, k.yaw ?? toward, 1);
       const share = Math.min(1, (k.t - t0) / turning);
       return { ...k, yaw: here.yaw + (toward - here.yaw) * share };
     });
+    // Whoever sets off nearly backward turns to the side that the way then bends to, if it comes
+    // round to them soon.
+    const first = turnBy(here.yaw, heading, 1);
+    let ahead = first - Math.sign(first - here.yaw) * 2 * Math.PI;
+    let [last, since] = [here.yaw, t0];
+    let meets = false;
+    const other = keys.map((k) => {
+      ahead = turnBy(ahead, k.yaw ?? ahead, 1);
+      const most = TURNS_ON * (k.t - since);
+      last += Math.min(most, Math.max(-most, ahead - last));
+      since = k.t;
+      meets ||= Math.abs(ahead - last) < CAME_ROUND && k.t - t0 <= turning;
+      return { ...k, yaw: last };
+    });
+    if (meets && turnedIn(here.yaw, other) < turnedIn(here.yaw, turned)) turned = other;
     this.track.path.push(...turned);
     this.push(gait ?? gaitFor(topSpeed), t0, t1, 0);
     if (watch) this.track.segments[this.track.segments.length - 1].watch = watch;

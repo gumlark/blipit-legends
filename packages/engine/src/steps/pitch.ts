@@ -27,6 +27,7 @@ import {
   holdUp,
   isStrike,
   isSurelyIn,
+  keptShape,
   lateLook,
   pitchAtPlate,
   type Pitcher3D,
@@ -35,6 +36,7 @@ import {
   ruleOnCheck,
   sweptSwingAt,
   swingAt,
+  swungBat,
   throwPitch,
   umpireSeesStrike,
 } from "../physics";
@@ -206,7 +208,7 @@ export const chooseSwing = (work: Work, { flight }: At<"flight">, physics?: BatP
 
 const live = (
   work: Work,
-  physical: boolean,
+  physics: BatPhysics | undefined,
   from: Omit<PlayStart, "flight" | "going">,
   flight: PitchFlight,
   rest: Pick<At<"live">, "count" | "decided" | "pitch">,
@@ -220,7 +222,8 @@ const live = (
       flight: flight.arrives + (from.launch?.after ?? 0),
       going: game.now.going,
     },
-    physical,
+    physics !== undefined,
+    physics,
   );
   if (play.infieldFly) emit(work, { type: "infieldFly" });
   for (const out of play.outs) emit(work, { type: "out", out });
@@ -244,8 +247,21 @@ export const atThePlate = (
   const catcher = now.teams[fielding(game)].fielders.C;
   const glove = playerOf(game.setup, fielding(game), catcher).ratings;
   const ratings = batterRatings(game);
-  const answer: SwingAnswer = "at" in swing ? { ...swing, at: keep(swing.at, 4) } : swing;
-  emit(work, { type: "swing", batter: batter.id, answer });
+  const strategy = now.style ?? now.teams[batting(game)].strategy;
+  const by = { batter: ratings, side, strategy, strikes, protect: now.order === "protect" };
+  const answer: SwingAnswer =
+    "at" in swing
+      ? {
+          ...swing,
+          at: keep(swing.at, 4),
+          ...(swing.shape && { shape: keptShape(swing.shape) }),
+        }
+      : swing;
+  const bat =
+    physics && answer.swing === true && answer.shape
+      ? swungBat(answer, by, d, thrower(game).batterHeightCm)
+      : null;
+  emit(work, { type: "swing", batter: batter.id, answer, ...(bat && { bat }) });
   const check: CheckedSwing | null =
     swing.swing === "check" ? ruleOnCheck(holdUp(ratings, d), side, game.setup.umpires, d) : null;
   const say = (call: Call, correct = true, more: { deflection?: Launch; tip?: true } = {}) => {
@@ -277,8 +293,6 @@ export const atThePlate = (
     call = "swingingStrike";
     say(call);
   } else {
-    const strategy = now.style ?? now.teams[batting(game)].strategy;
-    const by = { batter: ratings, side, strategy, strikes, protect: now.order === "protect" };
     const result =
       swing.swing === "bunt"
         ? buntAt(flight, ratings, d)
@@ -296,7 +310,7 @@ export const atThePlate = (
       emit(work, { type: "contact", batter: batter.id, launch });
       return live(
         work,
-        physics !== undefined,
+        physics,
         { start: "contact", launch, batterRuns: true, bunt, away: null, outs: [] },
         flight,
         {
@@ -334,28 +348,22 @@ export const atThePlate = (
 
   if (after.ends === "strikeout") {
     if (away && canRunOnStrikeThree(now))
-      return live(work, physics !== undefined, { ...moving, batterRuns: true, outs: [] }, flight, {
+      return live(work, physics, { ...moving, batterRuns: true, outs: [] }, flight, {
         count,
         decided: "strikeout",
         pitch,
       });
     const out = strikeout(now, batter.id, catcher, 0);
     if (now.outs < 2 && ((away && onBase) || going))
-      return live(
-        work,
-        physics !== undefined,
-        { ...moving, batterRuns: false, outs: out.outs },
-        flight,
-        {
-          count,
-          decided: "strikeout",
-          pitch,
-        },
-      );
+      return live(work, physics, { ...moving, batterRuns: false, outs: out.outs }, flight, {
+        count,
+        decided: "strikeout",
+        pitch,
+      });
     return dead(out);
   }
   if ((away && onBase) || going)
-    return live(work, physics !== undefined, { ...moving, batterRuns: false, outs: [] }, flight, {
+    return live(work, physics, { ...moving, batterRuns: false, outs: [] }, flight, {
       count,
       decided: null,
       pitch,
@@ -443,18 +451,22 @@ export const tickLive = (
       fieldedBy: play.fielders.find((f) => f.id === play.firstUp)?.spot ?? null,
       launch: play.launch,
       landing: play.landing,
-      ...(isRobbed(play, setup) && { robbed: true as const }),
+      ...(isRobbed(play, setup, physics) && { robbed: true as const }),
       track: play.track,
     },
   });
 };
 
 /** Would it have gone over the fence if nobody had caught it? */
-const isRobbed = ({ caught, launch, landing }: At<"live">["play"], { weather }: Setup): boolean =>
+const isRobbed = (
+  { caught, launch, landing }: At<"live">["play"],
+  { weather }: Setup,
+  physics?: BatPhysics,
+): boolean =>
   caught &&
   launch !== null &&
   !isSurelyIn(...landing!, weather?.park) &&
-  battedPath(launch, 0, weather).leaves?.how === "fence";
+  battedPath(launch, 0, weather, physics, 0.5).leaves?.how === "fence";
 
 /** A pitch that got away counts only when someone moved up on it, a stolen base aside. */
 const gotSomewhere = (play: At<"live">["play"], stealing: PlayerId | undefined): boolean =>

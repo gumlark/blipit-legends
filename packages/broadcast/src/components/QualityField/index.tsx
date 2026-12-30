@@ -2,17 +2,18 @@ import * as React from "react";
 
 import styled from "styled-components";
 
+import { isTouch } from "../../isTouch";
 import type { PictureSize } from "../../renderer/scene/BroadcastScene";
+import { Field } from "../panel/styles";
+import { Note } from "../panel/styles";
 import type { PictureControls } from "../props";
 import type { BroadcastSettings, QualityChoice } from "../settings";
 import { QUALITY_OPTIONS, qualityOptions, RESOLUTION_OPTIONS } from "../settings";
-import { Field } from "../SettingsPanel/styles";
 import { SelectBox } from "../shared.styles";
-import { Note } from "../VoicePackSection/styles";
 
 type Props = {
   settings: Pick<BroadcastSettings, "quality" | "renderScale">;
-  picture: PictureControls;
+  picture: Pick<PictureControls, "autoLevel" | "size">;
   onChange: (patch: Partial<BroadcastSettings>) => void;
 };
 
@@ -40,6 +41,9 @@ const readout = (size: PictureSize | null) => {
   return parts.join(" ");
 };
 
+const ULTRA_ON_A_PHONE =
+  " Ultra draws the fullest crowd but uses a lot of battery and memory. If it's too much for this device, 3D goes back to a lighter picture.";
+
 const PictureField = styled(Field)`
   display: flex;
   flex-wrap: wrap;
@@ -47,7 +51,7 @@ const PictureField = styled(Field)`
   margin-bottom: ${({ theme }) => theme.spacing.sm};
 
   select {
-    flex: 1 1 11em;
+    flex: 0 1 12em;
     max-width: 100%;
     min-height: ${({ theme }) => theme.sizes.btnLg};
   }
@@ -70,7 +74,14 @@ const QualityField: React.FunctionComponent<Props> = ({ settings, picture, onCha
   }, []);
 
   const offered = qualityOptions();
+  const isUltraOffered = offered.some(({ value }) => value === "ultra");
+  const ultra =
+    isUltraOffered && (isTouch() ? ULTRA_ON_A_PHONE : " Ultra draws the fullest crowd.");
   const levelName = QUALITY_OPTIONS.find(({ value }) => value === autoLevel)?.label;
+  const nameOf = (value: QualityChoice, label: string) => {
+    if (value === "auto") return `Automatic (${levelName})`;
+    return value === "ultra" && isTouch() ? `${label} (heavy)` : label;
+  };
   return (
     <>
       <PictureField>
@@ -82,16 +93,14 @@ const QualityField: React.FunctionComponent<Props> = ({ settings, picture, onCha
         >
           {offered.map(({ value, label }) => (
             <option key={value} value={value}>
-              {value === "auto" ? `Automatic (${levelName})` : label}
+              {nameOf(value, label)}
             </option>
           ))}
         </SelectBox>
       </PictureField>
       <Note id={qualityHint}>
-        Low keeps things simple for older phones.{" "}
-        {offered.length === QUALITY_OPTIONS.length && "Ultra shows the most crowd detail. "}
-        Automatic picks a preset, learns from how smoothly it runs and adjusts resolution for
-        smoother play.
+        Automatic picks what runs smoothly on this device and adjusts as you play. Low suits older
+        phones.{ultra}
       </Note>
       <PictureField>
         3D resolution
@@ -113,9 +122,7 @@ const QualityField: React.FunctionComponent<Props> = ({ settings, picture, onCha
         </SelectBox>
       </PictureField>
       <Note id={hint}>
-        100% uses the selected quality preset’s starting pixel dimensions. These can differ from
-        your screen’s native resolution. Lower the percentage for smoother motion or raise it for
-        sharper detail. Text stays sharp.
+        Lower runs smoother, higher looks sharper. Text stays sharp.
         {renderScale === 125 &&
           " The boost stops at 8.3 million pixels (4K), 3× pixel density or your device’s limit."}
       </Note>

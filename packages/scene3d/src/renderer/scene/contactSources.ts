@@ -5,19 +5,28 @@ import { ANKLE_HEIGHT, BALL_HEIGHT } from "../../motion/skeleton";
 import type { BoneName } from "../../motion/types";
 
 /** World-space underside at each end of the footprint. Read synchronously. */
-export type Span = (a: Vector3, b: Vector3, width: number) => void;
-export const contactSources = new WeakMap<Object3D, (span: Span) => void>();
+export type Span = (a: Vector3, b: Vector3, width: number, dark?: number) => void;
+/** The shadow of a round thing, however high it is. `share` is how much of it to draw, 0 to 1. */
+export type Cast = (underside: Vector3, radius: number, share: number) => void;
+export const contactSources = new WeakMap<Object3D, (span: Span, cast: Cast) => void>();
 
 // Reused across actors. Only the park's frame pass calls these functions.
 const a = new Vector3();
 const b = new Vector3();
 
+/** Drawn this many times larger than life, the ball is too far away for the shadow map. */
+export const FAR_BALL = 1.5;
+
 export const shadowBall = (mesh: Object3D) => {
-  contactSources.set(mesh, (span) => {
+  contactSources.set(mesh, (span, cast) => {
     // Growth in a wide shot affects the radius. Spin never moves the underside.
     const radius = BALL_RADIUS * mesh.scale.x;
     a.setFromMatrixPosition(mesh.matrixWorld).y -= radius;
-    span(a, a, radius * 2.15);
+    // Hardly any light gets in under a ball. The shadow map leaves a lit gap there, and with that
+    // the ball seems to float.
+    span(a, a, radius * 2.1, 0.92);
+    const share = Math.min(1, (mesh.scale.x - 1) / (FAR_BALL - 1));
+    if (share > 0) cast(a, radius, share);
   });
 };
 

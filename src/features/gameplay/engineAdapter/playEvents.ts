@@ -91,6 +91,7 @@ const recordedPitch = ({
         flight: pitch.flight,
         call,
         swing: swungOrNot(swing.answer, check?.went ?? false),
+        ...(swing.bat && { bat: swing.bat }),
         ...(check && { check: { went: check.went, by: check.by } }),
         ...(tip && { tip }),
         launch: over.launch ?? deflection ?? null,

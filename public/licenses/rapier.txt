@@ -1,4 +1,4 @@
-Rapier 0.21.0, Copyright 2020 Dimforge EURL. Changed: added RigidBody.setAllowFastRotation.
+Rapier 0.21.0, Copyright 2020 Dimforge EURL. Changed: added RigidBody.setAllowFastRotation; rolling balls no longer sink into the ground (https://github.com/dimforge/rapier/pull/1071 by Paul Robello).
 
                                  Apache License
                            Version 2.0, January 2004

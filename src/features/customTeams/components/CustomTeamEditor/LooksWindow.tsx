@@ -1,5 +1,6 @@
 import * as React from "react";
 
+import { SaveBtn } from "@gumlark/blipit-components/game/TeamEditor/styles";
 import {
   Actions,
   Body,
@@ -15,7 +16,6 @@ import type { EditorPlayer, EditorState, RosterSection } from "./editorState";
 import { LOOK_PARTS, type LookPart, withGear } from "./playerParts";
 import { Chip, Chips, WindowBody } from "./playerStyles";
 import { rollMany } from "./randomLooks";
-import { SaveBtn } from "./styles";
 
 type Who = "all" | RosterSection;
 
@@ -148,6 +148,7 @@ export const LooksWindow: React.FunctionComponent<Props> = ({
         <WayOutButton ref={focusRef} type="button" onClick={onClose}>
           Cancel
         </WayOutButton>
+        {/* As round as the way out beside it, which every window shares. */}
         <SaveBtn
           type="button"
           disabled={ids.length === 0 || parts.length === 0}

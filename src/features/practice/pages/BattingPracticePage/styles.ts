@@ -1,3 +1,4 @@
+import { PlayBallButton } from "@feat/exhibition/styles";
 import { mq } from "@shared/utils/mediaQueries";
 import styled from "styled-components";
 
@@ -94,6 +95,8 @@ export const Setup = styled.div`
 
 /** The button stays at the bottom of the screen for as long as its own place is below that. */
 export const InReach = styled.div`
+  display: flex;
+  gap: ${({ theme }) => theme.spacing.sm};
   position: sticky;
   bottom: 0;
   z-index: 1;
@@ -106,7 +109,17 @@ export const InReach = styled.div`
   button {
     min-height: ${({ theme }) => theme.sizes.btnLg};
     margin: 0;
+    padding-inline: ${({ theme }) => theme.spacing.lg};
   }
+`;
+
+export const StartOver = styled(PlayBallButton)`
+  flex: none;
+  width: auto;
+  white-space: nowrap;
+  background: transparent;
+  border: 1px solid ${({ theme }) => theme.colors.accentPrimary};
+  color: ${({ theme }) => theme.colors.accentPrimary};
 `;
 
 /** Room under the picture, so that the footer shows and a finger has something to scroll by. */

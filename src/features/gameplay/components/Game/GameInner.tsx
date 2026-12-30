@@ -967,7 +967,8 @@ const GameInner: React.FunctionComponent<Props> = ({
             </ActionBtn>
           }
         >
-          Your game is safe. Graphics quality and 3D resolution are in the broadcast settings.
+          Your game is safe. Graphics quality and 3D resolution are under the gear, in Picture
+          quality.
         </GameNote>
       )}
       {notOpened && gameElsewhere && !gameActive && (

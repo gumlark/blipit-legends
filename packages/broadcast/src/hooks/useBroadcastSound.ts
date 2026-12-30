@@ -5,7 +5,7 @@ import { showBefore } from "@blipit/scene3d/timeline/shows";
 import type { BoothBeat, Cue } from "@blipit/scene3d/timeline/types";
 import { useGamePlace } from "@feat/gameplay/context/gamePlace";
 import type { State } from "@feat/gameplay/context/index";
-import { setAnnouncementsSuppressed } from "@feat/gameplay/utils/announce";
+import { setAnnouncementsSuppressed, setChimeShare } from "@feat/gameplay/utils/announce";
 
 import { createStadiumAudio } from "../audio/index";
 import type { AudioChannel, CrowdMusic, StadiumAudio } from "../audio/types";
@@ -22,7 +22,13 @@ import {
 import type { BoothLine, VoiceEngine, VoiceEngineKind } from "../booth/types";
 import { gameOf } from "../booth/writer/commercials";
 import type { BroadcastSettings } from "../components/settings";
-import { effectiveVolume, hearsShows, isInPark } from "../components/settings";
+import {
+  channelVolume,
+  effectiveVolume,
+  hearsShows,
+  isInPark,
+  overallVolume,
+} from "../components/settings";
 import { type Clip, RATE } from "../director/Director";
 import type { PlayScript } from "../timeline/playScript";
 import { RUNDOWN } from "../timeline/pregame";
@@ -161,6 +167,7 @@ export const useBroadcastSound = (options: Options): BroadcastSound => {
       );
     audioRef.current?.setOnAir(!isInPark(now.watching));
     engineRef.current?.setVolume(effectiveVolume(now, "booth"));
+    setChimeShare(overallVolume(now));
   }, []);
 
   React.useEffect(() => {
@@ -266,6 +273,8 @@ export const useBroadcastSound = (options: Options): BroadcastSound => {
   }, [identity, game, applyVolumes, onCaption]);
 
   React.useEffect(applyVolumes, [applyVolumes, settings, musicMaster]);
+  // The chime is the app's own and goes on without the broadcast.
+  React.useEffect(() => () => setChimeShare(1), []);
 
   React.useEffect(() => {
     audioRef.current?.setPaused(paused);
@@ -298,7 +307,7 @@ export const useBroadcastSound = (options: Options): BroadcastSound => {
 
   const readsLineups = React.useCallback((game: State) => {
     const { settings: now } = latest.current;
-    if (effectiveVolume(now, "booth") === 0) return false;
+    if (channelVolume(now, "booth") === 0) return false;
     const { away, home, clear } = RUNDOWN.realistic;
     const seconds = Math.min(home! - away!, clear - home!);
     return canReadLineups(game, {
@@ -361,7 +370,7 @@ export const useBroadcastSound = (options: Options): BroadcastSound => {
 
   const whenReady = React.useCallback(async () => {
     const { settings: now } = latest.current;
-    if (now.pacing === "instant" || effectiveVolume(now, "booth") === 0) return;
+    if (now.pacing === "instant" || channelVolume(now, "booth") === 0) return;
     const patience = new Promise((resolve) => setTimeout(resolve, BOOTH_PATIENCE_MS));
     await Promise.race([
       patience,

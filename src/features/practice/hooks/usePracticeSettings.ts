@@ -5,6 +5,7 @@ import { useLocalStorage } from "usehooks-ts";
 import { levelOf } from "../utils/ladder";
 import type { Family } from "../utils/pitches";
 import { isFamily } from "../utils/pitches";
+import { type Height, HEIGHTS } from "../utils/words";
 
 /** Who was picked last, by id. Any of them may be gone by now. */
 export interface Picked {
@@ -25,6 +26,9 @@ export interface BattingSettings {
   /** The first lesson is over, or was skipped. */
   taught: boolean;
   picked: Picked;
+  /** The finger also says where the swing goes, up or down. Otherwise `height` does. */
+  flicks: boolean;
+  height: Height;
   /** The strike zone is drawn. */
   box: boolean;
   /** The outline of the zone fills up until it is time to swing. */
@@ -42,6 +46,8 @@ const NEW: BattingSettings = {
   family: "mix",
   taught: false,
   picked: {},
+  flicks: true,
+  height: "level",
   box: true,
   timing: true,
   swipe: true,
@@ -65,6 +71,8 @@ export const useBattingSettings = (): [
       family: isFamily(stored?.family) ? stored.family : NEW.family,
       taught: stored?.taught === true,
       picked: stored?.picked ?? NEW.picked,
+      flicks: stored?.flicks !== false,
+      height: HEIGHTS.find(({ value }) => value === stored?.height)?.value ?? NEW.height,
       box: stored?.box !== false,
       timing: stored?.timing !== false,
       swipe: stored?.swipe !== false,

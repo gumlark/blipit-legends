@@ -77,7 +77,7 @@ export const TextButton = styled.button`
   padding: 0 ${({ theme }) => theme.spacing.lg};
   background: ${({ theme }) => theme.colors.accentPrimary};
   border: 0;
-  border-radius: ${({ theme }) => theme.radii.pill};
+  border-radius: ${({ theme }) => theme.radii.lg};
   color: ${({ theme }) => theme.colors.btnPrimaryText};
   font: inherit;
   font-size: ${({ theme }) => theme.fontSizes.md};

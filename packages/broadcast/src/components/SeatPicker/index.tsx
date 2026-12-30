@@ -17,7 +17,8 @@ import {
   wallHidesScreen,
 } from "@blipit/scene3d/renderer/seat/seats";
 
-import { QuietButton, SelectBox, TextButton } from "../shared.styles";
+import { ChoiceButton } from "../panel/styles";
+import { SelectBox } from "../shared.styles";
 import {
   Favorites,
   Grass,
@@ -25,6 +26,7 @@ import {
   Hint,
   Infield,
   Map,
+  Plan,
   Sections,
   SectionShape,
   Slider,
@@ -52,7 +54,10 @@ const VIEW = (() => {
   return [left, top, Math.max(...xs) + 3 - left, Math.max(...zs) + 3 - top].join(" ");
 })();
 
-/** A map of the ballpark to choose a seat on. Every section is also in the list below it. */
+const show = (e: React.SyntheticEvent<HTMLElement>) =>
+  e.currentTarget.scrollIntoView?.({ block: "nearest", inline: "center" });
+
+/** A map of the ballpark to choose a seat on. Every section is also in the list beside it. */
 const SeatPicker: React.FunctionComponent<Props> = ({ seat, onChoose }) => {
   const choice = seat ?? DEFAULT_SEAT;
   const here = seatFor(choice);
@@ -68,23 +73,23 @@ const SeatPicker: React.FunctionComponent<Props> = ({ seat, onChoose }) => {
       <Favorites aria-label="Good seats" role="group">
         {FAVORITE_SEATS.map(({ label, seat: favorite }) => {
           const chosen = favorite.section === here.section && favorite.row === choice.row;
-          const Favorite = chosen ? TextButton : QuietButton;
           return (
-            <Favorite
+            <ChoiceButton
               key={label}
               type="button"
               aria-pressed={chosen}
               onClick={(e) => {
-                e.currentTarget.scrollIntoView?.({ block: "nearest", inline: "center" });
+                show(e);
                 onChoose(favorite);
               }}
+              // Browsers leave a button alone that is half in sight.
+              onFocus={show}
             >
               {label}
-            </Favorite>
+            </ChoiceButton>
           );
         })}
       </Favorites>
-      {screen && <Hint>{screen}</Hint>}
       <Sections>
         <SelectBox
           value={here.section}
@@ -98,43 +103,46 @@ const SeatPicker: React.FunctionComponent<Props> = ({ seat, onChoose }) => {
           ))}
         </SelectBox>
       </Sections>
-      <Slider>
-        <span>Row {rowNumber(choice)}</span>
-        <input
-          type="range"
-          min={0}
-          max={steps.rows}
-          value={Math.round(choice.row * steps.rows)}
-          onChange={(e) => pick({ row: Number(e.target.value) / Math.max(1, steps.rows) })}
-          aria-label="Row, front to back"
-          aria-valuetext={`Row ${rowNumber(choice)}`}
-        />
-        <span>Seat {place + 1}</span>
-        <input
-          type="range"
-          min={0}
-          max={steps.places}
-          value={place}
-          onChange={(e) => pick({ place: Number(e.target.value) / Math.max(1, steps.places) })}
-          aria-label="Seat along the row"
-          aria-valuetext={`Seat ${place + 1}`}
-        />
-      </Slider>
-      <Map viewBox={VIEW} aria-hidden="true">
-        <Grass d={FIELD} />
-        <Infield d={DIAMOND} />
-        <Video x={screenX - 13} y={screenZ - 4} width={26} height={8} rx={2} />
-        {SHAPES.map(({ id, path }) => (
-          <SectionShape
-            key={id}
-            d={path}
-            data-section={id}
-            $chosen={id === here.section}
-            onClick={() => pick({ section: id })}
+      <Plan>
+        <Map viewBox={VIEW} aria-hidden="true">
+          <Grass d={FIELD} />
+          <Infield d={DIAMOND} />
+          <Video x={screenX - 13} y={screenZ - 4} width={26} height={8} rx={2} />
+          {SHAPES.map(({ id, path }) => (
+            <SectionShape
+              key={id}
+              d={path}
+              data-section={id}
+              $chosen={id === here.section}
+              onClick={() => pick({ section: id })}
+            />
+          ))}
+          <Here cx={here.x} cy={here.z} r={4} />
+        </Map>
+        <Slider>
+          <span>Row {rowNumber(choice)}</span>
+          <input
+            type="range"
+            min={0}
+            max={steps.rows}
+            value={Math.round(choice.row * steps.rows)}
+            onChange={(e) => pick({ row: Number(e.target.value) / Math.max(1, steps.rows) })}
+            aria-label="Row, front to back"
+            aria-valuetext={`Row ${rowNumber(choice)}`}
           />
-        ))}
-        <Here cx={here.x} cy={here.z} r={4} />
-      </Map>
+          <span>Seat {place + 1}</span>
+          <input
+            type="range"
+            min={0}
+            max={steps.places}
+            value={place}
+            onChange={(e) => pick({ place: Number(e.target.value) / Math.max(1, steps.places) })}
+            aria-label="Seat along the row"
+            aria-valuetext={`Seat ${place + 1}`}
+          />
+        </Slider>
+      </Plan>
+      {screen && <Hint>{screen}</Hint>}
       <Hint>
         You hear the crowd, the organ and the stadium announcer. Drag the picture to look around.
         Pinch or scroll to lean in, and further to raise your binoculars.

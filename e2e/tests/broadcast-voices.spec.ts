@@ -4,6 +4,7 @@ import {
   enter3D,
   fastForward,
   importTeamsFixture,
+  openSettingsPage,
   resetAppState,
   SOFTWARE_3D,
   waitForPicture,
@@ -88,6 +89,11 @@ const openSettings = async (page: Page): Promise<Locator> => {
   }
   await expect(panel).toBeVisible();
   return panel;
+};
+
+const openVoices = async (page: Page): Promise<Locator> => {
+  await openSettings(page);
+  return openSettingsPage(page, "Captions and voices");
 };
 
 const lineCount = async (page: Page): Promise<number> => (await spokenLines(page)).length;
@@ -188,7 +194,7 @@ const studioGame = async (
   const download = await serveStudioVoices(context, options);
   await startGame(page, { pacing: "fast" });
   await hearMore(page, 1);
-  return { download, panel: await openSettings(page) };
+  return { download, panel: await openVoices(page) };
 };
 
 test.describe("Recorded announcers", { tag: "@desktop-only" }, () => {
@@ -366,7 +372,7 @@ test.describe("Studio voice download", { tag: "@desktop-only" }, () => {
     await expect(setup.getByRole("progressbar")).toBeVisible();
     await playBall(page);
     await hearMore(page, 1);
-    const panel = await openSettings(page);
+    const panel = await openVoices(page);
     await expect(panel.getByRole("progressbar", { name: "Studio voices download" })).toBeVisible();
     await voiceInUse(panel, "This device's voice");
     const before = await lineCount(page);
@@ -388,7 +394,7 @@ test.describe("Studio voice download", { tag: "@desktop-only" }, () => {
     await playBall(page);
     await hearMore(page, 1);
     await expect(page.getByTestId("voice-question")).toHaveCount(0);
-    const panel = await openSettings(page);
+    const panel = await openVoices(page);
     await expect(panel.getByRole("button", { name: /^Download \(/ })).toBeVisible();
     await expect(panel.getByRole("button", { name: "Later" })).toHaveCount(0);
     await goToNewGame(page);
@@ -516,7 +522,7 @@ test.describe("Studio voice download", { tag: "@desktop-only" }, () => {
     expect(said.every((line) => line.by === "device")).toBe(true);
     await goToNewGame(page);
     await playBall(page);
-    const again = await openSettings(page);
+    const again = await openVoices(page);
     await expect(again).toContainText(tooSlow);
     await hearMore(page, 2, "device");
     expect((await spokenLines(page)).some((line) => line.by === "studio")).toBe(false);

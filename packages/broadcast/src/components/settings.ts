@@ -10,7 +10,7 @@ import { useLocalStorage } from "usehooks-ts";
 
 import type { AudioChannel } from "../audio/types";
 import type { CommentaryStyle, VoiceEngineKind } from "../booth/types";
-import { isTouch } from "../isTouch";
+import { isAppleTouch } from "../isTouch";
 import { SPEED_SLOW, SPEED_STEPS } from "./pacing";
 
 export type CameraChoice = "auto" | "free" | ShotKind;
@@ -57,11 +57,17 @@ export interface BroadcastSettings {
   motion: "device" | "reduce";
   /** Single-letter shortcuts; can be turned off for speech-input users. */
   shortcuts: boolean;
+  /** Over all the channels below, which keep their own levels. */
+  sound: number;
+  soundOff: boolean;
   volumes: Record<AudioChannel, number>;
   muted: Record<AudioChannel, boolean>;
 }
 
 type Option<T> = { value: T; label: string };
+
+export const labelOf = <T>(options: Option<T>[], value: T): string =>
+  options.find((option) => option.value === value)?.label ?? "";
 
 export const WATCH_OPTIONS: Option<Watching>[] = [
   { value: "tv", label: "TV" },
@@ -76,7 +82,7 @@ export const CAPTION_SIZES: Option<BroadcastSettings["captionSize"]>[] = [
 ];
 
 export const MOTION_OPTIONS: Option<BroadcastSettings["motion"]>[] = [
-  { value: "device", label: "Follow device" },
+  { value: "device", label: "Same as my device" },
   { value: "reduce", label: "Reduce" },
 ];
 
@@ -88,14 +94,14 @@ export const PACING_OPTIONS: Option<Pacing>[] = [
 ];
 
 export const CAMERA_OPTIONS: Option<CameraChoice>[] = [
-  { value: "auto", label: "Broadcast director" },
+  { value: "auto", label: "Follow the action" },
   { value: "center_field", label: "Center field" },
   { value: "behind_plate", label: "Behind the plate" },
   { value: "behind_pitcher", label: "Behind the pitcher" },
   { value: "infield_action", label: "Infield" },
   { value: "wide", label: "Wide" },
   { value: "overview", label: "Overhead" },
-  { value: "free", label: "Free view" },
+  { value: "free", label: "Move it yourself" },
 ];
 
 export const QUALITY_OPTIONS: Option<QualityChoice>[] = [
@@ -107,14 +113,14 @@ export const QUALITY_OPTIONS: Option<QualityChoice>[] = [
 ];
 
 /**
- * Ultra takes more memory than a phone's browser gives a page, which then ends without a word.
- * One saved before phones stopped offering it goes, with the resolution chosen for it.
+ * Ultra takes more memory than an iPhone or iPad gives a page, which then ends without a word.
+ * One saved before they stopped offering it goes, with the resolution chosen for it.
  */
 export const qualityOptions = (): Option<QualityChoice>[] =>
-  isTouch() ? QUALITY_OPTIONS.filter(({ value }) => value !== "ultra") : QUALITY_OPTIONS;
+  isAppleTouch() ? QUALITY_OPTIONS.filter(({ value }) => value !== "ultra") : QUALITY_OPTIONS;
 
 const forDevice = (settings: BroadcastSettings): BroadcastSettings =>
-  settings.quality === "ultra" && isTouch()
+  settings.quality === "ultra" && isAppleTouch()
     ? {
         ...settings,
         quality: "auto",
@@ -146,7 +152,7 @@ export const CHANNELS: Option<AudioChannel>[] = [
   { value: "crowd", label: "Crowd" },
   { value: "effects", label: "Field sounds" },
   { value: "music", label: "Stadium music" },
-  { value: "pa", label: "PA announcer" },
+  { value: "pa", label: "Stadium announcer" },
 ];
 
 export const DEFAULT_BROADCAST_SETTINGS: BroadcastSettings = {
@@ -166,6 +172,8 @@ export const DEFAULT_BROADCAST_SETTINGS: BroadcastSettings = {
   captionSize: "standard",
   motion: "device",
   shortcuts: true,
+  sound: 1,
+  soundOff: false,
   volumes: { booth: 1, crowd: 0.7, effects: 0.8, music: 0.6, pa: 0.6 },
   muted: { booth: false, crowd: false, effects: false, music: false, pa: false },
 };
@@ -179,11 +187,13 @@ const pick = <T>(options: Option<T>[], value: unknown, fallback: T): T =>
 const flag = (value: unknown, fallback: boolean): boolean =>
   typeof value === "boolean" ? value : fallback;
 
+const isLevel = (value: unknown): value is number =>
+  typeof value === "number" && value >= 0 && value <= 1;
+
 const seatOf = (value: unknown): SeatChoice | null => {
   if (!isRecord(value)) return null;
   const { section, row, place } = value;
-  const share = (v: unknown): v is number => typeof v === "number" && v >= 0 && v <= 1;
-  if (!Number.isInteger(section) || (section as number) < 0 || !share(row) || !share(place))
+  if (!Number.isInteger(section) || (section as number) < 0 || !isLevel(row) || !isLevel(place))
     return null;
   return { section: section as number, row, place };
 };
@@ -221,12 +231,14 @@ export const sanitizeBroadcastSettings = (raw: unknown): BroadcastSettings => {
     captionSize: pick(CAPTION_SIZES, source.captionSize, defaults.captionSize),
     motion: pick(MOTION_OPTIONS, source.motion, defaults.motion),
     shortcuts: flag(source.shortcuts, defaults.shortcuts),
+    sound: isLevel(source.sound) ? source.sound : defaults.sound,
+    soundOff: flag(source.soundOff, defaults.soundOff),
     volumes: { ...defaults.volumes },
     muted: { ...defaults.muted },
   };
   for (const { value: channel } of CHANNELS) {
     const volume = volumes[channel];
-    if (typeof volume === "number" && volume >= 0 && volume <= 1) result.volumes[channel] = volume;
+    if (isLevel(volume)) result.volumes[channel] = volume;
     result.muted[channel] = flag(muted[channel], defaults.muted[channel]);
   }
   const announcers = isRecord(source.announcers) ? source.announcers : {};
@@ -249,9 +261,17 @@ export const sanitizeBroadcastSettings = (raw: unknown): BroadcastSettings => {
   return result;
 };
 
+/** A channel's own level. Choices go by this one: turning everything down switches nobody off. */
+export const channelVolume = (settings: BroadcastSettings, channel: AudioChannel): number =>
+  settings.muted[channel] ? 0 : settings.volumes[channel];
+
+/** The level over everything, the alert chime included. */
+export const overallVolume = ({ sound, soundOff }: BroadcastSettings): number =>
+  soundOff ? 0 : sound;
+
 /** What the mixer should play for a channel right now. */
 export const effectiveVolume = (settings: BroadcastSettings, channel: AudioChannel): number =>
-  settings.muted[channel] ? 0 : settings.volumes[channel];
+  channelVolume(settings, channel) * overallVolume(settings);
 
 /** The game says when it is played. The setting is left for games saved before they had a time. */
 export const timeOfDayOf = (
@@ -261,7 +281,7 @@ export const timeOfDayOf = (
 
 /** "Off" is the commentary channel muted, so this and the volume control always agree. */
 export const announcerChoice = (settings: BroadcastSettings): AnnouncerChoice =>
-  effectiveVolume(settings, "booth") === 0 ? "off" : settings.commentary;
+  channelVolume(settings, "booth") === 0 ? "off" : settings.commentary;
 
 /** Inside the ballpark, where there are no television graphics, cameras or replays by themselves. */
 export const isInPark = (watching: Watching): boolean => watching === "seat" || watching === "eyes";
@@ -271,17 +291,18 @@ export const isInPark = (watching: Watching): boolean => watching === "seat" || 
  * announcers are talking through the break.
  */
 export const hearsShows = (settings: BroadcastSettings): boolean =>
-  isInPark(settings.watching) && effectiveVolume(settings, "booth") === 0;
+  isInPark(settings.watching) && channelVolume(settings, "booth") === 0;
 
 /**
  * Whether the game goes on as sound while nobody can see it: with announcers on television or on
  * the radio, as long as their voice may speak behind another app. Browsers silence the device's own
  * voice there, and at Instant pace nobody speaks at all. The radio alone also goes on without
- * announcers, with the sound of the park; a seat in the park is for looking.
+ * announcers, with the sound of the park; a seat in the park is for looking. With all sound off
+ * there is nothing to go on as.
  */
 export const goesOnUnseen = (settings: BroadcastSettings, voice: VoiceEngineKind): boolean => {
   const { watching, pacing } = settings;
-  if (isInPark(watching) || pacing === "instant") return false;
+  if (isInPark(watching) || pacing === "instant" || overallVolume(settings) === 0) return false;
   if (announcerChoice(settings) === "off") return watching === "radio";
   return voice !== "device" && voice !== "silent";
 };

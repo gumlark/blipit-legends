@@ -80,7 +80,7 @@ afterEach(() => {
 });
 
 /** Reported from an iPhone: "It is infinite looping reloading the page". */
-test("Ultra at 125% on an iPhone ends the page once, not over and over", async () => {
+test("Ultra at 125% on a phone ends the page once, not over and over", async () => {
   choose({ quality: "ultra", renderScale: 125, captions: false });
   expect(await pageDies()).toBeNull();
   expect(await pageDies()).toBe("lighter");
@@ -137,6 +137,14 @@ test("a page that ends after a while was no trap: only Automatic learns from it"
   expect(settings()).toEqual({ quality: "auto", renderScale: 75 });
   const { autoQuality } = await import("./pictureLevel");
   expect(autoQuality()).toBe("low");
+});
+
+test("Ultra that ends a phone's page after a while is not opened again", async () => {
+  device({ cores: 8 });
+  choose({ quality: "ultra", renderScale: 100 });
+  await pageDies(200);
+  expect(await nextPage()).toBe("lighter");
+  expect(settings()).toEqual({ quality: "auto", renderScale: 100 });
 });
 
 test("a slow phone that loads for a minute and then dies is trapped all the same", async () => {

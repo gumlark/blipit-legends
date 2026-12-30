@@ -3,9 +3,10 @@ import * as React from "react";
 import type { VoiceEngineKind } from "../../booth/types";
 import type { PackState } from "../../booth/voice/pack";
 import { useStudioVoices } from "../../voices/useStudioVoices";
+import { Note } from "../panel/styles";
 import type { VoiceControls } from "../props";
 import { QuietButton } from "../shared.styles";
-import { Buttons, Note, Progress, Status } from "./styles";
+import { Buttons, Progress, Status } from "./styles";
 
 const KIND_LABELS: Record<VoiceEngineKind, string> = {
   recorded: "Recorded announcers",
