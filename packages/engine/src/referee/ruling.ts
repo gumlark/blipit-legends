@@ -126,7 +126,9 @@ export const ruleOnPlay = (
   const was = (id: PlayerId): OnBase =>
     now.bases.find((r) => r?.id === id) ?? { id, pitcher, earned: !now.spared };
   const batterRan = play.start === "contact";
-  const mistake = play.errors.find((e) => e.effort === "routine")?.tick ?? Infinity;
+  // A fly that came out of one glove and stayed in another is a catch, and no mistake.
+  const slip = play.errors.find((e) => e.effort === "routine" && !(play.caught && e.inAir));
+  const mistake = slip?.tick ?? Infinity;
   const flown = scored.filter((s) => onTheirOwn(s.tick, mistake)).length;
   let result = decided ?? (batterRan ? judgeBatter(play, batter, flown) : null);
   if (cut && batterRan) {

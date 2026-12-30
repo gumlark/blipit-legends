@@ -1,7 +1,7 @@
 /**
  * Hulls around the drawn helmets, masks and heads: x, y and z of each point in mm from the joint
  * between neck and skull, the face along z and the left ear along x. Made from the 3D models by
- * headgearShapes.test.ts of the app, with -u. Don't change them by hand.
+ * headgearShapes.test.ts of packages/broadcast, with -u. Don't change them by hand.
  */
 export const HEADGEAR_POINTS: Record<"helmet" | "mask" | "head", readonly (readonly number[])[]> = {
   helmet: [

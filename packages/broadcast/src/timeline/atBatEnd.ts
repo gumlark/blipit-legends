@@ -14,6 +14,7 @@ import { bagSpot } from "./fielding";
 import { chaseFoul } from "./followTrack";
 import type { FoulPlan } from "./foulBall";
 import { followFoul, foulLaunch, intoNet, planFoul } from "./foulBall";
+import { hearStrikes } from "./hearStrikes";
 import { throughNet } from "./intoBigNet";
 import { intoTheSeats } from "./intoTheSeats";
 import { netLoudness } from "./netLoudness";
@@ -24,6 +25,7 @@ import { nearestPart, staysOn } from "./plunk";
 import { GOES_DOWN, reactionTo } from "./plunkReaction";
 import { recordedPitchOf } from "./recordedPitch";
 import type { ScriptDraft } from "./scriptDraft";
+import { feelStrikes } from "./struckMask";
 
 /** Metres a second to first on a walk: an easy jog, or a run when the viewer is in a hurry. */
 const STROLL = 3.4;
@@ -198,7 +200,7 @@ const hitByPitch = (
   const from = staysOn(batter, plunk, leaves);
   draft.fly(flight(t, leaves, body, from, [0, 0, 0]));
   dropsOff(draft, { t: leaves, from, part, vary });
-  draft.sound(t, "glove_catch", body, 0.6);
+  draft.sound(t, "body", body, 0.8);
   // Both arms go up: the ball is dead. Nobody calls the pitch.
   callIt(draft, "ump_plate", { t: t + 0.6, call: "foul", silent: true });
   draft.revealAt = t + 0.6;
@@ -305,6 +307,9 @@ const ARMS_UP = 0.5;
 /** Seconds for which a ball in the net is worth watching. */
 const IN_NET = 0.7;
 
+/** Seconds for the umpire who calls it, after that: long enough not to flash by. */
+const CALLS_IT = 1.2;
+
 /** Contact, but out of play. */
 export const playFoul = (
   draft: ScriptDraft,
@@ -326,6 +331,8 @@ export const playFoul = (
   batter.play(recorded?.swing.swing === "bunt" ? "bat_bunt_recover" : "bat_recover", swung);
   draft.fly(...(flies ?? [flight(cross, cross + hang, crossing, to)]));
   if (recorded?.track) chaseFoul(draft, { track: recorded.track, contactAt: cross });
+  if (recorded?.path) hearStrikes(draft, recorded.path, cross);
+  const felt = recorded?.path ? feelStrikes(draft, recorded.path, cross) : null;
   if (flies) draft.dead(flies[flies.length - 1].t1, to);
   else if (rolls) {
     const stops = cross + hang + rolls.seconds;
@@ -346,11 +353,23 @@ export const playFoul = (
       subject: "ump_plate",
     });
   // One that the engine follows might still be caught: nobody says anything until it is down.
-  const known = recorded ? cross + Math.max(hang, rolls ? 0.7 : 0) : cross + Math.min(1.2, hang);
-  const calledAt = recorded ? Math.max(cross + 0.75, known + ARMS_UP) : cross + 0.75;
+  // The net ends it at once. Off the wall under that, it still has to drop.
+  const last = flies?.[flies.length - 1];
+  const drops =
+    net && net.at[1] <= LOW_WALL_HEIGHT && last?.kind === "roll" ? last.t0 - cross : hang;
+  const known = recorded ? cross + Math.max(drops, rolls ? 0.7 : 0) : cross + Math.min(1.2, hang);
+  const calledAt = Math.max(
+    recorded ? Math.max(cross + 0.75, known + ARMS_UP) : cross + 0.75,
+    felt?.by === "ump_plate" ? felt.until + ARMS_UP : 0,
+    // The picture stays with the net first, and he has to be in it when he calls.
+    net ? net.t + ARMS_UP : 0,
+  );
   const struckOut = recorded?.swing.swing === "bunt" && event.result === "strikeout";
   if (!struckOut)
     callIt(draft, "ump_plate", { t: calledAt, call: "foul", silent: kind !== "back" });
+  // Once it is down, a look at whoever got it on the mask, if he isn't over it yet.
+  if (felt && kind !== "back" && known + 0.4 < felt.until)
+    draft.shot({ t: known, kind: "player_close", subject: felt.by });
   draft.revealAt = known;
   draft.highlight = [Math.max(0, delivery.release - 1), Math.max(cross + 1.5, known + 0.3)];
   // Nobody follows the camera back from the seats: cut home to whoever is getting ready again.
@@ -358,7 +377,7 @@ export const playFoul = (
   const linger = kind === "stands" && !hurried && vary.chance(0.5) ? 3 : 0.5;
   // Long enough to see a ball on the ground get away.
   const still = cross + hang + (net ? IN_NET : Math.min(1.4, rolls?.seconds ?? 0));
-  const back = still + (kind === "back" ? 0.9 : linger);
+  const back = still + (kind === "back" ? (net ? CALLS_IT : 0.9) : linger);
   // The umpire hands out a fresh ball, but not while the camera is still on the old one.
   const fresh = kind === "back" ? still + 0.6 : back + 0.1;
   draft.hold(

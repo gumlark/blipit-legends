@@ -16,6 +16,7 @@ import * as wall from "./clips/fieldWall";
 import * as groundsWork from "./clips/groundsWork";
 import * as habits from "./clips/habits";
 import * as liveBall from "./clips/liveBall";
+import * as masked from "./clips/masked";
 import * as pitching from "./clips/pitching";
 import * as plunked from "./clips/plunked";
 import * as rail from "./clips/rail";
@@ -62,6 +63,7 @@ export const CLIPS: Record<Exclude<MotionName, LocomotionName>, ClipBuilder> = {
   catcher_throw: catching.catcherThrow,
   catcher_toss_knee: catching.catcherTossKnee,
   catcher_toss_crouch: catching.catcherTossCrouch,
+  catcher_masked: masked.catcherMasked,
   umpire_ready: catching.umpireReady,
   umpire_strike: umpiring.umpireStrike,
   umpire_strikeout: umpiring.umpireStrikeout,
@@ -69,6 +71,7 @@ export const CLIPS: Record<Exclude<MotionName, LocomotionName>, ClipBuilder> = {
   umpire_safe: umpiring.umpireSafe,
   umpire_foul: umpiring.umpireFoul,
   umpire_fair: umpiring.umpireFair,
+  umpire_masked: masked.umpireMasked,
   bat_stance: batting.batStance,
   bat_swing: batting.batSwing,
   bat_take: batting.batTake,

@@ -32,7 +32,7 @@ const telling = (moments: Told[]): { physics: BatPhysics; told: () => number } =
   return { physics: { flyBall, sweepSphereCapsule: () => ({ status: "miss" }) }, told: () => told };
 };
 const pathOf = (moments: Told[], startTick = 0, onGround?: number) =>
-  battedPath(launch, startTick, undefined, telling(moments).physics, onGround);
+  battedPath(launch, startTick, undefined, telling(moments).physics, { onGround });
 
 const fence = fenceDistance(0);
 

@@ -71,7 +71,7 @@ export const inStance = (style: number): Neutral => ({
   onBat: [1, 1],
 });
 
-interface Gesture {
+export interface Gesture {
   from: Neutral;
   /** Where it ends; the same neutral unless given. */
   to?: Neutral;

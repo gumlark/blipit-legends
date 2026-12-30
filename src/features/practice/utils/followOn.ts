@@ -75,6 +75,9 @@ const endOf = (
     ballInHand: (track.ballInHand ?? [])
       .filter(([from]) => from < time)
       .map(([from, to, grip]) => [on(from), Math.min(on(to), begins + stays), grip] as const),
+    ballInGlove: (track.ballInGlove ?? [])
+      .filter(([from]) => from < time)
+      .map(([from, to]) => [on(from), Math.min(on(to), begins + stays)] as const),
   };
 };
 
@@ -172,6 +175,12 @@ const pitcherAgain = (
       ...(last?.ballInHand ?? []),
       [takes, release - IN_GLOVE],
       ...(next.ballInHand ?? []).filter(([, to]) => to > release - IN_GLOVE),
+    ],
+    ballInGlove: [
+      ...(last?.ballInGlove ?? []),
+      ...(next.ballInGlove ?? [])
+        .filter(([, to]) => to > release - IN_GLOVE)
+        .map(([from, to]) => [Math.max(from, release - IN_GLOVE), to] as const),
     ],
   };
 };
