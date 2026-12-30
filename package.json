@@ -1,6 +1,6 @@
 {
   "name": "blipit-legends",
-  "version": "3.14.2",
+  "version": "3.15.0",
   "author": "Gumlark <hello@gumlark.com>",
   "license": "GPL-3.0-only",
   "packageManager": "yarn@4.19.0",
@@ -11,6 +11,9 @@
   "workspaces": [
     "packages/*"
   ],
+  "resolutions": {
+    "@dimforge/rapier3d-compat": "file:./vendor/rapier"
+  },
   "scripts": {
     "build": "yarn build:help && vite build",
     "build:help": "astro build --root help-site --silent && node scripts/check-help-links.mjs",
@@ -28,7 +31,7 @@
     "check:style-guide": "tsx scripts/check-style-guide-drift.ts",
     "lint": "eslint src packages e2e playwright.config.ts && yarn check:style-guide && yarn check:package-docs",
     "lint:fix": "eslint src packages e2e playwright.config.ts --fix",
-    "check:circular-deps": "madge --circular --extensions ts,tsx --ts-config tsconfig.json src packages/analytics/src packages/broadcast/src packages/engine/src packages/league/src packages/scene3d/src",
+    "check:circular-deps": "madge --circular --extensions ts,tsx --ts-config tsconfig.json src packages/analytics/src packages/broadcast/src packages/engine/src packages/league/src packages/physics/src packages/scene3d/src",
     "packages:typecheck": "TURBO_TELEMETRY_DISABLED=1 turbo run typecheck",
     "packages:test": "TURBO_TELEMETRY_DISABLED=1 turbo run test",
     "packages:test:coverage": "TURBO_TELEMETRY_DISABLED=1 turbo run test:coverage",
@@ -60,6 +63,7 @@
     "@blipit/broadcast": "workspace:*",
     "@blipit/engine": "workspace:*",
     "@blipit/league": "workspace:*",
+    "@blipit/physics": "workspace:*",
     "@blipit/scene3d": "workspace:*",
     "@dimforge/rapier3d-compat": "0.21.0",
     "@dnd-kit/core": "^6.3.1",
@@ -90,6 +94,7 @@
     "@astrojs/markdown-satteri": "^0.5.1",
     "@astrojs/starlight": "^0.43.4",
     "@blipit/testing": "workspace:*",
+    "@dimforge/rapier3d-deterministic-compat": "0.21.0",
     "@playwright/test": "1.58.2",
     "@testing-library/dom": "^10.4.0",
     "@testing-library/jest-dom": "6.6.3",

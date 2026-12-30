@@ -150,6 +150,13 @@ Why the stories in [epics.md](epics.md) are the way they are: what the owner ask
   - Of 596 professional catchers in 2015, 71% wore the two-piece mask and 30% the hockey style ([study](https://pmc.ncbi.nlm.nih.gov/articles/PMC5983467)).
   - **Settled by us:** the first version is only for the eye, and headgear lands where the play doesn't go. **Turned down for now:** gear on the ground that a ball can touch, because that changes results and needs the shared world.
 
+### The ring finger and the elbow (18.73)
+
+- **Asked:** The owner on 2026-12-30, after hearing that the ring finger is only placed beside the ball: "Can we log that shortcut in the backlog to fix?"
+- **Joined the same day:** Real hands hold the ball deeper, with the thumb farther under it, seen beside photos of real grips.
+- **Why one round:** All three change speed and spin a little, and each would need all 28 throws learned again.
+- **Why later:** The games get today's throws first ([#867](https://github.com/gumlark/blipit-legends/pull/867)). What looks wrong about the two outer fingers is fixed before that, apart from this.
+
 ### Balls hit back at the pitcher, throws and the hand (18.43, 18.67, 18.58)
 
 - **Glove first:** The pitcher reacts after 0.2 seconds, measured on balls hit back at softball pitchers. What gets by his glove can strike his foot, leg, body or arm. A ball off him is still in flight, so a catch is an out. In 180 games he gloved 0.52 a game and was struck 0.23 times. Runs and double plays stayed within luck.
@@ -184,6 +191,14 @@ Why the stories in [epics.md](epics.md) are the way they are: what the owner ask
 - **Why old teams wait for their next save:** Their owners were told that looks can still change.
 - **Order:** The three faults now, the rest after the first release of `next`.
 - **Asked, not a story yet:** Do ratings change as a player plays in leagues? Today they don't, only a pitcher's tiredness goes from game to game. Whether players should get better or worse over seasons is the owner's to decide.
+
+### Designs to share, the camera, the grass and gloves (24.16, 13.59, 13.60, 21.33, 27.35)
+
+- **Shared designs (24.16):** The owner on 2026-12-30: "And have all these designs been backported to blipit-components or elsewhere in core for reuse?", then "Yes please". A design moves once it is settled, the recording question first.
+- **Camera (13.59):** Asked on 2026-12-30: zoom in and move more freely, not only around one point.
+- **Grass (13.60):** Asked on 2026-12-30: walking on the grass should press it down.
+- **Gloves (21.33):** From the team editor test: one glove size for every position. Our reading: a size by position would be fair.
+- **Level while batting (27.35):** The owner asked for a quick way and then a design round, so it left #876.
 
 ### Replays for Walt's quips (27.33)
 
@@ -256,6 +271,8 @@ Why the stories in [epics.md](epics.md) are the way they are: what the owner ask
 - **Asked:** The team editor should use the same player picker as batting practice, as one shared component that could also serve elsewhere.
 - **Decided:** A follow-up to PR 677. The component knows nothing about baseball. The owner sees pictures first.
 - **Turned down:** A copy for each screen.
+- **When, and which layout:** The owner on 2026-12-30: "Right after next next release we are making the batter page on practice consistent with the player page on team editor, ya?" From pictures the owner picked buttons at the sides of the 3D picture.
+- **Turned down:** The buttons in a row below the picture leave less room for the settings and are too wide for the narrowest phones. A big Next at the bottom would give orange two meanings. It is better for accessibility, so it comes back for the editor if people keep leaving by mistake.
 
 ### A coach who refills the practice basket (27.32)
 
@@ -335,6 +352,7 @@ Why the stories in [epics.md](epics.md) are the way they are: what the owner ask
 
 ## Sound and announcers
 
+- **Ads for each other's games (14.33):** Asked on 2026-12-30. Walt and Jim advertise the studio's hockey game, and the other way around. Not before that game is really playable, so that nobody is sent to something unfinished.
 - **New takes (14.29, 14.31):** The owner listens on staging. Takes that pass the automatic checks may go into a release unheard, and faults are fixed in the next one. **Replaces** the rule that no unheard take is released.
 - **Size:** The voices may grow. The main set may now be 38 MB instead of 18 MB. The starter set stays at 5 MB and the extra takes at 36 MB. **Turned down:** Leaving out good lines to stay under 18 MB.
 - **New last names (19.32, 14.32):** The 201 names go into the game right away and are recorded in batches at the same time. **Replaces** the rule that each waits for its recording. **The owner's idea for names without one:** the announcer uses the first name. No first name is recorded today, so that needs 245 recordings of its own and stays an option until its sound and size are known.
@@ -344,5 +362,6 @@ Why the stories in [epics.md](epics.md) are the way they are: what the owner ask
 
 ## Later ideas
 
+- **A hidden bonus for one player name (23.17):** A wish of 2026-12-30, just for fun. Kept fair: it stays out of league results and records, or is plainly marked. Which of the two is settled when it is built.
 - **An app in the phone stores (23.16):** Asked for by the owner. It waits for both practice modes, and starts with the questions in the story.
 - **See where 3D fails and where people leave (22.27, 22.28):** The owner said yes to both. Reports hold fixed codes and numbers only.

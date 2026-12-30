@@ -42,8 +42,8 @@ const DIGIT_WIDTH = 0.62;
 const DIGIT_GAP = 0.13;
 const BRUSH = 0.18;
 const BOTTOM = (FENCE_HEIGHT - 0.09 - NUMBER_HEIGHT) / 2;
-/** In front of the pads. They are flat, so where the wall bends they come up to 11 cm in. */
-const OUT = -0.13;
+/** In front of the pads. They are flat, so where the wall bends they come up to 2 cm in. */
+const OUT = -0.04;
 
 export const numberWidth = (feet: number): number => {
   const digits = String(feet).length;

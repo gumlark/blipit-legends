@@ -1,5 +1,5 @@
 import type { Bag, FielderNow, LivePlay, OutMade, PlayerId, RunnerNow } from "../contract";
-import { BAG_AT, distance, isOnBag, LEG, onPath, REACH } from "../physics";
+import { BAG_AT, distance, isOnBag, LEG, onPath, REACH, TICKS } from "../physics";
 
 /** Runners still in the play, lead runner first. */
 export const running = (play: LivePlay): RunnerNow[] => play.runners.filter((r) => r.done === null);
@@ -31,6 +31,20 @@ export const contested = (play: LivePlay, bag: Bag): boolean => {
   if (ball.mode !== "held") return false;
   const f = play.fielders.find((f) => f.id === ball.by)!;
   return distance([f.x, f.z], BAG_AT[bag]) <= TOUCH + REACH.standing.reach;
+};
+
+/** The bag where the throw in the air, left alone, beats a forced runner to somebody there. */
+export const forceAhead = (play: LivePlay): Bag | undefined => {
+  const { ball, tick } = play;
+  if (ball.mode !== "thrown" || ball.wild || typeof ball.to !== "number") return;
+  const bag = ball.to;
+  const runner = running(play).find((r) => forcedTo(play, r) === bag);
+  const left = (ball.path.startTick + (ball.path.arrives ?? 0) - tick) / TICKS;
+  if (!runner || left < 0 || (bag * LEG - runner.along) / runner.speed <= left) return;
+  const isCovered = play.fielders.some(
+    (f) => distance([f.x, f.z], BAG_AT[bag]) <= TOUCH + REACH.standing.reach + f.speed * left,
+  );
+  return isCovered ? bag : undefined;
 };
 
 /** Who the fielder with the ball puts out from where they stand, by the rules. */

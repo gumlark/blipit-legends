@@ -96,17 +96,56 @@ describe.each(SIDES)("fingers of the %s hand", (side) => {
     };
     return { ball, skin, tip, between, offSeam };
   };
+  /** The joints of a finger on a ball: metres toward the thumb, off the palm, and ahead of the wrist. */
+  const jointsOn = (grip: PitchGrip) => {
+    const rig = rigWith(0.7);
+    rig.holdBall(side, 1, grip);
+    rig.root.updateMatrixWorld(true);
+    const { ahead, out, thumb } = inHand(rig, side);
+    const jointsOf = (finger: Finger) =>
+      [1, 2, 3].map((n) => {
+        const at = new Vector3().setFromMatrixPosition(
+          rig.bone(`${finger}_${n}_${side}`).matrixWorld,
+        );
+        return new Vector3(at.dot(thumb), at.dot(out), at.dot(ahead));
+      });
+    rig.dispose();
+    return jointsOf;
+  };
 
   it.each(PITCHES)("lie on a ball held for a %s", (grip) => {
     const { ball, skin, between } = holding(grip);
     for (const finger of FINGERS) {
       const nearest = Math.min(...skin[finger].map((p) => p.distanceTo(ball))) - BALL_RADIUS;
-      expect(nearest * 1000, `${finger} off the ball, mm`).toBeLessThan(4);
+      // The little finger folds beside its neighbor, so it needn't reach the ball.
+      const beside = Math.min(...skin.pinky.flatMap((p) => skin.ring.map((q) => p.distanceTo(q))));
+      const off = finger === "pinky" ? Math.min(nearest, beside) : nearest;
+      expect(off * 1000, `${finger} off the ball, mm`).toBeLessThan(4);
       expect(nearest * 1000, `${finger} in the ball, mm`).toBeGreaterThan(-4);
     }
     // Whichever fingers are on top, the thumb comes from the other side.
     const top = grip === "changeup" ? (["middle", "ring"] as const) : (["index", "middle"] as const); // prettier-ignore
     for (const finger of top) expect(between("thumb", finger), finger).toBeGreaterThan(90);
+  });
+
+  /**
+   * "Is the pinky and the ring finger in a spot that humanly makes sense?" They were tipped sideways
+   * and twisted by 32 degrees, in opposite directions, so that their ends crossed.
+   */
+  it.each(PITCHES)("bend ring and little finger as knuckles can for a %s", (grip) => {
+    const jointsOf = jointsOn(grip);
+    const [ring, pinky] = [jointsOf("ring"), jointsOf("pinky")];
+    for (const [finger, [a, b, c]] of Object.entries({ ring, pinky })) {
+      // The middle joint is a hinge, across the hand. A bent knuckle hardly turns it any other way.
+      const hinge = b.clone().sub(a).cross(c.clone().sub(b)).normalize();
+      const turned = (Math.acos(Math.abs(hinge.x)) * 180) / Math.PI;
+      expect(turned, `${finger}'s hinge, degrees`).toBeLessThan(25);
+    }
+    ring.forEach((joint, n) =>
+      expect((joint.x - pinky[n].x) * 1000, `between them at joint ${n + 1}, mm`).toBeGreaterThan(
+        9,
+      ),
+    );
   });
 
   it("have the seams beside or under them", () => {
@@ -167,6 +206,31 @@ describe.each(SIDES)("fingers of the %s hand", (side) => {
           `${a} and ${b}, joint ${n + 1}`,
         ).toBeLessThan(34),
       );
+    rig.dispose();
+  });
+
+  // The handle once ran right through the little finger, where its skin has no corners to measure.
+  it.each([-20, -5, 0, 5, 12, 30])("keep their bones out of a handle at %d degrees", (lean) => {
+    const rig = rigWith(1);
+    rig.hold(side, { lean, share: 1, open: 0 });
+    const { ahead, thumb, middle } = inHand(rig, side);
+    const angle = (lean * Math.PI) / 180;
+    const along = thumb.multiplyScalar(Math.cos(angle)).addScaledVector(ahead, Math.sin(angle));
+    for (const finger of ["index", "middle", "ring", "pinky"]) {
+      const joints = [1, 2, 3].map((k) =>
+        rig.bone(`${finger}_${k}_${side}`).getWorldPosition(new Vector3()),
+      );
+      const gaps = [0, 1].flatMap((k) =>
+        [0, 0.25, 0.5, 0.75, 1].map((share) => {
+          const from = joints[k]
+            .clone()
+            .lerp(joints[k + 1], share)
+            .sub(middle);
+          return (from.addScaledVector(along, -from.dot(along)).length() - HANDLE) * 1000;
+        }),
+      );
+      expect(Math.min(...gaps), `${finger}'s bones in the handle, mm`).toBeGreaterThan(0);
+    }
     rig.dispose();
   });
 

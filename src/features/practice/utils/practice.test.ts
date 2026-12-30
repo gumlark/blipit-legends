@@ -8,6 +8,7 @@ import { hasClimbed, isTooHard, levelOf, SLOWER, speedOf } from "./ladder";
 import { chooseCall, familiesOf, isFamily } from "./pitches";
 import { PracticeReport } from "./practiceReport";
 import {
+  distanceWords,
   flicked,
   hitWords,
   LOFT,
@@ -53,18 +54,18 @@ describe("the speeds", () => {
 describe("the pitches", () => {
   const kinds = ["fastball", "slider", "changeup"] as const;
   const call = (number: number, more: object) =>
-    chooseCall({ seed: 5, number, kinds, family: "mix", level: 0, ...more });
+    chooseCall({ seed: 5, number, kinds, pitcher: "p", family: "mix", level: 0, ...more });
 
   it("are of the family that was asked for", () => {
     for (let number = 1; number < 20; number++)
       expect(call(number, { family: "breaking" }).kind).toBe("slider");
     expect(familiesOf(["fastball", "cutter"])).toEqual(["mix", "fast"]);
-    expect(chooseCall({ seed: 1, number: 1, kinds: ["slider"], family: "slow", level: 0 }).kind).toBe("slider"); // prettier-ignore
+    expect(chooseCall({ seed: 1, number: 1, kinds: ["slider"], pitcher: "p", family: "slow", level: 0 }).kind).toBe("slider"); // prettier-ignore
     expect([isFamily("slow"), isFamily("odd")]).toEqual([true, false]);
   });
 
   it("start down the middle, and some miss the plate only later on", () => {
-    expect(call(1, { easy: true })).toEqual({ kind: "fastball", target: { x: 0, y: 0 } });
+    expect(call(1, { easy: true })).toMatchObject({ kind: "fastball", target: { x: 0, y: 0 } });
     const widest = (level: number) =>
       Math.max(...Array.from({ length: 60 }, (_, n) => Math.abs(call(n, { level }).target.x)));
     expect(widest(0)).toBeLessThan(1);
@@ -76,10 +77,22 @@ describe("the words", () => {
   it("say what was thrown and how fast it went back", () => {
     const flight = { kind: "curveball", speed: 35.3 };
     const taken = { outcome: "ball", recorded: { flight, launch: null } } as unknown as PitchEvent;
-    expect(pitchWords(taken)).toBe("Curveball, 79 mph");
+    expect(pitchWords(taken, false)).toBe("Curveball, 79 mph");
+    // Slowed down for the hitter, it is still a real pitch.
+    expect(pitchWords(taken, true)).toBe("Curveball, 79 mph at full speed");
     expect(hitWords(taken)).toBe("");
     const foul = { outcome: "foul", recorded: { flight, launch: { speed: 45 } } };
     expect(hitWords(foul as unknown as PitchEvent)).toBe("101 mph off the bat");
+  });
+
+  it.each([
+    [-3, "in_play", "First bounce at 6 feet"],
+    [18, "in_play", "First bounce at 6 feet"],
+    [33, "in_play", "Landed at 6 feet"],
+    [33, "homerun", "6 feet"],
+  ])("say whether %d degrees is where it landed or only bounced, %s", (angle, result, words) => {
+    const hit = { result, recorded: { launch: { angle } } } as unknown as PitchEvent;
+    expect(distanceWords(hit, 6)).toBe(words);
   });
 
   it("say early or late plainly", () => {
@@ -193,6 +206,8 @@ describe("the reports", () => {
     report.announced("failed");
     report.announced("heard");
     report.announced("muted");
+    report.chose("level");
+    report.chose("shortcut");
     report.changeSpeed("slow");
     report.changeSpeed("medium");
     report.pitched({ swung: true, touched: false });
@@ -207,6 +222,9 @@ describe("the reports", () => {
         speed: "slow",
         seconds: 12,
         announcer: "heard",
+        level_choice: "changed",
+        pitch_choice: "kept",
+        shortcuts: "used",
       },
       {
         mode: "batting",
@@ -216,12 +234,16 @@ describe("the reports", () => {
         speed: "medium",
         seconds: 0,
         announcer: "quiet",
+        level_choice: "kept",
+        pitch_choice: "kept",
+        shortcuts: "none",
       },
     ]);
     const pitching = new PracticeReport("pitching", "slow");
     pitching.pitched({ swung: false, touched: false });
     pitching.send();
     expect(played().at(-1)![1]).not.toHaveProperty("announcer");
+    expect(played().at(-1)![1]).not.toHaveProperty("level_choice");
   });
 
   it("say once how it is played", () => {

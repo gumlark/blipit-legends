@@ -59,6 +59,9 @@ def pack(parts, size, most=4000.0):
     flats, charts = [], []
     for part in parts:
         part.uv = np.zeros((len(part.v), 2))
+        if hasattr(part.scan, "layout"):
+            charts.append([part, "pattern", np.arange(len(part.v)), part.scan.layout * part.density])
+            continue
         for label, mask in part.patches:
             f = part.f[mask]
             used, local = np.unique(f, return_inverse=True)

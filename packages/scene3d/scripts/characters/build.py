@@ -5,23 +5,19 @@ Faces, arms and hats come from people.py, which also writes the rig description.
 Run: python build.py <anny data dir> <work dir> <folder of scans>
 """
 
+import json
 import pickle
 import sys
 from pathlib import Path
 
-import clothing
+import leather
 import numpy as np
-import occlusion
-import paint_kit
-import scans
 from athlete import MORPHS, REST, Athlete
-from equipment import Hand
 from glb import Writer
 from lod import LEVELS, STANDOFF, budget, ordered, simplify
-from mitt import mitt
+from mitt import mitts
 from PIL import Image
 from rig import full_weights, helpers, top_four
-from unwrap import pack
 
 ROOT = REST.parents[2]
 OUT = ROOT / "public/broadcast/characters"
@@ -30,7 +26,7 @@ CLOTH = 2048
 # Texels per metre. The simpler models depend on it a little, so a change to one garment moves none of the others.
 CLOTH_SCALE = 855.0737023353577
 # Everything on the gear atlas, then everything on the cloth atlas.
-GEAR = ("belt", "sock", "shoe", "catcher_helmet", "mask", "glove", "mitt", "chest_protector", "shin_guard", "bat")
+GEAR = ("belt", "sock", "shoe", "catcher_helmet", "mask", "glove", "mitt", "first", "chest_protector", "shin_guard", "bat")
 GARMENTS = ("jersey", "pants", "pants_high")
 
 
@@ -47,6 +43,18 @@ def normal_image(n):
 
 
 if __name__ == "__main__":
+    if sys.argv[1] == "--mitts-only":
+        from mitts.repack import rebuild
+
+        rebuild(Path(sys.argv[2]), OUT)
+        sys.exit(0)
+    import clothing
+    import occlusion
+    import paint_kit
+    import scans
+    from equipment import Hand
+    from unwrap import pack
+
     athlete, work = Athlete(sys.argv[1]), Path(sys.argv[2])
     parts = pickle.loads((work / "parts.pickle").read_bytes())
     OUT.mkdir(parents=True, exist_ok=True)
@@ -62,8 +70,14 @@ if __name__ == "__main__":
     bones = helpers(athlete, athlete.vertices)
     contract = list(athlete.joints)
     names = contract + [b[0] for b in bones]
-    parts["glove"] = scans.glove(sys.argv[3], Hand(athlete), contract, len(MORPHS))
-    parts["mitt"] = mitt(Hand(athlete), contract, len(MORPHS))
+    # Gloves hang on the single fingers, which come after those bones in the rig.
+    names += [f"{joint}_{side}" for side in "lr" for joint in leather.JOINTS]
+    known = [h["name"] for h in json.loads(leather.RIG.read_text())["helpers"]]
+    assert names == contract + known, "the rig has other bones, or another order"
+    hand = Hand(athlete)
+    parts["glove"] = scans.glove(sys.argv[3], hand, names, len(MORPHS))
+    parts.update({part.name: part for part in mitts(hand, names, len(MORPHS))})
+    leather.write(hand, {"field": parts["glove"], "mitt": parts["mitt"], "first": parts["first"]}, names)
     parts["shoe"] = scans.cleat(sys.argv[3], parts["shoe"], len(MORPHS))
     gear, cloth = ([parts[name] for name in names] for names in (GEAR, GARMENTS))
     pack(gear, KIT)
@@ -73,7 +87,7 @@ if __name__ == "__main__":
     assert abs(CLOTH / density - 2.5) < 0.15, "change PINSTRIPES and THREADS in kitMaterial.ts to match"
     clothing.over_shoes(parts["pants"], parts["shoe"])
     weights = {
-        p.name: full_weights(names, np.pad(p.w, ((0, 0), (0, len(bones)))), p.v, athlete) for p in gear + cloth
+        p.name: full_weights(names, np.pad(p.w, ((0, 0), (0, len(names) - p.w.shape[1]))), p.v, athlete) for p in gear + cloth
     }
     levels = {
         level: {p.name: simplify(p, budget(p, level), weights[p.name], names) for p in gear + cloth}

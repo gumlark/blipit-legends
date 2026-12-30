@@ -5,7 +5,7 @@ description: "How the Rapier physics engine (JavaScript package, version 0.21.0)
 
 # Rapier in BlipIt Baseball Legends
 
-Rapier steps rigid and soft bodies, finds contacts and answers questions about shapes. This skill is for **`@dimforge/rapier3d-compat` 0.21.0**, the version in this repository, which wraps the Rust engine 0.36. Check `package.json` first. If the version differs, read the [changelog](https://github.com/dimforge/rapier/blob/master/bindings/typescript/CHANGELOG.md) and run the affected facts again.
+Rapier steps rigid and soft bodies, finds contacts and answers questions about shapes. This skill is for **0.21.0**, the version in this repository, which wraps the Rust engine 0.36. The name `@dimforge/rapier3d-compat` stands for our own deterministic build in `vendor/rapier`, which adds `RigidBody.setAllowFastRotation`. Check that folder first. If the version differs, read the [changelog](https://github.com/dimforge/rapier/blob/master/bindings/typescript/CHANGELOG.md) and run the affected facts again.
 
 ## Read what you need
 
@@ -22,14 +22,15 @@ Each page marks a fact as **documented** (with a link) or **measured** (by us, w
 
 1. **The engine package never imports Rapier.** `packages/engine` has no outside imports. It asks through the `BatPhysics` port, and `src/features/gameplay/engineAdapter/physics.ts` answers. Loading and cleanup stay in the adapter. `packages/scene3d` gets Rapier passed in.
 2. **Rapier says what touched, where and how hard. The rules say what it means.** Out, safe, fair and error are never decided in a physics callback.
-3. **The picture never changes a play.** Hair, nets and cloth live in a world of their own, read poses and never write back.
-4. **Same seed, same game.** Fixed step, fixed order of creation, no `Math.random`, and no `Math.sin` or `Math.cos` on anything that goes into a deciding world. Use the engine's own math.
-5. **A changed result raises `ENGINE_VERSION`,** and so does a new Rapier version.
-6. **Free what you make.** `world.free()`, `eventQueue.free()`. WebAssembly memory isn't collected.
+3. **What is only looked at never changes a play.** Everything belongs in one stadium world. Hair, flags, nets and drawn cloth feel the others, push nothing, and may be left out. The game then has to end the same to the last bit. Until that is built, hair has a world of its own. Clothing decides (hit by pitch, tags) through a simple shape on the body.
+4. **Describe a park, don't assume one.** Distances, walls and surfaces come from the park and, later, from its weather. Never write one down as a number in the code that moves the ball.
+5. **Same seed, same game.** Fixed step, fixed order of creation, no `Math.random`, and no `Math.sin` or `Math.cos` on anything that goes into a deciding world. Use the engine's own math.
+6. **A changed result raises `ENGINE_VERSION`,** and so does a new Rapier version.
+7. **Free what you make.** `world.free()`, `eventQueue.free()`. WebAssembly memory isn't collected.
 
 ## Seven traps
 
-1. **Spin is cut to an eighth of a turn per step.** At 100 steps a second nothing spins faster than 79 radians a second, and a hit ball has 260. No setting in the JavaScript package lifts it. See [bodies](references/bodies-and-contacts.md#spin-limit).
+1. **Spin is cut to an eighth of a turn per step.** At 100 steps a second nothing spins faster than 79 radians a second, and a hit ball has 260. The published JavaScript package has no setting for it. Ours has `setAllowFastRotation`, for round things only. See [bodies](references/bodies-and-contacts.md#spin-limit).
 2. **Casts see the last step.** A body moved with `setTranslation` is still at its old place for a cast until the next step. `propagateModifiedBodyPositionsToColliders()` helps, but not always.
 3. **`addForce` stays on.** It pushes in every later step until `resetForces`.
 4. **A fast ball goes through a moving thing** unless its description says `setCcdEnabled(true)`, or the finished body `enableCcd(true)`. Fixed things are safe without it. A turning bat can still be missed.

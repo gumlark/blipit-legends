@@ -2,6 +2,17 @@
 
 Every release of BlipIt Baseball Legends, newest first. Releases began in December 2026.
 
+## 3.15.0
+
+- Batting practice says how far a hit flew before its first bounce, and that a pitch's speed is its speed in a real game. Fouls count as contact.
+- Press L to change the level in batting practice and M to change the pitches, or press the level at the top. The weather is in the corner, and phones show how to flick.
+- Practice is in the menu at the top of every page.
+- Batters wrap their little finger around the bat. The handle no longer goes through it.
+- In batting practice, a choice of other pitches or another level counts from the very next pitch, until the pitcher winds up.
+- The page no longer jumps down when you answer the question about recording your visit. To change your answer, open Settings at the top of the page (on a phone, under More).
+- Install tells you when BlipIt is already on your device.
+- On a phone held sideways, the question about recording keeps OK and No thanks in sight.
+
 ## 3.14.2
 
 - An Install button on the home screen puts BlipIt on your phone or computer like any other app.

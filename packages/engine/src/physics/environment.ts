@@ -14,6 +14,8 @@ import {
   wallHeight,
 } from "./field";
 import { add, cross, dot, RADIUS, scale } from "./impact";
+import { moundHeight } from "./mound";
+import type { Surface } from "./solid";
 
 interface Segment {
   from: Vector;
@@ -42,7 +44,14 @@ interface Contact {
 // https://plantscience.psu.edu/research/centers/ssrc/documents/pennbounce.pdf
 const GROUND: BallSurface = { restitution: 0.4, friction: 0.4, pace: 0.378 };
 const DIRT: BallSurface = { restitution: 0.55, friction: 0.4, pace: 0.537 };
-const WALL: BallSurface = { restitution: 0.38, friction: 0.4 };
+export const WALL: BallSurface = { restitution: 0.38, friction: 0.4 };
+export const GROUND_OF = { grass: GROUND, dirt: DIRT };
+/** A surface of a park, for whoever moves the ball. */
+export const surfaceOf = ({ restitution, friction, pace }: BallSurface): Surface => ({
+  bounce: restitution,
+  grip: friction,
+  ...(pace !== undefined && { pace }),
+});
 const UP: Vector = { x: 0, y: 1, z: 0 };
 const FOOT = LEG / 90;
 const INERTIA = 0.4;
@@ -56,6 +65,7 @@ export const isDirt = (spot: GroundSpot, park?: Ballpark): boolean => {
   const along = alongLine(x, z);
   const across = (-z - Math.abs(x)) * Math.SQRT1_2;
   return (
+    moundHeight(x, z) > 0 ||
     (along >= 0 && along <= LEG && Math.abs(across) <= 3 * FOOT) ||
     (along >= LEG - 3 * FOOT && across >= 0 && hypot(x, z + 60.5 * FOOT) <= 95 * FOOT) ||
     distance(spot, BAG_AT[4]) <= 13 * FOOT ||

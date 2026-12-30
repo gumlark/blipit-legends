@@ -12,9 +12,10 @@ import { describe, expect, it } from "vitest";
 
 import type { TeamLook } from "../types";
 import { designFor } from "./design";
-import { createFlags, flagPoles, flying, windAlong } from "./flags";
+import { createFlags, flagPoles, flying } from "./flags";
 import { BATTERS_EYE, distanceToWall } from "./layout";
 import { MeshBuilder } from "./meshBuilder";
+import { windAlong } from "./wind";
 
 const home: TeamLook = {
   ...{ primary: "#a3262e", secondary: "#f4efe4", abbreviation: "OAK", home: true },

@@ -28,6 +28,7 @@ on:
     types: [opened, synchronize, reopened, ready_for_review, converted_to_draft, closed]
     branches:
       - master
+      - next
     # Only what can change how the pictured screens look. Rules and logic are left out, and so is
     # the 3D picture, which has no snapshots. The settings and choices of 3D do appear in them.
     # playwright-e2e.yml still compares every screen on every pull request, so a change that

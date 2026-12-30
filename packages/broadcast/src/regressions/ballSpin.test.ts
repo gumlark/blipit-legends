@@ -2,6 +2,7 @@ import { BALL_RADIUS } from "@blipit/scene3d/field/geometry";
 import { seamPoint } from "@blipit/scene3d/field/seam";
 import type { Quat } from "@blipit/scene3d/motion/types";
 import { conjugate, dot, multiply, rotate } from "@blipit/scene3d/motion/vec";
+import { sampleBallHold } from "@blipit/scene3d/timeline/ballHold";
 import { sampleBallTurn } from "@blipit/scene3d/timeline/ballTurn";
 import { handTurn } from "@blipit/scene3d/timeline/sampling";
 import type { BallSegment } from "@blipit/scene3d/timeline/types";
@@ -42,6 +43,27 @@ describe("the ball's spin", () => {
         }
     }
     expect(seams).toBeGreaterThan(500);
+    expect(jumps).toEqual([]);
+  }, 300_000);
+
+  it("never jumps from light to shade when a hand takes it, passes it on or lets it go", async () => {
+    const jumps: string[] = [];
+    let changes = 0;
+    for (const script of game.slice(0, 120)) {
+      await takeTurn();
+      for (const ball of [script.ball, ...script.spareBalls])
+        for (const { t0, kind } of ball.slice(1)) {
+          const [before, after] = [t0 - 1e-5, t0 + 1e-5].map((t) =>
+            sampleBallHold(script, ball, t),
+          );
+          if (!before && !after) continue;
+          changes++;
+          const share = Math.abs((before?.share ?? 0) - (after?.share ?? 0));
+          const way = before && after ? 1 - dot(before.opens, after.opens) : 0;
+          if (share > 0.01 || way > 0.01) jumps.push(label(script, kind, t0));
+        }
+    }
+    expect(changes).toBeGreaterThan(200);
     expect(jumps).toEqual([]);
   }, 300_000);
 

@@ -50,6 +50,7 @@ vi.mock("@blipit/broadcast/audio", () => ({
   createStadiumAudio: () => ({
     ...{ playSound, unlock: () => Promise.resolve(), dispose: vi.fn(), setVolume: vi.fn() },
     ...{ setExcitement: vi.fn(), setPaused: vi.fn(), playCrowd: vi.fn() },
+    ...{ prepareSounds: vi.fn() },
   }),
 }));
 
@@ -224,7 +225,9 @@ describe("batting", () => {
     expect(screen.getByTestId("practice-result")).toHaveTextContent(
       /early|late|perfect|right on time|good contact/i,
     );
-    expect(screen.getByTestId("practice-pitch")).toHaveTextContent(/^[A-Z][a-z]+, \d{2,3} mph$/);
+    expect(screen.getByTestId("practice-pitch")).toHaveTextContent(
+      /^[A-Z][a-z]+, \d{2,3} mph at full speed$/,
+    );
     expect(sendEvent).toHaveBeenCalledWith("practice_controls", {
       ...{ mode: "batting", control: "touch", side: "off", swing: "flick", meters: "on" },
     });
@@ -496,7 +499,7 @@ describe("batting", () => {
     const fast = screen.getByRole("button", { name: "Fastballs" });
     fireEvent.pointerDown(fast);
     fireEvent.click(fast);
-    const button = screen.getByRole("button", { name: "Pitches: fastballs" });
+    const button = screen.getByRole("button", { name: /^Pitches: fastballs/ });
     expect(button).toHaveFocus();
     // It would press the button if nobody prevented it.
     expect(fireEvent.keyDown(button, { code: "Space" })).toBe(false);
@@ -549,6 +552,25 @@ describe("batting", () => {
     expect(inMenu).toHaveFocus();
   });
 
+  it("changes the pitches with M, and goes to the level with L or a press on it", async () => {
+    await start();
+    fireEvent.keyDown(window, { code: "KeyM" });
+    expect(screen.getByRole("button", { name: /^Pitches: fastballs/ })).toBeInTheDocument();
+    // Held down, it doesn't run through all of them.
+    fireEvent.keyDown(window, { code: "KeyM", repeat: true });
+    expect(screen.getByRole("button", { name: /^Pitches: fastballs/ })).toBeInTheDocument();
+    fireEvent.keyDown(window, { code: "KeyL" });
+    expect(screen.getByTestId("practice-level")).toHaveFocus();
+    fireEvent.click(screen.getByRole("button", { name: "Go on" }));
+    fireEvent.click(screen.getByTestId("practice-change-level"));
+    expect(screen.getByTestId("practice-level")).toHaveFocus();
+  });
+
+  it("says in a corner what the air is like", async () => {
+    await start();
+    expect(screen.getByTestId("practice-weather")).toHaveTextContent(/^\d+°, .*wind/);
+  });
+
   it("stands still while paused, and goes on", async () => {
     await start();
     fireEvent.keyDown(window, { code: "KeyP" });
@@ -569,7 +591,7 @@ describe("batting", () => {
     const choices = within(screen.getByRole("group", { name: "Which pitches come" }));
     fireEvent.pointerDown(choices.getByRole("button", { name: "Fastballs" }), { button: 0 });
     fireEvent.click(choices.getByRole("button", { name: "Fastballs" }));
-    expect(screen.getByRole("button", { name: "Pitches: fastballs" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Pitches: fastballs/ })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Pause" }));
     expect(screen.queryByRole("button", { name: /^Up/ })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Tap" }));
@@ -643,6 +665,29 @@ describe("batting", () => {
     );
   });
 
+  it("reports whether the level, the pitches and the keys were used", async () => {
+    const played = () => sendEvent.mock.calls.filter(([name]) => name === "practice_played");
+    const leave = async () => {
+      fireEvent.click(screen.getByTestId("practice-leave"));
+      await waitFor(() => expect(screen.getByTestId("start-practice")).toBeInTheDocument());
+    };
+    await start();
+    play(6);
+    await leave();
+    const kept = { level_choice: "kept", pitch_choice: "kept", shortcuts: "none" };
+    expect(played().at(-1)?.[1]).toMatchObject(kept);
+    fireEvent.click(screen.getByTestId("start-practice"));
+    await waitFor(() => expect(screen.getByTestId("batting-stage")).toBeInTheDocument());
+    play(6);
+    fireEvent.keyDown(window, { code: "KeyM" });
+    fireEvent.keyDown(window, { code: "KeyL" });
+    fireEvent.change(screen.getByTestId("practice-level"), { target: { value: "1" } });
+    fireEvent.click(screen.getByRole("button", { name: "Go on" }));
+    await leave();
+    const used = { level_choice: "changed", pitch_choice: "changed", shortcuts: "used" };
+    expect(played().at(-1)?.[1]).toMatchObject(used);
+  });
+
   it("offers another try when there is no 3D picture, and keeps the swings", async () => {
     await start();
     play(2.2);
@@ -691,7 +736,7 @@ describe("batting", () => {
 
     open();
     const goOn = screen.getByTestId("start-practice");
-    expect(goOn).toHaveTextContent(/Go on: [01] of 1 hit/);
+    expect(goOn).toHaveTextContent(/Go on: contact [01] of 1/);
     scene.setScoreboard.mockClear();
     fireEvent.click(goOn);
     await screen.findByTestId("batting-stage", {}, { timeout: 10_000 });
@@ -718,7 +763,7 @@ describe("batting", () => {
     await waitFor(() => expect(swings()).toBe("0"));
     // Pressed by mistake, nothing is lost before the first swing.
     fireEvent.click(screen.getByTestId("practice-leave"));
-    expect(screen.getByTestId("start-practice")).toHaveTextContent("of 1 hit");
+    expect(screen.getByTestId("start-practice")).toHaveTextContent("of 1");
   });
 
   it("says why when the picture can't be downloaded", async () => {

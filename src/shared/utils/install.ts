@@ -48,6 +48,13 @@ export const installWay = (): InstallWay | undefined => {
   return isIphone() ? "iphone" : "steps";
 };
 
+/** Chrome on Android can tell, as the manifest names the app itself. Elsewhere nobody knows. */
+export const isKnownInstalled = async (): Promise<boolean> => {
+  const asked = navigator as Navigator & { getInstalledRelatedApps?: () => Promise<unknown[]> };
+  const apps = await asked.getInstalledRelatedApps?.().catch(() => []);
+  return !!apps?.length;
+};
+
 /** Opens the browser's window. Each offer works once; the browser may make another later. */
 export const askToInstall = async (): Promise<void> => {
   const current = offer;

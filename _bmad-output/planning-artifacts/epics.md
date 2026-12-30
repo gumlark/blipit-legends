@@ -756,6 +756,24 @@ The owner on 2026-12-29 asked why the shapes and distances of the park are hard 
 - **Not in here:** Parks for players to choose or build. Nobody has asked for that yet.
 - **Depends on:** 18.45. **Owner:** Make the 3D sky match the weather
 
+### Story 13.59: Move the camera freely
+
+The owner on 2026-12-30: "Maybe let me zoom in and control movement more? I seem to be stuck around a center point, ya?"
+
+- **What it does:** "Move it yourself" goes closer to the ground, the ball and the players, zooms toward the fingers and on past the circled point, and a tap on a spot looks from there. A short hint says how. Mouse and keyboard do the same.
+- **Done when:** The camera stays inside the park and out of people, on phone and computer, and the frame rate doesn't drop.
+- **When:** After the first release of `next`, after the real grass (13.29).
+- **Depends on:** 13.29. **Owner:** Make the 3D picture look real
+
+### Story 13.60: Grass gives under the players
+
+The owner on 2026-12-30: "Also walking on the grass should have pressure by players too?"
+
+- **What it does:** Blades press down under shoes and stand up slowly, shoes sink in, and heavier players press more. Slides, dives and rolling balls leave a trace if it is cheap. Only the places near the camera are kept.
+- **Done when:** The traces come from the recorded steps alone, so a replay shows the same. Blades never stand through a shoe. The cost is measured on a phone; the guess is well under half a millisecond a frame.
+- **When:** After the real grass (13.29) and players' weights (18.47). How deep feet go is agreed with the movement work.
+- **Depends on:** 13.29, 18.47. **Owner:** Make the 3D picture look real
+
 ## Epic 14: Broadcast presentation and ways to watch
 
 Everything around the play: graphics, announcers, breaks and where you watch from.
@@ -993,6 +1011,15 @@ The owner on 2026-12-29: put the names into the game, record them, and can't the
 - **Runs next to** the work for the shared world, the owner's word of the same evening.
 - **State:** 102 names in eight calls each by Walt are live with 3.12.0 since 2026-12-30 ([#775](https://github.com/gumlark/blipit-legends/pull/775), [#831](https://github.com/gumlark/blipit-legends/pull/831)). The other 99 are listed in `namesToRecord.ts`, and Jim's follow.
 - **Depends on:** Nothing unfinished.
+
+### Story 14.33: Ads for each other's games
+
+The owner on 2026-12-30: once the studio's hockey game is going, Walt and Jim could read an ad for it, and the other way around in the hockey game.
+
+- **What it does:** Between innings, Walt and Jim read a short ad for the studio's hockey game. That game plays one for this one. Where the screen allows, it links to the other game.
+- **Done when:** The owner has read the scripts before they are recorded. The ads share the breaks with the commercials (14.20) and promos (14.22) under the same rules, stay rare, and the link opens the other game without losing the one in progress.
+- **When:** Not before the hockey game is really playable for everyone.
+- **Depends on:** 14.20. **Owner:** Improve sound and announcers
 
 ## Epic 15: 3D that is fast, stable and tested
 
@@ -1782,6 +1809,7 @@ Later that evening the owner widened it: the pitcher should push for real, with 
   - The games, in draft [#867](https://github.com/gumlark/blipit-legends/pull/867).
   - All 28 throws learned again within what real joints can do, with spin close to the majors', in draft [#869](https://github.com/gumlark/blipit-legends/pull/869). The first ones bent the wrist up to five times as far as a real one goes.
   - Pitches of one arm slot should leave the hand close together. From the side and from below they are up to half a meter apart in height, so a hitter could tell them apart.
+- **Left out on purpose, for later:** The ring finger is placed beside the ball and doesn't press on it, and the elbow is bent more at release than a real one. Both are 18.73.
 - **The hand in the glove:** Before a throw the pitcher's bare hand goes into the glove through its opening and stays out of the leather, in [#846](https://github.com/gumlark/blipit-legends/pull/846), on `next` with batch 5 ([#834](https://github.com/gumlark/blipit-legends/pull/834)). The owner saw it go through on 2026-12-30.
 - **Depends on:** 18.41. **Owner:** Plan live pitching and swinging, with Switch to the new engine for its place in the engine
 
@@ -1913,8 +1941,10 @@ The owner asked on 2026-12-30 whether batters use real muscle power yet, and sai
 - **The same way as the pitcher's throw (18.57):** The batter's body has masses and joints with torques. Legs, hips and shoulders bring the bat up to speed, and both hands hold it with real force. The recorded swing is only what the body aims for. How fast the bat is and where it goes at the ball follows from that, and no luck is added.
 - **Strength and balance count:** A strong hitter gets more bat speed. Somebody who is fooled and off balance, late or protecting the plate gets less. Ratings decide how strong and how exact a hitter is.
 - **What it costs:** Working out one of the pitcher's throws takes half a second, too long for a skipped game. As with the pitches, swings are worked out ahead and shipped as numbers, for watched and skipped games alike. A trial shows whether that is enough when every pitch comes somewhere else and a swing can be checked halfway.
+- **Also in the trial:** How firmly a batter grips the bat, and swings that finish with one hand.
 - **First a trial:** One right-handed and one left-handed batter, at pitches high, low, inside and outside, next to today's swing. The owner sees it before it goes into games.
 - **Done when:** In games and in batting practice, bat speed, the path of the bat and the hit come from the body's forces, for lefties and righties, light and heavy players, full, checked and defensive swings. Hands and bat never part. Average bat speed, its spread between hitters and the speed of the ball off the bat stay close to real ones, and so do hits, home runs and strikeouts. A game with the same seed is the same watched and skipped.
+- **State:** The trial began on 2026-12-30.
 - **Not in here:** Everybody else on the field as a jointed body. That stays a question (18.48).
 - **Batting yourself in games doesn't wait for it:** 27.1 to 27.7 work with today's swing. When this comes after them, their measurements are repeated.
 - **Swipes wait for it:** Aiming (27.21) and swinging hard (27.22) push on this body.
@@ -1975,6 +2005,21 @@ From playtest notes that the owner passed on, on 2026-12-30. The manager can cal
 - **Uses what is there:** `buntBlock` in `packages/engine/src/steps/bunt.ts` holds the limits of today, and `docs/bunting.md` the reasons for them. The scorer calls a bunt with nobody on an out or a hit already.
 - **When:** After the first release of `next`. It needs a new engine version.
 - **Depends on:** 18.41. **Owner:** Switch to the new engine, with Improve screens for new users for the panel
+
+### Story 18.73: The ring finger holds the ball, and a straighter elbow
+
+The owner on 2026-12-30, about a shortcut in the pitchers' real throws: "Can we log that shortcut in the backlog to fix?"
+
+- **The shortcut:** In the throws worked out from forces (18.57), only the thumb, the index and the middle finger push on the ball. The ring finger and the little finger are placed beside it and never press on it. On a real hand the ring finger rests against the ball and steadies it a little.
+- **What changes:** The ring finger touches the ball and presses on it with a real force, as the other three do. Where it lies and how hard it presses is learned, not set. The little finger stays off the ball in the grips where a real one does.
+- **A deeper hold:** Real hands hold the ball deeper, with the thumb tucked farther under it. A board of real grips beside the game's hand showed it. That changes the throw too, so it is learned in the same round.
+- **The elbow with it:** At release the arm is bent about 40 degrees at the elbow, and a real one about 25. Speed and spin shift a little with each of these, so all go into one round and all 28 throws are learned again only once, with their other grips.
+- **Real numbers first:** The bend at release and what the ring finger does in each grip are checked against published measurements and photos of real grips, with the sources noted.
+- **Done when:** In all 28 throws the ring finger touches the ball until release wherever the real grip has it there, with a force that the same body can give. The elbow is within the measured range at release. Every joint stays within what a real one can do, and the load on the elbow stays below that of the strongest pitchers measured. Speed, spin and break of each pitch stay as close to the majors as before, and over full games so do strikeouts, walks and runs. The drawn hand is the one that threw. The owner sees fastball, curveball and slider up close, bones beside the player.
+- **Games under way:** They play on. New throws need a new version of the engine, as with every change to the ball.
+- **Not here:** How those two fingers look is being fixed now with 18.57: they were tipped and turned in a way no hand can do.
+- **When:** A later round, after the first release of `next`.
+- **Depends on:** 18.57. **Owner:** Plan live pitching and swinging for the throws, Switch to the new engine for the full games
 
 ## Epic 19: Teams, saves, leagues and stats
 
@@ -2585,6 +2630,7 @@ From a test that the owner passed on on 2026-12-30: small pictures of the player
 From a test that the owner passed on on 2026-12-30.
 
 - **Done when:** A player can wear the index finger outside the glove, as many real fielders do, chosen in the editor. An infielder's glove has been compared with a real one, in size and pocket, and what is off is mended. Catches and the glove's shape in the physics still fit.
+- **Also the size:** Today every fielder has the same open glove, 29.8 cm (11.7 in) from heel to tip and 27.7 cm across. That is large for an infielder and small for an outfielder, so a size by position would be fair. The finger outside changes nothing in how the ball meets the glove; whether it can be drawn without a new model isn't known.
 - **Open:** How much work the finger is, asked of the thread that makes the gloves.
 - **When:** After the first release of `next`.
 - **Depends on:** 18.61. **Owner:** Make 3D players move naturally, with Let players customize faces and beards for the editor
@@ -2893,6 +2939,7 @@ The owner on 2026-12-30: the question with three buttons is confusing and may sc
 - **With it:** An Install button on the home screen, as in Verticopolis: the browser's own window where there is one, otherwise the steps, and gone in the installed app.
 - **Pull request:** [#875](https://github.com/gumlark/blipit-legends/pull/875)
 - **Later:** On a phone held sideways the two answers can lie below the edge until you scroll; beside the words they would show. The country in the text comes from Vercel Analytics. Look at that sentence again when it goes. The studio's policy has to name the same button for people under 16.
+- **Since then:** [#886](https://github.com/gumlark/blipit-legends/pull/886) keeps both answers in sight on a phone held sideways and puts the choice and the policy link in Settings.
 - **Depends on:** Nothing unfinished. **Owner:** Run releases, analytics and search
 
 ## Epic 23: Later, once the current work is in
@@ -3011,6 +3058,15 @@ Asked for by the owner on 2026-12-29, for later: the whole game, with the practi
   - Developer accounts. They cost money and belong to the studio, so the owner opens them.
 - **Done when:** Requirements written and agreed with the owner. Then: the app installs from both stores on real phones, plays a whole 3D game with voices without a connection, and opens a backup made in the browser with nothing lost.
 - **Depends on:** 27.14, 27.15
+
+### Story 23.17: A hidden bonus for one player name
+
+A wish of 2026-12-30, just for fun.
+
+- **What it does:** A player given one particular name gets some extra powers. The name is not written down here.
+- **To settle when it is built:** What the powers are, and whether that player stays out of league results and records or is plainly marked, so that games stay fair.
+- **Done when:** The powers work, nothing changes for any other name, and league results and records stay fair.
+- **Depends on:** Nothing unfinished. **Owner:** Improve leagues, stats and saves
 
 ### Story 23.11: Replace RxDB with plain Dexie
 
@@ -3137,6 +3193,15 @@ The owner on 2026-12-29, looking at the new settings and batting practice ([#704
 - **Done when:** The main buttons in the broadcast settings and on every batting practice screen look like the main buttons elsewhere, taken from the button rules in `docs/style-guide.md` and the shared colors, not from colors of their own. That includes how they look when pointed at, focused, pressed and switched off. Text on them is easy to read (contrast of at least 4.5 to 1). If the style guide and the app disagree, the difference is settled in the style guide first. The owner has seen pictures on a phone and a desktop, beside a button from another page.
 - **Order:** A follow-up, after 24.12 is in.
 - **Depends on:** 24.12. **Owner:** Improve screens for new users
+
+### Story 24.16: Designs that are settled can be reused
+
+The owner asked on 2026-12-30 whether the new designs have been carried over to the shared components or elsewhere for reuse, and said "Yes please" to putting that in the backlog.
+
+- **What it does:** A design moves into the shared components package once it is settled, so that there is one copy of it.
+- **Order:** First the two-button recording question and the Install button (22.36), after 3.14.3. Then the player page with the buttons at the sides (27.17), built from the start so that it can move. Then the controls over the practice picture, once the owner has picked their design.
+- **Done when:** Each of these lives in the shared package, this game uses it from there, and it looks and works as before, at phone and desktop sizes, by keyboard and with a screen reader.
+- **Depends on:** 22.36. **Owner:** Improve screens for new users
 
 ## Shipped without a story
 
@@ -3696,8 +3761,13 @@ Asked for by the owner on 2026-12-29, for later.
 
 Agreed with the owner on 2026-12-29, as a follow-up to PR 677.
 
-- **Done when:** Editing a team's players uses the same picker as batting practice: the player in 3D, arrows to the one before and the next, and the name as a menu. On a computer the player is on the left and the roster on the right. Changes that aren't saved stay when you switch players. The component knows nothing about baseball, so that other games can use it, and there is one copy of it. The owner sees pictures before it is built.
-- **Depends on:** 27.14 in master (PR 677). **Owner:** Improve screens for new users, with Let players customize faces and beards for the Hair and Face tabs
+- **When:** Right after the first release of `next`, said by the owner on 2026-12-30.
+- **One layout for both pages:** Practice's framed 3D picture, with the buttons to turn and zoom down its two sides, big arrows left and right of the name, and one orange button at the bottom: Start batting, or Done. The owner picked it on 2026-12-30 from pictures.
+- **The list:** On a phone the name opens a window with face, name and position of each player, under Lineup, Bench and Pitchers. On a computer that list is always open on the left, the picture is in the middle and the settings are on the right.
+- **Faces:** Plain faces show at once. Real ones are drawn on phones only after a real phone was timed.
+- **Done when:** Editing a team's players and batting practice use this one page. Every control works at 320 px, with doubled text, sideways, by keyboard and with a screen reader. Changes that aren't saved, and Undo, survive Done and switching players.
+- **One copy:** The component knows nothing about baseball, so that other games can use it, and there is one copy of it. The owner sees pictures before it is built.
+- **Depends on:** 27.14, and PR [#876](https://github.com/gumlark/blipit-legends/pull/876). **Owner:** Improve screens for new users, with Plan live pitching and swinging for practice's side and Let players customize faces and beards for the Hair and Face tabs
 
 ### Story 27.18: A funky home run derby
 
@@ -3850,3 +3920,12 @@ Two things from playing batting practice on 2026-12-30. A pitch that hit the hit
 - **The lesson:** It stays with the timing until the bat has met the ball, says whether the last swing came too soon or too late, and goes on after three tries.
 - **Pull requests:** [#868](https://github.com/gumlark/blipit-legends/pull/868), [#871](https://github.com/gumlark/blipit-legends/pull/871)
 - **Depends on:** 27.31. **Owner:** Plan live pitching and swinging
+
+### Story 27.35: Change the level while batting
+
+The owner asked for a quick way to change the level while batting, and then for a design round first.
+
+- **What it does:** A small control on the picture lowers or raises the level without leaving practice.
+- **Done when:** The owner has picked a design from pictures. It works at 320 px, with doubled text, sideways and by keyboard, it never covers the result, and the new level counts from the next pitch.
+- **When:** In its own pull request after [#876](https://github.com/gumlark/blipit-legends/pull/876), which had a first version that was taken out for this.
+- **Depends on:** 27.23. **Owner:** Polish batting practice

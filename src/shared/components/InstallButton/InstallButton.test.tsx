@@ -46,9 +46,22 @@ it("opens the browser's own window once, and goes away when the app is installed
   expect(button()).not.toBeInTheDocument();
 });
 
+it("says that the app is already installed where the browser knows it", async () => {
+  vi.stubGlobal("navigator", {
+    ...navigator,
+    userAgent: "Android",
+    getInstalledRelatedApps: () => Promise.resolve([{ platform: "webapp" }]),
+  });
+  await open();
+  await act(async () => void fireEvent.click(button()!));
+  expect(screen.getByText(/already installed on this device/)).toBeInTheDocument();
+  expect(screen.queryByText(/browser’s menu/)).not.toBeInTheDocument();
+});
+
 it("says how when the browser makes no offer", async () => {
   await open();
-  fireEvent.click(button()!);
+  await act(async () => void fireEvent.click(button()!));
+  expect(screen.getByText(/Is BlipIt already installed/)).toBeInTheDocument();
   expect(screen.getByText(/browser’s menu/)).toBeInTheDocument();
   expect(sendEvent).toHaveBeenCalledWith("install_pressed", { way: "steps" });
 });
@@ -72,7 +85,7 @@ it("says how when the browser refuses its own offer", async () => {
 it("explains Safari's way on an iPhone, and that progress stays behind", async () => {
   vi.spyOn(navigator, "userAgent", "get").mockReturnValue("Mozilla/5.0 (iPhone; CPU iPhone OS)");
   await open();
-  fireEvent.click(button()!);
+  await act(async () => void fireEvent.click(button()!));
   expect(screen.getByText("Add to Home Screen")).toBeInTheDocument();
   expect(screen.getByRole("link", { name: /Back up/ })).toHaveAttribute("href", "/recover/");
 });

@@ -12,7 +12,7 @@ Use Python 3.13 on 64-bit Linux. Run from this folder.
 ```bash
 python -m venv /tmp/characters
 /tmp/characters/bin/pip install bpy==5.3.1 numpy==2.5.5 xatlas==0.0.11 pillow==13.0.0 meshoptimizer==0.2.30a0 \
-  scipy==1.18.1 scikit-image==0.26.0 fast-simplification==0.2.0 matplotlib==3.11.2
+  trimesh==5.2.6 networkx==3.7 scipy==1.18.1 scikit-image==0.26.0 fast-simplification==0.2.0 matplotlib==3.11.2
 # The wheel is only read as data: nothing in it is installed or imported.
 /tmp/characters/bin/pip download anny==0.6.2 --no-deps -d /tmp/anny
 unzip -q /tmp/anny/anny-*.whl -d /tmp/anny/src
@@ -36,6 +36,23 @@ $P people.py $D /tmp/rocketbox $W                   # people-*.glb, faces/, rig.
 yarn prettier --write ../../src/renderer/characters/*.json
 ```
 
+For the two mitts alone, run `$P build.py --mitts-only /path/to/original-characters` with
+the unmodified equipment and both kit sheets from #772 (4c1fa655a). This preserves
+the rest of the outfit, including the simulated cloth. Always start from that
+source to avoid repeatedly encoding WebP. Both builds solve the fold with
+`leather.py` and `fold.mjs` using the new leather. The incremental build preserves
+the regular glove's turns. It needs Node, the repo's Rapier dependency and the
+Python geometry packages above, but can run without Blender.
+
+After changing a shape, format `src/renderer/characters/gloves.json` with Prettier.
+From `packages/scene3d`, run `yarn vitest run src/renderer/characters/bodyOutline.test.ts -u`
+and inspect the changed hand points in `src/motion/bodyOutline.json`. Then run
+`yarn vitest run bodyOutline.test.ts gloves.test.ts UniformGeometry.test.ts characters.test.ts`
+without updating snapshots. From `scripts/characters/mitts`, run
+`$P -m unittest test_mitts` to check the packed shells at the recorded grips and
+in between. For the studio views use `$P review_mitts.py /path/to/original-characters`
+with Mitsuba 3.10 and a font from Segoe UI or DejaVu Sans installed.
+
 The league's mark is separate: `node league-mark/build.mjs` draws the three SVG files beside it onto
 `league-mark.webp`.
 
@@ -56,12 +73,17 @@ Delete `$W/ao.npz` after moving a surface without changing its vertex count, so 
 | `skeleton.py`, `athlete.py`, `rig.py`                   | Rest skeleton, reference body, 20 shapes, helper bones for joints and fingers                               |
 | `garments.py`                                           | Drapes the jersey and pants with Blender's cloth solver                                                     |
 | `clothing.py`, `headgear.py`, `equipment.py`, `skin.py` | Every wearable piece, plus head, hands and hair                                                             |
+| `hockey/build_mask.py`                                  | Builds the hockey kit at all three distances. Run `python -m hockey.build_mask` here.                       |
+| `hockey/build_classic.py`                               | Builds the classic kit from the batting dome. Run `python -m hockey.build_classic` here.                    |
+| `hockey/gear.py`                                        | Shared mesh, webbing and export helpers. Both kits use the existing helmet paint.                           |
 | `unwrap.py`, `lod.py`                                   | Texture layout and the near, mid and far levels                                                             |
 | `paint_kit.py`, `occlusion.py`                          | Normal and mask textures                                                                                    |
 | `rocketbox.py`, `grip.py`                               | Fits an avatar to the skeleton; solves how each finger closes on a bat handle, hangs loose and makes a fist |
 | `helmet.py`                                             | Batting helmet, as a distance field                                                                         |
-| `mitt.py`                                               | Sculpts the catcher's mitt finely, and hands it on as if it were a scan                                     |
+| `mitt.py`                                               | Builds the padded shells, open web and rolled edges from the two patterns in `mitts/`                       |
 | `scans.py`                                              | Turns 3D scans of a real glove and shoe into light, unbranded models                                        |
+| `leather.py`                                            | Which finger moves which leather, how wide a glove opens, and where the fingers pull it                     |
+| `fold.mjs`                                              | Shuts each glove around a ball in Rapier, and writes how its joints turn on the way (`gloves.json`)         |
 | `wardrobe.py`                                           | Caps, and the collar and undershirt that show at the neck                                                   |
 | `expressions.py`                                        | Which of the avatars' face shapes close-ups keep, for blinking, gaze and moods                              |
 | `people.py`                                             | Collar, arms, hands, cap, helmet, faces, beards                                                             |
@@ -70,6 +92,17 @@ Delete `$W/ao.npz` after moving a surface without changing its vertex count, so 
 After building faces with `people.py`, run `python necks.py` and then `python sideburns.py`, with the names of the new ones: `python necks.py male-adult-04`. Without names they do all, so never run them without names on files that are done already. The photographs end at a collar, and leave bare skin between ear and sideburn. The first gives everybody a whole neck in his own skin, and writes the color of his arms (`arms` in `people.json`). The second lets his own hair run down along the ear of the model. Both need only NumPy and Pillow. `photographs.test.ts` checks every face.
 
 After adding or changing a face, run `python brows.py /tmp/brows.jpg` from this folder. It finds the eyebrows for `features/brows.json` and needs only NumPy and Pillow. Look at the picture: the lines must enclose every eyebrow.
+
+## Gloves
+
+- The three kinds, `glove` (fielders and pitchers), `mitt` (catcher) and `first` (first baseman), move with the same thumb and finger joints as a bare hand. `leather.py` hangs the leather on them.
+- A glove is modeled lying in a loose hand (grip 0.45). `POSES` in `leather.py` says how each joint turns from there until it is wide open (grip 0), and where the fingers would pull it if nothing were in the way.
+- `build.py` reads the finger joints from `rig.json`, which `people.py` writes after it. When the hand itself changes, run the full `build.py` again after `people.py`. Regenerating the turns also needs Node and the repository's installed packages for Rapier.
+- How it shuts comes from Rapier. `fold.mjs` gives every joint stiff plates cut out of the drawn model, holds a ball in the pocket and pulls. The plates stop at the ball and at each other, so the finger side comes to lie on the thumb side, and the fielder's separate fingers don't pass through each other. A glove shuts the same way each time, so eight moments of that run are stored and `rig.ts` blends between them; no game runs physics for it. Live, one glove would cost about a millisecond a step on a desktop computer.
+- The scanned glove shares the web with the palm (`WEB`). The sewn mitts use `mounts` in `mitts/poses.py` to blend neighboring fingers. Crossbar has ten ties in the two windows at near and middle distance. Far keeps the windows. The two smaller meshes simplify the inside of the wrist.
+- `GLOVE_POCKET` in `src/motion/skeleton.ts` is where the ball lies in all three when shut. `gloves.test.ts` measures it, so run that after any change here.
+- The scan carries its maker's name, a signature and a badge. `plain` in `scans.py` takes them off. Look at the heel, the palm and the outside of the thumb after a change.
+- The spare gloves in the dugout lie on points measured on the model (`shelfGloves.ts`), so a new shape needs new angles there.
 
 ## Rules the assets follow
 

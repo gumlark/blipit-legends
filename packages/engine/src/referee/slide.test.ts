@@ -1,3 +1,5 @@
+import { meet } from "@blipit/physics";
+import R from "@dimforge/rapier3d-compat";
 import { loadPhysics } from "@gumlark/blipit-physics";
 import { beforeAll, describe, expect, it } from "vitest";
 
@@ -18,7 +20,8 @@ import { type PlayFact, tickPlay } from "./play";
 
 let physics: BatPhysics;
 beforeAll(async () => {
-  physics = await loadPhysics();
+  const [solver] = await Promise.all([loadPhysics(), R.init()]);
+  physics = { ...solver, meet: (a, b, seconds) => meet(R, a, b, seconds) };
 });
 
 const player = (pace = 8, bag: Bag = 2, gap = 2.6): RunnerNow => {
@@ -103,6 +106,38 @@ describe("a runner's leading limb against the base", () => {
     expect(samples.find((s) => s.phase === "return")?.contact).toBeUndefined();
     expect(slide.contact).toBeGreaterThan(20);
     expect(slide.retouch).toBeUndefined();
+  });
+  it("misses the plate with a hook about as rarely on either side of it", () => {
+    const misses = [1.5, -1.5].map((aside) => {
+      let missed = 0;
+      for (let i = 0; i < 300; i++) {
+        const dice = diceFor(i, 7);
+        const hook = beginSlide(player(8.5, 4, 2.4), 4, 1, 1, false, [aside, -aside], undefined, {
+          ...dice,
+          chance: () => 0.9,
+        })!;
+        const seen = trace(hook);
+        if (seen.some(({ phase }) => phase === "miss")) missed++;
+      }
+      return missed / 300;
+    });
+    for (const share of misses) expect(share).toBeLessThan(0.08);
+  });
+  it("reaches for the plate when he comes to rest right in front of it", () => {
+    let short = 0;
+    for (let i = 0; i < 4000; i++) {
+      const dice = diceFor(i, 3);
+      const slow = player(2.4 + (i % 9) / 10, 4, 0.95 + (i % 7) / 25);
+      const slide = beginSlide(slow, 4, 1, 1, false, [i % 2 ? 1 : -1, 0], undefined, {
+        ...dice,
+        chance: (key, ...more) => (key === "slideKind" ? 0.9 : dice.chance(key, ...more)),
+      });
+      if (!slide) continue;
+      const seen = trace(slide);
+      if (seen.some(({ phase, speed }) => phase === "miss" && !speed)) short++;
+      expect(slide.contact).toBeDefined();
+    }
+    expect(short).toBeGreaterThan(0);
   });
   it("restores halfway through an approach and during a reach back without another draw", () => {
     const samples = trace(beginSlide(player(10), 2, 1, 1, false, undefined, wet, line(0.08))!);
@@ -247,5 +282,14 @@ describe("slide, protection and scoring", () => {
     for (let i = 0; i < 50; i++) tick(p);
     expect(p.reached).toHaveLength(0);
     expect(r).toMatchObject({ touched: 1, mustReturn: false, pace: 0, along: LEG });
+  });
+  it.each([1, 3] as const)("leaves a runner doubled off %i as he dives where he was", (bag) => {
+    const r = player(-8, bag);
+    r.mustReturn = true;
+    const from = onPath(r.along);
+    const p = contested(r, bag, 0);
+    tick(p);
+    expect(p.outs).toMatchObject([{ id: "lead", how: "doubledOff" }]);
+    expect(distance(slidePoint(r.slide!), from)).toBeLessThan(0.17);
   });
 });

@@ -2,37 +2,51 @@ import type { Launch, PitchFlight, SwingAnswer, SwungBat } from "../contract";
 import { atan2, clamp, cos, hypot, keep, PI, radians, sin } from "../math";
 import type { Dice } from "../random";
 import type { BatPhysics, BatTouch, Vector } from "./batPhysics";
-import { add, BAT, cross, dot, measured, RADIUS, rebound, scale, SWEET } from "./impact";
+import {
+  add,
+  BARREL,
+  BAT,
+  cross,
+  dot,
+  freeBat,
+  launched,
+  measured,
+  RADIUS,
+  rebound,
+  scale,
+  STRUCK_BALL,
+  SWEET,
+  WOOD,
+} from "./impact";
 import { pitchAtPlate, type Pitcher3D, plate } from "./pitchFlight3d";
 import type { SwingBy, SwingResult } from "./swing";
 
-/** Batting grip ends at 20 cm. Three overlapping sections approximate the taper. */
-const BARREL = 0.033;
-const WOOD = [
-  [0.56, BAT.length - BARREL, BARREL],
-  [0.38, 0.56, 0.024],
-  [0.215, 0.38, 0.015],
-] as const;
 /** Metres past the wood within which a ball still brushes it: seams stand up, and leather gives. */
 const BRUSH = 0.005;
 /** Degrees a ball may be turned by the bat and still go into the catcher's glove. */
 const TIPS = 12;
 const DRIVE = { balanced: 0, patient: 0, power: 1.3, contact: -0.5, aggressive: 0.2 };
-const MPH = 0.44704;
+/**
+ * An average hitter's bat, m/s at the sweet spot. The computer's hitters meet the ball so well that
+ * it would leave too hard at the 72 mph of the majors. Whoever swings by hand gets all of it.
+ */
+const USUAL_SPEED = { computer: 69.2 * 0.44704, byHand: 72 * 0.44704 };
+/** Metres below its middle that a hitter aims at the ball. */
+const UNDER = 0.008;
 type Cut = Extract<SwingAnswer, { swing: true }>;
 
 /** A rigid swing in the hitting zone. This function only knows the hitter's own read. */
 export const planBat = (
   swing: Cut,
-  { batter, side, strategy, strikes, protect }: SwingBy,
+  { batter, side, strategy, strikes, protect, byHand }: SwingBy,
   dice: Dice,
   height?: number,
 ) => {
   const across = side === "R" ? 1 : -1;
   const aim = plate(swing.aim, height);
-  // A hitter reaches about a ball and a half outside the zone, and aims just under the centre.
+  // A hitter reaches about a ball and a half outside the zone, and aims just under the center.
   aim.x = clamp(aim.x, -0.37, 0.37);
-  aim.y = Math.max(0.22, aim.y - 0.015);
+  aim.y = Math.max(0.22, aim.y - UNDER);
   const shorter = protect ? 3.3 : strikes === 2 ? 0.45 : 0;
   // A shorter swing gives more control of the barrel. Each physical input gets its own
   // pitch-keyed draw. Replaying the same pitch uses exactly the same swing.
@@ -40,7 +54,11 @@ export const planBat = (
   const spread = precision * (1 - batter.contact * 0.009);
   const vary = (key: string) => spread * clamp(dice.normal(key), -3, 3);
   const speed = clamp(
-    72 * MPH + batter.power * 0.18 + DRIVE[strategy] - shorter + 1.6 * vary("batSpeed"),
+    USUAL_SPEED[byHand ? "byHand" : "computer"] +
+      batter.power * 0.18 +
+      DRIVE[strategy] -
+      shorter +
+      1.6 * vary("batSpeed"),
     22,
     39,
   );
@@ -134,11 +152,20 @@ export const sweptSwingAt = (
       ? { hit: "tip", deflection: brushed(velocity) }
       : { hit: "miss" };
   const atContact = direction(first - late + touch.time);
-  const spot = BAT.pivot + dot(add(touch.point, pivot, -1), atContact);
-  const launch = rebound(incoming, touch, spot, radius);
-  if (!launch) return { hit: "miss" };
   const after = first + touch.time;
   const centre = add(incoming.position, velocity, after);
+  const blow = () => {
+    const spot = BAT.pivot + dot(add(touch.point, pivot, -1), atContact);
+    if (!physics.strike) return rebound(incoming, touch, spot, radius);
+    const left = physics.strike(
+      STRUCK_BALL,
+      { position: centre, velocity, spin: incoming.spin },
+      freeBat(pivot, atContact, angularVelocity, spot),
+    );
+    return left && launched(left.velocity, left.spin);
+  };
+  const launch = blow();
+  if (!launch) return { hit: "miss" };
   launch.origin = [keep(centre.x, 4), keep(Math.max(RADIUS, centre.y), 4), keep(centre.z, 4)];
   launch.after = keep(after, 4);
   launch.bat = {

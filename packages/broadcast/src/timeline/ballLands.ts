@@ -1,8 +1,10 @@
-import type { GroundPoint, Vec3 } from "@blipit/scene3d/field/geometry";
+import type { GroundPoint } from "@blipit/scene3d/field/geometry";
 import { groundHeight } from "@blipit/scene3d/field/ground";
 import { isAtFence, isFair, isOnDirt, isPastFence } from "@blipit/scene3d/field/surface";
 import { distanceToWall } from "@blipit/scene3d/renderer/ballpark/layout";
 import type { BallSegment, Cue, SoundId } from "@blipit/scene3d/timeline/types";
+
+import { offSomething, onGround, speedAt } from "./touches";
 
 type Flight = Extract<BallSegment, { kind: "flight" }>;
 type Heard = Extract<Cue, { kind: "sound" }>;
@@ -25,13 +27,6 @@ const CLEAR_OF_CRACK = 0.4;
 const LANDINGS: ReadonlySet<SoundId> = new Set(["grass", "dirt", "wall", "seats"]);
 /** Whether this is the sound of a ball coming down. */
 export const isLanding = (cue: Cue): boolean => cue.kind === "sound" && LANDINGS.has(cue.sound);
-
-const speedAt = ({ from, to, accel, t0, t1 }: Flight, end: "start" | "end"): Vec3 => {
-  const long = Math.max(1e-6, t1 - t0);
-  const half = ((end === "end" ? 1 : -1) * long) / 2;
-  const along = (n: 0 | 1 | 2) => (to[n] - from[n]) / long + accel[n] * half;
-  return [along(0), along(1), along(2)];
-};
 
 /** What it hits at the end of a stretch, and how fast. Null in midair and in a glove. */
 const hits = (
@@ -88,6 +83,11 @@ export const ballLands = (ball: readonly BallSegment[], hitAt: number): Heard[] 
       (LOUDNESS.from + (LOUDNESS.to - LOUDNESS.from) * hard ** 1.3) *
       clear *
       (sound === "seats" ? IN_THE_SEATS : 1);
-    return [{ t: leg.t1, kind: "sound", sound, at: leg.to, gain }];
+    const next = free[i + 1];
+    const touch =
+      sound === "wall" || sound === "seats"
+        ? offSomething(leg, next?.kind === "flight" ? next : undefined)
+        : onGround(leg);
+    return [{ t: leg.t1, kind: "sound", sound, at: leg.to, gain, touch }];
   });
 };

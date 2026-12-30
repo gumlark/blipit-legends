@@ -22,17 +22,20 @@ async function expectReset(surface: Locator) {
 }
 
 test.describe("Preview controls", () => {
+  // Without a graphics card every picture takes long, and a smaller one less so.
+  test.use({ viewport: { width: 1024, height: 600 } });
+
   test.beforeEach(async ({ page }) => {
     await resetAppState(page);
     await openWholeNewTeam(page, "Harbor Owls");
   });
 
   test(
-    "the team can turn and zoom without intercepting browser shortcuts",
+    "the keyboard turns and zooms the team without taking the browser's shortcuts",
     { tag: "@desktop-only" },
     async ({ page }) => {
       await page.getByTestId("team-step-look").click();
-      const { surface, button, model } = await preview(page);
+      const { surface, model } = await preview(page);
       await expectReset(surface);
       const canvas = model.locator("canvas");
       await surface.focus();
@@ -77,20 +80,32 @@ test.describe("Preview controls", () => {
       );
       expect(canScroll).toBe(true);
       await expectReset(surface);
+    },
+  );
 
-      const box = (await surface.boundingBox())!;
-      const x = box.x + box.width / 2;
-      const y = box.y + box.height / 2;
-      await page.mouse.move(x, y);
-      await page.mouse.down();
-      await page.mouse.move(x + 40, y, { steps: 3 });
-      await page.mouse.up();
-      await expect(surface).not.toHaveAttribute("data-turn", "0");
-      await page.mouse.wheel(0, -80);
-      await expect.poll(() => zoom(surface)).toBeGreaterThan(1);
-      await surface.press("0");
-      await expectReset(surface);
+  test("the mouse turns and zooms the team", { tag: "@desktop-only" }, async ({ page }) => {
+    await page.getByTestId("team-step-look").click();
+    const { surface } = await preview(page);
+    const box = (await surface.boundingBox())!;
+    const x = box.x + box.width / 2;
+    const y = box.y + box.height / 2;
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x + 40, y, { steps: 3 });
+    await page.mouse.up();
+    await expect(surface).not.toHaveAttribute("data-turn", "0");
+    await page.mouse.wheel(0, -80);
+    await expect.poll(() => zoom(surface)).toBeGreaterThan(1);
+    await surface.press("0");
+    await expectReset(surface);
+  });
 
+  test(
+    "the team's buttons choose the uniform and the face",
+    { tag: "@desktop-only" },
+    async ({ page }) => {
+      await page.getByTestId("team-step-look").click();
+      const { button, model } = await preview(page);
       await expect(button("Both")).toHaveAttribute("aria-pressed", "true");
       await button("Zoom in on face").click();
       await expect(model).toHaveAttribute("data-shot", "face");
@@ -157,47 +172,48 @@ test.describe("Preview controls", () => {
     },
   );
 
-  test(
-    "both previews respond to taps on a small phone",
-    { tag: ["@mobile-only", "@chromium-only"] },
-    async ({ page }) => {
-      await page.setViewportSize({ width: 320, height: 568 });
-      await page.getByTestId("team-step-look").click();
-      for (const kind of ["uniform", "player"]) {
-        await test.step(kind, async () => {
-          if (kind === "player") await openPlayer(page);
-          const { surface, button } = await preview(page);
-          // Keep the Home and Road selectors clear of both faces on short, wide previews.
-          const picture = (await surface.boundingBox())!;
-          const choices = page.getByRole("group", { name: "Uniform", exact: true });
-          await expect(choices.getByRole("button")).toHaveCount(kind === "uniform" ? 3 : 2);
-          for (const choice of await choices.getByRole("button").all()) {
-            const box = (await choice.boundingBox())!;
-            expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
-            if (box.y + box.height > picture.y && box.y < picture.y + picture.height) {
-              const left = box.x - picture.x;
-              expect(left + box.width <= picture.width / 4 || left >= picture.width * 0.75).toBe(
-                true,
-              );
-            }
+  // Two tests, since each view alone takes most of a minute on a machine without a graphics card.
+  for (const kind of ["team", "player"] as const) {
+    test(
+      `the ${kind} preview responds to taps on a small phone`,
+      { tag: ["@mobile-only", "@chromium-only"] },
+      async ({ page }) => {
+        await page.setViewportSize({ width: 320, height: 568 });
+        await page.getByTestId("team-step-look").click();
+        if (kind === "player") await openPlayer(page);
+        const { surface, button } = await preview(page);
+        // Keep the Home and Road selectors clear of both faces on short, wide previews.
+        const picture = (await surface.boundingBox())!;
+        const choices = page.getByRole("group", { name: "Uniform", exact: true });
+        await expect(choices.getByRole("button")).toHaveCount(kind === "team" ? 3 : 2);
+        for (const choice of await choices.getByRole("button").all()) {
+          const box = (await choice.boundingBox())!;
+          expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
+          if (box.y + box.height > picture.y && box.y < picture.y + picture.height) {
+            const left = box.x - picture.x;
+            expect(left + box.width <= picture.width / 4 || left >= picture.width * 0.75).toBe(
+              true,
+            );
           }
-          await button("Turn left").tap();
-          await expect(surface).not.toHaveAttribute("data-turn", "0");
-          await button("Zoom in").tap();
-          await expect.poll(() => zoom(surface)).toBeGreaterThan(1);
-          await button("Zoom out").tap();
-          await expect(surface).toHaveAttribute("data-zoom", "1");
-          await button("Turn right").tap();
-          await button("Zoom in").tap();
-          await button("Reset view").tap();
-          await expectReset(surface);
-          expect(
-            await page.evaluate(() => document.documentElement.scrollWidth),
-          ).toBeLessThanOrEqual(320);
-        });
-      }
-      await page.getByTestId("custom-team-player-done").tap();
-      await expect(page.getByTestId("custom-team-lineup-section")).toBeVisible();
-    },
-  );
+        }
+        await button("Turn left").tap();
+        await expect(surface).not.toHaveAttribute("data-turn", "0");
+        await button("Zoom in").tap();
+        await expect.poll(() => zoom(surface)).toBeGreaterThan(1);
+        await button("Zoom out").tap();
+        await expect(surface).toHaveAttribute("data-zoom", "1");
+        await button("Turn right").tap();
+        await button("Zoom in").tap();
+        await button("Reset view").tap();
+        await expectReset(surface);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+          320,
+        );
+        if (kind === "player") {
+          await page.getByTestId("custom-team-player-done").tap();
+          await expect(page.getByTestId("custom-team-lineup-section")).toBeVisible();
+        }
+      },
+    );
+  }
 });

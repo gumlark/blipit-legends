@@ -189,7 +189,7 @@ const BattingPracticePage: React.FunctionComponent = () => {
               data-testid="start-practice"
             >
               {progress
-                ? `Go on: ${progress.tally.touched} of ${progress.tally.swings} hit`
+                ? `Go on: contact ${progress.tally.touched} of ${progress.tally.swings}`
                 : "Start batting"}
             </PlayBallButton>
           </InReach>
