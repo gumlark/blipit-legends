@@ -27,6 +27,8 @@ export interface Surface {
   bounce: number;
   grip: number;
   pace?: number;
+  /** The most of its speed that padding leaves a ball, 0 to 1. Absent for hard things. */
+  leaves?: number;
 }
 
 export interface Part {

@@ -3,6 +3,7 @@ import * as batting from "./clips/batting";
 import * as betweenBat from "./clips/betweenBat";
 import * as betweenField from "./clips/betweenField";
 import * as battery from "./clips/betweenPitcher";
+import * as blocking from "./clips/blocking";
 import * as catching from "./clips/catching";
 import * as celebrating from "./clips/celebrating";
 import * as everyone from "./clips/everyone";
@@ -64,6 +65,7 @@ export const CLIPS: Record<Exclude<MotionName, LocomotionName>, ClipBuilder> = {
   catcher_toss_knee: catching.catcherTossKnee,
   catcher_toss_crouch: catching.catcherTossCrouch,
   catcher_masked: masked.catcherMasked,
+  catcher_block: blocking.catcherBlock,
   umpire_ready: catching.umpireReady,
   umpire_strike: umpiring.umpireStrike,
   umpire_strikeout: umpiring.umpireStrikeout,

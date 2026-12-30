@@ -12,17 +12,17 @@ Lets a ball fly, bounce and roll in a [Rapier](https://rapier.rs) world. It know
 
 Everything is plain numbers, so it can be written, tested and compared with the picture without Rapier. Metres, kilograms, seconds and radians, right-handed, y up.
 
-| Definition | What it is                                                                                                                                          |
-| ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `Ball`     | Size, mass, `bounce`, `grip`, and `pull`: what gravity and the air do to it. A kickball or a bowling ball is another definition, not other code.    |
-| `Surface`  | `bounce` and `grip`, each multiplied by the ball's own, and a `pace` for ground that yields. One definition for each material, shared by all of it. |
-| `Shape`    | `box`, `ball`, `capsule` or `hull`. All solid: a fast ball could end up behind a sheet of triangles.                                                |
-| `Part`     | A shape with its surface, placed in its thing. A thing can have parts of different materials.                                                       |
-| `Thing`    | Parts that never move, such as a wall, a pole or a base. With `until`, a thing is gone after so many seconds.                                       |
-| `Mover`    | Parts that follow `poseAt(seconds)` whatever strikes them, such as an arm. The ball gets their speed as well.                                       |
-| `Loose`    | Parts with a mass, an inertia, a speed and a spin of their own, such as a bat in a blow. A part with more bounce is a livelier spot.                |
-| `Pouch`    | Walls, and a bottom that gives, held by something that is pushed back and turned by the ball, such as a glove on a hand.                            |
-| `Place`    | The ground, how fast a ball slows down on it, and all things.                                                                                       |
+| Definition | What it is                                                                                                                                                                                                           |
+| ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Ball`     | Size, mass, `bounce`, `grip`, and `pull`: what gravity and the air do to it. A kickball or a bowling ball is another definition, not other code.                                                                     |
+| `Surface`  | `bounce` and `grip`, each multiplied by the ball's own, a `pace` for ground that yields, and for padding `leaves`, the most of its speed that the ball keeps. One definition for each material, shared by all of it. |
+| `Shape`    | `box`, `ball`, `capsule` or `hull`. All solid: a fast ball could end up behind a sheet of triangles.                                                                                                                 |
+| `Part`     | A shape with its surface, placed in its thing. A thing can have parts of different materials.                                                                                                                        |
+| `Thing`    | Parts that never move, such as a wall, a pole or a base. With `until`, a thing is gone after so many seconds.                                                                                                        |
+| `Mover`    | Parts that follow `poseAt(seconds)` whatever strikes them, such as an arm. The ball gets their speed as well.                                                                                                        |
+| `Loose`    | Parts with a mass, an inertia, a speed and a spin of their own, such as a bat in a blow. A part with more bounce is a livelier spot.                                                                                 |
+| `Pouch`    | Walls, and a bottom that gives, held by something that is pushed back and turned by the ball, such as a glove on a hand.                                                                                             |
+| `Place`    | The ground, how fast a ball slows down on it, and all things.                                                                                                                                                        |
 
 Each thing has an `id` of its own and a `kind`. A touch gives back both, and whoever asked decides what it means: this package never says foul, out or home run.
 

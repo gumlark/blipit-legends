@@ -18,6 +18,7 @@ import { arsenalOf, batSide, kindsOf, pitcherShape, playerOf } from "../people";
 import {
   type BatPhysics,
   battedPath,
+  blockPitch,
   buntAt,
   freshness,
   getsAway,
@@ -25,10 +26,12 @@ import {
   hitsBatter,
   holdsTip,
   holdUp,
+  hopOf,
   isStrike,
   isSurelyIn,
   keptShape,
   lateLook,
+  picksHop,
   pitchAtPlate,
   type Pitcher3D,
   readRelease,
@@ -337,14 +340,29 @@ export const atThePlate = (
   // One that hits him as he swings is a strike, and the ball is dead.
   const struck = call === "swingingStrike" && !tipped && hitsBatter(flight.spot, side);
   const isDead = call === "foul" || struck;
-  const away = !isDead && !tipped && d.chance("away") < getsAway(flight.spot, glove);
+  const alive = !isDead && !tipped;
+  const hop = physics?.flyBall ? hopOf(flight) : null;
+  const away =
+    alive && d.chance("away") < (hop ? 1 - picksHop(hop, glove) : getsAway(flight.spot, glove));
   const going = now.going !== null && !isDead;
   const count = after.ends ? null : { balls: after.balls, strikes: after.strikes };
   const start = away ? "loose" : "steal";
-  // One in the dirt or out of reach is on the pitcher.
+  // One that bounces first or is out of reach is on the pitcher.
   const far = Math.abs(flight.spot.x) > 1.7 || Math.abs(flight.spot.y) > 1.7;
-  const loose = away ? (far ? "wildPitch" : "passedBall") : null;
-  const moving = { start, launch: null, bunt: false, away: loose } as const;
+  const loose = away ? (far || hop ? "wildPitch" : "passedBall") : null;
+  const matters =
+    away && (onBase || (after.ends === "strikeout" && canRunOnStrikeThree(now)) || going);
+  const block =
+    hop && matters
+      ? blockPitch(physics!.flyBall!, flight, hop, {
+          catcher: glove,
+          heightCm: playerOf(game.setup, fielding(game), catcher).body?.heightCm,
+          weather: game.setup.weather,
+          dice: d,
+        })
+      : undefined;
+  if (block) emit(work, { type: "blocked", by: catcher, ...block });
+  const moving = { start, launch: null, bunt: false, away: loose, block } as const;
 
   if (after.ends === "strikeout") {
     if (away && canRunOnStrikeThree(now))

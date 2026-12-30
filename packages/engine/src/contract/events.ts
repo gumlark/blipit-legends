@@ -104,6 +104,11 @@ export type EventBody =
       /** Off the bat straight into the catcher's glove, and held: a strike like any miss, and live. */
       tip?: true;
     }
+  /**
+   * A pitch in the dirt that the catcher didn't pick: he went down in front of it, `aside` metres
+   * toward first base. `path` begins as the pitch passes the front of the plate, at tick 0 of the play.
+   */
+  | { type: "blocked"; by: PlayerId; aside: number; path: BallPath }
   | { type: "contact"; batter: PlayerId; launch: Launch }
   | { type: "going"; runner: PlayerId; to: Bag }
   | { type: "infieldFly" }

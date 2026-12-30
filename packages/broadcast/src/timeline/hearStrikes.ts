@@ -8,7 +8,7 @@ import type { ScriptDraft } from "./scriptDraft";
 const LOUD = 0.8;
 
 /** What somebody wears there, or doesn't. A mask is heard where it is felt, in `feelStrikes`. */
-const soundOf = ({ id, kind }: { id: string; kind: string }): SoundId | null => {
+export const soundOf = ({ id, kind }: { id: string; kind: string }): SoundId | null => {
   if (kind === "helmet") return "helmet";
   if (kind === "gear") return id.includes(":shin") ? "shin" : "chest";
   return kind === "body" || kind === "cloth" || kind === "head" ? "body" : null;
