@@ -1562,7 +1562,7 @@ The step that swaps. The owner saw the trial (18.36) on 2026-12-29 and said to k
 One of three new plays that the owner chose on 2026-12-29. A grounder or a throw meets the bag and changes direction. A batted ball that hits a base is fair.
 
 - **Done when:** It happens as often as in real games, from a source that is named, or within a stated range where no count exists. The ruling and the scoring follow the rule book, and Gil (umpire) has checked them. In 3D the cause can be seen, players react, and the announcers have a line for it. Classic says it too. It can be left out by itself if something is wrong.
-- **State:** Batted balls bounce off bases in [#729](https://github.com/gumlark/blipit-legends/pull/729), reviewed. Throws, the announcers' line and the count against real games are still to come.
+- **State:** Batted balls bounce off bases, and off the mound as a hill ([#733](https://github.com/gumlark/blipit-legends/pull/733)), in [#729](https://github.com/gumlark/blipit-legends/pull/729), reviewed. Throws, the announcers' line and the count against real games are still to come.
 - **Depends on:** 18.41. A release of its own. **Owner:** Switch to the new engine, with Make 3D players move naturally and Improve sound and announcers
 
 ### Story 18.43: A comebacker off the pitcher
@@ -1596,7 +1596,13 @@ Step 6 of the [one-world plan](one-physics-world/architecture.md#steps), moved u
 Step 7 of the [one-world plan](one-physics-world/architecture.md#steps), one kind of contact in each release.
 
 - **Done when:** Catches, tags, slides and bodies are found in the same world as the ball, and the small worlds for single moments are gone. What is recorded and what is seen agree within 2 cm over three whole games. Catches, tags, errors and stolen bases stay in balance over 10,000 games. Each old check stays for one release.
-- **State:** Gloves that hold or drop a throw by how hard it comes and how early the hand closes are in [#731](https://github.com/gumlark/blipit-legends/pull/731). Ordinary catches come next.
+- **Every kind of catch:** The leather, the hand that closes and the ball's speed decide each of these, and no chance is drawn for any of them:
+  - Throws to a base and dives, in [#731](https://github.com/gumlark/blipit-legends/pull/731) for `next`.
+  - Flies and line drives, also on the run and at the pitcher, in [#737](https://github.com/gumlark/blipit-legends/pull/737).
+  - Still to come: ground balls, also on a bad hop and backhanded. A throw in the dirt that the first baseman scoops. A leap at the wall, and a ball that sticks in the tip of the glove.
+  - Still to come: every pitch that the catcher takes, with foul tips, balls that get away from him and blocks in the dirt. A ball taken with the bare hand. A ball that a tag or a collision knocks out of the glove.
+  - Relays, pickoffs, the lob back to the pitcher and warm-ups use the same glove, so that all of them look alike.
+- **In the picture:** The glove shuts around the ball and stays shut until the bare hand takes it out, in [#738](https://github.com/gumlark/blipit-legends/pull/738).
 - **Order:** Together with the bat (18.37), after the walls. The owner asked for bats and gloves next on 2026-12-29.
 - **Depends on:** 18.45, 18.37. **Owner:** Switch to the new engine, with Make 3D players move naturally
 
@@ -1710,10 +1716,10 @@ Later that evening the owner widened it: the pitcher should push for real, with 
 
 The owner on 2026-12-29: the hand has a palm and fingers of its own, and that also decides how tight or loose a batter holds the bat, how a fielder throws to another, and how he closes his glove and reacts to a catch.
 
-- **Done when:** There is one hand with a palm, a thumb and four jointed fingers, made once and used by every player everywhere: the grip of a pitch, a fielder's throw, both hands on the bat, and the hand inside the glove. A loose or tight hold on the bat can be felt in the hit as far as real measurements support it. A fielder's throw is made like a pitch: arm, grip and release give it its speed and spin. The glove closes around the ball, and a glove that closes late or badly can drop it. The hand that is drawn is the hand that decides.
+- **Done when:** There is one hand with a palm, a thumb and four jointed fingers, made once and used by every player everywhere: the grip of a pitch, a fielder's throw, both hands on the bat, and the hand inside the glove. A loose or tight hold on the bat can be felt in the hit as far as real measurements support it. A fielder's throw starts from this hand too, and the throw itself is 18.62. The glove closes around the ball, and a glove that closes late or badly can drop it. The hand that is drawn is the hand that decides.
 - **Skill decides:** How well a hand does its job follows from the player's ratings, so a good fielder closes his glove in time more often. Hits, errors and throws stay in balance over 10,000 games.
 - **Same game everywhere:** A skipped game ends the same as a watched one. If jointed fingers cost too much for skipped games, a simpler rule decides in both, and the fingers show it.
-- **In steps:** The pitch first, with 18.57. Then the fielder's throw, the grip on the bat with 18.37, and the glove with 18.46. Those stories don't wait for the hand.
+- **In steps:** The pitch first, with 18.57. Then the fielder's throw with 18.62, the grip on the bat with 18.37, and the glove with 18.46. Those stories don't wait for the hand.
 - **Depends on:** 18.57. **Owner:** Make 3D players move naturally, with Plan live pitching and swinging for the pitch and Switch to the new engine
 
 ### Story 18.59: Pitching forms that make the pitch
@@ -1743,7 +1749,21 @@ The owner on 2026-12-29: a glove should close much more, and be much more pliabl
 - **The owner sees it first:** A clip of a catch with each of the three, close up and slowed down.
 - **In steps:** First softer leather that closes further, on the gloves of 18.46. Then the shared hand (18.58) moves it from inside. The first step doesn't wait for the second.
 - **Uses what is there:** The physical gloves of [#731](https://github.com/gumlark/blipit-legends/pull/731) have the three kinds already. A first baseman's mitt isn't drawn yet.
+- **State:** The drawn glove shuts at the catch in [#738](https://github.com/gumlark/blipit-legends/pull/738). The softer leather comes in a pull request of its own.
 - **Depends on:** 18.46. **Owner:** Make 3D players move naturally, with Make the 3D picture look real
+
+### Story 18.62: Fielders throw for real
+
+The owner on 2026-12-29: real throwing from the players, and real catching too. A fielder's throw should be made the way the pitcher's pitch is made in 18.57, instead of getting its speed and its misses from a formula.
+
+- **Done when:** The legs, hips, shoulder, arm and fingers bring the ball up to speed, and speed, direction and spin are whatever it has when it leaves the hand. They are never chosen first, and no luck is added. The ball then flies in the shared world with that spin, and lands in a real glove. What is drawn is the throw that counts, and ball and hand don't jump as they part.
+- **Every kind of throw:** across the infield, on the run, sidearm and off balance, a long one from the outfield and its relay, the catcher's to a base on a steal, a pickoff, the short underhand toss of a double play, a rundown, and the easy ones back to the pitcher and in warm-ups. Left-handers and right-handers, every body size and position.
+- **A bad throw has a cause:** hurry, feet that aren't set, a poor grip, a long way or a tired arm. Ratings decide how strong and how exact an arm is.
+- **The players and the manager still decide:** Where to throw, and whether to throw at all, stays with the fielders' heads and the manager's calls. Physics only decides how it comes out.
+- **Checked against real baseball:** Speed by position, the time from catch to release, throwing errors, assists, double plays and stolen bases stay close to real numbers from named sources over 10,000 games. The same game comes out watched and skipped, and the time that a skipped game takes is measured first.
+- **The owner sees it first:** Clips of a throw across the infield, one from the outfield and a double play, close up and slowed down.
+- **In steps:** The infielder's throw to first as a trial, then the catcher and the outfield, then the short ones. The body, the hand and the release are those of 18.57 and 18.58, and nothing is built twice.
+- **Depends on:** 18.57, 18.46. **Owner:** Make 3D players move naturally, with Switch to the new engine and Plan live pitching and swinging
 
 ## Epic 19: Teams, saves, leagues and stats
 
@@ -3392,7 +3412,7 @@ The owner on 2026-12-29 couldn't tell what "Every swing without a flick: Lift, L
 The owner on 2026-12-29, on 3.7.0: after switching apps, practice had no picture, and going back and starting again lost the level and the results. Android takes the 3D graphics away from an app in the background. Practice starts its picture again by itself since #688.
 
 - **Done when:** A 3D game starts its picture again too, instead of falling back to Classic, with the same shared code. Practice in progress stays on the device for a few hours, also after the app was closed: level, pitches, results and the marks on the grass. The start page then offers "Go on" with the results so far, or "Start over". Practice still writes nothing to stats, teams or leagues. A browser test takes the graphics away and closes the page.
-- **State:** [#713](https://github.com/gumlark/blipit-legends/pull/713), in batch #718. Results stay for 12 hours. Not tried in Safari or on a real phone yet.
+- **State:** [#713](https://github.com/gumlark/blipit-legends/pull/713), live with 3.9.0. Results stay for 12 hours. Not tried in Safari or on a real phone yet.
 - **Depends on:** 27.19. **Owner:** Make the 3D picture look real
 
 ### Story 27.26: Replays of your great hits

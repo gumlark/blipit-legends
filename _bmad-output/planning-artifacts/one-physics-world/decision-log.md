@@ -25,6 +25,7 @@ status: planned, nothing swapped yet
 - **The pitcher throws for real:** his whole body has masses and torques, recordings are only the aim, speed and spin come out at release, and no luck is added. Story 18.57.
 - **The form makes the pitch,** and forms may differ much more, all realistic. Story 18.59.
 - **Gloves are broken in:** pliable leather that closes around the ball, with every player's hand inside. Story 18.61.
+- **Fielders throw for real too:** with the pitcher's body, hand and release, and every kind of catch is decided by the glove. Stories 18.62 and 18.46.
 - **The net becomes a soft body in Rapier,** after the simple shape. Story 18.60. The steel foul poles belong to 18.45.
 
 ## The discussion: for and against
