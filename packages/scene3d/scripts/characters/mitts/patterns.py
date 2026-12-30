@@ -50,16 +50,16 @@ def outline(p):
             (61, 209),
             (88, 177),
             (101, 135),
-            (102, 89),
-            (96, 46),
-            (77, 11),
-            (55, -14),
-            (30, -24),
+            (99, 93),
+            (86, 53),
+            (68, 15),
+            (46, -10),
+            (25, -18),
             (3, -20),
-            (-29, -21),
-            (-66, -17),
-            (-98, 4),
-            (-124, 39),
+            (-26, -20),
+            (-51, -15),
+            (-78, 4),
+            (-113, 39),
             (-140, 81),
             (-143, 136),
         ]
@@ -76,14 +76,14 @@ def outline(p):
             (71, 222),
             (86, 187),
             (91, 139),
-            (88, 85),
-            (77, 31),
-            (59, -5),
-            (31, -16),
-            (3, -15),
-            (-29, -14),
-            (-60, -9),
-            (-85, 16),
+            (81, 85),
+            (69, 35),
+            (50, -11),
+            (26, -18),
+            (3, -21),
+            (-26, -20),
+            (-50, -15),
+            (-76, 16),
             (-108, 58),
             (-131, 106),
             (-149, 150),
@@ -111,8 +111,7 @@ def curve(p, i, r, xy):
     flare = (y - 90) * (0.18 if p.catcher else 0.21) + (12 if x > 0 else 10)
     if web:
         flare -= (10 if p.catcher else 14) * math.sin(math.pi * i / 8)
-    hinge = (12 if p.long else 17) * math.exp(-(((i - 28) / 0.8) ** 2))
-    hinge += (16 if p.long else 9) * math.exp(-(((i - 32) / 0.8) ** 2))
+    hinge = (8 if p.long else 11) * math.exp(-(((i - 29) / 1.6) ** 2))
     pad = 1 if not web else 0
     rise = 24 if p.catcher else 10
     crown = math.exp(-(((r - (0.788 if p.catcher else 0.87)) / (0.145 if p.catcher else 0.105)) ** 2))
@@ -128,25 +127,20 @@ def curve(p, i, r, xy):
     thickness = 9 if web else (20 if p.catcher else 12)
     seam = 0.5 if 0 < i < 7 else (0.77 if i in (36, 37, 38, 39) else 0.69)
     turn = np.clip((r - seam) / (0.24 if web else 0.31), 0, 1)
-    if 24 <= i <= 36:
-        turn = 0
-    elif i in (23, 37):
-        turn *= 0.5
+    # The edge leaves the thumb and returns under the little finger in
+    # a continuous roll. Taper gradually into the two cuff seams.
+    wrist = leather.step(abs(i - 30), 9, 5)
+    turn *= 1 - wrist
     back += turn * turn * (3 - 2 * turn) * (min(front - thickness, 27 + flare) - back)
-    if not web and not 24 <= i <= 36:
-        # Bevel the seam so the front and back panels turn under the piping.
-        roll = np.clip((r - 0.927) / 0.073, 0, 1) ** 1.7
-        mid = 0.50 * (front + back)
-        front += 0.14 * roll * (mid + 4.8 - front)
-        back += 0.14 * roll * (mid - 4.8 - back)
+    roll = leather.step(r, 0.91, 1) * (0.08 if web else 0.23)
+    mid = 0.5 * (front + back)
+    front += roll * (mid + 4.8 - front)
+    back += roll * (mid - 4.8 - back)
     if 24 <= i <= 36:
-        # The sides of the hand opening turn down sharply at the wrist.
-        edge = max(0, abs(i - 30) - 3)
-        taper = min(1.0, edge / 2) * np.clip((r - 0.68) / 0.32, 0, 1) ** 2
-        front -= taper * 18
-        back += taper * 18
-    if 24 <= i <= 36:
-        # Padded, curved keeper on the back of the wrist below the hand port.
-        lift = 9 * np.exp(-(((r - 0.853) / 0.109) ** 4)) * np.clip((6 - abs(i - 30)) * 0.7, 0, 1)
-        back -= lift
+        taper = leather.step(abs(i - 30), 3, 6) * leather.step(r, 0.68, 1)
+        front -= taper * (9 if p.catcher else 3)
+        back += taper * (6 if p.catcher else 8)
+        # Raise the keeper clear of the lining with rolled stitched lips.
+        strap = leather.step(r, 0.69, 0.805) * leather.step(r, 1, 0.92)
+        back -= 11 * strap * leather.step(abs(i - 30), 5, 3)
     return float(front), float(back)

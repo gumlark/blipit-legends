@@ -47,7 +47,13 @@ class Shell:
         if 0 < i < 8:
             pos[0] -= 9 * np.sin(i * np.pi / 8) * np.sin(np.pi * r)
         if lining and i in (25, 35):
-            pos[0] += (1 if i == 35 else -1) * 4 * np.clip((r - 0.70) * 4, 0, 1)
+            pos[0] += (1 if i == 35 else -1) * np.clip((r - 0.70) * 4, 0, 1)
+        # A narrow arched slit above the wrist strap. Keep the upper lip
+        # clear of the lower one, including the edges turned under the lining.
+        if side in ("back", "strap") and 26 <= i <= 34:
+            arch = max(0, 1 - ((i - 30) / 4) ** 2)
+            pos[1] += arch * np.interp(r, [0.50, 0.75, 1.0], [-5, 9, 0])
+            pos[0] += arch * np.interp(r, [0.50, 0.75, 1.0], [7, 1, 0])
         front, rear = curve(self.p, i, r, pos)
         if lining:
             z = front - 2.8 if side == "lining" else rear + 5.0
@@ -111,6 +117,7 @@ class Shell:
             normal = self.edge[(i + 1) % N] - self.edge[i - 1]
             out = np.array([normal[1] * -1, normal[0], 0]) / np.linalg.norm(normal)
             radius = min((a[2] - b[2]) * 0.48, 11)
+            radius *= np.interp(min(j - 35, N + 25 - j), [0, 1, 2, 4], [0, 0.48, 0.69, 1])
             row = [palm[i]]
             if i not in (35, 25):
                 for angle in np.linspace(0, np.pi, 6)[1:-1]:

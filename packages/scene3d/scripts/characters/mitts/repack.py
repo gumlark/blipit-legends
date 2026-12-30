@@ -6,6 +6,7 @@ Only the two released swatch areas in the shared kit sheets are reused.
 
 from types import SimpleNamespace
 
+import leather
 import numpy as np
 from glb import Writer
 from lod import LEVELS, budget, ordered, simplify
@@ -21,7 +22,8 @@ from readback import read
 def rebuild(original, out):
     if original.resolve() == out.resolve():
         raise ValueError("Use a separate, unmodified source for the kit sheets.")
-    actors = mitts(SimpleNamespace(axes=AXES, origin=WRIST), BONES, 0)
+    hand = SimpleNamespace(axes=AXES, origin=WRIST)
+    actors = mitts(hand, BONES, 0)
     parts = {p.name: p for p in actors}
     # The left and right slots occupy only old mitt UVs and unused space.
     size = 2048
@@ -77,7 +79,9 @@ def rebuild(original, out):
                 list(m),
             )
         writer.save(out / path.name)
-    for label, pixels, quality in (("kit-mask", mask, 88), ("kit-normal", normal, 90)):
+    for label, pixels, quality in (("kit-mask", mask, 82), ("kit-normal", normal, 90)):
         Image.fromarray(np.rint(255 * pixels[::-1]).astype("uint8")).save(
             out / (label + ".webp"), quality=quality, method=6
         )
+
+    leather.write(hand, parts, BONES)

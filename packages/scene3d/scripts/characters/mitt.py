@@ -15,7 +15,7 @@ from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).resolve().parent / "mitts"))
 from distance_mesh import distance_faces
-from finish import paint
+from finish import lace_offset, paint
 from patterns import STYLES
 from poses import broken_in, mounts
 from shell import Shell
@@ -76,11 +76,11 @@ class Panels:
             pixels[512:, j * 1024 // 3 : (j + 1) * 1024 // 3] = color
         # Continue the lacing over the curved piping from palm to back.
         v, u = np.mgrid[:42, :1024]
-        at = 35.0 + 34 * u / 1024
-        dist = abs((at + 0.61 + 0.035 * np.sin(0.15 * v)) % 2 - 1)
-        leather = 0.50 + 0.08 * np.cos(v * 0.44) - 0.11 * np.exp(-(((dist - 0.21) / 0.045) ** 2))
+        at = 35.0 + 34 * u / 1023
+        dist = abs(lace_offset(at, np.clip((v - 6) / 29, 0, 1) - 0.5))
+        leather = 0.50 + 0.08 * np.cos(v * 0.44) - 0.11 * np.exp(-(((dist - 0.12) / 0.027) ** 2))
         pixels[512:554] = np.stack(
-            [np.where(dist < 0.18, 0.94, leather), np.clip((0.19 - dist) * 30, 0, 1), 0.65 + 0 * dist], 2
+            [np.where(dist < 0.10, 0.94, leather), np.clip((0.105 - dist) * 38, 0, 1), 0.65 + 0 * dist], 2
         )
         image = Image.fromarray(np.rint(np.clip(pixels, 0, 1) * 255).astype(np.uint8))
         mask[y : y + h, x : x + w] = np.asarray(image.resize((w, h), Image.Resampling.LANCZOS)) / 255

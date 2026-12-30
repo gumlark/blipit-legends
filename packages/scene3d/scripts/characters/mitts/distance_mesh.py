@@ -44,7 +44,7 @@ def distance_faces(shell, far):
         ]
     )
     if far and shell.p.catcher:
-        steps = [0, 4, 8, 13, 17, 19, 21, 24, 28, 32, 36, 40]
+        steps = [0, 5, 10, 14, 16, 18, 21, 23, 26, 31, 36, 40]
     faces, tiles = [], []
 
     def tri(a, b, c, t):
@@ -65,8 +65,11 @@ def distance_faces(shell, far):
             # Retain every edge where the flat web laces attach at mid range.
             row = []
             for k, i in enumerate(steps):
+                # Retain the short arc over the ball on the closed catcher's
+                # mitt. A single chord between these rings cuts the pocket.
+                pocket = side == 0 and shell.p.catcher and j == 4 and 10 <= i <= 18
                 if (
-                    (far and j in (4, 7) and (not shell.holes or i > 6))
+                    (far and j in (4, 7) and (not shell.holes or i > 6) and not pocket)
                     or (j in (5, 8) and (shell.p.catcher or i not in (1, 6)))
                     or (j == 4 and side == 1 and 27 < i < 33)
                 ):

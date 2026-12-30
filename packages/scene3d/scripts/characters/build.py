@@ -10,20 +10,14 @@ import pickle
 import sys
 from pathlib import Path
 
-import clothing
 import leather
 import numpy as np
-import occlusion
-import paint_kit
-import scans
 from athlete import MORPHS, REST, Athlete
-from equipment import Hand
 from glb import Writer
 from lod import LEVELS, STANDOFF, budget, ordered, simplify
 from mitt import mitts
 from PIL import Image
 from rig import full_weights, helpers, top_four
-from unwrap import pack
 
 ROOT = REST.parents[2]
 OUT = ROOT / "public/broadcast/characters"
@@ -54,6 +48,13 @@ if __name__ == "__main__":
 
         rebuild(Path(sys.argv[2]), OUT)
         sys.exit(0)
+    import clothing
+    import occlusion
+    import paint_kit
+    import scans
+    from equipment import Hand
+    from unwrap import pack
+
     athlete, work = Athlete(sys.argv[1]), Path(sys.argv[2])
     parts = pickle.loads((work / "parts.pickle").read_bytes())
     OUT.mkdir(parents=True, exist_ok=True)
@@ -76,9 +77,7 @@ if __name__ == "__main__":
     hand = Hand(athlete)
     parts["glove"] = scans.glove(sys.argv[3], hand, names, len(MORPHS))
     parts.update({part.name: part for part in mitts(hand, names, len(MORPHS))})
-    # Fitting leather must preserve the game's recorded joint track.
-    if "--refit" in sys.argv or not leather.OUT.exists():
-        leather.write(hand, {"field": parts["glove"], "mitt": parts["mitt"], "first": parts["first"]}, names)
+    leather.write(hand, {"field": parts["glove"], "mitt": parts["mitt"], "first": parts["first"]}, names)
     parts["shoe"] = scans.cleat(sys.argv[3], parts["shoe"], len(MORPHS))
     gear, cloth = ([parts[name] for name in names] for names in (GEAR, GARMENTS))
     pack(gear, KIT)

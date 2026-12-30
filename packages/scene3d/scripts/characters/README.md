@@ -39,10 +39,18 @@ yarn prettier --write ../../src/renderer/characters/*.json
 For the two mitts alone, run `$P build.py --mitts-only /path/to/original-characters` with
 the unmodified equipment and both kit sheets from #772 (4c1fa655a). This preserves
 the rest of the outfit, including the simulated cloth. Always start from that
-source to avoid repeatedly encoding WebP. The fit uses the published turns in
-`gloves.json`. Only pass `--refit` after the three normal build arguments if
-deliberately solving a new motion track. After building, run `cd mitts` and
-`$P -m unittest test_mitts`. For the studio views use `$P review_mitts.py /path/to/original-characters`
+source to avoid repeatedly encoding WebP. Both builds solve the fold with
+`leather.py` and `fold.mjs` using the new leather. The incremental build preserves
+the regular glove's turns. It needs Node, the repo's Rapier dependency and the
+Python geometry packages above, but can run without Blender.
+
+After changing a shape, format `src/renderer/characters/gloves.json` with Prettier.
+From `packages/scene3d`, run `yarn vitest run src/renderer/characters/bodyOutline.test.ts -u`
+and inspect the changed hand points in `src/motion/bodyOutline.json`. Then run
+`yarn vitest run bodyOutline.test.ts gloves.test.ts UniformGeometry.test.ts characters.test.ts`
+without updating snapshots. From `scripts/characters/mitts`, run
+`$P -m unittest test_mitts` to check the packed shells at the recorded grips and
+in between. For the studio views use `$P review_mitts.py /path/to/original-characters`
 with Mitsuba 3.10 and a font from Segoe UI or DejaVu Sans installed.
 
 The league's mark is separate: `node league-mark/build.mjs` draws the three SVG files beside it onto
@@ -84,7 +92,7 @@ After adding or changing a face, run `python brows.py /tmp/brows.jpg` from this 
 
 - The three kinds, `glove` (fielders and pitchers), `mitt` (catcher) and `first` (first baseman), move with the same thumb and finger joints as a bare hand. `leather.py` hangs the leather on them.
 - A glove is modeled lying in a loose hand (grip 0.45). `POSES` in `leather.py` says how each joint turns from there until it is wide open (grip 0), and where the fingers would pull it if nothing were in the way.
-- `build.py` reads the finger joints from `rig.json`, which `people.py` writes after it. When the hand itself changes, run `build.py` once more with `--refit` at the end. Regenerating the turns also needs Node and the repository's installed packages for Rapier.
+- `build.py` reads the finger joints from `rig.json`, which `people.py` writes after it. When the hand itself changes, run the full `build.py` again after `people.py`. Regenerating the turns also needs Node and the repository's installed packages for Rapier.
 - How it shuts comes from Rapier. `fold.mjs` gives every joint stiff plates cut out of the drawn model, holds a ball in the pocket and pulls. The plates stop at the ball and at each other, so the finger side comes to lie on the thumb side, and the fielder's separate fingers don't pass through each other. A glove shuts the same way each time, so eight moments of that run are stored and `rig.ts` blends between them; no game runs physics for it. Live, one glove would cost about a millisecond a step on a desktop computer.
 - The scanned glove shares the web with the palm (`WEB`). The sewn mitts use `mounts` in `mitts/poses.py` to blend neighboring fingers. Crossbar has ten ties in the two windows at near and middle distance. Far keeps the windows. The two smaller meshes simplify the inside of the wrist.
 - `GLOVE_POCKET` in `src/motion/skeleton.ts` is where the ball lies in all three when shut. `gloves.test.ts` measures it, so run that after any change here.
