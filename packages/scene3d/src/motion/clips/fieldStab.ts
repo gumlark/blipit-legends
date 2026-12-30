@@ -1,73 +1,101 @@
 import { hand } from "../arms";
-import { gesture, READIED, STANDING } from "./neutral";
-import { type ClipBuilder, READY, STAND } from "./shared";
+import { gesture, type Neutral, STANDING } from "./neutral";
+import { type ClipBuilder, STAND } from "./shared";
+
+/** Weight on the front leg, turned to the glove side, with the back foot still on its way down. */
+const FALLING_OFF: Neutral = {
+  pelvis: [0.12, 0.86, -0.06],
+  hips: [16, 30, 0],
+  chest: [14, 22, 0],
+  look: [0, 1, 14],
+  footL: [0.265, 0, 0.16, 14, 0],
+  footR: [-0.36, 0.09, 0.14, -8, 24],
+  armL: hand("l", [0.14, -0.24, 0.28], { elbow: [0.8, -0.5, -0.3], turn: -15 }),
+  armR: hand("r", [-0.08, -0.42, 0.28], { elbow: [0.6, -0.5, -0.5], turn: -20 }),
+};
 
 /**
- * A ball hit so hard at somebody that only the glove gets there: no step, no second hand. He is
- * still low from the delivery, the glove snaps up by itself, the face and the bare hand get out of
- * the way, and the body turns with the arm that the ball knocks back. Only then does he look
- * whether he has it.
+ * A pitcher and a ball hit right back at him. There is no time to get set: he is still falling off
+ * to the glove side, and only the glove gets there. The ball drives it back and turns him, his face
+ * and bare hand get out of the way, and he goes down on his haunches with it, the back foot
+ * slipping out from under him. Down there he covers the ball, looks whether he has it, and gets up.
  */
 export const fieldStab: ClipBuilder = () => {
-  const c = 0.24;
+  const c = 0.38;
   const elbow = [0.8, -0.6, -0.1] as const;
-  const away = [0.7, -0.4, -0.7] as const;
+  const up = [0.9, -0.3, -0.1] as const;
+  const [L, R] = [FALLING_OFF.footL, FALLING_OFF.footR];
+  const beside = [-0.12, 0, 0.14, 4, 8];
+  const under = [-0.1, 0, -0.2, 0, 52];
   return gesture({
-    from: READIED,
+    from: FALLING_OFF,
     to: STANDING,
-    duration: 1.9,
+    duration: 2,
     markers: { catch: c },
-    reach: { marker: "catch", with: "glove", before: 0.17, after: 0.5 },
+    reach: { marker: "catch", with: "glove", before: 0.18, after: 0.42 },
     pelvis: [
-      [c, -0.02, 0.81, -0.12],
-      [c + 0.13, -0.04, 0.8, -0.18],
-      [c + 0.45, -0.03, 0.84, -0.16],
-      [1.35, 0, 0.94, -0.04],
+      [0.16, 0.1, 0.8, -0.02],
+      [c, 0.08, 0.71, -0.09],
+      [c + 0.14, 0.1, 0.62, -0.17],
+      [c + 0.32, 0.12, 0.53, -0.2],
+      [c + 0.5, 0.14, 0.57, -0.17],
+      [c + 0.92, 0.1, 0.8, -0.1],
+      [c + 1.28, 0.05, 0.94, -0.01],
     ],
     hips: [
-      [0.08, 0, 29, 0],
-      [c, 6, 25, 0],
-      [c + 0.13, 17, 17, -3],
-      [c + 0.45, 14, 15, -2],
-      [1.35, 3, 5, 0],
+      [0.16, 17, 33, 0],
+      [c, 14, 32, 0],
+      [c + 0.18, 26, 25, 0],
+      [c + 0.34, 30, 20, 0],
+      [c + 0.55, 24, 22, 0],
+      [c + 0.92, 14, 22, 0],
     ],
     chest: [
-      [0.08, 0, 13, 0],
-      [c, 8, 9, 0],
-      [c + 0.13, 22, 4, -5],
-      [c + 0.45, 14, 8, -3],
-      [1.35, 3, 6, 0],
+      [0.16, 10, 24, 0],
+      [c, 4, 21, 0],
+      [c + 0.18, 16, 13, 0],
+      [c + 0.3, 18, 18, 0],
+      [c + 0.5, 10, 25, 0],
+      [c + 0.92, 4, 16, 0],
     ],
     // The eyes stay on the ball until it is there; the head goes the other way with the flinch.
     look: [
       [c - 0.04, 0, 1, 10],
-      [c + 0.12, -1.6, 0.6, 1.3],
-      [c + 0.3, -1.1, 0.7, 1.4],
-      [c + 0.62, 0.3, 1.05, 0.8],
-      [1.35, 0.2, 1.05, 0.9],
+      [c + 0.1, -1.3, 0.5, 1.3],
+      [c + 0.28, -0.6, 0.4, 1.1],
+      [c + 0.46, 0.3, 0.7, 0.6],
+      [c + 0.8, 0.25, 0.85, 0.65],
     ],
     footL: [
-      [0.8, ...READY.footL],
-      [1.0, 0.27, 0.05, 0.07, 14, 8],
-      [1.18, ...STAND.footL],
+      [c + 0.98, ...L],
+      [c + 1.13, 0.22, 0.05, 0.13, 14, 8],
+      [c + 1.3, ...STAND.footL],
     ],
     footR: [
-      [1.18, ...READY.footR],
-      [1.38, -0.27, 0.05, 0.04, -14, 8],
-      [1.56, ...STAND.footR],
+      [0.04, ...R],
+      [0.18, ...beside],
+      [c + 0.02, ...beside],
+      [c + 0.14, -0.11, 0.04, -0.06, 2, 34],
+      [c + 0.26, ...under],
+      [c + 0.52, ...under],
+      [c + 0.68, -0.14, 0.05, -0.08, -6, 26],
+      [c + 0.86, ...STAND.footR],
     ],
     armL: [
-      [0.06, hand("l", [0, -0.28, 0.36], { elbow, turn: -25 })],
+      [0.17, hand("l", [0.08, -0.3, 0.32], { elbow, turn: -20 })],
       [c, hand("l", [0, -0.12, 0.42], { elbow, turn: 5, flex: -30 })],
-      [c + 0.13, hand("l", [0.03, -0.13, 0.34], { elbow, turn: 5, flex: -10 })],
-      [c + 0.45, hand("l", [0, -0.17, 0.34], { elbow, turn: 8, flex: 0 })],
-      [1.3, hand("l", [-0.08, -0.22, 0.32], { elbow, turn: 12, flex: 10 })],
+      [c + 0.18, hand("l", [-0.06, -0.14, 0.32], { elbow, turn: 5, flex: -10 })],
+      [c + 0.34, hand("l", [-0.08, -0.18, 0.29], { elbow, turn: 8 })],
+      [c + 0.46, hand("l", [-0.1, -0.2, 0.28], { elbow, turn: 15, flex: 15 })],
+      [c + 0.86, hand("l", [-0.1, -0.2, 0.28], { elbow, turn: 15, flex: 15 })],
     ],
     armR: [
-      [0.08, hand("r", [0.02, -0.3, 0.34], { elbow: away, turn: -30 })],
-      [c, hand("r", [0.14, -0.3, 0.16], { elbow: away, turn: -10 })],
-      [c + 0.13, hand("r", [0.2, -0.3, 0.08], { elbow: away, turn: -10 })],
-      [c + 0.45, hand("r", [0.14, -0.38, 0.12], { elbow: away, turn: -10 })],
+      [0.17, hand("r", [0.02, -0.38, 0.26], { elbow: [0.6, -0.5, -0.5], turn: -15 })],
+      [c, hand("r", [0.12, -0.2, 0.26], { elbow: up, turn: -5 })],
+      [c + 0.18, hand("r", [0.04, 0.0, 0.32], { elbow: up, turn: 0, flex: -15 })],
+      [c + 0.34, hand("r", [-0.02, -0.12, 0.34], { elbow: up, turn: 5 })],
+      [c + 0.46, hand("r", [-0.08, -0.18, 0.3], { elbow, turn: 15, flex: 20 })],
+      [c + 0.86, hand("r", [-0.08, -0.2, 0.28], { elbow, turn: 15, flex: 20 })],
     ],
   });
 };

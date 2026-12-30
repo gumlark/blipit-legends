@@ -124,7 +124,7 @@ const LOW = 0.95;
 /** Metres up to which a ball is taken in front of the chest; above it the glove goes over the head. */
 const CHEST = 1.6;
 const KNEE = 0.45;
-/** Seconds from the bat to the glove in which there is time for the glove alone. */
+/** Seconds from the bat to the glove in which a pitcher is still falling off the mound. */
 const SUDDEN = 0.55;
 /** Catches out of which an outfielder steps into the throw. */
 const GATHERS_FROM = new Set<MotionName>(["field_ground", "field_catch_high", "field_catch_chest"]);
@@ -404,7 +404,7 @@ export class Defense {
     const gloveSide = actor.track.throws === "R" ? left > -0.4 : left < 0.4;
     const comes = draft.ball[draft.ball.length - 1];
     const falls = comes?.kind === "flight" ? -flightVelocity(comes, comes.t1)[1] : 0;
-    const sudden = !recovering && t - this.clock(0) < SUDDEN;
+    const sudden = role === "P" && !recovering && t - this.clock(0) < SUDDEN;
     const where = { height: at[1], gloveSide, falls, sudden };
     const usual = takesWith({ inAir, effort: step.effort }, where);
     // Whoever drops it stops for it instead of running on.

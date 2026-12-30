@@ -34,12 +34,22 @@ describe("a line drive right back at the pitcher", () => {
     release = script.ball.find((s) => s.kind === "flight")!.t0;
   });
 
-  it("is stabbed at out of the delivery, without standing up or taking a step", () => {
+  it("comes while he is still falling off the mound, with one foot in the air", () => {
     const seen = pitcher.segments.filter(({ t0, t1 }) => t1 > release && t0 <= caught);
     expect(seen.map(({ motion }) => motion)).toEqual(["pitch_windup", "field_stab"]);
-    const { height } = pitcher.physique;
-    for (let t = hit + 0.1; t < caught + 0.3; t += 0.02)
-      expect(sampleActor(pitcher, t).pose.pelvis[1] * height).toBeLessThan(0.88);
+    const lifted = (t: number) => sampleActor(pitcher, t).pose.footR[1];
+    expect(lifted(hit)).toBeGreaterThan(0.05);
+  });
+
+  it("takes him down with it, and he gets up again with a look into the glove", () => {
+    const hips = (t: number) => sampleActor(pitcher, t).pose.pelvis[1];
+    let last = hips(hit + 0.1);
+    for (let t = hit + 0.15; t < caught + 0.3; t += 0.05) {
+      expect(hips(t)).toBeLessThan(last + 0.005);
+      last = hips(t);
+    }
+    expect(hips(caught + 0.3)).toBeLessThan(0.6);
+    expect(hips(caught + 1.4)).toBeGreaterThan(0.9);
   });
 
   it("goes into the glove alone, with the bare hand out of the way", () => {
@@ -68,7 +78,7 @@ describe("a line drive right back at the pitcher", () => {
     const step = 0.01;
     for (let t = caught; t < caught + 1.5; t += step) {
       const [from, to] = [t, t + step].map((when) => handPoint(pitcher, when, "glove"));
-      expect(length(sub(to, from)) / step).toBeLessThan(4);
+      expect(length(sub(to, from)) / step).toBeLessThan(5);
     }
   });
 
