@@ -87,7 +87,15 @@ import GameDetails from "./GameDetails";
 import GameElsewhere from "./GameElsewhere";
 import MissedPitch from "./MissedPitch";
 import NoticeFooter from "./NoticeFooter";
-import { FieldPanel, GameBody, GameDiv, LogPanel, NoteActions, StealClampNotice } from "./styles";
+import {
+  FieldPanel,
+  GameBody,
+  GameDiv,
+  LoadingScreen,
+  LogPanel,
+  NoteActions,
+  StealClampNotice,
+} from "./styles";
 
 /**
  * Module-level flag: set to `true` the first time the steal-clamp toast fires
@@ -230,6 +238,8 @@ const useWarnBeforeLeaving = (wouldLose: boolean): void => {
 };
 
 interface Props {
+  /** Present until a game found on this page has its engine ready. */
+  requestEngine?: () => void;
   /** Shared buffer populated by GameProviderWrapper's onDispatch callback. */
   actionBufferRef?: React.MutableRefObject<GameAction[]>;
   /** Routes back to the Home screen in AppShell. */
@@ -253,6 +263,7 @@ interface Props {
 }
 
 const GameInner: React.FunctionComponent<Props> = ({
+  requestEngine,
   actionBufferRef: externalBufferRef,
   onBackToHome,
   onNewGame,
@@ -508,6 +519,7 @@ const GameInner: React.FunctionComponent<Props> = ({
     const matched = findMatchedSave(saves, leftGame);
     if (!matched) return;
     restoredRef.current = true;
+    setNothingToContinue(false);
     setRxAutoSave(matched);
   }, [saves, seasonGameLeft, leftGame]);
 
@@ -666,10 +678,11 @@ const GameInner: React.FunctionComponent<Props> = ({
   const prevRxAutoSaveRef = React.useRef<ResumableGame | null>(null);
   React.useEffect(() => {
     if (!rxAutoSave || rxAutoSave === prevRxAutoSaveRef.current) return;
+    if (requestEngine) return requestEngine();
     if (customTeamsLoading) return; // defer until custom teams are loaded
     prevRxAutoSaveRef.current = rxAutoSave;
     void showSave(rxAutoSave);
-  }, [rxAutoSave, customTeamsLoading, showSave]);
+  }, [rxAutoSave, customTeamsLoading, showSave, requestEngine]);
 
   // Wait for the game to commit before replacing a checkpoint or consuming setup for Retry.
   const saveStartedRef = React.useRef<((isNew: boolean) => void) | null>(null);
@@ -849,6 +862,7 @@ const GameInner: React.FunctionComponent<Props> = ({
 
   const handleNewGame = () => {
     leaveGameBeingSaved();
+    if (requestEngine) return onNewGame?.();
     rxSaveIdRef.current = null;
     seasonGameIdRef.current = undefined;
     dispatch({ type: "reset" });
@@ -909,10 +923,11 @@ const GameInner: React.FunctionComponent<Props> = ({
   const prevStartedGame = React.useRef<StartedGame | null>(null);
   React.useEffect(() => {
     if (!startedGame || startedGame === prevStartedGame.current) return;
+    if (requestEngine) return requestEngine();
     prevStartedGame.current = startedGame;
     reinitSeed(startedGame.setup.seed);
     handleStartRef.current(startedGame.setup, startedGame);
-  }, [startedGame]);
+  }, [startedGame, requestEngine]);
 
   // Both the saves page and the in-game window keep the current checkpoint until the
   // chosen game opens. Conversion writes its own copy only after it has succeeded.
@@ -947,7 +962,8 @@ const GameInner: React.FunctionComponent<Props> = ({
   const noGame = nothingToContinue && !gameActive && !notOpened;
   const alsoUnsaved = unsaved.filter((kind) => kind !== "game" && kind !== "open");
 
-  const hasScreen = gameActive || (!gameEngine?.requiresPhysics && !notOpened);
+  if (requestEngine && !noGame) return <LoadingScreen>Loading game…</LoadingScreen>;
+  const hasScreen = gameActive || (!requestEngine && !gameEngine?.requiresPhysics && !notOpened);
 
   return (
     <PresentationProvider
