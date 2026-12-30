@@ -51,7 +51,7 @@ The copy holds games and settings, never what is counted about a player. The old
 - **The dates of past visits**, so a returning player isn't counted as new. The older history wins.
 - A **yes to recording** stays behind, so the new address asks again.
 
-A backup file doesn't carry any of it. The first page view on the new address can happen before the old one has answered.
+**Nothing is counted on the new address before the old one has answered.** Until then, on every counting page, events only queue: no PostHog client, no recording, no recording question (`beforeCounting`, `report.held`). An opt-out drops the queue. Without an answer, nothing is sent on that visit and the next one asks again. What arrives is taken over once, so a choice made on the new address afterwards stands. A backup file doesn't carry any of it.
 
 ## When a copy is cut off
 

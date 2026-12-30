@@ -6,6 +6,15 @@ import {
   type TransferStep,
 } from "@gumlark/blipit-core/progress";
 
+import { noteTold, wasTold } from "./oldAddressTold";
+
+/** Taken over once: a choice made on this address afterwards stands. */
+export function takeFromOld(payload: string): void {
+  if (wasTold()) return;
+  takeCarried(window, payload);
+  noteTold();
+}
+
 /** Answers from the frame that the shared list of steps doesn't have yet: whether something was
  * played there, and why a copy couldn't be made. */
 export const HERE = "here" as TransferStep;
@@ -61,8 +70,10 @@ export function askOldAddress(origin = location.origin): OldAddress | null {
   const say = (type: TransferStep) => frame.contentWindow?.postMessage(transferMessage(type), from);
 
   const played = next(ANSWER_MS, (event) => {
-    if (isFrom(event, CARRIED)) takeCarried(window, String(event.data.payload));
-    return isFrom(event, HERE) ? { value: event.data.payload === "yes" } : undefined;
+    if (isFrom(event, CARRIED)) takeFromOld(String(event.data.payload));
+    if (!isFrom(event, HERE)) return undefined;
+    noteTold();
+    return { value: event.data.payload === "yes" };
   });
   document.body.append(frame);
   return {

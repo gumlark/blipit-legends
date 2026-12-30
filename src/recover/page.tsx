@@ -6,12 +6,12 @@ import "./styles.css";
 import * as React from "react";
 import { createRoot } from "react-dom/client";
 
-import { readCarried, takeCarried } from "@blipit/analytics";
+import { readCarried } from "@blipit/analytics";
 import { BackupPanel } from "@gumlark/blipit-components/game/BackupPanel/index";
 import { matchesTransfer, transferMessage, transferPair } from "@gumlark/blipit-core/progress";
 import { extension, maxFileBytes, SaveFileError } from "@gumlark/blipit-saves";
 import { installIdentity } from "@shared/utils/installation";
-import { askOldAddress, CARRIED, type OldAddress } from "@shared/utils/oldAddress";
+import { askOldAddress, CARRIED, type OldAddress, takeFromOld } from "@shared/utils/oldAddress";
 
 import { directory, exclusive, ProgressInUse } from "@storage/progressProfile";
 import {
@@ -216,7 +216,7 @@ function App() {
         });
       }
       if (to && opener && matchesTransfer(event, opener, to.from, CARRIED))
-        takeCarried(window, String(event.data.payload));
+        takeFromOld(String(event.data.payload));
       if (!from || !peer.current) return;
       const target = peer.current;
       if (!delivered.current && matchesTransfer(event, target, from.to, "ready")) {

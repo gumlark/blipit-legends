@@ -12,6 +12,8 @@ const POLICY = "https://gumlark.com/privacy";
 /** Anonymous visit counts and screen recording have separate controls. */
 const RecordingQuestion: React.FunctionComponent = () => {
   const answer = React.useSyncExternalStore(onAnswer, currentAnswer);
+  // Followed too: on a new address it can only be asked once the old one has answered.
+  const askable = React.useSyncExternalStore(onAnswer, canAsk);
   const [changing, setChanging] = React.useState(false);
   const [height, setHeight] = React.useState(0);
   const title = React.useRef<HTMLHeadingElement>(null);
@@ -32,7 +34,7 @@ const RecordingQuestion: React.FunctionComponent = () => {
     return () => observer.disconnect();
   }, []);
 
-  if (!canAsk()) return null;
+  if (!askable) return null;
 
   const choose = (chosen: "yes" | "no" | "off") => {
     touched.current = true;
