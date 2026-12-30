@@ -34,8 +34,7 @@ export const PACE_SPEED = 31;
 
 const LONGEST = 24;
 const AIR_HZ = 50;
-/** Near something to hit, so that a ball doesn't touch it a step too early. Also on the ground:
- * a ball turns by radians in a longer step, and Rapier then lets it sink in and roll wrongly. */
+/** Near something to hit, so that a ball doesn't touch it a step too early. */
 const NEAR_HZ = 200;
 /** Right before it meets something that moves. Rapier's sweep misses some of those in a longer step. */
 const MEET_HZ = 1600;
@@ -212,9 +211,11 @@ export const flyBall = (
           meets ||= away < radius + 0.05 + ((1.5 * speed) / AIR_HZ + extra) * (AIR_HZ / NEAR_HZ);
         if (!obstacle.colliders) putUp(R, world, ball, obstacle, now);
       }
+      // One that stays down has nothing to hit.
+      const settled = at.y < radius + 0.002 && Math.abs(velocity.y) < 0.05;
       const near =
         steps % (MEET_HZ / AIR_HZ) !== 0 ||
-        at.y - radius < 0.05 + (1.5 * Math.max(0, -velocity.y)) / AIR_HZ ||
+        (!settled && at.y - radius < 0.05 + (1.5 * Math.max(0, -velocity.y)) / AIR_HZ) ||
         close;
       const fine = meets || steps % (MEET_HZ / NEAR_HZ) !== 0;
       const hz = fine ? MEET_HZ : near ? NEAR_HZ : AIR_HZ;

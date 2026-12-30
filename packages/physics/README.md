@@ -36,7 +36,7 @@ Rapier moves the ball, lets it hit the ground and the walls, and works out the b
 ## Rules that keep it the same everywhere
 
 - **A new world for every ball.** The same throw gives the same path, on every device and in any order.
-- **50 steps a second in the air, 200 near anything it can hit, 1,600 right before something that moves.** These numbers are part of the result. Other numbers let a ground ball stop somewhere else, so changing them needs a new engine version.
+- **50 steps a second in the air and when it rolls, 200 near anything it can hit, 1,600 right before something that moves.** These numbers are part of the result. Other numbers let a ground ball stop somewhere else, so changing them needs a new engine version.
 - **Things in a fixed order, and poses without the browser's own sine.** A bat that swings at the ball is too fast for `flyBall` and needs a blow of its own.
 - **The bounce and grip of two things are multiplied.** Each number is then right for the ball it was measured with, and another ball only changes its own.
 - **Rapier is handed in, already loaded.** There is one copy, [our own build](../../vendor/rapier/README.md), and this package imports only its types.
