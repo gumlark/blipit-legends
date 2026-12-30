@@ -233,7 +233,9 @@ it("keeps the return throw and advancing runners in the TV picture, including po
       event?.kind !== "pitch" ||
       event.result !== "single" ||
       !event.recorded?.track ||
-      event.outs
+      event.outs ||
+      // The picture stays with the run that wins it, and then with the celebration.
+      event.endsGame
     )
       continue;
     const script = buildPlayScript(event, {
