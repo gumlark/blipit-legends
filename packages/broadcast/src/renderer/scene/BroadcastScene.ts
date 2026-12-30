@@ -15,7 +15,7 @@ import { loadFilm } from "@blipit/scene3d/renderer/finish/filmCurve";
 import { type Focus, focusFor } from "@blipit/scene3d/renderer/finish/focus";
 import { PictureFinish } from "@blipit/scene3d/renderer/finish/PictureFinish";
 import { BallView } from "@blipit/scene3d/renderer/scene/BallView";
-import { comingDown, outOfSight } from "@blipit/scene3d/renderer/scene/comingDown";
+import { comingDown, outOfSight, spareBallSeen } from "@blipit/scene3d/renderer/scene/comingDown";
 import { CrewGear } from "@blipit/scene3d/renderer/scene/CrewGear";
 import { type DustAir, DustView } from "@blipit/scene3d/renderer/scene/dustView";
 import { FrameGovernor } from "@blipit/scene3d/renderer/scene/FrameGovernor";
@@ -42,12 +42,7 @@ import type {
 import { zoneShow } from "@blipit/scene3d/renderer/zone/zoneShow";
 import { ZoneView } from "@blipit/scene3d/renderer/zone/ZoneView";
 import { sampleBallTurn } from "@blipit/scene3d/timeline/ballTurn";
-import {
-  gameBallShows,
-  sampleBall,
-  sampleRoot,
-  sampleSpareBall,
-} from "@blipit/scene3d/timeline/sampling";
+import { gameBallShows, sampleBall, sampleRoot } from "@blipit/scene3d/timeline/sampling";
 import type { BallSegment, CrowdReaction, Shot } from "@blipit/scene3d/timeline/types";
 import { drawFieldLogo } from "@feat/teamLogos/drawFieldLogo";
 import { drawUniformLogos } from "@feat/teamLogos/drawUniformLogos";
@@ -713,7 +708,7 @@ export class BroadcastScene {
     };
     show(this.ball, shows ? sampleBall(script, time) : null, script.ball);
     this.spares.forEach((view, n) =>
-      show(view, sampleSpareBall(script, n, time), script.spareBalls[n] ?? []),
+      show(view, spareBallSeen(script, n, time), script.spareBalls[n] ?? []),
     );
   }
 
