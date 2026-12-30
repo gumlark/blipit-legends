@@ -79,6 +79,8 @@ import { type BallAtBag, type OutOnBases, runAsRecorded } from "./trackRunners";
 /** Metres from the bag within which a runner makes it a close one, and seconds until its call. */
 const CLOSE_CALL = 6;
 const UNTIL_CALLED = 0.7;
+/** Metres from the bag within which whoever made a tag stands where the runner comes to rest. */
+const ON_TOP = 0.8;
 
 /** A ball in play that the engine recorded from start to end. */
 export interface RecordedPlay extends RecordedPitch {
@@ -222,6 +224,8 @@ const SWINGS = 7;
 const CLOSES = 0.1;
 /** Seconds into a block until he is on his way up. A ball he gets before that lies at his knees. */
 const KNEELS = 1.05;
+/** Seconds before a throw in which a catcher who is still down has to pop up. */
+const POP_UP = 0.75;
 
 /** Everyone in the field, and the ball, as the engine moved them. */
 export class Defense {
@@ -649,7 +653,7 @@ export class Defense {
         yawToward(thrower.where(release - THROW_SET).at, target),
         0.3,
       );
-      thrower.sync({ motion: this.throwsWith(from), marker: "release", at: release });
+      thrower.sync({ motion: this.throwsWith(from, release), marker: "release", at: release });
       draft.passToHand(from, release);
       this.lastSeen = thrower.hand("throwing", release);
       this.free.set(from, release + FREE.throw);
@@ -687,8 +691,11 @@ export class Defense {
   }
 
   /** Out of the crouch, a catcher who has the pitch comes up throwing. */
-  private throwsWith(role: DefensivePosition): MotionName {
-    return role === "C" && !this.play.path && !this.first ? "catcher_throw" : "field_throw";
+  private throwsWith(role: DefensivePosition, release: number): MotionName {
+    if (role !== "C") return "field_throw";
+    // Off his knees after a block he pops up into it, too.
+    const popsUp = this.kneels(release - POP_UP) || (!this.play.path && !this.first);
+    return popsUp ? "catcher_throw" : "field_throw";
   }
 
   /** Take the last step of a charge through the pickup. Keep the glove where it met
@@ -994,7 +1001,7 @@ export class Defense {
                 glove,
               )
           : undefined,
-      throwMotion: pivoting ? null : near ? "field_toss" : this.throwsWith(from),
+      throwMotion: pivoting ? null : near ? "field_toss" : this.throwsWith(from, release),
       catchMotion: onTheRun ? null : catchMotion,
       catchYaw: stance?.yaw,
       onward: turns ? onward : undefined,
@@ -1064,20 +1071,32 @@ export class Defense {
     // On screen a hard run to the bag can end just after the engine's out.
     const done = Math.max(t + 0.1, from, actor.arrival);
     this.free.set(holder.role, done);
-    if (!out.at) return;
+    const goesOn = rest.some((step) => step.type === "threw" || step.type === "out");
+    if (!out.at) {
+      // Somebody tagged on the way in still slides to where they stand.
+      const tagged = out.call?.kind === "tag" && ((out.call.bag - 1) as Bag);
+      if (tagged && !goesOn && distance(actor.where(done).at, bagSpot(tagged)) < ON_TOP)
+        this.stepsOff(holder.role, tagged, done + UNTIL_CALLED);
+      return;
+    }
     const bag = (out.at - 1) as Bag;
     this.atBags.push({ bag, t });
     // The runner still comes through at full speed: with nothing left to throw they get off the bag.
-    if (out.how !== "force" || rest.some((step) => step.type === "threw" || step.type === "out"))
-      return;
+    if (out.how !== "force" || goesOn) return;
     // On a close one they stay as they are until the call, as they would if the runner were safe.
     const runner = spotOn(wayOf(this.play.track, out.id, this.live.contactAt), t);
     const close = distance(runner, bagSpot(bag)) < CLOSE_CALL;
-    const t0 = done + (close ? UNTIL_CALLED : BOTH_FEET);
+    this.stepsOff(holder.role, bag, done + (close ? UNTIL_CALLED : BOTH_FEET));
+  }
+
+  /** Off the bag in side steps, out of the way of whoever comes in. */
+  private stepsOff(role: DefensivePosition, bag: Bag, t0: number): void {
+    const actor = this.live.draft.get(role);
+    const { at, yaw } = actor.where(t0);
     const to = offBag(bag);
-    const t1 = t0 + slideSeconds(distance(actor.where(done).at, to));
-    actor.shuffle({ t0, t1, to, yaw: actor.where(done).yaw });
-    this.free.set(holder.role, t1);
+    const t1 = t0 + slideSeconds(distance(at, to));
+    actor.shuffle({ t0, t1, to, yaw });
+    this.free.set(role, t1);
   }
 
   /** For a bunt they come in as soon as the bat is held out. */

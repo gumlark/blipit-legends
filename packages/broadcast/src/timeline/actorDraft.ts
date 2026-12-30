@@ -57,6 +57,9 @@ export interface ActorOptions extends Placement {
   idle: MotionName;
 }
 
+/** Seconds that the mitt takes to close on a ball on the ground. */
+const MITT_CLOSES = 0.1;
+
 interface MarkedMotion {
   motion: MotionName;
   marker: MotionMarker;
@@ -371,7 +374,7 @@ export class ActorDraft {
   }: MarkedMotion): number {
     const info = getMotionInfo(motion, this.params(motion));
     const lead = info.markers[marker] ?? info.duration / 2;
-    const t0 = Math.max(0, at - lead);
+    const t0 = this.offKnees(motion, Math.max(0, at - lead));
     const end = at - lead + info.duration;
     this.interrupt(t0);
     this.push(motion, t0, end, t0 - (at - lead), target);
@@ -379,6 +382,15 @@ export class ActorDraft {
       this.adjust({ running, clear, turn, height, strides });
     this.finish(motion, { t0, end }, then);
     return end;
+  }
+
+  /** A catcher on his knees after a block closes the mitt on the ball before he comes up to throw. */
+  private offKnees(motion: MotionName, t0: number): number {
+    const { segments, reaches } = this.track;
+    const down = segments.some((s) => s.motion === "catcher_block" && s.t0 < t0 && t0 < s.t1);
+    if (motion !== "catcher_throw" || !down) return t0;
+    const picksUp = reaches.findLast(({ hand, target }) => hand === "glove" && target);
+    return Math.max(t0, (picksUp?.t ?? 0) + MITT_CLOSES);
   }
 
   lasts(motion: MotionName): number {

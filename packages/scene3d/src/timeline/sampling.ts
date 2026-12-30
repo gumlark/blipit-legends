@@ -727,6 +727,9 @@ const playingAt = ({ segments }: ActorTrack, from: number, t: number): ActorSegm
   return segments[i];
 };
 
+/** Seconds in which legs push a catcher up off both knees into a throw. */
+const OFF_KNEES = 0.7;
+
 /** Radians a second that hips turn at most from one motion to the next, as steps bring them round. */
 const HIPS_TURN = 10;
 
@@ -763,10 +766,15 @@ const planChange = (track: ActorTrack, start: Start, next: number): Change => {
     (start.segment > 0 &&
       (strideGoesOn(track, segments[start.leaving], seg) ||
         slidesOn(segments[start.leaving], seg)));
-  let t1 = end(HURRIED);
+  const offKnees =
+    seg.motion === "catcher_throw" &&
+    start.segment > 0 &&
+    segments[start.leaving].motion === "catcher_block";
+  let t1 = end(offKnees ? OFF_KNEES : HURRIED);
   let steps = reach(t1);
   if (goesOn || !needsSteps(steps.before, steps.after, steps.turn, steps.travel)) {
-    const blended = start.segment < 0 ? t0 : Math.min(next, t0 + BLEND_SECONDS);
+    const blended =
+      start.segment < 0 ? t0 : Math.min(next, t0 + (offKnees ? OFF_KNEES : BLEND_SECONDS));
     return { t0, t1: blended, blended, steps: null };
   }
   const off = start.segment > 0 ? pushOff(track, seg, { from, before, next }) : undefined;
@@ -781,7 +789,7 @@ const planChange = (track: ActorTrack, start: Start, next: number): Change => {
   const hips = steps.after.pelvisRot[0] + steps.turn - steps.before.pelvisRot[0];
   const round = Math.abs(Math.atan2(Math.sin(hips), Math.cos(hips)));
   // An eased change is half as fast again in its middle as on average.
-  const fade = settles ? t1 - t0 : Math.max(BLEND_SECONDS, (1.5 * round) / HIPS_TURN);
+  const fade = settles || offKnees ? t1 - t0 : Math.max(BLEND_SECONDS, (1.5 * round) / HIPS_TURN);
   return { t0, t1, blended: start.segment < 0 ? t0 : Math.min(t1, t0 + fade), steps };
 };
 
