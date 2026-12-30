@@ -147,7 +147,7 @@ describe("a park that says itself what is built around it", () => {
   });
 
   it("is turned down as a whole when a part of it can't be built", () => {
-    const { sides, dugouts, net, stands, poles, materials, pens } = USUAL_LAYOUT;
+    const { sides, dugouts, net, stands, poles, materials, pens, batterEye } = USUAL_LAYOUT;
     const wrong: Record<string, unknown> = {
       nothing: null,
       "a part nobody knows": { moat: 3 },
@@ -166,6 +166,7 @@ describe("a park that says itself what is built around it", () => {
       "a screen above its pole": { poles: { ...poles, top: 10 } },
       "a hill of no stuff": { materials: { ...materials, hill: null } },
       "a wall that adds speed": { materials: { ...materials, steel: { restitution: 2, friction: 0 } } }, // prettier-ignore
+      "a dark wall all the way around": { batterEye: { ...batterEye, half: 180 } },
       "a bullpen in foul ground": { pens: { ...pens, right: { from: 40, to: 60 } } },
     };
     for (const [what, layout] of Object.entries(wrong)) {

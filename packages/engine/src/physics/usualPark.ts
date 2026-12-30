@@ -131,7 +131,7 @@ export const validLayout = (
       !isLike(part, USUAL_LAYOUT[name as keyof ParkLayout], ["park", name])
     )
       return false;
-  const { sides, dugouts, pens, stands, materials, poles: pole, screen, net } = { ...USUAL_LAYOUT, sides: usual.sides, ...layout }; // prettier-ignore
+  const { sides, dugouts, pens, stands, materials, poles: pole, screen, net, batterEye } = { ...USUAL_LAYOUT, sides: usual.sides, ...layout }; // prettier-ignore
   const ends = (["right", "left"] as const).map((side) => {
     const corners = sides[side];
     if (!corners || corners[0]![0] >= usual.poles[side] || corners.at(-1)![0] !== 0) return NaN;
@@ -150,6 +150,7 @@ export const validLayout = (
   if (screen && (screen.low >= screen.high || !screen.half)) return false;
   if (pens && ![pens.right, pens.left].every((pen) => !pen || goesAlong(pen))) return false;
   if (pens && (!pens.depth || !pens.back || !pens.side)) return false;
+  if (batterEye && !(batterEye.half > 0 && batterEye.half < 45)) return false;
   const { alleys, center, porch, corners, club } = stands;
   if (![alleys, center, porch].every((part) => !part || goesAlong(part))) return false;
   if ((corners && corners.from >= 45) || (club && club.from >= club.to)) return false;
