@@ -9,9 +9,9 @@ import { act, fireEvent, render as renderAlone, renderHook, screen } from "@test
 import { MemoryRouter } from "react-router";
 import { describe, expect, it, vi } from "vitest";
 
+import type { EditorPlayer } from "./editorState";
 import { initEditorState } from "./editorState";
 import PlayerStatFields from "./PlayerStatFields";
-import { HITTER_STAT_CAP, PITCHER_STAT_CAP } from "./statBudget";
 import { usePlayerView } from "./usePlayerView";
 
 /** The link to the help needs the app's addresses. */
@@ -64,31 +64,6 @@ describe("PlayerStatFields", () => {
     expect(slider("Contact")).not.toBeInTheDocument();
   });
 
-  it("shows hitter total and cap in counter when under cap", () => {
-    render(
-      <PlayerStatFields player={{ ...makeHitter(30, 30, 30), fielding: 60 }} onChange={vi.fn()} />,
-    );
-    expect(screen.getByText(new RegExp(`= 120 / ${HITTER_STAT_CAP}`))).toBeInTheDocument();
-  });
-
-  it("shows hitter over-cap warning when over cap", () => {
-    render(
-      <PlayerStatFields player={{ ...makeHitter(60, 60, 60), fielding: 60 }} onChange={vi.fn()} />,
-    );
-    expect(screen.getByText(`210 / ${HITTER_STAT_CAP} (30 over cap)`)).toBeInTheDocument();
-  });
-
-  it("shows pitcher total and cap in counter when under cap", () => {
-    render(<PlayerStatFields player={makePitcher(40, 40, 40)} onChange={vi.fn()} />);
-    expect(screen.getByText(`Total: 120 / ${PITCHER_STAT_CAP}`)).toBeInTheDocument();
-  });
-
-  it("shows pitcher over-cap warning when over cap", () => {
-    render(<PlayerStatFields player={makePitcher(60, 60, 60)} onChange={vi.fn()} />);
-    // 180 total, 20 over PITCHER_STAT_CAP (160)
-    expect(screen.getByText(`180 / ${PITCHER_STAT_CAP} (20 over cap)`)).toBeInTheDocument();
-  });
-
   it("calls onChange with updated stat key when slider changes", () => {
     const onChange = vi.fn();
     render(<PlayerStatFields player={makeHitter(30, 30, 30)} onChange={onChange} />);
@@ -98,18 +73,6 @@ describe("PlayerStatFields", () => {
     expect(onChange).toHaveBeenLastCalledWith({ contact: 31 });
     fireEvent.click(screen.getByRole("button", { name: "Contact down" }));
     expect(onChange).toHaveBeenLastCalledWith({ contact: 29 });
-  });
-
-  it("shows 0 remaining when hitter is exactly at cap", () => {
-    render(
-      <PlayerStatFields player={{ ...makeHitter(50, 50, 50), fielding: 60 }} onChange={vi.fn()} />,
-    );
-    expect(screen.getByText(new RegExp(`= 180 / ${HITTER_STAT_CAP}`))).toBeInTheDocument();
-  });
-
-  it("shows 0 remaining when pitcher is exactly at cap", () => {
-    render(<PlayerStatFields player={makePitcher(53, 53, 54)} onChange={vi.fn()} />);
-    expect(screen.getByText(`Total: 160 / ${PITCHER_STAT_CAP}`)).toBeInTheDocument();
   });
 
   describe("isExistingPlayer=true (stats locked after creation)", () => {
@@ -146,7 +109,7 @@ describe("PlayerStatFields", () => {
           onChange={vi.fn()}
         />,
       );
-      expect(screen.queryByText(/over cap/i)).not.toBeInTheDocument();
+      expect(screen.queryByText(/can go up to/i)).not.toBeInTheDocument();
     });
 
     it("stamina slider stays enabled while core stats are locked (two-tier model)", () => {
@@ -257,47 +220,8 @@ describe("PlayerStatFields — fielding", () => {
     );
     expect(screen.getByRole("slider", { name: /fielding/i })).not.toBeDisabled();
     expect(screen.queryByText(/estimated for this player|set by you/i)).not.toBeInTheDocument();
-    expect(screen.getByText(/not at all for a DH/i)).toBeInTheDocument();
-  });
-
-  it("costs a hitter one point of the cap for every two", () => {
-    render(<PlayerStatFields player={{ ...makeHitter(), fielding: 100 }} onChange={vi.fn()} />);
-    expect(screen.getByText(/= 140 \/ 180/i)).toBeInTheDocument();
-  });
-
-  it("only warns in the Ratings tab when the hitter's fielding exceeds the allowance", () => {
-    const { result, rerender } = renderHook(
-      (fielding: number) =>
-        usePlayerView({
-          state: initEditorState(),
-          player: { ...makeHitter(50, 50, 50), fielding, givenFielding: 80 },
-          looks: new Map(),
-          savedNumbers: new Map(),
-          isExistingPlayer: false,
-          isLocked: false,
-        }),
-      { initialProps: 80 },
-    );
-    act(() => result.current.openTab("ratings"));
-    expect(result.current.message).toBe("190 points, allowed with this fielding");
-    rerender(90);
-    expect(result.current.message).toBe("195 of 180 points, 15 too many");
-  });
-
-  it("lets a hitter keep a good glove they came with, and says so", () => {
-    const player = { ...makeHitter(50, 50, 50), fielding: 80, givenFielding: 80 };
-    const { rerender } = render(<PlayerStatFields player={player} onChange={vi.fn()} />);
-    expect(screen.getByText(/= 190 \/ 180\. that's allowed/i)).toBeInTheDocument();
-
-    rerender(
-      <PlayerStatFields player={{ ...player, fielding: 90 }} isExistingPlayer onChange={vi.fn()} />,
-    );
-    expect(
-      screen.getByText(/195 \/ 180 \(15 over cap\)\. Fielding can go up to 80\./i),
-    ).toBeInTheDocument();
-    expect(screen.getByRole("slider", { name: /fielding/i })).toHaveAccessibleDescription(
-      /15 over cap/i,
-    );
+    expect(screen.getByText(/none of a pitcher.s points/i)).toBeInTheDocument();
+    expect(screen.queryByText(/shortstop|DH/)).not.toBeInTheDocument();
   });
 
   it("warns before a good glove is lost, and only when it couldn't be put back", () => {
@@ -310,9 +234,54 @@ describe("PlayerStatFields — fielding", () => {
     rerender(<PlayerStatFields player={{ ...player, power: 30 }} onChange={vi.fn()} />);
     expect(screen.queryByText(/can't go back/i)).not.toBeInTheDocument();
   });
+});
 
-  it("costs a pitcher nothing", () => {
-    render(<PlayerStatFields player={{ ...makePitcher(), fielding: 100 }} onChange={vi.fn()} />);
-    expect(screen.getByText(/total: 120 \/ 160/i)).toBeInTheDocument();
+/** The one total, at the top of the page. */
+describe("the points of the open player", () => {
+  const pointsOf = (player: EditorPlayer, isExistingPlayer = false) => {
+    const { result } = renderHook(() =>
+      usePlayerView({
+        state: initEditorState(),
+        player,
+        looks: new Map(),
+        savedNumbers: new Map(),
+        isExistingPlayer,
+        isLocked: false,
+      }),
+    );
+    act(() => result.current.openTab("ratings"));
+    return [result.current.message, result.current.tooManyPoints];
+  };
+  const hitter = (bat: number, fielding: number, givenFielding?: number) => ({
+    ...makeHitter(bat, bat, bat),
+    fielding,
+    givenFielding,
   });
+
+  it("counts every two points of a hitter's fielding as one, and none of a pitcher's", () => {
+    expect(pointsOf(hitter(30, 100))).toEqual(["140 of 180 points", false]);
+    expect(pointsOf(hitter(50, 60))).toEqual(["180 of 180 points", false]);
+    expect(pointsOf({ ...makePitcher(), fielding: 100 })).toEqual(["120 of 160 points", false]);
+  });
+
+  it("warns about too many", () => {
+    expect(pointsOf(hitter(60, 60))).toEqual(["210 of 180 points, 30 too many", true]);
+    expect(pointsOf(makePitcher(60, 60, 60))).toEqual(["180 of 160 points, 20 too many", true]);
+  });
+
+  it("lets a hitter keep a good glove they came with, and says so", () => {
+    expect(pointsOf(hitter(50, 80, 80))).toEqual(["190 points, allowed with this fielding", false]);
+  });
+
+  it("shows a saved hitter's, whose glove can still change, but not a saved pitcher's", () => {
+    expect(pointsOf(hitter(50, 90, 80), true)).toEqual(["195 of 180 points, 15 too many", true]);
+    expect(pointsOf(hitter(70, 60, 60), true)).toEqual(["240 of 180 points", false]);
+    expect(pointsOf(makePitcher(60, 60, 60), true)).toEqual(["", false]);
+  });
+});
+
+it("says how good a glove can be when it is over the limit", () => {
+  const player = { ...makeHitter(50, 50, 50), fielding: 90, givenFielding: 80 };
+  render(<PlayerStatFields player={player} isExistingPlayer onChange={vi.fn()} />);
+  expect(slider("Fielding")).toHaveAccessibleDescription("Fielding can go up to 80.");
 });

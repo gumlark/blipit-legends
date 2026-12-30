@@ -13,7 +13,8 @@ export type KeptDraft = {
 
 /**
  * Drafts outlive updates of the app. Raise this when the editor can't open the `EditorState` of an
- * earlier version any more, so that such a draft is left alone instead of breaking the page.
+ * earlier version any more, so that such a draft is left alone instead of breaking the page. The
+ * next draft takes its place.
  */
 const VERSION = 1;
 
@@ -56,6 +57,18 @@ const write = (place: Place, key: string, text: string): boolean => {
 const isAbout = (text: string | null, teamId: string): boolean =>
   text !== null && text.includes(`"teamId":${JSON.stringify(teamId)}`);
 
+const parse = (text: string | null): KeptDraft | null => {
+  try {
+    const draft = JSON.parse(text ?? "null");
+    const lists = [draft?.state?.lineup, draft?.state?.bench, draft?.state?.pitchers];
+    const isWhole = Boolean(draft?.teamId) && lists.every(Array.isArray);
+    // Drafts had no version at first.
+    return isWhole && (draft.version ?? VERSION) === VERSION ? draft : null;
+  } catch {
+    return null;
+  }
+};
+
 type Options = {
   /** False while another tab has the same draft open. Then this one keeps to itself. */
   onDevice?: boolean;
@@ -64,7 +77,30 @@ type Waiting = { draft: KeptDraft; onDevice: boolean };
 const waiting = new Map<string, Waiting>();
 let timer: ReturnType<typeof setTimeout> | undefined;
 
+/**
+ * Drafts of this tab that were begun while another tab had the device. Once that tab is closed its
+ * changes are still on the device, and this one must not write over them or throw them away.
+ */
+const begunApart = new Set<string>();
+const isApart = (key: string): boolean => {
+  if (read("tab", key)?.includes('"isApart":true')) begunApart.add(key);
+  return begunApart.has(key);
+};
+
+const isDeviceFree = (key: string, { teamId, savedAt }: KeptDraft): boolean => {
+  const text = read("device", key);
+  const there = parse(text);
+  // Nobody can open it any more, and left there it would keep every later draft off the device.
+  if (!there) return true;
+  // Another new team that isn't saved either keeps its place.
+  if (!isAbout(text, teamId)) return false;
+  // Changes to an older version of the team can't be brought back.
+  return !isApart(key) || there.savedAt !== savedAt;
+};
+
 const writeOut = (key: string, { draft, onDevice }: Waiting): void => {
+  if (!onDevice) begunApart.add(key);
+  const isFree = onDevice && isDeviceFree(key, draft);
   const text = JSON.stringify({
     version: VERSION,
     ...draft,
@@ -73,11 +109,12 @@ const writeOut = (key: string, { draft, onDevice }: Waiting): void => {
       replacedRosters: draft.state.replacedRosters?.slice(-KEPT_ROSTERS),
       error: "",
     },
+    isApart: !isFree && isApart(key),
   });
-  const there = onDevice ? read("device", key) : null;
-  // Another new team that isn't saved either keeps its place on the device.
-  const isFree = onDevice && (there === null || isAbout(there, draft.teamId));
-  if (isFree && write("device", key, text)) remove("tab", key);
+  if (isFree && write("device", key, text)) {
+    remove("tab", key);
+    begunApart.delete(key);
+  }
   // The device is full or not ours, so the draft lives as long as the tab does.
   else if (!write("tab", key, text)) remove("tab", key);
 };
@@ -101,12 +138,19 @@ if (typeof window !== "undefined") {
 export const forgetDraft = (
   editedId: string | undefined,
   teamId: string | undefined = editedId,
-  { onDevice = true }: Options = {},
+  {
+    onDevice = true,
+    isTeamGone = false,
+  }: Options & {
+    /** The team itself was deleted, so changes from another tab go too. */
+    isTeamGone?: boolean;
+  } = {},
 ): void => {
   const key = keyOf(editedId);
+  const isOurs = isTeamGone || (onDevice && !isApart(key));
   waiting.delete(key);
   remove("tab", key);
-  if (onDevice && teamId && isAbout(read("device", key), teamId)) remove("device", key);
+  if (isOurs && teamId && isAbout(read("device", key), teamId)) remove("device", key);
 };
 
 /**
@@ -122,25 +166,13 @@ export const keepDraft = (
   timer ??= setTimeout(writeAll, WRITE_MS);
 };
 
-const parse = (text: string | null): KeptDraft | null => {
-  try {
-    const draft = JSON.parse(text ?? "null");
-    const lists = [draft?.state?.lineup, draft?.state?.bench, draft?.state?.pitchers];
-    const isWhole = Boolean(draft?.teamId) && lists.every(Array.isArray);
-    // Drafts had no version at first.
-    return isWhole && (draft.version ?? VERSION) === VERSION ? draft : null;
-  } catch {
-    return null;
-  }
-};
-
 const find = (editedId: string | undefined, { onDevice = true }: Options): KeptDraft | null => {
   const key = keyOf(editedId);
-  return (
-    waiting.get(key)?.draft ??
-    parse(read("tab", key)) ??
-    (onDevice ? parse(read("device", key)) : null)
-  );
+  const ofThisTab = waiting.get(key)?.draft ?? parse(read("tab", key));
+  if (ofThisTab || !onDevice) return ofThisTab;
+  // From here on, this tab goes on with the draft on the device.
+  begunApart.delete(key);
+  return parse(read("device", key));
 };
 
 export const readDraft = (

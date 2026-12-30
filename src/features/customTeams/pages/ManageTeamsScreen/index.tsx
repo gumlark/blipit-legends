@@ -145,7 +145,7 @@ const ManageTeamsScreen: React.FunctionComponent<Props> = ({ hasActiveGame }) =>
     const neighbor = matches[filtered + 1] ?? matches[filtered - 1];
     try {
       await (isForGood ? deleteTeam(id) : setTeamHidden(id, true));
-      if (isForGood) forgetDraft(id);
+      if (isForGood) forgetDraft(id, id, { isTeamGone: true });
       afterDelete.current = { gone: id, next: neighbor ? editButtonId(neighbor.id) : TITLE_ID };
       const name = customTeamToDisplayName(teams[at]);
       setGoneText(isForGood ? `${name} is deleted.` : `${name} is hidden.`);

@@ -111,7 +111,7 @@ All stable test selectors added to the app:
 
 **Home screen:** `home-screen`, `home-new-game-button`, `home-resume-current-game-button`, `home-load-saves-button`, `home-manage-teams-button`, `home-practice-button`, `home-help-button`, `home-report-link`, `home-studio-link`
 
-**Footer:** `page-footer` (every page but home, where the footer is part of `home-screen`; in a game its links open in a new tab). `site-footer.spec.ts` checks every page.
+**Footer:** `page-footer` (every page but home, where the footer is part of `home-screen`, and pages with a bar of buttons that stays at the bottom; in a game its links open in a new tab). `site-footer.spec.ts` checks every page.
 
 **Exhibition Setup page (`/exhibition/new`):** `exhibition-setup-page`, `new-game-custom-teams-tab`, `home-team-select`, `away-team-select`, `seed-input`, `play-ball-button`, `team-validation-error`, `starting-pitcher-select`, `save-limit-notice`, `save-limit-open-saves`, `role-hint`, `speed-hint`, `count-tip`
 
@@ -222,6 +222,8 @@ The Engine package's coverage tests run in three Vitest shards when the package 
 `.github/workflows/playwright-3d.yml` — runs the 3D Broadcast specs (`broadcast*.spec.ts`, project `broadcast`) apart from the other tests; not a required check. `broadcast.spec.ts` draws the full picture and runs on one of GitHub's Macs, which have graphics; the rest run on Linux in six groups, three at a time, the long ones first. The organization shares 60 machines, and a pull request's required checks already use about half of them. When one group takes much longer than the others, move files or games between them in the workflow's `matrix`. See `e2e/README.md`.
 
 `.github/workflows/photo-booth.yml` — on a pull request that can change how 3D looks, draws twelve fixed pictures (players in poses, bat, glove, ballpark, logos on the grass, scoreboard, fans) before and after it, and links them in one comment for a person to compare. Not a required check. It fails only when a picture is blank, its player or the park is missing, or a file or shader doesn't load, never because something looks different.
+
+`.github/workflows/daily-page.yml` — tests nothing. Every morning, and when somebody presses its button, `scripts/daily-page.ts` makes one page: open pull requests with their checks, the next stories, the rest of the backlog by epic, and what was released and merged in the last 24 hours. The page is the run’s summary and its artifact. It reads `sprint-status.yaml`, `epics.md` and the ranked list in `legends-3x-handoff.md`; when `sprint-status.yaml` is written in a way it can’t read, it fails instead of leaving stories out.
 
 - Run it yourself with `node scripts/broadcast/booth/shoot.mjs` (compares with where the branch left `origin/master`; about two minutes without a graphics card). Set `CHROMIUM_PATH` to use another Chromium. Add names, such as `batter hands`, for only those pictures.
 - No pictures are stored. Two machines never draw quite the same picture, so both versions are drawn on the same one.

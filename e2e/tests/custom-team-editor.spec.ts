@@ -124,6 +124,35 @@ test.describe("The guide for a new team", () => {
     await expect(row).toContainText("Sam Reyes");
     await expect(row).toBeFocused();
   });
+
+  test("a new player's ratings can be rolled, within the points, and taken back", async ({
+    page,
+  }) => {
+    await openNewTeam(page);
+    await openRoster(page);
+    await page.getByTestId("custom-team-add-lineup-player-button").click();
+    const roll = page.getByTestId("roll-ratings-button");
+    await expect(page.getByTestId("custom-team-player-name-input")).toBeEditable({
+      timeout: 15_000,
+    });
+    await expect(roll).toBeHidden();
+    await page.getByTestId("player-tab-ratings").click();
+    const player = page.getByTestId("custom-team-player-screen");
+    const ratings = () =>
+      player
+        .getByRole("slider")
+        .evaluateAll((all) => all.map((one) => Number((one as HTMLInputElement).value)));
+    const before = await ratings();
+    await roll.click();
+    await expect.poll(ratings).not.toEqual(before);
+    await expect(page.getByTestId("picture-message")).toHaveText("180 of 180 points");
+    await expect(page.getByTestId("team-editor-said")).toContainText(/contact \d+, power \d+/);
+    await expect(roll).toBeFocused();
+    const undo = page.getByTestId("team-editor-undo");
+    await expect(undo).toHaveAccessibleName(/ratings$/);
+    await undo.click();
+    expect(await ratings()).toEqual(before);
+  });
 });
 
 test.describe("Work that isn't saved", () => {
@@ -197,6 +226,8 @@ test.describe("A saved team's page", () => {
     await expect(saved.getByTestId("custom-team-player-handedness-select")).toHaveValue(hand);
     await page.getByTestId("player-tab-ratings").click();
     await expect(saved.getByTestId("locked-contact")).toBeVisible();
+    // Nothing to roll once the ratings are locked.
+    await expect(page.getByTestId("roll-ratings-button")).toBeHidden();
   });
 
   it("asks before changes are thrown away", async ({ page }) => {
