@@ -12,8 +12,8 @@ import { ActionButton, Actions, Details, Text, Title } from "./styles";
 
 interface Props {
   error: unknown;
-  /** Switches to a newer version of the app that is ready to be used, and reloads. */
-  onUpdate: () => void;
+  /** Reloads into a newer version that is ready. Comes to an end only when that didn't work. */
+  onUpdate: () => Promise<void>;
 }
 
 type Notice =
@@ -81,8 +81,10 @@ const DataUpgradeFailed: React.FunctionComponent<Props> = ({ error, onUpdate }) 
     rememberRetry();
     // A plain reload would keep running this version while a newer one is waiting.
     const registration = await navigator.serviceWorker?.getRegistration().catch(() => undefined);
-    if (registration?.waiting) onUpdate();
-    else reload();
+    if (!registration?.waiting) return reload();
+    await onUpdate();
+    setNotice("still-failing");
+    setBusy(false);
   };
 
   const handleKeep = () => {
