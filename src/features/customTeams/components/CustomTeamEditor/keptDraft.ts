@@ -119,7 +119,8 @@ const writeOut = (key: string, { draft, onDevice }: Waiting): void => {
   else if (!write("tab", key, text)) remove("tab", key);
 };
 
-const writeAll = (): void => {
+/** Writes the changes that are still being collected. */
+export const writeDrafts = (): void => {
   clearTimeout(timer);
   timer = undefined;
   waiting.forEach((one, key) => writeOut(key, one));
@@ -128,9 +129,9 @@ const writeAll = (): void => {
 
 // A phone can close the app at any moment after it is left, without telling it again.
 if (typeof window !== "undefined") {
-  window.addEventListener("pagehide", writeAll);
+  window.addEventListener("pagehide", writeDrafts);
   document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "hidden") writeAll();
+    if (document.visibilityState === "hidden") writeDrafts();
   });
 }
 
@@ -163,7 +164,7 @@ export const keepDraft = (
   { onDevice = true }: Options = {},
 ): void => {
   waiting.set(keyOf(editedId), { draft, onDevice });
-  timer ??= setTimeout(writeAll, WRITE_MS);
+  timer ??= setTimeout(writeDrafts, WRITE_MS);
 };
 
 const find = (editedId: string | undefined, { onDevice = true }: Options): KeptDraft | null => {

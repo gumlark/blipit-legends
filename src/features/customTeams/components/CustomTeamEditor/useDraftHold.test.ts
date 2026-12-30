@@ -1,6 +1,8 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 
+import { initEditorState } from "./editorState";
+import { keepDraft } from "./keptDraft";
 import { useDraftHold } from "./useDraftHold";
 
 /** One lock for each name, first come first served, as in a browser. */
@@ -20,6 +22,7 @@ const makeLocks = () => {
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  localStorage.clear();
 });
 
 it("gives a draft to one editor at a time, and to the next one once it closes", async () => {
@@ -39,6 +42,25 @@ it("gives a draft to one editor at a time, and to the next one once it closes", 
   });
   const third = renderHook(() => useDraftHold(undefined));
   await waitFor(() => expect(third.result.current).toBe("mine"));
+});
+
+it("writes the last changes before the next editor gets the draft", async () => {
+  vi.stubGlobal("navigator", { locks: makeLocks() });
+  const first = renderHook(() => useDraftHold(undefined));
+  await waitFor(() => expect(first.result.current).toBe("mine"));
+  const next = renderHook(() => {
+    const hold = useDraftHold(undefined);
+    return { hold, found: hold === "mine" ? localStorage.getItem("teamDraft:new") : null };
+  });
+
+  keepDraft(undefined, {
+    teamId: "t1",
+    state: { ...initEditorState(undefined), name: "Herons" },
+  });
+  expect(localStorage.getItem("teamDraft:new")).toBeNull();
+  await act(async () => first.unmount());
+  await waitFor(() => expect(next.result.current.hold).toBe("mine"));
+  expect(next.result.current.found).toContain("Herons");
 });
 
 it("goes on at once in a browser without locks", () => {

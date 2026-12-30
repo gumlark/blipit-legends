@@ -1,5 +1,7 @@
 import * as React from "react";
 
+import { writeDrafts } from "./keptDraft";
+
 /** How long the page before may take to let go of the draft, for instance on a reload. */
 const WAIT_MS = 400;
 
@@ -36,6 +38,8 @@ export const useDraftHold = (editedId: string | undefined): DraftHold => {
       isGone = true;
       clearTimeout(timer);
       asking.abort();
+      // Whoever has the draft next must find the last changes on the device.
+      writeDrafts();
       letGo();
     };
   }, [editedId]);
