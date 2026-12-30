@@ -14,6 +14,8 @@ export interface Stage {
   /** Whether the listener sits in the park, rather than hearing what field microphones pick up. */
   setSeated(seated: boolean): void;
   place(at: Vec3 | null): Place;
+  /** The same for a sound that even a broadcast hears late, since no microphone is near it. */
+  placeFar(at: Vec3 | null): Place;
   /** The same for somebody shouting, whom a broadcast never hears as close as its cameras see him. */
   placeVoice(at: Vec3): Place;
   /** −1 left … 1 right for a direction from home plate, as the camera sees it. */
@@ -123,6 +125,14 @@ export const createStage = (ctx: BaseAudioContext, output: AudioNode): Stage => 
     return { node: air, seconds: 0 };
   };
 
+  const place = (at: Vec3 | null): Place => {
+    if (!pose || !at) return { node: output, seconds: 0 };
+    if (seated) return across(at, pose);
+    const panner = pannerAt(at, MICROPHONES);
+    panner.connect(output);
+    return { node: panner, seconds: 0 };
+  };
+
   return {
     setListener: (next) => {
       if (next && moved(next)) apply(next);
@@ -131,12 +141,10 @@ export const createStage = (ctx: BaseAudioContext, output: AudioNode): Stage => 
     setSeated: (next) => {
       seated = next;
     },
-    place: (at) => {
-      if (!pose || !at) return { node: output, seconds: 0 };
-      if (seated) return across(at, pose);
-      const panner = pannerAt(at, MICROPHONES);
-      panner.connect(output);
-      return { node: panner, seconds: 0 };
+    place,
+    placeFar: (at) => {
+      const { node } = place(at);
+      return { node, seconds: pose && at ? metresFrom(pose.position, at) / SOUND_SPEED : 0 };
     },
     placeVoice: (at) => (seated && pose ? across(at, pose) : fromTheBackstop(at)),
     // Facing −z (from the plate) first base is on the right; from center field it is on the left.

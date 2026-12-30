@@ -4,6 +4,7 @@ import { createNoise } from "../variety";
 import { cageNet, padding, screenNet } from "./cordNets";
 import type { Mode } from "./dsp";
 import { addModes, addNoise, finish, silence } from "./dsp";
+import { pole, poleBright, poleScreen } from "./foulPole";
 import { dirt, grass } from "./landingSounds";
 import { air, effort } from "./pitchSounds";
 
@@ -191,6 +192,9 @@ const RECIPES: Record<SoundId, Recipe> = {
   screen: screenNet,
   net: cageNet,
   backstop: padding,
+  pole,
+  pole_bright: poleBright,
+  pole_screen: poleScreen,
   grass,
   dirt,
   /** The back of a plastic seat, and then the one next to it. */

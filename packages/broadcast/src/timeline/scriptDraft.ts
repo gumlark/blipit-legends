@@ -93,6 +93,9 @@ const CRACKS: ReadonlySet<SoundId> = new Set(["bat_solid", "bat_weak", "bat_foul
 export type MovementSource =
   | ActorTrack["movement"]
   | ((measurements?: PlayerCustomization["physical"]) => ActorTrack["movement"]);
+/** What a ball hits with a sound of its own, so that it doesn't also land there. */
+const HAS_ITS_OWN: ReadonlySet<SoundId> = new Set(["backstop", "screen", "pole", "pole_screen"]);
+
 export class ScriptDraft {
   readonly actors = new Map<ActorRole, ActorDraft>();
   private readonly gameBall = new BallDraft();
@@ -296,14 +299,14 @@ export class ScriptDraft {
     return point;
   }
 
-  /** Every bounce of a ball that was hit, but not where the net behind home is already heard. */
+  /** Every bounce of a ball that was hit, but not where the net or a foul pole is already heard. */
   private landings(): Cue[] {
     const heard = this.cues.flatMap((cue) => (cue.kind === "sound" ? [cue] : []));
     const crack = heard.find(({ sound }) => CRACKS.has(sound));
     if (!crack) return [];
-    const screens = heard.filter(({ sound }) => sound === "backstop" || sound === "screen");
+    const struck = heard.filter(({ sound }) => HAS_ITS_OWN.has(sound));
     return ballLands(this.ball, crack.t).filter(
-      ({ t }) => !screens.some((screen) => Math.abs(screen.t - t) < 0.1),
+      ({ t }) => !struck.some((own) => Math.abs(own.t - t) < 0.1),
     );
   }
 

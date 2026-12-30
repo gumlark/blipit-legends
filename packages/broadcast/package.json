@@ -54,6 +54,7 @@
     "./renderer/scene/dirt": "./src/renderer/scene/dirt.ts",
     "./renderer/scene/teamLooks": "./src/renderer/scene/teamLooks.ts",
     "./support": "./src/support.ts",
+    "./timeline/ballHitsPole": "./src/timeline/ballHitsPole.ts",
     "./timeline/ballLands": "./src/timeline/ballLands.ts",
     "./timeline/buildScript": "./src/timeline/buildScript.ts",
     "./timeline/cast": "./src/timeline/cast.ts",
