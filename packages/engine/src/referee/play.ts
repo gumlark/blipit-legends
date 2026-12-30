@@ -63,6 +63,7 @@ import {
   skidFielder,
   slideAlong,
   strikesHim,
+  struckHim,
   thrownPath,
   TICKS,
   TURN,
@@ -648,7 +649,9 @@ const hitBack = (play: LivePlay, { pitcher }: Hands, path: BallPath) => {
   const { tick } = play;
   const by = play.fielders.find(({ spot }) => spot === "P");
   if (!pitcher || !by) return null;
-  const part = gloveMeets(path, tick, pitcher, TICKS);
+  // A ball that has struck him already goes on past his glove.
+  const isPast = !!by.skid || struckHim(path, tick - 1);
+  const part = isPast ? null : gloveMeets(path, tick, pitcher, TICKS);
   if (part !== null) return { by, part };
   if (strikesHim(path, tick)) {
     by.busyUntil = Math.max(by.busyUntil, tick + Math.round(SHAKEN * TICKS));
@@ -799,11 +802,12 @@ const moveBall = (
     }
     // A miss is no touch. A pickup or bobble before the bag fixes a
     // grounder's status at contact, even if it first bounced fair.
-    // Once it struck a base it is fair for good, wherever it goes from there.
+    // Once it struck a base or the pitcher it is fair for good, wherever it goes from there.
     if (
       foulTouch &&
       !inAir &&
       !ball.path.strikes?.some((one) => one.tick <= gone && one.kind === "base") &&
+      !struckHim(ball.path, tick) &&
       alongLine(touch.x, touch.z) < LEG &&
       !ball.path.points.some(
         ([t, x, , z]) => t >= ball.path.lands && t <= gone && alongLine(x, z) >= LEG,
