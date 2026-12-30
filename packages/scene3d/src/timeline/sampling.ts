@@ -1062,11 +1062,18 @@ const letItGo = (track: ActorTrack, pose: BodyPose, t: number): BodyPose =>
     return throwThrough(ready, carriedArm(carries, after), leaning);
   }, pose);
 
-/** What the body has to do at `t` for the throwing hand, turned by that much, to be at a point. */
-export const leanToThrow = (track: ActorTrack, t: number, target: Vec3, turned?: Quat): Lean => {
+/** What the body has to do at `t` for a hand, turned by that much, to let go of a ball. */
+export const leanToThrow = (
+  track: ActorTrack,
+  t: number,
+  { at, velocity }: { at: Vec3; velocity: Vec3 },
+  turned?: Quat,
+): Lean => {
   const { pose, root, scale } = sampleActor(track, t);
   const ready = turned ? turnRoundBall(pose, turned, 1, track.throws) : pose;
-  return leanFor(ready, toLocal(root, scale, target), track.throws);
+  const target = toLocal(root, scale, at);
+  const way = sub(toLocal(root, scale, add(at, velocity)), target);
+  return leanFor(ready, target, normalize(way), track.throws);
 };
 
 /** Seconds over which the speed of an arm is watched. */

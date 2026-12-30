@@ -97,10 +97,10 @@ export const releaseOf = (
       after = armKey(track, reach, after.after - 0.02);
     return { ...reach, carries: [armKey(track, reach, -RUN_UP), letGo, after] };
   };
-  const straight = swings(leanToThrow(track, t, at));
+  const straight = swings(leanToThrow(track, t, { at, velocity }));
   if (!spin) return straight;
   const held = handTurn({ ...track, reaches: [...track.reaches, straight] }, t, "throwing");
   const wanted = normalize(rotate(conjugate(held), spin));
   const turned = turnBetween(spinInHand(grip, track.throws), wanted);
-  return { ...swings(leanToThrow(track, t, at, turned)), turned };
+  return { ...swings(leanToThrow(track, t, { at, velocity }, turned)), turned };
 };

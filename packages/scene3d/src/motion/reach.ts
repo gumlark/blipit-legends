@@ -88,13 +88,11 @@ export const solePoint = (pose: BodyPose, side: Side): Vec3 => {
   return [ball[0], ball[1] - BALL_HEIGHT, ball[2]];
 };
 
-const LEGS: readonly Side[] = ["l", "r"];
-
-/** Farthest the pelvis can move by `shift` with the planted legs still able to reach. */
-const legsAllow = (pose: BodyPose, shift: Vec3, planted = LEGS): Vec3 => {
+/** Farthest the pelvis can move by `shift` with both planted legs still able to reach. */
+const legsAllow = (pose: BodyPose, shift: Vec3): Vec3 => {
   const rotation = fromYawPitchRoll(pose.pelvisRot);
   const fits = (k: number): boolean =>
-    planted.every((side) => {
+    (["l", "r"] as const).every((side) => {
       const hip = add(
         addScaled(pose.pelvis, shift, k),
         rotate(rotation, boneOffset(REST_SKELETON, `thigh_${side}`)),
@@ -114,10 +112,10 @@ const legsAllow = (pose: BodyPose, shift: Vec3, planted = LEGS): Vec3 => {
  * How far down of `shift` the hips can go: a leg folds only so far, and lower than that they would
  * push its foot into the ground.
  */
-const foldsAllow = (pose: BodyPose, shift: Vec3, planted = LEGS): Vec3 => {
+const foldsAllow = (pose: BodyPose, shift: Vec3): Vec3 => {
   if (shift[1] >= 0) return shift;
   const rotation = fromYawPitchRoll(pose.pelvisRot);
-  const legs = planted.map((side) => {
+  const legs = (["l", "r"] as const).map((side) => {
     const socket = rotate(rotation, boneOffset(REST_SKELETON, `thigh_${side}`));
     const hip = add(pose.pelvis, socket);
     const ankle = side === "l" ? pose.footL : pose.footR;
@@ -184,17 +182,12 @@ const easeWrist = (
 
 /**
  * Leans, steps the hips over and sinks until the arm on this side is long enough for where its
- * hand is wanted. `both` hands stay put when they hold one bat. `limit` is how far the arm may go,
- * and `planted` says which feet hold the hips back.
+ * hand is wanted. `both` hands stay put when they hold one bat. `limit` is how far the arm may go.
  */
 export const leanInto = (
   pose: BodyPose,
   side: Side,
-  {
-    both = false,
-    limit = ARM_LIMIT,
-    planted = LEGS,
-  }: { both?: boolean; limit?: number; planted?: readonly Side[] } = {},
+  { both = false, limit = ARM_LIMIT }: { both?: boolean; limit?: number } = {},
 ): BodyPose => {
   const wrist = side === "l" ? pose.handL : pose.handR;
   let next = pose;
@@ -205,7 +198,7 @@ export const leanInto = (
     if (short <= 0.001) break;
     const pull = scale(normalize(line), short);
     const wanted: Vec3 = [pull[0], clamp(pull[1], -0.25, 0.12), pull[2]];
-    const shift = foldsAllow(next, legsAllow(next, wanted, planted), planted);
+    const shift = foldsAllow(next, legsAllow(next, wanted));
     const [yaw, pitch, roll] = next.chestRot;
     const bend = clamp(-pull[1] * 0.9 + Math.hypot(pull[0], pull[2]) * 0.4, -0.12, 0.2);
     next = {
@@ -223,13 +216,19 @@ export const leanInto = (
   return next;
 };
 
-/** Brings a held-ball point to `target` with the arm alone, however far away that is. */
-const aimHand = (
+/**
+ * Bring a held-ball point to `target`. The arm does what it can; what it cannot reach, the
+ * trunk and legs make up by leaning, stepping the hips over and sinking.
+ */
+export const applyReach = (
   pose: BodyPose,
   held: "glove" | "throwing",
   target: Vec3,
-  { side, weight, throws }: { side: Side; weight: number; throws: "L" | "R" },
+  weight: number,
+  throws: "L" | "R" = "R",
 ): BodyPose => {
+  if (weight <= 0) return pose;
+  const side: Side = (held === "glove") === (throws === "R") ? "l" : "r";
   const hold = held === "glove" ? GLOVE_POCKET : BALL_IN_FINGERS;
   const before = handOf(pose, side);
   const point = ballPoint(pose, held, throws);
@@ -248,34 +247,19 @@ const aimHand = (
     eased = { dir, palm: normalize(reject(add(eased.palm, next.palm), dir), next.palm) };
     wrist = wristFor(eased);
   }
-  return withHand(pose, side, { ...eased, wrist });
-};
-
-/**
- * Bring a held-ball point to `target`. The arm does what it can; what it cannot reach, the
- * trunk and legs make up by leaning, stepping the hips over and sinking.
- */
-export const applyReach = (
-  pose: BodyPose,
-  held: "glove" | "throwing",
-  target: Vec3,
-  weight: number,
-  throws: "L" | "R" = "R",
-): BodyPose => {
-  if (weight <= 0) return pose;
-  const side: Side = (held === "glove") === (throws === "R") ? "l" : "r";
-  const { wrist } = handOf(pose, side);
-  const aimed = aimHand(pose, held, target, { side, weight, throws });
   // A hand that was already held out farther than the arm goes comes in with the reach, not at once.
-  const out = length(sub(wrist, shoulderOf(solveTorso(pose, REST_SKELETON), side, wrist)));
+  const out = length(
+    sub(before.wrist, shoulderOf(solveTorso(pose, REST_SKELETON), side, before.wrist)),
+  );
   const limit = lerp(Math.max(ARM_LIMIT, out), ARM_LIMIT, clamp(weight, 0, 1));
-  return leanInto(aimed, side, { limit });
+  return leanInto(withHand(pose, side, { ...eased, wrist }), side, { limit });
 };
 
-/** What the body does so that the arm is long enough: where the hips go, and how far the trunk bends. */
+/** What the body does for a throw: where the hips go, and how far the trunk bends and tips aside. */
 export interface Lean {
   shift: Vec3;
   bend: number;
+  tips: number;
 }
 
 const throwingSide = (throws: "L" | "R"): Side => (throws === "R" ? "r" : "l");
@@ -297,7 +281,7 @@ const leanOut = (pose: BodyPose, { lean, share, throws }: Leaning): BodyPose => 
   return {
     ...pose,
     pelvis: add(pose.pelvis, shift),
-    chestRot: [yaw, pitch + lean.bend * share, roll],
+    chestRot: [yaw, pitch + lean.bend * share, roll + lean.tips * share],
     [glove]: add(pose[glove], shift),
     // Dragged along, and never into the dirt.
     [back]: add(pose[back], [shift[0], Math.max(0, shift[1]), shift[2]]),
@@ -350,27 +334,76 @@ export const throwThrough = (pose: BodyPose, arm: Vec3 | null, leaning: Leaning)
   return withHand(swung, side, { ...hand, wrist });
 };
 
-/** Leaning brings the shoulder nearer, which turns the hand a little, and so on. */
-const LEANS_AGAIN = 4;
+/** Between the shoulder and the wrist at the release, metres: an elbow bent 20 to 35 degrees. */
+const LETS_GO_AT = [0.5, 0.534] as const;
+/**
+ * How much of the ball's speed the arm may bring by getting longer. An elbow that is almost straight
+ * lengthens it slowly, so nearly all of the speed has to come from swinging it.
+ */
+const LENGTHENS = 0.35;
+/** Hips across, up and out, metres, then the trunk's bend and tip, radians: at least and at most. */
+const LEANS: readonly (readonly [number, number])[] = [
+  [-0.35, 0.35],
+  [-0.15, 0.16],
+  [-0.1, 0.45],
+  [-0.15, 0.5],
+  [-0.5, 0.5],
+];
+/** What each of them costs, so that nobody leans more than the throw needs. */
+const COSTS = [0.35, 0.35, 0.12, 0.12, 0.12];
+const FIRST_STEP = 0.12;
+const LAST_STEP = 0.002;
 
 /**
- * What the body has to do for the throwing hand to let go of a ball at `target`. Only the front
- * foot stands by then: the hips have pulled the back one off the rubber.
+ * What the body has to do for the throwing hand to let go of a ball at `target` that leaves toward
+ * `way`: the arm long enough, and square enough to the throw. Only the front foot stands by then:
+ * the hips have pulled the back one off the rubber.
  */
-export const leanFor = (pose: BodyPose, target: Vec3, throws: "L" | "R" = "R"): Lean => {
+export const leanFor = (pose: BodyPose, target: Vec3, way: Vec3, throws: "L" | "R" = "R"): Lean => {
   const side = throwingSide(throws);
-  const planted: readonly Side[] = [side === "r" ? "l" : "r"];
-  let lean: Lean = { shift: [0, 0, 0], bend: 0 };
-  for (let i = 0; i < LEANS_AGAIN; i += 1) {
-    const leaning = { lean, share: 1, throws };
+  const front: Side = side === "r" ? "l" : "r";
+  const ankle = front === "l" ? pose.footL : pose.footR;
+  const socket = rotate(
+    fromYawPitchRoll(pose.pelvisRot),
+    boneOffset(REST_SKELETON, `thigh_${front}`),
+  );
+  const leanOf = ([x, y, z, bend, tips]: readonly number[]): Lean => ({
+    shift: [x, y, z],
+    bend,
+    tips,
+  });
+  const over = (v: number, most: number): number => Math.max(0, v - most);
+  const strain = (tried: readonly number[]): number => {
+    const leaning = { lean: leanOf(tried), share: 1, throws };
     const swung = swingArm(pose, reachOut(pose, leaning, target), leaning);
-    const leaned = leanInto(swung, side, { planted });
-    lean = {
-      shift: sub(leaned.pelvis, pose.pelvis),
-      bend: leaned.chestRot[1] - pose.chestRot[1],
-    };
+    const { wrist } = handOf(swung, side);
+    const shoulder = shoulderOf(solveTorso(swung, REST_SKELETON), side, wrist);
+    const arm = length(sub(wrist, shoulder));
+    const lengthens = dot(normalize(sub(target, shoulder)), way);
+    const leg = length(sub(add(swung.pelvis, socket), ankle));
+    return (
+      (40 * over(arm, LETS_GO_AT[1])) ** 2 +
+      (3 * over(LETS_GO_AT[0], arm)) ** 2 +
+      (0.8 * over(lengthens, LENGTHENS)) ** 2 +
+      (20 * over(leg, LEG_REACH * 0.99)) ** 2 +
+      tried.reduce((sum, v, i) => sum + (COSTS[i] * v) ** 2, 0)
+    );
+  };
+  let best = LEANS.map(() => 0);
+  let least = strain(best);
+  for (let step = FIRST_STEP; step > LAST_STEP; ) {
+    let better = false;
+    for (const [i, [low, high]] of LEANS.entries())
+      for (const by of [step, -step]) {
+        const tried = best.map((v, n) => (n === i ? clamp(v + by, low, high) : v));
+        const strained = strain(tried);
+        if (strained >= least) continue;
+        [best, least, better] = [tried, strained, true];
+        break;
+      }
+    if (!better) step /= 2;
   }
-  return lean;
+  return leanOf(best);
 };
 
 /** Turns the throwing hand round the ball in it, by a turn in the hand's own frame (`handFrame`). */

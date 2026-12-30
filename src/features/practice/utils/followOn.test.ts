@@ -46,6 +46,9 @@ const farthest = (a: [string, Vec3][], b: [string, Vec3][]) =>
   Math.max(...a.map(([, at], i) => apart(at, b[i]![1])));
 
 const FRAME = 1 / 60;
+/** The most that anyone's joints move, and those of an arm that is just throwing, metres a second. */
+const FASTEST = 25;
+const THROWING = { from: 0.1, fastest: 45 };
 
 describe("from one pitch to the next", () => {
   it.each([
@@ -60,7 +63,10 @@ describe("from one pitch to the next", () => {
       expect(farthest(bodyAt(was, left.time), bodyAt(is, begins)), role).toBeLessThan(0.03);
       for (let t = begins; t < pitch.release; t += FRAME) {
         const moved = farthest(bodyAt(is, t), bodyAt(is, t + FRAME));
-        expect(moved / FRAME, `${role} ${(t - pitch.release).toFixed(2)}`).toBeLessThan(25);
+        const throwing = role === "P" && t > pitch.release - THROWING.from;
+        expect(moved / FRAME, `${role} ${(t - pitch.release).toFixed(2)}`).toBeLessThan(
+          throwing ? THROWING.fastest : FASTEST,
+        );
       }
     }
   });
