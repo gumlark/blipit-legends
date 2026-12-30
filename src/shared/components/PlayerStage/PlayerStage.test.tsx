@@ -112,6 +112,8 @@ describe("PlayerStage", () => {
   });
 
   it("ignores the second tap of a double tap on the name, but not the keyboard", () => {
+    // A slow computer may take longer than a double tap between two lines of this test.
+    const now = vi.spyOn(performance, "now").mockReturnValue(1000);
     render(<Stage />);
     fireEvent.click(screen.getByTestId("choose-player"));
     const cal = within(screen.getByRole("dialog")).getByRole("button", { name: /Cal/ });
@@ -120,6 +122,14 @@ describe("PlayerStage", () => {
     expect(screen.getByRole("dialog")).toBeInTheDocument();
     fireEvent.click(cal, { detail: 0 });
     expect(onChoose).toHaveBeenCalledExactlyOnceWith("c", "window");
+    // Later on, a tap is meant.
+    fireEvent.click(screen.getByTestId("choose-player"));
+    now.mockReturnValue(1500);
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: /Bob/ }), {
+      detail: 1,
+    });
+    expect(onChoose).toHaveBeenLastCalledWith("b", "window");
+    now.mockRestore();
   });
 
   it("keeps the focus near when the last step forward leads to adding somebody", () => {
