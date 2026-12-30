@@ -265,6 +265,21 @@ const RECIPES: Record<SoundId, Recipe> = {
     });
     return finish(out, rate, 0.75);
   },
+  /** A ball on the bars of a mask: a hard clank that the pads and the head behind it choke at once. */
+  mask: (rate, noise) => {
+    const out = silence(0.3, rate);
+    const knock = { at: 0, attack: 0.0004 };
+    addNoise(out, rate, noise, { ...knock, decay: 0.012, low: 900, high: 7000, gain: 0.8 });
+    addNoise(out, rate, noise, { ...knock, decay: 0.045, low: 110, high: 600, gain: 0.8 });
+    const bars = [
+      { hz: 860, decay: 0.05, level: 0.7 },
+      { hz: 1730, decay: 0.06, level: 0.6 },
+      { hz: 2940, decay: 0.045, level: 0.45 },
+      { hz: 4620, decay: 0.03, level: 0.25 },
+    ];
+    addModes(out, rate, { at: 0, modes: vary(bars, noise, 0.18), gain: 0.6 });
+    return finish(out, rate, 0.75);
+  },
   slide: (rate, noise) => {
     const out = silence(0.95, rate);
     addNoise(out, rate, noise, { at: 0, attack: 0.03, decay: 0.3, low: 60, high: 260, gain: 0.8 });
