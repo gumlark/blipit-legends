@@ -1,13 +1,16 @@
-import type { Vec3 } from "@blipit/scene3d/field/geometry";
+import type { GroundPoint, Vec3 } from "@blipit/scene3d/field/geometry";
 import { groundHeight } from "@blipit/scene3d/field/ground";
 import { headAt, looseMask } from "@blipit/scene3d/timeline/headgear";
-import { handPoint } from "@blipit/scene3d/timeline/sampling";
+import { handPoint, sampleRoot } from "@blipit/scene3d/timeline/sampling";
+import type { ActorTrack } from "@blipit/scene3d/timeline/types";
 import { beforeAll, describe, expect, it } from "vitest";
 
 import { startEngineGame } from "@test/helpers/engine";
 
 import { buildPlayScript } from "./buildScript";
+import { throwOffMask } from "./maskOff";
 import type { PlayScript } from "./playScript";
+import type { ScriptDraft } from "./scriptDraft";
 import { type Stage, stageAfter } from "./stage";
 
 /** Early in this game the catcher gets under a pop fly. */
@@ -93,6 +96,41 @@ describe("a catcher under a pop fly", () => {
 
   it("simply has it on again when the time between two pitches is cut short", () => {
     expect(headAt(catcherOf(hurried), 0)).toBe("mask");
+  });
+});
+
+describe("where the mask goes", () => {
+  /** What he does with it when these others stand about, for good. */
+  const throwPast = (others: GroundPoint[], headgear?: ActorTrack["headgear"]) => {
+    const { reaches, ...rest } = catcherOf(pop);
+    const track = { ...rest, reaches: reaches.filter(({ like }) => !like), headgear };
+    const [, { yaw }] = track.path;
+    const standing = others.map((at, i) => {
+      const path = [{ t: 0, at, yaw }];
+      return [`ump_${i}`, { track: { ...track, path, headgear: undefined } }] as const;
+    });
+    const actors = new Map<string, unknown>([["C", { track, reach: () => {} }], ...standing]);
+    throwOffMask({ actors } as unknown as ScriptDraft);
+    return track.headgear;
+  };
+
+  it("never flies through somebody on its way", () => {
+    const { t, to } = catcherOf(pop).headgear!.thrown!;
+    const { at } = sampleRoot(catcherOf(pop), t);
+    const halfway: GroundPoint = [(at[0] + to[0]) / 2, (at[1] + to[1]) / 2];
+    const around = throwPast([halfway])!.thrown!.to;
+    expect(Math.hypot(around[0] - to[0], around[1] - to[1])).toBeGreaterThan(0.5);
+    // With people on every side he keeps it on.
+    const ring = Array.from({ length: 12 }, (_, i): GroundPoint => {
+      const angle = (i / 12) * 2 * Math.PI;
+      return [at[0] + 1.1 * Math.sin(angle), at[1] + 1.1 * Math.cos(angle)];
+    });
+    expect(throwPast(ring)).toBeUndefined();
+  });
+
+  it("stays on when he has only just put it on again", () => {
+    const fetched = { lies: [2, 3], taken: 3, on: 6 } as const;
+    expect(throwPast([], fetched)).toBe(fetched);
   });
 });
 

@@ -27,6 +27,9 @@ const ASIDE: readonly GroundPoint[] = [
   [2.4, 0.4],
   [1.7, -1.9],
   [2, 1.8],
+  [1.1, -2.4],
+  [1.1, 2.4],
+  [2.8, -2],
 ];
 
 /** Share of his own way during the flight that the mask goes along with him. */
@@ -38,6 +41,23 @@ const clearOf = (track: ActorTrack, spot: GroundPoint, from: number): number => 
     if (t > track.visible[1]) break;
     const { at } = sampleRoot(track, t);
     nearest = Math.min(nearest, Math.hypot(at[0] - spot[0], at[1] - spot[1]));
+  }
+  return nearest;
+};
+
+/** Seconds from the hand to the ground, and how near it may fly by somebody's middle, metres. */
+const FLIES = 0.6;
+const PASSES = 0.6;
+/** How near this player a mask flies by on its way. */
+const missesBy = (
+  track: ActorTrack,
+  { from, to, t }: { from: GroundPoint; to: GroundPoint; t: number },
+): number => {
+  let nearest = Infinity;
+  for (let share = 0; share <= 1; share += 0.1) {
+    const { at } = sampleRoot(track, t + share * FLIES);
+    const [x, z] = [0, 1].map((i) => from[i] + (to[i] - from[i]) * share - at[i]);
+    nearest = Math.min(nearest, Math.hypot(x, z));
   }
   return nearest;
 };
@@ -71,6 +91,8 @@ export const throwOffMask = (draft: ScriptDraft): void => {
   const catcher = draft.actors.get("C");
   if (!catcher || catcher.track.equipment.head !== "mask") return;
   const { track } = catcher;
+  // One he has only just fetched stays on, and one that still lies there can't be thrown.
+  if (track.headgear) return;
   const chase = chaseOf(draft, track);
   if (!chase) return;
   const { taken, gets } = chase;
@@ -90,7 +112,15 @@ export const throwOffMask = (draft: ScriptDraft): void => {
   });
   const room = (spot: GroundPoint): number =>
     Math.min(1.2, ...[...draft.actors.values()].map((a) => clearOf(a.track, spot, thrown + 0.4)));
-  const to = spots.reduce((best, spot) => (room(spot) > room(best) + 0.05 ? spot : best));
+  const others = [...draft.actors.values()].filter((actor) => actor !== catcher);
+  const isClear = (to: GroundPoint): boolean =>
+    others.every(
+      ({ track: other }) => missesBy(other, { from: [at[0], at[1]], to, t: thrown }) > PASSES,
+    );
+  const free = spots.filter(isClear);
+  // Somebody is in the way wherever he throws it.
+  if (free.length === 0) return;
+  const to = free.reduce((best, spot) => (room(spot) > room(best) + 0.05 ? spot : best));
   track.headgear = { taken, thrown: { t: thrown, to } };
   catcher.reach("throwing", taken, null, ARM, "mask_off");
 };
