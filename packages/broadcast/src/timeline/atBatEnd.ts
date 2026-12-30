@@ -14,6 +14,7 @@ import { bagSpot } from "./fielding";
 import { chaseFoul } from "./followTrack";
 import type { FoulPlan } from "./foulBall";
 import { followFoul, foulLaunch, planFoul } from "./foulBall";
+import { hearStrikes } from "./hearStrikes";
 import { intoTheSeats } from "./intoTheSeats";
 import { netLoudness } from "./netLoudness";
 import type { Delivery } from "./pitchSequence";
@@ -198,7 +199,7 @@ const hitByPitch = (
   const from = staysOn(batter, plunk, leaves);
   draft.fly(flight(t, leaves, body, from, [0, 0, 0]));
   dropsOff(draft, { t: leaves, from, part, vary });
-  draft.sound(t, "glove_catch", body, 0.6);
+  draft.sound(t, "body", body, 0.8);
   // Both arms go up: the ball is dead. Nobody calls the pitch.
   callIt(draft, "ump_plate", { t: t + 0.6, call: "foul", silent: true });
   draft.revealAt = t + 0.6;
@@ -321,6 +322,7 @@ export const playFoul = (
   const flown = flies ?? [flight(cross, cross + hang, crossing, to)];
   draft.fly(...flown);
   if (recorded?.track) chaseFoul(draft, { track: recorded.track, contactAt: cross });
+  if (recorded?.path) hearStrikes(draft, recorded.path, cross);
   const felt = recorded?.path ? feelStrikes(draft, recorded.path, cross) : null;
   if (flies) draft.dead(flies[flies.length - 1].t1, to);
   else if (rolls) {

@@ -39,6 +39,7 @@ import {
 } from "./followTrack";
 import { GREATNESS, greatPlayOf, isChased } from "./greatPlay";
 import { REACT } from "./handling";
+import { hearStrikes } from "./hearStrikes";
 import type { LiveBall, Shown } from "./inPlay";
 import {
   CALLS_APART,
@@ -1152,6 +1153,7 @@ export const playAsRecorded = (
   const weak = event.contact === "weak_grounder" || event.contact === "pop_up";
   const sound = event.contact === "bunt" ? "bat_bunt" : weak ? "bat_weak" : "bat_solid";
   draft.sound(contactAt, sound, delivery.crossing, 1);
+  hearStrikes(draft, play.path, contactAt);
 
   const spots = new Map(
     DEFENSIVE_POSITIONS.map((role) => [role, draft.get(role).where(contactAt).at] as const),

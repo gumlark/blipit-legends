@@ -326,7 +326,7 @@ export const useBroadcastSound = (options: Options): BroadcastSound => {
           // One that starts late still has to be over when the ball gets there.
           const left = cue.seconds && (cue.seconds - late) / rate;
           if (left !== undefined && left < TOO_SHORT) break;
-          audio.playSound(cue.sound, cue.at, cue.gain, left);
+          audio.playSound(cue.sound, cue.at, cue.gain, left, cue.touch);
           break;
         }
         case "umpire":

@@ -29,6 +29,7 @@ import { overHeads, type ThrowSpan } from "./overHeads";
 import { physiqueOf, type SavedPlayerLooks } from "./physique";
 import type { PlayScript } from "./playScript";
 import { backspin, throwCarry } from "./throwCarry";
+import { withTouches } from "./touches";
 import type { Span } from "./waiting";
 import { fillWaits } from "./waiting";
 import { weariness } from "./weariness";
@@ -331,7 +332,10 @@ export class ScriptDraft {
       actors,
       ball: overHeads(ball, actors, this.throws),
       spareBalls,
-      cues: [...this.cues, ...this.landings()].sort((a, b) => a.t - b.t),
+      cues: withTouches([...this.cues, ...this.landings()], {
+        event,
+        balls: [this.ball, ...this.spares.map(({ segments }) => segments)],
+      }).sort((a, b) => a.t - b.t),
       shots: [...this.shots].sort((a, b) => a.t - b.t),
       hit: this.hit,
       fieldwork: this.fieldwork,

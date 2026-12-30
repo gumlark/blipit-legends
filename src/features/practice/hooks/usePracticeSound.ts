@@ -64,7 +64,7 @@ export const usePracticeSound = (identity: string, paused: boolean) => {
       if (cue.t > from) {
         // The ball stops the bat's rush of air. Over the crack, it made the bat sound hollow.
         if (cue.sound.startsWith("bat_")) swish.current?.lasts(0);
-        const sound = audio.current?.playSound(cue.sound, cue.at, cue.gain, left);
+        const sound = audio.current?.playSound(cue.sound, cue.at, cue.gain, left, cue.touch);
         if (sound && left) coming.current = { hiss: sound, there: now + left };
       } else if (coming.current && left !== undefined) {
         // A swing or a pause changes when the ball gets there.

@@ -248,9 +248,9 @@ export const createEngine = (options: EngineOptions): Engine => {
       crowd.setExcitement(level);
       life.setExcitement(level);
     },
-    playSound: (sound, at, gain, seconds) => {
+    playSound: (sound, at, gain, seconds, touch) => {
       if (volumes.effects === 0 || !repeats.pass(sound, SAME_SOUND_GAP)) return null;
-      return field.play(sound, at, gain, seconds);
+      return field.play(sound, at, gain, seconds, touch);
     },
     playUmpire: (call) => {
       const count = calls.get(call) ?? 0;
