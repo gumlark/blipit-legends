@@ -119,12 +119,14 @@ export const reception = (
         distance(at, throwTarget) <= 4)
     );
   };
+  // Nobody has it before it is on its own: a ball that a glove lets go starts later than its touch.
+  const starts = Math.max(0, 1 - last);
   let hi = 1,
-    lo = 0;
+    lo = starts;
   for (let i = path.points.length - 1; i >= 0; i--) {
     const t = path.points[i]![0] - (last - 1);
     if (t >= 1) continue;
-    if (t <= 0) break;
+    if (t <= starts) break;
     if (!close(t)) {
       lo = t;
       break;

@@ -364,8 +364,23 @@ describe("in Rapier", () => {
       });
       const all = drops(undefined, { ...receiver, z: -wall + 0.6 }, toWall);
       expect(all.length).toBeGreaterThan(5);
-      for (const { glove } of all)
-        for (const { palm } of glove!) expect(palm[2]).toBeGreaterThan(-wall + 0.055);
+      const seen = all.flatMap(({ glove }) => glove ?? []);
+      expect(seen.length).toBeGreaterThan(all.length);
+      for (const { palm } of seen) expect(palm[2]).toBeGreaterThan(-wall + 0.055);
+    });
+
+    it.each([15, 25, 34])("stays in front of the wall at %i m/s", (speed) => {
+      const wall = fenceDistance(0);
+      for (const front of [0.15, 0.5]) {
+        const toWall = thrownPath([0, -wall + 30], [0, -wall + front], speed, 0, 0, {
+          targetHeight: 1.2,
+        });
+        const all = drops(undefined, { ...receiver, z: -wall + 0.8 }, toWall, toWall.arrives);
+        for (const { path: loose, glove } of all) {
+          for (const { ball } of glove ?? []) expect(ball[2]).toBeGreaterThan(-wall + 0.03);
+          for (const [, , , z] of loose.points) expect(z).toBeGreaterThan(-wall - 0.001);
+        }
+      }
     });
   });
 

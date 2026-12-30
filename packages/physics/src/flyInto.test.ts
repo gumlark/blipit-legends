@@ -2,6 +2,7 @@ import R from "@dimforge/rapier3d-compat";
 import { beforeAll, describe, expect, it } from "vitest";
 
 import { flyInto, type Part, type Pouch, type Vector } from "./index";
+import { gapTo } from "./shapes";
 
 beforeAll(() => R.init());
 
@@ -91,6 +92,20 @@ describe("a ball that flies into something soft", () => {
     expect(Math.hypot(turn.x, turn.y, turn.z)).toBeGreaterThan(0.01);
     const off = ["x", "y", "z"].map((n) => last.ball[n as "x"] - middle[n as "x"]);
     expect(Math.hypot(...off)).toBeCloseTo(Math.hypot(position.x, position.y, position.z), 6);
+  });
+
+  it("never goes through a side on its way", () => {
+    const deepest = (x: number, speed: number) => {
+      const { way } = flyInto(R, ball, thrown(x, speed), bucket(), 0.05)!;
+      let into = 0;
+      for (const { ball: at, pouch } of way)
+        for (const wall of bucket().walls)
+          into = Math.max(into, ball.radius - gapTo(wall, pouch, at));
+      return into;
+    };
+    for (const speed of [4, 15, 30, 45])
+      for (const x of [0, 0.05, 0.08, 0.1, 0.12, 0.135])
+        expect(deepest(x, speed), `${x} m aside, ${speed} m/s`).toBeLessThan(0.004);
   });
 
   it("isn't touched when it flies past", () => {

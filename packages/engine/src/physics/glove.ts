@@ -1,4 +1,12 @@
-import type { BallPath, FielderNow, GloveMoment, GroundSpot, Triple, Weather } from "../contract";
+import type {
+  Ballpark,
+  BallPath,
+  FielderNow,
+  GloveMoment,
+  GroundSpot,
+  Triple,
+  Weather,
+} from "../contract";
 import { clamp, hypot, keep } from "../math";
 import type { Dice } from "../random";
 import { ballAt, type BallSpot, looseFlight, TICKS } from "./ball";
@@ -142,6 +150,10 @@ const offWall = (at: BallSpot, way: readonly InPark[], weather?: Weather): Groun
   return [x, z];
 };
 
+/** Whether a ball there would be in or behind the wall. */
+const isInWall = (spot: GroundSpot, height: number, park?: Ballpark): boolean =>
+  roomAt(spot, park) < RADIUS && height <= wallHeight(spot, park);
+
 /** The path of a ball that jumps out of a glove, from the moment and the place at which it is free. */
 export const outOfGlove = (
   at: BallSpot,
@@ -164,9 +176,13 @@ export const outOfGlove = (
       opens: [keep(opens.x, 3), keep(opens.y, 3), keep(opens.z, 3)],
     }),
   );
-  const { ball, tick: free } = glove[glove.length - 1]!;
+  // A wall right behind the glove turns the ball sooner than the leather lets it go.
+  const inWall = glove.findIndex(({ ball: [x, y, z] }) => isInWall([x, z], y, weather?.park));
+  const seen = inWall < 0 ? glove : glove.slice(0, Math.max(1, inWall));
+  const { ball, tick: free } = seen[seen.length - 1]!;
   const [x, height, z] = ball;
-  return { path: looseFlight([x, z], height, exit, free, { weather, physics }), glove };
+  const path = looseFlight([x, z], height, exit, free, { weather, physics });
+  return seen.length > 1 ? { path, glove: seen } : { path };
 };
 
 /** Where a ball is at `tick`, how fast it comes in, and how long it has been on its way. */
