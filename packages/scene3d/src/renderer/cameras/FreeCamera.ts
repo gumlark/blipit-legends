@@ -2,6 +2,7 @@ import { type PerspectiveCamera, Vector3 } from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 
 import type { GroundPoint } from "../../field/geometry";
+import { distanceToWall } from "../ballpark/layout";
 import { keepCameraInPark, keepTargetInPark } from "./parkBounds";
 
 /** Behind home plate, looking out over the infield. */
@@ -11,6 +12,9 @@ const DOUBLE_TAP = { ms: 320, px: 28 };
 const AHEAD = 2;
 /** How much closer a double tap or one press of + brings the camera. */
 const STEP = { tap: 0.45, key: 0.8 };
+/** How much of the way one unit of the wheel takes, and the farthest point that a zoom goes by. */
+const WHEEL = 0.0015;
+const REACH = 40;
 
 /** The camera a viewer flies by hand, by mouse, touch or keyboard, kept inside the ballpark. */
 export class FreeCamera {
@@ -18,6 +22,7 @@ export class FreeCamera {
   private readonly tabIndex: number;
   private press: { t: number; x: number; y: number } | null = null;
   private lastTap: { t: number; x: number; y: number } | null = null;
+  private readonly fingers = new Map<number, { x: number; y: number }>();
 
   constructor(
     private readonly camera: PerspectiveCamera,
@@ -26,8 +31,8 @@ export class FreeCamera {
     this.controls = new OrbitControls(camera, canvas);
     this.controls.maxPolarAngle = Math.PI / 2 - 0.03;
     this.controls.minDistance = 0.6;
-    // Toward the fingers or the mouse, not toward the middle of the picture.
-    this.controls.zoomToCursor = true;
+    // Zooming is done here: OrbitControls swings the view round when it is nearly level.
+    this.controls.enableZoom = false;
     // Two fingers walk over the field, not up into the sky.
     this.controls.screenSpacePanning = false;
     this.controls.maxDistance = 90;
@@ -36,7 +41,10 @@ export class FreeCamera {
     canvas.tabIndex = 0;
     this.controls.listenToKeyEvents(canvas);
     canvas.addEventListener("pointerdown", this.handleDown);
+    canvas.addEventListener("pointermove", this.handleMove);
     canvas.addEventListener("pointerup", this.handleUp);
+    canvas.addEventListener("pointercancel", this.handleCancel);
+    canvas.addEventListener("wheel", this.handleWheel, { passive: false });
     canvas.addEventListener("keydown", this.handleKey);
     this.reset();
   }
@@ -71,29 +79,87 @@ export class FreeCamera {
     target.copy(this.camera.position).addScaledVector(way, Math.max(metres, Math.min(AHEAD, room)));
   }
 
+  /** From the camera toward what is at that place of the picture. */
+  private ray(clientX: number, clientY: number): Vector3 {
+    const box = this.canvas.getBoundingClientRect();
+    this.camera.updateMatrixWorld();
+    return new Vector3(
+      ((clientX - box.left) / box.width) * 2 - 1 || 0,
+      1 - ((clientY - box.top) / box.height) * 2 || 0,
+      0.5,
+    )
+      .unproject(this.camera)
+      .sub(this.camera.position)
+      .normalize();
+  }
+
+  /**
+   * Moves toward what is under the fingers or the mouse (`scale` below 1), or away from it, without
+   * turning: the way there is a share of how far off it is, so the ground is never gone through.
+   */
+  private zoom(way: Vector3, scale: number): void {
+    const { target } = this.controls;
+    const far = way.y < -0.01 ? this.camera.position.y / -way.y : Infinity;
+    const metres = Math.min(far, Math.max(AHEAD, this.camera.position.distanceTo(target)), REACH);
+    const move = way.multiplyScalar(metres * (1 - scale));
+    this.camera.position.add(move);
+    target.add(move);
+    // Turned about a point under the ground, the view would tip as that point is brought up.
+    if (target.y < 0 && this.camera.position.y > 0)
+      target.lerpVectors(
+        this.camera.position,
+        target,
+        this.camera.position.y / (this.camera.position.y - target.y),
+      );
+  }
+
   /** Goes closer to a spot on the field. Nothing happens for a spot in the sky or the seats. */
   private goTo(clientX: number, clientY: number): void {
-    const box = this.canvas.getBoundingClientRect();
-    const spot = new Vector3(
-      ((clientX - box.left) / box.width) * 2 - 1,
-      1 - ((clientY - box.top) / box.height) * 2,
-      0.5,
-    ).unproject(this.camera);
-    const way = spot.sub(this.camera.position).normalize();
+    const way = this.ray(clientX, clientY);
     if (way.y >= -0.01) return;
     const metres = this.camera.position.y / -way.y;
     if (!(metres < this.controls.maxDistance)) return;
     const ground = this.camera.position.clone().addScaledVector(way, metres);
+    if (distanceToWall(ground.x, ground.z) <= 0) return;
     this.camera.position.lerp(ground, 1 - STEP.tap);
     this.controls.target.copy(ground);
   }
 
-  private handleDown = ({ isPrimary, timeStamp, clientX, clientY }: PointerEvent): void => {
+  private handleDown = (event: PointerEvent): void => {
+    const { isPrimary, timeStamp, clientX, clientY, pointerId, pointerType } = event;
+    if (pointerType === "touch") this.fingers.set(pointerId, { x: clientX, y: clientY });
     // A second finger makes it a pinch, not a tap.
     this.press = isPrimary ? { t: timeStamp, x: clientX, y: clientY } : null;
   };
 
-  private handleUp = ({ timeStamp, clientX, clientY }: PointerEvent): void => {
+  private handleMove = ({ pointerId, clientX, clientY }: PointerEvent): void => {
+    const finger = this.fingers.get(pointerId);
+    if (!finger) return;
+    const other = [...this.fingers].find(([id]) => id !== pointerId)?.[1];
+    if (other && this.fingers.size === 2) {
+      const before = Math.hypot(finger.x - other.x, finger.y - other.y);
+      const now = Math.hypot(clientX - other.x, clientY - other.y);
+      if (before && now)
+        this.zoom(this.ray((clientX + other.x) / 2, (clientY + other.y) / 2), before / now);
+    }
+    Object.assign(finger, { x: clientX, y: clientY });
+  };
+
+  private handleCancel = ({ pointerId }: PointerEvent): void => {
+    this.fingers.delete(pointerId);
+    this.press = null;
+  };
+
+  private handleWheel = (event: WheelEvent): void => {
+    event.preventDefault();
+    // Lines are what some mice count in.
+    const turned = event.deltaY * (event.deltaMode === 1 ? 33 : 1);
+    const scale = Math.min(1.4, Math.max(0.7, Math.exp(turned * WHEEL)));
+    this.zoom(this.ray(event.clientX, event.clientY), scale);
+  };
+
+  private handleUp = ({ timeStamp, clientX, clientY, pointerId }: PointerEvent): void => {
+    this.fingers.delete(pointerId);
     const { press, lastTap } = this;
     const near = (p: { x: number; y: number }) =>
       Math.hypot(clientX - p.x, clientY - p.y) < DOUBLE_TAP.px;
@@ -112,15 +178,17 @@ export class FreeCamera {
     if (event.key !== "Home" && !closer) return;
     event.preventDefault();
     if (!closer) return this.reset();
-    const { target } = this.controls;
-    this.camera.position.sub(target).multiplyScalar(closer).add(target);
+    this.zoom(this.camera.getWorldDirection(new Vector3()), closer);
   };
 
   dispose(): void {
     this.controls.dispose();
     this.canvas.tabIndex = this.tabIndex;
     this.canvas.removeEventListener("pointerdown", this.handleDown);
+    this.canvas.removeEventListener("pointermove", this.handleMove);
     this.canvas.removeEventListener("pointerup", this.handleUp);
+    this.canvas.removeEventListener("pointercancel", this.handleCancel);
+    this.canvas.removeEventListener("wheel", this.handleWheel);
     this.canvas.removeEventListener("keydown", this.handleKey);
   }
 }

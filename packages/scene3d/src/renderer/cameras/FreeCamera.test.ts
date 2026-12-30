@@ -1,4 +1,4 @@
-import { PerspectiveCamera } from "three";
+import { PerspectiveCamera, Vector3 } from "three";
 import { describe, expect, it } from "vitest";
 
 import { distanceToWall, offsetPoint, WALL_LENGTH } from "../ballpark/layout";
@@ -107,6 +107,47 @@ describe("FreeCamera", () => {
     expect(camera.position.y).toBeLessThan(0.6);
     canvas.dispatchEvent(new KeyboardEvent("keydown", { key: "-" }));
     free.update([]);
+    free.dispose();
+  });
+
+  it("zooms toward where the mouse is without swinging the view, down to the grass", () => {
+    const { canvas, camera, free } = setup();
+    canvas.getBoundingClientRect = () => ({ left: 0, top: 0, width: 100, height: 100 }) as DOMRect;
+    const heading = () => camera.getWorldDirection(new Vector3()).clone();
+    camera.position.set(0, 3, -10);
+    free.update([]);
+    const before = heading();
+    for (let i = 0; i < 5; i++) {
+      canvas.dispatchEvent(new WheelEvent("wheel", { deltaY: -100, clientX: 95, clientY: 90 }));
+      free.update([]);
+    }
+    expect(heading().angleTo(before)).toBeLessThan(0.05);
+    for (let i = 0; i < 80; i++) {
+      canvas.dispatchEvent(new WheelEvent("wheel", { deltaY: -100, clientX: 50, clientY: 90 }));
+      free.update([]);
+    }
+    expect(camera.position.y).toBeGreaterThanOrEqual(0.3);
+    expect(camera.position.y).toBeLessThan(0.6);
+    free.dispose();
+  });
+
+  it("pinches closer as two fingers part", () => {
+    const { canvas, camera, home, free } = setup();
+    canvas.getBoundingClientRect = () => ({ left: 0, top: 0, width: 100, height: 100 }) as DOMRect;
+    const finger = (type: string, pointerId: number, clientX: number) =>
+      canvas.dispatchEvent(
+        Object.assign(new MouseEvent(type, { clientX, clientY: 60 }), {
+          pointerId,
+          pointerType: "touch",
+          isPrimary: pointerId === 1,
+        }),
+      );
+    finger("pointerdown", 1, 40);
+    finger("pointerdown", 2, 60);
+    finger("pointermove", 2, 90);
+    free.update([]);
+    expect(camera.position.distanceTo(home)).toBeGreaterThan(3);
+    expect(camera.position.y).toBeLessThan(home.y);
     free.dispose();
   });
 });

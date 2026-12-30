@@ -1,4 +1,5 @@
 import type { GroundPoint, Vec3 } from "../../field/geometry";
+import { groundHeight } from "../../field/ground";
 import { distanceToWall, WALL } from "../ballpark/layout";
 
 /** Where a camera the viewer flies themselves may go: over the field, inside the walls. */
@@ -62,7 +63,8 @@ export const keepCameraInPark = (
   [x, y, z]: Vec3,
   people: readonly GroundPoint[] = [],
 ): [number, number, number] => {
-  const height = Math.min(HIGHEST, Math.max(LOWEST, y));
+  // Over the mound too, which stands up from the field.
+  const height = Math.min(HIGHEST, Math.max(LOWEST + groundHeight(x, z), y));
   const raised = Math.min(1, Math.max(0, height - 2.8));
   const margin = LOW_MARGIN + (HIGH_MARGIN - LOW_MARGIN) * raised;
   let at: GroundPoint = [x, z];
