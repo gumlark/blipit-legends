@@ -114,7 +114,7 @@ export type PlayFact =
   | { type: "struck"; runner: PlayerId; by: PlayerId; tick: number; path?: BallPath }
   | { type: "touched"; runner: PlayerId; bag: Bag; tick: number }
   | { type: "out"; out: LivePlay["outs"][number] }
-  | { type: "ballOver"; how: "fence" | "bounce" | "foul"; tick: number }
+  | { type: "ballOver"; how: "fence" | "bounce" | "foul" | "outOfPlay"; tick: number }
   | { type: "stopped"; tick: number };
 
 /** How sure each fielder's hands and throws are: chance of a mistake, by player. */
@@ -532,6 +532,33 @@ const mistake = (
   facts.push({ type: "misplayed", by, how, effort, tick: play.tick });
 };
 
+/** The bags that a dead ball gives a runner: from where he began, or where he was at the throw. */
+const basesFor = (play: LivePlay, r: RunnerNow): number => {
+  const { ball, throws, handled, fielders } = play;
+  // A pitch that got away gives one.
+  if (throws === 0) return r.from + (play.start === "contact" ? 2 : 1);
+  const thrower = fielders.find(({ id }) => id === handled[handled.length - 1]);
+  // On the first throw of an infielder nobody has got far yet, so the rules count from the pitch.
+  if (throws === 1 && thrower && !isOutfield(thrower.spot)) return r.from + 2;
+  const thrown = ball.mode === "held" ? play.tick : ball.path.startTick;
+  const had = play.reached.filter(({ id, tick }) => id === r.id && tick <= thrown);
+  return Math.max(r.from, ...had.map(({ bag }) => bag)) + 2;
+};
+
+/** A throw or a loose ball in a dugout or among the seats ends the play, and the runners move up. */
+const deadBall = (play: LivePlay, facts: PlayFact[]) => {
+  const thrower = play.handled[play.handled.length - 1];
+  if (play.ball.mode === "thrown" && play.ball.wild && thrower)
+    mistake(play, thrower, "throw", false, "routine", facts);
+  play.over = "outOfPlay";
+  facts.push({ type: "ballOver", how: "outOfPlay", tick: play.tick });
+  for (const r of running(play)) {
+    const last = Math.min(4, basesFor(play, r));
+    r.mustReturn = false;
+    while (r.touched < last) touch(play, r, (r.touched + 1) as Bag, facts);
+  }
+};
+
 /** Once in a row: a pitcher may pick up what came off his own leg. */
 const handles = ({ handled }: LivePlay, id: PlayerId) => {
   if (handled[handled.length - 1] !== id) handled.push(id);
@@ -809,6 +836,7 @@ const moveBall = (
   const at = ballAt(ball.path, tick);
   const { leaves } = ball.path;
   if (leaves && tick >= leaves.tick) {
+    if (leaves.how === "outOfPlay") return deadBall(play, facts);
     play.over = leaves.how;
     facts.push({ type: "ballOver", how: leaves.how, tick });
     if (leaves.how === "foul") return;

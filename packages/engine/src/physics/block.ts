@@ -6,6 +6,7 @@ import type { BatPhysics, Vector } from "./batPhysics";
 import { blockingCatcher } from "./bodies";
 import { RADIUS } from "./impact";
 import { moundHeight } from "./mound";
+import { isOutOfPlay } from "./movedPath";
 
 /** Metres behind the front of the plate at which the mitt takes a pitch, and its middle on a block. */
 const MITT = 1.15;
@@ -83,6 +84,7 @@ export const blockPitch = (
   const spins: NonNullable<BallPath["spins"]> = [[0, turning.x, turning.y, turning.z]];
   const strikes: NonNullable<BallPath["strikes"]> = [];
   let lands: number | null = null;
+  let leaves: BallPath["leaves"] = null;
   flyBall(
     {
       position: start,
@@ -91,8 +93,11 @@ export const blockPitch = (
       weather,
       people: blockingCatcher({ heightCm, aside }).map((thing) => ({ ...thing, until: STAYS })),
     },
-    ({ seconds, position: at, spin: turns, down, touch }) => {
+    (moment) => {
+      const { seconds, position: at, spin: turns, down, touch } = moment;
       const tick = seconds * TICKS;
+      if (!leaves && isOutOfPlay(moment, weather?.park))
+        leaves = { tick: Math.ceil(tick), how: "outOfPlay" };
       const grounded = touch?.kind === "ground";
       if (grounded) lands ??= tick;
       else if (touch) strikes.push({ tick, id: touch.id, kind: touch.kind });
@@ -113,7 +118,7 @@ export const blockPitch = (
       points,
       spins,
       lands: lands ?? end,
-      leaves: null,
+      leaves,
       ...(strikes.length > 0 && { strikes }),
     },
   };
