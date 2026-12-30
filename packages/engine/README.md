@@ -18,7 +18,7 @@ It knows nothing about seasons. A league's schedule, standings, and rest between
 
 ESLint checks these rules (`eslint.config.mjs`):
 
-- **Import nothing from outside `packages/engine/src`.** No app code, no other package, no library.
+- **Import nothing from outside `packages/engine/src`.** No app code, no other package, no library. One exception: `src/physics` may use [`@blipit/physics`](../physics/README.md), to write down what a ball can hit.
 - **Use no page, storage, clock, or network.** Times and IDs come in with the setup.
 - **Never call `Math.random()`.** Chance comes from `draw()` in `src/random`.
 - **Never use `Math.sin`, `Math.exp`, `**`, and the like.** Browsers can differ in the last digit, and then the same seed gives two different games. Use `src/math`.

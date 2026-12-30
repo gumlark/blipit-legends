@@ -235,7 +235,8 @@ export default tseslint.config(
         {
           patterns: [
             {
-              regex: `^(?!\\./|\\.\\./(${below.join("|")})$)`,
+              // What a ball can hit is written down in the terms of the physics package.
+              regex: `^(?!\\./|\\.\\./(${below.join("|")})$${part === "physics" ? "|@blipit/physics$" : ""})`,
               message: `In the engine, ${part} may import only: ${below.join(", ")}.`,
             },
           ],

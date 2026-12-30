@@ -40,6 +40,11 @@ const at = (u: number, out: number, y: number): Point => {
 const span = (from: number, to: number, out: number, y: number, step = 2.4): Point[] =>
   rowPath(from, to, out, step).map(([x, z]) => [x, y, z]);
 
+/** Metres from the face of a pad back to its seam. */
+const SEAM = 0.09;
+/** Signs hang just before the padding. Nearer to it, they flicker from far away. */
+const SIGN = -0.06;
+
 /** Padded wall with seams, a cap and an optional home-run line. */
 const paddedWall = (
   b: MeshBuilder,
@@ -52,31 +57,32 @@ const paddedWall = (
   for (let i = 1; i < us.length; i++) {
     const [l, r] = [us[i - 1]!, us[i]!];
     const seam = 0.018;
-    // Each pad bulges a little, which catches the light along its edges.
+    // Each pad bulges a little, which catches the light along its edges. Its face is on the wall line,
+    // where the engine lets the ball strike it.
     b.quad(
-      at(l, 0, 0),
-      at(l + seam, -0.09, 0),
-      at(l + seam, -0.09, height),
-      at(l, 0, height),
+      at(l, SEAM, 0),
+      at(l + seam, 0, 0),
+      at(l + seam, 0, height),
+      at(l, SEAM, height),
       shade(color, 0.6),
     );
     b.quad(
-      at(l + seam, -0.09, 0),
-      at(r - seam, -0.09, 0),
-      at(r - seam, -0.09, height),
-      at(l + seam, -0.09, height),
+      at(l + seam, 0, 0),
+      at(r - seam, 0, 0),
+      at(r - seam, 0, height),
+      at(l + seam, 0, height),
       // Pads get replaced one at a time, so no two are quite the same age.
       shade(color, 0.92 + 0.16 * pick(Math.round(l * 10), 7)),
     );
     b.quad(
-      at(r - seam, -0.09, 0),
-      at(r, 0, 0),
-      at(r, 0, height),
-      at(r - seam, -0.09, height),
+      at(r - seam, 0, 0),
+      at(r, SEAM, 0),
+      at(r, SEAM, height),
+      at(r - seam, 0, height),
       shade(color, 0.6),
     );
   }
-  b.strip(span(from, to, -0.1, height), span(from, to, 0.34, height), shade(color, 1.25));
+  b.strip(span(from, to, -0.01, height), span(from, to, 0.34, height), shade(color, 1.25));
   b.strip(
     [...span(from, to, 0.34, 0)].reverse(),
     [...span(from, to, 0.34, height)].reverse(),
@@ -92,7 +98,7 @@ const sign = (
   width: number,
   y: number,
   height: number,
-  out = -0.17,
+  out = SIGN,
   tint = "#ffffff",
 ): void => {
   const [u0, v0, u1, v1] = sheet.rect(index);
@@ -226,7 +232,7 @@ const turningBoard = (
       PITCHING_VIEW.width,
       0.12,
       0.86,
-      -0.17,
+      SIGN,
       tint,
     );
     const mesh = new Mesh(board.build(), material);
@@ -286,8 +292,8 @@ export const createFences = (
   for (const [a, b] of pens) paddedWall(painted, a, b, PEN_WALL, design.wall);
   const homeRun = (a: number, b: number): void => {
     painted.strip(
-      span(a, b, -0.108, FENCE_HEIGHT - 0.09),
-      span(a, b, -0.108, FENCE_HEIGHT),
+      span(a, b, -0.018, FENCE_HEIGHT - 0.09),
+      span(a, b, -0.018, FENCE_HEIGHT),
       "#e8c22e",
     );
   };
@@ -368,12 +374,19 @@ export const createFences = (
   const netting = new MeshBuilder();
   const { from, to } = NET;
   const cell = 1 / 0.2;
-  netting.strip(
-    span(from, to, 0.12, LOW_WALL_HEIGHT, 3),
-    span(from, to, 0.12, NET_HEIGHT, 3),
-    "#ffffff",
-    [cell, (NET_HEIGHT - LOW_WALL_HEIGHT) * cell],
-  );
+  const hang = (a: number, b: number, foot: number): void => {
+    netting.strip(span(a, b, 0.12, foot, 1.5), span(a, b, 0.12, NET_HEIGHT, 1.5), "#ffffff", [
+      cell,
+      (NET_HEIGHT - foot) * cell,
+    ]);
+  };
+  // On the low wall, and on the roofs of the dugouts instead of down into them.
+  const [homeSide, awaySide] = gaps as [number, number];
+  hang(from, homeSide - half, LOW_WALL_HEIGHT);
+  hang(homeSide - half, homeSide + half, DUGOUT.roof + 0.36);
+  hang(homeSide + half, awaySide - half, LOW_WALL_HEIGHT);
+  hang(awaySide - half, awaySide + half, DUGOUT.roof + 0.36);
+  hang(awaySide + half, to, LOW_WALL_HEIGHT);
   const net = new Mesh(netting.build(), sheer(texture, "#15181a", 0.16));
   const link = new MeshBuilder();
   for (const [a, b] of pens) {

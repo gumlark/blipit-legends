@@ -31,7 +31,18 @@ The app still uses the standard park. For geometry tests, `weather.park.fence` g
 
 Use `fenceDistance(degrees, park)` for the fair wall and `boundaryAt([x, z], park)` for signed room, top height and the outward unit normal. At angle θ the fair wall is at `[distance × sin(θ), −distance × cos(θ)]`. Distance and height interpolate linearly in degrees. Room is radial in fair territory, positive inside. A shared vertex takes its normal from the segment to its left. The warning track extends inward by `warningTrackWidth` using the same room measurement. Ball paths, rebounds, defensive positions, wall leaps and robbery checks use this boundary.
 
-The low foul rails stretch from their 27 m post to the corresponding pole. The infield seats and backstop keep their original positions. This approximation cannot represent separately shaped foul rails, overhangs or multiple wall intersections on one ray. Custom profiles remain engine fixtures until the scene draws matching geometry.
+Between each pole and the first corner of the side wall, the wall is as high as the fence. In front of a dugout the boundary is its rail, 1.7 m closer to the field, and the wall beside it moves out to that over 2.5 m.
+
+### What a ball can hit
+
+`parkThings(park)` (`src/physics/parkThings.ts`) lists every solid thing in the park for [`@blipit/physics`](../../physics/README.md): walls, poles, dugouts, nets, bullpens, the hill and the dark wall behind center field, the stands and the big screen. It is plain numbers, always in the same order. `kind` says what was hit, and the rules decide what that means. The ground isn't in the list.
+
+- **The same park as in the picture.** `parkLine` follows the foot of the wall around the field, and everything stands so many metres along it and behind it, as in the 3D package's `ballpark/layout.ts`. The two packages can't import each other. Change both together: `packages/broadcast/src/regressions/parkAsHit.test.ts` looks around the park and compares what is drawn with what is hit.
+- **Straight pieces.** Curves are cut into boxes and blocks, within 4 cm where players play and more loosely in the stands. Every shape costs time for every ball, so add few.
+- **The net** is a thin box that takes nearly all of a ball's speed, and the ball drops. It never moves here. A net that bulges is only a picture.
+- **Estimates.** Padding keeps the bounce that the engine's wall always had. No measurement of a baseball against steel, concrete, chain link or netting was found, so those numbers are set beside it.
+
+The low foul rails stretch from their 27 m post to the corresponding pole. The wall beside the infield and the backstop keep their places. This approximation cannot represent separately shaped foul rails, overhangs or multiple wall intersections on one ray. Custom profiles remain engine fixtures until the scene draws matching geometry.
 
 ## The players
 
