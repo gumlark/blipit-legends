@@ -10,11 +10,11 @@ import { BallView } from "./BallView";
 import { createContactLayer } from "./contactShadows";
 import { shadowBat, shadowPlayer } from "./contactSources";
 
-const setup = (toLight?: Vector3) => {
+const setup = (toSun?: Vector3, shade = 0.8) => {
   const scene = new Scene();
   const previous = vi.fn();
   scene.onBeforeRender = previous;
-  const layer = createContactLayer(scene, toLight);
+  const layer = createContactLayer(scene, toSun && { toSun, shade });
   scene.add(layer.mesh);
   const frame = () => {
     scene.updateMatrixWorld();
@@ -138,6 +138,23 @@ describe("ground contact under moving objects", () => {
     view.dispose();
     layer.dispose();
   });
+
+  it.each([0, 0.4])(
+    "is as faint as everybody's shadow when the main light is weak (%s)",
+    (shade) => {
+      const { scene, layer, frame } = setup(new Vector3(0.6, 0.8, 0), shade);
+      const view = new BallView(scene);
+      const camera = new PerspectiveCamera(45, 1);
+      const at = [0, BALL_RADIUS, 0] as const;
+      for (const z of [2, 90]) {
+        camera.position.set(0, 2, z);
+        view.update(at, { time: 0, ball: [{ kind: "dead", t0: 0, t1: 1, at }] }, camera);
+        expect(frame().at(-1)!.power).toBeCloseTo(shade, 2);
+      }
+      view.dispose();
+      layer.dispose();
+    },
+  );
 
   it("casts the shadow of a ball that is far away onto the ground, away from the light", () => {
     const { scene, layer, frame } = setup(new Vector3(0.6, 0.8, 0));

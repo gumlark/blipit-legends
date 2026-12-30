@@ -46,7 +46,7 @@ const clamp01 = (k: number) => Math.min(1, Math.max(0, k));
 
 type Flight = Extract<BallSegment, { kind: "flight" }>;
 /** Metres a second at the start of a flight, or at its end. */
-const speedOf = ({ from, to, accel, t0, t1 }: Flight, end: "start" | "end"): Vec3 => {
+export const speedOf = ({ from, to, accel, t0, t1 }: Flight, end: "start" | "end"): Vec3 => {
   const span = Math.max(1e-3, t1 - t0);
   const half = end === "end" ? span / 2 : -span / 2;
   const [x, y, z] = [0, 1, 2].map((n) => (to[n] - from[n]) / span + accel[n] * half);

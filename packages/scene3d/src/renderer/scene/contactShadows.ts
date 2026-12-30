@@ -37,9 +37,15 @@ const geometryFor = () => {
   return geometry;
 };
 
-const OVERHEAD = new Vector3(0, 1, 0);
-/** How dark the ball's own shadow is in its middle, and metres up at which half of that is left. */
-const BALL_SHADOW = { dark: 0.8, half: 8 };
+/** The light that casts the shadows. */
+export interface MainLight {
+  readonly toSun: Vector3;
+  /** How much darker it is where that doesn't reach, 0 to 1. */
+  readonly shade: number;
+}
+const OVERHEAD: MainLight = { toSun: new Vector3(0, 1, 0), shade: 0.8 };
+/** Metres up at which half of the ball's shadow is left. */
+const HALF_LEFT = 8;
 /** The least height of its picture, as a share of its width. */
 const LEAST_TALL = 0.35;
 /** Metres that the edge of a shadow is soft on the ground, and what each metre up adds: the sun is
@@ -52,8 +58,8 @@ const EDGE = { least: 0.005, up: 0.0093 };
  *
  * One dot of that map is often larger than the ball, so its cast shadow is drawn here too. Without
  * it nobody can tell how high the ball is, and one that lies there looks pasted on. Where a player
- * already keeps the light off, it adds nothing. `toLight` points at the main light. */
-export const createContactLayer = (scene: Scene, toLight: Vector3 = OVERHEAD) => {
+ * already keeps the light off, it adds nothing. */
+export const createContactLayer = (scene: Scene, light: MainLight = OVERHEAD) => {
   const geometry = geometryFor();
   const position = new BufferAttribute(new Float32Array(LIMIT * 12), 3).setUsage(DynamicDrawUsage);
   const strength = new BufferAttribute(new Float32Array(LIMIT * 12), 3).setUsage(DynamicDrawUsage);
@@ -157,9 +163,10 @@ export const createContactLayer = (scene: Scene, toLight: Vector3 = OVERHEAD) =>
   const cast: Cast = (underside, radius, far) => {
     const { x, y, z } = underside;
     const up = Math.max(0, y - groundHeight(x, z));
+    const { toSun: toLight, shade } = light;
     const away = (up + radius) / toLight.y;
     const spot = [x - toLight.x * away, z - toLight.z * away] as const;
-    const dark = BALL_SHADOW.dark / (1 + up / BALL_SHADOW.half);
+    const dark = shade / (1 + up / HALF_LEFT);
     if (far < 1 && count < LIMIT) {
       // The true shape: as wide as the ball, and longer the lower the light is.
       const edge = Math.min(radius, EDGE.least + EDGE.up * up);

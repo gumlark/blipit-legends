@@ -173,7 +173,7 @@ export interface Surroundings {
 
 /** On the ground it keeps the sky's light from its own underside; the little that is left is the ground's. */
 const RESTING = /* glsl */ `
-float facesDown = smoothstep(-0.55, 0.9, -inverseTransformDirection(normal, viewMatrix).y);
+float facesDown = smoothstep(-0.55, 0.9, -transformDirectionByInverseViewMatrix(normal, viewMatrix).y);
 vec3 fromBelow = mix(vec3(1.0), below * mix(1.0, 0.3, facesDown), ground * facesDown);
 reflectedLight.indirectDiffuse *= fromBelow;
 reflectedLight.indirectSpecular *= fromBelow;`;

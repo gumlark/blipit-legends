@@ -67,8 +67,9 @@ export const freedomOf = ({ ball }: Pick<BallMoment, "ball">, t: number, at: Vec
  * close. On the ground nothing is behind it but the ground, and a glow makes it look pasted on.
  */
 const GLOW = { near: 0.08, far: 0.25, followed: 0.4 };
-/** Metres off the ground at which it may shine as in the air. */
-const ALOFT = 1.2;
+/** Metres off the ground at which it may shine as in the air. Slower for one that shines the most, or
+ * it would flash with every hop. */
+const ALOFT = { usual: 0.3, followed: 1 };
 /** Metres off the ground up to which its own shadow and the color of the ground reach it. */
 const NEAR_GROUND = 0.12;
 /** Metres that it settles into the ground, which is not as hard as a floor. */
@@ -157,7 +158,7 @@ export class BallView {
     const { material } = this.mesh;
     const far = Math.min(1, Math.max(0, wanted / 2));
     // From below, against the sky, it would be nearly black.
-    const aloft = Math.min(1, up / ALOFT);
+    const aloft = Math.min(1, up / (this.followed ? ALOFT.followed : ALOFT.usual));
     const speck = Math.min(1, Math.max(0, wanted - 1));
     const inAir = this.followed ? GLOW.followed : GLOW.near + (GLOW.far - GLOW.near) * far;
     material.emissiveIntensity = GLOW.far * speck * (1 - aloft) + inAir * aloft;

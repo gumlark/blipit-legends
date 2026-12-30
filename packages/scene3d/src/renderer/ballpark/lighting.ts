@@ -34,6 +34,9 @@ const SHADOW_SIZE: Record<QualityLevel, number> = {
 };
 const SHADOW_DEPTH = 220;
 const LOW_NIGHT = 1.7;
+/** What reaches the ground from the sky and the park, and from the far banks, next to as much from
+ * the main light. Measured on the dirt, in a player's shadow and beside it. */
+const ALL_AROUND = { sky: 1.9, banks: 0.6 };
 /** How bright one time of the evening is next to the one before. */
 const DARKER = 0.5;
 const LAMPS = ATMOSPHERES.night;
@@ -61,6 +64,8 @@ export interface Lighting {
   surround(time: number, share: number): void;
   /** Points at the main light, and goes on doing so when that moves. */
   readonly toSun: Vector3;
+  /** How much darker the ground is where the main light doesn't reach, 0 to 1. */
+  readonly shade: number;
   /** From 0 by day to 1 under the lights. */
   readonly night: number;
   update(camera: Camera): void;
@@ -326,6 +331,11 @@ export const createLighting = (
     settle,
     light,
     surround,
+    get shade() {
+      const banks = fill.parent ? fill.intensity + back.intensity : 0;
+      const around = ALL_AROUND.sky * current.environment + ALL_AROUND.banks * banks;
+      return key.intensity / (key.intensity + around);
+    },
     get night() {
       return current.night;
     },

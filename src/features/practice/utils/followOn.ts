@@ -5,6 +5,7 @@ import type { Vec3 } from "@blipit/scene3d/field/geometry";
 import { RUBBER } from "@blipit/scene3d/field/geometry";
 import { openSide } from "@blipit/scene3d/field/practiceNets";
 import { BLEND_SECONDS, getMotionInfo } from "@blipit/scene3d/motion";
+import { soilOf } from "@blipit/scene3d/renderer/scene/ballSoil";
 import { sampleBallTurn } from "@blipit/scene3d/timeline/ballTurn";
 import { sampleBall, sampleRoot } from "@blipit/scene3d/timeline/sampling";
 import type {
@@ -234,7 +235,9 @@ const looseFrom = (script: PlayScript, ball: BallSegment[], time: number): Loose
   const { turn: turned } = sampleBallTurn(script, ball, time);
   const t0 = Math.max(first.t0, time);
   // A flight and a roll that are cut in two go on just as they would have.
-  const cut: Loose = first.kind === "dead" ? { ...first, t0, turned } : { ...first, t0, turned, from: sampleBall({ ...script, ball }, t0)! }; // prettier-ignore
+  // It keeps the dirt that it has picked up by then.
+  const soil = soilOf(ball, t0);
+  const cut: Loose = first.kind === "dead" ? { ...first, t0, turned, soil } : { ...first, t0, turned, soil, from: sampleBall({ ...script, ball }, t0)! }; // prettier-ignore
   return [cut, ...others];
 };
 
@@ -269,7 +272,7 @@ const ballsFrom = (
       ...last.filter(({ t0 }) => t0 < takes),
       // Nobody picks it up, so it isn't drawn to fit a hand.
       ...(here ? [{ t0: takes, t1: takes, kind: "dead", at: here } as const] : []),
-      { t0: takes, t1: inGlove, kind: "held", by: "P", hand: "throwing" },
+      { t0: takes, t1: inGlove, kind: "held", by: "P", hand: "throwing", soil: 0 },
       ...next.map((segment, i) => (i === 0 ? { ...segment, t0: inGlove } : segment)),
     ],
     spareBalls: [...lying, [...oldest.filter(({ t0 }) => t0 < takes), ...lies]],
