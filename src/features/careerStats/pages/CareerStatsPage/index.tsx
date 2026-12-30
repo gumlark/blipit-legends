@@ -22,7 +22,6 @@ import TeamLogo from "@feat/teamLogos/components/TeamLogo";
 import CouldNotRead from "@shared/components/CouldNotRead";
 import NoGamesYet from "@shared/components/EmptyState";
 import Icon from "@shared/components/Icon";
-import { BackBtn, PageHeader } from "@shared/components/PageLayout/styles";
 import { NO_SHIRT_NUMBERS, teamShirtNumbers } from "@shared/utils/teamShirtNumbers";
 import { useLocation, useNavigate } from "react-router";
 
@@ -106,12 +105,6 @@ const CareerStatsPage: React.FunctionComponent = () => {
 
   return (
     <CareerContainer data-testid="career-stats-page">
-      <PageHeader>
-        <BackBtn type="button" onClick={() => navigate("/")} aria-label="Go back to home">
-          ← Back
-        </BackBtn>
-      </PageHeader>
-
       <PageTitle>
         <Icon name="stats" /> Career Stats
       </PageTitle>

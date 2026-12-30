@@ -49,7 +49,7 @@ const startSeason = async (teamId: string) =>
   } as unknown as SeasonRecord);
 
 const openAt = (path: string) => {
-  const element = <ManageTeamsScreen onBack={vi.fn()} />;
+  const element = <ManageTeamsScreen />;
   const router = createMemoryRouter(
     [
       { path: "/teams", element },
@@ -217,6 +217,7 @@ it("hides a team that has played, keeps it, and brings it back", async () => {
   onTestFinished(async () => void (await played.remove()));
   openAt("/teams");
   fireEvent.click(await screen.findByRole("button", { name: "Hide Otters" }));
+  fireEvent.click(screen.getByTestId("confirm-window-go-ahead"));
 
   const hidden = within(await screen.findByTestId("hidden-teams"));
   expect(hidden.getByText("Otters")).toBeVisible();
@@ -246,6 +247,7 @@ it("takes a team off the page that was deleted in another tab when Hide is press
     return CustomTeamStore.setTeamHidden(id, true);
   });
   fireEvent.click(button);
+  fireEvent.click(screen.getByTestId("confirm-window-go-ahead"));
   expect(await screen.findByText(/It may have been deleted in another tab/)).toBeVisible();
   expect(screen.getByRole("heading", { name: "Manage Teams" })).toHaveFocus();
   await waitFor(() => expect(screen.queryByText("Otters")).toBeNull());

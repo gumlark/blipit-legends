@@ -28,7 +28,7 @@ vi.mock("react-router", async (importOriginal) => {
 // Mock the heavy Game component — GamePage is a thin routing adapter
 vi.mock("@feat/gameplay/components/Game", () => ({
   default: (props: Record<string, unknown>) => (
-    <div data-testid="game-mock">
+    <div data-testid="game-mock" data-has-home={typeof props.onBackToHome === "function"}>
       <LoadSaveInGame />
       <button
         data-testid="consume-setup"
@@ -250,6 +250,8 @@ describe("GamePage", () => {
   it("renders the Game component", () => {
     renderGamePage();
     expect(screen.getByTestId("game-mock")).toBeInTheDocument();
+    // A game rendered without the shared header still needs its own way home.
+    expect(screen.getByTestId("game-mock")).toHaveAttribute("data-has-home", "true");
   });
 
   it("clears location.state after capturing it (replace navigate)", () => {

@@ -38,17 +38,13 @@ import type { TeamWithRoster } from "@storage/types";
 import ManageTeamsScreen from "./index";
 
 /** Renders ManageTeamsScreen inside a MemoryRouter with the teams routes set up. */
-function renderAt(path = "/teams", props: { onBack?: () => void; hasActiveGame?: boolean } = {}) {
-  const onBack = props.onBack ?? vi.fn();
+function renderAt(path = "/teams", props: { hasActiveGame?: boolean } = {}) {
   return render(
     <MemoryRouter initialEntries={[path]}>
       <Routes>
-        <Route path="/teams" element={<ManageTeamsScreen onBack={onBack} {...props} />} />
-        <Route path="/teams/new" element={<ManageTeamsScreen onBack={onBack} {...props} />} />
-        <Route
-          path="/teams/:teamId/edit"
-          element={<ManageTeamsScreen onBack={onBack} {...props} />}
-        />
+        <Route path="/teams" element={<ManageTeamsScreen {...props} />} />
+        <Route path="/teams/new" element={<ManageTeamsScreen {...props} />} />
+        <Route path="/teams/:teamId/edit" element={<ManageTeamsScreen {...props} />} />
       </Routes>
     </MemoryRouter>,
   );
@@ -60,16 +56,10 @@ describe("ManageTeamsScreen", () => {
     expect(screen.getByTestId("manage-teams-screen")).toBeInTheDocument();
   });
 
-  it("shows the Back to Home button", () => {
+  it("leaves Home to the header when showing the team list", () => {
     renderAt("/teams");
-    expect(screen.getByTestId("manage-teams-back-button")).toBeInTheDocument();
-  });
-
-  it("calls onBack when back button is clicked", () => {
-    const onBack = vi.fn();
-    renderAt("/teams", { onBack });
-    fireEvent.click(screen.getByTestId("manage-teams-back-button"));
-    expect(onBack).toHaveBeenCalled();
+    expect(screen.queryByRole("button", { name: /back to home/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /home/i })).not.toBeInTheDocument();
   });
 
   it("shows empty state when no teams exist", () => {

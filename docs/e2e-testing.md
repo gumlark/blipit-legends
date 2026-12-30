@@ -56,6 +56,10 @@ A check waits up to 20 seconds (`expect.timeout` in `playwright.config.ts`), bec
 
 `e2e/utils/helpers.ts` is a barrel. Implementations are split by concern into `helpers.core.ts`, `helpers.flows.ts`, `helpers.saves.ts`, `helpers.teams.ts`, `helpers.broadcast.ts`, `helpers.network.ts` and `helpers.voices.ts`.
 
+For ordinary navigation and page checks, import `pageTest as test` from `../utils/helpers.pages`. Each fresh browser context skips installing the offline copy, which would download Rapier just to open a menu. A game or simulation still loads real physics when it starts.
+
+Use `formTest as test` when those checks also open the team editor. It adds the browser’s Save Data preference in every tab, so the editor shows its drawings until someone asks for the 3D preview. Keep the regular Playwright setup for tests of previews, batting practice, screenshots, service workers, notifications, installation, updates and offline play.
+
 | Helper                                               | Purpose                                                                                              |
 | ---------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
 | `resetAppState(page)`                                | Navigate to `/` and wait for DB loading to finish                                                    |
@@ -103,13 +107,15 @@ A check waits up to 20 seconds (`expect.timeout` in `playwright.config.ts`), bec
 
 All stable test selectors added to the app:
 
+**App header:** The logo links to `/` as `header-home` (`back-to-home-button` in an exhibition game). Standalone help and recovery have their own Home links.
+
 **Home screen:** `home-screen`, `home-new-game-button`, `home-resume-current-game-button`, `home-load-saves-button`, `home-manage-teams-button`, `home-practice-button`, `home-help-button`, `home-report-link`, `home-studio-link`
 
 **Footer:** `page-footer` (every page but home, where the footer is part of `home-screen`; in a game its links open in a new tab). `site-footer.spec.ts` checks every page.
 
-**Exhibition Setup page (`/exhibition/new`):** `exhibition-setup-page`, `new-game-back-home-button`, `new-game-custom-teams-tab`, `home-team-select`, `away-team-select`, `seed-input`, `play-ball-button`, `team-validation-error`, `starting-pitcher-select`, `save-limit-notice`, `save-limit-open-saves`, `role-hint`, `speed-hint`, `count-tip`
+**Exhibition Setup page (`/exhibition/new`):** `exhibition-setup-page`, `new-game-custom-teams-tab`, `home-team-select`, `away-team-select`, `seed-input`, `play-ball-button`, `team-validation-error`, `starting-pitcher-select`, `save-limit-notice`, `save-limit-open-saves`, `role-hint`, `speed-hint`, `count-tip`
 
-**Saves page (`/saves`):** `saves-page`, `saves-page-back-button`, `saves-list`, `saves-list-item`, `saves-page-empty`, `load-save-button`, `slot-seed`, `delete-save-button`
+**Saves page (`/saves`):** `saves-page`, `saves-list`, `saves-list-item`, `saves-page-empty`, `load-save-button`, `slot-seed`, `delete-save-button`
 
 **Home page's leagues and games in progress (`/`):** `league-play-teaser`, `home-browse-leagues-button` (Start a League), `home-leagues-button`, `home-continue-card` (what was played last), and the buttons to go on: `home-resume-current-game-button`, `home-resume-league-game`, `home-resume-exhibition`, `home-continue-season-button` (a next game or season)
 
@@ -121,7 +127,7 @@ All stable test selectors added to the app:
 
 **Help (`/help/`, a static site):** use roles and names, not test ids. In the game: `instructions-modal`, `instructions-frame` (use `page.frameLocator`), `instructions-close-button`; unknown pages: `help-not-found`
 
-**Manage Teams (`/teams`, `/teams/new`, `/teams/:id/edit`):** `manage-teams-screen`, `manage-teams-back-button`, `manage-teams-create-button`, `custom-team-list`, `custom-team-list-item`, `team-logo` (every team logo in the app), `custom-team-edit-button`, `custom-team-delete-button` (a team that never played), `custom-team-hide-button` (one that has), `custom-team-locked`, `hidden-teams`, `hidden-team-list-item`, `bring-team-back-button`, `custom-team-fill-button` (only beside a team with fewer than 26 players), `team-filled-message`, `team-saved-message`, `team-saved-play-button`, `manage-teams-editor-shell`, `manage-teams-editor-back-button`
+**Manage Teams (`/teams`, `/teams/new`, `/teams/:id/edit`):** `manage-teams-screen`, `manage-teams-create-button`, `custom-team-list`, `custom-team-list-item`, `team-logo` (every team logo in the app), `custom-team-edit-button`, `custom-team-delete-button` (a team that never played), `custom-team-hide-button` (one that has), `custom-team-locked`, `hidden-teams`, `hidden-team-list-item`, `bring-team-back-button`, `custom-team-fill-button` (only beside a team with fewer than 26 players), `team-filled-message`, `team-saved-message`, `team-saved-play-button`, `manage-teams-editor-shell`, `manage-teams-editor-back-button`
 
 **Custom Team Editor (inside `/teams/new` and `/teams/:id/edit`):** `custom-team-lineup-section`, `custom-team-bench-section`, `custom-team-pitchers-section`, `custom-team-name-input`, `custom-team-abbreviation-input`, `custom-team-city-input`, `custom-team-regenerate-defaults-button`, `custom-team-kept-draft`, `custom-team-open-elsewhere`, `custom-team-lost-changes`, `custom-team-start-over-button`, `custom-team-save-button`, `custom-team-cancel-button`, `custom-team-add-lineup-player-button`, `custom-team-add-bench-player-button`, `custom-team-add-pitcher-button`, `custom-team-player-position-select`, `custom-team-player-handedness-select`, `custom-team-player-place-select`, `custom-team-player-row`, `custom-team-player-number-input`, `custom-team-editor-error-summary`, `lineup-bench-dnd-container`, `team-step-name`, `team-step-look`, `team-step-players`, `custom-team-next-step`, `custom-team-previous-step`, `team-card-look`, `team-card-lineup`, `team-card-bench`, `team-card-pitchers`, `team-card-name`, `team-editor-back`, `team-stage`, `look-tab-colors`, `look-tab-jersey`, `look-tab-mascot`, `custom-team-fill-roster-button`, `custom-team-undo-generate-button`, `custom-team-lock-warning`, `custom-team-open-player` (one for each player), `custom-team-player-screen`, `custom-team-player-name-input`, `custom-team-position-taken`, `custom-team-swap-positions`, `custom-team-remove-player-button`, `custom-team-player-done`, `custom-team-add-another`, `team-editor-said` (what screen readers are told), `previous-player`, `next-player`, `locked-contact` and the other locked ratings, `team-colors-section`, `ct-color-main`, `ct-color-accent` (radio groups), `ct-color-main-custom`, `ct-color-accent-custom`, `custom-team-colors-reset`, `team-logo-section`, `mascot-picker-toggle`, `mascot-picker` (radio group), `mascot-from-name`, `logo-on-uniforms` (checkbox), `team-jersey-section`, `ct-jersey-front` and `ct-jersey-stripes` (radio groups), `jersey-reset`, `mascot-search`, `uniform-home`, `uniform-road`, `uniform-model`
 

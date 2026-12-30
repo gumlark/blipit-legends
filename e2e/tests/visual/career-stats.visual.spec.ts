@@ -1,15 +1,14 @@
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 
 import {
   disableAnimations,
-  gameScore,
   importHistoryFixture,
-  loadFixture,
-  pauseGame,
+  importTeamsFixture,
   playerRow,
   playerRowButton,
   resetAppState,
 } from "../../utils/helpers";
+import { pageTest as test } from "../../utils/helpers.pages";
 
 /**
  * Visual regression snapshots for the Career Stats hub.
@@ -64,15 +63,9 @@ test.describe("Visual — empty states", () => {
 // ── Seeded data ─────────────────────────────────────────────────────────────
 
 test.describe("Visual — seeded history data", () => {
-  /**
-   * Seed the DB (via SavesModal import) and navigate to /stats, selecting
-   * the e2e_home_team in the dropdown.
-   */
+  /** Seed the teams and completed games, then select e2e_home_team on /stats. */
   async function seedAndOpen(page: Page) {
-    // Use loadFixture (loads a pre-built save snapshot) instead of startGameViaPlayBall
-    // to avoid the Play Ball → /game navigation timing-out on slow mobile webkit in CI.
-    await loadFixture(page, "sample-save.json");
-    await pauseGame(page);
+    await importTeamsFixture(page, "fixture-teams.json", { minTeams: 2 });
     await disableAnimations(page);
     await importHistoryFixture(page, "career-stats-history.json");
     // On WebKit/mobile the RxDB observable pipeline and IndexedDB transaction
@@ -96,10 +89,7 @@ test.describe("Visual — seeded history data", () => {
       timeout: 15_000,
     });
     await teamSelect.selectOption("e2e_home_team");
-    // Wait for J. Slugger (a batter specific to e2e_home_team) rather than
-    // team-summary-section, which can appear for ANY team (including the
-    // auto-selected sample-save team) and would resolve immediately for the wrong
-    // team, causing the subsequent 5 s batting-tab check to time out.
+    // The summary can appear for any team. J. Slugger confirms e2e_home_team has loaded.
     const sluggerButton = playerRowButton(page, "J. Slugger");
     for (let attempt = 0; attempt < 3; attempt += 1) {
       // `isVisible` alone doesn't wait, and a slow machine is still drawing the table.
@@ -112,8 +102,8 @@ test.describe("Visual — seeded history data", () => {
       }
       // Re-seed fallback for slower CI/mobile WebKit runners where imported
       // history can still be in-flight when /stats first queries RxDB.
-      await page.goto("/game");
-      await expect(gameScore(page)).toBeVisible({ timeout: 10_000 });
+      await page.goto("/");
+      await expect(page.getByTestId("home-screen")).toBeVisible({ timeout: 10_000 });
       await importHistoryFixture(page, "career-stats-history.json");
       if (browserName === "webkit") {
         await page.waitForTimeout(2_000);
@@ -176,8 +166,7 @@ test.describe("Visual — seeded history data", () => {
 
 test.describe("Visual — Team Summary and Leaders", () => {
   async function seedSummaryAndOpen(page: Page) {
-    await loadFixture(page, "sample-save.json");
-    await pauseGame(page);
+    await importTeamsFixture(page, "fixture-teams.json", { minTeams: 2 });
     await importHistoryFixture(page, "team-summary-history.json");
     const browserName = page.context().browser()?.browserType().name();
     if (browserName === "webkit") {
@@ -201,8 +190,8 @@ test.describe("Visual — Team Summary and Leaders", () => {
       .isVisible()
       .catch(() => false);
     if (!loaded) {
-      await page.goto("/game");
-      await expect(gameScore(page)).toBeVisible({ timeout: 10_000 });
+      await page.goto("/");
+      await expect(page.getByTestId("home-screen")).toBeVisible({ timeout: 10_000 });
       await importHistoryFixture(page, "team-summary-history.json");
       if (browserName === "webkit") {
         await page.waitForTimeout(2_000);
@@ -242,8 +231,7 @@ test.describe("Visual — Team Summary and Leaders", () => {
 
 test.describe("Visual — Role-aware Player Career tabs", () => {
   async function seedForRoleAware(page: Page) {
-    await loadFixture(page, "sample-save.json");
-    await pauseGame(page);
+    await importTeamsFixture(page, "fixture-teams.json", { minTeams: 2 });
     await disableAnimations(page);
     await importHistoryFixture(page, "team-summary-history.json");
   }
