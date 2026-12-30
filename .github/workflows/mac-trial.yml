@@ -10,22 +10,29 @@ jobs:
   trial:
     name: ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
+    container: ${{ matrix.container }}
     timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-latest, ubuntu-latest]
+        # The Mac already ran on 0fed24a61, so this commit runs only Linux, in the same
+        # container as the browser checks.
+        include:
+          - os: ubuntu-latest
+            container: mcr.microsoft.com/playwright:v1.58.2-noble
     env:
       CI: true
       E2E_MAC_GRAPHICS: ${{ matrix.os == 'macos-latest' && '1' || '' }}
     steps:
       - uses: actions/checkout@v4
+      - run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
       - uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
       - run: corepack enable
       - uses: ./.github/actions/yarn-install
-      - run: npx playwright install --with-deps chromium
+      - if: matrix.os == 'macos-latest'
+        run: npx playwright install --with-deps chromium
       - name: What draws
         run: node scripts/mac-trial.mjs
       - run: yarn build
