@@ -150,7 +150,8 @@ it("gives the same answer every time", () => {
 it("works on a foul tip in batting practice", async () => {
   const practice = practiceGame(startEngineGame().view(), 7, await loadGamePhysics());
   const struck = new Set<string>();
-  for (let number = 1; number <= 40; number++) {
+  // Most pitches are too far from the bat. One in some dozens is tipped into a mask.
+  for (let number = 1; number <= 300 && struck.size === 0; number++) {
     const { flight, answer } = practice.pitch(number, {
       kind: practice.kinds[0],
       target: { x: 0, y: 0.2 },

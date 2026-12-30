@@ -2,7 +2,7 @@
 title: "One physics world: the real throw"
 created: 2026-12-29
 updated: 2026-12-30
-status: fastball and curveball thrown by forces alone, both in batting practice
+status: seven pitches from four slots, thrown by forces alone and within what joints can do
 ---
 
 # The real throw
@@ -120,46 +120,72 @@ Two rules replace most of the tables planned below, both checked against the ful
 
 So ratings, tiredness and big league speed set the pace, the way he faces and bends sets the aim, and one throw for each slot and pitch is enough. Height scales places, as before. 20 random bodies are still to be compared.
 
-What the elbow has to carry sideways grows with the square of the pace. The number that counts is the one from the forces while he throws, because he learned with that one as his limit: 87 N m at 91 mph is about 95 at 94.7 mph, and the strongest pitchers measured carried about 113. The finest measurement of the finished motion peaks higher, 101 at 91 mph and about 110 at 94.7, and stays under that as well. Of the 28 throws below, none asks for more than 104 N m.
+What the elbow has to carry sideways grows with the square of the pace. The number that counts is the one from the forces while he throws, because he learned with that one as his limit: 87 N m at 91 mph is about 95 at 94.7 mph, and the strongest pitchers measured carried about 113. The finest measurement of the finished motion peaks higher, 101 at 91 mph and about 110 at 94.7, and stays under that as well.
 
 Where the fingertips lie decides the spin: the same movement gave 1,280 to 1,970 rpm for tips a few millimeters apart. So the grip is learned together with the timing now.
 
-### Result: seven pitches from four slots
+### Result: what a joint can do
 
-What is in batting practice now. Every pitch started from another one that was close to it and had 10 to 45 minutes to learn, how he holds the ball too. The speeds are this season's averages, 3% less from the side and 7% less from below. How far the spin moves the ball to the plate comes from the usual fit for lift by spin.
+The owner looked at the bones of the first throws in slow motion and asked whether a hand can make that motion, above all at the end. Measured in every frame, it couldn't: 20 ms after the release the wrist leaned 84 degrees toward the thumb and the forearm was rolled about 120, the first finger's middle joint bent 43 degrees backward, and the shoulder lay 219 to 226 degrees back. Nothing had told the body where its joints end, and what happened after the release had never counted.
 
-| Slot          | Pitch     | Speed    | Spin      | Moved by its spin                   | Elbow, load sideways |
-| ------------- | --------- | -------- | --------- | ----------------------------------- | -------------------- |
-| three-quarter | fastball  | 94.7 mph | 1,941 rpm | 45 cm up, 28 cm to his arm side     | 94 N m               |
-| three-quarter | sinker    | 93.8 mph | 1,810 rpm | 28 cm up, 42 cm to his arm side     | 97 N m               |
-| three-quarter | cutter    | 89.9 mph | 2,097 rpm | 43 cm up, 1 cm to his arm side      | 83 N m               |
-| three-quarter | slider    | 85.6 mph | 2,334 rpm | 27 cm up, 20 cm to his glove side   | 75 N m               |
-| three-quarter | curveball | 79.6 mph | 2,499 rpm | 35 cm down, 34 cm to his glove side | 87 N m               |
-| three-quarter | changeup  | 85.7 mph | 1,543 rpm | 21 cm up, 40 cm to his arm side     | 75 N m               |
-| three-quarter | splitter  | 86.5 mph | 1,209 rpm | 10 cm up, 32 cm to his arm side     | 73 N m               |
-| overhand      | fastball  | 94.7 mph | 1,941 rpm | 53 cm up, 4 cm to his glove side    | 104 N m              |
-| overhand      | sinker    | 93.8 mph | 1,851 rpm | 42 cm up, 27 cm to his arm side     | 99 N m               |
-| overhand      | cutter    | 89.9 mph | 2,383 rpm | 38 cm up, 16 cm to his glove side   | 93 N m               |
-| overhand      | slider    | 85.6 mph | 1,951 rpm | 41 cm up, 25 cm to his glove side   | 80 N m               |
-| overhand      | curveball | 79.6 mph | 2,705 rpm | 44 cm down, 14 cm to his glove side | 88 N m               |
-| overhand      | changeup  | 85.7 mph | 1,815 rpm | 42 cm up, 26 cm to his arm side     | 76 N m               |
-| overhand      | splitter  | 86.5 mph | 1,244 rpm | 28 cm up, 20 cm to his arm side     | 79 N m               |
-| sidearm       | fastball  | 92.0 mph | 1,915 rpm | 21 cm up, 49 cm to his arm side     | 94 N m               |
-| sidearm       | sinker    | 91.1 mph | 1,898 rpm | 2 cm up, 48 cm to his arm side      | 92 N m               |
-| sidearm       | cutter    | 87.3 mph | 2,175 rpm | 42 cm up, 6 cm to his arm side      | 77 N m               |
-| sidearm       | slider    | 83.1 mph | 2,044 rpm | 35 cm up, 2 cm to his glove side    | 73 N m               |
-| sidearm       | curveball | 77.3 mph | 2,345 rpm | 6 cm up, 49 cm to his glove side    | 62 N m               |
-| sidearm       | changeup  | 83.2 mph | 1,591 rpm | 9 cm down, 44 cm to his arm side    | 69 N m               |
-| sidearm       | splitter  | 84.0 mph | 1,295 rpm | 5 cm down, 33 cm to his arm side    | 70 N m               |
-| submarine     | fastball  | 88.0 mph | 1,876 rpm | 9 cm down, 52 cm to his arm side    | 84 N m               |
-| submarine     | sinker    | 87.1 mph | 1,788 rpm | 9 cm down, 47 cm to his arm side    | 81 N m               |
-| submarine     | cutter    | 83.5 mph | 1,918 rpm | 43 cm up, 15 cm to his arm side     | 76 N m               |
-| submarine     | slider    | 79.5 mph | 1,823 rpm | 41 cm up, 7 cm to his glove side    | 74 N m               |
-| submarine     | curveball | 74.0 mph | 1,900 rpm | 25 cm up, 41 cm to his glove side   | 52 N m               |
-| submarine     | changeup  | 79.6 mph | 1,350 rpm | 26 cm down, 34 cm to his arm side   | 72 N m               |
-| submarine     | splitter  | 80.4 mph | 1,073 rpm | 17 cm down, 24 cm to his arm side   | 70 N m               |
+So the joints have ends now, and all throws were learned again from there:
 
-Close to real pitches: the way each one moves. Not yet: measured the finest way, which peaks about a sixth higher, the overhand fastball asks for more than the 113 N m of the strongest pitchers measured. A strong arm that throws 5% harder brings it to about 115 N m by the forces themselves. And every one of these throws goes with the second of the two recorded deliveries: learned along the first as well, a pitcher could keep his own. The fastball's spin is about 15% too low, and the slider still rides too much.
+| Joint                             | Farthest                                                              | Where that comes from                                                                                                                                  |
+| --------------------------------- | --------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Wrist                             | 80 degrees forward, 70 back, 30 to the little finger, 20 to the thumb | [Usual ranges](https://pmc.ncbi.nlm.nih.gov/articles/PMC10867568/table/tbl3). Bending and leaning at once share one ellipse                            |
+| Forearm                           | Rolls 80 degrees either way                                           | The usual textbook range                                                                                                                               |
+| Shoulder, with its blade          | Laid back 185 degrees, drawn 45 behind the shoulders                  | [178 ± 7 degrees](https://pmc.ncbi.nlm.nih.gov/articles/PMC5435152) in pitchers                                                                        |
+| Middle joint of first two fingers | 5 degrees backward to 110 forward                                     | A straight finger hardly bends back                                                                                                                    |
+| How fast the wrist bends          | 55 radians a second before it costs                                   | [2,600 to 3,000 degrees a second](https://www.academia.edu/111243449/Kinematic_Analysis_of_the_Wrist_and_Forearm_during_Baseball_Pitching) at the most |
+
+They aren't walls. Tendons and the capsule of a joint pull it back harder the farther it goes, from about 80% of its reach on, and they take speed out of it. At the release the pitcher lets go of what he learned: within 20 ms his muscles only follow the recorded finish and brake, and his fingers go loose. Nothing is drawn over it. `REACH` in `throw.mjs` holds the numbers.
+
+Fingers also pull now: they may bend a little more while the ball rolls off them, as pitchers say they do.
+
+### Result: spin like the majors'
+
+Speed used to count for more than spin, and what the learning aimed at came from guesses. It now aims at the season's averages for right-handers ([spin by pitch](https://www.pitch-ai.app/)): turns a minute at that speed, the share of them that moves the ball, and which way. That is only the goal while he learns. The speed and spin of a throw are still whatever the fingers gave the ball.
+
+| Slot          | Pitch     | Speed    | Spin      | The majors at that speed | Moved by its spin                   | Elbow, load sideways | Farthest joint |
+| ------------- | --------- | -------- | --------- | ------------------------ | ----------------------------------- | -------------------- | -------------- |
+| three-quarter | fastball  | 94.7 mph | 2,318 rpm | 2,307 rpm                | 50 cm up, 24 cm to his arm side     | 100 N m              | 96%            |
+| three-quarter | sinker    | 93.8 mph | 2,179 rpm | 2,211 rpm                | 28 cm up, 47 cm to his arm side     | 93 N m               | 92%            |
+| three-quarter | cutter    | 89.9 mph | 2,376 rpm | 2,387 rpm                | 39 cm up, 14 cm to his glove side   | 107 N m              | 97%            |
+| three-quarter | slider    | 85.6 mph | 2,199 rpm | 2,411 rpm                | 17 cm up, 31 cm to his glove side   | 94 N m               | 97%            |
+| three-quarter | curveball | 79.6 mph | 2,270 rpm | 2,531 rpm                | 35 cm down, 37 cm to his glove side | 83 N m               | 97%            |
+| three-quarter | changeup  | 85.7 mph | 1,772 rpm | 1,768 rpm                | 20 cm up, 46 cm to his arm side     | 80 N m               | 95%            |
+| three-quarter | splitter  | 86.5 mph | 1,377 rpm | 1,359 rpm                | 10 cm up, 38 cm to his arm side     | 87 N m               | 94%            |
+| overhand      | fastball  | 94.7 mph | 2,317 rpm | 2,307 rpm                | 53 cm up, 14 cm to his glove side   | 97 N m               | 95%            |
+| overhand      | sinker    | 93.8 mph | 2,279 rpm | 2,211 rpm                | 51 cm up, 19 cm to his arm side     | 95 N m               | 94%            |
+| overhand      | cutter    | 89.9 mph | 2,425 rpm | 2,387 rpm                | 24 cm up, 36 cm to his glove side   | 101 N m              | 100%           |
+| overhand      | slider    | 85.6 mph | 2,222 rpm | 2,411 rpm                | 14 cm down, 35 cm to his glove side | 94 N m               | 96%            |
+| overhand      | curveball | 79.6 mph | 2,295 rpm | 2,531 rpm                | 53 cm down, 8 cm to his glove side  | 95 N m               | 96%            |
+| overhand      | changeup  | 85.7 mph | 1,851 rpm | 1,768 rpm                | 47 cm up, 22 cm to his arm side     | 88 N m               | 96%            |
+| overhand      | splitter  | 86.5 mph | 1,395 rpm | 1,359 rpm                | 32 cm up, 24 cm to his arm side     | 91 N m               | 95%            |
+| sidearm       | fastball  | 92.0 mph | 2,323 rpm | 2,241 rpm                | 29 cm up, 46 cm to his arm side     | 91 N m               | 96%            |
+| sidearm       | sinker    | 91.1 mph | 2,126 rpm | 2,147 rpm                | 5 cm down, 52 cm to his arm side    | 93 N m               | 96%            |
+| sidearm       | cutter    | 87.3 mph | 2,323 rpm | 2,318 rpm                | 39 cm up, 14 cm to his arm side     | 94 N m               | 96%            |
+| sidearm       | slider    | 83.1 mph | 2,254 rpm | 2,341 rpm                | 26 cm up, 25 cm to his glove side   | 78 N m               | 97%            |
+| sidearm       | curveball | 77.3 mph | 2,432 rpm | 2,458 rpm                | 11 cm down, 52 cm to his glove side | 85 N m               | 99%            |
+| sidearm       | changeup  | 83.2 mph | 1,643 rpm | 1,716 rpm                | 11 cm down, 48 cm to his arm side   | 82 N m               | 95%            |
+| sidearm       | splitter  | 84.0 mph | 1,293 rpm | 1,320 rpm                | 14 cm down, 36 cm to his arm side   | 82 N m               | 94%            |
+| submarine     | fastball  | 88.0 mph | 2,167 rpm | 2,144 rpm                | 2 cm down, 55 cm to his arm side    | 87 N m               | 95%            |
+| submarine     | sinker    | 87.1 mph | 2,052 rpm | 2,053 rpm                | 31 cm down, 44 cm to his arm side   | 86 N m               | 93%            |
+| submarine     | cutter    | 83.5 mph | 2,146 rpm | 2,217 rpm                | 26 cm up, 29 cm to his arm side     | 88 N m               | 98%            |
+| submarine     | slider    | 79.5 mph | 2,178 rpm | 2,239 rpm                | 33 cm up, 4 cm to his glove side    | 72 N m               | 93%            |
+| submarine     | curveball | 74.0 mph | 2,544 rpm | 2,353 rpm                | 17 cm up, 53 cm to his glove side   | 72 N m               | 98%            |
+| submarine     | changeup  | 79.6 mph | 1,655 rpm | 1,642 rpm                | 31 cm down, 36 cm to his arm side   | 73 N m               | 94%            |
+| submarine     | splitter  | 80.4 mph | 1,225 rpm | 1,263 rpm                | 30 cm down, 20 cm to his arm side   | 83 N m               | 97%            |
+
+What is still short: sliders and curveballs from above spin 8 to 10% less than the majors', and 83 to 87% of the upper slots' fastball spin moves the ball, not 90%.
+
+"The majors at that speed" is their average spin for this pitch, changed in step with the speed. "Farthest joint" is how near the hand, the forearm or the shoulder comes to its end. A forearm that turns, a wrist or a shoulder at 100% would be at the end of what a healthy one does.
+
+A test measures the wrist and the forearm of the **drawn** pitcher in every throw. Of the 28 throws before, 27 fail it. A drawn arm is a little longer than the thrower's, so before the arm comes forward the hand and its ball turn with the drawn forearm by a few degrees; from 15 ms before the release on they are as the forces had them.
+
+### Not everybody's fastball
+
+One throw for each slot and pitch means that every pitcher of a slot would spin the ball alike. `vary.mjs` moves the fingers a few millimetres and lets them press a little more or less, throws again by the same forces, and keeps the ones that are still a good pitch: as fast, no harder on the elbow, within the joints' reach. From one learned fastball come others between about 1,880 and 2,240 turns a minute, each moving in its own way.
 
 ### What follows from the cost
 

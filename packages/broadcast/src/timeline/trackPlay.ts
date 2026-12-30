@@ -56,6 +56,7 @@ import {
   roundTheBases,
   slideFor,
 } from "./inPlay";
+import { bendInto } from "./intoTheSeats";
 import { keepApart } from "./keepApart";
 import { backOnField, onFoulPole } from "./offThePole";
 import { cueOuts } from "./outCalls";
@@ -1224,7 +1225,7 @@ export class Defense {
         const seat = handsNear(at[0], at[2]);
         // Nobody leans over the wall for one that a foul pole sent back.
         if (!seat || at[1] > seat[1] || distanceToWall(at[0], at[2]) > 0) continue;
-        draft.fly(...flies.slice(0, i), { ...leg, t1: t, to: seat });
+        draft.fly(...bendInto(flies.slice(0, i + 1), t, seat));
         draft.dead(t, seat);
         return gone;
       }

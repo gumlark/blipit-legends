@@ -1,188 +1,192 @@
 import type { ArmForm, ForcedThrowName, Hand, PitchKind, PlayerId, Triple } from "../contract";
-import { cos, sin } from "../math";
+import { clamp, cos, sin } from "../math";
 import type { Vector } from "./batPhysics";
-import { armSlot } from "./pitchStyle";
+import { OTHER_GRIPS } from "./otherGrips";
+import { armSlot, gripOf } from "./pitchStyle";
 
 /**
  * A pitch that muscles and fingers threw, worked out offline: how the ball leaves the hand. Metres
  * from the middle of the rubber on the mound, for somebody 183 cm tall; metres and radians a second.
  */
-interface Leaves {
-  kind: PitchKind;
+export interface Release {
   at: Triple;
   velocity: Triple;
   spin: Triple;
+}
+
+interface Leaves extends Release {
+  kind: PitchKind;
 }
 
 /** By name, as recorded in `packages/scene3d/src/motion/throws`, where the body that threw them is. */
 export const FORCED_THROWS: Record<ForcedThrowName, Leaves> = {
   "forces-overhand-fastball": {
     kind: "fastball",
-    at: [-0.3502, 1.7428, 1.7535],
-    velocity: [4.0933, -2.5414, 42.0568],
-    spin: [-202.1296, 16.4781, 14.1921],
+    at: [-0.5581, 1.6953, 1.6545],
+    velocity: [5.1193, -2.3897, 41.9534],
+    spin: [-196.3078, 47.71, 134.3476],
   },
   "forces-overhand-sinker": {
     kind: "sinker",
-    at: [-0.6436, 1.6082, 1.739],
-    velocity: [6.084, -1.8358, 41.4461],
-    spin: [-138.1729, -101.8277, 90.0623],
+    at: [-0.6756, 1.5898, 1.6449],
+    velocity: [6.0993, -1.9953, 41.4361],
+    spin: [-178.5131, -78.8734, 137.4156],
   },
   "forces-overhand-cutter": {
     kind: "cutter",
-    at: [-0.5644, 1.6807, 1.6816],
-    velocity: [7.5351, -1.608, 39.4418],
-    spin: [-65.9849, 34.1003, 238.2382],
+    at: [-0.2918, 1.8102, 1.7012],
+    velocity: [5.3258, -1.6435, 39.7993],
+    spin: [-42.8343, 99.041, 229.8722],
   },
   "forces-overhand-slider": {
     kind: "slider",
-    at: [-0.4752, 1.6821, 1.7663],
-    velocity: [10.9404, -1.2489, 36.6481],
-    spin: [-65.4614, 56.9303, 184.985],
+    at: [-0.6245, 1.6428, 1.6687],
+    velocity: [6.2564, -0.0542, 37.7522],
+    spin: [71.0779, 78.1322, 207.3152],
   },
   "forces-overhand-curveball": {
     kind: "curveball",
-    at: [-0.1479, 1.7282, 1.7181],
-    velocity: [3.3493, 0.7004, 35.4205],
-    spin: [151.4018, 30.4989, 237.4412],
+    at: [-0.0292, 1.7662, 1.6913],
+    velocity: [0.6447, 0.7953, 35.5717],
+    spin: [182.2247, 20.2646, 155.3803],
   },
   "forces-overhand-changeup": {
     kind: "changeup",
-    at: [-0.5177, 1.6879, 1.7544],
-    velocity: [4.4193, -1.5211, 38.0234],
-    spin: [-125.4763, -92.3183, 108.8131],
+    at: [-0.6432, 1.6396, 1.6884],
+    velocity: [4.3202, -1.5139, 38.0345],
+    spin: [-152.2793, -78.081, 91.0602],
   },
   "forces-overhand-splitter": {
     kind: "splitter",
-    at: [-0.4147, 1.6645, 1.7602],
-    velocity: [6.1588, -1.1759, 38.1552],
-    spin: [-60.024, -59.4702, 99.1796],
+    at: [-0.5291, 1.6693, 1.7072],
+    velocity: [6.973, -1.2252, 38.0138],
+    spin: [-67.8173, -70.9894, 108.1542],
   },
   "forces-three-quarter-fastball": {
     kind: "fastball",
-    at: [-0.6817, 1.5019, 1.7871],
-    velocity: [5.0611, -1.7225, 41.9937],
-    spin: [-171.2278, -106.8618, 23.8131],
+    at: [-0.7054, 1.5273, 1.7423],
+    velocity: [5.6539, -1.8874, 41.9113],
+    spin: [-185.784, -101.5767, 118.6444],
   },
   "forces-three-quarter-sinker": {
     kind: "sinker",
-    at: [-0.7815, 1.3968, 1.8011],
-    velocity: [7.5588, -0.9285, 41.2344],
-    spin: [-85.8228, -152.0962, 73.7769],
+    at: [-0.7207, 1.468, 1.7054],
+    velocity: [7.2237, -1.0848, 41.2896],
+    spin: [-90.1173, -185.9876, 96.6035],
   },
   "forces-three-quarter-cutter": {
     kind: "cutter",
-    at: [-0.7291, 1.4664, 1.7876],
-    velocity: [9.3142, -1.1917, 39.0762],
-    spin: [-83.6047, -13.8473, 202.5432],
+    at: [-0.6031, 1.6209, 1.7366],
+    velocity: [5.9237, -1.5456, 39.718],
+    spin: [-83.9953, 30.048, 232.295],
   },
   "forces-three-quarter-slider": {
     kind: "slider",
-    at: [-0.7514, 1.4568, 1.7899],
-    velocity: [6.9747, -0.5952, 37.6214],
-    spin: [-25.4164, 36.3122, 240.3527],
+    at: [-0.7311, 1.5003, 1.7099],
+    velocity: [7.2045, -0.4238, 37.5795],
+    spin: [-0.6033, 72.279, 218.5868],
   },
   "forces-three-quarter-curveball": {
     kind: "curveball",
-    at: [-0.5048, 1.5511, 1.7777],
-    velocity: [2.3998, 0.8583, 35.4942],
-    spin: [126.5092, 99.7962, 206.2288],
+    at: [-0.5744, 1.6601, 1.6966],
+    velocity: [1.4266, 0.6484, 35.5505],
+    spin: [124.5805, 115.5256, 166.2291],
   },
   "forces-three-quarter-changeup": {
     kind: "changeup",
-    at: [-0.7383, 1.4864, 1.7931],
-    velocity: [7.7134, -0.4955, 37.523],
-    spin: [-42.065, -121.6866, 97.6482],
+    at: [-0.8175, 1.4281, 1.7471],
+    velocity: [5.4126, -0.3882, 37.9245],
+    spin: [-54.6615, -154.843, 86.3652],
   },
   "forces-three-quarter-splitter": {
     kind: "splitter",
-    at: [-0.7146, 1.4881, 1.7606],
-    velocity: [5.821, -0.3324, 38.2258],
-    spin: [-10.3909, -83.5157, 94.5794],
+    at: [-0.7655, 1.5204, 1.6922],
+    velocity: [4.5287, -0.4062, 38.3998],
+    spin: [-15.7368, -108.2589, 93.9326],
   },
   "forces-sidearm-fastball": {
     kind: "fastball",
-    at: [-0.9616, 1.1534, 1.7172],
-    velocity: [5.3501, -0.0517, 40.7572],
-    spin: [-77.1969, -184.8541, -8.6316],
+    at: [-0.914, 1.1376, 1.7175],
+    velocity: [5.9969, -0.2308, 40.6661],
+    spin: [-96.3889, -181.8572, 129.7124],
   },
   "forces-sidearm-sinker": {
     kind: "sinker",
-    at: [-0.9349, 0.9976, 1.7619],
-    velocity: [5.6129, 0.8209, 40.3198],
-    spin: [5.5266, -170.523, 101.9572],
+    at: [-0.9368, 0.9712, 1.7039],
+    velocity: [5.0159, 1.0652, 40.3935],
+    spin: [31.1124, -191.7879, 108.6599],
   },
   "forces-sidearm-cutter": {
     kind: "cutter",
-    at: [-0.9102, 1.1847, 1.762],
-    velocity: [4.7392, -0.4245, 38.7325],
-    spin: [-101.2189, -25.0889, 202.4935],
+    at: [-0.9588, 1.2108, 1.6165],
+    velocity: [3.5907, -0.4116, 38.8547],
+    spin: [-97.5786, -49.9379, 217.1811],
   },
   "forces-sidearm-slider": {
     kind: "slider",
-    at: [-0.8895, 1.2121, 1.7288],
-    velocity: [7.0388, -0.0527, 36.483],
-    spin: [-49.1794, -0.8334, 208.3271],
+    at: [-0.9277, 1.122, 1.7191],
+    velocity: [6.1038, 0.3466, 36.6516],
+    spin: [-27.6023, 56.7652, 227.4087],
   },
   "forces-sidearm-curveball": {
     kind: "curveball",
-    at: [-0.812, 1.0636, 1.7647],
-    velocity: [3.5558, 1.1686, 34.3508],
-    spin: [5.8968, 141.7851, 200.4188],
+    at: [-0.8032, 1.4306, 1.6775],
+    velocity: [3.2769, 0.7556, 34.3892],
+    spin: [54.322, 157.7312, 192.4251],
   },
   "forces-sidearm-changeup": {
     kind: "changeup",
-    at: [-0.9546, 1.1201, 1.7251],
-    velocity: [4.7075, 1.1108, 36.8855],
-    spin: [38.7389, -128.2299, 99.1246],
+    at: [-1.003, 0.9191, 1.623],
+    velocity: [3.7812, 1.6143, 36.9741],
+    spin: [40.5306, -153.6099, 66.1296],
   },
   "forces-sidearm-splitter": {
     kind: "splitter",
-    at: [-0.8787, 1.1611, 1.7716],
-    velocity: [4.995, 0.8866, 37.2044],
-    spin: [26.9881, -83.6259, 103.2938],
+    at: [-0.9199, 1.0901, 1.7166],
+    velocity: [6.166, 1.2752, 37.0173],
+    spin: [50.8069, -96.9214, 79.8086],
   },
   "forces-submarine-fastball": {
     kind: "fastball",
-    at: [-0.891, 0.6687, 1.747],
-    velocity: [4.7425, 1.9845, 38.9937],
-    spin: [32.4798, -193.3463, -13.1341],
+    at: [-0.9817, 0.8208, 1.6662],
+    velocity: [5.8639, 1.4932, 38.8616],
+    spin: [22.7899, -202.7554, 99.2191],
   },
   "forces-submarine-sinker": {
     kind: "sinker",
-    at: [-0.8191, 0.6248, 1.7977],
-    velocity: [11.7306, 2.2196, 37.0838],
-    spin: [65.8983, -127.5272, 120.2086],
+    at: [-0.884, 0.7055, 1.7476],
+    velocity: [6.6719, 2.4624, 38.3037],
+    spin: [126.1038, -153.548, 81.9597],
   },
   "forces-submarine-cutter": {
     kind: "cutter",
-    at: [-0.8821, 0.7467, 1.7259],
-    velocity: [10.0146, 0.8754, 35.9562],
-    spin: [-70.7151, -38.092, 184.0382],
+    at: [-0.9697, 0.9016, 1.6786],
+    velocity: [5.3232, 0.8215, 36.9453],
+    spin: [-39.7484, -75.6847, 207.7807],
   },
   "forces-submarine-slider": {
     kind: "slider",
-    at: [-0.8899, 0.8109, 1.7739],
-    velocity: [8.9255, 0.9479, 34.3996],
-    spin: [-59.5455, 16.9149, 180.6386],
+    at: [-0.9346, 0.7625, 1.6325],
+    velocity: [4.7373, 1.155, 35.2146],
+    spin: [-48.3888, 8.8693, 222.6605],
   },
   "forces-submarine-curveball": {
     kind: "curveball",
-    at: [-0.7353, 0.5809, 1.7292],
-    velocity: [5.1507, 1.9504, 32.5973],
-    spin: [-43.8639, 112.4537, 158.206],
+    at: [-0.9117, 1.0171, 1.6953],
+    velocity: [2.7267, 1.202, 32.9247],
+    spin: [-39.32, 171.9564, 199.6432],
   },
   "forces-submarine-changeup": {
     kind: "changeup",
-    at: [-0.9499, 0.734, 1.7098],
-    velocity: [4.2391, 2.4717, 35.2532],
-    spin: [79.4868, -88.739, 76.1536],
+    at: [-0.8727, 0.537, 1.7109],
+    velocity: [4.8094, 3.0067, 35.1397],
+    spin: [102.8375, -104.2033, 92.8265],
   },
   "forces-submarine-splitter": {
     kind: "splitter",
-    at: [-0.935, 0.8275, 1.7245],
-    velocity: [3.5635, 2.0297, 35.6908],
-    spin: [45.6523, -53.3426, 87.6785],
+    at: [-0.9421, 0.7978, 1.713],
+    velocity: [4.4742, 2.4002, 35.5645],
+    spin: [85.1201, -48.8519, 82.5436],
   },
 };
 
@@ -198,8 +202,33 @@ export const armFormOf = (id: PlayerId): ArmForm => {
 export const forcedThrowOf = (id: PlayerId, kind: PitchKind): ForcedThrowName =>
   `forces-${armFormOf(id)}-${kind}`;
 
+export interface Gripper {
+  id: PlayerId;
+  /** His rating for movement, from -20 to 20. */
+  movement: number;
+}
+
+/** How much it turns across its flight, which makes a pitch move. The rest spins like a bullet. */
+const moves = ({ spin: [x, y] }: Release): number => x * x + y * y;
+
+/**
+ * How this pitcher's own fingers let the pitch go. No two hold a ball alike: whoever has more movement
+ * has a grip that turns it more across its flight, and an average one that of the learned throw.
+ */
+const ownRelease = (name: ForcedThrowName, by?: Gripper): Release => {
+  const learned = FORCED_THROWS[name];
+  if (!by) return learned;
+  const all = [learned, ...OTHER_GRIPS[name]].sort((a, b) => moves(a) - moves(b));
+  const middle = all.indexOf(learned);
+  const better = clamp(gripOf(by.id, learned.kind) + by.movement / 20, -1, 1);
+  const steps = Math.round(better * (better > 0 ? all.length - 1 - middle : middle));
+  return all[middle + steps] ?? learned;
+};
+
 export interface Faced {
   throws: Hand;
+  /** Whose fingers let it go; without him, those that the throw was learned with. */
+  gripper?: Gripper;
   heightCm?: number;
   /** Radians the pitcher faces farther toward first base than home. */
   facing: number;
@@ -223,9 +252,9 @@ const FRONT_FOOT = 1.4;
  */
 export const leavesHand = (
   name: ForcedThrowName,
-  { throws, heightCm = 183, facing, bow = 0, pace = 1 }: Faced,
+  { throws, gripper, heightCm = 183, facing, bow = 0, pace = 1 }: Faced,
 ): { at: Vector; velocity: Vector; spin: Vector } => {
-  const { at, velocity, spin } = FORCED_THROWS[name];
+  const { at, velocity, spin } = ownRelease(name, gripper);
   const size = heightCm / 183;
   const mirror = throws === "R" ? 1 : -1;
   const [s, c] = [sin(facing), cos(facing)];
