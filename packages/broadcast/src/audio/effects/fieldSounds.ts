@@ -1,8 +1,10 @@
 import type { SoundId } from "@blipit/scene3d/timeline/types";
 
 import { createNoise } from "../variety";
+import { cageNet, padding, screenNet } from "./cordNets";
 import type { Mode } from "./dsp";
 import { addModes, addNoise, finish, silence } from "./dsp";
+import { dirt, grass } from "./landingSounds";
 import { air, effort } from "./pitchSounds";
 
 type Recipe = (rate: number, noise: () => number) => Float32Array;
@@ -186,53 +188,11 @@ const RECIPES: Record<SoundId, Recipe> = {
     });
     return finish(out, rate, 0.5);
   },
-  /**
-   * Loose netting that gives way and swallows the ball: a rustle. No thump, which right after the
-   * crack of a bat made the bat sound hollow, and nothing that rings.
-   */
-  net: (rate, noise) => {
-    const out = silence(0.4, rate);
-    const cloth = { at: 0, attack: 0.02, decay: 0.12 + noise() * 0.04 };
-    addNoise(out, rate, noise, { ...cloth, low: 700, high: 2600, gain: 1 });
-    addNoise(out, rate, noise, { ...cloth, at: 0.05, decay: 0.2, low: 500, high: 1600, gain: 0.4 });
-    return finish(out, rate, 0.5);
-  },
-  backstop: (rate, noise) => {
-    const out = silence(0.8, rate);
-    addNoise(out, rate, noise, { at: 0, attack: 0.002, decay: 0.12, low: 60, high: 500, gain: 1 });
-    for (let i = 0; i < 14; i++) {
-      const at = 0.01 + noise() ** 2 * 0.45;
-      const modes = [
-        { hz: 1900 + noise() * 2600, decay: 0.06, level: 0.5 },
-        { hz: 4200 + noise() * 2400, decay: 0.04, level: 0.3 },
-      ];
-      addModes(out, rate, { at, modes, gain: 0.22 * (1 - at) });
-    }
-    return finish(out, rate, 0.65);
-  },
-  /** A ball into the turf: short, soft and dull. */
-  grass: (rate, noise) => {
-    const out = silence(0.25, rate);
-    addNoise(out, rate, noise, { at: 0, attack: 0.003, decay: 0.05, low: 130, high: 700, gain: 1 });
-    const blades = { at: 0.004, attack: 0.01, decay: 0.07 };
-    addNoise(out, rate, noise, { ...blades, low: 900, high: 2600, gain: 0.18 });
-    return finish(out, rate, 0.6);
-  },
-  /** Harder than turf, and a little of it sprays. */
-  dirt: (rate, noise) => {
-    const out = silence(0.3, rate);
-    addNoise(out, rate, noise, {
-      at: 0,
-      attack: 0.001,
-      decay: 0.03,
-      low: 160,
-      high: 1100,
-      gain: 1,
-    });
-    const spray = { at: 0.012, attack: 0.015, decay: 0.09 + noise() * 0.04 };
-    addNoise(out, rate, noise, { ...spray, low: 1200, high: 3200, gain: 0.22 });
-    return finish(out, rate, 0.6);
-  },
+  screen: screenNet,
+  net: cageNet,
+  backstop: padding,
+  grass,
+  dirt,
   /** The back of a plastic seat, and then the one next to it. */
   seats: (rate, noise) => {
     const out = silence(0.4, rate);

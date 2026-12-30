@@ -162,6 +162,7 @@ export type SoundId =
   | "glove_catch"
   | "backstop"
   | "mask"
+  | "screen"
   | "net"
   | "wall"
   | "grass"
