@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { BASES, fenceDistance, type GroundPoint } from "../../field/geometry";
-import { surfaceAt } from "./surface";
+import { BASES, fenceDistance, type GroundPoint } from "./geometry";
+import { surfaceAt } from "./playingSurface";
 
 const FT = 0.3048;
 /** `along` metres up the first-base line and `off` metres into fair ground. */

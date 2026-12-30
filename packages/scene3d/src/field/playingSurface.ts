@@ -1,6 +1,6 @@
-import { BASES, distance, type GroundPoint, HOME, RUBBER_DISTANCE } from "../../field/geometry";
-import { MOUND_CENTRE_Z, MOUND_RADIUS } from "../../field/ground";
-import { distanceToWall } from "./layout";
+import { distanceToWall } from "../renderer/ballpark/layout";
+import { BASES, distance, type GroundPoint, HOME, RUBBER_DISTANCE } from "./geometry";
+import { MOUND_CENTRE_Z, MOUND_RADIUS } from "./ground";
 
 const FT = 0.3048;
 const BASE_PATH = 90 * FT;
@@ -28,7 +28,7 @@ export const chalkAway = (spot: GroundPoint): number => {
 };
 
 /**
- * What the field is made of at a place. Agrees with `groundShader.ts`, which paints it, except that
+ * What the field is made of at a place. Agrees with `renderer/ballpark/groundShader.ts`, which paints it, except that
  * the boxes of the batters, the catcher and the coaches count as what they are drawn on.
  */
 export const surfaceAt = (spot: GroundPoint): Surface => {

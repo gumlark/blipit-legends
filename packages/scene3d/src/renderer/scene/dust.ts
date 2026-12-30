@@ -1,11 +1,11 @@
 import type { GroundPoint, Vec3 } from "../../field/geometry";
 import { BALL_RADIUS } from "../../field/geometry";
 import { groundHeight } from "../../field/ground";
+import { chalkAway, surfaceAt } from "../../field/playingSurface";
 import { ANKLE_HEIGHT } from "../../motion/skeleton";
 import type { MotionName } from "../../motion/types";
 import { sampleActor, sampleRoot, toWorld } from "../../timeline/sampling";
 import type { ActorTrack, BallSegment, PlayScript } from "../../timeline/types";
-import { chalkAway, surfaceAt } from "../ballpark/surface";
 
 /** Dust or chalk that something knocks loose. The same play always raises the same ones. */
 export interface Puff {
