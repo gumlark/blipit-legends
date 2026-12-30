@@ -1,14 +1,13 @@
 import { fnv1a, seededRandom } from "../base";
 import { buildRoster } from "./checkRoster";
-import { RECORDED_LAST_NAMES } from "./nameConstants";
-import { createPlayerNamer } from "./playerNames";
+import { createPlayerNamer, EARLIER_NAMES } from "./playerNames";
 import type { TeamRoster } from "./types";
 
 /**
  * Which word lists the team names come from. It also goes up when the same seed starts giving
  * different teams. Saved teams keep the version, and the players, that they were made with.
- * 7 has enough team names for 8 teams, 8 for 16, and both know all last names. Versions 5 and 6 did
- * the same with the first 99 last names. So did 3 and 4, for teams of 20 instead of 26. Versions 1
+ * 7 has enough team names for 8 teams, 8 for 16, and both know all names of players. Versions 5 and 6
+ * did the same with the first 99 last names. So did 3 and 4, for teams of 20 instead of 26. Versions 1
  * and 2 make no new teams.
  */
 export type AutogenVersion = 3 | 4 | 5 | 6 | 7 | 8;
@@ -541,7 +540,7 @@ export function generateLeagueTeams(options: GenerateLeagueTeamsOptions): Genera
   const playerId =
     options.idFactory?.playerId ??
     ((index?: number) => `p_auto_${fnv1a(`${baseSeed}:player:${index ?? 0}`)}`);
-  const playerNamer = createPlayerNamer(baseSeed, version < 7 ? [RECORDED_LAST_NAMES] : undefined);
+  const playerNamer = createPlayerNamer(baseSeed, version < 7 ? EARLIER_NAMES : undefined);
   let playerIndex = 0;
   const nextPlayerId = () => playerId(playerIndex++);
 

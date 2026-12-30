@@ -65,16 +65,34 @@ describe("player names", () => {
     }
   });
 
-  it("let the announcers know five of the nine in every lineup, and half of the team", () => {
+  it("let the announcers know half of every team, and somebody at every position", () => {
     const known = new Set<string>(RECORDED_LAST_NAMES);
-    const knownOf = (names: string[]) => names.filter((name) => known.has(surnameOf(name))).length;
-    for (const team of SEEDS.flatMap((seed) => league(seed, 8)))
-      expect([knownOf(team.slice(0, 9)), knownOf(team)]).toEqual([5, 13]);
+    const teams = SEEDS.flatMap((seed) => league(seed, 8)).map((team) =>
+      team.map((name) => known.has(surnameOf(name))),
+    );
+    for (const team of teams) {
+      expect(team.filter(Boolean)).toHaveLength(team.length / 2);
+      expect([4, 5]).toContain(team.slice(0, 9).filter(Boolean).length);
+    }
+    // Places in the roster are positions, the same on every team.
+    for (let place = 0; place < 26; place++) {
+      const share = teams.filter((team) => team[place]).length / teams.length;
+      expect(share).toBeGreaterThan(0.4);
+      expect(share).toBeLessThan(0.6);
+    }
   });
 
-  it.each([3, 4, 5, 6] as const)("stay what they were from generator version %i", (version) => {
+  // Fails for any change to the lists or the dealing. Released versions need theirs back.
+  it.each([
+    [3, "7369e7ac"],
+    [4, "7369e7ac"],
+    [5, "7369e7ac"],
+    [6, "7369e7ac"],
+    [7, "9328504e"],
+    [8, "9328504e"],
+  ] as const)("stay what they were from generator version %i", (version, names) => {
     const teams = SEEDS.slice(0, 5).map((seed) => league(seed, 8, version));
-    expect(fnv1a(JSON.stringify(teams))).toBe("7369e7ac");
+    expect(fnv1a(JSON.stringify(teams))).toBe(names);
   });
 
   it("give a single generated team no last name twice", () => {

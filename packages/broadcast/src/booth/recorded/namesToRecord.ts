@@ -117,6 +117,7 @@ export const NAMES_TO_RECORD: readonly string[] = [
   "Lambert",
   "Larson",
   "Lockhart",
+  "Lubin",
   "Lucas",
   "Maddox",
   "Maldonado",
