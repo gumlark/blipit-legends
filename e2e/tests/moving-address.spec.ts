@@ -84,18 +84,19 @@ test.describe("without a second window", () => {
   const notice = (page: Page) => page.getByRole("heading", { name: /You have games on/ });
   const bring = (page: Page) => page.getByRole("link", { name: "Bring my games here" });
 
-  test("the new home page finds the games, and the old address hears that they arrived", async ({
-    page,
-  }) => {
-    await page.goto(to + "/");
-    await expect(notice(page)).toContainText("staging.blipit.net", { timeout });
-    await bring(page).click();
-    await expect(useCopy(page)).toBeVisible({ timeout });
-    await expect(page.getByText(/1 saved game/).first()).toBeVisible();
-    await useCopy(page).click();
+  const arrived = async (page: Page) => {
     await expect(page.getByRole("status")).toContainText("saved and verified", { timeout });
     await expect(page.getByRole("heading", { name: /Did you install BlipIt/ })).toBeVisible();
     expect(await speed(page)).toBe("3");
+  };
+
+  test("a first visit copies the games by itself, and the old address hears of it", async ({
+    page,
+  }) => {
+    await page.goto(to + "/");
+    await expect(page).toHaveURL(to + "/recover/#first-visit", { timeout });
+    await arrived(page);
+    await expect(page.getByText(/1 saved game/).first()).toBeVisible();
     // The game goes on here, and nobody asks again.
     await page.getByRole("link", { name: "Continue to Legends" }).click();
     await expect(page.getByTestId("home-screen")).toBeVisible({ timeout });
@@ -107,6 +108,19 @@ test.describe("without a second window", () => {
     expect(await speed(page)).toBe("3");
     await page.getByRole("button", { name: "Prepare backup" }).click();
     await expect(page.getByRole("link", { name: "Download backup" })).toBeVisible({ timeout });
+  });
+
+  test("a game already on the new address is never replaced by itself", async ({ page }) => {
+    await page.goto(to + "/recover/");
+    await page.getByRole("button", { name: "Prepare backup" }).click();
+    await expect(page.getByRole("link", { name: "Download backup" })).toBeVisible({ timeout });
+    await seedSaveFixture(page, "sample-save.json");
+    await page.goto(to + "/");
+    await expect(notice(page)).toContainText("staging.blipit.net", { timeout });
+    await bring(page).click();
+    await expect(page.getByText("Here now:")).toBeVisible({ timeout });
+    await useCopy(page).click();
+    await arrived(page);
   });
 
   test("a game open on the old address is no reason to lose anything", async ({ page }) => {

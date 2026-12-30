@@ -2,7 +2,7 @@ import * as React from "react";
 
 import { transferPair } from "@gumlark/blipit-core/progress";
 
-import { askOldAddressAgainIn, mayAskOldAddress } from "@storage/progressReminder";
+import { askOldAddressAgainIn, mayAskOldAddress, mayCopyByItself } from "@storage/progressReminder";
 
 import { Notice } from "./ProgressReminder";
 
@@ -12,7 +12,10 @@ const NOTHING_THERE_DAYS = 7;
 const NO_ANSWER_DAYS = 1;
 const LATER_DAYS = 30;
 
-/** On the new address only: offers to bring the games over that this browser has on the old one. */
+/**
+ * On the new address only: brings over the games that this browser has on the old one. The first
+ * time, with nothing played here, the recovery page copies them by itself. After that it offers.
+ */
 export default function OldAddressNotice({ onDismiss }: { onDismiss: () => void }) {
   const [played, setPlayed] = React.useState(false);
   const heading = React.useId();
@@ -25,15 +28,20 @@ export default function OldAddressNotice({ onDismiss }: { onDismiss: () => void 
     let active = true;
     // The home page comes first. This may load a second page.
     const timer = window.setTimeout(async () => {
-      const { askOldAddress } = await import("@shared/utils/oldAddress");
+      const { askOldAddress, FIRST_VISIT } = await import("@shared/utils/oldAddress");
+      const { hasPlayed } = await import("../../../../recover/hasPlayed");
       const address = active ? askOldAddress() : null;
       if (!address) return;
       close = address.close;
       const answer = await address.played;
       address.close();
       if (!active) return;
-      if (answer) setPlayed(true);
-      else askOldAddressAgainIn(answer === null ? NO_ANSWER_DAYS : NOTHING_THERE_DAYS);
+      if (answer) {
+        const empty = !(await hasPlayed().catch(() => true));
+        if (!active) return;
+        if (empty && mayCopyByItself()) window.location.replace("/recover/" + FIRST_VISIT);
+        else setPlayed(true);
+      } else askOldAddressAgainIn(answer === null ? NO_ANSWER_DAYS : NOTHING_THERE_DAYS);
     }, 2000);
     return () => {
       active = false;

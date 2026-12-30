@@ -4,6 +4,7 @@ import { BOOTH_CACHE, CODE_CACHE, MEDIA_CACHE } from "@blipit/broadcast/offline/
 import { neverAPage } from "@blipit/broadcast/offline/isPage";
 import { WHATS_NEW } from "@feat/help/helpAddress";
 import { isGamePath } from "@shared/utils/gamePath";
+import { HOME_PAGE, isHomeAddress } from "@shared/utils/homePage";
 import { createLogger } from "@shared/utils/logger";
 import { NOT_PAGES } from "@shared/utils/notPages";
 import { QuickPrecacheController } from "@shared/utils/quickPrecache";
@@ -54,6 +55,14 @@ registerRoute(
 // from replacing the working game during a service worker update.
 // ---------------------------------------------------------------------------
 game.precache(self.__WB_MANIFEST);
+// Ahead of the precached files, which would answer "/" with the game.
+if (isHomeAddress(self.location.hostname)) {
+  registerRoute(
+    new NavigationRoute(game.createHandlerBoundToURL(HOME_PAGE), {
+      allowlist: [/^\/(?:\?|$)/],
+    }),
+  );
+}
 registerRoute(
   new PrecacheRoute(game, {
     // Help addresses may carry a query, such as a share tag or the timestamp its search adds.

@@ -7,3 +7,5 @@ help-site/.astro
 src/test/plays/*.json
 vendor/rapier/rapier.mjs
 src/storage/*.recorded.json
+public/chooser
+public/landing.js

@@ -10,6 +10,9 @@ import {
 export const HERE = "here" as TransferStep;
 export const FAILED = "failed" as TransferStep;
 
+/** The recovery page, opened by the new home page on a first visit with nothing on the device. */
+export const FIRST_VISIT = "#first-visit";
+
 /** An old version there answers nothing at all, and a slow phone needs a while. */
 const ANSWER_MS = 20_000;
 /** Long seasons take a while to read and check. */

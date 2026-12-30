@@ -15,6 +15,7 @@ import {
   validatePreferences,
 } from "@storage/progressProfile";
 import { copiedThrough, SHORTCUT_COPY } from "@storage/progressReminder";
+import type { TeamRecord } from "@storage/types";
 
 import { noRoomFor, ranOutOfRoom } from "./room";
 import { dropUnfinishedCopy, noteUnfinishedCopy } from "./unfinishedCopy";
@@ -356,6 +357,35 @@ export function current() {
     const data = await snapshot();
     const { summary, played } = await checkProgress({ data, created: "" });
     return played ? { summary, played } : null;
+  });
+}
+
+/** The two teams that the game adds by itself on a first visit. */
+const DEMO_TEAM = /^ct_demo_/;
+/** Notes of something begun and not saved yet. */
+const BEGUN = /^(?:teamDraft:|seasonGameInProgress|gameBeingSaved$|gameLeft$|league_wizard_v1$)/;
+
+/**
+ * Whether nothing of the player's own is here: no games, no drafts, no earlier copy, and no team
+ * but the game's own two, left as they came.
+ */
+export function isEmpty() {
+  return exclusive(async () => {
+    if (isEraseUnfinished() || directory().previous.length) return false;
+    const { tables, prefs } = await snapshot();
+    if ([prefs.local, prefs.tab].some((values) => Object.keys(values).some((k) => BEGUN.test(k))))
+      return false;
+    const untouched = new Set<string>();
+    for (const team of tables.teams.records as unknown as TeamRecord[])
+      // Every change a player makes to a team sets a new `updatedAt`.
+      if (DEMO_TEAM.test(team.id) && team.createdAt === team.updatedAt && !team.metadata?.archived)
+        untouched.add(team.id);
+    return keys.every((key) =>
+      tables[key].records.every((row) => {
+        if (key === "teams") return untouched.has(String(row.id));
+        return key === "players" && untouched.has(String((row as { teamId?: unknown }).teamId));
+      }),
+    );
   });
 }
 
