@@ -169,6 +169,7 @@ Why the stories in [epics.md](epics.md) are the way they are: what the owner ask
 
 - **Asked:** Whether hitters learn over time how a pitcher pitches, so that he gets easier to hit. They hardly do: they only remember the current time at bat. **Decided:** The owner on 2026-12-30: "Sure. Dynamic learning basically. Add to backlog". It comes later, after the first release of `next`.
 - **Both sides learn:** Without an answer from pitcher and catcher, every starter would just get worse.
+- **A scouting card, not a trained model:** The owner asked whether it would be a machine learning algorithm that is stored somewhere. **Decided:** The owner on 2026-12-30: "Sounds like a plan stan", to simple counts for each hitter and pitcher, kept in the league's save on the device. **Turned down:** A trained model. It would be a bigger download and slower on phones, and it would be hard to tell why a hitter suddenly got too good. The card can be tuned to real numbers.
 - **Turned down:** A flat bonus for the third time through the order. It would jump at a line that studies of the majors don't clearly see, and would treat a pitcher with two kinds of pitches like one with five.
 - **Open:** How much of the real effect is learning and how much a tired arm. The sources disagree, so both get measured apart before the size is set.
 
