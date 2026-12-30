@@ -497,7 +497,7 @@ describe("batting", () => {
     const fast = screen.getByRole("button", { name: "Fastballs" });
     fireEvent.pointerDown(fast);
     fireEvent.click(fast);
-    const button = screen.getByRole("button", { name: "Pitches: fastballs" });
+    const button = screen.getByRole("button", { name: /^Pitches: fastballs/ });
     expect(button).toHaveFocus();
     // It would press the button if nobody prevented it.
     expect(fireEvent.keyDown(button, { code: "Space" })).toBe(false);
@@ -570,7 +570,7 @@ describe("batting", () => {
     const choices = within(screen.getByRole("group", { name: "Which pitches come" }));
     fireEvent.pointerDown(choices.getByRole("button", { name: "Fastballs" }), { button: 0 });
     fireEvent.click(choices.getByRole("button", { name: "Fastballs" }));
-    expect(screen.getByRole("button", { name: "Pitches: fastballs" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Pitches: fastballs/ })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Pause" }));
     expect(screen.queryByRole("button", { name: /^Up/ })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Tap" }));

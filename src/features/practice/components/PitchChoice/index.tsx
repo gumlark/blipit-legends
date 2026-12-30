@@ -4,16 +4,18 @@ import type { PitchKind } from "@blipit/engine";
 
 import { FAMILIES, familiesOf, type Family } from "../../utils/pitches";
 import { Choice, Tool } from "../BattingStage/styles";
-import { Options } from "./styles";
+import { Later, Options } from "./styles";
 
 interface Props {
   kinds: readonly PitchKind[];
   value: Family;
+  /** The pitch on its way was chosen before. */
+  isLater: boolean;
   onChange: (family: Family) => void;
 }
 
 /** One small button for which pitches come, which opens the others. */
-const PitchChoice: React.FunctionComponent<Props> = ({ kinds, value, onChange }) => {
+const PitchChoice: React.FunctionComponent<Props> = ({ kinds, value, isLater, onChange }) => {
   const [isOpen, setOpen] = React.useState(false);
   /** The choice that was pressed is gone, so the keyboard goes back to where it opened. */
   const [wasOpen, setWasOpen] = React.useState(false);
@@ -29,7 +31,10 @@ const PitchChoice: React.FunctionComponent<Props> = ({ kinds, value, onChange })
         aria-expanded={false}
         onClick={() => setOpen(true)}
       >
-        Pitches: {label.toLowerCase()}
+        <span role="status">
+          Pitches: {label.toLowerCase()}
+          {isLater && <Later>from the next one</Later>}
+        </span>
       </Tool>
     );
   return (

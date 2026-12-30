@@ -173,6 +173,18 @@ const BattingStage: React.FunctionComponent<Props> = ({
       }),
   );
 
+  /** The pitch from which on a choice counts that came too late for the one on its way. */
+  const [countsFrom, setCountsFrom] = React.useState(0);
+  const { family, level: chosen } = settings;
+  const asked = React.useRef({ family, chosen });
+  React.useEffect(() => {
+    const { current: before } = asked;
+    if (before.family === family && before.chosen === chosen) return;
+    asked.current = { family, chosen };
+    const isForThis = round.chooseAgain();
+    if (before.family !== family) setCountsFrom(isForThis ? 0 : round.number + 1);
+  }, [round, family, chosen]);
+
   const [picture, setPicture] = useBroadcastSettings();
   const asksForLess = useMediaQuery("(prefers-reduced-motion: reduce)");
   const reducedMotion = asksForLess || picture.motion === "reduce";
@@ -443,8 +455,9 @@ const BattingStage: React.FunctionComponent<Props> = ({
         {!isAway && (!outcome || isBack) && (
           <PitchChoice
             kinds={round.game.kinds}
-            value={settings.family}
-            onChange={(family) => update({ family })}
+            value={family}
+            isLater={countsFrom > round.number}
+            onChange={(wanted) => update({ family: wanted })}
           />
         )}
         {showsKeys && (
