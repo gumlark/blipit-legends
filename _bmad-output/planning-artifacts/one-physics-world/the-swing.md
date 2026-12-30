@@ -2,12 +2,40 @@
 title: "One physics world: the real swing"
 created: 2026-12-30
 updated: 2026-12-30
-status: trial done for one swing and more learning, nothing in the game
+status: trial done, recommendation below, nothing in the game
 ---
 
 # The real swing
 
 Story 18.68, after the pitcher's [real throw](the-throw.md). The owner on 2026-12-30: "And the batter being legit and really hitting? Is that still fake?", then "And how tight they are holding the bat etc" and "And if they remove hand midswing etc".
+
+## Recommendation
+
+**Worth doing, after the first release, in steps.** A batter swinging with his own muscles, holding the bat only with his fingers, hits the ball at 66 to 72 mph with footwork close to measured hitters'. The game would ship only the recorded result, about 5 KB a swing, and the ball would still come off the bat in the engine's Rapier.
+
+1. Bake swings for a grid of pitches (five spots, both hands, three bat speeds: about 30 swings, 160 KB) and blend between them. Blending two learned swings passes 4 to 11 mm from the pitch halfway between them.
+2. Put them on screen only, with the engine's bat speed and contact unchanged.
+3. Then let the learned swing tell the engine where the bat goes.
+
+**Not solved yet.** Strength alone does not set bat speed (see below), so the player's speed rating would still choose it. The smaller left-hander misses a high pitch and an outside one by 3 to 4 cm. A held-up swing was only tried in the simulation, not on the drawn player.
+
+## What was measured
+
+| Pitch   | Right-hander, 186 cm, 95 kg | Left-hander, 178 cm, 80 kg |
+| ------- | --------------------------- | -------------------------- |
+| Middle  | 72 mph, 3 mm                | 66 mph, 1 mm               |
+| High    | 71 mph, 3 mm                | 61 mph, 32 mm              |
+| Low     | 71 mph, 4 mm                | 65 mph, 18 mm              |
+| Inside  | 72 mph, 1 mm                | 66 mph, 2 mm               |
+| Outside | 68 mph, 13 mm               | 62 mph, 41 mm              |
+
+The distance is how near the middle of the barrel passes the middle of the moving ball. The bat and ball together are 70 mm across, so all of these are hits. Outside and high swings arrive 1 to 3 milliseconds off, which starting them that much earlier or later would take up.
+
+**Strength.** Asked to swing as hard as he can, he reaches 83 mph with muscles 0.85 times as strong, 84 with 1.0 and 85 with 1.15. With muscles also as much quicker as they are stronger: 82 and 87. Real averages run from 62 to 81 mph, so the difference between hitters does not come from strength here. The muscles' limits and how fast they can shorten are estimates.
+
+**One hand.** Letting go with the top hand just after the hit passes 12 mm from the ball at the same 72 mph.
+
+**Cost.** A swing takes about 3 minutes to learn on 4 cores, so a set of 30 is about an hour and a half. It was not timed on the owner's PC.
 
 ## What is real today
 
@@ -66,7 +94,7 @@ The game's hands are drawn round the handle. Here only friction and finger stren
 | 200 to 250 N (45 to 56 lb) | It flies out just after the hit   |
 | 300 N and up (67 lb)       | Stays in both hands               |
 
-A tighter grip changes what happens to the ball very little here: 69 to 72 mph from 200 N to 640 N.
+A tighter grip changes what happens to the ball very little here: 69 to 72 mph from 200 N to 640 N, before the hands are corrected for slipping.
 
 **Letting go with the top hand.** At or just after the hit it changes nothing about the hit, and the bat stays in the lower hand. Letting go before the hit, the lower hand can't keep it.
 
@@ -76,7 +104,7 @@ Every muscle works to stop the bat. Decided 100 ms before the ball, he stops it 
 
 ## What isn't real
 
-- Each swing is worked out ahead for one pitch. A pitch between two learned ones needs blending, which is not yet tested.
+- Each swing is worked out ahead for one pitch and one hitter. Nothing reacts during it, except holding up.
 - His shape is learned from today's recorded swing. The physics moves him; the recording only says where to aim.
 - Joint limits are passed by up to 5 degrees at the wrists and forearms.
 - The ball still comes off the bat by the engine's own physics.
