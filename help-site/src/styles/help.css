@@ -1,0 +1,66 @@
+@import "@gumlark/blipit-components/help.css";
+/* The colors come from the app's theme (src/components/Head.astro). */
+:root {
+  --sl-font: "Inter Variable", system-ui, sans-serif;
+  --sl-text-h1: 1.75rem;
+  --sl-text-h2: 1.375rem;
+  --sl-text-h3: 1.125rem;
+  --sl-content-width: 48rem;
+}
+
+/* Inside the game's help window, which has its own title and close button. */
+:root[data-in-game] .home-link {
+  display: none;
+}
+
+/* Made by src/scripts/music.ts. In a corner because a phone's header has no room left. */
+.music-button {
+  position: fixed;
+  right: calc(1rem + env(safe-area-inset-right));
+  bottom: calc(1rem + env(safe-area-inset-bottom));
+  z-index: var(--sl-z-index-toc);
+  width: 2.75rem;
+  height: 2.75rem;
+  border: 1px solid var(--sl-color-gray-5);
+  border-radius: 50%;
+  background: var(--sl-color-bg-nav);
+  font-size: 1.125rem;
+  cursor: pointer;
+}
+
+/* Room to scroll the last lines clear of the music button. */
+:root[data-music] main {
+  padding-bottom: 4rem;
+}
+
+.sl-markdown-content .diagram {
+  padding: 1rem;
+  border: 1px solid var(--sl-color-gray-5);
+  border-radius: 0.5rem;
+  background: var(--sl-color-black);
+}
+
+.diagram figcaption {
+  margin-top: 0.5rem;
+  color: var(--sl-color-gray-3);
+  font-size: var(--sl-text-sm);
+  text-align: center;
+}
+
+/* The divider before the theme menu, which the help does not have. */
+.header .social-icons::after {
+  display: none;
+}
+
+.icon {
+  display: inline-block;
+  width: 1.3em;
+  height: 1.3em;
+  fill: currentColor;
+  fill-rule: evenodd;
+  vertical-align: -0.28em;
+}
+
+.icon-accent {
+  fill: var(--sl-color-accent);
+}
