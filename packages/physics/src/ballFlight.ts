@@ -275,6 +275,12 @@ export const flyBall = (
       at = body.translation();
       velocity = body.linvel();
       turn = body.angvel();
+      if (at.y < radius - 0.001 && Math.abs(velocity.y) < STILL) {
+        at = { x: at.x, y: radius, z: at.z };
+        velocity = { x: velocity.x, y: 0, z: velocity.z };
+        body.setTranslation(at, true);
+        body.setLinvel(velocity, true);
+      }
       const down = at.y < radius + 0.004 + 9.81 / (hz * hz);
       let touch: Moment["touch"] = null;
       // One that hopped can't be higher than its new speed takes it in one step. Anything else that turned

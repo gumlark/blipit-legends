@@ -6,6 +6,8 @@ import type { Ballpark, Launch } from "../contract";
 import { battedPath, TICKS } from "./ball";
 import { baseball, placeOf } from "./ballpark";
 import type { BatPhysics } from "./batPhysics";
+import { RADIUS } from "./impact";
+import { velocityOf } from "./spinningPath";
 
 /** Rapier's ball in the engine's park, and what it touched besides the ground. */
 const rapier = () => {
@@ -68,6 +70,22 @@ describe("the rules in a park of solid things", () => {
     expect(off(43.425, 42)).toMatchObject({ how: undefined, touched: "pole" });
   });
 
+  it("brakes every ball that rolls, and lets none sink into the ground", () => {
+    const deep: string[] = [];
+    for (let i = 0; i < 40; i++) {
+      const launch = { speed: 41 + (i % 7), angle: 21 + (i % 5) * 2, spray: 41.3 + i * 0.05 };
+      const start = { position: { x: 0, y: 1, z: 0 }, velocity: velocityOf(launch), spin: { x: 180, y: 0, z: 0 } }; // prettier-ignore
+      let since: number | null = null;
+      flyBall(R, baseball(), start, placeOf(), ({ seconds, position }) => {
+        since = position.y < RADIUS - 0.002 ? (since ?? seconds) : null;
+        const long = since !== null && seconds - since > 0.1;
+        if (long) deep.push(`${JSON.stringify(launch)}: at ${seconds}`);
+        return long || seconds > 9;
+      });
+    }
+    expect(deep).toEqual([]);
+  });
+
   it("ends every ball in reasonable time, wherever it goes", () => {
     const long: string[] = [];
     for (let i = 0; i < 150; i++) {
@@ -83,9 +101,10 @@ describe("the rules in a park of solid things", () => {
   });
 
   it("takes the padding from the park", () => {
+    // On the fly against it, so that it comes off fast.
     const back = (restitution: number) => {
       const { path, touched } = hit(
-        { speed: 46, angle: 14, spray: 22 },
+        { speed: 46, angle: 19, spray: 22 },
         { wall: { restitution, friction: 0.4 } },
       );
       expect(touched).toContain("wall");
