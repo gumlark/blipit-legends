@@ -1185,7 +1185,7 @@ development_status:
   18-63-caps-helmets-and-masks-that-come-off:
     status: in-progress
     priority: P2
-    description: "Story 18.63: The owner's wish of 2026-12-29. Whole heads without a hat are in draft PR 802. Next is the catcher's mask on a pop fly"
+    description: "Story 18.63: The owner's wish of 2026-12-29. Whole heads without a hat are in PR 802, the catcher's mask on a pop fly in draft PR 805. The other steps follow"
 
   18-64-players-only-react-to-what-they-can-see:
     status: backlog

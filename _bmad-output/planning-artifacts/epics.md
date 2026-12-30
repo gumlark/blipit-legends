@@ -1811,7 +1811,7 @@ The owner on 2026-12-29: a cap can fall off a head, and it is a soft body. Someb
 - **In steps, each its own pull request:** First, whole heads without a hat ([#802](https://github.com/gumlark/blipit-legends/pull/802)). Then the catcher's mask on a pop fly, his mask after a ball that got away, the runner's helmet, the soft cap that falls and gets picked up, and the cap lifted to wipe the brow. The two kinds of mask (21.27) come last.
 - **The first version is for the eye only:** Headgear lands away from the ball, the bat and everybody's feet, so no result and no engine version changes. The same game shows the same hat at the same moment. Without Rapier, or on a slow device, it follows a worked-out path to the same place.
 - **After that:** Wind that takes a cap, a ball that knocks off a helmet or a mask (18.49), a ball that touches gear on the ground, and batters who take their helmet off.
-- **State:** Planned with sources, see [the decisions](backlog-decisions.md). The groundwork is in draft [#802](https://github.com/gumlark/blipit-legends/pull/802).
+- **State:** Planned with sources, see [the decisions](backlog-decisions.md). The groundwork is in [#802](https://github.com/gumlark/blipit-legends/pull/802), the mask on a pop fly in draft [#805](https://github.com/gumlark/blipit-legends/pull/805).
 - **Depends on:** Nothing for the first version. **Uses:** the hair of 13.51 and the hand of 18.58, if they are there by then, and 18.49 for what comes after. **Owner:** Let players customize faces and beards, with Make 3D players move naturally and Switch to the new engine
 
 ### Story 18.64: Players only react to what they can see
