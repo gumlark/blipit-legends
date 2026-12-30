@@ -361,5 +361,6 @@ Why the stories in [epics.md](epics.md) are the way they are: what the owner ask
 
 ## Later ideas
 
+- **A hidden bonus for one player name (23.17):** A wish of 2026-12-30, just for fun. Kept fair: it stays out of league results and records, or is plainly marked. Which of the two is settled when it is built.
 - **An app in the phone stores (23.16):** Asked for by the owner. It waits for both practice modes, and starts with the questions in the story.
 - **See where 3D fails and where people leave (22.27, 22.28):** The owner said yes to both. Reports hold fixed codes and numbers only.

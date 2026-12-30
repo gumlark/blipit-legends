@@ -3050,6 +3050,15 @@ Asked for by the owner on 2026-12-29, for later: the whole game, with the practi
 - **Done when:** Requirements written and agreed with the owner. Then: the app installs from both stores on real phones, plays a whole 3D game with voices without a connection, and opens a backup made in the browser with nothing lost.
 - **Depends on:** 27.14, 27.15
 
+### Story 23.17: A hidden bonus for one player name
+
+A wish of 2026-12-30, just for fun.
+
+- **What it does:** A player given one particular name gets some extra powers. The name is not written down here.
+- **To settle when it is built:** What the powers are, and whether that player stays out of league results and records or is plainly marked, so that games stay fair.
+- **Done when:** The powers work, nothing changes for any other name, and league results and records stay fair.
+- **Depends on:** Nothing unfinished. **Owner:** Improve leagues, stats and saves
+
 ### Story 23.11: Replace RxDB with plain Dexie
 
 RxDB, the database library, is pinned to a beta and limits how many tables can be open: 16 there, 13 in the current release. Blipit now has 13. It also can't save to two tables in one step. Dexie, which RxDB uses underneath, has neither limit.

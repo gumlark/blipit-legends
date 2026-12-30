@@ -12,7 +12,7 @@
 #   Its own pull request may then show as closed, so check the files on master.
 # Draft or ready changes often; GitHub has the latest state of each pull request.
 generated: "2026-05-11T18:47:41.946Z"
-last_updated: "2026-12-30T20:16:00.000Z"
+last_updated: "2026-12-30T20:25:00.000Z"
 project: blipit-legends
 project_key: BL
 tracking_system: github
@@ -1882,6 +1882,11 @@ development_status:
     status: backlog
     priority: P3
     description: "LATER. Asked for by the owner on 2026-12-29. After 27.14 and 27.15, and its own requirements first. Story 23.16"
+
+  23-17-a-hidden-bonus-for-one-player-name:
+    status: backlog
+    priority: P3
+    description: "Story 23.17: A wish of 2026-12-30, just for fun. Extra powers for one player name, without touching fair results"
 
   23-11-replace-rxdb-with-plain-dexie:
     status: backlog
