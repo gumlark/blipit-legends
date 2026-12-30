@@ -144,6 +144,8 @@ On Low, every visible seating section uses the distant seat model. Zooming acros
 
 `PitchGrip` (`timeline/types.ts`) names the seven ways to hold a pitch. A `held` stretch of the ball's way carries one; without it the hand uses a fastball's. `renderer/characters/rig.json` has the fingers for each, made by `GRIPS` in `scripts/characters/grip.py`, and `SEAMS` in `timeline/ballTurn.ts` says how the seams lie under them. Both were matched by eye to photos in [Pitching grips](https://commons.wikimedia.org/wiki/Category:Pitching_grips) on Wikimedia Commons, which are only a reference and don't ship.
 
+A glove shuts around the ball by itself. An actor's `ballInGlove` says from when to when a ball is in it, and `closeHands` (`timeline/sampling.ts`) brings the gloved hand's grip, `gripL` or for a left-handed thrower `gripR`, to 1 within 0.045 seconds of the touch. For a gloved hand 0 is a glove wide open and 1 is shut around a baseball, never more; a waiting one is at 0.35 to 0.55, as its movement has it. While the pitcher's hand is inside at the ball, the glove stays open for it. A ball that jumps out after 0.02 seconds leaves it half shut.
+
 ## Sliding and getting up
 
 `field_slide` uses the bent-leg slide with a separate glove reach. The path can have two keys at the same time when a motion ends. The first anchors the outgoing pose at takeoff and the second places the next pose at the end of the skid. Turning the first key can swing the player metres away from the ball. Check the hips in world coordinates on both sides of the transition.
@@ -151,6 +153,10 @@ On Low, every visible seating section uses the distant seat model. Zooming acros
 `ActorTrack.firstBaseTouch` marks the covering pitcher’s plant in seconds. The running stride aims at the bag during that journey only.
 
 `MotionParams.form` shapes `pitch_windup` and `pitch_stretch` for one pitcher (`PitchingForm` in `src/motion/types.ts`). A sidearmer stands up straight as he throws and somebody over the top leans away from his arm, so `slot` mostly moves the trunk. The markers stay where they are, whatever the form.
+
+`ActorTrack.forced` is a pitch that muscles and fingers threw, worked out offline ([throws](src/motion/throws/README.md)). `motion/forcedThrow.ts` puts body, arm, hand and ball where the forces had them, joins the windup and the finish to that, and mirrors it for a left-hander. No reach may lead the throwing hand meanwhile.
+
+A `ReachConstraint` with `carries` and `leans` is a throw that doesn't stop at its target. `motion/carry.ts` swings the arm round the shoulder through its keys, at their speeds. The lean of the body is worked out once, for the release: hips that followed a hand as fast as a pitch would jerk. `turned` turns the hand round the ball. Without these fields a reach works as it always did. `timeline/ballTurn.ts` builds the spin of a pitch up over the last 8 milliseconds in the fingers.
 
 `ActorTrack.kneeThrows` carries release times in seconds. The sampler lowers the hips, plants the opposite foot and moves the hands with the torso. This keeps the release in the throwing hand when a replay seeks to the middle of the throw.
 

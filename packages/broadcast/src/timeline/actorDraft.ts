@@ -1,6 +1,7 @@
 import type { GroundPoint, Vec3 } from "@blipit/scene3d/field/geometry";
 import { distance, yawToward } from "@blipit/scene3d/field/geometry";
 import { groundHeight } from "@blipit/scene3d/field/ground";
+import type { ForcedThrow } from "@blipit/scene3d/motion";
 import type { IdleKind } from "@blipit/scene3d/motion";
 import {
   ballPoint,
@@ -30,6 +31,8 @@ import type {
 } from "@blipit/scene3d/timeline/types";
 
 import { formOf } from "./pitchingForm";
+import type { Release } from "./pitchRelease";
+import { releaseOf } from "./pitchRelease";
 import { offsetBy, travel } from "./route";
 
 export const FOREVER = 1e6;
@@ -67,6 +70,8 @@ interface MarkedMotion {
   turn?: number;
   /** Metres up at which a catch on the run is made. */
   height?: number;
+  /** Metres farther down the mound that a throw takes the pitcher. */
+  strides?: number;
 }
 
 interface Move {
@@ -100,8 +105,16 @@ const TOGETHER = 0.1;
 /** Metres two hands that hold on to each other move apart and together all the same. */
 const DRIFT = 0.004;
 
+/** Radians that somebody turns along these keys, to and fro. */
+const turnedIn = (from: number, keys: { yaw: number }[]): number =>
+  keys.reduce((sum, { yaw }, i) => sum + Math.abs(yaw - (keys[i - 1]?.yaw ?? from)), 0);
+
 /** With time to spare, people first turn round, radians, and then set off. */
 const TURN_FIRST = 1.7;
+/** Radians a second at which they turn as they go when the way comes round to them. */
+const TURNS_ON = 3;
+/** Facing within this, radians, of where they go, they have come round. */
+const CAME_ROUND = 0.3;
 /** Metres a second and seconds: with faster or shorter than this left, there is no time for that. */
 const HURRY = 5;
 const LEISURE = 1.5;
@@ -147,6 +160,10 @@ export class ActorDraft {
    * before its end once something interrupts it, and an earlier interruption may still follow.
    */
   private carrying: { t0: number; end: number; turns: number; until: number } | null = null;
+
+  private release: Release | null = null;
+  /** The form of a throw that fits no other, instead of the pitcher's own. */
+  private own: ForcedThrow["motion"] | null = null;
 
   private isCarried(t: number): boolean {
     return this.carrying !== null && t > this.carrying.t0 && t < this.carrying.until;
@@ -251,8 +268,8 @@ export class ActorDraft {
   private params(motion: MotionName, target?: Vec3): MotionParams {
     const side = RIGHT_HANDED.has(motion) ? "R" : this.side;
     const person = personOf(this.track);
-    const params: MotionParams = { side, style: styleOf(person) };
-    if (DELIVERIES.has(motion)) params.form = formOf(person);
+    const params: MotionParams = { side, style: this.own?.style ?? styleOf(person) };
+    if (DELIVERIES.has(motion)) params.form = this.own?.form ?? formOf(person);
     return target ? { ...params, target } : params;
   }
 
@@ -340,6 +357,7 @@ export class ActorDraft {
     clear,
     turn,
     height,
+    strides,
   }: MarkedMotion): number {
     const info = getMotionInfo(motion, this.params(motion));
     const lead = info.markers[marker] ?? info.duration / 2;
@@ -347,7 +365,8 @@ export class ActorDraft {
     const end = at - lead + info.duration;
     this.interrupt(t0);
     this.push(motion, t0, end, t0 - (at - lead), target);
-    if (running || clear || turn || height) this.adjust({ running, clear, turn, height });
+    if (running || clear || turn || height || strides)
+      this.adjust({ running, clear, turn, height, strides });
     this.finish(motion, { t0, end }, then);
     return end;
   }
@@ -555,11 +574,26 @@ export class ActorDraft {
     const turning = turnIn ?? 0.45 + 0.3 * Math.max(0, round / (Math.PI / 2) - 1);
     // Followed all the way round: past half a circle the shortest way would change sides.
     let toward = here.yaw;
-    const turned = keys.map((k) => {
+    let turned = keys.map((k) => {
       toward = turnBy(toward, k.yaw ?? toward, 1);
       const share = Math.min(1, (k.t - t0) / turning);
       return { ...k, yaw: here.yaw + (toward - here.yaw) * share };
     });
+    // Whoever sets off nearly backward turns to the side that the way then bends to, if it comes
+    // round to them soon.
+    const first = turnBy(here.yaw, heading, 1);
+    let ahead = first - Math.sign(first - here.yaw) * 2 * Math.PI;
+    let [last, since] = [here.yaw, t0];
+    let meets = false;
+    const other = keys.map((k) => {
+      ahead = turnBy(ahead, k.yaw ?? ahead, 1);
+      const most = TURNS_ON * (k.t - since);
+      last += Math.min(most, Math.max(-most, ahead - last));
+      since = k.t;
+      meets ||= Math.abs(ahead - last) < CAME_ROUND && k.t - t0 <= turning;
+      return { ...k, yaw: last };
+    });
+    if (meets && turnedIn(here.yaw, other) < turnedIn(here.yaw, turned)) turned = other;
     this.track.path.push(...turned);
     this.push(gait ?? gaitFor(topSpeed), t0, t1, 0);
     if (watch) this.track.segments[this.track.segments.length - 1].watch = watch;
@@ -627,6 +661,37 @@ export class ActorDraft {
     like?: ReachConstraint["like"],
   ): void {
     this.track.reaches.push({ t, hand, target, ease, ...(like && { like }) });
+  }
+
+  /** Pitches in this form from now on, because the throw to come was worked out in it. */
+  throwsLike(form: ForcedThrow["motion"]): void {
+    this.own = form;
+  }
+
+  /** Muscles and fingers do the throw that lets the ball go at `t`; nothing has to lead the hand. */
+  throwsByForce(thrown: ForcedThrow, t: number, at?: Vec3): void {
+    this.track.forced = { t, thrown, at };
+  }
+
+  /** Lets a pitch go, with the hand as fast as the ball and turned for its spin (`finished`). */
+  letsGo(release: Release): void {
+    this.release = release;
+    this.reach("throwing", release.t, release.at, 0.18);
+  }
+
+  /**
+   * `track` with the throw worked out. Only now, because what he does next, such as going after a ball
+   * that comes back at him, already changes how he stands as he lets go.
+   */
+  finished(track: ActorTrack): ActorTrack {
+    const { release } = this;
+    if (!release) return track;
+    const lets = track.reaches.findIndex((r) => r.t === release.t && r.hand === "throwing");
+    const others = track.reaches.filter((_, i) => i !== lets);
+    return {
+      ...track,
+      reaches: track.reaches.with(lets, releaseOf({ ...track, reaches: others }, release)),
+    };
   }
 
   hand(hand: HandKind, t: number): Vec3 {

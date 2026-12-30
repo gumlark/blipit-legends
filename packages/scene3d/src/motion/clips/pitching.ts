@@ -99,6 +99,8 @@ interface Tempo {
   form: PitchingForm;
   /** Whose delivery it is. */
   style: number;
+  /** Metres farther toward the plate that the throw takes him. */
+  strides: number;
   /** Steps back off the rubber with the front foot before the leg kick. */
   rocker: boolean;
 }
@@ -114,6 +116,10 @@ const strided = (row: readonly number[], lower = 0): number[] => {
   const [x, y, z, ...rest] = row;
   return [x + RUBBER, y - lower, z * LONGER, ...rest];
 };
+/** How far from the rubber the front foot of the reference athlete comes down at most. */
+const LONGEST = 1.6;
+/** Degrees that the chest goes farther down for each metre that he goes farther out. */
+const BENDS_AFTER = 30;
 /** How far the throw carries the pitcher past where the front foot landed. */
 const CARRY = 0.26;
 /** Where the lifted leg hangs at the top: knee up, shin down, as professionals carry it. */
@@ -196,6 +202,8 @@ const delivery = (tempo: Tempo): AuthoredClip => {
   // gives the pitcher longer to gather before the glove and throwing arm part.
   const handBreak = lerp(top, plant, 0.1);
   const events = recordedEvents(take);
+  const lands = recordedMoment(take, events.plant).footL[2] * LONGER;
+  const farther = Math.max(0, Math.min(tempo.strides, LONGEST - lands));
   const pace: Keys = [
     [0, events.lift - (rocker ? lift * 0.62 : lift)],
     [lift, events.lift],
@@ -218,7 +226,7 @@ const delivery = (tempo: Tempo): AuthoredClip => {
   // The throw carries him on: the back foot comes down past the front one, which has to catch up.
   const exit = {
     x: landed.footL[0] + RUBBER - READY.footL[0],
-    z: landed.footL[2] * LONGER - READY.footL[2] + CARRY,
+    z: landed.footL[2] * LONGER - READY.footL[2] + CARRY + farther,
     yaw: 0,
   };
   const ready: Moment = {
@@ -229,6 +237,20 @@ const delivery = (tempo: Tempo): AuthoredClip => {
     armR: readyArmR,
     footL: at(0, READY.footL, exit.x, exit.z).slice(1),
     footR: at(0, READY.footR, exit.x, exit.z).slice(1),
+  };
+  /** The hips go on over a front foot that lands farther out, and pull the back one off the rubber. */
+  const goesOn = (moment: Moment, t: number): Moment => {
+    const by = (row: readonly number[], metres: number): number[] =>
+      row.map((v, i) => (i === 2 ? v + metres : v));
+    const [yaw, bend, roll] = moment.chest;
+    const down = BENDS_AFTER * farther * rise(t, plant - 0.06, r) * (1 - rise(t, r + 0.1, r + 0.4));
+    return {
+      ...moment,
+      pelvis: by(moment.pelvis, farther * rise(t, top, r)),
+      chest: [yaw, bend + down, roll],
+      footL: by(moment.footL, farther * rise(t, top, plant)),
+      footR: by(moment.footR, farther * rise(t, plant - 0.08, r + 0.02)),
+    };
   };
   const shape = (recorded: Moment, t: number): Moment => {
     let moment: Moment = {
@@ -293,6 +315,7 @@ const delivery = (tempo: Tempo): AuthoredClip => {
     const joined = 1 - rise(t, 0, rocker ? lift * 0.8 : lift + 0.18);
     const front = rocker ? 1 : 1 - rise(t, 0.05, top);
     moment = mixMoment(moment, setMoment, { body: joined, footL: rocker ? 0 : front, footR: 0 });
+    if (farther) moment = goesOn(moment, t);
     // Into the fielding position.
     const settled = mixMoment(moment, ready, {
       body: rise(t, r + 0.18, end - 0.14),
@@ -367,8 +390,9 @@ const rockerStep = (recorded: Keys, lift: number): Keys => {
 /** Metres up to which a foot comes with the knee at the chest. */
 const HIGHEST = 0.86;
 
-export const pitchWindup: ClipBuilder = ({ style, form = PLAIN }) =>
+export const pitchWindup: ClipBuilder = ({ style, form = PLAIN, strides = 0 }) =>
   delivery({
+    strides,
     lift: 0.6,
     top: 1.12,
     plant: 1.66,
@@ -382,8 +406,9 @@ export const pitchWindup: ClipBuilder = ({ style, form = PLAIN }) =>
   });
 
 /** With runners on: straight from the set, a quicker and lower leg lift. */
-export const pitchStretch: ClipBuilder = ({ style, form = PLAIN }) =>
+export const pitchStretch: ClipBuilder = ({ style, form = PLAIN, strides = 0 }) =>
   delivery({
+    strides,
     lift: 0.08,
     top: 0.42,
     plant: 0.88,

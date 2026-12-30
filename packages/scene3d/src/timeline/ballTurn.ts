@@ -107,6 +107,19 @@ export const flightSpin = (seg: Flight): Vec3 => {
 /** How each stretch of the ball's way begins; kept, because every one depends on the one before. */
 const beginnings = new WeakMap<BallSegment, Quat>();
 
+/** Seconds in which a pitch rolls off the fingertips, which is what makes it spin. */
+const ROLLS_OFF = 0.008;
+
+/** The spin that a pitch already has in the fingers, and how far it has turned in them. */
+const rollingOff = (ball: BallSegment[], i: number, t: number) => {
+  const [seg, next] = [ball[i], ball[i + 1]];
+  if (seg.kind !== "held" || !seg.grip || next?.kind !== "flight" || !next.spin) return null;
+  const since = Math.min(t, seg.t1) - (seg.t1 - ROLLS_OFF);
+  if (since <= 0) return null;
+  const { axis, speed } = spinOf(next);
+  return { axis, spin: (speed * since) / ROLLS_OFF, angle: (speed * since * since) / (2 * ROLLS_OFF) }; // prettier-ignore
+};
+
 /** Turned with the hand that holds it: gripped the usual way, or as it came if it was caught. */
 const heldTurn = (script: PlayScript, ball: BallSegment[], i: number, t: number): Quat => {
   const seg = ball[i] as Held;
@@ -143,7 +156,15 @@ const turnIn = (script: PlayScript, ball: BallSegment[], i: number, t: number): 
     const now = heldTurn(script, ball, i, t);
     const before = ball[i - 1];
     const passing = before?.kind === "held" && before.by === seg.by && t - seg.t0 < HAND_CHANGE;
-    if (!passing) return { turn: now, spin: 0 };
+    if (!passing) {
+      const off = rollingOff(ball, i, t);
+      if (!off) return { turn: now, spin: 0 };
+      return {
+        turn: multiply(axisAngle(off.axis, off.angle), now),
+        spin: off.spin,
+        axis: off.axis,
+      };
+    }
     const k = smooth((t - seg.t0) / HAND_CHANGE);
     return { turn: slerp(heldTurn(script, ball, i - 1, t), now, k), spin: 0 };
   }

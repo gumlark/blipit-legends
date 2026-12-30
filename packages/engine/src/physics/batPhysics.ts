@@ -63,6 +63,13 @@ export interface HeldGlove {
   sheet: { mass: number; push: number; brake: number; give: number };
 }
 
+/** Something on its way, for a short time in a straight line and without turning. */
+export interface Moving {
+  parts: readonly Part[];
+  pose: Pose;
+  velocity: Vector;
+}
+
 /** A synchronous subset of the shared physics port. The game never holds a WASM object. */
 export interface BatPhysics {
   /**
@@ -96,14 +103,17 @@ export interface BatPhysics {
     met: MetBall,
     bat: FreeBat,
   ): { velocity: Vector; spin: Vector } | null;
-  /** Where a ball is, seen from the glove, `after` seconds from their first touch. Null if it flies
-   * past. Without it, a rule in glove.ts decides what the glove holds. */
+  /** Where a ball is, and how fast (`seen`), as seen from the glove, `after` seconds from their first
+   * touch. Null if it flies past. Without it, a rule in glove.ts decides what the glove holds. */
   flyInto?(
     ball: { radius: number; mass: number; bounce: number; grip: number },
     met: MetBall,
     glove: HeldGlove,
     after: number,
-  ): (MetBall & { pouch: Vector }) | null;
+  ): (MetBall & { seen: Vector }) | null;
+  /** Whether two things on their way touch within `seconds`, when and where. Null if they don't.
+   * Without it, a tag is a ball-shaped glove against each limb by itself. */
+  meet?(a: Moving, b: Moving, seconds: number): { seconds: number; at: Vector } | null;
   sweepSphereCapsule(query: {
     duration: number;
     sphere: { position: Vector; velocity: Vector; radius: number };

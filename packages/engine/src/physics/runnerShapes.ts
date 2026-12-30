@@ -2,6 +2,8 @@ import type { Bag, GroundSpot, RunnerNow } from "../contract";
 import { hypot } from "../math";
 import type { Vector } from "./batPhysics";
 import { BAG_AT, HOME } from "./field";
+import { facing } from "./heads";
+import type { Part, Pose as Placed, Surface } from "./solid";
 
 type Slide = NonNullable<RunnerNow["slide"]>;
 type Limb = [root: Vector, bend: Vector, wristOrAnkle: Vector, fingersOrToe: Vector];
@@ -160,6 +162,36 @@ const hook = capsules({
 });
 
 const slides = { feet, head, hook };
+
+/** Cloth over muscle and bone. Shares of what it leaves to the baseball. */
+const BODY: Surface = { bounce: 0.35, grip: 0.8 };
+type Segment = ReturnType<typeof segment>;
+/** The same limbs as solid parts, and those of the mirror image for a hook to the other side. */
+const solid = (segments: Segment[]) => {
+  const parts = (side: 1 | -1): readonly Part[] =>
+    segments.map(({ start, end, radius }) => ({
+      shape: {
+        kind: "capsule",
+        from: { ...start, z: side * start.z },
+        to: { ...end, z: side * end.z },
+        radius,
+      },
+      surface: BODY,
+    }));
+  return { right: parts(1), left: parts(-1) };
+};
+const solids = new Map([run, lead, feet, head, hook].map((one) => [one, solid(one)] as const));
+/** Somebody on the bases as a solid body: hands, shoes, helmet and all between, in the order of
+ * `runnerShapes`. */
+export const runnerBody = (
+  motion: Motion,
+  [x, z]: GroundSpot,
+): { parts: readonly Part[]; pose: Placed } => {
+  const { parts, x: ahead, z: across, side } = runnerShapes(motion);
+  const { right, left } = solids.get(parts)!;
+  const turn = facing({ x: -across, y: 0, z: ahead }, { x: 0, y: 1, z: 0 });
+  return { parts: side < 0 ? left : right, pose: { position: { x, y: 0, z }, turn } };
+};
 
 interface Motion {
   approach: GroundSpot;

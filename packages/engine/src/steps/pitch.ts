@@ -466,7 +466,7 @@ const isRobbed = (
   caught &&
   launch !== null &&
   !isSurelyIn(...landing!, weather?.park) &&
-  battedPath(launch, 0, weather, physics, 0.5).leaves?.how === "fence";
+  battedPath(launch, 0, weather, physics, { onGround: 0.5 }).leaves?.how === "fence";
 
 /** A pitch that got away counts only when someone moved up on it, a stolen base aside. */
 const gotSomewhere = (play: At<"live">["play"], stealing: PlayerId | undefined): boolean =>

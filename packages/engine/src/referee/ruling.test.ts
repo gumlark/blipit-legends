@@ -120,3 +120,14 @@ describe("scoring a dropped throw", () => {
     expect(score(p)).toMatchObject({ batter: "double", errors: [] });
   });
 });
+
+it("scores a sacrifice fly when a teammate catches the ball that came out of a glove", () => {
+  const p = dropped({ id: "RF", receivedThrow: false, inAir: true });
+  p.caught = true;
+  p.reached = [];
+  p.runners[0]!.done = "out";
+  p.outs.push({ id: "b", at: null, how: "caught", credit: ["SS"], tick: 185 });
+  p.scored = [{ id: "a", tick: 300 }];
+  expect(score(p)).toMatchObject({ batter: "sacrificeFly", errors: [] });
+  expect(score(p).runs).toMatchObject([{ id: "a", battedIn: true }]);
+});
