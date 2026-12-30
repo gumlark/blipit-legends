@@ -7,7 +7,7 @@ import type { ZoneHelp } from "@blipit/scene3d/renderer/ballpark/timingFrame";
 import { bucketOf } from "@blipit/scene3d/timeline/bucket";
 import { sampleBall } from "@blipit/scene3d/timeline/sampling";
 
-import { type BallBasket, loadBasket } from "../../utils/ballBasket";
+import { type BallBasket, type Knock, loadBasket } from "../../utils/ballBasket";
 import type { BattingRound } from "../../utils/battingRound";
 import { battingView, comeBack, liftOver, lookAfter, refillView, RETURNS, standsOf } from "../../utils/battingView"; // prettier-ignore
 import { bodyOf, coachOf, isFullAt } from "../../utils/bucketCoach";
@@ -36,6 +36,8 @@ interface Options {
   onSeen: (seconds: number) => void;
   /** Seconds that the first pitch waits for Walt. */
   welcomesFor: () => number;
+  /** The balls that knocked on something since the last picture. */
+  onKnocks: (knocks: readonly Knock[]) => void;
   onHeard: (script: PlayScript, heard: { from: number; to: number; rate: number }) => void;
 }
 
@@ -83,6 +85,7 @@ export const useBattingPicture = (options: Options) => {
         current.carry(bucket?.pose ?? null, bucket?.isFull);
         current.stand(bucket?.body ?? []);
         const isStill = !current.step(seconds) && hadBucket === current.hasBucket;
+        if (current.knocks.length) latest.current.onKnocks(current.knocks);
         if (!isStill || drawnFor !== current) scene.fillBasket(current.balls);
         drawnFor = current;
         return;

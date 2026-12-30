@@ -72,7 +72,7 @@ test("a practice that the phone closed goes on where it was", async ({ page }) =
 
   await page.reload();
   const goOn = page.getByTestId("start-practice");
-  await expect(goOn).toHaveText(/^Go on: \d+ of \d+ hit$/);
+  await expect(goOn).toHaveText(/^Go on: contact \d+ of \d+$/);
   await expect(page.getByRole("button", { name: "Start over" })).toBeInViewport();
   await page.screenshot({ path: test.info().outputPath("go-on.png") });
   const before = await swingsKept();

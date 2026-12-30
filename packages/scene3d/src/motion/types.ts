@@ -171,6 +171,7 @@ export type MotionName =
   | "bat_plunked_fall"
   | "bat_plunked_fired"
   | "bat_step_in"
+  | "bat_nudge"
   | "bat_relax"
   | "bat_leave"
   | "bat_gloves"
@@ -297,8 +298,11 @@ export interface MotionParams {
   keeps?: boolean;
   /** `field_pivot`: radians to the left from where the ball comes from to where it goes. */
   turn?: number;
-  /** `field_shuffle`: metres to cover, radians to turn on the way, and how long it may take. */
-  slide?: { x: number; z: number; yaw: number; seconds: number };
+  /**
+   * `field_shuffle`: metres to cover, radians to turn on the way, and how long it may take.
+   * `upright` walks backward out of standing, instead of low side steps out of the ready stance.
+   */
+  slide?: { x: number; z: number; yaw: number; seconds: number; upright?: boolean };
 }
 
 /** How one pitcher throws, the same for every pitch he ever makes. */

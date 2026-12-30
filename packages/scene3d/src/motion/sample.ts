@@ -95,6 +95,7 @@ const stepSlide = ({ slide, side }: MotionParams): MotionParams["slide"] => {
     yaw: step(slide.yaw * mirror, 0.02),
     // Never longer than asked for: whatever follows is already timed.
     seconds: Math.floor(slide.seconds / 0.04 + 1e-6) * 0.04,
+    ...(slide.upright && { upright: true }),
   };
 };
 
@@ -127,7 +128,7 @@ const clipFor = (name: ClipName, params: MotionParams, target?: Vec3): ReadyClip
   const aim = name === "bat_swing" ? stepAim(params.aim) : undefined;
   const shape = SHAPED.has(name) ? stepShape(params.shape) : undefined;
   const slide = slides ? stepSlide(params) : undefined;
-  const way = slide && Object.values(slide).map((v) => v.toFixed(2));
+  const way = slide && Object.values(slide).map((v) => Number(v).toFixed(2));
   const turn = name === "field_pivot" ? stepTurn(params) : undefined;
   const level = name === "catcher_receive" && target ? heightOf(target) : undefined;
   const aside = GOES_ASIDE.has(name) ? twentieth(target?.[0] ?? 0) : undefined;
@@ -341,10 +342,11 @@ const watching = (frame: Frame, [x, y, z]: Vec3): Frame => {
 };
 
 /**
- * Whoever carries something full gives with the arm, so that it hardly goes up and down with the
- * steps. This is how much of the way the hand goes along with the body.
+ * Whoever carries something full gives with the arm, so that it goes up and down less than the body
+ * does with the steps, and still enough for the balls in a bucket to rattle. This is how much of the
+ * way the hand goes along with the body.
  */
-const SHAKEN = 0.1;
+const SHAKEN = 0.6;
 let steadyHand: Vec3 | null = null;
 const carriedLevel = (frame: Frame): Frame => {
   const torso = solveTorso(frame, REST_SKELETON);

@@ -153,8 +153,8 @@ describe("the pitch that muscles and fingers throw", () => {
           expect(forced).toBe(`forces-${form}-${kind}`);
         }
       }
-    expect(pitchWords(thrown(1).answer({ swing: false }))).toMatch(/^Fastball, 9\d mph$/);
-    expect(pitchWords(thrown(1, { name: CURVE }).answer({ swing: false }))).toMatch(
+    expect(pitchWords(thrown(1).answer({ swing: false }), false)).toMatch(/^Fastball, 9\d mph$/);
+    expect(pitchWords(thrown(1, { name: CURVE }).answer({ swing: false }), false)).toMatch(
       /^Curveball, (7|8)\d mph$/,
     );
   });

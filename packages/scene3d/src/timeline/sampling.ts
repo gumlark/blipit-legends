@@ -216,7 +216,8 @@ const strideGoesOn = (track: ActorTrack, before: ActorSegment, after: ActorSegme
  * last turn. Planting stopping steps here leaves the trail foot behind. */
 const slidesOn = (before: ActorSegment, after: ActorSegment): boolean =>
   after.motion === "field_slide" ||
-  (before.motion === "field_ready" && after.motion === "field_shuffle") ||
+  (after.motion === "field_shuffle" &&
+    (before.motion === "field_ready" || !!after.params.slide?.upright)) ||
   before.motion === "field_shuffle";
 
 /** All the runs and jogs that make up one journey with this one. */
@@ -695,7 +696,7 @@ const pushOff = (
   const falls = footfallsOf(track, seg, scale);
   const stands = standsOn(track, seg);
   const start = falls.findIndex((fall) => fall.at >= from.travelled / scale - 1e-3);
-  if (!stands || falls.length < start + 4) return undefined;
+  if (!stands || falls.length < start + 3) return undefined;
   /** When the body has gone this far; found on the path, which is straight between its keys. */
   const when = (distance: number): number => {
     const table = travelTable(track);
@@ -705,8 +706,11 @@ const pushOff = (
     const k = (distance - table[i - 1]) / Math.max(1e-6, table[i] - table[i - 1]);
     return a.t + (b.t - a.t) * clamp01(k);
   };
-  const [first, second] = [1, 2].map((n) => when(falls[start + n].at * scale) + 1e-3);
-  if (second > Math.min(next, seg.t1)) return undefined;
+  const [first, ends] = [1, 2].map((n) => when(falls[start + n].at * scale) + 1e-3);
+  const until = Math.min(next, seg.t1) - 1e-3;
+  // The second step of only two is the one he stops with. He settles as it comes down.
+  const second = falls.length === start + 3 ? Math.min(ends, until) : ends;
+  if (second > until + 1e-3 || second <= first) return undefined;
   if (Math.abs(turnedSince(track, seg.t0, second)) > ABOUT) return undefined;
   const soon = sampleRoot(track, seg.t0 + SOON);
   const way = toLocal(from, scale, [soon.at[0], groundHeight(...from.at), soon.at[1]]);
@@ -909,6 +913,7 @@ const steppingAt = (track: ActorTrack, t: number): BodyPose => {
     watching: seg.watch !== undefined,
     stopping,
     running,
+    stretching: seg.motion === "field_stretch_first",
     progress: (t - change.t0) / (change.t1 - change.t0),
     seconds: change.t1 - change.t0,
   });

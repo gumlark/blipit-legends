@@ -209,6 +209,31 @@ describe.each(SIDES)("fingers of the %s hand", (side) => {
     rig.dispose();
   });
 
+  // The handle once ran right through the little finger, where its skin has no corners to measure.
+  it.each([-20, -5, 0, 5, 12, 30])("keep their bones out of a handle at %d degrees", (lean) => {
+    const rig = rigWith(1);
+    rig.hold(side, { lean, share: 1, open: 0 });
+    const { ahead, thumb, middle } = inHand(rig, side);
+    const angle = (lean * Math.PI) / 180;
+    const along = thumb.multiplyScalar(Math.cos(angle)).addScaledVector(ahead, Math.sin(angle));
+    for (const finger of ["index", "middle", "ring", "pinky"]) {
+      const joints = [1, 2, 3].map((k) =>
+        rig.bone(`${finger}_${k}_${side}`).getWorldPosition(new Vector3()),
+      );
+      const gaps = [0, 1].flatMap((k) =>
+        [0, 0.25, 0.5, 0.75, 1].map((share) => {
+          const from = joints[k]
+            .clone()
+            .lerp(joints[k + 1], share)
+            .sub(middle);
+          return (from.addScaledVector(along, -from.dot(along)).length() - HANDLE) * 1000;
+        }),
+      );
+      expect(Math.min(...gaps), `${finger}'s bones in the handle, mm`).toBeGreaterThan(0);
+    }
+    rig.dispose();
+  });
+
   it.each([0.35, 0.45, 0.55, 0.7])("hang together in one curl at a grip of %d", (grip) => {
     const rig = rigWith(grip);
     const skin = fingersOf(hand, rig, side);

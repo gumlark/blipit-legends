@@ -1,8 +1,8 @@
 import type { ArmKey } from "../clip";
 import type { Keys } from "../tracks";
 import { DEG, lerp } from "../vec";
-import type { ClipBuilder } from "./shared";
-import { BALL_LOOK, key, READY, readyArmL, readyArmR } from "./shared";
+import type { AuthoredClip, ClipBuilder, ClipContext } from "./shared";
+import { BALL_LOOK, key, READY, readyArmL, readyArmR, STAND, standArmL, standArmR } from "./shared";
 
 /**
  * Metres of one push, step and close. Two recorded men guarding (Carnegie Mellon, 78_26 and 102_25)
@@ -14,12 +14,99 @@ export const slideSeconds = (metres: number): number => 0.36 + metres * 0.36;
 
 type Row = readonly number[];
 
+/** Metres that each step backward takes somebody who walks. */
+const BACK_STEP = 0.42;
+/** Share of the way back in which the body gets going, and in which it stops. */
+const SETS_OFF = 0.2;
+
+/**
+ * Backward out of standing and into it again, as a pitcher goes back up to the rubber with his eyes
+ * on the plate: one foot after the other, so that one is always on the ground.
+ */
+const stepsBack = ({ x, z, yaw, seconds }: NonNullable<ClipContext["slide"]>): AuthoredClip => {
+  const steps = Math.max(2, Math.round(Math.hypot(x, z) / BACK_STEP) + 1);
+  const there = (row: Row, share: number): number[] => {
+    const turn = yaw * share;
+    return [
+      row[0] * Math.cos(turn) + row[2] * Math.sin(turn) + x * share,
+      row[1],
+      row[2] * Math.cos(turn) - row[0] * Math.sin(turn) + z * share,
+    ];
+  };
+  const planted = (row: Row, share: number): number[] => [
+    ...there(row, share),
+    row[3] + (yaw * share) / DEG,
+    row[4],
+  ];
+  const feet = [STAND.footR, STAND.footL].map((row) => ({
+    row,
+    at: planted(row, 0),
+    keys: [[0, ...planted(row, 0)]],
+  }));
+  for (let n = 0; n < steps; n += 1) {
+    const foot = feet[n % 2];
+    const to = planted(foot.row, Math.min(1, (n + 1) / (steps - 1)));
+    const t = (k: number): number => ((n + k) / steps) * seconds;
+    const middle = foot.at.map((v, i) => lerp(v, to[i], 0.5));
+    const nearly = foot.at.map((v, i) => lerp(v, to[i], 0.95));
+    // He feels for the ground with the toes and lets the heel down after them.
+    foot.keys.push(
+      [t(0.02), ...foot.at],
+      [t(0.48), middle[0], 0.07, middle[2], middle[3], 14],
+      // Down onto its spot, not along the ground to it.
+      [t(0.78), nearly[0], 0.035, nearly[2], nearly[3], 12],
+      [t(0.9), ...to.slice(0, 4), 8],
+      [t(0.99), ...to],
+    );
+    foot.at = to;
+  }
+  /** Share of the way that the body has come: gets going, walks on evenly, stops. */
+  const goneBy = (s: number): number => {
+    if (s > 0.5) return 1 - goneBy(1 - s);
+    const eased = Math.min(1, s / SETS_OFF);
+    const set = SETS_OFF * (eased ** 3 - eased ** 4 / 2);
+    return (set + Math.max(0, s - SETS_OFF)) / (1 - SETS_OFF);
+  };
+  const pelvis: number[][] = [];
+  const hips: number[][] = [];
+  const chest: number[][] = [];
+  for (let n = 0; n <= steps * 6; n += 1) {
+    const s = n / (steps * 6);
+    const t = s * seconds;
+    const share = goneBy(s);
+    const ends = Math.min(1, Math.min(s, 1 - s) * 5);
+    const [px, , pz] = there(STAND.pelvis, share);
+    // Lowest while the feet are apart, and over the one that stands: the left one first.
+    const sway = Math.sin(Math.PI * s * steps);
+    const low = 0.06 + 0.015 * Math.cos(2 * Math.PI * s * steps);
+    pelvis.push([t, px + 0.03 * sway * ends, STAND.pelvis[1] - low * ends, pz]);
+    hips.push([t, STAND.hips[0] + (yaw * share) / DEG, STAND.hips[1] + 3 * ends, STAND.hips[2]]);
+    chest.push([t, STAND.chest[0], STAND.chest[1] + 3 * ends, STAND.chest[2]]);
+  }
+  const [footR, footL] = feet.map(({ keys }): Keys => keys);
+  return {
+    duration: seconds,
+    loop: false,
+    markers: {},
+    exit: { x, z, yaw },
+    pelvis,
+    hips,
+    chest,
+    look: [key(0, BALL_LOOK), [seconds, BALL_LOOK[0] + x, BALL_LOOK[1], BALL_LOOK[2] + z]],
+    armL: [[0, standArmL]],
+    armR: [[0, standArmR]],
+    footL,
+    footR,
+  };
+};
+
 /**
  * Low side steps from the ready stance back into it, as recorded of people guarding: the far leg
  * pushes, the near foot steps out, the far one closes without crossing. The hips stay down and the
  * chest square to the ball; the body drops as the feet spread and leans against the stop.
  */
 export const fieldShuffle: ClipBuilder = ({ slide }) => {
+  if (slide?.upright) return stepsBack(slide);
   const { x: dx, z: dz, yaw, seconds: end } = slide ?? { x: -1, z: 0, yaw: 0, seconds: 0.72 };
   const metres = Math.hypot(dx, dz);
   const closes = Math.max(1, Math.round(metres / CLOSE));

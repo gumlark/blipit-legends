@@ -10,6 +10,7 @@ import { isTouch } from "@blipit/broadcast/isTouch";
 import { loadingWords } from "@blipit/broadcast/loading";
 import { Laundry } from "@blipit/broadcast/renderer/scene/dirt";
 import { type SavedLooks, teamLooks } from "@blipit/broadcast/renderer/scene/teamLooks";
+import { weatherParts } from "@feat/gameplay/context/ballInPlay";
 import { HeaderPanelOpen } from "@feat/gameplay/context/headerActions";
 import Icon from "@shared/components/Icon";
 import { setGameMoment } from "@shared/utils/gameMoment";
@@ -27,15 +28,16 @@ import { standsOf } from "../../utils/battingView";
 import { contactOf } from "../../utils/contact";
 import { forgivingAt, hasClimbed, isTooHard, LEVELS, SLOWER, speedOf } from "../../utils/ladder";
 import { coneSpot, type Landing } from "../../utils/landing";
+import { FIRST_LESSON, lessonAfter, lessonWords } from "../../utils/lesson";
 import { armOf } from "../../utils/livePitch";
 import { inOneUniform } from "../../utils/matchup";
 import type { Hitter } from "../../utils/picks";
-import { chooseCall } from "../../utils/pitches";
+import { chooseCall, familyAfter } from "../../utils/pitches";
 import type { Control } from "../../utils/practiceReport";
 import { keepProgress, type Landmark, type Progress } from "../../utils/progress";
 import { swingOf } from "../../utils/swingOf";
 import { boardOf, isFarthest, NOTHING, withResult, withSwing } from "../../utils/tally";
-import { flicked, type Height, hitWords, isPerfect, isSolid, LOFT, pitchWords, readAs, resultWords, SPEED_WORDS, swingWords } from "../../utils/words"; // prettier-ignore
+import { distanceWords, flicked, type Height, hitWords, isPerfect, isSolid, LOFT, pitchWords, readAs, resultWords, SPEED_WORDS, swingWords } from "../../utils/words"; // prettier-ignore
 import PauseMenu from "../PauseMenu";
 import PitchChoice from "../PitchChoice";
 import { ContactMeter, TimingMeter } from "../SwingMeters";
@@ -43,9 +45,12 @@ import Swipe, { type SwipeLine } from "../Swipe";
 import NoPicture from "./NoPicture";
 import {
   Controls,
+  Corner,
   Feedback,
+  FlickLine,
   KeyLine,
   Lesson,
+  LevelTool,
   Result,
   resultHeight,
   Said,
@@ -55,6 +60,7 @@ import {
   Tool,
   Tools,
   TopBar,
+  Weather,
 } from "./styles";
 import { useBattingPicture } from "./useBattingPicture";
 
@@ -68,18 +74,6 @@ interface Props {
   onLeave: () => void;
 }
 
-const lessonFor = (touches: boolean, flicks: boolean) => [
-  "Just watch: the box fills up as the ball comes.",
-  touches
-    ? "Tap anywhere to swing when the box turns thick green."
-    : "Click or press Space to swing when the box turns thick green.",
-  touches
-    ? flicks
-      ? "Flick up as you swing for a fly ball, or down for a grounder."
-      : "Pause to choose whether your taps swing up, straight or down."
-    : `Hold the up arrow for a fly ball or the down arrow for a grounder.${flicks ? " A flick with the mouse works too." : ""}`,
-];
-const LESSONS = lessonFor(true, true).length;
 const TAPS = { lift: "tap_up", level: "tap_straight", low: "tap_down" } as const;
 /** Pitches until the next pitcher takes the mound. */
 const TURN = 10;
@@ -96,14 +90,13 @@ const BattingStage: React.FunctionComponent<Props> = ({
   const [touches] = React.useState(isTouch);
   /** Somebody pressed a key, so there is a keyboard, on a phone too. */
   const [hasKeys, setHasKeys] = React.useState(false);
-  const [paused, setPaused] = React.useState(false);
+  const [paused, setPaused] = React.useState<false | "menu" | "level">(false);
   const [outcome, setOutcome] = React.useState<Outcome | null>(null);
   /** A ball that was hit has shown what comes of it. */
   const [isShown, setShown] = React.useState(false);
   /** The next pitch is coming up, while there is still time to read what came of this one. */
   const [isBack, setBack] = React.useState(false);
   const [tally, setTally] = React.useState(progress?.tally ?? NOTHING);
-  const [thrown, setThrown] = React.useState(1);
   const stage = React.useRef<HTMLElement>(null);
   const canvas = React.useRef<HTMLCanvasElement>(null);
   const swipe = React.useRef<SwipeLine>(null);
@@ -114,7 +107,10 @@ const BattingStage: React.FunctionComponent<Props> = ({
   const [offer, setOffer] = React.useState<"later" | "now" | "over">("later");
   const held = React.useRef<Height | null>(null);
   const [seed] = React.useState(generateFreshSeed);
-  const lesson = settings.taught ? null : (lessonFor(touches, settings.flicks)[thrown - 1] ?? null);
+  const [lessonAt, setLessonAt] = React.useState(FIRST_LESSON);
+  const lesson = settings.taught
+    ? null
+    : lessonWords(lessonAt, { touches, flicks: settings.flicks });
   const speed = speedOf(settings.level);
   const report = usePracticeReport("batting", speed);
 
@@ -136,6 +132,12 @@ const BattingStage: React.FunctionComponent<Props> = ({
       setNews(`Level ${level + 2}! Faster pitches`);
       update({ level: level + 1 });
     } else if (level > 0 && offer === "later" && isTooHard(swings.current)) setOffer("now");
+  };
+  /** The player asks for it, here or in the pause menu. */
+  const choose = (patch: Parameters<typeof update>[0]) => {
+    if (patch.level !== undefined) report.current?.chose("level");
+    if (patch.family !== undefined) report.current?.chose("pitches");
+    update(patch);
   };
   const onSettled = (settled: Outcome) => {
     const { touched, off } = settled;
@@ -172,8 +174,7 @@ const BattingStage: React.FunctionComponent<Props> = ({
         saved: playerLooks,
         choose: (number, { kinds, pitcher }) => {
           const { family, level, taught } = latest.current.settings;
-          const easy = !taught && number <= LESSONS;
-          return chooseCall({ seed, number, kinds, pitcher, family, level, easy });
+          return chooseCall({ seed, number, kinds, pitcher, family, level, easy: !taught });
         },
         slower: () => SLOWER[latest.current.settings.level]!,
         forgiving: () => forgivingAt(latest.current.settings.level),
@@ -182,6 +183,18 @@ const BattingStage: React.FunctionComponent<Props> = ({
         onShown: (shown, landing) => latest.current.onShown(shown, landing),
       }),
   );
+
+  /** The pitch from which on a choice counts that came too late for the one on its way. */
+  const [countsFrom, setCountsFrom] = React.useState(0);
+  const { family, level: chosen } = settings;
+  const asked = React.useRef({ family, chosen });
+  React.useEffect(() => {
+    const { current: before } = asked;
+    if (before.family === family && before.chosen === chosen) return;
+    asked.current = { family, chosen };
+    const isForThis = round.chooseAgain();
+    if (before.family !== family) setCountsFrom(isForThis ? 0 : round.number + 1);
+  }, [round, family, chosen]);
 
   const [picture, setPicture] = useBroadcastSettings();
   const asksForLess = useMediaQuery("(prefers-reduced-motion: reduce)");
@@ -192,7 +205,7 @@ const BattingStage: React.FunctionComponent<Props> = ({
     [games, saved],
   );
   const { status, tryAgain, wasShown } = useLastingScene({
-    onLost: () => setPaused(true),
+    onLost: () => setPaused("menu"),
     canvas,
     settings: React.useMemo(() => ({ ...picture, watching: "tv" as const }), [picture]),
     timeOfDay: "day",
@@ -209,8 +222,8 @@ const BattingStage: React.FunctionComponent<Props> = ({
     ...{ seed, isBack: progress !== null, isReady: status.phase === "ready" },
     onTold: (told: Told) => report.current?.announced(told),
   };
-  const sound = usePracticeSound(identity, paused, visit);
-  const { onHeard, onSwing, onLanded, onSwung, welcomesFor } = sound;
+  const sound = usePracticeSound(identity, paused !== false, visit);
+  const { onHeard, onKnocks, onSwing, onLanded, onSwung, welcomesFor } = sound;
   const onShown = (shown: Outcome, landing: Landing | null) => {
     setShown(true);
     swung(shown, landing);
@@ -271,7 +284,7 @@ const BattingStage: React.FunctionComponent<Props> = ({
     status,
     round,
     basket,
-    paused,
+    paused: paused !== false,
     follows: !reducedMotion,
     covered: isSideways ? 0 : resultHeight(hasButton && !isShort),
     help: {
@@ -280,14 +293,17 @@ const BattingStage: React.FunctionComponent<Props> = ({
       isFaint: speed === "fast" || speed === "real",
     },
     onHeard,
+    onKnocks,
     welcomesFor,
     onSeen: (seconds) => report.current?.watched(seconds),
     onThrower: setArm,
     onRead,
     onNext: () => {
       setBack(true);
-      setThrown(round.number);
-      if (!settings.taught && round.number > LESSONS) update({ taught: true });
+      if (settings.taught) return;
+      const next = lessonAfter(lessonAt, outcome);
+      setLessonAt(next);
+      if (next.step === "over") update({ taught: true });
     },
   });
   const fullscreen = useFullscreen(stage);
@@ -322,7 +338,7 @@ const BattingStage: React.FunctionComponent<Props> = ({
   // The header's menu covers the picture.
   const isCovered = React.useContext(HeaderPanelOpen);
   React.useEffect(() => {
-    if (isCovered) setPaused(true);
+    if (isCovered) setPaused("menu");
   }, [isCovered]);
   // The button that was pressed is gone by now. The keyboard goes on at the picture.
   const isPlaying = isBatting && !isCovered;
@@ -334,8 +350,14 @@ const BattingStage: React.FunctionComponent<Props> = ({
   const usesTab = React.useRef(false);
   const hasFailed = status.phase === "failed";
   const scene = status.phase === "ready" ? status.scene : null;
-  const keys = React.useRef({ swing, round, paused, setPaused, hasFailed });
-  keys.current = { swing, round, paused, setPaused, hasFailed };
+  /** L and M do what a button does, too. */
+  const shortcut = (code: "KeyL" | "KeyM") => {
+    report.current?.chose("shortcut");
+    if (code === "KeyL") setPaused("level");
+    else choose({ family: familyAfter(family, round.game.kinds) });
+  };
+  const keys = React.useRef({ swing, round, paused, setPaused, hasFailed, shortcut });
+  keys.current = { swing, round, paused, setPaused, hasFailed, shortcut };
   React.useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       const { code, type, repeat, timeStamp, target } = event;
@@ -352,7 +374,7 @@ const BattingStage: React.FunctionComponent<Props> = ({
       if (isElsewhere || keys.current.hasFailed) return;
       // Choices in the pause screen use the arrows and Space themselves.
       if (keys.current.paused && code !== "KeyP") return;
-      if (/^(Space|Arrow(Up|Down)|KeyP)$/.test(code)) setHasKeys(true);
+      if (/^(Space|Arrow(Up|Down)|Key[LMP])$/.test(code)) setHasKeys(true);
       if (code === "ArrowUp" || code === "ArrowDown") {
         held.current = code === "ArrowUp" ? "lift" : "low";
         if (!repeat) keys.current.round.steer(LOFT[held.current]);
@@ -364,9 +386,11 @@ const BattingStage: React.FunctionComponent<Props> = ({
         // Also after a click on a choice, which Enter still presses.
         event.preventDefault();
         if (!repeat) keys.current.swing(timeStamp, "keyboard");
-      } else if (code === "KeyP" && !repeat) keys.current.setPaused((was) => !was);
+      } else if (repeat) return;
+      else if (code === "KeyL" || code === "KeyM") keys.current.shortcut(code);
+      else if (code === "KeyP") keys.current.setPaused((was) => (was ? false : "menu"));
     };
-    const onVisibility = () => document.hidden && keys.current.setPaused(true);
+    const onVisibility = () => document.hidden && keys.current.setPaused((was) => was || "menu");
     const onBlur = () => (held.current = null);
     const onPress = () => (usesTab.current = false);
     window.addEventListener("pointerdown", onPress, true);
@@ -429,6 +453,17 @@ const BattingStage: React.FunctionComponent<Props> = ({
   const isWide = useMediaQuery("(min-aspect-ratio: 4/5)");
   const hasKeyboard = hasKeys || !touches;
   const showsKeys = settings.keys && hasKeyboard && !isAway;
+  /** The lesson says it already, and beside a Swing button there is no room on an upright phone. */
+  const showsFlicks =
+    settings.keys &&
+    !hasKeyboard &&
+    settings.flicks &&
+    settings.taught &&
+    !isAway &&
+    (isWide || !hasButton);
+  const isHidden = paused !== false || hasFailed;
+  const { weather: conditions } = round.game.view;
+  const weather = conditions && weatherParts(conditions);
 
   return (
     <Stage
@@ -446,18 +481,24 @@ const BattingStage: React.FunctionComponent<Props> = ({
     >
       <canvas ref={canvas} aria-hidden="true" />
       {settings.swipe && settings.flicks && <Swipe ref={swipe} />}
-      <Controls hidden={paused || hasFailed} $isLeft={side === "left"}>
+      <Controls hidden={isHidden} $isLeft={side === "left"}>
         {!isAway && (!outcome || isBack) && (
           <PitchChoice
             kinds={round.game.kinds}
-            value={settings.family}
-            onChange={(family) => update({ family })}
+            value={family}
+            isLater={countsFrom > round.number}
+            onChange={(wanted) => choose({ family: wanted })}
           />
         )}
         {showsKeys && (
           <KeyLine data-testid="practice-keys">
-            Space or click: swing. Hold ↑ or ↓: swing up or down. P: pause
+            Space or click: swing. Hold ↑ or ↓: swing up or down. M: pitches. L: level. P: pause
           </KeyLine>
+        )}
+        {showsFlicks && (
+          <FlickLine data-testid="practice-flicks">
+            Tap: swing. Flick ↑ or ↓ as you tap: swing up or down
+          </FlickLine>
         )}
         <SwingButton
           type="button"
@@ -469,13 +510,29 @@ const BattingStage: React.FunctionComponent<Props> = ({
           Swing
         </SwingButton>
       </Controls>
-      <TopBar data-tool hidden={paused || hasFailed}>
-        <Tool type="button" onClick={onLeave} data-testid="practice-leave">
-          <Icon name="back" size={20} /> Players
-        </Tool>
+      <TopBar data-tool hidden={isHidden}>
+        <Corner>
+          <Tool type="button" onClick={onLeave} data-testid="practice-leave">
+            <Icon name="back" size={20} /> Players
+          </Tool>
+          {weather && !isAway && (
+            <Weather data-testid="practice-weather">
+              {weather.degrees}°, {weather.wind.replace(/ blowing| to speak of/, "")}
+            </Weather>
+          )}
+        </Corner>
         {(!isAway || tally.longest > 0) && (
           <Tally data-testid="practice-tally">
-            {!isAway && `Level ${settings.level + 1} of ${LEVELS}`}
+            {!isAway && (
+              <LevelTool
+                type="button"
+                data-testid="practice-change-level"
+                onClick={() => setPaused("level")}
+              >
+                Level {settings.level + 1} of {LEVELS}
+                <Icon name="edit" size={14} />
+              </LevelTool>
+            )}
             {!isAway && <span>{SPEED_WORDS[speed]}</span>}
             {tally.longest > 0 && (
               <span data-testid="practice-farthest">Farthest: {tally.longest} ft</span>
@@ -483,13 +540,13 @@ const BattingStage: React.FunctionComponent<Props> = ({
             {/* Sideways the park's own scoreboard is in the picture. */}
             {!isAway && !isWide && tally.swings > 0 && (
               <span>
-                {tally.touched} of {tally.swings} hit
+                Contact {tally.touched} of {tally.swings}
               </span>
             )}
           </Tally>
         )}
         <Tools>
-          <Tool type="button" aria-label="Pause" onClick={() => setPaused(true)}>
+          <Tool type="button" aria-label="Pause" onClick={() => setPaused("menu")}>
             <Icon name="pause" size={20} />
           </Tool>
           <Tool
@@ -508,11 +565,11 @@ const BattingStage: React.FunctionComponent<Props> = ({
           side={meterSide}
           isLifted={hasButton}
           isShort={isShort}
-          hidden={paused || hasFailed}
+          hidden={isHidden}
         />
       )}
       <Feedback
-        hidden={paused || hasFailed}
+        hidden={isHidden}
         $isLow={isHit}
         $isLifted={hasButton}
         $isShort={isShort && isHit}
@@ -528,7 +585,7 @@ const BattingStage: React.FunctionComponent<Props> = ({
                   {[
                     readAs(outcome.loft),
                     isShown && resultWords(outcome.event, outcome.stopped),
-                    landed !== null && `${landed} feet`,
+                    landed !== null && distanceWords(outcome.event, landed),
                   ]
                     .filter(Boolean)
                     .join(". ")}
@@ -537,7 +594,11 @@ const BattingStage: React.FunctionComponent<Props> = ({
                 {isShown && news && <small data-testid="practice-news">{news}</small>}
               </>
             )}
-            {outcome && <small data-testid="practice-pitch">{pitchWords(outcome.event)}</small>}
+            {outcome && (
+              <small data-testid="practice-pitch">
+                {pitchWords(outcome.event, SLOWER[settings.level] !== 1)}
+              </small>
+            )}
           </Said>
           {off !== null && settings.meters && <TimingMeter off={off} isGood={isGood} />}
         </Result>
@@ -548,7 +609,7 @@ const BattingStage: React.FunctionComponent<Props> = ({
               type="button"
               onClick={() => {
                 setOffer("over");
-                update({ level: settings.level - 1 });
+                choose({ level: settings.level - 1 });
               }}
             >
               Slower pitches
@@ -597,9 +658,10 @@ const BattingStage: React.FunctionComponent<Props> = ({
           isLoading={status.phase === "loading"}
           team={hitter.team}
           settings={settings}
-          update={update}
+          update={choose}
           hasKeyboard={hasKeyboard}
           takesFocus={!isCovered}
+          startsAt={paused}
           onResume={() => setPaused(false)}
           onLeave={onLeave}
         />

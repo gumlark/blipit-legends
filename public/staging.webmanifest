@@ -33,5 +33,15 @@
       "type": "image/png",
       "purpose": "monochrome"
     }
+  ],
+  "related_applications": [
+    {
+      "platform": "webapp",
+      "url": "https://staging.blipit.net/staging.webmanifest"
+    },
+    {
+      "platform": "webapp",
+      "url": "https://staging.legends.blipit.net/staging.webmanifest"
+    }
   ]
 }
