@@ -1,6 +1,7 @@
 import type { SoundId } from "@blipit/scene3d/timeline/types";
 
 import { createNoise } from "../variety";
+import { ballKnock, basketKnock, bucketKnock } from "./bucketSounds";
 import { cageNet, padding, screenNet } from "./cordNets";
 import type { Mode } from "./dsp";
 import { addModes, addNoise, finish, silence } from "./dsp";
@@ -51,6 +52,9 @@ const steps = (rate: number, noise: () => number): Float32Array => {
 };
 
 const RECIPES: Record<SoundId, Recipe> = {
+  bucket_knock: bucketKnock,
+  basket_knock: basketKnock,
+  ball_knock: ballKnock,
   bat_solid: (rate, noise) => {
     const out = silence(0.4, rate);
     addNoise(out, rate, noise, {
