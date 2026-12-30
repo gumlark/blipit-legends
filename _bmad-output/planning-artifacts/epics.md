@@ -312,6 +312,17 @@ The owner asked on 2026-12-29 for a live 3D picture without clipping and other t
 - **Done when:** The list and the count for each kind are written down, before and after. The worst kinds are gone or have a reason. A smaller version of the check runs with the tests, and fails when a kind that was fixed comes back. The owner has seen a clip from a game that wasn't used for the fixes.
 - **Order:** After 12.30, which changes the pitchers' bodies.
 
+### Story 12.34: Every bat has its own marks
+
+From playtest notes that the owner passed on, on 2026-12-30: the bats of two batters differ in color, but seem to have the same nicks and wear. The tester couldn't be sure from the broadcast's distance.
+
+In the code every bat wraps the same painted piece of wood around it, and only its color changes. So the grain and any mark in it are the same on all of them.
+
+- **First compare:** Close-ups of several bats, side by side, show what can be seen and from how near.
+- **Done when:** Bats of different players differ in grain and wear: ball marks on the barrel, a worn grip, pine tar, some nearly new. A player keeps his bat through a game. It costs no large download, and it holds up in the close-ups of batters on a phone too.
+- **When:** After the first release of `next`.
+- **Depends on:** Nothing unfinished. **Owner:** Make the 3D picture look real
+
 ## Epic 13: A ballpark and picture that pass for television
 
 The park, light, sound and cameras feel like a real broadcast.
@@ -1645,8 +1656,8 @@ Step 7 of the [one-world plan](one-physics-world/architecture.md#steps), one kin
   - Still to come: ground balls, also on a bad hop and backhanded. A throw in the dirt that the first baseman scoops. A leap at the wall, and a ball that sticks in the tip of the glove.
   - The catcher's blocks in the dirt, in [#797](https://github.com/gumlark/blipit-legends/pull/797), and slides into the real base, in [#806](https://github.com/gumlark/blipit-legends/pull/806).
   - A dropped ball bounces out through the opening of the glove, in [#811](https://github.com/gumlark/blipit-legends/pull/811).
-  - A line drive back at the pitcher, in draft [#838](https://github.com/gumlark/blipit-legends/pull/838). The owner on 2026-12-30: the liner into the pitcher's glove didn't look natural, and after three tries the movement still looks weird. It is being made anew.
-  - A hard ball drives any fielder's glove back, and elbow and forearm turn the glove to the ball instead of a wrist that folds back, in [#849](https://github.com/gumlark/blipit-legends/pull/849), reviewed.
+  - A line drive back at the pitcher, in draft [#838](https://github.com/gumlark/blipit-legends/pull/838). The owner on 2026-12-30: the liner into the pitcher's glove didn't look natural, and after three tries the movement still looked weird. The movement made anew after that "does look much better". It comes after batch 6.
+  - A hard ball drives any fielder's glove back, and elbow and forearm turn the glove to the ball instead of a wrist that folds back, in [#849](https://github.com/gumlark/blipit-legends/pull/849) and [#862](https://github.com/gumlark/blipit-legends/pull/862), in batch 6 ([#858](https://github.com/gumlark/blipit-legends/pull/858)).
   - Still to come: every pitch that the catcher takes, with foul tips and balls that get away from him. A ball taken with the bare hand. A ball that a tag or a collision knocks out of the glove.
   - Relays, pickoffs, the lob back to the pitcher and warm-ups use the same glove, so that all of them look alike.
 - **In the picture:** The glove shuts around the ball and stays shut until the bare hand takes it out, in [#738](https://github.com/gumlark/blipit-legends/pull/738).
@@ -1663,6 +1674,7 @@ The owner's wish of 2026-12-29. Rapier's character controller moves one body at 
 - **First a trial:** Everybody on the field in a skipped game, and what that costs. Whether it can replace today's rule that keeps players from going through each other. Two people who run at each other still overlapped in a first test, unless the world was stepped between the two moves.
 - **To work out with it:** Who gives way, a collision on purpose, a slide into a base and a climb at the wall. Those stay decisions of the game.
 - **Done when:** The trial's numbers are written down, and how often players touch in the majors, from a source that is named or within a stated range. The owner has seen a clip with a light and a heavy player and said yes or no. If yes, contact and its calls come about as often as that, nobody goes through a person, a wall, a rail or a mat in whole games, and the time of a skipped game stays within the limit of 18.36.
+- **State:** Draft [#860](https://github.com/gumlark/blipit-legends/pull/860), together with 18.71. The first count, in 20 games: a runner goes through a fielder about 78 times a game, nearly always at a base, because whoever covers it stands in the middle of the runner's path.
 - **Depends on:** 18.46. **Owner:** Switch to the new engine, with Make 3D players move naturally
 
 ### Story 18.48: Research: jointed players that follow our movements
@@ -1767,8 +1779,10 @@ Later that evening the owner widened it: the pitcher should push for real, with 
   - The fastball spins about 15% too little, and the slider rises too much for one.
   - The overhand fastball loads the elbow more than the strongest pitchers measured.
   - Each pitcher keeps his own delivery: the throws are learned along the first recorded one too, not only along one form for each arm slot.
-  - The games.
-- **The hand in the glove:** Before a throw the pitcher's bare hand goes into the glove through its opening and stays out of the leather, in [#846](https://github.com/gumlark/blipit-legends/pull/846), reviewed, for batch 5. The owner saw it go through on 2026-12-30.
+  - The games, in draft [#867](https://github.com/gumlark/blipit-legends/pull/867).
+  - All 28 throws learned again within what real joints can do, with spin close to the majors', in draft [#869](https://github.com/gumlark/blipit-legends/pull/869). The first ones bent the wrist up to five times as far as a real one goes.
+  - Pitches of one arm slot should leave the hand close together. From the side and from below they are up to half a meter apart in height, so a hitter could tell them apart.
+- **The hand in the glove:** Before a throw the pitcher's bare hand goes into the glove through its opening and stays out of the leather, in [#846](https://github.com/gumlark/blipit-legends/pull/846), on `next` with batch 5 ([#834](https://github.com/gumlark/blipit-legends/pull/834)). The owner saw it go through on 2026-12-30.
 - **Depends on:** 18.41. **Owner:** Plan live pitching and swinging, with Switch to the new engine for its place in the engine
 
 ### Story 18.58: One hand for pitches, throws, the bat and the glove
@@ -1809,7 +1823,7 @@ The owner on 2026-12-29: a glove should close much more, and be much more pliabl
 - **The owner sees it first:** A clip of a catch with each of the three, close up and slowed down.
 - **In steps:** First softer leather that closes further, on the gloves of 18.46. Then the shared hand (18.58) moves it from inside. The first step doesn't wait for the second.
 - **Uses what is there:** The physical gloves of [#731](https://github.com/gumlark/blipit-legends/pull/731) have the three kinds already. A first baseman's mitt isn't drawn yet.
-- **State:** The drawn glove shuts at the catch in [#738](https://github.com/gumlark/blipit-legends/pull/738). Everybody has a broken-in glove that folds shut around the ball, the catcher a padded mitt and the first baseman a long scoop, in [#772](https://github.com/gumlark/blipit-legends/pull/772). Sculpted shapes for both mitts are in [#774](https://github.com/gumlark/blipit-legends/pull/774), in batch 5 ([#834](https://github.com/gumlark/blipit-legends/pull/834)), and gloves that give with a hard catch in [#849](https://github.com/gumlark/blipit-legends/pull/849), for batch 6.
+- **State:** The drawn glove shuts at the catch in [#738](https://github.com/gumlark/blipit-legends/pull/738). Everybody has a broken-in glove that folds shut around the ball, the catcher a padded mitt and the first baseman a long scoop, in [#772](https://github.com/gumlark/blipit-legends/pull/772). Sculpted shapes for both mitts are in [#774](https://github.com/gumlark/blipit-legends/pull/774), on `next` with batch 5 ([#834](https://github.com/gumlark/blipit-legends/pull/834)). Gloves that give with a hard catch ([#849](https://github.com/gumlark/blipit-legends/pull/849), [#862](https://github.com/gumlark/blipit-legends/pull/862)) are in batch 6 ([#858](https://github.com/gumlark/blipit-legends/pull/858)).
 - **Depends on:** 18.46. **Owner:** Make 3D players move naturally, with Make the 3D picture look real
 
 ### Story 18.62: Fielders throw for real
@@ -1944,7 +1958,22 @@ The owner on 2026-12-30: a player's weight and frame should affect his running, 
 - **Real numbers first:** The numbers of today's rule are checked against times to first base and to top speed by weight and height, from public tracking data. Where nothing is found, a stated range.
 - **Done when:** A light, a middle and a heavy player with the same rating run from home to first, from first to third and after a fly, and the owner sees them side by side. Steals, infield hits, extra bases and double plays stay in balance over 10,000 games. The game is the same watched and skipped, and a league in progress goes on.
 - **Order:** Right behind 18.47, whose bodies it uses. The movement of soft parts (18.66) comes later and rests on it.
+- **State:** The second part of draft [#860](https://github.com/gumlark/blipit-legends/pull/860). Not begun.
 - **Depends on:** 18.47. **Owner:** Switch to the new engine, with Make 3D players move naturally
+
+### Story 18.72: Bunt whenever the manager says so
+
+From playtest notes that the owner passed on, on 2026-12-30. The manager can call a bunt only as a sacrifice: with a runner on first or second, fewer than two outs and fewer than two strikes. The tester expected to bunt at any count and with nobody on, as in real baseball.
+
+**Recommended, not decided yet.** The tester and we recommend it. The owner leans toward a warning instead of a refusal, but isn't sure. It is built in a preview first, and the owner tries it there before it is settled.
+
+- **Proposal:** A bunt can be called with nobody on, with any number of outs and at two strikes. At two strikes, and with two outs, the panel warns instead of refusing. A foul bunt with two strikes stays strike three.
+- **Two kinds, two names:** A bunt for a hit and a sacrifice have their own words in the panel, in the play-by-play and from the announcers. On the first the hitter runs with the bunt, on the second he gives himself up. The box score follows rule 9.08: whoever bunts for a hit and is out gets no sacrifice, even if a runner moved up.
+- **The panel:** Today Call bunt sets the sign and the game waits until Done. The tester found that extra step hard to guess. Choosing the bunt and letting the game go on become one clear step, with a way to take the sign back.
+- **Done when:** All of that works in 3D, on Radio with the field and with the keyboard. Infielders come in for a hitter who may bunt. Over thousands of games, the share of bunts that become hits stays close to the majors, with the source noted, so that bunting every time is no way to win. The computer's managers may use it too, no more often than real ones. Games in progress go on.
+- **Uses what is there:** `buntBlock` in `packages/engine/src/steps/bunt.ts` holds the limits of today, and `docs/bunting.md` the reasons for them. The scorer calls a bunt with nobody on an out or a hit already.
+- **When:** After the first release of `next`. It needs a new engine version.
+- **Depends on:** 18.41. **Owner:** Switch to the new engine, with Improve screens for new users for the panel
 
 ## Epic 19: Teams, saves, leagues and stats
 
@@ -2774,6 +2803,26 @@ Found while looking for the reason in 22.31. Of the 146 files in the update to 3
 
 - **Done when:** An update is ready without waiting for the help. The help is saved right afterwards and still works offline, always in the version of the game.
 - **Depends on:** 22.31. **Owner:** Run releases, analytics and search
+
+### Story 22.34: Move to Node 26
+
+The owner asked on 2026-12-30 whether the app's Node version should be updated, with Node 26 on his own computer. BlipIt is built and tested with Node 24. Players don't notice it: nothing of Node runs in their browser.
+
+- **No hurry:** Node 26 has long-term support since 2026-10-28. Node 24 still gets security fixes until 2028-04-30.
+- **A small pull request of its own:** `.nvmrc`, which all GitHub checks read, and `engines` in `package.json`, which Vercel follows ([its versions](https://vercel.com/docs/functions/runtimes/node-js/node-js-versions)). Then the pages that name Node 24, and the commands for the Playwright container. Vercel's own setting is put on 26 too, so that both say the same.
+- **Done when:** All checks pass on 26: units, browsers, the 3D pictures, the help site and the release run. The same seeds give the same games as on 24. A preview and staging are built with 26. Whoever has 24 on their computer gets a clear word on how to switch, with NVM or without.
+- **When:** Our proposal, not answered by the owner yet: right after the first release of `next`. Before it, a red check should have one possible cause less.
+- **Depends on:** Nothing unfinished. **Owner:** Run releases, analytics and search
+
+### Story 22.35: Update now does something on a poor connection
+
+On a phone, Update now did nothing on 2026-12-30: no reload and no word.
+
+- **Done when:** A tap on Update now always shows at once that something happens. If the new version can't be fetched, it says so and can be tried again, and the game in progress is kept. A browser test does it on a slow and on a broken connection.
+- **State:** In `master` since 2026-12-30 with [#863](https://github.com/gumlark/blipit-legends/pull/863), for the release after 3.14.0.
+- **Known gap:** While a second window still holds the old version, reloading the updated window brings the old one back until it lets go.
+- **Later:** The service worker gives up its own stuck downloads when it is asked to let go. Then the way around it is hardly ever needed.
+- **Depends on:** Nothing unfinished. **Owner:** Run releases, analytics and search
 
 ## Epic 23: Later, once the current work is in
 
@@ -3706,6 +3755,26 @@ Two things between practice pitches that didn't look right. The pitcher shuffled
 When the pitcher's basket is empty in batting practice, the catcher threw new balls into it from beside the cage. Now a coach comes out of the dugout with a full bucket, waits off to the side while the last balls are thrown, walks up, pours them in and goes back. The balls are real ones in Rapier: none appears, and none follows a drawn path.
 
 - **Done when:** No ball leaves the bucket before he pours, none goes through it or through him, and those that miss the basket roll away. The pitcher never reaches into an empty basket. The wait stays below 10 seconds, at any frame rate and for both arms. Changing the pitcher's arm on the way gives no second bucket. The owner has seen the clip.
-- **State:** [#844](https://github.com/gumlark/blipit-legends/pull/844), reviewed. The owner on 2026-12-30: two balls dropped out before the pour, since he lifted the bucket too fast. He lifts it smoothly now, and in 32 refills of an independent check none left it early or went through him.
+- **State:** [#844](https://github.com/gumlark/blipit-legends/pull/844), live since 2026-12-30 with 3.14.0. The owner on 2026-12-30: two balls dropped out before the pour, since he lifted the bucket too fast. He lifts it smoothly now, and in 32 refills of an independent check none left it early or went through him.
+- **His sound:** The balls rattle and clatter with sounds cut from recordings of real baseballs, in `master` since 2026-12-30 with [#856](https://github.com/gumlark/blipit-legends/pull/856), for the release after 3.14.0. The first ones, which were computed, sounded like ping pong balls to the owner.
 - **Later:** If the pitcher's arm is changed while the coach waits, another one walks all the way from the other dugout, about 17 seconds.
+- **Depends on:** 27.31. **Owner:** Plan live pitching and swinging
+
+### Story 27.33: Side replays while Walt jokes
+
+The owner on 2026-12-30, after a clip from the side of a hitter who knocks away the ball that hit him: "we can add replays like this for walt quips too".
+
+- **What it does:** Now and then batting practice shows the last pitch once more from the side, while Walt says one of his recorded lines about it: a pitch that hit the hitter, a big miss, a monster home run.
+- **Done when:** The replay shows what really happened, and the line fits it. It is short and stays rare, never before every pitch, and the next pitch waits for it. A tap, a click or a key skips it at once and never counts as a swing. One switch turns it off, together with the replays of 27.26. With less motion turned on in the device's settings, it doesn't start by itself. Without Walt's voice there is no such replay, only those of 27.26.
+- **Our reading, not the owner's words:** short, rare, easy to skip and with a switch. The owner sees a clip before it goes out.
+- **When:** After the first release of `next`. Built together with 27.26, which needs the same replay.
+- **Depends on:** 27.23. Walt's lines for practice are there since 3.14.0. **Owner:** Plan live pitching and swinging, with Improve sound and announcers
+
+### Story 27.34: The hitter who got hit, and a lesson that waits
+
+Two things from playing batting practice on 2026-12-30. A pitch that hit the hitter was called a ball, and it lay at his feet for the rest of the round. And the first lesson went on to fly balls and grounders after a swing that missed.
+
+- **The hitter:** The words say that it hit him. Once it stops hurting he knocks the ball away with the bat, as fast as the bat really sends it, and steps back in. The pitcher waits for him.
+- **The lesson:** It stays with the timing until the bat has met the ball, says whether the last swing came too soon or too late, and goes on after three tries.
+- **Pull requests:** [#868](https://github.com/gumlark/blipit-legends/pull/868), [#871](https://github.com/gumlark/blipit-legends/pull/871)
 - **Depends on:** 27.31. **Owner:** Plan live pitching and swinging
