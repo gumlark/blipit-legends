@@ -268,7 +268,9 @@ vec3 groundColor(vec3 world, vec3 toEye) {
   color = mix(color, vec3(0.50, 0.42, 0.36), smear * 0.42);
   float dust = max(band(b - 0.05, 0.05, 0.16), band(a - 0.05, 0.05, 0.16)) * laid * step(0.3, wall) * step(-0.1, min(a, b)) * outOfBox;
   color = mix(color, vec3(0.62, 0.58, 0.53), dust * 0.28 * thin);
-  color = mix(color, vec3(0.80, 0.79, 0.76), clamp(chalk, 0.0, 0.94));
+  // Any whiter, and in the sun it burns out to one flat white without a grain in it.
+  vec3 lime = vec3(0.68, 0.67, 0.64) * (0.84 + 0.2 * near.g + 0.2 * (thin - 0.5));
+  color = mix(color, lime, clamp(chalk, 0.0, 0.94));
 
   gRough = mix(0.93, 0.97, bare) - 0.22 * max(damp * dirt, soaked) * (1.0 - clamp(chalk, 0.0, 1.0));
   gBump = mix(min(blade, 0.8) * 0.8, min(grit.g, 1.6) * 0.16 + near.g * 0.3 - worn * near.b * 0.8, bare) ;

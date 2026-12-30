@@ -61,6 +61,31 @@ describe("a ball the camera follows", () => {
   });
 });
 
+describe("a ball that lies on the ground near the camera", () => {
+  const shown = (up: number, from: "near" | null = "near") => {
+    const scene = new Scene();
+    const view = new BallView(scene);
+    const camera = new PerspectiveCamera(44, 0.5);
+    camera.position.set(-0.25, 1.7, 5);
+    view.follow(from);
+    const at = [0.75, BALL_RADIUS + up, 1.15] as const;
+    view.update(at, { ball: [{ t0: 0, t1: 9, kind: "dead", at }], time: 1 }, camera);
+    return scene.children[0] as Mesh<BufferGeometry, ReturnType<typeof baseballMaterial>>;
+  };
+  it("does not shine, also while everybody looks at it, and shines again once it is up", () => {
+    expect(shown(0).material.emissiveIntensity).toBeLessThan(0.02);
+    expect(shown(0, null).material.emissiveIntensity).toBeLessThan(0.02);
+    expect(shown(2).material.emissiveIntensity).toBeGreaterThan(0.3);
+  });
+  it("takes its light from the ground, and lies on it and not in it", () => {
+    const [low, high] = [shown(0), shown(2)];
+    expect(low.material.userData.around.ground.value).toBe(1);
+    expect(high.material.userData.around.ground.value).toBe(0);
+    expect(low.position.y).toBe(BALL_RADIUS);
+    expect(high.position.y).toBe(BALL_RADIUS + 2);
+  });
+});
+
 describe("the turn of a ball", () => {
   const turnedAt = (metres: number) => {
     const scene = new Scene();
@@ -117,7 +142,14 @@ describe("the ball that is drawn", () => {
     const shader = { vertexShader, fragmentShader, uniforms: {} as Record<string, unknown> };
     material.onBeforeCompile(shader as never, null as never);
     expect(shader.vertexShader).toContain("vSeam = seam");
-    for (const part of ["threadOf(vSeam", "0.85, thread", "bumped(-vView", "*= diffuseColor.rgb;"])
+    for (const part of [
+      "threadOf(vSeam",
+      "0.85, thread",
+      "bumped(-vView",
+      "*= diffuseColor.rgb;",
+      "soil *",
+      "*= fromBelow",
+    ])
       expect(shader.fragmentShader).toContain(part);
     expect(shader.uniforms.smear).toBe(material.userData.smear);
   });

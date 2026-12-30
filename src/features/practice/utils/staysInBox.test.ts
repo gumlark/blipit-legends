@@ -33,12 +33,12 @@ const teamOf = (bats: "L" | "R" | "S"): TeamWithRoster => {
   return makeTeam({ id: "aa", roster: { ...roster, lineup } });
 };
 
-const roundOf = (game: (number: number) => PracticeGame, slower: number, isEmpty = () => false) =>
+const roundOf = (game: (number: number) => PracticeGame, slower: number, ballsLeft = () => 9) =>
   new BattingRound({
     game,
     choose: (n, kinds) => ({ kind: kinds[n % kinds.length]!, target: { x: 0, y: 0 } }),
     slower: () => slower,
-    isEmpty,
+    ballsLeft,
     onSettled: () => {},
   });
 
@@ -130,9 +130,9 @@ describe("the hitter between two pitches", () => {
     ).toEqual([]);
   });
 
-  it("stays there while the catcher throws more balls", () => {
+  it("stays there while the coach pours more balls", () => {
     const game = pitcherOf(teamOf("R"), 3, 0);
-    expect(strays(roundOf(() => game, 1, () => true), 5)).toEqual([]); // prettier-ignore
+    expect(strays(roundOf(() => game, 1, () => 0), 5)).toEqual([]); // prettier-ignore
   });
 
   it("stands ready on the other side at once for a pitcher with the other arm", () => {

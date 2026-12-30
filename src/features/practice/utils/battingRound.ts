@@ -2,8 +2,6 @@ import type { SavedPlayerLooks } from "@blipit/broadcast/timeline/physique";
 import type { PitchEvent } from "@feat/gameplay/context/playEvents";
 import type { PitchCall, PracticeGame, PracticePitch } from "@feat/gameplay/engineAdapter/practice";
 
-import { FLIES } from "./ballBasket";
-import type { Toss } from "./catcherThrows";
 import { CRAWLS, type Downswing, startsDown } from "./downswing";
 import { followOn, isDelivery } from "./followOn";
 import type { Stop } from "./intoTheNet";
@@ -58,8 +56,8 @@ interface Options {
   slower: () => number;
   /** How much the bat makes up for. */
   forgiving?: () => Forgiving;
-  /** Whether the pitcher has no ball left to throw, so that the catcher throws him more first. */
-  isEmpty?: () => boolean;
+  /** How many balls the pitcher still has in his basket. With none left the coach pours him more. */
+  ballsLeft?: () => number | undefined;
   /** The bat has met the ball or missed it, or the ball has gone by. */
   onSettled: (outcome: Outcome) => void;
   /**
@@ -111,9 +109,10 @@ export class BattingRound {
   number = 0;
   /** When the pitcher has the ball in his hand. */
   takes = 0;
+  /** The coach has only just come out with a full bucket. */
+  isNewBucket = false;
+  private pours = false;
   private begins = 0;
-  /** What the catcher throws to the basket before this pitch. */
-  tosses: Toss[] = [];
   /** The pitcher on the mound. */
   game!: PracticeGame;
   private pitch!: PracticePitch;
@@ -160,10 +159,9 @@ export class BattingRound {
     return this.time < this.live.release;
   }
 
-  /** The catcher is at it, and what he threw is still on its way. */
+  /** The coach is on his way to the basket with more balls, or pours them in. */
   get isRefilling(): boolean {
-    const last = this.tosses.at(-1);
-    return last !== undefined && this.time < last.t + FLIES;
+    return this.pours && this.time < this.takes;
   }
 
   /** When the pitcher starts to throw. Until then there is time to read what came of the last one. */
@@ -212,16 +210,17 @@ export class BattingRound {
   }
 
   next(): void {
-    const { game, choose, saved, slower, isEmpty } = this.options;
+    const { game, choose, saved, slower, ballsLeft } = this.options;
     const left = this.number > 0 ? { script: this.live.script, time: this.time } : null;
     this.number += 1;
     this.game = game(this.number);
     this.pitch = this.game.pitch(this.number, choose(this.number, this.game.kinds));
     this.watched = this.pitch.answer({ swing: false });
-    const { pitch, begins, takes, tosses } = followOn(showPitch(this.watched, saved), left, isEmpty?.()); // prettier-ignore
+    const { pitch, begins, takes, pours, isNewBucket } = followOn(showPitch(this.watched, saved), left, ballsLeft?.()); // prettier-ignore
     this.live = pitch;
     this.takes = takes;
-    this.tosses = tosses;
+    this.pours = pours;
+    this.isNewBucket = isNewBucket;
     this.slow = slower();
     this.forgiving = this.options.forgiving?.() ?? { timing: 1, read: 1 };
     this.started = this.swung = null;

@@ -6,13 +6,14 @@ import { GREETING } from "./clips/celebrating";
 import { RUN_CATCH } from "./clips/fieldAir";
 import { CARRYING, POURING, PULLING, PUSHING } from "./clips/groundsWork";
 import type { AuthoredClip, ClipContext, ContactKind, MotionExit } from "./clips/shared";
-import { finishFrame, type Frame } from "./frame";
+import { finishFrame, type Frame, placeArm, reachGoal } from "./frame";
 import { type Footfall, gaitFrame, type Journey, planFootfalls, WALK } from "./gait";
 import { mirrorPose, mirrorVec } from "./pose";
 import { applyReach, ballPoint, leanInto, palmPoint, solePoint } from "./reach";
 import { RECORDED_STRIDES } from "./recorded/people";
 import { CLIPS, GAITS, isLocomotion, type LocomotionName } from "./registry";
-import { BAT } from "./skeleton";
+import { BAT, REST_SKELETON } from "./skeleton";
+import { solveTorso } from "./solver";
 import type {
   BodyPose,
   GetMotionInfo,
@@ -135,7 +136,10 @@ const clipFor = (name: ClipName, params: MotionParams, target?: Vec3): ReadyClip
     ({ at, fingers, shown }) => `${fingers}@${at.toFixed(2)}+${shown.toFixed(2)}`,
   );
   const reads = name === "pitch_sign_nod" ? twentieth(params.reads ?? 0) : undefined;
-  const height = name.startsWith("rail_") ? Math.round((params.height ?? 1) * 50) / 50 : undefined;
+  const height =
+    name.startsWith("rail_") || name === "bucket_pour"
+      ? Math.round((params.height ?? 1) * 50) / 50
+      : undefined;
   const side = ONE_SIDED.has(name) ? params.side : "R";
   const id = `${name}|${running}|${clear}|${keeps}|${style}|${side}|${far}|${aim?.pull}|${aim?.loft}|${shape}|${way}|${turn}|${level}|${height}|${given}|${reads}|${form && Object.values(form).map((v) => v.toFixed(2))}`;
   const kept = slides || signs ? slideCache : form ? pitchCache : cache;
@@ -328,6 +332,20 @@ const watching = (frame: Frame, [x, y, z]: Vec3): Frame => {
   };
 };
 
+/**
+ * Whoever carries something full gives with the arm, so that it hardly goes up and down with the
+ * steps. This is how much of the way the hand goes along with the body.
+ */
+const SHAKEN = 0.1;
+let steadyHand: Vec3 | null = null;
+const carriedLevel = (frame: Frame): Frame => {
+  const torso = solveTorso(frame, REST_SKELETON);
+  const { wrist } = placeArm(torso, "r", CARRYING);
+  steadyHand ??= sampleMotion("bucket_hold", 0, { side: "R" }).handR;
+  const armR = reachGoal(torso, "r", mix(steadyHand, wrist, SHAKEN), CARRYING);
+  return { ...frame, armR, gripR: 1 };
+};
+
 const sampleLocomotion = (name: LocomotionName, t: number, params: MotionParams, target?: Vec3) => {
   const gait = GAITS[name];
   const speed = params.speed ?? gait.speed;
@@ -350,6 +368,7 @@ const sampleLocomotion = (name: LocomotionName, t: number, params: MotionParams,
     const armR = unpackArm(mixRow(packArm(frame.armR), packArm(GREETING.arm), GREETING.held));
     return finishFrame({ ...frame, armR, gripR: 0.05 });
   }
+  if (name === "bucket_walk" || name === "bucket_jog") return finishFrame(carriedLevel(frame));
   if (name === "crew_pull" || name === "crew_cart" || name === "crew_carry") {
     const held = name === "crew_pull" ? PULLING : CARRYING;
     const { armL, armR } = name === "crew_cart" ? PUSHING : { armL: frame.armL, armR: held };
