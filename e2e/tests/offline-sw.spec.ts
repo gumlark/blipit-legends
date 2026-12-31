@@ -92,6 +92,19 @@ test.describe("Offline — service worker navigation fallback", { tag: "@desktop
       const other = await context.newPage();
       await other.goto("/");
       await expect(other.getByTestId("home-screen")).toBeVisible();
+      // Model a lazy module from the live page's build that the next manifest omits.
+      const oldChunk = "/assets/SavesPage-oldBuild.js";
+      await other.evaluate(async (url) => {
+        const name = (await caches.keys()).find((key) => key.includes("precache"));
+        if (!name) throw new Error("Missing installed app");
+        const installed = await caches.open(name);
+        await installed.put(
+          url,
+          new Response("export default 'old saves'", {
+            headers: { "Content-Type": "text/javascript" },
+          }),
+        );
+      }, oldChunk);
       const opened = await other.evaluate(() => performance.timeOrigin);
       await page.evaluate(async () => void (await navigator.serviceWorker.register("/sw.js?next")));
       await other.getByRole("button", { name: "Later", exact: true }).click();
@@ -122,6 +135,11 @@ test.describe("Offline — service worker navigation fallback", { tag: "@desktop
       );
       expect(reloads).toEqual([`reload ${page.url()}`]);
       expect(commits).toBe(1);
+      expect(await other.evaluate(() => performance.timeOrigin)).toBe(opened);
+      await context.setOffline(true);
+      expect(await other.evaluate(async (url) => (await import(url)).default, oldChunk)).toBe(
+        "old saves",
+      );
       expect(await other.evaluate(() => performance.timeOrigin)).toBe(opened);
       await other.close();
       await session.detach();

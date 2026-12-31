@@ -34,6 +34,10 @@ Chromium ran against the built app and its generated service worker on loopback 
 
 All 34 focused hook and save-gate tests and the three offline service worker browser tests passed. Coverage includes takeover during both asynchronous fallback operations, a replacement worker, a failed message, an offline retry, an unchanged controller and a second tab. The exact cause of every observed startup remains unconfirmed.
 
+## Review follow-up
+
+An older tab could lose lazy modules when the new worker removed retired files. A seeded old SavesPage module failed to import offline after takeover. Keep retired hashed app scripts and styles for the original open clients and prune them on a later activation after those clients leave. The same two-tab browser test now imports the retired module offline without reloading. All three browser cases passed again.
+
 ## Suggested review order
 
 1. Inspect registration and the handoff in src/shared/hooks/useServiceWorkerUpdate.ts.
