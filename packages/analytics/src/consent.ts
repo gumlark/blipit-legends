@@ -88,7 +88,10 @@ export function consent(win: Window, environment: Reporter["environment"], mayRe
   const keptAnswer = (): Answer | undefined => {
     if (!mayRemember) return;
     const kept = sharedChoice();
-    if (kept?.answer === "yes") renewId(win, kept.at);
+    if (kept?.answer === "yes") {
+      if (kept.offline && !readId(win)) writeChoice(win, { answer: "yes", at: kept.at });
+      renewId(win, kept.at);
+    }
     return kept?.answer;
   };
   /** Hands this site's older answer to the shared cookie, and makes no ID. */

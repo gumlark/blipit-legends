@@ -9,6 +9,7 @@ import type { Answer } from "./types";
 export interface Choice {
   answer: Answer;
   offline?: true;
+  revision?: number;
   at: number;
 }
 
@@ -55,10 +56,16 @@ const writeCookie = (win: Window, name: string, value: string, lastsMs: number):
 
 export const readChoice = (win: Window): Choice | undefined => {
   try {
-    const { a, at, offline } = JSON.parse(decodeURIComponent(readCookie(win, ANSWER)!));
+    const { a, at, offline, revision } = JSON.parse(decodeURIComponent(readCookie(win, ANSWER)!));
     if (a === "off") return { answer: a, at: Date.now() };
     if ((a === "yes" || a === "no") && validAge(at))
-      return { answer: a, at, ...(a === "yes" && offline === 1 && { offline: true as const }) };
+      return {
+        answer: a,
+        at,
+        ...(a === "yes" &&
+          Number.isSafeInteger(revision) &&
+          revision > 0 && { revision, ...(offline === 1 && { offline: true as const }) }),
+      };
   } catch {
     /* No answer yet, or a damaged one. */
   }
@@ -70,7 +77,7 @@ export const readId = (win: Window): string | undefined => {
 };
 
 /** Only a yes has an ID: any other answer deletes it. */
-export const writeChoice = (win: Window, { answer, at }: Choice): void => {
+export const writeChoice = (win: Window, { answer, at, offline, revision }: Choice): void => {
   // The day only: a time to the millisecond would nearly single out a player who declined.
   const day = answer === "off" ? undefined : Math.floor(at / DAY_MS) * DAY_MS;
   const lasts = day === undefined ? OFF_LASTS_MS : day + ANSWER_LASTS_MS - Date.now();
@@ -81,6 +88,7 @@ export const writeChoice = (win: Window, { answer, at }: Choice): void => {
       JSON.stringify({
         a: answer,
         at: day,
+        ...(answer === "yes" && revision && { revision, ...(offline && { offline: 1 }) }),
         ...(answer === "yes" && chooserDisclosed() && { chooser: 1 }),
       }),
     ),

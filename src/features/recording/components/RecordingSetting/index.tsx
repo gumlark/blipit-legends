@@ -1,7 +1,14 @@
 import * as React from "react";
 
 import { SHOWN_IN_RECORDINGS } from "@feat/recording/masking";
-import { answerQuestion, canAsk, currentAnswer, onAnswer } from "@feat/recording/recording";
+import {
+  answerQuestion,
+  canAsk,
+  currentAnswer,
+  offlineCounts,
+  onAnswer,
+  setOfflineCounts,
+} from "@feat/recording/recording";
 
 import { POLICY } from "../policy";
 import { Choice, Note, Setting } from "./styles";
@@ -9,6 +16,8 @@ import { Choice, Note, Setting } from "./styles";
 /** Where players change their answer to RecordingQuestion. */
 const RecordingSetting: React.FunctionComponent = () => {
   const answer = React.useSyncExternalStore(onAnswer, currentAnswer);
+  const offline = React.useSyncExternalStore(onAnswer, offlineCounts);
+  const description = React.useId();
   if (!canAsk()) return null;
   return (
     <Setting role="group" aria-label="Recording and counting" {...SHOWN_IN_RECORDINGS}>
@@ -36,6 +45,24 @@ const RecordingSetting: React.FunctionComponent = () => {
           Full privacy policy
         </a>
       </Note>
+      {answer === "yes" && window.blipitReport?.setOfflineCounts && (
+        <>
+          <Choice>
+            <input
+              type="checkbox"
+              checked={offline}
+              aria-describedby={description}
+              onChange={(event) => setOfflineCounts(event.target.checked)}
+            />
+            Count offline play
+          </Choice>
+          <Note id={description}>
+            Both Legends addresses can each store up to 100 events (32 KiB) for up to a day and send
+            them with your browser ID when you reconnect. No recordings or saves. Turn this off to
+            discard unsent counts. Offline play works either way.
+          </Note>
+        </>
+      )}
     </Setting>
   );
 };

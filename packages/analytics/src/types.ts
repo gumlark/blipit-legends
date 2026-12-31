@@ -10,8 +10,9 @@ export interface Reporter {
   attach: (capture: (event: VisitEvent) => void) => void;
   waitForPage?: (path: string) => void;
   onProfileChange?: () => void;
+  setOfflineCounts?: (enabled: boolean) => void;
   offlineGrant?: () =>
-    | { browserId: string; expiresAt: number; production: true; offline: true }
+    | { browserId: string; revision: number; expiresAt: number; production: true; offline: true }
     | undefined;
   flushOffline?: () => void;
   purgeOffline?: () => void;

@@ -1148,10 +1148,14 @@ it("keeps offline permission separate and gates reconnect on live profile cleara
   const first = visit(HOME).page.blipitReport!;
   first.setAnswer("yes");
   expect(first.offlineGrant?.()).toBeUndefined();
-  const entry = jar.get("blipit_player")!;
-  entry.value = encodeURIComponent(
-    JSON.stringify({ ...JSON.parse(decodeURIComponent(entry.value)), offline: 1 }),
-  );
+  const until = jar.get("blipit_player")!.until;
+  first.setOfflineCounts!(true);
+  expect(jar.get("blipit_player")!.until).toBeLessThanOrEqual(until + 1000);
+  expect(first.offlineGrant?.()?.revision).toBe(1);
+  first.setOfflineCounts!(false);
+  expect(first.offlineGrant?.()).toBeUndefined();
+  first.setOfflineCounts!(true);
+  expect(first.offlineGrant?.()?.revision).toBe(3);
   vi.spyOn(profileReadiness, "requiresClearance").mockReturnValue(true);
   const game = visit(HOME, { onLine: false });
   const report = game.page.blipitReport!;
@@ -1166,4 +1170,24 @@ it("keeps offline permission separate and gates reconnect on live profile cleara
   expect(report.offlineGrant?.()?.browserId).toBe(first.tabId);
   report.setAnswer("no");
   expect(report.offlineGrant?.()).toBeUndefined();
+});
+
+it.each([{ globalPrivacyControl: true }, { doNotTrack: "1" }])(
+  "clears the offline choice on private startup (%o)",
+  (privacy) => {
+    const first = visit(HOME).page.blipitReport!;
+    first.setAnswer("yes");
+    first.setOfflineCounts!(true);
+    localStorage.setItem("blipit:offlineRevision", "1");
+    visit(HOME, privacy);
+    expect(localStorage.getItem("blipit:offlineRevision")).toBeNull();
+    expect(visit(HOME).page.blipitReport!.offlineGrant?.()).toBeUndefined();
+  },
+);
+it("does not carry offline permission over to a replacement ID", () => {
+  const first = visit(HOME).page.blipitReport!;
+  first.setAnswer("yes");
+  first.setOfflineCounts!(true);
+  jar.delete("blipit_id");
+  expect(visit(HOME).page.blipitReport!.offlineGrant?.()).toBeUndefined();
 });

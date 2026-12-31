@@ -8,27 +8,6 @@ import https from "node:https";
 import { createRequire } from "node:module";
 import path from "node:path";
 import { build } from "vite";
-async function buildFixture() {
-  let injected = false;
-  await build({
-    logLevel: "warn",
-    plugins: [
-      {
-        name: "test-only-offline-permission",
-        enforce: "pre",
-        transform(code, file) {
-          if (!file.endsWith("/src/shared/utils/offline.ts")) return;
-          const gate = "const released = () => false;";
-          assert.ok(code.includes(gate));
-          injected = true;
-          return code.replace(gate, "const released = () => true;");
-        },
-      },
-    ],
-  });
-  assert.ok(injected);
-}
-
 function certificate() {
   const temp = fs.mkdtempSync(path.resolve(".offline-cert-"));
   try {
@@ -228,7 +207,7 @@ async function scenario(host, withdraw) {
     await ctx.addCookies([
       {
         name: "blipit_player",
-        value: encodeURIComponent(JSON.stringify({ a: "yes", at, offline: 1 })),
+        value: encodeURIComponent(JSON.stringify({ a: "yes", at })),
         domain: ".blipit.net",
         path: "/",
       },
@@ -242,6 +221,20 @@ async function scenario(host, withdraw) {
     await p.goto("/", { waitUntil: "domcontentloaded" });
     await p.getByTestId("home-screen").waitFor();
     await p.waitForFunction((id) => window.blipitReport?.browserProfileId?.() === id, id);
+    await p.getByRole("button", { name: "Settings" }).click();
+    const toggle = p.getByRole("checkbox", { name: "Count offline play" });
+    await expect(toggle).not.toBeChecked();
+    if (withdraw) await p.setViewportSize({ width: 390, height: 844 });
+    await toggle.scrollIntoViewIfNeeded();
+    await toggle.focus();
+    await p.keyboard.press("Space");
+    await expect(toggle).toBeChecked();
+    await p.waitForFunction(() => localStorage.getItem("blipit:offlineRevision") === "1");
+    await toggle.uncheck();
+    await p.waitForFunction(() => !localStorage.getItem("blipit:offlineRevision"));
+    await toggle.check();
+    await p.waitForFunction(() => localStorage.getItem("blipit:offlineRevision") === "3");
+    await p.keyboard.press("Escape");
     await p.evaluate(() => navigator.serviceWorker.register("/sw.js").then(() => true));
     await p.waitForFunction(() => navigator.serviceWorker.controller !== null, null, {
       timeout: 35000,
@@ -326,11 +319,11 @@ async function scenario(host, withdraw) {
   }
 }
 
-// An existing build is never overwritten. The injected build cannot be reused for release.
+// An existing build is never overwritten. The test uses the normal game build.
 assert.ok(fs.existsSync("src/shared/utils/offline.ts"));
 fs.mkdirSync("dist");
 try {
-  await buildFixture();
+  await build({ logLevel: "warn" });
   await scenario("blipit.net", false);
   await scenario("legends.blipit.net", true);
 } finally {

@@ -31,7 +31,8 @@ it("requires an affirmative offline marker distinct from the recording answer", 
   const answer = (a: string, offline?: number) =>
     readChoice({
       document: {
-        cookie: "blipit_player=" + encodeURIComponent(JSON.stringify({ a, at, offline })),
+        cookie:
+          "blipit_player=" + encodeURIComponent(JSON.stringify({ a, at, offline, revision: 1 })),
       },
     } as Window);
   expect(answer("yes")?.offline).toBeUndefined();
