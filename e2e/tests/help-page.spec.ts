@@ -141,6 +141,18 @@ test.describe("The main theme in the help", { tag: "@desktop-only" }, () => {
     expect(await page.evaluate(() => localStorage.getItem("musicVolume"))).toBe("0.3");
     const otherTab = await page.context().newPage();
     await otherTab.goto("/help/");
+    await otherTab.evaluate(() =>
+      localStorage.setItem("broadcastSettings", JSON.stringify({ soundOff: true })),
+    );
+    const muted = page.getByRole("button", { name: "Sound muted in Settings" });
+    await expect(muted).toBeDisabled();
+    await page.reload();
+    await expect(muted).toBeDisabled();
+    expect(await page.evaluate(() => localStorage.getItem("musicVolume"))).toBe("0.3");
+    await otherTab.evaluate(() =>
+      localStorage.setItem("broadcastSettings", JSON.stringify({ sound: 0.5 })),
+    );
+    await expect(page.getByRole("button", { name: "Mute music" })).toBeVisible();
     await otherTab.evaluate(() => localStorage.setItem("musicVolume", "0"));
     await otherTab.close();
     await expect(page.getByRole("button", { name: "Unmute music" })).toBeVisible();

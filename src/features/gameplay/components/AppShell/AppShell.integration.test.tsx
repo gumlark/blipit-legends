@@ -87,6 +87,26 @@ it("mutes the menu theme through All volumes and restores focus on Escape", asyn
   expect(settings).toHaveFocus();
 });
 
+it("restores a legacy announcements mute without lifting Sound or changing the mix", async () => {
+  localStorage.setItem("announcementVolume", "0");
+  localStorage.setItem("announcementVolumeBeforeMute", "0.45");
+  localStorage.setItem(
+    "broadcastSettings",
+    JSON.stringify({ soundOff: true, volumes: { booth: 0.35, pa: 0.2 } }),
+  );
+  const { panel, user } = await openSettings("/");
+  await user.click(await panel.findByRole("button", { name: /^All volumes/ }));
+  const commentary = panel.getByLabelText("Commentary volume");
+  const pa = panel.getByLabelText("Stadium announcer volume");
+  expect(commentary).toBeDisabled();
+  expect(pa).toHaveValue("0");
+  await user.click(panel.getByRole("button", { name: "Unmute announcements and PA" }));
+  expect(commentary).toHaveValue("35");
+  expect(pa).toHaveValue("20");
+  expect(localStorage.getItem("announcementVolume")).toBe("0.45");
+  expect(panel.getByRole("button", { name: "Unmute sound" })).toBeVisible();
+});
+
 it("keeps the three original controls in the game header", async () => {
   const { panel, user } = await openSettings("/game");
   expect(panel.queryByRole("link", { name: "Back up or restore progress" })).toBeNull();

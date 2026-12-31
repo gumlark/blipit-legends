@@ -293,6 +293,9 @@ const AppShell: React.FunctionComponent = () => {
           ) : (
             <React.Suspense fallback={<h2>Settings</h2>}>
               <MenuSettings
+                restoreAnnouncements={
+                  volume.announcementVolume === 0 ? volume.handleToggleAnnouncementMute : undefined
+                }
                 alerts={{
                   volume: volume.alertVolume,
                   onVolumeChange: volume.handleAlertVolumeChange,

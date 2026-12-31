@@ -10,7 +10,12 @@ import {
 import { findThemePlace } from "@feat/gameplay/utils/themePlace";
 import { HELP_FRAME_NAME } from "@feat/help/helpAddress";
 import { ICON_SHAPES, type IconName } from "@shared/components/Icon/shapes";
-import { getInitialMusicVolume, getMusicVolumeBeforeMute } from "@shared/utils/musicVolume";
+import {
+  getInitialMusicVolume,
+  getMusicVolumeBeforeMute,
+  readSoundLevel,
+  SOUND_SETTINGS_KEY,
+} from "@shared/utils/musicVolume";
 
 /** The app's music volume (`useVolumeControls`), so muting here mutes there too. */
 const VOLUME_KEY = "musicVolume";
@@ -27,6 +32,7 @@ const iconMarkup = (name: IconName): string => {
 
 const addMusic = (themeUrl: string): void => {
   let volume = 0;
+  let sound = readSoundLevel();
   let volumeBeforeMute = getMusicVolumeBeforeMute();
   /** Browsers can hold sound back until a tap. The button then offers to play, not to mute. */
   let isHeard = false;
@@ -37,16 +43,24 @@ const addMusic = (themeUrl: string): void => {
 
   const label = (): void => {
     button.innerHTML = iconMarkup(isHeard ? "music" : "mute");
-    button.title = isHeard ? "Mute music" : volume > 0 ? "Play music" : "Unmute music";
+    button.disabled = sound === 0;
+    button.title = button.disabled
+      ? "Sound muted in Settings"
+      : isHeard
+        ? "Mute music"
+        : volume > 0
+          ? "Play music"
+          : "Unmute music";
     button.setAttribute("aria-label", button.title);
   };
 
   const apply = (next: number): void => {
-    const wasPlaying = volume > 0;
+    const wasPlaying = volume * sound > 0;
+    sound = readSoundLevel();
     volume = next;
     if (volume > 0) volumeBeforeMute = volume;
-    setMusicVolume(volume);
-    if (volume === 0) {
+    setMusicVolume(volume * sound);
+    if (volume * sound === 0) {
       isHeard = false;
       stopHomeScreenMusic();
     } else if (!wasPlaying) {
@@ -80,7 +94,8 @@ const addMusic = (themeUrl: string): void => {
   // Changed in another tab, or in the app before the browser brought this page back.
   window.addEventListener("storage", (event) => {
     if (event.key === BEFORE_MUTE_KEY) volumeBeforeMute = getMusicVolumeBeforeMute();
-    if (event.key === VOLUME_KEY) apply(getInitialMusicVolume());
+    if (event.key === VOLUME_KEY || event.key === SOUND_SETTINGS_KEY || event.key === null)
+      apply(getInitialMusicVolume());
   });
   window.addEventListener("pageshow", (event) => {
     if (event.persisted) {
