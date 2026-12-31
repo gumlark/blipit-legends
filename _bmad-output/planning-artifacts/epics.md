@@ -1320,7 +1320,7 @@ Every game has its own crew, and each umpire calls the zone a little differently
 
 Pitch, batter and weather decide where the ball goes, and a fielder has to get it.
 
-- **Done when:** Over 1,000 games, every rate in `ballInPlayRates.integration.test.ts` is in its band.
+- **Done when:** Over 1,000 games, every rate of balls in play is in its band (then `ballInPlayRates`, now the tests of `packages/engine`).
 - **Pull request:** [#331](https://github.com/maniator/blipit-legends/pull/331), through [#384](https://github.com/maniator/blipit-legends/pull/384)
 
 ### Story 17.4: Ball and strike challenges
