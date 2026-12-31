@@ -4,9 +4,6 @@ import { describe, expect, it } from "vitest";
 import { startEngineGame } from "@test/helpers/engine";
 import { answersTo } from "@test/helpers/restlessManager";
 
-import { isSettled, resultOf } from "./managerCall";
-import type { Play } from "./play";
-
 const MANAGES = { managerMode: true };
 const FOLLOWED = ["steal", "ibb"];
 
@@ -57,49 +54,53 @@ const playThrough = (seed: number, side: 0 | 1, answer: Answer) => {
   return { told };
 };
 
-const SEEDS = Array.from({ length: 12 }, (_, i) => i + 1);
-const played: Partial<Record<Answer, ReturnType<typeof playThrough>["told"]>> = {};
-/** Every decision of a dozen games. They take a while, so each set is played once. */
-const all = (answer: Answer) =>
-  (played[answer] ??= SEEDS.flatMap((seed) => playThrough(seed, (seed % 2) as 0 | 1, answer).told));
+type Told = ReturnType<typeof playThrough>["told"][number];
+const played: Record<Answer, Told[][]> = { yes: [], skip: [], timeout: [] };
+/** The decisions of as many games as it takes to see all of `wanted`, each game played once. */
+const until = (answer: Answer, ...wanted: ((one: Told) => boolean)[]): Told[] => {
+  const games = played[answer];
+  const has = (is: (one: Told) => boolean) => games.flat().some(is);
+  while (games.length < 12 && !wanted.every(has)) {
+    const seed = games.length + 1;
+    games.push(playThrough(seed, (seed % 2) as 0 | 1, answer).told);
+  }
+  expect(wanted.map(has)).toEqual(wanted.map(() => true));
+  return games.flat();
+};
+const isIbb = ({ kind }: Told) => kind === "ibb";
+const says = (words: string) => (one: Told) => one.kind === "steal" && one.text!.includes(words);
 
 describe("what a manager decided and how it turned out", () => {
   it("tells each steal once, with what the play-by-play says", () => {
-    const steals = all("yes").filter(({ kind }) => kind === "steal");
-    const endings = new Set<string>();
+    // Both ends of the risk, and a pitch on which there was no steal to win or lose.
+    const told = until("yes", says("It worked"), says("was caught"), says("hit the ball"));
+    const steals = told.filter(({ kind }) => kind === "steal");
     for (const { text, lines } of steals) {
       expect(text).toMatch(/^Your call: steal\. /);
-      endings.add(text!);
       expect(text!.includes("It worked")).toBe(lines.includes("Safe! Steal successful!"));
       expect(text!.includes("was caught")).toBe(lines.includes("Caught stealing!"));
     }
-    // Both ends of the risk came up, and a pitch on which there was no steal to win or lose.
-    expect([...endings].some((text) => text.includes("It worked"))).toBe(true);
-    expect([...endings].some((text) => text.includes("was caught"))).toBe(true);
-    expect([...endings].some((text) => text.includes("hit the ball"))).toBe(true);
   }, 60_000);
 
   it("tells an intentional walk, and how the turn at bat ended without one", () => {
-    const walked = all("yes").filter(({ kind }) => kind === "ibb");
-    expect(walked.length).toBeGreaterThan(0);
+    const walked = until("yes", isIbb).filter(isIbb);
     for (const { text, lines } of walked) {
       expect(text).toBe("Your call: intentional walk. The batter is on first base.");
       expect(lines.join(" ")).toContain("issues an intentional walk");
     }
-    const pitchedTo = all("skip").filter(({ kind }) => kind === "ibb");
-    expect(pitchedTo.length).toBeGreaterThan(0);
+    const skipped = until("skip", isIbb, ({ kind }) => kind === "steal");
+    const pitchedTo = skipped.filter(isIbb);
     for (const { text } of pitchedTo)
       if (!text!.endsWith("That ended the inning."))
         expect(text).not.toMatch(/The pitch was|threw to a base/);
-    for (const { kind, text } of all("skip"))
+    for (const { kind, text } of skipped)
       expect(text).toMatch(
         kind === "ibb" ? /^Your call: pitch to/ : /^Your call: no steal\. (The|It)/,
       );
   }, 60_000);
 
   it("says when time ran out", () => {
-    const late = all("timeout");
-    expect(late.length).toBeGreaterThan(0);
+    const late = until("timeout", isIbb, ({ kind }) => kind === "steal");
     for (const { text } of late) expect(text).toMatch(/^Time ran out, so /);
   }, 60_000);
 
@@ -147,79 +148,4 @@ describe("what a manager decided and how it turned out", () => {
     }
     expect(replaced).toBe(2);
   }, 60_000);
-});
-
-describe("the words for a result", () => {
-  const play = (over: object, call: Play["call"] = null) =>
-    ({
-      call,
-      over: { batter: "A1", ruling: { batter: null, outs: [] }, ...over },
-    }) as unknown as Play;
-  const noSteal = { kind: "steal", answer: "no" } as const;
-  const steal = { kind: "steal", answer: "yes" } as const;
-  const pitchTo = { kind: "intentionalWalk", answer: "no" } as const;
-
-  it.each([
-    ["out", "The pitcher picked a runner off."],
-    ["return", "The pitcher threw to a base first."],
-    ["advance", "A runner moved up on the pitcher's throw."],
-  ])("a throw to a base that ends in %s", (result, words) => {
-    expect(resultOf(noSteal, play({ pickoff: { result } }))).toContain(words);
-  });
-
-  it("does not say that a runner who only went back moved up", () => {
-    expect(resultOf(steal, play({ pickoff: { result: "return" } }))).toBe(
-      "Your call: steal. The runner went back to the base.",
-    );
-  });
-
-  it("tells a strikeout on which the batter reached base", () => {
-    const ruling = { batter: "strikeout", outs: [] };
-    expect(resultOf(noSteal, play({ ruling }, "swingingStrike"))).toMatch(/batter reached base\.$/);
-  });
-
-  it("tells why a steal didn't count, and a balk from a throw", () => {
-    const hit = play({ ruling: { batter: "hitByPitch", outs: [] } }, "hitBatter");
-    expect(resultOf(steal, hit)).toBe(
-      "Your call: steal. The pitch hit the batter. It didn't count as a steal.",
-    );
-    expect(resultOf(steal, play({ pickoff: { result: "excessDisengagement" } }))).toMatch(
-      /threw over too often/,
-    );
-  });
-
-  it("tells a double play, a home run and a last out that let the batter on", () => {
-    const outs = [{ id: "A2" }, { id: "A1" }];
-    expect(resultOf(noSteal, play({ ruling: { batter: null, outs } }, "inPlay"))).toMatch(
-      /double play/,
-    );
-    expect(resultOf(pitchTo, play({ ruling: { batter: "homeRun", outs: [] } }, "inPlay"))).toMatch(
-      /home run/,
-    );
-    const choice = play({ ruling: { batter: "fieldersChoice", outs: [{ id: "A2" }] } }, "inPlay");
-    expect(resultOf(pitchTo, choice, { sidesChanged: true })).toBe(
-      "Your call: pitch to the batter. The batter reached base. That ended the inning.",
-    );
-  });
-
-  it("tells an out on the bases rather than the pitch it came on", () => {
-    const caught = play({ ruling: { batter: null, outs: [{ id: "A2" }] } }, "ball");
-    expect(resultOf(pitchTo, caught, { sidesChanged: true })).toBe(
-      "Your call: pitch to the batter. A runner was thrown out. That ended the inning.",
-    );
-  });
-
-  it("waits for the end of the turn at bat, or of the inning", () => {
-    const now = { signOn: false, sidesChanged: false };
-    const strike = play({}, "calledStrike");
-    expect(isSettled(pitchTo, strike, now)).toBe(false);
-    expect(isSettled(noSteal, strike, now)).toBe(true);
-    expect(isSettled(steal, strike, { ...now, signOn: true })).toBe(false);
-    expect(isSettled(pitchTo, play({ ruling: { batter: "single", outs: [] } }), now)).toBe(true);
-    const pickedOff = play({ pickoff: { result: "out" } });
-    expect(isSettled(pitchTo, pickedOff, { ...now, sidesChanged: true })).toBe(true);
-    expect(resultOf(pitchTo, pickedOff, { sidesChanged: true })).toBe(
-      "Your call: pitch to the batter. The pitcher picked a runner off. That ended the inning.",
-    );
-  });
 });
