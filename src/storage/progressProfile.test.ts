@@ -17,6 +17,25 @@ describe("portable progress profiles", () => {
     localStorage.clear();
     sessionStorage.clear();
   });
+  it("keeps counting choices and visit IDs on the receiving browser", () => {
+    const local = {
+      "blipit:countingOff": "1",
+      "blipit:recordingAnswer": "no",
+      "blipit:visitDates": "{}",
+    };
+    const tab = { "blipit:visit": "local-visit", "blipit:count": "off" };
+    for (const [key, value] of Object.entries(local)) localStorage.setItem(key, value);
+    for (const [key, value] of Object.entries(tab)) sessionStorage.setItem(key, value);
+    expect(preferences()).toEqual({ local: {}, tab: {} });
+    for (const key of Object.keys(local))
+      expect(() => validatePreferences({ local: { [key]: "other" }, tab: {} })).toThrow();
+    for (const key of Object.keys(tab))
+      expect(() => validatePreferences({ local: {}, tab: { [key]: "other" } })).toThrow();
+    selectProfile({ name }, prefs);
+    for (const [key, value] of Object.entries(local)) expect(localStorage.getItem(key)).toBe(value);
+    for (const [key, value] of Object.entries(tab)) expect(sessionStorage.getItem(key)).toBe(value);
+  });
+
   it("restricts profile names and keeps unrelated values out of backup and restore", () => {
     expect(validName("ballgame")).toBe(true);
     for (const bad of ["", "different", "ballgameimport123", "ballgame--1--teams"])
