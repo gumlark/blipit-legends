@@ -113,7 +113,7 @@ test.describe("Header and start screen", { tag: "@desktop-only" }, () => {
     const header = page.getByTestId("global-header");
     await expect(header).toHaveScreenshot("more-320.png");
     await page.getByTestId("header-settings").click();
-    await expect(page.getByLabel("Music volume")).toBeInViewport({ ratio: 1 });
+    const music = page.getByLabel("Music volume", { exact: true });
     const panel = page.getByTestId("header-panel");
     const close = panel.getByTestId("header-close");
     await expect(close).toBeInViewport({ ratio: 1 });
@@ -122,13 +122,18 @@ test.describe("Header and start screen", { tag: "@desktop-only" }, () => {
     expect(
       Math.abs((await heading.boundingBox())!.y - (await close.boundingBox())!.y),
     ).toBeLessThan(20);
+    await expect(panel.getByRole("slider")).toHaveCount(4);
+    await expect(panel.getByLabel("Sound volume")).toBeInViewport({ ratio: 1 });
+    await music.scrollIntoViewIfNeeded();
+    await expect(music).toBeInViewport({ ratio: 1 });
     const ranges = await panel
+      .getByTestId("app-volume-bar")
       .getByRole("slider")
       .evaluateAll((nodes) => nodes.map((n) => n.getBoundingClientRect().left));
     expect(ranges).toHaveLength(3);
     expect(Math.max(...ranges) - Math.min(...ranges)).toBeLessThan(1);
-    await expect(panel.getByRole("link", { name: "Back up or restore progress" })).toBeInViewport({
-      ratio: 1,
-    });
+    const backup = panel.getByRole("link", { name: "Back up or restore progress" });
+    await backup.scrollIntoViewIfNeeded();
+    await expect(backup).toBeInViewport({ ratio: 1 });
   });
 });

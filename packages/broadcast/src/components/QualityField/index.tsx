@@ -13,7 +13,7 @@ import { SelectBox } from "../shared.styles";
 
 type Props = {
   settings: Pick<BroadcastSettings, "quality" | "renderScale">;
-  picture: Pick<PictureControls, "autoLevel" | "size">;
+  picture: Pick<PictureControls, "autoLevel" | "size"> | null;
   onChange: (patch: Partial<BroadcastSettings>) => void;
 };
 
@@ -57,12 +57,8 @@ const PictureField = styled(Field)`
   }
 `;
 
-/** Graphics quality, with the level Automatic is using and the size being drawn. */
-const QualityField: React.FunctionComponent<Props> = ({ settings, picture, onChange }) => {
-  const { quality, renderScale } = settings;
-  const qualityHint = React.useId();
-  const hint = React.useId();
-  const { autoLevel, size } = picture;
+/** Only a live scene has a size to poll. */
+const DrawingSize: React.FunctionComponent<Pick<PictureControls, "size">> = ({ size }) => {
   const [drawn, setDrawn] = React.useState(() => readout(size()));
   const latest = React.useRef(size);
   latest.current = size;
@@ -73,13 +69,21 @@ const QualityField: React.FunctionComponent<Props> = ({ settings, picture, onCha
     return () => window.clearInterval(timer);
   }, []);
 
+  return drawn ? <Note data-testid="broadcast-picture-size">{drawn}</Note> : null;
+};
+
+/** Graphics quality, with the level Automatic is using and the size being drawn. */
+const QualityField: React.FunctionComponent<Props> = ({ settings, picture, onChange }) => {
+  const { quality, renderScale } = settings;
+  const qualityHint = React.useId();
+  const hint = React.useId();
   const offered = qualityOptions();
   const isUltraOffered = offered.some(({ value }) => value === "ultra");
   const ultra =
     isUltraOffered && (isTouch() ? ULTRA_ON_A_PHONE : " Ultra draws the fullest crowd.");
-  const levelName = QUALITY_OPTIONS.find(({ value }) => value === autoLevel)?.label;
+  const levelName = QUALITY_OPTIONS.find(({ value }) => value === picture?.autoLevel)?.label;
   const nameOf = (value: QualityChoice, label: string) => {
-    if (value === "auto") return `Automatic (${levelName})`;
+    if (value === "auto" && levelName) return `Automatic (${levelName})`;
     return value === "ultra" && isTouch() ? `${label} (heavy)` : label;
   };
   return (
@@ -126,7 +130,7 @@ const QualityField: React.FunctionComponent<Props> = ({ settings, picture, onCha
         {renderScale === 125 &&
           " The boost stops at 8.3 million pixels (4K), 3× pixel density or your device’s limit."}
       </Note>
-      {drawn && <Note data-testid="broadcast-picture-size">{drawn}</Note>}
+      {picture && <DrawingSize size={picture.size} />}
     </>
   );
 };

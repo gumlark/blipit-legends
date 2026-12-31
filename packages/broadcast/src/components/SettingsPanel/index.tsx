@@ -44,17 +44,15 @@ type Props = {
   field?: boolean;
   settings: BroadcastSettings;
   onChange: (patch: Partial<BroadcastSettings>) => void;
-  /** Null when there is no picture to set up. */
-  picture: PictureControls | null;
   alerts: AlertControls;
   radioMutes?: RadioMutes;
-  voice: VoiceControls;
-  /** Shortcuts are only worth mentioning to someone who can press a key. */
-  hasKeyboard: boolean;
   /** Null on the first page. */
   page: SettingsPage | null;
   onPage: (page: SettingsPage) => void;
-};
+} & (
+  | { menu: true; picture: null; voice?: never; hasKeyboard: false }
+  | { menu?: false; picture: PictureControls | null; voice: VoiceControls; hasKeyboard: boolean }
+);
 
 export type SettingsPage = "captions" | "volumes" | "picture" | "motion";
 
@@ -67,6 +65,7 @@ export const settingsPages = (hasKeyboard: boolean): Record<SettingsPage, string
 });
 
 const SettingsPanel: React.FunctionComponent<Props> = ({
+  menu = false,
   field = false,
   settings,
   onChange,
@@ -86,7 +85,9 @@ const SettingsPanel: React.FunctionComponent<Props> = ({
       <div data-testid="broadcast-settings">
         <CaptionFields settings={settings} onChange={onChange} />
         <VoicePackSection
-          voice={{ ...voice, muted: !!announcements || channelVolume(settings, "booth") === 0 }}
+          voice={
+            voice && { ...voice, muted: !!announcements || channelVolume(settings, "booth") === 0 }
+          }
         />
       </div>
     );
@@ -145,7 +146,8 @@ const SettingsPanel: React.FunctionComponent<Props> = ({
         </Channel>
       </div>
     );
-  if (page === "picture" && picture)
+  const hasPictureSettings = menu || !!picture;
+  if (page === "picture" && hasPictureSettings)
     return (
       <div data-testid="broadcast-settings">
         <QualityField settings={settings} picture={picture} onChange={onChange} />
@@ -189,22 +191,26 @@ const SettingsPanel: React.FunctionComponent<Props> = ({
   };
   const titles = settingsPages(hasKeyboard);
   const pages = (["volumes", "captions", "picture", "motion"] as const)
-    .filter((name) => name !== "picture" || picture)
+    .filter((name) => name !== "picture" || hasPictureSettings)
     .map((name) => ({ name, title: titles[name], now: now[name] }));
   return (
     <div data-testid="broadcast-settings">
       <SoundField settings={settings} onChange={onChange} />
       <PageList pages={pages.filter(({ name }) => name === "volumes")} onPage={onPage} />
-      <SelectField
-        label="Speed"
-        value={settings.pacing}
-        options={PACING_OPTIONS}
-        onChange={(pacing) => onChange({ pacing })}
-      />
-      {announcements ? (
-        <Note>Unmute Commentary under All volumes to hear the announcers again.</Note>
-      ) : (
-        <AnnouncerField settings={settings} onChange={onChange} />
+      {!menu && (
+        <>
+          <SelectField
+            label="Speed"
+            value={settings.pacing}
+            options={PACING_OPTIONS}
+            onChange={(pacing) => onChange({ pacing })}
+          />
+          {announcements ? (
+            <Note>Unmute Commentary under All volumes to hear the announcers again.</Note>
+          ) : (
+            <AnnouncerField settings={settings} onChange={onChange} />
+          )}
+        </>
       )}
       <PageList pages={pages.filter(({ name }) => name !== "volumes")} onPage={onPage} />
     </div>

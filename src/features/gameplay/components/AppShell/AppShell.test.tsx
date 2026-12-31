@@ -373,7 +373,9 @@ describe("AppShell", () => {
     const settings = screen.getByTestId("header-settings");
     await user.click(settings);
     expect(settings).toHaveAttribute("aria-expanded", "true");
-    await user.click(within(screen.getByTestId("header-panel")).getByLabelText("Mute music"));
+    await user.click(
+      await within(screen.getByTestId("header-panel")).findByLabelText("Mute music"),
+    );
     expect(localStorage.getItem("musicVolume")).toBe("0");
     expect(within(screen.getByTestId("app-volume-bar")).getByLabelText("Music volume")).toHaveValue(
       "0",
@@ -391,6 +393,8 @@ describe("AppShell", () => {
       await userEvent.click(screen.getByTestId("header-settings"));
       const panel = within(screen.getByTestId("header-panel"));
       expect(panel.getByRole("heading", { name: "Settings" })).toBeVisible();
+      if (url !== "/game") await panel.findByRole("slider", { name: "Sound volume" });
+      else expect(panel.queryByRole("slider", { name: "Sound volume" })).toBeNull();
       const backup = panel.queryByRole("link", { name: "Back up or restore progress" });
       if (url === "/game") expect(backup).toBeNull();
       else expect(backup).toHaveAttribute("href", "/recover/");

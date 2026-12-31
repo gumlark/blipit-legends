@@ -44,7 +44,7 @@ The look comes from the logo: a cap over a handlebar mustache with baseball stit
 
 Use [the BlipIt identity guide](identity.md) for the symbol, horizontal header and large title. Both stamps show the original serif outlines from the logo. The interface uses Inter, with Barlow Condensed 700 for short page and shortcut headings.
 
-The app shell supplies one header across routes. Settings contains the two live audio channels. The panel expands in the layout. Use `theme.sizes.page` for the remaining height and `theme.sizes.bottomRoom` for the safe area and update notice. Short landscape TV keeps the picture first. The separate help site has its own return control.
+The app shell supplies one header across routes. Outside a game, Settings opens the Watch sound, captions and voices, picture quality, and motion controls above the three global audio controls. Speed and announcer choices stay in the game. The panel expands in the layout. Use `theme.sizes.page` for the remaining height and `theme.sizes.bottomRoom` for the safe area and update notice. Short landscape TV keeps the picture first. The separate help site has its own return control.
 
 ### Icons
 

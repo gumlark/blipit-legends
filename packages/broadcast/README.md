@@ -39,6 +39,11 @@ They leave the game's speed, replay choices and sound controls alone.
 
 The gear opens a short first page: one level for all sound, speed, announcers, and rows that say what is set and lead to a second page (`settingsPages` in `components/SettingsPanel`). A new setting goes on one of those pages. The first page must fit a phone without scrolling. `sound` and `soundOff` lie on top of the volume of each channel, so read a level with `effectiveVolume`, never from `volumes` alone.
 
+The main menu uses the same `SettingsPanel` with `menu` set, `picture={null}` and no live voice.
+It reads and updates the same preferences through `useBroadcastSettings`. Speed, announcer selection
+and game shortcuts stay in the game. Automatic shows the measured level and pixel count only when
+a scene is running.
+
 The parts of such a panel are in `components/panel`: the heading with its ways back and out, rows (`SelectField`, `SwitchField`, `VolumeField`, `SegmentField`, `ChoiceField`, `PageList`), the card itself and `usePages`, which keeps the focus right between pages. They know nothing about baseball or the broadcast. Batting practice builds its pause menu from them, with the picture and sound rows of `components/settingsFields.tsx` and `QualityField`. Add a new kind of row there, not in one of the panels.
 
 **Camera** has where the picture is taken from: the TV cameras, a seat, or somebody's eyes. The three ways stay on top at one place, and only what is below them changes. It has buttons, so that arrow keys never change a running game. Radio has no picture, and no Camera button.

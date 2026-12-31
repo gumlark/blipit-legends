@@ -60,6 +60,14 @@ test.describe("Sound settings", () => {
   test("entering a game and returning home keeps one set of live volume controls", async ({
     page,
   }) => {
+    await resetAppState(page);
+    const home = await openHeaderSettings(page);
+    const volumes = home.getByRole("button", { name: /^All volumes/ });
+    await volumes.click();
+    const homeStadium = home.getByLabel("Stadium music volume");
+    await homeStadium.fill("45");
+    await page.getByTestId("header-close").click();
+
     await startGameViaPlayBall(page, { seed: "audiohome1" });
     const inGame = await openHeaderSettings(page);
     const master = inGame.getByLabel("Music volume", { exact: true });
@@ -74,6 +82,7 @@ test.describe("Sound settings", () => {
     const mixer = page.getByTestId("broadcast-settings");
     const stadium = mixer.getByLabel("Stadium music volume");
     const alerts = mixer.getByLabel("Manager alerts volume");
+    await expect(stadium).toHaveValue("45");
     await stadium.fill("60");
     await alerts.fill("0.35");
     const mute = mixer.getByRole("button", { name: "Mute stadium music" });
@@ -100,6 +109,11 @@ test.describe("Sound settings", () => {
     const panel = await openHeaderSettings(page);
     await expect(panel.getByLabel("Music volume")).toHaveValue("0.6");
     await expect(page.getByLabel("Music volume")).toHaveCount(1);
+    await page.reload();
+    await openHeaderSettings(page);
+    await volumes.click();
+    await expect(homeStadium).toHaveValue("60");
+    await expect(home.getByLabel("Manager alerts volume")).toHaveValue("0.35");
   });
 });
 

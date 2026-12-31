@@ -49,7 +49,7 @@ export const SettingsHeader = styled(AppHeader)`
       display: none;
     }
   }
-  section:has([data-volume-row]) {
+  section[aria-label="Settings"] {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
     gap: ${({ theme }) => theme.spacing.sm};
@@ -60,7 +60,9 @@ export const SettingsHeader = styled(AppHeader)`
       min-height: 44px;
       padding-inline: ${({ theme }) => theme.spacing.md};
     }
-    h2 {
+    > h2 {
+      display: flex;
+      align-items: center;
       grid-column: 1;
       grid-row: 1;
       margin: 0;
@@ -143,7 +145,7 @@ export const SettingsHeader = styled(AppHeader)`
       }
     }
     @container (min-width: 60rem) {
-      > div {
+      > div:has([data-volume-row]) {
         grid-template-columns: repeat(3, minmax(0, 1fr));
       }
       [data-volume-row] + [data-volume-row] {
