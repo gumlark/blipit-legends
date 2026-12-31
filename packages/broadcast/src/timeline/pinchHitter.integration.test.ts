@@ -6,12 +6,13 @@ import reducerFactory from "@feat/gameplay/context/reducer";
 import { expect, it } from "vitest";
 
 import { playGame } from "@test/helpers/broadcast";
+import { takeTurn } from "@test/helpers/takeTurn";
 
 import { buildPlayScript } from "./buildScript";
 import { behindRail } from "./dugoutWay";
+import { filmPlays } from "./filmPlays.testHelper";
 import type { PlayScript } from "./playScript";
 import { routeLength } from "./route";
-import type { Stage } from "./stage";
 import { stageAfter } from "./stage";
 
 const step = withPlayEvents(reducerFactory(() => {}));
@@ -89,18 +90,30 @@ const nearest = (script: PlayScript): number => {
   return least;
 };
 
+/** The plays of a game after which hitters are sent up: ends of half innings, and some others. */
+const sendingAfter = (events: PlayEvent[]): number[] => {
+  const going = events.flatMap((last, i) => (last.after.gameOver ? [] : [i]));
+  const ends = going.filter((i) => replaceFirst(events[i]));
+  const others = going.filter((i) => i % 12 === 0 && !ends.includes(i));
+  return [...ends.slice(2, 4), others[4], others[8]];
+};
+
 /** Found in review: the new hitter walked through the one they replaced. */
-it("hitters sent up at Fast pass everybody with room to spare, also three in a row", () => {
+it("hitters sent up at Fast pass everybody with room to spare, also three in a row", async () => {
   let chains = 0;
+  let own = 0;
   for (const seed of [1, 4, 5]) {
-    let stage: Stage | null = null;
-    playGame(seed).events.forEach((last, i) => {
-      const script = buildPlayScript(last, { stage, pacing: "fast" });
-      stage = stageAfter(script);
-      if (last.kind === "pinch_hitter")
-        expect(nearest(script), `game ${seed} #${last.seq}`).toBeGreaterThan(0.7);
-      if (i % 12 || last.after.gameOver) return;
-      let [game, before] = [last.after, stage];
+    const { events } = playGame(seed);
+    // The game's own pinch hitters.
+    for (const script of filmPlays(events, ({ kind }) => kind === "pinch_hitter", "fast")) {
+      expect(nearest(script), `game ${seed} #${script.event.seq}`).toBeGreaterThan(0.7);
+      own++;
+    }
+    for (const i of sendingAfter(events)) {
+      await takeTurn();
+      const last = events[i];
+      const [script] = filmPlays(events, (_, k) => k === i, "fast");
+      let [game, before] = [last.after, stageAfter(script)];
       for (let sent = 1; sent <= 3 && game.rosterBench[game.atBat].length; sent++) {
         const team = game.atBat;
         const payload = {
@@ -117,7 +130,8 @@ it("hitters sent up at Fast pass everybody with room to spare, also three in a r
         [game, before] = [event.after, stageAfter(next)];
         if (sent > 1) chains++;
       }
-    });
+    }
   }
+  expect(own).toBeGreaterThan(0);
   expect(chains).toBeGreaterThan(10);
 }, 60_000);

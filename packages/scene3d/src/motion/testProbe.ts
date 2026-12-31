@@ -150,13 +150,24 @@ const CHEST = [0.155, 0.115] as const;
 /** Chest heights between which an arm may lie against the trunk, from the third spine bone. */
 const TRUNK = [-0.15, 0.3] as const;
 
+/** A pose solved once, for whoever looks at it more than once. */
+export const bodyOf = (pose: BodyPose) => {
+  const solved = solvePose(pose, REST_SKELETON);
+  return {
+    torso: solveTorso(pose, REST_SKELETON),
+    joints: jointPositions(solved, REST_SKELETON),
+    rotations: solved.rotations,
+  };
+};
+
 /**
  * How near a forearm and hand come to the middle of the trunk: 1 touches a slim chest, 0 runs
  * right through the spine. Infinity while the arm is above or below it.
  */
-export const armOutside = (pose: BodyPose, side: "l" | "r"): number => {
-  const torso = solveTorso(pose, REST_SKELETON);
-  const joints = jointPositions(solvePose(pose, REST_SKELETON), REST_SKELETON);
+export const armOutsideOf = (
+  { torso, joints }: ReturnType<typeof bodyOf>,
+  side: "l" | "r",
+): number => {
   const upright = conjugate(torso.chest);
   const [elbow, wrist] = [joints[`lowerarm_${side}`], joints[`hand_${side}`]].map((joint) =>
     rotate(upright, sub(joint, torso.chestOrigin)),
@@ -170,3 +181,6 @@ export const armOutside = (pose: BodyPose, side: "l" | "r"): number => {
   }
   return nearest;
 };
+
+export const armOutside = (pose: BodyPose, side: "l" | "r"): number =>
+  armOutsideOf(bodyOf(pose), side);

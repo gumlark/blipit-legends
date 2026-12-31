@@ -41,7 +41,7 @@ interface Change {
   next: PlayEvent;
 }
 
-/** A few pinch runners for each base and each side, after different plays. */
+/** Two pinch runners for each base and each side, after different plays. */
 const changes: Change[] = [];
 for (const seed of [2, 5, 42]) {
   const { events } = playGame(seed);
@@ -51,7 +51,7 @@ for (const seed of [2, 5, 42]) {
       const alike = changes.filter(
         (c) => c.event.base === base && c.event.team === event?.battingTeam,
       );
-      if (event?.kind !== "pinch_runner" || !events[i + 1] || alike.length >= 5) continue;
+      if (event?.kind !== "pinch_runner" || !events[i + 1] || alike.length >= 2) continue;
       // Different plays leave the old runner in different places.
       if (alike.some((c) => events.includes(c.before) && events.indexOf(c.before) > i - 9))
         continue;
@@ -59,6 +59,12 @@ for (const seed of [2, 5, 42]) {
     }
   });
 }
+/** At the quicker paces: one for each base, from both dugouts. */
+const FEW = ([0, 1, 2] as const).map(
+  (base) => changes.find((c) => c.event.base === base && c.event.team === base % 2)!,
+);
+const changesAt = (pacing: (typeof PACES)[number]): Change[] =>
+  pacing === "realistic" ? changes : FEW;
 
 const who = (script: PlayScript, id: string): ActorTrack =>
   script.actors.find(({ playerId }) => playerId === id)!;
@@ -73,7 +79,7 @@ const film = (change: Change, pacing: (typeof PACES)[number], alone = false) => 
 describe.each(PACES)("a pinch runner, %s", (pacing) => {
   it("comes from the dugout to the base, and the old runner makes room", async () => {
     expect(new Set(changes.map(({ event }) => `${event.team}${event.base}`)).size).toBe(6);
-    for (const change of changes) {
+    for (const change of changesAt(pacing)) {
       await takeTurn();
       for (const alone of [true, false]) {
         const { event } = change;
@@ -104,10 +110,12 @@ describe.each(PACES)("a pinch runner, %s", (pacing) => {
   });
 
   it("is on that base for the next pitch, and the old runner is gone", async () => {
-    for (const change of changes) {
+    let pitches = 0;
+    for (const change of changesAt(pacing)) {
       await takeTurn();
       const { event, next } = change;
       if (next.kind !== "pitch") continue;
+      pitches += 1;
       const swap = (ids: (string | null)[] | undefined) =>
         ids?.map((id) => (id === event.outId ? event.inId : id));
       const before = { ...next.before, baseRunnerIds: swap(next.before.baseRunnerIds) };
@@ -121,6 +129,7 @@ describe.each(PACES)("a pinch runner, %s", (pacing) => {
       );
       expect(jump, nameOf(change)).toBeLessThan(0.5);
     }
+    expect(pitches).toBeGreaterThan(1);
   });
 
   it("keeps the picture on the new runner", () => {
@@ -176,7 +185,7 @@ it.each(PACES)(
 it.each(PACES)(
   "a runner on the way off is not dropped when another change follows, %s",
   (pacing) => {
-    for (const change of changes) {
+    for (const change of changesAt(pacing)) {
       const first = film(change, pacing);
       const again = runFor(change.event, change.event.base === 0 ? 1 : change.event.base);
       const { after } = change.event;

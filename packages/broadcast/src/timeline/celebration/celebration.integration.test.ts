@@ -2,7 +2,7 @@ import { distance, dugoutDoor, dugoutSpot, FIRST } from "@blipit/scene3d/field/g
 import { getMotionInfo, REST_SKELETON, solvePose } from "@blipit/scene3d/motion";
 import { jointPositions } from "@blipit/scene3d/motion/solver";
 import { handPoint, sampleActor, sampleBall, sampleRoot } from "@blipit/scene3d/timeline/sampling";
-import type { ActorTrack, Pacing } from "@blipit/scene3d/timeline/types";
+import type { ActorTrack } from "@blipit/scene3d/timeline/types";
 import type { PlayEvent } from "@feat/gameplay/context/index";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 
@@ -10,15 +10,12 @@ import { makeMatchupState, playGame, playUntil } from "@test/helpers/broadcast";
 import { takeTurn } from "@test/helpers/takeTurn";
 
 import { isSlide } from "../baserunning";
-import { buildPlayScript } from "../buildScript";
 import { isBelow } from "../dugoutWay";
+import { filmPlays } from "../filmPlays.testHelper";
 import type { PlayScript } from "../playScript";
-import type { Stage } from "../stage";
-import { stageAfter } from "../stage";
 
 vi.setConfig({ testTimeout: 300_000, hookTimeout: 400_000 });
 
-type Shown = Exclude<Pacing, "instant">;
 type Wanted = (event: PlayEvent) => boolean;
 
 const homer: Wanted = (e) => e.kind === "pitch" && e.result === "homerun" && !e.endsGame;
@@ -28,30 +25,17 @@ const over: Wanted = (e) => (e.kind === "pitch" || e.kind === "steal") && e.ends
 const walkOff: Wanted = (e) =>
   over(e) && "battingTeam" in e && e.after.score[e.battingTeam] > e.after.score[1 - e.battingTeam];
 
-/** The scripts of a game that answer to `wanted`, each following on from the play before it. */
-const film = async (
-  seed: number,
-  wanted: Wanted,
-  { late = false, pacing = "realistic" as Shown } = {},
-): Promise<PlayScript[]> => {
-  // A tie in the bottom of the ninth, so somebody walks it off.
-  const tie = {
-    ...makeMatchupState(),
-    inning: 9,
-    atBat: 1 as const,
-    score: [3, 3] as [number, number],
-    inningRuns: [[3], [3]] as [number[], number[]],
-  };
-  let stage: Stage | null = null;
-  const kept: PlayScript[] = [];
-  for (const event of playGame(seed, late ? tie : undefined).events) {
-    const script = buildPlayScript(event, { stage, pacing });
-    stage = stageAfter(script);
-    if (wanted(event)) kept.push(script);
-  }
-  await takeTurn();
-  return kept;
-};
+// A tie in the bottom of the ninth, so somebody walks it off.
+const tie = (): ReturnType<typeof makeMatchupState> => ({
+  ...makeMatchupState(),
+  inning: 9,
+  atBat: 1,
+  score: [3, 3],
+  inningRuns: [[3], [3]],
+});
+const lateGame = (seed: number): PlayEvent[] => playGame(seed, tie()).events;
+/** A grand slam is rare: as many games as it takes to see one. */
+const slamGame = (): PlayEvent[] => playUntil(300, { wanted: slam, count: 1 }).at(-1)!;
 
 const only = (scripts: PlayScript[], wanted: Wanted): PlayScript[] =>
   scripts.filter(({ event }) => wanted(event));
@@ -89,15 +73,22 @@ describe("celebrations", () => {
   let walkOffs: PlayScript[] = [];
 
   beforeAll(async () => {
-    const wanted: Wanted = (e) => homer(e) || over(e);
-    for (const seed of [9, 10, 11, 5, 777]) all.push(...(await film(seed, wanted)));
-    // Grand slams are rare: as many more games as it takes to see one.
-    if (!all.some(({ event }) => slam(event))) {
-      const more = playUntil(300, { wanted: slam, count: 1 }).length - 1;
-      all.push(...(await film(300 + more, slam)));
+    // About a dozen plays, each filmed after the one before it: whole games take minutes.
+    const picked: [PlayEvent[], Wanted][] = [
+      [playGame(777).events, (e) => homer(e) || over(e)],
+      [playGame(9).events, (e) => homer(e) || over(e)],
+      [playGame(10).events, over],
+      [playGame(11).events, walkOff],
+      [slamGame(), slam],
+    ];
+    for (const [events, wanted] of picked) {
+      all.push(...filmPlays(events, wanted));
+      await takeTurn();
     }
-    for (let seed = 3; seed < 40 && only(all, walkOff).length < 4; seed++)
-      all.push(...(await film(seed, over, { late: true })));
+    for (let seed = 3; seed < 40 && only(all, walkOff).length < 4; seed++) {
+      all.push(...filmPlays(lateGame(seed), walkOff));
+      await takeTurn();
+    }
     homers = only(all, homer);
     slams = only(all, slam);
     const ends = only(all, over);
@@ -414,7 +405,7 @@ describe("celebrations", () => {
     }
   });
 
-  it("holds no picture so long that it drags, and keeps short broadcasts short", async () => {
+  it("holds no picture so long that it drags, and keeps short broadcasts short", () => {
     for (const script of all) {
       const shots = script.shots.filter(({ t }) => t >= script.revealAt);
       shots.forEach(({ t, kind }, i) => {
@@ -422,7 +413,7 @@ describe("celebrations", () => {
         expect(until - t, `${label(script)} ${kind}`).toBeLessThan(8.5);
       });
     }
-    const fast = await film(9, (e) => homer(e) || over(e), { pacing: "fast" });
+    const fast = filmPlays(playGame(9).events, (e) => homer(e) || over(e), "fast");
     for (const script of fast.filter(({ event }) => over(event)))
       expect(script.duration - script.revealAt).toBeLessThan(13);
     expect(fast.flatMap((s) => (homer(s.event) ? mates(s) : []))).toEqual([]);
@@ -450,14 +441,12 @@ describe("celebrations", () => {
     expect(scored).toBeGreaterThan(3);
   });
 
-  it.each(["brisk", "fast"] as const)("shows how a game is won at %s pace", async (pacing) => {
-    const ends = (
-      await Promise.all([
-        ...[9, 10, 5].map((seed) => film(seed, over, { pacing })),
-        ...[3, 5, 26, 35].map((seed) => film(seed, over, { pacing, late: true })),
-      ])
-    ).flat();
-    expect(ends.length).toBe(7);
+  it.each(["brisk", "fast"] as const)("shows how a game is won at %s pace", (pacing) => {
+    // A plain win, a walk-off home run and a walk-off single.
+    const ends = [playGame(9).events, lateGame(3), lateGame(6)].flatMap((events) =>
+      filmPlays(events, over, pacing),
+    );
+    expect(ends.length).toBe(3);
     for (const script of ends) {
       const { event, revealAt, shots, cues, duration } = script;
       const name = `${pacing} ${label(script)}`;
