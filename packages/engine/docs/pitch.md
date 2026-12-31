@@ -157,4 +157,4 @@ A first count, made on December 29, 2026 and not tuned to anything: 40 games bet
 
 ## Where the numbers are
 
-Tables and constants sit at the top of the file that uses them. They are tuned against major league rates, so change them together with `src/testing/majors.integration.test.ts`, `src/steps/pitching.integration.test.ts`, and the season check in `src/testing/majors.ts`.
+Tables and constants sit at the top of the file that uses them. They are tuned against major league rates, so change them together with `src/testing/majors.integration.test.ts`, `src/steps/pitching.integration.test.ts`, `src/steps/pitchers.integration.test.ts`, and the season check in `src/testing/majors.ts`.

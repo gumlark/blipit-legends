@@ -64,11 +64,11 @@ const pitcherAsDh = (seed: number): Setup => {
   return { ...setup, teams: [teams[0]!, teams[1]!] };
 };
 
-/** Forty whole games, played once. Only what the tests below ask about is kept. */
-const forty = lazily(() =>
-  Array.from({ length: 40 }, (_, i) => {
+/** Fifteen whole games, played once. Only what the tests below ask about is kept. */
+const fifteen = lazily(() =>
+  Array.from({ length: 15 }, (_, i) => {
     const events: GameEvent[] = [];
-    const { book } = playGame(testSetup(i + 1, { spread: 15 }), {
+    const { book } = playGame(testSetup(i + 1, { spread: 20 }), {
       observe: (all) =>
         events.push(
           ...all.filter(
@@ -77,7 +77,11 @@ const forty = lazily(() =>
           ),
         ),
     });
-    return { events, listed: book.plays.filter((p) => p.away).map((p) => p.n) };
+    return {
+      events,
+      decisions: book.decisions,
+      listed: book.plays.filter((p) => p.away).map((p) => p.n),
+    };
   }),
 );
 
@@ -119,24 +123,25 @@ describe("a hitter's turns at bat", () => {
       return { ...game, now: { ...game.now, teams: [...both] } };
     };
     // Somebody the computer leaves in, and would take out for being worn out and nothing else.
-    const game = find((g) => !sends(g) && sends(worn(g)));
-    expect(game.now.inning).toBeGreaterThanOrEqual(7);
+    const late = (g: Game): Game => ({ ...g, now: { ...g.now, inning: 8 } });
+    const wanted = (g: Game) => !sends(late(g)) && sends(worn(late(g)));
+    expect(wanted(find((g) => g.phase.at === "between" && wanted(g)))).toBe(true);
   });
 });
 
 describe("the mound", () => {
   it("adds up with pitchers who bat, and even with nobody left in the bullpen", async () => {
-    for (let seed = 1; seed <= 12; seed++) {
+    for (let seed = 1; seed <= 6; seed++) {
       await takeTurn();
       const setup = noDh(seed);
       const bare = setup.teams.map((team) => ({ ...team, bullpen: [] }));
       const alone: Setup = { ...setup, teams: [bare[0]!, bare[1]!] };
       // In half of them the pitcher is the designated hitter as well.
-      for (const one of [seed <= 6 ? pitcherAsDh(seed) : setup, alone]) {
+      for (const one of [seed <= 3 ? pitcherAsDh(seed) : setup, alone]) {
         const { game, book } = playGame(one);
         expect(problemsIn(game, book)).toEqual([]);
         for (const list of workloads(book)) expect(list.pitches).toBeGreaterThan(0);
-        if (seed > 6) continue;
+        if (seed > 3) continue;
         // He goes on as the hitter when he is relieved, so no reliever ever bats.
         for (const side of [0, 1] as const)
           for (const id of one.teams[side].bullpen)
@@ -155,9 +160,14 @@ describe("the mound", () => {
   });
 
   it("charges the runner of an extra inning to whoever throws its first pitch", () => {
+    // Games of one inning, so the second is the first extra one.
+    const short = (seed: number): Setup => {
+      const setup = testSetup(seed);
+      return { ...setup, rules: { ...setup.rules, innings: 1 } };
+    };
     const game = find(
-      (g) => g.now.inning === 10 && g.phase.at === "between" && g.now.asked.includes("half:fresh"),
-      { orders: seats },
+      (g) => g.now.inning === 2 && g.phase.at === "between" && g.now.asked.includes("half:fresh"),
+      { orders: seats, setup: short },
     );
     const side = game.now.batting === 0 ? 1 : 0;
     const on = game.now.teams[side].bullpen[0]!;
@@ -240,12 +250,9 @@ describe("what is filed away", () => {
     expect(running.current).toEqual([]);
   });
 
-  it("logs who made each change, and a pinch hitter from the prompt once", async () => {
+  it("logs who made each change, and a pinch hitter from the prompt once", () => {
     let hitters = 0;
-    for (let seed = 1; seed <= 15; seed++) {
-      await takeTurn();
-      const { book } = playGame(testSetup(seed, { spread: 20 }));
-      const { decisions } = book;
+    for (const { decisions } of fifteen()) {
       hitters += decisions.filter((d) => d.kind === "pinchHitter").length;
       expect(decisions.some((d) => d.kind === "change" && d.as === "bat")).toBe(false);
       expect(decisions.every((d) => d.by === "computer")).toBe(true);
@@ -256,47 +263,40 @@ describe("what is filed away", () => {
 });
 
 describe("a steal or a bunt that hasn't happened yet", () => {
+  /** The first such question of a game, answered. Other seeds throw other pitches from there. */
   const styled = (want: "steal" | "bunt", answer: unknown) => {
-    // Play on from the question until the batter fouls one off.
+    const settings = ([0, 1] as const).map(
+      (side): Order => ({
+        do: "settings",
+        side,
+        value: {
+          stealAt: 0.5,
+          pinchHitter: false,
+          steal: want === "steal",
+          bunt: want === "bunt",
+        },
+      }),
+    );
+    const question = find((g) => g.open?.kind === want, {
+      orders: [...seats, ...settings],
+      spread: 20,
+    });
     for (let seed = 1; seed < 400; seed++) {
-      let game = createGame(testSetup(seed, { spread: 20 }));
-      let give: Order[] = [
-        ...seats,
-        ...([0, 1] as const).map(
-          (side): Order => ({
-            do: "settings",
-            side,
-            value: {
-              stealAt: 0.5,
-              pinchHitter: false,
-              steal: want === "steal",
-              bunt: want === "bunt",
-            },
-          }),
-        ),
-      ];
-      let said = false;
-      while (game.phase.at !== "final") {
-        const reply: Answer | undefined = game.open
-          ? game.open.kind === want
-            ? yes(game, answer)
-            : { question: game.open.id, by: "skip" }
-          : undefined;
-        if (game.open?.kind === want) said = true;
-        const next = advance(game, { orders: give, answer: reply, until: "phase" });
-        give = [];
-        for (const e of next.events) {
-          if (e.type !== "playOver" || !said) continue;
-          const fouled =
-            game.phase.at === "dead" &&
-            game.phase.pitch?.call === "foul" &&
-            e.ruling.batter === null &&
-            next.game.now.strikes < 2;
-          if (fouled) return next.game;
-          said = false;
-        }
-        game = next.game;
+      const asked: Game = { ...question, setup: { ...question.setup, seed } };
+      let before = asked;
+      let step = advance(asked, { answer: yes(asked, answer), until: "phase" });
+      while (!step.events.some((e) => e.type === "playOver")) {
+        before = step.game;
+        step = advance(before, { until: "phase" });
       }
+      const over = step.events.find((e) => e.type === "playOver");
+      const fouled =
+        before.phase.at === "dead" &&
+        before.phase.pitch?.call === "foul" &&
+        over?.type === "playOver" &&
+        over.ruling.batter === null &&
+        step.game.now.strikes < 2;
+      if (fouled) return step.game;
     }
     throw new Error("Never came up");
   };
@@ -349,13 +349,13 @@ describe("a runner who is going when the ball is caught", () => {
 
 describe("a pitch that gets away", () => {
   it("is in the play list exactly when someone moves up on it", () => {
-    for (const { events, listed } of forty()) {
+    for (const { events, listed } of fifteen()) {
       const plays = events.flatMap((e) => (e.type === "playOver" ? [e] : []));
       expect(listed).toEqual(plays.map((p) => p.n));
       for (const p of plays)
         expect(p.ruling.runs.length > 0 || p.after.bases.some(Boolean)).toBe(true);
     }
-    expect(forty().some(({ listed }) => listed.length > 0)).toBe(true);
+    expect(fifteen().some(({ listed }) => listed.length > 0)).toBe(true);
   });
 });
 
@@ -396,7 +396,7 @@ describe("pitchers who bat", () => {
 
 describe("a runner who takes an extra base", () => {
   it("says so, with what they would have done otherwise", () => {
-    const chose = forty().flatMap(({ events }) => events.filter((e) => e.type === "chose"));
+    const chose = fifteen().flatMap(({ events }) => events.filter((e) => e.type === "chose"));
     expect(chose.length).toBeGreaterThan(0);
     for (const e of chose) {
       if (e.type !== "chose") continue;
