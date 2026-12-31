@@ -1,6 +1,7 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { Vec3 } from "../../field/geometry";
+import { leanInto } from "../reach";
 import type { MotionParams } from "../types";
 import {
   barrelOf,
@@ -10,6 +11,10 @@ import {
   swingMeets,
   swungByForce,
 } from "./real";
+
+vi.mock(import("../reach"), () => ({
+  leanInto: vi.fn<typeof leanInto>((pose) => pose),
+}));
 
 const impact = {
   pivot: [0, 0.6, 0.1],
@@ -37,6 +42,27 @@ describe("learned swing samples", () => {
     for (const t of [-0.32, 0.27]) expect(swungByForce(today, t, target, params)).toBe(today);
     expect(swungByForce(today, -0.28, target, params).learned).toBeCloseTo(0.5);
     expect(swungByForce(today, -0.32 + 35 / 60 - 0.1, target, params).learned).toBeCloseTo(0.5);
+  });
+
+  it("plans both arms once per impact, even when replay runs backwards", () => {
+    const target = swingMeets().outside;
+    const today = learnedSwing(0, target);
+    const plan = vi.mocked(leanInto).mockClear();
+    const params: MotionParams = { side: "R", impact };
+    for (const t of [0.12, 0, -0.05]) swungByForce(today, t, target, params);
+    expect(plan.mock.calls.map(([, side]) => side)).toEqual(["l", "r"]);
+    const next = swungByForce(today, 0, target, {
+      ...params,
+      impact: { ...impact, pivot: [0.15, 0.6, 0.1] },
+    });
+    expect(plan).toHaveBeenCalledTimes(4);
+    expect(barrelOf(next)[0]).toBeCloseTo(0.15, 5);
+  });
+
+  it("leaves the top hand free after its recorded release", () => {
+    const { middle, low } = swingMeets();
+    const { handL, handR } = learnedSwing(0.16, [middle[0], low[1], middle[2]]);
+    expect(Math.hypot(...handR.map((v, i) => v - handL[i]))).toBeGreaterThan(0.3);
   });
 
   it("uses the approved middle sample at its own target", () => {

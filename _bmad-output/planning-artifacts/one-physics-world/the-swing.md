@@ -48,6 +48,14 @@ For the drawing, I sampled up to 240 pitches per game in seeds 58, 42 and 11 usi
 
 The combined barrel and ball radii are about 70 mm. The three cutoffs show how the count changes. None identifies the original denominator or cutoff. On seed 58 event 69 the five-swing barrel axis missed the ball center by 253 mm even though the requested grip was on the engine bat. The arm solver cannot extend the wrists as far as the requested position. Check the rendered grip and barrel as well as the requested pose.
 
+### Reach at the engine contact
+
+The arm solver and the reach calculation now use the same shoulder blades. The batter anticipates the grip offset as the hips and chest move. This changes the drawing only. The measured bat still controls the hands through impact. Mirroring keeps the handover fraction. The original five learned motions are unchanged.
+
+Replaying the same 121 right-handed contacts after this change gave a maximum lower-grip error of 6 mm, a maximum top-hand distance from the axis of 8 mm and 0/121 over 80 mm. I also changed both lineups to left-handed hitters and sampled 124 pitches each at seeds 58 and 42. Of those 43 contacts, 1/43 exceeded 80 mm with the recorded swing and 0/43 with the adjustment. The maximum lower-grip error with the adjustment was 3 mm. The raw learned grip was still 183 mm away on average for right-handers and 198 mm for left-handers.
+
+These checks stop before the renderer. The rear toe center was as high as 83 mm against 29 mm in the recording at contact. Check foot travel, grip through the approach, the one-hand release in the low swing, leg clearance and follow-through on film. Keep the independent physics and owner review gates open.
+
 ## Earlier trial
 
 The original trial measured strength, grip and balance. The results below predate the corner comparison. Strength alone did not produce the observed range of bat speeds. The smaller left-hander missed a high pitch and an outside one by 3 to 4 cm. The held-up swing was tried in simulation only.

@@ -6,7 +6,8 @@
  */
 import type { Vec3 } from "../../field/geometry";
 import { blendPoses, mirrorVec } from "../pose";
-import { BAT } from "../skeleton";
+import { leanInto } from "../reach";
+import { ARM_REACH, BAT, GRIP, handPoint } from "../skeleton";
 import type { BodyPose, MotionParams, Quat } from "../types";
 import {
   add,
@@ -38,6 +39,7 @@ interface Swings {
   to: number;
   poses: Record<string, BodyPose[]>;
   meets: Record<string, Vec3>;
+  adjustments: WeakMap<NonNullable<MotionParams["impact"]>, Adjustment>;
 }
 
 let table: Swings | null = null;
@@ -48,7 +50,14 @@ export const loadRealSwings = async (): Promise<void> => {
     Object.entries(SWINGS).map(([name, rows]) => [name, rows.map(poseOf)]),
   );
   const rows = SWINGS.middle.length;
-  table = { from: FROM, every: EVERY, to: FROM + (rows - 1) * EVERY, poses, meets: {} };
+  table = {
+    from: FROM,
+    every: EVERY,
+    to: FROM + (rows - 1) * EVERY,
+    poses,
+    meets: {},
+    adjustments: new WeakMap(),
+  };
   for (const name of Object.keys(poses)) {
     const pose = at(name, 0);
     table.meets[name] = barrelOf(pose);
@@ -132,7 +141,12 @@ export const learnedSwing = (t: number, target: Vec3): BodyPose => {
     taken += share;
     pose = between(pose, at(name, t), share / taken);
   }
-  return pose;
+  // Interpolating two grips can put the top hand beside the handle, especially when
+  // the two bats have different tilts. Leave a hand that is letting go free to follow through.
+  const upper = handPoint("r", { wrist: pose.handR, dir: pose.handDirR, palm: pose.palmR }, GRIP);
+  const off = sub(addScaled(gripOf(pose), pose.batDir!, BAT.topHand), upper);
+  const held = smooth(clamp((0.07 - length(off)) / 0.025, 0, 1));
+  return { ...pose, handR: addScaled(pose.handR, off, held) };
 };
 
 /** The engine's bat at the ball, which the drawn one is on for a moment around contact. */
@@ -162,6 +176,54 @@ const onTheBall = (pose: BodyPose, { impact, side }: MotionParams, seconds: numb
   };
 };
 
+interface Adjustment {
+  target: Vec3;
+  side: MotionParams["side"];
+  hips: Vec3;
+  bend: number;
+  grip: Vec3;
+}
+
+// Work out the reach at contact once. Following the hands frame by frame would pull the
+// hitter's weight as fast as the barrel. The engine's pivot and speed never change.
+const reach = (target: Vec3, params: MotionParams): Adjustment => {
+  const swings = table as Swings;
+  const token = params.impact!;
+  const last = swings.adjustments.get(token);
+  if (last && last.side === params.side && target.every((v, i) => v === last.target[i]))
+    return last;
+  const start = learnedSwing(0, target);
+  const held = onTheBall(start, params, 0);
+  const both = { both: true, limit: ARM_REACH * 0.99 };
+  const reached = leanInto(leanInto(held, "l", both), "r", both);
+  const [x, y, z] = sub(reached.pelvis, start.pelvis);
+  // Keep the same balance limit as a recorded swing.
+  const k = Math.min(1, 0.2 / Math.max(1e-6, Math.hypot(x, z)));
+  const plan: Adjustment = {
+    target,
+    side: params.side,
+    hips: [x * k, y, z * k],
+    bend: reached.chestRot[1] - start.chestRot[1],
+    grip: sub(gripOf(held), gripOf(start)),
+  };
+  swings.adjustments.set(token, plan);
+  return plan;
+};
+
+const reaching = (pose: BodyPose, plan: Adjustment, seconds: number): BodyPose => {
+  const [yaw, pitch, roll] = pose.chestRot;
+  const t = Math.abs(seconds);
+  const lean = smooth(clamp((0.24 - t) / 0.225, 0, 1));
+  const move = smooth(clamp((0.16 - t) / 0.15, 0, 1));
+  return {
+    ...pose,
+    pelvis: addScaled(pose.pelvis, plan.hips, lean),
+    chestRot: [yaw, pitch + plan.bend * lean, roll],
+    handL: addScaled(pose.handL, plan.grip, move),
+    handR: addScaled(pose.handR, plan.grip, move),
+  };
+};
+
 /**
  * Today's swing with the learned one in its place around contact. `seconds` are from contact; the
  * pose and `target` are a right-handed hitter's.
@@ -177,7 +239,8 @@ export const swungByForce = (
   if (seconds <= from || seconds >= to) return today;
   const taken = Math.min((seconds - from) / HANDOVER_IN, (to - seconds) / HANDOVER_OUT);
   const share = smooth(clamp(taken, 0, 1));
-  const pose = onTheBall(learnedSwing(seconds, target), params, seconds);
+  const trial = reaching(learnedSwing(seconds, target), reach(target, params), seconds);
+  const pose = onTheBall(trial, params, seconds);
   if (share >= 1) return pose;
   // The shoulder blades, the spine and the rolled feet only the learned swing has: they hand over
   // by the same share, or a shoulder and a toe would jump at the ends.

@@ -32,6 +32,17 @@ describe.each(["R", "L"] as const)("a swing by forces, %s", (side) => {
     real.handL.forEach((v, i) => expect(Math.abs(v - today.handL[i])).toBeLessThan(0.1));
   });
 
+  it("leaves a bunt and a swing without a measured bat alone", async () => {
+    dropRealSwings();
+    const before = () => [
+      sampleMotion("bat_bunt", contact, params),
+      sampleMotion("bat_swing", contact, { side, style: params.style, target: params.target }),
+    ];
+    const recorded = before();
+    await loadRealSwings();
+    expect(before()).toEqual(recorded);
+  });
+
   it("hands over from today's swing and back without a jump", async () => {
     await loadRealSwings();
     const poses = swing();

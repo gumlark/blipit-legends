@@ -47,6 +47,8 @@ export interface TorsoFrame {
   /** World position of the chest bone and its rotation-carrying parents. */
   chestOrigin: Vec3;
   spine: readonly [Quat, Quat, Quat];
+  blades?: BodyPose["blades"];
+  learned?: number;
 }
 
 /** Forward kinematics from the pelvis to the chest. */
@@ -66,7 +68,7 @@ export const solveTorso = (
   let at = add(pose.pelvis, rotate(pelvis, boneOffset(rest, "spine_01")));
   at = add(at, rotate(s1, boneOffset(rest, "spine_02")));
   at = add(at, rotate(s2, boneOffset(rest, "spine_03")));
-  return { pelvis, chest, chestOrigin: at, spine: [s1, s2, chest] };
+  return { pelvis, chest, chestOrigin: at, spine: [s1, s2, chest], blades: pose.blades, learned };
 };
 
 export const clavicleOrigin = (torso: TorsoFrame, rest: SkeletonRest, side: Side): Vec3 =>
@@ -98,7 +100,10 @@ export const solveClavicle = (
     axisAngle([0, 1, 0], -out * (forward + inward)),
     axisAngle([0, 0, 1], out * lift),
   );
-  return multiply(torso.chest, swing);
+  // Reach planning and the final arm solve must start at the same shoulder.
+  const own = multiply(torso.chest, swing);
+  const blade = torso.blades?.[side === "l" ? 0 : 1];
+  return blade ? slerp(own, multiply(torso.chest, blade), torso.learned ?? 1) : own;
 };
 
 /** Where a limb bends, given a preferred direction and a second opinion. */
@@ -213,9 +218,7 @@ export const solvePose: SolvePose = (pose, rest) => {
   for (const side of SIDES) {
     const left = side === "l";
     const wrist = left ? pose.handL : pose.handR;
-    const blade = pose.blades?.[left ? 0 : 1];
-    const own = () => solveClavicle(torso, rest, side, wrist);
-    const clavicle = blade ? slerp(own(), multiply(torso.chest, blade), pose.learned ?? 1) : own();
+    const clavicle = solveClavicle(torso, rest, side, wrist);
     const shoulder = add(
       clavicleOrigin(torso, rest, side),
       rotate(clavicle, boneOffset(rest, `upperarm_${side}`)),
