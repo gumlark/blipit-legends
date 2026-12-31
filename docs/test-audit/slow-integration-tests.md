@@ -106,13 +106,13 @@ A file that is gone has its checks in unit tests, or in the file that its fix na
 - `packages/broadcast/src/booth/onAir.integration.test.ts`, 206 s. **Saved plays**, done in #969. It films only runs, substitutions and a sample of game 1, each after the play before it, and guards the usual times that the other announcers' tests count on.
 - `packages/broadcast/src/booth/recorded/coverage.names.integration.test.ts`, 312 s. **No film**, done in #969, as promos. It now also plays with the scores left out of the recordings, which nothing did.
 - `packages/broadcast/src/booth/recorded/coverage.wholeGames.integration.test.ts`, 308 s. **No film**, done in #969, as promos.
-- `packages/broadcast/src/components/GraphicCard/clearOfBatter.integration.test.ts`, 259 s. **Whole game stays**, open. Film game 42 once for all six screens, instead of six times.
+- `packages/broadcast/src/components/GraphicCard/clearOfBatter.integration.test.ts`, 259 s. **Whole game stays**, done in #969. One film for all six screens: the first inning, later hitters' first pitches until the fourth, then the first pitch of each half.
 - `packages/broadcast/src/booth/writer/commercials.integration.test.ts`, 259 s. **No film**, done in #969, as promos. It keeps its own file.
 - `packages/broadcast/src/renderer/cameras/clearView.integration.test.ts`, 213 s. **Whole game stays**, open. Keep the whole game and all screen shapes, and share one film.
 - `packages/broadcast/src/renderer/cameras/cameraWork.integration.test.ts`, 192 s. **Joined**, done in #951. Merge into regressions/cameras.test.ts: add its lost-ball check and foul-fan test there; drop its 60-play pan run.
-- `packages/broadcast/src/director/replays.integration.test.ts`, 137 s. **Saved plays**, open. Timing: one made-up big play, unit. Choice of camera: film only big plays and tries. Drop the whole-game order test, shown.test.ts has it.
+- `packages/broadcast/src/director/replays.integration.test.ts`, 137 s. **Saved plays**, done in #969. Films only the outs on batted balls and whatever is big enough to be shown again. Dives come from saved plays.
 - `packages/broadcast/src/booth/writer/closePitch.integration.test.ts`, 114 s. **Saved plays**, done in #951. "Every way" and "sentences to record" become unit with one hand-written pitch. Whole-game checks go to integration.
-- `packages/broadcast/src/director/Director.integration.test.ts`, 104 s. **Saved plays**, open. Clock, queue and clip tests: small made-up plays by mocking buildPlayScript, as faults does. Keep real plays for introductions. Whole games stay in shown.test.ts.
+- `packages/broadcast/src/director/Director.integration.test.ts`, 104 s. **Saved plays**, done in #951. Only the introductions still use real plays.
 - `packages/broadcast/src/renderer/eyes/eyes.integration.test.ts`, 86 s. **Saved plays**, done in #951. Move gesture, lens and hand-back tests to unit with one hand-made play; the rest is integration.
 - `packages/broadcast/src/renderer/scene/comingDown.integration.test.ts`, 73 s. **Saved plays**, done in #951, the file is gone. First five tests stay unit. Move "whole games" to an integration file.
 - `packages/broadcast/src/director/shown.integration.test.ts`, 66 s. **Whole game stays**, open. Make it the one check of the order over a whole game, and take over the cases of Director and replays.
