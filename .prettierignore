@@ -1,0 +1,10 @@
+dist
+node_modules
+.parcel-cache
+yarn.lock
+public/help
+help-site/.astro
+src/test/plays/*.json
+vendor/rapier/rapier.mjs
+src/storage/*.recorded.json
+src/test/plays/saved/*.json
