@@ -24,17 +24,11 @@ beforeAll(async () => {
   // Pitches just in and just out at all four edges.
   events = await playPitches(4, { lefties: true });
 });
-// Every close pitch, those nearest to an edge of the zone, and some of the others: a few innings a
+// Every close pitch, those nearest to an edge of the zone, and some of the others: an inning a
 // step, so that no step is long on a slow computer.
-for (const [from, to] of [
-  [1, 2],
-  [3, 4],
-  [5, 6],
-  [7, 8],
-  [9, 99],
-])
+for (const n of [1, 2, 3, 4, 5, 6, 7, 8, 9])
   beforeAll(() => {
-    const innings = events.filter(({ inning }) => inning >= from && inning <= to);
+    const innings = events.filter(({ inning }) => inning === n);
     filmed.push(
       ...filmPitches(
         innings,
