@@ -86,19 +86,35 @@ export const Workspace = styled.div.attrs<{ "data-scrolls-around"?: string }>({
 /** Holds the one 3D picture. It is never taken away, only hidden, so that it loads once. */
 export const Picture = styled.div<{ $layout: Layout }>`
   flex: none;
-  height: ${({ $layout }) =>
-    /* Room for the name below it, and on a low screen all of it scrolls. */
-    $layout === "player" ? "clamp(290px, 36dvh, 360px)" : "clamp(160px, 30dvh, 220px)"};
+  height: clamp(160px, 30dvh, 220px);
   ${({ $layout }) => $layout === "players" && "display: none;"}
-  ${({ $layout, theme }) => $layout === "player" && `padding-inline: ${theme.spacing.sm};`}
+  ${({ $layout, theme }) =>
+    $layout === "player" &&
+    css`
+      /* The name goes below it, so that a longer one doesn't make the player smaller. On a low screen
+         all of it scrolls. */
+      --stage-picture-height: clamp(220px, 36dvh - 70px, 290px);
+      height: auto;
+      padding-inline: ${theme.spacing.sm};
+
+      /* Here "Third Base, #29, 1 of 26" takes two rows and "Catcher, #2, 8 of 26" one. The fields
+         below stay where they are for both. */
+      @media (max-width: 370px) {
+        --stage-name-height: 62px;
+      }
+    `}
 
   ${mq.twoColumns} {
+    --stage-picture-height: initial;
+    --stage-name-height: initial;
     height: 100%;
     max-height: 520px;
     padding-left: ${({ theme }) => theme.spacing.lg};
   }
 
   ${mq.desktop} {
+    --stage-picture-height: initial;
+    --stage-name-height: initial;
     display: block;
     grid-area: picture;
     position: ${({ $layout }) => ($layout === "players" ? "static" : "sticky")};
