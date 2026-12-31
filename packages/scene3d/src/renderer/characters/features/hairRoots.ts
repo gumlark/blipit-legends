@@ -85,6 +85,19 @@ export const isUnder = (at: Vector, hat: HairJob["hat"]): boolean => {
   return hat.lining.reach(x, y, z) < Infinity && hat.lining.reach(x, y - INSIDE, z) < Infinity;
 };
 
+/** How far down a hat reaches at a place around the head, in degrees from the face. */
+export const edgeOf = ({ lining }: NonNullable<HairJob["hat"]>, around: number): number => {
+  const turn = (around * Math.PI) / 180;
+  let lowest = Infinity;
+  for (let up = 0; up > -70; up -= 0.5) {
+    const rise = (up * Math.PI) / 180;
+    const [y, flat] = [Math.sin(rise), Math.cos(rise)];
+    const far = lining.reach(Math.sin(turn) * flat, y, Math.cos(turn) * flat);
+    if (far < Infinity) lowest = Math.min(lowest, far * y);
+  }
+  return settleHead(new Float32Array([0, SKULL[1] + lowest, 0]))[1];
+};
+
 /** Below this, hair is out from under the hat. */
 const OUT = 1.72;
 /** Hair comes out from under a hat, over the nape and onto the shirt in one easy curve. */
