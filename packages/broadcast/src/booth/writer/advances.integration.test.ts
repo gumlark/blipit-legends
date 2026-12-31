@@ -12,7 +12,7 @@ import { createCommentaryWriter } from "./index";
 const initial = makeNamedMatchup(4);
 let games: PlayedGame[];
 beforeAll(() => {
-  games = Array.from({ length: 8 }, (_, i) => playGame(i + 1, initial));
+  games = Array.from({ length: 24 }, (_, i) => playGame(i + 1, initial));
 });
 
 const eachPlay = () =>
@@ -37,7 +37,7 @@ const call = (event: PitchEvent): string => {
 describe("what the runners do with an out, in real games", () => {
   it("tells every time a runner tags up", () => {
     const tagged = eachPlay().filter((e) => isTagUp(e) && hasAdvance(e) && e.runs === 0);
-    expect(tagged.length).toBeGreaterThan(0);
+    expect(tagged.length).toBeGreaterThan(3);
     for (const event of tagged) expect(call(event)).toMatch(/\btags?\b.*third|over to third/);
   });
 

@@ -4,9 +4,9 @@ import { describe, expect, it } from "vitest";
 import type { Highlight } from "./bestPlays";
 import { joinsPartway, pickHighlights, rememberPlays } from "./bestPlays";
 import { describeHighlight, scorebugThen } from "./describe";
-import { game } from "./handPlays.testHelper";
+import { game, pitchersDuel } from "./handPlays.testHelper";
 
-const games = [game()];
+const games = [game(), pitchersDuel()];
 /** Fed one play at a time, the way a game arrives. */
 const remembered = (events: PlayEvent[]) =>
   events.reduce<readonly Highlight[]>((known, event) => rememberPlays(known, [event]), []);
@@ -76,7 +76,7 @@ describe("choosing highlights", () => {
 
   it("leaves out errors, walks and grounders that brought nobody home", () => {
     const plain = ["reached_on_error", "walk", "ground_out", "fielders_choice"];
-    for (const play of pickHighlights(remembered(game())))
+    for (const play of games.flatMap((events) => pickHighlights(remembered(events))))
       if (play.kind === "pitch" && !play.endsGame && plain.includes(play.result ?? ""))
         expect(play.runs).toBeGreaterThan(0);
   });
@@ -97,7 +97,7 @@ describe("choosing highlights", () => {
 
 describe("how a play is told", () => {
   it("keeps the score of the moment, before and after the outcome", () => {
-    for (const play of pickHighlights(remembered(game()))) {
+    for (const play of games.flatMap((events) => pickHighlights(remembered(events)))) {
       expect(scorebugThen(play, false)).toMatchObject({
         score: play.before.score,
         inning: play.inning,
@@ -108,7 +108,7 @@ describe("how a play is told", () => {
   });
 
   it("names every play, and only a home win on the last swing is a walk-off", () => {
-    for (const play of pickHighlights(remembered(game()))) {
+    for (const play of games.flatMap((events) => pickHighlights(remembered(events)))) {
       const { inning, title, detail } = describeHighlight(play, true);
       expect(inning).toMatch(/^(Top|Bottom) of the \d+(st|nd|rd|th)$/);
       expect(`${title} ${detail}`).not.toMatch(/undefined|null/);

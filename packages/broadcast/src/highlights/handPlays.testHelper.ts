@@ -63,3 +63,14 @@ export const gameEndingOnAnOut = (): PlayEvent[] => [
   ...game().slice(0, -1),
   play({ seq: 14, result: "fly_out", inning: 9, team: 1, was: [3, 2], endsGame: true }),
 ];
+
+/** A late, close game full of strikeouts, walks and errors, won by one home run. */
+export const pitchersDuel = (): PlayEvent[] => [
+  ...[1, 2, 3, 4, 5].map((seq) => play({ seq, result: "strikeout", inning: 8 })),
+  play({ seq: 6, result: "walk", inning: 8 }),
+  play({ seq: 7, result: "reached_on_error", inning: 8 }),
+  play({ seq: 8, result: "ground_out", inning: 8 }),
+  play({ seq: 9, result: "double", inning: 9 }),
+  play({ seq: 10, result: "triple", inning: 9 }),
+  play({ seq: 11, result: "homerun", inning: 9, team: 1, runs: 1, endsGame: true }),
+];
