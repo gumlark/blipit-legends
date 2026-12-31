@@ -8,6 +8,10 @@ export type VisitEvent = {
 export interface Reporter {
   (name: string, params: object, page: string): void;
   attach: (capture: (event: VisitEvent) => void) => void;
+  offlineGrant?: () =>
+    | { browserId: string; expiresAt: number; production: true; offline: true }
+    | undefined;
+  purgeOffline?: () => void;
   onForget?: () => void;
   environment: "production" | "staging" | "preview";
   /** Test visits never load recording or Vercel Analytics. */
