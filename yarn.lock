@@ -2769,9 +2769,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@gumlark/blipit-core@https://github.com/gumlark/blipit-core/releases/download/v0.13.2/gumlark-blipit-core-0.13.2.tgz":
+"@gumlark/blipit-core@npm:0.13.2":
   version: 0.13.2
-  resolution: "@gumlark/blipit-core@https://github.com/gumlark/blipit-core/releases/download/v0.13.2/gumlark-blipit-core-0.13.2.tgz"
+  resolution: "@gumlark/blipit-core@npm:0.13.2"
   peerDependencies:
     "@posthog/core": ^1.74.2
     posthog-js: 1.467.6
@@ -5746,7 +5746,7 @@ __metadata:
     "@fontsource-variable/inter": "npm:^5.2.8"
     "@fontsource/barlow-condensed": "npm:^5.2.5"
     "@gumlark/blipit-components": "npm:0.13.2"
-    "@gumlark/blipit-core": "https://github.com/gumlark/blipit-core/releases/download/v0.13.2/gumlark-blipit-core-0.13.2.tgz"
+    "@gumlark/blipit-core": "npm:0.13.2"
     "@gumlark/blipit-physics": "npm:0.13.2"
     "@gumlark/blipit-saves": "npm:0.13.2"
     "@gumlark/blipit-voices": "npm:0.13.2"

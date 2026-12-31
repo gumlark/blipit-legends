@@ -40,6 +40,12 @@ const follow = (): void => {
 export const canAsk = (): boolean => reporterToAsk() !== undefined;
 export const currentAnswer = (): Answer | undefined => reporterToAsk()?.answer;
 
+export const offlineCounts = () => !!reporterToAsk()?.offlineGrant?.();
+export const setOfflineCounts = (enabled: boolean) => {
+  reporterToAsk()?.setOfflineCounts?.(enabled);
+  for (const listener of listeners) listener();
+};
+
 export const onAnswer = (listener: () => void): (() => void) => {
   listeners.add(listener);
   return () => void listeners.delete(listener);
@@ -57,9 +63,15 @@ export const startRecordingIfAllowed = (): void => {
     const before = currentAnswer();
     reporterToAsk()?.readAnswer();
     if (currentAnswer() !== before || inUse() !== followed) follow();
+    else for (const listener of listeners) listener();
   };
   window.addEventListener("storage", (event) => {
-    if (!event.key || event.key === "blipit:recordingAnswer" || event.key === "blipit:countingOff")
+    if (
+      !event.key ||
+      event.key === "blipit:offlineRevision" ||
+      event.key === "blipit:recordingAnswer" ||
+      event.key === "blipit:countingOff"
+    )
       lookAgain();
   });
   const reporter = reporterToAsk();
