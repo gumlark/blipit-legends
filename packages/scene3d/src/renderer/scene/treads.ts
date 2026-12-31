@@ -41,8 +41,9 @@ const stepSpot = (track: ActorTrack, step: Step): Spot | null => {
   return spot;
 };
 
-const stand = (track: ActorTrack, t: number): Spot[] => {
-  const n = Math.floor(t / STILL);
+/** `turn`, 0 to 1, is this one's share of the half second, so that not everybody is looked at in the same picture. */
+const stand = (track: ActorTrack, t: number, turn: number): Spot[] => {
+  const n = Math.floor(t / STILL + turn);
   let known = standing.get(track);
   if (known?.n !== n) {
     const near = surfaceAt(sampleRoot(track, t).at) === "grass";
@@ -53,7 +54,7 @@ const stand = (track: ActorTrack, t: number): Spot[] => {
 
 /** What shoes hold down at that moment, or did a moment ago. */
 export const treadsAt = (script: Pick<PlayScript, "actors">, time: number): Tread[] =>
-  script.actors.flatMap((track): Tread[] => {
+  script.actors.flatMap((track, i): Tread[] => {
     const now = [...track.segments].reverse().find(({ t0 }) => t0 <= time);
     const lately = track.segments.filter(({ t0, t1 }) => t0 <= time && t1 >= time - RISE);
     const steps = new Set(lately.flatMap((segment) => stepsOf(track, segment)));
@@ -63,6 +64,7 @@ export const treadsAt = (script: Pick<PlayScript, "actors">, time: number): Trea
       const spot = stepSpot(track, step);
       return spot ? [[spot[0], spot[1], 1 - Math.max(0, age) / RISE]] : [];
     });
-    const still = now && !stepsOf(track, now).length ? stand(track, time) : [];
+    const still =
+      now && !stepsOf(track, now).length ? stand(track, time, i / script.actors.length) : [];
     return [...behind, ...still.map(([x, z]): Tread => [x, z, 1])];
   });
