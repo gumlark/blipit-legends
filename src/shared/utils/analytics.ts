@@ -2,9 +2,11 @@ import { startVisits } from "@blipit/analytics";
 import { createAnalytics, isSharedEvent, type SharedEvents } from "@gumlark/blipit-core/analytics";
 import type { BeforeSend } from "@vercel/analytics";
 
+import { connectOffline } from "./offline";
+
 /**
  * Sends events to PostHog through the shared SDK, which leaves out tests, previews and robots.
- * Then, and when it is blocked or the device is offline, this does nothing.
+ * Offline delivery requires OK with offline counts enabled and only accepts shared game events.
  *
  * Never send anything a person typed or named: no players, teams, saves or seeds. Describe each
  * event with fixed codes, and list it in docs/analytics.md.
@@ -27,6 +29,7 @@ type PendingEvent = { args: [name: string, params: EventParams, page: string]; p
 let waiting: PendingEvent[] = [];
 /** The route that is open. Kept up to date even when nothing can be sent. */
 let page = "/";
+let offline: ReturnType<typeof connectOffline>;
 let listening = false;
 const sent = new Map<string, number>();
 
@@ -72,8 +75,11 @@ export const connectAnalytics = (): void => {
   }
   const report = window.blipitReport;
   if (!report?.attach) return;
+  offline?.close();
+  offline = connectOffline(report);
   report.onForget = () => {
     waiting = [];
+    report.purgeOffline?.();
   };
   window.addEventListener("pagehide", flush);
   void import("@feat/recording/client")
@@ -113,6 +119,11 @@ const track = createAnalytics({
 
 export const sendEvent = (name: string, params: EventParams = {}): void => {
   if (isSharedEvent(name)) {
+    if (!navigator.onLine) {
+      if (offline && offline.owner === window.blipitReport)
+        offline.track(name, params as SharedEvents[typeof name]);
+      return;
+    }
     // Existing sport adapters feed the dynamic boundary. Core validates at runtime.
     track(name, params as SharedEvents[typeof name]);
     return;

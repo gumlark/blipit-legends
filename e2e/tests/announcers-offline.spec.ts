@@ -69,6 +69,7 @@ test.describe("Recorded announcers offline", { tag: "@desktop-only" }, () => {
       await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
       expect(await saveStarter(page, lists)).toBeGreaterThan(400);
 
+      const before = (await kept(page)).filter((file) => file.endsWith(".mp3"));
       await cable.unplug();
       await context.setOffline(true);
       await page.goto("/");
@@ -82,5 +83,17 @@ test.describe("Recorded announcers offline", { tag: "@desktop-only" }, () => {
         .toBeGreaterThan(5);
       expect(new Set(await voices())).toEqual(new Set(["recorded"]));
       expect((await kept(page)).filter((file) => file.endsWith(".json"))).toEqual(lists);
+
+      // Get the other list through the worker after reconnecting, keeping every saved call.
+      await cable.plugIn();
+      await context.setOffline(false);
+      await expect
+        .poll(async () => (await kept(page)).filter((file) => file.endsWith(".json")).sort(), {
+          timeout: 90_000,
+        })
+        .toEqual(["manifest.json", "starter.json"]);
+      const after = new Set(await kept(page));
+      expect(before.filter((file) => !after.has(file))).toEqual([]);
+      expect(new Set(await voices())).toEqual(new Set(["recorded"]));
     });
 });

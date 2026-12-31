@@ -254,7 +254,7 @@ export class NetBodies {
    */
   private follow(seconds: number): void {
     const { ball, leans, on, seat, spec } = this;
-    if (!ball || !leans || !on || !seat) return;
+    if (!ball || !leans || !on || !seat || on.isFixed()) return;
     const [wx, , wz] = spec.way;
     const [at, is, v, goes] = [ball.translation(), on.translation(), ball.linvel(), on.linvel()];
     const k = Math.min(1, seconds / FOLLOWS);

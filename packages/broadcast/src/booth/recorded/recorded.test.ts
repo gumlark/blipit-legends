@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { onOutOfSpace } from "@storage/deviceSpace";
+
 import { BOOTH_CACHE } from "../../offline/cacheNames";
 import { handInnings } from "../testing/handInnings";
 import { makeNamedMatchup, narrate } from "../testing/transcript";
@@ -162,7 +164,7 @@ const speaker = () => {
       return source;
     },
   };
-  return { played, output: () => ({ context }) as unknown as AudioNode };
+  return { played, param, output: () => ({ context }) as unknown as AudioNode };
 };
 
 describe("the list of recordings", () => {
@@ -200,6 +202,73 @@ describe("the small list of the starter", () => {
   const common = () => originals().filter((stem) => !manifest().names?.includes(stem));
   const hears = (library: ClipLibrary, voice: ReturnType<typeof createRecordedVoice>) =>
     voice.speak(said("Foul ball.", library.find("play_by_play", "Foul ball.")), never());
+
+  it("leaves fractional gain to the mixer and silences the player at zero", async () => {
+    const library = await open();
+    const { param, output, played } = speaker();
+    const voice = createRecordedVoice(library, output);
+    voice.setVolume(0.25);
+    expect(await hears(library, voice)).toBe(true);
+    expect(param.value).toBe(1);
+    voice.setVolume(0);
+    expect(await hears(library, voice)).toBe(false);
+    expect(played).toHaveBeenCalledTimes(1);
+    voice.dispose();
+  });
+
+  it("reports storage trouble as announcer audio and continues calling the game", async () => {
+    vi.useFakeTimers();
+    const library = await open();
+    const voice = createRecordedVoice(library, speaker().output);
+    const notify = vi.fn();
+    const stop = onOutOfSpace(notify);
+    const openCache = caches.open;
+    vi.spyOn(caches, "open").mockImplementation(async (name) => ({
+      ...(await openCache(name)),
+      put: async () => {
+        throw new DOMException("Full", "QuotaExceededError");
+      },
+    }));
+    try {
+      for (let i = 0; i < 12; i++) await hears(library, voice);
+      await vi.advanceTimersByTimeAsync(800);
+      expect(notify.mock.calls).toEqual([["announcers"]]);
+      expect(await hears(library, voice)).toBe(true);
+    } finally {
+      stop();
+      voice.dispose();
+      // Let the pending quiet interval release the cache before restoring real time.
+      await vi.advanceTimersByTimeAsync(400);
+    }
+  });
+
+  it.each([408, 429, 503, 404])(
+    "continues past HTTP %i and retries only temporary failures",
+    async (status) => {
+      vi.useFakeTimers();
+      const library = await open();
+      const voice = createRecordedVoice(library, speaker().output);
+      const usual = fetch;
+      const failed = HERE + "w0.mp3";
+      let attempts = 0;
+      vi.stubGlobal("fetch", (url: string) =>
+        url === failed && ++attempts === 1
+          ? Promise.resolve(new Response(null, { status }))
+          : usual(url),
+      );
+      for (let i = 0; i < 12; i++) await hears(library, voice);
+      await vi.advanceTimersByTimeAsync(120_000);
+      expect(attempts).toBe(1);
+      expect(saved.has(absolute(failed))).toBe(false);
+      expect(saved.has(absolute(HERE + "nash.mp3"))).toBe(true);
+      await hears(library, voice);
+      await vi.advanceTimersByTimeAsync(120_000);
+      expect(attempts).toBe(status === 404 ? 1 : 2);
+      expect(saved.has(absolute(failed))).toBe(status !== 404);
+      expect(fetched.filter((url) => url === HERE + "nash.mp3")).toHaveLength(1);
+      voice.dispose();
+    },
+  );
 
   it("begins a game offline with the starter alone, and learns the names once it is online", async () => {
     listsOnDevice = true;

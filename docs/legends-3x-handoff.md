@@ -246,11 +246,7 @@ In a 283-event Realistic simulation (seed 4, 7–0), five of 18 proposed lines w
 
 At 9cd196a7c the draft contains 2,482 performances, 180 by Jim and 2,302 by Walt. Jim needs 291 more for three takes per line, including 44 new-script takes and 247 alternates on existing lines. Walt’s 3,572 remain deferred. [#646](https://github.com/gumlark/blipit-legends/pull/646#changes) owns the live counts and queue. Verify the download budgets before scaling.
 
-For each batch, review the cuts and import approved recordings with `scripts/broadcast/voices/recorded/import_reviewed.py`. Check the dry run and hashes before `--apply`. Run `test_recorded.py`, the broadcast package’s recorded booth tests and a playback check. Avoid `publish.py`, which rebuilds the folder. Push the accepted MP3s and matching `public/broadcast/booth/manifest.json` together in one commit to #646. Update the draft’s remaining counts, tests and blockers, then record the checkpoint here.
-
-## Voice recordings: taking over
-
-The recordings are made on the owner's recording computer, folder announcer-voices, which holds the guide (being written on 2026-12-30). Read it first. Another agent can carry on from it: the recording is a script that performs a list of lines. An agent starts lists, checks the takes and puts the good ones into the game.
+See the [Core baseball recording guide](https://github.com/gumlark/blipit-core/tree/03b5161d5c4f67b1e2ff431513208e741d8e263f/packages/voices/recorded/baseball) for setup, review, import, pack checks and publishing. The game installs the published packs. Keep the game-specific queue and dialogue in Legends.
 
 **Lists, in order** (as of 2026-12-30, 4 PM Eastern; 14.29, 14.32):
 
@@ -263,18 +259,6 @@ The recordings are made on the owner's recording computer, folder announcer-voic
 7. Two takes of every other line, the calls with names included.
 
 After these come the lines for the studio's hockey game, with about 45 more last names. The extra takes must stay under 36 MB: tell the owner before leaving any out.
-
-**In the repository:**
-
-- Instructions: [scripts/broadcast/voices/recorded/README.md](../scripts/broadcast/voices/recorded/README.md).
-- Names still to record: `packages/broadcast/src/booth/recorded/namesToRecord.ts`. `yarn booth:unrecorded` lists the written lines nobody has recorded.
-- Making takes: `plan.py` (the take sheet), `render_one.py` (one scene), `cut.py` (cuts and checks), `voice.py` (marks cuts that don't sound like the announcer).
-- Import: `import_reviewed.py`, dry run first, then `--apply`. Never `publish.py`, which rebuilds the folder.
-- Checks: `test_recorded.py` and the recorded booth tests of the broadcast package.
-
-**A good take:** the same two invented voices with VibeVoice 1.5B, never another model, a real announcer or a broadcast recording; exactly the written words; a clean ending with no guard line in it; a question that sounds like one; no rushed, flat or unclear line. Both scripts pass it, and it is listened to in full where possible. Takes that pass the automatic checks may be released unheard (the owner).
-
-**Into the game:** the accepted MP3 files in `public/broadcast/booth/` and `manifest.json` go in one commit, in a pull request to `master` with a change note. A recorded name leaves `namesToRecord.ts` in the same change. Raw sessions and guard lines stay out of Git. Only one heavy job runs on the computer at a time.
 
 ## Physics investigation
 

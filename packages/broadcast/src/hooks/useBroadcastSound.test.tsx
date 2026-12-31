@@ -232,10 +232,12 @@ describe("the commercial in a break", () => {
         play_by_play: { [keyOf(said)]: "read", [keyOf(answer)]: "answer" },
         color: { [keyOf(asks)]: "asks" },
       };
+      if (url.endsWith(".json")) {
+        return Promise.resolve(Response.json({ styles: ["television", "radio"], clips }));
+      }
       return Promise.resolve({
         ok: true,
         arrayBuffer: () => Promise.resolve({ name: /([^/]+)\.\w+$/.exec(url)?.[1] }),
-        json: () => Promise.resolve({ styles: ["television", "radio"], clips }),
       });
     });
     const cues: Cue[] = [
