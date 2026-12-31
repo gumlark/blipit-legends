@@ -42,6 +42,10 @@ describe("the integration tests in parts", () => {
     });
   });
 
+  it("runs nothing, rather than everything, for a part without files", () => {
+    expect(vitestRuns(["2/2"], { "src/a.integration.test.ts": 50 })).toEqual({});
+  });
+
   it.each([undefined, "", "4/3", "0/3", "long 1/3"])("refuses %j", (part) => {
     expect(() => vitestRuns([part], LONG)).toThrow(/which part/);
   });

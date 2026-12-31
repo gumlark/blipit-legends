@@ -207,7 +207,6 @@ describe("the physics of the picture, with Rapier", () => {
     expect(people[0].tip().distanceTo(other.tip())).toBeLessThan(1e-3);
   });
 
-
   it("stands still while a game is paused, and for a second look at one moment", () => {
     const person = new Person(physics);
     run(person, 0, 0.5, () => 5);
@@ -233,7 +232,6 @@ describe("the physics of the picture, with Rapier", () => {
     expect(made - freed).toBe(0);
   });
 
-
   it("lets go of somebody on a device that is too slow, without a jump", () => {
     const slow = new PicturePhysics(1);
     slow.use(RAPIER);
@@ -254,7 +252,6 @@ describe("the physics of the picture, with Rapier", () => {
     expect(slow.ready).toBe(true);
     expect(people.map(({ swing }) => slow.hasRoom(swing))).toEqual([false, false]);
   });
-
 
   it("keeps everybody else's time when somebody comes back into view", () => {
     const alone = new PicturePhysics(Infinity);
@@ -277,8 +274,6 @@ describe("the physics of the picture, with Rapier", () => {
     }
     expect(back.tip().distanceTo(runner.tip())).toBeLessThan(0.05);
   });
-
-
 
   it("leaves starting Rapier to what the game's engine starts it with", async () => {
     let started = 0;
@@ -303,7 +298,6 @@ describe("the physics of the picture, with Rapier", () => {
     vi.resetModules();
   });
 
-
   it("does as before until Rapier is here", async () => {
     const late = new PicturePhysics(Infinity);
     const person = new Person(late);
@@ -322,5 +316,4 @@ describe("the physics of the picture, with Rapier", () => {
     expect(person.tip().distanceTo(before)).toBeLessThan(0.02);
     expect(plain.tip().y).toBeLessThan(0);
   });
-
 });

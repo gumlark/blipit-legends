@@ -8,11 +8,17 @@
  *    learned in `.cache/types`, so only the first run in a copy of the repository is slow.
  * 2. The tests that import a changed file, directly or not, in the app and in those packages.
  *
+ * For a workflow or a script, which no test imports in a way that shows, it runs instead
+ *
+ *   node scripts/commit-checks.mjs --workflows
+ *
+ * and that is every test of the workflows and scripts, as `lint` and the unit tests do on GitHub.
+ *
  * That is every unit test the change can reach. The integration tests are left to GitHub, where they
  * run in a check that blocks a merge, and the hook says which it left out.
  */
 import { spawn } from "node:child_process";
-import { mkdirSync } from "node:fs";
+import { mkdirSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 
@@ -103,7 +109,24 @@ const runTests = async (folder, files) => {
   }
 };
 
+/** The tests of the workflows and scripts: those in `scripts/ci` run in Node itself, the others in Vitest. */
+const checkWorkflows = async () => {
+  const folder = path.join(ROOT, "scripts/ci");
+  const own = readdirSync(folder).filter((file) => file.endsWith(".test.mjs"));
+  const inNode = await run(
+    ["--test", "--test-reporter=dot", ...own.map((file) => path.join(folder, file))],
+    { cwd: ROOT },
+  );
+  const vitest = path.join(ROOT, "node_modules/vitest/vitest.mjs");
+  const inVitest = await run(
+    [vitest, "run", "__tests__", "--exclude=**/*.integration.test.*", "--reporter=dot"],
+    { cwd: ROOT },
+  );
+  return inNode && inVitest;
+};
+
 const main = async ([first, ...rest]) => {
+  if (first === "--workflows") process.exit((await checkWorkflows()) ? 0 : 1);
   if (first === "--tests-in") process.exit((await runTests(rest[0], rest.slice(1))) ? 0 : 1);
 
   const files = [first, ...rest].filter(Boolean).map((file) => path.relative(ROOT, file));
