@@ -1,7 +1,6 @@
 import type { BallPath } from "@blipit/engine";
+import type { PickoffEvent } from "@feat/gameplay/context/playEventTypes";
 import { describe, expect, it } from "vitest";
-
-import { startEngineGame } from "@test/helpers/engine";
 
 import { classicClip, sampleClassic } from "./motion";
 
@@ -175,30 +174,49 @@ describe("Classic recorded play", () => {
   });
 
   it.each([
-    [178, "throw"],
-    [1461, "drop"],
-  ] as const)("keeps the actual loose path past the bag on seed %i (%s)", (seed, miss) => {
-    const game = startEngineGame(seed);
-    game.pitch();
-    game.arrange((now) => {
-      Object.assign(now, { balls: 2, strikes: 1, outs: 0, asked: ["met"] });
-      now.bases = [{ id: "A9", pitcher: "H-arm1", earned: true }, null, null];
-    });
-    game.pitch();
-    const event = game.events().at(-1)!;
-    if (event.kind !== "pickoff") throw Error("Expected an attempted pickoff");
-    const clip = classicClip(event)!;
-    const race = event.pickoff;
-    expect(race.miss).toBe(miss);
-    const path = race.loose ?? race.path;
-    const [at, x, height, z] = path.points.find(([time]) => {
-      const tick = path.startTick + time;
-      return tick > race.catchTick && tick < race.recoveryTick!;
-    })!;
-    const { ball } = sampleClassic(clip, (path.startTick + at) / clip.end);
-    expect(ball?.[0]).toBeCloseTo(x);
-    expect(ball?.[1]).toBeCloseTo(height);
-    expect(ball?.[2]).toBeCloseTo(z);
-    expect(clip.end).toBeGreaterThanOrEqual(race.advanceTick ?? race.recoveryTick!);
-  });
+    {
+      miss: "throw" as const,
+      // Past the first baseman's glove at tick 20, and on along the fence until the 60th.
+      path: {
+        ...path,
+        points: [
+          [0, 0, 2, -16],
+          [20, 19, 1, -19],
+          [40, 26, 0, -22],
+          [60, 30, 0, -25],
+        ],
+      },
+      advanceTick: 75,
+      ball: [26, 0, -22],
+    },
+    {
+      miss: "drop" as const,
+      path: {
+        ...path,
+        points: [
+          [0, 0, 2, -16],
+          [20, 19, 1, -19],
+        ],
+      },
+      loose: {
+        ...path,
+        startTick: 20,
+        points: [
+          [0, 19, 1, -19],
+          [20, 21, 0, -17],
+          [40, 22, 0, -16],
+        ],
+      },
+      advanceTick: undefined,
+      ball: [21, 0, -17],
+    },
+  ] satisfies (Partial<PickoffEvent["pickoff"]> & { ball: number[] })[])(
+    "keeps the loose path past the bag after a bad $miss",
+    ({ ball, ...race }) => {
+      const pickoff = { ...race, catchTick: 20, returnTick: 24, tagTick: null, recoveryTick: 60 };
+      const clip = classicClip({ kind: "pickoff", pickoff })!;
+      expect(clip.end).toBe(race.advanceTick ?? 60);
+      expect(sampleClassic(clip, 40 / clip.end).ball).toEqual(ball);
+    },
+  );
 });
