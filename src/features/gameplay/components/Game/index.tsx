@@ -91,15 +91,18 @@ const Game: React.FunctionComponent<Props> = ({
   React.useEffect(() => {
     if (!needsEngine) return;
     let live = true;
+    let close: (() => void) | undefined;
     void import("@feat/gameplay/engineAdapter")
       .then((adapter) => {
         const rosters = initialRosters.current;
-        return adapter.loadGameEngine(
-          rosters ? { rosters: [rosters[0], rosters[1]], active: () => live } : undefined,
-        );
+        return adapter.loadGameEngine({
+          ...(rosters && { rosters: [rosters[0], rosters[1]] }),
+          active: () => live,
+        });
       })
       .then((engine) => {
-        if (!live) return;
+        if (!live) return engine?.close?.();
+        close = engine?.close;
         if (!engine?.requiresPhysics) throw new Error("Game physics is unavailable");
         setGameEngine({
           ...engine,
@@ -119,6 +122,7 @@ const Game: React.FunctionComponent<Props> = ({
       });
     return () => {
       live = false;
+      close?.();
     };
   }, [needsEngine]);
 

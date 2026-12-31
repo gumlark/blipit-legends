@@ -45,6 +45,7 @@ const slowPlanner = () => {
         };
         asked.push({ event, answer });
       }),
+    close: vi.fn(),
   };
   return { planner, asked };
 };
@@ -61,7 +62,7 @@ const waiting = (pacing: Pacing = "realistic") => {
   const run = (seconds: number) => {
     for (let t = 0; t < seconds; t += FRAME) director.advance(FRAME);
   };
-  return { director, asked, shown, run };
+  return { director, planner, asked, shown, run };
 };
 
 describe("a director whose plays are planned beside the page", () => {
@@ -107,8 +108,8 @@ describe("a director whose plays are planned beside the page", () => {
     expect(director.frame()!.script.event).toBe(events[1]);
   });
 
-  it("stops asking a planner that is always too slow", () => {
-    const { director, asked, run } = waiting();
+  it("sends a planner home that is always too slow", () => {
+    const { director, planner, asked, run } = waiting();
     for (const event of events.slice(1, 5)) {
       if (event !== events[1]) director.enqueue([event]);
       run(1);
@@ -116,6 +117,7 @@ describe("a director whose plays are planned beside the page", () => {
       director.skip();
     }
     expect(asked).toHaveLength(2);
+    expect(planner.close).toHaveBeenCalledOnce();
   });
 
   it("shows every outcome once and in order", async () => {

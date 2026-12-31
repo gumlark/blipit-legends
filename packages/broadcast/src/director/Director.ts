@@ -613,7 +613,10 @@ export class Director {
       return script;
     }
     if (script !== null && waited < PATIENCE && !this.unseen) return undefined;
-    if (waited >= PATIENCE && ++this.inVain >= IN_VAIN) this.planner = null;
+    if (waited >= PATIENCE && ++this.inVain >= IN_VAIN) {
+      this.planner?.close();
+      this.planner = null;
+    }
     return this.build(event);
   }
 
