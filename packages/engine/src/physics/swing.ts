@@ -83,7 +83,10 @@ export const swingAt = (
     (1 + batter.contact * 0.002) *
     Math.max(0.3, 1 - Math.max(0, outsideBy(flight.spot)) * 0.95);
   const late = swing.at - flight.arrives;
-  const under = (flight.spot.y - swing.aim.y) / (ROOM.y * room);
+  // The simple bat reaches just below the intended spot on its upward path.
+  // Use the same offset for a miss, a tip, a foul and a ball put in play.
+  const aimY = swing.aim.y - powerLoft(by) * 0.008;
+  const under = (flight.spot.y - aimY) / (ROOM.y * room);
   const beside = (swing.aim.x - flight.spot.x) / (ROOM.x * room);
   const off = late / (ROOM.at * room);
   // Put this way round, a number that isn't one is a miss and never a ball with no speed.
@@ -102,7 +105,7 @@ export const swingAt = (
   const turned = pull * (-late * TURN + 5 + flight.spot.x * pull * 6) + dice.normal("spray") * 8;
   // A bat over the ball drives it down, a bat under it lifts it.
   const turnsBy = under < 0 ? DOWN : UP + 44 * under;
-  const angle = 15 + powerLoft(by) + under * turnsBy + dice.normal("angle") * 8;
+  const angle = 15 + under * turnsBy + dice.normal("angle") * 8;
   // The hardest balls leave the bat on a line, a little lower than the one it meets squarely.
   const square = under + LOW;
   const flush = 1 - 1.05 * square * square - 0.3 * beside * beside - 0.35 * off * off;

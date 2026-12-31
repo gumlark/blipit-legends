@@ -5,10 +5,10 @@ import { swingAt, type SwingBy } from "./swing";
 
 const dice: Dice = { normal: () => 0, chance: () => 0.5 };
 const spot = { x: 0, y: 0 };
-const hit = (style: Partial<SwingBy>) => {
-  const result = swingAt(
+const cut = (style: Partial<SwingBy>, y = 0) =>
+  swingAt(
     { kind: "fastball", spot, seen: spot, speed: 40, arrives: 0.4 },
-    { swing: true, aim: spot, at: 0.4 },
+    { swing: true, aim: { x: 0, y }, at: 0.4 },
     {
       batter: {
         contact: 0,
@@ -28,9 +28,18 @@ const hit = (style: Partial<SwingBy>) => {
     },
     dice,
   );
+const hit = (style: Partial<SwingBy>) => {
+  const result = cut(style);
   if (result.hit !== "ball") throw new Error("Missed a centered pitch");
   return result.launch;
 };
+
+it("risks losing the bottom of the ball when aiming to lift it", () => {
+  const power = { strategy: "power" } as const;
+  expect(cut({ ...power, byHand: true }, -0.47).hit).toBe("tip");
+  expect(cut(power, -0.47).hit).toBe("miss");
+  expect(cut({ ...power, protect: true }, -0.47).hit).not.toBe("miss");
+});
 
 it("lifts a power swing before two strikes and leaves a protected or manual swing alone", () => {
   const normal = hit({});

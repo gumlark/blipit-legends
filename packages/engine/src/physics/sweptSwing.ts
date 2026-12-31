@@ -26,7 +26,7 @@ import { outsideBy } from "./umpire";
 const BRUSH = 0.005;
 /** Degrees a ball may be turned by the bat and still go into the catcher's glove. */
 const TIPS = 12;
-const DRIVE = { balanced: 0, patient: 0, power: 0.9, contact: -0.5, aggressive: 0.2 };
+const DRIVE = { balanced: 0, patient: 0, power: 1.3, contact: -0.5, aggressive: 0.2 };
 /**
  * An average hitter's bat, m/s at the sweet spot. The computer's hitters meet the ball so well that
  * it would leave too hard at the 72 mph of the majors. Whoever swings by hand gets all of it.
@@ -47,13 +47,22 @@ export const planBat = (swing: Cut, by: SwingBy, dice: Dice, height?: number) =>
   const shorter = protect ? 3.3 : strikes === 2 ? 0.45 : 0;
   // A shorter swing gives more control of the barrel. Each physical input gets its own
   // pitch-keyed draw. Replaying the same pitch uses exactly the same swing.
-  const precision = protect ? 0.7 : strategy === "contact" ? 0.9 : strategy === "power" ? 1.22 : 1;
+  const attacking = strategy === "power" && !byHand;
+  const precision = protect
+    ? 0.7
+    : strategy === "contact"
+      ? 0.9
+      : attacking
+        ? 1.22
+        : strategy === "power"
+          ? 1.1
+          : 1;
   const spread = precision * (1 - batter.contact * 0.009);
   const vary = (key: string) => spread * clamp(dice.normal(key), -3, 3);
   const speed = clamp(
     USUAL_SPEED[byHand ? "byHand" : "computer"] +
       batter.power * 0.18 +
-      DRIVE[strategy] -
+      (attacking ? 0.9 : DRIVE[strategy]) -
       shorter +
       1.6 * vary("batSpeed"),
     22,
@@ -63,7 +72,7 @@ export const planBat = (swing: Cut, by: SwingBy, dice: Dice, height?: number) =>
   const attack = radians(10 + (swing.shape?.loft ?? powerLoft(by)) + 4 * vary("attack"));
   const tilt = radians(30 - clamp(swing.aim.y, -1.5, 1.5) * 6 + 3.25 * vary("batTilt"));
   // Reach is measured from the batter's own aim, never the pitch's final location.
-  const reach = clamp(outsideBy(swing.aim), 0, 0.6);
+  const reach = byHand ? 0 : clamp(outsideBy(swing.aim), 0, 0.6);
   const turn = radians(4 - across * swing.aim.x * 6 + (9 + 12 * reach) * vary("batHeading"));
   const along = { x: across * cos(tilt), y: -sin(tilt) * cos(attack), z: -sin(tilt) * sin(attack) };
   const forward = { x: 0, y: sin(attack), z: -cos(attack) };
