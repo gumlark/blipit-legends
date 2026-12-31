@@ -402,3 +402,40 @@ it.each(styles.slice(0, 3))(
     }
   },
 );
+
+it.each(["sunglasses-flat", "glasses-clear"])(
+  "%s covers the eye socket with a broad plastic rim and temples",
+  async (style) => {
+    const {
+      parts: [frame, lens],
+    } = await load(style, "near");
+    const height = (
+      part: PartGeometry,
+      select: (x: number, z: number, index: number) => boolean,
+    ) => {
+      const ys = [];
+      for (let i = 0; i < part.count; i++) {
+        const [x, y, z] = part.position.subarray(3 * i, 3 * i + 3);
+        if (select(Math.abs(x), z, i)) ys.push(y);
+      }
+      return [Math.min(...ys), Math.max(...ys)];
+    };
+    const [low, high] = height(lens, () => true);
+    expect(high - low).toBeGreaterThan(0.039);
+    const [bottom, top] = height(frame, (x, z) => x > 0.02 && x < 0.05 && z > 0.145);
+    expect(top - high).toBeGreaterThan(0.004);
+    expect(low - bottom).toBeGreaterThan(0.003);
+    const [armLow, armHigh] = height(frame, (x, z) => x > 0.066 && z > 0.094 && z < 0.114);
+    expect(armHigh - armLow).toBeGreaterThan(0.012);
+    if (style === "sunglasses-flat") {
+      const [, centre] = height(frame, (x, z) => x < 0.004 && z > 0.16);
+      expect(centre).toBeCloseTo(top, 3);
+    } else {
+      const [pad] = height(
+        frame,
+        (x, z, i) => x < 0.003 && z < 0.172 && ZONES[frame.zone[i]] === "pad",
+      );
+      expect(pad).toBeLessThan(1.728);
+    }
+  },
+);
