@@ -16,7 +16,7 @@ const counts = new Map<number, number>();
 for (const { section } of all) counts.set(section, (counts.get(section) ?? 0) + 1);
 const biggest = [...counts].sort((a, b) => b[1] - a[1]).slice(0, 8);
 const seats = all.filter((seat) => biggest.some(([section]) => section === seat.section));
-const people = seatCrowd(seats, 7, "low", teams, seats.length);
+const people = seatCrowd(seats, 7, "low", teams);
 const isChild = (body: number): boolean => body === BODIES.boy || body === BODIES.girl;
 const adults = people.filter((p) => !isChild(p.body));
 
@@ -66,7 +66,7 @@ describe("the builds in a crowd", () => {
 
   it("keeps everybody's build in the same park, whoever plays, and not in another", () => {
     const text = (seed: number, by: typeof teams): string =>
-      JSON.stringify(seatCrowd(seats, seed, "low", by, seats.length).map((p) => p.build));
+      JSON.stringify(seatCrowd(seats, seed, "low", by).map((p) => p.build));
     const same = JSON.stringify(people.map((p) => p.build));
     expect(text(7, [teams[1], teams[0]]) === same).toBe(true);
     expect(text(8, teams) === same).toBe(false);
@@ -93,4 +93,3 @@ describe("the builds in a crowd", () => {
     expect(Math.max(...heaviest.map((b) => b.girth))).toBe(1);
   });
 });
-

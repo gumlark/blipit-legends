@@ -1,8 +1,4 @@
-import {
-  type InstancedBufferGeometry,
-  type Mesh,
-  PerspectiveCamera,
-} from "three";
+import { type InstancedBufferGeometry, type Mesh, PerspectiveCamera } from "three";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { eyeAt, FAVORITE_SEATS, seatFor } from "../../seat/seats";
@@ -22,7 +18,9 @@ vi.mock("../stands", async (original) => {
   const buildSeats = () =>
     stands
       .buildSeats()
-      .filter((seat) => !near.length || near.some((at) => Math.hypot(seat.x - at.x, seat.z - at.z) < 4));
+      .filter(
+        (seat) => !near.length || near.some((at) => Math.hypot(seat.x - at.x, seat.z - at.z) < 4),
+      );
   return { ...stands, buildSeats } satisfies typeof stands;
 });
 

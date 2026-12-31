@@ -1,7 +1,16 @@
 import type { JerseyStripes } from "@blipit/league";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
-import { BoxGeometry, Float32BufferAttribute, Group, Mesh, Quaternion, Texture, TextureLoader, Vector3 } from "three";
+import {
+  BoxGeometry,
+  Float32BufferAttribute,
+  Group,
+  Mesh,
+  Quaternion,
+  Texture,
+  TextureLoader,
+  Vector3,
+} from "three";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import rest from "../../motion/skeletonRest.json";
@@ -13,6 +22,7 @@ import { DECAL_RECTS, decalAt } from "./assemble";
 import { loadCharacterAssets } from "./assets";
 import { chooseLevel } from "./character";
 import { createDecals, DECAL_TILES, decalInks } from "./decals";
+import { BALD_FACE } from "./features/facePaint";
 import { createIdentity } from "./identity";
 import { contrasting, createOutfit, letterColor, trimmingOf } from "./outfit";
 import people from "./people.json";
@@ -41,7 +51,11 @@ vi.mock("three/examples/jsm/loaders/GLTFLoader.js", () => ({
     async parseAsync() {
       const geometry = new BoxGeometry(0.2, 0.2, 0.2);
       const { count } = geometry.attributes.position!;
-      for (const [name, size] of [["skinIndex", 4], ["skinWeight", 4], ["_zone", 1]] as const)
+      for (const [name, size] of [
+        ["skinIndex", 4],
+        ["skinWeight", 4],
+        ["_zone", 1],
+      ] as const)
         geometry.setAttribute(name, new Float32BufferAttribute(count * size, size));
       const mesh = new Mesh(geometry);
       mesh.name = "jersey";
@@ -120,7 +134,6 @@ describe("shipped models", () => {
     const total = files.reduce((n, f) => n + statSync(path.join(FOLDER, f)).size, 0);
     expect(total).toBeLessThan(7.5 * 1024 * 1024);
   });
-
 });
 
 describe("identity", () => {
@@ -462,5 +475,25 @@ describe("loading", () => {
   it("reports a missing file", async () => {
     vi.stubGlobal("fetch", async () => ({ ok: false, status: 404 }));
     await expect(loadCharacterLibrary({ quality: "low", baseUrl: "/" })).rejects.toThrow(/404/);
+  });
+});
+
+describe("a bald man's photograph that doesn't arrive", () => {
+  it("keeps nobody else away", async () => {
+    const load = vi.spyOn(TextureLoader.prototype, "loadAsync").mockImplementation(async (url) => {
+      if (url.includes(BALD_FACE)) throw new Error("offline");
+      return new Texture();
+    });
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const loaded = await loadCharacterAssets({
+      quality: "high",
+      baseUrl: "/",
+      faces: ["male-adult-01"],
+    });
+    expect([...loaded.faces.keys()]).toEqual(["male-adult-01"]);
+    expect(loaded.textures.baldSkin.image).toBeNull();
+    expect(warn).toHaveBeenCalled();
+    warn.mockRestore();
+    load.mockImplementation(async () => new Texture());
   });
 });

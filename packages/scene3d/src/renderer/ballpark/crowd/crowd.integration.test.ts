@@ -33,8 +33,7 @@ const teams: readonly [TeamLook, TeamLook] = [
   { primary: "#a3262e", secondary: "#f4efe4", home: true, abbreviation: "OAK" },
 ];
 const library = await parseCrowd(bytes, plainFaces(1));
-const build = (quality: QualityLevel) =>
-  createCrowd({ library, quality, teams, identity: "x" });
+const build = (quality: QualityLevel) => createCrowd({ library, quality, teams, identity: "x" });
 /** One crowd of each quality does for every check that does not need a new one. */
 const crowds = new Map<QualityLevel, ReturnType<typeof build>>();
 const open = (quality: QualityLevel) => {
@@ -290,5 +289,4 @@ describe("createCrowd", () => {
     crowd.update(5, nearStands);
     expect(crowd.shown.reduce((a, b) => a + b)).toBe(full);
   });
-
 });
