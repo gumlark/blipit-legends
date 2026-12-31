@@ -1,5 +1,6 @@
 import type { GroundPoint, Vec3 } from "../field/geometry";
 import type { CarryKey } from "../motion/carry";
+import type { DiveGrip } from "../motion/diveGlove";
 import type { ForcedThrow } from "../motion/forcedThrow";
 import type { Physique } from "../motion/physique";
 import type { Lean, Opening } from "../motion/reach";
@@ -82,6 +83,8 @@ export interface ReachConstraint {
   ease: number;
   /** How the hand turns meanwhile, for a glove that opens to the ball. */
   opens?: Opening;
+  /** A secure diving catch carries the forearm turn into the landing. */
+  diveGrip?: DiveGrip;
   /** How the arm swings through `target`, for a hand that lets go of a pitch and doesn't stop there. */
   carries?: readonly CarryKey[];
   /** What the body does meanwhile so that the arm is long enough. */

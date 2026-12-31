@@ -86,7 +86,7 @@ const curlOf = (grip: number): number =>
     : lerp(LOOSE_CURL, FIST_CURL, (min(1, grip) - LOOSE_GRIP) / (1 - LOOSE_GRIP));
 
 /** Points on the outside of a hand or glove from its wrist, turned as the hand is. */
-const handPoints = (pose: BodyPose, side: Side, wear: HandWear): Vec3[] => {
+export const handPoints = (pose: BodyPose, side: Side, wear: HandWear): Vec3[] => {
   const left = side === "l";
   const { direction, palm } = REST_HANDS[side];
   const turn = alignFrame(

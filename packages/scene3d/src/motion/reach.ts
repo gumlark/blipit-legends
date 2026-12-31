@@ -144,7 +144,7 @@ interface WristAngles {
 }
 
 /** `torso` is the trunk of `pose`, for whoever has it already. */
-const wristOf = (
+export const wristOf = (
   pose: BodyPose,
   side: Side,
   torso = solveTorso(pose, REST_SKELETON),

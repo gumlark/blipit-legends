@@ -15,3 +15,4 @@ level: minor
 - A player who falls now braces with his own weight and build. His elbow stays above the dirt as he rolls to get up.
 - After a throw from one knee, the fielder follows through past the planted knee without putting an arm through the leg.
 - When a fielder drops a catch on landing, he turns to pick up the ball at the end of the slide without jumping forward.
+- On a diving catch the fielder turns the forearm with the glove and keeps the pocket on the ball as he lands.

@@ -36,6 +36,7 @@ import {
   UNMOVED,
 } from "../motion";
 import { FOREARM, orientHand, UPPER_ARM } from "../motion/arms";
+import { receiveDive } from "../motion/diveGlove";
 import { placedFoot } from "../motion/footwork";
 import { ankleOver, hipDrop, shoulderOf } from "../motion/frame";
 import {
@@ -1186,6 +1187,8 @@ const onDive = (track: ActorTrack, t: number): boolean =>
 
 /** Seconds before a catch on a dive in which the glove turns to it: nearly from his jump on. */
 const DIVE_REACHES = 0.42;
+/** Seconds to unwind the forearm as the fielder gathers the ball and rises. */
+const DIVE_RECOVERS = 0.55;
 
 /** The points a hand is on its way to or from, and how much each has of it. */
 const pullsOn = (
@@ -1715,6 +1718,7 @@ export const sampleActor = (track: ActorTrack, t: number): ActorFrame => {
   );
   /** The reaches whose opening the glove has already, also halfway from one to the next, and how much. */
   let kept: { opens: readonly Opening[]; share: number } | null = null;
+  const beforeReach = pose;
   const has = (opens: Opening): number => (kept?.opens.includes(opens) ? kept.share : 0);
   for (const hand of ["glove", "throwing"] as const) {
     // From one point to the next in one go: pulled to both in turn, an arm ties itself in knots.
@@ -1843,6 +1847,26 @@ export const sampleActor = (track: ActorTrack, t: number): ActorFrame => {
     pose = reachWithArm(pose, reach.hand, target, { side, weight: aim, throws });
   }
   pose = knockedBack(track, pose, t);
+  for (const reach of track.reaches) {
+    if (!reach.diveGrip) continue;
+    const ease = easeToward(track, reach, t, t < reach.t ? DIVE_REACHES : DIVE_RECOVERS);
+    const age = Math.abs(t - reach.t);
+    if (age < ease) {
+      const support = smooth(clamp01(Math.min(t - reach.t, ease - age) / 0.1));
+      // Check support with the fingers as closed as the glove will be drawn.
+      const gloved = throws === "R" ? "gripL" : "gripR";
+      const shaped = closeHands(pose, track, t, 0);
+      const held = receiveDive(
+        shaped,
+        beforeReach,
+        throws,
+        reach.diveGrip,
+        smooth(1 - age / ease),
+        support,
+      );
+      pose = { ...held, [gloved]: pose[gloved] };
+    }
+  }
   pose = easeGlove(pose, nearCatch(track, t), throws);
   pose = wipesBrow(track, pose, t);
   if (track.standingPlant !== undefined) pose = stepOntoBag(track, root, pose, t);
