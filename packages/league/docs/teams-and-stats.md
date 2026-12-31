@@ -2,6 +2,17 @@
 
 > Part of [`@blipit/league`](../README.md). The code is in `src/teams/` and `src/stats/`. `teams` never uses `stats`.
 
+## Player measurements
+
+The [versioned reference](../src/teams/anatomy.json) describes the player alone. Add the glove and ball separately. For a new version, repeat the mass, movement and pitch comparisons before using old motion fits.
+
+- `measureBody` takes the locked height in cm, weight in kg, bulk and softness. Lengths are metres at 183 cm. Positions use the local parent frame with +x left, +y up and +z forward. For the support solver, local forward becomes +x and left becomes −z. Mirror a lateral axis for the opposite limb. Knee and elbow axes follow their actual bend planes. The stops in degrees are estimates from the powered swing reference. Keep the controller's own limits and neutral pose for each activity.
+- The [de Leva segment model](https://pubmed.ncbi.nlm.nih.gov/8872282/) and [Table A1](https://www.mdpi.com/2076-3417/10/13/4509) give mass fractions for one side, centers from the proximal end and radii of gyration relative to segment length. The first two radii are transverse, the third is longitudinal. The support solver keeps the waist separate. The fall groups each hand with the forearm, foot with the shank and half of the waist at either end. The 2% build transfer and 7% frame adjustment come from the game's support model. See the [comparison notes](../../../_bmad-output/planning-artifacts/one-physics-world/solid-players.md) for uncertainties.
+- The partial throw trial has effective hips and chest, one blade and one arm. Its effective body weights include support from omitted parts and do not form a full body. Palm and fingers are separate. Pitch strength, leg push and hand timing stay local to the pitch. The swing has two blades and a separate hand and foot on each side. Its independent controller and 40/60 waist split need revalidation when it joins the reference.
+- `braceTorque` limits active effort in N·m with a linear reduction in the shortening direction. Resisting capacity stays at the holding value. `braceStrength` estimates lean cross-section and moment arm. Values are modeling choices for a 95 kg athlete, informed by the swing trial. These are joint moments, separate from measured ground reactions, joint stiffness, visible muscle shape and movement under the jersey. No muscle activation has been measured.
+
+From the root, run `python scripts/physics/test_anatomy.py` with Python 3.11 or newer and Node 24 to compare independently grouped masses, dimensions and moments. The test uses no training software.
+
 ## Checking a roster
 
 `buildRoster` turns whatever comes in, from the editor, an import, or the generator, into a roster that can be stored. It throws with the place of the problem when something is missing.

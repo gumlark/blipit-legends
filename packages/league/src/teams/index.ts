@@ -6,6 +6,15 @@ export {
   referenceWeightKg,
 } from "./bodies";
 export {
+  ANATOMY,
+  type BodyDimensions,
+  type BodyJoint,
+  braceStrength,
+  braceTorque,
+  fallSegments,
+  measureBody,
+} from "./bodyModel";
+export {
   buildRoster,
   clampPlayerStats,
   clampStat,

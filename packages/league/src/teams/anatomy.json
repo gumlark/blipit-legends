@@ -1,0 +1,203 @@
+{
+  "version": 1,
+  "reference": {
+    "heightCm": 183,
+    "weightKg": 84,
+    "torqueKg": 95
+  },
+  "mass": {
+    "pelvis": 0.1117,
+    "waist": 0.1633,
+    "chest": 0.1596,
+    "head": 0.0694,
+    "upper": 0.0271,
+    "fore": 0.0162,
+    "hand": 0.0061,
+    "thigh": 0.1416,
+    "shank": 0.0433,
+    "foot": 0.0137
+  },
+  "limbs": {
+    "upper": {
+      "lengthM": 0.2635,
+      "center": 0.5772,
+      "radii": [0.285, 0.269, 0.158]
+    },
+    "fore": {
+      "lengthM": 0.2806,
+      "center": 0.4574,
+      "radii": [0.276, 0.265, 0.121]
+    },
+    "thigh": {
+      "lengthM": 0.4404,
+      "center": 0.4095,
+      "radii": [0.329, 0.329, 0.149]
+    },
+    "shank": {
+      "lengthM": 0.4641,
+      "center": 0.4459,
+      "radii": [0.255, 0.249, 0.103]
+    }
+  },
+  "frame": {
+    "hipM": 0.114,
+    "shoulderM": 0.213,
+    "lumbarM": 0.22,
+    "thoraxM": 0.249,
+    "ankleM": 0.093
+  },
+  "build": {
+    "shift": 0.02,
+    "frame": 0.07,
+    "minWidth": 0.8,
+    "maxWidth": 1.25
+  },
+  "fall": {
+    "pelvisWaist": 0.5
+  },
+  "throw": {
+    "effectiveHips": 0.27,
+    "effectiveChest": 0.44,
+    "blade": 0.02,
+    "palm": 0.0043
+  },
+  "axes": {
+    "x": "left",
+    "y": "up",
+    "z": "forward",
+    "neutral": "upright, right handed, local parent frame",
+    "angles": "degrees",
+    "moments": "N m at 95 kg",
+    "speed": "rad/s"
+  },
+  "joints": {
+    "bend": {
+      "axis": "x",
+      "minDeg": -35,
+      "maxDeg": 70,
+      "positiveNm": 230,
+      "negativeNm": 420,
+      "zeroRadSec": 18
+    },
+    "turn": {
+      "axis": "y",
+      "minDeg": -55,
+      "maxDeg": 55,
+      "positiveNm": 190,
+      "negativeNm": 190,
+      "zeroRadSec": 22
+    },
+    "side": {
+      "axis": "z",
+      "minDeg": -45,
+      "maxDeg": 45,
+      "positiveNm": 260,
+      "negativeNm": 260,
+      "zeroRadSec": 18
+    },
+    "neckBend": {
+      "axis": "x",
+      "minDeg": -55,
+      "maxDeg": 55,
+      "positiveNm": 40,
+      "negativeNm": 40,
+      "zeroRadSec": 25
+    },
+    "neckTurn": {
+      "axis": "y",
+      "minDeg": -85,
+      "maxDeg": 85,
+      "positiveNm": 25,
+      "negativeNm": 25,
+      "zeroRadSec": 25
+    },
+    "neckSide": {
+      "axis": "z",
+      "minDeg": -45,
+      "maxDeg": 45,
+      "positiveNm": 40,
+      "negativeNm": 40,
+      "zeroRadSec": 25
+    },
+    "hip": {
+      "axis": "-x",
+      "minDeg": -25,
+      "maxDeg": 120,
+      "positiveNm": 220,
+      "negativeNm": 320,
+      "zeroRadSec": 26
+    },
+    "hipTurn": {
+      "axis": "y",
+      "minDeg": -45,
+      "maxDeg": 50,
+      "positiveNm": 90,
+      "negativeNm": 90,
+      "zeroRadSec": 26
+    },
+    "hipOut": {
+      "axis": "z",
+      "minDeg": -30,
+      "maxDeg": 55,
+      "positiveNm": 190,
+      "negativeNm": 220,
+      "zeroRadSec": 22
+    },
+    "shoulder": {
+      "axis": "-x",
+      "minDeg": -40,
+      "maxDeg": 140,
+      "positiveNm": 130,
+      "negativeNm": 150,
+      "zeroRadSec": 34
+    },
+    "lift": {
+      "axis": "z",
+      "minDeg": 0,
+      "maxDeg": 160,
+      "positiveNm": 130,
+      "negativeNm": 140,
+      "zeroRadSec": 34
+    },
+    "armTurn": {
+      "axis": "y",
+      "minDeg": -110,
+      "maxDeg": 110,
+      "positiveNm": 75,
+      "negativeNm": 55,
+      "zeroRadSec": 45
+    },
+    "elbow": {
+      "axis": "hinge",
+      "minDeg": 2,
+      "maxDeg": 145,
+      "positiveNm": 100,
+      "negativeNm": 90,
+      "zeroRadSec": 45
+    },
+    "knee": {
+      "axis": "hinge",
+      "minDeg": 0,
+      "maxDeg": 140,
+      "positiveNm": 160,
+      "negativeNm": 320,
+      "zeroRadSec": 28
+    },
+    "ankle": {
+      "axis": "-x",
+      "minDeg": -50,
+      "maxDeg": 25,
+      "positiveNm": 60,
+      "negativeNm": 220,
+      "zeroRadSec": 22
+    },
+    "wrist": {
+      "axis": "hinge",
+      "minDeg": -70,
+      "maxDeg": 80,
+      "positiveNm": 30,
+      "negativeNm": 20,
+      "zeroRadSec": 45
+    }
+  }
+}
