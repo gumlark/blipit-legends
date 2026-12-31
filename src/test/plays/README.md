@@ -13,9 +13,19 @@ They were picked by eye for a reason, such as a runner who brakes twice or a cat
 - `over-heads-*.json`: the shortstop's throw to first right past the runner on second (seed 99, event 73), and one that gets past first where the batter runs through (seed 2026, event 55).
 - `712-252.json`: the first baseman picks up a grounder 7 m from first and runs it to the bag himself.
 - `1018-278.json`: a line drive of 97 mph right back into the pitcher's glove.
-
+- `ground-ball-double-plays.json` and `ground-ball-single-outs.json`: the first 18 double plays and 10 single outs on grounders from the games of `startEngineGame` with seeds 1 and up, recorded by engine 30. What all plays share of the state is under `shared`, each `after` has only what changed, and `gone` names what it no longer has. `outCalls.integration.test.ts` puts them together.
+- `mix-ups.json`: four balls that drop between two fielders and one that is dropped (the last), one play each, from `startEngineGame` with seeds 12, 16, 17, 20 and 7, engine 30.
+- `catcher-signs.json`: two pitches, each after the play before it, from games of `playGame` with no recorded positions: signs in a row with a runner on second, and a sign that is shaken off.
+- `cap-off.json`: a fielder loses his cap on the way to a single, and the play after it (engine game, seed 4).
+- `mask-off.json`: the catcher throws off his mask under a pop fly (seed 13) and after a pitch that got by him (seed 1), each with the play after it.
+- `opening-seven.json`: the first seven events of `playGame(42)`, without recorded positions.
+- `off-the-pole.json`: four home runs off a foul pole (the steel and the screen, right and left), seed 37 with every hard fly ball sent that way by `src/test/helpers/foulPole.ts`, recorded by engine 30.
+- `pitching-styles.json`: six pitches of seed 6, three kinds from each starter, with how they were thrown by forces, recorded by engine 30.
+- `slides.json`: twelve steals and hits with a slide of every kind, from the games of seeds 42, 3 and 7 of `playGame`. Like the samples below they have no recorded positions.
+- `dives.json`: the nine plays with a diving fielder from the games of seeds 19, 23 and 31 of `playGame`, caught and missed. No recorded positions.
+- `smoothness.json`: stretches of plays that follow each other, under a name each: the first 14 of seed 42 and three short parts of seed 5, from `playGame`. No recorded positions.
 - `classic-samples.json`: one play of each kind (a ball, a foul, a double, a steal, a change of pitcher and so on), each with the play after it, from games of `playGame` in `src/test/helpers/broadcast.ts`. They have no recorded positions, and the lists of earlier plays are emptied. `samples.testHelper.ts` in `packages/broadcast/src/timeline` reads them, for tests that need a kind of play and not a certain one.
 
-All of them were recorded by engine 11 (commit 5761070e1), except `over-heads-*`, recorded on commit d0b90ff62, `712-252`, by engine 17 (commit 35d583347), and `1018-278`, by engine 26. `classic-samples.json` comes from no engine version. Don't edit them. A test for how the engine plays now belongs on a live game and looks for the play it needs.
+All of them were recorded by engine 11 (commit 5761070e1), except `over-heads-*`, recorded on commit d0b90ff62, `712-252`, by engine 17 (commit 35d583347), `1018-278`, by engine 26, and `off-the-pole`, `pitching-styles`, `ground-ball-*`, `mix-ups`, `cap-off` and `mask-off`, by engine 30. The files without recorded positions come from no engine version. Don't edit them. A test for how the engine plays now belongs on a live game and looks for the play it needs.
 
 Engines before 22 slid at a square around the corner where the base paths meet. All of first and third lies inside that corner, so `recordedGame.ts` moves those slides and their tags onto the real base as it reads them.

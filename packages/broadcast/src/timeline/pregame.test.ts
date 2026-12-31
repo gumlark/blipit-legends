@@ -4,31 +4,51 @@ import type { PlayEvent, State } from "@feat/gameplay/context/index";
 import { umpiresForSeed } from "@feat/gameplay/umpires/assignUmpires";
 import { describe, expect, it } from "vitest";
 
-import { playGame } from "@test/helpers/broadcast";
+import { makeMatchupState } from "@test/helpers/broadcast";
 
 import { buildPlayScript } from "./buildScript";
 import type { PlayScript } from "./playScript";
 import { buildPregame, isUntouched, RUNDOWN } from "./pregame";
+import { samplePitch } from "./samples.testHelper";
 import { stageAfter } from "./stage";
 
-const SEEDS = [1, 2, 3, 4];
-const games = SEEDS.map((seed) => playGame(seed).events);
-const sessionFor = ({ before, inning, battingTeam }: PlayEvent): PlayEvent => ({
+/** A game in which nothing has happened. Its name deals the small differences. */
+const untouched = (game: number): State => ({
+  ...makeMatchupState(),
+  gameInstanceId: `game-${game}`,
+});
+const games = [1, 2].map(untouched);
+const sessionFor = (before: State): PlayEvent => ({
   kind: "session",
   seq: 0,
   before,
   after: before,
-  inning,
-  battingTeam,
+  inning: before.inning,
+  battingTeam: before.atBat,
 });
+/** A ball, as the first pitch of that game. */
+const firstPitch = (before: State): PlayEvent =>
+  samplePitch("ball", { seq: 1, before, after: { ...before, balls: 1 } });
+
+const built = new Map<string, PlayScript>();
+/** The pregame of a game, built once for all the tests, so don't change anything in it. */
+const pregame = (
+  before: State,
+  options: Parameters<typeof buildPregame>[1] = { pacing: "realistic" },
+): PlayScript => {
+  const name = `${before.gameInstanceId} ${JSON.stringify(options)}`;
+  const script = built.get(name) ?? buildPregame(sessionFor(before), options);
+  built.set(name, script);
+  return script;
+};
 
 /** The part in which the home side has taken the field, with a clock of its own. */
 const onTheField = (script: PlayScript): PlayScript => script.acts!.at(-1)!.script;
 
 describe("the pregame", () => {
   it.each(["realistic", "brisk", "fast"] as const)("keeps to its rundown at %s", (pacing) => {
-    for (const [first] of games) {
-      const script = buildPregame(sessionFor(first), { pacing });
+    for (const first of games) {
+      const script = pregame(first, { pacing });
       expect(script.duration).toBeCloseTo(RUNDOWN[pacing].ready, 1);
       expect(script.cues.some(({ kind }) => kind === "reveal")).toBe(false);
       expect(script.boards!.at(-1)!.board).toBeNull();
@@ -44,9 +64,9 @@ describe("the pregame", () => {
   });
 
   it("wastes nobody's time on a reading that cannot be heard, or on graphics a seat does not have", () => {
-    const [first] = games[0];
+    const first = games[0];
     const length = (options: object) =>
-      buildPregame(sessionFor(first), { pacing: "realistic", ...options }).duration;
+      pregame(first, { pacing: "realistic", ...options }).duration;
     expect(length({ read: false })).toBeCloseTo(RUNDOWN.unread.ready, 1);
     expect(length({ fromStands: true })).toBeCloseTo(RUNDOWN.seat.ready, 1);
     expect(length({ fromStands: true, pacing: "brisk" })).toBeCloseTo(RUNDOWN.seat.ready, 1);
@@ -56,7 +76,7 @@ describe("the pregame", () => {
   it("gives every three hitters their turn on the screen, whoever reads them", () => {
     for (const pacing of ["realistic", "brisk"] as const)
       for (const read of [true, false]) {
-        const { boards } = buildPregame(sessionFor(games[0][0]), { pacing, read });
+        const { boards } = pregame(games[0], { pacing, read });
         const turns = boards!.flatMap(({ t, board }, i) =>
           board?.kind === "lineup" ? [boards![i + 1].t - t] : [],
         );
@@ -66,7 +86,7 @@ describe("the pregame", () => {
   });
 
   it("names the plate umpire once, after the lineups, for as long as it takes to read", () => {
-    const { before, ...rest } = sessionFor(games[0][0]);
+    const { before, ...rest } = sessionFor(games[0]);
     const state = { ...before, umpires: umpiresForSeed("abc") };
     const lengths = (options: object, umpires: object = state) => {
       const event = { ...rest, before: { ...before, ...umpires } } as PlayEvent;
@@ -86,7 +106,7 @@ describe("the pregame", () => {
   });
 
   it("knows who works where, and gives the same umpire the same body at every base", () => {
-    const { before, ...rest } = sessionFor(games[0][0]);
+    const { before, ...rest } = sessionFor(games[0]);
     const crew = umpiresForSeed("abc");
     const bodies = (umpires: State["umpires"]) => {
       const event = { ...rest, before: { ...before, umpires } } as PlayEvent;
@@ -103,8 +123,8 @@ describe("the pregame", () => {
   });
 
   it("shows the pitcher getting loose the whole time", () => {
-    for (const [first] of games) {
-      const script = buildPregame(sessionFor(first), { pacing: "realistic" });
+    for (const first of games) {
+      const script = pregame(first);
       const { spareBalls, duration } = onTheField(script);
       const thrown = spareBalls.flat().filter(({ kind }) => kind === "flight");
       expect(thrown.length).toBeGreaterThan(12);
@@ -113,10 +133,13 @@ describe("the pregame", () => {
   });
 
   it("leads to a first pitch that needs little time", () => {
-    for (const [first] of games) {
-      const script = buildPregame(sessionFor(first), { pacing: "realistic" });
+    for (const first of games) {
+      const script = pregame(first);
       const field = onTheField(script);
-      const pitch = buildPlayScript(first, { stage: stageAfter(field), pacing: "realistic" });
+      const pitch = buildPlayScript(firstPitch(first), {
+        stage: stageAfter(field),
+        pacing: "realistic",
+      });
       const booth = pitch.cues.filter(({ kind }) => kind === "booth");
       expect(booth[0]).toMatchObject({ beat: "matchup" });
       expect(booth[1].t).toBeLessThan(16);
@@ -128,9 +151,9 @@ describe("the pregame", () => {
   });
 
   it("opens on both teams loosening up, except at Fast, and takes no longer for it on the air", () => {
-    const [first] = games[0];
+    const first = games[0];
     for (const pacing of ["realistic", "brisk"] as const) {
-      const script = buildPregame(sessionFor(first), { pacing });
+      const script = pregame(first, { pacing });
       const [loosening, field] = script.acts!;
       expect(loosening.from).toBe(0);
       expect(field.from).toBe(RUNDOWN[pacing].starters);
@@ -142,11 +165,11 @@ describe("the pregame", () => {
       // The infield is left to others until the home side takes it.
       expect(loosening.script.actors.some(({ role }) => role === "P")).toBe(false);
     }
-    expect(buildPregame(sessionFor(first), { pacing: "fast" }).acts).toBeUndefined();
+    expect(pregame(first, { pacing: "fast" }).acts).toBeUndefined();
   });
 
   it("shows each camera and plays each sound once, on the clock of the whole", () => {
-    const script = buildPregame(sessionFor(games[0][0]), { pacing: "realistic" });
+    const script = pregame(games[0]);
     const [loosening, field] = script.acts!;
     expect(script.shots).toHaveLength(loosening.script.shots.length + field.script.shots.length);
     const catches = ({ cues }: PlayScript) =>
@@ -162,8 +185,8 @@ describe("the pregame", () => {
     "lets nobody jump as the home side takes the field ($fromStands from the stands)",
     ({ fromStands }) => {
       const offField = /^(bench|pen|coach)_/;
-      for (const [first] of games.slice(0, 2)) {
-        const script = buildPregame(sessionFor(first), { pacing: "realistic", fromStands });
+      for (const first of games.slice(0, 2)) {
+        const script = pregame(first, { pacing: "realistic", fromStands });
         const [{ script: before }, { script: after, from }] = script.acts!;
         const was = before.actors.filter(({ visible }) => visible[1] > from);
         const jumped = after.actors.filter((track) => {
@@ -188,7 +211,7 @@ describe("the pregame", () => {
       { pacing: "brisk" },
       { pacing: "realistic", fromStands: true },
     ] as const) {
-      const { actors } = onTheField(buildPregame(sessionFor(games[0][0]), options));
+      const { actors } = onTheField(pregame(games[0], options));
       const people = actors.filter(({ role }) => !/^(bench|pen)_/.test(role));
       for (let t = 0; t < 24; t += 0.1) {
         const there = people.filter(({ visible }) => t >= visible[0] && t < visible[1]);
@@ -206,7 +229,7 @@ describe("the pregame", () => {
   });
 
   it("is only for a game in which nothing has happened", () => {
-    const { before } = games[0][0];
+    const before = games[0];
     const changed: Partial<State>[] = [
       { balls: 1 },
       { inning: 2 },

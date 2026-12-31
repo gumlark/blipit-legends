@@ -8,7 +8,5 @@
   "packages/broadcast/src/renderer/scene/LooseGear.test.ts",
   "packages/broadcast/src/renderer/scene/ownBody.test.ts",
   "packages/broadcast/src/renderer/scene/rehearsal.test.ts",
-  "packages/broadcast/src/renderer/seat/LiveFeed.test.ts",
-  "packages/broadcast/src/timeline/flightSpan.test.ts",
-  "packages/broadcast/src/timeline/intoBigNet.test.ts"
+  "packages/broadcast/src/renderer/seat/LiveFeed.test.ts"
 ]

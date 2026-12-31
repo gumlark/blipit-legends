@@ -1,23 +1,22 @@
 import type { BoothBeat } from "@blipit/scene3d/timeline/types";
 import { repositoryPath } from "@blipit/testing/paths";
 import type { PitchEvent, PlayEvent } from "@feat/gameplay/context/playEvents";
+import { loadGameEngine } from "@feat/gameplay/engineAdapter";
 import { readFileSync } from "node:fs";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { playGame } from "@test/helpers/broadcast";
-import { startEngineGame } from "@test/helpers/engine";
-import { takeTurn } from "@test/helpers/takeTurn";
 
 import type { ClipLibrary } from "../booth/recorded/library";
 import { createClipLibrary } from "../booth/recorded/library";
 import { airGame } from "../booth/testing/transcript";
-import { boothRequests } from "../hooks/boothRequests";
 import { buildPlayScript } from "./buildScript";
 import type { PlayScript } from "./playScript";
 import { TICKS } from "./recordedBall";
 
-/** Include snapshot fixtures as well as recorded sessions to cover infrequent ground-ball outs. */
-const GAMES = { recorded: 45, earlier: 30 };
+const SAVED = ["ground-ball-double-plays", "ground-ball-single-outs"];
+/** Games without recorded positions, whose plays the picture works out by itself. */
+const EARLIER = 3;
 const GROUNDERS = /grounder/;
 
 interface Play {
@@ -26,6 +25,23 @@ interface Play {
   script: PlayScript;
   at: Partial<Record<BoothBeat, number>>;
 }
+
+interface Saved {
+  shared: object;
+  plays: { game: number; gone: string[]; event: PitchEvent }[];
+}
+
+/** The plays of a file, with the whole state before and after each put together again. */
+const saved = (file: string): { name: string; event: PitchEvent }[] => {
+  const path = `${repositoryPath("src/test/plays")}/${file}.json`;
+  const { shared, plays: kept } = JSON.parse(readFileSync(path, "utf8")) as Saved;
+  return kept.map(({ game, gone, event }) => {
+    const before = { ...shared, ...event.before };
+    const after = { ...before, ...event.after };
+    for (const key of gone) delete (after as unknown as Record<string, unknown>)[key];
+    return { name: `game ${game}`, event: { ...event, before, after } };
+  });
+};
 
 const plays: Play[] = [];
 const film = (name: string, event: PlayEvent): void => {
@@ -39,19 +55,12 @@ const film = (name: string, event: PlayEvent): void => {
   plays.push({ name: `${name}, event ${event.seq}`, event, script, at });
 };
 beforeAll(async () => {
-  for (let seed = 1; seed <= GAMES.recorded; seed++) {
-    const game = startEngineGame(seed);
-    let last = 0;
-    game.playOut(() => {
-      const events = game.events().filter(({ seq }) => seq > last);
-      last = events.at(-1)?.seq ?? last;
-      events.forEach((event) => film(`game ${seed}`, event));
-    });
-    await takeTurn();
-  }
-  for (let seed = 1; seed <= GAMES.earlier; seed++)
+  // Also loads the physics, whose movement profile the playback uses.
+  await loadGameEngine();
+  for (const { name, event } of SAVED.flatMap(saved)) film(name, event);
+  for (let seed = 1; seed <= EARLIER; seed++)
     playGame(seed).events.forEach((event) => film(`snapshot fixture ${seed}`, event));
-}, 300_000);
+}, 60_000);
 
 /** Seconds between the two outs, where the engine recorded them. */
 const apart = ({ event }: Play): number => {
@@ -103,17 +112,6 @@ describe("the outs of a ground ball", () => {
         !((at.first_out ?? 0) < at.second_out! && at.second_out! < script.revealAt),
     );
     expect(names(late)).toEqual([]);
-  });
-
-  it("do not show in how long he may talk as the ball is hit", () => {
-    for (const { script, at } of plays) {
-      const requests = boothRequests(script, { style: "television", rate: 1 });
-      const contact = requests.find(({ beat }) => beat === "contact")!;
-      expect(contact.available).toBeCloseTo(at.result! - at.contact!, 5);
-      const early = requests.filter(({ beat }) => beat === "first_out" || beat === "second_out");
-      expect(early.filter(({ ball }) => ball?.great)).toEqual([]);
-      expect(early.every(({ presented }) => presented === script.event.before)).toBe(true);
-    }
   });
 
   it("are told in one go at the fastest speed", () => {

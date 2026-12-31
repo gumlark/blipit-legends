@@ -3,12 +3,11 @@ import { DEFENSIVE_POSITIONS, FIELDER_SPOTS } from "@blipit/scene3d/field/geomet
 import { flightPosition } from "@blipit/scene3d/timeline/ballistics";
 import { cosmeticFor } from "@blipit/scene3d/timeline/cosmetic";
 import type { PitchEvent } from "@feat/gameplay/context/playEvents";
-import { beforeAll, describe, expect, it } from "vitest";
-
-import { playGame } from "@test/helpers/broadcast";
+import { describe, expect, it } from "vitest";
 
 import type { BattedPlan } from "./battedBall";
 import { planBattedBall } from "./battedBall";
+import { samplePitch } from "./samples.testHelper";
 
 type RecordedBall = NonNullable<PitchEvent["after"]["lastBattedBall"]>;
 
@@ -23,13 +22,7 @@ const origin: Parameters<typeof planBattedBall>[1] = {
   pull: -1,
 };
 
-let template: PitchEvent;
-
-beforeAll(() => {
-  template = playGame(11).events.find(
-    (e): e is PitchEvent => e.kind === "pitch" && e.after.lastBattedBall !== null && !!e.contact,
-  )!;
-});
+const template = samplePitch("groundOut");
 
 /** The same play drawn several ways, since distance and pace vary. */
 const draw = (
