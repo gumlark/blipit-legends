@@ -21,7 +21,23 @@ import { useHeaderHeight } from "./useHeaderHeight";
 
 export type { AppShellOutletContext, ExhibitionGameSetup, GameLocationState } from "@storage/types";
 
-const MenuSettings = React.lazy(() => import("./MenuSettings"));
+const MenuSettings = React.lazy<typeof import("./MenuSettings").default>(async () => {
+  try {
+    return await import("./MenuSettings");
+  } catch (error) {
+    // Keep sound, privacy and recovery available if this device lost its connection.
+    appLog.warn("Could not open picture and sound settings", error);
+    return {
+      default: ({ children }) => (
+        <>
+          <h2>Settings</h2>
+          <p role="status">Reconnect and reload to see all settings.</p>
+          {children}
+        </>
+      ),
+    };
+  }
+});
 
 /** Remembers a game to resume while the player is on the help site, which is outside the app. */
 const RESUME_KEY = "resumeAfterHelp";

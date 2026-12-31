@@ -54,9 +54,17 @@ test(
     await expect(panel.getByRole("slider", { name: "Sound volume" })).toBeVisible();
     await expect(panel.getByRole("combobox")).toHaveCount(0);
     await fits();
+    await audit(page, "Main Settings");
+    const mute = panel.getByRole("button", { name: "Mute all sound" });
+    await mute.press("Space");
+    await expect(mute).toHaveAttribute("aria-pressed", "true");
+    await mute.press("Space");
+    await expect(mute).toHaveAttribute("aria-pressed", "false");
     for (const name of ["All volumes", "Captions and voices", "Picture quality", "Motion"]) {
       const row = panel.getByRole("button", { name: new RegExp(`^${name}`) });
-      await row.press("Enter");
+      await page.keyboard.press("Tab");
+      await expect(row).toBeFocused();
+      await page.keyboard.press("Enter");
       await expect(back).toBeFocused();
       await expect(back).toBeInViewport({ ratio: 1 });
       await fits();

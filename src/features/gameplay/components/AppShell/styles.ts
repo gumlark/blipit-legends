@@ -55,7 +55,7 @@ export const SettingsHeader = styled(AppHeader)`
     gap: ${({ theme }) => theme.spacing.sm};
     padding-bottom: ${({ theme }) => theme.spacing.md};
     > button {
-      grid-column: 2;
+      grid-column: -2;
       grid-row: 1;
       min-height: 44px;
       padding-inline: ${({ theme }) => theme.spacing.md};
@@ -70,6 +70,20 @@ export const SettingsHeader = styled(AppHeader)`
       text-transform: uppercase;
       font: 700 ${({ theme }) => theme.fontSizes.h2} / 1.1 ${({ theme }) => theme.fonts.heading};
       overflow-wrap: anywhere;
+    }
+    &:has(> [data-back]) {
+      grid-template-columns: auto minmax(0, 1fr) auto;
+      > [data-back] {
+        grid-column: 1;
+        padding: 0;
+      }
+      > h2 {
+        grid-column: 2;
+        @container (max-width: 28rem) {
+          grid-column: 1 / -1;
+          grid-row: 2;
+        }
+      }
     }
     > div {
       display: grid;

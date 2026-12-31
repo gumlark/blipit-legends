@@ -28,6 +28,7 @@ it("returns focus to the chosen row and keeps other preferences when changing mo
   await user.click(screen.getByRole("button", { name: /^Motion/ }));
   const back = screen.getByRole("button", { name: "Back to Settings" });
   expect(back).toHaveFocus();
+  expect(screen.getByRole("heading", { name: "Motion" })).toBeVisible();
   expect(screen.queryByText("Other preferences")).toBeNull();
   await user.selectOptions(screen.getByRole("combobox", { name: "Motion" }), "reduce");
   await user.click(back);

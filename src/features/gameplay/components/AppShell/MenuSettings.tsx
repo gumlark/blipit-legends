@@ -18,7 +18,6 @@ const Card = styled.div`
   padding: 0 ${({ theme }) => theme.spacing.md};
   overflow-wrap: anywhere;
   color: ${({ theme }) => theme.colors.textPrimary};
-  max-width: 42rem;
   width: 100%;
   min-width: 0;
   box-sizing: border-box;
@@ -27,9 +26,11 @@ const Card = styled.div`
     ${Channel} {
       grid-template-columns: minmax(0, 1fr) auto;
       gap: 0;
-      input {
+      span {
         grid-column: 1/-1;
-        grid-row: 2;
+      }
+      input {
+        min-width: 0;
         margin: 0;
       }
     }
@@ -53,19 +54,18 @@ export default function MenuSettings({ alerts, music, announcements, children }:
   usePanelReport("menu", settings, [alerts.volume, music, announcements]);
   return (
     <>
-      <h2>
-        {page && (
-          <IconButton
-            ref={backRef}
-            type="button"
-            aria-label="Back to Settings"
-            onClick={() => setPage(null)}
-          >
-            <Icon name="back" size={20} />
-          </IconButton>
-        )}
-        {page ? settingsPages(false)[page] : "Settings"}
-      </h2>
+      {page && (
+        <IconButton
+          data-back
+          ref={backRef}
+          type="button"
+          aria-label="Back to Settings"
+          onClick={() => setPage(null)}
+        >
+          <Icon name="back" size={20} />
+        </IconButton>
+      )}
+      <h2>{page ? settingsPages(false)[page] : "Settings"}</h2>
       <Card ref={panel}>
         <SettingsPanel
           menu
