@@ -15,117 +15,116 @@ import {
 // Exercise the real origins in a fresh browser context. All requests, including
 // cross-origin ones, resolve to the local build or are aborted before the network.
 test.use({ storageState: { cookies: [], origins: [] }, serviceWorkers: "block" });
-test(
-  "a new address verifies the copy and preserves earlier progress",
-  { tag: "@desktop-only" },
-  async ({ context, page }) => {
-    const from = "https://staging.blipit.net",
-      to = "https://staging.legends.blipit.net";
-    const root = resolve("dist");
-    await context.route("**/*", (route) => {
-      const url = new URL(route.request().url());
-      if (![from, to].includes(url.origin)) return route.abort();
-      const pathname =
-        url.pathname === "/"
-          ? "/index.html"
-          : url.pathname.replace(/^\/recover\/?$/, "/recover/index.html");
-      const file = resolve(root, "." + pathname);
-      if (!file.startsWith(root + sep) || !existsSync(file)) return route.abort();
-      return route.fulfill({ path: file });
+test("a new address verifies the copy and preserves earlier progress", async ({
+  context,
+  page,
+}) => {
+  const from = "https://staging.blipit.net",
+    to = "https://staging.legends.blipit.net";
+  const root = resolve("dist");
+  await context.route("**/*", (route) => {
+    const url = new URL(route.request().url());
+    if (![from, to].includes(url.origin)) return route.abort();
+    const pathname =
+      url.pathname === "/"
+        ? "/index.html"
+        : url.pathname.replace(/^\/recover\/?$/, "/recover/index.html");
+    const file = resolve(root, "." + pathname);
+    if (!file.startsWith(root + sep) || !existsSync(file)) return route.abort();
+    return route.fulfill({ path: file });
+  });
+  await page.goto(from + "/recover/");
+  await expect(page).not.toHaveTitle(/Staging/);
+  await expect(page.locator('link[rel="manifest"]')).toHaveAttribute(
+    "href",
+    "/manifest.webmanifest",
+  );
+  await page.evaluate(() => {
+    localStorage.setItem("speed", "3");
+    localStorage.setItem("other", "never-transfer");
+    localStorage.setItem("teamDraft:new", '{"teamId":"t1"}');
+    sessionStorage.setItem("teamDraft:7", "{}");
+  });
+  const another = await context.newPage();
+  await another.goto(from + "/recover/");
+  await another.evaluate(
+    () =>
+      new Promise<void>((ready) => {
+        void navigator.locks.request(
+          "blipit-legends-progress",
+          { mode: "shared" },
+          () => new Promise<void>(() => ready()),
+        );
+      }),
+  );
+  const prepare = page.getByRole("button", { name: "Prepare backup" });
+  await prepare.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("status")).toContainText("Close the other");
+  await expect(prepare).toBeFocused();
+  await another.close();
+  await prepare.click();
+  const link = page.getByText("Download backup");
+  await expect(link).toBeFocused();
+  const waiting = page.waitForEvent("download");
+  await link.click();
+  const download = await waiting;
+  expect(download.suggestedFilename()).toMatch(/BlipIt-Legends-.*[.]blipit$/);
+  const file = readFileSync(await download.path());
+  const expected = { game: "legends", kind: "progress", schemaVersion: 1 } as const;
+  const { data } = await decodeFile(file, expected);
+  expect(JSON.stringify(data)).not.toContain("never-transfer");
+  expect(Object.keys((data as { tables: object }).tables)).toHaveLength(13);
+  await download.delete();
+  const opened = context.waitForEvent("page");
+  const action = page.getByRole("button", { name: /Copy to/ });
+  await action.click();
+  const receiver = await opened;
+  await expect(receiver).toHaveTitle(/^Staging · Move your progress/);
+  await expect(receiver.locator('link[rel="manifest"]')).toHaveAttribute(
+    "href",
+    "/staging.webmanifest",
+  );
+  const confirm = receiver.getByRole("button", { name: "Use this copy" });
+  await expect(confirm).toBeVisible();
+  await expect(receiver.getByRole("heading", { name: "Check your backup" })).toBeFocused();
+  await receiver.evaluate(() => localStorage.setItem("speed", "8"));
+  await confirm.click();
+  await expect(page.getByRole("status")).toContainText("verified your copy");
+  await expect(receiver.getByRole("link", { name: "Continue to Legends" })).toBeFocused();
+  expect(
+    await receiver.evaluate(() => [
+      localStorage.getItem("speed"),
+      localStorage.getItem("teamDraft:new"),
+      sessionStorage.getItem("teamDraft:7"),
+    ]),
+  ).toEqual(["3", '{"teamId":"t1"}', "{}"]);
+  await receiver.goto(to + "/recover/");
+  const upload = (content: Uint8Array) =>
+    receiver.locator("input[type=file]").setInputFiles({
+      name: "backup.blipit",
+      mimeType: "application/octet-stream",
+      buffer: Buffer.from(content),
     });
-    await page.goto(from + "/recover/");
-    await expect(page).not.toHaveTitle(/Staging/);
-    await expect(page.locator('link[rel="manifest"]')).toHaveAttribute(
-      "href",
-      "/manifest.webmanifest",
-    );
-    await page.evaluate(() => {
-      localStorage.setItem("speed", "3");
-      localStorage.setItem("other", "never-transfer");
-      localStorage.setItem("teamDraft:new", '{"teamId":"t1"}');
-      sessionStorage.setItem("teamDraft:7", "{}");
-    });
-    const another = await context.newPage();
-    await another.goto(from + "/recover/");
-    await another.evaluate(
-      () =>
-        new Promise<void>((ready) => {
-          void navigator.locks.request(
-            "blipit-legends-progress",
-            { mode: "shared" },
-            () => new Promise<void>(() => ready()),
-          );
-        }),
-    );
-    const prepare = page.getByRole("button", { name: "Prepare backup" });
-    await prepare.focus();
-    await page.keyboard.press("Enter");
-    await expect(page.getByRole("status")).toContainText("Close the other");
-    await expect(prepare).toBeFocused();
-    await another.close();
-    await prepare.click();
-    const link = page.getByText("Download backup");
-    await expect(link).toBeFocused();
-    const waiting = page.waitForEvent("download");
-    await link.click();
-    const download = await waiting;
-    expect(download.suggestedFilename()).toMatch(/BlipIt-Legends-.*[.]blipit$/);
-    const file = readFileSync(await download.path());
-    const expected = { game: "legends", kind: "progress", schemaVersion: 1 } as const;
-    const { data } = await decodeFile(file, expected);
-    expect(JSON.stringify(data)).not.toContain("never-transfer");
-    expect(Object.keys((data as { tables: object }).tables)).toHaveLength(13);
-    await download.delete();
-    const opened = context.waitForEvent("page");
-    const action = page.getByRole("button", { name: /Copy to/ });
-    await action.click();
-    const receiver = await opened;
-    await expect(receiver).toHaveTitle(/^Staging · Move your progress/);
-    await expect(receiver.locator('link[rel="manifest"]')).toHaveAttribute(
-      "href",
-      "/staging.webmanifest",
-    );
-    const confirm = receiver.getByRole("button", { name: "Use this copy" });
-    await expect(confirm).toBeVisible();
-    await expect(receiver.getByRole("heading", { name: "Check your backup" })).toBeFocused();
-    await receiver.evaluate(() => localStorage.setItem("speed", "8"));
-    await confirm.click();
-    await expect(page.getByRole("status")).toContainText("verified your copy");
-    await expect(receiver.getByRole("link", { name: "Continue to Legends" })).toBeFocused();
-    expect(
-      await receiver.evaluate(() => [
-        localStorage.getItem("speed"),
-        localStorage.getItem("teamDraft:new"),
-        sessionStorage.getItem("teamDraft:7"),
-      ]),
-    ).toEqual(["3", '{"teamId":"t1"}', "{}"]);
-    await receiver.goto(to + "/recover/");
-    const upload = (content: Uint8Array) =>
-      receiver.locator("input[type=file]").setInputFiles({
-        name: "backup.blipit",
-        mimeType: "application/octet-stream",
-        buffer: Buffer.from(content),
-      });
-    await upload(await encodeFile({ ...expected, game: "dynasty", data: {} }));
-    await expect(receiver.getByRole("status")).toContainText("different BlipIt game");
-    await upload(await encodeFile({ ...expected, kind: "team", data: {} }));
-    await expect(receiver.getByRole("status")).toContainText("different type");
-    const broken = Buffer.from(file);
-    broken[broken.length - 1] ^= 1;
-    await upload(broken);
-    await expect(receiver.getByRole("status")).toContainText("damaged");
-    await upload(file);
-    await confirm.click();
-    await expect(receiver.getByRole("status")).toContainText("already in use");
-    await expect(confirm).toBeFocused();
-    await receiver.getByRole("button", { name: "Cancel" }).click();
-    await expect(receiver.locator("input[type=file]")).toBeFocused();
-    await receiver.getByRole("button", { name: /Switch to/ }).click();
-    await expect(receiver.getByRole("status")).toContainText("Earlier progress selected");
-    expect(await receiver.evaluate(() => localStorage.getItem("speed"))).toBe("8");
-    expect(await page.evaluate(() => localStorage.getItem("speed"))).toBe("3");
-  },
-);
+  await upload(await encodeFile({ ...expected, game: "dynasty", data: {} }));
+  await expect(receiver.getByRole("status")).toContainText("different BlipIt game");
+  await upload(await encodeFile({ ...expected, kind: "team", data: {} }));
+  await expect(receiver.getByRole("status")).toContainText("different type");
+  const broken = Buffer.from(file);
+  broken[broken.length - 1] ^= 1;
+  await upload(broken);
+  await expect(receiver.getByRole("status")).toContainText("damaged");
+  await upload(file);
+  await confirm.click();
+  await expect(receiver.getByRole("status")).toContainText("already in use");
+  await expect(confirm).toBeFocused();
+  await receiver.getByRole("button", { name: "Cancel" }).click();
+  await expect(receiver.locator("input[type=file]")).toBeFocused();
+  await receiver.getByRole("button", { name: /Switch to/ }).click();
+  await expect(receiver.getByRole("status")).toContainText("Earlier progress selected");
+  expect(await receiver.evaluate(() => localStorage.getItem("speed"))).toBe("8");
+  expect(await page.evaluate(() => localStorage.getItem("speed"))).toBe("3");
+});
 
 test("a .blipit file restores on its own and leaves the previous profile available", async ({
   page,
