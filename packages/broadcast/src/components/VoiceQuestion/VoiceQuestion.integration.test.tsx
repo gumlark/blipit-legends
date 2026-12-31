@@ -72,7 +72,7 @@ const press = (name: RegExp) =>
   act(async () => void fireEvent.click(screen.getByRole("button", { name })));
 const answer = () => JSON.parse(localStorage.getItem("broadcastSettings") ?? "{}").studioVoices;
 
-describe("asking about the studio voices", () => {
+describe("studio voice prompts with real settings, connection changes and the download service", () => {
   beforeEach(() => {
     localStorage.clear();
     pack.download.mockClear();
@@ -80,8 +80,9 @@ describe("asking about the studio voices", () => {
     connect();
   });
   afterEach(async () => {
-    stopStudioVoices();
-    await Promise.resolve();
+    await act(async () => {
+      stopStudioVoices();
+    });
   });
 
   it("does not ask where the announcers are recorded", async () => {
