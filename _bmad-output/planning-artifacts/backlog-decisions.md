@@ -235,6 +235,7 @@ Why the stories in [epics.md](epics.md) are the way they are: what the owner ask
 - **Changed with it:** 27.21 goes from P3 to P2, since this comes right after it.
 - **The owner's rule:** The pitcher never waits for a drawing, above all with two people on two phones: one pitches, the other swings, at nearly the same moment. **Turned down with it:** our first proposal, in which the pitcher waits until the finger is up.
 - **First a design round:** The owner wants several ideas from a group of specialists before choosing. The list of shapes comes from there.
+- **Decided on 2026-12-30:** Draw anywhere during the windup, then tap to swing. **Turned down:** Two other ways to draw that the owner could try beside it, and lifting the finger as the swing, because then a tap and a drawing would each have a timing of their own.
 
 ### Batters who swing with their own strength (18.68, 18.48, 27.21, 27.22)
 
@@ -383,6 +384,7 @@ Why the stories in [epics.md](epics.md) are the way they are: what the owner ask
 
 ## Later ideas
 
+- **One player ID, only after OK (22.37):** Asked for on 2026-12-30. It needs a yes of its own, so everybody who said OK before is asked again. **Turned down:** Recognizing players who didn't agree, and joining what they did before a No thanks to what comes after.
 - **A hidden bonus for one player name (23.17):** A wish of 2026-12-30, just for fun. Kept fair: it stays out of league results and records, or is plainly marked. Which of the two is settled when it is built.
 - **An app in the phone stores (23.16):** Asked for by the owner. It waits for both practice modes, and starts with the questions in the story.
 - **See where 3D fails and where people leave (22.27, 22.28):** The owner said yes to both. Reports hold fixed codes and numbers only.
