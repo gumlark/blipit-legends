@@ -2,9 +2,9 @@ import { afterEach, expect, it, vi } from "vitest";
 
 import { onOutOfSpace } from "@storage/deviceSpace";
 
+import { speaker } from "../../../test/speaker.testHelper";
 import { createRecordedVoice } from "./engine";
 import { createClipLibrary } from "./library";
-import { speaker } from "./speaker.testHelper";
 
 afterEach(() => {
   vi.unstubAllGlobals();

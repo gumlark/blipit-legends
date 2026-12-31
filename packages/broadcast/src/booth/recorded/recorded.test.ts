@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { speaker } from "../../../test/speaker.testHelper";
 import { BOOTH_CACHE } from "../../offline/cacheNames";
 import { handInnings } from "../testing/handInnings";
 import { makeNamedMatchup, narrate } from "../testing/transcript";
@@ -13,7 +14,6 @@ import type { ClipLibrary, RecordedManifest } from "./library";
 import { createClipLibrary, keyOf, sentencesOf } from "./library";
 import type { GameRecordings } from "./oneVoice";
 import { forOneGame } from "./oneVoice";
-import { speaker } from "./speaker.testHelper";
 
 const HERE = "/broadcast/booth/";
 const absolute = (url: string) => new URL(url, location.href).href;
