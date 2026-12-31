@@ -91,16 +91,17 @@ test("the recording question is asked once and leaves the menu usable", async ({
   await expect(question).toBeHidden();
 });
 
-for (const name of ["OK", "No thanks", "Close"]) {
-  test(`the page stays where it is after ${name}`, async ({ page }) => {
-    await page.addInitScript(() => {
-      const setAnswer = (given: string) => (reporter.answer = given);
-      const reporter = Object.assign(() => {}, { answer: undefined as unknown, setAnswer });
-      Object.assign(window, { blipitReport: reporter });
-    });
-    // Low enough that the page has something to scroll, on a computer too.
-    const { width } = page.viewportSize()!;
-    await page.setViewportSize({ width, height: 420 });
+test("the page stays where it is after an answer", async ({ page }) => {
+  await page.addInitScript(() => {
+    const setAnswer = (given: string) => (reporter.answer = given);
+    const reporter = Object.assign(() => {}, { answer: undefined as unknown, setAnswer });
+    Object.assign(window, { blipitReport: reporter });
+  });
+  // Low enough that the page has something to scroll, on a computer too.
+  const { width } = page.viewportSize()!;
+  await page.setViewportSize({ width, height: 420 });
+  for (const name of ["OK", "No thanks", "Close"]) {
+    // The stand-in forgets the answer, so a new page asks again.
     await page.goto("/");
     const question = page.getByRole("region", { name: /Can we record/ });
     await expect(question).toBeInViewport();
@@ -122,9 +123,9 @@ for (const name of ["OK", "No thanks", "Close"]) {
     );
     const after = await place();
     expect(after.scrolls).toBeGreaterThan(50);
-    expect([after.top, after.inside]).toEqual([before.top, before.inside]);
-  });
-}
+    expect([after.top, after.inside], name).toEqual([before.top, before.inside]);
+  }
+});
 
 test(
   "the question leaves the whole menu within reach on small screens",
