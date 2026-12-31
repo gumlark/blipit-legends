@@ -495,7 +495,8 @@ test(
     // That waits for the score, which comes with the picture.
     const started = startGameViaPlayBall(page);
     const loading = page.getByTestId("broadcast-loading");
-    await expect(loading).toContainText("Getting the broadcast ready…", { timeout: 60_000 });
+    // Its first words can be gone before a busy machine looks, so the recorder above checks them.
+    await expect(loading).toBeVisible({ timeout: 60_000 });
     await expect(loading).toContainText("Setting up the cameras…", { timeout: 60_000 });
     // The graphics are not done, so there is nothing to see yet.
     await page.waitForTimeout(1500);
