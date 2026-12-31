@@ -9,8 +9,38 @@ The published branch began with the note below. The earlier code could not be re
 3. Test a bounded pitching day keyed by game seed and pitcher, workload within a half and repeated turns through the order. Preserve the batter's limited view. Verify relief, inning changes, save continuation and replay, including older saves without the optional workload.
 4. Inspect decisions at the bases, pickup and throw times, and hard-hit balls before changing leads or transfers. Compare late hitting approaches and bullpen choices in ordinary and close games. Never change a result to match a target.
 5. Recheck practice and the broadcast cases listed in the original pull request against the post-audit tests. Replace brittle searches with small plays that fail on a deliberate fault. Verify the app, broadcast, league and engine with the original limits.
-6. Freeze the candidate before running **seeds 84001–84600** on both revisions. These 15 new leagues preserve the rotation and opponent cycle. Report paired differences and uncertainty by 40-game league, raw opportunities, run spread, margins, extras, hit types, misses and all failed limits. Keep the 2026 game log targets separate from older estimates. If validation leads to more tuning, retire this sample and name a new one before continuing.
+6. Freeze both builds before running the **152 new groups of 16 clubs** below. Keep the original 15 and 60 leagues as nested controls. Report paired differences and uncertainty by 40-game league, raw opportunities, run spread, margins, extras, hit types, misses and all failed limits. Keep the 2026 game log targets separate from older estimates. If validation leads to more tuning, retire this sample and name a new one before continuing.
 7. Publish results here and in [MLB game balance](realism-game-balance.md). Tighten the three score bands only with independent support. Require independent code and played-game reviews, affected checks and protected CI before merging.
+
+### Hold and larger comparison
+
+**The owner has put #946 on hold.** Keep it in draft with auto-merge off. Show a replacement comparison to the owner before lifting the hold. Calibration A is unsuitable for release.
+
+The next comparison will separate recognition from barrel placement and speed, then test workload, runners, throws and strategy. Check actual misses and launch quality for corresponding pitches and counts. Keep only changes with demonstrated gains. No tuning on reserved games. No threshold changes.
+
+**Revised before any validation play to avoid rematches.** The new primary uses **100801–112948** (12,148 games per build). Complete **100801–112960** (12,160 games, 24,320 simulations). The same inputs are paired across builds, with no reused seed within either sample. Team generation uses `majors-2520` through `majors-2823` (304 different numeric seeds for 2,432 teams). Retire the old proposed extension 86401–96160 without opening it. Group neighboring eight-club pools into 152 isolated 16-club groups. In each group, interleave the pools around a ring. Each club plays its five neighbors in each direction, once apiece. Split each distance into two rounds five days apart, one home and one away per club. Rotate the starter by day with a fixed club and group offset. Verify five home, five away, ten opponents, two starts per rotation slot and zero unordered repeats in a complete group. The 12,148-game primary uses 151 groups and 68 games of the last. Report all 12,160 games as sensitivity. Use **80-game groups** for paired uncertainty. Report new subsets 100801–101400 and 100801–103200 within this run. Retain the original eight-team schedule on 84001–84600 and 84001–86400 as separate, overlapping controls with 40-game clusters.
+
+The original 240 games contained 152 unordered pairs and 88 returns. The same starters could meet again on 16 returns, including seeds 25 and 29. Under the original design the primary would have had 7,816 pairs and 4,332 returns, including 868 same-slot repeats. The new schedule arithmetic gives 12,160 distinct pairs. Verify the generated players before play. The separate historical and mixed controls retain their original design.
+
+Freeze both builds and reporting code first. Checkpoint by league without inspecting outcomes. Retire the entire cohort if used to tune. Use actual game, team, pitch, swing and plate appearance denominators, with paired delete-one-group uncertainty (approximate 95% intervals), leave-one-group-out sensitivity, rare outcomes and MLB yearly ranges. Historical repeats and both 1,500 checks are separate. The 240-game pairs are diagnostic only.
+
+**Mixed-strength sensitivity, separate from acceptance.** Generate 15 new mixed leagues on 120001–120600 with pools 3000–3014. Compare both builds on these games and contrast their club strength, margins and runs with the balanced historical schedule on 5001–5600. This compares populations with different rosters. It cannot isolate the effect of parity alone.
+
+Target all 2026 regular-season pitches through an allowed bulk source. Reconcile the original 121-game sample with the same held-tip, bunt and pitch-type rules before using a larger source. Report coverage, discrepancies and adjacent-season sensitivity where available. Keep the [2022–26 game logs](https://www.retrosheet.org/gamelogs/index.html) and 2026 separately.
+
+Replayed setup only on the two fixed calibration bundles. The 240 complete setups match in order (sequence digest begins `528636fd824c`). Ignoring names, IDs and looks, 48 distinct rosters, 48 batting orders, 240 distinct starter ratings, five starters per club and 240 ordered matchups. Club averages for contact range from −0.19 to 1.37 and power from −0.66 to 0.76. Different clubs, with little separation in hitting strength.
+
+**Bounded CPU replay on calibration only.** Node 24, full Rapier, no tracks, 40-game blocks, one process and isolated storage per block. Per-game scores, pitch counts, opportunities and all other exported fields matched the serial saved rows exactly. CPU is machine-wide utilization during each group. Time includes worker startup and up to one second of polling. Wall times on a shared six-core machine vary.
+
+| Build     | Workers | Games | Seconds | Games/min |   CPU | Combined private peak MiB | Min free RAM / commit GiB |
+| --------- | ------: | ----: | ------: | --------: | ----: | ------------------------: | ------------------------: |
+| 632fccdfd |       1 |    40 |   35.03 |      68.5 |   22% |                       302 |             11.49 / 13.91 |
+| 632fccdfd |       2 |    80 |   38.02 |     126.3 | 32.8% |                       601 |             12.62 / 14.99 |
+| 632fccdfd |       4 |   160 |   47.06 |       204 | 52.9% |                      1121 |             12.19 / 14.49 |
+| 632fccdfd |       5 |   200 |   53.09 |       226 |   64% |                      1519 |              11.92 / 14.2 |
+| 951145c5d |       4 |   160 |   48.06 |     199.7 | 57.4% |                      1180 |              12.1 / 14.46 |
+
+Use four routinely and at most five when idle after checking resources. Deferred six after two busy preflight checks. Four workers averaged 204.0 and 199.7 games per minute respectively, implying about 121 active minutes for 24,320 games at those sample rates. The runs reuse the same initial blocks and add no independent observations. Recheck throughput and memory on settled builds.
 
 ## Engine 31 baseline
 
@@ -35,6 +65,89 @@ On master `62c19f7a8`, 600 full games with the app's Rapier physics gave 1,200 t
 There were 23,739 misses in 78,173 non-bunt swings (30.37%). Include a checked swing only if the umpire says the batter went. A held tip is contact. Counting all 1,236 held tips as swinging strikes gives 31.95% instead. With tips separate, the counts were 7,269/24,841 four-seamers, 3,501/14,202 sinkers, 1,542/5,217 cutters, 5,898/17,293 sliders, 2,120/6,484 curves, 2,392/7,207 changeups and 1,017/2,929 splitters. The earlier pitch estimates lack raw swing counts. [Statcast's pitch arsenal leaderboard](https://baseballsavant.mlb.com/leaderboard/pitch-arsenal-stats) has player qualification filters. Averaging its player percentages would give small samples too much weight.
 
 On December 31, 2026, we checked the [Retrosheet regular-season logs](https://www.retrosheet.org/gamelogs/index.html) for 2022–26. The information used here was obtained free of charge from and is copyrighted by Retrosheet, www.retrosheet.org. The MLB column uses only the 2,429 games of 2026. Use [fields 10 and 11](https://www.retrosheet.org/gamelogs/glfields.txt) for the final scores. Use field 12 above 54 outs as the same proxy for extras as [the five-season comparison](mlb-balance-followup.md). Count each club once per game for batting totals and once per at-bat for batting average. The earlier note combined margins from other seasons with 2026 batting data.
+
+### First reconstruction, calibration only
+
+Seeds 1–240, full physics. Compared master [632fccdfd](https://github.com/gumlark/blipit-legends/commit/632fccdfd3e3ef31223768cd95238ba225ace266) and [951145c5d](https://github.com/gumlark/blipit-legends/commit/951145c5d8ebc9f7f4a1f624a47199ee5a15e354) on identical schedules. Six 40-game leagues give rough paired standard errors (percentage points for rates). These games are for tuning only. The first reconstruction lost too much hard contact and scoring.
+
+| Metric            |      Master | Reconstruction A | SE of change |
+| ----------------- | ----------: | ---------------: | -----------: |
+| Runs per team     |       4.369 |            3.419 |         .093 |
+| Run SD            |       2.697 |            2.274 |         .122 |
+| HR per team       | 1.094 (525) |       .654 (314) |         .046 |
+| Doubles per team  |       1.838 |            1.440 |         .131 |
+| Triples per team  |        .123 |             .113 |         .035 |
+| Grounders         |      45.29% |           51.31% |          .97 |
+| Hard hit          |      30.67% |           23.60% |          .39 |
+| Misses per swing  |      29.83% |           23.47% |          .22 |
+| Strikeouts per PA |      21.59% |           19.45% |          .28 |
+| Walks per PA      |       8.74% |            9.12% |          .28 |
+| One run           |      93/240 |           93/240 |         4.92 |
+| Margin 5+         |      54/240 |           39/240 |         2.12 |
+| Extras            |      26/240 |           33/240 |         3.12 |
+
+Misses per swing on four-seamers fell from 28.89% to 20.46% and sinkers from 24.31% to 11.91%. Splitters went from 32.73% to 35.65%. More contact came with fewer hard hits and more fouls (28.67% to 33.17% of swings). Investigate pitch location and bat contact before changing reads again.
+
+The driver at `951145c5d` checked the seeds but accepted a revision label at run time. The reference bundle loaded the changed engine inputs from Git at `632fccdfd`. The reporting script and unchanged inputs came from the candidate checkout. A three-game replay of the baseline agreed on every existing counter. These files predate the stricter comparison below.
+
+### Five-season comparison
+
+**Decision on A.** Reject this calibration. Against [2022–26 Retrosheet regular seasons](https://www.retrosheet.org/gamelogs/index.html) (12,148 games), doubles and shutouts moved closer among the 11 headline outcomes. One-run games tied. Eight others moved farther away. Pooled figures are 4.444 runs per team, SD 3.176, 1.143 HR, 28.25% one-run games, 28.07% margins of at least five, 8.65% extras and 4.71% of teams scoring 11+. That last share fell from 2.29% to 0.63% here. All six leagues lost runs and HR. Dropping one league at a time leaves −0.988 to −0.873 runs per team and −0.473 to −0.413 HR. All seven pitch-family miss rates moved closer to the separate [MLB sample](https://github.com/gumlark/blipit-legends/blob/ba7c41061/docs/closer-to-the-majors.md#pitch-comparisons). That does not offset the scoring regression.
+
+The same 12,148 games supply the pooled 2022–26 figures and the individual years. Sum events and opportunities across seasons before dividing. Counts are per team-game except for margins and game outcomes. The yearly range is the minimum to maximum across the five annual estimates. It is not a confidence interval. The [Retrosheet logs](https://www.retrosheet.org/gamelogs/index.html) supply the batting lines and final scores. The information used here was obtained free of charge from and is copyrighted by Retrosheet, www.retrosheet.org.
+
+| Measure          | Master |      A | MLB pooled | MLB 2026 |  Yearly range |
+| ---------------- | -----: | -----: | ---------: | -------: | ------------: |
+| Runs             |  4.369 |  3.419 |      4.444 |    4.481 |   4.283–4.616 |
+| Run SD           |  2.697 |  2.274 |      3.176 |    3.208 |   3.086–3.246 |
+| One-run wins (%) | 38.750 | 38.750 |     28.252 |   27.501 | 27.501–29.383 |
+| Margin 5+ (%)    | 22.500 | 16.250 |     28.070 |   28.613 | 26.831–28.901 |
+| Extras (%)       | 10.833 | 13.750 |      8.652 |    8.604 |   8.272–8.893 |
+| Shutouts (%)     |  8.750 | 15.417 |     13.196 |   12.392 | 12.392–14.033 |
+| AVG              |  0.253 |  0.231 |      0.245 |    0.244 |   0.243–0.248 |
+| OBP              |  0.326 |  0.310 |      0.315 |    0.318 |   0.312–0.320 |
+| SLG              |  0.410 |  0.339 |      0.403 |    0.400 |   0.395–0.414 |
+| Hits             |  8.656 |  7.713 |      8.245 |    8.203 |   8.164–8.403 |
+| Singles          |  5.602 |  5.506 |      5.352 |    5.375 |   5.324–5.375 |
+| Doubles          |  1.837 |  1.440 |      1.612 |    1.542 |   1.542–1.693 |
+| Triples          |  0.123 |  0.113 |      0.138 |    0.138 |   0.129–0.147 |
+| Home runs        |  1.094 |  0.654 |      1.143 |    1.148 |   1.073–1.207 |
+| K/PA (%)         | 21.588 | 19.452 |     22.417 |   22.138 | 22.138–22.728 |
+| BB/PA (%)        |  8.743 |  9.123 |      8.446 |    8.886 |   8.159–8.886 |
+| Double plays     |  0.690 |  0.873 |      0.775 |    0.748 |   0.747–0.816 |
+| Steals           |  0.660 |  0.635 |      0.672 |    0.677 |   0.512–0.745 |
+| Caught           |  0.146 |  0.158 |      0.190 |    0.203 |   0.167–0.203 |
+| Attempted steals |  0.806 |  0.794 |      0.862 |    0.880 |   0.678–0.942 |
+| Safe (%)         | 81.912 | 80.052 |     77.986 |   76.972 | 75.402–80.179 |
+| Errors           |  0.537 |  0.550 |      0.520 |    0.514 |   0.504–0.534 |
+| Stranded         |  7.479 |  7.521 |      6.752 |    6.878 |   6.661–6.878 |
+| Pitchers         |  3.954 |  3.633 |      4.275 |    4.282 |   4.245–4.296 |
+
+<details>
+<summary>Runs per team and margin per game</summary>
+
+| Measure       | Master |      A | MLB pooled | MLB 2026 |  Yearly range |
+| ------------- | -----: | -----: | ---------: | -------: | ------------: |
+| 0 runs (%)    |  4.375 |  7.708 |      6.598 |    6.196 |   6.196–7.016 |
+| 1 runs (%)    |  7.708 | 13.333 |     10.862 |   11.013 |  9.650–11.523 |
+| 2 runs (%)    | 14.792 | 17.083 |     13.229 |   13.936 | 12.634–13.936 |
+| 3 runs (%)    | 15.000 | 19.167 |     14.134 |   13.606 | 13.606–14.918 |
+| 4 runs (%)    | 16.250 | 14.792 |     12.599 |   11.980 | 11.980–13.333 |
+| 5 runs (%)    | 12.500 | 10.208 |     10.977 |   10.580 | 10.535–11.527 |
+| 6 runs (%)    | 10.208 |  8.125 |      8.997 |    9.716 |  7.963–10.021 |
+| 7 runs (%)    |  5.833 |  3.958 |      6.734 |    6.731 |   6.258–7.428 |
+| 8 runs (%)    |  5.000 |  2.292 |      4.993 |    5.105 |   4.568–5.391 |
+| 9 runs (%)    |  3.750 |  2.083 |      3.568 |    3.973 |   3.066–4.055 |
+| 10 runs (%)   |  2.292 |  0.625 |      2.597 |    2.532 |   2.408–2.757 |
+| 11+ runs (%)  |  2.292 |  0.625 |      4.713 |    4.632 |   4.136–5.370 |
+| Margin 1 (%)  | 38.750 | 38.750 |     28.252 |   27.501 | 27.501–29.383 |
+| Margin 2 (%)  | 18.750 | 24.167 |     18.069 |   19.267 | 16.996–19.267 |
+| Margin 3 (%)  | 10.833 | 13.333 |     13.969 |   14.039 | 12.840–14.733 |
+| Margin 4 (%)  |  9.167 |  7.500 |     11.640 |   10.580 | 10.580–12.757 |
+| Margin 5 (%)  |  7.500 |  8.333 |      8.265 |    8.481 |   7.449–9.181 |
+| Margin 6+ (%) | 15.000 |  7.917 |     19.806 |   20.132 | 18.848–20.947 |
+
+</details>
 
 ### Repeat the comparison
 
