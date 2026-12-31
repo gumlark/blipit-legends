@@ -58,7 +58,7 @@ describe("importCustomTeams", () => {
             handedness: "R" as const,
           },
         ],
-        bench: [],
+        bench: [makePlayer({ name: "Bench Player" })],
         pitchers: [],
       },
       metadata: { archived: false },
@@ -68,6 +68,11 @@ describe("importCustomTeams", () => {
     expect(result.created + result.remapped).toBe(1);
     const found = await store.getCustomTeam("ct_import_a");
     expect(found?.name).toBe("Import A");
+    const players = await db.players.find({ selector: { teamId: "ct_import_a" } }).exec();
+    expect(players.map(({ name, section }) => `${section}: ${name}`).sort()).toEqual([
+      "bench: Bench Player",
+      "lineup: Player",
+    ]);
   });
 
   it("returns ImportCustomTeamsResult", async () => {

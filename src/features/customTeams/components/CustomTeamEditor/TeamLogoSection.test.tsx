@@ -1,7 +1,8 @@
+import type { LogoTeam } from "@feat/teamLogos/art/types";
 import { useCustomTeams } from "@shared/hooks/useCustomTeams";
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import type * as React from "react";
-import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { TeamWithRoster } from "@storage/types";
 import { clearDrafts } from "@test/clearDrafts";
@@ -17,7 +18,26 @@ vi.mock("@blipit/broadcast/components/UniformModel", () => ({
     <output data-testid="uniform-model">{JSON.stringify(props)}</output>
   ),
 }));
-vi.unmock("@feat/teamLogos/hooks/useLogoArt");
+// Three mascots with a plain picture each, in place of a hundred detailed drawings.
+vi.mock("@feat/teamLogos/art", () => {
+  const MASCOT_OPTIONS = [
+    { id: "bear", label: "Bear" },
+    { id: "eagle", label: "Eagle" },
+    { id: "fox", label: "Fox" },
+  ];
+  const mascotIdOf = ({ mascot, nickname }: LogoTeam) =>
+    mascot ?? MASCOT_OPTIONS.find(({ label }) => nickname.startsWith(label))?.id ?? "bear";
+  return {
+    MASCOT_OPTIONS,
+    mascotIdOf,
+    drawMascot: (team) => `<svg>${mascotIdOf(team)}</svg>`,
+    drawCapLetter: () => "<svg />",
+  } satisfies typeof import("@feat/teamLogos/art");
+});
+vi.mock("@feat/teamLogos/hooks/useLogoArt", async () => {
+  const art = await import("@feat/teamLogos/art");
+  return { useLogoArt: () => art };
+});
 vi.mock("@shared/hooks/useCustomTeams", () => ({ useCustomTeams: vi.fn() }));
 
 const createTeam = vi.fn();
@@ -51,9 +71,6 @@ const bigLogo = () =>
   screen.getAllByTestId("team-logo")[0].querySelector("img")?.getAttribute("src");
 
 describe("the logo in the team editor", () => {
-  // Loading the drawings for the first time can take longer than a test waits.
-  beforeAll(() => import("@feat/teamLogos/art"));
-
   beforeEach(() => {
     vi.clearAllMocks();
     clearDrafts();

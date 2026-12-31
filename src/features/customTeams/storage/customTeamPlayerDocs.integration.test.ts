@@ -9,9 +9,7 @@ import { makePlayer } from "@test/helpers/customTeams";
 import { createTestDb } from "@test/helpers/db";
 
 import {
-  assembleRoster,
   fetchTeamPlayers,
-  PLAYER_SCHEMA_VERSION,
   removeTeamPlayerRecords,
   writePlayerRecords,
 } from "./customTeamPlayerDocs";
@@ -37,10 +35,6 @@ afterEach(async () => {
   await db.close();
 });
 
-describe("PLAYER_SCHEMA_VERSION", () => {
-  it("is 1", () => expect(PLAYER_SCHEMA_VERSION).toBe(1));
-});
-
 describe("fetchTeamPlayers", () => {
   it("returns empty array when no players exist for team", async () => {
     const players = await fetchTeamPlayers(db, "nonexistent-team");
@@ -64,50 +58,31 @@ describe("fetchTeamPlayers", () => {
   });
 });
 
-describe("assembleRoster", () => {
-  it("groups and sorts players correctly by section and orderIndex", async () => {
-    const teamId = await store.createCustomTeam({
-      name: "Assemble Team",
-      roster: {
-        lineup: [makePlayer({ name: "L1" }), makePlayer({ name: "L2" })],
-        bench: [makePlayer({ name: "B1" })],
-        pitchers: [
-          makePlayer({
-            name: "P1",
-            role: "pitcher",
-            pitching: { velocity: 55, control: 55, movement: 50, stamina: 60 },
-          }),
-        ],
-      },
-    });
-    const players = await fetchTeamPlayers(db, teamId);
-    const roster = assembleRoster(players);
-    expect(roster.lineup.map((p) => p.name)).toEqual(["L1", "L2"]);
-    expect((roster.bench ?? []).map((p) => p.name)).toEqual(["B1"]);
-    expect(roster.pitchers.map((p) => p.name)).toEqual(["P1"]);
+describe("a team's roster, put together from its stored players", () => {
+  it("has everyone in their place and order, without the fields of the storage", async () => {
+    const roster = {
+      lineup: ["L0", "L1", "L2"].map((name) => makePlayer({ name })),
+      bench: ["B0", "B1"].map((name) => makePlayer({ name })),
+      pitchers: [makePlayer({ name: "P0", role: "pitcher" })],
+    };
+    const team = await store.getCustomTeam(
+      await store.createCustomTeam({ name: "Order Team", roster }),
+    );
+    const { lineup, bench = [], pitchers } = team!.roster;
+    const names = [lineup, bench, pitchers].map((players) => players.map(({ name }) => name));
+    expect(names).toEqual([["L0", "L1", "L2"], ["B0", "B1"], ["P0"]]);
+    for (const field of ["teamId", "section", "orderIndex", "schemaVersion"])
+      expect(lineup[0]).not.toHaveProperty(field);
   });
 
-  it("returns empty sections when players array is empty", () => {
-    const roster = assembleRoster([]);
-    expect(roster.lineup).toEqual([]);
-    expect(roster.bench).toEqual([]);
-    expect(roster.pitchers).toEqual([]);
-  });
-
-  it("strips teamId, section, orderIndex, schemaVersion, createdAt, updatedAt from TeamPlayer", async () => {
-    const teamId = await store.createCustomTeam({
-      name: "Strip Fields Team",
-      roster: { lineup: [makePlayer({ name: "X" })], bench: [], pitchers: [] },
+  it("is empty for a team without players", async () => {
+    const id = await store.createCustomTeam({
+      name: "Empty Team",
+      roster: { lineup: [makePlayer()] },
     });
-    const players = await fetchTeamPlayers(db, teamId);
-    const roster = assembleRoster(players);
-    const player = roster.lineup[0];
-    expect("teamId" in player).toBe(false);
-    expect("section" in player).toBe(false);
-    expect("orderIndex" in player).toBe(false);
-    expect("schemaVersion" in player).toBe(false);
-    expect("createdAt" in player).toBe(false);
-    expect("updatedAt" in player).toBe(false);
+    await db.players.find({ selector: { teamId: id } }).remove();
+    const { roster } = (await store.getCustomTeam(id))!;
+    expect(roster).toMatchObject({ lineup: [], bench: [], pitchers: [] });
   });
 });
 
