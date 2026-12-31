@@ -25,7 +25,8 @@ Follows the [test pyramid](https://martinfowler.com/bliki/TestPyramid.html): man
 ## What holds these rules
 
 - `src/test/no3D.ts` fails a unit test of the app or the broadcast package that loads Three.js or Rapier. `scripts/unit-tests-with-3d.json` lists the older files that still do. The list may only get shorter: a test fails when a file on it no longer needs to be there.
-- `scripts/slowUnitTests.ts` prints the slowest unit test files after every run, and fails the run on GitHub when a file goes over its limit. Mock what makes it slow, or cut it in two.
+- `scripts/testTimes.ts` prints the slowest test files after every run, and fails the run on GitHub when a file goes over its limit, with its name. A unit test file may take 45 seconds. An integration test file may take a minute, or twice what `scripts/integration-seconds.json` has for it, and more on a machine where all of them are slower. Mock what makes a unit test slow. Start an integration test from saved plays, or cut it in two. Never raise the limit for one file.
+- The jobs on GitHub stop after 10 minutes of unit tests and 25 of a part of the integration tests, about twice what they need.
 - The commit hook runs every unit test that a change can reach, and names the integration tests it leaves to GitHub.
 - Coverage counts the unit tests only. Integration tests pass or fail, and have no part in it. The limits in each `vitest.config.ts` (the app's are in `vite.config.ts`) hold on every pull request. Each starts at what the unit tests really reach and only goes up, when a change adds tests. The app's goal is 85% of lines.
 - `scripts/what-to-check.mjs` decides which tests a pull request runs, and `scripts/integration-tests.mjs` deals the integration tests out over several machines. `src/__tests__/test-parts.test.ts` checks that each of them runs exactly once.

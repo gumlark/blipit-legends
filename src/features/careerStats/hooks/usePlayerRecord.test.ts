@@ -22,6 +22,7 @@ const game = (id: string, seasonId: string | null, playedAt: number): TeamGame =
   ...{ id, seasonId, playedAt, kind: seasonId ? "season" : "exhibition", gameDay: 0 },
   ...{ runsFor: 1, runsAgainst: 0, isForfeit: false, decision: null, boxscore: null },
 });
+const playoff: TeamGame = { ...game("sg_final", "s_1", 4), kind: "playoffs" };
 const batted = (gameId: string, teamId: string) => ({ gameId, teamId }) as BatterGameStatRecord;
 const pitched = (gameId: string, teamId: string) => ({ gameId, teamId }) as PitcherGameStatRecord;
 const idsOf = (lines: { gameId: string }[]) => lines.map(({ gameId }) => gameId);
@@ -35,8 +36,9 @@ const career = {
     { id: "st_new", seasonId: "s_1", customTeamId: "new" },
   ],
   gamesOf: new Map([
-    ["old", [game("sg_1", "s_1", 1), game("sg_2", "s_1", 2)]],
-    ["new", [game("sg_2", "s_1", 2), game("sg_3", "s_1", 3), game("game_1", null, 4)]],
+    // As stored, the latest first, and with a playoff game, which is none of the season's.
+    ["new", [game("game_1", null, 5), game("sg_3", "s_1", 3), game("sg_2", "s_1", 2)]],
+    ["old", [playoff, game("sg_2", "s_1", 2), game("sg_1", "s_1", 1)]],
   ]),
 } as unknown as CareerGames;
 
