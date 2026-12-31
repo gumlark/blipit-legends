@@ -42,7 +42,8 @@ export function eligibility(win: Window, HOST: string) {
     if (mayRemember) {
       forgetId(win);
       const choice = readChoice(win);
-      if (choice?.offline) writeChoice(win, { answer: "yes", at: choice.at });
+      if (choice?.offline)
+        writeChoice(win, { answer: "yes", at: choice.at, revision: (choice.revision ?? 1) + 1 });
       // Privacy signals prevent the game reporter (and its purge handler) from starting.
       try {
         if (win.localStorage.getItem("blipit:offlineRevision")) {

@@ -57,9 +57,10 @@ const RecordingSetting: React.FunctionComponent = () => {
             Count offline play
           </Choice>
           <Note id={description}>
-            Both Legends addresses can each store up to 100 events (32 KiB) for up to a day and send
-            them with your browser ID when you reconnect. No recordings or saves. Turn this off to
-            discard unsent counts. Offline play works either way.
+            Starts on for OKs from December 31, 2026 (UTC). Each Legends address can store up to 100
+            events (32 KiB) for up to a day and send them with your browser ID when you reconnect.
+            No recordings or saves. Turn this off to discard unsent counts. Offline play works
+            either way.
           </Note>
         </>
       )}

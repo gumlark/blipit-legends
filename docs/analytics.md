@@ -106,7 +106,7 @@ The [future chooser](https://github.com/gumlark/blipit.net/pull/6) requires its 
 - A finish means the game ran to its end. Games play themselves, also in a hidden tab, so it does not show that somebody watched. `engaged` and `session_end` do.
 - Finishes divided by starts is a trend, not an exact rate. A game continued from a save can finish days after it started, and a league game left halfway starts over, which counts as another start.
 - `manager` and `view` are the settings at that moment, and people can switch both during a game. Do not split the finish rate by them.
-- A game replayed from an older save counts as finished again. Offline play and blocked trackers are missing.
+- A game replayed from an older save counts as finished again. Blocked trackers and undelivered offline events are missing.
 - Read the [return visit report](#return-visits) for repeat play. PostHog’s built-in retention, lifecycle and unique user counts follow `distinct_id`: the tab ID without an OK, so they miss returns in fresh tabs, and the browser cookie ID after one. These counts cannot tell how many people played.
 - `storage_full` misses devices that were also offline, and files that the service worker keeps in the background. How much space a device has left is not in it: browsers do not tell.
 - `/stats` counts twice when it moves on to a team's stats. What is reported while a page closes, such as `broadcast_closed`, can carry the next page.
@@ -276,7 +276,7 @@ The tested SDK version is pinned. Automatic retries could resend an earlier visi
 
 The game can pass a shared event directly to Core 0.13.2 when offline. Online events continue through the idle reporter. An event already waiting for idle delivery can still be dropped if connectivity changes. Pageviews, recordings and game-specific free-form events never enter the offline queue.
 
-Only a separately approved offline choice may set offline=1 in the shared answer. Count offline play starts off in Settings. Each change increments a counter in the shared choice. Each origin confirms old data is gone before remembering the counter locally. An existing OK alone gives no offline permission. Keep Help, tests, robots, staging, opted-out browsers and privacy signals excluded. Core rechecks the browser ID and original answer deadline. A changed or withdrawn choice purges pending data at the next check on each origin. Clearing site storage also removes that origin’s queue.
+Count offline play starts on for valid OKs dated December 31, 2026 UTC or later. Earlier OKs start off. A qualifying OK without switch fields starts at revision 1. Later revisions require offline=1 to be enabled. Each change increments a counter in the shared choice. Each origin confirms old data is gone before remembering the counter locally. Keep Help, tests, robots, staging, opted-out browsers and privacy signals excluded. Core rechecks the browser ID and original answer deadline. A changed or withdrawn choice purges pending data at the next check on each origin. Clearing site storage also removes that origin’s queue.
 
 Allow at most 100 events, 32 KiB and one day per origin. Acknowledgements can be lost. Core preserves the event ID and occurrence time on retries. No guarantee of delivery. Keep the purge path available on rollback.
 

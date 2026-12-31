@@ -13,6 +13,7 @@ export interface Choice {
   at: number;
 }
 
+const OFFLINE_DEFAULT_FROM = Date.UTC(2026, 11, 31);
 const ANSWER = "blipit_player";
 const PLAYER = "blipit_id";
 /** A yes or a no lasts this long from the day it was given. Visits don't extend it. */
@@ -62,6 +63,11 @@ export const readChoice = (win: Window): Choice | undefined => {
       return {
         answer: a,
         at,
+        // A valid OK issued before the switch has neither field. Never default a malformed change to on.
+        ...(a === "yes" &&
+          at >= OFFLINE_DEFAULT_FROM &&
+          revision === undefined &&
+          offline === undefined && { revision: 1, offline: true as const }),
         ...(a === "yes" &&
           Number.isSafeInteger(revision) &&
           revision > 0 && { revision, ...(offline === 1 && { offline: true as const }) }),

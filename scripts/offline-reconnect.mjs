@@ -223,17 +223,19 @@ async function scenario(host, withdraw) {
     await p.waitForFunction((id) => window.blipitReport?.browserProfileId?.() === id, id);
     await p.getByRole("button", { name: "Settings" }).click();
     const toggle = p.getByRole("checkbox", { name: "Count offline play" });
-    await expect(toggle).not.toBeChecked();
-    if (withdraw) await p.setViewportSize({ width: 390, height: 844 });
-    await toggle.scrollIntoViewIfNeeded();
-    await toggle.focus();
-    await p.keyboard.press("Space");
     await expect(toggle).toBeChecked();
     await p.waitForFunction(() => localStorage.getItem("blipit:offlineRevision") === "1");
-    await toggle.uncheck();
-    await p.waitForFunction(() => !localStorage.getItem("blipit:offlineRevision"));
-    await toggle.check();
-    await p.waitForFunction(() => localStorage.getItem("blipit:offlineRevision") === "3");
+    if (withdraw) {
+      await p.setViewportSize({ width: 390, height: 844 });
+      await toggle.scrollIntoViewIfNeeded();
+      await toggle.focus();
+      await p.keyboard.press("Space");
+      await expect(toggle).not.toBeChecked();
+      await p.waitForFunction(() => !localStorage.getItem("blipit:offlineRevision"));
+      await toggle.check();
+      await p.waitForFunction(() => localStorage.getItem("blipit:offlineRevision") === "3");
+      await p.setViewportSize({ width: 1280, height: 720 });
+    }
     await p.keyboard.press("Escape");
     await p.evaluate(() => navigator.serviceWorker.register("/sw.js").then(() => true));
     await p.waitForFunction(() => navigator.serviceWorker.controller !== null, null, {
