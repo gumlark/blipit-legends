@@ -50,12 +50,12 @@ describe("a pitcher's day", () => {
     expect(good.movement + bad.movement).toBe(2 * player.ratings.movement);
     expect(player.ratings.control).toBe(8);
   });
-  it("requires both a trip through the order and a previous turn by this hitter", () => {
-    const looks = (battersFaced: number, turns: number) =>
-      looksAtPitcher({ battersFaced }, { turns, lineupSize: 9 });
-    expect([8, 9, 17, 18, 40].map((n) => looks(n, 4))).toEqual([0, 1, 1, 2, 2]);
-    expect(looks(19, 0)).toBe(0);
-    expect(looks(19, 1)).toBe(1);
-    expect(looks(0, 3)).toBe(0);
+  it("requires actual previous turns against this arm, capped at two", () => {
+    const looks = (...facedOnPitches: string[]) => looksAtPitcher({ facedOnPitches }, "a");
+    expect(looksAtPitcher({}, "a")).toBe(0);
+    expect(looks("b", "c")).toBe(0);
+    expect(looks("b", "a")).toBe(1);
+    expect(looks("a", "b", "a")).toBe(2);
+    expect(looks("a", "a", "a")).toBe(2);
   });
 });

@@ -136,14 +136,31 @@ const isCount = (value: number, most: number): boolean =>
 const KINDS: readonly unknown[] = PITCH_KINDS;
 const STYLES: unknown[] = ["balanced", "aggressive", "patient", "contact", "power"];
 
+const validOpponents = (team: TeamNow, opponents: Setup["teams"][number]): boolean => {
+  const ids = team.facedOnPitches;
+  if (ids === undefined) return true;
+  if (!Array.isArray(ids) || ids.length > team.battersFaced || ids.length > team.pitches)
+    return false;
+  const counts = new Map<PlayerId, number>();
+  for (const id of ids) {
+    if (typeof id !== "string" || !Object.prototype.hasOwnProperty.call(opponents.players, id))
+      return false;
+    const count = (counts.get(id) ?? 0) + 1;
+    if (count > 2) return false;
+    counts.set(id, count);
+  }
+  return true;
+};
+
 const isWholeTeam = (team: TeamNow): boolean =>
   team.batting.length === 9 &&
   isCount(team.up, 8) &&
   STYLES.includes(team.strategy) &&
   [team.bench, team.bullpen, team.used].every(Array.isArray) &&
-  [team.pitches, team.battersFaced, team.allowed].every(Number.isFinite) &&
-  (team.thisHalf === undefined ||
-    isCount(team.thisHalf, Math.min(team.pitches, Number.MAX_SAFE_INTEGER))) &&
+  isCount(team.pitches, Number.MAX_SAFE_INTEGER) &&
+  isCount(team.battersFaced, Number.MAX_SAFE_INTEGER) &&
+  Number.isFinite(team.allowed) &&
+  (team.thisHalf === undefined || isCount(team.thisHalf, team.pitches)) &&
   (team.finishedHalf === undefined || typeof team.finishedHalf === "boolean") &&
   [team.fielders, team.turns, team.settings].every(isObject);
 
@@ -376,6 +393,8 @@ const isWhole = ({ setup, snapshot, book, current }: SavedGame): boolean => {
     [setup.seed, setup.rules.innings, now.inning, now.pitchNo].every(Number.isFinite) &&
     now.teams.length === 2 &&
     now.teams.every(isWholeTeam) &&
+    validOpponents(now.teams[0], setup.teams[1]) &&
+    validOpponents(now.teams[1], setup.teams[0]) &&
     now.bases.length === 3 &&
     now.bases.every((r) => r === null || typeof r.id === "string") &&
     isCount(now.outs, 3) &&

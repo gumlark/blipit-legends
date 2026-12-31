@@ -1,4 +1,4 @@
-import type { Player, Ratings, TeamNow } from "../contract";
+import type { Player, PlayerId, Ratings, TeamNow } from "../contract";
 import { clamp } from "../math";
 import { drawNormal } from "../random";
 
@@ -17,9 +17,12 @@ export const pitchingToday = (seed: number, { id, ratings }: Player) => {
   };
 };
 
-/** A pinch hitter doesn't inherit the previous batter's looks at this pitcher.
- * Neither does a new arm inherit the starter's trips through the order. */
+/** Only completed turns in which this batter saw this arm deliver a pitch count. */
 export const looksAtPitcher = (
-  mound: Pick<TeamNow, "battersFaced">,
-  batter: { turns: number; lineupSize: number },
-) => Math.min(2, batter.turns, Math.floor(mound.battersFaced / batter.lineupSize));
+  { facedOnPitches = [] }: Pick<TeamNow, "facedOnPitches">,
+  hitter: PlayerId,
+): number => {
+  let looks = 0;
+  for (const id of facedOnPitches) if (id === hitter) looks++;
+  return Math.min(looks, 2);
+};

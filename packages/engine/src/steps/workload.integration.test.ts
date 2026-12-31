@@ -15,6 +15,7 @@ describe("the pitches in one half", () => {
     const home = first.game.now.teams[1];
     expect(home.thisHalf).toBe(1);
     const bottom = advance(first.game, { until: "half" }).game;
+    expect(bottom.now.teams[1].thisHalf).toBe(0);
     const top = advance(bottom, { until: "half" }).game;
     expect(top.now.teams[1].pitches).toBeGreaterThan(1);
     expect(top.now.teams[1].thisHalf).toBe(0);

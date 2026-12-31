@@ -101,6 +101,8 @@ export interface TeamNow {
   pitches: number;
   /** Deliveries by this pitcher since taking the field. Older saves start counting on resume. */
   thisHalf?: number;
+  /** Opponents who completed a turn against this arm with a pitch, twice at most per hitter. */
+  facedOnPitches?: PlayerId[];
   battersFaced: number;
   /** This pitcher retired the side and hasn't returned for another batter. Absent on old saves. */
   finishedHalf?: boolean;

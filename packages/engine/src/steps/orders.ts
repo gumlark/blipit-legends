@@ -49,6 +49,7 @@ export const pitcherMinimumRemaining = (game: Game, side: Side): number => {
 const newArm = (team: Game["now"]["teams"][number]): void => {
   team.pitches = 0;
   team.thisHalf = 0;
+  delete team.facedOnPitches;
   team.battersFaced = 0;
   team.finishedHalf = false;
   team.allowed = 0;
