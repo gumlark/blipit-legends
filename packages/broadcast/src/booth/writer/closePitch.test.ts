@@ -244,6 +244,8 @@ describe("close pitches over whole games", () => {
     all: () => [],
     isName: () => false,
     list: "",
+    starterList: "",
+    isComplete: () => true,
     ready: async () => {},
     lost: async () => {},
   });

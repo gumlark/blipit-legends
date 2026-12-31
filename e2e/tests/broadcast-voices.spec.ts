@@ -208,7 +208,7 @@ test.describe("Recorded announcers", { tag: "@desktop-only" }, () => {
     const jimAlternate = "411518f990b6";
     // The game ID varies even with a fixed seed. Offer just this exchange from the real
     // manifest, including its actual alternates. The browser still fetches and decodes the MP3s.
-    await context.route("**/broadcast/booth/manifest.json", async (route) => {
+    await context.route(/\/broadcast\/booth\/(manifest|starter)\.json$/, async (route) => {
       const response = await route.fetch();
       const list = (await response.json()) as {
         clips: Record<"play_by_play" | "color", Record<string, string>>;
