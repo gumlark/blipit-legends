@@ -834,10 +834,10 @@ Recorded voices from the first 3D game, a starter set up to 5 MB (VOICE-4).
 
 ### Story 14.5: Radio announcer and name recordings
 
-Television knows the names: players, teams, cities, scores, hits, strikeouts and men on base. Home runs, doubles, triples and outs by name are being recorded with 14.12. Left after that: the radio announcer's own set. Until then, radio plays the television recordings.
+Television knows the names: players, teams, cities, scores, hits, strikeouts and men on base. Home runs, doubles, triples and outs by name are being recorded with 14.12. The owner's decision on 2026-12-31 replaces the separate radio set with one call for everyone (14.34).
 
 - **Depends on:** 14.12
-- **Done when:** Home runs, doubles, triples and outs use the name for every last name the game makes up (`coverage.test.ts`). Radio plays its own announcer for a whole game. Unknown names use a description such as "the shortstop". The owner has the promised clip of recorded names and teams in real calls, and a radio sample.
+- **Done when:** Home runs, doubles, triples and outs use the name for every last name the game makes up (`coverage.test.ts`). Radio and TV play the same recorded calls for a whole game. Unknown names use a description such as "the shortstop". The owner has the promised clip of recorded names and teams in real calls, and a sample without the picture.
 - **Pull requests:** [#357](https://github.com/maniator/blipit-legends/pull/357), [#362](https://github.com/maniator/blipit-legends/pull/362), [#364](https://github.com/maniator/blipit-legends/pull/364), [#375](https://github.com/maniator/blipit-legends/pull/375)
 
 ### Story 14.6: Announcers mention every substitution, shift and run
@@ -1007,9 +1007,9 @@ The owner on 2026-12-24 asked for stories, banter and talk that are kept for the
 
 The owner wants less repetition and more banter. Eleven other takes by Jim and their rotation are in ([#623](https://github.com/gumlark/blipit-legends/pull/623)).
 
-- **In parts:** Jim first, radio before TV, then Walt. Jim also needs more chances to speak, before the game, in breaks and after it.
+- **In parts:** Jim first, then Walt. Both views use the same takes (14.34). Jim also needs more chances to speak, before the game, in breaks and after it.
 - **Also to record:** the two lines taken out in 2.0.0 because they sounded cut off or robotic ("And the side is retired." and "Base hit" with the direction), the show promos (14.22), and the short sponsor credits.
-- **Done when:** Every line has three natural takes by the same voice, each listened to in full. The starter stays under 5 MB, the originals under 38 MB (18 MB until the follow-up to PR 646; the owner agreed to the larger download on 2026-12-29) and the other takes under 36 MB. Jim's share of the talk is measured over several games, for radio and TV apart, and Walt never misses a play for it.
+- **Done when:** Every line has three natural takes by the same voice, each listened to in full. The starter stays under 5 MB, the originals under 38 MB (18 MB until the follow-up to PR 646; the owner agreed to the larger download on 2026-12-29) and the other takes under 36 MB. Jim's share of the talk is measured over several games, and Walt never misses a play for it.
 - **Pull request:** [#646](https://github.com/gumlark/blipit-legends/pull/646)
 
 ### Story 14.30: Classic reads plays only with voices on the device
@@ -1048,6 +1048,20 @@ The owner on 2026-12-30: once the studio's hockey game is going, Walt and Jim co
 - **Done when:** The owner has read the scripts before they are recorded. The ads share the breaks with the commercials (14.20) and promos (14.22) under the same rules, stay rare, and the link opens the other game without losing the one in progress.
 - **When:** Not before the hockey game is really playable for everyone.
 - **Depends on:** 14.20. **Owner:** Improve sound and announcers
+
+### Story 14.34: The Broadcast, one call for TV and Radio
+
+On 2026-12-31 the owner reported long gaps between innings and during play, especially on Radio. The owner wants the same call on both views, with the option to turn it off. This replaces the separate announcing styles in 14.5 and VOICE-3. [Draft #974](https://github.com/gumlark/blipit-legends/pull/974) carries the work. Improve sound and announcers owns it.
+
+- **Baseline.** On c61e1ff50, simulate named games 1, 2 and 3 at Realistic speed with the full pack and no replays. For each wait up to the windup, measure the longest stretch without Walt or Jim using clip lengths and a virtual clock. Median silence in 47 ordinary half breaks was 9.7 seconds on Radio and 10.7 on TV. Across 163 hitter introductions it was 16.0 and 16.8 seconds. The crowd, organ and PA can still be audible.
+- **Schedule what fits.** Give the score promptly. Bring the booth back for the next hitter after the break and after the stretch song has room to play. Space out the situation, introduction and a relevant insight or complete exchange while the hitter walks up. Use only facts already revealed, preserve cooldowns and leave natural pauses. Protect live calls and the pitch clock at every pace. No new recordings or larger downloads for scheduling.
+- **One call.** Offer The Broadcast or Off before and during a game. Keep the picture choices, including Radio without a 3D download. For the same public game, playback clock, replay cues, recording pack and listening history, both views choose the same words, takes, promos and timing. Changing the picture must not restart the call. Keep existing mutes, volume, captions, seat defaults and saves. Go quiet or show captions when clips are missing. No automatic device speech.
+- **Proof.** Compare the same games with starter and full recordings. Reduce the long gaps in breaks and introductions without adding missed live calls. Check that the whole exchange fits, the clock pauses and stale lines drop on skip or windup. Cover Realistic, Brisk (including the reported cut-off due-up call), Fast and Instant, unchanged Classic pacing, mute and restore, a TV to Radio round trip, offline playback and one caption per call. Record results and listening limits in #974.
+- **Related work.** 14.29 and 14.32 own new takes and names. 25.6 owns switching feedback. Existing commercial and promo rules in 14.20 and 14.22 still apply. See [VOICE-3](../../docs/broadcast/requirements.md).
+
+### Story 14.35: Consider a TV-only break after the shared call is proven
+
+Later option for Improve sound and announcers, subject to the owner's approval after 14.34. Compare the shared version with a picture-led pause or a visual spot during an existing break. Measure whether viewers prefer it and listeners can still follow the score and next hitter. Keep the live call, captions and game clock intact. Do not add a separate commentary script or an extra ad to #974. Any studio cross-promotion stays in 14.33.
 
 ## Epic 15: 3D that is fast, stable and tested
 
