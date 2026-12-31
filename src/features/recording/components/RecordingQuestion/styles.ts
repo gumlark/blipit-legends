@@ -75,6 +75,7 @@ export const Links = styled.div`
 
   ${mq.mobile} {
     flex-basis: 100%;
+    column-gap: ${({ theme }) => theme.spacing.md};
   }
 
   a,
