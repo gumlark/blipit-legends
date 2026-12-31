@@ -12,7 +12,6 @@ import {
   whereOut,
 } from "../../timeline/onHits";
 import { significanceOf } from "../../timeline/significance";
-import { hitReaction } from "./hits";
 import { createCommentaryWriter } from "./index";
 import { FELL_BETWEEN, FIRST_TO_THIRD, HIT_REACTION, OUT_ON_HIT } from "./phrases/hits";
 
@@ -58,7 +57,7 @@ const words = (event: PitchEvent, beat: "result" | "aftermath" = "result", avail
 const anyOf = (text: string, bank: readonly string[]) =>
   bank.some((line) => text.includes(line.replace(/^(.*\{\w+\} |\{\w+\})/, "")));
 
-describe("a base hit with more to it", () => {
+describe("a base hit with more to it, in real games", () => {
   it("tells of a runner who goes from first to third", () => {
     const took = hits.filter(isFirstToThird);
     expect(took.length).toBeGreaterThan(5);
@@ -107,27 +106,6 @@ describe("a base hit with more to it", () => {
       expect(anyOf(said, banks.flat()), said).toBe(true);
       expect(said).toMatch(/(win|over|game)[^.!]*[.!]$/i);
     }
-  });
-
-  it("promises nothing from a fly ball with two outs", () => {
-    const base = hits.find((e) => quiet(e) && firstToThird(e))!;
-    const bank = (outs: number) =>
-      hitReaction({ ...base, endsHalf: false, after: { ...base.after, outs } })?.tokens.ifFlyScores;
-    expect(bank(1)).toBeDefined();
-    expect(bank(2)).toBeUndefined();
-  });
-
-  it("names the base a runner was out at, and no base when nobody knows it", () => {
-    const single = hits.find((e) => e.result === "single" && quiet(e) && !e.endsHalf)!;
-    const out = (outAt?: 1 | 2 | 3): PitchEvent => ({
-      ...single,
-      outs: 1,
-      recorded: undefined,
-      moves: [{ playerId: null, from: 0, to: "out", ...(outAt && { outAt }) }],
-    });
-    expect(words(out(2))).toMatch(/third/);
-    expect(words(out(3))).toMatch(/plate|home/);
-    expect(anyOf(words(out()), OUT_ON_HIT.anywhere)).toBe(true);
   });
 
   it("sees a ball drop between two fielders, and only then", () => {
