@@ -162,12 +162,13 @@ test.describe("Home screen music", { tag: "@desktop-only" }, () => {
     const playing = () =>
       page.evaluate(
         () =>
-          (window as Window & { themes: BaseAudioContext[] }).themes.filter(
+          (window as Window & { themes?: BaseAudioContext[] }).themes?.filter(
             (ctx) => ctx.state === "running",
           ).length,
       );
     const panel = await openHeaderSettings(page);
     const mute = panel.getByRole("button", { name: "Mute all sound" });
+    await expect.poll(playing).toBe(1);
     await mute.click();
     await expect.poll(playing).toBe(0);
     await mute.click();
