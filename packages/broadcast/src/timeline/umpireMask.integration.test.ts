@@ -60,9 +60,11 @@ describe("the plate umpire's mask", () => {
         const track = umpireOf(script);
         const { taken = 0, on = script.duration } = track.headgear!;
         const from = Math.max(0, taken);
-        for (let t = from; t < on - 0.02; t += 0.05) {
-          const [a, b] = [looseGear(track, t)!, looseGear(track, t + 0.01)!];
-          expect(apart(a.at, b.at), `at ${t.toFixed(2)}`).toBeLessThan(0.15);
+        let before: Vec3 | null = null;
+        for (let t = from; t < on - 0.01; t += 0.02) {
+          const a = looseGear(track, t)!;
+          if (before) expect(apart(before, a.at), `at ${t.toFixed(2)}`).toBeLessThan(0.2);
+          before = a.at;
           expect(a.at[1] - groundHeight(a.at[0], a.at[2])).toBeGreaterThan(0.05);
           expect(apart(a.at, handPoint(track, t, "glove"))).toBeLessThan(0.3);
         }
