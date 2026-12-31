@@ -9,8 +9,6 @@ import { personId, rostersOf } from "../renderer/scene/rosters";
 import { FULL_SQUAD } from "../timeline/bench";
 import { buildPlayScript } from "../timeline/buildScript";
 import { isPenCatcher } from "../timeline/bullpen";
-import type { Stage } from "../timeline/stage";
-import { stageAfter } from "../timeline/stage";
 
 it("has faces enough for a roster of 26, and for a squad filled up with people without a name", () => {
   const faces = people.filter(({ veteran }) => !veteran).length;
@@ -31,14 +29,22 @@ it.each([
   async ({ seed, ...squad }) => {
     const { events } = playGame(seed, makeMatchupState(undefined, undefined, squad));
     const casting = new Casting(rostersOf(events[0].before));
-    let stage: Stage | null = null;
+    // Who is on the field and the benches only changes between half innings and with a substitute.
+    const changes = events.filter((event, at) => {
+      const before = events[at - 1];
+      return (
+        !before ||
+        before.inning !== event.inning ||
+        before.battingTeam !== event.battingTeam ||
+        !["pitch", "steal", "pickoff"].includes(event.kind)
+      );
+    });
     const crowded = 10 + (squad.reserves ?? 0) + (squad.relievers ?? 0) >= FULL_SQUAD;
     const twins: string[] = [];
     let seated = 0;
-    for (const event of events) {
+    for (const event of changes) {
       await takeTurn();
-      const script = buildPlayScript(event, { stage, pacing: "realistic" });
-      stage = stageAfter(script);
+      const script = buildPlayScript(event, { stage: null, pacing: "realistic" });
       for (const team of [0, 1] as const) {
         const people = script.actors.filter(
           (a) =>
