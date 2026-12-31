@@ -4,7 +4,7 @@
  * differ from another, and narrow enough to catch a change that breaks the balance.
  *
  * To print every rate over a larger sample while tuning:
- *   BALANCE_GAMES=1000 yarn test src/test/calibration/ballInPlayRates.test.ts
+ *   BALANCE_GAMES=1000 yarn test src/test/calibration/ballInPlayRates.integration.test.ts
  */
 import { describe, expect, it } from "vitest";
 

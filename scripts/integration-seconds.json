@@ -144,6 +144,7 @@
   "src/recover/olderFiles.integration.test.ts": 88,
   "src/recover/restoreSeason.integration.test.ts": 114,
   "src/storage/earlyDatabase.integration.test.ts": 38,
+  "src/test/calibration/ballInPlayRates.integration.test.ts": 30,
   "src/test/safetyNet/oldDatabase.2026-12-22-before-looks.integration.test.ts": 20,
   "src/test/safetyNet/oldDatabase.2026-12-22-before-numbers.integration.test.ts": 173,
   "src/test/safetyNet/oldDatabase.2026-12-22.integration.test.ts": 20,
