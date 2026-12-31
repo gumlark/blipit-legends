@@ -4,7 +4,7 @@ What the game tells PostHog. What 3D Broadcast reports is in [broadcast/analytic
 
 - Both `blipit.net` and `legends.blipit.net` report as production. Their staging sites, `staging.blipit.net` and `staging.legends.blipit.net`, report as staging. Previews, local builds, tests, robots and AI visits do not, see [below](#tests-and-ai-visits). Every event says which site it came from in `environment`: `production`, `staging` or `preview`, by the address of the page. Leave the last two out of every chart about players with "is not", because events from before 2026-12-23 have no `environment`. The [Legends analytics package](../packages/analytics/README.md) checks both sites. The game reaches it through `sendEvent` and `sendPageView` (`src/shared/utils/analytics.ts`).
 - No person profiles. Nobody is recognized across visits without an OK (see "Players who said OK" below). Production keeps a random tab ID and visit facts in `sessionStorage` under `blipit:visit`. A reload or help page in that tab continues the visit for up to 24 hours. Recording requires a separate yes.
-- Reports go to `https://e.gumlark.com`, the address all of the studio's sites share. It is a proxy that PostHog runs. To change it, change `SERVER` in `public/visits.js`.
+- Reports go to `https://e.gumlark.com`, the address all of the studio's sites share. The [studio policy](https://gumlark.com/privacy) lists Cloudflare as the intermediary. To change it, change `SERVER` in `public/visits.js`.
 - Global Privacy Control or Do Not Track blocks both providers. `@blipit/analytics` checks the signals and connection again when a report leaves the idle queue. It drops blocked and offline events. `src/shared/utils/webAnalytics.ts` loads Vercel Analytics only on a Vercel build with an active reporter and page filter. A missing or blocked `visits.js` disables both providers.
 - No player, team or save names, no seeds, nothing anybody typed. `sendEvent` drops any text with a space or a capital letter, but that is a second check: only pass fixed codes. Pages are reported by their route, `/teams/:teamId/edit`, without the id.
 - `packages/analytics/src/routes.ts` maps both providers to a fixed list of router templates. Add new pages there and run `src/shared/utils/visits.test.ts` when routes change. The help site passes its published topic from Astro at build time. The transport skips unknown game routes.
@@ -67,13 +67,37 @@ The owner decided on 2026-12-22 that visits by tests and AI don't count. `packag
 - `?count=test` does the opposite for that tab: it counts even an automated browser or a preview, with the true `environment` and with `is_test: true`. Test visits use temporary IDs and never read or change a recording choice. Use it only to check the counting itself, in as few visits as that takes. It respects browser privacy signals and the separate production opt-out. Leave `is_test` out of every chart about players. Vercel Analytics can't mark a test, so it never counts one.
 - Both are kept in `sessionStorage`, so they never switch counting off for the person whose browser it is.
 
+## Leave your own visits out
+
+For future visits, choose **Settings → Don’t count me** in each browser profile on each device. That stops both providers, errors and recording across the BlipIt sports games. For a single test tab, open the game with `?count=off` from the start. Neither choice removes reports already delivered.
+
+For earlier visits, or to keep testing with reports on, use the event’s `distinct_id`. If you already chose **OK**, look in your browser’s developer tools under **Application** or **Storage → Cookies** for the BlipIt site. Use only the value of `blipit_id` before opting out. Keep it private. Never paste cookies into an issue, shared dashboard, source file or chat. There is no need to enable recording to exclude future traffic.
+
+In a [PostHog insight filter](https://posthog.com/docs/product-analytics/trends/filters), choose a SQL expression. Replace the examples inside PostHog only. In the return queries below, add the last condition with `AND` inside the innermost `WHERE`, before grouping.
+
+```sql
+properties.app = 'legends'
+AND properties.environment = 'production'
+AND coalesce(toString(properties.is_test), '') != 'true'
+AND distinct_id NOT IN ('example-browser-a', 'example-browser-b')
+```
+
+- This filters matching events in that report only. Use `IN` instead for a private check of your own traffic. Check who can see the query before saving it. Vercel counts are separate.
+- A shared browser includes everyone who uses that profile. Separate browsers, private windows and other devices can have different IDs. The cookie spans BlipIt subdomains. Clearing site data, expiry or withdrawing consent ends that continuity. Keep any known older IDs in the exclusion if needed.
+- Before OK, the ID belongs to a visit. A fresh tab can have another one. If you first said OK partway through a visit, earlier events keep their original ID. To exclude the whole visit, also exclude its known `properties.tab` value, which stays the same through that first OK. Without a known ID you cannot reliably pick out older anonymous visits from the return flags.
+- The [privacy policy](https://gumlark.com/privacy) describes a random browser ID after OK. Legends has no signed-in account to identify. Core uses memory and `person_profiles: "never"`. Keep `$process_person_profile` false. Avoid `identify`, aliases, groups, person property calls and `$set` or `$set_once` updates. [PostHog can group events without a person profile](https://posthog.com/docs/data/anonymous-vs-identified-events).
+
+### Moving a game
+
+A `.blipit` backup carries game data and [selected preferences](../src/storage/progressProfile.ts). The receiving browser keeps its own counting choice, recording consent and IDs. Never link browsers by a file, save or backup fingerprint. The intro preference can make a restored game look like a return, even on a new device. A return flag alone cannot identify the browser that made the backup.
+
 ## Reading the numbers
 
 - A finish means the game ran to its end. Games play themselves, also in a hidden tab, so it does not show that somebody watched. `engaged` and `session_end` do.
 - Finishes divided by starts is a trend, not an exact rate. A game continued from a save can finish days after it started, and a league game left halfway starts over, which counts as another start.
 - `manager` and `view` are the settings at that moment, and people can switch both during a game. Do not split the finish rate by them.
 - A game replayed from an older save counts as finished again. Offline play and blocked trackers are missing.
-- Read the [return visit report](#return-visits) for repeat play. PostHog’s built-in retention, lifecycle and unique user counts follow `distinct_id`: the tab ID without an OK, so they miss returns in fresh tabs, and the player ID after one.
+- Read the [return visit report](#return-visits) for repeat play. PostHog’s built-in retention, lifecycle and unique user counts follow `distinct_id`: the tab ID without an OK, so they miss returns in fresh tabs, and the browser cookie ID after one. These counts cannot tell how many people played.
 - `storage_full` misses devices that were also offline, and files that the service worker keeps in the background. How much space a device has left is not in it: browsers do not tell.
 - `/stats` counts twice when it moves on to a team's stats. What is reported while a page closes, such as `broadcast_closed`, can carry the next page.
 
@@ -113,7 +137,7 @@ GROUP BY week ORDER BY week LIMIT 8
 
 ## First-week return curve
 
-A player who said OK keeps one `distinct_id`, so both queries group by the `tab` property. Events sent before it was added have the tab ID as their `distinct_id`.
+A browser with an OK keeps one `distinct_id`, so both queries group by the `tab` property. Events sent before it was added have the tab ID as their `distinct_id`.
 
 Group the first visit of each device this week by the week it first visited. Week zero gives the starting number of devices. Later rows show the percentage seen again. This estimate excludes earlier devices with no known first week. A missing later row may reflect an incomplete week or no observed returns.
 
@@ -172,12 +196,12 @@ The home screen offers recording separately from anonymous counting. One choice 
 
 ### Players who said OK
 
-After an OK on blipit.net or a subdomain, events and recordings go out under one random player ID (`packages/analytics/src/choice.ts`), so the same player can be followed from visit to visit and from one BlipIt sports game to another. Two cookies, readable only by blipit.net and its subdomains, hold it:
+After an OK on blipit.net or a subdomain, events and recordings go out under one random browser ID (`packages/analytics/src/choice.ts`), so the same browser can be followed from visit to visit and from one BlipIt sports game to another. Two cookies, readable only by blipit.net and its subdomains, hold it:
 
-| Cookie          | Holds                        | Lasts                                                             |
-| --------------- | ---------------------------- | ----------------------------------------------------------------- |
-| `blipit_player` | the answer and its day       | a year from the answer; "Don't count me" for as long as visits go |
-| `blipit_id`     | the player ID, only after OK | half a year from the last visit, never past the OK                |
+| Cookie          | Holds                         | Lasts                                                             |
+| --------------- | ----------------------------- | ----------------------------------------------------------------- |
+| `blipit_player` | the answer and its day        | a year from the answer; "Don't count me" for as long as visits go |
+| `blipit_id`     | the browser ID, only after OK | half a year from the last visit, never past the OK                |
 
 - No thanks and "Don't count me" delete the ID at once, in every game. Saying OK again starts a new one.
 - One answer covers every game. A game's own older No thanks or "Don't count me" is taken in once, and the more private answer wins.
