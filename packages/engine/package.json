@@ -12,7 +12,7 @@
   },
   "scripts": {
     "test": "vitest run",
-    "test:coverage": "vitest run --coverage",
+    "test:coverage": "vitest run --coverage --exclude='**/*.integration.test.*'",
     "typecheck": "tsc --noEmit"
   },
   "devDependencies": {

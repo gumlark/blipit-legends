@@ -1,0 +1,8 @@
+# BlipIt Legends: gds-performance-test team overrides
+
+[workflow]
+persistent_facts = [
+  "file:{project-root}/docs/testing.md",
+  "Tests follow docs/testing.md. Read it before you write, plan or review a test. Start with a unit test and mock 3D, Rapier, whole games, the database and sound. A test that needs real parts is named *.integration.test.ts, and the name is never a way past the guard. 3D is drawn only in browser tests. Search for an existing test before you add one, and share played games. Never a longer wait or a looser limit. Break the code once to see a new test fail.",
+  "Benchmarks and timing checks are not unit tests. Keep them out of *.test.ts files that run on every change, and don't repeat a game that another test already plays.",
+]

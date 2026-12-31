@@ -2,7 +2,8 @@ export const isDocument: (file: string) => boolean;
 export const whatToCheck: (files: string[]) => {
   docsOnly: boolean;
   packages: string[];
-  unit: "none" | "changed" | "all";
+  unit: "none" | "all";
+  integration: "none" | "changed" | "all";
   browser: boolean;
 };
 export const leftAfter: (

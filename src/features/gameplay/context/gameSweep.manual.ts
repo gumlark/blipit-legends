@@ -52,7 +52,7 @@ interface GameStats {
 }
 
 // ---------------------------------------------------------------------------
-// Pitch resolution (mirrors nextPitchAction in battingStats.test.ts)
+// Pitch resolution (mirrors nextPitchAction in battingStats.integration.test.ts)
 // ---------------------------------------------------------------------------
 
 const nextPitchAction = (state: State, strategy = "balanced" as string): GameAction => {
