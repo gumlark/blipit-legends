@@ -35,8 +35,9 @@ import {
   turnRoundBall,
   UNMOVED,
 } from "../motion";
+import { FOREARM, orientHand, UPPER_ARM } from "../motion/arms";
 import { placedFoot } from "../motion/footwork";
-import { ankleOver, hipDrop } from "../motion/frame";
+import { ankleOver, hipDrop, shoulderOf } from "../motion/frame";
 import {
   easeGlove,
   facingAfter,
@@ -47,7 +48,7 @@ import {
   turnToReach,
 } from "../motion/reach";
 import { boneLength, boneOffset, REST_SKELETON, type Side, SIDES } from "../motion/skeleton";
-import { solveJoint } from "../motion/solver";
+import { solveJoint, solveTorso } from "../motion/solver";
 import type { BodyPose, MotionName } from "../motion/types";
 import type { Quat } from "../motion/types";
 import {
@@ -64,6 +65,7 @@ import {
   normalize,
   reject,
   rotate,
+  slerp,
   sub,
 } from "../motion/vec";
 import { letBodyFall } from "../physics/bodyFall";
@@ -1360,6 +1362,43 @@ const closeHands = (pose: BodyPose, track: ActorTrack, t: number, onBall: number
 /** The throw starts with a pivot 0.6 seconds before release. */
 const KNEEL_LEAD = 0.6;
 
+/**
+ * A standing throw finishes beside the opposite thigh. On one knee that space
+ * is occupied by the planted leg. Brake in front of it, across the body, then
+ * bring the hand back as the player rises. Leave the delivery and release alone.
+ */
+const acrossKnee = (pose: BodyPose, right: boolean, after: number): BodyPose => {
+  if (after <= 0.035 || after >= 0.45) return pose;
+  const share = smooth(clamp01((after - 0.035) / 0.082)) * smooth(clamp01((0.45 - after) / 0.2));
+  const sign = right ? 1 : -1;
+  const side = right ? "r" : "l";
+  // In the player's frame, +Z is the direction of the throw. Keep the
+  // follow-through beyond the lead foot until the hand has crossed the knee.
+  const lead = right ? pose.footL : pose.footR;
+  const [x, y, z] = pose.pelvis;
+  const ahead: Vec3 = [x - sign * 0.12, y + 0.2, z + 0.74];
+  const across: Vec3 = [lead[0] + sign * 0.17, y + 0.2, lead[2] + 0.25];
+  const back: Vec3 = [x - sign * 0.16, y + 0.1, z + 0.58];
+  const arc = mix(ahead, across, smooth(clamp01((after - 0.04) / 0.14)));
+  const goal = mix(arc, back, smooth(clamp01((after - 0.21) / 0.18)));
+  const target = mix(right ? pose.handR : pose.handL, goal, share);
+  // Keep the elbow outside the line of the throw. Turn the hand with the
+  // solved forearm, including when a short reach leaves the wrist shy of goal.
+  const pole = normalize(mix(right ? pose.elbowR : pose.elbowL, [-sign, -0.2, 0.85], share));
+  const shoulder = shoulderOf(solveTorso(pose, REST_SKELETON), side, target);
+  const { joint, end } = solveJoint(shoulder, target, pole, UPPER_ARM, FOREARM);
+  const follow = orientHand(side, shoulder, joint, end, 55, 12);
+  const was = right
+    ? { dir: pose.handDirR, palm: pose.palmR }
+    : { dir: pose.handDirL, palm: pose.palmL };
+  const turn = slerp(handFrame(was), handFrame(follow), share);
+  const dir = rotate(turn, [0, 0, 1]);
+  const palm = rotate(turn, [0, 1, 0]);
+  return right
+    ? { ...pose, handR: target, elbowR: pole, handDirR: dir, palmR: palm }
+    : { ...pose, handL: target, elbowL: pole, handDirL: dir, palmL: palm };
+};
+
 /** Tuck the throwing-side leg under the hips and plant the opposite cleat.
  * Keep the throwing arc attached to the shoulder as the pelvis drops. */
 const kneeling = (pose: BodyPose, track: ActorTrack, t: number): BodyPose => {
@@ -1741,6 +1780,8 @@ export const sampleActor = (track: ActorTrack, t: number): ActorFrame => {
     }
   }
   pose = letItGo(track, pose, t);
+  if (track.kneeThrows)
+    for (const release of track.kneeThrows) pose = acrossKnee(pose, throws === "R", t - release);
   for (const reach of track.reaches) {
     // A glove that its movement brings to the ball only has to open to it.
     if (!reach.opens) continue;
