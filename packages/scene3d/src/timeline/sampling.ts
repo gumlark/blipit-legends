@@ -933,11 +933,15 @@ const steppingAt = (track: ActorTrack, t: number): BodyPose => {
     const previous = segments[start.leaving];
     // One that runs on does its own travelling for as long as the change takes.
     const { runsOn } = getMotionInfo(previous.motion, previous.params);
-    const old = isLocomotion(previous.motion)
-      ? ridingRoot(track, start.t, root)
-      : runsOn
-        ? sampleRoot(track, start.t - 1e-4)
-        : carriedRoot(track, start.t, root);
+    // Footwork turns the hips with the path. Holding the earlier catch at
+    // its old world yaw as well would count that turn twice and can switch
+    // the shortest arc halfway through a catch-to-throw transition.
+    const old =
+      isLocomotion(previous.motion) || (change.steps && !runsOn && change.steps.turn !== 0)
+        ? ridingRoot(track, start.t, root)
+        : runsOn
+          ? sampleRoot(track, start.t - 1e-4)
+          : carriedRoot(track, start.t, root);
     const outgoing = rebasePose(
       equip(segmentPose(track, previous, t, old), previous),
       old,

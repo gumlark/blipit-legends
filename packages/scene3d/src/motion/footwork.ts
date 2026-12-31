@@ -236,7 +236,12 @@ const hipsRound = (work: Footwork): number => {
   const [from, to] = [shareAfter(done, pairs, uneven), shareAfter(done + 1, pairs, uneven)];
   const beat = local - done;
   const opened = HIP_SHARE * during(beat, 0.04, OPENED + 0.06);
-  return lerp(from, to, opened + (1 - HIP_SHARE) * during(beat, CLOSING, 1));
+  const stepped = opened + (1 - HIP_SHARE) * during(beat, CLOSING, 1);
+  // A hurried half turn has only one pair of steps. Carry the hips through
+  // both plants instead of taking most of the turn in the first step.
+  const excess = (Math.abs(work.turn) - STEP_TURN) / (Math.PI - STEP_TURN);
+  const hurry = pairs === 1 ? smooth(clamp(excess, 0, 1)) : 0;
+  return lerp(from, to, lerp(stepped, beat, hurry));
 };
 
 /** Where a foot stands in the starting frame after a share of the way. */
