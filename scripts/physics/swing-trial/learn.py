@@ -187,7 +187,12 @@ class Lesson:
 
 
 L = None
-SNAP = None
+
+
+def start_worker(lesson):
+    """A spawned process starts with its own module globals."""
+    global L
+    L = lesson
 
 
 def snapshots(plan):
@@ -288,7 +293,7 @@ def teach(lesson, plan=None, rounds=25, say=print, cores=4, patience=3, save=Non
     cost, seen, base = attempt(plan)
     damp, stuck = 1.0, 0
     say(0, round(cost, 2), report(lesson, seen))
-    with Pool(cores) as pool:
+    with Pool(cores, initializer=start_worker, initargs=(lesson,)) as pool:
         for r in range(1, rounds + 1):
             t = time.time()
             # Feet that lift and land make single slopes noisy: look near and far in turn.

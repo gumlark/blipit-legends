@@ -7,6 +7,8 @@ torques, weight and contact. Learning moves the path the muscles aim along (`pla
 import json
 import pickle
 from copy import copy
+from functools import partial
+from os import environ
 from pathlib import Path
 
 import mujoco
@@ -475,15 +477,16 @@ class Swing:
 def holding(newton, release=None, open_in=0.03):
     """How hard each hand holds over time; the rear hand can let go after the hit."""
 
-    def hold(t):
-        rear = newton
-        if release is not None and t > release:
-            rear = newton * max(0.0, 1 - (t - release) / open_in)
-            if t > release + open_in:
-                rear = -15.0
-        return {"_l": newton, "_r": rear}
+    return partial(_hold, newton, release, open_in)
 
-    return hold
+
+def _hold(newton, release, open_in, t):
+    rear = newton
+    if release is not None and t > release:
+        rear = newton * max(0.0, 1 - (t - release) / open_in)
+        if t > release + open_in:
+            rear = -15.0
+    return {"_l": newton, "_r": rear}
 
 
 def prepare(options, *, squeeze=0, release=None, dense=False):
@@ -509,7 +512,8 @@ def prepare(options, *, squeeze=0, release=None, dense=False):
     return ref, swing
 
 
-def load(name, hitter, folder="/tmp/sw"):
+def load(name, hitter, folder=None):
+    folder = folder or environ.get("SWING_TRIAL_DIR", "/tmp/sw")
     ref = json.loads((Path(folder) / "ref" / f"{name}.json").read_text())
     with (Path(folder) / "chain" / f"{name}.pkl").open("rb") as stream:
         chain = pickle.load(stream)

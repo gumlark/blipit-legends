@@ -1,6 +1,6 @@
 """Settles a learned swing with real fingers on the bat: what they give way is aimed off, a little at a time.
 
-python tune.py <learned.json> <out.json> [newtons a hand, 550]
+python tune.py <learned.json> <out.json> [newtons a hand, 550] [cores]
 """
 
 import json
@@ -39,7 +39,8 @@ if __name__ == "__main__":
     keep, seen = T.snapshots(plan)
     base = T.L.misses(seen, plan)
     goal = o["report"]["mph"] / 2.23694
-    with Pool() as pool:
+    cores = int(sys.argv[4]) if len(sys.argv) > 4 else None
+    with Pool(cores, initializer=T.start_worker, initargs=(T.L,)) as pool:
         J = np.array(
             pool.map(
                 T.column, [(i, plan, keep, seen, base, 3e-3) for i in range(size)], 8
