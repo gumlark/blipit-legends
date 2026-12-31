@@ -1,5 +1,6 @@
 import * as React from "react";
 
+import type BroadcastGate from "@blipit/broadcast/components/BroadcastGate";
 import type { SavedGame } from "@blipit/engine";
 import { scheduledTimeOfDay } from "@blipit/league";
 import type { GameEngine, OpenedGame } from "@feat/gameplay/context/engine";
@@ -59,6 +60,13 @@ vi.mock("@feat/gameplay/components/LineScore", () => ({
 vi.mock("@feat/gameplay/components/PitchNoteCard", () => ({ default: () => null }));
 vi.mock("@feat/gameplay/components/PlayAnnouncer", () => ({ default: () => null }));
 vi.mock("@feat/gameplay/components/PlayerStatsPanel", () => ({ default: () => null }));
+vi.mock("@blipit/broadcast/components/BroadcastGate", () => ({
+  default: (({ manager: { controls } }) => (
+    <output data-testid="broadcast">
+      {controls?.teamLocked && `keeps team ${controls.managedTeam}`}
+    </output>
+  )) satisfies typeof BroadcastGate,
+}));
 vi.mock("@blipit/broadcast/components/VoiceQuestion", () => ({ default: () => null }));
 
 vi.mock("@feat/leagues/hooks/useSeasonGameSync", () => ({ useSeasonGameSync: vi.fn() }));
@@ -1893,8 +1901,7 @@ describe("GameInner — continuing a season game", () => {
         </GameProviderWrapper>,
       );
     });
-    fireEvent.click(await screen.findByRole("button", { name: "Manager" }));
-    expect(await screen.findByTestId("managed-team-name")).toBeInTheDocument();
+    expect(await screen.findByTestId("broadcast")).toHaveTextContent("keeps team 1");
     window.dispatchEvent(new Event("pagehide"));
     expect(position).toHaveBeenLastCalledWith(
       expect.anything(),

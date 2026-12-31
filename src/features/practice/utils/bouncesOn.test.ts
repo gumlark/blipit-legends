@@ -62,6 +62,15 @@ describe("a foul after the engine's record of it", () => {
     expect(legs.some((leg) => flightVelocity(leg, leg.t0)[0] > 1)).toBe(true);
   });
 
+  it("loses 4.2 metres a second in every second that it rolls", () => {
+    const ball = bouncesOn(comesDown([-20, GROUND, -20], [-4.2, 0, 0]));
+    const rest = ball.at(-1)!;
+    // Half of 4.2 squared over 4.2, less the last of it at which it counts as still.
+    expect(rest).toMatchObject({ kind: "dead" });
+    if (rest.kind === "dead") expect(rest.at[0]).toBeCloseTo(-22.1, 1);
+    expect(rest.t0).toBeCloseTo(2.1, 1);
+  });
+
   it("lies still at once when it hardly moves", () => {
     const at: Vec3 = [-40, GROUND, -20];
     expect(bouncesOn(comesDown(at, [0.01, 0, 0]))).toEqual([

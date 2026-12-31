@@ -40,4 +40,23 @@ describe("the big net in batting practice", () => {
     expect(end.kind).toBe("dead");
     expect(end.t0).toBeCloseTo(6.4, 1);
   });
+
+  it("leaves a play alone in which the net let nothing fall", () => {
+    const script = { cues: [], ball: [], inNet: null } as unknown as PlayScript;
+    expect(outOfBigNet(script)).toBe(script);
+  });
+
+  it("lets the ball fall on by itself where the net was worked out no further", () => {
+    const script = {
+      cues: [],
+      ball: [{ t0: 2, t1: 3, kind: "flight", from: [0, 1, 0], to: [4, 3, 18], accel: [0, 0, 0] }],
+      inNet: { ...touch(3), known: () => 0.5 },
+    } as unknown as PlayScript;
+    const written = outOfBigNet(script);
+    expect(apart(sampleBall(written, 3.4)!, falls(0.4))).toBeLessThan(0.003);
+    // Down from 2.6 metres, already on its way at 1.5 metres a second.
+    const down = written.ball.find((leg) => leg.kind === "flight" && leg.to[1] < 0.05)!;
+    expect(down.t1).toBeCloseTo(4.09, 1);
+    expect(written.ball.at(-1)!.kind).toBe("dead");
+  });
 });

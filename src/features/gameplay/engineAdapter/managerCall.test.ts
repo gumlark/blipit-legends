@@ -60,6 +60,13 @@ describe("the words for a result", () => {
     );
   });
 
+  it.each([
+    [true, "Your call: steal. It worked: the runner is safe."],
+    [false, "Your call: steal. It didn't work: the runner was caught and is out."],
+  ])("tells whether a steal worked: %s", (safe, words) => {
+    expect(resultOf(steal, play({ steal: { safe } }, "ball"))).toBe(words);
+  });
+
   it("tells a strikeout on which the batter reached base", () => {
     const ruling = { batter: "strikeout", outs: [] };
     expect(resultOf(noSteal, play({ ruling }, "swingingStrike"))).toMatch(/batter reached base\.$/);

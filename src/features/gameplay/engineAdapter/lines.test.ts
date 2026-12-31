@@ -252,6 +252,16 @@ describe("what happens on the bases", () => {
     expect(lines).toContain("Another run scores too!");
   });
 
+  it("tells who tags up on a catch, and of nobody once that ends the half", () => {
+    const fly = { batter: "sacrificeFly", outs: [caught], runs: [{ id: "A3" }] };
+    const others = { baseRunnerIds: [null, "A2", "A3"] };
+    const lines = told({ ...fly, bases: on(null, null, "A2") }, { others });
+    expect(lines).toContain("Runner tags up from third. Sacrifice fly! One run scores.");
+    expect(lines).toContain("Runner tags up from second to third!");
+    const ends = { batter: "out", outs: [caught], bases: on(null, null, "A2") };
+    expect(told(ends, { others, outs: 2 }).join()).not.toContain("tags up");
+  });
+
   it("tells a double play on a catch, and only the last count of outs", () => {
     const outs = [caught, { ...caught, id: "A2", how: "doubledOff", at: 1 }];
     const play = { batter: "out", outs };
