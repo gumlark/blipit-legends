@@ -116,21 +116,22 @@ test.describe("Reloading a game", { tag: "@once-per-engine" }, () => {
 
   test("the notice of a new version waits for the end of the half-inning", async ({ page }) => {
     await resetAppState(page);
-    // This seed's first half-inning is 9 pitches long, well inside the wait below.
+    // This seed's first half-inning is 9 pitches long.
     await startGameViaPlayBall(page, { seed: "reload8", pacing: "fast" });
     await expect.poll(() => pitchNow(page), { timeout: 30_000 }).toBeGreaterThan(1);
     const half = async () => {
       const { inning, atBat } = (await gameNow(page))!.snapshot.state;
       return `${inning}:${atBat}`;
     };
-
-    await page.goto("/game?_sw_update=1");
-    await expect.poll(() => pitchNow(page), { timeout: 30_000 }).toBeGreaterThan(1);
-    await expect(gameScore(page)).toBeVisible({ timeout: 20_000 });
     const opened = await half();
+
+    // The rest of the half-inning needs no watching.
+    await setFixturePacing(page, "instant");
+    await page.goto("/game?_sw_update=1");
+    await expect(gameScore(page)).toBeVisible({ timeout: 20_000 });
     // A saved pitch ahead of the picture holds play until the viewer returns.
     await dismissUnseenPitch(page);
-    await expect(page.getByTestId("update-banner")).toBeVisible({ timeout: 60_000 });
+    await expect(page.getByTestId("update-banner")).toBeVisible({ timeout: 30_000 });
     expect(await half()).not.toBe(opened);
     await expect(page.getByTestId("update-banner")).toContainText("goes on from the same pitch");
   });

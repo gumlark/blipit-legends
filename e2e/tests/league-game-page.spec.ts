@@ -227,7 +227,7 @@ test.describe("League game page", { tag: "@league" }, () => {
     await expect(page.getByTestId(`game-row-${id}`)).toBeVisible();
   });
 
-  test("a finished game stays finished when the page is reloaded at once", async ({ page }) => {
+  test("a finished game stays finished when the page is reloaded", async ({ page }) => {
     await setFixturePacing(page, "instant");
     await page.evaluate(() => localStorage.setItem("_e2eNoInningPause", "1"));
     await openNextGame(page, "watch");
@@ -239,6 +239,9 @@ test.describe("League game page", { tag: "@league" }, () => {
       .map(([run]) => run);
     expect(runs).toHaveLength(2);
     // Regression check for a reload that returned a finished game to the ninth inning.
+    // Until then the button says "Saving…". That the last out is stored without a wait is checked
+    // in useNewGameKeeper.test.tsx.
+    await expect(page.getByRole("button", { name: "Back to schedule" }).first()).toBeEnabled();
     await page.reload();
 
     await expect(page.getByText("Final score.")).toBeVisible({ timeout: 15_000 });
