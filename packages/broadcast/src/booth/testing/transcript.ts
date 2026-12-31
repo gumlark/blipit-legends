@@ -195,6 +195,7 @@ export const airGame = (
     const next = cued.slice(i + 1).find(({ lines }) => lines.length > 0)?.at ?? Infinity;
     let now = Math.max(at, floor);
     const heard = beat.lines.filter((line) => {
+      now = Math.max(now, at + (line.startMs ?? 0) / 1000);
       const ends = now + estimateSeconds(line.text);
       const latest = next + finishMs(line.priority) / 1000;
       if (now > at + (line.within ?? Infinity) / 1000) return false;

@@ -12,6 +12,7 @@ import { INSIGHT } from "./phrases/insights";
 import * as OPEN from "./phrases/opening";
 import { FIRST_PITCH_RADIO, WINDUP_RADIO, WINDUP_TV } from "./phrases/pitches";
 import { STARTERS_TOLD } from "./pregame";
+import { spareTime } from "./spacing";
 import { flag, viewTokens } from "./tokens";
 import type { BoothView } from "./view";
 import { buildView, leverage } from "./view";
@@ -86,7 +87,7 @@ const insightLine = (booth: Booth, view: BoothView, budget: number): BoothLine[]
   return [];
 };
 
-export const matchup = (booth: Booth, state: State): BoothLine[] => {
+export const matchup = (booth: Booth, state: State, live = false): BoothLine[] => {
   const { deck, style } = booth;
   const view = buildView(state);
   const tokens = viewTokens(view);
@@ -129,20 +130,46 @@ export const matchup = (booth: Booth, state: State): BoothLine[] => {
     const setting = scene && deck.draw(scene, tokens);
     // The situation first: "That brings up the third baseman. Two outs." sounds like an afterthought.
     const said = [setting, intro].filter(Boolean).join(" ");
-    lines.push(...pbp(said || null, energy, PRIORITY.setup + 1));
+    // A recorded situation and name can stand alone on a long walk-up.
+    // Keep a combined take intact if either half has no recording of its own.
+    if (
+      live &&
+      setting &&
+      intro &&
+      booth.available >= 12 &&
+      deck.offers([setting, intro], "play_by_play")
+    ) {
+      lines.push(
+        ...pbp(setting, energy, PRIORITY.setup),
+        ...pbp(intro, energy, PRIORITY.setup + 1),
+      );
+    } else {
+      lines.push(...pbp(said || null, energy, PRIORITY.setup + 1));
+    }
     if (booth.sinceReset >= (radio ? 3 : 5)) {
       booth.sinceReset = 0;
       lines.push(...pbp(deck.draw(OPEN.RESET, tokens), energy, PRIORITY.setup));
     }
   }
   const spent = lines.reduce((sum, l) => sum + estimateSeconds(l.text), 0);
-  if (deck.roll("matchup") < (radio ? 0.75 : 0.5) + leverage(view) * 0.3) {
-    lines.push(...insightLine(booth, view, booth.available - spent));
+  const spare = spareTime(lines, booth.available);
+  const longWalk = live && spare >= 7;
+  if (longWalk || deck.roll("matchup") < (radio ? 0.75 : 0.5) + leverage(view) * 0.3) {
+    const insight = insightLine(booth, view, longWalk ? spare : booth.available - spent);
+    lines.push(...insight);
+    if (longWalk && !insight.length && booth.banter.quietFor() >= 3) {
+      lines.push(...chat(booth, view, leverage(view), spare - 1));
+    }
   }
   return lines;
 };
 
-export const betweenPitches = (booth: Booth, state: State, minQuietPitches = 3): BoothLine[] => {
+export const betweenPitches = (
+  booth: Booth,
+  state: State,
+  minQuietPitches = 3,
+  live = false,
+): BoothLine[] => {
   const { deck, style, available } = booth;
   booth.banter.tick();
   const view = buildView(state);
@@ -152,14 +179,30 @@ export const betweenPitches = (booth: Booth, state: State, minQuietPitches = 3):
     const lines = insightLine(booth, view, available);
     if (lines.length) return lines;
   }
-  if (booth.banter.quietFor() < minQuietPitches) return [];
-  return chat(booth, view, stakes);
+  const quiet = booth.banter.quietFor();
+  if (quiet >= minQuietPitches) {
+    const exchange = chat(booth, view, stakes, live && available >= 8 ? available - 1 : undefined);
+    if (exchange.length) return exchange;
+  }
+  // On a long hold, give a listener the situation again, once per count and hitter.
+  if (!live || available < 11 || (!state.balls && !state.strikes)) return [];
+  const tokens = viewTokens(view);
+  const reminder = reminderKey(view);
+  if (deck.hasTold(reminder)) return [];
+  const text =
+    (view.runnersOn && deck.draw(OPEN.TRAFFIC, tokens)) || deck.draw(["{count}."], tokens);
+  if (text) deck.tell(reminder);
+  return pbp(text, "calm", PRIORITY.setup);
 };
 
-const chat = (booth: Booth, view: BoothView, stakes: number): BoothLine[] => {
+const reminderKey = ({ state, batter }: BoothView) =>
+  `reminder:${state.inning}:${state.atBat}:${batter.id}:${state.balls}:${state.strikes}`;
+
+const chat = (booth: Booth, view: BoothView, stakes: number, window?: number): BoothLine[] => {
   const { deck, banter, style, available } = booth;
   const eager = (banter.storyDue() ? 0.36 : 0.17) + (style === "radio" ? 0.2 : 0);
-  if (deck.roll("chat") > eager) return [];
+  // After a long quiet spell try a complete, relevant exchange instead of rolling again.
+  if ((window === undefined || banter.quietFor() < 5) && deck.roll("chat") > eager) return [];
   // With the game on the line they talk about the game or not at all.
   const tense = stakes > 0.5;
   const moments = pitchMoments(view, booth.memory).filter((m) => !tense || !IDLE.has(m));
@@ -167,7 +210,7 @@ const chat = (booth: Booth, view: BoothView, stakes: number): BoothLine[] => {
   return banter.choose({
     slot: "pitch",
     moments,
-    seconds: available,
+    seconds: window ?? available,
     priority: PRIORITY.chatter,
     tokens: {
       batter: batter.named ? batter.short : undefined,
@@ -189,6 +232,17 @@ export const windup = (booth: Booth, state: State): BoothLine[] => {
   if (radio && deck.roll("windup") > 0.65) return [];
   if (first) deck.tell(visit);
   const bank = first ? FIRST_PITCH_RADIO : radio ? WINDUP_RADIO : WINDUP_TV;
-  const text = deck.draw(bank, viewTokens(view), { maxSeconds: available, strict: true });
+  const tokens = viewTokens(view);
+  const fit = { maxSeconds: available, strict: true };
+  const text =
+    deck.draw(bank, tokens, fit) ??
+    (radio &&
+    booth.recorded() &&
+    state.balls + state.strikes > 0 &&
+    booth.banter.quietFor() >= 3 &&
+    !deck.hasTold(reminderKey(view)) &&
+    deck.roll("short count") < 0.4
+      ? deck.draw(WINDUP_TV, tokens, fit)
+      : null);
   return pbp(text, mood(leverage(view)), PRIORITY.setup);
 };

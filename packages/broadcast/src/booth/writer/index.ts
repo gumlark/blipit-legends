@@ -29,6 +29,7 @@ import { pitchResult } from "./plays";
 import * as pregame from "./pregame";
 import { outsAway, seriesFinal, seriesMoments, seriesWelcome, seriesWon } from "./series";
 import * as setup from "./setup";
+import { spaceOut } from "./spacing";
 import { runnerGoes, stealResult } from "./steals";
 import { estimateSeconds, secondsFor } from "./words";
 import { final } from "./wrapup";
@@ -97,9 +98,11 @@ const compose = (booth: Booth, request: BoothRequest): BoothLine[] => {
     case "lineup_home":
       return pregame.lineup(booth, presented, 1);
     case "matchup":
-      return withStory(booth, () => withStakes(booth, presented, setup.matchup));
+      return withStory(booth, () =>
+        withStakes(booth, presented, () => setup.matchup(booth, presented, request.beforePitch)),
+      );
     case "between_pitches":
-      return setup.betweenPitches(booth, presented, request.minQuietPitches);
+      return setup.betweenPitches(booth, presented, request.minQuietPitches, request.beforePitch);
     case "windup":
       return setup.windup(booth, presented);
     case "contact":
@@ -141,9 +144,11 @@ const compose = (booth: Booth, request: BoothRequest): BoothLine[] => {
     case "decision":
       return decision(booth, event, presented);
     case "half_break":
-      return withStory(booth, () => withStakes(booth, presented, halfBreak));
+      return withStory(booth, () =>
+        withStakes(booth, presented, () => halfBreak(booth, presented, request.beforePitch)),
+      );
     case "stretch":
-      return stretch(booth);
+      return stretch(booth, presented, request.beforePitch);
     case "final":
       return seriesFinal(booth, presented, () => final(booth, presented));
   }
@@ -254,7 +259,11 @@ export const createCommentaryWriter = (
       // A batting order has already been fitted, and must not lose anybody.
       const whole = request.beat === "lineup_away" || request.beat === "lineup_home";
       const fitted = whole ? lines : fitToTime(lines, request.available);
-      return booth.banter.settle(fitted).map(cast);
+      const ready = booth.banter.settle(fitted).map(cast);
+      return request.beforePitch &&
+        (request.beat === "matchup" || request.beat === "between_pitches")
+        ? spaceOut(ready, request.available)
+        : ready;
     },
   };
 };

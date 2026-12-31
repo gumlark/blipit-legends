@@ -10,12 +10,14 @@ import type { Booth } from "./context";
 import { color, pbp, PRIORITY, reply } from "./context";
 import { spokenPlayer, spokenTeam } from "./names";
 import * as BREAK from "./phrases/breaks";
+import { INTRODUCE_BY_PLACE, INTRODUCE_BY_POSITION, LEADOFF } from "./phrases/opening";
 import { promo } from "./promos";
+import { spaceOut } from "./spacing";
 import { breakThought } from "./thoughts";
 import type { Tokens } from "./tokens";
 import { flag, viewTokens } from "./tokens";
 import { buildView } from "./view";
-import { plural, secondsFor } from "./words";
+import { ordinal, plural, secondsFor } from "./words";
 
 /** The longer waits: between halves, and the seventh-inning stretch. */
 
@@ -23,7 +25,43 @@ import { plural, secondsFor } from "./words";
 const likesQuiet = (state: State): boolean =>
   parseInt(fnv1a(`${gameOf(state)}|quiet inning`), 16) % 3 === 0;
 
-export const halfBreak = (booth: Booth, presented: State): BoothLine[] => {
+/** The starter may have the position or inning but no recording of either name. */
+const comingUp = ({ deck }: Booth, presented: State, live: boolean) => {
+  const next = presented.atBat;
+  const order = presented.lineupOrder[next];
+  const due = [0, 1, 2].map((i) => {
+    const id = order[(presented.batterIndex[next] + i) % Math.max(1, order.length)];
+    return id ? spokenPlayer(presented, next, id) : null;
+  });
+  const coming = spokenTeam(presented.teamLabels[next]);
+  const ahead: Tokens = {
+    next: coming.short,
+    ifPlural: flag(coming.takesPluralVerb),
+    due: due.every(Boolean)
+      ? `${due[0]?.short}, ${due[1]?.short}, and ${due[2]?.short}`
+      : undefined,
+    firstUp: due[0]?.last,
+  };
+  let text = deck.draw(BREAK.DUE_UP, ahead);
+  if (!text && live) {
+    const view = viewTokens(buildView(presented));
+    text =
+      deck.draw(INTRODUCE_BY_POSITION, view) ??
+      deck.draw(INTRODUCE_BY_PLACE, { ...view, place: ordinal(presented.batterIndex[next] + 1) }) ??
+      deck.draw(LEADOFF, view);
+  }
+  return pbp(text, "calm", PRIORITY.insight);
+};
+
+const breakScore = ({ deck }: Booth, tokens: Tokens) => {
+  const where =
+    deck.draw(BREAK.LINE_AT_BREAK, tokens) ??
+    deck.draw(BREAK.LEADER_AT_BREAK, tokens) ??
+    deck.draw(BREAK.POINT_AT_BREAK, tokens);
+  return pbp(where, "engaged", PRIORITY.score);
+};
+
+export const halfBreak = (booth: Booth, presented: State, live = false): BoothLine[] => {
   const { deck } = booth;
   booth.sinceReset = 0;
   // `presented` is already in the new half; describe the one that just finished.
@@ -42,33 +80,17 @@ export const halfBreak = (booth: Booth, presented: State): BoothLine[] => {
     runsWord: plural(runs, "run"),
     hitsWord: hits > 0 ? plural(hits, "hit") : "no hits",
   };
-  const order = presented.lineupOrder[next];
-  const due = [0, 1, 2].map((i) => {
-    const id = order[(presented.batterIndex[next] + i) % Math.max(1, order.length)];
-    return id ? spokenPlayer(presented, next, id) : null;
-  });
   const quiet = reached.length === 0 && inning <= 9 && booth.memory.inOrder(next);
   const recap = runs > 0 ? BREAK.HALF_RUNS : quiet ? BREAK.HALF_IN_ORDER : BREAK.HALF_EMPTY;
-  const coming = spokenTeam(presented.teamLabels[next]);
-  const ahead: Tokens = {
-    next: coming.short,
-    ifPlural: flag(coming.takesPluralVerb),
-    due: due.every(Boolean)
-      ? `${due[0]?.short}, ${due[1]?.short}, and ${due[2]?.short}`
-      : undefined,
-    firstUp: due[0]?.last,
-  };
-  const where =
-    deck.draw(BREAK.LINE_AT_BREAK, tokens) ??
-    deck.draw(BREAK.LEADER_AT_BREAK, tokens) ??
-    deck.draw(BREAK.POINT_AT_BREAK, tokens);
-  const score = pbp(where, "engaged", PRIORITY.score);
-  const upNext = () => pbp(deck.draw(BREAK.DUE_UP, ahead), "calm", PRIORITY.insight);
+  const score = breakScore(booth, tokens);
+  const upNext = () => comingUp(booth, presented, live);
+  const finish = (lines: BoothLine[], nextUp: BoothLine[]) =>
+    spaceOut(nextUp, live ? booth.available : 0, lines);
   const sponsored = [...commercial(booth, presented), ...promo(booth, presented)];
   const hasRoom = secondsFor([...score, ...sponsored]) <= booth.available;
   // On TV the score is on the screen, so it makes way when there isn't time for both.
   if (sponsored.length && (hasRoom || booth.style === "television")) {
-    return [...(hasRoom ? score : []), ...sponsored, ...upNext()];
+    return finish(hasRoom ? score : [], [...sponsored, ...upNext()]);
   }
   const half: Moment[] = [
     ...(runs > 0 ? ["break_runs" as const] : quiet ? ["break_quiet" as const] : []),
@@ -85,12 +107,15 @@ export const halfBreak = (booth: Booth, presented: State): BoothLine[] => {
       : [];
   const summary = [...pbp(deck.draw(recap, tokens), "calm", PRIORITY.setup), ...score];
   const nextUp = upNext();
-  if (chat.length || !summary.length || sponsored.length) return [...summary, ...chat, ...nextUp];
+  if (chat.length || !summary.length || sponsored.length)
+    return finish(summary, [...chat, ...nextUp]);
 
   // One thought in a free break. Rest each line for the rest of this game.
   const [away, home] = presented.score;
   const ideas = [
-    ...(inning >= 7 && away === home && where?.toLowerCase().includes(String(tokens.standing))
+    ...(inning >= 7 &&
+    away === home &&
+    score[0]?.text.toLowerCase().includes(String(tokens.standing))
       ? [BREAK.TIED_BREAK]
       : []),
     ...(presented.inning > 4 && away + home === 0 ? [BREAK.SCORELESS_BREAK] : []),
@@ -113,10 +138,10 @@ export const halfBreak = (booth: Booth, presented: State): BoothLine[] => {
       deck.roll("thought") < (booth.style === "radio" ? 0.85 : 0.6)
       ? breakThought(booth, presented, spare)
       : [];
-  return [...summary, ...reply(jim), ...nextUp];
+  return finish([...summary, ...reply(jim)], nextUp);
 };
 
-export const stretch = (booth: Booth): BoothLine[] => {
+const song = (booth: Booth): BoothLine[] => {
   const news = pbp(booth.deck.draw(BREAK.STRETCH, {}), "engaged", PRIORITY.setup);
   const chat = booth.banter.choose({
     slot: "break",
@@ -127,4 +152,12 @@ export const stretch = (booth: Booth): BoothLine[] => {
   if (chat.length) return [...news, ...chat];
   const answer = booth.deck.draw(BREAK.STRETCH_REPLY, {}, { by: "color" });
   return [...news, ...reply(color(answer, "calm", PRIORITY.insight))];
+};
+
+export const stretch = (booth: Booth, presented: State, live = false): BoothLine[] => {
+  const opening = song(booth);
+  if (!live || booth.available - secondsFor(opening) < 15) return opening;
+  const score = breakScore(booth, { ...viewTokens(buildView(presented)), point: "middle" });
+  booth.sinceReset = 0;
+  return spaceOut([...score, ...comingUp(booth, presented, true)], booth.available, opening);
 };
