@@ -1,4 +1,4 @@
-import { ANSWER_LASTS_MS, readChoice } from "./choice";
+import { ANSWER_LASTS_MS, readChoice, writeChoice } from "./choice";
 import { clearance } from "./clearance";
 import { consent } from "./consent";
 import { pageContext } from "./context";
@@ -88,11 +88,28 @@ export function startVisits(win: Window, config: VisitConfig): PageFilter {
       cleared() && report.answer === "yes" ? choices.playerId() : undefined;
   }
   if (mayRemember && !helpRoute && !isTest && environment === "production") {
+    report.setOfflineCounts = (enabled) => {
+      const choice = readChoice(win);
+      if (choice?.answer !== "yes" || report.answer !== "yes" || !!choice.offline === enabled)
+        return;
+      if (enabled && (!choices.playerId() || choices.optedOut() || policy.asksForPrivacy())) return;
+      // Count changes, never record the time of a toggle or extend the original OK.
+      const revision = (choice.revision ?? 0) + 1;
+      writeChoice(win, {
+        answer: "yes",
+        at: choice.at,
+        revision,
+        ...(enabled && { offline: true }),
+      });
+      if (!enabled) report.purgeOffline?.();
+      report.flushOffline?.();
+    };
     report.offlineGrant = () => {
       const choice = readChoice(win);
       const browserId = choices.playerId();
       if (
         !choice?.offline ||
+        !choice.revision ||
         choice.answer !== "yes" ||
         report.answer !== "yes" ||
         !browserId ||
@@ -100,7 +117,13 @@ export function startVisits(win: Window, config: VisitConfig): PageFilter {
         policy.asksForPrivacy()
       )
         return;
-      return { browserId, expiresAt: choice.at + ANSWER_LASTS_MS, production: true, offline: true };
+      return {
+        browserId,
+        revision: choice.revision,
+        expiresAt: choice.at + ANSWER_LASTS_MS,
+        production: true,
+        offline: true,
+      };
     };
   }
   report.project = config.project;
