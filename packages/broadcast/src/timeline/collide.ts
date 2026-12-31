@@ -11,7 +11,11 @@ import { bagSpot } from "./fielding";
 import { spotOn, type Stop, wayOf } from "./followTrack";
 import { headingChange, spotAt } from "./keepApart";
 import { TICKS } from "./recordedBall";
-import type { ScriptDraft } from "./scriptDraft";
+
+type Participant = Pick<ActorDraft, "track" | "where">;
+interface Cast {
+  actors: ReadonlyMap<ActorDraft["track"]["role"], Participant>;
+}
 
 /** Seconds between the spots that a changed way is led through. */
 const STEP = 0.1;
@@ -82,7 +86,7 @@ const asideOf = (way: readonly Stop[]): Stop[] =>
   });
 
 /** A runner goes around whoever plays the ball in his way, as he did in the engine. */
-const stepAround = (actor: ActorDraft, way: readonly Stop[]): void => {
+const stepAround = (actor: Participant, way: readonly Stop[]): void => {
   const aside = asideOf(way);
   const first = aside.findIndex(({ at }) => at[0] || at[1]);
   if (first < 0) return;
@@ -98,7 +102,7 @@ const untilHeSlides = (track: Track, playerId: string | null, contactAt: number)
   return wayOf(track, playerId, contactAt).filter(({ t }) => t < starts);
 };
 
-export const runnersStepAround = (draft: ScriptDraft, track: Track, contactAt: number): void => {
+export const runnersStepAround = (draft: Cast, track: Track, contactAt: number): void => {
   for (const actor of draft.actors.values())
     if (actor.track.role === "batter" || actor.track.role.startsWith("runner_"))
       stepAround(actor, untilHeSlides(track, actor.track.playerId, contactAt));
@@ -106,7 +110,7 @@ export const runnersStepAround = (draft: ScriptDraft, track: Track, contactAt: n
 
 /** Whoever ran into somebody is where the engine had him, and goes down if he did there. */
 export const collide = (
-  draft: ScriptDraft,
+  draft: Cast,
   { track, steps }: { track: Track; steps: readonly RecordedStep[] },
   contactAt: number,
 ): void => {

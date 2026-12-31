@@ -1,8 +1,9 @@
 import { expect, it } from "vitest";
 
-import type { FielderNow, GroundSpot } from "../contract";
+import type { FielderNow, GroundSpot, RunnerNow } from "../contract";
 import { hypot } from "../math";
-import { fielderTime, moveToward, TICKS } from "./index";
+import { TICKS } from "./ball";
+import { fielderTime, moveToward, runnerPace } from "./move";
 
 const man = (vx: number, vz: number, speed = 8.5): FielderNow => ({
   ...{ id: "f", spot: "CF", x: 0, z: 0, vx, vz, speed, arm: 38, ran: 0, busyUntil: 0, lunge: null },
@@ -39,3 +40,34 @@ it("comes round to a spot beside his way instead of circling it, about when he s
         expect(Math.abs(late), `${pace} m/s, ${far} m away at ${turn} degrees`).toBeLessThan(0.4);
       }
 });
+
+it.each([1, -1] as const)(
+  "enters a contested slide only with room and momentum, direction %i",
+  (way) => {
+    const runner: RunnerNow = {
+      id: "runner",
+      from: 1,
+      touched: 1,
+      along: 35,
+      pace: way * 8,
+      speed: 8,
+      starts: 0,
+      mustReturn: false,
+      done: null,
+    };
+    for (const [gap, contested] of [
+      [0.5, true],
+      [3, true],
+      [1.5, false],
+    ] as const) {
+      runnerPace(runner, way, gap, contested);
+      expect(runner.sliding).toBeFalsy();
+    }
+    const slower = runnerPace(runner, way, 1.5, true);
+    expect(runner.sliding).toBe(true);
+    expect(slower).toBeCloseTo(way * (8 - (0.4 * 9.81) / TICKS), 10);
+    runner.pace = way * 0.01;
+    expect(runnerPace(runner, way, 0.05, true)).toBe(0);
+    expect(runner.sliding).toBeUndefined();
+  },
+);

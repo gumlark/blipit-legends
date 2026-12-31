@@ -1,0 +1,114 @@
+import type { Track } from "@blipit/engine";
+import type { GroundPoint } from "@blipit/scene3d/field/geometry";
+import type { ActorTrack } from "@blipit/scene3d/timeline/types";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import type { ActorDraft } from "./actorDraft";
+import { collide, runnersStepAround } from "./collide";
+import { spotOn, type Stop, wayOf } from "./followTrack";
+
+vi.mock("./recordedBall", () => ({ TICKS: 50 }));
+vi.mock("./fielding", () => ({
+  bagSpot: (bag: number) =>
+    [
+      [20, 0],
+      [20, 20],
+      [0, 20],
+      [0, 0],
+    ][bag],
+}));
+vi.mock("./followTrack", () => ({ spotOn: vi.fn(), wayOf: vi.fn() }));
+vi.mock("./keepApart", () => ({
+  headingChange: () => 0,
+  spotAt: () => [0, 0],
+}));
+vi.mock("@blipit/scene3d/field/geometry", () => ({
+  distance: (a: GroundPoint, b: GroundPoint) => Math.hypot(a[0] - b[0], a[1] - b[1]),
+}));
+vi.mock("@blipit/scene3d/motion/vec", () => ({
+  smooth: (u: number) => Math.max(0, Math.min(1, u)),
+}));
+
+const actor = (id: string, role: ActorTrack["role"]) => {
+  const track: ActorTrack = {
+    role,
+    team: 0,
+    playerId: id,
+    physique: { height: 1, heavy: 0, lean: 0, power: 0 },
+    throws: "R",
+    path: [0, 1, 2, 3, 4, 5].map((t) => ({ t, at: [0, 0], yaw: t < 2 ? 3 : -3 })),
+    segments: [],
+    reaches: [],
+    equipment: { glove: "field", head: "cap" },
+    visible: [0, 5],
+  };
+  return { track, where: vi.fn<ActorDraft["where"]>().mockReturnValue({ at: [0, 0], yaw: 0.8 }) };
+};
+const cast = (...actors: ReturnType<typeof actor>[]) => ({
+  actors: new Map(actors.map((a) => [a.track.role, a])),
+});
+const recorded: Track = { every: 1, from: 0, who: [], rows: [] };
+const fall = { type: "fell", who: "a", by: "b", tick: 50, stands: 150, push: [-4, 1] } as const;
+const places: Stop[] = [
+  { t: 1, at: [5, 0] },
+  { t: 2, at: [10, 0.6] },
+  { t: 3, at: [15, 0] },
+];
+
+describe("putting a player's path on the engine clock", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(wayOf).mockReturnValue(places);
+    vi.mocked(spotOn).mockImplementation((_way, t) => [t - 1, 0]);
+  });
+
+  it("records the incoming velocity and holds only the faller's facing through recovery", () => {
+    const a = actor("a", "batter"),
+      b = actor("b", "SS");
+    collide(cast(a, b), { track: recorded, steps: [fall] }, 1);
+    expect(a.track.knockedDown).toEqual([
+      { t: 2, until: 4, push: [-4, 1], velocity: [expect.closeTo(1, 8), 0] },
+    ]);
+    expect(a.where).toHaveBeenCalledWith(2);
+    expect(a.track.path.find((k) => k.t === 3)).toMatchObject({ at: [2, 0], yaw: 0.8 });
+    expect(b.track.path.find((k) => k.t === 2)?.at).toEqual([1, 0]);
+    expect(b.track.knockedDown).toBeUndefined();
+    expect(b.where).not.toHaveBeenCalled();
+    expect(b.track.path.at(-1)?.at).toEqual([0, 0]);
+  });
+
+  it("does not invent a fall if a reopened track has no samples for the player", () => {
+    const a = actor("a", "batter");
+    const path = a.track.path;
+    vi.mocked(wayOf).mockReturnValue([]);
+    collide(
+      cast(a),
+      { track: recorded, steps: [{ type: "touched", runner: "a", bag: 1, tick: 20 }, fall] },
+      1,
+    );
+    expect(a.track.path).toBe(path);
+    expect(a.track.knockedDown).toBeUndefined();
+  });
+
+  it("adds the sideways step between bases once, excluding the slide and fielders", () => {
+    const a = actor("a", "batter"),
+      b = actor("b", "SS");
+    const original = b.track.path;
+    vi.mocked(spotOn).mockImplementation((way, t) => way.find((s) => s.t === t)?.at ?? [0, 0]);
+    runnersStepAround(cast(a, b), recorded, 1);
+    expect(a.track.path.find((k) => k.t === 2)?.at).toEqual([0, 0.6]);
+    expect(b.track.path).toBe(original);
+    expect(wayOf).toHaveBeenCalledTimes(1);
+    const sliding = actor("a", "batter");
+    const before = sliding.track.path;
+    runnersStepAround(
+      cast(sliding),
+      {
+        ...recorded,
+        slides: [{ runner: "a", start: 50, bag: 1, kind: "feet", way: 1, points: [] }],
+      },
+      1,
+    );
+    expect(sliding.track.path).toBe(before);
+  });
+});
