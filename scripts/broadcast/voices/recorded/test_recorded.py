@@ -13,6 +13,7 @@ from batch import conversation, groups
 from import_reviewed import add_reviewed
 from plan import BOOTH, JIM_GROUPS, LEADS, TAIL, jim_analysis, jim_only, sheet
 from publish import key_of
+from starter import starter_of
 
 
 class RecordingTests(unittest.TestCase):
@@ -54,6 +55,9 @@ class RecordingTests(unittest.TestCase):
         result = json.loads(self.path.read_text())
         self.assertEqual(result["clips"]["color"]["thanks walt"], self.new)
         self.assertEqual(result["names"], [self.new])
+        # Only the common lines are on the starter's list.
+        small = json.loads((self.pack / "starter.json").read_text())
+        self.assertEqual(small, {"styles": ["radio"], "clips": self.manifest["clips"]})
 
     def test_reject_before_copying(self):
         for entries in ([], [self.entry, self.entry], [self.entry, ["color", "Other?", "rare", "x"]],
@@ -82,6 +86,41 @@ class RecordingTests(unittest.TestCase):
             self.apply(self.entry)
         self.assertEqual(self.path.read_bytes(), before)
         self.assertFalse((self.pack / (self.new + ".mp3")).exists())
+        self.assertFalse((self.pack / "starter.json").exists())
+
+    def test_failed_import_restores_the_small_list(self):
+        small = self.pack / "starter.json"
+        small.write_text("before")
+        real = Path.replace
+
+        def busy(path, target):
+            if target == self.path:
+                raise OSError("busy")
+            return real(path, target)
+
+        with patch.object(Path, "replace", busy), self.assertRaises(OSError):
+            self.apply(self.entry)
+        self.assertEqual(small.read_text(), "before")
+
+    def test_failed_import_keeps_what_another_import_wrote(self):
+        small = self.pack / "starter.json"
+        other = json.dumps(dict(self.manifest, names=["other"]))
+        real = Path.open
+
+        def meanwhile(path, *args, **options):
+            if args == ("xb",):
+                self.path.write_text(other)
+                small.write_text("other")
+            return real(path, *args, **options)
+
+        with patch.object(Path, "open", meanwhile), self.assertRaisesRegex(ValueError, "changed during"):
+            self.apply(self.entry)
+        self.assertEqual(self.path.read_text(), other)
+        self.assertEqual(small.read_text(), "other")
+
+    def test_installed_starter_list(self):
+        full, small = (json.loads((BOOTH / name).read_bytes()) for name in ("manifest.json", "starter.json"))
+        self.assertEqual(small, starter_of(full))
 
     def test_rotation_limit_and_conflicting_reports(self):
         second = self.clip(b"take3", self.source)

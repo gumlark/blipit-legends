@@ -47,3 +47,7 @@ Each page marks a fact as **documented** (with a link) or **measured** (by us, w
 - Run it twice, and once with the bodies of another play still in memory.
 
 Rapier and its documentation are by Dimforge, under the [Apache License 2.0](https://github.com/dimforge/rapier/blob/master/LICENSE). These pages are our own words and link to theirs. Source of the documentation: <https://rapier.rs/docs/user_guides/javascript/getting_started_js> and <https://github.com/dimforge/rapier>.
+
+## Tests in the repository
+
+These experiments are not all tests to keep. Before you add one, read the [test rules](../../../docs/testing.md). A test that needs real Rapier is named `*.integration.test.ts`; everything else mocks it.

@@ -1,3 +1,4 @@
+import { BoothCaption } from "@blipit/broadcast/components/shared.styles";
 import { mq } from "@shared/utils/mediaQueries";
 import styled, { css } from "styled-components";
 
@@ -94,7 +95,7 @@ export const Told = styled.div.attrs({ role: "status" })`
 `;
 
 /** What there is to know, in the middle. Presses go through it, to a swing. */
-export const Strip = styled.p`
+export const Strip = styled.div`
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -293,6 +294,41 @@ export const Feedback = styled.div<{
     width: 236px;
     transform: none;
   }
+`;
+
+/** What Walt says: below the plate, or in the strip while the words about a hit are there. */
+export const Call = styled(BoothCaption)<{ $isHigh: boolean; $button: "off" | "left" | "right" }>`
+  position: absolute;
+  /* Above the choice of pitches. */
+  bottom: calc(max(14px, env(safe-area-inset-bottom)) + 56px);
+  inset-inline: ${EDGE};
+  width: fit-content;
+  margin-inline: auto;
+  text-align: center;
+  text-wrap: balance;
+  pointer-events: none;
+
+  ${({ $button }) =>
+    $button !== "off" &&
+    css`
+      /* The Swing button is 104 pixels wide. */
+      ${$button}: calc(${EDGE} + 112px);
+    `}
+
+  ${mq.phoneLandscape} {
+    bottom: max(14px, env(safe-area-inset-bottom));
+    inset-inline: calc(${EDGE} + 112px);
+  }
+
+  ${({ $isHigh, theme }) =>
+    $isHigh &&
+    css`
+      position: static;
+
+      &:not(:first-child) {
+        margin-top: ${theme.spacing.s6};
+      }
+    `}
 `;
 
 /** Green, with a line around it, only when everything about the swing was good. */

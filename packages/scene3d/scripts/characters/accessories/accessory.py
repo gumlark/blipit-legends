@@ -1,0 +1,89 @@
+"""Head-bound accessory parts, using the catcher kits' mesh conventions. GPL-3.0-only."""
+
+import json
+import struct
+
+import numpy as np
+from glb import Writer
+from hockey.gear import ASSETS, HEAD
+from meshops import normals
+from part import ZONES
+
+
+def pack(part):
+    """Join the surfaces in drawing order, keeping material seams split."""
+    points, faces, shading, zones = [], [], [], []
+    offset = 0
+    for (zone, v, f), smooth in zip(part.parts, part.shading):
+        faces.append(f + offset)
+        points.append(v)
+        shading.append(normals(v, f) if smooth is None else smooth)
+        zones.extend([ZONES.index(zone)] * len(v))
+        offset += len(v)
+    return (
+        np.vstack(points) / 1000,
+        np.vstack(faces),
+        np.vstack(shading),
+        np.array(zones),
+    )
+
+
+def material(name, color, roughness, metallic=0.0):
+    """Linear RGB defaults for standalone viewers. Each slot is independently tintable."""
+    return {
+        "name": name,
+        "doubleSided": True,
+        "pbrMetallicRoughness": {
+            "baseColorFactor": [*color, 1.0],
+            "metallicFactor": metallic,
+            "roughnessFactor": roughness,
+        },
+    }
+
+
+def save(style, level, parts, materials, fits=None):
+    writer = Writer("BlipIt Legends | GPL-3.0-only")
+    triangles = 0
+    fits = fits or {}
+    for i, (name, part) in enumerate(parts.items()):
+        p, f, n, zones = pack(part)
+        count = len(p)
+        offsets = np.empty((count, len(fits), 3))
+        for j, fitted in enumerate(fits.values()):
+            target, indices, _, _ = pack(fitted[name])
+            np.testing.assert_array_equal(indices, f)
+            offsets[:, j] = target - p
+        writer.mesh(
+            name,
+            f,
+            p,
+            n,
+            np.zeros((count, 2)),
+            np.tile([HEAD, 0, 0, 0], (count, 1)),
+            np.tile([1.0, 0, 0, 0], (count, 1)),
+            zones,
+            offsets,
+            list(fits),
+        )
+        writer.meshes[i]["primitives"][0]["material"] = i
+        triangles += len(f)
+
+    # The uniform writer leaves materials to the team shader. Add the material
+    # table here so ordinary glTF viewers show the colors.
+    path = ASSETS / f"{style}-{level}.glb"
+    writer.save(path)
+    raw = path.read_bytes()
+    length = struct.unpack_from("<I", raw, 12)[0]
+    doc = json.loads(raw[20 : 20 + length])
+    doc["materials"] = materials
+    text = json.dumps(doc, separators=(",", ":")).encode()
+    text += b" " * (-len(text) % 4)
+    size = len(raw) - length + len(text)
+    path.write_bytes(
+        raw[:8]
+        + struct.pack("<II", size, len(text))
+        + raw[16:20]
+        + text
+        + raw[20 + length :]
+    )
+    print(style, level, triangles, size)
