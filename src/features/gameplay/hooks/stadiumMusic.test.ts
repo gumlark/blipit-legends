@@ -1,5 +1,6 @@
 import { DEFAULT_BROADCAST_SETTINGS as defaults } from "@blipit/broadcast/components/settings";
 import { expect, it } from "vitest";
+
 import { separateMusic } from "./stadiumMusic";
 
 it("keeps the original stadium loudness once, independent of subsequent menu edits", () => {

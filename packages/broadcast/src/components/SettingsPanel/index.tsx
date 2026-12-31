@@ -2,7 +2,6 @@ import * as React from "react";
 
 import type { AudioChannel } from "../../audio/types";
 import AnnouncerField from "../AnnouncerField";
-
 import OfflineSection from "../OfflineSection";
 import { PageList, SelectField, SwitchField, VolumeField } from "../panel/fields";
 import { Keys, Note } from "../panel/styles";
@@ -18,7 +17,6 @@ import {
   QUALITY_OPTIONS,
 } from "../settings";
 import { CaptionFields, MotionField, SoundField, withVolume } from "../settingsFields";
-
 import VoicePackSection from "../VoicePackSection";
 import { Level, VolumeGroup } from "./VolumeGroup";
 

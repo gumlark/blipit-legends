@@ -78,6 +78,20 @@ To resume voice work, start with the scripts in `src/booth/writer/phrases`. Each
 | During play | `breaks.ts` scoreless, quiet and tied breaks, pitching change, pinch hitter and stretch |
 | After play  | `breaks.ts` comeback, one-run final, shutout, starting pitcher and two farewells        |
 
+When no recordings are available, Classic keeps the play log and releases the next pitch.
+TV and Radio keep caption timing while waiting for recordings or a downloaded studio pack.
+None of these views automatically reads the play log or captions with the browser's voice.
+
+Walt and Jim can talk about the thermos in extra innings or a cracked voice after a home run.
+In recorded mode the booth needs every reply before it starts an exchange. Mark new occasional
+lines as `rare` so they stay out of the starter. The starter has a 5 MB limit. The full set of
+originals, including the starter and both lists, has a 45 MB limit. Alternate takes have a
+separate 36 MB limit.
+
+In Classic, the pitch waits for the voices. Allow at least 18 pitches without a play after a
+conversation before starting another between pitches. Short comments on the game can still
+come sooner. The 3D broadcast keeps its three-pitch gap.
+
 Check [the recording guide](../../scripts/broadcast/voices/recorded/README.md) before making takes.
 The manifest counts installed performances. A writer test with a simulated recording only checks
 selection and timing. Run `src/booth/writer/analysis.test.ts` for both styles, then check real

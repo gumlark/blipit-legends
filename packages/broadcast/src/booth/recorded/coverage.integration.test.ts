@@ -36,7 +36,8 @@ import { NAMES_TO_RECORD } from "./namesToRecord";
 /** The recordings that ship. Whole games are in the two files beside this one. */
 const FOLDER = `${repositoryPath("public/broadcast/booth")}/`;
 const STARTER_BYTES = 5_000_000;
-const ORIGINAL_BYTES = 38_000_000;
+// The owner approved the larger originals pack in #974. See BMAD backlog-decisions.md.
+const ORIGINAL_BYTES = 45_000_000;
 const EXTRA_BYTES = 36_000_000;
 
 let library: ClipLibrary;
@@ -125,6 +126,15 @@ it("has both sides of the recorded greetings, catcher stories and farewell", () 
   }
   whole("color", SIGN_OFF_COLOR[0]);
   whole("play_by_play", BACK_AT_THE_PARK);
+});
+
+it("has every reply about the thermos in extra innings and the cracked home run call", () => {
+  for (const id of ["thermos_enough", "re_homerun_voice_crack"]) {
+    const exchange = BANTER.find((e) => e.id === id)!;
+    for (const { speaker, text } of exchange.lines) {
+      expect(library.find(speaker, text), text).toHaveLength(1);
+    }
+  }
 });
 
 it("knows the teams and cities that the game makes up, and tells who leads and who won", () => {

@@ -3,7 +3,7 @@ import * as React from "react";
 import Icon from "../Icon";
 import { Channel, Note } from "../panel/styles";
 import type { AlertControls } from "../props";
-import { overallVolume, type BroadcastSettings } from "../settings";
+import { type BroadcastSettings, overallVolume } from "../settings";
 import { restoreSound } from "../settingsFields";
 import { IconButton, QuietButton } from "../shared.styles";
 

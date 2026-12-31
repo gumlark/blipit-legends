@@ -15,7 +15,7 @@ export interface VoiceEngineOptions {
   pack?: VoicePack;
   /** Lines performed ahead of time, for the broadcast styles that have them. */
   recordings?: GameRecordings;
-  /** "auto" takes the best voice this device can run. */
+  /** Automatic commentary uses recordings or a downloaded studio pack. Device speech is opt-in. */
   prefer?: "auto" | "device" | "silent";
   /** The booth changed voices by itself, with a sentence the settings panel can show. */
   onKindChange?: (kind: VoiceEngineKind, reason: string) => void;
@@ -23,14 +23,7 @@ export interface VoiceEngineOptions {
   betweenPlays?: (takeOver: () => void) => void;
 }
 
-const fallback = (): VoiceEngine =>
-  hasDeviceVoice() ? createDeviceEngine() : createSilentEngine();
-
-/**
- * The device's own voice starts every broadcast, because it can speak at once. Studio voices are
- * timed behind it and take over, once, only on a device that keeps up; one that cannot stays on
- * its own voice. Either way there is always somebody talking.
- */
+// Keep captions timed while recordings load or the studio voices prove they can keep up.
 export const createVoiceEngine = (options: VoiceEngineOptions): VoiceEngine => {
   const { output, pack, recordings, prefer = "auto" } = options;
   const { onKindChange, betweenPlays = (go) => go() } = options;
@@ -38,8 +31,8 @@ export const createVoiceEngine = (options: VoiceEngineOptions): VoiceEngine => {
   let muted = false;
   let gone = false;
   let studio: VoiceEngine | null = null;
-  const backup = prefer === "silent" ? createSilentEngine() : fallback();
-  // With no other voice there is nothing to lose by using the studio voices from the start.
+  const backup =
+    prefer === "device" && hasDeviceVoice() ? createDeviceEngine() : createSilentEngine();
   let onStudio = false;
   const current = () => (onStudio && studio ? studio : backup);
   let onRecordings = false;
@@ -87,7 +80,6 @@ export const createVoiceEngine = (options: VoiceEngineOptions): VoiceEngine => {
     if (isSlowDevice()) {
       queueMicrotask(() => onKindChange?.(kindNow(), TOO_SLOW));
     } else {
-      onStudio = backup.kind === "silent";
       studio = createNeuralEngine({
         pack,
         output,
@@ -131,7 +123,7 @@ export const createVoiceEngine = (options: VoiceEngineOptions): VoiceEngine => {
           return line.unrecorded
             ? captions.speak(line, signal).then(() => false)
             : Promise.resolve(false);
-        // Where there is no other voice to be heard, the recordings are still welcome later.
+        // Silent captions can give way to recordings when the connection returns.
         if (current().kind !== "silent") recordings.settleForAnother();
       }
       if (!muted) switchKind(voice !== null);

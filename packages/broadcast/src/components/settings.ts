@@ -136,15 +136,17 @@ export const RESOLUTION_OPTIONS: Option<RenderScale>[] = [
   { value: 125, label: "Up to 125%" },
 ];
 
-const COMMENTARY_OPTIONS: Option<CommentaryStyle>[] = [
-  { value: "television", label: "Television" },
-  { value: "radio", label: "Radio" },
-];
-
+// Keep the recorded pack's "radio" key. Both former styles now hear the detailed call.
+const BROADCAST = "radio" as const;
 export const ANNOUNCER_OPTIONS: Option<AnnouncerChoice>[] = [
-  ...COMMENTARY_OPTIONS,
+  { value: BROADCAST, label: "BlipIt Broadcast" },
   { value: "off", label: "Off" },
 ];
+
+const legacyAnnouncers = (value: unknown): AnnouncerChoice | undefined => {
+  if (value === "off") return value;
+  return value === "television" || value === "radio" ? BROADCAST : undefined;
+};
 
 const VOICE_CHOICES: VoiceChoice[] = ["ask", "wifi", "yes", "no"];
 
@@ -167,7 +169,7 @@ export const DEFAULT_BROADCAST_SETTINGS: BroadcastSettings = {
   quality: "auto",
   renderScale: 100,
   timeOfDay: "day",
-  commentary: "television",
+  commentary: BROADCAST,
   studioVoices: "ask",
   captions: true,
   captionSize: "standard",
@@ -225,7 +227,7 @@ export const sanitizeBroadcastSettings = (raw: unknown): BroadcastSettings => {
     quality: pick(QUALITY_OPTIONS, source.quality, defaults.quality),
     renderScale: pick(RESOLUTION_OPTIONS, source.renderScale, defaults.renderScale),
     timeOfDay: isTimeOfDay(source.timeOfDay) ? source.timeOfDay : defaults.timeOfDay,
-    commentary: pick(COMMENTARY_OPTIONS, source.commentary, defaults.commentary),
+    commentary: BROADCAST,
     studioVoices:
       VOICE_CHOICES.find((choice) => choice === source.studioVoices) ?? defaults.studioVoices,
     captions: flag(source.captions, defaults.captions),
@@ -245,8 +247,8 @@ export const sanitizeBroadcastSettings = (raw: unknown): BroadcastSettings => {
   if (source.independentMusic === true) result.independentMusic = true;
   const announcers = isRecord(source.announcers) ? source.announcers : {};
   for (const { value: way } of WATCH_OPTIONS) {
-    const known = ANNOUNCER_OPTIONS.find(({ value }) => value === announcers[way]);
-    if (known) result.announcers[way] = known.value;
+    const known = legacyAnnouncers(announcers[way]);
+    if (known) result.announcers[way] = known;
   }
   if (source.radioDisplay === "audio" || source.radioDisplay === "field")
     result.radioDisplay = source.radioDisplay;
@@ -283,7 +285,7 @@ export const timeOfDayOf = (
 
 /** "Off" is the commentary channel muted, so this and the volume control always agree. */
 export const announcerChoice = (settings: BroadcastSettings): AnnouncerChoice =>
-  channelVolume(settings, "booth") === 0 ? "off" : settings.commentary;
+  channelVolume(settings, "booth") === 0 ? "off" : BROADCAST;
 
 /** Inside the ballpark, where there are no television graphics, cameras or replays by themselves. */
 export const isInPark = (watching: Watching): boolean => watching === "seat" || watching === "eyes";
@@ -318,11 +320,11 @@ export const chooseAnnouncers = (
   // Off mutes the live booth without replacing its last voice. Only clear a
   // view's automatic mute marker when one exists.
   if (choice === "off") return settings.quietView ? { muted, quietView: undefined } : { muted };
-  const announcers = { ...settings.announcers, [settings.watching]: choice };
+  const announcers = { ...settings.announcers, [settings.watching]: BROADCAST };
   const selected = { muted, announcers, quietView: undefined };
   const { volumes } = settings;
   const booth = volumes.booth || DEFAULT_BROADCAST_SETTINGS.volumes.booth;
-  return { ...selected, commentary: choice, volumes: { ...volumes, booth } };
+  return { ...selected, commentary: BROADCAST, volumes: { ...volumes, booth } };
 };
 
 /** A seat can start quiet without mistaking a viewer's own mute for that default. */
@@ -331,17 +333,16 @@ export const chooseWatching = (
   watching: Watching,
 ): Partial<BroadcastSettings> => {
   if (watching === settings.watching) return {};
-  const usual = { tv: "television", radio: "radio", seat: "off", eyes: "off" } as const;
   const { muted, announcers, watching: previous } = settings;
-  const choice = announcers[watching] ?? usual[watching];
+  const choice = legacyAnnouncers(announcers[watching]) ?? (isInPark(watching) ? "off" : BROADCAST);
   const keepMute = muted.booth && settings.quietView !== previous;
-  const leaving = muted.booth ? (announcers[previous] ?? settings.commentary) : settings.commentary;
+  const leaving = muted.booth && announcers[previous] === "off" ? "off" : BROADCAST;
   const radioMute = watching === "radio" ? settings.radioMute : undefined;
   const booth = radioMute ?? (keepMute || choice === "off");
   return {
     watching,
     announcers: { ...announcers, [previous]: leaving, [watching]: choice },
-    commentary: choice === "off" ? (watching === "radio" ? "radio" : "television") : choice,
+    commentary: BROADCAST,
     muted: { ...muted, booth },
     quietView:
       booth && !keepMute && choice === "off" && radioMute === undefined ? watching : undefined,
@@ -422,11 +423,13 @@ export const settingsPatchForPresentation = (
   }
 
   if (patch.commentary !== undefined) {
-    if (patch.commentary !== presented.commentary) {
+    // Explicitly choosing the booth in a derived field view also has to survive
+    // reload when the inherited voice was already BlipIt Broadcast.
+    if (patch.commentary !== presented.commentary || patch.announcers?.radio === BROADCAST) {
       result.announcers = {
         ...stored.announcers,
         ...result.announcers,
-        radio: patch.commentary,
+        radio: BROADCAST,
       };
     }
     delete result.commentary;

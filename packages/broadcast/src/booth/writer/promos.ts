@@ -1,20 +1,20 @@
 import { promoBefore } from "@blipit/scene3d/timeline/commercials";
 import type { State } from "@feat/gameplay/context/index";
 
-import type { BoothLine, CommentaryStyle } from "../types";
+import type { BoothLine } from "../types";
 import type { Booth } from "./context";
 import { RADIO_SHOWS, TV_SHOWS, type TvShow } from "./phrases/promos";
 import { readSpot, type Spot } from "./spots";
 
-/** The promo in the break before the half that `state` is in, for a show on the same kind of station. */
-export const promoOf = (state: State, style: CommentaryStyle): Spot | null => {
-  const shows: readonly { lines: Spot }[] = style === "television" ? TV_SHOWS : RADIO_SHOWS;
+/** Same short break on both feeds. The picture adds a card when the show has one. */
+const shows = [...TV_SHOWS, ...RADIO_SHOWS];
+export const promoOf = (state: State): Spot | null => {
   const game = state.gameInstanceId ?? state.teamLabels.join("|");
   return promoBefore(shows, game, state.inning, state.atBat as 0 | 1)?.lines ?? null;
 };
 
 export const promo = (booth: Booth, state: State): BoothLine[] => {
-  const spot = promoOf(state, booth.style);
+  const spot = promoOf(state);
   return spot ? readSpot(booth, spot) : [];
 };
 

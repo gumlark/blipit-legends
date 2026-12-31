@@ -1,11 +1,6 @@
 import * as React from "react";
 
 import {
-  setAlertVolume,
-  setAnnouncementVolume,
-  setMusicVolume,
-} from "@feat/gameplay/utils/announce";
-import {
   BROADCAST_SETTINGS_KEY,
   type BroadcastSettings,
   channelVolume,
@@ -13,9 +8,15 @@ import {
   overallVolume,
   useBroadcastSettings,
 } from "@blipit/broadcast/components/settings";
-import { separateMusic } from "./stadiumMusic";
+import {
+  setAlertVolume,
+  setAnnouncementVolume,
+  setMusicVolume,
+} from "@feat/gameplay/utils/announce";
 import { getInitialMusicVolume, getMusicVolumeBeforeMute } from "@shared/utils/musicVolume";
 import { useLocalStorage } from "usehooks-ts";
+
+import { separateMusic } from "./stadiumMusic";
 
 function useChannel(
   key: string,

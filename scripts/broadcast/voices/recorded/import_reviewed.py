@@ -85,7 +85,8 @@ def add_reviewed(pack, source, report, reviewed, *, apply=False):
     starter = len(common) + common.count(b"\n") + sum(sizes[s] for s in originals.difference(manifest["names"]))
     full = metadata + sum(sizes[s] for s in originals)
     extra = sum(sizes[s] for s in extras)
-    if starter >= 5_000_000 or full >= 38_000_000 or extra >= 36_000_000:
+    # The owner approved 45 MB for originals and both lists in #974 (BMAD backlog-decisions.md).
+    if starter >= 5_000_000 or full >= 45_000_000 or extra >= 36_000_000:
         raise ValueError(f"Download budget exceeded: {starter}, {full}, {extra}")
 
     if apply:

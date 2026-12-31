@@ -432,7 +432,7 @@ test.describe("3D offline", { tag: "@desktop-only" }, () => {
 
 test.describe("Saved games in 3D", { tag: "@desktop-only" }, () => {
   test("a saved game opens where it was left, and plays on", async ({ page }) => {
-    await installVoices(page);
+    await installVoices(page, undefined, { recordings: true });
     // Set the legacy delay once. Both views then share a live, audible broadcast pace.
     await prepare(page, undefined, "1200");
     await setFixturePacing(page, "fast");
@@ -464,7 +464,24 @@ test.describe("Saved games in 3D", { tag: "@desktop-only" }, () => {
     await expect
       .poll(async () => (await spokenLines(page)).length, { timeout: 60_000 })
       .toBeGreaterThan(saidInClassic + 2);
-    const said = (await spokenLines(page)).slice(saidInClassic).map(({ text }) => text);
-    expect(said.join(" ")).not.toMatch(WELCOME);
+    // Recorded lines identify the played file, including any alternate take.
+    const response = await page.request.get("/broadcast/booth/manifest.json");
+    const list = (await response.json()) as {
+      clips: Record<string, Record<string, string>>;
+      alternates?: Record<string, Record<string, string[]>>;
+    };
+    const welcomes = new Set<string>();
+    for (const [speaker, lines] of Object.entries(list.clips)) {
+      for (const [words, file] of Object.entries(lines)) {
+        if (!WELCOME.test(words)) continue;
+        welcomes.add(file);
+        for (const take of list.alternates?.[speaker]?.[words] ?? []) welcomes.add(take);
+      }
+    }
+    expect(welcomes.size).toBeGreaterThan(0);
+    for (const line of (await spokenLines(page)).slice(saidInClassic)) {
+      expect(line.by).toBe("recorded");
+      expect(welcomes.has(line.recording!.file)).toBe(false);
+    }
   });
 });
