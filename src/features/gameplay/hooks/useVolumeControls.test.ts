@@ -5,6 +5,17 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { useVolumeControls } from "./useVolumeControls";
 
+vi.mock(import("@blipit/broadcast/components/settings"), async (importOriginal) => {
+  const actual = await importOriginal();
+  return {
+    ...actual,
+    useBroadcastSettings: vi.fn<typeof actual.useBroadcastSettings>(() => [
+      { ...actual.DEFAULT_BROADCAST_SETTINGS, independentMusic: true },
+      vi.fn(),
+    ]),
+  };
+});
+
 afterEach(() => {
   vi.restoreAllMocks();
   localStorage.clear();

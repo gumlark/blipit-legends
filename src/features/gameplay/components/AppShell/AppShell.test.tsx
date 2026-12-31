@@ -132,6 +132,7 @@ describe("AppShell", () => {
       vi.fn(),
     ]);
     controls = {
+      menuMusic: { volume: 0.6, onVolumeChange: vi.fn(), onToggleMute: vi.fn() },
       musicVolume: 0.6,
       alertVolume: 0.4,
       announcementVolume: 1,
@@ -416,8 +417,8 @@ describe("AppShell", () => {
       expect(vi.mocked(MenuSettings).mock.calls.at(-1)?.[0]).toMatchObject({
         music: {
           volume: 0.6,
-          onVolumeChange: controls.handleMusicVolumeChange,
-          onToggleMute: controls.handleToggleMusicMute,
+          onVolumeChange: controls.menuMusic.onVolumeChange,
+          onToggleMute: controls.menuMusic.onToggleMute,
         },
         alerts: {
           volume: 0.4,

@@ -93,43 +93,6 @@ export const SettingsHeader = styled(AppHeader)`
       border-radius: ${({ theme }) => theme.radii.lg};
       container-type: inline-size;
     }
-    [data-volume-row] {
-      display: grid;
-      grid-template-columns: 44px 7em minmax(0, 1fr);
-      gap: ${({ theme }) => theme.spacing.xs};
-      padding: 2px ${({ theme }) => theme.spacing.md} 2px 2px;
-      min-width: 0;
-      font-size: ${({ theme }) => theme.fontSizes.subLg};
-      color: ${({ theme }) => theme.colors.textDialog};
-      font-weight: 600;
-      button {
-        color: ${({ theme }) => theme.colors.accentPrimary};
-        border-radius: ${({ theme }) => theme.radii.md};
-        min-height: 44px;
-        min-width: 44px;
-      }
-      button:hover {
-        background: ${({ theme }) => theme.colors.bgInput};
-      }
-      input {
-        min-width: 0;
-        width: 100%;
-        min-height: 44px;
-        margin: 0;
-      }
-      @container (max-width: 17rem) {
-        grid-template-columns: 44px minmax(0, 1fr);
-        overflow-wrap: anywhere;
-        input {
-          grid-column: 1/-1;
-          width: calc(100% - 12px);
-          margin-left: 12px;
-        }
-      }
-    }
-    [data-volume-row] + [data-volume-row] {
-      border-top: 1px solid ${({ theme }) => theme.colors.borderPanel};
-    }
     > a {
       grid-column: 1/-1;
       display: flex;
@@ -159,13 +122,6 @@ export const SettingsHeader = styled(AppHeader)`
       }
     }
     @container (min-width: 60rem) {
-      > div:has([data-volume-row]) {
-        grid-template-columns: repeat(3, minmax(0, 1fr));
-      }
-      [data-volume-row] + [data-volume-row] {
-        border-top: 0;
-        border-left: 1px solid ${({ theme }) => theme.colors.borderPanel};
-      }
       > a {
         justify-self: start;
       }

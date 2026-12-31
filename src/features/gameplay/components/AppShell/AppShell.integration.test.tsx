@@ -107,14 +107,16 @@ it("restores a legacy announcements mute without lifting Sound or changing the m
   expect(panel.getByRole("button", { name: "Unmute sound" })).toBeVisible();
 });
 
-it("keeps the three original controls in the game header", async () => {
+it("shares the full Settings panel in the game header without the recovery link", async () => {
   const { panel, user } = await openSettings("/game");
   expect(panel.queryByRole("link", { name: "Back up or restore progress" })).toBeNull();
-  expect(panel.queryByRole("slider", { name: "Sound volume" })).toBeNull();
-  expect(panel.getAllByRole("slider")).toHaveLength(3);
-  for (const name of ["Announcement volume", "Music volume", "Alert volume"]) {
-    expect(panel.getByRole("slider", { name })).toBeVisible();
-  }
+  expect(await panel.findByLabelText("Sound volume")).toBeVisible();
+  for (const name of [/^Captions and voices/, /^Picture quality/, /^Motion/])
+    expect(panel.getByRole("button", { name })).toBeVisible();
+  await user.click(panel.getByRole("button", { name: /^All volumes/ }));
+  expect(panel.getAllByRole("slider")).toHaveLength(7);
+  expect(panel.getByLabelText("Menu music volume")).toHaveValue("1");
+  expect(panel.getByLabelText("Stadium music volume")).toHaveValue("60");
   await user.click(panel.getByTestId("header-close"));
   expect(screen.queryByTestId("app-volume-bar")).toBeNull();
 });

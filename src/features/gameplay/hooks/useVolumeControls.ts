@@ -65,13 +65,19 @@ export const useVolumeControls = (musicScale = 1, inGame = false) => {
     (volume: number) => setMusicVolume(gameLevel ?? volume * musicScale),
     [musicScale, gameLevel],
   );
+  const speech = useChannel("announcementVolume", setAnnouncementVolume);
   const music = useChannel("musicVolume", applyMusic, getInitialMusicVolume);
   React.useEffect(() => {
     if (settings.independentMusic) return;
-    const patch = separateMusic(settings, music.level, getMusicVolumeBeforeMute());
+    const patch = separateMusic(
+      settings,
+      music.level,
+      getMusicVolumeBeforeMute(),
+      speech.level === 0,
+    );
     // Don't persist device defaults or overwrite a game that was just resumed.
     saveRaw((previous) => (previous?.independentMusic ? previous : { ...previous, ...patch }));
-  }, [settings, music.level, saveRaw]);
+  }, [settings, music.level, speech.level, saveRaw]);
   const setStadium = (level: number) =>
     update({
       volumes: { ...settings.volumes, music: level },
@@ -84,7 +90,6 @@ export const useVolumeControls = (musicScale = 1, inGame = false) => {
     else update({ muted: { ...settings.muted, music: !settings.muted.music } });
   };
   const alerts = useChannel("alertVolume", setAlertVolume);
-  const speech = useChannel("announcementVolume", setAnnouncementVolume);
   React.useEffect(() => {
     const rereadVolume = (event: PageTransitionEvent) => {
       if (event.persisted) {
@@ -97,6 +102,7 @@ export const useVolumeControls = (musicScale = 1, inGame = false) => {
     return () => window.removeEventListener("pageshow", rereadVolume);
   }, []);
   return {
+    menuMusic: { volume: music.level, onVolumeChange: music.change, onToggleMute: music.toggle },
     announcementVolume: speech.level,
     alertVolume: alerts.level,
     musicVolume: inGame ? stadium : music.level,

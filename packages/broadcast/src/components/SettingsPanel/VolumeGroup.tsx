@@ -1,11 +1,17 @@
 import * as React from "react";
 
+import styled from "styled-components";
+
 import Icon from "../Icon";
 import { Channel, Note } from "../panel/styles";
 import type { AlertControls } from "../props";
 import { type BroadcastSettings, overallVolume } from "../settings";
 import { restoreSound } from "../settingsFields";
 import { IconButton, QuietButton } from "../shared.styles";
+
+const UnmuteButton = styled(QuietButton)`
+  margin-bottom: ${({ theme }) => theme.spacing.md};
+`;
 
 type Props = React.PropsWithChildren<{
   settings: BroadcastSettings;
@@ -27,7 +33,7 @@ export function VolumeGroup({ settings, onChange, children }: Props) {
       {muted && (
         <>
           <Note id={notice}>Sound is muted. Unmute to hear your changes.</Note>
-          <QuietButton
+          <UnmuteButton
             type="button"
             onClick={() => {
               onChange(restoreSound(settings));
@@ -35,7 +41,7 @@ export function VolumeGroup({ settings, onChange, children }: Props) {
             }}
           >
             Unmute sound
-          </QuietButton>
+          </UnmuteButton>
         </>
       )}
       {children}

@@ -84,13 +84,16 @@ test.describe("Sound settings", () => {
 
     await startGameViaPlayBall(page, { seed: "audiohome1" });
     const inGame = await openHeaderSettings(page);
-    const master = inGame.getByLabel("Music volume", { exact: true });
-    await expect(page.getByLabel("Music volume", { exact: true })).toHaveCount(1);
-    await expect(master).toHaveValue("0.45");
-    await master.fill("0.35");
+    await expect(inGame.getByLabel("Sound volume")).toBeVisible();
+    await expect(inGame.getByRole("button", { name: /^Picture quality/ })).toBeVisible();
+    await volumes.click();
+    await expect(inGame.getByRole("slider")).toHaveCount(7);
+    await expect(menu).toHaveValue("0");
+    await expect(homeStadium).toHaveValue("45");
+    await homeStadium.fill("35");
     await page.getByTestId("header-close").click();
 
-    // The game header and broadcast mixer use different scales for the same stadium level.
+    // The game header and broadcast mixer share the same stadium level.
     await openClassicPanel(page, "Broadcast settings");
     await openSettingsPage(page, "All volumes");
     const mixer = page.getByTestId("broadcast-settings");
@@ -115,8 +118,9 @@ test.describe("Sound settings", () => {
     await page.getByRole("button", { name: "Close broadcast settings" }).click();
 
     await openHeaderSettings(page);
-    await expect(master).toHaveValue("0.6");
-    await master.fill("0.75");
+    await volumes.click();
+    await expect(homeStadium).toHaveValue("60");
+    await homeStadium.fill("75");
     await page.getByTestId("header-close").click();
     await page.getByTestId("back-to-home-button").click();
     await expect(page.getByTestId("home-screen")).toBeVisible({ timeout: 10_000 });

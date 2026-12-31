@@ -1,7 +1,6 @@
 import * as React from "react";
 
 import { overallVolume, useBroadcastSettings } from "@blipit/broadcast/components/settings";
-import VolumeControls from "@feat/gameplay/components/GameControls/VolumeControls";
 import { GameHeaderActions, HeaderPanelOpen } from "@feat/gameplay/context/headerActions";
 import { useHomeScreenMusic } from "@feat/gameplay/hooks/useHomeScreenMusic";
 import { useVolumeControls } from "@feat/gameplay/hooks/useVolumeControls";
@@ -17,7 +16,7 @@ import { getDb } from "@storage/db";
 import type { AppShellOutletContext, ExhibitionGameSetup, SaveRecord } from "@storage/types";
 
 import Navigation from "./Navigation";
-import { AppVolumeBar, Shell, UpdateArea } from "./styles";
+import { Shell, UpdateArea } from "./styles";
 import { useHeaderHeight } from "./useHeaderHeight";
 
 export type { AppShellOutletContext, ExhibitionGameSetup, GameLocationState } from "@storage/types";
@@ -244,22 +243,6 @@ const AppShell: React.FunctionComponent = () => {
     ],
   );
 
-  const masters = (
-    <AppVolumeBar data-testid="app-volume-bar">
-      <VolumeControls
-        showLabels
-        announcementVolume={volume.announcementVolume}
-        alertVolume={volume.alertVolume}
-        musicVolume={volume.musicVolume}
-        onAnnouncementVolumeChange={volume.handleAnnouncementVolumeChange}
-        onAlertVolumeChange={volume.handleAlertVolumeChange}
-        onMusicVolumeChange={volume.handleMusicVolumeChange}
-        onToggleAnnouncementMute={volume.handleToggleAnnouncementMute}
-        onToggleAlertMute={volume.handleToggleAlertMute}
-        onToggleMusicMute={volume.handleToggleMusicMute}
-      />
-    </AppVolumeBar>
-  );
   const preferences = (
     <>
       <RecordingSetting />
@@ -272,14 +255,6 @@ const AppShell: React.FunctionComponent = () => {
       )}
     </>
   );
-  const basicSettings = (
-    <>
-      <h2>Settings</h2>
-      {masters}
-      {preferences}
-    </>
-  );
-
   return (
     <Shell ref={shell}>
       <Navigation
@@ -288,29 +263,21 @@ const AppShell: React.FunctionComponent = () => {
         openSaves={openSaves}
         onPanelChange={setPanelOpen}
         settings={
-          isGameRoute ? (
-            basicSettings
-          ) : (
-            <React.Suspense fallback={<h2>Settings</h2>}>
-              <MenuSettings
-                restoreAnnouncements={
-                  volume.announcementVolume === 0 ? volume.handleToggleAnnouncementMute : undefined
-                }
-                alerts={{
-                  volume: volume.alertVolume,
-                  onVolumeChange: volume.handleAlertVolumeChange,
-                  onToggleMute: volume.handleToggleAlertMute,
-                }}
-                music={{
-                  volume: volume.musicVolume,
-                  onVolumeChange: volume.handleMusicVolumeChange,
-                  onToggleMute: volume.handleToggleMusicMute,
-                }}
-              >
-                {preferences}
-              </MenuSettings>
-            </React.Suspense>
-          )
+          <React.Suspense fallback={<h2>Settings</h2>}>
+            <MenuSettings
+              restoreAnnouncements={
+                volume.announcementVolume === 0 ? volume.handleToggleAnnouncementMute : undefined
+              }
+              alerts={{
+                volume: volume.alertVolume,
+                onVolumeChange: volume.handleAlertVolumeChange,
+                onToggleMute: volume.handleToggleAlertMute,
+              }}
+              music={volume.menuMusic}
+            >
+              {preferences}
+            </MenuSettings>
+          </React.Suspense>
         }
       />
       <GameHeaderActions.Provider value={dialogs}>
