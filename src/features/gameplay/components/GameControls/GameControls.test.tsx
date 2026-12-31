@@ -40,9 +40,16 @@ const onLoaded = vi.hoisted(() => vi.fn());
 vi.mock("@feat/saves/components/SavesModal", () => ({
   default: (props: {
     managedTeam: unknown;
+    currentSaveId: string | null;
+    onSaveIdChange: (id: string | null) => void;
     onLoadSave?: (slot: unknown, onLoaded: () => void) => void;
   }) => (
-    <button onClick={() => props.onLoadSave?.({ id: "save_1" }, onLoaded)}>Load test save</button>
+    <>
+      <button onClick={() => props.onLoadSave?.({ id: "save_1" }, onLoaded)}>Load test save</button>
+      <button onClick={() => props.onSaveIdChange("save_2")}>
+        Save over {props.currentSaveId ?? "nothing"}
+      </button>
+    </>
   ),
 }));
 
@@ -101,6 +108,12 @@ describe("GameControls", () => {
     renderWithContext(<GameControls gameStarted onLoadSave={onLoadSave} />);
     await userEvent.click(await screen.findByText("Load test save"));
     expect(onLoadSave).toHaveBeenCalledWith({ id: "save_1" });
+  });
+
+  it("remembers the save made in the saves window, so that the next one goes over it", async () => {
+    renderWithContext(<GameControls gameStarted />);
+    await userEvent.click(await screen.findByRole("button", { name: "Save over nothing" }));
+    expect(screen.getByRole("button", { name: "Save over save_2" })).toBeInTheDocument();
   });
 
   it.each([
