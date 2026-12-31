@@ -1,15 +1,13 @@
 import type { ThrownPitch } from "@blipit/scene3d/renderer/zone/thrownPitch";
 import { thrownPitch } from "@blipit/scene3d/renderer/zone/thrownPitch";
-import type { PlayEvent, RecordedPitch } from "@feat/gameplay/context/playEvents";
+import type { PitchEvent, PlayEvent, RecordedPitch } from "@feat/gameplay/context/playEvents";
 
 import { makeEngineTeams, startEngineGame } from "@test/helpers/engine";
 import { takeTurn } from "@test/helpers/takeTurn";
 
 import { closeLookOf } from "../../closePitch/closeLook";
-import { buildPlayScript } from "../../timeline/buildScript";
+import { filmWhere } from "../../regressions/games.testHelper";
 import type { PlayScript } from "../../timeline/playScript";
-import type { Stage } from "../../timeline/stage";
-import { stageAfter } from "../../timeline/stage";
 
 export interface Filmed {
   script: PlayScript;
@@ -19,11 +17,11 @@ export interface Filmed {
   close: boolean;
 }
 
-/** Every pitch of an engine session that got to the plate. Half the hitters may be lefties. */
-export const filmGame = async (
+/** Every play of an engine session. Half the hitters may be lefties. */
+export const playPitches = async (
   seed: number,
   { lefties = false }: { lefties?: boolean } = {},
-): Promise<Filmed[]> => {
+): Promise<PlayEvent[]> => {
   const teams = makeEngineTeams();
   if (lefties)
     for (const side of teams.playerOverrides)
@@ -37,15 +35,19 @@ export const filmGame = async (
     events.push(...game.events().filter(({ seq }) => seq > last));
   });
   await takeTurn();
-  let stage: Stage | null = null;
-  const filmed: Filmed[] = [];
-  for (const event of events) {
-    const script = buildPlayScript(event, { stage, pacing: "realistic" });
-    stage = stageAfter(script);
-    const pitch = thrownPitch(script);
-    if (event.kind !== "pitch" || !event.recorded || !pitch) continue;
-    const close = closeLookOf(event) !== null;
-    filmed.push({ script, pitch, recorded: event.recorded, close });
-  }
-  return filmed;
+  return events;
 };
+
+/** The pitches a test is about, if they got to the plate. */
+export const filmPitches = (
+  events: PlayEvent[],
+  wanted: (event: PitchEvent) => boolean,
+): Filmed[] =>
+  filmWhere(events, (event) => event.kind === "pitch" && !!event.recorded && wanted(event)).flatMap(
+    (script) => {
+      const { event } = script;
+      const pitch = thrownPitch(script);
+      if (event.kind !== "pitch" || !event.recorded || !pitch) return [];
+      return [{ script, pitch, recorded: event.recorded, close: closeLookOf(event) !== null }];
+    },
+  );
