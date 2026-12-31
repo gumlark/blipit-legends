@@ -9,7 +9,7 @@ import {
 } from "@blipit/scene3d/field/geometry";
 import type { MotionName } from "@blipit/scene3d/motion/types";
 import { CameraRig } from "@blipit/scene3d/renderer/cameras/CameraRig";
-import { sampleActor, sampleRoot, toWorld } from "@blipit/scene3d/timeline/sampling";
+import { sampleRoot, toWorld } from "@blipit/scene3d/timeline/sampling";
 import type { ActorTrack, UmpireCall } from "@blipit/scene3d/timeline/types";
 import { PerspectiveCamera, Vector3 } from "three";
 import { beforeAll, describe, expect, it } from "vitest";
@@ -72,8 +72,9 @@ describe.each(["realistic", "brisk", "fast"] as const)("umpires at %s speed", (p
     "keeps every call that is heard, and the play it is about, in a %s picture",
     async (_, aspect) => {
       const camera = new PerspectiveCamera(30, aspect, 0.3, 900);
+      const projected = new Vector3();
       const inside = (point: Vec3): boolean => {
-        const { x, y, z } = new Vector3(...point).project(camera);
+        const { x, y, z } = projected.set(...point).project(camera);
         return Math.abs(x) < 0.97 && Math.abs(y) < 0.97 && z < 1;
       };
       const missed: string[] = [];
@@ -99,16 +100,20 @@ describe.each(["realistic", "brisk", "fast"] as const)("umpires at %s speed", (p
           for (let t = called - 1.5; t < Math.min(script.duration, called + 1.1); t += FRAME) {
             rig.update({ script, time: t, replaying: false }, "auto", FRAME);
             camera.updateMatrixWorld();
-            const { root, scale } = sampleActor(by, t);
-            const [feet, chest, cap] = [0, 1.3, 1.8].map((y) => toWorld(root, scale, [0, y, 0]));
-            const height = (up(cap, camera) - up(feet, camera)) / 2;
-            if (t >= called && inside(chest) && height > TALL) seconds += FRAME;
+            // Only the root and height place these reference points. No joint pose is needed.
+            if (t >= called) {
+              const root = sampleRoot(by, t);
+              const scale = by.physique.height;
+              const [feet, chest, cap] = [0, 1.3, 1.8].map((y) => toWorld(root, scale, [0, y, 0]));
+              const height = (up(cap, camera) - up(feet, camera)) / 2;
+              if (inside(chest) && height > TALL) seconds += FRAME;
+            }
             if (bag && t > called - 0.3 && t < called + 0.5 && inside([bag[0], 0.1, bag[1]]))
               play += FRAME;
             if (t > called - 0.8 && t < called)
               people.forEach((track, i) => {
-                const { root: body, scale: size } = sampleActor(track, t);
-                if (inside(toWorld(body, size, [0, 1, 0]))) seen[i] += FRAME;
+                if (inside(toWorld(sampleRoot(track, t), track.physique.height, [0, 1, 0])))
+                  seen[i] += FRAME;
               });
           }
           const where = label(script, call, called);
@@ -163,9 +168,11 @@ describe.each(["realistic", "brisk", "fast"] as const)("umpires at %s speed", (p
           );
           if (jump > 0.05) wrong.push(`${label(script, track.role, 0)}: ${jump.toFixed(1)} m`);
         }
+        let previous = sampleRoot(track, 0).at;
         for (let t = FRAME; t < script.duration; t += FRAME) {
-          const speed =
-            metresBetween(sampleRoot(track, t).at, sampleRoot(track, t - FRAME).at) / FRAME;
+          const now = sampleRoot(track, t).at;
+          const speed = metresBetween(now, previous) / FRAME;
+          previous = now;
           if (speed > 7) wrong.push(`${label(script, track.role, t)}: ${speed.toFixed(1)} m/s`);
         }
       }

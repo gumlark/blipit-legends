@@ -3,6 +3,7 @@ import { playerLooks } from "@blipit/league";
 import { useCustomTeams } from "@shared/hooks/useCustomTeams";
 import { autoTeamColors } from "@shared/utils/teamColors";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import type * as React from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -370,6 +371,24 @@ describe("team colors in the editor", () => {
     expect(screen.getByTestId("ct-color-main").textContent).toContain("Main color: Custom");
     await save();
     expect(updateTeam.mock.calls[0][1].colors.primary).toBe("#123456");
+  });
+
+  it("clears the contrast warning and keeps keyboard focus after restoring automatic colors", async () => {
+    const user = userEvent.setup();
+    show({ ...team, colors: { primary: "#9d1c2b", secondary: "#f0b323" } });
+    const status = (part: string) =>
+      within(screen.getByTestId("ct-color-" + part)).getByRole("status");
+    await user.click(swatch("accent", "Crimson"));
+    expect(status("accent")).toHaveTextContent("hard to read");
+    await user.click(swatch("accent", "White"));
+    expect(status("accent")).toBeEmptyDOMElement();
+    await user.click(swatch("main", "Yellow"));
+    expect(status("main")).toHaveTextContent("On the road it wears gray");
+    const reset = screen.getByTestId("custom-team-colors-reset");
+    reset.focus();
+    await user.keyboard("{Enter}");
+    expect(reset).toHaveAttribute("aria-disabled", "true");
+    expect(reset).toHaveFocus();
   });
 
   it("goes back to the automatic colors", () => {
