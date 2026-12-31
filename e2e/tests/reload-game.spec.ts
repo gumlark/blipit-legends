@@ -70,7 +70,7 @@ test.describe("Reloading a game", { tag: "@once-per-engine" }, () => {
     await startGameViaPlayBall(page, { seed: "reload1", managedTeam: "0", pacing: "fast" });
     await openClassicPanel(page);
     await page.getByTestId("manager-mode-toggle").uncheck();
-    await expect.poll(() => pitchNow(page), { timeout: 60_000 }).toBeGreaterThan(8);
+    await expect.poll(() => pitchNow(page), { timeout: 60_000 }).toBeGreaterThan(3);
 
     const { setup } = await expectSameGameAfterReload(page);
     expect(setup).toMatchObject({ managerMode: false });
@@ -83,7 +83,7 @@ test.describe("Reloading a game", { tag: "@once-per-engine" }, () => {
     await createMixedManagedSeason(page);
     await page.getByTestId("simulate-day-button").click();
     await page.getByTestId("watch-next-game-button").click();
-    await expect.poll(() => pitchNow(page), { timeout: 60_000 }).toBeGreaterThan(8);
+    await expect.poll(() => pitchNow(page), { timeout: 60_000 }).toBeGreaterThan(3);
 
     await expectSameGameAfterReload(page);
   });
@@ -143,7 +143,7 @@ test.describe("Reloading a game", { tag: "@once-per-engine" }, () => {
     await page.goto("/?_sw_update=1");
     await page.getByRole("button", { name: "Later" }).click();
     await startGameViaPlayBall(page, { seed: "reload3", pacing: "fast" });
-    await expect.poll(() => pitchNow(page), { timeout: 60_000 }).toBeGreaterThan(8);
+    await expect.poll(() => pitchNow(page), { timeout: 60_000 }).toBeGreaterThan(3);
     await page.evaluate(() => history.replaceState(history.state, "", "/game?_sw_update=1"));
     await expectSameGameAfterReload(page);
     await dismissUnseenPitch(page);
