@@ -67,9 +67,7 @@ const tuckHair = (
   { lining, gap }: NonNullable<HairJob["hat"]>,
   looseness: number,
 ): Float32Array => {
-  const tucked = settleHead(
-    tuckUnder(unsettleHead(position), lining, gap * 0.4, undefined, looseness),
-  );
+  const tucked = settleHead(tuckUnder(unsettleHead(position), lining, gap * 0.4, looseness));
   return position.map((value, i) => (position[i - (i % 3) + 1] > ABOVE_NECK ? tucked[i] : value));
 };
 export const tuckPaths = (paths: Vector[][], hat: HairJob["hat"], looseness: number): void => {

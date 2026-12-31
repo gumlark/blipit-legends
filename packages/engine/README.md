@@ -110,6 +110,8 @@ Revision 29 has every pitcher in a game throw his pitches by the forces worked o
 
 Revision 30 has the catcher and the plate umpire in a new mask. The helmet under it is up to 2 cm bigger and has a short bill at the back, and `physics/headgearPoints.ts` follows its shape, so a foul tip can meet it a little earlier or come off it another way.
 
+Revision 31 has a batting helmet that fits: 2 cm narrower and closer behind the head, and so is the one under the catcher's and the plate umpire's regular mask. `physics/headgearPoints.ts` follows its shape, so a ball that only just met it can miss it, or come off it another way.
+
 ### Saving
 
 `saveGame(running)` gives plain data that can be written after every pitch, or in the middle of a play. The positions kept for the picture (`tracks`) are left out, because they are far bigger than the rest. Once the game is over, `snapshot` is `null` and the box score remains.
