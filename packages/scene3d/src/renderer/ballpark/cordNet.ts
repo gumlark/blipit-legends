@@ -108,9 +108,9 @@ const FINE = 0.1;
 const ROUND = 0.04;
 /** The corners along one side of the fine piece. One is right at the ball, or the net would stop short of it. */
 const fineLines = (from: number, ball: number, to: number): number[] => [
-  ...stops(from, ball - ROUND, FINE),
+  ...(ball - ROUND > from ? stops(from, ball - ROUND, FINE) : ball > from ? [from] : []),
   ball,
-  ...stops(ball + ROUND, to, FINE),
+  ...(ball + ROUND < to ? stops(ball + ROUND, to, FINE) : ball < to ? [to] : []),
 ];
 /** Metres in which the fine piece takes over from the rest of the net. */
 const BLEND = 0.8;
@@ -193,7 +193,7 @@ const ROUNDS = 0.07;
 const PUSHES = 0.45;
 
 /** Lays the cords around the back of a ball that they hold. */
-const wrap = ({ places }: Drawn, [bx, by, bz]: Vec3, way: Vec3): void => {
+const wrap = ({ places, corners }: Drawn, [bx, by, bz]: Vec3, way: Vec3): void => {
   const close: { i: number; beside: number; out: number }[] = [];
   let [middle, least] = [0, Infinity];
   for (let i = 0; i < places.length / 3; i++) {
@@ -210,6 +210,7 @@ const wrap = ({ places }: Drawn, [bx, by, bz]: Vec3, way: Vec3): void => {
   const push = middle < -PUSHES ? 0 : ON_BALL * near(1 - Math.max(0, middle) / ON_BALL) + more;
   const wide = ROUNDS + more / 2;
   for (const { i, beside, out } of close) {
+    if (corners[i]!.still[1] === NET_HEIGHT) continue;
     const curve = out + push * Math.exp(-((beside / wide) ** 2));
     const back = beside < ON_BALL ? Math.sqrt(ON_BALL ** 2 - beside ** 2) : -Infinity;
     const moves = Math.max(curve, push > 0 ? back : -Infinity) - out;
