@@ -159,7 +159,8 @@ export default defineConfig(({ mode }) => ({
       injectRegister: false,
       manifest: false,
       injectManifest: {
-        rollupFormat: "es",
+        // The browser registers sw.js as a classic worker. Bundle it as one script.
+        rollupFormat: "iife",
         maximumFileSizeToCacheInBytes: MAX_RAPIER_BYTES,
         manifestTransforms: [
           (entries) =>
