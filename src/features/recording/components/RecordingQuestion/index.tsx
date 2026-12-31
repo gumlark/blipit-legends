@@ -14,6 +14,8 @@ import { Answer, Answers, CloseButton, Links, Question, Words } from "./styles";
  */
 const RecordingQuestion: React.FunctionComponent = () => {
   const answer = React.useSyncExternalStore(onAnswer, currentAnswer);
+  // Followed too: on a new address it can only be asked once the old one has answered.
+  const askable = React.useSyncExternalStore(onAnswer, canAsk);
   const [height, setHeight] = React.useState(0);
 
   // The question lies over the page. Room below the menu lets all of it scroll into view.
@@ -24,7 +26,7 @@ const RecordingQuestion: React.FunctionComponent = () => {
     return () => observer.disconnect();
   }, []);
 
-  if (!canAsk() || answer !== undefined) return null;
+  if (!askable || answer !== undefined) return null;
 
   return (
     <>

@@ -39,6 +39,32 @@ const read = (store: Storage, key: string) => {
   }
 };
 
+const validNote = (note: { first?: unknown; made?: unknown; day?: unknown } | null) =>
+  validDate(note?.made) && validDate(note.day) && note.day >= note.made && validWeek(note.first);
+
+/** The dates of past visits, to hand on to another address. Null when none are kept. */
+export const readVisitDates = (win: Window): string | null => {
+  const note = read(win.localStorage, DATES);
+  return validNote(note) ? JSON.stringify(note) : null;
+};
+
+/**
+ * Takes over the dates from the address a player moved from, so that they don't count as new.
+ * Only an older history replaces what is noted here, and nothing is noted for an opt-out.
+ */
+export const takeVisitDates = (win: Window, dates: string): void => {
+  try {
+    const old = JSON.parse(dates);
+    const here = read(win.localStorage, DATES);
+    if (!validNote(old) || win.localStorage.getItem("blipit:countingOff") === "1") return;
+    if (validNote(here) && here.made <= old.made) return;
+    const day = validNote(here) && here.day > old.day ? here.day : old.day;
+    win.localStorage.setItem(DATES, JSON.stringify({ first: old.first, made: old.made, day }));
+  } catch {
+    /* Damaged or blocked: this address keeps its own. */
+  }
+};
+
 export function createVisit(win: Window, report: Reporter, mayRemember: boolean) {
   const canSend = report.canSend;
   let playedBefore = false;

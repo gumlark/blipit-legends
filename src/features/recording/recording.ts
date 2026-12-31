@@ -8,7 +8,7 @@ type Answer = NonNullable<Reporter["answer"]>;
 const reporterToAsk = (): Reporter | undefined => {
   const reporter = window.blipitReport;
   const isLive = !reporter?.environment || reporter.environment === "production";
-  return QUESTION_IS_ON && isLive && !reporter?.isTest ? reporter : undefined;
+  return QUESTION_IS_ON && isLive && !reporter?.isTest && !reporter?.held ? reporter : undefined;
 };
 
 let wanted = false;
@@ -16,7 +16,7 @@ let recorderAsked = false;
 const listeners = new Set<() => void>();
 
 /** Starts or stops recording, whichever the answer now calls for. */
-const follow = (): void => {
+export const followAnswer = (): void => {
   const reporter = reporterToAsk();
   wanted = reporter?.answer === "yes" && reporter.canSend?.() !== false;
   if (reporter && (wanted || recorderAsked)) {
@@ -41,7 +41,7 @@ export const onAnswer = (listener: () => void): (() => void) => {
 export const answerQuestion = (answer: Answer): void => {
   if (currentAnswer() === answer) return;
   reporterToAsk()?.setAnswer(answer);
-  follow();
+  followAnswer();
 };
 
 /** Records a player who said yes before, and follows an answer given in another tab. */
@@ -49,15 +49,15 @@ export const startRecordingIfAllowed = (): void => {
   const lookAgain = () => {
     const before = currentAnswer();
     reporterToAsk()?.readAnswer();
-    if (currentAnswer() !== before) follow();
+    if (currentAnswer() !== before) followAnswer();
   };
   window.addEventListener("storage", (event) => {
     if (!event.key || event.key === "blipit:recordingAnswer" || event.key === "blipit:countingOff")
       lookAgain();
   });
-  window.addEventListener("online", follow);
-  window.addEventListener("offline", follow);
+  window.addEventListener("online", followAnswer);
+  window.addEventListener("offline", followAnswer);
   // A page that comes back as it was left has missed those messages.
   window.addEventListener("pageshow", (event) => event.persisted && lookAgain());
-  follow();
+  followAnswer();
 };

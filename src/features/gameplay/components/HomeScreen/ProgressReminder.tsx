@@ -10,7 +10,7 @@ import {
   VERIFIED_DESTINATION,
 } from "@storage/progressReminder";
 
-const Notice = styled.section`
+export const Notice = styled.section`
   display: flex;
   flex-wrap: wrap;
   align-items: center;

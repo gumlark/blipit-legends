@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-94 -151 244 244"><title>BlipIt Hockey Dynasty</title>
+  <!-- A vented hockey helmet with an inset wraparound visor and an ear guard. -->
+  <path fill="#5cdff9" d="M-69-32C-79-94-39-138 26-138c56 0 92 28 98 73q2 11-9 10L-2-51q-11 1-12 11l-3 20q-1 11-12 10l-25-2q-13-1-15-20Z"/>
+  <path d="M-67-63Q-6-83 121-78L124-65Q40-67-69-46Z" fill="#2184cb"/>
+  <path d="M-40-86l19-6m-6-17 18-5m51 10h17m14 1 11 1" stroke="#0a2846" stroke-width="8" stroke-linecap="round"/>
+  <circle cx="-43" cy="-33" r="11" fill="#0a2846"/>
+  <path fill="#249be1" d="M-5-39q1-6 8-6l122-5q7 0 6 7l-4 18q-2 11-17 13l-47 4q-11 0-18-6l-6-5q-6-4-11 1l-4 4q-6 6-18 4l-8-2q-7-2-6-11Z"/>
+  <path d="M56-20l17-17m0 15 15-15" fill="none" stroke="#b7f4ff" stroke-width="6" stroke-linecap="round"/>
+  <!-- Hockey tape follows the ends of the curled moustache. -->
+  <g transform="translate(28 31)">
+    <path fill="#FCEBC8" d="M0-8C12-24 38-24 56-6 68 6 82 10 89 1 94-6 90-13 83-13 72-13 69-27 81-30 101-34 116-14 110 10 102 38 72 50 42 43 22 38 8 29 0 16-8 29-22 38-42 43-72 50-102 38-110 10-116-14-101-34-81-30-69-27-72-13-83-13-90-13-94-6-89 1-82 10-68 6-56-6-38-24-12-24 0-8Z"/>
+    <path d="M42-4 30 25M54 6 45 32M67 14 61 35M-42-4-30 25M-54 6-45 32M-67 14-61 35" stroke="#2184cb" stroke-width="6.8" stroke-linecap="round" fill="none"/>
+  </g>
+  <circle cx="28" cy="8" r="17" fill="#f6a62a"/>
+</svg>

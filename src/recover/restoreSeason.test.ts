@@ -7,7 +7,7 @@ import { Dexie } from "dexie";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { _resetDbSingletonForTests, getDb } from "@storage/db";
-import { databaseName, directory } from "@storage/progressProfile";
+import { databaseName, directory, PROFILE_KEY } from "@storage/progressProfile";
 import { describeSeason, expectSameSeason, startSeason } from "@test/helpers/wholeSeason";
 import { playMadeUpGame } from "@test/safetyNet/madeUpGame";
 
@@ -117,7 +117,7 @@ it("changes nothing for a file that is damaged or from a newer version", async (
   await expectUnchanged();
 }, 60_000);
 
-it.each(["while the records are written", "while the settings change"])(
+it.each(["before it begins", "while the records are written", "while the settings change"])(
   "keeps what was there when a restore stops %s",
   async (when) => {
     const { file, expectUnchanged } = await playOnAfterBackup();
@@ -136,7 +136,7 @@ it.each(["while the records are written", "while the settings change"])(
     } else {
       // The settings have changed, and only the note of which database is in use is missing.
       const real = localStorage;
-      const full = (value: string) => value.includes("ballgameimport");
+      const fullAt = when.includes("settings") ? PROFILE_KEY : "blipit:unfinished-copy";
       vi.stubGlobal("localStorage", {
         get length() {
           return real.length;
@@ -145,19 +145,22 @@ it.each(["while the records are written", "while the settings change"])(
         getItem: (key: string) => real.getItem(key),
         removeItem: (key: string) => real.removeItem(key),
         setItem: (key: string, value: string) => {
-          if (full(value)) throw new DOMException("full", "QuotaExceededError");
+          if (key === fullAt && value.includes("ballgameimport"))
+            throw new DOMException("full", "QuotaExceededError");
           real.setItem(key, value);
         },
       });
     }
-    await expect(restore(copy)).rejects.toThrow(/full|save every record/i);
+    await expect(restore(copy)).rejects.toThrow(
+      /ran out of room.*check that your games still open/,
+    );
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
     await expectUnchanged();
     // The half copy is gone, but for RxDB's own note of it.
     const left = (await indexedDB.databases()).map(({ name }) => name!);
     const tables = left.filter((name) => /import(?!.*_rxdb_internal$)/.test(name));
-    if (when.includes("records")) expect(tables).toEqual([]);
+    expect(tables).toEqual([]);
 
     // And nothing is in the way of trying again.
     await _resetDbSingletonForTests();
@@ -167,3 +170,29 @@ it.each(["while the records are written", "while the settings change"])(
   },
   60_000,
 );
+
+it("takes the file of a copy again when the browser erased what it had saved", async () => {
+  await startSeason("erased");
+  await _resetDbSingletonForTests();
+  const file = await backupFile();
+  await clearDevice();
+  const first = await restore(await reviewFile(buffer(file)));
+  await expect(restore(await reviewFile(buffer(file)))).rejects.toThrow(/already in use/);
+
+  // The databases go, and the list of games in local storage stays.
+  await _resetDbSingletonForTests();
+  for (const { name } of await indexedDB.databases()) await Dexie.delete(name!);
+  expect(directory().active.name).toBe(first);
+
+  const second = await restore(await reviewFile(buffer(file)));
+  expect(second).not.toBe(first);
+  expect(Object.keys((await describeNow()).games).length).toBeGreaterThan(0);
+  // The same when the lost copy is among the earlier ones.
+  await _resetDbSingletonForTests();
+  for (const { name } of await indexedDB.databases()) await Dexie.delete(name!);
+  localStorage.setItem(
+    PROFILE_KEY,
+    JSON.stringify({ active: { name: "ballgame" }, previous: directory().previous }),
+  );
+  await expect(restore(await reviewFile(buffer(file)))).resolves.toBeTruthy();
+}, 60_000);

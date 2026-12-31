@@ -4,7 +4,44 @@ export const CAPTURED_AT = "blipit:progress-copy-at";
 export const REMIND_AFTER = "blipit:progress-remind-after";
 // Only for deciding where an existing shortcut opens. Never grants removal.
 export const SHORTCUT_COPY = "blipit:shortcut-copy";
-const MONTH = 30 * 24 * 60 * 60 * 1000;
+/** On the new address: when to ask the old one again whether there are games to bring over. */
+export const ASK_OLD_AFTER = "blipit:ask-old-address-after";
+const DAY = 24 * 60 * 60 * 1000;
+const MONTH = 30 * DAY;
+
+/** Set once the new address has tried to copy the games by itself. */
+const TRIED_BY_ITSELF = "blipit:copied-on-first-visit";
+
+/** True only the first time, so that a copy which fails never sends the player there again. */
+export function mayCopyByItself(): boolean {
+  try {
+    if (localStorage.getItem(TRIED_BY_ITSELF)) return false;
+    localStorage.setItem(TRIED_BY_ITSELF, String(Date.now()));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** The games were brought over, or a file of them was opened. Asking again would only confuse. */
+export const NEVER_AGAIN = Number.MAX_SAFE_INTEGER;
+
+export function askOldAddressAgainIn(days: number) {
+  try {
+    const at = days === NEVER_AGAIN ? NEVER_AGAIN : Date.now() + days * DAY;
+    localStorage.setItem(ASK_OLD_AFTER, String(at));
+  } catch {
+    // Without storage it asks at every visit.
+  }
+}
+
+export function mayAskOldAddress(): boolean {
+  try {
+    return !(Number(localStorage.getItem(ASK_OLD_AFTER)) > Date.now());
+  } catch {
+    return false;
+  }
+}
 
 /** Only the matching receiving window can confirm a transfer. Opening recovery, downloading
  * a file, or pressing Send is insufficient. Use the start of the snapshot, not the reply. */
