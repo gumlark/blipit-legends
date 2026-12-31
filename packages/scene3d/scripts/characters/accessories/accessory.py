@@ -20,7 +20,12 @@ def pack(part):
         shading.append(normals(v, f) if smooth is None else smooth)
         zones.extend([ZONES.index(zone)] * len(v))
         offset += len(v)
-    return np.vstack(points) / 1000, np.vstack(faces), np.vstack(shading), np.array(zones)
+    return (
+        np.vstack(points) / 1000,
+        np.vstack(faces),
+        np.vstack(shading),
+        np.array(zones),
+    )
 
 
 def material(name, color, roughness, metallic=0.0, opacity=1.0):
@@ -52,10 +57,16 @@ def save(style, level, parts, materials, fits=None):
             np.testing.assert_array_equal(indices, f)
             offsets[:, j] = target - p
         writer.mesh(
-            name, f, p, n, np.zeros((count, 2)),
+            name,
+            f,
+            p,
+            n,
+            np.zeros((count, 2)),
             np.tile([HEAD, 0, 0, 0], (count, 1)),
             np.tile([1.0, 0, 0, 0], (count, 1)),
-            zones, offsets, list(fits),
+            zones,
+            offsets,
+            list(fits),
         )
         writer.meshes[i]["primitives"][0]["material"] = i
         triangles += len(f)
@@ -72,7 +83,10 @@ def save(style, level, parts, materials, fits=None):
     text += b" " * (-len(text) % 4)
     size = len(raw) - length + len(text)
     path.write_bytes(
-        raw[:8] + struct.pack("<II", size, len(text)) + raw[16:20] + text + raw[20 + length :]
+        raw[:8]
+        + struct.pack("<II", size, len(text))
+        + raw[16:20]
+        + text
+        + raw[20 + length :]
     )
     print(style, level, triangles, size)
-

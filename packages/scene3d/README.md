@@ -128,6 +128,8 @@ A world lives in WebAssembly's memory, which nobody clears up: whatever makes on
 
 ## Where the models come from
 
+The [player accessories](scripts/characters/accessories/README.md) use the catcher kits' head binding and three levels of detail. Their build instructions cover how to fit eyewear and cloth to a bare head, cap or batting helmet.
+
 Every model, picture and recorded movement is listed with its source and license in [assets.md](../../docs/broadcast/assets.md) and on the game's Credits page. License files are beside what they cover: `public/broadcast/characters/LICENSE-rocketbox.txt`, `public/broadcast/ballpark/LICENSE.txt` and `src/motion/recorded/LICENSES.md`. Record a new one there before you commit it.
 
 ### How the clothes stay together
