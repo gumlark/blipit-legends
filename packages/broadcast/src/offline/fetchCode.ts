@@ -7,10 +7,14 @@ import { setPageOutdated } from "./pageVersion";
 /** The picture's own code, which radio never needs. */
 const PICTURE = /^assets\/broadcast\/stadium-[^/]*\.js$/;
 
+// Only the 3D scene requests this table. Missing it leaves the recorded swing available.
+const OPTIONAL_SWINGS = /^assets\/broadcast\/swings-[^/]+\.js$/;
+
 const codeIn = ({ files }: OfflineList, picture: boolean): string[] =>
   files
     .map((file) => file.path)
     .filter((path) => /^assets\/broadcast\/.*\.js$/.test(path))
+    .filter((path) => !OPTIONAL_SWINGS.test(path))
     .filter((path) => picture || !PICTURE.test(path));
 
 const savedCode = async (): Promise<Set<string>> => {

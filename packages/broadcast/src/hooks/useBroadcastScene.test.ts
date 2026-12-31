@@ -1,3 +1,4 @@
+import { loadRealSwings } from "@blipit/scene3d/motion";
 import type { TimeOfDay } from "@blipit/scene3d/renderer/types";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -10,6 +11,9 @@ import { teamLooks } from "../renderer/scene/teamLooks";
 import { BroadcastScene } from "../renderer/stadium";
 import { useBroadcastScene } from "./useBroadcastScene";
 
+vi.mock(import("@blipit/scene3d/motion"), () => ({
+  loadRealSwings: vi.fn<typeof loadRealSwings>(async () => {}),
+}));
 vi.mock("@feat/gameplay/context/gamePlace", () => ({ useGamePlace: () => ({ attendance }) }));
 const attendance = { seed: 4, share: 0.75 };
 vi.mock("../renderer/stadium", () => {
@@ -101,6 +105,14 @@ describe("a phone that can't carry the picture that was chosen", () => {
     vi.mocked(BroadcastScene.create).mockReset();
     localStorage.clear();
     lost.length = 0;
+  });
+
+  it("shows the stadium when the optional swing table cannot load", async () => {
+    vi.mocked(loadRealSwings).mockClear().mockRejectedValueOnce(new TypeError("offline"));
+    const { result, create } = open(async () => ({}) as Scene);
+    await waitFor(() => expect(result.current.status.phase).toBe("ready"));
+    expect(loadRealSwings).toHaveBeenCalledOnce();
+    expect(create).toHaveBeenCalledOnce();
   });
 
   it("gives up on one that never comes, and has a lighter one ready", async () => {

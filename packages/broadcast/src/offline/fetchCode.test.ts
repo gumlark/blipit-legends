@@ -13,6 +13,7 @@ import { fetchCode } from "./fetchCode";
 const at = (path: string) => new URL(`/${path}`, location.href).href;
 const CODE = "assets/broadcast/index-A.js";
 const PICTURE = "assets/broadcast/stadium-A.js";
+const SWINGS = "assets/broadcast/swings-A.js";
 const LIST = at("broadcast/offline.json");
 const list = JSON.stringify({
   files: [CODE, "broadcast/ballpark/crowd.bin"].map((path) => ({ path, bytes: 1, hash: "a" })),
@@ -54,8 +55,8 @@ describe("getting the 3D code before importing it", () => {
     expect(fetched).toEqual([LIST, at(CODE)]);
   });
 
-  it("leaves out the picture's code for radio", async () => {
-    const files = [CODE, PICTURE].map((path) => ({ path, bytes: 1, hash: "a" }));
+  it("leaves picture code out of radio and optional swing data out of both preflights", async () => {
+    const files = [CODE, PICTURE, SWINGS].map((path) => ({ path, bytes: 1, hash: "a" }));
     site.set(LIST, new Response(JSON.stringify({ files })));
     site.set(at(PICTURE), new Response("code"));
     await fetchCode({ picture: false });
@@ -64,6 +65,15 @@ describe("getting the 3D code before importing it", () => {
     site.set(LIST, new Response(JSON.stringify({ files })));
     site.set(at(CODE), new Response("code"));
     await fetchCode({ picture: true });
+    expect(fetched).toEqual([LIST, at(CODE), at(PICTURE)]);
+  });
+
+  it("still requires the stadium even if the optional swing table is available", async () => {
+    const files = [CODE, PICTURE, SWINGS].map((path) => ({ path, bytes: 1, hash: "a" }));
+    site.set(LIST, new Response(JSON.stringify({ files })));
+    site.set(at(SWINGS), new Response("swings"));
+    site.set(at(PICTURE), new Response("", { status: 404 }));
+    await expect(fetchCode({ picture: true })).rejects.toThrow(PICTURE);
     expect(fetched).toEqual([LIST, at(CODE), at(PICTURE)]);
   });
 
@@ -83,8 +93,8 @@ describe("getting the 3D code before importing it", () => {
     },
   );
 
-  it("requires the full saved picture list, but radio can use its own subset", async () => {
-    const files = [CODE, PICTURE].map((path) => ({ path, bytes: 1, hash: "a" }));
+  it("uses saved radio and picture code offline even without the optional swing table", async () => {
+    const files = [CODE, PICTURE, SWINGS].map((path) => ({ path, bytes: 1, hash: "a" }));
     saved.set(MEDIA_CACHE, new Map([[LIST, JSON.stringify({ files })]]));
     const scripts = new Map([[at(CODE), "radio"]]);
     saved.set(CODE_CACHE, scripts);
