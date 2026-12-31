@@ -51,8 +51,10 @@ A feature that players can use ships with the reports that say whether they do. 
 
 GitHub runs a limited number of jobs at once, shared by several repositories.
 
-- Keep a pull request in draft until it is ready to merge. A draft runs only lint, the unit tests and the build, so run the affected browser tests and screenshots locally first.
-- When a pull request joins a batch with others, turn it back into a draft. The batch runs every check.
+- Keep a pull request in draft until it is ready to merge. A draft runs only lint, the short unit tests and the build, so run the affected long tests (`scripts/long-unit-tests.json`), browser tests and screenshots locally first.
+- A small piece that is meant for a batch (looks, screens, sounds, documents) points at the batch's branch from the start, so it has no round of its own. Test it locally and have it reviewed all the same.
+- A change to the engine, saves, privacy or the service worker points at `master` and gets a full round of its own before it joins a batch. A fault there has to be easy to pin down.
+- When a pull request joins a batch with others, turn it back into a draft. The batch runs every check. In its last round, start "3D Browser Tests" by hand on its branch as well, and merge once they have passed.
 - Details: `docs/e2e-testing.md`, under "CI".
 
 ---
