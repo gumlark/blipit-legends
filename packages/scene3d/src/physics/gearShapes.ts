@@ -1,7 +1,7 @@
 /**
  * Masks, helmets and caps for physics, in mm around their middle: pieces without a hollow, each with
  * a panel that meets the air (its middle, the way it faces, and cm²), and the cloth of a cap's crown.
- * Made from the models by packages/broadcast/src/regressions/gearShapes.test.ts. Don't edit.
+ * Made from the models by packages/broadcast/src/regressions/gearShapes.integration.test.ts. Don't edit.
  */
 interface Piece {
   soft: boolean;
