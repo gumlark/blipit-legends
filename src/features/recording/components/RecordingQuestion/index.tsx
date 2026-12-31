@@ -16,6 +16,12 @@ const RecordingQuestion: React.FunctionComponent = () => {
   const answer = React.useSyncExternalStore(onAnswer, currentAnswer);
   const [height, setHeight] = React.useState(0);
   const [more, setMore] = React.useState(false);
+  const counts = React.useRef<HTMLParagraphElement>(null);
+
+  // On a phone held sideways the details would open out of sight.
+  React.useEffect(() => {
+    if (more) counts.current?.scrollIntoView({ block: "nearest" });
+  }, [more]);
 
   // The question lies over the page. Room below the menu lets all of it scroll into view.
   const measure = React.useCallback((question: HTMLElement | null) => {
@@ -47,7 +53,7 @@ const RecordingQuestion: React.FunctionComponent = () => {
             Your taps and scrolling show us what works. A cookie remembers you across BlipIt sports
             games. Names and typing stay hidden. Change it in Settings. Under 16? Choose No thanks.
           </p>
-          <p id="recording-counts" hidden={!more}>
+          <p id="recording-counts" ref={counts} hidden={!more}>
             Either way, we count visits, clicks and errors with PostHog, and note your country,
             browser, system and kind of device. We work out the country from your IP address, and
             don’t keep the address with our counts.

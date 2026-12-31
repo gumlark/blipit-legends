@@ -179,6 +179,10 @@ test(
               ),
             ).toBeLessThanOrEqual(1);
           }
+          const more = question.getByRole("button", { name: "What we count anyway" });
+          await more.click();
+          await expect(question.getByText("with PostHog")).toBeInViewport();
+          await more.click();
         });
       }
     }
