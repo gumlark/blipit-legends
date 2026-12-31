@@ -36,6 +36,8 @@ uniform vec4 careSwept[2];
 uniform vec3 careWater;
 // Metres of chalk round the batter's boxes toward first and third, and where the runner's lane begins.
 uniform vec3 careBoxes;
+uniform sampler2D wearMap;
+uniform vec4 wearArea;
 #endif
 float gRough;
 float gBump;
@@ -262,7 +264,21 @@ vec3 groundColor(vec3 world, vec3 toEye) {
   // The batters' feet rub out the inside of the boxes and drag the chalk through the dirt.
   vec2 stand_ = abs(vec2(abs(p.x) - 0.85, p.y + 0.1)) - vec2(0.55, 0.85);
   float trodden = 1.0 - smoothstep(-0.35, 0.45, max(stand_.x, stand_.y) + (mid.b - 0.5) * 0.9);
+  #ifdef BULLPEN
   trodden *= marks;
+  #else
+  // What has been done to it since the first pitch: chalk rubbed off, and dirt dug up.
+  vec2 seen = (p - wearArea.xy) * wearArea.zw;
+  vec2 wear = texture2D(wearMap, seen).rg * step(abs(seen.x - 0.5), 0.5) * step(abs(seen.y - 0.5), 0.5);
+  // Shoes take it unevenly, grain by grain.
+  float grain = smoothstep(0.25, 0.75, near.b * 0.6 + thin * 0.4);
+  float rubbed = clamp(wear.r * (0.45 + 1.1 * grain), 0.0, 1.0);
+  chalk *= 1.0 - rubbed * 0.96;
+  color = mix(color, vec3(0.50, 0.42, 0.36), dirt * smoothstep(0.15, 0.8, rubbed) * smoothstep(0.45, 0.8, near.g) * 0.3);
+  color *= 1.0 - dirt * wear.g * (0.22 + 0.4 * grain);
+  // A box that nobody has stood in yet is as the crew left it.
+  trodden *= smoothstep(0.0, 0.5, wear.g);
+  #endif
   chalk *= 1.0 - trodden * smoothstep(0.30, 0.62, near.b * 0.55 + thin * 0.45) * 0.95;
   float smear = trodden * smoothstep(0.52, 0.78, texture2D(detailMap, p * vec2(0.31, 0.62) + 0.4).b * 0.6 + near.g * 0.5);
   color = mix(color, vec3(0.50, 0.42, 0.36), smear * 0.42);

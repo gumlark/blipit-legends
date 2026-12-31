@@ -22,9 +22,11 @@ import { BAG_HALF, BAG_HEIGHT, bagInset, BASES, RUBBER } from "../../field/geome
 import { FRESH_GROUND, type GroundCare } from "../../field/groundCare";
 import type { ParkDesign } from "./design";
 import { GROUND_DECLARATIONS, groundHeight, MOUND_CENTRE_Z, MOUND_RADIUS } from "./groundShader";
+import { createHomePlate } from "./homePlate";
 import { BULLPEN, distanceToWall, offsetPoint, stops, WALL } from "./layout";
 import { MeshBuilder, type Point } from "./meshBuilder";
 import type { Photos } from "./photos";
+import { createWear, type Scuff } from "./wear";
 
 /** `logos` is a row of two: what is painted on the grass on the third-base side, and on the first. */
 export type GroundPictures = Pick<Photos, "grass" | "clay"> & { logos: Texture };
@@ -143,11 +145,13 @@ const groundMaterial = (
     bullpen,
     care,
     wetness,
+    worn,
   }: {
     bumps: boolean;
     bullpen: boolean;
     care: ReturnType<typeof careUniforms>;
     wetness: { value: number };
+    worn: ReturnType<typeof createWear>;
   },
 ): MeshStandardMaterial => {
   const material = new MeshStandardMaterial({ roughness: 1, metalness: 0 });
@@ -157,7 +161,8 @@ const groundMaterial = (
     shader.uniforms.detailMap = { value: detail };
     shader.uniforms.grassPhoto = { value: pictures.grass };
     shader.uniforms.clayPhoto = { value: pictures.clay };
-    if (!bullpen) Object.assign(shader.uniforms, care, { logoMap: { value: pictures.logos } });
+    if (!bullpen)
+      Object.assign(shader.uniforms, care, worn.uniforms, { logoMap: { value: pictures.logos } });
     shader.uniforms.wallMap = { value: wall.texture };
     shader.uniforms.wallMapFrame = { value: wall.frame };
     shader.uniforms.mowing = { value: ["stripes", "checker", "diamond"].indexOf(design.mowing) };
@@ -202,7 +207,7 @@ vDirt = dirt;
   return material;
 };
 
-/** First, second, third, home and the pitching rubber. */
+/** First, second, third and the pitching rubber; home plate is `homePlate.ts`. */
 const basesGeometry = (): BufferGeometry => {
   const b = new MeshBuilder();
   const white = "#e9e6df";
@@ -216,10 +221,6 @@ const basesGeometry = (): BufferGeometry => {
     0,
     white,
   );
-  const y = 0.012;
-  const w = 0.2159;
-  b.quad([w, y, -w], [w, y, -2 * w], [-w, y, -2 * w], [-w, y, -w], white);
-  b.quad([0, y, 0], [w, y, -w], [-w, y, -w], [0, y, 0], white);
   return b.build();
 };
 
@@ -227,6 +228,9 @@ export interface Ground {
   group: Group;
   /** Shows the infield as the grounds crew and the players have left it by now. */
   tend(care: GroundCare): void;
+  /** Shows the chalk and home plate as the game so far has left them. */
+  wear(scuffs: readonly Scuff[]): void;
+  plate(dirt: number, brushed?: number): void;
   /** Wets grass and dirt alike with this much rain, from 0 to 1. */
   soak(wetness: number): void;
   dispose(): void;
@@ -241,6 +245,8 @@ export const createGround = (
   const wall = createWallMap();
   const wetness = { value: 0 };
   const care = careUniforms();
+  const worn_ = createWear();
+  const home = createHomePlate();
   const tend = ({
     worn,
     lanes,
@@ -258,7 +264,7 @@ export const createGround = (
   };
   tend(FRESH_GROUND);
   const [material, pens] = [false, true].map((bullpen) =>
-    groundMaterial(detail, pictures, wall, design, { bumps, bullpen, care, wetness }),
+    groundMaterial(detail, pictures, wall, design, { bumps, bullpen, care, wetness, worn: worn_ }),
   );
   const white = new MeshStandardMaterial({ vertexColors: true, roughness: 0.7 });
   const group = new Group();
@@ -275,13 +281,19 @@ export const createGround = (
     mesh.receiveShadow = true;
     group.add(mesh);
   }
+  // The plate lies with the bases, with its own paint to get dirty on.
+  parts[2].add(home.mesh);
   return {
     group,
     tend,
+    wear: worn_.paint,
+    plate: home.show,
     soak: (share) => {
       wetness.value = Math.min(1, Math.max(0, share));
     },
     dispose: () => {
+      home.dispose();
+      worn_.dispose();
       parts.forEach((mesh) => mesh.geometry.dispose());
       material.dispose();
       pens.dispose();

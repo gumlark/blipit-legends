@@ -475,6 +475,8 @@ export interface PlayScript<Event extends PlayFacts = PlayFacts> {
   /** Where a batted ball goes; null when nothing was put in play. */
   hit: BattedDirection | null;
   fieldwork?: Fieldwork;
+  /** When the plate umpire sweeps home plate clean, seconds into the play. */
+  brushed?: { from: number; until: number };
   /** From a seat: somebody is not where the last play left them, so time has passed in between. */
   skips?: boolean;
   /** Only before the first pitch: what is up on the screen from when on. */

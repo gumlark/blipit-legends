@@ -64,6 +64,7 @@ import type { RenderScale } from "../../components/settings";
 import { GraphicsLost } from "../../downloadProblem";
 import { LOADED } from "../../loading";
 import { gateOpen } from "../../timeline/bullpen";
+import { chalkWear, plateAt, type PlateDirt, plateDirt } from "../../timeline/chalkWear";
 import { groundCareAt } from "../../timeline/groundCare";
 import type { SavedPlayerLooks } from "../../timeline/physique";
 import type { PlayScript } from "../../timeline/playScript";
@@ -201,6 +202,8 @@ export class BroadcastScene {
   /** Seconds at the start of a play during which nobody should be missing. */
   readonly settingUp = SETTING_UP;
   private calm: boolean;
+  /** The script whose chalk and plate are on the field. */
+  private worn?: { script: PlayScript; plate: PlateDirt };
   private clock = 0;
   private size: readonly [number, number] | null = null;
   private resized = false;
@@ -641,6 +644,12 @@ export class BroadcastScene {
       this.park.turnSign(half);
       this.park.setPlayed(half + Math.min(outs, 2) / 3);
       this.park.tendGround(groundCareAt(frame.script, frame.time));
+      if (this.worn?.script !== frame.script) {
+        const { before } = frame.script.event;
+        this.park.wearGround(chalkWear(before));
+        this.worn = { script: frame.script, plate: plateDirt(before) };
+      }
+      this.park.dirtyPlate(...plateAt(frame.script, frame.time, this.worn.plate));
       // The net says where a ball in it is, so it comes before whatever draws or follows that ball.
       const { inNet = null } = frame.script;
       this.park.pushNet(inNet, inNet ? frame.time - inNet.t : 0);
