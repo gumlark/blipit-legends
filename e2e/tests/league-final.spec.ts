@@ -2,17 +2,14 @@
 import { expect, type Page, test } from "@playwright/test";
 
 import { createAutogenSeason, playPlayoffs } from "../utils/helpers";
+import { answerQuestion } from "../utils/helpers.questions";
 
-const DAYS = 14;
-
+/** One day by itself, as a player begins, and then the other thirteen at once. */
 async function playRegularSeason(page: Page): Promise<void> {
-  const simulateDay = page.getByTestId("simulate-day-button");
-  for (let day = 2; day <= DAYS; day++) {
-    await simulateDay.click();
-    await expect(page.getByText(`Day ${day} / ${DAYS}`)).toBeVisible({ timeout: 30_000 });
-    await expect(simulateDay).toBeEnabled({ timeout: 30_000 });
-  }
-  await simulateDay.click();
+  await page.getByTestId("simulate-day-button").click();
+  await expect(page.getByText("Day 2 / 14")).toBeVisible({ timeout: 30_000 });
+  await page.getByRole("button", { name: "Play to the final", exact: true }).click();
+  await answerQuestion(page, "Play to the final?", "Play to the final");
 }
 
 test(
@@ -25,7 +22,7 @@ test(
     await playRegularSeason(page);
 
     const final = page.getByTestId("final-card");
-    await expect(final).toBeVisible({ timeout: 30_000 });
+    await expect(final).toBeVisible({ timeout: 120_000 });
     await expect(page.getByTestId("simulate-day-button")).toBeHidden();
     await expect(final.getByText(/The first to win two games takes the title/)).toBeVisible();
 
