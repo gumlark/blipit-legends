@@ -107,6 +107,7 @@ export function clearance(win: Window, report: Reporter, permitted: () => boolea
       if (res.status === 202 && matches()) res = await post("lease");
       if (res.status !== 200) {
         checked = undefined;
+        if ((res.status === 401 || res.status === 403) && matches()) report.purgeOffline?.();
         return;
       }
       checked = undefined;
@@ -123,6 +124,7 @@ export function clearance(win: Window, report: Reporter, permitted: () => boolea
       )
         return;
       checked = { ...grant, at: data.checkedAt, until: Date.now() + lifetime };
+      if (!wasAllowed) report.flushOffline?.();
     } catch {
       checked = undefined;
     } finally {

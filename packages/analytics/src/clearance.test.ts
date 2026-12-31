@@ -24,6 +24,8 @@ const fixture = async () => {
       report.answer = answer;
     },
     onProfileChange: vi.fn(),
+    flushOffline: vi.fn(),
+    purgeOffline: vi.fn(),
   });
   const win = {
     navigator: nav,
@@ -191,4 +193,19 @@ it("reads another tab's OK before asking for clearance", async () => {
   });
   f.storage("blipit:recordingAnswer");
   await vi.waitFor(() => expect(f.allowed()).toBe(true));
+});
+
+it("waits through a transient failure, drains on approval and purges on rejection", async () => {
+  const f = await fixture();
+  f.post.mockResolvedValueOnce(new Response(null, { status: 503 }));
+  f.online();
+  await Promise.resolve();
+  expect(f.report.flushOffline).not.toHaveBeenCalled();
+  expect(f.report.purgeOffline).not.toHaveBeenCalled();
+  f.focus();
+  await vi.waitFor(() => expect(f.report.flushOffline).toHaveBeenCalledOnce());
+  f.post.mockResolvedValueOnce(new Response(null, { status: 403 }));
+  f.focus();
+  await vi.waitFor(() => expect(f.report.purgeOffline).toHaveBeenCalledOnce());
+  expect(f.allowed()).toBe(false);
 });

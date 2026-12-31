@@ -46,6 +46,7 @@ export function eligibility(win: Window, HOST: string) {
   return {
     environment,
     isTest,
+    asksForPrivacy,
     mayRemember,
     online: () => navigator.onLine !== false && !asksForPrivacy(),
   };

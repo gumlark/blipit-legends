@@ -1143,3 +1143,27 @@ it("restores the same local visit on reload and Help while linked delivery waits
     expect(next.sent()).toEqual([]);
   }
 });
+
+it("keeps offline permission separate and gates reconnect on live profile clearance", () => {
+  const first = visit(HOME).page.blipitReport!;
+  first.setAnswer("yes");
+  expect(first.offlineGrant?.()).toBeUndefined();
+  const entry = jar.get("blipit_player")!;
+  entry.value = encodeURIComponent(
+    JSON.stringify({ ...JSON.parse(decodeURIComponent(entry.value)), offline: 1 }),
+  );
+  vi.spyOn(profileReadiness, "requiresClearance").mockReturnValue(true);
+  const game = visit(HOME, { onLine: false });
+  const report = game.page.blipitReport!;
+  expect(report.offlineGrant?.()?.browserId).toBe(first.tabId);
+  game.browser.globalPrivacyControl = true;
+  expect(report.offlineGrant?.()).toBeUndefined();
+  game.browser.globalPrivacyControl = false;
+  game.browser.onLine = true;
+  expect(report.offlineGrant?.()?.browserId).toBe(first.tabId);
+  expect(report.canSend()).toBe(false);
+  vi.spyOn(profileReadiness, "profilesEnabled").mockReturnValue(true);
+  expect(report.offlineGrant?.()?.browserId).toBe(first.tabId);
+  report.setAnswer("no");
+  expect(report.offlineGrant?.()).toBeUndefined();
+});

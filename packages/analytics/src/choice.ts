@@ -8,6 +8,7 @@ import type { Answer } from "./types";
  */
 export interface Choice {
   answer: Answer;
+  offline?: true;
   at: number;
 }
 
@@ -54,9 +55,10 @@ const writeCookie = (win: Window, name: string, value: string, lastsMs: number):
 
 export const readChoice = (win: Window): Choice | undefined => {
   try {
-    const { a, at } = JSON.parse(decodeURIComponent(readCookie(win, ANSWER)!));
+    const { a, at, offline } = JSON.parse(decodeURIComponent(readCookie(win, ANSWER)!));
     if (a === "off") return { answer: a, at: Date.now() };
-    if ((a === "yes" || a === "no") && validAge(at)) return { answer: a, at };
+    if ((a === "yes" || a === "no") && validAge(at))
+      return { answer: a, at, ...(a === "yes" && offline === 1 && { offline: true as const }) };
   } catch {
     /* No answer yet, or a damaged one. */
   }
