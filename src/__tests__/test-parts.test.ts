@@ -1,3 +1,5 @@
+import { existsSync } from "node:fs";
+import path from "node:path";
 import { describe, expect, it } from "vitest";
 
 import { deal, listTests, toTryAgain } from "../../scripts/browser-tests.mjs";
@@ -10,6 +12,9 @@ import {
   vitestRuns,
 } from "../../scripts/integration-tests.mjs";
 import { vitestRuns as unitRuns } from "../../scripts/unit-tests.mjs";
+import older from "../../scripts/unit-tests-with-3d.json";
+
+const ROOT = path.resolve(import.meta.dirname, "../..");
 
 const LONG = {
   "src/a.integration.test.ts": 50,
@@ -72,6 +77,14 @@ describe("the unit tests", () => {
 
   it("refuse a folder without tests", () => {
     expect(() => unitRuns(["gone"])).toThrow(/no unit tests/);
+  });
+});
+
+describe("the older unit tests that load 3D", () => {
+  it("are still there, and never become more", () => {
+    expect(older.filter((file) => !existsSync(path.join(ROOT, file)))).toEqual([]);
+    // Lower this when you take a file off the list. New ones mock the 3D: docs/testing.md.
+    expect(older.length).toBeLessThanOrEqual(12);
   });
 });
 

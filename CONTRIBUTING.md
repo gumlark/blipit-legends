@@ -177,6 +177,8 @@ A released number is never used again. Open and installed copies of the game sta
 
 ### What runs on every commit
 
+On a branch from before [#942](https://github.com/gumlark/blipit-legends/pull/942), also in a worktree, Git skips the hook and only prints a hint: join master there before you commit.
+
 The commit hook (`.husky/pre-commit`, which `yarn install` switches on, and lint-staged) works on the files you staged:
 
 1. ESLint and Prettier, which fix what they can.
