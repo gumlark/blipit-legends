@@ -169,9 +169,9 @@ A watched game belongs to the page, and a worker plays along with it (`engineAda
 
 Phones and tablets all follow the same rule, whatever browser they have. Module workers are a normal part of Safari since iOS 15 and of Firefox for Android since 114, but [neither tells a page its memory](https://developer.mozilla.org/en-US/docs/Web/API/Navigator/deviceMemory), and [Safari only ever says 4 or 8 cores](https://bugs.webkit.org/show_bug.cgi?id=233381). So a device goes without a worker only when it says that it is too small (`packages/broadcast/src/roomForWorker.ts`). WebKit's bug reports speak of [about 1.5 GB for a page on an iPhone](https://bugs.webkit.org/show_bug.cgi?id=277848). At an iPhone's size the page with a 3D game and both workers takes 1.0 to 1.25 GB in Chrome, of which the workers are 50 to 100 MB. The graphics take about 300 MB more, which count for another process there. No iPhone was measured.
 
-Skipped league games run in one worker, which gets a game's setup and the manager settings and sends back its final state. The page claims, stores and counts each game. The worker closes ten seconds after a batch. Where the page has to play a skipped game itself, the headless adapter yields through a MessageChannel. `simulation.ts`, `sim/setUpGame.ts` and what they import must stay free of React, the database and other parts of the page. The build gives the worker and the page the same Rapier file, and fails when there are two.
+A skipped league game runs in a worker, which gets the game's setup and the manager settings and sends back its final state. The page claims, stores and counts each game. The workers close ten seconds after a batch. Where the page has to play a skipped game itself, the headless adapter yields through a MessageChannel. `simulation.ts`, `sim/setUpGame.ts` and what they import must stay free of React, the database and other parts of the page. The build gives the worker and the page the same Rapier file, and fails when there are two.
 
-The [3.x proposal](wasm-threading.md) started with that one worker. Live player decisions and shared-memory WebAssembly need separate measurements. Both are deferred.
+The [3.x proposal](wasm-threading.md) started with one such worker. Live player decisions and shared-memory WebAssembly need separate measurements. Both are deferred.
 
 ### `managerModeAllowed` semantics
 
