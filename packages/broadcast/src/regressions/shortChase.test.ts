@@ -65,7 +65,7 @@ const inAir = (track: ActorTrack, from: number, until: number): number => {
 describe("whoever goes a few steps after a ball on the ground", () => {
   const seen = { first: 0, loose: 0 };
 
-  it.each([8, 3, 21, 2, 19])(
+  it.each([8, 3, 21, 2, 19, 1, 4])(
     "takes them on his feet in game %i",
     async (seed) => {
       const engine = await loadGameEngine();

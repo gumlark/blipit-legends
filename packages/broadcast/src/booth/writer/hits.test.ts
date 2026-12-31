@@ -84,14 +84,19 @@ describe("a base hit with more to it", () => {
       }
   });
 
-  it("puts an out at the plate at the plate, by where the runner was tagged", () => {
+  it("puts an out at the base where it was, by where the runner was tagged", () => {
     const runners = hits.filter((e) => typeof outOnHit(e)?.from === "number");
     expect(runners.length).toBeGreaterThan(2);
     for (const event of runners) {
       const at = whereOut(event, outOnHit(event)!);
-      const home = event.recorded!.steps.some((s) => s.type === "threw" && s.to === 4);
-      expect(at).toBe(home ? 3 : 2);
-      expect(anyOf(words(event), OUT_ON_HIT.runner[home ? "home" : "third"])).toBe(true);
+      // To second only for one who went too far and was caught on his way back.
+      const bags = event.recorded!.steps.flatMap((s) =>
+        s.type === "threw" && typeof s.to === "number" ? [s.to] : [],
+      );
+      const bag = bags.at(-1)!;
+      expect(at).toBe(bag - 1);
+      const bank = OUT_ON_HIT.runner[bag === 4 ? "home" : bag === 3 ? "third" : "second"];
+      expect(anyOf(words(event), bank)).toBe(true);
     }
     const stretching = hits.filter((e) => outOnHit(e)?.from === "batter");
     for (const event of stretching) expect(whereOut(event, outOnHit(event)!)).toBe(1);

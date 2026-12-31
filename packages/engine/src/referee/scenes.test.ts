@@ -208,6 +208,33 @@ describe("returning a live ball from the outfield", () => {
       intents: { b: { do: "hold" }, RF: { do: "throw", to: 2 }, "2B": { do: "cover", bag: 2 } },
     });
 
+  it("has whoever waits behind second stay where the throw is going", () => {
+    const [x, z] = BAG_AT[2];
+    const p = play({
+      ball: { mode: "held", by: "LF", since: 0 },
+      firstUp: "LF",
+      handled: ["LF"],
+      fielders: [fielder("LF", -62, -69), fielder("2B", x, z - 0.8)],
+      // The batter comes round second while the throw is in the air.
+      runners: [{ ...runner("b", 0, LEG + 24), touched: 1, pace: 8 }],
+      reached: [{ id: "b", bag: 1, tick: 0 }],
+      intents: {
+        ...{ b: { do: "advance" }, LF: { do: "throw", to: 2 } },
+        "2B": { do: "cover", bag: 2 },
+      },
+    });
+    const facts: PlayFact[] = [];
+    while (!facts.some(({ type }) => type === "fielded") && p.tick < 300) {
+      facts.push(...run(p, 1));
+      expect(p.fielders[1]!.z).toBeLessThan(z);
+    }
+    const [sent, caught] = facts.filter(({ type }) => type === "threw" || type === "fielded");
+    expect(sent).toMatchObject({ type: "threw", by: "LF", to: 2 });
+    const passed = facts.find((f) => f.type === "touched" && f.bag === 2);
+    expect(passed).toBeDefined();
+    expect(caught).toMatchObject({ type: "fielded", by: "2B" });
+  });
+
   it.each([2, "2B"] as const)(
     "allows time to turn and return the ball to %s after a single",
     (to) => {
@@ -1062,6 +1089,7 @@ describe("a ball in a dugout", () => {
     play({
       ball: { mode: "thrown", path: inTheDugout(), to: 3, wild: true },
       throws: 1,
+      lastThrow: { by: change.handled?.[0] ?? "SS", tick: 0 },
       ...change,
     });
 
@@ -1090,6 +1118,57 @@ describe("a ball in a dugout", () => {
     });
     expect(bagsAfter(p)).toEqual([4, 3]);
     expect(p.scored).toMatchObject([{ id: "a" }]);
+  });
+
+  const stands = (id: string, from: 0 | 1 | 2 | 3, bag: 1 | 2 | 3) =>
+    Object.assign(runner(id, from), { touched: bag, along: bag * LEG });
+
+  it("counts from an infielder's first throw once everybody has moved up", () => {
+    const reached = [
+      { id: "a", bag: 2 as const, tick: 0 },
+      { id: "b", bag: 1 as const, tick: 0 },
+    ];
+    const p = thrown({ runners: [stands("a", 1, 2), stands("b", 0, 1)], reached });
+    expect(bagsAfter(p)).toEqual([4, 3]);
+    expect(bagsAfter(thrown({ runners: [stands("b", 0, 1)], reached }))).toEqual([3]);
+  });
+
+  it("counts from the throw when an out was made before it", () => {
+    const out = { id: "a", how: "force" as const, at: 2 as const, credit: ["SS"], tick: 0 };
+    const p = thrown({
+      runners: [{ ...runner("a", 1), done: "out" }, stands("c", 2, 3), runner("b", 0)],
+      reached: [{ id: "c", bag: 3, tick: 0 }],
+      outs: [out],
+    });
+    expect(bagsAfter(p).slice(1)).toEqual([4, 2]);
+  });
+
+  it("counts from the throw, not from the glove or runner it glances off on its way", () => {
+    const p = thrown({
+      runners: [stands("b", 0, 2)],
+      reached: [
+        { id: "b", bag: 1, tick: -3 },
+        { id: "b", bag: 2, tick: 0 },
+      ],
+      lastThrow: { by: "LF", tick: -2 },
+      ball: { mode: "loose", path: inTheDugout() },
+      fielders: [fielder("LF", -40, -60), fielder("3B", -20, -20)],
+      handled: ["LF", "3B"],
+    });
+    expect(bagsAfter(p)).toEqual([3]);
+  });
+
+  it("counts from the bag he owes after a catch, not from the one he had passed", () => {
+    const back = { ...runner("a", 1, 2.2 * LEG), touched: 2 as const, mustReturn: true };
+    const p = thrown({
+      runners: [back],
+      reached: [{ id: "a", bag: 2, tick: -20 }],
+      outs: [{ id: "b", how: "caught", at: null, credit: ["LF"], tick: -5 }],
+      fielders: [fielder("LF", -40, -60)],
+      handled: ["LF"],
+      caught: true,
+    });
+    expect(bagsAfter(p)).toEqual([3]);
   });
 
   it("gives one base on a pitch that gets away", () => {
