@@ -7,6 +7,7 @@ export {
 } from "./bodies";
 export {
   ANATOMY,
+  bodyComposition,
   type BodyDimensions,
   type BodyJoint,
   braceStrength,

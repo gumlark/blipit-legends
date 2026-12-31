@@ -23,11 +23,12 @@ CASES = [
 ]
 
 READ_MODEL = """
-import { ANATOMY, braceStrength, braceTorque, fallSegments, measureBody }
+import { ANATOMY, bodyComposition, braceStrength, braceTorque, fallSegments, measureBody }
   from "./packages/league/src/teams/bodyModel.ts";
 const samples = JSON.parse(process.argv[1]).map(body => {
   const force = braceStrength(body);
-  return { kg: fallSegments(body), length: measureBody(body).hipOffset,
+  return { kg: fallSegments(body), composition: bodyComposition(body),
+    length: measureBody(body).hipOffset,
     extension: braceTorque("bend", -1000, -Math.PI * 2, force),
     resisting: braceTorque("bend", 1000, -Math.PI * 2, force) };
 });
@@ -78,6 +79,37 @@ class AnatomyParity(unittest.TestCase):
         rate = math.radians(360)
         self.assertAlmostEqual(sample["extension"], -420 * moment * (1 - rate / 18))
         self.assertAlmostEqual(sample["resisting"], 230 * moment)
+
+        # Region budgets with left and right limbs grouped before splitting.
+        split = sample["composition"]
+        fat = kg * (0.08 + 0.2 * soft)
+        muscle = (kg - fat) * (0.46 + 0.04 * extra / (kg * 0.02))
+        self.assertAlmostEqual(split["fat"], fat)
+        self.assertAlmostEqual(split["muscle"], muscle)
+        self.assertAlmostEqual(split["other"], kg - fat - muscle)
+        regions = [
+            (["pelvis", "chest"], 0.37, 1),
+            (["head"], 0.0, 1),
+            (["upperarm", "forearm", "hand"], 0.14, 2),
+            (["thigh", "shin", "foot"], 0.49, 2),
+        ]
+        expected["hand"] = kg * mass["hand"]
+        expected["foot"] = kg * mass["foot"]
+        expected["forearm"] -= expected["hand"]
+        expected["shin"] -= expected["foot"]
+        self.assertEqual(expected.keys(), split["parts"].keys())
+        for names, share, sides in regions:
+            group = sides * sum(expected[name] for name in names)
+            for name in names:
+                segment = split["parts"][name]
+                active = muscle * share * expected[name] / group
+                stores = fat * (expected[name] - active) / (kg - muscle)
+                self.assertAlmostEqual(segment["total"], expected[name])
+                self.assertAlmostEqual(segment["muscle"], active)
+                self.assertAlmostEqual(segment["fat"], stores)
+                self.assertAlmostEqual(
+                    segment["other"], expected[name] - active - stores
+                )
 
 
 if __name__ == "__main__":

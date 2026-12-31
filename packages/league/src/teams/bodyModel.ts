@@ -12,6 +12,8 @@ export interface BodyDimensions {
   softness: number;
 }
 
+const muscleBuild = (bulk: number, softness: number) => bulk - 2 * Math.max(0, bulk) * softness;
+
 /** Inputs are the bounded, locked roster measurements, before equipment.
  * Preserve the order of operations used by the support solver. */
 export function measureBody({ heightCm, weightKg, bulk, softness }: BodyDimensions) {
@@ -21,7 +23,7 @@ export function measureBody({ heightCm, weightKg, bulk, softness }: BodyDimensio
     build.minWidth * size,
     Math.min(build.maxWidth * size, Math.sqrt(weightKg / reference.weightKg / size)),
   );
-  const muscle = bulk - 2 * Math.max(0, bulk) * softness;
+  const muscle = muscleBuild(bulk, softness);
   // Transfer up to two percent from the waist to both pairs of proximal limbs.
   const shift = build.shift * muscle;
   const limb = 1 + shift / (2 * (mass.thigh + mass.upper));
@@ -55,12 +57,60 @@ export function fallSegments(body: BodyDimensions) {
   };
 }
 
+const leanMass = ({ weightKg, softness }: BodyDimensions) =>
+  weightKg * (anatomy.composition.leanAtZero - anatomy.composition.leanLoss * softness);
+
+/** Estimated kilograms before equipment. Both sides share the figures
+ * for one limb. The head includes the neck. See docs/teams-and-stats.md.
+ * A solver may let only a fraction of each tissue move on its own. */
+export function bodyComposition(body: BodyDimensions) {
+  const { composition: c, mass } = anatomy;
+  const { weightKg: kg, bulk, softness } = body;
+  const { pelvis, chest, head, upperarm, thigh } = fallSegments(body);
+  const lean = leanMass(body);
+  const fat = kg - lean;
+  const build = muscleBuild(bulk, softness);
+  const muscle = lean * (c.muscleOfLean + c.buildAdjustment * build);
+  const arm = (muscle * c.armsOfMuscle) / 2;
+  const leg = (muscle * c.legsOfMuscle) / 2;
+  const trunk = muscle - 2 * (arm + leg);
+
+  // Spread each region's muscle in proportion to its parts. Spread fat
+  // over what remains. The residual includes bone, organs and other tissue.
+  const share = fat / (kg - muscle);
+  const part = (total: number, fraction: number) => {
+    const contractile = total * fraction;
+    const adipose = (total - contractile) * share;
+    return { total, muscle: contractile, fat: adipose, other: total - contractile - adipose };
+  };
+  const upper = arm / (upperarm + kg * (mass.fore + mass.hand));
+  const lower = leg / (thigh + kg * (mass.shank + mass.foot));
+  const middle = trunk / (pelvis + chest);
+  return {
+    total: kg,
+    fat,
+    muscle,
+    other: lean - muscle,
+    parts: {
+      pelvis: part(pelvis, middle),
+      chest: part(chest, middle),
+      head: part(head, 0),
+      upperarm: part(upperarm, upper),
+      forearm: part(kg * mass.fore, upper),
+      hand: part(kg * mass.hand, upper),
+      thigh: part(thigh, lower),
+      shin: part(kg * mass.shank, lower),
+      foot: part(kg * mass.foot, lower),
+    },
+  };
+}
+
 /** Estimated moment relative to a 95 kg reference athlete. Muscle cross-section
  * scales with lean mass to the power of 2/3. The moment arm scales with height.
  * Applied only to the active resistance in a fall. */
 export function braceStrength(body: BodyDimensions): number {
-  const { weightKg, softness, heightCm } = body;
-  const lean = weightKg * (0.92 - 0.2 * softness);
+  const { heightCm } = body;
+  const lean = leanMass(body);
   const { torqueKg, heightCm: referenceHeight } = anatomy.reference;
   return Math.cbrt(lean / (torqueKg * 0.88)) ** 2 * (heightCm / referenceHeight);
 }
