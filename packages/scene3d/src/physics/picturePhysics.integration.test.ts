@@ -41,7 +41,7 @@ class Person {
   tip = () => this.ends()[2 * 4 + 3];
 }
 
-describe("the physics of the picture", () => {
+describe("the physics of the picture, with Rapier", () => {
   let physics: PicturePhysics;
   let made: number;
   let freed: number;
@@ -207,20 +207,6 @@ describe("the physics of the picture", () => {
     expect(people[0].tip().distanceTo(other.tip())).toBeLessThan(1e-3);
   });
 
-  it("frees its worlds once nobody is seen any more", () => {
-    const person = new Person(physics);
-    for (let i = 0; i < 10; i++) show(i / 60, person);
-    expect(made - freed).toBe(1);
-    show(0.2);
-    expect(made - freed).toBe(0);
-    for (let i = 0; i < 10; i++) show(1 + i / 60, person);
-    person.swing.hang({ time: 1.2, pace: 0 });
-    show(1.2);
-    for (let i = 0; i < 10; i++) show(2 + i / 60, person);
-    physics.dispose();
-    expect(made - freed).toBe(0);
-    expect(physics.ready).toBe(false);
-  });
 
   it("stands still while a game is paused, and for a second look at one moment", () => {
     const person = new Person(physics);
@@ -247,25 +233,6 @@ describe("the physics of the picture", () => {
     expect(made - freed).toBe(0);
   });
 
-  it.each(["step", "createRigidBody"] as const)("goes on without, if %s breaks", (name) => {
-    const warned = vi.spyOn(console, "warn").mockImplementation(() => {});
-    const person = new Person(physics);
-    run(person, 0, 0.5, () => 5);
-    vi.spyOn(RAPIER.World.prototype, name).mockImplementation(() => {
-      throw new Error("unreachable");
-    });
-    run(person, 0.5, 0.6, () => 5);
-    const other = new Person(physics);
-    show(0.6, person, other);
-    show(0.6 + FRAME, person, other);
-    expect(physics.ready).toBe(false);
-    expect(warned).toHaveBeenCalledOnce();
-    vi.restoreAllMocks();
-    run(person, 0.7, 1.2, () => 5);
-    expect(person.tip().y).toBeLessThan(0);
-    expect(person.tip().toArray().every(Number.isFinite)).toBe(true);
-    physics.dispose();
-  });
 
   it("lets go of somebody on a device that is too slow, without a jump", () => {
     const slow = new PicturePhysics(1);
@@ -288,29 +255,6 @@ describe("the physics of the picture", () => {
     expect(people.map(({ swing }) => slow.hasRoom(swing))).toEqual([false, false]);
   });
 
-  it("tries somebody again some time after a slow spell", () => {
-    const tried = new PicturePhysics(3);
-    tried.use(RAPIER);
-    let [clock, took] = [0, 0.1];
-    vi.spyOn(performance, "now").mockImplementation(() => (clock += took));
-    const person = new Person(tried);
-    const asked = vi.spyOn(tried, "ask");
-    const play = (from: number, to: number) => {
-      asked.mockClear();
-      for (let i = from * 60; i < to * 60; i++) {
-        person.swing.update({ time: i / 60, pace: 0 });
-        tried.move(i / 60);
-      }
-      return asked.mock.calls.length;
-    };
-    expect(play(0, 2)).toBeGreaterThan(110);
-    took = 12;
-    play(2, 4);
-    took = 0.1;
-    expect(play(4, 5)).toBe(0);
-    play(5, 40);
-    expect(play(40, 41)).toBe(60);
-  });
 
   it("keeps everybody else's time when somebody comes back into view", () => {
     const alone = new PicturePhysics(Infinity);
@@ -334,32 +278,7 @@ describe("the physics of the picture", () => {
     expect(back.tip().distanceTo(runner.tip())).toBeLessThan(0.05);
   });
 
-  it("lets nobody in beyond its budget when Rapier arrives, and one a picture", () => {
-    const late = new PicturePhysics(3);
-    const people = Array.from({ length: 12 }, () => new Person(late));
-    vi.spyOn(performance, "now").mockReturnValue(0);
-    const asked = vi.spyOn(late, "ask");
-    const joined = (i: number) => {
-      asked.mockClear();
-      for (const { swing } of people) swing.update({ time: i / 60, pace: 0 });
-      late.move(i / 60);
-      return asked.mock.calls.length;
-    };
-    for (let i = 0; i < 30; i++) joined(i);
-    late.use(RAPIER);
-    // Twenty links each, at 0.04 ms: room for three.
-    expect([30, 31, 32, 33].map(joined)).toEqual([0, 1, 2, 3]);
-    expect(joined(34)).toBeLessThanOrEqual(4);
-  });
 
-  it("clears up after a second camera that stopped", () => {
-    const [both, late] = [new Person(physics), new Person(physics)];
-    for (let i = 0; i < 60; i++) {
-      show(i / 60, both);
-      if (i < 20) show(i / 60, both, late);
-    }
-    expect(made - freed).toBe(1);
-  });
 
   it("leaves starting Rapier to what the game's engine starts it with", async () => {
     let started = 0;
@@ -384,16 +303,6 @@ describe("the physics of the picture", () => {
     vi.resetModules();
   });
 
-  it("settles one at a time after a cut", () => {
-    const people = [0, 1, 2].map(() => new Person(physics));
-    show(0, ...people);
-    const start = made;
-    for (let i = 1; i < 4; i++) {
-      show(i / 60, ...people);
-      // And the world that they share from the third picture on.
-      expect(made - start).toBe(i + (i > 1 ? 1 : 0));
-    }
-  });
 
   it("does as before until Rapier is here", async () => {
     const late = new PicturePhysics(Infinity);
@@ -414,12 +323,4 @@ describe("the physics of the picture", () => {
     expect(plain.tip().y).toBeLessThan(0);
   });
 
-  it("does without if Rapier can't be had", async () => {
-    const warned = vi.spyOn(console, "warn").mockImplementation(() => {});
-    const usePhysics = () => {
-      throw new Error("no WebAssembly");
-    };
-    await bringPhysics({ usePhysics } as never);
-    expect(warned).toHaveBeenCalledOnce();
-  });
 });

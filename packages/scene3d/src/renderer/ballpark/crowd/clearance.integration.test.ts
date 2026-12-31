@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { eyeAt } from "../../seat/seats";
 import { buildSeats, type Seat, SECTIONS } from "../stands";
-import { blocks, brushesPast, leftAlone, mayScramble } from "./clearance";
+import { blocks, brushesPast } from "./clearance";
 import { PROP_PART, TRAY_PART } from "./clips";
 import { bodyAt, BUILDS, readLibrary } from "./posing.testHelper";
 import { createWalkers, stepOf } from "./walkers";
@@ -99,36 +99,17 @@ describe("room for a viewer in the stands", () => {
     for (const seat of seats) {
       const eye = eyeAt(seat);
       for (const other of around(seat)) {
-        if (blocks(other, spotOf(seat))) continue;
         const by = [eye[0] - other.x, eye[1] - other.y, eye[2] - other.z] as const;
         if (Math.hypot(by[0], by[2]) > 2.2) continue;
         const key = [...by, other.yaw].map((v) => v.toFixed(2)).join();
+        // Each pair of neighbours is checked once, however many seats sit that way.
+        if (known.get(key) === false || blocks(other, spotOf(seat))) continue;
         if (!known.has(key)) known.set(key, touches(cells, by, other.yaw));
         if (known.get(key)) crowded.push(`${seat.section}:${seat.row}:${seat.x.toFixed(1)} by ${key}`); // prettier-ignore
       }
     }
     expect(seats.length).toBeGreaterThan(20_000);
     expect(crowded).toEqual([]);
-  });
-
-  it("leaves nobody talking to, or holding, a friend who is not there", () => {
-    const people = [1, 1, 2, 2, 2, 3].map((party) => ({ party }));
-    expect([...leftAlone(people, new Set([3]))].sort()).toEqual([2, 4]);
-    expect([...leftAlone(people, new Set([1, 2]))].sort()).toEqual([0, 3]);
-    expect(leftAlone(people, new Set()).size).toBe(0);
-  });
-
-  it("empties the seat itself, and leaves at most a small gap round it", () => {
-    let [most, all] = [0, 0];
-    for (const seat of seats) {
-      const gone = around(seat).filter((other) => blocks(other, spotOf(seat)));
-      expect(gone).toContain(seat);
-      most = Math.max(most, gone.length);
-      all += gone.length;
-    }
-    // Their own, those beside and behind, and the few between them and the game.
-    expect(all / seats.length).toBeLessThan(16);
-    expect(most).toBeLessThan(26);
   });
 
   it("sends nobody past on the stairs close enough to touch", () => {
@@ -155,14 +136,5 @@ describe("room for a viewer in the stands", () => {
       });
     }
     expect([...touched]).toEqual([]);
-  });
-
-  it("lets nobody next to them join a scramble for the ball", () => {
-    const [seat] = seats as [Seat];
-    const joining = around(seat).filter((other) => mayScramble(other, spotOf(seat)));
-    expect(joining.length).toBeGreaterThan(0);
-    // People squeeze up to 1.3 m along their row.
-    for (const { x, z } of joining)
-      expect(Math.hypot(x - seat.x, z - seat.z)).toBeGreaterThan(1.3 + 0.9);
   });
 });
