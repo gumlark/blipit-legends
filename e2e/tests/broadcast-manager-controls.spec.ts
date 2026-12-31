@@ -71,43 +71,6 @@ const setHidden = (page: Page, hidden: boolean) =>
   }, hidden);
 
 test.describe("3D Manager Mode controls", { tag: "@desktop-only" }, () => {
-  test("offers every control Classic does", async ({ page }) => {
-    const controls = () =>
-      page.evaluate(() => {
-        const toggle = document.querySelector('[data-testid="manager-mode-toggle"]')!;
-        const tuning = document.querySelector('[data-testid="manager-decision-tuning-panel"]')!;
-        let scope = toggle.parentElement!;
-        while (!scope.contains(tuning)) scope = scope.parentElement!;
-        const all = [...scope.querySelectorAll("input, select, button, [data-testid]")];
-        const first = all.findIndex((element) => element === toggle);
-        return all
-          .slice(first)
-          .map((element) =>
-            [
-              element.tagName,
-              element.getAttribute("data-testid"),
-              element.getAttribute("aria-label"),
-              element.tagName === "SELECT" || element.tagName === "BUTTON"
-                ? element.textContent
-                : "",
-            ].join("|"),
-          );
-      });
-    await openIn(page, "classic");
-    await loadScenario(page, BUNT);
-    await openClassicPanel(page);
-    await page.getByRole("button", { name: "Substitution", exact: true }).click();
-    await page.getByTestId("manager-decision-tuning-toggle").click();
-    const classic = await controls();
-    expect(classic.length).toBeGreaterThan(20);
-    await openClassicPanel(page, "More");
-    await switchTo(page, "3D");
-    const panel = await openManager(page);
-    await panel.getByRole("button", { name: "Substitution", exact: true }).click();
-    await panel.getByTestId("manager-decision-tuning-toggle").click();
-    expect(await controls()).toEqual(classic);
-  });
-
   test("team, strategy and tuning changes hold in both views", async ({ page }) => {
     await openIn(page, "broadcast");
     await loadScenario(page, QUIET);
@@ -159,22 +122,6 @@ test.describe("3D Manager Mode controls", { tag: "@desktop-only" }, () => {
     });
   }
 
-  test("an older saved preference cannot bring back defensive shifts", async ({ page }) => {
-    await openIn(page, "broadcast");
-    await loadScenario(page, {
-      ...QUIET,
-      managedTeam: 1,
-      decisionValues: { defensiveShiftEnabled: true },
-    });
-    await expect.poll(() => pitchCount(page), { timeout: 30_000 }).toBeGreaterThan(0);
-    await expect(decisionPanel(page)).toHaveCount(0);
-    const panel = await openManager(page);
-    await panel.getByTestId("manager-decision-tuning-toggle").click();
-    await expect(panel.getByTestId("ibb-enabled-toggle")).toBeChecked();
-    await expect(panel.getByText(/defensive shift/i)).toHaveCount(0);
-    expect((await playByPlay(page)).join()).not.toContain("Defensive shift on");
-  });
-
   test("turning Manager Mode off lets a waiting game go on, and on again asks", async ({
     page,
   }) => {
@@ -203,19 +150,6 @@ test.describe("3D Manager Mode controls", { tag: "@desktop-only" }, () => {
     expect(await decisionText(page)).toBe(asked);
     await pressDecision(page, "Yes, steal!");
     expect((await playOn(page, 1)).lines[0]).toMatch(/steal/i);
-  });
-
-  test("a watched league game shows no manager controls", async ({ page }) => {
-    await openIn(page, "broadcast");
-    await createAutogenSeason(page);
-    await page.getByTestId("season-nav-schedule").click();
-    await page.locator("[data-testid^='watch-game-']").first().click();
-    await waitForPicture(page);
-    await expect(page.getByRole("button", { name: "Manager", exact: true })).toHaveCount(0);
-    await press(page, page.getByRole("button", { name: "Simulation", exact: true }));
-    await expect(page.getByTestId("manager-decision-tuning-container")).toBeVisible();
-    await expect(page.getByTestId("manager-mode-toggle")).toHaveCount(0);
-    await expect(page.getByRole("button", { name: "Substitution", exact: true })).toHaveCount(0);
   });
 
   for (const watching of ["tv", "radio"]) {
@@ -323,19 +257,6 @@ test.describe("3D substitutions", { tag: "@desktop-only" }, () => {
     await panel.getByRole("button", { name: "Change Pitcher" }).click();
     await expect(scorebug(page)).toBeVisible();
   });
-
-  test("changing another hitter keeps the waiting decision", async ({ page }) => {
-    await openIn(page, "broadcast");
-    await loadScenario(page, STEAL);
-    await expect(decisionPanel(page)).toBeVisible();
-    const panel = await openSubstitutions(page);
-    await panel.getByLabel("Player to replace").selectOption({ label: "9. I. Diaz (DH)" });
-    await panel.getByRole("button", { name: "Sub In" }).click();
-    await expect(panel).toHaveCount(0);
-    await expect(page.getByText("Steal attempt from 1st base?")).toBeVisible();
-    await pressDecision(page, "Yes, steal!");
-    expect((await playOn(page, 2)).lines[1]).toMatch(/steal/i);
-  });
 });
 
 test.describe("3D decision timer and alerts", { tag: "@desktop-only" }, () => {
@@ -383,56 +304,6 @@ test.describe("3D decision timer and alerts", { tag: "@desktop-only" }, () => {
     await page.keyboard.press("Enter");
     await expect(decisionPanel(page)).toHaveCount(0);
     await page.keyboard.press("k");
-    expect((await playOn(page, 1)).lines[0]).toMatch(/steal/i);
-  });
-
-  test("an alert sent while away can answer the decision", async ({ page }) => {
-    await openIn(page, "broadcast");
-    await page.addInitScript(() => {
-      const sent: unknown[] = [];
-      Object.assign(window, { sentAlerts: sent });
-      // Headless Chromium answers "denied" whatever the test grants.
-      Object.defineProperty(Notification, "permission", { get: () => "granted" });
-      ServiceWorkerRegistration.prototype.showNotification = (_title, options) => {
-        sent.push({ data: options?.data, body: options?.body });
-        return Promise.resolve();
-      };
-    });
-    await loadScenario(page, STEAL);
-    await expect(decisionPanel(page)).toBeVisible();
-    await setHidden(page, true);
-    type Alert = {
-      body: string;
-      data: { decision: unknown; pitchKey: number; gameInstanceId?: string };
-    };
-    const alerts = () =>
-      page.evaluate(() => (window as unknown as { sentAlerts: Alert[] }).sentAlerts);
-    await expect.poll(async () => (await alerts()).length).toBeGreaterThan(0);
-    const [{ body, data }] = await alerts();
-    expect(body).toMatch(/Steal from 1st base\? \(\d+% success\)/);
-    const tap = (pitchKey: number) =>
-      page.evaluate(
-        ([alert, key]) =>
-          navigator.serviceWorker.dispatchEvent(
-            new MessageEvent("message", {
-              data: {
-                type: "NOTIFICATION_ACTION",
-                action: "steal",
-                payload: alert.decision,
-                gameInstanceId: alert.gameInstanceId,
-                pitchKey: key,
-              },
-            }),
-          ),
-        [data, pitchKey] as const,
-      );
-    // An alert left over from an earlier pitch must not answer this one.
-    await tap(data.pitchKey - 1);
-    await page.waitForTimeout(500);
-    await expect(decisionPanel(page)).toBeVisible();
-    await tap(data.pitchKey);
-    await expect(decisionPanel(page)).toHaveCount(0);
-    await setHidden(page, false);
     expect((await playOn(page, 1)).lines[0]).toMatch(/steal/i);
   });
 });

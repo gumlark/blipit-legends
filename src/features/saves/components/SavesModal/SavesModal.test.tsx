@@ -8,6 +8,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { GameSaveSetup, SaveRecord } from "@storage/types";
 import { someNewGame } from "@test/helpers/engine";
+import { expectNoFileTransfer } from "@test/helpers/noFileTransfer";
 import { makeSaveDoc } from "@test/helpers/saves";
 import { makeContextValue, makeState } from "@test/testHelpers";
 
@@ -281,6 +282,7 @@ describe("SavesModal", () => {
     expect(screen.getByRole("button", { name: /^load$/i })).toBeInTheDocument();
     expect(screen.queryByTestId("export-save-button")).not.toBeInTheDocument();
     expect(screen.queryByTestId("import-save-file-input")).not.toBeInTheDocument();
+    expectNoFileTransfer();
     expect(screen.queryByTestId("import-save-textarea")).not.toBeInTheDocument();
     expect(screen.queryByTestId("export-history-button")).not.toBeInTheDocument();
     expect(screen.queryByTestId("import-history-file-input")).not.toBeInTheDocument();

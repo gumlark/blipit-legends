@@ -117,6 +117,36 @@ describe("asking about the studio voices", () => {
     expect(screen.getByRole("status")).toHaveTextContent("Studio voices are downloaded");
   });
 
+  it("stops a download on New Game, reports a missing file and retries", async () => {
+    await show(<VoicePackSection />);
+    await press(/^Download/);
+    expect(screen.getByRole("progressbar")).toBeVisible();
+    await press(/Stop download/);
+    expect(pack.download.mock.calls[0][0]?.aborted).toBe(true);
+    const fail: PackState = {
+      status: "failed",
+      bytes: 40000000,
+      message: "Could not download model.part0",
+    };
+    const ready: PackState = { status: "ready", bytes: 40000000 };
+    pack.download
+      .mockImplementationOnce(async () => {
+        pack.set(fail);
+        return fail;
+      })
+      .mockImplementationOnce(async () => {
+        pack.set(ready);
+        return ready;
+      });
+    await press(/^Download/);
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "The download stopped: Could not download model.part0.",
+    );
+    await press(/Try again/);
+    expect(pack.download).toHaveBeenCalledTimes(3);
+    expect(screen.getByRole("status")).toHaveTextContent("Studio voices are downloaded");
+  });
+
   it("downloads nothing before an answer, even on Wi-Fi", async () => {
     connect({ type: "wifi" });
     await show();

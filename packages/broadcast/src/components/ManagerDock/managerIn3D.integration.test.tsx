@@ -1,16 +1,19 @@
 import * as React from "react";
 
 import DecisionPanel from "@feat/gameplay/components/DecisionPanel";
+import type { ManagerNotificationData } from "@feat/gameplay/components/DecisionPanel/notificationHelpers";
+import ManagerDecisionValuesPanel from "@feat/gameplay/components/GameControls/ManagerDecisionValuesPanel";
+import ManagerModeControls from "@feat/gameplay/components/GameControls/ManagerModeControls";
 import { type ContextValue, type DecisionType, GameContext } from "@feat/gameplay/context/index";
 import { DEFAULT_MANAGER_DECISION_VALUES } from "@feat/gameplay/context/managerDecisionValues";
 import { theme } from "@shared/theme";
-import { fireEvent, render, within } from "@testing-library/react";
+import { act, fireEvent, render, within } from "@testing-library/react";
 import { ThemeProvider } from "styled-components";
 import { expect, it, vi } from "vitest";
 
 import { makeEngineTeams, startEngineGame } from "@test/helpers/engine";
 
-import { DecisionDock } from ".";
+import { DecisionDock, ManagerPanel } from ".";
 
 vi.mock("@shared/hooks/useTeamWithRoster", () => ({ useTeamWithRoster: () => null }));
 vi.mock("@feat/gameplay/utils/announce", () => ({ playDecisionChime: vi.fn() }));
@@ -37,7 +40,7 @@ const answers = [
 
 /** One answer per question still runs in a browser. Compare the other buttons here, with two
  * independent engine sessions at the same pitch. The dock is the part of 3D that handles the reply. */
-const play = (kind: Question, answer: string, empty: boolean, broadcast: boolean) => {
+const prepare = (kind: Question, empty: boolean) => {
   const teams = makeEngineTeams();
   for (const player of teams.playerOverrides.flatMap(Object.values)) player.speedMod = 20;
   const game = startEngineGame(1, teams);
@@ -87,11 +90,20 @@ const play = (kind: Question, answer: string, empty: boolean, broadcast: boolean
     onManagedTeamChange: vi.fn(),
     onRequestNotifPermission: vi.fn(),
   };
+  const value: ContextValue = {
+    ...state,
+    dispatch,
+    dispatchLog: vi.fn(),
+    log: [...game.log].reverse(),
+  };
+  return { game, dispatch, choices, controls, value };
+};
+
+const openDecision = (kind: Question, empty: boolean, broadcast: boolean) => {
+  const { game, dispatch, choices, controls, value } = prepare(kind, empty);
   const view = render(
     <ThemeProvider theme={theme}>
-      <GameContext.Provider
-        value={{ ...state, dispatch, dispatchLog: vi.fn(), log: [...game.log].reverse() }}
-      >
+      <GameContext.Provider value={value}>
         {broadcast ? (
           <DecisionDock
             controls={controls}
@@ -105,6 +117,10 @@ const play = (kind: Question, answer: string, empty: boolean, broadcast: boolean
       </GameContext.Provider>
     </ThemeProvider>,
   );
+  return { view, game, dispatch, choices };
+};
+const play = (kind: Question, answer: string, empty: boolean, broadcast: boolean) => {
+  const { view, game, dispatch, choices } = openDecision(kind, empty, broadcast);
   const panel = view.getByTestId("manager-decision-panel");
   const asked = panel.textContent;
   const buttons = within(panel)
@@ -138,4 +154,102 @@ const play = (kind: Question, answer: string, empty: boolean, broadcast: boolean
 
 it.each(answers)("answers %s with %s in both views (empty bench %s)", (kind, answer, empty) => {
   expect(play(kind, answer, empty, true)).toEqual(play(kind, answer, empty, false));
+});
+
+it("offers the same substitution and tuning controls as Classic", () => {
+  const list = (broadcast: boolean) => {
+    const { value, controls } = prepare("bunt", false);
+    const tuning: React.ComponentProps<typeof ManagerDecisionValuesPanel> = {
+      values: DEFAULT_MANAGER_DECISION_VALUES,
+      onChange: vi.fn(),
+      onReset: vi.fn(),
+    };
+    const page = render(
+      <ThemeProvider theme={theme}>
+        <GameContext.Provider value={value}>
+          {broadcast ? (
+            <ManagerPanel manager={{ controls, tuning }} />
+          ) : (
+            <>
+              <ManagerModeControls {...controls} />
+              <ManagerDecisionValuesPanel {...tuning} />
+            </>
+          )}
+        </GameContext.Provider>
+      </ThemeProvider>,
+    );
+    fireEvent.click(page.getByRole("button", { name: "Substitution" }));
+    fireEvent.click(page.getByTestId("manager-decision-tuning-toggle"));
+    const toggle = page.getByTestId("manager-mode-toggle");
+    const items = Array.from(
+      page.container.querySelectorAll("input, select, button, [data-testid]"),
+    );
+    const result = items
+      .slice(items.indexOf(toggle))
+      .map((el) => [
+        el.tagName,
+        el.getAttribute("data-testid"),
+        el.getAttribute("aria-label"),
+        el.matches("button,select") ? el.textContent : "",
+      ]);
+    page.unmount();
+    return result;
+  };
+  const classic = list(false);
+  expect(classic.length).toBeGreaterThan(20);
+  expect(list(true)).toEqual(classic);
+});
+
+it("ignores a stale steal alert and answers the current one from the broadcast dock", async () => {
+  const original = Object.getOwnPropertyDescriptor(navigator, "serviceWorker");
+  const sent = vi
+    .fn<
+      (title: string, options: { body: string; data: ManagerNotificationData }) => Promise<void>
+    >()
+    .mockResolvedValue(undefined);
+  const worker = Object.assign(new EventTarget(), {
+    ready: Promise.resolve({ showNotification: sent }),
+  });
+  Object.defineProperty(navigator, "serviceWorker", { configurable: true, value: worker });
+  const hidden = vi.spyOn(document, "hidden", "get").mockReturnValue(false);
+  vi.stubGlobal("Notification", { permission: "granted" } satisfies Pick<
+    typeof Notification,
+    "permission"
+  >);
+  try {
+    const { view, game, dispatch } = openDecision("steal", false, true);
+    hidden.mockReturnValue(true);
+    await act(async () => {
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+    expect(sent).toHaveBeenCalledOnce();
+    const { body, data } = sent.mock.calls[0][1];
+    expect(body).toMatch(/Steal from 1st base\? \(\d+% success\)/);
+    const tap = (pitchKey: number) =>
+      worker.dispatchEvent(
+        new MessageEvent("message", {
+          data: {
+            type: "NOTIFICATION_ACTION",
+            action: "steal",
+            payload: data.decision,
+            gameInstanceId: data.gameInstanceId,
+            pitchKey,
+          },
+        }),
+      );
+    tap(data.pitchKey - 1);
+    expect(dispatch).not.toHaveBeenCalled();
+    expect(game.view().pendingDecision?.kind).toBe("steal");
+    const first = game.log.length;
+    tap(data.pitchKey);
+    expect(game.view().pendingDecision).toBeNull();
+    expect(dispatch).toHaveBeenCalledOnce();
+    expect(game.log[first]).toMatch(/steal/i);
+    view.unmount();
+  } finally {
+    hidden.mockRestore();
+    vi.unstubAllGlobals();
+    if (original) Object.defineProperty(navigator, "serviceWorker", original);
+    else Reflect.deleteProperty(navigator, "serviceWorker");
+  }
 });

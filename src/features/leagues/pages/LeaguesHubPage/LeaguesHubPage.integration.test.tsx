@@ -177,6 +177,29 @@ describe("LeaguesHubPage, with a real database", () => {
     expect(router.state.location.state).toEqual({ openedFrom: "Leagues" });
   });
 
+  it("updates only the league that advanced, with its own season length", async () => {
+    await addSeason("a", { status: "active", name: "Coast League", currentGameDay: 0 });
+    await addSeason("b", {
+      status: "active",
+      name: "Hill League",
+      currentGameDay: 0,
+      seasonLength: "standard",
+    });
+    open();
+    const card = (name: string) => screen.getByRole("region", { name });
+    await screen.findByRole("region", { name: "Hill League" });
+    expect(card("Hill League")).toHaveTextContent("Day 1 / 28");
+    expect(card("Hill League")).toHaveTextContent("8 teams, 28 games each");
+    expect(card("Coast League")).toHaveTextContent("Day 1 / 14");
+    const hill = await db.seasons.findOne("b").exec();
+    if (!hill) throw new Error("Missing league");
+    await React.act(async () => {
+      await hill.incrementalPatch({ currentGameDay: 1 });
+    });
+    await waitFor(() => expect(card("Hill League")).toHaveTextContent("Day 2 / 28"));
+    expect(card("Coast League")).toHaveTextContent("Day 1 / 14");
+  });
+
   it("moves the focus to a notice once an abandoned league's card is gone", async () => {
     HTMLDialogElement.prototype.showModal = function () {
       this.setAttribute("open", "");

@@ -784,7 +784,11 @@ describe("manager decisions", () => {
       { manager: { controls: null, tuning: { ...tuning, spectatorMode: true } } },
     );
     expect(screen.queryByTestId("manager-decision-panel")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Manager" })).toBeNull();
     press("Simulation");
+    expect(screen.getByRole("heading", { name: "Simulation" })).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Substitution" })).toBeNull();
+    expect(screen.getByTestId("manager-decision-tuning-container")).toBeVisible();
     expect(screen.getByTestId("manager-decision-tuning-toggle")).toBeInTheDocument();
     expect(screen.queryByTestId("manager-mode-toggle")).toBeNull();
   });

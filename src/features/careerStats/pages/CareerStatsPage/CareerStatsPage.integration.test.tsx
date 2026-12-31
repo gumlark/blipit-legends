@@ -13,6 +13,7 @@ import { type BallgameDb, getDb } from "@storage/db";
 import { addGame, addLongCareer } from "@test/helpers/careers";
 import { makeTeam } from "@test/helpers/customTeams";
 import { createTestDb } from "@test/helpers/db";
+import { expectNoFileTransfer } from "@test/helpers/noFileTransfer";
 
 import CareerStatsPage from "./index";
 
@@ -72,6 +73,7 @@ describe("CareerStatsPage, with a real database", () => {
     expect(await screen.findByTestId("summary-wl")).toHaveTextContent("21-18");
     expect(screen.getByRole("status")).toHaveTextContent("All games: 39 games");
     expect(screen.getByRole("button", { name: "Show all 17 seasons" })).toBeInTheDocument();
+    expectNoFileTransfer();
     expect(screen.getByRole("button", { name: "Name bat" })).toBeInTheDocument();
   });
 });

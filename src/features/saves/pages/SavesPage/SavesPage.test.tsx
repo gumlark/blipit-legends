@@ -5,6 +5,8 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Outlet, Route, Routes } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { expectNoFileTransfer } from "@test/helpers/noFileTransfer";
+
 // Mock SaveStore so tests don't need IndexedDB
 vi.mock("@feat/saves/storage/saveStore", () => ({
   SaveStore: {
@@ -149,6 +151,7 @@ describe("SavesPage", () => {
     expect(screen.queryByTestId("import-save-file-input")).not.toBeInTheDocument();
     expect(screen.queryByTestId("paste-save-textarea")).not.toBeInTheDocument();
     expect(screen.queryByTestId("paste-save-button")).not.toBeInTheDocument();
+    expectNoFileTransfer();
     expect(screen.queryByTestId("paste-from-clipboard-button")).not.toBeInTheDocument();
     expect(screen.queryByTestId("export-save-button")).not.toBeInTheDocument();
     await user.click(screen.getByTestId("load-save-button"));
