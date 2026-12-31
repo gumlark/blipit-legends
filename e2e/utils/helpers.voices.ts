@@ -47,7 +47,7 @@ export const installVoices = async (
   if (!recordings)
     await page
       .context()
-      .route("**/broadcast/booth/manifest.json", (route) =>
+      .route(/\/broadcast\/booth\/(manifest|starter)\.json$/, (route) =>
         route.fulfill({ json: { styles: [], clips: { play_by_play: { x: "x" }, color: {} } } }),
       );
   await page.addInitScript((pace) => {

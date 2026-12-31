@@ -211,6 +211,7 @@ describe("the reports", () => {
     report.changeSpeed("slow");
     report.changeSpeed("medium");
     report.pitched({ swung: true, touched: false });
+    report.shows(false);
     report.send();
     report.send();
     expect(played().map(([, details]) => details)).toEqual([
@@ -222,6 +223,7 @@ describe("the reports", () => {
         speed: "slow",
         seconds: 12,
         announcer: "heard",
+        captions: "on",
         level_choice: "changed",
         pitch_choice: "kept",
         shortcuts: "used",
@@ -234,6 +236,7 @@ describe("the reports", () => {
         speed: "medium",
         seconds: 0,
         announcer: "quiet",
+        captions: "off",
         level_choice: "kept",
         pitch_choice: "kept",
         shortcuts: "none",
