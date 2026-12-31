@@ -8,13 +8,15 @@ import { pickHighlights, playOfTheGame, rememberPlays } from "./bestPlays";
 import { buildPlayOfTheGame, buildReel } from "./buildReel";
 
 const games: { events: PlayEvent[]; plays: readonly Highlight[]; picked: Highlight[] }[] = [];
-beforeAll(async () => {
-  for (const seed of [1, 2, 3]) {
-    const events = await playEngineGame(seed);
-    const plays = rememberPlays([], events);
-    games.push({ events, plays, picked: pickHighlights(plays) });
-  }
-});
+const play = async (seed: number): Promise<void> => {
+  const events = await playEngineGame(seed);
+  const plays = rememberPlays([], events);
+  games.push({ events, plays, picked: pickHighlights(plays) });
+};
+// One at a time, so that each has the time of a hook to itself.
+beforeAll(() => play(1));
+beforeAll(() => play(2));
+beforeAll(() => play(3));
 
 const leadOf = (score: readonly number[], team: 0 | 1) => score[team] - score[1 - team];
 

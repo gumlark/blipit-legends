@@ -19,6 +19,7 @@ The ones here were picked by eye for a reason, such as a runner who brakes twice
 - `mix-ups.json`: four balls that drop between two fielders and one that is dropped (the last), one play each, from `startEngineGame` with seeds 12, 16, 17, 20 and 7, engine 30.
 - `catcher-signs.json`: two pitches, each after the play before it, from games of `playGame` with no recorded positions: signs in a row with a runner on second, and a sign that is shaken off.
 - `cap-off.json`: a fielder loses his cap on the way to a single, and the play after it (engine game, seed 4).
+- `helmet-off.json`: a batter loses his helmet on the way to second, with the play before and the one after (engine game, seed 4, events 291 to 293). The lists of earlier plays are emptied.
 - `mask-off.json`: the catcher throws off his mask under a pop fly (seed 13) and after a pitch that got by him (seed 1), each with the play after it.
 - `opening-seven.json`: the first seven events of `playGame(42)`, without recorded positions.
 - `off-the-pole.json`: four home runs off a foul pole (the steel and the screen, right and left), seed 37 with every hard fly ball sent that way by `src/test/helpers/foulPole.ts`, recorded by engine 30.
@@ -28,6 +29,6 @@ The ones here were picked by eye for a reason, such as a runner who brakes twice
 - `smoothness.json`: stretches of plays that follow each other, under a name each: the first 14 of seed 42 and three short parts of seed 5, from `playGame`. No recorded positions.
 - `classic-samples.json`: one play of each kind (a ball, a foul, a double, a steal, a change of pitcher and so on), each with the play after it, from games of `playGame` in `src/test/helpers/broadcast.ts`. They have no recorded positions, and the lists of earlier plays are emptied. `samples.testHelper.ts` in `packages/broadcast/src/timeline` reads them, for tests that need a kind of play and not a certain one.
 
-All of them were recorded by engine 11 (commit 5761070e1), except `over-heads-*`, recorded on commit d0b90ff62, `712-252`, by engine 17 (commit 35d583347), `1018-278`, by engine 26, and `off-the-pole`, `pitching-styles`, `ground-ball-*`, `mix-ups`, `cap-off` and `mask-off`, by engine 30. The files without recorded positions come from no engine version. Don't edit them. A test for how the engine plays now belongs on a live game and looks for the play it needs.
+All of them were recorded by engine 11 (commit 5761070e1), except `over-heads-*`, recorded on commit d0b90ff62, `712-252`, by engine 17 (commit 35d583347), `1018-278`, by engine 26, and `off-the-pole`, `pitching-styles`, `ground-ball-*`, `mix-ups`, `cap-off`, `helmet-off` and `mask-off`, by engine 30. The files without recorded positions come from no engine version. Don't edit them. A test for how the engine plays now belongs on a live game and looks for the play it needs.
 
 Engines before 22 slid at a square around the corner where the base paths meet. All of first and third lies inside that corner, so `recordedGame.ts` moves those slides and their tags onto the real base as it reads them.

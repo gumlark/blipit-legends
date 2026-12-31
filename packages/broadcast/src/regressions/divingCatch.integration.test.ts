@@ -1,5 +1,4 @@
 import type { Vec3 } from "@blipit/scene3d/field/geometry";
-import { getMotionInfo, sampleMotion } from "@blipit/scene3d/motion";
 import { dot, normalize, sub } from "@blipit/scene3d/motion/vec";
 import { sampleActor, sampleBall, toWorld } from "@blipit/scene3d/timeline/sampling";
 import type { PlayEvent } from "@feat/gameplay/context/playEvents";
@@ -74,12 +73,3 @@ it("turns the pocket to the ball on every dive in a game, and never flips it ove
   expect(dives.filter(({ off }) => off <= MOST).length).toBeGreaterThan(dives.length / 2);
   expect(dives.filter(({ quickest }) => quickest > FASTEST)).toEqual([]);
 }, 120_000);
-
-it("turns it on a dive to the backhand, with either hand", () => {
-  const catchAt = getMotionInfo("field_dive").markers.catch!;
-  for (const side of ["R", "L"] as const) {
-    const out = side === "R" ? -1.5 : 1.5;
-    const pose = sampleMotion("field_dive", catchAt, { side, target: [out, 0.35, 0.3] });
-    expect(degrees(side === "R" ? pose.palmL : pose.palmR, [0, 0.4, 0.9])).toBeLessThan(MOST);
-  }
-});

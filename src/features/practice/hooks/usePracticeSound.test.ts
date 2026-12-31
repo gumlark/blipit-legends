@@ -20,6 +20,7 @@ const prepareSounds = vi.fn();
 const playCrowd = vi.fn();
 const walt = {
   ...{ welcome: vi.fn(), welcomesFor: () => 3, swung: vi.fn(), setPaused: vi.fn(), setOn: vi.fn() },
+  setCaptions: vi.fn(),
   dispose: vi.fn(),
 };
 let clock = 0;
@@ -180,6 +181,22 @@ it("has Walt welcome everybody, new or back, once and while the picture loads", 
   await act(async () => {});
   expect(walt.welcome).toHaveBeenCalledTimes(2);
   late.unmount();
+});
+
+it("greets whoever reads along even if the browser never allows sound", async () => {
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  vi.mocked(createStadiumAudio).mockReturnValue({
+    ...{ unlock: () => new Promise(() => {}), dispose: () => {}, setVolume },
+    ...{ setExcitement: () => {}, setPaused: () => {} },
+  } as unknown as StadiumAudio);
+  walt.welcome.mockClear();
+  const { unmount } = renderHook(() => usePracticeSound("Mesa Foxes", false, VISIT));
+  await vi.advanceTimersByTimeAsync(900);
+  expect(walt.welcome).not.toHaveBeenCalled();
+  await vi.advanceTimersByTimeAsync(200);
+  expect(walt.welcome).toHaveBeenCalledOnce();
+  unmount();
+  vi.useRealTimers();
 });
 
 it("lets a ball that the big net dropped be heard once, when it comes down", () => {

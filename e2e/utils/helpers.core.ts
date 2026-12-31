@@ -1,5 +1,7 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 
+import { keepSoundClockRunning } from "./soundClock";
+
 type GamePacing = "realistic" | "brisk" | "fast" | "instant";
 
 /** Set only the pace before the next game mounts. Keep camera, sound and accessibility choices. */
@@ -86,6 +88,7 @@ export async function ensureDemoSeedSuppressed(page: Page): Promise<void> {
 export async function resetAppState(page: Page): Promise<void> {
   await ensureMutedAnnouncementsInit(page);
   await ensureDemoSeedSuppressed(page);
+  await keepSoundClockRunning(page);
 
   const home = page.getByTestId("home-screen");
   const loading = page.getByText("Loading game…");

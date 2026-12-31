@@ -55,6 +55,8 @@ const isPop = ({ recorded, script, release }: Shown): boolean =>
 const games: PlayEvent[][] = [];
 const hitBatters = () => games.flat().filter(isHit).length;
 const shown: Shown[] = [];
+/** Every play of game 3, steals too. */
+const game3: PlayScript[] = [];
 beforeAll(async () => {
   // Two games at least, and more until batters have been hit and a foul stayed up: both are rare.
   for (let seed = 3; games.length < 2 || hitBatters() < 2 || !shown.some(isPop); seed++) {
@@ -65,6 +67,7 @@ beforeAll(async () => {
     for (const event of events) {
       const script = buildPlayScript(event, { stage, pacing: "realistic" });
       stage = stageAfter(script);
+      if (seed === 3) game3.push(script);
       if (event.kind !== "pitch" || !event.recorded) continue;
       // From near the rubber: a third baseman throws from as deep when the ball goes round the horn.
       const pitch = script.ball.find(
@@ -441,3 +444,39 @@ it("the announcers say that he was hit, and never that he walked", () => {
   }
   expect(told).toBeGreaterThan(1);
 }, 120_000);
+
+describe("the grip", () => {
+  /** Asked: "Make sure the hand grip is proper for all pitch types." */
+  it("holds the ball for the pitch that comes, until it is gone", () => {
+    const seen = new Map<string, number>();
+    let steals = 0;
+    for (const script of game3) {
+      const { event, ball, actors } = script;
+      if ((event.kind !== "pitch" && event.kind !== "steal") || !event.recorded) continue;
+      const kind = event.recorded.flight.kind;
+      const pitcher = actors.find(({ role }) => role === "P")!;
+      const n = ball.findIndex(
+        (s, i) => s.kind === "held" && s.grip && ball[i + 1]?.kind === "flight",
+      );
+      const held = ball[n];
+      const where = label(script, kind, held?.t1 ?? 0);
+      expect(held, where).toMatchObject({ by: "P", hand: "throwing", grip: kind });
+      // From the glove to the release, and a moment after it while the fingers open.
+      for (const t of [held.t0 + 0.1, (held.t0 + held.t1) / 2, held.t1 - 0.01, held.t1 + 0.05])
+        expect(sampleActor(pitcher, t).grip, where).toBe(kind);
+      // It comes out of the glove that way: nothing turns in the open hand.
+      expect(ball[n - 1]?.kind === "held" && ball[n - 1], where).toMatchObject({ hand: "glove" });
+      seen.set(kind, (seen.get(kind) ?? 0) + 1);
+      if (event.kind === "steal" && kind !== "fastball") steals++;
+    }
+    expect(steals, "steals on another pitch than a fastball").toBeGreaterThan(0);
+    expect(seen.size, [...seen].join(" ")).toBeGreaterThan(3);
+  });
+
+  it("throws every other ball with the usual grip", () => {
+    for (const { actors, event } of game3)
+    for (const { role, ballInHand = [] } of actors)
+      for (const [, , grip] of ballInHand)
+        if (grip) expect([role, event.kind === "pitch" || event.kind === "steal"]).toEqual(["P", true]); // prettier-ignore
+  });
+});

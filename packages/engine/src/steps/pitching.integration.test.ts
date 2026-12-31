@@ -404,3 +404,57 @@ describe("a swing", () => {
     expect(held).toBeGreaterThan(100);
   });
 });
+
+describe("what the batter did", () => {
+  it("is told once for every pitch, before anybody knows what came of it", () => {
+    let game = createGame(setup);
+    let swings = 0;
+    for (let pitches = 0; pitches < 200; pitches++) {
+      const { events, game: next } = advance(game, { until: "pitch" });
+      game = next;
+      const pitch = events.findIndex((e) => e.type === "pitch");
+      if (pitch < 0) continue;
+      const told = events.filter((e) => e.type === "swing");
+      expect(told).toHaveLength(1);
+      const { batter, answer } = told[0]!;
+      expect(events[pitch]).toMatchObject({ batter });
+      const swing = events.findIndex((e) => e.type === "swing");
+      const known = events.findIndex((e) => e.type === "call" || e.type === "contact");
+      expect(swing).toBeGreaterThan(pitch);
+      expect(known).toBeGreaterThan(swing);
+      const call = events.find((e) => e.type === "call")?.call;
+      if (call === "ball" || call === "calledStrike" || call === "hitBatter")
+        expect([false, "check"]).toContain(answer.swing);
+      else expect(answer.swing).not.toBe(false);
+      if (answer.swing !== true) continue;
+      swings++;
+      expect(String(answer.at).length).toBeLessThan(8);
+    }
+    expect(swings).toBeGreaterThan(50);
+  });
+});
+
+describe("the pitches a batter has seen", () => {
+  it("are kept in order, and gone with the next batter", () => {
+    let game = createGame(setup);
+    let mine: unknown[] = [];
+    let up = "";
+    for (let pitches = 0; pitches < 200; pitches++) {
+      const { events, game: next } = advance(game, { until: "pitch" });
+      game = next;
+      const pitch = events.find((e) => e.type === "pitch");
+      const call = [...events].reverse().find((e) => e.type === "call");
+      const over = events.find((e) => e.type === "playOver");
+      if (!pitch || !call || !over || pitch.type !== "pitch" || call.type !== "call") continue;
+      if (pitch.batter !== up) mine = [];
+      up = pitch.batter;
+      mine.push({ kind: pitch.flight.kind, spot: pitch.flight.spot, call: call.call });
+      const done = over.type === "playOver" && over.ruling.batter !== null;
+      const halfOver = events.some((e) => e.type === "halfEnd");
+      if (done || halfOver) {
+        up = "";
+        expect(game.now.thrown).toEqual([]);
+      } else expect(game.now.thrown).toEqual(mine);
+    }
+  });
+});

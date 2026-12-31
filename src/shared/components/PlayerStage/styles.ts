@@ -40,9 +40,14 @@ export const Card = styled.section<{ $framed: boolean }>`
     `}
 `;
 
+/**
+ * It takes the height that the card leaves. A page can give it a height of its own instead, with
+ * `--stage-picture-height`, and then the card grows with a long name.
+ */
 export const Picture = styled.div`
-  flex: 1;
-  min-height: 0;
+  flex: 1 1 auto;
+  height: var(--stage-picture-height, 0);
+  min-height: var(--stage-picture-height, 0);
 `;
 
 export const Plate = styled.div`
@@ -119,6 +124,11 @@ export const NameButton = styled.button`
   min-width: 0;
   min-height: 44px;
   padding: ${({ theme }) => theme.spacing.xs} ${({ theme }) => theme.spacing.sm};
+
+  /* Here the words often take a row more. A page can keep room for it. */
+  @container (max-width: 352px) {
+    min-height: var(--stage-narrow-name-height, 44px);
+  }
 
   > svg {
     flex: none;

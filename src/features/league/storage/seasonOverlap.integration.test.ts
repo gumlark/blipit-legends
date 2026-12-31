@@ -43,18 +43,14 @@ vi.mock("@storage/db", async (importOriginal) => ({
   getDb: vi.fn(),
 }));
 
-/** `seasonOverlap.realGames.integration.test.ts` runs these tests with games that are really played. */
-const isReallyPlayed = () => process.env.REAL_GAMES === "1";
-
 // This is about who plays which game when, so the games are made up.
+// seasonOverlap.realGames.integration.test.ts really plays three days.
 vi.mock("@feat/gameplay/engineAdapter", async (importActual) => {
   const actual = await importActual<typeof import("@feat/gameplay/engineAdapter")>();
   return {
     ...actual,
     runEngineGameSim: vi.fn(async (options: HeadlessGameOptions) =>
-      process.env.REAL_GAMES === "1"
-        ? actual.runEngineGameSim(options)
-        : (await import("../../../test/safetyNet/madeUpGame")).playMadeUpGame(options),
+      (await import("../../../test/safetyNet/madeUpGame")).playMadeUpGame(options),
     ),
   };
 });
@@ -131,7 +127,7 @@ afterEach(closeAll);
 
 describe("overlapping advances in one tab", () => {
   it("play every game once, with the results of a season played one step at a time", async () => {
-    const days = isReallyPlayed() ? 2 : 4;
+    const days = 4;
     const calm = await memoryDb();
     const { id } = await startSeason();
     const start = await copySeason(calm);
@@ -176,13 +172,7 @@ describe("playing ahead", () => {
     );
   };
 
-  /** The whole season, or its first three days when the games are really played. */
-  const toPlay = () => (isReallyPlayed() ? { days: 3 } : {});
-  const daysToPlay = () => toPlay().days ?? 14;
-
-  // Each comparison plays three four-game days twice with the real engine.
-  // Those 24 games can take over a minute even on a dedicated CI runner.
-  const comparisonTimeout = 180_000;
+  const DAYS = 14;
 
   /** The same season in a new database for each way of playing it. */
   const startTwice = async () => {
@@ -200,64 +190,54 @@ describe("playing ahead", () => {
     };
   };
 
-  it(
-    "gives the same season as playing a day at a time",
-    async () => {
-      const { id, startAgain } = await startTwice();
-      const daily = await startAgain();
-      for (let day = 0; day < daysToPlay(); day++) await store.simulateNextDay(id);
-      const expected = await readSeason(daily);
+  it("gives the same season as playing a day at a time", async () => {
+    const { id, startAgain } = await startTwice();
+    const daily = await startAgain();
+    for (let day = 0; day < DAYS; day++) await store.simulateNextDay(id);
+    const expected = await readSeason(daily);
 
-      const atOnce = await startAgain();
-      const progress: unknown[] = [];
-      const onProgress = (p: unknown) => progress.push(p);
-      const result = await store.playAhead({ seasonId: id, ...toPlay(), onProgress });
+    const atOnce = await startAgain();
+    const progress: unknown[] = [];
+    const onProgress = (p: unknown) => progress.push(p);
+    const result = await store.playAhead({ seasonId: id, onProgress });
 
-      const total = daysToPlay() * 4;
-      expect(result).toEqual({ gamesSimulated: total });
-      expect(await readSeason(atOnce)).toBe(expected);
-      expect(progress[0]).toEqual({ played: 0, total });
-      expect(progress.at(-1)).toEqual({ played: total, total });
-      if (daysToPlay() < 14) return;
-      // It stops before the final, which the player opens.
-      expect(await atOnce.seasonGames.find({ selector: { gameDay: 14 } }).exec()).toHaveLength(1);
-      // Asking again plays nothing more.
-      expect(await store.playAhead({ seasonId: id })).toEqual({ gamesSimulated: 0 });
-    },
-    comparisonTimeout,
-  );
+    const total = DAYS * 4;
+    expect(result).toEqual({ gamesSimulated: total });
+    expect(await readSeason(atOnce)).toBe(expected);
+    expect(progress[0]).toEqual({ played: 0, total });
+    expect(progress.at(-1)).toEqual({ played: total, total });
+    // It stops before the final, which the player opens.
+    expect(await atOnce.seasonGames.find({ selector: { gameDay: 14 } }).exec()).toHaveLength(1);
+    // Asking again plays nothing more.
+    expect(await store.playAhead({ seasonId: id })).toEqual({ gamesSimulated: 0 });
+  });
 
-  it(
-    "stops after the game being played, and goes on from there with the same results",
-    async () => {
-      // Simulate up to a week, subject to the configured day limit.
-      const days = Math.min(7, daysToPlay());
-      const { id, startAgain } = await startTwice();
-      const whole = await startAgain();
-      await store.playAhead({ seasonId: id, days });
-      const expected = await readSeason(whole);
-      expect((await whole.seasons.findOne(id).exec())!.currentGameDay).toBe(days);
+  it("stops after the game being played, and goes on from there with the same results", async () => {
+    const days = 7;
+    const { id, startAgain } = await startTwice();
+    const whole = await startAgain();
+    await store.playAhead({ seasonId: id, days });
+    const expected = await readSeason(whole);
+    expect((await whole.seasons.findOne(id).exec())!.currentGameDay).toBe(days);
 
-      const stopped = await startAgain();
-      const stop = new AbortController();
-      const { gamesSimulated } = await store.playAhead({
-        seasonId: id,
-        days,
-        signal: stop.signal,
-        onProgress: ({ played }) => played === 6 && stop.abort(),
-      });
-      expect(gamesSimulated).toBe(6);
-      // Settled, although the day was cut short.
-      const teams = await stopped.seasonTeams.find().exec();
-      expect(teams.reduce((sum, { wins, losses, ties }) => sum + wins + losses + ties, 0)).toBe(12);
-      expect((await stopped.seasons.findOne(id).exec())!.currentGameDay).toBe(1);
+    const stopped = await startAgain();
+    const stop = new AbortController();
+    const { gamesSimulated } = await store.playAhead({
+      seasonId: id,
+      days,
+      signal: stop.signal,
+      onProgress: ({ played }) => played === 6 && stop.abort(),
+    });
+    expect(gamesSimulated).toBe(6);
+    // Settled, although the day was cut short.
+    const teams = await stopped.seasonTeams.find().exec();
+    expect(teams.reduce((sum, { wins, losses, ties }) => sum + wins + losses + ties, 0)).toBe(12);
+    expect((await stopped.seasons.findOne(id).exec())!.currentGameDay).toBe(1);
 
-      // The rest of the day it was stopped on counts as the first one.
-      await store.playAhead({ seasonId: id, days: days - 1 });
-      expect(await readSeason(stopped)).toBe(expected);
-    },
-    comparisonTimeout,
-  );
+    // The rest of the day it was stopped on counts as the first one.
+    await store.playAhead({ seasonId: id, days: days - 1 });
+    expect(await readSeason(stopped)).toBe(expected);
+  });
 
   it("ends quietly when the season is abandoned meanwhile", async () => {
     const db = await memoryDb();
@@ -281,13 +261,13 @@ describe("playing ahead", () => {
     [
       "to the end",
       // The first day has been played.
-      (seasonId: string) => store.playAhead({ seasonId, days: daysToPlay() - 1 }),
+      (seasonId: string) => store.playAhead({ seasonId, days: DAYS - 1 }),
     ],
     [
       "one day at a time",
       async (seasonId: string) => {
         // The first day has been played.
-        for (let day = 1; day < daysToPlay(); day++) await store.simulateNextDay(seasonId);
+        for (let day = 1; day < DAYS; day++) await store.simulateNextDay(seasonId);
       },
     ],
   ])(
@@ -295,7 +275,7 @@ describe("playing ahead", () => {
     async (_, playOn) => {
       const { id, startAgain } = await startTwice();
       const calm = await startAgain();
-      await store.playAhead({ seasonId: id, ...toPlay() });
+      await store.playAhead({ seasonId: id });
       const expected = await readSeason(calm);
 
       const db = await startAgain();
@@ -308,7 +288,6 @@ describe("playing ahead", () => {
       await playOn(id);
       expect(await readSeason(db)).toBe(expected);
     },
-    comparisonTimeout,
   );
 
   it("gives up when no game can be played", async () => {

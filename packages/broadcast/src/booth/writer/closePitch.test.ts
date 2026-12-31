@@ -142,6 +142,8 @@ describe("a strikeout on a close pitch", () => {
     all: () => [],
     isName: () => false,
     list: "",
+    starterList: "",
+    isComplete: () => true,
     ready: async () => {},
     lost: async () => {},
   });
