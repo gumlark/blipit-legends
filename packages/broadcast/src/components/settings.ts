@@ -138,7 +138,7 @@ export const RESOLUTION_OPTIONS: Option<RenderScale>[] = [
 // Keep the recorded pack's "radio" key. Both former styles now hear the detailed call.
 const BROADCAST = "radio" as const;
 export const ANNOUNCER_OPTIONS: Option<AnnouncerChoice>[] = [
-  { value: BROADCAST, label: "The Broadcast" },
+  { value: BROADCAST, label: "BlipIt Broadcast" },
   { value: "off", label: "Off" },
 ];
 
@@ -422,7 +422,7 @@ export const settingsPatchForPresentation = (
 
   if (patch.commentary !== undefined) {
     // Explicitly choosing the booth in a derived field view also has to survive
-    // reload when the inherited voice was already The Broadcast.
+    // reload when the inherited voice was already BlipIt Broadcast.
     if (patch.commentary !== presented.commentary || patch.announcers?.radio === BROADCAST) {
       result.announcers = {
         ...stored.announcers,

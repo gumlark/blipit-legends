@@ -87,7 +87,7 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 
 describe("Classic on the Radio feed", () => {
-  it("uses The Broadcast with a legacy field preference without rewriting TV or raising a silent channel", () => {
+  it("uses BlipIt Broadcast with a legacy field preference without rewriting TV or raising a silent channel", () => {
     saved = {
       ...saved,
       watching: "tv",

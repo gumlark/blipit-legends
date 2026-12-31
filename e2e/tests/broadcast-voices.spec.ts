@@ -314,7 +314,7 @@ test.describe("3D announcers, interrupted", { tag: "@desktop-only" }, () => {
     await hearMore(page, 3);
   });
 
-  test("The Broadcast replaces the old TV choice, can be silenced and stays on for the next game", async ({
+  test("BlipIt Broadcast replaces the old TV choice, can be silenced and stays on for the next game", async ({
     page,
   }) => {
     await startGame(page, {
@@ -324,8 +324,8 @@ test.describe("3D announcers, interrupted", { tag: "@desktop-only" }, () => {
     await hearMore(page, 1);
     const panel = await openSettings(page);
     const announcers = panel.getByRole("combobox", { name: "Announcers" });
-    await expect(announcers.locator("option")).toHaveText(["The Broadcast", "Off"]);
-    await expect(announcers.locator("option:checked")).toHaveText("The Broadcast");
+    await expect(announcers.locator("option")).toHaveText(["BlipIt Broadcast", "Off"]);
+    await expect(announcers.locator("option:checked")).toHaveText("BlipIt Broadcast");
     await hearMore(page, 2);
     await announcers.selectOption("off");
     await expectSilence(page, 15_000);

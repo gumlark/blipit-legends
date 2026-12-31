@@ -135,7 +135,7 @@ describe("broadcast settings", () => {
   });
 
   it.each(["television", "radio"])(
-    "maps saved %s commentary to The Broadcast in every view without changing the mix",
+    "maps saved %s commentary to BlipIt Broadcast in every view without changing the mix",
     (commentary) => {
       for (const watching of ["tv", "radio"] as const) {
         const old = {
@@ -439,7 +439,7 @@ describe("picture and booth preferences", () => {
     expect(announcerChoice(change(updated, "tv"))).toBe("off");
   });
 
-  it("persists The Broadcast through field mute and reload without changing the park", () => {
+  it("persists BlipIt Broadcast through field mute and reload without changing the park", () => {
     const stored = sanitizeBroadcastSettings({ ...start, ...chooseWatching(start, "seat") });
     const hook = renderHook(() => useBroadcastSettings());
     act(() => hook.result.current[1](stored));

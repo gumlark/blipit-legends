@@ -10,7 +10,7 @@ export interface TvShow {
 
 /**
  * Promos for shows that do not exist: Walt reads, Jim asks, Walt answers. Each line is one
- * recording. The Broadcast can promote either kind of show.
+ * recording. BlipIt Broadcast can promote either kind of show.
  */
 export const TV_SHOWS: readonly TvShow[] = [
   {

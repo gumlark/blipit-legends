@@ -110,9 +110,9 @@ describe("ExhibitionSetupPage", () => {
     const radio = screen.getByRole("radio", { name: "Radio" });
     const voices = screen.getByRole("combobox", { name: "Announcers" });
     expect(tv).toBeChecked();
-    expect(voices).toHaveDisplayValue("The Broadcast");
+    expect(voices).toHaveDisplayValue("BlipIt Broadcast");
     expect(Array.from((voices as HTMLSelectElement).options, (option) => option.text)).toEqual([
-      "The Broadcast",
+      "BlipIt Broadcast",
       "Off",
     ]);
     for (const choice of ["off", "radio", "off", "radio"]) {
@@ -178,7 +178,7 @@ describe("ExhibitionSetupPage", () => {
     });
   });
 
-  it("can mute and restore The Broadcast during a WebGL fallback without changing the stored TV view", async () => {
+  it("can mute and restore BlipIt Broadcast during a WebGL fallback without changing the stored TV view", async () => {
     vi.spyOn(support, "broadcastSupport").mockReturnValue("WebGL 2 is unavailable.");
     localStorage.setItem(
       "broadcastSettings",

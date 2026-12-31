@@ -21,7 +21,7 @@ const AnnouncerField: React.FunctionComponent<Props> = ({ settings, onChange }) 
         options={ANNOUNCER_OPTIONS}
         onChange={(chosen) => onChange(chooseAnnouncers(settings, chosen))}
       />
-      {choice === "radio" && <Note>Hear the same play-by-play on TV and Radio.</Note>}
+      {choice === "radio" && <Note>Walt and Jim call the game on TV and Radio.</Note>}
     </>
   );
 };

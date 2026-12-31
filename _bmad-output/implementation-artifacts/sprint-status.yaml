@@ -735,10 +735,10 @@ development_status:
     priority: P3
     description: "Story 14.33: Asked for by the owner on 2026-12-30. Later, once the hockey game is playable for everyone"
 
-  14-34-the-broadcast-one-call-for-tv-and-radio:
+  14-34-blipit-broadcast-one-call-for-tv-and-radio:
     status: in-progress
     priority: P1
-    description: "Story 14.34: Schedule existing clips and unify TV and Radio in draft PR 974. Owner decision 2026-12-31"
+    description: "Story 14.34: BlipIt Broadcast uses one recorded call for TV and Radio in PR 974. Owner decision 2026-12-31"
 
   14-35-consider-a-tv-only-break:
     status: backlog
