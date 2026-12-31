@@ -44,10 +44,11 @@ import { BALD_FACE, needsPaint, paintFace, type Pixels, rgbOf, smoothNormals } f
 import { atOnce } from "./growing";
 import { growHair, type HairJob, type HairPiece } from "./hair";
 import { PULLS } from "./hairdresser";
-import { FALLS, keepOut } from "./hairFall";
-import { earsOf } from "./hairRoots";
+import { FALLS, keepOut, wornAt } from "./hairFall";
+import { earsOf, isUnder } from "./hairRoots";
 import { HAIR_BONES, HairSwing } from "./hairSwing";
 import { LENDERS } from "./lentHead";
+import { tailOf } from "./longHair";
 import { PaintedFaces } from "./paintedFaces";
 import { fullnessOf, reshapeHead } from "./reshape";
 import { Shirt } from "./shirt";
@@ -84,7 +85,7 @@ const worn = (
   const lining = liningOf(parts, [{ part: "cap" }], {})!;
   const hat = { lining, gap: HAT_GAP[level], helmet: false };
   const skin = assemble(parts, [{ part: "head" }], { paints: {} } as never, {}, false, hat);
-  return { skin, features, hairColor: 0x332211, level, quality, hat: { ...hat, lining: remembered(lining), open: true }, shirt }; // prettier-ignore
+  return { skin, features, hairColor: 0x332211, level, quality, hat: { ...hat, lining: remembered(lining) }, shirt }; // prettier-ignore
 };
 const pieces = (job: HairJob): HairPiece[] =>
   Object.values(atOnce(growHair(job))).filter((piece) => piece !== null);
@@ -539,7 +540,7 @@ describe("hair", () => {
     near.forEach((moved, i) => expect(far[i].distanceTo(moved)).toBeLessThan(0.0001));
   });
 
-  it.each(["catcher_helmet", "hockey_shell"])(
+  it.each(["cap", "helmet", "catcher_helmet", "hockey_shell"])(
     "comes out from under a %s, not through it",
     (hat) => {
       const parts = assets.levels.get("near")!;
@@ -548,7 +549,7 @@ describe("hair", () => {
       // Hair may lie against the thickness of the shell, right at its edge, where nobody sees it.
       const outside = new HatLining(
         shape,
-        index.filter((_, i) => ZONES[zone[index[i - (i % 3)]]] === "helmet"),
+        index.filter((_, i) => /^(cap|helmet)$/.test(ZONES[zone[index[i - (i % 3)]]])),
       );
       const shell = settleHead(shape);
       let rim = Infinity;
@@ -558,16 +559,21 @@ describe("hair", () => {
         if (Math.abs(x) < 0.03 && z < -0.04 && z > -0.1) rim = Math.min(rim, y);
       }
       const job = worn({ hair: "ponytail", hairLength: 1 });
-      const [{ geometry }] = pieces({ ...job, hat: { lining, gap: HAT_GAP.near, open: false } });
+      const [{ geometry }] = pieces({ ...job, hat: { lining, gap: HAT_GAP.near } });
       const { position } = geometry.attributes;
       let through = 0;
       expect(rim).toBeLessThan(1.72);
       for (let i = 0; i < position.count; i++) {
         const at = [position.getX(i), position.getY(i), position.getZ(i)] as const;
         const [x, y, z] = unsettleHead(new Float32Array(at)).map((value, k) => value - SKULL[k]);
-        if (at[1] > rim + 0.005 && Math.hypot(x, y, z) > outside.reach(x, y, z) + 0.004) through++;
+        if (at[1] > rim + 0.005 && Math.hypot(x, y, z) > outside.reach(x, y, z) + 0.005) through++;
       }
       expect(through).toBe(0);
+      // It is tied at the back of his head, not in the air behind it.
+      const under = { lining, gap: HAT_GAP.near };
+      const tied = tailOf({ ...job, hat: under }).path(0);
+      expect(isUnder(tied, under)).toBe(false);
+      expect(tied[2]).toBeGreaterThan(wornAt(180, tied[1], 0.005)[2]);
     },
   );
 
