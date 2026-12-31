@@ -1,6 +1,6 @@
 import type { BatPhysics, GameEvent } from "@blipit/engine";
 import { advance, createGame } from "@blipit/engine";
-import { TEAM_KINDS, testSetup } from "@blipit/engine/testing";
+import { testSetup } from "@blipit/engine/testing";
 import { beforeAll, describe, expect, it } from "vitest";
 
 import { BAG_AT, distance, runnerSpot, trunkOf } from "../../../../packages/engine/src/physics";
@@ -18,7 +18,7 @@ beforeAll(async () => {
 describe("players in a whole game", () => {
   it("never go through each other, and two who crash go down and get up again", () => {
     // In this game two of them crash. A change in the engine moves it to another game.
-    let game = createGame(testSetup(3212, { spread: TEAM_KINDS.generated }));
+    let game = createGame(testSetup(10));
     const falls: Fell[] = [];
     const down = new Set<string>();
     const [outside, crossed] = [new Set<string>(), [] as string[]];

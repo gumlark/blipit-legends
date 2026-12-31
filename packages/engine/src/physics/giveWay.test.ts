@@ -29,6 +29,23 @@ describe("a fielder in a runner's way", () => {
     expect(to[1]).toBeGreaterThan(CLEAR);
   });
 
+  it("stays on the outer side of a base until the runner is by", () => {
+    const [x, z] = BAG_AT[3];
+    const way = Math.SQRT1_2 * 8;
+    // Coming from second, 4 m before third.
+    const comes: OnTheRun = { at: [x + 2.83, z - 2.83], velocity: [-way, way] };
+    const outside = walker(x + 0.1, z - 1.2);
+    const past = (spot: GroundSpot) => (spot[0] + spot[1] - x - z) * Math.SQRT1_2;
+    expect(past([outside.x, outside.z])).toBeLessThan(-CLEAR);
+    expect(past(giveWay(outside, coverSpot(3), [comes])!)).toBeLessThan(-CLEAR);
+  });
+
+  it("lets somebody by who comes the other way, on his own side", () => {
+    const back: OnTheRun = { at: [9, 0], velocity: [-7, 0] };
+    const to = giveWay({ ...walker(0, 1.2), vx: 4 }, [13, -1.2], [back])!;
+    expect(to[1]).toBeGreaterThanOrEqual(CLEAR);
+  });
+
   it("waits at the edge when the runner would reach him", () => {
     const to = giveWay(walker(4, 2), [4, -5], [runner])!;
     expect(to[1]).toBeGreaterThanOrEqual(CLEAR);

@@ -179,6 +179,7 @@ export const fielderBrain = (view: FieldView, read: Reading, id: PlayerId): Fiel
       lungeFor(view, me, read.ball) ?? {
         do: "go",
         ball: true,
+        ...(reaches ? {} : { by: Math.ceil(view.tick + read.meetIn * TICKS) }),
         to: insidePark(reaches ?? read.meetAt, view.park),
       }
     );

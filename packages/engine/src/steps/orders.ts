@@ -194,6 +194,7 @@ const isSound = (game: Game, order: Order): boolean => {
     case "field": {
       const { intent } = order;
       if (intent?.do === "leap") return true;
+      if (intent?.do === "go" && intent.by !== undefined && !isNumber(intent.by)) return false;
       if (intent?.do === "go" || intent?.do === "dive")
         return Array.isArray(intent.to) && intent.to.length === 2 && intent.to.every(isNumber);
       if (intent?.do === "cover") return BAGS.includes(intent.bag);

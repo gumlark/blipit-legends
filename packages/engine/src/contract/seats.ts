@@ -45,8 +45,9 @@ export type ThrowTo = Bag | PlayerId;
 
 export type FieldIntent =
   | { do: "hold" }
-  /** `ball` when he goes for the ball itself: then runners have to keep out of his way. */
-  | { do: "go"; to: GroundSpot; ball?: true }
+  /** `ball` when he goes for the ball itself: then runners have to keep out of his way.
+   * `by` is the tick at which he means to have it: he doesn't slow down more than that allows. */
+  | { do: "go"; to: GroundSpot; ball?: true; by?: number }
   | { do: "cover"; bag: Bag }
   | { do: "throw"; to: ThrowTo; why?: Why }
   /** Flat out toward a spot, for a ball that can't be reached standing. */

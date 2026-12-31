@@ -46,7 +46,7 @@ describe("in a whole game", () => {
     // About one game in thirty has it. A change in the engine moves it to other games.
     let events: GameEvent[] = [];
     const struck = () => events.findIndex((e) => e.type === "struck");
-    for (const seed of [11, 13, 36]) {
+    for (const seed of [20, 55, 59]) {
       events = [];
       playGame(testSetup(seed), { physics, observe: (news) => events.push(...news) });
       if (struck() > 0) break;

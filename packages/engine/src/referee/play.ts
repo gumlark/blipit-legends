@@ -75,6 +75,7 @@ import {
   sidestep,
   skidFielder,
   slideAlong,
+  stopsAt,
   strikesHim,
   struckHim,
   thrownPath,
@@ -272,6 +273,7 @@ const inHisWay = (
   f: FielderNow,
   runners: readonly OnTheRun[],
 ): readonly OnTheRun[] => {
+  const isBusy = (o: FielderNow) => play.tick < o.busyUntil;
   const near: FielderNow[] = [];
   for (const o of play.fielders)
     if (o !== f && Math.abs(o.x - f.x) <= NEAR && Math.abs(o.z - f.z) <= NEAR) near.push(o);
@@ -281,7 +283,7 @@ const inHisWay = (
   const mates = near.filter((o) => {
     if (hypot(o.x - f.x, o.z - f.z) > NEAR) return false;
     // Whoever just stands there makes room for the one who plays the ball, not the other way round.
-    if (hypot(o.vx, o.vz) < 0.5 && (!plays || play.tick < o.busyUntil)) return true;
+    if (isBusy(o) || (!plays && hypot(o.vx, o.vz) < 0.5)) return true;
     const his = playsBall(play, o) ? toGo(play, o) : Infinity;
     return his === own ? play.fielders.indexOf(o) < play.fielders.indexOf(f) : his < own;
   });
@@ -290,7 +292,13 @@ const inHisWay = (
   if (!mates.length) return keepsGoing ? [] : runners;
   return [
     ...(keepsGoing ? [] : runners),
-    ...mates.map((o): OnTheRun => ({ at: [o.x, o.z], velocity: [o.vx, o.vz] })),
+    // Who can't run on, or doesn't mean to, only comes to a stop.
+    ...mates.map(
+      (o): OnTheRun =>
+        isBusy(o) || play.intents[o.id]?.do === "hold"
+          ? { at: stopsAt(o), velocity: [0, 0] }
+          : { at: [o.x, o.z], velocity: [o.vx, o.vz] },
+    ),
     ...(plays ? [] : mates).flatMap((o): OnTheRun[] => {
       const intent = play.intents[o.id] as FieldIntent | undefined;
       const isNear = intent?.do === "go" && intent.ball && toGo(play, o) < 3;
@@ -413,7 +421,7 @@ const moveFielder = (
   }
   if (play.tick < f.busyUntil && !f.lunge) {
     if (f.vx !== 0 || f.vz !== 0) moveToward(f, null, body, weather?.wetness);
-    if (park?.fence) [f.x, f.z] = insidePark([f.x, f.z], park);
+    if (!isSurelyIn(f.x, f.z, park)) [f.x, f.z] = insidePark([f.x, f.z], park);
     return;
   }
   const intent = play.intents[f.id];
@@ -427,7 +435,16 @@ const moveFielder = (
   if (!to && f.vx === 0 && f.vz === 0) return;
   // Off the ground, nobody stops or turns.
   if (f.lunge && (f.lunge.kind || intent?.do !== "dive")) drift(f);
-  else moveToward(f, to, body, weather?.wetness);
+  else {
+    const by = intent?.do === "go" ? intent.by : undefined;
+    moveToward(
+      f,
+      to,
+      body,
+      weather?.wetness,
+      by === undefined ? undefined : (by - play.tick) / TICKS,
+    );
+  }
   if (isSurelyIn(f.x, f.z, park)) return;
   [f.x, f.z] = insidePark([f.x, f.z], park);
 };
@@ -607,7 +624,8 @@ const targetOf = (play: LivePlay, to: ThrowTo): GroundSpot => {
     return covers ? coversAt(covers, to, running(play).flatMap(asSeen)) : BAG_AT[to];
   }
   const mate = play.fielders.find((f) => f.id === to);
-  return mate ? [mate.x, mate.z] : HOME;
+  // Nobody stands still at once, so the throw leads him.
+  return mate ? stopsAt(mate) : HOME;
 };
 
 /** GUESS, ticks that a fielder takes at most to get a runner out of the way of his throw. */

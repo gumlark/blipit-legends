@@ -72,6 +72,15 @@ const around = (f: Walker, to: GroundSpot | null, at: GroundSpot): GroundSpot | 
   return hypot(cx, cz) < 0.01 ? off(-wz, wx) : off(cx, cz);
 };
 
+/** Is a runner's path between him and a spot? */
+const isAcross = (f: Walker, [x, z]: GroundSpot, { at, velocity: [vx, vz] }: OnTheRun): boolean => {
+  const pace = hypot(vx, vz);
+  if (pace < 0.5) return false;
+  const beside = (px: number, pz: number) => ((pz - at[1]) * vx - (px - at[0]) * vz) / pace;
+  const [now, then] = [beside(f.x, f.z), beside(x, z)];
+  return now * then < 0;
+};
+
 /**
  * Where a fielder without a play on the ball goes instead, so that nobody runs into him: the base
  * path belongs to the runner. He stops at its edge until the runner is by, unless he is surely across
@@ -91,10 +100,11 @@ export const giveWay = (
       continue;
     }
     const [dx, dz] = [f.x - at[0], f.z - at[1]];
-    const lane = pace * AHEAD;
-    if (hypot(dx, dz) > lane + 4) continue;
     // Along his way and across it.
     const [ux, uz] = [velocity[0] / pace, velocity[1] / pace];
+    // Two who run toward each other close in faster.
+    const lane = (pace + Math.max(0, -(f.vx * ux + f.vz * uz))) * AHEAD;
+    if (hypot(dx, dz) > lane + 4) continue;
     const along = dx * ux + dz * uz;
     const across = dz * ux - dx * uz;
     if (along < -CLEAR || along > lane + CLEAR) continue;
@@ -112,7 +122,7 @@ export const giveWay = (
       waits = true;
       continue;
     }
-    if (!goes || toAcross * side >= CLEAR || toAlong < -CLEAR) continue;
+    if (!goes || toAcross * side >= CLEAR) continue;
     // His way leads onto the path or over it.
     const apart = Math.abs(across - toAcross);
     const meets = along + ((toAlong - along) * (Math.abs(across) - CLEAR)) / apart;
@@ -127,5 +137,8 @@ export const giveWay = (
   }
   // The runner may turn at a base, so the place to wait there is beside both of his ways.
   const bag = waits && ([1, 2, 3, 4] as const).find((b) => distance(BAG_AT[b], [f.x, f.z]) < 1.6);
-  return bag ? coverSpot(bag, [f.x, f.z]) : goes;
+  if (!bag) return goes;
+  const beside = coverSpot(bag, [f.x, f.z]);
+  // On the far side of a path he waits there, and doesn't run over it now.
+  return runners.some((r) => isAcross(f, beside, r)) ? goes : beside;
 };

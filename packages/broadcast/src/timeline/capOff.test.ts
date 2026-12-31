@@ -22,7 +22,7 @@ import type { ScriptDraft } from "./scriptDraft";
 import { type Stage, stageAfter } from "./stage";
 
 /** The fielder of this game loses his cap on the way to a single. */
-const SEED = 4;
+const SEED = 18;
 const loserIn = ({ actors }: PlayScript) =>
   actors.find(
     ({ headgear, equipment }) =>

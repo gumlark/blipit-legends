@@ -7,9 +7,13 @@ import { isAtFence, LEG } from "./field";
 /** Metres a second gained every second. A fielder reads the ball while speeding up; a runner just goes. */
 const FIELDER_PICKUP = 4.6;
 const RUNNER_PICKUP = 7;
-/** Metres a second lost every second when stopping or turning back. */
-const BRAKE = 12;
-const FIELDER_BRAKE = 24;
+/**
+ * Metres a second lost every second when stopping, turning back or running a bend. University team
+ * athletes lose 4 to 5 on average after a 20 m sprint, and more at the hardest moment, and stand
+ * after 2.4 to 7.9 m (Harper and others, 2020, doi.org/10.3390/sports8060076). With this one a man
+ * at 8.5 m/s stands after 4 m. Nobody has published it for cleats on a ball field.
+ */
+const BRAKE = 9;
 
 /** Seconds to cover a distance, starting at `pace` toward it (below zero is away from it). */
 const timeFor = (
@@ -17,7 +21,7 @@ const timeFor = (
   pace: number,
   top: number,
   pickup: number,
-  brake = BRAKE,
+  brake: number,
 ): number => {
   if (distance <= 0) return 0;
   if (pace < 0)
@@ -27,6 +31,10 @@ const timeFor = (
   if (distance < build) return (Math.sqrt(from * from + 2 * pickup * distance) - from) / pickup;
   return (top - from) / pickup + (distance - build) / top;
 };
+
+/** The most speed with which somebody gets round to a spot `far` away that isn't straight ahead. */
+const bendSpeed = (far: number, across: number, pace: number, brake: number): number =>
+  Math.sqrt((brake * far * far * pace) / (2 * across));
 
 type Mover = Pick<FielderNow, "x" | "z" | "vx" | "vz" | "speed" | "quick">;
 
@@ -38,7 +46,26 @@ export const fielderTime = (f: Mover, to: GroundSpot, reach: number): number => 
   if (far <= reach) return 0;
   const pace = (f.vx * dx + f.vz * dz) / far;
   const { speed, quick = 1 } = f;
-  return timeFor(far - reach, pace, speed, FIELDER_PICKUP * quick, FIELDER_BRAKE * quick);
+  const brakes = BRAKE * quick;
+  const pickup = FIELDER_PICKUP * quick;
+  const onward = timeFor(far - reach, pace, speed, pickup, brakes);
+  const across = Math.abs(f.vx * dz - f.vz * dx);
+  if (across < 0.01 * far) return onward;
+  // Whoever runs past it has to come round first.
+  const round = onward + (across * across) / (far * far * 2 * brakes * speed);
+  const now = hypot(f.vx, f.vz);
+  const tight = 2 * (1 - bendSpeed(far, across, now, brakes) / now);
+  if (tight <= 0) return round;
+  // Too tight a bend at this speed: he stops, or nearly, and comes back.
+  const stops = now / (2 * brakes);
+  const back = hypot(dx - f.vx * stops, dz - f.vz * stops);
+  const again = now / brakes + timeFor(back - reach, 0, speed, pickup, brakes);
+  return round + Math.min(1, tight) * Math.max(0, again - round);
+};
+/** Where somebody ends up who stops as fast as he can from now on. */
+export const stopsAt = ({ x, z, vx, vz, quick = 1 }: Mover): GroundSpot => {
+  const seconds = hypot(vx, vz) / (2 * BRAKE * quick);
+  return [x + vx * seconds, z + vz * seconds];
 };
 /** Metres a fielder covers in the first seconds from a standing start. */
 export const fromRest = (seconds: number, top: number): number => {
@@ -49,12 +76,16 @@ export const fromRest = (seconds: number, top: number): number => {
 export const runnerTime = (distance: number, pace: number, top: number, quick = 1): number =>
   timeFor(distance, pace, top, RUNNER_PICKUP * quick, BRAKE * quick);
 
-/** One tick toward a spot, or to a stop. */
+/**
+ * One tick toward a spot, or to a stop. With `left`, the seconds until he has to be there, he slows
+ * down only as far as that leaves him time: a ball is picked up on the run.
+ */
 export const moveToward = (
   f: FielderNow,
   to: GroundSpot | null,
   body?: BodyResponse,
   wetness = 0,
+  left = Infinity,
 ): void => {
   // Fifty times a second for everyone on the field, so without building any lists.
   const dx = to ? to[0] - f.x : 0;
@@ -64,7 +95,7 @@ export const moveToward = (
   // distinct from uniform-on-ground skid friction.
   const grip = body && Number.isFinite(wetness) ? 1 - 0.25 * clamp(wetness, 0, 1) : 1;
   const quick = f.quick ?? 1;
-  const brake = quick * (body ? Math.min(FIELDER_BRAKE, body.stop * grip) : FIELDER_BRAKE);
+  const brake = quick * Math.min(BRAKE, body?.stop ?? BRAKE) * grip;
   const drive = quick * (body ? Math.min(FIELDER_PICKUP, body.drive) * grip : FIELDER_PICKUP);
   if (far < 0.05 && hypot(f.vx, f.vz) < Math.min(0.2, brake / TICKS)) {
     f.vx = 0;
@@ -72,7 +103,11 @@ export const moveToward = (
     return;
   }
   // Full speed until the last steps.
-  const want = Math.min(f.speed, far / 0.3, body ? Math.sqrt(2 * brake * far) : f.speed);
+  const slowing = Math.min(far / 0.3, Math.sqrt(2 * brake * far));
+  // The way to the spot is a bend for whoever runs past it, and a tight one can't be run flat out.
+  const across = Math.abs(f.vx * dz - f.vz * dx);
+  const bend = across > 0.5 * far ? bendSpeed(far, across, hypot(f.vx, f.vz), brake) : f.speed;
+  const want = Math.min(f.speed, bend, Math.max(slowing, left > 0 ? far / left : 0));
   const ax = far > 0 ? (dx / far) * want - f.vx : -f.vx;
   const az = far > 0 ? (dz / far) * want - f.vz : -f.vz;
   const change = hypot(ax, az);

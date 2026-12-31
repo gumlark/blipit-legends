@@ -128,6 +128,16 @@ In 60 games, players shared a spot about 78 times a game before. Now about one t
 
 Slides and bumps go by the weight itself. 300 games with and without quickness score the same within chance: 4.53 and 4.39 runs, .257 and .253.
 
+### How players stop and turn
+
+Everybody loses 9 m/s every second at most (`BRAKE` in `src/physics/move.ts`, with its source), times his quickness, and less on a wet field. So a full sprint ends after about 4 m, and a bend that is too tight can't be run flat out: `moveToward` slows him to what the bend allows. `fielderTime` counts the time for coming round, or for stopping and coming back, and is within 0.4 s of what the movement then takes. The fielder who goes for the ball says by which tick he means to have it (`by`), and slows down only as far as that leaves him time, so he takes a rolling ball on the run.
+
+A throw to a running teammate, such as a relay man, goes to where he will stand once he has stopped (`stopsAt`).
+
+Up to engine 29 fielders stopped more than twice as hard. 160 games with each score the same within chance: 4.47 and 4.56 runs a team, .252 in both. Triples went from 0.11 to 0.17 a team and game (majors about 0.14).
+
+Whoever needs 4 m to stop has to see others earlier. `giveWay` looks farther ahead at somebody who comes the other way, takes a teammate who is about to stop to be where he will stand (`stopsAt`), and never sends a fielder over a runner's path to get beside a base. Crashes that put players on the ground came to 3 in 130 games, against 8 before.
+
 ## Mistakes
 
 A fielder can drop a ball or throw it away. A dive or a leap can come up empty, which is `missed` and never an error. Every mistake carries the effort of the chance: `routine`, `running`, `dive`, or `leap`.

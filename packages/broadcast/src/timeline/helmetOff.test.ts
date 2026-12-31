@@ -19,7 +19,7 @@ import type { PlayScript } from "./playScript";
 import { type Stage, stageAfter } from "./stage";
 
 /** A hitter in this game loses his helmet on the way to second. */
-const SEED = 4;
+const SEED = 21;
 const loserIn = ({ actors }: PlayScript) =>
   actors.find(({ headgear, equipment }) => headgear && equipment.head === "helmet");
 
