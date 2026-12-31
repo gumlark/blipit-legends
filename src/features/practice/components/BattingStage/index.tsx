@@ -595,8 +595,8 @@ const BattingStage: React.FunctionComponent<Props> = ({
         )}
         {showsKeys && (
           <KeyLine data-testid="practice-keys">
-            Space or click: swing. Hold ↑ or ↓: swing up or down. B, T, R: bunt, take, protect. M:
-            pitches. L: level. P: pause
+            Space or click: swing. Hold ↑ or ↓: up or down. B T R: bunt, take, protect. M: pitches.
+            L: level. P: pause
           </KeyLine>
         )}
         {showsFlicks && (
@@ -605,24 +605,26 @@ const BattingStage: React.FunctionComponent<Props> = ({
             a circle to take, a V to protect
           </FlickLine>
         )}
-        <Plans
-          $isOff={side === "off"}
-          $isLeft={side === "left"}
-          data-tool
-          role="group"
-          aria-label="Plan for this pitch"
-        >
-          {PLANS.map((each) => (
-            <Choice
-              key={each}
-              type="button"
-              aria-pressed={plan === each}
-              onClick={() => toggle(each)}
-            >
-              {PLAN_WORDS[each]}
-            </Choice>
-          ))}
-        </Plans>
+        {(!outcome || isBack) && (
+          <Plans
+            $isOff={side === "off"}
+            $isLeft={side === "left"}
+            data-tool
+            role="group"
+            aria-label="Plan for this pitch"
+          >
+            {PLANS.map((each) => (
+              <Choice
+                key={each}
+                type="button"
+                aria-pressed={plan === each}
+                onClick={() => toggle(each)}
+              >
+                {PLAN_WORDS[each]}
+              </Choice>
+            ))}
+          </Plans>
+        )}
         <SwingButton
           type="button"
           $isOff={side === "off"}
