@@ -23,6 +23,12 @@ walk, brush, sound and warm-up clearance. Keep the engine and save format unchan
 - Let scoring runners disturb the third-base line. Show dirt from turns and slides around the bags and irregular fading on the other lines.
 - Cover all three bags with one texture. Check repeatability, late-game legibility and the view from first toward home on the preview.
 
+## Walking clearance
+
+- Reproduce the right-handed bullpen walk on play 167 in the body collision check.
+  Keep the existing 5 cm limit and sampling intact. Check the walking transition
+  with the real glove and character model. Preserve the play and camera timing.
+
 ## Verification
 
 Run the focused timeline, audio and scene tests with one worker. Check the fast
