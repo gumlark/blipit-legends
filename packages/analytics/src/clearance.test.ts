@@ -16,13 +16,14 @@ const fixture = async () => {
       ? new Response(null, { status: 204 })
       : Response.json({ binding, checkedAt: Date.now(), expiresAt: at + 365 * day }),
   );
-  const report = {
+  const report = Object.assign(vi.fn(), {
+    visit: "initial",
     answer: "yes",
     setAnswer: (answer: string) => {
       report.answer = answer;
     },
     onProfileChange: vi.fn(),
-  };
+  });
   const win = {
     navigator: nav,
     crypto,
@@ -49,6 +50,12 @@ const fixture = async () => {
   const allowed = clearance(win, report as unknown as Reporter, () => nav.onLine);
   return {
     allowed,
+    page: (path: string) => (report as unknown as Reporter).waitForPage?.(path),
+    offline: () => {
+      nav.onLine = false;
+      listeners.get("offline")?.();
+    },
+    focus: () => listeners.get("focus")?.(),
     nav,
     report,
     post,
@@ -91,5 +98,61 @@ it("blocks profile sends on unavailable cleanup or wrong ID", async () => {
   );
   f.online();
   await vi.waitFor(() => expect(f.post).toHaveBeenCalledTimes(2));
+  expect(f.allowed()).toBe(false);
+});
+
+it("confirms the new receipt before delivering only the current online page", async () => {
+  const f = await fixture();
+  f.post.mockResolvedValueOnce(new Response(null, { status: 202 }));
+  f.online();
+  f.page("/teams");
+  await vi.waitFor(() => expect(f.allowed()).toBe(true));
+  expect(f.post).toHaveBeenCalledTimes(2);
+  expect(f.report).toHaveBeenCalledExactlyOnceWith("$pageview", {}, "/teams");
+  f.offline();
+  expect(f.allowed()).toBe(false);
+  f.online();
+  f.page("/stats");
+  f.report.visit = "another";
+  await vi.waitFor(() => expect(f.allowed()).toBe(true));
+  expect(f.report).toHaveBeenCalledTimes(1);
+});
+it("withdraws while admission is in flight and never replays that view", async () => {
+  const f = await fixture();
+  f.online();
+  f.page("/");
+  f.report.setAnswer("off");
+  await vi.waitFor(() => expect(f.post).toHaveBeenCalledTimes(2));
+  expect(f.post.mock.calls[1][0]).toMatch(/withdraw$/);
+  expect(f.allowed()).toBe(false);
+  expect(f.report).not.toHaveBeenCalled();
+  expect(f.store.size).toBe(0);
+  f.focus();
+  expect(f.post).toHaveBeenCalledTimes(2);
+});
+it("loses clearance on service rejection and drops views during a disconnect", async () => {
+  const f = await fixture();
+  f.online();
+  f.page("/");
+  f.offline();
+  await Promise.resolve();
+  expect(f.allowed()).toBe(false);
+  f.online();
+  await vi.waitFor(() => expect(f.allowed()).toBe(true));
+  expect(f.report).not.toHaveBeenCalled();
+  f.post.mockResolvedValueOnce(new Response(null, { status: 403 }));
+  f.focus();
+  await vi.waitFor(() => expect(f.allowed()).toBe(false));
+});
+it("retains a failed withdrawal until the next successful attempt", async () => {
+  const f = await fixture();
+  f.online();
+  await vi.waitFor(() => expect(f.allowed()).toBe(true));
+  f.post.mockResolvedValueOnce(new Response(null, { status: 503 }));
+  f.report.setAnswer("no");
+  await Promise.resolve();
+  expect(f.store.size).toBe(1);
+  f.focus();
+  await vi.waitFor(() => expect(f.store.size).toBe(0));
   expect(f.allowed()).toBe(false);
 });
