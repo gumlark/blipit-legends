@@ -53,18 +53,32 @@ describe("the chalk's wear", () => {
 });
 
 describe("the dirt on home plate", () => {
-  it("builds up and is brushed off every four to seven batters, only before a first pitch", () => {
-    const due = [...Array(80).keys()].filter((n) => plateDirt(after(n)).due);
-    expect(due.length).toBeGreaterThan(10);
-    due.slice(1).forEach((n, i) => {
-      expect(n - due[i]).toBeGreaterThanOrEqual(4);
-      expect(n - due[i]).toBeLessThanOrEqual(7);
+  const half = (more: Parameters<typeof makeState>[0]) =>
+    makeState({
+      inning: 3,
+      atBat: 0,
+      inningRuns: [
+        [0, 0, 0],
+        [0, 2],
+      ],
+      ...more,
     });
-    for (const n of due) {
-      expect(plateDirt(after(n)).amount).toBeGreaterThan(0.8);
-      expect(plateDirt(after(n, { strikes: 1 })).due).toBe(false);
-      expect(plateDirt(after(n, { strikes: 1 })).amount).toBeLessThan(0.1);
-      expect(plateDirt(after(n + 3)).amount).toBeGreaterThan(plateDirt(after(n + 1)).amount);
-    }
+
+  it("is brushed before each half inning after the first, only before the first pitch", () => {
+    expect(plateDirt(makeState({ inning: 1, atBat: 0 }))).toEqual({ amount: 0, due: false });
+    expect(plateDirt(half({})).due).toBe(true);
+    expect(plateDirt(half({ strikes: 1 })).due).toBe(false);
+    expect(plateDirt(half({ outs: 1 })).due).toBe(false);
+  });
+
+  it("only gets dirtier until then, and most with runs", () => {
+    const batters = [
+      half({ strikes: 2, balls: 3 }),
+      half({ outs: 1 }),
+      half({ outs: 1, baseLayout: [1, 0, 0] }),
+      half({ outs: 1, inningRuns: [[0, 0, 2], []] }),
+    ].map((state) => plateDirt(state).amount);
+    expect([...batters].sort((a, b) => a - b)).toEqual(batters);
+    expect(batters[3] - batters[1]).toBeGreaterThan(0.5);
   });
 });

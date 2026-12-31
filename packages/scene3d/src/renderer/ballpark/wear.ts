@@ -11,6 +11,10 @@ export interface Scuff {
   radius: number;
   chalk: number;
   dirt: number;
+  /** Which time somebody came by: marks of one visit share it. */
+  of?: string;
+  /** Still being made, so it may change before it stays. */
+  live?: boolean;
 }
 
 /** The part of the field that is remembered: metres from home plate. */
@@ -21,8 +25,16 @@ const WIDE = WEAR_AREA.width * FINE;
 const DEEP = WEAR_AREA.depth * FINE;
 
 /** The share of each channel rubbed at each texel, painted from the marks. */
-export const paintWear = (scuffs: readonly Scuff[], into = new Uint8Array(WIDE * DEEP * 2)) => {
+export const paintWear = (
+  scuffs: readonly Scuff[],
+  into: Uint8Array = new Uint8Array(WIDE * DEEP * 2),
+) => {
   into.fill(0);
+  return addWear(scuffs, into);
+};
+
+/** The same on top of what is painted already. */
+const addWear = (scuffs: readonly Scuff[], into: Uint8Array) => {
   for (const { x, z, radius, chalk, dirt } of scuffs) {
     const [u, v] = [(x - WEAR_AREA.x) * FINE, (z - WEAR_AREA.z) * FINE];
     const r = radius * FINE;
@@ -40,8 +52,36 @@ export const paintWear = (scuffs: readonly Scuff[], into = new Uint8Array(WIDE *
   return into;
 };
 
+/**
+ * Keeps the picture up to date, painting only the visits that are new: late in a game there are
+ * thousands of marks. It starts again only if one it has painted is gone, as on a replay.
+ */
+export const wearPainter = (texels: Uint8Array = new Uint8Array(WIDE * DEEP * 2)) => {
+  const settled = new Uint8Array(texels.length);
+  let painted = new Set<string>();
+  return (scuffs: readonly Scuff[]): Uint8Array => {
+    const kept = scuffs.filter(({ live }) => !live);
+    const visits = new Set(kept.map(({ of = "" }) => of));
+    if ([...painted].some((of) => !visits.has(of))) {
+      settled.fill(0);
+      painted = new Set();
+    }
+    addWear(
+      kept.filter(({ of = "" }) => !painted.has(of)),
+      settled,
+    );
+    painted = visits;
+    texels.set(settled);
+    return addWear(
+      scuffs.filter(({ live }) => live),
+      texels,
+    );
+  };
+};
+
 export const createWear = () => {
   const texels = new Uint8Array(WIDE * DEEP * 2);
+  const paint = wearPainter(texels);
   const map = new DataTexture(texels, WIDE, DEEP, RGFormat);
   map.magFilter = map.minFilter = LinearFilter;
   map.needsUpdate = true;
@@ -53,7 +93,7 @@ export const createWear = () => {
       },
     },
     paint(scuffs: readonly Scuff[]): void {
-      paintWear(scuffs, texels);
+      paint(scuffs);
       map.needsUpdate = true;
     },
     dispose: () => map.dispose(),

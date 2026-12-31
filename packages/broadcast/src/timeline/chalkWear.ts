@@ -115,68 +115,83 @@ const alongLine = (
   return scuffs;
 };
 
-/** Every mark that shoes have left near the chalk before this moment. */
+/** Every mark that shoes have left near the chalk before this moment, visit by visit. */
 export const chalkWear = (state: State): Scuff[] => {
   const marks: Scuff[] = [];
-  const turns = new Map<string, number>();
+  const visit = (of: string, scuffs: Scuff[], live = false) =>
+    marks.push(...scuffs.map((s) => ({ ...s, of, live })));
+  /** Who has been up from each place in each order: one entry for every time at bat. */
+  const ups = new Map<string, string[]>();
   const books = [
-    { name: "hit", entries: state.playLog ?? [], runsOut: 1 },
+    { name: "hit", entries: state.playLog ?? [], ran: 1 },
     // Not everybody who is out has run for it: some struck out.
-    { name: "out", entries: state.outLog ?? [], runsOut: 0.7 },
+    { name: "out", entries: state.outLog ?? [], ran: 0.7 },
   ];
-  for (const { name, entries, runsOut } of books)
-    for (const entry of entries) {
-      const { team, batterNum, playerId } = entry;
-      const slot = `${name} ${team} ${batterNum}`;
-      const turn = turns.get(slot) ?? 0;
-      turns.set(slot, turn + 1);
-      const seed = `${state.gameInstanceId} ${slot} ${turn}`;
-      const side = sideOf(state, team, playerId);
-      marks.push(...atPlate(seed, side, 1), ...alongLine(seed, 1, 1.5, 21, runsOut));
+  for (const { name, entries, ran } of books)
+    for (const { team, batterNum, playerId } of entries) {
+      const slot = `${team} ${batterNum}`;
+      ups.set(slot, [...(ups.get(slot) ?? []), playerId]);
+      const seed = `${state.gameInstanceId} ${name} ${slot} ${ups.get(slot)!.length}`;
+      visit(seed, alongLine(seed, 1, 1.5, 21, ran));
     }
+  // The feet at the plate go by the time at bat alone, so what one does there stays where it was
+  // while he was up, however it ends.
+  const atBat = (team: Team, slot: number, turn: number, playerId: string, share = 1) => {
+    const seed = `${state.gameInstanceId} up ${team} ${slot} ${turn}`;
+    visit(seed, atPlate(seed, sideOf(state, team, playerId), share), share < 1);
+  };
+  for (const [slot, players] of ups) {
+    const [team, batterNum] = slot.split(" ").map(Number) as [Team, number];
+    players.forEach((playerId, turn) => atBat(team, batterNum, turn, playerId));
+  }
   const runs = (state.score?.[0] ?? 0) + (state.score?.[1] ?? 0);
   for (let run = 0; run < runs; run++) {
     const seed = `${state.gameInstanceId} run ${run}`;
-    marks.push(...alongLine(seed, -1, 1, 21, 1), scuff(seed, [0, 0.25], 0.3, 0, 0.2));
+    visit(seed, [...alongLine(seed, -1, 1, 21, 1), scuff(seed, [0, 0.25], 0.3, 0, 0.2)]);
   }
   // The one who is up now has been digging in since his first pitch.
-  const up = state.lineupOrder?.[state.atBat]?.[state.batterIndex?.[state.atBat] ?? 0];
+  const team = (state.atBat ?? 0) as Team;
+  const place = state.batterIndex?.[team] ?? 0;
+  const up = state.lineupOrder?.[team]?.[place];
   const pitches = state.balls + state.strikes;
   if (up && pitches > 0)
-    marks.push(
-      ...atPlate(
-        `${state.gameInstanceId} now`,
-        sideOf(state, state.atBat as Team, up),
-        pitches / 8,
-      ),
-    );
+    atBat(team, place + 1, ups.get(`${team} ${place + 1}`)?.length ?? 0, up, pitches / 8);
   return marks;
 };
-
-/** Times at bat from one brushing of the plate to the next: between these. */
-const FEWEST = 4;
-const MOST = 7;
 
 export interface PlateDirt {
   /** How dirty home plate is, 0 to 1. */
   amount: number;
-  /** Too dirty: the umpire brushes it before this batter's first pitch. */
+  /** The umpire brushes it before this batter's first pitch. */
   due: boolean;
 }
 
+/** What a time at bat and a run leave on the plate. */
+const BATTER = 0.1;
+const RUNNER = 0.3;
+
+/**
+ * The umpire brushes before each half inning, and from then on the plate only gets dirtier: with
+ * every batter, and far more with every run across it. All of it is in the score book, so it is the
+ * same after a reload.
+ */
 export const plateDirt = (state: State): PlateDirt => {
-  const up = (state.playLog?.length ?? 0) + (state.outLog?.length ?? 0);
+  const { atBat = 0, inning = 1, outs = 0, inningRuns } = state;
+  const runsIn = (team: Team, of: number) => inningRuns?.[team]?.[of - 1] ?? 0;
+  const runs = runsIn(atBat as Team, inning);
   const pitches = state.balls + state.strikes;
-  let brushed = 0;
-  let wait = FEWEST;
-  for (let n = 0; ; n++) {
-    wait = FEWEST + Math.floor(dice(state.gameInstanceId ?? "", "brush", n) * (MOST - FEWEST + 1));
-    if (brushed + wait > up) break;
-    brushed += wait;
+  // Whoever has been up this half is out, has scored or is on base.
+  const batters = outs + runs + (state.baseLayout?.filter(Boolean).length ?? 0);
+  if (batters === 0 && pitches === 0) {
+    const first = inning === 1 && atBat === 0;
+    const before = atBat === 1 ? runsIn(0, inning) : runsIn(1, inning - 1);
+    const amount = first ? 0 : Math.min(1, BATTER * (3 + before) + RUNNER * before);
+    return { amount, due: !first };
   }
-  const due = up > 0 && up === brushed && pitches === 0;
-  const since = due ? 1 : (up - brushed) / MOST;
-  return { amount: Math.min(1, since * 0.85 + pitches * 0.03), due };
+  return {
+    amount: Math.min(1, BATTER * batters + RUNNER * runs + Math.min(0.06, 0.015 * pitches)),
+    due: false,
+  };
 };
 
 /** Seconds after a slide into home starts that its dirt is on the plate. */
@@ -184,19 +199,25 @@ const LANDS = 0.5;
 
 /** What `dirtyPlate` is to show at one moment of a play: the dirt, and how far the brush has come. */
 export const plateAt = (script: PlayScript, time: number, plate: PlateDirt): [number, number] => {
-  const { brushed, actors } = script;
+  const { brushed, actors, event } = script;
   // Until somebody sweeps it, a plate that is due has been cleaned between two batters.
   const swept = brushed
     ? Math.min(1, Math.max(0, (time - brushed.from) / (brushed.until - brushed.from)))
     : Number(plate.due);
-  const slid = actors.some(({ segments }) =>
-    segments.some(
-      ({ motion, t0 }) =>
-        motion.startsWith("slide_") &&
-        time > t0 + LANDS &&
-        isAtHome(sampleRoot({ segments } as ActorTrack, t0 + LANDS).at),
-    ),
-  );
-  return slid ? [Math.min(1, (swept >= 1 ? 0 : plate.amount) + 0.45), 0] : [plate.amount, swept];
+  const scored =
+    (event.after?.score?.[event.before.atBat] ?? 0) >
+    (event.before.score?.[event.before.atBat] ?? 0);
+  const slid =
+    scored &&
+    actors.some(({ segments }) =>
+      segments.some(
+        ({ motion, t0 }) =>
+          motion.startsWith("slide_") &&
+          time > t0 + LANDS &&
+          isAtHome(sampleRoot({ segments } as ActorTrack, t0 + LANDS).at),
+      ),
+    );
+  if (slid) return [Math.min(1, (swept >= 1 ? 0 : plate.amount) + RUNNER), 0];
+  return [plate.amount, swept];
 };
 const isAtHome = ([x, z]: readonly number[]) => Math.hypot(x!, z!) < 2.5;

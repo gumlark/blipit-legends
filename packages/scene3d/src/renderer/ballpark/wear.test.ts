@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { paintWear, WEAR_AREA } from "./wear";
+import { paintWear, WEAR_AREA, wearPainter } from "./wear";
 
 const at = (texels: Uint8Array, x: number, z: number) => {
   const [i, j] = [Math.floor((x - WEAR_AREA.x) * 28), Math.floor((z - WEAR_AREA.z) * 28)];
@@ -22,6 +22,17 @@ describe("the picture of the ground's wear", () => {
     const texels = paintWear([mark, mark, mark]);
     expect(at(texels, 1.6, -0.4)[0]).toBe(255);
     expect(at(paintWear([], texels), 1.6, -0.4)).toEqual([0, 0]);
+  });
+
+  it("comes to the same picture however it got there, adding only what is new", () => {
+    const [a, b, now] = [
+      { ...mark, of: "a" },
+      { ...mark, x: -1.6, of: "b" },
+      { ...mark, x: 0, of: "c", live: true },
+    ];
+    const paint = wearPainter();
+    for (const marks of [[a], [a, b, now], [a], [a, b]])
+      expect(Buffer.from(paint(marks)).equals(paintWear(marks))).toBe(true);
   });
 
   it("leaves a mark outside its area alone", () => {
