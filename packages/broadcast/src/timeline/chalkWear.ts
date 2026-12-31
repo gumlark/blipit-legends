@@ -7,6 +7,7 @@ import type { Scuff } from "@blipit/scene3d/renderer/ballpark/wear";
 import { sampleRoot } from "@blipit/scene3d/timeline/sampling";
 import { resolvePlayerHandedness } from "@feat/gameplay/context/handednessMatchup";
 import type { State } from "@feat/gameplay/context/index";
+import type { PlayLine } from "@feat/gameplay/context/playLines";
 
 import type { PlayScript } from "./playScript";
 
@@ -208,18 +209,45 @@ export interface PlateDirt {
   due: boolean;
 }
 
-/** What a time at bat and a run leave on the plate. */
+/** What a time at bat and a run leave on the plate, and what is too much of it. */
 const BATTER = 0.1;
 const RUNNER = 0.3;
+const TOO_DIRTY = 0.4;
+
+/** Lines of the play-by-play that are not the end of a time at bat. */
+const BETWEEN = new Set(["Sub", "SB", "CS", "PO", "Safe", "BK", "Adv", "Run"]);
+const endsTurn = ({ tag, text }: PlayLine): boolean =>
+  !BETWEEN.has(tag) &&
+  !(tag === "E" && !text.endsWith("reaches on an error")) &&
+  !(tag === "Out" && /^[^,]* is out on the bases$/.test(text));
 
 /**
- * The umpire brushes before each half inning, and from then on the plate only gets dirtier: with
- * every batter, and far more with every run across it. All of it is in the score book, so it is the
- * same after a reload.
+ * The dirt since the umpire last brushed, by the lines of one half inning, and whether he does it
+ * now: once a time at bat has ended with the plate too dirty, before anything else happens.
+ */
+const sinceBrushed = (lines: PlayLine[]): PlateDirt => {
+  let amount = 0;
+  let due = false;
+  for (const line of lines) {
+    // A new player comes in while he is at it, or before.
+    if (line.tag === "Sub") continue;
+    if (due) amount = 0;
+    amount += RUNNER * line.runs + (endsTurn(line) ? BATTER : 0);
+    due = endsTurn(line) && amount > TOO_DIRTY - 1e-6;
+  }
+  return { amount, due };
+};
+
+/**
+ * The umpire brushes before each half inning, and during one when there is too much dirt on the
+ * plate. Every batter brings some, and every run across it far more. All of it is in the score book,
+ * so it is the same after a reload.
  */
 export const plateDirt = (state: State): PlateDirt => {
-  const { atBat = 0, inning = 1, outs = 0, inningRuns } = state;
+  const { atBat = 0, inning = 1, outs = 0, inningRuns, plays } = state;
   const runsIn = (team: Team, of: number) => inningRuns?.[team]?.[of - 1] ?? 0;
+  const linesIn = (half: number, of: number) =>
+    plays?.filter((line) => line.half === half && line.inning === of) ?? [];
   const runs = runsIn(atBat as Team, inning);
   const pitches = state.balls + state.strikes;
   // Whoever has been up this half is out, has scored or is on base.
@@ -229,14 +257,21 @@ export const plateDirt = (state: State): PlateDirt => {
   const batters = outs + runs + on - Number(placed);
   if (batters === 0 && pitches === 0) {
     const first = inning === 1 && atBat === 0;
-    const before = atBat === 1 ? runsIn(0, inning) : runsIn(1, inning - 1);
-    const amount = first ? 0 : Math.min(1, BATTER * (3 + before) + RUNNER * before);
-    return { amount, due: !first };
+    const [half, of] = atBat === 1 ? ([0, inning] as const) : ([1, inning - 1] as const);
+    const before = linesIn(half, of);
+    const amount = before.length
+      ? sinceBrushed(before).amount
+      : BATTER * (3 + runsIn(half, of)) + RUNNER * runsIn(half, of);
+    return { amount: first ? 0 : Math.min(1, amount), due: !first };
   }
-  return {
-    amount: Math.min(1, BATTER * batters + RUNNER * runs + Math.min(0.06, 0.015 * pitches)),
-    due: false,
-  };
+  const digging = Math.min(0.06, 0.015 * pitches);
+  const lines = linesIn(atBat, inning);
+  // A save from before there were lines: nobody knows when what happened, so he waits for the break.
+  if (!lines.some(endsTurn))
+    return { amount: Math.min(1, BATTER * batters + RUNNER * runs + digging), due: false };
+  const { amount, due } = sinceBrushed(lines);
+  if (due && pitches > 0) return { amount: digging, due: false };
+  return { amount: Math.min(1, amount + digging), due };
 };
 
 /** Seconds after a slide into home starts that its dirt is on the plate. */

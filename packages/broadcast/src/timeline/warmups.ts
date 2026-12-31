@@ -508,7 +508,7 @@ const longToss = (
 /* ---------------------------------------------------------------- all of it */
 
 /** Seconds from the last stroke of the umpire's brush until he is out of the pitcher's line. */
-const UMPIRE_LEAVES = 2.2;
+export const UMPIRE_LEAVES = 2.2;
 
 /** Seconds a coach needs to be clear of the pitcher's line, either side of being on it. */
 const STEPS_CLEAR = 1.2;

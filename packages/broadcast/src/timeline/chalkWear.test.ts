@@ -109,6 +109,60 @@ describe("the dirt on home plate", () => {
     expect([...batters].sort((a, b) => a - b)).toEqual(batters);
     expect(batters[3] - batters[1]).toBeGreaterThan(0.5);
   });
+
+  describe("during an inning", () => {
+    const line = (tag: string, runs = 0, text = "Ruiz does something") => ({
+      inning: 3,
+      half: 0 as const,
+      tag,
+      text,
+      runs,
+    });
+    const after = (lines: ReturnType<typeof line>[], more: Parameters<typeof half>[0] = {}) =>
+      plateDirt(half({ baseLayout: [1, 0, 0], plays: lines, ...more }));
+    const four = [line("1B"), line("K"), line("BB"), line("1B")];
+
+    it("is brushed off once four batters have been up, before the next one's first pitch", () => {
+      expect(after(four.slice(1)).due).toBe(false);
+      expect(after(four)).toEqual({ amount: expect.closeTo(0.4), due: true });
+      const pitched = after(four, { strikes: 1 });
+      expect(pitched.due).toBe(false);
+      expect(pitched.amount).toBeLessThan(0.05);
+    });
+
+    it("is brushed off right after a run, and starts again from nothing", () => {
+      expect(after([line("1B", 1)]).due).toBe(true);
+      expect(after([line("1B", 1), line("K")])).toEqual({
+        amount: expect.closeTo(0.1),
+        due: false,
+      });
+      expect(after([line("1B", 1), ...four]).due).toBe(true);
+    });
+
+    it("waits for the end of a time at bat, whatever else happens", () => {
+      const stolen = [line("SB", 1), line("SB", 1)];
+      expect(after([line("1B"), ...stolen])).toEqual({ amount: expect.closeTo(0.7), due: false });
+      expect(after([line("1B"), ...stolen, line("K")]).due).toBe(true);
+      const others = [
+        line("E", 0, "Throwing error on a pickoff attempt at first. Ruiz advances to second"),
+        line("Out", 0, "Ruiz is out on the bases"),
+      ];
+      expect(after([...four.slice(1), ...others]).due).toBe(false);
+      expect(after([...four.slice(1), line("E", 0, "Ruiz reaches on an error")]).due).toBe(true);
+    });
+
+    it("is brushed off once only, and also when somebody new comes in", () => {
+      expect(after([...four, line("Sub")]).due).toBe(true);
+      expect(after([...four, line("Safe")])).toEqual({ amount: 0, due: false });
+    });
+
+    it("leaves only what came since then for the next break", () => {
+      const next = { atBat: 1 as const, baseLayout: [0, 0, 0] as [number, number, number] };
+      const { amount, due } = after([line("1B", 1), line("K"), line("K")], next);
+      expect(due).toBe(true);
+      expect(amount).toBeCloseTo(0.2);
+    });
+  });
 });
 
 const slide = (seq: number, game = "a game", motion = "slide_feet") =>

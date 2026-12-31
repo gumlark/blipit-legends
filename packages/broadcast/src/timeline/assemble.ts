@@ -39,7 +39,7 @@ import type { Stage, StagePlayer } from "./stage";
 import { castFor, matchStage, nearDugout } from "./stage";
 import { putOnUmpiresMask } from "./umpireMask";
 import type { WarmupMoment } from "./warmups";
-import { CLOSE_ENOUGH, roundTheHorn, warmUp } from "./warmups";
+import { CLOSE_ENOUGH, roundTheHorn, UMPIRE_LEAVES, warmUp } from "./warmups";
 import { weariness } from "./weariness";
 
 type CastMember = ReturnType<typeof castFor>[number];
@@ -958,10 +958,7 @@ export const assemble = (
     ready,
     edits,
     waits: !BREAKS.has(kind),
-    brushes:
-      batterId !== null && kind !== "same_batter" && plateDirt(state).due
-        ? battingSide(state, batterId)
-        : null,
+    brushes: batterId !== null && plateDirt(state).due ? battingSide(state, batterId) : null,
   });
   if (!inPlace)
     keepApart(draft.actors.values(), {
@@ -1044,6 +1041,9 @@ const clearRelease = (
   return LATER.map((wait) => from + wait).find(isClear) ?? home;
 };
 
+/** Seconds the umpire takes from the pitcher's line round the catcher, who has the ball. */
+const GOES_ROUND = 0.7;
+
 /** Metres a second of a throw back to the mound: a toss from close by, on a line from the outfield. */
 const easyPace = (metres: number): number => Math.min(27, Math.max(21, 21 + (metres - 20) * 0.2));
 
@@ -1084,7 +1084,11 @@ const returnBall = (
   // Wait for the pitcher to finish walking back to the mound.
   const settled = draft.get("P").idleFrom;
   const flying = Math.max(0.6, metres / easyPace(metres));
-  const release = clearRelease(draft, { holder, flying, from: Math.max(1.5, settled + 0.8) });
+  // The catcher keeps the ball while the umpire brushes the plate, and until he has gone round them.
+  const swept =
+    holder === "C" && draft.brushed ? draft.brushed.until + UMPIRE_LEAVES + GOES_ROUND : 0;
+  const from = Math.max(1.5, settled + 0.8, swept);
+  const release = clearRelease(draft, { holder, flying, from });
   const arrive = release + flying;
   if (arrive > ready - 0.8 && pacing !== "realistic") {
     draft.hold(0, "P", "glove");
