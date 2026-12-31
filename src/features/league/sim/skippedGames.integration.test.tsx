@@ -236,7 +236,7 @@ describe("what a skipped game leaves behind", () => {
     }
   });
 
-  it("writes every stat row once when an interrupted game is played again", async () => {
+  it("counts everything once when an interrupted game is played again", async () => {
     // The app closes after the stats and before the result.
     const teams = vi.spyOn(db.seasonTeams, "findByIds").mockImplementation(() => {
       throw new Error("the app closed");
@@ -252,11 +252,8 @@ describe("what a skipped game leaves behind", () => {
 
     expect(await readGame("sg_1")).toMatchObject({ status: "completed" });
     expect(await rows()).toEqual(firstRows);
-  });
 
-  it("tires the pitchers who appeared and gives the next start to the next starter", async () => {
-    await skip("sg_1");
-
+    // The pitchers who appeared are tired once, and the next starter gets the next start.
     const { pitchers } = (await readGame("sg_1")).boxscore as unknown as {
       pitchers: [string[], string[]];
     };
