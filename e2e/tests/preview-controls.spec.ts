@@ -210,6 +210,17 @@ test.describe("Preview controls", () => {
           320,
         );
         if (kind === "player") {
+          // However many rows the name takes, the picture keeps its size, and so its buttons' places.
+          const { height } = (await surface.boundingBox())!;
+          const plate = page.getByTestId("choose-player");
+          const plateHeight = (await plate.boundingBox())!.height;
+          await page
+            .getByTestId("custom-team-player-name-input")
+            .fill("Bartholomew Featherstonehaugh");
+          await expect
+            .poll(async () => (await plate.boundingBox())!.height)
+            .toBeGreaterThan(plateHeight);
+          expect((await surface.boundingBox())!.height).toBe(height);
           await page.getByTestId("custom-team-player-done").tap();
           await expect(page.getByTestId("custom-team-lineup-section")).toBeVisible();
         }

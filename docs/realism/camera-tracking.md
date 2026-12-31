@@ -4,7 +4,7 @@
 
 At `a9249c0cb`, follow [the staging walkthrough](https://github.com/gumlark/blipit-legends/blob/feaaef15c/docs/qa-621.md). Use the original Lakewood visitors at Riverside, Watch, Day, Realistic and literal `37`. The test initializes the app seed (115), including weather, umpire crew, handedness and physical engine. Passing only the numeric engine seed changed the third pitch from a lineout to a double. Check the safe throws back to first at 27 and second at 43 before comparing.
 
-From `packages/broadcast` run `yarn vitest run --maxWorkers=1 src/regressions/autoTracking.test.ts src/timeline/secondBasePlant.test.ts src/timeline/returnThrow.test.ts src/timeline/pickoff.test.ts`. The projection test builds individual live scripts with the Director. It starts a fresh CameraRig per script at zero, stepping at 1× in 1/60 s increments. Times below are seconds from contact, rounded to the nearest sampled frame. The numbered deliveries are the engine pitch counter. Throws over do not advance it.
+From `packages/broadcast` run `yarn vitest run --maxWorkers=1 src/regressions/autoTracking.integration.test.ts src/timeline/secondBasePlant.integration.test.ts src/timeline/returnThrow.integration.test.ts src/timeline/pickoff.integration.test.ts`. The projection test builds individual live scripts with the Director. It starts a fresh CameraRig per script at zero, stepping at 1× in 1/60 s increments. Times below are seconds from contact, rounded to the nearest sampled frame. The numbered deliveries are the engine pitch counter. Throws over do not advance it.
 
 ## Baseline before the correction
 
@@ -38,7 +38,7 @@ The synchronized 15 fps review starts at +5.900. Both views use the same play an
 
 Sampling the solved forefeet with `solePoint` at 1 ms intervals puts the nearer point 0.919 m short of the rotated bag edge at the recorded touch. The first horizontal overlap is at +7.945, 265 ms late, and the sole is already below the bag top.
 
-The separate motion comparison keeps the original close-up on both halves. At tick 384 the corrected right forefoot is on the 64 mm top of second. Frame 26 at 1.733 shows the cleat above the bag and frame 27 at 1.800 shows the plant. The hips continue braking and the trailing shoe steps down on the dirt. The contact target applies only to recorded standing stops at second. Turns, slides, first-base races and pickoffs keep their own paths. `timeline/secondBasePlant.test.ts` samples solved positions on three doubles and a runner advancing from first, including both batting sides at the height limits.
+The separate motion comparison keeps the original close-up on both halves. At tick 384 the corrected right forefoot is on the 64 mm top of second. Frame 26 at 1.733 shows the cleat above the bag and frame 27 at 1.800 shows the plant. The hips continue braking and the trailing shoe steps down on the dirt. The contact target applies only to recorded standing stops at second. Turns, slides, first-base races and pickoffs keep their own paths. `timeline/secondBasePlant.integration.test.ts` samples solved positions on three doubles and a runner advancing from first, including both batting sides at the height limits.
 
 For future phone coverage, evaluate a tighter oblique view of second, the runner and the cutoff man. The current wide shot covers both runners but the ball is hard to distinguish near the glove.
 
@@ -51,8 +51,8 @@ Two other tests use arranged states in the top of the seventh, two outs, with th
 - At pitch counter 122, put a runner on first and force a drop in right. Check that the runner reaches second and stays in view with the batter and ball during the return.
 - At pitch counter 29, put a runner on second. The single to right scores that runner. Verify the run in the play record and keep the return in view through reception.
 
-Run `src/timeline/returnThrow.test.ts` to check the two plays at 30 Hz in portrait and landscape. The test starts a real manual replay and seeks back to its beginning between screen sizes. The stock double check in `src/regressions/autoTracking.test.ts` covers all four shapes at 60 Hz. These checks measure the camera projection. They cannot detect a player obscured by another player or a caption.
+Run `src/timeline/returnThrow.integration.test.ts` to check the two plays at 30 Hz in portrait and landscape. The test starts a real manual replay and seeks back to its beginning between screen sizes. The stock double check in `src/regressions/autoTracking.integration.test.ts` covers all four shapes at 60 Hz. These checks measure the camera projection. They cannot detect a player obscured by another player or a caption.
 
 ## A long bounce without tracked positions
 
-On event 218 of `playGame(11)`, the first camera update kept the ball in view but left the portrait picture without a player for 1.517 s. The revised high view includes the runner until 0.6 s before pickup and then shows the center fielder. The four-shape regression checks the ball and runner together during the wide shot. The original whole-game check in `src/regressions/reported.test.ts` retains its 1.4 s maximum without a player.
+On event 218 of `playGame(11)`, the first camera update kept the ball in view but left the portrait picture without a player for 1.517 s. The revised high view includes the runner until 0.6 s before pickup and then shows the center fielder. The four-shape regression checks the ball and runner together during the wide shot. The original whole-game check in `src/regressions/reported.integration.test.ts` retains its 1.4 s maximum without a player.

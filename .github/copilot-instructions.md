@@ -79,7 +79,13 @@ Copilot-specific policy that remains in this file:
 - Keep releases small and frequent: "Small releases" in [`AGENTS.md`](../AGENTS.md#small-releases). The owner decides when one goes live. Read it before you open or merge a pull request.
 - Always follow `.github/pull_request_template.md` when writing or updating PR descriptions. The `prDescription` field passed to `report_progress` **must** include `## Summary`, `## Changes`, `## Testing`, and `## Risks` H2 sections with prose content. Checklist-only bodies fail the `pr-description-check` CI workflow.
 - **When you notice duplication**, fix it before adding more: extract first, then wire both consumers.
-- **Duplication in tests is acceptable** when it aids test readability, but shared test setup belongs in `@test/testHelpers`.
+- **Repeated setup lines in a test are fine** when they read better, but shared setup belongs in `@test/testHelpers`, and no behavior is checked twice.
+- **Tests** ([`docs/testing.md`](../docs/testing.md)):
+  - Start with a unit test. Mock 3D, Rapier, whole games, the database and sound.
+  - A test that needs real parts is named `*.integration.test.ts`. Don't use the name to get past the guard. Draw 3D only in browser tests.
+  - Search for an existing test before you add one, and share played games.
+  - Never add a longer wait or a looser limit.
+  - Break the code once and see the new test fail. All the rules: [`docs/testing.md`](../docs/testing.md).
 - **Always make small, focused commits** — one logical change per commit. Never batch unrelated changes into a single commit. Small commits are easier to review, bisect, and revert.
 
 ---
@@ -182,6 +188,10 @@ Each finding must include: _what is wrong_, _why it matters_, _where it appears_
 
 3. **No blocking issues** — if none exist, say so explicitly before listing any non-blocking suggestions.
 
+### Tests in the diff
+
+A test is a finding when a unit test loads 3D, physics or whole games, repeats another test, raises a limit or lengthens a wait, or adds to `scripts/unit-tests-with-3d.json` ([`docs/testing.md`](../docs/testing.md)).
+
 ### 3 — Persistence / backward-compatibility rule
 
 If the diff touches **any** of: RxDB collections, schema properties/indexes/version, `migrationStrategies`, save/load paths, export/import bundles, league state, or player/team identity fields — the review **must** explicitly assess:
@@ -235,7 +245,7 @@ If the diff touches **any** of: RxDB collections, schema properties/indexes/vers
 - **Prettier runs on all file types including `.md`** — run `yarn format` before every `report_progress` commit. Husky pre-commit hooks are bypassed in the agent sandbox, so formatting is never automatic. CI runs `yarn format:check` and will fail if any file (including Markdown) is not formatted.
 - **`@storage/*` alias** — always import from `@storage/db`, `@storage/types`, `@storage/hash`, `@storage/generateId`, `@storage/saveIO`; never use relative paths across directories. Note: `saveStore` has moved to `@feat/saves/storage/saveStore`; `customTeamStore` to `@feat/customTeams/storage/customTeamStore`; `gameHistoryStore` to `@feat/careerStats/storage/gameHistoryStore`.
 - **`SaveStore` is a singleton** backed by `getDb()`. For tests, use `makeSaveStore(_createTestDb(getRxStorageMemory()))` — each call to `_createTestDb()` appends a random suffix to avoid RxDB registry collisions.
-- **`_createTestDb` requires `fake-indexeddb/auto`** — import it at the top of any test file that calls `_createTestDb`. It is a dev-only dependency.
+- **`_createTestDb` requires `fake-indexeddb/auto`** — import it at the top of any test file that calls `_createTestDb`. Such a test opens a real database, so its file is named `*.integration.test.ts` ([`docs/testing.md`](../docs/testing.md)). It is a dev-only dependency.
 - **`useSaveStore` requires `<RxDatabaseProvider>`** in the tree. Mock the hook in component tests with `vi.mock("@feat/saves/hooks/useSaveStore", ...)`.
 - **RxDB schema changes MUST bump `version` and add a migration strategy** — any change to a collection's `properties`, `required`, or `indexes` at the same version number causes a DB6 schema hash mismatch for every existing user, blocking app startup. Always: (1) increment `version`, (2) add a `migrationStrategies` entry that never throws, (3) add an upgrade-path unit test. See `### Schema versioning & migration` in [`docs/rxdb-persistence.md`](../docs/rxdb-persistence.md).
 - **Service worker must NOT initialize or use RxDB** — RxDB is window-only. The service worker only handles notifications and lightweight message passing.

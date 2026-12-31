@@ -177,7 +177,7 @@ def harness(mesh, lod, surface):
         y = np.interp(
             a,
             [0.76, 0.9, 1.3, 1.7, 2.3, 2.85, np.pi],
-            [-10, -12, -17, -19, -23, -40, -40],
+            [-10, -12, -17, -19, -23, -42, -42],
         )
         width = np.interp(a, [0.76, 0.9, 1.2], [7, 10, 12.5])
         direction = np.stack([side * 115 * np.sin(a), y, 115 * np.cos(a)], 1)

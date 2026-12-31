@@ -1,0 +1,14 @@
+[
+  "packages/broadcast/src/hooks/learnsFromPicture.test.ts",
+  "packages/broadcast/src/hooks/lostWhileLoading.test.ts",
+  "packages/broadcast/src/hooks/pictureGivenUp.test.tsx",
+  "packages/broadcast/src/hooks/useBroadcastScene.test.ts",
+  "packages/broadcast/src/regressions/savedLooks.test.ts",
+  "packages/broadcast/src/renderer/ballpark/crowd/behavior.test.ts",
+  "packages/broadcast/src/renderer/scene/LooseGear.test.ts",
+  "packages/broadcast/src/renderer/scene/ownBody.test.ts",
+  "packages/broadcast/src/renderer/scene/rehearsal.test.ts",
+  "packages/broadcast/src/renderer/seat/LiveFeed.test.ts",
+  "packages/broadcast/src/timeline/flightSpan.test.ts",
+  "packages/broadcast/src/timeline/intoBigNet.test.ts"
+]

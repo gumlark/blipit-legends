@@ -196,7 +196,7 @@ for (const [screen, width, height] of [
     expect(await walk(page, "Paused")).toEqual([]);
     expect(await overflow(page)).toBeLessThanOrEqual(0);
 
-    for (const title of ["Batting help", "Picture and sound"]) {
+    for (const title of ["Batting help", "Picture, sound and captions"]) {
       const row = page.getByTestId("practice-pause").getByRole("button", { name: title });
       await row.press("Enter");
       await expect(page.getByRole("button", { name: "Back to the pause menu" })).toBeFocused();

@@ -36,6 +36,10 @@ This container provides consistent OS/system dependencies, fonts, and browser bi
 - Browser binaries in the Playwright container image are pre-installed at `/ms-playwright` (env `PLAYWRIGHT_BROWSERS_PATH` is set in the image). Do not add `npx playwright install` steps inside the container job — the binaries are already present.
 - For non-containerized jobs, `npx playwright install --with-deps` is the correct install step.
 
+### Keeping the checks fast
+
+Don't make a slow check pass with more machines, a longer timeout or a looser limit. Make the test do less: [`docs/testing.md`](../../docs/testing.md). `scripts/integration-tests.mjs` deals the integration tests out over the parts in `ci.yml`, and `scripts/integration-seconds.json` keeps the parts even.
+
 ### Sharding
 
 Before adding sharding:
@@ -96,7 +100,7 @@ If visual snapshot consistency in Copilot sessions is needed, install fonts via 
 
 | File                                            | Purpose                                        |
 | ----------------------------------------------- | ---------------------------------------------- |
-| `.github/workflows/ci.yml`                      | Lint + unit test CI                            |
+| `.github/workflows/ci.yml`                      | Unit, integration and package tests, build     |
 | `.github/workflows/lint.yml`                    | ESLint + Prettier check                        |
 | `.github/workflows/playwright-e2e.yml`          | Playwright E2E (containerized)                 |
 | `.github/workflows/playwright-3d.yml`           | 3D Broadcast browser tests (not required)      |

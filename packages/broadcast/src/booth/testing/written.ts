@@ -51,7 +51,7 @@ const BLANK = "zqz";
 
 /**
  * Whether a recording has these words, with anything at all where a word is filled in. A line
- * passes with one name recorded in it: `coverage.test.ts` checks whole lists of names.
+ * passes with one name recorded in it: `coverage.names.integration.test.ts` checks whole lists of names.
  */
 const matcher = ({ play_by_play, color }: Clips) => {
   const keys = { play_by_play: Object.keys(play_by_play), color: Object.keys(color) };

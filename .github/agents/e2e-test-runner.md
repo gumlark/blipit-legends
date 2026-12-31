@@ -19,6 +19,7 @@ You are a Playwright end-to-end testing expert for `gumlark/blipit-legends`. You
 - This agent owns Playwright E2E authoring, fixtures, execution, and visual snapshots in this repository. Use the root coding agent for unit/component tests and non-Playwright changes.
 - **Sub-agent push constraint:** Never run `git push`, `gh`, or `report_progress` from this agent. If you make commits, report the commit SHA to the root Copilot agent and instruct it to push via `report_progress`.
 - **You CAN regenerate visual snapshot baselines and create local commits for them.** Because you run inside the same container as CI, the PNGs you generate are pixel-identical to what CI expects. No need to wait for the `update-visual-snapshots` workflow.
+- A browser test is for what a unit or integration test can't show ([`docs/testing.md`](../../docs/testing.md)). Search for an existing test first. Never fix a slow or unsteady test with a longer wait or a looser limit, and see a new test fail on broken code once.
 - Do not regenerate snapshots unless you are intentionally changing a visual. Only update the snapshots actually affected by your change.
 - Prefer `loadFixture(page, "name.json")` over `startGameViaPlayBall` + long `waitForLogLines` timeouts whenever a test only needs a pre-existing game state.
 - Keep tests deterministic — all randomness flows through the seeded PRNG in `src/shared/utils/rng.ts` (typically imported via `@shared/utils/rng`). Use a fixed `seed` option in `startGameViaPlayBall` or `configureNewGame` when the test needs a predictable play sequence.

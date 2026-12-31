@@ -24,3 +24,7 @@ Say for each claim whether it is documented, measured or a guess. Bring a short 
 8. **Repeats.** Twice the same seed, once after another game in the same page, and once from a save. _See it: hashes, with the build named._
 9. **It cleans up.** Worlds and queues are freed, removed bodies are forgotten, and memory is level after 50 games.
 10. **The price is stated.** Time for a hit and for a skipped game, with the step rate, the size of the world and the machine. Phones measured, or marked as unknown.
+
+## Tests you ask for
+
+Ask for the lowest level that shows the fault ([test rules](../../../docs/testing.md)). It is a finding when a unit test loads 3D, physics or whole games, repeats another test, raises a limit or adds to `scripts/unit-tests-with-3d.json`.
