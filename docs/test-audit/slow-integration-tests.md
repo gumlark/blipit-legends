@@ -11,8 +11,8 @@ What makes each slow, what the fix is, and how far it is. In the round of [#942]
 | Fix              | Files | What it means                                                                                                                                                                                                                                     |
 | ---------------- | ----: | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Saved plays      |    60 | The test starts from the few plays it needs, saved by `yarn plays:save` and compared with the engine by one test ([#959](https://github.com/gumlark/blipit-legends/pull/959), `src/test/plays/saved`). The first one went from 21 seconds to 0.3. |
-| Joined           |     9 | Another test films the same games. Its checks move there, and the file goes.                                                                                                                                                                      |
-| Whole game stays |    14 | Searching many plays for something nobody has thought of is the test. One game rather than three, filmed once.                                                                                                                                    |
+| Joined           |     8 | Another test films the same games. Its checks move there, and the file goes.                                                                                                                                                                      |
+| Whole game stays |    15 | Searching many plays for something nobody has thought of is the test. One game rather than three, filmed once.                                                                                                                                    |
 | Other            |    14 | Not about single plays: seasons, old databases, engine rates, batting practice, the release script.                                                                                                                                               |
 
 ## How to go on
@@ -62,8 +62,8 @@ A file that is gone has its checks in unit tests, or in the file that its fix na
 
 ## Fixed 3D faults: 37 files, 5,341 seconds
 
-- `packages/broadcast/src/regressions/onTheirFeet.integration.test.ts`, 392 s. **Whole game stays**, open. Be the one file for games 6 and 37: take in elbowRoom and touching. Film its other games only for plays that matter.
-- `packages/broadcast/src/regressions/touching.integration.test.ts`, 155 s. **Joined**, done in #951, the file is gone. Move the checks on games 6 and 37 into onTheirFeet.test.ts. Bench, handshake and celebration checks build only those moments.
+- `packages/broadcast/src/regressions/onTheirFeet.integration.test.ts`, 392 s. **Whole game stays**, partly done in #951: it took in elbowRoom, and touching keeps its own file so the two run side by side. Still to do: film its other games only for plays that matter.
+- `packages/broadcast/src/regressions/touching.integration.test.ts`, 155 s. **Whole game stays**, done in #951: it draws only the plays it looks at, in games 6 and 37.
 - `packages/broadcast/src/regressions/dust.integration.test.ts`, 140 s. **Saved plays**, open. The two tests of balls landing in the net: made-up plays, unit. Film only plays with a slide, dive or run.
 - `packages/broadcast/src/regressions/elbowRoom.integration.test.ts`, 107 s. **Joined**, done in #951, the file is gone. Join onTheirFeet.test.ts, which has the same games and films and also measures stepping off the bag.
 - `packages/broadcast/src/regressions/fieldwork.integration.test.ts`, 388 s. **Saved plays**, open. Saved plays for double-play turns and outs without a throw. Film one whole game once for the checks that search every movement. Drop the stepped turn if pivots has it.
