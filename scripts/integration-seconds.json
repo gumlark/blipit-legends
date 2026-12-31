@@ -8,7 +8,6 @@
   "packages/broadcast/src/booth/writer/hits.integration.test.ts": 20,
   "packages/broadcast/src/booth/writer/inningsPlayed.integration.test.ts": 13,
   "packages/broadcast/src/booth/writer/promos.integration.test.ts": 214,
-  "packages/broadcast/src/closePitch/breakdown.integration.test.ts": 30,
   "packages/broadcast/src/components/GraphicCard/clearOfBatter.integration.test.ts": 293,
   "packages/broadcast/src/director/Director.integration.test.ts": 131,
   "packages/broadcast/src/director/replays.integration.test.ts": 246,

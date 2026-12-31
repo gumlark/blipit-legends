@@ -1,13 +1,11 @@
 import { thrownPitch } from "@blipit/scene3d/renderer/zone/thrownPitch";
-import type { PlayEvent } from "@feat/gameplay/context/playEvents";
-import { beforeAll, describe, expect, it, vi } from "vitest";
-
-import { playEngineGame } from "@test/helpers/engineBroadcast";
+import { describe, expect, it, vi } from "vitest";
 
 import type { Clip, DirectorListener } from "../director/Director";
 import { Director, REPLAY_COMES_IN } from "../director/Director";
 import { breakdownFor, breakdownNow, replaysFor } from "../director/replays";
 import { boothRequests } from "../hooks/boothRequests";
+import { handPlays, handState } from "../testing/handPlays.testHelper";
 import { buildPlayScript } from "../timeline/buildScript";
 import type { PlayScript } from "../timeline/playScript";
 import type { Stage } from "../timeline/stage";
@@ -15,30 +13,43 @@ import { stageAfter } from "../timeline/stage";
 import { breakdownAt, discussionTime } from "./breakdown";
 import { closeLookOf } from "./closeLook";
 
-vi.setConfig({ testTimeout: 300_000, hookTimeout: 300_000 });
-
 const TV = { pacing: "realistic", enabled: true, deciding: false } as const;
 
-let events: PlayEvent[];
-let scripts: PlayScript[];
-/** Close pitches the broadcast shows again. */
-let again: PlayScript[];
-let strikeout: PlayScript;
-beforeAll(async () => {
-  events = await playEngineGame(3);
-  let stage: Stage | null = null;
-  scripts = events.map((event) => {
-    const script = buildPlayScript(event, { stage, pacing: "realistic" });
-    stage = stageAfter(script);
-    return script;
-  });
-  again = scripts.filter((script) => breakdownFor(script, TV));
-  strikeout = again.find(({ event }) => event.kind === "pitch" && event.result === "strikeout")!;
+/** How far from the middle of the plate it went by. The edge of the zone is at 1. */
+const at = (x: number) => ({
+  recorded: {
+    flight: { kind: "fastball", speed: 42, arrives: 0.41, spot: { x, y: 0 }, seen: { x, y: 0 } },
+  } as const,
 });
+const events = handPlays(
+  handState(),
+  { outcome: "called_strike", ...at(0) },
+  { outcome: "ball", ...at(1.9) },
+  { result: "double", ...at(0.3) },
+  // Two strikes, somebody on second.
+  { outcome: "called_strike", ...at(0.4) },
+  { outcome: "called_strike", ...at(1.1) },
+  { outcome: "ball", ...at(0.95) },
+  { outcome: "ball", ...at(0.9) },
+  { outcome: "ball", ...at(0.85) },
+  { result: "strikeout", outcome: "called_strike", ...at(1.4) },
+  { result: "walk", ...at(0.6) },
+  { result: "fly_out", ...at(0.2) },
+);
+let stage: Stage | null = null;
+const scripts = events.map((event) => {
+  const script = buildPlayScript(event, { stage, pacing: "realistic" });
+  stage = stageAfter(script);
+  return script;
+});
+/** Close pitches the broadcast shows again. */
+const again = scripts.filter((script) => breakdownFor(script, TV));
+const strikeout = scripts[8];
 
 describe("the replay of a close pitch", () => {
   it("shows the pitch from the hand to the zone, and stands there to be argued about", () => {
-    expect(again.length).toBeGreaterThan(5);
+    // One of the strikes, one of the balls, the strikeout and the walk.
+    expect(again.map(({ event }) => event.seq)).toEqual([5, 8, 9, 10]);
     for (const script of again) {
       const clip = breakdownFor(script, TV)!;
       const pitch = thrownPitch(script)!;
