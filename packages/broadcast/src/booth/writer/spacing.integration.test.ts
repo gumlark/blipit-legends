@@ -3,7 +3,9 @@ import { describe, expect, it } from "vitest";
 import { handPitch } from "../../testing/handPlays.testHelper";
 import { makeNamedMatchup } from "../testing/transcript";
 import type { BoothRequest } from "../types";
+import { createDeck } from "./deck";
 import { createCommentaryWriter } from "./index";
+import { drawOutcome } from "./outcomes";
 
 const initial = makeNamedMatchup(1);
 
@@ -41,5 +43,29 @@ describe("commentary before a live pitch", () => {
     ]) {
       expect(lines.some((l) => l.startMs)).toBe(false);
     }
+  });
+});
+
+describe("recorded extra-base calls", () => {
+  const known = "A two-base hit for Baker!";
+  const short = "A double!";
+  const event = handPitch({ result: "double" });
+  const call = (clips: string[]) => {
+    const deck = createDeck("extra bases", {
+      active: () => true,
+      has: (text) => clips.includes(text),
+    });
+    return (seconds: number) => drawOutcome(deck, event, { batter: "Baker" }, seconds);
+  };
+
+  it("names the hitter when there is time and rotates away from that recording next time", () => {
+    const announce = call([short, known]);
+    expect(announce(4)).toBe(known);
+    expect(announce(4)).toBe(short);
+  });
+
+  it("keeps the call when time is short or the pack lacks that surname", () => {
+    expect(call([short, known])(1)).toBe(short);
+    expect(call([short])(4)).toBe(short);
   });
 });
