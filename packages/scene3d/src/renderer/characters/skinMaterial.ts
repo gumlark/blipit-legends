@@ -236,6 +236,7 @@ export const BRIMS = {
   cap: { shape: [1.775, 0.2, 7, 0.236], width: 0.079 },
   helmet: { shape: [1.763, 0.12, 2, 0.246], width: 0.09 },
   mask: { shape: [1.751, 0, 2.5, 0.18], width: 0.1 },
+  hockey: { shape: [1.763, 0, 4, 0.188], width: 0.1 },
 } as const;
 /** A bare forehead is in the sun. */
 const NO_BRIM = { shape: [0, 0, 0, 0], width: 1 } as const;

@@ -81,6 +81,7 @@ const WEARS: Readonly<Record<string, number>> = {
   cap: 2,
   helmet: 3,
   catcher_helmet: 4,
+  hockey_shell: 4,
 };
 /** The same for the team's logo. */
 const WEARS_TEAM: Readonly<Record<string, number>> = { jersey: 5, cap: 6, helmet: 7 };

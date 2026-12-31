@@ -629,6 +629,7 @@ const CustomTeamEditor: React.FunctionComponent<Props> = ({
                 savedNumbers={savedNumbers}
                 shot={view.shot}
                 withBat={view.withBat}
+                withMask={view.withMask}
                 tab={view.tab}
               />
             }

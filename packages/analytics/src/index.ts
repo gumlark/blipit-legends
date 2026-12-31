@@ -63,6 +63,7 @@ export function startVisits(win: Window, config: VisitConfig): PageFilter {
   report.attach = (deliver) => {
     if (capture) return;
     capture = deliver;
+    canSend(); // An answer changed elsewhere is taken up before anything waiting goes out.
     for (const entry of pending.splice(0)) report(...entry);
   };
   report.environment = environment;
@@ -82,7 +83,14 @@ export function startVisits(win: Window, config: VisitConfig): PageFilter {
         /* A blocked SDK must never prevent saving the opt-out. */
       }
     },
-    visit.restart,
+    {
+      // Events that still wait for the SDK belong to the visit that ends here.
+      restart: () => {
+        pending.length = 0;
+        visit.restart();
+      },
+      answered: visit.answered,
+    },
   );
   visit.startVisit();
   win.blipitReport = report;

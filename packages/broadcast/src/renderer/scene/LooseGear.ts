@@ -23,13 +23,13 @@ export class LooseGear {
   ) {}
 
   private of({ team, equipment: { head, earFlap } }: ActorTrack, used: Set<string>): GearMesh {
-    if (team === null) return null;
     let key = [team, head, earFlap].join(":");
     while (used.has(key)) key += "'";
     used.add(key);
     const known = this.meshes.get(key);
     if (known !== undefined) return known;
-    const mesh = this.library.looseGear?.(this.looks[team], { head, earFlap }) ?? null;
+    const mesh =
+      this.library.looseGear?.(team === null ? null : this.looks[team], { head, earFlap }) ?? null;
     this.meshes.set(key, mesh);
     if (mesh) {
       mesh.visible = false;

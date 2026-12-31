@@ -148,3 +148,25 @@ it("drops a piece recorded under an ID that another window replaced, and starts 
   });
   expect(send(shot)).not.toBeNull();
 });
+
+it("sends nothing held under the old ID when asked to start under a new one", async () => {
+  const live = { ...reporter, tabId: "old" } as unknown as Reporter & { tabId: string };
+  await startRecorder(live);
+  const send = vi.mocked(posthog.init).mock.calls[0][1]!.before_send as (
+    event: object,
+  ) => object | null;
+  posthog.__loaded = true;
+  vi.mocked(posthog.get_distinct_id).mockReturnValue("old");
+  // The SDK hands over what it holds while it resets.
+  const flushed: (object | null)[] = [];
+  vi.mocked(posthog.reset).mockImplementation(() => {
+    flushed.push(send({ event: "$snapshot", properties: {} }));
+  });
+
+  live.tabId = "new";
+  await startRecorder(live);
+  expect(flushed[0]).toBeNull();
+  expect(posthog.reset).toHaveBeenNthCalledWith(1, true);
+  expect(posthog.startSessionRecording).toHaveBeenCalled();
+  vi.mocked(posthog.reset).mockReset();
+});

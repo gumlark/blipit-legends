@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { FIRST_FACES, PLAYER_FACES } from "./faces";
-import { type LookWearer, parseLook, playerLooks } from "./looks";
+import { catcherMaskOf, type LookWearer, parseLook, playerLooks } from "./looks";
 
 const hitter = (i: number, extra: Partial<LookWearer> = {}): LookWearer => ({
   id: `pl_hitter_${i}`,
@@ -193,6 +193,21 @@ describe("the list of faces", () => {
   });
 });
 
+describe("catcherMaskOf", () => {
+  it("gives three in ten catchers the hockey style, each the same one every time", () => {
+    const masks = Array.from({ length: 2000 }, (_, i) => catcherMaskOf(`pl_${i}`));
+    const share = masks.filter((mask) => mask === "hockey").length / masks.length;
+    expect(share).toBeGreaterThan(0.26);
+    expect(share).toBeLessThan(0.34);
+    expect(masks).toEqual(Array.from({ length: 2000 }, (_, i) => catcherMaskOf(`pl_${i}`)));
+  });
+
+  it("goes by what somebody picked", () => {
+    for (const catcherMask of ["classic", "hockey"] as const)
+      expect(catcherMaskOf("pl_1", { catcherMask })).toBe(catcherMask);
+  });
+});
+
 describe("parseLook", () => {
   const { looks } = saved();
   const { features: _, ...look } = looks.get("pl_hitter_0")!;
@@ -219,6 +234,11 @@ describe("parseLook", () => {
   it("limits what a body can be and leaves out what it doesn't know", () => {
     const odd = { ...look, height: 900, bulk: -4, tint: 9, hat: "tall" };
     expect(parseLook(odd)).toEqual({ ...look, height: 215, bulk: -1, tint: 1.6 });
+  });
+
+  it("keeps the mask that was picked for a catcher, and forgets one it doesn't know", () => {
+    expect(parseLook({ ...look, catcherMask: "hockey" })?.catcherMask).toBe("hockey");
+    expect(parseLook({ ...look, catcherMask: "welder" })).toEqual(look);
   });
 
   it("keeps the chosen features it knows and drops only the odd ones", () => {

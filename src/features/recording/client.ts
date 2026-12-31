@@ -40,10 +40,7 @@ const sameId = (report: Reporter): boolean => {
   if (recordingAs !== undefined) {
     recordingAs = undefined;
     // Not from inside the SDK's own send.
-    queueMicrotask(() => {
-      core.stopRecording();
-      void startRecording(report);
-    });
+    queueMicrotask(() => void startRecording(report));
   }
   return false;
 };
@@ -65,6 +62,9 @@ const core = createPostHogClient<Reporter>({
 export const { connect, stopRecording } = core;
 
 export const startRecording = (report: Reporter): Promise<boolean> => {
+  // Under another ID the recorder is stopped first: the SDK sends what it holds while it moves to
+  // the new one, and that belongs to the old one.
+  if (recordingAs !== report.tabId) core.stopRecording();
   recordingAs = report.tabId;
   return core.startRecording(report);
 };

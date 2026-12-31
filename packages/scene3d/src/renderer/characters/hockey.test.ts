@@ -217,7 +217,7 @@ describe.each(["hockey", "classic"])("%s catcher kit", (style) => {
             hairColor: 0x332211,
             level,
             quality: "high",
-            hat: { lining: remembered(lining), gap: hat.gap, open: false },
+            hat: { lining: remembered(lining), gap: hat.gap },
             shirt,
           }),
         );

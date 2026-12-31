@@ -5,6 +5,7 @@ import type { BatPhysics, Vector } from "./batPhysics";
 import { RADIUS } from "./impact";
 import { moundHeight } from "./mound";
 import { isOutOfPlay } from "./movedPath";
+import type { Thing } from "./solid";
 
 /** Ticks between two points of a path in the air, besides the touches. */
 const STEP = 5;
@@ -78,7 +79,7 @@ export const throwFor = (aim: Aim): Ball => {
 export const movedLoose = (
   flyBall: NonNullable<BatPhysics["flyBall"]>,
   { from: [x, z], height, velocity, spin }: Ball,
-  { startTick, weather, ticks, toward, after = Infinity }: Following,
+  { startTick, weather, ticks, toward, after = Infinity, people }: Following,
 ): BallPath => {
   const start = { x, y: Math.max(height, moundHeight(x, z)) + RADIUS, z };
   const points: BallPoint[] = [[0, x, start.y - RADIUS, z]];
@@ -90,7 +91,7 @@ export const movedLoose = (
   let [before, gone] = [0, 0];
   let stopped = false as boolean;
 
-  flyBall({ position: start, velocity, spin, weather }, (moment) => {
+  flyBall({ position: start, velocity, spin, weather, people }, (moment) => {
     const { seconds, position, spin: turn, down, touch } = moment;
     const tick = seconds * ticks;
     if (toward && arrives === null) {
@@ -152,4 +153,6 @@ interface Following {
   toward?: Pick<Aim, "dir" | "far">;
   /** Ticks to work out once a throw has arrived. Until it lies still when absent. */
   after?: number;
+  /** Whoever else it can strike. */
+  people?: readonly Thing[];
 }

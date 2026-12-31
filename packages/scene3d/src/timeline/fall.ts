@@ -44,6 +44,7 @@ const LOOSE: Readonly<Record<Gear, Loosened>> = {
   cap: { up: 0.012, tip: 0.4, side: 0.06, skull: 0.069, slips: 0 },
   helmet: { up: 0.01, tip: 0.3, side: 0.08, skull: 0.063, slips: 0.1 },
   mask: { up: 0, tip: 0, side: 0, skull: 0.063, slips: 0 },
+  hockey: { up: 0, tip: 0, side: 0, skull: 0.063, slips: 0 },
 };
 /** Every try is a little different, until one falls as it should. */
 const TRIES = 5;

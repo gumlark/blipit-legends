@@ -170,11 +170,10 @@ def paint_cap(s):
 def paint_helmet(s):
     eye = s.athlete.vertices[s.athlete.mh.base.cubes["joint-l-eye"]].mean(0)
     x, y, z = s.p.T
-    if s.part.name == "helmet":
-        ear = np.hypot(y - eye[1] + 0.018, z - 0.022)
-        hole = (np.abs(x) > 0.07) * np.clip((0.012 - ear) / 0.0015, 0, 1)
-        s.shade *= 1 - 0.85 * hole
-        s.height -= 0.004 * hole
+    ear = np.hypot(y - eye[1] + 0.018, z - 0.022)
+    hole = (np.abs(x) > 0.07) * np.clip((0.012 - ear) / 0.0015, 0, 1)
+    s.shade *= 1 - 0.85 * hole
+    s.height -= 0.004 * hole
     for at in (0.030, 0.062):
         vent = np.hypot((np.abs(x) - at) * 1.0, (z + 0.02) * 0.33)
         cut = (y > eye[1] + 0.10) * np.clip((0.0055 - vent) / 0.001, 0, 1)
@@ -261,7 +260,7 @@ def paint_guard(s):
 
 PAINTERS = {
     "jersey": paint_jersey, "belt": paint_belt, "pants": paint_pants, "pants_high": paint_pants, "cap": paint_cap, "helmet": paint_helmet,
-    "catcher_helmet": paint_helmet, "shoe": paint_shoe, "sock": paint_sock, "glove": paint_leather,
+    "shoe": paint_shoe, "sock": paint_sock, "glove": paint_leather,
     "bat": paint_wood, "chest_protector": paint_padding, "shin_guard": paint_guard,
 }  # fmt: skip
 

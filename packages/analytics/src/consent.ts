@@ -109,7 +109,11 @@ export function consent(win: Window, environment: Reporter["environment"], mayRe
   /** Set once a page's reporter is attached. */
   let catchUp = () => {};
 
-  const attach = (report: Reporter, forget: () => void, restart: () => void) => {
+  const attach = (
+    report: Reporter,
+    forget: () => void,
+    visit: { restart: () => void; answered: () => void },
+  ) => {
     /** The player ID this page's visit goes by. */
     let inUse: string | undefined;
     const applyAnswer = (answer: Answer | undefined) => {
@@ -120,18 +124,25 @@ export function consent(win: Window, environment: Reporter["environment"], mayRe
       // Nothing after a yes is taken back is to be joined to what came before, and nor is a new
       // OK to what came after a No thanks.
       const afterNo = before === "no" && answer === "yes";
-      if (answer === "off" || before === "off" || before === "yes" || afterNo) restart();
+      if (answer === "off" || before === "off" || before === "yes" || afterNo) visit.restart();
       inUse = answer === "yes" ? playerId() : undefined;
+      visit.answered();
     };
     // Another window may have said No thanks, or said it and then OK again. This one must not
     // wait to be looked at.
     catchUp = () => {
-      if (report.answer !== "yes" || !mayRemember) return;
+      if (!mayRemember || report.answer === "off") return;
+      // Taken up at once, so that events still waiting are dropped, whatever is answered next.
+      if (optedOut()) return applyAnswer("off");
+      if (report.answer === "no") return;
+      // Also before this window knew an answer: a later OK is not to be joined to what it counts now.
       if (readChoice(win)?.answer === "no") return applyAnswer("no");
+      if (report.answer !== "yes") return;
       const id = playerId();
-      if (!id || id === inUse) return;
+      // Also when the ID's cookie is gone: what follows is not to share a visit with it.
+      if (id === inUse) return;
       inUse = id;
-      restart();
+      visit.restart();
     };
     report.readAnswer = () => {
       catchUp();
