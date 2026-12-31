@@ -5,7 +5,16 @@ import {
   setAnnouncementVolume,
   setMusicVolume,
 } from "@feat/gameplay/utils/announce";
-import { getInitialMusicVolume } from "@shared/utils/musicVolume";
+import {
+  BROADCAST_SETTINGS_KEY,
+  type BroadcastSettings,
+  channelVolume,
+  DEFAULT_BROADCAST_SETTINGS,
+  overallVolume,
+  useBroadcastSettings,
+} from "@blipit/broadcast/components/settings";
+import { separateMusic } from "./stadiumMusic";
+import { getInitialMusicVolume, getMusicVolumeBeforeMute } from "@shared/utils/musicVolume";
 import { useLocalStorage } from "usehooks-ts";
 
 function useChannel(
@@ -43,12 +52,36 @@ function useChannel(
 }
 
 /** Settings and Classic use the same channels, including the level to restore after a reload. */
-export const useVolumeControls = (musicScale = 1) => {
+export const useVolumeControls = (musicScale = 1, inGame = false) => {
+  const [settings, update] = useBroadcastSettings();
+  const [, saveRaw] = useLocalStorage<Partial<BroadcastSettings> | null>(
+    BROADCAST_SETTINGS_KEY,
+    null,
+  );
+  const stadium = channelVolume(settings, "music");
+  const gameLevel = inGame ? stadium * overallVolume(settings) : null;
   const applyMusic = React.useCallback(
-    (volume: number) => setMusicVolume(volume * musicScale),
-    [musicScale],
+    (volume: number) => setMusicVolume(gameLevel ?? volume * musicScale),
+    [musicScale, gameLevel],
   );
   const music = useChannel("musicVolume", applyMusic, getInitialMusicVolume);
+  React.useEffect(() => {
+    if (settings.independentMusic) return;
+    const patch = separateMusic(settings, music.level, getMusicVolumeBeforeMute());
+    // Don't persist device defaults or overwrite a game that was just resumed.
+    saveRaw((previous) => (previous?.independentMusic ? previous : { ...previous, ...patch }));
+  }, [settings, music.level, saveRaw]);
+  const setStadium = (level: number) =>
+    update({
+      volumes: { ...settings.volumes, music: level },
+      muted: { ...settings.muted, music: false },
+    });
+  const changeStadium = (event: React.ChangeEvent<HTMLInputElement>) =>
+    setStadium(Number(event.target.value));
+  const toggleStadium = () => {
+    if (!settings.volumes.music) setStadium(DEFAULT_BROADCAST_SETTINGS.volumes.music);
+    else update({ muted: { ...settings.muted, music: !settings.muted.music } });
+  };
   const alerts = useChannel("alertVolume", setAlertVolume);
   const speech = useChannel("announcementVolume", setAnnouncementVolume);
   React.useEffect(() => {
@@ -65,12 +98,12 @@ export const useVolumeControls = (musicScale = 1) => {
   return {
     announcementVolume: speech.level,
     alertVolume: alerts.level,
-    musicVolume: music.level,
+    musicVolume: inGame ? stadium : music.level,
     handleAnnouncementVolumeChange: speech.change,
     handleAlertVolumeChange: alerts.change,
-    handleMusicVolumeChange: music.change,
+    handleMusicVolumeChange: inGame ? changeStadium : music.change,
     handleToggleAnnouncementMute: speech.toggle,
     handleToggleAlertMute: alerts.toggle,
-    handleToggleMusicMute: music.toggle,
+    handleToggleMusicMute: inGame ? toggleStadium : music.toggle,
   };
 };

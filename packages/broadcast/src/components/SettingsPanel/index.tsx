@@ -2,10 +2,10 @@ import * as React from "react";
 
 import type { AudioChannel } from "../../audio/types";
 import AnnouncerField from "../AnnouncerField";
-import Icon from "../Icon";
+
 import OfflineSection from "../OfflineSection";
 import { PageList, SelectField, SwitchField, VolumeField } from "../panel/fields";
-import { Channel, Keys, Note } from "../panel/styles";
+import { Keys, Note } from "../panel/styles";
 import type { AlertControls, PictureControls, RadioMutes, VoiceControls } from "../props";
 import QualityField from "../QualityField";
 import type { BroadcastSettings, Watching } from "../settings";
@@ -14,13 +14,15 @@ import {
   channelVolume,
   labelOf,
   MOTION_OPTIONS,
-  overallVolume,
   PACING_OPTIONS,
   QUALITY_OPTIONS,
 } from "../settings";
 import { CaptionFields, MotionField, SoundField, withVolume } from "../settingsFields";
-import { IconButton } from "../shared.styles";
+
 import VoicePackSection from "../VoicePackSection";
+import { Level, VolumeGroup } from "./VolumeGroup";
+
+const MIXER_ORDER: AudioChannel[] = ["music", "booth", "pa", "crowd", "effects"];
 
 const SHORTCUT_HELP = [
   ["K", "Pause or play"],
@@ -50,8 +52,8 @@ type Props = {
   page: SettingsPage | null;
   onPage: (page: SettingsPage) => void;
 } & (
-  | { menu: true; picture: null; voice?: never; hasKeyboard: false }
-  | { menu?: false; picture: PictureControls | null; voice: VoiceControls; hasKeyboard: boolean }
+  | { menu: AlertControls; picture: null; voice?: never; hasKeyboard: false }
+  | { menu?: never; picture: PictureControls | null; voice: VoiceControls; hasKeyboard: boolean }
 );
 
 export type SettingsPage = "captions" | "volumes" | "picture" | "motion";
@@ -65,7 +67,7 @@ export const settingsPages = (hasKeyboard: boolean): Record<SettingsPage, string
 });
 
 const SettingsPanel: React.FunctionComponent<Props> = ({
-  menu = false,
+  menu,
   field = false,
   settings,
   onChange,
@@ -94,56 +96,39 @@ const SettingsPanel: React.FunctionComponent<Props> = ({
   if (page === "volumes")
     return (
       <div data-testid="broadcast-settings">
-        {overallVolume(settings) === 0 && (
-          <Note>All sound is off. Turn Sound up on the page before to hear these.</Note>
-        )}
-        {silent && <Note>Unmute Commentary or Stadium music to hear the crowd and field.</Note>}
-        {CHANNELS.map(({ value: channel, label }) => {
-          const restore =
-            channel === "booth" ? announcements : channel === "music" ? music : undefined;
-          const blocked = silent || !!restore || (channel === "pa" && !!announcements);
-          const muted = blocked || settings.muted[channel];
-          return (
-            <VolumeField
-              key={channel}
-              label={label}
-              volume={muted ? 0 : settings.volumes[channel]}
-              disabled={blocked}
-              onVolume={(volume) => onChange(withVolume(settings, channel, volume))}
-              mute={{
-                label: restore
-                  ? channel === "booth"
-                    ? "Unmute announcements and PA"
-                    : "Unmute music"
-                  : `Mute ${label.toLowerCase()}`,
-                pressed: restore ? undefined : muted,
-                disabled: blocked && !restore,
-                onClick:
-                  restore ?? (() => onChange({ muted: { ...settings.muted, [channel]: !muted } })),
-              }}
-            />
-          );
-        })}
-        <Channel>
-          <span>Manager alerts</span>
-          <input
-            type="range"
-            min={0}
-            max={1}
-            step={0.05}
-            value={alerts.volume}
-            onChange={alerts.onVolumeChange}
-            aria-label="Manager alerts volume"
-          />
-          <IconButton
-            type="button"
-            aria-pressed={alerts.volume === 0}
-            aria-label="Mute manager alerts"
-            onClick={alerts.onToggleMute}
-          >
-            <Icon name={alerts.volume === 0 ? "mute" : "sound"} />
-          </IconButton>
-        </Channel>
+        <VolumeGroup settings={settings} onChange={onChange}>
+          {menu && <Level label="Menu music" controls={menu} />}
+          {silent && <Note>Unmute Commentary or Stadium music to hear the crowd and field.</Note>}
+          {MIXER_ORDER.map((channel) => {
+            const label = labelOf(CHANNELS, channel);
+            const restore =
+              channel === "booth" ? announcements : channel === "music" ? music : undefined;
+            const blocked = silent || !!restore || (channel === "pa" && !!announcements);
+            const muted = blocked || settings.muted[channel];
+            return (
+              <VolumeField
+                key={channel}
+                label={label}
+                volume={muted ? 0 : settings.volumes[channel]}
+                disabled={blocked}
+                onVolume={(volume) => onChange(withVolume(settings, channel, volume))}
+                mute={{
+                  label: restore
+                    ? channel === "booth"
+                      ? "Unmute announcements and PA"
+                      : "Unmute music"
+                    : `Mute ${label.toLowerCase()}`,
+                  pressed: restore ? undefined : muted,
+                  disabled: blocked && !restore,
+                  onClick:
+                    restore ??
+                    (() => onChange({ muted: { ...settings.muted, [channel]: !muted } })),
+                }}
+              />
+            );
+          })}
+          <Level label="Manager alerts" controls={alerts} />
+        </VolumeGroup>
       </div>
     );
   const hasPictureSettings = menu || !!picture;
@@ -182,7 +167,10 @@ const SettingsPanel: React.FunctionComponent<Props> = ({
     channelVolume(settings, channel) === 0 ||
     silent ||
     (channel === "music" ? !!music : (channel === "booth" || channel === "pa") && !!announcements);
-  const off = CHANNELS.filter(({ value }) => isOff(value)).length + (alerts.volume === 0 ? 1 : 0);
+  const off =
+    CHANNELS.filter(({ value }) => isOff(value)).length +
+    (alerts.volume === 0 ? 1 : 0) +
+    (menu?.volume === 0 ? 1 : 0);
   const now: Record<SettingsPage, string> = {
     volumes: `Crowd, announcers, music${off > 0 ? `. ${off} off` : ""}`,
     captions: settings.captions ? `On, ${settings.captionSize} size` : "Off",

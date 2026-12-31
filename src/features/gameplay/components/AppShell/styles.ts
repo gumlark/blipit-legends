@@ -127,17 +127,6 @@ export const SettingsHeader = styled(AppHeader)`
         }
       }
     }
-    @container (max-width: 23rem) {
-      &:has(> [data-back]) [data-volume-row] {
-        grid-template-columns: 44px minmax(0, 1fr);
-        padding-inline: ${({ theme }) => theme.spacing.md};
-        input {
-          grid-column: 1/-1;
-          margin: 0;
-          width: 100%;
-        }
-      }
-    }
     [data-volume-row] + [data-volume-row] {
       border-top: 1px solid ${({ theme }) => theme.colors.borderPanel};
     }
@@ -171,7 +160,7 @@ export const SettingsHeader = styled(AppHeader)`
     }
     @container (min-width: 60rem) {
       > div:has([data-volume-row]) {
-        grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr));
+        grid-template-columns: repeat(3, minmax(0, 1fr));
       }
       [data-volume-row] + [data-volume-row] {
         border-top: 0;

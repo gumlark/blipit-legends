@@ -60,6 +60,7 @@ export interface BroadcastSettings {
   /** Over all the channels below, which keep their own levels. */
   sound: number;
   soundOff: boolean;
+  independentMusic?: true;
   volumes: Record<AudioChannel, number>;
   muted: Record<AudioChannel, boolean>;
 }
@@ -241,6 +242,7 @@ export const sanitizeBroadcastSettings = (raw: unknown): BroadcastSettings => {
     if (isLevel(volume)) result.volumes[channel] = volume;
     result.muted[channel] = flag(muted[channel], defaults.muted[channel]);
   }
+  if (source.independentMusic === true) result.independentMusic = true;
   const announcers = isRecord(source.announcers) ? source.announcers : {};
   for (const { value: way } of WATCH_OPTIONS) {
     const known = ANNOUNCER_OPTIONS.find(({ value }) => value === announcers[way]);

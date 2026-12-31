@@ -329,7 +329,6 @@ const GameControls: React.FunctionComponent<Props> = ({
           teams={teams}
           players={[Object.keys(playerOverrides[0]), Object.keys(playerOverrides[1])]}
           manager={{ controls: managerModeAllowed ? managerControls : null, tuning }}
-          musicMaster={musicVolume}
           announcementMaster={announcementVolume}
           onToggleAnnouncementMute={handleToggleAnnouncementMute}
           onToggleMusicMute={handleToggleMusicMute}

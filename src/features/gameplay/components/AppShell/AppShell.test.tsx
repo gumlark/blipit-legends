@@ -1,11 +1,25 @@
 import * as React from "react";
 
+import {
+  DEFAULT_BROADCAST_SETTINGS,
+  useBroadcastSettings,
+} from "@blipit/broadcast/components/settings";
+import { useHomeScreenMusic } from "@feat/gameplay/hooks/useHomeScreenMusic";
+import { useVolumeControls } from "@feat/gameplay/hooks/useVolumeControls";
 import { hasGameToResume } from "@feat/gameplay/utils/gameToResume";
-import { act, render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes, useOutletContext } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+vi.mock("@blipit/broadcast/components/settings", async (importActual) => ({
+  ...(await importActual<typeof import("@blipit/broadcast/components/settings")>()),
+  useBroadcastSettings: vi.fn(),
+}));
+vi.mock("@feat/gameplay/hooks/useVolumeControls", () => ({ useVolumeControls: vi.fn() }));
+vi.mock("./MenuSettings", () => ({
+  default: vi.fn<typeof import("./MenuSettings").default>(({ children }) => <>{children}</>),
+}));
 vi.mock("@feat/gameplay/hooks/useHomeScreenMusic", () => ({ useHomeScreenMusic: vi.fn() }));
 vi.mock("@feat/gameplay/utils/gameToResume", () => ({ hasGameToResume: vi.fn() }));
 vi.mock("@storage/db", () => ({
@@ -109,8 +123,26 @@ function renderAppShell(initialPath = "/") {
 }
 
 describe("AppShell", () => {
+  let controls: ReturnType<typeof useVolumeControls>;
+
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.mocked(useBroadcastSettings).mockReturnValue([
+      { ...DEFAULT_BROADCAST_SETTINGS, sound: 0.5 },
+      vi.fn(),
+    ]);
+    controls = {
+      musicVolume: 0.6,
+      alertVolume: 0.4,
+      announcementVolume: 1,
+      handleMusicVolumeChange: vi.fn(),
+      handleAnnouncementVolumeChange: vi.fn(),
+      handleAlertVolumeChange: vi.fn(),
+      handleToggleMusicMute: vi.fn(),
+      handleToggleAnnouncementMute: vi.fn(),
+      handleToggleAlertMute: vi.fn(),
+    };
+    vi.mocked(useVolumeControls).mockReturnValue(controls);
     vi.mocked(hasGameToResume).mockResolvedValue(false);
     localStorage.clear();
     sessionStorage.clear();
@@ -196,6 +228,8 @@ describe("AppShell", () => {
 
   it("GamePage renders at /game route", () => {
     renderAppShell("/game");
+    expect(useVolumeControls).toHaveBeenLastCalledWith(1, true);
+    expect(useHomeScreenMusic).toHaveBeenLastCalledWith(0);
     expect(screen.getByTestId("game-page-mock")).toBeInTheDocument();
     expect(screen.queryByTestId("home-screen-mock")).not.toBeInTheDocument();
   });
@@ -367,51 +401,33 @@ describe("AppShell", () => {
     expect(screen.queryAllByTestId("header-saves")).toHaveLength(count);
   });
 
-  it("shares live audio settings and returns keyboard focus on Escape", async () => {
-    const user = userEvent.setup();
-    renderAppShell("/");
-    const settings = screen.getByTestId("header-settings");
-    await user.click(settings);
-    expect(settings).toHaveAttribute("aria-expanded", "true");
-    await user.click(await screen.findByRole("button", { name: /^All volumes/ }));
-    await user.click(screen.getByLabelText("Mute music"));
-    expect(localStorage.getItem("musicVolume")).toBe("0");
-    expect(within(screen.getByTestId("app-volume-bar")).getByLabelText("Music volume")).toHaveValue(
-      "0",
-    );
-    await user.keyboard("{Escape}");
-    expect(screen.queryByTestId("header-panel")).toBeNull();
-    expect(settings).toHaveFocus();
-  });
-
-  it.each(["/", "/saves", "/help", "/game"])(
-    "keeps all three volume channels in Settings on %s",
+  it.each(["/", "/saves", "/help"])(
+    "passes the menu controls and backup link on %s",
     async (url) => {
+      const { default: MenuSettings } = await import("./MenuSettings");
       renderAppShell(url);
-      expect(screen.queryByTestId("app-volume-bar")).toBeNull();
+      expect(useVolumeControls).toHaveBeenLastCalledWith(0.5, false);
+      expect(useHomeScreenMusic).toHaveBeenLastCalledWith(0.3);
+      expect(MenuSettings).not.toHaveBeenCalled();
       await userEvent.click(screen.getByTestId("header-settings"));
-      const panel = within(screen.getByTestId("header-panel"));
-      expect(panel.getByRole("heading", { name: "Settings" })).toBeVisible();
-      if (url !== "/game") await panel.findByRole("slider", { name: "Sound volume" });
-      else expect(panel.queryByRole("slider", { name: "Sound volume" })).toBeNull();
-      const backup = panel.queryByRole("link", { name: "Back up or restore progress" });
-      if (url === "/game") expect(backup).toBeNull();
-      else {
-        expect(backup).toHaveAttribute("href", "/recover/");
-        expect(panel.getAllByRole("slider")).toHaveLength(1);
-        expect(screen.queryByTestId("app-volume-bar")).toBeNull();
-        await userEvent.click(panel.getByRole("button", { name: /^All volumes/ }));
-        expect(panel.queryByLabelText("Alert volume")).toBeNull();
-      }
-      expect(screen.getByRole("slider", { name: /announcement volume/i })).toBeVisible();
-      expect(screen.getByRole("slider", { name: "Music volume" })).toBeVisible();
       expect(
-        screen.getByRole("slider", {
-          name: url === "/game" ? "Alert volume" : "Manager alerts volume",
-        }),
-      ).toBeVisible();
-      await userEvent.click(screen.getByTestId("header-close"));
+        await screen.findByRole("link", { name: "Back up or restore progress" }),
+      ).toHaveAttribute("href", "/recover/");
+      expect(vi.mocked(MenuSettings).mock.calls.at(-1)?.[0]).toMatchObject({
+        music: {
+          volume: 0.6,
+          onVolumeChange: controls.handleMusicVolumeChange,
+          onToggleMute: controls.handleToggleMusicMute,
+        },
+        alerts: {
+          volume: 0.4,
+          onVolumeChange: controls.handleAlertVolumeChange,
+          onToggleMute: controls.handleToggleAlertMute,
+        },
+      });
       expect(screen.queryByTestId("app-volume-bar")).toBeNull();
+      await userEvent.click(screen.getByTestId("header-close"));
+      expect(screen.queryByTestId("header-panel")).toBeNull();
     },
   );
 });

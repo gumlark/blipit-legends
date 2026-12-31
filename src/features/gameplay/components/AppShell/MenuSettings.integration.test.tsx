@@ -19,9 +19,7 @@ it("returns focus to the chosen row and keeps other preferences when changing mo
   render(
     <MenuSettings
       alerts={{ volume: 1, onToggleMute: vi.fn(), onVolumeChange: vi.fn() }}
-      masters={<span>Menu music</span>}
-      music={1}
-      announcements={1}
+      music={{ volume: 1, onToggleMute: vi.fn(), onVolumeChange: vi.fn() }}
     >
       <span>Other preferences</span>
     </MenuSettings>,

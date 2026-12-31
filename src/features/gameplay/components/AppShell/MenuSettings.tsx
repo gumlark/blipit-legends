@@ -15,7 +15,7 @@ import styled from "styled-components";
 
 const Card = styled.div`
   grid-column: 1 / -1;
-  padding: 0 ${({ theme }) => theme.spacing.md};
+  padding: ${({ theme }) => theme.spacing.sm} ${({ theme }) => theme.spacing.md};
   overflow-wrap: anywhere;
   color: ${({ theme }) => theme.colors.textPrimary};
   width: 100%;
@@ -42,17 +42,15 @@ const Card = styled.div`
 
 type Props = React.PropsWithChildren<{
   alerts: AlertControls;
-  masters: React.ReactNode;
-  music: number;
-  announcements: number;
+  music: AlertControls;
 }>;
 
 /** The header owns Close and Escape. Watch owns the preferences and the pages. */
-export default function MenuSettings({ alerts, music, announcements, children, masters }: Props) {
+export default function MenuSettings({ alerts, music, children }: Props) {
   const [settings, update] = useBroadcastSettings();
   const panel = React.useRef<HTMLDivElement>(null);
   const { page, setPage, backRef } = usePages<SettingsPage>(panel);
-  usePanelReport("menu", settings, [alerts.volume, music, announcements]);
+  usePanelReport("menu", settings, [alerts.volume, music.volume]);
   return (
     <>
       {page && (
@@ -69,7 +67,7 @@ export default function MenuSettings({ alerts, music, announcements, children, m
       <h2>{page ? settingsPages(false)[page] : "Settings"}</h2>
       <Card ref={panel}>
         <SettingsPanel
-          menu
+          menu={music}
           settings={settings}
           onChange={update}
           picture={null}
@@ -79,7 +77,6 @@ export default function MenuSettings({ alerts, music, announcements, children, m
           onPage={setPage}
         />
       </Card>
-      {page === "volumes" && masters}
       {!page && children}
     </>
   );

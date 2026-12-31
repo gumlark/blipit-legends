@@ -14,7 +14,7 @@ vi.mock("../../voices/useStudioVoices", () => ({ useStudioVoices: vi.fn() }));
 const menu = (page: SettingsPage | null) => (
   <ThemeProvider theme={theme}>
     <SettingsPanel
-      menu
+      menu={{ volume: 1, onVolumeChange: vi.fn(), onToggleMute: vi.fn() }}
       picture={null}
       hasKeyboard={false}
       settings={DEFAULT_BROADCAST_SETTINGS}
@@ -38,6 +38,17 @@ it("offers the four Watch pages without live broadcast choices or a running boot
     "motion",
   ]);
   expect(useStudioVoices).not.toHaveBeenCalled();
+
+  rerender(menu("volumes"));
+  expect(screen.getAllByRole("slider").map((input) => input.getAttribute("aria-label"))).toEqual([
+    "Menu music volume",
+    "Stadium music volume",
+    "Commentary volume",
+    "Stadium announcer volume",
+    "Crowd volume",
+    "Field sounds volume",
+    "Manager alerts volume",
+  ]);
 
   vi.mocked(useStudioVoices).mockReturnValue({
     state: { status: "available", bytes: 1_000_000 },

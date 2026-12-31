@@ -26,14 +26,13 @@ const MenuSettings = React.lazy<typeof import("./MenuSettings").default>(async (
   try {
     return await import("./MenuSettings");
   } catch (error) {
-    // Keep sound, privacy and recovery available if this device lost its connection.
+    // Keep privacy and recovery available if this device lost its connection.
     appLog.warn("Could not open picture and sound settings", error);
     return {
-      default: ({ children, masters }) => (
+      default: ({ children }) => (
         <>
           <h2>Settings</h2>
           <p role="status">Reconnect and reload to see all settings.</p>
-          {masters}
           {children}
         </>
       ),
@@ -90,7 +89,7 @@ const AppShell: React.FunctionComponent = () => {
   const [sound] = useBroadcastSettings();
   // Watch already scales its own mix. The home theme plays outside it.
   const menuLevel = isGameRoute ? 1 : overallVolume(sound);
-  const volume = useVolumeControls(menuLevel);
+  const volume = useVolumeControls(menuLevel, isGameRoute);
   const [panelOpen, setPanelOpen] = React.useState(false);
   const [openSaves, saves] = React.useState<(() => void) | null>(null);
   const [openHelp, help] = React.useState<(() => void) | null>(null);
@@ -249,7 +248,6 @@ const AppShell: React.FunctionComponent = () => {
     <AppVolumeBar data-testid="app-volume-bar">
       <VolumeControls
         showLabels
-        showAlerts={isGameRoute}
         announcementVolume={volume.announcementVolume}
         alertVolume={volume.alertVolume}
         musicVolume={volume.musicVolume}
@@ -300,9 +298,11 @@ const AppShell: React.FunctionComponent = () => {
                   onVolumeChange: volume.handleAlertVolumeChange,
                   onToggleMute: volume.handleToggleAlertMute,
                 }}
-                masters={masters}
-                announcements={volume.announcementVolume}
-                music={volume.musicVolume}
+                music={{
+                  volume: volume.musicVolume,
+                  onVolumeChange: volume.handleMusicVolumeChange,
+                  onToggleMute: volume.handleToggleMusicMute,
+                }}
               >
                 {preferences}
               </MenuSettings>

@@ -156,7 +156,7 @@ test.describe("The main theme in the help", { tag: "@desktop-only" }, () => {
     await page.getByRole("link", { name: "← Home" }).click();
     const panel = await openHeaderSettings(page);
     await panel.getByRole("button", { name: /^All volumes/ }).click();
-    await expect(panel.getByLabel("Music volume", { exact: true })).toHaveValue("0");
+    await expect(panel.getByLabel("Menu music volume")).toHaveValue("0");
     await expect(panel.getByLabel("Manager alerts volume")).toHaveValue("0.65");
   });
 
