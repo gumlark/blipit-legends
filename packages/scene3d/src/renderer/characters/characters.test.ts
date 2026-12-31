@@ -26,7 +26,7 @@ import { BONES, type SolvedPose } from "../../motion/types";
 import { sub } from "../../motion/vec";
 import { fallAt, letFall } from "../../physics/gearFall";
 import { GEAR_SHAPES } from "../../physics/gearShapes";
-import { comingOn, movedBy, SETTLES } from "../../timeline/worn";
+import { comingOn, goingOff, LIFTS, movedBy, type Placed, SETTLES } from "../../timeline/worn";
 import { DUGOUT, dugoutCentre, offsetPoint, wallAt } from "../ballpark/layout";
 import { STATIONS } from "../cameras/stations";
 import type { CharacterLibrary, CharacterSpec } from "../types";
@@ -39,6 +39,7 @@ import { chooseLevel } from "./character";
 import { slump } from "./crown";
 import { createDecals, DECAL_TILES, decalInks } from "./decals";
 import { EXPRESSIONS } from "./expression";
+import { withoutHair } from "./features/skull";
 import {
   ballplayerOffsets,
   bellyOffsets,
@@ -122,6 +123,7 @@ afterAll(() => {
 
 it.each([
   { head: "mask" as const },
+  { head: "hockey" as const },
   { head: "helmet" as const, earFlap: "l" as const },
   { head: "helmet" as const, earFlap: "r" as const },
   { head: "cap" as const },
@@ -160,33 +162,47 @@ it.each([
   expect(Math.max(...heights)).toBeLessThan(0.36);
 });
 
-it("brings the harness of a mask down around the helmet, and the cage past the face", () => {
-  const near = assets.levels.get("near")!;
-  const shell = near.get("catcher_helmet")!;
-  const outside = new HatLining(
-    shell.position,
-    shell.index.filter((_, i) => ZONES[shell.zone[shell.index[i - (i % 3)]]] === "helmet"),
-  );
-  const { position, index } = [...assets.faces.values()][0].heads.get("near")!;
-  const face = new HatLining(position, index);
-  const mask = near.get("mask")!;
-  for (let before = 0; before <= SETTLES; before += 0.02) {
-    const placed = comingOn("mask", before);
-    let [strap, bars] = [0, 0];
-    for (let i = 0; i < mask.count; i++) {
-      const spot = mask.position.subarray(3 * i, 3 * i + 3) as unknown as Vec3;
-      const [x, y, z] = sub(movedBy("mask", placed, spot), SKULL);
-      const inside = (what: HatLining) => {
-        const reach = what.reach(x, y, z);
-        return reach === Infinity ? 0 : reach - Math.hypot(x, y, z);
-      };
-      if (ZONES[mask.zone[i]] === "strap") strap = Math.max(strap, inside(outside));
-      else bars = Math.max(bars, inside(face));
+describe.each(["mask", "hockey"] as const)("the way of a %s over the head", (gear) => {
+  const near = () => assets.levels.get("near")!;
+  /** How far the straps reach into the helmet, and all the rest into the face, at that moment. */
+  const inTheWay = () => {
+    const shell = near().get("catcher_helmet")!;
+    const outside = new HatLining(
+      shell.position,
+      shell.index.filter((_, i) => ZONES[shell.zone[shell.index[i - (i % 3)]]] === "helmet"),
+    );
+    const bare = withoutHair([...assets.faces.values()][0].heads.get("near")!);
+    const face = new HatLining(bare.position, bare.index);
+    const parts = { mask: ["mask"], hockey: ["hockey_shell", "hockey_cage"] }[gear];
+    return (placed: Placed) => {
+      let [strap, rest] = [0, 0];
+      for (const { count, position, zone } of parts.map((part) => near().get(part)!))
+        for (let i = 0; i < count; i++) {
+          const spot = position.subarray(3 * i, 3 * i + 3) as unknown as Vec3;
+          const [x, y, z] = sub(movedBy(gear, placed, spot), SKULL);
+          const inside = (what: HatLining) => {
+            const reach = what.reach(x, y, z);
+            return reach === Infinity ? 0 : reach - Math.hypot(x, y, z);
+          };
+          if (gear === "mask" && ZONES[zone[i]] === "strap")
+            strap = Math.max(strap, inside(outside));
+          else rest = Math.max(rest, inside(face));
+        }
+      return { strap, rest };
+    };
+  };
+  it.each([
+    ["on", SETTLES, comingOn],
+    ["off", LIFTS, goingOff],
+  ] as const)("goes %s around the helmet, and past nose and chin", (_, lasts, way) => {
+    const measure = inTheWay();
+    for (let s = 0; s <= lasts + 1e-6; s += lasts / 30) {
+      const { strap, rest } = measure(way(gear, s));
+      // Elastic is stretched over the helmet, and sits this far in it on the head as well.
+      expect(strap, `straps at ${s.toFixed(2)} s`).toBeLessThan(0.016);
+      expect(rest, `the rest at ${s.toFixed(2)} s`).toBeLessThan(0.005);
     }
-    // Elastic gives a little at the back of the helmet on its way.
-    expect(strap, `strap ${before.toFixed(2)} s before`).toBeLessThan(0.015);
-    expect(bars, `bars ${before.toFixed(2)} s before`).toBeLessThan(0.008);
-  }
+  });
 });
 
 describe.each(["pocket", "fingers", "wrist"] as const)("dugout fielding gloves, %s out", (pose) => {

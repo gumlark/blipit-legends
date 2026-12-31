@@ -16,7 +16,7 @@ import {
   scale,
   sub,
 } from "../motion/vec";
-import type { Gear } from "../timeline/worn";
+import { type Gear, isMask } from "../timeline/worn";
 import { GEAR_SHAPES } from "./gearShapes";
 
 /** The physics engine, loaded and started. Nothing in here imports it. */
@@ -69,11 +69,15 @@ const AIR = 1.2;
 /**
  * Kilograms, and how it meets the ground. A fitted cap weighs about 90 grams, a helmet for one ear
  * a little over half a kilogram, and so does a mask with its pads.
+ * One that covers the whole head weighs much more: the umpire's model of a common one is sold as
+ * 3 lb 4 oz, 1.47 kg. Nearly round and that heavy, it presses into grass and dirt and rolls out in
+ * a metre or two: `sinks` is how far ahead of its middle, in metres, the ground then holds it up.
  */
-const KINDS: Record<Gear, { mass: number; bounce: number; grip: number }> = {
+const KINDS: Record<Gear, { mass: number; bounce: number; grip: number; sinks?: number }> = {
   cap: { mass: 0.09, bounce: 0.05, grip: 0.75 },
   helmet: { mass: 0.56, bounce: 0.42, grip: 0.45 },
   mask: { mass: 0.58, bounce: 0.25, grip: 0.55 },
+  hockey: { mass: 1.4, bounce: 0.1, grip: 0.6, sinks: 0.07 },
 };
 /** Metres over the ground at which the crown of a cap turns to cloth. In the air it keeps its shape. */
 const SOFT = 0.35;
@@ -119,7 +123,7 @@ interface Panel {
  */
 export function* letFall(rapier: Rapier, falling: Falling): Generator<readonly number[], Fall> {
   const { gear, mirrored, size, from, limbs, wind = [0, 0, 0] } = falling;
-  const { mass, bounce, grip } = KINDS[gear];
+  const { mass, bounce, grip, sinks } = KINDS[gear];
   const flip = mirrored ? -1 : 1;
   const point = (list: readonly number[], i: number): Vec3 => [
     (list[i] * flip * size) / 1000,
@@ -164,6 +168,20 @@ export function* letFall(rapier: Rapier, falling: Falling): Generator<readonly n
         .setCanSleep(false),
     );
     const pieces = GEAR_SHAPES[gear];
+    /** Rolling costs it speed while it lies on the ground. */
+    const slowRoll = () => {
+      const spins = vec(body.angvel());
+      const speed = length(spins);
+      if (!sinks || speed < 1e-3) return;
+      let touches = false;
+      const ground = floor.collider(0);
+      for (let i = 0; i < body.numColliders(); i++)
+        world.contactPair(body.collider(i), ground, () => (touches = true));
+      if (!touches) return;
+      const { x, y, z } = body.principalInertia();
+      const loses = (sinks * size * mass * GRAVITY * world.timestep) / ((x + y + z) / 3);
+      body.setAngvel(at3(scale(spins, Math.max(0, 1 - loses / speed))), true);
+    };
     const panels: Panel[] = [];
     const stiff = pieces.filter(({ soft }) => !soft);
     const heavy = stiff.reduce((sum, { panel }) => sum + panel[6], 0);
@@ -177,7 +195,7 @@ export function* letFall(rapier: Rapier, falling: Falling): Generator<readonly n
         mid: point(panel, 0),
         out: [nx, ny, nz],
         area: panel[6] * 1e-4 * size * size,
-        flat: ny > 0.9 && panel[1] < 20 && gear !== "mask",
+        flat: ny > 0.9 && panel[1] < 20 && !isMask(gear),
       });
       const points = new Float32Array(hull.length);
       for (let i = 0; i < hull.length; i += 3) points.set(point(hull, i), i);
@@ -294,6 +312,7 @@ export function* letFall(rapier: Rapier, falling: Falling): Generator<readonly n
           });
         blow(body, panels, wind);
         world.step();
+        slowRoll();
         yield way;
       }
       const at = vec(body.translation());

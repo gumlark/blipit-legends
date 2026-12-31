@@ -1,4 +1,4 @@
-import type { PlayerLook, TeamColors } from "@blipit/league";
+import type { CatcherMask, PlayerLook, TeamColors } from "@blipit/league";
 import {
   ACESFilmicToneMapping,
   CircleGeometry,
@@ -46,7 +46,10 @@ export interface UniformPlayer {
   side: "L" | "R";
   /** Without the cap or helmet. */
   bareheaded?: boolean;
+  /** A catcher's mask, instead of the cap. */
+  mask?: CatcherMask;
 }
+const MASKS = { classic: "mask", hockey: "hockey" } as const;
 
 /** Stand in while a team has no players of its own. */
 export const SAMPLE_PLAYERS: readonly UniformPlayer[] = [
@@ -222,7 +225,7 @@ export class UniformScene {
     if (asked !== this.asked) return;
     this.cast.forEach((character) => character.dispose());
     this.places = players.length === 1 ? PLACES.alone : PLACES.pair;
-    this.cast = players.map(({ id, lastName, number, look, holds, side, bareheaded }, i) => {
+    this.cast = players.map(({ id, lastName, number, look, holds, side, bareheaded, mask }, i) => {
       const bats = holds === "bat";
       const physique = shapeOf(look ?? { height: REFERENCE_HEIGHT, bulk: 0, softness: 0 });
       const glove = bats ? "none" : holds === "glove" ? "field" : holds;
@@ -233,7 +236,7 @@ export class UniformScene {
         look: { ...colors, home: site !== "road" && i === 0, abbreviation, logo },
         jerseyName: lastName,
         jerseyNumber: number,
-        head: bareheaded ? "none" : bats ? "helmet" : "cap",
+        head: mask ? MASKS[mask] : bareheaded ? "none" : bats ? "helmet" : "cap",
         earFlap: side === "L" ? "r" : "l",
         glove,
         throws: side,

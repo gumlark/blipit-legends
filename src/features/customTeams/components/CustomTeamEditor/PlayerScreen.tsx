@@ -102,6 +102,7 @@ export const PlayerScreen: React.FunctionComponent<Props> = ({
     return (
       <GearPanel
         look={look}
+        catcherId={player.position === "C" ? player.id : undefined}
         onChange={(next, shows) => {
           onShowGear(shows);
           changeLook("gear")(next);

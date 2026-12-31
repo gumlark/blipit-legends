@@ -34,6 +34,7 @@ import { offsetBy, routeLength, travel } from "./route";
 import type { ScriptDraft } from "./scriptDraft";
 import type { Stage, StagePlayer } from "./stage";
 import { castFor, matchStage, nearDugout } from "./stage";
+import { putOnUmpiresMask } from "./umpireMask";
 import type { WarmupMoment } from "./warmups";
 import { CLOSE_ENOUGH, roundTheHorn, warmUp } from "./warmups";
 import { weariness } from "./weariness";
@@ -208,16 +209,16 @@ const bring = (
   actor: ActorDraft,
   to: { at: GroundPoint; yaw: number },
   { start, deadline, others = [], near = 0.3, lane = [] }: Errand,
-): void => {
+): number => {
   const from = actor.where(start).at;
   const metres = routeLength([from, ...lane, to.at]);
   if (metres < near) {
-    actor.face(start, to.yaw);
-    return;
+    return actor.face(start, to.yaw);
   }
   const t1 = Math.min(deadline, start + strollSeconds(metres));
   const last = lane[lane.length - 1] ?? from;
   actor.go({ t0: start, t1, via: [...lane, ...around(last, to.at, others), to.at], yaw: to.yaw });
+  return t1;
 };
 
 const leisurely = (metres: number): number => metres / (metres > 20 ? JOG : 2.4);
@@ -243,7 +244,10 @@ const backToPost = (from: GroundPoint, to: GroundPoint, seconds: number): Ground
 /** Where the plate umpire waits until the boxes are chalked. */
 const ASIDE: GroundPoint = [-2, 4.6];
 
-/** The crew, on the way back to their posts from wherever the last play took them. */
+/**
+ * The crew, on the way back to their posts from wherever the last play took them. Returns when the
+ * plate umpire has his mask on again, if he had it off. With `waits` the next pitch does so for him.
+ */
 export const addUmpires = (
   draft: ScriptDraft,
   stage: Stage | null,
@@ -251,13 +255,16 @@ export const addUmpires = (
     ready,
     edits,
     boxed,
+    waits: held = false,
   }: {
     ready: number;
     edits: boolean;
     /** Before a game: when the catcher's box, where the plate umpire will stand, is chalked. */
     boxed?: number;
+    waits?: boolean;
   },
-): void => {
+): number => {
+  let masked = 0;
   const posts = [
     ["ump_plate", "plate"],
     ["ump_first", "first"],
@@ -285,7 +292,11 @@ export const addUmpires = (
       equipment: { glove: "none", head: plate ? "mask" : "cap" },
       idle: "stand",
     });
-    if (was) bring(actor, { at, yaw }, { start, deadline });
+    if (was) {
+      const back = bring(actor, { at, yaw }, { start, deadline });
+      if (was.holdsMask && !edits)
+        masked = putOnUmpiresMask(actor, { back, ready: held ? Infinity : ready }) ?? 0;
+    }
     // They stay off the dirt behind the plate while somebody works on it.
     else if (waits)
       actor.go({
@@ -295,6 +306,7 @@ export const addUmpires = (
         yaw,
       });
   }
+  return masked;
 };
 
 /** On the bench, or close enough to it to need the opening to get out. */
@@ -928,7 +940,7 @@ export const assemble = (
       });
       edited ||= cut;
     });
-  addUmpires(draft, stage, { ready, edits });
+  const masked = addUmpires(draft, stage, { ready, edits, waits: !BREAKS.has(kind) });
   if (!inPlace)
     keepApart(draft.actors.values(), {
       until: ready,
@@ -955,7 +967,7 @@ export const assemble = (
   if (!BREAKS.has(kind))
     return {
       kind,
-      ready: Math.max(ready, armed + 0.9, setAfterReturn, ...covered),
+      ready: Math.max(ready, armed + 0.9, setAfterReturn, masked, ...covered),
       armed,
       moments: [],
       ...seen,
