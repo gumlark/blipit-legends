@@ -230,6 +230,13 @@ async function scenario(host, withdraw) {
     }
     const toggle = p.getByRole("checkbox", { name: "Count offline play" });
     await expect(toggle).toBeChecked();
+    const backup = p.getByRole("link", { name: "Back up or restore progress" });
+    const recording = p.getByRole("checkbox", { name: "Record my visits" });
+    await expect(backup).toBeVisible();
+    await expect(recording).toBeVisible();
+    const backupBox = await backup.boundingBox();
+    const recordingBox = await recording.boundingBox();
+    assert.ok(backupBox.y + backupBox.height <= recordingBox.y);
     await p.waitForFunction(() => localStorage.getItem("blipit:offlineRevision") === "1");
     if (withdraw) {
       await toggle.scrollIntoViewIfNeeded();
