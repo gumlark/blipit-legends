@@ -148,6 +148,6 @@ When handing off to `bmad-agent-pm` (John), explicitly flag if the recommended c
 - `packages/engine/src/brains/` — batter, pitcher, runner, fielder, and manager decisions.
 - `packages/engine/src/referee/` and `physics/` — rulings and physical outcomes.
 - `packages/engine/src/random/index.ts` — purpose-keyed randomness during play.
-- `packages/engine/src/testing/rates.test.ts` and `majors.test.ts` — engine-wide and MLB-rate checks.
-- `src/features/gameplay/engineAdapter/majors.test.ts` — generated-league-team calibration through the app adapter.
+- `packages/engine/src/testing/rates.integration.test.ts` and `majors.integration.test.ts` — engine-wide and MLB-rate checks.
+- `src/features/gameplay/engineAdapter/majors.integration.test.ts` — generated-league-team calibration through the app adapter.
 - `src/features/gameplay/engineAdapter/carryOver.ts` — conversion of saved game state.

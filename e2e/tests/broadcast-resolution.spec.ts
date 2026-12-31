@@ -3,6 +3,7 @@ import { expect, type Page, test } from "@playwright/test";
 import {
   enter3D,
   openSettingsPage,
+  skipDrawing,
   SOFTWARE_3D,
   stage,
   startGameViaPlayBall,
@@ -129,6 +130,8 @@ test.describe("a phone whose page died under its picture", () => {
   test("comes back lighter, then without 3D, and TV can still be chosen @desktop-only", async ({
     page,
   }) => {
+    // About what the page remembers and offers, not about what the picture shows.
+    await skipDrawing(page);
     /** Browsers don't say goodbye to a page they end, so the mark it left is still there. */
     const die = async () => {
       const mark = await page.evaluate(() => localStorage.getItem("broadcastPageDeaths"));

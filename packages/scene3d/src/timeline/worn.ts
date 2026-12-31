@@ -71,7 +71,7 @@ interface Stop {
 /**
  * The way it goes over the head, from where it sits. A helmet or a cap is tilted back. The harness
  * of a mask goes around the helmet, and one in one piece just fits over nose and chin, so both go
- * nearly straight up, with the chin leading: characters.test.ts looks for anything in the way.
+ * nearly straight up, with the chin leading: characters.integration.test.ts looks for anything in the way.
  * `loose` is how high it first touches the head.
  */
 const WAYS: Readonly<Record<Gear, { loose: number; stops: readonly Stop[] }>> = {

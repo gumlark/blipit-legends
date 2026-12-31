@@ -2,6 +2,20 @@
 
 Every release of BlipIt Baseball Legends, newest first. Releases began in December 2026.
 
+## 4.2.0
+
+- Batting practice has captions: read what Walt says, also with the sound off. They use the same setting as 3D games, on the Picture, sound and captions page of practice's pause menu.
+- iPhones, iPads and every Android browser now get the same smoother live game as the other phones.
+- Walt and Jim have new things to talk about between pitches, and Walt calls 16 more players by name.
+- Walt now calls every last name the game gives its players, and he and Jim have 29 more recorded lines.
+- Walt and Jim have 137 more recorded lines, from playoff calls to talk about the game.
+- The question about recording your visit is shorter. “What we count anyway” opens the details.
+- Batting helmets in 3D fit the head now. They were about an inch too wide and stuck out behind it.
+- The helmet under the catcher's and the plate umpire's regular mask fits the same way.
+- Thick hair no longer comes through the side of a batting helmet.
+- On small phones, the picture in the team editor stays the same size from player to player.
+- On a slow connection, Walt and Jim no longer have to wait for the whole list of their recordings before they can call a game.
+
 ## 4.1.0
 
 - 3D games stand still less between pitches: the next play is worked out beside the picture, which goes on moving meanwhile.

@@ -61,9 +61,9 @@ Across all 1,500 games, `problemsIn` reported no errors. No play stopped at the 
 The checks passed on the local correction against `40d6f30aa`. These PowerShell commands reproduce the 25 game tests, 73 league stat tests, 13 app adapter tests and two synthetic league checks using one worker. The whole-game suite includes scripted manager decisions, save and reopen, pitch-by-pitch equivalence and tracked plays.
 
 ```powershell
-yarn workspace @blipit/engine test --maxWorkers=1 --no-cache src/testing/games.test.ts
+yarn workspace @blipit/engine test --maxWorkers=1 --no-cache src/testing/games.integration.test.ts
 yarn workspace @blipit/league test --maxWorkers=1 --no-cache src/stats
-yarn vitest run --maxWorkers=1 --no-cache src/features/gameplay/engineAdapter/wholeGames.test.ts src/features/gameplay/engineAdapter/headless.test.ts src/test/safetyNet/recordedLeagues.test.ts
+yarn vitest run --maxWorkers=1 --no-cache src/features/gameplay/engineAdapter/wholeGames.integration.test.ts src/features/gameplay/engineAdapter/headless.integration.test.ts src/test/safetyNet/recordedLeagues.integration.test.ts
 ```
 
 The intentional hold rule change required regenerating [the synthetic league hashes](../src/test/safetyNet/recordedLeagues.txt). I compared all 200 rows. Only `stats=` changed in 66 of them. Teams, schedules, rest, standings and the full example league stayed identical. These examples generate fictional pitching logs, so the count differs from the replayed games above. Both packages passed TypeScript checks. The changed sources passed ESLint and Prettier.
