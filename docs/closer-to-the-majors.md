@@ -12,6 +12,14 @@ The published branch began with the note below. The earlier code could not be re
 6. Freeze both builds before running the **152 new groups of 16 clubs** below. Keep the original 15 and 60 leagues as nested controls. Report paired differences and uncertainty by 40-game league, raw opportunities, run spread, margins, extras, hit types, misses and all failed limits. Keep the 2026 game log targets separate from older estimates. If validation leads to more tuning, retire this sample and name a new one before continuing.
 7. Publish results here and in [MLB game balance](realism-game-balance.md). Tighten the three score bands only with independent support. Require independent code and played-game reviews, affected checks and protected CI before merging.
 
+### Parked after calibration A
+
+**Dependency on [#860](https://github.com/gumlark/blipit-legends/pull/860).** Its changes to movement, collisions, fielding, pickoffs, saves and the physics adapter can affect these numbers. Integrate it from master before freezing either build. Reconcile the engine version and saves, rerun matched calibration with a fresh master reference and repeat strict tests, replay and game review. [#880](https://github.com/gumlark/blipit-legends/pull/880) at 112bd5818 changes presentation. Check identical inputs, ordered pitch flights, events and scores plus visual contact. Rebaseline if simulation changes.
+
+Resume only after #860 merges and the owner agrees. The branch contains a reconstruction, not the old unpublished experiment. The first pass failed on hard contact and scoring. The later fixes for actual trips against one arm, inning resets, manual swings, power aim and turns at second passed 24 focused checks. They have no fresh season result. The next measurement should isolate recognition from swing quality, workload, strategy and play on the bases. Preserve the strict staff walk check. Leave the new leagues unopened until both builds are settled and frozen. The owner must review the replacement comparison before this draft can advance.
+
+The initial independent code review identified the issues above. Revisit those findings, the reporting scripts and old saves on the integrated build. Still due are the historical and mixed comparisons, the two full `ENGINE_GAMES=1500` checks, verification of current fixtures and broadcast tests, both balance notes, independent code and played-game review and protected CI. The 11 historical failures and a missing case came from the unpublished code. No exact error list was recovered. A separate trial drop from master (game 1, event 182) gave glove alignment .791 against a requirement above .86. The four original recorded drops pass at their existing limits.
+
 ### Hold and larger comparison
 
 **The owner has put #946 on hold.** Keep it in draft with auto-merge off. Show a replacement comparison to the owner before lifting the hold. Calibration A is unsuitable for release.
@@ -149,6 +157,16 @@ The same 12,148 games supply the pooled 2022–26 figures and the individual yea
 
 </details>
 
+### Identity and home advantage checks
+
+**Setup-only preflight, no game outcomes.** Both fixed builds gave the same ordered digest `2404df65811e…` for all 12,160 complete setups. Distinct effective game seeds 12,160, team pool seeds 304, rosters 2,432 even rounding ratings to whole points, batting orders 2,432, defenses 2,432, unordered opponents 12,160, starter ratings 12,160 and opposite-side repeats zero. Every club had five home and five away, every rotation slot once on each side. Hitters R/L/S 14,179/5,533/2,176. Starters R/L 8,536/3,624. All 25 slot pairings appear, 341–569 times. A deliberate repeated round cut unique matchups from 80 to 40 and failed the new test. Recheck the eventual frozen builds.
+
+**Home and away are distinct.** On the original 240 games there are 88 reversed pairs. Master repeated a score by club twice and by away/home twice, A once each. None repeated the full exported totals or pitch breakdown. The rows store runs per side and shared game totals, without a full event log. These originals use different game seeds.
+
+Replayed **seed 25** with real physics, then exchanged the complete team sheets only, then replayed the first direction. The sheets, starters and roles in the exchange match the original fixture 29, but the seed stays 25. Checked first batter and pitcher in both halves. Keeping clubs in the original order, master went from 1–5 to 2–0 (1,670 to 1,234 events), A from 2–3 to 1–5 (1,342 to 1,446). Pitch counts went from 305 to 218 on master and 244 to 261 on A. The ordered pitch flights alone differed, as did the event types. Replaying the same direction reproduced the full event digest. Three games ended after the top of the ninth with the home club ahead. Only the reversed game on A needed the bottom half. None ended in a walk-off. A repeated score alone cannot establish an identical game.
+
+A reverse game is a separate, legitimate fixture. The [first half starts with the visitors](../packages/engine/src/steps/advance.ts) and the [last half can be unnecessary](../packages/engine/src/referee/rules.ts). Holding the [game seed and pitch number](../packages/engine/src/steps/work.ts) still gives different players the same draws. No park, weather or rule change was applied. The no-rematch design is to cover more opponents.
+
 ### Repeat the comparison
 
 Use Node 24 and the same reporting scripts and `majorsSchedule.ts` test fixture from this branch for both builds. From the repository root, choose fresh paths on the scratch drive. Substitute the two commit IDs and repeat the first two commands for the candidate. The builder reads differing TypeScript sources from the specified commit and records its full SHA. If dependencies or paths changed, use separate clean checkouts with the same reporting scripts.
@@ -164,6 +182,27 @@ node --experimental-webstorage --localstorage-file=baseline.storage baseline.cjs
 The setup audit never loads the physics solver. Repeat it on the new schedule with `100801 12160 unique --audit`, compare the full input digests across builds and check the rating distributions. Do not use the setup audit to select teams. Only after freezing both models, repeat the game export on all 12,160 seeds. Use the two complete files for the full-block sensitivity. Supply a third argument of `12148`, `600` or `2400` to the comparison for the primary result and prespecified subsets. Report the paired difference plus or minus 1.96 standard errors as an approximate 95% interval. The primary uses the actual counts in its last 68-game block. Interpret intervals on rare events with care and check the range of the estimates that drop a single league.
 
 Each line contains one final score and raw observations. For a split run, concatenate the pieces in seed order. The comparison requires complete 40-game leagues, the same seeds in order, matching fingerprints of the full game setups and two distinct revisions. Use seeds 5001–5600 for 15 whole leagues. For the literal zero-based fixture indices 5001–5600, omit the first seed and append 5601. These samples overlap by 599 games. Report this second reading descriptively, since the first and last leagues are partial. It pools opportunities before computing rates. The paired standard error comes from omitting one league at a time on both sides and recomputing the difference. With 15 leagues, the variance estimate is 14/15 times the sum of squared deviations of those differences from their mean. This describes sampling variation across leagues, without allowing any extra tolerance in the tests.
+
+### Complete regular-season pitch files
+
+Use SportsDataverse [pitches](https://github.com/sportsdataverse/sportsdataverse-data/releases/tag/mlb_pitches) and [schedules](https://github.com/sportsdataverse/sportsdataverse-data/releases/tag/mlb_schedules), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). These are our grouped calculations from their [MLB pitch fields](https://py.sportsdataverse.org/docs/0.2.0/mlb/reference/loaders/other#load_mlb_pitches), accessed December 31, 2026. The December 27 pitch exports and October schedules cover all 2,429 final game IDs of 2026 and all 2,430 of 2025. Select distinct `game_pk` for `game_type='R'`, `abstract_state='Final'` and both scores present. Use a semi-join so a resumed game counts once. There are no placeholders or duplicate (game, plate appearance index, pitch number) keys in these rows. Use the same `call_code` and `pitch_type` definitions as in the original comparison below. Unclassified pitches count in the overall result only (370 in 2026, 175 in 2025).
+
+Checking the original 121 IDs first gave all 35,716 pitches, 413 held tips and **3,931 misses in 17,063 swings** versus 3,930 in 17,062 in the original files. Matching counts by game, pitch type and call leaves 103 unmatched on each side across 31 games. This is a difference in the published classifications or calls, not 103 missing pitches. The original summaries cannot identify individual pitches. Do not splice the two snapshots together.
+
+| Pitch     | 2026 misses / swings |   2026 | 2025 misses / swings |   2025 |
+| --------- | -------------------: | -----: | -------------------: | -----: |
+| Four-seam |     20,079 / 107,225 | 18.73% |     20,436 / 110,021 | 18.57% |
+| Sinker    |       6,301 / 54,042 | 11.66% |       5,991 / 49,695 | 12.06% |
+| Cutter    |       5,796 / 28,100 | 20.63% |       5,344 / 26,294 | 20.32% |
+| Slider    |      14,343 / 45,224 | 31.72% |      15,775 / 50,021 | 31.54% |
+| Curve     |       5,376 / 18,472 | 29.10% |       5,750 / 19,545 | 29.42% |
+| Changeup  |      11,877 / 39,959 | 29.72% |      10,767 / 36,753 | 29.30% |
+| Splitter  |       3,848 / 11,762 | 32.72% |       3,967 / 12,064 | 32.88% |
+| All types |     77,648 / 338,906 | 22.91% |     78,116 / 337,689 | 23.13% |
+
+There were 714,483 pitches in 2026 and 710,084 in 2025. Held tips (7,514 and 7,303) count as contact. **Reverse the earlier splitter recommendation.** The 121-game sample suggested 38.51%. Both full seasons favor master’s 32.73% over A’s 35.65%. On resumption, test removing the extra difficulty assigned to the splitter and check it in fresh gameplay. Six other types are closer on A in this calibration.
+
+Of 124,620 in-play calls in 2026, 124,052 had known exit speed (88.03 mph average, 38.71% at least 95 mph). Of 124,122 with angle recorded, 43.54% were below 10 degrees. These field definitions can include bunts and omit caught fouls. The engine excludes bunts and includes caught fouls. Use these numbers as diagnostics.
 
 ### Pitch comparisons
 
