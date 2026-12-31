@@ -117,6 +117,11 @@ export const createBoothConductor = (options: BoothConductorOptions): BoothCondu
 
   const perform = async (beat: Planned, after: Promise<void>, turn: AbortController) => {
     const { isLate, inTime } = lateness(beat.lines, turn.signal);
+    // The clock starts at the cue. A slow voice or a previous call uses up the
+    // pause instead of pushing the next introduction into the delivery.
+    const starts = beat.lines.map(({ startMs }) =>
+      startMs ? timers.wait(startMs, turn.signal) : undefined,
+    );
     await after;
     if (!opened) {
       const voiced = (signal: AbortSignal) =>
@@ -126,7 +131,7 @@ export const createBoothConductor = (options: BoothConductorOptions): BoothCondu
     }
     let heard = false;
     let previous: BoothLine | undefined;
-    for (const line of beat.lines) {
+    for (const [index, line] of beat.lines.entries()) {
       // Nobody answers a remark the audience never heard.
       if (line.reply && !heard) continue;
       const gap =
@@ -135,7 +140,10 @@ export const createBoothConductor = (options: BoothConductorOptions): BoothCondu
           : beat.relaxed && chatting(previous, line)
             ? CHAT_MS
             : TURN_MS;
+      if (turn.signal.aborted) break;
+      if (starts[index] && previous) onLine?.(null);
       if (lastSpeaker) await timers.wait(gap, turn.signal);
+      if (starts[index]) await starts[index];
       if (turn.signal.aborted) break;
       if (isLate(line)) {
         heard = false;
@@ -214,7 +222,11 @@ export const createBoothConductor = (options: BoothConductorOptions): BoothCondu
       planned.slice(0, index).forEach((missed) => missed.cancel.abort());
       const next = planned[index];
       planned = planned.slice(index + 1);
-      if (next.lines.length === 0) return;
+      if (next.lines.length === 0) {
+        // Even a silent windup ends the wait for a late introduction.
+        if (beat === "windup") currentTurn?.abort();
+        return;
+      }
       writer.aired?.(beat);
       yieldFloor(next.lines);
       const turn = new AbortController();

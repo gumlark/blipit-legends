@@ -789,7 +789,7 @@ describe("a broadcast spoken from recordings", () => {
     engine.dispose();
   });
 
-  it("leaves the game to the other voices when hardly anything is on the device", async () => {
+  it("declines recorded commentary when hardly anything is on the device", async () => {
     online = false;
     const library = await open();
     expect(library.covers("television")).toBe(false);
@@ -879,30 +879,29 @@ describe("a broadcast spoken from recordings", () => {
     engine.dispose();
   });
 
-  /** The device has a voice of its own too. */
-  const withDeviceVoice = (recordings: GameRecordings) => {
+  const withRecordings = (recordings: GameRecordings) => {
     const onKindChange = vi.fn();
     const engine = createVoiceEngine({ output: speaker().output, recordings, onKindChange });
     return { engine, onKindChange };
   };
 
-  it("takes the promise back once another voice has to speak", async () => {
+  it("goes quiet if the game can no longer use recordings", async () => {
     const recordings = forOneGame(await open());
-    const { engine, onKindChange } = withDeviceVoice(recordings);
+    const { engine, onKindChange } = withRecordings(recordings);
     engine.setVolume(1);
     await vi.waitFor(() => expect(engine.kind).toBe("recorded"));
     recordings.settleForAnother();
     void engine.speak(said("Foul ball."), never());
-    expect(engine.kind).toBe("device");
+    expect(engine.kind).toBe("silent");
     expect(onKindChange.mock.calls).toEqual([
       ["recorded", ""],
-      ["device", ""],
+      ["silent", ""],
     ]);
     engine.dispose();
   });
 
   it.each(["muted", "over"])("promises nothing once the game is %s", async (how) => {
-    const { engine, onKindChange } = withDeviceVoice(forOneGame(await open()));
+    const { engine, onKindChange } = withRecordings(forOneGame(await open()));
     engine.setVolume(1);
     if (how === "muted") engine.setVolume(0);
     else engine.dispose();
@@ -916,10 +915,10 @@ describe("a broadcast spoken from recordings", () => {
     const recordings = forOneGame(library);
     let known = false;
     recordings.covers = () => known;
-    const { engine } = withDeviceVoice(recordings);
+    const { engine } = withRecordings(recordings);
     engine.setVolume(1);
     await new Promise((resolve) => setTimeout(resolve));
-    expect(engine.kind).toBe("device");
+    expect(engine.kind).toBe("silent");
     known = true;
     await engine.whenReady(never());
     expect(engine.kind).toBe("recorded");
@@ -939,15 +938,16 @@ describe("a broadcast spoken from recordings", () => {
     engine.dispose();
   });
 
-  it("keeps the other voice to the end of a game that began with it", async () => {
+  it("can use recordings again after a silent offline start", async () => {
     online = false;
     const recordings = forOneGame(await open());
     const engine = createVoiceEngine({ output: speaker().output, recordings });
     expect(recordings.covers("television")).toBe(false);
     void engine.speak(said("Foul ball."), never());
     online = true;
+    expect(engine.kind).toBe("silent");
     window.dispatchEvent(new Event("online"));
-    expect(recordings.covers("television")).toBe(false);
+    expect(recordings.covers("television")).toBe(true);
     engine.dispose();
   });
 

@@ -61,6 +61,7 @@ export const boothRequests = (
       beat,
       presented: isPublic ? event.after : event.before,
       available: Math.max(0, until - t) / rate,
+      ...(next?.beat === "windup" && { beforePitch: true }),
       // How the out was made is not known before it is.
       ...(hit && beat !== "windup"
         ? { ball: t < revealAt && beat !== "caught" ? { ...hit, fielder: null, great: null } : hit }

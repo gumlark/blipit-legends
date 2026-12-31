@@ -87,7 +87,7 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 
 describe("Classic on the Radio feed", () => {
-  it("uses the preferred field announcers without rewriting TV or raising a silent channel", () => {
+  it("uses BlipIt Broadcast with a legacy field preference without rewriting TV or raising a silent channel", () => {
     saved = {
       ...saved,
       watching: "tv",
@@ -98,7 +98,7 @@ describe("Classic on the Radio feed", () => {
     };
     const { result } = mount();
     act(() => result.current.listener.onScript!(script));
-    expect(write.mock.calls[0][0].style).toBe("television");
+    expect(write.mock.calls[0][0].style).toBe("radio");
     expect(voice.setVolume).toHaveBeenLastCalledWith(0);
     expect(mix.setVolume).toHaveBeenCalledWith("effects", 0);
     expect(saved).toMatchObject({ watching: "tv", commentary: "radio", volumes: { booth: 0 } });

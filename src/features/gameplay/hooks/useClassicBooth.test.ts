@@ -137,7 +137,7 @@ describe("useClassicBooth", () => {
     expect(booth.call).toHaveBeenCalledExactlyOnceWith([event(6)], "full");
   });
 
-  it("holds the browser's queued log and its later lines until reveal, then speaks once", async () => {
+  it("never reads the log aloud on reveal or resume when recordings are unavailable", async () => {
     mocks.open.mockResolvedValue(null);
     const { change } = setUp();
     await settle();
@@ -152,9 +152,7 @@ describe("useClassicBooth", () => {
     expect(window.speechSynthesis.speak).not.toHaveBeenCalled();
     change({});
     await settle();
-    expect(window.speechSynthesis.speak).toHaveBeenCalledExactlyOnceWith(
-      expect.objectContaining({ text: "Ball one. Runner safe" }),
-    );
+    expect(window.speechSynthesis.speak).not.toHaveBeenCalled();
   });
 
   it("discards queued browser calls on Instant and view changes", async () => {
@@ -199,23 +197,26 @@ describe("useClassicBooth", () => {
     ["there are no recordings", () => mocks.open.mockResolvedValue(null)],
     ["the announcer can't be loaded", () => mocks.open.mockRejectedValue(new Error("offline"))],
     ["nothing answers in time", () => mocks.open.mockReturnValue(new Promise(() => undefined))],
-  ])("leaves the whole game to the browser's voice if %s", async (_, prepare) => {
+  ])("releases the pitch without browser narration if %s", async (_, prepare) => {
     prepare();
     const { change } = setUp();
     expect(browserSpeaks()).toBe(false);
     await act(async () => void (await vi.advanceTimersByTimeAsync(6100)));
-    expect(browserSpeaks()).toBe(true);
+    expect(browserSpeaks()).toBe(false);
     expect(mocks.talking).toHaveBeenLastCalledWith(false);
-    // Recordings that turn up later wait for the next game, also after a visit to 3D.
+    announce("Still a silent log");
+    await settle();
+    expect(window.speechSynthesis.speak).not.toHaveBeenCalled();
+    // Returning to Classic can retry the recordings without waiting for another game.
     mocks.open.mockResolvedValue(booth);
     change({ active: false });
     change({ active: true });
     await settle();
-    expect(booth.open).not.toHaveBeenCalled();
-    expect(browserSpeaks()).toBe(true);
+    expect(booth.open).toHaveBeenCalledTimes(1);
+    expect(browserSpeaks()).toBe(false);
     change({ state: gameOf("two") });
     await settle();
-    expect(booth.open).toHaveBeenCalledTimes(1);
+    expect(booth.open).toHaveBeenCalledTimes(2);
     expect(browserSpeaks()).toBe(false);
   });
 
@@ -230,7 +231,7 @@ describe("useClassicBooth", () => {
     expect(mocks.talking).toHaveBeenLastCalledWith(false);
     change({ state: gameOf("two") });
     await settle();
-    expect(browserSpeaks()).toBe(true);
+    expect(browserSpeaks()).toBe(false);
   });
 
   it("begins again with a new session of the same game", async () => {

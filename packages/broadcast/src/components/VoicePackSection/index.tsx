@@ -68,7 +68,7 @@ const VoicePackSection: React.FunctionComponent<Props> = ({ voice }) => {
           <Note role={waiting ? "status" : undefined}>
             {waiting
               ? "The studio voices will download when you\u2019re on Wi-Fi with the game open."
-              : "Studio voices sound more natural than this device\u2019s own. Download them once and they work offline too. You can play meanwhile."}
+              : "Download studio voices once to hear them offline. You can play with captions while you wait."}
           </Note>
           <Buttons>
             {(choice === "ask" || waiting) && (
@@ -105,7 +105,7 @@ const VoicePackSection: React.FunctionComponent<Props> = ({ voice }) => {
       {state.status === "ready" && (
         <>
           <Note role="status">Studio voices are downloaded ({megabytes(state.bytes)}).</Note>
-          {voice?.kind === "device" && !voice.reason && !voice.muted && (
+          {voice?.kind === "silent" && !voice.reason && !voice.muted && (
             <Note>
               This device is trying them out. If it&rsquo;s fast enough, they take over in the first
               few minutes.

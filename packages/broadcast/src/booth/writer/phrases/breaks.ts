@@ -27,11 +27,11 @@ export const LEADER_AT_BREAK = [
   "{ifRecorded}{leaders} lead it.",
 ];
 export const POINT_AT_BREAK = ["{ifRecorded}And that's the {point} of the {inning}."];
+export const TEAM_UP = ["{ifRecorded}{ifPlural}{next} are coming to bat."];
 export const DUE_UP = [
   "{ifRecorded}{ifPlural}{next} are coming to bat. Here's {firstUp}.",
   "{ifRecorded}{ifPlural}{next} are coming to bat. {firstUp} is next.",
   "{ifRecorded}{ifPlural}{next} are coming to bat. Here comes {firstUp}.",
-  "{ifRecorded}{ifPlural}{next} are coming to bat.",
   "{ifRecorded}Here's {firstUp}.",
   "{ifRecorded}{firstUp} is next.",
   "{ifRecorded}Here comes {firstUp}.",
