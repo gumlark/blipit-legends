@@ -3,4 +3,4 @@
  * out in the change that brings its recordings: coverage.test.ts fails for a name that is missing
  * here, and for one that is here although it has been recorded.
  */
-export const NAMES_TO_RECORD: readonly string[] = ["Parker", "Sherwood", "Weaver", "Ziegler"];
+export const NAMES_TO_RECORD: readonly string[] = [];
