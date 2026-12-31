@@ -341,15 +341,21 @@ export const slideWear = (script: PlayScript, time: number): Scuff[] =>
  */
 export const slideMemory = () => {
   const paths = new Map<number, Scuff[]>();
-  let game: string | undefined;
+  let previous: PlayScript | undefined;
   return (script: PlayScript, time: number): Scuff[] => {
     const { gameInstanceId } = script.event.before;
     // Not by the pitch: a steal has the same one as the pitch after it.
     const { seq } = script.event;
-    if (gameInstanceId !== game) paths.clear();
-    game = gameInstanceId;
-    const now = slideWear(script, time);
-    if (now.length && now.length >= (paths.get(seq)?.length ?? 0)) paths.set(seq, now);
+    if (previous !== script) {
+      if (gameInstanceId !== previous?.event.before.gameInstanceId) paths.clear();
+      previous = script;
+      // A cut can skip the whole slide. Only later plays get the completed path.
+      if (!paths.has(seq)) {
+        const full = slideWear(script, script.duration);
+        if (full.length) paths.set(seq, full);
+      }
+    }
+    const now = paths.has(seq) ? slideWear(script, time) : [];
     // A replay of an earlier play shows the ground as it was then.
     return [...paths].flatMap(([key, path]) => (key < seq ? path : key > seq ? [] : now));
   };

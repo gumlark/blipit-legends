@@ -87,7 +87,7 @@ export const directBuildUp = (
     if (!horn || t > assembly.armed + 0.2) draft.shot({ t, ...look });
     t += hold + (spare * shares[i]) / whole;
   });
-  if (!horn && cuts.chance(BRUSHING_SEEN)) showBrushing(draft, live);
+  if (!horn && draft.brushed && cuts.chance(BRUSHING_SEEN)) showBrushing(draft, live);
   // There is seldom time for the longer signs that a runner on second needs, so take them.
   if (!horn && cuts.chance(before.baseLayout[1] ? 1 : 0.3))
     showSigns(draft, { live, tired: weariness(before) >= TIRED });

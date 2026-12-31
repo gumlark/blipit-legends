@@ -177,6 +177,7 @@ describe("the dirt on home plate", () => {
 
 const slide = (seq: number, game = "a game", motion = "slide_feet") =>
   ({
+    duration: 9,
     event: { seq, before: { gameInstanceId: game, pitchKey: 3 } },
     actors: [{ role: "R3", path: [], segments: [{ motion, t0: 4, t1: 6 }] }],
   }) as unknown as PlayScript;
@@ -189,6 +190,21 @@ describe("the path a slide wipes", () => {
     expect(whole[0]!.x - whole.at(-1)!.x).toBeGreaterThan(1.5);
     expect(half.every(({ live }) => live)).toBe(true);
     expect(whole.some(({ live }) => live)).toBe(false);
+  });
+
+  it("keeps the full path after a cut without revealing it during the slide", () => {
+    const remember = slideMemory();
+    const play = slide(5);
+    const next = slide(6, "a game", "run");
+    expect(remember(play, 5)).toEqual(slideWear(play, 5));
+    const later = remember(next, 0);
+    expect(later).toEqual(slideWear(play, 9));
+    const jump = slideMemory();
+    expect(jump(play, 0)).toEqual([]);
+    expect(jump(next, 0)).toEqual(later);
+    expect(remember(play, 4)).toEqual([]);
+    remember(play, 9);
+    expect(remember(next, 0)).toEqual(later);
   });
 
   it("is left by slides only", () => {
