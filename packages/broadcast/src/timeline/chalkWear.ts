@@ -280,10 +280,11 @@ const LANDS = 0.5;
 /** What `dirtyPlate` is to show at one moment of a play: the dirt, and how far the brush has come. */
 export const plateAt = (script: PlayScript, time: number, plate: PlateDirt): [number, number] => {
   const { brushed, actors, event } = script;
-  // Until somebody sweeps it, a plate that is due has been cleaned between two batters.
+  // Faster playback cuts the sweep when play resumes. Substitutions can still precede it.
+  const resumes = event.kind === "pitch" || event.kind === "steal" || event.kind === "pickoff";
   const swept = brushed
     ? Math.min(1, Math.max(0, (time - brushed.from) / (brushed.until - brushed.from)))
-    : Number(plate.due);
+    : Number(plate.due && resumes);
   const scored =
     (event.after?.score?.[event.before.atBat] ?? 0) >
     (event.before.score?.[event.before.atBat] ?? 0);

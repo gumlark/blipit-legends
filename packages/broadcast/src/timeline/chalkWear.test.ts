@@ -195,6 +195,29 @@ describe("the path a slide wipes", () => {
   });
 });
 
+describe("a plate waiting for the umpire", () => {
+  const plate = { amount: 0.5, due: true };
+  const waiting = (kind: PlayScript["event"]["kind"]) =>
+    ({ event: { kind, before: {} }, actors: [] }) as unknown as PlayScript;
+
+  it("keeps the dirt through substitutions until play resumes", () => {
+    for (const kind of [
+      "pitching_change",
+      "pinch_runner",
+      "pinch_hitter",
+      "defensive_shift",
+    ] as const)
+      expect(plateAt(waiting(kind), 2, plate)).toEqual([0.5, 0]);
+    for (const kind of ["pitch", "pickoff", "steal"] as const)
+      expect(plateAt(waiting(kind), 0, plate)).toEqual([0.5, 1]);
+  });
+
+  it("shows the same sweep when seeking backward", () => {
+    const play = { ...waiting("pitch"), brushed: { from: 2, until: 4 } };
+    expect([5, 3, 1].map((t) => plateAt(play, t, plate)[1])).toEqual([1, 0.5, 0]);
+  });
+});
+
 describe("a slide into home", () => {
   it("dirties the plate again, once the body is down on it", () => {
     const run = {
