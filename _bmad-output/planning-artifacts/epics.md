@@ -2067,7 +2067,7 @@ The owner on 2026-12-30: a player's weight and frame should affect his running, 
 - **Real numbers first:** The numbers of today's rule are checked against times to first base and to top speed by weight and height, from public tracking data. Where nothing is found, a stated range.
 - **Done when:** A light, a middle and a heavy player with the same rating run from home to first, from first to third and after a fly, and the owner sees them side by side. Steals, infield hits, extra bases and double plays stay in balance over 10,000 games. The game is the same watched and skipped, and a league in progress goes on.
 - **Order:** Right behind 18.47, whose bodies it uses. The movement of soft parts (18.66) comes later and rests on it.
-- **State:** The second part of draft [#860](https://github.com/gumlark/blipit-legends/pull/860). Not begun.
+- **State:** In progress in draft [#860](https://github.com/gumlark/blipit-legends/pull/860). See the [shared measurements, remaining tests and owner comparisons for 18.47, 18.71 and 18.66](one-physics-world/solid-players.md).
 - **Depends on:** 18.47. **Owner:** Switch to the new engine, with Make 3D players move naturally
 
 ### Story 18.72: Bunt whenever the manager says so
