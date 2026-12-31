@@ -50,6 +50,17 @@ vi.mock("../../hooks/useBroadcastScene", () => ({
   useBroadcastLoop: vi.fn(),
   useBroadcastScene: vi.fn(),
 }));
+const planners = vi.hoisted(() => ({ open: 0, started: 0 }));
+vi.mock("../../director/planner", () => ({
+  WorkerPlanner: class {
+    start() {
+      planners.started++;
+      planners.open++;
+    }
+    plan = () => null;
+    close = () => void planners.open--;
+  },
+}));
 vi.mock("../../analytics/useBroadcastAnalytics", () => ({ useBroadcastAnalytics: vi.fn() }));
 vi.mock("../BroadcastOverlay/index", () => ({ default: vi.fn(() => null) }));
 vi.mock("../Binoculars/index", () => ({ default: () => null }));
@@ -135,6 +146,28 @@ it.each([
   } finally {
     query.mockRestore();
   }
+});
+
+it("starts the worker that plans the picture only once there is one, and stops it with it", async () => {
+  planners.started = 0;
+  const picture = useBroadcastScene as unknown as { (): object };
+  const drawn = vi.mocked(picture).getMockImplementation()!();
+  const show = (status: object) => vi.mocked(useBroadcastScene).mockReturnValue(status as never);
+  show({ phase: "sound" });
+  const { rerender, unmount } = await act(async () => render(stage()));
+  expect(planners).toEqual({ open: 0, started: 0 });
+  for (const [status, open, started] of [
+    [{ phase: "loading", progress: 0.3 }, 0, 0],
+    [drawn, 1, 1],
+    [{ phase: "sound" }, 0, 1],
+    [drawn, 1, 2],
+  ] as const) {
+    show(status);
+    await act(async () => rerender(stage()));
+    expect(planners).toEqual({ open, started });
+  }
+  unmount();
+  expect(planners.open).toBe(0);
 });
 
 it("keeps one clock while switching from a muted field to sound and back", async () => {

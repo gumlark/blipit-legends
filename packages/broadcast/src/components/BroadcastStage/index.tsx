@@ -299,8 +299,9 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
     Object.assign(window, { broadcastDebug: { director, scene: status.scene } });
   }, [director, status]);
 
-  // The next play is worked out beside the page, so that the picture never stands still for it.
-  const isDrawn = status.phase === "ready" || onRadio;
+  // The next play is worked out beside the page, so that the picture never stands still for it. The
+  // game's other views have no such picture, and don't download the worker with its physics.
+  const isDrawn = status.phase === "ready";
   React.useEffect(() => {
     if (!isDrawn) return;
     const planner = new WorkerPlanner();
