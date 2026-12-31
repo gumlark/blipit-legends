@@ -63,11 +63,19 @@ for (const seed of [2, 5, 42]) {
 const who = (script: PlayScript, id: string): ActorTrack =>
   script.actors.find(({ playerId }) => playerId === id)!;
 const nameOf = ({ event }: Change) => `#${event.seq} base ${event.base} team ${event.team}`;
-const film = (change: Change, pacing: (typeof PACES)[number], alone = false) => {
+
+/** Drawn once for all the tests: a play script is only read. */
+const films = new Map<string, PlayScript>();
+const film = (change: Change, pacing: (typeof PACES)[number], alone = false): PlayScript => {
+  const key = `${changes.indexOf(change)} ${pacing} ${alone}`;
+  const drawn = films.get(key);
+  if (drawn) return drawn;
   const stage: Stage | null = alone
     ? null
     : stageAfter(buildPlayScript(change.before, { stage: null, pacing }));
-  return buildPlayScript(change.event, { stage, pacing });
+  const script = buildPlayScript(change.event, { stage, pacing });
+  films.set(key, script);
+  return script;
 };
 
 describe.each(PACES)("a pinch runner, %s", (pacing) => {
