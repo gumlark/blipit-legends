@@ -1,15 +1,18 @@
 import type { GroundPoint, Vec3 } from "../../field/geometry";
+import { groundHeight } from "../../field/ground";
 import { distanceToWall, WALL } from "../ballpark/layout";
 
 /** Where a camera the viewer flies themselves may go: over the field, inside the walls. */
 
-const LOWEST = 0.6;
+const LOWEST = 0.3;
 const HIGHEST = 38;
+/** Metres up that the point a camera turns about may be. */
+export const HIGHEST_TARGET = 12;
 /** Dugout rails and roofs reach in from the wall line, so low cameras keep farther off. */
 const LOW_MARGIN = 2.3;
 const HIGH_MARGIN = 0.8;
 /** Room around a person, up to just above head height. */
-const PERSONAL_SPACE = 1.2;
+const PERSONAL_SPACE = 0.75;
 const HEAD_HEIGHT = 2.2;
 
 const nearestOnWall = (x: number, z: number): GroundPoint => {
@@ -62,7 +65,8 @@ export const keepCameraInPark = (
   [x, y, z]: Vec3,
   people: readonly GroundPoint[] = [],
 ): [number, number, number] => {
-  const height = Math.min(HIGHEST, Math.max(LOWEST, y));
+  // Over the mound too, which stands up from the field.
+  const height = Math.min(HIGHEST, Math.max(LOWEST + groundHeight(x, z), y));
   const raised = Math.min(1, Math.max(0, height - 2.8));
   const margin = LOW_MARGIN + (HIGH_MARGIN - LOW_MARGIN) * raised;
   let at: GroundPoint = [x, z];
@@ -74,5 +78,5 @@ export const keepCameraInPark = (
 /** What the camera turns around: somewhere on or a little above the field. */
 export const keepTargetInPark = ([x, y, z]: Vec3): [number, number, number] => {
   const at = insideWall([x, z], 0);
-  return [at[0], Math.min(12, Math.max(0, y)), at[1]];
+  return [at[0], Math.min(HIGHEST_TARGET, Math.max(0, y)), at[1]];
 };

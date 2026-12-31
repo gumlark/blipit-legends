@@ -208,7 +208,6 @@ new code. Its [README](../packages/league/README.md) has the rules it keeps to.
     │   │   │   ├── PlayerRow.tsx       # One line for each player: the handle moves them, a tap opens them
     │   │   │   ├── PlayerScreen.tsx    # Everything about one player
     │   │   │   ├── FillRoster.tsx      # A whole random team, or only the open spots
-    │   │   │   ├── PlayerIndex.tsx     # Player list state and position summaries
     │   │   │   ├── StepNav.tsx         # Name, Look and Players steps for a new team
     │   │   │   ├── PlayerStatFields.tsx    # Core-rating controls plus Fielding and Stamina; saved core ratings are locked
     │   │   │   ├── editorState.ts      # EditorState, EditorAction, editorReducer, validateEditorState

@@ -172,8 +172,11 @@ const TEXTURES: Record<keyof CharacterTextures, string> = {
 const SPARE: ReadonlySet<string> = new Set(["baldSkin", "baldNormal"]);
 /** Those that hold colors; the others hold measurements. */
 const COLORED: ReadonlySet<string> = new Set(["leagueMark", "baldSkin"]);
-/** Clothes and hats, and the shoes, gloves and protective gear, come from separate builds. */
-const MODELS = ["people", "equipment"];
+/**
+ * Clothes and hats, and the shoes, gloves and protective gear, come from separate builds. The mask
+ * and helmet of `classic` take the place of those in `equipment`.
+ */
+const MODELS = ["people", "equipment", "classic"];
 
 const disposeArrived = (results: readonly PromiseSettledResult<Texture>[]): void =>
   results.forEach((r) => r.status === "fulfilled" && r.value.dispose());

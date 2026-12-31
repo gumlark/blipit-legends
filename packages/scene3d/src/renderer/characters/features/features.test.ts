@@ -37,8 +37,8 @@ import {
 import { EXPRESSIONS } from "../expression";
 import { settleHead, unsettleHead } from "../head";
 import { createIdentity } from "../identity";
-import { CharacterRig } from "../rig";
-import { HAT_GAP, remembered, SKULL } from "../tuck";
+import { CharacterRig, ZONES } from "../rig";
+import { HAT_GAP, HatLining, remembered, SKULL } from "../tuck";
 import { browAt, browsOf } from "./brows";
 import { BALD_FACE, needsPaint, paintFace, type Pixels, rgbOf, smoothNormals } from "./facePaint";
 import { atOnce } from "./growing";
@@ -542,10 +542,19 @@ describe("hair", () => {
   it("comes out from under a helmet, not through it", () => {
     const parts = assets.levels.get("near")!;
     const lining = liningOf(parts, [{ part: "catcher_helmet" }], {})!;
-    const shell = settleHead(parts.get("catcher_helmet")!.position);
+    const { position: shape, index, zone } = parts.get("catcher_helmet")!;
+    // Hair may lie against the thickness of the shell, right at its edge, where nobody sees it.
+    const outside = new HatLining(
+      shape,
+      index.filter((_, i) => ZONES[zone[index[i - (i % 3)]]] === "helmet"),
+    );
+    const shell = settleHead(shape);
     let rim = Infinity;
-    for (let i = 0; i < shell.length; i += 3)
-      if (Math.abs(shell[i]) < 0.03 && shell[i + 2] < -0.04) rim = Math.min(rim, shell[i + 1]);
+    for (let i = 0; i < shell.length; i += 3) {
+      // Behind that is the bill, and hair comes out below it.
+      const [x, y, z] = [shell[i], shell[i + 1], shell[i + 2]];
+      if (Math.abs(x) < 0.03 && z < -0.04 && z > -0.1) rim = Math.min(rim, y);
+    }
     const job = worn({ hair: "ponytail", hairLength: 1 });
     const [{ geometry }] = pieces({ ...job, hat: { lining, gap: HAT_GAP.near, open: false } });
     const { position } = geometry.attributes;
@@ -554,7 +563,7 @@ describe("hair", () => {
     for (let i = 0; i < position.count; i++) {
       const at = [position.getX(i), position.getY(i), position.getZ(i)] as const;
       const [x, y, z] = unsettleHead(new Float32Array(at)).map((value, k) => value - SKULL[k]);
-      if (at[1] > rim + 0.005 && Math.hypot(x, y, z) > lining.reach(x, y, z) + 0.004) through++;
+      if (at[1] > rim + 0.005 && Math.hypot(x, y, z) > outside.reach(x, y, z) + 0.004) through++;
     }
     expect(through).toBe(0);
   });

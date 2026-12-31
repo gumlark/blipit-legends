@@ -292,13 +292,21 @@ describe("UniformScene photos", () => {
     const big = (scene as unknown as { scene: unknown }).scene;
     expect(await scene.photograph(team, { ...SAMPLE_PLAYERS[1], id: "guest" })).toBe("data:photo");
     expect(dressed).toHaveBeenLastCalledWith("guest", true);
-    expect(disposed.mock.calls).toEqual([["guest"]]);
     expect(renderer.render).toHaveBeenCalledTimes(2);
     expect(renderer.render.mock.calls[0][0]).not.toBe(big);
     expect(renderer.render.mock.calls[1][0]).toBe(big);
     expect(renderer.setViewport).toHaveBeenLastCalledWith(0, 0, 400, 600);
     expect(renderer.setSize).not.toHaveBeenCalled();
     scene.dispose();
+  });
+
+  it("keeps the last two people photographed, so the next photo is quick, and then lets go", async () => {
+    const { scene } = await open();
+    for (const id of ["first", "second", "third"])
+      await scene.photograph(team, { ...SAMPLE_PLAYERS[1], id });
+    expect(disposed.mock.calls).toEqual([["first"]]);
+    scene.dispose();
+    expect(disposed.mock.calls).toEqual([["first"], ["second"], ["third"]]);
   });
 
   it("waits for the logo on the cap", async () => {

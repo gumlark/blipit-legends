@@ -10,6 +10,7 @@ import type {
 import { headAt } from "@blipit/scene3d/timeline/headgear";
 import {
   bottomHand,
+  lookAhead,
   sampleActor,
   sampleBall,
   sampleRoot,
@@ -270,6 +271,7 @@ export class ActorPool {
     if (!object.visible) return Infinity;
     const sample = this.sampled.get(track) ?? sampleActor(track, time);
     this.sampled.set(track, sample);
+    lookAhead(track, time);
     const { root, scale, pose, hasBat, onBall, grip } = sample;
     const ground = groundHeight(...root.at);
     object.position.set(root.at[0], ground, root.at[1]);

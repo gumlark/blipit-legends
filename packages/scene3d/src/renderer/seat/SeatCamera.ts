@@ -133,7 +133,7 @@ export class SeatCamera {
       this.gaze = catchUp(this.eye, this.gaze, ball, { fov: this.lens, aspect: seen, zoom, dt });
     this.jump = false;
     this.held = this.glasses && !this.still ? this.held + dt : 0;
-    const hands = this.held ? sway(this.held) : { yaw: 0, pitch: 0 };
+    const hands = this.held ? sway(this.held, zoom) : { yaw: 0, pitch: 0 };
     const yaw = this.gaze.yaw + hands.yaw;
     const pitch = this.gaze.pitch + hands.pitch;
     const [x, y, z] = this.eye;

@@ -108,6 +108,8 @@ Revision 28 has the computer's hitters put a small misread right and stay fooled
 
 Revision 29 has every pitcher in a game throw his pitches by the forces worked out in `physics/forcedThrow.ts`, picked by his arm slot. His own grip, one of up to five in `physics/otherGrips.ts`, comes from who he is and his movement rating. Release, speed and spin come from that throw, and the flight follows from them. His ratings and how tired he is say how strong the arm is and how far he misses his aim. A throw, a pitch or a loose ball that ends up in a dugout or among the seats is dead (`ballOver`, `outOfPlay`), and the runners get the bases that the rules give.
 
+Revision 30 settles the bases of everybody on a dead ball before the first runner moves, holds each behind the one ahead of him, and lets a runner keep a bag that he reached by the rules before a bobbled fly was held. A runner who crossed the plate too soon on a caught fly scores again when the throw home is lost in a dugout, and a wild throw that would have beaten the batter to first is an error, not a hit, wherever it ends up. It also has the catcher and the plate umpire in a new mask. The helmet under it is up to 2 cm bigger and has a short bill at the back, and `physics/headgearPoints.ts` follows its shape, so a foul tip can meet it a little earlier or come off it another way.
+
 ### Saving
 
 `saveGame(running)` gives plain data that can be written after every pitch, or in the middle of a play. The positions kept for the picture (`tracks`) are left out, because they are far bigger than the rest. Once the game is over, `snapshot` is `null` and the box score remains.

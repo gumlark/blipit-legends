@@ -1,6 +1,6 @@
 import type { Vec3 } from "@blipit/scene3d/field/geometry";
 import { surfaceAt } from "@blipit/scene3d/field/playingSurface";
-import { type Puff, puffsBetween } from "@blipit/scene3d/renderer/scene/dust";
+import { marksUntil, type Puff, puffsBetween } from "@blipit/scene3d/renderer/scene/dust";
 import { cloudOf, keepClear } from "@blipit/scene3d/renderer/scene/dustView";
 import { sampleBall, sampleRoot } from "@blipit/scene3d/timeline/sampling";
 import { beforeAll, describe, expect, it } from "vitest";
@@ -110,6 +110,27 @@ describe("dust in whole games", () => {
           for (const eye of CAMERAS) least = Math.min(least, seenThrough(puffs, time, eye, ball));
         }
     expect(least).toBeGreaterThan(0.6);
+  });
+
+  it("leaves a mark under runners' shoes, on dirt only, and throws dirt behind them", () => {
+    const script = game.find((play) =>
+      play.actors.some(({ segments }) =>
+        segments.some(({ motion, t0, t1 }) => motion === "run" && t1 - t0 > 2),
+      ),
+    )!;
+    const end = Math.max(...script.actors.map(({ path }) => path[path.length - 1]!.t));
+    const marks = marksUntil(script, end).filter(({ cleat }) => cleat);
+    expect(marks.length).toBeGreaterThan(8);
+    // One shoe, one mark: no step counts twice.
+    expect(new Set(marks.map(({ t, at }) => `${t} ${at.join()}`)).size).toBe(marks.length);
+    for (const { at, long } of marks) {
+      expect(surfaceAt(at)).toBe("dirt");
+      expect(long).toBeGreaterThan(0.2);
+    }
+    const kicked = puffsBetween(script, 0, end).filter(
+      ({ force, chalk }) => !chalk && force <= 0.3,
+    );
+    expect(kicked.length).toBeGreaterThan(4);
   });
 
   it("comes up where a ball lands that the net let fall", () => {
