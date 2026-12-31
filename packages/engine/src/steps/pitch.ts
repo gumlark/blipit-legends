@@ -270,8 +270,15 @@ export const atThePlate = (
       ? swungBat(answer, by, d, thrower(game).batterHeightCm)
       : null;
   emit(work, { type: "swing", batter: batter.id, answer, ...(bat && { bat }) });
-  const check: CheckedSwing | null =
-    swing.swing === "check" ? ruleOnCheck(holdUp(ratings, d), side, game.setup.umpires, d) : null;
+  let locationCorrect = true;
+  const taken = (): "hitBatter" | "calledStrike" | "ball" => {
+    if (hitsBatter(flight.spot, side)) return "hitBatter";
+    const margin = physics ? pitchAtPlate(flight, thrower(game)).outsideBy : undefined;
+    const strike = umpireSeesStrike(flight.spot, game.setup.umpires?.plate, d, margin);
+    locationCorrect = strike === (margin === undefined ? isStrike(flight.spot) : margin <= 0);
+    return strike ? "calledStrike" : "ball";
+  };
+  let check: CheckedSwing | undefined;
   const say = (
     call: Call,
     correct = true,
@@ -291,19 +298,26 @@ export const atThePlate = (
 
   let call: Exclude<Call, "inPlay" | "hitBatter">;
   let tipped = false;
-  if (swing.swing === false || check?.went === false) {
-    if (hitsBatter(flight.spot, side)) {
-      say("hitBatter");
+  if (swing.swing === false || swing.swing === "check") {
+    // The plate judges a clear offer before needing the location. Cache a take so
+    // a denied appeal cannot trigger another look at the zone.
+    let initial: ReturnType<typeof taken> | undefined;
+    if (swing.swing === "check") {
+      check = ruleOnCheck(
+        holdUp(ratings, d),
+        side,
+        game.setup.umpires,
+        d,
+        () => (initial = taken()),
+      );
+    }
+    const effective = check?.went ? "swingingStrike" : (initial ?? taken());
+    if (effective === "hitBatter") {
+      say(effective);
       return dead(awardFirst(now, batter.id, pitcher.id, "hitByPitch"));
     }
-    const margin = physics ? pitchAtPlate(flight, thrower(game)).outsideBy : undefined;
-    const strike = umpireSeesStrike(flight.spot, game.setup.umpires?.plate, d, margin);
-    call = strike ? "calledStrike" : "ball";
-    say(call, strike === (margin === undefined ? isStrike(flight.spot) : margin <= 0));
-  } else if (swing.swing === "check") {
-    // Whatever he couldn't hold back never gets as far as the ball.
-    call = "swingingStrike";
-    say(call);
+    call = effective;
+    say(call, call === "swingingStrike" || locationCorrect);
   } else {
     const result =
       swing.swing === "bunt"

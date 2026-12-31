@@ -107,6 +107,17 @@ describe("how a pitch is told", () => {
     const by = (went: boolean, umpire: "plate" | "first") => ({ reach: 0.5, went, by: umpire });
     const tell = (call: Play["call"], went: boolean, umpire: "plate" | "first") =>
       said({ call, check: by(went, umpire) });
+    expect(
+      said({
+        call: "swingingStrike",
+        check: {
+          ...by(true, "first"),
+          appeal: { initial: "ball", requestedBy: "manager", via: "plate" },
+        },
+      }),
+    ).toBe(
+      "Fastball, the manager asks for help on the check, and the first base umpire says he went. Strike 1.",
+    );
     expect(tell("ball", false, "plate")).toBe("Fastball, he checks his swing. Ball 1.");
     expect(tell("calledStrike", false, "plate")).toBe(
       "Fastball, he checks his swing. Called strike 1.",
