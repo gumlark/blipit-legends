@@ -163,6 +163,4 @@ yarn packages:check                                     # every package; CI runs
 - `playGame(setup, script)` plays a whole game. The script can hold seats, answer questions, give orders, and save and reopen after every step.
 - `problemsIn(game, book)` lists what doesn't add up in a finished game. It should be empty.
 
-`majors.integration.test.ts` compares whole seasons with the 2026 major leagues, from runs to pitch speeds, and `ENGINE_GAMES=1500` prints the table. The app has the same test for teams from its league generator. Run both in full before a change that can move a number is merged.
-
-`majors.integration.test.ts` compares many games with the major leagues, so a change to a number in `physics`, `people`, or `brains` can fail there. Measure with more games before moving a range.
+`majors.integration.test.ts` compares whole seasons with the 2026 major leagues, from runs to pitch speeds, and `ENGINE_GAMES=1500` prints the table. The app has the same test for teams from its league generator. Run both in full before a change that can move a number is merged. A change to a number in `physics`, `people`, or `brains` can fail there. Measure with more games before moving a range.
