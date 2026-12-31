@@ -72,6 +72,7 @@ test.describe("League Mode", { tag: "@league" }, () => {
     await expect(create).toBeEnabled({ timeout: 15_000 });
     await create.click();
     const fill = question.getByRole("button", { name: "Fill every roster" });
+    await expect(fill).toBeVisible();
     // The first tap is ignored, the same as in every other question window.
     await expect(async () => {
       if (await fill.isVisible()) await fill.click({ timeout: 1_000 });
