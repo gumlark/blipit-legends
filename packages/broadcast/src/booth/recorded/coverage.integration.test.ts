@@ -88,7 +88,7 @@ it("lists exactly the common lines for the starter", () => {
   const rare = new Set(names);
   const common = (calls: Record<string, string>) =>
     Object.fromEntries(Object.entries(calls).filter(([, stem]) => !rare.has(stem)));
-  // After joining recordings: python scripts/broadcast/voices/recorded/starter.py
+  // The installed packs supply both lists, including additions from new recordings.
   expect(read("starter.json")).toEqual({
     styles,
     clips: { play_by_play: common(clips.play_by_play), color: common(clips.color) },
