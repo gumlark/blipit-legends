@@ -175,7 +175,9 @@ const tables = () =>
 
 const zion = seasonPlayerPath(SEASON, TEAM, "p_zion");
 
-describe("SeasonPlayerPage", () => {
+// The page and the team page before it, on what the stores wrote. What the page shows otherwise is in
+// SeasonPlayerPage.test.tsx.
+describe("SeasonPlayerPage, with a real database", () => {
   beforeEach(async () => {
     db = await createTestDb(getRxStorageMemory());
     vi.mocked(getDb).mockResolvedValue(db);
@@ -187,23 +189,7 @@ describe("SeasonPlayerPage", () => {
     await db.close();
   });
 
-  it.each([
-    ["Zion Ellis", "C"],
-    ["Morgan Hayes", "IF"],
-    ["Indy West", "SP"],
-  ])("opens from the team page for %s, and Back returns to the team", async (name, position) => {
-    const router = open(seasonTeamPath(SEASON, TEAM));
-    fireEvent.click(await screen.findByRole("link", { name: new RegExp(name) }));
-
-    expect(await screen.findByRole("heading", { name })).toBeInTheDocument();
-    expect(screen.getByText(position)).toBeInTheDocument();
-    expect(await screen.findByText(/No games yet/)).toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole("button", { name: "Back to Gumbo Nibblers" }));
-    await waitFor(() => expect(router.state.location.pathname).toBe(seasonTeamPath(SEASON, TEAM)));
-  });
-
-  it("shows the number the player wears now, on the team page and on their own", async () => {
+  it("opens from the team page with the same number, and Back returns to the team", async () => {
     await db.players.insert({
       teamId: "ct_us",
       section: "lineup",
@@ -212,13 +198,16 @@ describe("SeasonPlayerPage", () => {
       ...player("p_zion", "Zion Ellis", "batter", { position: "C" }),
       schemaVersion: 1,
     } as PlayerRecord);
-    open(seasonTeamPath(SEASON, TEAM));
+    const router = open(seasonTeamPath(SEASON, TEAM));
     fireEvent.click(await screen.findByRole("link", { name: "7 Zion Ellis C" }));
     expect(await screen.findByRole("heading", { name: "Zion Ellis" })).toBeInTheDocument();
     expect(await screen.findByTestId("shirt-number")).toHaveTextContent("7");
+
+    fireEvent.click(screen.getByRole("button", { name: "Back to Gumbo Nibblers" }));
+    await waitFor(() => expect(router.state.location.pathname).toBe(seasonTeamPath(SEASON, TEAM)));
   });
 
-  it("starts with this season's games, on a card with the whole career", async () => {
+  it("counts the games that are over, this season's and the whole career's", async () => {
     await addSeasonGame("sg_late", 2, "completed");
     await addSeasonGame("sg_early", 0, "completed");
     await addSeasonGame("sg_open", 3, "in_progress");
@@ -244,21 +233,6 @@ describe("SeasonPlayerPage", () => {
       ["3", "Harbor Gulls"],
       ["1", "Harbor Gulls"],
     ]);
-
-    fireEvent.click(screen.getByRole("button", { name: "Exhibitions" }));
-    await waitFor(() =>
-      expect(screen.getByRole("status")).toHaveTextContent("Exhibitions: 1 game"),
-    );
-    expect(tables()[1][0][0]).toBe("Date");
-  });
-
-  it("says so when the player has no games this season", async () => {
-    await addStats("game_1", 9, 2);
-    open(zion);
-    await screen.findByText("Exhibitions");
-    expect(screen.getByRole("status")).toHaveTextContent(
-      "No regular-season games this season. All games: 1 game",
-    );
   });
 
   it("never says that nothing is there while it is still looking", async () => {
@@ -272,38 +246,5 @@ describe("SeasonPlayerPage", () => {
     observer.disconnect();
     expect(seen.join()).toContain("Career");
     expect(seen.join()).not.toMatch(/not found|No games yet|no games yet/);
-  });
-
-  it("shows a pitcher's pitching", async () => {
-    await addSeasonGame("sg_1", 0, "completed");
-    await addStats("sg_1", 1, 7);
-    open(seasonPlayerPath(SEASON, TEAM, "p_west"));
-
-    expect(await screen.findByRole("table", { name: "Pitching by season" })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Batting" })).not.toBeInTheDocument();
-    const [header, , season] = tables()[0];
-    expect(header.slice(0, 3)).toEqual(["Season", "G", "IP"]);
-    expect(season.slice(1, 3)).toEqual(["1", "9.0"]);
-  });
-
-  it("goes through the team without adding steps to Back", async () => {
-    const router = open(zion, { openedFrom: "Box score" });
-    expect(await screen.findByRole("button", { name: "Previous player" })).toBeDisabled();
-    fireEvent.click(screen.getByRole("button", { name: "Next player" }));
-    fireEvent.click(await screen.findByRole("button", { name: "Next player" }));
-
-    expect(await screen.findByRole("heading", { name: /Indy West/ })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Next player" })).toBeDisabled();
-    expect(router.state.historyAction).toBe("REPLACE");
-
-    fireEvent.click(screen.getByRole("button", { name: "Back to Box score" }));
-    await waitFor(() => expect(router.state.location.pathname).toBe(PAGE_BEFORE));
-    // Not a new visit, which would open at the top.
-    expect(router.state.historyAction).toBe("POP");
-  });
-
-  it("says so when the player isn't on the team", async () => {
-    open(seasonPlayerPath(SEASON, TEAM, "nobody"));
-    expect(await screen.findByText("Player not found")).toBeInTheDocument();
   });
 });

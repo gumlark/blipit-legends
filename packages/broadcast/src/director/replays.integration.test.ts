@@ -8,27 +8,27 @@ import { battedBallOf } from "@feat/gameplay/context/playEvents";
 import { PerspectiveCamera, Vector3 } from "three";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 
-import { playUntil } from "@test/helpers/broadcast";
+import { playGame, playUntil } from "@test/helpers/broadcast";
 import { takeTurn } from "@test/helpers/takeTurn";
 
-import { ending, filmGame } from "../regressions/games.testHelper";
+import { ending, filmGame, filmWhere } from "../regressions/games.testHelper";
 import { isSlide } from "../timeline/baserunning";
 import { buildPlayScript } from "../timeline/buildScript";
 import type { PlayScript } from "../timeline/playScript";
-import type { DirectorListener } from "./Director";
-import { Director, REPLAY_COMES_IN } from "./Director";
 import { replaysFor } from "./replays";
+
+/** A game's plays that could be shown again: the ones that end a turn at bat, and the steals. */
+const turnsOf = (seed: number): PlayScript[] =>
+  filmWhere(playGame(seed).events, (event) => event.kind !== "pitch" || event.result !== null);
 
 vi.setConfig({ testTimeout: 300_000, hookTimeout: 300_000 });
 
 const LIKE_TV = { pacing: "realistic", enabled: true, deciding: false } as const;
 
 let game: PlayScript[];
-let events: PlayEvent[];
 let big: PlayScript[];
 beforeAll(() => {
   game = filmGame(42);
-  events = game.map(({ event }) => event);
   big = game.filter((script) => replaysFor(script, LIKE_TV));
 });
 
@@ -43,7 +43,7 @@ describe("Plays shown again by themselves", () => {
   });
 
   it("take a few seconds, stay inside the play and never repeat the live picture", () => {
-    const more = [...filmGame(11), ...filmGame(3)].filter((script) => replaysFor(script, LIKE_TV));
+    const more = [...turnsOf(11), ...turnsOf(3)].filter((script) => replaysFor(script, LIKE_TV));
     for (const script of [...big, ...more]) {
       const clips = replaysFor(script, LIKE_TV)!;
       const seconds = clips.reduce((sum, { from, to, rate }) => sum + (to - from) / rate, 0);
@@ -90,7 +90,7 @@ describe("Plays shown again by themselves", () => {
     let bases = 0;
     const above = ({ kind, subject }: Omit<Shot, "t">): boolean =>
       kind === "infield_high" && subject !== null && subject !== "ball";
-    for (const script of [...big, ...filmGame(11), ...filmGame(3)]) {
+    for (const script of [...big, ...turnsOf(11), ...turnsOf(3)]) {
       const live = script.shots.flatMap((shot, i) =>
         above(shot) ? [{ who: shot.subject, t: shot.t + 1, station: castPlanned(script, i)! }] : [],
       );
@@ -234,127 +234,5 @@ describe("Plays shown again by themselves", () => {
   it("are the same every time a game is watched", () => {
     const again = game.filter((script) => replaysFor(script, LIKE_TV));
     expect(again).toEqual(big);
-  });
-});
-
-describe("The director's automatic replays", () => {
-  /** Shows one big play to its end, with another waiting behind it. */
-  const afterBigPlay = (listener: DirectorListener = {}) => {
-    const at = events.indexOf(big[0].event);
-    const director = new Director(
-      "realistic",
-      { onOver: (script) => replaysFor(script, LIKE_TV), ...listener },
-      events[at].seq - 1,
-    );
-    director.enqueue([events[at]]);
-    while (!director.snapshot().replayComing && director.snapshot().canSkip) director.advance(0.05);
-    expect(director.snapshot().replayComing).toBe(true);
-    return { director, next: events[at + 1] };
-  };
-  const bring = (director: Director) => {
-    director.advance(REPLAY_COMES_IN + 0.01);
-    expect(director.snapshot().clip?.kind).toBe("auto");
-  };
-
-  it("starts once the play is over, and the next play waits for it without losing time", () => {
-    const { director, next } = afterBigPlay();
-    expect(director.snapshot().settled).toBe(true);
-    bring(director);
-    director.enqueue([next]);
-    let seconds = 0;
-    while (director.snapshot().replaying && seconds < 30) {
-      director.advance(0.05);
-      seconds += 0.05;
-    }
-    expect(seconds).toBeLessThan(17);
-    expect(director.frame()?.script.event).toBe(next);
-    expect(director.frame()?.time).toBeLessThan(0.1);
-  });
-
-  it("keeps the last picture up until the wipe has covered it", () => {
-    const { director, next } = afterBigPlay();
-    director.enqueue([next]);
-    expect(director.frame()?.script.event).toBe(big[0].event);
-    director.dropAutoReplay();
-    director.advance(0.05);
-    expect(director.frame()?.script.event).toBe(next);
-  });
-
-  it("never comes back for the same play, nor in a queue", () => {
-    const onOver = vi.fn((script: PlayScript) => replaysFor(script, LIKE_TV));
-    const { director } = afterBigPlay({ onOver });
-    bring(director);
-    director.dropAutoReplay();
-    for (let i = 0; i < 100; i++) director.advance(0.1);
-    expect(onOver).toHaveBeenCalledTimes(1);
-    expect(director.snapshot()).toMatchObject({ replaying: false, replayComing: false });
-  });
-
-  it("ends at once when dropped, before or during it, and says whether there was one", () => {
-    const early = afterBigPlay().director;
-    expect(early.dropAutoReplay()).toBe(true);
-    expect(early.snapshot().replayComing).toBe(false);
-    const { director } = afterBigPlay();
-    bring(director);
-    expect(director.dropAutoReplay()).toBe(true);
-    expect(director.snapshot()).toMatchObject({ replaying: false, clip: null });
-    expect(director.dropAutoReplay()).toBe(false);
-  });
-
-  it("leaves a replay the viewer asked for alone", () => {
-    const { director } = afterBigPlay();
-    director.dropAutoReplay();
-    director.startReplay();
-    expect(director.dropAutoReplay()).toBe(false);
-    expect(director.snapshot().clip?.kind).toBe("manual");
-  });
-
-  it.each(["fast", "instant"] as const)("stops when the speed changes to %s", (pacing) => {
-    const { director } = afterBigPlay();
-    bring(director);
-    director.setPacing(pacing);
-    expect(director.snapshot()).toMatchObject({ replaying: false, replayComing: false });
-  });
-
-  it("ends when the game is paused, even halfway through its wipe", () => {
-    const { director } = afterBigPlay();
-    director.setPaused(true);
-    expect(director.snapshot()).toMatchObject({ replaying: false, replayComing: false });
-  });
-
-  it("is all that a skip ends: the play waiting behind it is still shown", () => {
-    const { director, next } = afterBigPlay();
-    bring(director);
-    director.enqueue([next]);
-    director.skip();
-    director.advance(0.05);
-    expect(director.frame()?.script.event).toBe(next);
-    expect(director.snapshot().settled).toBe(false);
-  });
-
-  it("is skipped by a skip, and does not silence the announcers", () => {
-    const onFlush = vi.fn();
-    const { director } = afterBigPlay({ onFlush });
-    bring(director);
-    expect(onFlush).not.toHaveBeenCalled();
-    director.skip();
-    expect(director.snapshot().replaying).toBe(false);
-  });
-
-  it("never holds back or reorders an outcome over a whole game", () => {
-    const seen: number[] = [];
-    const director = new Director("realistic", {
-      onOver: (script) => replaysFor(script, LIKE_TV),
-    });
-    director.subscribe(() => {
-      const { revealedSeq } = director.snapshot();
-      if (seen[seen.length - 1] !== revealedSeq) seen.push(revealedSeq);
-    });
-    let next = 0;
-    while (next < events.length || !director.snapshot().settled) {
-      if (director.snapshot().settled) director.enqueue([events[next++]]);
-      director.advance(0.25);
-    }
-    expect(seen.filter((seq) => seq > 0)).toEqual(events.map(({ seq }) => seq));
   });
 });

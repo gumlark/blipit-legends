@@ -38,9 +38,12 @@ let after: PlayScript;
 beforeAll(async () => {
   await RAPIER.init();
   handInRapier(RAPIER);
-  const [popped, later, wild, then] = await recordedPlay("mask-off");
+  const [popped, later] = await recordedPlay("mask-off");
   const popFly = shown(popped, later);
   [pop, next, hurried] = [popFly.thrown, popFly.next, popFly.hurried()];
+});
+beforeAll(async () => {
+  const [, , wild, then] = await recordedPlay("mask-off");
   ({ thrown: away, next: after } = shown(wild, then));
 });
 

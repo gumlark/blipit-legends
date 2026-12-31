@@ -56,6 +56,7 @@ let helmetPlay: PlayEvent;
 let helmetStage: Stage;
 let helmetLost: PlayScript;
 let helmetNext: PlayScript;
+// One step at a time, because the limit on a step also has to hold on GitHub's slowest machines.
 beforeAll(async () => {
   await RAPIER.init();
   handInRapier(RAPIER);
@@ -64,6 +65,8 @@ beforeAll(async () => {
   event = play;
   lost = buildPlayScript(play, { stage: null, pacing: "realistic" });
   next = buildPlayScript(after, { stage: stageAfter(lost), pacing: "realistic" });
+});
+beforeAll(async () => {
   // A hitter loses his helmet on the way to second: the play before, that one and the next.
   const [earlier, run, then] = await recordedPlay("helmet-off");
   helmetPlay = run;

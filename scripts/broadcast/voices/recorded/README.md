@@ -70,6 +70,11 @@ python "$rec/voice.py" "$scratch/clips" "$weights" "$scratch/report.json"
 python "$rec/import_reviewed.py" "$scratch/review.json" "$scratch/clips" "$scratch/report.json"
 ```
 
+The importer also writes `starter.json`, the small list of the common lines that belongs to the
+starter download. `manifest.json` stays complete, because older versions of the game delete every
+recording it does not name. After joining two branches with new recordings, run
+`python "$rec/starter.py"` and commit both lists.
+
 Check the dry run, then repeat with `--apply`. More than one report can follow the clips directory.
 The importer checks the allowlist against the reports, excludes guards, verifies file hashes,
 preserves originals and enforces the download limits. Run `python "$rec/test_recorded.py"` and the
@@ -138,7 +143,7 @@ peak limit. Keep other heavy work paused and inspect the log before continuing.
 
 Listen to each cut alone and in context. Confirm the exact wording and speaker, trailing
 consonants, pace and fit before using the additive importer above. Keep guards and uncertain
-readings out. Commit each approved MP3 with its matching manifest entry in one checkpoint.
+readings out. Commit each approved MP3 with its matching entries in both lists in one checkpoint.
 
 ## What works
 

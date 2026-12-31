@@ -14,10 +14,11 @@ import type { ActorTrack, UmpireCall } from "@blipit/scene3d/timeline/types";
 import { PerspectiveCamera, Vector3 } from "three";
 import { beforeAll, describe, expect, it } from "vitest";
 
+import { playGame } from "@test/helpers/broadcast";
 import { takeTurn } from "@test/helpers/takeTurn";
 
 import type { PlayScript } from "../timeline/playScript";
-import { filmGame, label, segmentAt } from "./games.testHelper";
+import { filmGame, filmWhere, label, segmentAt } from "./games.testHelper";
 
 /**
  * Reported: "I hear he's out, but I don't see hand motions for out or safe". The signals were
@@ -176,7 +177,11 @@ describe.each(["realistic", "brisk", "fast"] as const)("umpires at %s speed", (p
 describe("over several games", () => {
   let scripts: PlayScript[];
   beforeAll(() => {
-    scripts = [1, 2, 3].flatMap((seed) => filmGame(seed));
+    // Of the other two games only the balls in play, since both tests are about those.
+    const hits = [1, 3].flatMap((seed) =>
+      filmWhere(playGame(seed).events, (e) => e.kind === "pitch" && e.outcome === "in_play"),
+    );
+    scripts = [...filmGame(2), ...hits];
   }, 300_000);
 
   it("points fair on balls down the line, but only once they are down", () => {

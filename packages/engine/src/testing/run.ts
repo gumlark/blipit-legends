@@ -3,6 +3,7 @@ import type { BatPhysics } from "../physics";
 import type { Running } from "../save";
 import { keepUp, openSaved, saveGame, startRunning } from "../save";
 import { advance, createGame } from "../steps";
+import { onlyInIntegration } from "./onlyInIntegration";
 
 export interface Script {
   /** Orders before the first pitch, such as taking a seat. */
@@ -27,6 +28,7 @@ export const reopened = (running: Running): Running => {
 
 /** Plays a whole game, with whatever people the script puts in it. */
 export const playGame = (setup: Setup, script: Script = {}): Running => {
+  onlyInIntegration();
   const { until = "final", reopen = false, answer, orders } = script;
   let running = startRunning(createGame(setup));
   let give: readonly Order[] = script.first ?? [];

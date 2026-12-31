@@ -36,6 +36,8 @@ const IN_FOUR = { afterSilence: 3, afterRemark: 1 } as const;
 
 /** Words that nobody has recorded yet can't be said. */
 type CanSay = (text: string) => boolean;
+/** They can still be shown, for whoever reads along, when none of the recorded ones can be had. */
+type CanShow = () => boolean;
 
 export interface Remarks {
   /** For somebody who is `back`, or new here. */
@@ -61,7 +63,11 @@ const isStreak = (length: number, { first, many }: { first: number; many: number
  * What Walt finds to say in one visit to the cage. Nothing is heard twice, except about a great hit
  * once there are no other words left for one.
  */
-export const createRemarks = (seed: number | string, canSay: CanSay): Remarks => {
+export const createRemarks = (
+  seed: number | string,
+  canSay: CanSay,
+  canShow: CanShow = () => false,
+): Remarks => {
   const said = new Set<string>();
   let clock = 0;
   let distances = 0;
@@ -72,8 +78,11 @@ export const createRemarks = (seed: number | string, canSay: CanSay): Remarks =>
   const upNext = new Map<PracticeMoment, string>();
   const roll = (sides: number) => parseInt(fnv1a(`${seed}|${++clock}`), 16) % sides;
 
-  const leftOf = (moment: PracticeMoment): readonly string[] =>
-    PRACTICE[moment].filter((text) => !said.has(text) && canSay(text));
+  const leftOf = (moment: PracticeMoment): readonly string[] => {
+    const left = PRACTICE[moment].filter((text) => !said.has(text));
+    const recorded = left.filter(canSay);
+    return recorded.length === 0 && canShow() ? left : recorded;
+  };
 
   const draw = (moment: PracticeMoment): string | null => {
     const left: readonly string[] = leftOf(moment);
@@ -88,7 +97,9 @@ export const createRemarks = (seed: number | string, canSay: CanSay): Remarks =>
   /** One of these that was said already, the one that was heard the longest ago. */
   const repeat = (moments: readonly PracticeMoment[]): string | null => {
     const lines = moments.flatMap((moment): readonly string[] => PRACTICE[moment]);
-    const text = [...said].slice(0, -1).find((one) => lines.includes(one) && canSay(one)) ?? null;
+    const text =
+      [...said].slice(0, -1).find((one) => lines.includes(one) && (canSay(one) || canShow())) ??
+      null;
     // It was heard just now, so it goes to the end.
     if (text) said.delete(text);
     if (text) said.add(text);

@@ -178,7 +178,8 @@ test("the checks that master asks for by name fail when any part of the browser 
 });
 
 test("jobs time out and retain all merge inputs for retries", () => {
-  for (const job of [integrationJob, browserJob]) assert.match(job, /^    timeout-minutes: 45$/m);
+  assert.match(browserJob, /^    timeout-minutes: 45$/m);
+  assert.match(integrationJob, /^    timeout-minutes: 25$/m);
   assert.match(browserJob, /retention-days: 30/);
   assert.match(browserWorkflow, /select-browser:\n[\s\S]*?run: node scripts\/what-to-check\.mjs/);
   assert.match(

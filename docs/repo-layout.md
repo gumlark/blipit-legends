@@ -102,7 +102,7 @@ new code. Its [README](../packages/league/README.md) has the rules it keeps to.
     │   ├── deviceSpace.ts          # Which writes failed because the device is full; see docs/rxdb-persistence.md
     │   ├── hash.ts                 # fnv1a(str): string — FNV-1a 32-bit hash, 8 hex chars (lives in @blipit/league)
     │   ├── generateId.ts           # nanoid-based ID generators: generateTeamId(), generatePlayerId(), generateSaveId(), generateSeed()
-    │   ├── saveIO.ts               # formatSaveDate, downloadJson, readFileAsText, saveFilename,
+    │   ├── saveIO.ts               # formatSaveDate, downloadJson, saveFilename,
     │   │                           #   teamsFilename, playerFilename, slugify (internal)
     │   └── types.ts                # Central re-export hub — feature-owned types live in their feature's
     │                               #   storage/types.ts; all @storage/types imports remain valid through re-exports

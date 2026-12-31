@@ -3,28 +3,25 @@ import { sampleActor, sampleBall, sampleRoot } from "@blipit/scene3d/timeline/sa
 import type { ActorTrack } from "@blipit/scene3d/timeline/types";
 import { describe, expect, it } from "vitest";
 
-import { playUntil } from "@test/helpers/broadcast";
-
-import { ending, filmUntil } from "../regressions/games.testHelper";
-import { buildPlayScript } from "./buildScript";
+import doubles from "../../../../src/test/plays/saved/doubles.json";
+import homeRuns from "../../../../src/test/plays/saved/home-runs.json";
+import singles from "../../../../src/test/plays/saved/singles.json";
+import { filmSaved } from "./filmSaved.testHelper";
 import type { PlayScript } from "./playScript";
 
 const INFIELD = new Set(["1B", "2B", "3B", "SS"]);
-const plays = playUntil(11, {
-  wanted: (event) => event.kind === "pitch" && event.result === "homerun" && !event.endsGame,
-  count: 3,
-}).flat();
-const film = (wanted: string): PlayScript[] =>
-  plays
-    .filter((event) => event.kind === "pitch" && event.result === wanted && !event.endsGame)
-    .map((event) => buildPlayScript(event, { stage: null, pacing: "realistic" }));
+const films: Record<string, PlayScript[]> = {
+  homerun: filmSaved(homeRuns),
+  single: filmSaved(singles),
+  double: filmSaved(doubles),
+};
 const doing = ({ segments }: ActorTrack, t: number) =>
   segments.filter((segment) => segment.t0 <= t).pop()!.motion;
 
 describe("fielders away from the ball", () => {
   it("stay at the bag they guard instead of drifting back into a runner", () => {
     let guarding = 0;
-    for (const script of ["homerun", "single", "double"].flatMap(film))
+    for (const script of Object.values(films).flat())
       for (const actor of script.actors.filter(({ role }) => INFIELD.has(role)))
         for (const { motion, t0 } of actor.segments) {
           const { at } = sampleRoot(actor, t0);
@@ -37,11 +34,8 @@ describe("fielders away from the ball", () => {
     expect(guarding).toBeGreaterThan(10);
   });
 
-  it("stay out of the way of a home run trot", async () => {
-    // From where the last play left them, or nobody would be near the way to second.
-    const wanted = ending("homerun");
-    const scripts = await filmUntil(11, { wanted, count: 5 });
-    for (const script of scripts.filter(({ event }) => wanted(event))) {
+  it("stay out of the way of a home run trot", () => {
+    for (const script of films.homerun) {
       const trots = script.actors.filter(({ role }) => /^(batter|runner_\d)$/.test(role));
       for (const actor of script.actors.filter(({ role }) => INFIELD.has(role)))
         for (let t = script.revealAt; t < script.revealAt + 20; t += 0.1)
@@ -52,10 +46,10 @@ describe("fielders away from the ball", () => {
             );
           }
     }
-  }, 300_000);
+  });
 
   it("turn to look at a home run on its way out", () => {
-    const homers = film("homerun");
+    const homers = films.homerun;
     expect(homers.length).toBeGreaterThan(2);
     for (const script of homers) {
       const t = script.revealAt - 0.2;
@@ -71,7 +65,7 @@ describe("fielders away from the ball", () => {
 
   it("step back for a home run trot only once the ball is out, or a runner is on them", () => {
     let moved = 0;
-    for (const script of film("homerun"))
+    for (const script of films.homerun)
       for (const { role, segments } of script.actors) {
         if (!INFIELD.has(role)) continue;
         for (const { motion, t0 } of segments) {
@@ -88,7 +82,7 @@ describe("fielders away from the ball", () => {
   });
 
   it.each(["homerun", "single", "double"])("nobody is left in a crouch after a %s", (result) => {
-    for (const script of film(result)) {
+    for (const script of films[result]) {
       const end = script.duration - 0.1;
       const crouched = script.actors.filter((actor) =>
         ["field_ready", "field_watch"].includes(doing(actor, end)),
