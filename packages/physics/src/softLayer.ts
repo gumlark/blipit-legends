@@ -49,7 +49,7 @@ export const attachLayer = (R: Rapier, world: World, core: Collider, layer: Laye
       [w, -h],
       [w, h],
       [-w, h],
-    ]) {
+    ] as const) {
       const p = placed(frame, { position: { x, y, z } }).position;
       points.push(p.x, p.y, p.z);
     }
