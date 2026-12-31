@@ -1,5 +1,6 @@
 """Head-bound accessory parts, using the catcher kits' mesh conventions. GPL-3.0-only."""
 
+import base64
 import json
 import struct
 
@@ -44,8 +45,34 @@ def material(name, color, roughness, metallic=0.0, opacity=1.0):
     return result
 
 
-def save(style, level, parts, materials, fits=None):
-    writer = Writer("BlipIt Legends | GPL-3.0-only")
+class RigidWriter(Writer):
+    """Reuse constant streams across the parts of the same rigid model.
+
+    All surfaces bind to the same head bone. The smaller pieces can read
+    a prefix of the frame's joints and weights.
+    """
+
+    def __init__(self, notice):
+        super().__init__(notice)
+        self.constants = {}
+
+    def attribute(self, values, normalized=False, bounds=False):
+        if bounds or not np.all(values == values[0]):
+            return super().attribute(values, normalized, bounds)
+        key = (values.dtype, values.shape[1], values[0].tobytes(), normalized)
+        shared = self.constants.get(key)
+        if shared and len(values) <= shared["count"]:
+            self.accessors.append({**shared, "count": len(values)})
+            return len(self.accessors) - 1
+        index = super().attribute(values, normalized, bounds)
+        self.constants[key] = self.accessors[index]
+        return index
+
+
+def save(
+    style, level, parts, materials, fits=None, *, uv=None, textures=(), child_of=None
+):
+    writer = (RigidWriter if textures else Writer)("BlipIt Legends | GPL-3.0-only")
     triangles = 0
     fits = fits or {}
     for i, (name, part) in enumerate(parts.items()):
@@ -61,7 +88,7 @@ def save(style, level, parts, materials, fits=None):
             f,
             p,
             n,
-            np.zeros((count, 2)),
+            uv[name] if uv and name in uv else np.zeros((count, 2)),
             np.tile([HEAD, 0, 0, 0], (count, 1)),
             np.tile([1.0, 0, 0, 0], (count, 1)),
             zones,
@@ -79,6 +106,21 @@ def save(style, level, parts, materials, fits=None):
     length = struct.unpack_from("<I", raw, 12)[0]
     doc = json.loads(raw[20 : 20 + length])
     doc["materials"] = materials
+    for child, parent in (child_of or {}).items():
+        # A contact surface follows the rigid frame. Its coordinates share
+        # the parent's quantisation scale, which is applied exactly once.
+        index = list(parts).index(child)
+        doc["scenes"][0]["nodes"].remove(index)
+        doc["nodes"][list(parts).index(parent)].setdefault("children", []).append(index)
+        del doc["nodes"][index]["scale"]
+    if textures:
+        # Linearly interpolate the fade between its two texels. Avoid mip bleed.
+        doc["samplers"] = [{"magFilter": 9729, "minFilter": 9729}]
+        doc["images"] = [
+            {"uri": "data:image/png;base64," + base64.b64encode(png).decode()}
+            for png in textures
+        ]
+        doc["textures"] = [{"source": i, "sampler": 0} for i in range(len(textures))]
     text = json.dumps(doc, separators=(",", ":")).encode()
     text += b" " * (-len(text) % 4)
     size = len(raw) - length + len(text)
