@@ -110,7 +110,7 @@ const ExhibitionSetupPage: React.FunctionComponent = () => {
   const broadcastSettings = settingsForPresentation(storedSettings, presentation);
   const updateAnnouncers = (patch: Partial<BroadcastSettings>) => {
     // A legacy field session or a WebGL fallback may still store a TV viewpoint.
-    // Edit the Radio preference without replacing that TV commentary or changing views.
+    // Keep the existing viewpoint when editing the booth on the fallback field.
     if (storedSettings.watching === broadcastSettings.watching) {
       setBroadcastSettings(patch);
       return;

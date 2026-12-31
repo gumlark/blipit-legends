@@ -25,6 +25,7 @@ interface VoiceLog {
   spoken: Spoken[];
   /** Times at which speech that was still going was cut off. */
   cuts: number[];
+  resumed: string[];
   /** Lines the booth asked the browser to say while nobody was on the page. */
   askedWhileAway: number;
   /** The line being said, "studio clip" while one of those plays, or null. */
@@ -43,7 +44,7 @@ export const installVoices = async (
   msPerWord = 90,
   { recordings = false } = {},
 ): Promise<void> => {
-  // Without recorded lines, the browser's or the studio voices do the talking.
+  // Hide recordings to exercise captions and the optional studio voices.
   if (!recordings)
     await page
       .context()
@@ -53,11 +54,16 @@ export const installVoices = async (
   await page.addInitScript((pace) => {
     const clips = new Set<AudioBufferSourceNode>();
     const clipAudible = () => [...clips].some(({ context }) => context.state === "running");
+    const playing = new Map<AudioBufferSourceNode, string>();
     const log: VoiceLog = {
+      resumed: [],
       spoken: [],
       cuts: [],
       askedWhileAway: 0,
-      speaking: () => current?.line.text ?? (clipAudible() ? "studio clip" : null),
+      speaking: () =>
+        current?.line.text ??
+        [...playing].find(([node]) => node.context.state === "running")?.[1] ??
+        (clipAudible() ? "studio clip" : null),
     };
     (window as unknown as VoiceWindow).__voices = log;
 
@@ -160,16 +166,33 @@ export const installVoices = async (
     const start = AudioBufferSourceNode.prototype.start;
     AudioBufferSourceNode.prototype.start = function (...args) {
       start.apply(this, args);
-      if (!this.buffer || this.context.state !== "running") return;
+      if (!this.buffer) return;
       const file = recorded.get(this.buffer);
+      // resume() is asynchronous. The player can schedule the continuation before
+      // the mixer has brought the context back. Only count it once audio is running.
+      if (file && args[1]) {
+        playing.set(this, file);
+        this.addEventListener("ended", () => playing.delete(this));
+        const resumed = () => {
+          if (this.context.state === "running" && playing.has(this)) log.resumed.push(file);
+        };
+        if (this.context.state === "running") resumed();
+        else this.context.addEventListener("statechange", resumed, { once: true });
+        return;
+      }
+      if (this.context.state !== "running") return;
       if (file) {
-        if (args[1]) return;
+        playing.set(this, file);
+        this.addEventListener("ended", () => playing.delete(this));
         const recording: Recording = { file };
         log.spoken.push({ text: "", by: "recorded", at: performance.now(), recording });
         // A pause or an abort also fires "ended". Neither finishes the take.
         const stop = this.stop.bind(this);
         this.stop = (when) => {
           stop(when);
+          // The game can suspend the context during the fade, delaying "ended" until resume.
+          playing.delete(this);
+          log.cuts.push(performance.now());
           recording.end = "stopped";
         };
         this.addEventListener("ended", () => {
@@ -191,6 +214,10 @@ export const spokenLines = (page: Page): Promise<Spoken[]> =>
 /** What is being said at this moment ("studio clip" for the studio voices), or null. */
 export const lineOnAir = (page: Page): Promise<string | null> =>
   page.evaluate(() => (window as unknown as VoiceWindow).__voices.speaking());
+
+/** Only sources that resumed partway through a recording. */
+export const resumedRecordings = (page: Page): Promise<string[]> =>
+  page.evaluate(() => (window as unknown as VoiceWindow).__voices.resumed);
 
 /** How many times speech that was still going has been cut off. */
 export const timesCut = (page: Page): Promise<number> =>

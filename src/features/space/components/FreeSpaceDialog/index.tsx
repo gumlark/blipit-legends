@@ -11,7 +11,10 @@ import { checkForRoom, dismissUnsaved, type Download, type Unsaved } from "@stor
 import { About, Button, Downloads, Row, Text } from "./styles";
 
 const NAMES: Record<Download, { name: string; without: string }> = {
-  voices: { name: "Studio voices", without: "Your device\u2019s own voice announces instead." },
+  voices: {
+    name: "Studio voices",
+    without: "Games without recorded announcers continue with captions.",
+  },
   offline_3d: { name: "3D for offline", without: "It downloads again when you watch in 3D." },
   announcers: { name: "Recorded announcers", without: "They play from the internet instead." },
 };

@@ -111,7 +111,12 @@ describe("ExhibitionSetupPage", () => {
     const radio = screen.getByRole("radio", { name: "Radio" });
     const voices = screen.getByRole("combobox", { name: "Announcers" });
     expect(tv).toBeChecked();
-    for (const choice of ["radio", "off", "television"]) {
+    expect(voices).toHaveDisplayValue("BlipIt Broadcast");
+    expect(Array.from((voices as HTMLSelectElement).options, (option) => option.text)).toEqual([
+      "BlipIt Broadcast",
+      "Off",
+    ]);
+    for (const choice of ["off", "radio", "off", "radio"]) {
       await user.selectOptions(voices, choice);
       expect(tv).toBeChecked();
       expect(voices).toHaveValue(choice);
@@ -126,7 +131,7 @@ describe("ExhibitionSetupPage", () => {
     expect(radio).toBeChecked();
     expect(localStorage.getItem("gameView")).toBe('"broadcast"');
     await user.click(tv);
-    expect(voices).toHaveValue("television");
+    expect(voices).toHaveValue("radio");
     await user.click(radio);
     expect(screen.getByRole("checkbox", { name: "Show field" })).not.toBeChecked();
     expect(mockOnStartGame).not.toHaveBeenCalled();
@@ -167,14 +172,14 @@ describe("ExhibitionSetupPage", () => {
     localStorage.setItem("speed", "150");
     localStorage.setItem("broadcastSettings", JSON.stringify({ captions: false }));
     renderPage();
-    await userEvent.selectOptions(screen.getByRole("combobox", { name: "Announcers" }), "radio");
+    await userEvent.selectOptions(screen.getByRole("combobox", { name: "Announcers" }), "off");
     expect(JSON.parse(localStorage.getItem("broadcastSettings")!)).toMatchObject({
       pacing: "fast",
       captions: false,
     });
   });
 
-  it("can set Radio commentary during a WebGL fallback without changing the stored TV view", async () => {
+  it("can mute and restore BlipIt Broadcast during a WebGL fallback without changing the stored TV view", async () => {
     vi.spyOn(support, "broadcastSupport").mockReturnValue("WebGL 2 is unavailable.");
     localStorage.setItem(
       "broadcastSettings",
@@ -184,13 +189,16 @@ describe("ExhibitionSetupPage", () => {
     renderPage();
     expect(screen.getByRole("radio", { name: "TV (3D)" })).toBeDisabled();
     const voices = screen.getByRole("combobox", { name: "Announcers" });
-    await user.selectOptions(voices, "television");
-    expect(voices).toHaveValue("television");
+    await user.selectOptions(voices, "off");
+    expect(voices).toHaveValue("off");
+    await user.selectOptions(voices, "radio");
+    expect(voices).toHaveValue("radio");
     expect(screen.getByRole("checkbox", { name: "Show field" })).toBeChecked();
     expect(JSON.parse(localStorage.getItem("broadcastSettings")!)).toMatchObject({
       watching: "tv",
       commentary: "radio",
-      announcers: { radio: "television" },
+      announcers: { radio: "radio" },
+      muted: { booth: false },
     });
   });
 
@@ -217,8 +225,8 @@ describe("ExhibitionSetupPage", () => {
       first.unmount();
       const second = renderPage();
       expect(voices()).toHaveValue("off");
-      await user.selectOptions(voices(), "television");
-      expect(voices()).toHaveValue("television");
+      await user.selectOptions(voices(), "radio");
+      expect(voices()).toHaveValue("radio");
       second.unmount();
       vi.mocked(support.broadcastSupport).mockReturnValue(null);
       renderPage();
@@ -228,7 +236,7 @@ describe("ExhibitionSetupPage", () => {
         watching,
         quietView: watching,
         muted: { booth: true },
-        announcers: { [watching]: "off", radio: "television" },
+        announcers: { [watching]: "off", radio: "radio" },
         volumes: { booth: 0.37 },
       });
     },
