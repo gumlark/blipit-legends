@@ -1,20 +1,20 @@
 """Teaches a swing: finds what the muscles have to aim along so that the barrel meets the pitch.
 
-    python learn.py <pitch> <out.json> [--mph 72] [--cm 186 --kg 95 --strong 1] [--from other.json] [--rounds 25]
+python learn.py <pitch> <out.json> [--mph 72] [--cm 186 --kg 95 --strong 1] [--from other.json] [--rounds 25]
 """
 
 import argparse
 import json
 import time
 from multiprocessing import Pool
+from pathlib import Path
 
 import mujoco
 import numpy as np
-from scipy.ndimage import gaussian_filter1d
-
 import swing as S
-from body import SWEET, Hitter
 from aim import UNIT
+from body import SWEET
+from scipy.ndimage import gaussian_filter1d
 
 STATE = mujoco.mjtState.mjSTATE_INTEGRATION
 
@@ -23,20 +23,55 @@ def ball_at(ref, scale):
     """Where the drawn sweet spot meets the ball, and how the bat lies there."""
     row = min(ref["rows"], key=lambda r: abs(r["t"]))
     p = row["pose"]
-    low = np.array(p["handL"]) + 0.088 * np.array(p["handDirL"]) + 0.03 * np.array(p["palmL"])
+    low = (
+        np.array(p["handL"])
+        + 0.088 * np.array(p["handDirL"])
+        + 0.03 * np.array(p["palmL"])
+    )
     bat = UNIT(np.array(p["batDir"]))
     return low * ref["physique"]["height"] + bat * (0.042 + SWEET - 0.11), bat
 
 
 class Lesson:
-    def __init__(self, swing, ball, bat, mph=72.0, attack=10.0, release=None, weights=None, follow=(0, 0, 0)):
+    def __init__(
+        self,
+        swing,
+        ball,
+        bat,
+        mph=72.0,
+        attack=10.0,
+        release=None,
+        weights=None,
+        follow=(0, 0, 0),
+    ):
         self.release = release
         self.s, self.ball, self.bat = swing, ball, bat
         self.fast, self.attack = mph / 2.23694, np.radians(attack)
         self.n = len(swing.names)
         self.hit = round(-S.START / S.TICK) - 1
         self.every = np.arange(9, len(swing.ticks), 10)
-        self.w = {"miss": 150, "deep": 100, "speed": 3, "attack": 20, "spray": 8, "bat": 12, "path": 0.35, "root": 3, "com": 6, "foot": 5, "stand": 5, "bob": 4, "back": 700, "hips": 3, "knee": 25, "upright": 5, "limit": 25, "plan": 0.25, "jerk": 0.3, **(weights or {})}
+        self.w = {
+            "miss": 150,
+            "deep": 100,
+            "speed": 3,
+            "attack": 20,
+            "spray": 8,
+            "bat": 12,
+            "path": 0.35,
+            "root": 3,
+            "com": 6,
+            "foot": 5,
+            "stand": 5,
+            "bob": 4,
+            "back": 700,
+            "hips": 3,
+            "knee": 25,
+            "upright": 5,
+            "limit": 25,
+            "plan": 0.25,
+            "jerk": 0.3,
+            **(weights or {}),
+        }
         self.t = swing.ticks[self.every] + S.TICK
         self.path, self.root = swing.path(self.t), swing.root(self.t)
         free = np.ones(self.n)
@@ -82,7 +117,10 @@ class Lesson:
         out = [
             (sweet - self.ball) * [w["deep"], w["miss"], w["miss"]],
             [w["speed"] * (self.fast - np.linalg.norm(vel))],
-            [w["attack"] * (np.arctan2(vel[1], flat) - self.attack), w["spray"] * np.arctan2(vel[2], vel[0])],
+            [
+                w["attack"] * (np.arctan2(vel[1], flat) - self.attack),
+                w["spray"] * np.arctan2(vel[2], vel[0]),
+            ],
             (bat - self.bat) * w["bat"],
         ]
         some = seen[self.every]
@@ -93,11 +131,18 @@ class Lesson:
         com = some[:, 16 + n : 19 + n] - self.com
         out.append((com * w["com"] * self.steady).ravel())
         # The front foot stays where it landed; without this he hops as he hits.
-        out.append(((some[:, 27 + n : 30 + n] - self.foot) * w["foot"] * self.lands).ravel())
+        out.append(
+            ((some[:, 27 + n : 30 + n] - self.foot) * w["foot"] * self.lands).ravel()
+        )
         steps = seen[:, 30 + n : 32 + n].reshape(-1, 10, 2).mean(1)
         both, front = steps.sum(1), steps[:, 0]
-        out.append(w["stand"] * (np.maximum(both - 1.8, 0) + np.maximum(self.least - both, 0)))
-        out.append(w["stand"] * (np.maximum(front - 1.6, 0) + np.maximum(self.front - front, 0)))
+        out.append(
+            w["stand"] * (np.maximum(both - 1.8, 0) + np.maximum(self.least - both, 0))
+        )
+        out.append(
+            w["stand"]
+            * (np.maximum(front - 1.6, 0) + np.maximum(self.front - front, 0))
+        )
         out.append(w["bob"] * np.gradient(some[:, 17 + n], 0.02))
         # His rear foot turns on its toe, which stays by the ground.
         out.append(w["back"] * np.maximum(some[:, 33 + n] - self.back[:, 1], 0))
@@ -115,13 +160,21 @@ class Lesson:
             early = (self.s.ticks[S.LOADS - 1 :: S.LOADS] < -0.1)[:, None]
             low = np.where(early, [-100, -100], [-900, -320])
             high = np.where(early, [70, 70], [120, 320])
-            out.append((0.02 * (np.maximum(pull - high, 0) + np.maximum(low - pull, 0))).ravel())
+            out.append(
+                (
+                    0.02 * (np.maximum(pull - high, 0) + np.maximum(low - pull, 0))
+                ).ravel()
+            )
             out.append((0.25 * np.maximum(np.abs(twist) - 7, 0)).ravel())
             out.append((0.12 * np.maximum(load[:, [2, 6]] - 19, 0)).ravel())
         # The hips of measured hitters turn about 714 degrees a second (Welch 1995); without this asked,
         # keeping the back toe down slows them.
         turn = some[self.t < 0.02, 3:7]
-        rate = 2 * np.arccos(np.clip(np.abs((turn[1:] * turn[:-1]).sum(1)), 0, 1)) / (10 * S.TICK)
+        rate = (
+            2
+            * np.arccos(np.clip(np.abs((turn[1:] * turn[:-1]).sum(1)), 0, 1))
+            / (10 * S.TICK)
+        )
         out.append([w["hips"] * max(np.radians(700) - rate.max(), 0)])
         # Hitters' front knee is nearly straight at the ball: 11 to 20 degrees (Welch 1995, Escamilla 2009).
         knee = seen[self.hit, 7 + self.s.names.index("knee_l")]
@@ -184,16 +237,43 @@ def report(lesson, seen):
     at = seen[lesson.hit]
     sweet, vel, bat = at[7 + n : 10 + n], at[10 + n : 13 + n], at[13 + n : 16 + n]
     q = seen[:, 7 : 7 + n]
-    over = np.degrees(np.maximum(np.maximum(q - lesson.s.hi, lesson.s.lo - q), 0).max(0))
+    over = np.degrees(
+        np.maximum(np.maximum(q - lesson.s.hi, lesson.s.lo - q), 0).max(0)
+    )
     k = int(over.argmax())
     return {
         "mph": round(float(np.linalg.norm(vel)) * 2.23694, 1),
         "missMm": [round(float(x) * 1000) for x in sweet - lesson.ball],
-        "attack": round(float(np.degrees(np.arctan2(vel[1], np.hypot(vel[0], vel[2])))), 1),
+        "attack": round(
+            float(np.degrees(np.arctan2(vel[1], np.hypot(vel[0], vel[2])))), 1
+        ),
         "spray": round(float(np.degrees(np.arctan2(vel[2], vel[0]))), 1),
         "tilt": round(float(np.degrees(np.arcsin(-bat[1]))), 1),
-        **({"slip": [round(float(x), 1) for x in np.abs(seen[:lesson.hit, 19 + n : 27 + n]).max(0) * np.tile([1000, 57.3, 57.3, 57.3], 2)]} if lesson.s.fingers else {"pull": [int(x) for x in (seen[:, 19 + n].min(), seen[:, 19 + n].max(), seen[:, 23 + n].min(), seen[:, 23 + n].max())], "twist": round(float(np.abs(seen[:, [20 + n, 24 + n]]).max()), 1)}),
-        "feet": np.round(seen[:, 30 + n : 32 + n].reshape(-1, 20, 2).mean(1).T, 1).tolist(),
+        **(
+            {
+                "slip": [
+                    round(float(x), 1)
+                    for x in np.abs(seen[: lesson.hit, 19 + n : 27 + n]).max(0)
+                    * np.tile([1000, 57.3, 57.3, 57.3], 2)
+                ]
+            }
+            if lesson.s.fingers
+            else {
+                "pull": [
+                    int(x)
+                    for x in (
+                        seen[:, 19 + n].min(),
+                        seen[:, 19 + n].max(),
+                        seen[:, 23 + n].min(),
+                        seen[:, 23 + n].max(),
+                    )
+                ],
+                "twist": round(float(np.abs(seen[:, [20 + n, 24 + n]]).max()), 1),
+            }
+        ),
+        "feet": np.round(
+            seen[:, 30 + n : 32 + n].reshape(-1, 20, 2).mean(1).T, 1
+        ).tolist(),
         "bend": round(float(seen[:, [21 + n, 25 + n]].max())),
         "over": [lesson.s.names[k], round(float(over[k]), 1)],
     }
@@ -215,14 +295,21 @@ def teach(lesson, plan=None, rounds=25, say=print, cores=4, patience=3, save=Non
             eps = (1e-2, 3e-3, 1e-3)[r % 3]
             keep, seen = snapshots(plan)
             base = lesson.misses(seen, plan)
-            J = np.array(pool.map(column, [(i, plan, keep, seen, base, eps) for i in range(size)], 8)).T
+            J = np.array(
+                pool.map(
+                    column, [(i, plan, keep, seen, base, eps) for i in range(size)], 8
+                )
+            ).T
             J = np.nan_to_num(np.clip(J, -1e4, 1e4))
-            better, before = False, cost
+            before = cost
             # Several steps on one set of slopes, corrected by what each step taught (Broyden).
             for _ in range(8):
                 A, g = J.T @ J, J.T @ base
                 tries = [damp * k for k in (0.1, 0.5, 2.0, 10.0)]
-                steps = [np.clip(-np.linalg.solve(A + x * np.eye(size), g), -0.25, 0.25) for x in tries]
+                steps = [
+                    np.clip(-np.linalg.solve(A + x * np.eye(size), g), -0.25, 0.25)
+                    for x in tries
+                ]
                 got = pool.map(attempt, [plan + x for x in steps], 1)
                 for x, (c, _, res) in zip(steps, got):
                     if c < 1e11:
@@ -230,7 +317,7 @@ def teach(lesson, plan=None, rounds=25, say=print, cores=4, patience=3, save=Non
                 k = int(np.argmin([c for c, _, _ in got]))
                 if got[k][0] < cost:
                     small = got[k][0] > 0.99 * cost
-                    plan, cost, damp, better = plan + steps[k], got[k][0], max(tries[k], 1e-3), True
+                    plan, cost, damp = plan + steps[k], got[k][0], max(tries[k], 1e-3)
                     seen, base = got[k][1], got[k][2]
                     if small:
                         break
@@ -259,31 +346,70 @@ if __name__ == "__main__":
     a.add_argument("--strong", type=float, default=1)
     a.add_argument("--start")
     a.add_argument("--rounds", type=int, default=25)
-    a.add_argument("--squeeze", type=float, default=0, help="newtons a hand; 0 joins hands and bat")
-    a.add_argument("--release", type=float, help="seconds after the hit at which the rear hand lets go")
+    a.add_argument(
+        "--squeeze", type=float, default=0, help="newtons a hand; 0 joins hands and bat"
+    )
+    a.add_argument(
+        "--release",
+        type=float,
+        help="seconds after the hit at which the rear hand lets go",
+    )
     a.add_argument("--cores", type=int, default=4)
-    a.add_argument("--weights", type=json.loads, default={}, help="what to weigh otherwise, such as '{\"com\": 2}'")
-    a.add_argument("--shift", type=float, nargs=3, default=(0, 0, 0), help="metres to move the ball to meet, as a right-hander's: back to front, up, away")
-    a.add_argument("--posed", type=lambda f: json.load(open(f)), help="a pose from posed.py to learn around, with the --shift it was made for")
+    a.add_argument(
+        "--weights",
+        type=json.loads,
+        default={},
+        help="what to weigh otherwise, such as '{\"com\": 2}'",
+    )
+    a.add_argument(
+        "--shift",
+        type=float,
+        nargs=3,
+        default=(0, 0, 0),
+        help="metres to move the ball to meet, as a right-hander's: back to front, up, away",
+    )
+    a.add_argument(
+        "--posed",
+        type=lambda f: json.loads(Path(f).read_text()),
+        help="a pose from posed.py to learn around, with the --shift it was made for",
+    )
     o = a.parse_args()
-    real = o.squeeze > 0
-    h = Hitter(o.cm, o.kg, o.strong, fingers=real, step=0.0005 if real else 0.001)
-    ref, path = S.load(o.pitch, h)
-    s = S.Swing(h, path)
-    if o.release is not None:
-        s.let_go(o.release)
-    if real:
-        s.grasp(S.holding(o.squeeze, o.release))
-    ball, bat = ball_at(ref, h.scale)
+    ref, s = S.prepare(vars(o), squeeze=o.squeeze, release=o.release)
+    ball, bat = ball_at(ref, s.h.scale)
     follow = o.shift
     if o.posed:
         # The path itself strides and bends to the ball, so nothing else has to follow it.
-        s.lean(o.posed)
         bat, follow = np.array(o.posed["bat"]), (0, 0, 0)
-    lesson = Lesson(s, ball + np.array(o.shift), bat, mph=o.mph, release=o.release, weights=o.weights, follow=follow)
-    plan = np.array(json.load(open(o.start))["plan"]) if o.start else None
+    lesson = Lesson(
+        s,
+        ball + np.array(o.shift),
+        bat,
+        mph=o.mph,
+        release=o.release,
+        weights=o.weights,
+        follow=follow,
+    )
+    plan = np.array(json.loads(Path(o.start).read_text())["plan"]) if o.start else None
 
     def save(plan, cost, seen):
-        json.dump({**vars(o), "cost": cost, "report": report(lesson, seen), "plan": plan.tolist()}, open(o.out, "w"))
+        with Path(o.out).open("w") as stream:
+            json.dump(
+                {
+                    **vars(o),
+                    "cost": cost,
+                    "report": report(lesson, seen),
+                    "plan": plan.tolist(),
+                },
+                stream,
+            )
 
-    save(*teach(lesson, plan, o.rounds, say=lambda *x: print(*x, flush=True), cores=o.cores, save=save))
+    save(
+        *teach(
+            lesson,
+            plan,
+            o.rounds,
+            say=lambda *x: print(*x, flush=True),
+            cores=o.cores,
+            save=save,
+        )
+    )

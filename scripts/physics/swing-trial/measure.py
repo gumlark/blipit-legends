@@ -1,16 +1,16 @@
 """What a learned swing did, to hold against measured hitters, and whether the forces add up.
 
-    python measure.py <swing.json>
+python measure.py <swing.json>
 """
 
 import json
 import sys
+from pathlib import Path
 
 import mujoco
 import numpy as np
-
 import swing as S
-from body import RANGE, Hitter
+from body import RANGE
 
 
 def turned(R):
@@ -19,17 +19,14 @@ def turned(R):
 
 
 def measure(o):
-    real = bool(o.get("squeeze"))
-    h = Hitter(o["cm"], o["kg"], o["strong"], fingers=real, step=0.0005 if real else 0.001)
-    h.model.opt.jacobian = mujoco.mjtJacobian.mjJAC_DENSE
-    _, path = S.load(o["pitch"], h)
-    s = S.Swing(h, path)
-    if o.get("release") is not None:
-        s.let_go(o["release"])
-    if real:
-        s.grasp(S.holding(o["squeeze"], o.get("release")))
+    _, s = S.prepare(
+        o, squeeze=o.get("squeeze") or 0, release=o.get("release"), dense=True
+    )
+    h = s.h
     m = s.m
-    got = {k: [] for k in ("pelvis", "chest", "at", "turn", "power", "foot", "ground", "q")}
+    got = {
+        k: [] for k in ("pelvis", "chest", "at", "turn", "power", "foot", "ground", "q")
+    }
     mass, inertia = m.body_mass, m.body_inertia
 
     def watch(i, d, _):
@@ -42,7 +39,14 @@ def measure(o):
         J = d.efc_J.reshape(-1, m.nv)
         rows = np.isin(d.efc_type[: d.nefc], [3])
         ends = J[: d.nefc][rows].T @ d.efc_force[: d.nefc][rows]
-        got["power"].append([d.qfrc_actuator @ d.qvel, d.qfrc_passive @ d.qvel, ends @ d.qvel, (d.qfrc_constraint - ends) @ d.qvel])
+        got["power"].append(
+            [
+                d.qfrc_actuator @ d.qvel,
+                d.qfrc_passive @ d.qvel,
+                ends @ d.qvel,
+                (d.qfrc_constraint - ends) @ d.qvel,
+            ]
+        )
         ground, foot = np.zeros(3), 0.0
         f = np.zeros(6)
         for c in range(d.ncon):
@@ -62,7 +66,7 @@ def measure(o):
     g = {k: np.array(v) for k, v in got.items()}
     t, dt, n = s.ticks, S.TICK, len(s.names)
     hit = int(np.searchsorted(t, 0))
-    rate = lambda x: np.gradient(x, dt)  # noqa: E731
+    rate = lambda x: np.gradient(x, dt)
     before = slice(5, hit)
     out = {"mph": float(np.linalg.norm(seen[hit, 10 + n : 13 + n]) * 2.23694)}
     for part in ("pelvis", "chest"):
@@ -70,18 +74,26 @@ def measure(o):
         k = int(np.argmax(r[before])) + 5
         out[part] = (round(float(r[k])), round(float(t[k]), 3))
     e = np.abs(rate(np.degrees(g["q"][:, s.names.index("elbow_l")])))
-    out["lead elbow"] = (round(float(e[before].max())), round(float(t[5 + int(np.argmax(e[before]))]), 3))
+    out["lead elbow"] = (
+        round(float(e[before].max())),
+        round(float(t[5 + int(np.argmax(e[before]))]), 3),
+    )
     weight = m.body_subtreemass[1] * 9.81
     # Force plates are read through a filter of about 20 ms.
     smooth = np.convolve(g["foot"], np.ones(10) / 10, "same") / weight
-    out["front foot"] = (round(float(smooth[before].max()), 2), round(float(t[5 + int(np.argmax(smooth[before]))]), 3))
+    out["front foot"] = (
+        round(float(smooth[before].max()), 2),
+        round(float(t[5 + int(np.argmax(smooth[before]))]), 3),
+    )
 
     # Adding up, worked out from where the parts are and nothing else.
     v = np.gradient(g["at"], dt, axis=0)
     R = g["turn"]
     W = np.einsum("tbji,tbjk->tbik", R, np.gradient(R, dt, axis=0))
     w = np.stack([W[..., 2, 1], W[..., 0, 2], W[..., 1, 0]], -1)
-    energy = 0.5 * (mass[None, :, None] * v**2).sum((1, 2)) + 0.5 * (inertia[None] * w**2).sum((1, 2))
+    energy = 0.5 * (mass[None, :, None] * v**2).sum((1, 2)) + 0.5 * (
+        inertia[None] * w**2
+    ).sum((1, 2))
     height = 9.81 * (mass[None] * g["at"][..., 1]).sum(1)
     a, b = 5, hit
     work = g["power"][a:b].sum(0) * dt
@@ -92,7 +104,10 @@ def measure(o):
     }  # fmt: skip
     push = (g["ground"][a:b] - [0, m.body_mass.sum() * 9.81, 0]).sum(0) * dt
     mom = (mass[None, :, None] * v).sum(1)
-    out["push N s"] = {"ground and weight": push.round(1).tolist(), "body and bat": (mom[b] - mom[a]).round(1).tolist()}
+    out["push N s"] = {
+        "ground and weight": push.round(1).tolist(),
+        "body and bat": (mom[b] - mom[a]).round(1).tolist(),
+    }
     q = np.degrees(g["q"])
     over = {}
     for i, (name, kind) in enumerate(h.muscles):
@@ -107,5 +122,5 @@ def measure(o):
 if __name__ == "__main__":
     for name in sys.argv[1:]:
         print(name)
-        for k, v in measure(json.load(open(name))).items():
+        for k, v in measure(json.loads(Path(name).read_text())).items():
             print("  ", k, v)
