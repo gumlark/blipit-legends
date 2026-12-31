@@ -116,6 +116,7 @@ export function consent(win: Window, environment: Reporter["environment"], mayRe
   ) => {
     /** The player ID this page's visit goes by. */
     let inUse: string | undefined;
+    let started = false;
     const applyAnswer = (answer: Answer | undefined) => {
       if (answer === report.answer) return;
       const before = report.answer;
@@ -124,7 +125,9 @@ export function consent(win: Window, environment: Reporter["environment"], mayRe
       // Nothing after a yes is taken back is to be joined to what came before, and nor is a new
       // OK to what came after a No thanks.
       const afterNo = before === "no" && answer === "yes";
-      if (answer === "off" || before === "off" || before === "yes" || afterNo) visit.restart();
+      const profileStarted = started && answer === "yes" && report.browserProfileId;
+      if (answer === "off" || before === "off" || before === "yes" || afterNo || profileStarted)
+        visit.restart();
       inUse = answer === "yes" ? playerId() : undefined;
       visit.answered();
     };
@@ -166,6 +169,7 @@ export function consent(win: Window, environment: Reporter["environment"], mayRe
       applyAnswer(answer);
     };
     report.readAnswer();
+    started = true;
   };
   return { attach, optedOut, playerId, share, catchUp: () => catchUp() };
 }

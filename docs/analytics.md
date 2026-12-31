@@ -3,8 +3,8 @@
 What the game tells PostHog. What 3D Broadcast reports is in [broadcast/analytics.md](broadcast/analytics.md). Every new feature adds its own reports here, see "New features come with reports" in [AGENTS.md](../AGENTS.md).
 
 - Both `blipit.net` and `legends.blipit.net` report as production. Their staging sites, `staging.blipit.net` and `staging.legends.blipit.net`, report as staging. Previews, local builds, tests, robots and AI visits do not, see [below](#tests-and-ai-visits). Every event says which site it came from in `environment`: `production`, `staging` or `preview`, by the address of the page. Leave the last two out of every chart about players with "is not", because events from before 2026-12-23 have no `environment`. The [Legends analytics package](../packages/analytics/README.md) checks both sites. The game reaches it through `sendEvent` and `sendPageView` (`src/shared/utils/analytics.ts`).
-- No person profiles. Nobody is recognized across visits without an OK (see "Players who said OK" below). Production keeps a random tab ID and visit facts in `sessionStorage` under `blipit:visit`. A reload or help page in that tab continues the visit for up to 24 hours. Recording requires a separate yes.
-- Reports go to `https://e.gumlark.com`, the address all of the studio's sites share. It is a proxy that PostHog runs. To change it, change `SERVER` in `public/visits.js`.
+- PostHog People groups eligible browsers after OK. Nobody is recognized across visits without an OK (see "Players who said OK" below). Production keeps a random tab ID and visit facts in `sessionStorage` under `blipit:visit`. A reload or help page in that tab continues the visit for up to 24 hours. Recording requires a separate yes.
+- Reports go to `https://e.gumlark.com`, the address all of the studio's sites share. The [studio policy](https://gumlark.com/privacy) lists Cloudflare as the intermediary. To change it, change `SERVER` in `public/visits.js`.
 - Global Privacy Control or Do Not Track blocks both providers. `@blipit/analytics` checks the signals and connection again when a report leaves the idle queue. It drops blocked and offline events. `src/shared/utils/webAnalytics.ts` loads Vercel Analytics only on a Vercel build with an active reporter and page filter. A missing or blocked `visits.js` disables both providers.
 - No player, team or save names, no seeds, nothing anybody typed. `sendEvent` drops any text with a space or a capital letter, but that is a second check: only pass fixed codes. Pages are reported by their route, `/teams/:teamId/edit`, without the id.
 - `packages/analytics/src/routes.ts` maps both providers to a fixed list of router templates. Add new pages there and run `src/shared/utils/visits.test.ts` when routes change. The help site passes its published topic from Astro at build time. The transport skips unknown game routes.
@@ -67,13 +67,47 @@ The owner decided on 2026-12-22 that visits by tests and AI don't count. `packag
 - `?count=test` does the opposite for that tab: it counts even an automated browser or a preview, with the true `environment` and with `is_test: true`. Test visits use temporary IDs and never read or change a recording choice. Use it only to check the counting itself, in as few visits as that takes. It respects browser privacy signals and the separate production opt-out. Leave `is_test` out of every chart about players. Vercel Analytics can't mark a test, so it never counts one.
 - Both are kept in `sessionStorage`, so they never switch counting off for the person whose browser it is.
 
+## Leave your own visits out
+
+For future visits, choose **Settings → Don’t count me** in each browser profile on each device. That stops both providers, errors and recording across the BlipIt sports games. For a single test tab, open the game with `?count=off` from the start. Neither choice removes reports already delivered.
+
+For earlier visits, or to keep testing with reports on, use the event’s `distinct_id`. If you already chose **OK**, look in your browser’s developer tools under **Application** or **Storage → Cookies** for the BlipIt site. Use only the value of `blipit_id` before opting out. Keep it private. Never paste cookies into an issue, shared dashboard, source file or chat. There is no need to enable recording to exclude future traffic.
+
+In a [PostHog insight filter](https://posthog.com/docs/product-analytics/trends/filters), choose a SQL expression. Replace the examples inside PostHog only. In the return queries below, add the last condition with `AND` inside the innermost `WHERE`, before grouping.
+
+```sql
+properties.app = 'legends'
+AND properties.environment = 'production'
+AND coalesce(toString(properties.is_test), '') != 'true'
+AND distinct_id NOT IN ('example-browser-a', 'example-browser-b')
+```
+
+- This filters matching events in that report only. Use `IN` instead for a private check of your own traffic. Check who can see the query before saving it. Vercel counts are separate.
+- A shared browser includes everyone who uses that profile. Separate browsers, private windows and other devices can have different IDs. The cookie spans BlipIt subdomains. Clearing site data, expiry or withdrawing consent ends that continuity. Keep any known older IDs in the exclusion if needed.
+- Before OK, the ID belongs to a visit. A fresh tab can have another one. If you first said OK partway through a visit, earlier events keep their original ID. To exclude the whole visit, also exclude its known `properties.tab` value, which stays the same through that first OK. Without a known ID you cannot reliably pick out older anonymous visits from the return flags.
+- The [privacy policy](https://gumlark.com/privacy) describes a random browser ID after OK. Legends has no signed-in account to identify. Core uses memory only. Never call identify, assign aliases, or attach names, account data or save identifiers.
+
+### Moving a game
+
+A `.blipit` backup carries game data and [selected preferences](../src/storage/progressProfile.ts). The receiving browser keeps its own counting choice, recording consent and IDs. Never link browsers by a file, save or backup fingerprint. The intro preference can make a restored game look like a return, even on a new device. A return flag alone cannot identify the browser that made the backup.
+
+## Browser profiles and cleanup
+
+The [privacy notice](https://gumlark.com/privacy) covers Legends at both blipit.net and legends.blipit.net, including Help. Existing unexpired OK choices qualify. The same browser ID can link retained visits and recordings. Never backfill tab IDs. Staging, previews, test tabs, DNT, GPC and opted-out browsers cannot create profiles. Staging may still report anonymous staging events.
+
+Before using that ID, the client posts to profiles.blipit.net with credentials and no body or referrer. The service registers the original choice deadline and verifies a secure HttpOnly receipt on a second request. A successful check must match the browser and deadline. It lasts five minutes at most and requires a completed cleanup less than 48 hours old. Failure stops linked traffic. Game startup and saves do not await this check. An initial online page view can wait up to 15 seconds in memory. Gameplay events are not stored for offline delivery.
+
+No thanks and Don’t count me remove the browser ID. If the withdrawal cannot reach the service, a local flag requests another attempt when online. The receipt allows withdrawal after ID removal. The scheduled job requests profile-only deletion on withdrawal or at the original UTC day plus 365 days. It checks for a single unmerged ID and confirms disappearance. Recordings and events follow their own retention periods. Keep cleanup running during rollback and avoid reverting to a client that sends linked IDs without checking permission.
+
+The [future chooser](https://github.com/gumlark/blipit.net/pull/6) requires its own disclosure and scope check before cutover. Keep its tracking disabled. No IDs belong in game exports or handoffs.
+
 ## Reading the numbers
 
 - A finish means the game ran to its end. Games play themselves, also in a hidden tab, so it does not show that somebody watched. `engaged` and `session_end` do.
 - Finishes divided by starts is a trend, not an exact rate. A game continued from a save can finish days after it started, and a league game left halfway starts over, which counts as another start.
 - `manager` and `view` are the settings at that moment, and people can switch both during a game. Do not split the finish rate by them.
 - A game replayed from an older save counts as finished again. Offline play and blocked trackers are missing.
-- Read the [return visit report](#return-visits) for repeat play. PostHog’s built-in retention, lifecycle and unique user counts follow `distinct_id`: the tab ID without an OK, so they miss returns in fresh tabs, and the player ID after one.
+- Read the [return visit report](#return-visits) for repeat play. PostHog’s built-in retention, lifecycle and unique user counts follow `distinct_id`: the tab ID without an OK, so they miss returns in fresh tabs, and the browser cookie ID after one. These counts cannot tell how many people played.
 - `storage_full` misses devices that were also offline, and files that the service worker keeps in the background. How much space a device has left is not in it: browsers do not tell.
 - `/stats` counts twice when it moves on to a team's stats. What is reported while a page closes, such as `broadcast_closed`, can carry the next page.
 
@@ -113,7 +147,7 @@ GROUP BY week ORDER BY week LIMIT 8
 
 ## First-week return curve
 
-A player who said OK keeps one `distinct_id`, so both queries group by the `tab` property. Events sent before it was added have the tab ID as their `distinct_id`.
+A browser with an OK keeps one `distinct_id`, so both queries group by the `tab` property. Events sent before it was added have the tab ID as their `distinct_id`.
 
 Group the first visit of each device this week by the week it first visited. Week zero gives the starting number of devices. Later rows show the percentage seen again. This estimate excludes earlier devices with no known first week. A missing later row may reflect an incomplete week or no observed returns.
 
@@ -172,12 +206,12 @@ The home screen offers recording separately from anonymous counting. One choice 
 
 ### Players who said OK
 
-After an OK on blipit.net or a subdomain, events and recordings go out under one random player ID (`packages/analytics/src/choice.ts`), so the same player can be followed from visit to visit and from one BlipIt sports game to another. Two cookies, readable only by blipit.net and its subdomains, hold it:
+After an OK on blipit.net or a subdomain, events and recordings go out under one random browser ID (`packages/analytics/src/choice.ts`), so the same browser can be followed from visit to visit and from one BlipIt sports game to another. Two cookies, readable only by blipit.net and its subdomains, hold it:
 
-| Cookie          | Holds                        | Lasts                                                             |
-| --------------- | ---------------------------- | ----------------------------------------------------------------- |
-| `blipit_player` | the answer and its day       | a year from the answer; "Don't count me" for as long as visits go |
-| `blipit_id`     | the player ID, only after OK | half a year from the last visit, never past the OK                |
+| Cookie          | Holds                         | Lasts                                                             |
+| --------------- | ----------------------------- | ----------------------------------------------------------------- |
+| `blipit_player` | the answer and its day        | a year from the answer; "Don't count me" for as long as visits go |
+| `blipit_id`     | the browser ID, only after OK | half a year from the last visit, never past the OK                |
 
 - No thanks and "Don't count me" delete the ID at once, in every game. Saying OK again starts a new one.
 - One answer covers every game. A game's own older No thanks or "Don't count me" is taken in once, and the more private answer wins.
@@ -203,7 +237,7 @@ Google Analytics was used until December 2026. Its old numbers are still there; 
 
 ### How delivery works
 
-The game and help site use the optional [Core browser entry](https://github.com/gumlark/blipit-core/blob/v0.11.0/docs/analytics.md) for one memory-only `posthog-js` client. The public script blocks reporting by default and supplies project and page metadata. The private `@blipit/analytics` workspace checks eligibility and prepares anonymous tab and date fields. It queues up to 100 events while the SDK loads. It has no network fallback. A blocked SDK can cost a visit, including a quick exit before load.
+The game and help site use the optional [Core browser entry](https://github.com/gumlark/blipit-core/blob/v0.13.0/docs/analytics.md) for one memory-only `posthog-js` client. The public script blocks reporting by default and supplies project and page metadata. The private `@blipit/analytics` workspace checks eligibility and prepares anonymous tab and date fields. It queues up to 100 events while the SDK loads. It has no network fallback. A blocked SDK can cost a visit, including a quick exit before load.
 
 The router and static help topics supply public route templates. Each accepted `$pageview` gets one `$pageleave` on route change or page hide. A restored page gets a fresh view. Exits retain the SDK pageview reference, duration and available scroll percentages. The filter replaces the previous path with the matching template. Document-level `$web_vitals` reports keep numeric FCP, LCP, CLS and INP values against the initial view and can name a known component. Browser support and interactions determine which measurements are available.
 
@@ -230,10 +264,10 @@ The tested SDK version is pinned. Automatic retries could resend an earlier visi
 ### Verification checklist
 
 1. **Delivery.** Use the [official SDK](https://posthog.com/docs/libraries/js) with `api_host` set to `https://e.gumlark.com`. In an isolated browser inspect requests from the deployed game and help pages. Record release, site, event type, method, destination host, path and response status only. Check redirects, SDK retries, replay traffic and duplicate senders. Block test delivery before it can affect production counts. Distinguish an intercepted request from a confirmed delivery. Never retain payloads, identifiers, cookies or recordings.
-2. **Privacy.** Keep route templates, the event allowlist, IP anonymization and tab-scoped identity. Strip raw URLs, search strings, names, DOM text, console logs and network bodies. Disable replay until explicit consent and stop it on withdrawal. Recheck opt-out, Global Privacy Control, Do Not Track and connectivity before sending. Confirm no persistent tracking ID joins tabs or domains. Inspect storage and outbound metadata with synthetic fixtures.
+2. **Privacy.** Keep route templates, the event allowlist, IP anonymization and tab-scoped identity. Strip raw URLs, search strings, names, DOM text, console logs and network bodies. Disable replay until explicit consent and stop it on withdrawal. Recheck opt-out, Global Privacy Control, Do Not Track and connectivity before sending. Confirm no persistent tracking ID joins tabs or domains before OK. Inspect storage and outbound metadata with synthetic fixtures.
 3. **Navigation and performance.** Check exactly one pageview per accepted route and one corresponding exit on navigation or unload. Test repeated visibility changes, back-forward cache and quick exits. Verify available LCP, CLS and INP measurements without element attribution or sensitive URLs. Check UUIDv7 session IDs and the SDK’s actual proxy metadata. Recheck the three recommendations after normal traffic arrives.
 4. **Reporting.** In project 838286, filter by `app = legends`, release, exact host and environment. Exclude tests and internal traffic. On `legends.blipit.net` and `blipit.net`, compare the [return visit report](#return-visits) with deduplicated eligible pageviews per host and tab. Check both first and returning visits, plus missing or inconsistent flags. A same-day return can qualify. Report missing traffic as unverified. On `staging.legends.blipit.net` and `staging.blipit.net`, confirm staging labels, no replay and no saved return facts. Keep staging out of production reports.
 
 ## Shared game events
 
-[Core’s typed event hook](https://github.com/gumlark/blipit-core/blob/v0.11.0/docs/analytics.md) validates game starts and finishes, league starts and finishes, saved teams and studio links before they enter the idle queue. Legends retains a single route counter and its sport-specific events. The existing sender rechecks the policy when draining the queue. No provider has been added and no new host can count ordinary visits.
+[Core’s typed event hook](https://github.com/gumlark/blipit-core/blob/v0.13.0/docs/analytics.md) validates game starts and finishes, league starts and finishes, saved teams and studio links before they enter the idle queue. Legends retains a single route counter and its sport-specific events. The existing sender rechecks the policy when draining the queue. No provider has been added and no new host can count ordinary visits.

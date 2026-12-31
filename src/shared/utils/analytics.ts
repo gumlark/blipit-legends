@@ -23,7 +23,8 @@ export const MOST_PER_NAME = 1000;
 const CODE = /^[a-z0-9_]{1,40}$/;
 const LATEST_MS = 2000;
 
-let waiting: [name: string, params: EventParams, page: string][] = [];
+type PendingEvent = { args: [name: string, params: EventParams, page: string]; profile?: string };
+let waiting: PendingEvent[] = [];
 /** The route that is open. Kept up to date even when nothing can be sent. */
 let page = "/";
 let listening = false;
@@ -35,7 +36,13 @@ const flush = (): void => {
   for (const event of batch) {
     try {
       const report = window.blipitReport;
-      if (navigator.onLine && report && (!report.canSend || report.canSend())) report(...event);
+      if (
+        navigator.onLine &&
+        report &&
+        (!report.canSend || report.canSend()) &&
+        event.profile === report.browserProfileId?.()
+      )
+        report(...event.args);
     } catch {
       // Statistics are never worth an error in the game.
     }
@@ -55,7 +62,10 @@ export const connectAnalytics = (): void => {
   const config = window.blipitVisitConfig;
   if (config) {
     try {
-      window.webAnalyticsBeforeSend = startVisits(window, config) satisfies BeforeSend;
+      window.webAnalyticsBeforeSend = startVisits(window, {
+        ...config,
+        cleanup: true,
+      }) satisfies BeforeSend;
     } catch {
       return;
     }
@@ -86,7 +96,7 @@ const send = (name: string, params: EventParams): void => {
     listening = true;
     document.addEventListener("visibilitychange", () => document.hidden && flush());
   }
-  waiting.push([name, params, page]);
+  waiting.push({ args: [name, params, page], profile: report.browserProfileId?.() });
   if (waiting.length === 1 || document.hidden) schedule();
 };
 
@@ -120,5 +130,6 @@ export const setOpenRoute = (route: string): void => {
 /** A page was opened. Pass the route as it is written, `/teams/:teamId/edit`, never a real id. */
 export const sendPageView = (route: string): void => {
   setOpenRoute(route);
+  window.blipitReport?.waitForPage?.(route);
   send("$pageview", {});
 };
