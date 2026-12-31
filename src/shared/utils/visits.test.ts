@@ -1007,3 +1007,15 @@ it("drops waiting events on another window's Don't count me, also if No thanks f
   first.page.blipitReport!.attach!(first.capture);
   expect(first.sent()).toEqual([]);
 });
+
+it("never joins a reload to No thanks, also with an event after another window's OK", () => {
+  const first = visit(HOME);
+  first.page.blipitReport!.setAnswer("no");
+  const declined = reported(first);
+  elsewhere("yes");
+  // This window hasn't looked at the new answer yet, and still counts without the ID.
+  expect(reported(first).tab).toBe(declined.tab);
+  const reloaded = reported(visit(HOME));
+  expect(reloaded.$session_id).not.toBe(declined.$session_id);
+  expect(reloaded.tab).not.toBe(declined.tab);
+});

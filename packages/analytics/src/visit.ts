@@ -71,7 +71,7 @@ export function createVisit(
   let facts: Partial<ReturnType<typeof countVisit>> | undefined;
   // The end of the ID shows that it changed. The tab keeps no more of it: it may hold on to it
   // after a No thanks in another window.
-  const idEnd = () => playerId()?.slice(-4);
+  const idEnd = () => (report.answer === "yes" ? playerId()?.slice(-4) : undefined);
   /** The end of the player ID the saved visit was kept under. */
   let keptFor: string | undefined;
   const keepTab = () => {
