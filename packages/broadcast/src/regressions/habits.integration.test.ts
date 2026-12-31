@@ -6,6 +6,7 @@ import { sampleActor, sampleBall, sampleRoot } from "@blipit/scene3d/timeline/sa
 import type { ActorTrack } from "@blipit/scene3d/timeline/types";
 import { beforeAll, expect, it } from "vitest";
 
+import { playGame } from "@test/helpers/broadcast";
 import { takeTurn } from "@test/helpers/takeTurn";
 
 import { deliveryOf } from "../timeline/delivery";
@@ -13,7 +14,15 @@ import { faceFor, fortune } from "../timeline/moods";
 import { chewOf, mouthFor } from "../timeline/mouths";
 import type { PlayScript } from "../timeline/playScript";
 import { weariness } from "../timeline/weariness";
-import { distance, filmGame, isShown, jointsOf, label, segmentAt } from "./games.testHelper";
+import {
+  distance,
+  filmGame,
+  filmWhere,
+  isShown,
+  jointsOf,
+  label,
+  segmentAt,
+} from "./games.testHelper";
 
 /** Asked for: chewing gum, spitting, talking, and whatever else ballplayers do between pitches. */
 
@@ -255,8 +264,13 @@ it("shows a manager a tired pitcher when the camera is on him", async () => {
   const seen: boolean[] = [];
   for (const seed of [3, 9, 42]) {
     await takeTurn();
-    for (const script of filmGame(seed)) {
-      if (weariness(script.event.before) < 0.3) continue;
+    const tired = (event: PlayScript["event"]) => weariness(event.before) >= 0.3;
+    // The bubble check already needs all of game 3, including fresh pitchers.
+    const pitches =
+      seed === 3
+        ? filmGame(seed).filter(({ event }) => tired(event))
+        : filmWhere(playGame(seed).events, tired);
+    for (const script of pitches) {
       const track = script.actors.find(({ role }) => role === "P");
       const shot = script.shots.find(({ subject, t }) => subject === "P" && t < script.revealAt);
       if (!track || !shot) continue;

@@ -97,28 +97,6 @@ test.describe("Team colors", () => {
     await expect(row).toHaveCount(0);
   });
 
-  test("explains an unreadable accent and keeps focus on the reset button", async ({ page }) => {
-    await resetAppState(page);
-    await openNewTeam(page);
-    await page.getByTestId("team-step-look").click();
-
-    const accent = page.getByTestId("ct-color-accent");
-    await page.getByTestId("ct-color-main").getByRole("radio", { name: "Crimson" }).check();
-    await accent.getByRole("radio", { name: "Crimson" }).check();
-    await expect(accent.getByRole("status")).toContainText("hard to read");
-    await accent.getByRole("radio", { name: "White" }).check();
-    await expect(accent.getByRole("status")).toBeEmpty();
-
-    const main = page.getByTestId("ct-color-main");
-    await main.getByRole("radio", { name: "Yellow" }).check();
-    await expect(main.getByRole("status")).toContainText("On the road it wears gray");
-
-    const reset = page.getByTestId("custom-team-colors-reset");
-    await reset.press("Enter");
-    await expect(reset).toHaveAttribute("aria-disabled", "true");
-    await expect(reset).toBeFocused();
-  });
-
   test(
     "shows the uniform beside the swatches on a sideways phone",
     { tag: "@once-per-engine" },

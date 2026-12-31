@@ -16,17 +16,19 @@ const pack = vi.hoisted(() => {
   };
   return {
     set,
-    download: vi.fn(
-      (signal: AbortSignal) =>
+    download: vi.fn<VoicePack["download"]>(
+      (signal) =>
         new Promise<PackState>((resolve) => {
           set({ status: "downloading", loaded: 10_000_000, bytes: 40_000_000 });
-          signal.addEventListener("abort", () => {
+          signal?.addEventListener("abort", () => {
             set({ status: "available", bytes: 40_000_000 });
             resolve(state);
           });
         }),
     ),
     api: {
+      files: () => ["a.mp3"],
+      read: async () => new Blob(),
       getState: () => state,
       subscribe: (listener: (state: PackState) => void) => {
         listeners.add(listener);
@@ -38,7 +40,7 @@ const pack = vi.hoisted(() => {
   };
 });
 vi.mock("../../booth/voice/pack", () => ({
-  createVoicePack: () => ({ ...pack.api, download: pack.download }) as unknown as VoicePack,
+  createVoicePack: () => ({ ...pack.api, download: pack.download }) satisfies VoicePack,
 }));
 const booth = vi.hoisted(() => ({ recorded: false }));
 vi.mock("../../booth/recorded/index", () => ({
@@ -50,6 +52,7 @@ vi.mock("../../booth/recorded/index", () => ({
 }));
 
 import { stopStudioVoices } from "../../voices/studioVoices";
+import VoicePackSection from "../VoicePackSection";
 import VoiceQuestion from ".";
 
 const connect = (connection?: { type?: string; saveData?: boolean }) => {
@@ -61,19 +64,15 @@ const connect = (connection?: { type?: string; saveData?: boolean }) => {
       source!.dispatchEvent(new Event("change"));
     });
 };
-const show = async () => {
-  render(
-    <ThemeProvider theme={theme}>
-      <VoiceQuestion />
-    </ThemeProvider>,
-  );
+const show = async (component = <VoiceQuestion />) => {
+  render(<ThemeProvider theme={theme}>{component}</ThemeProvider>);
   await act(async () => undefined);
 };
 const press = (name: RegExp) =>
   act(async () => void fireEvent.click(screen.getByRole("button", { name })));
 const answer = () => JSON.parse(localStorage.getItem("broadcastSettings") ?? "{}").studioVoices;
 
-describe("asking about the studio voices", () => {
+describe("studio voice prompts with real settings, connection changes and the download service", () => {
   beforeEach(() => {
     localStorage.clear();
     pack.download.mockClear();
@@ -81,8 +80,9 @@ describe("asking about the studio voices", () => {
     connect();
   });
   afterEach(async () => {
-    stopStudioVoices();
-    await Promise.resolve();
+    await act(async () => {
+      stopStudioVoices();
+    });
   });
 
   it("does not ask where the announcers are recorded", async () => {
@@ -90,6 +90,62 @@ describe("asking about the studio voices", () => {
     await show();
     expect(screen.queryByTestId("voice-question")).toBeNull();
     booth.recorded = false;
+  });
+
+  it("offers an immediate download but no Wi-Fi wait without connection details on New Game", async () => {
+    await show(<VoicePackSection />);
+    expect(screen.getByRole("button", { name: /^Download/ })).toBeVisible();
+    expect(screen.queryByRole("button", { name: /Wi-Fi/i })).toBeNull();
+  });
+
+  it("resumes the New Game download only after Wi-Fi returns", async () => {
+    const change = connect({ type: "cellular", saveData: false });
+    await show(<VoicePackSection />);
+    await press(/Wi-Fi/i);
+    expect(screen.getByRole("status")).toHaveTextContent(/when you.re on Wi-Fi/);
+    expect(pack.download).not.toHaveBeenCalled();
+    await change("wifi");
+    expect(screen.getByRole("progressbar")).toBeVisible();
+    const first = pack.download.mock.calls[0][0];
+    await change("cellular");
+    expect(first?.aborted).toBe(true);
+    expect(screen.getByRole("status")).toHaveTextContent(/when you.re on Wi-Fi/);
+    expect(pack.download).toHaveBeenCalledTimes(1);
+    await change("wifi");
+    expect(pack.download).toHaveBeenCalledTimes(2);
+    expect(pack.download.mock.calls[1][0]?.aborted).toBe(false);
+    act(() => pack.set({ status: "ready", bytes: 40000000 }));
+    expect(screen.getByRole("status")).toHaveTextContent("Studio voices are downloaded");
+  });
+
+  it("stops a download on New Game, reports a missing file and retries", async () => {
+    await show(<VoicePackSection />);
+    await press(/^Download/);
+    expect(screen.getByRole("progressbar")).toBeVisible();
+    await press(/Stop download/);
+    expect(pack.download.mock.calls[0][0]?.aborted).toBe(true);
+    const fail: PackState = {
+      status: "failed",
+      bytes: 40000000,
+      message: "Could not download model.part0",
+    };
+    const ready: PackState = { status: "ready", bytes: 40000000 };
+    pack.download
+      .mockImplementationOnce(async () => {
+        pack.set(fail);
+        return fail;
+      })
+      .mockImplementationOnce(async () => {
+        pack.set(ready);
+        return ready;
+      });
+    await press(/^Download/);
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "The download stopped: Could not download model.part0.",
+    );
+    await press(/Try again/);
+    expect(pack.download).toHaveBeenCalledTimes(3);
+    expect(screen.getByRole("status")).toHaveTextContent("Studio voices are downloaded");
   });
 
   it("downloads nothing before an answer, even on Wi-Fi", async () => {

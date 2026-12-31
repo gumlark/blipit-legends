@@ -90,7 +90,7 @@ export type BroadcastEvents = {
   broadcast_stuck: { waiting_for: "game" | "picture"; stage: "between_innings" | "mid_inning" };
   broadcast_choice: { setting: keyof ViewerChoices; choice: ViewerChoices[keyof ViewerChoices] };
   /** Settings or the camera menu was closed again, with something in it changed or not. */
-  broadcast_panel: { panel: "settings" | "camera"; changed: "yes" | "no" };
+  broadcast_panel: { panel: "settings" | "camera" | "menu"; changed: "yes" | "no" };
   /** The viewer skipped a play or asked to see it again. */
   broadcast_moment: { moment: "skip" | "replay"; play: PlayName };
   broadcast_download: { item: "voices" | "offline_3d"; step: DownloadStep };

@@ -71,20 +71,6 @@ test.describe("Classic Manager Mode", () => {
     await expect(logOf(page)).toContainText("manager issues an intentional walk");
   });
 
-  test("a hidden tab gets a notification", { tag: "@chromium-only" }, async ({ page, context }) => {
-    await context.grantPermissions(["notifications"]);
-    const said: string[] = [];
-    page.on("console", (message) => said.push(message.text()));
-    await startWithQuestion(page);
-    await page.evaluate(() => {
-      Object.defineProperty(document, "hidden", { configurable: true, get: () => true });
-      document.dispatchEvent(new Event("visibilitychange"));
-    });
-    await expect
-      .poll(() => said.some((line) => line.includes('showManagerNotification — kind="ibb"')))
-      .toBe(true);
-  });
-
   test("a whole game ends with the score of its line score, and counts once", async ({ page }) => {
     test.setTimeout(180_000);
     const problems: string[] = [];

@@ -10,6 +10,14 @@ vi.mock("@feat/exhibition/pages/ExhibitionSetupPage", () => ({
   default: () => <p>New exhibition setup</p>,
 }));
 
+vi.mock(
+  "@feat/careerStats/pages/CareerStatsPage",
+  () =>
+    ({
+      default: () => <div data-testid="career-stats-page" />,
+    }) satisfies Pick<typeof import("@feat/careerStats/pages/CareerStatsPage"), "default">,
+);
+
 const savesPageSuspension = vi.hoisted(() => new Promise<never>(() => {}));
 
 vi.mock("@feat/saves/pages/SavesPage", () => ({
@@ -66,6 +74,14 @@ describe("router", () => {
   it("is defined and is an object", () => {
     expect(router).toBeDefined();
     expect(typeof router).toBe("object");
+  });
+
+  it("opens the career stats page at /stats from the old /career-stats link", async () => {
+    const memory = createMemoryRouter(router.routes, { initialEntries: ["/career-stats"] });
+    renderWithTheme(<RouterProvider router={memory} />);
+    expect(await screen.findByTestId("career-stats-page")).toBeVisible();
+    expect(memory.state.location.pathname).toBe("/stats");
+    expect(memory.state.historyAction).toBe("REPLACE");
   });
 
   it("has routes array", () => {

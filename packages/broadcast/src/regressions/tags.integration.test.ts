@@ -5,11 +5,12 @@ import type { ActorTrack } from "@blipit/scene3d/timeline/types";
 import type { PlayEvent } from "@feat/gameplay/context/index";
 import { beforeAll, expect, it } from "vitest";
 
+import { playUntil } from "@test/helpers/broadcast";
 import { takeTurn } from "@test/helpers/takeTurn";
 
 import { isSlide, slidesWith } from "../timeline/baserunning";
 import type { PlayScript } from "../timeline/playScript";
-import { distance, filmUntil, label } from "./games.testHelper";
+import { distance, filmWhere, label } from "./games.testHelper";
 
 interface Tag {
   where: string;
@@ -75,8 +76,12 @@ const measure = (script: PlayScript): Tag => {
 const tags: Tag[] = [];
 beforeAll(async () => {
   const film = async (seed: number, wanted: (event: PlayEvent) => boolean, count: number) => {
-    for (const script of await filmUntil(seed, { wanted, count }))
-      if (script.event.kind === "steal") tags.push(measure(script));
+    for (const events of playUntil(seed, { wanted, count })) {
+      await takeTurn();
+      // The search counts one outcome, but both outcomes in each game still matter.
+      for (const script of filmWhere(events, (event) => event.kind === "steal"))
+        tags.push(measure(script));
+    }
   };
   await film(3, ({ kind }) => kind === "steal", 16);
   for (const success of [true, false])

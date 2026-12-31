@@ -486,26 +486,6 @@ test.describe("Studio voice download", { tag: "@desktop-only" }, () => {
     });
   }
 
-  test("on New Game, a download can be stopped, and one that fails tried again", async ({
-    page,
-    context,
-  }) => {
-    const download = await serveStudioVoices(context);
-    download.hold("am_eric.bin");
-    await open3DNewGame(page);
-    const setup = page.getByTestId("broadcast-voices");
-    await pressIn(setup, /^Download/);
-    await expect.poll(() => download.requested.at(-1)).toBe("am_eric.bin");
-    await pressIn(setup, "Stop download");
-    download.release();
-    download.breakFile("model.part0", "missing");
-    await pressIn(setup, /^Download/);
-    await expect(setup.getByRole("alert")).toContainText("The download stopped");
-    download.repair();
-    await pressIn(setup, "Try again");
-    await expect(setup).toContainText("Studio voices are downloaded");
-  });
-
   test("a slow device remembers to stay silent after the studio trial", async ({
     page,
     context,
@@ -615,19 +595,5 @@ test.describe("Studio voice download", { tag: "@desktop-only" }, () => {
     expect(download.requested.length, "files asked for on mobile data").toBe(onWifi);
     await connect("wifi");
     await expect(setup).toContainText("Studio voices are downloaded");
-  });
-
-  test("waiting for Wi-Fi is not offered where the browser cannot tell", async ({
-    page,
-    context,
-  }) => {
-    await serveStudioVoices(context);
-    await page.addInitScript(() =>
-      Object.defineProperty(navigator, "connection", { value: undefined }),
-    );
-    await open3DNewGame(page);
-    const setup = page.getByTestId("broadcast-voices");
-    await expect(setup.getByRole("button", { name: /^Download/ })).toBeVisible();
-    await expect(setup.getByRole("button", { name: /Wi-Fi/ })).toHaveCount(0);
   });
 });

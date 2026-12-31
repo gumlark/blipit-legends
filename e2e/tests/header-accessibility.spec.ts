@@ -6,6 +6,7 @@ import {
   createMixedManagedSeason,
   disableAnimations,
   loadFixture,
+  openHeaderSettings,
   playbackButton,
   resetAppState,
   waitForNewGameDialog,
@@ -29,6 +30,55 @@ async function audit(page: Page, screen: string) {
   });
   expect.soft(issues, screen).toEqual([]);
 }
+
+test(
+  "Settings at 200% text without starting a game",
+  { tag: "@once-per-engine" },
+  async ({ page, isMobile }) => {
+    if (isMobile) await page.setViewportSize({ width: 320, height: 640 });
+    const downloads: string[] = [];
+    page.on("request", (request) => {
+      const path = new URL(request.url()).pathname;
+      if (/^\/(assets\/(broadcast|physics)\/|broadcast\/booth\/.*\.mp3$)/.test(path))
+        downloads.push(path);
+    });
+    await resetAppState(page);
+    await page.evaluate(() => {
+      document.documentElement.style.fontSize = "200%";
+    });
+    const panel = await openHeaderSettings(page);
+    const back = panel.getByRole("button", { name: "Back to Settings" });
+    const fits = async () => {
+      expect(await panel.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+    };
+    await expect(panel.getByRole("slider", { name: "Sound volume" })).toBeVisible();
+    await expect(panel.getByRole("combobox")).toHaveCount(0);
+    await fits();
+    await audit(page, "Main Settings");
+    const mute = panel.getByRole("button", { name: "Mute all sound" });
+    await mute.press("Space");
+    await expect(mute).toHaveAttribute("aria-pressed", "true");
+    await mute.press("Space");
+    await expect(mute).toHaveAttribute("aria-pressed", "false");
+    for (const name of ["All volumes", "Captions and voices", "Picture quality", "Motion"]) {
+      const row = panel.getByRole("button", { name: new RegExp(`^${name}`) });
+      await page.keyboard.press("Tab");
+      await expect(row).toBeFocused();
+      await page.keyboard.press("Enter");
+      await expect(back).toBeFocused();
+      await expect(back).toBeInViewport({ ratio: 1 });
+      await fits();
+      await audit(page, name);
+      await back.press("Enter");
+      await expect(row).toBeFocused();
+      await expect(row).toBeInViewport();
+    }
+    await page.keyboard.press("Escape");
+    await expect(panel).toBeHidden();
+    await expect(page.getByTestId(isMobile ? "header-more" : "header-settings")).toBeFocused();
+    expect(downloads).toEqual([]);
+  },
+);
 
 test.describe("Accessible global navigation", { tag: "@desktop-only" }, () => {
   for (const width of [320, 1280]) {
