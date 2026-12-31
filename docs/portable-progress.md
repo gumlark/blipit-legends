@@ -71,3 +71,10 @@ The copy holds games and settings, never what is counted about a player. The old
 The separate, unpublished directory build sends old standalone icons to /recover/#installed on the original origin. Only an allowlisted source, installed display mode, that exact fragment and an online device qualify. A direct visit to /recover/ always stays in recovery. A clean profile with no game, settings, draft or history can open the destination. Otherwise the shortcut compares the current source profile, records and preferences against a locally stored fingerprint from a verified handoff under the origin lock. A stale marker from 2.2, new play, a profile switch, other profiles, tab-only data or a failed check keeps the recovery controls available. The comparison validates this device’s original. It cannot tell if the player later cleared the destination. No cross-origin data is read automatically and this check can never authorize deletion.
 
 The original shortcut may open a separate browser window. Players should keep the old icon through verification, install Legends from its own address if needed, then launch that icon and check their saves again. Use the .blipit file inside the new standalone context if the browser and installed app have separate storage. The optional Chrome manifest change only moves installation metadata. Keep it disabled until the owner approves a tested cutover. Test real installed iPhone, Android and desktop devices, older offline versions, blocked popups and returning users first.
+
+## Safari keeps the two apart
+
+In Safari's engine a frame of the old address sees its settings but none of its databases, so it
+can't copy anything. It then answers `apart`, and Home on the new address sends the player to the old
+address's `/recover/`, where "Copy to" does the move in a second window. The end-to-end tests assert
+this for `webkit`.

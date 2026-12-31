@@ -10,6 +10,7 @@ import { hasPlayed } from "../../../../recover/hasPlayed";
 import OldAddressNotice from "./OldAddressNotice";
 
 vi.mock("@shared/utils/oldAddress", () => ({
+  APART: "apart",
   askOldAddress: vi.fn(),
   FIRST_VISIT: "#first-visit",
 }));
@@ -17,7 +18,7 @@ vi.mock("../../../../recover/hasPlayed", () => ({ hasPlayed: vi.fn(async () => t
 
 const DAY = 24 * 60 * 60 * 1000;
 const close = vi.fn();
-const answers = (played: boolean | null) =>
+const answers = (played: boolean | "apart" | null) =>
   vi.mocked(askOldAddress).mockReturnValue({
     played: Promise.resolve(played),
     fetchCopy: vi.fn(),
@@ -89,4 +90,12 @@ it("sends a first visit with nothing played here to copy the games, once only", 
   await open("https://legends.blipit.net");
   expect(replace).toHaveBeenCalledTimes(1);
   expect(screen.getByRole("heading")).toHaveTextContent("You have games on blipit.net");
+});
+
+it("sends the player to the old address where the games can't be seen from here", async () => {
+  answers("apart");
+  await open("https://legends.blipit.net");
+  expect(screen.getByRole("heading")).toHaveTextContent("Played on blipit.net?");
+  expect(screen.getByRole("link")).toHaveAttribute("href", "https://blipit.net/recover/");
+  expect(replace).not.toHaveBeenCalled();
 });

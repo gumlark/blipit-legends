@@ -5,9 +5,11 @@ import {
   transferPair,
   type TransferStep,
 } from "@gumlark/blipit-core/progress";
-import { CARRIED, FAILED, HERE } from "@shared/utils/oldAddress";
+import { APART, CARRIED, FAILED, HERE } from "@shared/utils/oldAddress";
 
+import { preferences } from "@storage/progressProfile";
 import { noteVerifiedCopy } from "@storage/progressReminder";
+import { listRawDatabases } from "@storage/rawIndexedDb";
 
 import { hasPlayed } from "./hasPlayed";
 
@@ -42,7 +44,17 @@ export function answer(): void {
   });
   const carried = readCarried(window);
   if (carried) say(CARRIED, carried);
-  void hasPlayed()
-    .catch(() => false)
-    .then((played) => say(HERE, played ? "yes" : "no"));
+  void said()
+    .catch(() => "no")
+    .then((here) => say(HERE, here));
+}
+
+/**
+ * Safari gives a frame the settings of the old address but an empty set of databases. Settings with
+ * no database at all therefore mean that the games, if any, are out of this frame's sight.
+ */
+async function said(): Promise<string> {
+  if (await hasPlayed()) return "yes";
+  const used = Object.keys(preferences().local).length > 0;
+  return used && !(await listRawDatabases()).length ? APART : "no";
 }

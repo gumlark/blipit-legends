@@ -83,6 +83,16 @@ test("a copy whose answer got lost can be confirmed by trying again", async ({ p
 test.describe("without a second window", () => {
   const notice = (page: Page) => page.getByRole("heading", { name: /You have games on/ });
   const bring = (page: Page) => page.getByRole("link", { name: "Bring my games here" });
+  // Safari's engine shows the frame none of the old address's databases, so the player is sent there.
+  const apart = (browserName: string) => browserName === "webkit";
+  const sentThere = async (page: Page) => {
+    await expect(page.getByRole("heading", { name: /Played on/ })).toBeVisible({ timeout });
+    await expect(page.getByRole("link", { name: "Open staging.blipit.net" })).toHaveAttribute(
+      "href",
+      from + "/recover/",
+    );
+    await expect(page).toHaveURL(to + "/");
+  };
 
   const arrived = async (page: Page) => {
     await expect(page.getByRole("status")).toContainText("saved and verified", { timeout });
@@ -92,8 +102,10 @@ test.describe("without a second window", () => {
 
   test("a first visit copies the games by itself, and the old address hears of it", async ({
     page,
+    browserName,
   }) => {
     await page.goto(to + "/");
+    if (apart(browserName)) return sentThere(page);
     await expect(page).toHaveURL(to + "/recover/#first-visit", { timeout });
     await arrived(page);
     await expect(page.getByText(/1 saved game/).first()).toBeVisible();
@@ -110,12 +122,16 @@ test.describe("without a second window", () => {
     await expect(page.getByRole("link", { name: "Download backup" })).toBeVisible({ timeout });
   });
 
-  test("a game already on the new address is never replaced by itself", async ({ page }) => {
+  test("a game already on the new address is never replaced by itself", async ({
+    page,
+    browserName,
+  }) => {
     await page.goto(to + "/recover/");
     await page.getByRole("button", { name: "Prepare backup" }).click();
     await expect(page.getByRole("link", { name: "Download backup" })).toBeVisible({ timeout });
     await seedSaveFixture(page, "sample-save.json");
     await page.goto(to + "/");
+    if (apart(browserName)) return sentThere(page);
     await expect(notice(page)).toContainText("staging.blipit.net", { timeout });
     await bring(page).click();
     await expect(page.getByText("Here now:")).toBeVisible({ timeout });
@@ -123,7 +139,10 @@ test.describe("without a second window", () => {
     await arrived(page);
   });
 
-  test("the dates of past visits come along, so that nobody counts as new", async ({ page }) => {
+  test("the dates of past visits come along, so that nobody counts as new", async ({
+    page,
+    browserName,
+  }) => {
     const note = { first: "2026-07-06", made: "2026-07-08", day: "2026-12-01" };
     await page.evaluate(
       (note) => localStorage.setItem("blipit:visitDates", JSON.stringify(note)),
@@ -131,7 +150,8 @@ test.describe("without a second window", () => {
     );
     // With nothing here yet, the games come along by themselves as well.
     await page.goto(to + "/");
-    await arrived(page);
+    if (apart(browserName)) await sentThere(page);
+    else await arrived(page);
     expect(
       await page.evaluate(() => JSON.parse(localStorage.getItem("blipit:visitDates")!)),
     ).toMatchObject({ first: note.first, made: note.made });
@@ -153,11 +173,18 @@ test.describe("without a second window", () => {
     expect(await page.evaluate(() => localStorage.getItem("blipit:old-address-told"))).toBeNull();
   });
 
-  test("a game open on the old address is no reason to lose anything", async ({ page }) => {
+  test("a game open on the old address is no reason to lose anything", async ({
+    page,
+    browserName,
+  }) => {
     const playing = await page.context().newPage();
     await playing.goto(from + "/");
     await expect(playing.getByTestId("home-screen")).toBeVisible({ timeout });
     await page.goto(to + "/recover/#bring");
+    if (apart(browserName)) {
+      await expect(page.getByRole("link", { name: "Get your original progress" })).toBeVisible();
+      return;
+    }
     await expect(page.getByRole("status")).toContainText("Close the other Legends tabs", {
       timeout,
     });
@@ -193,8 +220,10 @@ test.describe("without a second window", () => {
 
   test.describe("with nothing played there", () => {
     test.use({ seedGame: false });
-    test("says nothing, and doesn't ask at every visit", async ({ page }) => {
+    test("says nothing, and doesn't ask at every visit", async ({ page, browserName }) => {
       await page.goto(to + "/");
+      // Safari's engine can't tell an unplayed old address from a played one.
+      if (apart(browserName)) return sentThere(page);
       await expect
         .poll(() => page.evaluate(() => localStorage.getItem("blipit:ask-old-address-after")))
         .not.toBeNull();
@@ -332,7 +361,10 @@ test.describe("a device that is out of room", () => {
     const receiver = await popup;
     await expect(useCopy(receiver)).toBeVisible({ timeout });
     await receiver.evaluate(() => {
-      navigator.storage.estimate = async () => ({ quota: 1000, usage: 0 });
+      // Playwright's build of Safari's engine has no `navigator.storage` of its own.
+      const estimate = async () => ({ quota: 1000, usage: 0 });
+      if (navigator.storage) navigator.storage.estimate = estimate;
+      else Object.defineProperty(navigator, "storage", { value: { estimate } });
     });
     await useCopy(receiver).click();
     await expect(receiver.getByRole("status")).toContainText("isn't enough room", { timeout });

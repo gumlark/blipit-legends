@@ -22,6 +22,12 @@ export const FAILED = "failed" as TransferStep;
 /** The opt-out, the "No thanks" and the visit dates there, sent ahead of the answer. */
 export const CARRIED = "carried" as TransferStep;
 
+/**
+ * The frame's answer where the browser keeps a frame's saved games apart from the old address's own,
+ * as Safari does: something was used there, and only the old address itself can copy it.
+ */
+export const APART = "apart";
+
 /** The recovery page, opened by the new home page on a first visit with nothing on the device. */
 export const FIRST_VISIT = "#first-visit";
 
@@ -31,8 +37,8 @@ const ANSWER_MS = 20_000;
 const COPY_MS = 90_000;
 
 export interface OldAddress {
-  /** Whether something was played there. Null when it didn't answer. */
-  played: Promise<boolean | null>;
+  /** Whether something was played there. Null when it didn't answer, `APART` when it can't tell. */
+  played: Promise<boolean | typeof APART | null>;
   /** The copy, as text for `review`. */
   fetchCopy: () => Promise<string>;
   /** Tells it that the copy is in use here. */
@@ -74,7 +80,10 @@ export function askOldAddress(origin = location.origin): OldAddress | null {
 
   const played = next(ANSWER_MS, (event) => {
     if (isFrom(event, CARRIED)) takeFromOld(String(event.data.payload));
-    return isFrom(event, HERE) ? { value: event.data.payload === "yes" } : undefined;
+    if (!isFrom(event, HERE)) return;
+    const value: boolean | typeof APART =
+      event.data.payload === APART ? APART : event.data.payload === "yes";
+    return { value };
   });
   document.body.append(frame);
   return {

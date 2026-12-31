@@ -17,7 +17,7 @@ const LATER_DAYS = 30;
  * time, with nothing played here, the recovery page copies them by itself. After that it offers.
  */
 export default function OldAddressNotice({ onDismiss }: { onDismiss: () => void }) {
-  const [played, setPlayed] = React.useState(false);
+  const [found, setFound] = React.useState<"here" | "apart" | null>(null);
   const heading = React.useId();
   const pair = transferPair(window.location.origin);
   const from = pair && pair.to === window.location.origin ? pair.from : null;
@@ -28,7 +28,7 @@ export default function OldAddressNotice({ onDismiss }: { onDismiss: () => void 
     let active = true;
     // The home page comes first. This may load a second page.
     const timer = window.setTimeout(async () => {
-      const { askOldAddress, FIRST_VISIT } = await import("@shared/utils/oldAddress");
+      const { APART, askOldAddress, FIRST_VISIT } = await import("@shared/utils/oldAddress");
       const { hasPlayed } = await import("../../../../recover/hasPlayed");
       const address = active ? askOldAddress() : null;
       if (!address) return;
@@ -36,11 +36,12 @@ export default function OldAddressNotice({ onDismiss }: { onDismiss: () => void 
       const answer = await address.played;
       address.close();
       if (!active) return;
+      if (answer === APART) return setFound("apart");
       if (answer) {
         const empty = !(await hasPlayed().catch(() => true));
         if (!active) return;
         if (empty && mayCopyByItself()) window.location.replace("/recover/" + FIRST_VISIT);
-        else setPlayed(true);
+        else setFound("here");
       } else askOldAddressAgainIn(answer === null ? NO_ANSWER_DAYS : NOTHING_THERE_DAYS);
     }, 2000);
     return () => {
@@ -50,20 +51,28 @@ export default function OldAddressNotice({ onDismiss }: { onDismiss: () => void 
     };
   }, [from]);
 
-  if (!from || !played) return null;
+  if (!from || !found) return null;
+  const host = new URL(from).hostname;
+  const apart = found === "apart";
   return (
     <Notice aria-labelledby={heading}>
       <div>
-        <h2 id={heading}>You have games on {new URL(from).hostname}</h2>
-        <p>Bring a copy of them here. The originals stay there, and the two won’t sync.</p>
+        <h2 id={heading}>{apart ? `Played on ${host}?` : `You have games on ${host}`}</h2>
+        <p>
+          {apart
+            ? `This browser can’t bring them over from here. Open ${host} and tap “Copy to ${window.location.hostname}”.`
+            : "Bring a copy of them here. The originals stay there, and the two won’t sync."}
+        </p>
       </div>
       <div>
-        <a href="/recover/#bring">Bring my games here</a>
+        <a href={apart ? from + "/recover/" : "/recover/#bring"}>
+          {apart ? `Open ${host}` : "Bring my games here"}
+        </a>
         <button
           type="button"
           onClick={() => {
             askOldAddressAgainIn(LATER_DAYS);
-            setPlayed(false);
+            setFound(null);
             onDismiss();
           }}
         >

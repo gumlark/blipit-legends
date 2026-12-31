@@ -170,7 +170,8 @@ function App() {
     const address = askOldAddress();
     if (!address) return;
     void address.played.then((played) => {
-      if (!played) return address.close();
+      // Where the frame can't see the games, the link to the old address's own copy stays.
+      if (played !== true) return address.close();
       setOld(address);
       // The game's notice led here, so the player has asked for them already.
       if (location.hash === "#bring") void bring(address);
