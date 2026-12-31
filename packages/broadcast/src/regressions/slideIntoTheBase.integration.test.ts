@@ -11,7 +11,7 @@ import { takeTurn } from "@test/helpers/takeTurn";
 
 import { isSlide, slidesWith } from "../timeline/baserunning";
 import { buildPlayScript } from "../timeline/buildScript";
-import { type Stage, stageAfter } from "../timeline/stage";
+import { stageAfter } from "../timeline/stage";
 
 const GAMES = [13, 24, 33];
 /** The round tip of a hand or a shoe, metres. */
@@ -36,12 +36,17 @@ it("runners touch the base that is drawn, where the engine says that they do", a
     game.playOut(() =>
       (game.events() as PlayEvent[]).forEach((event) => events.set(event.seq, event)),
     );
-    let stage: Stage | null = null;
-    for (const event of events.values()) {
-      await takeTurn();
-      const script = buildPlayScript(event, { stage, pacing: "realistic", movement });
-      stage = stageAfter(script);
+    const all = [...events.values()];
+    for (const [at, event] of all.entries()) {
       if (event.kind !== "pitch" && event.kind !== "steal") continue;
+      if (!event.recorded?.track?.slides?.length) continue;
+      await takeTurn();
+      const before = all[at - 1];
+      // Picked up where the play before it left off.
+      const stage = before
+        ? stageAfter(buildPlayScript(before, { stage: null, pacing: "realistic", movement }))
+        : null;
+      const script = buildPlayScript(event, { stage, pacing: "realistic", movement });
       for (const slide of event.recorded?.track?.slides ?? []) {
         const { bag, contact, points } = slide;
         const track = script.actors.find(({ playerId }) => playerId === slide.runner);

@@ -102,16 +102,17 @@ A file that is gone has its checks in unit tests, or in the file that its fix na
 
 ## The rest of the broadcast: 16 files, 2,644 seconds
 
-- `packages/broadcast/src/booth/writer/promos.integration.test.ts`, 358 s. **Whole game stays**, open. Film each game and pace once for all cases, together with commercials, which uses the same games.
-- `packages/broadcast/src/booth/recorded/coverage.names.integration.test.ts`, 312 s. **Whole game stays**, open. Film each game and pace once and write the lines of every style from that film. For renamed players use the same films with the names swapped.
-- `packages/broadcast/src/booth/recorded/coverage.wholeGames.integration.test.ts`, 308 s. **Whole game stays**, open. Share one film per game and pace with the onAir test, and write the lines of every style from it.
-- `packages/broadcast/src/components/GraphicCard/clearOfBatter.integration.test.ts`, 259 s. **Whole game stays**, open. Film game 42 once for all six screens, instead of six times.
-- `packages/broadcast/src/booth/writer/commercials.integration.test.ts`, 259 s. **Joined**, open. Join promos: same games, one film for all cases.
+- `packages/broadcast/src/booth/writer/promos.integration.test.ts`, 358 s. **No film**, done in #969. No film at all: the booth hears each game with the usual times of the picture (`booth/testing/pictureTimes.ts`), which onAir compares with real films.
+- `packages/broadcast/src/booth/onAir.integration.test.ts`, 206 s. **Saved plays**, done in #969. It films only runs, substitutions and a sample of game 1, each after the play before it, and guards the usual times that the other announcers' tests count on.
+- `packages/broadcast/src/booth/recorded/coverage.names.integration.test.ts`, 312 s. **No film**, done in #969, as promos. It now also plays with the scores left out of the recordings, which nothing did.
+- `packages/broadcast/src/booth/recorded/coverage.wholeGames.integration.test.ts`, 308 s. **No film**, done in #969, as promos.
+- `packages/broadcast/src/components/GraphicCard/clearOfBatter.integration.test.ts`, 259 s. **Whole game stays**, done in #969. One film for all six screens: the first inning, later hitters' first pitches until the fourth, then the first pitch of each half.
+- `packages/broadcast/src/booth/writer/commercials.integration.test.ts`, 259 s. **No film**, done in #969, as promos. It keeps its own file.
 - `packages/broadcast/src/renderer/cameras/clearView.integration.test.ts`, 213 s. **Whole game stays**, open. Keep the whole game and all screen shapes, and share one film.
 - `packages/broadcast/src/renderer/cameras/cameraWork.integration.test.ts`, 192 s. **Joined**, done in #951. Merge into regressions/cameras.test.ts: add its lost-ball check and foul-fan test there; drop its 60-play pan run.
-- `packages/broadcast/src/director/replays.integration.test.ts`, 137 s. **Saved plays**, open. Timing: one made-up big play, unit. Choice of camera: film only big plays and tries. Drop the whole-game order test, shown.test.ts has it.
+- `packages/broadcast/src/director/replays.integration.test.ts`, 137 s. **Saved plays**, done in #969. Films only the outs on batted balls and whatever is big enough to be shown again. Dives come from saved plays.
 - `packages/broadcast/src/booth/writer/closePitch.integration.test.ts`, 114 s. **Saved plays**, done in #951. "Every way" and "sentences to record" become unit with one hand-written pitch. Whole-game checks go to integration.
-- `packages/broadcast/src/director/Director.integration.test.ts`, 104 s. **Saved plays**, open. Clock, queue and clip tests: small made-up plays by mocking buildPlayScript, as faults does. Keep real plays for introductions. Whole games stay in shown.test.ts.
+- `packages/broadcast/src/director/Director.integration.test.ts`, 104 s. **Saved plays**, done in #951. Only the introductions still use real plays.
 - `packages/broadcast/src/renderer/eyes/eyes.integration.test.ts`, 86 s. **Saved plays**, done in #951. Move gesture, lens and hand-back tests to unit with one hand-made play; the rest is integration.
 - `packages/broadcast/src/renderer/scene/comingDown.integration.test.ts`, 73 s. **Saved plays**, done in #951, the file is gone. First five tests stay unit. Move "whole games" to an integration file.
 - `packages/broadcast/src/director/shown.integration.test.ts`, 66 s. **Whole game stays**, open. Make it the one check of the order over a whole game, and take over the cases of Director and replays.
@@ -128,11 +129,11 @@ A file that is gone has its checks in unit tests, or in the file that its fix na
 ## The app, seasons and scripts: 10 files, 907 seconds
 
 - `src/__tests__/release.hotfix.integration.test.ts`, 75 s. **Other**, open. Rule tests stay unit. Move repository tests to release.hotfix.integration.test.ts; build the starting repository once and copy it for each test.
-- `src/test/safetyNet/oldDatabase.2026-12-24-release.integration.test.ts`, 69 s. **Other**, open. Own group. Really play about five days, so each team uses its whole rotation, then finish with made-up games.
+- `src/test/safetyNet/oldDatabase.2026-12-24-release.integration.test.ts`, 69 s. **Other**, done in #972. Two days are really played, so every team plays; the real engine begins each later game with both teams, and made-up games finish the league.
 - `src/features/practice/utils/staysInBox.integration.test.ts`, 60 s. **Other**, open. Use a few hitters of different sizes per side instead of all nine; battingRound already checks the box briefly.
 - `src/features/practice/utils/battingRound.integration.test.ts`, 59 s. **Other**, open. Timing, one-swing, waiting and swipe rules use a fake practice game; jumps, hit quality and landing sounds stay integration with one shared game.
-- `src/recover/restoreSeason.integration.test.ts`, 57 s. **Other**, open. Own group. After restoring, play one real day on both devices, then finish with made-up games; restored rows are already compared in full.
-- `src/recover/olderFiles.integration.test.ts`, 50 s. **Other**, open. Own group, run when storage changes. Restore one recording per distinct saved layout; check the layouts really match before leaving any out.
+- `src/recover/restoreSeason.integration.test.ts`, 57 s. **Other**, done in #972. The rest of the day is really played after the restore, then made-up games finish the season; what the engine is given for each game is compared too.
+- `src/recover/olderFiles.integration.test.ts`, 50 s. **Other**, done in #972. Every recording is still restored and compared in full; only the oldest and the newest layout are read from the new database a second and third time.
 - `src/features/league/storage/seasonOverlap.realGames.integration.test.ts`, 189 s. **Other**, done in #962. Rerun only the replay comparisons with real games, not the lock, abandon or two-tab cases. Run when engine or season code changes.
 - `src/test/seasons/sameSeason.realGames.integration.test.ts`, 175 s. **Other**, done in #962. Own group. Use the shorter sprint season with playoffs, and lower the stat line count to match.
 - `src/test/seasons/managedSeason.integration.test.ts`, 103 s. **Other**, done in #962. Own group. Try fewer really played days (6 to 4) and a later takeover, keeping every current check passing.

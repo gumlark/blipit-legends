@@ -6,44 +6,77 @@ import type { Shot } from "@blipit/scene3d/timeline/types";
 import type { PlayEvent } from "@feat/gameplay/context/index";
 import { battedBallOf } from "@feat/gameplay/context/playEvents";
 import { PerspectiveCamera, Vector3 } from "three";
-import { beforeAll, describe, expect, it, vi } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 
 import { playGame, playUntil } from "@test/helpers/broadcast";
-import { takeTurn } from "@test/helpers/takeTurn";
 
-import { ending, filmGame, filmWhere } from "../regressions/games.testHelper";
+import divesForOuts from "../../../../src/test/plays/saved/dives-for-outs.json";
+import divesInVain from "../../../../src/test/plays/saved/dives-in-vain.json";
+import { timedScript } from "../booth/testing/pictureTimes";
+import { ending, filmWhere } from "../regressions/games.testHelper";
 import { isSlide } from "../timeline/baserunning";
 import { buildPlayScript } from "../timeline/buildScript";
+import { filmSaved } from "../timeline/filmSaved.testHelper";
 import type { PlayScript } from "../timeline/playScript";
+import { significanceOf } from "../timeline/significance";
 import { replaysFor } from "./replays";
-
-/** A game's plays that could be shown again: the ones that end a turn at bat, and the steals. */
-const turnsOf = (seed: number): PlayScript[] =>
-  filmWhere(playGame(seed).events, (event) => event.kind !== "pitch" || event.result !== null);
-
-vi.setConfig({ testTimeout: 300_000, hookTimeout: 300_000 });
 
 const LIKE_TV = { pacing: "realistic", enabled: true, deciding: false } as const;
 
-let game: PlayScript[];
-let big: PlayScript[];
+/** Whether somebody left their feet for the ball. */
+const isTry = (event: PlayEvent): boolean => {
+  const effort = event.kind === "pitch" && event.result && battedBallOf(event)?.effort;
+  return effort === "dive" || effort === "leap";
+};
+/** Without a film: big enough to be seen again, a try, or a strikeout whose turn it is. */
+const mayBeSeenAgain = (event: PlayEvent): boolean =>
+  significanceOf(event) >= 0.4 ||
+  isTry(event) ||
+  replaysFor(timedScript(event, undefined, "realistic"), LIKE_TV) !== null;
+/** Only a film tells whether an out on a batted ball was a great play. */
+const isPutOut = (event: PlayEvent): boolean =>
+  event.kind === "pitch" && event.outs > 0 && Boolean(event.contact);
+/** Films of the plays in a game that are shown again. */
+const shownAgain = (events: PlayEvent[]): PlayScript[] =>
+  filmWhere(events, (event) => mayBeSeenAgain(event) || isPutOut(event)).filter((script) =>
+    replaysFor(script, LIKE_TV),
+  );
+
+let game: PlayEvent[];
+const big: PlayScript[] = [];
+/** The biggest of two more games, for what one game shows too seldom. */
+const more: PlayScript[] = [];
+// A few innings or one game a step, so that no step is long on a slow computer.
 beforeAll(() => {
-  game = filmGame(42);
-  big = game.filter((script) => replaysFor(script, LIKE_TV));
+  game = playGame(42).events;
 });
+for (const [from, to] of [
+  [1, 1],
+  [2, 3],
+  [4, 5],
+  [6, 7],
+  [8, 99],
+])
+  beforeAll(() => {
+    big.push(...shownAgain(game.filter(({ inning }) => inning >= from && inning <= to)));
+  });
+for (const seed of [11, 3])
+  beforeAll(() => {
+    const scripts = filmWhere(playGame(seed).events, mayBeSeenAgain);
+    more.push(...scripts.filter((script) => replaysFor(script, LIKE_TV)));
+  });
 
 describe("Plays shown again by themselves", () => {
   it("are the big ones: some every inning, never most of the game", () => {
-    expect(big.length).toBeGreaterThan(9);
+    expect(big.length).toBeGreaterThan(24);
     expect(big.length).toBeLessThan(game.length / 5);
-    for (const { event } of game) {
+    for (const event of game) {
       if (event.kind !== "pitch" || event.result !== "homerun" || event.endsGame) continue;
       expect(big.map((script) => script.event)).toContain(event);
     }
   });
 
   it("take a few seconds, stay inside the play and never repeat the live picture", () => {
-    const more = [...turnsOf(11), ...turnsOf(3)].filter((script) => replaysFor(script, LIKE_TV));
     for (const script of [...big, ...more]) {
       const clips = replaysFor(script, LIKE_TV)!;
       const seconds = clips.reduce((sum, { from, to, rate }) => sum + (to - from) / rate, 0);
@@ -90,7 +123,7 @@ describe("Plays shown again by themselves", () => {
     let bases = 0;
     const above = ({ kind, subject }: Omit<Shot, "t">): boolean =>
       kind === "infield_high" && subject !== null && subject !== "ball";
-    for (const script of [...big, ...turnsOf(11), ...turnsOf(3)]) {
+    for (const script of [...big, ...more]) {
       const live = script.shots.flatMap((shot, i) =>
         above(shot) ? [{ who: shot.subject, t: shot.t + 1, station: castPlanned(script, i)! }] : [],
       );
@@ -123,7 +156,7 @@ describe("Plays shown again by themselves", () => {
   });
 
   it("are left out at Fast and Instant, on request, and while a manager has to decide", () => {
-    for (const script of game) {
+    for (const script of big) {
       for (const pacing of ["fast", "instant"] as const)
         expect(replaysFor(script, { ...LIKE_TV, pacing })).toBeNull();
       expect(replaysFor(script, { ...LIKE_TV, enabled: false })).toBeNull();
@@ -164,28 +197,12 @@ describe("Plays shown again by themselves", () => {
     };
     const tries = ({ actors }: PlayScript) =>
       actors.some(({ segments }) => segments.some(({ motion }) => EFFORT.test(motion)));
-    const isTry = (event: PlayEvent): boolean => {
-      const effort = event.kind === "pitch" && event.result && battedBallOf(event)?.effort;
-      return effort === "dive" || effort === "leap";
-    };
-    const robbed: { script: PlayScript; hero: NonNullable<ReturnType<typeof heroOf>> }[] = [];
-    const inVain: PlayScript[] = [];
-    beforeAll(async () => {
-      for (const events of playUntil(1, { wanted: isTry, count: 24 })) {
-        await takeTurn();
-        for (const event of events) {
-          if (event.kind !== "pitch" || !event.result || event.endsGame) continue;
-          if (!isTry(event) && event.outs > 0) continue;
-          const script = buildPlayScript(event, { stage: null, pacing: "realistic" });
-          const hero = event.outs > 0 ? heroOf(script) : null;
-          if (hero) robbed.push({ script, hero });
-          else if (event.outs === 0 && tries(script)) inVain.push(script);
-        }
-      }
+    let robbed: { script: PlayScript; hero: NonNullable<ReturnType<typeof heroOf>> }[];
+    beforeAll(() => {
+      robbed = filmSaved(divesForOuts).map((script) => ({ script, hero: heroOf(script)! }));
     });
 
     it("start with the fielder, seen by the camera, as the ball gets there", () => {
-      expect(robbed.length).toBeGreaterThan(9);
       const camera = new PerspectiveCamera(30, 1.78, 0.3, 900);
       for (const { script, hero } of robbed) {
         const name = `#${script.event.seq} ${hero.role}`;
@@ -224,7 +241,8 @@ describe("Plays shown again by themselves", () => {
     });
 
     it("are left out when it got nobody out", () => {
-      expect(inVain.length).toBeGreaterThan(0);
+      const inVain = filmSaved(divesInVain);
+      expect(inVain.every(tries)).toBe(true);
       for (const script of inVain)
         for (const { shot } of replaysFor(script, LIKE_TV) ?? [])
           expect(["batter", "ball"]).toContain(shot!.subject);
@@ -232,7 +250,8 @@ describe("Plays shown again by themselves", () => {
   });
 
   it("are the same every time a game is watched", () => {
-    const again = game.filter((script) => replaysFor(script, LIKE_TV));
-    expect(again).toEqual(big);
+    const again = shownAgain(game.filter(({ inning }) => inning < 4));
+    expect(again.length).toBeGreaterThan(1);
+    expect(again).toEqual(big.slice(0, again.length));
   });
 });

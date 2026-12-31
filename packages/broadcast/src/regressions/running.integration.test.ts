@@ -5,6 +5,9 @@ import { sampleActor, sampleRoot, toWorld } from "@blipit/scene3d/timeline/sampl
 import type { ActorTrack } from "@blipit/scene3d/timeline/types";
 import { beforeAll, describe, expect, it } from "vitest";
 
+import walks from "@test/plays/saved/walks.json";
+
+import { filmSaved } from "../timeline/filmSaved.testHelper";
 import type { PlayScript } from "../timeline/playScript";
 import {
   degreesBetween,
@@ -248,12 +251,9 @@ describe("walks", () => {
   it.each(["realistic", "brisk", "fast"] as const)(
     "walks end at first base, %s",
     async (pacing) => {
-      const walks = { wanted: ending("walk"), count: 3 };
-      const ends = (await filmUntil(42, walks, pacing)).flatMap((script) => {
-        const { event } = script;
-        if (event.kind !== "pitch" || event.result !== "walk") return [];
+      const ends = filmSaved(walks, pacing).map((script) => {
         const batter = script.actors.find(({ role }) => role === "batter")!;
-        return [distance(sampleRoot(batter, script.duration).at, FIRST)];
+        return distance(sampleRoot(batter, script.duration).at, FIRST);
       });
       expect(ends.length).toBeGreaterThan(2);
       expect(Math.max(...ends)).toBeLessThan(3);
