@@ -11,7 +11,6 @@ import { VolumeRow } from "@gumlark/blipit-components/game/Volume/index";
 
 type Props = {
   showLabels?: boolean;
-  showAlerts?: boolean;
   announcementVolume: number;
   musicVolume: number;
   alertVolume: number;
@@ -25,7 +24,6 @@ type Props = {
 
 const Rows: React.FunctionComponent<Props> = ({
   showLabels,
-  showAlerts = true,
   announcementVolume,
   musicVolume,
   alertVolume,
@@ -54,17 +52,15 @@ const Rows: React.FunctionComponent<Props> = ({
       onToggle={onToggleMusicMute}
       onChange={onMusicVolumeChange}
     />
-    {showAlerts && (
-      <VolumeRow
-        volume={alertVolume}
-        icon="bell"
-        label={showLabels && "Alerts"}
-        muteLabel="alerts"
-        sliderLabel="Alert volume"
-        onToggle={onToggleAlertMute}
-        onChange={onAlertVolumeChange}
-      />
-    )}
+    <VolumeRow
+      volume={alertVolume}
+      icon="bell"
+      label={showLabels && "Alerts"}
+      muteLabel="alerts"
+      sliderLabel="Alert volume"
+      onToggle={onToggleAlertMute}
+      onChange={onAlertVolumeChange}
+    />
   </>
 );
 

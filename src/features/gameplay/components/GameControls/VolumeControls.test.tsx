@@ -27,12 +27,6 @@ describe("VolumeControls", () => {
     onToggleAlertMute: noop,
   };
 
-  it("leaves alerts to the mixer when it already has a manager alert control", () => {
-    render(<VolumeControls {...defaultProps} showAlerts={false} />);
-    expect(screen.queryByLabelText("Alert volume")).toBeNull();
-    expect(screen.getAllByRole("slider")).toHaveLength(2);
-  });
-
   it("shows saved Radio silence on the field and restores only the requested channel", async () => {
     const saved = {
       ...DEFAULT_BROADCAST_SETTINGS,
