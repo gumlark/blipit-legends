@@ -77,7 +77,6 @@ new code. Its [README](../packages/league/README.md) has the rules it keeps to.
 │   │   ├── stat-budget.spec.ts     # Stat-budget smoke
 │   │   ├── starting-pitcher-selection.spec.ts  # Custom-game starting pitcher selector
 │   │   ├── manager-mode.spec.ts    # Manager Mode toggle + strategy selector
-│   │   ├── notifications.spec.ts   # Browser notification permission + service worker message
 │   │   ├── substitution.spec.ts    # Pinch hitter substitution flow
 │   │   ├── qa-regression.spec.ts   # Miscellaneous QA regression tests
 │   │   └── visual/                 # Pixel-diff snapshots per page (baselines per project)

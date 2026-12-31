@@ -114,7 +114,6 @@ inside `e2e/tests/visual/` or a new subdirectory.
 | `save-load.spec.ts`                         | Save, reload, load from the local library, autoplay resumes after load |
 | `modals.spec.ts`                            | Exhibition Setup flow, Saves modal open/close, local load and delete   |
 | `manager-mode.spec.ts`                      | Manager Mode toggle, strategy selector, decision panel action          |
-| `notifications.spec.ts`                     | Notification permission + decision panel trigger (Chromium only)       |
 | `responsive-smoke.spec.ts`                  | Layout visible and non-zero on all 6 viewport projects                 |
 | `custom-team-editor.spec.ts`                | Team editor: guide, team page, player screens, keyboard dragging       |
 | `manage-teams-and-custom-game-flow.spec.ts` | Full Create/Edit/Delete team + start custom game                       |
@@ -235,11 +234,6 @@ All stable test selectors used across the suite:
 All previously skipped tests have been enabled.
 
 **Intentional browser-conditional skips** (not skip debt — these are permanent by design):
-
-- Tests in `notifications.spec.ts` skip when `browserName !== "chromium"` — the Notification
-  API is unreliable in headless WebKit and not supported on iOS. The tests run successfully on
-  Chromium projects (`desktop`, `pixel-7`, `pixel-5`) and are cleanly reported as skipped on
-  WebKit projects (`tablet`, `iphone-15-pro-max`, `iphone-15`).
 
 **Previously skipped test now enabled:**
 

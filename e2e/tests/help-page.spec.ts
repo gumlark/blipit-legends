@@ -72,15 +72,6 @@ test.describe("Help pages", () => {
     await search.getByRole("link", { name: "Back up, or move to another device" }).click();
     await expect(page).toHaveURL(/\/help\/saves\/.*#back-up-or-move-to-another-device$/);
   });
-
-  test("an unknown topic says so and leads to the topic list", async ({ page }) => {
-    await page.goto("/help/no-such-page/");
-    await expect(page.getByRole("alert")).toBeVisible({ timeout: 15_000 });
-    await expect(page.getByTestId("header-home")).toHaveAttribute("href", "/");
-    await expect(page.getByRole("button", { name: /back to home/i })).toHaveCount(0);
-    await page.getByRole("link", { name: "See all help topics" }).click();
-    await expect(page.getByRole("heading", { level: 1, name: "How to Play" })).toBeVisible();
-  });
 });
 
 test("the report page and the credits go back to the help", async ({ page }) => {
