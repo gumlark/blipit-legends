@@ -40,11 +40,14 @@ float plateNoise(vec2 p) {
 {
   // Patches of clay, thickest toward the edges, with grit among them.
   float patches = plateNoise(vPlate * 17.0) * 0.6 + plateNoise(vPlate * 55.0) * 0.4;
+  float crumbs = plateNoise(vPlate * 210.0) - 0.5;
   float edge = smoothstep(0.5, 1.0, abs(vPlate.x) / ${HALF}) * 0.25;
   float left = smoothstep(plate.y - 0.06, plate.y + 0.06, (vPlate.x / ${HALF} + 1.0) * 0.5);
-  float covered = smoothstep(1.0 - plate.x, 1.25 - plate.x, patches + edge) * (plate.y > 0.0 ? left : 1.0);
+  // A good third of it is brown when the umpire finds it too dirty, at 0.4.
+  float clean = 1.0 - pow(plate.x, 0.52);
+  float covered = smoothstep(clean - 0.05, clean + 0.4, patches + edge + crumbs * 0.22) * (plate.y > 0.0 ? left : 1.0);
   float grit = step(1.0 - plate.x * 0.25, plateHash(floor(vPlate * 260.0))) * (plate.y > 0.0 ? left : 1.0);
-  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.17, 0.095, 0.055) * (0.8 + 0.4 * patches), max(covered * 0.88, grit * 0.7));
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.135, 0.058, 0.026) * (0.85 + 0.3 * patches + 0.7 * crumbs), max(covered * 0.96, grit * 0.7));
 }`,
       );
   };
