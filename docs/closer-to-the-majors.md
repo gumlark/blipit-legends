@@ -12,6 +12,42 @@ The published branch began with the note below. The earlier code could not be re
 6. Freeze the candidate before running **seeds 84001–84600** on both revisions. These 15 new leagues preserve the rotation and opponent cycle. Report paired differences and uncertainty by 40-game league, raw opportunities, run spread, margins, extras, hit types, misses and all failed limits. Keep the 2026 game log targets separate from older estimates. If validation leads to more tuning, retire this sample and name a new one before continuing.
 7. Publish results here and in [MLB game balance](realism-game-balance.md). Tighten the three score bands only with independent support. Require independent code and played-game reviews, affected checks and protected CI before merging.
 
+## Engine 31 baseline
+
+On master `62c19f7a8`, 600 full games with the app's Rapier physics gave 1,200 team lines and 46,028 plate appearances. These are the historical comparison leagues, not independent validation. The initial counter ran in batches of 3 and 597 games. Each game used the same tally and event definitions as the script below. The unpublished code is unavailable.
+
+| Measure                    | Engine 31 |                 MLB 2026 |
+| -------------------------- | --------: | -----------------------: |
+| Runs per team game         |     4.399 |                    4.481 |
+| Population SD of team runs |     2.726 |                    3.208 |
+| One-run games              | 250 / 600 |              668 / 2,429 |
+| Margin at least five       | 103 / 600 |              695 / 2,429 |
+| Extra innings              |  75 / 600 |              209 / 2,429 |
+| Shutouts                   |      7.5% | 12.4% (engine reference) |
+| Hits per team game         |     8.497 |                    8.203 |
+| Walks per team game        |     3.370 |                    3.363 |
+| Strikeouts per team game   |     8.385 |                    8.378 |
+| Doubles                    |     1.988 |                    1.542 |
+| Triples                    |     0.090 |                    0.138 |
+| Home runs                  |     1.094 |                    1.148 |
+| Batting average            |      .249 |                     .244 |
+
+There were 23,739 misses in 78,173 non-bunt swings (30.37%). Include a checked swing only if the umpire says the batter went. A held tip is contact. Counting all 1,236 held tips as swinging strikes gives 31.95% instead. With tips separate, the counts were 7,269/24,841 four-seamers, 3,501/14,202 sinkers, 1,542/5,217 cutters, 5,898/17,293 sliders, 2,120/6,484 curves, 2,392/7,207 changeups and 1,017/2,929 splitters. The earlier pitch estimates lack raw swing counts. [Statcast's pitch arsenal leaderboard](https://baseballsavant.mlb.com/leaderboard/pitch-arsenal-stats) has player qualification filters. Averaging its player percentages would give small samples too much weight.
+
+On December 31, 2026, we checked the [Retrosheet regular-season logs](https://www.retrosheet.org/gamelogs/index.html) for 2022–26. The information used here was obtained free of charge from and is copyrighted by Retrosheet, www.retrosheet.org. The MLB column uses only the 2,429 games of 2026. Use [fields 10 and 11](https://www.retrosheet.org/gamelogs/glfields.txt) for the final scores. Use field 12 above 54 outs as the same proxy for extras as [the five-season comparison](mlb-balance-followup.md). Count each club once per game for batting totals and once per at-bat for batting average. The earlier note combined margins from other seasons with 2026 batting data.
+
+### Repeat the comparison
+
+Use Node 24. In a checkout of each revision, use the **same** reporting scripts, copying them in from this branch for the baseline. Provide separate empty output files and scratch storage for each revision. From the repository root, run the commands below. Replace the revision and output names for the candidate.
+
+```sh
+npx --no-install esbuild scripts/engine/season.ts --bundle --platform=node '--define:import.meta.env={}' --outfile=season.cjs
+node --experimental-webstorage --localstorage-file=baseline.storage season.cjs 5001 600 62c19f7a8 > baseline.jsonl
+yarn tsx scripts/engine/compareSeasons.ts baseline.jsonl candidate.jsonl
+```
+
+Each line contains one final score and raw observations. For a split run, concatenate the pieces in seed order. The comparison requires complete 40-game leagues, the same seeds in order and one revision per file. It pools opportunities before computing rates. The paired standard error comes from omitting one league at a time on both sides and recomputing the difference. With 15 leagues, the variance estimate is 14/15 times the sum of squared deviations of those differences from their mean. This describes sampling variation across leagues, without allowing any extra tolerance in the tests.
+
 ## Historical report from the unpublished patch
 
 The following observations belong to the previous experiment. They do not measure this reconstruction.
