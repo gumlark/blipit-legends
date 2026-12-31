@@ -45,6 +45,8 @@ describe("plays written by hand", () => {
       result: "fly_out",
     });
     expect([last.endsGame, last.after.gameOver]).toEqual([true, true]);
+    // The game itself also moves on to an inning that nobody plays.
+    expect(last.after).toMatchObject({ inning: 10, atBat: 0, outs: 0 });
     const winner = handPitch({
       before: handState({ inning: 9, atBat: 1, score: [1, 1] }),
       result: "homerun",

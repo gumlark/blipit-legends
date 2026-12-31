@@ -135,7 +135,7 @@ const basesAfter = (state: State, moves: RunnerMove[]): State["baseRunnerIds"] =
 
 const LAST = 9;
 type Ending = Pick<PitchEvent, "moves" | "outs" | "runs">;
-/** The book-keeping of one play. The next half inning isn't set up yet, as in the game's events. */
+/** The book-keeping of one play. After a third out the sides have changed, also when it ends the game. */
 const settle = (before: State, { moves, outs, runs }: Ending) => {
   const { atBat, inning } = before;
   const score = [...before.score] as State["score"];
@@ -159,7 +159,7 @@ const settle = (before: State, { moves, outs, runs }: Ending) => {
     baseLayout: ids.map((id) => Number(id !== null)) as State["baseLayout"],
     gameOver: endsGame,
   };
-  if (third && !endsGame)
+  if (third)
     Object.assign(after, {
       outs: 0,
       balls: 0,

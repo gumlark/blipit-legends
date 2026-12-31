@@ -18,7 +18,9 @@ import { finishMs } from "../conductor";
 import type { ClipLibrary } from "../recorded/library";
 import type { BoothLine, BoothRequest, CommentaryStyle } from "../types";
 import type { BanterHistory } from "../writer/banter/history";
+import { BANTER } from "../writer/banter/index";
 import { createCommentaryWriter } from "../writer/index";
+import { RADIO_SHOWS, TV_SHOWS } from "../writer/phrases/promos";
 import { estimateSeconds } from "../writer/words";
 
 /** Test-only: a matchup between two generated clubs with real names, and a stand-in director. */
@@ -211,6 +213,14 @@ export const asScript = (beats: SpokenBeat[]): string =>
       lines.map((l) => `${l.speaker === "color" ? "JIM" : "WALT "} [${beat}] ${l.text}`),
     )
     .join("\n");
+
+const TALK = new Set([
+  ...BANTER.flatMap((e) => e.lines.map((l) => l.text)),
+  ...[...TV_SHOWS, ...RADIO_SHOWS].flatMap(({ lines }) => lines),
+]);
+/** What is said about tonight's game. Their stories, arguments and promos are checked separately. */
+export const aboutTheGame = (beats: SpokenBeat[]): SpokenBeat[] =>
+  beats.map((b) => ({ ...b, lines: b.lines.filter((l) => !TALK.has(l.text)) }));
 
 /** What a call sounds like when somebody has scored. */
 export const RUN_WORDS =
