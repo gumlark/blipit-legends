@@ -41,6 +41,7 @@ export const mirrorPose = (p: BodyPose): BodyPose => ({
   gripR: p.gripL,
   ...(p.inGlove && { inGlove: p.inGlove }),
   batDir: p.batDir && mirrorVec(p.batDir),
+  ...(p.learned !== undefined && { learned: p.learned }),
   ...(p.blades && { blades: [mirrorQuat(p.blades[1]), mirrorQuat(p.blades[0])] as const }),
   ...(p.rolls && { rolls: [-p.rolls[1], -p.rolls[0]] as const }),
 });
