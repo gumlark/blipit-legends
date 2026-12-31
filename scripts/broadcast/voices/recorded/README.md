@@ -1,6 +1,8 @@
 # Recorded announcers
 
-The TV announcers in `public/broadcast/booth/` are performances made ahead of time by a voice model. Nothing here runs in the game or in a build; the MP3 files are committed.
+The existing Walt Brannigan and Jim Calder recordings in `public/broadcast/booth/` use the same [GPL-3.0-only license](../../../../LICENSE) as Baseball Legends. This applies to the audio. The table below lists the separate licenses of the tools.
+
+The TV and Radio announcers in `public/broadcast/booth/` are performances made ahead of time by a voice model. Nothing here runs in the game or in a build; the MP3 files are committed.
 
 | Part                                 | What it is                                                                                                                                                | License                        |
 | ------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------ |
