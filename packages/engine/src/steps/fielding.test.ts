@@ -48,6 +48,23 @@ describe("what the reviews of piece 3 found", () => {
     expect(wants(2.8 * LEG, 2)).toBe("advance");
   });
 
+  it("a runner who goes after a catch says that he tags up, not that he takes an extra base", () => {
+    const { play } = hitBall(setup, SINGLE, { on: [false, false, true] });
+    const runner = { ...play.runners[0]!, along: 3 * LEG, touched: 3 as const, pace: 0 };
+    const why = (caught: boolean) => {
+      const view: FieldView = {
+        dares: 0,
+        ...{ tick: 300, outs: 0, caught, throws: 0, going: null, forced: {}, intents: {} },
+        ...{ fielders: play.fielders, bunt: false, runners: [runner] },
+        ball: { mode: "loose", path: loosePath(0, 0.1, 300, [55, -75]) },
+      };
+      const intent = runnerBrain(view, readPlay(view), runner.id);
+      return intent.do === "advance" ? intent.why?.reason : intent.do;
+    };
+    expect(why(true)).toBe("tagUp");
+    expect(why(false)).toBe("extraBase");
+  });
+
   it("a runner told to stand between bases is walked up to and tagged", () => {
     const { play } = hitBall(setup, GROUNDER, { on: [false, true, false] });
     const runner = play.runners.find((r) => r.from === 2)!;
