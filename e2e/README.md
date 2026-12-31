@@ -107,28 +107,26 @@ inside `e2e/tests/visual/` or a new subdirectory.
 
 ## Architecture
 
-| Spec                                                | What it covers                                                         |
-| --------------------------------------------------- | ---------------------------------------------------------------------- |
-| `smoke.spec.ts`                                     | App loads, game starts, autoplay populates log                         |
-| `determinism.spec.ts`                               | Same seed → identical play-by-play (desktop Chromium only)             |
-| `save-load.spec.ts`                                 | Save, reload, load from the local library, autoplay resumes after load |
-| `modals.spec.ts`                                    | Exhibition Setup flow, Saves modal open/close, local load and delete   |
-| `manager-mode.spec.ts`                              | Manager Mode toggle, strategy selector, decision panel action          |
-| `notifications.spec.ts`                             | Notification permission + decision panel trigger (Chromium only)       |
-| `responsive-smoke.spec.ts`                          | Layout visible and non-zero on all 6 viewport projects                 |
-| `custom-team-editor.spec.ts`                        | Team editor: guide, team page, player screens, keyboard dragging       |
-| `custom-team-editor-mobile-and-regressions.spec.ts` | Mobile team editor regressions                                         |
-| `manage-teams-and-custom-game-flow.spec.ts`         | Full Create/Edit/Delete team + start custom game                       |
-| `stats.spec.ts`                                     | Live batting stats + play-by-play lines                                |
-| `batting-stats.spec.ts`                             | Stat-budget regression                                                 |
-| `stat-budget.spec.ts`                               | Stat-budget smoke                                                      |
-| `starting-pitcher-selection.spec.ts`                | Custom-game starting pitcher selector                                  |
-| `substitution.spec.ts`                              | Pinch hitter substitution flow                                         |
-| `qa-regression.spec.ts`                             | Miscellaneous QA regression tests                                      |
-| `visual/home-and-dialogs.visual.spec.ts`            | Home screen, Exhibition Setup page, Help modal                         |
-| `visual/game-ui.visual.spec.ts`                     | Scoreboard, team tab bar, player stats panel, saves modal              |
-| `visual/team-editor.visual.spec.ts`                 | Manage Teams, Create/Edit Team editors, pitcher selector               |
-| `visual/manager-decision.visual.spec.ts`            | Manager decision panel, pinch hitter dropdown                          |
+| Spec                                        | What it covers                                                         |
+| ------------------------------------------- | ---------------------------------------------------------------------- |
+| `smoke.spec.ts`                             | App loads, game starts, autoplay populates log                         |
+| `determinism.spec.ts`                       | Same seed → identical play-by-play (desktop Chromium only)             |
+| `save-load.spec.ts`                         | Save, reload, load from the local library, autoplay resumes after load |
+| `modals.spec.ts`                            | Exhibition Setup flow, Saves modal open/close, local load and delete   |
+| `manager-mode.spec.ts`                      | Manager Mode toggle, strategy selector, decision panel action          |
+| `notifications.spec.ts`                     | Notification permission + decision panel trigger (Chromium only)       |
+| `responsive-smoke.spec.ts`                  | Layout visible and non-zero on all 6 viewport projects                 |
+| `custom-team-editor.spec.ts`                | Team editor: guide, team page, player screens, keyboard dragging       |
+| `manage-teams-and-custom-game-flow.spec.ts` | Full Create/Edit/Delete team + start custom game                       |
+| `stats.spec.ts`                             | Live batting stats + play-by-play lines                                |
+| `stat-budget.spec.ts`                       | Stat-budget smoke                                                      |
+| `starting-pitcher-selection.spec.ts`        | Custom-game starting pitcher selector                                  |
+| `substitution.spec.ts`                      | Pinch hitter substitution flow                                         |
+| `qa-regression.spec.ts`                     | Miscellaneous QA regression tests                                      |
+| `visual/home-and-dialogs.visual.spec.ts`    | Home screen, Exhibition Setup page, Help modal                         |
+| `visual/game-ui.visual.spec.ts`             | Scoreboard, team tab bar, player stats panel, saves modal              |
+| `visual/team-editor.visual.spec.ts`         | Manage Teams, Create/Edit Team editors, pitcher selector               |
+| `visual/manager-decision.visual.spec.ts`    | Manager decision panel, pinch hitter dropdown                          |
 
 This table is a selective architecture index. The source of truth for active specs and project
 routing is `e2e/tests/` plus `playwright.config.ts`.
