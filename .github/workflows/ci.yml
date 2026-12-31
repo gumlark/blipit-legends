@@ -317,9 +317,9 @@ jobs:
     strategy:
       fail-fast: false
       # Bound this run without making other refs wait for the same part.
-      max-parallel: 6
+      max-parallel: 7
       matrix:
-        part: [counted, long 1/5, long 2/5, long 3/5, long 4/5, long 5/5]
+        part: [counted, long 1/6, long 2/6, long 3/6, long 4/6, long 5/6, long 6/6]
 
     steps:
       - name: Checkout
