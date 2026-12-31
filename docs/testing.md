@@ -22,10 +22,16 @@ Follows the [test pyramid](https://martinfowler.com/bliki/TestPyramid.html): man
 7. **Never mend a slow or unsteady test with a longer wait or a looser limit.** Wait for what the next step needs, or make the test do less for the same answer.
 8. **A new test has to fail when the code is broken.** Break the code by hand once and see it. That goes for a test you have just given a mock, too.
 
+## What is still slow
+
+The 97 slowest integration tests and all browser tests are listed one by one, each with its fix and how far it is: [slow-integration-tests.md](test-audit/slow-integration-tests.md) and [browser-tests.md](test-audit/browser-tests.md).
+
 ## What holds these rules
 
 - `src/test/no3D.ts` fails a unit test of the app or the broadcast package that loads Three.js or Rapier. `scripts/unit-tests-with-3d.json` lists the older files that still do. The list may only get shorter: a test fails when a file on it no longer needs to be there.
-- `scripts/slowUnitTests.ts` prints the slowest unit test files after every run, and fails the run on GitHub when a file goes over its limit. Mock what makes it slow, or cut it in two.
+- The helpers that play a whole game (`playGame`, `playOut`, `playEngineGame`, `simulateGame`) refuse to in a unit test. A new helper that plays one calls `onlyInIntegration` too.
+- `scripts/testTimes.ts` prints the slowest test files after every run, and fails the run on GitHub when a file goes over its limit, with its name. A unit test file may take 45 seconds. An integration test file may take a minute, or twice what `scripts/integration-seconds.json` has for it, and more on a machine where all of them are slower. Mock what makes a unit test slow. Start an integration test from saved plays, or cut it in two. Never raise the limit for one file.
+- The jobs on GitHub stop after 10 minutes of unit tests and 25 of a part of the integration tests, about twice what they need.
 - The commit hook runs every unit test that a change can reach, and names the integration tests it leaves to GitHub.
 - Coverage counts the unit tests only. Integration tests pass or fail, and have no part in it. The limits in each `vitest.config.ts` (the app's are in `vite.config.ts`) hold on every pull request. Each starts at what the unit tests really reach and only goes up, when a change adds tests. The app's goal is 85% of lines.
 - `scripts/what-to-check.mjs` decides which tests a pull request runs, and `scripts/integration-tests.mjs` deals the integration tests out over several machines. `src/__tests__/test-parts.test.ts` checks that each of them runs exactly once.

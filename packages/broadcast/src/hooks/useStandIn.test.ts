@@ -4,12 +4,11 @@ import type { PlayEvent } from "@feat/gameplay/context/playEvents";
 import { renderHook } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
-import { playGame } from "@test/helpers/broadcast";
-
 import { eyesFor, isPlaying } from "../components/eyesOptions";
+import { handState } from "../testing/handPlays.testHelper";
 import { useStandIn } from "./useStandIn";
 
-const { final } = playGame(5);
+const final = handState();
 const batter: EyesChoice = { kind: "role", role: "batter" };
 const [first, second, third] = ["one", "two", "three"];
 

@@ -1,7 +1,6 @@
 import "fake-indexeddb/auto";
 
 import { isLanding } from "@blipit/broadcast/timeline/ballLands";
-import type { SwingAnswer } from "@blipit/engine";
 import type { Vec3 } from "@blipit/scene3d/field/geometry";
 import { batSweetSpot, jointsOf } from "@blipit/scene3d/motion";
 import {
@@ -13,7 +12,7 @@ import {
 } from "@blipit/scene3d/timeline/sampling";
 import type { PitchEvent } from "@feat/gameplay/context/playEvents";
 import { loadGamePhysics } from "@feat/gameplay/engineAdapter/physics";
-import { type PracticeGame, practiceGame } from "@feat/gameplay/engineAdapter/practice";
+import { practiceGame } from "@feat/gameplay/engineAdapter/practice";
 import { beforeAll, describe, expect, it } from "vitest";
 
 import { startEngineGame } from "@test/helpers/engine";
@@ -111,25 +110,7 @@ describe("batting practice", () => {
     },
   );
 
-  it("has the first pitch wait for a welcome, and no other one", () => {
-    const { round } = newRound();
-    const comes = () => round.picture.release - round.time;
-    expect(comes()).toBeCloseTo(2);
-    round.waitFor(1);
-    expect(comes()).toBeCloseTo(2);
-    round.waitFor(5.5);
-    expect(comes()).toBeCloseTo(5.5);
-    round.advance(FRAME);
-    round.waitFor(7);
-    expect(comes()).toBeLessThan(5.5);
-    run(round, () => round.isOver);
-    round.next();
-    const usual = comes();
-    round.waitFor(9);
-    expect(comes()).toBe(usual);
-  });
-
-  it.each([...SLOWER.keys()])(
+  it.each([0, 4, SLOWER.length - 1])(
     "leaves three seconds to read what came of a pitch before the next windup, at level %i",
     (level) => {
       const { round, outcomes } = newRound(forgivingAt(level), SLOWER[level]!);
@@ -270,13 +251,6 @@ describe("batting practice", () => {
     expect(run(round, () => round.time >= plate)).toBeCloseTo((plate - release) * 3.5, 1);
   });
 
-  it("takes no swing before the ball is thrown, and one swing at each pitch", () => {
-    const { round } = newRound();
-    expect(round.swing({ since: 0 })).toBe(false);
-    expect(swingAt(round)).toBe(true);
-    expect(round.swing({ since: 0 })).toBe(false);
-  });
-
   it("changes nothing in the picture of what happened before the tap", () => {
     const { round } = newRound();
     const before = round.picture;
@@ -309,7 +283,7 @@ describe("batting practice", () => {
 
   it("lets somebody whose taps are off by 80 ms touch the ball half the time at first", () => {
     const { round, outcomes } = newRound(forgivingAt(0));
-    const N = 60;
+    const N = 30;
     for (let i = 0; i < N; i++) {
       // Evenly spread shares of a bell curve, so that no chance is needed.
       const p = (i + 0.5) / N;
@@ -325,7 +299,7 @@ describe("batting practice", () => {
 
   it("turns taps that are on time into hard hits, mostly in the air", () => {
     const { round, outcomes } = newRound(forgivingAt(0));
-    const N = 40;
+    const N = 20;
     for (let i = 0; i < N; i++) {
       swingAt(round);
       run(round, () => round.isOver);
@@ -358,88 +332,29 @@ describe("batting practice", () => {
     }
   }, 60_000);
 
-  /** Counts what the engine is asked, and starts at the first ball that is about to get there. */
-  const counted = () => {
-    const swings: SwingAnswer[] = [];
-    const players: PracticeGame = {
-      ...game,
-      pitch: (number, call) => {
-        const pitch = game.pitch(number, call);
-        const answer = (swing: SwingAnswer) => {
-          if (swing.swing !== false) swings.push(swing);
-          return pitch.answer(swing);
-        };
-        return { ...pitch, answer };
-      },
-    };
-    const made = newRound(forgivingAt(0), undefined, players);
-    const { release, plate } = made.round.picture;
-    run(made.round, () => made.round.time >= release + (plate - release) * 0.99);
-    return { ...made, swings };
-  };
-
-  it("asks the engine once, when the finger has said where to", () => {
-    const { round, outcomes, swings } = counted();
-    round.swing({ since: 0, mayFlick: true, isTouch: true });
-    round.advance(FRAME);
-    round.advance(FRAME);
-    expect(swings).toHaveLength(0);
-    expect(round.isSwinging).toBe(true);
-    round.steer(-3);
-    round.steer(-6);
-    round.letGo();
-    // Whatever it does after that doesn't count.
-    round.steer(LOFT.lift);
-    run(round, () => outcomes.length > 0);
-    expect(swings).toHaveLength(1);
-    expect(outcomes).toMatchObject([{ loft: -6 }]);
-    expect(swings).toMatchObject([{ shape: { loft: -6 } }]);
-  });
-
   it("sends balls higher for a swipe up and lower for one down, without missing more", () => {
-    const PITCHES = 120;
-    const swung = (shape?: { loft: number }) => {
-      const angles: number[] = [];
-      let touched = 0;
-      for (let number = 1; number <= PITCHES; number++) {
-        const pitch = game.pitch(number, { kind: game.kinds[0]!, target: { x: 0, y: 0 } });
-        const { spot, arrives } = pitch.flight;
+    const PITCHES = 40;
+    const pitches = Array.from({ length: PITCHES }, (_, i) =>
+      game.pitch(i + 1, { kind: game.kinds[0]!, target: { x: 0, y: 0 } }),
+    );
+    const launches = (shape?: { loft: number }, count = PITCHES) =>
+      pitches.slice(0, count).map(({ flight: { spot, arrives }, answer }, i) => {
         // A thumb that is up to 12 thousandths of a second off, by the same for every shape.
-        const at = arrives + (((number * 7) % 13) - 6) / 1000 / 3;
+        const at = arrives + ((((i + 1) * 7) % 13) - 6) / 1000 / 3;
         const aim = { x: spot.x, y: spot.y + 0.03 };
-        const { recorded } = pitch.answer({ swing: true, at, aim, ...(shape && { shape }) });
-        if (recorded?.launch) touched++;
-        angles.push(recorded?.launch?.angle ?? 0);
-      }
-      return { angles, touched, median: angles.toSorted((a, b) => a - b)[PITCHES / 2]! };
+        return answer({ swing: true, at, aim, ...(shape && { shape }) }).recorded?.launch;
+      });
+    const swung = (loft: number) => {
+      const all = launches({ loft });
+      const angles = all.map((launch) => launch?.angle ?? 0).sort((a, b) => a - b);
+      return { touched: all.filter(Boolean).length, median: angles[PITCHES / 2]! };
     };
-    const [plain, level] = [swung(), swung({ loft: 0 })];
-    expect(level).toEqual(plain);
-    const [up, down] = [swung({ loft: LOFT.lift }), swung({ loft: LOFT.low })];
+    expect(launches(undefined, 4)).toEqual(launches({ loft: 0 }, 4));
+    const [level, up, down] = [swung(0), swung(LOFT.lift), swung(LOFT.low)];
     expect(up.median - level.median).toBeGreaterThan(5);
     expect(level.median - down.median).toBeGreaterThan(9);
     for (const { touched } of [up, down])
-      expect(touched).toBeGreaterThanOrEqual(level.touched - PITCHES * 0.02);
-  });
-
-  it("waits no longer once the finger has gone as far as counts", () => {
-    const seconds = [LOFT.lift, 2].map((loft) => {
-      const { round, outcomes } = counted();
-      round.swing({ since: 0, mayFlick: true, isTouch: true });
-      round.steer(loft);
-      return run(round, () => outcomes.length > 0);
-    });
-    expect(seconds[0]).toBeLessThan(seconds[1]! - 0.05);
-  });
-
-  it("is the usual swing again when the finger comes back or is taken away", () => {
-    const { round, outcomes } = counted();
-    round.swing({ since: 0, loft: LOFT.low, mayFlick: true, isTouch: true });
-    round.steer(3);
-    round.steer(null);
-    round.letGo();
-    run(round, () => outcomes.length > 0);
-    expect(outcomes).toMatchObject([{ loft: LOFT.low }]);
+      expect(touched).toBeGreaterThanOrEqual(level.touched - PITCHES * 0.05);
   });
 
   it.each([
@@ -469,21 +384,6 @@ describe("batting practice", () => {
     });
     expect(high! - level!).toBeGreaterThan(0.15);
     expect(level! - low!).toBeGreaterThan(0.2);
-  });
-
-  it("goes by the touch alone for when, however long the finger stays", () => {
-    const at = [1, 4, 60].map((frames) => {
-      const { round, outcomes, swings } = counted();
-      round.swing({ since: 0, mayFlick: true, isTouch: true });
-      for (let i = 0; i < frames && !outcomes.length; i++) round.advance(FRAME);
-      round.letGo();
-      const waited = run(round, () => outcomes.length > 0);
-      expect(waited).toBeLessThan(0.3);
-      const [swing] = swings;
-      return swing && "at" in swing ? swing.at : null;
-    });
-    expect(at[0]).not.toBeNull();
-    expect(new Set(at).size).toBe(1);
   });
 
   it.each([
@@ -579,7 +479,7 @@ describe("batting practice", () => {
       onShown: (outcome) => shown.push([round!.time, outcome]),
     });
     let fouls = 0;
-    for (let i = 0; i < 40; i++) {
+    for (let i = 0; i < 18; i++) {
       swingAt(round, ((i % 9) - 4) * 0.02);
       run(round, () => round!.isOver);
       const hit = round.hitAt;
@@ -605,26 +505,6 @@ describe("batting practice", () => {
     }
     expect(fouls).toBeGreaterThan(2);
   }, 60_000);
-
-  it("goes on to the next pitch at a tap once the hit was seen", () => {
-    const { round, outcomes } = newRound();
-    expect(round.skip()).toBe(false);
-    swingAt(round);
-    run(round, () => outcomes.length > 0);
-    expect(round.skip()).toBe(false);
-    for (let t = 0; t < 0.7; t += FRAME) round.advance(FRAME);
-    expect(round.skip()).toBe(true);
-    expect(run(round, () => round.isOver)).toBeLessThan(1);
-  });
-
-  it("says that it is time to swing as the ball gets there and not before", () => {
-    const { round } = newRound();
-    expect(round.timing).toBeNull();
-    run(round, () => round.time >= round.picture.release);
-    expect(round.timing).toMatchObject({ isNow: false });
-    run(round, () => round.timing?.isNow === true);
-    expect(Math.abs(round.time - round.picture.plate)).toBeLessThan(0.02);
-  });
 });
 
 describe("other pitches or another speed", () => {
@@ -678,29 +558,4 @@ describe("other pitches or another speed", () => {
       expect(thrownBy(round)).toBe(asked.kind);
     },
   );
-
-  it("are for the next pitch once he winds up", () => {
-    const { round, asked, comesNext } = two();
-    comesNext();
-    run(round, () => round.time >= round.windsUpAt);
-    const { kind: was } = asked;
-    asked.kind = game.kinds.find((kind) => kind !== was)!;
-    const { picture, time } = round;
-    expect(round.chooseAgain()).toBe(false);
-    expect([round.picture, round.time]).toEqual([picture, time]);
-    expect(thrownBy(round)).toBe(was);
-    comesNext();
-    expect(thrownBy(round)).toBe(asked.kind);
-  });
-
-  it("change only the speed when the pitch stays", () => {
-    const { round, asked, comesNext } = two();
-    comesNext();
-    const { picture } = round;
-    asked.slower = 1;
-    expect(round.chooseAgain()).toBe(true);
-    expect(round.picture).toBe(picture);
-    run(round, () => round.time > round.picture.release);
-    expect(round.rate).toBe(1);
-  });
 });

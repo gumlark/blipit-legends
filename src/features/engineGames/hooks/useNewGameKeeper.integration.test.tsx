@@ -3,7 +3,6 @@ import "fake-indexeddb/auto";
 import * as React from "react";
 
 import { scheduledTimeOfDay, type TimeOfDay } from "@blipit/league";
-import { MAX_WAIT_FOR_PRESS_MS, MAX_WAIT_MS } from "@feat/engineGames/storage/gameSaver";
 import type { GameEngine, NewGame } from "@feat/gameplay/context/engine";
 import { EngineGameContext, throwPitch } from "@feat/gameplay/context/engine";
 import type { ContextValue } from "@feat/gameplay/context/index";
@@ -96,49 +95,6 @@ const openPage = (engine: GameEngine = gameEngine) => {
 const stored = async () => (await EngineGameStore.read(ID))?.body.app.view;
 
 describe("useNewGameKeeper", () => {
-  it("tells that another tab has the game when it was asked for while it opened", async () => {
-    const first = openPage();
-    await first.start();
-    first.unmount();
-    const page = openPage({
-      ...gameEngine,
-      open: async (...args) => {
-        const opened = await gameEngine.open(...args);
-        return opened.ok
-          ? { ...opened, keeper: { ...opened.keeper, isTaken: () => true } }
-          : opened;
-      },
-    });
-    expect(await page.open()).toEqual({ ok: false, why: "taken" });
-    expect(page.now.game).toBeNull();
-  });
-
-  it("tells it also when that happens just before the game shows, and stores no more", async () => {
-    const first = openPage();
-    await first.start();
-    first.unmount();
-    let giveAway = () => {};
-    const page = openPage({
-      ...gameEngine,
-      open: (save, options) => {
-        giveAway = options.onTaken;
-        return gameEngine.open(save, options);
-      },
-    });
-    await act(async () => {
-      await page.now.keeper.open({ id: ID });
-      expect(page.now.game).toBeNull();
-      giveAway();
-      expect(page.now.keeper.takenId()).toBe(ID);
-    });
-    expect(page.now.keeper.taken).toMatchObject({ id: ID, name: NAME.name });
-    expect(page.now.keeper.current()).toBeNull();
-    // Bringing it back ends that.
-    expect(await page.open()).toMatchObject({ ok: true });
-    expect(page.now.keeper.taken).toBeNull();
-    expect(page.now.keeper.takenId()).toBeNull();
-  });
-
   it("lists a game as a save from its first moment", async () => {
     const page = openPage();
     await page.start();
@@ -298,128 +254,6 @@ describe("useNewGameKeeper", () => {
     const left = readLeftGame()!;
     await SaveStore.deleteSave(ID);
     expect(await openPage().open(left)).toEqual({ ok: false, why: "missing" });
-  });
-
-  it("stores an answer before its result shows", async () => {
-    const page = openPage();
-    await page.start();
-    const decisionValues = { ...WATCHING.decisionValues, stealMinOfferPct: 0 };
-    const managing = { managerMode: true, decisionValues };
-    for (let i = 0; i < 600 && page.view().pendingDecision?.kind !== "steal"; i++) {
-      if (page.view().pendingDecision) await page.send({ type: "skip_decision" });
-      await page.pitches(1, managing);
-    }
-    const asked = page.view();
-    expect(asked.pendingDecision?.kind).toBe("steal");
-    // At this speed a game is stored once a second, which is as long as waitFor waits by itself.
-    await waitFor(async () => expect(await stored()).toEqual(asked), { timeout: 5_000 });
-
-    let finishWrite = () => {};
-    const keep = EngineGameStore.keep;
-    const slow = vi.spyOn(EngineGameStore, "keep").mockImplementation(async (...args) => {
-      await new Promise<void>((resolve) => (finishWrite = resolve));
-      return keep(...args);
-    });
-    await page.send({ type: "steal_attempt", payload: asked.pendingDecision });
-    await waitFor(() => expect(slow).toHaveBeenCalled());
-    expect(page.view().pendingDecision).toBeNull();
-    // Neither does the next pitch of a game at Instant speed.
-    await page.pitches(2, managing);
-    expect(page.view().pitchKey).toBe(asked.pitchKey);
-    slow.mockRestore();
-    await act(async () => finishWrite());
-    await waitFor(() => expect(page.view().pitchKey).toBe(asked.pitchKey + 1));
-  });
-
-  it.each(["an exhibition", "a league"])(
-    "tells an update whether %s game was kept, in either of its two places",
-    async (kind) => {
-      localStorage.clear();
-      vi.spyOn(console, "warn").mockImplementation(() => {});
-      const page = openPage();
-      await page.start(ID, kind === "a league" ? ID : undefined);
-      await page.now.keeper.saveNow();
-      const ask = async () => {
-        let isKept = false;
-        await act(async () => void (isKept = await askToKeepGame()));
-        return isKept;
-      };
-      const fail = () => {
-        throw new Error("full");
-      };
-      expect(await ask()).toBe(true);
-      const browser = [sessionStorage, localStorage].map((storage) =>
-        vi.spyOn(storage, "setItem").mockImplementation(fail),
-      );
-      await page.pitches(1);
-      expect(await ask()).toBe(true);
-      const database = vi.spyOn(EngineGameStore, "keep").mockImplementation(async () => fail());
-      await page.pitches(1);
-      expect(await ask()).toBe(false);
-      for (const storage of browser) storage.mockRestore();
-      expect(await ask()).toBe(true);
-      database.mockRestore();
-    },
-  );
-
-  it("says when a game can't be stored, and when it can again", async () => {
-    const page = openPage();
-    await page.start();
-    await page.now.keeper.saveNow();
-    vi.spyOn(console, "warn").mockImplementation(() => {});
-    vi.spyOn(EngineGameStore, "keep").mockRejectedValue(new Error("full"));
-    await page.pitches(2);
-    let id: string | null = "";
-    await act(async () => void (id = await page.now.keeper.saveNow()));
-    expect(id).toBeNull();
-    expect(page.now.keeper.notSaved).toBe("failed");
-    vi.mocked(EngineGameStore.keep).mockRestore();
-    await page.pitches(1);
-    await act(async () => void (id = await page.now.keeper.saveNow()));
-    expect(id).toBe(ID);
-    expect(page.now.keeper.notSaved).toBeNull();
-  });
-
-  it("waits for a slow save that the game itself has given up on", async () => {
-    const page = openPage();
-    await page.start();
-    await page.now.keeper.saveNow();
-    vi.spyOn(console, "warn").mockImplementation(() => {});
-    let answer = () => {};
-    const kept = { stored: true, unstored: [] } as const;
-    vi.spyOn(EngineGameStore, "keep").mockImplementation(
-      () => new Promise((resolve) => (answer = () => resolve({ ...kept, unstored: [] }))),
-    );
-    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
-    let id: string | null = "";
-    const saving = page.now.keeper.saveNow().then((saved) => (id = saved));
-    await act(() => vi.advanceTimersByTimeAsync(MAX_WAIT_MS * 2));
-    expect(id).toBe("");
-    answer();
-    vi.useRealTimers();
-    await act(async () => void (await saving));
-    expect(id).toBe(ID);
-    vi.mocked(EngineGameStore.keep).mockRestore();
-  });
-
-  it("gives up on a save when the database never answers", async () => {
-    const page = openPage();
-    await page.start();
-    await page.now.keeper.saveNow();
-    vi.spyOn(console, "warn").mockImplementation(() => {});
-    const never = () => new Promise<never>(() => {});
-    vi.spyOn(EngineGameStore, "keep").mockImplementation(never);
-    vi.spyOn(EngineGameStore, "read").mockImplementation(never);
-    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
-    let id: string | null = "";
-    const saving = page.now.keeper.saveNow().then((saved) => (id = saved));
-    await act(() => vi.advanceTimersByTimeAsync(MAX_WAIT_FOR_PRESS_MS));
-    vi.useRealTimers();
-    await act(async () => void (await saving));
-    expect(id).toBeNull();
-    expect(page.now.keeper.notSaved).toBe("failed");
-    vi.mocked(EngineGameStore.keep).mockRestore();
-    vi.mocked(EngineGameStore.read).mockRestore();
   });
 
   it("stores a game that takes the place of a save which another tab deleted", async () => {

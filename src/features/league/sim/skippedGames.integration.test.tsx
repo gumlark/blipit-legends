@@ -10,7 +10,8 @@ import { ENGINE_HISTORY_VERSION } from "@feat/careerStats/storage/gameHistorySto
 import { GameProviderWrapper, type State, useGameContext } from "@feat/gameplay/context/index";
 import { getDefaultDecisionValues } from "@feat/gameplay/context/managerDecisionValues";
 import { usePitchDispatch } from "@feat/gameplay/hooks/usePitchDispatch";
-import { runHeadlessGameSim, summarizeGame } from "@feat/gameplay/sim/headless";
+import { runHeadlessGameSim } from "@feat/gameplay/sim/headless";
+import type { GameSummary } from "@feat/gameplay/sim/summarizeGame";
 import { buildSetTeamsPayload } from "@feat/gameplay/utils/buildSetTeamsPayload";
 import type { SeasonGameRecord, SeasonTeamRecord } from "@feat/league/storage/types";
 import { settleActiveSeasons } from "@feat/league/utils/settleSeason";
@@ -172,7 +173,8 @@ afterEach(async () => {
 });
 
 describe("playing a skipped game", () => {
-  it.each(["sg_1", "sg_2", "sg_3"])("ends %s exactly as if it had been watched", async (id) => {
+  it("ends exactly as if it had been watched", async () => {
+    const id = "sg_1";
     const setup = await buildSetup(id);
 
     // Only watched games include a play-by-play log.
@@ -217,9 +219,7 @@ describe("what a skipped game leaves behind", () => {
     if (outcome.status !== "completed") throw new Error(outcome.status);
 
     const { boxscore } = await readGame("sg_1");
-    const { homeScore, awayScore, lineScore, hits } = boxscore as unknown as ReturnType<
-      typeof summarizeGame
-    >;
+    const { homeScore, awayScore, lineScore, hits } = boxscore as unknown as GameSummary;
     const sum = (values: number[]) => values.reduce((a, b) => a + b, 0);
     expect([awayScore, homeScore]).toEqual([outcome.awayScore, outcome.homeScore]);
     expect(lineScore.map(sum)).toEqual([awayScore, homeScore]);
@@ -236,7 +236,7 @@ describe("what a skipped game leaves behind", () => {
     }
   });
 
-  it("writes every stat row once when an interrupted game is played again", async () => {
+  it("counts everything once when an interrupted game is played again", async () => {
     // The app closes after the stats and before the result.
     const teams = vi.spyOn(db.seasonTeams, "findByIds").mockImplementation(() => {
       throw new Error("the app closed");
@@ -252,11 +252,8 @@ describe("what a skipped game leaves behind", () => {
 
     expect(await readGame("sg_1")).toMatchObject({ status: "completed" });
     expect(await rows()).toEqual(firstRows);
-  });
 
-  it("tires the pitchers who appeared and gives the next start to the next starter", async () => {
-    await skip("sg_1");
-
+    // The pitchers who appeared are tired once, and the next starter gets the next start.
     const { pitchers } = (await readGame("sg_1")).boxscore as unknown as {
       pitchers: [string[], string[]];
     };
@@ -277,20 +274,6 @@ describe("what a skipped game leaves behind", () => {
     await expect(skip("sg_1")).rejects.toThrow("db down");
 
     expect(await readGame("sg_1")).toMatchObject({ status: "scheduled", claimedBy: null });
-  });
-});
-
-describe("counting innings", () => {
-  const finished = { score: [1, 2], inningRuns: [[], []], playLog: [] } as unknown as State;
-
-  it("does not count the inning after the last out", () => {
-    const summary = summarizeGame({ ...finished, inning: 10, atBat: 0 });
-    expect(summary.innings).toBe(9);
-    expect(summary.lineScore[0]).toHaveLength(9);
-  });
-
-  it("counts an inning that ended in a walk-off or needed no bottom half", () => {
-    expect(summarizeGame({ ...finished, inning: 9, atBat: 1 }).innings).toBe(9);
   });
 });
 

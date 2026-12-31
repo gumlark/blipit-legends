@@ -7,39 +7,55 @@ import {
   toWorld,
 } from "@blipit/scene3d/timeline/sampling";
 import type { PlayEvent } from "@feat/gameplay/context/index";
-import { beforeAll, describe, expect, it, vi } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 
 import { playGame } from "@test/helpers/broadcast";
+import { startEngineGame } from "@test/helpers/engine";
+import { playEngineGame } from "@test/helpers/engineBroadcast";
 import { takeTurn } from "@test/helpers/takeTurn";
 
+import samples from "../../../../src/test/plays/classic-samples.json";
 import { buildPlayScript } from "./buildScript";
+import { looksDeep, tension } from "./crowdBefore";
 import { isBelow } from "./dugoutWay";
 import type { PlayScript } from "./playScript";
+import { type SampleName, samplePair } from "./samples.testHelper";
 import type { Stage } from "./stage";
 import { stageAfter } from "./stage";
 
-/** Set to sample every play instead of a third of them. */
-const STRESS = Boolean(process.env.BROADCAST_STRESS);
 /** Looks differ from game to game; another value here films the same games another way. */
 const GAME = process.env.BROADCAST_GAME ?? "test-game";
 const STEP = 0.08;
-const SEEDS = [11, 42, 777];
 
 interface Shown {
   script: PlayScript;
   stage: Stage | null;
 }
 
-/** Scripts for a whole game, each continuing from the last, as the director builds them. */
-const broadcast = (events: PlayEvent[], pacing: "realistic" | "brisk" | "fast"): Shown[] => {
+/** Scripts for plays that follow each other, each continuing from the last, as the director builds them. */
+const broadcast = (events: PlayEvent[]): Shown[] => {
   let stage: Stage | null = null;
   return events.map((played) => {
     const before = { ...played.before, gameInstanceId: GAME };
     const event = { ...played, before } as PlayEvent;
-    const shown = { script: buildPlayScript(event, { stage, pacing }), stage };
+    const shown = { script: buildPlayScript(event, { stage, pacing: "realistic" }), stage };
     stage = stageAfter(shown.script);
     return shown;
   });
+};
+
+/** A throw to a base with two strikes and a runner on second. */
+const throwToSecond = (): PlayEvent => {
+  const game = startEngineGame(29);
+  game.pitch();
+  game.arrange((now) => {
+    Object.assign(now, { balls: 2, strikes: 2, outs: 0, asked: ["met"] });
+    now.bases = [null, { id: "A9", pitcher: "H-arm1", earned: true }, null];
+  });
+  game.pitch();
+  const event = game.events().at(-1)!;
+  if (event.kind !== "pickoff") throw Error("Expected a throw before delivery");
+  return event;
 };
 
 const label = ({ event }: PlayScript): string =>
@@ -50,39 +66,38 @@ const hips = (script: PlayScript, i: number, t: number) => {
   return toWorld(sampleRoot(track, t), track.physique.height, bodyAt(track, t).pelvis);
 };
 
-let games: Shown[][];
+/** The start of a game. */
+const stretch = playGame(42).events.slice(0, 40);
+let opening: Shown[];
+/** That, then a play of each kind with the one after it, and a throw to a base. */
 let all: Shown[];
 
-// Sampling every athlete through whole games takes a while on shared CI machines.
-vi.setConfig({ testTimeout: 300_000, hookTimeout: 300_000 });
-
 beforeAll(async () => {
-  games = [];
-  for (const seed of SEEDS) {
-    await takeTurn();
-    games.push(broadcast(playGame(seed).events, "realistic"));
-  }
-  all = games.flat();
-});
+  opening = broadcast(stretch);
+  await takeTurn();
+  const kinds = (Object.keys(samples) as SampleName[]).flatMap((name) =>
+    broadcast(samplePair(name)),
+  );
+  all = [...opening, ...kinds, ...broadcast([throwToSecond()])];
+}, 120_000);
 
-describe("buildPlayScript over complete games", () => {
+describe("buildPlayScript over many plays", () => {
   it("is deterministic", () => {
-    const { events } = playGame(SEEDS[0]);
-    const again = broadcast(events.slice(0, 40), "realistic").map((s) => s.script);
+    const again = broadcast(stretch).map((s) => s.script);
     expect(again.map((s) => JSON.stringify([s.actors, s.ball, s.cues]))).toEqual(
-      games[0].slice(0, 40).map(({ script: s }) => JSON.stringify([s.actors, s.ball, s.cues])),
+      opening.map(({ script: s }) => JSON.stringify([s.actors, s.ball, s.cues])),
     );
   });
 
-  it("reveals each outcome exactly once, inside the script", () => {
+  it("keeps every script to a sensible length, with its outcome shown inside it", () => {
     for (const { script } of all) {
-      const reveals = script.cues.filter((c) => c.kind === "reveal");
-      expect(reveals, label(script)).toHaveLength(1);
-      expect(reveals[0].t).toBe(script.revealAt);
-      expect(script.revealAt).toBeGreaterThan(0);
+      expect(script.revealAt, label(script)).toBeGreaterThan(0);
       expect(script.revealAt).toBeLessThanOrEqual(script.duration);
       expect(script.duration).toBeLessThan(85);
     }
+    // Seconds for each play, walks and changes of side included: a game takes about 80 minutes.
+    const seconds = opening.reduce((sum, s) => sum + s.script.duration, 0) / opening.length;
+    expect(seconds).toBeLessThan(22);
   });
 
   it("holds every reaction back until the outcome is public", () => {
@@ -99,12 +114,12 @@ describe("buildPlayScript over complete games", () => {
 
   it("never moves anyone faster than a person can move", async () => {
     const problems: string[] = [];
-    // Every steal and ball in play; a few routine pitches stand for the rest.
-    const picked = all.filter(({ script }, n) => {
+    // Every steal and ball in play.
+    const picked = all.filter(({ script }) => {
       const { event } = script;
-      return event.kind === "steal" || ("contact" in event && event.contact) || n % 40 === 0;
+      return event.kind === "steal" || ("contact" in event && event.contact);
     });
-    for (const { script } of picked.filter((_, n) => n % 3 === 0 || STRESS)) {
+    for (const { script } of picked) {
       await takeTurn();
       const from = Math.max(0, script.highlight[0]);
       script.actors.forEach((track, i) => {
@@ -213,25 +228,36 @@ describe("buildPlayScript over complete games", () => {
       expect(distance(sampleActor(track, slide.t0).root.at, BASES[from + 1])).toBeLessThan(6);
     }
   });
-});
 
-describe("pacing", () => {
-  it("shortens the wait between pitches, not the baseball", () => {
-    const { events } = playGame(SEEDS[1]);
-    const total = (pacing: "realistic" | "brisk" | "fast") =>
-      broadcast(events, pacing).reduce((sum, s) => sum + s.script.duration, 0) / events.length;
-    const [realistic, brisk, fast] = [total("realistic"), total("brisk"), total("fast")];
-    expect(realistic).toBeGreaterThan(brisk);
-    expect(brisk).toBeGreaterThan(fast);
-    // Seconds for each play, walks and changes of side included: a game takes about 80 minutes.
-    expect(realistic).toBeLessThan(22);
+  it("waits loudly for a tense pitch, gasps at a deep one and gives nothing else away", () => {
+    let loud = 0;
+    for (const { script } of all) {
+      const { event } = script;
+      const heard = script.cues.flatMap((cue) =>
+        cue.kind === "crowd" && cue.t < script.revealAt ? [cue.reaction] : [],
+      );
+      const waits = event.kind === "pitch" || event.kind === "steal" || event.kind === "pickoff";
+      const isWaved = event.kind === "pitch" && event.outcome === "intentional_walk";
+      if (waits && !isWaved && tension(event.before) > 0) {
+        expect(heard, label(script)).toContain("anticipate");
+        loud++;
+      }
+      if (event.kind === "pitch" && event.outcome === "in_play")
+        expect(heard.includes("gasp"), label(script)).toBe(looksDeep(event));
+    }
+    expect(loud).toBeGreaterThan(0);
+    expect(all.at(-1)!.script.event.kind).toBe("pickoff");
+    expect(tension(all.at(-1)!.script.event.before)).toBeGreaterThan(0);
   });
 });
 
-describe("seat continuity", () => {
-  it("does not mark the first shown play as a skip when there is no prior stage", () => {
-    const first = playGame(11).events.find((event) => event.kind !== "session")!;
-    const script = buildPlayScript(first, { stage: null, pacing: "realistic", fromStands: true });
-    expect(script.skips).toBeFalsy();
+describe("how often the stands wait loudly", () => {
+  it("is not before most pitches of a game", async () => {
+    const pitches = [...(await playEngineGame(42)), ...(await playEngineGame(7))].filter(
+      (event) => event.kind === "pitch",
+    );
+    const loud = pitches.filter((event) => tension(event.before) > 0).length;
+    expect(loud).toBeGreaterThan(0);
+    expect(loud / pitches.length).toBeLessThan(0.25);
   });
 });

@@ -2,6 +2,11 @@
 
 Every release of BlipIt Baseball Legends, newest first. Releases began in December 2026.
 
+## 4.3.0
+
+- Walt and Jim repeat themselves less: the calls you hear most, and the ones in batting practice, now come in up to three readings.
+- Almost every call by Walt and Jim now comes in at least two readings, the ones with player names included.
+
 ## 4.2.0
 
 - Batting practice has captions: read what Walt says, also with the sound off. They use the same setting as 3D games, on the Picture, sound and captions page of practice's pause menu.

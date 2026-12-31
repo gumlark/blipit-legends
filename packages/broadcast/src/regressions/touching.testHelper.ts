@@ -10,7 +10,6 @@ import {
 } from "@blipit/scene3d/field/geometry";
 import { groundHeight } from "@blipit/scene3d/field/ground";
 import { BAT, GRIP, handPoint } from "@blipit/scene3d/motion/skeleton";
-import { CameraRig } from "@blipit/scene3d/renderer/cameras/CameraRig";
 import {
   bottomHand,
   sampleActor,
@@ -19,7 +18,6 @@ import {
   toWorld,
 } from "@blipit/scene3d/timeline/sampling";
 import type { ActorTrack } from "@blipit/scene3d/timeline/types";
-import { PerspectiveCamera, Vector3 } from "three";
 
 import type { PlayScript } from "../timeline/playScript";
 import { isShown, jointsOf, segmentAt } from "./games.testHelper";
@@ -47,8 +45,6 @@ export interface Touch {
   deepest: number;
   /** When it is deepest. */
   at: number;
-  /** Largest size in the television picture, in lines of a 1080 line screen; 0 out of view. */
-  seen: number;
   last: number;
 }
 
@@ -74,8 +70,10 @@ const along = (a: Vec3, b: Vec3, k: number): Vec3 => [
 ];
 const clamp = (v: number): number => Math.min(1, Math.max(0, v));
 
-/** Metres between two sticks' middles, and where that is. */
-const between = (p: Stick, q: Stick): { gap: number; at: Vec3 } => {
+const length = ({ a, b }: Stick): number => Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
+
+/** Metres between two sticks' middles. */
+const between = (p: Stick, q: Stick): number => {
   const d1 = sub(p.b, p.a);
   const d2 = sub(q.b, q.a);
   const r = sub(p.a, q.a);
@@ -101,7 +99,7 @@ const between = (p: Stick, q: Stick): { gap: number; at: Vec3 } => {
   }
   const x = along(p.a, p.b, s);
   const y = along(q.a, q.b, t);
-  return { gap: Math.hypot(...sub(x, y)), at: along(x, y, 0.5) };
+  return Math.hypot(...sub(x, y));
 };
 
 interface Body {
@@ -174,27 +172,22 @@ const bodyOf = (track: ActorTrack, t: number): Body => {
   return { sticks, bat };
 };
 
+/** Whether two sticks are too far apart to touch, wherever they point. Most are. */
+const isFar = (p: Stick, q: Stick): boolean => {
+  const apart = [0, 1, 2].map((n) => (p.a[n] + p.b[n] - q.a[n] - q.b[n]) / 2) as unknown as Vec3;
+  const reach = (length(p) + length(q)) / 2 + p.r + q.r;
+  return dot(apart, apart) > reach * reach;
+};
+
 /** Metres of overlap that count: less is cloth against cloth. */
 const LEAST = { people: 0.02, ball: 0.015, bat: 0.015, ground: 0.035, base: 0.03, fence: 0.03 };
 const NEAR = 2.3;
 const BAG_TOP = 0.064;
 
-const camera = new PerspectiveCamera(30, 16 / 9, 0.3, 900);
-
 export const touchesIn = (script: PlayScript, step = 1 / 15): Touch[] => {
   const open = new Map<string, Touch>();
   const done: Touch[] = [];
-  const rig = new CameraRig(camera);
-  const seenAt = (p: Vec3, depth: number): number => {
-    const v = new Vector3(...p);
-    const far = v.distanceTo(camera.position);
-    v.project(camera);
-    if (Math.abs(v.x) > 1 || Math.abs(v.y) > 1 || v.z > 1) return 0;
-    return ((depth / far / (2 * Math.tan((camera.fov * Math.PI) / 360))) * 1080) | 0;
-  };
   for (let t = 0; t < script.duration; t += step) {
-    rig.update({ script, time: t, replaying: false }, "auto", step);
-    camera.updateMatrixWorld();
     const seq = script.event.seq;
     const report = (
       kind: Touch["kind"],
@@ -202,17 +195,14 @@ export const touchesIn = (script: PlayScript, step = 1 / 15): Touch[] => {
       parts: string,
       motions: string,
       depth: number,
-      at: Vec3,
     ): void => {
       if (depth < LEAST[kind]) return;
       const key = `${kind}|${who}|${parts}`;
-      const seen = seenAt(at, depth);
       const known = open.get(key);
       if (known && t - known.last < (who.includes("bench") ? 2.5 : 0.2)) {
         // More than one end of a limb can be in there at once.
         if (t > known.last) known.seconds += step;
         known.last = t;
-        known.seen = Math.max(known.seen, seen);
         if (depth > known.deepest) Object.assign(known, { deepest: depth, at: t, motions });
         return;
       }
@@ -227,7 +217,6 @@ export const touchesIn = (script: PlayScript, step = 1 / 15): Touch[] => {
         seconds: step,
         deepest: depth,
         at: t,
-        seen,
         last: t,
       });
     };
@@ -251,15 +240,15 @@ export const touchesIn = (script: PlayScript, step = 1 / 15): Touch[] => {
         if (bench && Math.round(t / step) % 30) continue;
         let deepest = 0;
         let which = "";
-        let spot: Vec3 = [0, 0, 0];
         for (const p of body(i).sticks)
           for (const q of body(k).sticks) {
-            const { gap, at } = between(p, q);
+            if (isFar(p, q)) continue;
+            const gap = between(p, q);
             const depth = p.r + q.r - gap;
-            if (depth > deepest) [deepest, which, spot] = [depth, `${p.part}/${q.part}`, at];
+            if (depth > deepest) [deepest, which] = [depth, `${p.part}/${q.part}`];
           }
         const who = `${one.role}+${there[k].role}`;
-        report("people", who, "", `${does(i)}+${does(k)} ${which}`, deepest, spot);
+        report("people", who, "", `${does(i)}+${does(k)} ${which}`, deepest);
         for (const [a, b] of [
           [i, k],
           [k, i],
@@ -267,14 +256,13 @@ export const touchesIn = (script: PlayScript, step = 1 / 15): Touch[] => {
           const { bat } = body(a);
           if (!bat) continue;
           for (const q of body(b).sticks) {
-            const { gap, at } = between(bat, q);
+            const gap = between(bat, q);
             report(
               "bat",
               `${there[a].role}>${there[b].role}`,
               "",
               `${does(a)}+${does(b)} ${q.part}`,
               bat.r + q.r - gap,
-              at,
             );
           }
         }
@@ -283,8 +271,8 @@ export const touchesIn = (script: PlayScript, step = 1 / 15): Touch[] => {
         const point: Stick = { part: "ball", a: ball, b: ball, r: BALL_RADIUS };
         for (const q of body(i).sticks) {
           if (q.part === "glove" || q.part === "hand") continue;
-          const { gap, at } = between(point, q);
-          report("ball", one.role, "", `${does(i)} ${q.part}`, point.r + q.r - gap, at);
+          const gap = between(point, q);
+          report("ball", one.role, "", `${does(i)} ${q.part}`, point.r + q.r - gap);
         }
       }
       // Ground, bases and fence only for who is on the field, every other time.
@@ -302,7 +290,6 @@ export const touchesIn = (script: PlayScript, step = 1 / 15): Touch[] => {
             "",
             `${does(i)} ${q.part}`,
             groundHeight(p[0], p[2]) - (p[1] - q.r * 0.6),
-            p,
           );
           if (bag >= 0) {
             const [cx, cz] = [BASES[bag][0] + bagInset(bag + 1), BASES[bag][1]];
@@ -311,13 +298,13 @@ export const touchesIn = (script: PlayScript, step = 1 / 15): Touch[] => {
             const [u, v] = [(dx + dz) / Math.SQRT2, (dx - dz) / Math.SQRT2];
             const inside = BAG_HALF - Math.max(Math.abs(u), Math.abs(v));
             const under = BAG_TOP - (p[1] - q.r * 0.6);
-            report("base", one.role, "", `${does(i)} ${q.part}`, Math.min(inside, under), p);
+            report("base", one.role, "", `${does(i)} ${q.part}`, Math.min(inside, under));
           }
           if (nearFence && p[1] < FENCE_HEIGHT) {
             const beyond = Math.hypot(p[0], p[2]) - fenceDistance(Math.atan2(p[0], -p[2])) + q.r;
             // Relievers come out through the gate, and behind the fence is their own pen.
             const pen = one.role === "relief" && (beyond > 0.3 || GATES.some((gate) => Math.hypot(p[0] - gate[0], p[2] - gate[1]) < 1.6)); // prettier-ignore
-            if (!pen) report("fence", one.role, "", `${does(i)} ${q.part}`, beyond, p);
+            if (!pen) report("fence", one.role, "", `${does(i)} ${q.part}`, beyond);
           }
         }
     });

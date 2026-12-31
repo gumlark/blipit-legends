@@ -1,10 +1,9 @@
 import { inningCell } from "@blipit/scene3d/renderer/ballpark/screenPages";
-import { createProgramme } from "@blipit/scene3d/renderer/ballpark/screenShow";
 import type { TeamLook } from "@blipit/scene3d/renderer/types";
+import type { State } from "@feat/gameplay/context/index";
 import { describe, expect, it } from "vitest";
 
-import { makeMatchupState, playGame } from "@test/helpers/broadcast";
-
+import { handPitch, handPlays, handState } from "../../testing/handPlays.testHelper";
 import { scoreboardFeed } from "./boardStats";
 
 const LOOKS = ["AWY", "HOM"].map((abbreviation, i) => ({
@@ -16,11 +15,9 @@ const LOOKS = ["AWY", "HOM"].map((abbreviation, i) => ({
 
 const ABOUT = { game: "abc", pacing: "realistic" } as const;
 
-const sum = (numbers: readonly number[]): number => numbers.reduce((a, b) => a + b, 0);
-
 describe("scoreboardFeed", () => {
   it("starts empty", () => {
-    const { stats, score } = scoreboardFeed(makeMatchupState(), LOOKS, ABOUT);
+    const { stats, score } = scoreboardFeed(handState(), LOOKS, ABOUT);
     expect(score).toEqual([0, 0]);
     expect(stats).toMatchObject({ hits: [0, 0], homers: [0, 0], strikeouts: [0, 0], final: false });
     expect(stats!.batter.today).toBeNull();
@@ -29,73 +26,55 @@ describe("scoreboardFeed", () => {
 
   it("has the weather of the line score, and none for a game from before there was any", () => {
     const weather = { temperatureF: 82, windMph: 9, windTowardDeg: 0, wetness: 0.4 };
-    expect(scoreboardFeed({ ...makeMatchupState(), weather }, LOOKS, ABOUT).weather).toEqual({
+    expect(scoreboardFeed({ ...handState(), weather }, LOOKS, ABOUT).weather).toEqual({
       degrees: 82,
       feel: "Warm",
       wind: "wind blowing out to center",
       damp: true,
     });
-    const old = scoreboardFeed({ ...makeMatchupState(), weather: null }, LOOKS, ABOUT);
+    const old = scoreboardFeed({ ...handState(), weather: null }, LOOKS, ABOUT);
     expect(old).not.toHaveProperty("weather");
   });
 
-  it("adds up after every play of whole games", () => {
-    for (const seed of [11, 23]) {
-      const { events, final } = playGame(seed);
-      for (const { after } of events) {
-        const { stats, score, inning } = scoreboardFeed(after, LOOKS, ABOUT);
-        expect(stats!.runs.map(sum)).toEqual(score);
-        expect(Math.max(...stats!.runs.map((line) => line.length))).toBeLessThanOrEqual(inning);
-        expect(stats!.runs.flat().every(Number.isInteger)).toBe(true);
-        for (const team of [0, 1] as const)
-          expect(stats!.hits[team]).toBeGreaterThanOrEqual(stats!.homers[team]);
-      }
-      const last = scoreboardFeed(final, LOOKS, ABOUT);
-      // A strikeout belongs to the side that was pitching.
-      const struckOut = (team: 0 | 1) => final.strikeoutLog.filter((k) => k.team === team).length;
-      expect(last.stats!.strikeouts).toEqual([struckOut(1), struckOut(0)]);
-      expect(last.stats!.final).toBe(true);
-    }
+  it("adds up hits, homers, strikeouts and runs for each side", () => {
+    const [out, caught] = [{ result: "strikeout" }, { result: "fly_out" }] as const;
+    const plays = handPlays(
+      handState(),
+      ...([{ result: "homerun" }, { result: "double" }, { result: "walk" }] as const),
+      ...[out, out, caught],
+      ...[{ result: "single" } as const, out, caught, caught],
+      ...[out, caught],
+    );
+    const { stats, score, inning } = scoreboardFeed(plays.at(-1)!.after, LOOKS, ABOUT);
+    expect([score, inning]).toEqual([[1, 0], 2]);
+    // A walk is no hit, and a strikeout belongs to the side that was pitching.
+    expect(stats).toMatchObject({
+      ...{ runs: [[1], []], hits: [2, 1], homers: [1, 0], strikeouts: [1, 3], final: false },
+    });
   });
 
-  it("never leaves the page between innings up once a pitch has been thrown", () => {
-    let breaks = 0;
-    for (const seed of [101, 212, 286]) {
-      const programme = createProgramme();
-      playGame(seed).events.forEach(({ kind, before, after }, i) => {
-        if (i === 0) programme.follow(scoreboardFeed(before, LOOKS, ABOUT), 0);
-        programme.follow(scoreboardFeed(after, LOOKS, ABOUT), (i + 1) * 20);
-        const turned = before.inning !== after.inning || before.atBat !== after.atBat;
-        const { kind: page } = programme.at((i + 1) * 20 + 15).page;
-        const between = ["break", "show", "commercial"].includes(page);
-        if (between) breaks++;
-        if (kind === "pitch" && !turned) expect(between, `${seed}: play ${i}`).toBe(false);
-      });
-      expect(programme.at(1e6).page.kind).toBe("final");
-    }
-    expect(breaks).toBeGreaterThan(30);
+  it("shows an inning without a run as a nought", () => {
+    // The game leaves such an inning out.
+    const inningRuns: State["inningRuns"] = [Object.assign([], { 1: 2 }), []];
+    const { stats } = scoreboardFeed({ ...handState(), inningRuns }, LOOKS, ABOUT);
+    expect(stats!.runs).toEqual([[0, 2], []]);
   });
 
   it("marks the last half as not needed when the home side has already won", () => {
-    let spared = 0;
-    for (let seed = 101; seed < 131 && spared < 2; seed++) {
-      const { events, final } = playGame(seed);
-      const batted = events.some(
-        ({ kind, before }) => kind === "pitch" && before.atBat === 1 && before.inning >= 9,
-      );
-      const feed = scoreboardFeed(final, LOOKS, ABOUT);
-      const last = inningCell(feed, 1, feed.inning);
-      if (batted) expect(last).toMatch(/\d/);
-      else {
-        spared++;
-        expect(last).toBe("X");
-      }
-    }
-    expect(spared).toBeGreaterThan(0);
+    const lastOf = (atBat: 0 | 1, home: number) => {
+      const game = { inning: 9, atBat, outs: 2, score: [2, home], inningRuns: [[2], [home]] };
+      const before = handState(game as Partial<State>);
+      const { after } = handPitch({ before, result: "strikeout" });
+      const feed = scoreboardFeed(after, LOOKS, ABOUT);
+      expect(feed.stats!.final).toBe(true);
+      return inningCell(feed, 1, 9);
+    };
+    expect(lastOf(0, 3)).toBe("X");
+    expect(lastOf(1, 1)).toBe("0");
   });
 
   it("leaves innings out when an old save does not know them", () => {
-    const feed = scoreboardFeed({ ...makeMatchupState(), score: [3, 1], inning: 5 }, LOOKS, ABOUT);
+    const feed = scoreboardFeed({ ...handState(), score: [3, 1], inning: 5 }, LOOKS, ABOUT);
     expect(inningCell(feed, 0, 2)).toBeNull();
   });
 });
