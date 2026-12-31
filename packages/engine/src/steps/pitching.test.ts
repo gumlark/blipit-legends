@@ -13,7 +13,7 @@ import type {
   Umpire,
 } from "../contract";
 import { arsenalOf, PITCH_KINDS, playerOf } from "../people";
-import { guessArrival, ruleOnCheck, swingAt, umpireSeesStrike } from "../physics";
+import { canAskOnCheck, guessArrival, ruleOnCheck, swingAt, umpireSeesStrike } from "../physics";
 import { diceFor } from "../random";
 import { openSaved, saveGame, startRunning } from "../save";
 import { type PitchSeen, testSetup, throwAtBats } from "../testing";
@@ -110,7 +110,9 @@ describe("a call", () => {
 
 describe("a checked swing", () => {
   const ruled = (reach: number, side: Hand, crew?: Setup["umpires"]) =>
-    Array.from({ length: 500 }, (_, i) => ruleOnCheck(reach, side, crew, diceFor(4, i)));
+    Array.from({ length: 500 }, (_, i) =>
+      ruleOnCheck(reach, side, crew, diceFor(4, i), () => "ball"),
+    );
 
   it("is ruled on down the line only when it is close", () => {
     for (const side of ["R", "L"] as const) {
@@ -134,6 +136,97 @@ describe("a checked swing", () => {
     };
     expect(wrong(0)).toBe(0);
     expect(wrong(90)).toBeGreaterThan(wrong(40) + 0.05);
+  });
+
+  it("requires a ball and a timely request, including the half-ending exception", () => {
+    for (const call of ["calledStrike", "swingingStrike", "hitBatter", "foul", "inPlay"] as const)
+      expect(canAskOnCheck(call, "beforePlay")).toBe(false);
+    expect(canAskOnCheck("ball", "beforePlay")).toBe(true);
+    expect(canAskOnCheck("ball", "halfEndingPlay")).toBe(true);
+    for (const when of ["playAttempted", "nextPitch", "fieldCleared"] as const)
+      expect(canAskOnCheck("ball", when)).toBe(false);
+  });
+
+  it("asks through home without knowing the answer", () => {
+    const observe = (
+      initial: "ball" | "calledStrike" | "hitBatter",
+      base: number,
+      catcher = 0,
+      manager = 0,
+    ) => {
+      const order: string[] = [];
+      const eyes: Record<string, number> = {
+        checkEye: 0,
+        catcherEye: catcher,
+        managerEye: manager,
+        appealEye: base,
+      };
+      const dice = {
+        ...diceFor(4, 1),
+        normal: (key: string | number = "") => {
+          order.push(String(key));
+          return eyes[key];
+        },
+      };
+      const check = ruleOnCheck(0.5, "L", undefined, dice, () => {
+        order.push(initial);
+        return initial;
+      });
+      return { order, check };
+    };
+    for (const call of ["calledStrike", "hitBatter"] as const)
+      expect(observe(call, 1).order).toEqual(["checkEye", call]);
+    expect(observe("ball", 1, -4, -4).order).toEqual([
+      "checkEye",
+      "ball",
+      "catcherEye",
+      "managerEye",
+    ]);
+    for (const base of [-1, 1]) {
+      expect(observe("ball", base)).toMatchObject({
+        order: ["checkEye", "ball", "catcherEye", "appealEye"],
+        check: {
+          by: "third",
+          went: base > 0,
+          appeal: { initial: "ball", via: "plate", requestedBy: "catcher" },
+        },
+      });
+      expect(observe("ball", base, -4).check.appeal?.requestedBy).toBe("manager");
+    }
+  });
+
+  it("settles a full count once and keeps a steal live on a reversal", () => {
+    const fresh = createGame(setup);
+    const { batting, teams } = fresh.now;
+    const id = teams[batting].batting[8]!;
+    const pitcher = teams[fielding(fresh)].fielders.P;
+    const bases: Situation["bases"] = [{ id, pitcher, earned: true }, null, null];
+    const spot = { x: 0, y: 1.5 };
+    const flight: PitchFlight = { kind: "fastball", speed: 42, arrives: 0.4, spot, seen: spot };
+    const swing = { swing: "check" as const, at: flight.arrives, aim: spot };
+    const phase = { at: "plate" as const, flight, swing, bunt: false };
+    const answers = new Set<boolean>();
+    for (let pitchNo = 1; pitchNo <= 48 && answers.size < 2; pitchNo++) {
+      const now = { ...fresh.now, balls: 3, strikes: 2, bases, going: id, pitchNo };
+      const game = { ...fresh, now, phase };
+      const { events } = advance(game, { until: "pitch" });
+      const calls = events.filter((e) => e.type === "call");
+      const check = calls[0]?.check;
+      if (!check?.appeal) continue;
+      answers.add(check.went);
+      expect(calls).toHaveLength(1);
+      expect(calls[0]).toMatchObject({
+        count: { balls: 3, strikes: 2 },
+        call: check.went ? "swingingStrike" : "ball",
+      });
+      const over = events.find((e) => e.type === "playOver");
+      expect(over).toMatchObject(
+        check.went
+          ? { ruling: { batter: "strikeout" }, steal: { runner: id } }
+          : { ruling: { batter: "walk" } },
+      );
+    }
+    expect(answers.size).toBe(2);
   });
 
   it("never refers a strike down the middle or a hit batter down the line", () => {
