@@ -1,9 +1,19 @@
 import { Hit } from "@shared/constants/hitTypes";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { makeState } from "@test/testHelpers";
 
-import { chalkWear, plateDirt } from "./chalkWear";
+import { chalkWear, plateAt, plateDirt, slideMemory, slideWear } from "./chalkWear";
+import type { PlayScript } from "./playScript";
+
+// A runner who goes straight down the line toward home, a metre a second.
+vi.mock("@blipit/scene3d/timeline/sampling", () => ({
+  sampleRoot: (track: { path?: unknown }, t: number) => {
+    // The real one reads the way the actor goes.
+    if (!track.path) throw new Error("a whole track is needed");
+    return { at: [8 - t, 0] };
+  },
+}));
 
 const out = (n: number) => ({
   team: (n % 2) as 0 | 1,
@@ -54,7 +64,7 @@ describe("the chalk's wear", () => {
     const gone = (turns: number) => {
       const marks = chalkWear(after(turns));
       const spots = [0.5, 0.7, 0.9, 1.1, 1.3, 1.5].flatMap((x) => [x, -x]);
-      return spots.filter((x) => rubbed(marks, x, 0.7) > 0.5).length / spots.length;
+      return spots.filter((x) => rubbed(marks, x, 0.65) > 0.5).length / spots.length;
     };
     expect(gone(8)).toBeLessThan(0.15);
     expect(gone(72)).toBeGreaterThan(0.6);
@@ -98,5 +108,45 @@ describe("the dirt on home plate", () => {
     ].map((state) => plateDirt(state).amount);
     expect([...batters].sort((a, b) => a - b)).toEqual(batters);
     expect(batters[3] - batters[1]).toBeGreaterThan(0.5);
+  });
+});
+
+const slide = (pitchKey: number, game = "a game", motion = "slide_feet") =>
+  ({
+    event: { before: { gameInstanceId: game, pitchKey } },
+    actors: [{ role: "R3", path: [], segments: [{ motion, t0: 4, t1: 6 }] }],
+  }) as unknown as PlayScript;
+
+describe("the path a slide wipes", () => {
+  it("is long, grows as the body goes and then stays", () => {
+    expect(slideWear(slide(1), 4)).toEqual([]);
+    const [half, whole] = [slideWear(slide(1), 5), slideWear(slide(1), 9)];
+    expect(whole.length).toBeGreaterThan(half.length);
+    expect(whole[0]!.x - whole.at(-1)!.x).toBeGreaterThan(1.5);
+    expect(half.every(({ live }) => live)).toBe(true);
+    expect(whole.some(({ live }) => live)).toBe(false);
+  });
+
+  it("is left by slides only", () => {
+    expect(slideWear(slide(1, "a game", "run"), 9)).toEqual([]);
+  });
+
+  it("is remembered after its play, not before it, and not into another game", () => {
+    const slid = slideMemory();
+    const path = slid(slide(5), 9);
+    expect(slid(slide(8, "a game", "run"), 0)).toEqual(path);
+    expect(slid(slide(2, "a game", "run"), 0)).toEqual([]);
+    expect(slid(slide(1, "next game", "run"), 0)).toEqual([]);
+  });
+});
+
+describe("a slide into home", () => {
+  it("dirties the plate again, once the body is down on it", () => {
+    const run = {
+      event: { before: { atBat: 0, score: [0, 0] }, after: { score: [1, 0] } },
+      actors: [{ role: "R3", path: [], segments: [{ motion: "slide_feet", t0: 6, t1: 8 }] }],
+    } as unknown as PlayScript;
+    expect(plateAt(run, 6, { amount: 0.2, due: false })).toEqual([0.2, 0]);
+    expect(plateAt(run, 7, { amount: 0.2, due: false })[0]).toBeCloseTo(0.5);
   });
 });

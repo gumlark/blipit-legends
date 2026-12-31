@@ -5,7 +5,6 @@
 import { BOX_ROUND, boxOutline, fromBox } from "@blipit/scene3d/field/groundCare";
 import type { Scuff } from "@blipit/scene3d/renderer/ballpark/wear";
 import { sampleRoot } from "@blipit/scene3d/timeline/sampling";
-import type { ActorTrack } from "@blipit/scene3d/timeline/types";
 import { resolvePlayerHandedness } from "@feat/gameplay/context/handednessMatchup";
 import type { State } from "@feat/gameplay/context/index";
 
@@ -48,8 +47,8 @@ const HOLES: Spot[] = [
 const CROSSINGS: [...Spot, chalk: number][] = [
   [1.6, -0.4, 0.05],
   [1.62, -0.1, 0.03],
-  [0.45, 0.7, 0.025],
-  [0.75, 0.72, 0.025],
+  [0.45, 0.66, 0.025],
+  [0.75, 0.67, 0.025],
   [0.7, -1.12, 0.015],
 ];
 const CATCHER: Spot[] = [
@@ -80,18 +79,30 @@ const scrape = (seed: string, from: Spot, to: Spot, chalk: number): Scuff[] => {
   return [-1, 0, 1].map((n) => {
     const share = Math.min(1, Math.max(0, at + (n * 0.09) / length));
     const spot: Spot = [from[0] + dx * share, from[1] + dz * share];
-    return { ...scuff(`${seed} ${n}`, spot, 0.07, chalk, 0.006), x: spot[0], z: spot[1] };
+    return { ...scuff(`${seed} ${n}`, spot, 0.09, chalk, 0.006), x: spot[0], z: spot[1] };
   });
+};
+
+/** A shoe that crosses the chalk drags it on: a short streak whichever way it was going. */
+const drag = (seed: string, at: Spot, chalk: number, dirt: number): Scuff[] => {
+  const way = dice(seed, "way") * 2 * Math.PI;
+  const first = scuff(seed, at, 0.12, chalk, dirt);
+  return [0, 1, 2].map((n) => ({
+    ...first,
+    x: first.x + Math.sin(way) * n * 0.11,
+    z: first.z + Math.cos(way) * n * 0.11,
+    radius: first.radius * (1 - n * 0.2),
+  }));
 };
 
 /** The back line of a box and the one by the plate, on the first-base side. */
 const BACK: [Spot, Spot] = [
-  [0.37, 0.7],
-  [1.59, 0.7],
+  [0.37, 0.65],
+  [1.59, 0.65],
 ];
 const INNER: [Spot, Spot] = [
-  [0.37, 0.7],
-  [0.37, -0.8],
+  [0.42, 0.65],
+  [0.42, -0.8],
 ];
 
 /** The feet of one batter and his catcher, for this much of a time at bat. */
@@ -99,8 +110,8 @@ const atPlate = (seed: string, side: 1 | -1, share: number): Scuff[] => [
   ...HOLES.flatMap((at, i) =>
     digs(`${seed} ${i}`, [side * at[0], at[1]], 0.18, 0.09, 0.028 * share),
   ),
-  ...CROSSINGS.map(([x, z, chalk], i) =>
-    scuff(`${seed} ${i + 2}`, [side * x, z], 0.2, chalk * 2 * share, 0.02 * share),
+  ...CROSSINGS.flatMap(([x, z, chalk], i) =>
+    drag(`${seed} ${i + 2}`, [side * x, z], chalk * share, 0.01 * share),
   ),
   // And wherever else he puts a foot on the chalk, going in, stepping out and knocking his cleats.
   ...[0, 1].map((n) => {
@@ -243,15 +254,62 @@ export const plateAt = (script: PlayScript, time: number, plate: PlateDirt): [nu
     (event.before.score?.[event.before.atBat] ?? 0);
   const slid =
     scored &&
-    actors.some(({ segments }) =>
-      segments.some(
+    actors.some((track) =>
+      track.segments.some(
         ({ motion, t0 }) =>
           motion.startsWith("slide_") &&
           time > t0 + LANDS &&
-          isAtHome(sampleRoot({ segments } as ActorTrack, t0 + LANDS).at),
+          isAtHome(sampleRoot(track, t0 + LANDS).at),
       ),
     );
   if (slid) return [Math.min(1, (swept >= 1 ? 0 : plate.amount) + RUNNER), 0];
   return [plate.amount, swept];
 };
 const isAtHome = ([x, z]: readonly number[]) => Math.hypot(x!, z!) < 2.5;
+
+/** Seconds of a slide between two looks at how far it has come. */
+const LOOK = 0.15;
+/** Metres round home within which a slide is over chalk. */
+const NEAR_HOME = 6;
+
+/** What a slide has wiped by this moment of a play: one long path, from where the body went down. */
+export const slideWear = (script: PlayScript, time: number): Scuff[] =>
+  script.actors.flatMap((track) =>
+    track.segments.flatMap(({ motion, t0, t1 }) => {
+      if (!motion.startsWith("slide_") || time < t0 + LOOK) return [];
+      const until = t0 + Math.floor((Math.min(time, t1) - t0) / LOOK) * LOOK;
+      const of = `slide ${script.event.before.gameInstanceId} ${script.event.before.pitchKey} ${track.role}`;
+      const path: Scuff[] = [];
+      let from = sampleRoot(track, t0).at;
+      for (let t = t0 + LOOK / 3; t <= until + 1e-6; t += LOOK / 3) {
+        const to = sampleRoot(track, t).at;
+        const steps = Math.ceil(Math.hypot(to[0] - from[0], to[1] - from[1]) / 0.1);
+        for (let n = 1; n <= steps; n++) {
+          const x = from[0] + ((to[0] - from[0]) * n) / steps;
+          const z = from[1] + ((to[1] - from[1]) * n) / steps;
+          if (Math.hypot(x, z) < NEAR_HOME)
+            path.push({ x, z, radius: 0.2, chalk: 0.3, dirt: 0.12, of, live: time < t1 });
+        }
+        from = to;
+      }
+      return path;
+    }),
+  );
+
+/**
+ * The paths of the slides that have been shown, so that they stay. The books don't say who slid,
+ * so a reopened game starts without them.
+ */
+export const slideMemory = () => {
+  const paths = new Map<number, Scuff[]>();
+  let game: string | undefined;
+  return (script: PlayScript, time: number): Scuff[] => {
+    const { gameInstanceId, pitchKey = 0 } = script.event.before;
+    if (gameInstanceId !== game) paths.clear();
+    game = gameInstanceId;
+    const now = slideWear(script, time);
+    if (now.length && now.length >= (paths.get(pitchKey)?.length ?? 0)) paths.set(pitchKey, now);
+    // A replay of an earlier play shows the ground as it was then.
+    return [...paths].flatMap(([key, path]) => (key < pitchKey ? path : key > pitchKey ? [] : now));
+  };
+};

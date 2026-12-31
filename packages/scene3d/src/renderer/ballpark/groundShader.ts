@@ -10,7 +10,7 @@ const FT = 0.3048;
 const BASE_PATH = Math.hypot(BASES[0][0], BASES[0][1]);
 const f = (n: number): string => n.toFixed(4);
 /** How much paler pressed grass shows. */
-const PALER = f(0.4);
+const PALER = f(0.3);
 
 /**
  * The field is painted per pixel from its real dimensions instead of from a picture, so chalk
@@ -192,7 +192,7 @@ vec3 groundColor(vec3 world, vec3 toEye) {
   grass *= vec3(1.0) + lie * vec3(0.33, 0.27, 0.36);
   // Where a ball has just rolled, the blades lie and show their paler side.
   vec2 went;
-  grass *= 1.0 + ${PALER} * trailPress(p, went);
+  grass *= 1.0 + ${PALER} * trailPress(p, went) * clamp(near.g * 2.4 - 0.7, 0.1, 1.0);
   #ifndef BULLPEN
   // Logos are sprayed on the blades: a little ragged at the edge, thinner between the tufts, and
   // with only a hint of the mowing left.
@@ -301,10 +301,10 @@ vec3 groundColor(vec3 world, vec3 toEye) {
   float shoeRubbed = clamp(wear.r * (0.45 + 1.1 * shoeGrain), 0.0, 1.0);
   chalk *= 1.0 - shoeRubbed * 0.96;
   // The chalk that came off lies dragged over the dirt behind the line, in streaks.
-  vec2 drag = vec2(mid.b - 0.5, 0.35 + mid.g * 0.5) * 0.3 * wearArea.zw;
+  vec2 drag = (vec2(mid.b - 0.5, mid.g * 0.4) * 0.3 + (near.rg - 0.5) * 0.16) * wearArea.zw;
   float dragged = max(shoeRubbed, texture2D(wearMap, wearSeen - drag).r);
   float streaks = 0.55 + 0.45 * texture2D(detailMap, p * vec2(1.3, 0.35)).g;
-  color = mix(color, vec3(0.56, 0.50, 0.44), dirt * smoothstep(0.2, 1.0, dragged) * streaks * 0.22);
+  color = mix(color, vec3(0.56, 0.50, 0.44), dirt * smoothstep(0.2, 1.0, dragged) * streaks * 0.18);
   // And all of it has lost its first white, trodden or not.
   chalk *= 1.0 - wearDull * step(abs(wearSeen.x - 0.5), 0.5) * step(abs(wearSeen.y - 0.5), 0.5) * (0.7 + 0.6 * thin);
   color *= 1.0 - dirt * wear.g * (0.22 + 0.4 * shoeGrain);
@@ -390,7 +390,7 @@ vec3 turfColor(vec2 p, vec3 toEye) {
   grass = mix(grass, grass * vec3(1.75, 1.28, 0.95), clamp(dry, 0.0, 0.75));
   grass *= vec3(1.0) + lie * vec3(0.33, 0.27, 0.36);
   vec2 went;
-  grass *= 1.0 + ${PALER} * trailPress(p, went);
+  grass *= 1.0 + ${PALER} * trailPress(p, went) * clamp(near.g * 2.4 - 0.7, 0.1, 1.0);
   float side = p.x < 0.0 ? -1.0 : 1.0;
   vec2 at = vec2(side * (max(a, b) - ${f(FIELD_LOGO.along)}), min(a, b) + ${f(FIELD_LOGO.outside)}) / ${f(FIELD_LOGO.size)};
   if (max(abs(at.x), abs(at.y)) < 0.5) {
