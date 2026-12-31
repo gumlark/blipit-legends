@@ -116,6 +116,14 @@ describe("a base hit with more to it", () => {
       expect(anyOf(words(event, "result", available), bank), `${available}`).toBe(true);
   });
 
+  it.each([3, 7])("calls the final tag and names the winner in a %i-second gap", (seconds) => {
+    const event = runnerOut(2, { before: { ...onFirst, inning: 9, outs: 2, score: [0, 1] } });
+    expect(event.endsGame).toBe(true);
+    const said = words(event, "result", seconds);
+    expect(anyOf(said, OUT_ON_HIT.runner.third), said).toBe(true);
+    expect(said).toMatch(/Foxes.*win/i);
+  });
+
   it("tells of the out behind a run too", () => {
     const event = handPitch({
       before: onSecond,
