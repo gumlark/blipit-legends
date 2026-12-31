@@ -171,6 +171,8 @@ export default defineConfig(({ mode }) => ({
           "images/**",
           "manifest.webmanifest",
           "staging.webmanifest",
+          "next.webmanifest",
+          "next-legends.webmanifest",
           "help/pagefind/**",
         ],
         globIgnores: [

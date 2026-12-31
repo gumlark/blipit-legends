@@ -67,3 +67,28 @@ describe("the staging installation", () => {
     expect(document.querySelector("meta[name=apple-mobile-web-app-title]")).toBeNull();
   });
 });
+
+it.each([
+  ["next.blipit.net", "next", "Next Original"],
+  ["next.legends.blipit.net", "next-legends", "Next Legends"],
+])("isolates the rehearsal install on %s", (host, file, label) => {
+  setup();
+  installIdentity(host);
+  installIdentity(host);
+  const path = "/" + file + ".webmanifest";
+  const manifest = JSON.parse(
+    readFileSync(import.meta.dirname + "/../../../public" + path, "utf8"),
+  );
+  expect(document.querySelector("link[rel=manifest]")?.getAttribute("href")).toBe(path);
+  expect(
+    document.querySelector("meta[name=apple-mobile-web-app-title]")?.getAttribute("content"),
+  ).toBe(label);
+  expect(document.title).toBe(host + " · BlipIt Baseball Legends");
+  expect(manifest.name).toContain(host);
+  expect(manifest.short_name).toBe(label);
+  for (const field of ["start_url", "id", "scope"])
+    expect(new URL(manifest[field], "https://" + host + path).href).toBe("https://" + host + "/");
+  expect(manifest.related_applications).toEqual([
+    { platform: "webapp", url: "https://" + host + path },
+  ]);
+});
