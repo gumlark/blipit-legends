@@ -57,6 +57,7 @@ import {
   ruleOnPlay,
   strikeout,
 } from "../referee";
+import { looksAtPitcher, pitchingToday } from "./pitchCondition";
 import { callInfieldFly, handsOf, isRunnerHeld, type PlayStart, startPlay, stepPlay } from "./play";
 import { isHeld, playerSeat } from "./seats";
 import {
@@ -146,18 +147,26 @@ export const deliver = (work: Work, { plan }: At<"delivery">, physics?: BatPhysi
   const batter = batterNow(game);
   const team = game.now.teams[fielding(game)];
   const fresh = freshness(team, pitcher.ratings.stamina) * pitcherShape(pitcher);
+  const today = pitchingToday(game.setup.seed, pitcher);
+  const hitting = game.now.teams[batting(game)];
+  const looks = looksAtPitcher(team, {
+    turns: hitting.turns[batter.id] ?? 0,
+    lineupSize: hitting.batting.length,
+  });
+  const eye = batterRatings(game);
   // His own arm throws it: release, speed and spin come from the forces that were worked out for it.
   const forced = physics && (plan.forced ?? forcedThrowOf(pitcher.id, plan.kind));
   const flight = throwPitch(
     forced ? { ...plan, forced } : plan,
     {
       pitcherId: physics ? pitcher.id : undefined,
-      pitcher: pitcher.ratings,
-      batter: batterRatings(game),
+      pitcher: today.arm,
+      // Familiarity helps locate a release, without changing bat speed or the pitch itself.
+      batter: { ...eye, contact: eye.contact + 3 * looks },
       sameSide: batSide(batter, pitcher) === pitcher.throws,
       fresh,
       tracking: physics ? REMAINING_ERROR : undefined,
-      observer: physics ? thrower(game) : undefined,
+      observer: physics ? { ...thrower(game), movement: today.movement } : undefined,
     },
     dice(game),
   );

@@ -58,6 +58,10 @@ export interface SwingBy {
   byHand?: boolean;
 }
 
+/** With a strike to spare, a power hitter can risk a steeper path through the zone. */
+export const powerLoft = ({ strategy, strikes, protect, byHand }: SwingBy): number =>
+  strategy === "power" && strikes < 2 && !protect && !byHand ? 3 : 0;
+
 /** How far around the bat comes before a batter who tries to hold up gets it stopped. */
 export const holdUp = (batter: Ratings, dice: Dice): number =>
   keep(clamp(0.5 - batter.contact * 0.004 + dice.normal("reach") * 0.2, 0.05, 1), 3);
@@ -66,9 +70,10 @@ export const holdUp = (batter: Ratings, dice: Dice): number =>
 export const swingAt = (
   flight: PitchFlight,
   swing: Extract<SwingAnswer, { swing: true }>,
-  { batter, side, strategy, strikes, protect }: SwingBy,
+  by: SwingBy,
   dice: Dice,
 ): SwingResult => {
+  const { batter, side, strategy, strikes, protect } = by;
   const style = STYLE[strategy];
   const cut = protect ? SHORT : strikes === 2 ? TWO_STRIKES : EITHER;
   // The bat doesn't get all of a pitch that is out of reach.
@@ -97,7 +102,7 @@ export const swingAt = (
   const turned = pull * (-late * TURN + 5 + flight.spot.x * pull * 6) + dice.normal("spray") * 8;
   // A bat over the ball drives it down, a bat under it lifts it.
   const turnsBy = under < 0 ? DOWN : UP + 44 * under;
-  const angle = 15 + under * turnsBy + dice.normal("angle") * 8;
+  const angle = 15 + powerLoft(by) + under * turnsBy + dice.normal("angle") * 8;
   // The hardest balls leave the bat on a line, a little lower than the one it meets squarely.
   const square = under + LOW;
   const flush = 1 - 1.05 * square * square - 0.3 * beside * beside - 0.35 * off * off;

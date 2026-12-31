@@ -19,7 +19,7 @@ import {
   WOOD,
 } from "./impact";
 import { pitchAtPlate, type Pitcher3D, plate } from "./pitchFlight3d";
-import type { SwingBy, SwingResult } from "./swing";
+import { powerLoft, type SwingBy, type SwingResult } from "./swing";
 
 /** Metres past the wood within which a ball still brushes it: seams stand up, and leather gives. */
 const BRUSH = 0.005;
@@ -36,12 +36,8 @@ const UNDER = 0.008;
 type Cut = Extract<SwingAnswer, { swing: true }>;
 
 /** A rigid swing in the hitting zone. This function only knows the hitter's own read. */
-export const planBat = (
-  swing: Cut,
-  { batter, side, strategy, strikes, protect, byHand }: SwingBy,
-  dice: Dice,
-  height?: number,
-) => {
+export const planBat = (swing: Cut, by: SwingBy, dice: Dice, height?: number) => {
+  const { batter, side, strategy, strikes, protect, byHand } = by;
   const across = side === "R" ? 1 : -1;
   const aim = plate(swing.aim, height);
   // A hitter reaches about a ball and a half outside the zone, and aims just under the center.
@@ -63,7 +59,7 @@ export const planBat = (
     39,
   );
   const rate = speed / (SWEET - BAT.pivot);
-  const attack = radians(10 + (swing.shape?.loft ?? 0) + 4 * vary("attack"));
+  const attack = radians(10 + (swing.shape?.loft ?? powerLoft(by)) + 4 * vary("attack"));
   const tilt = radians(30 - clamp(swing.aim.y, -1.5, 1.5) * 6 + 3.25 * vary("batTilt"));
   const turn = radians(4 - across * swing.aim.x * 6 + 9 * vary("batHeading"));
   const along = { x: across * cos(tilt), y: -sin(tilt) * cos(attack), z: -sin(tilt) * sin(attack) };

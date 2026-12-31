@@ -55,6 +55,10 @@ Each kind has its own row in the tables at the top of the file: how fast it is, 
 
 The current pitcher also tires during a long half inning. After 18 deliveries, each additional pitch costs 1.4 percentage points of freshness, up to 28. Use the larger of this loss and the loss for the whole outing, so the same pitches aren't counted twice. A break clears the short-term cost. A new arm starts both counts at zero. A save without `thisHalf` starts the short count from its next delivery. The pitch in flight stays as thrown.
 
+Each pitcher gets one bounded change in velocity, movement and control for the day, keyed by the seed and pitcher ID. It doesn't change the roster. Extra spin changes the physical trajectory. The hitter's initial uncertainty still depends on the pitcher's own deception, without adding the spin change a second time. Control cuts down location scatter, with diminishing returns for the best arms. Once through the order, hitters recognize a release a little better. The gain stops at two previous trips and is capped by the hitter's own completed turns so a pinch hitter has no immediate bonus.
+
+A computer hitter swinging for power takes a path three degrees steeper until two strikes. A protect sign takes priority. A player choosing the swing keeps control of the angle.
+
 A tired pitcher is worse. The number of pitches thrown (stamina sets when that begins to tell) counts together with how rested the pitcher started the day (`condition` in the team sheet, which a league sets).
 
 ## 3. The batter swings or takes

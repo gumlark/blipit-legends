@@ -38,6 +38,11 @@ export const freshness = (
 
 /** How far a pitch ends up from where it was aimed, for an average pitcher. */
 const SCATTER = { x: 0.62, y: 0.62 };
+/** Command reduces the variable part of release error. Even a great arm still
+ * has to repeat the delivery. Returns diminish as the pitcher's control improves. */
+export const commandSpread = (control: number): number =>
+  1 - (0.006 * control) / (1 + 0.025 * Math.max(0, control));
+
 /** How much higher than it ends up a pitch looks on the way in, and how hard it is to read. */
 const LOOK: Record<PitchKind, { drop: number; blur: number }> = {
   fastball: { drop: -0.08, blur: 0.295 },
@@ -92,7 +97,7 @@ export const throwPitch = (
       dice.normal("speed") * 0.6,
     3,
   );
-  const wide = (1 - pitcher.control * 0.006) * (1.3 - 0.3 * fresh);
+  const wide = commandSpread(pitcher.control) * (1.3 - 0.3 * fresh);
   const spot = {
     x: keep(plan.target.x + dice.normal("missX") * SCATTER.x * wide, 4),
     y: keep(plan.target.y + dice.normal("missY") * SCATTER.y * wide, 4),
