@@ -171,6 +171,21 @@ describe("useServiceWorkerUpdate", () => {
       expect(release).toHaveBeenCalledOnce(); // The notice only.
     });
 
+    it("allows another attempt if the worker cannot receive the message", async () => {
+      vi.stubGlobal("location", { reload, search: "" });
+      const { registration } = makeRegistration();
+      const postMessage = vi.fn().mockImplementationOnce(() => {
+        throw new DOMException("Worker is redundant", "InvalidStateError");
+      });
+      registration.waiting = Object.assign(new EventTarget(), { postMessage });
+      const { result } = await start(registration);
+      await act(async () => result.current.updateNow());
+      expect(result.current.step).toBe("failed");
+      expect(reload).not.toHaveBeenCalled();
+      act(() => void result.current.updateNow());
+      expect(postMessage).toHaveBeenCalledTimes(2);
+    });
+
     it("leaves the new worker registered if it takes over during the online check", async () => {
       const { takeOver, registration } = await setUp(true);
       let finish!: () => void;

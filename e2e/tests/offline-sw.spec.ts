@@ -89,7 +89,12 @@ test.describe("Offline — service worker navigation fallback", { tag: "@desktop
       // Open under an existing controller, as an installed app does on a return visit.
       await page.reload();
       await expect(page.getByTestId("home-screen")).toBeVisible();
+      const other = await context.newPage();
+      await other.goto("/");
+      await expect(other.getByTestId("home-screen")).toBeVisible();
+      const opened = await other.evaluate(() => performance.timeOrigin);
       await page.evaluate(async () => void (await navigator.serviceWorker.register("/sw.js?next")));
+      await other.getByRole("button", { name: "Later", exact: true }).click();
       // A second reload can cancel the first before it commits. Count the browser's
       // navigation requests, not just load events.
       const session = await context.newCDPSession(page);
@@ -117,6 +122,8 @@ test.describe("Offline — service worker navigation fallback", { tag: "@desktop
       );
       expect(reloads).toEqual([`reload ${page.url()}`]);
       expect(commits).toBe(1);
+      expect(await other.evaluate(() => performance.timeOrigin)).toBe(opened);
+      await other.close();
       await session.detach();
     },
   );

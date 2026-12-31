@@ -2,7 +2,7 @@
 title: Keep a PWA update to one reload
 type: bugfix
 created: 2026-12-31
-status: in-progress
+status: done
 baseline_commit: be4da64621adff7e8065e78808fd66ac6a16ca85
 context: []
 ---
@@ -27,3 +27,15 @@ The production deployment bb9cd31 was built from release a29bedd. A pending game
 ## Acceptance
 
 A successful update in a consenting tab must request and commit one reload. During a slow response, any earlier success must disarm the fallback. A second update must work. Normal startup, a declined update, a failed save and an update accepted in another tab must leave the current game in place. Offline failure must preserve the active worker and allow retry.
+
+## Verification results
+
+Chromium ran against the built app and its generated service worker on loopback with one test worker. Two triggers on the original build produced two requests for a normal update and three for a delayed response. Both runs completed one navigation. The new browser assertion failed on the original build. On the fixed build, two successive updates with navigation responses delayed by 5.4 seconds each produced one request and one committed load per update, with no cancellations. A separate run kept a declining tab on the same document. An unchanged worker caused no navigation.
+
+All 34 focused hook and save-gate tests and the three offline service worker browser tests passed. Coverage includes takeover during both asynchronous fallback operations, a replacement worker, a failed message, an offline retry, an unchanged controller and a second tab. The exact cause of every observed startup remains unconfirmed.
+
+## Suggested review order
+
+1. Inspect registration and the handoff in src/shared/hooks/useServiceWorkerUpdate.ts.
+2. Check races and retry cases in src/shared/hooks/useServiceWorkerUpdate.test.ts.
+3. Review the two-tab browser assertions in e2e/tests/offline-sw.spec.ts.
