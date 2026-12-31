@@ -106,7 +106,7 @@ Each column contains 2,000 team-games and 1,000 final scores, including extra in
 
 ## All 34 balance measures
 
-**Bold** marks failures of the [1,000-game app check](../src/features/gameplay/engineAdapter/majors.test.ts) using the original one-standard-error allowance. A dagger (†) marks results outside the raw band that clear that check. Decisions use unrounded values. Rates use the [existing denominators and limits](../packages/engine/src/testing/majors.ts). Counts per game use team-games, game shares use final scores, steal success uses attempts and speeds are in mph.
+**Bold** marks failures of the [1,000-game app check](../src/features/gameplay/engineAdapter/majors.integration.test.ts) using the original one-standard-error allowance. A dagger (†) marks results outside the raw band that clear that check. Decisions use unrounded values. Rates use the [existing denominators and limits](../packages/engine/src/testing/majors.ts). Counts per game use team-games, game shares use final scores, steal success uses attempts and speeds are in mph.
 
 | SeasonTally measure |        Band | Matched off | Matched on | Holdout off | Holdout on |
 | ------------------- | ----------: | ----------: | ---------: | ----------: | ---------: |
@@ -154,7 +154,7 @@ Each column contains 2,000 team-games and 1,000 final scores, including extra in
 
 ## Reproduce the full comparison
 
-Run the [study driver](../src/test/calibration/pickoffStudy.test.ts) with Node 24 and installed dependencies. The ordinary test run skips the study. Use an empty output folder outside the checkout. The following PowerShell commands use one worker and resume only missing blocks. Keep the source, dependencies and revision fixed through a resume. Use a different folder for another comparison.
+Run the [study driver](../src/test/calibration/pickoffStudy.integration.test.ts) with Node 24 and installed dependencies. The ordinary test run skips the study. Use an empty output folder outside the checkout. The following PowerShell commands use one worker and resume only missing blocks. Keep the source, dependencies and revision fixed through a resume. Use a different folder for another comparison.
 
 ```powershell
 $env:PICKOFF_STUDY_DIR = (Resolve-Path (Read-Host "Existing study output folder")).Path
@@ -166,7 +166,7 @@ try {
     })
     if (!$todo.Count) { continue }
     $env:PICKOFF_BLOCKS = $todo -join ","
-    node node_modules/vitest/vitest.mjs run --pool=forks --maxWorkers=1 --minWorkers=1 --no-file-parallelism src/test/calibration/pickoffStudy.test.ts
+    node node_modules/vitest/vitest.mjs run --pool=forks --maxWorkers=1 --minWorkers=1 --no-file-parallelism src/test/calibration/pickoffStudy.integration.test.ts
     if ($LASTEXITCODE) { throw "Study stopped at batch $start" }
   }
   node --import tsx scripts/physics/mergePickoffStudy.ts $env:PICKOFF_STUDY_DIR
@@ -176,6 +176,6 @@ try {
 }
 ```
 
-For this report the working tree at `d5684acac` included only the added measurement code. To recreate it on that base, copy [the driver](../src/test/calibration/pickoffStudy.test.ts), [counters](../scripts/physics/pickoffPairs.ts), [analysis](../scripts/physics/pickoffStudy.ts) and [merge command](../scripts/physics/mergePickoffStudy.ts) from this report's revision. The revision label records the base supplied by the caller. It cannot detect uncommitted engine changes.
+For this report the working tree at `d5684acac` included only the added measurement code. To recreate it on that base, copy [the driver](../src/test/calibration/pickoffStudy.integration.test.ts), [counters](../scripts/physics/pickoffPairs.ts), [analysis](../scripts/physics/pickoffStudy.ts) and [merge command](../scripts/physics/mergePickoffStudy.ts) from this report's revision. The revision label records the base supplied by the caller. It cannot detect uncommitted engine changes.
 
 Even blocks cover the matched schedule and odd blocks the holdout. Each block contains 40 pairs. A file named `pause` in the output folder stops progress between pairs until removed. Before resuming an interrupted batch, inspect any partial `.tmp` file and set it aside outside the folder. The [merger](../scripts/physics/pickoffStudy.ts) checks revisions, contiguous coverage, seed order, counts, score pairs and margins. It combines raw observations within each group and setting, then computes rates. A successful merge validates data consistency independently of the statistical checks.

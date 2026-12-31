@@ -11,7 +11,7 @@ interface Placed {
 /**
  * How the throwing hand of a right-hander lies in his glove, with the ball in the pocket: across the
  * glove, out of its palm, and toward its fingertips. It comes in over the heel of the palm, where the
- * leather is open, and no part of it touches leather. Found by trying: see `handInGlove.test.ts`.
+ * leather is open, and no part of it touches leather. Found by trying: see `handInGlove.integration.test.ts`.
  */
 const LIES = {
   wrist: [0.068, 0.157, 0.13],

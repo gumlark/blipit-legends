@@ -6,7 +6,7 @@ This report covers 4,000 games at [a9249c0cb](https://github.com/gumlark/blipit-
 
 ## Which checks still fail?
 
-The [app check](../src/features/gameplay/engineAdapter/majors.test.ts) allows one standard error at 1,000 games. All four columns miss both margin checks. The table lists the additional misses. The [full results](#all-34-balance-measures) also flag values outside the raw bands.
+The [app check](../src/features/gameplay/engineAdapter/majors.integration.test.ts) allows one standard error at 1,000 games. All four columns miss both margin checks. The table lists the additional misses. The [full results](#all-34-balance-measures) also flag values outside the raw bands.
 
 | Schedule                     | Additional misses with pickoffs off                               | Additional misses with pickoffs on      |
 | ---------------------------- | ----------------------------------------------------------------- | --------------------------------------- |
@@ -185,5 +185,5 @@ An opportunity is a pitch or a throw with at least one runner aboard. Repeated t
 
 - Use a clean checkout of `a9249c0cbe3d7c8c79ba2b5d464cb5081ac65f28` and the [#619 commands](pickoff-balance-619.md#reproduce-the-full-comparison) with Node 24 and installed dependencies. This revision contains the driver and merger. Set `$env:RULE_911 = "1"` before merging to include the evidence alongside the unchanged measures.
 - The [schedule](../src/features/gameplay/engineAdapter/majorsSchedule.ts) used version 5 balanced full rosters, eight clubs per league, five rotation slots and no carried fatigue. Each club played at home and away in each slot. Matched leagues 0–24 and holdout leagues 700–724 are disjoint. Both schedules have been examined before. The allowance ignores clustering within leagues. Use fresh leagues to validate future tuning.
-- One BelowNormal worker on Node 24.24.0 completed 50 blocks of 40 pairs. The [driver](../src/test/calibration/pickoffStudy.test.ts) alternated schedules by block, cloned each setup before either game and checked that only the pickoff flag differed. Both games used the same seed, teams, lineups, weather and Rapier physics.
+- One BelowNormal worker on Node 24.24.0 completed 50 blocks of 40 pairs. The [driver](../src/test/calibration/pickoffStudy.integration.test.ts) alternated schedules by block, cloned each setup before either game and checked that only the pickoff flag differed. Both games used the same seed, teams, lineups, weather and Rapier physics.
 - The [merger](../scripts/physics/pickoffStudy.ts) checked the revision, seed coverage and scorebook totals before pooling counts within each column. An independent pass checked all 2,000 distinct seeds, scores, winners, margins, throw outcomes, team-game rates, extra innings, evidence totals and all 34 band decisions against the recorded rows and merged measurements. No acceptance limits or gameplay parameters changed for this study.

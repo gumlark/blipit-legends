@@ -13,6 +13,7 @@ const TESTS = import.meta.glob<string>(
     // Their files are made up.
     "!./commit-checks.test.ts",
     "!./release.test.ts",
+    "!./test-parts.test.ts",
   ],
   { query: "?raw", import: "default", eager: true },
 );
@@ -93,11 +94,11 @@ describe("checks by what changed", () => {
         env: { ...process.env, GITHUB_EVENT_NAME: "push", GITHUB_OUTPUT: "", PASSED_ON },
       });
     expect(outputs("abc123")).toMatch(
-      /abc123.*\ndocs-only=true\npackages=none\nunit=none\nbrowser=false\nphones=all\n$/,
+      /abc123.*\ndocs-only=true\npackages=none\nunit=none\nintegration=none\nbrowser=false\nphones=all\n$/,
     );
     for (const nothing of ["", undefined]) {
       expect(outputs(nothing)).toContain("docs-only=false\n");
-      expect(outputs(nothing)).toMatch(/unit=all\nbrowser=true\nphones=all\n$/);
+      expect(outputs(nothing)).toMatch(/unit=all\nintegration=all\nbrowser=true\nphones=all\n$/);
     }
   });
 
@@ -116,26 +117,25 @@ describe("checks by what changed", () => {
     const before = whatToCheck([file]);
     const after = leftAfter([file]);
     expect([...before.packages, ...after.packages].sort()).toEqual([...ALL].sort());
-    // Only a run of all of them counts the app's coverage.
     expect([before.unit, after.unit].filter((unit) => unit === "all")).toHaveLength(1);
+    expect([before.integration, after.integration].filter((kind) => kind === "all")).toHaveLength(
+      1,
+    );
     // Two phones are never in a pull request, so something is always left.
     expect([after.browser, after.phones]).toEqual([true, before.browser ? "extra" : "all"]);
     // The app's types and the build, which package tests need the setup of too.
-    expect(after.docsOnly).toBe(!before.docsOnly && after.packages.length === 0);
+    expect(after.docsOnly).toBe(
+      !before.docsOnly && after.packages.length === 0 && after.integration === "none",
+    );
   });
 
   it.each([
     // A package, its tests, and the parts of it that a test may read without importing them.
-    [["packages/engine/src/index.ts"], ["broadcast", "engine"], "changed", true],
-    [["packages/scene3d/src/motion/recorded/run.json"], ["broadcast", "scene3d"], "changed", true],
-    [["packages/engine/src/index.test.ts"], ["engine"], "none", false],
-    [
-      ["packages/scene3d/src/motion/some.testHelper.ts"],
-      ["broadcast", "scene3d"],
-      "changed",
-      false,
-    ],
-    [["packages/engine/vitest.config.ts"], ["engine"], "none", false],
+    [["packages/engine/src/index.ts"], ["broadcast", "engine"], "all", true],
+    [["packages/scene3d/src/motion/recorded/run.json"], ["broadcast", "scene3d"], "all", true],
+    [["packages/engine/src/index.test.ts"], ["engine"], "all", false],
+    [["packages/scene3d/src/motion/some.testHelper.ts"], ["broadcast", "scene3d"], "all", false],
+    [["packages/engine/vitest.config.ts"], ["engine"], "all", false],
     [
       ["packages/scene3d/public/broadcast/ballpark/crowd.bin"],
       ["broadcast", "scene3d"],
@@ -146,7 +146,7 @@ describe("checks by what changed", () => {
     [
       ["packages/engine/src/index.ts", "packages/scene3d/src/motion/vec.ts"],
       ["broadcast", "engine", "scene3d"],
-      "changed",
+      "all",
       true,
     ],
     // The app.
@@ -180,6 +180,24 @@ describe("checks by what changed", () => {
       unit,
       browser,
     });
+  });
+
+  it.each([
+    [["packages/engine/src/index.ts"], "changed"],
+    [["src/router.tsx", "docs/architecture.md"], "changed"],
+    [["src/a.integration.test.ts"], "changed"],
+    [["packages/scene3d/src/motion/some.testHelper.ts"], "changed"],
+    // Tests may read these from the disk, or are set up by them, which no import shows.
+    [["packages/scene3d/src/motion/recorded/run.json"], "all"],
+    [["public/broadcast/audio/call.mp3"], "all"],
+    [["src/test/setup.ts"], "all"],
+    [["packages/testing/src/setup/setup.ts"], "all"],
+    [["src/router.tsx", "yarn.lock"], "all"],
+    [["scripts/what-to-check.mjs"], "all"],
+    [[], "all"],
+    [["README.md", "e2e/tests/smoke.spec.ts", "help-site/astro.config.mjs"], "none"],
+  ])("%j runs these integration tests: %s", (files, integration) => {
+    expect(whatToCheck(files).integration).toBe(integration);
   });
 
   it("knows every package, and that the 3D package uses the league's", () => {
