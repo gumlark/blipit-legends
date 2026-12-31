@@ -8,6 +8,8 @@ export interface Wanted {
   from: "playGame" | "playEngineGame";
   /** The games to look through, in this order. Name as few as it takes: every one is played. */
   seeds: number[];
+  /** Preserve the conditions of a recorded game. Defaults to its engine seed. */
+  weatherSeed?: number;
   /** Whether a play is one of these. `before` is the play before it in the same game. */
   wanted: (event: PlayEvent, before: PlayEvent | undefined) => boolean;
   /** How many to keep. */

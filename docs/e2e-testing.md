@@ -202,7 +202,7 @@ Which kind of test goes where is in [testing.md](testing.md). `.github/workflows
 - `integration tests (1/9)` to `(9/9)`: those that import a file the pull request changes (`scripts/integration-tests.mjs`). Not on a draft. When it changes something that tests may read without importing it, such as a recording or a configuration, all of them run.
 - `types and build`.
 
-The required `build` waits for all of them. `scripts/integration-seconds.json` lists the slower integration tests with their seconds, which keeps the nine parts even. A file that isn't listed counts as a short one, so it still runs. Add a new one once it takes 20 seconds or more on GitHub. Take the seconds from the timestamps in a GitHub log, not from the milliseconds that Vitest prints for a file: those leave out what a file does while it loads.
+The required `build` waits for all of them. `scripts/integration-estimates.json` lists the slower integration tests with their seconds, which keeps the nine parts even. A file that isn't listed counts as a short one, so it still runs. Add a new one once it takes 20 seconds or more on GitHub. Take the seconds from the timestamps in a GitHub log, not from the milliseconds that Vitest prints for a file: those leave out what a file does while it loads.
 
 #### What sets the length of a round
 

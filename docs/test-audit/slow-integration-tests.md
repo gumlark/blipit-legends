@@ -22,7 +22,7 @@ What makes each slow, what the fix is, and how far it is. In the round of [#942]
 3. Apply its fix. Never a longer wait or a looser limit.
 4. Break the code it guards, once per file at least, and see the test fail. Name every check you drop and what covers it.
 5. Change its state here and in the pull request's description.
-6. At the end take all times from GitHub into `scripts/integration-seconds.json`, and deal the parts out anew.
+6. At the end take all times from GitHub into `scripts/integration-estimates.json`, and deal the parts out anew.
 
 A file that is gone has its checks in unit tests, or in the file that its fix names.
 

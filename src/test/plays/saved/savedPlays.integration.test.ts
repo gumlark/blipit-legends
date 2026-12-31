@@ -1,5 +1,6 @@
 import type { PlayEvent } from "@feat/gameplay/context/playEvents";
 import { loadGameEngine } from "@feat/gameplay/engineAdapter";
+import { reinitSeed } from "@shared/utils/rng";
 import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -21,20 +22,23 @@ const listFiles = () =>
 
 const games = new Map<string, Promise<PlayEvent[]>>();
 /** Each game is played once, however many kinds of play come from it. */
-const play = (from: Wanted["from"], seed: number) => {
-  const name = `${from} ${seed}`;
-  const game =
-    games.get(name) ??
-    (from === "playGame" ? Promise.resolve(playGame(seed).events) : playEngineGame(seed));
+const play = ({ from, weatherSeed }: Wanted, seed: number) => {
+  const name = `${from} ${seed} ${weatherSeed}`;
+  const cached = games.get(name);
+  if (cached) return cached;
+  // setTeams reads the app seed for weather, independently of the engine seed.
+  if (from === "playEngineGame") reinitSeed((weatherSeed ?? seed).toString(36));
+  const game = from === "playGame" ? Promise.resolve(playGame(seed).events) : playEngineGame(seed);
   games.set(name, game);
   return game;
 };
 
-const find = async ({ from, seeds, wanted, count, leadUp = 1, followUp = 0, history }: Wanted) => {
+const find = async (request: Wanted) => {
+  const { seeds, wanted, count, leadUp = 1, followUp = 0, history } = request;
   const found: ReturnType<typeof pack>[] = [];
   for (const seed of seeds) {
     if (found.length >= count) break;
-    const events = await play(from, seed);
+    const events = await play(request, seed);
     for (const [i, event] of events.entries()) {
       if (found.length >= count || !wanted(event, events[i - 1])) continue;
       const around = events.slice(Math.max(0, i - leadUp), i + 1 + followUp);

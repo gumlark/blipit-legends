@@ -6,6 +6,7 @@ export const CATALOG: Catalog = {
   walks: { from: "playGame", seeds: [42, 43, 44], wanted: ending("walk"), count: 3, leadUp: 1 },
   "dropped-catches": {
     from: "playEngineGame",
+    weatherSeed: 43,
     seeds: [1, 2, 3, 20, 22],
     wanted: (event) => {
       if (event.kind !== "pitch") return false;
