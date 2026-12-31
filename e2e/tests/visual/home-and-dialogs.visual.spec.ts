@@ -10,8 +10,7 @@ import {
 import { pageTest } from "../../utils/helpers.pages";
 
 /**
- * Visual regression snapshots — run across all 6 non-determinism viewport projects
- * (desktop, tablet, iphone-15-pro-max, iphone-15, pixel-7, pixel-5).
+ * Visual regression snapshots — desktop Chrome and iPhone Safari, all six devices with @every-screen.
  * Captures home screen, dialog/modal screens, and the new route pages
  * (/help, /saves, /teams/new).
  */

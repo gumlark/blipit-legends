@@ -10,8 +10,8 @@ import {
 } from "../../utils/helpers";
 
 /**
- * Visual regression snapshots — run across all 6 non-determinism viewport projects
- * (desktop, tablet, iphone-15-pro-max, iphone-15, pixel-7, pixel-5).
+ * Visual regression snapshots — desktop Chrome and iPhone Safari, and all six devices with
+ * @every-screen.
  * Captures in-game UI screens: scoreboard, tab bar, player stats, and saves modal.
  */
 test.describe("Visual", () => {
@@ -54,26 +54,29 @@ test.describe("Visual", () => {
    * We use a deterministic seed and wait for a fixed log-line count so the
    * entire panel (including live stat values) is stable at screenshot time.
    */
-  test("player stats panel with RBI column screenshot", async ({ page }) => {
-    await startGameViaPlayBall(page, { seed: "visual-stats1", pacing: "fast" });
-    await waitForLogLines(page, 8);
-    await pauseGame(page);
-    const statsPanel = page.getByTestId("player-stats-panel");
-    await expect(statsPanel).toBeVisible({ timeout: 10_000 });
-    // Seed is deterministic and we wait for a fixed log-line count, so the
-    // entire panel (including tbody stats) is stable — no masking needed.
-    await expect(statsPanel).toHaveScreenshot("player-stats-panel.png", {
-      maxDiffPixelRatio: 0.05,
-    });
-  });
+  test(
+    "player stats panel with RBI column screenshot",
+    { tag: "@every-screen" },
+    async ({ page }) => {
+      await startGameViaPlayBall(page, { seed: "visual-stats1", pacing: "fast" });
+      await waitForLogLines(page, 8);
+      await pauseGame(page);
+      const statsPanel = page.getByTestId("player-stats-panel");
+      await expect(statsPanel).toBeVisible({ timeout: 10_000 });
+      // Seed is deterministic and we wait for a fixed log-line count, so the
+      // entire panel (including tbody stats) is stable — no masking needed.
+      await expect(statsPanel).toHaveScreenshot("player-stats-panel.png", {
+        maxDiffPixelRatio: 0.05,
+      });
+    },
+  );
 
   /**
    * Player stats panel — selected batter state.
    *
    * Clicks the first batter row so the Player Details section renders the
    * expanded stat card (player name, sublabel, counting + rate stats grids).
-   * Verifies the selected-row highlight and populated Player Details UI
-   * across all viewports.
+   * Verifies the selected-row highlight and populated Player Details UI.
    */
   test("player stats panel selected batter screenshot", async ({ page }) => {
     await startGameViaPlayBall(page, { seed: "visual-stats1", pacing: "fast" });

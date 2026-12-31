@@ -83,38 +83,35 @@ test.describe("A game in two tabs", { tag: "@once-per-engine" }, () => {
     expect(await storedGames(other)).toHaveLength(1);
   });
 
-  test(
-    "is taken from a tab that never answers",
-    { tag: "@desktop-only" },
-    async ({ page, context }) => {
-      // Like a tab that the browser put to sleep: it hears nothing of the others.
-      await page.addInitScript(() => {
-        class Asleep extends EventTarget {
-          postMessage() {}
-          close() {}
-        }
-        Object.assign(window, { BroadcastChannel: Asleep });
-      });
-      await startGameViaPlayBall(page, { pacing: "fast" });
-      await expect.poll(() => pitchStored(page), { timeout: 30_000 }).toBeGreaterThan(2);
-      const before = await pitchStored(page);
+  // In Safari too: the browser's own lock is taken away here.
+  test("is taken from a tab that never answers", async ({ page, context }) => {
+    // Like a tab that the browser put to sleep: it hears nothing of the others.
+    await page.addInitScript(() => {
+      class Asleep extends EventTarget {
+        postMessage() {}
+        close() {}
+      }
+      Object.assign(window, { BroadcastChannel: Asleep });
+    });
+    await startGameViaPlayBall(page, { pacing: "fast" });
+    await expect.poll(() => pitchStored(page), { timeout: 30_000 }).toBeGreaterThan(2);
+    const before = await pitchStored(page);
 
-      const other = await openInNewTab(context, "/game");
-      await expectGameOnScreen(other);
-      await expect.poll(() => pitchStored(other), { timeout: 30_000 }).toBeGreaterThan(before);
+    const other = await openInNewTab(context, "/game");
+    await expectGameOnScreen(other);
+    await expect.poll(() => pitchStored(other), { timeout: 30_000 }).toBeGreaterThan(before);
 
-      // It may not write to the game any more, and says so.
-      await pauseGame(other);
-      // Whatever was still being stored is stored then.
-      await other.waitForTimeout(1_500);
-      const there = await pitchStored(other);
-      await page.bringToFront();
-      await expect(movedNote(page)).toBeVisible({ timeout: 15_000 });
-      await page.waitForTimeout(2_000);
-      expect(await pitchStored(page)).toBe(there);
-      expect(await storedGames(page)).toHaveLength(1);
-    },
-  );
+    // It may not write to the game any more, and says so.
+    await pauseGame(other);
+    // Whatever was still being stored is stored then.
+    await other.waitForTimeout(1_500);
+    const there = await pitchStored(other);
+    await page.bringToFront();
+    await expect(movedNote(page)).toBeVisible({ timeout: 15_000 });
+    await page.waitForTimeout(2_000);
+    expect(await pitchStored(page)).toBe(there);
+    expect(await storedGames(page)).toHaveLength(1);
+  });
 
   test(
     "a different game in another tab pauses this one",

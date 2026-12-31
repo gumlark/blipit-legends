@@ -20,8 +20,7 @@ import { loadSaveByName } from "../utils/helpers.saves";
  * Modal / dialog smoke tests — verify open/close behavior, form state,
  * and one representative destructive action for each key dialog in the app.
  *
- * These tests run across all non-determinism viewport projects so we catch
- * any layout issues that might prevent a button from being reachable.
+ * They run on desktop Chrome and on a phone in Safari, where a button is the hardest to reach.
  */
 test.describe("Modals", () => {
   test.beforeEach(async ({ page }) => {

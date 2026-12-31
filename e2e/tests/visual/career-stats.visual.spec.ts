@@ -18,8 +18,7 @@ import { pageTest as test } from "../../utils/helpers.pages";
  *  2. Seeded data — imports `career-stats-history.json` fixture so tables
  *     render with real rows (batting, pitching ERA/WHIP/SV/HLD, player career).
  *
- * Run across all 6 non-determinism viewport projects (desktop, tablet,
- * iphone-15-pro-max, iphone-15, pixel-7, pixel-5).
+ * Desktop Chrome and iPhone Safari, all six devices with @every-screen.
  *
  * Baselines must be regenerated inside the CI Docker container
  * (mcr.microsoft.com/playwright:v1.58.2-noble) — never run
