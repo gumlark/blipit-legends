@@ -1,6 +1,6 @@
 import * as React from "react";
 
-import VolumeControls from "@feat/gameplay/components/GameControls/VolumeControls";
+import { overallVolume, useBroadcastSettings } from "@blipit/broadcast/components/settings";
 import { GameHeaderActions, HeaderPanelOpen } from "@feat/gameplay/context/headerActions";
 import { useHomeScreenMusic } from "@feat/gameplay/hooks/useHomeScreenMusic";
 import { useVolumeControls } from "@feat/gameplay/hooks/useVolumeControls";
@@ -16,10 +16,28 @@ import { getDb } from "@storage/db";
 import type { AppShellOutletContext, ExhibitionGameSetup, SaveRecord } from "@storage/types";
 
 import Navigation from "./Navigation";
-import { AppVolumeBar, Shell, UpdateArea } from "./styles";
+import { Shell, UpdateArea } from "./styles";
 import { useHeaderHeight } from "./useHeaderHeight";
 
 export type { AppShellOutletContext, ExhibitionGameSetup, GameLocationState } from "@storage/types";
+
+const MenuSettings = React.lazy<typeof import("./MenuSettings").default>(async () => {
+  try {
+    return await import("./MenuSettings");
+  } catch (error) {
+    // Keep privacy and recovery available if this device lost its connection.
+    appLog.warn("Could not open picture and sound settings", error);
+    return {
+      default: ({ children }) => (
+        <>
+          <h2>Settings</h2>
+          <p role="status">Reconnect and reload to see all settings.</p>
+          {children}
+        </>
+      ),
+    };
+  }
+});
 
 /** Remembers a game to resume while the player is on the help site, which is outside the app. */
 const RESUME_KEY = "resumeAfterHelp";
@@ -67,13 +85,17 @@ const AppShell: React.FunctionComponent = () => {
 
   const isGameRoute = isGamePath(location.pathname);
 
-  const volume = useVolumeControls();
+  const [sound] = useBroadcastSettings();
+  // Watch already scales its own mix. The home theme plays outside it.
+  const menuLevel = isGameRoute ? 1 : overallVolume(sound);
+  const volume = useVolumeControls(menuLevel, isGameRoute);
   const [panelOpen, setPanelOpen] = React.useState(false);
   const [openSaves, saves] = React.useState<(() => void) | null>(null);
   const [openHelp, help] = React.useState<(() => void) | null>(null);
-  const dialogs = React.useMemo(() => ({ saves, help }), []);
+  const [field, setField] = React.useState(false);
+  const dialogs = React.useMemo(() => ({ saves, help, setField }), []);
   const isPracticing = React.useSyncExternalStore(subscribeToMenuMusic, isMenuMusicHeld);
-  useHomeScreenMusic(isGameRoute || isPracticing ? 0 : volume.musicVolume);
+  useHomeScreenMusic(isGameRoute || isPracticing ? 0 : volume.musicVolume * menuLevel);
 
   // A reload forgets the game that was left, so until one is played the saved games tell.
   const hasPlayedRef = React.useRef(false);
@@ -222,6 +244,18 @@ const AppShell: React.FunctionComponent = () => {
     ],
   );
 
+  const preferences = (
+    <>
+      <RecordingSetting />
+      {!isGameRoute && (
+        <a href="/recover/">
+          <Icon name="saves" size={20} />
+          Back up or restore progress
+          <Icon name="back" size={16} />
+        </a>
+      )}
+    </>
+  );
   return (
     <Shell ref={shell}>
       <Navigation
@@ -230,31 +264,22 @@ const AppShell: React.FunctionComponent = () => {
         openSaves={openSaves}
         onPanelChange={setPanelOpen}
         settings={
-          <>
-            <h2>Settings</h2>
-            <AppVolumeBar data-testid="app-volume-bar">
-              <VolumeControls
-                showLabels
-                announcementVolume={volume.announcementVolume}
-                alertVolume={volume.alertVolume}
-                musicVolume={volume.musicVolume}
-                onAnnouncementVolumeChange={volume.handleAnnouncementVolumeChange}
-                onAlertVolumeChange={volume.handleAlertVolumeChange}
-                onMusicVolumeChange={volume.handleMusicVolumeChange}
-                onToggleAnnouncementMute={volume.handleToggleAnnouncementMute}
-                onToggleAlertMute={volume.handleToggleAlertMute}
-                onToggleMusicMute={volume.handleToggleMusicMute}
-              />
-            </AppVolumeBar>
-            <RecordingSetting />
-            {!isGameRoute && (
-              <a href="/recover/">
-                <Icon name="saves" size={20} />
-                Back up or restore progress
-                <Icon name="back" size={16} />
-              </a>
-            )}
-          </>
+          <React.Suspense fallback={<h2>Settings</h2>}>
+            <MenuSettings
+              field={field}
+              restoreAnnouncements={
+                volume.announcementVolume === 0 ? volume.handleToggleAnnouncementMute : undefined
+              }
+              alerts={{
+                volume: volume.alertVolume,
+                onVolumeChange: volume.handleAlertVolumeChange,
+                onToggleMute: volume.handleToggleAlertMute,
+              }}
+              music={volume.menuMusic}
+            >
+              {preferences}
+            </MenuSettings>
+          </React.Suspense>
         }
       />
       <GameHeaderActions.Provider value={dialogs}>

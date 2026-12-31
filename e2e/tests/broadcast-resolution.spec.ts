@@ -2,6 +2,7 @@ import { expect, type Page, test } from "@playwright/test";
 
 import {
   enter3D,
+  openHeaderSettings,
   openSettingsPage,
   skipDrawing,
   SOFTWARE_3D,
@@ -38,11 +39,17 @@ for (const phone of [false, true]) {
 
     test("3D resolution changes the paused picture in place @desktop-only", async ({ page }) => {
       await page.addInitScript(() => {
-        localStorage.setItem(
-          "broadcastSettings",
-          JSON.stringify({ quality: "low", studioVoices: "no" }),
-        );
+        if (!localStorage.getItem("broadcastSettings"))
+          localStorage.setItem("broadcastSettings", JSON.stringify({ studioVoices: "no" }));
       });
+      await page.goto("/");
+      const home = await openHeaderSettings(page);
+      const picture = home.getByRole("button", { name: /^Picture quality/ });
+      if (phone) await picture.tap();
+      else await picture.press("Enter");
+      await home.getByLabel("Graphics quality").selectOption("low");
+      await expect(home.getByTestId("broadcast-picture-size")).toHaveCount(0);
+      await page.getByTestId("header-close").click();
       await startGameViaPlayBall(page, { freshView: true });
       await waitForPicture(page);
       await page.getByRole("button", { name: "Pause", exact: true }).click();
@@ -113,12 +120,18 @@ for (const phone of [false, true]) {
         .toBe(125);
       await control.selectOption("100");
       await verify(100);
+      await control.selectOption("75");
+      await verify(75);
       const close = page.getByRole("button", { name: "Close broadcast settings" });
       if (phone) await close.tap();
       else await close.press("Enter");
       await expect(panel).toBeHidden();
       await expect(settings).toBeFocused();
       await expect(page.getByRole("button", { name: "Resume", exact: true })).toBeVisible();
+      await page.goto("/");
+      await openHeaderSettings(page);
+      await picture.click();
+      await expect(home.getByLabel("3D resolution")).toHaveValue("75");
     });
   });
 }

@@ -44,6 +44,11 @@ export const ChannelField: React.FunctionComponent<
   );
 };
 
+export const restoreSound = (settings: BroadcastSettings) => ({
+  sound: settings.sound || 1,
+  soundOff: false,
+});
+
 /** Over all the channels. */
 export const SoundField: React.FunctionComponent<Props> = ({ settings, onChange }) => {
   const overall = overallVolume(settings);
@@ -55,10 +60,7 @@ export const SoundField: React.FunctionComponent<Props> = ({ settings, onChange 
       mute={{
         label: "Mute all sound",
         pressed: overall === 0,
-        onClick: () =>
-          onChange(
-            overall === 0 ? { sound: settings.sound || 1, soundOff: false } : { soundOff: true },
-          ),
+        onClick: () => onChange(overall === 0 ? restoreSound(settings) : { soundOff: true }),
       }}
     />
   );
