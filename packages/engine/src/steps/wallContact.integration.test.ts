@@ -13,13 +13,13 @@ beforeAll(async () => {
   await R.init();
 });
 
-const collision = (tracks: boolean) => {
+const atFence = (tracks: boolean, cornerDepth: number) => {
   const setup = testSetup(31, { tracks });
   const park = {
     fence: [
-      [-45, 80, 4],
+      [-45, cornerDepth, 4],
       [0, 75, 4],
-      [45, 80, 4],
+      [45, cornerDepth, 4],
     ],
   } as const;
   setup.weather = { park, celsius: 22, wind: [0, 0] };
@@ -48,9 +48,42 @@ const collision = (tracks: boolean) => {
     },
   };
   expect(Boolean(play.track)).toBe(tracks);
-  // A fly still in the air. Isolate a hard shove without a new chase intent.
+  // Both approaches start with a fly still in the air.
   const cf = play.fielders.find((f) => f.spot === "CF")!;
   const lf = play.fielders.find((f) => f.spot === "LF")!;
+  return { cf, lf, play, hands, dice, park };
+};
+
+it.each([
+  { action: "stopping", tracks: true },
+  { action: "stopping", tracks: false },
+  { action: "chasing", tracks: true },
+  { action: "leaping", tracks: true },
+])(
+  "stops counting steps into the padding while $action (tracked $tracks)",
+  ({ action, tracks }) => {
+    const { cf, play, hands, dice } = atFence(tracks, 75);
+    Object.assign(cf, {
+      x: 0,
+      z: -74.55,
+      vx: 0,
+      vz: -7,
+      busyUntil: action === "stopping" ? 100 : 0,
+    });
+    if (action === "chasing") play.intents[cf.id] = { do: "go", to: [0, -75], ball: true };
+    if (action === "leaping") cf.lunge = { how: "leap", until: 20 };
+    for (let tick = 0; tick < 6; tick++) {
+      tickPlay(play, hands, dice, [], true);
+      expect(cf.z).toBeCloseTo(-74.6, 6);
+      expect(cf.vz).toBeCloseTo(0, 6);
+      expect(cf.ran).toBeCloseTo(0.05, 6);
+      expect(cf.pushed).toBeUndefined();
+    }
+  },
+);
+
+const collision = (tracks: boolean) => {
+  const { cf, lf, play, hands, dice, park } = atFence(tracks, 80);
   Object.assign(cf, { x: 0, z: -74.6, vx: 0, vz: 0, busyUntil: 100 });
   Object.assign(lf, { x: 0, z: -74.17, vx: 0, vz: -7, busyUntil: 100 });
   const facts: PlayFact[] = [];

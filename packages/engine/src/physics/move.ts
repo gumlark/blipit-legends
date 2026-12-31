@@ -2,7 +2,7 @@ import type { Ballpark, FielderNow, GroundSpot, RunnerNow } from "../contract";
 import { clamp, hypot } from "../math";
 import { TICKS } from "./ball";
 import type { BodyResponse } from "./bodyResponse";
-import { isAtFence, LEG } from "./field";
+import { insidePark, isAtFence, isSurelyIn, LEG } from "./field";
 
 /** Metres a second gained every second. A fielder reads the ball while speeding up; a runner just goes. */
 const FIELDER_PICKUP = 4.6;
@@ -126,6 +126,30 @@ export const moveToward = (
   f.x += f.vx / TICKS;
   f.z += f.vz / TICKS;
   f.ran += hypot(f.vx, f.vz) / TICKS;
+};
+
+/** End a running or airborne step at the padding. Keep the speed along the
+ * wall and charge only the part of the step that the player could take. */
+export const stopAtWall = (f: FielderNow, park?: Ballpark): void => {
+  if (isSurelyIn(f.x, f.z, park)) return;
+  const end: GroundSpot = [f.x, f.z];
+  const [x, z] = insidePark(end, park);
+  const dx = f.x - x;
+  const dz = f.z - z;
+  if (!dx && !dz) return;
+  f.x = x;
+  f.z = z;
+  // The actual correction includes the corner fallback for a custom fence.
+  const depth = hypot(dx, dz);
+  const nx = dx / depth;
+  const nz = dz / depth;
+  const into = f.vx * nx + f.vz * nz;
+  if (into <= 0) return;
+  const speed = hypot(f.vx, f.vz);
+  f.vx -= nx * into;
+  f.vz -= nz * into;
+  const blocked = Math.min(1 / TICKS, depth / into);
+  f.ran = Math.max(0, f.ran - (speed - hypot(f.vx, f.vz)) * blocked);
 };
 
 /** One tick of a leap: nothing to push off from, so the way they were going is the way they go. */

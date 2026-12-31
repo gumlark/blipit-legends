@@ -43,10 +43,8 @@ import {
   groundFielder,
   headingOf,
   HOME,
-  insidePark,
   isFair,
   isOnBag,
-  isSurelyIn,
   KNEE_SPEED,
   kneeThrow,
   landingDrop,
@@ -75,6 +73,7 @@ import {
   sidestep,
   skidFielder,
   slideAlong,
+  stopAtWall,
   stopsAt,
   strikesHim,
   struckHim,
@@ -438,8 +437,7 @@ const moveFielder = (
   }
   if (play.tick < f.busyUntil && !f.lunge) {
     if (f.vx !== 0 || f.vz !== 0) moveToward(f, null, body, weather?.wetness);
-    if (!isSurelyIn(f.x, f.z, park)) [f.x, f.z] = insidePark([f.x, f.z], park);
-    return;
+    return stopAtWall(f, park);
   }
   const intent = play.intents[f.id];
   const wants =
@@ -462,8 +460,7 @@ const moveFielder = (
       by === undefined ? undefined : (by - play.tick) / TICKS,
     );
   }
-  if (isSurelyIn(f.x, f.z, park)) return;
-  [f.x, f.z] = insidePark([f.x, f.z], park);
+  stopAtWall(f, park);
 };
 
 /** Keep the runner on the same base path during a slide. After first touch

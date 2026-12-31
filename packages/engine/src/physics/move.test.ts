@@ -3,7 +3,7 @@ import { expect, it } from "vitest";
 import type { FielderNow, GroundSpot, RunnerNow } from "../contract";
 import { hypot } from "../math";
 import { TICKS } from "./ball";
-import { fielderTime, moveToward, runnerPace } from "./move";
+import { fielderTime, moveToward, runnerPace, stopAtWall } from "./move";
 
 const man = (vx: number, vz: number, speed = 8.5): FielderNow => ({
   ...{ id: "f", spot: "CF", x: 0, z: 0, vx, vz, speed, arm: 38, ran: 0, busyUntil: 0, lunge: null },
@@ -15,6 +15,28 @@ const goes = (f: FielderNow, to: GroundSpot, by?: number) => {
   }
   return Infinity;
 };
+
+it("keeps the part of a step along the padding after a glancing impact", () => {
+  // The attempted step ends on the centre line, 4 cm beyond the limit.
+  // Of 20 ms at 5 m/s, the last 10 ms can only travel along the wall at 3 m/s.
+  const f = { ...man(3, -4), z: -121.56, ran: 2.1 };
+  stopAtWall(f);
+  expect(f.z).toBeCloseTo(-121.52, 6);
+  expect(f.vz).toBeCloseTo(0, 6);
+  expect(f.vx).toBeCloseTo(3, 6);
+  expect(f.ran).toBeCloseTo(2.08, 6);
+});
+
+it("keeps a player moving away from the fence free to run", () => {
+  const f = { ...man(0, 4), z: -121.53, ran: 3 };
+  stopAtWall(f);
+  expect(f.z).toBeCloseTo(-121.52, 6);
+  expect(f.vz).toBe(4);
+  expect(f.ran).toBe(3);
+  const infield = man(2, -3);
+  stopAtWall(infield);
+  expect(infield).toEqual(man(2, -3));
+});
 
 it("needs a few steps to stop from a full run, like athletes who were measured", () => {
   const f = man(8.5, 0);
