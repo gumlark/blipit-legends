@@ -6,6 +6,7 @@ import { filterPages, publicRoute } from "./routes";
 import { forgetVisits } from "./storage";
 import type { PageFilter, Reporter, VisitConfig, VisitEvent } from "./types";
 import { createVisit } from "./visit";
+export * as profileReadiness from "./profiles";
 export type { Reporter, VisitConfig, VisitEvent } from "./types";
 
 const blocked: PageFilter = () => null;

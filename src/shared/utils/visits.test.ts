@@ -1,9 +1,8 @@
-import { shareChoice, startVisits } from "@blipit/analytics";
+import { profileReadiness, shareChoice, startVisits } from "@blipit/analytics";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
-import * as profiles from "../../../packages/analytics/src/profiles";
 import type { Reporter, VisitEvent } from "./analytics";
 
 const SOURCE = readFileSync(path.resolve(process.cwd(), "public/visits.js"), "utf8").replace(
@@ -1056,7 +1055,7 @@ it("uses only a valid shared OK and browser ID after rollout, including earlier 
   before.setAnswer("yes");
   const existing = before.tabId;
   expect(before.browserProfileId?.()).toBeUndefined();
-  const gate = vi.spyOn(profiles, "profilesEnabled").mockReturnValue(true);
+  const gate = vi.spyOn(profileReadiness, "profilesEnabled").mockReturnValue(true);
   const game = visit(HOME);
   expect(game.page.blipitReport!.browserProfileId!()).toBe(existing);
   sessionStorage.clear();
@@ -1078,7 +1077,7 @@ it("uses only a valid shared OK and browser ID after rollout, including earlier 
 });
 
 it("never promotes tab IDs, pending events, tests or a withdrawn choice", () => {
-  vi.spyOn(profiles, "profilesEnabled").mockReturnValue(true);
+  vi.spyOn(profileReadiness, "profilesEnabled").mockReturnValue(true);
   const first = visit(HOME, {}, "", { connect: false });
   const report = first.page.blipitReport!;
   const tab = report.tabId;
