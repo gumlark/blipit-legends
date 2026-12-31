@@ -53,6 +53,10 @@ This keeps CI skip counts clean and ensures project scoping is resolved at colle
 
 A check waits up to 20 seconds (`expect.timeout` in `playwright.config.ts`), because GitHub's machines are at times several times slower than a computer at home. It goes on the moment it holds, so don't write shorter limits to make a test faster. Something that goes away by itself, such as a decision after 10 seconds, needs its own shorter limit, or the test passes without the press having worked.
 
+### Sound in WebKit on Linux
+
+Playwright's WebKit for Linux plays sound with GStreamer. After `AudioContext.suspend()` its `resume()` blocks the whole page for as long as that clock had run before, so clicks hang after a pause in a game. A page with one oscillator does the same. `resetAppState` therefore calls `keepSoundClockRunning` (`e2e/utils/soundClock.ts`), which leaves the clock running there. Don't read `AudioContext.state` or `currentTime` in a WebKit test to see whether the game paused its sound; use Chromium. Safari on an iPhone or Mac doesn't use GStreamer.
+
 ### Helper functions (`e2e/utils/helpers*.ts`)
 
 `e2e/utils/helpers.ts` is a barrel. Implementations are split by concern into `helpers.core.ts`, `helpers.flows.ts`, `helpers.saves.ts`, `helpers.teams.ts`, `helpers.broadcast.ts`, `helpers.network.ts` and `helpers.voices.ts`.
@@ -912,10 +916,10 @@ The spec runs `GAMES_PER_BLOCK` games per matchup block. `GAMES_PER_BLOCK = 20` 
 
 ### Vitest vs browser run
 
-Three tests and the browser run measure whole games on the engine that players play with:
+Two tests and the browser run measure whole games on the engine that players play with:
 
 - `src/features/gameplay/engineAdapter/majors.integration.test.ts` plays generated league teams with the real physics, and compares runs, hits, walks, strikeouts, errors, double plays and more with the majors.
-- `packages/engine/src/testing/majors.integration.test.ts` does the same for average and generated teams, without the app. It also measures infield hits, dives and errors that let a batter on.
+- `packages/engine/src/testing/majors.integration.test.ts` does the same for average and generated teams, without the app, and measures infield hits, dives and errors that let a batter on.
 - The browser run (MCP or `metrics-baseline.spec.ts`) plays the `metrics-teams.json` fixture in Chrome.
 
 `majors.integration.test.ts` in the app plays 120 games in about three minutes on GitHub. `ENGINE_GAMES=1000` plays more, which takes about eight times as long, narrows the accepted ranges and prints the table:

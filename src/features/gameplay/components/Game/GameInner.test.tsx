@@ -1,6 +1,7 @@
 import * as React from "react";
 
 import type BroadcastGate from "@blipit/broadcast/components/BroadcastGate";
+import { FieldScreen } from "@blipit/broadcast/components/FieldDisplay";
 import type { SavedGame } from "@blipit/engine";
 import { scheduledTimeOfDay } from "@blipit/league";
 import type { GameEngine, OpenedGame } from "@feat/gameplay/context/engine";
@@ -48,7 +49,12 @@ afterEach(() => vi.unstubAllGlobals());
 
 // The parts of the page that draw the game. Each has tests of its own.
 vi.mock("@feat/gameplay/components/Diamond", () => ({
-  default: () => null,
+  default: function Diamond() {
+    const full = React.useContext(FieldScreen);
+    return (
+      full && <button onClick={full.toggle}>Field, {full.active ? "full" : "on the page"}</button>
+    );
+  },
   Diagram: () => null,
 }));
 vi.mock("@feat/gameplay/components/LineScore", () => ({
@@ -1086,6 +1092,22 @@ describe("GameInner — pendingGameSetup prop (Exhibition Setup page auto-start)
     ]);
     // No new-game-dialog should exist (it has been removed)
     expect(screen.queryByTestId("new-game-dialog")).not.toBeInTheDocument();
+  });
+
+  it("lets the Classic field fill the screen once there is a game", async () => {
+    const page = (setup?: typeof pendingSetup) => (
+      <GameProviderWrapper>
+        <GameInner pendingGameSetup={setup} />
+      </GameProviderWrapper>
+    );
+    const { container, rerender } = render(page());
+    expect(screen.queryByRole("button", { name: /^Field/ })).toBeNull();
+    rerender(page(pendingSetup));
+    await userEvent.click(screen.getByRole("button", { name: "Field, on the page" }));
+    expect(screen.getByRole("button", { name: "Field, full" })).toBeInTheDocument();
+    expect(container.querySelector("[data-field-full]")).not.toBeNull();
+    // The score is on the picture then.
+    expect(screen.queryByTestId("scoreboard")).toBeNull();
   });
 
   it("staffs an exhibition game with the umpires its seed picks", () => {

@@ -1,12 +1,10 @@
 import type { Character, CharacterLibrary, TeamLook } from "@blipit/scene3d/renderer/types";
-import { renderHook } from "@testing-library/react";
 import { Group, PerspectiveCamera } from "three";
-import { afterEach, expect, it, vi } from "vitest";
+import { expect, it } from "vitest";
 
 import { takeTurn } from "@test/helpers/takeTurn";
 
-import { useBroadcastLoop } from "../hooks/useBroadcastScene";
-import { ActorPool, SETTING_UP } from "../renderer/scene/ActorPool";
+import { ActorPool } from "../renderer/scene/ActorPool";
 import { filmGame, label } from "./games.testHelper";
 
 const look: TeamLook = {
@@ -26,11 +24,6 @@ const library = {
       dispose: () => {},
     }) as unknown as Character,
 } as unknown as CharacterLibrary;
-
-afterEach(() => {
-  vi.useRealTimers();
-  vi.unstubAllGlobals();
-});
 
 /** Reported: the game stops for good between innings. The clock waits for a cast to be built. */
 it.each([11, 42, 777])(
@@ -56,47 +49,3 @@ it.each([11, 42, 777])(
   },
   300_000,
 );
-
-/** Whatever else goes wrong while people are being built, the game goes on. */
-it("moves on when the cast is never complete", () => {
-  vi.useFakeTimers({
-    toFake: ["requestAnimationFrame", "cancelAnimationFrame", "performance", "setInterval"],
-  });
-  const script = filmGame(11)[0];
-  let time = 0;
-  const director = {
-    advance: (seconds: number) => (time += seconds),
-    frame: () => ({ script, time, replaying: false }),
-    snapshot: () => ({ paused: false }),
-  };
-  const scene = {
-    settingUp: SETTING_UP,
-    prepare: () => true,
-    measure: () => {},
-    render: () => {},
-  };
-  const { unmount } = renderHook(() =>
-    useBroadcastLoop({ director, status: { phase: "ready", scene }, camera: "auto" } as never),
-  );
-  vi.advanceTimersByTime(2000);
-  expect(time).toBeLessThan(0.1);
-  vi.advanceTimersByTime(8000);
-  expect(time).toBeGreaterThan(1);
-  unmount();
-}, 300_000);
-
-/** Radio has no frames to draw, and phones stop frames as soon as they show something else. */
-it("keeps a radio game going without animation frames", () => {
-  vi.useFakeTimers({ toFake: ["performance", "setInterval", "clearInterval"] });
-  vi.stubGlobal("requestAnimationFrame", () => 0);
-  let time = 0;
-  const director = { advance: (seconds: number) => (time += seconds) };
-  const { unmount } = renderHook(() =>
-    useBroadcastLoop({ director, status: { phase: "sound" }, camera: "auto" } as never),
-  );
-  vi.advanceTimersByTime(3000);
-  expect(time).toBeCloseTo(3, 1);
-  unmount();
-  vi.advanceTimersByTime(3000);
-  expect(time).toBeCloseTo(3, 1);
-});

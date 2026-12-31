@@ -19,8 +19,10 @@ import BattingPracticePage from ".";
 const sendEvent = vi.hoisted(() => vi.fn());
 const playSound = vi.hoisted(() => vi.fn());
 const tellReport = vi.hoisted(() => vi.fn<(told: string) => void>());
+const sayLine = vi.hoisted(() => vi.fn<(line: object | null) => void>());
 const walt = vi.hoisted(() => ({
   ...{ welcome: vi.fn(), welcomesFor: () => 1, swung: vi.fn(), setPaused: vi.fn(), setOn: vi.fn() },
+  setCaptions: vi.fn(),
   dispose: vi.fn(),
 }));
 vi.mock("@shared/utils/analytics", async (load) => ({ ...(await load<object>()), sendEvent }));
@@ -55,8 +57,13 @@ vi.mock("@blipit/broadcast/audio", () => ({
 }));
 
 vi.mock("@blipit/broadcast/booth/practice", () => ({
-  createPracticeWalt: (options: { onTold: (told: string) => void }) => {
+  ANNOUNCERS: { play_by_play: { first: "Walt" } },
+  createPracticeWalt: (options: {
+    onTold: (told: string) => void;
+    onLine: (line: object | null) => void;
+  }) => {
     tellReport.mockImplementation(options.onTold);
+    sayLine.mockImplementation(options.onLine);
     return walt;
   },
 }));
@@ -361,6 +368,20 @@ describe("batting", () => {
       return () => timing.mock.results.at(-1)?.value?.isNow === true;
     };
 
+    it("has his words above the ones about a hit until the next pitch", async () => {
+      const isNow = watch();
+      await start();
+      const isHigh = () =>
+        screen.getByTestId("practice-strip").contains(screen.getByTestId("practice-caption"));
+      act(() => sayLine({ speaker: "play_by_play", text: "It got out!" }));
+      expect(isHigh()).toBe(false);
+      for (let i = 0; i < 5 && !screen.queryByTestId("contact-meter"); i++) swingInTime(isNow);
+      expect(screen.getByTestId("contact-meter")).toBeVisible();
+      expect(isHigh()).toBe(true);
+      for (let i = 0; i < 400 && screen.queryByTestId("contact-meter"); i++) play(0.05);
+      expect(isHigh()).toBe(false);
+    });
+
     it("is told of a hit once everybody has seen what came of it, and only once", async () => {
       const isNow = watch();
       await start();
@@ -406,7 +427,7 @@ describe("batting", () => {
   it("has the 3D game's picture and sound settings on a page of the pause menu", async () => {
     await start();
     fireEvent.click(screen.getByRole("button", { name: "Pause" }));
-    const row = () => screen.getByRole("button", { name: /^Picture and sound/ });
+    const row = () => screen.getByRole("button", { name: /^Picture, sound and captions/ });
     fireEvent.click(row());
     expect(screen.getByRole("button", { name: "Back to the pause menu" })).toHaveFocus();
     fireEvent.change(screen.getByLabelText("3D resolution"), { target: { value: "75" } });
@@ -414,8 +435,13 @@ describe("batting", () => {
     expect(walt.setOn).toHaveBeenLastCalledWith(true);
     fireEvent.click(screen.getByRole("button", { name: "Mute announcer" }));
     expect(walt.setOn).toHaveBeenLastCalledWith(false);
+    // The words of somebody who is muted can still be read.
+    expect(walt.setCaptions).toHaveBeenLastCalledWith(true);
+    fireEvent.click(screen.getByLabelText("Captions"));
+    expect(walt.setCaptions).toHaveBeenLastCalledWith(false);
+    fireEvent.change(screen.getByLabelText("Caption size"), { target: { value: "larger" } });
     expect(JSON.parse(localStorage.getItem("broadcastSettings")!)).toMatchObject({
-      renderScale: 75,
+      ...{ renderScale: 75, captions: false, captionSize: "larger" },
       muted: { crowd: true, effects: false, booth: true },
     });
     // Escape goes back a page, and then on with practice, wherever the focus went.
@@ -424,9 +450,28 @@ describe("batting", () => {
       false,
     );
     expect(row()).toHaveFocus();
-    expect(row()).toHaveTextContent("75%");
+    expect(row()).toHaveTextContent("75%. Captions off");
     fireEvent.keyDown(row(), { key: "Escape", code: "Escape" });
     expect(screen.queryByTestId("practice-pause")).not.toBeInTheDocument();
+  });
+
+  it("shows what Walt says, away from the words about a hit and from an open menu", async () => {
+    await start();
+    expect(screen.queryByTestId("practice-caption")).not.toBeInTheDocument();
+    const say = (text: string) => act(() => sayLine({ speaker: "play_by_play", text }));
+    say("Bat up, here they come.");
+    const caption = () => screen.queryByTestId("practice-caption");
+    expect(caption()).toHaveTextContent("WaltBat up, here they come.");
+    fireEvent.click(screen.getByRole("button", { name: /^Pitches/ }));
+    expect(caption()).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /^Fastballs/ }));
+    expect(caption()).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Pause" }));
+    expect(caption()).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Go on" }));
+    expect(caption()).toBeInTheDocument();
+    act(() => sayLine(null));
+    expect(caption()).not.toBeInTheDocument();
   });
 
   it("moves the Swing button to the left and remembers it", async () => {
@@ -663,6 +708,7 @@ describe("batting", () => {
         swings: 0,
         speed: "slow",
         announcer: "heard",
+        captions: "on",
       }),
     );
   });

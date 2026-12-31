@@ -38,23 +38,33 @@ const dropsIn = (event: PlayEvent): Seen[] =>
       )
     : [];
 
-/** Seen in recordings: a dropped ball came out through the back of the leather. */
-it("a ball that jumps out of a glove goes through the drawn one as the engine has it", async () => {
+// About one game in three has one. A change in the engine moves them to other games.
+const SEEDS = [7, 11, 15, 16, 2, 17, 1];
+const drops: Seen[] = [];
+
+/** The next dropped ball, from as many games as that takes. */
+const nextDrop = async (): Promise<Seen> => {
   const engine = await loadGameEngine();
-  const drops: Seen[] = [];
-  // About one game in three has one. A change in the engine moves them to other games.
-  for (const seed of [7, 11, 15, 16, 2, 17, 1]) {
+  while (drops.length === 0) {
+    const seed = SEEDS.shift();
+    if (seed === undefined) throw new Error("These games have too few dropped balls: add others");
     const game = startEngineGame(seed, {}, engine);
+    // The game itself keeps only its latest plays.
     const events = new Map<number, PlayEvent>();
     game.playOut(() =>
       (game.events() as PlayEvent[]).forEach((event) => events.set(event.seq, event)),
     );
     drops.push(...[...events.values()].flatMap(dropsIn));
-    if (drops.length > 3) break;
   }
-  expect(drops.length).toBeGreaterThan(3);
-  const movement = currentMovement();
-  for (const { event, by, glove } of drops) {
+  return drops.shift()!;
+};
+
+/** Seen in recordings: a dropped ball came out through the back of the leather. */
+it.each(["first", "second", "third", "fourth"])(
+  "a ball that jumps out of a glove goes through the drawn one as the engine has it, the %s",
+  async () => {
+    const { event, by, glove } = await nextDrop();
+    const movement = currentMovement();
     const script = buildPlayScript(event, { stage: null, pacing: "realistic", movement });
     const track = script.actors.find(({ playerId }) => playerId === by)!;
     const after = glove.map(({ tick }) => (tick - glove[0].tick) / 50);
@@ -101,5 +111,6 @@ it("a ball that jumps out of a glove goes through the drawn one as the engine ha
       if (leg.kind === "flight" && next?.kind === "flight" && next.t0 === leg.t1)
         expect(length(sub(next.from, leg.to))).toBeLessThan(BALL_RADIUS / 2);
     });
-  }
-}, 60_000);
+  },
+  60_000,
+);

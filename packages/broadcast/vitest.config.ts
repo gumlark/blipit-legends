@@ -40,7 +40,7 @@ export default defineConfig({
       include: ["src/**/*.{ts,tsx}"],
       exclude: ["src/**/*.test.ts", "src/**/*.test.tsx", "src/**/*.testHelper.ts"],
       // What the unit tests reach. Raise these when a change adds tests, and never lower them.
-      thresholds: { lines: 84, functions: 87, branches: 80, statements: 84 },
+      thresholds: { lines: 85, functions: 91, branches: 89, statements: 85 },
     },
   },
 });

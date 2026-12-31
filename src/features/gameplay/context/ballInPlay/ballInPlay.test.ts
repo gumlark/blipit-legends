@@ -197,6 +197,21 @@ describe("weather", () => {
     }
   });
 
+  it("gives calm days and strong wind, blowing every way, and cold and hot games", () => {
+    const seasons = Array.from({ length: 300 }, (_, seed) => weatherForSeed(seed));
+    const count = (wanted: (weather: (typeof seasons)[number]) => boolean) =>
+      seasons.filter(wanted).length;
+    expect(count(({ windMph }) => windMph < 4)).toBeGreaterThan(10);
+    expect(count(({ windMph }) => windMph >= 10)).toBeGreaterThan(10);
+    for (const quarter of [0, 90, 180, 270])
+      expect(
+        count(({ windTowardDeg: to }) => to >= quarter && to < quarter + 90),
+        `toward ${quarter}`,
+      ).toBeGreaterThan(30);
+    expect(count(({ temperatureF }) => temperatureF < 62)).toBeGreaterThan(10);
+    expect(count(({ temperatureF }) => temperatureF > 82)).toBeGreaterThan(10);
+  });
+
   it.each([
     [
       { temperatureF: 82, windMph: 9, windTowardDeg: 320 },

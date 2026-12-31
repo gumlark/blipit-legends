@@ -111,7 +111,7 @@ registerRoute(
   }),
 );
 
-// Recorded announcers: a changed recording gets a new name, only their list keeps its own.
+// Recorded announcers: a changed recording gets a new name, only their two lists keep theirs.
 registerRoute(
   ({ url, sameOrigin }) => sameOrigin && /\/broadcast\/booth\/.+\.mp3$/.test(url.pathname),
   new CacheFirst({
@@ -121,7 +121,8 @@ registerRoute(
   }),
 );
 registerRoute(
-  ({ url, sameOrigin }) => sameOrigin && url.pathname.endsWith("/broadcast/booth/manifest.json"),
+  ({ url, sameOrigin }) =>
+    sameOrigin && /\/broadcast\/booth\/(manifest|starter)\.json$/.test(url.pathname),
   new NetworkFirst({
     cacheName: BOOTH_CACHE,
     matchOptions: SAVED_BY_PAGE,

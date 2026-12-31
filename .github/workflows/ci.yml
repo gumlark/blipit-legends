@@ -87,7 +87,7 @@ jobs:
     needs: [select]
     if: needs.select.outputs.unit != 'none'
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 10
     permissions:
       contents: read
 
@@ -112,8 +112,8 @@ jobs:
           node scripts/unit-tests.mjs --coverage --maxWorkers=4 --minWorkers=4
           --reporter=default --reporter=github-actions
 
-  # These play whole games and seasons, or measure real models and physics. A pull request runs only those that import something it changed, once it has
-  # left draft, and master runs the rest. scripts/integration-tests.mjs deals them out. Keep the
+  # These play whole games and seasons, or measure real models and physics. A pull request runs only
+  # those that import something it changed, once it has left draft, and master runs the rest. scripts/integration-tests.mjs deals them out. Keep the
   # parts about equally long: a pull request waits for the longest.
   integration:
     name: integration tests (${{ matrix.part }})
@@ -121,7 +121,7 @@ jobs:
     if: >-
       github.event.pull_request.draft != true && needs.select.outputs.integration != 'none'
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 25
     permissions:
       contents: read
     strategy:

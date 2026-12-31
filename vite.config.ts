@@ -238,10 +238,10 @@ export default defineConfig(({ mode }) => ({
       // What the unit tests reach. Raise these when a change adds tests, and never lower them.
       // The goal is 85% of lines.
       thresholds: {
-        lines: 73,
-        functions: 77,
-        branches: 80,
-        statements: 73,
+        lines: 82,
+        functions: 83,
+        branches: 90,
+        statements: 82,
       },
     },
   },

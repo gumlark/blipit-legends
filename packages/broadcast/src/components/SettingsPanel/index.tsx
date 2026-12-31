@@ -10,7 +10,6 @@ import type { AlertControls, PictureControls, RadioMutes, VoiceControls } from "
 import QualityField from "../QualityField";
 import type { BroadcastSettings, Watching } from "../settings";
 import {
-  CAPTION_SIZES,
   CHANNELS,
   channelVolume,
   labelOf,
@@ -19,8 +18,8 @@ import {
   PACING_OPTIONS,
   QUALITY_OPTIONS,
 } from "../settings";
-import { MotionField, SoundField, withVolume } from "../settingsFields";
-import { BoothCaption, IconButton } from "../shared.styles";
+import { CaptionFields, MotionField, SoundField, withVolume } from "../settingsFields";
+import { IconButton } from "../shared.styles";
 import VoicePackSection from "../VoicePackSection";
 
 const SHORTCUT_HELP = [
@@ -85,20 +84,7 @@ const SettingsPanel: React.FunctionComponent<Props> = ({
   if (page === "captions")
     return (
       <div data-testid="broadcast-settings">
-        <SwitchField
-          label="Captions"
-          checked={settings.captions}
-          onChange={(captions) => onChange({ captions })}
-        />
-        <SelectField
-          label="Caption size"
-          value={settings.captionSize}
-          options={CAPTION_SIZES}
-          onChange={(captionSize) => onChange({ captionSize })}
-        />
-        <BoothCaption $larger={settings.captionSize === "larger"}>
-          <strong>Sample call</strong>Two outs. Runner on second.
-        </BoothCaption>
+        <CaptionFields settings={settings} onChange={onChange} />
         <VoicePackSection
           voice={{ ...voice, muted: !!announcements || channelVolume(settings, "booth") === 0 }}
         />
