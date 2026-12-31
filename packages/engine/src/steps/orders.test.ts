@@ -92,7 +92,7 @@ describe("orders that make no sense", () => {
     expect(refusals(give(game, [{ do: "takeSeat", seat }, run]).events)).toEqual(["ballIsDead"]);
     const noQuestion: Answer = { question: "q9", by: "skip" };
     expect(refusals(give(game, [], noQuestion).events)).toEqual(["noSuchQuestion"]);
-    const { game: over } = advance(game, { until: "final" });
+    const over: Game = { ...game, phase: { at: "final" } };
     expect(refusals(give(over, [manage]).events)).toEqual(["gameOver"]);
   });
 });
@@ -163,11 +163,12 @@ describe("a manager's prompts", () => {
 
   it("go away when the person leaves, and the computer takes over", () => {
     const game = untilAsked("steal");
-    const { game: after } = advance(game, {
-      until: "final",
+    const { game: after, events } = advance(game, {
+      until: "pitch",
       orders: [{ do: "leaveSeat", seat: { side: 0, role: "manager" } }],
     });
-    expect(after.phase.at).toBe("final");
+    expect(after.open).toBeNull();
+    expect(events).toContainEqual(expect.objectContaining({ type: "pitch" }));
   });
 
   it("start again when the batter is replaced while one is open", () => {
