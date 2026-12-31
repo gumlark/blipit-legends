@@ -8,7 +8,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import type { SceneFrame } from "../renderer/scene/BroadcastScene";
 import { BroadcastScene } from "../renderer/scene/BroadcastScene";
-import { filmGame } from "./games.testHelper";
+import { madeUpEvent, madeUpScript } from "../director/madeUp.testHelper";
 
 /** What the drawing surface was told to do, in order. */
 const calls: string[] = [];
@@ -297,11 +297,21 @@ it("has the home team's own logo drawn for the field, in the colors it plays in"
   scene.dispose();
 }, 30_000);
 
+/** A play at this point of the game, as far as the park is told. */
+const playAt = (inning: number, atBat: 0 | 1, outs: number) => {
+  const before = {
+    inning,
+    atBat,
+    outs,
+    baseLayout: [0, 0, 0],
+    score: [0, 0],
+    teams: ["Away", "Home"],
+  };
+  return madeUpScript(madeUpEvent(1, { before, after: before }));
+};
+
 it("gives the board behind the plate the half inning of the play on screen, replays included", async () => {
-  const scripts = filmGame(42);
-  const playIn = (inning: number, atBat: 0 | 1) =>
-    scripts.find(({ event: { before } }) => before.inning === inning && before.atBat === atBat)!;
-  const [top, bottom, next] = [playIn(1, 0), playIn(1, 1), playIn(2, 0)];
+  const [top, bottom, next] = [playAt(1, 0, 0), playAt(1, 1, 0), playAt(2, 0, 0)];
   const scene = await open("medium");
   turned.length = 0;
   for (const script of [top, bottom, next])
@@ -312,12 +322,6 @@ it("gives the board behind the plate the half inning of the play on screen, repl
 });
 
 it("tells the park how far along the game was at the play on screen, replays included", async () => {
-  const scripts = filmGame(42);
-  const playAt = (inning: number, atBat: 0 | 1, outs: number) =>
-    scripts.find(
-      ({ event: { before } }) =>
-        before.inning === inning && before.atBat === atBat && before.outs === outs,
-    )!;
   const [first, second] = [playAt(1, 1, 2), playAt(5, 0, 1)];
   const scene = await open("medium");
   played.length = 0;
