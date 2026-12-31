@@ -1211,7 +1211,8 @@ describe("a ball in a dugout", () => {
       return [result, errorsIn(p, result).length];
     };
     // It was due at tick 15.
-    expect(first(20)).toEqual(["error", 1]);
+    expect(first(16)).toEqual(["error", 1]);
+    expect(first(15)).toEqual(["single", 1]);
     expect(first(10)).toEqual(["single", 1]);
   });
 

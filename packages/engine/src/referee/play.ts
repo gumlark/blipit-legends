@@ -562,8 +562,9 @@ const basesFor = (play: LivePlay, r: RunnerNow): number => {
 const forcePassed = (play: LivePlay, { path, to }: { path: BallPath; to: ThrowTo }) => {
   const due = Math.ceil(path.startTick + (path.arrives ?? Infinity));
   if (typeof to !== "number" || due > play.tick || play.outs.length > 0) return;
+  // Within one tick nobody can tell who was first, and a tie goes to the runner.
   const beaten = (r: RunnerNow) =>
-    !play.reached.some(({ id, bag, tick }) => id === r.id && bag === to && tick < due);
+    !play.reached.some(({ id, bag, tick }) => id === r.id && bag === to && tick <= due);
   // Everybody as he was before anyone moved up: only the force counts.
   const runners = play.runners.map((r) => ({ ...r, touched: r.from }));
   const before = { ...play, runners };

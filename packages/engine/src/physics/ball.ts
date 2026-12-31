@@ -6,6 +6,7 @@ import { intoWall, isFair, ownPark, roomAt, wallHeight } from "./field";
 import { RADIUS } from "./impact";
 import { movedPath } from "./movedPath";
 import { movedLoose, throwFor } from "./movedThrow";
+import type { Thing } from "./solid";
 import { spinningPath } from "./spinningPath";
 import { adjustThrow } from "./throwFlight";
 
@@ -359,6 +360,13 @@ export const freeFlight = (
   return weather && speed > 0 && lands > 0 ? adjustThrow(path, weather, dir, speed, TICKS) : path;
 };
 
+export interface Loose {
+  weather?: Weather;
+  physics?: BatPhysics;
+  /** Whoever it can strike next. Only for a real ball. */
+  people?: readonly Thing[];
+}
+
 const NO_SPIN = { x: 0, y: 0, z: 0 };
 /** A ball that somebody touched and doesn't have: out of a glove or a hand, or off a body. */
 export const looseFlight = (
@@ -366,13 +374,13 @@ export const looseFlight = (
   height: number,
   velocity: Vector,
   startTick: number,
-  { weather, physics }: { weather?: Weather; physics?: BatPhysics },
+  { weather, physics, people }: Loose,
 ): BallPath =>
   physics?.flyBall
     ? movedLoose(
         physics.flyBall,
         { from, height, velocity, spin: NO_SPIN },
-        { startTick, weather, ticks: TICKS },
+        { startTick, weather, ticks: TICKS, people },
       )
     : freeFlight(from, height, velocity, startTick, weather);
 
