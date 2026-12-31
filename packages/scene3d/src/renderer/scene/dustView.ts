@@ -1,4 +1,4 @@
-import type { Camera, Scene } from "three";
+import type { Camera, PerspectiveCamera, Scene } from "three";
 import {
   DynamicDrawUsage,
   InstancedBufferAttribute,
@@ -178,7 +178,7 @@ export class DustView {
   update(script: PlayScript, time: number, air: DustAir, camera?: Camera): void {
     this.scuffs.update(script, time);
     layTrail(script.ball, time);
-    layTreads(camera ? treadsAt(script, time) : [], camera?.position.toArray() ?? [0, 0, 0]);
+    layTreads(camera ? treadsAt(script, time) : [], camera as PerspectiveCamera | undefined);
     const ball = camera && sampleBall(script, time);
     const eye = camera?.position.toArray();
     let count = 0;
@@ -207,7 +207,7 @@ export class DustView {
   dispose(): void {
     this.scuffs.dispose();
     layTrail([], 0);
-    layTreads([], [0, 0, 0]);
+    layTreads([]);
     this.scene.remove(this.mesh);
     this.mesh.geometry.dispose();
     this.mesh.material.dispose();

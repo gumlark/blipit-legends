@@ -1,5 +1,5 @@
 /** The grass that a ball has rolled or hopped over lies down behind it, and rises again slowly. */
-import { type IUniform, Vector4 } from "three";
+import { type IUniform, type PerspectiveCamera, Vector3, Vector4 } from "three";
 
 import { sampleBall } from "../../timeline/sampling";
 import type { BallSegment, PlayScript } from "../../timeline/types";
@@ -48,24 +48,54 @@ const treads: IUniform<Vector4[]> = {
   value: Array.from({ length: TREADS }, () => new Vector4()),
 };
 const treadCount: IUniform<number> = { value: 0 };
+const treadBox: IUniform<Vector4> = { value: new Vector4() };
 export const grassTrail = {
   grassTrail: points,
   grassTrailCount: count,
   grassTrailBox: box,
   grassTreads: treads,
   grassTreadCount: treadCount,
+  grassTreadBox: treadBox,
 };
-/** Metres from the camera beyond which no blade is large enough for a shoe to show in it. */
-const NEAR = 14;
+/** Metres to a dot of the picture up to which any blades stand: the coarsest level of turf.ts. */
+const BLADES = 0.0088;
+/** Dots from top to bottom of the largest picture, so that no shoe that could show is left out. */
+const TALL = 1600;
+const spotAt = new Vector3();
 
+/**
+ * Which shoes to hand to the lawn: those in the picture that are large enough in it for blades to
+ * stand there, however far the camera is, the nearest first.
+ */
 export const layTreads = (
   spots: readonly (readonly [number, number, number])[],
-  eye: readonly number[],
+  camera?: PerspectiveCamera,
 ): void => {
-  const away = ([x, z]: readonly number[]) => Math.hypot(x! - eye[0]!, z! - eye[2]!);
-  const near = spots.filter((spot) => away(spot) < NEAR).sort((a, b) => away(a) - away(b));
-  treadCount.value = Math.min(TREADS, near.length);
-  near.slice(0, TREADS).forEach(([x, z, press], i) => treads.value[i]!.set(x, z, press, 0));
+  const seen: { spot: readonly [number, number, number]; away: number }[] = [];
+  if (camera) {
+    camera.updateMatrixWorld();
+    const dot = (2 * Math.tan((camera.fov * Math.PI) / 360)) / camera.zoom / TALL;
+    for (const spot of spots) {
+      spotAt.set(spot[0], 0, spot[1]);
+      const away = spotAt.distanceTo(camera.position);
+      spotAt.project(camera);
+      const inPicture = Math.abs(spotAt.x) < 1.1 && Math.abs(spotAt.y) < 1.1 && spotAt.z < 1;
+      if (inPicture && away * dot < BLADES) seen.push({ spot, away });
+    }
+    seen.sort((a, b) => a.away - b.away);
+  }
+  treadCount.value = Math.min(TREADS, seen.length);
+  treadBox.value.set(Infinity, Infinity, -Infinity, -Infinity);
+  seen.slice(0, TREADS).forEach(({ spot: [x, z, press] }, i) => {
+    treads.value[i]!.set(x, z, press, 0);
+    const { x: x0, y: z0, z: x1, w: z1 } = treadBox.value;
+    treadBox.value.set(
+      Math.min(x0, x - 0.2),
+      Math.min(z0, z - 0.2),
+      Math.max(x1, x + 0.2),
+      Math.max(z1, z + 0.2),
+    );
+  });
 };
 
 /** Metres to either side of the way that blades are pressed down, and where that ends. */
@@ -118,10 +148,12 @@ float trailPress(vec2 p, out vec2 went) {
 export const TREAD_PRESS = /* glsl */ `
 uniform vec4 grassTreads[${TREADS}];
 uniform int grassTreadCount;
+uniform vec4 grassTreadBox;
 /** How flat a shoe holds the grass here, and which way from the shoe that is. */
 float treadPress(vec2 p, out vec2 away) {
   float pressed = 0.0;
   away = vec2(0.0);
+  if (grassTreadCount == 0 || any(lessThan(p, grassTreadBox.xy)) || any(greaterThan(p, grassTreadBox.zw))) return 0.0;
   for (int i = 0; i < grassTreadCount; i++) {
     vec4 spot = grassTreads[i];
     float press = spot.z * (1.0 - smoothstep(0.09, 0.17, length(p - spot.xy)));
