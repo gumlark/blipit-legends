@@ -39,6 +39,8 @@ export interface BoothRequest {
   significance: number;
   /** The next hitter's introduction comes right after this and tells how many are out. */
   outsFollow?: boolean;
+  /** How many pitches to leave between conversations when the next pitch waits for the booth. */
+  minQuietPitches?: number;
   /** Where the play script sends the ball, so words and pictures agree. */
   ball?: BattedDirection;
   /** A runner visibly leaving the bag as the catch is called. The result is still unknown. */

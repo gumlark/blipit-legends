@@ -99,7 +99,7 @@ const compose = (booth: Booth, request: BoothRequest): BoothLine[] => {
     case "matchup":
       return withStory(booth, () => withStakes(booth, presented, setup.matchup));
     case "between_pitches":
-      return setup.betweenPitches(booth, presented);
+      return setup.betweenPitches(booth, presented, request.minQuietPitches);
     case "windup":
       return setup.windup(booth, presented);
     case "contact":

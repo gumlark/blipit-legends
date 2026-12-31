@@ -142,7 +142,7 @@ export const matchup = (booth: Booth, state: State): BoothLine[] => {
   return lines;
 };
 
-export const betweenPitches = (booth: Booth, state: State): BoothLine[] => {
+export const betweenPitches = (booth: Booth, state: State, minQuietPitches = 3): BoothLine[] => {
   const { deck, style, available } = booth;
   booth.banter.tick();
   const view = buildView(state);
@@ -152,15 +152,12 @@ export const betweenPitches = (booth: Booth, state: State): BoothLine[] => {
     const lines = insightLine(booth, view, available);
     if (lines.length) return lines;
   }
+  if (booth.banter.quietFor() < minQuietPitches) return [];
   return chat(booth, view, stakes);
 };
 
-/** Pitches of quiet between conversations, so the game always has room to breathe. */
-const BREATHER = 3;
-
 const chat = (booth: Booth, view: BoothView, stakes: number): BoothLine[] => {
   const { deck, banter, style, available } = booth;
-  if (banter.quietFor() < BREATHER) return [];
   const eager = (banter.storyDue() ? 0.36 : 0.17) + (style === "radio" ? 0.2 : 0);
   if (deck.roll("chat") > eager) return [];
   // With the game on the line they talk about the game or not at all.
