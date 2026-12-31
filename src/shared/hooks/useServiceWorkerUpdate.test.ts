@@ -3,20 +3,16 @@ import * as React from "react";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("virtual:pwa-register/react", () => ({
-  useRegisterSW: vi.fn(),
-}));
+vi.mock("@shared/utils/release", () => ({ releaseOnline: vi.fn() }));
 
-import { useRegisterSW } from "virtual:pwa-register/react";
+import { releaseOnline } from "@shared/utils/release";
 
 import { CLOSED_KEY, LET_GO_MS, useServiceWorkerUpdate } from "./useServiceWorkerUpdate";
 
-const mockUseRegisterSW = vi.mocked(useRegisterSW);
+const online = { version: "99.0.0", sha: "aaaaaaa", releases: [] };
+const release = vi.mocked(releaseOnline);
 
 describe("useServiceWorkerUpdate", () => {
-  const mockSetNeedRefresh = vi.fn();
-  const mockUpdateServiceWorker = vi.fn();
-
   // Capture the original visibilityState descriptor before any test mutates it
   // so it can be restored in afterEach, preventing cross-test state leakage.
   let originalVisibilityStateDescriptor: PropertyDescriptor | undefined;
@@ -26,15 +22,12 @@ describe("useServiceWorkerUpdate", () => {
       document,
       "visibilityState",
     );
-    vi.clearAllMocks();
-    mockUseRegisterSW.mockReturnValue({
-      needRefresh: [false, mockSetNeedRefresh],
-      offlineReady: [false, vi.fn()],
-      updateServiceWorker: mockUpdateServiceWorker,
-    });
+    vi.stubEnv("PROD", true);
+    release.mockReset().mockResolvedValue(null);
   });
 
   afterEach(() => {
+    vi.unstubAllEnvs();
     vi.unstubAllGlobals();
     localStorage.clear();
     if (originalVisibilityStateDescriptor) {
@@ -53,32 +46,33 @@ describe("useServiceWorkerUpdate", () => {
       update: vi.fn().mockResolvedValue(undefined),
     });
     const install = async (sha: string) => {
-      vi.stubGlobal(
-        "fetch",
-        vi.fn(async () => Response.json({ version: "99.0.0", sha, releases: [] })),
-      );
+      release.mockResolvedValue({ ...online, sha });
       const worker = new EventTarget();
       registration.installing = worker;
       registration.dispatchEvent(new Event("updatefound"));
       registration.waiting = worker;
       await act(async () => {
         worker.dispatchEvent(new Event("statechange"));
-        await vi.waitFor(() => expect(fetch).toHaveBeenCalled());
       });
     };
     return { registration, install };
   };
 
-  const start = (registration: object) => {
+  const start = async (registration: object, controller: object | null = {}) => {
+    const container = Object.assign(new EventTarget(), {
+      controller,
+      register: vi.fn().mockResolvedValue(registration),
+    });
+    vi.stubGlobal("navigator", { serviceWorker: container });
     const hook = renderHook(() => useServiceWorkerUpdate());
-    const { onRegisteredSW } = mockUseRegisterSW.mock.calls[0][0]!;
-    act(() => onRegisteredSW?.("/sw.js", registration as ServiceWorkerRegistration));
-    return hook;
+    await act(async () => {});
+    expect(container.register).toHaveBeenCalledWith("/sw.js", { scope: "/" });
+    return { ...hook, container };
   };
 
   it("tells of a version once it waits, and still knows of it after the notice is closed", async () => {
     const { registration, install } = makeRegistration();
-    const { result } = start(registration);
+    const { result } = await start(registration);
     expect(result.current).toMatchObject({ isWaiting: false, isNoticeOpen: false });
     await install("aaaaaaa");
     await waitFor(() => expect(result.current).toMatchObject({ isNoticeOpen: true }));
@@ -91,7 +85,7 @@ describe("useServiceWorkerUpdate", () => {
   it("tells once per version, also over a reload, and again of the next one", async () => {
     localStorage.setItem(CLOSED_KEY, "aaaaaaa");
     const { registration, install } = makeRegistration();
-    const { result } = start(registration);
+    const { result } = await start(registration);
     await install("aaaaaaa");
     await waitFor(() => expect(result.current.isWaiting).toBe(true));
     expect(result.current.isNoticeOpen).toBe(false);
@@ -100,10 +94,9 @@ describe("useServiceWorkerUpdate", () => {
   });
 
   it("tells of a version that was waiting before the page opened", async () => {
-    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("offline")));
     const { registration } = makeRegistration();
     registration.waiting = new EventTarget();
-    const { result } = start(registration);
+    const { result } = await start(registration);
     await waitFor(() =>
       expect(result.current).toMatchObject({ isNoticeOpen: true, release: null }),
     );
@@ -111,82 +104,166 @@ describe("useServiceWorkerUpdate", () => {
 
   it("leaves it at the button when the news can't be loaded and one was put off before", async () => {
     localStorage.setItem(CLOSED_KEY, "aaaaaaa");
-    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("offline")));
     const { registration } = makeRegistration();
     registration.waiting = new EventTarget();
-    const { result } = start(registration);
+    const { result } = await start(registration);
     await waitFor(() => expect(result.current.isWaiting).toBe(true));
     expect(result.current.isNoticeOpen).toBe(false);
   });
 
-  it("only finishes the update on a page that is the new version already", () => {
-    vi.stubGlobal("navigator", { serviceWorker: { controller: null } });
-    vi.stubGlobal("fetch", vi.fn());
+  it("only finishes the update on a page that is the new version already", async () => {
     const { registration } = makeRegistration();
     const postMessage = vi.fn();
     registration.waiting = Object.assign(new EventTarget(), { postMessage });
-    const { result } = start(registration);
+    const { result } = await start(registration, null);
     expect(postMessage).toHaveBeenCalledWith({ type: "SKIP_WAITING" });
-    expect(fetch).not.toHaveBeenCalled();
+    expect(release).not.toHaveBeenCalled();
     expect(result.current.isWaiting).toBe(false);
   });
 
   it("says nothing on the first visit", async () => {
     const { registration, install } = makeRegistration("first visit");
-    const { result } = start(registration);
-    await install("aaaaaaa").catch(() => {});
-    expect(fetch).not.toHaveBeenCalled();
+    const { result } = await start(registration);
+    await install("aaaaaaa");
+    expect(release).not.toHaveBeenCalled();
     expect(result.current.isWaiting).toBe(false);
   });
 
   describe("updateNow()", () => {
     const reload = vi.fn();
-    const setUp = (isOnline: boolean) => {
+    const setUp = async (isOnline: boolean) => {
       vi.useFakeTimers();
-      const container = new EventTarget();
-      vi.stubGlobal("navigator", { serviceWorker: container });
       vi.stubGlobal("location", { reload, search: "" });
-      vi.stubGlobal(
-        "fetch",
-        vi.fn(async () => {
-          if (!isOnline) throw new TypeError("offline");
-          return Response.json({ version: "99.0.0", sha: "aaaaaaa", releases: [] });
-        }),
-      );
+      release.mockResolvedValue(isOnline ? online : null);
+      const postMessage = vi.fn();
       const registration = Object.assign(makeRegistration().registration, {
-        waiting: new EventTarget(),
+        waiting: Object.assign(new EventTarget(), { postMessage }),
         unregister: vi.fn().mockResolvedValue(true),
       });
-      const { result } = start(registration);
-      act(() => void result.current.updateNow());
-      expect(result.current.step).toBe("updating");
-      expect(mockUpdateServiceWorker).toHaveBeenCalledWith(true);
-      return { container, registration, result };
+      const hook = await start(registration);
+      act(() => void hook.result.current.updateNow());
+      expect(hook.result.current.step).toBe("updating");
+      expect(postMessage).toHaveBeenCalledWith({ type: "SKIP_WAITING" });
+      const takeOver = () => {
+        Object.assign(hook.container, { controller: registration.waiting });
+        Object.assign(registration, { active: registration.waiting, waiting: null });
+        hook.container.dispatchEvent(new Event("controllerchange"));
+      };
+      return { ...hook, registration, postMessage, takeOver };
     };
     const wait = () => act(() => vi.advanceTimersByTimeAsync(LET_GO_MS));
-    afterEach(() => vi.useRealTimers());
+    afterEach(() => {
+      vi.useRealTimers();
+      reload.mockClear();
+    });
 
-    it("reloads once the waiting version has taken over", () => {
-      const { container, registration } = setUp(true);
+    it("reloads only once even with repeated clicks, controller changes and the timeout", async () => {
+      const { container, registration, result, postMessage, takeOver } = await setUp(true);
+      act(() => void result.current.updateNow());
+      expect(postMessage).toHaveBeenCalledOnce();
       expect(reload).not.toHaveBeenCalled();
+      takeOver();
+      expect(reload).toHaveBeenCalledOnce();
+      await wait();
       container.dispatchEvent(new Event("controllerchange"));
       expect(reload).toHaveBeenCalledOnce();
       expect(registration.unregister).not.toHaveBeenCalled();
+      expect(release).toHaveBeenCalledOnce(); // The notice only.
     });
 
-    it("goes around a version that doesn't let go", async () => {
-      const { registration } = setUp(true);
+    it("leaves the new worker registered if it takes over during the online check", async () => {
+      const { takeOver, registration } = await setUp(true);
+      let finish!: () => void;
+      release.mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            finish = () => resolve(online);
+          }),
+      );
+      await wait();
+      takeOver();
+      await act(async () => finish());
+      expect(registration.unregister).not.toHaveBeenCalled();
+      expect(reload).toHaveBeenCalledOnce();
+    });
+
+    it("only reloads once if takeover races the unregister response", async () => {
+      const { registration, takeOver } = await setUp(true);
+      registration.unregister.mockImplementationOnce(async () => {
+        takeOver();
+        return true;
+      });
       await wait();
       expect(registration.unregister).toHaveBeenCalledOnce();
       expect(reload).toHaveBeenCalledOnce();
     });
 
-    it("keeps the version in use without a connection, and says so", async () => {
-      const { registration, result } = setUp(false);
+    it("does not reload a stale shell if the waiting worker vanishes offline", async () => {
+      const { registration, result, container } = await setUp(false);
+      Object.assign(registration, { waiting: null });
+      container.dispatchEvent(new Event("controllerchange"));
+      await wait();
+      expect(reload).not.toHaveBeenCalled();
+      expect(result.current.step).toBe("failed");
+    });
+
+    it("leaves a newer install alone when the old update is stuck", async () => {
+      const { registration, result } = await setUp(true);
+      registration.installing = new EventTarget();
       await wait();
       expect(registration.unregister).not.toHaveBeenCalled();
       expect(reload).not.toHaveBeenCalled();
       expect(result.current.step).toBe("failed");
+    });
+
+    it("does not unregister a replacement update that arrived during the wait", async () => {
+      const { registration, result } = await setUp(true);
+      registration.waiting = Object.assign(new EventTarget(), { postMessage: vi.fn() });
+      await wait();
+      expect(registration.unregister).not.toHaveBeenCalled();
+      expect(reload).not.toHaveBeenCalled();
+      expect(result.current.step).toBe("failed");
+    });
+
+    it("does not reload a tab that declined an update when another tab takes over", async () => {
+      vi.stubGlobal("location", { reload, search: "" });
+      const { registration, install } = makeRegistration();
+      const { result, container } = await start(registration);
+      await install("aaaaaaa");
+      act(() => result.current.closeNotice());
+      container.dispatchEvent(new Event("controllerchange"));
+      expect(reload).not.toHaveBeenCalled();
+    });
+
+    it("stops listening and cancels the fallback on unmount", async () => {
+      const { unmount, container, registration } = await setUp(true);
+      unmount();
+      container.dispatchEvent(new Event("controllerchange"));
+      await wait();
+      expect(registration.unregister).not.toHaveBeenCalled();
+      expect(reload).not.toHaveBeenCalled();
+    });
+
+    it("goes around a version that doesn't let go", async () => {
+      const { registration, container } = await setUp(true);
+      await wait();
+      expect(registration.unregister).toHaveBeenCalledOnce();
+      container.dispatchEvent(new Event("controllerchange"));
+      expect(reload).toHaveBeenCalledOnce();
+    });
+
+    it("keeps the version in use without a connection, and says so", async () => {
+      const { registration, result, container, postMessage, takeOver } = await setUp(false);
+      await wait();
+      expect(registration.unregister).not.toHaveBeenCalled();
+      expect(reload).not.toHaveBeenCalled();
+      expect(result.current.step).toBe("failed");
+      container.dispatchEvent(new Event("controllerchange"));
+      expect(reload).not.toHaveBeenCalled();
+      act(() => void result.current.updateNow());
+      expect(postMessage).toHaveBeenCalledTimes(2);
+      takeOver();
+      expect(reload).toHaveBeenCalledOnce();
     });
   });
 
@@ -217,24 +294,9 @@ describe("useServiceWorkerUpdate", () => {
     clearIntervalSpy.mockRestore();
   });
 
-  it("calls registration.update() when the tab becomes visible after SW registers", () => {
-    const mockRegistration = makeRegistration()
-      .registration as unknown as ServiceWorkerRegistration;
-
-    let capturedOnRegistered: ((swUrl: string, reg: ServiceWorkerRegistration) => void) | undefined;
-    mockUseRegisterSW.mockImplementation((options) => {
-      capturedOnRegistered = options?.onRegisteredSW;
-      return {
-        needRefresh: [false, mockSetNeedRefresh],
-        offlineReady: [false, vi.fn()],
-        updateServiceWorker: mockUpdateServiceWorker,
-      };
-    });
-
-    renderHook(() => useServiceWorkerUpdate());
-
-    // Simulate SW registration — stores it in the ref
-    act(() => capturedOnRegistered?.("/sw.js", mockRegistration));
+  it("calls registration.update() when the tab becomes visible after SW registers", async () => {
+    const mockRegistration = makeRegistration().registration;
+    await start(mockRegistration);
 
     // Simulate tab becoming visible
     Object.defineProperty(document, "visibilityState", {

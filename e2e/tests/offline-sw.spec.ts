@@ -80,6 +80,47 @@ test.describe("Offline — service worker navigation fallback", { tag: "@desktop
     await expect(page.getByRole("dialog").getByRole("link").first()).toBeVisible();
   });
 
+  test(
+    "Update now requests a single reload when the worker takes over",
+    { tag: "@chromium-only" },
+    async ({ page, context }) => {
+      await resetAppState(page);
+      await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
+      // Open under an existing controller, as an installed app does on a return visit.
+      await page.reload();
+      await expect(page.getByTestId("home-screen")).toBeVisible();
+      await page.evaluate(async () => void (await navigator.serviceWorker.register("/sw.js?next")));
+      // A second reload can cancel the first before it commits. Count the browser's
+      // navigation requests, not just load events.
+      const session = await context.newCDPSession(page);
+      await session.send("Page.enable");
+      const { frameTree } = await session.send("Page.getFrameTree");
+      const reloads: string[] = [];
+      session.on("Page.frameRequestedNavigation", ({ frameId, reason, url }) => {
+        if (frameId === frameTree.frame.id) reloads.push(`${reason} ${url}`);
+      });
+      let commits = 0;
+      session.on("Page.frameNavigated", ({ frame }) => {
+        if (!frame.parentId) commits++;
+      });
+      const reloaded = page.waitForEvent("load", { timeout: 30_000 });
+      await page.getByRole("button", { name: "Update now" }).click();
+      await reloaded;
+      await expect(page.getByTestId("home-screen")).toBeVisible();
+      // Watch through the four-second recovery window, including the new page's startup.
+      await page.waitForFunction(
+        (start) => performance.now() - start > 4500,
+        await page.evaluate(() => performance.now()),
+      );
+      expect(await page.evaluate(() => navigator.serviceWorker.controller?.scriptURL)).toBe(
+        new URL("/sw.js?next", page.url()).href,
+      );
+      expect(reloads).toEqual([`reload ${page.url()}`]);
+      expect(commits).toBe(1);
+      await session.detach();
+    },
+  );
+
   test("Update now gets the new version when the old one doesn't let go", async ({ page }) => {
     // The old version goes on as if it had a download that hangs.
     await page.addInitScript(() => {
