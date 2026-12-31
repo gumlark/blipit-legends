@@ -1,4 +1,5 @@
-import type { PitchEvent, State } from "@feat/gameplay/context/index";
+import type { State } from "@feat/gameplay/context/index";
+import type { PitchEvent } from "@feat/gameplay/context/playEvents";
 
 /**
  * One pitch written by hand, for what needs no game played: the first batter against the pitcher,

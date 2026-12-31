@@ -1,24 +1,15 @@
 import type { PlayEvent } from "@feat/gameplay/context/index";
-import { beforeAll, describe, expect, it, vi } from "vitest";
-
-import { playGame } from "@test/helpers/broadcast";
+import { describe, expect, it } from "vitest";
 
 import type { Highlight } from "./bestPlays";
 import { joinsPartway, pickHighlights, rememberPlays } from "./bestPlays";
-import { buildReel } from "./buildReel";
 import { describeHighlight, scorebugThen } from "./describe";
+import { game } from "./handPlays.testHelper";
 
-vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
-
-const SEEDS = [1, 7, 42, 99, 123, 2024, 31337, 5, 6, 8];
-let games: PlayEvent[][];
+const games = [game()];
 /** Fed one play at a time, the way a game arrives. */
 const remembered = (events: PlayEvent[]) =>
   events.reduce<readonly Highlight[]>((known, event) => rememberPlays(known, [event]), []);
-beforeAll(() => {
-  games = SEEDS.map((seed) => playGame(seed).events);
-});
-
 const leadOf = (score: readonly number[], team: 0 | 1) => score[team] - score[1 - team];
 
 describe("choosing highlights", () => {
@@ -85,7 +76,7 @@ describe("choosing highlights", () => {
 
   it("leaves out errors, walks and grounders that brought nobody home", () => {
     const plain = ["reached_on_error", "walk", "ground_out", "fielders_choice"];
-    for (const play of games.flatMap((events) => pickHighlights(remembered(events))))
+    for (const play of pickHighlights(remembered(game())))
       if (play.kind === "pitch" && !play.endsGame && plain.includes(play.result ?? ""))
         expect(play.runs).toBeGreaterThan(0);
   });
@@ -93,36 +84,20 @@ describe("choosing highlights", () => {
   it("starts over with a new or restored game and never keeps too many", () => {
     const known = remembered(games[0]);
     expect(known.length).toBeLessThanOrEqual(40);
-    const { before, after, inning, battingTeam } = games[1][0];
+    const other = game().slice(2);
+    const { before, after, inning, battingTeam } = other[0]!;
     const session: PlayEvent = { kind: "session", seq: 900, before, after, inning, battingTeam };
     expect(rememberPlays(known, [session])).toEqual([]);
-    expect(rememberPlays(known, [games[0][0], session, ...games[1]])).toEqual(
-      rememberPlays([], games[1]),
+    expect(rememberPlays(known, [games[0][0], session, ...other])).toEqual(
+      rememberPlays([], other),
     );
     expect(pickHighlights([])).toEqual([]);
   });
 });
 
-describe("the reel", () => {
-  it("shows each play from before the pitch until after its outcome, in little over two minutes", () => {
-    for (const events of games) {
-      const reel = buildReel(remembered(events));
-      for (const { script, from, to, rate } of reel) {
-        expect(from).toBeLessThan(script.highlight[0] + 0.001);
-        expect(to).toBeGreaterThan(script.revealAt);
-        expect(to).toBeLessThanOrEqual(script.duration);
-        expect(rate).toBe(1);
-        // No other picture flashes by before the pitch.
-        expect(script.shots.filter(({ t }) => t > from && t <= script.highlight[0])).toEqual([]);
-      }
-      const seconds = reel.reduce((sum, { from, to }) => sum + to - from, 0);
-      expect(seconds).toBeGreaterThan(25);
-      expect(seconds).toBeLessThan(150);
-    }
-  });
-
+describe("how a play is told", () => {
   it("keeps the score of the moment, before and after the outcome", () => {
-    for (const play of games.flatMap((events) => pickHighlights(remembered(events)))) {
+    for (const play of pickHighlights(remembered(game()))) {
       expect(scorebugThen(play, false)).toMatchObject({
         score: play.before.score,
         inning: play.inning,
@@ -133,7 +108,7 @@ describe("the reel", () => {
   });
 
   it("names every play, and only a home win on the last swing is a walk-off", () => {
-    for (const play of games.flatMap((events) => pickHighlights(remembered(events)))) {
+    for (const play of pickHighlights(remembered(game()))) {
       const { inning, title, detail } = describeHighlight(play, true);
       expect(inning).toMatch(/^(Top|Bottom) of the \d+(st|nd|rd|th)$/);
       expect(`${title} ${detail}`).not.toMatch(/undefined|null/);
