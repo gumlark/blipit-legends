@@ -170,19 +170,25 @@ test.describe("League Mode", () => {
   // Skipped games are played away from the page
   // ---------------------------------------------------------------------------
 
-  test("skipped games are played in one worker", { tag: "@league" }, async ({ page }) => {
-    const warnings: string[] = [];
-    page.on("console", (message) => {
-      if (/played on the page/.test(message.text())) warnings.push(message.text());
-    });
-    await createAutogenSeason(page);
-    const started = page.waitForEvent("worker", (worker) => /playSkippedGames/.test(worker.url()));
-    await page.getByTestId("simulate-day-button").click();
-    const worker = await started;
-    await expect(page.getByText("Day 2 / 14")).toBeVisible({ timeout: 30_000 });
-    expect(warnings).toEqual([]);
-    expect(page.workers()).toContain(worker);
-  });
+  test(
+    "skipped games are played in one worker",
+    { tag: ["@league", "@desktop-only"] },
+    async ({ page }) => {
+      const warnings: string[] = [];
+      page.on("console", (message) => {
+        if (/played on the page/.test(message.text())) warnings.push(message.text());
+      });
+      await createAutogenSeason(page);
+      const started = page.waitForEvent("worker", (worker) =>
+        /playSkippedGames/.test(worker.url()),
+      );
+      await page.getByTestId("simulate-day-button").click();
+      const worker = await started;
+      await expect(page.getByText("Day 2 / 14")).toBeVisible({ timeout: 30_000 });
+      expect(warnings).toEqual([]);
+      expect(page.workers()).toContain(worker);
+    },
+  );
 
   test(
     "skipped games are played on the page when the worker can't be loaded",
@@ -190,9 +196,14 @@ test.describe("League Mode", () => {
     async ({ page, context }) => {
       await context.route(/playSkippedGames/, (route) => route.abort());
       await createAutogenSeason(page);
-      for (const day of [2, 3]) {
-        await page.getByTestId("simulate-day-button").click();
-        await expect(page.getByText(`Day ${day} / 14`)).toBeVisible({ timeout: 30_000 });
+      await page.goto(`${page.url()}/schedule`);
+      // Two games in a row show that the page doesn't wait for the worker again.
+      const waiting = page.locator('[data-testid^="simulate-game-"]');
+      await expect(waiting.first()).toBeVisible({ timeout: 15_000 });
+      const open = await waiting.count();
+      for (const played of [1, 2]) {
+        await waiting.first().click();
+        await expect(waiting).toHaveCount(open - played, { timeout: 30_000 });
       }
     },
   );

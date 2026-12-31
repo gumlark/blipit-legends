@@ -209,13 +209,17 @@ test.describe("Visual — Team Summary and Leaders", () => {
     await disableAnimations(page);
   }
 
-  test("Career Stats — Team Summary + leaders batting tab", async ({ page }) => {
-    await seedSummaryAndOpen(page);
-    await page.getByTestId("career-stats-batting-tab").click();
-    // J. Qualify is in all three batting leader cards AND the batting table; use exact role to target table row.
-    await expect(playerRowButton(page, "J. Qualify")).toBeVisible({ timeout: 10_000 });
-    await expectCareerPage(page, "career-stats-team-summary-batting.png");
-  });
+  test(
+    "Career Stats — Team Summary + leaders batting tab",
+    { tag: "@every-screen" },
+    async ({ page }) => {
+      await seedSummaryAndOpen(page);
+      await page.getByTestId("career-stats-batting-tab").click();
+      // J. Qualify is in all three batting leader cards AND the batting table; use exact role to target table row.
+      await expect(playerRowButton(page, "J. Qualify")).toBeVisible({ timeout: 10_000 });
+      await expectCareerPage(page, "career-stats-team-summary-batting.png");
+    },
+  );
 
   test("Career Stats — Team Summary + leaders pitching tab", async ({ page }) => {
     await seedSummaryAndOpen(page);

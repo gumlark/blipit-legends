@@ -83,62 +83,70 @@ test.describe("A game in two tabs", { tag: "@once-per-engine" }, () => {
     expect(await storedGames(other)).toHaveLength(1);
   });
 
-  test("is taken from a tab that never answers", async ({ page, context }) => {
-    // Like a tab that the browser put to sleep: it hears nothing of the others.
-    await page.addInitScript(() => {
-      class Asleep extends EventTarget {
-        postMessage() {}
-        close() {}
-      }
-      Object.assign(window, { BroadcastChannel: Asleep });
-    });
-    await startGameViaPlayBall(page, { pacing: "fast" });
-    await expect.poll(() => pitchStored(page), { timeout: 30_000 }).toBeGreaterThan(2);
-    const before = await pitchStored(page);
-
-    const other = await openInNewTab(context, "/game");
-    await expectGameOnScreen(other);
-    await expect.poll(() => pitchStored(other), { timeout: 30_000 }).toBeGreaterThan(before);
-
-    // It may not write to the game any more, and says so.
-    await pauseGame(other);
-    // Whatever was still being stored is stored then.
-    await other.waitForTimeout(1_500);
-    const there = await pitchStored(other);
-    await page.bringToFront();
-    await expect(movedNote(page)).toBeVisible({ timeout: 15_000 });
-    await page.waitForTimeout(2_000);
-    expect(await pitchStored(page)).toBe(there);
-    expect(await storedGames(page)).toHaveLength(1);
-  });
-
-  test("a different game in another tab pauses this one", async ({ page, context }) => {
-    await startGameViaPlayBall(page, { pacing: "realistic" });
-    await expect(playbackButton(page)).toHaveAttribute("aria-label", /^Pause/);
-
-    const other = await openInNewTab(context, "/exhibition/new");
-    // The screen picks two teams once they are loaded.
-    for (const side of ["away", "home"])
-      await expect(other.getByTestId(`new-game-custom-${side}-team-select`)).not.toHaveValue("", {
-        timeout: 15_000,
+  test(
+    "is taken from a tab that never answers",
+    { tag: "@desktop-only" },
+    async ({ page, context }) => {
+      // Like a tab that the browser put to sleep: it hears nothing of the others.
+      await page.addInitScript(() => {
+        class Asleep extends EventTarget {
+          postMessage() {}
+          close() {}
+        }
+        Object.assign(window, { BroadcastChannel: Asleep });
       });
-    await other.getByTestId("play-ball-button").click();
-    await expectGameOnScreen(other);
-    await expect(playbackButton(other)).toHaveAttribute("aria-label", /^Pause/);
+      await startGameViaPlayBall(page, { pacing: "fast" });
+      await expect.poll(() => pitchStored(page), { timeout: 30_000 }).toBeGreaterThan(2);
+      const before = await pitchStored(page);
 
-    await page.bringToFront();
-    await expect(playbackButton(page)).toHaveAttribute("aria-label", /^Resume/);
-    await expect(movedNote(page)).toHaveCount(0);
+      const other = await openInNewTab(context, "/game");
+      await expectGameOnScreen(other);
+      await expect.poll(() => pitchStored(other), { timeout: 30_000 }).toBeGreaterThan(before);
 
-    // Going on here stops the other one in its turn.
-    await resumeGame(page);
-    await other.bringToFront();
-    await expect(playbackButton(other)).toHaveAttribute("aria-label", /^Resume/);
-  });
+      // It may not write to the game any more, and says so.
+      await pauseGame(other);
+      // Whatever was still being stored is stored then.
+      await other.waitForTimeout(1_500);
+      const there = await pitchStored(other);
+      await page.bringToFront();
+      await expect(movedNote(page)).toBeVisible({ timeout: 15_000 });
+      await page.waitForTimeout(2_000);
+      expect(await pitchStored(page)).toBe(there);
+      expect(await storedGames(page)).toHaveLength(1);
+    },
+  );
+
+  test(
+    "a different game in another tab pauses this one",
+    { tag: "@desktop-only" },
+    async ({ page, context }) => {
+      await startGameViaPlayBall(page, { pacing: "realistic" });
+      await expect(playbackButton(page)).toHaveAttribute("aria-label", /^Pause/);
+
+      const other = await openInNewTab(context, "/exhibition/new");
+      // The screen picks two teams once they are loaded.
+      for (const side of ["away", "home"])
+        await expect(other.getByTestId(`new-game-custom-${side}-team-select`)).not.toHaveValue("", {
+          timeout: 15_000,
+        });
+      await other.getByTestId("play-ball-button").click();
+      await expectGameOnScreen(other);
+      await expect(playbackButton(other)).toHaveAttribute("aria-label", /^Pause/);
+
+      await page.bringToFront();
+      await expect(playbackButton(page)).toHaveAttribute("aria-label", /^Resume/);
+      await expect(movedNote(page)).toHaveCount(0);
+
+      // Going on here stops the other one in its turn.
+      await resumeGame(page);
+      await other.bringToFront();
+      await expect(playbackButton(other)).toHaveAttribute("aria-label", /^Resume/);
+    },
+  );
 });
 
 test.describe("A league game in two tabs", { tag: "@league" }, () => {
-  test("counts once, where it ended", async ({ page, context }) => {
+  test("counts once, where it ended", { tag: "@desktop-only" }, async ({ page, context }) => {
     test.setTimeout(240_000);
     await resetAppState(page);
     await setFixturePacing(page, "fast");

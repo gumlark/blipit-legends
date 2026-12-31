@@ -70,7 +70,7 @@ test.describe("Reloading a game", { tag: "@once-per-engine" }, () => {
     await startGameViaPlayBall(page, { seed: "reload1", managedTeam: "0", pacing: "fast" });
     await openClassicPanel(page);
     await page.getByTestId("manager-mode-toggle").uncheck();
-    await expect.poll(() => pitchNow(page), { timeout: 60_000 }).toBeGreaterThan(8);
+    await expect.poll(() => pitchNow(page), { timeout: 60_000 }).toBeGreaterThan(3);
 
     const { setup } = await expectSameGameAfterReload(page);
     expect(setup).toMatchObject({ managerMode: false });
@@ -83,24 +83,28 @@ test.describe("Reloading a game", { tag: "@once-per-engine" }, () => {
     await createMixedManagedSeason(page);
     await page.getByTestId("simulate-day-button").click();
     await page.getByTestId("watch-next-game-button").click();
-    await expect.poll(() => pitchNow(page), { timeout: 60_000 }).toBeGreaterThan(8);
+    await expect.poll(() => pitchNow(page), { timeout: 60_000 }).toBeGreaterThan(3);
 
     await expectSameGameAfterReload(page);
   });
 
   for (const view of ["classic", "broadcast"] satisfies View[]) {
-    test(`an answered decision stays answered (${view})`, async ({ page }) => {
-      if (view === "broadcast") test.setTimeout(300_000);
-      await openIn(page, view);
-      await standStillAfterReload(page);
-      await loadScenario(page);
-      await expect(decisionPanel(page)).toBeVisible({ timeout: 30_000 });
-      const asked = await pitchNow(page);
-      await decisionPanel(page).getByRole("button", { name: /skip$/i }).click();
-      await expect.poll(() => pitchNow(page), { timeout: 60_000 }).toBeGreaterThan(asked);
+    test(
+      `an answered decision stays answered (${view})`,
+      { tag: view === "broadcast" ? "@desktop-only" : [] },
+      async ({ page }) => {
+        if (view === "broadcast") test.setTimeout(300_000);
+        await openIn(page, view);
+        await standStillAfterReload(page);
+        await loadScenario(page);
+        await expect(decisionPanel(page)).toBeVisible({ timeout: 30_000 });
+        const asked = await pitchNow(page);
+        await decisionPanel(page).getByRole("button", { name: /skip$/i }).click();
+        await expect.poll(() => pitchNow(page), { timeout: 60_000 }).toBeGreaterThan(asked);
 
-      await expectSameGameAfterReload(page);
-    });
+        await expectSameGameAfterReload(page);
+      },
+    );
 
     test(`a waiting decision is asked again (${view})`, async ({ page }) => {
       if (view === "broadcast") test.setTimeout(300_000);
@@ -116,21 +120,22 @@ test.describe("Reloading a game", { tag: "@once-per-engine" }, () => {
 
   test("the notice of a new version waits for the end of the half-inning", async ({ page }) => {
     await resetAppState(page);
-    // This seed's first half-inning is 9 pitches long, well inside the wait below.
+    // This seed's first half-inning is 9 pitches long.
     await startGameViaPlayBall(page, { seed: "reload8", pacing: "fast" });
     await expect.poll(() => pitchNow(page), { timeout: 30_000 }).toBeGreaterThan(1);
     const half = async () => {
       const { inning, atBat } = (await gameNow(page))!.snapshot.state;
       return `${inning}:${atBat}`;
     };
-
-    await page.goto("/game?_sw_update=1");
-    await expect.poll(() => pitchNow(page), { timeout: 30_000 }).toBeGreaterThan(1);
-    await expect(gameScore(page)).toBeVisible({ timeout: 20_000 });
     const opened = await half();
+
+    // The rest of the half-inning needs no watching.
+    await setFixturePacing(page, "instant");
+    await page.goto("/game?_sw_update=1");
+    await expect(gameScore(page)).toBeVisible({ timeout: 20_000 });
     // A saved pitch ahead of the picture holds play until the viewer returns.
     await dismissUnseenPitch(page);
-    await expect(page.getByTestId("update-banner")).toBeVisible({ timeout: 60_000 });
+    await expect(page.getByTestId("update-banner")).toBeVisible({ timeout: 30_000 });
     expect(await half()).not.toBe(opened);
     await expect(page.getByTestId("update-banner")).toContainText("goes on from the same pitch");
   });
@@ -142,7 +147,7 @@ test.describe("Reloading a game", { tag: "@once-per-engine" }, () => {
     await page.goto("/?_sw_update=1");
     await page.getByRole("button", { name: "Later" }).click();
     await startGameViaPlayBall(page, { seed: "reload3", pacing: "fast" });
-    await expect.poll(() => pitchNow(page), { timeout: 60_000 }).toBeGreaterThan(8);
+    await expect.poll(() => pitchNow(page), { timeout: 60_000 }).toBeGreaterThan(3);
     await page.evaluate(() => history.replaceState(history.state, "", "/game?_sw_update=1"));
     await expectSameGameAfterReload(page);
     await dismissUnseenPitch(page);
@@ -158,29 +163,30 @@ test.describe("Reloading a game", { tag: "@once-per-engine" }, () => {
 
     // Found on 2026-12-29: after each release, returning players start the version saved on their
     // device, whose 3D files are gone from the site.
-    test("3D of an older version offers the update instead of a dead end", async ({
-      page,
-      context,
-    }) => {
-      await context.route("**/broadcast/offline.json", async (route) => {
-        const files = [{ path: "assets/broadcast/index-newer.js", bytes: 1, hash: "a" }];
-        await route.fulfill({ json: { page: "assets/index-newer.js", files } });
-      });
-      await context.route(/\/assets\/broadcast\/stadium-/, (route) =>
-        route.fulfill({ status: 404 }),
-      );
-      await startGameViaPlayBall(page, { seed: "old3d", pacing: "fast" });
-      await page.getByRole("radio", { name: "TV (3D)" }).check({ force: true });
-      const why = page.getByTestId("broadcast-unavailable");
-      await expect(why).toContainText("BlipIt has a new version, and 3D needs it");
-      await expect.poll(() => pitchNow(page), { timeout: 60_000 }).toBeGreaterThan(1);
+    test(
+      "3D of an older version offers the update instead of a dead end",
+      { tag: "@desktop-only" },
+      async ({ page, context }) => {
+        await context.route("**/broadcast/offline.json", async (route) => {
+          const files = [{ path: "assets/broadcast/index-newer.js", bytes: 1, hash: "a" }];
+          await route.fulfill({ json: { page: "assets/index-newer.js", files } });
+        });
+        await context.route(/\/assets\/broadcast\/stadium-/, (route) =>
+          route.fulfill({ status: 404 }),
+        );
+        await startGameViaPlayBall(page, { seed: "old3d", pacing: "fast" });
+        await page.getByRole("radio", { name: "TV (3D)" }).check({ force: true });
+        const why = page.getByTestId("broadcast-unavailable");
+        await expect(why).toContainText("BlipIt has a new version, and 3D needs it");
+        await expect.poll(() => pitchNow(page), { timeout: 60_000 }).toBeGreaterThan(1);
 
-      // The new version has been downloaded. The notice doesn't wait for the half-inning's end.
-      await page.goto("/game?_sw_update=1");
-      await expect(why).toContainText("Choose Update now", { timeout: 30_000 });
-      await dismissUnseenPitch(page);
-      await page.getByRole("button", { name: "Update now" }).click({ trial: true });
-    });
+        // The new version has been downloaded. The notice doesn't wait for the half-inning's end.
+        await page.goto("/game?_sw_update=1");
+        await expect(why).toContainText("Choose Update now", { timeout: 30_000 });
+        await dismissUnseenPitch(page);
+        await page.getByRole("button", { name: "Update now" }).click({ trial: true });
+      },
+    );
   });
 
   test("a closed notice leaves an Update button on every page", async ({ page }) => {

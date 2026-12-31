@@ -92,7 +92,7 @@ async function requestRemoval(page: Page, touch = false) {
 
 test(
   "only the chosen original is removed, after two explicit decisions",
-  { tag: "@chromium-only" },
+  { tag: ["@chromium-only", "@every-screen"] },
   async ({ page }, info) => {
     // Start with a real earlier profile, then select a different one with an active season.
     const progress = await readProgress(page);

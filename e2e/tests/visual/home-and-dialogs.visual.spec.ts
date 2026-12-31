@@ -21,7 +21,7 @@ test.describe("Visual", () => {
     await disableAnimations(page);
   });
 
-  pageTest("Home screen screenshot", async ({ page }) => {
+  pageTest("Home screen screenshot", { tag: "@every-screen" }, async ({ page }) => {
     await expect(page.getByTestId("home-screen")).toBeVisible({ timeout: 15_000 });
     await expect(page.getByTestId("home-browse-leagues-button")).toBeEnabled();
     await page.getByTestId("home-art").evaluate((image: HTMLImageElement) => image.decode());
@@ -35,7 +35,7 @@ test.describe("Visual", () => {
     });
   });
 
-  pageTest("Exhibition Setup page screenshot", async ({ page }) => {
+  pageTest("Exhibition Setup page screenshot", { tag: "@every-screen" }, async ({ page }) => {
     await waitForNewGameDialog(page);
     await page.getByTestId("seed-input").fill("pennant");
     await page.getByTestId("seed-input").blur();

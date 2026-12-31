@@ -28,15 +28,19 @@ test.describe("Some rosters are short", { tag: "@league" }, () => {
     await expect(page.getByTestId("hub-continue-card")).toHaveCount(0);
   });
 
-  test("fills the team for the league, and for good", async ({ page }) => {
-    await createMixedManagedSeason(page, { rosters: "Fill every roster" });
-    await page.goto("/teams");
-    // One of the two imported teams plays in the league. The other keeps its ten players.
-    const imported = page
-      .getByTestId("custom-team-list-item")
-      .filter({ hasText: /Visitors|Locals/ });
-    await expect(imported.filter({ hasText: "13 pitchers · 4 bench" })).toHaveCount(1, {
-      timeout: 15_000,
-    });
-  });
+  test(
+    "fills the team for the league, and for good",
+    { tag: "@desktop-only" },
+    async ({ page }) => {
+      await createMixedManagedSeason(page, { rosters: "Fill every roster" });
+      await page.goto("/teams");
+      // One of the two imported teams plays in the league. The other keeps its ten players.
+      const imported = page
+        .getByTestId("custom-team-list-item")
+        .filter({ hasText: /Visitors|Locals/ });
+      await expect(imported.filter({ hasText: "13 pitchers · 4 bench" })).toHaveCount(1, {
+        timeout: 15_000,
+      });
+    },
+  );
 });

@@ -143,15 +143,19 @@ test.describe("Stuck games", { tag: "@once-per-engine" }, () => {
     expect(await pitchesKept(page)).toBeGreaterThan(5);
   });
 
-  pageTest("the game page says so when there is no game", async ({ page }) => {
-    const physics: string[] = [];
-    page.context().on("request", (request) => {
-      const path = new URL(request.url()).pathname;
-      if (path.startsWith("/assets/physics/")) physics.push(path);
-    });
-    await page.goto("/game");
-    await page.getByTestId("no-game-new-game-button").click();
-    await expect(page.getByTestId("exhibition-setup-page")).toBeVisible();
-    expect(physics).toEqual([]);
-  });
+  pageTest(
+    "the game page says so when there is no game",
+    { tag: "@desktop-only" },
+    async ({ page }) => {
+      const physics: string[] = [];
+      page.context().on("request", (request) => {
+        const path = new URL(request.url()).pathname;
+        if (path.startsWith("/assets/physics/")) physics.push(path);
+      });
+      await page.goto("/game");
+      await page.getByTestId("no-game-new-game-button").click();
+      await expect(page.getByTestId("exhibition-setup-page")).toBeVisible();
+      expect(physics).toEqual([]);
+    },
+  );
 });
