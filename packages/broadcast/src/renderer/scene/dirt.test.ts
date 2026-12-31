@@ -1,8 +1,9 @@
 import type { Dirt } from "@blipit/scene3d/renderer/types";
 import type { ActorTrack } from "@blipit/scene3d/timeline/types";
-import { beforeAll, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 
-import { filmGame } from "../../regressions/games.testHelper";
+import { film } from "../../regressions/games.testHelper";
+import { handPlays, handState, handSteal } from "../../testing/handPlays.testHelper";
 import type { PlayScript } from "../../timeline/playScript";
 import { Laundry } from "./dirt";
 
@@ -13,12 +14,28 @@ const FALLS = ["slide_feet", "slide_head", "field_dive", "field_layout"];
 /** All of it together, to compare one moment with another. */
 const total = ({ worn, hip, chest }: Dirt) => worn + hip + chest;
 
-describe("dirt on uniforms", () => {
-  let scripts: PlayScript[];
-  beforeAll(() => {
-    scripts = filmGame(42);
-  }, 300_000);
+const INNING = film(
+  handPlays(
+    handState(),
+    { result: "single" },
+    (now) => handSteal(now),
+    { result: "walk" },
+    { result: "double_play" },
+    { result: "strikeout" },
+    { result: "ground_out" },
+    { result: "strikeout" },
+  ),
+);
+/** Nine times the same inning, with every play three times: as many pitches as in a game. */
+const scripts = Array.from({ length: 9 }, (_, i) =>
+  INNING.flatMap((script) => [script, script, script]).map((script, k): PlayScript => {
+    const { event } = script;
+    const before = { ...event.before, inning: i + 1 };
+    return { ...script, event: { ...event, seq: i * INNING.length * 3 + k + 1, before } };
+  }),
+).flat();
 
+describe("dirt on uniforms", () => {
   const trackOf = (script: PlayScript, role: string) =>
     script.actors.find((track) => track.role === role)!;
   const dirtAt = (laundry: Laundry, script: PlayScript, role: string) =>
@@ -39,7 +56,7 @@ describe("dirt on uniforms", () => {
   it("builds up through a game, and never washes off", () => {
     const laundry = new Laundry();
     const worn = new Map<string, number>();
-    let falls = 0;
+    const falls = new Set<string>();
     for (const script of scripts) {
       laundry.watch(script);
       for (const track of script.actors) {
@@ -53,7 +70,7 @@ describe("dirt on uniforms", () => {
         const fell =
           track.playerId && track.segments.find(({ motion }) => FALLS.includes(motion))?.motion;
         if (fell) {
-          falls++;
+          falls.add(fell);
           // One slide is enough to see from the stands, where it touched the ground.
           expect(fell === "slide_feet" ? after.hip : after.chest, who).toBeGreaterThanOrEqual(0.6);
         }
@@ -62,7 +79,7 @@ describe("dirt on uniforms", () => {
         worn.set(who, end);
       }
     }
-    expect(falls).toBeGreaterThan(0);
+    expect([...falls].sort()).toEqual(["slide_feet", "slide_head"]);
   });
 
   it("shows people in a replay as clean as they were, whatever happened since", () => {

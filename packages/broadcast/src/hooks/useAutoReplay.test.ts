@@ -1,24 +1,19 @@
 import * as React from "react";
 
 import { act, renderHook } from "@testing-library/react";
-import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { Director, REPLAY_COMES_IN } from "../director/Director";
 import { replaysFor } from "../director/replays";
-import { filmGame } from "../regressions/games.testHelper";
-import type { PlayScript } from "../timeline/playScript";
+import { handPlays, handState } from "../testing/handPlays.testHelper";
 import { useAutoReplay } from "./useAutoReplay";
 
-vi.setConfig({ testTimeout: 300_000, hookTimeout: 300_000 });
-
 const options = { pacing: "realistic", enabled: true, deciding: false } as const;
-
-let game: PlayScript[];
-let at: number;
-beforeAll(() => {
-  game = filmGame(42);
-  at = game.findIndex((script) => replaysFor(script, options));
-});
+const [homeRun, next] = handPlays(
+  handState({ pitchKey: 7 }),
+  { result: "homerun" },
+  { outcome: "ball" },
+);
 
 let stage: HTMLElement;
 beforeEach(() => {
@@ -31,11 +26,11 @@ const setUp = () => {
   const director = new Director(
     "realistic",
     { onOver: (script) => replaysFor(script, options) },
-    game[at].event.seq - 1,
+    homeRun.seq - 1,
   );
-  director.enqueue([game[at].event]);
+  director.enqueue([homeRun]);
   while (!director.snapshot().replayComing) director.advance(0.05);
-  director.enqueue([game[at + 1].event]);
+  director.enqueue([next]);
   const onSkip = vi.fn();
   const hook = renderHook(
     ({ wanted }) => {
@@ -52,7 +47,7 @@ const setUp = () => {
   };
   const nextPlayIsOn = () => {
     act(() => director.advance(0.05));
-    return director.frame()?.script.event === game[at + 1].event && !director.snapshot().settled;
+    return director.frame()?.script.event === next && !director.snapshot().settled;
   };
   return { ...hook, onSkip, begin, replaying, nextPlayIsOn };
 };

@@ -4,7 +4,8 @@ import { flight as fly } from "@blipit/scene3d/timeline/ballistics";
 import type { BallSegment } from "@blipit/scene3d/timeline/types";
 import { describe, expect, it } from "vitest";
 
-import { filmGame } from "../../regressions/games.testHelper";
+import { handPitch, handState } from "../../testing/handPlays.testHelper";
+import { buildPlayScript } from "../../timeline/buildScript";
 import type { PlayScript } from "../../timeline/playScript";
 
 const flight = { t0: 1, t1: 4, kind: "flight", from: [0, 1, 0], to: [40, 3, -12], accel: [0, -9.8, 0] } as unknown as BallSegment; // prettier-ignore
@@ -88,21 +89,23 @@ describe("a ball coming down out of play", () => {
     expect(spareBallSeen(script, 2, 30)).toBeNull();
   });
 
-  it("gives fans no hint of a home run before everyone may know, in whole games", () => {
-    let homers = 0;
-    let fouls = 0;
-    for (const seed of [11, 212, 286])
-      for (const script of filmGame(seed)) {
-        const { event, revealAt, duration } = script;
-        let first = Infinity;
-        for (let t = 0; t < duration && first === Infinity; t += 0.05)
-          if (comingDown(script, t)) first = t;
-        if (first === Infinity) continue;
-        expect(first).toBeGreaterThanOrEqual(revealAt);
-        if (event.kind === "pitch" && event.result === "homerun") homers++;
-        else fouls++;
-      }
-    expect(homers).toBeGreaterThan(0);
-    expect(fouls).toBeGreaterThan(0);
-  }, 300_000);
+  const firstHint = (script: PlayScript): number | null => {
+    for (let t = 0; t < script.duration; t += 0.05) if (comingDown(script, t)) return t;
+    return null;
+  };
+
+  it.each([
+    ["a home run", { result: "homerun", before: handState({ pitchKey: 9 }) }],
+    ["a home run by a left-hander", { result: "homerun", before: handState({ pitchKey: 2, batterIndex: [2, 0] }) }], // prettier-ignore
+    ["a foul into the seats", { outcome: "foul", before: handState({ pitchKey: 8 }) }],
+  ] as const)("gives fans no hint of %s before everyone may know", (_, pitch) => {
+    const script = buildPlayScript(handPitch(pitch), { stage: null, pacing: "realistic" });
+    expect(firstHint(script)).toBeGreaterThanOrEqual(script.revealAt);
+  });
+
+  it("says nothing about a ball that a fielder gets", () => {
+    const caught = handPitch({ result: "fly_out" });
+    const script = buildPlayScript(caught, { stage: null, pacing: "realistic" });
+    expect(firstHint(script)).toBeNull();
+  });
 });
