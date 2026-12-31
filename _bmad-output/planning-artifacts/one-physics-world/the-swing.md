@@ -1,33 +1,41 @@
 ---
 title: "One physics world: the real swing"
 created: 2026-12-30
-updated: 2026-12-30
-status: trial done; 3D games draw the learned swings for full swings
+updated: 2026-12-31
+status: in progress, awaiting corner comparisons and owner approval
 ---
 
 # The real swing
 
 Story 18.68, after the pitcher's [real throw](the-throw.md). The owner on 2026-12-30: "And the batter being legit and really hitting? Is that still fake?", then "And how tight they are holding the bat etc" and "And if they remove hand midswing etc".
 
-## Recommendation
+## Scope and status
 
-**Worth doing, after the first release, in steps.** A batter swinging with his own muscles, holding the bat only with his fingers, hits the ball at 66 to 72 mph with footwork close to measured hitters'. The game would ship only the recorded result, about 5 KB a swing, and the ball would still come off the bat in the engine's Rapier.
+**In progress on [#880](https://github.com/gumlark/blipit-legends/pull/880).** As a viewer, I want to see the batter drive a full swing through the actual pitch, with both hands on the handle and weight supported by the feet. This part of [18.68](../epics.md#story-1868-batters-swing-with-their-own-strength) changes the 3D picture only. The engine owns speed, path, contact and outcome. Using muscle forces to decide gameplay remains separate work.
 
-1. Bake swings for a grid of pitches (five spots, both hands, three bat speeds: about 30 swings, 160 KB) and blend between them. Blending two learned swings passes 4 to 11 mm from the pitch halfway between them.
-2. Put them on screen only, with the engine's bat speed and contact unchanged.
-3. Then let the learned swing tell the engine where the bat goes.
+### Evidence at handoff
 
-**Not solved yet.** Strength alone does not set bat speed (see below), so the player's speed rating would still choose it. The smaller left-hander misses a high pitch and an outside one by 3 to 4 cm. A held-up swing was only tried in the simulation, not on the drawn player.
+- At `8c4c0547a`, the table contains middle, high, low, inside and outside. Each has 36 poses at 60 Hz. The owner approved the middle follow-through. Neither corner has that approval.
+- The recorded swing on master (`be4da6462`) is the control. Keep it when the table is unavailable. The learned part starts 320 ms before contact, hands over in 80 ms and blends back over the last 200 ms. Only a full swing with engine impact data can use it. Mirror it for left-handed hitters. Keep bunts, checks, Classic and radio unchanged.
+- The previous trial reported a high-inside miss of a few millimeters with a posed start, and a low-outside miss near 14 cm with fingers. A reachable still pose does not establish a moving hit. The original reference rows, joint chain, fitted plans and exact corner commands are absent from the branch. Label reconstructed inputs and keep each target fixed across comparisons.
+- The earlier account also mentions 21 cm from hands to engine bat and “14 hits against 3” while describing misses. It gives no seeds, count of opportunities, aggregation or definition of a miss. Keep these as unverified observations. Separate the uncorrected grip error, the solved hands and the visible barrel after correction.
+- Four resolved review threads cover shoulder, spine and foot continuity, loading only with the 3D picture, the front toe (`toes_l`) and both grips turning with the bat. Keep those fixes and the full off-center swing. The old scripted broadcast cases do not demonstrate contact with an engine bat.
 
-## In the game
+### Acceptance and remaining tasks
 
-The owner saw the draft on 2026-12-30 and said "All looks good. Please full steam ahead". 3D now draws five learned swings (middle, high, low, inside, outside, mirrored for left-handers) for every full swing.
+- [ ] **AC1. Establish the control.** Check the five swings and fallback against the same engine plays on both sides. Log seed, pitch, batter, frame clock and denominator. Separate a real engine miss from a drawn miss on a recorded contact.
+- [ ] **AC2. Reach both corners.** Rebuild the recorded reference and joint chain. Compare the still pose, moving joined hands and moving fingers at each unchanged target in meters (+x toward pitcher, +y up, +z away). Test the Python fit, replay and bake. Compare the replayed barrel at contact with the trained result before any 3D correction.
+- [ ] **AC3. Check the drawing.** Add integration coverage using actual engine contact and keep isolated calculations in unit tests. Measure each grip against the handle, barrel surface to ball, planted foot travel, rear toe height and changes across handover, through contact and recovery. Check both sides and protect the approved middle.
+- [ ] **AC4. Stop for owner review.** Film high inside and low outside beside master using the same engine event, hitter, camera, clock and playback rate for each pair. Inspect the frames, report remaining differences and provide both clips. Wait for an explicit yes to both before training the full set.
+- [ ] **AC5. After approval only.** Learn and bake roughly 27 swings, then repeat the matched measurements, game footage and review. Report file size, timing and outliers. Hold the draft for any visible regression, missing verification or open review. Run affected checks before requesting merge.
 
-- Picture only: the engine still sets bat speed, path, contact and result. For a moment around contact the drawn bat is on the engine's.
-- Full swings the engine recorded a bat for. Bunts, checked swings and everything else stay as before.
+## Earlier trial
+
+The original trial measured strength, grip and balance. The results below predate the corner comparison. Strength alone did not produce the observed range of bat speeds. The smaller left-hander missed a high pitch and an outside one by 3 to 4 cm. The held-up swing was tried in simulation only.
+
 - `bake.py` writes them to `packages/scene3d/src/motion/swings/data.json`, 60 poses a second. The file is kept with 3D's own files, so nobody who stays in Classic downloads it.
 - Their shape was learned from today's recorded swing (Carnegie Mellon), so the same rule holds: not to be sold on its own.
-- The back foot: the learning now costs any lift of the back toe over the recorded swing's. On the drawn player its ball rises at most 8 cm off the ground to its middle (3 cm is standing), from 12 cm before; the recorded swing drags it at 3.
+- The learning now costs any lift of the back toe over the recorded swing's. On the drawn player its ball rises at most 8 cm off the ground to its middle (3 cm is standing), from 12 cm before; the recorded swing drags it at 3.
 - A picture of a swinging batter takes about 80 millionths of a second to work out, from about 50.
 
 ## What was measured
@@ -48,7 +56,7 @@ The distance is how near the middle of the barrel passes the middle of the movin
 
 **Cost.** A swing takes about 3 minutes to learn on 4 cores, so a set of 30 is about an hour and a half. It was not timed on the owner's PC.
 
-## What is real today
+## What the recorded control does
 
 | Part                             | Today                                                                                      |
 | -------------------------------- | ------------------------------------------------------------------------------------------ |
@@ -60,7 +68,7 @@ The distance is how near the middle of the barrel passes the middle of the movin
 
 So the crack is real and the swing isn't.
 
-## What the trial has to show
+## Original trial questions
 
 - One right-handed and one left-handed batter, at pitches high, low, inside and outside, the new swing next to today's.
 - Bat speeds and their spread, beside real ones with sources.
@@ -87,7 +95,7 @@ Each swing is for one pitch, one hitter and one strength. It takes about 3 minut
 |                               | This trial (middle pitch) | Measured hitters                                                                                                                                  |
 | ----------------------------- | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Bat speed at the ball         | 71 mph                    | 71.5 average, 62 to 81 ([Statcast](https://global.espn.com/mlb/story/_/id/40120458/mlb-statcast-bat-tracking-data-giancarlo-stanton-luis-arraez)) |
-| Front foot, times body weight | 1.3                       | 1.59 ± 0.29 ([Orishimo 2024](https://scholars.mssm.edu/en/publications/lower-extremity-kinematic-and-kinetic-factors-associated-with-bat/))       |
+| Front foot, times body weight | 1.7                       | 1.59 ± 0.29 ([Orishimo 2024](https://scholars.mssm.edu/en/publications/lower-extremity-kinematic-and-kinetic-factors-associated-with-bat/))       |
 | Hips, degrees a second        | 730                       | 714 (Welch 1995)                                                                                                                                  |
 | Shoulders                     | 660                       | 937 (Welch), 857 (Escamilla 2009)                                                                                                                 |
 | Front elbow                   | 860                       | 752 (Escamilla 2009)                                                                                                                              |
