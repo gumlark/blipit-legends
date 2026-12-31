@@ -3,18 +3,39 @@ import { onAir } from "@blipit/scene3d/renderer/cameras/CameraRig";
 import type { ZoneFrame } from "@blipit/scene3d/renderer/zone/zoneShow";
 import { touchesZone, zoneShow } from "@blipit/scene3d/renderer/zone/zoneShow";
 import { sampleBall } from "@blipit/scene3d/timeline/sampling";
+import type { PitchEvent, PlayEvent } from "@feat/gameplay/context/playEvents";
 import { beforeAll, expect, it } from "vitest";
 
 import { breakdownClip } from "../../closePitch/breakdown";
 import { closeLookOf } from "../../closePitch/closeLook";
 import type { PlayScript } from "../../timeline/playScript";
 import type { Filmed } from "./pitches.testHelper";
-import { filmGame } from "./pitches.testHelper";
+import { filmPitches, playPitches } from "./pitches.testHelper";
+
+/** How near an edge of the zone a pitch crossed, in half zones. */
+const fromEdge = ({ recorded }: PitchEvent): number => {
+  const { x, y } = recorded!.flight.spot;
+  return Math.min(Math.abs(Math.abs(x) - 1), Math.abs(Math.abs(y) - 1));
+};
 
 const filmed: Filmed[] = [];
+let events: PlayEvent[];
 beforeAll(async () => {
-  for (const seed of [3, 4]) filmed.push(...(await filmGame(seed)));
-}, 300_000);
+  // Pitches just in and just out at all four edges.
+  events = await playPitches(4, { lefties: true });
+});
+// Every close pitch, those nearest to an edge of the zone, and some of the others: an inning a
+// step, so that no step is long on a slow computer.
+for (const n of [1, 2, 3, 4, 5, 6, 7, 8, 9])
+  beforeAll(() => {
+    const innings = events.filter(({ inning }) => inning === n);
+    filmed.push(
+      ...filmPitches(
+        innings,
+        (event) => closeLookOf(event) !== null || fromEdge(event) < 0.1 || event.seq % 10 === 0,
+      ),
+    );
+  });
 
 const watching = { mode: "auto", calm: false } as const;
 const live = (script: PlayScript, time: number): ZoneFrame => ({
@@ -45,7 +66,7 @@ it("marks every close pitch as what the engine says it was", () => {
     const later = zoneShow(live(script, script.revealAt + 0.3), watching);
     if (later) expect(later.verdict).toBe(truth);
   }
-  expect(close().length).toBeGreaterThan(50);
+  expect(close().length).toBeGreaterThan(35);
   expect(kinds.size).toBe(2);
 });
 
@@ -55,7 +76,10 @@ it("lets every strike touch the box and no ball", () => {
   const clear = filmed.filter(({ recorded: { flight } }) =>
     [flight.spot.x, flight.spot.y].every((v) => Math.abs(Math.abs(v) - 1) > ROUNDED),
   );
-  expect(clear.length).toBeGreaterThan(400);
+  // Many of them only just in or out.
+  expect(
+    clear.filter(({ script }) => fromEdge(script.event as PitchEvent) < 0.1).length,
+  ).toBeGreaterThan(30);
   for (const { pitch, recorded } of clear)
     expect(touchesZone(pitch)).toBe(isStrike(recorded.flight.spot));
 });

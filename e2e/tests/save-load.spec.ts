@@ -1,102 +1,64 @@
-import { expect, type Page } from "@playwright/test";
+import { expect } from "@playwright/test";
 
 import {
   expectGameOnScreen,
   loadFirstSave,
   openSavesModal,
+  pitchNow,
   resetAppState,
   saveCurrentGame,
-  showEveryPitch,
   startGameViaPlayBall,
-  waitForLogLines,
 } from "../utils/helpers";
 import { pageTest as test } from "../utils/helpers.pages";
-
-/** Pitches thrown in the exhibition game on screen, as the page keeps it when it goes away. */
-const pitchNow = (page: Page): Promise<number> =>
-  page.evaluate(() => {
-    window.dispatchEvent(new Event("pagehide"));
-    const left = JSON.parse(sessionStorage.getItem("gameLeft") ?? "null");
-    return Number(left?.stateSnapshot.state.pitchKey ?? -1);
-  });
 
 test.describe("Save / Load", { tag: "@once-per-engine" }, () => {
   test.beforeEach(async ({ page }) => {
     await resetAppState(page);
   });
 
-  test("can save and see the save appear in the list", async ({ page }) => {
-    await startGameViaPlayBall(page, { seed: "saveme1", pacing: "fast" });
-    await waitForLogLines(page, 5);
-    await saveCurrentGame(page);
-    // Verify at least one save item is visible in the modal.
-    // Note: startGameViaPlayBall auto-creates a save on game start, and
-    // saveCurrentGame creates a second explicit save (currentSaveId is null
-    // the first time), so the modal will show ≥ 1 item.
-    await expect(
-      page.getByTestId("saves-modal").getByTestId("saves-list-item").first(),
-    ).toBeVisible({
-      timeout: 10_000,
-    });
-  });
-
-  test("loading a save restores the scoreboard", async ({ page }) => {
-    await startGameViaPlayBall(page, { seed: "saveme2", pacing: "fast" });
-    await waitForLogLines(page, 5);
-    await saveCurrentGame(page);
-
-    // Close the modal and wait for more progress
-    await page.getByRole("button", { name: /close/i }).click();
-    await waitForLogLines(page, 10);
-
-    // Load the save back
-    await loadFirstSave(page);
-
-    // Scoreboard should be visible after load
-    await expectGameOnScreen(page);
-  });
-
-  test("a loaded game keeps its umpires", async ({ page }) => {
-    await startGameViaPlayBall(page, { seed: "saveme4", pacing: "fast" });
-    await waitForLogLines(page, 3);
-    const plateUmpire = page.getByTestId("plate-umpire");
+  test("a saved game opens from the window, after a reload and from home, and goes on", async ({
+    page,
+  }) => {
+    await startGameViaPlayBall(page, { seed: "statsorder1", pacing: "fast" });
+    const plays = page.getByTestId("play-lines").locator("> div");
+    await expect.poll(() => plays.count(), { timeout: 60_000 }).toBeGreaterThan(1);
+    // The play-by-play names each batter, and shows every pitch when asked.
+    await expect(plays.last()).toContainText(
+      /▲1 .*\w+ (singles|doubles|triples|hits|walks|strikes|grounds|flies|lines|pops|reaches|is)/,
+    );
+    const firstPlay = (await plays.last().textContent())!;
+    await page.getByRole("button", { name: "Show every pitch" }).click();
+    await expect(page.getByTestId("play-by-play-log")).toContainText(/strike|ball/i);
+    await page.getByRole("button", { name: "Show plays only" }).click();
+    const umpire = page.getByTestId("plate-umpire");
     // Folded away, so not shown.
-    const name = (await plateUmpire.textContent())!;
+    const name = (await umpire.textContent())!;
     expect(name).not.toBe("");
+
     await saveCurrentGame(page);
-    await page.getByRole("button", { name: /close/i }).click();
+    const saved = await pitchNow(page);
+    const modal = page.getByTestId("saves-modal");
+    await expect(modal.getByTestId("saves-list-item")).toHaveCount(1);
+    await page.getByTestId("saves-modal-close-button").click();
+    await expect(modal).toBeHidden();
+    // The same game is saved again in its own place.
+    await openSavesModal(page);
+    await expect(page.getByTestId("save-game-button")).toHaveText("Update save");
+
+    await loadFirstSave(page);
+    await expect(umpire).toHaveText(name);
+    await expect(plays.last()).toHaveText(firstPlay);
+    await expect.poll(() => pitchNow(page), { timeout: 30_000 }).toBeGreaterThan(saved);
 
     await page.reload();
-    await expect(plateUmpire).toHaveText(name, { timeout: 15_000 });
-  });
+    await expect(umpire).toHaveText(name);
+    await expect(plays.last()).toHaveText(firstPlay);
 
-  test("autoplay continues after loading a save", async ({ page }) => {
-    await startGameViaPlayBall(page, { seed: "saveme3", pacing: "fast" });
-    await waitForLogLines(page, 5);
-    await saveCurrentGame(page);
-    await page.getByRole("button", { name: /close/i }).click();
-
-    await loadFirstSave(page);
-
-    // Expand the log if collapsed
-    await showEveryPitch(page);
-
-    // Capture baseline count immediately after load, then assert it grows —
-    // this proves autoplay is actually generating new events, not just that
-    // the restored state already had entries.
-    const logEntries = page.getByTestId("play-by-play-log").locator("[data-log-index]");
-    const baselineCount = await logEntries.count();
-    await expect(async () => {
-      expect(await logEntries.count()).toBeGreaterThan(baselineCount);
-    }).toPass({ timeout: 30_000, intervals: [500, 1000, 1000] });
-  });
-
-  test("saves modal close button dismisses the dialog", async ({ page }) => {
-    await startGameViaPlayBall(page, { seed: "saveme4" });
-    await openSavesModal(page);
-    await expect(page.getByTestId("saves-modal")).toBeVisible();
-    await page.getByRole("button", { name: /close/i }).click();
-    await expect(page.getByTestId("saves-modal")).not.toBeVisible({ timeout: 5_000 });
+    await page.goto("/saves");
+    await page.getByTestId("load-save-button").click();
+    await expect(page).toHaveURL("/game");
+    await expectGameOnScreen(page);
+    await expect(plays.last()).toHaveText(firstPlay);
   });
 
   test("a game that nobody saved by hand is kept, and goes on from the list", async ({ page }) => {
@@ -114,21 +76,5 @@ test.describe("Save / Load", { tag: "@once-per-engine" }, () => {
     await expectGameOnScreen(page);
     // The database may be a pitch or two behind what the page had noted.
     await expect.poll(() => pitchNow(page)).toBeGreaterThan(5);
-  });
-
-  test("saved games remain local after reload and can still be loaded", async ({ page }) => {
-    await startGameViaPlayBall(page, { seed: "local-save", pacing: "fast" });
-    await expectGameOnScreen(page);
-    await expect(page.getByTestId("game-details")).toBeAttached();
-    await waitForLogLines(page, 5);
-    await saveCurrentGame(page);
-
-    await page.goto("/saves");
-    await expect(page.getByTestId("saves-page")).toBeVisible({ timeout: 10_000 });
-    await expect(page.getByTestId("saves-list-item").first()).toBeVisible({ timeout: 10_000 });
-    await expect(page.getByTestId("export-save-button")).toHaveCount(0);
-
-    await page.getByTestId("load-save-button").first().click();
-    await expectGameOnScreen(page);
   });
 });

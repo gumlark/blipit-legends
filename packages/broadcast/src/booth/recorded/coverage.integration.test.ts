@@ -1,12 +1,17 @@
 import { SPONSORS } from "@blipit/scene3d/timeline/commercials";
 import { repositoryPath } from "@blipit/testing/paths";
 import { CITIES, LAST_NAMES, NICKNAMES } from "@feat/customTeams/generation/nameConstants";
+import type { PitchEvent } from "@feat/gameplay/context/playEvents";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
 
-import type { Announcer } from "../types";
+import { playGame } from "@test/helpers/broadcast";
+
+import { makeNamedMatchup } from "../testing/transcript";
+import type { Announcer, BoothRequest } from "../types";
 import { BANTER } from "../writer/banter/index";
 import { commercialLines } from "../writer/commercials";
+import { createCommentaryWriter } from "../writer/index";
 import {
   BEHIND_THE_RUN,
   MOVED_OVER,
@@ -166,6 +171,35 @@ it("can tell what every runner did with an out, whoever he is", () => {
   const silent = Object.entries(banks).filter(([, bank]) => !bank.some(isRecorded));
   expect(silent.map(([play]) => play)).toEqual([]);
   expect(TAG_UP_REACTION.some((line) => library.find("color", line) !== null)).toBe(true);
+});
+
+it("has a call for every catch, before anybody knows what the runner does", () => {
+  const initial = makeNamedMatchup(1);
+  const pitch = playGame(1, initial).events.find((event) => event.kind === "pitch")!;
+  const say = (
+    contact: PitchEvent["contact"],
+    ball: BoothRequest["ball"],
+    tagging: BoothRequest["tagging"],
+    outs: number,
+  ) => {
+    const writer = createCommentaryWriter(undefined, library);
+    const before = { ...pitch.before, outs };
+    writer.reset(before);
+    const event = { ...(pitch as PitchEvent), before, contact, outcome: "in_play" as const };
+    const style = "television" as const;
+    const request = { beat: "caught" as const, event, presented: before, available: 3, style };
+    return writer.write({ ...request, significance: 0.3, ball, tagging });
+  };
+  const silent: string[] = [];
+  for (const contact of ["pop_up", "line_drive", "deep_fly", "medium_fly"] as const)
+    for (const fielder of ["P", "C", "1B", "2B", "3B", "SS", "LF", "CF", "RF"] as const)
+      for (const tagging of [undefined, "home", "next"] as const)
+        for (const outs of [0, 1]) {
+          const lines = say(contact, { toward: "center", fielder }, tagging, outs);
+          if (!lines.length || !lines.every(({ clips }) => clips))
+            silent.push(`${contact} to ${fielder}, ${tagging ?? "nobody"} going, ${outs} out`);
+        }
+  expect(silent).toEqual([]);
 });
 
 /** Gumlark, 2026-12-23: "sounds cut off", and "Sounded like a bad robot". */

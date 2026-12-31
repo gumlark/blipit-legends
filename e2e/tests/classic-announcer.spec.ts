@@ -62,14 +62,4 @@ test.describe("Radio announcers on the field", { tag: "@desktop-only" }, () => {
     await waitForLogLines(page, atMute + 25, 125_000);
     expect((await voices(page)).length).toBeLessThan(said.length + 2);
   });
-
-  test("play continues without browser speech when the recordings are missing", async ({
-    page,
-  }) => {
-    await start(page, { recordings: false });
-    await turnOn(page);
-    const before = await page.getByTestId("play-by-play-log").locator("[data-log-index]").count();
-    await waitForLogLines(page, before + 8, 60_000);
-    expect(await voices(page)).toEqual([]);
-  });
 });

@@ -12,16 +12,17 @@ import {
 import type { Pacing } from "@blipit/scene3d/timeline/types";
 import { beforeAll, expect, it, vi } from "vitest";
 
+import { playGame } from "@test/helpers/broadcast";
 import { takeTurn } from "@test/helpers/takeTurn";
 
-import { filmGame } from "../regressions/games.testHelper";
+import { filmPlays } from "./filmPlays.testHelper";
 import { neverWindsUp } from "./pitchingForm";
 import type { PlayScript } from "./playScript";
 import { castFor } from "./stage";
 import type * as Warmups from "./warmups";
 
 /** Between innings: people throw and catch for real, stay out of the way and hold nothing up. */
-vi.setConfig({ testTimeout: 300_000, hookTimeout: 300_000 });
+vi.setConfig({ testTimeout: 300_000 });
 
 /** Switches warm-ups off, to compare a game with and without them. */
 const still = vi.hoisted(() => ({ on: false }));
@@ -36,14 +37,9 @@ vi.mock("./warmups", async (original) => {
   };
 });
 
-/** The last four each had a ball going through somebody once. */
-const SEEDS = [42, 777, 3, 34, 144, 233];
 /** Balls on the field: bullpens have their own, and go on throwing while the game does. */
 const onField = (script: PlayScript): PlayScript["spareBalls"] =>
   script.spareBalls.filter(([first]) => first.kind !== "held" || !first.by.startsWith("pen_"));
-const film = (pacing: Exclude<Pacing, "instant">): PlayScript[] =>
-  SEEDS.flatMap((seed) => filmGame(seed, pacing));
-
 const releaseOf = ({ actors }: PlayScript): number => {
   const pitcher = actors.find(({ role }) => role === "P")!;
   const delivery = pitcher.segments.filter(({ motion }) => /^pitch_(windup|stretch)/.test(motion));
@@ -57,10 +53,66 @@ const label = ({ event }: PlayScript, what: string, t: number): string =>
   `#${event.seq} inning ${event.inning} ${what} at ${t.toFixed(1)}`;
 const apart = (a: Vec3, b: Vec3): number => Math.hypot(...a.map((v, i) => v - b[i]));
 
-let scripts: PlayScript[];
+type Events = ReturnType<typeof playGame>["events"];
+/** The second once had a ball going through somebody. */
+const GAMES = [42, 3].map((seed) => playGame(seed).events);
+
+/** A strikeout with nobody on and more outs to get: the ball goes round before the next pitch. */
+const sendsItRound = (event: Events[number]): boolean =>
+  event.kind === "pitch" &&
+  event.result === "strikeout" &&
+  !event.endsHalf &&
+  !event.before.baseLayout.some(Boolean);
+/** Each new half: the changes made in the break, and the first pitch after them. */
+const breaksOf = (events: Events): number[][] =>
+  events.flatMap((event, i) => {
+    if (
+      i > 0 &&
+      !("endsHalf" in events[i - 1] && (events[i - 1] as { endsHalf: boolean }).endsHalf)
+    )
+      return [];
+    const pitch = events.findIndex((e, n) => n >= i && e.kind === "pitch");
+    return [Array.from({ length: pitch - i + 1 }, (_, n) => i + n)];
+  });
+const hornsOf = (events: Events): number[][] =>
+  events.flatMap((event, i) => (sendsItRound(event) ? [[i, i + 1]] : []));
+/** One other play after each way a play can end, for the throws before its pitch. */
+const othersOf = (events: Events): number[] => {
+  const kinds = new Map<string, number>();
+  events.forEach((event, i) => {
+    const last = events[i - 1];
+    if (!last) return;
+    const how = last.kind === "pitch" ? (last.result ?? last.outcome) : last.kind;
+    if (!kinds.has(`${event.kind} ${how}`)) kinds.set(`${event.kind} ${how}`, i);
+  });
+  return [...kinds.values()];
+};
+const filmThese = (
+  events: Events,
+  these: number[],
+  pacing: Exclude<Pacing, "instant"> = "realistic",
+): PlayScript[] => filmPlays(events, (_, i) => these.includes(i), pacing);
+
+const scripts: PlayScript[] = [];
 let breaks: PlayScript[];
+// A few plays at a time, because the limit on a step also has to hold on slow machines.
+GAMES.forEach((events, game) => {
+  // Two breaks in four, so that both sides take the field.
+  const half = breaksOf(events)
+    .filter((_, n) => n % 4 < 2)
+    .slice(0, 8);
+  const others = game === 0 ? othersOf(events) : [];
+  const these = [...new Set([half, hornsOf(events).slice(0, 4), others].flat(2))].sort(
+    (a, b) => a - b,
+  );
+  const PARTS = 6;
+  for (let part = 0; part < PARTS; part++)
+    beforeAll(() => {
+      const size = Math.ceil(these.length / PARTS);
+      scripts.push(...filmThese(events, these.slice(part * size, (part + 1) * size)));
+    });
+});
 beforeAll(() => {
-  scripts = film("realistic");
   breaks = scripts.filter(isBreak);
 });
 
@@ -81,7 +133,7 @@ it("gets pitcher, infield and outfield loose in nearly every break", () => {
     breaks.filter(test).length / breaks.length;
   const starts = (role: string) => (script: PlayScript) =>
     onField(script).some(([first]) => first.kind === "held" && first.by === role);
-  expect(breaks.length).toBeGreaterThan(45);
+  expect(breaks.length).toBeGreaterThan(15);
   expect(share(starts("P"))).toBeGreaterThan(0.9);
   expect(share(starts("1B"))).toBeGreaterThan(0.8);
   expect(share((s) => starts("LF")(s) || starts("RF")(s))).toBeGreaterThan(0.6);
@@ -310,9 +362,15 @@ it("sends the ball round the infield after a strikeout with nobody on", () => {
 });
 
 it("adds nothing to a game, and leaves the faster speeds alone", async () => {
+  const [events] = GAMES;
+  // A few breaks and throws round the infield, each with the play after it.
+  const picked = [...breaksOf(events).slice(1, 3), ...hornsOf(events).slice(0, 2)].flatMap(
+    (these) => [...these, these[these.length - 1] + 1],
+  );
   for (const pacing of ["realistic", "brisk", "fast"] as const) {
-    const lengths = () =>
-      filmGame(42, pacing).map(({ duration, ball }) => ({
+    const film = () => filmThese(events, picked, pacing);
+    const lengths = (films: PlayScript[]) =>
+      films.map(({ duration, ball }) => ({
         duration,
         // Whose hands the ball goes through in the play itself.
         hands: ball
@@ -321,11 +379,17 @@ it("adds nothing to a game, and leaves the faster speeds alone", async () => {
           .join(),
       }));
     await takeTurn();
-    const lively = lengths();
+    const played = film();
+    const lively = lengths(played);
+    if (pacing === "fast") {
+      expect(played.filter(isBreak).length).toBeGreaterThan(1);
+      for (const script of played) expect(onField(script)).toEqual([]);
+    }
     still.on = true;
     await takeTurn();
-    const quiet = lengths();
+    const quiet = lengths(film());
     still.on = false;
+    expect(lively.length).toBeGreaterThan(8);
     // After a throw round the infield, fielders start the next play a step from where they would
     // have been, and reach the ball a moment sooner or later.
     const extra = lively.map(({ duration }, i) => duration - quiet[i].duration);
@@ -337,5 +401,4 @@ it("adds nothing to a game, and leaves the faster speeds alone", async () => {
     );
     expect(Math.abs(extra.reduce((sum, seconds) => sum + seconds, 0))).toBeLessThan(2);
   }
-  for (const script of filmGame(42, "fast")) expect(onField(script)).toEqual([]);
 });

@@ -1,5 +1,6 @@
 import * as React from "react";
 
+import { useCustomTeams } from "@shared/hooks/useCustomTeams";
 import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { BehaviorSubject, map } from "rxjs";
@@ -11,7 +12,9 @@ import { makeSaveDoc } from "@test/helpers/saves";
 
 import SaveLimitNotice from "./index";
 
-vi.mock("@shared/hooks/useCustomTeams", () => ({ useCustomTeams: () => ({ teams: [] }) }));
+vi.mock("@shared/hooks/useCustomTeams", () => ({
+  useCustomTeams: vi.fn(() => ({ teams: [] })),
+}));
 vi.mock(import("@storage/db"), () => ({ getDb: vi.fn() }));
 
 /** The saves there are now. The notice follows them. */
@@ -52,6 +55,8 @@ describe("SaveLimitNotice", () => {
     act(() => saves.next([...saves.value, makeSave("Newest", 3)]));
 
     expect(screen.getByRole("alert")).toHaveTextContent(/Starting this game deletes Oldest/);
+    // A save can be of a team that was hidden since, and still says its name.
+    expect(useCustomTeams).toHaveBeenCalledWith({ includeHidden: true });
     expect(screen.getByRole("alert")).toHaveTextContent(/delete a different save first/i);
     expect(screen.getByRole("alert")).not.toHaveTextContent(/export/i);
     await userEvent.click(screen.getByTestId("save-limit-open-saves"));

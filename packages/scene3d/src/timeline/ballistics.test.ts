@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { Vec3 } from "../field/geometry";
-import { flight, flightPosition, flightReaches, flightThrough } from "./ballistics";
+import { flight, flightPosition, flightReaches, flightThrough, throwTime } from "./ballistics";
 
 const from: Vec3 = [-0.6, 1.8, -16.8];
 const at: Vec3 = [0.3, 0.5, -0.5];
@@ -18,5 +18,12 @@ describe("ballistics", () => {
     const t = flightReaches(pitch, 0.5)!;
     expect(t).toBeCloseTo(2.5, 9);
     expect(flightReaches(pitch, to[1] - 0.01)).toBeNull();
+  });
+
+  it("times a throw at the speed of a good arm, and a short one no quicker than a hand can follow", () => {
+    // Third to first.
+    expect(throwTime(38.8)).toBeCloseTo(1.14, 2);
+    expect(throwTime(38.8, 35)).toBeCloseTo(1.11, 2);
+    expect(throwTime(2)).toBe(0.28);
   });
 });

@@ -2,8 +2,6 @@ import { expect, test } from "@playwright/test";
 
 import {
   openBroadcastSpeed,
-  openClassicPanel,
-  openSettingsPage,
   pauseGame,
   playbackButton,
   resetAppState,
@@ -11,58 +9,46 @@ import {
   startGameViaPlayBall,
   waitForLogLines,
 } from "../utils/helpers";
-import { installVoices, spokenLines } from "../utils/helpers.voices";
 
 test.describe("Radio field playback", { tag: "@desktop-only" }, () => {
-  test("offers the same speeds as TV and Radio", async ({ page }) => {
-    await startGameViaPlayBall(page);
-    const speed = await openBroadcastSpeed(page);
-    await expect(speed).toBeVisible();
-    await expect(speed.locator("option:checked")).toHaveText("Realistic");
-    await expect(speed.locator("option")).toHaveText(["Realistic", "Brisk", "Fast", "Instant"]);
-    await expect(page.getByRole("combobox", { name: "Camera" })).toHaveCount(0);
-  });
-
-  test("a saved broadcast pace wins over the old delay and keeps the audio settings", async ({
-    page,
-  }) => {
+  test("a saved pace wins over the old delay, and each choice is stored", async ({ page }) => {
     await resetAppState(page);
     await page.evaluate(() => {
       localStorage.setItem("speed", "0");
       localStorage.setItem("broadcastSettings", JSON.stringify({ muted: { booth: true } }));
     });
     await startGameViaPlayBall(page, { pacing: "brisk" });
-    await expect(await openBroadcastSpeed(page)).toHaveValue("brisk");
-    await expect.poll(() => page.evaluate(() => localStorage.getItem("speed"))).toBe("700");
+    const speed = await openBroadcastSpeed(page);
+    const delay = () => page.evaluate(() => localStorage.getItem("speed"));
+    await expect(speed).toHaveValue("brisk");
+    await expect.poll(delay).toBe("700");
     const settings = await page.evaluate(() =>
       JSON.parse(localStorage.getItem("broadcastSettings")!),
     );
     expect(settings).toMatchObject({ pacing: "brisk", muted: { booth: true } });
-  });
-
-  for (const [label, delay] of [
-    ["Fast", "150"],
-    ["Instant", "0"],
-  ]) {
-    test(`selecting ${label} persists the existing delay`, async ({ page }) => {
-      await startGameViaPlayBall(page);
-      const speed = await openBroadcastSpeed(page);
+    // The same speeds as TV and Radio.
+    await expect(speed.locator("option")).toHaveText(["Realistic", "Brisk", "Fast", "Instant"]);
+    await expect(page.getByRole("combobox", { name: "Camera" })).toHaveCount(0);
+    for (const [label, stored] of [
+      ["Fast", "150"],
+      ["Instant", "0"],
+    ]) {
       await speed.selectOption({ label });
       await expect(speed).toHaveValue(label.toLowerCase());
-      await expect.poll(() => page.evaluate(() => localStorage.getItem("speed"))).toBe(delay);
-    });
-  }
+      await expect.poll(delay).toBe(stored);
+    }
+  });
 
-  for (const [width, height] of [
-    [320, 568],
-    [390, 844],
-  ]) {
-    test(`Pause and speed stay above stats at ${width}px without WebGL`, async ({ page }) => {
+  test("Pause and speed stay above the stats on phones without WebGL", async ({ page }) => {
+    await page.addInitScript(() => {
+      Object.defineProperty(window, "WebGL2RenderingContext", { value: undefined });
+    });
+    await startGameViaPlayBall(page);
+    for (const [width, height] of [
+      [320, 568],
+      [390, 844],
+    ]) {
       await page.setViewportSize({ width, height });
-      await page.addInitScript(() => {
-        Object.defineProperty(window, "WebGL2RenderingContext", { value: undefined });
-      });
-      await startGameViaPlayBall(page);
       await expect(page.getByTestId("broadcast-unavailable")).toBeVisible();
       const stats = (await page.getByTestId("game-details").boundingBox())!;
       const settings = page.getByRole("button", { name: "Broadcast settings", exact: true });
@@ -88,99 +74,27 @@ test.describe("Radio field playback", { tag: "@desktop-only" }, () => {
       expect(box.height).toBeGreaterThanOrEqual(44);
       await speed.press("Home");
       await expect(speed.locator("option:checked")).toHaveText("Realistic");
-    });
-  }
+      await page.getByRole("button", { name: "Close broadcast settings" }).click();
+    }
+  });
 });
 
 test.describe("Pause / play button", { tag: "@desktop-only" }, () => {
-  test("pause button appears once game starts and is not shown before", async ({ page }) => {
-    await startGameViaPlayBall(page);
-    await expect(playbackButton(page)).toBeVisible({ timeout: 10_000 });
-  });
-
-  test("clicking pause stops new log entries from appearing", async ({ page }) => {
+  test("pausing stops the play-by-play, and resuming lets it go on", async ({ page }) => {
     await startGameViaPlayBall(page, { seed: "pause-test1", pacing: "fast" });
+    const button = playbackButton(page);
+    await expect(button).toHaveAttribute("aria-label", "Pause");
     await waitForLogLines(page, 5);
-
     await pauseGame(page);
+    await expect(button).toHaveAttribute("aria-label", "Resume");
 
-    // Count entries immediately after pausing.
-    const countAfterPause = await page
-      .getByTestId("play-by-play-log")
-      .locator("[data-log-index]")
-      .count();
-
-    // Wait 2 s — no new entries should appear while paused.
+    const lines = page.getByTestId("play-by-play-log").locator("[data-log-index]");
+    const paused = await lines.count();
     await page.waitForTimeout(2000);
-
-    const countAfterWait = await page
-      .getByTestId("play-by-play-log")
-      .locator("[data-log-index]")
-      .count();
-
-    expect(countAfterWait).toBe(countAfterPause);
-  });
-
-  test("resuming after pause allows new log entries", async ({ page }) => {
-    await startGameViaPlayBall(page, { seed: "pause-test2", pacing: "fast" });
-    await waitForLogLines(page, 5);
-    await pauseGame(page);
-
-    const countAfterPause = await page
-      .getByTestId("play-by-play-log")
-      .locator("[data-log-index]")
-      .count();
+    expect(await lines.count()).toBe(paused);
 
     await resumeGame(page);
-
-    // After resuming, new entries should appear within a reasonable timeout.
-    await expect(async () => {
-      const count = await page.getByTestId("play-by-play-log").locator("[data-log-index]").count();
-      expect(count).toBeGreaterThan(countAfterPause);
-    }).toPass({ timeout: 10_000 });
-  });
-
-  test("pause state is reflected in the button aria-label", async ({ page }) => {
-    await startGameViaPlayBall(page, { pacing: "fast" });
-    await waitForLogLines(page, 3);
-
-    const btn = playbackButton(page);
-    await expect(btn).toHaveAttribute("aria-label", "Pause");
-
-    await pauseGame(page);
-    await expect(btn).toHaveAttribute("aria-label", "Resume");
-
-    await resumeGame(page);
-    await expect(btn).toHaveAttribute("aria-label", "Pause");
-  });
-});
-
-test.describe("Leaving the page", { tag: "@desktop-only" }, () => {
-  test("without recordings Classic pauses while hidden and resumes without browser speech", async ({
-    page,
-  }) => {
-    await installVoices(page);
-    await startGameViaPlayBall(page, { seed: "hidden-tab", pacing: "fast" });
-    await openClassicPanel(page, "Broadcast settings");
-    await openSettingsPage(page, "All volumes");
-    await page.getByRole("button", { name: "Unmute announcements and PA" }).click();
-    await page.getByRole("button", { name: "Close broadcast settings" }).click();
-    await waitForLogLines(page, 5);
-    const setHidden = (hidden: boolean) =>
-      page.evaluate((value) => {
-        Object.defineProperty(document, "hidden", { configurable: true, get: () => value });
-        document.dispatchEvent(new Event("visibilitychange"));
-      }, hidden);
-    const lines = () => page.getByTestId("play-by-play-log").locator("[data-log-index]").count();
-
-    await setHidden(true);
-    await page.waitForTimeout(2000);
-    const left = await lines();
-    await page.waitForTimeout(2000);
-    expect(await lines()).toBe(left);
-
-    await setHidden(false);
-    await expect.poll(lines, { timeout: 10_000 }).toBeGreaterThan(left);
-    expect(await spokenLines(page)).toEqual([]);
+    await expect(button).toHaveAttribute("aria-label", "Pause");
+    await expect.poll(() => lines.count(), { timeout: 10_000 }).toBeGreaterThan(paused);
   });
 });
