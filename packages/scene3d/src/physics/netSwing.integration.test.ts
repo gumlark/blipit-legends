@@ -2,7 +2,7 @@ import R from "@dimforge/rapier3d-compat";
 import { beforeAll, describe, expect, it } from "vitest";
 
 import { BALL_RADIUS, type Vec3 } from "../field/geometry";
-import { bigNetBetween, netPlaceOf } from "../renderer/ballpark/bigNet";
+import { bigNetBetween, NET_HEIGHT, netPlaceOf } from "../renderer/ballpark/bigNet";
 import type { BigNetTouch } from "../timeline/types";
 import { between, NetSwing } from "./netSwing";
 import type { Rapier } from "./rapier";
@@ -27,6 +27,16 @@ const deepest = (swing: NetSwing, since: number): number => {
 };
 
 describe("a net that swings by its own weight", () => {
+  it("keeps the top cable pinned when the ball hits it directly", () => {
+    const swing = swingOf(into(NET_HEIGHT, [2, 4, 40]));
+    const knots = new Float32Array(3 * swing.us.length * swing.ys.length);
+    for (const t of [0.01, 0.05, 0.1, 0.25]) {
+      swing.knots(t, knots);
+      const cable = knots.slice(-3 * swing.us.length);
+      expect(Math.max(...cable.map(Math.abs))).toBe(0);
+    }
+    expect(swing.falls(1)[1]).toBeLessThan(NET_HEIGHT - 3);
+  });
   it.each([
     ["low", 1.6, [1, 1, 32]],
     ["hard", 3, [2, 5, 38]],
