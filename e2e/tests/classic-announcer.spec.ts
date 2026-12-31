@@ -14,7 +14,7 @@ const start = async (page: Page, { recordings = true } = {}) => {
   page.on("request", (request) => {
     const { pathname } = new URL(request.url());
     // Setup checks recording availability even when the announcers are muted.
-    if (pathname.startsWith("/broadcast/booth/") && pathname !== "/broadcast/booth/manifest.json")
+    if (pathname.startsWith("/broadcast/booth/") && !pathname.endsWith(".json"))
       asked.push(pathname);
   });
   await installVoices(page, 60, { recordings });

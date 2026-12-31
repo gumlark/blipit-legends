@@ -53,6 +53,10 @@ This keeps CI skip counts clean and ensures project scoping is resolved at colle
 
 A check waits up to 20 seconds (`expect.timeout` in `playwright.config.ts`), because GitHub's machines are at times several times slower than a computer at home. It goes on the moment it holds, so don't write shorter limits to make a test faster. Something that goes away by itself, such as a decision after 10 seconds, needs its own shorter limit, or the test passes without the press having worked.
 
+### Sound in WebKit on Linux
+
+Playwright's WebKit for Linux plays sound with GStreamer. After `AudioContext.suspend()` its `resume()` blocks the whole page for as long as that clock had run before, so clicks hang after a pause in a game. A page with one oscillator does the same. `resetAppState` therefore calls `keepSoundClockRunning` (`e2e/utils/soundClock.ts`), which leaves the clock running there. Don't read `AudioContext.state` or `currentTime` in a WebKit test to see whether the game paused its sound; use Chromium. Safari on an iPhone or Mac doesn't use GStreamer.
+
 ### Helper functions (`e2e/utils/helpers*.ts`)
 
 `e2e/utils/helpers.ts` is a barrel. Implementations are split by concern into `helpers.core.ts`, `helpers.flows.ts`, `helpers.saves.ts`, `helpers.teams.ts`, `helpers.broadcast.ts`, `helpers.network.ts` and `helpers.voices.ts`.

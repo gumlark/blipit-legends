@@ -11,8 +11,10 @@ from part import Part, join
 from scipy.ndimage import distance_transform_edt, gaussian_filter, map_coordinates
 from skimage.measure import marching_cubes
 
-CENTRE = np.array([0, 1.760, 0.047])
-WIDE, HIGH, LONG = 0.1115, 0.1075, 0.1290
+# About 20 mm of shell, foam and hair around a head 160 mm wide and 190 mm long, as in photographs.
+CENTRE = np.array([0, 1.760, 0.0535])
+WIDE, HIGH, LONG = 0.1000, 0.1075, 0.1200
+FLARE = 0.0055  # the walls stand out beside the ears
 SHELL, FOAM = 0.0045, 0.012
 EAR = (1.699, 0.036)  # y, z
 
@@ -43,8 +45,9 @@ def dome(x, y, z):
     """Distance to the outer surface: a slightly squared egg on top, walls that hug the nape below."""
     up, z = y - CENTRE[1], z - CENTRE[2]
     low = np.clip(-up, 0, 0.13)
-    long = LONG * (1 + 0.03 * ease(0, 0.1, z)) - ease(0, -0.06, z) * np.minimum(4 * low**2, 0.040)
+    long = LONG * (1 + 0.03 * ease(0, 0.1, z)) - ease(0, -0.06, z) * np.minimum(2.6 * low**2, 0.020)
     wide = WIDE * (1 - 0.22 * ease(0.02, 0.12, low) * ease(0, -0.09, z)) - 0.06 * low * ease(-0.02, 0.08, z)
+    wide = wide + FLARE * ease(0.015, 0.055, low) * np.exp(-(((z + 0.012) / 0.05) ** 2))
     around = np.maximum(np.abs(x / wide) ** 2.12 + np.abs(z / long) ** 2.12, 1e-9)
     r = (around ** (2.25 / 2.12) + np.abs(np.maximum(up, 0) / HIGH) ** 2.25) ** (1 / 2.25)
     return (r - 1) * np.sqrt(x * x + z * z + np.maximum(up, 0) ** 2) / np.maximum(r, 1e-6)

@@ -175,7 +175,7 @@ describe("PlayAhead", () => {
   it.each([
     ["two cores", 2, 8, false, 0],
     ["little memory", 8, 2, false, 0],
-    ["a phone that doesn't tell its memory", 6, undefined, true, 0],
+    ["a phone that doesn't tell its memory", 4, undefined, true, 1],
     ["a computer that doesn't tell its memory", 8, undefined, false, 1],
     ["a phone with room", 8, 4, true, 1],
   ])("on %s", (_, cores, memory, touch, workers) => {
