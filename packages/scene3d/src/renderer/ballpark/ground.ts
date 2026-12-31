@@ -4,6 +4,7 @@ import {
   DataTexture,
   Group,
   HalfFloatType,
+  type IUniform,
   LinearFilter,
   Mesh,
   MeshStandardMaterial,
@@ -20,12 +21,15 @@ import { DataUtils } from "three";
 import { penDirt, penEnds, penSpotAt } from "../../field/bullpen";
 import { BAG_HALF, BAG_HEIGHT, bagInset, BASES, RUBBER } from "../../field/geometry";
 import { FRESH_GROUND, type GroundCare } from "../../field/groundCare";
+import { createCrumbs } from "./crumbs";
 import type { ParkDesign } from "./design";
 import { GROUND_DECLARATIONS, groundHeight, MOUND_CENTRE_Z, MOUND_RADIUS } from "./groundShader";
 import { createHomePlate } from "./homePlate";
 import { BULLPEN, distanceToWall, offsetPoint, stops, WALL } from "./layout";
 import { MeshBuilder, type Point } from "./meshBuilder";
 import type { Photos } from "./photos";
+import { grassTrail } from "./trail";
+import { createTurf, DOT, LEVELS, type TurfLook } from "./turf";
 import { createWear, type Scuff } from "./wear";
 
 /** `logos` is a row of two: what is painted on the grass on the third-base side, and on the first. */
@@ -146,18 +150,30 @@ const groundMaterial = (
     care,
     wetness,
     worn,
+    turf,
+    look,
   }: {
     bumps: boolean;
     bullpen: boolean;
     care: ReturnType<typeof careUniforms>;
     wetness: { value: number };
     worn: ReturnType<typeof createWear>;
+    turf: IUniform<number>;
+    look: boolean;
   },
 ): MeshStandardMaterial => {
   const material = new MeshStandardMaterial({ roughness: 1, metalness: 0 });
   if (bullpen) material.defines = { ...material.defines, BULLPEN: "" };
+  if (look && !bullpen)
+    material.defines = {
+      ...material.defines,
+      TURF: DOT.toFixed(5),
+      TURF_ENDS: (LEVELS - 1).toFixed(1),
+    };
   material.onBeforeCompile = (shader) => {
     shader.uniforms.wetness = wetness;
+    shader.uniforms.turfDot = turf;
+    Object.assign(shader.uniforms, grassTrail);
     shader.uniforms.detailMap = { value: detail };
     shader.uniforms.grassPhoto = { value: pictures.grass };
     shader.uniforms.clayPhoto = { value: pictures.clay };
@@ -200,7 +216,9 @@ vDirt = dirt;
         float det = dot(sx, r1);
         float fade = 1.0 - smoothstep(0.004, 0.03, length(fwidth(vGround.xz)));
         vec3 grad = sign(det) * (dFdx(gBump) * r1 + dFdy(gBump) * r2) * 0.012 * fade;
-        normal = normalize(abs(det) * normal - grad);`
+        // Near the horizon both can be nothing at all, and then it stays as it is.
+        vec3 bumpy = abs(det) * normal - grad;
+        if (dot(bumpy, bumpy) > 1e-20) normal = normalize(bumpy);`
           : "",
       );
   };
@@ -241,6 +259,7 @@ export const createGround = (
   pictures: GroundPictures,
   design: ParkDesign,
   bumps: boolean,
+  look: TurfLook | null = null,
 ): Ground => {
   const wall = createWallMap();
   const wetness = { value: 0 };
@@ -263,8 +282,45 @@ export const createGround = (
     care.careBoxes.value.set(boxes[0], boxes[1], laneFrom);
   };
   tend(FRESH_GROUND);
+  const turf =
+    look &&
+    createTurf(
+      {
+        detailMap: { value: detail },
+        logoMap: { value: pictures.logos },
+        wallMap: { value: wall.texture },
+        wallMapFrame: { value: wall.frame },
+        mowing: { value: ["stripes", "checker", "diamond"].indexOf(design.mowing) },
+        wetness,
+      },
+      look,
+    );
+  const dots = turf?.dots ?? { value: 0 };
+  const crumbs =
+    look &&
+    createCrumbs(
+      {
+        detailMap: { value: detail },
+        logoMap: { value: pictures.logos },
+        wallMap: { value: wall.texture },
+        wallMapFrame: { value: wall.frame },
+        mowing: { value: 0 },
+        wetness,
+        careWater: care.careWater,
+      },
+      look,
+      dots,
+    );
   const [material, pens] = [false, true].map((bullpen) =>
-    groundMaterial(detail, pictures, wall, design, { bumps, bullpen, care, wetness, worn: worn_ }),
+    groundMaterial(detail, pictures, wall, design, {
+      bumps,
+      bullpen,
+      care,
+      wetness,
+      worn: worn_,
+      turf: dots,
+      look: !!look,
+    }),
   );
   const white = new MeshStandardMaterial({ vertexColors: true, roughness: 0.7 });
   const group = new Group();
@@ -283,6 +339,14 @@ export const createGround = (
   }
   // The plate lies with the bases, with its own paint to get dirty on.
   parts[2].add(home.mesh);
+  if (turf) {
+    group.add(...turf.meshes);
+    group.add(...crumbs!.meshes);
+    parts[0].onBeforeRender = (...args) => {
+      turf.place.apply(parts[0], args);
+      crumbs!.place.apply(parts[0], args);
+    };
+  }
   return {
     group,
     tend,
@@ -294,6 +358,8 @@ export const createGround = (
     dispose: () => {
       home.dispose();
       worn_.dispose();
+      turf?.dispose();
+      crumbs?.dispose();
       parts.forEach((mesh) => mesh.geometry.dispose());
       material.dispose();
       pens.dispose();

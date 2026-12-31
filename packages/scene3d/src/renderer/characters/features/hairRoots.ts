@@ -23,8 +23,7 @@ export interface HairJob {
   sideburn?: { color: Color; bare: number } | null;
   level: Level;
   quality: QualityLevel;
-  /** Hair gets out at the back of one that is open there. */
-  hat: { lining: Lining; gap: number; open: boolean } | null;
+  hat: { lining: Lining; gap: number } | null;
   shirt: Shirt;
 }
 

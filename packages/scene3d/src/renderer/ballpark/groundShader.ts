@@ -2,12 +2,15 @@ import { BASES, RUBBER_DISTANCE } from "../../field/geometry";
 import { groundHeight, MOUND_CENTRE_Z, MOUND_RADIUS } from "../../field/ground";
 import { BATTERS_BOX, LANE_ENDS, LANE_TURN, LANES } from "../../field/groundCare";
 import { FIELD_LOGO } from "../../field/logos";
+import { TRAIL_PRESS } from "./trail";
 
 export { groundHeight, MOUND_CENTRE_Z, MOUND_RADIUS };
 
 const FT = 0.3048;
 const BASE_PATH = Math.hypot(BASES[0][0], BASES[0][1]);
 const f = (n: number): string => n.toFixed(4);
+/** How much paler pressed grass shows. */
+const PALER = f(0.4);
 
 /**
  * The field is painted per pixel from its real dimensions instead of from a picture, so chalk
@@ -40,6 +43,9 @@ uniform sampler2D wearMap;
 uniform vec4 wearArea;
 /** How much duller all the chalk near home has grown, 0 to 1. */
 uniform float wearDull;
+#endif
+#ifdef TURF
+uniform float turfDot;
 #endif
 float gRough;
 float gBump;
@@ -101,6 +107,7 @@ float marksAt(float metres, float angle, vec4 fronts, float ragged) {
 }
 #endif
 
+${TRAIL_PRESS}
 vec3 groundColor(vec3 world, vec3 toEye) {
   vec2 p = world.xz;
   float px = max(length(fwidth(p)) * 0.7, 0.004);
@@ -125,8 +132,8 @@ vec3 groundColor(vec3 world, vec3 toEye) {
   float corners = min(min(length(vec2(a - BP, b)), length(vec2(a, b - BP))), length(vec2(a - BP, b - BP)));
   float grassIn = max(square_ + ragged * 0.6, ${f(13 * FT)} - corners + ragged * 0.6);
   float outer = max(arc, max(-a, -b) - 2.3 + ragged * 0.5);
-  float laneA = max(max(abs(b) - ${f(3.2 * FT)}, -a), a - 21.0) + ragged * 0.4;
-  float laneB = max(max(abs(a) - ${f(3.2 * FT)}, -b), b - 21.0) + ragged * 0.4;
+  float laneA = max(max(abs(b) - ${f(3.2 * FT)}, -a), a - 21.15) + ragged * 0.4;
+  float laneB = max(max(abs(a) - ${f(3.2 * FT)}, -b), b - 21.15) + ragged * 0.4;
   float infield = max(outer, -grassIn);
   infield = max(infield, 21.0 - max(a, b));
   float dirtD = min(infield, min(laneA, laneB));
@@ -163,6 +170,16 @@ vec3 groundColor(vec3 world, vec3 toEye) {
   // A second, coarser copy keeps some grain for the long lenses, which blur single blades away.
   vec3 tufts = texture2D(grassPhoto, mat2(0.28, -0.96, 0.96, 0.28) * p * 0.115).rgb * 4.0;
   vec3 grass = vec3(0.040, 0.084, 0.013) * mix(vec3(1.0), blades, 0.85) * mix(vec3(1.0), tufts, 0.4);
+  #ifdef TURF
+  // Where blades stand up from it (turf.ts), this is the shade between them.
+  // The photo that lights the park is taken with no dot size: no blades stand there to shade it.
+  float level = turfDot > 0.0 ? log2(max(0.01, length(toEye) * turfDot / TURF)) : 9.0;
+  float under = 1.0 - smoothstep(1.0, TURF_ENDS, level);
+  blades = mix(blades, vec3(1.0), 0.8 * under);
+  // The finest blades hide the most of it, so it can be the darkest there.
+  grass *= 1.0 - 0.15 * under - 0.3 * (1.0 - smoothstep(0.0, 2.0, level));
+  blade *= 1.0 - 0.9 * under;
+  #endif
   // Turf is tended, so its colour hardly changes over metres: only faint wear and a drier edge.
   float lush = (near.g - 0.5) * 0.20 + (mid.g - 0.5) * 0.16 + (wide.b - 0.5) * 0.16;
   grass *= 1.0 + lush;
@@ -173,6 +190,9 @@ vec3 groundColor(vec3 world, vec3 toEye) {
   dry += (1.0 - smoothstep(0.0, 0.7, dirtD + (near.g - 0.5) * 0.7)) * 0.4;
   grass = mix(grass, grass * vec3(1.75, 1.28, 0.95), clamp(dry, 0.0, 0.75));
   grass *= vec3(1.0) + lie * vec3(0.33, 0.27, 0.36);
+  // Where a ball has just rolled, the blades lie and show their paler side.
+  vec2 went;
+  grass *= 1.0 + ${PALER} * trailPress(p, went);
   #ifndef BULLPEN
   // Logos are sprayed on the blades: a little ragged at the edge, thinner between the tufts, and
   // with only a hint of the mowing left.
@@ -205,7 +225,11 @@ vec3 groundColor(vec3 world, vec3 toEye) {
   // Combed by the mat, and duller again with every inning that is played on it.
   groove *= 1.8 - 0.8 * marks;
   vec3 grit = texture2D(clayPhoto, mat2(0.6, 0.8, -0.8, 0.6) * p * 0.55).rgb * 4.0;
-  clay *= (0.80 + 0.26 * drag_ + 0.14 * lanes + 0.07 * groove) * grit * mix(vec3(1.0), texture2D(clayPhoto, p * 0.09).rgb * 4.0, 0.45);
+  clay *= (0.80 + 0.26 * drag_ + 0.14 * lanes + 0.07 * groove) * grit * mix(vec3(1.0), texture2D(clayPhoto, p * 0.09).rgb * 4.0, 0.22);
+  // Loose grains, a centimetre or so, where one can be told from the next: pale ones and dark ones.
+  float fine = clamp(1.2 - px * 220.0, 0.0, 1.0);
+  float grain = (texture2D(detailMap, p * 3.1).g - 0.5) + (texture2D(detailMap, mat2(0.8, 0.6, -0.6, 0.8) * p * 7.3).b - 0.5);
+  clay *= 1.0 + 0.45 * grain * fine;
   // Cleat marks: small dark digs with a pale crumb beside them, thickest where people work.
   vec2 cell = floor(p * 3.4);
   vec4 dice = fract(sin(vec4(dot(cell, vec2(127.1, 311.7)), dot(cell, vec2(269.5, 183.3)), dot(cell, vec2(419.2, 371.9)), dot(cell, vec2(57.3, 97.1)))) * 43758.5453);
@@ -297,7 +321,89 @@ vec3 groundColor(vec3 world, vec3 toEye) {
   color = mix(color, lime, clamp(chalk, 0.0, 0.94));
 
   gRough = mix(0.93, 0.97, bare) - 0.22 * max(damp * dirt, soaked) * (1.0 - clamp(chalk, 0.0, 1.0));
-  gBump = mix(min(blade, 0.8) * 0.8, min(grit.g, 1.6) * 0.16 + near.g * 0.3 - worn * near.b * 0.8, bare) ;
+  gBump = mix(min(blade, 0.8) * 0.8, min(grit.g, 1.6) * 0.16 + near.g * 0.3 + grain * fine * 0.5 - worn * near.b * 0.8, bare) ;
   return color;
+}
+`;
+
+/**
+ * For the vertex shader of the blades in turf.ts: where groundColor paints grass and which color, by
+ * the same rules, but for one place at a time.
+ */
+export const TURF_FLOOR = /* glsl */ `
+${TRAIL_PRESS}uniform sampler2D detailMap;
+uniform sampler2D wallMap;
+uniform sampler2D logoMap;
+uniform vec4 wallMapFrame;
+uniform float mowing;
+uniform float wetness;
+float laidBy(float x, float width) { return sign(abs(fract(x / (width * 2.0)) - 0.5) - 0.25); }
+float turfSquare(float a, float b) {
+  float BP = ${f(BASE_PATH)};
+  float corners = min(min(length(vec2(a - BP, b)), length(vec2(a, b - BP))), length(vec2(a - BP, b - BP)));
+  return max(max(max(-a, -b), max(a - BP, b - BP)) + ${f(3 * FT)}, ${f(13 * FT)} - corners);
+}
+/** Metres to the nearest dirt or warning track, below 0 on it. */
+float turfEdge(vec2 p) {
+  vec4 near = textureLod(detailMap, p * 0.42, 0.0);
+  vec4 mid = textureLod(detailMap, p * 0.083 + 0.31, 0.0);
+  float ragged = (near.g - 0.5) * 0.16 + (mid.b - 0.5) * 0.22 + (near.r - 0.4) * 0.10;
+  float a = (p.x - p.y) * 0.70710678, b = (-p.x - p.y) * 0.70710678;
+  float arc = length(p - vec2(0.0, ${f(-RUBBER_DISTANCE)})) - ${f(95 * FT)} + ragged;
+  float infield = max(max(arc, max(-a, -b) - 2.3 + ragged * 0.5), -turfSquare(a, b) - ragged * 0.6);
+  infield = max(infield, 21.0 - max(a, b));
+  float laneA = max(max(abs(b) - ${f(3.2 * FT)}, -a), a - 21.15) + ragged * 0.4;
+  float laneB = max(max(abs(a) - ${f(3.2 * FT)}, -b), b - 21.15) + ragged * 0.4;
+  float dirt = min(infield, min(laneA, laneB));
+  dirt = min(dirt, length(p) - ${f(13 * FT)} + ragged * 0.6);
+  dirt = min(dirt, length(p - vec2(0.0, ${f(MOUND_CENTRE_Z)})) - ${f(MOUND_RADIUS)} + ragged * 0.4);
+  float wall = textureLod(wallMap, (p - wallMapFrame.xy) * wallMapFrame.zw, 0.0).r;
+  return min(dirt, wall - 4.6 + ragged * 0.7);
+}
+/** Which way the mower laid the blades. */
+vec2 turfLay(vec2 p) {
+  float a = (p.x - p.y) * 0.70710678, b = (-p.x - p.y) * 0.70710678;
+  if (turfSquare(a, b) < 0.0) return vec2(0.0, -laidBy(p.x, 1.9));
+  if (mowing > 1.5) return -(laidBy(b, 4.6) * vec2(0.7071, -0.7071) + laidBy(a, 4.6) * vec2(-0.7071, -0.7071));
+  return vec2(0.0, -laidBy(p.x, 4.6));
+}
+/** How pale that makes them, from -1 to 1. */
+float turfLie(vec2 p, vec2 view) {
+  float a = (p.x - p.y) * 0.70710678, b = (-p.x - p.y) * 0.70710678;
+  float lie = -dot(turfLay(p), view);
+  if (mowing > 0.5 && mowing < 1.5 && turfSquare(a, b) >= 0.0) lie = lie * 0.8 + laidBy(p.y, 4.6) * (0.45 + 0.55 * abs(view.x)) * 0.8;
+  return lie;
+}
+vec3 turfColor(vec2 p, vec3 toEye) {
+  vec4 near = textureLod(detailMap, p * 0.42, 0.0);
+  vec4 mid = textureLod(detailMap, p * 0.083 + 0.31, 0.0);
+  vec4 wide = textureLod(detailMap, p * 0.011 + 0.17, 0.0);
+  float a = (p.x - p.y) * 0.70710678, b = (-p.x - p.y) * 0.70710678;
+  vec2 view = normalize(toEye.xz + 1e-4);
+  float lie = turfLie(p, view);
+  vec3 grass = vec3(0.040, 0.084, 0.013);
+  grass *= 1.0 + (near.g - 0.5) * 0.20 + (mid.g - 0.5) * 0.16 + (wide.b - 0.5) * 0.16;
+  float dry = smoothstep(0.60, 0.82, mid.b * 0.55 + near.b * 0.5) * 0.22;
+  float posts = min(min(length((p - vec2(0.0, -96.0)) * vec2(0.8, 1.2)), length((vec2(abs(p.x), p.y) - vec2(44.0, -73.0)) * vec2(0.8, 1.2))), 9.0);
+  dry += (1.0 - smoothstep(0.4, 3.2, posts + (mid.b - 0.5) * 3.0)) * 0.55;
+  dry += (1.0 - smoothstep(0.0, 0.7, turfEdge(p) + (near.g - 0.5) * 0.7)) * 0.4;
+  grass = mix(grass, grass * vec3(1.75, 1.28, 0.95), clamp(dry, 0.0, 0.75));
+  grass *= vec3(1.0) + lie * vec3(0.33, 0.27, 0.36);
+  vec2 went;
+  grass *= 1.0 + ${PALER} * trailPress(p, went);
+  float side = p.x < 0.0 ? -1.0 : 1.0;
+  vec2 at = vec2(side * (max(a, b) - ${f(FIELD_LOGO.along)}), min(a, b) + ${f(FIELD_LOGO.outside)}) / ${f(FIELD_LOGO.size)};
+  if (max(abs(at.x), abs(at.y)) < 0.5) {
+    vec4 logo = textureLod(logoMap, (at + vec2(1.0 + side * 0.5, 0.5)) * vec2(0.5, 1.0), 0.0);
+    grass = mix(grass, logo.rgb * (1.0 + 0.22 * lie), logo.a * 0.75);
+  }
+  float soaked = clamp(pow(wetness, 0.6) * (0.74 + 0.5 * mid.b), 0.0, 1.0) * step(0.001, wetness);
+  grass *= mix(vec3(1.0), vec3(0.72, 0.78, 0.7), soaked);
+  // The foul lines go on over the grass, and the coaches' boxes are painted on it.
+  float painted = max(step(abs(b - 0.051), 0.051) * step(0.0, a), step(abs(a - 0.051), 0.051) * step(0.0, b));
+  vec2 coach = b < a ? vec2(a, -b) : vec2(b, -a);
+  float across = max(step(abs(coach.x - 18.6), 0.045), step(abs(coach.x - 24.7), 0.045)) * step(4.6, coach.y) * step(coach.y, 6.4);
+  painted = max(painted, max(across, step(abs(coach.y - 4.6), 0.045) * step(18.6, coach.x) * step(coach.x, 24.7)));
+  return mix(grass, vec3(0.62, 0.61, 0.58), painted * 0.85);
 }
 `;

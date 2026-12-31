@@ -23,6 +23,7 @@ import { createSeats } from "./seats";
 import { createSignSheet } from "./signs";
 import { type Atmosphere, ATMOSPHERES, createSky } from "./sky";
 import { createSurroundings } from "./surroundings";
+import { LAWNS } from "./turf";
 import { weathered } from "./weather";
 
 const DETAIL_SIZE: Record<QualityLevel, number> = { low: 256, medium: 512, high: 512, ultra: 1024 };
@@ -90,7 +91,9 @@ const assemble = async (
   own(sky.material as Material);
   const darkens = timeOfDay === "sunset";
   const lighting = own(createLighting(scene, renderer, quality, atmosphere, sky, darkens));
-  const ground = own(createGround(detail, { ...photos, logos }, design, quality !== "low"));
+  const ground = own(
+    createGround(detail, { ...photos, logos }, design, quality !== "low", LAWNS[quality]),
+  );
   const sheet = createSignSheet(design, quality !== "low");
   own(sheet.texture);
 

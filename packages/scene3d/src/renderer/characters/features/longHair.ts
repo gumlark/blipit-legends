@@ -351,33 +351,39 @@ export function* hangDreads(hair: Hairdresser, job: HairJob, color: Color): Grow
   return chains;
 }
 
-/** Hair is tied above the strap of a cap, or lower, just under the edge of a helmet. */
+/** Hair is tied where a cap ends, or lower, just under the edge of whatever else he wears. */
 const tiedAt = (hat: HairJob["hat"]): number => {
-  const strap = 1.722;
-  if (!hat || hat.open) return strap;
-  let y = strap;
+  let y = 1.722;
+  if (!hat) return y;
   while (y > 1.65 && isUnder(wornAt(180, y, 0), hat)) y -= 0.003;
   // Half as thick as it is.
   return y - 0.011;
 };
-export function* tieTail(hair: Hairdresser, job: HairJob, color: Color): Growing<Chains> {
-  const { features, level, hat, shirt } = job;
+/** The middle of a ponytail from where it is tied, 0, to its tip, 1, and half its thickness there. */
+export const tailOf = ({ features, hat, shirt }: Pick<HairJob, "features" | "hat" | "shirt">) => {
   const { hairLength = USUAL_HAIR_LENGTH } = features;
-  const random = cosmeticFor("tail");
-  const [rows, sides] = { near: [12, 10], mid: [7, 7], far: [5, 5] }[level];
   const from = tiedAt(hat);
   const start = wornAt(180, from, -0.004);
-  /** Over the strap of a cap; there is no room for that under a helmet. */
-  const rise = !hat || hat.open ? 0.012 : 0;
+  /** It stands up a little where it is tied. There is no room for that under a hat. */
+  const rise = hat ? 0 : 0.012;
   const length = 0.09 + 0.12 * hairLength;
   const thick = (t: number) =>
     (0.011 + 0.01 * smooth(0.1, 0.45, t)) * (1 - 0.65 * smooth(0.55, 1, t));
   const path = (t: number): Vector => {
     const y = from + rise * Math.sin(Math.min(1, t * 4) * Math.PI) - length * t * t ** 0.2;
     const out = MIDDLE[2] - start[2] + 0.034 * smooth(0, 0.3, t);
-    const back = shirt.fallAt(180, y) + thick(t) + 0.002;
-    return [0, y, MIDDLE[2] - (out + back + Math.hypot(out - back, 0.01)) / 2];
+    // It starts at the skin, which curves in under the skull, and swings out over neck and shirt.
+    const hangs = shirt.fallAt(180, y) + thick(t) + 0.002;
+    const back = out + (hangs - out) * smooth(0, 0.35, t);
+    return [0, y, MIDDLE[2] - (out + back + Math.hypot(out - back, 0.01 * smooth(0, 0.35, t))) / 2];
   };
+  return { path, thick, length };
+};
+export function* tieTail(hair: Hairdresser, job: HairJob, color: Color): Growing<Chains> {
+  const { level } = job;
+  const random = cosmeticFor("tail");
+  const [rows, sides] = { near: [12, 10], mid: [7, 7], far: [5, 5] }[level];
+  const { path, thick, length } = tailOf(job);
   const FIRST = 0.16;
   const chains: Chains = {
     sway: TIED,

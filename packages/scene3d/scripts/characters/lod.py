@@ -19,12 +19,12 @@ simplifier.lib.meshopt_simplifyWithAttributes.restype = _z
 NEAR = {
     "head": 2600, "eyes": 100, "arm": 420, "hand": 700, "wrist": 90, "hair_short": 420, "hair_full": 480,
     "jersey": 1950, "pants": 1700, "pants_high": 1550, "belt": 300, "sock": 260, "shoe": 900,
-    "cap": 560, "helmet": 660, "catcher_helmet": 360, "mask": 1000, "glove": 2400, "mitt": 3200, "first": 3200,
+    "cap": 560, "helmet": 660, "glove": 2400, "mitt": 3200, "first": 3200,
     "chest_protector": 800, "shin_guard": 620, "bat": 320,
 }  # fmt: skip
 LEVELS = {"near": 1.0, "mid": 0.32, "far": 0.085}
 # From afar, hard shells fall apart sooner than cloth and get more; the dense scans can spare some.
-FIRMER = {"pants": 1.12, "shoe": 0.82, "glove": 1.1, "mitt": 1.1, "first": 1.1, "helmet": 1.6, "catcher_helmet": 2.4, "cap": 1.4, "eyes": 1.5, "mask": 4.0, "chest_protector": 3.0}
+FIRMER = {"pants": 1.12, "shoe": 0.82, "glove": 1.1, "mitt": 1.1, "first": 1.1, "helmet": 1.6, "cap": 1.4, "eyes": 1.5, "chest_protector": 3.0}
 # Coarse cloth can bulge through what is worn over it, so that stands further off at a distance.
 STANDOFF = {
     "near": {"chest_protector": 0.006, "shin_guard": 0.005},
@@ -35,7 +35,7 @@ STANDOFF = {
 
 # Hats sit on top of a player's outline, where a coarse one looks crumpled, and the sleeves carry the league's mark.
 # Legs and shin guards have to stay round, or they turn into lines and holes. More than 2.6 leaves a slit along the guards' edge.
-FAR_MORE = {"jersey": 1.6, "pants": 1.7, "pants_high": 1.7, "shin_guard": 2.6, "cap": 3.4, "helmet": 3.8, "catcher_helmet": 4.5}
+FAR_MORE = {"jersey": 1.6, "pants": 1.7, "pants_high": 1.7, "shin_guard": 2.6, "cap": 3.4, "helmet": 3.8}
 
 
 def budget(part, level):

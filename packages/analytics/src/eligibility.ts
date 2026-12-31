@@ -1,3 +1,4 @@
+import { forgetId } from "./choice";
 import { forgetVisits } from "./storage";
 import type { Reporter } from "./types";
 export function site(HOST: string): Reporter["environment"] {
@@ -37,7 +38,10 @@ export function eligibility(win: Window, HOST: string) {
   const mayRemember = environment === "production" && !isTest;
   const asksForPrivacy = () =>
     navigator.globalPrivacyControl === true || navigator.doNotTrack === "1";
-  if (asksForPrivacy()) return forgetVisits(win, mayRemember);
+  if (asksForPrivacy()) {
+    if (mayRemember) forgetId(win);
+    return forgetVisits(win, mayRemember);
+  }
 
   return {
     environment,

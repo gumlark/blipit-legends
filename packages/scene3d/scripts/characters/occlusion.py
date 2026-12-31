@@ -28,14 +28,14 @@ def tree(parts):
 def bake(parts):
     local = hemisphere()
     wearing = {
-        "pants_high": ("pants", "pants_high"), "helmet": ("cap", "helmet"), "catcher_helmet": ("cap", "catcher_helmet"),
+        "pants_high": ("pants", "pants_high"), "helmet": ("cap", "helmet"),
         "glove": ("hand", "glove"),
     }  # fmt: skip
     base = tree([parts[n] for n in OUTFIT])
     # The bare arms are thicker than the sleeves that were draped without them.
     armless = tree([parts[n] for n in OUTFIT if n not in ("arm", "hand")])
     for part in parts.values():
-        if part.name in ("bat", "eyes", "mask"):
+        if part.name in ("bat", "eyes"):
             part.ao = np.ones(len(part.v))
             continue
         bvh = armless if part.name == "jersey" else base

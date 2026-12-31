@@ -157,6 +157,8 @@ export interface GameEngine {
   /** Starts a game from the state that `setTeams` made. Throws when the teams can't play. */
   start: (state: State, seed: number) => NewGame;
   act: (game: NewGame, action: GameAction) => NewGameStep;
+  /** The game page is gone, and with it whatever ran beside it. */
+  close?: () => void;
   /**
    * Start keeping a session in storage. Return null if it was already complete when opened
    * and only its final view remains.

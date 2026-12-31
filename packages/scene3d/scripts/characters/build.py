@@ -26,7 +26,7 @@ CLOTH = 2048
 # Texels per metre. The simpler models depend on it a little, so a change to one garment moves none of the others.
 CLOTH_SCALE = 855.0737023353577
 # Everything on the gear atlas, then everything on the cloth atlas.
-GEAR = ("belt", "sock", "shoe", "catcher_helmet", "mask", "glove", "mitt", "first", "chest_protector", "shin_guard", "bat")
+GEAR = ("belt", "sock", "shoe", "glove", "mitt", "first", "chest_protector", "shin_guard", "bat")
 GARMENTS = ("jersey", "pants", "pants_high")
 
 

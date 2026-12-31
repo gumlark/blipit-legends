@@ -10,7 +10,7 @@ import { secondsFor } from "./words";
 
 type Microphone = Pick<Booth, "deck" | "available">;
 
-/** An older pack can keep calling the game. Synthesize only a missing play call. */
+/** Without a recording the call is still written. A recorded game shows it as a caption. */
 const requiredCall = (
   deck: Booth["deck"],
   bank: readonly [string, ...string[]],

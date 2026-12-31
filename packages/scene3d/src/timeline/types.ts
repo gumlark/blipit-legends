@@ -109,6 +109,8 @@ export interface Headgear {
   thrown?: { t: number; toward?: readonly [x: number, z: number] };
   /** When it is back on the head. */
   on?: number;
+  /** An umpire takes it off with his other hand and keeps it there: the right one signals. */
+  hand?: "glove";
 }
 
 /** A glove that sets off at `speed`, metres a second along each axis of the park, at `t`. */
@@ -153,7 +155,8 @@ export interface ActorTrack {
   headgear?: Headgear;
   equipment: {
     glove: "none" | GloveKind;
-    head: "cap" | "helmet" | "mask";
+    /** A `hockey` mask is a catcher's that covers his whole head, all in one piece. */
+    head: "cap" | "helmet" | "mask" | "hockey";
     /** Which ear a batting helmet covers: the one toward the pitcher. */
     earFlap?: "l" | "r";
     /** What somebody of the grounds crew works with, or the bucket of baseballs of a coach. */
@@ -180,6 +183,8 @@ export type BallSegment = {
   turned?: readonly [x: number, y: number, z: number, w: number];
   /** How dirty it is as this begins, 0 to 1; missing where it goes on from before. A new ball is 0. */
   soil?: number;
+  /** How worn, in the same way; as dirty if only that is given. */
+  wear?: number;
 } & (
   | {
       t0: number;

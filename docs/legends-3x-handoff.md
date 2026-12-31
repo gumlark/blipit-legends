@@ -1,6 +1,6 @@
 # Legends 3.x handoff for Claude
 
-Updated 2026-12-30, 5:20 AM Eastern (10:20 UTC). Start here. Why each story is the way it is, and what was turned down, is in [backlog-decisions.md](../_bmad-output/planning-artifacts/backlog-decisions.md). Claude took over coordination from Codex on 2026-12-29, and Codex has stopped its work. Production is 3.10.0, since the morning of 2026-12-30. Staging has everything on `master`. Change this file in small documents-only pull requests. Use disposable data for tests and never start device authorization without consent. The sections after "Codex's work without a pull request" are Codex's record up to the handover.
+Updated 2026-12-30, 8:15 PM Eastern (01:15 UTC on December 31). Start here. Why each story is the way it is, and what was turned down, is in [backlog-decisions.md](../_bmad-output/planning-artifacts/backlog-decisions.md). Claude took over coordination from Codex on 2026-12-29, and Codex has stopped its work. Production is 4.0.0, since the evening of 2026-12-30. Staging has everything on `master`. Change this file in small documents-only pull requests. Use disposable data for tests and never start device authorization without consent. The sections after "Codex's work without a pull request" are Codex's record up to the handover.
 
 **[BMAD review map](../_bmad-output/planning-artifacts/3x-review.md) · [Story acceptance criteria](../_bmad-output/planning-artifacts/epics.md#epic-25-a-first-game-and-a-season-players-can-trust) · [Sprint status](../_bmad-output/implementation-artifacts/sprint-status.yaml) · [Source checkpoints](../_bmad-output/planning-artifacts/league-and-staging-qa.md#source-checkpoints-and-reproduction-protocol)**
 
@@ -42,7 +42,9 @@ Also new: players choose a face, beard, hair, eyes, nose and mouth for their own
 
 **Batting practice** (27.14) and the new home page (24.11) are live with 3.7.0 (PR 677). 3.8.0 brought the scene without cuts and the basket of balls (27.19), home runs to center, the catcher's refill, the farthest hit and the speeds (27.23), and one answer at the crack. 3.9.0 brought the game's settings in practice, Flick or Tap (24.12, 27.24), the sound of the ball landing (27.28), practice that goes on after you switch apps (27.25), and the flick up or down for an uppercut or a chop (27.20, [plan](../_bmad-output/planning-artifacts/swipe-swing/gdd.md)). 3.10.0 brought two meters for where and when the bat met the ball (27.30), and a pitcher who walks to his basket while hit balls roll on (27.31). Aiming left and right (27.21) and hard swings (27.22) wait for the jointed bat in the Rapier world. Pitching practice (27.15) follows in a pull request of its own; batting doesn't wait for it. After that come the real games (27.1, 27.2, 27.4 to 27.7). Practice has pages of its own, so no real game changes, and it doesn't wait for 18.7. The owner chose the controls: tap as the ball arrives to bat ("Time it"), draw the pitch's line to throw ("Draw it").
 
-**One Rapier world** ([plan](../_bmad-output/planning-artifacts/one-physics-world/brief.md)). The owner's direction of 2026-12-29: Rapier decides everything it can. The owner saw the ball in Rapier next to today's and said to keep it coming. All of it goes into the shared branch `next` ([#695](https://github.com/gumlark/blipit-legends/pull/695), with a preview), and **nothing goes from `next` to `master` without the owner's word**. Start from `next`, and open pull requests against it. The owner is Switch to the new engine where nothing else is said. In this order:
+**One Rapier world is live with 4.0.0** ([#858](https://github.com/gumlark/blipit-legends/pull/858), 2026-12-30, 6:50 PM Eastern): steps 1 to 5 below, and step 8 up to the pitches in games. The branch `next` is no longer needed; new work starts from `master`. What each story still lacks is in its own text. Leagues in progress went over to the new physics, as the owner wanted.
+
+**How it came about** ([plan](../_bmad-output/planning-artifacts/one-physics-world/brief.md)). The owner's direction of 2026-12-29: Rapier decides everything it can. The owner saw the ball in Rapier next to today's and said to keep it coming. All of it went into the shared branch `next` ([#695](https://github.com/gumlark/blipit-legends/pull/695), with a preview), and to `master` on the owner's word. The owner is Switch to the new engine where nothing else is said. In this order:
 
 1. On `next` since 2026-12-29: the trial and our own build of Rapier, one Rapier everywhere (18.36, 18.40), skipped games in a worker (18.38), and hair that follows movement and wind (13.51).
 2. In the first batch for `next` ([#736](https://github.com/gumlark/blipit-legends/pull/736)): Rapier moves the ball in games (18.41, [#717](https://github.com/gumlark/blipit-legends/pull/717)), with one definition for each thing (18.39) and the same game on every device (26.1).
@@ -59,6 +61,24 @@ After step 2, next to the others: watched and managed games in the worker (18.50
 For later or as research: jointed players (18.48), dirt that reacts (13.53), the fans' own world (13.54), a funky home run derby (27.18), snow and sleet (18.55), and hail, lightning and tornadoes (18.56), and in pitching practice preset grips and then your own (27.29). The Rapier skill and its reviewer are in (22.29, PR 686), with corrections in PR 687.
 
 **Asked for on 2026-12-30:** the level while batting, in its own pull request after a design round (27.35); settled designs shared as components, the recording question first (24.16); after real grass, a freer camera (13.59) and grass that gives under players (13.60).
+
+**First-priority follow-ups after 4.0.0** (the owner, 2026-12-30). They stand behind the looks-only follow-up release. Work on all of them has started. In order:
+
+1. Players with real weight and bodies: 18.47, 18.71, 18.66 (draft [#860](https://github.com/gumlark/blipit-legends/pull/860)). Cleats that grip (18.74) go with them.
+2. Batters who really swing: 18.68 (trial in draft [#880](https://github.com/gumlark/blipit-legends/pull/880)).
+3. One player page for practice and the team editor: 27.17 (draft [#903](https://github.com/gumlark/blipit-legends/pull/903)).
+
+Beside them, also first priority: a live game without hitches. The first numbers say that planning the 3D picture of each play costs more than the engine's own step. So 18.50 goes in this order: that planning moves into a worker while the picture keeps moving, then it is made cheaper, then the engine's step moves too. The last one is made for a person's swing from the start, because batting in a game (27.1 to 27.7) is built on it. The other hitches are 15.16. Batting practice, and pitching practice later, follow only if a tap is answered no slower than today.
+
+**First follow-up release** ([#902](https://github.com/gumlark/blipit-legends/pull/902)): the smoother live game (18.50, #909 and #911), one player page (27.17, #903), the new regular mask on every catcher (21.27, #907), the liner back at the pitcher (18.46, #838), the level at the right edge in practice (27.35, #895), a freer camera (13.59, #894), real grass and dusty dirt (13.29, 13.61, 13.53, #870 and #899), fans' caps (#915), new pickoff calls (#910), bases on a dead ball settled in one go (#906) and one player ID after OK (22.37, #898). It is released only once the studio's new privacy page is live.
+
+**Second batch** ([#921](https://github.com/gumlark/blipit-legends/pull/921)), after the first is released: both masks taken off by hand and the choice (21.27, 18.63, #912), a ponytail that hangs from the head (#914), grass that gives (13.60, #918 and #919), a foul tip that pops out of the mitt (18.46, #916) and 79 more last names (14.32, #901).
+
+**Behind those three, second priority: a style for each player**, asked for by the owner on 2026-12-30. In order: every batter has a stance and swing of his own (12.35), once the learned swings reach every pitch. Then you choose a hitter's style (21.24) and a pitcher's windup (21.34) on the one player page, built together. These are only a look, are saved with the player and stay until they are changed. The arm slot (21.35) changes results, so it comes last, after 18.59 and 18.34.
+
+After 4.0.0 in the engine: doubles and one-run games (18.12), the spin of slider and curveball (18.57), and skipped games that work out only what counts (18.75).
+
+First priority too: the dusty dirt, 13.61 and 13.53 (draft [#899](https://github.com/gumlark/blipit-legends/pull/899), on top of the real grass #870), and trails in the grass, 13.60.
 
 **Follow-ups to PR 677:** pitching practice (27.15), one player picker for practice and the team editor (27.17). Fewer Home buttons (24.10) are live with 3.10.0. **Also started:** a window while a team is saved (24.13). **Next:** usage reports with every new feature (22.30). Live with 3.9.0: distances on the wall (13.55), main buttons that match the rest of the app (24.15), round legs from the side (25.41), Ultra again on Android (15.15) and faster updates (22.31). **Later:** replays of great hits with Walt (27.26).
 
@@ -225,6 +245,34 @@ In a 283-event Realistic simulation (seed 4, 7–0), five of 18 proposed lines w
 At 9cd196a7c the draft contains 2,482 performances, 180 by Jim and 2,302 by Walt. Jim needs 291 more for three takes per line, including 44 new-script takes and 247 alternates on existing lines. Walt’s 3,572 remain deferred. [#646](https://github.com/gumlark/blipit-legends/pull/646#changes) owns the live counts and queue. Verify the download budgets before scaling.
 
 For each batch, review the cuts and import approved recordings with `scripts/broadcast/voices/recorded/import_reviewed.py`. Check the dry run and hashes before `--apply`. Run `test_recorded.py`, the broadcast package’s recorded booth tests and a playback check. Avoid `publish.py`, which rebuilds the folder. Push the accepted MP3s and matching `public/broadcast/booth/manifest.json` together in one commit to #646. Update the draft’s remaining counts, tests and blockers, then record the checkpoint here.
+
+## Voice recordings: taking over
+
+The recordings are made on the owner's recording computer, folder announcer-voices, which holds the guide (being written on 2026-12-30). Read it first. Another agent can carry on from it: the recording is a script that performs a list of lines. An agent starts lists, checks the takes and puts the good ones into the game.
+
+**Lists, in order** (as of 2026-12-30, 4 PM Eastern; 14.29, 14.32):
+
+1. Last names 145 to 201 (27 of 64 scenes were done).
+2. The 62 calls still missing from earlier names. Then one pull request with all the new names.
+3. The first 24 new conversations.
+4. 205 new single lines.
+5. Three takes of every batting practice line, the hello lines first, then the quips.
+6. Three takes of the lines heard most in a game.
+7. Two takes of every other line, the calls with names included.
+
+After these come the lines for the studio's hockey game, with about 45 more last names. The extra takes must stay under 36 MB: tell the owner before leaving any out.
+
+**In the repository:**
+
+- Instructions: [scripts/broadcast/voices/recorded/README.md](../scripts/broadcast/voices/recorded/README.md).
+- Names still to record: `packages/broadcast/src/booth/recorded/namesToRecord.ts`. `yarn booth:unrecorded` lists the written lines nobody has recorded.
+- Making takes: `plan.py` (the take sheet), `render_one.py` (one scene), `cut.py` (cuts and checks), `voice.py` (marks cuts that don't sound like the announcer).
+- Import: `import_reviewed.py`, dry run first, then `--apply`. Never `publish.py`, which rebuilds the folder.
+- Checks: `test_recorded.py` and the recorded booth tests of the broadcast package.
+
+**A good take:** the same two invented voices with VibeVoice 1.5B, never another model, a real announcer or a broadcast recording; exactly the written words; a clean ending with no guard line in it; a question that sounds like one; no rushed, flat or unclear line. Both scripts pass it, and it is listened to in full where possible. Takes that pass the automatic checks may be released unheard (the owner).
+
+**Into the game:** the accepted MP3 files in `public/broadcast/booth/` and `manifest.json` go in one commit, in a pull request to `master` with a change note. A recorded name leaves `namesToRecord.ts` in the same change. Raw sessions and guard lines stay out of Git. Only one heavy job runs on the computer at a time.
 
 ## Physics investigation
 

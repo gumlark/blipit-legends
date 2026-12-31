@@ -49,6 +49,19 @@ describe("the shade of a ball that somebody holds", () => {
     expect(at()).toEqual([1, 2, 3, BALL_RADIUS]);
   });
 
+  it("tells the grass whether it rolls fast, and forgets it with the ball", () => {
+    const rests = () => nearBall.ballRests.value;
+    lightRound(game, { ...HELD, spin: 3 });
+    expect(rests()).toBe(1);
+    lightRound(game, { ...HELD, spin: 30 });
+    expect(rests()).toBeGreaterThan(0.2);
+    expect(rests()).toBeLessThan(0.8);
+    lightRound(game, { ...HELD, spin: 90 });
+    expect(rests()).toBe(0);
+    lightRound(game, null);
+    expect(rests()).toBe(1);
+  });
+
   it("falls on leather and skin, in the sun and out of it", () => {
     const material = new MeshStandardMaterial();
     const own = { head: "", light: "", color: "", rough: "1.0", metal: "0.0", bumps: "vec3 mapN" };

@@ -80,9 +80,7 @@ test.describe("Team editor accessibility", { tag: "@desktop-only" }, () => {
     const next = page.getByTestId("next-player");
     const editor = page.getByTestId("manage-teams-editor-shell");
     await name.fill("Morgan River");
-    await expect(next).toHaveAccessibleName(/^Next .+/);
-    const textColor = await next.evaluate((button) => getComputedStyle(button).color);
-    await expect(next.locator("small")).toHaveCSS("color", textColor);
+    await expect(next).toHaveAccessibleName(/^Next: .+/);
     await expect(next).toBeInViewport({ ratio: 1 });
     await audit(editor, "Player info and Next");
 

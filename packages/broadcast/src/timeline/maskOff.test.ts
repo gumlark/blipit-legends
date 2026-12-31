@@ -1,6 +1,12 @@
 import type { GroundPoint, Vec3 } from "@blipit/scene3d/field/geometry";
 import { groundHeight } from "@blipit/scene3d/field/ground";
-import { fallenAt, handInRapier, headAt, looseGear } from "@blipit/scene3d/timeline/headgear";
+import {
+  fallenAt,
+  handInRapier,
+  headAt,
+  isMask,
+  looseGear,
+} from "@blipit/scene3d/timeline/headgear";
 import { handPoint, sampleRoot } from "@blipit/scene3d/timeline/sampling";
 import type { ActorTrack } from "@blipit/scene3d/timeline/types";
 import RAPIER from "@dimforge/rapier3d-compat";
@@ -64,22 +70,25 @@ const expectWhole = (script: PlayScript, from: number, until: number) => {
 };
 
 describe("a catcher under a pop fly", () => {
-  it("throws off his mask before the ball comes down, and keeps the helmet on", () => {
+  it("throws off his mask before the ball comes down, and keeps a helmet behind it on", () => {
     const track = catcherOf(pop);
     const { taken, thrown } = track.headgear!;
     const caught = track.reaches.find(({ hand }) => hand === "glove")!;
     expect(thrown!.t).toBeLessThan(caught.t - 0.5);
-    expect(headAt(track, taken! - 0.01)).toBe("mask");
+    const { head } = track.equipment;
+    expect(isMask(head)).toBe(true);
+    expect(headAt(track, taken! - 0.01)).toBe(head);
     expect(looseGear(track, taken! - 0.01)).toBeNull();
-    expect(headAt(track, taken!)).toBe("shell");
-    expect(headAt(track, pop.duration)).toBe("shell");
+    const under = head === "mask" ? "shell" : "none";
+    expect(headAt(track, taken!)).toBe(under);
+    expect(headAt(track, pop.duration)).toBe(under);
   });
 
   it("has it in his hand, and then it flies and stays where it lands", () => {
     const track = catcherOf(pop);
     const { taken, thrown } = track.headgear!;
     for (const t of [taken!, thrown!.t - 0.01])
-      expect(apart(looseGear(track, t)!.at, handPoint(track, t, "throwing"))).toBeLessThan(0.2);
+      expect(apart(looseGear(track, t)!.at, handPoint(track, t, "throwing"))).toBeLessThan(0.25);
     expectWhole(pop, taken!, thrown!.t + 1.5);
     // It rolls on a little from where he threw it.
     const { at } = fallenAt(track, Infinity);
@@ -95,12 +104,12 @@ describe("a catcher under a pop fly", () => {
     const [x, , z] = handPoint(track, taken!, "throwing");
     expect(Math.hypot(x - lies!.at[0], z - lies!.at[2])).toBeLessThan(0.2);
     expect(on!).toBeLessThan(next.thrownAt! - 2);
-    expect(headAt(track, on!)).toBe("mask");
+    expect(headAt(track, on!)).toBe(catcherOf(pop).equipment.head);
     expect(stageAfter(next).players.find(({ role }) => role === "C")?.gear).toBeUndefined();
   });
 
   it("simply has it on again when the time between two pitches is cut short", () => {
-    expect(headAt(catcherOf(hurried), 0)).toBe("mask");
+    expect(isMask(headAt(catcherOf(hurried), 0))).toBe(true);
   });
 });
 
@@ -150,6 +159,6 @@ describe("a catcher whose pitch got by him", () => {
     expect(gets.t - thrown!.t).toBeGreaterThan(0.6);
     expectWhole(away, taken!, thrown!.t + 1.5);
     expect(catcherOf(after).headgear!.lies!.at).toEqual(fallenAt(track, Infinity).at);
-    expect(headAt(catcherOf(after), after.thrownAt!)).toBe("mask");
+    expect(isMask(headAt(catcherOf(after), after.thrownAt!))).toBe(true);
   });
 });

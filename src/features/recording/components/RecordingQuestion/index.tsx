@@ -8,7 +8,8 @@ import { POLICY } from "../policy";
 import { Answer, Answers, CloseButton, Links, Question, Words } from "./styles";
 
 /**
- * The words are Verticopolis's, but for what BlipIt doesn't do: use cookies and note the language.
+ * The words are Verticopolis's, naming all BlipIt sports games and leaving out the language,
+ * which BlipIt doesn't note.
  * Asks once, on the home screen. The answer can be changed in Settings (RecordingSetting).
  * Nothing takes the focus after an answer, or the page would jump to wherever that is.
  */
@@ -43,9 +44,10 @@ const RecordingQuestion: React.FunctionComponent = () => {
         <Words>
           <h2 id="recording-question">Can we record your visit?</h2>
           <p>
-            If you say OK, we record your taps, clicks and scrolling in the game, to see what works.
-            Names and what you type stay hidden. You can change your answer in Settings at any time.
-            Under 16? Please choose No thanks.
+            If you say OK, we record your taps, clicks and scrolling in all BlipIt sports games, to
+            see what works. Names and what you type stay hidden. We also use a cookie to know when
+            you come back and which BlipIt sports games you play. You can change your answer in
+            Settings at any time. Under 16? Please choose No thanks.
           </p>
           <p>
             Either way, we count visits, clicks and errors with PostHog, and note your country,
