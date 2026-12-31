@@ -1,3 +1,4 @@
+import { clearance } from "./clearance";
 import { consent } from "./consent";
 import { pageContext } from "./context";
 import { eligibility } from "./eligibility";
@@ -24,16 +25,17 @@ export function startVisits(win: Window, config: VisitConfig): PageFilter {
   if (!policy) return blocked;
   const { environment, isTest, mayRemember, online } = policy;
   const choices = consent(win, environment, mayRemember);
+  let cleared = () => profilesEnabled();
   const profiles =
     mayRemember &&
     environment === "production" &&
     !isTest &&
-    (requiresClearance() || profilesEnabled());
+    (config.cleanup || requiresClearance() || profilesEnabled());
   // Asked before every event and every piece of a recording.
   const canSend = (): boolean => {
     choices.catchUp();
     // A linked ID can still join an existing profile with processing disabled.
-    if (profiles && !profilesEnabled() && choices.playerId()) return false;
+    if (profiles && !cleared() && choices.playerId()) return false;
     return online() && report.answer !== "off" && !choices.optedOut();
   };
   const { helpRoute } = config;
@@ -81,7 +83,7 @@ export function startVisits(win: Window, config: VisitConfig): PageFilter {
 
   if (profiles) {
     report.browserProfileId = () =>
-      profilesEnabled() && report.answer === "yes" ? choices.playerId() : undefined;
+      cleared() && report.answer === "yes" ? choices.playerId() : undefined;
   }
   report.project = config.project;
   const visit = createVisit(win, report, mayRemember, choices.playerId);
@@ -105,8 +107,13 @@ export function startVisits(win: Window, config: VisitConfig): PageFilter {
       answered: visit.answered,
     },
   );
+  if (profiles && config.cleanup)
+    cleared = clearance(win, report, () => online() && !choices.optedOut());
   visit.startVisit();
   win.blipitReport = report;
-  if (helpRoute) report("$pageview", {}, helpRoute);
+  if (helpRoute) {
+    report.waitForPage?.(helpRoute);
+    report("$pageview", {}, helpRoute);
+  }
   return isTest ? blocked : filterPages(win.location, pageOf, canSend);
 }

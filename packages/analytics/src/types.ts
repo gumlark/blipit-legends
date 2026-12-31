@@ -8,6 +8,8 @@ export type VisitEvent = {
 export interface Reporter {
   (name: string, params: object, page: string): void;
   attach: (capture: (event: VisitEvent) => void) => void;
+  waitForPage?: (path: string) => void;
+  onProfileChange?: () => void;
   onForget?: () => void;
   environment: "production" | "staging" | "preview";
   /** Test visits never load recording or Vercel Analytics. */
@@ -37,6 +39,7 @@ export type VisitConfig = {
   project: Reporter["project"];
   version?: string;
   sha?: string;
+  cleanup?: boolean;
   helpRoute?: string;
 };
 export type PageFilter = (event: {

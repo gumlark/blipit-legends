@@ -125,7 +125,7 @@ export function consent(win: Window, environment: Reporter["environment"], mayRe
       // Nothing after a yes is taken back is to be joined to what came before, and nor is a new
       // OK to what came after a No thanks.
       const afterNo = before === "no" && answer === "yes";
-      const profileStarted = started && answer === "yes" && report.browserProfileId?.();
+      const profileStarted = started && answer === "yes" && report.browserProfileId;
       if (answer === "off" || before === "off" || before === "yes" || afterNo || profileStarted)
         visit.restart();
       inUse = answer === "yes" ? playerId() : undefined;

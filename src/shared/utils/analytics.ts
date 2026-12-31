@@ -62,7 +62,10 @@ export const connectAnalytics = (): void => {
   const config = window.blipitVisitConfig;
   if (config) {
     try {
-      window.webAnalyticsBeforeSend = startVisits(window, config) satisfies BeforeSend;
+      window.webAnalyticsBeforeSend = startVisits(window, {
+        ...config,
+        cleanup: true,
+      }) satisfies BeforeSend;
     } catch {
       return;
     }
@@ -127,5 +130,6 @@ export const setOpenRoute = (route: string): void => {
 /** A page was opened. Pass the route as it is written, `/teams/:teamId/edit`, never a real id. */
 export const sendPageView = (route: string): void => {
   setOpenRoute(route);
+  window.blipitReport?.waitForPage?.(route);
   send("$pageview", {});
 };
