@@ -102,11 +102,12 @@ A file that is gone has its checks in unit tests, or in the file that its fix na
 
 ## The rest of the broadcast: 16 files, 2,644 seconds
 
-- `packages/broadcast/src/booth/writer/promos.integration.test.ts`, 358 s. **Whole game stays**, open. Film each game and pace once for all cases, together with commercials, which uses the same games.
-- `packages/broadcast/src/booth/recorded/coverage.names.integration.test.ts`, 312 s. **Whole game stays**, open. Film each game and pace once and write the lines of every style from that film. For renamed players use the same films with the names swapped.
-- `packages/broadcast/src/booth/recorded/coverage.wholeGames.integration.test.ts`, 308 s. **Whole game stays**, open. Share one film per game and pace with the onAir test, and write the lines of every style from it.
+- `packages/broadcast/src/booth/writer/promos.integration.test.ts`, 358 s. **No film**, done in #969. No film at all: the booth hears each game with the usual times of the picture (`booth/testing/pictureTimes.ts`), which onAir compares with real films.
+- `packages/broadcast/src/booth/onAir.integration.test.ts`, 206 s. **Saved plays**, done in #969. It films only runs, substitutions and a sample of game 1, each after the play before it, and guards the usual times that the other announcers' tests count on.
+- `packages/broadcast/src/booth/recorded/coverage.names.integration.test.ts`, 312 s. **No film**, done in #969, as promos. It now also plays with the scores left out of the recordings, which nothing did.
+- `packages/broadcast/src/booth/recorded/coverage.wholeGames.integration.test.ts`, 308 s. **No film**, done in #969, as promos.
 - `packages/broadcast/src/components/GraphicCard/clearOfBatter.integration.test.ts`, 259 s. **Whole game stays**, open. Film game 42 once for all six screens, instead of six times.
-- `packages/broadcast/src/booth/writer/commercials.integration.test.ts`, 259 s. **Joined**, open. Join promos: same games, one film for all cases.
+- `packages/broadcast/src/booth/writer/commercials.integration.test.ts`, 259 s. **No film**, done in #969, as promos. It keeps its own file.
 - `packages/broadcast/src/renderer/cameras/clearView.integration.test.ts`, 213 s. **Whole game stays**, open. Keep the whole game and all screen shapes, and share one film.
 - `packages/broadcast/src/renderer/cameras/cameraWork.integration.test.ts`, 192 s. **Joined**, done in #951. Merge into regressions/cameras.test.ts: add its lost-ball check and foul-fan test there; drop its 60-play pan run.
 - `packages/broadcast/src/director/replays.integration.test.ts`, 137 s. **Saved plays**, open. Timing: one made-up big play, unit. Choice of camera: film only big plays and tries. Drop the whole-game order test, shown.test.ts has it.
