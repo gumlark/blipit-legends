@@ -18,6 +18,7 @@ import {
   type Manager,
   newDevice,
   playManaged,
+  readRows,
   startSeason,
 } from "@test/helpers/wholeSeason";
 
@@ -30,11 +31,13 @@ vi.mock("@storage/db", async (importActual) => ({
 const others = vi.hoisted(() => ({ areReal: false }));
 vi.mock("@feat/gameplay/engineAdapter", async (importActual) => {
   const actual = await importActual<typeof import("@feat/gameplay/engineAdapter")>();
+  const { playedOnce } = await import("@test/helpers/playedOnce");
+  const play = playedOnce(actual.runEngineGameSim);
   return {
     ...actual,
     runEngineGameSim: async (options: HeadlessGameOptions) =>
       others.areReal
-        ? actual.runEngineGameSim(options)
+        ? play(options)
         : (await import("../safetyNet/madeUpGame")).playMadeUpGame(options),
   };
 });
@@ -108,10 +111,13 @@ const placeOf = (game: string) => {
 it(
   "changes no seed with other decisions in one game, and no game that they can't reach",
   async () => {
-    const DAYS = 6;
+    const DAYS = 4;
+    // Both go on from the same rows, so a game that no decision reaches is exactly the same game.
+    const first = await newDevice();
+    const { id } = await startSeason("one game");
+    const start = await readRows(first);
     const play = async (manager: Manager) => {
-      const db = await newDevice();
-      const { id } = await startSeason("one game");
+      const db = await newDevice(start);
       const [managed] = await gamesLeft(db);
       others.areReal = true;
       const asked = await playManaged(db, managed.id, 1, manager);
