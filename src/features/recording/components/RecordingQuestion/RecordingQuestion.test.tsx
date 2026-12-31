@@ -124,6 +124,21 @@ it("links to the studio's policy", () => {
   );
 });
 
+it("keeps what is counted closed until asked for, without taking that for an answer", () => {
+  render(<RecordingQuestion />);
+  const counts = screen.getByText(/with PostHog/);
+  const more = screen.getByRole("button", { name: "What we count" });
+  expect(counts).not.toBeVisible();
+  expect(more).toHaveAttribute("aria-expanded", "false");
+  expect(more).toHaveAttribute("aria-controls", counts.id);
+  fireEvent.click(more);
+  expect(counts).toBeVisible();
+  expect(more).toHaveAttribute("aria-expanded", "true");
+  fireEvent.click(more);
+  expect(counts).not.toBeVisible();
+  expect(window.blipitReport!.answer).toBeUndefined();
+});
+
 it("doesn't ask again after a no, nor record", async () => {
   window.blipitReport = reporter("no");
   render(<RecordingQuestion />);

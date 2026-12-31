@@ -8,14 +8,14 @@ import { POLICY } from "../policy";
 import { Answer, Answers, CloseButton, Links, Question, Words } from "./styles";
 
 /**
- * The words are Verticopolis's, naming all BlipIt sports games and leaving out the language,
- * which BlipIt doesn't note.
+ * Short at first sight. What is counted either way opens under the words, on request.
  * Asks once, on the home screen. The answer can be changed in Settings (RecordingSetting).
  * Nothing takes the focus after an answer, or the page would jump to wherever that is.
  */
 const RecordingQuestion: React.FunctionComponent = () => {
   const answer = React.useSyncExternalStore(onAnswer, currentAnswer);
   const [height, setHeight] = React.useState(0);
+  const [more, setMore] = React.useState(false);
 
   // The question lies over the page. Room below the menu lets all of it scroll into view.
   const measure = React.useCallback((question: HTMLElement | null) => {
@@ -44,12 +44,12 @@ const RecordingQuestion: React.FunctionComponent = () => {
         <Words>
           <h2 id="recording-question">Can we record your visit?</h2>
           <p>
-            If you say OK, we record your taps, clicks and scrolling in all BlipIt sports games, to
-            see what works. Names and what you type stay hidden. We also use a cookie to know when
-            you come back and which BlipIt sports games you play. You can change your answer in
-            Settings at any time. Under 16? Please choose No thanks.
+            If you say OK, we record your taps, clicks and scrolling in our BlipIt sports games to
+            see what works. A cookie remembers you and which of those games you play. Names and what
+            you type stay hidden. Under 16? Choose No thanks. Change this any time in Settings.
+            Either way, we count visits and errors.
           </p>
-          <p>
+          <p id="recording-counts" hidden={!more}>
             Either way, we count visits, clicks and errors with PostHog, and note your country,
             browser, system and kind of device. We work out the country from your IP address, and
             don’t keep the address with our counts.
@@ -60,6 +60,14 @@ const RecordingQuestion: React.FunctionComponent = () => {
             <a href={POLICY} target="_blank" rel="noopener noreferrer">
               Full privacy policy
             </a>
+            <button
+              type="button"
+              aria-expanded={more}
+              aria-controls="recording-counts"
+              onClick={() => setMore(!more)}
+            >
+              What we count
+            </button>
             <button type="button" onClick={() => answerQuestion("off")}>
               Don’t count me
             </button>
