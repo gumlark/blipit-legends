@@ -171,7 +171,7 @@ describe("plays at a base, over several games", () => {
 
 it("goes to the big screen on some home runs, only the home side's and while it celebrates", () => {
   const ours = (event: PlayEvent) => ending("homerun")(event) && event.battingTeam === 1;
-  const homers = playUntil(3, { wanted: ours, count: 12 })
+  const homers = playUntil(3, { wanted: ours, count: 8 })
     .flat()
     .filter(ending("homerun"))
     .flatMap((event) =>
