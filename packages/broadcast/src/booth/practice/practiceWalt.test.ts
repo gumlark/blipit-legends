@@ -242,6 +242,19 @@ describe("createPracticeWalt", () => {
       expect(speak).not.toHaveBeenCalled();
     });
 
+    it("greet in time when the recording itself takes long to come", async () => {
+      const onLine = vi.fn();
+      prepare.mockReturnValueOnce(new Promise(() => {}));
+      speak.mockResolvedValue(false);
+      const walt = createPracticeWalt({ seed: 1, output: sound("running"), library, onLine });
+      walt.setCaptions(true);
+      walt.welcome(NEW);
+      await vi.advanceTimersByTimeAsync(1900);
+      expect(onLine).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(200);
+      expect(PRACTICE.hello).toContain(texts(onLine)[0]);
+    });
+
     it("wait with the welcome for the end of a pause, so that it is heard too", async () => {
       let state = "suspended";
       const output = () => ({ context: { state } }) as unknown as AudioNode;

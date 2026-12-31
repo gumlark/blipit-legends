@@ -148,7 +148,10 @@ export const createPracticeWalt = ({
     const text = remarks.welcome(isBack);
     if (!text) return;
     const clips = canBeHeard() ? clipsOf(text) : null;
-    if (clips) await voice.prepare(lineOf(text, clips)).catch(() => {});
+    if (clips) {
+      const fetched = voice.prepare(lineOf(text, clips)).catch(() => {});
+      await (isRead ? within(PATIENCE_MS.welcome, () => fetched) : fetched);
+    }
     if (over.signal.aborted || !(on || isRead)) return;
     if (talking || isLate()) {
       remarks.unheard(text);
