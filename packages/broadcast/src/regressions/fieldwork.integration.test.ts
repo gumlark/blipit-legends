@@ -227,8 +227,9 @@ const watch = (script: PlayScript, track: ActorTrack): void =>
     if (motion === "field_tag") add(drops, fastest(track, ["hips"], [t0, t1]));
     if (motion === "field_throw") {
       add(strides, fastest(track, ["l", "r"], [t0, t0 + 0.6]));
-      if (t0 < 5 && i > 0) add(stops, sampleRoot(track, t0 - 0.05).speed);
     }
+    if (/^field_t(oss|hrow)$/.test(motion) && t0 < 5 && i > 0)
+      add(stops, sampleRoot(track, t0 - 0.05).speed);
     if (motion === "field_pivot") {
       watchPivot(script, track, seg);
       add(turns, fastest(track, ["l", "r"], [t0, t0 + 1]));
