@@ -17,6 +17,14 @@ import type { PitchEvent } from "@feat/gameplay/context/playEvents";
 
 import { start, tellPlay } from "./simulation";
 
+/** What the batter said before the throw that changes how he swings. */
+export interface Said {
+  /** A short swing, to get some wood on anything. */
+  protect?: boolean;
+  /** A big swing: a faster bat that is harder to steer. */
+  power?: boolean;
+}
+
 /** A pitch on its way, with a person at bat. */
 export interface PracticePitch {
   flight: PitchFlight;
@@ -24,7 +32,7 @@ export interface PracticePitch {
    * What the picture shows for this answer. Nothing is used up: the same pitch can be answered
    * again, so the picture of a pitch let go is there before anybody has swung.
    */
-  answer: (swing: SwingAnswer, options?: { protect?: boolean }) => PitchEvent;
+  answer: (swing: SwingAnswer, options?: Said) => PitchEvent;
 }
 
 export type PitchCall = PitchPlan;
@@ -105,12 +113,15 @@ export const practiceGame = (teams: State, seed: number, loaded?: BatPhysics): P
       const question = askedFor(onItsWay, "swing").id;
       return {
         flight: onItsWay.events.find(isPitch)!.flight,
-        answer: (value, { protect = false } = {}) => {
+        answer: (value, { protect = false, power = false } = {}) => {
           const { game } = onItsWay;
-          // In a game a sign from the bench says to protect the plate. Here the batter says it.
-          const told = protect
-            ? { ...game, now: { ...game.now, order: "protect" as const } }
-            : game;
+          // In a game a sign or the manager says these. Here the batter does.
+          const now = {
+            ...game.now,
+            ...(protect && { order: "protect" as const }),
+            ...(power && { style: "power" as const }),
+          };
+          const told = protect || power ? { ...game, now } : game;
           const over = advance(told, {
             answer: { question, by: "person", value },
             until: "pitch",

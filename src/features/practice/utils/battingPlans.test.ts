@@ -2,7 +2,7 @@ import "fake-indexeddb/auto";
 
 import { sampleRoot } from "@blipit/scene3d/timeline/sampling";
 import { loadGamePhysics } from "@feat/gameplay/engineAdapter/physics";
-import { type PracticeGame, practiceGame } from "@feat/gameplay/engineAdapter/practice";
+import { type PracticeGame, practiceGame, type Said } from "@feat/gameplay/engineAdapter/practice";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 
 import { startEngineGame } from "@test/helpers/engine";
@@ -38,32 +38,21 @@ const settle = (round: BattingRound, outcomes: Outcome[]) => run(round, () => ou
 describe("a plan for the pitch", () => {
   it("can be made until the ball is thrown, and a moment after for a shape already begun", () => {
     const { round } = newRound();
-    expect(round.setPlan("take")).toBe(true);
+    expect(round.setPlan("protect")).toBe(true);
     run(round, () => !round.waiting);
     expect(round.setPlan("bunt")).toBe(false);
     expect(round.setPlan("bunt", { began: true })).toBe(true);
     run(round, () => round.time > round.picture.release + 0.2);
-    expect(round.setPlan("take", { began: true })).toBe(false);
+    expect(round.setPlan("power", { began: true })).toBe(false);
     expect(round.plan).toBe("bunt");
   });
 
   it("is gone with the next pitch", () => {
     const { round, outcomes } = newRound();
-    round.setPlan("take");
+    round.setPlan("power");
     settle(round, outcomes);
     round.next();
     expect(round.plan).toBeNull();
-  });
-
-  it("to take lets no tap swing, and tells it apart from a swing", () => {
-    const { round, outcomes } = newRound();
-    round.setPlan("take");
-    run(round, () => round.time >= round.picture.release);
-    expect(round.canSwing).toBe(false);
-    expect(round.timing).toBeNull();
-    expect(round.swing({ since: 0 })).toBe(false);
-    settle(round, outcomes);
-    expect(outcomes[0]).toMatchObject({ plan: "take", off: null });
   });
 
   it("to bunt squares the hitter, who takes the bat back without a tap", () => {
@@ -117,8 +106,8 @@ describe("a plan for the pitch", () => {
     expect(buntWords(outcomes[0]!)).toBe("Too early to bunt");
   });
 
-  it("to protect swings the shorter swing", () => {
-    const answered = vi.fn<(options?: { protect?: boolean }) => void>();
+  it.each(["protect", "power"] as const)("to %s tells the engine how to swing", (plan) => {
+    const answered = vi.fn<(options?: Said) => void>();
     const players: PracticeGame = {
       ...game,
       pitch: (number, call) => {
@@ -138,10 +127,13 @@ describe("a plan for the pitch", () => {
       slower: () => 3.5,
       onSettled: () => {},
     });
-    round.setPlan("protect");
+    round.setPlan(plan);
     run(round, () => round.time >= round.picture.plate - 0.05);
     round.swing({ since: 0 });
     run(round, () => !round.isSwinging);
-    expect(answered).toHaveBeenLastCalledWith({ protect: true });
+    expect(answered).toHaveBeenLastCalledWith({
+      protect: plan === "protect",
+      power: plan === "power",
+    });
   });
 });

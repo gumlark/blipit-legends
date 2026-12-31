@@ -24,9 +24,9 @@ describe("a drawn plan", () => {
     expect(planOf(way([180, 190], [50, 215]))).toBe("bunt");
   });
 
-  it("is to protect for a V, and to take for a circle", () => {
+  it("is to protect for a V, and to swing for power for one upside down", () => {
     expect(planOf(way([100, 100], [140, 180], [180, 100]))).toBe("protect");
-    expect(planOf(ring(0.95))).toBe("take");
+    expect(planOf(way([100, 180], [140, 100], [180, 180]))).toBe("power");
   });
 
   it("is a tap for a finger that only slips", () => {
@@ -35,10 +35,10 @@ describe("a drawn plan", () => {
   });
 
   it("is nothing for any other shape", () => {
-    // Straight up, too short, upside down, an L, and a zigzag.
+    // Straight up, too short, a circle, an L, and a zigzag.
     expect(planOf(way([100, 200], [102, 80]))).toBeNull();
     expect(planOf(way([100, 200], [140, 200]))).toBeNull();
-    expect(planOf(way([100, 180], [140, 100], [180, 180]))).toBeNull();
+    expect(planOf(ring(0.95))).toBeNull();
     expect(planOf(way([100, 100], [100, 200], [190, 200]))).toBeNull();
     expect(planOf(way([50, 100], [100, 180], [150, 100], [200, 180]))).toBeNull();
   });

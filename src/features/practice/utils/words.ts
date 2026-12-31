@@ -94,7 +94,7 @@ export const resultWords = (
 export const PLAN_WORDS: Record<Plan, string> = {
   bunt: "Bunt",
   protect: "Protect",
-  take: "Take",
+  power: "Power",
 };
 
 /** What the picture says while a plan stands. */
@@ -102,8 +102,8 @@ export const planNews = (plan: Plan): string =>
   plan === "bunt"
     ? "Bunt. Tap as the ball gets there"
     : plan === "protect"
-      ? "Protect. Tap to swing"
-      : "Take. Let it go";
+      ? "Protect. Tap for a short swing"
+      : "Power. Tap for a big swing";
 
 /** What came of a bunt, or of letting it be. */
 export const buntWords = ({ event, buntOff = null, stopped }: Outcome): string => {

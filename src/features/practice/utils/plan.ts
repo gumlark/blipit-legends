@@ -2,7 +2,7 @@
  * What the batter can mean to do with a pitch, said before it is thrown: a shape drawn anywhere on
  * the picture, a key, or a button. A tap alone is a swing and needs no plan.
  */
-export type Plan = "bunt" | "protect" | "take";
+export type Plan = "bunt" | "protect" | "power";
 
 export interface Point {
   x: number;
@@ -11,11 +11,9 @@ export interface Point {
 
 /** Pixels of a way that is still a tap. */
 const TAP = 14;
-/** A circle goes this many times around what it covers, and ends near where it began. */
-const AROUND = { way: 1.9, apart: 0.45, across: 30 } as const;
 /** A flat line rises or falls by this share of its length at most, and is this many pixels long. */
 const FLAT = { rise: 0.4, long: 60 } as const;
-/** Pixels that the middle of a V is below both of its ends, and that its ends are apart. */
+/** Pixels that the middle of a V is below both of its ends (above, upside down), and they apart. */
 const DEEP = 25;
 
 const apart = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -47,15 +45,13 @@ export const planOf = (way: Point[]): Plan | "tap" | null => {
   const xs = way.map(({ x }) => x);
   const ys = way.map(({ y }) => y);
   const across = Math.hypot(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys));
-  const ends = apart(way[0]!, way[way.length - 1]!);
-  if (long > AROUND.way * across && ends < AROUND.apart * across && across > AROUND.across)
-    return "take";
   const [a, b, c, more] = corners(way, Math.max(TAP, across * 0.16));
   if (more) return null;
   if (!c) {
     const isFlat = Math.abs(b!.y - a!.y) < Math.abs(b!.x - a!.x) * FLAT.rise;
     return isFlat && apart(a!, b!) >= FLAT.long ? "bunt" : null;
   }
-  const isV = b!.y > a!.y + DEEP && b!.y > c.y + DEEP && Math.abs(c.x - a!.x) > DEEP;
-  return isV ? "protect" : null;
+  if (Math.abs(c.x - a!.x) <= DEEP) return null;
+  if (b!.y > a!.y + DEEP && b!.y > c.y + DEEP) return "protect";
+  return b!.y < a!.y - DEEP && b!.y < c.y - DEEP ? "power" : null;
 };

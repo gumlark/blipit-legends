@@ -172,7 +172,7 @@ export class BattingRound {
 
   get canSwing(): boolean {
     const { release, plate } = this.live;
-    if (this.planned === "take" || this.buntOff !== null) return false;
+    if (this.buntOff !== null) return false;
     return !this.started && !this.swung && this.time >= release && this.time <= plate + TOO_LATE;
   }
 
@@ -416,7 +416,7 @@ export class BattingRound {
     const { release, plate } = this.live;
     if (this.started || this.swung || this.time < release || this.time > plate + TOO_LATE)
       return null;
-    if (this.planned === "take" || this.buntOff !== null) return null;
+    if (this.buntOff !== null) return null;
     const isNow = Math.abs(this.time - plate) <= ON_TIME / this.forgiving.timing;
     return { ahead: Math.max(0, (plate - this.time) / (plate - release)), isNow };
   }
@@ -452,7 +452,7 @@ export class BattingRound {
     const off = (at - flight.arrives) * timing;
     const event = answer(
       { swing: true, at: flight.arrives + off, aim, shape: { loft } },
-      { protect: this.planned === "protect" },
+      { protect: this.planned === "protect", power: this.planned === "power" },
     );
     const { saved } = this.options;
     const { meets, cracks, back, ...live } = showSwing(before, event, {

@@ -17,7 +17,7 @@ const SIDES: readonly { value: ButtonSide; label: string }[] = [
 const KEYS = [
   ["Space", "Swing, or the next pitch after a hit"],
   ["Hold ↑ or ↓", "Swing up or down"],
-  ["B, T or R", "Before the pitch: bunt, take or protect"],
+  ["B, R or H", "Before the pitch: bunt, protect or power"],
   ["M", "Other pitches"],
   ["L", "Change the level"],
   ["P", "Pause and go on"],
@@ -35,8 +35,8 @@ const BattingHelp: React.FunctionComponent<Props> = ({ settings, update, hasKeyb
   return (
     <>
       <p>
-        Before the pitch, draw anywhere on the picture: a flat line to bunt, a circle to take, a V
-        to protect.
+        Before the pitch, draw anywhere on the picture: a flat line to bunt, a V to protect, an
+        upside-down V to swing for power.
       </p>
       <SwitchField
         label="Timing help"

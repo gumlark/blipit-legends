@@ -396,9 +396,9 @@ describe("batting", () => {
     // A tap takes it back, and so does the same key twice.
     draw([50, 200], [50, 200]);
     expect(note()).toBeNull();
-    fireEvent.keyDown(window, { code: "KeyT" });
-    expect(note()).toMatch(/^Take/);
-    fireEvent.keyDown(window, { code: "KeyT" });
+    fireEvent.keyDown(window, { code: "KeyH" });
+    expect(note()).toMatch(/^Power/);
+    fireEvent.keyDown(window, { code: "KeyH" });
     expect(note()).toBeNull();
     const protect = screen.getByRole("button", { name: "Protect" });
     fireEvent.click(protect);

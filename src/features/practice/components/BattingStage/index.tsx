@@ -78,8 +78,8 @@ interface Props {
 }
 
 const TAPS = { lift: "tap_up", level: "tap_straight", low: "tap_down" } as const;
-const PLANS = ["bunt", "protect", "take"] as const;
-const PLAN_KEYS: Partial<Record<string, Plan>> = { KeyB: "bunt", KeyR: "protect", KeyT: "take" };
+const PLANS = ["bunt", "protect", "power"] as const;
+const PLAN_KEYS: Partial<Record<string, Plan>> = { KeyB: "bunt", KeyR: "protect", KeyH: "power" };
 /** Pitches until the next pitcher takes the mound. */
 const TURN = 10;
 const BattingStage: React.FunctionComponent<Props> = ({
@@ -425,7 +425,7 @@ const BattingStage: React.FunctionComponent<Props> = ({
       if (isElsewhere || keys.current.hasFailed) return;
       // Choices in the pause screen use the arrows and Space themselves.
       if (keys.current.paused && code !== "KeyP") return;
-      if (/^(Space|Arrow(Up|Down)|Key[BLMPRT])$/.test(code)) setHasKeys(true);
+      if (/^(Space|Arrow(Up|Down)|Key[BHLMPR])$/.test(code)) setHasKeys(true);
       if (code === "ArrowUp" || code === "ArrowDown") {
         held.current = code === "ArrowUp" ? "lift" : "low";
         if (!repeat) keys.current.round.steer(LOFT[held.current]);
@@ -595,14 +595,14 @@ const BattingStage: React.FunctionComponent<Props> = ({
         )}
         {showsKeys && (
           <KeyLine data-testid="practice-keys">
-            Space or click: swing. Hold ↑ or ↓: up or down. B T R: bunt, take, protect. M: pitches.
+            Space or click: swing. Hold ↑ or ↓: up or down. B R H: bunt, protect, power. M: pitches.
             L: level. P: pause
           </KeyLine>
         )}
         {showsFlicks && (
           <FlickLine data-testid="practice-flicks">
             Tap: swing. Flick ↑ or ↓: swing up or down. Before the pitch, draw a flat line to bunt,
-            a circle to take, a V to protect
+            a V to protect, an upside-down V for power
           </FlickLine>
         )}
         {(!outcome || isBack) && (
@@ -702,10 +702,7 @@ const BattingStage: React.FunctionComponent<Props> = ({
               </>
             )}
             {outcome && outcome.plan !== "bunt" && off === null && (
-              <>
-                {outcome.plan === "take" && "You took it. "}
-                {resultWords(outcome.event)}
-              </>
+              <>{resultWords(outcome.event)}</>
             )}
             {outcome && off !== null && (
               <>
@@ -713,6 +710,7 @@ const BattingStage: React.FunctionComponent<Props> = ({
                 <small>
                   {[
                     outcome.plan === "protect" && "Short swing to protect",
+                    outcome.plan === "power" && "Big swing",
                     readAs(outcome.loft),
                     isShown && resultWords(outcome.event, outcome.stopped),
                     landed !== null && distanceWords(outcome.event, landed),
