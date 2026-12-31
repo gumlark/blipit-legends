@@ -6,7 +6,7 @@ import { WHATS_NEW } from "@feat/help/helpAddress";
 import { isGamePath } from "@shared/utils/gamePath";
 import { createLogger } from "@shared/utils/logger";
 import { NOT_PAGES } from "@shared/utils/notPages";
-import { QuickPrecacheController } from "@shared/utils/quickPrecache";
+import { isAppChunk, QuickPrecacheController } from "@shared/utils/quickPrecache";
 import { clientsClaim } from "workbox-core";
 import { cleanupOutdatedCaches, PrecacheRoute } from "workbox-precaching";
 import { NavigationRoute, registerRoute } from "workbox-routing";
@@ -62,6 +62,14 @@ registerRoute(
         ? [new URL(url.pathname.replace(/\/$/, "/index.html"), url)]
         : [],
   }),
+);
+
+// The current manifest takes precedence. An older, still-open tab can ask for
+// a retired module by its exact hash even after the worker has restarted.
+registerRoute(
+  ({ url, sameOrigin }) => sameOrigin && isAppChunk(url) && !url.pathname.includes(".worker-"),
+  async ({ request }) =>
+    (await caches.match(request, { cacheName: game.strategy.cacheName })) ?? fetch(request),
 );
 
 // Remove outdated Workbox precache entries (e.g., stale revision hashes from

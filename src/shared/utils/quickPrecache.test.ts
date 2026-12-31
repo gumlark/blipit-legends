@@ -90,3 +90,35 @@ describe("saving a new version", () => {
     expect(await mine?.cacheWillUpdate?.({ response } as never)).toBeNull();
   });
 });
+
+describe("activating a new version", () => {
+  it("keeps retired chunks only until the last original client leaves", async () => {
+    const controller = new QuickPrecacheController();
+    controller.addToCacheList([{ url: "/assets/current-01234567.js", revision: null }]);
+    const url = (path: string) => new URL(path, location.origin).href;
+    const retired = url("/assets/SavesPage-oldBuild.js");
+    const style = url("/assets/page-oldBuild.css");
+    const current = url("/assets/current-01234567.js");
+    const shell = url("/index.html?__WB_REVISION__=old");
+    const entries = new Map([retired, style, current, shell].map((key) => [key, new Response()]));
+    vi.stubGlobal("caches", {
+      open: async () => ({
+        keys: async () => [...entries.keys()].map((key) => ({ url: key })),
+        match: async (key: string) => entries.get(key)?.clone(),
+        put: async (key: string, response: Response) => entries.set(key, response),
+        delete: async (key: string) => entries.delete(key),
+      }),
+    });
+    const activate = (...ids: string[]) => {
+      vi.stubGlobal("clients", { matchAll: async () => ids.map((id) => ({ id })) });
+      const waitUntil = vi.fn();
+      const done = controller.activate({ waitUntil } as unknown as ExtendableEvent);
+      expect(waitUntil).toHaveBeenCalledWith(done);
+      return done;
+    };
+    expect((await activate("accept", "later")).deletedURLs).toEqual([shell]);
+    expect((await activate("later", "new")).deletedURLs).toEqual([]);
+    expect((await activate("new")).deletedURLs).toEqual([retired, style]);
+    expect([...entries.keys()]).toEqual([current]);
+  });
+});
