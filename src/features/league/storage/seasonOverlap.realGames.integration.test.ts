@@ -1,5 +1,5 @@
 /** The seasons of `seasonOverlap.integration.test.ts`, with games that are really played. */
-import "./seasonOverlap.test";
+import "./seasonOverlap.integration.test";
 
 import { afterAll, beforeAll, vi } from "vitest";
 
