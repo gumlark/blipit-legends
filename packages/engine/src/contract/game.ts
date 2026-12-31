@@ -99,6 +99,8 @@ export interface TeamNow {
   /** Out of the game for good. */
   used: PlayerId[];
   pitches: number;
+  /** Deliveries by this pitcher since taking the field. Older saves start counting on resume. */
+  thisHalf?: number;
   battersFaced: number;
   /** This pitcher retired the side and hasn't returned for another batter. Absent on old saves. */
   finishedHalf?: boolean;

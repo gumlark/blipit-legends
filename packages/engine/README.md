@@ -124,6 +124,8 @@ Revision 33 records the checked-swing change in #989. Only a ball can lead to a 
 
 Revision 34 on `next` adds player weight, footing and collisions to live plays. A change in the path to a base or the time a fielder gets there can change an out. Format 2 keeps the original plays and starting revision. Resuming a game adds 34 to `continuedBy` once, including for games from the earlier preview on revision 31.
 
+Revision 35 tracks the pitches one arm throws without an inning break. A reliever starts at zero. The [pitch model](docs/pitch.md) describes how the arm recovers and what happens on an older save.
+
 ### Saving
 
 `saveGame(running)` gives plain data that can be written after every pitch, or in the middle of a play. The positions kept for the picture (`tracks`) are left out, because they are far bigger than the rest. Once the game is over, `snapshot` is `null` and the box score remains.

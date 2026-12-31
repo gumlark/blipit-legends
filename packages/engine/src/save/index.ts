@@ -142,6 +142,8 @@ const isWholeTeam = (team: TeamNow): boolean =>
   STYLES.includes(team.strategy) &&
   [team.bench, team.bullpen, team.used].every(Array.isArray) &&
   [team.pitches, team.battersFaced, team.allowed].every(Number.isFinite) &&
+  (team.thisHalf === undefined ||
+    isCount(team.thisHalf, Math.min(team.pitches, Number.MAX_SAFE_INTEGER))) &&
   (team.finishedHalf === undefined || typeof team.finishedHalf === "boolean") &&
   [team.fielders, team.turns, team.settings].every(isObject);
 

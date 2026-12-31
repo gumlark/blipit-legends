@@ -145,7 +145,7 @@ export const deliver = (work: Work, { plan }: At<"delivery">, physics?: BatPhysi
   const pitcher = pitcherNow(game);
   const batter = batterNow(game);
   const team = game.now.teams[fielding(game)];
-  const fresh = freshness(team.pitches, pitcher.ratings.stamina) * pitcherShape(pitcher);
+  const fresh = freshness(team, pitcher.ratings.stamina) * pitcherShape(pitcher);
   // His own arm throws it: release, speed and spin come from the forces that were worked out for it.
   const forced = physics && (plan.forced ?? forcedThrowOf(pitcher.id, plan.kind));
   const flight = throwPitch(
@@ -165,6 +165,7 @@ export const deliver = (work: Work, { plan }: At<"delivery">, physics?: BatPhysi
     const sun = game.setup.weather?.sun;
     if (sun) readRelease(flight, sun, batSide(batter, pitcher), batter.heightCm);
   }
+  team.thisHalf = (team.thisHalf ?? 0) + 1;
   team.pitches++;
   emit(work, { type: "pitch", pitcher: pitcher.id, batter: batterId(game), flight });
   const { going, bases } = game.now;

@@ -7,8 +7,9 @@ import type {
   PlayerId,
   Ratings,
   SeenPitch,
+  TeamNow,
 } from "../contract";
-import { clamp, keep } from "../math";
+import { keep } from "../math";
 import type { Dice } from "../random";
 import { measured } from "./impact";
 import { forcedDelivery, pitchAtPlate, type Pitcher3D } from "./pitchFlight3d";
@@ -25,8 +26,15 @@ export const TYPICAL_SPEED: Record<PitchKind, number> = {
 export const WINDUP = 0.9;
 
 /** How much is left of a pitcher after this many pitches: 1 when fresh, never below 0.6. */
-export const freshness = (pitches: number, stamina: number): number =>
-  clamp(1 - Math.max(0, pitches - 70 - stamina * 1.5) * 0.008, 0.6, 1);
+export const freshness = (
+  { pitches, thisHalf = 0 }: Pick<TeamNow, "pitches" | "thisHalf">,
+  stamina: number,
+): number => {
+  const outing = Math.max(0, pitches - 70 - stamina * 1.5) * 0.008;
+  // A long stretch without a break also takes the edge off a fresh arm.
+  const stretch = Math.min(0.28, Math.max(0, thisHalf - 18) * 0.014);
+  return 1 - Math.min(0.4, Math.max(outing, stretch));
+};
 
 /** How far a pitch ends up from where it was aimed, for an average pitcher. */
 const SCATTER = { x: 0.62, y: 0.62 };
