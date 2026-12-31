@@ -20,20 +20,20 @@ type Question = Extract<
   "steal" | "bunt" | "count30" | "count02" | "ibb" | "pinch_hitter"
 >;
 const answers = [
-  ["steal", "Skip"],
-  ["bunt", "Skip"],
-  ["count30", "Skip"],
-  ["count30", "Green light"],
-  ["count02", "Skip"],
-  ["count02", "Normal swing"],
-  ["ibb", "Skip"],
-  ["pinch_hitter", "Skip"],
+  ["steal", "Skip", false],
+  ["bunt", "Skip", false],
+  ["count30", "Skip", false],
+  ["count30", "Green light", false],
+  ["count02", "Skip", false],
+  ["count02", "Normal swing", false],
+  ["ibb", "Skip", false],
+  ["pinch_hitter", "Skip", false],
   ["pinch_hitter", "Skip", true],
   ["pinch_hitter", "Balanced", true],
   ["pinch_hitter", "Aggressive", true],
   ["pinch_hitter", "Patient", true],
   ["pinch_hitter", "Power", true],
-] satisfies [Question, string, boolean?][];
+] satisfies [Question, string, boolean][];
 
 /** One answer per question still runs in a browser. Compare the other buttons here, with two
  * independent engine sessions at the same pitch. The dock is the part of 3D that handles the reply. */
@@ -136,9 +136,6 @@ const play = (kind: Question, answer: string, empty: boolean, broadcast: boolean
   return { asked, buttons, lines, prompts, decisions: game.view().decisionLog };
 };
 
-it.each(answers)(
-  "answers %s with %s in both views (empty bench %s)",
-  (kind, answer, empty = false) => {
-    expect(play(kind, answer, empty, true)).toEqual(play(kind, answer, empty, false));
-  },
-);
+it.each(answers)("answers %s with %s in both views (empty bench %s)", (kind, answer, empty) => {
+  expect(play(kind, answer, empty, true)).toEqual(play(kind, answer, empty, false));
+});

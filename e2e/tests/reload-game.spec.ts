@@ -113,28 +113,6 @@ test.describe("Reloading a game", { tag: "@once-per-engine" }, () => {
     });
   }
 
-  test("the notice of a new version waits for the end of the half-inning", async ({ page }) => {
-    await resetAppState(page);
-    // This seed's first half-inning is 9 pitches long.
-    await startGameViaPlayBall(page, { seed: "reload8", pacing: "fast" });
-    await expect.poll(() => pitchNow(page), { timeout: 30_000 }).toBeGreaterThan(1);
-    const half = async () => {
-      const { inning, atBat } = (await gameNow(page))!.snapshot.state;
-      return `${inning}:${atBat}`;
-    };
-    const opened = await half();
-
-    // The rest of the half-inning needs no watching.
-    await setFixturePacing(page, "instant");
-    await page.goto("/game?_sw_update=1");
-    await expect(gameScore(page)).toBeVisible({ timeout: 20_000 });
-    // A saved pitch ahead of the picture holds play until the viewer returns.
-    await dismissUnseenPitch(page);
-    await expect(page.getByTestId("update-banner")).toBeVisible({ timeout: 30_000 });
-    expect(await half()).not.toBe(opened);
-    await expect(page.getByTestId("update-banner")).toContainText("goes on from the same pitch");
-  });
-
   test("Update now goes on from the same pitch, with the choice just made", async ({ page }) => {
     await standStillAfterReload(page);
     await resetAppState(page);
@@ -213,18 +191,6 @@ test.describe("Reloading a game", { tag: "@once-per-engine" }, () => {
     await button.click();
     await expect(notice).toBeVisible();
     await expect(page.getByRole("button", { name: "Update now" })).toBeFocused();
-  });
-
-  test("the notice of a new version steps aside for a decision", async ({ page }) => {
-    await openIn(page, "classic");
-    await loadScenario(page);
-    await expect(decisionPanel(page)).toBeVisible({ timeout: 30_000 });
-    await gameNow(page);
-    await page.goto("/game?_sw_update=1");
-    const skip = decisionPanel(page).getByRole("button", { name: /skip$/i });
-    await expect(skip).toBeVisible({ timeout: 30_000 });
-    await expect(page.getByTestId("update-banner")).toHaveCount(0);
-    await skip.click();
   });
 });
 

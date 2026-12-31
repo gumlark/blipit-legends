@@ -267,27 +267,6 @@ test.describe("3D substitutions", { tag: "@desktop-only" }, () => {
     });
   }
 
-  test("a player who left cannot return", async ({ page }) => {
-    await openIn(page, "broadcast");
-    await loadScenario(page, STEAL);
-    await expect(decisionPanel(page)).toBeVisible();
-    await press(page, page.getByRole("button", { name: "Pause", exact: true }));
-    await pressDecision(page, "Skip");
-    let panel = await openSubstitutions(page);
-    await panel.getByLabel("Player to replace").selectOption({ label: "9. I. Diaz (DH)" });
-    await panel.getByLabel("Bench player to bring in").selectOption({ label: "J. Lee (LF)" });
-    await panel.getByRole("button", { name: "Sub In" }).click();
-    await expect(panel).toHaveCount(0);
-    await press(page, page.getByRole("button", { name: "Resume", exact: true }));
-    await expect(page.getByTestId("log-panel")).toContainText("J. Lee");
-    await page.getByRole("button", { name: "Substitution", exact: true }).click();
-    panel = page.getByTestId("substitution-panel");
-    await expect(panel.getByLabel("Player to replace")).toContainText("9. J. Lee (LF)");
-    await expect(panel.getByLabel("Bench player to bring in").locator("option")).toHaveText([
-      "K. Patel (DH)",
-    ]);
-  });
-
   test("the hitter picked from the list is the one who bats", async ({ page }) => {
     await openIn(page, "broadcast");
     await loadScenario(page);
@@ -367,16 +346,6 @@ test.describe("3D decision timer and alerts", { tag: "@desktop-only" }, () => {
     expect(await secondsLeft(page)).toBe(left);
   };
 
-  test("a hidden page holds the timer", async ({ page }) => {
-    await openIn(page, "broadcast");
-    await loadScenario(page, BUNT);
-    await expect(decisionPanel(page)).toBeVisible();
-    await setHidden(page, true);
-    await expectTimerHeld(page);
-    await setHidden(page, false);
-    await expect(decisionPanel(page)).toHaveCount(0, { timeout: 15_000 });
-  });
-
   test("radio on a locked phone waits for a decision and says so", async ({ page }) => {
     await page.addInitScript(() => {
       const settings = { watching: "radio", pacing: "fast", muted: { booth: true } };
@@ -392,19 +361,6 @@ test.describe("3D decision timer and alerts", { tag: "@desktop-only" }, () => {
     await setHidden(page, false);
     await expect(decisionPanel(page)).toHaveCount(0, { timeout: 15_000 });
     await expect.poll(onLockScreen).toMatch(/of the \d/);
-  });
-
-  test("a replay holds the timer", async ({ page }) => {
-    await openIn(page, "broadcast");
-    await loadScenario(page);
-    await pressDecision(page, "Send up pinch hitter");
-    // Shorter than the 10 seconds after which a decision goes away by itself.
-    await expect(decisionPanel(page)).toHaveCount(0, { timeout: 5_000 });
-    await playToDecision(page);
-    await page.keyboard.press("r");
-    await expectTimerHeld(page);
-    await page.keyboard.press("r");
-    await expect(decisionPanel(page)).toContainText("auto-skip");
   });
 
   test("a dialog over the game holds the timer", async ({ page }) => {

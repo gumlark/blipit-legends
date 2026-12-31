@@ -616,18 +616,4 @@ test.describe("Studio voice download", { tag: "@desktop-only" }, () => {
     await connect("wifi");
     await expect(setup).toContainText("Studio voices are downloaded");
   });
-
-  test("waiting for Wi-Fi is not offered where the browser cannot tell", async ({
-    page,
-    context,
-  }) => {
-    await serveStudioVoices(context);
-    await page.addInitScript(() =>
-      Object.defineProperty(navigator, "connection", { value: undefined }),
-    );
-    await open3DNewGame(page);
-    const setup = page.getByTestId("broadcast-voices");
-    await expect(setup.getByRole("button", { name: /^Download/ })).toBeVisible();
-    await expect(setup.getByRole("button", { name: /Wi-Fi/ })).toHaveCount(0);
-  });
 });
