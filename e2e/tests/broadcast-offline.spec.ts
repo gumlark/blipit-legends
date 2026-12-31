@@ -40,10 +40,12 @@ const SAVED = "3D is saved on this device and works offline.";
 
 /** All broadcast assets, including the shared Radio sound library. */
 const FOR_3D = /^\/(assets\/)?broadcast\/|\.worker-/;
-// Radio uses stadium clips and looks up the two voice manifests. It must not
+// Radio uses stadium clips and looks up the lists of voices. It must not
 // download TV code, graphics, optional voice packs or muted commentary clips.
 const sharedRadioSound = (path: string) =>
-  /^\/broadcast\/(?:audio\/[a-z0-9_]+\.mp3|(?:voices|booth)\/manifest\.json)$/.test(path);
+  /^\/broadcast\/(?:audio\/[a-z0-9_]+\.mp3|(?:voices|booth)\/manifest\.json|booth\/starter\.json)$/.test(
+    path,
+  );
 // The Radio background ticker worker is shared with Classic and is not 3D code.
 const sharedRadioAsset = (path: string) =>
   sharedRadioSound(path) || /^\/assets\/ticker\.worker-[^.]+\.js(?:\.map)?$/.test(path);
