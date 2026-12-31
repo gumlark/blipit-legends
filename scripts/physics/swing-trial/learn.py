@@ -264,6 +264,7 @@ if __name__ == "__main__":
     a.add_argument("--cores", type=int, default=4)
     a.add_argument("--weights", type=json.loads, default={}, help="what to weigh otherwise, such as '{\"com\": 2}'")
     a.add_argument("--shift", type=float, nargs=3, default=(0, 0, 0), help="metres to move the ball to meet, as a right-hander's: back to front, up, away")
+    a.add_argument("--posed", type=lambda f: json.load(open(f)), help="a pose from posed.py to learn around, with the --shift it was made for")
     o = a.parse_args()
     real = o.squeeze > 0
     h = Hitter(o.cm, o.kg, o.strong, fingers=real, step=0.0005 if real else 0.001)
@@ -274,7 +275,12 @@ if __name__ == "__main__":
     if real:
         s.grasp(S.holding(o.squeeze, o.release))
     ball, bat = ball_at(ref, h.scale)
-    lesson = Lesson(s, ball + np.array(o.shift), bat, mph=o.mph, release=o.release, weights=o.weights, follow=o.shift)
+    follow = o.shift
+    if o.posed:
+        # The path itself strides and bends to the ball, so nothing else has to follow it.
+        s.lean(o.posed)
+        bat, follow = np.array(o.posed["bat"]), (0, 0, 0)
+    lesson = Lesson(s, ball + np.array(o.shift), bat, mph=o.mph, release=o.release, weights=o.weights, follow=follow)
     plan = np.array(json.load(open(o.start))["plan"]) if o.start else None
 
     def save(plan, cost, seen):

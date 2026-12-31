@@ -27,7 +27,11 @@ if __name__ == "__main__":
         if real:
             s.grasp(S.holding(squeeze, o.get("release")))
         ball, bat = T.ball_at(ref, h.scale)
-        return T.Lesson(s, ball + np.array(o.get("shift", (0, 0, 0))), bat, mph=o["mph"], release=o.get("release"), weights=o.get("weights"), follow=o.get("shift", (0, 0, 0)))
+        follow = o.get("shift", (0, 0, 0))
+        if o.get("posed"):
+            s.lean(o["posed"])
+            bat, follow = np.array(o["posed"]["bat"]), (0, 0, 0)
+        return T.Lesson(s, ball + np.array(o.get("shift", (0, 0, 0))), bat, mph=o["mph"], release=o.get("release"), weights=o.get("weights"), follow=follow)
 
     # How the hit follows from the plan, with hands joined to the bat: near enough to steer by.
     T.L = lesson(False)

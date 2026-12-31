@@ -152,6 +152,53 @@ class Swing:
         self.path = CubicSpline(ts, q)
         self.aim, self.aim_v = self.path(self.ticks), self.path(self.ticks, 1)
 
+    def lean(self, posed):
+        """Bends the path toward a pose that reaches another ball (posed.py): fully there at contact."""
+        ts = np.arange(START, END + 0.02, 0.008)
+        w = np.interp(ts, [START, -0.26, -0.05, 0.03, END], [0, 0, 1, 1, 0.4])
+        w = gaussian_filter1d(w, 2, mode="nearest")
+        q, root = self.path(ts), self.root(ts)
+        q = np.clip(q + w[:, None] * np.array(posed["joints"]), self.lo, self.hi)
+        root[:, :3] += w[:, None] * np.array(posed["move"])
+        turn = np.array(posed["turn"])
+        for i, k in enumerate(w):
+            by, out = np.zeros(4), np.zeros(4)
+            mujoco.mju_axisAngle2Quat(by, turn / (np.linalg.norm(turn) + 1e-12), k * np.linalg.norm(turn))
+            mujoco.mju_mulQuat(out, by, root[i, 3:7])
+            root[i, 3:7] = out
+        q = self.planted(ts, root, q)
+        self.path, self.root = CubicSpline(ts, q), CubicSpline(ts, root)
+        self.aim, self.aim_v = self.path(self.ticks), self.path(self.ticks, 1)
+
+    def planted(self, ts, root, q):
+        """The legs bent so that each foot stays where the path had it: the body moves over its feet."""
+        m, was, d = self.m, mujoco.MjData(self.m), mujoco.MjData(self.m)
+        J = np.zeros((6, m.nv))
+        legs = {}
+        for side in ("_l", "_r"):
+            joints = [m.joint(j + side) for j in ("hip_flex", "hip_out", "hip_turn", "knee", "ankle", "ankle_roll")]
+            legs[side] = (m.body("foot" + side).id, joints)
+        out = q.copy()
+        for k, t in enumerate(ts):
+            was.qpos[:7], was.qpos[self.q] = self.root(t), self.path(t)
+            d.qpos[:7], d.qpos[self.q] = root[k], q[k]
+            mujoco.mj_kinematics(m, was)
+            for foot, joints in legs.values():
+                for _ in range(20):
+                    mujoco.mj_kinematics(m, d)
+                    mujoco.mj_comPos(m, d)
+                    mujoco.mj_jac(m, d, J[:3], J[3:], d.xpos[foot], foot)
+                    turn = np.zeros(3)
+                    mujoco.mju_subQuat(turn, was.xquat[foot], d.xquat[foot])
+                    turn = d.xmat[foot].reshape(3, 3) @ turn
+                    off = np.concatenate([was.xpos[foot] - d.xpos[foot], 0.1 * turn])
+                    A = J[:, [j.dofadr[0] for j in joints]] * np.array([1, 1, 1, 0.1, 0.1, 0.1])[:, None]
+                    step = A.T @ np.linalg.solve(A @ A.T + 1e-4 * np.eye(6), off)
+                    for j, x in zip(joints, step):
+                        d.qpos[j.qposadr[0]] = np.clip(d.qpos[j.qposadr[0]] + x, *j.range)
+            out[k] = d.qpos[self.q]
+        return out
+
     def shape(self, plan):
         off = np.zeros((len(self.ticks), len(self.names)))
         off_v = off.copy()
