@@ -8,6 +8,10 @@ const page = new DOMParser().parseFromString(read("src/index.html"), "text/html"
 const meta = (name: string) =>
   page.querySelector(`meta[name="${name}"], meta[property="${name}"]`)?.getAttribute("content");
 
+it("says that the page is in English", () => {
+  expect(page.documentElement.getAttribute("lang")).toBe("en");
+});
+
 it("stamps the loaded document and keeps the hosted version lookup fresh", () => {
   for (const key of ["commit", "channel", "deployment", "branch"])
     expect(meta(`blipit-${key}`)).toBe(`%VITE_BUILD_${key.toUpperCase()}%`);

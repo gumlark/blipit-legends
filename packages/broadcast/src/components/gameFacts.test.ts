@@ -1,8 +1,10 @@
+import type { PitcherLogEntry } from "@feat/gameplay/context/index";
+import { createPitcherLogEntry } from "@feat/gameplay/context/pitcherLog";
 import { describe, expect, it } from "vitest";
 
-import { makeMatchupState, playGame } from "@test/helpers/broadcast";
 import { makeState } from "@test/testHelpers";
 
+import { handPlays, handState } from "../testing/handPlays.testHelper";
 import {
   battingLine,
   battingStat,
@@ -25,7 +27,7 @@ describe("names", () => {
   ])("shortens %s to %s", (full, short) => expect(shortName(full)).toBe(short));
 
   it("prefers the custom name, then the generated roster, then the id", () => {
-    const state = makeMatchupState();
+    const state = handState();
     const [id] = state.lineupOrder[0];
     expect(playerName(state, 0, id)).toBe("Catcher");
     const named = { ...state, playerOverrides: [{ [id]: { nickname: " Eli Rivera " } }, {}] };
@@ -52,7 +54,7 @@ describe("numbers", () => {
   });
 
   it("has no batting line before a completed plate appearance", () => {
-    expect(battingLine(battingStat(makeMatchupState(), 0, "nobody"))).toBeNull();
+    expect(battingLine(battingStat(handState(), 0, "nobody"))).toBeNull();
   });
 
   it("labels a game that ended on the last out with the inning it ended in", () => {
@@ -64,19 +66,44 @@ describe("numbers", () => {
 
 describe("playerOfTheGame", () => {
   it("names someone on the winning side with a real line", () => {
-    for (const seed of [3, 11, 29]) {
-      const { final } = playGame(seed);
-      const winner = final.score[0] > final.score[1] ? 0 : 1;
-      const names = [
-        ...final.lineupOrder[winner],
-        ...final.rosterPitchers[winner],
-        // Someone may win it and then come out of the game.
-        ...final.substitutedOut[winner],
-      ].map((id) => playerName(final, winner, id));
-      const star = playerOfTheGame(final);
-      expect(names).toContain(star?.name);
-      expect(star?.line).toMatch(/-for-|IP/);
-    }
+    const out = { result: "strikeout" } as const;
+    const plays = handPlays(
+      handState({ inning: 9, score: [0, 2] }),
+      // Nobody has a better day than the loser with the grand slam.
+      ...([{ result: "walk" }, { result: "walk" }, { result: "walk" }] as const),
+      ...([{ result: "homerun" }, out, out, out] as const),
+      ...([{ result: "double" }, { result: "single" }, { result: "double" }] as const),
+      { result: "homerun" },
+    );
+    const { after: final } = plays.at(-1)!;
+    expect(final).toMatchObject({ score: [4, 6], gameOver: true });
+    const winner = final.lineupOrder[1][3];
+    expect(playerOfTheGame(final)).toEqual({
+      name: playerName(final, 1, winner),
+      line: "1-for-1, HR, 3 RBI",
+    });
+  });
+
+  it("may be a pitcher who has come out of the game", () => {
+    const over = handState({ inning: 9, atBat: 1, score: [1, 0], gameOver: true });
+    const [starter, closer] = over.rosterPitchers[0];
+    const line = (pitcherId: string, outsPitched: number, strikeoutsRecorded: number) => ({
+      ...createPitcherLogEntry(0, pitcherId, over),
+      ...{ battersFaced: outsPitched, outsPitched, strikeoutsRecorded },
+    });
+    const final = {
+      ...over,
+      activePitcherIdx: [1, 0] as [number, number],
+      substitutedOut: [[starter], []] as [string[], string[]],
+      pitcherGameLog: [[line(starter, 24, 9), line(closer, 3, 1)], []] as [
+        PitcherLogEntry[],
+        PitcherLogEntry[],
+      ],
+    };
+    expect(playerOfTheGame(final)).toEqual({
+      name: playerName(final, 0, starter),
+      line: "8.0 IP, 0 H, 0 R, 9 K",
+    });
   });
 
   it("waits for the game to end", () => {

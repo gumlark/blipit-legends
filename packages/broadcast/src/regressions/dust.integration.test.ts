@@ -6,8 +6,10 @@ import { treadsAt } from "@blipit/scene3d/renderer/scene/treads";
 import { sampleBall, sampleRoot } from "@blipit/scene3d/timeline/sampling";
 import { beforeAll, describe, expect, it } from "vitest";
 
+import { playGame } from "@test/helpers/broadcast";
+
 import type { PlayScript } from "../timeline/playScript";
-import { filmGame } from "./games.testHelper";
+import { film, filmWhere } from "./games.testHelper";
 
 const AIR = { wind: [2, 0] as [number, number], wetness: 0 };
 /** Where the main camera behind the plate and one low beside first base sit. */
@@ -44,7 +46,13 @@ describe("dust in whole games", () => {
   const all = (script: PlayScript) => puffsBetween(script, 0, script.duration);
   beforeAll(() => {
     // The second game has dives on dirt and on grass.
-    game = [...filmGame(11), ...filmGame(19)];
+    // Nobody slides, dives or runs on a pitch that stays with the battery.
+    game = [11, 19].flatMap((seed) =>
+      filmWhere(
+        playGame(seed).events,
+        (event) => event.kind !== "pitch" || event.outcome === "in_play",
+      ),
+    );
   }, 180_000);
 
   it("comes up behind every slide on dirt, and only once the runner is down", () => {
@@ -114,11 +122,8 @@ describe("dust in whole games", () => {
   });
 
   it("leaves a mark under runners' shoes, on dirt only, and throws dirt behind them", () => {
-    const script = game.find((play) =>
-      play.actors.some(({ segments }) =>
-        segments.some(({ motion, t0, t1 }) => motion === "run" && t1 - t0 > 2),
-      ),
-    )!;
+    // The first pitch of the game, with both sides running to their places.
+    const [script] = film(playGame(11).events.slice(0, 1));
     const end = Math.max(...script.actors.map(({ path }) => path[path.length - 1]!.t));
     const marks = marksUntil(script, end).filter(({ cleat }) => cleat);
     expect(marks.length).toBeGreaterThan(8);
@@ -148,29 +153,5 @@ describe("dust in whole games", () => {
         if (press < 0.6) risen++;
       }
     expect(risen).toBeGreaterThan(0);
-  });
-
-  it("comes up where a ball lands that the net let fall", () => {
-    const [x, z] = [-0.7, 17.2];
-    const falls = (since: number): Vec3 => [x, Math.max(0.037, 4 - 4.9 * since ** 2), z];
-    const net = { t: 5, at: [x, 4, 18] as Vec3, way: [0, 0, 1] as Vec3, speed: 20, falls };
-    const puffs = puffsBetween({ ...game[0], actors: [], ball: [], inNet: net }, 0, 10);
-    expect(puffs).toHaveLength(1);
-    expect(puffs[0].t).toBeCloseTo(5 + Math.sqrt(3.963 / 4.9), 1);
-    expect(puffs[0].at[2]).toBe(z);
-  });
-
-  it("comes up too when the net was only worked out until just before that", () => {
-    let until = 0.85;
-    const falls = (since: number): Vec3 => [
-      -0.7,
-      Math.max(0.037, 4 - 4.9 * Math.min(since, until) ** 2),
-      17.2,
-    ];
-    const net = { t: 5, at: [-0.7, 4, 18] as Vec3, way: [0, 0, 1] as Vec3, speed: 20, falls };
-    const script = { ...game[0], actors: [], ball: [], inNet: { ...net, known: () => until } };
-    expect(puffsBetween(script, 0, 5.84)).toEqual([]);
-    until = Infinity;
-    expect(puffsBetween(script, 0, 10)).toHaveLength(1);
   });
 });

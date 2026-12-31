@@ -2,12 +2,10 @@ import type { GreatPlay } from "@blipit/scene3d/timeline/types";
 import { repositoryPath } from "@blipit/testing/paths";
 import type { PitchEvent } from "@feat/gameplay/context/playEvents";
 import { readFileSync } from "node:fs";
-import { beforeAll, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
-import type { PlayedGame } from "@test/helpers/broadcast";
-import { playGame } from "@test/helpers/broadcast";
-
-import { isTagUp } from "../../timeline/tagUps";
+import type { HandPitch } from "../../testing/handPlays.testHelper";
+import { handPitch, move, withRunners } from "../../testing/handPlays.testHelper";
 import type { ClipLibrary } from "../recorded/library";
 import { createClipLibrary } from "../recorded/library";
 import { makeNamedMatchup } from "../testing/transcript";
@@ -17,13 +15,33 @@ import { RUNNER_ARRIVES, RUNNER_GOES } from "./phrases/advances";
 import { GREAT_PLAY } from "./phrases/greatPlays";
 
 const initial = makeNamedMatchup(4);
-let games: PlayedGame[];
-beforeAll(() => {
-  games = Array.from({ length: 24 }, (_, i) => playGame(i + 1, initial));
-});
+const onFirst = withRunners(initial, [true, false, false]);
+const onSecond = withRunners(initial, [false, true, false]);
+const onBoth = withRunners(initial, [true, true, false]);
+const onThird = withRunners(initial, [false, false, true]);
 
-const eachPlay = () =>
-  games.flatMap(({ events }) => events.filter((e): e is PitchEvent => e.kind === "pitch"));
+/** An out on which these runners move up a base. */
+const movesUp = (
+  before: typeof initial,
+  result: HandPitch["result"],
+  from: readonly (0 | 1)[],
+): PitchEvent =>
+  handPitch({
+    before,
+    result,
+    moves: [
+      ...from.map((base) => move(before, base, base === 0 ? 1 : 2)),
+      move(before, "batter", "out"),
+    ],
+  });
+const TAGGED = (["fly_out", "line_out", "pop_out"] as const).map((result) =>
+  movesUp(onSecond, result, [1]),
+);
+const fly = handPitch({ before: onSecond, result: "fly_out" });
+const sacrifice = handPitch({
+  before: { ...onThird, score: [2, 1] },
+  result: "sacrifice_fly",
+});
 
 const call = (
   event: PitchEvent,
@@ -47,27 +65,31 @@ const call = (
 
 describe("what the runners do with an out", () => {
   it("tells every time a runner tags up", () => {
-    const tagged = eachPlay().filter((e) => isTagUp(e) && hasAdvance(e) && e.runs === 0);
-    expect(tagged.length).toBeGreaterThan(3);
-    for (const event of tagged) expect(call(event)).toMatch(/\btags?\b.*third|over to third/);
+    for (const event of TAGGED) expect(call(event)).toMatch(/\btags?\b.*third|over to third/);
+    expect(call(movesUp(onFirst, "fly_out", [0]))).toMatch(/\btags?\b.*second/);
+    expect(call(movesUp(onBoth, "fly_out", [1, 0]))).toMatch(/both runners tag|the runners tag/i);
   });
 
   it("tells when a ground ball moves a runner over", () => {
-    const moved = eachPlay().filter((e) => e.result === "ground_out" && hasAdvance(e) && !e.runs);
-    expect(moved.length).toBeGreaterThan(3);
-    for (const event of moved) {
-      expect(call(event)).toMatch(/third|second|both runners/);
+    for (const [event, where] of [
+      [movesUp(onSecond, "ground_out", [1]), /third/],
+      [movesUp(onFirst, "ground_out", [0]), /second/],
+      [movesUp(onBoth, "ground_out", [1, 0]), /both runners/],
+    ] as const) {
+      expect(call(event)).toMatch(where);
       expect(call(event)).not.toMatch(/\btag/);
     }
   });
 
   it("says nothing about runners who stayed where they were", () => {
-    const quiet = eachPlay().filter((e) => e.result === "fly_out" && !hasAdvance(e));
-    for (const event of quiet) expect(call(event)).not.toMatch(/\btag|moves? (up|over)/);
+    for (const before of [initial, onFirst, onSecond, onBoth, onThird]) {
+      const event = handPitch({ before, result: "fly_out" });
+      expect(hasAdvance(event)).toBe(false);
+      expect(call(event)).not.toMatch(/\btag|moves? (up|over)/);
+    }
   });
 
   it("calls a runner out on a fly ball for what it was", () => {
-    const fly = eachPlay().find((e) => e.result === "fly_out" && e.before.outs === 0)!;
     const caughtOff = (outAt: 1 | 2): PitchEvent => ({
       ...fly,
       result: "double_play",
@@ -94,7 +116,7 @@ describe("what the runners do with an out", () => {
   });
 
   it("calls a catch when it is made, and the runner when he gets there", () => {
-    const [event] = eachPlay().filter((e) => isTagUp(e) && hasAdvance(e) && e.runs === 0);
+    const [event] = TAGGED;
     const writer = createCommentaryWriter();
     writer.reset(initial);
     const say = (beat: "caught" | "result") =>
@@ -140,8 +162,7 @@ describe("what the runners do with an out", () => {
   const wordsOf = (lines: { text: string }[]) => lines.map(({ text }) => text).join(" ");
 
   it("calls the race as it is run: the runner leaving, and then what came of it", () => {
-    const tagged = eachPlay().filter((e) => isTagUp(e) && hasAdvance(e) && e.runs === 0);
-    for (const event of tagged) {
+    for (const event of TAGGED) {
       const [leaves, arrives] = callInSteps(event);
       expect(RUNNER_GOES.any).toContain(wordsOf(leaves));
       expect(leaves[0].energy).toBe("electric");
@@ -151,13 +172,12 @@ describe("what the runners do with an out", () => {
   });
 
   it("calls the runner home on a sacrifice fly, and the run in once", () => {
-    const [leaves, arrives] = callInSteps(sacrifice(), undefined, "home");
+    const [leaves, arrives] = callInSteps(sacrifice, undefined, "home");
     expect([...RUNNER_GOES.home, ...RUNNER_GOES.any]).toContain(wordsOf(leaves));
     expect(wordsOf(arrives).match(/plate|run scores|that's a run/gi)).not.toBeNull();
   });
 
   it("calls the throw that gets him, without the catch over again", () => {
-    const fly = eachPlay().find((e) => e.result === "fly_out" && e.before.outs === 0)!;
     // The engine files it under the catch, and the rules of old under a double play.
     for (const result of ["fly_out", "double_play"] as const) {
       const [leaves, arrives] = callInSteps({
@@ -181,7 +201,7 @@ describe("what the runners do with an out", () => {
     const library = createClipLibrary("/");
     await library.ready();
     vi.unstubAllGlobals();
-    const plays = [sacrifice(), eachPlay().find((e) => isTagUp(e) && hasAdvance(e) && !e.runs)!];
+    const plays = [sacrifice, TAGGED[0]];
     for (const event of plays) {
       const [leaves, arrives] = callInSteps(event, library);
       expect(wordsOf(leaves)).toMatch(/here comes the runner|runner's going|There goes the runner/);
@@ -190,26 +210,10 @@ describe("what the runners do with an out", () => {
     }
   });
 
-  const sacrifice = (): PitchEvent => {
-    const fly = eachPlay().find((e) => e.result === "sacrifice_fly" && e.outs === 1)!;
-    const score = (us: number, them: number): [number, number] =>
-      fly.battingTeam === 0 ? [us, them] : [them, us];
-    const before = { ...fly.before, score: score(2, 1) };
-    return { ...fly, runs: 1, before, after: { ...fly.after, score: score(3, 1) } };
-  };
-
   it("tells a run that wins the game also after calling the catch", () => {
-    const fly = sacrifice();
-    const before: PitchEvent["before"] = { ...fly.before, inning: 9, atBat: 1, score: [2, 2] };
-    const event: PitchEvent = {
-      ...fly,
-      battingTeam: 1,
-      inning: 9,
-      endsGame: true,
-      endsHalf: true,
-      before,
-      after: { ...before, score: [2, 3], gameOver: true },
-    };
+    const before = { ...onThird, inning: 9, atBat: 1 as const, score: [2, 2] as [number, number] };
+    const event = handPitch({ before, result: "sacrifice_fly" });
+    expect(event.endsGame).toBe(true);
     const writer = createCommentaryWriter();
     writer.reset(before);
     const say = (beat: "caught" | "result") =>
@@ -227,23 +231,17 @@ describe("what the runners do with an out", () => {
   });
 
   it("tells the second out behind a run", () => {
-    const fly = sacrifice();
-    const event: PitchEvent = {
-      ...fly,
-      outs: 2,
-      endsHalf: false,
-      moves: [
-        ...fly.moves.filter(({ from }) => from !== 0),
-        { playerId: null, from: 0, to: "out", outAt: 1 },
-      ],
-    };
+    const before = withRunners(initial, [true, false, true]);
+    const event = handPitch({
+      before,
+      result: "sacrifice_fly",
+      moves: [move(before, 2, "home"), move(before, "batter", "out"), move(before, 0, "out", 1)],
+    });
     expect(call(event)).toMatch(/other runner! Double play/);
   });
 
   it("gives the outs once when the next hitter is only known by his position", () => {
-    const event = eachPlay().find(
-      (e) => e.result === "ground_out" && !e.endsHalf && !e.after.baseLayout.some(Boolean),
-    )!;
+    const event = handPitch({ before: initial, result: "ground_out" });
     // Everything is recorded but the hitters' names.
     const nameless = {
       covers: () => true,

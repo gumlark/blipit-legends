@@ -1,147 +1,167 @@
 import type { PlayEvent } from "@feat/gameplay/context/index";
-import { beforeAll, describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 
-import { playGame } from "@test/helpers/broadcast";
-
+import { handPitch, handPlays, handState } from "../testing/handPlays.testHelper";
 import type { Highlight } from "./bestPlays";
 import { joinsPartway, pickHighlights, rememberPlays } from "./bestPlays";
 import { buildReel } from "./buildReel";
 import { describeHighlight, scorebugThen } from "./describe";
+import { FIRST, SECOND, story, THIRD } from "./story.testHelper";
 
-vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
-
-const SEEDS = [1, 7, 42, 99, 123, 2024, 31337, 5, 6, 8];
-let games: PlayEvent[][];
 /** Fed one play at a time, the way a game arrives. */
-const remembered = (events: PlayEvent[]) =>
+const remembered = (events: readonly PlayEvent[]) =>
   events.reduce<readonly Highlight[]>((known, event) => rememberPlays(known, [event]), []);
-beforeAll(() => {
-  games = SEEDS.map((seed) => playGame(seed).events);
+const seqs = (plays: readonly PlayEvent[]) => plays.map(({ seq }) => seq);
+const picked = (events: readonly PlayEvent[]) => seqs(pickHighlights(remembered(events)));
+
+const eventful = story(
+  { inning: 1, atBat: 0, score: [0, 0], result: "homerun" },
+  { inning: 1, atBat: 1, score: [1, 0], result: "homerun" },
+  { inning: 2, atBat: 1, score: [1, 1], result: "double", on: SECOND },
+  { inning: 3, atBat: 0, score: [1, 2], result: "double", on: SECOND },
+  // Ahead for good, though there was little to see.
+  { inning: 4, atBat: 1, score: [2, 2], result: "ground_out", on: THIRD, runs: 1 },
+  { inning: 5, atBat: 0, score: [2, 3], result: "strikeout", on: [true, true, false], already: 2 },
+  { inning: 6, atBat: 1, score: [2, 3], result: "triple", on: FIRST },
+  { inning: 7, atBat: 0, score: [2, 4], result: "double" },
+  { inning: 7, atBat: 1, score: [2, 4], result: "homerun" },
+  { inning: 8, atBat: 0, score: [2, 5], result: "double_play", on: FIRST },
+  { inning: 8, atBat: 1, score: [2, 5], result: "homerun" },
+  { inning: 9, atBat: 0, score: [2, 6], result: "fly_out", already: 2 },
+);
+const [walkOff] = story({
+  ...{ inning: 9, atBat: 1, score: [3, 2], result: "double", on: [false, true, true] },
 });
 
-const leadOf = (score: readonly number[], team: 0 | 1) => score[team] - score[1 - team];
-
 describe("choosing highlights", () => {
-  it("offers five to eight plays of every game, in order, ending with the last out or hit", () => {
-    for (const events of games) {
-      const picked = pickHighlights(remembered(events));
-      expect(picked.length).toBeGreaterThanOrEqual(5);
-      expect(picked.length).toBeLessThanOrEqual(8);
-      expect(picked.map(({ seq }) => seq)).toEqual(
-        picked.map(({ seq }) => seq).sort((a, b) => a - b),
-      );
-      expect(picked[picked.length - 1].endsGame).toBe(true);
-      expect(new Set(picked).size).toBe(picked.length);
-    }
+  it("offers eight plays of a full game, in order, with the deciding one and the last out", () => {
+    expect(picked(eventful)).toEqual([1, 2, 3, 4, 5, 9, 11, 12]);
   });
 
-  it("always has the play that put the winner ahead for good", () => {
-    for (const events of games) {
-      const { score } = events[events.length - 1].after;
-      const winner = score[0] > score[1] ? 0 : 1;
-      const decisive = events.findLast(
-        ({ before, after }) => leadOf(before.score, winner) <= 0 && leadOf(after.score, winner) > 0,
-      );
-      expect(pickHighlights(remembered(events))).toContain(decisive);
-    }
+  it("fills up to five with lesser plays when there was little to see", () => {
+    const quiet = story(
+      { inning: 2, atBat: 0, score: [0, 0], result: "single" },
+      { inning: 2, atBat: 1, score: [0, 0], result: "single" },
+      { inning: 3, atBat: 0, score: [0, 0], result: "single" },
+      { inning: 6, atBat: 1, score: [0, 0], result: "single", on: THIRD },
+      { inning: 8, atBat: 0, score: [0, 1], result: "double" },
+      { inning: 9, atBat: 0, score: [0, 1], result: "pop_out", already: 2 },
+    );
+    expect(picked(quiet)).toEqual([1, 2, 4, 5, 6]);
   });
 
   it("does not fill up with strikeouts", () => {
-    for (const events of games) {
-      const strikeouts = pickHighlights(remembered(events)).filter(
-        (play) => play.kind === "pitch" && play.result === "strikeout" && !play.endsGame,
-      );
-      expect(strikeouts.length).toBeLessThanOrEqual(2);
-    }
+    const strikeout = { atBat: 0, score: [0, 1], result: "strikeout" } as const;
+    const duel = story(
+      { inning: 1, atBat: 1, score: [0, 0], result: "homerun" },
+      ...[4, 5, 6, 7, 8].map((inning) => ({
+        ...strikeout,
+        score: [0, 1] as [number, number],
+        inning,
+      })),
+      { inning: 9, atBat: 0, score: [0, 1], result: "ground_out", already: 2 },
+    );
+    // The late ones were the tense ones.
+    expect(picked(duel)).toEqual([1, 5, 6, 7]);
   });
 
   it("shows no play without a run in place of one that tied the game or took the lead", () => {
-    for (const events of games) {
-      const plays = remembered(events);
-      const picked = pickHighlights(plays);
-      const leftOut = plays.filter((play) => {
-        const { before, after, battingTeam: team, runs } = play;
-        const [was, is] = [leadOf(before.score, team), leadOf(after.score, team)];
-        const turning = runs > 0 && ((was < 0 && is >= 0) || (was === 0 && is > 0));
-        return turning && !picked.includes(play);
-      });
-      if (leftOut.length)
-        expect(picked.filter(({ runs, endsGame }) => !runs && !endsGame)).toEqual([]);
-    }
+    const double = { atBat: 0, result: "double" } as const;
+    const events = story(
+      { inning: 1, atBat: 0, score: [0, 0], result: "homerun" },
+      { inning: 2, atBat: 1, score: [1, 0], result: "single", on: THIRD },
+      { inning: 3, atBat: 1, score: [1, 1], result: "homerun" },
+      ...[7, 7, 7, 8, 8, 8].map((inning) => ({
+        ...double,
+        score: [1, 2] as [number, number],
+        inning,
+      })),
+      { inning: 9, atBat: 0, score: [1, 2], result: "fly_out", already: 2 },
+    );
+    expect(picked(events)).toEqual([1, 2, 3, 4, 5, 6, 7, 10]);
   });
 
   it("knows when it missed the start of a game", () => {
-    const session = (event: PlayEvent): PlayEvent => {
-      const { seq, before, inning, battingTeam } = event;
-      return { kind: "session", seq, before, after: before, inning, battingTeam };
-    };
-    const [first] = games[0];
-    const later = games[0][Math.floor(games[0].length / 2)];
-    expect(joinsPartway(false, [session(first)])).toBe(false);
+    const session = (before = handState()): PlayEvent => ({
+      ...{ kind: "session", seq: 1, before, after: before },
+      ...{ inning: before.inning, battingTeam: before.atBat },
+    });
+    const later = handState({ inning: 5 });
+    expect(joinsPartway(false, [session()])).toBe(false);
     expect(joinsPartway(false, [session(later)])).toBe(true);
-    expect(joinsPartway(true, [later])).toBe(true);
-    expect(joinsPartway(true, [later, session(first)])).toBe(false);
+    expect(joinsPartway(true, [handPitch({ before: later })])).toBe(true);
+    expect(joinsPartway(true, [handPitch({ before: later }), session()])).toBe(false);
   });
 
   it("leaves out errors, walks and grounders that brought nobody home", () => {
-    const plain = ["reached_on_error", "walk", "ground_out", "fielders_choice"];
-    for (const play of games.flatMap((events) => pickHighlights(remembered(events))))
-      if (play.kind === "pitch" && !play.endsGame && plain.includes(play.result ?? ""))
-        expect(play.runs).toBeGreaterThan(0);
+    const late = { inning: 8, atBat: 0, score: [1, 2] as [number, number], on: FIRST } as const;
+    const events = story(
+      { ...late, result: "reached_on_error" },
+      { ...late, result: "walk" },
+      { ...late, result: "ground_out" },
+      { ...late, result: "fielders_choice" },
+      { ...late, result: "reached_on_error", on: THIRD },
+      { ...late, result: "walk", on: [true, true, true] },
+    );
+    expect(seqs(remembered(events))).toEqual([5, 6]);
   });
 
   it("starts over with a new or restored game and never keeps too many", () => {
-    const known = remembered(games[0]);
-    expect(known.length).toBeLessThanOrEqual(40);
-    const { before, after, inning, battingTeam } = games[1][0];
-    const session: PlayEvent = { kind: "session", seq: 900, before, after, inning, battingTeam };
+    const singles = handPlays(handState(), ...Array(45).fill({ result: "single" }));
+    const known = remembered(singles);
+    expect(known).toHaveLength(40);
+    const before = handState();
+    const session: PlayEvent = {
+      ...{ kind: "session", seq: 900, before, after: before, inning: 1, battingTeam: 0 },
+    };
     expect(rememberPlays(known, [session])).toEqual([]);
-    expect(rememberPlays(known, [games[0][0], session, ...games[1]])).toEqual(
-      rememberPlays([], games[1]),
+    expect(rememberPlays(known, [singles[0], session, ...eventful])).toEqual(
+      rememberPlays([], eventful),
     );
     expect(pickHighlights([])).toEqual([]);
   });
 });
 
 describe("the reel", () => {
-  it("shows each play from before the pitch until after its outcome, in little over two minutes", () => {
-    for (const events of games) {
-      const reel = buildReel(remembered(events));
-      for (const { script, from, to, rate } of reel) {
-        expect(from).toBeLessThan(script.highlight[0] + 0.001);
-        expect(to).toBeGreaterThan(script.revealAt);
-        expect(to).toBeLessThanOrEqual(script.duration);
-        expect(rate).toBe(1);
-        // No other picture flashes by before the pitch.
-        expect(script.shots.filter(({ t }) => t > from && t <= script.highlight[0])).toEqual([]);
-      }
-      const seconds = reel.reduce((sum, { from, to }) => sum + to - from, 0);
-      expect(seconds).toBeGreaterThan(25);
-      expect(seconds).toBeLessThan(150);
+  it("shows each play from before the pitch until after its outcome", () => {
+    const plays = [eventful[0], eventful[5], eventful[11]];
+    const reel = buildReel(remembered(plays));
+    expect(reel.map(({ script }) => script.event)).toEqual(plays);
+    for (const { script, from, to, rate } of reel) {
+      expect(from).toBeLessThan(script.highlight[0] + 0.001);
+      expect(to).toBeGreaterThan(script.revealAt);
+      expect(to).toBeLessThanOrEqual(script.duration);
+      expect(rate).toBe(1);
+      // No other picture flashes by before the pitch.
+      expect(script.shots.filter(({ t }) => t > from && t <= script.highlight[0])).toEqual([]);
     }
   });
 
   it("keeps the score of the moment, before and after the outcome", () => {
-    for (const play of games.flatMap((events) => pickHighlights(remembered(events)))) {
-      expect(scorebugThen(play, false)).toMatchObject({
-        score: play.before.score,
-        inning: play.inning,
-        half: play.battingTeam,
-      });
-      expect(scorebugThen(play, true).score).toEqual(play.after.score);
-    }
+    expect(scorebugThen(walkOff, false)).toMatchObject({ score: [3, 2], inning: 9, half: 1 });
+    expect(scorebugThen(walkOff, true).score).toEqual([3, 4]);
+    // The half that is over, and not the one after it.
+    const inningOver = eventful[5];
+    expect(scorebugThen(inningOver, false)).toMatchObject({ inning: 5, half: 0, outs: 2 });
+    expect(scorebugThen(inningOver, true)).toMatchObject({ inning: 5, half: 0, outs: 3 });
   });
 
   it("names every play, and only a home win on the last swing is a walk-off", () => {
-    for (const play of games.flatMap((events) => pickHighlights(remembered(events)))) {
+    const named = [eventful[0], eventful[3], eventful[5], eventful[11], walkOff].map((play) => {
       const { inning, title, detail } = describeHighlight(play, true);
-      expect(inning).toMatch(/^(Top|Bottom) of the \d+(st|nd|rd|th)$/);
-      expect(`${title} ${detail}`).not.toMatch(/undefined|null/);
-      const walkOff = play.endsGame && play.battingTeam === 1 && play.runs > 0;
-      expect(title?.startsWith("Walk-off")).toBe(walkOff);
-      const before = describeHighlight(play, false);
-      expect(before.title).toBeNull();
-      expect(before.detail).toMatch(/ batting$/);
-    }
+      return [inning, title, detail];
+    });
+    expect(named).toEqual([
+      ["Top of the 1st", "Solo home run", "Catcher"],
+      ["Top of the 3rd", "Double", "Catcher, 1 run scores"],
+      ["Top of the 5th", "Strikeout", "Starting Pitcher strikes out Catcher"],
+      ["Top of the 9th", "Final out: fly out", "Catcher batting"],
+      ["Bottom of the 9th", "Walk-off double", "Catcher, 2 runs score"],
+    ]);
+    expect(describeHighlight(walkOff, false)).toEqual({
+      inning: "Bottom of the 9th",
+      title: null,
+      detail: "Catcher batting",
+    });
   });
 });

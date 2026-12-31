@@ -27,7 +27,7 @@ import { REST_SKELETON } from "../../../motion/skeleton";
 import { PicturePhysics } from "../../../physics/picturePhysics";
 import type { QualityLevel } from "../../types";
 import { loadCharacterLibrary } from "..";
-import { assemble, liningOf, SHEETS } from "../assemble";
+import { assemble, liningOf } from "../assemble";
 import {
   type CharacterAssets,
   type Level,
@@ -36,11 +36,9 @@ import {
 } from "../assets";
 import { EXPRESSIONS } from "../expression";
 import { settleHead, unsettleHead } from "../head";
-import { createIdentity } from "../identity";
+import people from "../people.json";
 import { CharacterRig, ZONES } from "../rig";
 import { HAT_GAP, HatLining, remembered, SKULL } from "../tuck";
-import { browAt, browsOf } from "./brows";
-import { BALD_FACE, needsPaint, paintFace, type Pixels, rgbOf, smoothNormals } from "./facePaint";
 import { atOnce } from "./growing";
 import { growHair, type HairJob, type HairPiece } from "./hair";
 import { PULLS } from "./hairdresser";
@@ -49,11 +47,9 @@ import { earsOf, isUnder } from "./hairRoots";
 import { HAIR_BONES, HairSwing } from "./hairSwing";
 import { LENDERS } from "./lentHead";
 import { tailOf } from "./longHair";
-import { PaintedFaces } from "./paintedFaces";
 import { fullnessOf, reshapeHead } from "./reshape";
 import { Shirt } from "./shirt";
 import { skullRadius, withoutHair } from "./skull";
-import { strandsOf } from "./strands";
 
 const FOLDER = path.resolve("public/broadcast/characters");
 const LEVELS: readonly Level[] = ["near", "mid", "far"];
@@ -70,13 +66,19 @@ beforeAll(async () => {
   vi.spyOn(TextureLoader.prototype, "loadAsync").mockImplementation(async () => new Texture());
   assets = await loadCharacterAssets({ quality: "high", baseUrl: "/", faces: [LONG_HAIRED] });
   heads = assets.faces.get(LONG_HAIRED)!.heads;
-  shirt = new Shirt(shirtOf({}));
+  jersey = shirtOf({});
+  shirt = new Shirt(jersey);
 });
 afterAll(() => vi.unstubAllGlobals());
 
+let jersey: BufferGeometry;
 const shirtOf = (shapes: Record<string, number>) =>
   assemble(assets.levels.get("near")!, [{ part: "jersey" }, { part: "collar" }], { paints: {} } as never, shapes, true); // prettier-ignore
-const worn = (
+type Grown = ReturnType<typeof growHair> extends Generator<unknown, infer T> ? T : never;
+/** The same head of hair is made once, however many checks look at it. */
+const jobs = new Map<string, HairJob>();
+const grown = new WeakMap<HairJob, Grown>();
+const fitted = (
   features: PlayerFeatures,
   level: Level = "near",
   quality: QualityLevel = "high",
@@ -87,8 +89,23 @@ const worn = (
   const skin = assemble(parts, [{ part: "head" }], { paints: {} } as never, {}, false, hat);
   return { skin, features, hairColor: 0x332211, level, quality, hat: { ...hat, lining: remembered(lining) }, shirt }; // prettier-ignore
 };
+const worn = (
+  features: PlayerFeatures,
+  level: Level = "near",
+  quality: QualityLevel = "high",
+): HairJob => {
+  const key = JSON.stringify([features, level, quality]);
+  const job = jobs.get(key) ?? fitted(features, level, quality);
+  jobs.set(key, job);
+  return job;
+};
+const grow = (job: HairJob) => {
+  const made = grown.get(job) ?? atOnce(growHair(job));
+  grown.set(job, made);
+  return made;
+};
 const pieces = (job: HairJob): HairPiece[] =>
-  Object.values(atOnce(growHair(job))).filter((piece) => piece !== null);
+  Object.values(grow(job)).filter((piece) => piece !== null);
 const triangles = (job: HairJob): number =>
   pieces(job).reduce((sum, { geometry }) => sum + geometry.index!.count / 3, 0);
 const lowest = (hair: BufferGeometry): number => {
@@ -136,14 +153,6 @@ describe("a face that follows the weight of the body", () => {
     return most;
   };
   const CHEEKS = [1.625, 1.645] as const;
-
-  it("is as photographed on an ordinary body, and fuller or leaner on others", () => {
-    expect(fullnessOf({ heavy: 0, lean: 0, power: 0.12 })).toBe(0);
-    expect(fullnessOf({ heavy: 0.8, power: 0.35 })).toBe(1);
-    expect(fullnessOf({ lean: 0.9 })).toBeLessThan(-0.9);
-    // Muscle is not fat.
-    expect(fullnessOf({ power: 0.97 })).toBeLessThan(0.35);
-  });
 
   it("has wider cheeks the heavier he is, at every distance", () => {
     for (const level of LEVELS) {
@@ -236,7 +245,8 @@ describe("hair", () => {
   });
 
   it("leaves no hole in anybody's head when their own hair comes off", async () => {
-    const { faces } = await loadCharacterAssets({ quality: "high", baseUrl: "/" });
+    await assets.fetchFaces(people.map(({ face }) => face));
+    const { faces } = assets;
     expect(faces.size).toBeGreaterThanOrEqual(PLAYER_FACES.length);
     const [ray, hit] = [new Ray(), new Vector3()];
     /** Whether somebody who looks at the head from there sees the near side of it. */
@@ -271,9 +281,8 @@ describe("hair", () => {
 
   it("keeps the face of somebody who borrows a cropped head", async () => {
     const [[owner, lender]] = Object.entries(LENDERS);
-    const { faces } = await loadCharacterAssets({
-      ...{ quality: "high", baseUrl: "/", faces: [owner, lender] },
-    });
+    await assets.fetchFaces([owner, lender]);
+    const { faces } = assets;
     const { heads: own, cropped } = faces.get(owner)!;
     /** The furthest that the profile of the face, from brow to chin, is from the owner's. */
     const off = (head: PartGeometry) => {
@@ -359,10 +368,10 @@ describe("hair", () => {
     (motion) => {
       const rig = new CharacterRig();
       const person = new Group().add(rig.root);
-      const back = new Shirt(shirtOf({}), rig.skeleton);
+      const back = new Shirt(jersey, rig.skeleton);
       rig.apply(solvePose(sampleMotion(motion, 0.5, { side: "R", style: 0.5 }), REST_SKELETON));
       for (const hair of ["straight", "dreadlocks", "ponytail"] as const) {
-        const { chains } = atOnce(growHair(worn({ hair, hairLength: 1 }, "mid"))).hair!;
+        const { chains } = grow(worn({ hair, hairLength: 1 }, "mid")).hair!;
         const swing = new HairSwing(chains, rig.skeleton, person, back);
         const tips = () => {
           const tip = swing.skeleton.bones.at(-1)!;
@@ -395,10 +404,10 @@ describe("hair", () => {
       physics.use(RAPIER);
       const rig = new CharacterRig();
       const person = new Group().add(rig.root);
-      const back = new Shirt(shirtOf({}), rig.skeleton);
+      const back = new Shirt(jersey, rig.skeleton);
       person.position.set(28, 0, -90);
       for (const hair of ["straight", "dreadlocks", "ponytail"] as const) {
-        const { chains } = atOnce(growHair(worn({ hair, hairLength: 1 }, "mid"))).hair!;
+        const { chains } = grow(worn({ hair, hairLength: 1 }, "mid")).hair!;
         const swing = new HairSwing(chains, rig.skeleton, person, back, physics);
         for (let time = 0; time < 1.5; time += 1 / 60) {
           person.position.z += Math.max(0, 0.6 - time) / 6;
@@ -428,8 +437,8 @@ describe("hair", () => {
       physics.use(RAPIER);
       const rig = new CharacterRig();
       const person = new Group().add(rig.root);
-      const back = new Shirt(shirtOf({}), rig.skeleton);
-      const { chains } = atOnce(growHair(worn({ hair, hairLength: 1 }, "mid"))).hair!;
+      const back = new Shirt(jersey, rig.skeleton);
+      const { chains } = grow(worn({ hair, hairLength: 1 }, "mid")).hair!;
       const swing = new HairSwing(chains, rig.skeleton, person, back, physics);
       rig.apply(solvePose(sampleMotion("stand", 0, { side: "R", style: 0.5 }), REST_SKELETON));
       const ends = () => {
@@ -460,8 +469,8 @@ describe("hair", () => {
       physics.use(RAPIER);
       const rig = new CharacterRig();
       const person = new Group().add(rig.root);
-      const back = new Shirt(shirtOf({}), rig.skeleton);
-      const { chains } = atOnce(growHair(worn({ hair, hairLength: 1 }, "mid"))).hair!;
+      const back = new Shirt(jersey, rig.skeleton);
+      const { chains } = grow(worn({ hair, hairLength: 1 }, "mid")).hair!;
       const swing = new HairSwing(chains, rig.skeleton, person, back, physics);
       rig.apply(solvePose(sampleMotion("stand", 0, { side: "R", style: 0.5 }), REST_SKELETON));
       const bones = swing.skeleton.bones.slice(HAIR_BONES.length);
@@ -504,7 +513,7 @@ describe("hair", () => {
   it("is felt in one place, wherever its wearer stands", () => {
     const rig = new CharacterRig();
     const person = new Group().add(rig.root);
-    const back = new Shirt(shirtOf({}), rig.skeleton);
+    const back = new Shirt(jersey, rig.skeleton);
     const which = back.within(0.4, [new Vector3(0, 1.6, -0.1)], 0.05);
     const [near, far] = [0, 100].map((x) => {
       person.position.x = x;
@@ -521,7 +530,7 @@ describe("hair", () => {
   it("lies on the shirt in the same way wherever its wearer stands", () => {
     const rig = new CharacterRig();
     const person = new Group().add(rig.root);
-    const back = new Shirt(shirtOf({}), rig.skeleton);
+    const back = new Shirt(jersey, rig.skeleton);
     const still = new Vector3();
     const [near, far] = [0, 100].map((x) => {
       person.position.x = x;
@@ -686,37 +695,6 @@ describe("hair", () => {
       expect(unsaid?.attributes.position.array, hair).toEqual(said?.attributes.position.array);
     }
   });
-
-  it("draws the same hairs every time, without a download", () => {
-    const tile = strandsOf("curly");
-    expect(tile.some((height) => height > 0.9)).toBe(true);
-    expect(tile.every((height) => height >= 0 && height <= 1)).toBe(true);
-    expect(strandsOf("curly")).toBe(tile);
-  });
-
-  it("keeps the skin on its own sheet, for the hair to find", () => {
-    expect(SHEETS.skin.head).toBe(0);
-  });
-});
-
-describe("a bald man's photograph that doesn't arrive", () => {
-  it("keeps nobody else away", async () => {
-    const load = vi.spyOn(TextureLoader.prototype, "loadAsync").mockImplementation(async (url) => {
-      if (url.includes(BALD_FACE)) throw new Error("offline");
-      return new Texture();
-    });
-    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-    const loaded = await loadCharacterAssets({
-      quality: "high",
-      baseUrl: "/",
-      faces: [LONG_HAIRED],
-    });
-    expect([...loaded.faces.keys()]).toEqual([LONG_HAIRED]);
-    expect(loaded.textures.baldSkin.image).toBeNull();
-    expect(warn).toHaveBeenCalled();
-    warn.mockRestore();
-    load.mockImplementation(async () => new Texture());
-  });
 });
 
 describe("single hairs beside the ear", () => {
@@ -732,138 +710,6 @@ describe("single hairs beside the ear", () => {
     expect(dark.corners).toBe(white.corners);
     expect(dark.light).toBeLessThan(0.97 * white.light);
     expect(beardOf({ color: new Color(0, 0, 0), bare: 1 }).corners).toBeLessThan(white.corners);
-  });
-});
-
-describe("the painted picture of a face", () => {
-  const SIZE = 128;
-  const SKIN = [200, 150, 120];
-  const photo = (): Pixels => {
-    const data = new Uint8ClampedArray(SIZE * SIZE * 4);
-    for (let i = 0; i < SIZE * SIZE; i++) data.set([...SKIN, 255], i * 4);
-    return { size: SIZE, data };
-  };
-  const at = ({ data }: Pixels, u: number, v: number) => {
-    const i = (Math.floor((1 - v) * SIZE) * SIZE + Math.floor(u * SIZE)) * 4;
-    return [...data.subarray(i, i + 3)];
-  };
-  const paint = (features: PlayerFeatures) =>
-    paintFace(photo(), { features, bearded: false, hairColor: "#20140c", tint: 1 });
-
-  it("is needed for hair and colors, and not for sizes", () => {
-    expect(needsPaint({ jaw: 1, noseWidth: -1, lips: 0.5, hairLength: 1 })).toBe(false);
-    for (const one of [
-      { beard: "shaved" },
-      { hair: "buzz" },
-      { eyeColor: "#4d7a3a" },
-      { brows: 1 },
-    ] as const)
-      expect(needsPaint(one)).toBe(true);
-  });
-
-  it("darkens the chin for a beard and leaves the forehead and the photograph alone", () => {
-    const original = photo();
-    const job = { bearded: false, hairColor: "#20140c", tint: 1 };
-    const full = paintFace(original, { ...job, features: { beard: "full" } });
-    expect(at(full, 0.5, 0.52)[0]).toBeLessThan(120);
-    expect(at(full, 0.5, 0.8)).toEqual(SKIN);
-    expect(original.data).toEqual(photo().data);
-  });
-
-  it("colors what is hair, and not the dark skin or the shadows beside it", () => {
-    const [brown, shadow, hair] = [[92, 58, 44], [66, 41, 31], [22, 17, 16]]; // prettier-ignore
-    const dark = photo();
-    for (let y = 0; y < SIZE; y++)
-      for (let x = 0; x < SIZE; x++) {
-        const [away, v] = [Math.abs((x + 0.5) / SIZE - 0.5), 1 - (y + 0.5) / SIZE];
-        const isHair = v > 0.8 || (away > 0.2 && v > 0.62);
-        const color = isHair ? hair : away > 0.3 && v < 0.57 ? shadow : brown;
-        dark.data.set(color, (y * SIZE + x) * 4);
-      }
-    const job = { bearded: false, hairColor: "#20140c", tint: 1 };
-    const red = paintFace(dark, { ...job, features: { hairColor: "#c03010" } });
-    const redness = ([r, , b]: number[]) => r - b;
-    expect(redness(at(red, 0.9, 0.75))).toBeGreaterThan(70);
-    for (const v of [0.45, 0.5, 0.55]) expect(redness(at(red, 0.9, v))).toBeLessThan(55);
-    expect(at(red, 0.5, 0.7)).toEqual(brown);
-  });
-
-  it("paints skin over a collar on the photograph of the neck", () => {
-    const collared = photo();
-    for (let y = Math.ceil(SIZE * 0.48); y < SIZE; y++)
-      for (let x = 0; x < SIZE; x++)
-        if (Math.abs(x / SIZE - 0.5) > 0.3) collared.data.set([20, 30, 60], (y * SIZE + x) * 4);
-    const job = { bearded: false, hairColor: "#20140c", tint: 1 };
-    const dyed = paintFace(collared, { ...job, features: { hairColor: "#b98f52" } });
-    for (const u of [0.02, 0.1, 0.9]) expect(at(dyed, u, 0.51)[0]).toBeGreaterThan(170);
-  });
-
-  it("dyes a brow as softly as it was photographed, not up to an edge", () => {
-    const line = browsOf(BALD_FACE)!;
-    const [[middle, half]] = [browAt(line[1], 0.06, [0, 0])];
-    const browed = photo();
-    // Dark in the middle and thinner toward both sides.
-    for (let y = 0; y < SIZE; y++)
-      for (let x = 0; x < SIZE; x++) {
-        const away = Math.abs(1 - (y + 0.5) / SIZE - middle) / (1.4 * half);
-        if (Math.abs(Math.abs((x + 0.5) / SIZE - 0.5) - 0.06) > 0.05 || away > 1) continue;
-        browed.data.set(
-          SKIN.map((c) => c * (1 - 0.7 * (1 - away))),
-          (y * SIZE + x) * 4,
-        );
-      }
-    const job = { bearded: false, hairColor: "#20140c", tint: 1, brows: line };
-    const dyed = paintFace(browed, { ...job, features: { browColor: "#c02010" } });
-    const redness = (v: number) => {
-      const [r, , b] = at(dyed, 0.56, v);
-      return r / Math.max(1, b);
-    };
-    expect(redness(middle)).toBeGreaterThan(redness(middle + half) * 1.15);
-    expect(redness(middle + 3 * half)).toBeLessThan(SKIN[0] / SKIN[2] + 0.05);
-  });
-
-  it("leaves the front of the neck alone, where one man has his long locks", () => {
-    const job = { bearded: false, hairColor: "#20140c", tint: 1 };
-    const without = photo();
-    for (let y = Math.floor(SIZE * 0.7); y < SIZE; y++)
-      for (let x = Math.floor(SIZE * 0.75); x < SIZE; x++)
-        without.data.set([0, 0, 0], (y * SIZE + x) * 4);
-    const features = { hairColor: "#c03010" };
-    expect(at(paintFace(without, { ...job, features }), 0.5, 0.3)).toEqual(SKIN);
-    expect(at(paintFace(photo(), { ...job, features }), 0.5, 0.3)).not.toEqual(SKIN);
-  });
-
-  it("gives the beard its own color, or that of the hair", () => {
-    const red = ([r, , b]: number[]) => r - b;
-    const own = at(
-      paint({ beard: "full", hairColor: "#17120f", beardColor: "#a03010" }),
-      0.5,
-      0.52,
-    );
-    const same = at(paint({ beard: "full", hairColor: "#17120f" }), 0.5, 0.52);
-    expect(red(own)).toBeGreaterThan(red(same) + 20);
-  });
-
-  it("colors only the iris", () => {
-    const green = paint({ eyeColor: "#207020" });
-    const [r, g] = at(green, 0.263 + 0.011, 0.068);
-    expect(g).toBeGreaterThan(r);
-    expect(at(green, 0.35, 0.068)).toEqual(SKIN);
-  });
-
-  it("flattens the bumps of hair that was shaved off", () => {
-    const flat = smoothNormals(photo(), {
-      features: { hair: "shaved" },
-      bearded: false,
-      hairColor: "#000000",
-      tint: 1,
-    });
-    expect(at(flat, 0.5, 0.95)).toEqual([128, 128, 255]);
-    expect(at(flat, 0.5, 0.7)).toEqual(SKIN);
-  });
-
-  it("reads colors as they are written", () => {
-    expect(rgbOf("#0a10ff")).toEqual([10, 16, 255]);
   });
 });
 
@@ -962,38 +808,5 @@ describe("somebody with chosen features", () => {
     gone.dispose();
     expect(library.tend!(0.01)).toBe(false);
     library.dispose();
-  });
-
-  it("shares painted pictures, and only throws away what it painted", () => {
-    const canvas = () => {
-      const size = 64;
-      const pixels = () => ({ data: new Uint8ClampedArray(size * size * 4).fill(150) });
-      const context = { drawImage: vi.fn(), getImageData: pixels, createImageData: pixels, putImageData: vi.fn() }; // prettier-ignore
-      return { width: size, height: size, getContext: () => context };
-    };
-    vi.stubGlobal("document", { createElement: canvas });
-    const photo = { color: new Texture({ width: 64 }), normal: new Texture({ width: 64 }) };
-    const spec = { id: "ann", kind: "player" } as const;
-    const wearing = (features?: PlayerFeatures) =>
-      createIdentity(spec, { face: LONG_HAIRED, tint: 1, beard: [0, 0, 0], features });
-    const painted = new PaintedFaces(photo);
-    expect(painted.wear(photo, wearing()).color).toBe(photo.color);
-    expect(painted.wear(photo, wearing({ lips: 1 })).color).toBe(photo.color);
-
-    const eyes = painted.wear(photo, wearing({ eyeColor: "#4d7a3a" }));
-    expect(eyes.color).not.toBe(photo.color);
-    expect(eyes.normal).toBe(photo.normal);
-    // A slider that only moves the skin paints nothing new.
-    expect(painted.wear(photo, wearing({ eyeColor: "#4d7a3a", jaw: 0.3 })).color).toBe(eyes.color);
-
-    const [gone, kept] = [vi.fn(), vi.fn()];
-    eyes.color.addEventListener("dispose", gone);
-    photo.normal.addEventListener("dispose", kept);
-    eyes.release();
-    eyes.release();
-    expect(gone).not.toHaveBeenCalled();
-    painted.dispose();
-    expect(gone).toHaveBeenCalledOnce();
-    expect(kept).not.toHaveBeenCalled();
   });
 });

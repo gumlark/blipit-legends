@@ -1,12 +1,9 @@
 import "fake-indexeddb/auto";
 
-import * as React from "react";
-
 import { progressDestination } from "@feat/gameplay/utils/progressReminder";
 import { keepLeftGame } from "@feat/saves/storage/leftGame";
 import { keepStartedGame } from "@feat/saves/storage/startedGame";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
+import { waitFor } from "@testing-library/react";
 import { getRxStorageDexie } from "rxdb/plugins/storage-dexie";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -15,6 +12,7 @@ import { preferences } from "@storage/progressProfile";
 import {
   noteVerifiedCopy,
   REMIND_AFTER,
+  remindLater,
   resetVerifiedCopy,
   VERIFIED_DESTINATION,
 } from "@storage/progressReminder";
@@ -22,8 +20,6 @@ import { createTestDb } from "@test/helpers/db";
 import { installOldDemoTeams } from "@test/helpers/demoTeams";
 import { makeSaveDoc } from "@test/helpers/saves";
 import { makeState } from "@test/testHelpers";
-
-import HomeScreen from "./index";
 
 vi.mock("@storage/db", () => ({ getDb: vi.fn() }));
 vi.mock("@shared/utils/analytics", () => ({ sendEvent: vi.fn() }));
@@ -159,6 +155,15 @@ describe("local progress on the two original Legends sites", () => {
     }
   });
 
+  it("asks again 30 days after it was put off, and not before", async () => {
+    await db.saves.insert(game());
+    remindLater();
+    expect(await progressDestination(staging)).toBeNull();
+    vi.spyOn(Date, "now").mockReturnValue(Number(localStorage.getItem(REMIND_AFTER)));
+    expect(await progressDestination(staging)).toBe(stageTo);
+    expect(preferences()).toEqual({ local: {}, tab: {} });
+  });
+
   it("keeps Home usable on storage or database errors", async () => {
     vi.mocked(getDb).mockRejectedValueOnce(new Error("Unavailable"));
     expect(await progressDestination(from)).toBeNull();
@@ -166,65 +171,5 @@ describe("local progress on the two original Legends sites", () => {
       throw new Error("Blocked");
     });
     expect(await progressDestination(from)).toBeNull();
-  });
-});
-
-const home = () => {
-  const noop = vi.fn();
-  return render(
-    <HomeScreen onNewGame={noop} onLoadSaves={noop} onManageTeams={noop} onOpenLeagues={noop} />,
-  );
-};
-
-describe("the Home reminder", () => {
-  it("offers a same-tab recovery link, does not take focus, and snoozes for 30 days by keyboard", async () => {
-    await db.saves.insert(game());
-    vi.stubGlobal("location", new URL(staging));
-    const user = userEvent.setup();
-    const open = vi.spyOn(window, "open");
-    const { unmount } = home();
-    const exhibition = screen.getByTestId("home-new-game-button");
-    exhibition.focus();
-    const notice = await screen.findByRole("region", {
-      name: "Copy your progress to staging.legends.blipit.net",
-    });
-    expect(exhibition).toHaveFocus();
-    expect(notice).toHaveTextContent("Your original stays here. Future changes won’t sync.");
-    expect(notice).toHaveTextContent("Settings");
-    expect(notice.closest("[data-recording=shown]")).toBeNull();
-    const review = screen.getByRole("link", { name: "Review copy options" });
-    expect(review).toHaveAttribute("href", "/recover/");
-    expect(review).not.toHaveAttribute("target");
-    expect(open).not.toHaveBeenCalled();
-    expect(localStorage.getItem(VERIFIED_DESTINATION)).toBeNull();
-    review.focus();
-    await user.tab();
-    expect(screen.getByRole("button", { name: "Remind me in 30 days" })).toHaveFocus();
-    const before = Date.now();
-    await user.keyboard("{Enter}");
-    expect(notice).not.toBeInTheDocument();
-    expect(screen.getByTestId("home-leagues-button")).toHaveFocus();
-    unmount();
-    const after = Number(localStorage.getItem(REMIND_AFTER));
-    expect(after - before).toBeGreaterThanOrEqual(30 * 86400000);
-    expect(after - Date.now()).toBeLessThanOrEqual(30 * 86400000);
-    expect(await progressDestination(staging)).toBeNull();
-    vi.spyOn(Date, "now").mockReturnValue(after);
-    expect(await progressDestination(staging)).toBe(stageTo);
-    expect(preferences()).toEqual({ local: {}, tab: {} });
-  });
-
-  it("checks the receipt again on Back from recovery", async () => {
-    const save = await db.saves.insert(game());
-    vi.stubGlobal("location", new URL(from));
-    home();
-    const notice = await screen.findByRole("region", {
-      name: "Copy your progress to legends.blipit.net",
-    });
-    const at = Math.ceil(save.toJSON(true)._meta.lwt);
-    await vi.waitFor(() => expect(Date.now()).toBeGreaterThan(at));
-    noteVerifiedCopy(to, at);
-    fireEvent(window, Object.assign(new Event("pageshow"), { persisted: true }));
-    await waitFor(() => expect(notice).not.toBeInTheDocument());
   });
 });

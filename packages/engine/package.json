@@ -8,7 +8,8 @@
   "sideEffects": false,
   "exports": {
     ".": "./src/index.ts",
-    "./testing": "./src/testing/index.ts"
+    "./testing": "./src/testing/index.ts",
+    "./testing/onlyInIntegration": "./src/testing/onlyInIntegration.ts"
   },
   "scripts": {
     "test": "vitest run",

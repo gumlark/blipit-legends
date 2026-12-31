@@ -4,6 +4,7 @@ import { reportDecisions } from "@feat/gameplay/analytics/managerDecisions";
 import { reportCommand } from "@feat/gameplay/analytics/timePlayed";
 import type { ContextValue, DecisionType } from "@feat/gameplay/context/index";
 import { GameContext } from "@feat/gameplay/context/index";
+import { playDecisionChime } from "@feat/gameplay/utils/announce";
 import { sendEvent } from "@shared/utils/analytics";
 import { act, fireEvent, render, renderHook, screen } from "@testing-library/react";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -474,6 +475,23 @@ describe("DecisionPanel — service worker notification paths", () => {
         tag: "manager-decision",
       }),
     );
+  });
+
+  it("chimes once for a question, and closes its notification with the answer", async () => {
+    const asked = makeContextValue({ pendingDecision: { kind: "bunt" } });
+    const show = (value: ContextValue) => (
+      <GameContext.Provider value={value}>
+        <DecisionPanel strategy="balanced" />
+      </GameContext.Provider>
+    );
+    const { rerender } = render(show(asked));
+    // The page is drawn again, as at every tick of the clock.
+    rerender(show({ ...asked }));
+    expect(playDecisionChime).toHaveBeenCalledOnce();
+    mockNotifs[0].close.mockClear();
+    await act(async () => rerender(show({ ...asked, pendingDecision: null })));
+    expect(mockNotifs[0].close).toHaveBeenCalled();
+    expect(playDecisionChime).toHaveBeenCalledOnce();
   });
 
   it("handles steal SW notification action", () => {

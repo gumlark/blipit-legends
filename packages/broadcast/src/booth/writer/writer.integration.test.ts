@@ -1,0 +1,145 @@
+import type { State } from "@feat/gameplay/context/index";
+import type { PitchEvent } from "@feat/gameplay/context/playEvents";
+import { beforeAll, describe, expect, it } from "vitest";
+
+import type { PlayedGame } from "@test/helpers/broadcast";
+import { makeMatchupState, playGame } from "@test/helpers/broadcast";
+
+import type { SpokenBeat } from "../testing/transcript";
+import { aboutTheGame, makeNamedMatchup, narrate } from "../testing/transcript";
+import { countWords, scoreWords } from "./tokens";
+import { estimateSeconds, spell } from "./words";
+
+const SEEDS = [1, 2, 3, 4, 5, 6];
+
+interface Aired {
+  initial: State;
+  game: PlayedGame;
+  tv: SpokenBeat[];
+  radio: SpokenBeat[];
+}
+let aired: Aired[] = [];
+
+// One step at a time, because the limit on a step also has to hold on GitHub's slowest machines.
+beforeAll(() => {
+  aired = SEEDS.map((seed) => {
+    // Every fourth game uses stock rosters, which have positions but no player names.
+    const initial = seed % 4 === 0 ? makeMatchupState() : makeNamedMatchup(seed);
+    return { initial, game: playGame(seed, initial), tv: [], radio: [] };
+  });
+});
+beforeAll(() => {
+  for (const a of aired) a.tv = narrate(a.game.events, a.initial);
+});
+beforeAll(() => {
+  for (const a of aired) a.radio = narrate(a.game.events, a.initial, { style: "radio" });
+});
+
+const allBeats = () => aired.flatMap((a) => [...a.tv, ...a.radio]);
+const textOf = (beat: SpokenBeat) => beat.lines.map((l) => l.text).join(" ");
+const pitchBeats = (beat: SpokenBeat["beat"]) =>
+  allBeats().filter((b) => b.beat === beat && b.event.kind === "pitch") as (SpokenBeat & {
+    event: PitchEvent;
+  })[];
+
+describe("commentary writer over complete games", () => {
+  it("never leaves a template hole, a stray symbol or a player id on air", () => {
+    for (const beat of allBeats()) {
+      for (const { text } of beat.lines) {
+        expect(text).not.toMatch(/[{}_]|undefined|null|NaN|\d|\s\s|\bthe the\b/);
+        expect(text).toMatch(/^"?[A-Z].*[.!?…]"?$/);
+      }
+    }
+  });
+
+  it("does not assume anyone's pronouns", () => {
+    for (const beat of aboutTheGame(allBeats())) {
+      expect(textOf(beat)).not.toMatch(/\b(he|him|his|she|her|hers)\b/i);
+    }
+  });
+
+  it("calls the count that is on the board", () => {
+    const counts = [0, 1, 2, 3].flatMap((b) => [0, 1, 2].map((s) => countWords(b, s)));
+    for (const { event, lines } of pitchBeats("result")) {
+      if (event.result) continue;
+      const said = lines.map((l) => l.text.toLowerCase()).join(" ");
+      const right = countWords(event.after.balls, event.after.strikes);
+      for (const count of counts) if (count !== right) expect(said).not.toContain(count);
+    }
+  });
+
+  it("calls the outs and the score that follow from the play", () => {
+    const wrongScore = /\b(\w+) to (nothing|\w+)\b/g;
+    for (const { event, lines } of pitchBeats("result")) {
+      if (!event.result) continue;
+      const said = lines.map((l) => l.text.toLowerCase()).join(" ");
+      const outs = event.before.outs + event.outs;
+      if (outs !== 1) expect(said).not.toMatch(/\bone out\b/);
+      if (outs !== 2) expect(said).not.toContain("two down");
+      if (event.endsHalf === false)
+        expect(said).not.toMatch(/side is retired|side retired|three out|\binning\b/);
+      if (event.runs === 0) continue;
+      const [a, h] = event.after.score;
+      for (const [, hi, lo] of said.matchAll(wrongScore)) {
+        const isScore = Array.from({ length: 40 }, (_, n) => spell(n)).includes(hi);
+        if (isScore)
+          expect(`${hi} to ${lo}`).toBe(a === h ? `${spell(a)} to ${lo}` : scoreWords(a, h));
+      }
+    }
+  });
+
+  it("names only players who are in the game", () => {
+    for (const { tv, initial } of aired.filter((a) => a.initial.gameInstanceId)) {
+      const known = new Set(
+        initial.playerOverrides.flatMap((team) =>
+          Object.values(team).flatMap((p) => p.nickname?.split(" ") ?? []),
+        ),
+      );
+      const batterCalls = tv.filter((b) => b.beat === "matchup");
+      for (const { event, lines } of batterCalls) {
+        const id = (event as PitchEvent).batterId;
+        const name = initial.playerOverrides[event.battingTeam][id]?.nickname ?? "";
+        const last = name.split(" ").pop()!;
+        expect(known.has(last)).toBe(true);
+        expect(lines.map((l) => l.text).join(" ")).toContain(last);
+      }
+    }
+  });
+
+  it("gets the final score and the winner right", () => {
+    for (const { tv, game } of aired) {
+      const last = textOf(tv.filter((b) => b.beat === "final").pop()!).toLowerCase();
+      const [a, h] = game.final.score;
+      expect(last).toContain(` ${spell(Math.max(a, h))}, `);
+      const loser = Math.min(a, h);
+      expect(last).toContain(` ${loser === 0 ? "nothing" : spell(loser)}.`);
+    }
+  });
+
+  it("keeps to the time it is given, except for the call itself", () => {
+    for (const { lines, request } of allBeats()) {
+      if (lines.length < 2) continue;
+      const seconds = lines.reduce((sum, l) => sum + estimateSeconds(l.text), 0);
+      expect(seconds).toBeLessThanOrEqual(request.available + 0.001);
+    }
+  });
+
+  it("stays varied across a game", () => {
+    for (const { tv } of aired) {
+      const color = aboutTheGame(tv).flatMap((b) => b.lines.filter((l) => l.speaker === "color"));
+      const texts = color.map((l) => l.text);
+      // Jim does not repeat himself in close succession, and rarely at all.
+      texts.forEach((t, i) => expect(texts.slice(i + 1, i + 9)).not.toContain(t));
+      expect(new Set(texts).size / texts.length).toBeGreaterThan(0.75);
+      const calls = tv.flatMap((b) => b.lines.map((l) => l.text));
+      calls.forEach((t, i) => expect(calls[i + 1]).not.toBe(t));
+    }
+  });
+
+  it("leaves more silence on television than on radio", () => {
+    for (const { tv, radio } of aired) {
+      const words = (beats: SpokenBeat[]) => beats.map(textOf).join(" ").length;
+      expect(words(tv)).toBeLessThan(words(radio) * 0.9);
+    }
+  });
+});

@@ -4,27 +4,31 @@ import type { Mesh, MeshStandardMaterial } from "three";
 import { Scene } from "three";
 import { expect, it } from "vitest";
 
-import { playGame } from "@test/helpers/broadcast";
-
+import { handPitch, handState } from "../../testing/handPlays.testHelper";
 import { buildPlayScript } from "../../timeline/buildScript";
 import { battingSide } from "../../timeline/cast";
+import type { PlayScript } from "../../timeline/playScript";
 import { LooseBat } from "./LooseBat";
 import { personId } from "./rosters";
+
+/** Hitters who let go of the bat: one after the other, from the top of the order. */
+const drops = (["single", "walk", "double", "single", "fly_out", "walk"] as const).map(
+  (result, batter) => {
+    const before = handState({ batterIndex: [batter, 0] });
+    return buildPlayScript(handPitch({ before, result }), { stage: null, pacing: "realistic" });
+  },
+);
+const hitterOf = ({ actors }: PlayScript) => actors.find(({ role }) => role === "batter")!;
 
 it.each(["L", "R"] as const)(
   "a dropped bat falls from the hand that had the knob, batting %s",
   (side) => {
-    const drops = playGame(42)
-      .events.filter((e) => e.kind === "pitch" && battingSide(e.before, e.batterId) === side)
-      .map((event) => buildPlayScript(event, { stage: null, pacing: "realistic" }))
-      .filter((script) => {
-        const until = script.actors.find((a) => a.role === "batter")?.equipment.batUntil;
-        return until !== undefined && until < script.duration;
-      })
-      .slice(0, 4);
-    expect(drops.length).toBeGreaterThan(1);
-    for (const script of drops) {
-      const batter = script.actors.find((a) => a.role === "batter")!;
+    const own = drops.filter(
+      (script) => battingSide(script.event.before, hitterOf(script).playerId!) === side,
+    );
+    expect(own.length).toBeGreaterThan(1);
+    for (const script of own) {
+      const batter = hitterOf(script);
       const dropped = batter.equipment.batUntil!;
       const scene = new Scene();
       const bat = new LooseBat(scene);
@@ -45,11 +49,10 @@ it("a dropped bat keeps the color it had in the hitter's hands", () => {
   const scene = new Scene();
   const bat = new LooseBat(scene);
   const colors = new Set<number>();
-  for (const event of playGame(42).events.filter((e) => e.kind === "pitch")) {
-    const script = buildPlayScript(event, { stage: null, pacing: "realistic" });
-    const batter = script.actors.find((a) => a.role === "batter")!;
-    const dropped = batter.equipment.batUntil;
-    if (dropped === undefined || dropped >= script.duration) continue;
+  for (const script of drops) {
+    const { event } = script;
+    const batter = hitterOf(script);
+    const dropped = batter.equipment.batUntil!;
     bat.update(script, dropped);
     const id = personId(event.before, batter.team!, batter.playerId!);
     const { material } = scene.children[0] as Mesh<never, MeshStandardMaterial>;

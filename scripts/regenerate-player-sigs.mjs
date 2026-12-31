@@ -1,11 +1,11 @@
 #!/usr/bin/env node
 /**
- * @deprecated Prefer `scripts/regenerate-fixtures.test.ts` which uses the REAL
- * TypeScript source functions via `yarn vitest run scripts/regenerate-fixtures.test.ts`.
+ * @deprecated Prefer `scripts/regenerate-fixtures.ts` which uses the REAL
+ * TypeScript source functions via `yarn tsx scripts/regenerate-fixtures.ts`.
  * That approach is always in sync with the actual app code and requires no
  * manual reimplementation of hash formulas.
  *
- * This script is kept as a fallback for environments where vitest is not
+ * This script is kept as a fallback for environments where tsx is not
  * available (e.g. outside the repo root).
  *
  * Regenerates player `sig` fields in all E2E fixture JSON files.

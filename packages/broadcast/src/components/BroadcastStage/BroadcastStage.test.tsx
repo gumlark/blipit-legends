@@ -8,13 +8,13 @@ import { act, render } from "@testing-library/react";
 import { ThemeProvider } from "styled-components";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
-import { makeMatchupState, playGame } from "@test/helpers/broadcast";
-
 import { useBroadcastAnalytics } from "../../analytics/useBroadcastAnalytics";
 import { playOfTheGame, rememberPlays } from "../../highlights/bestPlays";
+import { story } from "../../highlights/story.testHelper";
 import { useBroadcastLoop, useBroadcastScene } from "../../hooks/useBroadcastScene";
 import { useBroadcastSound } from "../../hooks/useBroadcastSound";
 import type { BroadcastScene } from "../../renderer/scene/BroadcastScene";
+import { handState } from "../../testing/handPlays.testHelper";
 import BroadcastOverlay from "../BroadcastOverlay/index";
 import { BROADCAST_SETTINGS_KEY, DEFAULT_BROADCAST_SETTINGS } from "../settings";
 import BroadcastStage, { type BroadcastStageProps } from ".";
@@ -68,8 +68,9 @@ const props: BroadcastStageProps = {
   bestPlays: { plays: [], partial: false },
   onUnavailable: vi.fn(),
 };
+/** Under way, so that nobody has to walk on and be introduced. */
 const context: ContextValue = {
-  ...makeMatchupState(),
+  ...handState({ inning: 2 }),
   log: [],
   dispatchLog: vi.fn(),
   dispatch: vi.fn(),
@@ -201,11 +202,11 @@ it("tells the big screen how far the commercial has been read, line by line", as
 });
 
 it.each([
-  ["from the first sight of the park", { introduced: false }, true],
-  ["no longer once the teams were introduced", { introduced: true }, false],
+  ["from the first sight of the park", { introduced: false, inning: 1 }, true],
+  ["no longer once the teams were introduced", { introduced: true, inning: 1 }, false],
   ["not in a game that is under way", { introduced: false, inning: 2 }, false],
-])("welcomes people on the big screen %s", async (_, { introduced, ...change }, opening) => {
-  const game = { ...context, gameInstanceId: "game-1", ...change };
+])("welcomes people on the big screen %s", async (_, { introduced, inning }, opening) => {
+  const game = { ...context, gameInstanceId: "game-1", inning };
   localStorage.setItem("broadcastIntroduced", JSON.stringify(introduced ? ["game-1"] : []));
   await act(async () => render(stage(game)));
   expect(setScoreboard.mock.lastCall![0]).toMatchObject({ opening });
@@ -301,8 +302,13 @@ it.each([
 );
 
 it("follows the last out with the play of the game, and shows the score as it stood", async () => {
-  const { events, final } = playGame(42);
-  const last = events[events.length - 1];
+  const events = story(
+    { inning: 7, atBat: 1, score: [1, 0], result: "homerun" },
+    { inning: 8, atBat: 1, score: [1, 1], result: "homerun" },
+    { inning: 9, atBat: 0, score: [1, 2], result: "strikeout", already: 2 },
+  );
+  const last = events[2];
+  const final = last.after;
   const bestPlays = { plays: rememberPlays([], events), partial: false };
   const biggest = playOfTheGame(bestPlays, last)!;
   const during: ContextValue = { ...context, ...last.before };

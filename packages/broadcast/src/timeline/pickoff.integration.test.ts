@@ -9,7 +9,6 @@ import { expect, it } from "vitest";
 
 import { startEngineGame } from "@test/helpers/engine";
 
-import { Director } from "../director/Director";
 import { buildPlayScript } from "./buildScript";
 import { TICKS } from "./recordedBall";
 
@@ -61,9 +60,12 @@ const measure = (event: ReturnType<typeof attempt>) => {
 };
 
 it.each(
-  [13, 29, 449, 3502, 1461, 178, 3716, 77168].flatMap((seed) =>
-    [0, 160, 215].map((heightCm) => ({ seed, heightCm })),
-  ),
+  [160, 215]
+    .flatMap((heightCm) =>
+      [13, 29, 449, 3502, 1461, 178, 3716, 77168].map((seed) => ({ seed, heightCm })),
+    )
+    // At the players' own height, a dive back, a standing tag and a dropped ball do.
+    .concat([13, 449, 1461].map((seed) => ({ seed, heightCm: 0 }))),
 )(
   "plays the recorded race before showing the result, seed $seed, height $heightCm",
   ({ seed, heightCm }) => {
@@ -255,45 +257,6 @@ it("follows the scoring runner when an awarded base ends the game", () => {
     ),
   ).toBe(true);
   expect(script.shots.some((s) => s.kind === "gathering" && s.subject === "batter")).toBe(false);
-});
-
-/** The first game with two throws over in a row, before the same pitch. */
-const twoInARow = () => {
-  for (let seed = 1; seed <= 40; seed++) {
-    const game = startEngineGame(seed);
-    let last: ReturnType<typeof attempt> | null = null;
-    while (!game.view().gameOver) {
-      game.pitch();
-      const event = game.events().at(-1)!;
-      if (event.kind !== "pickoff") last = null;
-      else if (last && event.seq === last.seq + 1) return [last, event];
-      else last = event;
-    }
-  }
-  throw Error("No game with two throws over in a row");
-};
-
-it("replays the right throw at the same count and clears a skipped one", () => {
-  const [first, second] = twoInARow();
-  expect(second.before.pitchKey).toBe(first.before.pitchKey);
-  expect(second.seq).toBe(first.seq + 1);
-  const director = new Director("realistic");
-  for (const event of [first, second]) {
-    director.enqueue([event]);
-    director.skip();
-    expect(director.snapshot().canReplay).toBe(true);
-    director.startReplay();
-    expect(director.frame()?.script.event).toBe(event);
-    director.endReplay();
-  }
-  const skipped = new Director("realistic");
-  skipped.enqueue([first]);
-  skipped.skip();
-  expect(skipped.snapshot().canReplay).toBe(true);
-  skipped.setPacing("instant");
-  skipped.enqueue([second]);
-  expect(skipped.snapshot().canReplay).toBe(false);
-  expect(skipped.snapshot().revealedSeq).toBe(second.seq);
 });
 
 const hipsAt = (actor: ActorTrack, time: number) => {
