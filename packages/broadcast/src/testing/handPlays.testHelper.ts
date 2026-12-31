@@ -98,8 +98,8 @@ export const move = (
   ...(outAt !== undefined && { outAt }),
 });
 
-/** What everybody does on an ordinary play of that kind: no heroics, no mistakes. */
-const usualMoves = (state: State, result: Result | null): RunnerMove[] => {
+/** What those do who have to on an ordinary play of that kind: no heroics, no mistakes. */
+const forcedMoves = (state: State, result: Result | null): RunnerMove[] => {
   if (result === null) return [];
   const on = ([2, 1, 0] as const).filter((base) => state.baseLayout[base]);
   const go = (from: BaseIndex, by: number) =>
@@ -123,6 +123,16 @@ const usualMoves = (state: State, result: Result | null): RunnerMove[] => {
   if (result === "sacrifice_fly") return [move(state, 2, "home"), out];
   if (result === "sacrifice_bunt") return [...on.map((base) => go(base, 1)), out];
   return [out];
+};
+
+/** The game's events name the runners who stay where they are, too. */
+const usualMoves = (state: State, result: Result | null): RunnerMove[] => {
+  const moves = forcedMoves(state, result);
+  if (result === null) return moves;
+  const stay = ([2, 1, 0] as const).filter(
+    (base) => state.baseLayout[base] && !moves.some(({ from }) => from === base),
+  );
+  return [...stay.map((base) => move(state, base, base)), ...moves];
 };
 
 /** Where everybody is once these moves are done. */
