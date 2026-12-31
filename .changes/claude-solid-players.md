@@ -14,3 +14,4 @@ level: minor
 - When a throw hits a runner who stopped at first, the replay shows the ball bouncing off him there before he decides whether to run again.
 - A player who falls now braces with his own weight and build. His elbow stays above the dirt as he rolls to get up.
 - After a throw from one knee, the fielder follows through past the planted knee without putting an arm through the leg.
+- When a fielder drops a catch on landing, he turns to pick up the ball at the end of the slide without jumping forward.

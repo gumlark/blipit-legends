@@ -938,16 +938,20 @@ const steppingAt = (track: ActorTrack, t: number): BodyPose => {
     // Footwork turns the hips with the path. Holding the earlier catch at
     // its old world yaw as well would count that turn twice and can switch
     // the shortest arc halfway through a catch-to-throw transition.
-    const old =
-      isLocomotion(previous.motion) || (change.steps && !runsOn && change.steps.turn !== 0)
-        ? ridingRoot(track, start.t, root)
-        : runsOn
-          ? sampleRoot(track, start.t - 1e-4)
-          : carriedRoot(track, start.t, root);
+    // A slide hands its displacement to the path at the pivot. Rebase in
+    // the first frame of the turn so the hips turn about the exit point.
+    // Using the new path origin with the old pose adds the whole slide twice.
+    const travelling = isLocomotion(previous.motion);
+    const pivot = !travelling && !runsOn && change.steps?.turn ? change.steps.from : undefined;
+    const old = travelling
+      ? ridingRoot(track, start.t, root)
+      : runsOn || pivot
+        ? sampleRoot(track, start.t - 1e-4)
+        : carriedRoot(track, start.t, root);
     const outgoing = rebasePose(
       equip(segmentPose(track, previous, t, old), previous),
       old,
-      root,
+      pivot ?? root,
       scale,
     );
     // Let it ride along with the new motion, so the crossfade adds no speed of its own.
