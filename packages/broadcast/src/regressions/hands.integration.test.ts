@@ -2,7 +2,7 @@ import type { Vec3 } from "@blipit/scene3d/field/geometry";
 import { REST_SKELETON } from "@blipit/scene3d/motion/skeleton";
 import { jointPositions, solvePose } from "@blipit/scene3d/motion/solver";
 import { multiply, rotate } from "@blipit/scene3d/motion/vec";
-import { handPoint, sampleActor, sampleBall, toWorld } from "@blipit/scene3d/timeline/sampling";
+import { handPoints, sampleActor, sampleBall, toWorld } from "@blipit/scene3d/timeline/sampling";
 import type { ActorTrack } from "@blipit/scene3d/timeline/types";
 import { beforeAll, expect, it } from "vitest";
 
@@ -53,8 +53,10 @@ const throwPastBatter = (script: PlayScript): void => {
   elbowRoom.push({ where: label(script, "C", segment.t0), metres });
 };
 
-const gripsOf = (track: ActorTrack, t: number) =>
-  (["glove", "throwing"] as const).map((hand) => handPoint(track, t, hand));
+const gripsOf = (track: ActorTrack, t: number) => {
+  const { glove, throwing } = handPoints(track, t);
+  return [glove, throwing];
+};
 
 const watchBall = (script: PlayScript): void =>
   script.ball.forEach((held, i) => {
@@ -90,8 +92,7 @@ const mittBend = (track: ActorTrack, t: number): number => {
 };
 
 /** Heading of the face over the field, radians. */
-const gaze = (track: ActorTrack, t: number): number => {
-  const { root, pose } = sampleActor(track, t);
+const gaze = ({ root, pose }: ReturnType<typeof sampleActor>): number => {
   const { rotations } = solvePose(pose, REST_SKELETON);
   const spine = ["spine_01", "spine_02", "spine_03", "neck_01", "head"] as const;
   const head = spine.reduce((q, bone) => multiply(q, rotations[bone]), rotations.pelvis);
@@ -106,12 +107,13 @@ const measure = (script: PlayScript, track: ActorTrack): void => {
         wrists.push({ where: label(script, track.role, t), bend: mittBend(track, t) });
     if (watch)
       for (let t = Math.max(t0 + 0.4, t1 - 0.5); t < t1; t += FRAME * 3) {
-        const { at, yaw } = sampleActor(track, t).root;
+        const frame = sampleActor(track, t);
+        const { at, yaw } = frame.root;
         const home = Math.atan2(watch[0] - at[0], watch[1] - at[1]);
         const twisted = Math.max(0, Math.abs(degreesBetween(home, yaw)) - NECK);
         eyes.push({
           where: label(script, track.role, t),
-          off: Math.abs(degreesBetween(home, gaze(track, t))) - twisted,
+          off: Math.abs(degreesBetween(home, gaze(frame))) - twisted,
         });
       }
   }

@@ -2,28 +2,33 @@ import type { Character, CharacterLibrary, TeamLook } from "@blipit/scene3d/rend
 import { Group, PerspectiveCamera } from "three";
 import { expect, it } from "vitest";
 
+import { playGame } from "@test/helpers/broadcast";
 import { takeTurn } from "@test/helpers/takeTurn";
 
 import { ActorPool } from "../renderer/scene/ActorPool";
-import { filmGame, label } from "./games.testHelper";
+import { buildPlayScript } from "../timeline/buildScript";
+import { type Stage, stageAfter } from "../timeline/stage";
+import { label } from "./games.testHelper";
 
 const look: TeamLook = {
   primary: "#123456",
   secondary: "#ffffff",
   home: true,
   abbreviation: "HOM",
-} as TeamLook;
+};
 
-const library = {
-  create: (): Character =>
-    ({
-      object: new Group(),
-      setDistance: () => {},
-      applyPose: () => {},
-      setBat: () => {},
-      dispose: () => {},
-    }) as unknown as Character,
-} as unknown as CharacterLibrary;
+const library: CharacterLibrary = {
+  create: (): Character => ({
+    object: new Group(),
+    scale: 1,
+    setDistance: () => {},
+    applyPose: () => {},
+    setBat: () => {},
+    dispose: () => {},
+  }),
+  welcome: async () => {},
+  dispose: () => {},
+};
 
 /** Reported: the game stops for good between innings. The clock waits for a cast to be built. */
 it.each([11, 42, 777])(
@@ -33,7 +38,11 @@ it.each([11, 42, 777])(
     const camera = new PerspectiveCamera(30, 1.78, 0.3, 900);
     const stuck: string[] = [];
     let stage = 0;
-    for (const script of filmGame(seed)) {
+    // Keep the cast and the previous stage, without retaining three whole films.
+    let prior: Stage | null = null;
+    for (const event of playGame(seed).events) {
+      const script = buildPlayScript(event, { stage: prior, pacing: "realistic" });
+      prior = stageAfter(script);
       await takeTurn();
       let frames = 0;
       while (pool.prepare(script) && frames <= script.actors.length) {

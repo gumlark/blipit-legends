@@ -60,18 +60,18 @@ interface Moment {
   t: number;
 }
 
-describe("arms, hands and gloves stay out of their owner's body", () => {
-  let scripts: PlayScript[];
-  let parts: PartSet;
-  beforeAll(async () => {
-    parts = await loadParts();
-    scripts = [...filmGame(42), ...filmGame(7)];
-  });
-  afterAll(() => {
-    vi.unstubAllGlobals();
-    vi.restoreAllMocks();
-  });
+let scripts: PlayScript[];
+let parts: PartSet;
+beforeAll(async () => {
+  parts = await loadParts();
+  scripts = [...filmGame(42), ...filmGame(7)];
+});
+afterAll(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
 
+describe("arms, hands and gloves stay out of their owner's body", () => {
   const momentsOf = (way: Way, hand: "L" | "R"): Moment[] => {
     const all = scripts.flatMap((script) =>
       script.actors.flatMap((track) =>
@@ -126,7 +126,7 @@ describe("arms, hands and gloves stay out of their owner's body", () => {
 
 // Too rare for the games above: a ball that drops between two fielders.
 it.each(["field_shrug", "field_my_bad"] as const)("%s, by either hand", async (motion) => {
-  const check = new BodyCheck(await loadParts());
+  const check = new BodyCheck(parts);
   const fielders = filmGame(42)[0].actors.filter(({ role }) => role === "SS" || role === "CF");
   expect(fielders).toHaveLength(2);
   const deep: string[] = [];
@@ -214,18 +214,12 @@ describe("a bat and its owner", () => {
   }
 
   describe("a bat stays out of its owner", () => {
-    let scripts: PlayScript[];
-    let parts: PartSet;
     let library: Awaited<ReturnType<typeof loadCharacterLibrary>>;
     beforeAll(async () => {
-      parts = await loadParts();
       library = await loadCharacterLibrary({ quality: "high", baseUrl: "/" });
-      scripts = [...filmGame(42), ...filmGame(7)];
     });
     afterAll(() => {
       library.dispose();
-      vi.unstubAllGlobals();
-      vi.restoreAllMocks();
     });
 
     const momentsOf = (way: Way, side: "L" | "R"): Moment[] => {

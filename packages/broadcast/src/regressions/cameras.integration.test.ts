@@ -41,13 +41,14 @@ it.each([
       await takeTurn();
       script.shots.forEach((shot, i) => {
         const end = Math.min(script.shots[i + 1]?.t ?? Infinity, script.duration);
+        // getWorldDirection updates the camera matrix. Reuse the two vectors across frames.
         let facing: Vector3 | null = null;
+        let direction = new Vector3();
         let speed: number | null = null;
         let lens = 0;
         for (let time = shot.t; time < end; time += FRAME) {
           rig.update({ script, time, replaying: false }, "auto", FRAME);
-          camera.updateMatrixWorld();
-          const now = camera.getWorldDirection(new Vector3());
+          const now = camera.getWorldDirection(direction);
           if (facing) {
             const slide = (now.angleTo(facing) * 180) / Math.PI / camera.fov / FRAME;
             if (slide > HURRIED || (speed !== null && Math.abs(slide - speed) > ABRUPT))
@@ -57,6 +58,7 @@ it.each([
             if (Math.abs(zoom) > SNAP)
               problems.push(`${label(script, shot.kind, time)}: lens ${zoom.toFixed(1)}`);
           }
+          direction = facing ?? new Vector3();
           facing = now;
           lens = camera.fov;
         }
@@ -139,11 +141,11 @@ it.each([
     for (const seq of [0, 1, 2]) {
       const rig = new CameraRig(camera);
       const replay = { ...script, event: { ...event, seq } };
+      const name = label(script, `replay camera ${seq}`, contact);
+      const direction = new Vector3();
       for (let time = contact - 1; time < contact + 5; time += FRAME) {
         rig.update({ script: replay, time, replaying: true }, "auto", FRAME);
-        camera.updateMatrixWorld();
-        const name = label(script, `replay camera ${seq}`, contact);
-        const tilt = MathUtils.radToDeg(Math.asin(camera.getWorldDirection(new Vector3()).y));
+        const tilt = MathUtils.radToDeg(Math.asin(camera.getWorldDirection(direction).y));
         const seat = script.ball.find((b) => b.kind === "dead" && b.t0 <= time && b.at[1] > 1);
         // Close on the fans who got it, there is no horizon in the picture but no sky either.
         const fans = seat?.kind === "dead" && new Vector3(...seat.at).project(camera);
