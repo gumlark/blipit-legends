@@ -38,12 +38,20 @@ const withPinchHitters = (events: PlayEvent[]): PlayEvent[] =>
     return [change, { ...event, before: { ...before, lineupOrder } }];
   });
 
+/** The break in the middle of the seventh, when the grounds crew does most, if there is time. */
+const isStretch = (events: PlayEvent[]): boolean =>
+  [0, 1].every((team) => events.some((e) => e.inning === 7 && e.battingTeam === team));
+
 /** Reported: between innings players vanish or pop up, and then walk on or off the field. */
 it.each(PACES)(
   "nobody vanishes, pops up or jumps between innings, from a seat, %s",
   async (pacing) => {
-    const breaks = shareOf(pacing, byBreak(roundTheBreaks(playGame(42).events)));
+    const all = byBreak(roundTheBreaks(playGame(42).events));
+    const breaks = shareOf(pacing, all);
     expect(breaks.length).toBeGreaterThan(4);
+    const stretch = all.filter(isStretch);
+    expect(stretch).toHaveLength(1);
+    if (pacing === "realistic" && !breaks.includes(stretch[0])) breaks.push(stretch[0]);
     expect(await inEach(breaks, { pacing, fromStands: true })).toEqual([]);
   },
 );
@@ -55,6 +63,9 @@ it.each(PACES)(
     const replaced = all.filter((one) => one.some(({ kind }) => kind === "pinch_hitter"));
     const breaks = shareOf(pacing, replaced);
     expect(breaks.length).toBeGreaterThan(1);
+    // And one in which the game waits for no reason that shows.
+    const others = all.filter((one) => !replaced.includes(one));
+    breaks.push(shareOf(pacing, others)[1]);
     expect(await inEach(breaks, { pacing, fromStands: true, waits: 9 })).toEqual([]);
   },
 );

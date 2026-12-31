@@ -17,6 +17,7 @@ const ON_TELEVISION: Kinds = [
   [1, ended(/^strikeout$/)],
   [2, ({ kind }) => kind === "steal" || kind === "pickoff"],
   [2, ({ kind }) => kind !== "pitch" && kind !== "steal" && kind !== "pickoff"],
+  [1, ({ kind }) => kind === "pitching_change"],
 ];
 
 it.each(PACES)("nobody vanishes, pops up or jumps in a television picture, %s", async (pacing) => {
