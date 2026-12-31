@@ -156,17 +156,15 @@ test.describe("Pause / play button", { tag: "@desktop-only" }, () => {
 });
 
 test.describe("Leaving the page", { tag: "@desktop-only" }, () => {
-  test("device speech waits while its tab is hidden, and goes on afterwards", async ({ page }) => {
-    // Radio with recorded sound can keep playing in the background. Device speech cannot.
+  test("without recordings Classic pauses while hidden and resumes without browser speech", async ({
+    page,
+  }) => {
     await installVoices(page);
     await startGameViaPlayBall(page, { seed: "hidden-tab", pacing: "fast" });
     await openClassicPanel(page, "Broadcast settings");
     await openSettingsPage(page, "All volumes");
     await page.getByRole("button", { name: "Unmute announcements and PA" }).click();
     await page.getByRole("button", { name: "Close broadcast settings" }).click();
-    await expect
-      .poll(async () => (await spokenLines(page)).map(({ by }) => by), { timeout: 30_000 })
-      .toContain("device");
     await waitForLogLines(page, 5);
     const setHidden = (hidden: boolean) =>
       page.evaluate((value) => {
@@ -183,5 +181,6 @@ test.describe("Leaving the page", { tag: "@desktop-only" }, () => {
 
     await setHidden(false);
     await expect.poll(lines, { timeout: 10_000 }).toBeGreaterThan(left);
+    expect(await spokenLines(page)).toEqual([]);
   });
 });

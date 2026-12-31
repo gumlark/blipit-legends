@@ -279,9 +279,9 @@ describe("studio voices on trial", () => {
     localStorage.clear();
   });
 
-  it("begins on the device's voice and moves to the studio when the device keeps up", async () => {
+  it("uses silent captions until the studio can keep up", async () => {
     const early = createVoiceEngine({ output: () => null, pack: readyPack });
-    expect(early.kind).toBe("device");
+    expect(early.kind).toBe("silent");
     early.dispose();
     worker = new FakeWorker();
     const engine = await trial(...Array<number>(5).fill(500));
@@ -345,8 +345,19 @@ describe("studio voices on trial", () => {
     // The settings still name the voice of the game.
     expect(engine.kind).toBe("recorded");
     engine.dispose();
-    // A game that the device calls from the start says it like any other line.
-    const device = createVoiceEngine({ output: () => null, onKindChange });
+    // With no recordings and no studio pack, captions still have time to be read.
+    const automatic = createVoiceEngine({ output: () => null });
+    expect(automatic.kind).toBe("silent");
+    const finished = vi.fn();
+    void automatic.speak(line("Strike one."), never()).then(finished);
+    await vi.advanceTimersByTimeAsync(100);
+    expect(finished).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(finished).toHaveBeenCalledWith(true);
+    expect(said).toEqual([]);
+    automatic.dispose();
+    // Only an explicit request can use the device's speech API.
+    const device = createVoiceEngine({ output: () => null, prefer: "device", onKindChange });
     device.setVolume(1);
     const aloud = device.speak({ ...line("Out at home!"), unrecorded: true }, never());
     await vi.advanceTimersByTimeAsync(5000);
@@ -358,7 +369,7 @@ describe("studio voices on trial", () => {
 
   it("gives a phone that is busy loading the stadium the time to catch up", async () => {
     const loading = Array<number>(8).fill(4000);
-    expect((await trial(...loading)).kind).toBe("device");
+    expect((await trial(...loading)).kind).toBe("silent");
     expect(onKindChange).not.toHaveBeenCalled();
     worker = new FakeWorker();
     const engine = await trial(...loading, 1300, 1300, 1300, 1300);
@@ -375,7 +386,7 @@ describe("studio voices on trial", () => {
     await flushPromises();
     worker.reply({ type: "ready" });
     await feed(engine, ...Array<number>(5).fill(500));
-    expect(engine.kind).toBe("device");
+    expect(engine.kind).toBe("silent");
     next();
     expect(engine.kind).toBe("neural");
   });
@@ -405,25 +416,25 @@ describe("studio voices on trial", () => {
 
   it("tries again next game when the device was only slow at first", async () => {
     const engine = await trial(...Array<number>(12).fill(6000), ...Array<number>(13).fill(1700));
-    expect(engine.kind).toBe("device");
-    expect(onKindChange).toHaveBeenCalledExactlyOnceWith("device", expect.stringContaining("slow"));
+    expect(engine.kind).toBe("silent");
+    expect(onKindChange).toHaveBeenCalledExactlyOnceWith("silent", expect.stringContaining("slow"));
     worker = new FakeWorker();
     createVoiceEngine({ output: () => null, pack: readyPack });
     await flushPromises();
     expect(worker.sent).toHaveLength(1);
   });
 
-  it("stays on the device's voice when it cannot, and does not try again next game", async () => {
+  it("stays silent on a slow device and remembers that next game", async () => {
     const engine = await trial(...Array<number>(25).fill(6000));
-    expect(engine.kind).toBe("device");
+    expect(engine.kind).toBe("silent");
     expect(worker.terminated).toBe(true);
-    expect(onKindChange).toHaveBeenCalledExactlyOnceWith("device", expect.stringContaining("slow"));
+    expect(onKindChange).toHaveBeenCalledExactlyOnceWith("silent", expect.stringContaining("slow"));
     expect(track).toHaveBeenLastCalledWith("broadcast_voices_failed", { reason: "slow" });
 
     worker = new FakeWorker();
     const next = createVoiceEngine({ output: () => null, pack: readyPack });
     await flushPromises();
-    expect(next.kind).toBe("device");
+    expect(next.kind).toBe("silent");
     expect(worker.sent).toEqual([]);
   });
 

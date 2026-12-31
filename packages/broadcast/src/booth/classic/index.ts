@@ -27,8 +27,7 @@ const openContext = (): AudioContext | null => {
 };
 
 /**
- * The recorded announcers for a game in the Classic view, or null if there are no recordings to be
- * had: then the browser's own voice calls the game, from start to end.
+ * Classic continues with its play log alone if the recordings cannot be used.
  */
 export const openClassicBooth = async (
   onTalking: (talking: boolean) => void,

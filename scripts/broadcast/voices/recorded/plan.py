@@ -1,8 +1,8 @@
 """Make reproducible alternate-take sheets from the game's own manifest. No audio is replaced.
 
 Use from the repository root with a new scratch directory for each recording pass.
-By default, plan one alternate only for lines without any. To fill three performances
-per speaker and line, run plan.py OUT --seed 42 --remaining-takes. This keeps the
+By default, plan one alternate only for lines without any. To fill the starter and practice
+lines to three performances and all others to two, run plan.py OUT --seed 42 --remaining-takes. This keeps the
 manifest wording exactly, including its lack of punctuation. Only installed takes
 count. Reconcile any pending reviews before rendering with a fresh seed.
 The normalized text is a first draft. Check phrasing, names and emphasis before accepting takes.
@@ -11,6 +11,7 @@ import argparse
 import json
 import random
 import subprocess
+from functools import cache
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -56,7 +57,31 @@ def sponsors(out, seed, passes):
     return result
 
 
-# Explicit review list for the three Jim passes. Fail closed if the writer changes.
+@cache
+def practice_keys():
+    """Walt's batting cage includes some lines outside the starter download."""
+    from publish import key_of
+
+    read = """
+        import { PRACTICE } from './packages/broadcast/src/booth/writer/phrases/practice.ts';
+        console.log(JSON.stringify(Object.values(PRACTICE).flat()));
+    """
+    words = json.loads(subprocess.check_output(
+        ["node", "--input-type=module", "-e", read], cwd=HERE.parents[3]
+    ))
+    return {key_of(line) for line in words}
+
+
+def take_target(speaker, key, original, names):
+    # As in starter_of(), names also lists other infrequent lines outside the starter.
+    if original is not None and original not in names:
+        return 3
+    if speaker == "play_by_play" and key in practice_keys():
+        return 3
+    return 2
+
+
+# Explicit review list for Jim's analysis. Fail closed if the writer changes.
 JIM_GROUPS = (
     (
         "First thing I watch is how often the catcher has to move that mitt.",
@@ -94,23 +119,26 @@ def jim_analysis(manifest, out, seed):
     scripts = "\n".join((Path(PHRASES) / f"{name}.ts").read_text(encoding="utf8")
                         for name in ("breaks", "opening", "pregame"))
     # Apply the same duplicate, orphan and maximum-takes checks as the full catalog.
-    remaining_groups(manifest, set(manifest["names"]))
+    names = set(manifest["names"])
+    remaining_groups(manifest, names)
     installed = manifest["clips"]["color"]
     extras = manifest.get("alternates", {}).get("color", {})
     counts = {}
+    targets = {}
     for group in JIM_GROUPS:
         for line in group:
             key = key_of(line)
             in_writer = json.dumps(line) in scripts or repr(line) in scripts
             if not key or key in GUARDS or key in counts or not in_writer:
                 raise ValueError(f"Duplicate, reserved or changed Jim script: {line}")
+            targets[key] = take_target("color", key, installed.get(key), names)
             counts[key] = int(key in installed) + len(extras.get(key, []))
 
     rows = []
     for number in range(3):
         for index, group in enumerate(JIM_GROUPS):
             rotated = group[number:] + group[:number]
-            lines = [line for line in rotated if counts[key_of(line)] <= number]
+            lines = [line for line in rotated if counts[key_of(line)] <= number < targets[key_of(line)]]
             if lines:
                 slot = number * len(JIM_GROUPS) + index
                 rows.append(scene(out, seed, slot, "1", "jim", lines))
@@ -145,7 +173,8 @@ def remaining_groups(manifest, names):
                 used.add(stem)
             loud = any(phrase in key for phrase in BIG)
             voice = "jim" if role == "1" else "walt-tv-big" if loud else "walt-tv"
-            for number in range(2 + len(takes), 4):
+            target = take_target(speaker, key, original, names)
+            for number in range(2 + len(takes), target + 1):
                 groups.setdefault((number, original in names, role, voice), []).append(text)
     return groups
 
@@ -203,11 +232,11 @@ if __name__ == "__main__":
     parser.add_argument("--seed", type=int, required=True)
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--remaining-takes", action="store_true",
-                      help="plan the performances still needed for three takes of each line")
+                      help="fill starter and practice lines to three takes and all others to two")
     mode.add_argument("--jim-only", action="store_true",
                       help="plan all missing Jim takes, new analysis first, with no Walt scenes")
     mode.add_argument("--jim-analysis", action="store_true",
-                      help="plan up to three readings of Jim's 18 new comments")
+                      help="plan missing readings of Jim's 18 comments")
     mode.add_argument("--sponsor-passes", type=int, choices=range(1, 5),
                       help="record only the sponsor lines, this many times")
     args = parser.parse_args()
