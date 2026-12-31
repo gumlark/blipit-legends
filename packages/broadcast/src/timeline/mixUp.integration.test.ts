@@ -1,7 +1,9 @@
 import { distance, fenceDistance } from "@blipit/scene3d/field/geometry";
 import { sampleActor } from "@blipit/scene3d/timeline/sampling";
+import type { PlayEvent } from "@feat/gameplay/context/playEvents";
 import { beforeAll, expect, it } from "vitest";
 
+import { playEngineGame } from "@test/helpers/engineBroadcast";
 import { recordedPlay } from "@test/helpers/recordedGame";
 
 import { buildPlayScript } from "./buildScript";
@@ -9,8 +11,13 @@ import type { PlayScript } from "./playScript";
 
 /*
  * Reported: a ball fell between two fielders who were both going for it, and neither of them
- * showed anything. Four such balls are saved, and one that a fielder dropped.
+ * showed anything. Four such balls are saved, and one that a fielder dropped. One more comes from a
+ * game played now.
  */
+
+/** The game to look for one in, and how many after it. There is about one in every five games. */
+const FIRST = 12;
+const GAMES = 20;
 
 const ASKS = "field_shrug";
 const OWNS = "field_my_bad";
@@ -20,9 +27,28 @@ const doing = (script: PlayScript, motion: string) =>
     actor.segments.filter((one) => one.motion === motion).map(({ t0 }) => ({ actor, t0 })),
   );
 
+/** A ball in the air that fell in is all it can be. */
+const fellIn = (event: PlayEvent): boolean =>
+  event.kind === "pitch" && event.result === "single" && /pop_up|fly/.test(event.contact ?? "");
+let live: PlayScript[] = [];
+
 beforeAll(async () => {
   for (const event of await recordedPlay("mix-ups"))
     scripts.push(buildPlayScript(event, { stage: null, pacing: "realistic" }));
+});
+// One game a step, because the limit on a step also has to hold on slow machines.
+for (let seed = FIRST; seed < FIRST + GAMES; seed++)
+  beforeAll(async () => {
+    if (live.length) return;
+    const played = (await playEngineGame(seed)).filter(fellIn);
+    live = played
+      .map((event) => buildPlayScript(event, { stage: null, pacing: "realistic" }))
+      .filter((script) => doing(script, ASKS).length > 0);
+    scripts.push(...live);
+  });
+
+it("is looked at in a game played now, not only in saved plays", () => {
+  expect(live.length).toBeGreaterThan(0);
 });
 
 it("has the one who left it ask, and the other answer, each on camera", () => {

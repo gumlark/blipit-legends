@@ -22,7 +22,7 @@ What makes each slow, what the fix is, and how far it is. In the round of [#942]
 3. Apply its fix. Never a longer wait or a looser limit.
 4. Break the code it guards, once per file at least, and see the test fail. Name every check you drop and what covers it.
 5. Change its state here and in the pull request's description.
-6. At the end take all times from GitHub into `scripts/integration-seconds.json`, and deal the parts out anew.
+6. At the end take all times from GitHub into `scripts/integration-estimates.json`, and deal the parts out anew.
 
 A file that is gone has its checks in unit tests, or in the file that its fix names.
 
@@ -62,15 +62,15 @@ A file that is gone has its checks in unit tests, or in the file that its fix na
 
 ## Fixed 3D faults: 37 files, 5,341 seconds
 
-- `packages/broadcast/src/regressions/onTheirFeet.integration.test.ts`, 392 s. **Whole game stays**, partly done in #951: it took in elbowRoom, and touching keeps its own file so the two run side by side. Still to do: film its other games only for plays that matter.
+- `packages/broadcast/src/regressions/onTheirFeet.integration.test.ts`, 392 s. **Whole game stays**, done in #970: it took in elbowRoom, and touching keeps its own file so the two run side by side. Since #970: film its other games only for plays that matter.
 - `packages/broadcast/src/regressions/touching.integration.test.ts`, 155 s. **Whole game stays**, done in #951: it draws only the plays it looks at, in games 6 and 37.
 - `packages/broadcast/src/regressions/dust.integration.test.ts`, 140 s. **Saved plays**, open. The two tests of balls landing in the net: made-up plays, unit. Film only plays with a slide, dive or run.
 - `packages/broadcast/src/regressions/elbowRoom.integration.test.ts`, 107 s. **Joined**, done in #951, the file is gone. Join onTheirFeet.test.ts, which has the same games and films and also measures stepping off the bag.
-- `packages/broadcast/src/regressions/fieldwork.integration.test.ts`, 388 s. **Saved plays**, open. Saved plays for double-play turns and outs without a throw. Film one whole game once for the checks that search every movement. Drop the stepped turn if pivots has it.
-- `packages/broadcast/src/regressions/comingAndGoing.integration.test.ts`, 375 s. **Whole game stays**, open. Film the whole game once, at the usual speed. At the other speeds only the breaks between innings.
+- `packages/broadcast/src/regressions/fieldwork.integration.test.ts`, 388 s. **Saved plays**, done in #970. Saved plays for double-play turns and outs without a throw. Film one whole game once for the checks that search every movement. Drop the stepped turn if pivots has it.
+- `packages/broadcast/src/regressions/comingAndGoing.integration.test.ts`, 375 s. **Saved plays**, done in #970. Film the whole game once, at the usual speed. At the other speeds only the breaks between innings.
 - `packages/broadcast/src/regressions/sameStory.integration.test.ts`, 322 s. **Whole game stays**, open. One whole game, without the pitches that no check looks at: no contact, no runner, no loose ball.
-- `packages/broadcast/src/regressions/backOnBag.integration.test.ts`, 316 s. **Saved plays**, open. Saved plays in which a runner reaches a bag while a fielder there gets the ball, some from each kind of game.
-- `packages/broadcast/src/regressions/pinchHitterDugout.integration.test.ts`, 270 s. **Saved plays**, open. Saved pinch hitters with the plays before them. All of them at the usual speed, a few at the quicker one.
+- `packages/broadcast/src/regressions/backOnBag.integration.test.ts`, 316 s. **Saved plays**, done in #970. Saved plays in which a runner reaches a bag while a fielder there gets the ball, some from each kind of game.
+- `packages/broadcast/src/regressions/pinchHitterDugout.integration.test.ts`, 270 s. **Saved plays**, done in #970. Saved pinch hitters with the plays before them. All of them at the usual speed, a few at the quicker one.
 - `packages/broadcast/src/regressions/grip.integration.test.ts`, 231 s. **Saved plays**, changed in #961, still to be proven by breaking the code. Share film 42. Take the drops from saved recordings, the same ones as jumpsOut.
 - `packages/broadcast/src/regressions/cameras.integration.test.ts`, 211 s. **Saved plays**, open. Film only home runs and dugout plays with the play before. Take in cameraWork.test.ts's turning limits, which are the same.
 - `packages/broadcast/src/regressions/gloveHand.integration.test.ts`, 192 s. **Saved plays**, changed in #961, still to be proven by breaking the code. Two games with left-handers are enough. At the faster speeds take every third play. Take in stuck's cast test.
@@ -78,7 +78,7 @@ A file that is gone has its checks in unit tests, or in the file that its fix na
 - `packages/broadcast/src/regressions/ownBody.integration.test.ts`, 145 s. **Whole game stays**, open. Film every third play of both games, as long as each kind still has its moments. Take in ownBat.
 - `packages/broadcast/src/regressions/blocked.integration.test.ts`, 137 s. **Joined**, done in #951, the file is gone. Move it into telecast.test.ts, which films the same two games and already visits every close-up.
 - `packages/broadcast/src/regressions/throwing.integration.test.ts`, 132 s. **Saved plays**, open. Share film 42. Check every third delivery, but every rare throw.
-- `packages/broadcast/src/regressions/telecast.integration.test.ts`, 121 s. **Whole game stays**, open. Be the one camera file for films 11 and 42: take in blocked and the hits of reported.
+- `packages/broadcast/src/regressions/telecast.integration.test.ts`, 121 s. **Whole game stays**, done in #970. Be the one camera file for films 11 and 42: take in blocked and the hits of reported.
 - `packages/broadcast/src/regressions/running.integration.test.ts`, 115 s. **Saved plays**, open. Share film 42 with arms. From the other games build only plays with a run.
 - `packages/broadcast/src/regressions/waiting.integration.test.ts`, 113 s. **Saved plays**, open. Share film 42, or build only every fifth play with the one before it.
 - `packages/broadcast/src/regressions/hands.integration.test.ts`, 107 s. **Saved plays**, open. Share film 42. Build plays of game 88 only until there are enough grounders. Check wrists in every third picture.
@@ -102,22 +102,23 @@ A file that is gone has its checks in unit tests, or in the file that its fix na
 
 ## The rest of the broadcast: 16 files, 2,644 seconds
 
-- `packages/broadcast/src/booth/writer/promos.integration.test.ts`, 358 s. **Whole game stays**, open. Film each game and pace once for all cases, together with commercials, which uses the same games.
-- `packages/broadcast/src/booth/recorded/coverage.names.integration.test.ts`, 312 s. **Whole game stays**, open. Film each game and pace once and write the lines of every style from that film. For renamed players use the same films with the names swapped.
-- `packages/broadcast/src/booth/recorded/coverage.wholeGames.integration.test.ts`, 308 s. **Whole game stays**, open. Share one film per game and pace with the onAir test, and write the lines of every style from it.
-- `packages/broadcast/src/components/GraphicCard/clearOfBatter.integration.test.ts`, 259 s. **Whole game stays**, open. Film game 42 once for all six screens, instead of six times.
-- `packages/broadcast/src/booth/writer/commercials.integration.test.ts`, 259 s. **Joined**, open. Join promos: same games, one film for all cases.
-- `packages/broadcast/src/renderer/cameras/clearView.integration.test.ts`, 213 s. **Whole game stays**, open. Keep the whole game and all screen shapes, and share one film.
+- `packages/broadcast/src/booth/writer/promos.integration.test.ts`, 358 s. **No film**, done in #969. No film at all: the booth hears each game with the usual times of the picture (`booth/testing/pictureTimes.ts`), which onAir compares with real films.
+- `packages/broadcast/src/booth/onAir.integration.test.ts`, 206 s. **Saved plays**, done in #969. It films only runs, substitutions and a sample of game 1, each after the play before it, and guards the usual times that the other announcers' tests count on.
+- `packages/broadcast/src/booth/recorded/coverage.names.integration.test.ts`, 312 s. **No film**, done in #969, as promos. It now also plays with the scores left out of the recordings, which nothing did.
+- `packages/broadcast/src/booth/recorded/coverage.wholeGames.integration.test.ts`, 308 s. **No film**, done in #969, as promos.
+- `packages/broadcast/src/components/GraphicCard/clearOfBatter.integration.test.ts`, 259 s. **Whole game stays**, done in #969. One film for all six screens: the first inning, later hitters' first pitches until the fourth, then the first pitch of each half.
+- `packages/broadcast/src/booth/writer/commercials.integration.test.ts`, 259 s. **No film**, done in #969, as promos. It keeps its own file.
+- `packages/broadcast/src/renderer/cameras/clearView.integration.test.ts`, 213 s. **Whole game stays**, done in #973. The first inning, then only the plays that end something, for all screens. A camera is held only against the part of the building near it.
 - `packages/broadcast/src/renderer/cameras/cameraWork.integration.test.ts`, 192 s. **Joined**, done in #951. Merge into regressions/cameras.test.ts: add its lost-ball check and foul-fan test there; drop its 60-play pan run.
-- `packages/broadcast/src/director/replays.integration.test.ts`, 137 s. **Saved plays**, open. Timing: one made-up big play, unit. Choice of camera: film only big plays and tries. Drop the whole-game order test, shown.test.ts has it.
+- `packages/broadcast/src/director/replays.integration.test.ts`, 137 s. **Saved plays**, done in #969. Films only the outs on batted balls and whatever is big enough to be shown again. Dives come from saved plays.
 - `packages/broadcast/src/booth/writer/closePitch.integration.test.ts`, 114 s. **Saved plays**, done in #951. "Every way" and "sentences to record" become unit with one hand-written pitch. Whole-game checks go to integration.
-- `packages/broadcast/src/director/Director.integration.test.ts`, 104 s. **Saved plays**, open. Clock, queue and clip tests: small made-up plays by mocking buildPlayScript, as faults does. Keep real plays for introductions. Whole games stay in shown.test.ts.
+- `packages/broadcast/src/director/Director.integration.test.ts`, 104 s. **Saved plays**, done in #951. Only the introductions still use real plays.
 - `packages/broadcast/src/renderer/eyes/eyes.integration.test.ts`, 86 s. **Saved plays**, done in #951. Move gesture, lens and hand-back tests to unit with one hand-made play; the rest is integration.
 - `packages/broadcast/src/renderer/scene/comingDown.integration.test.ts`, 73 s. **Saved plays**, done in #951, the file is gone. First five tests stay unit. Move "whole games" to an integration file.
-- `packages/broadcast/src/director/shown.integration.test.ts`, 66 s. **Whole game stays**, open. Make it the one check of the order over a whole game, and take over the cases of Director and replays.
-- `packages/broadcast/src/renderer/cameras/plateZone.integration.test.ts`, 64 s. **Saved plays**, open. Two games instead of three, if they still have over ten replays.
-- `packages/broadcast/src/renderer/zone/zoneShow.integration.test.ts`, 51 s. **Saved plays**, open. Move as is; nothing to cut without weakening it. scene3d covers the small rules.
-- `packages/broadcast/src/renderer/characters/batSwing.integration.test.ts`, 48 s. **Saved plays**, open. Script game 42 once for both tests that use it.
+- `packages/broadcast/src/director/shown.integration.test.ts`, 66 s. **Whole game stays**, done in #973. Plays that end something, and one in eight of the others, at all three speeds.
+- `packages/broadcast/src/renderer/cameras/plateZone.integration.test.ts`, 64 s. **Saved plays**, done in #973. Films only the pitches that are shown again, of one game, and the widest of two more.
+- `packages/broadcast/src/renderer/zone/zoneShow.integration.test.ts`, 51 s. **Saved plays**, done in #973. One game: the close pitches, those nearest to an edge of the zone, and one in ten of the others.
+- `packages/broadcast/src/renderer/characters/batSwing.integration.test.ts`, 48 s. **Saved plays**, done in #973. Twelve plays with every movement of the bat, and the ends of turns at bat.
 
 ## Engine: 3 files, 404 seconds
 
@@ -128,11 +129,11 @@ A file that is gone has its checks in unit tests, or in the file that its fix na
 ## The app, seasons and scripts: 10 files, 907 seconds
 
 - `src/__tests__/release.hotfix.integration.test.ts`, 75 s. **Other**, open. Rule tests stay unit. Move repository tests to release.hotfix.integration.test.ts; build the starting repository once and copy it for each test.
-- `src/test/safetyNet/oldDatabase.2026-12-24-release.integration.test.ts`, 69 s. **Other**, open. Own group. Really play about five days, so each team uses its whole rotation, then finish with made-up games.
+- `src/test/safetyNet/oldDatabase.2026-12-24-release.integration.test.ts`, 69 s. **Other**, done in #972. Two days are really played, so every team plays; the real engine begins each later game with both teams, and made-up games finish the league.
 - `src/features/practice/utils/staysInBox.integration.test.ts`, 60 s. **Other**, open. Use a few hitters of different sizes per side instead of all nine; battingRound already checks the box briefly.
 - `src/features/practice/utils/battingRound.integration.test.ts`, 59 s. **Other**, open. Timing, one-swing, waiting and swipe rules use a fake practice game; jumps, hit quality and landing sounds stay integration with one shared game.
-- `src/recover/restoreSeason.integration.test.ts`, 57 s. **Other**, open. Own group. After restoring, play one real day on both devices, then finish with made-up games; restored rows are already compared in full.
-- `src/recover/olderFiles.integration.test.ts`, 50 s. **Other**, open. Own group, run when storage changes. Restore one recording per distinct saved layout; check the layouts really match before leaving any out.
+- `src/recover/restoreSeason.integration.test.ts`, 57 s. **Other**, done in #972. The rest of the day is really played after the restore, then made-up games finish the season; what the engine is given for each game is compared too.
+- `src/recover/olderFiles.integration.test.ts`, 50 s. **Other**, done in #972. Every recording is still restored and compared in full; only the oldest and the newest layout are read from the new database a second and third time.
 - `src/features/league/storage/seasonOverlap.realGames.integration.test.ts`, 189 s. **Other**, done in #962. Rerun only the replay comparisons with real games, not the lock, abandon or two-tab cases. Run when engine or season code changes.
 - `src/test/seasons/sameSeason.realGames.integration.test.ts`, 175 s. **Other**, done in #962. Own group. Use the shorter sprint season with playoffs, and lower the stat line count to match.
 - `src/test/seasons/managedSeason.integration.test.ts`, 103 s. **Other**, done in #962. Own group. Try fewer really played days (6 to 4) and a later takeover, keeping every current check passing.

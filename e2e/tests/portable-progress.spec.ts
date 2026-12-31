@@ -18,8 +18,7 @@ test.use({ storageState: { cookies: [], origins: [] }, serviceWorkers: "block" }
 test("a new address verifies the copy and preserves earlier progress", async ({
   context,
   page,
-}, info) => {
-  test.skip(!["desktop", "pixel-5"].includes(info.project.name), "Desktop and touch coverage.");
+}) => {
   const from = "https://staging.blipit.net",
     to = "https://staging.legends.blipit.net";
   const root = resolve("dist");
@@ -79,8 +78,7 @@ test("a new address verifies the copy and preserves earlier progress", async ({
   await download.delete();
   const opened = context.waitForEvent("page");
   const action = page.getByRole("button", { name: /Copy to/ });
-  if (info.project.use.hasTouch) await action.tap();
-  else await action.click();
+  await action.click();
   const receiver = await opened;
   await expect(receiver).toHaveTitle(/^Staging · Move your progress/);
   await expect(receiver.locator('link[rel="manifest"]')).toHaveAttribute(
@@ -182,38 +180,42 @@ test("a .blipit file restores on its own and leaves the previous profile availab
   expect(await page.evaluate(() => localStorage.getItem("speed"))).toBe("8");
 });
 
-test("a team that an older version imported from a file can be backed up", async ({ page }) => {
-  await resetAppState(page);
-  const now = new Date().toISOString();
-  await seedRxdbDocuments(page, "teams", [
-    {
-      id: "ct_from_a_file",
+test(
+  "a team that an older version imported from a file can be backed up",
+  { tag: "@desktop-only" },
+  async ({ page }) => {
+    await resetAppState(page);
+    const now = new Date().toISOString();
+    await seedRxdbDocuments(page, "teams", [
+      {
+        id: "ct_from_a_file",
+        schemaVersion: 1,
+        createdAt: now,
+        updatedAt: now,
+        name: "Harbor Seals",
+        nameLowercase: "harbor seals",
+        metadata: { archived: false },
+        // Fields that teams no longer have.
+        source: "custom",
+        roster: { schemaVersion: 1, lineup: [], bench: [], pitchers: [] },
+      },
+    ]);
+    await page.goto("/recover/");
+    await page.getByRole("button", { name: "Prepare backup" }).click();
+    const ready = page.waitForEvent("download");
+    await page.getByRole("link", { name: "Download backup" }).click();
+    const { data } = await decodeFile(readFileSync(await (await ready).path()), {
+      game: "legends",
+      kind: "progress",
       schemaVersion: 1,
-      createdAt: now,
-      updatedAt: now,
-      name: "Harbor Seals",
-      nameLowercase: "harbor seals",
-      metadata: { archived: false },
-      // Fields that teams no longer have.
-      source: "custom",
-      roster: { schemaVersion: 1, lineup: [], bench: [], pitchers: [] },
-    },
-  ]);
-  await page.goto("/recover/");
-  await page.getByRole("button", { name: "Prepare backup" }).click();
-  const ready = page.waitForEvent("download");
-  await page.getByRole("link", { name: "Download backup" }).click();
-  const { data } = await decodeFile(readFileSync(await (await ready).path()), {
-    game: "legends",
-    kind: "progress",
-    schemaVersion: 1,
-  });
-  const { teams } = (data as { tables: { teams: { records: { name: string }[] } } }).tables;
-  const team = teams.records.find(({ name }) => name === "Harbor Seals");
-  expect(team).toBeDefined();
-  expect(team).not.toHaveProperty("source");
-  expect(team).not.toHaveProperty("roster");
-});
+    });
+    const { teams } = (data as { tables: { teams: { records: { name: string }[] } } }).tables;
+    const team = teams.records.find(({ name }) => name === "Harbor Seals");
+    expect(team).toBeDefined();
+    expect(team).not.toHaveProperty("source");
+    expect(team).not.toHaveProperty("roster");
+  },
+);
 
 test(
   "a season and its half-played game go on after everything was cleared",

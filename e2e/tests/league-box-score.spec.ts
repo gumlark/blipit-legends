@@ -4,7 +4,9 @@ import { createAutogenSeason } from "../utils/helpers";
 
 /** A finished league game opens its box score, and Back returns to the same spot. */
 test.describe("League box score", { tag: "@league" }, () => {
-  test("opens from the schedule and goes back to where it was", async ({ page }) => {
+  test("opens from the schedule and a team's results, and goes back to where it was", async ({
+    page,
+  }) => {
     await createAutogenSeason(page);
     const simulate = page.getByTestId("simulate-day-button");
     for (let day = 2; day <= 5; day++) {
@@ -12,7 +14,8 @@ test.describe("League box score", { tag: "@league" }, () => {
       await expect(page.getByText(`Day ${day} / 14`)).toBeVisible({ timeout: 60_000 });
       await expect(simulate).toBeEnabled({ timeout: 60_000 });
     }
-    await page.goto(`${page.url()}/schedule`);
+    const season = page.url();
+    await page.goto(`${season}/schedule`);
     const finished = page.getByRole("link", { name: /Open the box score/ });
     await page.getByRole("button", { name: "Yesterday" }).click();
     await expect(finished).toHaveCount(4);
@@ -52,14 +55,9 @@ test.describe("League box score", { tag: "@league" }, () => {
     await expect
       .poll(async () => Math.abs((await lastGame.boundingBox())!.y - before))
       .toBeLessThan(3);
-  });
 
-  test("opens from a team's results, and Back returns to the row", async ({ page }) => {
-    await createAutogenSeason(page);
-    for (const day of [2, 3]) {
-      await page.getByTestId("simulate-day-button").click();
-      await expect(page.getByText(`Day ${day} / 14`)).toBeVisible({ timeout: 60_000 });
-    }
+    // The same from a team's own results.
+    await page.goto(season);
     await page.getByTitle("View team").first().click();
     const team = await page
       .getByTestId("season-team")

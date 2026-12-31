@@ -265,39 +265,53 @@ test.describe("Accessible global navigation", { tag: "@desktop-only" }, () => {
       await expect(page.getByRole("button", { name: "Search" })).toBeEnabled();
       await audit(page, "help search");
     });
-    test(`Classic at ${width}px`, async ({ page }) => {
-      await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
-      await loadFixture(page, "sample-save.json");
-      await playbackButton(page).click();
-      await audit(page, "Classic");
-    });
-    test(`returning player at ${width}px`, async ({ page }) => {
-      await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
-      await resetAppState(page);
-      await disableAnimations(page);
-      await createMixedManagedSeason(page, { name: "Harbor Summer" });
+  }
+
+  const widths = [390, 1440];
+  const setWidth = (page: Page, width: number) =>
+    page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+
+  test("Classic, narrow and wide", async ({ page }) => {
+    await setWidth(page, widths[0]);
+    await loadFixture(page, "sample-save.json");
+    await playbackButton(page).click();
+    for (const width of widths) {
+      await setWidth(page, width);
+      await audit(page, `Classic at ${width}px`);
+    }
+  });
+
+  test("returning player, narrow and wide", async ({ page }) => {
+    await setWidth(page, widths[0]);
+    await resetAppState(page);
+    await disableAnimations(page);
+    await createMixedManagedSeason(page, { name: "Harbor Summer" });
+    const season = page.url();
+    for (const width of widths) {
+      await setWidth(page, width);
+      await page.goto(season);
       const schedule = page.getByTestId("season-nav-schedule");
       await expect(schedule).toBeInViewport({ ratio: 1 });
-      await audit(page, "season home");
+      await audit(page, `season home at ${width}px`);
       await schedule.click();
       await expect(page.getByRole("button", { name: "Today" })).toBeVisible();
-      await audit(page, "today's schedule");
+      await audit(page, `today's schedule at ${width}px`);
       await page.getByRole("button", { name: "Tomorrow" }).click();
       await expect(page.getByRole("heading", { name: "Day 2", exact: true })).toBeVisible();
       await page.getByRole("button", { name: "Back to season" }).click();
       await page.getByTitle("View team").first().click();
       await page.getByRole("list", { name: "Starting lineup" }).getByRole("link").first().click();
       await expect(page.getByTestId("season-player")).toBeVisible();
-      await audit(page, "league player card");
+      await audit(page, `league player card at ${width}px`);
       await page.getByTestId("header-teams").click();
       await expect(page.getByTestId("custom-team-list")).toBeVisible();
-      await audit(page, "team list");
+      await audit(page, `team list at ${width}px`);
       await page.getByTestId("header-home").click();
       await expect(page.getByTestId("home-continue-season-button")).toBeVisible();
-      await audit(page, "returning home");
+      await audit(page, `returning home at ${width}px`);
       await waitForNewGameDialog(page);
       await expect(page.getByTestId("new-game-custom-away-team-select")).not.toHaveValue("");
-      await audit(page, "exhibition matchup");
+      await audit(page, `exhibition matchup at ${width}px`);
       const away = page.getByTestId("new-game-custom-away-team-select");
       const home = page.getByTestId("new-game-custom-home-team-select");
       const a = await away.inputValue(),
@@ -307,7 +321,7 @@ test.describe("Accessible global navigation", { tag: "@desktop-only" }, () => {
       await expect(away).toHaveValue(h);
       await expect(home).toHaveValue(a);
       await expect(page.locator('input[name="managed"][value="1"]')).toBeChecked();
-      await audit(page, "managed exhibition");
-    });
-  }
+      await audit(page, `managed exhibition at ${width}px`);
+    }
+  });
 });

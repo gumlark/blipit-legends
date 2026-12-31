@@ -85,22 +85,24 @@ test(
   },
 );
 
-test("in a game the footer comes after the stats, and its links leave the game open", async ({
-  page,
-}) => {
-  await startGameViaPlayBall(page, { seed: "footer1" });
-  const footer = page.locator("footer");
-  await expect(footer).toHaveCount(1);
-  const [stats, controls, end] = await Promise.all(
-    [page.getByTestId("game-details"), page.getByTestId("broadcast-transport"), footer].map(
-      async (part) => (await part.boundingBox())!,
-    ),
-  );
-  expect(end.y).toBeGreaterThanOrEqual(stats.y + stats.height - 1);
-  expect(end.y).toBeGreaterThanOrEqual(controls.y + controls.height);
-  for (const link of await footer.getByRole("link").all())
-    await expect(link).toHaveAttribute("target", "_blank");
-  await expect(footer.getByRole("link", { name: /^Report a bug or idea/ })).toHaveAccessibleName(
-    /opens in a new tab/,
-  );
-});
+test(
+  "in a game the footer comes after the stats, and its links leave the game open",
+  { tag: "@every-screen" },
+  async ({ page }) => {
+    await startGameViaPlayBall(page, { seed: "footer1" });
+    const footer = page.locator("footer");
+    await expect(footer).toHaveCount(1);
+    const [stats, controls, end] = await Promise.all(
+      [page.getByTestId("game-details"), page.getByTestId("broadcast-transport"), footer].map(
+        async (part) => (await part.boundingBox())!,
+      ),
+    );
+    expect(end.y).toBeGreaterThanOrEqual(stats.y + stats.height - 1);
+    expect(end.y).toBeGreaterThanOrEqual(controls.y + controls.height);
+    for (const link of await footer.getByRole("link").all())
+      await expect(link).toHaveAttribute("target", "_blank");
+    await expect(footer.getByRole("link", { name: /^Report a bug or idea/ })).toHaveAccessibleName(
+      /opens in a new tab/,
+    );
+  },
+);

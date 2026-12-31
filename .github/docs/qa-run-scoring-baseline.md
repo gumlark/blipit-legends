@@ -279,7 +279,7 @@ Custom teams are the tuning target. Stock teams have no ratings at all and walk 
 
 The Fielding slider is outside the stat cap, so it was kept modest. Over 1,000 games, a home team with every fielder at 100 wins 58% against the same team at 60, and allows 4.2 runs instead of 4.7. At 0 it wins 41% and allows 5.8.
 
-`src/test/calibration/ballInPlayRates.integration.test.ts` holds the bands. `BALANCE_GAMES=1000` in front of it prints this table's numbers.
+These bands were of the engine before `packages/engine`. Today's rates of balls in play are held by `packages/engine/src/steps/fielding.integration.test.ts` and `packages/engine/src/referee/flies.integration.test.ts`.
 
 ---
 

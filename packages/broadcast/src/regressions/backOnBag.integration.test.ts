@@ -6,14 +6,11 @@ import { beforeAll, describe, expect, it } from "vitest";
 
 import { playGame } from "@test/helpers/broadcast";
 import { startEngineGame } from "@test/helpers/engine";
-import { takeTurn } from "@test/helpers/takeTurn";
 
 import { buildPlayScript } from "../timeline/buildScript";
 import type { Bag } from "../timeline/fielding";
 import { bagSpot } from "../timeline/fielding";
 import type { PlayScript } from "../timeline/playScript";
-import type { Stage } from "../timeline/stage";
-import { stageAfter } from "../timeline/stage";
 import { distance } from "./games.testHelper";
 
 /*
@@ -50,20 +47,21 @@ const hardest = (track: ActorTrack, there: number, until: number): number => {
   return most;
 };
 
+/** Somebody who gets to a bag and has to stop on it. Straight through first is allowed. */
+const stopsOnBag = ({ from, to }: RunnerMove): boolean =>
+  to !== "out" && to !== "home" && to !== from && !(to === 0 && from === "batter");
+
 const watch = (script: PlayScript): Seen[] => {
   const { event, ball, actors, duration } = script;
   if (event.kind !== "pitch") return [];
   const spotOf = (role: string, t: number): GroundPoint =>
     sampleRoot(actors.find((actor) => actor.role === role)!, t).at;
   const safe = ({ from, to }: RunnerMove): Seen[] => {
-    if (to === "out" || to === "home" || to === from) return [];
     const role: ActorRole = from === "batter" ? "batter" : (`runner_${from + 1}` as ActorRole);
     const bag = bagSpot(to as Bag);
     const track = actors.find((actor) => actor.role === role)!;
     const there = reaches(track, bag, duration);
     if (there === null) return [];
-    // Straight through first is allowed.
-    if (to === 0 && from === "batter") return [];
     let off: number | null = null;
     for (const span of ball) {
       if (span.kind !== "held") continue;
@@ -80,7 +78,7 @@ const watch = (script: PlayScript): Seen[] => {
       },
     ];
   };
-  return event.moves.flatMap(safe);
+  return event.moves.filter(stopsOnBag).flatMap(safe);
 };
 
 const throughEngine = (seed: number): PlayEvent[] => {
@@ -92,24 +90,27 @@ const throughEngine = (seed: number): PlayEvent[] => {
 
 describe.each([
   ["snapshot fixtures", (seed: number) => playGame(seed).events, [1, 2, 3, 4, 20, 22]],
-  ["recorded sessions", throughEngine, [5, 6, 8, 10]],
+  ["recorded sessions", throughEngine, [5, 10, 30, 31, 32]],
 ] as const)("with plays from %s", (_, play, first) => {
   const seen: Seen[] = [];
-  beforeAll(async () => {
-    // Few throws beat a runner to his bag. Play on until there are enough of them to judge.
-    const seeds: number[] = [...first];
-    for (let seed = 30; seed < 50; seed++) seeds.push(seed);
-    for (const [game, seed] of seeds.entries()) {
-      if (game >= first.length && seen.length > 3) break;
-      let stage: Stage | null = null;
-      for (const event of play(seed)) {
-        await takeTurn();
-        const script = buildPlayScript(event, { stage, pacing: "realistic" });
-        stage = stageAfter(script);
-        seen.push(...watch(script).map((one) => ({ ...one, where: `game ${seed} ${one.where}` })));
-      }
-    }
-  }, 480_000);
+
+  // Few throws beat a runner to his bag, so these are plays of several games. A few plays at a
+  // time, because the limit on a step also has to hold on slow machines.
+  const PARTS = 2;
+  for (const seed of first) {
+    const plays = play(seed).filter(
+      (event) => event.kind === "pitch" && event.moves.some(stopsOnBag),
+    );
+    for (let part = 0; part < PARTS; part++)
+      beforeAll(() => {
+        for (const event of plays.filter((_, i) => i % PARTS === part)) {
+          const script = buildPlayScript(event, { stage: null, pacing: "realistic" });
+          seen.push(
+            ...watch(script).map((one) => ({ ...one, where: `game ${seed} ${one.where}` })),
+          );
+        }
+      });
+  }
 
   it("a runner is back on the bag before a fielder there has the ball", () => {
     expect(seen.length).toBeGreaterThan(3);

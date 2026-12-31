@@ -16,6 +16,11 @@ vi.mock("@shared/hooks/useCustomTeams", () => ({
   })),
 }));
 
+vi.mock("@feat/customTeams/hooks/useLockedTeams", () => ({ useLockedTeams: () => new Set() }));
+vi.mock("@feat/customTeams/hooks/useTeamsWithHistory", () => ({
+  useTeamsWithHistory: () => () => false,
+}));
+
 vi.mock("../../components/CustomTeamEditor", () => ({
   default: ({
     onCancel,

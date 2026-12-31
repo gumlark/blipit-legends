@@ -9,9 +9,9 @@
  * is one.
  *
  * Coverage isn't counted here: it is the unit tests' measure. The longest files are listed with
- * their seconds on GitHub in `integration-seconds.json`, which keeps the parts even and tells
- * `testTimes.ts` when one has grown. A file that isn't listed counts as a short one, so a new or
- * renamed one still runs.
+ * their seconds on GitHub in `integration-estimates.json`, which keeps the parts even.
+ * `testTimes.ts` uses separate baselines in `integration-seconds.json`. A file that isn't listed
+ * counts as a short one, so a new or renamed one still runs.
  */
 import { spawnSync } from "node:child_process";
 import { readdirSync, readFileSync } from "node:fs";
@@ -49,7 +49,7 @@ export const listFiles = () =>
     .sort();
 
 const readListed = () =>
-  JSON.parse(readFileSync(path.join(import.meta.dirname, "integration-seconds.json"), "utf8"));
+  JSON.parse(readFileSync(path.join(import.meta.dirname, "integration-estimates.json"), "utf8"));
 
 /** File to seconds. Only the proportions matter. */
 export const readSeconds = (files = listFiles()) => {

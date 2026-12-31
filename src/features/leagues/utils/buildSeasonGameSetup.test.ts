@@ -253,6 +253,23 @@ describe("buildSeasonGameSetup", () => {
     expect(await isSecondRested(false)).toEqual([0, 0]);
   });
 
+  it("spares the starters only when somebody else can pitch, however tired they are", async () => {
+    const pitcherId = `${homeCustomTeamId}_p0`;
+    vi.mocked(readStored).mockResolvedValue([{ playerId: pitcherId, pitcherAvailability: 0 }]);
+    const home = makeSeasonTeamRecord("st-home", "season-1", homeCustomTeamId);
+    const away = makeSeasonTeamRecord("st-away", "season-1", awayCustomTeamId);
+    const starter = async () => {
+      const game = makeSeasonGameRecord("st-home", "st-away");
+      const setup = await buildSeasonGameSetup(db, game, home, away, null);
+      return setup.playerOverrides.home[pitcherId];
+    };
+    expect(await starter()).toMatchObject({ condition: 0 });
+    expect(await starter()).not.toHaveProperty("startsSoon");
+    // Two take turns, so the third one is for relief.
+    teams[0].roster.pitchers.push(makePlayer({ id: "reliever", role: "pitcher" }));
+    expect(await starter()).toMatchObject({ condition: 0, startsSoon: true });
+  });
+
   it("says how rested each pitcher is", async () => {
     vi.mocked(readStored).mockImplementation(async (_, { seasonTeamId }) =>
       seasonTeamId === "st-home"

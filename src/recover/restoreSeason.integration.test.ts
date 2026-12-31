@@ -13,12 +13,16 @@ import { playMadeUpGame } from "@test/safetyNet/madeUpGame";
 
 import { backupFile, restore, reviewFile } from "./portable";
 
-// The database and the files are real, and so are the games after a restore.
-const play = vi.hoisted(() => ({ real: false }));
+// The database and the files are real, and so are the first games after a restore.
+const play = vi.hoisted(() => ({ real: false, setups: [] as string[] }));
 vi.mock("@feat/gameplay/engineAdapter", async (original) => {
   const actual = await original<typeof import("@feat/gameplay/engineAdapter")>();
-  const runEngineGameSim = async (options: HeadlessGameOptions) =>
-    play.real ? actual.runEngineGameSim(options) : playMadeUpGame(options);
+  const { playedOnce } = await import("@test/helpers/playedOnce");
+  const playForReal = playedOnce(actual.runEngineGameSim);
+  const runEngineGameSim = async (options: HeadlessGameOptions) => {
+    play.setups.push(JSON.stringify(options));
+    return play.real ? playForReal(options) : playMadeUpGame(options);
+  };
   return { ...actual, runEngineGameSim };
 });
 
@@ -63,13 +67,21 @@ it("ends a season the same after a backup, an empty device and a restore", async
   expect(middle.champion).toBeNull();
 
   const finish = async () => {
+    play.setups = [];
+    // The rest of the day. Its real relievers are tired on the next one.
     play.real = true;
+    await LeagueStore.playAhead({ seasonId, days: 1 });
+    play.real = false;
     await LeagueStore.playAhead({ seasonId });
     await LeagueStore.simulatePlayoffs({ seasonId });
-    return describeNow();
+    // What the engine is given for each game, which a made-up game hardly looks at.
+    return { season: await describeNow(), setups: play.setups };
   };
   const neverMoved = await finish();
-  expect(neverMoved.champion).not.toBeNull();
+  expect(neverMoved.season.champion).not.toBeNull();
+  expect(neverMoved.setups.length).toBeGreaterThan(7);
+  const lines = neverMoved.season.rows.filter((row) => row.startsWith("batterGameStats"));
+  expect(lines.length, "stat lines of three real games").toBeGreaterThan(3 * 17);
 
   await clearDevice();
   expect(await (await getDb()).seasons.find().exec()).toEqual([]);
@@ -77,8 +89,10 @@ it("ends a season the same after a backup, an empty device and a restore", async
   const name = await restore(await reviewFile(buffer(file)));
   expect(databaseName()).toBe(name);
   expectSameSeason(await describeNow(), middle);
-  expectSameSeason(await finish(), neverMoved);
-}, 180_000);
+  const moved = await finish();
+  expectSameSeason(moved.season, neverMoved.season);
+  expect(moved.setups).toEqual(neverMoved.setups);
+}, 60_000);
 
 /** A season under way, a file of it, and then a day more, so the two differ. */
 async function playOnAfterBackup() {
