@@ -1,3 +1,7 @@
+import {
+  DEFAULT_BROADCAST_SETTINGS as defaults,
+  useBroadcastSettings,
+} from "@blipit/broadcast/components/settings";
 import * as announceModule from "@feat/gameplay/utils/announce";
 import { act, renderHook } from "@testing-library/react";
 import type * as React from "react";
@@ -22,6 +26,36 @@ afterEach(() => {
 });
 
 describe("useVolumeControls", () => {
+  it.each([0, 0.7])(
+    "adjusts only the stadium channel in a game with its saved level at %s",
+    (level) => {
+      const update = vi.fn();
+      const settings = {
+        ...defaults,
+        independentMusic: true as const,
+        volumes: { ...defaults.volumes, music: level },
+        muted: { ...defaults.muted, music: true },
+        soundOff: true,
+      };
+      vi.mocked(useBroadcastSettings).mockReturnValue([settings, update]);
+      const apply = vi.spyOn(announceModule, "setMusicVolume").mockImplementation(() => {});
+      localStorage.setItem("musicVolume", "0.25");
+      const { result } = renderHook(() => useVolumeControls(1, true));
+      expect(result.current.musicVolume).toBe(0);
+      act(() => result.current.handleToggleMusicMute());
+      expect(update).toHaveBeenCalledWith(
+        level ? { muted: defaults.muted } : { volumes: defaults.volumes, muted: defaults.muted },
+      );
+      const change = { target: { value: "0.35" } } as React.ChangeEvent<HTMLInputElement>;
+      act(() => result.current.handleMusicVolumeChange(change));
+      expect(update).toHaveBeenLastCalledWith({
+        volumes: { ...defaults.volumes, music: 0.35 },
+        muted: defaults.muted,
+      });
+      expect(result.current.menuMusic.volume).toBe(0.25);
+      expect(apply).toHaveBeenLastCalledWith(0);
+    },
+  );
   it("returns default volumes of 1 when localStorage is empty", () => {
     const { result } = renderHook(() => useVolumeControls());
     expect(result.current.announcementVolume).toBe(1);
