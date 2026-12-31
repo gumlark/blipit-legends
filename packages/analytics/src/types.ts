@@ -10,6 +10,11 @@ export interface Reporter {
   attach: (capture: (event: VisitEvent) => void) => void;
   waitForPage?: (path: string) => void;
   onProfileChange?: () => void;
+  offlineGrant?: () =>
+    | { browserId: string; expiresAt: number; production: true; offline: true }
+    | undefined;
+  flushOffline?: () => void;
+  purgeOffline?: () => void;
   onForget?: () => void;
   environment: "production" | "staging" | "preview";
   /** Test visits never load recording or Vercel Analytics. */

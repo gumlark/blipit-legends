@@ -1,3 +1,4 @@
+import { ANSWER_LASTS_MS, readChoice } from "./choice";
 import { clearance } from "./clearance";
 import { consent } from "./consent";
 import { pageContext } from "./context";
@@ -86,6 +87,22 @@ export function startVisits(win: Window, config: VisitConfig): PageFilter {
     report.browserProfileId = () =>
       cleared() && report.answer === "yes" ? choices.playerId() : undefined;
   }
+  if (mayRemember && !helpRoute && !isTest && environment === "production") {
+    report.offlineGrant = () => {
+      const choice = readChoice(win);
+      const browserId = choices.playerId();
+      if (
+        !choice?.offline ||
+        choice.answer !== "yes" ||
+        report.answer !== "yes" ||
+        !browserId ||
+        choices.optedOut() ||
+        policy.asksForPrivacy()
+      )
+        return;
+      return { browserId, expiresAt: choice.at + ANSWER_LASTS_MS, production: true, offline: true };
+    };
+  }
   report.project = config.project;
   const visit = createVisit(win, report, mayRemember, choices.playerId);
   choices.attach(
@@ -103,6 +120,7 @@ export function startVisits(win: Window, config: VisitConfig): PageFilter {
       // Events that still wait for the SDK belong to the visit that ends here.
       restart: () => {
         pending.length = 0;
+        report.purgeOffline?.();
         visit.restart();
       },
       answered: visit.answered,

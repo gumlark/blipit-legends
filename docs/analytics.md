@@ -271,3 +271,17 @@ The tested SDK version is pinned. Automatic retries could resend an earlier visi
 ## Shared game events
 
 [Core’s typed event hook](https://github.com/gumlark/blipit-core/blob/v0.13.0/docs/analytics.md) validates game starts and finishes, league starts and finishes, saved teams and studio links before they enter the idle queue. Legends retains a single route counter and its sport-specific events. The existing sender rechecks the policy when draining the queue. No provider has been added and no new host can count ordinary visits.
+
+## Offline game events (disabled)
+
+The game can pass a shared event directly to Core 0.13.0 when offline. Online events continue through the idle reporter. An event already waiting for idle delivery can still be dropped if connectivity changes. Pageviews, recordings and game-specific free-form events never enter the offline queue.
+
+Only a separately approved offline choice may set offline=1 in the shared answer. There is no writer for that marker and the rollout is off. An existing OK alone gives no offline permission. Keep Help, tests, robots, staging, opted-out browsers and privacy signals excluded. Core rechecks the browser ID and original answer deadline. A changed or withdrawn choice purges pending data at the next check on each origin. Clearing site storage also removes that origin’s queue.
+
+Allow at most 100 events, 32 KiB and one day per origin. Acknowledgements can be lost. Core preserves the event ID and occurrence time on retries. No guarantee of delivery. Before activation review the notice, permission controls, purge on rollback, service worker caching and real game UI tests separately from profile rollout.
+
+The queue checks the local permission independently of the receipt. A delayed check or service outage keeps eligible records until their deadline. Only the current reporter with a matching browser profile can deliver. Approval calls Core’s flush immediately, including when the connection is already up. Withdrawal, opt-out or explicit refusal clears the queue. Never enable this adapter on a Core version without the separate delivery check.
+
+In a disposable checkout with dependencies installed and no existing dist directory, run `node scripts/offline-reconnect.mjs`. It requires OpenSSL on PATH and Playwright Chromium. To select a local Chromium install set `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH`. The script builds a test fixture and removes it on exit.
+
+For a loopback rehearsal use an isolated browser, a synthetic project and a test-only build with the queue switch and offline marker enabled. Intercept all external traffic, including service worker requests. Install the worker, disconnect, reload and play through the first game log entries. Check the original event UUID and timestamp without logging payloads. Reconnect through a simulated outage, reload with the receipt held and verify no sends. Confirm the receipt without another reconnect and require one game start with the same UUID and time after another reconnect and reload. Repeat in a fresh browser, withdraw while pending, then return the late approval. Reopen and verify no event and no pending database. Never publish this build.
