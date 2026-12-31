@@ -346,6 +346,11 @@ test.describe("3D announcers, interrupted", { tag: "@desktop-only" }, () => {
     await hearMore(page, 1);
     await page.getByRole("radio", { name: "Radio", exact: true }).click({ force: true });
     await expect(page.getByTestId("field-view")).toBeVisible({ timeout: 30_000 });
+    // The shared page fixture starts with the Radio announcement master muted.
+    await openSettings(page);
+    const volumes = await openSettingsPage(page, "All volumes");
+    await volumes.getByRole("button", { name: "Unmute announcements and PA" }).click();
+    await page.getByRole("button", { name: "Close broadcast settings" }).click();
     await hearMore(page, 2);
     await page.getByRole("radio", { name: /3D/ }).click({ force: true });
     await expect(page.getByTestId("field-view")).toHaveCount(0, { timeout: 30_000 });
