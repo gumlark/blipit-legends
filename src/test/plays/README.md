@@ -14,6 +14,8 @@ They were picked by eye for a reason, such as a runner who brakes twice or a cat
 - `712-252.json`: the first baseman picks up a grounder 7 m from first and runs it to the bag himself.
 - `1018-278.json`: a line drive of 97 mph right back into the pitcher's glove.
 
-All of them were recorded by engine 11 (commit 5761070e1), except `over-heads-*`, recorded on commit d0b90ff62, `712-252`, by engine 17 (commit 35d583347), and `1018-278`, by engine 26. Don't edit them. A test for how the engine plays now belongs on a live game and looks for the play it needs.
+- `classic-samples.json`: one play of each kind (a ball, a foul, a double, a steal, a change of pitcher and so on), each with the play after it, from games of `playGame` in `src/test/helpers/broadcast.ts`. They have no recorded positions, and the lists of earlier plays are emptied. `samples.testHelper.ts` in `packages/broadcast/src/timeline` reads them, for tests that need a kind of play and not a certain one.
+
+All of them were recorded by engine 11 (commit 5761070e1), except `over-heads-*`, recorded on commit d0b90ff62, `712-252`, by engine 17 (commit 35d583347), and `1018-278`, by engine 26. `classic-samples.json` comes from no engine version. Don't edit them. A test for how the engine plays now belongs on a live game and looks for the play it needs.
 
 Engines before 22 slid at a square around the corner where the base paths meet. All of first and third lies inside that corner, so `recordedGame.ts` moves those slides and their tags onto the real base as it reads them.
