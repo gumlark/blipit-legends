@@ -1,7 +1,7 @@
 /**
  * Fixture regeneration script — run via:
  *
- *   yarn vitest run scripts/regenerate-fixtures.test.ts
+ *   yarn tsx scripts/regenerate-fixtures.ts
  *
  * Uses the REAL `exportCustomTeams` function from source so the sigs in
  * fixture files are always computed by the same code the app uses at runtime.
@@ -14,19 +14,15 @@
  *   - After adding new fixture teams
  *
  * The script reads each `e2e/fixtures/*.json` file that has `"type":
- * "customTeams"`, strips the stale per-player `sig` and `fingerprint` fields,
+ * "customTeams"` and signed players, strips the stale per-player `sig` and `fingerprint` fields,
  * then calls `exportCustomTeams` to regenerate them correctly, and writes the
  * result back to disk.
  */
 
-import {
-  exportCustomTeams,
-  parseExportedCustomTeams,
-} from "@feat/customTeams/storage/customTeamTeamBundle";
+import { exportCustomTeams } from "@feat/customTeams/storage/customTeamTeamBundle";
 import { readdirSync, readFileSync, writeFileSync } from "fs";
 import { dirname, join } from "path";
 import { fileURLToPath } from "url";
-import { expect, it } from "vitest";
 
 import type { TeamWithRoster } from "@storage/types";
 
@@ -46,9 +42,11 @@ function regenerateFixture(filePath: string): boolean {
   const obj = parsed as Record<string, unknown>;
   if (obj.type !== "customTeams") return false; // not a team bundle — skip
 
-  // Validate it's parseable first (may throw if badly malformed)
-  const bundle = parseExportedCustomTeams(raw);
-  const teams: TeamWithRoster[] = bundle.payload.teams as TeamWithRoster[];
+  // Not checked against its signatures, which are out of date after an edit: that's why this runs.
+  const { teams } = obj.payload as { teams: TeamWithRoster[] };
+  // A file from before players were signed is kept as an example of one.
+  const isSigned = teams.some(({ roster }) => roster.lineup.some((player) => "sig" in player));
+  if (!isSigned) return false;
 
   // Strip stale per-player sig/fingerprint fields so exportCustomTeams recomputes them
   const cleanTeams: TeamWithRoster[] = teams.map((team) => {
@@ -71,20 +69,9 @@ function regenerateFixture(filePath: string): boolean {
   return true;
 }
 
-it("regenerates all customTeams fixture files using real exportCustomTeams", () => {
-  const files = readdirSync(FIXTURES_DIR).filter((f) => f.endsWith(".json"));
-  const updated: string[] = [];
+const updated = readdirSync(FIXTURES_DIR)
+  .filter((file) => file.endsWith(".json"))
+  .filter((file) => regenerateFixture(join(FIXTURES_DIR, file)));
 
-  for (const file of files) {
-    const filePath = join(FIXTURES_DIR, file);
-    if (regenerateFixture(filePath)) {
-      updated.push(file);
-    }
-  }
-
-  console.log(`\nRegenerated ${updated.length} fixture file(s):`);
-  updated.forEach((f) => console.log(`  ✓ ${f}`));
-
-  // Always pass — the goal is side-effects (file writes), not assertions
-  expect(updated.length).toBeGreaterThanOrEqual(0);
-});
+console.log(`\nRegenerated ${updated.length} fixture file(s):`);
+updated.forEach((file) => console.log(`  ✓ ${file}`));
