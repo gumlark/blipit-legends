@@ -4,29 +4,45 @@ import LoadingPicture from "@blipit/broadcast/components/LoadingPicture";
 import { allowPicture, comeBack, comebackShown } from "@blipit/broadcast/hooks/pageDeaths";
 import { broadcastSupport } from "@blipit/broadcast/support";
 import { validateCustomTeamForGame } from "@feat/customTeams/adapters/customTeamAdapter";
-import { BackBtn, PageTitle } from "@feat/exhibition/pages/ExhibitionSetupPage/styles";
 import { PlayBallButton, TeamValidationError } from "@feat/exhibition/styles";
 import { GamePlaceProvider } from "@feat/gameplay/context/gamePlace";
 import CouldNotRead from "@shared/components/CouldNotRead";
 import EmptyState from "@shared/components/EmptyState";
 import Icon from "@shared/components/Icon";
 import PageContainer from "@shared/components/PageLayout/PageContainer";
+import type { ChosenBy } from "@shared/components/PlayerStage";
+import PlayerSide from "@shared/components/PlayerStage/PlayerSide";
+import { usePlayerReport } from "@shared/components/PlayerStage/usePlayerReport";
 import PageFooter from "@shared/components/SiteFooter";
 import { useCustomTeams } from "@shared/hooks/useCustomTeams";
+import { useMediaQuery } from "@shared/hooks/useMediaQuery";
+import { mq } from "@shared/utils/mediaQueries";
 import { holdMenuMusic } from "@shared/utils/menuMusic";
 import { useNavigate } from "react-router";
 
-import BatterList from "../../components/BatterList";
 import BatterStage from "../../components/BatterStage";
+import { batterGroups } from "../../components/BatterStage/batterGroups";
 import BattingStage from "../../components/BattingStage";
 import LevelPicker from "../../components/LevelPicker";
 import PitcherPicker from "../../components/PitcherPicker";
 import TeamPicker from "../../components/TeamPicker";
 import { usePractice } from "../../hooks/usePractice";
 import { useBattingSettings } from "../../hooks/usePracticeSettings";
+import { factsOf } from "../../utils/batterFacts";
 import { battersOf, canPractice, type Hitter, hitterFrom } from "../../utils/picks";
 import { type Progress, progressOf } from "../../utils/progress";
-import { Head, InReach, Levels, PlayPage, Setup, Sides, StartOver, Waiting } from "./styles";
+import {
+  Back,
+  Choices,
+  Head,
+  InReach,
+  PlayPage,
+  Ratings,
+  Settings,
+  Setup,
+  StartOver,
+  Waiting,
+} from "./styles";
 
 /** A morning practice: hardly anybody is in the stands. */
 const PLACE = { leadsTo: "home", attendance: { seed: 27, share: 0.03 } } as const;
@@ -91,7 +107,12 @@ const BattingPracticePage: React.FunctionComponent = () => {
   const batters = React.useMemo(() => (team ? battersOf(team) : []), [team]);
   const batter = batters.find(({ id }) => id === hitter?.batterId)!;
 
-  const choose = (batterId: string) => update({ picked: { teamId: team?.id, batterId } });
+  const isDesktop = useMediaQuery(mq.desktop);
+  const report = usePlayerReport("practice");
+  const choose = (batterId: string, by: ChosenBy) => {
+    report(by);
+    update({ picked: { teamId: team?.id, batterId } });
+  };
 
   // The menu's music plays while choosing, and stops for the bat and the ball.
   const isPlaying = playing !== null;
@@ -119,12 +140,10 @@ const BattingPracticePage: React.FunctionComponent = () => {
   return (
     <PageContainer data-testid="batting-practice-page">
       <Head>
-        <BackBtn type="button" onClick={() => navigate("/practice")} aria-label="Back to Practice">
-          ← <span>Back to Practice</span>
-        </BackBtn>
-        <PageTitle>
-          <Icon name="ball" /> Batting practice
-        </PageTitle>
+        <Back type="button" onClick={() => navigate("/practice")} aria-label="Back to Practice">
+          <Icon name="back" size={22} />
+        </Back>
+        <h1>Batting practice</h1>
       </Head>
       {failed && teams.length === 0 && <CouldNotRead what="Your teams" />}
       {!failed && !loading && !hitter && (
@@ -138,10 +157,24 @@ const BattingPracticePage: React.FunctionComponent = () => {
         />
       )}
       {hitter && (
-        <>
-          <Setup>
-            <BatterStage team={hitter.team} batters={batters} batter={batter} onChoose={choose} />
-            <Sides>
+        <Setup>
+          <BatterStage team={hitter.team} batters={batters} batter={batter} onChoose={choose} />
+          {isDesktop && (
+            <PlayerSide
+              groups={batterGroups(hitter.team)}
+              chosen={batter.id}
+              onChoose={(id) => choose(id, "list")}
+            />
+          )}
+          <Settings>
+            <Ratings data-testid="practice-ratings">
+              {factsOf(batter).ratings.map(([what, value]) => (
+                <li key={what}>
+                  {what} <strong>{value}</strong>
+                </li>
+              ))}
+            </Ratings>
+            <Choices>
               <TeamPicker
                 teams={teams}
                 team={hitter.team}
@@ -152,48 +185,45 @@ const BattingPracticePage: React.FunctionComponent = () => {
                 value={settings.throws}
                 onChange={(throws) => update({ throws })}
               />
-            </Sides>
-            <BatterList batters={batters} chosen={batter.id} onChoose={choose} />
-            <Levels>
               <LevelPicker settings={settings} update={update} />
-            </Levels>
+            </Choices>
             <p>Your team&apos;s own pitchers throw. Nothing here counts in anybody&apos;s stats.</p>
-          </Setup>
-          {problem && (
-            <TeamValidationError role="alert">
-              <Icon name="warning" /> Practice needs the 3D picture. {problem}
-            </TeamValidationError>
-          )}
-          {comeback && (
-            <p role="status">
-              {comeback === "lighter"
-                ? "3D stopped last time, so its picture is lighter now."
-                : "3D keeps stopping on this device. You can still try it again."}
-            </p>
-          )}
-          <InReach>
-            {progress && (
-              <StartOver
+            {problem && (
+              <TeamValidationError role="alert">
+                <Icon name="warning" /> Practice needs the 3D picture. {problem}
+              </TeamValidationError>
+            )}
+            {comeback && (
+              <p role="status">
+                {comeback === "lighter"
+                  ? "3D stopped last time, so its picture is lighter now."
+                  : "3D keeps stopping on this device. You can still try it again."}
+              </p>
+            )}
+            <InReach>
+              {progress && (
+                <StartOver
+                  type="button"
+                  disabled={problem !== null}
+                  // What there was stays until the first new swing.
+                  onClick={() => start({ hitter, progress: null })}
+                >
+                  Start over
+                </StartOver>
+              )}
+              <PlayBallButton
                 type="button"
                 disabled={problem !== null}
-                // What there was stays until the first new swing.
-                onClick={() => start({ hitter, progress: null })}
+                onClick={() => start({ hitter, progress })}
+                data-testid="start-practice"
               >
-                Start over
-              </StartOver>
-            )}
-            <PlayBallButton
-              type="button"
-              disabled={problem !== null}
-              onClick={() => start({ hitter, progress })}
-              data-testid="start-practice"
-            >
-              {progress
-                ? `Go on: contact ${progress.tally.touched} of ${progress.tally.swings}`
-                : "Start batting"}
-            </PlayBallButton>
-          </InReach>
-        </>
+                {progress
+                  ? `Go on: contact ${progress.tally.touched} of ${progress.tally.swings}`
+                  : "Start batting"}
+              </PlayBallButton>
+            </InReach>
+          </Settings>
+        </Setup>
       )}
     </PageContainer>
   );

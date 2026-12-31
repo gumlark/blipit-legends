@@ -183,6 +183,9 @@ Why the stories in [epics.md](epics.md) are the way they are: what the owner ask
 - **Why two stories:** Windup, kick, turn and hands are only a look and can change at any time. The arm slot changes how the ball moves, so it belongs to the player's saved record and the engine, with the care that ratings get.
 - **Nobody changes:** A team saved without choices keeps exactly what it has now.
 - **Joined with what was planned:** The forms are 18.59, the pitches 18.34 and 18.35, the own grip 27.29. The section only gathers them in one place.
+- **Batters too, and it stays (12.35, 21.24, 21.34):** The owner on 2026-12-30: "not all batters stand in the box the same and not all of them hit in the same way", and pitching stances "could be configured and stay with the player until changed". So 21.24 grew from a stance to a whole style, 12.35 is new, and both sections are built together as second priority.
+- **Why only a look at first:** A style that changed results would turn a matter of taste into a choice with one right answer, and would need its own balance. The arm slot is the exception, because it really moves the ball.
+- **Why the batter's own style comes before choosing one:** Players nobody edits are nearly all players. The learned swings must also work from every stance before a stance can be offered.
 - **Still the owner's to decide:** Whether the slot is locked after the first save, whether older teams may choose once, and whether an own grip may be used in real games.
 
 ### The team editor after a test (21.30 to 21.33)
@@ -225,6 +228,14 @@ Why the stories in [epics.md](epics.md) are the way they are: what the owner ask
 - **The speed rating stays (18.71):** **Settled by us:** Weight changes how a player gets to his speed and stops, not how fast he is. **Turned down:** Weight that lowers the rating, because it would change every team that exists.
 - **What the soft outside may change:** **Settled by us:** A touch counts in the game (18.47). The wobble of a body that runs doesn't (18.66), so that a slow device can leave it out.
 - **Open:** How often players touch in the majors, and how much weight costs at the same top speed. Both are looked up first.
+
+### A batting language of swipes (27.36)
+
+- **Asked:** The owner on 2026-12-30, after hearing that a swipe to the side does nothing yet: properly catalog the swipes right after the batter's real swing. A flat line means a bunt, and other shapes, such as an L in each direction, mean other things.
+- **Changed with it:** 27.21 goes from P3 to P2, since this comes right after it.
+- **The owner's rule:** The pitcher never waits for a drawing, above all with two people on two phones: one pitches, the other swings, at nearly the same moment. **Turned down with it:** our first proposal, in which the pitcher waits until the finger is up.
+- **First a design round:** The owner wants several ideas from a group of specialists before choosing. The list of shapes comes from there.
+- **Decided on 2026-12-30:** Draw anywhere during the windup, then tap to swing. **Turned down:** Two other ways to draw that the owner could try beside it, and lifting the finger as the swing, because then a tap and a drawing would each have a timing of their own.
 
 ### Batters who swing with their own strength (18.68, 18.48, 27.21, 27.22)
 
@@ -297,7 +308,16 @@ Why the stories in [epics.md](epics.md) are the way they are: what the owner ask
 | 18.34, 18.35 | Certain pitchers can't throw certain pitches                       | Show and store each pitcher's pitches, and let players roll them again until the team is saved. A best pitch and picking by hand come second, once the balance is proven. Existing pitchers keep exactly what they have | Picking by hand right away                                            |
 | 18.7         | What happens to half-played games of the old engine                | Settled on December 22 and not opened again on December 29                                                                                                                                                              |                                                                       |
 
+**Asked for on 2026-12-30, after the owner compared 4.0.0 with the majors:** doubles and one-run games to the majors' level (18.12), slider and curveball with their real spin (18.57), and skipped games that work out only what can change a result or a stat (18.75). A watched and a skipped game stay the same game. 4.0.0 didn't wait for any of them.
+
 ## The 3D picture
+
+- **First-priority follow-ups to 4.0.0 (2026-12-30):** The owner asked for the list of what comes next to be prioritized as follow-ups, and for the backlog to say so. In order: players with real weight and bodies (18.47, 18.71, 18.66), batters who really swing (18.68), one player page for practice and the team editor (27.17). The dusty dirt (13.61, 13.53, 13.60, 18.74) is a first priority beside them. All stand behind the looks-only follow-up release. **Replaces** P2 and P3 for these. What they wait for is P1 too, and so is what that waits for, down to the first parts of the shared world (some already on `next`) and removing the old engine (18.7). 18.66 no longer waits for 18.52, because it is being built with the bodies.
+- **A smoother live game (15.16, 18.50):** The owner asked on 2026-12-30 whether a worker would help the live game too, and then to make the game less janky a first priority with the list above. It won't make players look more alive: that comes from weight, swings and dirt. The hitches are measured first, so that the real causes are mended. **Replaces** "built only if it shows a gain".
+- **The picture's planning first (18.50):** Measured on 2026-12-30: planning the 3D picture of a play takes 40 ms in a typical play and 86 ms in the worst on one computer, and the engine 8 to 13 ms a pitch. **Decided** by the engine thread: the planning moves into a worker first, then it is made cheaper, and the engine's own step comes third. **Replaces** the engine's step as the first thing to move.
+- **The same worker for batting and pitching (18.50, 27.1, 27.4, 27.15):** The owner, the same day: use it for practice, and above all for batting in a game, so that drawing and math are apart. **Decided:** batting in a game is built on it, and it takes a person's swing from the start. The page takes the time of the tap. Practice moves over only if tap to hit gets no slower. **Replaces** contact always being worked out on the page.
+- **Catcher's masks (21.27):** The owner, the same day: the new masks belong in the first follow-up release, at least the new traditional one on every catcher. The one-piece helmet and the choice follow.
+- **Dirt (13.61, 18.74):** New, the owner the same day: grains, puffs, dents and cleat marks, trails in the grass, and cleats that grip. Grains are a new story, marks and dust are 13.53, grass is 13.60, grip is 18.74.
 
 ### WebGPU (15.13, 13.39 to 13.49)
 
@@ -352,6 +372,8 @@ Why the stories in [epics.md](epics.md) are the way they are: what the owner ask
 
 ## Sound and announcers
 
+- **Taking over the recordings (14.29, 14.32):** The owner, 2026-12-30: note where the work is, so that a future agent can carry on if this one runs out, without saying what the computer is. The handoff names only the folder. **Turned down:** Paths, the computer's name or its hardware in a public repository.
+- **How many takes:** The owner agreed on 2026-12-30: three of the practice lines and the lines heard most, two of every other line. **Turned down:** Three of everything, which needs a higher size limit.
 - **Ads for each other's games (14.33):** Asked on 2026-12-30. Walt and Jim advertise the studio's hockey game, and the other way around. Not before that game is really playable, so that nobody is sent to something unfinished.
 - **New takes (14.29, 14.31):** The owner listens on staging. Takes that pass the automatic checks may go into a release unheard, and faults are fixed in the next one. **Replaces** the rule that no unheard take is released.
 - **Size:** The voices may grow. The main set may now be 38 MB instead of 18 MB. The starter set stays at 5 MB and the extra takes at 36 MB. **Turned down:** Leaving out good lines to stay under 18 MB.
@@ -362,6 +384,7 @@ Why the stories in [epics.md](epics.md) are the way they are: what the owner ask
 
 ## Later ideas
 
+- **One player ID, only after OK (22.37):** Asked for on 2026-12-30. It needs a yes of its own, so everybody who said OK before is asked again. **Turned down:** Recognizing players who didn't agree, and joining what they did before a No thanks to what comes after.
 - **A hidden bonus for one player name (23.17):** A wish of 2026-12-30, just for fun. Kept fair: it stays out of league results and records, or is plainly marked. Which of the two is settled when it is built.
 - **An app in the phone stores (23.16):** Asked for by the owner. It waits for both practice modes, and starts with the questions in the story.
 - **See where 3D fails and where people leave (22.27, 22.28):** The owner said yes to both. Reports hold fixed codes and numbers only.

@@ -2,10 +2,12 @@
 
 /** As much as leaning forward and squinting would do. */
 const LEAN = 1.4;
-/** What a pair of ordinary binoculars does: at first, and with every last bit of patience. */
-const GLASSES = { from: 2.8, to: 8 };
+/** What binoculars do at first, and what the longest ones do: enough to see the grass between a player's shoes. */
+const GLASSES = { from: 2.8, to: 20 };
+/** From here on they rest on something, or hands would shake the picture. */
+const RESTED = 8;
 /** How far past leaning a viewer has to ask before they are raised as far as they go. */
-const ASK = 4;
+const ASK = 6;
 
 export interface CloseUp {
   /** What the viewer asked for with fingers, wheel or keys: 1 is their bare eyes. */
@@ -25,7 +27,10 @@ export const ask = ({ asked }: CloseUp, factor: number): CloseUp => ({
 });
 
 /** Radians that hands holding binoculars wander, sideways and up. */
-export const sway = (seconds: number): { yaw: number; pitch: number } => ({
-  yaw: 0.0011 * Math.sin(seconds * 0.83) + 0.0005 * Math.sin(seconds * 2.9 + 1),
-  pitch: 0.0009 * Math.sin(seconds * 1.17 + 2) + 0.0004 * Math.sin(seconds * 3.7),
-});
+export const sway = (seconds: number, zoom: number): { yaw: number; pitch: number } => {
+  const hands = Math.min(1, RESTED / zoom);
+  return {
+    yaw: hands * (0.0011 * Math.sin(seconds * 0.83) + 0.0005 * Math.sin(seconds * 2.9 + 1)),
+    pitch: hands * (0.0009 * Math.sin(seconds * 1.17 + 2) + 0.0004 * Math.sin(seconds * 3.7)),
+  };
+};

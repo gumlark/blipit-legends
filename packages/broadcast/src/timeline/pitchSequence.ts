@@ -299,6 +299,20 @@ export const deliver = (
 /** How loud a pitch is that only brushes the mitt. */
 const GLANCES = 0.3;
 
+/** The catcher has the mitt there as the ball gets to him. */
+export const reachForPitch = (draft: ScriptDraft, at: number, mitt: Vec3): void => {
+  const catcher = draft.get("C");
+  const { root } = catcher.frame(at);
+  catcher.sync({
+    motion: "catcher_receive",
+    marker: "catch",
+    at,
+    then: "catcher_crouch",
+    target: toLocal(root, catcher.scale, mitt),
+  });
+  catcher.reach("glove", at, mitt, 0.22);
+};
+
 /** The pitch pops the mitt, or it glances off it when they do not `hold` it. */
 export const receivePitch = (
   draft: ScriptDraft,
@@ -307,16 +321,7 @@ export const receivePitch = (
 ): void => {
   const flightSegment = draft.ball[draft.ball.length - 1];
   const mitt = flightSegment.kind === "flight" ? flightSegment.to : ([0, 0.7, MITT_Z] as const);
-  const catcher = draft.get("C");
-  const { root } = catcher.frame(caught);
-  catcher.sync({
-    motion: "catcher_receive",
-    marker: "catch",
-    at: caught,
-    then: "catcher_crouch",
-    target: toLocal(root, catcher.scale, mitt),
-  });
-  catcher.reach("glove", caught, mitt, 0.22);
+  reachForPitch(draft, caught, mitt);
   if (!holds) {
     draft.drop(caught, "C");
     return draft.sound(caught, "glove_catch", mitt, GLANCES);

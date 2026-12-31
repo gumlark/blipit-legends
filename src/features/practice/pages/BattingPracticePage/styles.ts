@@ -1,75 +1,56 @@
 import { PlayBallButton } from "@feat/exhibition/styles";
+import { stageTitle } from "@shared/components/PlayerStage/styles";
 import { mq } from "@shared/utils/mediaQueries";
 import styled from "styled-components";
 
-/** One row on phones, where the batter should be near the top. */
+/** One row with the way back, the same as above a player in the team editor. */
 export const Head = styled.header`
+  display: flex;
+  align-items: center;
+  gap: ${({ theme }) => theme.spacing.xs};
+  min-height: ${({ theme }) => theme.sizes.btnXl};
+
   h1 {
     margin: 0;
-    color: ${({ theme }) => theme.colors.brandCream};
-    font-family: ${({ theme }) => theme.fonts.heading};
-    text-transform: uppercase;
-  }
-
-  ${mq.phone} {
-    display: flex;
-    align-items: center;
-    gap: ${({ theme }) => theme.spacing.md};
-
-    button {
-      font-size: ${({ theme }) => theme.fontSizes.h1};
-      min-width: 44px;
-      min-height: 44px;
-      margin: 0;
-    }
-    button span {
-      display: none;
-    }
-    h1 {
-      font-size: ${({ theme }) => theme.fontSizes.h1};
-    }
-    h1 svg {
-      display: none;
-    }
+    ${stageTitle}
   }
 `;
 
-/** The pitchers' hand is next to the team, where phones show it without scrolling. */
-export const Sides = styled.div`
+export const Back = styled.button`
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 144px;
-  align-items: end;
-  gap: ${({ theme }) => theme.spacing.md};
+  flex: none;
+  place-items: center;
+  width: ${({ theme }) => theme.sizes.btnLg};
+  height: ${({ theme }) => theme.sizes.btnLg};
+  padding: 0;
+  color: ${({ theme }) => theme.colors.textLink};
+  background: none;
+  border: 0;
+  border-radius: ${({ theme }) => theme.radii.lg};
+  cursor: pointer;
 
-  && > div {
-    margin: 0;
+  &:focus-visible {
+    outline: 2px solid ${({ theme }) => theme.colors.accentPrimary};
+    outline-offset: -2px;
   }
 `;
 
-/** Beside each other on phones, to save height. */
-export const Levels = styled.section`
-  ${mq.phone} {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr));
-    gap: ${({ theme }) => theme.spacing.md};
-
-    && > div {
-      margin: 0;
-    }
-  }
-`;
-
-/** Upright phones have it all in one column, and wider screens have the batter on the left. */
+/** A desktop has everybody, the picture and the settings side by side. A phone has one column. */
 export const Setup = styled.div`
+  --stage: clamp(400px, 100dvh - 240px, 640px);
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  grid-template-rows: auto auto auto 1fr;
-  gap: ${({ theme }) => theme.spacing.lg};
-  margin-block: ${({ theme }) => theme.spacing.md};
+  grid-template-columns: 290px minmax(0, 6fr) minmax(0, 5fr);
+  gap: ${({ theme }) => theme.spacing.xl};
+  align-items: start;
+  margin-block: ${({ theme }) => theme.spacing.sm};
 
-  > p {
-    margin: 0;
-    color: ${({ theme }) => theme.colors.textMuted};
+  > [data-testid="batter-stage"] {
+    grid-area: 1 / 2;
+    height: var(--stage);
+  }
+  > [data-testid="player-side"] {
+    grid-area: 1 / 1;
+    max-height: var(--stage);
   }
 
   /* What gets the focus doesn't stop behind the Start button. */
@@ -77,18 +58,79 @@ export const Setup = styled.div`
     scroll-margin-bottom: 96px;
   }
 
-  > [data-testid="batter-stage"] {
-    grid-area: 1 / 1 / 5 / 2;
-    align-self: start;
+  ${mq.twoColumns} {
+    --stage: clamp(230px, 100dvh - 150px, 560px);
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: ${({ theme }) => theme.spacing.lg};
+
+    > [data-testid="batter-stage"] {
+      grid-area: 1 / 1;
+    }
+  }
+  ${mq.phone} {
+    --stage: clamp(300px, 100dvh - 410px, 520px);
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: ${({ theme }) => theme.spacing.sm};
+
+    > [data-testid="batter-stage"] {
+      flex: none;
+    }
+  }
+`;
+
+/** On a phone its parts are the page's own, or the button at the bottom couldn't stay in view. */
+export const Settings = styled.div`
+  display: grid;
+  gap: ${({ theme }) => theme.spacing.lg};
+  min-width: 0;
+
+  > p {
+    margin: 0;
+    color: ${({ theme }) => theme.colors.textMuted};
   }
 
   ${mq.phone} {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: none;
-    gap: ${({ theme }) => theme.spacing.md};
+    display: contents;
+  }
+`;
 
-    > [data-testid="batter-stage"] {
-      grid-area: auto;
+/** What makes a difference at the plate. */
+export const Ratings = styled.ul`
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 ${({ theme }) => theme.spacing.xl};
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: ${({ theme }) => theme.colors.textBody};
+  font-size: ${({ theme }) => theme.fontSizes.md};
+
+  strong {
+    color: ${({ theme }) => theme.colors.textScoreHeader};
+  }
+`;
+
+/** Two by two, and one below the other where two don't fit, also because the text is large. */
+export const Choices = styled.section`
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(9.5rem, 100%), 1fr));
+  align-items: end;
+  gap: ${({ theme }) => theme.spacing.md};
+
+  && > div {
+    margin: 0;
+  }
+  select {
+    text-overflow: ellipsis;
+  }
+
+  ${mq.phone} {
+    gap: ${({ theme }) => theme.spacing.sm};
+
+    select {
+      padding-inline: ${({ theme }) => theme.spacing.sm} 0;
     }
   }
 `;

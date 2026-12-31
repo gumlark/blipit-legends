@@ -9,7 +9,7 @@ import type {
 } from "../contract";
 import { clamp, hypot, keep } from "../math";
 import type { Dice } from "../random";
-import { ballAt, type BallSpot, looseFlight, TICKS } from "./ball";
+import { ballAt, type BallSpot, type Loose, looseFlight, TICKS } from "./ball";
 import type { BatPhysics, Vector } from "./batPhysics";
 import { add, cross, dot, RADIUS, scale, STRUCK_BALL } from "./impact";
 import { intoWall, roomAt, wallHeight } from "./park";
@@ -159,9 +159,10 @@ export const outOfGlove = (
   at: BallSpot,
   tick: number,
   { exit, way }: { exit: Vector; way?: readonly InPark[] },
-  { weather, physics }: { weather?: Weather; physics?: BatPhysics },
+  { weather, physics, people }: Loose,
 ): Dropped => {
-  if (!way) return { path: looseFlight([at.x, at.z], at.height, exit, tick, { weather, physics }) };
+  if (!way)
+    return { path: looseFlight([at.x, at.z], at.height, exit, tick, { weather, physics, people }) };
   const [bx, bz] = offWall(at, way, weather);
   const spot = ({ x, y, z }: Vector, up = 0): Triple => [
     keep(at.x + bx + x, 3),
@@ -181,7 +182,7 @@ export const outOfGlove = (
   const seen = inWall < 0 ? glove : glove.slice(0, Math.max(1, inWall));
   const { ball, tick: free } = seen[seen.length - 1]!;
   const [x, height, z] = ball;
-  const path = looseFlight([x, z], height, exit, free, { weather, physics });
+  const path = looseFlight([x, z], height, exit, free, { weather, physics, people });
   return seen.length > 1 ? { path, glove: seen } : { path };
 };
 

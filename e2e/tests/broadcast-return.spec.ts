@@ -78,9 +78,16 @@ test("a practice that the phone closed goes on where it was", async ({ page }) =
   const before = await swingsKept();
   await goOn.click();
   await expect(batting).toHaveAttribute("data-ready", "true", { timeout: 90_000 });
-  await expect(page.getByTestId("practice-tally")).toContainText(
-    new RegExp(`Contact \\d+ of ${before}`),
-  );
+  // One more swing, and the count goes on from where it was.
+  await expect
+    .poll(
+      async () => {
+        await page.keyboard.press("Space");
+        return swingsKept();
+      },
+      { timeout: 60_000 },
+    )
+    .toBeGreaterThan(before);
 });
 
 test("a 3D game stays in 3D", async ({ page }) => {

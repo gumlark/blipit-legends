@@ -18,7 +18,11 @@ describe("settleHead", () => {
   });
 
   it("moves a hat exactly as it moves the head under it", () => {
-    expect(["head", "cap", "helmet", "catcher_helmet", "mask"].every(isOnHead)).toBe(true);
+    expect(
+      ["head", "cap", "helmet", "catcher_helmet", "mask", "hockey_shell", "hockey_cage"].every(
+        isOnHead,
+      ),
+    ).toBe(true);
     expect(isOnHead("jersey")).toBe(false);
   });
 

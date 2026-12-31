@@ -569,7 +569,7 @@ test.describe("The team editor on a phone", { tag: "@once-per-engine" }, () => {
     });
   });
 
-  test("the preview toolbar sits below the picture, clear of the face", async ({
+  test("the picture's buttons stand down its sides, clear of the face and of each other", async ({
     page,
   }, testInfo) => {
     test.skip(testInfo.project.name !== "desktop", "Run this mobile-viewport geometry check once.");
@@ -590,17 +590,32 @@ test.describe("The team editor on a phone", { tag: "@once-per-engine" }, () => {
     const turnRight = toolbar.getByRole("button", { name: "Turn right" });
     await expect(turnLeft).toBeVisible();
     await expect(turnRight).toBeVisible();
-    const buttons = await toolbar.getByRole("button").all();
+    const uniforms = page.getByRole("group", { name: "Uniform", exact: true });
+    const buttons = [
+      ...(await toolbar.getByRole("button").all()),
+      ...(await uniforms.getByRole("button").all()),
+    ];
+    expect(buttons).toHaveLength(8);
+    const boxes = [];
     for (const button of buttons) {
       await expect(button).toHaveAccessibleName(/\S/);
       const box = (await button.boundingBox())!;
       expect(box.width).toBeGreaterThanOrEqual(44);
       expect(box.height).toBeGreaterThanOrEqual(44);
-      expect(box.y).toBeGreaterThanOrEqual(pictureBox!.y + pictureBox!.height - 1);
-      expect(box.x).toBeGreaterThanOrEqual(0);
+      // The middle two thirds are for the player.
+      const left = box.x - pictureBox!.x;
+      expect(left + box.width <= pictureBox!.width / 5 || left >= pictureBox!.width * 0.8).toBe(
+        true,
+      );
+      expect(box.y).toBeGreaterThanOrEqual(pictureBox!.y);
+      expect(box.y + box.height).toBeLessThanOrEqual(pictureBox!.y + pictureBox!.height);
       expect(box.x + box.width).toBeLessThanOrEqual(viewport.width);
-      expect(box.y).toBeGreaterThanOrEqual(0);
-      expect(box.y + box.height).toBeLessThanOrEqual(viewport.height);
+      for (const other of boxes) {
+        const across = Math.max(box.x - other.x - other.width, other.x - box.x - box.width);
+        const down = Math.max(box.y - other.y - other.height, other.y - box.y - box.height);
+        expect(Math.max(across, down)).toBeGreaterThanOrEqual(7.5);
+      }
+      boxes.push(box);
     }
     await turnLeft.click();
     await expect(turnLeft).toBeVisible();

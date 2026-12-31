@@ -135,45 +135,49 @@ beforeEach(() => {
 describe("choosing the players", () => {
   it("takes one team and its batter and remembers them", () => {
     open();
-    const fourth = within(screen.getByTestId("practice-batter")).getAllByRole<HTMLInputElement>("radio")[3]!; // prettier-ignore
-    fireEvent.click(fourth);
-    const { name, batting } = teams[0]!.roster.lineup[3]!;
+    const everybody = () => within(screen.getByTestId("player-side")).getAllByRole("button");
+    fireEvent.click(everybody()[3]!);
+    const { id, name, batting } = teams[0]!.roster.lineup[3]!;
     expect(screen.getByTestId("batter-in-3d")).toHaveTextContent(`${name} with a bat`);
-    const about = screen.getByTestId("batter-stage");
-    expect(about).toHaveTextContent(/bats (right|left|both ways), throws (right|left)/);
-    expect(about).toHaveTextContent(`Contact ${batting!.contact}Power ${batting!.power}`);
+    expect(everybody()[3]).toHaveAttribute("aria-current", "true");
+    expect(screen.getByTestId("batter-stage")).toHaveTextContent(
+      /bats (right|left|both ways), throws (right|left)/,
+    );
+    expect(screen.getByTestId("practice-ratings")).toHaveTextContent(
+      `Contact ${batting!.contact}Power ${batting!.power}`,
+    );
     fireEvent.change(screen.getByTestId("practice-level"), { target: { value: "3" } });
     fireEvent.change(screen.getByTestId("practice-climbs"), { target: { value: "stay" } });
     fireEvent.change(screen.getByTestId("practice-throws"), { target: { value: "L" } });
     const saved = JSON.parse(localStorage.getItem("battingPractice")!);
     expect(saved).toMatchObject({
-      picked: { teamId: "ct_a", batterId: fourth.value },
+      picked: { teamId: "ct_a", batterId: id },
       ...{ level: 3, climbs: false, throws: "L" },
     });
     fireEvent.change(screen.getByTestId("practice-team"), { target: { value: "ct_b" } });
-    const first = within(screen.getByTestId("practice-batter")).getAllByRole("radio")[0];
-    expect(first).toBeChecked();
-    expect(first).toHaveAttribute("value", expect.stringContaining("ct_b"));
+    expect(everybody()[0]).toHaveAttribute("aria-current", "true");
+    expect(screen.getByTestId("batter-in-3d").dataset.player).toContain('"ct_b:');
   });
 
   it("goes through the batters with the arrows, round to the first again", () => {
     open();
     const { lineup, bench } = teams[0]!.roster;
-    const menu = screen.getByTestId<HTMLSelectElement>("practice-batter-menu");
-    const names = [...menu.options].map(({ text }) => text);
-    expect(names).toHaveLength(lineup.length + (bench ?? []).length);
-    const shown = () => screen.getByRole("status").textContent;
-    expect(shown()).toContain(names[0]);
-    fireEvent.click(screen.getByRole("button", { name: "Next batter" }));
-    expect(shown()).toContain(names[1]);
-    for (const last of [names[0], names.at(-1)]) {
-      fireEvent.click(screen.getByRole("button", { name: "Previous batter" }));
-      expect(shown()).toContain(last);
-    }
-    fireEvent.click(screen.getByRole("button", { name: "Next batter" }));
-    expect(shown()).toContain(names[0]);
-    fireEvent.change(menu, { target: { value: menu.options[4]!.value } });
-    expect(screen.getByTestId("batter-in-3d")).toHaveTextContent(names[4]!);
+    const names = [...lineup, ...(bench ?? [])].map(({ name }) => name);
+    const said = () => screen.getByRole("status").textContent;
+    // Nothing is read out before somebody else is chosen.
+    expect(said()).toBe("");
+    fireEvent.click(screen.getByRole("button", { name: `Next: ${names[1]}` }));
+    expect(said()).toContain(names[1]);
+    fireEvent.click(screen.getByRole("button", { name: `Previous: ${names[0]}` }));
+    fireEvent.click(screen.getByRole("button", { name: `Previous: ${names.at(-1)}` }));
+    expect(said()).toContain(names.at(-1));
+    expect(said()).toContain(`${names.length} of ${names.length}`);
+    fireEvent.click(screen.getByRole("button", { name: `Next: ${names[0]}` }));
+    expect(screen.getByTestId("batter-in-3d")).toHaveTextContent(names[0]!);
+    expect(sendEvent).toHaveBeenCalledExactlyOnceWith("player_chosen", {
+      where: "practice",
+      how: "arrow",
+    });
   });
 
   it("points to the teams when none can play, and says when they can't be read", () => {
@@ -444,7 +448,11 @@ describe("batting", () => {
           expect(isLongest).toBe(feet > longest);
           seen.longest.add(isLongest);
           longest = Math.max(longest, feet);
-          expect(screen.getByTestId("practice-farthest")).toHaveTextContent(`${longest} ft`);
+          // The park's own scoreboard has it.
+          const totals = expect.arrayContaining([{ label: "Farthest", value: `${longest} ft` }]);
+          expect(scene.setScoreboard).toHaveBeenLastCalledWith(
+            expect.objectContaining({ practice: expect.objectContaining({ totals }) }),
+          );
         }
       }
       expect(seen).toEqual({ longest: new Set([true, false]), faster: new Set([true, false]) });
@@ -552,18 +560,69 @@ describe("batting", () => {
     expect(inMenu).toHaveFocus();
   });
 
-  it("changes the pitches with M, and goes to the level with L or a press on it", async () => {
+  it("changes the pitches with M", async () => {
     await start();
     fireEvent.keyDown(window, { code: "KeyM" });
     expect(screen.getByRole("button", { name: /^Pitches: fastballs/ })).toBeInTheDocument();
     // Held down, it doesn't run through all of them.
     fireEvent.keyDown(window, { code: "KeyM", repeat: true });
     expect(screen.getByRole("button", { name: /^Pitches: fastballs/ })).toBeInTheDocument();
+  });
+
+  it.each(["touch", "mouse"])(
+    "changes the level right on the picture with a %s, without a pause or a swing",
+    async (pointerType) => {
+      await start();
+      const press = (button: HTMLElement) => {
+        fireEvent.pointerDown(button, { button: 0, pointerId: 1, pointerType });
+        fireEvent.pointerUp(button, { pointerId: 1, pointerType });
+        fireEvent.click(button, { detail: 1 });
+      };
+      const harder = () => screen.queryByRole("button", { name: "Harder level" });
+      play(2.2);
+      const level = screen.getByTestId("practice-change-level");
+      expect(harder()).toBeNull();
+      press(level);
+      press(harder()!);
+      press(harder()!);
+      expect(level).toHaveAccessibleName("Level 3 of 9");
+      // This pitch is on its way at the old speed.
+      expect(screen.getByTestId("practice-strip")).toHaveTextContent("from the next pitch");
+      press(screen.getByRole("button", { name: "Easier level" }));
+      press(screen.getByRole("button", { name: "Easier level" }));
+      expect(level).toHaveAccessibleName("Level 1 of 9");
+      // Back at the level it came with, nothing waits for the next one.
+      expect(screen.getByTestId("practice-strip")).not.toHaveTextContent("from the next pitch");
+      expect(screen.getByTestId("practice-result")).toBeEmptyDOMElement();
+      expect(screen.queryByRole("button", { name: "Go on" })).toBeNull();
+      // L does the same as a press.
+      fireEvent.keyDown(window, { code: "KeyL" });
+      expect(harder()).toBeNull();
+      fireEvent.keyDown(window, { code: "KeyL" });
+      expect(harder()).toBeInTheDocument();
+      // The swing is still there to take, and puts it away.
+      fireEvent.keyDown(window, { code: "Space" });
+      expect(harder()).toBeNull();
+    },
+  );
+
+  it("shows the keys for the first swings, and again when they are switched on", async () => {
+    await start();
     fireEvent.keyDown(window, { code: "KeyL" });
-    expect(screen.getByTestId("practice-level")).toHaveFocus();
-    fireEvent.click(screen.getByRole("button", { name: "Go on" }));
-    fireEvent.click(screen.getByTestId("practice-change-level"));
-    expect(screen.getByTestId("practice-level")).toHaveFocus();
+    expect(document.activeElement).toBe(screen.getByTestId("practice-change-level"));
+    for (let i = 0; i < 80 && Number(swings()) < 3; i++) {
+      fireEvent.keyDown(window, { code: "Space" });
+      play(0.5);
+    }
+    expect(screen.queryByTestId("practice-keys")).not.toBeInTheDocument();
+    for (let press = 0; press < 2; press++) {
+      fireEvent.click(screen.getByRole("button", { name: "Pause" }));
+      fireEvent.click(screen.getByRole("button", { name: /^Batting help/ }));
+      fireEvent.click(screen.getByRole("checkbox", { name: "Keys on screen" }));
+      fireEvent.click(screen.getByRole("button", { name: "Back to the pause menu" }));
+      fireEvent.click(screen.getByRole("button", { name: "Go on" }));
+    }
+    expect(screen.getByTestId("practice-keys")).toBeInTheDocument();
   });
 
   it("says in a corner what the air is like", async () => {
@@ -681,8 +740,7 @@ describe("batting", () => {
     play(6);
     fireEvent.keyDown(window, { code: "KeyM" });
     fireEvent.keyDown(window, { code: "KeyL" });
-    fireEvent.change(screen.getByTestId("practice-level"), { target: { value: "1" } });
-    fireEvent.click(screen.getByRole("button", { name: "Go on" }));
+    fireEvent.click(screen.getByRole("button", { name: "Harder level" }));
     await leave();
     const used = { level_choice: "changed", pitch_choice: "changed", shortcuts: "used" };
     expect(played().at(-1)?.[1]).toMatchObject(used);
@@ -753,7 +811,7 @@ describe("batting", () => {
     swingOnce();
     fireEvent.click(screen.getByTestId("practice-leave"));
     expect(screen.getByTestId("start-practice")).toHaveTextContent("Go on");
-    const others = within(screen.getByTestId("practice-batter")).getAllByRole("radio");
+    const others = within(screen.getByTestId("player-side")).getAllByRole("button");
     fireEvent.click(others[3]!);
     expect(screen.getByTestId("start-practice")).toHaveTextContent("Start batting");
     expect(screen.queryByRole("button", { name: "Start over" })).not.toBeInTheDocument();

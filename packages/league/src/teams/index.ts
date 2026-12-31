@@ -83,6 +83,7 @@ export { JERSEY_FRONTS, JERSEY_STRIPES, jerseyFrontOf, parseTeamJersey } from ".
 export { automaticStripes, stripesAt } from "./jerseyStripes";
 export { MASCOT_ID_LENGTH, parseTeamLogo } from "./logos";
 export {
+  catcherMaskOf,
   drawKit,
   type LookRoster,
   type LookWearer,
