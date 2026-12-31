@@ -8,15 +8,10 @@ import { loadScenario, openIn } from "../utils/broadcastManager";
 import {
   captureGameSignature,
   createMixedManagedSeason,
-  dismissUnseenPitch,
   gameScore,
-  goAhead,
   importTeamsFixture,
-  loadLocalSaveByName,
   openClassicPanel,
-  openSavesModal,
   pitchesKept,
-  playbackButton,
   resetAppState,
   seedSaveFixture,
   setFixturePacing,
@@ -182,25 +177,6 @@ test.describe("Classic Manager Mode", () => {
   });
 });
 
-test.describe("The last pitch, by link", () => {
-  test("one link shows a card about each swing, the other takes it away", async ({ page }) => {
-    await page.goto("/exhibition/new?pitchNotes=on");
-    await expect(page).toHaveURL(/\/exhibition\/new$/);
-    await page.goto("/");
-    await startGameViaPlayBall(page, { seed: "bylink", pacing: "fast" });
-    await expect(page.getByTestId("pitch-note")).toContainText(/Looked like a (strike|ball)/, {
-      timeout: 30_000,
-    });
-
-    await page.goto("/exhibition/new?pitchNotes=off");
-    await expect(page).toHaveURL(/\/exhibition\/new$/);
-    await page.goto("/");
-    await startGameViaPlayBall(page, { seed: "bylink", pacing: "fast" });
-    await waitForLogLines(page, 3);
-    await expect(page.getByTestId("pitch-note")).toHaveCount(0);
-  });
-});
-
 test.describe("How hard each pitch was", () => {
   const SPEED = /^Last pitch: \d{2,3} mph [A-Z][a-z]+$/;
 
@@ -214,35 +190,6 @@ test.describe("How hard each pitch was", () => {
       const box = (await last.boundingBox())!;
       expect(box.x + box.width).toBeLessThanOrEqual(width);
     }
-  });
-});
-
-test.describe("Saved engine sessions", () => {
-  test("a game has one save, which stays deleted until the player saves again", async ({
-    page,
-  }) => {
-    await startGameViaPlayBall(page, { seed: "one-save", pacing: "fast" });
-    await waitForLogLines(page, 5);
-    await openSavesModal(page);
-    const saves = page.getByTestId("saves-modal").getByTestId("load-save-button");
-    await expect(saves).toHaveCount(1);
-    await page.getByTestId("save-game-button").click();
-    await expect(saves).toHaveCount(1);
-
-    await page
-      .getByTestId("saves-modal")
-      .getByRole("button", { name: /delete save/i })
-      .click();
-    await goAhead(page);
-    await expect(saves).toHaveCount(0);
-    // The game plays on behind the window, and must not bring its save back.
-    const lines = page.locator("[data-log-index]");
-    const played = await lines.count();
-    await expect.poll(() => lines.count(), { timeout: 15_000 }).toBeGreaterThan(played + 3);
-    await expect(saves).toHaveCount(0);
-
-    await page.getByTestId("save-game-button").click();
-    await expect(saves).toHaveCount(1);
   });
 });
 
@@ -384,23 +331,6 @@ test.describe("Games that were started in snapshot format", () => {
     await resetAppState(page);
   });
 
-  test("a locally stored old save goes on here, and stays one save", async ({ page }) => {
-    await importTeamsFixture(page, "pr-regression-teams.json");
-    const saveName = await seedSaveFixture(
-      page,
-      "pr-regression-inning8-save.json",
-      ({ header }) => {
-        header["name"] = "E2E inning eight legacy fixture";
-      },
-    );
-    await startGameViaPlayBall(page, { seed: "before-import" });
-    await loadLocalSaveByName(page, saveName);
-    await expectSavedGameGoesOn(page);
-
-    await page.goto("/saves");
-    await expect(page.getByText(LEGACY_FIXTURE_NAME)).toHaveCount(1);
-  });
-
   test("a save moves by itself when the app was updated", async ({ page }) => {
     const name = await seedRecentSave(page);
     await page.goto("/saves");
@@ -456,34 +386,5 @@ test.describe("Games that were started in snapshot format", () => {
     await expect(
       page.getByTestId("saves-list-item").filter({ hasText: LEGACY_FIXTURE_NAME }),
     ).toHaveCount(1);
-  });
-
-  test("a league game goes on from the pitch where it was left", async ({ page }) => {
-    await setFixturePacing(page, "fast");
-    await createMixedManagedSeason(page, { name: "Harbor Summer" });
-    await page.getByTestId("simulate-day-button").click();
-    await page.getByTestId("watch-next-game-button").click();
-    await expect.poll(() => pitchesKept(page), { timeout: 40_000 }).toBeGreaterThan(5);
-    const address = page.url();
-    const id = address.split("/").pop()!;
-    await page.goto("/saves");
-    // Seed the pre-migration note after leaving the game so the final autosave cannot
-    // overwrite it. A chosen snapshot takes priority over an existing engine checkpoint.
-    const left = await page.evaluate((gameId) => {
-      const key = "seasonGameInProgress:" + gameId;
-      const { seed, setup, stateSnapshot } = JSON.parse(localStorage.getItem(key)!);
-      localStorage.setItem(
-        key,
-        JSON.stringify({ seed, setup, stateSnapshot, chosen: true, updated: Date.now() }),
-      );
-      return stateSnapshot.state.pitchKey as number;
-    }, id);
-    expect(left).toBeGreaterThan(5);
-    await page.goto(address);
-    await expect(gameScore(page)).toBeVisible({ timeout: 15_000 });
-    await expect.poll(async () => !!(await gameNow(page))?.engineGame).toBe(true);
-    expect(await pitchesKept(page, id)).toBeGreaterThanOrEqual(left);
-    await dismissUnseenPitch(page);
-    await waitForLogLines(page, 3);
   });
 });

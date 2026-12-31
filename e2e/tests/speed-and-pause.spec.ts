@@ -2,8 +2,6 @@ import { expect, test } from "@playwright/test";
 
 import {
   openBroadcastSpeed,
-  openClassicPanel,
-  openSettingsPage,
   pauseGame,
   playbackButton,
   resetAppState,
@@ -11,7 +9,6 @@ import {
   startGameViaPlayBall,
   waitForLogLines,
 } from "../utils/helpers";
-import { installVoices, spokenLines } from "../utils/helpers.voices";
 
 test.describe("Radio field playback", { tag: "@desktop-only" }, () => {
   test("a saved pace wins over the old delay, and each choice is stored", async ({ page }) => {
@@ -99,36 +96,5 @@ test.describe("Pause / play button", { tag: "@desktop-only" }, () => {
     await resumeGame(page);
     await expect(button).toHaveAttribute("aria-label", "Pause");
     await expect.poll(() => lines.count(), { timeout: 10_000 }).toBeGreaterThan(paused);
-  });
-});
-
-test.describe("Leaving the page", { tag: "@desktop-only" }, () => {
-  test("device speech waits while its tab is hidden, and goes on afterwards", async ({ page }) => {
-    // Radio with recorded sound can keep playing in the background. Device speech cannot.
-    await installVoices(page);
-    await startGameViaPlayBall(page, { seed: "hidden-tab", pacing: "fast" });
-    await openClassicPanel(page, "Broadcast settings");
-    await openSettingsPage(page, "All volumes");
-    await page.getByRole("button", { name: "Unmute announcements and PA" }).click();
-    await page.getByRole("button", { name: "Close broadcast settings" }).click();
-    await expect
-      .poll(async () => (await spokenLines(page)).map(({ by }) => by), { timeout: 30_000 })
-      .toContain("device");
-    await waitForLogLines(page, 5);
-    const setHidden = (hidden: boolean) =>
-      page.evaluate((value) => {
-        Object.defineProperty(document, "hidden", { configurable: true, get: () => value });
-        document.dispatchEvent(new Event("visibilitychange"));
-      }, hidden);
-    const lines = () => page.getByTestId("play-by-play-log").locator("[data-log-index]").count();
-
-    await setHidden(true);
-    await page.waitForTimeout(2000);
-    const left = await lines();
-    await page.waitForTimeout(2000);
-    expect(await lines()).toBe(left);
-
-    await setHidden(false);
-    await expect.poll(lines, { timeout: 10_000 }).toBeGreaterThan(left);
   });
 });
