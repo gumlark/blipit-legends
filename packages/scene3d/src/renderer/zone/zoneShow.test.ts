@@ -6,7 +6,7 @@ import type { ZoneFrame } from "./zoneShow";
 import { touchesZone, zoneShow } from "./zoneShow";
 
 /** A pitch to a hitter of average height, called a second after it left the hand. */
-const play = ({ x = 0, y = 0.9 }: { x?: number; y?: number } = {}): PlayScript =>
+const play = ({ x = 0, y = 0.9, z = 0 }: { x?: number; y?: number; z?: number } = {}): PlayScript =>
   ({
     event: { seq: 1, battingTeam: 0, kind: "pitch" },
     duration: 6,
@@ -14,7 +14,7 @@ const play = ({ x = 0, y = 0.9 }: { x?: number; y?: number } = {}): PlayScript =
     actors: [{ role: "batter", physique: { height: 1 } }],
     ball: [
       { t0: 0, t1: 2, kind: "held", by: "pitcher", hand: "throwing" },
-      { t0: 2, t1: 2.5, kind: "flight", from: [0.5, 1.8, -17], to: [x, y, 0], accel: [0, 0, 0] },
+      { t0: 2, t1: 2.5, kind: "flight", from: [0.5, 1.8, -17], to: [x, y, z], accel: [0, 0, 0] },
     ],
     shots: [{ t: 0, kind: "center_field", subject: null }],
   }) as unknown as PlayScript;
@@ -41,6 +41,11 @@ it("finds when a pitch gets to the zone, and whether it touched it", () => {
   expect(touchesZone(thrownPitch(play({ x: 0.6 }))!)).toBe(false);
   expect(touchesZone(thrownPitch(play({ y: 0.1 }))!)).toBe(false);
   expect(thrownPitch({ ...play(), ball: [] })).toBeNull();
+});
+
+it("accepts rounding at contact but rejects a flight that ends a millimeter short", () => {
+  expect(thrownPitch(play({ z: -0.5000000000000036 }))?.cross).toBeCloseTo(2.5);
+  expect(thrownPitch(play({ z: -0.501 }))).toBeNull();
 });
 
 describe("over the live picture", () => {

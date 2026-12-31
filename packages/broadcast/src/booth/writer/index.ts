@@ -2,6 +2,7 @@ import type { State } from "@feat/gameplay/context/index";
 import { isSubstitution } from "@feat/gameplay/context/playEvents";
 import type { SeriesPlace } from "@feat/gameplay/context/seriesPlace";
 
+import { outOnHit } from "../../timeline/onHits";
 import { TICKS } from "../../timeline/recordedBall";
 import type { ClipLibrary } from "../recorded/library";
 import type {
@@ -253,7 +254,12 @@ export const createCommentaryWriter = (
       if (isPublic(request)) booth.memory.watched(request.event);
       // A batting order has already been fitted, and must not lose anybody.
       const whole = request.beat === "lineup_away" || request.beat === "lineup_home";
-      const fitted = whole ? lines : fitToTime(lines, request.available);
+      // When a runner makes the last out on a hit, keep the tag and the winner together.
+      // The game is over, so there is no next pitch to talk over.
+      const { event } = request;
+      const finalTag =
+        request.beat === "result" && event.kind === "pitch" && event.endsGame && outOnHit(event);
+      const fitted = whole || finalTag ? lines : fitToTime(lines, request.available);
       return booth.banter.settle(fitted).map(cast);
     },
   };

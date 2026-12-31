@@ -137,6 +137,21 @@ describe("organist", () => {
     expect(performance.duration).toBeGreaterThan(24);
   });
 
+  it("keeps six other tunes between returns even across inning breaks", () => {
+    for (const batters of [3, 4, 5, 6, 7, 8]) {
+      const organist = organistFor("Mesa Foxes");
+      const heard: string[] = [];
+      for (let half = 0; half < 18; half++) {
+        heard.push(organist.choose("half_inning", 25)!.tune.id);
+        for (let i = 0; i < batters; i++) {
+          const id = organist.choose("at_bat", 8)!.tune.id;
+          expect(heard.slice(-6), String(batters)).not.toContain(id);
+          heard.push(id);
+        }
+      }
+    }
+  });
+
   // How many came to bat in each half inning of two games.
   it.each([
     [[7, 6, 3, 3, 3, 3, 5, 5, 4, 3, 3, 3, 5, 3, 8, 4, 5, 8, 4, 6]],

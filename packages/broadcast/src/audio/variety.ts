@@ -35,7 +35,8 @@ export const createRotation = <T extends { id: string }>(seed: string) => {
     const order = (item: T) => unitFrom(`${seed}|${fewest}|${item.id}`);
     const pick = candidates.reduce((best, item) => (order(item) < order(best) ? item : best));
     plays.set(pick.id, fewest + 1);
-    recent = [...recent, pick.id].slice(-Math.max(1, Math.floor(pool.length / 3)));
+    // A smaller pool at the inning break must not erase the last six walk-up tunes.
+    recent = [...recent, pick.id].slice(-Math.max(6, Math.floor(pool.length / 3)));
     return pick;
   };
 };
