@@ -124,7 +124,12 @@ export const useNewGameKeeper = (
     if (!game) return;
     const keeper = keeperOf(game);
     keeper?.keep(game, labelsOf(game));
-    if (!game.answered) return;
+    if (!game.answered) {
+      // Nothing follows the final out, so there is nothing to wait for before it is stored. A reload
+      // right after it then finds a finished game.
+      if (game.view.gameOver) void keeper?.flush();
+      return;
+    }
     // Stored before its result shows, so that closing the app is no way to try again.
     let isOver = false;
     void Promise.resolve(keeper?.flush()).then(() => {
