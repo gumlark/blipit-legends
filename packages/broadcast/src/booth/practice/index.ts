@@ -2,7 +2,7 @@ import { recordings } from "../recorded";
 import { createRecordedVoice } from "../recorded/engine";
 import type { ClipLibrary } from "../recorded/library";
 import type { BoothLine } from "../types";
-import { createPausableTimers } from "../voice/pausable";
+import { createPausableTimers, until } from "../voice/pausable";
 import { PRIORITY } from "../writer/context";
 import { PRACTICE } from "../writer/phrases/practice";
 import { estimateSeconds } from "../writer/words";
@@ -57,6 +57,8 @@ interface Options {
 const IN_TIME_MS = 1500;
 /** Milliseconds after which a welcome is under way, if it still comes. */
 const STARTS_MS = 1200;
+/** Whoever reads along gets the words without his voice if it takes longer than this to be ready. */
+const PATIENCE_MS = { welcome: 2000, remark: 500 } as const;
 /** Letters in a second, when he takes his time. */
 const LETTERS = 12;
 
@@ -81,10 +83,14 @@ export const createPracticeWalt = ({
   const clipsOf = (text: string) => library.find("play_by_play", text);
   const remarks = createRemarks(
     seed,
-    (text) => clipsOf(text) !== null || (isRead && !canBeHeard()),
+    (text) => clipsOf(text) !== null,
+    () => isRead,
   );
   let talking = false;
   let pausedAt: number | null = null;
+  let pausedFor = 0;
+  /** Milliseconds, which stand still in a pause as his voice does. */
+  const clock = () => (pausedAt ?? performance.now()) - pausedFor;
   /** Letters of the welcome that is on its way, and since when it is heard. */
   let greeting: { letters: number; since: number | null } | null = null;
 
@@ -97,7 +103,7 @@ export const createPracticeWalt = ({
   const speak = async (text: string, clips: string[] | null, within: number) => {
     talking = true;
     const line = { ...lineOf(text, clips), within };
-    const began = performance.now();
+    const began = clock();
     onLine?.(line);
     const isSaid = clips !== null && (await voice.speak(line, over.signal).catch(() => false));
     // Turned off or left in the middle of it, nothing went wrong.
@@ -105,17 +111,25 @@ export const createPracticeWalt = ({
     else if (clips && on && !over.signal.aborted) onTold?.("failed");
     if (!isSaid && !isRead) remarks.unheard(text);
     else if (!isSaid) {
-      const left = estimateSeconds(text) * 1000 - (performance.now() - began);
+      const left = estimateSeconds(text) * 1000 - (clock() - began);
       await timers.wait(left, over.signal);
     }
     talking = false;
     if (!over.signal.aborted) onLine?.(null);
   };
 
+  /** Resolves when it is done, or after `ms`. */
+  const within = async (ms: number, work: (signal: AbortSignal) => Promise<void>) => {
+    const stop = new AbortController();
+    await Promise.race([work(stop.signal), timers.wait(ms, stop.signal)]);
+    stop.abort();
+  };
+
   /** Fetches the list of recordings if it is of any use. False if there is nothing to do. */
-  const getReady = async () => {
-    if (on) await library.ready();
-    else onTold?.("muted");
+  const getReady = async (patience: number) => {
+    if (!on) onTold?.("muted");
+    else if (isRead) await within(patience, () => library.ready());
+    else await library.ready();
     if (over.signal.aborted) return false;
     if (on && !library.all().length) onTold?.("failed");
     return canBeHeard() || isRead;
@@ -125,7 +139,12 @@ export const createPracticeWalt = ({
     const lines: readonly string[] = PRACTICE[isBack ? "back" : "hello"];
     if (on || isRead)
       greeting = { letters: Math.max(...lines.map(({ length }) => length)), since: null };
-    if (!(await getReady())) return;
+    if (!(await getReady(PATIENCE_MS.welcome))) return;
+    // In a pause the sound is off, and comes back a moment after it.
+    await until(() => pausedAt === null, over.signal);
+    if (on && output() && library.all().length)
+      await within(PATIENCE_MS.remark, (signal) => until(canBeHeard, signal));
+    if (over.signal.aborted || !(canBeHeard() || isRead)) return;
     const text = remarks.welcome(isBack);
     if (!text) return;
     const clips = canBeHeard() ? clipsOf(text) : null;
@@ -136,7 +155,7 @@ export const createPracticeWalt = ({
       if (clips) onTold?.("failed");
       return;
     }
-    greeting = { letters: text.length, since: performance.now() };
+    greeting = { letters: text.length, since: clock() };
     await speak(text, clips, STARTS_MS);
   };
 
@@ -150,14 +169,14 @@ export const createPracticeWalt = ({
 
   const say = async (pick: () => string | null) => {
     const asked = performance.now();
-    if (!(await getReady())) return;
-    const within = IN_TIME_MS - (performance.now() - asked);
+    if (!(await getReady(PATIENCE_MS.remark))) return;
+    const left = IN_TIME_MS - (performance.now() - asked);
     // The list of recordings came too late.
-    if (within <= 0) return onTold?.("failed");
+    if (left <= 0) return onTold?.("failed");
     if (talking) return;
     const text = pick();
     // A line that waits for the sound to be allowed would come out in the middle of a pitch.
-    if (text) await speak(text, canBeHeard() ? clipsOf(text) : null, within);
+    if (text) await speak(text, canBeHeard() ? clipsOf(text) : null, left);
     fetchAhead();
   };
 
@@ -170,7 +189,7 @@ export const createPracticeWalt = ({
     welcomesFor() {
       if (!greeting) return 0;
       const { letters, since } = greeting;
-      const gone = since === null ? 0 : (pausedAt ?? performance.now()) - since;
+      const gone = since === null ? 0 : clock() - since;
       return Math.max(0, letters / LETTERS + (STARTS_MS - gone) / 1000);
     },
     swung: (swing) => void say(remarks.about(swing)),
@@ -178,8 +197,7 @@ export const createPracticeWalt = ({
       const now = performance.now();
       if (paused) pausedAt ??= now;
       else {
-        if (pausedAt !== null && greeting && greeting.since !== null)
-          greeting.since += now - pausedAt;
+        if (pausedAt !== null) pausedFor += now - pausedAt;
         pausedAt = null;
       }
       voice.setPaused(paused);

@@ -45,6 +45,14 @@ for (const [screen, width, height, button] of [
     await page.getByTestId("start-practice").click();
     const caption = page.getByTestId("practice-caption");
     await expect(caption).toContainText(/^Walt\w/, { timeout: 60_000 });
+    // He says hello while the picture loads, and what covers it mustn't cover him.
+    const isOnTop = await caption.evaluate((words) => {
+      const after = [...words.parentElement!.children].slice(
+        [...words.parentElement!.children].indexOf(words) + 1,
+      );
+      return after.every((other) => other.getBoundingClientRect().height < 100);
+    });
+    expect(isOnTop).toBe(true);
     await expect(page.getByTestId("batting-stage")).toHaveAttribute("data-ready", "true", {
       timeout: 120_000,
     });

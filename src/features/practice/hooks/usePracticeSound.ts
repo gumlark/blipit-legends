@@ -28,6 +28,9 @@ const LONG = 330;
 /** How long after the first picture a welcome may still begin, if the first pitch waits for it. */
 const STILL_GREETS_MS = 1000;
 
+/** How long the welcome waits for sound to be allowed, for whoever can read it. */
+const SOUND_WAITS_MS = 1000;
+
 interface Visit {
   /** Another one every time, so that Walt starts with other words. */
   seed: number;
@@ -70,6 +73,8 @@ export const usePracticeSound = (
   const knocks = React.useRef(createKnocks());
   const swish = React.useRef<Lasting | null>(null);
   const [settings] = useBroadcastSettings();
+  const reads = React.useRef(settings.captions);
+  reads.current = settings.captions;
   const [line, setLine] = React.useState<BoothLine | null>(null);
   React.useEffect(() => {
     const created = createStadiumAudio({ identity });
@@ -90,12 +95,16 @@ export const usePracticeSound = (
       return readyAt !== null && (!waits || performance.now() - readyAt > STILL_GREETS_MS);
     };
     // While the picture loads, or he would talk into the first pitch.
-    void created.unlock().then(() => {
+    const greet = () => {
       if (!greets.current || walt.current !== talker) return;
       greets.current = false;
       if (!isLate()) talker.welcome({ isBack: visit.current.isBack, isLate });
-    });
+    };
+    void created.unlock().then(greet);
+    // A browser may keep the sound waiting for good. Then his words are still there to read.
+    const waiting = setTimeout(() => reads.current && greet(), SOUND_WAITS_MS);
     return () => {
+      clearTimeout(waiting);
       window.removeEventListener("pointerdown", unlock);
       window.removeEventListener("keydown", unlock);
       audio.current = null;

@@ -496,8 +496,11 @@ const BattingStage: React.FunctionComponent<Props> = ({
     !isAway &&
     (isWide || !hasButton);
   const isHidden = paused || hasFailed;
+  const isLowStage = useMediaQuery("(max-height: 620px)");
   /** The choice of pitches, while it is open, needs the same place. */
   const showsCall = caption !== null && !isHidden && !isChoosing;
+  /** On a small phone there is no room for both, and he is done in a moment. */
+  const showsOffer = offer === "now" && !isHit && !isStepping && !(isLowStage && showsCall);
   /** The words about a hit have the other place, until the next pitch. */
   const isCallHigh = showsCall && isHit;
   const call = showsCall && (
@@ -655,7 +658,7 @@ const BattingStage: React.FunctionComponent<Props> = ({
           </Said>
           {off !== null && settings.meters && <TimingMeter off={off} isGood={isGood} />}
         </Result>
-        {offer === "now" && !isHit && !isStepping && (
+        {showsOffer && (
           <Lesson data-tool data-testid="practice-offer">
             <p>Go down a level?</p>
             <Tool
@@ -681,7 +684,6 @@ const BattingStage: React.FunctionComponent<Props> = ({
           </Lesson>
         )}
       </Feedback>
-      {!isCallHigh && call}
       {status.phase === "loading" && !paused && (
         <LoadingPicture
           words={loadingWords(status.progress)}
@@ -689,6 +691,8 @@ const BattingStage: React.FunctionComponent<Props> = ({
           reducedMotion={reducedMotion}
         />
       )}
+      {/* Over the cover of a picture that still loads: that is when he says hello. */}
+      {!isCallHigh && call}
       {status.phase === "failed" && (
         <NoPicture
           cause={status.cause}

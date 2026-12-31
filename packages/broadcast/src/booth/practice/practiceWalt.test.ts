@@ -203,6 +203,60 @@ describe("createPracticeWalt", () => {
       expect(second).not.toBe(first);
     });
 
+    it("stay for the rest of the line when he is muted in a pause", async () => {
+      const onLine = vi.fn();
+      let cut = () => {};
+      speak.mockReturnValueOnce(new Promise<boolean>((done) => (cut = () => done(false))));
+      const walt = createPracticeWalt({ seed: 1, output: sound("running"), library, onLine });
+      walt.setCaptions(true);
+      walt.swung(LONG_ONE);
+      await vi.advanceTimersByTimeAsync(500);
+      walt.setPaused(true);
+      await vi.advanceTimersByTimeAsync(20_000);
+      walt.setOn(false);
+      cut();
+      walt.setPaused(false);
+      await vi.advanceTimersByTimeAsync(500);
+      expect(onLine).toHaveBeenCalledOnce();
+      await vi.advanceTimersByTimeAsync(6000);
+      expect(onLine).toHaveBeenLastCalledWith(null);
+    });
+
+    it.each([
+      ["the list takes too long", { ready: () => new Promise<void>(() => {}), all: () => [] }],
+      ["offline none of his lines is on the device", { find: () => null }],
+    ])("are there when %s", async (_, patch) => {
+      const onLine = vi.fn();
+      const poor = { ...library, find: () => null, ...patch } as unknown as ClipLibrary;
+      const options = { seed: 1, output: sound("running"), library: poor, onLine };
+      const walt = createPracticeWalt(options);
+      walt.setCaptions(true);
+      walt.swung(LONG_ONE);
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(texts(onLine)).toEqual([expect.any(String)]);
+      const greets = createPracticeWalt(options);
+      greets.setCaptions(true);
+      greets.welcome(NEW);
+      await vi.advanceTimersByTimeAsync(3000);
+      expect(PRACTICE.hello).toContain(texts(onLine).at(-1));
+      expect(speak).not.toHaveBeenCalled();
+    });
+
+    it("wait with the welcome for the end of a pause, so that it is heard too", async () => {
+      let state = "suspended";
+      const output = () => ({ context: { state } }) as unknown as AudioNode;
+      const walt = createPracticeWalt({ seed: 1, output, library });
+      walt.setCaptions(true);
+      walt.setPaused(true);
+      walt.welcome(NEW);
+      await vi.advanceTimersByTimeAsync(10_000);
+      walt.setPaused(false);
+      await vi.advanceTimersByTimeAsync(200);
+      state = "running";
+      await vi.advanceTimersByTimeAsync(200);
+      expect(speak).toHaveBeenCalledOnce();
+    });
+
     it("greet whoever plays without sound, and the first pitch waits as long", async () => {
       const onLine = vi.fn();
       const walt = createPracticeWalt({ seed: 1, output: () => null, library, onLine });
