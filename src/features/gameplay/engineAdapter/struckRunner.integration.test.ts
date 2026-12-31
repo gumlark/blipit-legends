@@ -55,11 +55,13 @@ it("keeps a throw that hits a runner live until somebody fields it", () => {
   const [runner, batter] = play.runners;
   game.now.inning = 3;
   game.now.pitchNo = 1;
-  game.now.bases[0] = { id: runner.id, pitcher: game.now.teams[1].fielders.P, earned: true };
+  const defense = game.now.teams[game.now.batting === 0 ? 1 : 0];
+  game.now.bases[0] = { id: runner.id, pitcher: defense.fielders.P, earned: true };
 
   // The second baseman has just thrown down the baseline toward first.
   // The forced runner is halfway to second, running straight into the throw.
   const fielder = play.fielders.find((f) => f.spot === "2B")!;
+  expect(fielder.id).toBe(defense.fielders["2B"]);
   Object.assign(fielder, { x: 5, z: -33.8 });
   Object.assign(runner, { along: 41, pace: 7 });
   Object.assign(batter, { along: 11, pace: 7 });
