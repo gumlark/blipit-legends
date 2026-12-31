@@ -118,10 +118,25 @@ it("keeps the policy at hand in Settings after the answer", () => {
 
 it("links to the studio's policy", () => {
   render(<RecordingQuestion />);
-  expect(screen.getByRole("link", { name: "Full privacy policy" })).toHaveAttribute(
+  expect(screen.getByRole("link", { name: "Privacy policy" })).toHaveAttribute(
     "href",
     "https://gumlark.com/privacy",
   );
+});
+
+it("keeps what is counted closed until asked for, without taking that for an answer", () => {
+  render(<RecordingQuestion />);
+  const counts = screen.getByText(/with PostHog/);
+  const more = screen.getByRole("button", { name: "What we count anyway" });
+  expect(counts).not.toBeVisible();
+  expect(more).toHaveAttribute("aria-expanded", "false");
+  expect(more).toHaveAttribute("aria-controls", counts.id);
+  fireEvent.click(more);
+  expect(counts).toBeVisible();
+  expect(more).toHaveAttribute("aria-expanded", "true");
+  fireEvent.click(more);
+  expect(counts).not.toBeVisible();
+  expect(window.blipitReport!.answer).toBeUndefined();
 });
 
 it("doesn't ask again after a no, nor record", async () => {
