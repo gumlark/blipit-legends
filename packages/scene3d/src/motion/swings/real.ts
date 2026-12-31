@@ -60,8 +60,10 @@ export const dropRealSwings = (): void => {
   table = null;
 };
 
-/** Seconds over which today's swing hands over to the learned one, and takes it back. */
-const HANDOVER = 0.08;
+/** Seconds over which today's swing hands over to the learned one. */
+const HANDOVER_IN = 0.08;
+/** Seconds over which it takes the swing back: longer, so that the head and trunk rise, not snap. */
+const HANDOVER_OUT = 0.2;
 
 const poseOf = (row: number[]): BodyPose => {
   let at = 0;
@@ -173,7 +175,8 @@ export const swungByForce = (
   if (!table || !params.impact) return today;
   const { from, to } = table;
   if (seconds <= from || seconds >= to) return today;
-  const share = smooth(clamp(Math.min(seconds - from, to - seconds) / HANDOVER, 0, 1));
+  const taken = Math.min((seconds - from) / HANDOVER_IN, (to - seconds) / HANDOVER_OUT);
+  const share = smooth(clamp(taken, 0, 1));
   const pose = onTheBall(learnedSwing(seconds, target), params, seconds);
   if (share >= 1) return pose;
   // The shoulder blades, the spine and the rolled feet only the learned swing has: they hand over

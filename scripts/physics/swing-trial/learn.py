@@ -29,14 +29,14 @@ def ball_at(ref, scale):
 
 
 class Lesson:
-    def __init__(self, swing, ball, bat, mph=72.0, attack=10.0, release=None, weights=None):
+    def __init__(self, swing, ball, bat, mph=72.0, attack=10.0, release=None, weights=None, follow=(0, 0, 0)):
         self.release = release
         self.s, self.ball, self.bat = swing, ball, bat
         self.fast, self.attack = mph / 2.23694, np.radians(attack)
         self.n = len(swing.names)
         self.hit = round(-S.START / S.TICK) - 1
         self.every = np.arange(9, len(swing.ticks), 10)
-        self.w = {"miss": 150, "deep": 100, "speed": 3, "attack": 20, "spray": 8, "bat": 12, "path": 0.35, "root": 3, "com": 6, "foot": 5, "stand": 5, "bob": 4, "back": 700, "hips": 3, "knee": 25, "limit": 25, "plan": 0.25, "jerk": 0.3, **(weights or {})}
+        self.w = {"miss": 150, "deep": 100, "speed": 3, "attack": 20, "spray": 8, "bat": 12, "path": 0.35, "root": 3, "com": 6, "foot": 5, "stand": 5, "bob": 4, "back": 700, "hips": 3, "knee": 25, "upright": 5, "limit": 25, "plan": 0.25, "jerk": 0.3, **(weights or {})}
         self.t = swing.ticks[self.every] + S.TICK
         self.path, self.root = swing.path(self.t), swing.root(self.t)
         free = np.ones(self.n)
@@ -51,6 +51,10 @@ class Lesson:
             if n.startswith("neck"):
                 free[i] = 3
         self.free = free * after
+        # After the hit the trunk comes up with the recorded one; left loose it folds over its own swing.
+        for i, n in enumerate(swing.names):
+            if n.startswith("waist"):
+                self.free[self.t > 0.01, i] *= self.w["upright"]
         self.steady = after
         self.lands = np.where(self.t > -0.14, 1.5, 0.5)[:, None] * [1, 3, 1]
         self.com, self.foot, self.back = np.split(swing.balance(self.t), 3, axis=1)
@@ -61,6 +65,12 @@ class Lesson:
         self.com[:, 1] = calm
         # What force plates under hitters show, in body weights: never both feet off the ground, and the
         # front foot takes over from its landing to the hit (Orishimo 2024: 1.6, give or take 0.3).
+        # For a ball elsewhere a hitter strides and bends toward it: the landing and the height go part
+        # of the way the ball has moved.
+        move = np.array(follow)
+        self.foot += move * [0.5, 0, 0.5]
+        self.root[:, 1] += 0.5 * move[1]
+        self.com[:, 1] += 0.5 * move[1]
         self.least = np.where(self.t < 0.05, 0.7, 0.5)
         self.front = np.where(self.t < -0.11, 0, np.where(self.t < 0.03, 0.6, 0.4))
 
@@ -264,7 +274,7 @@ if __name__ == "__main__":
     if real:
         s.grasp(S.holding(o.squeeze, o.release))
     ball, bat = ball_at(ref, h.scale)
-    lesson = Lesson(s, ball + np.array(o.shift), bat, mph=o.mph, release=o.release, weights=o.weights)
+    lesson = Lesson(s, ball + np.array(o.shift), bat, mph=o.mph, release=o.release, weights=o.weights, follow=o.shift)
     plan = np.array(json.load(open(o.start))["plan"]) if o.start else None
 
     def save(plan, cost, seen):
