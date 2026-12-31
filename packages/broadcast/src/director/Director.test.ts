@@ -11,7 +11,7 @@ vi.mock("../timeline/buildScript", () => ({
   buildPlayScript: (event: PlayEvent) =>
     madeUpScript(event, {
       cues: [
-        { t: 1, kind: "sound", sound: "bat", at: [0, 0, 0], gain: 1 },
+        { t: 1, kind: "sound", sound: "dirt", at: [0, 0, 0], gain: 1 },
         { t: 2, kind: "reveal" },
         { t: 3, kind: "booth", beat: "matchup" },
       ],

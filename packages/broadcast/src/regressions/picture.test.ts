@@ -6,9 +6,9 @@ import type {
 } from "@blipit/scene3d/renderer/types";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
+import { madeUpEvent, madeUpScript } from "../director/madeUp.testHelper";
 import type { SceneFrame } from "../renderer/scene/BroadcastScene";
 import { BroadcastScene } from "../renderer/scene/BroadcastScene";
-import { madeUpEvent, madeUpScript } from "../director/madeUp.testHelper";
 
 /** What the drawing surface was told to do, in order. */
 const calls: string[] = [];
