@@ -6,7 +6,7 @@ Lets a ball fly, bounce and roll in a [Rapier](https://rapier.rs) world. It know
 - `meet(R, a, b, seconds)` asks whether two things on their way will touch, when and where. Nothing bounces.
 - `strike(R, ball, struck, body)` tells how a ball leaves something loose that it has just met, such as a bat. Both have to be placed at the touch, as found by a sweep. Fast things that are only stepped into each other miss, or fly off the wrong way.
 - `flyInto(R, ball, struck, pouch, after)` tells where a ball is a moment after it has touched something soft and open, such as a glove. Whoever asked says what counts as inside. `way` tells how ball and pouch moved until then.
-- `jostle(R, people, seconds)` tells where people who run into each other are a moment later, and how fast. Each is a hard core with a soft layer that pushes back like a spring, seen from above, and nobody turns or tips over.
+- `jostle(R, people, seconds)` tells where people who run into each other are a moment later, and how fast. Each is a hard core with a soft layer that pushes back like a spring, seen from above, and nobody turns or tips over. `by` identifies a direct partner inside this group. Rank contacts by the sum of estimated spring impulse and measured normal impulse at the cores. Keep the first pair on a tie. A player with no contact has `by: null` and keeps the engine’s path.
 - `wall(name, line)` makes a wall from a line on the ground.
 
 ## How things are defined

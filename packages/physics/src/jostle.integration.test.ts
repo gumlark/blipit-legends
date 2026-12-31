@@ -42,8 +42,32 @@ describe("people who run into each other", () => {
 
   it("pass each other untouched when they are far enough apart", () => {
     const after = jostle(R, [man(-0.5, 7), man(0, 0, 84, 0.41)], 0.2);
+    expect(after.map((p) => p.by)).toEqual([null, null]);
     expect(after[0]!.velocity).toEqual([7, 0]);
     expect(after[1]!.at).toEqual([0, expect.closeTo(0.41, 5)]);
+  });
+
+  it("credits each end of a three-player collision to the middle player", () => {
+    const left = man(-0.37, 6);
+    const middle = man(0, 0);
+    const right = man(0.38, -1);
+    const after = jostle(R, [right, left, middle], 0.02);
+    expect(after.map((p) => p.by)).toEqual([2, 2, 1]);
+    expect(after[0]!.velocity[0]).toBeGreaterThan(-1);
+    expect(after[1]!.velocity[0]).toBeLessThan(6);
+    expect(
+      momentum(
+        [right, left, middle],
+        after.map((p) => p.velocity[0]),
+      ),
+    ).toBeCloseTo(84 * 5, 1);
+  });
+
+  it("detects a strike between hard cores even when there is no soft layer", () => {
+    const pair = [man(-0.32, 6), man(0, 0)].map((p) => ({ ...p, soft: 0 }));
+    const after = jostle(R, pair, 0.02);
+    expect(after.map((p) => p.by)).toEqual([1, 0]);
+    expect(after[1]!.velocity[0]).toBeGreaterThan(0);
   });
 
   it("gives the same answer each time", () => {

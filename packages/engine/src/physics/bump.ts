@@ -113,7 +113,7 @@ const isRunner = (p: Person): p is Extract<Person, { before: number }> => "befor
 
 /** Whoever touches somebody else in this tick is where Rapier puts him, and as fast. */
 export const bump = (
-  physics: BatPhysics,
+  physics: Pick<BatPhysics, "jostle">,
   people: readonly Person[],
   settled: (r: RunnerNow) => boolean,
 ): Bump[] => {
@@ -157,11 +157,14 @@ export const bump = (
     );
     group.forEach((g, k) => {
       const p = people[g]!;
-      const { at, velocity } = after[k]!;
+      const { at, velocity, by: partner } = after[k]!;
+      // The solver rounds to single precision. A near miss must not change
+      // an untouched player's path, pace or identity in the play log.
+      if (partner === null) return;
       const [vx, vz] = velocity;
       const push: GroundSpot = [vx - velocities[k]![0], vz - velocities[k]![1]];
       const change = hypot(...push);
-      const by = people[group[k === 0 ? 1 : 0]!]!.who.id;
+      const by = people[group[partner]!]!.who.id;
       if (change > 0) bumps.push({ who: p.who, by, change, push });
       if (!isRunner(p)) {
         [p.who.x, p.who.z] = at;

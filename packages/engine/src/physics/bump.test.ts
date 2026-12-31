@@ -2,25 +2,26 @@ import { describe, expect, it } from "vitest";
 
 import type { FielderNow, RunnerNow } from "../contract";
 import type { BatPhysics } from "./batPhysics";
-import { bump, runnerSpot, sidestep, trunkOf } from "./bump";
+import { anyNear, bump, runnerSpot, sidestep, trunkOf } from "./bump";
 import { distance, onPath } from "./field";
 
 /**
  * Two who touch go on together, as fast as their weight says. The app gives the engine Rapier for
  * this, and `playersMeet.integration.test.ts` there tests the two together.
  */
-const physics = {
+const physics: Pick<BatPhysics, "jostle"> = {
   jostle: (people, seconds) => {
     const mass = people.reduce((sum, p) => sum + p.mass, 0);
     const [x, z] = [0, 1].map(
       (k) => people.reduce((v, p) => v + p.velocity[k]! * p.mass, 0) / mass,
     );
-    return people.map(({ at }) => ({
+    return people.map(({ at }, i) => ({
+      by: 1 - i,
       at: [at[0] + x! * seconds, at[1] + z! * seconds],
       velocity: [x!, z!],
     }));
   },
-} as Pick<BatPhysics, "jostle"> as BatPhysics;
+};
 
 const fielder = (x: number, z: number): FielderNow => ({
   ...{ id: "SS", spot: "SS", speed: 8, arm: 34, x, z, vx: 0, vz: 0 },
@@ -103,5 +104,60 @@ describe("a runner with somebody playing the ball in front of him", () => {
     const r = runner(33);
     sidestep(r, [beside(40, 2)]);
     expect(r.aside).toBeUndefined();
+  });
+});
+
+describe("a chain of contacts", () => {
+  it("checks both ground axes in the broad phase, including later pairs", () => {
+    expect(anyNear([])).toBe(false);
+    expect(
+      anyNear([
+        [0, 0],
+        [0, 2],
+        [2, 2],
+      ]),
+    ).toBe(false);
+    expect(
+      anyNear([
+        [0, 0],
+        [5, 2],
+        [6.5, 3.5],
+      ]),
+    ).toBe(true);
+  });
+
+  const three = () =>
+    [0, 8, 0.37, 0.74].map((x, i) => ({
+      who: { ...fielder(x, 0), id: `f${i}` },
+      trunk: trunkOf(),
+    }));
+
+  it("maps the direct partner through a group that skips a distant fielder", () => {
+    const people = three();
+    const chain: Pick<BatPhysics, "jostle"> = {
+      jostle: (players) =>
+        players.map(({ at }, i) => ({
+          at: [...at],
+          velocity: [[-3, 1, 2][i]!, 0],
+          by: [1, 0, 1][i]!,
+        })),
+    };
+    const hit = bump(chain, people, () => false);
+    expect(hit.map(({ who, by }) => [who.id, by])).toEqual([
+      ["f0", "f2"],
+      ["f2", "f0"],
+      ["f3", "f2"],
+    ]);
+    expect(people[1]!.who.vx).toBe(0);
+  });
+
+  it("keeps the engine path when there was no contact, even with solver rounding", () => {
+    const people = three();
+    const noTouch: Pick<BatPhysics, "jostle"> = {
+      jostle: (players) => players.map(() => ({ at: [0, 0], velocity: [1e-8, 0], by: null })),
+    };
+    expect(bump(noTouch, people, () => false)).toEqual([]);
+    expect(people).toEqual(three());
+    expect(bump({}, people, () => false)).toEqual([]);
   });
 });
