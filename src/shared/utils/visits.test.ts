@@ -996,3 +996,14 @@ it("keeps no more of the player's ID in the tab than shows that it changed", () 
   expect(JSON.parse(sessionStorage.getItem("blipit:visit")!).player).toBe(id.slice(-4));
   expect(reported(visit(HOME)).$session_id).toBe(agreed.$session_id);
 });
+
+it("drops waiting events on another window's Don't count me, also if No thanks follows", () => {
+  const first = visit(HOME, {}, "", { connect: false });
+  first.page.blipitReport!("game_started", {}, "/");
+  elsewhere("yes");
+  visit(HOME).page.blipitReport!.setAnswer("off");
+  first.page.blipitReport!("game_started", {}, "/"); // Blocked, and takes the opt-out up.
+  elsewhere("no");
+  first.page.blipitReport!.attach!(first.capture);
+  expect(first.sent()).toEqual([]);
+});

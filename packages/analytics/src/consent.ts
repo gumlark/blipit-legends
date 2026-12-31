@@ -131,7 +131,10 @@ export function consent(win: Window, environment: Reporter["environment"], mayRe
     // Another window may have said No thanks, or said it and then OK again. This one must not
     // wait to be looked at.
     catchUp = () => {
-      if (!mayRemember || report.answer === "off" || report.answer === "no") return;
+      if (!mayRemember || report.answer === "off") return;
+      // Taken up at once, so that events still waiting are dropped, whatever is answered next.
+      if (optedOut()) return applyAnswer("off");
+      if (report.answer === "no") return;
       // Also before this window knew an answer: a later OK is not to be joined to what it counts now.
       if (readChoice(win)?.answer === "no") return applyAnswer("no");
       if (report.answer !== "yes") return;
