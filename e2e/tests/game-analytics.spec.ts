@@ -132,7 +132,9 @@ test(
   async ({ page }) => {
     await page.addInitScript(() => Object.assign(window, { blipitReport: () => {} }));
     const question = page.getByRole("region", { name: /Can we record/ });
-    const choices = question.getByRole("button", { name: /^(Don’t count me|No thanks|OK)$/ });
+    const choices = question.getByRole("button", {
+      name: /^(What we count anyway|Don’t count me|No thanks|OK)$/,
+    });
     for (const [width, height] of [
       [360, 640],
       [640, 360],
@@ -160,7 +162,7 @@ test(
             await question.evaluate((banner) => banner.scrollWidth - banner.clientWidth),
           ).toBeLessThanOrEqual(1);
 
-          await expect(choices).toHaveCount(3);
+          await expect(choices).toHaveCount(4);
           await question.getByRole("link").focus();
           for (const choice of await choices.all()) {
             await page.keyboard.press("Tab");
@@ -177,6 +179,10 @@ test(
               ),
             ).toBeLessThanOrEqual(1);
           }
+          const more = question.getByRole("button", { name: "What we count anyway" });
+          await more.click();
+          await expect(question.getByText("with PostHog")).toBeInViewport();
+          await more.click();
         });
       }
     }

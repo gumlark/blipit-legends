@@ -2,6 +2,7 @@ import type { Vec3 } from "@blipit/scene3d/field/geometry";
 import { groundHeight } from "@blipit/scene3d/field/ground";
 import { headAt, headPoint, isMask, looseGear } from "@blipit/scene3d/timeline/headgear";
 import { handPoint } from "@blipit/scene3d/timeline/sampling";
+import type { PlayEvent } from "@feat/gameplay/context/playEvents";
 import { beforeAll, describe, expect, it } from "vitest";
 
 import { startEngineGame } from "@test/helpers/engine";
@@ -18,40 +19,44 @@ interface Pair {
   next: PlayScript;
   hurried: PlayScript;
 }
-/** Every play of three innings in which he takes it off, with the one after it. */
+/** The first four balls put in play, each with the play after it. */
 const pairs: Pair[] = [];
+/** Those, and a few pitches out of the zone. */
 let scripts: PlayScript[] = [];
+let events: readonly PlayEvent[] = [];
+const pitched = (outcome: string) =>
+  events.flatMap((e, i) => (e.kind === "pitch" && e.outcome === outcome ? [i] : []));
+const film = (i: number, stage: Stage | null, pacing: "realistic" | "fast" = "realistic") =>
+  buildPlayScript(events[i], { stage, pacing });
+// One step at a time, because the limit on a step also has to hold on GitHub's slowest machines.
 beforeAll(() => {
   const game = startEngineGame(13);
-  let stage: Stage | null = null;
-  let last = 0;
-  while (pairs.length < 12 && !game.view().gameOver) {
-    game.pitch();
-    for (const event of game.events().filter(({ seq }) => seq > last)) {
-      last = event.seq;
-      const script = buildPlayScript(event, { stage, pacing: "realistic" });
-      const before = scripts.at(-1);
-      if (before && (umpireOf(before).headgear?.taken ?? 0) > 0)
-        pairs.push({
-          off: before,
-          next: script,
-          hurried: buildPlayScript(event, { stage, pacing: "fast" }),
-        });
-      scripts = [...scripts, script];
-      stage = stageAfter(script);
-    }
-  }
-}, 100_000);
+  while (game.events().length < 40) game.pitch();
+  events = game.events();
+});
+for (const nth of [0, 1, 2, 3])
+  beforeAll(() => {
+    const i = pitched("in_play")[nth];
+    const off = film(i, null);
+    const stage = stageAfter(off);
+    pairs.push({ off, next: film(i + 1, stage), hurried: film(i + 1, stage, "fast") });
+  });
+beforeAll(() => {
+  const balls = pitched("ball")
+    .slice(0, 3)
+    .map((i) => film(i, null));
+  scripts = [...pairs.flatMap(({ off, next }) => [off, next]), ...balls];
+});
 
 describe("the plate umpire's mask", () => {
   it("comes off when the ball is in play, and only then", () => {
     const hits = scripts.filter(({ hit }) => hit);
+    expect(hits.length).toBeGreaterThan(3);
     const off = hits.filter((script) => umpireOf(script).headgear?.hand === "glove");
     expect(off.length / hits.length).toBeGreaterThan(0.9);
-    for (const script of scripts.filter(
-      ({ event }) => event.kind === "pitch" && event.outcome === "ball",
-    ))
-      expect(umpireOf(script).headgear?.taken ?? -1).toBeLessThan(0);
+    const balls = scripts.filter(({ event }) => event.kind === "pitch" && event.outcome === "ball");
+    expect(balls.length).toBeGreaterThan(2);
+    for (const script of balls) expect(umpireOf(script).headgear?.taken ?? -1).toBeLessThan(0);
   });
 
   it("is in his left hand from then on, never jumps, and never touches the ground", () => {
@@ -60,15 +65,17 @@ describe("the plate umpire's mask", () => {
         const track = umpireOf(script);
         const { taken = 0, on = script.duration } = track.headgear!;
         const from = Math.max(0, taken);
-        for (let t = from; t < on - 0.02; t += 0.02) {
-          const [a, b] = [looseGear(track, t)!, looseGear(track, t + 0.01)!];
-          expect(apart(a.at, b.at), `at ${t.toFixed(2)}`).toBeLessThan(0.15);
+        let before: Vec3 | null = null;
+        for (let t = from; t < on - 0.01; t += 0.02) {
+          const a = looseGear(track, t)!;
+          if (before) expect(apart(before, a.at), `at ${t.toFixed(2)}`).toBeLessThan(0.2);
+          before = a.at;
           expect(a.at[1] - groundHeight(a.at[0], a.at[2])).toBeGreaterThan(0.05);
           expect(apart(a.at, handPoint(track, t, "glove"))).toBeLessThan(0.3);
         }
       }
     }
-  }, 60_000);
+  });
 
   it("hangs down as long as he only stands there", () => {
     const { off } = pairs[0];

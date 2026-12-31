@@ -9,19 +9,12 @@
  * run apart: `integration-tests.mjs`. They have no part in the coverage, which says how much of the
  * code the unit tests reach.
  */
-import { spawnSync } from "node:child_process";
-import path from "node:path";
 import { pathToFileURL } from "node:url";
 
-import { FOLDERS } from "./integration-tests.mjs";
-
-const ROOT = path.resolve(import.meta.dirname, "..");
+import { FOLDERS, runVitest } from "./integration-tests.mjs";
 
 /** Vitest reads this from its own root, so it holds for the app and for a package. */
 const INTEGRATION = "**/*.integration.test.{ts,tsx}";
-
-/** Names the slowest files, and fails one that takes too long. */
-const SLOW = `--reporter=${path.join(import.meta.dirname, "slowUnitTests.ts")}`;
 
 /** Folder name to what to pass to Vitest there. */
 export const vitestRuns = (args) => {
@@ -40,17 +33,7 @@ export const vitestRuns = (args) => {
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   for (const [name, args] of Object.entries(vitestRuns(process.argv.slice(2)))) {
     console.log(`\nUnit tests: ${name}`);
-    const vitest = path.join(ROOT, "node_modules/vitest/vitest.mjs");
-    const cwd = path.join(ROOT, FOLDERS[name].cwd);
-    // Vitest drops its own reporter once another one is asked for.
-    const reporters = args.some((argument) => argument.startsWith("--reporter"))
-      ? [SLOW]
-      : ["--reporter=default", SLOW];
-    const { status } = spawnSync(process.execPath, [vitest, ...args, ...reporters], {
-      cwd,
-      stdio: "inherit",
-    });
     // The other folders still run, so that one round shows every failure.
-    if (status !== 0) process.exitCode = 1;
+    if (runVitest(name, args) !== 0) process.exitCode = 1;
   }
 }

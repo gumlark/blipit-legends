@@ -233,6 +233,8 @@ const recordings: GameRecordings = {
   all: () => [],
   isName: () => false,
   list: "",
+  starterList: "",
+  isComplete: () => true,
   ready: () => Promise.resolve(),
   lost: () => Promise.resolve(),
   due: () => true,

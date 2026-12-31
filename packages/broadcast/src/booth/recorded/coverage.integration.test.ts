@@ -64,15 +64,29 @@ it("ships every file on the list, and nothing else, within the size agreed for i
     }
   }
   expect([...optional].every((name) => library.isName("/" + name))).toBe(true);
-  // Include the whole, uncompressed manifest even when the optional audio stays online.
-  const metadata = statSync(FOLDER + "manifest.json").size;
+  // A game can begin offline with these files and their own list. The full one comes after them.
+  const metadata = statSync(FOLDER + "starter.json").size;
   const common = bytes(listed.filter((name) => !library.isName("/" + name)));
-  expect(common + metadata, "common MP3s and manifest").toBeLessThan(STARTER_BYTES);
+  expect(common + metadata, "common MP3s and their list").toBeLessThan(STARTER_BYTES);
   expect(
     bytes(files.filter((name) => !optional.has(name))),
     "original pack and manifest",
   ).toBeLessThan(ORIGINAL_BYTES);
   expect(bytes([...optional]), "alternate MP3s only").toBeLessThan(EXTRA_BYTES);
+});
+
+it("lists exactly the common lines for the starter", () => {
+  const read = (name: string) =>
+    JSON.parse(readFileSync(FOLDER + name, "utf8")) as RecordedManifest;
+  const { styles, clips, names = [] } = read("manifest.json");
+  const rare = new Set(names);
+  const common = (calls: Record<string, string>) =>
+    Object.fromEntries(Object.entries(calls).filter(([, stem]) => !rare.has(stem)));
+  // After joining recordings: python scripts/broadcast/voices/recorded/starter.py
+  expect(read("starter.json")).toEqual({
+    styles,
+    clips: { play_by_play: common(clips.play_by_play), color: common(clips.color) },
+  });
 });
 
 it("keeps the slate out of the booth and each take on just one line", () => {

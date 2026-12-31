@@ -9,7 +9,7 @@ import { markAt } from "./leagueMark";
 import type { Outfit, Paint, Piece } from "./outfit";
 import { MIRRORED_BONES, ZONES } from "./rig";
 import { applyShapes } from "./shape";
-import { ABOVE_EARS, goesUnder, HatLining, HATS, tuckChest, tuckUnder } from "./tuck";
+import { goesUnder, HatLining, HATS, tuckChest, tuckUnder } from "./tuck";
 import { turnedBat } from "./turnedBat";
 
 const TILES = Object.values(DECAL_TILES);
@@ -112,8 +112,7 @@ export const assemble = (
     const shaped = applyShapes(part, shapes);
     const flip = piece.mirrored ? -1 : 1;
     let placed = shaped.position;
-    if (hat && goesUnder(piece.part))
-      placed = tuckUnder(placed, hat.lining, hat.gap, hat.helmet ? ABOVE_EARS : undefined);
+    if (hat && goesUnder(piece.part)) placed = tuckUnder(placed, hat.lining, hat.gap);
     if (piece.part === "head") placed = tuckChest(placed, shapes.lean);
     if (isOnHead(piece.part)) placed = settleHead(placed);
     position.set(placed, v * 3);
