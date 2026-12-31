@@ -1,5 +1,3 @@
 ---
-level: minor
+level: none
 ---
-
-- In Settings, you can now choose whether to send game counts after playing offline. The choice starts off.
