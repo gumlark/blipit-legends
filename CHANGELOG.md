@@ -2,6 +2,14 @@
 
 Every release of BlipIt Baseball Legends, newest first. Releases began in December 2026.
 
+## 4.5.0
+
+- Legends can now count offline play when you reconnect. Count offline play starts on for OKs from December 31, 2026 (UTC) and off for earlier OKs. Change it in Settings.
+- If the server is busy while the announcers are saving for offline play, the game tries the missing recordings again after a later call.
+- On a checked swing, the catcher can ask for a second look only after the plate umpire calls a ball.
+- Saved games now record when play resumes under the updated checked-swing rules.
+- The backstop stays on its cable, and the practice nets stay tied to their frames when a ball hits near the edge.
+
 ## 4.4.1
 
 - If you say OK, Legends groups visits from this browser on both game addresses. Change your answer in Settings to stop and request profile removal.
