@@ -122,8 +122,13 @@ export const NameButton = styled.button`
   align-items: center;
   gap: ${({ theme }) => theme.spacing.xs};
   min-width: 0;
-  min-height: var(--stage-name-height, 44px);
+  min-height: 44px;
   padding: ${({ theme }) => theme.spacing.xs} ${({ theme }) => theme.spacing.sm};
+
+  /* Here the words often take a row more. A page can keep room for it. */
+  @container (max-width: 352px) {
+    min-height: var(--stage-narrow-name-height, 44px);
+  }
 
   > svg {
     flex: none;

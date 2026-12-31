@@ -96,17 +96,14 @@ export const Picture = styled.div<{ $layout: Layout }>`
       --stage-picture-height: clamp(220px, 36dvh - 70px, 290px);
       height: auto;
       padding-inline: ${theme.spacing.sm};
-
-      /* Here "Third Base, #29, 1 of 26" takes two rows and "Catcher, #2, 8 of 26" one. The fields
-         below stay where they are for both. */
-      @media (max-width: 370px) {
-        --stage-name-height: 62px;
-      }
+      /* In a narrow card "Third Base, #29, 1 of 26" takes two rows and "Catcher, #2, 8 of 26" one.
+         The fields below stay where they are for both. */
+      --stage-narrow-name-height: 62px;
     `}
 
   ${mq.twoColumns} {
     --stage-picture-height: initial;
-    --stage-name-height: initial;
+    --stage-narrow-name-height: initial;
     height: 100%;
     max-height: 520px;
     padding-left: ${({ theme }) => theme.spacing.lg};
@@ -114,7 +111,7 @@ export const Picture = styled.div<{ $layout: Layout }>`
 
   ${mq.desktop} {
     --stage-picture-height: initial;
-    --stage-name-height: initial;
+    --stage-narrow-name-height: initial;
     display: block;
     grid-area: picture;
     position: ${({ $layout }) => ($layout === "players" ? "static" : "sticky")};
