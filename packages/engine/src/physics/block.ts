@@ -9,7 +9,7 @@ import { moundHeight } from "./mound";
 import { isOutOfPlay } from "./movedPath";
 
 /** Metres behind the front of the plate at which the mitt takes a pitch, and its middle on a block. */
-const MITT = 1.15;
+export const MITT = 1.15;
 const DOWN_AT = 1.45;
 const GRAVITY = 9.81;
 

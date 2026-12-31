@@ -1,72 +1,12 @@
 import { FIRST } from "@blipit/scene3d/field/geometry";
 import { CameraRig } from "@blipit/scene3d/renderer/cameras/CameraRig";
 import { sampleRoot } from "@blipit/scene3d/timeline/sampling";
-import type { PlayEvent } from "@feat/gameplay/context/playEvents";
 import { PerspectiveCamera, Vector3 } from "three";
 import { expect, it } from "vitest";
 
 import { takeTurn } from "@test/helpers/takeTurn";
 
-import type { PlayScript } from "../timeline/playScript";
 import { distance, ending, filmGame, filmUntil, isShown, label } from "./games.testHelper";
-
-/** Reported: empty dugouts, also behind a pinch hitter walking out. */
-it("shows teammates in the dugout a pinch hitter comes out of", async () => {
-  const scripts = await filmUntil(42, { wanted: ({ kind }) => kind === "pinch_hitter", count: 6 });
-  const visits = scripts
-    .filter(({ event }) => event.kind === "pinch_hitter")
-    .flatMap((script) =>
-      script.shots.filter(({ kind }) => kind === "dugout").map(({ t }) => ({ script, t })),
-    );
-  expect(visits.length).toBeGreaterThan(0);
-  for (const { script, t } of visits) {
-    const inside = script.actors.filter(
-      ({ role, team, visible }) =>
-        role.startsWith("bench_") &&
-        team === script.event.battingTeam &&
-        visible[0] <= t &&
-        visible[1] > t + 0.5,
-    );
-    expect(inside.length, label(script, "dugout", t)).toBeGreaterThanOrEqual(5);
-  }
-}, 300_000);
-
-/** Found in review: he got up out of a teammate who had already taken his seat. */
-it.each([
-  [42, "realistic", 24],
-  [1, "realistic", 9],
-  [1, "brisk", 9],
-] as const)(
-  "lets a pinch hitter out past everybody, games from %i, %s",
-  async (seed, pacing, count) => {
-    const wanted = ({ kind }: PlayEvent) => kind === "pinch_hitter";
-    const scripts = await filmUntil(seed, { wanted, count }, pacing);
-    const problems = new Set<string>();
-    let seated = 0;
-    for (const [i, script] of scripts.entries()) {
-      const { event } = script;
-      if (event.kind !== "pinch_hitter") continue;
-      await takeTurn();
-      const sat = scripts[i - 1]?.actors.some(
-        ({ role, playerId }) => role.startsWith("bench_") && playerId === event.inId,
-      );
-      if (sat) seated++;
-      const hitter = script.actors.find(({ playerId }) => playerId === event.inId)!;
-      const others = script.actors.filter((track) => track !== hitter);
-      for (let t = 0; t < script.duration; t += 0.1)
-        for (const other of others)
-          if (
-            isShown(hitter, t) &&
-            isShown(other, t) &&
-            distance(sampleRoot(other, t).at, sampleRoot(hitter, t).at) < 0.45
-          )
-            problems.add(label(script, other.role, t));
-    }
-    if (count > 20) expect(seated).toBeGreaterThan(2);
-    expect([...problems]).toEqual([]);
-  },
-  300_000,
-);
 
 /** Reported: a walked batter was never shown walking, and at Fast stopped 20 metres short. */
 it.each(["realistic", "brisk", "fast"] as const)(

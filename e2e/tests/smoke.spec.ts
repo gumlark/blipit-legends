@@ -75,18 +75,21 @@ test.describe("Smoke", () => {
     expect(entryCount).toBe(0);
   });
 
-  test("autoplay begins immediately after Play Ball — no manual input required", async ({
-    page,
-  }) => {
-    // Realistic introductions last 52 seconds or 92 with spoken lineups. Let them
-    // finish on their own before starting the usual three-entry play clock.
-    const introTimeout = 110_000;
-    test.setTimeout(test.info().timeout + introTimeout);
-    await startGameViaPlayBall(page, { seed: "abc123" });
-    await expect(introButton(page)).toBeAttached();
-    await expect(introButton(page)).toHaveCount(0, { timeout: introTimeout });
-    await waitForLogLines(page, 3);
-  });
+  // It watches real introductions, up to 92 seconds, and none of it depends on the screen's size.
+  test(
+    "autoplay begins immediately after Play Ball — no manual input required",
+    { tag: "@once-per-engine" },
+    async ({ page }) => {
+      // Realistic introductions last 52 seconds or 92 with spoken lineups. Let them
+      // finish on their own before starting the usual three-entry play clock.
+      const introTimeout = 110_000;
+      test.setTimeout(test.info().timeout + introTimeout);
+      await startGameViaPlayBall(page, { seed: "abc123" });
+      await expect(introButton(page)).toBeAttached();
+      await expect(introButton(page)).toHaveCount(0, { timeout: introTimeout });
+      await waitForLogLines(page, 3);
+    },
+  );
 
   test(
     "game-over: finished-game fixture shows FINAL banner",

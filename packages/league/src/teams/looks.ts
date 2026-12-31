@@ -3,7 +3,7 @@ import { clamp, drawBody, SHORTEST, SOFTEST, TALLEST } from "./bodies";
 import { BULLPEN_USE, chooseFace, facesAsBefore, finishFace, PLAYER_FACES, trait } from "./faces";
 import { isHexColor, parseFeatures } from "./features";
 import { groom } from "./groom";
-import type { KitShade, PlayerKit, PlayerLook, TeamPlayer } from "./types";
+import type { CatcherMask, KitShade, PlayerKit, PlayerLook, TeamPlayer } from "./types";
 
 /** What the rule needs to know about a player. */
 export type LookWearer = Pick<
@@ -41,6 +41,20 @@ export const drawKit = (person: string): PlayerKit => ({
   gloveColor: pick(LEATHER, trait(person, "leather")),
   batColor: pick(WOOD, trait(person, "bat")),
 });
+
+/**
+ * 30% of 596 professional catchers said in 2015 that they wore the hockey style (Green and others,
+ * Clinical Journal of Sport Medicine, 2018).
+ */
+const HOCKEY_SHARE = 0.3;
+/** The one that somebody picked for him, or else his own, the same in every game. */
+export const catcherMaskOf = (
+  playerId: string,
+  look?: Pick<PlayerKit, "catcherMask">,
+): CatcherMask =>
+  look?.catcherMask ?? (trait(playerId, "catcher-mask") < HOCKEY_SHARE ? "hockey" : "classic");
+const isCatcherMask = (value: unknown): value is CatcherMask =>
+  value === "classic" || value === "hockey";
 
 const isShade = (value: unknown): value is KitShade =>
   value === "club" || value === "black" || value === "light";
@@ -105,6 +119,7 @@ export const parseLook = (value: unknown): PlayerLook | undefined => {
     shoeShade,
     gloveColor,
     batColor,
+    ...(isCatcherMask(value.catcherMask) && { catcherMask: value.catcherMask }),
     ...(features && { features }),
     ...(value.groomed === true && { groomed: true }),
   };

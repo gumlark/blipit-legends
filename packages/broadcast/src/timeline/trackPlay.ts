@@ -14,7 +14,6 @@ import { groundHeight } from "@blipit/scene3d/field/ground";
 import { getMotionInfo, sampleMotion, slideSeconds } from "@blipit/scene3d/motion";
 import { solePoint } from "@blipit/scene3d/motion/reach";
 import type { MotionName } from "@blipit/scene3d/motion/types";
-import { sub } from "@blipit/scene3d/motion/vec";
 import { BULLPEN, distanceToWall } from "@blipit/scene3d/renderer/ballpark/layout";
 import { handsNear } from "@blipit/scene3d/renderer/ballpark/stands";
 import { flight, flightPosition, flightVelocity } from "@blipit/scene3d/timeline/ballistics";
@@ -58,6 +57,7 @@ import {
   slideFor,
 } from "./inPlay";
 import { bendInto } from "./intoTheSeats";
+import { jumpOut } from "./jumpOut";
 import { keepApart } from "./keepApart";
 import { backOnField, onFoulPole } from "./offThePole";
 import { cueOuts } from "./outCalls";
@@ -72,7 +72,6 @@ import {
   partOf,
   pocketAt,
   recordedThrow,
-  throughGlove,
   TICKS,
   trackedKeys,
   untilPicked,
@@ -126,6 +125,9 @@ const COMES_DOWN = 8;
 const LOW = 0.95;
 /** Metres up to which a ball is taken in front of the chest; above it the glove goes over the head. */
 const CHEST = 1.6;
+const KNEE = 0.45;
+/** Seconds from the bat to the glove in which a pitcher is still falling off the mound. */
+const SUDDEN = 0.55;
 /** Catches out of which an outfielder steps into the throw. */
 const GATHERS_FROM = new Set<MotionName>(["field_ground", "field_catch_high", "field_catch_chest"]);
 /** Seconds after a catch and after a throw at which someone is free to go somewhere else. */
@@ -205,8 +207,14 @@ const stanceForTag = (
 /** The movement that takes a ball where it was taken. */
 const takesWith = (
   { inAir, effort }: Pick<StepOf<"fielded">, "inAir" | "effort">,
-  { height, gloveSide, falls }: { height: number; gloveSide: boolean; falls: number },
+  {
+    height,
+    gloveSide,
+    falls,
+    sudden,
+  }: { height: number; gloveSide: boolean; falls: number; sudden: boolean },
 ): MotionName => {
+  if (inAir && sudden && effort !== "dive" && height > KNEE && height < CHEST) return "field_stab";
   if (height > LEAPS || (effort === "leap" && height > 2)) return "field_leap";
   if (inAir && height > GETS_UP_TO && falls < COMES_DOWN && effort !== "running")
     return "field_leap";
@@ -406,7 +414,8 @@ export class Defense {
     const gloveSide = actor.track.throws === "R" ? left > -0.4 : left < 0.4;
     const comes = draft.ball[draft.ball.length - 1];
     const falls = comes?.kind === "flight" ? -flightVelocity(comes, comes.t1)[1] : 0;
-    const where = { height: at[1], gloveSide, falls };
+    const sudden = role === "P" && !recovering && t - this.clock(0) < SUDDEN;
+    const where = { height: at[1], gloveSide, falls, sudden };
     const usual = takesWith({ inAir, effort: step.effort }, where);
     // Whoever drops it stops for it instead of running on.
     const drops = usual === "field_catch_run" && step.type === "misplayed";
@@ -535,24 +544,7 @@ export class Defense {
 
   /** The ball goes through the glove as the engine recorded it, from `t` on, and pushes it along. */
   private jumpsOut(role: DefensivePosition, glove: readonly GloveMoment[], t: number): void {
-    const { draft } = this.live;
-    const [first, last] = [glove[0], glove[glove.length - 1]];
-    const legs = throughGlove(glove, t);
-    draft.fly(...legs);
-    const { t1: until, to } = legs[legs.length - 1];
-    draft.drop(t, role);
-    draft.letsGo(
-      {
-        by: role,
-        t,
-        until,
-        toward: [...first.opens],
-        after: [...last.opens],
-        ball: sub(legs[0].from, pocketAt(first)),
-        flights: legs.length,
-      },
-      { from: pocketAt(first), to: pocketAt(last) },
-    );
+    const { until, to } = jumpOut(this.live.draft, role, glove, t);
     this.loose = until;
     this.lastSeen = to;
   }

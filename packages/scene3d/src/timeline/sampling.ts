@@ -77,7 +77,7 @@ import type {
   PlayScript,
   ReachConstraint,
 } from "./types";
-import { type Gear, holdPoint, SETTLES } from "./worn";
+import { comingOn, type Gear, goingOff, holdPoint, LIFTS, SETTLES } from "./worn";
 
 /** Pure sampling of a play script: the same time always gives the same frame. */
 
@@ -339,6 +339,38 @@ const footfallsOf = (track: ActorTrack, seg: ActorSegment, scale: number): Footf
     plans.set(seg, falls);
   }
   return falls;
+};
+
+/** A foot that comes down on a journey: when, and how fast and hard. */
+export interface Step {
+  t: number;
+  speed: number;
+  /** Change of speed, m/s²: above 0 he is starting, below 0 he is stopping. */
+  push: number;
+}
+
+const stepTimes = new WeakMap<Footfall[], Step[]>();
+/** Every step of one segment of a track that goes anywhere, as planned for the legs. */
+export const stepsOf = (track: ActorTrack, seg: ActorSegment): readonly Step[] => {
+  if (!isLocomotion(seg.motion)) return [];
+  const scale = track.physique.height;
+  const falls = footfallsOf(track, seg, scale);
+  let steps = stepTimes.get(falls);
+  if (!steps) {
+    const [from, to] = [journeyOf(track, seg)[0].t0, track.path[track.path.length - 1]!.t];
+    steps = falls.map(({ at, speed, push }) => {
+      // When that much ground has been covered.
+      let [lo, hi] = [from, to];
+      for (let i = 0; i < 24; i++) {
+        const mid = (lo + hi) / 2;
+        if (sampleRoot(track, mid).travelled / scale < at) lo = mid;
+        else hi = mid;
+      }
+      return { t: hi, speed: speed * scale, push };
+    });
+    stepTimes.set(falls, steps);
+  }
+  return steps;
 };
 
 const clamp01 = (k: number): number => Math.min(1, Math.max(0, k));
@@ -934,8 +966,8 @@ const COMES_UP = 0.4;
 const LED = 0.65;
 /** Radians that somebody dips his head into a hat, or a mask. */
 const DIPS = 0.2;
-/** Seconds after which a hand that has taken the mask goes its own way with it. */
-const PULLS = 0.1;
+/** Seconds in which a hand that has the mask off the head goes its own way with it. */
+const PULLS = 0.18;
 
 /** A nearby bobble after a feet-first stop is one recovery. Start the
  * scoop as the cleat plants, retaining the skid's feet and the turn's steps. */
@@ -997,7 +1029,7 @@ type Looks = Map<number, ArmShift>;
 /** Enough for somebody who is seen moving; anything older is worked out again if it is needed. */
 const REMEMBERED = 48;
 const remember = (known: Looks, look: number, shift: ArmShift): ArmShift => {
-  if (known.size >= REMEMBERED) known.clear();
+  if (known.size >= REMEMBERED) known.delete(known.keys().next().value!);
   known.set(look, shift);
   return shift;
 };
@@ -1036,6 +1068,22 @@ export const clearanceAt = (track: ActorTrack, t: number): ArmShift => {
   const eased = new Float64Array(12);
   for (let i = 0; i < 12; i++) eased[i] = a[i] * wa + b[i] * wb + c[i] * wc;
   return eased;
+};
+const turns = new WeakMap<ActorTrack, number>();
+let lastTurn = 0;
+/**
+ * For a picture that moves on from `t`: works out this person's next look before it is needed, each
+ * at a moment of their own. Everybody's looks are due at once, which would be a lot for one picture.
+ */
+export const lookAhead = (track: ActorTrack, t: number): void => {
+  const looks = clearances.get(track);
+  if (!looks) return;
+  let turn = turns.get(track);
+  // Steps of the golden ratio spread any number of people evenly.
+  if (turn === undefined) turns.set(track, (turn = lastTurn = (lastTurn + 0.618) % 1));
+  const passed = t / LOOKS + 0.5;
+  const middle = Math.floor(passed);
+  if (passed - middle >= turn) askedAt(track, looks, middle + 2);
 };
 /**
  * Motions are made for level ground. On the mound each foot comes down on the dirt below it, and
@@ -1084,15 +1132,20 @@ const carried = (track: ActorTrack, point: Vec3, from: number, t: number): Vec3 
   return toWorld(sampleRoot(track, t), scale, toLocal(sampleRoot(track, from), scale, point));
 };
 
-const CATCHES = new Set<MotionName>(["field_catch_high", "field_catch_chest", "field_catch_run"]);
+const CATCHES = new Set<MotionName>([
+  "field_catch_high",
+  "field_catch_chest",
+  "field_catch_run",
+  "field_stab",
+]);
 
-/** The points a hand is on its way to or from, and how much each has of it. */
 const onDive = (track: ActorTrack, t: number): boolean =>
   track.segments[segmentIndex(track.segments, t)].motion === "field_dive";
 
 /** Seconds before a catch on a dive in which the glove turns to it: nearly from his jump on. */
 const DIVE_REACHES = 0.42;
 
+/** The points a hand is on its way to or from, and how much each has of it. */
 const pullsOn = (
   track: ActorTrack,
   hand: HandKind,
@@ -1664,17 +1717,21 @@ export const sampleActor = (track: ActorTrack, t: number): ActorFrame => {
     const rest = smooth(clamp01(share)) - has(reach.opens);
     if (rest > 0) pose = openBy(pose, reach.opens, rest, throws);
   }
+  pose = armDown(track, pose, t);
   for (const reach of track.reaches) {
     if (!reach.like) continue;
-    const off = Math.abs(t - reach.t);
+    // The hand stays with a mask until that is off the head.
+    const takes = reach.like === "mask_off";
+    const lifting = takes ? Math.min(LIFTS, Math.max(0, t - reach.t)) : 0;
+    const off = Math.abs(t - reach.t) - lifting;
     const ease = easeToward(track, reach, t);
     if (off >= ease) continue;
     const side = (reach.hand === "glove") === (throws === "R") ? "l" : "r";
     const model = { motion: reach.like, marker: "touch", after: t - reach.t } as const;
-    const held = HELD[reach.like];
+    const kind = HELD[reach.like];
+    const held = kind === "mask" ? track.equipment.head : kind;
     // An arm that goes up over the head is all in it while it still hangs down: halfway into it,
     // the shortest way up from there would lead behind his back.
-    const takes = reach.like === "mask_off";
     const share =
       held && !takes
         ? smooth(clamp01((ease - off) / (t < reach.t ? COMES_UP : ease * 0.6)))
@@ -1683,7 +1740,7 @@ export const sampleActor = (track: ActorTrack, t: number): ActorFrame => {
     if (held) {
       // The head goes along with a running body, and turns up to the ball.
       // It is led all the way from above the head until it sits.
-      const before = takes ? 0 : reach.t - t;
+      const before = reach.t - t;
       if (!takes) {
         const dip = DIPS * smooth(clamp01(1 - Math.abs(before - 0.2) / 0.5));
         const [yaw, pitch, tilt] = pose.headRot;
@@ -1691,9 +1748,10 @@ export const sampleActor = (track: ActorTrack, t: number): ActorFrame => {
       }
       const aim =
         before > 0
-          ? smooth(clamp01((SETTLES + LED - before) / LED))
-          : smooth(clamp01(1 - off / (takes === t < reach.t ? AIMED : PULLS)));
-      const grip = holdPoint(pose, { gear: held, throws, before });
+          ? smooth(clamp01(takes ? 1 - off / AIMED : (SETTLES + LED - before) / LED))
+          : smooth(clamp01(1 - (takes ? off / PULLS : off / AIMED)));
+      const placed = takes ? goingOff(held, -before) : comingOn(held, before);
+      const grip = holdPoint(pose, { gear: held, throws: side === "r" ? "R" : "L", off: placed });
       if (aim > 0) pose = reachWithArm(pose, reach.hand, grip, { side, weight: aim, throws });
       continue;
     }
@@ -1712,7 +1770,12 @@ export const sampleActor = (track: ActorTrack, t: number): ActorFrame => {
   pose = forcedInto(track, pose, t);
   const onBall = graspAt(track, t);
   const holding = { hasBat: holdsBat(track, t), onBall, grip: gripAt(track, t) };
-  return { root, scale, pose: closeHands(pose, track, t, onBall), ...holding };
+  return {
+    root,
+    scale,
+    pose: carriesMask(track, closeHands(pose, track, t, onBall), t),
+    ...holding,
+  };
 };
 
 /** Seconds either side of a glove's reach in which its wrist is kept to what one does, and of ease. */
@@ -1747,14 +1810,39 @@ function knockedBack(track: ActorTrack, pose: BodyPose, t: number): BodyPose {
 
 /** The hand stays at the bill of a cap as it takes it off to wipe the forehead, and puts it on. */
 function wipesBrow({ headgear, equipment, throws }: ActorTrack, pose: BodyPose, t: number) {
-  const { taken, on, lies, thrown } = headgear ?? {};
-  if (taken === undefined || on === undefined || lies || thrown) return pose;
+  const { taken, on, lies, thrown, hand } = headgear ?? {};
+  if (taken === undefined || on === undefined || lies || thrown || hand) return pose;
   const before = Math.min(t - taken, on - t);
   const aim = smooth(clamp01(before > 0 ? (SETTLES + AIMED - before) / AIMED : 1 + before / PULLS));
   if (aim <= 0) return pose;
-  const grip = holdPoint(pose, { gear: equipment.head as Gear, throws, before });
+  const gear = equipment.head;
+  const grip = holdPoint(pose, { gear, throws, off: comingOn(gear, before) });
   const side = throws === "R" ? "r" : "l";
   return reachWithArm(pose, "throwing", grip, { side, weight: aim, throws });
+}
+
+/** Seconds in which that arm comes up into a movement, and out of it. */
+const JOINS = 0.4;
+/**
+ * The left arm of the plate umpire hangs down as long as he stands about. In the recorded standing
+ * a hand goes up to the ear now and then, where he has a mask, or carries one in that hand.
+ */
+function armDown(track: ActorTrack, pose: BodyPose, t: number): BodyPose {
+  if (track.role !== "ump_plate") return pose;
+  const { motion, t0, t1 } = track.segments[segmentIndex(track.segments, t)];
+  const moving = motion === "stand" ? 0 : smooth(clamp01(Math.min(t - t0, t1 - t) / JOINS));
+  // The end of that movement is somebody who stands with his arms down.
+  const down = { motion: "mask_off", marker: "touch", after: Infinity } as const;
+  return borrowArm(pose, down, track.throws === "R" ? "l" : "r", 1 - moving);
+}
+
+/** Fingers of an umpire around the chin of the mask that he carries. */
+const AROUND_CHIN = 0.75;
+function carriesMask({ headgear, throws }: ActorTrack, pose: BodyPose, t: number): BodyPose {
+  const { hand, taken = Infinity, on = Infinity } = headgear ?? {};
+  if (!hand || t < taken || t >= on) return pose;
+  const grip = throws === "R" ? "gripL" : "gripR";
+  return { ...pose, [grip]: Math.max(pose[grip], AROUND_CHIN) };
 }
 
 /** Follow the observed carom after a reaction delay, never the future pickup. */

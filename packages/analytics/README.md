@@ -10,6 +10,6 @@ if (window.blipitVisitConfig) {
 }
 ```
 
-Call once before loading either provider. Eligible visits expose `window.blipitReport`. The game connects the Core browser client to that reporter. This workspace never sends requests, loads recording code, tracks users across origins or includes real team, season or player IDs in URLs. The only supported route inputs are published help topics and game templates.
+Call once before loading either provider. Eligible visits expose `window.blipitReport`. The game connects the Core browser client to that reporter. After an OK it also keeps one player ID in a cookie for blipit.net and its subdomains (`src/choice.ts`). This workspace never sends requests, loads recording code or includes real team, season or player IDs in URLs. The only supported route inputs are published help topics and game templates.
 
 From the repository root run `yarn turbo run typecheck test:coverage --filter=@blipit/analytics`. Run `yarn vitest run src/shared/utils/visits.test.ts` for the public script integration. See [the reporting guide](../../docs/analytics.md) for visit definitions and verification.

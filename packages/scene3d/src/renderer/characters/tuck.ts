@@ -2,7 +2,12 @@ import type { Level, PartGeometry } from "./assets";
 
 /** Middle of the skull in the bind pose. Every hat surrounds it. */
 export const SKULL = [0, 1.765, 0.045] as const;
-export const HATS: ReadonlySet<string> = new Set(["cap", "helmet", "catcher_helmet"]);
+export const HATS: ReadonlySet<string> = new Set([
+  "cap",
+  "helmet",
+  "catcher_helmet",
+  "hockey_shell",
+]);
 const UNDER_HATS: ReadonlySet<string> = new Set(["head"]);
 export const goesUnder = (part: string): boolean => UNDER_HATS.has(part);
 

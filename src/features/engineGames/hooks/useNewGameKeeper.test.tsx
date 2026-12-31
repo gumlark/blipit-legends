@@ -243,6 +243,22 @@ describe("useNewGameKeeper", () => {
     expect(await again.open()).toMatchObject({ ok: true, settled: true });
   });
 
+  it("stores a finished game at the final out, without waiting for the next save", async () => {
+    const page = openPage();
+    await page.start();
+    await page.now.keeper.saveNow();
+    // No save that waits ever comes.
+    const { setTimeout: later } = globalThis;
+    const timers = vi
+      .spyOn(globalThis, "setTimeout")
+      .mockImplementation(((run: () => void, ms = 0) =>
+        ms > 20 ? 0 : later(run, ms)) as typeof setTimeout);
+    await page.pitches(2000);
+    timers.mockRestore();
+    expect(page.view().gameOver).toBe(true);
+    await waitFor(async () => expect(await stored()).toEqual(page.view()));
+  });
+
   it("goes on from where the page went away, also when the database didn't hear of it", async () => {
     const page = openPage();
     await page.start();

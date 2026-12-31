@@ -141,4 +141,28 @@ describe("saved looks in 3D", () => {
     expect(onMound.playerId).toBe(pitcher.id);
     expect(onMound.physique.height).toBeCloseTo(201 / 183);
   });
+
+  it("put the mask on a catcher that was picked for him, and none on the umpire", () => {
+    const state = stateOf([first, second]);
+    const looks = looksFor(second);
+    const event = {
+      kind: "session" as const,
+      seq: 0,
+      before: state,
+      after: state,
+      inning: 1,
+      battingTeam: 0 as const,
+    };
+    const worn = (["classic", "hockey"] as const).map((catcherMask) => {
+      const dressed = Object.entries(looks).map(([id, look]) => [id, { ...look, catcherMask }]);
+      const saved = { [second.id]: Object.fromEntries(dressed) };
+      const { actors } = buildPlayScript(event, { stage: null, pacing: "realistic", saved });
+      const plate = actors.filter(({ role }) => role === "C" || role === "ump_plate");
+      return plate.map(({ role, equipment }) => [role, equipment.head]).sort();
+    });
+    expect(worn[0]).toContainEqual(["C", "mask"]);
+    expect(worn[1]).toContainEqual(["C", "hockey"]);
+    for (const heads of worn)
+      expect(heads).toContainEqual([expect.stringContaining("ump"), "mask"]);
+  });
 });
