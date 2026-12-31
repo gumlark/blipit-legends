@@ -163,7 +163,8 @@ interface Spot {
 const spotsOf = (view: FieldView, path: Ball): Spot[] => {
   const end = Math.max(view.tick, restTick(path));
   const spots: Spot[] = [];
-  for (let tick = view.tick, step = 0; ; tick = Math.min(end, tick + step)) {
+  let step: number;
+  for (let tick = view.tick; ; tick = Math.min(end, tick + step)) {
     const { x, z, height, landed } = ballAt(path, tick);
     // A fly may be low enough for only a tick or two before it hits the wall.
     step = landed ? (tick < 80 ? 2 : 5) : height < 5 ? 1 : 2;
