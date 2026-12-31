@@ -136,6 +136,27 @@ describe("a checked swing", () => {
     expect(wrong(90)).toBeGreaterThan(wrong(40) + 0.05);
   });
 
+  it("never refers a strike down the middle or a hit batter down the line", () => {
+    const fresh = createGame(setup);
+    const seen = new Set<string>();
+    for (const x of [0, -3, 3]) {
+      const spot = { x, y: 0 };
+      const flight: PitchFlight = { kind: "fastball", speed: 42, arrives: 0.4, spot, seen: spot };
+      const swing = { swing: "check" as const, at: flight.arrives, aim: spot };
+      const phase = { at: "plate" as const, flight, swing, bunt: false };
+      for (let pitchNo = 1; pitchNo <= 24; pitchNo++) {
+        const now = { ...fresh.now, pitchNo };
+        const { events } = advance({ ...fresh, now, phase }, { until: "phase" });
+        const call = events.find((e) => e.type === "call")!;
+        if (x !== 0 && call.call !== "hitBatter") continue;
+        seen.add(call.call);
+        expect(call.check?.by).toBe("plate");
+      }
+    }
+    expect(seen).toContain("calledStrike");
+    expect(seen).toContain("hitBatter");
+  });
+
   it("can be the answer of a person at the plate, and survives saving", () => {
     const answers = new Set<boolean>();
     for (let seed = 1; seed <= 60; seed++) {
