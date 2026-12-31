@@ -50,8 +50,11 @@ const footSpeed = (track: ActorTrack, from: number, until: number): number => {
     return [pose.footL, pose.footR].map((foot) => toWorld(root, scale, foot));
   };
   let fastest = 0;
+  let previous = feetAt(from);
   for (let t = from; t < until; t += STEP) {
-    const [a, b] = [feetAt(t), feetAt(t + STEP)];
+    const a = previous;
+    const b = feetAt(t + STEP);
+    previous = b;
     a.forEach((foot, i) => {
       fastest = Math.max(fastest, distance(foot, b[i]) / STEP);
     });
@@ -74,8 +77,11 @@ const chase = (track: ActorTrack, { t0, t1 }: ActorSegment, where: string): Chas
   // slow down and square up.
   const [opens, squares] = track.role.endsWith("F") ? [0.55, 0.46] : [0.24, 0.3];
   let astray = 0;
+  let previous = sampleRoot(track, t0 + opens);
   for (let t = t0 + opens; t < t1 - squares; t += STEP) {
-    const [a, b] = [sampleRoot(track, t), sampleRoot(track, t + STEP)];
+    const a = previous;
+    const b = sampleRoot(track, t + STEP);
+    previous = b;
     const going = Math.atan2(b.at[0] - a.at[0], b.at[1] - a.at[1]);
     astray = Math.max(astray, Math.abs(degreesBetween(going, a.yaw)));
   }
@@ -88,8 +94,11 @@ const hipSpeed = (track: ActorTrack, from: number, until: number): number => {
     return toWorld(root, scale, pose.pelvis);
   };
   let fastest = 0;
+  let previous = hipsAt(from);
   for (let t = from; t < until; t += STEP) {
-    const [a, b] = [hipsAt(t), hipsAt(t + STEP)];
+    const a = previous;
+    const b = hipsAt(t + STEP);
+    previous = b;
     fastest = Math.max(fastest, Math.hypot(b[0] - a[0], b[2] - a[2]) / STEP);
   }
   return fastest;
@@ -105,8 +114,8 @@ const retreat = (track: ActorTrack, catches: number): number => {
     .filter(({ motion, t0 }) => /^pitch_(windup|stretch)/.test(motion) && t0 < catches)
     .slice(-1);
   let back = 0;
-  for (let t = delivery.t1; t < catches; t += STEP)
-    back = Math.max(back, hipsAt(delivery.t1) - hipsAt(t));
+  const start = hipsAt(delivery.t1);
+  for (let t = delivery.t1; t < catches; t += STEP) back = Math.max(back, start - hipsAt(t));
   return back;
 };
 

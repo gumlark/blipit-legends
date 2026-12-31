@@ -95,6 +95,27 @@ describe("SubstitutionPanel", () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
+  it("keeps the replacement in the lineup and excludes the player who left", async () => {
+    const onSubstitute = vi.fn();
+    render(
+      <SubstitutionPanel
+        {...defaultProps}
+        lineupOrder={["p1", "p2", "b1"]}
+        rosterBench={["p3", "b2"]}
+        substitutedOut={["p3"]}
+        onSubstitute={onSubstitute}
+      />,
+    );
+    expect(screen.getByLabelText("Player to replace")).toHaveTextContent("3. Bench A");
+    const bench = screen.getByLabelText("Bench player to bring in");
+    expect(bench).toHaveTextContent("Bench B");
+    expect(bench).not.toHaveTextContent("Gamma");
+    await userEvent.click(screen.getByRole("button", { name: "Sub In" }));
+    expect(onSubstitute).toHaveBeenCalledWith(
+      expect.objectContaining({ kind: "batter", benchPlayerId: "b2" }),
+    );
+  });
+
   it("shows all bench player names in the bench select", () => {
     render(<SubstitutionPanel {...defaultProps} />);
     expect(screen.getByRole("option", { name: "Bench A" })).toBeInTheDocument();

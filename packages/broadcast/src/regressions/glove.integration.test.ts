@@ -11,8 +11,12 @@ import type { SkinnedMesh } from "three";
 import { Ray, Texture, TextureLoader, Triangle, Vector3 } from "three";
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
 
+import { playGame } from "@test/helpers/broadcast";
+
+import { buildPlayScript } from "../timeline/buildScript";
 import type { PlayScript } from "../timeline/playScript";
-import { filmGame, label } from "./games.testHelper";
+import { type Stage, stageAfter } from "../timeline/stage";
+import { label } from "./games.testHelper";
 
 const FILES = publicFile("broadcast/characters");
 const FULL = { quality: "high", baseUrl: "/" } as const;
@@ -27,14 +31,45 @@ const WAYS = Array.from({ length: 160 }, (_, i) => {
     .setY(y);
 });
 
-let game: PlayScript[] = [];
+const gloves = [
+  ["pitcher", "P", "glove"],
+  ["catcher", "C", "mitt"],
+  ["shortstop", "SS", "glove"],
+  ["first baseman", "1B", "first"],
+] as const;
+const game: PlayScript[] = [];
+const hold = (script: PlayScript, role: (typeof gloves)[number][1]) => {
+  const held = script.ball.find((s) => s.kind === "held" && s.by === role && s.hand === "glove");
+  return held &&
+    Math.min(held.t1, script.duration) - held.t0 >= 0.3 &&
+    script.actors.some((a) => a.role === role)
+    ? held
+    : undefined;
+};
 beforeAll(() => {
   vi.stubGlobal("fetch", async (url: string) => {
     const bytes = readFileSync(path.join(FILES, url.split("/broadcast/characters/")[1]));
     return { ok: true, arrayBuffer: async () => new Uint8Array(bytes).buffer };
   });
   vi.spyOn(TextureLoader.prototype, "loadAsync").mockImplementation(async () => new Texture());
-  game = [...filmGame(42), ...filmGame(43)];
+  // Preserve the stage between plays, retaining only the first eight usable holds per role.
+  const counts = gloves.map(() => 0);
+  for (const seed of [42, 43]) {
+    let stage: Stage | null = null;
+    for (const event of playGame(seed).events) {
+      const script = buildPlayScript(event, { stage, pacing: "realistic" });
+      stage = stageAfter(script);
+      let keep = false;
+      gloves.forEach(([, role], i) => {
+        if (counts[i] < 8 && hold(script, role)) {
+          counts[i]++;
+          keep = true;
+        }
+      });
+      if (keep) game.push(script);
+      if (counts.every((n) => n === 8)) return;
+    }
+  }
 }, 300_000);
 afterAll(() => {
   vi.unstubAllGlobals();
@@ -42,12 +77,7 @@ afterAll(() => {
 });
 
 /** Reported: the ball seems to glitch through the glove, on the pitcher and the catcher. */
-it.each([
-  ["pitcher", "P", "glove"],
-  ["catcher", "C", "mitt"],
-  ["shortstop", "SS", "glove"],
-  ["first baseman", "1B", "first"],
-] as const)(
+it.each(gloves)(
   "holds the ball in the pocket: %s",
   async (_, role, part) => {
     const [library, assets] = [await loadCharacterLibrary(FULL), await loadCharacterAssets(FULL)];
@@ -57,13 +87,9 @@ it.each([
     const comesIn: number[] = [];
     const deep: boolean[] = [];
     for (const script of game) {
-      const held = script.ball.find(
-        (s) => s.kind === "held" && s.by === role && s.hand === "glove",
-      );
+      const held = hold(script, role);
       const track = script.actors.find((a) => a.role === role);
       if (!held || !track || gaps.length === 8) continue;
-      // Some plays end with the ball just arriving.
-      if (Math.min(held.t1, script.duration) - held.t0 < 0.3) continue;
       const character = library.create({
         id: role,
         kind: "player",

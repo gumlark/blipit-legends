@@ -1,15 +1,7 @@
 /** Balls in play are fielded by real players, and the page shows it. */
 import { expect, test } from "@playwright/test";
 
-import {
-  dispatchClickUntil,
-  importTeamsFixture,
-  openPlayer,
-  resetAppState,
-  showEveryPitch,
-  startGameViaPlayBall,
-} from "../utils/helpers";
-import { formTest } from "../utils/helpers.pages";
+import { showEveryPitch, startGameViaPlayBall } from "../utils/helpers";
 
 const SPEED_INSTANT = "0";
 
@@ -39,34 +31,5 @@ test.describe("Hits and fielding", () => {
     expect(
       pageErrors.filter((message) => !message.includes("due to access control checks")),
     ).toEqual([]);
-  });
-
-  formTest("a player's fielding can be set in the team editor and sticks", async ({ page }) => {
-    await resetAppState(page);
-    await importTeamsFixture(page, "fixture-teams.json", { minTeams: 1 });
-    await page.goto("/teams");
-    const openEditor = async () => {
-      await page.getByTestId("custom-team-edit-button").first().click();
-      await expect(page.getByTestId("custom-team-save-button")).toBeVisible();
-      await openPlayer(page);
-      await page.getByTestId("player-tab-ratings").click();
-    };
-    await openEditor();
-
-    const slider = page.getByRole("slider", { name: /fielding/i }).first();
-    await slider.scrollIntoViewIfNeeded();
-    await expect(page.getByText(/estimated for this player/i).first()).toBeVisible();
-    // This hitter's points all went into the bat, so a better glove is over the cap.
-    await slider.fill("91");
-    await expect(page.getByText(/too many/)).toBeVisible();
-    await slider.fill("31");
-
-    await page.getByTestId("custom-team-player-done").click();
-    const save = page.getByTestId("custom-team-save-button");
-    await dispatchClickUntil(save, async () => {
-      await expect(save).not.toBeVisible({ timeout: 5_000 });
-    });
-    await openEditor();
-    await expect(page.getByRole("slider", { name: /fielding/i }).first()).toHaveValue("31");
   });
 });

@@ -17,86 +17,91 @@ test.describe.configure({ timeout: 240_000 });
 interface Case {
   name: string;
   scenario: Scenario;
-  /** Every button, and what the play-by-play must say first when the answer is an action. */
-  answers: Record<string, RegExp | null>;
+  /** The other answers run through both panels in managerIn3D.integration.test.tsx. */
+  buttons: string[];
+  answer: string;
+  outcome?: RegExp;
 }
 
 const CASES: Case[] = [
   {
     name: "steal",
     scenario: { question: "steal" },
-    answers: { "Yes, steal!": /steal/i, Skip: null },
+    buttons: ["Yes, steal!", "Skip"],
+    answer: "Yes, steal!",
+    outcome: /steal/i,
   },
   {
     name: "bunt",
     scenario: { question: "bunt" },
-    answers: { "Yes, bunt!": /bunt/i, Skip: null },
+    buttons: ["Yes, bunt!", "Skip"],
+    answer: "Yes, bunt!",
+    outcome: /bunt/i,
   },
   {
     name: "3-0 count",
     scenario: { question: "3-0 count" },
-    answers: { Skip: null, "Take the pitch": null, "Green light": null },
+    buttons: ["Skip", "Take the pitch", "Green light"],
+    answer: "Take the pitch",
   },
   {
     name: "0-2 count",
     scenario: { question: "0-2 count" },
-    answers: { Skip: null, "Short swing": null, "Normal swing": null },
+    buttons: ["Skip", "Short swing", "Normal swing"],
+    answer: "Short swing",
   },
   {
     name: "intentional walk",
     scenario: { question: "intentional walk" },
-    answers: { "Yes, walk them": /intentional/i, Skip: null },
+    buttons: ["Yes, walk them", "Skip"],
+    answer: "Yes, walk them",
+    outcome: /intentional/i,
   },
   {
     name: "pinch hitter from the bench",
     scenario: { question: "pinch hitter" },
-    answers: { "Send up pinch hitter": /J\. Lee in for C\. Park/, Skip: null },
+    buttons: ["Send up pinch hitter", "Skip"],
+    answer: "Send up pinch hitter",
+    outcome: /J\. Lee in for C\. Park/,
   },
   {
     name: "pinch hitter by strategy",
     scenario: { question: "pinch hitter", state: { rosterBench: [[], []] } },
-    answers: {
-      Skip: null,
-      Balanced: /balanced strategy/,
-      Aggressive: /aggressive strategy/,
-      Patient: /patient strategy/,
-      Contact: /contact strategy/,
-      Power: /power strategy/,
-    },
+    buttons: ["Skip", "Balanced", "Aggressive", "Patient", "Contact", "Power"],
+    answer: "Contact",
+    outcome: /contact strategy/,
   },
 ];
 
 const LINES = 8;
 
 test.describe("3D manager decisions match Classic", { tag: "@desktop-only" }, () => {
-  for (const { name, scenario, answers } of CASES) {
-    for (const [answer, outcome] of Object.entries(answers)) {
-      test(`${name}: ${answer}`, async ({ browser }) => {
-        const watch = async (view: View) => {
-          const context = await browser.newContext();
-          const page = await context.newPage();
-          await openIn(page, view);
-          await loadScenario(page, scenario);
-          await expect(decisionPanel(page)).toBeVisible({ timeout: 30_000 });
-          const asked = await decisionText(page);
-          // A strategy's button also says what it does, after its name.
-          const all = decisionPanel(page).getByRole("button").filter({ hasNotText: "the risks" });
-          const texts = await all.evaluateAll((elements) =>
-            elements.map((button) => (button.querySelector("span > span") ?? button).textContent),
-          );
-          // An icon in front of the words leaves a space.
-          const buttons = texts.map((text) => text.trim());
-          await all.nth(buttons.indexOf(answer)).click();
-          const after = await playOn(page, LINES);
-          await context.close();
-          return { asked, buttons, ...after };
-        };
-        const [classic, broadcast] = await Promise.all([watch("classic"), watch("broadcast")]);
-        expect(classic.buttons).toEqual(Object.keys(answers));
-        if (outcome) expect(classic.lines[0]).toMatch(outcome);
-        expect(broadcast).toEqual(classic);
-      });
-    }
+  for (const { name, scenario, buttons: expected, answer, outcome } of CASES) {
+    test(`${name}: ${answer}`, async ({ browser }) => {
+      const watch = async (view: View) => {
+        const context = await browser.newContext();
+        const page = await context.newPage();
+        await openIn(page, view);
+        await loadScenario(page, scenario);
+        await expect(decisionPanel(page)).toBeVisible({ timeout: 30_000 });
+        const asked = await decisionText(page);
+        // A strategy's button also says what it does, after its name.
+        const all = decisionPanel(page).getByRole("button").filter({ hasNotText: "the risks" });
+        const texts = await all.evaluateAll((elements) =>
+          elements.map((button) => (button.querySelector("span > span") ?? button).textContent),
+        );
+        // An icon in front of the words leaves a space.
+        const buttons = texts.map((text) => text.trim());
+        await all.nth(buttons.indexOf(answer)).click();
+        const after = await playOn(page, LINES);
+        await context.close();
+        return { asked, buttons, ...after };
+      };
+      const [classic, broadcast] = await Promise.all([watch("classic"), watch("broadcast")]);
+      expect(classic.buttons).toEqual(expected);
+      if (outcome) expect(classic.lines[0]).toMatch(outcome);
+      expect(broadcast).toEqual(classic);
+    });
   }
 
   for (const view of ["classic", "broadcast"] as const) {

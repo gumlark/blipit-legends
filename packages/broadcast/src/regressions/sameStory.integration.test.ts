@@ -14,12 +14,10 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { startEngineGame } from "@test/helpers/engine";
 import { takeTurn } from "@test/helpers/takeTurn";
 
-import { buildPlayScript } from "../timeline/buildScript";
 import type { Bag } from "../timeline/fielding";
 import { bagSpot } from "../timeline/fielding";
 import type { PlayScript } from "../timeline/playScript";
-import type { Stage } from "../timeline/stage";
-import { stageAfter } from "../timeline/stage";
+import { filmWhere } from "./games.testHelper";
 
 /*
  * The 3D picture used to make up its own version of a play: a ball hit to left was shown going to
@@ -71,13 +69,29 @@ beforeAll(async () => {
     }
     games += 1;
     said.push(...game.log);
-    let stage: Stage | null = null;
-    for (const { events, lines } of turns)
-      for (const event of events) {
-        const script = buildPlayScript(event, { stage, pacing: "realistic" });
-        stage = stageAfter(script);
+    // All lines and event positions matter, but the picture is only inspected
+    // for live balls and runner moves. Keep the previous play for continuity.
+    const events = turns.flatMap((turn) => turn.events);
+    const pictures = new Map(
+      filmWhere(
+        events,
+        (event) => isLiveEvent(event) || ("moves" in event && event.moves.length > 0),
+      ).map((script) => [script.event.seq, script] as const),
+    );
+    for (const turn of turns)
+      for (const event of turn.events) {
+        const { lines } = turn;
         const how = event.kind === "pitch" ? (event.result ?? event.outcome) : event.kind;
-        told.push({ name: `game ${seed}, event ${event.seq}, ${how}`, event, script, lines });
+        told.push({
+          name: `game ${seed}, event ${event.seq}, ${how}`,
+          event,
+          get script() {
+            const shown = pictures.get(event.seq);
+            if (!shown) throw new Error("Missing film for event " + event.seq);
+            return shown;
+          },
+          lines,
+        });
       }
   }
 }, 300_000);
@@ -102,7 +116,8 @@ const closestTo = (one: Told, role: ActorRole, bag: Bag, since = 0): number => {
 /** When the ball was hit, or got to the plate. */
 const thrownAt = ({ script }: Told): number => script.thrownAt ?? 0;
 
-const isLive = ({ event }: Told): boolean =>
+const isLive = ({ event }: Told): boolean => isLiveEvent(event);
+const isLiveEvent = (event: PlayEvent): boolean =>
   (event.kind === "steal" || (event.kind === "pitch" && event.outcome !== "foul")) &&
   event.recorded?.track != null;
 

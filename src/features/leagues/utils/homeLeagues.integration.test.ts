@@ -78,6 +78,18 @@ describe("loadHomeLeagues", () => {
     expect(await loadHomeLeagues(db)).toEqual({ inPlay: 0, hasPastSeasons: false, unfinished: [] });
   });
 
+  it("counts each active league against its own schedule", async () => {
+    await addSeason("Coast");
+    await addSeason("Hill", { seasonLength: "standard", currentGameDay: 1 });
+    const { unfinished } = await loadHomeLeagues(db);
+    expect(unfinished).toHaveLength(2);
+    expect(unfinished).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ id: "Coast", when: "Day 1 of 14" }),
+        expect.objectContaining({ id: "Hill", when: "Day 2 of 28" }),
+      ]),
+    );
+  });
   it("knows when each league was played last", async () => {
     await addSeason("Coast", { createdAt: 100, currentGameDay: 2 });
     await addGame("Coast", 1, 900);

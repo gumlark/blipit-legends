@@ -381,6 +381,7 @@ describe("prompts", () => {
       expect(view.pitchKey).toBeGreaterThan(before);
       expect(view.pendingDecision).toBeNull();
       expect(view.defensiveShift).toBe(false);
+      expect(game.log.join(" ")).not.toContain("Defensive shift on");
       expect(view.decisionLog.some((entry) => entry.includes(":shift:"))).toBe(false);
     }
   });
@@ -662,6 +663,11 @@ describe("substitutions", () => {
     const after = game.send(swap(7, "A-bench1"));
     expect(after.lineupOrder[0][7]).toBe("A-bench1");
     expect(after.pendingDecision).toBe(pendingDecision);
+    if (after.pendingDecision?.kind !== "steal")
+      throw new Error("The runner should still have a steal offer");
+    const before = game.log.length;
+    game.send({ type: "steal_attempt", payload: after.pendingDecision });
+    expect(game.log[before]).toMatch(/steal/i);
   });
 
   it("32, same: the lineup panel can answer the pinch-hitter prompt, with no style", () => {

@@ -100,6 +100,29 @@ describe("voice pack", () => {
     expect(fetched).toEqual(["b.bin"]);
   });
 
+  it("keeps completed files after a stop and retries just the interrupted file", async () => {
+    const pack = createVoicePack();
+    await pack.check();
+    const stop = new AbortController();
+    const off = pack.subscribe((state) => {
+      if (state.status === "downloading" && state.loaded === content["a.bin"].length) stop.abort();
+    });
+    const request = fetch;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn<typeof fetch>(async (input, options) => {
+        options?.signal?.throwIfAborted();
+        return request(input, options);
+      }),
+    );
+    expect((await pack.download(stop.signal)).status).toBe("available");
+    expect(stop.signal.aborted).toBe(true);
+    off();
+    fetched = [];
+    expect((await pack.download()).status).toBe("ready");
+    expect(fetched).toEqual(["b.bin"]);
+  });
+
   it("fetches only what a new version changed", async () => {
     await createVoicePack().download();
     fetched = [];

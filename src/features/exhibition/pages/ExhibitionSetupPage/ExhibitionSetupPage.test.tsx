@@ -52,6 +52,7 @@ import GameControls from "@feat/gameplay/components/GameControls";
 import { GameContext } from "@feat/gameplay/context/index";
 import * as rngModule from "@shared/utils/rng";
 
+import { makePlayer, makeTeam } from "@test/helpers/customTeams";
 import { makeContextValue } from "@test/testHelpers";
 
 import ExhibitionSetupPage from "./index";
@@ -437,34 +438,25 @@ describe("ExhibitionSetupPage", () => {
     expect(mockNavigate).toHaveBeenCalledWith("/teams");
   });
 
-  it("custom teams: clicking managed-Away radio shows the StarterPitcherSelector", async () => {
+  it("shows only eligible starters of the managed club and sends the selected roster index", async () => {
     const { useCustomTeams } = await import("@shared/hooks/useCustomTeams");
-    const mockPlayer = (id: string) => ({
-      id,
-      name: `Player ${id}`,
-      position: "OF",
-      batting: { contact: 60, power: 60, speed: 60 },
-    });
-    const mockPitcher = (id: string) => ({
-      id,
-      name: `Pitcher ${id}`,
-      role: "SP" as const,
-      batting: { contact: 40, power: 40, speed: 40 },
-      pitching: { velocity: 60, control: 60, movement: 60 },
-    });
-    const makeTeam = (id: string, name: string) => ({
-      id,
-      name,
-      city: "Testville",
-      abbreviation: name.slice(0, 3).toUpperCase(),
-      roster: {
-        lineup: Array.from({ length: 9 }, (_, i) => mockPlayer(`${id}-p${i}`)),
-        pitchers: [mockPitcher(`${id}-sp`)],
-        bench: [],
-      },
-    });
+    const club = (id: string, name: string) =>
+      makeTeam({
+        id,
+        name,
+        roster: {
+          schemaVersion: 1,
+          lineup: (["C", "1B", "2B", "3B", "SS", "LF", "CF", "RF", "DH"] as const).map(
+            (position, i) => makePlayer({ id: id + "-b" + i, position }),
+          ),
+          bench: [],
+          pitchers: (["SP", "RP", "SP/RP"] as const).map((pitchingRole, i) =>
+            makePlayer({ id: id + "-p" + i, name: name + " " + i, role: "pitcher", pitchingRole }),
+          ),
+        },
+      });
     vi.mocked(useCustomTeams).mockReturnValue({
-      teams: [makeTeam("ct_away", "Away"), makeTeam("ct_home", "Home")] as any,
+      teams: [club("ct_away", "Visitors"), club("ct_home", "Hosts")],
       loading: false,
       failed: false,
       createTeam: vi.fn(),
@@ -472,13 +464,28 @@ describe("ExhibitionSetupPage", () => {
       deleteTeam: vi.fn(),
       refresh: vi.fn(),
     });
-
     const user = userEvent.setup();
     renderPage();
-    // Click "Away" managed radio to show the starter pitcher selector
-    const awayRadio = screen.getByRole("radio", { name: /away/i });
-    await user.click(awayRadio);
-    expect(screen.getByTestId("starting-pitcher-select")).toBeInTheDocument();
+    expect(
+      within(screen.getByTestId("new-game-custom-away-team-select")).getAllByRole("option"),
+    ).toHaveLength(2);
+    expect(screen.queryByTestId("starting-pitcher-select")).toBeNull();
+    await user.click(screen.getByRole("radio", { name: /away/i }));
+    const selector = screen.getByTestId("starting-pitcher-select");
+    expect(selector).toBeVisible();
+    expect(
+      within(selector)
+        .getAllByRole("option")
+        .map((option) => option.textContent),
+    ).toEqual(["Visitors 0 (SP)", "Visitors 2 (SP/RP)"]);
+    await user.selectOptions(selector, "2");
+    await user.click(screen.getByTestId("play-ball-button"));
+    expect(mockOnStartGame).toHaveBeenCalledWith(
+      expect.objectContaining({
+        managedTeam: 0,
+        playerOverrides: expect.objectContaining({ startingPitcherIdx: [2, 0] }),
+      }),
+    );
   });
 
   it("shows 'create more teams' error when exactly one custom team exists", async () => {
