@@ -80,11 +80,12 @@ async function scenario(host, withdraw) {
     hold = false,
     delayed = [],
     sent = [];
+  const origin = host === "blipit.net" ? "https://blipit.net" : "https://legends.blipit.net";
   const server = https.createServer(tls, (req, res) => {
     const host = req.headers.host;
     const url = new URL(req.url, "https://" + host);
     if (host === "e.gumlark.com") {
-      res.setHeader("access-control-allow-origin", "*");
+      res.setHeader("access-control-allow-origin", origin);
       res.setHeader("access-control-allow-methods", "POST,OPTIONS");
       res.setHeader(
         "access-control-allow-headers",
@@ -112,7 +113,11 @@ async function scenario(host, withdraw) {
       return res.end();
     }
     if (host === "profiles.blipit.net") {
-      res.setHeader("access-control-allow-origin", req.headers.origin || "");
+      if (req.headers.origin !== origin) {
+        res.writeHead(403);
+        return res.end();
+      }
+      res.setHeader("access-control-allow-origin", origin);
       res.setHeader("access-control-allow-credentials", "true");
       res.setHeader("access-control-allow-methods", "POST");
       res.setHeader("access-control-allow-headers", "x-blipit-intent");
@@ -188,7 +193,6 @@ async function scenario(host, withdraw) {
       ],
     });
 
-    const origin = "https://" + host;
     const ctx = await b.newContext({
       baseURL: origin,
       userAgent: "Synthetic gameplay",
