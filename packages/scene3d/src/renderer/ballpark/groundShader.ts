@@ -38,6 +38,8 @@ uniform vec3 careWater;
 uniform vec3 careBoxes;
 uniform sampler2D wearMap;
 uniform vec4 wearArea;
+/** How much duller all the chalk near home has grown, 0 to 1. */
+uniform float wearDull;
 #endif
 float gRough;
 float gBump;
@@ -274,7 +276,13 @@ vec3 groundColor(vec3 world, vec3 toEye) {
   float shoeGrain = smoothstep(0.25, 0.75, near.b * 0.6 + thin * 0.4);
   float shoeRubbed = clamp(wear.r * (0.45 + 1.1 * shoeGrain), 0.0, 1.0);
   chalk *= 1.0 - shoeRubbed * 0.96;
-  color = mix(color, vec3(0.50, 0.42, 0.36), dirt * smoothstep(0.15, 0.8, shoeRubbed) * smoothstep(0.45, 0.8, near.g) * 0.3);
+  // The chalk that came off lies dragged over the dirt behind the line, in streaks.
+  vec2 drag = vec2(mid.b - 0.5, 0.35 + mid.g * 0.5) * 0.3 * wearArea.zw;
+  float dragged = max(shoeRubbed, texture2D(wearMap, wearSeen - drag).r);
+  float streaks = 0.55 + 0.45 * texture2D(detailMap, p * vec2(1.3, 0.35)).g;
+  color = mix(color, vec3(0.56, 0.50, 0.44), dirt * smoothstep(0.05, 0.75, dragged) * streaks * 0.4);
+  // And all of it has lost its first white, trodden or not.
+  chalk *= 1.0 - wearDull * step(abs(wearSeen.x - 0.5), 0.5) * step(abs(wearSeen.y - 0.5), 0.5) * (0.7 + 0.6 * thin);
   color *= 1.0 - dirt * wear.g * (0.22 + 0.4 * shoeGrain);
   // A box that nobody has stood in yet is as the crew left it.
   trodden *= smoothstep(0.0, 0.5, wear.g);

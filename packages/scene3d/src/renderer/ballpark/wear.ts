@@ -79,21 +79,28 @@ export const wearPainter = (texels: Uint8Array = new Uint8Array(WIDE * DEEP * 2)
   };
 };
 
+/** How much all the chalk has dulled after so many visits: a quarter, by the last inning. */
+export const dullness = (scuffs: readonly Scuff[]): number =>
+  Math.min(0.25, new Set(scuffs.map(({ of }) => of)).size / 700);
+
 export const createWear = () => {
   const texels = new Uint8Array(WIDE * DEEP * 2);
   const paint = wearPainter(texels);
+  const wearDull = { value: 0 };
   const map = new DataTexture(texels, WIDE, DEEP, RGFormat);
   map.magFilter = map.minFilter = LinearFilter;
   map.needsUpdate = true;
   return {
     uniforms: {
       wearMap: { value: map },
+      wearDull,
       wearArea: {
         value: new Vector4(WEAR_AREA.x, WEAR_AREA.z, 1 / WEAR_AREA.width, 1 / WEAR_AREA.depth),
       },
     },
     paint(scuffs: readonly Scuff[]): void {
       paint(scuffs);
+      wearDull.value = dullness(scuffs);
       map.needsUpdate = true;
     },
     dispose: () => map.dispose(),

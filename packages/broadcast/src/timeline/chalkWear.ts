@@ -72,6 +72,28 @@ const digs = (seed: string, [x, z]: Spot, spread: number, radius: number, dirt: 
     return scuff(`${seed} ${n}`, [x + Math.sin(a) * r, z + Math.cos(a) * r], radius, 0, dirt);
   });
 
+/** A foot drawn along a line: a few marks in a row, so that what it leaves is long, not round. */
+const scrape = (seed: string, from: Spot, to: Spot, chalk: number): Scuff[] => {
+  const at = dice(seed, "at");
+  const [dx, dz] = [to[0] - from[0], to[1] - from[1]];
+  const length = Math.hypot(dx, dz);
+  return [-1, 0, 1].map((n) => {
+    const share = Math.min(1, Math.max(0, at + (n * 0.09) / length));
+    const spot: Spot = [from[0] + dx * share, from[1] + dz * share];
+    return { ...scuff(`${seed} ${n}`, spot, 0.07, chalk, 0.006), x: spot[0], z: spot[1] };
+  });
+};
+
+/** The back line of a box and the one by the plate, on the first-base side. */
+const BACK: [Spot, Spot] = [
+  [0.37, 0.7],
+  [1.59, 0.7],
+];
+const INNER: [Spot, Spot] = [
+  [0.37, 0.7],
+  [0.37, -0.8],
+];
+
 /** The feet of one batter and his catcher, for this much of a time at bat. */
 const atPlate = (seed: string, side: 1 | -1, share: number): Scuff[] => [
   ...HOLES.flatMap((at, i) =>
@@ -85,6 +107,11 @@ const atPlate = (seed: string, side: 1 | -1, share: number): Scuff[] => [
     const at = fromBox(side, boxOutline(dice(seed, n, "round") * BOX_ROUND));
     return scuff(`${seed} edge ${n}`, at, 0.16, 0.13 * share, 0.01 * share);
   }),
+  // Batters dig in against the back line and scrape it away on purpose, and drag their feet along
+  // the one by the plate. The catcher and the umpire walk over the back one.
+  ...[BACK, BACK, INNER, INNER].flatMap(([from, to], n) =>
+    scrape(`${seed} scrape ${n}`, [side * from[0], from[1]], [side * to[0], to[1]], 0.11 * share),
+  ),
   ...CATCHER.flatMap((at, i) => [
     scuff(`${seed} ${i + 7}`, at, 0.22, 0.03 * share, 0),
     ...digs(`${seed} ${i + 9}`, at, 0.2, 0.1, 0.018 * share),

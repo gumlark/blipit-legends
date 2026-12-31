@@ -50,6 +50,16 @@ describe("the chalk's wear", () => {
     expect(chalkWear(after(30))).toEqual(chalkWear(structuredClone(after(30))));
   });
 
+  it("has the back line mostly gone by the late innings, and hardly touched in the first", () => {
+    const gone = (turns: number) => {
+      const marks = chalkWear(after(turns));
+      const spots = [0.5, 0.7, 0.9, 1.1, 1.3, 1.5].flatMap((x) => [x, -x]);
+      return spots.filter((x) => rubbed(marks, x, 0.7) > 0.5).length / spots.length;
+    };
+    expect(gone(8)).toBeLessThan(0.15);
+    expect(gone(72)).toBeGreaterThan(0.6);
+  });
+
   it("wears the batter's boxes far more than the line to third", () => {
     const marks = chalkWear(after(72));
     let line = 0;
