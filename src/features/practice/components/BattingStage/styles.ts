@@ -304,6 +304,7 @@ export const Call = styled(BoothCaption)<{ $isHigh: boolean; $button: "off" | "l
   inset-inline: ${EDGE};
   width: fit-content;
   margin-inline: auto;
+  text-align: center;
   text-wrap: balance;
   pointer-events: none;
 
