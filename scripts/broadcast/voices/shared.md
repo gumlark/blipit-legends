@@ -1,11 +1,16 @@
-# Check the shared announcers locally
+# Shared announcers
 
-The game still ships its recordings and local player. The optional configuration below replaces the two player entry points in a test or build. It leaves the announcer choice, captions, mixer, device storage alerts and service worker with Legends. Use a disposable checkout. The source is public. These local archives are unpublished, and npm publication is a separate release decision.
+Legends uses `@gumlark/blipit-voices` for the recording library, playback and saved audio. Legends owns the announcer choice, captions, mixer, storage alerts and service worker. The mixer applies the volume once. The player receives a mute switch.
 
-1. Build Core #16 with Node 24. Run `node scripts/voice-packs.mjs baseball 0.0.0 <Legends public/broadcast/booth> <empty packs directory> --legends-gpl`. The version is only for this local check. Pack the voices workspace and each generated directory with `npm pack`.
-2. Install all four tarballs in an empty private consumer with `npm install --offline --ignore-scripts` and their paths. In Legends, run `node scripts/broadcast/voices/check-shared.mjs <consumer> <new folder>`. This compares the seeded name lists, scripts, alternate order, every MP3 and the three download budgets. The new folder is a candidate for the site's `broadcast/booth/`.
-3. After installing Legends dependencies, unpack only the code tarball in an empty `node_modules/@gumlark/blipit-voices` with `tar -xf <archive> --strip-components=1` from that directory. Leave the package files and lockfile unchanged.
-4. Run `yarn vitest run --config scripts/broadcast/voices/shared.config.ts src/booth/recorded/recorded.test.ts src/booth/recorded/coverage.integration.test.ts`. Repeat with `--config packages/broadcast/vitest.config.ts` for the shipped player.
-5. Run `yarn build:help` and `yarn vite build --config scripts/broadcast/voices/shared.config.ts`. Put the checked output from step 2 in the disposable build's `dist/broadcast/booth/`. Verify that the recorded chunk's source map includes the shared player and excludes the local engine. Run `yarn playwright test --project=desktop announcers-offline` and `yarn playwright test --project=broadcast broadcast-voices`.
+The three GPL-3.0-only baseball packs supply the lines, names and alternate takes. The install script combines their lists at `broadcast/booth/` and checks any existing audio at those URLs before copying missing files. Keep the same cache and URLs for players with saved recordings. A different recording needs a new filename.
 
-Keep the same cache and URLs at cutover. Wait for available npm releases before pinning dependencies or removing any bundled files. The code and audio can have different versions. Pin each pack separately. Only packs with changed recordings need a new version. Check the combined lists and audio after every update.
+The generated directory is ignored by Git. Run `node scripts/broadcast/voices/install-recordings.mjs` to restore it when reusing installed dependencies. CI does this on cache hits. See the [Core recording guide](https://github.com/gumlark/blipit-core/tree/35c2c86de83cbc1cd4bf9de741ff42b52aea2244/packages/voices/recorded/baseball) for recording and publishing.
+
+## Verify an update
+
+1. Pin the player and each changed pack separately. Install dependencies with the repository's Yarn version. Use Node 24 for the following checks.
+2. Run `node scripts/broadcast/voices/check-shared.mjs . <new-folder> --published` from the repository root. Use a new scratch directory outside the checkout. This checks the seeded name lists, both manifests, alternate order, every recording and all three download budgets against the installed game files.
+3. Run `yarn vitest run --config packages/broadcast/vitest.config.ts src/booth/recorded/recorded.test.ts src/booth/recorded/coverage.integration.test.ts`.
+4. Build the game and run `yarn playwright test --project=desktop announcers-offline` and `yarn playwright test --project=broadcast broadcast-voices` against the production build.
+
+For an unpublished rehearsal, install the code and three private GPL pack tarballs into an empty test project. Pass that project as the first argument to the checker and omit `--published`.

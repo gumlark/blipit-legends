@@ -1723,6 +1723,7 @@ __metadata:
     "@dimforge/rapier3d-compat": "npm:0.21.0"
     "@gumlark/blipit-components": "https://github.com/gumlark/blipit-core/releases/download/v0.8.0/gumlark-blipit-components-0.8.0.tgz"
     "@gumlark/blipit-tv": "https://github.com/gumlark/blipit-core/releases/download/v0.8.0/gumlark-blipit-tv-0.8.0.tgz"
+    "@gumlark/blipit-voices": "npm:0.13.0"
     inkjs: "npm:2.3.2"
     react: "npm:^19.2.4"
     react-dom: "npm:^19.2.4"
@@ -2802,6 +2803,34 @@ __metadata:
   peerDependencies:
     react: ">=18 <20"
   checksum: 10c0/d5090fbcdd7c4d68d262ab19e916aa4e1cd2d7f012c436ddc81f26f73a442bd2863dd18fd1aa9f64cdc44ef93a1e87f201c200d8f6ea654b33a3a2e23df0c28d
+  languageName: node
+  linkType: hard
+
+"@gumlark/blipit-voices-baseball-extra@npm:1.0.0":
+  version: 1.0.0
+  resolution: "@gumlark/blipit-voices-baseball-extra@npm:1.0.0"
+  checksum: 10c0/0791c71654989da6b214e8d290a526da01f9f697167d4defedf326cb4eeb1375c31b61a3e64f0918c4078617b22be4906c897a41f4f100379b66625ab91e5dad
+  languageName: node
+  linkType: hard
+
+"@gumlark/blipit-voices-baseball-names@npm:1.0.0":
+  version: 1.0.0
+  resolution: "@gumlark/blipit-voices-baseball-names@npm:1.0.0"
+  checksum: 10c0/ce9ae6f28c21d38f08b1cb488c88710e4c46d8ce3c9040a84254fc22f38a2574f312f87466c4e570c825b1ccded27ac6d676b27e9da22b130e6fcd2edb07f77d
+  languageName: node
+  linkType: hard
+
+"@gumlark/blipit-voices-baseball@npm:1.0.0":
+  version: 1.0.0
+  resolution: "@gumlark/blipit-voices-baseball@npm:1.0.0"
+  checksum: 10c0/312b9dc7327a9206e4be2102d7f58d44001a885a0f805eb3d8472a1aeac2af2ad4ea23e4074d3a1c50a83705c92b5b89932f6d390924be842ebd4f73171e1792
+  languageName: node
+  linkType: hard
+
+"@gumlark/blipit-voices@npm:0.13.0":
+  version: 0.13.0
+  resolution: "@gumlark/blipit-voices@npm:0.13.0"
+  checksum: 10c0/024ae45f2aebd46160e29ac976703bfea6316aa1e6d459b91c9ce61df9e779c20e3e24e5baf0757008af99fca995becf8e25c53d5010a8b705e0c96bdb28381b
   languageName: node
   linkType: hard
 
@@ -5717,6 +5746,10 @@ __metadata:
     "@gumlark/blipit-core": "https://github.com/gumlark/blipit-core/releases/download/v0.11.0/gumlark-blipit-core-0.11.0.tgz"
     "@gumlark/blipit-physics": "https://github.com/gumlark/blipit-core/releases/download/v0.9.0/gumlark-blipit-physics-0.9.0.tgz"
     "@gumlark/blipit-saves": "https://github.com/gumlark/blipit-core/releases/download/v0.8.0/gumlark-blipit-saves-0.8.0.tgz"
+    "@gumlark/blipit-voices": "npm:0.13.0"
+    "@gumlark/blipit-voices-baseball": "npm:1.0.0"
+    "@gumlark/blipit-voices-baseball-extra": "npm:1.0.0"
+    "@gumlark/blipit-voices-baseball-names": "npm:1.0.0"
     "@playwright/test": "npm:1.58.2"
     "@posthog/core": "npm:^1.74.2"
     "@testing-library/dom": "npm:^10.4.0"

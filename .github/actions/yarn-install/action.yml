@@ -68,6 +68,12 @@ runs:
       env:
         YARN_ENABLE_HARDENED_MODE: "1"
 
+    # Restoring node_modules skips the root postinstall. The game and tests read these files.
+    - name: Assemble recorded announcers on cache hit
+      if: steps.cache.outputs.cache-hit == 'true'
+      shell: bash
+      run: node scripts/broadcast/voices/install-recordings.mjs
+
     # Non-immutable Copilot installs may repair the lockfile. Never save those
     # dependencies under the original checkout's cache key.
     - name: Check dependency inputs before saving
