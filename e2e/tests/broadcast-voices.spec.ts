@@ -314,16 +314,19 @@ test.describe("3D announcers, interrupted", { tag: "@desktop-only" }, () => {
     await hearMore(page, 3);
   });
 
-  test("switching between television, radio and off", async ({ page }) => {
-    await startGame(page);
+  test("The Broadcast replaces the old TV choice, can be silenced and stays on for the next game", async ({
+    page,
+  }) => {
+    await startGame(page, {
+      commentary: "television",
+      announcers: { tv: "television", radio: "radio" },
+    });
     await hearMore(page, 1);
     const panel = await openSettings(page);
     const announcers = panel.getByRole("combobox", { name: "Announcers" });
-    await expect(announcers).toHaveValue("television");
-    for (const style of ["radio", "television", "radio"]) {
-      await announcers.selectOption(style);
-      await hearMore(page, 2);
-    }
+    await expect(announcers.locator("option")).toHaveText(["The Broadcast", "Off"]);
+    await expect(announcers.locator("option:checked")).toHaveText("The Broadcast");
+    await hearMore(page, 2);
     await announcers.selectOption("off");
     await expectSilence(page, 15_000);
     await announcers.selectOption("radio");
@@ -336,11 +339,14 @@ test.describe("3D announcers, interrupted", { tag: "@desktop-only" }, () => {
     await expect(announcers).toHaveValue("radio");
   });
 
-  test("going to Radio with the field and back brings the announcers back", async ({ page }) => {
+  test("the same recorded booth continues on Radio with the field and back on TV", async ({
+    page,
+  }) => {
     await startGame(page);
     await hearMore(page, 1);
     await page.getByRole("radio", { name: "Radio", exact: true }).click({ force: true });
     await expect(page.getByTestId("field-view")).toBeVisible({ timeout: 30_000 });
+    await hearMore(page, 2);
     await page.getByRole("radio", { name: /3D/ }).click({ force: true });
     await expect(page.getByTestId("field-view")).toHaveCount(0, { timeout: 30_000 });
     await expect(page.getByTestId("broadcast-stage").locator("canvas:not([hidden])")).toBeVisible({

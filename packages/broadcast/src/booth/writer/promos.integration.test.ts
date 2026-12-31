@@ -8,11 +8,8 @@ import { RADIO_SHOWS, TV_SHOWS } from "./phrases/promos";
 import { promoOf } from "./promos";
 
 const SEEDS = [1, 2, 3, 4];
-const SPOTS = {
-  television: TV_SHOWS.map(({ lines }) => [...lines]),
-  radio: RADIO_SHOWS.map(({ lines }) => [...lines]),
-};
-const LINES = new Set([...SPOTS.television, ...SPOTS.radio].flat());
+const SPOTS = [...TV_SHOWS, ...RADIO_SHOWS].map(({ lines }) => [...lines]);
+const LINES = new Set(SPOTS.flat());
 
 /** The promos of a whole game with the timing of the 3D view. */
 const heardIn = (seed: number, options: Parameters<typeof airGame>[2]) => {
@@ -33,9 +30,9 @@ describe("promos between innings", { timeout: 300_000 }, () => {
       expect(spots.length).toBeLessThan(2);
       for (const { beat, said, event } of spots) {
         expect(beat).toBe("half_break");
-        expect(SPOTS[style]).toContainEqual(said);
+        expect(SPOTS).toContainEqual(said);
         expect(sponsorOf(event.before)).toBeNull();
-        expect(promoOf(event.before, style)).toEqual(said);
+        expect(promoOf(event.before)).toEqual(said);
       }
     }
   });

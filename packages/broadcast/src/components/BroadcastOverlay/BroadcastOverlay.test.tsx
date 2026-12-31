@@ -925,7 +925,7 @@ describe("controls", () => {
     expect(props.onSettingsChange).toHaveBeenLastCalledWith({ soundOff: true });
     update({}, { settings: { ...DEFAULT_BROADCAST_SETTINGS, sound: 0.4, soundOff: true } });
     expect(screen.getByLabelText("Sound volume")).toHaveValue("0");
-    expect(screen.getByLabelText("Announcers")).toHaveValue("television");
+    expect(screen.getByLabelText("Announcers")).toHaveDisplayValue("The Broadcast");
     press("Mute all sound");
     expect(props.onSettingsChange).toHaveBeenLastCalledWith({ sound: 0.4, soundOff: false });
     fireEvent.change(screen.getByLabelText("Sound volume"), { target: { value: "25" } });

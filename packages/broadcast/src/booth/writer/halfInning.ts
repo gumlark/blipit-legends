@@ -42,7 +42,8 @@ const comingUp = ({ deck }: Booth, presented: State, live: boolean) => {
       : undefined,
     firstUp: due[0]?.last,
   };
-  let text = deck.draw(BREAK.DUE_UP, ahead);
+  // Only use the team alone if the installed pack cannot name the next batter.
+  let text = deck.draw(BREAK.DUE_UP, ahead) ?? deck.draw(BREAK.TEAM_UP, ahead);
   if (!text && live) {
     const view = viewTokens(buildView(presented));
     text =
