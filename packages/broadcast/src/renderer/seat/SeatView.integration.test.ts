@@ -1,0 +1,72 @@
+import { SECTIONS } from "@blipit/scene3d/renderer/ballpark/stands";
+import { DEFAULT_SEAT, FAVORITE_SEATS } from "@blipit/scene3d/renderer/seat/seats";
+import { pitcherToFollow, SeatView } from "@blipit/scene3d/renderer/seat/SeatView";
+import { PerspectiveCamera, Vector3 } from "three";
+import { beforeEach, describe, expect, it } from "vitest";
+
+import { handChange, handState } from "../../testing/handPlays.testHelper";
+import { buildPlayScript } from "../../timeline/buildScript";
+
+/** Where things are in the picture, which only a real camera can tell. The rest is a unit test. */
+describe("what somebody in a seat has in the picture", () => {
+  let camera: PerspectiveCamera;
+  let canvas: HTMLCanvasElement;
+  let view: SeatView;
+  const settle = (frame: Parameters<SeatView["update"]>[0] = null) => {
+    for (let i = 0; i < 60; i++) view.update(frame, 0.1);
+    camera.updateMatrixWorld();
+  };
+  /** Radians between the middle of the picture and a spot. */
+  const off = (spot: readonly [number, number, number]) =>
+    camera
+      .getWorldDirection(new Vector3())
+      .angleTo(new Vector3(...spot).sub(camera.position).normalize());
+
+  beforeEach(() => {
+    camera = new PerspectiveCamera(30, 16 / 9, 0.3, 900);
+    canvas = document.createElement("canvas");
+    view = new SeatView(camera, canvas);
+    view.sit(DEFAULT_SEAT);
+    settle();
+  });
+
+  it("keeps the batter inside the circle while a panel covers the lower half", () => {
+    Object.defineProperty(canvas, "clientWidth", { value: 390 });
+    view.setCovered(true);
+    for (const aspect of [0.46, 0.56, 0.84]) {
+      camera.aspect = aspect;
+      for (const { seat } of FAVORITE_SEATS) {
+        view.sit(seat);
+        for (let i = 0; i < 5; i++)
+          canvas.dispatchEvent(new KeyboardEvent("keydown", { key: "+" }));
+        settle();
+        const { x, y } = new Vector3(0, 1, 0).project(camera);
+        expect(y).toBeGreaterThan(0.1);
+        expect(Math.hypot(x * aspect, y) / Math.min(1, aspect)).toBeLessThan(0.85);
+      }
+    }
+  });
+
+  it.each([16 / 9, 0.45])("looks down at a new pitcher in the bullpen, aspect %f", (aspect) => {
+    const event = handChange(handState(), "pitching_change");
+    const script = buildPlayScript(event, { stage: null, pacing: "realistic", fromStands: true });
+    const from = pitcherToFollow(script, 0)!;
+    const behindPen = SECTIONS.filter(({ tier }) => tier.name === "bleacher").reduce((a, b) =>
+      Math.hypot(a.centre[0] - from[0], a.centre[2] - from[2]) <
+      Math.hypot(b.centre[0] - from[0], b.centre[2] - from[2])
+        ? a
+        : b,
+    );
+    camera.aspect = aspect;
+    camera.updateProjectionMatrix();
+    view.sit({ section: behindPen.id, row: 0, place: 0.5 });
+    settle({ script, time: 0 });
+    const seen = new Vector3(...from).project(camera);
+    expect(Math.abs(seen.x)).toBeLessThan(0.95);
+    expect(Math.abs(seen.y)).toBeLessThan(0.95);
+    expect(seen.z).toBeLessThan(1);
+    // Back to the game once the change is over.
+    settle();
+    expect(off(from)).toBeGreaterThan(0.3);
+  });
+});

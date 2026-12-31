@@ -1,18 +1,8 @@
-import type { PlayEvent, State } from "@feat/gameplay/context/index";
+import type { State } from "@feat/gameplay/context/index";
 import type { PitchEvent } from "@feat/gameplay/context/playEvents";
-import { beforeAll, describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 
-import { playEngineGame } from "@test/helpers/engineBroadcast";
-import { takeTurn } from "@test/helpers/takeTurn";
-
-import { buildPlayScript } from "./buildScript";
 import { looksDeep, tension } from "./crowdBefore";
-import type { Stage } from "./stage";
-import { stageAfter } from "./stage";
-
-/** Set to go through 200 games instead of two. */
-const GAMES = process.env.BROADCAST_STRESS ? 200 : 2;
-vi.setConfig({ testTimeout: GAMES * 60_000, hookTimeout: 300_000 });
 
 type Before = Parameters<typeof tension>[0];
 const at = (part: Partial<Omit<Before, "baseLayout">> & { on?: number[] }): number => {
@@ -54,48 +44,5 @@ describe("a ball that looks as if it could leave the park", () => {
     expect(hit("line_drive", { speed: 36, angle: 24 })).toBe(false);
     expect(hit("line_drive")).toBe(false);
     expect(hit("hard_grounder", { speed: 48, angle: 5 })).toBe(false);
-  });
-});
-
-describe("whole games", () => {
-  let games: PlayEvent[][];
-  beforeAll(async () => {
-    games = [];
-    for (const seed of [42, 7].slice(0, GAMES)) games.push(await playEngineGame(seed));
-  });
-
-  it("nothing from the stands gives a play away, and most pitches are quiet", async () => {
-    const early: string[] = [];
-    let pitches = 0;
-    let loud = 0;
-    for (let i = 0; i < GAMES; i++) {
-      const events = games[i] ?? (await playEngineGame(1000 + i));
-      let stage: Stage | null = null;
-      for (const event of events) {
-        const script = buildPlayScript(event, { stage, pacing: "realistic" });
-        stage = stageAfter(script);
-        const before = script.cues.filter((cue) => cue.t < script.revealAt);
-        const heard = before.flatMap((cue) => (cue.kind === "crowd" ? [cue.reaction] : []));
-        // A hitter who is hit by a pitch is there for everybody to see.
-        const plunked = event.kind === "pitch" && event.recorded?.call === "hitBatter";
-        const allowed = ["anticipate", "gasp", "stretch", ...(plunked ? ["boo"] : [])];
-        for (const reaction of heard)
-          if (!allowed.includes(reaction)) early.push(`${i} #${event.seq} ${reaction}`);
-        const waits = event.kind === "pitch" || event.kind === "steal" || event.kind === "pickoff";
-        const isWaved = event.kind === "pitch" && event.outcome === "intentional_walk";
-        if (waits && !isWaved && tension(event.before) > 0)
-          expect(heard, `${i} #${event.seq}`).toContain("anticipate");
-        if (event.kind !== "pitch") continue;
-        pitches++;
-        if (tension(event.before) > 0) loud++;
-        if (event.outcome === "in_play")
-          expect(heard.includes("gasp"), `${i} #${event.seq}`).toBe(looksDeep(event));
-      }
-      await takeTurn();
-    }
-    expect(early).toEqual([]);
-    expect(loud).toBeGreaterThan(0);
-    if (GAMES > 2) console.info(`${pitches} pitches, ${loud} with noise before them`);
-    expect(loud / pitches).toBeLessThan(0.25);
   });
 });

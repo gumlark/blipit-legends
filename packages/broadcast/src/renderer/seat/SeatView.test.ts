@@ -1,4 +1,3 @@
-import { SECTIONS } from "@blipit/scene3d/renderer/ballpark/stands";
 import {
   DEFAULT_SEAT,
   eyeAt,
@@ -6,39 +5,41 @@ import {
   SCREEN,
   seatFor,
 } from "@blipit/scene3d/renderer/seat/seats";
-import { ballToFollow, pitcherToFollow, SeatView } from "@blipit/scene3d/renderer/seat/SeatView";
-import { PerspectiveCamera, Vector3 } from "three";
-import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { ballToFollow, SeatView } from "@blipit/scene3d/renderer/seat/SeatView";
+import type { PlayEvent } from "@feat/gameplay/context/index";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { playUntil } from "@test/helpers/broadcast";
-
-import { filmGame } from "../../regressions/games.testHelper";
+import {
+  type HandPitch,
+  handPitch,
+  handState,
+  handSteal,
+  withRunners,
+} from "../../testing/handPlays.testHelper";
+import { angleBetween, directionTo, plainCamera } from "../../testing/plainCamera.testHelper";
 import { buildPlayScript } from "../../timeline/buildScript";
 
 const pointer = (type: string, x: number, y: number, pointerId = 1) =>
   Object.assign(new Event(type), { clientX: x, clientY: y, pointerId });
 
+const film = (event: PlayEvent) => buildPlayScript(event, { stage: null, pacing: "realistic" });
+const build = (pitch: HandPitch) => film(handPitch(pitch));
+
 describe("watching from a seat", () => {
-  let game: ReturnType<typeof filmGame>;
-  let camera: PerspectiveCamera;
+  let scene: ReturnType<typeof plainCamera>;
+  let camera: typeof scene.camera;
   let canvas: HTMLCanvasElement;
   let view: SeatView;
   const settle = (frame: Parameters<SeatView["update"]>[0] = null) => {
     for (let i = 0; i < 60; i++) view.update(frame, 0.1);
-    camera.updateMatrixWorld();
   };
   /** Radians between the middle of the picture and a spot. */
   const off = (spot: readonly [number, number, number]) =>
-    camera
-      .getWorldDirection(new Vector3())
-      .angleTo(new Vector3(...spot).sub(camera.position).normalize());
-
-  beforeAll(() => {
-    game = filmGame(11);
-  }, 300_000);
+    angleBetween(scene.facing(), directionTo(scene.at(), spot));
 
   beforeEach(() => {
-    camera = new PerspectiveCamera(30, 16 / 9, 0.3, 900);
+    scene = plainCamera();
+    ({ camera } = scene);
     canvas = document.createElement("canvas");
     view = new SeatView(camera, canvas);
     view.sit(DEFAULT_SEAT);
@@ -46,9 +47,7 @@ describe("watching from a seat", () => {
   });
 
   it("stays in the seat and watches the diamond", () => {
-    eyeAt(seatFor(DEFAULT_SEAT)).forEach((v, i) =>
-      expect(camera.position.getComponent(i)).toBeCloseTo(v),
-    );
+    eyeAt(seatFor(DEFAULT_SEAT)).forEach((v, i) => expect(scene.at()[i]).toBeCloseTo(v));
     expect(off([0, 1, -9])).toBeLessThan(0.02);
   });
 
@@ -64,14 +63,14 @@ describe("watching from a seat", () => {
   it("looks where the viewer drags, stays there, and tells the buttons", () => {
     const changed = vi.fn();
     view.subscribe(changed);
-    const before = camera.getWorldDirection(new Vector3());
+    const before = scene.facing();
     canvas.dispatchEvent(pointer("pointerdown", 100, 100));
     canvas.dispatchEvent(pointer("pointermove", 160, 100));
     canvas.dispatchEvent(pointer("pointerup", 160, 100));
     settle();
     expect(view.attention()).toBe("own");
     expect(changed).toHaveBeenCalledTimes(1);
-    expect(camera.getWorldDirection(new Vector3()).angleTo(before)).toBeGreaterThan(0.01);
+    expect(angleBetween(scene.facing(), before)).toBeGreaterThan(0.01);
   });
 
   it("keeps following after a tap, and ignores the right mouse button", () => {
@@ -173,22 +172,6 @@ describe("watching from a seat", () => {
     }
   });
 
-  it("keeps the batter inside the circle while a panel covers the lower half", () => {
-    Object.defineProperty(canvas, "clientWidth", { value: 390 });
-    view.setCovered(true);
-    for (const aspect of [0.46, 0.56, 0.84]) {
-      camera.aspect = aspect;
-      for (const { seat } of FAVORITE_SEATS) {
-        view.sit(seat);
-        press("+", 5);
-        settle();
-        const { x, y } = new Vector3(0, 1, 0).project(camera);
-        expect(y).toBeGreaterThan(0.1);
-        expect(Math.hypot(x * aspect, y) / Math.min(1, aspect)).toBeLessThan(0.85);
-      }
-    }
-  });
-
   it("puts binoculars down for a replay, and leaves them behind with the seat", () => {
     press("+", 3);
     view.setActive(false);
@@ -205,23 +188,21 @@ describe("watching from a seat", () => {
     const looks = () =>
       Array.from({ length: 20 }, () => {
         view.update(null, 0.3);
-        camera.updateMatrixWorld();
-        return camera.getWorldDirection(new Vector3());
+        return scene.facing();
       });
-    const wander = (all: Vector3[]) => Math.max(...all.map((v) => v.angleTo(all[0]!)));
+    const wander = (all: ReturnType<typeof scene.facing>[]) =>
+      Math.max(...all.map((v) => angleBetween(v, all[0]!)));
     const swaying = wander(looks());
     expect(swaying).toBeGreaterThan(0.0005);
     expect(swaying).toBeLessThan(0.005);
-    eyeAt(seatFor(DEFAULT_SEAT)).forEach((v, i) =>
-      expect(camera.position.getComponent(i)).toBeCloseTo(v),
-    );
+    eyeAt(seatFor(DEFAULT_SEAT)).forEach((v, i) => expect(scene.at()[i]).toBeCloseTo(v));
     view.setStill(true);
     settle();
     expect(wander(looks())).toBeLessThan(1e-6);
   });
 
   it("does not turn by itself for viewers who prefer less motion", () => {
-    const script = game.find((s) => s.hit && s.revealAt > 8)!;
+    const script = build({ result: "single" });
     const contact = script.cues.find((c) => c.kind === "sound" && c.sound.startsWith("bat_"))!;
     const frame = { script, time: contact.t + 1.2 };
     settle(frame);
@@ -232,46 +213,21 @@ describe("watching from a seat", () => {
   });
 
   it("only follows a ball that has been hit", () => {
-    for (const script of game.slice(0, 80)) {
+    const plays = [{ result: "single" }, { result: "strikeout" }, { outcome: "ball" }] as const;
+    const steal = handSteal(withRunners(handState(), [true, false, false]));
+    for (const script of [...plays.map(build), film(steal)]) {
       const contact = script.cues.find((c) => c.kind === "sound" && c.sound.startsWith("bat_"));
       const until = contact?.t ?? script.duration;
       for (let t = 0; t <= until; t += 0.5) expect(ballToFollow(script, t)).toBeNull();
+      if (contact) expect(ballToFollow(script, contact.t + 1)).not.toBeNull();
     }
   });
 
-  it.each([16 / 9, 0.45])("looks down at a new pitcher in the bullpen, aspect %f", (aspect) => {
-    const events = playUntil(11, { wanted: ({ kind }) => kind === "pitching_change", count: 1 });
-    const event = events.flat().find(({ kind }) => kind === "pitching_change")!;
-    const script = buildPlayScript(event, { stage: null, pacing: "realistic", fromStands: true });
-    const from = pitcherToFollow(script, 0)!;
-    const behindPen = SECTIONS.filter(({ tier }) => tier.name === "bleacher").reduce((a, b) =>
-      Math.hypot(a.centre[0] - from[0], a.centre[2] - from[2]) <
-      Math.hypot(b.centre[0] - from[0], b.centre[2] - from[2])
-        ? a
-        : b,
-    );
-    camera.aspect = aspect;
-    camera.updateProjectionMatrix();
-    view.sit({ section: behindPen.id, row: 0, place: 0.5 });
-    settle({ script, time: 0 });
-    const seen = new Vector3(...from).project(camera);
-    expect(Math.abs(seen.x)).toBeLessThan(0.95);
-    expect(Math.abs(seen.y)).toBeLessThan(0.95);
-    expect(seen.z).toBeLessThan(1);
-    // Back to the game once the change is over.
-    settle();
-    expect(off(from)).toBeGreaterThan(0.3);
-  });
-
   it("does not chase a bat that is only dropped after a walk", () => {
-    const walk = game.find(
-      (s) =>
-        s.cues.some((c) => c.kind === "sound" && c.sound === "bat_drop") &&
-        !s.cues.some(
-          (c) => c.kind === "sound" && c.sound.startsWith("bat_") && c.sound !== "bat_drop",
-        ),
-    )!;
-    expect(walk).toBeDefined();
+    const walk = build({ result: "walk" });
+    expect(
+      walk.cues.flatMap((c) => (c.kind === "sound" && c.sound.startsWith("bat_") ? c.sound : [])),
+    ).toEqual(["bat_drop"]);
     for (let t = 0; t <= walk.duration; t += 0.25) expect(ballToFollow(walk, t)).toBeNull();
   });
 
@@ -282,8 +238,8 @@ describe("watching from a seat", () => {
     expect(camera.near).toBeCloseTo(0.3);
     expect(view.taken).toBe(false);
     expect(canvas.style.touchAction).toBe("");
-    const before = camera.position.clone();
+    const before = scene.at();
     view.update(null, 0.1);
-    expect(camera.position.equals(before)).toBe(true);
+    expect(scene.at()).toEqual(before);
   });
 });

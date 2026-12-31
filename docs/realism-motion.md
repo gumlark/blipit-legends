@@ -36,7 +36,7 @@ For each catch, the shoe measurement uses the nearest vertex of the full-detail 
 
 In the retest, the ball ended at the glove pocket on all three throws. Samples every 1/60 s from half a second before to one second after each catch found at least 0.41 m between the two players' nearest sole points. Across the first 34 scripts, the game events, release times, reveal times and durations were identical before and after. Both double plays retained all ball segment times.
 
-[The regression test](../packages/broadcast/src/regressions/firstBase.test.ts) uses engine test seed `1` and both throwing hands. Before the fix, play 33 at 11.11 s left the ball of the planted foot 22.3 cm outside the edge for a left-handed thrower and 19.2 cm for a right-handed thrower. Both tests now pass. They check foot height and offset, glove position and room for the batter. The tests use the sole point, which sits inside the shoe, so the measured clearance differs from the mesh figures above.
+[The regression test](../packages/broadcast/src/regressions/firstBase.integration.test.ts) uses engine test seed `1` and both throwing hands. Before the fix, play 33 at 11.11 s left the ball of the planted foot 22.3 cm outside the edge for a left-handed thrower and 19.2 cm for a right-handed thrower. Both tests now pass. They check foot height and offset, glove position and room for the batter. The tests use the sole point, which sits inside the shoe, so the measured clearance differs from the mesh figures above.
 
 ## Other movement observed
 

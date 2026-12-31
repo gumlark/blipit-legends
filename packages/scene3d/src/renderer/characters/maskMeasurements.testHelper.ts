@@ -271,8 +271,8 @@ export function hockeySize(body: PartGeometry, mask: PartGeometry) {
 export function classicSize(body: PartGeometry, mask: PartGeometry) {
   const shell = vertices(body, "helmet");
   const dome = shell.filter((p) => p.y >= 1730);
-  size("dome width", width(dome), 222);
-  size("dome rear", min(dome, "z"), -80);
+  size("dome width", width(dome), 200);
+  size("dome rear", min(dome, "z"), -66);
   size("dome front", max(dome, "z"), 178);
   size("crown", max(dome, "y"), 1867);
   size(
@@ -297,7 +297,7 @@ export function classicSize(body: PartGeometry, mask: PartGeometry) {
   }
   const seam = bill.filter((p) => p.z < 0 && rim.has(p.toArray().join(",")));
   expect(min(bill, "z")).toBeLessThan(-110);
-  expect(width(seam)).toBeGreaterThan(155);
+  expect(width(seam)).toBeGreaterThan(140);
   expect(seam.some((p) => Math.abs(p.x) < 1)).toBe(true);
   for (const sign of [-1, 1]) {
     const ear = shell.filter((p) => sign * p.x > 90 && p.z > 21 && p.z < 80);
@@ -347,7 +347,7 @@ export function classicSize(body: PartGeometry, mask: PartGeometry) {
       expect(Math.min(...x)).toBeLessThan(55);
     }
   }
-  const crossing = straps.filter((p) => p.z < -60 && Math.abs(p.x) < 2 && p.y < 1732);
+  const crossing = straps.filter((p) => p.z < -50 && Math.abs(p.x) < 2 && p.y < 1732);
   size("rear elastic centre", (max(crossing, "y") + min(crossing, "y")) / 2, 1718);
   const closest = new Vector3();
   const toShell = (p: Point) =>

@@ -1,152 +1,39 @@
-import type { State } from "@feat/gameplay/context/index";
 import { describe, expect, it } from "vitest";
 
-import { startEngineGame } from "@test/helpers/engine";
-import { answersTo } from "@test/helpers/restlessManager";
-
-import { isSettled, resultOf } from "./managerCall";
+import { callOf, isSettled, resultOf } from "./managerCall";
 import type { Play } from "./play";
 
-const MANAGES = { managerMode: true };
-const FOLLOWED = ["steal", "ibb"];
+type Decided = Parameters<typeof callOf>[0];
 
-type Answer = "yes" | "skip" | "timeout";
+describe("the decisions that are followed up", () => {
+  const decided = (event: Partial<Decided>) => callOf(event as Decided);
 
-/** Plays a whole game giving one answer, and collects each followed decision with its result. */
-const playThrough = (seed: number, side: 0 | 1, answer: Answer) => {
-  const game = startEngineGame(seed);
-  const told: { kind: string; text: string | undefined; lines: string[] }[] = [];
-  let asked: { kind: string; from: number } | null = null;
-  let last: State["managerCallResult"];
-  for (let i = 0; i < 2000 && !game.view().gameOver; i++) {
-    const { pendingDecision, managerCallResult } = game.pitch({ ...MANAGES, managedTeam: side });
-    if (managerCallResult !== last) {
-      if (!asked) throw new Error(`A result without a decision: ${managerCallResult?.text}`);
-      told.push({
-        kind: asked.kind,
-        text: managerCallResult?.text,
-        lines: [...game.log.slice(asked.from)],
-      });
-      asked = null;
-      last = managerCallResult;
-    }
-    if (!pendingDecision) continue;
-    const from = game.log.length;
-    const followed = FOLLOWED.includes(pendingDecision.kind);
-    if (followed) {
-      expect(asked).toBeNull();
-      asked = { kind: pendingDecision.kind, from };
-    }
-    const reply =
-      answer === "yes"
-        ? answersTo(pendingDecision)[0]
-        : { type: "skip_decision", ...(answer === "timeout" && { payload: { timedOut: true } }) };
-    const after = game.send(reply);
-    // An order is no outcome: the answer alone says nothing yet, unless the play came with it.
-    if (after.managerCallResult !== last) {
-      if (!asked) throw new Error("A result without a decision");
-      told.push({
-        kind: asked.kind,
-        text: after.managerCallResult?.text,
-        lines: [...game.log.slice(from)],
-      });
-      asked = null;
-      last = after.managerCallResult;
-    }
-  }
-  return { told };
-};
-
-const SEEDS = Array.from({ length: 12 }, (_, i) => i + 1);
-const played: Partial<Record<Answer, ReturnType<typeof playThrough>["told"]>> = {};
-/** Every decision of a dozen games. They take a while, so each set is played once. */
-const all = (answer: Answer) =>
-  (played[answer] ??= SEEDS.flatMap((seed) => playThrough(seed, (seed % 2) as 0 | 1, answer).told));
-
-describe("what a manager decided and how it turned out", () => {
-  it("tells each steal once, with what the play-by-play says", () => {
-    const steals = all("yes").filter(({ kind }) => kind === "steal");
-    const endings = new Set<string>();
-    for (const { text, lines } of steals) {
-      expect(text).toMatch(/^Your call: steal\. /);
-      endings.add(text!);
-      expect(text!.includes("It worked")).toBe(lines.includes("Safe! Steal successful!"));
-      expect(text!.includes("was caught")).toBe(lines.includes("Caught stealing!"));
-    }
-    // Both ends of the risk came up, and a pitch on which there was no steal to win or lose.
-    expect([...endings].some((text) => text.includes("It worked"))).toBe(true);
-    expect([...endings].some((text) => text.includes("was caught"))).toBe(true);
-    expect([...endings].some((text) => text.includes("hit the ball"))).toBe(true);
-  }, 60_000);
-
-  it("tells an intentional walk, and how the turn at bat ended without one", () => {
-    const walked = all("yes").filter(({ kind }) => kind === "ibb");
-    expect(walked.length).toBeGreaterThan(0);
-    for (const { text, lines } of walked) {
-      expect(text).toBe("Your call: intentional walk. The batter is on first base.");
-      expect(lines.join(" ")).toContain("issues an intentional walk");
-    }
-    const pitchedTo = all("skip").filter(({ kind }) => kind === "ibb");
-    expect(pitchedTo.length).toBeGreaterThan(0);
-    for (const { text } of pitchedTo)
-      if (!text!.endsWith("That ended the inning."))
-        expect(text).not.toMatch(/The pitch was|threw to a base/);
-    for (const { kind, text } of all("skip"))
-      expect(text).toMatch(
-        kind === "ibb" ? /^Your call: pitch to/ : /^Your call: no steal\. (The|It)/,
-      );
-  }, 60_000);
-
-  it("says when time ran out", () => {
-    const late = all("timeout");
-    expect(late.length).toBeGreaterThan(0);
-    for (const { text } of late) expect(text).toMatch(/^Time ran out, so /);
-  }, 60_000);
-
-  it("says nothing to somebody who only watches", () => {
-    const game = startEngineGame(3);
-    for (let i = 0; i < 2000 && !game.view().gameOver; i++) game.pitch();
-    expect(game.view().managerCall).toBeUndefined();
-    expect(game.view().managerCallResult).toBeUndefined();
-  }, 60_000);
-
-  it("drops a steal whose runner is replaced before the attempt", () => {
-    let replaced = 0;
-    for (let seed = 1; seed <= 30 && replaced < 2; seed++) {
-      const game = startEngineGame(seed);
-      const choices = { ...MANAGES, managedTeam: 0 as const };
-      for (let i = 0; i < 400 && !game.view().gameOver; i++) {
-        const { pendingDecision } = game.pitch(choices);
-        if (!pendingDecision) continue;
-        const after = game.send(
-          pendingDecision.kind === "steal"
-            ? answersTo(pendingDecision)[0]
-            : { type: "skip_decision" },
-        );
-        if (pendingDecision.kind !== "steal" || !after.managerCall) continue;
-        // A foul or a throw to first: the sign is still on, and somebody else comes in to run.
-        const runnerId = after.baseRunnerIds[pendingDecision.base]!;
-        const swapped = game.send({
-          type: "make_substitution",
-          payload: {
-            teamIdx: 0,
-            kind: "batter",
-            lineupIdx: after.lineupOrder[0].indexOf(runnerId),
-            benchPlayerId: "A-bench1",
-            runnerId,
-            strategy: "balanced",
-          },
-        });
-        expect(swapped.baseRunnerIds).toContain("A-bench1");
-        expect(swapped.managerCall).toBeUndefined();
-        const next = game.pitch({ ...choices, managerMode: false });
-        expect(next.managerCallResult).toEqual(after.managerCallResult);
-        replaced++;
-        break;
-      }
-    }
-    expect(replaced).toBe(2);
-  }, 60_000);
+  it.each([
+    [
+      { kind: "steal", by: "person", value: "go" },
+      { kind: "steal", answer: "yes" },
+    ],
+    [
+      { kind: "steal", by: "person", value: "stay" },
+      { kind: "steal", answer: "no" },
+    ],
+    [
+      { kind: "steal", by: "timeout", value: "stay" },
+      { kind: "steal", answer: "late" },
+    ],
+    [
+      { kind: "intentionalWalk", by: "person", value: "walk" },
+      { kind: "intentionalWalk", answer: "yes" },
+    ],
+    [
+      { kind: "intentionalWalk", by: "person", value: "pitch" },
+      { kind: "intentionalWalk", answer: "no" },
+    ],
+    [{ kind: "steal", by: "computer", value: "go" }, null],
+    [{ kind: "bunt", by: "person", value: "go" }, null],
+  ])("%o", (event, call) => {
+    expect(decided(event as Partial<Decided>)).toEqual(call);
+  });
 });
 
 describe("the words for a result", () => {
@@ -171,6 +58,13 @@ describe("the words for a result", () => {
     expect(resultOf(steal, play({ pickoff: { result: "return" } }))).toBe(
       "Your call: steal. The runner went back to the base.",
     );
+  });
+
+  it.each([
+    [true, "Your call: steal. It worked: the runner is safe."],
+    [false, "Your call: steal. It didn't work: the runner was caught and is out."],
+  ])("tells whether a steal worked: %s", (safe, words) => {
+    expect(resultOf(steal, play({ steal: { safe } }, "ball"))).toBe(words);
   });
 
   it("tells a strikeout on which the batter reached base", () => {

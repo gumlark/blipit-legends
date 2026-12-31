@@ -20,3 +20,7 @@ These go deeper than the People list in `broadcast.md`. "Feels natural" is the o
 4. **No loops.** Neighbors differ in timing and pose, and nothing visibly repeats. _See it: the dugout or infield for 20 s, and the same play twice._
 5. **Contact.** Hands, bat, glove and ball stay together through the whole action, not only at the key frame. _See it: close film from the windup to the follow-through._
 6. **Cloth follows.** Clothes move with the body, a moment later, and never through it. _See it: close film of a slide and a swing._
+
+## Tests you ask for
+
+Ask for the lowest level that shows the fault ([test rules](../../../docs/testing.md)). It is a finding when a unit test loads 3D, physics or whole games, repeats another test, raises a limit or adds to `scripts/unit-tests-with-3d.json`.

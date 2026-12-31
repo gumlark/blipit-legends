@@ -1,5 +1,7 @@
 # QA: Run-Scoring Calibration Baseline
 
+> **Historic report.** It measured the older pitch-by-pitch simulation, which no game uses any more. The tests it names under `src/test/calibration/` (`simHarness`, `customTeamMetrics`) are gone. Today's measurements: "Simulation Metrics Baseline" in [docs/e2e-testing.md](../../docs/e2e-testing.md#simulation-metrics-baseline).
+
 **Issue:** Tune AI-managed run scoring using existing calibration tools and larger browser samples
 
 ---
@@ -277,7 +279,7 @@ Custom teams are the tuning target. Stock teams have no ratings at all and walk 
 
 The Fielding slider is outside the stat cap, so it was kept modest. Over 1,000 games, a home team with every fielder at 100 wins 58% against the same team at 60, and allows 4.2 runs instead of 4.7. At 0 it wins 41% and allows 5.8.
 
-`src/test/calibration/ballInPlayRates.test.ts` holds the bands. `BALANCE_GAMES=1000` in front of it prints this table's numbers.
+`src/test/calibration/ballInPlayRates.integration.test.ts` holds the bands. `BALANCE_GAMES=1000` in front of it prints this table's numbers.
 
 ---
 

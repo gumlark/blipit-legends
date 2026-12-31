@@ -1,171 +1,200 @@
+import type { GroundPoint } from "@blipit/scene3d/field/geometry";
 import type { MotionName } from "@blipit/scene3d/motion/types";
+import type { GreatPlay } from "@blipit/scene3d/timeline/types";
 import type { PitchEvent } from "@feat/gameplay/context/playEvents";
-import { beforeAll, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 
-import { playGame } from "@test/helpers/broadcast";
-import { takeTurn } from "@test/helpers/takeTurn";
-
-import type { AiredBeat } from "../booth/testing/transcript";
-import { airGame, makeNamedMatchup } from "../booth/testing/transcript";
-import type { BoothLine } from "../booth/types";
-import { hasAdvance } from "../booth/writer/advances";
+import { createCommentaryWriter } from "../booth/writer/index";
 import { CHASE, GREAT_PLAY } from "../booth/writer/phrases/greatPlays";
-import { buildPlayScript } from "./buildScript";
+import { boothRequests } from "../hooks/boothRequests";
+import { greatPlayOf, isChased } from "./greatPlay";
 import { DIVES } from "./handling";
+import type { PlayScript } from "./playScript";
+import type { SampleName } from "./samples.testHelper";
+import { samplePitch } from "./samples.testHelper";
 
-const GAMES = 6;
+const FROM: GroundPoint = [0, -30];
+const taken = (fielder: string, motion: MotionName, metres = 1) =>
+  ({
+    fielder,
+    fielded: { motion, at: [FROM[0] + metres, 1, FROM[1]] },
+  }) as Parameters<typeof greatPlayOf>[1];
+const judge = (name: SampleName, fielder: string, motion: MotionName, metres?: number) =>
+  greatPlayOf(samplePitch(name), taken(fielder, motion, metres), FROM);
+
+describe("which outs are great plays", () => {
+  const flying: MotionName[] = [...DIVES, "field_leap", "field_wall_leap"];
+
+  it.each(flying)("counts every out made with %s", (motion) => {
+    for (const name of ["flyOut", "lineOut", "popOut", "groundOut"] as const)
+      expect(judge(name, "CF", motion)).not.toBeNull();
+  });
+
+  it("calls it a stop on the ground, where nobody makes a catch", () => {
+    for (const motion of DIVES) {
+      expect(judge("groundOut", "SS", motion)).toBe("stop");
+      expect(judge("flyOut", "CF", motion)).toBe("dive");
+    }
+  });
+
+  it("knows a turn, a snag, a long run and a play from the hole", () => {
+    expect(judge("doublePlay", "SS", "field_ground")).toBe("turn");
+    expect(judge("lineOut", "SS", "field_catch_high")).toBe("snag");
+    expect(judge("flyOut", "CF", "field_catch_run", 15)).toBe("run");
+    expect(judge("groundOut", "SS", "field_backhand", 5)).toBe("hole");
+  });
+
+  it("leaves routine outs, and plays with no out, alone", () => {
+    expect(judge("flyOut", "CF", "field_catch_run", 13)).toBeNull();
+    expect(judge("flyOut", "CF", "field_catch_high", 30)).toBeNull();
+    expect(judge("lineOut", "LF", "field_catch_high")).toBeNull();
+    expect(judge("groundOut", "SS", "field_backhand", 4)).toBeNull();
+    expect(judge("groundOut", "2B", "field_backhand", 8)).toBeNull();
+    expect(judge("single", "CF", "field_dive")).toBeNull();
+  });
+});
+
+describe("a ball that somebody has to chase", () => {
+  const chased = (event: PitchEvent, fielder: "CF" | "SS", metres: number) =>
+    isChased(event, { fielder, lands: [FROM[0] + metres, FROM[1]] }, FROM);
+
+  it("is one in the air that an outfielder is far from", () => {
+    const fly = samplePitch("flyOut");
+    expect(chased(fly, "CF", 10)).toBe(true);
+    expect(chased(fly, "CF", 8)).toBe(false);
+    expect(chased(fly, "SS", 10)).toBe(false);
+    expect(chased(samplePitch("groundOut"), "CF", 10)).toBe(false);
+  });
+
+  it("sounds the same whether it is caught, falls in or is gone", () => {
+    const fly = samplePitch("flyOut");
+    for (const ending of [
+      { result: "fly_out", outs: 1 },
+      { result: "double", outs: 0 },
+      { result: "homerun", outs: 0 },
+    ] as const)
+      expect(chased({ ...fly, ...ending }, "CF", 10)).toBe(true);
+  });
+});
+
 /** As they are said: what a line needs before it may be used, such as `{ifRocket}`, is not heard. */
-const greatCalls = Object.values(GREAT_PLAY)
+const patterns = Object.values(GREAT_PLAY)
   .flat()
-  .map((words) => words.replace(/\{if\w+\}/g, ""));
-/** Lines with a name in them are left out: they are not written the way they are said. */
-const wordsOf = (lines: BoothLine[]) => lines.map(({ text }) => text).join(" ");
+  .map((words) =>
+    words
+      .replace(/\{if\w+\}/g, "")
+      .replace(/[.*+?^$()|[\]\\]/g, "\\$&")
+      .replace("{batter}", ".+"),
+  )
+  .map((words) => new RegExp(words));
+const isGreatCall = (text: string) => patterns.some((words) => words.test(text));
 /** That the inning or the game is over. */
 const CLOSES = /inning|side|three out|aboard|left on|strands|ball game|it's over|final out/i;
-const isGreatCall = (text: string) => greatCalls.some((words) => text.includes(words));
 
-describe("great plays, over whole games", () => {
-  const outs: { event: PitchEvent; motions: MotionName[]; great: string | null | undefined }[] = [];
-  const inTheAir: { event: PitchEvent; chased: boolean }[] = [];
-  const lateCues: string[] = [];
-  const aired: AiredBeat[] = [];
-  beforeAll(async () => {
-    for (let seed = 1; seed <= GAMES; seed++) {
-      await takeTurn();
-      const initial = makeNamedMatchup(seed);
-      const { events } = playGame(seed, initial);
-      aired.push(...airGame(events, initial));
-      for (const event of events) {
-        if (event.kind !== "pitch" || !event.contact) continue;
-        const script = buildPlayScript(event, { stage: null, pacing: "realistic" });
-        for (const { t, kind } of script.cues)
-          if (kind === "booth" && script.hit?.great && t > script.duration)
-            lateCues.push(`${event.result} at ${t}`);
-        if (/line_drive|_fly/.test(event.contact) && script.hit?.fielder?.endsWith("F"))
-          inTheAir.push({ event, chased: script.hit.chased === true });
-        if (!event.outs) continue;
-        const fielder = script.actors.find(({ role }) => role === script.hit?.fielder);
-        const motions = fielder?.segments.map(({ motion }) => motion) ?? [];
-        outs.push({ event, motions, great: script.hit?.great });
-      }
-    }
-  }, 300_000);
+/** An out of the kind that each great play can be made on. */
+const OUT_FOR: Record<GreatPlay, SampleName> = {
+  dive: "flyOut",
+  stop: "groundOut",
+  leap: "flyOut",
+  run: "flyOut",
+  hole: "groundOut",
+  turn: "doublePlay",
+  snag: "lineOut",
+};
+const KINDS = Object.keys(OUT_FOR) as GreatPlay[];
+const GAMES = Array.from({ length: 20 }, (_, i) => `game-${i}`);
 
-  it("stand out: a few a game, and most outs are routine", () => {
-    const great = outs.filter((out) => out.great);
-    expect(great.length / GAMES).toBeGreaterThan(2);
-    expect(great.length / GAMES).toBeLessThan(9);
-    expect(great.length / outs.length).toBeLessThan(0.35);
+const booth = (game: string) => {
+  const writer = createCommentaryWriter();
+  writer.reset({ ...samplePitch("flyOut").before, gameInstanceId: game });
+  return (beat: "contact" | "caught" | "result", event: PitchEvent, great: GreatPlay | null) =>
+    writer
+      .write({
+        beat,
+        event,
+        presented: beat === "result" ? event.after : event.before,
+        available: beat === "result" ? 6 : 3,
+        style: "television",
+        significance: 0.5,
+        ball: {
+          toward: "center",
+          fielder: beat === "contact" ? null : "CF",
+          great,
+          chased: true,
+        },
+      })
+      .map(({ text }) => text)
+      .join(" ");
+};
+
+/** The catch, where the play has one of its own, and the call of the result. */
+const called = (game: string, name: SampleName, great: GreatPlay | null) => {
+  const say = booth(game);
+  const event = samplePitch(name);
+  const caught = name === "flyOut" || name === "lineOut" ? say("caught", event, great) : "";
+  return `${caught} ${say("result", event, great)}`;
+};
+
+describe("how great plays are called", () => {
+  const each = (great: (kind: GreatPlay) => GreatPlay | null, kinds = KINDS) =>
+    kinds.flatMap((kind) => GAMES.map((game) => called(game, OUT_FOR[kind], great(kind))));
+
+  it("gives them a call of their own, and routine outs none", () => {
+    const special = each((kind) => kind);
+    expect(special.filter(isGreatCall).length / special.length).toBeGreaterThan(0.85);
+    expect(special.filter((text) => /put away for the out|Routine/.test(text))).toEqual([]);
+    // A double play is always a great one, so it has no routine call.
+    const routine = each(
+      () => null,
+      KINDS.filter((kind) => kind !== "turn"),
+    );
+    expect(routine.filter(isGreatCall)).toEqual([]);
   });
 
-  it("include every dive and leap in the picture", () => {
-    const flying = outs.filter(({ motions }) =>
-      motions.some((motion) => DIVES.has(motion) || /^field_(wall_)?leap$/.test(motion)),
-    );
-    expect(flying.length).toBeGreaterThan(3);
-    expect(flying.filter(({ great }) => !great)).toEqual([]);
-    // Nobody makes a catch on a ground ball.
-    const grounders = outs.filter(({ event }) => event.result === "ground_out");
-    expect(grounders.filter(({ great }) => great === "dive" || great === "leap")).toEqual([]);
-    expect(grounders.some(({ great }) => great === "stop")).toBe(true);
-  });
-
-  it("get a call of their own, and routine outs never do", () => {
-    const results = aired.filter(
-      ({ beat, event, request }) =>
-        beat === "result" && event.kind === "pitch" && event.runs === 0 && request.ball,
-    );
-    // With a runner on his way, the catch has a call of its own.
-    const catches = new Map(
-      aired.filter(({ beat }) => beat === "caught").map(({ event, lines }) => [event, lines]),
-    );
-    // The outs of a double play are called one by one, as they are made: `booth/writer/outs`.
-    const turned = new Set(
-      aired.filter(({ beat, heard }) => beat === "second_out" && heard.length).map((a) => a.event),
-    );
-    expect(turned.size).toBeGreaterThan(0);
-    const calls = results
-      .filter(({ event }) => !turned.has(event))
-      .map(({ event, lines, request }) => ({
-        great: request.ball?.great,
-        text: `${wordsOf(catches.get(event) ?? [])} ${wordsOf(lines)}`,
-      }));
-    const special = calls.filter(({ great }) => great);
-    expect(special.filter(({ text }) => isGreatCall(text)).length / special.length).toBeGreaterThan(
-      0.85,
-    );
-    expect(calls.filter(({ great, text }) => !great && isGreatCall(text))).toEqual([]);
-    expect(special.filter(({ text }) => /put away for the out|Routine/.test(text))).toEqual([]);
-  });
-
-  it("do not give themselves away while the ball is in the air", () => {
-    const flights = aired.filter(({ beat, request }) => beat === "contact" && request.ball);
-    expect(flights.filter(({ request }) => request.ball?.great)).toEqual([]);
-    expect(flights.some(({ lines }) => lines.some(({ text }) => CHASE.includes(text)))).toBe(true);
-    const chasedAfter = (ends: (event: PitchEvent) => boolean) => {
-      const balls = inTheAir.filter(({ event }) => ends(event));
-      return balls.filter(({ chased }) => chased).length / balls.length;
+  it("does not give them away while the ball is in the air", () => {
+    const heard = GAMES.map((game) => booth(game)("contact", samplePitch("flyOut"), null));
+    expect(heard.filter(isGreatCall)).toEqual([]);
+    expect(heard.some((text) => CHASE.some((words) => text.includes(words)))).toBe(true);
+    const script: PlayScript = {
+      event: samplePitch("flyOut"),
+      duration: 10,
+      revealAt: 6,
+      significance: 0.5,
+      highlight: [0, 10],
+      actors: [],
+      ball: [],
+      spareBalls: [],
+      shots: [],
+      cues: [{ t: 2, kind: "booth", beat: "contact" }],
+      hit: { toward: "center", fielder: "CF", great: "dive" },
     };
-    const caught = chasedAfter(({ outs }) => outs > 0);
-    const fellIn = chasedAfter(({ outs, result }) => !outs && result !== "homerun");
-    const gone = chasedAfter(({ result }) => result === "homerun");
-    // Hearing it must not tell which of the three it will be.
-    expect(caught).toBeGreaterThan(0.2);
-    expect(fellIn).toBeGreaterThan(0.2);
-    expect(gone).toBeGreaterThan(0.2);
+    const [contact] = boothRequests(script, { style: "television", rate: 1 });
+    expect(contact.ball?.great).toBeNull();
   });
 
-  it("are not always called the same way", () => {
-    const calls = aired.filter(
-      ({ beat, request, event }) =>
-        (beat === "result" || beat === "caught") &&
-        request.ball?.great &&
-        event.kind === "pitch" &&
-        event.runs === 0,
-    );
-    const used = new Set(
-      calls.flatMap(({ lines }) =>
-        greatCalls.filter((words) => lines.some(({ text }) => text.includes(words))),
-      ),
-    );
-    // A catch and the runner tagging up after it are two beats of one play.
-    const plays = new Set(calls.map(({ event }) => event)).size;
-    expect(used.size).toBeGreaterThanOrEqual(Math.min(plays, greatCalls.length) * 0.5);
+  it("does not always call them the same way", () => {
+    for (const kind of KINDS) {
+      const say = booth("one-game");
+      const event = samplePitch(OUT_FOR[kind]);
+      const texts = GREAT_PLAY[kind].map((_, seq) => say("result", { ...event, seq }, kind));
+      const used = GREAT_PLAY[kind].filter((words) =>
+        texts.some((text) => text.includes(words.replace(/\{if\w+\}/g, ""))),
+      );
+      expect(used.length, kind).toBeGreaterThanOrEqual(GREAT_PLAY[kind].length * 0.5);
+    }
   });
 
-  it("still close the inning and the game", () => {
-    const last = aired.filter(
-      ({ beat, request, event }) =>
-        beat === "result" &&
-        request.ball?.great &&
-        event.kind === "pitch" &&
-        event.runs === 0 &&
-        event.endsHalf,
-    );
-    expect(last.length).toBeGreaterThan(3);
-    const closed = last.filter(({ heard }) => CLOSES.test(wordsOf(heard)));
-    expect(closed.length / last.length).toBeGreaterThan(0.8);
-  });
-
-  it("are called to the end before anybody talks about them", () => {
-    const calls = aired.filter(({ beat, request }) => beat === "result" && request.ball?.great);
-    expect(calls.filter(({ lines, heard }) => lines.length > 0 && !heard.length)).toEqual([]);
-  });
-
-  it("are over before the runner who tagged up is called, and he is nearly always called", () => {
-    const plays = aired.filter(
-      ({ beat, event }) =>
-        beat === "result" && event.kind === "pitch" && hasAdvance(event) && event.runs === 0,
-    );
-    expect(plays.length).toBeGreaterThan(5);
-    const silent = plays.filter(({ heard }) => !/third|second|move/.test(wordsOf(heard)));
-    expect(silent.length / plays.length).toBeLessThan(0.1);
-    const catches = aired.filter(({ beat }) => beat === "caught");
-    expect(catches.length).toBeGreaterThan(0);
-    expect(catches.filter(({ heard }) => !heard.length)).toEqual([]);
-  });
-
-  it("leave every cue inside its own play", () => {
-    expect(lateCues).toEqual([]);
+  it("still closes the inning", () => {
+    const calls = KINDS.flatMap((kind) => {
+      const sample = samplePitch(OUT_FOR[kind]);
+      const event: PitchEvent = {
+        ...sample,
+        endsHalf: true,
+        before: { ...sample.before, outs: 2 },
+        after: { ...sample.after, outs: 3 },
+      };
+      return GAMES.map((game) => booth(game)("result", event, kind));
+    });
+    expect(calls.filter((text) => CLOSES.test(text)).length / calls.length).toBeGreaterThan(0.8);
   });
 });

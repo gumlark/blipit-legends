@@ -1,16 +1,9 @@
 import type { PlayEvent, State } from "@feat/gameplay/context/index";
-import { beforeAll, expect, it } from "vitest";
+import { expect, it } from "vitest";
 
-import { playEngineGame } from "@test/helpers/engineBroadcast";
-
+import { handPitch, handState } from "../../testing/handPlays.testHelper";
 import { createCommentaryWriter } from "./index";
 import { spell } from "./words";
-
-let ended: State[];
-beforeAll(async () => {
-  ended = [];
-  for (let seed = 1; seed <= 24; seed++) ended.push((await playEngineGame(seed)).at(-1)!.after);
-}, 60_000);
 
 const closing = (state: State): string => {
   const writer = createCommentaryWriter();
@@ -29,14 +22,36 @@ const closing = (state: State): string => {
     .join(" ");
 };
 
-it("counts the innings that were played, whichever side won", () => {
-  const visitorsWon = ({ score: [away, home] }: State) => away > home;
-  const played = (state: State) => state.inningRuns[0].length;
-  // The simulator has moved on to the next inning when the last out ends the game.
-  expect(ended.filter((s) => visitorsWon(s) && played(s) === 9).length).toBeGreaterThan(3);
-  expect(ended.filter((s) => visitorsWon(s) && played(s) > 9).length).toBeGreaterThan(0);
-  for (const state of ended) {
-    const told = /It took ([\w-]+) innings/.exec(closing(state))?.[1];
-    expect(told).toBe(played(state) > 9 ? spell(played(state)) : undefined);
-  }
+/** The end of a game: the last play of that inning, top or bottom. */
+const lastPlay = (
+  inning: number,
+  atBat: 0 | 1,
+  score: [number, number],
+  result: "strikeout" | "homerun" = "strikeout",
+): State => {
+  const line = (innings: number) => Array.from({ length: innings }, () => 0);
+  const { after } = handPitch({
+    before: handState({
+      inning,
+      atBat,
+      score,
+      outs: 2,
+      inningRuns: [line(inning), line(inning - 1 + atBat)],
+    }),
+    result,
+  });
+  expect(after.gameOver).toBe(true);
+  return after;
+};
+
+it.each([
+  ["the visitors", 9, lastPlay(9, 1, [4, 2])],
+  ["the home side, which needn't bat again,", 9, lastPlay(9, 0, [2, 4])],
+  ["the home side with its last swing", 9, lastPlay(9, 1, [2, 2], "homerun")],
+  ["the visitors", 10, lastPlay(10, 1, [4, 2])],
+  ["the visitors", 13, lastPlay(13, 1, [4, 2])],
+  ["the home side with its last swing", 11, lastPlay(11, 1, [2, 2], "homerun")],
+])("counts the innings that were played when %s won in %i", (_, played, state) => {
+  const told = /It took ([\w-]+) innings/.exec(closing(state))?.[1];
+  expect(told).toBe(played > 9 ? spell(played) : undefined);
 });

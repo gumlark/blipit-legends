@@ -116,9 +116,13 @@ export const createRecordedVoice = (
   const keepTheRest = async () => {
     if (saved || saving || ++heard < LINES_BEFORE_SAVING || !canDownload()) return;
     saving = true;
+    // Began with the starter's list alone: the full one may be had by now.
+    if (!library.isComplete()) await library.ready();
+    const complete = library.isComplete();
+    const { list, starterList } = library;
     const known = library.all();
     const starter = known.filter((url) => !library.isName(url));
-    saved = await saveClips({ starter, list: library.list, known, names }, quiet).catch(
+    saved = await saveClips({ starter, starterList, list, complete, known, names }, quiet).catch(
       () => false,
     );
     saving = false;

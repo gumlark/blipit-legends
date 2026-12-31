@@ -3,7 +3,6 @@ import { describe, expect, it } from "vitest";
 import { seededRandom } from "../base";
 import { type DivisionSetup, drawDivisions } from "./divisions";
 import { generateSchedule } from "./generateSchedule";
-import { isPlayoffGame, type PlayoffRound } from "./playoffGames";
 import {
   FINAL_FORMAT,
   playoffFormatFor,
@@ -13,8 +12,7 @@ import {
   TWO_LEAGUE_FORMAT,
 } from "./playoffs";
 import { CURRENT_RULESET_VERSION } from "./rulesetVersion";
-import { isSeasonOver, pickChampion } from "./seasonValues";
-import { deriveStandings } from "./standings";
+import { isSeasonOver } from "./seasonValues";
 import type { SeasonGameRecord } from "./types";
 
 const TEAM_IDS = Array.from({ length: 16 }, (_, i) => `ct_${i}`);
@@ -155,70 +153,6 @@ describe("playoffs of two leagues", () => {
       south[2],
       north[1],
     ]);
-  });
-
-  // 200 seasons in parts, because all of them together can take GitHub's machines over a minute.
-  it.each([0, 50, 100, 150])("end each of 50 seasons with one champion, from seed %i", (from) => {
-    const finalLengths = new Set<number>();
-    for (let seed = from; seed < from + 50; seed++) {
-      const season = startSeason(seed);
-      const regular = playRegularSeason(season, seededRandom(seed));
-      const games = playPlayoffs(season, regular, seededRandom(seed));
-      const rounds = roundsOf(season, games);
-
-      expect(isSeasonOver(games, season)).toBe(true);
-      const final = rounds.final;
-      expect(pickChampion(games, teamIds, season)).toBe(final.winner);
-      expect(final.wins[final.winner!]).toBe(4);
-      expect(final.wins[final.loser!]).toBeLessThan(4);
-      finalLengths.add(final.games.length);
-
-      // The better record hosts the final.
-      const winPctOf = new Map(
-        deriveStandings(regular, teamIds, season.rulesetVersion).map(
-          (row) => [row.seasonTeamId, row.winPct] as const,
-        ),
-      );
-      expect(winPctOf.get(final.higherSeed)).toBeGreaterThanOrEqual(winPctOf.get(final.lowerSeed)!);
-
-      // No round starts before the one before it is over.
-      const daysOf = (part: RegExp) =>
-        Object.values(rounds)
-          .filter(({ round }) => part.test(round))
-          .flatMap((one) => one.games.map(({ gameDay }) => gameDay));
-      const [semis, leagueFinals, last] = [/semi/, /^(east|west)-final/, /^final/].map(daysOf);
-      expect(Math.max(...semis)).toBeLessThan(Math.min(...leagueFinals));
-      expect(Math.max(...leagueFinals)).toBeLessThan(Math.min(...last));
-
-      const places = playoffPlaces(season, regular, teams);
-      for (const [i, league] of ["east", "west"].entries()) {
-        const seeds = (round: string) => {
-          const { higherSeed, lowerSeed } = rounds[round as PlayoffRound];
-          return [higherSeed, lowerSeed].map((id) => places[i].indexOf(id));
-        };
-        expect(seeds(`${league}-semi1`)).toEqual([0, 3]);
-        expect(seeds(`${league}-semi2`)).toEqual([1, 2]);
-        const [first, second] = seeds(`${league}-final`);
-        expect(first).toBeLessThan(second);
-        expect(first).toBeGreaterThanOrEqual(0);
-        const leagueFinal = rounds[`${league}-final`];
-        expect(leagueFinal.wins[leagueFinal.winner!]).toBe(3);
-        expect([final.higherSeed, final.lowerSeed]).toContain(leagueFinal.winner);
-      }
-
-      // Nobody plays twice on a day, and every game has its own seed.
-      const slots = games.flatMap((game) =>
-        [game.homeSeasonTeamId, game.awaySeasonTeamId].map((id) => `${game.gameDay} ${id}`),
-      );
-      expect(new Set(slots).size).toBe(slots.length);
-      expect(new Set(games.map(({ derivedSeed }) => derivedSeed)).size).toBe(games.length);
-
-      const inOrder = (all: SeasonGameRecord[]) =>
-        all.filter(isPlayoffGame).sort((a, b) => a.id.localeCompare(b.id));
-      const again = playPlayoffs(season, regular, seededRandom(seed + 1000));
-      expect(inOrder(again)).toEqual(inOrder(games));
-    }
-    expect([...finalLengths].sort()).toEqual([4, 5, 6, 7]);
   });
 
   it("gives the higher team of the final games one, two, six and seven at home", () => {

@@ -5,8 +5,14 @@ import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import HomeScreen from "./index";
+import type ProgressReminder from "./ProgressReminder";
 
 vi.mock("@shared/utils/analytics", () => ({ sendEvent: vi.fn() }));
+vi.mock("./ProgressReminder", () => ({
+  default: (({ onDismiss }) => (
+    <button onClick={onDismiss}>Later</button>
+  )) satisfies typeof ProgressReminder,
+}));
 
 describe("HomeScreen", () => {
   const noop = vi.fn();
@@ -23,6 +29,14 @@ describe("HomeScreen", () => {
   it("renders the home screen", () => {
     render(<HomeScreen onNewGame={noop} onLoadSaves={noop} onManageTeams={noop} />);
     expect(screen.getByTestId("home-screen")).toBeInTheDocument();
+  });
+
+  it("puts the focus on the Leagues button once the reminder above it is gone", () => {
+    render(
+      <HomeScreen onNewGame={noop} onLoadSaves={noop} onManageTeams={noop} onOpenLeagues={noop} />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Later" }));
+    expect(screen.getByTestId("home-leagues-button")).toHaveFocus();
   });
 
   it("shows the New Game button", () => {

@@ -9,16 +9,24 @@ import { makeState } from "@test/testHelpers";
 import { openVisit } from "../analytics/visit";
 import { GraphicsLost } from "../downloadProblem";
 import { setPageOutdated } from "../offline/pageVersion";
-import { BroadcastScene } from "../renderer/scene/BroadcastScene";
 import { teamLooks } from "../renderer/scene/teamLooks";
+import { BroadcastScene } from "../renderer/stadium";
 import { useLastingScene } from "./useLastingScene";
 
+vi.mock("../renderer/stadium", () => {
+  const picture = { create: vi.fn() };
+  const parts = { createBallpark: vi.fn(), loadCharacterLibrary: vi.fn() };
+  return { BroadcastScene: picture, ...parts } satisfies Record<
+    keyof typeof import("../renderer/stadium"),
+    unknown
+  >;
+});
 vi.mock("../offline/fetchCode", () => ({ fetchCode: async () => {} }));
 vi.mock("@shared/utils/analytics", () => ({ sendEvent: vi.fn() }));
 
 it("reports graphics lost while loading once, though loading fails as well", async () => {
   const error = new GraphicsLost("WebGL context lost");
-  vi.spyOn(BroadcastScene, "create").mockImplementation(async ({ onContextLost }) => {
+  vi.mocked(BroadcastScene.create).mockImplementation(async ({ onContextLost }) => {
     onContextLost();
     throw error;
   });
@@ -37,8 +45,7 @@ it("reports graphics lost while loading once, though loading fails as well", asy
     React.useLayoutEffect(openVisit, []);
     return useLastingScene(options).status;
   });
-  // All of the 3D code is imported for real, which a busy machine takes a while over.
-  await waitFor(() => expect(result.current.phase).toBe("failed"), { timeout: 20_000 });
+  await waitFor(() => expect(result.current.phase).toBe("failed"));
   // A new version is out, but that isn't why the picture went away.
   expect(result.current).toMatchObject({ needsUpdate: false });
   await Promise.resolve();
@@ -55,4 +62,4 @@ it("reports graphics lost while loading once, though loading fails as well", asy
     "broadcast_failed",
     "broadcast_closed",
   ]);
-}, 300_000);
+});

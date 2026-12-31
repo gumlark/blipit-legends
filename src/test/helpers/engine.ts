@@ -1,3 +1,4 @@
+import { onlyInIntegration } from "@blipit/engine/testing/onlyInIntegration";
 import type {
   EngineState,
   GameEngine,
@@ -136,6 +137,7 @@ export const startEngineGame = (
     pitch,
     /** Lets the computer play the rest of the game. */
     playOut: (afterPitch: () => void = () => {}): void => {
+      onlyInIntegration();
       for (let i = 0; i < 2000 && !sim.game.gameOver; i++) {
         pitch();
         afterPitch();

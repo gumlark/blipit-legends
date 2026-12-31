@@ -62,6 +62,8 @@ For later or as research: jointed players (18.48), dirt that reacts (13.53), the
 
 **Asked for on 2026-12-30:** the level while batting, in its own pull request after a design round (27.35); settled designs shared as components, the recording question first (24.16); after real grass, a freer camera (13.59) and grass that gives under players (13.60).
 
+**First of all: the tests** (22.38, the owner, 2026-12-30). Each unit test gets back to one unit with the rest mocked, and the slow ones become an integration group of their own. Work in progress is a draft pull request with a list of what is done and what is left, and goes on once the first part is in `master`: 18.47, 18.71 and 18.66 (#860), 18.68 (#880), and the chalk that wears (#928). Pull requests that are ready still merge.
+
 **First-priority follow-ups after 4.0.0** (the owner, 2026-12-30). They stand behind the looks-only follow-up release. Work on all of them has started. In order:
 
 1. Players with real weight and bodies: 18.47, 18.71, 18.66 (draft [#860](https://github.com/gumlark/blipit-legends/pull/860)). Cleats that grip (18.74) go with them.

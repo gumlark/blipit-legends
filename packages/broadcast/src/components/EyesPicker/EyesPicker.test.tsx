@@ -5,13 +5,12 @@ import { fireEvent, render, screen, within } from "@testing-library/react";
 import { ThemeProvider } from "styled-components";
 import { beforeEach, describe, expect, it } from "vitest";
 
-import { playGame } from "@test/helpers/broadcast";
-
+import { handState } from "../../testing/handPlays.testHelper";
 import { eyesFor, eyesGroups, nextEyes, QUICK_EYES } from "../eyesOptions";
 import { sanitizeBroadcastSettings, useBroadcastSettings } from "../settings";
 import EyesPicker from ".";
 
-const { final: state } = playGame(5);
+const state = handState();
 
 const Harness: React.FunctionComponent = () => {
   const [settings, setSettings] = useBroadcastSettings();

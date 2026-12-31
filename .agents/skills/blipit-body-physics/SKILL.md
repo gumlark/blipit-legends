@@ -17,6 +17,8 @@ Use [realism research](../blipit-realism-research/SKILL.md) to check dimensions,
 
 ## Test the mechanism
 
+Follow the [test rules](../../../docs/testing.md). A test that needs real Rapier is named `*.integration.test.ts`. Search for an existing test first, and never loosen a limit to make one pass.
+
 - Write down units, axis directions, joint limits, mass fractions and load assumptions. Check that total segment mass plus gear matches the intended load. Equipment mass stays fixed when stature changes. Verify the actual solver's contacts and joint travel independently of rendered markers.
 - Vary one factor at a time. Try two builds at equal ratings, two conditions at equal build, opposing hands, grass and dirt, dry and wet, a clean plant and a lateral miss. Check an airborne interval for impossible ground forces. Verify that a strong braking impulse cannot become an extra burst of forward speed on a turn.
 - For a relay, compare the forecast and the release at the last kneeling tick, the standing tick and just beyond the throw range. Preserve possession through a save and reload during the transfer. Compare the same input twice and identify intentional engine revision changes.

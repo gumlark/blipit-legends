@@ -1,37 +1,82 @@
-import "fake-indexeddb/auto";
-
 import * as React from "react";
 
 import { FINAL_FORMAT, HEAD_TO_HEAD_RULESET } from "@blipit/league";
-import { GameHistoryStore } from "@feat/careerStats/storage/gameHistoryStore";
 import { playNextSeason } from "@feat/league/storage/leagueStore";
+import { useStoredRecords } from "@feat/leagues/hooks/useStoredRecords";
 import SeasonHomePage from "@feat/leagues/pages/SeasonHomePage";
 import { leagueWayBack, rememberLeagueOpenedFrom } from "@feat/leagues/utils/leagueWayBack";
 import { sendEvent } from "@shared/utils/analytics";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { createMemoryRouter, RouterProvider } from "react-router";
-import { getRxStorageMemory } from "rxdb/plugins/storage-memory";
-import { throwError } from "rxjs";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { type BallgameDb, getDb } from "@storage/db";
-import type { SeasonRecord } from "@storage/types";
-import { createTestDb } from "@test/helpers/db";
+import type {
+  BatterGameStatRecord,
+  SeasonGameRecord,
+  SeasonRecord,
+  SeasonTeamRecord,
+} from "@storage/types";
 
 import LeaguesHubPage from "./index";
 
-vi.mock("@shared/utils/analytics", () => ({ sendEvent: vi.fn() }));
-vi.mock("@storage/db", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@storage/db")>()),
-  getDb: vi.fn(),
+vi.mock(import("@shared/utils/analytics"), () => ({ sendEvent: vi.fn() }));
+vi.mock(import("@storage/db"), () => ({ getDb: vi.fn() }));
+// It only takes a real database.
+vi.mock("rxdb/plugins/react", () => ({
+  RxDatabaseProvider: ({ children }: React.PropsWithChildren) => children,
 }));
-
-vi.mock("@feat/league/storage/leagueStore", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@feat/league/storage/leagueStore")>()),
-  playNextSeason: vi.fn(),
+vi.mock(import("@feat/leagues/hooks/useStoredRecords"), () => ({ useStoredRecords: vi.fn() }));
+vi.mock(import("@feat/league/storage/leagueStore"), () => ({ playNextSeason: vi.fn() }));
+vi.mock(import("@feat/leagues/hooks/useShortRosters"), () => ({
+  useShortRosters: () => ({ askAboutRosters: async () => true, question: null }),
 }));
+vi.mock(import("@feat/teamLogos/hooks/useSavedTeams"), () => {
+  const none = new Map();
+  return { useSavedTeams: () => none };
+});
 
-let db: BallgameDb;
+/** What is stored, by collection. Missing ones are empty. */
+let stored: {
+  seasons: SeasonRecord[];
+  seasonTeams: SeasonTeamRecord[];
+  seasonGames: SeasonGameRecord[];
+  batterGameStats: BatterGameStatRecord[];
+};
+/** The collections that can't be read. */
+let unreadable: string[];
+
+type Selector = Record<string, string | { $in: string[] }>;
+const isFound = (record: object, selector: Selector) =>
+  Object.entries(selector).every(([key, wanted]) => {
+    const value = (record as Record<string, unknown>)[key] as string;
+    return typeof wanted === "string" ? value === wanted : wanted.$in.includes(value);
+  });
+
+/** The records that a page asks for, there at once. */
+const useRecords: typeof useStoredRecords = <T,>(
+  collection: string,
+  { selector, sort }: Parameters<typeof useStoredRecords<T>>[1],
+) => {
+  const records = React.useMemo(() => {
+    const all: object[] = stored[collection as keyof typeof stored] ?? [];
+    const found = all.filter((record) => isFound(record, selector as Selector));
+    const newestFirst = JSON.stringify(sort) === '[{"createdAt":"desc"}]';
+    return newestFirst
+      ? (found as SeasonRecord[]).sort((a, b) => b.createdAt - a.createdAt)
+      : found;
+  }, [collection, selector, sort]);
+  const error = unreadable.includes(collection) ? "unreadable" : null;
+  return { records: (error ? [] : records) as T[], error, loading: false };
+};
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  stored = { seasons: [], seasonTeams: [], seasonGames: [], batterGameStats: [] };
+  unreadable = [];
+  vi.mocked(getDb).mockResolvedValue({} as BallgameDb);
+  vi.mocked(useStoredRecords).mockImplementation(useRecords);
+});
 
 const TEAMS = { owls: "Owls", suns: "Suns", kings: "Kings" };
 type TeamKey = keyof typeof TEAMS;
@@ -45,8 +90,8 @@ const NEXT = {
 } as SeasonRecord;
 
 /** A season in which only the given games were played. */
-const addSeason = async (id: string, overrides: Partial<SeasonRecord> = {}) => {
-  await db.seasons.insert({
+const addSeason = (id: string, overrides: Partial<SeasonRecord> = {}) => {
+  stored.seasons.push({
     id,
     name: `Season ${id}`,
     status: "complete",
@@ -61,8 +106,8 @@ const addSeason = async (id: string, overrides: Partial<SeasonRecord> = {}) => {
     rulesetVersion: 1,
     ...overrides,
   });
-  await db.seasonTeams.bulkInsert(
-    Object.entries(TEAMS).map(([key, name]) => ({
+  stored.seasonTeams.push(
+    ...Object.entries(TEAMS).map(([key, name]) => ({
       id: `${id}_${key}`,
       seasonId: id,
       leagueId: "lg",
@@ -85,7 +130,7 @@ const addGame = (
   [home, h]: Side,
   { line = true, id = `${season}_g${gameDay}` } = {},
 ) =>
-  db.seasonGames.insert({
+  stored.seasonGames.push({
     id,
     seasonId: season,
     gameDay,
@@ -102,42 +147,29 @@ const addGame = (
   });
 
 const addHomer = (gameId: string) =>
-  GameHistoryStore.commitCompletedGame(
+  stored.batterGameStats.push({
+    id: `${gameId}:p_zion`,
     gameId,
-    {
-      playedAt: 1,
-      seed: "x",
-      rngState: 1,
-      homeTeamId: "ct_owls",
-      awayTeamId: "ct_suns",
-      homeScore: 1,
-      awayScore: 0,
-      innings: 9,
+    teamId: "ct_owls",
+    opponentTeamId: "ct_suns",
+    playerId: "p_zion",
+    nameAtGameTime: "Zion Ellis",
+    role: "batter",
+    batting: {
+      atBats: 4,
+      hits: 1,
+      walks: 0,
+      strikeouts: 0,
+      rbi: 1,
+      singles: 0,
+      doubles: 0,
+      triples: 0,
+      homers: 1,
+      sacFlies: 0,
     },
-    [
-      {
-        gameId,
-        teamId: "ct_owls",
-        opponentTeamId: "ct_suns",
-        playerId: "p_zion",
-        nameAtGameTime: "Zion Ellis",
-        role: "batter",
-        batting: {
-          atBats: 4,
-          hits: 1,
-          walks: 0,
-          strikeouts: 0,
-          rbi: 1,
-          singles: 0,
-          doubles: 0,
-          triples: 0,
-          homers: 1,
-          sacFlies: 0,
-        },
-      },
-    ],
-    [],
-  );
+    createdAt: 1,
+    schemaVersion: 1,
+  });
 
 const open = (path = "/leagues") => {
   const router = createMemoryRouter(
@@ -153,18 +185,6 @@ const open = (path = "/leagues") => {
 };
 
 describe("LeaguesHubPage after a season", () => {
-  beforeEach(async () => {
-    vi.mocked(playNextSeason).mockReset();
-    vi.mocked(sendEvent).mockClear();
-    db = await createTestDb(getRxStorageMemory());
-    vi.mocked(getDb).mockResolvedValue(db);
-  });
-
-  afterEach(async () => {
-    cleanup();
-    await db.close();
-  });
-
   it.each([
     ["/leagues", "Your leagues could not be read"],
     ["/leagues/a", "This season could not be read"],
@@ -183,9 +203,7 @@ describe("LeaguesHubPage after a season", () => {
     ["/leagues/a", "seasons", "This season could not be read", "Season not found"],
     ["/leagues/a", "seasonTeams", "This season could not be read", "Season not found"],
   ] as const)("on %s, doesn't take unread %s for none", async (path, unread, title, wrong) => {
-    vi.spyOn(db[unread], "find").mockReturnValue({
-      $: throwError(() => new Error("unreadable")),
-    } as unknown as never);
+    unreadable = [unread];
     open(path);
     expect(await screen.findByRole("alert")).toHaveTextContent(title);
     expect(screen.queryByText(wrong)).toBeNull();
@@ -199,10 +217,10 @@ describe("LeaguesHubPage after a season", () => {
   });
 
   it("celebrates the champion and says how close it was", async () => {
-    await addSeason("a", { userCustomTeamId: "ct_kings" });
-    await addGame("a", 0, ["suns", 0], ["owls", 6]);
-    await addGame("a", 1, ["kings", 2], ["owls", 3]);
-    await addGame("a", 2, ["kings", 1], ["suns", 4]);
+    addSeason("a", { userCustomTeamId: "ct_kings" });
+    addGame("a", 0, ["suns", 0], ["owls", 6]);
+    addGame("a", 1, ["kings", 2], ["owls", 3]);
+    addGame("a", 2, ["kings", 1], ["suns", 4]);
     open();
 
     const card = await screen.findByTestId("champion-card");
@@ -218,9 +236,9 @@ describe("LeaguesHubPage after a season", () => {
   });
 
   it("says when the player's team won on run differential", async () => {
-    await addSeason("a", { userCustomTeamId: "ct_owls" });
-    await addGame("a", 0, ["kings", 0], ["owls", 6]);
-    await addGame("a", 1, ["kings", 0], ["suns", 1]);
+    addSeason("a", { userCustomTeamId: "ct_owls" });
+    addGame("a", 0, ["kings", 0], ["owls", 6]);
+    addGame("a", 1, ["kings", 0], ["suns", 1]);
     open();
     const card = await screen.findByTestId("champion-card");
     expect(card).toHaveTextContent("Tied at 1–0 with Reno Suns, and won on run differential.");
@@ -228,12 +246,12 @@ describe("LeaguesHubPage after a season", () => {
   });
 
   it("says when the games between level teams decided it", async () => {
-    await addSeason("a", { rulesetVersion: HEAD_TO_HEAD_RULESET });
-    await addGame("a", 0, ["suns", 0], ["owls", 1]);
-    await addGame("a", 1, ["owls", 0], ["kings", 9]);
-    await addGame("a", 2, ["kings", 0], ["owls", 1]);
-    await addGame("a", 3, ["kings", 0], ["suns", 9]);
-    await addGame("a", 4, ["kings", 0], ["suns", 9]);
+    addSeason("a", { rulesetVersion: HEAD_TO_HEAD_RULESET });
+    addGame("a", 0, ["suns", 0], ["owls", 1]);
+    addGame("a", 1, ["owls", 0], ["kings", 9]);
+    addGame("a", 2, ["kings", 0], ["owls", 1]);
+    addGame("a", 3, ["kings", 0], ["suns", 9]);
+    addGame("a", 4, ["kings", 0], ["suns", 9]);
     open();
     expect(await screen.findByTestId("champion-card")).toHaveTextContent(
       "Tied at 2–1 with Reno Suns, and won on their games against each other.",
@@ -241,24 +259,24 @@ describe("LeaguesHubPage after a season", () => {
     expect(await screen.findByText(/^Teams level on PCT are ordered/)).toBeVisible();
   });
 
-  const addFinal = async (userCustomTeamId: string) => {
-    await addSeason("a", {
+  const addFinal = (userCustomTeamId: string) => {
+    addSeason("a", {
       rulesetVersion: HEAD_TO_HEAD_RULESET,
       playoffFormat: FINAL_FORMAT,
       championTeamId: "a_suns",
       userCustomTeamId,
     });
-    await addGame("a", 0, ["suns", 0], ["owls", 1]);
-    await addGame("a", 1, ["kings", 0], ["suns", 1]);
-    await addGame("a", 14, ["suns", 5], ["owls", 4], { id: "a:final:1" });
-    await addGame("a", 15, ["owls", 2], ["suns", 5], { id: "a:final:2" });
+    addGame("a", 0, ["suns", 0], ["owls", 1]);
+    addGame("a", 1, ["kings", 0], ["suns", 1]);
+    addGame("a", 14, ["suns", 5], ["owls", 4], { id: "a:final:1" });
+    addGame("a", 15, ["owls", 2], ["suns", 5], { id: "a:final:2" });
   };
 
   it.each([
     ["ct_suns", "Your team won the title."],
     ["ct_kings", "Your team, Reno Kings, came 3rd in the regular season at 0–1."],
   ])("recaps the final for %s without guessing who managed the games", async (team, story) => {
-    await addFinal(team);
+    addFinal(team);
     open();
 
     const card = await screen.findByTestId("champion-card");
@@ -270,8 +288,8 @@ describe("LeaguesHubPage after a season", () => {
   });
 
   it("tells how the final went, apart from the regular season's numbers", async () => {
-    await addFinal("ct_owls");
-    await addHomer("a:final:1");
+    addFinal("ct_owls");
+    addHomer("a:final:1");
     const router = open();
 
     const card = await screen.findByTestId("champion-card");
@@ -289,10 +307,10 @@ describe("LeaguesHubPage after a season", () => {
   });
 
   it("links the leaders to their season, and admits which games kept no stats", async () => {
-    await addSeason("a");
-    await addGame("a", 0, ["suns", 0], ["owls", 1]);
-    await addGame("a", 1, ["suns", 0], ["owls", 9], { line: false });
-    await addHomer("a_g0");
+    addSeason("a");
+    addGame("a", 0, ["suns", 0], ["owls", 1]);
+    addGame("a", 1, ["suns", 0], ["owls", 9], { line: false });
+    addHomer("a_g0");
     const router = open();
 
     const leader = await screen.findByTestId("leader-hr");
@@ -306,8 +324,8 @@ describe("LeaguesHubPage after a season", () => {
   });
 
   it("hangs a banner for every champion, newest first", async () => {
-    await addSeason("a", { createdAt: 1 });
-    await addSeason("b", { createdAt: 2, championTeamId: "b_suns" });
+    addSeason("a", { createdAt: 1 });
+    addSeason("b", { createdAt: 2, championTeamId: "b_suns" });
     open();
     const banners = within(await screen.findByTestId("champion-banners"));
     await banners.findByRole("link", { name: "Season a: Reno Owls" });
@@ -320,9 +338,9 @@ describe("LeaguesHubPage after a season", () => {
 
   it("lists the champions of its own league on a season's page", async () => {
     const line = { firstSeasonId: "a", number: 2 };
-    await addSeason("a", { createdAt: 1 });
-    await addSeason("other", { createdAt: 2 });
-    await addSeason("b", { createdAt: 3, championTeamId: "b_suns", featureFlags: { line } });
+    addSeason("a", { createdAt: 1 });
+    addSeason("other", { createdAt: 2 });
+    addSeason("b", { createdAt: 3, championTeamId: "b_suns", featureFlags: { line } });
     open("/leagues/a");
     const banners = within(await screen.findByTestId("champion-banners"));
     expect(banners.getAllByRole("link").map((link) => link.getAttribute("href"))).toEqual([
@@ -332,16 +350,16 @@ describe("LeaguesHubPage after a season", () => {
   });
 
   it("explains a tie that even run differential left open", async () => {
-    await addSeason("a");
-    await addGame("a", 0, ["kings", 0], ["owls", 1]);
-    await addGame("a", 1, ["kings", 0], ["suns", 1]);
+    addSeason("a");
+    addGame("a", 0, ["kings", 0], ["owls", 1]);
+    addGame("a", 1, ["kings", 0], ["suns", 1]);
     open();
     expect(await screen.findByTestId("champion-card")).toHaveTextContent("so a draw decided it");
   });
 
   it("keeps earlier champions in view when the last season was abandoned", async () => {
-    await addSeason("a", { createdAt: 1 });
-    await addSeason("b", { createdAt: 2, status: "abandoned", championTeamId: null });
+    addSeason("a", { createdAt: 1 });
+    addSeason("b", { createdAt: 2, status: "abandoned", championTeamId: null });
     open();
     expect(await screen.findByTestId("hub-view-champion")).toHaveTextContent("View season");
     expect(screen.queryByTestId("season-recap")).not.toBeInTheDocument();
@@ -352,8 +370,8 @@ describe("LeaguesHubPage after a season", () => {
   });
 
   it("crowns the stored champion, also when another team led the standings", async () => {
-    await addSeason("a", { championTeamId: "a_kings" });
-    await addGame("a", 0, ["kings", 0], ["owls", 6]);
+    addSeason("a", { championTeamId: "a_kings" });
+    addGame("a", 0, ["kings", 0], ["owls", 6]);
     open();
     const card = await screen.findByTestId("champion-card");
     expect(within(card).getByRole("heading", { name: "Reno Kings" })).toBeInTheDocument();
@@ -361,14 +379,14 @@ describe("LeaguesHubPage after a season", () => {
   });
 
   it("says so when a season kept no player stats at all", async () => {
-    await addSeason("a");
-    await addGame("a", 0, ["suns", 0], ["owls", 1], { line: false });
+    addSeason("a");
+    addGame("a", 0, ["suns", 0], ["owls", 1], { line: false });
     open();
     expect(await screen.findByText(/^No player stats were saved/)).toBeVisible();
   });
 
   it("goes on with the same league, once, however often the button is pressed", async () => {
-    await addSeason("a");
+    addSeason("a");
     let finish = (_: SeasonRecord) => {};
     vi.mocked(playNextSeason).mockReturnValue(new Promise((resolve) => (finish = resolve)));
     const router = open();
@@ -386,7 +404,7 @@ describe("LeaguesHubPage after a season", () => {
   });
 
   it("starts the next season from the empty banner, once", async () => {
-    await addSeason("a");
+    addSeason("a");
     let finish = (_: SeasonRecord) => {};
     vi.mocked(playNextSeason).mockReturnValue(new Promise((resolve) => (finish = resolve)));
     const router = open();
@@ -402,8 +420,8 @@ describe("LeaguesHubPage after a season", () => {
   });
 
   it("says on the empty banner which league plays on when the banners are of several", async () => {
-    await addSeason("a", { createdAt: 1 });
-    await addSeason("b", { createdAt: 2, championTeamId: "b_suns" });
+    addSeason("a", { createdAt: 1 });
+    addSeason("b", { createdAt: 2, championTeamId: "b_suns" });
     vi.mocked(playNextSeason).mockRejectedValue(new Error("These teams were deleted: Owls."));
     open();
     const button = await screen.findByTestId("next-champion-banner");
@@ -415,7 +433,7 @@ describe("LeaguesHubPage after a season", () => {
   });
 
   it("says why the league can't go on", async () => {
-    await addSeason("a");
+    addSeason("a");
     vi.mocked(playNextSeason).mockRejectedValue(new Error("These teams were deleted: Owls."));
     open();
     fireEvent.click(await screen.findByRole("button", { name: "Play season 2" }));
@@ -426,8 +444,8 @@ describe("LeaguesHubPage after a season", () => {
   it.each(["/leagues", "/leagues/b"])(
     "says on %s that an abandoned season is over, and that its number starts over",
     async (path) => {
-      await addSeason("a", { createdAt: 1 });
-      await addSeason("b", {
+      addSeason("a", { createdAt: 1 });
+      addSeason("b", {
         createdAt: 2,
         status: "abandoned",
         championTeamId: null,
@@ -447,8 +465,8 @@ describe("LeaguesHubPage after a season", () => {
   );
 
   it("offers no next season on an old season's page while its league plays the next", async () => {
-    await addSeason("a", { createdAt: 1 });
-    await addSeason("b", {
+    addSeason("a", { createdAt: 1 });
+    addSeason("b", {
       createdAt: 2,
       status: "active",
       championTeamId: null,
@@ -460,8 +478,8 @@ describe("LeaguesHubPage after a season", () => {
   });
 
   it("shows the same recap on the page of a finished season", async () => {
-    await addSeason("a");
-    await addGame("a", 0, ["suns", 0], ["owls", 1]);
+    addSeason("a");
+    addGame("a", 0, ["suns", 0], ["owls", 1]);
     open("/leagues/a");
     expect(await screen.findByTestId("champion-card")).toHaveTextContent("Reno Owls");
     expect(screen.getByRole("table", { name: "Standings" })).toBeInTheDocument();
@@ -469,12 +487,12 @@ describe("LeaguesHubPage after a season", () => {
   });
 
   it("lists only this league's champions on a finished season's page, from its second one on", async () => {
-    await addSeason("one");
-    await addSeason("two", {
+    addSeason("one");
+    addSeason("two", {
       createdAt: 2,
       featureFlags: { line: { firstSeasonId: "one", number: 2 } },
     });
-    await addSeason("other", { createdAt: 3 });
+    addSeason("other", { createdAt: 3 });
 
     open("/leagues/two");
 
@@ -488,16 +506,6 @@ describe("LeaguesHubPage after a season", () => {
 });
 
 describe("LeaguesHubPage while leagues play", () => {
-  beforeEach(async () => {
-    db = await createTestDb(getRxStorageMemory());
-    vi.mocked(getDb).mockResolvedValue(db);
-  });
-
-  afterEach(async () => {
-    cleanup();
-    await db.close();
-  });
-
   const RUNNING = {
     status: "active",
     championTeamId: null,
@@ -506,7 +514,7 @@ describe("LeaguesHubPage while leagues play", () => {
   } as const;
 
   const addScheduled = (season: string, gameDay: number, away: TeamKey, home: TeamKey) =>
-    db.seasonGames.insert({
+    stored.seasonGames.push({
       id: `${season}_s${gameDay}_${away}`,
       seasonId: season,
       gameDay,
@@ -520,12 +528,12 @@ describe("LeaguesHubPage while leagues play", () => {
   const cardOf = (name: string) => screen.findByRole("region", { name });
 
   it("shows every league in play, each with its own standings, next games and way in", async () => {
-    await addSeason("a", { ...RUNNING, name: "Coast League", createdAt: 1 });
-    await addGame("a", 0, ["suns", 0], ["owls", 6]);
-    await addScheduled("a", 2, "kings", "suns");
-    await addScheduled("a", 3, "owls", "suns");
-    await addSeason("b", { ...RUNNING, name: "Hill League", createdAt: 2, currentGameDay: 0 });
-    await addScheduled("b", 0, "owls", "kings");
+    addSeason("a", { ...RUNNING, name: "Coast League", createdAt: 1 });
+    addGame("a", 0, ["suns", 0], ["owls", 6]);
+    addScheduled("a", 2, "kings", "suns");
+    addScheduled("a", 3, "owls", "suns");
+    addSeason("b", { ...RUNNING, name: "Hill League", createdAt: 2, currentGameDay: 0 });
+    addScheduled("b", 0, "owls", "kings");
     open();
 
     expect(await screen.findByRole("heading", { name: "In play now (2)" })).toBeInTheDocument();
@@ -572,9 +580,9 @@ describe("LeaguesHubPage while leagues play", () => {
     expect(isBelow()).toBe(true);
     cleanup();
 
-    await addSeason("a", { ...RUNNING, name: "Coast League" });
-    await addScheduled("a", 2, "kings", "suns");
-    await addSeason("b", { name: "Hill League" });
+    addSeason("a", { ...RUNNING, name: "Coast League" });
+    addScheduled("a", 2, "kings", "suns");
+    addSeason("b", { name: "Hill League" });
     open();
     await cardOf("Coast League");
     expect(screen.getAllByText(line)).toHaveLength(1);
@@ -587,10 +595,10 @@ describe("LeaguesHubPage while leagues play", () => {
   });
 
   it("puts the managed team first: its place, its next game and its row", async () => {
-    await addSeason("a", { ...RUNNING, userCustomTeamId: "ct_suns" });
-    await addGame("a", 0, ["suns", 0], ["owls", 6]);
-    await addScheduled("a", 2, "kings", "owls");
-    await addScheduled("a", 3, "owls", "suns");
+    addSeason("a", { ...RUNNING, userCustomTeamId: "ct_suns" });
+    addGame("a", 0, ["suns", 0], ["owls", 6]);
+    addScheduled("a", 2, "kings", "owls");
+    addScheduled("a", 3, "owls", "suns");
     open();
     const card = await cardOf("Season a");
     await waitFor(() => expect(card).toHaveTextContent("Reno Suns: 3rd, 0–1"));
@@ -598,9 +606,9 @@ describe("LeaguesHubPage while leagues play", () => {
   });
 
   it("lists leagues between seasons, but not one that is playing, and can go on with one", async () => {
-    await addSeason("a", { name: "Coast League" });
-    await addSeason("b", { name: "Hill League", createdAt: 2 });
-    await addSeason("b2", {
+    addSeason("a", { name: "Coast League" });
+    addSeason("b", { name: "Hill League", createdAt: 2 });
+    addSeason("b2", {
       ...RUNNING,
       name: "Hill League 2",
       createdAt: 3,
@@ -620,49 +628,30 @@ describe("LeaguesHubPage while leagues play", () => {
   });
 
   it("looks back at the season that ended last, also when another one began later", async () => {
-    await addSeason("older", { createdAt: 1, completedAt: 20 });
-    await addSeason("newer", { createdAt: 2, completedAt: 10 });
+    addSeason("older", { createdAt: 1, completedAt: 20 });
+    addSeason("newer", { createdAt: 2, completedAt: 10 });
     open();
     expect(await screen.findByTestId("champion-card")).toHaveTextContent("Season older champions");
   });
 
   it("says that a league between seasons gave up on its next one", async () => {
-    await addSeason("a");
-    await addSeason("a2", {
+    addSeason("a");
+    addSeason("a2", {
       createdAt: 2,
       status: "abandoned",
       championTeamId: null,
       featureFlags: { line: { firstSeasonId: "a", number: 2 } },
     });
-    await addSeason("b", { ...RUNNING, createdAt: 3 });
+    addSeason("b", { ...RUNNING, createdAt: 3 });
     open();
     const idle = await screen.findByRole("region", { name: "Between seasons" });
     expect(idle).toHaveTextContent("You abandoned season 2. Starting over begins at day 1");
     expect(await within(idle).findByRole("button", { name: /^Start season 2 over/ })).toBeEnabled();
   });
 
-  it("moves the focus to a notice once an abandoned league's card is gone", async () => {
-    HTMLDialogElement.prototype.showModal = function () {
-      this.setAttribute("open", "");
-    };
-    HTMLDialogElement.prototype.close = function () {
-      this.removeAttribute("open");
-    };
-    await addSeason("a", { ...RUNNING, name: "Coast League" });
-    await addSeason("b", { ...RUNNING, name: "Hill League", createdAt: 2 });
-    open();
-    const coast = await cardOf("Coast League");
-    fireEvent.click(within(coast).getByTestId("abandon-season-button"));
-    const dialog = screen.getByRole("alertdialog", { name: "Abandon 'Coast League'?" });
-    fireEvent.click(within(dialog).getByTestId("confirm-abandon-season"));
-    const notice = await screen.findByText(/^You abandoned Coast League\./);
-    await waitFor(() => expect(notice).toHaveFocus());
-    expect(screen.getAllByTestId("hub-continue-card")).toHaveLength(1);
-  });
-
   it("shows three leagues between seasons, and the others when asked", async () => {
-    for (const [i, id] of ["a", "b", "c", "d"].entries()) await addSeason(id, { createdAt: i });
-    await addSeason("e", { ...RUNNING, createdAt: 9 });
+    for (const [i, id] of ["a", "b", "c", "d"].entries()) addSeason(id, { createdAt: i });
+    addSeason("e", { ...RUNNING, createdAt: 9 });
     open();
     const idle = await screen.findByRole("region", { name: "Between seasons" });
     expect(within(idle).getAllByRole("listitem")).toHaveLength(3);
@@ -672,14 +661,14 @@ describe("LeaguesHubPage while leagues play", () => {
   });
 
   it("shows how the open playoff series stand", async () => {
-    await addSeason("a", {
+    addSeason("a", {
       ...RUNNING,
       currentGameDay: 15,
       playoffFormat: FINAL_FORMAT,
       rulesetVersion: HEAD_TO_HEAD_RULESET,
     });
-    await addGame("a", 0, ["suns", 0], ["owls", 6]);
-    await addGame("a", 14, ["suns", 1], ["owls", 0], { id: "a:final:1" });
+    addGame("a", 0, ["suns", 0], ["owls", 6]);
+    addGame("a", 14, ["suns", 1], ["owls", 0], { id: "a:final:1" });
     open();
     const card = await cardOf("Season a");
     await waitFor(() => expect(card).toHaveTextContent("The final"));

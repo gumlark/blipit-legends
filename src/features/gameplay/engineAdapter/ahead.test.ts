@@ -1,186 +1,204 @@
-import type { GameEngine, NewGameStep } from "@feat/gameplay/context/engine";
+import {
+  applyChoices,
+  goOn,
+  type ManagerChoices,
+  type NewGameStep,
+  throwPitch,
+} from "@feat/gameplay/context/engine";
+import type { GameAction } from "@feat/gameplay/context/gameStateTypes";
+import { appLog } from "@shared/utils/logger";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { startEngineGame } from "@test/helpers/engine";
-
 import { PlayAhead } from "./ahead";
-import type { FromAhead, ToAhead } from "./ahead.messages";
-import { gameEngine } from "./session";
+import type { FromAhead, GoOn, ToAhead } from "./ahead.messages";
 import type { Session } from "./sessionType";
+import type * as stepPatch from "./stepPatch";
 
-// The worker and the page have the same engine, here as in the browser. None needs a physics.
-vi.mock("./physics", async (original) => ({
-  ...(await original<object>()),
-  loadGamePhysics: () => Promise.resolve(undefined),
+// The step comes back from the worker as it is, with its name for a patch.
+const steps = vi.hoisted(() => new Map<unknown, unknown>());
+vi.mock("./stepPatch", () => ({
+  unpackStep: ((_, { patch }) => steps.get(patch) as never) satisfies typeof stepPatch.unpackStep,
 }));
 
-/** Runs the worker's own code, with everything copied on the way as a browser does. */
 class FakeWorker {
   static made: FakeWorker[] = [];
-  static hear: ((event: { data: ToAhead }) => void) | null = null;
-  static heard: ToAhead[] = [];
   onmessage: ((event: { data: FromAhead }) => void) | null = null;
   onerror: ((event: { message: string }) => void) | null = null;
   onmessageerror: (() => void) | null = null;
   terminate = vi.fn();
+  heard: ToAhead[] = [];
   constructor() {
     FakeWorker.made.push(this);
   }
   postMessage(message: ToAhead) {
-    const data = structuredClone(message);
-    FakeWorker.heard.push(data);
-    FakeWorker.hear?.({ data });
+    this.heard.push(message);
+  }
+  say(data: FromAhead) {
+    this.onmessage!({ data });
   }
 }
+const worker = () => FakeWorker.made[0];
+
+const CHOICES = { strategy: "balanced" } as ManagerChoices;
+const PITCH = throwPitch(CHOICES);
+const gameNamed = (name: string, change: Partial<Session> = {}, view = {}) =>
+  ({
+    view: { name, gameOver: false, pendingDecision: null, ...view },
+    ...change,
+  }) as never as Session;
+const stepTo = (name: string): NewGameStep => ({ game: gameNamed(name), lines: [], events: [] });
+const onPage = vi.fn((_: Session, __: GameAction): NewGameStep => stepTo("by the page"));
+
+/** Until the page has asked the worker for what comes next. */
+const rest = (ms = 0) => vi.advanceTimersByTime(ms);
 const device = (hardwareConcurrency: number, deviceMemory?: number, touch = false) => {
   vi.stubGlobal("navigator", { hardwareConcurrency, deviceMemory });
   vi.stubGlobal("matchMedia", () => ({ matches: touch }));
 };
-const pageWorks = vi.fn((from: Session, action): NewGameStep => gameEngine.act(from, action));
-const besideThe = (ahead: PlayAhead): GameEngine => ({
-  ...gameEngine,
-  act: (game, action) => ahead.act(game as Session, action),
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  FakeWorker.made = [];
+  steps.clear();
+  onPage.mockClear();
+  device(8, 8);
+  vi.stubGlobal("Worker", FakeWorker);
+  vi.spyOn(appLog, "warn").mockImplementation(() => {});
 });
-type Game = ReturnType<typeof startEngineGame>;
-const expectSame = (game: Game, alone: Game) => {
-  // Each start gives its game a random name.
-  const all = (each: Game) =>
-    JSON.stringify([each.session(), each.events()]).replace(/"game_[\w-]+"/g, "0");
-  // As text, so also with its keys in the same order, as a stored game has them.
-  expect(all(game) === all(alone)).toBe(true);
-  expect(game.log).toEqual(alone.log);
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+/** The first pitch thrown by the page, with the worker asked for the second. */
+const started = () => {
+  const ahead = new PlayAhead(onPage);
+  worker().say({ ready: true });
+  const { game } = ahead.act(gameNamed("start"), PITCH);
+  rest();
+  onPage.mockClear();
+  return { ahead, game: game as Session };
 };
-/** Until the worker has asked and answered. */
-const rest = (ms = 0) => vi.advanceTimersByTimeAsync(ms);
+const lastAsked = () => worker().heard.at(-1) as GoOn;
+/** The worker is done with what it was asked last. */
+const answer = (step: NewGameStep) => {
+  const { id } = lastAsked();
+  steps.set(id, step);
+  worker().say({ id, step: { events: 0, patch: id as never } });
+};
 
-describe("PlayAhead", () => {
-  let warn: ReturnType<typeof vi.spyOn>;
-  beforeEach(async () => {
-    vi.useFakeTimers();
-    vi.resetModules();
-    FakeWorker.made = [];
-    FakeWorker.heard = [];
-    pageWorks.mockClear();
-    device(8, 8);
-    vi.stubGlobal("Worker", FakeWorker);
-    vi.stubGlobal("addEventListener", (_: string, hear: typeof FakeWorker.hear) => {
-      FakeWorker.hear = hear;
-    });
-    vi.stubGlobal("postMessage", (data: FromAhead) =>
-      FakeWorker.made.at(-1)?.onmessage?.({ data: structuredClone(data) }),
-    );
-    warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-  });
-  afterEach(() => {
-    vi.useRealTimers();
-    vi.unstubAllGlobals();
-    vi.restoreAllMocks();
-  });
-  const open = async () => {
-    const ahead = new PlayAhead(pageWorks);
-    await import("./playAhead");
-    await rest();
-    return ahead;
-  };
-
-  it("has the next pitch ready, and the game stays the very same", async () => {
-    const game = startEngineGame(7, {}, besideThe(await open()));
-    const alone = startEngineGame(7);
-    for (let i = 0; i < 90; i++) {
-      game.pitch();
-      alone.pitch();
-      await rest();
-    }
-    expectSame(game, alone);
-    // The page did the first one, which nobody could have expected, and the worker the rest.
-    expect(pageWorks.mock.calls.length).toBeLessThan(5);
-    expect(FakeWorker.heard.filter((message) => "session" in message)).toHaveLength(1);
-    expect(warn).not.toHaveBeenCalled();
+describe("the page's side of playing ahead", () => {
+  it("sends the game once, asks for the next pitch, and takes the answer when it is thrown", () => {
+    const { ahead, game } = started();
+    const [taken, asked] = worker().heard as [{ id: number }, GoOn];
+    expect(taken).toEqual({ id: taken.id, session: game });
+    expect(asked).toEqual({ id: expect.any(Number), from: taken.id, action: PITCH, ahead: true });
+    const second = stepTo("second");
+    answer(second);
+    expect(ahead.act(game, throwPitch({ ...CHOICES }))).toBe(second);
+    expect(onPage).not.toHaveBeenCalled();
+    rest();
+    // It has that game already, so it is only told to go on from it.
+    expect(worker().heard).toHaveLength(3);
+    expect(lastAsked()).toMatchObject({ from: asked.id, action: PITCH, ahead: true });
   });
 
-  it("goes along with a manager who changes something in between", async () => {
-    const game = startEngineGame(11, {}, besideThe(await open()));
-    const alone = startEngineGame(11);
-    const managing = { managerMode: true, managedTeam: 0 } as const;
-    for (let i = 0; i < 160; i++) {
-      for (const each of [game, alone]) {
-        if (each.view().pendingDecision) each.send({ type: "skip_decision" });
-        else each.pitch(i % 9 < 5 ? managing : { ...managing, strategy: "power" });
-      }
-      await rest();
-    }
-    expectSame(game, alone);
-    expect(pageWorks.mock.calls.length).toBeLessThan(120);
-    expect(FakeWorker.heard.filter((message) => "session" in message)).toHaveLength(1);
-    expect(warn).not.toHaveBeenCalled();
-  });
-
-  it("does without the worker while pitches follow at once, and comes back after a rest", async () => {
-    const game = startEngineGame(7, {}, besideThe(await open()));
-    const alone = startEngineGame(7);
-    const both = () => [game, alone].forEach((each) => each.pitch());
-    both();
-    await rest();
-    const { hear } = FakeWorker;
-    const unheard: ToAhead[] = [];
-    FakeWorker.hear = ({ data }) => unheard.push(data);
-    for (let i = 0; i < 12; i++) {
-      both();
-      await rest();
-    }
-    // It has stopped asking a worker that doesn't get there in time.
-    expect(unheard.length).toBeLessThan(8);
-    FakeWorker.hear = hear;
-    for (const data of unheard) hear?.({ data });
-    await rest(1_000);
-    pageWorks.mockClear();
-    for (let i = 0; i < 20; i++) {
-      both();
-      await rest();
-    }
-    expect(pageWorks).not.toHaveBeenCalled();
-    expectSame(game, alone);
-    expect(warn).not.toHaveBeenCalled();
+  it("works out itself what the worker didn't expect, and has the worker follow", () => {
+    const { ahead, game } = started();
+    answer(stepTo("second"));
+    const other = throwPitch({ ...CHOICES, strategy: "power" });
+    const step = ahead.act(game, other);
+    expect(onPage).toHaveBeenCalledExactlyOnceWith(game, other);
+    expect(step.game.view).toMatchObject({ name: "by the page" });
+    rest();
+    const [followed, asked] = worker().heard.slice(-2) as GoOn[];
+    expect(followed).toMatchObject({ action: other, ahead: false });
+    expect(asked).toMatchObject({ from: followed.id, action: other, ahead: true });
   });
 
   it.each([
-    ["its file is gone", (worker: FakeWorker) => worker.onerror!({ message: "" })],
-    ["its answer can't be read", (worker: FakeWorker) => worker.onmessageerror!()],
-    ["it fails", (worker: FakeWorker) => worker.onmessage!({ data: { failed: "No physics" } })],
-  ])("plays on without the worker when %s", async (_, fail) => {
-    const game = startEngineGame(7, {}, besideThe(await open()));
-    const alone = startEngineGame(7);
-    for (let i = 0; i < 20; i++) {
-      game.pitch();
-      alone.pitch();
-      await rest();
-      if (i === 8) fail(FakeWorker.made[0]);
-    }
-    expectSame(game, alone);
-    expect(FakeWorker.made[0].terminate).toHaveBeenCalledOnce();
-    expect(FakeWorker.made).toHaveLength(1);
-    expect(warn).toHaveBeenCalledOnce();
+    ["the end of the game", gameNamed("over", {}, { gameOver: true }), null],
+    ["a question", gameNamed("asks", {}, { pendingDecision: { kind: "bunt" } }), null],
+    ["an answer without a play", gameNamed("waits", { answered: "wait" }), null],
+    ["an answer that brings a play", gameNamed("plays", { answered: "play" }), goOn()],
+  ])("after %s asks only for what comes by itself", (_, game, next) => {
+    const ahead = new PlayAhead(onPage);
+    worker().say({ ready: true });
+    onPage.mockReturnValueOnce({ game, lines: [], events: [] });
+    ahead.act(gameNamed("start"), PITCH);
+    rest();
+    const asked = worker().heard.flatMap((one) =>
+      "ahead" in one && one.ahead ? [one.action] : [],
+    );
+    expect(asked).toEqual(next ? [next] : []);
   });
 
-  it("closes the worker with the game", async () => {
-    const ahead = await open();
-    const game = startEngineGame(7, {}, besideThe(ahead));
-    game.pitch();
+  it("goes by the latest choices, also when no pitch came with them", () => {
+    const { ahead, game } = started();
+    const choices = { ...CHOICES, strategy: "patient" } as ManagerChoices;
+    ahead.act(game, applyChoices(choices));
+    rest();
+    expect(lastAsked().action).toEqual(throwPitch(choices));
+  });
+
+  it("stops asking a worker that is always late, until the game takes a break", () => {
+    const { ahead, game: first } = started();
+    let game = first;
+    const throwNext = () => (game = ahead.act(game, PITCH).game as Session);
+    for (let i = 0; i < 3; i++) {
+      throwNext();
+      rest();
+    }
+    const heard = worker().heard.length;
+    for (let i = 0; i < 5; i++) {
+      throwNext();
+      rest(900);
+    }
+    expect(worker().heard).toHaveLength(heard);
+    expect(onPage).toHaveBeenCalledTimes(8);
+    rest(100);
+    // It has to be given the game anew.
+    expect(worker().heard.slice(heard)).toEqual([
+      { id: expect.any(Number), session: game },
+      expect.objectContaining({ ahead: true }),
+    ]);
+  });
+
+  it.each([
+    ["its file is gone", () => worker().onerror!({ message: "" })],
+    ["its answer can't be read", () => worker().onmessageerror!()],
+    ["it fails", () => worker().say({ failed: "No physics" })],
+  ])("plays on without the worker when %s", (_, fail) => {
+    const { ahead, game } = started();
+    answer(stepTo("second"));
+    fail();
+    expect(ahead.act(game, PITCH).game.view).toMatchObject({ name: "by the page" });
+    rest(5_000);
+    expect(worker().terminate).toHaveBeenCalledOnce();
+    expect(worker().heard).toHaveLength(2);
+    expect(FakeWorker.made).toHaveLength(1);
+    expect(appLog.warn).toHaveBeenCalledOnce();
+  });
+
+  it("closes the worker with the game", () => {
+    const { ahead, game } = started();
+    ahead.act(game, PITCH);
     ahead.close();
-    await rest(5_000);
-    expect(FakeWorker.made[0].terminate).toHaveBeenCalledOnce();
-    expect(FakeWorker.heard).toHaveLength(0);
+    rest(5_000);
+    expect(worker().terminate).toHaveBeenCalledOnce();
+    expect(worker().heard).toHaveLength(2);
   });
 
   it.each([
     ["two cores", 2, 8, false, 0],
     ["little memory", 8, 2, false, 0],
-    ["a phone that doesn't tell its memory", 6, undefined, true, 0],
+    ["a phone that doesn't tell its memory", 4, undefined, true, 1],
     ["a computer that doesn't tell its memory", 8, undefined, false, 1],
     ["a phone with room", 8, 4, true, 1],
   ])("on %s", (_, cores, memory, touch, workers) => {
     device(cores, memory, touch);
-    new PlayAhead(pageWorks).close();
+    new PlayAhead(onPage).close();
     expect(FakeWorker.made).toHaveLength(workers);
   });
 });

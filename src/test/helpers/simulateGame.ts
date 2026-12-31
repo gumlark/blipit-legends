@@ -2,6 +2,7 @@
  * Plays complete seeded games in-process through the real pitch pipeline and
  * reducer, with the AI managing both sides. No browser, no timers.
  */
+import { onlyInIntegration } from "@blipit/engine/testing/onlyInIntegration";
 import {
   makeAiPitchingDecision,
   makeAiStrategyDecision,
@@ -53,6 +54,7 @@ export const simulateGame = ({
   strategy,
   onStep,
 }: SimulateGameOptions): SimulatedGame => {
+  onlyInIntegration();
   reinitSeed(seed.toString(36));
 
   const logs: string[] = [];

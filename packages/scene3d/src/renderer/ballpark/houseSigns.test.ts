@@ -8,7 +8,7 @@ import {
   Texture,
   Vector3,
 } from "three";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 
 import { fovFor, frameShot } from "../cameras/shots";
 import { designFor } from "./design";
@@ -54,9 +54,21 @@ interface Hung {
   height: number;
 }
 
+/** A park's walls are built once; a half inning only turns the sign. */
+const built = new Map<string, ReturnType<typeof createFences>>();
+const fencesOf = (park: string) => {
+  let fences = built.get(park);
+  if (!fences) {
+    fences = createFences(designFor(park, home), sheet, new MeshBuilder(), new MeshBuilder());
+    built.set(park, fences);
+  }
+  return fences;
+};
+afterAll(() => built.forEach((fences) => fences.dispose()));
+
 /** The boards that can be seen in a half inning. */
 const boardsOf = (park: string, half = 0): Hung[] => {
-  const fences = createFences(designFor(park, home), sheet, new MeshBuilder(), new MeshBuilder());
+  const fences = fencesOf(park);
   fences.turnSign(half);
   const found: Hung[] = [];
   fences.group.traverseVisible((child) => {
@@ -75,7 +87,6 @@ const boardsOf = (park: string, half = 0): Hung[] => {
       found.at(-1)!.to = corner(i + 1);
     }
   });
-  fences.dispose();
   return found;
 };
 const HALVES = Array.from({ length: 24 }, (_, half) => half);

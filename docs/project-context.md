@@ -81,14 +81,22 @@ yarn lint          # ESLint
 yarn lint:fix      # ESLint with auto-fix (also sorts imports)
 yarn format        # Prettier (run before every commit)
 yarn typecheck     # TypeScript check for src/
-yarn test          # Vitest (unit tests)
-yarn test:coverage # Unit tests with coverage report
+yarn test          # Vitest (unit and integration tests)
+yarn test:coverage # The app's unit tests with coverage, held to its limits
 yarn packages:typecheck # Package type-checks through Turborepo
 yarn packages:test # Package tests through Turborepo
 yarn packages:check # Package type-checks + tests through Turborepo
 yarn packages:test:coverage # Optional package coverage pass
 yarn build         # Production build to dist/
 ```
+
+## Tests
+
+- Start with a unit test. Mock 3D, Rapier, whole games, the database and sound.
+- A test that needs real parts is named `*.integration.test.ts`. Don't use the name to get past the guard. Draw 3D only in browser tests.
+- Search for an existing test before you add one, and share played games.
+- Never add a longer wait or a looser limit.
+- Break the code once and see the new test fail. All the rules: [`docs/testing.md`](testing.md).
 
 ## Agent Routing
 

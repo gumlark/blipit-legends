@@ -1,0 +1,8 @@
+# BlipIt Legends: bmad-code-review team overrides
+
+[workflow]
+persistent_facts = [
+  "file:{project-root}/docs/testing.md",
+  "Tests follow docs/testing.md. Read it before you write, plan or review a test. Start with a unit test and mock 3D, Rapier, whole games, the database and sound. A test that needs real parts is named *.integration.test.ts, and the name is never a way past the guard. 3D is drawn only in browser tests. Search for an existing test before you add one, and share played games. Never a longer wait or a looser limit. Break the code once to see a new test fail.",
+  "In review, report a finding when a unit test loads 3D, physics or whole games, repeats another test, raises a limit or lengthens a wait, or adds to scripts/unit-tests-with-3d.json. Also report an .integration name used to get past the guard, and a new test that would still pass with the code broken. Review sub-agents may not see this rule, so check it yourself when you sort their findings.",
+]

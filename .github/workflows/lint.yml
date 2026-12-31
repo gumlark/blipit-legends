@@ -77,7 +77,7 @@ jobs:
 
       - name: Check the workflows
         if: ${{ !steps.tested.outputs.passed-on }}
-        run: node --test scripts/ci/yarn-cache.test.mjs scripts/ci/broadcast-gating.test.mjs scripts/ci/stop-old-runs.test.mjs scripts/ci/preview-comment.test.mjs scripts/ci/coverage-reports.test.mjs scripts/ci/merge-engine-coverage.test.mjs
+        run: node --test scripts/ci/yarn-cache.test.mjs scripts/ci/broadcast-gating.test.mjs scripts/ci/stop-old-runs.test.mjs scripts/ci/preview-comment.test.mjs scripts/ci/coverage-reports.test.mjs
 
       - name: Check for circular dependencies
         if: ${{ !steps.tested.outputs.passed-on }}

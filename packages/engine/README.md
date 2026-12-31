@@ -110,6 +110,8 @@ Revision 29 has every pitcher in a game throw his pitches by the forces worked o
 
 Revision 30 settles the bases of everybody on a dead ball before the first runner moves, holds each behind the one ahead of him, and lets a runner keep a bag that he reached by the rules before a bobbled fly was held. A runner who crossed the plate too soon on a caught fly scores again when the throw home is lost in a dugout, and a wild throw that would have beaten the batter to first is an error, not a hit, wherever it ends up. It also has the catcher and the plate umpire in a new mask. The helmet under it is up to 2 cm bigger and has a short bill at the back, and `physics/headgearPoints.ts` follows its shape, so a foul tip can meet it a little earlier or come off it another way. A foul tip that the catcher gets to and drops has `unheld` on its `call`. `offTheMitt` then gives the way of the ball for the picture: into the mitt where the pitch was going, out of it again as the leather sends it, and down off his chest or his mask. It is a foul the moment he doesn't have it, so the game goes on exactly the same without that.
 
+Revision 31 has a batting helmet that fits: 2 cm narrower and closer behind the head, and so is the one under the catcher's and the plate umpire's regular mask. `physics/headgearPoints.ts` follows its shape, so a ball that only just met it can miss it, or come off it another way.
+
 ### Saving
 
 `saveGame(running)` gives plain data that can be written after every pitch, or in the middle of a play. The positions kept for the picture (`tracks`) are left out, because they are far bigger than the rest. Once the game is over, `snapshot` is `null` and the box score remains.
@@ -163,6 +165,4 @@ yarn packages:check                                     # every package; CI runs
 - `playGame(setup, script)` plays a whole game. The script can hold seats, answer questions, give orders, and save and reopen after every step.
 - `problemsIn(game, book)` lists what doesn't add up in a finished game. It should be empty.
 
-`majors.test.ts` compares whole seasons with the 2026 major leagues, from runs to pitch speeds, and `ENGINE_GAMES=1500` prints the table. The app has the same test for teams from its league generator. Run both in full before a change that can move a number is merged.
-
-`rates.test.ts` compares many games with the major leagues, so a change to a number in `physics`, `people`, or `brains` can fail there. Measure with more games before moving a range.
+`majors.integration.test.ts` compares whole seasons with the 2026 major leagues, from runs to pitch speeds, and `ENGINE_GAMES=1500` prints the table. The app has the same test for teams from its league generator. Run both in full before a change that can move a number is merged. A change to a number in `physics`, `people`, or `brains` can fail there. Measure with more games before moving a range.

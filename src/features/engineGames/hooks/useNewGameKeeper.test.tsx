@@ -1,517 +1,303 @@
-import "fake-indexeddb/auto";
-
-import * as React from "react";
-
-import { scheduledTimeOfDay, type TimeOfDay } from "@blipit/league";
-import { MAX_WAIT_FOR_PRESS_MS, MAX_WAIT_MS } from "@feat/engineGames/storage/gameSaver";
-import type { GameEngine, NewGame } from "@feat/gameplay/context/engine";
-import { EngineGameContext, throwPitch } from "@feat/gameplay/context/engine";
-import type { ContextValue } from "@feat/gameplay/context/index";
-import { GameProviderWrapper, useGameContext } from "@feat/gameplay/context/index";
-import { gameEngine } from "@feat/gameplay/engineAdapter";
-import { readSeasonGameProgress } from "@feat/leagues/storage/seasonGameProgress";
-import { forgetLeftGame, readLeftGame } from "@feat/saves/storage/leftGame";
-import { SaveStore } from "@feat/saves/storage/saveStore";
+import { MAX_WAIT_FOR_PRESS_MS } from "@feat/engineGames/storage/gameSaver";
+import type { GameEngine, GameKeeper, NewGame, OpenedGame } from "@feat/gameplay/context/engine";
+import { EngineContext, EngineGameContext, goOn, showNewGame } from "@feat/gameplay/context/engine";
+import { GameContext } from "@feat/gameplay/context/index";
+import { writeSeasonGameProgress } from "@feat/leagues/storage/seasonGameProgress";
+import { forgetLeftGame, keepLeftGame } from "@feat/saves/storage/leftGame";
 import { askToKeepGame } from "@shared/utils/keepGame";
-import { act, render, waitFor } from "@testing-library/react";
-import { getRxStorageMemory } from "rxdb/plugins/storage-memory";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { act, renderHook } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { BallgameDb } from "@storage/db";
-import { removeStoredDoc } from "@storage/storedDocs";
-import { createTestDb } from "@test/helpers/db";
-import { makeEngineTeams, WATCHING } from "@test/helpers/engine";
+import { makeIdleEngine, makeIdleKeeper } from "@test/helpers/engine";
+import { makeContextValue, makeState } from "@test/testHelpers";
 
-import { EngineGameStore } from "../storage/engineGameStore";
-import { type NewGameKeeper, useNewGameKeeper } from "./useNewGameKeeper";
+import { useNewGameKeeper } from "./useNewGameKeeper";
 
-const disk = vi.hoisted(() => ({ db: null as unknown }));
-vi.mock("@storage/db", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@storage/db")>()),
-  getDb: async () => disk.db,
-}));
+vi.mock("@feat/leagues/storage/seasonGameProgress", () => ({ writeSeasonGameProgress: vi.fn() }));
+vi.mock("@feat/saves/storage/leftGame", () => ({ forgetLeftGame: vi.fn(), keepLeftGame: vi.fn() }));
 
-const ID = "test-game";
-const MANAGEMENT = { strategy: "balanced", managedTeam: 0, managerMode: true } as const;
 const NAME = { name: "Visitors vs Hosts", seed: "a1", createdAt: 5 };
+const MANAGEMENT = { strategy: "balanced", managedTeam: 0, managerMode: true } as const;
 
-let db: BallgameDb;
-let open: { unmount: () => void }[] = [];
+// Not after each: the page of the test before is taken down only then, which notes its position.
+beforeEach(() => void vi.clearAllMocks());
 
-beforeEach(async () => {
-  sessionStorage.clear();
-  db = await createTestDb(getRxStorageMemory());
-  disk.db = db;
+const gameOf = (id: string, change: Partial<NewGame> = {}, view = {}): NewGame => ({
+  view: makeState({ gameInstanceId: id, teams: ["Visitors", "Hosts"], ...view }),
+  notes: [],
+  ...change,
 });
 
-afterEach(async () => {
-  for (const page of open) page.unmount();
-  open = [];
-  await act(async () => new Promise((resolve) => setTimeout(resolve, 20)));
-  vi.restoreAllMocks();
-  await db.close();
-});
-
-/** The game page without its controls and clock. */
-const openPage = (engine: GameEngine = gameEngine) => {
-  const now = {} as { ctx: ContextValue; keeper: NewGameKeeper; game: NewGame | null };
-  const Page: React.FunctionComponent = () => {
-    now.ctx = useGameContext();
-    now.game = React.useContext(EngineGameContext);
-    now.keeper = useNewGameKeeper(MANAGEMENT);
-    return null;
-  };
-  const { unmount } = render(
-    <GameProviderWrapper gameEngine={engine}>
-      <Page />
-    </GameProviderWrapper>,
-  );
-  open.push({ unmount });
-  const send = (action: Parameters<ContextValue["dispatch"]>[0]) =>
-    act(async () => now.ctx.dispatch(action));
-  return {
-    now,
-    unmount,
-    send,
-    start: async (gameInstanceId = ID, seasonGameId?: string, timeOfDay?: TimeOfDay) => {
-      const payload = { ...makeEngineTeams(), engineSeed: 1, gameInstanceId, timeOfDay };
-      await send({ type: "setTeams", payload });
-      await act(async () => now.keeper.begin({ ...NAME, seasonGameId }));
-    },
-    pitches: async (count: number, choices = {}) => {
-      for (let i = 0; i < count && !now.ctx.gameOver; i++)
-        await send(throwPitch({ ...WATCHING, ...choices }));
-    },
-    view: () => now.game!.view,
-    open: async (save: Parameters<NewGameKeeper["open"]>[0] = { id: ID }) => {
-      let opened!: Awaited<ReturnType<NewGameKeeper["open"]>>;
-      await act(async () => {
-        opened = await now.keeper.open(save);
-      });
-      return opened;
-    },
-  };
+/** A keeper that stores everything at once, except where a test says otherwise. */
+const keeperOf = (id: string, change: Partial<GameKeeper> = {}) => {
+  const position: GameKeeper["position"] = (_, labels) => ({
+    ...labels,
+    id,
+    progressIdx: 9,
+    stateSnapshot: { state: makeState(), rngState: null },
+  });
+  const keeper = { ...makeIdleKeeper(id), position, ...change };
+  for (const name of ["keep", "flush", "position", "stop", "drop"] as const) vi.spyOn(keeper, name);
+  return keeper;
 };
 
-const stored = async () => (await EngineGameStore.read(ID))?.body.app.view;
+const opened = (keeper: GameKeeper): Extract<OpenedGame, { ok: true }> => ({
+  ok: true,
+  game: gameOf(keeper.id),
+  keeper,
+  labels: { ...NAME, setup: { ...MANAGEMENT, homeTeam: "Hosts", awayTeam: "Visitors" } },
+  settled: false,
+});
 
-describe("useNewGameKeeper", () => {
-  it("tells that another tab has the game when it was asked for while it opened", async () => {
-    const first = openPage();
-    await first.start();
-    first.unmount();
-    const page = openPage({
-      ...gameEngine,
-      open: async (...args) => {
-        const opened = await gameEngine.open(...args);
-        return opened.ok
-          ? { ...opened, keeper: { ...opened.keeper, isTaken: () => true } }
-          : opened;
-      },
-    });
-    expect(await page.open()).toEqual({ ok: false, why: "taken" });
-    expect(page.now.game).toBeNull();
+/** The hook on a page whose game changes only when a test says so. */
+const mount = (engine: Partial<GameEngine> = {}, first: NewGame | null = null) => {
+  const dispatch = vi.fn();
+  const context = makeContextValue({ dispatch });
+  const idle = makeIdleEngine(engine);
+  let game = first;
+  const { result, rerender, unmount } = renderHook(() => useNewGameKeeper(MANAGEMENT), {
+    wrapper: ({ children }) => (
+      <EngineContext.Provider value={idle}>
+        <EngineGameContext.Provider value={game}>
+          <GameContext.Provider value={context}>{children}</GameContext.Provider>
+        </EngineGameContext.Provider>
+      </EngineContext.Provider>
+    ),
+  });
+  const show = (next: NewGame) => {
+    game = next;
+    rerender();
+  };
+  return { result, dispatch, show, unmount };
+};
+
+/** A game on screen, stored by `keeper`. */
+const play = (keeper: GameKeeper, more: { seasonGameId?: string; view?: object } = {}) => {
+  type Options = Parameters<GameEngine["begin"]>[2];
+  let options!: Options;
+  const begin = vi.fn<GameEngine["begin"]>((_, __, given) => {
+    options = given;
+    return keeper;
+  });
+  const page = mount({ begin }, gameOf(keeper.id, {}, more.view));
+  act(() => page.result.current.begin({ ...NAME, seasonGameId: more.seasonGameId }));
+  return { ...page, begin, options: () => options };
+};
+
+const save = async (page: Pick<ReturnType<typeof mount>, "result">) => {
+  let id: string | null = "";
+  await act(async () => void (id = await page.result.current.saveNow()));
+  return id;
+};
+
+describe("opening a game", () => {
+  it("puts it on screen, and stores it under its own name from then on", async () => {
+    const keeper = keeperOf("stored");
+    const page = mount({ open: async () => opened(keeper) });
+    const onLeaving = vi.fn();
+    await act(async () => void (await page.result.current.open({ id: "stored" }, onLeaving)));
+    expect(onLeaving).toHaveBeenCalledOnce();
+    expect(page.dispatch).toHaveBeenCalledExactlyOnceWith(
+      showNewGame(expect.objectContaining({ view: expect.anything() })),
+    );
+    page.show(gameOf("stored"));
+    expect(keeper.keep).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ ...NAME, setup: expect.objectContaining(MANAGEMENT) }),
+    );
   });
 
-  it("tells it also when that happens just before the game shows, and stores no more", async () => {
-    const first = openPage();
-    await first.start();
-    first.unmount();
-    let giveAway = () => {};
-    const page = openPage({
-      ...gameEngine,
-      open: (save, options) => {
-        giveAway = options.onTaken;
-        return gameEngine.open(save, options);
-      },
-    });
+  it("leaves the one that is there when that fails", async () => {
+    const keeper = keeperOf("game");
+    const page = play(keeper);
     await act(async () => {
-      await page.now.keeper.open({ id: ID });
-      expect(page.now.game).toBeNull();
+      expect(await page.result.current.open({ id: "gone" })).toEqual({ ok: false, why: "missing" });
+    });
+    expect(page.result.current.current()).toBe(keeper);
+    expect(keeper.stop).not.toHaveBeenCalled();
+    expect(page.dispatch).not.toHaveBeenCalled();
+  });
+
+  it("tells that another tab asked for it while it opened", async () => {
+    const page = mount({ open: async () => opened(keeperOf("stored", { isTaken: () => true })) });
+    await act(async () => {
+      expect(await page.result.current.open({ id: "stored" })).toEqual({ ok: false, why: "taken" });
+    });
+    expect(page.dispatch).not.toHaveBeenCalled();
+  });
+
+  it("lets go of one that comes after another was picked", async () => {
+    const slow = keeperOf("slow");
+    let answer = (_: OpenedGame) => {};
+    const open = vi
+      .fn<GameEngine["open"]>()
+      .mockReturnValueOnce(new Promise((resolve) => (answer = resolve)))
+      .mockResolvedValueOnce(opened(keeperOf("quick")));
+    const page = mount({ open });
+    await act(async () => {
+      const first = page.result.current.open({ id: "slow" });
+      await page.result.current.open({ id: "quick" });
+      answer(opened(slow));
+      expect(await first).toBeNull();
+    });
+    expect(slow.drop).toHaveBeenCalledOnce();
+    expect(page.result.current.current()?.id).toBe("quick");
+  });
+});
+
+describe("a game that another tab takes", () => {
+  it("is told of, stored no more, and forgotten as the one to go on with", () => {
+    const page = play(keeperOf("game"));
+    act(() => page.options().onTaken());
+    expect(page.result.current.taken).toMatchObject({ id: "game", name: NAME.name });
+    expect(page.result.current.takenId()).toBe("game");
+    expect(page.result.current.current()).toBeNull();
+    expect(forgetLeftGame).toHaveBeenCalledOnce();
+  });
+
+  it("is told of also before it shows, and can be brought back", async () => {
+    let giveAway = () => {};
+    const open: GameEngine["open"] = async ({ id }, { onTaken }) => {
+      giveAway = onTaken;
+      return opened(keeperOf(id));
+    };
+    const page = mount({ open });
+    await act(async () => {
+      await page.result.current.open({ id: "game" });
       giveAway();
-      expect(page.now.keeper.takenId()).toBe(ID);
     });
-    expect(page.now.keeper.taken).toMatchObject({ id: ID, name: NAME.name });
-    expect(page.now.keeper.current()).toBeNull();
-    // Bringing it back ends that.
-    expect(await page.open()).toMatchObject({ ok: true });
-    expect(page.now.keeper.taken).toBeNull();
-    expect(page.now.keeper.takenId()).toBeNull();
+    expect(page.result.current.taken).toMatchObject({ id: "game", name: NAME.name });
+    await act(async () => void (await page.result.current.open({ id: "game" })));
+    expect(page.result.current.taken).toBeNull();
+    expect(page.result.current.takenId()).toBeNull();
   });
+});
 
-  it("lists a game as a save from its first moment", async () => {
-    const page = openPage();
-    await page.start();
-    await waitFor(async () =>
-      expect(await SaveStore.listSaves()).toMatchObject([
-        {
-          ...NAME,
-          name: "Visitors vs Hosts · Inning 1",
-          id: ID,
-          onEngine: true,
-          homeTeamId: "home",
-          setup: MANAGEMENT,
-        },
-      ]),
-    );
-  });
-
-  it("keeps a league game for its schedule, without taking the place of a save", async () => {
-    localStorage.clear();
-    const store = vi.spyOn(SaveStore, "storeEngineGame");
-    let page = openPage();
-    await page.start(ID, ID, scheduledTimeOfDay(NAME.seed));
-    expect(await page.now.keeper.saveNow()).toBe(ID);
-    // The season's pages know of it before the first pitch.
-    expect(readSeasonGameProgress(ID)).toMatchObject({ engineGame: { name: NAME.name } });
-    await page.pitches(30);
-    const before = page.view();
-    page.unmount();
-    expect(store).not.toHaveBeenCalled();
-    expect(await SaveStore.listSaves()).toEqual([]);
-    expect(readLeftGame()).toBeNull();
-    expect((await EngineGameStore.read(ID))?.seasonGameId).toBe(ID);
-
-    const left = readSeasonGameProgress(ID)!;
-    expect(left.stateSnapshot.state.pitchKey).toBe(before.pitchKey);
-    page = openPage();
-    expect(await page.open({ ...left, id: ID })).toMatchObject({
-      ok: true,
-      labels: { setup: { seasonGameId: ID } },
+describe("what is stored, and when", () => {
+  it("shows the result of an answer only once that is stored", async () => {
+    let finish = (_: boolean) => {};
+    const keeper = keeperOf("game", {
+      flush: () => new Promise<boolean>((resolve) => (finish = resolve)),
     });
-    expect(page.view()).toEqual(before);
+    const page = play(keeper);
+    page.show(gameOf("game", { answered: "play" }));
+    await act(async () => {});
+    expect(keeper.keep).toHaveBeenCalled();
+    expect(page.dispatch).not.toHaveBeenCalled();
+    await act(async () => finish(true));
+    expect(page.dispatch).toHaveBeenCalledExactlyOnceWith(goOn());
   });
 
-  it("goes on with a league game at its time on the schedule, whatever was stored", async () => {
-    const onSchedule = scheduledTimeOfDay(NAME.seed);
-    const other = onSchedule === "sunset" ? "day" : "sunset";
-    let page = openPage();
-    await page.start(ID, ID, other);
-    await page.pitches(3);
-    expect(await page.now.keeper.saveNow()).toBe(ID);
-    page.unmount();
-    expect((await stored())?.timeOfDay).toBe(other);
-    const left = readSeasonGameProgress(ID)!;
-    page = openPage();
-    expect(await page.open({ ...left, id: ID })).toMatchObject({ ok: true });
-    expect(page.view().timeOfDay).toBe(onSchedule);
+  it("shows no result of a game that another tab took while it was stored", async () => {
+    let finish = (_: boolean) => {};
+    const flush = () => new Promise<boolean>((resolve) => (finish = resolve));
+    const page = play(keeperOf("game", { flush }));
+    page.show(gameOf("game", { answered: "play" }));
+    act(() => page.options().onTaken());
+    await act(async () => finish(true));
+    expect(page.dispatch).not.toHaveBeenCalled();
   });
 
-  it("goes on from the same pitch after leaving, to the same end as a game never left", async () => {
-    const neverLeft = openPage();
-    await neverLeft.start("other");
-    await neverLeft.pitches(2000);
-
-    let page = openPage();
-    await page.start();
-    for (const count of [1, 60, 90]) {
-      await page.pitches(count);
-      const before = page.view();
-      page.unmount();
-      forgetLeftGame();
-      page = openPage();
-      expect(await page.open()).toMatchObject({ ok: true, labels: NAME });
-      expect(page.view()).toEqual(before);
-    }
-    await page.pitches(2000);
-    expect(page.view()).toEqual({ ...neverLeft.view(), gameInstanceId: ID });
-
-    // Every half inning got stored on the way, so the events are not needed once it is counted.
-    const keeper = page.now.keeper.current()!;
-    expect(await keeper.flush()).toBe(true);
-    const events = () => db.engineEvents.find({ selector: { gameId: ID } }).exec();
-    expect(await events()).not.toEqual([]);
-    await keeper.settle();
-    expect((await EngineGameStore.read(ID))?.status).toBe("settled");
-    expect((await EngineGameStore.read(ID))?.body.eventsKept).toBeUndefined();
-    expect(await events()).toEqual([]);
-  }, 60_000);
-
-  it("shows a finished game again, and says whether its result was counted", async () => {
-    const page = openPage();
-    await page.start();
-    await page.pitches(2000);
-    const end = page.view();
-    page.unmount();
-
-    const again = openPage();
-    expect(await again.open()).toMatchObject({ ok: true, settled: false });
-    expect(again.view()).toEqual(end);
-    await again.pitches(1);
-    expect(again.view()).toEqual(end);
-    await again.now.keeper.current()!.settle();
-    expect(await again.open()).toMatchObject({ ok: true, settled: true });
+  it("stores the final out at once, and an ordinary pitch when its time comes", () => {
+    const keeper = keeperOf("game");
+    const page = play(keeper);
+    page.show(gameOf("game", {}, { pitchKey: 9 }));
+    expect(keeper.keep).toHaveBeenCalled();
+    expect(keeper.flush).not.toHaveBeenCalled();
+    page.show(gameOf("game", {}, { gameOver: true }));
+    expect(keeper.flush).toHaveBeenCalledOnce();
   });
 
-  it("stores a finished game at the final out, without waiting for the next save", async () => {
-    const page = openPage();
-    await page.start();
-    await page.now.keeper.saveNow();
-    // No save that waits ever comes.
-    const { setTimeout: later } = globalThis;
-    const timers = vi
-      .spyOn(globalThis, "setTimeout")
-      .mockImplementation(((run: () => void, ms = 0) =>
-        ms > 20 ? 0 : later(run, ms)) as typeof setTimeout);
-    await page.pitches(2000);
-    timers.mockRestore();
-    expect(page.view().gameOver).toBe(true);
-    await waitFor(async () => expect(await stored()).toEqual(page.view()));
-  });
-
-  it("goes on from where the page went away, also when the database didn't hear of it", async () => {
-    const page = openPage();
-    await page.start();
-    await page.pitches(3);
-    await act(async () => void (await page.now.keeper.saveNow()));
-    vi.spyOn(EngineGameStore, "keep").mockRejectedValue(new Error("cut off"));
-    vi.spyOn(console, "warn").mockImplementation(() => {});
-    await page.pitches(5);
-    const before = page.view();
+  it("notes the position when the page goes away or is hidden", () => {
+    const keeper = keeperOf("game");
+    play(keeper);
     window.dispatchEvent(new Event("pagehide"));
-    page.unmount();
-    vi.mocked(EngineGameStore.keep).mockRestore();
-    expect((await stored())?.pitchKey).toBeLessThan(before.pitchKey);
-
-    const again = openPage();
-    expect(await again.open(readLeftGame()!)).toMatchObject({ ok: true });
-    expect(again.view()).toEqual(before);
+    expect(keepLeftGame).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ id: "game" }));
+    expect(keeper.flush).toHaveBeenCalledOnce();
+    const hidden = vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
+    document.dispatchEvent(new Event("visibilitychange"));
+    expect(keepLeftGame).toHaveBeenCalledTimes(2);
+    hidden.mockRestore();
   });
 
-  it("opens a game that never reached the database, but not one that was deleted", async () => {
-    vi.spyOn(EngineGameStore, "create").mockRejectedValue(new Error("cut off"));
-    vi.spyOn(console, "warn").mockImplementation(() => {});
-    const page = openPage();
-    await page.start();
-    await page.pitches(4);
-    const before = page.view();
-    page.unmount();
-    expect(readLeftGame()?.engineGame).toMatchObject({ stored: false, name: NAME.name });
-    vi.mocked(EngineGameStore.create).mockRestore();
-
-    const again = openPage();
-    expect(await again.open(readLeftGame()!)).toMatchObject({ ok: true, labels: NAME });
-    expect(again.view()).toEqual(before);
-    await again.pitches(1);
-    again.unmount();
-    await waitFor(async () => expect(await stored()).toBeDefined());
-    const left = readLeftGame()!;
-    await SaveStore.deleteSave(ID);
-    expect(await openPage().open(left)).toEqual({ ok: false, why: "missing" });
-  });
-
-  it("stores an answer before its result shows", async () => {
-    const page = openPage();
-    await page.start();
-    const decisionValues = { ...WATCHING.decisionValues, stealMinOfferPct: 0 };
-    const managing = { managerMode: true, decisionValues };
-    for (let i = 0; i < 600 && page.view().pendingDecision?.kind !== "steal"; i++) {
-      if (page.view().pendingDecision) await page.send({ type: "skip_decision" });
-      await page.pitches(1, managing);
-    }
-    const asked = page.view();
-    expect(asked.pendingDecision?.kind).toBe("steal");
-    // At this speed a game is stored once a second, which is as long as waitFor waits by itself.
-    await waitFor(async () => expect(await stored()).toEqual(asked), { timeout: 5_000 });
-
-    let finishWrite = () => {};
-    const keep = EngineGameStore.keep;
-    const slow = vi.spyOn(EngineGameStore, "keep").mockImplementation(async (...args) => {
-      await new Promise<void>((resolve) => (finishWrite = resolve));
-      return keep(...args);
-    });
-    await page.send({ type: "steal_attempt", payload: asked.pendingDecision });
-    await waitFor(() => expect(slow).toHaveBeenCalled());
-    expect(page.view().pendingDecision).toBeNull();
-    // Neither does the next pitch of a game at Instant speed.
-    await page.pitches(2, managing);
-    expect(page.view().pitchKey).toBe(asked.pitchKey);
-    slow.mockRestore();
-    await act(async () => finishWrite());
-    await waitFor(() => expect(page.view().pitchKey).toBe(asked.pitchKey + 1));
-  });
-
-  it.each(["an exhibition", "a league"])(
-    "tells an update whether %s game was kept, in either of its two places",
-    async (kind) => {
-      localStorage.clear();
-      vi.spyOn(console, "warn").mockImplementation(() => {});
-      const page = openPage();
-      await page.start(ID, kind === "a league" ? ID : undefined);
-      await page.now.keeper.saveNow();
-      const ask = async () => {
-        let isKept = false;
-        await act(async () => void (isKept = await askToKeepGame()));
-        return isKept;
-      };
-      const fail = () => {
-        throw new Error("full");
-      };
-      expect(await ask()).toBe(true);
-      const browser = [sessionStorage, localStorage].map((storage) =>
-        vi.spyOn(storage, "setItem").mockImplementation(fail),
-      );
-      await page.pitches(1);
-      expect(await ask()).toBe(true);
-      const database = vi.spyOn(EngineGameStore, "keep").mockImplementation(async () => fail());
-      await page.pitches(1);
-      expect(await ask()).toBe(false);
-      for (const storage of browser) storage.mockRestore();
-      expect(await ask()).toBe(true);
-      database.mockRestore();
-    },
-  );
-
-  it("says when a game can't be stored, and when it can again", async () => {
-    const page = openPage();
-    await page.start();
-    await page.now.keeper.saveNow();
-    vi.spyOn(console, "warn").mockImplementation(() => {});
-    vi.spyOn(EngineGameStore, "keep").mockRejectedValue(new Error("full"));
-    await page.pitches(2);
-    let id: string | null = "";
-    await act(async () => void (id = await page.now.keeper.saveNow()));
-    expect(id).toBeNull();
-    expect(page.now.keeper.notSaved).toBe("failed");
-    vi.mocked(EngineGameStore.keep).mockRestore();
-    await page.pitches(1);
-    await act(async () => void (id = await page.now.keeper.saveNow()));
-    expect(id).toBe(ID);
-    expect(page.now.keeper.notSaved).toBeNull();
-  });
-
-  it("waits for a slow save that the game itself has given up on", async () => {
-    const page = openPage();
-    await page.start();
-    await page.now.keeper.saveNow();
-    vi.spyOn(console, "warn").mockImplementation(() => {});
-    let answer = () => {};
-    const kept = { stored: true, unstored: [] } as const;
-    vi.spyOn(EngineGameStore, "keep").mockImplementation(
-      () => new Promise((resolve) => (answer = () => resolve({ ...kept, unstored: [] }))),
+  it("notes a league game for its schedule, from its start and at every half inning", () => {
+    const page = play(keeperOf("sg"), { seasonGameId: "sg" });
+    const notes = () => vi.mocked(writeSeasonGameProgress).mock.calls.length;
+    expect(writeSeasonGameProgress).toHaveBeenLastCalledWith(
+      expect.objectContaining({ setup: expect.objectContaining({ seasonGameId: "sg" }) }),
     );
-    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
-    let id: string | null = "";
-    const saving = page.now.keeper.saveNow().then((saved) => (id = saved));
-    await act(() => vi.advanceTimersByTimeAsync(MAX_WAIT_MS * 2));
-    expect(id).toBe("");
-    answer();
-    vi.useRealTimers();
-    await act(async () => void (await saving));
-    expect(id).toBe(ID);
-    vi.mocked(EngineGameStore.keep).mockRestore();
+    page.show(gameOf("sg", {}, { atBat: 1 }));
+    const before = notes();
+    page.show(gameOf("sg", {}, { atBat: 1, pitchKey: 2 }));
+    expect(notes()).toBe(before);
+    page.show(gameOf("sg", {}, { atBat: 0, inning: 2 }));
+    expect(notes()).toBe(before + 1);
+    expect(keepLeftGame).not.toHaveBeenCalled();
   });
 
-  it("gives up on a save when the database never answers", async () => {
-    const page = openPage();
-    await page.start();
-    await page.now.keeper.saveNow();
-    vi.spyOn(console, "warn").mockImplementation(() => {});
-    const never = () => new Promise<never>(() => {});
-    vi.spyOn(EngineGameStore, "keep").mockImplementation(never);
-    vi.spyOn(EngineGameStore, "read").mockImplementation(never);
-    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
-    let id: string | null = "";
-    const saving = page.now.keeper.saveNow().then((saved) => (id = saved));
-    await act(() => vi.advanceTimersByTimeAsync(MAX_WAIT_FOR_PRESS_MS));
-    vi.useRealTimers();
-    await act(async () => void (await saving));
-    expect(id).toBeNull();
-    expect(page.now.keeper.notSaved).toBe("failed");
-    vi.mocked(EngineGameStore.keep).mockRestore();
-    vi.mocked(EngineGameStore.read).mockRestore();
-  });
-
-  it("stores a game that takes the place of a save which another tab deleted", async () => {
-    vi.spyOn(console, "warn").mockImplementation(() => {});
-    const setup = { homeTeamId: "h", awayTeamId: "a", seed: "1", setup: {} as never };
-    for (const id of ["save_1", "save_2", "save_3"]) await SaveStore.createSave(setup, { id });
-    // This tab has seen the save, and doesn't hear that it is gone.
-    const seen = await db.saves.findOne("save_1").exec();
-    vi.spyOn(db.saves, "findOne").mockReturnValue({ exec: async () => seen } as never);
-    await removeStoredDoc(db.saves, "save_1", {});
-
-    const page = openPage();
-    await page.start();
-    await page.pitches(20);
-    await act(async () => void (await page.now.keeper.saveNow()));
-    expect(page.now.keeper.notSaved).toBeNull();
-    expect(await stored()).toEqual(page.view());
-  });
-
-  it("leaves a deleted game deleted until the player saves it again", async () => {
-    vi.spyOn(console, "warn").mockImplementation(() => {});
-    const page = openPage();
-    await page.start();
-    await page.pitches(30);
-    await page.now.keeper.saveNow();
-    await SaveStore.deleteSave(ID);
-    await page.pitches(1);
-    await waitFor(() => expect(page.now.keeper.notSaved).toBe("deleted"), { timeout: 3000 });
-    expect(await stored()).toBeUndefined();
-    window.dispatchEvent(new Event("pagehide"));
-    expect(readLeftGame()).toBeNull();
-    expect(await askToKeepGame()).toBe(false);
-
-    await act(async () => void (await page.now.keeper.saveNow()));
-    expect(await stored()).toEqual(page.view());
-    expect(page.now.keeper.notSaved).toBeNull();
+  it("stops storing with the page", () => {
+    const keeper = keeperOf("game");
+    play(keeper).unmount();
+    expect(keepLeftGame).toHaveBeenCalledOnce();
+    expect(keeper.stop).toHaveBeenCalledOnce();
   });
 
   it.each([
-    { when: "while the game stands still", pitches: 30 },
-    { when: "after the game", pitches: 2000 },
+    { noted: true, stored: true, kept: true },
+    { noted: false, stored: true, kept: true },
+    { noted: true, stored: false, kept: true },
+    { noted: false, stored: false, kept: false },
   ])(
-    "saves a deleted game again $when",
-    async ({ pitches }) => {
-      const page = openPage();
-      await page.start();
-      await page.pitches(pitches);
-      await page.now.keeper.saveNow();
-      await SaveStore.deleteSave(ID);
-      let id: string | null = null;
-      await act(async () => void (id = await page.now.keeper.saveNow()));
-      expect(id).toBe(ID);
-      expect(await stored()).toEqual(page.view());
+    "tells an update that a game was kept if either place has it: %o",
+    async ({ noted, stored, kept }) => {
+      vi.mocked(keepLeftGame).mockReturnValue(noted);
+      play(keeperOf("game", { flush: async () => stored }));
+      expect(await askToKeepGame()).toBe(kept);
     },
-    30_000,
   );
 
-  it("settles the game that was counted, not the one opened meanwhile", async () => {
-    const other = openPage();
-    await other.start("other");
-    await other.pitches(5);
-    other.unmount();
+  it("tells an update that a deleted game wasn't kept, and nothing of a finished one", async () => {
+    const deleted = play(keeperOf("game", { isGone: () => true, flush: async () => false }));
+    expect(await askToKeepGame()).toBe(false);
+    deleted.unmount();
+    play(keeperOf("over", { flush: async () => false }), { view: { gameOver: true } });
+    expect(await askToKeepGame()).toBe(true);
+  });
+});
 
-    const page = openPage();
-    await page.start();
-    await page.pitches(2000);
-    const counted = page.now.keeper.current()!;
-    await counted.flush();
-    await page.open({ id: "other" });
-    await counted.settle();
-    expect((await EngineGameStore.read(ID))?.status).toBe("settled");
-    await page.pitches(20);
-    await act(async () => void (await page.now.keeper.saveNow()));
-    expect((await EngineGameStore.read("other"))?.body.app.view).toEqual(page.view());
+describe("saving now", () => {
+  it("says when a game can't be stored, and when it can again", () => {
+    let isGone = false;
+    const page = play(keeperOf("game", { isGone: () => isGone }));
+    const tell = (works: boolean) => act(() => page.options().onSaving(works));
+    tell(false);
+    expect(page.result.current.notSaved).toBe("failed");
+    tell(true);
+    expect(page.result.current.notSaved).toBeNull();
+    isGone = true;
+    tell(false);
+    expect(page.result.current.notSaved).toBe("deleted");
   });
 
-  it("stores the game before when another one is opened, and keeps it when that fails", async () => {
-    const first = openPage();
-    await first.start("first");
-    await first.pitches(5);
-    first.unmount();
+  it("answers with the game's id, or with nothing when the database didn't take it", async () => {
+    const works = keeperOf("game");
+    expect(await save(play(works))).toBe("game");
+    expect(works.flush).toHaveBeenCalledWith(MAX_WAIT_FOR_PRESS_MS);
+    const exists = vi.fn(async () => true);
+    expect(await save(play(keeperOf("full", { flush: async () => false, exists })))).toBeNull();
+    // A database that didn't answer is asked nothing more.
+    expect(exists).not.toHaveBeenCalled();
+    expect(await save(mount())).toBeNull();
+  });
 
-    const page = openPage();
-    await page.start();
-    await page.pitches(7);
-    const before = page.view();
-    expect(await page.open({ id: "gone" })).toEqual({ ok: false, why: "missing" });
-    expect(page.view()).toBe(before);
-    await page.pitches(1);
-    const left = page.view();
-    await page.open({ id: "first" });
-    expect(page.view().gameInstanceId).toBe("first");
-    await waitFor(async () => expect(await stored()).toEqual(left));
+  it("stores a deleted game anew", async () => {
+    const gone = keeperOf("game", { exists: async () => false });
+    const page = play(gone);
+    const fresh = keeperOf("game");
+    page.begin.mockReturnValue(fresh);
+    expect(await save(page)).toBe("game");
+    expect(gone.drop).toHaveBeenCalledOnce();
+    expect(fresh.flush).toHaveBeenCalledOnce();
+    expect(page.result.current.current()).toBe(fresh);
   });
 });

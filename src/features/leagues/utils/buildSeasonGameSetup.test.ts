@@ -1,50 +1,87 @@
-/**
- * Unit tests for buildSeasonGameSetup.
- *
- * Uses fake-indexeddb + in-memory RxDB storage to verify the utility correctly
- * loads team docs, populates rosters, re-initialises the PRNG, and returns a
- * well-formed ExhibitionGameSetup.
- */
-import "fake-indexeddb/auto";
-
 import {
   BODY_WEIGHT_RULESET,
   CURRENT_RULESET_VERSION,
   MEASUREMENT_EFFECTS_RULESET,
-  parseLook,
+  type PlayerLook,
   scheduledTimeOfDay,
 } from "@blipit/league";
-import { customTeamToGameId } from "@feat/customTeams/adapters/customTeamAdapter";
-import { makeCustomTeamStore } from "@feat/customTeams/storage/customTeamStore";
 import { umpiresForSeasonGame } from "@feat/gameplay/umpires/assignUmpires";
 import { buildSetTeamsPayload } from "@feat/gameplay/utils/buildSetTeamsPayload";
-import { makeLeagueStore } from "@feat/league/storage/leagueStore";
-import type { SeasonGameRecord, SeasonTeamRecord } from "@feat/league/storage/types";
-import {
-  defaultPlayerWeightLb,
-  KG_PER_POUND,
-  playerWeightKg,
-} from "@shared/utils/playerMeasurements";
-import { getRxStorageMemory } from "rxdb/plugins/storage-memory";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { SeasonGameRecord, SeasonRecord, SeasonTeamRecord } from "@feat/league/storage/types";
+import { readStored } from "@feat/league/utils/seasonLock";
+import { defaultPlayerWeightLb, KG_PER_POUND } from "@shared/utils/playerMeasurements";
+import { reinitSeed } from "@shared/utils/rng";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { BallgameDb } from "@storage/db";
-import { makePlayer } from "@test/helpers/customTeams";
-import { createTestDb } from "@test/helpers/db";
-import { startEngineGame } from "@test/helpers/engine";
+import type { TeamWithRoster } from "@storage/types";
+import { makePlayer, makeTeam } from "@test/helpers/customTeams";
 
 import { buildSeasonGameSetup } from "./buildSeasonGameSetup";
+import { loadSeasonTeamRoster } from "./loadSeasonTeamRoster";
+import { starterChoices } from "./starterChoices";
 
-vi.mock("@shared/utils/rng", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@shared/utils/rng")>()),
+vi.mock(import("@shared/utils/rng"), async (importOriginal) => ({
+  ...(await importOriginal()),
   reinitSeed: vi.fn(),
 }));
+vi.mock(import("./loadSeasonTeamRoster"), () => ({ loadSeasonTeamRoster: vi.fn() }));
+vi.mock(import("./starterChoices"), () => ({ starterChoices: vi.fn() }));
+vi.mock(import("@feat/league/utils/seasonLock"), () => ({ readStored: vi.fn() }));
 
-import { reinitSeed } from "@shared/utils/rng";
+const homeCustomTeamId = "ct_home";
+const awayCustomTeamId = "ct_away";
 
-let db: BallgameDb;
-let homeCustomTeamId: string;
-let awayCustomTeamId: string;
+/** What is stored. The setup reads one season and the schedule of a season from the database. */
+let seasons: SeasonRecord[];
+let schedule: SeasonGameRecord[];
+let teams: TeamWithRoster[];
+const db = {
+  seasons: {
+    findOne: (id: string) => ({ exec: async () => seasons.find((s) => s.id === id) ?? null }),
+  },
+  seasonGames: {
+    find: ({ selector }: { selector: { seasonId: string } }) => ({
+      exec: async () => schedule.filter(({ seasonId }) => seasonId === selector.seasonId),
+    }),
+  },
+} as unknown as BallgameDb;
+
+const addSeason = (id: string, rulesetVersion: number) =>
+  seasons.push({
+    id,
+    name: "Spring",
+    status: "active",
+    createdAt: 1,
+    completedAt: null,
+    preset: "mini",
+    seasonLength: "sprint",
+    masterSeed: "seed",
+    leagues: [],
+    currentGameDay: 0,
+    rulesetVersion,
+    userCustomTeamId: null,
+  });
+
+/** A look as a season locks it in: how the player is built, and no face. */
+const lockedLook = (build: Partial<PlayerLook> = {}) => ({ height: 183, ...build }) as PlayerLook;
+
+const makeClub = (id: string, city: string, name: string) =>
+  makeTeam({
+    id,
+    city,
+    name,
+    roster: {
+      schemaVersion: 1,
+      lineup: Array.from({ length: 9 }, (_, i) =>
+        makePlayer({ id: `${id}_l${i}`, look: lockedLook({ bulk: 1, softness: 0.8 }) }),
+      ),
+      bench: [],
+      pitchers: [0, 1].map((i) =>
+        makePlayer({ id: `${id}_p${i}`, role: "pitcher", look: lockedLook({ weightKg: 100 }) }),
+      ),
+    },
+  });
 
 const makeSeasonTeamRecord = (
   id: string,
@@ -79,61 +116,19 @@ const makeSeasonGameRecord = (
   claimedBy: null,
 });
 
-beforeEach(async () => {
+beforeEach(() => {
   vi.clearAllMocks();
-  db = await createTestDb(getRxStorageMemory());
-
-  const store = makeCustomTeamStore(() => Promise.resolve(db));
-
-  homeCustomTeamId = await store.createCustomTeam({
-    name: "Home Team",
-    city: "Springfield",
-    roster: {
-      lineup: [
-        makePlayer({ name: "H1" }),
-        makePlayer({ name: "H2" }),
-        makePlayer({ name: "H3" }),
-        makePlayer({ name: "H4" }),
-        makePlayer({ name: "H5" }),
-        makePlayer({ name: "H6" }),
-        makePlayer({ name: "H7" }),
-        makePlayer({ name: "H8" }),
-        makePlayer({ name: "H9" }),
-      ],
-      bench: [makePlayer({ name: "HB1" })],
-      pitchers: [
-        makePlayer({
-          name: "HP1",
-          role: "pitcher",
-          pitching: { velocity: 55, control: 55, movement: 50, stamina: 70 },
-        }),
-      ],
-    },
-  });
-
-  awayCustomTeamId = await store.createCustomTeam({
-    name: "Away Team",
-    city: "Shelbyville",
-    roster: {
-      lineup: [
-        makePlayer({ name: "A1" }),
-        makePlayer({ name: "A2" }),
-        makePlayer({ name: "A3" }),
-        makePlayer({ name: "A4" }),
-        makePlayer({ name: "A5" }),
-        makePlayer({ name: "A6" }),
-        makePlayer({ name: "A7" }),
-        makePlayer({ name: "A8" }),
-        makePlayer({ name: "A9" }),
-      ],
-      bench: [],
-      pitchers: [makePlayer({ name: "AP1", role: "pitcher" })],
-    },
-  });
-});
-
-afterEach(async () => {
-  await db.close();
+  seasons = [];
+  schedule = [];
+  teams = [
+    makeClub(homeCustomTeamId, "Springfield", "Home Team"),
+    makeClub(awayCustomTeamId, "Shelbyville", "Away Team"),
+  ];
+  vi.mocked(loadSeasonTeamRoster).mockImplementation(
+    async (_, { customTeamId }) => teams.find(({ id }) => id === customTeamId) ?? null,
+  );
+  vi.mocked(starterChoices).mockResolvedValue([]);
+  vi.mocked(readStored).mockResolvedValue([]);
 });
 
 describe("buildSeasonGameSetup", () => {
@@ -226,62 +221,86 @@ describe("buildSeasonGameSetup", () => {
 
     const setup = await buildSeasonGameSetup(db, game, homeSeasonTeam, awaySeasonTeam, null);
 
-    expect(setup.playerOverrides.homeOrder).toHaveLength(9);
-    expect(setup.playerOverrides.awayOrder).toHaveLength(9);
-    expect(setup.playerOverrides.homePitchers).toHaveLength(1);
-    expect(setup.playerOverrides.awayPitchers).toHaveLength(1);
+    const idsOf = (players: { id: string }[]) => players.map(({ id }) => id);
+    const [home, away] = teams.map(({ roster }) => roster);
+    expect(setup.playerOverrides.homeOrder).toEqual(idsOf(home.lineup));
+    expect(setup.playerOverrides.awayOrder).toEqual(idsOf(away.lineup));
+    expect(setup.playerOverrides.homePitchers).toEqual(idsOf(home.pitchers));
+    expect(setup.playerOverrides.awayPitchers).toEqual(idsOf(away.pitchers));
   });
 
-  it.each([
-    { version: MEASUREMENT_EFFECTS_RULESET - 1, measurementsApply: false },
-    { version: MEASUREMENT_EFFECTS_RULESET, measurementsApply: true },
-  ])(
-    "keeps measurement effects consistent with season ruleset $version",
-    async ({ version, measurementsApply }) => {
-      await db.seasons.insert({
-        id: "season-1",
-        name: "Spring",
-        status: "active",
-        createdAt: 1,
-        completedAt: null,
-        preset: "mini",
-        seasonLength: "sprint",
-        masterSeed: "seed",
-        leagues: [],
-        currentGameDay: 0,
-        rulesetVersion: version,
-        userCustomTeamId: null,
-      });
+  it("starts the pitcher who was chosen, or the next in turn when that one isn't rested", async () => {
+    const home = makeSeasonTeamRecord("st-home", "season-1", homeCustomTeamId);
+    const away = makeSeasonTeamRecord("st-away", "season-1", awayCustomTeamId);
+    const game = makeSeasonGameRecord("st-home", "st-away");
+    const choice = {
+      name: "Alice",
+      daysSincePitching: 5,
+      readyIn: 0,
+      isRested: true,
+      isNext: false,
+    };
+    const isSecondRested = async (isRested: boolean) => {
+      vi.mocked(starterChoices).mockImplementation(async (_, __, { id }) => [
+        { ...choice, id: `${id}_p0`, isNext: true },
+        { ...choice, id: `${id}_p1`, isRested },
+      ]);
+      const chosen: [null, string] = [null, `${homeCustomTeamId}_p1`];
+      const setup = await buildSeasonGameSetup(db, game, home, away, 1, chosen);
+      return setup.playerOverrides.startingPitcherIdx;
+    };
+    expect(await isSecondRested(true)).toEqual([0, 1]);
+    expect(await isSecondRested(false)).toEqual([0, 0]);
+  });
+
+  it("says how rested each pitcher is", async () => {
+    vi.mocked(readStored).mockImplementation(async (_, { seasonTeamId }) =>
+      seasonTeamId === "st-home"
+        ? [{ playerId: `${homeCustomTeamId}_p1`, pitcherAvailability: 0.4 }]
+        : [],
+    );
+    const home = makeSeasonTeamRecord("st-home", "season-1", homeCustomTeamId);
+    const away = makeSeasonTeamRecord("st-away", "season-1", awayCustomTeamId);
+    const game = makeSeasonGameRecord("st-home", "st-away");
+    const { playerOverrides } = await buildSeasonGameSetup(db, game, home, away, null);
+    expect(playerOverrides.home[`${homeCustomTeamId}_p1`].condition).toBe(0.4);
+    expect(playerOverrides.home[`${homeCustomTeamId}_p0`].condition).toBeUndefined();
+    expect(playerOverrides.away[`${awayCustomTeamId}_p1`].condition).toBeUndefined();
+  });
+
+  it.each([MEASUREMENT_EFFECTS_RULESET - 1, 1])(
+    "leaves measurements out of a season with ruleset %i",
+    async (version) => {
+      addSeason("season-1", version);
       const home = makeSeasonTeamRecord("st-home", "season-1", homeCustomTeamId);
       const away = makeSeasonTeamRecord("st-away", "season-1", awayCustomTeamId);
-      const setup = await buildSeasonGameSetup(
-        db,
-        makeSeasonGameRecord(home.id, away.id),
-        home,
-        away,
-        null,
-      );
-      const store = makeCustomTeamStore(() => Promise.resolve(db));
+      const game = makeSeasonGameRecord("st-home", "st-away");
+      const { playerOverrides } = await buildSeasonGameSetup(db, game, home, away, null);
+      const players = Object.values({ ...playerOverrides.home, ...playerOverrides.away });
+      expect(players).toHaveLength(22);
+      for (const player of players) expect(player.physical).toBeUndefined();
+    },
+  );
 
-      for (const [teamId, overrides] of [
-        [homeCustomTeamId, setup.playerOverrides.home],
-        [awayCustomTeamId, setup.playerOverrides.away],
+  it.each([MEASUREMENT_EFFECTS_RULESET, BODY_WEIGHT_RULESET, CURRENT_RULESET_VERSION])(
+    "takes each player's build into account from the body weight ruleset on (%i)",
+    async (version) => {
+      addSeason("season-1", version);
+      const home = makeSeasonTeamRecord("st-home", "season-1", homeCustomTeamId);
+      const away = makeSeasonTeamRecord("st-away", "season-1", awayCustomTeamId);
+      const game = makeSeasonGameRecord("st-home", "st-away");
+      const { playerOverrides } = await buildSeasonGameSetup(db, game, home, away, null);
+      const byHeight = defaultPlayerWeightLb(183) * KG_PER_POUND;
+      for (const [side, id] of [
+        ["home", homeCustomTeamId],
+        ["away", awayCustomTeamId],
       ] as const) {
-        const team = (await store.getCustomTeam(teamId))!;
-        for (const player of [team.roster.lineup[0], team.roster.pitchers[0]]) {
-          const physical = overrides[player.id].physical;
-          if (measurementsApply) {
-            const look = parseLook(player.look)!;
-            expect(physical).toEqual({
-              heightCm: look.height,
-              weightKg: expect.any(Number),
-            });
-            if (version < BODY_WEIGHT_RULESET) {
-              expect(physical!.weightKg).toBe(defaultPlayerWeightLb(look.height) * KG_PER_POUND);
-            }
-          } else {
-            expect(physical).toBeUndefined();
-          }
+        const { physical } = playerOverrides[side][`${id}_l0`];
+        if (version < BODY_WEIGHT_RULESET) {
+          expect(physical).toEqual({ heightCm: 183, weightKg: byHeight });
+        } else {
+          expect(physical).toMatchObject({ heightCm: 183, bulk: 1, softness: 0.8 });
+          expect(physical!.weightKg).toBeGreaterThan(byHeight + 5);
         }
       }
     },
@@ -289,51 +308,19 @@ describe("buildSeasonGameSetup", () => {
 
   const snapshots = [MEASUREMENT_EFFECTS_RULESET, BODY_WEIGHT_RULESET, CURRENT_RULESET_VERSION];
   it.each(snapshots)("keeps version-%i weights with no build recorded", async (version) => {
-    await db.seasons.insert({
-      id: "season-1",
-      name: "Spring",
-      status: "active",
-      createdAt: 1,
-      completedAt: null,
-      preset: "mini",
-      seasonLength: "sprint",
-      masterSeed: "seed",
-      leagues: [],
-      currentGameDay: 0,
-      rulesetVersion: version,
-      userCustomTeamId: null,
-    });
-    const store = makeCustomTeamStore(() => Promise.resolve(db));
-    const records = await Promise.all(
-      [homeCustomTeamId, awayCustomTeamId].map(async (teamId, index) => {
-        const team = (await store.getCustomTeam(teamId))!;
-        const lineup = team.roster.lineup.map((player) => ({
-          ...player,
-          look: { height: 183 },
-        }));
-        const pitchers = team.roster.pitchers.map((player) => ({
-          ...player,
-          look: { height: 183, weightKg: 100 },
-        }));
-        return {
-          ...makeSeasonTeamRecord(`st-${index}`, "season-1", teamId),
-          rosterSnapshot: { ...team, lineup, pitchers },
-        };
-      }),
-    );
-    const [home, away] = records;
-    const setup = await buildSeasonGameSetup(
-      db,
-      makeSeasonGameRecord(home.id, away.id),
-      home,
-      away,
-      null,
-    );
-    for (const [record, side] of [
-      [home, "home"],
-      [away, "away"],
+    addSeason("season-1", version);
+    for (const { roster } of teams) {
+      roster.lineup = roster.lineup.map((player) => ({ ...player, look: lockedLook() }));
+    }
+    const home = makeSeasonTeamRecord("st-home", "season-1", homeCustomTeamId);
+    const away = makeSeasonTeamRecord("st-away", "season-1", awayCustomTeamId);
+    const game = makeSeasonGameRecord("st-home", "st-away");
+    const setup = await buildSeasonGameSetup(db, game, home, away, null);
+    for (const [{ roster }, side] of [
+      [teams[0], "home"],
+      [teams[1], "away"],
     ] as const) {
-      const { lineup, pitchers } = record.rosterSnapshot;
+      const { lineup, pitchers } = roster;
       expect(setup.playerOverrides[side][lineup[0].id].physical).toEqual({
         heightCm: 183,
         weightKg: defaultPlayerWeightLb(183) * KG_PER_POUND,
@@ -345,135 +332,13 @@ describe("buildSeasonGameSetup", () => {
     }
   });
 
-  it("freezes body-derived measurements at enrollment and excludes them in older rules", async () => {
-    const teamStore = makeCustomTeamStore(() => Promise.resolve(db));
-    const sample = (await teamStore.getCustomTeam(homeCustomTeamId))!;
-    const look = {
-      ...parseLook(sample.roster.lineup[0].look)!,
-      height: 200,
-      bulk: 1,
-      softness: 0.8,
-      weightKg: 115,
-    };
-    const positions = ["C", "1B", "2B", "3B", "SS", "LF", "CF", "RF", "DH"] as const;
-    const additionalTeamIds = await Promise.all(
-      Array.from({ length: 8 }, (_, teamIndex) =>
-        teamStore.createCustomTeam({
-          name: `League Team ${teamIndex}`,
-          roster: {
-            lineup: positions.map((position, playerIndex) =>
-              makePlayer({ name: `Batter ${teamIndex}-${playerIndex}`, position, look }),
-            ),
-            bench: [
-              makePlayer({
-                name: `Reserve ${teamIndex}`,
-                look: { ...look, bulk: -0.5, softness: 0 },
-              }),
-            ],
-            pitchers: [makePlayer({ name: `Pitcher ${teamIndex}`, role: "pitcher", look })],
-          },
-        }),
-      ),
-    );
-    const leagueStore = makeLeagueStore(() => Promise.resolve(db));
-    const season = await leagueStore.createSeason({
-      name: "Measurement Season",
-      masterSeed: "measurement-season-seed",
-      preset: "mini",
-      seasonLength: "sprint",
-      leagues: [
-        {
-          id: "league-1",
-          name: "Test League",
-          teamIds: additionalTeamIds,
-          dhEnabled: false,
-        },
-      ],
-    });
-    expect(season.rulesetVersion).toBe(CURRENT_RULESET_VERSION);
-
-    const seasonTeams = await leagueStore.getSeasonTeams(season.id);
-    const game = (await leagueStore.getSeasonGames(season.id))[0];
-    const home = seasonTeams.find(({ id }) => id === game.homeSeasonTeamId)!;
-    const away = seasonTeams.find(({ id }) => id === game.awaySeasonTeamId)!;
-    const setup = await buildSeasonGameSetup(db, game, home, away, null);
-    expect(setup.disableSave).toBe(true);
-
-    for (const [seasonTeam, side] of [
-      [home, "home"],
-      [away, "away"],
-    ] as const) {
-      const team = (await teamStore.getCustomTeam(seasonTeam.customTeamId))!;
-      const snapshot = seasonTeam.rosterSnapshot as {
-        lineup: Array<{ id: string; look?: Record<string, unknown> }>;
-        bench: Array<{ id: string; look?: Record<string, unknown> }>;
-        pitchers: Array<{ id: string; look?: Record<string, unknown> }>;
-      };
-      for (const [player, savedPlayer] of [
-        [team.roster.lineup[0], snapshot.lineup[0]],
-        [team.roster.bench![0], snapshot.bench[0]],
-        [team.roster.pitchers[0], snapshot.pitchers[0]],
-      ] as const) {
-        const look = parseLook(player.look)!;
-        expect(savedPlayer.id).toBe(player.id);
-        expect(savedPlayer.look).toEqual({
-          height: look.height,
-          weightKg: playerWeightKg(look),
-          bulk: look.bulk,
-          softness: look.softness,
-        });
-        expect(savedPlayer.look).not.toHaveProperty("face");
-        expect(savedPlayer.look).not.toHaveProperty("beard");
-        expect(setup.playerOverrides[side][player.id].physical).toEqual({
-          heightCm: look.height,
-          weightKg: savedPlayer.look!.weightKg,
-          bulk: look.bulk,
-          softness: look.softness,
-        });
-      }
-    }
-
-    await (await db.seasons.findOne(season.id).exec())!.patch({
-      rulesetVersion: MEASUREMENT_EFFECTS_RULESET - 1,
-    });
-    const oldRulesSetup = await buildSeasonGameSetup(db, game, home, away, null);
-    const currentGame = startEngineGame(183, buildSetTeamsPayload(setup));
-    const oldRulesGame = startEngineGame(183, buildSetTeamsPayload(oldRulesSetup));
-    for (const [seasonTeam, side] of [
-      [home, "home"],
-      [away, "away"],
-    ] as const) {
-      const snapshot = seasonTeam.rosterSnapshot as {
-        lineup: Array<{ id: string }>;
-        bench: Array<{ id: string }>;
-        pitchers: Array<{ id: string }>;
-      };
-      const teamIndex = side === "away" ? 0 : 1;
-      const current = currentGame.session().running.game.setup.teams[teamIndex].players;
-      const old = oldRulesGame.session().running.game.setup.teams[teamIndex].players;
-      for (const { id } of [snapshot.lineup[0], snapshot.bench[0], snapshot.pitchers[0]]) {
-        expect(oldRulesSetup.playerOverrides[side][id].physical).toBeUndefined();
-        expect(current[id].body).toEqual(setup.playerOverrides[side][id].physical);
-        expect(old[id].body).toBeUndefined();
-      }
-      for (const { id } of [snapshot.lineup[0], snapshot.pitchers[0]]) {
-        expect(current[id].ratings.power - old[id].ratings.power).toBeCloseTo(1.5);
-        expect(current[id].ratings.speed - old[id].ratings.speed).toBeCloseTo(-1.5);
-      }
-    }
-    currentGame.pitch();
-    oldRulesGame.pitch();
-    expect(currentGame.events().length).toBeGreaterThan(0);
-    expect(oldRulesGame.events().length).toBeGreaterThan(0);
-  });
-
   it("staffs the game from its place in the season schedule", async () => {
     const homeSeasonTeam = makeSeasonTeamRecord("st-home", "season-1", homeCustomTeamId);
     const awaySeasonTeam = makeSeasonTeamRecord("st-away", "season-1", awayCustomTeamId);
     const opener = makeSeasonGameRecord("st-home", "st-away");
     const nextDay = { ...opener, id: "game-2", gameDay: 1 };
     const sameDay = { ...opener, id: "game-3", seriesId: "series-0" };
-    await db.seasonGames.bulkInsert([opener, nextDay, sameDay]);
+    schedule = [opener, nextDay, sameDay];
 
     const umpiresFor = async (game: SeasonGameRecord) =>
       (await buildSeasonGameSetup(db, game, homeSeasonTeam, awaySeasonTeam, null)).umpires!;
@@ -484,8 +349,8 @@ describe("buildSeasonGameSetup", () => {
     expect(otherCrew).not.toContain(first.plate.id);
 
     // Another season's games must not change who works this one.
-    await db.seasonGames.bulkInsert(
-      ["a", "b", "c"].map((s) => ({
+    schedule.push(
+      ...["a", "b", "c"].map((s) => ({
         ...opener,
         id: `other-${s}`,
         seasonId: "season-0",
@@ -496,24 +361,21 @@ describe("buildSeasonGameSetup", () => {
   });
 
   it("draws the umpires from the season's seed, or from its ID when it began that way", async () => {
-    const plateIn = async (id: string, masterSeed: string, rulesetVersion: number) => {
-      await db.seasons.insert({
-        ...{ id, masterSeed, rulesetVersion, name: id, status: "active", createdAt: 1 },
-        ...{ preset: "mini", seasonLength: "sprint", leagues: [], currentGameDay: 0 },
-      });
-      const teams = ["st-home", "st-away"].map((team, i) =>
+    const plateIn = async (id: string, rulesetVersion: number) => {
+      addSeason(id, rulesetVersion);
+      const sides = ["st-home", "st-away"].map((team, i) =>
         makeSeasonTeamRecord(team, id, i ? awayCustomTeamId : homeCustomTeamId),
       );
       const game = { ...makeSeasonGameRecord("st-home", "st-away"), id: `sg-${id}`, seasonId: id };
-      await db.seasonGames.upsert(game);
-      return (await buildSeasonGameSetup(db, game, teams[0], teams[1], null)).umpires;
+      schedule = [game];
+      return (await buildSeasonGameSetup(db, game, sides[0], sides[1], null)).umpires;
     };
     const game = { seriesId: "series-1", gameDay: 0 };
     const by = (seasonKey: string) => umpiresForSeasonGame({ seasonKey, game, schedule: [game] });
     expect(by("seed")).not.toEqual(by("s_old"));
 
-    expect(await plateIn("s_new", "seed", CURRENT_RULESET_VERSION)).toEqual(by("seed"));
-    expect(await plateIn("s_old", "seed", 5)).toEqual(by("s_old"));
+    expect(await plateIn("s_new", CURRENT_RULESET_VERSION)).toEqual(by("seed"));
+    expect(await plateIn("s_old", 5)).toEqual(by("s_old"));
   });
 
   it("throws if home team doc is missing from the DB", async () => {
@@ -534,21 +396,5 @@ describe("buildSeasonGameSetup", () => {
     await expect(
       buildSeasonGameSetup(db, game, homeSeasonTeam, badAwaySeasonTeam, null),
     ).rejects.toThrow(/nonexistent-team-id/);
-  });
-
-  it("plays with the saved teams, so everyone looks as they do in an exhibition game", async () => {
-    const [home, away] = [
-      makeSeasonTeamRecord("st-home", "season-1", homeCustomTeamId),
-      makeSeasonTeamRecord("st-away", "season-1", awayCustomTeamId),
-    ];
-    const game = makeSeasonGameRecord("st-home", "st-away");
-    const setup = await buildSeasonGameSetup(db, game, home, away, null);
-    // 3D finds a team, and how its players look, by these ids in both kinds of game.
-    const store = makeCustomTeamStore(() => Promise.resolve(db));
-    const team = (await store.getCustomTeam(homeCustomTeamId))!;
-    expect(setup.homeTeam).toBe(customTeamToGameId(team));
-    const ids = team.roster.lineup.map(({ id }) => id);
-    expect(setup.playerOverrides.homeOrder).toEqual(ids);
-    expect(team.roster.lineup.every(({ look }) => parseLook(look))).toBe(true);
   });
 });

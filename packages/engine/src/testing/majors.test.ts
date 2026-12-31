@@ -1,66 +1,55 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
-import { takeTurn } from "../../takeTurn";
-import {
-  MAJORS,
-  outOfRange,
-  type Season,
-  seasonTable,
-  SeasonTally,
-  TEAM_KINDS,
-  testSetup,
-} from "./index";
+import type { BatterLine } from "../contract";
+import { startRunning } from "../save";
+import { createGame } from "../steps";
+import { MAJORS, outOfRange, type Season, seasonTable, SeasonTally } from "./majors";
+import { playGame } from "./run";
+import { testSetup } from "./teams";
 
-/**
- * `ENGINE_GAMES=1500` measures closely and prints the table. Fewer games leave more to luck, which
- * the check allows for. Real league teams are measured the same way in the app, in
- * `engineAdapter/majors.test.ts`.
- */
-const GAMES = Number(process.env.ENGINE_GAMES ?? 60);
+vi.mock("./run", () => ({ playGame: vi.fn() }));
 
-describe("a season of games", () => {
-  const seasons: Record<string, Season> = {};
-  it.each([
-    ["average", 8],
-    ["generated", TEAM_KINDS.generated],
-  ] as const)(
-    "between %s teams has the numbers of the majors",
-    async (kind, spread) => {
-      const tally = new SeasonTally();
-      for (let seed = 1; seed <= GAMES; seed++) {
-        await takeTurn();
-        tally.play(testSetup(seed, { spread }));
-      }
-      seasons[kind] = tally.sum();
-      if (GAMES >= 1000) process.stdout.write(`${seasonTable(seasons)}\n`);
-      expect(outOfRange(seasons[kind], GAMES >= 1000 ? 1 : 3)).toEqual([]);
-    },
-    60_000 + GAMES * 3000,
-  );
+describe("adding games up", () => {
+  const none: BatterLine = {
+    ...{ pa: 0, ab: 0, r: 0, h: 0, doubles: 0, triples: 0, hr: 0, rbi: 0, bb: 0, ibb: 0 },
+    ...{ hbp: 0, so: 0, sb: 0, cs: 0, sf: 0, sh: 0 },
+  };
+  /** A game that is over, with these lines in the books of the two teams. */
+  const finished = (away: Partial<BatterLine>[], home: Partial<BatterLine>[]) => {
+    const running = startRunning(createGame(testSetup(1)));
+    for (const [side, lines] of [away, home].entries())
+      running.book.teams[side]!.batters = Object.fromEntries(
+        lines.map((line, i) => [`${side}-${i}`, { ...none, ...line }]),
+      );
+    return running;
+  };
 
   it("counts both teams in each game and weights rates by opportunities", () => {
+    vi.mocked(playGame)
+      .mockReturnValueOnce(
+        finished(
+          [
+            { pa: 4, ab: 3, h: 1, bb: 1 },
+            { pa: 5, ab: 5, so: 2 },
+          ],
+          [],
+        ),
+      )
+      .mockReturnValueOnce(finished([{ pa: 1, ab: 1, so: 1 }], [{ pa: 10, ab: 8, h: 4, bb: 2 }]));
     const tally = new SeasonTally();
-    const totals = { pa: 0, h: 0, bb: 0, so: 0 };
-    for (const seed of [3, 17]) {
-      const { book } = tally.play(testSetup(seed));
-      for (const team of book.teams) {
-        for (const batter of Object.values(team.batters)) {
-          totals.pa += batter.pa;
-          totals.h += batter.h;
-          totals.bb += batter.bb;
-          totals.so += batter.so;
-        }
-      }
-    }
+    tally.play(testSetup(1));
+    tally.play(testSetup(2));
     const season = tally.sum();
-    expect(season.plateAppearances.value).toBe(totals.pa / 4);
-    expect(season.hits.value).toBe(totals.h / 4);
-    expect(season.walksPerGame.value).toBe(totals.bb / 4);
-    expect(season.strikeoutsPerGame.value).toBe(totals.so / 4);
-    expect(season.walks.value).toBe(totals.bb / totals.pa);
-    expect(season.strikeouts.value).toBe(totals.so / totals.pa);
+    expect(season.plateAppearances.value).toBe(20 / 4);
+    expect(season.hits.value).toBe(5 / 4);
+    expect(season.walksPerGame.value).toBe(3 / 4);
+    expect(season.strikeoutsPerGame.value).toBe(3 / 4);
+    expect(season.walks.value).toBe(3 / 20);
+    expect(season.strikeouts.value).toBe(3 / 20);
   });
+});
 
+describe("the ranges of the majors", () => {
   it("is out of range when a number moves too far, and says which", () => {
     const real = Object.fromEntries(
       Object.entries(MAJORS).map(([name, { majors }]) => [name, { value: majors, luck: 0.001 }]),

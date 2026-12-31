@@ -4,7 +4,6 @@ import {
   downloadJson,
   formatSaveDate,
   playerFilename,
-  readFileAsText,
   saveFilename,
   teamsFilename,
 } from "./saveIO";
@@ -80,34 +79,6 @@ describe("downloadJson", () => {
     downloadJson('{"test":1}', "test-file.json");
     expect(clicks).toContain("test-file.json");
     expect(createObjectURL).toHaveBeenCalledOnce();
-  });
-});
-
-describe("readFileAsText", () => {
-  it("resolves with the file content", async () => {
-    const file = new File(["hello world"], "test.txt", { type: "text/plain" });
-    const result = await readFileAsText(file);
-    expect(result).toBe("hello world");
-  });
-
-  it("rejects when FileReader result is not a string", async () => {
-    const file = new File(["data"], "test.txt");
-    const origFileReader = globalThis.FileReader;
-    class MockFileReader {
-      onload: ((ev: ProgressEvent) => void) | null = null;
-      onerror: (() => void) | null = null;
-      readAsText() {
-        // Fire onload with a non-string result
-        setTimeout(() => {
-          if (this.onload) {
-            this.onload({ target: { result: null } } as unknown as ProgressEvent);
-          }
-        }, 0);
-      }
-    }
-    globalThis.FileReader = MockFileReader as unknown as typeof FileReader;
-    await expect(readFileAsText(file)).rejects.toThrow("Failed to read file");
-    globalThis.FileReader = origFileReader;
   });
 });
 

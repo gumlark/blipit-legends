@@ -1,125 +1,95 @@
+import { existsSync } from "node:fs";
+import path from "node:path";
 import { describe, expect, it } from "vitest";
 
-import { vitestArguments as broadcastArguments } from "../../scripts/broadcast-tests.mjs";
 import { deal, listTests, toTryAgain } from "../../scripts/browser-tests.mjs";
-import long from "../../scripts/long-unit-tests.json";
-import { split, vitestArguments } from "../../scripts/unit-tests.mjs";
+import SECONDS from "../../scripts/integration-seconds.json";
+import {
+  isIntegration,
+  listFiles,
+  readSeconds,
+  split,
+  vitestRuns,
+} from "../../scripts/integration-tests.mjs";
+import { vitestRuns as unitRuns } from "../../scripts/unit-tests.mjs";
+import older from "../../scripts/unit-tests-with-3d.json";
 
-const LONG = { "src/a.test.ts": 50, "src/b.test.ts": 40, "src/c.test.ts": 30, "src/d.test.ts": 5 };
+const ROOT = path.resolve(import.meta.dirname, "../..");
 
-describe("the unit tests in parts", () => {
-  it("puts every long file in one part, and makes the parts about equally long", () => {
+const LONG = {
+  "src/a.integration.test.ts": 50,
+  "packages/broadcast/src/b.integration.test.ts": 40,
+  "src/c.integration.test.tsx": 30,
+  "src/d.integration.test.ts": 5,
+};
+
+describe("the integration tests in parts", () => {
+  it("puts every file in one part, and makes the parts about equally long", () => {
     expect(split(LONG, 3)).toEqual([
-      ["src/a.test.ts"],
-      ["src/b.test.ts"],
-      ["src/c.test.ts", "src/d.test.ts"],
+      ["src/a.integration.test.ts"],
+      ["packages/broadcast/src/b.integration.test.ts"],
+      ["src/c.integration.test.tsx", "src/d.integration.test.ts"],
     ]);
   });
 
-  describe("the broadcast unit tests in parts", () => {
-    const broadcastLong = {
-      "src/a.test.ts": 50,
-      "src/b.test.ts": 40,
-      "src/c.test.ts": 30,
-    };
-
-    it("excludes every long package test from coverage", () => {
-      expect(broadcastArguments(["counted"], broadcastLong)).toEqual([
-        "run",
-        "--coverage",
-        "--exclude=src/a.test.ts",
-        "--exclude=src/b.test.ts",
-        "--exclude=src/c.test.ts",
-      ]);
+  it("runs the files of each folder from there, with its own configuration", () => {
+    expect(vitestRuns(["1/1", "--changed=HEAD^1"], LONG)).toEqual({
+      app: [
+        ...["run", "a.integration.test.ts", "c.integration.test.tsx", "d.integration.test.ts"],
+        "--changed=HEAD^1",
+      ],
+      broadcast: ["run", "src/b.integration.test.ts", "--changed=HEAD^1"],
     });
-
-    it("balances long package tests", () => {
-      expect(broadcastArguments(["long", "2/3"], broadcastLong)).toEqual(["run", "src/b.test.ts"]);
-    });
-
-    it("allows coverage options shared by counted and long shards", () => {
-      expect(broadcastArguments(["counted", "--coverage"], {})).toEqual(["run", "--coverage"]);
-      expect(broadcastArguments(["long", "1/3", "--coverage"], broadcastLong)).toEqual([
-        "run",
-        "src/a.test.ts",
-        "--coverage",
-      ]);
-    });
-
-    it("runs each long package file once across the shards", () => {
-      const listed = Object.fromEntries(
-        Object.entries(long)
-          .filter(([file]) => file.startsWith("packages/broadcast/"))
-          .map(([file, seconds]) => [file.slice("packages/broadcast/".length), seconds]),
-      );
-      const parts = Array.from({ length: 6 }, (_, index) =>
-        broadcastArguments(["long", `${index + 1}/6`], listed),
-      );
-      expect(parts.every(Boolean)).toBe(true);
-      expect(
-        parts
-          .filter(Boolean)
-          .flatMap((args) => args?.slice(1) ?? [])
-          .sort(),
-      ).toEqual(Object.keys(listed).sort());
-      const totals = parts
-        .filter(Boolean)
-        .map((args) => (args ?? []).slice(1).reduce((sum, file) => sum + listed[file], 0));
-      const slowest = Math.max(...totals);
-      const fastest = Math.min(...totals);
-      // One file can force a part longer than the others. Past a fifth, split that file
-      // or add a part: the pull request waits for the slowest one.
-      expect(slowest).toBeLessThanOrEqual(fastest * 1.2);
-    });
-
-    it("refuses an invalid package test part", () => {
-      expect(() => broadcastArguments(["long", "3/2"], broadcastLong)).toThrow(/which part/);
-    });
-  });
-
-  it("counts the coverage of all the others", () => {
-    expect(vitestArguments(["counted", "--reporter=dot"], { "src/a.test.ts": 50 })).toEqual([
-      "run",
-      "--coverage",
-      "--exclude=a.test.ts",
-      "--reporter=dot",
-    ]);
-  });
-
-  it("counts no coverage when only some tests run", () => {
-    expect(vitestArguments(["counted", "--changed=HEAD^1"], {})).toEqual([
-      "run",
-      "--changed=HEAD^1",
-    ]);
-  });
-
-  it("runs a part of the long files", () => {
-    expect(vitestArguments(["long", "3/3", "--changed=HEAD^1"], LONG)).toEqual([
-      "run",
-      "src/c.test.ts",
-      "src/d.test.ts",
-      "--changed=HEAD^1",
-    ]);
-  });
-
-  it("uses only long files of the app, because counted tests run from the app root", () => {
-    const appLong = Object.keys(long).filter((file) => file.startsWith("src/"));
-    const counted = vitestArguments(["counted"], long) ?? [];
-    const excluded = counted.filter((arg) => arg.startsWith("--exclude="));
-    expect(excluded).toHaveLength(appLong.length);
-    expect(excluded.some((arg) => arg.includes("packages/broadcast/"))).toBe(false);
   });
 
   it("runs nothing, rather than everything, for a part without files", () => {
-    expect(vitestArguments(["long", "2/2"], { "src/a.test.ts": 50 })).toBeNull();
+    expect(vitestRuns(["2/2"], { "src/a.integration.test.ts": 50 })).toEqual({});
   });
 
-  it.each([[[]], [["long"]], [["long", "4/3"]], [["long", "0/3"]], [["counts"]]])(
-    "refuses %j",
-    (args) => {
-      expect(() => vitestArguments(args, LONG)).toThrow(/which part/);
-    },
-  );
+  it.each([undefined, "", "4/3", "0/3", "long 1/3"])("refuses %j", (part) => {
+    expect(() => vitestRuns([part], LONG)).toThrow(/which part/);
+  });
+
+  it("finds the files itself, so that one that nobody listed runs too", () => {
+    const files = listFiles();
+    expect(files.length).toBeGreaterThan(200);
+    expect(files.every(isIntegration)).toBe(true);
+    expect(Object.keys(readSeconds(["src/new.integration.test.ts"]))).toHaveLength(1);
+  });
+
+  it("lists the seconds only of files that are there", () => {
+    const listed = Object.entries(readSeconds()).filter(([, seconds]) => seconds !== 4);
+    expect(listed.length).toBe(Object.keys(SECONDS).length);
+  });
+});
+
+describe("the unit tests", () => {
+  it("run in every folder, without the integration tests", () => {
+    const runs = unitRuns(["--coverage", "--reporter=dot"]);
+    expect(Object.keys(runs)).toEqual(
+      expect.arrayContaining(["app", "broadcast", "engine", "league", "physics", "scene3d"]),
+    );
+    for (const args of Object.values(runs)) {
+      expect(args).toEqual([
+        "run",
+        "--exclude=**/*.integration.test.{ts,tsx}",
+        "--coverage",
+        "--reporter=dot",
+      ]);
+    }
+  });
+
+  it("refuse a folder without tests", () => {
+    expect(() => unitRuns(["gone"])).toThrow(/no unit tests/);
+  });
+});
+
+describe("the older unit tests that load 3D", () => {
+  it("are still there, and never become more", () => {
+    expect(older.filter((file) => !existsSync(path.join(ROOT, file)))).toEqual([]);
+    // Lower this when you take a file off the list. New ones mock the 3D: docs/testing.md.
+    expect(older.length).toBeLessThanOrEqual(0);
+  });
 });
 
 describe("the browser tests in parts", () => {

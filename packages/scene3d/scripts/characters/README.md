@@ -45,9 +45,9 @@ the regular glove's turns. It needs Node, the repo's Rapier dependency and the
 Python geometry packages above, but can run without Blender.
 
 After changing a shape, format `src/renderer/characters/gloves.json` with Prettier.
-From `packages/scene3d`, run `yarn vitest run src/renderer/characters/bodyOutline.test.ts -u`
+From `packages/scene3d`, run `yarn vitest run src/renderer/characters/bodyOutline.integration.test.ts -u`
 and inspect the changed hand points in `src/motion/bodyOutline.json`. Then run
-`yarn vitest run bodyOutline.test.ts gloves.test.ts UniformGeometry.test.ts characters.test.ts`
+`yarn vitest run bodyOutline.integration.test.ts gloves.integration.test.ts UniformGeometry.integration.test.ts characters.integration.test.ts`
 without updating snapshots. From `scripts/characters/mitts`, run
 `$P -m unittest test_mitts` to check the packed shells at the recorded grips and
 in between. For the studio views use `$P review_mitts.py /path/to/original-characters`
@@ -61,6 +61,11 @@ The cap's bill is broad and gently curved, with a nearly level profile rather th
 A folder with a `.glb` file for each avatar works too, such as the copy at `codepawl/rocketbox-avatars-glb` on Hugging Face, which most of the shipped files were built from.
 
 To add a face, put its avatar at the end of the players in `people.py` and of `PLAYER_FACES` in `packages/league/src/teams/faces.ts`, then run `people.py ... --new`. It builds only the faces that have no files yet and leaves the others as they are, and needs none of the other steps. Look at every side of it under a cap, a helmet and a mask first. Of the 72 men in Rocketbox, most of those not used are the same person as one who is, in other clothes, or have no ears or back of the head under what they wear.
+
+After a change to `helmet.py`, run `$P rebuild_helmet.py` and `$P -m hockey.build_classic`. They model the batting helmet
+and the catcher's regular one again and leave everything else in the files as it is; neither needs Blender or the avatars.
+Then remake what a ball strikes and what falls: in `packages/broadcast`, run `headgearShapes.test.ts` and `gearShapes.test.ts`
+with `-u`. A new `headgearPoints.ts` needs a new engine version.
 
 `people.py ... --clothes` skips the faces, and then needs only `sports-male-04.glb`.
 Delete `$W/ao.npz` after moving a surface without changing its vertex count, so its shading is baked again.
@@ -80,6 +85,7 @@ Delete `$W/ao.npz` after moving a surface without changing its vertex count, so 
 | `paint_kit.py`, `occlusion.py`                          | Normal and mask textures                                                                                    |
 | `rocketbox.py`, `grip.py`                               | Fits an avatar to the skeleton; solves how each finger closes on a bat handle, hangs loose and makes a fist |
 | `helmet.py`                                             | Batting helmet, as a distance field                                                                         |
+| `rebuild_helmet.py`                                     | Puts a changed batting helmet into `people-*.glb` without building the rest                                 |
 | `mitt.py`                                               | Builds the padded shells, open web and rolled edges from the two patterns in `mitts/`                       |
 | `scans.py`                                              | Turns 3D scans of a real glove and shoe into light, unbranded models                                        |
 | `leather.py`                                            | Which finger moves which leather, how wide a glove opens, and where the fingers pull it                     |
@@ -89,7 +95,7 @@ Delete `$W/ao.npz` after moving a surface without changing its vertex count, so 
 | `people.py`                                             | Collar, arms, hands, cap, helmet, faces, beards                                                             |
 | `glb.py`, `build.py`                                    | Quantized, meshopt-compressed GLB files                                                                     |
 
-After building faces with `people.py`, run `python necks.py` and then `python sideburns.py`, with the names of the new ones: `python necks.py male-adult-04`. Without names they do all, so never run them without names on files that are done already. The photographs end at a collar, and leave bare skin between ear and sideburn. The first gives everybody a whole neck in his own skin, and writes the color of his arms (`arms` in `people.json`). The second lets his own hair run down along the ear of the model. Both need only NumPy and Pillow. `photographs.test.ts` checks every face.
+After building faces with `people.py`, run `python necks.py` and then `python sideburns.py`, with the names of the new ones: `python necks.py male-adult-04`. Without names they do all, so never run them without names on files that are done already. The photographs end at a collar, and leave bare skin between ear and sideburn. The first gives everybody a whole neck in his own skin, and writes the color of his arms (`arms` in `people.json`). The second lets his own hair run down along the ear of the model. Both need only NumPy and Pillow. `photographs.integration.test.ts` checks every face.
 
 After adding or changing a face, run `python brows.py /tmp/brows.jpg` from this folder. It finds the eyebrows for `features/brows.json` and needs only NumPy and Pillow. Look at the picture: the lines must enclose every eyebrow.
 
@@ -100,7 +106,7 @@ After adding or changing a face, run `python brows.py /tmp/brows.jpg` from this 
 - `build.py` reads the finger joints from `rig.json`, which `people.py` writes after it. When the hand itself changes, run the full `build.py` again after `people.py`. Regenerating the turns also needs Node and the repository's installed packages for Rapier.
 - How it shuts comes from Rapier. `fold.mjs` gives every joint stiff plates cut out of the drawn model, holds a ball in the pocket and pulls. The plates stop at the ball and at each other, so the finger side comes to lie on the thumb side, and the fielder's separate fingers don't pass through each other. A glove shuts the same way each time, so eight moments of that run are stored and `rig.ts` blends between them; no game runs physics for it. Live, one glove would cost about a millisecond a step on a desktop computer.
 - The scanned glove shares the web with the palm (`WEB`). The sewn mitts use `mounts` in `mitts/poses.py` to blend neighboring fingers. Crossbar has ten ties in the two windows at near and middle distance. Far keeps the windows. The two smaller meshes simplify the inside of the wrist.
-- `GLOVE_POCKET` in `src/motion/skeleton.ts` is where the ball lies in all three when shut. `gloves.test.ts` measures it, so run that after any change here.
+- `GLOVE_POCKET` in `src/motion/skeleton.ts` is where the ball lies in all three when shut. `gloves.integration.test.ts` measures it, so run that after any change here.
 - The scan carries its maker's name, a signature and a badge. `plain` in `scans.py` takes them off. Look at the heel, the palm and the outside of the thumb after a change.
 - The spare gloves in the dugout lie on points measured on the model (`shelfGloves.ts`), so a new shape needs new angles there.
 

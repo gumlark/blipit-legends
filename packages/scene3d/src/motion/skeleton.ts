@@ -58,7 +58,7 @@ export type GloveKind = "field" | "mitt" | "first";
 /**
  * Center of a ball in the pocket of a glove or mitt that is shut around it. Measured on the shapes
  * in `packages/scene3d/scripts/characters` (`leather.py`): the same place, to a few millimetres, in
- * all three kinds. `gloves.test.ts` checks that leather is close around it.
+ * all three kinds. `gloves.integration.test.ts` checks that leather is close around it.
  */
 export const GLOVE_POCKET: HandPoint = { along: 0.1, out: 0.044, across: -0.031 };
 
