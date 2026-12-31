@@ -65,10 +65,11 @@ def measure(o):
     _, seen = s.run(np.array(o["plan"]), watch=watch)
     g = {k: np.array(v) for k, v in got.items()}
     t, dt, n = s.ticks, S.TICK, len(s.names)
-    hit = int(np.searchsorted(t, 0))
+    # watch sees the start of each tick. The values in seen are from the end.
+    hit = round(-S.START / S.TICK)
     rate = lambda x: np.gradient(x, dt)
     before = slice(5, hit)
-    out = {"mph": float(np.linalg.norm(seen[hit, 10 + n : 13 + n]) * 2.23694)}
+    out = {"mph": float(np.linalg.norm(seen[hit - 1, 10 + n : 13 + n]) * 2.23694)}
     for part in ("pelvis", "chest"):
         r = np.abs(rate(turned(g[part])))
         k = int(np.argmax(r[before])) + 5

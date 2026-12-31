@@ -9,10 +9,10 @@ apart at the ball (his stride length), and the hips turn about 714 degrees a sec
 
 import json
 import sys
+from pathlib import Path
 
 import mujoco
 import numpy as np
-
 import swing as S
 from export import play
 
@@ -30,7 +30,7 @@ BOUNDS = {
 def looks(o):
     s, states = play(o, o.get("squeeze") or 0, o.get("release"))
     d = mujoco.MjData(s.m)
-    t = s.ticks + S.TICK
+    t = s.ticks
 
     def at(i, name):
         d.qpos[:] = states[i]
@@ -40,7 +40,11 @@ def looks(o):
     def knee(i):
         hip, k, ankle = (at(i, n + "_l") for n in ("hip", "knee", "ankle"))
         a, b = k - hip, ankle - k
-        return float(np.degrees(np.arccos(np.clip(a @ b / np.linalg.norm(a) / np.linalg.norm(b), -1, 1))))
+        return float(
+            np.degrees(
+                np.arccos(np.clip(a @ b / np.linalg.norm(a) / np.linalg.norm(b), -1, 1))
+            )
+        )
 
     hands, ball = (int(np.searchsorted(t, x)) for x in (-0.15, 0.0))
     ground = at(0, "ball_r")[1]
@@ -52,9 +56,12 @@ def looks(o):
     return {
         "front knee as the hands start, degrees": knee(hands),
         "front knee at the ball, degrees": knee(ball),
-        "feet apart at the ball, cm": 100 * float(np.linalg.norm((at(ball, "ankle_l") - at(ball, "ankle_r"))[[0, 2]])),
-        "head and neck move over the swing to the ball, cm": 100 * float(np.linalg.norm(at(ball, "neck") - at(hands, "neck"))),
-        "rear toe off the ground, cm": 100 * float(max(at(i, "ball_r")[1] for i in range(0, len(states), 10)) - ground),
+        "feet apart at the ball, cm": 100
+        * float(np.linalg.norm((at(ball, "ankle_l") - at(ball, "ankle_r"))[[0, 2]])),
+        "head and neck move over the swing to the ball, cm": 100
+        * float(np.linalg.norm(at(ball, "neck") - at(hands, "neck"))),
+        "rear toe off the ground, cm": 100
+        * float(max(at(i, "ball_r")[1] for i in range(0, len(states), 10)) - ground),
         "hips, degrees a second": float(np.abs(turn[5:]).max()),
     }
 
@@ -62,6 +69,8 @@ def looks(o):
 if __name__ == "__main__":
     for path in sys.argv[1:]:
         print(path)
-        for name, value in looks(json.load(open(path))).items():
+        for name, value in looks(json.loads(Path(path).read_text())).items():
             least, most = BOUNDS[name]
-            print(f"  {name}: {value:.0f} {'ok' if least <= value <= most else f'NOT {least} to {most}'}")
+            print(
+                f"  {name}: {value:.0f} {'ok' if least <= value <= most else f'NOT {least} to {most}'}"
+            )

@@ -379,6 +379,12 @@ class Swing:
                 self.fingers.squeeze(d, self.hold(self.ticks[i]))
             d.ctrl[self.u] = self.torque(d, aim[i], aim_v[i], pull, i)
             mujoco.mj_step(m, d, self.sub)
+            # The step advances qpos and qvel last. Refresh the markers and muscle
+            # inputs at that same instant, just as when resuming a saved state.
+            mujoco.mj_kinematics(m, d)
+            mujoco.mj_comPos(m, d)
+            mujoco.mj_comVel(m, d)
+            mujoco.mj_rne(m, d, 0, d.qfrc_bias)
             keep.append(self.look(d, i))
         return d, np.array(keep)
 

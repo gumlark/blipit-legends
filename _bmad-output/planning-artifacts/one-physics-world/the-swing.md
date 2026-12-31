@@ -29,6 +29,25 @@ Story 18.68, after the pitcher's [real throw](the-throw.md). The owner on 2026-1
 - [ ] **AC4. Stop for owner review.** Film high inside and low outside beside master using the same engine event, hitter, camera, clock and playback rate for each pair. Inspect the frames, report remaining differences and provide both clips. Wait for an explicit yes to both before training the full set.
 - [ ] **AC5. After approval only.** Learn and bake roughly 27 swings, then repeat the matched measurements, game footage and review. Report file size, timing and outliers. Hold the draft for any visible regression, missing verification or open review. Run affected checks before requesting merge.
 
+### First reconstruction on master be4da6462
+
+The [reference commands](../../../scripts/physics/swing-trial/README.md) describe the inputs. Two still poses reached their fixed targets within 1 mm. Low outside took a 12 cm shift of the pelvis toward the plate. A 14-round fit with the hands joined to the bat and a direct replay with fingers at 550 N per hand still fell short. At the target time, the barrel was 91 mm back, 25 mm high and 156 mm short of reaching out (182 mm overall). This was before finger tuning. It does not reproduce the earlier 14 cm exactly.
+
+The pre-fix trainer reported the barrel from one physics step before the body state. For the joined fit that changed the depth reading by 28 mm. Restarting the same plan at tick 59 also changed the residuals. Refreshing position, velocity and bias forces at the end of each control tick made the reported barrel agree with the integrated one and the restarts at ticks 0, 59 and 119 agree with continuous replay. The reach problem remains.
+
+For the drawing, I sampled up to 240 pitches per game in seeds 58, 42 and 11 using the default test teams, all right-handed hitters. There were 121 in-play contacts with an engine bat. At the launch instant, I solved the skeleton, transformed the grip offsets from each hand bone and measured the distance from the ball center to the bat axis, clipped to the wood. This estimates separation before the renderer checks for a bat hitting a leg. It does not count gameplay outs or misses.
+
+| At contact                                     | Recorded | Five swings |
+| ---------------------------------------------- | -------: | ----------: |
+| Mean lower-grip error before engine correction |        — |      183 mm |
+| Mean lower-grip error after solving the arms   |    <1 mm |       59 mm |
+| Mean top-hand distance from the handle axis    |     1 mm |       31 mm |
+| Bat axis more than 80 mm from ball center      |    1/121 |      21/121 |
+| Bat axis more than 90 mm from ball center      |    0/121 |      15/121 |
+| Bat axis more than 100 mm from ball center     |    0/121 |      12/121 |
+
+The combined barrel and ball radii are about 70 mm. The three cutoffs show how the count changes. None identifies the original denominator or cutoff. On seed 58 event 69 the five-swing barrel axis missed the ball center by 253 mm even though the requested grip was on the engine bat. The arm solver cannot extend the wrists as far as the requested position. Check the rendered grip and barrel as well as the requested pose.
+
 ## Earlier trial
 
 The original trial measured strength, grip and balance. The results below predate the corner comparison. Strength alone did not produce the observed range of bat speeds. The smaller left-hander missed a high pitch and an outside one by 3 to 4 cm. The held-up swing was tried in simulation only.
