@@ -1,0 +1,11 @@
+#!/usr/bin/env sh
+# Git runs this file itself (`core.hooksPath`, set by `yarn install`), so a second worktree has it too.
+set -e
+# Reject commits with nothing staged (prevents accidental empty commits).
+if git diff --cached --quiet; then
+  echo "❌ Empty commit rejected: nothing is staged." >&2
+  echo "   This repository disallows empty commits via the pre-commit hook." >&2
+  exit 1
+fi
+# --verbose, because otherwise nobody sees which integration tests are left to GitHub.
+yarn lint-staged --verbose

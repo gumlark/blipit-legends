@@ -1,0 +1,15 @@
+{
+  "name": "@blipit/rapier",
+  "version": "0.21.0",
+  "private": true,
+  "description": "Rapier 0.21.0, built so that every device gets the same result, with a switch for fast spin.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./index.d.ts",
+      "default": "./rapier.mjs"
+    }
+  }
+}
