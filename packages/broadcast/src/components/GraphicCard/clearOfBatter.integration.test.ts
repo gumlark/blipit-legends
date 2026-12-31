@@ -12,8 +12,8 @@ import type { PlayScript } from "../../timeline/playScript";
 const batterOf = (event: PlayEvent) => ("batterId" in event ? event.batterId : null);
 
 /** The first inning, every later hitter's first pitch until the fourth, and then the first of each half. */
-let plays: PlayScript[];
-beforeAll(() => {
+const plays: PlayScript[] = [];
+const film = (from: number, to: number) => {
   const { events } = playGame(42);
   const comesUp = new Set(
     events.filter((event, i) => {
@@ -22,11 +22,14 @@ beforeAll(() => {
     }),
   );
   const opens = new Set(events.filter((e, i) => events[i - 1]?.battingTeam !== e.battingTeam));
-  plays = filmWhere(
-    events,
-    (event) => event.inning === 1 || opens.has(event) || (event.inning < 4 && comesUp.has(event)),
-  );
-});
+  const isShown = (event: PlayEvent) =>
+    event.inning === 1 || opens.has(event) || (event.inning < 4 && comesUp.has(event));
+  plays.push(...filmWhere(events, (e) => e.inning >= from && e.inning <= to && isShown(e)));
+};
+// A few innings a step, so that no step is long on a slow computer.
+beforeAll(() => film(1, 1));
+beforeAll(() => film(2, 3));
+beforeAll(() => film(4, 99));
 
 /** Tallest a card gets, and the controls below it, in CSS pixels. The browser tests hold it to this. */
 const CARD_AND_CONTROLS = { phone: 138, wide: 150 };

@@ -43,18 +43,28 @@ const shownAgain = (events: PlayEvent[]): PlayScript[] =>
   );
 
 let game: PlayEvent[];
-let big: PlayScript[];
+const big: PlayScript[] = [];
 /** The biggest of two more games, for what one game shows too seldom. */
-let more: PlayScript[];
+const more: PlayScript[] = [];
+// A few innings or one game a step, so that no step is long on a slow computer.
 beforeAll(() => {
   game = playGame(42).events;
-  big = shownAgain(game);
 });
-beforeAll(() => {
-  more = [11, 3]
-    .flatMap((seed) => filmWhere(playGame(seed).events, mayBeSeenAgain))
-    .filter((script) => replaysFor(script, LIKE_TV));
-});
+for (const [from, to] of [
+  [1, 1],
+  [2, 3],
+  [4, 5],
+  [6, 7],
+  [8, 99],
+])
+  beforeAll(() => {
+    big.push(...shownAgain(game.filter(({ inning }) => inning >= from && inning <= to)));
+  });
+for (const seed of [11, 3])
+  beforeAll(() => {
+    const scripts = filmWhere(playGame(seed).events, mayBeSeenAgain);
+    more.push(...scripts.filter((script) => replaysFor(script, LIKE_TV)));
+  });
 
 describe("Plays shown again by themselves", () => {
   it("are the big ones: some every inning, never most of the game", () => {
