@@ -3,6 +3,7 @@ level: minor
 ---
 
 - Fielders leave room on the base path. When players collide, the heavier one keeps more speed and both can go down. In a pileup, the game records who made direct contact with each player.
+- Fielders keep clear of the padding where the fence meets the rail by each foul pole.
 - A fielder can keep moving along the wall. Once he stops against the padding the game stops counting steps.
 - When one outfielder knocks another into the fence, the wall stops them there and the game still records who hit whom.
 - A player's weight and build show in how fast he starts, stops and turns. Two players with the same speed rating still reach the same top speed.

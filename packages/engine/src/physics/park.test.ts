@@ -124,6 +124,22 @@ describe("a fair wall supplied by the host", () => {
     expect(lungeReach("leap", [0, -89], park)).toBe(REACH.fence);
     expect(lungeReach("leap", [0, -89])).toBe(REACH.leap);
   });
+  // Last step of LF 3003 (pitch 62, tick 291) and RF 3005 (pitch 148, tick 289)
+  // before the park moves them back. Each just crossed the join beside a foul pole.
+  it.each([
+    [-73.473129236, -66.917851123],
+    [73.496816846, -66.882336839],
+  ])("stays clear of both panels without a jump near the pole at x = %f", (x, z) => {
+    const to: GroundSpot = [x, z];
+    const inside = insidePark(to);
+    const blocked = 0.4 - roomAt(to);
+    expect(blocked).toBeGreaterThan(0);
+    expect(roomAt(inside)).toBeGreaterThanOrEqual(0.39999);
+    expect(Math.hypot(x - inside[0], z - inside[1])).toBeLessThan(blocked + 0.003);
+    expect(insidePark(inside)).toEqual(inside);
+    expect(insidePark([-x, z])).toEqual([-inside[0], inside[1]]);
+  });
+
   it("joins each foul rail to its own pole without moving the backstop", () => {
     for (const [hand, depth, height] of [
       [-1, 94, 4],
