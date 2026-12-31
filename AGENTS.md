@@ -54,7 +54,7 @@ This holds for every agent, so that the checks stay fast.
 
 - Start with a unit test of one unit. Mock what it only uses: 3D, Rapier, whole games, the database, sound, and our own components, hooks, stores and services. Each of those has unit tests of its own. Quick calculations and fixed data stay real. Mocks are typed.
 - A test that needs real parts is named `*.integration.test.ts`. Don't use the name to get past the guard. Draw 3D only in browser tests.
-- Search for an existing test before you add one, and share played games.
+- Search for an existing test before you add one. Start from a saved play (`src/test/plays/saved`) instead of filming a whole game.
 - Never add a longer wait or a looser limit.
 - Break the code once and see the new test fail. All the rules: [`docs/testing.md`](docs/testing.md).
 
