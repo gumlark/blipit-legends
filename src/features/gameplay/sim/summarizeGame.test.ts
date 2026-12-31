@@ -48,6 +48,16 @@ describe("summarizeGame", () => {
     ]);
   });
 
+  it("charges errors to the team that made them, once there is official scoring", () => {
+    const error = (team: 0 | 1, playerId: string) =>
+      ({ team, playerId }) as NonNullable<FinishedGame["errorLog"]>[number];
+    const errorLog = [error(1, "short"), error(0, "third"), error(1, "left")];
+    expect(summarizeGame(finished({ errorLog }))).not.toHaveProperty("errorsBy");
+    const officialScore = {} as FinishedGame["officialScore"];
+    const { errorsBy } = summarizeGame(finished({ errorLog, officialScore }));
+    expect(errorsBy).toEqual([["third"], ["short", "left"]]);
+  });
+
   it("names every pitcher once, the starter first", () => {
     const appearance = (pitcherId: string) =>
       ({ pitcherId }) as FinishedGame["pitcherGameLog"][0][number];

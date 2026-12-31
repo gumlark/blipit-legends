@@ -22,22 +22,26 @@ const topicPaths = (page: Page): Promise<string[]> =>
     .evaluateAll((links) => links.map((a) => a.getAttribute("href")!));
 
 test.describe("Help pages", () => {
-  test("every topic has its own page, which fits the screen", async ({ page }) => {
-    await page.goto("/help/");
-    const paths = await topicPaths(page);
-    expect(new Set(paths).size).toBe(TOPIC_COUNT);
+  test(
+    "every topic has its own page, which fits the screen",
+    { tag: "@every-screen" },
+    async ({ page }) => {
+      await page.goto("/help/");
+      const paths = await topicPaths(page);
+      expect(new Set(paths).size).toBe(TOPIC_COUNT);
 
-    for (const path of paths) {
-      const response = await page.goto(path);
-      // The words are in the HTML itself, not drawn by a script.
-      expect(await response!.text(), path).toContain("Read next");
-      await expect(page.getByRole("heading", { level: 1 })).toBeInViewport();
-      const overflow = await page.evaluate(
-        () => document.documentElement.scrollWidth - window.innerWidth,
-      );
-      expect(overflow, `${path} scrolls sideways`).toBeLessThanOrEqual(1);
-    }
-  });
+      for (const path of paths) {
+        const response = await page.goto(path);
+        // The words are in the HTML itself, not drawn by a script.
+        expect(await response!.text(), path).toContain("Read next");
+        await expect(page.getByRole("heading", { level: 1 })).toBeInViewport();
+        const overflow = await page.evaluate(
+          () => document.documentElement.scrollWidth - window.innerWidth,
+        );
+        expect(overflow, `${path} scrolls sideways`).toBeLessThanOrEqual(1);
+      }
+    },
+  );
 
   test(
     "an address without the final slash still reaches its section",

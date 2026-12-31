@@ -50,7 +50,7 @@ test.describe("touch target hit expansion", () => {
 
   test(
     "Help has a full tap target and the instructions close icon expands via ::before",
-    { tag: "@mobile-only" },
+    { tag: "@every-screen" },
     async ({ page }) => {
       await startGameViaPlayBall(page, { seed: "touch-target-help" });
 
@@ -68,7 +68,7 @@ test.describe("touch target hit expansion", () => {
 
   test(
     "expands save-slot action button hit areas via ::before",
-    { tag: "@mobile-only" },
+    { tag: "@every-screen" },
     async ({ page }) => {
       await startGameViaPlayBall(page, { seed: "touch-target-saves" });
       await saveCurrentGame(page);

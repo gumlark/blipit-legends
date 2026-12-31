@@ -170,25 +170,20 @@ test.describe("League Mode", () => {
   // Skipped games are played away from the page
   // ---------------------------------------------------------------------------
 
-  test(
-    "skipped games are played in one worker",
-    { tag: ["@league", "@desktop-only"] },
-    async ({ page }) => {
-      const warnings: string[] = [];
-      page.on("console", (message) => {
-        if (/played on the page/.test(message.text())) warnings.push(message.text());
-      });
-      await createAutogenSeason(page);
-      const started = page.waitForEvent("worker", (worker) =>
-        /playSkippedGames/.test(worker.url()),
-      );
-      await page.getByTestId("simulate-day-button").click();
-      const worker = await started;
-      await expect(page.getByText("Day 2 / 14")).toBeVisible({ timeout: 30_000 });
-      expect(warnings).toEqual([]);
-      expect(page.workers()).toContain(worker);
-    },
-  );
+  // In Safari too: a worker that can't start there would go unnoticed, as the page plays instead.
+  test("skipped games are played in one worker", { tag: "@league" }, async ({ page }) => {
+    const warnings: string[] = [];
+    page.on("console", (message) => {
+      if (/played on the page/.test(message.text())) warnings.push(message.text());
+    });
+    await createAutogenSeason(page);
+    const started = page.waitForEvent("worker", (worker) => /playSkippedGames/.test(worker.url()));
+    await page.getByTestId("simulate-day-button").click();
+    const worker = await started;
+    await expect(page.getByText("Day 2 / 14")).toBeVisible({ timeout: 30_000 });
+    expect(warnings).toEqual([]);
+    expect(page.workers()).toContain(worker);
+  });
 
   test(
     "skipped games are played on the page when the worker can't be loaded",
