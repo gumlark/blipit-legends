@@ -19,7 +19,7 @@ import { recordedSpot } from "./recordedPlay";
 
 /** Gumlark, 2026-12-22: "No jumping at the wall to try to catch or anything? Diving catches?
  * Catch runner tagging up?" */
-vi.setConfig({ testTimeout: 300_000, hookTimeout: 300_000 });
+vi.setConfig({ testTimeout: 300_000 });
 
 const DIVES: ReadonlySet<MotionName> = new Set(["field_dive", "field_layout"]);
 const LEAPS: ReadonlySet<MotionName> = new Set(["field_leap", "field_wall_leap"]);
@@ -158,26 +158,29 @@ const KINDS: Record<string, [number, (event: PitchEvent, ball: Ball) => boolean]
 
 describe("catches, dives and tag-ups in picked plays of whole games", () => {
   const plays: Play[] = [];
-  beforeAll(async () => {
-    const taken = new Map<string, number>();
-    const short = (kind: string): boolean => (taken.get(kind) ?? 0) < KINDS[kind][0];
-    /** Whether a play is of a kind that there aren't enough of yet. */
-    const wanted = (event: PlayEvent): boolean => {
-      const ball = event.kind === "pitch" ? battedBallOf(event) : null;
-      if (!ball || event.kind !== "pitch") return false;
-      const kinds = Object.keys(KINDS).filter((kind) => KINDS[kind][1](event, ball));
-      if (!kinds.some(short)) return false;
-      for (const kind of kinds) taken.set(kind, (taken.get(kind) ?? 0) + 1);
-      return true;
-    };
-    for (let seed = FIRST; seed < FIRST + MOST_GAMES && Object.keys(KINDS).some(short); seed++) {
-      await takeTurn();
-      for (const script of filmPlaysOf(seed, wanted)) {
+  const taken = new Map<string, number>();
+  const short = (kind: string): boolean => (taken.get(kind) ?? 0) < KINDS[kind][0];
+  /** Whether a play is of a kind that there aren't enough of yet. */
+  const wanted = (event: PlayEvent): boolean => {
+    const ball = event.kind === "pitch" ? battedBallOf(event) : null;
+    if (!ball || event.kind !== "pitch") return false;
+    const kinds = Object.keys(KINDS).filter((kind) => KINDS[kind][1](event, ball));
+    if (!kinds.some(short)) return false;
+    for (const kind of kinds) taken.set(kind, (taken.get(kind) ?? 0) + 1);
+    return true;
+  };
+  // A quarter of a game at a time: the limit on a step also has to hold on slow machines.
+  for (let part = 0; part < 4 * MOST_GAMES; part++)
+    beforeAll(() => {
+      if (!Object.keys(KINDS).some(short)) return;
+      const seed = FIRST + Math.floor(part / 4);
+      const isNow = (i: number, { length }: { length: number }): boolean =>
+        Math.floor((4 * i) / length) === part % 4;
+      for (const script of filmPlaysOf(seed, (e, i, events) => isNow(i, events) && wanted(e))) {
         const event = script.event as PitchEvent;
         plays.push({ id: `${seed} #${event.seq}`, script, event, ball: battedBallOf(event)! });
       }
-    }
-  });
+    });
 
   it("shows a dive or a leap when the game had one, and never otherwise", () => {
     let dives = 0;

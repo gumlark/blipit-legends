@@ -22,7 +22,7 @@ import { castFor } from "./stage";
 import type * as Warmups from "./warmups";
 
 /** Between innings: people throw and catch for real, stay out of the way and hold nothing up. */
-vi.setConfig({ testTimeout: 300_000, hookTimeout: 300_000 });
+vi.setConfig({ testTimeout: 300_000 });
 
 /** Switches warm-ups off, to compare a game with and without them. */
 const still = vi.hoisted(() => ({ on: false }));
@@ -93,17 +93,23 @@ const filmThese = (
   pacing: Exclude<Pacing, "instant"> = "realistic",
 ): PlayScript[] => filmPlays(events, (_, i) => these.includes(i), pacing);
 
-let scripts: PlayScript[];
+const scripts: PlayScript[] = [];
 let breaks: PlayScript[];
+// A few plays at a time, because the limit on a step also has to hold on slow machines.
+GAMES.forEach((events, game) => {
+  // Two breaks in four, so that both sides take the field.
+  const half = breaksOf(events)
+    .filter((_, n) => n % 4 < 2)
+    .slice(0, 8);
+  const others = game === 0 ? othersOf(events) : [];
+  const these = [...new Set([half, hornsOf(events).slice(0, 4), others].flat(2))];
+  for (const part of [0, 1, 2])
+    beforeAll(() => {
+      const size = Math.ceil(these.length / 3);
+      scripts.push(...filmThese(events, these.slice(part * size, (part + 1) * size)));
+    });
+});
 beforeAll(() => {
-  scripts = GAMES.flatMap((events, game) => {
-    // Two breaks in four, so that both sides take the field.
-    const half = breaksOf(events)
-      .filter((_, n) => n % 4 < 2)
-      .slice(0, 8);
-    const others = game === 0 ? othersOf(events) : [];
-    return filmThese(events, [half, hornsOf(events).slice(0, 4), others].flat(2));
-  });
   breaks = scripts.filter(isBreak);
 });
 

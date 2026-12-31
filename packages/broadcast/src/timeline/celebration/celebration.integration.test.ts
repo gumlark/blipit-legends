@@ -14,7 +14,7 @@ import { isBelow } from "../dugoutWay";
 import { filmPlays } from "../filmPlays.testHelper";
 import type { PlayScript } from "../playScript";
 
-vi.setConfig({ testTimeout: 300_000, hookTimeout: 400_000 });
+vi.setConfig({ testTimeout: 300_000 });
 
 type Wanted = (event: PlayEvent) => boolean;
 
@@ -72,23 +72,24 @@ describe("celebrations", () => {
   let wins: PlayScript[] = [];
   let walkOffs: PlayScript[] = [];
 
-  beforeAll(async () => {
-    // About a dozen plays, each filmed after the one before it: whole games take minutes.
-    const picked: [PlayEvent[], Wanted][] = [
-      [playGame(777).events, (e) => homer(e) || over(e)],
-      [playGame(9).events, (e) => homer(e) || over(e)],
-      [playGame(10).events, over],
-      [playGame(11).events, walkOff],
-      [slamGame(), slam],
-    ];
-    for (const [events, wanted] of picked) {
-      all.push(...filmPlays(events, wanted));
-      await takeTurn();
-    }
-    for (let seed = 3; seed < 40 && only(all, walkOff).length < 4; seed++) {
-      all.push(...filmPlays(lateGame(seed), walkOff));
-      await takeTurn();
-    }
+  // About a dozen plays, each filmed after the one before it: whole games take minutes. One game
+  // at a time, because the limit on a step also has to hold on slow machines.
+  const picked: [() => PlayEvent[], Wanted][] = [
+    [() => playGame(777).events, (e) => homer(e) || over(e)],
+    [() => playGame(9).events, (e) => homer(e) || over(e)],
+    [() => playGame(10).events, over],
+    [() => playGame(11).events, walkOff],
+    [slamGame, slam],
+  ];
+  for (const [play, wanted] of picked)
+    beforeAll(() => {
+      all.push(...filmPlays(play(), wanted));
+    });
+  for (let seed = 3; seed < 40; seed++)
+    beforeAll(() => {
+      if (only(all, walkOff).length < 4) all.push(...filmPlays(lateGame(seed), walkOff));
+    });
+  beforeAll(() => {
     homers = only(all, homer);
     slams = only(all, slam);
     const ends = only(all, over);

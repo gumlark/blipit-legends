@@ -42,7 +42,7 @@ beforeAll(async () => {
       .filter((script) => doing(script, ASKS).length > 0);
   }
   scripts.push(...live);
-}, 120_000);
+});
 
 it("is looked at in a game played now, not only in saved plays", () => {
   expect(live.length).toBeGreaterThan(0);
