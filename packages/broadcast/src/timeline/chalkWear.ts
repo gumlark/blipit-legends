@@ -2,6 +2,7 @@
  * How the chalk and home plate have worn by now, worked out from the game's own books, so that a
  * replay, a skipped inning and a reloaded save all show the same lines.
  */
+import { BOX_ROUND, boxOutline, fromBox } from "@blipit/scene3d/field/groundCare";
 import type { Scuff } from "@blipit/scene3d/renderer/ballpark/wear";
 import { sampleRoot } from "@blipit/scene3d/timeline/sampling";
 import type { ActorTrack } from "@blipit/scene3d/timeline/types";
@@ -59,18 +60,35 @@ const CATCHER: Spot[] = [
 const scuff = (seed: string, [x, z]: Spot, radius: number, chalk: number, dirt: number): Scuff => ({
   x: x + (dice(seed, x, "x") - 0.5) * radius * 1.6,
   z: z + (dice(seed, z, "z") - 0.5) * radius * 1.6,
-  radius,
+  radius: radius * (0.7 + 0.6 * dice(seed, "r")),
   chalk: chalk * (0.5 + dice(seed, "c")),
   dirt,
 });
 
+/** A few digs round one place, so that the hole there has no tidy edge. */
+const digs = (seed: string, [x, z]: Spot, spread: number, radius: number, dirt: number) =>
+  [0, 1, 2].map((n) => {
+    const [a, r] = [dice(seed, n, "a") * 2 * Math.PI, dice(seed, n, "d") * spread];
+    return scuff(`${seed} ${n}`, [x + Math.sin(a) * r, z + Math.cos(a) * r], radius, 0, dirt);
+  });
+
 /** The feet of one batter and his catcher, for this much of a time at bat. */
 const atPlate = (seed: string, side: 1 | -1, share: number): Scuff[] => [
-  ...HOLES.map((at, i) => scuff(`${seed} ${i}`, [side * at[0], at[1]], 0.13, 0, 0.07 * share)),
-  ...CROSSINGS.map(([x, z, chalk], i) =>
-    scuff(`${seed} ${i + 2}`, [side * x, z], 0.17, chalk * share, 0.025 * share),
+  ...HOLES.flatMap((at, i) =>
+    digs(`${seed} ${i}`, [side * at[0], at[1]], 0.18, 0.09, 0.028 * share),
   ),
-  ...CATCHER.map((at, i) => scuff(`${seed} ${i + 7}`, at, 0.2, 0.012 * share, 0.035 * share)),
+  ...CROSSINGS.map(([x, z, chalk], i) =>
+    scuff(`${seed} ${i + 2}`, [side * x, z], 0.2, chalk * 2 * share, 0.02 * share),
+  ),
+  // And wherever else he puts a foot on the chalk, going in, stepping out and knocking his cleats.
+  ...[0, 1].map((n) => {
+    const at = fromBox(side, boxOutline(dice(seed, n, "round") * BOX_ROUND));
+    return scuff(`${seed} edge ${n}`, at, 0.16, 0.13 * share, 0.01 * share);
+  }),
+  ...CATCHER.flatMap((at, i) => [
+    scuff(`${seed} ${i + 7}`, at, 0.22, 0.03 * share, 0),
+    ...digs(`${seed} ${i + 9}`, at, 0.2, 0.1, 0.018 * share),
+  ]),
 ];
 
 /** A place so far along the line to first (`side` 1) or third, and so far into foul ground. */
