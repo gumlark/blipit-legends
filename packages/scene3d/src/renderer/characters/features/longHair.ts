@@ -12,6 +12,7 @@ import {
   cross,
   deeper,
   ease,
+  edgeOf,
   flatOn,
   type HairJob,
   isUnder,
@@ -27,6 +28,8 @@ const UNDER_HAT = 1.745;
 const DEGREES = 180 / Math.PI;
 /** From here down it can bend, right below the edge of a cap, so that it gets over a collar. */
 const BENDS = 1.695;
+/** How far under the edge of a hat, in metres, hair starts to move, and moves as without one. */
+const LETS_GO = [0.03, 0.08] as const;
 const lowestOf = (length: number): number => 1.665 - 0.15 * length;
 
 const LOOSE = { air: 1.3, rub: 10, bend: 110, shape: [240, 40], sags: 1.1, lifts: 1.5 } as const;
@@ -35,14 +38,45 @@ const TIED = { air: 1.6, rub: 8, bend: 130, shape: [150, 10], sags: 1, lifts: 1.
 
 /** How far around, in degrees from the back, loose hair hangs: up to the ears. */
 const SIDE = 84;
-/** What hanging hair at a place goes along with: the chains beside it, or the head above them. */
-const hung = (chains: Chains, around: number, y: number): Hold => {
-  const [{ links, around: first }] = chains.chains;
-  const [top, end] = [links[0][1], links[links.length - 1][1]];
-  if (y >= top) return [[ON_HEAD], [1]];
-  const down = ((links.length - 1) * (top - y)) / (top - end);
-  return holdAt(chains, (around - first!) / 36, down);
+/** How low the edge of a hat is at each place around the head. */
+const edgeUnder = (hat: HairJob["hat"]) => {
+  const edges = new Map<number, number>();
+  return (around: number): number => {
+    if (!hat) return Infinity;
+    const slot = Math.round(around / 3) * 3;
+    const edge = edges.get(slot) ?? edgeOf(hat, slot);
+    edges.set(slot, edge);
+    return edge;
+  };
 };
+/** How far inside the edge of a hat a hair is still held in, in metres. */
+const IN_RIM = 0.004;
+/**
+ * Hair in few pieces has one of its ends right inside the edge of a hat, or a piece that starts
+ * further in would cut through the shell. Where each end is along the hair, from 0 to 1.
+ */
+const endingAt = (edge: number, end: number, pieces: number) => {
+  const rim = Math.min(0.8, Math.max(0, (UNDER_HAT - edge - IN_RIM) / (UNDER_HAT - end)));
+  return (t: number): number =>
+    t * pieces < 1 ? rim * t * pieces : rim + ((1 - rim) * (t * pieces - 1)) / (pieces - 1);
+};
+/** What hanging hair at a place goes along with: the chains beside it, or the head above them. */
+const hung = (chains: Chains, hat: HairJob["hat"], edge = edgeUnder(hat)) => {
+  const { links, around: first } = chains.chains[0];
+  const [last, top, end] = [links.length - 1, links[0][1], links[links.length - 1][1]];
+  /** `along` is where in the hair around it a hair hangs, if that isn't where it comes out. */
+  return (around: number, y: number, along = around): Hold => {
+    // A helmet reaches further down than a cap. Hair that swung inside it would cross its shell.
+    const below = Math.min(top, edge(around)) - y;
+    if (below <= 0) return [[ON_HEAD], [1]];
+    const down = (last * (top - y)) / (top - end);
+    return holdAt(chains, (along - first!) / 36, down * (hat ? smooth(...LETS_GO, below) : 1));
+  };
+};
+
+/** How far around the head a place is, from 0 to 360 degrees. */
+const aroundOf = (at: Vector): number =>
+  (Math.atan2(at[0], at[2] - MIDDLE[2]) * DEGREES + 360) % 360;
 
 /** The share of a hair that lies on a head without a hat, for one from the crown. */
 const ON_TOP = 0.42;
@@ -98,6 +132,8 @@ export function* hangLoose(
   const hangAt = shirt.hangAt.bind(shirt);
   const place = fallsFrom(hat, hangAt);
   const chains = curtain({ from: BENDS, to: lowest, out: 0.008 }, LOOSE, hangAt);
+  const edge = edgeUnder(hat);
+  const holdOf = hung(chains, hat, edge);
   const thick = (wavy ? 0.024 : 0.013) * (0.6 + 0.4 * hairLength);
   const looseness = wavy ? 0.7 : 0.25;
   /** Shorter toward the front. */
@@ -121,10 +157,10 @@ export function* hangLoose(
         const down = row / rows;
         paths.push([place(180 + across * SIDE, end, down, 0.003 + thick * sheet * puff(down))]);
       }
-    const holds = paths.map(([[, y]], i) =>
-      hung(chains, 180 + (((i % (columns + 1)) / columns) * 2 - 1) * SIDE, y),
-    );
     tuckPaths(paths, deeper(hat), looseness);
+    const holds = paths.map(([[, y]], i) =>
+      holdOf(180 + (((i % (columns + 1)) / columns) * 2 - 1) * SIDE, y),
+    );
     const first = paths.map(([at], i) => {
       const angle = Math.atan2(at[0], at[2]);
       const light = (level === "far" ? 0.75 : 0.5) * (0.8 + 0.3 * Math.sin((i % (columns + 1)) * 2.1)); // prettier-ignore
@@ -138,6 +174,7 @@ export function* hangLoose(
   const locks = Math.round((wavy ? 70 : 54) * Math.sqrt(share));
   const each = locks && Math.round(((wavy ? 560 : 1200) * share) / locks);
   const steps = (level === "near" ? (wavy ? 20 : 11) : wavy ? 9 : 4) + (hat ? 0 : 4);
+  const few = hat && steps < 8;
   for (let lock = 0; lock < locks; lock++) {
     yield;
     const middle = (((lock + random.next()) / locks) * 2 - 1) * 0.94 * SIDE;
@@ -153,16 +190,21 @@ export function* hangLoose(
       const [stray, short] = [random.next() ** 6, random.next() ** 3 * 0.03];
       const end = endAt(Math.min(1, Math.abs(middle) / SIDE)) + ends + short;
       const own = phase + aside * 0.5;
+      const along = few ? endingAt(edge(180 + middle), end, steps) : (t: number) => t;
       return Array.from({ length: steps + 1 }, (_, i): Vector => {
-        const down = i / steps;
+        const down = along(i / steps);
         const y = UNDER_HAT + (end - UNDER_HAT) * down;
         const spread = (wavy ? 4.5 : 5.5) * (1 - 0.6 * smooth(0.2, 1, down)) + 5 * stray;
-        const helix = wavy ? 0.007 * curl * smooth(0, 0.3, down) : 0;
+        // A hat presses curls flat, down to a little under its edge.
+        const free = hat ? smooth(0, 0.03, edge(180 + middle) - y) : 1;
+        const helix = wavy ? 0.007 * curl * smooth(0, 0.3, down) * free : 0;
         const angle = y * turns * 4 + own;
         const around =
           180 + middle + drift * down * Math.sin(sweep + down * 2) + aside * spread + (helix * Math.sin(angle)) * 600; // prettier-ignore
         const lift =
-          0.004 + thick * depth * puff(down) + (hat ? 0.0035 : 0.002) * out * (1 - 0.5 * down);
+          0.004 +
+          thick * depth * puff(down) * (0.4 + 0.6 * free) +
+          (hat ? 0.0035 : 0.002) * out * (1 - 0.5 * down);
         return place(
           around,
           end,
@@ -175,9 +217,10 @@ export function* hangLoose(
         );
       });
     });
-    const holds = made.map((path) => path.map((at) => hung(chains, 180 + middle, at[1])));
     tuckPaths(made, hat, looseness);
     if (!wavy) ease(made);
+    if (few) tuckPaths(made, hat, looseness);
+    const holds = made.map((path) => path.map((at) => holdOf(aroundOf(at), at[1], 180 + middle)));
     made.forEach((points, k) => {
       const angle = (180 + middle) / (180 / Math.PI) + random.range(-0.5, 0.5);
       hair.strand({
@@ -207,7 +250,8 @@ interface Rope {
   /** The middle of the rope from its root, 0, to its tip, 1. */
   path: (t: number) => Vector;
   thick: (t: number) => number;
-  hold: (t: number) => Hold;
+  /** What it goes along with there, by where that is too. */
+  hold: (t: number, at: Vector) => Hold;
   rows: number;
   sides: number;
   color: Color;
@@ -258,7 +302,14 @@ const rope = (
     let sum: Vector = [0, 0, 0];
     ring.forEach((at, side) => {
       const n = facing[row * (sides + 1) + side];
-      const corner = hair.corner(at, lit(n), runs[row], color, light(t, side), hold(t));
+      const corner = hair.corner(
+        at,
+        lit(n),
+        runs[row],
+        color,
+        light(t, side),
+        hold(t, planned[row]),
+      );
       if (first < 0) first = corner;
       if (side > 0) sum = add(sum, at, 1 / sides);
     });
@@ -286,6 +337,8 @@ export function* hangDreads(hair: Hairdresser, job: HairJob, color: Color): Grow
   const hangAt = shirt.hangAt.bind(shirt);
   const place = fallsFrom(hat, hangAt);
   const chains = curtain({ from: BENDS, to: lowest, out: 0.014 }, HEAVY, hangAt);
+  const edge = edgeUnder(hat);
+  const holdOf = hung(chains, hat, edge);
   const [count, rows, sides] = { near: [46, 14, 8], mid: [30, 6, 5], far: [16, 3, 3] }[level];
   const thick = 0.0056 * Math.sqrt(46 / count);
   const { share, wider } = amount(job);
@@ -303,13 +356,14 @@ export function* hangDreads(hair: Hairdresser, job: HairJob, color: Color): Grow
     // Roots are all over the scalp, and those from higher up hang over the others.
     const ahead = 1 - 2.2 * vary(i + 0.5);
     const above = hat ? 0 : 0.004 * (1 + ahead);
+    const along = hat && level === "mid" ? endingAt(edge(180 + side), end, rows) : (t: number) => t;
     const y = (t: number) => place(180 + side, end, t, 0, ahead)[1];
     const round = (t: number) =>
       thick * (0.86 + 0.14 * Math.sin(t * 24 + phase)) * (1 - 0.55 * smooth(0.88, 1, t));
-    const hold = (t: number) => hung(chains, 180 + side, y(t));
+    const hold = (_: number, at: Vector) => holdOf(aroundOf(at), at[1], 180 + side);
     const middle = rope(hair, {
       // They are thick, so they lie on the shirt with their sides.
-      path: (t) =>
+      path: (share, t = along(share)) =>
         place(
           180 + side + sway * t,
           end,
@@ -340,7 +394,7 @@ export function* hangDreads(hair: Hairdresser, job: HairJob, color: Color): Grow
       });
       hair.strand({
         points,
-        holds: (t) => hold(Math.min(1, from + reach * t)),
+        holds: (t) => hold(t, middle(Math.min(1, from + reach * t))),
         normal: lit([Math.sin(angleAt(0.5)), 0, Math.cos(angleAt(0.5))]),
         color: toneOf(tone, random),
         light: [0.85, 1.15],

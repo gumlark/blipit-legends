@@ -62,6 +62,11 @@ A folder with a `.glb` file for each avatar works too, such as the copy at `code
 
 To add a face, put its avatar at the end of the players in `people.py` and of `PLAYER_FACES` in `packages/league/src/teams/faces.ts`, then run `people.py ... --new`. It builds only the faces that have no files yet and leaves the others as they are, and needs none of the other steps. Look at every side of it under a cap, a helmet and a mask first. Of the 72 men in Rocketbox, most of those not used are the same person as one who is, in other clothes, or have no ears or back of the head under what they wear.
 
+After a change to `helmet.py`, run `$P rebuild_helmet.py` and `$P -m hockey.build_classic`. They model the batting helmet
+and the catcher's regular one again and leave everything else in the files as it is; neither needs Blender or the avatars.
+Then remake what a ball strikes and what falls: in `packages/broadcast`, run `headgearShapes.test.ts` and `gearShapes.test.ts`
+with `-u`. A new `headgearPoints.ts` needs a new engine version.
+
 `people.py ... --clothes` skips the faces, and then needs only `sports-male-04.glb`.
 Delete `$W/ao.npz` after moving a surface without changing its vertex count, so its shading is baked again.
 
@@ -80,6 +85,7 @@ Delete `$W/ao.npz` after moving a surface without changing its vertex count, so 
 | `paint_kit.py`, `occlusion.py`                          | Normal and mask textures                                                                                    |
 | `rocketbox.py`, `grip.py`                               | Fits an avatar to the skeleton; solves how each finger closes on a bat handle, hangs loose and makes a fist |
 | `helmet.py`                                             | Batting helmet, as a distance field                                                                         |
+| `rebuild_helmet.py`                                     | Puts a changed batting helmet into `people-*.glb` without building the rest                                 |
 | `mitt.py`                                               | Builds the padded shells, open web and rolled edges from the two patterns in `mitts/`                       |
 | `scans.py`                                              | Turns 3D scans of a real glove and shoe into light, unbranded models                                        |
 | `leather.py`                                            | Which finger moves which leather, how wide a glove opens, and where the fingers pull it                     |
