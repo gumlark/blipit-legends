@@ -28,6 +28,8 @@ beforeEach(() => {
     configurable: true,
     value: { getRegistration },
   });
+  // A browser that can list its databases, which erasing needs.
+  vi.stubGlobal("indexedDB", { databases: vi.fn() });
   vi.stubGlobal("location", { ...window.location, reload, assign });
   render(<DataUpgradeFailed error={{ code: "DM4" }} onUpdate={onUpdate} />);
 });
