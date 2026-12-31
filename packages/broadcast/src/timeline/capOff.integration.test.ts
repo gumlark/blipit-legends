@@ -14,8 +14,9 @@ import RAPIER from "@dimforge/rapier3d-compat";
 import type { PitchEvent, PlayEvent } from "@feat/gameplay/context/playEvents";
 import { beforeAll, describe, expect, it } from "vitest";
 
-import { startEngineGame } from "@test/helpers/engine";
 import { recordedPlay } from "@test/helpers/recordedGame";
+import retrieval from "@test/plays/helmet-return.json";
+import { savedPlays } from "@test/plays/saved/savedPlays";
 
 import { buildPlayScript } from "./buildScript";
 import { loseCap } from "./capOff";
@@ -189,11 +190,13 @@ describe("a runner who loses his helmet", () => {
   });
 
   it("goes round the first baseman on the way to it and back", () => {
-    const game = startEngineGame(3);
-    while (game.events().length < 23) game.pitch();
-    const [single, entry] = [22, 23].map((n) => game.events().find(({ seq }) => seq === n)!);
-    const stage = stageAfter(buildPlayScript(single, { stage: null, pacing: "realistic" }));
-    // Whoever just singled.
+    const [pitch, entry] = savedPlays(retrieval)[0].events;
+    if (pitch.kind !== "pitch" || entry.kind !== "pickoff")
+      throw new Error("Missing the strikeout and the pickoff attempt");
+    expect(pitch.result).toBe("strikeout");
+    expect(entry.before.baseRunnerIds[0]).toBe(pitch.batterId);
+    const stage = stageAfter(buildPlayScript(pitch, { stage: null, pacing: "realistic" }));
+    // The batter reached first on the uncaught third strike.
     const runner = stage.players.find(({ role }) => role === "batter")!;
     // Just off the line, where the straight way back leads through the first baseman.
     runner.gear = { at: [15.24, 0.08, -16.13], turn: [0, 0, 0, 1] };
@@ -201,7 +204,9 @@ describe("a runner who loses his helmet", () => {
     const [track, first] = ["runner_1", "1B"].map(
       (one) => actors.find(({ role }) => role === one)!,
     );
+    expect(track.playerId).toBe(pitch.batterId);
     expect(track.headgear?.lies).toEqual(runner.gear);
+    expect(track.headgear?.on).toBeGreaterThan(0);
     for (let t = 0; t < track.headgear!.on!; t += 0.05) {
       const [a, b] = [sampleRoot(track, t).at, sampleRoot(first, t).at];
       expect(Math.hypot(a[0] - b[0], a[1] - b[1]), `at ${t.toFixed(2)}`).toBeGreaterThan(0.6);

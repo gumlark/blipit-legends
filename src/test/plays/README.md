@@ -1,6 +1,6 @@
 # Recorded plays
 
-Each file holds the events of one play as the game recorded them, with every position on the field. The tests of the 3D playback in `packages/broadcast` show these plays and measure the bodies, the ball and the cameras.
+Each file holds one or more plays as the game recorded them, with every position on the field. The tests of the 3D playback in `packages/broadcast` show these plays and measure the bodies, the ball and the cameras.
 
 Plays that a command writes anew when the engine changes are in [`saved`](saved/README.md). Look there first for a new test.
 
@@ -35,6 +35,14 @@ The ones here were picked by eye for a reason, such as a runner who brakes twice
 - `smoothness.json`: stretches of plays that follow each other, under a name each: the first 14 of seed 42 and three short parts of seed 5, from `playGame`. No recorded positions.
 - `classic-samples.json`: one play of each kind (a ball, a foul, a double, a steal, a change of pitcher and so on), each with the play after it, from games of `playGame` in `src/test/helpers/broadcast.ts`. They have no recorded positions, and the lists of earlier plays are emptied. `samples.testHelper.ts` in `packages/broadcast/src/timeline` reads them, for tests that need a kind of play and not a certain one.
 
-All of them were recorded by engine 11 (commit 5761070e1), except `over-heads-*`, recorded on commit d0b90ff62, `712-252`, by engine 17 (commit 35d583347), `1018-278`, by engine 26, and `off-the-pole`, `pitching-styles`, `ground-ball-*`, `mix-ups`, `cap-off`, `helmet-off` and `mask-off`, by engine 30. The solid players branch recorded `233-83`. The files without recorded positions come from no engine version. Don't edit them. A test for how the engine plays now belongs on a live game and looks for the play it needs.
+The recordings above were made by engine 11 (commit 5761070e1), except `over-heads-*`, recorded on commit d0b90ff62, `712-252`, by engine 17 (commit 35d583347), `1018-278`, by engine 26, and `off-the-pole`, `pitching-styles`, `ground-ball-*`, `mix-ups`, `cap-off`, `helmet-off` and `mask-off`, by engine 30. The solid players branch recorded `233-83`. The files without recorded positions come from no engine version. Don't edit them. A test for how the engine plays now belongs on a live game and looks for the play it needs.
+
+The following files preserve eight pitches from the example teams of `startEngineGame` with live physics on engine 31 (commit 62c19f7a8). Each pair below gives the game seed and event sequence number, which can differ from the pitch number. The files use [the saved play format](saved/savedPlays.ts) with history retained. Read them with `savedPlays` to keep the recorded base positions.
+
+- `dugout-awards.json` holds a throw past first (10, 172) and a wild pitch (15, 113) that went out of play.
+- `glove-drops.json` holds four fair balls that jumped out of a glove (7, 156), (11, 152), (15, 27) and (16, 249), the first four drops in the old test's schedule.
+- `throws-into-runners.json` holds throws that struck a batter running to first (1, 295) and (43, 171).
+
+The same revision with the default `startEngineGame(3)` engine gave `helmet-return.json`. The batter reached first on an uncaught third strike and drew a pickoff attempt, events 22 and 23. The helmet test places the helmet beyond the first baseman and checks that the runner goes round him.
 
 Engines before 22 slid at a square around the corner where the base paths meet. All of first and third lies inside that corner, so `recordedGame.ts` moves those slides and their tags onto the real base as it reads them.

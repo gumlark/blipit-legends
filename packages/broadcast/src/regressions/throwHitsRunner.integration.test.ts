@@ -11,9 +11,11 @@ import { expect, it } from "vitest";
 
 import { startEngineGame } from "@test/helpers/engine";
 import { recordedGame } from "@test/helpers/recordedGame";
+import throws from "@test/plays/throws-into-runners.json";
 
 import { buildPlayScript } from "../timeline/buildScript";
 import { roleOf } from "../timeline/inPlay";
+import { recordedPitch } from "./recordedPitch.testHelper";
 import { beforeThrowAtFirst } from "./throwAtFirst.testHelper";
 
 const FRAME = 1 / 60;
@@ -41,6 +43,7 @@ const checkReplay = (event: Pitch, onFirst: boolean) => {
   const blow = struck.path.startTick + impact.tick;
   const t = contactOf(script) + blow / 50;
   const runner = script.actors.find(({ role }) => role === roleOf(move))!;
+  expect(runner.playerId).toBe(struck.runner);
   const [x, y, z] = sampleBall(script, t)!;
   const { pose, root } = sampleActor(runner, t);
   // In a slide the hips are well ahead of the spot where he went down.
@@ -174,5 +177,21 @@ it.each([
       return;
     }
     throw Error("no outfield throw");
+  },
+);
+
+it.each([
+  { seed: 1, seq: 295, hit: "A1" },
+  { seed: 43, seq: 171, hit: "A7" },
+])(
+  "game $seed, event $seq: the throw comes off $hit where the runner is seen",
+  async ({ seed, seq, hit }) => {
+    const event = await recordedPitch(throws, { seed, seq });
+    const steps = event.recorded!.steps;
+    const struck = steps.find((step) => step.type === "struck");
+    if (!struck) throw new Error("Missing the throw into the runner");
+    expect(steps).toContainEqual(expect.objectContaining({ type: "threw", by: struck.by, to: 1 }));
+    expect(struck.runner).toBe(hit);
+    checkReplay(event, false);
   },
 );

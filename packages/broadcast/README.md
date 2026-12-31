@@ -14,6 +14,8 @@ On a force at first, the booth uses the fielders credited with that out. When on
 
 The booth reads the same Ink dialogue on Windows and Unix. The parser accepts CRLF and LF before it strips comments, so a checkout can use either line ending.
 
+The playback tests use [recordings of live throws, drops and dead balls](../../src/test/plays/README.md). They keep the engine's original paths and base positions even when a new version plays those games differently.
+
 App routes and gameplay state still live in `src/`; this package reads authoritative game events and renders/presents them.
 
 If the shared game display cannot load, the game waits and offers a retry. If the browser remembers
