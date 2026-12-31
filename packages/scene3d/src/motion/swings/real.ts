@@ -13,6 +13,8 @@ import {
   addScaled,
   axisAngle,
   clamp,
+  cross,
+  dot,
   length,
   mix,
   normalize,
@@ -139,12 +141,22 @@ const onTheBall = (pose: BodyPose, { impact, side }: MotionParams, seconds: numb
   const weight = smooth((0.045 - Math.abs(seconds)) / 0.035);
   // The engine's bat is given as it is; the pose is a right-handed hitter's until it is mirrored.
   const own = (v: Vec3) => (side === "L" ? mirrorVec(v) : v);
-  const shift = scale(sub(own(addScaled(pivot, axis, gripOffset)), gripOf(pose)), weight);
+  // Both hands go with the bat, moved and turned about its grip, so neither leaves the handle.
+  const held = gripOf(pose);
+  const batDir = normalize(mix(pose.batDir as Vec3, own(axis), weight));
+  const grip = mix(held, own(addScaled(pivot, axis, gripOffset)), weight);
+  const about = cross(pose.batDir as Vec3, batDir);
+  const turn = axisAngle(normalize(about), Math.atan2(length(about), dot(pose.batDir as Vec3, batDir))); // prettier-ignore
+  const moved = (at: Vec3) => add(grip, rotate(turn, sub(at, held)));
   return {
     ...pose,
-    handL: add(pose.handL, shift),
-    handR: add(pose.handR, shift),
-    batDir: normalize(mix(pose.batDir as Vec3, own(axis), weight)),
+    handL: moved(pose.handL),
+    handR: moved(pose.handR),
+    handDirL: rotate(turn, pose.handDirL),
+    handDirR: rotate(turn, pose.handDirR),
+    palmL: rotate(turn, pose.palmL),
+    palmR: rotate(turn, pose.palmR),
+    batDir,
   };
 };
 

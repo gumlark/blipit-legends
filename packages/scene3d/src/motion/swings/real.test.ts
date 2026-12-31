@@ -57,6 +57,21 @@ describe("the feet and body of a swing by forces", () => {
     }
   });
 
+  it("keep the top hand on the handle where the bat is moved onto the engine's", async () => {
+    await loadRealSwings();
+    const params: MotionParams = { side: "R", style: 0.5, target: [0, 0.55, 0.55], impact };
+    const { contact = 0 } = getMotionInfo("bat_swing", params).markers;
+    const drawn = sampleMotion("bat_swing", contact, params);
+    const own = learnedSwing(0, params.target!);
+    // How far up the handle the top hand is, and how far off its middle line.
+    const onHandle = ({ handL, handR, batDir }: typeof own) => {
+      const from = handR.map((v, i) => v - handL[i]);
+      const up = from.reduce((n, v, i) => n + v * batDir![i], 0);
+      return [up, Math.hypot(...from.map((v, i) => v - batDir![i] * up))];
+    };
+    onHandle(drawn).forEach((v, i) => expect(v).toBeCloseTo(onHandle(own)[i], 2));
+  });
+
   it("take over and give back without a jump", async () => {
     await loadRealSwings();
     const params: MotionParams = { side: "R", style: 0.5, target: [0, 0.55, 0.55], impact };
