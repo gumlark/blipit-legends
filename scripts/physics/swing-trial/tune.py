@@ -10,31 +10,14 @@ from pathlib import Path
 
 import learn as T
 import numpy as np
-import swing as S
 
 if __name__ == "__main__":
     o = json.loads(Path(sys.argv[1]).read_text())
     squeeze = float(sys.argv[3]) if len(sys.argv) > 3 else 550
     plan = np.array(o["plan"])
 
-    def lesson(real):
-        ref, s = S.prepare(o, squeeze=squeeze if real else 0, release=o.get("release"))
-        ball, bat = T.ball_at(ref, s.h.scale)
-        follow = o.get("shift", (0, 0, 0))
-        if o.get("posed"):
-            bat, follow = np.array(o["posed"]["bat"]), (0, 0, 0)
-        return T.Lesson(
-            s,
-            ball + np.array(o.get("shift", (0, 0, 0))),
-            bat,
-            mph=o["mph"],
-            release=o.get("release"),
-            weights=o.get("weights"),
-            follow=follow,
-        )
-
     # How the hit follows from the plan, with hands joined to the bat: near enough to steer by.
-    T.L = lesson(False)
+    T.L = T.lesson_for(o)
     size = len(plan)
     keep, seen = T.snapshots(plan)
     base = T.L.misses(seen, plan)
@@ -49,7 +32,7 @@ if __name__ == "__main__":
     A = np.linalg.inv(J.T @ J + 0.3 * np.eye(size))
     G = J[:5]
     back = A @ G.T @ np.linalg.inv(G @ A @ G.T + 0.02 * np.eye(5))
-    real = lesson(True)
+    real = T.lesson_for(o, squeeze)
     real.fast = goal
     best = (1e9,)
     for r in range(9):

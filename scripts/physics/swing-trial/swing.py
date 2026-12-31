@@ -15,7 +15,12 @@ import mujoco
 import numpy as np
 from aim import Fit, grips, wants
 from body import FIRM, RANGE, Hitter
-from scipy.interpolate import BSpline, CubicSpline, PchipInterpolator
+from scipy.interpolate import (
+    BSpline,
+    CubicHermiteSpline,
+    CubicSpline,
+    PchipInterpolator,
+)
 from scipy.ndimage import gaussian_filter1d
 
 GRIP = grips(apart=-2.9, leans=(0.55, 0.55))
@@ -124,6 +129,23 @@ def on_the_ground(m, d, pose, landed):
     return d.qpos.copy()
 
 
+def fade(x):
+    part = np.clip(x, 0.0, 1.0)
+    return part * part * (3 - 2 * part)
+
+
+def earlier_pull(ticks, aim, velocity, advance):
+    """Retiming the muscle targets has to change their velocities by the same clock rate."""
+    if not advance:
+        return aim, velocity
+    weight = fade((ticks + 0.26) / 0.18) * fade((END - TICK - ticks) / 0.18)
+    sample = ticks + advance * weight
+    if np.any(np.diff(sample) <= 0) or sample[-1] > ticks[-1]:
+        raise ValueError("The muscle clock must run forward inside the fitted interval")
+    path = CubicHermiteSpline(ticks, aim, velocity, extrapolate=False)
+    return path(sample), path(sample, 1) * np.gradient(sample, TICK)[:, None]
+
+
 class Swing:
     def __init__(self, hitter, path):
         self.h, self.m = hitter, hitter.model
@@ -146,6 +168,7 @@ class Swing:
         self.fingers, self.hold, self.ready = None, None, None
         # Seconds after the hit at which the rear hand lets go; None keeps both on.
         self.release = None
+        self.advance = 0.0
         self.sub = round(TICK / m.opt.timestep)
         self.sweet, self.front, self.back = (
             m.site("sweet").id,
@@ -274,13 +297,46 @@ class Swing:
             out[k] = d.qpos[self.q]
         return out
 
+    def set_up(self, hips, advance):
+        """Load over the same feet and begin pulling sooner, without changing the ball or clock."""
+        move = np.asarray(hips, dtype=float)
+        if move.shape != (3,) or not np.isfinite(move).all():
+            raise ValueError("Expected three finite hip offsets in metres")
+        if not np.isfinite(advance) or advance < 0:
+            raise ValueError("Expected a nonnegative pull advance in seconds")
+        # Only the initial state is posed. Keep the feet where they were and the bat in the fists.
+        d = self.start()
+        feet = [self.front, self.back]
+        before = d.site_xpos[feet].copy()
+        start = self.root(START)
+        start[:3] += move
+        legs = self.planted([START], [start], self.aim[:1])[0]
+        d.qpos[self.q] = legs
+        d.qpos[:3] += move
+        d.qpos[self.bq : self.bq + 3] += move
+        mujoco.mj_forward(self.m, d)
+        if np.linalg.norm(d.site_xpos[feet] - before, axis=1).max() > 0.002:
+            raise ValueError("The initial stance moved a foot by more than 2 mm")
+        self.ready = d
+        # Ease the legs back into their usual aim. No external force moves the pelvis.
+        offset = legs - self.aim[0]
+        weight = fade((0.02 - self.ticks) / 0.24)[:, None]
+        self.aim += weight * offset
+        self.aim_v += np.gradient(weight, TICK, axis=0) * offset
+        self.advance = advance
+        # A spline bump may now affect the muscles before its old restart point.
+        earlier = int(np.ceil(advance / TICK)) + 1
+        self.since = [max(0, tick - earlier) for tick in self.since]
+
     def shape(self, plan):
         off = np.zeros((len(self.ticks), len(self.names)))
         off_v = off.copy()
         P = plan.reshape(BUMPS, len(self.learn))
         off[:, self.learn] = self.basis @ P
         off_v[:, self.learn] = self.basis_v @ P
-        return self.aim + off, self.aim_v + off_v
+        return earlier_pull(
+            self.ticks, self.aim + off, self.aim_v + off_v, self.advance
+        )
 
     def balance(self, ts):
         """Where the middle of the weight and the front foot are on the path."""
@@ -515,6 +571,8 @@ def prepare(options, *, squeeze=0, release=None, dense=False):
         swing.grasp(holding(squeeze, release))
     if options.get("posed"):
         swing.lean(options["posed"])
+    if options.get("setup"):
+        swing.set_up(**options["setup"])
     return ref, swing
 
 

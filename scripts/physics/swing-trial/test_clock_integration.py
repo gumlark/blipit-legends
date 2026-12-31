@@ -9,6 +9,30 @@ from body import Hitter
 
 
 class ClockTest(unittest.TestCase):
+    def test_starting_shift_keeps_both_feet_and_the_bat_in_the_hands(self):
+        hitter = Hitter(fingers=False, step=0.001)
+        times = np.array([S.START, S.END])
+        roots = np.array([[0, 1, 0, 1, 0, 0, 0]] * 2, dtype=float)
+        q = np.array(
+            [np.radians([35 if n.startswith("knee") else 0 for n, _ in hitter.muscles])]
+            * 2
+        )
+        swing = S.Swing(hitter, (times, roots, q))
+        before = swing.start()
+        move = np.array([0.01, -0.005, 0.01])
+        swing.set_up(move, 0.008)
+        after = swing.start()
+        for site in [swing.front, swing.back]:
+            np.testing.assert_allclose(
+                before.site_xpos[site], after.site_xpos[site], atol=0.0001
+            )
+        for body in [*swing.hands, swing.batb]:
+            np.testing.assert_allclose(
+                after.xpos[body] - before.xpos[body], move, atol=1e-9
+            )
+        with self.assertRaisesRegex(ValueError, "foot"):
+            swing.set_up([0, 0, 1.5], 0.008)
+
     def test_reported_barrel_and_a_restart_use_the_integrated_pose(self):
         hitter = Hitter(fingers=False, step=0.001)
         model = hitter.model

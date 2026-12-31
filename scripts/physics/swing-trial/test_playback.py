@@ -36,6 +36,15 @@ class PlaybackTest(unittest.TestCase):
         self.assertEqual(history[2], call.lean(posed))
         np.testing.assert_array_equal(history[3].args[0], self.options["plan"])
 
+    def test_setup_is_applied_after_the_grip_and_lean(self):
+        posed = {"move": [0, -0.02, 0.12]}
+        setup = {"hips": [0.12, -0.02, 0.14], "advance": 0.008}
+        play({**self.options, "setup": setup, "posed": posed}, 550)
+        self.assertEqual(
+            [c[0] for c in self.swing.method_calls], ["grasp", "lean", "set_up", "run"]
+        )
+        self.swing.set_up.assert_called_once_with(**setup)
+
     @patch("checked.S.prepare", autospec=True)
     def test_checked_swing_starts_with_the_trained_body_and_grip(self, prepare):
         prepare.return_value = {}, self.swing

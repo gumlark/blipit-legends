@@ -189,6 +189,27 @@ class Lesson:
 L = None
 
 
+def lesson_for(options, squeeze=0):
+    """Recreate the same pitch, stance, grip and scoring for a fit and its replay."""
+    release = options.get("release")
+    ref, swing = S.prepare(options, squeeze=squeeze, release=release)
+    ball, bat = ball_at(ref, swing.h.scale)
+    shift = options.get("shift", (0, 0, 0))
+    follow = shift
+    if options.get("posed"):
+        # The path itself strides and bends to the pitch.
+        bat, follow = np.asarray(options["posed"]["bat"]), (0, 0, 0)
+    return Lesson(
+        swing,
+        ball + np.asarray(shift),
+        bat,
+        mph=options["mph"],
+        release=release,
+        weights=options.get("weights"),
+        follow=follow,
+    )
+
+
 def start_worker(lesson):
     """A spawned process starts with its own module globals."""
     global L
@@ -379,21 +400,7 @@ if __name__ == "__main__":
         help="a pose from posed.py to learn around, with the --shift it was made for",
     )
     o = a.parse_args()
-    ref, s = S.prepare(vars(o), squeeze=o.squeeze, release=o.release)
-    ball, bat = ball_at(ref, s.h.scale)
-    follow = o.shift
-    if o.posed:
-        # The path itself strides and bends to the ball, so nothing else has to follow it.
-        bat, follow = np.array(o.posed["bat"]), (0, 0, 0)
-    lesson = Lesson(
-        s,
-        ball + np.array(o.shift),
-        bat,
-        mph=o.mph,
-        release=o.release,
-        weights=o.weights,
-        follow=follow,
-    )
+    lesson = lesson_for(vars(o), o.squeeze)
     plan = np.array(json.loads(Path(o.start).read_text())["plan"]) if o.start else None
 
     def save(plan, cost, seen):
