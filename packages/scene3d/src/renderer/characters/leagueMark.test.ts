@@ -55,6 +55,11 @@ const EVERYBODY: [string, CharacterSpec, number][] = [
     HELMET,
   ],
   ["catcher", { ...player, head: "mask", glove: "mitt", catcherGear: true }, CATCHER],
+  [
+    "catcher in the hockey style",
+    { ...player, head: "hockey", glove: "mitt", catcherGear: true },
+    CATCHER,
+  ],
   ["coach", { ...player, id: "coach", kind: "coach" }, CAP],
   ["field umpire", umpire, CAP],
   ["plate umpire", { ...umpire, head: "mask" }, CATCHER],

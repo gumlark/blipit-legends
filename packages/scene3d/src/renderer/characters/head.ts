@@ -8,7 +8,9 @@ export const LARGER = 0.05;
 const THROAT = [0, 1.6, 0.03] as const;
 const NECK = [1.5, 1.61] as const;
 
-const ON_HEAD: ReadonlySet<string> = new Set(["head", "cap", "helmet", "catcher_helmet", "mask"]);
+const ON_HEAD: ReadonlySet<string> = new Set([
+  ...["head", "cap", "helmet", "catcher_helmet", "mask", "hockey_shell", "hockey_cage"],
+]);
 export const isOnHead = (part: string): boolean => ON_HEAD.has(part);
 
 export const settleHead = (position: Float32Array): Float32Array => {

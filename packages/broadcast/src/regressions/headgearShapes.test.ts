@@ -98,9 +98,13 @@ it("has the points of the models", async () => {
       helmet.filter(([x, y]) => x > 0.06 && y < 0.07),
       helmet.filter(([, y, z]) => y < 0.1 && z > 0.1),
     ].map((piece) => hullOf(piece, false)),
-    mask: [mask, shell.filter(([, y]) => y > 0.095), shell.filter(([, y]) => y < 0.12)].map(
-      (piece) => hullOf(piece),
-    ),
+    // Its bill is behind.
+    mask: [
+      mask,
+      shell.filter(([, y]) => y > 0.095),
+      shell.filter(([, y, z]) => y < 0.12 && z > -0.1),
+      shell.filter(([, y, z]) => y < 0.08 && z < -0.08),
+    ].map((piece) => hullOf(piece)),
     // Without the ears, which give way.
     head: [
       head.filter(([x, y]) => y > 0.04 && Math.abs(x) < 0.078),

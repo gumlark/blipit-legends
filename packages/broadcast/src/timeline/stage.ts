@@ -56,7 +56,7 @@ export interface StagePlayer {
 export interface Stage {
   players: StagePlayer[];
   /** Umpires who have left their posts for a play. */
-  umpires?: { role: ActorRole; at: GroundPoint; yaw: number }[];
+  umpires?: { role: ActorRole; at: GroundPoint; yaw: number; holdsMask?: boolean }[];
   /** Whoever of the grounds crew is on the field, when somebody skips ahead while they work. */
   crew?: { role: ActorRole; at: GroundPoint }[];
   /** Whose coaches are in their boxes: nobody's between two halves, until the next one starts. */
@@ -172,7 +172,9 @@ export const stageAfter = (script: PlayScript, t = script.duration): Stage => {
     .filter(({ role }) => role.startsWith("ump_"))
     .map((track) => {
       const { at, yaw } = sampleRoot(track, t);
-      return { role: track.role, at, yaw };
+      const { hand, taken = Infinity, on = Infinity } = track.headgear ?? {};
+      const holdsMask = hand !== undefined && t >= taken && t < on;
+      return { role: track.role, at, yaw, ...(holdsMask && { holdsMask }) };
     });
   const strikeout =
     event.kind === "pitch" &&

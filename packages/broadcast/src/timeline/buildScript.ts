@@ -35,6 +35,7 @@ import { skipsAhead } from "./skipsAhead";
 import type { Stage } from "./stage";
 import { playSteal } from "./steal";
 import { playAsRecorded, recordedPlayOf } from "./trackPlay";
+import { riseForPlay, takeOffUmpiresMask } from "./umpireMask";
 import { makeRoom, standDown, watchPlay } from "./watching";
 
 export interface BuildOptions {
@@ -186,6 +187,7 @@ const plan = (event: PlayEvent, options: BuildOptions): PlayScript => {
   fillBench(draft, event, bench(duration));
   workInBreak(draft, assembly);
   throwOffMask(draft);
+  if (isLive(event)) takeOffUmpiresMask(draft, delivery.cross, duration);
   if (event.kind === "pitch") {
     loseHelmet(draft, event);
     loseCap(draft, event);
@@ -204,6 +206,11 @@ export const buildPlayScript = (event: PlayEvent, options: BuildOptions): PlaySc
   return fromStands && skipsAhead(stage, script) ? { ...script, skips: true } : script;
 };
 
+/** The ball is in play, or got away while somebody runs. */
+const isLive = (event: Extract<PlayEvent, { kind: "pitch" | "steal" }>): boolean =>
+  event.kind === "pitch" &&
+  (event.outcome === "in_play" || (gotAwayOf(event) !== null && event.moves.length > 0));
+
 const act = (
   draft: ScriptDraft,
   event: Extract<PlayEvent, { kind: "pitch" | "steal" }>,
@@ -221,6 +228,7 @@ const act = (
   }
   if (event.outcome === "foul") return playFoul(draft, event, context);
   const away = gotAwayOf(event);
+  if (isLive(event)) riseForPlay(draft, context.delivery.cross);
   if (away) return playGotAway(draft, event, { ...context, away });
   if (event.outcome !== "in_play") return playTaken(draft, event, context);
   const recorded = recordedPitchOf(event);
