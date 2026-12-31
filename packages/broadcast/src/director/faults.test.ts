@@ -1,28 +1,24 @@
-import type { PlayEvent } from "@feat/gameplay/context/index";
+import type { PlayEvent } from "@feat/gameplay/context/playEvents";
 import { appLog } from "@shared/utils/logger";
-import { afterEach, beforeAll, expect, it, vi } from "vitest";
-
-import { playGame } from "@test/helpers/broadcast";
+import { afterEach, expect, it, vi } from "vitest";
 
 import { Director } from "./Director";
-
-vi.setConfig({ testTimeout: 300_000, hookTimeout: 300_000 });
+import { madeUpEvents, madeUpScript } from "./madeUp.testHelper";
 
 /** Plays that cannot be built, by sequence number. */
 const broken = vi.hoisted(() => new Set<number>());
-vi.mock("../timeline/buildScript", async (original) => {
-  const real = await original<typeof import("../timeline/buildScript")>();
-  const buildPlayScript: typeof real.buildPlayScript = (event, options) => {
+vi.mock("../timeline/buildScript", () => ({
+  buildPlayScript: (event: PlayEvent) => {
     if (broken.has(event.seq)) throw new Error("no such pose");
-    return real.buildPlayScript(event, options);
-  };
-  return { ...real, buildPlayScript };
-});
+    return madeUpScript(event);
+  },
+}));
+vi.mock("@feat/gameplay/engineAdapter/physics", () => ({ currentMovement: vi.fn() }));
+vi.mock("../timeline/pregame", () => ({ buildPregame: () => null, isUntouched: () => false }));
+vi.mock("../timeline/stage", () => ({ stageAfter: () => null }));
+vi.mock("../timeline/intoBigNet", () => ({ isOnTime: () => true, thudFromNet: () => null }));
 
-let events: PlayEvent[];
-beforeAll(() => {
-  events = playGame(42).events.slice(0, 12);
-});
+const events = madeUpEvents(12);
 afterEach(() => {
   broken.clear();
   vi.restoreAllMocks();
@@ -51,7 +47,7 @@ it("goes on past a play that cannot be shown", () => {
 
 it("offers no replay of the play before one that cannot be shown", () => {
   vi.spyOn(appLog, "error").mockImplementation(() => {});
-  const [first, second] = events.filter(({ kind }) => kind === "pitch");
+  const [first, second] = events;
   broken.add(second.seq);
   const director = new Director("fast");
   director.enqueue([first]);

@@ -2,7 +2,7 @@ import { groundHeight } from "@blipit/scene3d/field/ground";
 import { distanceToWall } from "@blipit/scene3d/renderer/ballpark/layout";
 import { CameraRig } from "@blipit/scene3d/renderer/cameras/CameraRig";
 import { contactOf } from "@blipit/scene3d/timeline/contact";
-import { sampleActor, toWorld } from "@blipit/scene3d/timeline/sampling";
+import { bodyAt, sampleActor, sampleRoot, toWorld } from "@blipit/scene3d/timeline/sampling";
 import type { PlayEvent } from "@feat/gameplay/context/index";
 import type { Quaternion } from "three";
 import { PerspectiveCamera, Vector3 } from "three";
@@ -14,7 +14,7 @@ import { takeTurn } from "@test/helpers/takeTurn";
 import { isSlide } from "../timeline/baserunning";
 import { buildPlayScript } from "../timeline/buildScript";
 import type { PlayScript } from "../timeline/playScript";
-import { ending, filmGame } from "./games.testHelper";
+import { ending, filmGame, isShown, label } from "./games.testHelper";
 
 /**
  * Whether the picture is put together like a baseball telecast. The numbers come from
@@ -318,4 +318,111 @@ it("goes to the big screen on some home runs, only the home side's and while it 
     expect(shots[i + 1].subject).toBe("batter");
     expect(duration - shots[i + 1].t).toBeGreaterThan(1);
   }
+});
+
+describe("close-ups", () => {
+  const CLOSE = new Set(["player_close", "face_close", "batter_close", "pitcher_close"]);
+  /** Half the width of a body, in metres. */
+  const BODY = 0.3;
+  /** Height of a cap. A camera high above the wall looks over a player's head. */
+  const HEAD = 1.9;
+  /** What the close-up is about, metres above the ground. */
+  const CHEST = 1.2;
+  /** Moments of a close-up to look at. Somebody may walk past, but not stand there. */
+  const MOMENTS = 5;
+  const WALKS_PAST = 1;
+
+  /** Reported by a review: close-ups that showed somebody else's back. */
+  it.each([11, 42])(
+    "nobody stands in front of the player a close-up is about, seed %s",
+    async (seed) => {
+      const camera = new PerspectiveCamera(30, 1.78, 0.3, 900);
+      const blocked: string[] = [];
+      let looks = 0;
+      for (const script of filmGame(seed)) {
+        await takeTurn();
+        script.shots.forEach((shot, i) => {
+          const subject = script.actors.find(({ role }) => role === shot.subject);
+          const end = Math.min(script.shots[i + 1]?.t ?? Infinity, script.duration);
+          if (!CLOSE.has(shot.kind) || !subject || end - shot.t < 0.6) return;
+          looks++;
+          const hidden = new Map<string, number>();
+          for (let moment = 0.5; moment < MOMENTS; moment++) {
+            const time = shot.t + ((end - shot.t) * moment) / MOMENTS;
+            new CameraRig(camera).update({ script, time, replaying: false }, "auto", 1 / 30);
+            const { pelvis } = bodyAt(subject, time);
+            const [x, , z] = toWorld(sampleRoot(subject, time), subject.physique.height, pelvis);
+            const { x: cx, y: height, z: cz } = camera.position;
+            const length = Math.hypot(x - cx, z - cz);
+            for (const other of script.actors) {
+              if (other === subject || !isShown(other, time)) continue;
+              const [ox, oz] = sampleRoot(other, time).at;
+              const along = ((ox - cx) * (x - cx) + (oz - cz) * (z - cz)) / length;
+              const aside = ((ox - cx) * (z - cz) - (oz - cz) * (x - cx)) / length;
+              const line = height + ((CHEST - height) * along) / length;
+              if (along > 0 && along < length - 0.2 && line < HEAD && Math.abs(aside) < BODY)
+                hidden.set(other.role, (hidden.get(other.role) ?? 0) + 1);
+            }
+          }
+          for (const [role, moments] of hidden)
+            if (moments > WALKS_PAST)
+              blocked.push(`${label(script, `${shot.subject}`, shot.t)}: ${role} ${moments}`);
+        });
+      }
+      expect(looks).toBeGreaterThan(100);
+      expect(blocked).toEqual([]);
+    },
+    300_000,
+  );
+});
+
+describe("hits inside the park", () => {
+  /** Seconds a picture of a hit may go without anybody in it. The reported triple went 4.3. */
+  const DESERTED = 1.4;
+  const HEIGHTS = [0.9, 1.6];
+
+  /** Reported: only grass, wall and seats while a long hit is in the air. */
+  it.each([
+    ["upright", 0.46],
+    ["wide", 1.78],
+  ])(
+    "somebody is in the picture on every hit inside the park, %s",
+    async (_, aspect) => {
+      const camera = new PerspectiveCamera(30, aspect, 0.3, 900);
+      const problems: string[] = [];
+      let hits = 0;
+      for (const script of filmGame(11)) {
+        const { event } = script;
+        if (event.kind !== "pitch" || event.outcome !== "in_play" || event.result === "homerun")
+          continue;
+        hits++;
+        await takeTurn();
+        const rig = new CameraRig(camera);
+        const contact = script.cues.find(
+          (c) => c.kind === "sound" && c.sound.startsWith("bat_"),
+        )!.t;
+        let since = contact;
+        for (let time = contact; time < script.revealAt; time += 0.1) {
+          rig.update({ script, time, replaying: false }, "auto", 0.1);
+          camera.updateMatrixWorld();
+          const seen = script.actors.some((actor) => {
+            if (!isShown(actor, time)) return false;
+            const [x, z] = sampleRoot(actor, time).at;
+            return HEIGHTS.some((y) => {
+              const at = new Vector3(x, y, z).project(camera);
+              return Math.max(Math.abs(at.x), Math.abs(at.y)) < 1 && at.z < 1;
+            });
+          });
+          if (seen) since = time;
+          else if (time - since > DESERTED) {
+            problems.push(label(script, event.result ?? "", time));
+            break;
+          }
+        }
+      }
+      expect(hits).toBeGreaterThan(20);
+      expect(problems).toEqual([]);
+    },
+    300_000,
+  );
 });

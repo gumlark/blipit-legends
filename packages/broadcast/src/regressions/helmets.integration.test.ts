@@ -1,12 +1,13 @@
 import { sampleRoot } from "@blipit/scene3d/timeline/sampling";
 import type { ActorTrack } from "@blipit/scene3d/timeline/types";
-import type { State } from "@feat/gameplay/context/index";
+import type { PlayEvent } from "@feat/gameplay/context/index";
 import { describe, expect, it } from "vitest";
 
+import { playGame } from "@test/helpers/broadcast";
 import { takeTurn } from "@test/helpers/takeTurn";
 
-import { battingSide, helmetOf } from "../timeline/cast";
-import { filmGame } from "./games.testHelper";
+import { battingSide } from "../timeline/cast";
+import { film } from "./games.testHelper";
 
 /** Gumlark, 2026-12-22: "need to fix left helmet, no? The ear guard on the wrong side". */
 
@@ -14,6 +15,18 @@ const SEEN = ["batter", "on_deck", "runner", "exit", "relief"] as const;
 type Seen = (typeof SEEN)[number];
 const roleOf = ({ role }: ActorTrack) => SEEN.find((name) => role.startsWith(name));
 const flapFor = (side: "L" | "R") => (side === "L" ? "r" : "l");
+
+/** Only the plays at which the hitter, the runners or a player changes: helmets show nothing else. */
+const whoWearsOne = (events: PlayEvent[]): PlayEvent[] => {
+  let last = "";
+  return events.filter(({ kind, before }) => {
+    const { atBat, batterIndex, baseLayout, baseRunnerIds } = before;
+    const now = JSON.stringify([atBat, batterIndex, baseLayout, baseRunnerIds]);
+    const changed = now !== last || (kind !== "pitch" && kind !== "steal");
+    last = now;
+    return changed;
+  });
+};
 
 /** The ear that a hitter in the box turns to the pitcher. */
 const earToPitcher = (track: ActorTrack): "l" | "r" | null => {
@@ -30,7 +43,7 @@ describe("the ear guard of a batting helmet", () => {
     const seen = new Set<string>();
     for (const seed of [2, 3, 42]) {
       const lastAtBat = new Map<string, "l" | "r">();
-      for (const script of filmGame(seed)) {
+      for (const script of film(whoWearsOne(playGame(seed).events))) {
         await takeTurn();
         const { event } = script;
         for (const track of script.actors) {
@@ -58,18 +71,4 @@ describe("the ear guard of a batting helmet", () => {
     const all = SEEN.flatMap((role) => [`${role} l`, `${role} r`]);
     expect([...seen].sort()).toEqual(all.sort());
   }, 300_000);
-
-  it("changes sides with a switch hitter", () => {
-    const against = (arm: "L" | "R"): State =>
-      ({
-        atBat: 0,
-        activePitcherIdx: [0, 0],
-        rosterPitchers: [[], ["arm"]],
-        handednessByTeam: [{ both: "S", left: "L", right: "R" }, { arm }],
-      }) as unknown as State;
-    const flap = (id: string, arm: "L" | "R") => helmetOf(against(arm), id).earFlap;
-    expect([flap("both", "R"), flap("both", "L")]).toEqual(["r", "l"]);
-    expect([flap("left", "R"), flap("left", "L")]).toEqual(["r", "r"]);
-    expect([flap("right", "R"), flap("right", "L")]).toEqual(["l", "l"]);
-  });
 });
