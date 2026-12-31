@@ -3,6 +3,7 @@ import * as React from "react";
 import { createStadiumAudio } from "@blipit/broadcast/audio";
 import type { Lasting, StadiumAudio } from "@blipit/broadcast/audio/types";
 import {
+  type BoothLine,
   createPracticeWalt,
   type PracticeSwing,
   type PracticeWalt,
@@ -27,6 +28,9 @@ const LONG = 330;
 /** How long after the first picture a welcome may still begin, if the first pitch waits for it. */
 const STILL_GREETS_MS = 1000;
 
+/** How long the welcome waits for sound to be allowed, for whoever can read it. */
+const SOUND_WAITS_MS = 1000;
+
 interface Visit {
   /** Another one every time, so that Walt starts with other words. */
   seed: number;
@@ -46,7 +50,7 @@ interface Heard {
 
 /**
  * Pitch, bat and net, as loud as they are in the 3D broadcast, and now and then a word from Walt.
- * No music.
+ * No music. `caption` is what Walt is saying, for whoever wants to read it.
  */
 export const usePracticeSound = (
   identity: string,
@@ -69,6 +73,9 @@ export const usePracticeSound = (
   const knocks = React.useRef(createKnocks());
   const swish = React.useRef<Lasting | null>(null);
   const [settings] = useBroadcastSettings();
+  const reads = React.useRef(settings.captions);
+  reads.current = settings.captions;
+  const [line, setLine] = React.useState<BoothLine | null>(null);
   React.useEffect(() => {
     const created = createStadiumAudio({ identity });
     audio.current = created;
@@ -76,6 +83,7 @@ export const usePracticeSound = (
       seed,
       output: () => created.boothInput(),
       onTold: (told) => reports.current?.(told),
+      onLine: setLine,
     });
     walt.current = talker;
     const unlock = () => void created.unlock();
@@ -87,17 +95,22 @@ export const usePracticeSound = (
       return readyAt !== null && (!waits || performance.now() - readyAt > STILL_GREETS_MS);
     };
     // While the picture loads, or he would talk into the first pitch.
-    void created.unlock().then(() => {
+    const greet = () => {
       if (!greets.current || walt.current !== talker) return;
       greets.current = false;
       if (!isLate()) talker.welcome({ isBack: visit.current.isBack, isLate });
-    });
+    };
+    void created.unlock().then(greet);
+    // A browser may keep the sound waiting for good. Then his words are still there to read.
+    const waiting = setTimeout(() => reads.current && greet(), SOUND_WAITS_MS);
     return () => {
+      clearTimeout(waiting);
       window.removeEventListener("pointerdown", unlock);
       window.removeEventListener("keydown", unlock);
       audio.current = null;
       walt.current = null;
       talker.dispose();
+      setLine(null);
       created.dispose();
     };
   }, [identity, seed]);
@@ -108,6 +121,7 @@ export const usePracticeSound = (
     const booth = effectiveVolume(settings, "booth");
     now?.setVolume("booth", booth);
     walt.current?.setOn(booth > 0);
+    walt.current?.setCaptions(settings.captions);
     for (const channel of ["music", "pa"] as const) now?.setVolume(channel, 0);
     now?.setExcitement(0);
   }, [identity, seed, settings]);
@@ -174,5 +188,13 @@ export const usePracticeSound = (
     return seconds;
   }, []);
 
-  return { onHeard, onKnocks, onSwing, onLanded, onSwung, welcomesFor };
+  return {
+    onHeard,
+    onKnocks,
+    onSwing,
+    onLanded,
+    onSwung,
+    welcomesFor,
+    caption: settings.captions ? line : null,
+  };
 };

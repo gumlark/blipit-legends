@@ -32,6 +32,14 @@ const CALLS = [
 const banter = BANTER.slice(0, 40).flatMap((exchange) => exchange.lines);
 
 let alternates: RecordedManifest["alternates"];
+const starterOf = ({ styles, clips, names }: RecordedManifest): RecordedManifest => {
+  const common = (calls: Record<string, string>) =>
+    Object.fromEntries(Object.entries(calls).filter(([, stem]) => !names?.includes(stem)));
+  return {
+    styles,
+    clips: { play_by_play: common(clips.play_by_play), color: common(clips.color) },
+  };
+};
 const manifest = (): RecordedManifest => {
   const clips: RecordedManifest["clips"] = { play_by_play: {}, color: {} };
   CALLS.forEach((text, i) => (clips.play_by_play[keyOf(text)] = `w${i}`));
@@ -49,6 +57,10 @@ let online: boolean;
 let controlled: boolean;
 let writes: string[];
 let missing: Set<string>;
+/** The lists are read from the device when it is offline, and are only there once they were saved. */
+let listsOnDevice: boolean;
+/** The site has not been given its small list yet. */
+let noStarterList: boolean;
 /** Files that never arrive. */
 let stuck: Set<string>;
 
@@ -60,6 +72,8 @@ beforeEach(() => {
   controlled = false;
   writes = [];
   missing = new Set();
+  listsOnDevice = false;
+  noStarterList = false;
   stuck = new Set();
   vi.spyOn(navigator, "onLine", "get").mockImplementation(() => online);
   vi.stubGlobal("caches", {
@@ -80,7 +94,16 @@ beforeEach(() => {
     fetched.push(url);
     if (stuck.has(url)) return new Promise(() => undefined);
     // The list is kept by the service worker, along with whatever clips were saved.
-    if (url.endsWith("manifest.json")) return new Response(JSON.stringify(manifest()));
+    if (url.endsWith(".json")) {
+      if (listsOnDevice && !online) {
+        const kept = saved.get(absolute(url));
+        if (!kept) throw new TypeError("offline");
+        return kept.clone();
+      }
+      const isSmall = url.endsWith("starter.json");
+      if (missing.has(url) || (isSmall && noStarterList)) return new Response("<html>");
+      return new Response(JSON.stringify(isSmall ? starterOf(manifest()) : manifest()));
+    }
     if (!online && !saved.has(absolute(url))) throw new TypeError("offline");
     // Unknown addresses answer with the app's own page.
     if (missing.has(url))
@@ -163,6 +186,128 @@ describe("the list of recordings", () => {
   });
 });
 
+describe("the small list of the starter", () => {
+  const FULL = `${HERE}manifest.json`;
+  const SMALL = `${HERE}starter.json`;
+  const MANY = 120;
+  const originals = () => Object.values(manifest().clips).flatMap((c) => Object.values(c));
+  const keep = (stems: string[]) =>
+    stems.forEach((stem) => {
+      const headers = { "content-type": "audio/mpeg" };
+      saved.set(absolute(`${HERE}${stem}.mp3`), new Response(stem, { headers }));
+    });
+  const keepList = (url: string, list: RecordedManifest) =>
+    saved.set(absolute(url), new Response(JSON.stringify(list)));
+  const common = () => originals().filter((stem) => !manifest().names?.includes(stem));
+  const hears = (library: ClipLibrary, voice: ReturnType<typeof createRecordedVoice>) =>
+    voice.speak(said("Foul ball.", library.find("play_by_play", "Foul ball.")), never());
+
+  it("begins a game offline with the starter alone, and learns the names once it is online", async () => {
+    listsOnDevice = true;
+    online = false;
+    keep(common());
+    keepList(SMALL, starterOf(manifest()));
+    expect(common().length).toBeGreaterThanOrEqual(MANY);
+    const library = await open();
+    expect(library.covers("television")).toBe(true);
+    expect(library.isComplete()).toBe(false);
+    expect(says(library, "Foul ball.")).toBe(true);
+    expect(says(library, "Here's Nash.")).toBe(false);
+    online = true;
+    window.dispatchEvent(new Event("online"));
+    await vi.waitFor(() => expect(library.isComplete()).toBe(true));
+    expect(says(library, "Here's Nash.")).toBe(true);
+    expect(library.covers("television")).toBe(true);
+  });
+
+  it("uses the full list offline once it is on the device, with the names that are saved", async () => {
+    listsOnDevice = true;
+    online = false;
+    keep([...common(), "nash"]);
+    keepList(SMALL, starterOf(manifest()));
+    keepList(FULL, manifest());
+    const library = await open();
+    expect(library.isComplete()).toBe(true);
+    expect(says(library, "Here's Nash.")).toBe(true);
+    expect(says(library, "Here's Ortiz.")).toBe(false);
+  });
+
+  it("goes on offline with what version 4.0.0 saved, which had no small list", async () => {
+    listsOnDevice = true;
+    online = false;
+    keep([...common(), "nash"]);
+    keepList(FULL, manifest());
+    const library = await open();
+    expect(library.covers("television")).toBe(true);
+    expect(library.isComplete()).toBe(true);
+    expect(says(library, "Here's Nash.")).toBe(true);
+  });
+
+  it("adds the small list to what 4.0.0 saved, and fetches and deletes no recording for it", async () => {
+    vi.useFakeTimers();
+    keep(originals());
+    keepList(FULL, manifest());
+    controlled = true;
+    const library = await open();
+    const voice = createRecordedVoice(library, speaker().output);
+    writes = [];
+    for (let i = 0; i < 12; i++) await hears(library, voice);
+    await vi.advanceTimersByTimeAsync(120_000);
+    expect(writes.sort()).toEqual([FULL, SMALL].map(absolute).sort());
+    expect(originals().every((stem) => saved.has(absolute(`${HERE}${stem}.mp3`)))).toBe(true);
+    voice.dispose();
+  });
+
+  it("begins with the small list when the full one is slow, and joins it when it comes", async () => {
+    vi.useFakeTimers();
+    let deliver = (_: Response) => undefined as void;
+    const usual = fetch;
+    vi.stubGlobal("fetch", (url: string) =>
+      url === FULL ? new Promise<Response>((resolve) => (deliver = resolve)) : usual(url),
+    );
+    const library = createClipLibrary(HERE);
+    const isReady = vi.fn();
+    void library.ready().then(isReady);
+    await vi.advanceTimersByTimeAsync(2900);
+    expect(isReady).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(200);
+    expect(isReady).toHaveBeenCalled();
+    expect(says(library, "Foul ball.")).toBe(true);
+    expect(library.isComplete()).toBe(false);
+    deliver(new Response(JSON.stringify(manifest())));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(says(library, "Here's Nash.")).toBe(true);
+  });
+
+  it("saves the starter with its list, and deletes nothing, while the full list can't be had", async () => {
+    vi.useFakeTimers();
+    missing.add(FULL);
+    keep(["nash"]);
+    const library = await open();
+    expect(library.isComplete()).toBe(false);
+    const voice = createRecordedVoice(library, speaker().output);
+    for (let i = 0; i < 12; i++) await hears(library, voice);
+    await vi.advanceTimersByTimeAsync(120_000);
+    expect([...saved.keys()].sort()).toEqual(
+      [...[...common(), "nash"].map((stem) => `${HERE}${stem}.mp3`), SMALL].map(absolute).sort(),
+    );
+    // The full list is back: the next line of the game gets the rest.
+    missing.delete(FULL);
+    await hears(library, voice);
+    await vi.advanceTimersByTimeAsync(120_000);
+    expect(saved.has(absolute(FULL))).toBe(true);
+    expect(saved.has(absolute(`${HERE}ortiz.mp3`))).toBe(true);
+    voice.dispose();
+  });
+
+  it("does without the small list on a site that has none", async () => {
+    noStarterList = true;
+    const library = await open();
+    expect(library.isComplete()).toBe(true);
+    expect(says(library, "Here's Nash.")).toBe(true);
+  });
+});
+
 describe("alternate takes", () => {
   const mp3 = (stem: string) => HERE + stem + ".mp3";
   const foul = (library: ClipLibrary, who: BoothLine["speaker"] = "play_by_play") => ({
@@ -181,7 +326,7 @@ describe("alternate takes", () => {
     const { played, output } = speaker();
     const voice = createRecordedVoice(library, output, { keep: false });
     const line = foul(library);
-    expect(fetched).toEqual([library.list]);
+    expect(fetched).toEqual([library.starterList, library.list]);
     for (let i = 0; i < 4; i++) {
       expect(foul(library)).toEqual(line);
       await voice.prepare(line);
@@ -279,10 +424,14 @@ describe("alternate takes", () => {
     await voice.speak(ortiz, never());
     for (let i = 0; i < 11; i++) await voice.speak(foul(library), never());
     expect(new Set(fetched)).toEqual(
-      new Set([library.list, ...["ortiz", "w3", "walt2", "walt3"].map(mp3)]),
+      new Set([library.starterList, library.list, ...["ortiz", "w3", "walt2", "walt3"].map(mp3)]),
     );
     const starter = library.all().filter((url) => !library.isName(url));
+    // With its own list the starter is enough for a game offline. The full list comes next.
     await vi.advanceTimersByTimeAsync(400 * (starter.length + 1));
+    expect(saved.has(absolute(library.starterList))).toBe(true);
+    expect(saved.has(absolute(library.list))).toBe(false);
+    await vi.advanceTimersByTimeAsync(400);
     expect(saved.has(absolute(library.list))).toBe(true);
     expect(saved.has(absolute(mp3("walt2")))).toBe(true);
     expect(saved.has(absolute(mp3("walt3")))).toBe(true);
@@ -293,7 +442,9 @@ describe("alternate takes", () => {
     expect(saved.has(absolute(mp3("ortiz")))).toBe(true);
     expect(saved.has(absolute(mp3("nash")))).toBe(false);
     await vi.advanceTimersByTimeAsync(120_000);
-    expect([...saved.keys()].sort()).toEqual([...library.all(), library.list].map(absolute).sort());
+    expect([...saved.keys()].sort()).toEqual(
+      [...library.all(), library.starterList, library.list].map(absolute).sort(),
+    );
     voice.dispose();
   });
 
@@ -317,7 +468,7 @@ describe("alternate takes", () => {
     await vi.advanceTimersByTimeAsync(120_000);
     expect(fetched.filter((url) => url === mp3("w2"))).toHaveLength(1);
     expect(fetched.filter((url) => url === mp3("unused"))).toHaveLength(1);
-    expect(saved.size).toBe(library.all().length + 1);
+    expect(saved.size).toBe(library.all().length + 2);
     for (const voice of booths) voice.dispose();
   });
 
@@ -343,7 +494,11 @@ describe("alternate takes", () => {
       if (problem === "saveData") await voice.prepare(foul(library, "color"));
       for (let i = 0; i < 12; i++) expect(await voice.speak(foul(library), never())).toBe(true);
       await vi.advanceTimersByTimeAsync(120_000);
-      expect(fetched).toEqual([library.list, ...["w3", "walt2", "walt3"].map(mp3)]);
+      expect(fetched).toEqual([
+        library.starterList,
+        library.list,
+        ...["w3", "walt2", "walt3"].map(mp3),
+      ]);
       voice.dispose();
     },
   );
@@ -362,7 +517,7 @@ describe("alternate takes", () => {
     await voice.speak(foul(library), never());
     await vi.advanceTimersByTimeAsync(120_000);
     expect(fetched.filter((url) => url === mp3("w0"))).toHaveLength(1);
-    expect(saved.size).toBe(library.all().length + 1);
+    expect(saved.size).toBe(library.all().length + 2);
     voice.dispose();
   });
 
@@ -438,7 +593,7 @@ describe("alternate takes", () => {
     const voice = createRecordedVoice(library, output);
     for (let i = 0; i < 3; i++) expect(await voice.speak(foul(library), never())).toBe(true);
     expect(played.mock.calls.flat()).toEqual(Array(3).fill(mp3("w3")));
-    expect(fetched).toEqual([library.list, mp3("w3")]);
+    expect(fetched).toEqual([library.starterList, library.list, mp3("w3")]);
     voice.dispose();
   });
 
@@ -508,7 +663,7 @@ describe("a broadcast spoken from recordings", () => {
     expect(fetched).toEqual([]);
     engine.setVolume(0.8);
     await recordings.ready();
-    expect(fetched).toEqual([`${HERE}manifest.json`]);
+    expect(fetched).toEqual([`${HERE}starter.json`, `${HERE}manifest.json`]);
     engine.dispose();
   });
 
@@ -527,7 +682,7 @@ describe("a broadcast spoken from recordings", () => {
     expect(played).toHaveBeenCalledTimes(12);
     expect(saved.size).toBe(1);
     await vi.advanceTimersByTimeAsync(120_000);
-    const everything = [...recordings.all(), recordings.list]
+    const everything = [...recordings.all(), recordings.starterList, recordings.list]
       .filter((url) => url !== lost)
       .map(absolute);
     expect([...saved.keys()].sort()).toEqual(everything.sort());
@@ -626,7 +781,7 @@ describe("a broadcast spoken from recordings", () => {
     engine.setVolume(1);
     await engine.speak(line, never());
     await vi.advanceTimersByTimeAsync(120_000);
-    expect(saved.size).toBe(recordings.all().length + 1);
+    expect(saved.size).toBe(recordings.all().length + 2);
     engine.dispose();
   });
 

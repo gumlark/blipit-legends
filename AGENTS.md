@@ -5,6 +5,7 @@ This repository is `gumlark/blipit-legends`. All agent-routing guidance, custom 
 | What you need                                                   | Where to look                                                                         |
 | --------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
 | **Agent routing (start here)**                                  | [`.github/agents/README.md`](.github/agents/README.md)                                |
+| Which kind of test to write, and the rules for it               | [`docs/testing.md`](docs/testing.md)                                                  |
 | bmad persistent facts for all agents                            | [`docs/project-context.md`](docs/project-context.md)                                  |
 | Code conventions, global rules & critical notes                 | [`.github/copilot-instructions.md`](.github/copilot-instructions.md)                  |
 | Gameplay realism (Buck ⚾)                                      | `.agents/skills/bmad-agent-baseball-manager/`                                         |
@@ -47,12 +48,24 @@ A feature that players can use ships with the reports that say whether they do. 
 - In the same pull request, list each report in `docs/analytics.md` (3D Broadcast: `docs/broadcast/analytics.md`), test that it is sent, and say in "Testing" which reports the feature has. If it needs none, say why.
 - Name the chart that answers the question. Whoever looks after analytics adds it to the dashboard once the release is live and the first reports have arrived.
 
+## Tests
+
+This holds for every agent, so that the checks stay fast.
+
+- Start with a unit test of one unit. Mock what it only uses: 3D, Rapier, whole games, the database, sound, and our own components, hooks, stores and services. Each of those has unit tests of its own. Quick calculations and fixed data stay real. Mocks are typed.
+- A test that needs real parts is named `*.integration.test.ts`. Don't use the name to get past the guard. Draw 3D only in browser tests.
+- Search for an existing test before you add one, and share played games.
+- Never add a longer wait or a looser limit.
+- Break the code once and see the new test fail. All the rules: [`docs/testing.md`](docs/testing.md).
+
 ## Drafts and GitHub's checks
 
 GitHub runs a limited number of jobs at once, shared by several repositories.
 
-- Keep a pull request in draft until it is ready to merge. A draft runs only lint, the unit tests and the build, so run the affected browser tests and screenshots locally first.
-- When a pull request joins a batch with others, turn it back into a draft. The batch runs every check.
+- Keep a pull request in draft until it is ready to merge. A draft runs lint, unit tests, package tests, types and the build, but no integration tests of the app and broadcast, and no browser tests. So first run the integration tests your change can affect (`node scripts/integration-tests.mjs 1/1 --changed=origin/master`), browser tests and screenshots locally.
+- A small piece that is meant for a batch (looks, screens, sounds, documents) points at the batch's branch from the start, so it has no round of its own. Test it locally and have it reviewed all the same.
+- A change to the engine, saves, privacy or the service worker points at `master` and gets a full round of its own before it joins a batch. A fault there has to be easy to pin down.
+- When a pull request joins a batch with others, turn it back into a draft. The batch runs every check. In its last round, start "3D Browser Tests" by hand on its branch as well, and merge once they have passed.
 - Details: `docs/e2e-testing.md`, under "CI".
 
 ---

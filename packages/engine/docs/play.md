@@ -59,7 +59,7 @@ Between each pole and the first corner of the side wall, the wall is as high as 
 - The two side walls end at the same distance behind the plate, and a half circle joins them there.
 - Weather goes the same way: what makes a surface wet or icy changes the surfaces that `materialsOf` returns.
 
-`parkLayout.test.ts` builds a park whose sides, wall, net and stands all differ from the usual one, and plays balls against it.
+`parkLayout.integration.test.ts` builds a park whose sides, wall, net and stands all differ from the usual one, and plays balls against it.
 
 ### What a ball can hit
 
@@ -67,7 +67,7 @@ Between each pole and the first corner of the side wall, the wall is as high as 
 
 A foul pole and its screen are fair. A ball that strikes them above the wall has left play there: a home run on the fly, two bases after a bounce. It moves on for up to four seconds if it comes back to the field, so that it can be shown. Lower down, it is a ball off the wall (`movedPath.ts`).
 
-- **The same park as in the picture.** `parkLine` follows the foot of the wall around the field, and everything stands so many metres along it and behind it, as in the 3D package's `ballpark/layout.ts`. The two packages can't import each other. Change both together: `packages/broadcast/src/regressions/parkAsHit.test.ts` looks around the park and compares what is drawn with what is hit.
+- **The same park as in the picture.** `parkLine` follows the foot of the wall around the field, and everything stands so many metres along it and behind it, as in the 3D package's `ballpark/layout.ts`. The two packages can't import each other. Change both together: `packages/broadcast/src/regressions/parkAsHit.integration.test.ts` looks around the park and compares what is drawn with what is hit.
 - **Straight pieces.** Curves are cut into boxes and blocks, within 4 cm where players play and more loosely in the stands. Every shape costs time for every ball, so add few.
 - **The net** is a thin box that takes nearly all of a ball's speed, and the ball drops. It never moves here. A net that bulges is only a picture.
 - **Estimates.** The padding is the park's own `wall` surface, 0.38 of the speed unless the park says otherwise. No measurement of a baseball against steel, concrete, chain link or netting was found, so those numbers are set beside it.
@@ -123,7 +123,7 @@ At the end of the game, `src/book/index.ts` awards a [hold](https://www.mlb.com/
 
 ## Steals
 
-The chance shown to a manager is a formula (`stealChance` in `src/steps/forecast.ts`): the pitch, the release, and the throw against the runner's lead and speed. The computer goes by the same number. It doesn't follow by itself when running, throwing, or tagging changes: `steals.test.ts` runs the real race many times and fails when the two drift apart.
+The chance shown to a manager is a formula (`stealChance` in `src/steps/forecast.ts`): the pitch, the release, and the throw against the runner's lead and speed. The computer goes by the same number. It doesn't follow by itself when running, throwing, or tagging changes: `steals.integration.test.ts` runs the real race many times and fails when the two drift apart.
 
 ## Slides and close plays
 

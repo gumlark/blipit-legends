@@ -48,7 +48,11 @@ const hasRoom = async (): Promise<boolean> => {
 };
 
 interface Queue {
+  /** Goes with the starter: a game offline can begin with these two alone. */
+  starterList: string;
   list: string;
+  /** Whether `known` holds all of the full list. */
+  complete: boolean;
   starter: readonly string[];
   known: readonly string[];
   /** The active roster and other occasional lines. New ones can join while the game goes on. */
@@ -58,10 +62,10 @@ interface Queue {
 // Classic and the 3D booth can overlap when changing views. Only one may fill this cache.
 const filling = new Set<string>();
 
-/** Save common calls and the list first so offline games can start. Finish the
- * rest between calls, skipping files already kept by a previous game or the worker. */
+/** Save common calls and their list first so offline games can start. Then the
+ * full list, and the rest between calls. Files kept by a previous game or the worker are skipped. */
 export const saveClips = async (
-  { starter, list, known, names }: Queue,
+  { starter, starterList, list, complete, known, names }: Queue,
   quiet: () => Promise<boolean>,
 ): Promise<boolean> => {
   if (filling.has(list) || !canDownload() || !known.length) return false;
@@ -89,11 +93,17 @@ export const saveClips = async (
       }
       return true;
     };
+    const saveList = async (url: string): Promise<boolean> => {
+      if (!(await ready())) return false;
+      const lines = await fetch(url, { signal: AbortSignal.timeout(15_000) }).catch(() => null);
+      if (!lines?.ok || isPage(lines) || !canDownload()) return false;
+      await keepInCache(cache, absolute(url), lines, "announcers");
+      return true;
+    };
     for (const url of starter) if (!(await save(url))) return false;
-    if (!(await ready())) return false;
-    const manifest = await fetch(list, { signal: AbortSignal.timeout(15_000) }).catch(() => null);
-    if (!manifest?.ok || isPage(manifest) || !canDownload()) return false;
-    await keepInCache(cache, absolute(list), manifest, "announcers");
+    if (!(await saveList(starterList))) return false;
+    // Without the full list nobody knows which of the other files are old.
+    if (!complete || !(await saveList(list))) return false;
     const wanted = new Set(known.map(absolute));
     const old = (await cache.keys()).filter(({ url }) => url.endsWith(".mp3") && !wanted.has(url));
     await Promise.all(old.map((request) => cache.delete(request)));
