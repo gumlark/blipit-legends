@@ -3057,6 +3057,16 @@ Asked for by the owner on 2026-12-30: "unit tests test that way, testing a unit 
 - **Later, a small pull request each:** The same rules in `blipit-core` and the studio's other games.
 - **Depends on:** [#925](https://github.com/gumlark/blipit-legends/pull/925), which films a game once for all tests of a file. **Owner:** Use mocks in all unit tests
 
+### Story 22.39: Quicker integration tests, and fewer browser tests
+
+Asked for by the owner on 2026-12-30: "there must be a way to get integration tests down below 14 mins", "why do we need to play them out fully vs using a fixture?", and the list of what is slow and its fix in the repository.
+
+- **Integration tests:** 97 slow files, each with its time, its fix and how far it is, in `docs/test-audit/slow-integration-tests.md`. Most start from a few saved plays instead of films of whole games.
+- **Browser tests:** 798 tests, each with whether it stays, joins another, moves down or goes, and why, in `docs/test-audit/browser-tests-list.md`. The steps and their order are in `browser-tests.md` beside it. First the ones that fail by chance, then one Chrome and one Safari, then the rest.
+- **Together:** One pull request, [#959](https://github.com/gumlark/blipit-legends/pull/959), after 22.38. Each piece is reviewed as it joins, and the list in the description is kept current.
+- **Done when:** No integration test file takes over a minute on GitHub, and the longest part about 3 minutes. Before a test goes, the code it guards was broken and another test failed.
+- **Depends on:** 22.38. **Owner:** Use mocks in all unit tests
+
 ## Epic 23: Later, once the current work is in
 
 Wishes and plans kept for later. Each needs its own requirements before work starts.
