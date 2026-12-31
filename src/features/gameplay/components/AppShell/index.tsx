@@ -246,7 +246,6 @@ const AppShell: React.FunctionComponent = () => {
 
   const preferences = (
     <>
-      <RecordingSetting />
       {!isGameRoute && (
         <a href="/recover/">
           <Icon name="saves" size={20} />
@@ -254,6 +253,7 @@ const AppShell: React.FunctionComponent = () => {
           <Icon name="back" size={16} />
         </a>
       )}
+      <RecordingSetting />
     </>
   );
   return (

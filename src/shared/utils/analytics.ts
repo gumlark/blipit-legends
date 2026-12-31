@@ -6,7 +6,7 @@ import { connectOffline } from "./offline";
 
 /**
  * Sends events to PostHog through the shared SDK, which leaves out tests, previews and robots.
- * Offline delivery has a separate permission and only accepts shared game events.
+ * Offline delivery requires OK with offline counts enabled and only accepts shared game events.
  *
  * Never send anything a person typed or named: no players, teams, saves or seeds. Describe each
  * event with fixed codes, and list it in docs/analytics.md.

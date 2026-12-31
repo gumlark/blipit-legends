@@ -8,6 +8,7 @@ import type {
   PitchKind,
   Ratings,
   Setup,
+  Situation,
   Strategy,
   Umpire,
 } from "../contract";
@@ -17,6 +18,7 @@ import { diceFor } from "../random";
 import { type PitchSeen, ratesOf, TEAM_KINDS, testSetup, throwAtBats } from "../testing";
 import { advance, createGame } from "./index";
 import { between, share } from "./pitching.testHelper";
+import { fielding } from "./work";
 
 /* Pitches, swings and calls against real ones. Sources and ranges are in the requirements. */
 
@@ -200,6 +202,64 @@ describe("a call", () => {
 
 describe("a checked swing", () => {
   const checks = all.filter((p) => p.check);
+
+  it("settles a full count once and keeps a steal live on a reversal", () => {
+    const fresh = createGame(setup);
+    const { batting, teams } = fresh.now;
+    const id = teams[batting].batting[8]!;
+    const pitcher = teams[fielding(fresh)].fielders.P;
+    const bases: Situation["bases"] = [{ id, pitcher, earned: true }, null, null];
+    const spot = { x: 0, y: 1.5 };
+    const flight: PitchFlight = { kind: "fastball", speed: 42, arrives: 0.4, spot, seen: spot };
+    const swing = { swing: "check" as const, at: flight.arrives, aim: spot };
+    const phase = { at: "plate" as const, flight, swing, bunt: false };
+    const answers = new Set<boolean>();
+    for (let pitchNo = 1; pitchNo <= 48 && answers.size < 2; pitchNo++) {
+      const now = { ...fresh.now, balls: 3, strikes: 2, bases, going: id, pitchNo };
+      const game = { ...fresh, now, phase };
+      const { events } = advance(game, { until: "pitch" });
+      const calls = events.filter((e) => e.type === "call");
+      const check = calls[0]?.check;
+      if (!check?.appeal) continue;
+      const step = advance(game, { until: "phase" });
+      const rest = advance(step.game, { until: "pitch" });
+      expect([...step.events, ...rest.events]).toEqual(events);
+      answers.add(check.went);
+      expect(calls).toHaveLength(1);
+      expect(calls[0]).toMatchObject({
+        count: { balls: 3, strikes: 2 },
+        call: check.went ? "swingingStrike" : "ball",
+      });
+      const over = events.find((e) => e.type === "playOver");
+      expect(over).toMatchObject(
+        check.went
+          ? { ruling: { batter: "strikeout" }, steal: { runner: id } }
+          : { ruling: { batter: "walk" } },
+      );
+    }
+    expect(answers.size).toBe(2);
+  });
+
+  it("never refers a strike down the middle or a hit batter down the line", () => {
+    const fresh = createGame(setup);
+    const seen = new Set<string>();
+    for (const x of [0, -3, 3]) {
+      const spot = { x, y: 0 };
+      const flight: PitchFlight = { kind: "fastball", speed: 42, arrives: 0.4, spot, seen: spot };
+      const swing = { swing: "check" as const, at: flight.arrives, aim: spot };
+      const phase = { at: "plate" as const, flight, swing, bunt: false };
+      for (let pitchNo = 1; pitchNo <= 24; pitchNo++) {
+        const now = { ...fresh.now, pitchNo };
+        const { events } = advance({ ...fresh, now, phase }, { until: "phase" });
+        const call = events.find((e) => e.type === "call")!;
+        if (x !== 0 && call.call !== "hitBatter") continue;
+        seen.add(call.call);
+        expect(call.check?.by).toBe("plate");
+      }
+    }
+    expect(seen).toContain("calledStrike");
+    expect(seen).toContain("hitBatter");
+  });
 
   it("comes about twice in a team's game, on a pitch off the plate, and counts about half the time", () => {
     between(checks.length / all.length, 0.009, 0.021);

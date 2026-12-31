@@ -179,3 +179,35 @@ it("stops when the player says no in another tab", async () => {
   await waitFor(() => expect(recorder.stopRecorder).toHaveBeenCalled());
   expect(box("Record my visits")).not.toBeChecked();
 });
+
+it("defaults to offline counts after OK and hides it on withdrawal", () => {
+  const report = reporter("yes");
+  window.blipitReport = report;
+  const change = vi.fn((enabled: boolean) => {
+    report.offlineGrant = () =>
+      enabled
+        ? {
+            revision: 1,
+            browserId: "test",
+            expiresAt: Date.now() + 60000,
+            offline: true,
+            production: true,
+          }
+        : undefined;
+  });
+  change(true);
+  change.mockClear();
+  report.setOfflineCounts = change;
+  render(<RecordingSetting />);
+  const toggle = box("Count offline play");
+  expect(toggle).toBeChecked();
+  expect(toggle).toHaveAccessibleDescription(/100 events/);
+  fireEvent.click(toggle);
+  expect(change).toHaveBeenCalledWith(false);
+  expect(toggle).not.toBeChecked();
+  expect(report.setAnswer).not.toHaveBeenCalled();
+  fireEvent.click(toggle);
+  expect(change).toHaveBeenLastCalledWith(true);
+  fireEvent.click(box("Don’t count me"));
+  expect(screen.queryByRole("checkbox", { name: "Count offline play" })).not.toBeInTheDocument();
+});

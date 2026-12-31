@@ -1,4 +1,4 @@
-import { forgetId } from "./choice";
+import { forgetId, readChoice, writeChoice } from "./choice";
 import { forgetVisits } from "./storage";
 import type { Reporter } from "./types";
 export function site(HOST: string): Reporter["environment"] {
@@ -39,7 +39,21 @@ export function eligibility(win: Window, HOST: string) {
   const asksForPrivacy = () =>
     navigator.globalPrivacyControl === true || navigator.doNotTrack === "1";
   if (asksForPrivacy()) {
-    if (mayRemember) forgetId(win);
+    if (mayRemember) {
+      forgetId(win);
+      const choice = readChoice(win);
+      if (choice?.offline)
+        writeChoice(win, { answer: "yes", at: choice.at, revision: (choice.revision ?? 1) + 1 });
+      // Privacy signals prevent the game reporter (and its purge handler) from starting.
+      try {
+        if (win.localStorage.getItem("blipit:offlineRevision")) {
+          win.indexedDB?.deleteDatabase("blipit:offline:legends");
+          win.localStorage.removeItem("blipit:offlineRevision");
+        }
+      } catch {
+        /* No storage access. The old browser ID is no longer eligible. */
+      }
+    }
     return forgetVisits(win, mayRemember);
   }
 

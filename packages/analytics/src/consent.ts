@@ -88,7 +88,16 @@ export function consent(win: Window, environment: Reporter["environment"], mayRe
   const keptAnswer = (): Answer | undefined => {
     if (!mayRemember) return;
     const kept = sharedChoice();
-    if (kept?.answer === "yes") renewId(win, kept.at);
+    if (kept?.answer === "yes") {
+      if (kept.offline && !readId(win))
+        writeChoice(win, {
+          answer: "yes",
+          at: kept.at,
+          revision: (kept.revision ?? 1) + 1,
+          offline: true,
+        });
+      renewId(win, kept.at);
+    }
     return kept?.answer;
   };
   /** Hands this site's older answer to the shared cookie, and makes no ID. */
@@ -98,7 +107,11 @@ export function consent(win: Window, environment: Reporter["environment"], mayRe
   const keep = (answer: Answer) => {
     const at = Date.now();
     // A new OK starts a new ID, also where only the answer's cookie was lost.
-    if (answer === "yes" && readChoice(win)?.answer !== "yes") forgetId(win);
+    if (answer === "yes") {
+      // A stale OK must not reset an explicit switch or move an older OK past the cutoff.
+      if (readChoice(win)?.answer === "yes") return;
+      forgetId(win);
+    }
     writeChoice(win, { answer, at });
     if (answer === "yes") renewId(win, at);
     put(SHARED, answer === "off" ? "off" : "1");
@@ -167,6 +180,7 @@ export function consent(win: Window, environment: Reporter["environment"], mayRe
       drop(OPT_OUT);
       keep(answer);
       applyAnswer(answer);
+      if (answer === "yes") report.flushOffline?.();
     };
     report.readAnswer();
     started = true;

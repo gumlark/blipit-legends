@@ -1144,14 +1144,20 @@ it("restores the same local visit on reload and Help while linked delivery waits
   }
 });
 
-it("keeps offline permission separate and gates reconnect on live profile clearance", () => {
+it("defaults OK to offline counts and gates reconnect on live profile clearance", () => {
   const first = visit(HOME).page.blipitReport!;
   first.setAnswer("yes");
+  expect(first.offlineGrant?.()?.revision).toBe(1);
+  const until = jar.get("blipit_player")!.until;
+  first.setOfflineCounts!(true);
+  expect(jar.get("blipit_player")!.until).toBeLessThanOrEqual(until + 1000);
+  expect(first.offlineGrant?.()?.revision).toBe(1);
+  first.setOfflineCounts!(false);
+  expect(visit("https://legends.blipit.net/").page.blipitReport!.offlineGrant?.()).toBeUndefined();
+  first.setAnswer("yes");
   expect(first.offlineGrant?.()).toBeUndefined();
-  const entry = jar.get("blipit_player")!;
-  entry.value = encodeURIComponent(
-    JSON.stringify({ ...JSON.parse(decodeURIComponent(entry.value)), offline: 1 }),
-  );
+  first.setOfflineCounts!(true);
+  expect(first.offlineGrant?.()?.revision).toBe(3);
   vi.spyOn(profileReadiness, "requiresClearance").mockReturnValue(true);
   const game = visit(HOME, { onLine: false });
   const report = game.page.blipitReport!;
@@ -1166,4 +1172,37 @@ it("keeps offline permission separate and gates reconnect on live profile cleara
   expect(report.offlineGrant?.()?.browserId).toBe(first.tabId);
   report.setAnswer("no");
   expect(report.offlineGrant?.()).toBeUndefined();
+});
+
+it.each([{ globalPrivacyControl: true }, { doNotTrack: "1" }])(
+  "clears the offline choice on private startup (%o)",
+  (privacy) => {
+    const first = visit(HOME).page.blipitReport!;
+    first.setAnswer("yes");
+    first.setOfflineCounts!(true);
+    localStorage.setItem("blipit:offlineRevision", "1");
+    visit(HOME, privacy);
+    expect(localStorage.getItem("blipit:offlineRevision")).toBeNull();
+    expect(visit(HOME).page.blipitReport!.offlineGrant?.()).toBeUndefined();
+  },
+);
+it("starts a new offline generation for a replacement ID", () => {
+  const first = visit(HOME).page.blipitReport!;
+  first.setAnswer("yes");
+  first.setOfflineCounts!(true);
+  jar.delete("blipit_id");
+  expect(visit(HOME).page.blipitReport!.offlineGrant?.()?.revision).toBe(2);
+});
+
+it("keeps an earlier OK off across a later visit and accepts a deliberate opt-in", () => {
+  vi.useFakeTimers();
+  vi.setSystemTime(Date.UTC(2026, 11, 30, 23, 59));
+  yes();
+  vi.setSystemTime(Date.UTC(2026, 11, 31));
+  const report = visit(HOME).page.blipitReport!;
+  expect(report.offlineGrant?.()).toBeUndefined();
+  report.setAnswer("yes");
+  expect(report.offlineGrant?.()).toBeUndefined();
+  report.setOfflineCounts!(true);
+  expect(visit(HOME).page.blipitReport!.offlineGrant?.()?.revision).toBe(1);
 });
