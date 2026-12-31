@@ -4,7 +4,7 @@ Legends uses `@gumlark/blipit-voices` for the recording library, playback and sa
 
 The three GPL-3.0-only baseball packs supply the lines, names and alternate takes. The install script combines their lists at `broadcast/booth/` and checks any existing audio at those URLs before copying missing files. Keep the same cache and URLs for players with saved recordings. A different recording needs a new filename.
 
-The generated directory is ignored by Git. Run `node scripts/broadcast/voices/install-recordings.mjs` to restore it when reusing installed dependencies. CI does this on cache hits. See the [Core recording guide](https://github.com/gumlark/blipit-core/tree/35c2c86de83cbc1cd4bf9de741ff42b52aea2244/packages/voices/recorded/baseball) for recording and publishing.
+The generated directory is ignored by Git. Run `node scripts/broadcast/voices/install-recordings.mjs` to restore it when reusing installed dependencies. CI does this on cache hits. See the [Core recording guide](https://github.com/gumlark/blipit-core/tree/03b5161d5c4f67b1e2ff431513208e741d8e263f/packages/voices/recorded/baseball) for recording and publishing.
 
 ## Verify an update
 

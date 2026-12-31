@@ -246,7 +246,7 @@ In a 283-event Realistic simulation (seed 4, 7–0), five of 18 proposed lines w
 
 At 9cd196a7c the draft contains 2,482 performances, 180 by Jim and 2,302 by Walt. Jim needs 291 more for three takes per line, including 44 new-script takes and 247 alternates on existing lines. Walt’s 3,572 remain deferred. [#646](https://github.com/gumlark/blipit-legends/pull/646#changes) owns the live counts and queue. Verify the download budgets before scaling.
 
-See the [Core baseball recording guide](https://github.com/gumlark/blipit-core/tree/35c2c86de83cbc1cd4bf9de741ff42b52aea2244/packages/voices/recorded/baseball) for setup, review, import, pack checks and publishing. The game installs the published packs. Keep the game-specific queue and dialogue in Legends.
+See the [Core baseball recording guide](https://github.com/gumlark/blipit-core/tree/03b5161d5c4f67b1e2ff431513208e741d8e263f/packages/voices/recorded/baseball) for setup, review, import, pack checks and publishing. The game installs the published packs. Keep the game-specific queue and dialogue in Legends.
 
 **Lists, in order** (as of 2026-12-30, 4 PM Eastern; 14.29, 14.32):
 
