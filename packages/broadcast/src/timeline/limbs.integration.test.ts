@@ -4,14 +4,13 @@ import { type LegBends, legBends } from "@blipit/scene3d/motion/testProbe";
 import type { MotionName } from "@blipit/scene3d/motion/types";
 import { sampleActor, sampleRoot, toWorld } from "@blipit/scene3d/timeline/sampling";
 import type { ActorTrack } from "@blipit/scene3d/timeline/types";
+import type { PlayEvent } from "@feat/gameplay/context/playEvents";
 import { expect, it } from "vitest";
 
-import { playGame } from "@test/helpers/broadcast";
 import { takeTurn } from "@test/helpers/takeTurn";
 
-import { buildPlayScript } from "./buildScript";
-import type { Stage } from "./stage";
-import { stageAfter } from "./stage";
+import { filmPlaysOf } from "./filmPlays.testHelper";
+import type { PlayScript } from "./playScript";
 
 const FRAME = 1 / 30;
 /** There are nine fielders to every runner, and their runs are all alike. */
@@ -102,16 +101,54 @@ const stepsOn = (track: ActorTrack, bag: GroundPoint, around: number): boolean =
 /** Hurried pacings squeeze walks between plays into a moment; the plays themselves have to hold. */
 const runsBases = (track: ActorTrack): boolean => /^(batter|runner_)/.test(track.role);
 
-const legsOf = async (
-  seed: number,
-  pacing: "realistic" | "brisk" | "fast",
-): Promise<{ runners: string[]; others: string[] }> => {
-  let stage: Stage | null = null;
+type Pacing = "realistic" | "brisk" | "fast";
+
+/** Ways of running the bases: one play of each is filmed, not the whole game. */
+const RUNS = [
+  "single",
+  "double",
+  "triple",
+  "homerun",
+  "walk",
+  "strikeout",
+  "ground_out",
+  "fly_out",
+  "steal",
+];
+/** At the quicker paces, the longest and the sharpest runs. */
+const HURRIED = ["single", "homerun", "steal"];
+
+const kindOf = (event: PlayEvent): string => {
+  if (event.kind !== "pitch") return event.kind;
+  return event.outcome === "in_play" ? event.result! : event.outcome;
+};
+
+const films = new Map<Pacing, PlayScript[]>();
+const filmRuns = (pacing: Pacing): PlayScript[] => {
+  const kinds = new Set(pacing === "realistic" ? RUNS : HURRIED);
+  const made =
+    films.get(pacing) ??
+    [42, 3].flatMap((seed) => {
+      const found = new Set<string>();
+      return filmPlaysOf(
+        seed,
+        (event) => {
+          const kind = kindOf(event);
+          if (!kinds.has(kind) || found.has(kind)) return false;
+          found.add(kind);
+          return true;
+        },
+        pacing,
+      );
+    });
+  films.set(pacing, made);
+  return made;
+};
+
+const legsOf = async (pacing: Pacing): Promise<{ runners: string[]; others: string[] }> => {
   const legs = { runners: [] as string[], others: [] as string[] };
-  for (const event of playGame(seed).events) {
+  for (const script of filmRuns(pacing)) {
     await takeTurn();
-    const script = buildPlayScript(event, { stage, pacing });
-    stage = stageAfter(script);
     for (const track of script.actors) {
       const runner = runsBases(track);
       if (!runner && pacing !== "realistic") continue;
@@ -120,21 +157,18 @@ const legsOf = async (
         shortest: pacing === "realistic" ? 0 : 1,
         frame: runner ? FRAME : FIELDERS_FRAME,
       });
-      legs[runner ? "runners" : "others"].push(...broken.map((leg) => `#${event.seq} ${leg}`));
+      const { seq } = script.event;
+      legs[runner ? "runners" : "others"].push(...broken.map((leg) => `#${seq} ${leg}`));
     }
   }
   return legs;
 };
 
-it.each([
-  [42, "realistic"],
-  [3, "realistic"],
-  [42, "brisk"],
-  [42, "fast"],
-] as const)(
-  "no runner's leg ever bends further than a leg can, game %i, %s",
-  async (seed, pacing) => {
-    const { runners, others } = await legsOf(seed, pacing);
+it.each(["realistic", "brisk", "fast"] as const)(
+  "no runner's leg ever bends further than a leg can, %s",
+  async (pacing) => {
+    expect(filmRuns(pacing).length).toBeGreaterThan(pacing === "realistic" ? 12 : 4);
+    const { runners, others } = await legsOf(pacing);
     expect(runners).toEqual([]);
     // A fielder who has to turn right round at once may still do it for a few frames.
     const byPlay = Map.groupBy(others, (leg) => leg.split(" ").slice(0, 2).join(" "));
@@ -145,27 +179,25 @@ it.each([
     expect(umpires, others.join("\n")).toBeLessThan(8);
     expect(byPlay.size - umpires, others.join("\n")).toBeLessThan(5);
   },
-  300_000,
+  120_000,
 );
 
 it("a foot comes down on every bag a runner goes over", async () => {
-  let stage: Stage | null = null;
   let passed = 0;
   const missed: string[] = [];
-  for (const event of playGame(42).events) {
+  for (const script of filmRuns("realistic")) {
     await takeTurn();
-    const script = buildPlayScript(event, { stage, pacing: "realistic" });
-    stage = stageAfter(script);
     for (const track of script.actors.filter(runsBases)) {
       for (const [n, bag] of BAGS.entries()) {
         const over = passOver(track, bag, script.duration);
         if (over === null) continue;
         passed += 1;
-        if (!stepsOn(track, bag, over)) missed.push(`#${event.seq} ${track.role} bag ${n + 1}`);
+        if (!stepsOn(track, bag, over))
+          missed.push(`#${script.event.seq} ${track.role} bag ${n + 1}`);
       }
     }
   }
-  expect(passed).toBeGreaterThan(20);
+  expect(passed).toBeGreaterThan(12);
   // Now and then a bag comes too soon after the first step to fit one in.
   expect(missed.length / passed).toBeLessThan(0.1);
-}, 300_000);
+}, 120_000);

@@ -42,6 +42,12 @@ vi.mock("@feat/league/utils/checkSeason", () => ({ checkOpenedSeason }));
 vi.mock("@feat/leagues/pages/SeasonHomePage", () => ({ default: () => <p>Season home</p> }));
 vi.mock("@feat/leagues/pages/SeasonSchedulePage", () => ({ default: () => <p>Schedule</p> }));
 
+vi.mock("@storage/db", () => ({
+  getDb: vi.fn().mockResolvedValue({}),
+  getDbUpgradeError: () => null,
+  subscribeToDbUpgradeError: () => () => {},
+}));
+
 const { router } = await import("./router");
 
 function renderWithTheme(ui: React.ReactNode) {

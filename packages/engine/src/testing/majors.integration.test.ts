@@ -36,6 +36,7 @@ const countOf = (setup: Setup, events: readonly GameEvent[], add: Add) => {
     if (e.type === "stopped") add("stopped");
     if ((e.type === "missed" && e.how === "dive") || (e.type === "fielded" && e.effort === "dive"))
       add("dives");
+    if (e.type === "fielded" && e.effort === "dive") add("dives that got the ball");
     if (e.type === "call") {
       add("pitches");
       if (e.call !== "ball" && e.call !== "calledStrike") continue;
@@ -87,10 +88,15 @@ const play = async (kind: Kind): Promise<Played> => {
     const { game, book, closed } = tally.play(setup);
     wrong.push(...problemsIn(game, book).map((problem) => `${seed}: ${problem}`));
     for (const { events } of closed) countOf(setup, events, add);
-    for (const { batters, order } of book.teams) {
+    for (const { batters, pitchers, order } of book.teams) {
       for (const b of Object.values(batters)) {
         if (b.pa !== b.ab + b.bb + b.hbp + b.sf + b.sh) wrong.push(`${seed}: turns at bat`);
         if (b.sh > 0) add("bunts");
+        add("sacrifice flies", b.sf);
+      }
+      for (const p of Object.values(pitchers)) {
+        add("runs allowed", p.r);
+        add("earned runs", p.er);
       }
       for (const spot of order.filter((ids) => ids.length > 1)) {
         add("replaced");
@@ -173,6 +179,7 @@ describe("the plays of average teams", () => {
     ["error", 0.2, 0.36],
     ["infield hits", 0.5, 1.05],
     ["dives", 0.8, 1.8],
+    ["sacrifice flies", 0.12, 0.35],
   ] as const)("%s: %d to %d for each team in a game", async (what, low, high) => {
     const { count } = await gamesOf("average");
     const teams = GAMES * 2;
@@ -180,6 +187,19 @@ describe("the plays of average teams", () => {
     const rate = (count[what] ?? 0) / teams;
     expect(rate).toBeGreaterThan(low - luck);
     expect(rate).toBeLessThan(high + luck);
+  });
+
+  it("get to about half the balls they dive for", async () => {
+    const { count } = await gamesOf("average");
+    const share = count["dives that got the ball"]! / count.dives!;
+    expect(share).toBeGreaterThan(0.3);
+    expect(share).toBeLessThan(0.6);
+  });
+
+  it("let in a few runs that aren't the pitcher's", async () => {
+    const { count } = await gamesOf("average");
+    expect(count["earned runs"]).toBeLessThan(count["runs allowed"]!);
+    expect(count["earned runs"]! / count["runs allowed"]!).toBeGreaterThan(0.8);
   });
 
   it("send more balls up the middle than down the lines", async () => {

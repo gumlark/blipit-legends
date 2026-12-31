@@ -48,27 +48,28 @@ test.describe("touch target hit expansion", () => {
     await resetAppState(page);
   });
 
-  test("Help has a full tap target and the instructions close icon expands via ::before", async ({
-    page,
-  }) => {
-    await startGameViaPlayBall(page, { seed: "touch-target-help" });
+  test(
+    "Help, the close button and the buttons of a save are larger to the finger than they look",
+    { tag: "@every-screen" },
+    async ({ page }) => {
+      await startGameViaPlayBall(page, { seed: "touch-target-help" });
 
-    const helpButton = page.getByTestId("instructions-help-button");
-    const help = (await helpButton.boundingBox())!;
-    expect(help.width).toBeGreaterThanOrEqual(44);
-    expect(help.height).toBeGreaterThanOrEqual(44);
-    await helpButton.click({ position: { x: help.width - 2, y: help.height / 2 } });
-    await expect(page.getByTestId("instructions-modal")).toBeVisible();
+      const helpButton = page.getByTestId("instructions-help-button");
+      const help = (await helpButton.boundingBox())!;
+      expect(help.width).toBeGreaterThanOrEqual(44);
+      expect(help.height).toBeGreaterThanOrEqual(44);
+      await helpButton.click({ position: { x: help.width - 2, y: help.height / 2 } });
+      await expect(page.getByTestId("instructions-modal")).toBeVisible();
 
-    const closeButton = page.getByTestId("instructions-close-button");
-    await assertPseudoInsetAndEdgeProbe(page, closeButton, 8);
-  });
+      const closeButton = page.getByTestId("instructions-close-button");
+      await assertPseudoInsetAndEdgeProbe(page, closeButton, 8);
+      await page.keyboard.press("Escape");
+      await expect(page.getByTestId("instructions-modal")).toBeHidden();
 
-  test("expands save-slot action button hit areas via ::before", async ({ page }) => {
-    await startGameViaPlayBall(page, { seed: "touch-target-saves" });
-    await saveCurrentGame(page);
+      await saveCurrentGame(page);
 
-    await assertPseudoInsetAndEdgeProbe(page, page.getByTestId("load-save-button").first(), 6);
-    await assertPseudoInsetAndEdgeProbe(page, page.getByTestId("delete-save-button").first(), 6);
-  });
+      await assertPseudoInsetAndEdgeProbe(page, page.getByTestId("load-save-button").first(), 6);
+      await assertPseudoInsetAndEdgeProbe(page, page.getByTestId("delete-save-button").first(), 6);
+    },
+  );
 });

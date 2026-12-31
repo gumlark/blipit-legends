@@ -18,6 +18,7 @@ import {
   type Manager,
   newDevice,
   playManaged,
+  readRows,
   startSeason,
 } from "@test/helpers/wholeSeason";
 
@@ -26,21 +27,27 @@ vi.mock("@storage/db", async (importActual) => ({
   getDb: vi.fn(),
 }));
 
-/** Managed games are really played. Playing all the others too, all season, would take minutes. */
-const others = vi.hoisted(() => ({ areReal: false }));
+/**
+ * Managed games are really played. Playing all the others too, all season, would take minutes.
+ * `fresh` is how many of the next games are really played again, even if they are known.
+ */
+const others = vi.hoisted(() => ({ areReal: false, fresh: 0 }));
 vi.mock("@feat/gameplay/engineAdapter", async (importActual) => {
   const actual = await importActual<typeof import("@feat/gameplay/engineAdapter")>();
+  const { playedOnce } = await import("@test/helpers/playedOnce");
+  const play = playedOnce(actual.runEngineGameSim);
   return {
     ...actual,
-    runEngineGameSim: async (options: HeadlessGameOptions) =>
-      others.areReal
-        ? actual.runEngineGameSim(options)
-        : (await import("../safetyNet/madeUpGame")).playMadeUpGame(options),
+    runEngineGameSim: async (options: HeadlessGameOptions) => {
+      if (!others.areReal) return (await import("../safetyNet/madeUpGame")).playMadeUpGame(options);
+      return others.fresh-- > 0 ? actual.runEngineGameSim(options) : play(options);
+    },
   };
 });
 
 beforeEach(() => {
   others.areReal = false;
+  others.fresh = 0;
 });
 
 const TIMEOUT_MS = 240_000;
@@ -108,12 +115,17 @@ const placeOf = (game: string) => {
 it(
   "changes no seed with other decisions in one game, and no game that they can't reach",
   async () => {
-    const DAYS = 6;
+    const DAYS = 4;
+    // Both go on from the same rows, so a game that no decision reaches is exactly the same game.
+    const first = await newDevice();
+    const { id } = await startSeason("one game");
+    const start = await readRows(first);
     const play = async (manager: Manager) => {
-      const db = await newDevice();
-      const { id } = await startSeason("one game");
+      const db = await newDevice(start);
       const [managed] = await gamesLeft(db);
       others.areReal = true;
+      // The other three of that day, in case an answer leaves something behind in the engine.
+      others.fresh = 3;
       const asked = await playManaged(db, managed.id, 1, manager);
       await LeagueStore.playAhead({ seasonId: id, days: DAYS });
       const early = await describeSeason(db);

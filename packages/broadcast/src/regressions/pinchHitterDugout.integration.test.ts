@@ -1,9 +1,10 @@
 import { sampleRoot } from "@blipit/scene3d/timeline/sampling";
 import { expect, it } from "vitest";
 
+import { playUntil } from "@test/helpers/broadcast";
 import { takeTurn } from "@test/helpers/takeTurn";
 
-import { distance, filmUntil, isShown, label } from "./games.testHelper";
+import { distance, film, isShown, label, pairsOf } from "./games.testHelper";
 
 /**
  * Reported: empty dugouts, also behind a pinch hitter walking out. Found in review: he got up out of
@@ -18,14 +19,17 @@ it.each([
   "a pinch hitter leaves a full dugout, past everybody, games from %i, %s",
   async (seed, pacing, count) => {
     const wanted = ({ kind }: { kind: string }) => kind === "pinch_hitter";
-    const scripts = await filmUntil(seed, { wanted, count }, pacing);
+    const pairs = playUntil(seed, { wanted, count }).flatMap((events) =>
+      pairsOf(events, [[count, wanted]]),
+    );
     const problems = new Set<string>();
     let seated = 0;
     let visits = 0;
-    for (const [i, script] of scripts.entries()) {
+    for (const pair of pairs) {
+      await takeTurn();
+      const [earlier, script] = film(pair, pacing);
       const { event } = script;
       if (event.kind !== "pinch_hitter") continue;
-      await takeTurn();
 
       for (const { kind, t } of script.shots) {
         if (kind !== "dugout") continue;
@@ -40,7 +44,7 @@ it.each([
         expect(inside.length, label(script, "dugout", t)).toBeGreaterThanOrEqual(5);
       }
 
-      const sat = scripts[i - 1]?.actors.some(
+      const sat = earlier.actors.some(
         ({ role, playerId }) => role.startsWith("bench_") && playerId === event.inId,
       );
       if (sat) seated++;
@@ -59,5 +63,5 @@ it.each([
     expect(seated).toBeGreaterThan(2);
     expect([...problems]).toEqual([]);
   },
-  300_000,
+  60_000,
 );

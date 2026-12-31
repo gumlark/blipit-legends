@@ -2,13 +2,12 @@ import { getMotionInfo } from "@blipit/scene3d/motion";
 import type { MotionName } from "@blipit/scene3d/motion/types";
 import { gameBallShows, handPoint, sampleActor } from "@blipit/scene3d/timeline/sampling";
 import type { ActorTrack } from "@blipit/scene3d/timeline/types";
-import type { PlayEvent } from "@feat/gameplay/context/playEvents";
-import { loadGameEngine } from "@feat/gameplay/engineAdapter";
 import { currentMovement } from "@feat/gameplay/engineAdapter/physics";
 import { beforeAll, expect, it } from "vitest";
 
-import { startEngineGame } from "@test/helpers/engine";
 import { takeTurn } from "@test/helpers/takeTurn";
+import drops from "@test/plays/saved/dropped-catches.json";
+import { savedPlays } from "@test/plays/saved/savedPlays";
 
 import { buildPlayScript } from "../timeline/buildScript";
 import type { PlayScript } from "../timeline/playScript";
@@ -180,34 +179,28 @@ it("a glove shuts around the ball and stays shut until the ball is taken out", a
 
 /** Grounders and flies that got away left the glove open, as if the ball had missed it. */
 it("a glove starts to shut around a ball that jumps out of it, and opens again", async () => {
-  const engine = await loadGameEngine();
+  // Three drops from two games, saved. The play itself is all that matters here.
   let dropped = 0;
-  for (const seed of [1, 2, 3, 20, 22]) {
+  for (const { seed, event } of savedPlays(drops)) {
     await takeTurn();
-    const game = startEngineGame(seed, {}, engine);
-    const events = new Map<number, PlayEvent>();
-    game.playOut(() => game.events().forEach((event) => events.set(event.seq, event)));
-    for (const event of events.values()) {
-      if (event.kind !== "pitch") continue;
-      const steps = event.recorded?.steps ?? [];
-      const up = steps.find((s) => s.type === "fielded" || s.type === "misplayed");
-      if (up?.type !== "misplayed" || up.how !== "drop" || up.untouched || up.skid) continue;
-      const script = buildPlayScript(event, {
-        stage: null,
-        pacing: "realistic",
-        movement: currentMovement(),
-      });
-      const track = script.actors.find(({ playerId }) => playerId === up.by)!;
-      const touches = script.cues.filter((c) => c.kind === "sound" && c.sound === "glove_catch");
-      const [from, to] = track.ballInGlove?.find(([t]) => touches.some((c) => c.t === t)) ?? [0, 0];
-      const name = label(script, `${seed} ${track.role}`, from);
-      expect(to - from, name).toBeCloseTo(0.02);
-      const waiting = gloveGrip({ ...track, ballInGlove: [] }, to);
-      const share = (gloveGrip(track, to) - waiting) / (1 - waiting);
-      expect(share, name).toBeGreaterThan(0.2);
-      expect(share, name).toBeLessThan(0.7);
-      dropped++;
-    }
+    if (event.kind !== "pitch") continue;
+    const up = event.recorded!.steps.find((s) => s.type === "fielded" || s.type === "misplayed")!;
+    if (up.type !== "misplayed") continue;
+    const script = buildPlayScript(event, {
+      stage: null,
+      pacing: "realistic",
+      movement: currentMovement(),
+    });
+    const track = script.actors.find(({ playerId }) => playerId === up.by)!;
+    const touches = script.cues.filter((c) => c.kind === "sound" && c.sound === "glove_catch");
+    const [from, to] = track.ballInGlove?.find(([t]) => touches.some((c) => c.t === t)) ?? [0, 0];
+    const name = label(script, `${seed} ${track.role}`, from);
+    expect(to - from, name).toBeCloseTo(0.02);
+    const waiting = gloveGrip({ ...track, ballInGlove: [] }, to);
+    const share = (gloveGrip(track, to) - waiting) / (1 - waiting);
+    expect(share, name).toBeGreaterThan(0.2);
+    expect(share, name).toBeLessThan(0.7);
+    dropped++;
   }
   expect(dropped).toBeGreaterThan(2);
 }, 600_000);

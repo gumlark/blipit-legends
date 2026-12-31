@@ -1,5 +1,6 @@
 import { Casting } from "@blipit/scene3d/renderer/characters/casting";
 import people from "@blipit/scene3d/renderer/characters/people.json";
+import type { PlayEvent } from "@feat/gameplay/context/playEvents";
 import { expect, it } from "vitest";
 
 import { makeMatchupState, playGame } from "@test/helpers/broadcast";
@@ -9,8 +10,9 @@ import { personId, rostersOf } from "../renderer/scene/rosters";
 import { FULL_SQUAD } from "../timeline/bench";
 import { buildPlayScript } from "../timeline/buildScript";
 import { isPenCatcher } from "../timeline/bullpen";
-import type { Stage } from "../timeline/stage";
-import { stageAfter } from "../timeline/stage";
+import { type Stage, stageAfter } from "../timeline/stage";
+
+const PLAYS: ReadonlySet<PlayEvent["kind"]> = new Set(["pitch", "steal", "pickoff"]);
 
 it("has faces enough for a roster of 26, and for a squad filled up with people without a name", () => {
   const faces = people.filter(({ veteran }) => !veteran).length;
@@ -31,11 +33,27 @@ it.each([
   async ({ seed, ...squad }) => {
     const { events } = playGame(seed, makeMatchupState(undefined, undefined, squad));
     const casting = new Casting(rostersOf(events[0].before));
+    const halfOf = ({ inning, battingTeam }: PlayEvent) => `${inning} ${battingTeam}`;
+    // Who is on the field and the benches only changes from the last play of a half inning to the
+    // first of the next one, with a substitute and right after one, and at the end of the game.
+    const isChange = (at: number): boolean => {
+      const [before, event, next] = [events[at - 1], events[at], events[at + 1]];
+      return (
+        !before ||
+        !next ||
+        halfOf(before) !== halfOf(event) ||
+        halfOf(next) !== halfOf(event) ||
+        !PLAYS.has(event.kind) ||
+        !PLAYS.has(before.kind)
+      );
+    };
+    // Goes on from one of these to the next, since people keep their seats all game.
     let stage: Stage | null = null;
     const crowded = 10 + (squad.reserves ?? 0) + (squad.relievers ?? 0) >= FULL_SQUAD;
     const twins: string[] = [];
     let seated = 0;
-    for (const event of events) {
+    for (const [at, event] of events.entries()) {
+      if (!isChange(at)) continue;
       await takeTurn();
       const script = buildPlayScript(event, { stage, pacing: "realistic" });
       stage = stageAfter(script);

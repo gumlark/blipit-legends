@@ -26,3 +26,13 @@ export const story = (...moments: Moment[]): PitchEvent[] =>
     }),
     seq: i + 1,
   }));
+
+/** The home side is ahead 1-2 after a homer late in the game, and holds on. */
+export const game = story(
+  { inning: 2, atBat: 0, score: [0, 0], result: "single", on: THIRD },
+  { inning: 3, atBat: 1, score: [1, 0], result: "single", on: THIRD },
+  { inning: 7, atBat: 1, score: [1, 1], result: "homerun" },
+  { inning: 8, atBat: 0, score: [1, 2], result: "single" },
+  { inning: 8, atBat: 0, score: [1, 2], outcome: "called_strike" },
+  { inning: 9, atBat: 0, score: [1, 2], result: "strikeout", already: 2 },
+);

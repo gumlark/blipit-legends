@@ -11,6 +11,7 @@ import { makeState } from "@test/helpers/gameplay";
 import { RATE } from "../../director/Director";
 import { boothRequests } from "../../hooks/boothRequests";
 import { buildPlayScript } from "../../timeline/buildScript";
+import type { PlayScript } from "../../timeline/playScript";
 import { significanceOf } from "../../timeline/significance";
 import type { Stage } from "../../timeline/stage";
 import { stageAfter } from "../../timeline/stage";
@@ -22,6 +23,7 @@ import { BANTER } from "../writer/banter/index";
 import { createCommentaryWriter } from "../writer/index";
 import { RADIO_SHOWS, TV_SHOWS } from "../writer/phrases/promos";
 import { estimateSeconds } from "../writer/words";
+import { ballFor, timedScript } from "./pictureTimes";
 
 /** Test-only: a matchup between two generated clubs with real names, and a stand-in director. */
 export const makeNamedMatchup = (seed: number): State => {
@@ -94,18 +96,6 @@ export const beatsFor = (event: PlayEvent, newBatter: boolean): BoothBeat[] => {
   return beats;
 };
 
-const DIRECTIONS = ["left", "left_center", "center", "right_center", "right"] as const;
-const GROUND = ["3B", "SS", "P", "2B", "1B"] as const;
-const AIR = ["LF", "CF", "CF", "CF", "RF"] as const;
-
-const ballFor = (event: PlayEvent): BoothRequest["ball"] => {
-  if (event.kind !== "pitch" || !event.contact) return undefined;
-  const i = (event.seq * 7) % 5;
-  const infield = /ground|pop|bunt/.test(event.contact);
-  const fielder = event.result === "homerun" ? null : infield ? GROUND[i] : AIR[i];
-  return { toward: DIRECTIONS[i], fielder };
-};
-
 export const narrate = (
   events: PlayEvent[],
   initial: State,
@@ -156,29 +146,24 @@ const BETWEEN_PLAYS = 0.1;
 /** Seconds between two lines. */
 const PAUSE = 0.2;
 
-/** Whole plays through the real scripts: the beats, the time and the interruptions of 3D. */
-export const airGame = (
-  events: PlayEvent[],
+interface OnAir {
+  style?: CommentaryStyle;
+  pacing?: Exclude<Pacing, "instant">;
+  library?: ClipLibrary;
+  series?: SeriesPlace;
+}
+
+/** What the booth says over these plays, in the time that their scripts give it. */
+export const airScripts = (
+  scripts: PlayScript[],
   initial: State,
-  {
-    style = "television",
-    pacing = "realistic",
-    library,
-    series,
-  }: {
-    style?: CommentaryStyle;
-    pacing?: Exclude<Pacing, "instant">;
-    library?: ClipLibrary;
-    series?: SeriesPlace;
-  } = {},
+  { style = "television", pacing = "realistic", library, series }: OnAir = {},
 ): AiredBeat[] => {
   const writer = createCommentaryWriter(undefined, library, () => series);
   writer.reset(initial);
-  let stage: Stage | null = null;
   let clock = 0;
-  const cued = events.flatMap((event) => {
-    const script = buildPlayScript(event, { stage, pacing });
-    stage = stageAfter(script);
+  const cued = scripts.flatMap((script) => {
+    const { event } = script;
     const starts = script.cues.filter((c) => c.kind === "booth").map((c) => c.t / RATE[pacing]);
     const began = clock;
     clock += script.duration / RATE[pacing] + BETWEEN_PLAYS;
@@ -206,6 +191,35 @@ export const airGame = (
     return { ...beat, heard };
   });
 };
+
+/** The plays as the 3D picture shows them, each after the one before it. */
+export const filmPlays = (
+  events: PlayEvent[],
+  pacing: Exclude<Pacing, "instant"> = "realistic",
+): PlayScript[] => {
+  let stage: Stage | null = null;
+  return events.map((event) => {
+    const script = buildPlayScript(event, { stage, pacing });
+    stage = stageAfter(script);
+    return script;
+  });
+};
+
+/** Whole plays through the real scripts: the beats, the time and the interruptions of 3D. */
+export const airGame = (events: PlayEvent[], initial: State, options: OnAir = {}): AiredBeat[] =>
+  airScripts(filmPlays(events, options.pacing), initial, options);
+
+/** The same with the usual times of the picture, which needs no film: a game takes no time. */
+export const airTimedGame = (
+  events: PlayEvent[],
+  initial: State,
+  options: OnAir = {},
+): AiredBeat[] =>
+  airScripts(
+    events.map((event, i) => timedScript(event, events[i - 1], options.pacing ?? "realistic")),
+    initial,
+    options,
+  );
 
 export const asScript = (beats: SpokenBeat[]): string =>
   beats

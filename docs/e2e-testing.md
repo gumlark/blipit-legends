@@ -10,36 +10,40 @@ Playwright E2E tests live in `e2e/` and are separate from the Vitest unit tests 
 
 `playwright.config.ts` defines **8 normal projects**:
 
-| Project             | Browser                    | Viewport | Runs                             |
-| ------------------- | -------------------------- | -------- | -------------------------------- |
-| `determinism`       | Desktop Chrome             | 1280×800 | `determinism.spec.ts` only       |
-| `broadcast`         | Desktop Chrome             | 1280×800 | `broadcast*.spec.ts` (3D) only   |
-| `desktop`           | Desktop Chrome             | 1280×800 | all except `determinism.spec.ts` |
-| `tablet`            | WebKit (iPad gen 7)        | 820×1180 | all except `determinism.spec.ts` |
-| `iphone-15-pro-max` | WebKit (iPhone 15 Pro Max) | 430×739  | all except `determinism.spec.ts` |
-| `iphone-15`         | WebKit (iPhone 15)         | 393×659  | all except `determinism.spec.ts` |
-| `pixel-7`           | Chromium (Pixel 7)         | 412×839  | all except `determinism.spec.ts` |
-| `pixel-5`           | Chromium (Pixel 5)         | 393×727  | all except `determinism.spec.ts` |
+| Project             | Browser                    | Viewport | Runs                            |
+| ------------------- | -------------------------- | -------- | ------------------------------- |
+| `determinism`       | Desktop Chrome             | 1280×800 | `determinism.spec.ts` only      |
+| `broadcast`         | Desktop Chrome             | 1280×800 | `broadcast*.spec.ts` (3D) only  |
+| `desktop`           | Desktop Chrome             | 1280×800 | all but `@mobile-only`          |
+| `tablet`            | WebKit (iPad gen 7)        | 820×1180 | `@every-screen`                 |
+| `iphone-15-pro-max` | WebKit (iPhone 15 Pro Max) | 430×739  | `@every-screen`, `@mobile-only` |
+| `iphone-15`         | WebKit (iPhone 15)         | 393×659  | all but `@desktop-only`         |
+| `pixel-7`           | Chromium (Pixel 7)         | 412×839  | `@every-screen`, `@mobile-only` |
+| `pixel-5`           | Chromium (Pixel 5)         | 393×727  | `@every-screen`, `@mobile-only` |
 
-The device projects also leave out the 3D specs, which set their own viewports.
+The device projects also leave out the 3D specs, which set their own viewports, and `determinism.spec.ts`.
 
-Two more exist only when asked for with an environment variable: `screenshots` (`PLAYWRIGHT_SCREENSHOTS=1`) and `record-database` (`RECORD_DATABASE=<date>`), which copies the built app's database into `src/test/safetyNet/databases/`. With both opt-in projects enabled there are 10. Each spec's header says how to run it. The `testIgnore` and `grepInvert` lists in `playwright.config.ts` are the source of truth for exactly which specs run in each project.
+A test runs once in Chrome (`desktop`) and once in Safari's engine (`iphone-15`). The other devices have the same two engines, so they would only repeat the answer, unless it depends on the screen.
+
+Two more exist only when asked for with an environment variable: `screenshots` (`PLAYWRIGHT_SCREENSHOTS=1`) and `record-database` (`RECORD_DATABASE=<date>`), which copies the built app's database into `src/test/safetyNet/databases/`. With both opt-in projects enabled there are 10. Each spec's header says how to run it. The `testIgnore`, `grep` and `grepInvert` lists in `playwright.config.ts` are the source of truth for exactly which specs run in each project.
 
 `startGameViaPlayBall` checks game startup across projects. `engine.spec.ts` covers whole games, save conversion and retry after interrupted startup on `desktop`.
 
 Every test starts as if the Gumlark studio's intro had been shown, or it would cover the first page: `introSeenAt` in `e2e/utils/studioIntro.ts` fills in `storageState`. A project or test with a `storageState` of its own must use it too. Only `studio-intro.spec.ts` plays the intro.
 
-The `determinism` project is intentionally isolated to desktop because it spawns two sequential fresh browser contexts per test — running it on all 6 device projects would multiply CI time by 6× for no additional coverage value (PRNG determinism is not viewport-dependent).
+The `determinism` project is intentionally isolated to desktop because it spawns two sequential fresh browser contexts per test — running it on more devices would add time for no additional coverage value (PRNG determinism is not viewport-dependent).
 
 ### Static project routing tags (avoid runtime `test.skip`)
 
-Project-specific tests should use tags plus `grepInvert` in `playwright.config.ts`, not runtime `test.skip(...)` calls inside test bodies. Current tags:
+Project-specific tests should use tags, which `grep` and `grepInvert` read in `playwright.config.ts`, not runtime `test.skip(...)` calls inside test bodies. Current tags:
 
-- `@desktop-only`
-- `@chromium-only`
-- `@iphone-15-only`
-- `@mobile-only` (iphone-15-pro-max, iphone-15, pixel-7, pixel-5)
-- `@once-per-engine` (desktop and iphone-15, so once in Chrome and once in Safari): for a test that comes out the same on every device, because it sets its own screen size or checks saved games
+- no tag: `desktop` and `iphone-15`
+- `@every-screen`: all six devices, for a test whose answer depends on the size of the screen
+- `@mobile-only`: the four phones
+- `@desktop-only`: `desktop`, for a test that one engine answers
+- `@iphone-15-only`: `iphone-15`
+- `@chromium-only`: takes a test out of the Safari projects, also together with another tag
+- `@once-per-engine`: the older name for what is now the rule. New tests don't need it
 
 This keeps CI skip counts clean and ensures project scoping is resolved at collection time.
 
@@ -49,7 +53,7 @@ This keeps CI skip counts clean and ensures project scoping is resolved at colle
 - **Seeded games** — `configureNewGame(page, { seed: "..." })` fills the seed input on the New Game form. The submitted seed travels in the game setup and stays out of the URL.
 - **`data-log-index` on log entries** — each play-by-play `<Log>` element has `data-log-index={log.length - 1 - arrayIndex}` (0 = oldest event). `captureGameSignature` reads indices 0–4 to get a stable deterministic signature regardless of how many new entries autoplay has prepended.
 - **Fresh context per determinism run** — `browser.newContext()` gives each game run its own IndexedDB, preventing the auto-save from the first run from restoring mid-game state in the second run and breaking seed reproducibility.
-- **Responsive CSS assertions: always use the mobile (minimum) value** — when a styled-component overrides a CSS value inside a `${mq.mobile}` block (e.g. `::before` inset), Playwright's 6 device projects include mobile emulations (Pixel-5, Pixel-7, iPhone) where that override applies. Always assert against the smallest breakpoint value. For example, if `::before { inset: -5px }` on desktop and `-3px` on mobile, assert `top <= -3` (not `-5`) so all projects pass.
+- **Responsive CSS assertions: always use the mobile (minimum) value** — when a styled-component overrides a CSS value inside a `${mq.mobile}` block (e.g. `::before` inset), `iphone-15` is a phone, where that override applies. Always assert against the smallest breakpoint value. For example, if `::before { inset: -5px }` on desktop and `-3px` on mobile, assert `top <= -3` (not `-5`) so it passes on both.
 
 A check waits up to 20 seconds (`expect.timeout` in `playwright.config.ts`), because GitHub's machines are at times several times slower than a computer at home. It goes on the moment it holds, so don't write shorter limits to make a test faster. Something that goes away by itself, such as a decision after 10 seconds, needs its own shorter limit, or the test passes without the press having worked.
 
@@ -188,7 +192,7 @@ Once `update-visual-snapshots` commits the new baselines, a _second_ `playwright
 2. `node scripts/browser-tests.mjs 1/3 …` — runs a part (Chromium has four, WebKit five) of all projects except `broadcast` headlessly (browser binaries pre-installed in the container). It deals the tests out one by one, because Playwright's own `--shard` puts all the slow ones together
 3. Uploads a blob report for the shard and raw `test-results/` when the shard fails; the merge job builds the HTML `playwright-report-merged` artifact
 
-A pull request leaves out the projects `pixel-5` and `iphone-15-pro-max`, whose screens are nearly the same size as those of `pixel-7` and `iphone-15`. They run on `master` after the merge, in the pull request of a release (a `release/` branch), and when the workflow is started by hand, so look at that run on `master` too.
+A pull request leaves out the projects `pixel-5` and `iphone-15-pro-max`, whose screens are nearly the same size as those of `pixel-7` and `iphone-15`. They run on `master` after the merge, in the pull request of a release (a `release/` branch), and when the workflow is started by hand, so look at that run on `master` too. They hold only `@every-screen` and `@mobile-only` tests.
 
 A video is recorded only when a failed test runs again: recording them all took a third of the time. The first failure leaves a screenshot, the second try a trace and a video.
 
@@ -198,7 +202,7 @@ Which kind of test goes where is in [testing.md](testing.md). `.github/workflows
 - `integration tests (1/9)` to `(9/9)`: those that import a file the pull request changes (`scripts/integration-tests.mjs`). Not on a draft. When it changes something that tests may read without importing it, such as a recording or a configuration, all of them run.
 - `types and build`.
 
-The required `build` waits for all of them. `scripts/integration-seconds.json` lists the slower integration tests with their seconds, which keeps the nine parts even. A file that isn't listed counts as a short one, so it still runs. Add a new one once it takes 20 seconds or more on GitHub. Take the seconds from the timestamps in a GitHub log, not from the milliseconds that Vitest prints for a file: those leave out what a file does while it loads.
+The required `build` waits for all of them. `scripts/integration-estimates.json` lists the slower integration tests with their seconds, which keeps the nine parts even. A file that isn't listed counts as a short one, so it still runs. Add a new one once it takes 20 seconds or more on GitHub. Take the seconds from the timestamps in a GitHub log, not from the milliseconds that Vitest prints for a file: those leave out what a file does while it loads.
 
 #### What sets the length of a round
 

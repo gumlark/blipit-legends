@@ -4,17 +4,35 @@ import { expect, type Page, test } from "@playwright/test";
 import { createAutogenSeason, playPlayoffs } from "../utils/helpers";
 import { answerQuestion } from "../utils/helpers.questions";
 
-/** One day by itself, as a player begins, and then the other thirteen at once. */
+/** One day by itself, as a player begins, and then the other thirteen with a stop in between. */
 async function playRegularSeason(page: Page): Promise<void> {
   await page.getByTestId("simulate-day-button").click();
   await expect(page.getByText("Day 2 / 14")).toBeVisible({ timeout: 30_000 });
-  await page.getByRole("button", { name: "Play to the final", exact: true }).click();
-  await answerQuestion(page, "Play to the final?", "Play to the final");
+  const playToFinal = async () => {
+    await page.getByRole("button", { name: "Play to the final", exact: true }).click();
+    await answerQuestion(page, "Play to the final?", "Play to the final");
+  };
+  await playToFinal();
+  const progress = page.getByTestId("skip-ahead-progress");
+  await expect(progress).toContainText(/Played [1-9]\d* of 52 games/, { timeout: 30_000 });
+  await page.getByTestId("skip-ahead-stop-button").click();
+  const message = page.getByText(/^Stopped after \d+ games?\.$/);
+  await expect(message).toBeVisible({ timeout: 15_000 });
+  const played = Number((await message.textContent())?.match(/\d+/)?.[0]);
+  expect(played).toBeLessThan(52);
+
+  // What was played is still there after a reload.
+  await page.reload();
+  await playToFinal();
+  await expect(progress).toContainText(`of ${52 - played} games`, { timeout: 30_000 });
+  await expect(page.getByTestId("final-card")).toBeVisible({ timeout: 120_000 });
+  await expect(page.getByTestId("champion-card")).toBeHidden();
+  await expect(progress).toBeHidden();
 }
 
 test(
   "a season ends in a final, and the leagues page celebrates the champion and starts the next",
-  { tag: "@league" },
+  { tag: ["@league", "@desktop-only"] },
   async ({ page }) => {
     test.setTimeout(240_000);
     await createAutogenSeason(page);

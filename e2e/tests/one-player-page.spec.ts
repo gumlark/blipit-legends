@@ -57,7 +57,9 @@ for (const kind of ["practice", "editor"] as const) {
     test.describe("on a phone", () => {
       test.use({ viewport: { width: 390, height: 780 } });
 
-      test("everybody is in a window that the name opens, also by keyboard", async ({ page }) => {
+      test("everybody is in a window that the name opens, or comes with the arrows, all by keyboard", async ({
+        page,
+      }) => {
         await PAGES[kind](page);
         await page.evaluate(AXE);
         const opener = page.getByTestId("choose-player");
@@ -82,10 +84,8 @@ for (const kind of ["practice", "editor"] as const) {
         await expect(opener).toBeFocused();
         await expect(opener).toContainText("2 of ");
         await audit(page.getByTestId(REGION[kind]), "One player");
-      });
 
-      test("the arrows say who comes next and keep the focus", async ({ page }) => {
-        await PAGES[kind](page);
+        // The arrows say who comes next, and keep the focus.
         const next = page.getByTestId("next-player");
         const name = (await next.getAttribute("aria-label"))!.replace("Next: ", "");
         await next.press("Enter");
@@ -94,38 +94,42 @@ for (const kind of ["practice", "editor"] as const) {
         const previous = page.getByTestId("previous-player");
         await previous.press("Enter");
         await expect(previous).toBeFocused();
-        await expect(page.getByTestId("choose-player")).toContainText("1 of ");
+        await expect(opener).toContainText("2 of ");
       });
     });
 
-    for (const [name, viewport, fontSize] of [
-      ["the smallest phone", { width: 320, height: 568 }, "100%"],
-      ["a phone with doubled text", { width: 390, height: 780 }, "200%"],
-      ["a phone held sideways", { width: 844, height: 390 }, "100%"],
-      ["a tablet", { width: 800, height: 1100 }, "100%"],
-      ["a desktop", { width: 1280, height: 720 }, "100%"],
-    ] as const) {
-      test(`everything can be reached on ${name}`, async ({ page }) => {
-        await page.setViewportSize(viewport);
-        await PAGES[kind](page);
-        await page.evaluate((size) => {
-          document.documentElement.style.fontSize = size;
-        }, fontSize);
-        if (fontSize === "200%") await doubleText(page.getByTestId("choose-player").locator(".."));
-        await expectNoSidewaysScroll(page);
-        // It is there without looking for it.
-        // Not 1: Safari rounds to a little less.
-        await expect(page.getByTestId(MAIN[kind])).toBeInViewport({ ratio: 0.99 });
-        await expect(page.getByTestId("next-player")).toBeInViewport({ ratio: 0.99 });
-        const fields = page.getByTestId(REGION[kind]).locator("select:visible, input:visible");
-        expect(await fields.count()).toBeGreaterThanOrEqual(4);
-        for (const field of await fields.all()) {
-          await field.scrollIntoViewIfNeeded();
-          // Nothing lies over it.
-          await field.click({ trial: true });
-        }
-      });
-    }
+    test("everything can be reached on phones, a tablet and a desktop", async ({ page }) => {
+      await page.setViewportSize({ width: 320, height: 568 });
+      await PAGES[kind](page);
+      for (const [name, viewport, fontSize] of [
+        ["the smallest phone", { width: 320, height: 568 }, "100%"],
+        ["a phone held sideways", { width: 844, height: 390 }, "100%"],
+        ["a tablet", { width: 800, height: 1100 }, "100%"],
+        ["a desktop", { width: 1280, height: 720 }, "100%"],
+        // Last, since the doubled text stays.
+        ["a phone with doubled text", { width: 390, height: 780 }, "200%"],
+      ] as const)
+        await test.step(name, async () => {
+          await page.setViewportSize(viewport);
+          await page.evaluate((size) => {
+            document.documentElement.style.fontSize = size;
+          }, fontSize);
+          if (fontSize === "200%")
+            await doubleText(page.getByTestId("choose-player").locator(".."));
+          await expectNoSidewaysScroll(page);
+          // It is there without looking for it.
+          // Not 1: Safari rounds to a little less.
+          await expect(page.getByTestId(MAIN[kind])).toBeInViewport({ ratio: 0.99 });
+          await expect(page.getByTestId("next-player")).toBeInViewport({ ratio: 0.99 });
+          const fields = page.getByTestId(REGION[kind]).locator("select:visible, input:visible");
+          expect(await fields.count()).toBeGreaterThanOrEqual(4);
+          for (const field of await fields.all()) {
+            await field.scrollIntoViewIfNeeded();
+            // Nothing lies over it.
+            await field.click({ trial: true });
+          }
+        });
+    });
   });
 }
 
