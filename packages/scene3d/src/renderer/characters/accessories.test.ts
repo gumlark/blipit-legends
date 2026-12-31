@@ -29,7 +29,7 @@ import { HAT_GAP, HatLining, remembered, SKULL, tuckUnder } from "./tuck";
 const bytes = (url: string) => new Uint8Array(readFileSync("public" + url)).buffer;
 let assets: CharacterAssets;
 const levels: Level[] = ["near", "mid", "far"];
-const styles = ["sunglasses-wrap", "sunglasses-flat", "glasses-clear", "bandana", "headband-wide"];
+const styles = ["sunglasses-wrap", "bandana", "headband-wide"];
 const load = async (name: string, level: Level) => {
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
   const data = bytes(`/broadcast/characters/${name}-${level}.glb`);
@@ -125,7 +125,7 @@ describe.each(levels)("player accessories at %s", (level) => {
           ? ["bandana", "bandana_tie"]
           : ["headband"],
     );
-    if (glasses) expect(opacity).toBeCloseTo(style === "glasses-clear" ? 0.12 : 1);
+    if (glasses) expect(opacity).toBe(1);
     expect(parts.reduce((n, p) => n + p.index.length / 3, 0)).toBeLessThanOrEqual(
       { near: 3460, mid: 1380, far: 498 }[level],
     );
@@ -200,14 +200,12 @@ describe.each(levels)("player accessories at %s", (level) => {
   it("keeps the rims and arms clear of each fabric band", async () => {
     const sets = await Promise.all(styles.map((style) => load(style, level)));
     for (const target of ["bare", "under_cap", "under_helmet"]) {
-      for (const { parts: glasses } of sets.slice(0, 3)) {
-        for (const { parts: cloth } of sets.slice(3)) {
-          for (const p of glasses) {
-            const fabric = fitted(cloth[0], target);
-            expect(crossing(fitted(p, target), fabric), target).toBeNull();
-            if (target !== "under_helmet")
-              expect(crossing(fitted(p, "wide"), fabric), target).toBeNull();
-          }
+      for (const { parts: cloth } of sets.slice(1)) {
+        for (const p of sets[0].parts) {
+          const fabric = fitted(cloth[0], target);
+          expect(crossing(fitted(p, target), fabric), target).toBeNull();
+          if (target !== "under_helmet")
+            expect(crossing(fitted(p, "wide"), fabric), target).toBeNull();
         }
       }
     }
@@ -265,13 +263,13 @@ describe.each(levels)("player accessories at %s", (level) => {
         if (!edge && kitParts.length === 2) continue;
         const head = withoutHair((face.cropped ?? face.heads).get(level)!);
         // Rotate through the styles on every face. On the width extremes
-        // check all three frames with short and long hair in every kit.
+        // check both fabrics with short and long hair in every kit.
         const i = (j + Number(h === "cap") * 3) % HAIR_STYLES.length;
-        for (const pair of edge ? [0, 1, 2] : [j % 3]) {
+        for (const fabric of edge ? [1, 2] : [1 + (j % 2)]) {
           const broad = name === "male-adult-10" || name === "sports-male-03";
           const arms = rigid ? "under_helmet" : broad ? "wide" : "bare";
-          const glasses = sets[pair].parts.map((p) => fitted(p, arms));
-          const cloth = sets[3 + (pair % 2)].parts.map((p) =>
+          const glasses = sets[0].parts.map((p) => fitted(p, arms));
+          const cloth = sets[fabric].parts.map((p) =>
             fitted(p, rigid ? "under_helmet" : "under_cap"),
           );
           const worn = [...glasses, ...cloth];
@@ -361,7 +359,7 @@ function forward(part: PartGeometry, x: number, y: number) {
   return front;
 }
 
-it.each(styles.slice(0, 3))(
+it.each(styles.slice(0, 1))(
   "%s follows the cheeks and sits 12 to 14 mm ahead of the lids",
   async (style) => {
     const {

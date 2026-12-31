@@ -1,4 +1,4 @@
-"""Original shield and twin-lens sports frames. Coordinates in mm. GPL-3.0-only."""
+"""Original wraparound sports sunglasses. Coordinates in mm. GPL-3.0-only."""
 
 from copy import deepcopy
 
@@ -37,20 +37,15 @@ def tube(mesh, path, radii, sides, up, loop=False, zone="cage"):
 # Brow and cheek sections across the 35 near heads, from centre to hinge.
 # At the pupil (x = 33), the lids are at z = 150 and the lens is at 163.
 X = [0, 10, 20, 33, 45, 55, 60, 65, 69, 72]
-BEND = {
-    "wrap": PchipInterpolator(X, [174, 170, 165, 163, 158, 151, 146, 137, 126, 116]),
-    "flat": PchipInterpolator(X, [173, 169, 164, 163, 159, 151, 144, 134, 122, 112]),
-    "clear": PchipInterpolator(X, [173, 169, 164, 163, 158, 151, 143, 133, 121, 111]),
-}
+BEND = PchipInterpolator(X, [174, 170, 165, 163, 158, 151, 146, 137, 126, 116])
 
 
-def surface(style, x, y):
-    curve = BEND[style]
+def surface(x, y):
     # Cant the upper edge over the brow. Keep the optical axis level.
     h = (y - 1719) / 20
-    z = curve(abs(x)) + 2 * h + 2.5 * h * h
+    z = BEND(abs(x)) + 2 * h + 2.5 * h * h
     n = np.stack(
-        [-np.sign(x) * curve(abs(x), 1), -0.1 - 0.25 * h, np.ones_like(x)], axis=-1
+        [-np.sign(x) * BEND(abs(x), 1), -0.1 - 0.25 * h, np.ones_like(x)], axis=-1
     )
     return np.stack([x, y, z], axis=-1), unit(n)
 
@@ -68,63 +63,22 @@ def shield(frame, lenses, lod, sides):
     heights = [PchipInterpolator(stations, edge)(abs(x)) for edge in [bottom, top]]
     rows = [6, 4, 2][lod]
     y = np.linspace(*heights, rows)
-    p, n = surface("wrap", np.broadcast_to(x, y.shape), y)
+    p, n = surface(np.broadcast_to(x, y.shape), y)
     lenses.add("metal", p.reshape(-1, 3), grid(rows, len(x)), n.reshape(-1, 3))
     tube(frame, p[-1], (2.65, 2.3), sides, [0, 1, 0])
     bridge = np.array(
         [-20, -15, -9, -5, 0, 5, 9, 15, 20] if lod < 2 else [-20, -9, 0, 9, 20]
     )
-    path = surface("wrap", bridge, PchipInterpolator(stations, bottom)(abs(bridge)))[0]
+    path = surface(bridge, PchipInterpolator(stations, bottom)(abs(bridge)))[0]
     tube(frame, path, (1.9, 2.25), sides, [0, 0, 1])
 
 
-def twin(frame, lenses, lod, sides, style):
-    clear = style == "clear"
-    steps = [44, 24, 12][lod]
-    rings = [5, 3, 1][lod]
-    t = np.arange(steps) * 2 * np.pi / steps
-
-    def rounded(a):
-        return np.sign(a) * abs(a) ** (0.72 if clear else 0.62)
-
-    wide = rounded(np.cos(t))
-    high = rounded(np.sin(t))
-    x = (37 if clear else 38) + (26.5 if clear else 28) * wide + high * 1.1
-    y = 1718 + (17 if clear else 18.5) * high + wide * (1.5 if clear else 2.5)
-    outline = np.column_stack([x, y])
-    centre = outline.mean(0)
-    xy = centre + np.linspace(1 / rings, 1, rings)[:, None, None] * (outline - centre)
-    points = np.vstack([centre, xy.reshape(-1, 2)])
-    p, n = surface(style, *points.T)
-    k = np.arange(steps)
-    faces = np.column_stack([k * 0, k + 1, (k + 1) % steps + 1])
-    if rings > 1:
-        cells = grid(rings, steps + 1)[:, ::-1]
-        faces = np.vstack(
-            [faces, 1 + cells // (steps + 1) * steps + cells % (steps + 1) % steps]
-        )
-    for side in [-1, 1]:
-        sign = [side, 1, 1]
-        lenses.add("metal", p * sign, faces[:, ::side], n * sign)
-        r = np.full_like(high, 1.58) if clear else 2.35 + (high + 1) * 0.32
-        tube(frame, p[-steps:] * sign, np.column_stack([r, r]), sides, [0, 0, 1], True)
-    bridge = [
-        [-11, 1723, 169],
-        [-6, 1726, 173],
-        [0, 1727, 174],
-        [6, 1726, 173],
-        [11, 1723, 169],
-    ]
-    tube(frame, bridge, (1.65, 1.65) if clear else (2.5, 2.2), sides, [0, 1, 0])
-
-
-def rests(frame, lod, sides, style):
+def rests(frame, lod, sides):
     # Small integral pads. Start inside the rim and turn in alongside the
     # nasal bridge, with a wider contact patch and a rolled-off end.
     for s in [-1, 1]:
-        start = [9, 1717, 171] if style == "wrap" else [10, 1718, 169]
         path = [
-            start,
+            [9, 1717, 171],
             [11, 1717, 164],
             [9.7, 1715, 158],
             [9.6, 1711, 154.2],
@@ -136,18 +90,13 @@ def rests(frame, lod, sides, style):
         tube(frame, np.array(path) * [s, 1, 1], section, sides, [1, 0, 0], zone="pad")
 
 
-def arms(frame, lod, sides, style, fit):
+def arms(frame, lod, sides, fit):
     # Start in the actual lens rim, then arch above the ear and hook inward.
-    turn = {
-        "wrap": [70, 1729, 122],
-        "flat": [65, 1727, 134],
-        "clear": [62.8, 1726, 139],
-    }[style]
     path = np.array(
         [
-            turn,
-            [70, 1729, 121],
-            [72, 1729, 109],
+            [70, 1729, 122],
+            [71, 1728, 117],
+            [72, 1727, 106],
             [74, 1729, 98],
             [77, 1729, 84],
             [79, 1729, 70],
@@ -160,9 +109,6 @@ def arms(frame, lod, sides, style, fit):
         ],
         float,
     )
-    if style == "wrap":
-        path[1] = [71, 1728, 117]
-        path[2] = [72, 1727, 106]
     if fit == "wide":
         path[1:, 0] += [1, 3, 5, 6, 6, 6, 6, 6, 6, 6, 6]
     elif fit == "under_helmet":
@@ -175,7 +121,7 @@ def arms(frame, lod, sides, style, fit):
     keep = [range(len(path)), [0, 1, 2, 4, 6, 8, 10, 11], [0, 2, 5, 7, 11]][lod]
     for side in [-1, 1]:
         line = path[list(keep)] * [side, 1, 1]
-        dims = [(1.75, widths[i] * (0.76 if style == "clear" else 1)) for i in keep]
+        dims = [(1.75, widths[i]) for i in keep]
         tube(frame, line, dims, sides, [0, 1, 0])
         if lod < 2:
             hinge = line[2]
@@ -190,37 +136,24 @@ def arms(frame, lod, sides, style, fit):
 
 
 def build():
-    for name, tint in [
-        ("sunglasses-wrap", (0.009, 0.127, 0.21)),
-        ("sunglasses-flat", (0.18, 0.043, 0.009)),
-        ("glasses-clear", (0.75, 0.91, 1.0)),
-    ]:
-        style = name.split("-")[-1]
-        clear = style == "clear"
-        for lod, level in enumerate(LEVELS):
-            base, lenses = Mesh(), Mesh()
-            sides = [8, 6, 3][lod]
-            if style == "wrap":
-                shield(base, lenses, lod, sides)
-            else:
-                twin(base, lenses, lod, sides, style)
-            rests(base, lod, sides, style)
-            variants = {}
-            for fit in ["default", "wide", "under_helmet", "on_brim"]:
-                frame = deepcopy(base)
-                arms(frame, lod, sides, style, fit)
-                parts = {"glasses_frame": frame, "glasses_lens": lenses}
-                if fit == "on_brim":
-                    parts["glasses_lens"] = deepcopy(lenses)
-                    lift = {"wrap": 69.8, "flat": 70.1, "clear": 67.4}[style]
-                    for part in parts.values():
-                        for _, points, _ in part.parts:
-                            points += [0, lift, 24]
-                variants[fit] = parts
-            materials = [
-                material("frame", (0.024, 0.034, 0.055), 0.36),
-                material(
-                    "lens", tint, 0.115, 0.0 if clear else 0.69, 0.12 if clear else 1.0
-                ),
-            ]
-            save(name, level, variants.pop("default"), materials, variants)
+    for lod, level in enumerate(LEVELS):
+        base, lenses = Mesh(), Mesh()
+        sides = [8, 6, 3][lod]
+        shield(base, lenses, lod, sides)
+        rests(base, lod, sides)
+        variants = {}
+        for fit in ["default", "wide", "under_helmet", "on_brim"]:
+            frame = deepcopy(base)
+            arms(frame, lod, sides, fit)
+            parts = {"glasses_frame": frame, "glasses_lens": lenses}
+            if fit == "on_brim":
+                parts["glasses_lens"] = deepcopy(lenses)
+                for part in parts.values():
+                    for _, points, _ in part.parts:
+                        points += [0, 69.8, 24]
+            variants[fit] = parts
+        materials = [
+            material("frame", (0.024, 0.034, 0.055), 0.36),
+            material("lens", (0.009, 0.127, 0.21), 0.115, 0.69),
+        ]
+        save("sunglasses-wrap", level, variants.pop("default"), materials, variants)

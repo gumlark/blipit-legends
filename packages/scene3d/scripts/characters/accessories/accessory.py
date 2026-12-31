@@ -28,20 +28,17 @@ def pack(part):
     )
 
 
-def material(name, color, roughness, metallic=0.0, opacity=1.0):
+def material(name, color, roughness, metallic=0.0):
     """Linear RGB defaults for standalone viewers. Each slot is independently tintable."""
-    result = {
+    return {
         "name": name,
         "doubleSided": True,
         "pbrMetallicRoughness": {
-            "baseColorFactor": [*color, opacity],
+            "baseColorFactor": [*color, 1.0],
             "metallicFactor": metallic,
             "roughnessFactor": roughness,
         },
     }
-    if opacity < 1:
-        result["alphaMode"] = "BLEND"
-    return result
 
 
 def save(style, level, parts, materials, fits=None):
@@ -72,7 +69,7 @@ def save(style, level, parts, materials, fits=None):
         triangles += len(f)
 
     # The uniform writer leaves materials to the team shader. Add the material
-    # table here so clear lenses also transmit light in ordinary glTF viewers.
+    # table here so ordinary glTF viewers show the colors.
     path = ASSETS / f"{style}-{level}.glb"
     writer.save(path)
     raw = path.read_bytes()

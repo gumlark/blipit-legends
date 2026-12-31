@@ -1,4 +1,4 @@
-"""Build all five sets from the scene3d directory. See README.md. GPL-3.0-only."""
+"""Build all three sets from the scene3d directory. See README.md. GPL-3.0-only."""
 
 import sys
 from pathlib import Path
