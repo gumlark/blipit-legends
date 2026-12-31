@@ -1,4 +1,5 @@
 import { ANSWER_LASTS_MS, readChoice } from "./choice";
+import { clearance } from "./clearance";
 import { consent } from "./consent";
 import { pageContext } from "./context";
 import { eligibility } from "./eligibility";
@@ -25,17 +26,19 @@ export function startVisits(win: Window, config: VisitConfig): PageFilter {
   if (!policy) return blocked;
   const { environment, isTest, mayRemember, online } = policy;
   const choices = consent(win, environment, mayRemember);
+  let cleared = () => profilesEnabled();
   const profiles =
     mayRemember &&
     environment === "production" &&
     !isTest &&
-    (requiresClearance() || profilesEnabled());
+    (config.cleanup || requiresClearance() || profilesEnabled());
+  const mayCount = () => online() && report.answer !== "off" && !choices.optedOut();
   // Asked before every event and every piece of a recording.
   const canSend = (): boolean => {
     choices.catchUp();
     // A linked ID can still join an existing profile with processing disabled.
-    if (profiles && !profilesEnabled() && choices.playerId()) return false;
-    return online() && report.answer !== "off" && !choices.optedOut();
+    if (profiles && !cleared() && choices.playerId()) return false;
+    return mayCount();
   };
   const { helpRoute } = config;
   const pageOf = (path: string) => helpRoute || publicRoute(path);
@@ -82,7 +85,7 @@ export function startVisits(win: Window, config: VisitConfig): PageFilter {
 
   if (profiles) {
     report.browserProfileId = () =>
-      profilesEnabled() && report.answer === "yes" ? choices.playerId() : undefined;
+      cleared() && report.answer === "yes" ? choices.playerId() : undefined;
   }
   if (mayRemember && !helpRoute && !isTest && environment === "production") {
     report.offlineGrant = () => {
@@ -94,7 +97,8 @@ export function startVisits(win: Window, config: VisitConfig): PageFilter {
         report.answer !== "yes" ||
         !browserId ||
         choices.optedOut() ||
-        (profiles && !profilesEnabled())
+        policy.asksForPrivacy() ||
+        (profiles && win.navigator.onLine !== false && !cleared())
       )
         return;
       return { browserId, expiresAt: choice.at + ANSWER_LASTS_MS, production: true, offline: true };
@@ -123,8 +127,13 @@ export function startVisits(win: Window, config: VisitConfig): PageFilter {
       answered: visit.answered,
     },
   );
-  visit.startVisit();
+  if (profiles && config.cleanup)
+    cleared = clearance(win, report, () => online() && !choices.optedOut());
+  visit.startVisit(mayCount);
   win.blipitReport = report;
-  if (helpRoute) report("$pageview", {}, helpRoute);
+  if (helpRoute) {
+    report.waitForPage?.(helpRoute);
+    report("$pageview", {}, helpRoute);
+  }
   return isTest ? blocked : filterPages(win.location, pageOf, canSend);
 }

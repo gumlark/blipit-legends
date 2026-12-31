@@ -8,6 +8,8 @@ export type VisitEvent = {
 export interface Reporter {
   (name: string, params: object, page: string): void;
   attach: (capture: (event: VisitEvent) => void) => void;
+  waitForPage?: (path: string) => void;
+  onProfileChange?: () => void;
   offlineGrant?: () =>
     | { browserId: string; expiresAt: number; production: true; offline: true }
     | undefined;
@@ -41,6 +43,7 @@ export type VisitConfig = {
   project: Reporter["project"];
   version?: string;
   sha?: string;
+  cleanup?: boolean;
   helpRoute?: string;
 };
 export type PageFilter = (event: {

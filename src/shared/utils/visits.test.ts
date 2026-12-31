@@ -1129,3 +1129,40 @@ it("limits cleanup clearance and marks only grants made after chooser disclosure
   expect(stale.canSend()).toBe(true);
   expect(cookie().chooser).toBeUndefined();
 });
+
+it("restores the same local visit on reload and Help while linked delivery waits", () => {
+  const game = visit(HOME);
+  game.page.blipitReport!.setAnswer("yes");
+  const saved = reported(game);
+  vi.spyOn(profileReadiness, "requiresClearance").mockReturnValue(true);
+  for (const url of [HOME, "https://legends.blipit.net/help/"]) {
+    const next = visit(url);
+    const report = next.page.blipitReport!;
+    expect(report.visit).toBe(saved.$session_id);
+    expect(report.canSend()).toBe(false);
+    expect(next.sent()).toEqual([]);
+  }
+});
+
+it("keeps offline permission separate and gates reconnect on live profile clearance", () => {
+  const first = visit(HOME).page.blipitReport!;
+  first.setAnswer("yes");
+  expect(first.offlineGrant?.()).toBeUndefined();
+  const entry = jar.get("blipit_player")!;
+  entry.value = encodeURIComponent(
+    JSON.stringify({ ...JSON.parse(decodeURIComponent(entry.value)), offline: 1 }),
+  );
+  vi.spyOn(profileReadiness, "requiresClearance").mockReturnValue(true);
+  const game = visit(HOME, { onLine: false });
+  const report = game.page.blipitReport!;
+  expect(report.offlineGrant?.()?.browserId).toBe(first.tabId);
+  game.browser.globalPrivacyControl = true;
+  expect(report.offlineGrant?.()).toBeUndefined();
+  game.browser.globalPrivacyControl = false;
+  game.browser.onLine = true;
+  expect(report.offlineGrant?.()).toBeUndefined();
+  vi.spyOn(profileReadiness, "profilesEnabled").mockReturnValue(true);
+  expect(report.offlineGrant?.()?.browserId).toBe(first.tabId);
+  report.setAnswer("no");
+  expect(report.offlineGrant?.()).toBeUndefined();
+});
