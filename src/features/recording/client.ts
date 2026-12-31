@@ -54,7 +54,6 @@ const browserProfilePolicy = {
 
 const core = createPostHogClient<Reporter>({
   page: () => window.location.origin + openRoute(),
-  // The released Core ignores this optional policy until the reviewed upgrade.
   ...browserProfilePolicy,
   diagnostics: window.blipitVisitConfig?.helpRoute ? undefined : gameDiagnostics,
   replay: {

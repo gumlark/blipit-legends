@@ -2768,15 +2768,15 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@gumlark/blipit-core@https://github.com/gumlark/blipit-core/releases/download/v0.11.0/gumlark-blipit-core-0.11.0.tgz":
-  version: 0.11.0
-  resolution: "@gumlark/blipit-core@https://github.com/gumlark/blipit-core/releases/download/v0.11.0/gumlark-blipit-core-0.11.0.tgz"
+"@gumlark/blipit-core@https://github.com/gumlark/blipit-core/releases/download/v0.12.0/gumlark-blipit-core-0.12.0.tgz":
+  version: 0.12.0
+  resolution: "@gumlark/blipit-core@https://github.com/gumlark/blipit-core/releases/download/v0.12.0/gumlark-blipit-core-0.12.0.tgz"
   peerDependencies:
     posthog-js: 1.467.6
   peerDependenciesMeta:
     posthog-js:
       optional: true
-  checksum: 10c0/ad69681c888fe22c9d53b23e7e958e77b3292f0395e6cb5c3080b7aaec6036ad21e57c7987e44166b0cad5e4c564b3d4018a72afce512e72de0328fec58a7172
+  checksum: 10c0/bdd36319f1bea1e7876701479ad3d0809fc062757d886c2a1cba5f8997f8b33855c44f8a1caafbfc0dcee11d5eda8bc8b35961902216d946430ef972ee992dfe
   languageName: node
   linkType: hard
 
@@ -5714,7 +5714,7 @@ __metadata:
     "@fontsource-variable/inter": "npm:^5.2.8"
     "@fontsource/barlow-condensed": "npm:^5.2.5"
     "@gumlark/blipit-components": "https://github.com/gumlark/blipit-core/releases/download/v0.8.0/gumlark-blipit-components-0.8.0.tgz"
-    "@gumlark/blipit-core": "https://github.com/gumlark/blipit-core/releases/download/v0.11.0/gumlark-blipit-core-0.11.0.tgz"
+    "@gumlark/blipit-core": "https://github.com/gumlark/blipit-core/releases/download/v0.12.0/gumlark-blipit-core-0.12.0.tgz"
     "@gumlark/blipit-physics": "https://github.com/gumlark/blipit-core/releases/download/v0.9.0/gumlark-blipit-physics-0.9.0.tgz"
     "@gumlark/blipit-saves": "https://github.com/gumlark/blipit-core/releases/download/v0.8.0/gumlark-blipit-saves-0.8.0.tgz"
     "@playwright/test": "npm:1.58.2"

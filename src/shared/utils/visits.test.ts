@@ -1106,3 +1106,26 @@ it("never promotes tab IDs, pending events, tests or a withdrawn choice", () => 
     expect(visit(url).page.blipitReport?.browserProfileId).toBeUndefined();
   }
 });
+
+it("limits cleanup clearance and marks only grants made after chooser disclosure", () => {
+  const now = Date.now();
+  expect(profileReadiness.profilesEnabled(now - 100)).toBe(true);
+  expect(profileReadiness.profilesEnabled(now + 60000)).toBe(false);
+  expect(profileReadiness.profilesEnabled(now - 48 * 3600000)).toBe(false);
+  const first = visit(HOME).page.blipitReport!;
+  first.setAnswer("yes");
+  const cookie = () => JSON.parse(decodeURIComponent(jar.get("blipit_player")!.value));
+  expect(cookie().chooser).toBeUndefined();
+  vi.spyOn(profileReadiness, "chooserDisclosed").mockReturnValue(true);
+  const reload = visit(HOME).page.blipitReport!;
+  expect(cookie().chooser).toBeUndefined();
+  reload.setAnswer("no");
+  reload.setAnswer("yes");
+  expect(cookie().chooser).toBe(1);
+  vi.spyOn(profileReadiness, "requiresClearance").mockReturnValue(true);
+  const stale = visit(HOME).page.blipitReport!;
+  expect(stale.canSend()).toBe(false);
+  stale.setAnswer("no");
+  expect(stale.canSend()).toBe(true);
+  expect(cookie().chooser).toBeUndefined();
+});

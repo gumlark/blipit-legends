@@ -1,7 +1,7 @@
 import { consent } from "./consent";
 import { pageContext } from "./context";
 import { eligibility } from "./eligibility";
-import { profilesEnabled } from "./profiles";
+import { profilesEnabled, requiresClearance } from "./profiles";
 import { filterPages, publicRoute } from "./routes";
 import { forgetVisits } from "./storage";
 import type { PageFilter, Reporter, VisitConfig, VisitEvent } from "./types";
@@ -24,7 +24,11 @@ export function startVisits(win: Window, config: VisitConfig): PageFilter {
   if (!policy) return blocked;
   const { environment, isTest, mayRemember, online } = policy;
   const choices = consent(win, environment, mayRemember);
-  const profiles = mayRemember && environment === "production" && !isTest && profilesEnabled();
+  const profiles =
+    mayRemember &&
+    environment === "production" &&
+    !isTest &&
+    (requiresClearance() || profilesEnabled());
   // Asked before every event and every piece of a recording.
   const canSend = (): boolean => {
     choices.catchUp();
