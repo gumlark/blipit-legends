@@ -30,8 +30,8 @@ it("reaching past the zone costs barrel control without rewarding extra speed", 
     return Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
   };
   expect(spread(1)).toBeCloseTo(spread(0), 8);
-  expect(spread(1.5)).toBeGreaterThan(spread(1));
+  expect(spread(1.5)).toBeGreaterThan(spread(1) * 1.25);
   expect(cut(1.5, 1).rate).toBe(cut(0, 1).rate);
-  expect(spread(0, true)).toBeGreaterThan(spread(0));
+  expect(spread(0, true)).toBeGreaterThan(spread(0) * 1.15);
   expect(cut(0, 1, true).rate).toBeGreaterThan(cut(0, 1).rate);
 });
