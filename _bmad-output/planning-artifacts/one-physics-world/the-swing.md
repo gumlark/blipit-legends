@@ -11,7 +11,13 @@ Story 18.68, after the pitcher's [real throw](the-throw.md). The owner on 2026-1
 
 ## Scope and status
 
-**In progress on [#880](https://github.com/gumlark/blipit-legends/pull/880).** As a viewer, I want to see the batter drive a full swing through the actual pitch, with both hands on the handle and weight supported by the feet. This part of [18.68](../epics.md#story-1868-batters-swing-with-their-own-strength) changes the 3D picture only. The engine owns speed, path, contact and outcome. Using muscle forces to decide gameplay remains separate work.
+**Owner decision, December 31.** The [#860](https://github.com/gumlark/blipit-legends/pull/860) and [#880](https://github.com/gumlark/blipit-legends/pull/880) owner finishes solid players first. Keep this draft parked until 18.47 lands, then merge current master normally. Complete both stages of [18.68](../epics.md#story-1868-batters-swing-with-their-own-strength) in #880. The game, including batting practice, must use the hitter's body to produce the swing that meets or misses the pitch. The engine decides the play. The picture must show that play.
+
+**Order and review.** Keep [#946](https://github.com/gumlark/blipit-legends/pull/946) calibration, validation and merge on hold until #860 and #880 have landed and the owner explicitly releases that hold. Supply the final engine version, body data revision, inputs and measured distributions to its owner. [27.21](../epics.md#story-2721-swipe-left-or-right-to-aim) follows the gameplay-complete story in a separate PR from master, with new measurements. Keep 27.22 and 27.36 separate.
+
+### Stage 1. Validate the physical swing against the current game
+
+The owner rejected both first corner movies because the torso folds unnaturally. Preserve the approved middle, the recorded fallback and the four review fixes. Compare the solver, exported poses and final mesh using #860's versioned anatomical measurements. Distinguish active muscle torque from impact bracing and surface motion. Keep the existing game result fixed during this trial. Verify the same ordered pitches, contacts, scores and replay with the display on, off and its optional data unavailable.
 
 ### Evidence at handoff
 
@@ -21,13 +27,23 @@ Story 18.68, after the pitcher's [real throw](the-throw.md). The owner on 2026-1
 - The earlier account also mentions 21 cm from hands to engine bat and “14 hits against 3” while describing misses. It gives no seeds, count of opportunities, aggregation or definition of a miss. Keep these as unverified observations. Separate the uncorrected grip error, the solved hands and the visible barrel after correction.
 - Four resolved review threads cover shoulder, spine and foot continuity, loading only with the 3D picture, the front toe (`toes_l`) and both grips turning with the bat. Keep those fixes and the full off-center swing. The old scripted broadcast cases do not demonstrate contact with an engine bat.
 
-### Acceptance and remaining tasks
+### Stage 1 acceptance and remaining tasks
 
 - [ ] **AC1. Establish the control.** Check the five swings and fallback against the same engine plays on both sides. Log seed, pitch, batter, frame clock and denominator. Separate a real engine miss from a drawn miss on a recorded contact.
 - [ ] **AC2. Reach both corners.** Rebuild the recorded reference and joint chain. Compare the still pose, moving joined hands and moving fingers at each unchanged target in meters (+x toward pitcher, +y up, +z away). Test the Python fit, replay and bake. Compare the replayed barrel at contact with the trained result before any 3D correction.
 - [ ] **AC3. Check the drawing.** Add integration coverage using actual engine contact and keep isolated calculations in unit tests. Measure each grip against the handle, barrel surface to ball, planted foot travel, rear toe height and changes across handover, through contact and recovery. Check both sides and protect the approved middle.
 - [ ] **AC4. Stop for owner review.** Film high inside and low outside beside master using the same engine event, hitter, camera, clock and playback rate for each pair. Inspect the frames, report remaining differences and provide both clips. Wait for an explicit yes to both before training the full set.
-- [ ] **AC5. After approval only.** Learn and bake roughly 27 swings, then repeat the matched measurements, game footage and review. Report file size, timing and outliers. Hold the draft for any visible regression, missing verification or open review. Run affected checks before requesting merge.
+- [ ] **AC5. After approval only.** Learn and bake roughly 27 swings, then repeat the matched measurements, game footage and review. Report file size, timing and outliers. Hold the draft for any visible regression, missing verification or open review. Finish stage 2 and run affected checks before requesting merge.
+
+### Stage 2. Make the body determine the hit in #880
+
+Start gameplay adoption only after #860 lands and the owner has approved both revised corner comparisons. Approval to train allows the next experiment. It cannot close the story. On a rejection, preserve the evidence, stop training and report the dependency for an owner decision.
+
+- [ ] **AC6. Physical inputs.** Derive segment masses and inertias, lever arms, joint frames, motion limits and force-speed capacity from the shared body and roster. Link power and contact ratings to strength and precision. Vary timing, stance, leg drive, torso coupling, balance and two-hand grip. Check light, middle and heavy hitters of both hands and vary height independently. Test late, fooled, checked, defensive and full swings, deliberate misses, bunts and a top hand released after contact.
+- [ ] **AC7. Engine adoption.** Train offline. Version the deterministic gameplay data and its units separately from optional 3D poses. Bound interpolation and test edges and out-of-range inputs. Both a played game and practice must pass the actual bat trajectory, orientation and velocity at the correct instant into the existing ball and bat physics. Derive contact, miss and exit from those inputs without extra luck or a cosmetic hit correction. Test identical pitches and controls with and without a renderer. Verify that a changed physical input can change the result. Keep the recorded picture fallback independent of gameplay.
+- [ ] **AC8. Save and replay.** Confirm the next engine version on integrated master, document the change and retain supported old saves and recorded outcomes. With identical seeds, rosters and decisions compare ordered pitches, bat paths, impact ticks, ball launches, resulting plays, runner advances, scores and final state across watched, skipped, replay, save and resume. Check practice, Classic, radio and 3D. Compare modes within one engine revision. Measure intentional changes against the previous revision separately.
+- [ ] **AC9. Evidence and review.** Freeze reference games and independent validation games before tuning. Compare mean and spread of bat speed by hitter, exit speed, hits, home runs and strikeouts with sourced baseball data, using the project balance limits and denominators. Check grip, both planted feet, head path, torso, reach and handoff to running against actual engine contacts and misses. Repeat owner review and matched phone checks on the combined build, including required data size, startup, input delay, per-play cost, skipped week time and steady frame pacing.
+- [ ] **AC10. Verification.** Isolate calculations with typed mocks. Compare Python solver and baked samples with TypeScript, cover real contacts, misses, deterministic replay and old saves in integration, and exercise game and practice controls in browsers. Require independent game and code review, mobile evidence, CI and owner approval before readiness. Report missing hardware as unverified.
 
 ### First reconstruction on master be4da6462
 
@@ -119,13 +135,21 @@ The owner suggested giving a player who braces or falls the same kind of active 
 
 ### Phone performance gate for #860 and #880
 
-Both owners use [the mobile comparison](../mobile-performance.md#first-comparison) and the [physics test plan](test-plan.md). #860 should establish collision, fall and running costs before integration. #880 must establish swing costs separately. Repeat the combined case after 18.47 lands. Physical phone results are pending. Use only devices and test profiles the owner authorizes.
+Both PRs use [the mobile comparison](../mobile-performance.md#first-comparison) and the [physics test plan](test-plan.md). #860 should establish collision, fall and running costs before integration. #880 must establish swing costs separately. Repeat the combined case after 18.47 lands. Physical phone results are pending. Use only devices and test profiles the owner authorizes.
 
 1. Record the exact master, #860 alone, #880 alone and combined revisions when available. Use a fixed public matchup and an identical play within each build, with matching workload, lighting, crowd, captions and 1× speed across builds. Start cool and unplugged. Note device, OS, browser, refresh, brightness, battery state, power saving and available temperature readings. Stop at a device warning.
 2. Run Chromium, Firefox and WebKit correctness checks first. On real iPhone Safari, Pixel Chrome, budget Android Chrome and the plan's 4 GB Chromebook compare cold and warm starts. Test Auto and its actual tier, Auto at Medium then Low, Low from launch, Classic and radio. Use watched play and batting practice with light and heavy hitters on both sides. Include the first swing, contact through running, crowded cuts, collision and fall. Pause for 60 seconds, background and return, resume from offline, test fullscreen and picture in picture where available. Check for reloads and lost state.
 3. Keep learning offline. Measure compressed table transfer, parse, pose preparation, first swing and memory once per load. Separate setup such as computing a reach once per impact or preparing a fall once per play from sampling, blending, solving, skinning and drawing each frame. Classic and radio must skip 3D assets and presentation work. Keep engine work and its timing identical across views.
 4. Run two innings and equal elapsed intervals, then a full game only if stable. Compare 30, 60 and uncapped draws where supported. Record submitted frames, frame intervals and input-to-paint p50/p95/p99, tasks over 50 ms, stalls over 200 ms, GPU time if exposed, peak and retained memory, heat and battery drain. Mark missing counters unavailable. Aim for sustained 30 fps with stable pacing. Keep short local traces of regressions.
 5. Verify camera, bat and ball visibility, timing, input deadlines, Bluetooth controls, keyboard focus, reduced motion, 200% text, audio, captions, outcomes and replay. Preserve every simulation tick. No silent quality reductions. Record the results by device, revision, mode and cold/warm run. A local trace or software browser is a proxy and cannot sign off physical phones.
+
+#### Early Android check
+
+Before physical review, use the installed Android Studio emulator in a dedicated local window with a disposable device and a synthetic game. Keep the existing device, snapshots, accounts and saves untouched. Record the emulator version, system image and API, resolution, actual renderer and acceleration, browser version and build SHA. A read-only check found emulator 37.3.10 and an Android 37.0 Google Play x86_64 image. Acceleration and browser availability still need verification.
+
+- [ ] Cold-start the app, open 3D and watch the first swing, then repeat warm. Check touch timing in a game and in batting practice, contact into running, player collisions and a fall. Inspect grip, waist, feet, bat, ball and camera cuts.
+- [ ] Rotate in both directions, pause and resume, background and return. Check that the same count, event and replay survive, controls remain usable and audio resumes without duplication. Check Classic and radio avoid the 3D download.
+- [ ] Log visible faults and functional results separately. Host CPU, virtual graphics and emulated input cannot establish phone frame pacing, heat, battery or input latency. Keep real iPhone Safari and Android Chrome checks open.
 
 ## Earlier trial
 
@@ -219,7 +243,7 @@ A tighter grip changes what happens to the ball very little here: 69 to 72 mph f
 
 Every muscle works to stop the bat. Decided 100 ms before the ball, he stops it 30 degrees short of straight across. At 80 ms it goes through. That is what a real hitter's clock allows.
 
-## What isn't real
+## Limitations of the earlier trial
 
 - Each swing is worked out ahead for one pitch and one hitter. Nothing reacts during it, except holding up.
 - His shape is learned from today's recorded swing. The physics moves him; the recording only says where to aim.
