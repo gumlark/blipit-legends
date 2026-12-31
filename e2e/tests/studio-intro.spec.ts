@@ -57,7 +57,7 @@ test.describe("Studio intro", () => {
     },
   );
 
-  test("Escape skips it", async ({ page }) => {
+  test("Escape skips it", { tag: "@desktop-only" }, async ({ page }) => {
     await page.goto("/");
     await expect(page.getByTestId("studio-intro")).toBeVisible();
     await page.keyboard.press("Escape");

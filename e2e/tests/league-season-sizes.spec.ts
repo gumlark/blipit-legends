@@ -50,35 +50,39 @@ test.describe("Season sizes", { tag: "@league" }, () => {
     await expect(page.getByRole("link", { name: /Open the box score/ })).toHaveCount(8);
   });
 
-  pageTest("the divisions can be set up with the keyboard alone", async ({ page }) => {
-    await resetAppState(page);
-    await page.goto("/leagues/new?mode=allAutogen");
-    await page.getByRole("radio", { name: "16 teams" }).check();
-    for (let i = 0; i < 2; i++) await page.getByTestId("wizard-next-button").click();
+  pageTest(
+    "the divisions can be set up with the keyboard alone",
+    { tag: "@desktop-only" },
+    async ({ page }) => {
+      await resetAppState(page);
+      await page.goto("/leagues/new?mode=allAutogen");
+      await page.getByRole("radio", { name: "16 teams" }).check();
+      for (let i = 0; i < 2; i++) await page.getByTestId("wizard-next-button").click();
 
-    const teams = page.getByTestId("league-setup-wizard").locator("button[aria-pressed]");
-    await expect(teams).toHaveCount(16);
-    const before = await teams.allTextContents();
-    await page.getByRole("textbox", { name: "Name of league 1", exact: true }).focus();
-    await page.keyboard.press("ControlOrMeta+a");
-    await page.keyboard.type("Coast League");
-    // Past the division's name to its first team, then to the first one of the next division.
-    for (let i = 0; i < 2; i++) await page.keyboard.press("Tab");
-    await page.keyboard.press("Enter");
-    for (let i = 0; i < 5; i++) await page.keyboard.press("Tab");
-    await page.keyboard.press("Space");
+      const teams = page.getByTestId("league-setup-wizard").locator("button[aria-pressed]");
+      await expect(teams).toHaveCount(16);
+      const before = await teams.allTextContents();
+      await page.getByRole("textbox", { name: "Name of league 1", exact: true }).focus();
+      await page.keyboard.press("ControlOrMeta+a");
+      await page.keyboard.type("Coast League");
+      // Past the division's name to its first team, then to the first one of the next division.
+      for (let i = 0; i < 2; i++) await page.keyboard.press("Tab");
+      await page.keyboard.press("Enter");
+      for (let i = 0; i < 5; i++) await page.keyboard.press("Tab");
+      await page.keyboard.press("Space");
 
-    await expect(teams.nth(0)).toHaveText(before[4]);
-    await expect(teams.nth(4)).toHaveText(before[0]);
-    await expect(teams.nth(4)).toBeFocused();
+      await expect(teams.nth(0)).toHaveText(before[4]);
+      await expect(teams.nth(4)).toHaveText(before[0]);
+      await expect(teams.nth(4)).toBeFocused();
 
-    await page.getByTestId("wizard-next-button").click();
-    await page.getByTestId("managed-team-options").selectOption({ label: "Nobody, just watch" });
-    await page.getByTestId("create-season-button").click();
-    await expect(page.getByRole("heading", { name: "Coast League" })).toBeVisible();
-    await expect(page.getByRole("table").first()).toContainText(before[4]);
-    await expect(page.getByRole("table").nth(1)).toContainText(before[0]);
-  });
+      await page.getByTestId("wizard-next-button").click();
+      await page.getByTestId("managed-team-options").selectOption({ label: "Nobody, just watch" });
+      await page.getByTestId("create-season-button").click();
+      await expect(page.getByRole("heading", { name: "Coast League" })).toBeVisible();
+      await expect(page.getByRole("table").first()).toContainText(before[4]);
+      await expect(page.getByRole("table").nth(1)).toContainText(before[0]);
+    },
+  );
 
   test("16 teams play a whole season, with playoffs in both leagues", async ({ page }) => {
     test.setTimeout(900_000);

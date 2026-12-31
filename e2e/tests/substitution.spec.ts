@@ -167,7 +167,7 @@ test.describe("Manager Substitution Panel", () => {
   ] as const) {
     test(
       `controls and stats can be reached on ${group}`,
-      { tag: "@once-per-engine" },
+      { tag: group === "tablets and low windows" ? "@desktop-only" : [] },
       async ({ page }) => {
         test.setTimeout(150_000);
         const { decision, panel, stats, scoreboard } = await pausedDecision(page);

@@ -165,7 +165,7 @@ test.describe("Manager Mode", () => {
   ]) {
     test(
       `a decision comes into view under an open panel at ${width}x${height}`,
-      { tag: "@once-per-engine" },
+      { tag: "@desktop-only" },
       async ({ page }) => {
         test.setTimeout(165_000);
         await page.setViewportSize({ width, height });
@@ -269,9 +269,7 @@ test.describe("Manager Mode", () => {
   ];
 
   for (const [name, question, options] of DECISIONS) {
-    test(`everything is in reach on phones: ${name}`, async ({ page }, testInfo) => {
-      // It sets its own sizes, so one Chromium and one WebKit project are enough.
-      test.skip(!["desktop", "iphone-15"].includes(testInfo.project.name));
+    test(`everything is in reach on phones: ${name}`, async ({ page }) => {
       await page.setViewportSize({ width: 390, height: 664 });
       await page.clock.install();
       await importDecision(page, question, options);

@@ -14,7 +14,7 @@ async function playRegularSeason(page: Page): Promise<void> {
 
 test(
   "a season ends in a final, and the leagues page celebrates the champion and starts the next",
-  { tag: "@league" },
+  { tag: ["@league", "@desktop-only"] },
   async ({ page }) => {
     test.setTimeout(240_000);
     await createAutogenSeason(page);

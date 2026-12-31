@@ -552,89 +552,88 @@ test.describe("The team editor on a phone", { tag: "@once-per-engine" }, () => {
       }
     });
 
-  test("the list shows players as they really look, also where it hides the 3D picture", async ({
-    page,
-  }, testInfo) => {
-    test.skip(
-      testInfo.project.name !== "desktop",
-      "Slow, and every device gets the same size here.",
-    );
-    test.setTimeout(150_000);
-    await openWholeNewTeam(page);
-    await page.getByTestId("team-step-players").click();
-    const pictures = page.locator("[data-photo]");
-    await expect(pictures.first()).toBeVisible();
-    await expect(page.locator('[data-photo="own"]')).toHaveCount(await pictures.count(), {
-      timeout: 90_000,
-    });
-  });
+  test(
+    "the list shows players as they really look, also where it hides the 3D picture",
+    { tag: "@desktop-only" },
+    async ({ page }) => {
+      test.setTimeout(150_000);
+      await openWholeNewTeam(page);
+      await page.getByTestId("team-step-players").click();
+      const pictures = page.locator("[data-photo]");
+      await expect(pictures.first()).toBeVisible();
+      await expect(page.locator('[data-photo="own"]')).toHaveCount(await pictures.count(), {
+        timeout: 90_000,
+      });
+    },
+  );
 
-  test("the picture's buttons stand down its sides, clear of the face and of each other", async ({
-    page,
-  }, testInfo) => {
-    test.skip(testInfo.project.name !== "desktop", "Run this mobile-viewport geometry check once.");
-    await openWholeNewTeam(page);
-    const player = await openPlayer(page);
-    const model = page.getByTestId("uniform-model");
-    if (!(await model.isVisible())) test.skip(true, "This browser has no 3D preview.");
-    await expect(model).toHaveAttribute("data-ready", "true", { timeout: 60_000 });
+  test(
+    "the picture's buttons stand down its sides, clear of the face and of each other",
+    { tag: "@desktop-only" },
+    async ({ page }) => {
+      await openWholeNewTeam(page);
+      const player = await openPlayer(page);
+      const model = page.getByTestId("uniform-model");
+      if (!(await model.isVisible())) test.skip(true, "This browser has no 3D preview.");
+      await expect(model).toHaveAttribute("data-ready", "true", { timeout: 60_000 });
 
-    const picture = model.getByRole("img");
-    const pictureBox = await picture.boundingBox();
-    expect(pictureBox).not.toBeNull();
-    expect(pictureBox!.height).toBeGreaterThan(50);
-    const viewport = page.viewportSize()!;
+      const picture = model.getByRole("img");
+      const pictureBox = await picture.boundingBox();
+      expect(pictureBox).not.toBeNull();
+      expect(pictureBox!.height).toBeGreaterThan(50);
+      const viewport = page.viewportSize()!;
 
-    const toolbar = model.getByTestId("look-controls");
-    const turnLeft = toolbar.getByRole("button", { name: "Turn left" });
-    const turnRight = toolbar.getByRole("button", { name: "Turn right" });
-    await expect(turnLeft).toBeVisible();
-    await expect(turnRight).toBeVisible();
-    const uniforms = page.getByRole("group", { name: "Uniform", exact: true });
-    const buttons = [
-      ...(await toolbar.getByRole("button").all()),
-      ...(await uniforms.getByRole("button").all()),
-    ];
-    expect(buttons).toHaveLength(8);
-    const boxes = [];
-    for (const button of buttons) {
-      await expect(button).toHaveAccessibleName(/\S/);
-      const box = (await button.boundingBox())!;
-      expect(box.width).toBeGreaterThanOrEqual(44);
-      expect(box.height).toBeGreaterThanOrEqual(44);
-      // The middle two thirds are for the player.
-      const left = box.x - pictureBox!.x;
-      expect(left + box.width <= pictureBox!.width / 5 || left >= pictureBox!.width * 0.8).toBe(
-        true,
-      );
-      expect(box.y).toBeGreaterThanOrEqual(pictureBox!.y);
-      expect(box.y + box.height).toBeLessThanOrEqual(pictureBox!.y + pictureBox!.height);
-      expect(box.x + box.width).toBeLessThanOrEqual(viewport.width);
-      for (const other of boxes) {
-        const across = Math.max(box.x - other.x - other.width, other.x - box.x - box.width);
-        const down = Math.max(box.y - other.y - other.height, other.y - box.y - box.height);
-        expect(Math.max(across, down)).toBeGreaterThanOrEqual(7.5);
+      const toolbar = model.getByTestId("look-controls");
+      const turnLeft = toolbar.getByRole("button", { name: "Turn left" });
+      const turnRight = toolbar.getByRole("button", { name: "Turn right" });
+      await expect(turnLeft).toBeVisible();
+      await expect(turnRight).toBeVisible();
+      const uniforms = page.getByRole("group", { name: "Uniform", exact: true });
+      const buttons = [
+        ...(await toolbar.getByRole("button").all()),
+        ...(await uniforms.getByRole("button").all()),
+      ];
+      expect(buttons).toHaveLength(8);
+      const boxes = [];
+      for (const button of buttons) {
+        await expect(button).toHaveAccessibleName(/\S/);
+        const box = (await button.boundingBox())!;
+        expect(box.width).toBeGreaterThanOrEqual(44);
+        expect(box.height).toBeGreaterThanOrEqual(44);
+        // The middle two thirds are for the player.
+        const left = box.x - pictureBox!.x;
+        expect(left + box.width <= pictureBox!.width / 5 || left >= pictureBox!.width * 0.8).toBe(
+          true,
+        );
+        expect(box.y).toBeGreaterThanOrEqual(pictureBox!.y);
+        expect(box.y + box.height).toBeLessThanOrEqual(pictureBox!.y + pictureBox!.height);
+        expect(box.x + box.width).toBeLessThanOrEqual(viewport.width);
+        for (const other of boxes) {
+          const across = Math.max(box.x - other.x - other.width, other.x - box.x - box.width);
+          const down = Math.max(box.y - other.y - other.height, other.y - box.y - box.height);
+          expect(Math.max(across, down)).toBeGreaterThanOrEqual(7.5);
+        }
+        boxes.push(box);
       }
-      boxes.push(box);
-    }
-    await turnLeft.click();
-    await expect(turnLeft).toBeVisible();
-    await expect(turnRight).toBeVisible();
+      await turnLeft.click();
+      await expect(turnLeft).toBeVisible();
+      await expect(turnRight).toBeVisible();
 
-    await page.getByTestId("player-tab-gear").click();
-    const highSocks = player.getByLabel("High socks");
-    const longSleeves = player.getByLabel("Long sleeves");
-    await expect(highSocks).toBeVisible();
-    await expect(longSleeves).toBeVisible();
-    await expect(player.getByRole("radiogroup", { name: "Batting gloves" })).toBeVisible();
-    const highSocksBox = await highSocks.boundingBox();
-    const longSleevesBox = await longSleeves.boundingBox();
-    expect(highSocksBox).not.toBeNull();
-    expect(longSleevesBox).not.toBeNull();
-    expect(Math.abs(highSocksBox!.y - longSleevesBox!.y)).toBeLessThan(2);
-    expect(longSleevesBox!.x).toBeGreaterThan(highSocksBox!.x);
-    await expectNoSidewaysScroll(page);
-  });
+      await page.getByTestId("player-tab-gear").click();
+      const highSocks = player.getByLabel("High socks");
+      const longSleeves = player.getByLabel("Long sleeves");
+      await expect(highSocks).toBeVisible();
+      await expect(longSleeves).toBeVisible();
+      await expect(player.getByRole("radiogroup", { name: "Batting gloves" })).toBeVisible();
+      const highSocksBox = await highSocks.boundingBox();
+      const longSleevesBox = await longSleeves.boundingBox();
+      expect(highSocksBox).not.toBeNull();
+      expect(longSleevesBox).not.toBeNull();
+      expect(Math.abs(highSocksBox!.y - longSleevesBox!.y)).toBeLessThan(2);
+      expect(longSleevesBox!.x).toBeGreaterThan(highSocksBox!.x);
+      await expectNoSidewaysScroll(page);
+    },
+  );
 
   test("fits the width on every step and on a player's screen", async ({ page }) => {
     await openWholeNewTeam(page);
@@ -679,22 +678,25 @@ test.describe("Moving players by hand", () => {
     await expect(bench.getByTestId(names)).toHaveCount(4);
   });
 
-  it("a quick drag moves a hitter on a slow device too", async ({ page, browserName }) => {
-    test.skip(browserName !== "chromium", "Only Chrome can be slowed down.");
-    await openWholeNewTeam(page);
-    const lineup = await openRoster(page);
-    const names = lineup.getByTestId("custom-team-open-player");
-    const handles = lineup.getByRole("button", { name: /^Move / });
-    const moved = (await names.nth(1).getAttribute("id"))!;
-    const [from, to] = [await handles.nth(1).boundingBox(), await handles.nth(2).boundingBox()];
-    const slow = await page.context().newCDPSession(page);
-    await slow.send("Emulation.setCPUThrottlingRate", { rate: 6 });
-    await page.mouse.move(from!.x + 10, from!.y + 10);
-    await page.mouse.down();
-    await page.mouse.move(to!.x + 10, to!.y + 10);
-    await page.mouse.up();
-    await expect(names.nth(2)).toHaveAttribute("id", moved);
-  });
+  it(
+    "a quick drag moves a hitter on a slow device too",
+    { tag: "@desktop-only" },
+    async ({ page }) => {
+      await openWholeNewTeam(page);
+      const lineup = await openRoster(page);
+      const names = lineup.getByTestId("custom-team-open-player");
+      const handles = lineup.getByRole("button", { name: /^Move / });
+      const moved = (await names.nth(1).getAttribute("id"))!;
+      const [from, to] = [await handles.nth(1).boundingBox(), await handles.nth(2).boundingBox()];
+      const slow = await page.context().newCDPSession(page);
+      await slow.send("Emulation.setCPUThrottlingRate", { rate: 6 });
+      await page.mouse.move(from!.x + 10, from!.y + 10);
+      await page.mouse.down();
+      await page.mouse.move(to!.x + 10, to!.y + 10);
+      await page.mouse.up();
+      await expect(names.nth(2)).toHaveAttribute("id", moved);
+    },
+  );
 
   it("the keyboard moves a hitter down the batting order", async ({ page }) => {
     await openWholeNewTeam(page);

@@ -39,13 +39,19 @@ test.describe("Help pages", () => {
     }
   });
 
-  test("an address without the final slash still reaches its section", async ({ page }) => {
-    await page.goto("/help/saves#where-everything-is-stored");
-    await expect(page).toHaveURL(/\/help\/saves\/#where-everything-is-stored$/);
-    await expect(page.getByRole("heading", { name: "Where everything is stored" })).toBeInViewport({
-      timeout: 15_000,
-    });
-  });
+  test(
+    "an address without the final slash still reaches its section",
+    { tag: "@desktop-only" },
+    async ({ page }) => {
+      await page.goto("/help/saves#where-everything-is-stored");
+      await expect(page).toHaveURL(/\/help\/saves\/#where-everything-is-stored$/);
+      await expect(
+        page.getByRole("heading", { name: "Where everything is stored" }),
+      ).toBeInViewport({
+        timeout: 15_000,
+      });
+    },
+  );
 
   test("search finds the answer", async ({ page }) => {
     await page.goto("/help/");

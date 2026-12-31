@@ -96,22 +96,26 @@ test.describe("League QA — managing a generated team", () => {
     await expect(gameScore(page)).toBeVisible({ timeout: 30_000 });
   });
 
-  test("is not played for you by another tab", { tag: "@league" }, async ({ page }) => {
-    await createAutogenSeason(page);
-    const otherTab = await page.context().newPage();
-    await otherTab.goto(page.url());
-    await expect(otherTab.getByTestId("simulate-day-button")).toBeVisible({ timeout: 15_000 });
+  test(
+    "is not played for you by another tab",
+    { tag: ["@league", "@desktop-only"] },
+    async ({ page }) => {
+      await createAutogenSeason(page);
+      const otherTab = await page.context().newPage();
+      await otherTab.goto(page.url());
+      await expect(otherTab.getByTestId("simulate-day-button")).toBeVisible({ timeout: 15_000 });
 
-    await page.getByTestId("pick-team-select").selectOption({ index: 1 });
-    await page.getByTestId("pick-team-button").click();
-    await expect(page.getByTestId("managed-team")).toBeVisible();
+      await page.getByTestId("pick-team-select").selectOption({ index: 1 });
+      await page.getByTestId("pick-team-button").click();
+      await expect(page.getByTestId("managed-team")).toBeVisible();
 
-    await otherTab.getByTestId("simulate-day-button").click();
-    await expect(otherTab.getByRole("alert")).toContainText("changed in another tab");
-    await otherTab.reload();
-    await expect(otherTab.getByTestId("managed-team")).toBeVisible({ timeout: 15_000 });
-    await expect(otherTab.getByText("Day 1 / 14")).toBeVisible();
-  });
+      await otherTab.getByTestId("simulate-day-button").click();
+      await expect(otherTab.getByRole("alert")).toContainText("changed in another tab");
+      await otherTab.reload();
+      await expect(otherTab.getByTestId("managed-team")).toBeVisible({ timeout: 15_000 });
+      await expect(otherTab.getByText("Day 1 / 14")).toBeVisible();
+    },
+  );
 
   test("can be chosen after a day of watching", { tag: "@league" }, async ({ page }) => {
     await createAutogenSeason(page);
@@ -247,19 +251,23 @@ test.describe("League QA — abandon season", () => {
     await resetAppState(page);
   });
 
-  it("the leagues page can abandon the active season", { tag: "@league" }, async ({ page }) => {
-    await createMixedManagedSeason(page);
-    await page.goto("/leagues");
+  it(
+    "the leagues page can abandon the active season",
+    { tag: ["@league", "@desktop-only"] },
+    async ({ page }) => {
+      await createMixedManagedSeason(page);
+      await page.goto("/leagues");
 
-    await page.getByTestId("abandon-season-button").click();
-    await expect(page.getByRole("alertdialog")).toBeVisible();
-    await page.getByTestId("confirm-abandon-season").click();
+      await page.getByTestId("abandon-season-button").click();
+      await expect(page.getByRole("alertdialog")).toBeVisible();
+      await page.getByTestId("confirm-abandon-season").click();
 
-    await expect(page.getByTestId("hub-start-new-season")).toBeVisible({ timeout: 10_000 });
-    await expect(page.getByTestId("hub-view-champion")).toContainText("View season");
-    await page.getByTestId("hub-start-new-season").click();
-    await expect(page.getByRole("button", { name: /next →/i })).toBeVisible({ timeout: 15_000 });
-  });
+      await expect(page.getByTestId("hub-start-new-season")).toBeVisible({ timeout: 10_000 });
+      await expect(page.getByTestId("hub-view-champion")).toContainText("View season");
+      await page.getByTestId("hub-start-new-season").click();
+      await expect(page.getByRole("button", { name: /next →/i })).toBeVisible({ timeout: 15_000 });
+    },
+  );
 
   test(
     "two leagues run at once, and the leagues page shows both",
@@ -324,9 +332,7 @@ test.describe("League QA — abandon season", () => {
 
   test(
     "a season can be abandoned after it was played on in another tab",
-    {
-      tag: "@league",
-    },
+    { tag: ["@league", "@desktop-only"] },
     async ({ page }) => {
       await createMixedManagedSeason(page);
       const otherTab = await page.context().newPage();

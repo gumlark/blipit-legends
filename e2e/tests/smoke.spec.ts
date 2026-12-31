@@ -79,7 +79,7 @@ test.describe("Smoke", () => {
   // It watches real introductions, up to 92 seconds, and none of it depends on the screen's size.
   test(
     "autoplay begins immediately after Play Ball — no manual input required",
-    { tag: "@once-per-engine" },
+    { tag: "@desktop-only" },
     async ({ page }) => {
       // Realistic introductions last 52 seconds or 92 with spoken lineups. Let them
       // finish on their own before starting the usual three-entry play clock.
