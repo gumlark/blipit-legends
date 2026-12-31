@@ -943,3 +943,56 @@ it.each([
   expect(reloaded.$session_id).not.toBe(agreed.$session_id);
   expect(reloaded.tab).not.toBe(agreed.tab);
 });
+
+const reported = (view: ReturnType<typeof visit>) => {
+  view.page.blipitReport!("game_started", {}, "/");
+  return view.sent().at(-1)!.properties;
+};
+const elsewhere = (answer: "yes" | "no") => visit(HOME).page.blipitReport!.setAnswer(answer);
+
+it.each([
+  [
+    "No thanks here, OK in another window",
+    (first: Reporter) => (first.setAnswer("no"), () => elsewhere("yes")),
+  ],
+  [
+    "No thanks and OK here, with no event after the OK",
+    (first: Reporter) => (first.setAnswer("no"), () => first.setAnswer("yes")),
+  ],
+])("never joins a reload to events counted under %s", (_what, answer) => {
+  const first = visit(HOME);
+  const agree = answer(first.page.blipitReport!);
+  const declined = reported(first);
+  agree();
+  const reloaded = reported(visit(HOME));
+  expect(reloaded.$session_id).not.toBe(declined.$session_id);
+  expect(reloaded.tab).not.toBe(declined.tab);
+});
+
+it("never joins a reload to a visit saved before the answer, after No thanks and OK", () => {
+  const first = visit(HOME);
+  const before = reported(first);
+  first.page.blipitReport!.setAnswer("no");
+  elsewhere("yes");
+  expect(reported(visit(HOME)).tab).not.toBe(before.tab);
+});
+
+it("takes up another window's No thanks before an event, also before this one knew an answer", () => {
+  const first = visit(HOME);
+  reported(first);
+  elsewhere("no");
+  const declined = reported(first);
+  elsewhere("yes");
+  first.page.blipitReport!.readAnswer();
+  expect(reported(first).tab).not.toBe(declined.tab);
+});
+
+it("keeps no more of the player's ID in the tab than shows that it changed", () => {
+  const first = visit(HOME);
+  first.page.blipitReport!.setAnswer("yes");
+  const agreed = reported(first);
+  const id = first.page.blipitReport!.tabId;
+  expect(sessionStorage.getItem("blipit:visit")).not.toContain(id);
+  expect(JSON.parse(sessionStorage.getItem("blipit:visit")!).player).toBe(id.slice(-4));
+  expect(reported(visit(HOME)).$session_id).toBe(agreed.$session_id);
+});

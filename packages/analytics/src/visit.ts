@@ -69,12 +69,15 @@ export function createVisit(
   let visit = visitAround(win);
   let tabId: string;
   let facts: Partial<ReturnType<typeof countVisit>> | undefined;
-  /** The player ID the saved visit was kept under, if it was one a player's reports went out in. */
+  // The end of the ID shows that it changed. The tab keeps no more of it: it may hold on to it
+  // after a No thanks in another window.
+  const idEnd = () => playerId()?.slice(-4);
+  /** The end of the player ID the saved visit was kept under. */
   let keptFor: string | undefined;
   const keepTab = () => {
     if (!mayRemember || !canSend()) return;
     try {
-      keptFor = playerId();
+      keptFor = idEnd();
       const kept = { visit, tabId, began, facts, player: keptFor };
       win.sessionStorage.setItem(TAB, JSON.stringify(kept));
     } catch {
@@ -96,9 +99,10 @@ export function createVisit(
           began >= tab.began &&
           began - tab.began < DAY_MS &&
           (!visit || visit === tab.visit) &&
-          // A visit that went out under a player ID goes on only under that one. A reload after No
-          // thanks, or after a new OK, must not join what follows to it.
-          (tab.player === undefined || tab.player === playerId()) &&
+          // A saved visit goes on only under the ID it was saved with, or again without one. So a
+          // reload never joins what follows a No thanks or a new OK to what came before, nor the
+          // other way round.
+          tab.player === idEnd() &&
           validWeek(saved?.first_week) &&
           [saved.returning, saved.new_day, saved.new_week].every(
             (value) => typeof value === "boolean",
@@ -164,11 +168,15 @@ export function createVisit(
         facts = {};
       }
       keepTab();
-    } else if (keptFor !== playerId()) {
+    } else if (keptFor !== idEnd()) {
       keepTab(); // The OK came after the visit was saved.
     }
 
     return facts;
   };
-  return { startVisit, restart, details, tab: () => tabId };
+  /** An OK that this visit goes on under is saved with it at once, for a reload before an event. */
+  const answered = () => {
+    if (facts && keptFor !== idEnd()) keepTab();
+  };
+  return { startVisit, restart, answered, details, tab: () => tabId };
 }
