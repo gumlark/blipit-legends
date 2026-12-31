@@ -7,7 +7,7 @@ import { distance, onPath } from "./field";
 
 /**
  * Two who touch go on together, as fast as their weight says. The app gives the engine Rapier for
- * this, and `playersMeet.test.ts` there tests the two together.
+ * this, and `playersMeet.integration.test.ts` there tests the two together.
  */
 const physics = {
   jostle: (people, seconds) => {

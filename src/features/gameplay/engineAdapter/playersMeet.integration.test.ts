@@ -1,9 +1,8 @@
 import type { BatPhysics, GameEvent } from "@blipit/engine";
-import { advance, createGame } from "@blipit/engine";
-import { testSetup } from "@blipit/engine/testing";
+import { advance, createGame, trunkOf } from "@blipit/engine";
+import { BAG_AT, distance, runnerSpot, testSetup } from "@blipit/engine/testing";
 import { beforeAll, describe, expect, it } from "vitest";
 
-import { BAG_AT, distance, runnerSpot, trunkOf } from "../../../../packages/engine/src/physics";
 import { loadGamePhysics } from "./physics";
 
 type Fell = Extract<GameEvent, { type: "fell" }>;

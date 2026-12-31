@@ -1,3 +1,4 @@
+export { BAG_AT, distance, runnerSpot } from "../physics";
 export { isStrike } from "../physics/umpire";
 export * from "./atBats";
 export * from "./balance";
