@@ -13,10 +13,10 @@ const IDLE_MS = 10_000;
 
 /**
  * How many games to play side by side here; a day has four in a small league, eight in the biggest.
- * Each worker has its own engine and physics, about 100 MB. A device that says it is small plays
- * one after the other. Every other phone or tablet plays four: Safari and Firefox don't tell the
- * memory, and what they don't tell must not make a phone slower than the next one. A computer goes
- * by its memory and cores, and eight are for a big one.
+ * Each worker has its own engine and physics, 100 to 170 MB. A device that says it is small plays
+ * one after the other. Every other phone or tablet plays two, whether or not its browser tells the
+ * memory: with four cores, four at once took as long and 250 MB more. A computer goes by its
+ * memory and cores, and eight are for a big one.
  */
 export const gamesSideBySide = (): number => {
   if (gaveUp || typeof Worker === "undefined") return 1;
@@ -24,7 +24,7 @@ export const gamesSideBySide = (): number => {
     deviceMemory?: number;
   };
   if (cores < 4 || (gigabytes !== undefined && gigabytes < 4)) return 1;
-  if (isTouch()) return 4;
+  if (isTouch()) return 2;
   const hasRoom = gigabytes === undefined ? cores >= 8 : gigabytes >= 8;
   if (!hasRoom) return 2;
   return cores >= 12 ? 8 : 4;
