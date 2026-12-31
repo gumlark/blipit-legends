@@ -70,6 +70,33 @@ describe("learned swing samples", () => {
     expect(barrelOf(learnedSwing(0, target))).toEqual(target);
   });
 
+  it("uses a baked corner when present without changing the four axis swings", async () => {
+    const { middle, high, low, inside, outside } = swingMeets();
+    const lowAway: Vec3 = [middle[0], low[1], outside[2]];
+    const highIn: Vec3 = [middle[0], high[1], inside[2]];
+    const other: Vec3 = [middle[0], high[1], outside[2]];
+    const fallback = learnedSwing(0, other);
+    const ordinary = learnedSwing(0, [middle[0], low[1], middle[2]]);
+    vi.doMock(import("./data.json"), async (original) => {
+      const { default: data } = await original();
+      return {
+        default: {
+          ...data,
+          SWINGS: { ...data.SWINGS, lowOutside: data.SWINGS.high, highInside: data.SWINGS.low },
+        },
+      };
+    });
+    try {
+      await loadRealSwings();
+      expect(barrelOf(learnedSwing(0, lowAway))).toEqual(high);
+      expect(barrelOf(learnedSwing(0, highIn))).toEqual(low);
+      expect(learnedSwing(0, other)).toEqual(fallback);
+      expect(learnedSwing(0, [middle[0], low[1], middle[2]])).toEqual(ordinary);
+    } finally {
+      vi.doUnmock("./data.json");
+    }
+  });
+
   it("draws each learned swing where it meets its own ball", () => {
     const { middle, ...others } = swingMeets();
     for (const [name, meet] of Object.entries(others)) {

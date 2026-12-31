@@ -127,7 +127,20 @@ const shares = (target: Vec3): [string, number][] => {
     if (off * reach >= 0) return [one, clamp(off / reach, 0, 1)];
     return [other, clamp(off / (meets[other][axis] - middle[axis]), 0, 1)];
   };
-  return [part(1, "high", "low"), part(2, "outside", "inside")];
+  const [row, height] = part(1, "high", "low");
+  const [column, reach] = part(2, "outside", "inside");
+  const corner = row + (column === "outside" ? "Outside" : "Inside");
+  if (!meets[corner])
+    return [
+      [row, height],
+      [column, reach],
+    ];
+  // Bilinear interpolation gives the corner its full swing where both axes meet.
+  return [
+    [row, height * (1 - reach)],
+    [column, reach * (1 - height)],
+    [corner, height * reach],
+  ];
 };
 
 export const learnedSwing = (t: number, target: Vec3): BodyPose => {
@@ -135,7 +148,7 @@ export const learnedSwing = (t: number, target: Vec3): BodyPose => {
   const parts = shares(target);
   // The middle swing has what the others leave of it, so a pitch where one of them meets its ball
   // is drawn as that one.
-  let taken = Math.max(0, 1 - parts[0][1] - parts[1][1]);
+  let taken = Math.max(0, 1 - parts.reduce((sum, [, share]) => sum + share, 0));
   for (const [name, share] of parts) {
     if (share <= 0) continue;
     taken += share;
