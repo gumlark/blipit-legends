@@ -11,7 +11,8 @@ vi.mock("@blipit/scene3d/timeline/sampling", () => ({
   sampleRoot: ((track, t) => {
     // The real one reads the way the actor goes.
     if (!track.path) throw new Error("a whole track is needed");
-    return { at: [8 - t, 0], yaw: 0, speed: 1, travelled: t };
+    const [x, z] = track.path[0]?.at ?? [8, 0];
+    return { at: [x - t, z], yaw: 0, speed: 1, travelled: t };
   }) satisfies typeof import("@blipit/scene3d/timeline/sampling").sampleRoot,
 }));
 
@@ -68,6 +69,27 @@ describe("the chalk's wear", () => {
     };
     expect(gone(8)).toBeLessThan(0.15);
     expect(gone(72)).toBeGreaterThan(0.6);
+  });
+
+  it("breaks both edges of the lane by the fourth, but leaves readable stretches", () => {
+    const marks = chalkWear(after(18));
+    for (const foul of [-0.051, 0.9144]) {
+      const patches = Array.from({ length: 120 }, (_, i) => {
+        const along = 14 + i / 10;
+        return rubbed(marks, (along + foul) / Math.SQRT2, (foul - along) / Math.SQRT2);
+      });
+      expect(patches.filter((n) => n > 0.25).length).toBeGreaterThan(10);
+      expect(patches.filter((n) => n < 0.1).length).toBeGreaterThan(25);
+    }
+  });
+
+  it("leaves the approach to third for scoring runners", () => {
+    const fromThird = (runs: number) =>
+      chalkWear(after(18, { score: [runs, 0] })).filter(
+        ({ x, z, chalk }) => x < -16 && z < -16 && chalk > 0,
+      );
+    expect(fromThird(0)).toEqual([]);
+    expect(fromThird(6).length).toBeGreaterThan(6);
   });
 
   it("wears the batter's boxes far more than the line to third", () => {
@@ -205,6 +227,15 @@ describe("the path a slide wipes", () => {
     expect(remember(play, 4)).toEqual([]);
     remember(play, 9);
     expect(remember(next, 0)).toEqual(later);
+  });
+
+  it("leaves a path by second but not in open grass", () => {
+    const play = slide(5);
+    const runner = play.actors[0]!;
+    const across = (z: number) =>
+      slideWear({ ...play, actors: [{ ...runner, path: [{ t: 0, at: [5, z], yaw: 0 }] }] }, 9);
+    expect(across(-38.8).length).toBeGreaterThan(0);
+    expect(across(-60)).toEqual([]);
   });
 
   it("is left by slides only", () => {

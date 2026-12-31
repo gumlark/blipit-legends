@@ -17,6 +17,12 @@ walk, brush, sound and warm-up clearance. Keep the engine and save format unchan
 - Compare fresh, worn, partly brushed and clean surfaces. Record physical phone
   frame cost separately from software rendering and leave visual approval to Naftali.
 
+## Baseline wear follow-up
+
+- By the fourth inning, show broken, dusty stretches on the first-base line and the outside of the running lane. Preserve recognizable chalk between scuffs.
+- Let scoring runners disturb the third-base line. Show dirt from turns and slides around the bags and irregular fading on the other lines.
+- Cover all three bags with one texture. Check repeatability, late-game legibility and the view from first toward home on the preview.
+
 ## Verification
 
 Run the focused timeline, audio and scene tests with one worker. Check the fast

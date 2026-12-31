@@ -41,7 +41,7 @@ uniform vec3 careWater;
 uniform vec3 careBoxes;
 uniform sampler2D wearMap;
 uniform vec4 wearArea;
-/** How much duller all the chalk near home has grown, 0 to 1. */
+/** How much duller all the chalk has grown, 0 to 1. */
 uniform float wearDull;
 #endif
 #ifdef TURF
@@ -294,7 +294,7 @@ vec3 groundColor(vec3 world, vec3 toEye) {
   trodden *= marks;
   #else
   // What has been done to it since the first pitch: chalk rubbed off, and dirt dug up.
-  vec2 wearSeen = (p - wearArea.xy) * wearArea.zw;
+  vec2 wearSeen = (vec2(a, b) - wearArea.xy) * wearArea.zw;
   vec2 wear = texture2D(wearMap, wearSeen).rg * step(abs(wearSeen.x - 0.5), 0.5) * step(abs(wearSeen.y - 0.5), 0.5);
   // Shoes take it unevenly, grain by grain.
   float shoeGrain = smoothstep(0.25, 0.75, near.b * 0.6 + thin * 0.4);
@@ -306,7 +306,9 @@ vec3 groundColor(vec3 world, vec3 toEye) {
   float streaks = 0.55 + 0.45 * texture2D(detailMap, p * vec2(1.3, 0.35)).g;
   color = mix(color, vec3(0.56, 0.50, 0.44), dirt * smoothstep(0.2, 1.0, dragged) * streaks * 0.18);
   // And all of it has lost its first white, trodden or not.
-  chalk *= 1.0 - wearDull * step(abs(wearSeen.x - 0.5), 0.5) * step(abs(wearSeen.y - 0.5), 0.5) * (0.7 + 0.6 * thin);
+  // Paint on the grass fades much less than loose chalk on the dirt.
+  float faded = clamp(0.2 + mid.g + 0.7 * thin + 0.5 * shoeGrain, 0.3, 2.1);
+  chalk *= 1.0 - wearDull * mix(0.25, 1.0, dirt) * faded;
   color *= 1.0 - dirt * wear.g * (0.22 + 0.4 * shoeGrain);
   // A box that nobody has stood in yet is as the crew left it.
   trodden *= smoothstep(0.0, 0.5, wear.g);

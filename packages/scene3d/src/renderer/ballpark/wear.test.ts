@@ -3,8 +3,9 @@ import { describe, expect, it } from "vitest";
 import { dullness, paintWear, WEAR_AREA, wearPainter } from "./wear";
 
 const at = (texels: Uint8Array, x: number, z: number) => {
-  const [i, j] = [Math.floor((x - WEAR_AREA.x) * 28), Math.floor((z - WEAR_AREA.z) * 28)];
-  const k = (j * WEAR_AREA.width * 28 + i) * 2;
+  const i = Math.floor(((x - z) / Math.SQRT2 - WEAR_AREA.first) * 24);
+  const j = Math.floor(((-x - z) / Math.SQRT2 - WEAR_AREA.third) * 24);
+  const k = (j * WEAR_AREA.width * 24 + i) * 2;
   return [texels[k], texels[k + 1]];
 };
 
@@ -33,6 +34,16 @@ describe("the picture of the ground's wear", () => {
     const paint = wearPainter();
     for (const marks of [[a], [a, b, now], [a], [a, b]])
       expect(Buffer.from(paint(marks)).equals(paintWear(marks))).toBe(true);
+  });
+
+  it("records traffic at all three bags", () => {
+    for (const [x, z] of [
+      [19.4, -19.4],
+      [0, -38.8],
+      [-19.4, -19.4],
+    ] as const) {
+      expect(at(paintWear([{ ...mark, x, z }]), x, z)).toEqual([127, 63]);
+    }
   });
 
   it("leaves a mark outside its area alone", () => {

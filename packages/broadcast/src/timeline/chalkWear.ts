@@ -2,12 +2,14 @@
  * How the chalk and home plate have worn by now, worked out from the game's own books, so that a
  * replay, a skipped inning and a reloaded save all show the same lines.
  */
+import { BASES, FIRST } from "@blipit/scene3d/field/geometry";
 import { BOX_ROUND, boxOutline, fromBox } from "@blipit/scene3d/field/groundCare";
 import type { Scuff } from "@blipit/scene3d/renderer/ballpark/wear";
 import { sampleRoot } from "@blipit/scene3d/timeline/sampling";
 import { resolvePlayerHandedness } from "@feat/gameplay/context/handednessMatchup";
 import type { State } from "@feat/gameplay/context/index";
 import type { PlayLine } from "@feat/gameplay/context/playLines";
+import { Hit } from "@shared/constants/hitTypes";
 
 import type { PlayScript } from "./playScript";
 
@@ -136,7 +138,9 @@ const byLine = (side: 1 | -1, along: number, foul: number): Spot => [
   (foul - along) / Math.SQRT2,
 ];
 
-/** Footfalls along a line, from one distance to another, on it or just outside it. */
+const BASE_PATH = Math.hypot(...FIRST);
+
+/** Most steps fall clear of the chalk. A shoe on it leaves a short drag along the run. */
 const alongLine = (
   seed: string,
   side: 1 | -1,
@@ -145,12 +149,27 @@ const alongLine = (
   share: number,
 ): Scuff[] => {
   const scuffs: Scuff[] = [];
-  for (let along = from + dice(seed, "s") * 2; along < to; along += 2.1) {
-    const foul = dice(seed, along) * 1.1 - 0.15;
-    scuffs.push(
-      scuff(`${seed} ${along}`, byLine(side, along, foul), 0.12, 0.3 * share, 0.2 * share),
-    );
+  for (
+    let along = from + dice(seed, "s") * 1.7;
+    along < to;
+    along += 1.45 + dice(seed, along, "stride") * 0.6
+  ) {
+    const step = `${seed} ${along}`;
+    const lane = side === 1 && along > BASE_PATH / 2;
+    const where = dice(step, "where");
+    const crossing = where < (side === -1 ? 0.56 : 0.24);
+    const outside = lane && where > 0.8;
+    const foul = crossing ? -0.051 : outside ? 0.9144 : 0.15 + dice(step, "width") * 0.55;
+    const at = byLine(side, along, foul);
+    if (crossing || outside) {
+      const end = byLine(side, along + 0.32 * side, foul + (dice(step, "turn") - 0.5) * 0.15);
+      scuffs.push(...scrape(step, at, end, 0.55 * share));
+    }
+    scuffs.push(scuff(step, at, 0.13, 0.16 * share, 0.15 * share));
   }
+  // The runner turns or runs through the bag, while the fielder plants just inside it.
+  scuffs.push(...drag(seed, byLine(side, BASE_PATH - 0.65, -0.04), 0.12 * share, 0.04 * share));
+  scuffs.push(...digs(seed, byLine(side, BASE_PATH - 0.3, -0.55), 0.55, 0.17, 0.13 * share));
   return scuffs;
 };
 
@@ -179,19 +198,23 @@ export const chalkWear = (state: State): Scuff[] => {
   for (const { name, entries, ran } of books) {
     /** The way to first is counted in each book by itself, which only ever grows at its end. */
     const turns = new Map<string, number>();
-    for (const { team, batterNum, playerId } of entries) {
+    for (const entry of entries) {
+      const { team, batterNum, playerId } = entry;
       const slot = `${team} ${batterNum}`;
       const turn = (turns.get(slot) ?? 0) + 1;
       turns.set(slot, turn);
       const seed = `${state.gameInstanceId} ${name} ${slot} ${turn}`;
-      visit(seed, alongLine(seed, 1, 1.5, 21, ran));
+      const steps = alongLine(seed, 1, 1.5, BASE_PATH, ran);
+      if ("event" in entry && [Hit.Double, Hit.Triple, Hit.Homerun].includes(entry.event))
+        steps.push(...digs(seed, BASES[1], 0.75, 0.24, 0.22));
+      visit(seed, steps);
       atBat(team, batterNum, playerId);
     }
   }
   const runs = (state.score?.[0] ?? 0) + (state.score?.[1] ?? 0);
   for (let run = 0; run < runs; run++) {
     const seed = `${state.gameInstanceId} run ${run}`;
-    visit(seed, [...alongLine(seed, -1, 1, 21, 1), scuff(seed, [0, 0.25], 0.3, 0, 0.2)]);
+    visit(seed, [...alongLine(seed, -1, 1, BASE_PATH, 1), scuff(seed, [0, 0.25], 0.3, 0, 0.2)]);
   }
   // The one who is up now has been digging in since his first pitch.
   const team = (state.atBat ?? 0) as Team;
@@ -311,7 +334,7 @@ const LOOK = 0.15;
 /** Metres round home within which a slide is over chalk. */
 const NEAR_HOME = 6;
 
-/** What a slide has wiped by this moment of a play: one long path, from where the body went down. */
+/** What a slide has wiped around home or a bag by this moment of a play: one long path, from where the body went down. */
 export const slideWear = (script: PlayScript, time: number): Scuff[] =>
   script.actors.flatMap((track) =>
     track.segments.flatMap(({ motion, t0, t1 }) => {
@@ -326,7 +349,10 @@ export const slideWear = (script: PlayScript, time: number): Scuff[] =>
         for (let n = 1; n <= steps; n++) {
           const x = from[0] + ((to[0] - from[0]) * n) / steps;
           const z = from[1] + ((to[1] - from[1]) * n) / steps;
-          if (Math.hypot(x, z) < NEAR_HOME)
+          if (
+            Math.hypot(x, z) < NEAR_HOME ||
+            BASES.some(([bx, bz]) => Math.hypot(x - bx, z - bz) < 3)
+          )
             path.push({ x, z, radius: 0.2, chalk: 0.3, dirt: 0.12, of, live: time < t1 });
         }
         from = to;

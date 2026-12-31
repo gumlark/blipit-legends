@@ -1,5 +1,5 @@
 /**
- * What shoes have done to the ground round home since the game began: a small picture of the
+ * What shoes have done to the ground across the diamond since the game began: a small picture of the
  * infield, one channel for chalk rubbed off and one for dirt dug up, that the ground reads once.
  */
 import { DataTexture, LinearFilter, RGFormat, Vector4 } from "three";
@@ -17,10 +17,10 @@ export interface Scuff {
   live?: boolean;
 }
 
-/** The part of the field that is remembered: metres from home plate. */
-export const WEAR_AREA = { x: -16, z: -18, width: 32, depth: 22 } as const;
-/** Texels to a metre: one is a little under 4 cm, under the width of a line. */
-const FINE = 28;
+/** Metres along the lines to first and third, matching a and b in groundShader.
+ * Turning the map puts all three bags in 792 × 792 texels, with room behind home. */
+export const WEAR_AREA = { first: -3, third: -3, width: 33, depth: 33 } as const;
+const FINE = 24;
 const WIDE = WEAR_AREA.width * FINE;
 const DEEP = WEAR_AREA.depth * FINE;
 
@@ -36,7 +36,8 @@ export const paintWear = (
 /** The same on top of what is painted already. */
 const addWear = (scuffs: readonly Scuff[], into: Uint8Array) => {
   for (const { x, z, radius, chalk, dirt } of scuffs) {
-    const [u, v] = [(x - WEAR_AREA.x) * FINE, (z - WEAR_AREA.z) * FINE];
+    const u = ((x - z) / Math.SQRT2 - WEAR_AREA.first) * FINE;
+    const v = ((-x - z) / Math.SQRT2 - WEAR_AREA.third) * FINE;
     const r = radius * FINE;
     for (let j = Math.max(0, Math.floor(v - r)); j <= Math.min(DEEP - 1, v + r); j++)
       for (let i = Math.max(0, Math.floor(u - r)); i <= Math.min(WIDE - 1, u + r); i++) {
@@ -95,7 +96,12 @@ export const createWear = () => {
       wearMap: { value: map },
       wearDull,
       wearArea: {
-        value: new Vector4(WEAR_AREA.x, WEAR_AREA.z, 1 / WEAR_AREA.width, 1 / WEAR_AREA.depth),
+        value: new Vector4(
+          WEAR_AREA.first,
+          WEAR_AREA.third,
+          1 / WEAR_AREA.width,
+          1 / WEAR_AREA.depth,
+        ),
       },
     },
     paint(scuffs: readonly Scuff[]): void {
