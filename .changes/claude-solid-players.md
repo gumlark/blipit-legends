@@ -7,4 +7,5 @@ level: minor
 - Up close, a heavy player's belly gives a little under the jersey with every step, start and stop.
 - Players need a few steps to stop from a full run, slow down for tight turns and pick up rolling balls on the run.
 - On a quick relay, the fielder turns through both steps without snapping the glove and hips around.
+- Fielders lift both hands for a ball near the shoulders, bring a wide catch back without folding the wrist and get behind a slow ball after a bobble.
 - A player who falls now braces with his own weight and build. His elbow stays above the dirt as he rolls to get up.

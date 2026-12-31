@@ -297,10 +297,20 @@ export const applyReach = (
   const wristFor = (hand: { dir: Vec3; palm: Vec3 }): Vec3 =>
     add(goal, sub(before.wrist, handPoint(side, { ...before, ...hand }, hold)));
   // Begun from where the ball is: a wrist close to the body has the forearm swing round with it.
-  const shoulderNow = shoulderOf(solveTorso(pose, REST_SKELETON), side, goal);
+  const torso = solveTorso(pose, REST_SKELETON);
+  const shoulderNow = shoulderOf(torso, side, goal);
   let wrist = addScaled(goal, normalize(sub(shoulderNow, goal)), hold.along);
   let eased: Facing = facing ?? before;
-  if (facing) wrist = wristFor(facing);
+  if (facing) {
+    wrist = wristFor(facing);
+    // Carry the glove in front of the shoulder on its way back from a
+    // sideways catch. A straight line can put the wrist inside the elbow.
+    if (held === "glove" && weight < 1) {
+      const ahead = rotate(torso.chest, [0, 0, 1]);
+      const room = ELBOW_ROOM - dot(sub(wrist, shoulderNow), ahead);
+      if (room > 0) wrist = addScaled(wrist, ahead, room * 4 * weight * (1 - weight));
+    }
+  }
   // Half way each time: in full steps the wrist can swing between two answers, a hand's width apart.
   for (let i = facing ? 8 : 0; i < 8; i += 1) {
     const next = easeWrist(withHand(pose, side, { ...eased, wrist }), side, authored);
@@ -309,9 +319,7 @@ export const applyReach = (
     wrist = wristFor(eased);
   }
   // A hand that was already held out farther than the arm goes comes in with the reach, not at once.
-  const out = length(
-    sub(before.wrist, shoulderOf(solveTorso(pose, REST_SKELETON), side, before.wrist)),
-  );
+  const out = length(sub(before.wrist, shoulderOf(torso, side, before.wrist)));
   const limit = lerp(Math.max(ARM_LIMIT, out), ARM_LIMIT, clamp(weight, 0, 1));
   return leanInto(withHand(pose, side, { ...eased, wrist }), side, { limit });
 };

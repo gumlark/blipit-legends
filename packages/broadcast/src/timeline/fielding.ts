@@ -6,6 +6,7 @@ import {
   HOME,
   yawToward,
 } from "@blipit/scene3d/field/geometry";
+import { groundHeight } from "@blipit/scene3d/field/ground";
 import { getMotionInfo, slideSeconds } from "@blipit/scene3d/motion";
 import type { MotionName } from "@blipit/scene3d/motion/types";
 import { clamp } from "@blipit/scene3d/motion/vec";
@@ -159,13 +160,18 @@ export const pursue = (
   const info = getMotionInfo(motion);
   const lead = info.markers.catch ?? info.duration / 2;
   const traveling = motion === "field_catch_run";
+  const height = traveling
+    ? at[1]
+    : motion === "field_catch_chest"
+      ? (at[1] - groundHeight(at[0], at[2])) / actor.scale
+      : undefined;
   // A catcher comes out after a ball in front of the plate with the field ahead of them.
   const layout = motion === "field_layout";
   const onward = traveling || layout || (who === "C" && LOW.has(motion));
   const home = onward ? yawToward(from, ground) : yawToward(ground, HOME);
   const over = turnBy(
     0,
-    yawToward(from, actor.spotFor(motion, "catch", at, home, target)) - home,
+    yawToward(from, actor.spotFor(motion, "catch", at, home, target, height)) - home,
     1,
   );
   const back =
@@ -174,7 +180,7 @@ export const pursue = (
     Math.abs(over) < Math.PI - ASIDE &&
     distance(from, ground) > SLIDES;
   const yaw = facing ?? (back ? home + over - Math.sign(over) * ACROSS : home);
-  const spot = actor.spotFor(motion, "catch", at, yaw, target);
+  const spot = actor.spotFor(motion, "catch", at, yaw, target, height);
   let running = false;
   let late = 0;
   if (motion === "field_stab") {
@@ -236,7 +242,7 @@ export const pursue = (
     running,
     late,
     target,
-    height: traveling ? at[1] : undefined,
+    height,
     then: traveling ? "jog" : undefined,
   });
   if (traveling) actor.loop("stand", t + PULLS_UP);

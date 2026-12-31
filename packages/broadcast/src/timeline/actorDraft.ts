@@ -73,7 +73,7 @@ interface MarkedMotion {
   clear?: boolean;
   /** Radians to the left between where the ball comes from and where it goes. */
   turn?: number;
-  /** Metres up at which a catch on the run is made. */
+  /** Height of a catch in metres, relative to the reference body for chest catches. */
   height?: number;
   /** Metres farther down the mound that a throw takes the pitcher. */
   strides?: number;
@@ -489,8 +489,9 @@ export class ActorDraft {
     point: Vec3,
     yaw: number,
     target?: Vec3,
+    height?: number,
   ): GroundPoint {
-    const p = getMotionPoint(motion, marker, this.params(motion, target)) ?? ORIGIN;
+    const p = getMotionPoint(motion, marker, { ...this.params(motion, target), height }) ?? ORIGIN;
     return offsetBy([point[0], point[2]], yaw, -p[0] * this.scale, -p[2] * this.scale);
   }
 
