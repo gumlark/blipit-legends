@@ -3,14 +3,15 @@ import { sampleActor } from "@blipit/scene3d/timeline/sampling";
 import { Group, PerspectiveCamera } from "three";
 import { beforeEach, describe, expect, it } from "vitest";
 
-import { filmGame } from "../../regressions/games.testHelper";
+import { handPitch } from "../../testing/handPlays.testHelper";
+import { buildPlayScript } from "../../timeline/buildScript";
 import { ActorPool, HAIR_WITHIN } from "./ActorPool";
 
 type Looks = ConstructorParameters<typeof ActorPool>[2];
 
 /** Hair of players far away moves less than anybody can see, and costs as much as close by. */
 describe("hair of players far away", () => {
-  const [script] = filmGame(42);
+  const script = buildPlayScript(handPitch(), { stage: null, pacing: "realistic" });
   const pitcher = script.actors.find(({ role }) => role === "P")!;
   const alone = { ...script, actors: [pitcher] };
   /** What the hair was told in each picture: to hang, to swing, or to go on from hanging still. */

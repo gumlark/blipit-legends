@@ -5,11 +5,10 @@ import type { WebGLRenderer } from "three";
 import { PerspectiveCamera, Scene } from "three";
 import { describe, expect, it, vi } from "vitest";
 
-import { playGame } from "@test/helpers/broadcast";
-
+import { handPitch } from "../../testing/handPlays.testHelper";
 import { buildPlayScript } from "../../timeline/buildScript";
 
-const script = buildPlayScript(playGame(1).events[0]!, { stage: null, pacing: "realistic" });
+const script = buildPlayScript(handPitch(), { stage: null, pacing: "realistic" });
 
 const setUp = (quality: QualityLevel, looking: readonly [number, number, number]) => {
   const order: string[] = [];

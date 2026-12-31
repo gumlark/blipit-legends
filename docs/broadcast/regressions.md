@@ -55,7 +55,7 @@ somebody turns right round (3000, 5000 and 20000 do). Fix the picture; don't loo
 | Walked batter is not shown walking                      | `timeline/walk`, `regressions/reported`                          |
 | Game stops for good between innings                     | `regressions/stuck`, `e2e/tests/broadcast-games`                 |
 | Nobody in the picture on long hits                      | `regressions/reported`                                           |
-| Zippy cameras, lens snapping back after a foul          | `regressions/cameras`, `renderer/cameras/cameraWork`             |
+| Zippy cameras, lens snapping back after a foul          | `regressions/cameras`                                            |
 | Next batter runs in and spins round                     | `regressions/arrivals`                                           |
 | Legs jump when leaving the box                          | `regressions/arrivals`                                           |
 | Home run replay shows the sky or an empty field         | `regressions/cameras`                                            |
