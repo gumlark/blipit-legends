@@ -94,7 +94,9 @@ const recordedPitch = ({
         call,
         swing: swungOrNot(swing.answer, check?.went ?? false),
         ...(swing.bat && { bat: swing.bat }),
-        ...(check && { check: { went: check.went, by: check.by } }),
+        ...(check && {
+          check: { went: check.went, by: check.by, ...(check.appeal && { appeal: check.appeal }) },
+        }),
         ...(tip && { tip }),
         ...(glove && { glove }),
         ...(block && { block: { aside: block.aside, path: block.path } }),

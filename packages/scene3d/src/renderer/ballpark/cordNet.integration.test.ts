@@ -5,7 +5,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { BALL_RADIUS, type Vec3 } from "../../field/geometry";
 import type { Rapier } from "../../physics/rapier";
 import type { BigNetTouch } from "../../timeline/types";
-import { bigNetBetween } from "./bigNet";
+import { bigNetBetween, NET_HEIGHT } from "./bigNet";
 import { createCordNet } from "./cordNet";
 
 const { at, way } = bigNetBetween([0, 1, 0], [3, 6, 30])!;
@@ -38,6 +38,28 @@ describe("the same net with physics", () => {
     velocity: [way[0] * 35, 4, way[2] * 35],
   });
 
+  it("keeps the fine sheet on the cable even when the pocket reaches the top", () => {
+    const net = hung();
+    const ball = thrown(NET_HEIGHT);
+    try {
+      for (let picture = 0; picture < 1000; picture++) net.push(ball, -1);
+      const cable = (since: number) => {
+        net.push(ball, since);
+        const position = (net.group.children[1] as Mesh).geometry.getAttribute("position");
+        const points: number[] = [];
+        for (let i = 0; i < position.count; i++) {
+          const y = position.getY(i);
+          if (y > NET_HEIGHT) throw new Error(`Sheet reaches ${y} m`);
+          if (y === NET_HEIGHT) points.push(position.getX(i), position.getZ(i));
+        }
+        expect(points.length).toBeGreaterThan(0);
+        return points;
+      };
+      expect(cable(0.01)).toEqual(cable(0.5));
+    } finally {
+      net.dispose();
+    }
+  });
   it.each([2.31, 4.07, 6.86])("holds the ball that it says falls out of it, %f m up", (up) => {
     const net = hung();
     const ball = thrown(up);

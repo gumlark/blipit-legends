@@ -56,9 +56,11 @@ const runsLine = (runs: number): string[] =>
 const capital = (text: string): string => `${text[0].toUpperCase()}${text.slice(1)}`;
 
 /** What a batter who tried to hold up is said to have done, and who said so. */
-const checkWords = ({ went, by }: CheckedSwing): string => {
+const checkWords = ({ went, by, appeal }: CheckedSwing): string => {
   if (by === "plate") return went ? "he tries to hold up, but he went" : "he checks his swing";
   const ruled = went ? "he went" : "he held up";
+  if (appeal)
+    return `the ${appeal.requestedBy} asks for help on the check, and the ${by} base umpire says ${ruled}`;
   return `he checks his swing, and the ${by} base umpire says ${ruled}`;
 };
 

@@ -137,3 +137,20 @@ it("drops pending events if consent changes before idle delivery", () => {
     reporter.canSend = () => true;
   }
 });
+
+it("drops idle events that cross a profile boundary", () => {
+  const reporter = window.blipitReport!;
+  let id: string | undefined;
+  reporter.browserProfileId = () => id;
+  try {
+    analytics.sendEvent("before");
+    id = "browser";
+    vi.runAllTimers();
+    analytics.sendEvent("during");
+    id = undefined;
+    vi.runAllTimers();
+    expect(report).not.toHaveBeenCalled();
+  } finally {
+    delete reporter.browserProfileId;
+  }
+});

@@ -6,7 +6,6 @@ import BackupLink from "@shared/components/BackupLink";
 import ModalShell from "@shared/components/ModalShell";
 import { sendEvent } from "@shared/utils/analytics";
 import { askToInstall, installWay, isKnownInstalled, onInstallChange } from "@shared/utils/install";
-import { nextInstall } from "@shared/utils/installation";
 
 import { Install, Text } from "./styles";
 
@@ -34,23 +33,20 @@ const InstallButton: React.FunctionComponent = () => {
   };
 
   if (!way) return null;
-  const preview = nextInstall(location.hostname);
-  const label = preview ? "Install " + preview.name + " · " + location.hostname : "Install BlipIt";
   return (
     <>
       <Install
         type="button"
-        aria-label={label}
-        title={label}
+        aria-label="Install BlipIt"
         data-testid="home-install-button"
         onClick={() => void press()}
         {...SHOWN_IN_RECORDINGS}
       >
-        {preview ? "Install " + preview.name : "Install"}
+        Install
       </Install>
       {explains &&
         createPortal(
-          <ModalShell open title={label} onClose={() => setExplains(false)}>
+          <ModalShell open title="Install BlipIt" onClose={() => setExplains(false)}>
             {already ? (
               <Text>
                 BlipIt is already installed on this device. Open it from your Home screen or your

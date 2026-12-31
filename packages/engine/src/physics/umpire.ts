@@ -1,4 +1,4 @@
-import type { CheckedSwing, Hand, PlateSpot, Setup, Umpire } from "../contract";
+import type { Call, CheckedSwing, Hand, PlateSpot, Setup, Umpire } from "../contract";
 import { hypot } from "../math";
 import type { Dice } from "../random";
 
@@ -45,20 +45,48 @@ export const umpireSeesStrike = (
 
 /** How far off an umpire's eye is on how far a bat came, for each wrong call in 1,000 pitches. */
 const BAT_BLUR = 0.001;
-/** This near to half way, the plate umpire asks the one who can see the bat from the side. */
+/** The plate view needs a clear offer. This is a model of uncertainty, not an OBR angle. */
 const TOO_CLOSE = 0.16;
 
-/** Did the batter go? Whoever rules on it can be wrong, as often as their eye is. */
+type Request = NonNullable<CheckedSwing["appeal"]>["requestedBy"];
+type AppealWindow =
+  | "beforePlay"
+  | "playAttempted"
+  | "nextPitch"
+  | "halfEndingPlay"
+  | "fieldCleared";
+
+/** OBR 8.02(c) Comment. On a half-ending play the defense still has time until
+ * all its infielders have left fair territory. */
+export const canAskOnCheck = (call: Call, when: AppealWindow): boolean =>
+  call === "ball" && (when === "beforePlay" || when === "halfEndingPlay");
+
+/** Each observer sees the bat, never another observer's estimate or the eventual result. */
+const requestCheck = (reach: number, dice: Dice): Request | null => {
+  const seesOffer = (key: string) =>
+    reach + dice.normal(key) * BAT_BLUR * AVERAGE_MISSES >= 0.5 - TOO_CLOSE;
+  if (seesOffer("catcherEye")) return "catcher";
+  return seesOffer("managerEye") ? "manager" : null;
+};
+
 export const ruleOnCheck = (
   reach: number,
   side: Hand,
   umpires: Setup["umpires"],
   dice: Dice,
+  taken: () => "hitBatter" | "calledStrike" | "ball",
 ): CheckedSwing => {
   const looks = (umpire: Umpire | undefined, key: string): number =>
     reach - 0.5 + dice.normal(key) * BAT_BLUR * (umpire?.missRate ?? AVERAGE_MISSES);
-  const fromPlate = looks(umpires?.plate, "checkEye");
-  if (Math.abs(fromPlate) >= TOO_CLOSE) return { reach, went: fromPlate > 0, by: "plate" };
+  const went = looks(umpires?.plate, "checkEye") >= TOO_CLOSE;
+  const plate: CheckedSwing = { reach, went, by: "plate" };
+  if (went) return plate;
+  // Requests are immediate, before runner resolution. No later input can reopen this pitch.
+  const initial = taken();
+  if (!canAskOnCheck(initial, "beforePlay")) return plate;
+  const requestedBy = requestCheck(reach, dice);
+  if (!requestedBy) return plate;
+  const appeal = { initial: "ball", requestedBy, via: "plate" } as const;
   const by = side === "R" ? "first" : "third";
-  return { reach, went: looks(umpires?.[by], "appealEye") > 0, by };
+  return { reach, appeal, went: looks(umpires?.[by], "appealEye") > 0, by };
 };
