@@ -15,6 +15,9 @@ export interface ThrownPitch {
 
 type Flight = Extract<BallSegment, { kind: "flight" }>;
 
+// Computing the end of a batted pitch can leave it a few floating-point steps short of contact.
+const CONTACT_TOLERANCE = 1e-9;
+
 const known = new WeakMap<PlayScript, ThrownPitch | null>();
 
 const find = ({ event, ball, actors }: PlayScript): ThrownPitch | null => {
@@ -22,7 +25,9 @@ const find = ({ event, ball, actors }: PlayScript): ThrownPitch | null => {
   if (event.kind !== "pitch" || !batter) return null;
   const path = ball.find(
     (segment): segment is Flight =>
-      segment.kind === "flight" && segment.from[2] < -10 && segment.to[2] >= CONTACT_Z,
+      segment.kind === "flight" &&
+      segment.from[2] < -10 &&
+      segment.to[2] >= CONTACT_Z - CONTACT_TOLERANCE,
   );
   if (!path) return null;
   // It always gets nearer, so halving finds the moment.

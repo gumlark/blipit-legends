@@ -5,17 +5,19 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { ThemeProvider } from "styled-components";
 import { describe, expect, it, vi } from "vitest";
 
-import { playGame } from "@test/helpers/broadcast";
 import { makeContextValue } from "@test/testHelpers";
 
+import { handState } from "../../testing/handPlays.testHelper";
 import FinalCard from ".";
+
+const over = handState({ inning: 9, atBat: 1, outs: 3, score: [2, 5], gameOver: true });
 
 describe("FinalCard", () => {
   it("leads back to the schedule after a league game", () => {
     const onNewGame = vi.fn();
     render(
       <ThemeProvider theme={theme}>
-        <GameContext.Provider value={makeContextValue(playGame(5).final)}>
+        <GameContext.Provider value={makeContextValue(over)}>
           <GamePlaceProvider value={{ leadsTo: "schedule" }}>
             <FinalCard
               onNewGame={onNewGame}

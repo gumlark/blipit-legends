@@ -4,6 +4,8 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { describe, expect, it, vi } from "vitest";
 
+import { expectNoFileTransfer } from "@test/helpers/noFileTransfer";
+
 vi.mock("@shared/hooks/useCustomTeams", () => ({
   useCustomTeams: vi.fn(() => ({
     teams: [],
@@ -14,6 +16,11 @@ vi.mock("@shared/hooks/useCustomTeams", () => ({
     createTeam: vi.fn(),
     updateTeam: vi.fn(),
   })),
+}));
+
+vi.mock("@feat/customTeams/hooks/useLockedTeams", () => ({ useLockedTeams: () => new Set() }));
+vi.mock("@feat/customTeams/hooks/useTeamsWithHistory", () => ({
+  useTeamsWithHistory: () => () => false,
 }));
 
 vi.mock("../../components/CustomTeamEditor", () => ({
@@ -231,6 +238,7 @@ describe("ManageTeamsScreen — local team management", () => {
     expect(screen.queryByRole("button", { name: /import|export/i })).toBeNull();
     expect(screen.queryByRole("button", { name: /paste/i })).toBeNull();
     expect(screen.queryByRole("textbox", { name: /paste teams json/i })).toBeNull();
+    expectNoFileTransfer();
     expect(screen.queryByTestId("import-teams-file-input")).not.toBeInTheDocument();
   });
 });

@@ -14,6 +14,7 @@ import { fieldDive } from "./clips/fieldDive";
 import * as ground from "./clips/fieldGround";
 import { fieldLayout } from "./clips/fieldLayout";
 import { fieldShuffle } from "./clips/fieldShuffle";
+import { fieldStab } from "./clips/fieldStab";
 import * as wall from "./clips/fieldWall";
 import * as groundsWork from "./clips/groundsWork";
 import * as habits from "./clips/habits";
@@ -175,6 +176,7 @@ export const CLIPS: Record<Exclude<MotionName, LocomotionName>, ClipBuilder> = {
   field_shrug: betweenField.fieldShrug,
   field_my_bad: betweenField.fieldMyBad,
   field_catch_chest: betweenField.fieldCatchChest,
+  field_stab: fieldStab,
   idle_cap: betweenField.idleCap,
   idle_hips: betweenField.idleHips,
   idle_stretch: betweenField.idleStretch,

@@ -46,7 +46,7 @@ yarn typecheck:e2e                 # Type-check Playwright E2E suite
 node scripts/check-spec-sizes.mjs  # Enforce per-spec file size limits
 
 # CI workflow (ci.yml)
-yarn test:coverage  # Vitest with coverage (lines/functions/statements ≥ 90%, branches ≥ 80%)
+yarn test:coverage  # the app's unit tests with coverage, held to the limits in vite.config.ts
 yarn packages:typecheck # Turborepo package type-checks only (packages/*)
 yarn packages:test      # Turborepo package tests only (packages/*)
 yarn packages:check # Type-check and test packages/ (the game engine, the league rules, 3D)
@@ -58,6 +58,14 @@ yarn test:e2e       # Playwright E2E tests across 8 projects
 ```
 
 Run `yarn lint:fix && yarn format` to auto-fix import order and Prettier issues before checking lint.
+
+## Writing tests
+
+- Start with a unit test. Mock 3D, Rapier, whole games, the database and sound.
+- A test that needs real parts is named `*.integration.test.ts`. Don't use the name to get past the guard. Draw 3D only in browser tests.
+- Search for an existing test before you add one. Start from a saved play (`src/test/plays/saved`) instead of filming a whole game.
+- Never add a longer wait or a looser limit.
+- Break the code once and see the new test fail. All the rules: [`docs/testing.md`](docs/testing.md).
 
 ---
 
@@ -100,6 +108,7 @@ What needs more room, such as how a rule is worked out, goes into a `docs/` fold
 | [`docs/style-guide.md`](docs/style-guide.md)                                                                                                                                                                                           | Before adding or changing any UI element, color, font size, or button variant                                             |
 | [`docs/architecture.md`](docs/architecture.md)                                                                                                                                                                                         | For how the parts fit together, and before touching routes, auto-play, Manager Mode, packages, or the notification system |
 | [`docs/rxdb-persistence.md`](docs/rxdb-persistence.md)                                                                                                                                                                                 | Before changing any RxDB schema, collection, or persistence logic                                                         |
+| [`docs/testing.md`](docs/testing.md)                                                                                                                                                                                                   | Before writing or changing any test                                                                                       |
 | [`docs/e2e-testing.md`](docs/e2e-testing.md)                                                                                                                                                                                           | Before writing or changing E2E tests, fixtures, or visual snapshots                                                       |
 | [`packages/engine`](packages/engine/README.md), [`packages/league`](packages/league/README.md), [`packages/physics`](packages/physics/README.md), [`packages/scene3d`](packages/scene3d/README.md), [`help-site`](help-site/README.md) | Before changing or using that part                                                                                        |
 | [`docs/repo-layout.md`](docs/repo-layout.md)                                                                                                                                                                                           | For a full directory tour and path aliases                                                                                |
@@ -133,7 +142,7 @@ The game has one version, `major.minor.patch`, in `package.json`. Everything els
 1. Try it on staging.
 2. Run the Cut release workflow (Actions, "Run workflow", on `master`). It takes `master` as it is at that moment, cuts and builds the release, and waits until the required checks have passed on that commit of `master`. Then it opens the pull request. If one of those checks fails or is cancelled, no release is made: run the failed jobs again if the fault wasn't in the code, or merge the fix, and start Cut release again. By hand: on a new branch from `master`, run `yarn release`. It takes any number of notes, so one release can hold several batches. It raises the version by the highest level among the waiting notes, moves their lines into `CHANGELOG.md` and deletes them. For a milestone, name the version: `yarn release 2.0.0`.
 3. Read the new lines and put the three that matter most to players first, because the update notice shows only those. Change only their order here. To change their words, edit the notes in `.changes/` before the cut. By hand, name the branch `release/<version>`, commit and open the pull request. Nothing else goes into it.
-4. Merge it. Its checks take a minute or two, and so do those of the merge: they compare the files with the commit it was cut from, and when that one has passed everything and only the version and the notes differ, they pass without running a test again. Anything else, even one changed word, runs everything, which takes most of an hour. So merge nothing into `master` from the start of Cut release until this merge, not even documents. Nobody is asked again after that: it tags the commit `v<version>`, publishes the GitHub release, puts it live and waits until `blipit.net/version.json` says so. If that run turns red, `blipit.net` may still have the old release.
+4. Merge it. Its checks take a minute or two, and so do those of the merge: they compare the files with the commit it was cut from, and when that one has passed everything and only the version and the notes differ, they pass without running a test again. Anything else, even one changed word, runs everything, which takes most of an hour. The 3D browser tests are the exception: they don't start by themselves on a pull request, so after such an edit start "3D Browser Tests" by hand on the release branch and wait for them. So merge nothing into `master` from the start of Cut release until this merge, not even documents. Nobody is asked again after that: it tags the commit `v<version>`, publishes the GitHub release, puts it live and waits until `blipit.net/version.json` says so. If that run turns red, `blipit.net` may still have the old release.
 
 **Players who come back after a release** start in the version saved on their device, and get the new one when they choose "Update now" or close every BlipIt window. So that 3D still opens for them, a build for `blipit.net` copies the 3D code of the 20 builds before it from the site it replaces (`scripts/broadcast/keepOldCode.ts`). Staging asks for a sign-in, so its builds hand that code on in Vercel's build cache instead; a build without the cache starts over. `/broadcast/older.json` lists what is kept, and the download for offline play doesn't include it. If the site can't be read, the build goes on without the old code and its log on Vercel says "Earlier 3D code". Models and sounds keep their names, so an old version gets the new ones: don't change such a file in a way that the last releases can't read; give it a new name.
 
@@ -168,20 +177,23 @@ A released number is never used again. Open and installed copies of the game sta
 
 ### What runs on every commit
 
-The commit hook (Husky and lint-staged) works on the files you staged:
+On a branch from before [#942](https://github.com/gumlark/blipit-legends/pull/942), also in a worktree, Git skips the hook and only prints a hint: join master there before you commit.
+
+The commit hook (`.husky/pre-commit`, which `yarn install` switches on, and lint-staged) works on the files you staged:
 
 1. ESLint and Prettier, which fix what they can.
 2. A type check of the app and of every package that can notice the change. TypeScript remembers the last run in `.cache/types`, so it takes seconds after the first time.
 3. The unit tests that import a changed file, directly or not, in the app and in those packages.
+4. For a workflow, a script or `package.json`: every test of the workflows and scripts.
 
-Test files that take GitHub 20 seconds or more, such as those that play whole games, don't run on a commit. The hook prints their names. GitHub runs them on the pull request, in checks that block a merge. To run one yourself:
+That is every unit test the change can reach. The hook names the integration tests it leaves out. GitHub runs those once the pull request leaves draft, in checks that block a merge. To run one yourself:
 
 ```bash
-yarn test src/recover/restoreSeason.test.ts                          # in the app
-yarn workspace @blipit/scene3d test src/timeline/poseBlend.test.ts  # in a package
+yarn test src/recover/restoreSeason.integration.test.ts                          # in the app
+yarn workspace @blipit/scene3d test src/timeline/poseBlend.integration.test.ts  # in a package
 ```
 
-`scripts/slow-unit-tests.json` and `scripts/long-unit-tests.json` list them with their seconds on GitHub. Add a new slow file to the first one; the second also [splits CI's long tests](docs/e2e-testing.md#ci). A file that is in neither runs on every commit. The hook is `scripts/commit-checks.mjs`.
+The hook is `scripts/commit-checks.mjs`. What makes a test one or the other: [docs/testing.md](docs/testing.md).
 
 ---
 

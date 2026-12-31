@@ -189,6 +189,12 @@ const GameControls: React.FunctionComponent<Props> = ({
 
   // After a league game both buttons would lead to the same page.
   const header = React.useContext(GameHeaderActions);
+  // The active field can be a fallback while TV remains the saved preference.
+  React.useLayoutEffect(() => {
+    if (!header || view !== "classic") return;
+    header.setField(true);
+    return () => header.setField(false);
+  }, [header, view]);
   const browsing = React.useContext(HeaderPanelOpen);
   const showBack =
     onBackToHome &&
@@ -329,7 +335,6 @@ const GameControls: React.FunctionComponent<Props> = ({
           teams={teams}
           players={[Object.keys(playerOverrides[0]), Object.keys(playerOverrides[1])]}
           manager={{ controls: managerModeAllowed ? managerControls : null, tuning }}
-          musicMaster={musicVolume}
           announcementMaster={announcementVolume}
           onToggleAnnouncementMute={handleToggleAnnouncementMute}
           onToggleMusicMute={handleToggleMusicMute}

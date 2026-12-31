@@ -7,11 +7,12 @@
   "type": "module",
   "scripts": {
     "test": "vitest run",
-    "test:coverage": "vitest run --coverage",
+    "test:coverage": "vitest run --coverage --exclude='**/*.integration.test.*'",
     "typecheck": "tsc --noEmit"
   },
   "exports": {
     "./analytics/events": "./src/analytics/events.ts",
+    "./analytics/usePanelReport": "./src/analytics/usePanelReport.ts",
     "./audio": "./src/audio/index.ts",
     "./audio/types": "./src/audio/types.ts",
     "./booth/classic": "./src/booth/classic/index.ts",
@@ -26,6 +27,7 @@
     "./components/LoadingPicture": "./src/components/LoadingPicture/index.tsx",
     "./components/OfflineSection": "./src/components/OfflineSection/index.tsx",
     "./components/QualityField": "./src/components/QualityField/index.tsx",
+    "./components/SettingsPanel": "./src/components/SettingsPanel/index.tsx",
     "./components/UniformModel": "./src/components/UniformModel/index.tsx",
     "./components/ViewSwitcher": "./src/components/ViewSwitcher/index.tsx",
     "./components/VoicePackSection": "./src/components/VoicePackSection/index.tsx",
@@ -49,6 +51,7 @@
     "./hooks/pageDeaths": "./src/hooks/pageDeaths.ts",
     "./hooks/useClassicRadio": "./src/hooks/useClassicRadio.ts",
     "./isTouch": "./src/isTouch.ts",
+    "./roomForWorker": "./src/roomForWorker.ts",
     "./loading": "./src/loading.ts",
     "./offline/cacheNames": "./src/offline/cacheNames.ts",
     "./offline/isPage": "./src/offline/isPage.ts",

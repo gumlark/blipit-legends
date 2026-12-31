@@ -34,16 +34,33 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { _resetDbSingletonForTests, type DbCollections, getDb } from "@storage/db";
 
-// This is about what is saved, so the games are made up, except for the oldest and the newest recording.
+/** The league games that are really played, and all that were begun by the real engine. */
+const games = vi.hoisted(() => ({ real: new Set<string>(), begun: [] as string[] }));
+
+/** The engine only notices a value such as how rested a pitcher is once he throws. */
+const expectNumbers = (value: unknown, where: string): void => {
+  if (typeof value === "number") expect(value, where).toSatisfy(Number.isFinite);
+  else if (value && typeof value === "object")
+    for (const [key, inner] of Object.entries(value)) expectNumbers(inner, `${where} ${key}`);
+};
+
+// This is about what is saved, so most games are made up. But the real engine begins each of them,
+// for which it reads both teams with all their pitchers.
 vi.mock("@feat/gameplay/engineAdapter", async (importActual) => {
   const actual = await importActual<typeof import("@feat/gameplay/engineAdapter")>();
+  const { start } = await import("@feat/gameplay/engineAdapter/simulation");
+  const { setUpGame, withOwnRandomness } = await import("@feat/gameplay/sim/setUpGame");
+  const { playMadeUpGame } = await import("./madeUpGame");
   return {
     ...actual,
-    runEngineGameSim: vi.fn(async (options: HeadlessGameOptions) =>
-      process.env.REAL_GAMES === "1"
-        ? actual.runEngineGameSim(options)
-        : (await import("./madeUpGame")).playMadeUpGame(options),
-    ),
+    runEngineGameSim: async (options: HeadlessGameOptions) => {
+      const { setup } = options;
+      games.begun.push(setup.seasonGameId!);
+      if (games.real.has(setup.seasonGameId!)) return actual.runEngineGameSim(options);
+      const { running } = withOwnRandomness(setup.seed, () => start(setUpGame(setup), 1, false));
+      for (const team of running.game.setup.teams) expectNumbers(team, team.name);
+      return playMadeUpGame(options);
+    },
   };
 });
 
@@ -76,8 +93,6 @@ interface Recording {
 
 const RECORDINGS = path.join(__dirname, "databases");
 const TIMEOUT_MS = 60_000;
-/** With REAL_GAMES the rest of the season is played pitch by pitch, minutes on a slow GitHub machine. */
-const SEASON_TIMEOUT_MS = 240_000;
 
 /** Where an app keeps the games it plays on the snapshot and session formats. */
 const SNAPSHOT_GAMES = ["saves", "events"];
@@ -136,13 +151,15 @@ function expectRecorded(file: string, value: unknown): void {
   expect(plain).toMatchObject(JSON.parse(readFileSync(file, "utf8")) as object);
 }
 
+type OldLook = Omit<Partial<PlayerLook>, "height" | "beard"> & { height: number; beard: number[] };
+
 /**
  * Call it from one test file per recording: the database library can't open a database again after
  * closing it in the same process, so the tests below share one, and each file gets its own process.
+ *
+ * @param realDays On so many days, from the one that is under way, the games are really played.
  */
-type OldLook = Omit<Partial<PlayerLook>, "height" | "beard"> & { height: number; beard: number[] };
-
-export function describeOldDatabase(name: string): void {
+export function describeOldDatabase(name: string, { realDays = 0 } = {}): void {
   describe(`the database recorded on ${name}`, () => {
     const file = path.join(RECORDINGS, `${name}.json`);
     const recording = JSON.parse(readFileSync(file, "utf8")) as Recording;
@@ -299,11 +316,32 @@ export function describeOldDatabase(name: string): void {
         const { id } = (await LeagueStore.getActiveSeason())!;
         expect(await problemOf(id), "before").toBeNull();
         const planned = await LeagueStore.getSeasonGames(id);
+        const left = planned.filter(({ status }) => status !== "completed");
+        const today = Math.min(...left.map(({ gameDay }) => gameDay));
+        const real = left.filter(({ gameDay }) => gameDay < today + realDays);
+        real.forEach((game) => games.real.add(game.id));
         await LeagueStore.playAhead({ seasonId: id, withPlayoffs: true });
 
         const season = await (await getDb()).seasons.findOne(id).exec();
         const finished = await LeagueStore.getSeasonGames(id, "completed");
         const teams = await LeagueStore.getSeasonTeams(id);
+        expect(games.begun.sort(), "games that the engine began").toEqual(
+          finished
+            .map((game) => game.id)
+            .filter((gameId) => !planned.some((g) => g.id === gameId && g.status === "completed"))
+            .sort(),
+        );
+        // Only a real game has stat lines for its batters.
+        const lines = await (await getDb()).batterGameStats.find().exec();
+        for (const { id: gameId } of left)
+          expect(lines.filter((line) => line.gameId === gameId).length >= 18, gameId).toBe(
+            games.real.has(gameId),
+          );
+        if (realDays > 0)
+          expect(
+            new Set(real.flatMap((game) => [game.homeSeasonTeamId, game.awaySeasonTeamId])).size,
+            "teams in a real game",
+          ).toBe(teams.length);
         const seedById = new Map(finished.map((game) => [game.id, game.derivedSeed]));
         expect(
           planned.filter((game) => seedById.get(game.id) !== game.derivedSeed),
@@ -324,7 +362,7 @@ export function describeOldDatabase(name: string): void {
         expect(finished).toHaveLength((await LeagueStore.getSeasonGames(id)).length);
         expect(await problemOf(id), "after").toBeNull();
       },
-      SEASON_TIMEOUT_MS,
+      TIMEOUT_MS,
     );
   });
 }

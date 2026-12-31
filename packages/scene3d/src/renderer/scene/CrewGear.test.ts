@@ -24,6 +24,7 @@ const worker = (n: number, tool: Tool, over: Partial<ActorTrack> = {}): ActorTra
       cart: "crew_cart",
       stencil: "crew_carry",
       bucket: "bucket_walk",
+      brush: "umpire_dust",
     } as const
   )[tool];
   const segment: ActorSegment = { t0: 0, t1: 10, motion, offset: 0, params: { side: "R" } };

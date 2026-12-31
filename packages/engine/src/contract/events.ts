@@ -104,6 +104,8 @@ export type EventBody =
       check?: CheckedSwing;
       /** Off the bat straight into the catcher's glove, and held: a strike like any miss, and live. */
       tip?: true;
+      /** The same, but he couldn't hold it, so it is a foul. `offTheMitt` tells where it went. */
+      unheld?: true;
     }
   /**
    * A pitch in the dirt that the catcher didn't pick: he went down in front of it, `aside` metres

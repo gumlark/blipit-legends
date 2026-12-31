@@ -161,8 +161,7 @@ class Fan:
         """How much of a cap covers a point of the head: 1 well inside it, 0 below its edge."""
         d = p - self.skull.centre
         down = np.arccos(np.clip(d[:, 1] / np.linalg.norm(d, axis=1), -1, 1))
-        around = np.abs(np.arctan2(d[:, 0], d[:, 2])) / np.pi
-        return np.clip((1.24 + 0.14 * around**1.5 - down) / 0.12 + 0.6, 0, 1)
+        return np.clip((headwear.cap_edge(np.arctan2(d[:, 0], d[:, 2])) - down) / 0.12 + 0.6, 0, 1)
 
     def lod(self, level, budget):
         columns, faces, start = [], [], 0
@@ -185,15 +184,16 @@ class Fan:
                 level=self.level(s.positions) if s.name == "body" else self.under_cap(s.positions),
                 uv=pictures.placed(s.uv, s.name), gape=s.moves["AK_25_JawOpen"], purse=s.moves["AK_38_MouthPucker"],
             )  # fmt: skip
-        for part, (p, t), bone in self.extras(level):
-            t = outward(p, t)
+        for part, (p, t, *place), bone in self.extras(level):
+            under = np.arange(len(p)) >= len(p) / 2
+            t = t if part == "brim" else outward(p, t)
             weights = np.zeros((len(p), len(BONES)))
             weights[:, INDEX[bone]] = 1
             height = (p[:, 1] - p[:, 1].min()) / np.ptp(p[:, 1])
             nothing = np.zeros((len(p), 3))
             add(
                 t, position=p, normal=normals_of(p, t), part=np.full(len(p), PARTS[part]), weights=weights,
-                along=height, level=np.ones(len(p)), uv=np.zeros((len(p), 2)), gape=nothing, purse=nothing,
+                along=height, level=np.where(under & (part == "brim"), 0, 1), uv=place[0] if place else np.zeros((len(p), 2)), gape=nothing, purse=nothing,
             )  # fmt: skip
         return {k: np.concatenate([c[k] for c in columns]) for k in columns[0]}, np.concatenate(faces)
 

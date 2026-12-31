@@ -102,8 +102,13 @@ export const PageRow = styled.button`
     border-width: 2px 2px 0 0;
     rotate: 45deg;
   }
-  &:hover {
-    background: ${({ theme }) => theme.colors.helpButtonBgHover};
+  ${mq.canHover} {
+    &:hover {
+      background: ${({ theme }) => theme.colors.helpButtonBgHover};
+      span {
+        color: ${({ theme }) => theme.colors.textPrimary};
+      }
+    }
   }
   ${focusRing}
 `;

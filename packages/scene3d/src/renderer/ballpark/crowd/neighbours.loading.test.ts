@@ -1,5 +1,3 @@
-import "./inflate.testHelper";
-
 import { type InstancedBufferGeometry, type Mesh, PerspectiveCamera } from "three";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -7,19 +5,31 @@ import { eyeAt, FAVORITE_SEATS, seatFor } from "../../seat/seats";
 import type { TeamLook } from "../../types";
 import { createCrowd } from ".";
 import type { CrowdLibrary } from "./library";
-import { readLibrary } from "./posing.testHelper";
+import { madeUp } from "./madeUp.testHelper";
 
 vi.mock("./letters", async () => {
   const three = await import("three");
   return { createLetters: () => new three.Texture() };
+});
+/** Once filled in below, only the seats round the two that the viewer takes. */
+const near = vi.hoisted(() => [] as { x: number; z: number }[]);
+vi.mock("../stands", async (original) => {
+  const stands = await original<typeof import("../stands")>();
+  const buildSeats = () =>
+    stands
+      .buildSeats()
+      .filter(
+        (seat) => !near.length || near.some((at) => Math.hypot(seat.x - at.x, seat.z - at.z) < 4),
+      );
+  return { ...stands, buildSeats } satisfies typeof stands;
 });
 
 const teams: readonly [TeamLook, TeamLook] = [
   { primary: "#1f4e8c", secondary: "#f2b632", home: false, abbreviation: "HAR" },
   { primary: "#a3262e", secondary: "#f4efe4", home: true, abbreviation: "OAK" },
 ];
-const library = await readLibrary("crowd");
-const more = await readLibrary("neighbours");
+const library = madeUp();
+const more = madeUp();
 const [home, first] = FAVORITE_SEATS.map((f) => seatFor(f.seat));
 const at = ({ x, y, z }: ReturnType<typeof seatFor>) => [x, y, z] as const;
 
@@ -35,7 +45,7 @@ const download = () => {
 };
 const settled = () => new Promise((resolve) => setTimeout(resolve, 0));
 
-vi.setConfig({ testTimeout: 60_000 });
+near.push(...FAVORITE_SEATS.slice(0, 2).map((f) => seatFor(f.seat)));
 
 describe("inviting the people round a viewer", () => {
   let file: ReturnType<typeof download>;

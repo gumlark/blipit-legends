@@ -1,6 +1,6 @@
 # Studio voices
 
-`node scripts/broadcast/voices/build-pack.mjs` assembles the optional voice download in `public/broadcast/voices/` (110.2 MB, not committed) from four npm tarballs pinned by version and SHA-512. The app fetches it from its own site only when the user asks for it, checks every file, and keeps it in Cache Storage. Set `BROADCAST_VOICES=skip` to leave it out of a build; the app then offers the device's own voices.
+`node scripts/broadcast/voices/build-pack.mjs` assembles the optional voice download in `public/broadcast/voices/` (110.2 MB, not committed) from four npm tarballs pinned by version and SHA-512. The app fetches it from its own site only when the user asks for it, checks every file, and keeps it in Cache Storage. Set `BROADCAST_VOICES=skip` to leave it out of a build; games can still use the recorded announcers or captions.
 
 ## Contents
 
@@ -41,7 +41,7 @@ Work per second of speech, in headless Chromium on a 4-core cloud machine:
 | Two threads (isolated)                 | 0.67  |
 | Four threads (isolated)                | 0.42  |
 
-Without isolation, computers reporting 8 GB or more run two copies of the model side by side (about 900 MB for the whole page). The first play took 13 seconds to prepare from a cold start. **Phones have not been measured.** If eight lines in a row arrive late, the booth moves to the device voice, once, and says so.
+Without isolation, computers reporting 8 GB or more run two copies of the model side by side (about 900 MB for the whole page). The first play took 13 seconds to prepare from a cold start. **Phones have not been measured.** If eight lines in a row arrive late, the booth switches to captions and explains why.
 
 ## Pronunciation
 

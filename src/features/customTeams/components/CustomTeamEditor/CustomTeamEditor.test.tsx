@@ -7,6 +7,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { TeamWithRoster } from "@storage/types";
 import { clearDrafts } from "@test/clearDrafts";
+import { expectNoFileTransfer } from "@test/helpers/noFileTransfer";
 import {
   click,
   openList,
@@ -91,6 +92,7 @@ describe("CustomTeamEditor — create mode", () => {
   it("starts with the team's names, and leaves with Cancel", () => {
     const onCancel = vi.fn();
     renderAtStart({ onCancel });
+    expectNoFileTransfer();
     type(screen.getByTestId("custom-team-name-input"), "Test Eagles");
     expect(screen.getByTestId("custom-team-name-input")).toHaveValue("Test Eagles");
     expect(screen.getByTestId("custom-team-abbreviation-input")).toHaveValue("TES");
@@ -193,13 +195,13 @@ describe("CustomTeamEditor — create mode", () => {
     fireEvent.click(rows()[0]);
     const title = () => screen.getByRole("heading", { level: 1 }).textContent;
     const first = title();
-    expect(screen.getByTestId("previous-player")).toBeDisabled();
+    expect(screen.getByTestId("previous-player")).toHaveAttribute("aria-disabled", "true");
     const next = screen.getByTestId("next-player");
     next.focus();
     fireEvent.click(next);
     expect(title()).not.toBe(first);
     expect(next).toHaveFocus();
-    expect(screen.getByText(/, 2 of 26$/)).toBeInTheDocument();
+    expect(screen.getByTestId("choose-player")).toHaveTextContent(/, 2 of 26/);
     click("previous-player");
     click("previous-player");
     expect(title()).toBe(first);
@@ -400,7 +402,9 @@ describe("CustomTeamEditor — renaming a saved team", () => {
 
   it("saves a player's new name and leaves the ratings locked", async () => {
     await editSavedTeam(withPitcher);
+    expectNoFileTransfer();
     openPlayer("Alice Smith");
+    expectNoFileTransfer();
     type(nameInput(), "Alice Stone");
     await save();
     const [, update] = updateTeam.mock.calls[0];
@@ -539,6 +543,7 @@ describe("CustomTeamEditor — player controls and DnD handlers", () => {
     const { container } = renderEditor();
     expect(screen.getByTestId("custom-team-add-lineup-player-button")).toBeInTheDocument();
     click("custom-team-add-lineup-player-button");
+    expectNoFileTransfer();
     type(nameInput(), "Local Player");
     click("custom-team-player-done");
     fireEvent.click(rowOf("Local Player"));

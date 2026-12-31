@@ -244,7 +244,7 @@ export default tseslint.config(
     },
   })),
   {
-    files: ["packages/engine/**/*.test.ts", "packages/engine/vitest.config.ts"],
+    files: ["packages/engine/**/*.{test,testHelper}.ts", "packages/engine/vitest.config.ts"],
     rules: {
       "no-restricted-imports": "off",
       "no-restricted-properties": "off",

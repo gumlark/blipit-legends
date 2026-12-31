@@ -1,17 +1,10 @@
-import "fake-indexeddb/auto";
 import "@testing-library/jest-dom/vitest";
 
-import { addRxPlugin } from "rxdb";
-import { RxDBMigrationSchemaPlugin } from "rxdb/plugins/migration-schema";
-
-// Register the migration-schema plugin in the test environment.
-// src/storage/db.ts also registers it at module load, but schema migration
-// tests (e.g. schemaV1.test.ts) create databases directly via createRxDatabase
-// without going through getDb(), so the plugin must be present here too.
-// addRxPlugin is idempotent in RxDB v17 — calling it twice is safe.
-addRxPlugin(RxDBMigrationSchemaPlugin);
-
 import { MessageChannel } from "node:worker_threads";
+
+// Only an integration test opens a real database. Loading one takes most unit tests longer than
+// their own work does.
+if (/\.integration\.test\.tsx?$/.test(expect.getState().testPath ?? "")) await import("./database");
 
 // jsdom has none.
 Object.assign(globalThis, { MessageChannel });

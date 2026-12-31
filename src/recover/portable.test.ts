@@ -1,6 +1,6 @@
 import { encodeBackup } from "@gumlark/blipit-core/progress";
 import { encodeFile } from "@gumlark/blipit-saves";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { COLLECTION_CONFIGS } from "@storage/db";
 import { markEraseStarted } from "@storage/eraseMark";
@@ -55,15 +55,19 @@ describe("portable data review before opening a database", () => {
 });
 
 describe("after an erase that stopped halfway", () => {
-  afterEach(() => localStorage.clear());
+  afterEach(() => {
+    localStorage.clear();
+    vi.unstubAllGlobals();
+  });
 
   it("makes no copy of what is left, restores nothing, and creates no database", async () => {
     const request = await inspect(make());
-    const before = await indexedDB.databases();
+    const open = vi.fn();
+    vi.stubGlobal("indexedDB", { open, databases: vi.fn().mockResolvedValue([]) });
     markEraseStarted([]);
     await expect(backupFile()).rejects.toThrow("finish that first");
     await expect(prepareHandoff()).rejects.toThrow("finish that first");
     await expect(restore(request)).rejects.toThrow(/finish that first|Web Locks/);
-    expect(await indexedDB.databases()).toEqual(before);
+    expect(open).not.toHaveBeenCalled();
   });
 });

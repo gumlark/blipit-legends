@@ -11,6 +11,7 @@ import {
 } from "three";
 
 import { groundHeight } from "../../field/ground";
+import { surfaceAt } from "../../field/playingSurface";
 import { type Cast, contactSources, type Span } from "./contactSources";
 
 // Visible players normally use two footprints each. Allow for a pile-up,
@@ -44,13 +45,16 @@ export interface MainLight {
   readonly shade: number;
 }
 const OVERHEAD: MainLight = { toSun: new Vector3(0, 1, 0), shade: 0.8 };
+/** Metres that players' soft shadows are drawn nearer on grass, or its blades (ballpark/turf.ts) would
+ * stand in front of them. On the lowest setting they have no other shadow. */
+const OVER_BLADES = 0.05;
 /** Metres up at which half of the ball's shadow is left. */
-const HALF_LEFT = 8;
+export const HALF_LEFT = 8;
 /** The least height of its picture, as a share of its width. */
 const LEAST_TALL = 0.35;
 /** Metres that the edge of a shadow is soft on the ground, and what each metre up adds: the sun is
  * half a degree wide. */
-const EDGE = { least: 0.005, up: 0.0093 };
+export const EDGE = { least: 0.005, up: 0.0093 };
 
 /** The directional map supplies the long cast shadow. This soft darkening
  * is only the missing ambient light close to the turf. Use the same batch
@@ -72,7 +76,8 @@ export const createContactLayer = (scene: Scene, light: MainLight = OVERHEAD) =>
     polygonOffsetUnits: -1,
     lights: true,
     uniforms: { ...UniformsUtils.clone(UniformsLib.lights), toPage: { value: false } },
-    // `strength` is how dark it is, how far in its edge begins, and whether the main light casts it.
+    // `strength` is how dark it is, how far in its edge begins, and whether the main light casts it; below 0
+    // it lies on grass.
     vertexShader: /* glsl */ `
       #include <common>
       #include <shadowmap_pars_vertex>
@@ -84,7 +89,13 @@ export const createContactLayer = (scene: Scene, light: MainLight = OVERHEAD) =>
         look = strength;
         vec3 transformedNormal = normalMatrix * vec3(0.0, 1.0, 0.0);
         vec4 worldPosition = modelMatrix * vec4(position, 1.0);
-        gl_Position = projectionMatrix * viewMatrix * worldPosition;
+        vec4 seen = viewMatrix * worldPosition;
+        gl_Position = projectionMatrix * seen;
+        if (strength.z < 0.0) {
+          seen.xyz -= normalize(seen.xyz) * ${OVER_BLADES};
+          vec4 nearer = projectionMatrix * seen;
+          gl_Position.z = nearer.z / nearer.w * gl_Position.w;
+        }
         #include <shadowmap_vertex>
       }`,
     fragmentShader: /* glsl */ `
@@ -157,7 +168,8 @@ export const createContactLayer = (scene: Scene, light: MainLight = OVERHEAD) =>
       uz = length ? dz / length : 0;
     const across = width + 0.25 * gap;
     const along = across + (length * portion) / 2;
-    oval([x, z], [ux, uz], [along, across], dark * close * close);
+    const isOnGrass = surfaceAt([x, z]) === "grass";
+    oval([x, z], [ux, uz], [along, across], dark * close * close, 0, isOnGrass ? -1 : 0);
   };
   const eye = new Vector3();
   const cast: Cast = (underside, radius, far) => {

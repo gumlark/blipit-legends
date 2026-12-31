@@ -3,7 +3,7 @@ import path from "node:path";
 import { BaseSequencer, type TestSpecification } from "vitest/node";
 
 const seconds: Record<string, number> = JSON.parse(
-  readFileSync(path.join(__dirname, "long-unit-tests.json"), "utf8"),
+  readFileSync(path.join(__dirname, "integration-estimates.json"), "utf8"),
 );
 
 const secondsOf = ({ moduleId }: TestSpecification) =>

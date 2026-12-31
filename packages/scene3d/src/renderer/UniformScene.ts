@@ -1,4 +1,4 @@
-import type { PlayerLook, TeamColors } from "@blipit/league";
+import type { CatcherMask, PlayerLook, TeamColors } from "@blipit/league";
 import {
   ACESFilmicToneMapping,
   CircleGeometry,
@@ -46,7 +46,10 @@ export interface UniformPlayer {
   side: "L" | "R";
   /** Without the cap or helmet. */
   bareheaded?: boolean;
+  /** A catcher's mask, instead of the cap. */
+  mask?: CatcherMask;
 }
+const MASKS = { classic: "mask", hockey: "hockey" } as const;
 
 /** Stand in while a team has no players of its own. */
 export const SAMPLE_PLAYERS: readonly UniformPlayer[] = [
@@ -91,6 +94,8 @@ const TOO_SLOW = 200;
 const TURNS = 9;
 /** A small picture of somebody's head: cap, beard and the hair behind the neck. */
 const PHOTO = { at: 1.665, tall: 0.44, yaw: 0.5, width: 176, height: 152 };
+/** Two, so that somebody with a beard and somebody without mostly stay ready to draw. */
+const SITTERS_KEPT = 2;
 const SKY = "#a9c3d6";
 const GRASS = "#5d8344";
 
@@ -124,6 +129,11 @@ export class UniformScene {
     scene: new Scene(),
     camera: new PerspectiveCamera(FIELD_OF_VIEW, PHOTO.width / PHOTO.height, 0.1, 100),
   };
+  /**
+   * The last people photographed, out of sight. Once nobody wears a material, how to draw it is
+   * forgotten, and working that out again takes most of a photo's time.
+   */
+  private readonly sitters: Character[] = [];
   private isClosed = false;
   private readonly stands = [new Group(), new Group()] as const;
   private cast: Character[] = [];
@@ -215,7 +225,7 @@ export class UniformScene {
     if (asked !== this.asked) return;
     this.cast.forEach((character) => character.dispose());
     this.places = players.length === 1 ? PLACES.alone : PLACES.pair;
-    this.cast = players.map(({ id, lastName, number, look, holds, side, bareheaded }, i) => {
+    this.cast = players.map(({ id, lastName, number, look, holds, side, bareheaded, mask }, i) => {
       const bats = holds === "bat";
       const physique = shapeOf(look ?? { height: REFERENCE_HEIGHT, bulk: 0, softness: 0 });
       const glove = bats ? "none" : holds === "glove" ? "field" : holds;
@@ -226,7 +236,7 @@ export class UniformScene {
         look: { ...colors, home: site !== "road" && i === 0, abbreviation, logo },
         jerseyName: lastName,
         jerseyNumber: number,
-        head: bareheaded ? "none" : bats ? "helmet" : "cap",
+        head: mask ? MASKS[mask] : bareheaded ? "none" : bats ? "helmet" : "cap",
         earFlap: side === "L" ? "r" : "l",
         glove,
         throws: side,
@@ -315,7 +325,9 @@ export class UniformScene {
     renderer.setScissorTest(false);
     renderer.setViewport(0, 0, canvas.width / ratio, canvas.height / ratio);
     renderer.render(this.scene, this.camera);
-    character.dispose();
+    character.object.removeFromParent();
+    this.sitters.push(character);
+    if (this.sitters.length > SITTERS_KEPT) this.sitters.shift()?.dispose();
     this.library.rest?.();
     return print.canvas.toDataURL("image/webp", 0.85);
   }
@@ -440,6 +452,7 @@ export class UniformScene {
     this.isClosed = true;
     this.asked++;
     cancelAnimationFrame(this.frame);
+    for (const sitter of this.sitters.splice(0)) sitter.dispose();
     this.library.dispose();
     this.renderer.dispose();
     this.renderer.forceContextLoss();

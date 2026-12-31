@@ -2,14 +2,20 @@ import * as React from "react";
 
 import { Director } from "@blipit/broadcast/classic";
 import type { Pacing } from "@blipit/scene3d/timeline/types";
-import { GameContext, type PlayEvent } from "@feat/gameplay/context/index";
-import { DEFAULT_MANAGER_DECISION_VALUES } from "@feat/gameplay/context/managerDecisionValues";
+import {
+  type GameAction,
+  GameContext,
+  type PlayEvent,
+  type State,
+} from "@feat/gameplay/context/index";
+import { derivePlayEvent, type StealEvent } from "@feat/gameplay/context/playEvents";
+import reducerFactory from "@feat/gameplay/context/reducer";
 import { theme } from "@shared/theme";
 import { act, render, renderHook, screen } from "@testing-library/react";
 import { ThemeProvider } from "styled-components";
 import { expect, it, vi } from "vitest";
 
-import { makeEngineTeams, startEngineGame } from "@test/helpers/engine";
+import { makeMatchupState } from "@test/helpers/broadcast";
 import { makeContextValue } from "@test/testHelpers";
 
 import { useFieldScreen } from "./LiveField";
@@ -48,10 +54,14 @@ function mount(director: Director, event: PlayEvent) {
 const ball = () => screen.getByTestId("field-view").querySelector('[data-marker="ball"]');
 const playing = () => screen.queryByRole("img", { name: /Bases at the start of the play/ });
 
+/** A play as the reducer tells it, before it is given a recording. */
+function playOf(before: State, action: GameAction, seq: number) {
+  const after = reducerFactory(() => {})(before, action);
+  return { after, event: derivePlayEvent(before, action, after, seq)! };
+}
+
 function openingPitch() {
-  const game = startEngineGame(37);
-  game.pitch();
-  const pitch = game.events().find((event) => event.kind === "pitch")!;
+  const pitch = playOf(makeMatchupState(), { type: "foul" }, 1).event;
   const director = new Director("realistic");
   director.enqueue([pitch]);
   return { director, pitch };
@@ -150,26 +160,18 @@ it.each([
   },
 );
 
+/** A pitch taken for a ball, and the steal of second that came of the same delivery. */
 function splitSteal() {
-  // Let the computer send fast runners. Both events come from the same delivery.
-  const { playerOverrides, lineupOrder } = makeEngineTeams();
-  for (const side of [0, 1] as const)
-    for (const id of lineupOrder[side]) playerOverrides[side][id].stats = { speed: 100 };
-  const game = startEngineGame(38, { playerOverrides });
-  const decisionValues = { ...DEFAULT_MANAGER_DECISION_VALUES, aiStealThreshold: 65 };
-  for (let i = 0; i < 100; i++) {
-    game.pitch({ decisionValues });
-    const pitch = game.events().at(-2);
-    const steal = game.events().at(-1);
-    if (
-      pitch?.kind === "pitch" &&
-      steal?.kind === "steal" &&
-      steal.before.baseRunnerIds[0] &&
-      !steal.before.baseRunnerIds[1]
-    )
-      return { pitch, steal };
-  }
-  throw Error("Expected a split steal from first");
+  const fresh = makeMatchupState();
+  const onFirst: State = {
+    ...fresh,
+    batterIndex: [1, 0],
+    baseLayout: [1, 0, 0],
+    baseRunnerIds: [fresh.lineupOrder[0][0], null, null],
+  };
+  const pitch = playOf(onFirst, { type: "wait", payload: { strategy: "patient" } }, 1);
+  const go = { type: "steal_attempt", payload: { base: 0, successPct: 100 } };
+  return { pitch: pitch.event, steal: playOf(pitch.after, go, 2).event as StealEvent };
 }
 
 it("switches from the pitch to its separate steal without revealing the runner's next base", () => {

@@ -2,6 +2,129 @@
 
 Every release of BlipIt Baseball Legends, newest first. Releases began in December 2026.
 
+## 4.3.0
+
+- Walt and Jim repeat themselves less: the calls you hear most, and the ones in batting practice, now come in up to three readings.
+- Almost every call by Walt and Jim now comes in at least two readings, the ones with player names included.
+
+## 4.2.0
+
+- Batting practice has captions: read what Walt says, also with the sound off. They use the same setting as 3D games, on the Picture, sound and captions page of practice's pause menu.
+- iPhones, iPads and every Android browser now get the same smoother live game as the other phones.
+- Walt and Jim have new things to talk about between pitches, and Walt calls 16 more players by name.
+- Walt now calls every last name the game gives its players, and he and Jim have 29 more recorded lines.
+- Walt and Jim have 137 more recorded lines, from playoff calls to talk about the game.
+- The question about recording your visit is shorter. “What we count anyway” opens the details.
+- Batting helmets in 3D fit the head now. They were about an inch too wide and stuck out behind it.
+- The helmet under the catcher's and the plate umpire's regular mask fits the same way.
+- Thick hair no longer comes through the side of a batting helmet.
+- On small phones, the picture in the team editor stays the same size from player to player.
+- On a slow connection, Walt and Jim no longer have to wait for the whole list of their recordings before they can call a game.
+
+## 4.1.0
+
+- 3D games stand still less between pitches: the next play is worked out beside the picture, which goes on moving meanwhile.
+- Games stand still less when a pitch is thrown: the next one is worked out beside the picture, before its time comes.
+- If you said OK to recording, a cookie now tells us when you come back and which BlipIt sports games you play. No thanks and Don't count me delete it, and we ask once more before using it.
+- Real grass: down on the field or zoomed in from a seat, single blades stand up from the lawn, lean the way the mower went, reach over the edge of the dirt and make room for the ball.
+- The ball's leather has a grain, and gets smudges and small nicks from every hop. In the grass, blades throw their shadows on it.
+- From a seat, binoculars bring the field more than twice as close as before.
+- The grass now lies down where the ball rolls over it, leaving a pale trail that slowly stands up again (3D broadcast).
+- Grass gives under players' shoes, and footprints rise again behind whoever crosses it (3D broadcast).
+- The infield dirt is loose and dusty now: grains and small clods lie on it, shoes leave marks, runners throw dirt behind them, and the ball leaves dents and a faint line.
+- Choosing a batter for practice and editing a player now look and work the same: a large picture, arrows to the next player, and everybody's face beside their name.
+- Change the level in batting practice while you play: press Level at the right edge, or L, for a plus and a minus. The buttons and words over the picture take less room, and leave the pitcher and the ball clear.
+- "Move it yourself": zoom toward your fingers or mouse, get much closer, and two fingers move you across the field.
+- Three in ten catchers wear a hockey-style mask, and you choose each catcher's mask on the Gear tab of the team editor.
+- Catchers lift their mask off over the head before they toss it, and pull it down over the head again, for both kinds.
+- Plate umpires wear either kind too. They take it off with the left hand when the ball is in play, carry it, and put it on again before the next pitch.
+- Catchers and the plate umpire wear a new mask, with thick pads and a strap that goes around a batting helmet worn backward.
+- Fans' caps in 3D fit now, down to the brow, with a real bill, seams and a button.
+- Fans of a team wear its logo on their caps.
+- A ponytail comes out from under a cap or batting helmet and hangs from the back of the head, instead of floating behind it.
+- Walt calls more players by name in hits, outs, home runs and more.
+- Walt and Jim now call pickoff throws, balks and what the runners do in their own voices, instead of the voice of your device.
+- A line drive hit right back at the pitcher looks like one: still falling off the mound, he stabs at it with the glove, winces, looks into the glove to see whether he has it, and lets out his breath.
+- A foul tip that the catcher can't hold now hits his mitt, pops out and drops off him, instead of flying on as if he weren't there.
+- When the runner and a wild throw would have got to first at the same moment, the batter keeps his hit.
+- After a wild throw into a dugout every runner gets exactly the bases the rules give him, also when somebody scores on it or tagged up on a bobbled fly.
+- A wild throw that would have beaten the batter to first counts as an error, not as a hit.
+- A finished game is saved the moment it ends, so closing or reloading right away still shows the final score.
+- From a seat in 3D on a phone, "Watch the play", "Big screen" and "Change seat" no longer cover the batter and pitcher names.
+
+## 4.0.0
+
+- Pitchers in games really throw now. How a pitch leaves the hand, how fast it is and how it spins come from the forces of the body, the arm and the fingers that throw it, in games you watch and in games you skip.
+- Hitters meet the ball more like big leaguers: more line drives, fewer grounders and pop-ups, and more balls that fall in for hits.
+- Gloves in 3D look broken in: soft leather, dark palms and creases, and a different age for each player's glove. They fold shut around the ball, one side over the other, the way real leather does.
+- A ball that hits a base now bounces off it, and is fair wherever it goes from there.
+- A foul straight back can bounce off the catcher's or the umpire's mask.
+- The same physics engine now works out how every ball leaves the bat, in games and in batting practice. The bat turns and gives way as a real one does, also when its tip meets the ball.
+- In 3D, catchers wear a round, thickly padded mitt, and first basemen a long, wide scoop with a laced web.
+- Catchers go down on their knees for a pitch in the dirt. The ball drops off the mitt or the chest protector, jumps off a shin guard, or gets by them, and the runners go when it does.
+- A ball hit straight back at the pitcher no longer goes through him. He catches it if his glove gets there in time. If not, it comes off his foot, leg or body and stays in play, and a teammate can still make the out.
+- A ball off a foul pole clangs, louder and brighter the harder it hits, and rattles the pole's screen. From far away you hear it a moment after you see it.
+- Throws now land in real leather. The catcher has a thick padded mitt, the first baseman a long scoop, and everybody else a fielder's glove. A hard throw can jump out of a hand that closes too weakly or too late, so good fielders hold on to more of them.
+- In 3D, gloves shut around the ball at a catch and stay shut until it is taken out. A dropped ball jumps out before the glove is closed.
+- Long hair and beards in 3D follow real physics: they hang, trail behind a runner, swing in a turn, lie on the shirt in a slide and blow with the game's wind.
+- A line drive or a fly has to stay in the leather now. A hard one can pop out of the glove, and a teammate may still catch it before it lands.
+- Every pitcher holds the ball a little in his own way, so two fastballs of the same speed can spin and move differently. More movement in his ratings means a grip that moves the ball more.
+- In 3D, players turn the glove's pocket to the ball at every catch, with elbow, forearm and wrist. Before, many balls went in through the edge or the back of the glove.
+- A batted ball can now hit everything in the park: the net behind home plate, dugouts, foul poles, the hill and the dark wall behind center field, the stands and the big screen.
+- In 3D, the net behind home plate is soft cord that gives way where a ball hits it, and it stands on the dugout roofs instead of hanging down into the dugouts.
+- Fielders now chase a foul ball only as far as the dugout rail, and the wall beside each foul pole is as high as it looks.
+- A ball off a foul pole, or off the screen beside it, is a home run, also when it bounces back onto the field. After a bounce it is two bases.
+- The foul poles' screens have wire between their bars.
+- Every pitch in batting practice is now a real throw at big league speed: fastball, sinker, cutter, slider, curveball, changeup and splitter come out of muscles, fingers and grip. Pitchers throw overhand, three-quarter, sidearm or submarine. Each keeps his own leg kick, throws harder or softer by his velocity, and aims high and low.
+- Pitchers bend their wrist, forearm and shoulder only as far as real pitchers can, and finish the throw loosely, as real arms do.
+- Pitches spin and move much more like the majors': fastballs and sinkers spin faster, and curveballs and sliders break more.
+- You can hear how the ball is hit in the 3D game and in batting practice. A squared-up ball cracks, a nicked one ticks, and one off the handle hums.
+- Easy throws pat the glove and fastballs pop it, and a pitch that hits the batter is a dull thud.
+- A physics engine now moves every batted ball. Hops, spin and balls off the wall behave more like real ones, and hard ground balls slow down on the grass sooner. Games in progress go on with the new ball.
+- A wild throw or pitch that ends up in a dugout is a dead ball, and the runners get their bases: two on a throw, one on a pitch. Before, everybody stood still for half a minute.
+- The ball looks as if it is really there: a glove's rim and a hand's fingers throw their shadow on it, it shades them, and the balls in the practice basket have seams.
+- A ball that was hit, or lies in the outfield, has its real size. Before, it was drawn up to seven times larger, so that it stood as high as a player's knee.
+- A foul into the net behind home plate no longer rattles like chain link. It is a muffled whump and a short rustle, louder the harder the ball is hit. The cage in batting practice sounds softer too.
+- A fielder who drops the ball on a dive no longer has his glove flick away from it for a moment.
+- In 3D, a dropped ball bounces out of the glove instead of going through the leather.
+- A pitcher's ring finger and pinky fold naturally under the ball, as real pitchers hold them.
+- Pitches from the same arm slot leave the hand in nearly the same place, so they are harder to tell apart early.
+- In 3D, an outfielder turns to the wall and takes a ball that comes back off it in front of him. Before, he faced home plate and caught it behind his back.
+- In 3D, a fielder who drops a ball on a slide looks after it, instead of up at the sky.
+- In 3D, a fielder who waits under a high fly no longer takes a small step right before the catch.
+- A throw that somebody catches is worked out only until then, which saves some time when games are skipped.
+- A first baseman who held a runner no longer turns all the way round as he goes back after a hit.
+- Skipping a day or a week in a league plays the games of a day side by side on phones and computers with room for it. The results are the same as one after the other.
+- A fielder's glove no longer snaps over right after a catch, or between a catch and the tag that follows it.
+- In 3D, a pitcher's hand goes into his glove through the opening, and no longer through the leather.
+- A ball in a bare hand stays white in the shade, instead of turning gray.
+- In 3D, a foul tip off the mask now knocks the catcher's or the umpire's head back, with a clank. They shake it off and carry on.
+- The crowd murmurs on quietly while the menu is open during a game, instead of all sound stopping.
+- In 3D, the net behind home plate moves like a real one with weight. It bulges and folds around a foul, wraps its cords around the ball, stops its spin, lets it slide down and fall, and swings until it hangs still.
+- Fans behind the net no longer catch low fouls through it, and the dust comes up where such a ball really lands.
+- A fielder who loses the ball out of the glove needs time to get to it again, so fewer impossible second catches.
+- Pitchers now really throw the ball: the hand carries it through the release at the speed and in the direction of the pitch, turns for each grip, and the ball rolls off the fingertips into its spin.
+- Pitchers take longer strides down the mound, so the ball leaves from the hand and not from in front of it.
+- The pitcher's mound is a real hill for the ball: grounders up the middle hop off it.
+- Simulating league games no longer makes the page stutter, and is faster on slow devices.
+- Runners slide into the base that you see. At first and third, a hand or a foot used to be judged against a spot about a foot away from it.
+- In 3D, a dropped ball leaves the glove without a sudden turn in the air, and a first baseman gets down to a low throw that he drops.
+- In 3D, a fielder who goes a few steps after a loose ball pushes off and plants his feet instead of gliding there.
+- In 3D, a fielder who takes the ball to a base himself always gets there, and nobody spins all the way round before he runs to one.
+- When a half inning ends, a fielder no longer stands inside a runner on the same base.
+- A tag now counts when the glove itself touches the runner, with the shape of a real glove shut around the ball.
+- A throw can hit a runner now. It bounces off him and the ball stays live, so everybody else keeps running.
+- Throws, pickoffs and dropped balls now fly, hop and roll in the same physics as a hit. A long throw leaves the hand faster than it arrives, spins, and drifts in the wind.
+- Batters see where a pitch is going a little better, so there are more hits and fewer strikeouts.
+- A fielder who runs back for a backhand no longer spins round as he goes down for it.
+- A glove that a ball jumps out of turns with the ball, and no longer looks away for a moment.
+- A fielder who goes only two steps after a loose ball pushes off and takes them, and no longer glides.
+- A first baseman who turns at the bag to a throw no longer crosses his legs so wide.
+- At brisk speed the pitcher walks back to the rubber after a pitch. He no longer hops there in a crouch, with his glove through his leg.
+- High fly balls land in the glove. About one in twenty used to stop in the air just above it.
+- Line drives and hard ground balls no longer turn in the air into the glove. The fielder steps or jumps to them.
+- Fielders turn the glove to the ball with the arm instead of folding the wrist back, and the glove gives with a hard throw or line drive.
+
 ## 3.15.0
 
 - Batting practice says how far a hit flew before its first bounce, and that a pitch's speed is its speed in a real game. Fouls count as contact.

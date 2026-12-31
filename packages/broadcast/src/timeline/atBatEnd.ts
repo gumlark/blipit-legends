@@ -1,3 +1,4 @@
+import type { GloveMoment } from "@blipit/engine";
 import type { GroundPoint, Vec3 } from "@blipit/scene3d/field/geometry";
 import { BALL_RADIUS, batterSpot, distance, yawToward } from "@blipit/scene3d/field/geometry";
 import type { MotionName } from "@blipit/scene3d/motion/types";
@@ -5,6 +6,7 @@ import { LOW_WALL_HEIGHT } from "@blipit/scene3d/renderer/ballpark/layout";
 import { flight, hops } from "@blipit/scene3d/timeline/ballistics";
 import type { Cosmetic } from "@blipit/scene3d/timeline/cosmetic";
 import { cosmeticFor } from "@blipit/scene3d/timeline/cosmetic";
+import type { BallSegment } from "@blipit/scene3d/timeline/types";
 import type { PitchEvent } from "@feat/gameplay/context/playEvents";
 
 import { headIn, PAST_HOME, settleOnBag } from "./baserunning";
@@ -17,12 +19,14 @@ import { followFoul, foulLaunch, intoNet, planFoul } from "./foulBall";
 import { hearStrikes } from "./hearStrikes";
 import { throughNet } from "./intoBigNet";
 import { intoTheSeats } from "./intoTheSeats";
+import { jumpOut } from "./jumpOut";
 import { netLoudness } from "./netLoudness";
 import type { Delivery } from "./pitchSequence";
-import { receivePitch, swingAsRecorded, swingAt } from "./pitchSequence";
+import { reachForPitch, receivePitch, swingAsRecorded, swingAt } from "./pitchSequence";
 import type { PlunkedPart } from "./plunk";
 import { nearestPart, staysOn } from "./plunk";
 import { GOES_DOWN, reactionTo } from "./plunkReaction";
+import { pocketAt, TICKS } from "./recordedBall";
 import { recordedPitchOf } from "./recordedPitch";
 import type { ScriptDraft } from "./scriptDraft";
 import { feelStrikes } from "./struckMask";
@@ -310,6 +314,33 @@ const IN_NET = 0.7;
 /** Seconds for the umpire who calls it, after that: long enough not to flash by. */
 const CALLS_IT = 1.2;
 
+/** How loud a tip is that the mitt gets to and doesn't keep. */
+const POPS_OUT = 0.6;
+
+/** A tip that goes into the mitt and out again. `flies` is all of its way, from the bat at `cross`. */
+const popOut = (
+  draft: ScriptDraft,
+  flies: readonly BallSegment[],
+  recorded: readonly GloveMoment[],
+  cross: number,
+): void => {
+  // A batted ball is drawn that much above its recorded points, and the mitt goes with it.
+  const raised = <T extends readonly number[]>([x, y, z]: T) =>
+    [x, y + BALL_RADIUS, z] as unknown as T;
+  const glove = recorded.map((moment) => ({
+    ...moment,
+    ball: raised(moment.ball),
+    palm: raised(moment.palm),
+  }));
+  const t = cross + glove[0].tick / TICKS;
+  const mitt = pocketAt(glove[0]);
+  draft.fly(...flies.filter(({ t1 }) => t1 < t + 1e-6));
+  reachForPitch(draft, t, mitt);
+  const { until } = jumpOut(draft, "C", glove, t);
+  draft.sound(t, "glove_catch", mitt, POPS_OUT);
+  draft.fly(...flies.filter(({ t0 }) => t0 > until - 1e-6));
+};
+
 /** Contact, but out of play. */
 export const playFoul = (
   draft: ScriptDraft,
@@ -329,7 +360,8 @@ export const playFoul = (
     ? swingAsRecorded(draft, delivery, recorded)
     : swingAt(draft, delivery, { loft: kind === "chopper" ? -1 : 1 });
   batter.play(recorded?.swing.swing === "bunt" ? "bat_bunt_recover" : "bat_recover", swung);
-  draft.fly(...(flies ?? [flight(cross, cross + hang, crossing, to)]));
+  if (flies && recorded?.glove) popOut(draft, flies, recorded.glove, cross);
+  else draft.fly(...(flies ?? [flight(cross, cross + hang, crossing, to)]));
   if (recorded?.track) chaseFoul(draft, { track: recorded.track, contactAt: cross });
   if (recorded?.path) hearStrikes(draft, recorded.path, cross);
   const felt = recorded?.path ? feelStrikes(draft, recorded.path, cross) : null;

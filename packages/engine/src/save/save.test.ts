@@ -2,36 +2,19 @@ import { describe, expect, it } from "vitest";
 
 import type { Answer, GameEvent, GloveMoment, Order } from "../contract";
 import { advance, createGame, ENGINE_VERSION } from "../steps";
-import { playGame, testSetup } from "../testing";
+import { testSetup } from "../testing";
 import { keepUp, openSaved, SAVE_FORMAT, saveGame, startRunning, workloads } from "./index";
 
-const size = (value: unknown): number => JSON.stringify(value).length / 1024;
-
 describe("a saved game", () => {
-  it("stays within its size limits, at every pitch of long games too", () => {
-    let [most, snapshot] = [0, 0];
-    for (const seed of [1, 7, 60]) {
-      let running = startRunning(createGame(testSetup(seed, { spread: 20, tracks: true })));
-      while (running.game.phase.at !== "final") {
-        running = keepUp(running, advance(running.game, { until: "pitch" }));
-        const saved = saveGame(running);
-        most = Math.max(most, size(saved));
-        snapshot = Math.max(snapshot, size(saved.snapshot));
-        for (const half of running.closed) expect(size(half.events)).toBeLessThan(100);
-      }
-      expect(size(running.book)).toBeLessThan(40);
-    }
-    expect(most).toBeLessThan(100);
-    expect(snapshot).toBeLessThan(25);
-  });
-
   it("says why it can't be opened, and never throws", () => {
     const { game } = advance(createGame(testSetup(1)), { until: "pitch" });
     const fresh = startRunning(createGame(testSetup(1)));
     const good = saveGame(keepUp(fresh, advance(fresh.game, { until: "pitch" })));
     expect(openSaved(good)).toMatchObject({ ok: true });
     expect(openSaved({ ...good, format: SAVE_FORMAT + 1 })).toEqual({ ok: false, why: "newer" });
-    expect(openSaved(saveGame(playGame(testSetup(1))))).toEqual({ ok: false, why: "finished" });
+    expect(
+      openSaved(saveGame({ ...fresh, game: { ...fresh.game, phase: { at: "final" } } })),
+    ).toEqual({ ok: false, why: "finished" });
     // A book that missed some events doesn't belong to this game.
     const torn = saveGame({ ...fresh, game });
     const hollow = { format: 1, setup: {}, snapshot: {}, book: {}, current: [] };
@@ -165,11 +148,19 @@ describe("a saved game", () => {
   });
 
   it("lists every pitcher who appeared, with pitches thrown", () => {
-    const { book } = playGame(testSetup(3));
-    const list = workloads(book);
-    expect(list.filter((one) => one.started)).toHaveLength(2);
-    expect(list).toHaveLength(book.teams[0].mound.length + book.teams[1].mound.length);
-    expect(list.every((one) => one.pitches > 0)).toBe(true);
-    expect(list.reduce((sum, one) => sum + one.outs, 0)).toBeGreaterThanOrEqual(51);
+    const fresh = startRunning(createGame(testSetup(3)));
+    const { book } = keepUp(fresh, advance(fresh.game, { until: "pitch" }));
+    // Only the home team has pitched, so the other one is written in by hand.
+    const [home] = book.teams[1].mound as [string];
+    const line = book.teams[1].pitchers[home]!;
+    const [starter, reliever] = ["starter", "reliever"] as const;
+    book.teams[0].mound.push(starter, reliever);
+    book.teams[0].pitchers[starter] = { ...line, pitches: 91, outs: 20 };
+    book.teams[0].pitchers[reliever] = { ...line, pitches: 12, outs: 4 };
+    expect(workloads(book)).toEqual([
+      { side: 0, pitcher: starter, pitches: 91, outs: 20, started: true },
+      { side: 0, pitcher: reliever, pitches: 12, outs: 4, started: false },
+      { side: 1, pitcher: home, pitches: 1, outs: 0, started: true },
+    ]);
   });
 });

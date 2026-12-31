@@ -79,7 +79,7 @@ describe("VolumeControls", () => {
     expect(toggle).toHaveBeenCalledOnce();
     expect(JSON.parse(localStorage.getItem(BROADCAST_SETTINGS_KEY)!)).toMatchObject({
       watching: "tv",
-      commentary: "television",
+      commentary: "radio",
       volumes: { booth: 1 },
     });
   });

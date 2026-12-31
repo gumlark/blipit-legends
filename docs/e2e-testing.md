@@ -10,36 +10,40 @@ Playwright E2E tests live in `e2e/` and are separate from the Vitest unit tests 
 
 `playwright.config.ts` defines **8 normal projects**:
 
-| Project             | Browser                    | Viewport | Runs                             |
-| ------------------- | -------------------------- | -------- | -------------------------------- |
-| `determinism`       | Desktop Chrome             | 1280×800 | `determinism.spec.ts` only       |
-| `broadcast`         | Desktop Chrome             | 1280×800 | `broadcast*.spec.ts` (3D) only   |
-| `desktop`           | Desktop Chrome             | 1280×800 | all except `determinism.spec.ts` |
-| `tablet`            | WebKit (iPad gen 7)        | 820×1180 | all except `determinism.spec.ts` |
-| `iphone-15-pro-max` | WebKit (iPhone 15 Pro Max) | 430×739  | all except `determinism.spec.ts` |
-| `iphone-15`         | WebKit (iPhone 15)         | 393×659  | all except `determinism.spec.ts` |
-| `pixel-7`           | Chromium (Pixel 7)         | 412×839  | all except `determinism.spec.ts` |
-| `pixel-5`           | Chromium (Pixel 5)         | 393×727  | all except `determinism.spec.ts` |
+| Project             | Browser                    | Viewport | Runs                            |
+| ------------------- | -------------------------- | -------- | ------------------------------- |
+| `determinism`       | Desktop Chrome             | 1280×800 | `determinism.spec.ts` only      |
+| `broadcast`         | Desktop Chrome             | 1280×800 | `broadcast*.spec.ts` (3D) only  |
+| `desktop`           | Desktop Chrome             | 1280×800 | all but `@mobile-only`          |
+| `tablet`            | WebKit (iPad gen 7)        | 820×1180 | `@every-screen`                 |
+| `iphone-15-pro-max` | WebKit (iPhone 15 Pro Max) | 430×739  | `@every-screen`, `@mobile-only` |
+| `iphone-15`         | WebKit (iPhone 15)         | 393×659  | all but `@desktop-only`         |
+| `pixel-7`           | Chromium (Pixel 7)         | 412×839  | `@every-screen`, `@mobile-only` |
+| `pixel-5`           | Chromium (Pixel 5)         | 393×727  | `@every-screen`, `@mobile-only` |
 
-The device projects also leave out the 3D specs, which set their own viewports.
+The device projects also leave out the 3D specs, which set their own viewports, and `determinism.spec.ts`.
 
-Two more exist only when asked for with an environment variable: `screenshots` (`PLAYWRIGHT_SCREENSHOTS=1`) and `record-database` (`RECORD_DATABASE=<date>`), which copies the built app's database into `src/test/safetyNet/databases/`. With both opt-in projects enabled there are 10. Each spec's header says how to run it. The `testIgnore` and `grepInvert` lists in `playwright.config.ts` are the source of truth for exactly which specs run in each project.
+A test runs once in Chrome (`desktop`) and once in Safari's engine (`iphone-15`). The other devices have the same two engines, so they would only repeat the answer, unless it depends on the screen.
+
+Two more exist only when asked for with an environment variable: `screenshots` (`PLAYWRIGHT_SCREENSHOTS=1`) and `record-database` (`RECORD_DATABASE=<date>`), which copies the built app's database into `src/test/safetyNet/databases/`. With both opt-in projects enabled there are 10. Each spec's header says how to run it. The `testIgnore`, `grep` and `grepInvert` lists in `playwright.config.ts` are the source of truth for exactly which specs run in each project.
 
 `startGameViaPlayBall` checks game startup across projects. `engine.spec.ts` covers whole games, save conversion and retry after interrupted startup on `desktop`.
 
 Every test starts as if the Gumlark studio's intro had been shown, or it would cover the first page: `introSeenAt` in `e2e/utils/studioIntro.ts` fills in `storageState`. A project or test with a `storageState` of its own must use it too. Only `studio-intro.spec.ts` plays the intro.
 
-The `determinism` project is intentionally isolated to desktop because it spawns two sequential fresh browser contexts per test — running it on all 6 device projects would multiply CI time by 6× for no additional coverage value (PRNG determinism is not viewport-dependent).
+The `determinism` project is intentionally isolated to desktop because it spawns two sequential fresh browser contexts per test — running it on more devices would add time for no additional coverage value (PRNG determinism is not viewport-dependent).
 
 ### Static project routing tags (avoid runtime `test.skip`)
 
-Project-specific tests should use tags plus `grepInvert` in `playwright.config.ts`, not runtime `test.skip(...)` calls inside test bodies. Current tags:
+Project-specific tests should use tags, which `grep` and `grepInvert` read in `playwright.config.ts`, not runtime `test.skip(...)` calls inside test bodies. Current tags:
 
-- `@desktop-only`
-- `@chromium-only`
-- `@iphone-15-only`
-- `@mobile-only` (iphone-15-pro-max, iphone-15, pixel-7, pixel-5)
-- `@once-per-engine` (desktop and iphone-15, so once in Chrome and once in Safari): for a test that comes out the same on every device, because it sets its own screen size or checks saved games
+- no tag: `desktop` and `iphone-15`
+- `@every-screen`: all six devices, for a test whose answer depends on the size of the screen
+- `@mobile-only`: the four phones
+- `@desktop-only`: `desktop`, for a test that one engine answers
+- `@iphone-15-only`: `iphone-15`
+- `@chromium-only`: takes a test out of the Safari projects, also together with another tag
+- `@once-per-engine`: the older name for what is now the rule. New tests don't need it
 
 This keeps CI skip counts clean and ensures project scoping is resolved at collection time.
 
@@ -49,9 +53,13 @@ This keeps CI skip counts clean and ensures project scoping is resolved at colle
 - **Seeded games** — `configureNewGame(page, { seed: "..." })` fills the seed input on the New Game form. The submitted seed travels in the game setup and stays out of the URL.
 - **`data-log-index` on log entries** — each play-by-play `<Log>` element has `data-log-index={log.length - 1 - arrayIndex}` (0 = oldest event). `captureGameSignature` reads indices 0–4 to get a stable deterministic signature regardless of how many new entries autoplay has prepended.
 - **Fresh context per determinism run** — `browser.newContext()` gives each game run its own IndexedDB, preventing the auto-save from the first run from restoring mid-game state in the second run and breaking seed reproducibility.
-- **Responsive CSS assertions: always use the mobile (minimum) value** — when a styled-component overrides a CSS value inside a `${mq.mobile}` block (e.g. `::before` inset), Playwright's 6 device projects include mobile emulations (Pixel-5, Pixel-7, iPhone) where that override applies. Always assert against the smallest breakpoint value. For example, if `::before { inset: -5px }` on desktop and `-3px` on mobile, assert `top <= -3` (not `-5`) so all projects pass.
+- **Responsive CSS assertions: always use the mobile (minimum) value** — when a styled-component overrides a CSS value inside a `${mq.mobile}` block (e.g. `::before` inset), `iphone-15` is a phone, where that override applies. Always assert against the smallest breakpoint value. For example, if `::before { inset: -5px }` on desktop and `-3px` on mobile, assert `top <= -3` (not `-5`) so it passes on both.
 
 A check waits up to 20 seconds (`expect.timeout` in `playwright.config.ts`), because GitHub's machines are at times several times slower than a computer at home. It goes on the moment it holds, so don't write shorter limits to make a test faster. Something that goes away by itself, such as a decision after 10 seconds, needs its own shorter limit, or the test passes without the press having worked.
+
+### Sound in WebKit on Linux
+
+Playwright's WebKit for Linux plays sound with GStreamer. After `AudioContext.suspend()` its `resume()` blocks the whole page for as long as that clock had run before, so clicks hang after a pause in a game. A page with one oscillator does the same. `resetAppState` therefore calls `keepSoundClockRunning` (`e2e/utils/soundClock.ts`), which leaves the clock running there. Don't read `AudioContext.state` or `currentTime` in a WebKit test to see whether the game paused its sound; use Chromium. Safari on an iPhone or Mac doesn't use GStreamer.
 
 ### Helper functions (`e2e/utils/helpers*.ts`)
 
@@ -184,46 +192,31 @@ Once `update-visual-snapshots` commits the new baselines, a _second_ `playwright
 2. `node scripts/browser-tests.mjs 1/3 …` — runs a part (Chromium has four, WebKit five) of all projects except `broadcast` headlessly (browser binaries pre-installed in the container). It deals the tests out one by one, because Playwright's own `--shard` puts all the slow ones together
 3. Uploads a blob report for the shard and raw `test-results/` when the shard fails; the merge job builds the HTML `playwright-report-merged` artifact
 
-A pull request leaves out the projects `pixel-5` and `iphone-15-pro-max`, whose screens are nearly the same size as those of `pixel-7` and `iphone-15`. They run on `master` after the merge, in the pull request of a release (a `release/` branch), and when the workflow is started by hand, so look at that run on `master` too.
+A pull request leaves out the projects `pixel-5` and `iphone-15-pro-max`, whose screens are nearly the same size as those of `pixel-7` and `iphone-15`. They run on `master` after the merge, in the pull request of a release (a `release/` branch), and when the workflow is started by hand, so look at that run on `master` too. They hold only `@every-screen` and `@mobile-only` tests.
 
 A video is recorded only when a failed test runs again: recording them all took a third of the time. The first failure leaves a screenshot, the second try a trace and a video.
 
-`.github/workflows/ci.yml` runs the app's unit tests in four parts at once (`scripts/unit-tests.mjs`). The part `counted` holds the total to the coverage limits. The other three share the long files, which play and film complete games in 3D: counting coverage makes those take nearly twice as long, and the limits hold without them. `yarn test:coverage` counts the whole app suite.
+Which kind of test goes where is in [testing.md](testing.md). `.github/workflows/ci.yml` runs them like this:
 
-The broadcast package runs its counted tests and five parts of its long tests in parallel (`scripts/broadcast-tests.mjs`). Only `counted` collects coverage, and holds the package to its usual limits. The required `build` waits for every part. Each part runs four test files at a time, one per processor.
+- `unit tests`: every unit test of the app and all packages, on one machine (`scripts/unit-tests.mjs`).
+- `integration tests (1/9)` to `(9/9)`: those that import a file the pull request changes (`scripts/integration-tests.mjs`). Not on a draft. When it changes something that tests may read without importing it, such as a recording or a configuration, all of them run.
+- `types and build`.
 
-`scripts/long-unit-tests.json` lists both app and broadcast files with their seconds. Add a new test file there once it takes 30 seconds or more on GitHub, and correct the numbers when one of the parts takes much longer than the others. Take those seconds from the timestamps in a GitHub log, not from the milliseconds that Vitest prints for a file: those leave out what a file does while it loads. `booth/onAir.test.ts` printed 263 ms and took 211 seconds, because it films its games inside `describe`. Forgetting a file does no harm: one that isn't listed runs in `counted`.
+The required `build` waits for all of them. `scripts/integration-estimates.json` lists the slower integration tests with their seconds, which keeps the nine parts even. A file that isn't listed counts as a short one, so it still runs. Add a new one once it takes 20 seconds or more on GitHub. Take the seconds from the timestamps in a GitHub log, not from the milliseconds that Vitest prints for a file: those leave out what a file does while it loads.
 
 #### What sets the length of a round
 
-A pull request waits for the longest of its jobs, and all jobs together set how long others wait for a machine. On 2026-12-30 the round of [#777](https://github.com/gumlark/blipit-legends/actions/runs/52711727869) took 38 minutes. Waiting for machines was seconds of that and setup less than a minute per job. These made it long:
-
-- The broadcast tests ran one file at a time, so three of the four processors of 13 machines did nothing. They now run four at a time, on 6 machines.
-- Broadcast's long tests counted coverage, which makes them take over half as long again.
-- Whole seasons and databases of older versions, over 20 minutes of tests in all, sat in the app's `counted` part, and 18 long files in broadcast's.
-- WebKit and Chromium ran in three parts each. WebKit has five now and Chromium four.
-
-When a round gets long again, look at the two `counted` parts first. The browser tests print each test with its seconds, slow ones included.
+A pull request waits for the longest of its jobs, and all jobs together set how long others wait for a machine. On 2026-12-30 the round of [#777](https://github.com/gumlark/blipit-legends/actions/runs/52711727869) took 38 minutes, mostly because slow tests that play and film whole games ran with coverage and with the other tests. They are now integration tests. When a round gets long again, make the slow tests do less before you add machines. The browser tests print each test with its seconds, slow ones included.
 
 The rules for `master` name `E2E (chromium-shard-1)` to `3` and `E2E (webkit-shard-1)` to `3`. A small job answers to those names and fails unless every browser part has passed. When the rules ask for other names, that job can go.
 
 #### Ready-PR throughput and queue time
 
-On PR #627, the 89 broadcast weights of that time were set to `Math.round((first + second) / 2)` seconds from GitHub runs `52254294685` and `52287332091`; no file was added or removed, and app weights are unchanged. The samples contain 205 and 206 individual file durations. Run `52248559732` (203 durations) is held out from estimation; all 89 listed files appear in all three samples. `scripts/ci/fixtures/broadcast-timings.json` records those files as tuples of previous estimate, first sample, second sample, and held-out sample.
+`scripts/ci/fixtures/broadcast-timings.json` keeps the seconds of broadcast test files from three runs around PR #627, when those tests ran in parts of their own. A test in `scripts/ci/broadcast-gating.test.mjs` uses it to check that the split by rounded averages of two runs also evens out the third. It is history, not the list that CI uses now.
 
-The fixture is historical evidence, not a permanent specification of the live timing list. Projection tests derive historical proposed weights solely from its two training samples. Separately, current CLI selection tests compare the shards and counted exclusions to the current listed files. Future retuning and adding long files remain supported without rewriting historical measurements.
+The integration tests run in nine parts beside each other and Playwright in up to eleven: four of Chromium, five of WebKit and two of the leagues. A league skips four games at once, so each of its parts runs only two tests at a time. A newer push to a PR replaces its stale run. Separate PRs and master can use available runners independently. GitHub's shared runner capacity can still queue jobs.
 
-Applying the unchanged longest-first split to these observed file durations projects the following longest long-shard totals:
-
-| Sample              | Previous weights | Two-run rounded averages |
-| ------------------- | ---------------: | -----------------------: |
-| First training run  |             847s |                     755s |
-| Second training run |             865s |                     726s |
-| Third run, held out |             933s |                     815s |
-
-These are retrospective sums of test-file durations, **not measured job times or guaranteed speedups**. Rounded averages and deterministic filename tie-breaking matter: unrounded weights can produce a different allocation. The counted files still run unchanged; their summed durations in these samples are about 224s, 239s, and 232s. Total test work and coverage stay unchanged, with no added runner jobs or build-artifact dependency. Builds measured only 6–9 seconds per E2E job, too little to justify a new dependency/download path.
-
-Broadcast runs up to six parts in parallel and Playwright up to ten: four of Chromium, five of WebKit and one of the leagues. A newer push to a PR replaces its stale run. Separate PRs and master can use available runners independently. GitHub's shared runner capacity can still queue jobs.
+GitHub's machines differ by more than two times, and a slow one can fail tests that pass on any other. A part tries a test twice. When at most 15 tests of a part have failed both times, the part hands them over with a warning, and the job `E2E (failed tests again)` runs only those, once each, on another machine. They decide whether the required checks pass, so a test still gets three tries in all. With more failures, or when something besides a test failed, the part fails at once. To rerun by hand after that job failed, choose "Re-run failed jobs": it repeats only those tests.
 
 On [#627](https://github.com/gumlark/blipit-legends/actions/runs/52365259443), WebKit shard 3 waited about 72 minutes and ran for 21 minutes. On [the merge](https://github.com/gumlark/blipit-legends/actions/runs/52382458785), that shard started within a minute and ran for 44. The earlier repository-wide lock made every run wait for the same numbered shard to finish elsewhere. Removing that lock addresses queue time. Track test retries and job duration separately, especially on master where the extra device profiles run.
 
@@ -231,11 +224,9 @@ The required `build` keeps `if: !cancelled()`: GitHub's [expressions reference](
 
 Full-run cancellation intentionally makes the gate condition false, preserving stale-run supersession rather than using `always()` to keep an obsolete gate alive. GitHub's [workflow cancellation reference](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-cancellation) says running job conditions are re-evaluated during cancellation. Local tests exercise the extracted condition with the documented cancellation model and separately execute the shell against cancelled dependency results; they **do not emulate GitHub's scheduler**. Live runs must confirm isolated-overflow versus full-run cancellation behavior before claiming observed enforcement.
 
-Validate locally with `node --test scripts/ci/broadcast-gating.test.mjs scripts/ci/coverage-reports.test.mjs scripts/ci/stop-old-runs.test.mjs`; existing `src/__tests__/test-parts.test.ts` also checks selection and balancing. Local tests can verify shard allocation, per-run bounds and trigger rules, not GitHub's scheduler or actual end-to-end performance. On subsequent ready-PR runs compare queue delay, setup/cache time, test-step durations, required CI completion, E2E completion, retries/failures, and total runner minutes across both isolated and concurrent PRs. Successful E2E runs measured about 15–16 minutes (WebKit test steps 10–15 minutes), so they may remain the overall critical path even after broadcast improves. CI's observed 16–27 minutes and an 11-minute queue illustrate why projections alone are insufficient. A merge fails if any report is missing or invalid. The recent last-commit-to-merge median of 20.47 minutes is context, not an execution-time metric: commit timestamps need not equal push or ready-for-review time.
+Validate locally with `node --test scripts/ci/broadcast-gating.test.mjs scripts/ci/coverage-reports.test.mjs scripts/ci/stop-old-runs.test.mjs`; existing `src/__tests__/test-parts.test.ts` also checks selection and balancing. Local tests can verify shard allocation, per-run bounds and trigger rules, not GitHub's scheduler or actual end-to-end performance. On subsequent ready-PR runs compare queue delay, setup/cache time, test-step durations, required CI completion, E2E completion, retries/failures, and total runner minutes across both isolated and concurrent PRs. Successful E2E runs measured about 15–16 minutes (WebKit test steps 10–15 minutes). CI's observed 16–27 minutes and an 11-minute queue illustrate why projections alone are insufficient. A merge fails if any report is missing or invalid. The recent last-commit-to-merge median of 20.47 minutes is context, not an execution-time metric: commit timestamps need not equal push or ready-for-review time.
 
-The Engine package's coverage tests run in three Vitest shards when the package selection is unrestricted or includes `@blipit/engine`. Each shard uploads a blob report; `scripts/merge-engine-coverage.mjs` merges them and checks the combined results against the unchanged thresholds in `packages/engine/vitest.config.ts` (94% lines, functions and statements; 85% branches). Per-shard thresholds are disabled so a shard isn't judged as if it were the whole suite. The remaining package coverage command excludes Engine and broadcast, avoiding duplicate coverage runs. The required `build` waits for merged Engine coverage when selected and verifies the job is skipped otherwise.
-
-`.github/workflows/playwright-3d.yml` — runs the 3D Broadcast specs (`broadcast*.spec.ts`, project `broadcast`) apart from the other tests; not a required check. `broadcast.spec.ts` draws the full picture and runs on one of GitHub's Macs, which have graphics; the rest run on Linux in six groups, three at a time, the long ones first. The organization shares 60 machines, and a pull request's required checks already use about half of them. When one group takes much longer than the others, move files or games between them in the workflow's `matrix`. See `e2e/README.md`.
+`.github/workflows/playwright-3d.yml` — runs the 3D Broadcast specs (`broadcast*.spec.ts`, project `broadcast`) apart from the other tests; not a required check. No pull request starts them by itself: most merged before they were done, and `master` ran them again. They run on `master` after a merge. For a batch, start the workflow by hand on its branch in the last round, once it has all of `master` (Actions → "3D Browser Tests" → Run workflow, or `gh workflow run playwright-3d.yml --ref <branch>`), and merge when it has passed. The merge then leaves them out. Do the same for a change that is likely to break them. `broadcast.spec.ts` draws the full picture and runs on one of GitHub's Macs, which have graphics; the rest run on Linux in six groups, three at a time, the long ones first. The organization shares 60 machines, and a pull request's required checks already use about half of them. When one group takes much longer than the others, move files or games between them in the workflow's `matrix`. See `e2e/README.md`.
 
 `.github/workflows/photo-booth.yml` — on a pull request that can change how 3D looks, draws twelve fixed pictures (players in poses, bat, glove, ballpark, logos on the grass, scoreboard, fans) before and after it, and links them in one comment for a person to compare. Not a required check. It fails only when a picture is blank, its player or the park is missing, or a file or shader doesn't load, never because something looks different.
 
@@ -256,30 +247,33 @@ The Engine package's coverage tests run in three Vitest shards when the package 
 
 Pull requests start these workflows only while they point at `master`. A pull request stacked on another branch runs nothing until its base is `master` and it then gets a push, or is closed and reopened. Changing the base alone starts nothing, and the pull request stays blocked until the required checks have run. The workflows must not listen for `edited`: a title or description edit then adds an empty run for the same commit, and GitHub blocks the merge although every required check has passed.
 
-A draft runs only `lint` and `ci` (unit tests, types and build). The browser tests, the 3D tests, the photo booth and the snapshot updates start when it leaves draft, and stop when it goes back to draft, closes or merges. While they are skipped, the required browser tests don't report, so the pull request can't merge on a run that tested nothing. That relies on the test groups being a matrix: GitHub counts a skipped job with a fixed name as passed. So don't add this rule to `lint`, `ci` or any other required job with a fixed name. For the same reason `stop-closed.yml` stops the `ci` run of a pull request that closes or merges: it takes the run's place in its concurrency group and has nothing to do. `scripts/ci/stop-old-runs.test.mjs` checks that the groups match.
+A draft runs `lint` and `ci` without the integration tests of the app and broadcast. Those run once, when it leaves draft, so run the ones that your change can affect yourself first (`node scripts/integration-tests.mjs 1/1 --changed=origin/master`). On a draft the last job is called `build (draft, without the integration tests)`: a pull request can't merge until the real `build` has reported. The browser tests, the photo booth and the snapshot updates start when it leaves draft, and stop when it goes back to draft, closes or merges. While they are skipped, the required browser tests don't report, so the pull request can't merge on a run that tested nothing. That relies on the test groups being a matrix: GitHub counts a skipped job with a fixed name as passed. So don't add this rule to `lint`, `ci` or any other required job with a fixed name. For the same reason `stop-closed.yml` stops the `ci` run of a pull request that closes or merges: it takes the run's place in its concurrency group and has nothing to do. `scripts/ci/stop-old-runs.test.mjs` checks that the groups match.
 
 A pull request runs only the checks that its changes call for. `scripts/what-to-check.mjs` decides, over the whole pull request:
 
-| What changed                                     | Package tests                      | The app's unit tests                             | Browser tests |
-| ------------------------------------------------ | ---------------------------------- | ------------------------------------------------ | ------------- |
-| Code in `packages/*/src`                         | That package and those that use it | Those that import, directly or not, what changed | Yes           |
-| Another file of a package                        | That package and those that use it | All                                              | Yes           |
-| Only a package's `*.testHelper.ts`               | That package and those that use it | Those that import, directly or not, what changed | No            |
-| Only the unit tests of a package                 | That package                       | None                                             | No            |
-| `src/`, `public/`                                | None                               | All                                              | Yes           |
-| Only unit tests in `src/`                        | None                               | All                                              | No            |
-| `e2e/tests/`, `e2e/utils/`, `help-site/`         | None                               | None                                             | Yes           |
-| `.github/ISSUE_TEMPLATE/`                        | None                               | All                                              | No            |
-| Only documents                                   | None                               | None                                             | No            |
-| Anything else, such as `yarn.lock` or a workflow | All                                | All                                              | Yes           |
+| What changed                                     | Types of packages                  | Unit tests | Integration tests    | Browser tests |
+| ------------------------------------------------ | ---------------------------------- | ---------- | -------------------- | ------------- |
+| Code (`.ts`) in `packages/*/src`                 | That package and those that use it | All        | Those that import it | Yes           |
+| Another file of a package                        | That package and those that use it | All        | All                  | Yes           |
+| Only a package's `*.testHelper.ts`               | That package and those that use it | All        | Those that import it | No            |
+| Only the tests of a package                      | That package                       | All        | Those that changed   | No            |
+| Code (`.ts`, `.tsx`) in `src/`                   | None                               | All        | Those that import it | Yes           |
+| Other files in `src/`, and `public/`             | None                               | All        | All                  | Yes           |
+| Only tests in `src/`                             | None                               | All        | Those that changed   | No            |
+| `e2e/tests/`, `e2e/utils/`, `help-site/`         | None                               | None       | None                 | Yes           |
+| `.github/ISSUE_TEMPLATE/`                        | None                               | All        | None                 | No            |
+| Only documents                                   | None                               | None       | None                 | No            |
+| Anything else, such as `yarn.lock` or a workflow | All                                | All        | All                  | Yes           |
 
-A pull request that changes several of these gets the checks of each. `lint` always runs all of it, and `build` always builds the app, except for documents. The 3D tests and the photo booth have their own lists, the `paths` in their workflows. `master` runs everything, with two exceptions.
+The files that set up every test (`src/test/setup.ts`, `src/test/helpers/takeTurn.ts`, `packages/testing/`) call for all integration tests. `master` runs whatever the pull request left out.
 
-The first is a merge of files that have just been tested. `node scripts/release.ts tested-in` looks at the pull request: when its branch had all of `master` in it, so that the merge has exactly the files that its required checks passed on, `ci` and `playwright-e2e` on `master` run only what it left out. That is always the Pixel 5 and the iPhone 15 Pro Max, and any package tests, unit tests or browser tests from the table that it had no need for. Together the two rounds are everything, so a green `master` means the same as before. Merge `master` into a branch just before its last round, and its merge gets the short one. `lint` and the 3D tests run in full. In any other case, also when a check wasn't green or GitHub doesn't answer, everything runs. To run everything on `master` all the same, start the workflow by hand.
+A pull request that changes several of these gets the checks of each. `lint` always runs all of it, and `build` always builds the app, except for documents. The photo booth has its own list, the `paths` in its workflow. `master` runs everything, with two exceptions.
+
+The first is a merge of files that have just been tested. `node scripts/release.ts tested-in` looks at the pull request: when its branch had all of `master` in it, so that the merge has exactly the files that its required checks passed on, `ci` and `playwright-e2e` on `master` run only what it left out. That is always the Pixel 5 and the iPhone 15 Pro Max, and any package tests, unit tests or browser tests from the table that it had no need for. The integration tests all run on `master`, unless the pull request had already run all of them. Together the two rounds are everything, so a green `master` means the same as before. Merge `master` into a branch just before its last round, and its merge gets the short one. A pull request that pointed at another branch first needs a round that started at least a minute after it was pointed at `master`. `lint` runs in full. The 3D tests are left out when a run of them that somebody started by hand passed on the last commit of the branch. In any other case, also when a check wasn't green or GitHub doesn't answer, everything runs. To run everything on `master` all the same, start the workflow by hand.
 
 The second is a release, in its pull request and once merged. `node scripts/release.ts passed-on` compares it with the commit before it on `master`. When it does exactly what `yarn release` does, apart from the order of the new lines in the changelog, and every required check has passed on that commit in a run on `master`, the checks pass without testing anything again, and their log names the commit. In any other case, also when GitHub doesn't answer, everything runs. The version and the changelog reach players only through the build (`version.json`, the help and the start page), so Cut release builds the release before it opens the pull request. The 3D tests are left out in the same way, although nothing waits for how they ended on `master`.
 
-The required `build` and browser jobs still start and pass when there is nothing for them to do, because GitHub blocks a merge while a required check hasn't reported. When only the tests that import a change run, the app's coverage isn't counted, because neither its code nor its tests changed. A package can still move it a little; `master` counts it.
+The required `build` and browser jobs still start and pass when there is nothing for them to do, because GitHub blocks a merge while a required check hasn't reported.
 
 A new package needs nothing here: who uses it is read from each `package.json`. Unit tests in `src/__tests__/what-to-check.test.ts`, which `lint` runs too, guard what the table relies on: the code of a package uses nothing from outside its folder and names the packages it imports, and the app's tests don't read package code, browser tests or the help site as files.
 
@@ -361,11 +355,11 @@ The Saves page opens the seeded local record through the normal restoration path
 
 There are **three complementary ways** to collect aggregate simulation metrics. The right choice depends on the context:
 
-| Method                         | Speed      | Sample size    | Environment            | Authoritative?      | Best for                                |
-| ------------------------------ | ---------- | -------------- | ---------------------- | ------------------- | --------------------------------------- |
-| Vitest in-process harness      | ~30 s      | 100 games      | Node.js only           | ❌ Directional      | Rapid iteration inside an agent session |
-| **MCP browser (agent method)** | **~2 min** | **200+ games** | **Full Chrome + RxDB** | **✅ Ground truth** | **Agent-driven tuning rounds**          |
-| Playwright spec runner         | ~20–25 min | 200 games      | Full Chrome + RxDB     | ✅ Ground truth     | CI / human-driven full runs             |
+| Method                                | Speed      | Sample size    | Environment            | Authoritative?      | Best for                                |
+| ------------------------------------- | ---------- | -------------- | ---------------------- | ------------------- | --------------------------------------- |
+| Vitest (`majors.integration.test.ts`) | ~3 min     | 120 games      | Node.js only           | ❌ Directional      | Rapid iteration inside an agent session |
+| **MCP browser (agent method)**        | **~2 min** | **200+ games** | **Full Chrome + RxDB** | **✅ Ground truth** | **Agent-driven tuning rounds**          |
+| Playwright spec runner                | ~20–25 min | 200 games      | Full Chrome + RxDB     | ✅ Ground truth     | CI / human-driven full runs             |
 
 > **For agents (Copilot sessions): use the MCP browser batch-loop method.**
 > The Playwright spec (`e2e/tests/metrics-baseline.spec.ts`) is a **reference implementation** that documents the full automated flow. For agent-driven tuning it is far faster to run games directly through the MCP browser using the single-tab batch-loop evaluate — you get results in real time, can interleave with code changes, and can collect 200 games in **under 2 minutes** of wall-clock time (vs ~20–25 minutes for the sequential spec runner).
@@ -924,20 +918,20 @@ npx playwright test --config=playwright-metrics.config.ts --project=desktop
 
 The spec runs `GAMES_PER_BLOCK` games per matchup block. `GAMES_PER_BLOCK = 20` gives 200 games (the minimum per tuning-round policy). Change it to `30` for a 300-game final validation run.
 
-### Vitest in-process harness vs browser run
+### Vitest vs browser run
 
-The project has three ways to measure simulation metrics at scale:
+Two tests and the browser run measure whole games on the engine that players play with:
 
-|                    | Stock-team harness                        | Custom-team harness                              | Browser run (MCP or spec)                           |
-| ------------------ | ----------------------------------------- | ------------------------------------------------ | --------------------------------------------------- |
-| **File**           | `src/test/calibration/simHarness.test.ts` | `src/test/calibration/customTeamMetrics.test.ts` | MCP browser / `metrics-baseline.spec.ts`            |
-| **Speed**          | ~5 s                                      | ~30 s                                            | ~2 min (MCP batch-loop) / ~20–25 min (spec)         |
-| **Teams**          | All-balanced stock players                | `metrics-teams.json` fixture                     | `metrics-teams.json` fixture                        |
-| **Environment**    | Node.js only                              | Node.js only                                     | Full Chrome + RxDB + React                          |
-| **RNG sequence**   | Pure game logic                           | Pure game logic                                  | Extra `random()` calls from React, RxDB, audio, TTS |
-| **Authoritative?** | ❌ Directional only                       | ❌ Directional only                              | ✅ Ground truth                                     |
-| **Use for**        | Fastest iteration signal                  | Better fixture match                             | Required final validation                           |
+- `src/features/gameplay/engineAdapter/majors.integration.test.ts` plays generated league teams with the real physics, and compares runs, hits, walks, strikeouts, errors, double plays and more with the majors.
+- `packages/engine/src/testing/majors.integration.test.ts` does the same for average and generated teams, without the app, and measures infield hits, dives and errors that let a batter on.
+- The browser run (MCP or `metrics-baseline.spec.ts`) plays the `metrics-teams.json` fixture in Chrome.
 
-**Key rule:** Never claim a tuning success based solely on the in-process harness. The harness provides a fast directional signal (seconds), but the browser run is the only valid apple-to-apple comparison against prior browser baselines. The harness BB% is typically **~1–2 pp lower** than browser BB% due to PRNG sequence differences.
+`majors.integration.test.ts` in the app plays 120 games in about three minutes on GitHub. `ENGINE_GAMES=1000` plays more, which takes about eight times as long, narrows the accepted ranges and prints the table:
 
-If the harness and browser results move in opposite directions, the browser result is correct.
+```bash
+ENGINE_GAMES=1000 yarn test src/features/gameplay/engineAdapter/majors.integration.test.ts
+```
+
+The tests under `src/test/calibration/` that measured the older pitch-by-pitch simulation are gone, because no game uses it any more.
+
+**Key rule:** Never claim a tuning success based solely on the tests in Node.js. They are a fast signal, but only a browser run compares with earlier browser baselines. If the two move in opposite directions, the browser result is correct.

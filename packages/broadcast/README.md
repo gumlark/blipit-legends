@@ -2,6 +2,8 @@
 
 The broadcast layer for BlipIt Legends: timeline scripts, director, announcers, stadium audio, UI overlays, and regression coverage for presenting a simulated game in 3D.
 
+On a game-ending hit with an out on the bases, the booth finishes the tag and winner calls together. The organist remembers at least six selections across inning breaks. Hook slides and pop-up slides mark the hip like other feet-first slides.
+
 The booth reads the same Ink dialogue on Windows and Unix. The parser accepts CRLF and LF before it strips comments, so a checkout can use either line ending.
 
 App routes and gameplay state still live in `src/`; this package reads authoritative game events and renders/presents them.
@@ -39,6 +41,11 @@ They leave the game's speed, replay choices and sound controls alone.
 
 The gear opens a short first page: one level for all sound, speed, announcers, and rows that say what is set and lead to a second page (`settingsPages` in `components/SettingsPanel`). A new setting goes on one of those pages. The first page must fit a phone without scrolling. `sound` and `soundOff` lie on top of the volume of each channel, so read a level with `effectiveVolume`, never from `volumes` alone.
 
+The main menu uses the same `SettingsPanel` with `menu` set, `picture={null}` and no live voice.
+It reads and updates the same preferences through `useBroadcastSettings`. Speed, announcer selection
+and game shortcuts stay in the game. Automatic shows the measured level and pixel count only when
+a scene is running.
+
 The parts of such a panel are in `components/panel`: the heading with its ways back and out, rows (`SelectField`, `SwitchField`, `VolumeField`, `SegmentField`, `ChoiceField`, `PageList`), the card itself and `usePages`, which keeps the focus right between pages. They know nothing about baseball or the broadcast. Batting practice builds its pause menu from them, with the picture and sound rows of `components/settingsFields.tsx` and `QualityField`. Add a new kind of row there, not in one of the panels.
 
 **Camera** has where the picture is taken from: the TV cameras, a seat, or somebody's eyes. The three ways stay on top at one place, and only what is below them changes. It has buttons, so that arrow keys never change a running game. Radio has no picture, and no Camera button.
@@ -70,6 +77,20 @@ To resume voice work, start with the scripts in `src/booth/writer/phrases`. Each
 | Before play | `opening.ts` welcome replies and `pregame.ts` starter and lineup replies                |
 | During play | `breaks.ts` scoreless, quiet and tied breaks, pitching change, pinch hitter and stretch |
 | After play  | `breaks.ts` comeback, one-run final, shutout, starting pitcher and two farewells        |
+
+When no recordings are available, Classic keeps the play log and releases the next pitch.
+TV and Radio keep caption timing while waiting for recordings or a downloaded studio pack.
+None of these views automatically reads the play log or captions with the browser's voice.
+
+Walt and Jim can talk about the thermos in extra innings or a cracked voice after a home run.
+In recorded mode the booth needs every reply before it starts an exchange. Mark new occasional
+lines as `rare` so they stay out of the starter. The starter has a 5 MB limit. The full set of
+originals, including the starter and both lists, has a 45 MB limit. Alternate takes have a
+separate 36 MB limit.
+
+In Classic, the pitch waits for the voices. Allow at least 18 pitches without a play after a
+conversation before starting another between pitches. Short comments on the game can still
+come sooner. The 3D broadcast keeps its three-pitch gap.
 
 Check [the recording guide](../../scripts/broadcast/voices/recorded/README.md) before making takes.
 The manifest counts installed performances. A writer test with a simulated recording only checks
@@ -130,9 +151,9 @@ Nobody throws to a base out of a crouch: `throwTo` has the thrower up (`upBy` in
 
 A pitch leaves the hand as the engine says it did. `releaseOf` (`timeline/pitchRelease.ts`) turns the recorded release point, velocity and spin into a `ReachConstraint` with `carries`: the arm swings round the shoulder, has exactly the ball's velocity as the two part, and goes on from there. The hand is turned up to 50 degrees so that the ball rolls off the fingers round the axis it spins on, and `stridesFor` has the pitcher go farther down the mound for a ball let go farther out. A recording without a release velocity keeps the plain reach.
 
-Every glove opens to where the ball comes from. `openGloves` (`timeline/openGloves.ts`) works out once per catch how the arm has to turn for that (`ReachConstraint.opens`): the elbow round the line from shoulder to wrist, then the forearm, then the wrist, within what an arm can do (`openingTo` in scene3d's `motion/reach.ts`). `ScriptDraft.finish` calls it for the game ball and for warm-up balls, when nobody moves any more. A glove that its movement brings to the ball gets a reach without a target, which only opens it. `regressions/pocket.test.ts` measures the angle over a whole game: most catches come out at about 15 degrees, the pitcher's catch of the ball tossed back at about 50.
+Every glove opens to where the ball comes from. `openGloves` (`timeline/openGloves.ts`) works out once per catch how the arm has to turn for that (`ReachConstraint.opens`): the elbow round the line from shoulder to wrist, then the forearm, then the wrist, within what an arm can do (`openingTo` in scene3d's `motion/reach.ts`). `ScriptDraft.finish` calls it for the game ball and for warm-up balls, when nobody moves any more. A glove that its movement brings to the ball gets a reach without a target, which only opens it. `regressions/pocket.integration.test.ts` measures the angle over a whole game: most catches come out at about 15 degrees, the pitcher's catch of the ball tossed back at about 50.
 
-The engine lets every glove take a ball up to 2.4 m high, which is more than the arms of most players get to. `comesDown` (`timeline/comesDown.ts`), right after that, has such a ball fly on for up to 0.05 s until it is down in the glove. A line drive doesn't come down soon enough, so he jumps for it (`takesWith` in `timeline/trackPlay.ts`). Where the arm falls short to the side, the feet come that much closer as the glove goes out (`closesIn` in `timeline/actorDraft.ts`), but not for what a high fly still comes down by itself. Whoever has little time for a few steps to a ball on the ground bends as he gets there: `pursue` (`timeline/fielding.ts`) leaves out up to 0.25 s of the start of the pickup, so that he runs on for that long, and `regressions/shortChase.test.ts` checks that his feet don't hang in the air. `regressions/inTheGlove.test.ts` measures every catch of two games. In 12 games all but five catches ended within 6 cm of the ball. Those five were 8 to 57 cm off, such as a hard liner that left no time for a step.
+The engine lets every glove take a ball up to 2.4 m high, which is more than the arms of most players get to. `comesDown` (`timeline/comesDown.ts`), right after that, has such a ball fly on for up to 0.05 s until it is down in the glove. A line drive doesn't come down soon enough, so he jumps for it (`takesWith` in `timeline/trackPlay.ts`). Where the arm falls short to the side, the feet come that much closer as the glove goes out (`closesIn` in `timeline/actorDraft.ts`), but not for what a high fly still comes down by itself. Whoever has little time for a few steps to a ball on the ground bends as he gets there: `pursue` (`timeline/fielding.ts`) leaves out up to 0.25 s of the start of the pickup, so that he runs on for that long, and `regressions/shortChase.integration.test.ts` checks that his feet don't hang in the air. `regressions/inTheGlove.integration.test.ts` measures every catch of two games. In 12 games all but five catches ended within 6 cm of the ball. Those five were 8 to 57 cm off, such as a hard liner that left no time for a step.
 
 A ball that jumps out goes through the drawn glove the way the engine recorded it (`offTheGlove`, `timeline/offTheGlove.ts`). The arm brings the pocket to the engine's place and turns it as the ball does. Where an arm can't get there, the ball meets the leather that is drawn, goes on as fast and in the direction that the engine has, and comes back to its recorded way over half a second, without a sudden turn in the air. While the ball is in the leather the arm turns on from how it was open at the touch (`turnsOn` in `openGloves.ts`), because half way between two very different ways to turn an arm the glove looks somewhere else. Most drops come out within 25 degrees of the recorded opening; an outfielder who reaches far aside can be 40 off. A first baseman who drops a throw gets down to it instead of stretching, because the engine has him right at the bag.
 
@@ -154,15 +175,15 @@ Every bat, glove, bounce, wall and hit on a player sounds the way the two things
 
 Every pitcher has his own way of throwing, for good (`formOf` in `timeline/pitchingForm.ts`): how high his arm slot is, how high the knee comes up, whether he turns his back, kicks a straight leg or takes his hands over his head, where his hands wait (belt, chest or chin), and how far the throw carries him. The slot is the engine's `armSlot`, so the arm is where the ball leaves from. The rest is seeded by the player's ID. Never take any of it from the pitch: that would tell the viewer what is coming. One in four pitches from the stretch with nobody on, too.
 
-A fielder has the ball in front of him when it gets to him. One that comes back off the wall or a base (`comesBack` in `timeline/trackPlay.ts`) is taken facing the wall, and he uses the time until the throw to turn round (`turnsBack`); from the infield side he faces home. `regressions/eyesOnTheBall.test.ts` measures both for the outfielders of a whole game.
+A fielder has the ball in front of him when it gets to him. One that comes back off the wall or a base (`comesBack` in `timeline/trackPlay.ts`) is taken facing the wall, and he uses the time until the throw to turn round (`turnsBack`); from the infield side he faces home. `regressions/eyesOnTheBall.integration.test.ts` measures both for the outfielders of a whole game.
 
 When a ball in the air comes down between two fielders who both came for it, and neither touched it, `timeline/mixUp.ts` has them sort it out after the play: a shrug from the one who left it, and a hand on the chest from the one who picked it up. They first make room for each other's hands and turn so that the camera behind home plate sees both. It takes the place of the hitter's close-up, and is left out at Brisk and Fast, after an error, and on the last play of a half inning.
 
-Nobody goes through anybody or anything: `regressions/touching.testHelper.ts` measures bodies as they are drawn against each other, the ball, the bat, the ground, the bases and the fence, and `regressions/touching.test.ts` runs it over the home runs, the last play and a sample of the other plays of two games. Whoever adds people or places to a play can print what `touchesIn(script)` finds. In celebrations `celebration/elbowRoom.ts` leads people round each other; it knows who stands at the dugout rail from `ON_THEIR_FEET` in `bench.ts`.
+Nobody goes through anybody or anything: `regressions/touching.testHelper.ts` measures bodies as they are drawn against each other, the ball, the bat, the ground, the bases and the fence, and `regressions/touching.integration.test.ts` runs it over the home runs, the last play and a sample of the other plays of two games. Whoever adds people or places to a play can print what `touchesIn(script)` finds. In celebrations `celebration/elbowRoom.ts` leads people round each other; it knows who stands at the dugout rail from `ON_THEIR_FEET` in `bench.ts`.
 
-A ball between the knees and the shoulders is taken in front of the chest (`field_catch_chest`), a higher one over the head, and `field_catch_run` gets the height of the ball so the arm goes there. Whoever catches on the run takes the glove along instead of leaving it where the ball was (`carried` in the scene's `sampling.ts`). `catchHeight.test.ts` measures both over whole games.
+A ball between the knees and the shoulders is taken in front of the chest (`field_catch_chest`), a higher one over the head, and `field_catch_run` gets the height of the ball so the arm goes there. Whoever catches on the run takes the glove along instead of leaving it where the ball was (`carried` in the scene's `sampling.ts`). `catchHeight.integration.test.ts` measures both over whole games.
 
-On a tipped fly, the first glove touch lets runners leave. Wait for control before showing an out, even when a teammate makes the catch. If the ball comes free on landing, follow its recorded path to the next pickup. `recordedDoubles.test.ts` and `recordedLanding.test.ts` check the replay in both directions, including the joints that place the glove on screen.
+On a tipped fly, the first glove touch lets runners leave. Wait for control before showing an out, even when a teammate makes the catch. If the ball comes free on landing, follow its recorded path to the next pickup. The `recorded*.integration.test.ts` files of the timeline check the replay in both directions, including the joints that place the glove on screen.
 
 ## The grounds crew at work
 
@@ -172,9 +193,10 @@ On a tipped fly, the first glove touch lets runners leave. Wait for control befo
 - Runners step around a fielder who plays the ball in their way, and people who run into each other go down, just where the game's engine had them (`timeline/collide.ts`). It eases both from the drawn way onto the engine's at no more than 1.5 m/s extra. On a foul ball nobody is shown falling, because its runners stay where they are.
 - Players and umpires have the way. The hose and the cart step aside (`keepApart` with `movable`). Whoever pulls a mat has more to keep clear: `timeline/clearMats.ts` looks for the cheapest way round everybody for him, the ropes and the mat at once, and tries setting off a little sooner or later if that is easier. It runs as a break begins, so keep it quick.
 - Before a game the dirt starts without any chalk. Two carts lay the foul lines toward home and a third the runner's lane. For each batter's box somebody lays a stencil down, walks round it with a can of chalk and lifts it off. The catcher's box is done before anybody tunes in, because the stencils would overlap. The plate umpire waits on the grass until both batter's boxes are done.
-- Chalk is only ever where somebody has laid it: `groundCare.ts` works it out from where the cart or the person is, and `groundsCrew.test.ts` checks that it is within an arm's length of the hand. Don't switch a whole line on at once.
+- `plateDirt` says when home plate is due: before every half inning after the first, and during one once four batters or a run have been over it, before the next hitter's first pitch. It reads the lines of the play-by-play, so a reopened game agrees. `timeline/brushPlate.ts` then sends the plate umpire round to the front of it. He brushes it with his back to the field and is at his post again long before the pitch, so it never holds up the game. The catcher keeps the ball until he is out of the way, and nobody warms up over him. `script.brushed` says when the brush is at work, and the drawing takes the dirt off by it. Where waits are cut short he does it out of sight. Often the picture goes to him.
+- Chalk is only ever where somebody has laid it: `groundCare.ts` works it out from where the cart or the person is, and `groundsCrew.integration.test.ts` checks that it is within an arm's length of the hand. Don't switch a whole line on at once.
 - Everybody goes through the dugout steps in turn. Check the times in `loosenUp.test.ts` when a job gets longer.
-- `onMat` in the same file says whether somebody stands on a mat; `groundsCrew.test.ts` checks a whole game with it.
+- `onMat` in the same file says whether somebody stands on a mat; `groundsCrew.integration.test.ts` checks a whole game with it.
 - `timeline/groundCare.ts` works out what the dirt looks like from the inning, the outs and the plan alone. A reopened game and a replay get the same field, with nothing saved.
 - The crew has roles `crew_0` to `crew_9` and no team. Other jobs, such as pulling a tarp, can be further plans of the same kind.
 

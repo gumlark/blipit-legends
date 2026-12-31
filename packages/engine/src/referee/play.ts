@@ -768,18 +768,15 @@ const mistake = (
  * everybody has moved up by then. Any other throw counts from the bag he had as it was let go.
  */
 const basesFor = (play: LivePlay, r: RunnerNow): number => {
-  const { throws, lastThrow, fielders, outs } = play;
+  const { throws, lastThrow, fielders, outs, reached } = play;
   // A pitch that got away gives one.
   if (!lastThrow) return r.from + (play.start === "contact" ? 2 : 1);
   const thrown = lastThrow.tick;
-  const caught = outs.find(({ how }) => how === "caught")?.tick ?? -Infinity;
-  // Bags passed before a catch don't count: he owes the one where he began.
+  // A catch has already taken back the bags of whoever left too soon.
   const had = ({ id, from }: RunnerNow) =>
     Math.max(
       from,
-      ...play.reached
-        .filter((one) => one.id === id && one.tick > caught && one.tick <= thrown)
-        .map(({ bag }) => bag),
+      ...reached.filter((one) => one.id === id && one.tick <= thrown).map(({ bag }) => bag),
     );
   const thrower = fielders.find(({ id }) => id === lastThrow.by);
   const infield = thrower !== undefined && !isOutfield(thrower.spot);
@@ -788,15 +785,50 @@ const basesFor = (play: LivePlay, r: RunnerNow): number => {
   return (firstPlay && !allMovedUp ? r.from : had(r)) + 2;
 };
 
+/**
+ * The force that a wild throw would have made, and when it was due at the bag. After an out there is
+ * none: a wild throw for the second one is no error by itself (rule 9.12).
+ */
+const forcePassed = (play: LivePlay, { path, to }: { path: BallPath; to: ThrowTo }) => {
+  const due = Math.ceil(path.startTick + (path.arrives ?? Infinity));
+  if (typeof to !== "number" || due > play.tick || play.outs.length > 0) return;
+  // Within one tick nobody can tell who was first, and a tie goes to the runner.
+  const beaten = (r: RunnerNow) =>
+    !play.reached.some(({ id, bag, tick }) => id === r.id && bag === to && tick <= due);
+  // Everybody as he was before anyone moved up: only the force counts.
+  const runners = play.runners.map((r) => ({ ...r, touched: r.from }));
+  const before = { ...play, runners };
+  const isForced = runners.some((r) => forcedTo(before, r) === to && beaten(r));
+  return isForced ? { tick: due, forceAt: to } : undefined;
+};
+
+/** Nobody could reach the throw. It is an error of whoever threw it. */
+const wildThrow = (play: LivePlay, facts: PlayFact[]) => {
+  const { ball, handled, errors } = play;
+  const thrower = handled[handled.length - 1];
+  if (ball.mode !== "thrown" || !ball.wild || !thrower) return;
+  mistake(play, thrower, "throw", false, "routine", facts);
+  const lost = forcePassed(play, ball);
+  if (lost) Object.assign(errors[errors.length - 1]!, { receivedThrow: true, ...lost });
+};
+
 /** A throw or a loose ball in a dugout or among the seats ends the play, and the runners move up. */
 const deadBall = (play: LivePlay, facts: PlayFact[]) => {
-  const thrower = play.handled[play.handled.length - 1];
-  if (play.ball.mode === "thrown" && play.ball.wild && thrower)
-    mistake(play, thrower, "throw", false, "routine", facts);
+  wildThrow(play, facts);
   play.over = "outOfPlay";
   facts.push({ type: "ballOver", how: "outOfPlay", tick: play.tick });
-  for (const r of running(play)) {
-    const last = Math.min(4, basesFor(play, r));
+  // All of it is settled before the first of them moves. Nobody gets as far as the one ahead of him.
+  let ahead = 5;
+  const awards = running(play)
+    .sort((a, b) => b.from - a.from)
+    .map((r) => {
+      const last = Math.min(4, ahead - 1, basesFor(play, r));
+      ahead = last === 4 ? 5 : last;
+      return [r, last] as const;
+    });
+  for (const [r, last] of awards) {
+    // Whoever had to go back owes every bag again, home too if he had crossed it.
+    if (r.mustReturn) r.touched = r.from;
     r.mustReturn = false;
     while (r.touched < last) touch(play, r, (r.touched + 1) as Bag, facts);
   }
@@ -1346,8 +1378,7 @@ const moveBall = (
   }
   if (tip && at.landed) tipDown(play, ball.path, tip, facts);
   if (ball.mode === "thrown" && gone > (ball.path.arrives ?? ball.path.lands) + 5) {
-    const thrower = play.handled[play.handled.length - 1];
-    if (ball.wild && thrower) mistake(play, thrower, "throw", false, "routine", facts);
+    wildThrow(play, facts);
     release(play, ball.path);
   }
 };

@@ -10,8 +10,7 @@ import { disableAnimations, resetAppState } from "../../utils/helpers";
  * service worker by navigating to `/?_sw_update=1`, which the hook treats as
  * a forced-show override.
  *
- * Run across all 6 non-determinism viewport projects (desktop, tablet,
- * iphone-15-pro-max, iphone-15, pixel-7, pixel-5).
+ * Desktop Chrome and iPhone Safari, all six devices with @every-screen.
  */
 test.describe("Visual", () => {
   test.beforeEach(async ({ page }) => {

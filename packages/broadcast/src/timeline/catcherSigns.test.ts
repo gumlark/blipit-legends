@@ -1,116 +1,86 @@
-import { getMotionInfo } from "@blipit/scene3d/motion";
-import { sampleActor, sampleRoot } from "@blipit/scene3d/timeline/sampling";
-import type { PitchType } from "@feat/gameplay/constants/pitchTypes";
-import { expect, it, vi } from "vitest";
+import { SHAKES_EVERY } from "@blipit/scene3d/motion/clips/betweenPitcher";
+import type { MotionName } from "@blipit/scene3d/motion/types";
+import { cosmeticFor } from "@blipit/scene3d/timeline/cosmetic";
+import { describe, expect, it, vi } from "vitest";
 
-import { playGame } from "@test/helpers/broadcast";
+import type { SignsAsked } from "./catcherSigns";
+import { FINGERS, giveSigns, ROW } from "./catcherSigns";
+import type { ScriptDraft } from "./scriptDraft";
 
-import { buildPlayScript } from "./buildScript";
-import { FINGERS } from "./catcherSigns";
-import type { PlayScript } from "./playScript";
-import { recordedPitchOf } from "./recordedPitch";
-import type { Stage } from "./stage";
-import { stageAfter } from "./stage";
+/** Seconds into the pitcher's answer at which he nods, when he agrees at once. */
+const NODS = 1.5;
+const SET = 12;
 
-/** Gumlark, 2026-12-22: "Also the catcher is giving no hand signals" */
-vi.setConfig({ testTimeout: 300_000 });
-
-const film = (seed: number): PlayScript[] => {
-  let stage: Stage | null = null;
-  return playGame(seed).events.map((event) => {
-    const script = buildPlayScript(event, { stage, pacing: "realistic" });
-    stage = stageAfter(script);
-    return script;
+const give = (asked: Partial<SignsAsked> = {}, { busy = 0, seed = 1 } = {}) => {
+  const catcher = { idleFrom: busy, loop: vi.fn(), play: vi.fn() };
+  const pitcher = {
+    markerOf: (motion: MotionName) => (motion === "pitch_sign_shake" ? NODS + SHAKES_EVERY : NODS),
+  };
+  const draft = { get: (role: string) => (role === "C" ? catcher : pitcher) };
+  const taken = giveSigns(draft as unknown as ScriptDraft, {
+    pitch: "slider",
+    row: 1,
+    every: ROW.slow,
+    reads: 0,
+    answer: "pitch_sign_nod",
+    start: SET - 3,
+    set: SET,
+    vary: cosmeticFor(`signs:${seed}`),
+    ...asked,
   });
+  const [, from, , params] = catcher.play.mock.calls[0] ?? [];
+  const signs: { at: number; fingers: number; shown: number }[] = (params?.signs ?? []).map(
+    (sign: { at: number; fingers: number; shown: number }) => ({ ...sign, at: from + sign.at }),
+  );
+  return { taken, catcher, signs };
 };
+const fingers = (signs: { fingers: number }[]) => signs.map((sign) => sign.fingers);
+const SEEDS = Array.from({ length: 40 }, (_, i) => i);
 
-const pitchOf = ({ event }: PlayScript): PitchType | null =>
-  event.kind === "pitch"
-    ? (recordedPitchOf(event)?.flight.kind ?? event.pitchType ?? "fastball")
-    : null;
-
-/** The catcher's signs before this pitch, and the pitcher's answer to them. */
-const talkOf = ({ actors }: PlayScript) => {
-  const [catcher, pitcher] = ["C", "P"].map((who) => actors.find(({ role }) => role === who));
-  const given = catcher?.segments.find(({ motion }) => motion === "catcher_signs");
-  const answer = pitcher?.segments.find(({ motion }) => /^pitch_sign_/.test(motion));
-  if (!catcher || !given || !answer) return null;
-  return { catcher, given, answer, signs: given.params.signs! };
-};
-
-it("gives the sign for the pitch that comes, in time for the pitcher's nod", () => {
-  const seen = { pitches: 0, answered: 0, single: 0, rows: 0, shaken: 0 };
-  for (const script of [...film(42), ...film(7)]) {
-    const pitch = pitchOf(script);
-    if (!pitch) continue;
-    seen.pitches++;
-    const talk = talkOf(script);
-    if (!talk) continue;
-    seen.answered++;
-    const { given, answer, signs } = talk;
-    const where = `#${script.event.seq}`;
-    const { markers } = getMotionInfo(answer.motion, answer.params);
-    const nods = answer.t0 + markers.call!;
-    expect(given.t0 + signs[0].at, `${where} looks in`).toBeGreaterThan(answer.t0 + 0.4);
-    const last = signs[signs.length - 1];
-    const over = given.t0 + last.at + last.shown;
-    expect(over, where).toBeLessThan(nods);
-    expect(over, where).toBeGreaterThan(nods - 0.2);
-    if (answer.motion === "pitch_sign_shake") {
-      // Shaken off: something else first, and then what he throws.
-      expect(signs.length, where).toBeGreaterThan(1);
-      expect(last.fingers, where).toBe(FINGERS[pitch]);
-      for (const { fingers } of signs.slice(0, -1)) expect(fingers, where).not.toBe(last.fingers);
-      seen.shaken++;
-    } else if (script.event.before.baseLayout[1]) {
-      expect(
-        signs.map(({ fingers }) => fingers),
-        where,
-      ).toContain(FINGERS[pitch]);
-      expect(signs.length, where).toBeGreaterThan(2);
-      seen.rows++;
-    } else {
-      expect(
-        signs.map(({ fingers }) => fingers),
-        where,
-      ).toEqual([FINGERS[pitch]]);
-      seen.single++;
+describe("the catcher's sign", () => {
+  it("is the one for the pitch that comes", () => {
+    for (const pitch of ["fastball", "curveball", "slider", "changeup", "splitter"] as const) {
+      const { taken, signs } = give({ pitch });
+      expect(taken).toBe(true);
+      expect(fingers(signs)).toEqual([FINGERS[pitch]]);
     }
-  }
-  expect(seen.answered / seen.pitches).toBeGreaterThan(0.3);
-  expect(seen.single).toBeGreaterThan(20);
-  expect(seen.rows).toBeGreaterThan(5);
-  expect(seen.shaken).toBeGreaterThan(5);
-});
+  });
 
-it("holds out as many fingers as the sign has, from the crouch", () => {
-  let checked = 0;
-  for (const script of film(42)) {
-    const talk = talkOf(script);
-    if (!talk) continue;
-    for (const { at, fingers } of talk.signs) {
-      const t = talk.given.t0 + at + 0.08;
-      const { pose } = sampleActor(talk.catcher, t);
-      const hand = pose.fingers?.[talk.catcher.throws === "R" ? 1 : 0] ?? [];
-      const where = `#${script.event.seq} at ${t.toFixed(1)}`;
-      expect(hand.filter((straight) => straight > 0.8).length, where).toBe(fingers);
-      expect(pose.pelvis[1], where).toBeLessThan(0.65);
-      expect(sampleRoot(talk.catcher, t).speed, where).toBeLessThan(0.05);
-      checked++;
+  it("is over just as the pitcher nods", () => {
+    const [sign] = give().signs;
+    const nod = SET - 3 + NODS;
+    expect(sign.at + sign.shown).toBeLessThan(nod);
+    expect(sign.at + sign.shown).toBeGreaterThan(nod - 0.2);
+  });
+
+  it("hides in a row with somebody looking in", () => {
+    for (const seed of SEEDS) {
+      const { signs } = give({ row: 4, reads: 3 * ROW.slow }, { seed });
+      expect(signs).toHaveLength(4);
+      expect(fingers(signs)).toContain(FINGERS.slider);
     }
-  }
-  expect(checked).toBeGreaterThan(20);
-});
+  });
 
-it("is down in the crouch whenever the pitcher takes a sign", () => {
-  let checked = 0;
-  for (const script of [...film(42), ...film(7)]) {
-    const [catcher, pitcher] = ["C", "P"].map((who) => script.actors.find((a) => a.role === who));
-    const answer = pitcher?.segments.find(({ motion }) => /^pitch_sign_/.test(motion));
-    if (!catcher || !answer) continue;
-    const nods = answer.t0 + getMotionInfo(answer.motion, answer.params).markers.call!;
-    expect(sampleActor(catcher, nods).pose.pelvis[1], `#${script.event.seq}`).toBeLessThan(0.65);
-    checked++;
-  }
-  expect(checked).toBeGreaterThan(100);
+  it("comes after other ones when the pitcher shakes them off", () => {
+    for (const seed of SEEDS) {
+      const { signs } = give({ answer: "pitch_sign_shake" }, { seed });
+      expect(signs).toHaveLength(2);
+      expect(fingers(signs).at(-1)).toBe(FINGERS.slider);
+      expect(fingers(signs)[0]).not.toBe(FINGERS.slider);
+    }
+  });
+
+  it("is not given without the time to hide it, but he still gets down", () => {
+    const { taken, catcher, signs } = give({ row: 0 });
+    expect(taken).toBe(true);
+    expect(signs).toEqual([]);
+    expect(catcher.loop).toHaveBeenCalledWith("catcher_crouch", expect.any(Number));
+  });
+
+  it("leaves a catcher who is busy too long to whoever asked", () => {
+    const { taken, catcher } = give({}, { busy: SET });
+    expect(taken).toBe(false);
+    expect(catcher.play).not.toHaveBeenCalled();
+    expect(catcher.loop).not.toHaveBeenCalled();
+  });
 });

@@ -9,10 +9,12 @@ export {
   boundaryAt,
   fenceDistance,
   offRunner,
+  offTheMitt,
   placeOf,
   type Ran,
   thrownPath,
   trunkOf,
+  type Unheld,
   validPark,
 } from "./physics";
 export {

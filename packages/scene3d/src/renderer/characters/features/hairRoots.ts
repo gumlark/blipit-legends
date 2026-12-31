@@ -23,8 +23,7 @@ export interface HairJob {
   sideburn?: { color: Color; bare: number } | null;
   level: Level;
   quality: QualityLevel;
-  /** Hair gets out at the back of one that is open there. */
-  hat: { lining: Lining; gap: number; open: boolean } | null;
+  hat: { lining: Lining; gap: number } | null;
   shirt: Shirt;
 }
 
@@ -68,9 +67,7 @@ const tuckHair = (
   { lining, gap }: NonNullable<HairJob["hat"]>,
   looseness: number,
 ): Float32Array => {
-  const tucked = settleHead(
-    tuckUnder(unsettleHead(position), lining, gap * 0.4, undefined, looseness),
-  );
+  const tucked = settleHead(tuckUnder(unsettleHead(position), lining, gap * 0.4, looseness));
   return position.map((value, i) => (position[i - (i % 3) + 1] > ABOVE_NECK ? tucked[i] : value));
 };
 export const tuckPaths = (paths: Vector[][], hat: HairJob["hat"], looseness: number): void => {
@@ -86,6 +83,19 @@ export const isUnder = (at: Vector, hat: HairJob["hat"]): boolean => {
   if (!hat || at[1] < ABOVE_NECK) return false;
   const [x, y, z] = unsettleHead(new Float32Array(at)).map((value, k) => value - SKULL[k]);
   return hat.lining.reach(x, y, z) < Infinity && hat.lining.reach(x, y - INSIDE, z) < Infinity;
+};
+
+/** How far down a hat reaches at a place around the head, in degrees from the face. */
+export const edgeOf = ({ lining }: NonNullable<HairJob["hat"]>, around: number): number => {
+  const turn = (around * Math.PI) / 180;
+  let lowest = Infinity;
+  for (let up = 0; up > -70; up -= 0.5) {
+    const rise = (up * Math.PI) / 180;
+    const [y, flat] = [Math.sin(rise), Math.cos(rise)];
+    const far = lining.reach(Math.sin(turn) * flat, y, Math.cos(turn) * flat);
+    if (far < Infinity) lowest = Math.min(lowest, far * y);
+  }
+  return settleHead(new Float32Array([0, SKULL[1] + lowest, 0]))[1];
 };
 
 /** Below this, hair is out from under the hat. */

@@ -5,7 +5,7 @@ import type { Vec3 } from "@blipit/scene3d/field/geometry";
 import { RUBBER } from "@blipit/scene3d/field/geometry";
 import { openSide } from "@blipit/scene3d/field/practiceNets";
 import { BLEND_SECONDS, getMotionInfo } from "@blipit/scene3d/motion";
-import { soilOf } from "@blipit/scene3d/timeline/ballSoil";
+import { marksOf } from "@blipit/scene3d/timeline/ballSoil";
 import { sampleBallTurn } from "@blipit/scene3d/timeline/ballTurn";
 import { sampleBall, sampleRoot } from "@blipit/scene3d/timeline/sampling";
 import type {
@@ -270,9 +270,9 @@ const looseFrom = (script: PlayScript, ball: BallSegment[], time: number): Loose
   const { turn: turned } = sampleBallTurn(script, ball, time);
   const t0 = Math.max(first.t0, time);
   // A flight and a roll that are cut in two go on just as they would have.
-  // It keeps the dirt that it has picked up by then.
-  const soil = soilOf(ball, t0);
-  const cut: Loose = first.kind === "dead" ? { ...first, t0, turned, soil } : { ...first, t0, turned, soil, from: sampleBall({ ...script, ball }, t0)! }; // prettier-ignore
+  // It keeps the dirt and the scuffs that it has by then.
+  const marks = marksOf(ball, t0);
+  const cut: Loose = first.kind === "dead" ? { ...first, t0, turned, ...marks } : { ...first, t0, turned, ...marks, from: sampleBall({ ...script, ball }, t0)! }; // prettier-ignore
   return [cut, ...others];
 };
 

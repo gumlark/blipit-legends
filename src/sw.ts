@@ -6,7 +6,7 @@ import { WHATS_NEW } from "@feat/help/helpAddress";
 import { isGamePath } from "@shared/utils/gamePath";
 import { createLogger } from "@shared/utils/logger";
 import { NOT_PAGES } from "@shared/utils/notPages";
-import { QuickPrecacheController } from "@shared/utils/quickPrecache";
+import { isAppChunk, QuickPrecacheController } from "@shared/utils/quickPrecache";
 import { clientsClaim } from "workbox-core";
 import { cleanupOutdatedCaches, PrecacheRoute } from "workbox-precaching";
 import { NavigationRoute, registerRoute } from "workbox-routing";
@@ -64,6 +64,14 @@ registerRoute(
   }),
 );
 
+// The current manifest takes precedence. An older, still-open tab can ask for
+// a retired module by its exact hash even after the worker has restarted.
+registerRoute(
+  ({ url, sameOrigin }) => sameOrigin && isAppChunk(url) && !url.pathname.includes(".worker-"),
+  async ({ request }) =>
+    (await caches.match(request, { cacheName: game.strategy.cacheName })) ?? fetch(request),
+);
+
 // Remove outdated Workbox precache entries (e.g., stale revision hashes from
 // previous builds). This only cleans up Workbox-managed caches; legacy
 // CacheStorage entries from the previous hand-rolled SW are not affected.
@@ -111,7 +119,7 @@ registerRoute(
   }),
 );
 
-// Recorded announcers: a changed recording gets a new name, only their list keeps its own.
+// Recorded announcers: a changed recording gets a new name, only their two lists keep theirs.
 registerRoute(
   ({ url, sameOrigin }) => sameOrigin && /\/broadcast\/booth\/.+\.mp3$/.test(url.pathname),
   new CacheFirst({
@@ -121,7 +129,8 @@ registerRoute(
   }),
 );
 registerRoute(
-  ({ url, sameOrigin }) => sameOrigin && url.pathname.endsWith("/broadcast/booth/manifest.json"),
+  ({ url, sameOrigin }) =>
+    sameOrigin && /\/broadcast\/booth\/(manifest|starter)\.json$/.test(url.pathname),
   new NetworkFirst({
     cacheName: BOOTH_CACHE,
     matchOptions: SAVED_BY_PAGE,

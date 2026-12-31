@@ -21,6 +21,19 @@ export function getInitialMusicVolume(): number {
   return level;
 }
 
+/** The standalone Help pages share Sound without loading the React settings panel. */
+export const SOUND_SETTINGS_KEY = "broadcastSettings";
+export function readSoundLevel(): number {
+  try {
+    const saved = JSON.parse(localStorage.getItem(SOUND_SETTINGS_KEY) ?? "null");
+    if (saved?.soundOff === true) return 0;
+    const level: unknown = saved?.sound;
+    return typeof level === "number" && level >= 0 && level <= 1 ? level : 1;
+  } catch {
+    return 1;
+  }
+}
+
 /** Help and the game share the last audible level across tabs and reloads. */
 export function getMusicVolumeBeforeMute(): number {
   const saved = readLevel("musicVolumeBeforeMute");

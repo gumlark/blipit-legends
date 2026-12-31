@@ -36,7 +36,7 @@ python "$rec/cut.py" "$scratch/takes.json" "$scratch/clips" "$models" --report "
 ```
 
 The batch renderer needs CUDA. It uses the first seed of each group and skips complete groups on
-restart. Keep the sheet and group size unchanged. Use `--sponsor-passes 3` with `plan.py` in a
+restart. Keep the sheet and group size unchanged. Use `--sponsor-passes 2` with `plan.py` in a
 separate directory to read the alternate spots and credits from the writer with Node 24. The
 actors record their parts separately. Check each complete exchange in Walt, Jim, Walt order.
 
@@ -48,7 +48,7 @@ python "$rec/plan.py" "$scratch/jim" --seed 3629700 --jim-analysis
 python "$rec/plan.py" "$scratch/catalog" --seed 3629200 --remaining-takes
 ```
 
-When none are installed, the Jim analysis sheet has three passes of four scenes. Scene one
+With no recordings installed, the Jim analysis sheet has two passes of four scenes. Scene one
 pairs the mitt, pitching change and one-run final comments for a short trial. Completed
 performances drop out of subsequent plans. Keep the batch size at one so each scene
 uses its own seed. Listen before proceeding. For an interrupted render reuse the same sheet.
@@ -56,6 +56,12 @@ After a partial import, reconcile pending cuts and choose a fresh directory and 
 catalog includes all installed lines, so finish Jim first and regenerate the catalog before
 rendering, or remove any overlapping work. Never run overlapping sheets blindly. Only the
 game's own fictional voices should be used. Run speech recognition separately from rendering.
+
+The catalog planner reads the batting practice script with Node 24. It plans up to three
+readings for batting practice and the starter download, and two for all
+other lines, including player names and occasional conversations. Keep any existing approved
+third readings. A missing first reading comes before its alternates. Review the alternate
+download budget before importing the next batch.
 
 The catalog sheet starts from normalized words. Review punctuation, names, pitch, pace, endings
 and calls with a deadline against the original. Listen to ambiguous transcripts. Leave out any
@@ -69,6 +75,11 @@ a new starter line. The first stem of a new line becomes the original.
 python "$rec/voice.py" "$scratch/clips" "$weights" "$scratch/report.json"
 python "$rec/import_reviewed.py" "$scratch/review.json" "$scratch/clips" "$scratch/report.json"
 ```
+
+The importer also writes `starter.json`, the small list of the common lines that belongs to the
+starter download. `manifest.json` stays complete, because older versions of the game delete every
+recording it does not name. After joining two branches with new recordings, run
+`python "$rec/starter.py"` and commit both lists.
 
 Check the dry run, then repeat with `--apply`. More than one report can follow the clips directory.
 The importer checks the allowlist against the reports, excludes guards, verifies file hashes,
@@ -138,7 +149,7 @@ peak limit. Keep other heavy work paused and inspect the log before continuing.
 
 Listen to each cut alone and in context. Confirm the exact wording and speaker, trailing
 consonants, pace and fit before using the additive importer above. Keep guards and uncertain
-readings out. Commit each approved MP3 with its matching manifest entry in one checkpoint.
+readings out. Commit each approved MP3 with its matching entries in both lists in one checkpoint.
 
 ## What works
 

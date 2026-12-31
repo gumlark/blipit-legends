@@ -109,6 +109,8 @@ export interface Headgear {
   thrown?: { t: number; toward?: readonly [x: number, z: number] };
   /** When it is back on the head. */
   on?: number;
+  /** An umpire takes it off with his other hand and keeps it there: the right one signals. */
+  hand?: "glove";
 }
 
 /** A glove that sets off at `speed`, metres a second along each axis of the park, at `t`. */
@@ -163,11 +165,12 @@ export interface ActorTrack {
   headgear?: Headgear;
   equipment: {
     glove: "none" | GloveKind;
-    head: "cap" | "helmet" | "mask";
+    /** A `hockey` mask is a catcher's that covers his whole head, all in one piece. */
+    head: "cap" | "helmet" | "mask" | "hockey";
     /** Which ear a batting helmet covers: the one toward the pitcher. */
     earFlap?: "l" | "r";
-    /** What somebody of the grounds crew works with, or the bucket of baseballs of a coach. */
-    tool?: "mat" | "hose" | "cart" | "stencil" | "bucket";
+    /** What somebody of the grounds crew works with, a coach's bucket, or an umpire's brush. */
+    tool?: "mat" | "hose" | "cart" | "stencil" | "bucket" | "brush";
     /** Bat is in hand until this time; undefined = never holds one. */
     batUntil?: number;
   };
@@ -190,6 +193,8 @@ export type BallSegment = {
   turned?: readonly [x: number, y: number, z: number, w: number];
   /** How dirty it is as this begins, 0 to 1; missing where it goes on from before. A new ball is 0. */
   soil?: number;
+  /** How worn, in the same way; as dirty if only that is given. */
+  wear?: number;
 } & (
   | {
       t0: number;
@@ -274,6 +279,7 @@ export type SoundId =
   | "basket_knock"
   | "ball_knock"
   | "slide"
+  | "plate_brush"
   | "run_steps"
   | "bat_drop"
   | "pitch_effort"
@@ -485,6 +491,8 @@ export interface PlayScript<Event extends PlayFacts = PlayFacts> {
   /** Where a batted ball goes; null when nothing was put in play. */
   hit: BattedDirection | null;
   fieldwork?: Fieldwork;
+  /** When the plate umpire sweeps home plate clean, seconds into the play. */
+  brushed?: { from: number; until: number };
   /** From a seat: somebody is not where the last play left them, so time has passed in between. */
   skips?: boolean;
   /** Only before the first pitch: what is up on the screen from when on. */

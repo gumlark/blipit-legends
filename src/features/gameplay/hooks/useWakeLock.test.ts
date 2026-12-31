@@ -158,6 +158,27 @@ describe("useWakeLock", () => {
     );
   });
 
+  it("takes the lock on the next click inside the picture after a refusal", async () => {
+    const lock = makeMockSentinel();
+    const request = vi
+      .fn<WakeLock["request"]>()
+      .mockRejectedValueOnce(new DOMException("Permission was denied", "NotAllowedError"))
+      .mockResolvedValue(lock);
+    Object.defineProperty(navigator, "wakeLock", {
+      value: { request } satisfies WakeLock,
+      configurable: true,
+    });
+    const { unmount } = renderHook(() => useWakeLock(true));
+    await act(async () => {});
+    expect(request).toHaveBeenCalledTimes(1);
+    await act(async () => {
+      document.body.click();
+    });
+    expect(request).toHaveBeenCalledTimes(2);
+    unmount();
+    expect(lock.release).toHaveBeenCalledOnce();
+  });
+
   it("asks again at the next tap after a refusal, and complains only once", async () => {
     const sentinel = makeMockSentinel();
     const request = vi.fn().mockRejectedValue(new Error("needs a tap"));

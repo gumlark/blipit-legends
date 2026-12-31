@@ -1,3 +1,4 @@
+import { catcherMaskOf } from "@blipit/league";
 import type { GroundPoint, Vec3 } from "@blipit/scene3d/field/geometry";
 import { yawToward } from "@blipit/scene3d/field/geometry";
 import { getMotionInfo } from "@blipit/scene3d/motion";
@@ -133,6 +134,8 @@ export class ScriptDraft {
     null;
   /** When nothing is at stake and people may fidget. */
   readonly quiet: Span[] = [];
+  /** While the plate umpire brushes home plate. */
+  brushed?: PlayScript["brushed"];
 
   constructor(
     readonly state: State,
@@ -141,7 +144,7 @@ export class ScriptDraft {
   ) {}
 
   add(options: ActorOptions): ActorDraft {
-    const actor = new ActorDraft(options, physiqueOf(this.state, options, this.saved));
+    const actor = new ActorDraft(this.masked(options), physiqueOf(this.state, options, this.saved));
     if (this.movement && options.playerId && options.team !== null) {
       const fit = this.state.playerOverrides?.[options.team]?.[options.playerId]?.physical;
       actor.track.movement =
@@ -149,6 +152,15 @@ export class ScriptDraft {
     }
     this.actors.set(options.role, actor);
     return actor;
+  }
+
+  /** A catcher or a plate umpire with a mask of his own. Nobody picks an umpire's. */
+  private masked(options: ActorOptions): ActorOptions {
+    const { team, playerId, equipment } = options;
+    if (equipment.head !== "mask" || !playerId) return options;
+    const look = team === null ? undefined : this.saved?.[this.state.teams[team]]?.[playerId];
+    if (catcherMaskOf(playerId, look) === "classic") return options;
+    return { ...options, equipment: { ...equipment, head: "hockey" } };
   }
 
   get(role: ActorRole): ActorDraft {
@@ -396,6 +408,7 @@ export class ScriptDraft {
       shots: [...this.shots].sort((a, b) => a.t - b.t),
       hit: this.hit,
       fieldwork: this.fieldwork,
+      ...(this.brushed && { brushed: this.brushed }),
     };
   }
 }

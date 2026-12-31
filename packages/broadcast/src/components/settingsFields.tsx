@@ -1,9 +1,10 @@
 import * as React from "react";
 
 import type { AudioChannel } from "../audio/types";
-import { SelectField, VolumeField } from "./panel/fields";
+import { SelectField, SwitchField, VolumeField } from "./panel/fields";
 import type { BroadcastSettings } from "./settings";
-import { MOTION_OPTIONS, overallVolume } from "./settings";
+import { CAPTION_SIZES, MOTION_OPTIONS, overallVolume } from "./settings";
+import { BoothCaption } from "./shared.styles";
 
 /**
  * Settings that every 3D picture has, for the broadcast's own panel and for batting practice.
@@ -43,6 +44,11 @@ export const ChannelField: React.FunctionComponent<
   );
 };
 
+export const restoreSound = (settings: BroadcastSettings) => ({
+  sound: settings.sound || 1,
+  soundOff: false,
+});
+
 /** Over all the channels. */
 export const SoundField: React.FunctionComponent<Props> = ({ settings, onChange }) => {
   const overall = overallVolume(settings);
@@ -54,14 +60,31 @@ export const SoundField: React.FunctionComponent<Props> = ({ settings, onChange 
       mute={{
         label: "Mute all sound",
         pressed: overall === 0,
-        onClick: () =>
-          onChange(
-            overall === 0 ? { sound: settings.sound || 1, soundOff: false } : { soundOff: true },
-          ),
+        onClick: () => onChange(overall === 0 ? restoreSound(settings) : { soundOff: true }),
       }}
     />
   );
 };
+
+/** What the announcers say, to read. */
+export const CaptionFields: React.FunctionComponent<Props> = ({ settings, onChange }) => (
+  <>
+    <SwitchField
+      label="Captions"
+      checked={settings.captions}
+      onChange={(captions) => onChange({ captions })}
+    />
+    <SelectField
+      label="Caption size"
+      value={settings.captionSize}
+      options={CAPTION_SIZES}
+      onChange={(captionSize) => onChange({ captionSize })}
+    />
+    <BoothCaption $larger={settings.captionSize === "larger"}>
+      <strong>Sample call</strong>Two outs. Runner on second.
+    </BoothCaption>
+  </>
+);
 
 export const MotionField: React.FunctionComponent<Props> = ({ settings, onChange }) => (
   <SelectField

@@ -242,7 +242,7 @@ export const createCharacter = (
         sideburn,
         level,
         quality,
-        hat: hat && { ...hat, lining: remembered(hat.lining), open: spec.head === "cap" },
+        hat: hat && { ...hat, lining: remembered(hat.lining) },
         get shirt() {
           return shirt();
         },

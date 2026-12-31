@@ -25,7 +25,7 @@ const WAYS = [
   { value: true, label: "Flick" },
   { value: false, label: "Tap" },
 ];
-const TITLES = { help: "Batting help", shared: "Picture and sound" } as const;
+const TITLES = { help: "Batting help", shared: "Picture, sound and captions" } as const;
 
 interface Props {
   /** The picture and sound settings of the 3D game. */
@@ -38,37 +38,22 @@ interface Props {
   hasKeyboard: boolean;
   /** Not when the header's menu paused it: that closes when the focus goes elsewhere. */
   takesFocus: boolean;
-  /** What somebody came to change, or the button to go on. */
-  startsAt: "menu" | "level" | false;
   onResume: () => void;
   onLeave: () => void;
 }
 
 /** The practice's own rows, in the panel that the 3D game has for its settings. */
 const PauseMenu: React.FunctionComponent<Props> = (props) => {
-  const {
-    shared,
-    isLoading,
-    team,
-    settings,
-    update,
-    hasKeyboard,
-    takesFocus,
-    startsAt,
-    onResume,
-    onLeave,
-  } = props;
+  const { shared, isLoading, team, settings, update, hasKeyboard, takesFocus, onResume, onLeave } =
+    props;
   const sheet = React.useRef<HTMLElement>(null);
   const { page, setPage, backRef } = usePages<keyof typeof TITLES>(sheet);
   const [focusesFirst] = React.useState(takesFocus);
-  const [first] = React.useState(startsAt);
   const goOn = React.useRef<HTMLButtonElement>(null);
   React.useEffect(() => {
-    if (!focusesFirst) return;
-    const level = sheet.current?.querySelector<HTMLElement>("[data-testid=practice-level]");
-    (first === "level" && level ? level : goOn.current)?.focus({ preventScroll: true });
-  }, [focusesFirst, first]);
-  const { quality, renderScale } = shared.settings;
+    if (focusesFirst) goOn.current?.focus({ preventScroll: true });
+  }, [focusesFirst]);
+  const { quality, renderScale, captions } = shared.settings;
   const title = page ? TITLES[page] : "Paused";
   const escape = React.useRef(onResume);
   escape.current = page ? () => setPage(null) : onResume;
@@ -152,7 +137,7 @@ const PauseMenu: React.FunctionComponent<Props> = (props) => {
               {
                 name: "shared",
                 title: TITLES.shared,
-                now: `${labelOf(QUALITY_OPTIONS, quality)}, ${renderScale}%`,
+                now: `${labelOf(QUALITY_OPTIONS, quality)}, ${renderScale}%. Captions ${captions ? "on" : "off"}`,
               },
             ]}
             onPage={setPage}

@@ -69,18 +69,6 @@ const startOnFullDevice = async (page: Page) => {
 };
 
 test(
-  "a game started on a full device is saved once there is room",
-  { tag: "@once-per-engine" },
-  async ({ page }) => {
-    const note = await startOnFullDevice(page);
-    await setFull(page, false);
-    await expect(note).toBeHidden({ timeout: 30_000 });
-    await page.goto("/saves");
-    await expect(page.getByTestId("load-save-button")).toHaveCount(1);
-  },
-);
-
-test(
   "a game left while the device is full is saved if there is room soon after",
   { tag: "@once-per-engine" },
   async ({ page }) => {

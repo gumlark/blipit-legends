@@ -1,5 +1,7 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 
+import { keepSoundClockRunning } from "./soundClock";
+
 type GamePacing = "realistic" | "brisk" | "fast" | "instant";
 
 /** Set only the pace before the next game mounts. Keep camera, sound and accessibility choices. */
@@ -86,6 +88,7 @@ export async function ensureDemoSeedSuppressed(page: Page): Promise<void> {
 export async function resetAppState(page: Page): Promise<void> {
   await ensureMutedAnnouncementsInit(page);
   await ensureDemoSeedSuppressed(page);
+  await keepSoundClockRunning(page);
 
   const home = page.getByTestId("home-screen");
   const loading = page.getByText("Loading game…");
@@ -160,7 +163,7 @@ export async function openHeaderSettings(page: Page): Promise<Locator> {
   if (await more.isVisible()) await more.click();
   await page.getByTestId("header-settings").click();
   const panel = page.getByTestId("header-panel");
-  await expect(panel.getByLabel("Music volume")).toBeVisible();
+  await expect(panel.getByRole("slider").first()).toBeVisible();
   return panel;
 }
 

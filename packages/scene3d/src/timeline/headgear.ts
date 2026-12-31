@@ -2,11 +2,21 @@ import type { Vec3 } from "../field/geometry";
 import { mix, slerp, smooth } from "../motion/vec";
 import { comingLoose, fallenAt, LOOSENS } from "./fall";
 import type { ActorTrack, Lying } from "./types";
-import { comingOn, type Gear, inHand, onHim, type Placed, SETTLES } from "./worn";
+import {
+  comingOn,
+  type Gear,
+  goingOff,
+  inHand,
+  isMask,
+  LIFTS,
+  onHim,
+  type Placed,
+  SETTLES,
+} from "./worn";
 
 export { canFall, fallenAt, workOnFall } from "./fall";
 export { handInRapier } from "./startedRapier";
-export { CENTER, type Gear, gripOn } from "./worn";
+export { CENTER, type Gear, gripOn, isMask } from "./worn";
 
 /** Where a mask or hat is that nobody wears, and which way it is turned. */
 export interface Loose extends Lying {
@@ -14,7 +24,7 @@ export interface Loose extends Lying {
   scale: number;
 }
 
-type Worn = "cap" | "helmet" | "mask" | "shell" | "none";
+type Worn = Gear | "shell" | "none";
 
 /** Where somebody's head is. */
 export const headPoint = (track: ActorTrack, t: number): Vec3 => onHim(track, t, "cap").at;
@@ -30,7 +40,7 @@ const isWorn = (track: ActorTrack, t: number): boolean =>
   t >= (track.headgear?.on ?? Infinity) || t < leavesAt(track);
 
 export const isMasked = (track: ActorTrack, t: number): boolean =>
-  track.equipment.head === "mask" && isWorn(track, t);
+  isMask(track.equipment.head) && isWorn(track, t);
 
 /** What somebody has on their head at that moment. */
 export const headAt = (track: ActorTrack, t: number): Worn => {
@@ -59,8 +69,10 @@ export const looseGear = (track: ActorTrack, t: number): Loose | null => {
   if (lies && t < taken) return { ...lies, scale };
   if (thrown && t >= thrown.t) return { ...fallenAt(track, t), scale };
   if (thrown && headgear.taken === undefined) return { ...comingLoose(track, t), scale };
+  if ((thrown || headgear.hand) && t - taken < LIFTS)
+    return { ...onHim(track, t, gear, goingOff(gear, t - taken)), scale };
   // Taken off to wipe a forehead, it leaves the head the way it goes back on.
-  const since = lies || thrown ? Infinity : t - taken;
+  const since = lies || thrown || headgear.hand ? Infinity : t - taken;
   if (since < SETTLES) {
     const leaves = onHim(track, t, gear, comingOn(gear, since));
     const share = smooth((since - SETTLES + HANDS_OVER) / HANDS_OVER);

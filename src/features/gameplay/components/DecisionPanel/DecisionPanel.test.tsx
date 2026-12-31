@@ -4,6 +4,7 @@ import { reportDecisions } from "@feat/gameplay/analytics/managerDecisions";
 import { reportCommand } from "@feat/gameplay/analytics/timePlayed";
 import type { ContextValue, DecisionType } from "@feat/gameplay/context/index";
 import { GameContext } from "@feat/gameplay/context/index";
+import { playDecisionChime } from "@feat/gameplay/utils/announce";
 import { sendEvent } from "@shared/utils/analytics";
 import { act, fireEvent, render, renderHook, screen } from "@testing-library/react";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -476,6 +477,23 @@ describe("DecisionPanel — service worker notification paths", () => {
     );
   });
 
+  it("chimes once for a question, and closes its notification with the answer", async () => {
+    const asked = makeContextValue({ pendingDecision: { kind: "bunt" } });
+    const show = (value: ContextValue) => (
+      <GameContext.Provider value={value}>
+        <DecisionPanel strategy="balanced" />
+      </GameContext.Provider>
+    );
+    const { rerender } = render(show(asked));
+    // The page is drawn again, as at every tick of the clock.
+    rerender(show({ ...asked }));
+    expect(playDecisionChime).toHaveBeenCalledOnce();
+    mockNotifs[0].close.mockClear();
+    await act(async () => rerender(show({ ...asked, pendingDecision: null })));
+    expect(mockNotifs[0].close).toHaveBeenCalled();
+    expect(playDecisionChime).toHaveBeenCalledOnce();
+  });
+
   it("handles steal SW notification action", () => {
     const dispatch = vi.fn();
     const decision: DecisionType = { kind: "steal", base: 0, successPct: 80 };
@@ -664,26 +682,32 @@ describe("DecisionPanel — service worker notification paths", () => {
     expect(screen.queryByTestId("manager-decision-panel")).toBeNull();
   });
 
-  it("re-sends notification on visibilitychange when tab becomes hidden", async () => {
-    await act(async () => {
-      renderWithContext(
-        <DecisionPanel strategy="balanced" />,
-        makeContextValue({ pendingDecision: { kind: "bunt" } }),
+  it.each(["bunt", "ibb"] as const)(
+    "re-sends the %s notification when the tab becomes hidden",
+    async (kind) => {
+      await act(async () => {
+        renderWithContext(
+          <DecisionPanel strategy="balanced" />,
+          makeContextValue({ pendingDecision: { kind } }),
+        );
+      });
+      mockReg.showNotification.mockClear();
+      // Simulate the tab becoming hidden
+      Object.defineProperty(document, "hidden", { value: true, configurable: true });
+      act(() => {
+        document.dispatchEvent(new Event("visibilitychange"));
+      });
+      // Give the SW promise time to settle
+      await act(async () => {
+        await new Promise((r) => setTimeout(r, 10));
+      });
+      Object.defineProperty(document, "hidden", { value: false, configurable: true });
+      expect(mockReg.showNotification).toHaveBeenCalledWith(
+        expect.any(String),
+        expect.objectContaining({ data: expect.objectContaining({ decision: { kind } }) }),
       );
-    });
-    mockReg.showNotification.mockClear();
-    // Simulate the tab becoming hidden
-    Object.defineProperty(document, "hidden", { value: true, configurable: true });
-    act(() => {
-      document.dispatchEvent(new Event("visibilitychange"));
-    });
-    // Give the SW promise time to settle
-    await act(async () => {
-      await new Promise((r) => setTimeout(r, 10));
-    });
-    Object.defineProperty(document, "hidden", { value: false, configurable: true });
-    expect(mockReg.showNotification).toHaveBeenCalled();
-  });
+    },
+  );
 });
 
 describe("DecisionPanel — closes notification", () => {

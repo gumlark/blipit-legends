@@ -1,9 +1,8 @@
 import * as React from "react";
 
 import {
+  channelVolume,
   DEFAULT_BROADCAST_SETTINGS,
-  effectiveVolume,
-  overallVolume,
   settingsForPresentation,
   useBroadcastSettings,
 } from "@blipit/broadcast/components/settings";
@@ -74,16 +73,12 @@ function RadioRows(props: Props) {
     toggle: () => void,
     change: Props["onMusicVolumeChange"],
   ) => {
-    if (effectiveVolume(field, key) > 0) return { level: master, toggle, change };
+    if (channelVolume(field, key) > 0) return { level: master, toggle, change };
     // Only the user turning this channel up can lift a saved mute or a zero fader.
     const restore = () => {
       const level = saved.volumes[key] || DEFAULT_BROADCAST_SETTINGS.volumes[key];
       update({
         volumes: { ...saved.volumes, [key]: level },
-        ...(overallVolume(saved) === 0 && {
-          sound: saved.sound || DEFAULT_BROADCAST_SETTINGS.sound,
-          soundOff: false,
-        }),
         muted: { ...saved.muted, [key]: false },
         ...(key === "booth" && {
           announcers: { ...saved.announcers, radio: field.commentary },

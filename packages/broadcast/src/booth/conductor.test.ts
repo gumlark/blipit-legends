@@ -96,6 +96,49 @@ describe("booth conductor", () => {
     expect(captions.filter(Boolean)).toEqual(said);
   });
 
+  it("saves the next hitter for the return from a break, with a clean caption and a pausable clock", async () => {
+    const { booth, plan, said, captions } = setUp([
+      {
+        half_break: [line("One to nothing."), { ...line("Here's Young."), startMs: 9000 }],
+      },
+    ]);
+    plan(1, 16);
+    booth.cue(1, "half_break");
+    await pass(3000);
+    expect(said).toEqual(["One to nothing."]);
+    expect(captions.at(-1)).toBeNull();
+    booth.setPaused(true);
+    await pass(10000);
+    booth.setPaused(false);
+    await pass(5999);
+    expect(said).toHaveLength(1);
+    await pass(1);
+    expect(said).toEqual(["One to nothing.", "Here's Young."]);
+  });
+
+  it.each(["flush", "windup"] as const)(
+    "drops a pending introduction on %s even without a windup line",
+    async (action) => {
+      const { booth, plan, said } = setUp([
+        {
+          matchup: [{ ...line("Here's Young."), startMs: 4500 }],
+          windup: [],
+          result: [line("Ball one.", 10)],
+        },
+      ]);
+      plan(1);
+      booth.cue(1, "matchup");
+      await pass(3000);
+      if (action === "flush") booth.flush();
+      else {
+        booth.cue(1, "windup");
+        booth.cue(1, "result");
+      }
+      await pass(8000);
+      expect(said).toEqual(action === "flush" ? [] : ["Ball one."]);
+    },
+  );
+
   it("knows whether something is still to be said", async () => {
     const { booth, plan } = setUp([{ windup: [line("Deals.")], result: [line("Gone!", 10)] }]);
     expect(booth.expects(1, "Gone!")).toBe(false);

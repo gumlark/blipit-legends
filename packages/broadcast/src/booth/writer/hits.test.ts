@@ -1,43 +1,43 @@
-import type { PitchEvent } from "@feat/gameplay/context/playEvents";
-import { beforeAll, describe, expect, it } from "vitest";
+import type { PitchEvent, RecordedPitch } from "@feat/gameplay/context/playEvents";
+import { describe, expect, it } from "vitest";
 
-import { playEngineGame } from "@test/helpers/engineBroadcast";
-
-import {
-  fellBetween,
-  firstToThird,
-  isHit,
-  outOnHit,
-  throwToThird,
-  whereOut,
-} from "../../timeline/onHits";
+import type { HandPitch } from "../../testing/handPlays.testHelper";
+import { handPitch, handState, move, withRunners } from "../../testing/handPlays.testHelper";
+import { fellBetween, whereOut } from "../../timeline/onHits";
 import { significanceOf } from "../../timeline/significance";
 import { hitReaction } from "./hits";
 import { createCommentaryWriter } from "./index";
 import { FELL_BETWEEN, FIRST_TO_THIRD, HIT_REACTION, OUT_ON_HIT } from "./phrases/hits";
 
-const quiet = (e: PitchEvent) => !e.runs && !e.endsGame;
-const isFirstToThird = (e: PitchEvent) => quiet(e) && firstToThird(e) && !outOnHit(e);
+const onFirst = withRunners(handState(), [true, false, false]);
+const onSecond = withRunners(handState(), [false, true, false]);
+const batter = onFirst.lineupOrder[0][0];
+const runner = onFirst.baseRunnerIds[0]!;
 
-let hits: PitchEvent[];
-beforeAll(async () => {
-  const games: PitchEvent[] = [];
-  // Some plays are rare, so the games with a runner thrown out on a hit come first. Any change to
-  // the engine deals other games, and then it plays on until there are enough of each.
-  const seeds = new Set([9, 40, 43, ...Array.from({ length: 120 }, (_, i) => i + 1)]);
-  const enough = () =>
-    games.filter((e) => typeof outOnHit(e)?.from === "number").length > 2 &&
-    games.filter(isFirstToThird).length > 5 &&
-    games.filter((e) => quiet(e) && fellBetween(e)).length > 2;
-  let played = 0;
-  for (const seed of seeds) {
-    if (played >= 16 && enough()) break;
-    for (const event of await playEngineGame(seed))
-      if (event.kind === "pitch" && isHit(event)) games.push(event);
-    played++;
-  }
-  hits = games;
-}, 60_000);
+const tookThird = (more: HandPitch = {}): PitchEvent => {
+  const { before = onFirst } = more;
+  return handPitch({
+    before,
+    result: "single",
+    moves: [move(before, 0, 2), move(before, "batter", 0)],
+    ...more,
+  });
+};
+const threwToThird: Partial<RecordedPitch> = {
+  steps: [{ n: 1, pitchNo: 1, type: "threw", by: "right-fielder", to: 3, tick: 200 }],
+};
+/** The runner from first was out there. */
+const runnerOut = (outAt?: 1 | 2 | 3, more: HandPitch = {}): PitchEvent => {
+  const { before = onFirst } = more;
+  return handPitch({
+    before,
+    result: "single",
+    moves: [move(before, 0, "out", outAt), move(before, "batter", 0)],
+    ...more,
+  });
+};
+const stretching = (result: "single" | "double", outAt: 1 | 2): PitchEvent =>
+  handPitch({ result, moves: [move(handState(), "batter", "out", outAt)] });
 
 const words = (event: PitchEvent, beat: "result" | "aftermath" = "result", available = 7) => {
   const writer = createCommentaryWriter();
@@ -58,106 +58,176 @@ const words = (event: PitchEvent, beat: "result" | "aftermath" = "result", avail
 const anyOf = (text: string, bank: readonly string[]) =>
   bank.some((line) => text.includes(line.replace(/^(.*\{\w+\} |\{\w+\})/, "")));
 
+/** A soft liner that lands 60 metres out, 75 ticks after it was hit, with these fielders near. */
+const dropped = (
+  fielders: { from: [number, number]; to: [number, number] }[],
+  more: HandPitch = {},
+): PitchEvent => {
+  const row = (when: "from" | "to") =>
+    [...fielders.flatMap((one) => one[when]), 0, 1, -60].map((metres) => metres * 100);
+  return handPitch({
+    result: "single",
+    ...more,
+    recorded: {
+      path: {
+        startTick: 0,
+        points: [
+          [0, 0, 1, 0],
+          [75, 0, 0, -60],
+        ],
+        lands: 75,
+        leaves: null,
+      },
+      track: {
+        every: 75,
+        from: 0,
+        who: fielders.map((_, i) => `fielder-${i}`),
+        rows: [row("from"), row("to")],
+      },
+    },
+  });
+};
+const shortstop = { from: [-6, -45], to: [-1, -57] } as {
+  from: [number, number];
+  to: [number, number];
+};
+const centerFielder: typeof shortstop = { from: [2, -85], to: [1, -64] };
+
 describe("a base hit with more to it", () => {
   it("tells of a runner who goes from first to third", () => {
-    const took = hits.filter(isFirstToThird);
-    expect(took.length).toBeGreaterThan(5);
-    for (const event of took) {
-      const bank = throwToThird(event) ? FIRST_TO_THIRD.throw : FIRST_TO_THIRD.any;
-      expect(anyOf(words(event), bank), words(event)).toBe(true);
-    }
+    expect(anyOf(words(tookThird()), FIRST_TO_THIRD.any)).toBe(true);
+    const event = tookThird({ recorded: threwToThird });
+    expect(anyOf(words(event), FIRST_TO_THIRD.throw)).toBe(true);
   });
 
-  it("tells who was out on the bases, also when it ends the inning or a run came in", () => {
-    const outs = hits.filter((e) => outOnHit(e) && !e.endsGame);
-    expect(outs.length).toBeGreaterThan(1);
-    const banks = [
-      ...Object.values(OUT_ON_HIT.stretching).flat(),
-      ...Object.values(OUT_ON_HIT.runner).flat(),
-      ...OUT_ON_HIT.anywhere,
-    ];
-    for (const event of outs)
-      // A run gets the 3D view to wait longer, so there is time for both.
-      for (const available of event.runs ? [7] : [3, 7]) {
-        const said = words(event, "result", available);
-        expect(anyOf(said, banks), `${available} ${said}`).toBe(true);
-      }
+  it.each([
+    ["the batter at second", stretching("single", 1), OUT_ON_HIT.stretching.second],
+    ["the batter at third", stretching("double", 2), OUT_ON_HIT.stretching.third],
+    ["a runner at third", runnerOut(2), OUT_ON_HIT.runner.third],
+    ["a runner at the plate", runnerOut(3), OUT_ON_HIT.runner.home],
+    [
+      "a runner for the third out",
+      runnerOut(2, { before: { ...onFirst, outs: 2 } }),
+      OUT_ON_HIT.runner.third,
+    ],
+    ["a runner nobody knows where", runnerOut(), OUT_ON_HIT.anywhere],
+  ])("tells who was out on the bases, %s", (_, event, bank) => {
+    for (const available of [3, 7])
+      expect(anyOf(words(event, "result", available), bank), `${available}`).toBe(true);
   });
 
-  it("puts an out at the base where it was, by where the runner was tagged", () => {
-    const runners = hits.filter((e) => typeof outOnHit(e)?.from === "number");
-    expect(runners.length).toBeGreaterThan(2);
-    for (const event of runners) {
-      const at = whereOut(event, outOnHit(event)!);
-      // To second only for one who went too far and was caught on his way back.
-      const bags = event.recorded!.steps.flatMap((s) =>
-        s.type === "threw" && typeof s.to === "number" ? [s.to] : [],
-      );
-      const bag = bags.at(-1)!;
-      expect(at).toBe(bag - 1);
-      const bank = OUT_ON_HIT.runner[bag === 4 ? "home" : bag === 3 ? "third" : "second"];
-      expect(anyOf(words(event), bank)).toBe(true);
-    }
-    const stretching = hits.filter((e) => outOnHit(e)?.from === "batter");
-    for (const event of stretching) expect(whereOut(event, outOnHit(event)!)).toBe(1);
+  it.each([3, 7])("calls the final tag and names the winner in a %i-second gap", (seconds) => {
+    const event = runnerOut(2, { before: { ...onFirst, inning: 9, outs: 2, score: [0, 1] } });
+    expect(event.endsGame).toBe(true);
+    const said = words(event, "result", seconds);
+    expect(anyOf(said, OUT_ON_HIT.runner.third), said).toBe(true);
+    expect(said).toMatch(/Foxes.*win/i);
+  });
+
+  it("tells of the out behind a run too", () => {
+    const event = handPitch({
+      before: onSecond,
+      result: "single",
+      moves: [move(onSecond, 1, "home"), move(onSecond, "batter", "out", 1)],
+    });
+    expect(anyOf(words(event), OUT_ON_HIT.stretching.second)).toBe(true);
+  });
+
+  it.each<[where: string, x: number, z: number, at: ReturnType<typeof whereOut>, bank: string[]]>([
+    ["the plate", 0.5, -0.5, 3, OUT_ON_HIT.runner.home],
+    ["third", -18.5, -19, 2, OUT_ON_HIT.runner.third],
+    ["no base", -9.7, -9.7, "between", OUT_ON_HIT.between],
+  ])("puts an out at %s there, by where the runner was tagged", (_, x, z, at, bank) => {
+    const event = runnerOut(undefined, {
+      recorded: {
+        steps: [
+          {
+            n: 1,
+            pitchNo: 1,
+            type: "out",
+            out: { id: runner, how: "tag", credit: [], at: null, tick: 300 },
+          },
+        ],
+        track: {
+          every: 100,
+          from: 0,
+          who: [batter, runner],
+          rows: [0, 1, 2, 3].map((i) => [
+            0,
+            0,
+            i === 3 ? x * 100 : 0,
+            i === 3 ? z * 100 : 0,
+            0,
+            0,
+            0,
+          ]),
+        },
+      },
+    });
+    expect(whereOut(event, event.moves[0])).toBe(at);
+    expect(anyOf(words(event), bank)).toBe(true);
   });
 
   it("tells of the out also when it ends the game", () => {
-    const outs = hits.filter((e) => outOnHit(e) && !e.runs);
-    const banks = [...Object.values(OUT_ON_HIT.stretching), ...Object.values(OUT_ON_HIT.runner)];
-    for (const event of outs) {
-      const after = { ...event.after, score: [0, 3] as [number, number], gameOver: true };
-      const last = { ...event, after, battingTeam: 0 as const, endsHalf: true, endsGame: true };
-      const said = words(last);
-      expect(anyOf(said, banks.flat()), said).toBe(true);
+    const before = {
+      ...onFirst,
+      inning: 9,
+      atBat: 0 as const,
+      outs: 2,
+      score: [0, 3] as [number, number],
+    };
+    for (let game = 0; game < 12; game++) {
+      const event = runnerOut(2, { before: { ...before, gameInstanceId: `game-${game}` } });
+      expect(event.endsGame).toBe(true);
+      expect(anyOf(words(event), OUT_ON_HIT.runner.third)).toBe(true);
+      // With time for both.
+      const said = words(event, "result", 12);
+      expect(anyOf(said, OUT_ON_HIT.runner.third), said).toBe(true);
       expect(said).toMatch(/(win|over|game)[^.!]*[.!]$/i);
     }
   });
 
   it("promises nothing from a fly ball with two outs", () => {
-    const base = hits.find((e) => quiet(e) && firstToThird(e))!;
-    const bank = (outs: number) =>
-      hitReaction({ ...base, endsHalf: false, after: { ...base.after, outs } })?.tokens.ifFlyScores;
-    expect(bank(1)).toBeDefined();
-    expect(bank(2)).toBeUndefined();
-  });
-
-  it("names the base a runner was out at, and no base when nobody knows it", () => {
-    const single = hits.find((e) => e.result === "single" && quiet(e) && !e.endsHalf)!;
-    const out = (outAt?: 1 | 2 | 3): PitchEvent => ({
-      ...single,
-      outs: 1,
-      recorded: undefined,
-      moves: [{ playerId: null, from: 0, to: "out", ...(outAt && { outAt }) }],
-    });
-    expect(words(out(2))).toMatch(/third/);
-    expect(words(out(3))).toMatch(/plate|home/);
-    expect(anyOf(words(out()), OUT_ON_HIT.anywhere)).toBe(true);
+    const flyScores = (outs: number) =>
+      hitReaction(tookThird({ before: { ...onFirst, outs } }))?.tokens.ifFlyScores;
+    expect(flyScores(1)).toBeDefined();
+    expect(flyScores(2)).toBeUndefined();
   });
 
   it("sees a ball drop between two fielders, and only then", () => {
-    const between = hits.filter((e) => quiet(e) && fellBetween(e));
-    expect(between.length).toBeGreaterThan(2);
-    expect(between.length).toBeLessThan(hits.length / 20);
     const bank = Object.values(FELL_BETWEEN).flat();
-    for (const event of between) {
-      expect(event.contact).not.toMatch(/grounder|bunt/);
+    const both = [shortstop, centerFielder];
+    for (const result of ["single", "double"] as const) {
+      const event = dropped(both, { result });
+      expect(fellBetween(event)).toBe(true);
       expect(anyOf(words(event), bank)).toBe(true);
     }
-    for (const event of hits.filter((e) => !fellBetween(e)))
+    const standing = { ...shortstop, from: shortstop.to };
+    for (const event of [
+      dropped([centerFielder]),
+      dropped([standing, centerFielder]),
+      // On the same side of the ball.
+      dropped([{ from: [6, -85], to: [2, -64] }, centerFielder]),
+      dropped(both, { contact: "hard_grounder" }),
+      handPitch({ result: "single" }),
+    ]) {
+      expect(fellBetween(event)).toBe(false);
       expect(anyOf(words(event), bank)).toBe(false);
+    }
   });
 
   it("keeps still about all of it on an ordinary hit", () => {
     const banks = [...Object.values(FIRST_TO_THIRD).flat(), ...OUT_ON_HIT.anywhere];
-    const plain = hits.filter((e) => !firstToThird(e) && !outOnHit(e));
-    for (const event of plain) expect(anyOf(words(event), banks)).toBe(false);
+    for (const before of [handState(), onFirst, onSecond])
+      for (const result of ["single", "double", "triple"] as const)
+        expect(anyOf(words(handPitch({ before, result })), banks)).toBe(false);
   });
 
-  it("gives Jim something to say about it", () => {
-    const odd = hits.filter((e) => quiet(e) && (fellBetween(e) || firstToThird(e)));
-    const bank = Object.values(HIT_REACTION).flat();
-    const said = odd.filter((event) => anyOf(words(event, "aftermath"), bank));
-    expect(said.length).toBeGreaterThan(odd.length / 2);
+  it.each([
+    ["the extra base", tookThird(), HIT_REACTION.firstToThird],
+    ["the out", runnerOut(2), HIT_REACTION.thrownOut],
+    ["the ball nobody took", dropped([shortstop, centerFielder]), HIT_REACTION.fellBetween],
+  ])("gives Jim something to say about %s", (_, event, bank) => {
+    expect(anyOf(words(event, "aftermath"), bank)).toBe(true);
   });
 });

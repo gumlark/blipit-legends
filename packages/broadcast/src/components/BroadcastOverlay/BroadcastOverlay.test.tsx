@@ -4,6 +4,7 @@ import type { PregameBoard } from "@blipit/scene3d/timeline/types";
 import type { ContextValue, DecisionType, PlayEvent, State } from "@feat/gameplay/context/index";
 import { GameContext } from "@feat/gameplay/context/index";
 import { DEFAULT_MANAGER_DECISION_VALUES } from "@feat/gameplay/context/managerDecisionValues";
+import type { PitchRecord } from "@feat/gameplay/context/pitchLocation";
 import { isFreeSpaceOpen, setFreeSpaceOpen } from "@feat/space/freeSpace";
 import { theme } from "@shared/theme";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
@@ -11,14 +12,14 @@ import { ThemeProvider } from "styled-components";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { dismissUnsaved, watchOpening } from "@storage/deviceSpace";
-import { makeMatchupState, playGame } from "@test/helpers/broadcast";
 
 import type { BoothLine } from "../../booth/types";
 import { TV_SHOWS } from "../../booth/writer/phrases/promos";
 import type { ClipView } from "../../director/Director";
-import type { Highlight } from "../../highlights/bestPlays";
 import { describeHighlight } from "../../highlights/describe";
-import { buildPlayScript } from "../../timeline/buildScript";
+import { story, THIRD } from "../../highlights/story.testHelper";
+import { handChange, handPitch, handState, withRunners } from "../../testing/handPlays.testHelper";
+import type { PlayScript } from "../../timeline/playScript";
 import type { BroadcastOverlayProps, MoreItem } from "../props";
 import { scorebugView } from "../scorebugView";
 import { DEFAULT_BROADCAST_SETTINGS } from "../settings";
@@ -91,7 +92,7 @@ const setup = (
   const ui = (nextState: Partial<ContextValue>, nextProps: Partial<BroadcastOverlayProps>) => (
     <ThemeProvider theme={theme}>
       <GameContext.Provider
-        value={{ ...makeMatchupState(), log: [], dispatchLog: vi.fn(), dispatch, ...nextState }}
+        value={{ ...handState(), log: [], dispatchLog: vi.fn(), dispatch, ...nextState }}
       >
         <BroadcastOverlay {...props} {...nextProps} />
       </GameContext.Provider>
@@ -288,16 +289,11 @@ describe("scorebug", () => {
   });
 
   it("shows a pitch's speed before its outcome, and nothing where none was measured", () => {
-    const pitch = playGame(3).events.find((e) => e.kind === "pitch" && e.outcome === "in_play")!;
+    const pitch = handPitch({ result: "ground_out" });
+    const reading = { pitch: "changeup", milesPerHour: 84 } as const;
     const measured = {
       ...pitch,
-      after: {
-        ...pitch.after,
-        atBatPitches: pitch.after.atBatPitches!.map((one) => ({
-          ...one,
-          reading: { pitch: "changeup" as const, milesPerHour: 84 },
-        })),
-      },
+      after: { ...pitch.after, atBatPitches: [{ reading } as PitchRecord] },
     };
     const { update } = setup(pitch.before, { thrown: measured });
     expect(screen.getByTestId("bug-pitch")).toHaveTextContent("Last pitch: 84 mph Changeup");
@@ -307,7 +303,7 @@ describe("scorebug", () => {
   });
 
   it("shows the whole situation and names the runners on request", () => {
-    const { lineupOrder } = makeMatchupState();
+    const { lineupOrder } = handState();
     setup({
       score: [12, 10],
       inning: 11,
@@ -351,10 +347,12 @@ describe("scorebug", () => {
 });
 
 describe("graphics", () => {
-  const { events } = playGame(2);
-  const ender = events.find(
-    (e) => e.kind === "pitch" && e.endsHalf && !e.endsGame && e.result !== null,
-  ) as PlayEvent;
+  const twoOut = handState({ outs: 2, pitcherPitchCount: [0, 14] });
+  // A run on the last out, so that its card stays longer.
+  const ender = handPitch({
+    ...{ before: withRunners(twoOut, [false, true, true]), result: "single", runs: 1 },
+    outs: 1,
+  });
 
   it("runs the play, the line score and who is due up in order", () => {
     setup(ender.after, { revealed: ender });
@@ -421,9 +419,7 @@ describe("graphics", () => {
   );
 
   it("does not introduce the next hitter until the last one has reached first", () => {
-    const walk = events.find(
-      (e) => e.kind === "pitch" && e.result === "walk" && !e.endsGame,
-    ) as PlayEvent;
+    const walk = handPitch({ result: "walk" });
     const { update, props } = setup(walk.after, { revealed: walk });
     const walking = { revealed: walk, playback: { ...props.playback, unfolding: true } };
     update(walk.after, walking);
@@ -450,7 +446,7 @@ describe("graphics", () => {
     const settings = { ...DEFAULT_BROADCAST_SETTINGS, pacing: "instant" as const };
     const { update } = setup(ender.after, { revealed: ender, settings });
     expect(graphicKind()).toBeNull();
-    const pitch = events.find((e) => e.kind === "pitch" && e.result === null)!;
+    const pitch = handPitch({ outcome: "ball" });
     update(pitch.after, { revealed: pitch, settings: { ...settings, pacing: "fast" } });
     expect(graphicKind()).toBeNull();
     update(pitch.after, { revealed: pitch, settings: { ...settings, pacing: "realistic" } });
@@ -475,7 +471,7 @@ describe("opening", () => {
   });
 
   it("presents the teams and both lineups, then the first hitter once the first play is on", async () => {
-    const start = makeMatchupState();
+    const start = handState();
     const leadoff = start.lineupOrder[0][0];
     store.getCareerStats.mockResolvedValue({ [leadoff]: batting });
     store.getPlayerCareerPitching.mockImplementation((id: string) =>
@@ -520,7 +516,7 @@ describe("opening", () => {
   });
 
   it("leaves out averages over a handful of at-bats", async () => {
-    const start = makeMatchupState();
+    const start = handState();
     store.getCareerStats.mockResolvedValue({
       [start.lineupOrder[0][0]]: { ...batting, atBats: 19 },
     });
@@ -537,8 +533,7 @@ describe("opening", () => {
   });
 
   it("shows a manager's move, then goes on with the new player in the lineup", () => {
-    const start = makeMatchupState();
-    const [out] = start.lineupOrder[0];
+    const start = handState();
     const [sub] = start.rosterBench[0];
     const after = {
       ...start,
@@ -551,8 +546,8 @@ describe("opening", () => {
     const lineup = showing({ kind: "lineup", team: 0, page: 0 });
     const { update } = setup(start, lineup);
     expect(card()).not.toHaveTextContent("Walsh");
-    const move = { kind: "pinch_hitter", seq: 1, team: 0, inId: sub, outId: out };
-    const revealed = { ...move, before: start, after } as unknown as PlayEvent;
+    const revealed = { ...handChange(start, "pinch_hitter"), after };
+    expect(revealed).toMatchObject({ inId: sub });
     update(after, { ...lineup, revealed });
     expect(graphicKind()).toBe("roster");
     act(() => vi.advanceTimersByTime(6100));
@@ -561,15 +556,7 @@ describe("opening", () => {
   });
 
   it("keeps career numbers for after a decision, and changes a matchup in place", async () => {
-    const { events } = playGame(2);
-    const play = events.find(
-      (e) =>
-        e.kind === "pitch" &&
-        e.result !== null &&
-        !e.endsHalf &&
-        e.inning === 1 &&
-        e.after.atBat === 0,
-    ) as PlayEvent;
+    const play = handPitch({ result: "strikeout" });
     let read = (_: unknown) => {};
     store.getCareerStats.mockReturnValue(new Promise((resolve) => (read = resolve)));
     const { update } = setup(play.after, { revealed: play });
@@ -589,7 +576,7 @@ describe("opening", () => {
   });
 
   it("reads careers once, whoever is on the mound", async () => {
-    const start = makeMatchupState();
+    const start = handState();
     const { update } = setup(start);
     const reads = store.getCareerStats.mock.calls.length;
     const [starter] = start.rosterPitchers[1];
@@ -636,6 +623,58 @@ describe("manager decisions", () => {
     expect(dispatch).toHaveBeenCalledWith(action);
   });
 
+  const bench = { kind: "pinch_hitter", candidates, teamIdx: 0, lineupIdx: 3 } as const;
+  const empty = { ...bench, candidates: [] };
+  const prompts: DecisionType[] = [
+    { kind: "steal", ...steal },
+    { kind: "bunt" },
+    { kind: "count30" },
+    { kind: "count02" },
+    { kind: "ibb" },
+    bench,
+    empty,
+  ];
+  it.each(prompts)("skips only the current question for %j", (pendingDecision) => {
+    const { dispatch } = setup({ pendingDecision });
+    press(/^Skip$/i);
+    expect(dispatch.mock.calls).toEqual([[{ type: "skip_decision" }]]);
+  });
+
+  it.each(["balanced", "aggressive", "patient", "contact", "power"] as const)(
+    "uses the %s strategy when the bench is empty",
+    (style) => {
+      const { dispatch } = setup({ pendingDecision: empty });
+      press(new RegExp("^" + style, "i"));
+      expect(dispatch.mock.calls).toEqual([
+        [{ type: "set_pinch_hitter_strategy", payload: style }],
+      ]);
+    },
+  );
+
+  it("holds the countdown during a replay and resumes at the same second", () => {
+    const pendingDecision: DecisionType = { kind: "bunt" };
+    const { update, dispatch } = setup({ pendingDecision });
+    const clock = () =>
+      screen.getByRole("progressbar", { name: /Decision countdown/ }).getAttribute("aria-valuenow");
+    act(() => vi.advanceTimersByTime(2000));
+    const left = clock();
+    expect(left).toBe("8");
+    update(
+      { pendingDecision },
+      {
+        replay: { position: 0.4, onSeek: vi.fn(), rate: 1, onRateChange: vi.fn(), onExit: vi.fn() },
+      },
+    );
+    expect(screen.getByText("timer paused")).toBeVisible();
+    act(() => vi.advanceTimersByTime(11000));
+    expect(clock()).toBe(left);
+    expect(dispatch).not.toHaveBeenCalled();
+    update({ pendingDecision });
+    expect(screen.getByText("auto-skip 8s")).toBeVisible();
+    act(() => vi.advanceTimersByTime(8000));
+    expect(dispatch).toHaveBeenCalledWith({ type: "skip_decision" });
+  });
+
   it("times out only while the decision can be seen", () => {
     const pendingDecision: DecisionType = { kind: "bunt" };
     const { dispatch, update, props } = setup({ pendingDecision });
@@ -644,7 +683,11 @@ describe("manager decisions", () => {
     update({ pendingDecision });
     Object.defineProperty(document, "hidden", { value: true, configurable: true });
     act(() => void document.dispatchEvent(new Event("visibilitychange")));
+    expect(screen.getByText("timer paused")).toBeVisible();
+    const timer = screen.getByRole("progressbar", { name: /Decision countdown/ });
+    const left = timer.getAttribute("aria-valuenow");
     act(() => vi.advanceTimersByTime(30_000));
+    expect(timer).toHaveAttribute("aria-valuenow", left);
     expect(dispatch).not.toHaveBeenCalled();
     Object.defineProperty(document, "hidden", { value: false, configurable: true });
     act(() => void document.dispatchEvent(new Event("visibilitychange")));
@@ -741,7 +784,11 @@ describe("manager decisions", () => {
       { manager: { controls: null, tuning: { ...tuning, spectatorMode: true } } },
     );
     expect(screen.queryByTestId("manager-decision-panel")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Manager" })).toBeNull();
     press("Simulation");
+    expect(screen.getByRole("heading", { name: "Simulation" })).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Substitution" })).toBeNull();
+    expect(screen.getByTestId("manager-decision-tuning-container")).toBeVisible();
     expect(screen.getByTestId("manager-decision-tuning-toggle")).toBeInTheDocument();
     expect(screen.queryByTestId("manager-mode-toggle")).toBeNull();
   });
@@ -938,7 +985,8 @@ describe("controls", () => {
     expect(props.onSettingsChange).toHaveBeenLastCalledWith({ soundOff: true });
     update({}, { settings: { ...DEFAULT_BROADCAST_SETTINGS, sound: 0.4, soundOff: true } });
     expect(screen.getByLabelText("Sound volume")).toHaveValue("0");
-    expect(screen.getByLabelText("Announcers")).toHaveValue("television");
+    expect(screen.getByLabelText("Announcers")).toHaveDisplayValue("BlipIt Broadcast");
+    expect(screen.getByText("Walt and Jim call the game on TV and Radio.")).toBeVisible();
     press("Mute all sound");
     expect(props.onSettingsChange).toHaveBeenLastCalledWith({ sound: 0.4, soundOff: false });
     fireEvent.change(screen.getByLabelText("Sound volume"), { target: { value: "25" } });
@@ -1254,11 +1302,18 @@ describe("through somebody's eyes", () => {
   });
 });
 
-describe("final card", () => {
-  const { events, final } = playGame(5);
+const over = story(
+  { inning: 5, atBat: 1, score: [0, 0], result: "single", on: THIRD },
+  { inning: 9, atBat: 0, score: [0, 1], result: "strikeout", already: 2 },
+);
+const [scored, last] = over;
+const final = last.after;
+/** All that the overlay reads of it. */
+const scoredScript = { event: scored } satisfies Pick<PlayScript, "event"> as PlayScript;
 
+describe("final card", () => {
   it("keeps the final score and card when leaving Instant after the last play", () => {
-    const revealed = events[events.length - 1];
+    const revealed = last;
     const settings = { ...DEFAULT_BROADCAST_SETTINGS, pacing: "instant" as const };
     const { update, props } = setup(final, { revealed, settings });
     const card = screen.getByTestId("broadcast-final");
@@ -1279,7 +1334,7 @@ describe("final card", () => {
   });
 
   it("retires an unfinished last graphic on Instant without undoing Hide", () => {
-    const revealed = events[events.length - 1];
+    const revealed = last;
     const { update } = setup(final, { revealed });
     expect(graphicKind()).not.toBeNull();
     update(final, { revealed, settings: { ...DEFAULT_BROADCAST_SETTINGS, pacing: "instant" } });
@@ -1292,8 +1347,7 @@ describe("final card", () => {
   });
 
   it("doesn't bring back a last pitch that Fast left out", () => {
-    const pitch = events.find((event) => event.kind === "pitch" && !event.result)!;
-    const revealed = { ...pitch, after: final } as PlayEvent;
+    const revealed = { ...handPitch({ outcome: "ball" }), after: final };
     const at = (pacing: "fast" | "realistic") => ({
       revealed,
       settings: { ...DEFAULT_BROADCAST_SETTINGS, pacing },
@@ -1307,7 +1361,7 @@ describe("final card", () => {
 
   it("waits for the last play's graphic, then can be hidden", () => {
     const onNewGame = vi.fn();
-    setup(final, { revealed: events[events.length - 1], onNewGame });
+    setup(final, { revealed: last, onNewGame });
     expect(screen.queryByTestId("broadcast-final")).toBeNull();
     act(() => vi.advanceTimersByTime(9100));
     act(() => vi.advanceTimersByTime(9100));
@@ -1320,11 +1374,9 @@ describe("final card", () => {
 });
 
 describe("highlights", () => {
-  const { events, final } = playGame(42);
-  const homer = events.find((event) => event.kind === "pitch" && event.runs > 0)!;
   const clip = (patch: Partial<ClipView> = {}): ClipView => ({
     kind: "highlights",
-    script: buildPlayScript(homer, { stage: null, pacing: "realistic" }),
+    script: scoredScript,
     index: 1,
     count: 6,
     cover: "open",
@@ -1354,16 +1406,16 @@ describe("highlights", () => {
 
   it("show the score and inning as they stood, then as the play left them", () => {
     const { update } = setup(final, { highlights: controls() });
-    expect(shownScore()).toEqual(homer.before.score);
+    expect(shownScore()).toEqual(scored.before.score);
     const caption = screen.getByTestId("highlight-caption");
-    expect(caption).toHaveTextContent(`of the ${homer.inning}`);
+    expect(caption).toHaveTextContent(`of the ${scored.inning}`);
     // The pitch has not been thrown yet.
     expect(caption).toHaveTextContent(/batting$/);
     expect(caption.querySelector("strong")).toBeNull();
     expect(screen.getByTestId("highlights-tag")).toBeInTheDocument();
     expect(screen.queryByTestId("broadcast-final")).toBeNull();
     update(final, { highlights: controls({ revealed: true }) });
-    expect(shownScore()).toEqual(homer.after.score);
+    expect(shownScore()).toEqual(scored.after.score);
     expect(caption.querySelector("strong")).not.toBeNull();
     update(final, { highlights: null });
     expect(shownScore()).toEqual(final.score);
@@ -1465,13 +1517,11 @@ describe("returning to live TV", () => {
 });
 
 describe("the play of the game", () => {
-  const { events, final } = playGame(42);
-  const scored = events.find((event) => event.kind === "pitch" && event.runs > 0)!;
   const showing = (revealed: boolean): Partial<BroadcastOverlayProps> => ({
     autoReplay: true,
     playOfTheGame: {
       kind: "auto",
-      script: buildPlayScript(scored, { stage: null, pacing: "realistic" }),
+      script: scoredScript,
       index: 0,
       count: 1,
       cover: "open",
@@ -1492,7 +1542,7 @@ describe("the play of the game", () => {
     update(final, showing(true));
     expect(shownScore()).toEqual(scored.after.score);
     // Once everybody has seen it, who did what takes the sponsor's place.
-    const { inning, title, detail } = describeHighlight(scored as Highlight, true);
+    const { inning, title, detail } = describeHighlight(scored, true);
     expect(screen.getByTestId("play-of-the-game")).toHaveTextContent(
       `Play of the game${inning}${title}: ${detail}`,
     );

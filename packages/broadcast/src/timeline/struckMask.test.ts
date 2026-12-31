@@ -1,16 +1,12 @@
 import type { BallPath } from "@blipit/engine";
 import { getMotionInfo } from "@blipit/scene3d/motion";
 import type { ActorSegment, SoundId } from "@blipit/scene3d/timeline/types";
-import type { PitchEvent, PlayEvent, RecordedPitch } from "@feat/gameplay/context/playEvents";
+import type { RecordedPitch } from "@feat/gameplay/context/playEvents";
 import { expect, it } from "vitest";
-
-import { playUntil } from "@test/helpers/broadcast";
 
 import { buildPlayScript } from "./buildScript";
 import { TICKS } from "./recordedBall";
-
-const wanted = (e: PlayEvent): e is PitchEvent => e.kind === "pitch" && e.outcome === "foul";
-const play = playUntil(2, { wanted, count: 1 }).flat().find(wanted)!;
+import { samplePitch } from "./samples.testHelper";
 
 /** Seconds from the bat to the mask. */
 const LATER = 0.05;
@@ -38,7 +34,10 @@ const film = (id?: string) => {
     track: null,
     steps: [],
   };
-  const script = buildPlayScript({ ...play, recorded }, { stage: null, pacing: "realistic" });
+  const script = buildPlayScript(samplePitch("foul", { recorded }), {
+    stage: null,
+    pacing: "realistic",
+  });
   const heard = (wanted: SoundId) =>
     script.cues.filter((cue) => cue.kind === "sound" && cue.sound === wanted).map(({ t }) => t);
   /** When a movement has somebody feel it. */

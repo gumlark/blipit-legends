@@ -14,7 +14,7 @@ import {
  * must tell exactly the story Classic tells for the same seed, at every speed, watched or managed.
  *
  * What these games cannot show: whether a result appeared too early (presentation.test.tsx and
- * Director.test.ts check that), what the picture looks like, or anything about Safari.
+ * Director.integration.test.ts check that), what the picture looks like, or anything about Safari.
  */
 test.use({ launchOptions: SOFTWARE_3D });
 // One retry only: three tries at a game that runs out of time would hold up the whole run.

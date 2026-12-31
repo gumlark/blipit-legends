@@ -80,6 +80,8 @@ describe("ManagerDecisionValuesPanel", () => {
     render(<ManagerDecisionValuesPanel {...defaultProps} />);
     await userEvent.click(screen.getByTestId("manager-decision-tuning-toggle"));
     expect(screen.getByTestId("manager-decision-tuning-panel")).toBeTruthy();
+    expect(screen.getByTestId("ibb-enabled-toggle")).toBeChecked();
+    expect(screen.queryByText(/defensive shift/i)).toBeNull();
     expect(screen.queryByRole("checkbox", { name: /defensive shift/i })).toBeNull();
   });
 
