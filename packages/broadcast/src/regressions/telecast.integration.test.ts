@@ -10,8 +10,10 @@ import { beforeAll, describe, expect, it, vi } from "vitest";
 import { playGame } from "@test/helpers/broadcast";
 import { takeTurn } from "@test/helpers/takeTurn";
 
+import { buildPlayScript } from "../timeline/buildScript";
 import type { PlayScript } from "../timeline/playScript";
-import { film, isShown, label } from "./games.testHelper";
+import { stageAfter } from "../timeline/stage";
+import { isShown, label } from "./games.testHelper";
 
 /**
  * Whether the picture is put together like a baseball telecast. The numbers come from
@@ -34,10 +36,22 @@ const median = (values: number[]): number => values.sort((a, b) => a - b)[values
 /** Plays that follow each other, as long a stretch as it takes to see how the pictures follow. */
 const OPENING = 40;
 const openings = new Map<number, PlayScript[]>();
-for (const seed of [11, 42])
-  beforeAll(() => {
-    openings.set(seed, film(playGame(seed).events.slice(0, OPENING)));
-  });
+for (const seed of [11, 42]) {
+  const scripts: PlayScript[] = [];
+  openings.set(seed, scripts);
+  // A few plays at a time, because the limit on a step also has to hold on slow machines.
+  const PART = 10;
+  for (let from = 0; from < OPENING; from += PART)
+    beforeAll(() => {
+      const last = scripts.at(-1);
+      let stage = last ? stageAfter(last) : null;
+      for (const event of playGame(seed).events.slice(from, from + PART)) {
+        const script = buildPlayScript(event, { stage, pacing: "realistic" });
+        stage = stageAfter(script);
+        scripts.push(script);
+      }
+    });
+}
 
 describe.each([11, 42])("the telecast of game %s", (seed) => {
   let game: PlayScript[];

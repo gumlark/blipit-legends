@@ -24,14 +24,15 @@ const SCREENS = [
 ] as const;
 
 const plays: PlayScript[] = [];
-// Half a game at a time, because the limit on a step also has to hold on slow machines.
+// A few plays at a time, because the limit on a step also has to hold on slow machines.
 for (const seed of [3, 11, 42, 13]) {
   const inPlay = playGame(seed).events.filter(
     (event) => event.kind === "pitch" && event.outcome === "in_play",
   );
-  for (const half of [0, 1])
+  const PARTS = 5;
+  for (let part = 0; part < PARTS; part++)
     beforeAll(() => {
-      for (const event of inPlay.filter((_, i) => i % 2 === half))
+      for (const event of inPlay.filter((_, i) => i % PARTS === part))
         plays.push(buildPlayScript(event, { stage: null, pacing: "realistic" }));
     });
 }
