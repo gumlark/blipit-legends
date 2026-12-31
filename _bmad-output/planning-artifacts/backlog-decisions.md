@@ -216,6 +216,13 @@ Why the stories in [epics.md](epics.md) are the way they are: what the owner ask
 - **Bats:** The notes only suspect the same marks. The code confirms that all bats share one piece of painted wood. How much of it can be seen is checked before anything is made.
 - **Not here:** The pitcher who seems to slide backward in a crouch, and the points on batting practice, are with the areas that own them.
 
+### Unit tests with mocks (22.38)
+
+- **Asked for on 2026-12-30:** A unit test tests one unit and nothing outside it, integration tests are what their name says, and the rule stands in all agent rules and skills. The commit hook should work properly again.
+- **Decided:** Other work waits, so that it goes on with the faster checks. All unit tests in one job instead of parts. Two pull requests instead of one, so that nobody waits for the conversions.
+- **Our reading of "outside":** What has behavior of its own is mocked. Types, constants and tiny pure helpers may stay real.
+- **Turned down:** Judging a test only by its time, and renaming slow unit tests to integration tests.
+
 ### Node 26 (22.34)
 
 - **Asked:** The owner on 2026-12-30, with Node 26 on his own computer: should the app's Node version be updated? **Our proposal, not answered yet:** Yes, right after the first release of `next`. **Turned down for now:** Before it. Players get nothing from it, Node 24 has security fixes until April 2028, and a problem in that release should have as few possible causes as can be.
