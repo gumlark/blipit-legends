@@ -1,6 +1,6 @@
 # Player accessories
 
-Run `python scripts/characters/accessories/build_accessories.py` from `packages/scene3d` with the character builder dependencies installed. The build needs NumPy, SciPy and meshoptimizer. Run `yarn test accessories.test.ts` in the same directory to decode and check the files.
+Run `python scripts/characters/accessories/build_accessories.py` from `packages/scene3d` with the character builder dependencies installed. The build needs NumPy, SciPy and meshoptimizer. Run `yarn test accessories.integration.test.ts` in the same directory to decode and check the files.
 
 These are standalone parts for the existing player. A flat frame and clear sports glasses were tried and left out: real ones are bigger, with thicker plastic. Compare a new version with photos of real ones first. The build writes one GLB per style and distance in `public/broadcast/characters`, beside the catcher kits. Replace `{level}` with `near`, `mid` or `far`.
 

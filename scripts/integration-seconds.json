@@ -122,6 +122,7 @@
   "packages/engine/src/testing/rates.integration.test.ts": 21,
   "packages/league/src/seasons/leaguePlayoffs.integration.test.ts": 26,
   "packages/scene3d/src/renderer/ballpark/crowd/seated.integration.test.ts": 23,
+  "packages/scene3d/src/renderer/characters/accessories.integration.test.ts": 54,
   "packages/scene3d/src/timeline/poseBlend.integration.test.ts": 50,
   "src/__tests__/release.hotfix.integration.test.ts": 24,
   "src/features/gameplay/context/ballInPlay/ballInPlay.integration.test.ts": 29,
