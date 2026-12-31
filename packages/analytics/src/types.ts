@@ -17,6 +17,8 @@ export interface Reporter {
   /** Yes or no to recording, or off for all reporting. */
   answer?: "yes" | "no" | "off";
   setAnswer: (answer: "yes" | "no" | "off") => void;
+  /** The shared cookie ID only, never the fallback tab ID. */
+  browserProfileId?: () => string | undefined;
   /** Looks up the answer again, which another tab may have changed. */
   readAnswer: () => void;
   /** The random id of this tab's current visit. */

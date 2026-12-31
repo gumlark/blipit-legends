@@ -1,6 +1,7 @@
 import { consent } from "./consent";
 import { pageContext } from "./context";
 import { eligibility } from "./eligibility";
+import { profilesEnabled } from "./profiles";
 import { filterPages, publicRoute } from "./routes";
 import { forgetVisits } from "./storage";
 import type { PageFilter, Reporter, VisitConfig, VisitEvent } from "./types";
@@ -22,9 +23,12 @@ export function startVisits(win: Window, config: VisitConfig): PageFilter {
   if (!policy) return blocked;
   const { environment, isTest, mayRemember, online } = policy;
   const choices = consent(win, environment, mayRemember);
+  const profiles = mayRemember && environment === "production" && !isTest && profilesEnabled();
   // Asked before every event and every piece of a recording.
   const canSend = (): boolean => {
     choices.catchUp();
+    // A linked ID can still join an existing profile with processing disabled.
+    if (profiles && !profilesEnabled() && choices.playerId()) return false;
     return online() && report.answer !== "off" && !choices.optedOut();
   };
   const { helpRoute } = config;
@@ -70,6 +74,10 @@ export function startVisits(win: Window, config: VisitConfig): PageFilter {
   report.isTest = isTest;
   report.canSend = canSend;
 
+  if (profiles) {
+    report.browserProfileId = () =>
+      profilesEnabled() && report.answer === "yes" ? choices.playerId() : undefined;
+  }
   report.project = config.project;
   const visit = createVisit(win, report, mayRemember, choices.playerId);
   choices.attach(

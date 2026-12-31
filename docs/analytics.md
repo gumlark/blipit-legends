@@ -91,6 +91,21 @@ AND distinct_id NOT IN ('example-browser-a', 'example-browser-b')
 
 A `.blipit` backup carries game data and [selected preferences](../src/storage/progressProfile.ts). The receiving browser keeps its own counting choice, recording consent and IDs. Never link browsers by a file, save or backup fingerprint. The intro preference can make a restored game look like a return, even on a new device. A return flag alone cannot identify the browser that made the backup.
 
+## Browser profile release checklist
+
+**Disabled.** The current Core release and `packages/analytics/src/profiles.ts` keep profiles off. The draft changes neither the banner nor what the live game sends.
+
+The proposed profile groups one consenting browser's events in PostHog People. A browser can be shared. Use a private internal traffic filter on a known profile, without adding names, emails, save identifiers or device fingerprints. This is not a count of human players.
+
+- Verify the released Core browser client supports the optional policy. Pin the reviewed version and repeat the intercepted SDK tests. Keep profiles off for staging, tests, missing cookies, No thanks, opt-out, DNT and GPC. Only the current shared OK and matching browser ID qualify. Do not infer permission from a running recorder.
+- A valid existing OK qualifies on the next permitted report, including in Help. [PostHog can link retained events and recordings with that same ID](https://posthog.com/docs/privacy/data-storage). Do not backfill, alias tab IDs or restore IDs from a file. Earlier recordings still expire at 30 days. A fresh OK starts a separate visit for profiles. No thanks and full opt-out remove the cookie and end the link.
+- Review the [studio policy source](https://github.com/gumlark/gumlark.com/blob/HEAD/docs/privacy.html), the Help privacy section and Settings together before release. Proposed wording for the BlipIt section follows.
+
+> When you choose OK, PostHog groups visits, errors and available recordings under one random browser ID. This includes earlier reports with the same ID if your OK still applies. Anyone sharing this browser may appear together. We use these groups to understand repeat play, investigate problems and leave our own tests out. We don’t attach your name, email or saves. No thanks or Don’t count me stops adding to the profile and removes the ID from your browser. We delete the profile within 13 months of its creation, or sooner on request. Recordings expire after 30 days. Counts and error reports can remain for up to seven years.
+
+- **Proposed limit, pending approval.** [Event retention does not expire profiles](https://posthog.com/docs/privacy/data-storage#data-retention). Before rollout verify a private daily cleanup job using the [People API](https://posthog.com/docs/data/persons#deleting-person-data). Keep credentials off clients. Scope candidates to a verified project and BlipIt-only profiles, using server creation time and a single unmerged ID. Reject ambiguous ownership and alert for manual review. Never delete a mixed profile automatically. Verify profile-only deletion separately from requests covering associated events or recordings.
+- Start cleanup after 365 days, before the proposed 13-month deadline. Test pagination, dry-run counts, failed and delayed responses, repeat runs, deletion confirmation and outage alerts on synthetic data. Never log identifiers. Keep the job running after a rollback. Require a short-lived readiness signal from that job, verified on each delivery. Block the launch until expiry or loss of that signal also blocks linked IDs across reloads and old clients. Turning off processing alone cannot detach an ID already linked in PostHog.
+
 ## Reading the numbers
 
 - A finish means the game ran to its end. Games play themselves, also in a hidden tab, so it does not show that somebody watched. `engaged` and `session_end` do.

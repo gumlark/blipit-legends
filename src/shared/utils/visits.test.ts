@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
+import * as profiles from "../../../packages/analytics/src/profiles";
 import type { Reporter, VisitEvent } from "./analytics";
 
 const SOURCE = readFileSync(path.resolve(process.cwd(), "public/visits.js"), "utf8").replace(
@@ -1048,4 +1049,61 @@ it("starts another visit when the ID's cookie is gone", () => {
   const agreed = reported(first);
   jar.clear();
   expect(reported(first).tab).not.toBe(agreed.tab);
+});
+
+it("uses only a valid shared OK and browser ID after rollout, including earlier OKs", () => {
+  const before = visit(HOME).page.blipitReport!;
+  before.setAnswer("yes");
+  const existing = before.tabId;
+  expect(before.browserProfileId?.()).toBeUndefined();
+  const gate = vi.spyOn(profiles, "profilesEnabled").mockReturnValue(true);
+  const game = visit(HOME);
+  expect(game.page.blipitReport!.browserProfileId!()).toBe(existing);
+  sessionStorage.clear();
+  localStorage.clear();
+  const help = visit("https://legends.blipit.net/help/");
+  const source = help.page.blipitReport!;
+  expect(source.browserProfileId!()).toBe(existing);
+  expect(help.sent()[0].distinct_id).toBe(existing);
+  expect(help.sent()[0].properties.tab).not.toBe(existing);
+  help.browser.globalPrivacyControl = true;
+  expect(source.canSend()).toBe(false);
+  help.browser.globalPrivacyControl = false;
+  help.browser.doNotTrack = "1";
+  expect(source.canSend()).toBe(false);
+  help.browser.doNotTrack = "0";
+  gate.mockReturnValue(false);
+  expect(source.canSend()).toBe(false);
+  expect(source.browserProfileId!()).toBeUndefined();
+});
+
+it("never promotes tab IDs, pending events, tests or a withdrawn choice", () => {
+  vi.spyOn(profiles, "profilesEnabled").mockReturnValue(true);
+  const first = visit(HOME, {}, "", { connect: false });
+  const report = first.page.blipitReport!;
+  const tab = report.tabId;
+  expect(report.browserProfileId!()).toBeUndefined();
+  report("game_started", {}, "/");
+  report.setAnswer("yes");
+  report.attach!(first.capture);
+  expect(first.sent()).toEqual([]);
+  const id = report.browserProfileId!();
+  expect(id).toBeTruthy();
+  expect(id).not.toBe(tab);
+  expect(reported(first).tab).not.toBe(tab);
+  const other = visit(HOME).page.blipitReport!;
+  other.setAnswer("no");
+  expect(report.canSend()).toBe(true);
+  expect(report.browserProfileId!()).toBeUndefined();
+  expect(report.tabId).not.toBe(id);
+  other.setAnswer("yes");
+  expect(other.browserProfileId!()).not.toBe(id);
+  jar.delete("blipit_id");
+  expect(other.browserProfileId!()).toBeUndefined();
+  other.setAnswer("off");
+  expect(report.canSend()).toBe(false);
+  for (const url of [HOME + "?count=test", "https://staging.blipit.net/"]) {
+    sessionStorage.clear();
+    expect(visit(url).page.blipitReport?.browserProfileId).toBeUndefined();
+  }
 });
