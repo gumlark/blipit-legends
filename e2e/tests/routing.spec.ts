@@ -1,432 +1,161 @@
 /**
- * Stage 4A routing integration tests.
- *
- * Covers the new react-router-based navigation:
- * - Home → /exhibition/new page (primary New Game path)
- * - Exhibition Setup defaults to Custom Teams tab
- * - Home ↔ Game ↔ Resume Current Game
- * - Home → /saves page (Load Saved Game path)
- * - Home → /help page (How to Play path)
- * - Teams URL routes: /teams/new, /teams/:id/edit
- * - Autoplay pauses when navigating away from /game
- * - Incomplete game links offer recovery. Other unknown paths redirect to Home.
+ * Getting around the app in a real browser: each button and each address opens its own page, and
+ * the logo, Back and Resume lead where they say. What a page then shows has tests of its own.
  */
 
-import { expect } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 
 import {
+  dismissUnseenPitch,
   gameScore,
-  pressSave,
+  importTeamsFixture,
+  openSavesModal,
+  pitchNow,
   resetAppState,
-  saveCurrentGame,
-  showEveryPitch,
   startGameViaPlayBall,
-  waitForLogLines,
 } from "../utils/helpers";
 import { formTest as test } from "../utils/helpers.pages";
 
-test.describe("Routing — exhibition setup page", () => {
-  test.beforeEach(async ({ page }) => {
-    await resetAppState(page);
-  });
+const home = (page: Page) => page.getByTestId("home-screen");
+const help = (page: Page) => page.getByRole("heading", { level: 1, name: "How to Play" });
 
-  test("Home → New Game navigates to /exhibition/new", async ({ page }) => {
-    await page.getByTestId("home-new-game-button").click();
-    await expect(page).toHaveURL(/\/exhibition\/new/);
-    await expect(page.getByTestId("exhibition-setup-page")).toBeVisible({ timeout: 10_000 });
-  });
+test.beforeEach(async ({ page }) => resetAppState(page));
 
-  test("Exhibition Setup shows custom-teams layout with Play Ball button", async ({ page }) => {
-    await page.getByTestId("home-new-game-button").click();
-    await expect(page.getByTestId("exhibition-setup-page")).toBeVisible({ timeout: 10_000 });
-    await expect(page.getByTestId("play-ball-button")).toBeVisible();
-  });
+test("the buttons on home lead to their pages, and the logo and Back lead home", async ({
+  page,
+}) => {
+  for (const [button, address, screen] of [
+    ["home-new-game-button", "/exhibition/new", page.getByTestId("play-ball-button")],
+    ["home-load-saves-button", "/saves", page.getByTestId("saves-page-empty")],
+    ["home-manage-teams-button", "/teams", page.getByTestId("manage-teams-screen")],
+    ["home-browse-leagues-button", "/leagues", page.getByTestId("leagues-hub")],
+  ] as const) {
+    for (const wayHome of ["logo", "Back"]) {
+      await page.getByTestId(button).click();
+      await expect(page).toHaveURL(address);
+      await expect(screen).toBeVisible();
+      await expect(home(page)).toBeHidden();
+      if (wayHome === "logo") {
+        await expect(page.locator('a[href="/"]')).toHaveCount(1);
+        await page.getByTestId("header-home").click();
+      } else await page.goBack();
+      await expect(home(page)).toBeVisible();
+      await expect(page).toHaveURL("/");
+    }
+  }
 
-  test("Exhibition Setup logo returns to Home (/)", async ({ page }) => {
-    await page.getByTestId("home-new-game-button").click();
-    await expect(page.getByTestId("exhibition-setup-page")).toBeVisible({ timeout: 10_000 });
-    await page.getByTestId("header-home").click();
-    await expect(page).toHaveURL("/");
-    await expect(page.getByTestId("home-screen")).toBeVisible({ timeout: 10_000 });
-  });
+  // Nothing has been started, so there is nothing to go on with.
+  await expect(page.getByTestId("home-continue-season-button")).toHaveCount(0);
+  await expect(page.getByTestId("home-resume-current-game-button")).toHaveCount(0);
 
-  test("browser Back from /exhibition/new returns to Home", async ({ page }) => {
-    await page.getByTestId("home-new-game-button").click();
-    await expect(page.getByTestId("exhibition-setup-page")).toBeVisible({ timeout: 10_000 });
-    await page.goBack();
-    await expect(page.getByTestId("home-screen")).toBeVisible({ timeout: 10_000 });
-  });
+  // The help is a site of its own, with its own way home.
+  await page.getByTestId("home-help-button").click();
+  await expect(page).toHaveURL(/\/help\/?$/);
+  await expect(help(page)).toBeVisible();
+  await page.goBack();
+  await expect(home(page)).toBeVisible();
+  await page.getByTestId("home-help-button").click();
+  await page.getByRole("link", { name: "← Home" }).click();
+  await expect(home(page)).toBeVisible();
 });
 
-test.describe("Routing — game view navigation", () => {
-  test.beforeEach(async ({ page }) => {
-    await resetAppState(page);
-  });
-
-  test("Home → Load Saved Game navigates to /saves page", async ({ page }) => {
-    await page.getByTestId("home-load-saves-button").click();
-    await expect(page).toHaveURL(/\/saves/);
-    await expect(page.getByTestId("saves-page")).toBeVisible({ timeout: 10_000 });
-  });
-
-  test("Load Saved Game → logo returns to Home screen", async ({ page }) => {
-    await page.getByTestId("home-load-saves-button").click();
-    await expect(page.getByTestId("saves-page")).toBeVisible({ timeout: 10_000 });
-    await page.getByTestId("header-home").click();
-    await expect(page.getByTestId("home-screen")).toBeVisible({ timeout: 10_000 });
-    await expect(page).toHaveURL("/");
-  });
-
-  test("saves page shows empty state and the logo works when no saves exist", async ({ page }) => {
-    await page.getByTestId("home-load-saves-button").click();
-    await expect(page.getByTestId("saves-page")).toBeVisible({ timeout: 10_000 });
-    // Wait for loading to finish
-    await expect(page.getByText("Loading saves…")).not.toBeVisible({ timeout: 5_000 });
-    // Empty state message must be visible (no load button)
-    await expect(page.getByTestId("saves-page-empty")).toBeVisible();
-    await expect(page.getByTestId("load-save-button")).not.toBeVisible();
-    // The logo remains available.
-    await page.getByTestId("header-home").click();
-    await expect(page.getByTestId("home-screen")).toBeVisible({ timeout: 10_000 });
-  });
-
-  test("Load Saved Game → load a save → navigates to /game", async ({ page }) => {
-    // First start a game, save it, then go back to Home.
-    await startGameViaPlayBall(page, { seed: "routing-load-save1" });
-    await saveCurrentGame(page);
-    await page.getByTestId("saves-modal-close-button").click();
-    await expect(page.getByTestId("saves-modal")).not.toBeVisible({ timeout: 10_000 });
-    await page.getByTestId("back-to-home-button").click();
-    await expect(page.getByTestId("home-screen")).toBeVisible({ timeout: 10_000 });
-
-    // Now enter via Load Saved Game → saves page.
-    await page.getByTestId("home-load-saves-button").click();
-    await expect(page.getByTestId("saves-page")).toBeVisible({ timeout: 10_000 });
-    await expect(page.getByText("Loading saves…")).not.toBeVisible({ timeout: 5_000 });
-
-    // Load the save — should navigate to /game.
-    await page.getByTestId("saves-page").getByTestId("load-save-button").first().click();
-    await expect(page).toHaveURL(/\/game/);
-    await expect(gameScore(page)).toBeVisible({ timeout: 15_000 });
-  });
-
-  test("Back to Home from game navigates to /", async ({ page }) => {
-    await startGameViaPlayBall(page, { seed: "routing-back1" });
-    await expect(page).toHaveURL(/\/game/);
-    await page.getByTestId("back-to-home-button").click();
-    await expect(page).toHaveURL("/");
-    await expect(page.getByTestId("home-screen")).toBeVisible({ timeout: 10_000 });
-  });
-
-  test(
-    "game UI is unmounted (not visible) after navigating away from /game",
-    { tag: "@desktop-only" },
-    async ({ page }) => {
-      await startGameViaPlayBall(page, { seed: "routing-unmount1" });
-      await expect(gameScore(page)).toBeVisible({ timeout: 10_000 });
-
-      await page.getByTestId("back-to-home-button").click();
-      await expect(page.getByTestId("home-screen")).toBeVisible({ timeout: 5_000 });
-
-      // The scoreboard should not exist in the DOM once the /game route is unmounted.
-      await expect(gameScore(page)).not.toBeVisible({ timeout: 3_000 });
-      await expect(page.getByTestId("field-view")).not.toBeVisible({ timeout: 3_000 });
-    },
-  );
-
-  test("Resume Current Game navigates back to /game", async ({ page }) => {
-    await startGameViaPlayBall(page, { seed: "routing-resume1" });
-    await page.getByTestId("back-to-home-button").click();
-    await expect(page.getByTestId("home-screen")).toBeVisible({ timeout: 10_000 });
-
-    await page.getByTestId("home-resume-current-game-button").click();
-    await expect(page).toHaveURL(/\/game/);
-    await expect(gameScore(page)).toBeVisible({ timeout: 10_000 });
-  });
-
-  test("Home → Manage Teams navigates to /teams", async ({ page }) => {
-    await page.getByTestId("home-manage-teams-button").click();
-    await expect(page).toHaveURL(/\/teams/);
-    await expect(page.getByTestId("manage-teams-screen")).toBeVisible({ timeout: 10_000 });
-  });
-});
-
-test.describe("Routing — teams sub-routes", () => {
-  test.beforeEach(async ({ page }) => {
-    await resetAppState(page);
-  });
-
-  test("Create Team button navigates to /teams/new", async ({ page }) => {
-    await page.getByTestId("home-manage-teams-button").click();
-    await expect(page.getByTestId("manage-teams-screen")).toBeVisible({ timeout: 10_000 });
-    await page.getByTestId("manage-teams-create-button").click();
-    await expect(page).toHaveURL(/\/teams\/new/);
-    await expect(page.getByTestId("manage-teams-editor-shell")).toBeVisible({ timeout: 10_000 });
-  });
-
-  test("browser Back from /teams/new returns to /teams list", async ({ page }) => {
-    await page.getByTestId("home-manage-teams-button").click();
-    await expect(page.getByTestId("manage-teams-screen")).toBeVisible({ timeout: 10_000 });
-    await page.getByTestId("manage-teams-create-button").click();
-    await expect(page.getByTestId("manage-teams-editor-shell")).toBeVisible({ timeout: 10_000 });
-    await page.goBack();
-    await expect(page.getByTestId("manage-teams-screen")).toBeVisible({ timeout: 10_000 });
-  });
-
-  test(
-    "direct navigation to /teams/:id/edit loads the team form",
-    { tag: "@desktop-only" },
-    async ({ page }) => {
-      test.setTimeout(60_000);
-
-      // Create a team via the UI so we have a real ID in the DB.
-      await page.getByTestId("home-manage-teams-button").click();
-      await expect(page.getByTestId("manage-teams-screen")).toBeVisible({ timeout: 10_000 });
-      await page.getByTestId("manage-teams-create-button").click();
-      await expect(page.getByTestId("manage-teams-editor-shell")).toBeVisible({ timeout: 10_000 });
-
-      // Fill in the team name so we have something to assert on.
-      await page.getByTestId("custom-team-name-input").fill("Deep Link Team");
-
-      // Generate a random roster to meet the save requirements.
-      await page.getByTestId("custom-team-regenerate-defaults-button").click();
-      await page.waitForTimeout(500);
-
-      // Override just the name (generate may overwrite it).
-      await page.getByTestId("custom-team-name-input").fill("Deep Link Team");
-
-      // Save the team and capture the edit URL from the resulting list.
-      await pressSave(page);
-      await expect(page.getByTestId("manage-teams-screen")).toBeVisible({ timeout: 10_000 });
-
-      // Click Edit on the newly created team to capture the edit URL.
-      await page.getByTestId("custom-team-edit-button").first().click();
-      const editUrl = page.url();
-      expect(editUrl).toMatch(/\/teams\/[^/]+\/edit/);
-
-      // Navigate away then deep-link back to the same edit URL.
-      await page.goto("/");
-      await expect(page.getByTestId("home-screen")).toBeVisible({ timeout: 10_000 });
-      await page.goto(editUrl);
-
-      // Editor must load with the team name populated (not empty).
-      await expect(page.getByTestId("manage-teams-editor-shell")).toBeVisible({ timeout: 15_000 });
-      await expect(page.getByTestId("team-editor-title")).toContainText("Deep Link Team", {
-        timeout: 10_000,
-      });
-    },
-  );
-
-  test(
-    "/teams/:id/edit with unknown id shows not-found state",
-    { tag: "@desktop-only" },
-    async ({ page }) => {
-      await page.goto("/teams/nonexistent-team-id/edit");
-      await expect(page.getByTestId("manage-teams-editor-shell")).toBeVisible({ timeout: 10_000 });
-      await expect(page.getByText(/team not found/i)).toBeVisible({ timeout: 5_000 });
-    },
-  );
-});
-
-test.describe("Routing — help page", () => {
-  test.beforeEach(async ({ page }) => {
-    await resetAppState(page);
-  });
-
-  test("Home → Help navigates to /help", async ({ page }) => {
-    await page.getByTestId("home-help-button").click();
-    await expect(page).toHaveURL(/\/help/);
-    await expect(page.getByRole("heading", { level: 1, name: "How to Play" })).toBeVisible({
-      timeout: 10_000,
-    });
-  });
-
-  test("browser Back from /help returns to Home", async ({ page }) => {
-    await page.getByTestId("home-help-button").click();
-    await expect(page.getByRole("heading", { level: 1, name: "How to Play" })).toBeVisible({
-      timeout: 10_000,
-    });
-    await page.goBack();
-    await expect(page.getByTestId("home-screen")).toBeVisible({ timeout: 10_000 });
-    await expect(page).toHaveURL(/\//);
-  });
-
-  test("help back button navigates back to Home", async ({ page }) => {
-    await page.getByTestId("home-help-button").click();
-    await expect(page.getByRole("heading", { level: 1, name: "How to Play" })).toBeVisible({
-      timeout: 10_000,
-    });
-    await page.getByRole("link", { name: "← Home" }).click();
-    await expect(page.getByTestId("home-screen")).toBeVisible({ timeout: 10_000 });
-  });
-});
-
-test.describe("Routing — deep-link and unknown paths", () => {
-  test("an incomplete game link survives reload and Back from Leagues", async ({ page }) => {
-    const address = "/game/league/?day=3";
-    const heading = page.getByRole("heading", { level: 1, name: "Game not found" });
+test("each address opens its own page", async ({ page }) => {
+  for (const [address, screen] of [
+    ["/teams", page.getByTestId("manage-teams-screen")],
+    ["/teams/new", page.getByTestId("manage-teams-editor-shell")],
+    ["/teams/nonexistent/edit", page.getByText(/team not found/i)],
+    ["/saves", page.getByTestId("saves-page")],
+    ["/help", help(page)],
+    ["/this-path-does-not-exist", home(page)],
+  ] as const) {
     await page.goto(address);
-    await expect(heading).toBeFocused();
-    await expect(page.getByTestId("header-home")).toHaveAttribute("href", "/");
-    await expect(page.locator('a[href="/"]')).toHaveCount(1);
-    await page.reload();
-    await expect(page).toHaveURL(address);
-    await expect(heading).toBeFocused();
+    await expect(screen, address).toBeVisible();
+  }
+  await expect(page).toHaveURL("/");
 
-    await page.keyboard.press("Tab");
-    await expect(page.getByRole("link", { name: "Go to Leagues" })).toBeFocused();
-    await page.keyboard.press("Enter");
-    await expect(page.getByTestId("leagues-hub")).toBeVisible();
-    await expect(page).toHaveURL("/leagues");
+  await page.goto("/game");
+  await expect(page.getByRole("status").filter({ hasText: "No game in progress" })).toBeVisible();
+  await expect(gameScore(page)).toHaveCount(0);
+  await page.getByRole("button", { name: "New game", exact: true }).click();
+  await expect(page).toHaveURL("/exhibition/new");
 
-    await page.goBack();
-    await expect(page).toHaveURL(address);
-    await expect(heading).toBeFocused();
-  });
-
-  test("unknown path redirects to Home screen", async ({ page }) => {
-    await page.goto("/this-path-does-not-exist");
-    await expect(page.getByTestId("home-screen")).toBeVisible({ timeout: 15_000 });
-    await expect(page).toHaveURL("/");
-  });
+  // Each visit is offered a game of its own.
+  const seed = page.getByTestId("seed-input");
+  await expect(seed).not.toHaveValue("");
+  const first = await seed.inputValue();
+  await page.goto("/exhibition/new");
+  await expect(seed).not.toHaveValue("");
+  await expect(seed).not.toHaveValue(first);
 });
 
-/**
- * Direct-navigation smoke tests — each top-level route is visited via `page.goto`
- * (simulating a deep link / fresh tab) and asserts its stable page-level element.
- * These tests are desktop-only to keep CI time reasonable; the behaviour is
- * viewport-independent because it's purely router correctness.
- */
-test.describe("Routing — direct-navigation smoke tests", { tag: "@desktop-only" }, () => {
-  test("direct visit to / shows Home screen", async ({ page }) => {
-    await page.goto("/");
-    await expect(page.getByTestId("home-screen")).toBeVisible({ timeout: 15_000 });
-  });
+test("the team editor has addresses of its own", async ({ page }) => {
+  await importTeamsFixture(page, "fixture-teams.json", { minTeams: 2 });
+  await page.goto("/teams");
+  await page.getByTestId("manage-teams-create-button").click();
+  await expect(page).toHaveURL("/teams/new");
+  await expect(page.getByTestId("manage-teams-editor-shell")).toBeVisible();
+  await page.goBack();
+  await expect(page.getByTestId("manage-teams-screen")).toBeVisible();
 
-  test("direct visit to /exhibition/new shows Exhibition Setup page", async ({ page }) => {
-    await page.goto("/exhibition/new");
-    await expect(page.getByTestId("exhibition-setup-page")).toBeVisible({ timeout: 15_000 });
-  });
-
-  test("direct visit to /teams shows Manage Teams screen", async ({ page }) => {
-    await page.goto("/teams");
-    await expect(page.getByTestId("manage-teams-screen")).toBeVisible({ timeout: 15_000 });
-  });
-
-  test("direct visit to /teams/new shows team editor shell", async ({ page }) => {
-    await page.goto("/teams/new");
-    await expect(page.getByTestId("manage-teams-editor-shell")).toBeVisible({ timeout: 15_000 });
-  });
-
-  test("direct visit to /teams/:id/edit with unknown id shows not-found in editor", async ({
-    page,
-  }) => {
-    await page.goto("/teams/nonexistent-direct-link/edit");
-    await expect(page.getByTestId("manage-teams-editor-shell")).toBeVisible({ timeout: 15_000 });
-    await expect(page.getByText(/team not found/i)).toBeVisible({ timeout: 5_000 });
-  });
-
-  test("direct visit to /saves shows Saves page", async ({ page }) => {
-    await page.goto("/saves");
-    await expect(page.getByTestId("saves-page")).toBeVisible({ timeout: 15_000 });
-  });
-
-  test("direct visit to /help shows Help page", async ({ page }) => {
-    await page.goto("/help");
-    await expect(page.getByRole("heading", { level: 1, name: "How to Play" })).toBeVisible({
-      timeout: 15_000,
-    });
-  });
-
-  test("direct visit to /game without a save offers a new exhibition", async ({ page }) => {
-    await page.goto("/game");
-    await expect(page.getByRole("status").filter({ hasText: "No game in progress" })).toBeVisible({
-      timeout: 15_000,
-    });
-    await expect(gameScore(page)).toHaveCount(0);
-    await page.getByRole("button", { name: "New game", exact: true }).click();
-    await expect(page).toHaveURL("/exhibition/new");
-    await expect(page.getByTestId("exhibition-setup-page")).toBeVisible();
-  });
-
-  test("direct visit to /game with a saved game restores the scoreboard", async ({ page }) => {
-    await startGameViaPlayBall(page, { seed: "routing-direct-save" });
-    await saveCurrentGame(page);
-    await page.goto("/game");
-    await expect(gameScore(page)).toBeVisible({ timeout: 15_000 });
-  });
+  await page.getByTestId("custom-team-edit-button").first().click();
+  await expect(page).toHaveURL(/\/teams\/[^/]+\/edit$/);
+  const title = page.getByTestId("team-editor-title");
+  await expect(title).not.toBeEmpty();
+  const name = (await title.textContent())!;
+  await page.reload();
+  await expect(title).toHaveText(name);
 });
 
-test.describe("Routing — autoplay pauses off /game", () => {
-  test(
-    "autoplay stops producing log entries when navigating away from /game",
-    { tag: "@desktop-only" },
-    async ({ page }) => {
-      test.setTimeout(120_000);
+test("a game stops while the player is on home, and Resume goes on with it", async ({ page }) => {
+  await startGameViaPlayBall(page, { seed: "routing-pause1", pacing: "fast" });
+  await expect(page).toHaveURL("/game");
+  await expect.poll(() => pitchNow(page), { timeout: 30_000 }).toBeGreaterThan(1);
+  // A closed dialog must not leave the page behind it out of reach.
+  await openSavesModal(page);
+  await page.getByTestId("saves-modal-close-button").click();
 
-      await startGameViaPlayBall(page, { seed: "routing-pause1", pacing: "fast" });
-      // Wait for a few autoplay entries to confirm the scheduler is running.
-      await waitForLogLines(page, 5, 30_000);
+  const left = await pitchNow(page);
+  await page.getByTestId("back-to-home-button").click();
+  await expect(home(page)).toBeVisible();
+  await expect(page).toHaveURL("/");
+  await expect(gameScore(page)).toHaveCount(0);
+  await expect(page.getByTestId("field-view")).toHaveCount(0);
+  await page.waitForTimeout(2_000);
 
-      // Count entries before navigating away.
-      const countBefore = await page
-        .getByTestId("play-by-play-log")
-        .locator("[data-log-index]")
-        .count();
+  // A new game can still be set up beside it.
+  await page.getByTestId("home-new-game-button").click();
+  await expect(page.getByTestId("play-ball-button")).toBeVisible();
+  await page.goBack();
 
-      // Navigate away — autoplay should pause.
-      await page.getByTestId("back-to-home-button").click();
-      await expect(page.getByTestId("home-screen")).toBeVisible({ timeout: 5_000 });
-
-      // Wait a short period; with autoplay running this would produce more entries.
-      await page.waitForTimeout(2_000);
-
-      // Navigate back to /game.
-      await page.getByTestId("home-resume-current-game-button").click();
-      await expect(gameScore(page)).toBeVisible({ timeout: 10_000 });
-
-      // Expand the log to check.
-      await showEveryPitch(page);
-
-      // Entry count must not have grown significantly while we were on Home.
-      // Allow 1 extra entry for any in-flight pitch at navigation time.
-      const countAfter = await page
-        .getByTestId("play-by-play-log")
-        .locator("[data-log-index]")
-        .count();
-      expect(countAfter).toBeLessThanOrEqual(countBefore + 2);
-    },
-  );
+  await page.getByTestId("home-resume-current-game-button").click();
+  await expect(page).toHaveURL("/game");
+  await expect(gameScore(page)).toBeVisible();
+  // One pitch may have been on its way, and one more is thrown while the page opens.
+  expect(await pitchNow(page)).toBeLessThanOrEqual(left + 2);
+  await expect(async () => {
+    await dismissUnseenPitch(page);
+    expect(await pitchNow(page)).toBeGreaterThan(left);
+  }).toPass({ timeout: 30_000 });
 });
 
-test.describe("New Game seed auto-regeneration", () => {
-  test.beforeEach(async ({ page }) => {
-    await resetAppState(page);
-  });
+test("an incomplete game link survives reload and Back from Leagues", async ({ page }) => {
+  const address = "/game/league/?day=3";
+  const heading = page.getByRole("heading", { level: 1, name: "Game not found" });
+  await page.goto(address);
+  await expect(heading).toBeFocused();
+  await expect(page.getByTestId("header-home")).toHaveAttribute("href", "/");
+  await expect(page.locator('a[href="/"]')).toHaveCount(1);
+  await page.reload();
+  await expect(page).toHaveURL(address);
+  await expect(heading).toBeFocused();
 
-  test("New Game seed input is pre-filled on open", async ({ page }) => {
-    await page.goto("/exhibition/new");
-    await expect(page.getByTestId("exhibition-setup-page")).toBeVisible({ timeout: 15_000 });
-    const seedInput = page.getByTestId("seed-input");
-    await expect(seedInput).toBeVisible();
-    const value = await seedInput.inputValue();
-    expect(value.length).toBeGreaterThan(0);
-  });
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("link", { name: "Go to Leagues" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.getByTestId("leagues-hub")).toBeVisible();
+  await expect(page).toHaveURL("/leagues");
 
-  test("closing and reopening New Game regenerates a different seed", async ({ page }) => {
-    // First open
-    await page.goto("/exhibition/new");
-    await expect(page.getByTestId("exhibition-setup-page")).toBeVisible({ timeout: 15_000 });
-    const firstSeed = await page.getByTestId("seed-input").inputValue();
-
-    // Navigate away and back
-    await page.goto("/");
-    await expect(page.getByTestId("home-screen")).toBeVisible({ timeout: 10_000 });
-    await page.goto("/exhibition/new");
-    await expect(page.getByTestId("exhibition-setup-page")).toBeVisible({ timeout: 15_000 });
-    const secondSeed = await page.getByTestId("seed-input").inputValue();
-
-    // Seeds must differ (fresh generation each open)
-    expect(secondSeed).not.toBe(firstSeed);
-  });
+  await page.goBack();
+  await expect(page).toHaveURL(address);
+  await expect(heading).toBeFocused();
 });

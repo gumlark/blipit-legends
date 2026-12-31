@@ -1,9 +1,10 @@
-import { expect, type Page } from "@playwright/test";
+import { expect } from "@playwright/test";
 
 import {
   expectGameOnScreen,
   loadFirstSave,
   openSavesModal,
+  pitchNow,
   resetAppState,
   saveCurrentGame,
   showEveryPitch,
@@ -11,14 +12,6 @@ import {
   waitForLogLines,
 } from "../utils/helpers";
 import { pageTest as test } from "../utils/helpers.pages";
-
-/** Pitches thrown in the exhibition game on screen, as the page keeps it when it goes away. */
-const pitchNow = (page: Page): Promise<number> =>
-  page.evaluate(() => {
-    window.dispatchEvent(new Event("pagehide"));
-    const left = JSON.parse(sessionStorage.getItem("gameLeft") ?? "null");
-    return Number(left?.stateSnapshot.state.pitchKey ?? -1);
-  });
 
 test.describe("Save / Load", { tag: "@once-per-engine" }, () => {
   test.beforeEach(async ({ page }) => {
