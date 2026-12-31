@@ -1,5 +1,6 @@
 import * as React from "react";
 
+import { overallVolume, useBroadcastSettings } from "@blipit/broadcast/components/settings";
 import VolumeControls from "@feat/gameplay/components/GameControls/VolumeControls";
 import { GameHeaderActions, HeaderPanelOpen } from "@feat/gameplay/context/headerActions";
 import { useHomeScreenMusic } from "@feat/gameplay/hooks/useHomeScreenMusic";
@@ -28,10 +29,11 @@ const MenuSettings = React.lazy<typeof import("./MenuSettings").default>(async (
     // Keep sound, privacy and recovery available if this device lost its connection.
     appLog.warn("Could not open picture and sound settings", error);
     return {
-      default: ({ children }) => (
+      default: ({ children, masters }) => (
         <>
           <h2>Settings</h2>
           <p role="status">Reconnect and reload to see all settings.</p>
+          {masters}
           {children}
         </>
       ),
@@ -85,13 +87,16 @@ const AppShell: React.FunctionComponent = () => {
 
   const isGameRoute = isGamePath(location.pathname);
 
-  const volume = useVolumeControls();
+  const [sound] = useBroadcastSettings();
+  // Watch already scales its own mix. The home theme plays outside it.
+  const menuLevel = isGameRoute ? 1 : overallVolume(sound);
+  const volume = useVolumeControls(menuLevel);
   const [panelOpen, setPanelOpen] = React.useState(false);
   const [openSaves, saves] = React.useState<(() => void) | null>(null);
   const [openHelp, help] = React.useState<(() => void) | null>(null);
   const dialogs = React.useMemo(() => ({ saves, help }), []);
   const isPracticing = React.useSyncExternalStore(subscribeToMenuMusic, isMenuMusicHeld);
-  useHomeScreenMusic(isGameRoute || isPracticing ? 0 : volume.musicVolume);
+  useHomeScreenMusic(isGameRoute || isPracticing ? 0 : volume.musicVolume * menuLevel);
 
   // A reload forgets the game that was left, so until one is played the saved games tell.
   const hasPlayedRef = React.useRef(false);
@@ -240,22 +245,25 @@ const AppShell: React.FunctionComponent = () => {
     ],
   );
 
+  const masters = (
+    <AppVolumeBar data-testid="app-volume-bar">
+      <VolumeControls
+        showLabels
+        showAlerts={isGameRoute}
+        announcementVolume={volume.announcementVolume}
+        alertVolume={volume.alertVolume}
+        musicVolume={volume.musicVolume}
+        onAnnouncementVolumeChange={volume.handleAnnouncementVolumeChange}
+        onAlertVolumeChange={volume.handleAlertVolumeChange}
+        onMusicVolumeChange={volume.handleMusicVolumeChange}
+        onToggleAnnouncementMute={volume.handleToggleAnnouncementMute}
+        onToggleAlertMute={volume.handleToggleAlertMute}
+        onToggleMusicMute={volume.handleToggleMusicMute}
+      />
+    </AppVolumeBar>
+  );
   const preferences = (
     <>
-      <AppVolumeBar data-testid="app-volume-bar">
-        <VolumeControls
-          showLabels
-          announcementVolume={volume.announcementVolume}
-          alertVolume={volume.alertVolume}
-          musicVolume={volume.musicVolume}
-          onAnnouncementVolumeChange={volume.handleAnnouncementVolumeChange}
-          onAlertVolumeChange={volume.handleAlertVolumeChange}
-          onMusicVolumeChange={volume.handleMusicVolumeChange}
-          onToggleAnnouncementMute={volume.handleToggleAnnouncementMute}
-          onToggleAlertMute={volume.handleToggleAlertMute}
-          onToggleMusicMute={volume.handleToggleMusicMute}
-        />
-      </AppVolumeBar>
       <RecordingSetting />
       {!isGameRoute && (
         <a href="/recover/">
@@ -269,6 +277,7 @@ const AppShell: React.FunctionComponent = () => {
   const basicSettings = (
     <>
       <h2>Settings</h2>
+      {masters}
       {preferences}
     </>
   );
@@ -291,6 +300,7 @@ const AppShell: React.FunctionComponent = () => {
                   onVolumeChange: volume.handleAlertVolumeChange,
                   onToggleMute: volume.handleToggleAlertMute,
                 }}
+                masters={masters}
                 announcements={volume.announcementVolume}
                 music={volume.musicVolume}
               >

@@ -42,12 +42,13 @@ const Card = styled.div`
 
 type Props = React.PropsWithChildren<{
   alerts: AlertControls;
+  masters: React.ReactNode;
   music: number;
   announcements: number;
 }>;
 
 /** The header owns Close and Escape. Watch owns the preferences and the pages. */
-export default function MenuSettings({ alerts, music, announcements, children }: Props) {
+export default function MenuSettings({ alerts, music, announcements, children, masters }: Props) {
   const [settings, update] = useBroadcastSettings();
   const panel = React.useRef<HTMLDivElement>(null);
   const { page, setPage, backRef } = usePages<SettingsPage>(panel);
@@ -78,6 +79,7 @@ export default function MenuSettings({ alerts, music, announcements, children }:
           onPage={setPage}
         />
       </Card>
+      {page === "volumes" && masters}
       {!page && children}
     </>
   );

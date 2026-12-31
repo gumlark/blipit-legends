@@ -163,7 +163,7 @@ export async function openHeaderSettings(page: Page): Promise<Locator> {
   if (await more.isVisible()) await more.click();
   await page.getByTestId("header-settings").click();
   const panel = page.getByTestId("header-panel");
-  await expect(panel.getByLabel("Music volume")).toBeVisible();
+  await expect(panel.getByRole("slider").first()).toBeVisible();
   return panel;
 }
 

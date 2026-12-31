@@ -30,9 +30,16 @@ test.describe("Sound settings", () => {
     // resetAppState mutes announcements on every navigation. All three levels must persist.
     await page.goto("/");
     const panel = await openHeaderSettings(page);
-    const music = panel.getByLabel("Music volume");
+    await expect(panel.getByRole("slider")).toHaveCount(1);
+    const sound = panel.getByLabel("Sound volume");
+    await sound.fill("70");
+    const volumes = panel.getByRole("button", { name: /^All volumes/ });
+    await volumes.click();
+    await expect(panel.getByRole("slider")).toHaveCount(8);
+    const music = panel.getByLabel("Music volume", { exact: true });
     const speech = panel.getByLabel("Announcement volume");
-    const alerts = panel.getByLabel("Alert volume");
+    const alerts = panel.getByLabel("Manager alerts volume");
+    const muteAlerts = panel.getByRole("button", { name: "Mute manager alerts" });
     await alerts.fill("0.2");
     await music.fill("0.4");
     await speech.fill("0.65");
@@ -40,19 +47,26 @@ test.describe("Sound settings", () => {
     await expect(panel).toBeHidden();
     await page.reload();
     await openHeaderSettings(page);
+    await expect(sound).toHaveValue("70");
+    await volumes.click();
     await expect(music).toHaveValue("0.4");
     await expect(speech).toHaveValue("0.65");
     await expect(alerts).toHaveValue("0.2");
     await panel.getByRole("button", { name: "Mute music" }).press("Enter");
     await expect(alerts).toHaveValue("0.2");
-    await panel.getByRole("button", { name: "Mute alerts" }).click();
+    await muteAlerts.click();
+    await expect(muteAlerts).toHaveAttribute("aria-pressed", "true");
     await page.reload();
     await openHeaderSettings(page);
+    await expect(sound).toHaveValue("70");
+    await volumes.click();
     await expect(music).toHaveValue("0");
     await panel.getByRole("button", { name: "Unmute music" }).press("Space");
     await expect(music).toHaveValue("0.4");
     await expect(alerts).toHaveValue("0");
-    await panel.getByRole("button", { name: "Unmute alerts" }).click();
+    await expect(muteAlerts).toHaveAttribute("aria-pressed", "true");
+    await muteAlerts.click();
+    await expect(muteAlerts).toHaveAttribute("aria-pressed", "false");
     await expect(alerts).toHaveValue("0.2");
     await expect(speech).toHaveValue("0.65");
   });
@@ -107,8 +121,10 @@ test.describe("Sound settings", () => {
     await page.getByTestId("back-to-home-button").click();
     await expect(page.getByTestId("home-screen")).toBeVisible({ timeout: 10_000 });
     const panel = await openHeaderSettings(page);
-    await expect(panel.getByLabel("Music volume")).toHaveValue("0.6");
-    await expect(page.getByLabel("Music volume")).toHaveCount(1);
+    await expect(panel.getByRole("slider")).toHaveCount(1);
+    await volumes.click();
+    await expect(master).toHaveValue("0.6");
+    await expect(page.getByLabel("Music volume", { exact: true })).toHaveCount(1);
     await page.reload();
     await openHeaderSettings(page);
     await volumes.click();
@@ -160,7 +176,8 @@ test.describe("Audio initialization", { tag: "@desktop-only" }, () => {
 
     await resetAppState(page);
 
-    await openHeaderSettings(page);
+    const panel = await openHeaderSettings(page);
+    await panel.getByRole("button", { name: /^All volumes/ }).click();
     // Mute music
     const muteBtn = page.getByRole("button", { name: "Mute music" });
     await expect(muteBtn).toBeVisible();
@@ -180,10 +197,13 @@ test.describe("Audio initialization", { tag: "@desktop-only" }, () => {
     context,
   }) => {
     await page.addInitScript(() => {
+      const themes: BaseAudioContext[] = [];
+      Object.assign(window, { themes });
       const playing: number[] = [];
       (window as Window & { __themeLengths?: number[] }).__themeLengths = playing;
       const start = AudioBufferSourceNode.prototype.start;
       AudioBufferSourceNode.prototype.start = function (...args) {
+        if ((this.buffer?.duration ?? 0) > 60) themes.push(this.context);
         playing.push(this.buffer?.duration ?? 0);
         return start.apply(this, args);
       };
@@ -204,6 +224,20 @@ test.describe("Audio initialization", { tag: "@desktop-only" }, () => {
 
     await resetAppState(page);
     await expectTheme();
+
+    const playing = () =>
+      page.evaluate(
+        () =>
+          (window as Window & { themes: BaseAudioContext[] }).themes.filter(
+            (ctx) => ctx.state === "running",
+          ).length,
+      );
+    const panel = await openHeaderSettings(page);
+    const mute = panel.getByRole("button", { name: "Mute all sound" });
+    await mute.click();
+    await expect.poll(playing).toBe(0);
+    await mute.click();
+    await expect.poll(playing).toBe(1);
 
     // The second visit goes through the service worker, which keeps the recording.
     await page.evaluate(() => navigator.serviceWorker.ready);

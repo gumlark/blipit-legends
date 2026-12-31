@@ -161,8 +161,9 @@ test.describe("The main theme in the help", { tag: "@desktop-only" }, () => {
     expect(await page.evaluate(() => localStorage.getItem("musicVolumeBeforeMute"))).toBe("0.45");
     await page.getByRole("link", { name: "← Home" }).click();
     const panel = await openHeaderSettings(page);
-    await expect(panel.getByLabel("Music volume")).toHaveValue("0");
-    await expect(panel.getByLabel("Alert volume")).toHaveValue("0.65");
+    await panel.getByRole("button", { name: /^All volumes/ }).click();
+    await expect(panel.getByLabel("Music volume", { exact: true })).toHaveValue("0");
+    await expect(panel.getByLabel("Manager alerts volume")).toHaveValue("0.65");
   });
 
   test("someone who comes straight to the help hears nothing", async ({ page }) => {

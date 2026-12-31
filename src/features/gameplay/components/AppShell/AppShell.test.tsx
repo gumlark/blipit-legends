@@ -373,9 +373,8 @@ describe("AppShell", () => {
     const settings = screen.getByTestId("header-settings");
     await user.click(settings);
     expect(settings).toHaveAttribute("aria-expanded", "true");
-    await user.click(
-      await within(screen.getByTestId("header-panel")).findByLabelText("Mute music"),
-    );
+    await user.click(await screen.findByRole("button", { name: /^All volumes/ }));
+    await user.click(screen.getByLabelText("Mute music"));
     expect(localStorage.getItem("musicVolume")).toBe("0");
     expect(within(screen.getByTestId("app-volume-bar")).getByLabelText("Music volume")).toHaveValue(
       "0",
@@ -397,10 +396,20 @@ describe("AppShell", () => {
       else expect(panel.queryByRole("slider", { name: "Sound volume" })).toBeNull();
       const backup = panel.queryByRole("link", { name: "Back up or restore progress" });
       if (url === "/game") expect(backup).toBeNull();
-      else expect(backup).toHaveAttribute("href", "/recover/");
+      else {
+        expect(backup).toHaveAttribute("href", "/recover/");
+        expect(panel.getAllByRole("slider")).toHaveLength(1);
+        expect(screen.queryByTestId("app-volume-bar")).toBeNull();
+        await userEvent.click(panel.getByRole("button", { name: /^All volumes/ }));
+        expect(panel.queryByLabelText("Alert volume")).toBeNull();
+      }
       expect(screen.getByRole("slider", { name: /announcement volume/i })).toBeVisible();
-      expect(screen.getByRole("slider", { name: /music volume/i })).toBeVisible();
-      expect(screen.getByRole("slider", { name: /alert volume/i })).toBeVisible();
+      expect(screen.getByRole("slider", { name: "Music volume" })).toBeVisible();
+      expect(
+        screen.getByRole("slider", {
+          name: url === "/game" ? "Alert volume" : "Manager alerts volume",
+        }),
+      ).toBeVisible();
       await userEvent.click(screen.getByTestId("header-close"));
       expect(screen.queryByTestId("app-volume-bar")).toBeNull();
     },

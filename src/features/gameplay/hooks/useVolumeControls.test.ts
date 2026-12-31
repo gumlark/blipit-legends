@@ -17,6 +17,21 @@ describe("useVolumeControls", () => {
     expect(result.current.alertVolume).toBe(1);
   });
 
+  it("applies the main Sound level without overwriting the music fader", () => {
+    localStorage.setItem("musicVolume", "0.6");
+    const apply = vi.spyOn(announceModule, "setMusicVolume").mockImplementation(() => {});
+    const { result, rerender } = renderHook((sound: number) => useVolumeControls(sound), {
+      initialProps: 0.5,
+    });
+    expect(apply).toHaveBeenLastCalledWith(0.3);
+    rerender(0);
+    expect(apply).toHaveBeenLastCalledWith(0);
+    expect(result.current.musicVolume).toBe(0.6);
+    rerender(1);
+    expect(apply).toHaveBeenLastCalledWith(0.6);
+    expect(localStorage.getItem("musicVolume")).toBe("0.6");
+  });
+
   it("syncs announcementVolume to audio module on mount", () => {
     const spy = vi.spyOn(announceModule, "setAnnouncementVolume").mockImplementation(() => {});
     renderHook(() => useVolumeControls());

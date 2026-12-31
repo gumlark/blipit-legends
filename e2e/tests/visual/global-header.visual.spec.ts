@@ -122,16 +122,19 @@ test.describe("Header and start screen", { tag: "@desktop-only" }, () => {
     expect(
       Math.abs((await heading.boundingBox())!.y - (await close.boundingBox())!.y),
     ).toBeLessThan(20);
-    await expect(panel.getByRole("slider")).toHaveCount(4);
+    await expect(panel.getByRole("slider")).toHaveCount(1);
     await expect(panel.getByLabel("Sound volume")).toBeInViewport({ ratio: 1 });
+    await panel.getByRole("button", { name: /^All volumes/ }).click();
+    await expect(panel.getByRole("slider")).toHaveCount(8);
+    await expect(panel.getByLabel("Alert volume", { exact: true })).toHaveCount(0);
     await music.scrollIntoViewIfNeeded();
     await expect(music).toBeInViewport({ ratio: 1 });
     const ranges = await panel
-      .getByTestId("app-volume-bar")
-      .getByRole("slider")
+      .getByRole("slider", { name: /^(Announcement|Music|Manager alerts) volume$/ })
       .evaluateAll((nodes) => nodes.map((n) => n.getBoundingClientRect().left));
     expect(ranges).toHaveLength(3);
     expect(Math.max(...ranges) - Math.min(...ranges)).toBeLessThan(1);
+    await panel.getByRole("button", { name: "Back to Settings" }).click();
     const backup = panel.getByRole("link", { name: "Back up or restore progress" });
     await backup.scrollIntoViewIfNeeded();
     await expect(backup).toBeInViewport({ ratio: 1 });

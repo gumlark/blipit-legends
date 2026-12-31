@@ -43,8 +43,12 @@ function useChannel(
 }
 
 /** Settings and Classic use the same channels, including the level to restore after a reload. */
-export const useVolumeControls = () => {
-  const music = useChannel("musicVolume", setMusicVolume, getInitialMusicVolume);
+export const useVolumeControls = (musicScale = 1) => {
+  const applyMusic = React.useCallback(
+    (volume: number) => setMusicVolume(volume * musicScale),
+    [musicScale],
+  );
+  const music = useChannel("musicVolume", applyMusic, getInitialMusicVolume);
   const alerts = useChannel("alertVolume", setAlertVolume);
   const speech = useChannel("announcementVolume", setAnnouncementVolume);
   React.useEffect(() => {
