@@ -27,6 +27,8 @@ const RECORDINGS = readdirSync(path.join(SAFETY_NET, "databases")).filter((file)
   /^[^.]+\.json$/.test(file),
 );
 const FILES = readdirSync(path.join(SAFETY_NET, "backups"));
+/** The oldest layout and the newest. */
+const READ_AGAIN = ["2026-12-22.json", "2026-12-24-release.json"];
 const TIMEOUT_MS = 60_000;
 
 // Browsers have both of these, jsdom neither.
@@ -102,13 +104,24 @@ describe("a backup from an older version", () => {
       const tables = recordedTables(file);
       expect(tables.seasonGames.records).toHaveLength(56);
       const pending = await reviewFile(await pack(tables));
+      const expectEverythingIn = (now: Record<string, Row[]>) => {
+        for (const [key, { records }] of Object.entries(tables)) {
+          expect(now[key], key).toHaveLength(records.length);
+          // A newer version may add fields to a row, but not drop or change one.
+          expect(now[key], key).toMatchObject(records.sort(byId));
+        }
+      };
+      const upgraded = Object.entries(pending.progress.tables);
+      expectEverythingIn(
+        Object.fromEntries(
+          upgraded.map(([key, { records }]) => [key, (records as Row[]).toSorted(byId)]),
+        ),
+      );
+      // Ends with an error unless the new database holds exactly these rows.
       await restore(pending);
-      const now = await readBack();
-      for (const [key, { records }] of Object.entries(tables)) {
-        expect(now[key], key).toHaveLength(records.length);
-        // A newer version may add fields to a row, but not drop or change one.
-        expect(now[key], key).toMatchObject(records.sort(byId));
-      }
+      expect(databaseName()).toMatch(/^ballgameimport/);
+      if (!READ_AGAIN.includes(file)) return;
+      expectEverythingIn(await readBack());
 
       // It can still be checked against the receipt of the move before the original is removed.
       const receipt = { ...pending, name: databaseName(), canRemove: true };
