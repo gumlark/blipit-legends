@@ -193,7 +193,6 @@ Which kind of test goes where is in [testing.md](testing.md). `.github/workflows
 - `unit tests`: every unit test of the app and all packages, on one machine (`scripts/unit-tests.mjs`).
 - `integration tests (1/9)` to `(9/9)`: those that import a file the pull request changes (`scripts/integration-tests.mjs`). Not on a draft. When it changes something that tests may read without importing it, such as a recording or a configuration, all of them run.
 - `types and build`.
-- `coverage`: only after a merge. It counts the unit tests together with all integration tests but the longest of the app and broadcast, and holds each folder to the limits in its own Vitest configuration. `integration tests` then runs only those longest ones, so nothing runs twice.
 
 The required `build` waits for all of them. `scripts/integration-seconds.json` lists the slower integration tests with their seconds, which keeps the nine parts even. A file that isn't listed counts as a short one, so it still runs. Add a new one once it takes 20 seconds or more on GitHub. Take the seconds from the timestamps in a GitHub log, not from the milliseconds that Vitest prints for a file: those leave out what a file does while it loads.
 
@@ -266,7 +265,7 @@ The first is a merge of files that have just been tested. `node scripts/release.
 
 The second is a release, in its pull request and once merged. `node scripts/release.ts passed-on` compares it with the commit before it on `master`. When it does exactly what `yarn release` does, apart from the order of the new lines in the changelog, and every required check has passed on that commit in a run on `master`, the checks pass without testing anything again, and their log names the commit. In any other case, also when GitHub doesn't answer, everything runs. The version and the changelog reach players only through the build (`version.json`, the help and the start page), so Cut release builds the release before it opens the pull request. The 3D tests are left out in the same way, although nothing waits for how they ended on `master`.
 
-The required `build` and browser jobs still start and pass when there is nothing for them to do, because GitHub blocks a merge while a required check hasn't reported. When only the tests that import a change run, the app's coverage isn't counted, because neither its code nor its tests changed. A package can still move it a little; `master` counts it.
+The required `build` and browser jobs still start and pass when there is nothing for them to do, because GitHub blocks a merge while a required check hasn't reported.
 
 A new package needs nothing here: who uses it is read from each `package.json`. Unit tests in `src/__tests__/what-to-check.test.ts`, which `lint` runs too, guard what the table relies on: the code of a package uses nothing from outside its folder and names the packages it imports, and the app's tests don't read package code, browser tests or the help site as files.
 

@@ -46,7 +46,7 @@ yarn typecheck:e2e                 # Type-check Playwright E2E suite
 node scripts/check-spec-sizes.mjs  # Enforce per-spec file size limits
 
 # CI workflow (ci.yml)
-yarn test:coverage  # Vitest with coverage (lines/functions/statements ≥ 90%, branches ≥ 80%)
+yarn test:coverage  # the app's unit tests with coverage, held to the limits in vite.config.ts
 yarn packages:typecheck # Turborepo package type-checks only (packages/*)
 yarn packages:test      # Turborepo package tests only (packages/*)
 yarn packages:check # Type-check and test packages/ (the game engine, the league rules, 3D)
