@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { paintWear, WEAR_AREA, wearPainter } from "./wear";
+import { dullness, paintWear, WEAR_AREA, wearPainter } from "./wear";
 
 const at = (texels: Uint8Array, x: number, z: number) => {
   const [i, j] = [Math.floor((x - WEAR_AREA.x) * 28), Math.floor((z - WEAR_AREA.z) * 28)];
@@ -37,5 +37,23 @@ describe("the picture of the ground's wear", () => {
 
   it("leaves a mark outside its area alone", () => {
     expect(paintWear([{ ...mark, x: 40 }]).some(Boolean)).toBe(false);
+  });
+});
+
+describe("how dull the chalk has grown", () => {
+  const visits = (count: number) =>
+    Array.from({ length: count * 3 }, (_, n) => ({
+      x: 0,
+      z: 0,
+      radius: 0.1,
+      chalk: 0.1,
+      dirt: 0,
+      of: `visit ${n % count}`,
+    }));
+
+  it("goes by visits, not by marks, and never past a quarter", () => {
+    expect(dullness([])).toBe(0);
+    expect(dullness(visits(70))).toBeCloseTo(0.1);
+    expect(dullness(visits(1000))).toBe(0.25);
   });
 });

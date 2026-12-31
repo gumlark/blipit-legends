@@ -8,11 +8,11 @@ import type { PlayScript } from "./playScript";
 
 // A runner who goes straight down the line toward home, a metre a second.
 vi.mock("@blipit/scene3d/timeline/sampling", () => ({
-  sampleRoot: (track: { path?: unknown }, t: number) => {
+  sampleRoot: ((track, t) => {
     // The real one reads the way the actor goes.
     if (!track.path) throw new Error("a whole track is needed");
-    return { at: [8 - t, 0] };
-  },
+    return { at: [8 - t, 0], yaw: 0, speed: 1, travelled: t };
+  }) satisfies typeof import("@blipit/scene3d/timeline/sampling").sampleRoot,
 }));
 
 const out = (n: number) => ({
@@ -111,9 +111,9 @@ describe("the dirt on home plate", () => {
   });
 });
 
-const slide = (pitchKey: number, game = "a game", motion = "slide_feet") =>
+const slide = (seq: number, game = "a game", motion = "slide_feet") =>
   ({
-    event: { before: { gameInstanceId: game, pitchKey } },
+    event: { seq, before: { gameInstanceId: game, pitchKey: 3 } },
     actors: [{ role: "R3", path: [], segments: [{ motion, t0: 4, t1: 6 }] }],
   }) as unknown as PlayScript;
 
@@ -134,6 +134,7 @@ describe("the path a slide wipes", () => {
   it("is remembered after its play, not before it, and not into another game", () => {
     const slid = slideMemory();
     const path = slid(slide(5), 9);
+    expect(path.length).toBeGreaterThan(0);
     expect(slid(slide(8, "a game", "run"), 0)).toEqual(path);
     expect(slid(slide(2, "a game", "run"), 0)).toEqual([]);
     expect(slid(slide(1, "next game", "run"), 0)).toEqual([]);

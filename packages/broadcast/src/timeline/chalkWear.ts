@@ -278,7 +278,7 @@ export const slideWear = (script: PlayScript, time: number): Scuff[] =>
     track.segments.flatMap(({ motion, t0, t1 }) => {
       if (!motion.startsWith("slide_") || time < t0 + LOOK) return [];
       const until = t0 + Math.floor((Math.min(time, t1) - t0) / LOOK) * LOOK;
-      const of = `slide ${script.event.before.gameInstanceId} ${script.event.before.pitchKey} ${track.role}`;
+      const of = `slide ${script.event.before.gameInstanceId} ${script.event.seq} ${track.role}`;
       const path: Scuff[] = [];
       let from = sampleRoot(track, t0).at;
       for (let t = t0 + LOOK / 3; t <= until + 1e-6; t += LOOK / 3) {
@@ -304,12 +304,14 @@ export const slideMemory = () => {
   const paths = new Map<number, Scuff[]>();
   let game: string | undefined;
   return (script: PlayScript, time: number): Scuff[] => {
-    const { gameInstanceId, pitchKey = 0 } = script.event.before;
+    const { gameInstanceId } = script.event.before;
+    // Not by the pitch: a steal has the same one as the pitch after it.
+    const { seq } = script.event;
     if (gameInstanceId !== game) paths.clear();
     game = gameInstanceId;
     const now = slideWear(script, time);
-    if (now.length && now.length >= (paths.get(pitchKey)?.length ?? 0)) paths.set(pitchKey, now);
+    if (now.length && now.length >= (paths.get(seq)?.length ?? 0)) paths.set(seq, now);
     // A replay of an earlier play shows the ground as it was then.
-    return [...paths].flatMap(([key, path]) => (key < pitchKey ? path : key > pitchKey ? [] : now));
+    return [...paths].flatMap(([key, path]) => (key < seq ? path : key > seq ? [] : now));
   };
 };
