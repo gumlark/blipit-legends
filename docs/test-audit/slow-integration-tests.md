@@ -62,15 +62,15 @@ A file that is gone has its checks in unit tests, or in the file that its fix na
 
 ## Fixed 3D faults: 37 files, 5,341 seconds
 
-- `packages/broadcast/src/regressions/onTheirFeet.integration.test.ts`, 392 s. **Whole game stays**, partly done in #951: it took in elbowRoom, and touching keeps its own file so the two run side by side. Still to do: film its other games only for plays that matter.
+- `packages/broadcast/src/regressions/onTheirFeet.integration.test.ts`, 392 s. **Whole game stays**, done in #970: it took in elbowRoom, and touching keeps its own file so the two run side by side. Since #970: film its other games only for plays that matter.
 - `packages/broadcast/src/regressions/touching.integration.test.ts`, 155 s. **Whole game stays**, done in #951: it draws only the plays it looks at, in games 6 and 37.
 - `packages/broadcast/src/regressions/dust.integration.test.ts`, 140 s. **Saved plays**, open. The two tests of balls landing in the net: made-up plays, unit. Film only plays with a slide, dive or run.
 - `packages/broadcast/src/regressions/elbowRoom.integration.test.ts`, 107 s. **Joined**, done in #951, the file is gone. Join onTheirFeet.test.ts, which has the same games and films and also measures stepping off the bag.
-- `packages/broadcast/src/regressions/fieldwork.integration.test.ts`, 388 s. **Saved plays**, open. Saved plays for double-play turns and outs without a throw. Film one whole game once for the checks that search every movement. Drop the stepped turn if pivots has it.
-- `packages/broadcast/src/regressions/comingAndGoing.integration.test.ts`, 375 s. **Whole game stays**, open. Film the whole game once, at the usual speed. At the other speeds only the breaks between innings.
+- `packages/broadcast/src/regressions/fieldwork.integration.test.ts`, 388 s. **Saved plays**, done in #970. Saved plays for double-play turns and outs without a throw. Film one whole game once for the checks that search every movement. Drop the stepped turn if pivots has it.
+- `packages/broadcast/src/regressions/comingAndGoing.integration.test.ts`, 375 s. **Saved plays**, done in #970. Film the whole game once, at the usual speed. At the other speeds only the breaks between innings.
 - `packages/broadcast/src/regressions/sameStory.integration.test.ts`, 322 s. **Whole game stays**, open. One whole game, without the pitches that no check looks at: no contact, no runner, no loose ball.
-- `packages/broadcast/src/regressions/backOnBag.integration.test.ts`, 316 s. **Saved plays**, open. Saved plays in which a runner reaches a bag while a fielder there gets the ball, some from each kind of game.
-- `packages/broadcast/src/regressions/pinchHitterDugout.integration.test.ts`, 270 s. **Saved plays**, open. Saved pinch hitters with the plays before them. All of them at the usual speed, a few at the quicker one.
+- `packages/broadcast/src/regressions/backOnBag.integration.test.ts`, 316 s. **Saved plays**, done in #970. Saved plays in which a runner reaches a bag while a fielder there gets the ball, some from each kind of game.
+- `packages/broadcast/src/regressions/pinchHitterDugout.integration.test.ts`, 270 s. **Saved plays**, done in #970. Saved pinch hitters with the plays before them. All of them at the usual speed, a few at the quicker one.
 - `packages/broadcast/src/regressions/grip.integration.test.ts`, 231 s. **Saved plays**, changed in #961, still to be proven by breaking the code. Share film 42. Take the drops from saved recordings, the same ones as jumpsOut.
 - `packages/broadcast/src/regressions/cameras.integration.test.ts`, 211 s. **Saved plays**, open. Film only home runs and dugout plays with the play before. Take in cameraWork.test.ts's turning limits, which are the same.
 - `packages/broadcast/src/regressions/gloveHand.integration.test.ts`, 192 s. **Saved plays**, changed in #961, still to be proven by breaking the code. Two games with left-handers are enough. At the faster speeds take every third play. Take in stuck's cast test.
@@ -78,7 +78,7 @@ A file that is gone has its checks in unit tests, or in the file that its fix na
 - `packages/broadcast/src/regressions/ownBody.integration.test.ts`, 145 s. **Whole game stays**, open. Film every third play of both games, as long as each kind still has its moments. Take in ownBat.
 - `packages/broadcast/src/regressions/blocked.integration.test.ts`, 137 s. **Joined**, done in #951, the file is gone. Move it into telecast.test.ts, which films the same two games and already visits every close-up.
 - `packages/broadcast/src/regressions/throwing.integration.test.ts`, 132 s. **Saved plays**, open. Share film 42. Check every third delivery, but every rare throw.
-- `packages/broadcast/src/regressions/telecast.integration.test.ts`, 121 s. **Whole game stays**, open. Be the one camera file for films 11 and 42: take in blocked and the hits of reported.
+- `packages/broadcast/src/regressions/telecast.integration.test.ts`, 121 s. **Whole game stays**, done in #970. Be the one camera file for films 11 and 42: take in blocked and the hits of reported.
 - `packages/broadcast/src/regressions/running.integration.test.ts`, 115 s. **Saved plays**, open. Share film 42 with arms. From the other games build only plays with a run.
 - `packages/broadcast/src/regressions/waiting.integration.test.ts`, 113 s. **Saved plays**, open. Share film 42, or build only every fifth play with the one before it.
 - `packages/broadcast/src/regressions/hands.integration.test.ts`, 107 s. **Saved plays**, open. Share film 42. Build plays of game 88 only until there are enough grounders. Check wrists in every third picture.
