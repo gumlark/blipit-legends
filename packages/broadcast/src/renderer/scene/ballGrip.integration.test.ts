@@ -3,7 +3,8 @@ import { sampleActor } from "@blipit/scene3d/timeline/sampling";
 import { Group, PerspectiveCamera } from "three";
 import { expect, it } from "vitest";
 
-import { filmGame } from "../../regressions/games.testHelper";
+import { handPitch, handState } from "../../testing/handPlays.testHelper";
+import { buildPlayScript } from "../../timeline/buildScript";
 import { ActorPool } from "./ActorPool";
 
 type Looks = ConstructorParameters<typeof ActorPool>[2];
@@ -25,10 +26,13 @@ it("closes the throwing hand on a ball, and only while there is one", () => {
       }) as unknown as Character,
   } as unknown as CharacterLibrary;
   const seen = new Set<string>();
-  for (const script of filmGame(42)) {
-    const pitcher = script.actors.find(({ role }) => role === "P");
-    const [from, to] = pitcher?.ballInHand?.[0] ?? [0, 0];
-    if (!pitcher || to - from < 0.5 || seen.has(pitcher.throws)) continue;
+  // The home side's first pitcher is right-handed, the visitors' is left-handed.
+  for (const atBat of [0, 1] as const) {
+    const pitch = handPitch({ before: handState({ atBat }) });
+    const script = buildPlayScript(pitch, { stage: null, pacing: "realistic" });
+    const pitcher = script.actors.find(({ role }) => role === "P")!;
+    const [from, to] = pitcher.ballInHand![0]!;
+    expect(to - from).toBeGreaterThan(0.5);
     seen.add(pitcher.throws);
     const pool = new ActorPool(new Group(), library, [null, null] as unknown as Looks);
     const alone = { ...script, actors: [pitcher] };

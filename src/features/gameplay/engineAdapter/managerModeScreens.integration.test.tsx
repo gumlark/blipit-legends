@@ -25,7 +25,7 @@ import { makeEngineTeams, WATCHING } from "@test/helpers/engine";
 /*
  * Screen tests follow the Manager Mode checklist in _bmad-output/planning-artifacts/new-engine/prd.md.
  * These cover prompts, countdowns, notifications and replies. See managerMode.integration.test.ts
- * for the effect of each answer on play.
+ * for the effect of each answer on play, and DecisionPanel.test.tsx for the panel by itself.
  */
 
 vi.mock("@feat/gameplay/utils/announce", () => ({
@@ -190,26 +190,6 @@ describe("Manager Mode screens", () => {
     for (const complaint of complaints) expect(complaint).not.toHaveBeenCalled();
   });
 
-  it("17, same: each question chimes once", () => {
-    const screens = startScreens(1);
-    playUntil(screens, anyQuestion);
-    act(() => vi.advanceTimersByTime(5_000));
-    expect(playDecisionChime).toHaveBeenCalledTimes(1);
-  });
-
-  it("18, same: a notification is sent while the app is hidden, and closed by the answer", () => {
-    const sent = vi.spyOn(notifications, "showManagerNotification").mockReturnValue(undefined);
-    const close = vi.spyOn(notifications, "closeManagerNotification").mockReturnValue(undefined);
-    const screens = startScreens(1);
-    setHidden(true);
-    playUntil(screens, anyQuestion);
-    const { pendingDecision, pitchKey, gameInstanceId } = screens.game();
-    expect(sent).toHaveBeenCalledExactlyOnceWith(pendingDecision, { pitchKey, gameInstanceId });
-    close.mockClear();
-    screens.dispatch({ type: "skip_decision" });
-    expect(close).toHaveBeenCalled();
-  });
-
   const onBase = (id: string) => ({ id, pitcher: "H-arm1", earned: true });
   const late = { inning: 8, score: [2, 3] as [number, number] };
   const KINDS: [DecisionType["kind"], 0 | 1, (now: Situation) => void][] = [
@@ -327,7 +307,8 @@ describe("Manager Mode screens", () => {
     };
     const empty = colors()[0];
     let seen = 0;
-    for (let i = 0; i < 1500 && !screens.game().gameOver; i++) {
+    const taken = new Set<number>();
+    for (let i = 0; i < 1500 && seen < 30 && !screens.game().gameOver; i++) {
       screens.pitch();
       const { baseLayout, baseRunnerIds } = screens.game();
       expect(colors()).toEqual([empty, empty, empty]);
@@ -337,8 +318,9 @@ describe("Manager Mode screens", () => {
       );
       expect(baseLayout.map(Boolean)).toEqual(baseRunnerIds?.map(Boolean));
       if (baseLayout.some(Boolean)) seen++;
+      baseLayout.forEach((runner, base) => runner && taken.add(base));
     }
-    expect(seen).toBeGreaterThan(10);
+    expect(taken.size).toBe(3);
   });
 
   it("a hitter who left the game keeps a line in the batting stats", () => {

@@ -88,7 +88,7 @@ describe("the older unit tests that load 3D", () => {
   it("are still there, and never become more", () => {
     expect(older.filter((file) => !existsSync(path.join(ROOT, file)))).toEqual([]);
     // Lower this when you take a file off the list. New ones mock the 3D: docs/testing.md.
-    expect(older.length).toBeLessThanOrEqual(12);
+    expect(older.length).toBeLessThanOrEqual(1);
   });
 });
 

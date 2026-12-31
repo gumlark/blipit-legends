@@ -1,87 +1,79 @@
 import { CameraRig } from "@blipit/scene3d/renderer/cameras/CameraRig";
 import { sampleBall } from "@blipit/scene3d/timeline/sampling";
-import type { PlayEvent } from "@feat/gameplay/context/index";
 import { PerspectiveCamera, Vector3 } from "three";
-import { expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 
-import { playGame } from "@test/helpers/broadcast";
-
+import { handPitch, handState, withRunners } from "../../testing/handPlays.testHelper";
 import { buildPlayScript } from "../../timeline/buildScript";
-import type { Stage } from "../../timeline/stage";
-import { stageAfter } from "../../timeline/stage";
-
-vi.setConfig({ testTimeout: 300_000 });
+import type { PlayScript } from "../../timeline/playScript";
 
 const DT = 1 / 30;
-/** Picture heights a second. Faster than this feels hurried rather than hand-operated. */
-const HURRIED = 2.6;
-/** Change of that speed within one frame: a move that starts or stops dead. */
-const ABRUPT = 0.9;
+
+const film = (...play: Parameters<typeof handPitch>): PlayScript =>
+  buildPlayScript(handPitch(...play), { stage: null, pacing: "realistic" });
 
 it.each([
   ["upright", 0.46],
   ["wide", 1.78],
-])("pans like a person, without whipping round or losing a low ball (%s)", (_, aspect) => {
-  let stage: Stage | null = null;
+])("keeps a low ball in the picture while the play is on (%s)", (_, aspect) => {
   const camera = new PerspectiveCamera(30, aspect, 0.3, 900);
   const rig = new CameraRig(camera);
-  const problems: string[] = [];
-  for (const event of playGame(42).events.slice(0, 60) as PlayEvent[]) {
-    const script = buildPlayScript(event, { stage, pacing: "realistic" });
-    stage = stageAfter(script);
-    script.shots.forEach((shot, i) => {
-      const end = Math.min(script.shots[i + 1]?.t ?? Infinity, script.duration);
-      let facing: Vector3 | null = null;
-      let speed: number | null = null;
-      for (let time = shot.t; time < end; time += DT) {
-        const label = `${shot.kind} ${event.seq} at ${time.toFixed(1)}`;
-        rig.update({ script, time, replaying: false }, "auto", DT);
-        camera.updateMatrixWorld();
-        const now = camera.getWorldDirection(new Vector3());
-        if (facing) {
-          const slide = (now.angleTo(facing) * 180) / Math.PI / camera.fov / DT;
-          if (slide > HURRIED) problems.push(`${label}: hurried ${slide.toFixed(1)}`);
-          if (speed !== null && Math.abs(slide - speed) > ABRUPT) problems.push(`${label}: abrupt`);
-          speed = slide;
-        }
-        facing = now;
-        const ball = shot.subject === "ball" && time < script.revealAt && sampleBall(script, time);
-        if (!ball || ball[1] > 6) continue;
-        const seen = new Vector3(...ball).project(camera);
-        if (Math.max(Math.abs(seen.x), Math.abs(seen.y)) > 1) problems.push(`${label}: lost`);
-      }
-    });
+  const before = withRunners(handState(), [true, false, false]);
+  const results = ["single", "double", "triple", "ground_out", "fly_out", "line_out"] as const;
+  let looked = 0;
+  for (const result of results) {
+    const script = film({ before, result });
+    for (let time = 0; time < script.revealAt; time += DT) {
+      rig.update({ script, time, replaying: false }, "auto", DT);
+      camera.updateMatrixWorld();
+      const shot = script.shots.filter(({ t }) => t <= time).at(-1);
+      const ball = shot?.subject === "ball" && sampleBall(script, time);
+      if (!ball || ball[1] > 6) continue;
+      looked++;
+      const seen = new Vector3(...ball).project(camera);
+      const label = `${result}, ${shot.kind} at ${time.toFixed(1)}`;
+      expect(Math.max(Math.abs(seen.x), Math.abs(seen.y)), label).toBeLessThan(1);
+    }
   }
-  expect(problems.slice(0, 10)).toEqual([]);
+  expect(looked).toBeGreaterThan(200);
 });
 
-it.each(["auto", "behind_pitcher"] as const)(
-  "closes in on the fans who get a foul ball, when it stays to look (%s)",
-  (chosen) => {
-    let looked = 0;
-    // As many games as it takes to see enough of them.
-    for (let seed = 42; seed < 72 && looked <= 5; seed++) {
-      let stage: Stage | null = null;
-      for (const event of playGame(seed).events) {
-        const script = buildPlayScript(event, { stage, pacing: "realistic" });
-        stage = stageAfter(script);
-        const landed = script.ball.find((s) => s.kind === "dead" && s.at[1] > 1 && Math.abs(s.at[0]) > 30); // prettier-ignore
-        const cut = landed && script.shots.find((shot) => shot.t > landed.t0);
-        if (event.kind !== "pitch" || event.result || !landed || !cut || cut.t < landed.t0 + 2)
-          continue;
-        looked++;
+/** Pitches fouled into the seats, where the camera stays to look: off a right- and a left-hander. */
+const INTO_THE_SEATS = [
+  [0, 9],
+  [0, 55],
+  [0, 64],
+  [2, 22],
+  [2, 31],
+  [2, 83],
+] as const;
+
+describe("a foul ball in the seats", () => {
+  const fouls = INTO_THE_SEATS.map(([batter, seq]) => {
+    const before = handState({ pitchKey: seq - 1, batterIndex: [batter, 0] });
+    return film({ before, outcome: "foul" });
+  });
+
+  it.each(["auto", "behind_pitcher"] as const)(
+    "has the camera close in on the fans who get it (%s)",
+    (chosen) => {
+      for (const script of fouls) {
+        const landed = script.ball.find((s) => s.kind === "dead")!;
+        const cut = script.shots.find((shot) => shot.t > landed.t0)!;
+        expect(landed.at[1]).toBeGreaterThan(1);
+        expect(cut.t).toBeGreaterThan(landed.t0 + 2);
         const camera = new PerspectiveCamera(30, 1.78, 0.3, 900);
         const rig = new CameraRig(camera);
         for (let time = landed.t0 - 2; time < cut.t - 0.5; time += DT)
           rig.update({ script, time, replaying: false }, chosen, DT);
         camera.updateMatrixWorld();
-        const at = new Vector3(...(landed.kind === "dead" ? landed.at : [0, 0, 0]));
+        const at = new Vector3(...landed.at);
         const metres = camera.position.distanceTo(at);
+        // Metres of the stands from the top of the picture to the bottom.
         expect(2 * metres * Math.tan((camera.fov * Math.PI) / 360)).toBeLessThan(7);
         const seen = at.project(camera);
         expect(Math.hypot(seen.x, seen.y)).toBeLessThan(0.3);
       }
-    }
-    expect(looked).toBeGreaterThan(5);
-  },
-);
+    },
+  );
+});

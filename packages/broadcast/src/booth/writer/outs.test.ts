@@ -5,9 +5,8 @@ import type { PitchEvent } from "@feat/gameplay/context/playEvents";
 import { readFileSync } from "node:fs";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
-import { playGame } from "@test/helpers/broadcast";
-
 import { boothRequests } from "../../hooks/boothRequests";
+import { handPitch } from "../../testing/handPlays.testHelper";
 import type { PlayScript } from "../../timeline/playScript";
 import type { ClipLibrary } from "../recorded/library";
 import { createClipLibrary } from "../recorded/library";
@@ -18,9 +17,7 @@ import { FIRST_OUT, SECOND_OUT } from "./phrases/outs";
 import { estimateSeconds } from "./words";
 
 const initial = makeNamedMatchup(4);
-const sample = playGame(4, initial).events.find(
-  (event): event is PitchEvent => event.kind === "pitch" && event.result === "ground_out",
-)!;
+const sample = handPitch({ before: initial, result: "ground_out" });
 
 let library: ClipLibrary;
 beforeAll(async () => {

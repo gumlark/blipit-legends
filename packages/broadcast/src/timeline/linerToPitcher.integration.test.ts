@@ -100,12 +100,18 @@ describe("a line drive right back at the pitcher", () => {
   });
 
   it("is taken with the forearm across the body and the wrist no more bent than at any catch", () => {
-    for (let t = caught - 0.05; t < caught + 0.8; t += 0.05) {
+    const wristAt = (t: number) => {
       const { pose } = sampleActor(pitcher, t);
       const shoulder = shoulderOf(solveTorso(pose, REST_SKELETON), "l", pose.handL);
       const { joint } = solveJoint(shoulder, pose.handL, pose.elbowL, UPPER_ARM, FOREARM);
       const forearm = normalize(sub(pose.handL, joint));
       expect(dot(forearm, normalize(pose.handDirL))).toBeGreaterThan(Math.cos(52 * DEG));
+      return { joint, pose };
+    };
+    // Around the catch, closely.
+    for (let t = caught - 0.3; t < caught + 0.3; t += 0.02) wristAt(t);
+    for (let t = caught - 0.05; t < caught + 0.8; t += 0.05) {
+      const { joint, pose } = wristAt(t);
       // Never folded in front of the chest: the elbow stays on the glove's side of the wrist.
       if (t < caught + 0.2) expect(joint[0]).toBeGreaterThan(pose.handL[0] + 0.03);
     }
