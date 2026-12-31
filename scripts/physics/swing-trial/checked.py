@@ -1,26 +1,24 @@
 """Holding up: at some moment he decides against it and every muscle works to stop the bat.
 
-    python checked.py <learned.json>
+python checked.py <learned.json>
 """
 
 import json
 import sys
+from pathlib import Path
 
 import numpy as np
-
 import swing as S
-from body import Hitter
 
 
-def held_up(o, when, squeeze=0):
+def held_up(o, when, squeeze=None):
     """The same swing until `when` seconds before the hit, then as hard a stop as his muscles give."""
-    h = Hitter(o["cm"], o["kg"], o["strong"], fingers=False, step=0.001)
-    _, path = S.load(o["pitch"], h)
-    s = S.Swing(h, path)
+    if squeeze is None:
+        squeeze = o.get("squeeze") or 0
+    _, s = S.prepare(o, squeeze=squeeze, release=o.get("release"))
     plan = np.array(o["plan"])
     aim, aim_v = s.shape(plan)
     k = int(np.searchsorted(s.ticks, when))
-    stop = {}
 
     def watch(i, d, pull):
         if i == k:
@@ -42,9 +40,12 @@ def held_up(o, when, squeeze=0):
 
 
 if __name__ == "__main__":
-    o = json.load(open(sys.argv[1]))
+    o = json.loads(Path(sys.argv[1]).read_text())
     for ms in (200, 160, 140, 120, 100, 80, 60, 50, 40, 30):
         way, mph, seen = held_up(o, -ms / 1000)
-        k = int(np.searchsorted(np.arange(len(way)) * S.TICK + S.START, -ms / 1000))
+        # Each row describes the end of the tick. Report the last one before the stop.
+        k = round((-ms / 1000 - S.START) / S.TICK) - 1
         after = np.unwrap(np.radians(way))
-        print(f"decides {ms:3d} ms before: bat then {mph[k]:4.0f} mph, fastest later {mph[k:].max():4.0f}, farthest round {np.degrees(after[k:].min()):5.0f}")
+        print(
+            f"decides {ms:3d} ms before: bat then {mph[k]:4.0f} mph, fastest later {mph[k + 1 :].max():4.0f}, farthest round {np.degrees(after[k + 1 :].min()):5.0f}"
+        )

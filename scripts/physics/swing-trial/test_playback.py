@@ -5,6 +5,7 @@ from unittest.mock import call, patch
 
 import numpy as np
 import swing as S
+from checked import held_up
 from export import play
 
 
@@ -34,6 +35,25 @@ class PlaybackTest(unittest.TestCase):
         self.assertEqual(history[0], call.let_go(0.02))
         self.assertEqual(history[2], call.lean(posed))
         np.testing.assert_array_equal(history[3].args[0], self.options["plan"])
+
+    @patch("checked.S.prepare", autospec=True)
+    def test_checked_swing_starts_with_the_trained_body_and_grip(self, prepare):
+        prepare.return_value = {}, self.swing
+        self.swing.ticks = np.array([-0.02, 0.0, 0.02])
+        self.swing.names = []
+        self.swing.shape.return_value = np.zeros((3, 0)), np.zeros((3, 0))
+        self.swing.run.return_value = None, np.zeros((3, 16))
+        options = {
+            **self.options,
+            "posed": {"joints": [0.1]},
+            "squeeze": 550,
+            "release": 0.04,
+        }
+        held_up(options, -0.01)
+        prepare.assert_called_once_with(options, squeeze=550, release=0.04)
+        prepare.reset_mock()
+        held_up(options, -0.01, squeeze=0)
+        prepare.assert_called_once_with(options, squeeze=0, release=0.04)
 
     def test_original_plans_without_a_pose_still_work(self):
         play(self.options)
