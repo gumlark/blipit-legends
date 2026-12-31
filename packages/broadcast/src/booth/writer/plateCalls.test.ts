@@ -1,15 +1,14 @@
 import type { PitchEvent, RecordedPitch, StealEvent } from "@feat/gameplay/context/playEvents";
 import { describe, expect, it } from "vitest";
 
-import { playGame } from "@test/helpers/broadcast";
-
 import type { ClipLibrary } from "../recorded/library";
+import { handPitch } from "../testing/hand.testHelper";
 import { makeNamedMatchup } from "../testing/transcript";
 import { createCommentaryWriter } from "./index";
 import { HIT_BY_PITCH_REACTION, STEAL_REACTION } from "./phrases/reactions";
 
 const initial = makeNamedMatchup(4);
-const sample = playGame(4, initial).events.find((event) => event.kind === "pitch") as PitchEvent;
+const sample = handPitch(initial);
 
 const asHitByPitch = (event: PitchEvent): PitchEvent => ({
   ...event,

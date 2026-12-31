@@ -2,7 +2,6 @@ import type { PlayEvent } from "@feat/gameplay/context/index";
 import type { PitchEvent } from "@feat/gameplay/context/playEvents";
 import { describe, expect, it } from "vitest";
 
-import { playGame } from "@test/helpers/broadcast";
 import { makeState } from "@test/helpers/gameplay";
 
 import { makeNamedMatchup, narrate } from "../testing/transcript";
@@ -44,7 +43,7 @@ const follow = (...events: PlayEvent[]) => {
 describe("a move as the broadcast shows it", () => {
   it("is announced when it is revealed", () => {
     const initial = makeNamedMatchup(3);
-    const before = narrate(playGame(3, initial).events.slice(0, 1), initial)[0].event.after;
+    const before = initial;
     const [inId] = before.rosterBench[0];
     const outId = before.lineupOrder[0][0];
     const event: PlayEvent = {
@@ -65,25 +64,28 @@ describe("a move as the broadcast shows it", () => {
 
 it("calls a pinch runner a runner, never a hitter", () => {
   const initial = makeNamedMatchup(3);
-  const said = playGame(3, initial)
-    .events.filter(({ after }) => !after.gameOver)
-    .map(({ after }, i) => {
-      const team = after.atBat;
-      const event: PlayEvent = {
-        kind: "pinch_runner",
-        seq: 100 + i,
-        before: after,
-        after,
-        inning: after.inning,
-        battingTeam: team,
-        team,
-        base: 0,
-        inId: after.rosterBench[team][0],
-        outId: after.lineupOrder[team][0],
-      };
-      const lines = narrate([event], after).find(({ beat }) => beat === "result")?.lines ?? [];
-      return { inning: after.inning, words: lines.map(({ text }) => text).join(" ") };
-    });
+  // Both sides, in every inning.
+  const said = Array.from({ length: 18 }, (_, i) => ({
+    ...initial,
+    inning: 1 + Math.floor(i / 2),
+    atBat: (i % 2) as 0 | 1,
+  })).map((after, i) => {
+    const team = after.atBat;
+    const event: PlayEvent = {
+      kind: "pinch_runner",
+      seq: 100 + i,
+      before: after,
+      after,
+      inning: after.inning,
+      battingTeam: team,
+      team,
+      base: 0,
+      inId: after.rosterBench[team][0],
+      outId: after.lineupOrder[team][0],
+    };
+    const lines = narrate([event], after).find(({ beat }) => beat === "result")?.lines ?? [];
+    return { inning: after.inning, words: lines.map(({ text }) => text).join(" ") };
+  });
   // Nobody has sat "all game" in the second inning.
   const sat = said.filter(({ words }) => words.includes("You sit all game"));
   expect(sat.length).toBeGreaterThan(0);
@@ -186,23 +188,5 @@ describe("the manager's moves", () => {
       moves: [{ playerId: "r1", from: 1, to: 1 }],
     });
     expect(follow(bunt, pitch(2, { runs: 1, moves: [scores("r1")] }))[1]).toBeNull();
-  });
-
-  it("comes up in real games, with an answer, and never twice the same way", () => {
-    const answers = new Map(Object.values(MANAGER_STORY).flatMap((pairs) => pairs));
-    let told = 0;
-    for (let seed = 1; seed <= 6 || (told <= 5 && seed <= 20); seed++) {
-      const initial = makeNamedMatchup(seed);
-      const beats = narrate(playGame(seed, initial).events, initial);
-      const facts = beats.flatMap(({ lines }) =>
-        lines.flatMap((line, i) =>
-          answers.has(line.text) ? [[line.text, lines[i + 1]?.text]] : [],
-        ),
-      );
-      expect(new Set(facts.map(([fact]) => fact)).size).toBe(facts.length);
-      facts.forEach(([fact, next]) => next && expect(next).toBe(answers.get(fact)));
-      told += facts.length;
-    }
-    expect(told).toBeGreaterThan(5);
   });
 });

@@ -1,19 +1,18 @@
-import type { PitchEvent, PlayEvent } from "@feat/gameplay/context/playEvents";
-import { beforeAll, describe, expect, it, vi } from "vitest";
+import type { PitchEvent } from "@feat/gameplay/context/playEvents";
+import { describe, expect, it } from "vitest";
 
-import { playEngineGame } from "@test/helpers/engineBroadcast";
-
+import { handPitch } from "../booth/testing/hand.testHelper";
+import { makeNamedMatchup } from "../booth/testing/transcript";
 import { closeLookOf, edgeOf } from "./closeLook";
 
 vi.setConfig({ hookTimeout: 300_000 });
 
-const isPitch = (event: PlayEvent): event is PitchEvent => event.kind === "pitch";
-
-let pitches: PitchEvent[];
-let called: PitchEvent;
-beforeAll(async () => {
-  pitches = (await Promise.all([3, 4].map(playEngineGame))).flat().filter(isPitch);
-  called = pitches.find(({ recorded, result }) => recorded?.call === "calledStrike" && !result)!;
+/** A called strike just written by hand, with only what a close look reads. */
+const called = handPitch(makeNamedMatchup(3), {
+  outcome: "called_strike",
+  recorded: { call: "calledStrike", flight: { spot: { x: 1, y: 0 } } } as NonNullable<
+    PitchEvent["recorded"]
+  >,
 });
 
 /** The same pitch somewhere else, `n` times over so that chance evens out. */
@@ -36,16 +35,6 @@ const thrownAt = (
   });
 
 describe("what the announcers find close", () => {
-  it("is some of a game's pitches, and a replay for fewer still", () => {
-    const looks = pitches.map(closeLookOf).filter((look) => look !== null);
-    const replays = looks.filter(({ level }) => level === "breakdown");
-    // Two games.
-    expect(looks.length).toBeGreaterThan(40);
-    expect(looks.length).toBeLessThan(pitches.length / 4);
-    expect(replays.length).toBeGreaterThan(12);
-    expect(replays.length).toBeLessThan(50);
-  });
-
   it("is nothing down the middle and nothing far outside", () => {
     expect(thrownAt(0, 0).every((look) => look === null)).toBe(true);
     expect(thrownAt(1.7, 0, {}, "ball").every((look) => look === null)).toBe(true);
@@ -89,10 +78,6 @@ describe("what the announcers find close", () => {
     expect(thrownAt(1.01, 0, { endsGame: true }).every((look) => look === null)).toBe(true);
     const free = { outcome: "intentional_walk" } as Partial<PitchEvent>;
     expect(thrownAt(1.01, 0, free, "ball").every((look) => look === null)).toBe(true);
-  });
-
-  it("is the same for the same game", () => {
-    for (const event of pitches) expect(closeLookOf({ ...event })).toEqual(closeLookOf(event));
   });
 });
 

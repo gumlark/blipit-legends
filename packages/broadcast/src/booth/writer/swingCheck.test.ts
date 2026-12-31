@@ -1,14 +1,13 @@
 import type { PitchEvent } from "@feat/gameplay/context/playEvents";
 import { describe, expect, it } from "vitest";
 
-import { playGame } from "@test/helpers/broadcast";
-
+import { handPitch } from "../testing/hand.testHelper";
 import { makeNamedMatchup } from "../testing/transcript";
 import type { BoothRequest, CommentaryStyle } from "../types";
 import { createCommentaryWriter } from "./index";
 
 const initial = makeNamedMatchup(4);
-const sample = playGame(4, initial).events.find((event) => event.kind === "pitch") as PitchEvent;
+const sample = handPitch(initial);
 
 type Check = NonNullable<NonNullable<PitchEvent["recorded"]>["check"]>;
 
