@@ -129,11 +129,11 @@ A file that is gone has its checks in unit tests, or in the file that its fix na
 ## The app, seasons and scripts: 10 files, 907 seconds
 
 - `src/__tests__/release.hotfix.integration.test.ts`, 75 s. **Other**, open. Rule tests stay unit. Move repository tests to release.hotfix.integration.test.ts; build the starting repository once and copy it for each test.
-- `src/test/safetyNet/oldDatabase.2026-12-24-release.integration.test.ts`, 69 s. **Other**, done in PRNUM. Two days are really played, so every team plays; the real engine begins each later game with both teams, and made-up games finish the league.
+- `src/test/safetyNet/oldDatabase.2026-12-24-release.integration.test.ts`, 69 s. **Other**, done in #972. Two days are really played, so every team plays; the real engine begins each later game with both teams, and made-up games finish the league.
 - `src/features/practice/utils/staysInBox.integration.test.ts`, 60 s. **Other**, open. Use a few hitters of different sizes per side instead of all nine; battingRound already checks the box briefly.
 - `src/features/practice/utils/battingRound.integration.test.ts`, 59 s. **Other**, open. Timing, one-swing, waiting and swipe rules use a fake practice game; jumps, hit quality and landing sounds stay integration with one shared game.
-- `src/recover/restoreSeason.integration.test.ts`, 57 s. **Other**, done in PRNUM. The rest of the day is really played after the restore, then made-up games finish the season; what the engine is given for each game is compared too.
-- `src/recover/olderFiles.integration.test.ts`, 50 s. **Other**, done in PRNUM. Every recording is still restored and compared in full; only the oldest and the newest layout are read from the new database a second and third time.
+- `src/recover/restoreSeason.integration.test.ts`, 57 s. **Other**, done in #972. The rest of the day is really played after the restore, then made-up games finish the season; what the engine is given for each game is compared too.
+- `src/recover/olderFiles.integration.test.ts`, 50 s. **Other**, done in #972. Every recording is still restored and compared in full; only the oldest and the newest layout are read from the new database a second and third time.
 - `src/features/league/storage/seasonOverlap.realGames.integration.test.ts`, 189 s. **Other**, done in #962. Rerun only the replay comparisons with real games, not the lock, abandon or two-tab cases. Run when engine or season code changes.
 - `src/test/seasons/sameSeason.realGames.integration.test.ts`, 175 s. **Other**, done in #962. Own group. Use the shorter sprint season with playoffs, and lower the stat line count to match.
 - `src/test/seasons/managedSeason.integration.test.ts`, 103 s. **Other**, done in #962. Own group. Try fewer really played days (6 to 4) and a later takeover, keeping every current check passing.
