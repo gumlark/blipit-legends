@@ -86,6 +86,21 @@ const FOOLED = 0.7;
 export const stillWrong = (across: number, up: number): number =>
   1 - FOOLED + FOOLED * Math.min((across * across + up * up) / 2, 2.5);
 
+/** The second look follows a straighter pitch more easily. A small part of the
+ * first mistake persists even on a good read, and a big one can still be corrected. */
+const TRACKING: Record<PitchKind, number> = {
+  fastball: 0.84,
+  sinker: 0.75,
+  cutter: 0.9,
+  slider: 1.02,
+  curveball: 1,
+  changeup: 1.02,
+  splitter: 1.08,
+};
+
+export const residualRead = (kind: PitchKind, error: number) =>
+  TRACKING[kind] * (0.82 + 0.18 * error);
+
 export const throwPitch = (
   plan: PitchPlan,
   { pitcherId, pitcher, batter, sameSide, fresh, tracking, observer }: PitchBy,
@@ -146,7 +161,8 @@ export const throwPitch = (
   }
   flight.seen = { x: keep(first.x + missedX, 4), y: keep(first.y + drop * break_ + missedY, 4) };
   if (tracking !== undefined) {
-    const left = tracking * stillWrong(missedX / fooled, missedY / fooled);
+    const error = stillWrong(missedX / fooled, missedY / fooled);
+    const left = tracking * residualRead(plan.kind, error);
     flight.tracked = {
       x: keep(later.x + missedX * left * ALONG, 4),
       y: keep(later.y + (drop * break_ + missedY) * left, 4),
