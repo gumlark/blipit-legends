@@ -1160,7 +1160,8 @@ it("keeps offline permission separate and gates reconnect on live profile cleara
   expect(report.offlineGrant?.()).toBeUndefined();
   game.browser.globalPrivacyControl = false;
   game.browser.onLine = true;
-  expect(report.offlineGrant?.()).toBeUndefined();
+  expect(report.offlineGrant?.()?.browserId).toBe(first.tabId);
+  expect(report.canSend()).toBe(false);
   vi.spyOn(profileReadiness, "profilesEnabled").mockReturnValue(true);
   expect(report.offlineGrant?.()?.browserId).toBe(first.tabId);
   report.setAnswer("no");

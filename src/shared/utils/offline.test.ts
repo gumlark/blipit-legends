@@ -2,7 +2,12 @@ import type { Reporter } from "@blipit/analytics";
 import { afterEach, expect, it, vi } from "vitest";
 
 import { connectOffline } from "./offline";
-const queue = vi.hoisted(() => ({ track: vi.fn(), forget: vi.fn(async () => {}), close: vi.fn() }));
+const queue = vi.hoisted(() => ({
+  track: vi.fn(),
+  flush: vi.fn(async () => {}),
+  forget: vi.fn(async () => {}),
+  close: vi.fn(),
+}));
 vi.mock("@gumlark/blipit-core/offline", () => ({ createOfflineQueue: vi.fn(() => queue) }));
 import { createOfflineQueue } from "@gumlark/blipit-core/offline";
 const reporter = () =>
@@ -42,4 +47,32 @@ it("checks the live owner and releases withdrawal and browser listeners", () => 
   queueConnection?.close();
   expect(queue.close).toHaveBeenCalledOnce();
   expect(r.purgeOffline).toBeUndefined();
+});
+
+it("holds locally permitted events until the same browser receives clearance", () => {
+  const r = reporter();
+  const id = "019b7530-5d00-7001-8000-000000860553";
+  r.canSend = () => false;
+  r.offlineGrant = () => ({
+    browserId: id,
+    expiresAt: Date.now() + 60000,
+    production: true,
+    offline: true,
+  });
+  window.blipitReport = r;
+  const connection = connectOffline(r, true);
+  const options = vi.mocked(createOfflineQueue).mock.calls[0][0];
+  expect(options.grant()?.browserId).toBe(id);
+  expect(options.canDeliver?.()).toBe(false);
+  r.canSend = () => true;
+  r.browserProfileId = () => "wrong";
+  expect(options.canDeliver?.()).toBe(false);
+  r.browserProfileId = () => id;
+  r.flushOffline?.();
+  expect(queue.flush).toHaveBeenCalledOnce();
+  expect(options.canDeliver?.()).toBe(true);
+  delete window.blipitReport;
+  expect(options.canDeliver?.()).toBe(false);
+  connection?.close();
+  expect(r.flushOffline).toBeUndefined();
 });

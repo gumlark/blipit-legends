@@ -10,8 +10,16 @@ export function connectOffline(owner: Reporter, enabled = released()) {
     const queue = createOfflineQueue({
       app: "legends",
       token: owner.project.token,
+      canDeliver: () => {
+        if (window.blipitReport !== owner || !owner.canSend()) return false;
+        const id = owner.browserProfileId?.();
+        return !!id && id === owner.offlineGrant?.()?.browserId;
+      },
       grant: () => (window.blipitReport === owner ? owner.offlineGrant?.() : undefined),
     });
+    owner.flushOffline = () => {
+      void queue.flush().catch(() => undefined);
+    };
     owner.purgeOffline = () => {
       void queue.forget().catch(() => undefined);
     };
@@ -19,6 +27,7 @@ export function connectOffline(owner: Reporter, enabled = released()) {
       owner,
       track: queue.track,
       close: () => {
+        delete owner.flushOffline;
         delete owner.purgeOffline;
         queue.close();
       },

@@ -97,8 +97,7 @@ export function startVisits(win: Window, config: VisitConfig): PageFilter {
         report.answer !== "yes" ||
         !browserId ||
         choices.optedOut() ||
-        policy.asksForPrivacy() ||
-        (profiles && win.navigator.onLine !== false && !cleared())
+        policy.asksForPrivacy()
       )
         return;
       return { browserId, expiresAt: choice.at + ANSWER_LASTS_MS, production: true, offline: true };

@@ -13,6 +13,7 @@ export interface Reporter {
   offlineGrant?: () =>
     | { browserId: string; expiresAt: number; production: true; offline: true }
     | undefined;
+  flushOffline?: () => void;
   purgeOffline?: () => void;
   onForget?: () => void;
   environment: "production" | "staging" | "preview";
