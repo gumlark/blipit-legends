@@ -6,6 +6,9 @@ import { throwingHand } from "@blipit/broadcast/timeline/cast";
 import { catcherMaskOf, surnameOf } from "@blipit/league";
 import type { UniformPlayer, UniformShot } from "@blipit/scene3d/renderer/UniformScene";
 import { resolvePitcherHandedness } from "@feat/gameplay/context/handednessMatchup";
+import { useMediaQuery } from "@shared/hooks/useMediaQuery";
+import { mq } from "@shared/utils/mediaQueries";
+import { savesData } from "@shared/utils/savesData";
 import { TEAM_COLOR_OPTIONS, teamColorsOf } from "@shared/utils/teamColors";
 
 import type { PlayerLook } from "@storage/types";
@@ -17,7 +20,7 @@ import {
   logoChoiceOf,
 } from "./editorState";
 import { positionName } from "./playerConstants";
-import { hasPhoto, keepPhoto, takePhotos } from "./playerPhotos";
+import { hasPhoto, keepPhoto, photoOf, takePhotos } from "./playerPhotos";
 import PlayerPicture from "./PlayerPicture";
 import { PlayerDrawing, StillFace } from "./playerStyles";
 import { GenerateBtn } from "./styles";
@@ -39,10 +42,6 @@ type Props = {
   withMask?: boolean;
   tab?: string;
 };
-
-/** People who asked their browser to save data get the 2 MB of 3D only when they want it. */
-const savesData = (): boolean =>
-  (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData === true;
 
 const colorName = (value: string): string =>
   TEAM_COLOR_OPTIONS.find((option) => option.value === value)?.name ?? "Custom color";
@@ -74,6 +73,7 @@ export const TeamStage: React.FunctionComponent<Props> = ({
   withMask = false,
   tab,
 }) => {
+  const isDesktop = useMediaQuery(mq.desktop);
   const [canShow3D] = React.useState(canRun3D);
   const [defer3D] = React.useState(savesData);
   const [wants3D, setWants3D] = React.useState(!defer3D);
@@ -121,12 +121,15 @@ export const TeamStage: React.FunctionComponent<Props> = ({
     takePhotos(hasPhotos);
     return () => takePhotos(false);
   }, [hasPhotos]);
-  const photoOf = ({ look }: UniformPlayer) => JSON.stringify([look, colors, abbreviation, team]);
+  const photoTeam = { ...team, colors, abbreviation: abbreviation.trim() };
   const everybody = [...state.lineup, ...state.bench, ...state.pitchers];
+  // The list beside an open player has everybody's face, if there is one.
+  const others = isDesktop ? everybody.filter(({ id }) => id !== player?.id) : [];
+  const wanted = player ? [player, ...others] : everybody;
   const album: PhotoAlbum = {
-    players: (player ? [player] : everybody).map((one) => uniformed(one)),
-    has: (one) => hasPhoto(one.id, photoOf(one)),
-    keep: (one, url) => keepPhoto(one.id, { of: photoOf(one), url }),
+    players: wanted.map((one) => uniformed(one)),
+    has: (one) => hasPhoto(one.id, photoOf(one.look, photoTeam)),
+    keep: (one, url) => keepPhoto(one.id, { of: photoOf(one.look, photoTeam), url }),
     fail: () => takePhotos(false),
   };
   const uniforms = (
@@ -149,7 +152,7 @@ export const TeamStage: React.FunctionComponent<Props> = ({
 
   return (
     <StageFrame data-testid="team-stage">
-      <UniformChoices role="group" aria-label="Uniform">
+      <UniformChoices role="group" aria-label="Uniform" $atCorners={player !== undefined}>
         {(["home", "road", "both"] as const).map((choice) => {
           if (choice === "both" && player) return null;
           return (
@@ -177,6 +180,7 @@ export const TeamStage: React.FunctionComponent<Props> = ({
           shot={player && shot}
           site={site}
           focusOnLoad={defer3D}
+          buttonsAtSides={player !== undefined}
           album={hasPhotos ? album : undefined}
           // Going through the players keeps the zoom and the turn, to compare them.
           viewKey={player ? `${tab}:${withBat}:${withMask}` : teamId}

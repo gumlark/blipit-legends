@@ -341,6 +341,38 @@ const footfallsOf = (track: ActorTrack, seg: ActorSegment, scale: number): Footf
   return falls;
 };
 
+/** A foot that comes down on a journey: when, and how fast and hard. */
+export interface Step {
+  t: number;
+  speed: number;
+  /** Change of speed, m/s²: above 0 he is starting, below 0 he is stopping. */
+  push: number;
+}
+
+const stepTimes = new WeakMap<Footfall[], Step[]>();
+/** Every step of one segment of a track that goes anywhere, as planned for the legs. */
+export const stepsOf = (track: ActorTrack, seg: ActorSegment): readonly Step[] => {
+  if (!isLocomotion(seg.motion)) return [];
+  const scale = track.physique.height;
+  const falls = footfallsOf(track, seg, scale);
+  let steps = stepTimes.get(falls);
+  if (!steps) {
+    const [from, to] = [journeyOf(track, seg)[0].t0, track.path[track.path.length - 1]!.t];
+    steps = falls.map(({ at, speed, push }) => {
+      // When that much ground has been covered.
+      let [lo, hi] = [from, to];
+      for (let i = 0; i < 24; i++) {
+        const mid = (lo + hi) / 2;
+        if (sampleRoot(track, mid).travelled / scale < at) lo = mid;
+        else hi = mid;
+      }
+      return { t: hi, speed: speed * scale, push };
+    });
+    stepTimes.set(falls, steps);
+  }
+  return steps;
+};
+
 const clamp01 = (k: number): number => Math.min(1, Math.max(0, k));
 const smooth = (k: number): number => k * k * (3 - 2 * k);
 
@@ -997,7 +1029,7 @@ type Looks = Map<number, ArmShift>;
 /** Enough for somebody who is seen moving; anything older is worked out again if it is needed. */
 const REMEMBERED = 48;
 const remember = (known: Looks, look: number, shift: ArmShift): ArmShift => {
-  if (known.size >= REMEMBERED) known.clear();
+  if (known.size >= REMEMBERED) known.delete(known.keys().next().value!);
   known.set(look, shift);
   return shift;
 };
@@ -1036,6 +1068,22 @@ export const clearanceAt = (track: ActorTrack, t: number): ArmShift => {
   const eased = new Float64Array(12);
   for (let i = 0; i < 12; i++) eased[i] = a[i] * wa + b[i] * wb + c[i] * wc;
   return eased;
+};
+const turns = new WeakMap<ActorTrack, number>();
+let lastTurn = 0;
+/**
+ * For a picture that moves on from `t`: works out this person's next look before it is needed, each
+ * at a moment of their own. Everybody's looks are due at once, which would be a lot for one picture.
+ */
+export const lookAhead = (track: ActorTrack, t: number): void => {
+  const looks = clearances.get(track);
+  if (!looks) return;
+  let turn = turns.get(track);
+  // Steps of the golden ratio spread any number of people evenly.
+  if (turn === undefined) turns.set(track, (turn = lastTurn = (lastTurn + 0.618) % 1));
+  const passed = t / LOOKS + 0.5;
+  const middle = Math.floor(passed);
+  if (passed - middle >= turn) askedAt(track, looks, middle + 2);
 };
 /**
  * Motions are made for level ground. On the mound each foot comes down on the dirt below it, and
@@ -1084,15 +1132,20 @@ const carried = (track: ActorTrack, point: Vec3, from: number, t: number): Vec3 
   return toWorld(sampleRoot(track, t), scale, toLocal(sampleRoot(track, from), scale, point));
 };
 
-const CATCHES = new Set<MotionName>(["field_catch_high", "field_catch_chest", "field_catch_run"]);
+const CATCHES = new Set<MotionName>([
+  "field_catch_high",
+  "field_catch_chest",
+  "field_catch_run",
+  "field_stab",
+]);
 
-/** The points a hand is on its way to or from, and how much each has of it. */
 const onDive = (track: ActorTrack, t: number): boolean =>
   track.segments[segmentIndex(track.segments, t)].motion === "field_dive";
 
 /** Seconds before a catch on a dive in which the glove turns to it: nearly from his jump on. */
 const DIVE_REACHES = 0.42;
 
+/** The points a hand is on its way to or from, and how much each has of it. */
 const pullsOn = (
   track: ActorTrack,
   hand: HandKind,

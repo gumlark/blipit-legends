@@ -140,7 +140,9 @@ describe("watching from a seat", () => {
     expect(changed).toHaveBeenCalledTimes(1);
     press("+", 30);
     settle();
-    expect(camera.fov).toBeGreaterThan(fov / 9);
+    // The longest glasses, about twenty times, and no further.
+    expect(camera.fov).toBeGreaterThan(fov / 21);
+    expect(camera.fov).toBeLessThan(fov / 15);
     press("-", 30);
     settle();
     expect(view.binoculars()).toBe(false);

@@ -13,7 +13,10 @@ import { secondsFor } from "./words";
 
 const BASE = ["first", "second", "third"] as const;
 
-/** Names the out at home. A recording is used when one exists. Otherwise one sentence is said. */
+/**
+ * Names the out at home. A recording is used when one exists. Otherwise a recorded game shows a
+ * caption.
+ */
 export const homeOutCall = (
   booth: Booth,
   tokens: Tokens,

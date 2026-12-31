@@ -49,36 +49,57 @@ def _dome(skull, edge, thickness, size, crown_lean=-0.12):
 
 
 def cap_edge(around):
-    """How far down a cap reaches, in radians from the crown."""
-    return 1.24 + 0.14 * (np.abs(around) / np.pi) ** 1.5
+    """How far down a cap reaches, in radians from the crown: to the brow, just over the ears, and
+    around the back of the head."""
+    return np.interp(np.abs(around) / np.pi, np.linspace(0, 1, 9), EDGE)
+
+
+# Front to back, so that it runs down in one easy curve.
+EDGE = [1.27, 1.28, 1.31, 1.36, 1.42, 1.49, 1.56, 1.61, 1.63]
+CLOTH = 0.008
+"""How far the edge of a cap is from the head, over the hair, in metres."""
 
 
 def cap(skull, s, size):
-    thick = lambda around, frac: (0.013 + 0.016 * np.cos(frac * np.pi / 2)) * s
-    p, t, _, _ = _dome(skull, cap_edge, thick, size, crown_lean=0.05)
-    return p, t
+    """Returns a place on the cap for each point too, seen from above: its middle is the button."""
+    def thick(around, frac):
+        # The front stands up, where the badge is.
+        front = np.exp(-((around / 0.8) ** 2)) * np.sin(np.pi * np.clip(frac, 0, 1) ** 0.85)
+        return (CLOTH + 0.015 * np.cos(frac * np.pi / 2) + 0.013 * front) * s
+
+    p, t, around, frac = _dome(skull, cap_edge, thick, size, crown_lean=0.05)
+    return p, t, 0.5 + 0.5 * np.stack([np.sin(around) * frac, np.cos(around) * frac], 1)
 
 
 def brim(skull, s, size):
-    """Curved bill that grows out of the cap's edge and runs back into it beside the temples."""
+    """A bill as wide as the forehead, bent down at its sides. Returns how far across and how far out
+    each point is too. The second half of its points are its underside."""
     rows, cols = size
-    half = 0.98
+    half = 1.16
     a = np.linspace(-half, half, cols)
-    d = _directions(a, cap_edge(a) - 0.02)
+    d = _directions(a, cap_edge(a) - 0.03)
     # Just inside the cloth of the cap, so that no skin shows between the two.
-    root = skull.centre + d * (skull.reach(d) + 0.011 * s)[:, None]
-    length = 0.074 * s * np.cos(a / half * np.pi / 2) ** 0.55
+    root = skull.centre + d * (skull.reach(d) + (CLOTH - 0.002) * s)[:, None]
+    side = a / half
+    length = 0.075 * s * np.clip(1 - side**2, 0, 1) ** 0.42
     points = []
     for depth in np.linspace(0, 1, rows):
         out = root.copy()
         out[:, 2] += depth * length
-        out[:, 1] -= depth * length * (0.2 + 0.35 * (a / half) ** 2)
+        out[:, 0] *= 1 + 0.05 * np.sin(np.pi * depth)
+        out[:, 1] -= depth * (0.16 * length + 0.012 * s * side**2)
         points.append(out)
     p = np.concatenate(points)
-    p = np.concatenate([p, p - [0, 0.004 * s, 0]])
-    top = _grid(rows, cols, closed=False)[:, ::-1]
+    p = np.concatenate([p, p - [0, 0.0035 * s, 0]])
+    top = _grid(rows, cols, closed=False)
+    a, b, c = (p[top[:, i]] for i in range(3))
+    if np.cross(b - a, c - a)[:, 1].sum() < 0:
+        top = top[:, ::-1]
     n = rows * cols
-    return p, np.vstack([top, top[:, ::-1] + n])
+    front = np.arange(n - cols, n - 1)
+    rim = np.concatenate([np.stack([front, front + n, front + n + 1], 1), np.stack([front, front + n + 1, front + 1], 1)])
+    place = np.stack([np.tile((side + 1) / 2, rows), np.repeat(np.linspace(0, 1, rows), cols)], 1)
+    return p, np.vstack([top, top[:, ::-1] + n, rim]), np.concatenate([place, place])
 
 
 def shades(eyes, s):

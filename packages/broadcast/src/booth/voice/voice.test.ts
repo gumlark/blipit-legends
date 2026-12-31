@@ -302,7 +302,7 @@ describe("studio voices on trial", () => {
     engine.dispose();
   });
 
-  it("says a play the recordings never learned with another voice, and nothing else", async () => {
+  it("shows a play that nobody recorded, and never says it with another voice", async () => {
     const said: string[] = [];
     const before = window.speechSynthesis;
     window.speechSynthesis = {
@@ -328,12 +328,29 @@ describe("studio voices on trial", () => {
     expect(engine.kind).toBe("recorded");
     expect(await engine.speak(line("Ball two."), never())).toBe(false);
     const spoken = engine.speak({ ...line("Out at home!"), unrecorded: true }, never());
+    const isOver = vi.fn();
+    void spoken.then(isOver);
+    // Long enough to read, and a pause holds it.
+    await vi.advanceTimersByTimeAsync(300);
+    engine.setPaused(true);
     await vi.advanceTimersByTimeAsync(5000);
-    expect(await spoken).toBe(true);
-    expect(said).toEqual(["Out at home!"]);
+    expect(isOver).not.toHaveBeenCalled();
+    engine.setPaused(false);
+    await vi.advanceTimersByTimeAsync(5000);
+    // Nobody heard it, so nobody answers it.
+    expect(await spoken).toBe(false);
+    expect(said).toEqual([]);
     // The settings still name the voice of the game.
     expect(engine.kind).toBe("recorded");
     engine.dispose();
+    // A game that the device calls from the start says it like any other line.
+    const device = createVoiceEngine({ output: () => null, onKindChange });
+    device.setVolume(1);
+    const aloud = device.speak({ ...line("Out at home!"), unrecorded: true }, never());
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(await aloud).toBe(true);
+    expect(said).toEqual(["Out at home!"]);
+    device.dispose();
     window.speechSynthesis = before;
   });
 

@@ -4,7 +4,7 @@ import { groundHeight } from "../../field/ground";
 import { chalkAway, surfaceAt } from "../../field/playingSurface";
 import { ANKLE_HEIGHT } from "../../motion/skeleton";
 import type { MotionName } from "../../motion/types";
-import { sampleActor, sampleRoot, toWorld } from "../../timeline/sampling";
+import { sampleActor, sampleBall, sampleRoot, stepsOf, toWorld } from "../../timeline/sampling";
 import type { ActorTrack, BallSegment, BigNetTouch, PlayScript } from "../../timeline/types";
 
 /** Dust or chalk that something knocks loose. The same play always raises the same ones. */
@@ -16,6 +16,28 @@ export interface Puff {
   /** 0, hardly to be seen, to 1, a hard slide. */
   force: number;
   chalk: boolean;
+  /** Thrown up by a shoe: a small, thick burst. */
+  shoe?: boolean;
+}
+
+/** What a cleat, a hop or a rolling ball leaves pressed into the dirt. */
+export interface Mark {
+  t: number;
+  at: GroundPoint;
+  /** Which way it runs, as an actor's yaw. */
+  yaw: number;
+  /** Metres. */
+  long: number;
+  wide: number;
+  /** 0, hardly to be seen, to 1. */
+  deep: number;
+  /** A shoe leaves its studs in it. */
+  cleat: boolean;
+}
+
+interface Raised {
+  puffs: Puff[];
+  marks: Mark[];
 }
 
 type Played = Pick<PlayScript, "actors" | "ball"> & Partial<Pick<PlayScript, "inNet">>;
@@ -141,11 +163,16 @@ const PIECE = 0.1;
 const LOOKS = 3;
 /** A foot comes down no farther than this from the runner. */
 const STRIDE = 0.6;
-const LEAST_RUN = 3;
+/** Metres a second of somebody who runs. */
+const RUNNING = 3;
+/** Metres a second, each second, of the hardest start, stop or turn. */
+const HARD = 7;
+/** Seconds from the landing of a running step to when that shoe leaves the ground again. */
+const STANCE = 0.12;
 const FEET = ["footL", "footR"] as const;
 
 /** A runner's steps that land on a line, in one piece of the play. */
-const steps = (track: ActorTrack, piece: number): Puff[] => {
+const chalkSteps = (track: ActorTrack, piece: number): Puff[] => {
   const fromLine = (t: number) => chalkAway(sampleRoot(track, t).at);
   // Nobody runs faster than 10 meters a second.
   if (fromLine((piece + 0.5) * PIECE) > STRIDE + PIECE * 5) return [];
@@ -153,7 +180,7 @@ const steps = (track: ActorTrack, piece: number): Puff[] => {
   let before: ReturnType<typeof sampleActor> | null = null;
   for (let n = 0; n < LOOKS; n++) {
     const t = (piece + n / LOOKS) * PIECE;
-    if (sampleRoot(track, t).speed < LEAST_RUN || fromLine(t) > STRIDE) {
+    if (sampleRoot(track, t).speed < RUNNING || fromLine(t) > STRIDE) {
       before = null;
       continue;
     }
@@ -176,35 +203,167 @@ const steps = (track: ActorTrack, piece: number): Puff[] => {
   return puffs;
 };
 
-const known = new WeakMap<Played, Map<number, readonly Puff[]>>();
+/** Radians a second that somebody turns about then, times the speed: how hard a cut is. */
+const cutAt = (track: ActorTrack, t: number, speed: number): number => {
+  const [was, is] = [sampleRoot(track, t - 0.15).yaw, sampleRoot(track, t + 0.15).yaw];
+  return (Math.abs(Math.atan2(Math.sin(is - was), Math.cos(is - was))) / 0.3) * speed;
+};
 
-const pieceOf = (script: Played, n: number): readonly Puff[] => {
+/** What each step on a journey asks of the legs, 0 to 1, and how fast it is, as a share of the fastest. */
+const strides = (track: ActorTrack, { from, until }: Span) => {
+  // The parts of one journey share its steps, which count once.
+  const steps = new Set(
+    track.segments.flatMap((segment) =>
+      segment.t0 >= until || segment.t1 + STANCE <= from ? [] : stepsOf(track, segment),
+    ),
+  );
+  return [...steps]
+    .filter(({ t }) => t + STANCE >= from && t < until)
+    .map(({ t, speed, push }) => ({
+      t,
+      speed,
+      push,
+      share: clamp01(Math.hypot(push, cutAt(track, t, speed)) / HARD),
+      fast: clamp01(speed / FASTEST),
+    }));
+};
+
+/**
+ * Dirt thrown behind where a runner pushes off, and ahead where he pulls up. It takes the place from
+ * the journey and not from the legs: a cloud is wider than the difference, and legs are slow to work out.
+ */
+const kicked = (track: ActorTrack, span: Span): Puff[] =>
+  strides(track, span).flatMap(({ t, speed, push, share, fast }): Puff[] => {
+    const { at, yaw } = sampleRoot(track, t);
+    if (surfaceAt(at) !== "dirt") return [];
+    // Off the toes when he goes, and off the heels when he stops.
+    const brakes = push < -HARD / 3 && t >= span.from;
+    const pushes =
+      t + STANCE < span.until && t + STANCE >= span.from && (speed >= RUNNING || share > 0.6);
+    return [
+      ...(brakes ? [{ when: t, way: 1 }] : []),
+      ...(pushes ? [{ when: t + STANCE, way: -1 }] : []),
+    ].map(({ when, way }) => {
+      const far = way * Math.min(1, 0.25 + fast);
+      return {
+        t: when,
+        at: [at[0], groundHeight(...at), at[1]],
+        along: [Math.sin(yaw) * far, Math.cos(yaw) * far],
+        // Never as much as a slide raises.
+        force: Math.min(0.3, 0.1 + 0.2 * share + 0.08 * fast),
+        chalk: false,
+        shoe: true,
+      };
+    });
+  });
+
+/** A mark under each shoe that comes down on the dirt, just where the legs put it. */
+const cleats = (track: ActorTrack, span: Span): Mark[] =>
+  strides(track, span).flatMap(({ t, share, fast }): Mark[] => {
+    if (t < span.from || surfaceAt(sampleRoot(track, t).at) === "grass") return [];
+    const { root, scale, pose } = sampleActor(track, t);
+    const foot = pose.footL[1] <= pose.footR[1] ? pose.footL : pose.footR;
+    const [x, , z] = toWorld(root, scale, foot);
+    if (surfaceAt([x, z]) !== "dirt") return [];
+    const deep = 0.25 + 0.45 * share + 0.3 * fast;
+    return [
+      { t, at: [x, z], yaw: root.yaw, long: 0.29 * scale, wide: 0.11 * scale, deep, cleat: true },
+    ];
+  });
+
+/** Metres between the pieces of the line that a rolling ball leaves. */
+const ROLL_STEP = 0.12;
+
+/** The ball's own marks: a dent where it hops, and a faint line where it rolls. */
+const tracks = (ball: readonly BallSegment[], { from, until }: Span, raised: Raised): void => {
+  for (const segment of ball) {
+    if (segment.t1 < from || segment.t0 >= until) continue;
+    if (segment.kind === "flight") {
+      const [x, y, z] = segment.to;
+      if (segment.t1 >= until || y - BALL_RADIUS - groundHeight(x, z) > JOINED) continue;
+      if (surfaceAt([x, z]) === "grass") continue;
+      const [vx, vy, vz] = speedOf(segment, "end");
+      if (-vy < 0.5) continue;
+      const hard = clamp01(-vy / HOP.hard);
+      const size = { long: 0.07 + 0.012 * Math.min(8, Math.hypot(vx, vz) / 3), wide: 0.06 };
+      const yaw = Math.atan2(vx, vz);
+      raised.marks.push({ t: segment.t1, at: [x, z], yaw, ...size, deep: 0.45 + 0.55 * hard, cleat: false }); // prettier-ignore
+    } else if (segment.kind === "roll") {
+      const [dx, dz] = [segment.to[0] - segment.from[0], segment.to[2] - segment.from[2]];
+      const far = Math.hypot(dx, dz);
+      const count = Math.ceil(far / ROLL_STEP);
+      const span = segment.t1 - segment.t0;
+      for (let n = 0; n < count; n++) {
+        const t = segment.t0 + ((n + 0.5) / count) * span;
+        if (t < from || t >= until) continue;
+        const [x, , z] = sampleBall({ ball: [segment] } as unknown as PlayScript, t)!;
+        if (surfaceAt([x, z]) === "grass") continue;
+        const size = { long: (far / count) * 1.15, wide: 0.035 };
+        raised.marks.push({ t, at: [x, z], yaw: Math.atan2(dx, dz), ...size, deep: 0.4, cleat: false }); // prettier-ignore
+      }
+    }
+  }
+};
+
+const known = new WeakMap<Played, Map<number, Raised>>();
+
+const pieceOf = (script: Played, n: number): Raised => {
   let pieces = known.get(script);
   if (!pieces) known.set(script, (pieces = new Map()));
-  let puffs = pieces.get(n);
-  if (!puffs) {
+  let raised = pieces.get(n);
+  if (!raised) {
     const span = { from: n * PIECE, until: (n + 1) * PIECE };
     // Once the net itself lets the ball fall, that lands elsewhere than the game wrote down.
     const net = script.inNet?.falls ? script.inNet : null;
-    puffs = [
-      ...hops(script.ball, span).filter(({ t }) => !net || t <= net.t),
-      ...(net ? drops(net, span) : []),
-      ...script.actors.flatMap((track) => [...falls(track, span), ...steps(track, n)]),
-    ];
+    raised = {
+      puffs: [
+        ...hops(script.ball, span).filter(({ t }) => !net || t <= net.t),
+        ...(net ? drops(net, span) : []),
+        ...script.actors.flatMap((track) => falls(track, span)),
+      ],
+      marks: [],
+    };
+    tracks(script.ball, span, raised);
+    if (net) raised.marks = raised.marks.filter(({ t }) => t <= net.t);
+    for (const track of script.actors)
+      raised.puffs.push(...chalkSteps(track, n), ...kicked(track, span));
     // The net is worked out while it is watched. Until then nobody knows what comes down.
     const isWhole = !net?.known || net.t + net.known() >= span.until;
-    if (isWhole) pieces.set(n, puffs);
+    if (isWhole) pieces.set(n, raised);
   }
-  return puffs;
+  return raised;
+};
+
+const between = <K extends keyof Raised>(script: Played, kind: K, from: number, until: number) => {
+  const found: Raised[K][number][] = [];
+  for (let n = Math.max(0, Math.floor(from / PIECE)); n * PIECE <= until; n++)
+    for (const one of pieceOf(script, n)[kind])
+      if (one.t >= from && one.t <= until) found.push(one);
+  return found as Raised[K];
 };
 
 /**
  * Everything raised from one second of a play up to another. It depends on nothing but the play,
  * so a replay, a pause or a jump to the middle shows the very same.
  */
-export const puffsBetween = (script: Played, from: number, until: number): Puff[] => {
-  const puffs: Puff[] = [];
-  for (let n = Math.max(0, Math.floor(from / PIECE)); n * PIECE <= until; n++)
-    for (const puff of pieceOf(script, n)) if (puff.t >= from && puff.t <= until) puffs.push(puff);
-  return puffs;
+export const puffsBetween = (script: Played, from: number, until: number): Puff[] =>
+  between(script, "puffs", from, until);
+
+const stepped = new WeakMap<Played, Map<number, readonly Mark[]>>();
+
+const cleatsIn = (script: Played, n: number): readonly Mark[] => {
+  let pieces = stepped.get(script);
+  if (!pieces) stepped.set(script, (pieces = new Map()));
+  let marks = pieces.get(n);
+  const span = { from: n * PIECE, until: (n + 1) * PIECE };
+  if (!marks) pieces.set(n, (marks = script.actors.flatMap((track) => cleats(track, span))));
+  return marks;
+};
+
+/** Everything that the play has pressed into the dirt by then. */
+export const marksUntil = (script: Played, time: number): Mark[] => {
+  const marks = between(script, "marks", 0, time);
+  for (let n = 0; n * PIECE <= time; n++)
+    for (const mark of cleatsIn(script, n)) if (mark.t <= time) marks.push(mark);
+  return marks.sort((a, b) => a.t - b.t);
 };

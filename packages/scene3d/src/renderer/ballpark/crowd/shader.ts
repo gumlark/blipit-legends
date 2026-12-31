@@ -170,16 +170,32 @@ uniform float cloth;
 float line(float d, float w) { return 1.0 - smoothstep(w, w + 0.004, abs(d)); }
 
 // Eight square tiles per row, counted from the upper left of the canvas.
-vec4 shirtPrint(vec2 p, float tile) {
-  if (max(abs(p.x), abs(p.y)) > 0.49 || vMark.x > 0.02) return vec4(0.0);
+vec4 print(vec2 p, float tile) {
   vec2 grid = vec2(8.0, float(textureSize(letters, 0).y) / 128.0);
+  // Right at its edge a print has no neighbour to tell its size from, so that is worked out first.
+  vec2 dx = dFdx(p) / grid, dy = dFdy(p) / grid;
+  if (max(abs(p.x), abs(p.y)) > 0.49) return vec4(0.0);
   vec2 cell = vec2(mod(tile, 8.0), floor(tile / 8.0));
   vec2 uv = (cell + vec2(0.5 + p.x, 0.5 - p.y)) / grid;
-  return texture2D(letters, vec2(uv.x, 1.0 - uv.y));
+  return textureGrad(letters, vec2(uv.x, 1.0 - uv.y), dx, dy);
+}
+vec4 shirtPrint(vec2 p, float tile) { return vMark.x > 0.02 ? vec4(0.0) : print(p, tile); }
+
+float teamOf() { return floor(mod(vWear.x, 100.0) / 10.0) - 1.0; }
+
+// Six panels, a button, and the club's badge in front.
+vec3 capColor() {
+  vec2 place = vPlace * 2.0 - 1.0;
+  float down = length(place), around = atan(place.x, place.y);
+  float seam = abs(fract(around * 0.95493 + 0.5) - 0.5) * down;
+  vec3 c = vShirt * (1.0 - 0.3 * (1.0 - smoothstep(0.004, 0.02, seam)));
+  c *= 1.0 - 0.25 * (1.0 - smoothstep(0.05, 0.07, down));
+  vec4 badge = print(vec2(around * 1.65, (0.6 - down) * 2.3), 2.0 + max(0.0, teamOf()));
+  return teamOf() < 0.0 ? c : mix(c, badge.rgb, badge.a);
 }
 
 vec3 shirtColor(float kind) {
-  float team = floor(mod(vWear.x, 100.0) / 10.0) - 1.0;
+  float team = teamOf();
   float player = floor(vWear.x / 100.0) - 1.0;
   vec3 p = vRest.xyz;
   vec3 c = vShirt;
@@ -217,6 +233,14 @@ vec3 shirtColor(float kind) {
   return c;
 }
 
+// Rows of stitching, a dark crease where it meets the cap, and a dark underside.
+vec3 billColor() {
+  float out_ = vPlace.y;
+  float rows = 1.0 - smoothstep(0.1, 0.22, abs(fract(out_ * 5.0) - 0.5));
+  float top = 0.86 * (0.45 + 0.55 * smoothstep(0.02, 0.3, out_)) * (1.0 - 0.12 * rows);
+  return vShirt * mix(0.22, top, vRest.w) + 0.03 * smoothstep(0.93, 0.98, out_);
+}
+
 vec3 spectatorColor(out float gloss) {
   float part = floor(vMark.z + 0.5);
   gloss = 0.85;
@@ -250,8 +274,8 @@ vec3 spectatorColor(out float gloss) {
     // Cloth and skin reflect less of the light than their photographs suggest.
     return c * 0.72 * (0.3 + 0.7 * vMark.w);
   }
-  if (part == 7.0) { c = vShirt; if (vRest.z > 0.05 && length(vec2(vRest.x, (vMark.x - 0.34) * 0.11)) < 0.02) c = mix(c, vTrim, 0.85);
-  } else if (part == 8.0) c = vShirt * (gl_FrontFacing ? 0.72 : 0.3);
+  if (part == 7.0) c = capColor();
+  else if (part == 8.0) c = billColor();
   else if (part == 9.0) { c = vec3(0.012); gloss = 0.12; }
   else if (part == 10.0) { c = mix(vec3(0.75), vec3(0.45, 0.04, 0.05), step(0.5, fract(vWear.y * 3.7))); gloss = 0.4; }
   else if (part == 11.0) { c = vec3(0.02); gloss = 0.1; }

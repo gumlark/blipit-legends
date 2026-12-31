@@ -183,6 +183,8 @@ export type BallSegment = {
   turned?: readonly [x: number, y: number, z: number, w: number];
   /** How dirty it is as this begins, 0 to 1; missing where it goes on from before. A new ball is 0. */
   soil?: number;
+  /** How worn, in the same way; as dirty if only that is given. */
+  wear?: number;
 } & (
   | {
       t0: number;

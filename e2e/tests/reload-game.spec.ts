@@ -116,7 +116,8 @@ test.describe("Reloading a game", { tag: "@once-per-engine" }, () => {
 
   test("the notice of a new version waits for the end of the half-inning", async ({ page }) => {
     await resetAppState(page);
-    await startGameViaPlayBall(page, { seed: "reload2", pacing: "fast" });
+    // This seed's first half-inning is 9 pitches long, well inside the wait below.
+    await startGameViaPlayBall(page, { seed: "reload8", pacing: "fast" });
     await expect.poll(() => pitchNow(page), { timeout: 30_000 }).toBeGreaterThan(1);
     const half = async () => {
       const { inning, atBat } = (await gameNow(page))!.snapshot.state;

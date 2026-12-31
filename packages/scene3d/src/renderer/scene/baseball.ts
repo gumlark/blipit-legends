@@ -5,6 +5,7 @@ import {
   IcosahedronGeometry,
   MeshStandardMaterial,
   ShaderChunk,
+  Vector2,
   Vector3,
   Vector4,
 } from "three";
@@ -121,6 +122,7 @@ const SEWING = /* glsl */ `
 ${VARYINGS}
 uniform float ground;
 uniform float soil;
+uniform float wear;
 uniform vec3 below;
 float corner(vec3 p) { return fract(sin(dot(p, vec3(12.9, 78.2, 37.7))) * 4375.5); }
 float lumps(vec3 p) {
@@ -135,10 +137,6 @@ float lumps(vec3 p) {
 // How much of a stretch from a to b a spot of this width covers.
 float within(float a, float b, float x, float width) {
   return clamp((x - a) / width + 0.5, 0.0, 1.0) * clamp((b - x) / width + 0.5, 0.0, 1.0);
-}
-float grain(vec3 p) {
-  return sin(p.x * 91.0 + sin(p.y * 67.0) * 2.0) * sin(p.y * 83.0 + sin(p.z * 71.0) * 2.0) *
-    sin(p.z * 97.0 + sin(p.x * 59.0) * 2.0);
 }
 // Each stitch is a V: on both sides the thread runs from a hole back to the middle of the seam.
 float threadOf(vec2 seam, vec2 width) {
@@ -172,8 +170,12 @@ export interface Surroundings {
   ground: { value: number };
   /** The color that light has when it comes up from there. */
   below: { value: Vector3 };
+  /** Metres that blades of grass stand up round it, 0 without any, and the height of the ground there. */
+  grass: { value: Vector2 };
   /** How dirty the leather is, 0 to 1. */
   soil: { value: number };
+  /** How much it has been through, 0 to 1. A new ball is only rubbed evenly with mud. */
+  wear: { value: number };
   /** In a hand: from the middle of the ball to where the light comes in, and how much of it is held. */
   opens: { value: Vector4 };
   /** How far what holds it stands up round it, in radii past its middle, how shut a glove is, and
@@ -184,7 +186,7 @@ export interface Surroundings {
 /** On the ground it keeps the sky's light from its own underside; the little that is left is the ground's. */
 const RESTING = /* glsl */ `
 float facesDown = smoothstep(-0.55, 0.9, -transformDirectionByInverseViewMatrix(normal, viewMatrix).y);
-vec3 fromBelow = mix(vec3(1.0), below * mix(1.0, 0.3, facesDown), ground * facesDown);
+vec3 fromBelow = mix(vec3(1.0), below * mix(1.0, grass.x > 0.0 ? 0.55 : 0.3, facesDown), ground * facesDown);
 // All the park's grass is in the light around, but what comes up here is the color of this ground.
 reflectedLight.indirectDiffuse = mix(reflectedLight.indirectDiffuse, vec3(luminance(reflectedLight.indirectDiffuse)), 0.85 * ground * facesDown);
 reflectedLight.indirectDiffuse *= fromBelow;
@@ -219,6 +221,24 @@ uniform vec4 heldBall;
 uniform vec3 lining;
 uniform vec4 opens;
 uniform vec3 rim;
+uniform vec2 grass;
+/** How much of a lamp blades of grass keep from a place on the ball: thin pointed shadows, denser lower down. */
+float behindBlades(vec3 place, vec3 lamp) {
+  if (grass.x <= 0.0) return 0.0;
+  vec3 at = cameraPosition + place * mat3(viewMatrix), way = lamp * mat3(viewMatrix);
+  float low = 1.0 - (at.y - grass.y) / grass.x;
+  if (low <= 0.0) return 0.0;
+  // Seen along the light, each blade is a strip that leans a little and ends in a point.
+  float across = dot(at.xz, normalize(vec2(-way.z, way.x) + 1e-5));
+  float shade = 0.0;
+  for (int i = 0; i < 3; i++) {
+    float strip = (across + at.y * (float(i) - 1.0) * 0.55) * (190.0 + 40.0 * float(i)) + 7.3 * float(i);
+    float tall = corner(vec3(floor(strip), float(i), 3.0));
+    float width = 0.42 * clamp((low - 0.75 * tall) * 2.2, 0.0, 1.0);
+    shade = max(shade, 1.0 - smoothstep(width - 0.12, width + 0.12, abs(fract(strip) - 0.5) + 0.12 * step(width, 0.001)));
+  }
+  return 0.8 * shade * smoothstep(0.0, 0.15, low);
+}
 /** Whether this is the one ball that the fine map goes with. */
 bool isFineBall = false;
 /** What comes of its lamp to the place where the ball is. */
@@ -226,6 +246,7 @@ vec3 sunHere = vec3(0.0);
 void RE_Direct_Cupped(const in IncidentLight lamp, const in vec3 geometryPosition, const in vec3 geometryNormal, const in vec3 geometryViewDir, const in vec3 geometryClearcoatNormal, const in PhysicalMaterial material, inout ReflectedLight reflectedLight) {
   IncidentLight directLight = lamp;
   vec3 axis = (viewMatrix * vec4(opens.xyz, 0.0)).xyz;
+  directLight.color *= 1.0 - behindBlades(geometryPosition, lamp.direction);
   if (isFineLamp(lamp.direction)) {
     // The real shadow of the rim, the web or a finger.
     directLight.color *= fineLight(geometryPosition, geometryNormal);
@@ -241,6 +262,25 @@ void RE_Direct_Cupped(const in IncidentLight lamp, const in vec3 geometryPositio
 #undef RE_Direct
 #define RE_Direct RE_Direct_Cupped
 `;
+
+/**
+ * Leather up close: fine pebbles with creases between them, uneven from the mud that umpires rub
+ * into every new ball, and nicks and smudges once it has been through something. It all fades before it gets finer than the picture.
+ */
+const LEATHER = /* glsl */ `
+float spot = max(length(fwidth(vCover)), length(vBlur * vec2(${(12 / STITCHES).toFixed(3)}, 1.0)));
+float fine = 1.0 - smoothstep(0.012, 0.04, spot);
+float pores = 0.0;
+if (fine > 0.0) {
+  float small = lumps(vCover * 62.0), large = lumps(vCover * 27.0 + 3.0);
+  float creases = 1.0 - smoothstep(0.0, 0.11, abs(small - 0.5)) + 0.5 * (1.0 - smoothstep(0.0, 0.05, abs(large - 0.5)));
+  pores = fine * creases * (0.55 + 0.9 * lumps(vCover * 3.1));
+  diffuseColor.rgb *= 1.0 - 0.16 * pores * (1.0 - thread);
+  float nicks = smoothstep(0.83, 0.9, lumps(vCover * vec3(17.0, 31.0, 23.0) + 5.0));
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.30, 0.24, 0.17), 0.5 * wear * fine * nicks * (1.0 - thread));
+}
+float rub = lumps(vCover * 2.3 + 7.0) * 0.5 + lumps(vCover * 6.1) * 0.3 + lumps(vCover * 15.0) * 0.2;
+diffuseColor.rgb *= mix(vec3(0.99, 1.0, 1.01), vec3(0.74, 0.68, 0.57), mix(0.35, smoothstep(0.36, 0.74, rub), min(1.0, 0.25 + 1.6 * wear)) * (1.0 - smoothstep(0.1, 0.5, spot)));`;
 
 /** Scuffs and smudges, on the same places of the leather however it turns. */
 const DIRTY = /* glsl */ `
@@ -276,14 +316,12 @@ function sew(this: MeshStandardMaterial, shader: WebGLProgramParametersWithUnifo
         (1.0 - smoothstep(0.25, 0.7, seamWidth.x)) * smoothstep(0.15, 0.5, dot(normalize(vNormal), normalize(vViewPosition)));
       float side = abs(vSeam.y);
       float thread = threadOf(vSeam, seamWidth);
-      float leather = grain(vCover * 1.7);
-      diffuseColor.rgb *= 1.0 - 0.025 * smoothstep(-0.1, 0.5, leather);
       // The two covers meet in a dark line, and dirt gathers beside the thread.
       diffuseColor.rgb *= 1.0 - 0.45 * felt * within(-0.012, 0.012, vSeam.y, max(0.012, seamWidth.y));
       diffuseColor.rgb *= 1.0 - 0.14 * felt * within(-0.14, 0.14, vSeam.y, max(0.05, seamWidth.y));
       // Run together, thread and leather would look as good as white: keep the seam in sight.
       float mixed = smoothstep(0.02, 0.09, seamWidth.y);
-      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.42, 0.012, 0.022), min(1.0, thread * (1.0 + 1.1 * mixed)));${DIRTY}`,
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.42, 0.012, 0.022), min(1.0, thread * (1.0 + 1.1 * mixed)));${LEATHER}${DIRTY}`,
     )
     .replace(
       "#include <roughnessmap_fragment>",
@@ -292,7 +330,8 @@ function sew(this: MeshStandardMaterial, shader: WebGLProgramParametersWithUnifo
     .replace(
       "#include <normal_fragment_maps>",
       /* glsl */ `#include <normal_fragment_maps>
-      float ridge = 0.0009 * exp(-pow((side - 0.055) / 0.045, 2.0)) + 0.00045 * thread + 0.000006 * grain(vCover * 1.6);
+      float beside = (side - 0.055) / 0.045;
+      float ridge = 0.0009 * exp(-beside * beside) + 0.00045 * thread - 0.000014 * pores;
       if (felt > 0.0) normal = normalize(mix(normal, bumped(-vViewPosition, normal, ridge), felt));`,
     )
     // The hand that holds it is in the fine map, so the coarse one only adds what is farther off.
@@ -326,7 +365,9 @@ export const baseballMaterial = (): MeshStandardMaterial => {
   material.userData.around = {
     ground: { value: 0 },
     below: { value: new Vector3(1, 1, 1) },
+    grass: { value: new Vector2() },
     soil: { value: 0 },
+    wear: { value: 0 },
     opens: { value: new Vector4(0, 1, 0, 0) },
     rim: { value: new Vector3() },
   } satisfies Surroundings;

@@ -56,6 +56,8 @@ type Props = UniformTeam & {
   /** Focus the preview after an explicit load request, never on initial page entry. */
   focusOnLoad?: boolean;
   album?: PhotoAlbum;
+  /** Puts the buttons down the sides of the picture, where it is large enough for them. */
+  buttonsAtSides?: boolean;
   /** A drawing to look at while the players load, or if they can't. */
   children?: React.ReactNode;
 };
@@ -74,6 +76,7 @@ const Players: React.FunctionComponent<PlayersProps> = ({
   onInspectHome,
   focusOnLoad,
   album,
+  buttonsAtSides = false,
   children,
   onRetry,
 }) => {
@@ -264,6 +267,7 @@ const Players: React.FunctionComponent<PlayersProps> = ({
   return (
     <ModelFrame
       ref={model}
+      $buttonsAtSides={buttonsAtSides}
       tabIndex={-1}
       role="group"
       aria-label="Uniform preview"
