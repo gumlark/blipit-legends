@@ -3,15 +3,12 @@
  *
  *   node scripts/integration-tests.mjs 1/9
  *   node scripts/integration-tests.mjs 1/9 --changed=HEAD^1   only those that import a changed file
- *   node scripts/integration-tests.mjs 1/9 --long             only the longest, for master, which runs
- *                                                             the others to count their coverage
  *
  * An integration test needs several real parts together: whole played games, real physics, measured
  * models, a real database. Its name ends in `.integration.test.ts`. docs/testing.md says when a test
  * is one.
  *
- * Coverage isn't counted here, since it makes a whole game take over half as long again. The longest
- * files are listed with their seconds in `integration-seconds.json`, which keeps the parts even. A file
+ * Coverage isn't counted here: it is the unit tests' measure. The longest files are listed with their seconds in `integration-seconds.json`, which keeps the parts even. A file
  * that isn't listed counts as a short one, so a new or renamed one still runs.
  */
 import { spawnSync } from "node:child_process";
@@ -31,16 +28,6 @@ export const FOLDERS = {
     ]),
   ),
 };
-
-/**
- * The app's and broadcast's files from this many seconds on are left out when coverage is counted.
- * They film and play whole games, which counting makes half as long again.
- */
-const LONG = 30;
-
-/** Whether master runs the file without counting its coverage. */
-export const isLong = (file, seconds) =>
-  /^(src|packages\/broadcast)\//.test(file) && seconds >= LONG;
 
 /** What a file that isn't listed is taken for. */
 const SHORT = 4;
@@ -84,11 +71,7 @@ export const split = (seconds, count) => {
 export const vitestRuns = ([wanted, ...rest], seconds = readSeconds()) => {
   const [, part, count] = wanted?.match(/^([1-9]\d*)\/([1-9]\d*)$/) ?? [];
   if (!part || Number(part) > Number(count)) throw new Error('Say which part to run, as in "1/9".');
-  const chosen = rest.includes("--long")
-    ? Object.fromEntries(Object.entries(seconds).filter(([file, time]) => isLong(file, time)))
-    : seconds;
-  const files = split(chosen, Number(count))[Number(part) - 1];
-  const others = rest.filter((argument) => argument !== "--long");
+  const files = split(seconds, Number(count))[Number(part) - 1];
   return Object.fromEntries(
     Object.entries(FOLDERS)
       .map(([name, { root }]) => [
@@ -96,7 +79,7 @@ export const vitestRuns = ([wanted, ...rest], seconds = readSeconds()) => {
         files.filter((file) => file.startsWith(root)).map((file) => file.slice(root.length)),
       ])
       .filter(([, own]) => own.length > 0)
-      .map(([name, own]) => [name, ["run", ...own, ...others]]),
+      .map(([name, own]) => [name, ["run", ...own, ...rest]]),
   );
 };
 

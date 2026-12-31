@@ -31,27 +31,27 @@ The agent **must cite a source from this map** for every simulator claim. Any an
 
 `packages/engine` plays every game. Follow the app adapter for watched and skipped games. For saves from a previous version, check [conversion and recovery](../rxdb-persistence.md#saved-games-and-conversion) before reporting a change to the rules.
 
-| File / source                                      | What it governs                                                                                        |
-| -------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
-| `packages/engine/src/steps/advance.ts`             | Game creation and advancing until a pitch, half inning, or final result                                |
-| `packages/engine/src/steps/pitch.ts`               | Pitch, swing, contact, and live-play progression                                                       |
-| `packages/engine/src/steps/decide.ts`              | Manager questions, player answers, and automatic decisions                                             |
-| `packages/engine/src/steps/orders.ts`              | Applying strategy and roster/pitcher orders                                                            |
-| `packages/engine/src/brains/manager.ts`            | Computer-manager tactics, including steals, bunts, walks, substitutions, and pitching changes          |
-| `packages/engine/src/brains/plate.ts`              | Pitcher and batter choices at the plate                                                                |
-| `packages/engine/src/brains/run.ts`, `field.ts`    | Runner and fielder choices                                                                             |
-| `packages/engine/src/referee/rules.ts`             | Counts, outs, force plays, extra-inning rules, and other rule checks                                   |
-| `packages/engine/src/referee/ruling.ts`, `play.ts` | Scoring, rulings, and resolving a play                                                                 |
-| `packages/engine/src/physics/`                     | Pitch, swing, ball flight, movement, and field positioning                                             |
-| `packages/engine/src/random/index.ts`              | Seeded, purpose-keyed draws; new keys do not shift unrelated draws                                     |
-| `packages/engine/src/book/`                        | Box-score facts derived from engine events                                                             |
-| `packages/engine/src/testing/`                     | Whole-game checks and MLB-rate calibration (`rates.integration.test.ts`, `majors.integration.test.ts`) |
-| `packages/league/src/`                             | League schedules, standings, roster/team rules, player stats, and season state                         |
-| `src/features/gameplay/engineAdapter/`             | Mapping between app state/teams and the engine; includes tests for generated-league-team calibration   |
-| `src/features/league/sim/runHeadlessGame.ts`       | Skipped league games, scheduled seeds and result recording                                             |
-| `src/features/gameplay/context/engine.ts`          | Interface between screen state and the engine adapter                                                  |
-| `src/features/gameplay/engineAdapter/carryOver.ts` | Converting game state from the previous save format                                                    |
-| `help-site/src/content/docs/`                      | In-app rules text — the game's own user-facing rulebook                                                |
+| File / source                                      | What it governs                                                                                      |
+| -------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| `packages/engine/src/steps/advance.ts`             | Game creation and advancing until a pitch, half inning, or final result                              |
+| `packages/engine/src/steps/pitch.ts`               | Pitch, swing, contact, and live-play progression                                                     |
+| `packages/engine/src/steps/decide.ts`              | Manager questions, player answers, and automatic decisions                                           |
+| `packages/engine/src/steps/orders.ts`              | Applying strategy and roster/pitcher orders                                                          |
+| `packages/engine/src/brains/manager.ts`            | Computer-manager tactics, including steals, bunts, walks, substitutions, and pitching changes        |
+| `packages/engine/src/brains/plate.ts`              | Pitcher and batter choices at the plate                                                              |
+| `packages/engine/src/brains/run.ts`, `field.ts`    | Runner and fielder choices                                                                           |
+| `packages/engine/src/referee/rules.ts`             | Counts, outs, force plays, extra-inning rules, and other rule checks                                 |
+| `packages/engine/src/referee/ruling.ts`, `play.ts` | Scoring, rulings, and resolving a play                                                               |
+| `packages/engine/src/physics/`                     | Pitch, swing, ball flight, movement, and field positioning                                           |
+| `packages/engine/src/random/index.ts`              | Seeded, purpose-keyed draws; new keys do not shift unrelated draws                                   |
+| `packages/engine/src/book/`                        | Box-score facts derived from engine events                                                           |
+| `packages/engine/src/testing/`                     | Whole-game checks and MLB-rate calibration (`majors.integration.test.ts`)                            |
+| `packages/league/src/`                             | League schedules, standings, roster/team rules, player stats, and season state                       |
+| `src/features/gameplay/engineAdapter/`             | Mapping between app state/teams and the engine; includes tests for generated-league-team calibration |
+| `src/features/league/sim/runHeadlessGame.ts`       | Skipped league games, scheduled seeds and result recording                                           |
+| `src/features/gameplay/context/engine.ts`          | Interface between screen state and the engine adapter                                                |
+| `src/features/gameplay/engineAdapter/carryOver.ts` | Converting game state from the previous save format                                                  |
+| `help-site/src/content/docs/`                      | In-app rules text — the game's own user-facing rulebook                                              |
 
 ### A3. Agent and project sources
 
