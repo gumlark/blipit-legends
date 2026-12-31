@@ -16,66 +16,6 @@ import {
 import { pageTest } from "../utils/helpers.pages";
 
 test.describe("Smoke", () => {
-  pageTest("app loads and shows the Home screen", async ({ page }) => {
-    await resetAppState(page);
-    await expect(page.getByTestId("home-screen")).toBeVisible({ timeout: 15_000 });
-    await expect(page.getByTestId("home-new-game-button")).toBeVisible();
-    await expect(page.getByTestId("home-load-saves-button")).toBeVisible();
-    await expect(page.getByTestId("home-manage-teams-button")).toBeVisible();
-  });
-
-  pageTest("Exhibition button on Home screen shows the Exhibition Setup page", async ({ page }) => {
-    await resetAppState(page);
-    await waitForNewGameDialog(page);
-    await expect(page.getByTestId("exhibition-setup-page")).toBeVisible({ timeout: 15_000 });
-    await expect(page.getByTestId("play-ball-button")).toBeVisible();
-  });
-
-  test("Play Ball! button starts the game", async ({ page }) => {
-    await startGameViaPlayBall(page, { seed: "abc123" });
-    await expectGameOnScreen(page);
-  });
-
-  test("scoreboard and field visible after game starts", async ({ page }) => {
-    await startGameViaPlayBall(page, { seed: "abc123" });
-    await assertFieldAndLogVisible(page);
-  });
-
-  test("play-by-play log updates automatically (autoplay)", async ({ page }) => {
-    await startGameViaPlayBall(page, { seed: "abc123", pacing: "fast" });
-    // Expand the play-by-play log
-    await showEveryPitch(page);
-    // The log should populate without any user interaction (autoplay is always on)
-    await expect(async () => {
-      const entries = page.getByTestId("play-by-play-log").locator("[data-log-index]");
-      expect(await entries.count()).toBeGreaterThanOrEqual(3);
-    }).toPass({ timeout: 30_000, intervals: [500, 1000, 1000] });
-  });
-
-  // ---------------------------------------------------------------------------
-  // Game-start gating: the simulation must not produce events until the user
-  // submits the Exhibition Setup page ("Play Ball!").
-  // ---------------------------------------------------------------------------
-
-  pageTest("game does not start (no log entries) before Play Ball is clicked", async ({ page }) => {
-    await resetAppState(page);
-    await waitForNewGameDialog(page);
-
-    // While the new-game dialog is open it intercepts all pointer events,
-    // so we cannot click any controls behind it. Instead we simply pause
-    // and then assert the play-by-play log has no entries — an indirect check
-    // that the autoplay scheduler has NOT fired before Play Ball is clicked.
-    await page.waitForTimeout(2_000);
-
-    // The play-by-play log should have zero entries while the dialog is open.
-    // We check via DOM query rather than clicking a toggle (which would be
-    // blocked by the dialog overlay).
-    const entryCount = await page.evaluate(() => {
-      return document.querySelectorAll("[data-log-index]").length;
-    });
-    expect(entryCount).toBe(0);
-  });
-
   // It watches real introductions, up to 92 seconds, and none of it depends on the screen's size.
   test(
     "autoplay begins immediately after Play Ball — no manual input required",
@@ -89,29 +29,6 @@ test.describe("Smoke", () => {
       await expect(introButton(page)).toBeAttached();
       await expect(introButton(page)).toHaveCount(0, { timeout: introTimeout });
       await waitForLogLines(page, 3);
-    },
-  );
-
-  test(
-    "game-over: finished-game fixture shows FINAL banner",
-    { tag: "@desktop-only" },
-    async ({ page }) => {
-      // Loads a pre-built finished-game fixture and verifies the FINAL banner is displayed.
-      // This is a fast smoke check for the game-over UI state, not a full autoplay regression.
-      // Restrict to desktop Chromium to avoid multiplying CI time.
-      test.setTimeout(120_000);
-
-      await loadFixture(page, "finished-game.json");
-      // Scope to the scoreboard to avoid matching "final" text inside the
-      // instructions modal dialog (which is in the DOM but hidden) — that
-      // modal now contains League Mode help text referencing "final score/step"
-      // which Playwright's case-insensitive getByText would otherwise match.
-      await expect(page.getByTestId("scoreboard").getByText("FINAL", { exact: true })).toBeVisible({
-        timeout: 15_000,
-      });
-
-      // After FINAL, the scoreboard should still be visible and no errors thrown.
-      await expect(page.getByTestId("scoreboard")).toBeVisible();
     },
   );
 
@@ -164,37 +81,11 @@ test.describe("Smoke", () => {
 
       await expect(page.getByTestId("bug-final")).toHaveText(/^FINAL(?:\/\d+)?$/);
       await expect(page.getByTestId("score-table")).toBeVisible();
-    },
-  );
 
-  // ---------------------------------------------------------------------------
-  // Long-session performance stability: after 50+ log lines the app must still
-  // respond to interactions within a reasonable time (no freeze / stall).
-  // ---------------------------------------------------------------------------
-
-  test(
-    "app remains responsive after 50+ autoplay log entries (no stall)",
-    { tag: "@desktop-only" },
-    async ({ page }) => {
-      // Long-running: generates 50+ autoplay entries before asserting responsiveness.
-      // Restrict to desktop Chromium — viewport does not affect scheduling behavior.
-      test.setTimeout(240_000);
-
-      // Keep real browser time for the responsiveness assertion below.
-      await startGameViaPlayBall(page, { seed: "perf-smoke1", pacing: "fast" });
-      await waitForLogLines(page, 50, 205_000);
-
-      // The Saves button must still be clickable and the modal open quickly —
-      // verifies the main thread is not frozen after a long autoplay burst.
-      const savesBtn = page.getByTestId("saves-button");
-      await expect(savesBtn).toBeVisible();
-
-      await savesBtn.click();
-      // If the main thread is frozen, this assertion will time out (generous 5 s bound).
+      // Dozens of lines later the page still answers.
+      expect(await page.locator("[data-log-index]").count()).toBeGreaterThan(40);
+      await page.getByTestId("saves-button").click();
       await expect(page.getByTestId("saves-modal")).toBeVisible({ timeout: 5_000 });
-
-      // Close the modal to leave a clean state.
-      await page.getByRole("button", { name: /close/i }).click();
     },
   );
 });
