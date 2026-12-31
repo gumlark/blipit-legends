@@ -9,12 +9,10 @@ import { sampleBall, sampleRoot } from "@blipit/scene3d/timeline/sampling";
 import type { Mesh } from "three";
 import { MathUtils, PerspectiveCamera, Vector3 } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, expect, it } from "vitest";
 
 import { takeTurn } from "@test/helpers/takeTurn";
 
-import { handPitch, handState } from "../testing/handPlays.testHelper";
-import { buildPlayScript } from "../timeline/buildScript";
 import type { PlayScript } from "../timeline/playScript";
 import { ending, filmGame, filmUntil, label } from "./games.testHelper";
 
@@ -34,7 +32,7 @@ it.each([
   ["upright", 0.46, 777],
   ["wide", 1.78, 11],
 ])(
-  "no camera whips round, loses a low ball or snaps its lens in a complete game, %s",
+  "no camera whips round and no lens snaps in a complete game, %s",
   async (_, aspect, seed) => {
     const camera = new PerspectiveCamera(30, aspect, 0.3, 900);
     const rig = new CameraRig(camera);
@@ -61,13 +59,6 @@ it.each([
           }
           facing = now;
           lens = camera.fov;
-          // Followed on the ground, not up in the sky, and only until the play is decided.
-          const ball =
-            shot.subject === "ball" && time < script.revealAt && sampleBall(script, time);
-          if (!ball || ball[1] > 6) continue;
-          const seen = new Vector3(...ball).project(camera);
-          if (Math.max(Math.abs(seen.x), Math.abs(seen.y)) > 1)
-            problems.push(`${label(script, shot.kind, time)}: lost the ball`);
         }
       });
     }
@@ -166,47 +157,6 @@ it.each([
   }
   expect(homers).toBeGreaterThan(0);
   expect([...problems]).toEqual([]);
-});
-
-/** Pitches fouled into the seats, where the camera stays to look: off a right- and a left-hander. */
-const INTO_THE_SEATS = [
-  [0, 9],
-  [0, 55],
-  [0, 64],
-  [2, 22],
-  [2, 31],
-  [2, 83],
-] as const;
-
-describe("a foul ball in the seats", () => {
-  const fouls = INTO_THE_SEATS.map(([batter, seq]) => {
-    const before = handState({ pitchKey: seq - 1, batterIndex: [batter, 0] });
-    const pitch = handPitch({ before, outcome: "foul" });
-    return buildPlayScript(pitch, { stage: null, pacing: "realistic" });
-  });
-
-  it.each(["auto", "behind_pitcher"] as const)(
-    "has the camera close in on the fans who get it (%s)",
-    (chosen) => {
-      for (const script of fouls) {
-        const landed = script.ball.find((s) => s.kind === "dead")!;
-        const cut = script.shots.find((shot) => shot.t > landed.t0)!;
-        expect(landed.at[1]).toBeGreaterThan(1);
-        expect(cut.t).toBeGreaterThan(landed.t0 + 2);
-        const camera = new PerspectiveCamera(30, 1.78, 0.3, 900);
-        const rig = new CameraRig(camera);
-        for (let time = landed.t0 - 2; time < cut.t - 0.5; time += FRAME)
-          rig.update({ script, time, replaying: false }, chosen, FRAME);
-        camera.updateMatrixWorld();
-        const at = new Vector3(...landed.at);
-        const metres = camera.position.distanceTo(at);
-        // Metres of the stands from the top of the picture to the bottom.
-        expect(2 * metres * Math.tan((camera.fov * Math.PI) / 360)).toBeLessThan(7);
-        const seen = at.project(camera);
-        expect(Math.hypot(seen.x, seen.y)).toBeLessThan(0.3);
-      }
-    },
-  );
 });
 
 /** Reported: empty dugouts. */

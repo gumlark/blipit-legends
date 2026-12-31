@@ -11,7 +11,6 @@
   "packages/broadcast/src/director/Director.integration.test.ts": 131,
   "packages/broadcast/src/director/replays.integration.test.ts": 246,
   "packages/broadcast/src/director/shown.integration.test.ts": 66,
-  "packages/broadcast/src/hooks/useAutoReplay.integration.test.ts": 23,
   "packages/broadcast/src/regressions/arms.integration.test.ts": 57,
   "packages/broadcast/src/regressions/arrivals.integration.test.ts": 24,
   "packages/broadcast/src/regressions/backOnBag.integration.test.ts": 259,
