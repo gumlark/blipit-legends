@@ -3044,6 +3044,19 @@ The owner asked for it on 2026-12-30: know when the same player comes back, and 
 - **State:** [#898](https://github.com/gumlark/blipit-legends/pull/898), reviewed several times, in the first follow-up batch ([#902](https://github.com/gumlark/blipit-legends/pull/902)).
 - **Depends on:** 22.36. **Owner:** Run releases, analytics and search
 
+### Story 22.38: Unit tests that test one unit, and checks that are quick again
+
+Asked for by the owner on 2026-12-30: "unit tests test that way, testing a unit and nothing outside, outside is mocked", integration tests are "as advertised", and the rule goes into all agent rules and skills, so that the checks don't swell again. Other work in progress waits for the first part.
+
+- **The rule:** A unit test tests one unit. What has behavior of its own is mocked: stores, the engine, the network, the clock, other components. Types, constants and tiny pure helpers may stay real. An integration test checks how real parts work together. It is no slow unit test with a new name.
+- **The audit:** All 969 unit test files, each with a plan: 528 stay, 257 are integration tests, 103 are cut in two, 54 only need mocks, 17 join another test and 10 go. The 528 are looked at again against the rule above, not only by their time.
+- **First part, its own pull request:** The integration tests get their own ending and group. A pull request runs them only when code they use changes, and `master` runs them all. All unit tests run in one job, without parts. A guard names a unit test that loads Three.js or Rapier, or takes too long. The rules stand in the testing document, with a short version in every file that agents read and in the skills that write or review tests.
+- **Second part, area by area:** The mocks, the cuts and the joins, with one commit per area.
+- **The commit hook:** Every commit runs all unit tests that it touches, and leaves only the integration tests to GitHub. `long-unit-tests.json` and `slow-unit-tests.json` shrink and then go. A fresh clone gets its hooks by itself, if that can be done.
+- **Done when:** No rule of the game or fixed fault loses its test: code broken on purpose in each area still makes a test fail. The coverage limits stay where they are. The required checks keep their names, or the merge rules change with them. All unit tests take about 10 minutes of machine time, where the audit measured about 5 hours for all tests, and the time of a usual commit is measured before and after.
+- **Later, a small pull request each:** The same rules in `blipit-core` and the studio's other games.
+- **Depends on:** [#925](https://github.com/gumlark/blipit-legends/pull/925), which films a game once for all tests of a file. **Owner:** Use mocks in all unit tests
+
 ## Epic 23: Later, once the current work is in
 
 Wishes and plans kept for later. Each needs its own requirements before work starts.
