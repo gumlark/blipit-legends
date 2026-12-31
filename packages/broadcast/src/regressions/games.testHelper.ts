@@ -39,6 +39,30 @@ export const filmWhere = (events: PlayEvent[], wanted: (event: PlayEvent) => boo
   });
 };
 
+/** What to look at in a game: so many plays of each kind. */
+export type Kinds = readonly (readonly [
+  count: number,
+  is: (event: PlayEvent, earlier: PlayEvent) => boolean,
+])[];
+
+/**
+ * The first plays of each kind in a game, each with the one before it, which says where everybody
+ * comes from and is as good to look at. Most pitches show nothing that others don't.
+ */
+export const pairsOf = (
+  events: readonly PlayEvent[],
+  wanted: Kinds,
+): [earlier: PlayEvent, event: PlayEvent][] => {
+  const left = wanted.map(([count]) => count);
+  return events.flatMap((event, i): [PlayEvent, PlayEvent][] => {
+    if (i === 0) return [];
+    const kinds = wanted.flatMap(([, is], kind) => (is(event, events[i - 1]) ? [kind] : []));
+    if (!kinds.some((kind) => left[kind] > 0)) return [];
+    for (const kind of kinds) left[kind]--;
+    return [[events[i - 1], event]];
+  });
+};
+
 const films = new Map<string, PlayScript[]>();
 /** A film of a complete game takes some 25 MB, so a file that plays many games lets go of old ones. */
 const KEPT = 5;
@@ -77,6 +101,12 @@ export const ending =
   (result: string) =>
   (event: PlayEvent): boolean =>
     event.kind === "pitch" && event.result === result;
+
+/** Pitches that ended in one of these ways. */
+export const ended =
+  (how: RegExp) =>
+  (event: PlayEvent): boolean =>
+    event.kind === "pitch" && how.test(event.result ?? "");
 
 export const isShown = ({ visible }: ActorTrack, t: number): boolean =>
   t >= visible[0] && t <= visible[1];

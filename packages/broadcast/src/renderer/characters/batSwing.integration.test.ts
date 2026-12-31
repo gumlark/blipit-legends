@@ -5,7 +5,6 @@ import { gripOffset } from "@blipit/scene3d/renderer/characters/character";
 import { batOf } from "@blipit/scene3d/renderer/characters/hands.testHelper";
 import { bottomHand, sampleActor } from "@blipit/scene3d/timeline/sampling";
 import type { ActorTrack } from "@blipit/scene3d/timeline/types";
-import type { PlayEvent } from "@feat/gameplay/context/index";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { type Object3D, Quaternion, Texture, TextureLoader, Vector3 } from "three";
@@ -14,9 +13,7 @@ import { afterAll, beforeAll, expect, it, vi } from "vitest";
 import { playGame } from "@test/helpers/broadcast";
 import { takeTurn } from "@test/helpers/takeTurn";
 
-import { buildPlayScript } from "../../timeline/buildScript";
-import type { Stage } from "../../timeline/stage";
-import { stageAfter } from "../../timeline/stage";
+import { film, filmWhere } from "../../regressions/games.testHelper";
 import { paceOf } from "../scene/ActorPool";
 
 // Many plays at sixty pictures a second take a while on a busy machine.
@@ -43,13 +40,16 @@ afterAll(() => {
   vi.restoreAllMocks();
 });
 
+/**
+ * Batters and hitters on deck do everything with a bat in the first plays. In 6 and 17 a carried bat
+ * has to be turned clear of the body, and hardly anywhere else.
+ */
+const WITH_BATS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 17];
+
 it("carries the bat without flicking it from side to side, on the biggest hitters", async () => {
-  let stage: Stage | null = null;
   const jumps: string[] = [];
   let turned = 0;
-  for (const event of (playGame(7).events as PlayEvent[]).slice(0, 25)) {
-    const script = buildPlayScript(event, { stage, pacing: "realistic" });
-    stage = stageAfter(script);
+  for (const script of filmWhere(playGame(7).events, ({ seq }) => WITH_BATS.includes(seq))) {
     await takeTurn();
     for (const track of script.actors as ActorTrack[]) {
       if (track.equipment.batUntil === undefined) continue;
@@ -73,7 +73,7 @@ it("carries the bat without flicking it from side to side, on the biggest hitter
         if (before && before.parent === bat.parent) {
           const jump = got.angleTo(before.got) - asked.angleTo(before.asked);
           if (jump > LARGEST_JUMP)
-            jumps.push(`#${event.seq} ${track.role} ${t.toFixed(2)} ${jump.toFixed(2)}`);
+            jumps.push(`#${script.event.seq} ${track.role} ${t.toFixed(2)} ${jump.toFixed(2)}`);
         }
         before = { asked, got, parent: bat.parent };
       }
@@ -81,7 +81,7 @@ it("carries the bat without flicking it from side to side, on the biggest hitter
     }
   }
   // Not many are left: arms now keep a carried bat clear by themselves, and slimmer legs help.
-  expect(turned).toBeGreaterThan(15);
+  expect(turned).toBeGreaterThan(100);
   expect(jumps).toEqual([]);
 });
 
@@ -109,12 +109,13 @@ const hitter = (throws: "L" | "R") =>
   } as unknown as Parameters<typeof library.create>[0]); // prettier-ignore
 
 it("opens and closes the fingers without a snap, the bat dropped, thrown aside or let go", async () => {
-  let stage: Stage | null = null;
   const snaps: string[] = [];
   let [drops, swings] = [0, 0];
-  for (const event of (playGame(42).events as PlayEvent[]).slice(0, 160)) {
-    const script = buildPlayScript(event, { stage, pacing: "realistic" });
-    stage = stageAfter(script);
+  // The bat goes at the end of a turn at bat.
+  for (const script of filmWhere(
+    playGame(42).events.slice(0, 100),
+    (event) => event.kind === "pitch" && event.result !== null,
+  )) {
     const track = (script.actors as ActorTrack[]).find(({ role }) => role === "batter");
     const until = track?.equipment.batUntil;
     if (!track || until === undefined) continue;
@@ -133,7 +134,7 @@ it("opens and closes the fingers without a snap, the bat dropped, thrown aside o
         character.applyPose(solvePose(pose, REST_SKELETON));
         const carry = { time: t, pace: hasBat ? paceOf(track, t) : 0 };
         character.setBat(hasBat ? pose.batDir : null, bottomHand(track), carry);
-        for (const snap of watch()) snaps.push(`#${event.seq} ${snap} at ${t.toFixed(2)}`);
+        for (const snap of watch()) snaps.push(`#${script.event.seq} ${snap} at ${t.toFixed(2)}`);
       }
       character.dispose();
     }
@@ -159,12 +160,9 @@ it.each(["R", "L"] as const)("slides the top hand up for a bunt without a snap, 
 });
 
 it("leaves the bat in the top hand while both have it, however low it points", async () => {
-  let stage: Stage | null = null;
   const off: string[] = [];
   let low = 0;
-  for (const event of (playGame(42).events as PlayEvent[]).slice(0, 60)) {
-    const script = buildPlayScript(event, { stage, pacing: "realistic" });
-    stage = stageAfter(script);
+  for (const script of film(playGame(42).events.slice(0, 30))) {
     await takeTurn();
     for (const track of script.actors as ActorTrack[]) {
       const until = Math.min(script.duration, track.equipment.batUntil ?? 0);
@@ -189,7 +187,8 @@ it("leaves the bat in the top hand while both have it, however low it points", a
           if (pose.batDir[1] < 0) low++;
           const turn = batOf(character.object).getWorldQuaternion(new Quaternion());
           const apart = from(new Vector3(0, 1, 0).applyQuaternion(turn));
-          if (apart > 0.015) off.push(`#${event.seq} ${t.toFixed(2)} ${(apart * 100).toFixed(1)}`);
+          if (apart > 0.015)
+            off.push(`#${script.event.seq} ${t.toFixed(2)} ${(apart * 100).toFixed(1)}`);
         }
       character.dispose();
     }

@@ -102,10 +102,13 @@ GAMES.forEach((events, game) => {
     .filter((_, n) => n % 4 < 2)
     .slice(0, 8);
   const others = game === 0 ? othersOf(events) : [];
-  const these = [...new Set([half, hornsOf(events).slice(0, 4), others].flat(2))];
-  for (const part of [0, 1, 2])
+  const these = [...new Set([half, hornsOf(events).slice(0, 4), others].flat(2))].sort(
+    (a, b) => a - b,
+  );
+  const PARTS = 6;
+  for (let part = 0; part < PARTS; part++)
     beforeAll(() => {
-      const size = Math.ceil(these.length / 3);
+      const size = Math.ceil(these.length / PARTS);
       scripts.push(...filmThese(events, these.slice(part * size, (part + 1) * size)));
     });
 });

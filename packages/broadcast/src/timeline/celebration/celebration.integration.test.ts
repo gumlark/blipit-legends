@@ -75,8 +75,10 @@ describe("celebrations", () => {
   // About a dozen plays, each filmed after the one before it: whole games take minutes. One game
   // at a time, because the limit on a step also has to hold on slow machines.
   const picked: [() => PlayEvent[], Wanted][] = [
-    [() => playGame(777).events, (e) => homer(e) || over(e)],
-    [() => playGame(9).events, (e) => homer(e) || over(e)],
+    [() => playGame(777).events, homer],
+    [() => playGame(777).events, (e) => over(e) && !homer(e)],
+    [() => playGame(9).events, homer],
+    [() => playGame(9).events, (e) => over(e) && !homer(e)],
     [() => playGame(10).events, over],
     [() => playGame(11).events, walkOff],
     [slamGame, slam],

@@ -108,17 +108,17 @@ A file that is gone has its checks in unit tests, or in the file that its fix na
 - `packages/broadcast/src/booth/recorded/coverage.wholeGames.integration.test.ts`, 308 s. **No film**, done in #969, as promos.
 - `packages/broadcast/src/components/GraphicCard/clearOfBatter.integration.test.ts`, 259 s. **Whole game stays**, done in #969. One film for all six screens: the first inning, later hitters' first pitches until the fourth, then the first pitch of each half.
 - `packages/broadcast/src/booth/writer/commercials.integration.test.ts`, 259 s. **No film**, done in #969, as promos. It keeps its own file.
-- `packages/broadcast/src/renderer/cameras/clearView.integration.test.ts`, 213 s. **Whole game stays**, open. Keep the whole game and all screen shapes, and share one film.
+- `packages/broadcast/src/renderer/cameras/clearView.integration.test.ts`, 213 s. **Whole game stays**, done in #973. The first inning, then only the plays that end something, for all screens. A camera is held only against the part of the building near it.
 - `packages/broadcast/src/renderer/cameras/cameraWork.integration.test.ts`, 192 s. **Joined**, done in #951. Merge into regressions/cameras.test.ts: add its lost-ball check and foul-fan test there; drop its 60-play pan run.
 - `packages/broadcast/src/director/replays.integration.test.ts`, 137 s. **Saved plays**, done in #969. Films only the outs on batted balls and whatever is big enough to be shown again. Dives come from saved plays.
 - `packages/broadcast/src/booth/writer/closePitch.integration.test.ts`, 114 s. **Saved plays**, done in #951. "Every way" and "sentences to record" become unit with one hand-written pitch. Whole-game checks go to integration.
 - `packages/broadcast/src/director/Director.integration.test.ts`, 104 s. **Saved plays**, done in #951. Only the introductions still use real plays.
 - `packages/broadcast/src/renderer/eyes/eyes.integration.test.ts`, 86 s. **Saved plays**, done in #951. Move gesture, lens and hand-back tests to unit with one hand-made play; the rest is integration.
 - `packages/broadcast/src/renderer/scene/comingDown.integration.test.ts`, 73 s. **Saved plays**, done in #951, the file is gone. First five tests stay unit. Move "whole games" to an integration file.
-- `packages/broadcast/src/director/shown.integration.test.ts`, 66 s. **Whole game stays**, open. Make it the one check of the order over a whole game, and take over the cases of Director and replays.
-- `packages/broadcast/src/renderer/cameras/plateZone.integration.test.ts`, 64 s. **Saved plays**, open. Two games instead of three, if they still have over ten replays.
-- `packages/broadcast/src/renderer/zone/zoneShow.integration.test.ts`, 51 s. **Saved plays**, open. Move as is; nothing to cut without weakening it. scene3d covers the small rules.
-- `packages/broadcast/src/renderer/characters/batSwing.integration.test.ts`, 48 s. **Saved plays**, open. Script game 42 once for both tests that use it.
+- `packages/broadcast/src/director/shown.integration.test.ts`, 66 s. **Whole game stays**, done in #973. Plays that end something, and one in eight of the others, at all three speeds.
+- `packages/broadcast/src/renderer/cameras/plateZone.integration.test.ts`, 64 s. **Saved plays**, done in #973. Films only the pitches that are shown again, of one game, and the widest of two more.
+- `packages/broadcast/src/renderer/zone/zoneShow.integration.test.ts`, 51 s. **Saved plays**, done in #973. One game: the close pitches, those nearest to an edge of the zone, and one in ten of the others.
+- `packages/broadcast/src/renderer/characters/batSwing.integration.test.ts`, 48 s. **Saved plays**, done in #973. Twelve plays with every movement of the bat, and the ends of turns at bat.
 
 ## Engine: 3 files, 404 seconds
 

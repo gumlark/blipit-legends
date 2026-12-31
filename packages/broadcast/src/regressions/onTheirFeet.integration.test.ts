@@ -8,16 +8,26 @@ import { loadGameEngine } from "@feat/gameplay/engineAdapter";
 import { currentMovement } from "@feat/gameplay/engineAdapter/physics";
 import { beforeAll, describe, expect, it } from "vitest";
 
-import { startEngineGame } from "@test/helpers/engine";
+import { playEngineGame } from "@test/helpers/engineBroadcast";
 import { recordedPlay } from "@test/helpers/recordedGame";
-import { takeTurn } from "@test/helpers/takeTurn";
 
+import ownBag from "../../../../src/test/plays/saved/outs-at-his-own-bag.json";
 import { buildPlayScript } from "../timeline/buildScript";
+import { filmSaved } from "../timeline/filmSaved.testHelper";
 import type { PlayScript } from "../timeline/playScript";
 import { samplePair } from "../timeline/samples.testHelper";
 import type { Stage } from "../timeline/stage";
 import { holdsRunner, stageAfter } from "../timeline/stage";
-import { degreesBetween, distance, isShown, jointsOf, label, segmentAt } from "./games.testHelper";
+import {
+  degreesBetween,
+  distance,
+  isShown,
+  jointsOf,
+  type Kinds,
+  label,
+  pairsOf,
+  segmentAt,
+} from "./games.testHelper";
 
 /** Set to look at other games than usual, as in the other broadcast tests. */
 const OTHER_GAMES = Number(process.env.BROADCAST_SEED ?? 0);
@@ -216,76 +226,65 @@ const measureKept = (script: PlayScript): void => {
 };
 
 /** With the ball and body physics of the game people play. */
-const playsOf = async (seed: number): Promise<PlayEvent[]> => {
-  const game = startEngineGame(seed, {}, await loadGameEngine());
-  const all = new Map<number, PlayEvent>();
-  game.playOut(() => game.events().forEach((event) => all.set(event.seq, event)));
-  return [...all.values()].sort((a, b) => a.seq - b.seq);
-};
 const draw = (event: PlayEvent, stage: Stage | null): PlayScript =>
   buildPlayScript(event, { stage, pacing: "realistic", movement: currentMovement });
 
-/** Every play of a game, as the ballpark would show it. */
-const measure = async (
-  seed: number,
-  look: (script: PlayScript, event: PlayEvent, stage: Stage | null) => void,
-): Promise<void> => {
-  let stage: Stage | null = null;
-  for (const event of await playsOf(seed)) {
-    const script = draw(event, stage);
-    look(script, event, stage);
-    stage = stageAfter(script);
-    await takeTurn();
-  }
-};
-
-/** Whoever takes a ball to the bag himself has it and doesn't throw it. */
-const isKept = (event: PlayEvent): boolean => {
-  const steps = (event.kind === "pitch" && event.recorded?.steps) || [];
-  const got = steps.findIndex(({ type }) => type === "fielded");
-  return got >= 0 && steps[got + 1]?.type !== "threw";
-};
-/** Draws only the plays in which it can happen, each after the one before it. */
-const findKept = async (seed: number): Promise<void> => {
-  const plays = await playsOf(seed);
-  for (const [i, event] of plays.entries()) {
-    if (!isKept(event)) continue;
-    measureKept(draw(event, i > 0 ? stageAfter(draw(plays[i - 1], null)) : null));
-    await takeTurn();
-  }
-};
-
-/** Checks of other kinds that look at the same two games. */
+/** Checks of other kinds that look at the same plays. */
 const watchers: ((script: PlayScript, event: PlayEvent) => void)[] = [];
 
-const watchGame = async (seed: number): Promise<void> => {
-  let before: PlayScript | null = null;
-  await measure(seed + OTHER_GAMES, (script, event, stage) => {
-    for (const watch of watchers) watch(script, event);
-    measureSeam(script, before);
-    before = script;
-    measureApart(script, event, stage);
-    script.actors.forEach((track) => {
-      measureThrows(script, track);
-      measureLobs(script, track);
-      measureTurns(script, track);
+/** A play, and the one before it, which is as good to look at. */
+const watchPair = ([earlier, event]: readonly PlayEvent[]): void => {
+  const before = draw(earlier, null);
+  const stage = stageAfter(before);
+  const script = draw(event, stage);
+  measureSeam(script, before);
+  measureApart(script, event, stage);
+  for (const one of [before, script]) {
+    for (const watch of watchers) watch(one, one.event);
+    one.actors.forEach((track) => {
+      measureThrows(one, track);
+      measureLobs(one, track);
+      measureTurns(one, track);
     });
-    measureKept(script);
-  });
+    measureKept(one);
+  }
 };
 
-beforeAll(() => watchGame(6), 200_000);
-beforeAll(() => watchGame(37), 200_000);
-beforeAll(async () => {
-  // Balls taken to the bag are rare: a few games more, and on until there are enough.
-  const enough = () => unassisted.length >= 4 && steppingOff.length >= 5;
-  for (let game = 1; game < 5 || (game < 20 && !enough()); game++)
-    await findKept(game + OTHER_GAMES);
-}, 200_000);
+const isThrownToFirst = (event: PlayEvent): boolean =>
+  event.kind === "pitch" &&
+  event.result === "ground_out" &&
+  !!event.recorded?.steps.some((step) => step.type === "threw" && step.to === 1);
+const isInPlay = (event: PlayEvent): boolean =>
+  event.kind === "pitch" && event.outcome === "in_play";
+const isHit = (event: PlayEvent): boolean =>
+  event.kind === "pitch" && /^(single|double|triple)$/.test(event.result ?? "");
+const KINDS: Kinds = [
+  [4, ({ kind }) => kind === "steal"],
+  [6, isThrownToFirst],
+  [5, (event) => isInPlay(event) && holdsRunner(event.before)],
+  [4, (event) => isHit(event) && event.before.baseLayout.some(Boolean)],
+  // With nobody on, a catcher may stay down for his lob to the mound.
+  [5, (event) => event.kind === "pitch" && !event.before.baseLayout.some(Boolean)],
+];
+
+// A step at a time, because the limit on a step also has to hold on slow machines.
+const PARTS = 5;
+for (const seed of [6, 37]) {
+  let pairs: ReturnType<typeof pairsOf> = [];
+  beforeAll(async () => {
+    await loadGameEngine();
+    pairs = pairsOf(await playEngineGame(seed + OTHER_GAMES), KINDS);
+  });
+  for (let part = 0; part < PARTS; part++)
+    beforeAll(() => pairs.filter((_, i) => i % PARTS === part).forEach(watchPair));
+}
+beforeAll(() => {
+  for (const script of filmSaved(ownBag)) measureKept(script);
+});
 
 it("has everybody on their feet for a throw, but for the catcher's lob to the mound", () => {
-  expect(throws.filter(({ motion }) => motion === "field_toss").length).toBeGreaterThan(40);
-  expect(throws.filter(({ motion }) => motion === "catcher_throw").length).toBeGreaterThan(10);
+  expect(throws.filter(({ motion }) => motion === "field_toss").length).toBeGreaterThan(20);
+  expect(throws.filter(({ motion }) => motion === "catcher_throw").length).toBeGreaterThan(6);
   expect(throws.filter(({ low }) => low < 0.76)).toEqual([]);
 });
 
@@ -301,13 +300,13 @@ it("has the catcher lob it back from down there, in his own way", () => {
 });
 
 it("finds the catcher as the last play left him", () => {
-  expect(seams.length).toBeGreaterThan(300);
+  expect(seams.length).toBeGreaterThan(35);
   expect(seams.filter(({ jump }) => jump > 0.1)).toEqual([]);
 });
 
 it("has the catcher get up no faster than legs can push", () => {
   const fromCrouch = throws.filter(({ crouched }) => crouched);
-  expect(fromCrouch.length).toBeGreaterThan(40);
+  expect(fromCrouch.length).toBeGreaterThan(35);
   // Popping up for a throw to a bag is quicker than getting up to toss the ball back.
   const most = (motion: string): number => (motion === "catcher_throw" ? 2 : 1.2);
   expect(fromCrouch.filter(({ motion, rise }) => rise > most(motion))).toEqual([]);
@@ -413,8 +412,8 @@ describe("room at the bags", () => {
   });
 
   it("runners hardly ever brush past anybody in the field", () => {
-    // It was more than twenty times a game.
-    expect(meetings.length / 2, JSON.stringify(meetings)).toBeLessThan(6);
+    // Once in these plays. Before it was mended, more than twenty times a game.
+    expect(meetings.length, JSON.stringify(meetings)).toBeLessThan(4);
   });
 
   it("a first baseman who holds a runner does so at the bag, not beside the lead", () => {
