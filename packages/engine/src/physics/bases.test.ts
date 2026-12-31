@@ -1,18 +1,7 @@
-import { meet } from "@blipit/physics";
-import R from "@dimforge/rapier3d-compat";
-import { loadPhysics } from "@gumlark/blipit-physics";
-import { beforeAll, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import { BASE_MIDDLE, fromBase, wayTo } from "./bases";
-import type { BatPhysics } from "./batPhysics";
 import { BAG_AT } from "./field";
-
-let solver: BatPhysics;
-let rapier: BatPhysics;
-beforeAll(async () => {
-  [solver] = await Promise.all([loadPhysics(), R.init()]);
-  rapier = { ...solver, meet: (a, b, seconds) => meet(R, a, b, seconds) };
-});
 
 describe("the bases as they lie in the ballpark", () => {
   it("has first, third and home in fair ground, up to the foul line, and second on its corner", () => {

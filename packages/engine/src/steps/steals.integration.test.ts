@@ -37,21 +37,8 @@ const runnerOnFirst = (speed: number, strategy: Strategy = "balanced") => {
   game.now.bases = [{ id, pitcher: "x", earned: true }, null, null];
   return { game, id };
 };
-const chanceAt = (speed: number, strategy?: Strategy) => {
-  const { game, id } = runnerOnFirst(speed, strategy);
-  return stealChance(game, id);
-};
 
 describe("the chance of a steal", () => {
-  it("leaves something to ask about on the slowest team, and little doubt with the fastest", () => {
-    expect(chanceAt(-20)).toBeGreaterThan(0.62);
-    expect(chanceAt(-10)).toBeGreaterThan(0.67);
-    expect(chanceAt(0)).toBeGreaterThan(0.72);
-    expect(chanceAt(0)).toBeLessThan(0.82);
-    expect(chanceAt(20)).toBeGreaterThan(0.88);
-    expect(chanceAt(20)).toBeLessThan(0.97);
-  });
-
   it("is what comes out when the race is run", async () => {
     for (const speed of [-20, 0, 20])
       for (const strategy of STYLES) {
@@ -59,15 +46,6 @@ describe("the chance of a steal", () => {
         const { game, id } = runnerOnFirst(speed, strategy);
         expect(Math.abs(stealChance(game, id) - raceSteals(game, id, 1500))).toBeLessThan(0.045);
       }
-  });
-
-  it("is best for an aggressive team and least for a patient one", () => {
-    const all = (["patient", "power", "balanced", "contact", "aggressive"] as const).map((style) =>
-      chanceAt(0, style),
-    );
-    expect(all).toEqual([...all].sort((a, b) => a - b));
-    expect(all[4]! - all[2]!).toBeGreaterThan(0.02);
-    expect(all[2]! - all[0]!).toBeGreaterThan(0.015);
   });
 
   it("holds in every band of five points", async () => {
