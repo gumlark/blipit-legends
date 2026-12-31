@@ -151,15 +151,19 @@ The same 12,148 games supply the pooled 2022–26 figures and the individual yea
 
 ### Repeat the comparison
 
-Use Node 24. In a checkout of each revision, use the **same** reporting scripts, copying them in from this branch for the baseline. Provide separate empty output files and scratch storage for each revision. From the repository root, run the commands below. Replace the revision and output names for the candidate.
+Use Node 24 and the same reporting scripts and `majorsSchedule.ts` test fixture from this branch for both builds. From the repository root, choose fresh paths on the scratch drive. Substitute the two commit IDs and repeat the first two commands for the candidate. The builder reads differing TypeScript sources from the specified commit and records its full SHA. If dependencies or paths changed, use separate clean checkouts with the same reporting scripts.
 
 ```sh
-npx --no-install esbuild scripts/engine/season.ts --bundle --platform=node '--define:import.meta.env={}' --outfile=season.cjs
-node --experimental-webstorage --localstorage-file=baseline.storage season.cjs 5001 600 62c19f7a8 > baseline.jsonl
+node scripts/engine/buildSeason.mjs 632fccdfd baseline.cjs
+node --experimental-webstorage --localstorage-file=baseline.storage baseline.cjs 5001 600 > baseline.jsonl
 yarn tsx scripts/engine/compareSeasons.ts baseline.jsonl candidate.jsonl
+# To inspect setup without playing, use each build with the same arguments.
+node --experimental-webstorage --localstorage-file=baseline.storage baseline.cjs 1 240 original --audit
 ```
 
-Each line contains one final score and raw observations. For a split run, concatenate the pieces in seed order. The comparison requires complete 40-game leagues, the same seeds in order and one revision per file. It pools opportunities before computing rates. The paired standard error comes from omitting one league at a time on both sides and recomputing the difference. With 15 leagues, the variance estimate is 14/15 times the sum of squared deviations of those differences from their mean. This describes sampling variation across leagues, without allowing any extra tolerance in the tests.
+The setup audit never loads the physics solver. Repeat it on the new schedule with `100801 12160 unique --audit`, compare the full input digests across builds and check the rating distributions. Do not use the setup audit to select teams. Only after freezing both models, repeat the game export on all 12,160 seeds. Use the two complete files for the full-block sensitivity. Supply a third argument of `12148`, `600` or `2400` to the comparison for the primary result and prespecified subsets. Report the paired difference plus or minus 1.96 standard errors as an approximate 95% interval. The primary uses the actual counts in its last 68-game block. Interpret intervals on rare events with care and check the range of the estimates that drop a single league.
+
+Each line contains one final score and raw observations. For a split run, concatenate the pieces in seed order. The comparison requires complete 40-game leagues, the same seeds in order, matching fingerprints of the full game setups and two distinct revisions. Use seeds 5001–5600 for 15 whole leagues. For the literal zero-based fixture indices 5001–5600, omit the first seed and append 5601. These samples overlap by 599 games. Report this second reading descriptively, since the first and last leagues are partial. It pools opportunities before computing rates. The paired standard error comes from omitting one league at a time on both sides and recomputing the difference. With 15 leagues, the variance estimate is 14/15 times the sum of squared deviations of those differences from their mean. This describes sampling variation across leagues, without allowing any extra tolerance in the tests.
 
 ### Pitch comparisons
 

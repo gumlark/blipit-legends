@@ -1,6 +1,6 @@
 /**
  * One JSON line per game. Bundle with esbuild as described in docs/closer-to-the-majors.md.
- * Usage: node season.cjs <first seed> <count> <revision> > games.jsonl
+ * Usage: node season.cjs <first seed> <count> [original|unique|mixed] [--audit] > games.jsonl
  */
 import { ENGINE_VERSION, type PitchKind } from "@blipit/engine";
 import { SeasonTally } from "@blipit/engine/testing";
@@ -8,9 +8,12 @@ import { majorsSchedule } from "@feat/gameplay/engineAdapter/majorsSchedule";
 import { loadGamePhysics } from "@feat/gameplay/engineAdapter/physics";
 import assert from "node:assert/strict";
 
+import { audit, fingerprint } from "./auditSchedule";
+
+declare const SEASON_REVISION: string;
+
 type Swings = { swings: number; misses: number; tips: number; fouls: number; checks: number };
 
-// Optional so that the engine 31 historical export remains readable.
 interface Detail {
   outside: number;
   chases: number;
@@ -23,7 +26,9 @@ interface Detail {
 }
 
 export interface GameRow {
-  detail?: Detail;
+  detail: Detail;
+  matchup: string;
+  schedule: "unique" | "original" | "mixed";
   revision: string;
   engine: string;
   seed: number;
@@ -32,21 +37,32 @@ export interface GameRow {
 }
 
 const main = async () => {
-  const [first, size, revision] = process.argv.slice(2);
+  const [first, size, design = "original", extra] = process.argv.slice(2);
+  assert(
+    design === "unique" || design === "original" || design === "mixed",
+    "Choose a comparison schedule",
+  );
+  assert(
+    (!extra || extra === "--audit") && /^[0-9a-f]{40}$/.test(SEASON_REVISION),
+    "Build with buildSeason.mjs",
+  );
   const start = Number(first);
   const count = Number(size);
-  assert(
-    Number.isSafeInteger(start) && start > 0 && revision,
-    "Expected first seed, count and revision",
-  );
+  assert(Number.isSafeInteger(start) && start > 0, "Expected first seed and count");
   assert(Number.isSafeInteger(count) && count > 0 && start + count <= 2 ** 32);
+  if (extra === "--audit") {
+    const report = audit(design, start, count);
+    process.stdout.write(JSON.stringify({ revision: SEASON_REVISION, ...report }, null, 2) + "\n");
+    return;
+  }
+  const fixture = majorsSchedule(design);
   const physics = await loadGamePhysics();
-  const fixture = majorsSchedule();
 
   for (let seed = start; seed < start + count; seed++) {
     const tally = new SeasonTally();
     const setup = fixture(seed - 1);
     assert.equal(setup.seed, seed);
+    const matchup = fingerprint(setup);
     const byPitch: Partial<Record<PitchKind, Swings>> = {};
     let kind: PitchKind | undefined;
     let bunt = false;
@@ -102,7 +118,9 @@ const main = async () => {
     detail.walkOff = book.walkOff;
     const row: GameRow = {
       detail,
-      revision,
+      matchup,
+      revision: SEASON_REVISION,
+      schedule: design,
       engine: ENGINE_VERSION,
       seed,
       byPitch,
