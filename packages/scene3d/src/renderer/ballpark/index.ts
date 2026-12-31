@@ -250,6 +250,8 @@ const assemble = async (
     usePhysics: fences.usePhysics,
     turnSign: fences.turnSign,
     tendGround: ground.tend,
+    wearGround: ground.wear,
+    dirtyPlate: ground.plate,
     setPlayed,
     setWeather,
     get night() {

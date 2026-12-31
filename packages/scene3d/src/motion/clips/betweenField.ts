@@ -314,16 +314,30 @@ export const umpireCrouch: ClipBuilder = () =>
     ],
   });
 
-/** Brush out of the pocket, bends over the plate half a metre in front, sweeps it clean. */
+/** Where each stroke of the brush ends: across the plate and back, from its far edge to the near. */
+const STROKES: readonly (readonly [x: number, z: number])[] = [
+  [0.02, 0.5],
+  [-0.23, 0.5],
+  [0.02, 0.42],
+  [-0.23, 0.4],
+  [0.01, 0.33],
+  [-0.22, 0.32],
+];
+const BEAT = 0.3;
+/** Seconds into it at which he brushes, and holds the brush, which comes out of his ball bag. */
+export const BRUSHES = { from: 1.35, until: 1.35 + STROKES.length * BEAT, stroke: BEAT } as const;
+/** The middle of what he sweeps, from his feet and in his own direction. */
+export const SWEEPS_AT = { x: -0.105, z: 0.41 } as const;
+export const HOLDS_BRUSH = { from: 0.45, until: BRUSHES.until + 0.95 } as const;
+
+/** Brush out of the ball bag, bends over the plate just in front of him, sweeps it clean. */
 export const umpireDust: ClipBuilder = () => {
-  const strokes = 5;
-  const beat = 0.3;
-  const from = 1.35;
-  const until = from + strokes * beat;
-  const bent = [0, 0.66, -0.26];
-  const sweep = (x: number) =>
-    pin("r", [x, 0.2, 0.5], { elbow: [0.8, -0.2, -0.5], turn: 60, flex: 10 });
-  const brace = pin("l", [0.2, 0.62, 0.24], { elbow: [0.9, 0, -0.3], turn: 60, flex: 15 });
+  const { from, until } = BRUSHES;
+  const bent = [0, 0.62, -0.28];
+  const sweep = (x: number, y: number, z: number) =>
+    pin("r", [x, y, z], { elbow: [0.45, 0.1, -0.9], turn: 60, flex: 10 });
+  const brace = pin("l", [0.2, 0.47, 0.13], { elbow: [0.9, 0.1, -0.5], turn: 70, flex: -20 });
+  const bag = hand("r", [0.06, -0.4, -0.12], { elbow: [0.6, -0.1, -0.9], turn: 40 });
   return gesture({
     from: STANDING,
     duration: until + 1.6,
@@ -336,13 +350,14 @@ export const umpireDust: ClipBuilder = () => {
     ],
     hips: [
       [0.5, 0, 4, 0],
-      [from, 0, 62, 0],
-      [until, 0, 62, 0],
+      [from, 0, 72, 0],
+      [until, 0, 72, 0],
       [until + 0.9, 0, 6, 0],
     ],
     chest: [
-      [from, 0, 22, 0],
-      [until, 0, 22, 0],
+      [from, 0, 30, 0],
+      // The shoulder goes along with the arm.
+      ...repeat(STROKES.length, (i) => [[from + (i + 1) * BEAT, i % 2 ? -5 : 5, 30, 0]]),
       [until + 0.8, 0, 6, 0],
     ],
     look: [
@@ -356,13 +371,21 @@ export const umpireDust: ClipBuilder = () => {
       [until, brace],
     ],
     armR: [
-      [0.4, hand("r", [0.06, -0.4, -0.12], { elbow: [0.6, -0.1, -0.9], turn: 40 })],
+      [0.45, bag],
       [0.8, hand("r", [0.12, -0.36, 0.2], { turn: 30 })],
-      ...repeat(strokes, (i) => [
-        [from + i * beat, sweep(i % 2 ? 0.02 : -0.24)] as [number, ReturnType<typeof sweep>],
-      ]),
+      [from, sweep(-0.23, 0.19, 0.5)],
+      ...repeat(STROKES.length, (i) => {
+        const [x, z] = STROKES[i];
+        const [before, nearer] = i ? STROKES[i - 1] : [-0.23, 0.5];
+        const at = from + i * BEAT;
+        // Down in the middle of a stroke, and a flick off the plate at its end.
+        return [
+          [at + BEAT / 2, sweep((x + before) / 2, 0.178, (z + nearer) / 2)],
+          [at + BEAT, sweep(x, 0.19, z)],
+        ] as [number, ReturnType<typeof sweep>][];
+      }),
       [until + 0.6, hand("r", [0.12, -0.38, 0.18], { turn: 30 })],
-      [until + 1.0, hand("r", [0.06, -0.4, -0.12], { elbow: [0.6, -0.1, -0.9], turn: 40 })],
+      [HOLDS_BRUSH.until, bag],
     ],
     gripR: [
       [0.4, 0.9],

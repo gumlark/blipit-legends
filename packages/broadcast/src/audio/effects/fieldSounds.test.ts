@@ -60,6 +60,18 @@ describe("field sounds", () => {
     expect(pitchOf(grass!)).toBeLessThan(pitchOf(dirt!));
   });
 
+  it.each([0, 1, 2, 3])("a brush over the plate is a soft scrape and no knock, take %i", (take) => {
+    const stroke = renderFieldSound("plate_brush", take, 44100);
+    expect(pitchOf(stroke)).toBeGreaterThan(2500);
+    // It comes on and goes off softly, within the time of one stroke.
+    const loudest = (from: number, to: number) =>
+      stroke
+        .slice(from * 44100, to * 44100)
+        .reduce((max, sample) => Math.max(max, Math.abs(sample)), 0);
+    expect(loudest(0, 0.01)).toBeLessThan(0.4 * loudest(0, 0.3));
+    expect(loudest(0.26, 0.3)).toBeLessThan(0.3 * loudest(0, 0.3));
+  });
+
   it.each([0, 1, 2, 3])("nets are cord and not chain link, take %i", (take) => {
     // Chain link rattles from 2 to 6 kHz.
     expect(pitchOf(renderFieldSound("screen", take, 44100))).toBeLessThan(900);
