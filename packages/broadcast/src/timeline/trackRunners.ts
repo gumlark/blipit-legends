@@ -296,6 +296,61 @@ export const runAsRecorded = (
     return { at, finish, ballAt };
   };
 
+  // A throw can hit a hitter who has stopped at first, even if he takes
+  // second after it gets away. A single run to his final bag puts both
+  // him and the deflection several metres away at the moment of impact.
+  const hitOnFirst = (
+    { move, way, touched }: Trip,
+    to: Bag,
+    arrive: number,
+    finish: Finish,
+    turnLimit?: number,
+  ) => {
+    if (move.from !== "batter" || to > 1 || !way.length) return;
+    const blow = play.steps.find((s) => s.type === "struck" && s.runner === move.playerId);
+    if (blow?.type !== "struck" || !blow.path) return;
+    const impact = blow.path.strikes?.find((s) => s.kind === "runner" && s.id === move.playerId);
+    if (!impact) return;
+    const t = clock(blow.path.startTick + impact.tick);
+    const first = touched.find((s) => s.bag === 0 && s.t < t);
+    if (
+      !first ||
+      distance(spotOn(way, t), FIRST) > BAG_HALF ||
+      distance(spotOn(way, t - 0.05), FIRST) > BAG_HALF
+    )
+      return;
+    const runner = draft.get("batter");
+    const start = leaveBox(live);
+    if (first.t <= start || measured(move, 0) || (to === 1 && arrive <= t)) return;
+    runner.go({ t0: start, t1: first.t, from: OUT_OF_BOX, via: [FIRST] });
+    // He might have rounded first and come back before the ball got there.
+    follow(runner, way, {
+      from: first.t,
+      until: t,
+      spot: FIRST,
+      pace: FASTEST,
+      brakeAtTurns: true,
+    });
+    if (to === 0) return { at: first.t, finish: "stop" as const, ballAt: undefined };
+    const goes =
+      way.findLast((p) => p.t >= t && p.t < arrive && distance(p.at, FIRST) < 0.05)?.t ?? t;
+    const ballAt = ballBy(to, arrive);
+    const slide = measured(move, to);
+    if (slide) finish = "slide";
+    runBases(draft, "batter", {
+      from: 0,
+      to,
+      start: goes,
+      arrive,
+      finish,
+      turnLimit,
+      ballAt,
+      slide: slideFor(live, move, to),
+      recordedSlide: slide && { track: slide, zero: contactAt },
+    });
+    return { at: arrive, finish, ballAt };
+  };
+
   // A runner scrambling back after a catch already ran part of the next leg.
   // Follow that path to the turn and use the measured limb on the return.
   const retreat = ({ move, way }: Trip) => {
@@ -551,7 +606,8 @@ export const runAsRecorded = (
       at: arrive,
       finish,
       ballAt,
-    } = run(trip, { to: bag, arrive: trip.arrive, finish: wanted, turnLimit });
+    } = hitOnFirst(trip, bag, trip.arrive, wanted, turnLimit) ??
+    run(trip, { to: bag, arrive: trip.arrive, finish: wanted, turnLimit });
     // Even without a close throw, the result waits for an overslide to resolve.
     const retouch = measured(move, bag)?.retouch;
     const secured = retouch === undefined ? arrive : clock(retouch);
@@ -563,8 +619,9 @@ export const runAsRecorded = (
       settledAt = Math.max(settledAt, t);
     }
     settledAt = Math.max(settledAt, secured + 0.15);
-    if (bag !== 3) backToBag(draft, role, { to: bag, arrive, finish, ballAt, turnLimit });
-    else if (!draft.wonBy)
+    if (bag !== 3) {
+      if (finish !== "stop") backToBag(draft, role, { to: bag, arrive, finish, ballAt, turnLimit });
+    } else if (!draft.wonBy)
       headIn(draft, role, {
         ...{ t: arrive + (close ? 1.85 : SCORED), team, jog: true },
         by: close && team === 1 ? PAST_PLATE : undefined,
