@@ -2,7 +2,7 @@
 title: "One physics world: the real swing"
 created: 2026-12-30
 updated: 2026-12-31
-status: in progress, awaiting corner comparisons and owner approval
+status: in progress, both first corner films rejected
 ---
 
 # The real swing
@@ -55,6 +55,77 @@ The arm solver and the reach calculation now use the same shoulder blades. The b
 Replaying the same 121 right-handed contacts after this change gave a maximum lower-grip error of 6 mm, a maximum top-hand distance from the axis of 8 mm and 0/121 over 80 mm. I also changed both lineups to left-handed hitters and sampled 124 pitches each at seeds 58 and 42. Of those 43 contacts, 1/43 exceeded 80 mm with the recorded swing and 0/43 with the adjustment. The maximum lower-grip error with the adjustment was 3 mm. The raw learned grip was still 183 mm away on average for right-handers and 198 mm for left-handers.
 
 These checks stop before the renderer. The rear toe center was as high as 83 mm against 29 mm in the recording at contact. Check foot travel, grip through the approach, the one-hand release in the low swing, leg clearance and follow-through on film. Keep the independent physics and owner review gates open.
+
+### Rejected first corner films
+
+On December 31 the owner rejected both trial swings because the waist bend looked unnatural. Keep the five-swing table and the approved middle. The two experimental rows were loaded only for local comparison. Neither is cleared for the larger set.
+
+The [trial commands](../../../scripts/physics/swing-trial/README.md) keep the pitch and clock fixed. The first low-outside start left the hips too far from the pitch. Changing the stance over the same feet and starting the pull about 8 ms earlier took the moving barrel error to 21 mm with fingers. The high-inside trial used the measured direction for the still pose and missed by 23 mm with fingers. Simulated speeds of 54.9 and 63.2 mph were below the engine's 68.4 and 71.8 mph. The engine still supplied the rendered contact.
+
+The comparison used right-handed hitters, seed 58 event 69 and seed 42 event 190, with the same event, camera and game time across the recorded, five-swing and temporary two-corner variants. Across the 200 ms on either side of impact the maximum angle from vertical of the line from pelvis to head was 42°, 44° and 74° respectively for low outside. For high inside it was 37°, 31° and 35°. The head line alone misses the high-inside arch.
+
+| Observation at the indicated game time        | Baked corner | Final game skeleton |
+| --------------------------------------------- | -----------: | ------------------: |
+| High inside, chest against pelvis at impact   |          42° |                 42° |
+| High inside, chest against pelvis 50 ms later |          56° |                 56° |
+| Low outside, chest from vertical at impact    |          63° |                 64° |
+| Low outside, chest from vertical 100 ms later |          91° |                 87° |
+
+Compare the 3D up axes, excluding twist around the same axis. The baked angles interpolate the two adjacent 60 Hz samples. Final angles use the game bones after blending and reach. The bend is visible in the rotations before skinning. These readings alone do not isolate the source in the solver. Check the same instants directly in MuJoCo, then compare the exported bones, pose interpolation, geometry and shirt deformation. The 100 ms row is already in the return to the recorded swing.
+
+From 100 ms before to 100 ms after impact the high-inside rear toe moved up to 5 mm from its starting point horizontally on master, 188 mm with five and 304 mm with the trial. The trial lost support under both feet in the simulation after contact. Low outside the peak head step across the 60 Hz clip was 80, 73 and 157 mm respectively. The low trial loses front-foot support and rolls farther over the plate through the finish. Contact is insufficient if the body cannot recover.
+
+The owner received local quarter-speed comparisons with one clock for the MLB reference, actual game frame and skeleton from that frame. Game contact is frame 37 of 67. The MLB field views show left-handed batters from behind, against the front of the right-handed game hitter. [Masataka Yoshida](https://www.mlb.com/video/field-view-masataka-yoshida-s-home-run) at 4.07 s (±42 ms) braces the front leg and turns through the high pitch. [George Valera](https://www.mlb.com/video/field-view-george-valera-s-two-run-homer) at 2.70 s (±33 ms) lowers the rear knee and extends his arms through the low pitch. Neither camera measures their joint angles or loads. Only the offline model supplies the displayed foot loads. See the PR log for the other views.
+
+Repeat both films with a side view, normal speed and slow motion after correcting the motion. Keep all three panels synchronized to contact. Check the full body on both sides and seek fresh owner approval for each corner before starting the full set.
+
+### Integration order and shared body measurements
+
+[Story 18.68](../epics.md#story-1868-batters-swing-with-their-own-strength) lists 18.37, 18.47 and 18.57 as prerequisites. [#860](https://github.com/gumlark/blipit-legends/pull/860) owns 18.47 alongside weight and soft tissue. Land 18.47 before full integration of the powered swing. The isolated picture trial can continue on recorded engine contacts. The current draft neither includes #860 nor changes how the engine chooses a swing. Owner review of the picture cannot close the broader gameplay story.
+
+At `b9bea5e50` the Rapier fall in #860 and the MuJoCo swing both start from the game skeleton. Both cite de Leva for segment masses. The fall uses rounded shares, divides the waist equally and groups the hands with the forearms and feet with the shins. The swing separates hands, feet and shoulder blades, assigns 40% of the waist to the pelvis and 60% to the chest, and takes the two blades' 4% from the chest. Its two corner trials used 186 cm and 95 kg. The fall's 84 kg reference and ±40° waist limits relative to the knockdown pose serve a different purpose from active muscle torques and per-axis limits in the swing.
+
+Keep one versioned reference for segment fractions, landmark locations, units, neutral frames and axes. Derive each solver's groupings explicitly and check total mass, left/right symmetry and unit conversions across Python and TypeScript. Keep passive fall limits and active swing constraints separate. Changes to training geometry, mass distribution, ranges or bat targets require revalidation of the fitted poses before reuse.
+
+After #860 lands, integrate the then-current master and repeat these checks.
+
+- [ ] Sample light, average and heavy hitters at different heights, both hands, with the same pitches and timing. Compare stance width, hip hinge, grip, ground support, head path, bat speed and the close-up soft tissue response.
+- [ ] Replay the archived engine contacts at the exact recorded ticks. Re-run the seeds separately because changing how players move can change later plays. Check bat path, ball separation, leg clearance, outcome and deterministic replay in games and batting practice.
+- [ ] Follow the swing into the first running steps. Check the planted foot, pelvis and handoff to gait, bat release, body clearance, acceleration and foot loads. Repeat the rendering cost and download checks.
+- [ ] Keep 27.21 in a separate change after the swing dependency is met. Remeasure aiming against the accepted swing.
+
+### Shared body proposal for 18.47, 18.57 and 18.68
+
+The owner suggested giving a player who braces or falls the same kind of active resistance as the pitching arm. Start with measurements that have the same meaning. Keep these three controllers independent.
+
+| Model                                                                                                                                            | What the code does now                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| ------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [Pitch](../../../scripts/physics/throw-trial/throw.mjs)                                                                                          | Rapier moves a partial body. The hips and chest carry effective masses of 0.27 and 0.44 times body mass. Legs supply a bounded push and brace at the hips. The trunk has limits of 200, 320 and 280 N·m before the strength multiplier. The driving torque falls with shortening speed, with a 1.15 allowance while resisting. The wrist combines bend and sideways reach.                                                                            |
+| [Swing body](../../../scripts/physics/swing-trial/body.py) and [control](../../../scripts/physics/swing-trial/swing.py)                          | MuJoCo models both feet, legs, hands and the bat. `MUSCLE` gives positive and negative torque capacity and fade rate. Strength scales with mass, stature and a strength factor. `RANGE` gives individual joint stops. `FIRM` supplies position and velocity gains. The controller adds bias and stance support, responds over 12 ms and allows up to 1.2 times the holding torque while resisting. Ground reactions come from the simulated contacts. |
+| [Fall at #860](https://github.com/gumlark/blipit-legends/blob/b9bea5e509d314d07efa00fec9333042668b2847/packages/scene3d/src/physics/bodyFall.ts) | Rapier motors resist departure from the impact pose. Waist stiffness starts at 160 N·m/rad, with ±40° stops per axis. The holding share decays to 30% over 450 ms. Stiffness is a gain. It does not specify an athlete's maximum torque.                                                                                                                                                                                                              |
+
+**Proposed first experiment for the owner of #860.** Compare the current fall with one that caps the resisting motor torque at a measured or explicitly estimated capacity per joint and direction. Scale capacity by the player's strength and lever length, reduce it with relative angular speed, and preserve the release of tension after impact. Apply equal and opposite joint torques. Bracing can push against the ground only via a supported foot. Keep the incoming engine impulse fixed and compare recovery, falls, joint excursions and energy after the blow. A separate picture effect may show soft tissue or muscle shape. Its displacement must never stand in for torque, ground force or muscle activation.
+
+**Shared inputs.** Use a versioned, unit-labelled data file outside the runtime motion table. Include height, mass, limb lengths, segment fractions, centers of mass, inertias, joint axes, neutral orientations and directional capacity curves with provenance and uncertainty. Apply a player's build and strength once. Validate that a whole-body model sums to body mass, a partial model accounts for each included segment exactly once and mirrored limbs reflect the intended axes. Test Python and TypeScript against the same small input and expected grouped values. Keep each model's contact geometry, torque gains, fatigue or release schedule and limits relative to its own pose. Changing the reference requires a recorded version and replay of the old fixtures.
+
+#### Small diagnostic before another fit
+
+1. Replay each saved plan at its original 186 cm and 95 kg with fingers at 550 N, fixed ball and engine clock. Run a sensitivity check with the same strength factor at 75, 95 and 115 kg at fixed height, then vary height at fixed mass. These are test inputs, not proposed roster defaults. Keep every failed setup visible. Compare each size to its own recorded control.
+2. Sample from load through recovery. At −100, 0, +50, +100, +150 and +200 ms record the physics pelvis and chest up axes from the body matrices, the waist marker, head, both foot sites, support averaged over 17 ms, hand slip and barrel error. Compare with the unrounded export at the same tick, the 60 Hz bake, the solved skeleton and visible mesh. At 0 and +100 ms also inspect the neighboring frames. Transform every position to the same frame and scale. Compare rotations using axes, so axial twist is distinct from tilt.
+3. Hold the physical trajectory fixed. Compare the pose before and after engine reach, then before and after the return to the recorded motion. If the matrices already tip too far while the body loses support, investigate the controller and its objective. Check combined trunk bend and side tilt, pelvis orientation in space, ground support and recovery together. If the discrepancy first appears at export, blending or skinning, fix that conversion and replay the same plan before any learning. Never compensate by moving the ball or pinning an airborne leg.
+4. Only after locating the error, compare a single controlled change against the same two plans. Require the original grip, contact and handover checks, no added foot slide or jump and a credible return to stance. Inspect both hands, all three builds and real-time plus slow-motion views. Do not use the passive fall's 40° as a batting threshold. The owner must review both revised films.
+
+**Initial comparison, original size only.** At +50 ms high inside the baked relative angles combine about 36° backward bend and 46° side tilt. At +100 ms low outside the pelvis itself tilts 45° while the chest tilts another 46° relative to it. The resulting world tilt is about 91°. These observations justify testing the coupled motion. Direct solver-to-export parity and the other body sizes remain open.
+
+### Phone performance gate for #860 and #880
+
+Both owners use [the mobile comparison](../mobile-performance.md#first-comparison) and the [physics test plan](test-plan.md). #860 should establish collision, fall and running costs before integration. #880 must establish swing costs separately. Repeat the combined case after 18.47 lands. Physical phone results are pending. Use only devices and test profiles the owner authorizes.
+
+1. Record the exact master, #860 alone, #880 alone and combined revisions when available. Use a fixed public matchup and an identical play within each build, with matching workload, lighting, crowd, captions and 1× speed across builds. Start cool and unplugged. Note device, OS, browser, refresh, brightness, battery state, power saving and available temperature readings. Stop at a device warning.
+2. Run Chromium, Firefox and WebKit correctness checks first. On real iPhone Safari, Pixel Chrome, budget Android Chrome and the plan's 4 GB Chromebook compare cold and warm starts. Test Auto and its actual tier, Auto at Medium then Low, Low from launch, Classic and radio. Use watched play and batting practice with light and heavy hitters on both sides. Include the first swing, contact through running, crowded cuts, collision and fall. Pause for 60 seconds, background and return, resume from offline, test fullscreen and picture in picture where available. Check for reloads and lost state.
+3. Keep learning offline. Measure compressed table transfer, parse, pose preparation, first swing and memory once per load. Separate setup such as computing a reach once per impact or preparing a fall once per play from sampling, blending, solving, skinning and drawing each frame. Classic and radio must skip 3D assets and presentation work. Keep engine work and its timing identical across views.
+4. Run two innings and equal elapsed intervals, then a full game only if stable. Compare 30, 60 and uncapped draws where supported. Record submitted frames, frame intervals and input-to-paint p50/p95/p99, tasks over 50 ms, stalls over 200 ms, GPU time if exposed, peak and retained memory, heat and battery drain. Mark missing counters unavailable. Aim for sustained 30 fps with stable pacing. Keep short local traces of regressions.
+5. Verify camera, bat and ball visibility, timing, input deadlines, Bluetooth controls, keyboard focus, reduced motion, 200% text, audio, captions, outcomes and replay. Preserve every simulation tick. No silent quality reductions. Record the results by device, revision, mode and cold/warm run. A local trace or software browser is a proxy and cannot sign off physical phones.
 
 ## Earlier trial
 
