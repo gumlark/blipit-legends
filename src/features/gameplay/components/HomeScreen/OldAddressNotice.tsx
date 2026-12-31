@@ -60,7 +60,7 @@ export default function OldAddressNotice({ onDismiss }: { onDismiss: () => void 
         <h2 id={heading}>{apart ? `Played on ${host}?` : `You have games on ${host}`}</h2>
         <p>
           {apart
-            ? `This browser can’t bring them over from here. Open ${host} and tap “Copy to ${window.location.hostname}”.`
+            ? `If you played there, this browser can’t bring your games from here. Open ${host} and tap “Copy to ${window.location.hostname}”. The originals stay there, and the two won’t sync.`
             : "Bring a copy of them here. The originals stay there, and the two won’t sync."}
         </p>
       </div>
