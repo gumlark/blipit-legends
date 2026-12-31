@@ -18,61 +18,57 @@ interface Pair {
   next: PlayScript;
   hurried: PlayScript;
 }
-/** Every play of three innings in which he takes it off, with the one after it. */
-const pairs: Pair[] = [];
+/** The first four balls put in play, each with the play after it. */
+let pairs: Pair[] = [];
+/** Those, and a few pitches out of the zone. */
 let scripts: PlayScript[] = [];
 beforeAll(() => {
   const game = startEngineGame(13);
-  let stage: Stage | null = null;
-  let last = 0;
-  while (pairs.length < 12 && !game.view().gameOver) {
-    game.pitch();
-    for (const event of game.events().filter(({ seq }) => seq > last)) {
-      last = event.seq;
-      const script = buildPlayScript(event, { stage, pacing: "realistic" });
-      const before = scripts.at(-1);
-      if (before && (umpireOf(before).headgear?.taken ?? 0) > 0)
-        pairs.push({
-          off: before,
-          next: script,
-          hurried: buildPlayScript(event, { stage, pacing: "fast" }),
-        });
-      scripts = [...scripts, script];
-      stage = stageAfter(script);
-    }
-  }
-}, 100_000);
+  while (game.events().length < 40) game.pitch();
+  const events = game.events();
+  const pitched = (outcome: string) =>
+    events.flatMap((e, i) => (e.kind === "pitch" && e.outcome === outcome ? [i] : []));
+  const film = (i: number, stage: Stage | null, pacing: "realistic" | "fast" = "realistic") =>
+    buildPlayScript(events[i], { stage, pacing });
+  pairs = pitched("in_play")
+    .slice(0, 4)
+    .map((i) => {
+      const off = film(i, null);
+      const stage = stageAfter(off);
+      return { off, next: film(i + 1, stage), hurried: film(i + 1, stage, "fast") };
+    });
+  const balls = pitched("ball")
+    .slice(0, 3)
+    .map((i) => film(i, null));
+  scripts = [...pairs.flatMap(({ off, next }) => [off, next]), ...balls];
+});
 
 describe("the plate umpire's mask", () => {
   it("comes off when the ball is in play, and only then", () => {
     const hits = scripts.filter(({ hit }) => hit);
+    expect(hits.length).toBeGreaterThan(3);
     const off = hits.filter((script) => umpireOf(script).headgear?.hand === "glove");
     expect(off.length / hits.length).toBeGreaterThan(0.9);
-    for (const script of scripts.filter(
-      ({ event }) => event.kind === "pitch" && event.outcome === "ball",
-    ))
-      expect(umpireOf(script).headgear?.taken ?? -1).toBeLessThan(0);
+    const balls = scripts.filter(({ event }) => event.kind === "pitch" && event.outcome === "ball");
+    expect(balls.length).toBeGreaterThan(2);
+    for (const script of balls) expect(umpireOf(script).headgear?.taken ?? -1).toBeLessThan(0);
   });
 
-  it.each(["off", "next"] as const)(
-    "is in his left hand from then on, never jumps, and never touches the ground, %s",
-    (play) => {
-      for (const pair of pairs) {
-        const script = pair[play];
+  it("is in his left hand from then on, never jumps, and never touches the ground", () => {
+    for (const { off, next } of pairs) {
+      for (const script of [off, next]) {
         const track = umpireOf(script);
         const { taken = 0, on = script.duration } = track.headgear!;
-        let before: Vec3 | null = null;
-        for (let t = Math.max(0, taken); t < on - 0.01; t += 0.02) {
-          const { at } = looseGear(track, t)!;
-          if (before) expect(apart(before, at), `at ${t.toFixed(2)}`).toBeLessThan(0.2);
-          before = at;
-          expect(at[1] - groundHeight(at[0], at[2])).toBeGreaterThan(0.05);
-          expect(apart(at, handPoint(track, t, "glove"))).toBeLessThan(0.3);
+        const from = Math.max(0, taken);
+        for (let t = from; t < on - 0.02; t += 0.05) {
+          const [a, b] = [looseGear(track, t)!, looseGear(track, t + 0.01)!];
+          expect(apart(a.at, b.at), `at ${t.toFixed(2)}`).toBeLessThan(0.15);
+          expect(a.at[1] - groundHeight(a.at[0], a.at[2])).toBeGreaterThan(0.05);
+          expect(apart(a.at, handPoint(track, t, "glove"))).toBeLessThan(0.3);
         }
       }
-    },
-    60_000,
-  );
+    }
+  });
 
   it("hangs down as long as he only stands there", () => {
     const { off } = pairs[0];

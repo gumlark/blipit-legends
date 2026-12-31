@@ -46,13 +46,13 @@ A file that is gone has its checks in unit tests, or in the file that its fix na
 - `packages/broadcast/src/timeline/slides.integration.test.ts`, 122 s. **Saved plays**, open. Unit: the slide movements and which slide is chosen. Integration: saved steals and slides, one of each kind.
 - `packages/broadcast/src/timeline/equipment.integration.test.ts`, 96 s. **Joined**, open. Run it over buildScript's shared film. Look only when ball or bat changes hands, not four times a second.
 - `packages/broadcast/src/timeline/groundsCrew.integration.test.ts`, 91 s. **Saved plays**, open. Unit: plan, mats, tools and care of the ground. Integration: only the breaks between innings, in two parks.
-- `packages/broadcast/src/timeline/helmetOff.integration.test.ts`, 90 s. **Saved plays**, open. Save the plays and their next ones. Put it in one file with capOff, which plays seed 4 too.
+- `packages/broadcast/src/timeline/helmetOff.integration.test.ts`, 90 s. **Saved plays**, done in #951, the file is gone. Save the plays and their next ones. Put it in one file with capOff, which plays seed 4 too.
 - `packages/broadcast/src/timeline/dives.integration.test.ts`, 77 s. **Saved plays**, open. Unit: the dive movements by themselves. Integration: three saved dives, one missed.
 - `packages/broadcast/src/timeline/crowdBefore.integration.test.ts`, 75 s. **Saved plays**, done in #951, the file is gone. Unit: the tension and looks tables. Move the no-spoilers check to buildScript's shared film, which already holds reactions back until the outcome.
-- `packages/broadcast/src/timeline/umpireMask.integration.test.ts`, 73 s. **Saved plays**, open. Use four saved pairs, shared with maskOff, and look every 0.05 seconds.
+- `packages/broadcast/src/timeline/umpireMask.integration.test.ts`, 73 s. **Saved plays**, done in #951. Use four saved pairs, shared with maskOff, and look every 0.05 seconds.
 - `packages/broadcast/src/timeline/pinchHitter.integration.test.ts`, 70 s. **Saved plays**, open. Save five ends of half innings and use arranged states. Check passing people here or in regressions/pinchHitterDugout.test.ts, not both.
 - `packages/broadcast/src/timeline/benchCalls.integration.test.ts`, 68 s. **Saved plays**, done in #951, the file is gone. Hand-make short scripts with a few cues, as highFly in flightSpan.test.ts does, and test the added shouts.
-- `packages/broadcast/src/timeline/capOff.integration.test.ts`, 65 s. **Saved plays**, open. Unit: the rule for when caps stay on. Integration: the real fall, on a saved play and its next one, shared with helmetOff.
+- `packages/broadcast/src/timeline/capOff.integration.test.ts`, 65 s. **Saved plays**, done in #951. Unit: the rule for when caps stay on. Integration: the real fall, on a saved play and its next one, shared with helmetOff.
 - `packages/scene3d/src/timeline/poseBlend.integration.test.ts`, 65 s. **Other**, open. Work out the body once per step, and test movements that start or end in the same pose once.
 - `packages/broadcast/src/timeline/pinchRunner.integration.test.ts`, 62 s. **Saved plays**, partly done in #951: each change is drawn once for all its tests, which halved it. Use one saved state with runners on each base, left and right-handed: six changes. Quicker paces on two of them.
 - `packages/broadcast/src/timeline/maskOff.integration.test.ts`, 54 s. **Saved plays**, open. Unit: where the mask goes. Integration: the real fall, on two saved plays with their next ones.
@@ -92,7 +92,7 @@ A file that is gone has its checks in unit tests, or in the file that its fix na
 - `packages/broadcast/src/regressions/ownBat.integration.test.ts`, 70 s. **Joined**, done in #951, the file is gone. Move it into ownBody.test.ts: same films, same models, same way of picking moments.
 - `packages/broadcast/src/regressions/clipping.integration.test.ts`, 65 s. **Saved plays**, open. Share film 42. Look at the ball only while it flies or rolls, on every third play.
 - `packages/broadcast/src/regressions/helmets.integration.test.ts`, 61 s. **Saved plays**, open. Switch hitter test is a unit test. For the rest, build only plays where the hitter or runners change.
-- `packages/broadcast/src/regressions/inTheGlove.integration.test.ts`, 57 s. **Saved plays**, open. Put it beside catchHeight.test.ts and share game 15, which both play. Build only plays with a catch.
+- `packages/broadcast/src/regressions/inTheGlove.integration.test.ts`, 57 s. **Saved plays**, partly done in #951: a file for each of its two games. Put it beside catchHeight.test.ts and share game 15, which both play. Build only plays with a catch.
 - `packages/broadcast/src/regressions/arms.integration.test.ts`, 56 s. **Saved plays**, open. Share film 42 with running.test.ts. Look at every bat drop, but at every third run only.
 - `packages/broadcast/src/regressions/shortChase.integration.test.ts`, 55 s. **Saved plays**, open. Stop after two chases of each kind, or save those plays as recordings.
 - `packages/broadcast/src/regressions/recordedPitches.integration.test.ts`, 54 s. **Saved plays**, open. Use game 3 once for both. From other games build only the rare pitches it looks for.
