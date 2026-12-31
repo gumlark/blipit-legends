@@ -1,0 +1,329 @@
+commit 39271c2ab4436f251d57feb94a6e3c574a626cbd
+Author: Paul Robello <probello@gmail.com>
+Date:   Sun Nov 8 16:52:59 2026 -0800
+
+    Fix rolling balls sinking: track ball contact separation by translation
+    
+    Contacts are found once per step and each substep re-measures the
+    separation from a body-fixed anchor. For a ball the true contact point
+    stays at centre + r*n while the ball spins, but the body-fixed anchor
+    rotates away and lifts by r*(1 - cos(theta)), which the solver read as
+    separation, so rolling balls sank until the bias cancelled it.
+    
+    ContactManifoldData::centered_ball marks a side whose collider is a ball
+    centred on its body's CoM. For such a side the twist and Coulomb kernels
+    track the normal separation from the body centre. Friction keeps the
+    body-fixed anchor. Other shapes and the generic constraint path are
+    unchanged.
+    
+    Goldens re-minted for the changed contact behaviour:
+    - parallel_path_parity 0xcc9e_c93f_2c15_65cc -> 0x0332_9d78_889b_bd8c
+    - simd_backend_determinism 0xe488_2a11_2d57_d212 -> 0x9943_2aa0_b8ca_3abe
+    - 3D snapshot_portability (488_334, 0x3f5e_ac53_ad07_5243) -> (490_354, 0x504c_043a_1997_c125)
+    - 2D snapshot_portability (90_574, 0x3019_f8f0_67c5_e643) -> (90_960, 0x85b4_446d_161e_81d5)
+    The snapshot sizes grow because centered_ball is serialized (serde default),
+    so a restored world keeps it for recycled steps.
+
+diff --git a/src/dynamics/solver/contact_constraint/contact_with_coulomb_friction.rs b/src/dynamics/solver/contact_constraint/contact_with_coulomb_friction.rs
+index 322d1b7..98366c5 100644
+--- a/src/dynamics/solver/contact_constraint/contact_with_coulomb_friction.rs
++++ b/src/dynamics/solver/contact_constraint/contact_with_coulomb_friction.rs
+@@ -46,6 +46,10 @@ pub(crate) struct ContactWithCoulombFrictionBuilder {
+     /// The pair's restitution coefficient (needed by `update` to recompute the
+     /// restitution rhs seed).
+     restitution: SimdReal,
++    /// 1 on lanes whose first/second side is a centred ball
++    /// ([`crate::geometry::ContactManifoldData::centered_ball`]), else 0: `update` then tracks
++    /// that side's separation from the body centre instead of the body-fixed anchor.
++    centered_ball: [SimdReal; 2],
+ }
+ 
+ impl ContactWithCoulombFrictionBuilder {
+@@ -139,6 +143,11 @@ impl ContactWithCoulombFrictionBuilder {
+ 
+         let manifold_points = array![|ii| &manifolds[ii].data.solver_contacts[..counts[ii]]];
+ 
++        let centered_ball = super::centered_ball_lanes(&manifolds, ids1, ids2);
++        let ball1 = centered_ball[0].simd_gt(SimdReal::zero());
++        let ball2 = centered_ball[1].simd_gt(SimdReal::zero());
++        out_builder.centered_ball = centered_ball;
++
+         out_constraint.dir1 = force_dir1;
+         out_constraint.im1 = poses1.im;
+         out_constraint.im2 = poses2.im;
+@@ -193,13 +202,6 @@ impl ContactWithCoulombFrictionBuilder {
+             let warmstart_tangent_impulse =
+                 warmstart_tangent_impulse.map(|x| x.select(active, SimdReal::zero()));
+ 
+-            // Reconstruct the world contact points and separation from the body-local anchors
+-            // and solver poses (a world-attached side gathers the identity pose, so its anchor
+-            // passes through). Recycled contacts are updated here, not per frame by the narrow phase.
+-            let p1 = poses1.transform_point(solver_contact.anchor1);
+-            let p2 = poses2.transform_point(solver_contact.anchor2);
+-            let dist = (p1 - p2).gdot(force_dir1);
+-
+             // Lever arms are the world-space arms frozen at the pair's last full narrow-phase
+             // update (anchor freezing, `ContactData::solver_dp1`) — NOT re-derived
+             // from current poses: time-invariance across recycled steps is load-bearing for
+@@ -209,6 +211,22 @@ impl ContactWithCoulombFrictionBuilder {
+             let dp2 =
+                 <SimdReal as ScalarType>::Vector::from(gather![|ii| pt_data(ii).solver_dp2.into()]);
+ 
++            // Reconstruct the world contact points and separation from the body-local anchors
++            // and solver poses (a world-attached side gathers the identity pose, so its anchor
++            // passes through). Recycled contacts are updated here, not per frame by the narrow phase.
++            let (p1, p2) = super::separation_points(
++                poses1.transform_point(solver_contact.anchor1),
++                poses2.transform_point(solver_contact.anchor2),
++                world_com1,
++                world_com2,
++                dp1,
++                dp2,
++                solver_contact.dist,
++                force_dir1,
++                [ball1, ball2],
++            );
++            let dist = (p1 - p2).gdot(force_dir1);
++
+             let vel1 = vels1.linear + vels1.angular.gcross(dp1);
+             let vel2 = vels2.linear + vels2.angular.gcross(dp2);
+ 
+@@ -309,8 +327,10 @@ impl ContactWithCoulombFrictionBuilder {
+             // Rebased so the per-substep tracking `info.dist + (p1 - p2)·n` is a pure delta
+             // from the build-time poses (a base separation): with frozen arms, `p1 - p2`
+             // is non-zero at build time on recycled pairs (drift since the freeze, already in `dist`).
+-            out_builder.infos[k].dist =
+-                dist - ((world_com1 + dp1) - (world_com2 + dp2)).gdot(force_dir1);
++            // A centred-ball side is tracked from its body centre (see `update`).
++            let ref1 = world_com1.select(ball1, world_com1 + dp1);
++            let ref2 = world_com2.select(ball2, world_com2 + dp2);
++            out_builder.infos[k].dist = dist - (ref1 - ref2).gdot(force_dir1);
+             out_builder.infos[k].restitution_seed = restitution_seed;
+         }
+ 
+@@ -401,6 +421,8 @@ impl ContactWithCoulombFrictionBuilder {
+         ];
+ 
+         let solved_dt = SimdReal::splat(solved_dt);
++        let ball1 = self.centered_ball[0].simd_gt(SimdReal::zero());
++        let ball2 = self.centered_ball[1].simd_gt(SimdReal::zero());
+ 
+         for ((info, normal_part), tangent_part) in all_infos
+             .iter()
+@@ -410,7 +432,12 @@ impl ContactWithCoulombFrictionBuilder {
+             // NOTE: the tangent velocity is equivalent to an additional movement of the first body’s surface.
+             let p1 = poses1.transform_point(info.local_p1) + info.tangent_vel * solved_dt;
+             let p2 = poses2.transform_point(info.local_p2);
+-            let dist = info.dist + (p1 - p2).gdot(constraint.dir1);
++            // A centred ball's contact point translates with the body but does not rotate with
++            // it, so its separation is tracked from the body centre. Friction keeps the
++            // body-fixed anchor: a rolling ball's material contact point does not slide.
++            let s1 = (poses1.translation + info.tangent_vel * solved_dt).select(ball1, p1);
++            let s2 = poses2.translation.select(ball2, p2);
++            let dist = info.dist + (s1 - s2).gdot(constraint.dir1);
+ 
+             // Normal part.
+             {
+@@ -471,6 +498,8 @@ impl ContactWithCoulombFrictionBuilder {
+         let normal_parts = &mut constraint.normal_part[..constraint.num_contacts as usize];
+         let tangent_parts = &mut constraint.tangent_part[..constraint.num_contacts as usize];
+         let solved_dt = SimdReal::splat(solved_dt);
++        let ball1 = self.centered_ball[0].simd_gt(SimdReal::zero());
++        let ball2 = self.centered_ball[1].simd_gt(SimdReal::zero());
+ 
+         for ((info, normal_part), tangent_part) in all_infos
+             .iter()
+@@ -479,7 +508,10 @@ impl ContactWithCoulombFrictionBuilder {
+         {
+             let p1 = poses1.transform_point(info.local_p1) + info.tangent_vel * solved_dt;
+             let p2 = poses2.transform_point(info.local_p2);
+-            let dist = info.dist + (p1 - p2).gdot(constraint.dir1);
++            // See `update`: a centred-ball side is tracked from its body centre.
++            let s1 = (poses1.translation + info.tangent_vel * solved_dt).select(ball1, p1);
++            let s2 = poses2.translation.select(ball2, p2);
++            let dist = info.dist + (s1 - s2).gdot(constraint.dir1);
+             // See `update`: the restitution seed is applied by `apply_restitution`, not here.
+             normal_part.rhs = dist.simd_max(SimdReal::zero()) * inv_dt;
+             normal_part.cfm_factor = SimdReal::splat(1.0);
+diff --git a/src/dynamics/solver/contact_constraint/contact_with_twist_friction.rs b/src/dynamics/solver/contact_constraint/contact_with_twist_friction.rs
+index baad269..ee830af 100644
+--- a/src/dynamics/solver/contact_constraint/contact_with_twist_friction.rs
++++ b/src/dynamics/solver/contact_constraint/contact_with_twist_friction.rs
+@@ -141,6 +141,10 @@ impl ContactWithTwistFrictionBuilder<SimdReal> {
+ 
+         let manifold_points = array![|ii| &manifolds[ii].data.solver_contacts[..counts[ii]]];
+ 
++        let centered_ball = super::centered_ball_lanes(&manifolds, ids1, ids2);
++        let ball1 = centered_ball[0].simd_gt(SimdReal::zero());
++        let ball2 = centered_ball[1].simd_gt(SimdReal::zero());
++
+         // Per-manifold averages (friction center, warm starts, tangent
+         // velocity) weigh each lane by ITS point count, with inactive slots
+         // contributing nothing.
+@@ -218,13 +222,6 @@ impl ContactWithTwistFrictionBuilder<SimdReal> {
+             let is_new = SimdReal::from(gather![|ii| (pt_data(ii).impulse == 0.0) as u32 as Real]);
+             let is_bouncy = crate::geometry::is_bouncy_simd(restitution, is_new);
+ 
+-            // Reconstruct the world contact points and separation from the body-local anchors
+-            // and solver poses (a world-attached side gathers the identity pose, so its anchor
+-            // passes through). Recycled contacts are updated here, not per frame by the narrow phase.
+-            let p1 = poses1.transform_point(solver_contact.anchor1);
+-            let p2 = poses2.transform_point(solver_contact.anchor2);
+-            let dist = (p1 - p2).gdot(force_dir1);
+-
+             // World-space lever arms frozen at the pair's last full narrow-phase
+             // update (anchor freezing, see `ContactData::solver_dp1`),
+             // NOT re-derived per step: time-invariance stabilizes large stacks.
+@@ -233,6 +230,22 @@ impl ContactWithTwistFrictionBuilder<SimdReal> {
+             let dp2 =
+                 <SimdReal as ScalarType>::Vector::from(gather![|ii| pt_data(ii).solver_dp2.into()]);
+ 
++            // Reconstruct the world contact points and separation from the body-local anchors
++            // and solver poses (a world-attached side gathers the identity pose, so its anchor
++            // passes through). Recycled contacts are updated here, not per frame by the narrow phase.
++            let (p1, p2) = super::separation_points(
++                poses1.transform_point(solver_contact.anchor1),
++                poses2.transform_point(solver_contact.anchor2),
++                world_com1,
++                world_com2,
++                dp1,
++                dp2,
++                solver_contact.dist,
++                force_dir1,
++                [ball1, ball2],
++            );
++            let dist = (p1 - p2).gdot(force_dir1);
++
+             // Each body's frozen contact point, riding its own rigid motion.
+             let point = world_com1 + dp1;
+             points[k] = point;
+@@ -292,9 +305,13 @@ impl ContactWithTwistFrictionBuilder<SimdReal> {
+             // Builder: substep anchors are the frozen per-body arms (fixed-anchor
+             // separation tracking); `dist` is rebased so the substep
+             // tracking `info.dist + (p1 - p2)·n` is a delta from build-time poses.
+-            out_builder.infos[k].local_p1 = poses1.inverse_transform_point(point);
+-            out_builder.infos[k].local_p2 = poses2.inverse_transform_point(world_com2 + dp2);
+-            out_builder.infos[k].dist = dist - (point - (world_com2 + dp2)).gdot(force_dir1);
++            // A centred ball's contact point translates with the body but does not rotate
++            // with it, so that side is anchored at its body centre (local origin) instead.
++            let ref1 = world_com1.select(ball1, point);
++            let ref2 = world_com2.select(ball2, world_com2 + dp2);
++            out_builder.infos[k].local_p1 = poses1.inverse_transform_point(ref1);
++            out_builder.infos[k].local_p2 = poses2.inverse_transform_point(ref2);
++            out_builder.infos[k].dist = dist - (ref1 - ref2).gdot(force_dir1);
+             out_builder.infos[k].restitution_seed = restitution_seed;
+         }
+ 
+diff --git a/src/dynamics/solver/contact_constraint/mod.rs b/src/dynamics/solver/contact_constraint/mod.rs
+index 72de388..7893d04 100644
+--- a/src/dynamics/solver/contact_constraint/mod.rs
++++ b/src/dynamics/solver/contact_constraint/mod.rs
+@@ -45,3 +45,50 @@ pub(crate) fn compute_tangent_contact_directions<N: ScalarType>(
+ 
+     [tangent1, bitangent1]
+ }
++
++type SimdVector = <crate::math::SimdReal as crate::utils::ScalarType>::Vector;
++type SimdBool = <crate::math::SimdReal as simba::simd::SimdValue>::SimdBool;
++
++/// Per-lane 0/1 masks of the sides that are centred balls
++/// ([`crate::geometry::ContactManifoldData::centered_ball`]) attached to a solver body.
++#[inline]
++pub(crate) fn centered_ball_lanes(
++    manifolds: &[&crate::geometry::ContactManifold; crate::math::SIMD_WIDTH],
++    ids1: [u32; crate::math::SIMD_WIDTH],
++    ids2: [u32; crate::math::SIMD_WIDTH],
++) -> [crate::math::SimdReal; 2] {
++    use crate::math::{Real, SIMD_WIDTH, SimdReal};
++    let lane = |ii: usize, side: usize, id: u32| {
++        (manifolds[ii].data.centered_ball[side] && id != u32::MAX) as u32 as Real
++    };
++    [
++        SimdReal::from(array![|ii| lane(ii, 0, ids1[ii])]),
++        SimdReal::from(array![|ii| lane(ii, 1, ids2[ii])]),
++    ]
++}
++
++/// The two world points whose difference along `force_dir1` is a solver contact's
++/// separation. `p1`/`p2` are its anchors resolved through the current poses. A centred-ball
++/// side instead rebuilds its point from the body centre and the frozen world arm, so that it
++/// translates with the body without rotating with it: the frozen arms reach the midpoint of
++/// the two surface points, which are `dist` apart along the normal.
++#[inline]
++#[allow(clippy::too_many_arguments)]
++pub(crate) fn separation_points(
++    p1: SimdVector,
++    p2: SimdVector,
++    world_com1: SimdVector,
++    world_com2: SimdVector,
++    dp1: SimdVector,
++    dp2: SimdVector,
++    dist: crate::math::SimdReal,
++    force_dir1: SimdVector,
++    balls: [SimdBool; 2],
++) -> (SimdVector, SimdVector) {
++    use simba::simd::SimdValue;
++    let half = force_dir1 * (dist * crate::math::SimdReal::splat(0.5));
++    (
++        (world_com1 + dp1 + half).select(balls[0], p1),
++        (world_com2 + dp2 - half).select(balls[1], p2),
++    )
++}
+diff --git a/src/geometry/contact_pair.rs b/src/geometry/contact_pair.rs
+index a7dc3b0..d4e605f 100644
+--- a/src/geometry/contact_pair.rs
++++ b/src/geometry/contact_pair.rs
+@@ -744,6 +744,13 @@ pub struct ContactManifoldData {
+     /// The effective restitution coefficient of this manifold's contacts.
+     #[cfg_attr(feature = "serde-serialize", serde(default))]
+     pub restitution: Real,
++    /// Whether each side is a solver body whose collider is a ball centred on the body's
++    /// centre of mass. Such a side's contact point translates with the body but never rotates
++    /// with it, so the solver measures its separation from the body centre instead of from a
++    /// body-fixed anchor (which, on a spinning ball, rotates away from the true contact point
++    /// and lifts by `r·(1 − cos θ)`, letting a rolling ball sink).
++    #[cfg_attr(feature = "serde-serialize", serde(default))]
++    pub(crate) centered_ball: [bool; 2],
+ }
+ 
+ /// A single solver contact.
+@@ -799,7 +806,8 @@ pub struct SolverContactGeneric<N: ScalarType, const LANES: usize> {
+     /// Distance between the contact points along the normal at the last full contact
+     /// update (negative = penetration), minus the contact skins. Writable from
+     /// [`PhysicsHooks::modify_solver_contacts`] (the delta is baked into the anchors after
+-    /// the hook); afterwards the solver re-derives the live separation and never reads this.
++    /// the hook); afterwards the solver re-derives the live separation and reads this only to
++    /// rebuild a centred-ball side's point (`ContactManifoldData::centered_ball`).
+     ///
+     /// [`PhysicsHooks::modify_solver_contacts`]: crate::pipeline::PhysicsHooks::modify_solver_contacts
+     pub dist: N, // 1/1
+@@ -968,6 +976,7 @@ impl ContactManifoldData {
+             user_data: 0,
+             friction: 0.0,
+             restitution: 0.0,
++            centered_ball: [false; 2],
+         }
+     }
+ 
+diff --git a/src/geometry/narrow_phase/pair_update.rs b/src/geometry/narrow_phase/pair_update.rs
+index f4cc5de..bb7935a 100644
+--- a/src/geometry/narrow_phase/pair_update.rs
++++ b/src/geometry/narrow_phase/pair_update.rs
+@@ -666,6 +666,17 @@ pub(super) fn process_pair(
+                 };
+                 let com_pose1 = rb1.as_ref().filter(|_| rel_dom <= 0).map(com_pose);
+                 let com_pose2 = rb2.as_ref().filter(|_| rel_dom >= 0).map(com_pose);
++                // A ball centred on its body's CoM (see `ContactManifoldData::centered_ball`).
++                let centered_ball =
++                    |co: &crate::geometry::Collider, pose: Option<&crate::math::Pose>| {
++                        co.shape.as_ball().zip(pose).is_some_and(|(ball, pose)| {
++                            (co.pos.translation - pose.translation).length() <= ball.radius * 1.0e-4
++                        })
++                    };
++                manifold.data.centered_ball = [
++                    centered_ball(co1, com_pose1.as_ref()),
++                    centered_ball(co2, com_pose2.as_ref()),
++                ];
+                 // Split-borrow: the frozen solver arms are written to the
+                 // manifold points while iterating the solver contacts.
+                 let manifold_points = &mut manifold.points;
