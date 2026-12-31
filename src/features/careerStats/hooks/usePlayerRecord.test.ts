@@ -22,6 +22,7 @@ const game = (id: string, seasonId: string | null, playedAt: number): TeamGame =
   ...{ id, seasonId, playedAt, kind: seasonId ? "season" : "exhibition", gameDay: 0 },
   ...{ runsFor: 1, runsAgainst: 0, isForfeit: false, decision: null, boxscore: null },
 });
+const playoffGame: TeamGame = { ...game("s_1:final:1", "s_1", 3), kind: "playoffs" };
 const batted = (gameId: string, teamId: string) => ({ gameId, teamId }) as BatterGameStatRecord;
 const pitched = (gameId: string, teamId: string) => ({ gameId, teamId }) as PitcherGameStatRecord;
 const idsOf = (lines: { gameId: string }[]) => lines.map(({ gameId }) => gameId);
@@ -34,9 +35,10 @@ const career = {
     { id: "st_old", seasonId: "s_1", customTeamId: "old" },
     { id: "st_new", seasonId: "s_1", customTeamId: "new" },
   ],
+  // The newer team first, so that the order isn't right by itself.
   gamesOf: new Map([
-    ["old", [game("sg_1", "s_1", 1), game("sg_2", "s_1", 2)]],
     ["new", [game("sg_2", "s_1", 2), game("sg_3", "s_1", 3), game("game_1", null, 4)]],
+    ["old", [game("sg_1", "s_1", 1), game("sg_2", "s_1", 2), playoffGame]],
   ]),
 } as unknown as CareerGames;
 
@@ -72,6 +74,7 @@ describe("usePlayerRecord", () => {
 
   it("judges a season by the team the player was on, not by a later one", async () => {
     const { parts, teamGameCounts } = await open();
+    // The game of the playoffs isn't one of the season's.
     expect(Object.fromEntries(teamGameCounts)).toEqual({ s_1: 2 });
     expect(parts.leagues[0].seasons[0].isChampion).toBe(false);
   });

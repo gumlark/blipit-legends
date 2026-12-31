@@ -347,11 +347,11 @@ The Saves page opens the seeded local record through the normal restoration path
 
 There are **three complementary ways** to collect aggregate simulation metrics. The right choice depends on the context:
 
-| Method                         | Speed      | Sample size    | Environment            | Authoritative?      | Best for                                |
-| ------------------------------ | ---------- | -------------- | ---------------------- | ------------------- | --------------------------------------- |
-| Vitest (`majors.test.ts`)      | ~3 min     | 120 games      | Node.js only           | ❌ Directional      | Rapid iteration inside an agent session |
-| **MCP browser (agent method)** | **~2 min** | **200+ games** | **Full Chrome + RxDB** | **✅ Ground truth** | **Agent-driven tuning rounds**          |
-| Playwright spec runner         | ~20–25 min | 200 games      | Full Chrome + RxDB     | ✅ Ground truth     | CI / human-driven full runs             |
+| Method                                | Speed      | Sample size    | Environment            | Authoritative?      | Best for                                |
+| ------------------------------------- | ---------- | -------------- | ---------------------- | ------------------- | --------------------------------------- |
+| Vitest (`majors.integration.test.ts`) | ~3 min     | 120 games      | Node.js only           | ❌ Directional      | Rapid iteration inside an agent session |
+| **MCP browser (agent method)**        | **~2 min** | **200+ games** | **Full Chrome + RxDB** | **✅ Ground truth** | **Agent-driven tuning rounds**          |
+| Playwright spec runner                | ~20–25 min | 200 games      | Full Chrome + RxDB     | ✅ Ground truth     | CI / human-driven full runs             |
 
 > **For agents (Copilot sessions): use the MCP browser batch-loop method.**
 > The Playwright spec (`e2e/tests/metrics-baseline.spec.ts`) is a **reference implementation** that documents the full automated flow. For agent-driven tuning it is far faster to run games directly through the MCP browser using the single-tab batch-loop evaluate — you get results in real time, can interleave with code changes, and can collect 200 games in **under 2 minutes** of wall-clock time (vs ~20–25 minutes for the sequential spec runner).
@@ -914,15 +914,14 @@ The spec runs `GAMES_PER_BLOCK` games per matchup block. `GAMES_PER_BLOCK = 20` 
 
 Three tests and the browser run measure whole games on the engine that players play with:
 
-- `src/features/gameplay/engineAdapter/majors.test.ts` plays generated league teams with the real physics, and compares runs, hits, walks, strikeouts, errors, double plays and more with the majors.
-- `packages/engine/src/testing/majors.test.ts` does the same for average and generated teams, without the app.
-- `packages/engine/src/testing/rates.test.ts` measures infield hits, dives and errors that let a batter on.
+- `src/features/gameplay/engineAdapter/majors.integration.test.ts` plays generated league teams with the real physics, and compares runs, hits, walks, strikeouts, errors, double plays and more with the majors.
+- `packages/engine/src/testing/majors.integration.test.ts` does the same for average and generated teams, without the app. It also measures infield hits, dives and errors that let a batter on.
 - The browser run (MCP or `metrics-baseline.spec.ts`) plays the `metrics-teams.json` fixture in Chrome.
 
-`majors.test.ts` in the app plays 120 games in about three minutes on GitHub. `ENGINE_GAMES=1000` plays more, which takes about eight times as long, narrows the accepted ranges and prints the table:
+`majors.integration.test.ts` in the app plays 120 games in about three minutes on GitHub. `ENGINE_GAMES=1000` plays more, which takes about eight times as long, narrows the accepted ranges and prints the table:
 
 ```bash
-ENGINE_GAMES=1000 yarn test src/features/gameplay/engineAdapter/majors.test.ts
+ENGINE_GAMES=1000 yarn test src/features/gameplay/engineAdapter/majors.integration.test.ts
 ```
 
 The tests under `src/test/calibration/` that measured the older pitch-by-pitch simulation are gone, because no game uses it any more.
