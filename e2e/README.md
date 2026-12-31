@@ -205,7 +205,9 @@ All stable test selectors used across the suite:
 
 **Practice (`/practice`):** `practice-page`, `practice-batting`, `practice-pitching`
 
-**Batting practice (`/practice/batting`):** `batting-practice-page`, `practice-team`, `batter-stage`, `practice-batter-menu` (upright phones), `practice-batter` (everywhere else), `practice-level`, `practice-climbs`, `practice-throws`, `start-practice`, `batting-stage` (its `data-ready` is `true` once it plays), `swing-button`, `practice-keys`, `practice-flicks`, `practice-change-level`, `practice-weather`, `practice-news`, `practice-offer`, `practice-tally`, `practice-farthest`, `practice-result`, `practice-pitch`, `practice-lesson`, `practice-leave`
+**One player (batting practice and the team editor):** `previous-player`, `next-player`, `choose-player` (up to a tablet, opens `choose-player-window`), `player-side` (desktop), `player-choice` (a row in either list)
+
+**Batting practice (`/practice/batting`):** `batting-practice-page`, `practice-team`, `batter-stage`, `practice-ratings`, `practice-level`, `practice-climbs`, `practice-throws`, `start-practice`, `batting-stage` (its `data-ready` is `true` once it plays), `swing-button`, `practice-keys`, `practice-flicks`, `practice-change-level`, `practice-weather`, `practice-news`, `practice-offer`, `practice-tally`, `practice-farthest`, `practice-result`, `practice-pitch`, `practice-lesson`, `practice-leave`
 
 **Saves page (`/saves`):** `saves-page`, `saves-list`, `saves-list-item`, `saves-page-empty`, `load-save-button`, `delete-save-button`, `slot-date`
 
