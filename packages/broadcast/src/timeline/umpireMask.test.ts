@@ -54,21 +54,25 @@ describe("the plate umpire's mask", () => {
       expect(umpireOf(script).headgear?.taken ?? -1).toBeLessThan(0);
   });
 
-  it("is in his left hand from then on, never jumps, and never touches the ground", () => {
-    for (const { off, next } of pairs) {
-      for (const script of [off, next]) {
+  it.each(["off", "next"] as const)(
+    "is in his left hand from then on, never jumps, and never touches the ground, %s",
+    (play) => {
+      for (const pair of pairs) {
+        const script = pair[play];
         const track = umpireOf(script);
         const { taken = 0, on = script.duration } = track.headgear!;
-        const from = Math.max(0, taken);
-        for (let t = from; t < on - 0.02; t += 0.02) {
-          const [a, b] = [looseGear(track, t)!, looseGear(track, t + 0.01)!];
-          expect(apart(a.at, b.at), `at ${t.toFixed(2)}`).toBeLessThan(0.15);
-          expect(a.at[1] - groundHeight(a.at[0], a.at[2])).toBeGreaterThan(0.05);
-          expect(apart(a.at, handPoint(track, t, "glove"))).toBeLessThan(0.3);
+        let before: Vec3 | null = null;
+        for (let t = Math.max(0, taken); t < on - 0.01; t += 0.02) {
+          const { at } = looseGear(track, t)!;
+          if (before) expect(apart(before, at), `at ${t.toFixed(2)}`).toBeLessThan(0.2);
+          before = at;
+          expect(at[1] - groundHeight(at[0], at[2])).toBeGreaterThan(0.05);
+          expect(apart(at, handPoint(track, t, "glove"))).toBeLessThan(0.3);
         }
       }
-    }
-  }, 60_000);
+    },
+    60_000,
+  );
 
   it("hangs down as long as he only stands there", () => {
     const { off } = pairs[0];
