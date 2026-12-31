@@ -16,6 +16,9 @@ import type { ActorRole, Fieldwork, Pacing, ShotKind } from "@blipit/scene3d/tim
 import type { State } from "@feat/gameplay/context/index";
 
 import { type ActorDraft, runKeepsFacing } from "./actorDraft";
+import { brushPlate } from "./brushPlate";
+import { battingSide } from "./cast";
+import { plateDirt } from "./chalkWear";
 import { coachCrosses } from "./coachWalk";
 import {
   behindRail,
@@ -256,12 +259,15 @@ export const addUmpires = (
     edits,
     boxed,
     waits: held = false,
+    brushes = null,
   }: {
     ready: number;
     edits: boolean;
     /** Before a game: when the catcher's box, where the plate umpire will stand, is chalked. */
     boxed?: number;
     waits?: boolean;
+    /** Home plate is too dirty: he brushes it, going round the side this hitter doesn't stand on. */
+    brushes?: "L" | "R" | null;
   },
 ): number => {
   let masked = 0;
@@ -293,7 +299,15 @@ export const addUmpires = (
       idle: "stand",
     });
     if (was) {
-      const back = bring(actor, { at, yaw }, { start, deadline });
+      const swept =
+        plate && brushes && !edits
+          ? brushPlate(actor, { at, yaw }, { start, deadline, batter: brushes })
+          : null;
+      if (swept) {
+        draft.brushed = swept.brushed;
+        actor.track.equipment = { ...actor.track.equipment, tool: "brush" };
+      }
+      const back = swept?.back ?? bring(actor, { at, yaw }, { start, deadline });
       if (was.holdsMask && !edits)
         masked = putOnUmpiresMask(actor, { back, ready: held ? Infinity : ready }) ?? 0;
     }
@@ -940,7 +954,15 @@ export const assemble = (
       });
       edited ||= cut;
     });
-  const masked = addUmpires(draft, stage, { ready, edits, waits: !BREAKS.has(kind) });
+  const masked = addUmpires(draft, stage, {
+    ready,
+    edits,
+    waits: !BREAKS.has(kind),
+    brushes:
+      batterId !== null && kind !== "same_batter" && plateDirt(state).due
+        ? battingSide(state, batterId)
+        : null,
+  });
   if (!inPlace)
     keepApart(draft.actors.values(), {
       until: ready,

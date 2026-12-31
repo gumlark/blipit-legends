@@ -199,6 +199,7 @@ A `ReachConstraint` with `carries` and `leans` is a throw that doesn't stop at i
 - `timeline/groundsCrew.ts` says in which breaks a park's crew comes out. It depends on the home team's id and nothing else, so a park keeps its routine from game to game.
 - `field/groundCare.ts` has the lanes they drag and `GroundCare`, which is everything the dirt needs to know: how marked it is, how far each mat has come, how wet it is and how much of the chalk on the infield is laid: the foul lines and the runner's lane from a distance outward, and so many metres round each batter's box. `ballpark.tendGround(care)` hands it to the shader in `ballpark/groundShader.ts`. Darken wet dirt there and take the larger of two sources of water, so that rain and a hose don't add up.
 - An actor with the role `crew_N` and an `equipment.tool` (`mat`, `hose`, `cart` or `stencil`) gets its gear from `renderer/scene/CrewGear.ts`, made in code. A mat follows the path of whoever pulls it (`draggedBehind` in `timeline/sampling.ts`), folded on the grass and spread on the dirt. A stencil goes round in front of whoever carries it before it is laid down, so that it never passes through them; its slot runs exactly where the shader draws the line (`BATTERS_BOX` and `boxOutline` in `field/groundCare.ts`). `timeline/boxChalk.ts` says how far round somebody has come.
+- The plate umpire has the tool `brush`: while he plays `umpire_dust` it is in his right hand, where `timeline/plateBrush.ts` puts it, and at any other time it is in his ball bag.
 
 ## Dust and chalk
 

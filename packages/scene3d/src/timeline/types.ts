@@ -159,8 +159,8 @@ export interface ActorTrack {
     head: "cap" | "helmet" | "mask" | "hockey";
     /** Which ear a batting helmet covers: the one toward the pitcher. */
     earFlap?: "l" | "r";
-    /** What somebody of the grounds crew works with, or the bucket of baseballs of a coach. */
-    tool?: "mat" | "hose" | "cart" | "stencil" | "bucket";
+    /** What somebody of the grounds crew works with, a coach's bucket, or an umpire's brush. */
+    tool?: "mat" | "hose" | "cart" | "stencil" | "bucket" | "brush";
     /** Bat is in hand until this time; undefined = never holds one. */
     batUntil?: number;
   };

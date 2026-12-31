@@ -134,6 +134,8 @@ export class ScriptDraft {
     null;
   /** When nothing is at stake and people may fidget. */
   readonly quiet: Span[] = [];
+  /** While the plate umpire brushes home plate. */
+  brushed?: PlayScript["brushed"];
 
   constructor(
     readonly state: State,
@@ -406,6 +408,7 @@ export class ScriptDraft {
       shots: [...this.shots].sort((a, b) => a.t - b.t),
       hit: this.hit,
       fieldwork: this.fieldwork,
+      ...(this.brushed && { brushed: this.brushed }),
     };
   }
 }
