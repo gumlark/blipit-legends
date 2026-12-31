@@ -1,3 +1,4 @@
+import { chooserDisclosed } from "./profiles";
 import { DAY_MS, newId, VISITOR } from "./storage";
 import type { Answer } from "./types";
 
@@ -7,6 +8,7 @@ import type { Answer } from "./types";
  */
 export interface Choice {
   answer: Answer;
+  offline?: true;
   at: number;
 }
 
@@ -53,9 +55,10 @@ const writeCookie = (win: Window, name: string, value: string, lastsMs: number):
 
 export const readChoice = (win: Window): Choice | undefined => {
   try {
-    const { a, at } = JSON.parse(decodeURIComponent(readCookie(win, ANSWER)!));
+    const { a, at, offline } = JSON.parse(decodeURIComponent(readCookie(win, ANSWER)!));
     if (a === "off") return { answer: a, at: Date.now() };
-    if ((a === "yes" || a === "no") && validAge(at)) return { answer: a, at };
+    if ((a === "yes" || a === "no") && validAge(at))
+      return { answer: a, at, ...(a === "yes" && offline === 1 && { offline: true as const }) };
   } catch {
     /* No answer yet, or a damaged one. */
   }
@@ -71,7 +74,18 @@ export const writeChoice = (win: Window, { answer, at }: Choice): void => {
   // The day only: a time to the millisecond would nearly single out a player who declined.
   const day = answer === "off" ? undefined : Math.floor(at / DAY_MS) * DAY_MS;
   const lasts = day === undefined ? OFF_LASTS_MS : day + ANSWER_LASTS_MS - Date.now();
-  writeCookie(win, ANSWER, encodeURIComponent(JSON.stringify({ a: answer, at: day })), lasts);
+  writeCookie(
+    win,
+    ANSWER,
+    encodeURIComponent(
+      JSON.stringify({
+        a: answer,
+        at: day,
+        ...(answer === "yes" && chooserDisclosed() && { chooser: 1 }),
+      }),
+    ),
+    lasts,
+  );
   if (answer !== "yes") forgetId(win);
 };
 

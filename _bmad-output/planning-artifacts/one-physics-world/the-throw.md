@@ -144,6 +144,20 @@ Fingers also pull now: they may bend a little more while the ball rolls off them
 
 The ring and little finger are not in the trial, because they never push the ball. The drawn hand once made them lie on it, which tipped and twisted them up to 32 degrees at the knuckle, opposite ways. A knuckle can't do that ([it hardly goes sideways once it is bent](https://en.wikipedia.org/wiki/Collateral_ligaments_of_metacarpophalangeal_joints)), so they fold side by side under the ball now, as pitchers hold them. `fold` in `grip.py` has the limits, and a test holds the drawn hand to them.
 
+### Investigate the snap at pitch release
+
+Story 18.57 remains open for this motion. On December 31, 2026, the owner noticed the pitching arm snap forward just as the ball left the hand. The [#860 replay comparison](https://github.com/gumlark/blipit-legends/pull/860) reproduced it from the [4.4.0 source](https://github.com/gumlark/blipit-legends/tree/23a19e71dd35a973eadc39f0e38d809525473924). No cause or fix has been established.
+
+**Reproduce the older delivery.** Replay [1018/278](../../../src/test/plays/1018-278.json), a changeup. Set zero at glove contact. Watch from −917 to −830 ms, with release at −834.3 ms. From −850 to −833 ms the elbow angle opened from 62.8° to 141.8° and the wrist traveled 36.6 cm. The hand turned 91° in the world and 36° relative to its parent joint. These are different measurements. The speed of that movement alone cannot establish that a joint exceeded its range.
+
+**Compare both paths.** The saved changeup lacks the newer arm motion. Follow [the delivery selection](https://github.com/gumlark/blipit-legends/blob/23a19e71dd35a973eadc39f0e38d809525473924/packages/broadcast/src/timeline/pitchSequence.ts#L237-L250) into [the reconstructed release](https://github.com/gumlark/blipit-legends/blob/23a19e71dd35a973eadc39f0e38d809525473924/packages/broadcast/src/timeline/pitchRelease.ts#L88). Compare it with the six right-handed pitches in [pitching-styles](../../../src/test/plays/pitching-styles.json) and the [engine's force-based throw](https://github.com/gumlark/blipit-legends/blob/23a19e71dd35a973eadc39f0e38d809525473924/packages/engine/src/steps/pitch.ts#L148). Sample every millisecond from 83 ms before each release to 4 ms after. The shoulder, elbow and wrist positions and both hand rotations matched between 4.4.0 and [the tested #860 commit](https://github.com/gumlark/blipit-legends/commit/a5c517e0518fa0230ae20d38333997157c1a2276) on all seven pitches. The newer pitches also show rapid rotation. The sample does not establish that both paths share a cause.
+
+**Before closing this item**
+
+1. Compare the input motion, the solved arm and the drawn hand and ball frame by frame. Identify where the jump first appears. Show normal speed and slow motion from the throwing side and behind the plate, with the visible joints and the ball synchronized at release. Compare against real deliveries from matching angles.
+2. Keep a failing example for each affected path. Check hand and ball continuity, elbow and wrist motion and follow-through across frame boundaries at 30 and 60 fps. Include both hands, all seven pitches and the four arm slots in games and batting practice. Record the evidence for any proposed limit. Story 18.73 covers the grip and elbow angle at release separately.
+3. Compare identical seeds before and after. Preserve release time and position, velocity, spin, flight, pitch results, replay and agreement between watched and skipped games. Check frame times on a phone against the same scene on the baseline build. Escalate any required change to game outcomes for separate review.
+
 ### Result: spin like the majors'
 
 Speed used to count for more than spin, and what the learning aimed at came from guesses. It now aims at the season's averages for right-handers ([spin by pitch](https://www.pitch-ai.app/)): turns a minute at that speed, the share of them that moves the ball, and which way. That is only the goal while he learns. The speed and spin of a throw are still whatever the fingers gave the ball.

@@ -1,4 +1,4 @@
-import { shareChoice, startVisits } from "@blipit/analytics";
+import { profileReadiness, shareChoice, startVisits } from "@blipit/analytics";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
@@ -1048,4 +1048,122 @@ it("starts another visit when the ID's cookie is gone", () => {
   const agreed = reported(first);
   jar.clear();
   expect(reported(first).tab).not.toBe(agreed.tab);
+});
+
+it("uses only a valid shared OK and browser ID after rollout, including earlier OKs", () => {
+  const before = visit(HOME).page.blipitReport!;
+  before.setAnswer("yes");
+  const existing = before.tabId;
+  expect(before.browserProfileId?.()).toBeUndefined();
+  const gate = vi.spyOn(profileReadiness, "profilesEnabled").mockReturnValue(true);
+  const game = visit(HOME);
+  expect(game.page.blipitReport!.browserProfileId!()).toBe(existing);
+  sessionStorage.clear();
+  localStorage.clear();
+  const help = visit("https://legends.blipit.net/help/");
+  const source = help.page.blipitReport!;
+  expect(source.browserProfileId!()).toBe(existing);
+  expect(help.sent()[0].distinct_id).toBe(existing);
+  expect(help.sent()[0].properties.tab).not.toBe(existing);
+  help.browser.globalPrivacyControl = true;
+  expect(source.canSend()).toBe(false);
+  help.browser.globalPrivacyControl = false;
+  help.browser.doNotTrack = "1";
+  expect(source.canSend()).toBe(false);
+  help.browser.doNotTrack = "0";
+  gate.mockReturnValue(false);
+  expect(source.canSend()).toBe(false);
+  expect(source.browserProfileId!()).toBeUndefined();
+});
+
+it("never promotes tab IDs, pending events, tests or a withdrawn choice", () => {
+  vi.spyOn(profileReadiness, "profilesEnabled").mockReturnValue(true);
+  const first = visit(HOME, {}, "", { connect: false });
+  const report = first.page.blipitReport!;
+  const tab = report.tabId;
+  expect(report.browserProfileId!()).toBeUndefined();
+  report("game_started", {}, "/");
+  report.setAnswer("yes");
+  report.attach!(first.capture);
+  expect(first.sent()).toEqual([]);
+  const id = report.browserProfileId!();
+  expect(id).toBeTruthy();
+  expect(id).not.toBe(tab);
+  expect(reported(first).tab).not.toBe(tab);
+  const other = visit(HOME).page.blipitReport!;
+  other.setAnswer("no");
+  expect(report.canSend()).toBe(true);
+  expect(report.browserProfileId!()).toBeUndefined();
+  expect(report.tabId).not.toBe(id);
+  other.setAnswer("yes");
+  expect(other.browserProfileId!()).not.toBe(id);
+  jar.delete("blipit_id");
+  expect(other.browserProfileId!()).toBeUndefined();
+  other.setAnswer("off");
+  expect(report.canSend()).toBe(false);
+  for (const url of [HOME + "?count=test", "https://staging.blipit.net/"]) {
+    sessionStorage.clear();
+    expect(visit(url).page.blipitReport?.browserProfileId).toBeUndefined();
+  }
+});
+
+it("limits cleanup clearance and marks only grants made after chooser disclosure", () => {
+  const now = Date.now();
+  expect(profileReadiness.profilesEnabled(now - 100)).toBe(true);
+  expect(profileReadiness.profilesEnabled(now + 60000)).toBe(false);
+  expect(profileReadiness.profilesEnabled(now - 48 * 3600000)).toBe(false);
+  const first = visit(HOME).page.blipitReport!;
+  first.setAnswer("yes");
+  const cookie = () => JSON.parse(decodeURIComponent(jar.get("blipit_player")!.value));
+  expect(cookie().chooser).toBeUndefined();
+  vi.spyOn(profileReadiness, "chooserDisclosed").mockReturnValue(true);
+  const reload = visit(HOME).page.blipitReport!;
+  expect(cookie().chooser).toBeUndefined();
+  reload.setAnswer("no");
+  reload.setAnswer("yes");
+  expect(cookie().chooser).toBe(1);
+  vi.spyOn(profileReadiness, "requiresClearance").mockReturnValue(true);
+  const stale = visit(HOME).page.blipitReport!;
+  expect(stale.canSend()).toBe(false);
+  stale.setAnswer("no");
+  expect(stale.canSend()).toBe(true);
+  expect(cookie().chooser).toBeUndefined();
+});
+
+it("restores the same local visit on reload and Help while linked delivery waits", () => {
+  const game = visit(HOME);
+  game.page.blipitReport!.setAnswer("yes");
+  const saved = reported(game);
+  vi.spyOn(profileReadiness, "requiresClearance").mockReturnValue(true);
+  for (const url of [HOME, "https://legends.blipit.net/help/"]) {
+    const next = visit(url);
+    const report = next.page.blipitReport!;
+    expect(report.visit).toBe(saved.$session_id);
+    expect(report.canSend()).toBe(false);
+    expect(next.sent()).toEqual([]);
+  }
+});
+
+it("keeps offline permission separate and gates reconnect on live profile clearance", () => {
+  const first = visit(HOME).page.blipitReport!;
+  first.setAnswer("yes");
+  expect(first.offlineGrant?.()).toBeUndefined();
+  const entry = jar.get("blipit_player")!;
+  entry.value = encodeURIComponent(
+    JSON.stringify({ ...JSON.parse(decodeURIComponent(entry.value)), offline: 1 }),
+  );
+  vi.spyOn(profileReadiness, "requiresClearance").mockReturnValue(true);
+  const game = visit(HOME, { onLine: false });
+  const report = game.page.blipitReport!;
+  expect(report.offlineGrant?.()?.browserId).toBe(first.tabId);
+  game.browser.globalPrivacyControl = true;
+  expect(report.offlineGrant?.()).toBeUndefined();
+  game.browser.globalPrivacyControl = false;
+  game.browser.onLine = true;
+  expect(report.offlineGrant?.()?.browserId).toBe(first.tabId);
+  expect(report.canSend()).toBe(false);
+  vi.spyOn(profileReadiness, "profilesEnabled").mockReturnValue(true);
+  expect(report.offlineGrant?.()?.browserId).toBe(first.tabId);
+  report.setAnswer("no");
+  expect(report.offlineGrant?.()).toBeUndefined();
 });
