@@ -81,7 +81,7 @@
     "@blipit/scene3d": "workspace:*",
     "@gumlark/blipit-components": "https://github.com/gumlark/blipit-core/releases/download/v0.8.0/gumlark-blipit-components-0.8.0.tgz",
     "@gumlark/blipit-tv": "https://github.com/gumlark/blipit-core/releases/download/v0.8.0/gumlark-blipit-tv-0.8.0.tgz",
-    "@gumlark/blipit-voices": "0.13.0",
+    "@gumlark/blipit-voices": "0.13.1",
     "inkjs": "2.3.2",
     "react": "^19.2.4",
     "react-dom": "^19.2.4",
