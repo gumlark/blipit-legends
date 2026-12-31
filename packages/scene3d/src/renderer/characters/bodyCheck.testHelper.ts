@@ -5,10 +5,12 @@ import { vi } from "vitest";
 
 import { solvePose } from "../../motion";
 import type { Physique } from "../../motion/physique";
+import type { GloveKind } from "../../motion/skeleton";
 import { REST_SKELETON } from "../../motion/skeleton";
 import type { BodyPose } from "../../motion/types";
 import type { PartGeometry, PartSet } from "./assets";
 import { loadCharacterAssets } from "./assets";
+import { gloveModel } from "./outfit";
 import { CharacterRig, MIRRORED_BONES, RIG_BONES } from "./rig";
 import { applyShapes } from "./shape";
 
@@ -19,7 +21,7 @@ import { applyShapes } from "./shape";
 
 const FOLDER = path.resolve(__dirname, "../../../public/broadcast/characters");
 
-export const loadParts = async (): Promise<PartSet> => {
+export const loadParts = async (level: "near" | "mid" | "far" = "mid"): Promise<PartSet> => {
   vi.stubGlobal("fetch", async (url: string) => {
     const bytes = readFileSync(path.join(FOLDER, url.split("/broadcast/characters/")[1]));
     return { ok: true, arrayBuffer: async () => new Uint8Array(bytes).buffer };
@@ -30,7 +32,7 @@ export const loadParts = async (): Promise<PartSet> => {
     baseUrl: "/",
     faces: ["male-adult-01"],
   });
-  return assets.levels.get("mid")!;
+  return assets.levels.get(level)!;
 };
 
 const ARM = /^(upperarm|elbow|lowerarm|forearm|hand|thumb|index|middle|ring|pinky|fingers)/;
@@ -86,14 +88,15 @@ const SKULL_RADIUS = 0.12;
 const FOREARM_RADIUS = 0.04;
 
 export interface Worn {
-  glove: "none" | "field" | "mitt";
+  glove: "none" | GloveKind;
   throws: "L" | "R";
   /** How far the throwing hand is closed on a ball. */
   onBall?: number;
 }
 
 export class BodyCheck {
-  private readonly rig = new CharacterRig();
+  private readonly rigs = new Map<string, CharacterRig>();
+  private rig = this.rigFor("none", "R");
   private readonly shaped = new Map<string, Float32Array>();
   private readonly rest: Matrix4[];
   private readonly moves: Matrix4[];
@@ -101,6 +104,18 @@ export class BodyCheck {
   constructor(private readonly parts: PartSet) {
     this.rest = this.rig.skeleton.boneInverses;
     this.moves = RIG_BONES.map(() => new Matrix4());
+  }
+
+  /** Leather goes with its own joints, so each glove on each hand has a rig, as in the game. */
+  private rigFor(glove: Worn["glove"], throws: "L" | "R"): CharacterRig {
+    const key = `${glove}:${throws}`;
+    const known = this.rigs.get(key);
+    if (known) return known;
+    const rig = new CharacterRig(
+      glove === "none" ? null : { kind: glove, side: throws === "R" ? "l" : "r" },
+    );
+    this.rigs.set(key, rig);
+    return rig;
   }
 
   shape(name: string, { heavy, lean, power }: Physique, mirrored = false): Shape {
@@ -140,7 +155,13 @@ export class BodyCheck {
     return new Vector3().setFromMatrixPosition(this.rig.bone(name).matrixWorld);
   }
 
-  private position(pose: BodyPose, throws: "L" | "R", onBall: number): void {
+  private position(
+    pose: BodyPose,
+    throws: "L" | "R",
+    onBall: number,
+    glove: Worn["glove"] = "none",
+  ): void {
+    this.rig = this.rigFor(glove, throws);
     this.rig.apply(solvePose(pose, REST_SKELETON));
     this.rig.holdBall(throws === "R" ? "r" : "l", onBall);
     this.rig.root.updateMatrixWorld(true);
@@ -164,9 +185,9 @@ export class BodyCheck {
   body(
     pose: BodyPose,
     physique: Physique,
-    { throws, onBall = 0 }: { throws: "L" | "R"; onBall?: number } = { throws: "R" },
+    { throws, onBall = 0, glove = "none" }: Partial<Worn> & Pick<Worn, "throws"> = { throws: "R" },
   ): Float64Array {
-    this.position(pose, throws, onBall);
+    this.position(pose, throws, onBall, glove);
     const triangles: Vector3[][] = [];
     for (const name of ["jersey", "pants"]) {
       const shape = this.shape(name, physique);
@@ -234,7 +255,7 @@ export class BodyCheck {
 
   /** The deepest point of each hand, glove and forearm that is inside the trunk or a leg. */
   look(pose: BodyPose, physique: Physique, { glove, throws, onBall }: Worn): Inside[] {
-    const soup = this.body(pose, physique, { throws, onBall });
+    const soup = this.body(pose, physique, { throws, onBall, glove });
     const joints = CORE.map((names) => names.map((name) => this.jointAt(name)));
     const near = (point: Vector3) =>
       joints.some(([from, to]) => toEdge(point, from, to) < THICKEST);
@@ -243,7 +264,7 @@ export class BodyCheck {
       const gloved = glove !== "none" && (side === "l") === (throws === "R");
       const mirrored = side === "r";
       const [name, what] = gloved
-        ? [glove === "mitt" ? "mitt" : "glove", "glove" as const]
+        ? [gloveModel(glove), "glove" as const]
         : ["hand", "hand" as const];
       const arm = this.shape("arm", physique, mirrored);
       const lower = (i: number) =>

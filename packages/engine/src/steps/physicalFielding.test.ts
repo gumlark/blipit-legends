@@ -2,7 +2,15 @@ import { describe, expect, it } from "vitest";
 
 import { PI } from "../math";
 import { armSpeed, fieldSpeed, firstStep, onField, runSpeed } from "../people";
-import { ballAt, type BatPhysics, loosePath, thrownPath } from "../physics";
+import {
+  ballAt,
+  type BatPhysics,
+  FORCED_THROWS,
+  forcedThrowOf,
+  loosePath,
+  thrownPath,
+} from "../physics";
+import { TYPICAL_SPEED } from "../physics/pitch";
 import { gripSpeed } from "../physics/pitchStyle";
 import { adjustThrow } from "../physics/throwFlight";
 import { diceFor } from "../random";
@@ -52,7 +60,9 @@ const field = (condition?: number, physical = true, turns = 0, stamina = 0, pitc
 
 describe("the air around a field throw", () => {
   const throwAt = (along: number, across: number, celsius = 22.2) => {
-    const path = thrownPath([0, -67], [0, -7], 34, 0, 4, { wind: [across, along], celsius });
+    const path = thrownPath([0, -67], [0, -7], 34, 0, 4, {
+      weather: { wind: [across, along], celsius },
+    });
     return { path, arrival: ballAt(path, 4 + path.lands) };
   };
   it("starts from the existing still-air time and moves arrival in the wind direction", () => {
@@ -86,7 +96,7 @@ describe("the air around a field throw", () => {
       ],
     } as const;
     const weather = { park, wind: [0, 0] as const, celsius: 22.2 };
-    const wall = thrownPath([0, -7], [0, -67], 34, 0, 4, weather);
+    const wall = thrownPath([0, -7], [0, -67], 34, 0, 4, { weather });
     const empty = thrownPath([0, -7], [0, -67], 34, 0, 4);
     const roll = loosePath(PI, 9, 4, [0, -65], park);
     for (const path of [wall, roll]) {
@@ -220,10 +230,18 @@ describe("the condition of the players in the physical game", () => {
     const physical = run(true, false);
     expect(standard.flight.release).toBeUndefined();
     expect(physical.flight.release).toBeDefined();
-    expect(physical.flight.spot).toEqual(standard.flight.spot);
-    // A completely tired, otherwise average starter still has an individual grip speed.
-    const offset = gripSpeed(pitcherNow(gameWith(0)).id, "fastball") * 0.44704 * (1 - 0.07 * 0.12);
-    expect(physical.flight.speed - standard.flight.speed).toBeCloseTo(offset, 2);
+    // Muscles and fingers of his own arm slot threw it, and he aimed it at the same place.
+    const { id } = pitcherNow(gameWith(0));
+    expect(standard.flight.forced).toBeUndefined();
+    expect(physical.flight.forced).toBe(forcedThrowOf(id, "fastball"));
+    expect(physical.flight.spot.x).toBeCloseTo(standard.flight.spot.x, 3);
+    expect(physical.flight.spot.y).toBeCloseTo(standard.flight.spot.y, 3);
+    // A completely tired, otherwise average starter still has an individual grip speed. His throw
+    // comes as much faster or slower than the one that was worked out.
+    const offset = gripSpeed(id, "fastball") * 0.44704 * (1 - 0.07 * 0.12);
+    const pace = (standard.flight.speed + offset) / TYPICAL_SPEED.fastball;
+    const { velocity } = FORCED_THROWS[physical.flight.forced!];
+    expect(physical.flight.speed).toBeCloseTo(pace * Math.hypot(...velocity), 2);
     expect(run(true, true)).toEqual(physical);
     expect(physical.play.runners[0]!.speed).toBeLessThan(standard.play.runners[0]!.speed);
     const catcher = (p: typeof physical) => p.play.fielders.find((f) => f.spot === "C")!;

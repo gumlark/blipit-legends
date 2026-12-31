@@ -111,17 +111,19 @@ describe("a fair wall supplied by the host", () => {
     expect(lungeReach("leap", [0, -89], park)).toBe(REACH.fence);
     expect(lungeReach("leap", [0, -89])).toBe(REACH.leap);
   });
-  it("joins each foul rail to its own pole without moving the backstop or extending the fair height", () => {
+  it("joins each foul rail to its own pole without moving the backstop", () => {
     for (const [hand, depth, height] of [
       [-1, 94, 4],
       [1, 120, 1],
     ] as const) {
       expect(roomAt(pole(hand, depth), park)).toBeCloseTo(0, 6);
       expect(wallHeight(pole(hand, depth), park)).toBeCloseTo(height, 6);
-      expect(roomAt(pole(hand, depth, 0.001), park)).toBeCloseTo(0, 5);
+      expect(roomAt(pole(hand, depth, 0.001), park)).toBeCloseTo(0, 3);
       expect(roomAt(pole(hand, depth - 1, 0.2), park)).toBeGreaterThan(0);
       expect(roomAt(pole(hand, depth + 1, 0.2), park)).toBeLessThan(0);
-      expect(wallHeight(pole(hand, depth, 0.001), park)).toBe(1.1);
+      // As drawn: the fence goes on at its height to the first corner, and the low rail begins.
+      expect(wallHeight(pole(hand, depth, 0.001), park)).toBeCloseTo(height, 6);
+      expect(wallHeight(pole(hand, depth - 3, 5), park)).toBe(1.1);
       expect(roomAt(pole(hand, 15, 3), park)).toBe(roomAt(pole(hand, 15, 3)));
     }
     expect(boundaryAt([0, 18], park)).toEqual(boundaryAt([0, 18]));

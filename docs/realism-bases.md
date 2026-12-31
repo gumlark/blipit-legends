@@ -1,6 +1,6 @@
 # Close plays in the physical game
 
-The release engine supplies the physical flag to [tickPlay](../packages/engine/src/referee/play.ts). The plain path is retained for test comparisons. Rapier handles bat contact and swept glove contact. The game adapter also [solves the tag arm](../src/features/gameplay/engineAdapter/tagArm.ts) when it loads the solver. Two short-lived worlds each drive a shoulder and elbow with limited rotation and motor torque. The forearm carries a braced wrist and a loaded glove. The game reuses the resulting distances on every play and keeps no world in a save.
+The release engine supplies the physical flag to [tickPlay](../packages/engine/src/referee/play.ts). The plain path is retained for test comparisons. Rapier handles bat contact and moves throws into the glove. The game adapter also [solves the tag arm](../src/features/gameplay/engineAdapter/tagArm.ts) when it loads the solver. Two short-lived worlds each drive a shoulder and elbow with limited rotation and motor torque. The forearm carries a braced wrist and a loaded glove. The game reuses the resulting distances on every play and keeps no world in a save.
 
 ## When the runner and the throw arrive together
 

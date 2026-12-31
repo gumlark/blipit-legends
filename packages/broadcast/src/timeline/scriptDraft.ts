@@ -23,12 +23,20 @@ import type { PlayEvent } from "@feat/gameplay/context/playEvents";
 import type { ActorOptions } from "./actorDraft";
 import { ActorDraft } from "./actorDraft";
 import { BallDraft } from "./ballDraft";
+import { ballHitsPole } from "./ballHitsPole";
 import { handleBall } from "./ballInHand";
 import { ballLands } from "./ballLands";
+import { comesDown } from "./comesDown";
+import { pocketed, stoppedByNet } from "./intoBigNet";
+import { knockBack } from "./knockBack";
+import { type Drop, offTheGlove } from "./offTheGlove";
+import { onFoulPole } from "./offThePole";
+import { openGloves, openTo } from "./openGloves";
 import { overHeads, type ThrowSpan } from "./overHeads";
 import { physiqueOf, type SavedPlayerLooks } from "./physique";
 import type { PlayScript } from "./playScript";
 import { backspin, throwCarry } from "./throwCarry";
+import { withTouches } from "./touches";
 import type { Span } from "./waiting";
 import { fillWaits, wipeForehead } from "./waiting";
 import { weariness } from "./weariness";
@@ -71,6 +79,8 @@ interface Throw {
   ball?: BallDraft;
   /** The way from hand to glove, when it isn't straight through the air. */
   path?: (from: Vec3, to: Vec3) => BallSegment[];
+  /** Where the ball meets the glove, and where the pocket is then, if it doesn't come to lie in it. */
+  into?: { pocket: Vec3; ball: Vec3 };
   /** A deflection touches the pocket without giving the receiver possession. */
   secured?: boolean;
   /** How loud the catch is. */
@@ -85,7 +95,11 @@ export const THROW_SET = 0.6;
 const FROM_DOWN_THERE = new Set<MotionName>(["catcher_toss_knee", "catcher_toss_crouch"]);
 /** By this long before the release the hands have long parted. */
 const LET_GO = 0.2;
+/** Seconds after the touch at which a dropped ball is out of the glove again. */
+const JUMPS_OUT = 0.02;
 
+/** What a ball strikes that is heard by itself, so not as a landing too. */
+const HAS_ITS_OWN: ReadonlySet<SoundId> = new Set(["backstop", "screen", "pole", "pole_bright", "pole_screen"]); // prettier-ignore
 /** The sounds of a bat that meets the ball. */
 const CRACKS: ReadonlySet<SoundId> = new Set(["bat_solid", "bat_weak", "bat_foul", "bat_bunt"]);
 
@@ -93,6 +107,7 @@ const CRACKS: ReadonlySet<SoundId> = new Set(["bat_solid", "bat_weak", "bat_foul
 export type MovementSource =
   | ActorTrack["movement"]
   | ((measurements?: PlayerCustomization["physical"]) => ActorTrack["movement"]);
+
 export class ScriptDraft {
   readonly actors = new Map<ActorRole, ActorDraft>();
   private readonly gameBall = new BallDraft();
@@ -175,6 +190,29 @@ export class ScriptDraft {
     this.gameBall.hold(t0, by, hand);
   }
 
+  /** The ball jumps out of a glove that has only begun to shut. */
+  drop(t: number, by: ActorRole): void {
+    const { track } = this.get(by);
+    track.ballInGlove = [...(track.ballInGlove ?? []), [t, t + JUMPS_OUT]];
+  }
+
+  /**
+   * A ball jumps out of the glove of this actor from `t` to `until`, and pushes the pocket along.
+   * The glove is open `toward` where the ball came from.
+   */
+  letsGo(drop: Drop, { from, to }: { from: Vec3; to: Vec3 }): void {
+    const { by, t, until } = drop;
+    const actor = this.get(by);
+    const { reaches } = actor.track;
+    if (!reaches.some((one) => one.hand === "glove" && one.t === t && one.target))
+      actor.reach("glove", t, from, 0.25);
+    actor.reach("glove", until, to, 0.25);
+    this.drops.push(drop);
+  }
+
+  /** Gloves that a ball jumps out of. */
+  private readonly drops: Drop[] = [];
+
   /** The ball goes from the glove to the throwing hand while the two are together. */
   passToHand(
     by: ActorRole,
@@ -226,11 +264,12 @@ export class ScriptDraft {
       },
     ],
     secured = true,
+    into,
     gain = secured ? 0.7 : 0.35,
   }: Throw): Vec3 {
     const thrower = this.get(from);
     const catcher = this.get(to);
-    const target = this.receive({
+    const pocket = this.receive({
       to,
       from,
       arrive,
@@ -239,7 +278,9 @@ export class ScriptDraft {
       onward,
       then,
       stillComing,
+      reaches: into?.pocket,
     });
+    const target = into?.ball ?? pocket;
     if (throwMotion && FROM_DOWN_THERE.has(throwMotion)) {
       thrower.sync({
         motion: throwMotion,
@@ -262,6 +303,7 @@ export class ScriptDraft {
     ball.fly(...path(thrower.hand("throwing", release), target));
     if (ball === this.gameBall) this.threw({ from, to, t0: release, t1: arrive });
     if (secured) ball.hold(arrive, to, "glove");
+    else this.drop(arrive, to);
     this.sound(arrive, "glove_catch", target, gain);
     return target;
   }
@@ -275,8 +317,9 @@ export class ScriptDraft {
     onward,
     then,
     stillComing,
+    reaches,
   }: Required<Pick<Throw, "to" | "from" | "arrive" | "catchMotion" | "then" | "stillComing">> &
-    Pick<Throw, "onward" | "catchYaw">): Vec3 {
+    Pick<Throw, "onward" | "catchYaw"> & { reaches?: Vec3 }): Vec3 {
     const catcher = this.get(to);
     const source = this.get(from).where(arrive).at;
     if (!catchMotion) {
@@ -291,36 +334,49 @@ export class ScriptDraft {
     const there = stillComing ? Math.min(catcher.arrival, arrive - SQUARES.latest) : 0;
     catcher.face(Math.max(0, arrive - SQUARES.first, there), yaw, 0.25);
     catcher.sync({ motion: catchMotion, marker: "catch", at: arrive, then, turn });
-    const point = catcher.markerPoint(catchMotion, "catch", { at: here.at, yaw });
+    const point = reaches ?? catcher.markerPoint(catchMotion, "catch", { at: here.at, yaw });
     catcher.reach("glove", arrive, point);
     return point;
   }
 
-  /** Every bounce of a ball that was hit, but not where the net behind home is already heard. */
+  /** Every bounce of a ball that was hit, but not where what it struck is heard already. */
   private landings(): Cue[] {
     const heard = this.cues.flatMap((cue) => (cue.kind === "sound" ? [cue] : []));
     const crack = heard.find(({ sound }) => CRACKS.has(sound));
     if (!crack) return [];
-    const screens = heard.filter(({ sound }) => sound === "backstop" || sound === "screen");
+    const others = heard.filter(({ sound }) => HAS_ITS_OWN.has(sound));
     return ballLands(this.ball, crack.t).filter(
-      ({ t }) => !screens.some((screen) => Math.abs(screen.t - t) < 0.1),
+      ({ t }) => !others.some((other) => Math.abs(other.t - t) < 0.1),
     );
   }
 
   finish(event: PlayEvent, duration: number): PlayScript {
-    const waited = [...this.actors.values()].map(({ track }) =>
-      fillWaits(track, {
-        quiet: this.quiet,
-        seed: `${event.seq}`,
-        duration,
-        shots: this.shots,
-        worn: weariness(event.before),
-      }),
+    for (const ball of [this.ball, ...this.spares.map(({ segments }) => segments)]) {
+      openGloves(this.actors, ball);
+      comesDown(this.actors, ball, this.cues);
+    }
+    openTo(this.actors, this.drops);
+    offTheGlove(this.actors, this.ball, this.drops);
+    knockBack(this.actors, this.ball);
+    const waited = [...this.actors.values()].map((actor) =>
+      actor.finished(
+        fillWaits(actor.track, {
+          quiet: this.quiet,
+          seed: `${event.seq}`,
+          duration,
+          shots: this.shots,
+          worn: weariness(event.before),
+        }),
+      ),
     );
     const { actors, ball, spareBalls } = handleBall(wipeForehead(waited), {
       ball: this.ball,
       spareBalls: this.spares.map(({ segments }) => segments),
     });
+    const flown = overHeads(ball, actors, this.throws);
+    const inNet = stoppedByNet(flown, event.kind === "pitch" && event.outcome === "foul");
+    const onPole = onFoulPole(flown);
+    if (onPole) this.cues.push(...ballHitsPole(onPole));
     return {
       event,
       duration,
@@ -329,9 +385,14 @@ export class ScriptDraft {
       significance: this.significance,
       highlight: this.highlight,
       actors,
-      ball: overHeads(ball, actors, this.throws),
+      ball: inNet ? pocketed(flown, inNet) : flown,
+      inNet,
+      onPole,
       spareBalls,
-      cues: [...this.cues, ...this.landings()].sort((a, b) => a.t - b.t),
+      cues: withTouches([...this.cues, ...this.landings()], {
+        event,
+        balls: [this.ball, ...this.spares.map(({ segments }) => segments)],
+      }).sort((a, b) => a.t - b.t),
       shots: [...this.shots].sort((a, b) => a.t - b.t),
       hit: this.hit,
       fieldwork: this.fieldwork,

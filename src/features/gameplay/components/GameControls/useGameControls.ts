@@ -6,6 +6,7 @@ import {
   PACING_OPTIONS,
   useBroadcastSettings,
 } from "@blipit/broadcast/components/settings";
+import { useDocumentHidden } from "@blipit/broadcast/components/useDocumentHidden";
 import { onOtherGameOpened, tellGameOpened } from "@feat/engineGames/storage/gameTabs";
 import { useTimePlayed } from "@feat/gameplay/analytics/timePlayed";
 import { useGameStuckReport } from "@feat/gameplay/analytics/useGameStuckReport";
@@ -129,6 +130,9 @@ export const useGameControls = ({
   const [helpOpen, setHelpOpen] = React.useState(false);
   const [covered, setCovered] = React.useState(false);
   const paused = pausedByUser || helpOpen || covered || away || browsing;
+  // Whoever leaves with the menu open hears nothing, even with the picture popped out.
+  const hidden = useDocumentHidden();
+  const behindMenu = browsing && !pausedByUser && !helpOpen && !covered && !hidden;
   const [currentSaveId, setCurrentSaveId] = React.useState<string | null>(null);
 
   // Sanitize values read from localStorage — invalid entries are coerced to safe defaults
@@ -286,6 +290,7 @@ export const useGameControls = ({
     speed: safeSpeed,
     setSpeed,
     paused,
+    behindMenu,
     setPaused,
     setHelpOpen,
     setCovered,

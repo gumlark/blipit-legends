@@ -29,7 +29,7 @@ import type {
   SwingAnswer,
 } from "../contract";
 import { playerOf } from "../people";
-import { isShape } from "../physics";
+import { FORCED_THROWS, isShape } from "../physics";
 import { awardFirst } from "../referee";
 import { MANUAL_BUNT } from "./bunt";
 import { stealChance } from "./forecast";
@@ -325,6 +325,10 @@ const isSpot = (value: unknown): boolean =>
   isNumber(value.x) &&
   isNumber(value.y);
 
+/** A pitch by muscles and fingers is of its own kind. */
+const isForced = ({ kind, forced }: { kind: unknown; forced?: unknown }): boolean =>
+  Object.entries(FORCED_THROWS).some(([name, thrown]) => name === forced && thrown.kind === kind);
+
 const isValid = (question: Question, value: unknown): boolean => {
   if (question.kind === "pitch" || question.kind === "swing") {
     if (value === null || typeof value !== "object") return false;
@@ -333,7 +337,8 @@ const isValid = (question: Question, value: unknown): boolean => {
         "kind" in value &&
         oneOf(...question.context.kinds)(value.kind) &&
         "target" in value &&
-        isSpot(value.target)
+        isSpot(value.target) &&
+        (!("forced" in value) || value.forced === undefined || isForced(value))
       );
     if (!("swing" in value)) return false;
     if (value.swing === "bunt") return true;

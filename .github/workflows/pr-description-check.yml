@@ -6,6 +6,7 @@ on:
     branches:
       # Repository default branch is master.
       - master
+      - next
 
 jobs:
   pr-description-check:

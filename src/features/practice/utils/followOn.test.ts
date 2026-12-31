@@ -47,6 +47,9 @@ const farthest = (a: [string, Vec3][], b: [string, Vec3][]) =>
   Math.max(...a.map(([, at], i) => apart(at, b[i]![1])));
 
 const FRAME = 1 / 60;
+/** The most that anyone's joints move, and those of an arm that is just throwing, metres a second. */
+const FASTEST = 25;
+const THROWING = { from: 0.1, fastest: 45 };
 
 describe("from one pitch to the next", () => {
   it.each([
@@ -61,7 +64,10 @@ describe("from one pitch to the next", () => {
       expect(farthest(bodyAt(was, left.time), bodyAt(is, begins)), role).toBeLessThan(0.03);
       for (let t = begins; t < pitch.release; t += FRAME) {
         const moved = farthest(bodyAt(is, t), bodyAt(is, t + FRAME));
-        expect(moved / FRAME, `${role} ${(t - pitch.release).toFixed(2)}`).toBeLessThan(25);
+        const throwing = role === "P" && t > pitch.release - THROWING.from;
+        expect(moved / FRAME, `${role} ${(t - pitch.release).toFixed(2)}`).toBeLessThan(
+          throwing ? THROWING.fastest : FASTEST,
+        );
       }
     }
   });
@@ -99,6 +105,17 @@ describe("from one pitch to the next", () => {
       expect(apart(was, is) / FRAME, (t - pitch.release).toFixed(2)).toBeLessThan(45);
       was = is;
     }
+  });
+
+  it("never shuts a glove without a ball in it", () => {
+    const last = letGo(1);
+    const { pitch, takes } = followOn(letGo(2), { script: last.script, time: last.plate + 0.65 });
+    const pitcher = actorOf(pitch, "P");
+    // The ball goes into his glove with his hand around it, and nobody throws it back to him.
+    for (const [from, to] of pitcher.ballInGlove!) expect(to, `from ${from}`).toBeLessThan(takes);
+    const hand = pitcher.throws === "R" ? "gripL" : "gripR";
+    for (let t = takes; t < pitch.script.duration; t += 0.1)
+      expect(sampleActor(pitcher, t).pose[hand], (t - pitch.release).toFixed(1)).toBeLessThan(0.75);
   });
 
   it("takes somebody who bats from the other side now for somebody new", async () => {

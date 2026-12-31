@@ -43,7 +43,7 @@ describe("thirdOutView", () => {
   const halfEnders = events.filter((e) => "endsHalf" in e && e.endsHalf && e.outs > 0);
 
   it("holds the original matchup and pitch count on a pickoff that ends the half", () => {
-    const game = startEngineGame(2077);
+    const game = startEngineGame(3502);
     game.pitch();
     game.arrange((now) => {
       Object.assign(now, { balls: 2, strikes: 1, outs: 2, asked: ["met"] });

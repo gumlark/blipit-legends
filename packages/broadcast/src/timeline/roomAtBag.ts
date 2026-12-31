@@ -61,18 +61,19 @@ const getsUpAt = (runner: ActorDraft, tagged: number): GroundPoint | undefined =
     BAGS.some((bag) => distance(at, bagSpot(bag)) <= TAGGED_WITHIN),
   );
 
-/** The bag at which a runner ends up on their feet, and exactly where. */
+/** The bag at which a runner ends up on their feet, and exactly where. `anyBag`: not only his own. */
 const standsAt = (
   { to }: { to: number | "home" | "out" },
   runner: ActorDraft,
   done: number,
+  anyBag: boolean,
 ): { bag: Bag; spot: GroundPoint } | null => {
   const out = to === "out";
   const spot = out ? getsUpAt(runner, done) : runner.track.path.at(-1)!.at;
   if (!spot) return null;
   const near = out ? TAGGED_WITHIN : ON_IT;
   const bag = BAGS.find((one) => distance(spot, bagSpot(one)) <= near);
-  return bag === undefined || (!out && to !== bag) ? null : { bag, spot };
+  return bag === undefined || (!out && !anyBag && to !== bag) ? null : { bag, spot };
 };
 
 /** Ordinary crossing avoidance preserves endpoints, including two people on one bag. */
@@ -80,15 +81,17 @@ export const roomAtBag = (
   { event, draft }: LiveBall,
   free: ReadonlyMap<DefensivePosition, number>,
 ): void => {
-  if (event.endsHalf || event.endsGame || event.result === "homerun") return;
+  if (event.endsGame || event.result === "homerun") return;
   for (const move of event.moves) {
-    if (move.to === "home") continue;
+    // Everybody goes in after the last out. Until then a runner who isn't the one stands on the bag
+    // he ran to, whichever it is.
+    if (move.to === "home" || (move.to === "out" && event.endsHalf)) continue;
     const runner = draft.get(roleOf(move));
     for (const role of DEFENSIVE_POSITIONS) {
       const actor = draft.get(role);
       const done = Math.max(free.get(role)!, actor.idleFrom);
       // Whoever is out there gets up inside the fielder just the same, and goes off after that.
-      const stands = standsAt(move, runner, done);
+      const stands = standsAt(move, runner, done, event.endsHalf);
       if (!stands || distance(actor.track.path.at(-1)!.at, stands.spot) >= 0.95) continue;
       giveWay(actor, free.get(role)!, offBag(stands.bag), stands.spot);
     }

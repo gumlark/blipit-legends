@@ -1,10 +1,12 @@
-import { type BufferAttribute, type BufferGeometry, Color, ConeGeometry, Group, IcosahedronGeometry, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, Quaternion, Vector3 } from "three"; // prettier-ignore
+import { type BufferAttribute, type BufferGeometry, Color, ConeGeometry, Group, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, Quaternion, Vector3 } from "three"; // prettier-ignore
 
 import { BASKET, basketSpot, type LooseBall } from "../../field/ballBasket";
 import type { Vec3 } from "../../field/geometry";
 import { CAGE, NET, type NetHit, openSide, pushedBy, SCREEN } from "../../field/practiceNets";
-import { meshTexture, sheer } from "./fences";
+import { baseballMaterial, baseballShape } from "../scene/baseball";
+import { meshTexture } from "./fences";
 import { MeshBuilder, type Point } from "./meshBuilder";
+import { sheer } from "./sheer";
 import { createTimingFrame, type ZoneHelp } from "./timingFrame";
 
 /** What is rolled onto the field for batting practice. */
@@ -103,15 +105,18 @@ const addBasket = (steel: MeshBuilder, [x, ground, z]: Vec3): void => {
   });
 };
 
-const BALL = 0.0368;
 /** Those in the basket, in the bucket of the coach and beside the basket. */
 const MOST_BALLS = 80;
+const PILE_DETAIL = 4;
 const createBalls = () => {
-  const geometry = new IcosahedronGeometry(BALL, 2);
-  const paint = new MeshStandardMaterial({ color: "#efeae0", roughness: 0.6 });
+  // The game's own ball, with fewer corners, since there are so many.
+  const geometry = baseballShape(PILE_DETAIL);
+  const paint = baseballMaterial();
+  paint.emissiveIntensity = 0;
   const balls = new InstancedMesh(geometry, paint, MOST_BALLS);
   balls.count = 0;
-  balls.castShadow = true;
+  // Those below lie in the shade of those on top.
+  balls.castShadow = balls.receiveShadow = true;
   // The coach brings some from afar, and the box that decides whether to draw them is made once.
   balls.frustumCulled = false;
   const [matrix, place, turned, size] = [new Matrix4(), new Vector3(), new Quaternion(), new Vector3(1, 1, 1)]; // prettier-ignore

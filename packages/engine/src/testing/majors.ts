@@ -122,13 +122,14 @@ export class SeasonTally {
       if (kind === "fastball") sums.fourSeams += speed * MPH;
     }
     if (event.type === "swing") this.bunting = event.answer.swing === "bunt";
-    if (event.type === "contact" && !this.bunting && Math.abs(event.launch.spray) <= 45) {
+    this.twoOuts.observe(event);
+    if (event.type !== "playOver") return;
+    // Like Statcast's: in play, or caught in foul ground. Other fouls don't count.
+    if (event.launch && event.ruling.batter && !this.bunting) {
       sums.hit++;
       sums.exit += event.launch.speed * MPH;
       if (event.launch.angle < 10) sums.grounders++;
     }
-    this.twoOuts.observe(event);
-    if (event.type !== "playOver") return;
     this.counts.errors += event.errors.length;
     if (event.ruling.outs.length === 2) this.counts.doublePlays++;
   }

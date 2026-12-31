@@ -44,7 +44,8 @@ interface Moment {
   viewer: Camera;
   clock: number;
   dt: number;
-  pose: (camera: PerspectiveCamera) => void;
+  /** `dots` is how high its picture is. */
+  pose: (camera: PerspectiveCamera, dots: number) => void;
 }
 
 export class LiveFeed {
@@ -94,7 +95,7 @@ export class LiveFeed {
     const [next, last] = this.targets;
     this.targets = [last, next];
     this.camera.updateMatrixWorld();
-    pose(this.camera);
+    pose(this.camera, HEIGHT);
     const restore = park.film(clock, this.camera);
     const { autoUpdate } = renderer.shadowMap;
     renderer.shadowMap.autoUpdate = false;

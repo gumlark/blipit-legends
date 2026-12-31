@@ -18,6 +18,7 @@ const mix = {
   setPaused: vi.fn(),
   setOnAir: vi.fn(),
   unlock: vi.fn(),
+  prepareSounds: vi.fn(),
   playSound: vi.fn(),
   playCrowd: vi.fn(),
   flush: vi.fn(),
@@ -179,7 +180,7 @@ describe("Classic on the Radio feed", () => {
     saved = { ...saved, watching: "radio" };
     rerender({ ...props, paused: true });
     expect(voice.setVolume).toHaveBeenLastCalledWith(0.3);
-    expect(mix.setPaused).toHaveBeenLastCalledWith(true);
+    expect(mix.setPaused).toHaveBeenLastCalledWith(true, false);
     expect(voice.setPaused).toHaveBeenLastCalledWith(true);
     expect(result.current.listener).toBe(listener);
     saved = { ...saved, muted: { ...saved.muted, booth: true } };

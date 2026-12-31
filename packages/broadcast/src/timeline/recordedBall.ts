@@ -1,4 +1,4 @@
-import type { BallPath, Track } from "@blipit/engine";
+import type { BallPath, GloveMoment, Track } from "@blipit/engine";
 import type { Vec3 } from "@blipit/scene3d/field/geometry";
 import { BALL_RADIUS } from "@blipit/scene3d/field/geometry";
 import type { BallSegment } from "@blipit/scene3d/timeline/types";
@@ -89,7 +89,8 @@ export const legsThrough = (keys: BallKey[]): Flight[] => {
   return turns.slice(1).map((to, i) => smoothly(keys.slice(turns[i], to + 1)));
 };
 
-const onField = ([x, height, z]: readonly [number, number, number]): Vec3 => [
+/** Where the ball is drawn for a point of a path. */
+export const onField = ([x, height, z]: readonly [number, number, number]): Vec3 => [
   x,
   Math.max(BALL_RADIUS, height),
   z,
@@ -120,23 +121,32 @@ export const partOf = (
   return [at(from), ...inside, at(until)];
 };
 
-/** A batted ball's way as the engine worked it out, from the spot where the bat met it. */
-export const battedKeys = (
-  { points, spins }: BallPath,
-  { t0, from, launch }: { t0: number; from: Vec3; launch?: RecordedPitch["launch"] },
-): BallKey[] => {
+/** How the ball turned at each point of its path in turn. Undefined if the engine didn't work it out. */
+const spinsAlong = ({ spins }: BallPath) => {
   let spin: Vec3 | undefined;
   let index = 0;
-  return points.map(([tick, x, height, z], i) => {
+  return (tick: number): Vec3 | undefined => {
+    while (spins && index < spins.length && spins[index][0] <= tick) {
+      const [, wx, wy, wz] = spins[index++];
+      spin = [wx, wy, wz];
+    }
+    return spin;
+  };
+};
+
+/** A batted ball's way as the engine worked it out, from the spot where the bat met it. */
+export const battedKeys = (
+  path: BallPath,
+  { t0, from, launch }: { t0: number; from: Vec3; launch?: RecordedPitch["launch"] },
+): BallKey[] => {
+  const spinAt = spinsAlong(path);
+  return path.points.map(([tick, x, height, z], i) => {
     const key: BallKey = {
       t: t0 + tick / TICKS,
       // The engine records clearance. The renderer positions the centre.
       at: i === 0 ? from : onField([x, height + BALL_RADIUS, z]),
     };
-    while (spins && index < spins.length && spins[index][0] <= tick) {
-      const [, wx, wy, wz] = spins[index++];
-      spin = [wx, wy, wz];
-    }
+    const spin = spinAt(tick);
     if (spin) key.spin = spin;
     if (i === 0 && spin && launch) {
       const angle = (launch.angle * Math.PI) / 180;
@@ -157,6 +167,29 @@ const LOW_CATCH = 0.25;
 /** Metres a second at which a thrown ball can come up off the ground. */
 const QUICKEST_HOP = 12;
 
+/** Where the glove would hold the ball at that moment, by the middle of its palm. */
+export const pocketAt = ({ palm, opens }: GloveMoment): Vec3 => {
+  const at = (n: number) => palm[n] + BALL_RADIUS * opens[n];
+  // The points of a path are those under the ball, and the ball is drawn there.
+  return [at(0), at(1) - BALL_RADIUS, at(2)];
+};
+
+/** The ball's way from `t` on through a glove that doesn't hold it. */
+export const throughGlove = (glove: readonly GloveMoment[], t: number): Flight[] => {
+  const keys = glove.map(({ tick, ball }) => ({
+    t: t + (tick - glove[0].tick) / TICKS,
+    at: onField(ball),
+  }));
+  return keys.slice(1).map((next, i) => ({
+    t0: keys[i].t,
+    t1: next.t,
+    kind: "flight",
+    from: keys[i].at,
+    to: next.at,
+    accel: [0, 0, 0],
+  }));
+};
+
 /** Play the measured throw at its recorded pace. The simulation works at
  * player centres. Blend the endpoint offsets to meet the animated hand
  * and glove, keeping lateral drift and the actual ground contact.
@@ -169,8 +202,13 @@ export const recordedThrow = (
   hand: Vec3,
   glove?: Vec3,
 ): Flight[] => {
+  const spinAt = spinsAlong(path);
   const keys = partOf(
-    path.points.map(([tick, x, y, z]) => ({ t: tick / TICKS, at: onField([x, y, z]) })),
+    path.points.map(([tick, x, y, z]) => ({
+      t: tick / TICKS,
+      at: onField([x, y, z]),
+      spin: spinAt(tick),
+    })),
     0,
     seconds,
     1e-6,
@@ -202,13 +240,13 @@ export const recordedThrow = (
           : at[1] + ((t - ground) / (seconds - ground)) * (glove[1] - end[1]);
     return { t: t0 + k * (t1 - t0), at: onField([shift(0), height, shift(2)]) };
   });
-  // The recorded arc is that of a ball without spin at an even pace. The ends stay.
+  // An arc of the older engines is that of a ball without spin at an even pace. The ends stay.
   const lands = t0 + (Math.min(ground, seconds) / seconds) * (t1 - t0);
   const landing = adjusted.findLast(({ t }) => t <= lands + 1e-6)!;
   const carry = throwCarry(hand, landing.at, lands - t0);
   const spin = backspin(hand, landing.at, lands - t0);
   const carried = adjusted.map(({ t, at }): BallKey => {
-    const bend = t < lands ? ((t - t0) * (lands - t)) / 2 : 0;
+    const bend = !path.spins && t < lands ? ((t - t0) * (lands - t)) / 2 : 0;
     return bend
       ? { t, at: onField([0, 1, 2].map((n) => at[n] - carry[n] * bend) as unknown as Vec3) }
       : { t, at };
@@ -220,7 +258,8 @@ export const recordedThrow = (
       segment.accel = smoothly([start, next, carried[i + 2]]).accel;
     else if (i && keys[i + 1].t <= ground)
       segment.accel = smoothly([carried[i - 1], start, next]).accel;
-    if (next.t <= lands + 1e-6) segment.spin = spin;
+    if (path.spins) segment.spin = keys[i].spin;
+    else if (next.t <= lands + 1e-6) segment.spin = spin;
     return { ...segment, continuation: i ? keys[i].t !== ground : undefined };
   });
 };

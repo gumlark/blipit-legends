@@ -1,6 +1,7 @@
 import { expect, type Page, test } from "@playwright/test";
 
 import {
+  createAutogenSeason,
   importTeamsFixture,
   resetAppState,
   startGameViaPlayBall,
@@ -50,6 +51,34 @@ withCable(
     await startGameViaPlayBall(page, { seed: "offline-physics" });
     await waitForLogLines(page, 3);
     expect(responses).toContain(true);
+  },
+);
+
+withCable(
+  "skipped league games are played in their worker offline, the first time too",
+  { tag: "@desktop-only" },
+  async ({ page, context, cable }) => {
+    // Disable the browser's HTTP cache so it cannot cover for a missing precache entry.
+    await context.route("**/no-such-file", (route) => route.continue());
+    const warnings: string[] = [];
+    page.on("console", (message) => {
+      if (/played on the page/.test(message.text())) warnings.push(message.text());
+    });
+    await resetAppState(page);
+    await page.evaluate(() => navigator.serviceWorker.ready.then(() => true));
+    await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
+    await createAutogenSeason(page);
+    expect(page.workers().map((worker) => worker.url())).not.toContainEqual(
+      expect.stringContaining("playSkippedGames"),
+    );
+
+    await cable.unplug();
+    await context.setOffline(true);
+    const started = page.waitForEvent("worker", (worker) => /playSkippedGames/.test(worker.url()));
+    await page.getByTestId("simulate-day-button").click();
+    await started;
+    await expect(page.getByText("Day 2 / 14")).toBeVisible({ timeout: 30_000 });
+    expect(warnings).toEqual([]);
   },
 );
 

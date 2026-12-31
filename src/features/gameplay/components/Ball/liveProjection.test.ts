@@ -58,7 +58,7 @@ it("follows a taken pitch from measured release to the centre of the plate in re
 
 // Play on until the public physics engine gives somebody a line-drive double.
 async function lineDriveDouble() {
-  const game = startEngineGame(37, {}, await loadGameEngine());
+  const game = startEngineGame(23, {}, await loadGameEngine());
   const isDouble = (event?: PlayEvent) =>
     event?.kind === "pitch" && event.contact === "line_drive" && event.result === "double";
   for (let i = 0; i < 400 && !isDouble(game.events().at(-1)); i++) game.pitch();
