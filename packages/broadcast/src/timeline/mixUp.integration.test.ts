@@ -35,14 +35,17 @@ let live: PlayScript[] = [];
 beforeAll(async () => {
   for (const event of await recordedPlay("mix-ups"))
     scripts.push(buildPlayScript(event, { stage: null, pacing: "realistic" }));
-  for (let seed = FIRST; seed < FIRST + GAMES && !live.length; seed++) {
+});
+// One game a step, because the limit on a step also has to hold on slow machines.
+for (let seed = FIRST; seed < FIRST + GAMES; seed++)
+  beforeAll(async () => {
+    if (live.length) return;
     const played = (await playEngineGame(seed)).filter(fellIn);
     live = played
       .map((event) => buildPlayScript(event, { stage: null, pacing: "realistic" }))
       .filter((script) => doing(script, ASKS).length > 0);
-  }
-  scripts.push(...live);
-});
+    scripts.push(...live);
+  });
 
 it("is looked at in a game played now, not only in saved plays", () => {
   expect(live.length).toBeGreaterThan(0);

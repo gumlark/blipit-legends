@@ -22,11 +22,11 @@ for (const seed of [4, 3, 5]) {
   beforeAll(async () => {
     events = await playPitches(seed, { lefties: true });
   });
-  beforeAll(() => {
-    replayed.push(
-      ...filmPitches(events, (event) => isReplayed(event) && (seed === 4 || isWide(event))),
-    );
-  });
+  const wanted = (event: PitchEvent) => isReplayed(event) && (seed === 4 || isWide(event));
+  for (const half of [0, 1])
+    beforeAll(() => {
+      replayed.push(...filmPitches(events, (e) => e.inning % 2 === half && wanted(e)));
+    });
 }
 
 it.each(Object.entries(SCREENS))("shows zone, pitch and hitter close up (%s)", (name, aspect) => {

@@ -13,23 +13,25 @@ const batterOf = (event: PlayEvent) => ("batterId" in event ? event.batterId : n
 
 /** The first inning, every later hitter's first pitch until the fourth, and then the first of each half. */
 const plays: PlayScript[] = [];
-const film = (from: number, to: number) => {
-  const { events } = playGame(42);
-  const comesUp = new Set(
-    events.filter((event, i) => {
-      const last = events[i - 1];
-      return !last || last.battingTeam !== event.battingTeam || batterOf(last) !== batterOf(event);
-    }),
+let events: PlayEvent[];
+let wanted: PlayEvent[];
+beforeAll(() => {
+  events = playGame(42).events;
+  const opens = (event: PlayEvent, i: number) => events[i - 1]?.battingTeam !== event.battingTeam;
+  const comesUp = (event: PlayEvent, i: number) =>
+    opens(event, i) || batterOf(events[i - 1]) !== batterOf(event);
+  wanted = events.filter(
+    (event, i) => event.inning === 1 || (event.inning < 4 ? comesUp(event, i) : opens(event, i)),
   );
-  const opens = new Set(events.filter((e, i) => events[i - 1]?.battingTeam !== e.battingTeam));
-  const isShown = (event: PlayEvent) =>
-    event.inning === 1 || opens.has(event) || (event.inning < 4 && comesUp.has(event));
-  plays.push(...filmWhere(events, (e) => e.inning >= from && e.inning <= to && isShown(e)));
-};
-// A few innings a step, so that no step is long on a slow computer.
-beforeAll(() => film(1, 1));
-beforeAll(() => film(2, 3));
-beforeAll(() => film(4, 99));
+});
+// A part at a time, so that no step is long on a slow computer.
+const PARTS = 8;
+for (let part = 0; part < PARTS; part++)
+  beforeAll(() => {
+    const size = Math.ceil(wanted.length / PARTS);
+    const now = new Set(wanted.slice(part * size, (part + 1) * size));
+    plays.push(...filmWhere(events, (event) => now.has(event)));
+  });
 
 /** Tallest a card gets, and the controls below it, in CSS pixels. The browser tests hold it to this. */
 const CARD_AND_CONTROLS = { phone: 138, wide: 150 };
@@ -90,6 +92,7 @@ it.each([
       }
     });
   }
+  expect(plays.length).toBe(wanted.length);
   expect(looks).toBeGreaterThan(50);
   expect(covered.slice(0, 10)).toEqual([]);
 });

@@ -27,15 +27,12 @@ const filmOf = (events: PlayEvent[], i: number, pacing: Pace) =>
   filmPlays(events.slice(Math.max(0, i - 1), i + 1), pacing).pop()!;
 
 /** Films of the plays that these tests look at. The others only take their usual time. */
-const airGame = (seed: number, pacing: Pace, style: "television" | "radio") => {
-  const { initial, events } = game(seed);
-  const scripts = events.map((event, i) =>
-    isSubstitution(event) || (event.kind === "pitch" && event.runs > 0)
-      ? filmOf(events, i, pacing)
-      : timedScript(event, events[i - 1], pacing),
-  );
-  return airScripts(scripts, initial, { pacing, style });
-};
+const filmHalf = (seed: number, half: number, pacing: Pace) =>
+  game(seed).events.flatMap((event, i, events) => {
+    if (Math.floor((2 * i) / events.length) !== half) return [];
+    const isLookedAt = isSubstitution(event) || (event.kind === "pitch" && event.runs > 0);
+    return [isLookedAt ? filmOf(events, i, pacing) : timedScript(event, events[i - 1], pacing)];
+  });
 /** Enough to find a beat that went wrong. */
 const inWords = ({ event, request, lines }: AiredBeat) =>
   `#${event.seq} ${request.available.toFixed(1)} s: ${lines.map(({ text }) => text).join(" / ")}`;
@@ -106,11 +103,15 @@ describe.each(PACES)("the usual times of the picture, at the %s pace", (pacing) 
 
 describe.each(PACES)("the booth on the air, at the %s pace", (pacing) => {
   const beats: AiredBeat[] = [];
-  // One game a step, so that no step is long on a slow computer.
-  for (const seed of SEEDS)
+  const style = pacing === "brisk" ? "radio" : "television";
+  // Half a game a step, so that no step is long on a slow computer.
+  for (const seed of SEEDS) {
+    const scripts: PlayScript[] = [];
+    for (const half of [0, 1]) beforeAll(() => void scripts.push(...filmHalf(seed, half, pacing)));
     beforeAll(() => {
-      beats.push(...airGame(seed, pacing, pacing === "brisk" ? "radio" : "television"));
+      beats.push(...airScripts(scripts, game(seed).initial, { pacing, style }));
     });
+  }
 
   it("announces every new pitcher and pinch-hitter only once", () => {
     expect(beats.some(({ event }) => event.kind === "defensive_shift")).toBe(false);
