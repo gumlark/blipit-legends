@@ -224,6 +224,16 @@ export const isAtFence = (spot: GroundSpot, park?: Ballpark): boolean =>
 const SURELY_IN = 100;
 export const isSurelyIn = (x: number, z: number, park?: Ballpark): boolean =>
   !profile(park) && -z >= Math.abs(x) && x * x + z * z < SURELY_IN * SURELY_IN;
+/** A local plane for a shove within one stride of the fence or a rail. */
+export const wallForContact = (spot: GroundSpot, park?: Ballpark) => {
+  if (isSurelyIn(spot[0], spot[1], park)) return;
+  const gap = roomAt(spot, park) - CLEARANCE;
+  if (gap > 1) return;
+  const normal = intoWall(spot, park);
+  const at: GroundSpot = [spot[0] + normal[0] * gap, spot[1] + normal[1] * gap];
+  return { at, normal };
+};
+
 /** The nearest place inside the wall, with room for a person. */
 export const insidePark = (spot: GroundSpot, park?: Ballpark): GroundSpot => {
   if (isSurelyIn(spot[0], spot[1], park)) return spot;

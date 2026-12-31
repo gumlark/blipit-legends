@@ -13,6 +13,7 @@ import {
   wallHeight,
 } from "./field";
 import { lungeReach, REACH } from "./move";
+import { wallForContact } from "./park";
 
 const park: Ballpark = {
   fence: [
@@ -27,6 +28,18 @@ const pole = (hand: number, up: number, out = 0): GroundSpot => [
   (out - up) * Math.SQRT1_2,
 ];
 describe("a fair wall supplied by the host", () => {
+  it("gives a collision the local limit for a player's centre only near the wall", () => {
+    expect(wallForContact([0, -60])).toBeUndefined();
+    expect(wallForContact([0, -60], park)).toBeUndefined();
+    const wall = wallForContact([0, -121])!;
+    expect(wall.at[0]).toBeCloseTo(0, 6);
+    expect(wall.at[1]).toBeCloseTo(-121.52, 6);
+    expect(wall.normal[1]).toBeCloseTo(-1, 6);
+    const corner = wallForContact([0, -89.6], park)!;
+    expect(corner.at[1]).toBeCloseTo(-89.6, 6);
+    expect(corner.normal[0]).toBeGreaterThan(0);
+  });
+
   it("rejects the whole profile even if only a later section is malformed", () => {
     const broken: unknown[] = [
       [],

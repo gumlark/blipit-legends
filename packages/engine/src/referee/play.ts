@@ -343,7 +343,12 @@ const peopleMeet = (
     })),
   ];
   // Somebody who has just reached a bag, or stands on one, keeps it.
-  const pushed = bump(hands.physics, people, (r) => isOnBag(r.along) || crossingFirst(r));
+  const pushed = bump(
+    hands.physics,
+    people,
+    (r) => isOnBag(r.along) || crossingFirst(r),
+    hands.weather?.park,
+  );
   for (const { who, change, push, by } of pushed) {
     const last = who.pushed && who.pushed.tick >= play.tick - 2 ? who.pushed : null;
     const since = last?.since ?? play.tick;

@@ -70,6 +70,34 @@ describe("people who run into each other", () => {
     expect(after[1]!.velocity[0]).toBeGreaterThan(0);
   });
 
+  it("lets a wall resist a blow without counting its reaction as a player hit", () => {
+    const moving = man(-0.43, 7, 110);
+    const pinned = man(0, 0, 75);
+    pinned.wall = { at: [0, 0], normal: [1, 0] };
+    const [a, b] = jostle(R, [moving, pinned], 0.02);
+    expect([a!.by, b!.by]).toEqual([1, 0]);
+    expect(b!.at[0]).toBeLessThan(0.001);
+    expect(b!.at[0] - a!.at[0]).toBeGreaterThan(0.309);
+    expect(Math.abs(b!.velocity[0])).toBeLessThan(0.1);
+    // Compare only the impulses the two players exert on each other.
+    expect(b!.push![0]).toBeGreaterThan(4);
+    expect(b!.push![0] * pinned.mass).toBeCloseTo((7 - a!.velocity[0]) * moving.mass, 1);
+  });
+
+  it("slides along a diagonal wall without hitting a neighbour on a different panel", () => {
+    const n = Math.SQRT1_2;
+    const first = man(0, 6);
+    first.wall = { at: [0, 0], normal: [n, n] };
+    const next = man(0, 6, 95, 1);
+    next.wall = { at: [1, 1], normal: [1, 0] };
+    const after = jostle(R, [first, next], 0.02);
+    expect(after.map((p) => p.by)).toEqual([null, null]);
+    expect(after[0]!.push).toBeUndefined();
+    expect(after[0]!.velocity[0]).toBeCloseTo(3, 1);
+    expect(after[0]!.velocity[1]).toBeCloseTo(-3, 1);
+    expect(after[1]!.velocity).toEqual([6, 0]);
+  });
+
   it("gives the same answer each time", () => {
     const people = [man(-0.42, 7), man(0, 0, 90, 0.1), man(0.3, -2, 100, -0.1)];
     expect(jostle(R, people, 0.1)).toEqual(jostle(R, people, 0.1));

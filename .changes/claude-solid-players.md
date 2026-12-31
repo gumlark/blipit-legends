@@ -3,6 +3,7 @@ level: minor
 ---
 
 - Fielders leave room on the base path. When players collide, the heavier one keeps more speed and both can go down. In a pileup, the game records who made direct contact with each player.
+- When one outfielder knocks another into the fence, the wall stops them there and the game still records who hit whom.
 - A player's weight and build show in how fast he starts, stops and turns. Two players with the same speed rating still reach the same top speed.
 - Up close, a heavy player's belly gives a little under the jersey with every step, start and stop.
 - Players need a few steps to stop from a full run, slow down for tight turns and pick up rolling balls on the run.

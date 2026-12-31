@@ -1,9 +1,17 @@
-import type { BodyMeasurements, FielderNow, GroundSpot, PlayerId, RunnerNow } from "../contract";
+import type {
+  Ballpark,
+  BodyMeasurements,
+  FielderNow,
+  GroundSpot,
+  PlayerId,
+  RunnerNow,
+} from "../contract";
 import { clamp, hypot } from "../math";
 import { TICKS } from "./ball";
 import type { BatPhysics } from "./batPhysics";
 import { LEG, onPath } from "./field";
 import { CLEAR } from "./giveWay";
+import { insidePark, wallForContact } from "./park";
 import { slidePoint } from "./slide";
 
 /** Somebody's trunk from above, for when he runs into somebody. */
@@ -116,6 +124,7 @@ export const bump = (
   physics: Pick<BatPhysics, "jostle">,
   people: readonly Person[],
   settled: (r: RunnerNow) => boolean,
+  park?: Ballpark,
 ): Bump[] => {
   if (!physics.jostle) return [];
   const spots = people.map(
@@ -152,7 +161,12 @@ export const bump = (
       ],
     );
     const after = physics.jostle(
-      group.map((g, k) => ({ ...people[g]!.trunk, at: starts[k]!, velocity: velocities[k]! })),
+      group.map((g, k) => ({
+        ...people[g]!.trunk,
+        at: starts[k]!,
+        velocity: velocities[k]!,
+        wall: isRunner(people[g]!) ? undefined : wallForContact(spots[g]!, park),
+      })),
       1 / TICKS,
     );
     group.forEach((g, k) => {
@@ -162,12 +176,13 @@ export const bump = (
       // an untouched player's path, pace or identity in the play log.
       if (partner === null) return;
       const [vx, vz] = velocity;
-      const push: GroundSpot = [vx - velocities[k]![0], vz - velocities[k]![1]];
+      const push: GroundSpot = after[k]!.push ?? [vx - velocities[k]![0], vz - velocities[k]![1]];
       const change = hypot(...push);
       const by = people[group[partner]!]!.who.id;
       if (change > 0) bumps.push({ who: p.who, by, change, push });
       if (!isRunner(p)) {
-        [p.who.x, p.who.z] = at;
+        // Remove solver slop against the exact park shape, including corners.
+        [p.who.x, p.who.z] = insidePark(at, park);
         [p.who.vx, p.who.vz] = velocity;
         return;
       }

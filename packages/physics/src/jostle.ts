@@ -1,4 +1,4 @@
-import type { World } from "@dimforge/rapier3d-compat";
+import type { Collider, World } from "@dimforge/rapier3d-compat";
 
 import type { Rapier } from "./ballFlight";
 import { pushOf } from "./contact";
@@ -9,6 +9,8 @@ export interface Upright {
   at: readonly [x: number, z: number];
   velocity: readonly [x: number, z: number];
   mass: number;
+  /** Limiting centre and unit outward normal at a fixed obstacle. */
+  wall?: { at: readonly [number, number]; normal: readonly [number, number] };
   /** Bones and muscle: nothing gets in there. In metres from the middle. */
   core: number;
   /** Metres of skin, fat and cloth around that, which give way and push back. */
@@ -18,6 +20,8 @@ export interface Upright {
 export interface Jostled {
   /** Index of the strongest direct contact in the input group. */
   by: number | null;
+  /** Velocity change from people alone when a wall also pushed back, in m/s. */
+  push?: [x: number, z: number];
   at: [x: number, z: number];
   velocity: [x: number, z: number];
 }
@@ -69,7 +73,8 @@ export const jostle = (R: Rapier, people: readonly Upright[], seconds: number): 
   try {
     const steps = Math.max(1, Math.round(seconds * HZ));
     world.timestep = seconds / steps;
-    const bodies = people.map(({ at, velocity, mass, core }) => {
+    const walls: { i: number; edge: Collider; impulse: number }[] = [];
+    const bodies = people.map(({ at, velocity, mass, core, wall }, i) => {
       const body = world.createRigidBody(
         R.RigidBodyDesc.dynamic()
           .setCanSleep(false)
@@ -78,12 +83,39 @@ export const jostle = (R: Rapier, people: readonly Upright[], seconds: number): 
           .enabledTranslations(true, false, true)
           .lockRotations(),
       );
+      // Bit zero for people, one further bit per person (at most thirteen).
+      // Only he meets his own tangent. A neighbour may be wider, or round a corner.
+      const mask = wall ? 1 << (i + 1) : 0;
       world.createCollider(
-        R.ColliderDesc.ball(core).setMass(mass).setRestitution(0).setFriction(RUB),
+        R.ColliderDesc.ball(core)
+          .setMass(mass)
+          .setRestitution(0)
+          .setFriction(RUB)
+          .setCollisionGroups((1 << 16) | 1 | mask),
         body,
       );
+      if (wall) {
+        const [nx, nz] = wall.normal;
+        const plane = new R.HalfSpace({ x: -nx, y: 0, z: -nz });
+        const edge = world.createCollider(
+          new R.ColliderDesc(plane)
+            .setTranslation(wall.at[0] + core * nx, 0, wall.at[1] + core * nz)
+            .setFriction(0)
+            .setFrictionCombineRule(R.CoefficientCombineRule.Multiply)
+            .setRestitution(0)
+            .setCollisionGroups((mask << 16) | 1),
+        );
+        walls.push({ i, edge, impulse: 0 });
+      }
       return body;
     });
+    // A player pinned between two hard surfaces needs both contacts solved together.
+    if (walls.length) {
+      world.numInternalPgsIterations = 4;
+      // Cover one 1 ms step at 12 m/s so a pinned body needn't sink into the fence
+      // before the solver feels the second contact.
+      world.integrationParameters.normalizedPredictionDistance = 0.012;
+    }
     const pairs = bodies.flatMap((one, i) =>
       bodies.slice(i + 1).map((other, k) => {
         const [a, b] = [people[i]!, people[i + 1 + k]!];
@@ -119,6 +151,8 @@ export const jostle = (R: Rapier, people: readonly Upright[], seconds: number): 
         return [world.createImpulseJoint(spring, one, other, true)];
       });
       world.step();
+      for (const wall of walls)
+        wall.impulse += pushOf(world, bodies[wall.i]!.collider(0), wall.edge);
       for (const pair of pairs) {
         // Once a pair has touched, only a group of three or more needs a rank.
         if (pairs.length > 1 || !pair.impulse) pair.impulse += pushOf(world, pair.left, pair.right);
@@ -126,10 +160,23 @@ export const jostle = (R: Rapier, people: readonly Upright[], seconds: number): 
       for (const spring of springs) world.removeImpulseJoint(spring, true);
     }
     const by = partners(bodies.length, pairs);
-    return bodies.map((body, i) => {
+    const result = bodies.map((body, i): Jostled => {
       const [at, velocity] = [body.translation(), body.linvel()];
       return { at: [at.x, at.z], velocity: [velocity.x, velocity.z], by: by[i]! };
     });
+    for (const { i, impulse } of walls) {
+      const hit = result[i]!;
+      if (hit.by === null || !impulse) continue;
+      // A wall can stop a player or hold him still against a hard blow.
+      // Subtract its inward impulse before attributing a fall to his neighbour.
+      const { velocity, mass, wall } = people[i]!;
+      const [nx, nz] = wall!.normal;
+      hit.push = [
+        hit.velocity[0] - velocity[0] + (nx * impulse) / mass,
+        hit.velocity[1] - velocity[1] + (nz * impulse) / mass,
+      ];
+    }
+    return result;
   } finally {
     world.free();
   }

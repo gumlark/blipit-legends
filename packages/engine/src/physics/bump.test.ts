@@ -151,6 +151,27 @@ describe("a chain of contacts", () => {
     expect(people[1]!.who.vx).toBe(0);
   });
 
+  it("counts the player's blow even when the wall takes up his neighbour's speed", () => {
+    const pair = [0, 0.37].map((x, i) => ({
+      who: { ...fielder(x, -121.52), id: `f${i}` },
+      trunk: trunkOf(),
+    }));
+    const pinned: Pick<BatPhysics, "jostle"> = {
+      jostle: (players) =>
+        players.map(({ at, wall }, i) => {
+          expect(wall).toBeDefined();
+          return { at: [...at], by: 1 - i, velocity: [0, 0], push: [0, i === 0 ? -5 : 5] };
+        }),
+    };
+    const hits = bump(pinned, pair, () => false);
+    expect(hits.map(({ by, change }) => [by, change])).toEqual([
+      ["f1", 5],
+      ["f0", 5],
+    ]);
+    expect(pair[0]!.who.vz).toBe(0);
+    expect(pair[1]!.who.z).toBeGreaterThan(-121.52);
+  });
+
   it("keeps the engine path when there was no contact, even with solver rounding", () => {
     const people = three();
     const noTouch: Pick<BatPhysics, "jostle"> = {
