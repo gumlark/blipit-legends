@@ -7,6 +7,7 @@ import {
   introButton,
   loadFixture,
   resetAppState,
+  setFixturePacing,
   showEveryPitch,
   startGameViaPlayBall,
   waitForLogLines,
@@ -115,20 +116,19 @@ test.describe("Smoke", () => {
   );
 
   test(
-    "autoplay runs a full game from seed to FINAL (freeze regression)",
+    "autoplay runs on from the eighth inning to FINAL (freeze regression)",
     { tag: "@desktop-only" },
     async ({ page }) => {
-      // Exercises the full autoplay path from a fresh game to FINAL so CI catches any
-      // scheduler freeze regression. Desktop-only to keep CI time reasonable.
-      test.setTimeout(180_000);
+      // Exercises the autoplay path to FINAL so CI catches any scheduler freeze regression.
+      // The last innings are enough for that. Whole games play in broadcast-games.spec.ts.
 
       // Exercise the Director and the next-pitch scheduler on every play.
       // There are no screenshots, voice checks or human decisions in this game.
       await fastForward(page);
       await page.addInitScript(() => localStorage.setItem("_e2eNoInningPause", "1"));
-      // A game of usual length: a high-scoring one takes almost half as long again. If a new
-      // engine makes this one long, take a seed whose game is short, not a longer timeout.
-      await startGameViaPlayBall(page, { seed: "smoke-final4", pacing: "fast" });
+      await resetAppState(page);
+      await setFixturePacing(page, "fast");
+      await loadFixture(page, "pr-regression-inning8-save.json", "pr-regression-teams.json");
 
       // Expand the play-by-play log so [data-log-index] elements are in the DOM.
       // Without this the log is collapsed and the stall watchdog below always sees
@@ -138,8 +138,6 @@ test.describe("Smoke", () => {
       // Wait for FINAL with a progress watchdog that distinguishes a slow CI runner
       // from a frozen game. If no new log lines appear for 15 s, fail immediately with
       // actionable diagnostics so the failure is easy to triage.
-      // Combined with the 20 s waitForLogLines above, 160 s stays within the 180 s
-      // test.setTimeout budget.
       let lastLogCount = 0;
       let lastLogChangeTime = Date.now();
       await expect(async () => {
@@ -162,7 +160,7 @@ test.describe("Smoke", () => {
           );
         }
         throw new Error("FINAL not yet visible");
-      }).toPass({ timeout: 160_000, intervals: [500] });
+      }).toPass({ timeout: 60_000, intervals: [500] });
 
       await expect(page.getByTestId("bug-final")).toHaveText(/^FINAL(?:\/\d+)?$/);
       await expect(page.getByTestId("score-table")).toBeVisible();
