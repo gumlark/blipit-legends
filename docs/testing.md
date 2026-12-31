@@ -27,7 +27,7 @@ Follows the [test pyramid](https://martinfowler.com/bliki/TestPyramid.html): man
 - `src/test/no3D.ts` fails a unit test of the app or the broadcast package that loads Three.js or Rapier. `scripts/unit-tests-with-3d.json` lists the older files that still do. The list may only get shorter: a test fails when a file on it no longer needs to be there.
 - `scripts/slowUnitTests.ts` prints the slowest unit test files after every run, and fails the run on GitHub when a file goes over its limit. Mock what makes it slow, or cut it in two.
 - The commit hook runs every unit test that a change can reach, and names the integration tests it leaves to GitHub.
-- The coverage limits in each `vitest.config.ts` hold for unit and integration tests together. GitHub counts them after each merge.
+- Coverage counts the unit tests only. Integration tests pass or fail, and have no part in it. The limits in each `vitest.config.ts` (the app's are in `vite.config.ts`) hold on every pull request. Each starts at what the unit tests really reach and only goes up, when a change adds tests. The app's goal is 85% of lines.
 - `scripts/what-to-check.mjs` decides which tests a pull request runs, and `scripts/integration-tests.mjs` deals the integration tests out over several machines. `src/__tests__/test-parts.test.ts` checks that each of them runs exactly once.
 
 The packages have the same two endings. In `scene3d` a unit test may use Three.js for sums with vectors, but builds no whole player, park or crowd.

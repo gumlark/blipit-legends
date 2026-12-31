@@ -82,7 +82,7 @@ yarn lint:fix      # ESLint with auto-fix (also sorts imports)
 yarn format        # Prettier (run before every commit)
 yarn typecheck     # TypeScript check for src/
 yarn test          # Vitest (unit and integration tests)
-yarn test:coverage # Unit and integration tests with coverage report
+yarn test:coverage # The app's unit tests with coverage, held to its limits
 yarn packages:typecheck # Package type-checks through Turborepo
 yarn packages:test # Package tests through Turborepo
 yarn packages:check # Package type-checks + tests through Turborepo

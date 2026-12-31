@@ -1,18 +1,14 @@
 import { distance, HOME, SECOND } from "@blipit/scene3d/field/geometry";
 import { getMotionInfo } from "@blipit/scene3d/motion";
-import { sampleActor, toWorld } from "@blipit/scene3d/timeline/sampling";
-import type { ActorTrack } from "@blipit/scene3d/timeline/types";
 import { currentMovement } from "@feat/gameplay/engineAdapter/physics";
 import { expect, it } from "vitest";
 
-import { makeMatchupState } from "@test/helpers/broadcast";
 import { recordedGame } from "@test/helpers/recordedGame";
 
-import { runBases } from "./baserunning";
 import { buildPlayScript } from "./buildScript";
 import { wayOf } from "./followTrack";
 import { TICKS } from "./recordedBall";
-import { ScriptDraft } from "./scriptDraft";
+import { hips, speeds } from "./runnerContinuity.testHelper";
 
 const play = async (seed: number, pitch: number, kind: "pitch" | "steal" = "pitch") => {
   const event = (await recordedGame(seed, pitch)).findLast((e) => e.kind === kind);
@@ -30,24 +26,6 @@ const play = async (seed: number, pitch: number, kind: "pitch" | "steal" = "pitc
     track: event.recorded.track,
     result: event.kind === "pitch" ? event.result : null,
   };
-};
-
-// Measure the body, including the travel built into the break and the slide.
-// Those clips hand off to the next root at the same instant.
-const hips = (actor: ActorTrack, t: number) => {
-  const { root, scale, pose } = sampleActor(actor, t);
-  const [x, , z] = toWorld(root, scale, pose.pelvis);
-  return [x, z] as const;
-};
-const speeds = (actor: ActorTrack, from: number, to: number, dt = 1 / TICKS) => {
-  const values: number[] = [];
-  let last = hips(actor, from);
-  for (let i = 1; from + i * dt <= to + 1e-6; i++) {
-    const now = hips(actor, from + i * dt);
-    values.push(distance(last, now) / dt);
-    last = now;
-  }
-  return values;
 };
 
 it("runs through first on an ordinary groundout, then slows down", async () => {
@@ -80,47 +58,6 @@ it.each([
   },
   45000,
 );
-
-it("keeps the last stride into a headfirst slide at fractional script times", () => {
-  // A shortened recording of 32/298. Adding the duration to the start
-  // can put the final run key just past takeoff through roundoff.
-  const draft = new ScriptDraft(makeMatchupState());
-  const runner = draft.add({
-    role: "runner_1",
-    team: 0,
-    playerId: "A1",
-    side: "R",
-    at: [17, -21.8],
-    yaw: -1,
-    idle: "runner_lead",
-    equipment: { glove: "none", head: "helmet" },
-  });
-  const zero = 7.34;
-  runBases(draft, "runner_1", {
-    from: 0,
-    to: 2,
-    finish: "slide",
-    start: zero + 0.7,
-    arrive: zero + 447 / TICKS,
-    recordedSlide: {
-      zero,
-      track: {
-        runner: "A1",
-        bag: 3,
-        kind: "head",
-        start: 433,
-        way: 1,
-        points: [
-          [433, -1745, -2133],
-          [446, -1884, -1986],
-          [447, -1885, -1985],
-        ],
-      },
-    },
-  });
-  const dive = runner.track.segments.find((s) => s.motion === "slide_head")!.t0;
-  expect(Math.min(...speeds(runner.track, dive - 0.2, dive + 0.1, 0.05))).toBeGreaterThan(5);
-});
 
 it("brakes toward first on a quick lineout before turning back to the dugout", async () => {
   const { actors, zero, result } = await play(5, 108);

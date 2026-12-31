@@ -109,7 +109,7 @@ jobs:
       # Vitest leaves a processor free of its own accord, which here is one of four doing nothing.
       - name: Test
         run: >-
-          node scripts/unit-tests.mjs --maxWorkers=4 --minWorkers=4
+          node scripts/unit-tests.mjs --coverage --maxWorkers=4 --minWorkers=4
           --reporter=default --reporter=github-actions
 
   # These play whole games and seasons, or measure real models and physics. A pull request runs only those that import something it changed, once it has
@@ -151,52 +151,8 @@ jobs:
         run: >-
           node scripts/integration-tests.mjs ${{ matrix.part }}
           ${{ needs.select.outputs.integration == 'changed' && '--changed=HEAD^1' || '' }}
-          ${{ github.event_name != 'pull_request' && '--long' || '' }}
           --maxWorkers=4 --minWorkers=4
           --reporter=default --reporter=github-actions
-
-  # The coverage limits hold for unit and integration tests together. Counting makes them slower, so it
-  # is done after a merge, where nobody waits, and those tests don't run again beside it.
-  coverage:
-    name: coverage (${{ matrix.folders }})
-    needs: [select]
-    if: github.event_name != 'pull_request' && needs.select.outputs.docs_only != 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 60
-    permissions:
-      contents: read
-    strategy:
-      fail-fast: false
-      matrix:
-        folders: [app, broadcast, engine, analytics league physics scene3d]
-
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Use Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version-file: .nvmrc
-
-      - name: Enable Corepack
-        run: corepack enable
-
-      - name: Install dependencies
-        uses: ./.github/actions/yarn-install
-
-      - name: Test and count
-        run: >-
-          node scripts/unit-tests.mjs --count ${{ matrix.folders }}
-          --maxWorkers=4 --minWorkers=4 --reporter=default --reporter=github-actions
-
-      - name: Upload coverage report
-        if: always() && matrix.folders == 'app'
-        uses: actions/upload-artifact@v4
-        with:
-          name: coverage-report
-          path: src/coverage/
-          retention-days: 30
 
   packages:
     name: types and build
@@ -236,7 +192,7 @@ jobs:
   # "build", a pull request that leaves draft could merge before they have run.
   build:
     name: ${{ github.event.pull_request.draft && 'build (draft, without the integration tests)' || 'build' }}
-    needs: [select, unit, integration, coverage, packages]
+    needs: [select, unit, integration, packages]
     # cancelled() refers to the workflow, not needs.*.result. An isolated dependency
     # cancellation still runs this gate and fails its shell checks.
     # This explicit status function overrides the implicit success() guard and keeps full-run
@@ -250,17 +206,15 @@ jobs:
       - name: The tests and the build have passed
         env:
           DRAFT: ${{ github.event.pull_request.draft == true }}
-          PULL_REQUEST: ${{ github.event_name == 'pull_request' }}
           DOCS_ONLY: ${{ needs.select.outputs.docs_only }}
           UNIT_NEEDED: ${{ needs.select.outputs.unit }}
           INTEGRATION_NEEDED: ${{ needs.select.outputs.integration }}
           SELECTION: ${{ needs.select.result }}
           UNIT: ${{ needs.unit.result }}
           INTEGRATION: ${{ needs.integration.result }}
-          COVERAGE: ${{ needs.coverage.result }}
           PACKAGES: ${{ needs.packages.result }}
         run: |
-          echo "Selection: $SELECTION, unit tests: $UNIT, integration tests: $INTEGRATION, coverage: $COVERAGE, types and build: $PACKAGES"
+          echo "Selection: $SELECTION, unit tests: $UNIT, integration tests: $INTEGRATION, types and build: $PACKAGES"
           test "$SELECTION" = success || exit 1
           expect() { test "$1" = "$2" || exit 1; }
           if [ "$UNIT_NEEDED" = none ]; then expect "$UNIT" skipped; else expect "$UNIT" success; fi
@@ -268,10 +222,5 @@ jobs:
             expect "$INTEGRATION" skipped
           else
             expect "$INTEGRATION" success
-          fi
-          if [ "$PULL_REQUEST" = true ] || [ "$DOCS_ONLY" = true ]; then
-            expect "$COVERAGE" skipped
-          else
-            expect "$COVERAGE" success
           fi
           if [ "$DOCS_ONLY" = true ]; then expect "$PACKAGES" skipped; else expect "$PACKAGES" success; fi

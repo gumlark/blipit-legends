@@ -1,1 +1,1 @@
-export const vitestRuns: (args: string[], long?: string[]) => Record<string, string[]>;
+export const vitestRuns: (args: string[]) => Record<string, string[]>;

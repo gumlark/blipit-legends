@@ -1,16 +1,20 @@
+import { existsSync } from "node:fs";
+import path from "node:path";
 import { describe, expect, it } from "vitest";
 
 import { deal, listTests, toTryAgain } from "../../scripts/browser-tests.mjs";
 import SECONDS from "../../scripts/integration-seconds.json";
 import {
   isIntegration,
-  isLong,
   listFiles,
   readSeconds,
   split,
   vitestRuns,
 } from "../../scripts/integration-tests.mjs";
 import { vitestRuns as unitRuns } from "../../scripts/unit-tests.mjs";
+import older from "../../scripts/unit-tests-with-3d.json";
+
+const ROOT = path.resolve(import.meta.dirname, "../..");
 
 const LONG = {
   "src/a.integration.test.ts": 50,
@@ -38,12 +42,6 @@ describe("the integration tests in parts", () => {
     });
   });
 
-  it("runs only the long ones on master, where the others are counted", () => {
-    const { app } = vitestRuns(["1/1", "--long"], LONG);
-    expect(app).toEqual(["run", "a.integration.test.ts", "c.integration.test.tsx"]);
-    expect(isLong("packages/engine/src/steps/pitching.integration.test.ts", 326)).toBe(false);
-  });
-
   it("runs nothing, rather than everything, for a part without files", () => {
     expect(vitestRuns(["2/2"], { "src/a.integration.test.ts": 50 })).toEqual({});
   });
@@ -66,29 +64,31 @@ describe("the integration tests in parts", () => {
 });
 
 describe("the unit tests", () => {
-  const long = ["src/a.integration.test.ts", "packages/broadcast/src/b.integration.test.ts"];
-
   it("run in every folder, without the integration tests", () => {
-    const runs = unitRuns(["--reporter=dot"], long);
+    const runs = unitRuns(["--coverage", "--reporter=dot"]);
     expect(Object.keys(runs)).toEqual(
       expect.arrayContaining(["app", "broadcast", "engine", "league", "physics", "scene3d"]),
     );
     for (const args of Object.values(runs)) {
       expect(args).toEqual([
-        ...["run", "--exclude=**/*.integration.test.{ts,tsx}", "--reporter=dot"],
+        "run",
+        "--exclude=**/*.integration.test.{ts,tsx}",
+        "--coverage",
+        "--reporter=dot",
       ]);
     }
   });
 
-  it("are counted together with all but the longest integration tests", () => {
-    expect(unitRuns(["--count", "app", "broadcast"], long)).toEqual({
-      app: ["run", "--coverage", "--exclude=a.integration.test.ts"],
-      broadcast: ["run", "--coverage", "--exclude=src/b.integration.test.ts"],
-    });
-  });
-
   it("refuse a folder without tests", () => {
-    expect(() => unitRuns(["gone"], long)).toThrow(/no unit tests/);
+    expect(() => unitRuns(["gone"])).toThrow(/no unit tests/);
+  });
+});
+
+describe("the older unit tests that load 3D", () => {
+  it("are still there, and never become more", () => {
+    expect(older.filter((file) => !existsSync(path.join(ROOT, file)))).toEqual([]);
+    // Lower this when you take a file off the list. New ones mock the 3D: docs/testing.md.
+    expect(older.length).toBeLessThanOrEqual(12);
   });
 });
 
