@@ -157,6 +157,10 @@ describe("nothing inside anything", () => {
     );
   const sum = (some: Touch[]): number => some.reduce((all, { seconds }) => all + seconds, 0);
 
+  it("finds arms that brush, so it would see one that goes through", () => {
+    expect(touches.length).toBeGreaterThan(50);
+  });
+
   it("nobody runs into the outfield fence, not even after a home run", () => {
     expect(parties).toBeGreaterThan(3);
     expect(told(touches.filter(({ kind }) => kind === "fence"))).toEqual([]);
