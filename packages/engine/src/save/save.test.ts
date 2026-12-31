@@ -60,11 +60,14 @@ describe("a saved game", () => {
     { engine: "8", continuedBy: ["9"] },
     { engine: "10", continuedBy: [] },
     { engine: "9", continuedBy: ["10"] },
+    { engine: "31", continuedBy: [] },
+    { engine: "30", continuedBy: ["31"] },
   ])(
     "records the installed revision once for a game started on $engine and continued by $continuedBy",
     (history) => {
       const running = startRunning(createGame(testSetup(37)));
       const saved = saveGame(keepUp(running, advance(running.game, { until: "pitch" })));
+      expect(saved.format).toBe(2);
       const old = {
         ...saved,
         engine: history.engine,
