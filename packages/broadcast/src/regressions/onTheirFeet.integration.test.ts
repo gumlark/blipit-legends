@@ -18,7 +18,16 @@ import type { PlayScript } from "../timeline/playScript";
 import { samplePair } from "../timeline/samples.testHelper";
 import type { Stage } from "../timeline/stage";
 import { holdsRunner, stageAfter } from "../timeline/stage";
-import { degreesBetween, distance, isShown, jointsOf, label, segmentAt } from "./games.testHelper";
+import {
+  degreesBetween,
+  distance,
+  isShown,
+  jointsOf,
+  type Kinds,
+  label,
+  pairsOf,
+  segmentAt,
+} from "./games.testHelper";
 
 /** Set to look at other games than usual, as in the other broadcast tests. */
 const OTHER_GAMES = Number(process.env.BROADCAST_SEED ?? 0);
@@ -249,8 +258,7 @@ const isInPlay = (event: PlayEvent): boolean =>
   event.kind === "pitch" && event.outcome === "in_play";
 const isHit = (event: PlayEvent): boolean =>
   event.kind === "pitch" && /^(single|double|triple)$/.test(event.result ?? "");
-/** What to look at in a game, and how many of each: most pitches show nothing that others don't. */
-const KINDS: [number, (event: PlayEvent) => boolean][] = [
+const KINDS: Kinds = [
   [4, ({ kind }) => kind === "steal"],
   [6, isThrownToFirst],
   [5, (event) => isInPlay(event) && holdsRunner(event.before)],
@@ -258,24 +266,14 @@ const KINDS: [number, (event: PlayEvent) => boolean][] = [
   // With nobody on, a catcher may stay down for his lob to the mound.
   [5, (event) => event.kind === "pitch" && !event.before.baseLayout.some(Boolean)],
 ];
-const pick = (events: PlayEvent[]): number[] => {
-  const left = KINDS.map(([count]) => count);
-  return events.flatMap((event, i) => {
-    const kinds = KINDS.flatMap(([, is], kind) => (is(event) ? [kind] : []));
-    if (i === 0 || !kinds.some((kind) => left[kind] > 0)) return [];
-    for (const kind of kinds) left[kind]--;
-    return [i];
-  });
-};
 
 // A step at a time, because the limit on a step also has to hold on slow machines.
 const PARTS = 5;
 for (const seed of [6, 37]) {
-  let pairs: PlayEvent[][] = [];
+  let pairs: ReturnType<typeof pairsOf> = [];
   beforeAll(async () => {
     await loadGameEngine();
-    const events = await playEngineGame(seed + OTHER_GAMES);
-    pairs = pick(events).map((i) => events.slice(i - 1, i + 1));
+    pairs = pairsOf(await playEngineGame(seed + OTHER_GAMES), KINDS);
   });
   for (let part = 0; part < PARTS; part++)
     beforeAll(() => pairs.filter((_, i) => i % PARTS === part).forEach(watchPair));

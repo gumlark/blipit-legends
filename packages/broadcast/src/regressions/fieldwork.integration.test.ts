@@ -6,13 +6,23 @@ import { solveTorso } from "@blipit/scene3d/motion/solver";
 import { rotate } from "@blipit/scene3d/motion/vec";
 import { handPoint, sampleActor, sampleRoot, toWorld } from "@blipit/scene3d/timeline/sampling";
 import type { ActorSegment, ActorTrack } from "@blipit/scene3d/timeline/types";
+import type { PlayEvent } from "@feat/gameplay/context/playEvents";
+import { battedBallOf } from "@feat/gameplay/context/playEvents";
 import { beforeAll, expect, it } from "vitest";
 
-import { takeTurn } from "@test/helpers/takeTurn";
+import { playGame } from "@test/helpers/broadcast";
 
 import { bagSpot } from "../timeline/fielding";
 import type { PlayScript } from "../timeline/playScript";
-import { degreesBetween, distance, filmGame, jointsOf, label } from "./games.testHelper";
+import {
+  degreesBetween,
+  distance,
+  film,
+  jointsOf,
+  type Kinds,
+  label,
+  pairsOf,
+} from "./games.testHelper";
 
 const FRAME = 1 / 60;
 const FIELDER = /^(P|C|[123]B|SS|[LCR]F)$/;
@@ -217,9 +227,7 @@ const watch = (script: PlayScript, track: ActorTrack): void =>
     if (motion === "field_tag") add(drops, fastest(track, ["hips"], [t0, t1]));
     if (motion === "field_throw") {
       add(strides, fastest(track, ["l", "r"], [t0, t0 + 0.6]));
-      const [before] = track.segments.slice(Math.max(0, i - 1));
-      if (t0 < 5 && /^(walk|jog|run)$/.test(before.motion))
-        add(stops, sampleRoot(track, t0 - 0.05).speed);
+      if (t0 < 5 && i > 0) add(stops, sampleRoot(track, t0 - 0.05).speed);
     }
     if (motion === "field_pivot") {
       watchPivot(script, track, seg);
@@ -232,57 +240,87 @@ const watch = (script: PlayScript, track: ActorTrack): void =>
       add(brakes, sampleRoot(track, caught - 0.2).speed - sampleRoot(track, caught + 0.1).speed);
     }
     const next = track.segments[i + 1];
-    if (/^(jog|run)$/.test(motion) && /^(stand|field_ready)$/.test(next?.motion ?? ""))
+    // Not whoever turns a double play: they may wait for the ball with a foot off the ground.
+    const turnsTwo = track.segments.some(({ motion: later }) => later === "field_pivot");
+    if (/^(jog|run)$/.test(motion) && /^(stand|field_ready)$/.test(next?.motion ?? "") && !turnsTwo)
       watchStop(script, track, t1);
     if (/^(jog|run|field_catch_run)$/.test(motion) && next?.motion === "stand")
       if (next.t1 - next.t0 > 0.8) watchHeels(script, track, t1);
   });
 
-beforeAll(async () => {
-  for (const seed of [42, 7])
-    for (const script of filmGame(seed)) {
-      await takeTurn();
-      watchUnassisted(script);
-      watchReturn(script);
-      const [last] = script.ball.filter(({ kind }) => kind === "flight").slice(-1);
-      if (last && !(script.event.kind === "pitch" && script.event.result === "homerun"))
-        cutOff.push({ where: label(script, "ball", last.t1), value: last.t1 - script.duration });
-      for (const track of script.actors)
-        if (FIELDER.test(track.role)) {
-          watch(script, track);
-          watchCatches(script, track);
-        }
+const ended =
+  (how: RegExp) =>
+  (event: PlayEvent): boolean =>
+    event.kind === "pitch" && how.test(event.result ?? "");
+const OUT_IN_THE_AIR = ended(/^(fly_out|line_out|pop_out|sacrifice_fly)$/);
+const isPitch = ({ kind }: PlayEvent): boolean => kind === "pitch";
+const KINDS: Kinds = [
+  [3, ended(/^(ground_out|fielders_choice)$/)],
+  [4, OUT_IN_THE_AIR],
+  [2, ended(/^(single|double|triple)$/)],
+  [6, ({ kind }) => kind === "steal" || kind === "pickoff"],
+  // The ball comes back to the pitcher past the runners.
+  [
+    10,
+    (event, earlier) =>
+      isPitch(event) &&
+      event.before.baseLayout.some(Boolean) &&
+      earlier.kind === "pitch" &&
+      earlier.outcome === "in_play",
+  ],
+];
+/** Double plays, and a grounder that a first baseman takes to the bag alone. */
+const AT_THE_BAG: Kinds = [
+  [2, ended(/^double_play$/)],
+  [
+    1,
+    (event) =>
+      event.kind === "pitch" &&
+      event.result === "ground_out" &&
+      battedBallOf(event)?.fielder?.position === "1B",
+  ],
+];
+
+const watchAll = (script: PlayScript): void => {
+  watchUnassisted(script);
+  watchReturn(script);
+  const last = script.ball.findLast(({ kind }) => kind === "flight");
+  if (last && !(script.event.kind === "pitch" && script.event.result === "homerun"))
+    cutOff.push({ where: label(script, "ball", last.t1), value: last.t1 - script.duration });
+  for (const track of script.actors)
+    if (FIELDER.test(track.role)) {
+      watch(script, track);
+      watchCatches(script, track);
     }
-  // Games in which a first baseman takes bunts and slow grounders to the bag alone.
-  // And one with a double play turned at second.
-  for (const seed of [12, 13, 4])
-    for (const script of filmGame(seed)) {
-      await takeTurn();
-      watchUnassisted(script);
-      watchReturn(script);
-      for (const track of script.actors)
-        for (const seg of track.segments)
-          if (/pivot/.test(seg.motion)) watchPivot(script, track, seg);
-    }
-  for (let seed = 14; (pivots.length < 2 || unassisted.length < 3) && seed < 30; seed += 1)
-    for (const script of filmGame(seed)) {
-      await takeTurn();
-      watchUnassisted(script);
-      for (const track of script.actors)
-        for (const seg of track.segments)
-          if (/pivot/.test(seg.motion)) watchPivot(script, track, seg);
-    }
-}, 900_000);
+};
+
+// A few plays at a time, because the limit on a step also has to hold on slow machines.
+const PARTS = 5;
+for (const [seed, kinds] of [
+  [42, KINDS],
+  [7, KINDS],
+  [15, AT_THE_BAG],
+  [16, AT_THE_BAG],
+  [32, AT_THE_BAG],
+] as const) {
+  const pairs = pairsOf(playGame(seed).events, kinds);
+  for (let part = 0; part < PARTS; part++)
+    beforeAll(() => {
+      for (const pair of pairs.filter((_, i) => i % PARTS === part)) film(pair).forEach(watchAll);
+    });
+}
 
 it("sees enough of everything in these games", () => {
-  expect(lowPockets.length).toBeGreaterThan(40);
-  expect(pivots.length).toBeGreaterThan(1);
-  expect(risings.length).toBeGreaterThan(12);
-  expect(drops.length).toBeGreaterThan(12);
-  expect(strides.length).toBeGreaterThan(80);
-  expect(frozen.length).toBeGreaterThan(800);
-  expect(catches.length).toBeGreaterThan(300);
-  expect(brakes.length).toBeGreaterThan(5);
+  expect(lowPockets.length).toBeGreaterThan(10);
+  expect(pivots.length).toBeGreaterThan(2);
+  expect(turns.length).toBeGreaterThan(2);
+  expect(risings.length).toBeGreaterThan(8);
+  expect(drops.length).toBeGreaterThan(8);
+  expect(strides.length).toBeGreaterThan(60);
+  expect(frozen.length).toBeGreaterThan(400);
+  expect(catches.length).toBeGreaterThan(150);
+  expect(brakes.length).toBeGreaterThan(3);
+  expect(stops.length).toBeGreaterThan(8);
 });
 
 it("a catcher takes a low pitch with the pocket to the pitcher, not to the ground", () => {
@@ -353,7 +391,7 @@ it("nobody stops running with a foot in the air", () => {
 });
 
 it("the heel of a foot that lands as a run ends comes down with the weight", () => {
-  expect(tiptoes.length).toBeGreaterThan(400);
+  expect(tiptoes.length).toBeGreaterThan(300);
   expect(tiptoes.filter(({ value }) => value > 90)).toEqual([]);
   expect(flicks.filter(({ value }) => value > 20)).toEqual([]);
 });
