@@ -93,6 +93,16 @@ At `b9bea5e50` the Rapier fall in #860 and the MuJoCo swing both start from the 
 
 ## Owner review
 
+### Fielding from first step to recovery
+
+The owner requires natural fielding at all nine positions. Check both throwing sides where applicable, several builds and a range of speeds. Include a charging infielder, backhand, grounder, line drive, fly, wall rebound, dive, dropped ball, relay, tag and play at the plate. Follow the pitcher from the delivery through a comebacker, a throw to a base and covering first. Record eye line, torso and hip rotation, support foot, glove side, wrist motion, ball and pocket separation, possession or deflection, hand transfer, release and recovery in the actual play and its rig. A ball may come loose. Keep it visible and live. Check the corresponding umpire signal and call.
+
+The existing pitching arm is the first reference for shoulder, elbow, forearm, wrist and finger coordinates. Reuse a joint frame or a strength curve where the axes, units and motion agree. Check the mirror and the resting pose. A delivery has a mound and time to load. A fielder can throw while running or kneeling. A hitter holds a bat with both hands. Preserve these different constraints and confirm the pitch still leaves the correct hand with the same velocity and spin. Keep expensive fitting offline. #880 owns the physical catch, handoff and throwing outcome audit after #860 lands. Fix any remaining gap there.
+
+### Owner comparison document
+
+Once the implementation has passed the checks and the motion looks ready on inspection, deliver one local document with playable synchronized evidence and tables and charts for MLB, current master, #860 and #880. Include the game render and actual armature for each reviewed movement. Identify the source, play, build, event anchor, sample size and spread. Show unmatched angles, frame uncertainty and failures. Match player profiles, initial speeds, footing and time origins. Keep a first step, a raw split and a time from bat contact separate. Label historical leagues separately and mark unavailable results as unmeasured. Refresh the document after #880 adopts the shared model and gameplay. Do not attribute gameplay changes to its earlier visual trial.
+
 ### Three synchronized owner reviews
 
 After the body work and validation, before approval or merge, deliver three playable local comparisons. Keep the separate light, middle and heavy comparisons and phone checks.
