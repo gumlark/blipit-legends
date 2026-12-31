@@ -57,12 +57,7 @@ const updated = pullRequest("synchronize", "refs/pull/7/merge");
 const merged = pullRequest("closed", "refs/heads/master");
 const closed = pullRequest("closed", "refs/pull/7/merge");
 
-const LISTEN_THEMSELVES = [
-  "playwright-e2e.yml",
-  "playwright-3d.yml",
-  "photo-booth.yml",
-  "update-visual-snapshots.yml",
-];
+const LISTEN_THEMSELVES = ["playwright-e2e.yml", "photo-booth.yml", "update-visual-snapshots.yml"];
 
 test("a pull request that closes or merges stops its own runs, and none on master", () => {
   for (const file of ["ci.yml", ...LISTEN_THEMSELVES]) {
@@ -97,7 +92,8 @@ test("on master a running run finishes, and only the newest one waits for it", (
     const { group, cancels } = concurrency(file, push(2));
     assert.equal(group, concurrency(file, push(3)).group, file);
     assert.equal(cancels, false, file);
-    assert.equal(concurrency(file, updated).cancels, true, file);
+    // No pull request starts the 3D tests.
+    if (file !== "playwright-3d.yml") assert.equal(concurrency(file, updated).cancels, true, file);
   }
 });
 
@@ -127,6 +123,6 @@ test("a skipped required check can't let a reopened pull request merge", () => {
   // Failed tests must fail it, and a replaced run must not wait for a machine to run it.
   assert.match(
     read("ci.yml"),
-    /^  build:\n    needs: .+\n(    #.+\n)*    if: \$\{\{ !cancelled\(\) \}\}$/m,
+    /^  build:\n    name: .+\n    needs: .+\n(    #.+\n)*    if: \$\{\{ !cancelled\(\) \}\}$/m,
   );
 });

@@ -703,13 +703,31 @@ const lastNewBase = (repo: string, pull: number): number | undefined => {
   throw new Error(`#${pull} has too many events to read.`);
 };
 
+/** Whether a run of the workflow that was started by hand on the commit has passed, all of it. */
+const passedByHand = (repo: string, workflow: string, commit: string): boolean =>
+  github<{ workflow_runs: { id: number; conclusion: string | null }[] }>(
+    `${repo}/actions/workflows/${workflow}/runs?event=workflow_dispatch&head_sha=${commit}&per_page=100`,
+  )
+    .workflow_runs.filter(({ conclusion }) => conclusion === "success")
+    .some(({ id }) => {
+      // A run that found nothing to do is green too, with its tests skipped.
+      const { jobs } = github<{ jobs: { conclusion: string | null }[] }>(
+        `${repo}/actions/runs/${id}/jobs?per_page=100`,
+      );
+      return jobs.length > 0 && jobs.every(({ conclusion }) => conclusion === "success");
+    });
+
 /**
  * For the same workflows on a push to master. When a pull request brought exactly the files that its
  * required checks passed on, prints `tested-in` with the commit that they ran on, and
  * what-to-check.mjs leaves out what they ran. In any other case, also when it can't tell, all of it
  * runs.
+ *
+ * With the name of a workflow, that one must have been started by hand on the branch and have passed
+ * there, whatever the required checks say. Such a run tests the branch itself, so it doesn't matter
+ * where a pull request pointed.
  */
-const testedIn = (): void => {
+const testedIn = (workflow?: string): void => {
   const everything = (why: string) => console.error(`${why}, so everything runs.`);
   try {
     if (process.env.GITHUB_EVENT_NAME !== "push") return everything("This isn't a merge to master");
@@ -722,6 +740,13 @@ const testedIn = (): void => {
       return everything("Master had something that the pull request wasn't tested with");
     // Such a pull request may have passed without testing anything (`passedOn`).
     if (onlyCuts(stepTo("HEAD", master))) return everything("This is only the cut of a release");
+    if (workflow) {
+      if (!passedByHand(repo, workflow, head))
+        return everything(`${workflow} hasn't passed on ${head.slice(0, 9)}`);
+      console.error(`${workflow} has passed on the same files, at ${head}.`);
+      console.log(`tested-in=${head}`);
+      return;
+    }
     interface Pull {
       number: number;
       base: { ref: string };
@@ -842,7 +867,7 @@ const main = async ([command, ...args]: string[]): Promise<void> => {
   else if (command === "can-cut") canCut(args[0], args[1]);
   else if (command === "gate") await gate(args[0], args[1]);
   else if (command === "passed-on") passedOn();
-  else if (command === "tested-in") testedIn();
+  else if (command === "tested-in") testedIn(args[0]);
   else if (command === "saves") saves(args[0]);
   else if (command === "back") back(args[0]);
   else

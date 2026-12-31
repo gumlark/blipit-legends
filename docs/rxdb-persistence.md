@@ -54,7 +54,7 @@ vi.mock("@feat/saves/hooks/useSaveStore", () => ({
 
 The entry of `customTeams` in RxDB's list of collections says that this isn't finished, so either step can be cut short and starts over. The copy stays on the device until the player erases everything or removes the original after a move. If the device has teams of a newer app with the same ids, the early ones come in beside them under new ids. What a tab that still runs the early app writes after step 1 stays on the disk but isn't added.
 
-A collection with an early name must not reach its early version number again (saves 2, players 4, pitcherGameStats 1) unless `earlyCollections` also compares the layout. `earlyDatabase.test.ts` fails when one does.
+A collection with an early name must not reach its early version number again (saves 2, players 4, pitcherGameStats 1) unless `earlyCollections` also compares the layout. `earlyDatabase.integration.test.ts` fails when one does.
 
 **When an upgrade fails** (`getDb()` in `src/storage/db.ts`): nothing is deleted. If `initDb()` throws `DB6` (hash mismatch at same version), `COL12` (missing strategy), `DM*` (migration failed), `UPGRADE_STOPPED` (the migration broke off, for example on a full disk) or `NEWER_DATA` (saved by a newer app version, so this one would show nothing), `getDb()` keeps rejecting until the page is reloaded and `getDbUpgradeError()` holds the reason. `RootLayout` then shows `DataUpgradeFailed` instead of the app: try again or, after a confirmation, erase everything. The screen no longer offers a data download. **No code may delete the database unless the player asks for it.** Every schema change still needs a migration strategy that never throws, because until a fixed version ships the player can't play.
 

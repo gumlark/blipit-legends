@@ -33,7 +33,9 @@ let hasFailure = false;
 let hasWarning = false;
 
 for (const file of files) {
-  const lines = readFileSync(file, "utf8").split("\n").filter((l) => l.length > 0).length;
+  const lines = readFileSync(file, "utf8")
+    .split("\n")
+    .filter((l) => l.length > 0).length;
   if (lines >= FAIL_THRESHOLD) {
     console.error(`❌ FAIL: ${file} has ${lines} lines (limit: ${FAIL_THRESHOLD})`);
     hasFailure = true;
