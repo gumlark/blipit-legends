@@ -44,22 +44,33 @@ const isRun = (beat: AiredBeat): beat is AiredBeat & { event: PitchEvent } =>
   beat.beat === "result" && beat.event.kind === "pitch" && beat.event.runs > 0;
 
 describe.each(PACES)("the usual times of the picture, at the %s pace", (pacing) => {
-  /** Seconds from each beat to the next, or to the end of the play. */
+  const kindOf = (event: PlayEvent) =>
+    event.kind === "pitch"
+      ? `${event.result ?? event.outcome}${event.endsHalf ? ", last out" : ""}`
+      : event.kind;
+  /** Seconds before the first beat, and from each beat to the next or to the end of the play. */
   const beatsOf = (script: PlayScript) => {
     const cues = script.cues.filter((cue) => cue.kind === "booth");
-    return cues.map(({ beat, t }, i) => ({
-      beat,
-      lasts: ((cues[i + 1]?.t ?? script.duration) - t) / RATE[pacing],
-    }));
+    return [
+      { beat: `before ${cues[0].beat}`, lasts: cues[0].t / RATE[pacing] },
+      ...cues.map(({ beat, t }, i) => ({
+        beat,
+        lasts: ((cues[i + 1]?.t ?? script.duration) - t) / RATE[pacing],
+      })),
+    ];
   };
 
   it("are those of real films, so that tests of the announcers can do without one", () => {
     const { events } = game(1);
+    const kinds = new Set<string>();
     const plays = events.flatMap((event, i) => {
       const opens = event.battingTeam !== events[i - 1]?.battingTeam;
-      if (!opens && !isSubstitution(event) && i % 10 > 0) return [];
+      const isFirst = !kinds.has(kindOf(event));
+      if (!opens && !isFirst && !isSubstitution(event) && i % 10 > 0) return [];
+      kinds.add(kindOf(event));
       return [
         {
+          kind: kindOf(event),
           film: beatsOf(filmOf(events, i, pacing)),
           usual: beatsOf(timedScript(event, events[i - 1], pacing)),
         },
@@ -69,18 +80,28 @@ describe.each(PACES)("the usual times of the picture, at the %s pace", (pacing) 
     const same = plays.filter(({ film, usual }) => named(film) === named(usual));
     expect(same.length / plays.length).toBeGreaterThan(0.9);
 
-    const pairs = same.flatMap(({ film, usual }) =>
-      film.map(({ beat, lasts }, i) => ({ beat, lasts, usual: usual[i].lasts })),
+    const pairs = same.flatMap(({ kind, film, usual }) =>
+      film.map(({ beat, lasts }, i) => ({ beat, kind, lasts, usual: usual[i].lasts })),
     );
-    for (const beat of new Set(pairs.map((pair) => pair.beat))) {
-      const his = pairs.filter((pair) => pair.beat === beat);
-      const total = (pick: (pair: (typeof his)[number]) => number) =>
-        his.reduce((sum, pair) => sum + pick(pair), 0) / his.length;
-      const off = Math.abs(total(({ lasts }) => lasts) - total(({ usual }) => usual));
-      expect(off, `${beat}: ${total(({ lasts }) => lasts).toFixed(1)} s on film`).toBeLessThan(
-        Math.max(0.6, total(({ usual }) => usual) * 0.25),
-      );
-    }
+    const compare = (
+      some: typeof pairs,
+      nameOf: (pair: (typeof pairs)[number]) => string,
+      least: number,
+    ) => {
+      for (const name of new Set(some.map(nameOf))) {
+        const his = some.filter((pair) => nameOf(pair) === name);
+        const mean = (pick: (pair: (typeof his)[number]) => number) =>
+          his.reduce((sum, pair) => sum + pick(pair), 0) / his.length;
+        const [film, usual] = [mean(({ lasts }) => lasts), mean((pair) => pair.usual)];
+        expect(Math.abs(film - usual), `${name}: ${film.toFixed(1)} s on film`).toBeLessThan(
+          Math.max(least, usual * 0.25),
+        );
+      }
+    };
+    compare(pairs, ({ beat }) => beat, 0.6);
+    // Only a play or two of most kinds, so each may be further off than all of them together.
+    const played = pairs.filter(({ beat }) => /^(contact|result|aftermath)$/.test(beat));
+    compare(played, ({ beat, kind }) => `${beat} of ${kind}`, pacing === "fast" ? 1 : 1.6);
   });
 });
 

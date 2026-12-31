@@ -46,17 +46,20 @@ const DECIDED: Record<string, Seconds> = {
   triple: [9.8, 8.8, 5.2],
   homerun: [4.4, 4.2, 2.5],
   steal: [4.6, 4.2, 2.4],
+  reached_on_error: [7.8, 7.1, 4.1],
 };
 const DECIDED_ELSE: Seconds = [5.8, 5.3, 3.1];
 
 /** From the result until the play is over, if nothing more is said of it. */
 const OVER: Record<string, Seconds> = {
+  foul: [6.2, 4.8, 1],
   ground_out: [3.2, 1.7, 0.7],
   fly_out: [4.4, 3.2, 1.6],
   line_out: [4.5, 3.2, 1.6],
   pop_out: [2.9, 1.6, 0.6],
   single: [5.1, 4, 0.9],
   double: [6.2, 4.3, 1.5],
+  reached_on_error: [4.9, 3.6, 0.8],
   walk: [10.9, 9.1, 2.9],
   pinch_hitter: [13.7, 3.6, 0.8],
   pitching_change: [17.7, 6.8, 1.2],
