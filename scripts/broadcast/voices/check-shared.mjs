@@ -22,10 +22,13 @@ const packs = ["", "-names", "-extra"].map((suffix) =>
   resolve(consumer, "node_modules/@gumlark/blipit-voices-baseball" + suffix),
 );
 const json = async (folder, file) => JSON.parse(await readFile(join(folder, file), "utf8"));
-const versions = await Promise.all(
-  packs.map(async (pack) => (await json(pack, "package.json")).version),
-);
-assert.equal(new Set(versions).size, 1, "Use packs from the same recording release");
+// Only changed packs need a new version. Check their contents together below.
+for (const pack of packs) {
+  const pkg = await json(pack, "package.json");
+  assert.equal(pkg.private, true, pkg.name + " must stay unpublished during the rehearsal");
+  assert.equal(pkg.license, "GPL-3.0-only", pkg.name);
+  assert.match(await readFile(join(pack, "LICENSE"), "utf8"), /GNU GENERAL PUBLIC LICENSE/);
+}
 await mkdir(output);
 const { copied } = await copyVoices({ packs, to: output });
 const original = await json(from, "manifest.json");
