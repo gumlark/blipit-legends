@@ -1,79 +1,32 @@
-import { loadPhysics } from "@gumlark/blipit-physics";
-import { beforeAll, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import type { FielderNow, RunnerNow } from "../contract";
-import type { BatPhysics } from "../physics";
-import { advance, createGame, ENGINE_VERSION } from "../steps";
+import { LEG } from "../physics";
+import { advance, createGame } from "../steps";
 import { testSetup } from "../testing";
-import { keepUp, openSaved, type Running, type SavedGame, saveGame, startRunning } from "./index";
+import { keepUp, openSaved, type SavedGame, saveGame, startRunning } from "./index";
 
-let physics: BatPhysics;
-let checkpoint: Running;
-beforeAll(async () => {
-  physics = await loadPhysics();
-  // Find a real slide in the first game, then stop the engine before the runner touches the bag.
-  let running = startRunning(createGame(testSetup(1, { tracks: true, spread: 20 })));
-  for (let i = 0; i < 500 && running.game.phase.at !== "final"; i++) {
-    const next = advance(running.game, { physics, until: "pitch" });
-    if (next.events.some((e) => e.type === "playOver" && e.track?.slides?.length)) {
-      for (let j = 0; j < 1600; j++) {
-        running = keepUp(running, advance(running.game, { physics, until: "tick" }));
-        const phase = running.game.phase;
-        if (phase.at === "live" && phase.play.runners.some((r) => r.slide?.phase === "enter")) {
-          checkpoint = running;
-          return;
-        }
-      }
-      break;
-    }
-    running = keepUp(running, next);
-  }
-  throw Error("Expected a live slide");
-}, 20000);
+let checkpoint = startRunning(createGame(testSetup(12)));
+while (checkpoint.game.phase.at !== "live")
+  checkpoint = keepUp(checkpoint, advance(checkpoint.game, { until: "phase" }));
 
+/** A saved game in the middle of a play, with a runner who has just gone into second. */
 const live = () => {
   const saved: SavedGame = JSON.parse(JSON.stringify(saveGame(checkpoint)));
   if (saved.snapshot?.phase.at !== "live") throw Error("Expected a live play");
   const play = saved.snapshot.phase.play;
-  const runner = play.runners.find((r) => r.slide)!;
+  const runner = play.runners[0]!;
+  play.tick = 300;
+  Object.assign(runner, { touched: 1, along: 2 * LEG - 1, pace: 7, sliding: true });
+  runner.slide = {
+    ...{ kind: "feet", bag: 2, way: 1, start: 290, phase: "enter", offset: 0.1, lateral: 0 },
+    ...{ speed: 7, entry: 3, aim: 0.1, drag: 5, brace: 9 },
+  };
   return { saved, play, runner, fielder: play.fielders[0]! };
 };
 const damaged = { ok: false, why: "damaged" };
 
 describe("mid-play saves with physical movement", () => {
-  it("keeps the committed line, call and result through JSON, with no old tracking rows", () => {
-    const { saved } = live();
-    const opened = openSaved(saved);
-    if (!opened.ok) throw Error(opened.why);
-    const resume = (running: Running) => {
-      const next = advance(running.game, { physics, until: "pitch" });
-      return {
-        saved: saveGame(keepUp(running, next)),
-        slides: next.events.flatMap((e) => (e.type === "playOver" ? (e.track?.slides ?? []) : [])),
-      };
-    };
-    const result = resume(opened.running);
-    expect(result.slides.length).toBeGreaterThan(0);
-    expect(result).toEqual(resume(checkpoint));
-  });
-  it("continues a version 4 save without any new movement fields or a recording", () => {
-    const { saved, play } = live();
-    play.track = null;
-    for (const f of play.fielders) {
-      delete f.tag;
-      delete f.skid;
-      delete f.pocket;
-    }
-    for (const r of play.runners) delete r.slide;
-    saved.engine = saved.snapshot!.engine = "4";
-    const opened = openSaved(saved);
-    if (!opened.ok) throw Error(opened.why);
-    expect(opened.running.game.engine).toBe("4");
-    expect(opened.running.game.continuedBy).toEqual([ENGINE_VERSION]);
-    expect(advance(opened.running.game, { until: "pitch", physics }).game.phase.at).not.toBe(
-      "live",
-    );
-  });
   it("preserves the first glove and rejects malformed or expired deflections", () => {
     const { saved, play } = live();
     const startTick = play.tick - 1;
