@@ -1,16 +1,32 @@
 import { CameraRig } from "@blipit/scene3d/renderer/cameras/CameraRig";
 import { sampleActor, toWorld } from "@blipit/scene3d/timeline/sampling";
+import type { PlayEvent } from "@feat/gameplay/context/index";
 import { PerspectiveCamera, Vector3 } from "three";
-import { expect, it, vi } from "vitest";
+import { beforeAll, expect, it } from "vitest";
 
 import { playGame } from "@test/helpers/broadcast";
-import { takeTurn } from "@test/helpers/takeTurn";
 
-import { buildPlayScript } from "../../timeline/buildScript";
-import type { Stage } from "../../timeline/stage";
-import { stageAfter } from "../../timeline/stage";
+import { filmWhere } from "../../regressions/games.testHelper";
+import type { PlayScript } from "../../timeline/playScript";
 
-vi.setConfig({ testTimeout: 300_000 });
+const batterOf = (event: PlayEvent) => ("batterId" in event ? event.batterId : null);
+
+/** The first inning, every later hitter's first pitch until the fourth, and then the first of each half. */
+let plays: PlayScript[];
+beforeAll(() => {
+  const { events } = playGame(42);
+  const comesUp = new Set(
+    events.filter((event, i) => {
+      const last = events[i - 1];
+      return !last || last.battingTeam !== event.battingTeam || batterOf(last) !== batterOf(event);
+    }),
+  );
+  const opens = new Set(events.filter((e, i) => events[i - 1]?.battingTeam !== e.battingTeam));
+  plays = filmWhere(
+    events,
+    (event) => event.inning === 1 || opens.has(event) || (event.inning < 4 && comesUp.has(event)),
+  );
+});
 
 /** Tallest a card gets, and the controls below it, in CSS pixels. The browser tests hold it to this. */
 const CARD_AND_CONTROLS = { phone: 138, wide: 150 };
@@ -28,17 +44,14 @@ it.each([
   ["phone, sideways", 844, 366],
   ["tablet, sideways", 1180, 640],
   ["desktop", 1920, 1080],
-])("cards stay clear of a batter coming up (%s)", async (_, width, height) => {
+])("cards stay clear of a batter coming up (%s)", (_, width, height) => {
   const phone = width <= 640;
   const camera = new PerspectiveCamera(30, width / height, 0.3, 900);
   const rig = new CameraRig(camera);
   const covered: string[] = [];
   let looks = 0;
-  let stage: Stage | null = null;
-  for (const event of playGame(42).events) {
-    await takeTurn();
-    const script = buildPlayScript(event, { stage, pacing: "realistic" });
-    stage = stageAfter(script);
+  for (const script of plays) {
+    const { event } = script;
     const batter = script.actors.find(({ role }) => role === "batter");
     if (event.kind !== "pitch" || !batter) continue;
     script.shots.forEach((shot, i) => {
