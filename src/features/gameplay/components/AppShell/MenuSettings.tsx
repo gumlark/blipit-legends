@@ -4,7 +4,11 @@ import { usePanelReport } from "@blipit/broadcast/analytics/usePanelReport";
 import { Channel, Field } from "@blipit/broadcast/components/panel/styles";
 import { usePages } from "@blipit/broadcast/components/panel/usePages";
 import type { AlertControls } from "@blipit/broadcast/components/props";
-import { useBroadcastSettings } from "@blipit/broadcast/components/settings";
+import {
+  settingsForPresentation,
+  settingsPatchForPresentation,
+  useBroadcastSettings,
+} from "@blipit/broadcast/components/settings";
 import SettingsPanel, {
   type SettingsPage,
   settingsPages,
@@ -41,14 +45,25 @@ const Card = styled.div`
 `;
 
 type Props = React.PropsWithChildren<{
+  field?: boolean;
   restoreAnnouncements?: () => void;
   alerts: AlertControls;
   music: AlertControls;
 }>;
 
 /** The header owns Close and Escape. Watch owns the preferences and the pages. */
-export default function MenuSettings({ alerts, music, restoreAnnouncements, children }: Props) {
-  const [settings, update] = useBroadcastSettings();
+export default function MenuSettings({
+  alerts,
+  music,
+  field,
+  restoreAnnouncements,
+  children,
+}: Props) {
+  const [saved, update] = useBroadcastSettings();
+  const settings = React.useMemo(
+    () => (field ? settingsForPresentation(saved, "field") : saved),
+    [field, saved],
+  );
   const panel = React.useRef<HTMLDivElement>(null);
   const { page, setPage, backRef } = usePages<SettingsPage>(panel);
   usePanelReport("menu", settings, [alerts.volume, music.volume]);
@@ -71,7 +86,9 @@ export default function MenuSettings({ alerts, music, restoreAnnouncements, chil
           menu={music}
           radioMutes={{ announcements: restoreAnnouncements }}
           settings={settings}
-          onChange={update}
+          onChange={(patch) =>
+            update(field ? settingsPatchForPresentation(saved, "field", patch) : patch)
+          }
           picture={null}
           alerts={alerts}
           hasKeyboard={false}

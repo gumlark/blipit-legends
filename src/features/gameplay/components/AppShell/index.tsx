@@ -92,7 +92,8 @@ const AppShell: React.FunctionComponent = () => {
   const [panelOpen, setPanelOpen] = React.useState(false);
   const [openSaves, saves] = React.useState<(() => void) | null>(null);
   const [openHelp, help] = React.useState<(() => void) | null>(null);
-  const dialogs = React.useMemo(() => ({ saves, help }), []);
+  const [field, setField] = React.useState(false);
+  const dialogs = React.useMemo(() => ({ saves, help, setField }), []);
   const isPracticing = React.useSyncExternalStore(subscribeToMenuMusic, isMenuMusicHeld);
   useHomeScreenMusic(isGameRoute || isPracticing ? 0 : volume.musicVolume * menuLevel);
 
@@ -265,6 +266,7 @@ const AppShell: React.FunctionComponent = () => {
         settings={
           <React.Suspense fallback={<h2>Settings</h2>}>
             <MenuSettings
+              field={field}
               restoreAnnouncements={
                 volume.announcementVolume === 0 ? volume.handleToggleAnnouncementMute : undefined
               }
