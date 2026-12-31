@@ -82,7 +82,7 @@ export function startVisits(win: Window, config: VisitConfig): PageFilter {
         /* A blocked SDK must never prevent saving the opt-out. */
       }
     },
-    visit.restart,
+    visit,
   );
   visit.startVisit();
   win.blipitReport = report;

@@ -69,10 +69,17 @@ export function createVisit(
   let visit = visitAround(win);
   let tabId: string;
   let facts: Partial<ReturnType<typeof countVisit>> | undefined;
+  // The end of the ID shows that it changed. The tab keeps no more of it: it may hold on to it
+  // after a No thanks in another window.
+  const idEnd = () => (report.answer === "yes" ? playerId()?.slice(-4) : undefined);
+  /** The end of the player ID the saved visit was kept under. */
+  let keptFor: string | undefined;
   const keepTab = () => {
     if (!mayRemember || !canSend()) return;
     try {
-      win.sessionStorage.setItem(TAB, JSON.stringify({ visit, tabId, began, facts }));
+      keptFor = idEnd();
+      const kept = { visit, tabId, began, facts, player: keptFor };
+      win.sessionStorage.setItem(TAB, JSON.stringify(kept));
     } catch {
       /* In memory only. */
     }
@@ -92,6 +99,10 @@ export function createVisit(
           began >= tab.began &&
           began - tab.began < DAY_MS &&
           (!visit || visit === tab.visit) &&
+          // A saved visit goes on only under the ID it was saved with, or again without one. So a
+          // reload never joins what follows a No thanks or a new OK to what came before, nor the
+          // other way round.
+          tab.player === idEnd() &&
           validWeek(saved?.first_week) &&
           [saved.returning, saved.new_day, saved.new_week].every(
             (value) => typeof value === "boolean",
@@ -100,6 +111,7 @@ export function createVisit(
           visit = tab.visit;
           tabId = tab.tabId;
           began = tab.began;
+          keptFor = tab.player;
           const { returning, first_week, new_day, new_week } = saved;
           facts = { returning, first_week, new_day, new_week };
           return;
@@ -156,9 +168,15 @@ export function createVisit(
         facts = {};
       }
       keepTab();
+    } else if (keptFor !== idEnd()) {
+      keepTab(); // The OK came after the visit was saved.
     }
 
     return facts;
   };
-  return { startVisit, restart, details, tab: () => tabId };
+  /** An OK that this visit goes on under is saved with it at once, for a reload before an event. */
+  const answered = () => {
+    if (facts && keptFor !== idEnd()) keepTab();
+  };
+  return { startVisit, restart, answered, details, tab: () => tabId };
 }
