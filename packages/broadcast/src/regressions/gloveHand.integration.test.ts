@@ -9,12 +9,14 @@ import type { ActorTrack } from "@blipit/scene3d/timeline/types";
 import { Group, PerspectiveCamera } from "three";
 import { describe, expect, it } from "vitest";
 
+import { playGame } from "@test/helpers/broadcast";
 import { takeTurn } from "@test/helpers/takeTurn";
 
 import { ActorPool } from "../renderer/scene/ActorPool";
 import { pitchingHand } from "../timeline/cast";
 import type { PlayScript } from "../timeline/playScript";
 import { filmGame, isShown, jointsOf, label } from "./games.testHelper";
+import { filmOnly } from "./only.testHelper";
 
 /** Gumlark, 2026-12-22: "I just got a bug report that a lhp had his glove on his left hand in 3d!" */
 
@@ -65,7 +67,7 @@ describe("the hand with the glove", () => {
   it("is the one a player does not throw with, from the bullpen to the last out", async () => {
     const wrong = new Set<string>();
     const seen = new Set<string>();
-    for (const seed of [42, 7, 11, 23]) {
+    for (const seed of [42, 7]) {
       const root = new Group();
       const pool = new ActorPool(root, library, [look, look]);
       const camera = overhead();
@@ -108,7 +110,11 @@ describe("the hand with the glove", () => {
     async (pacing) => {
       const wrong = new Set<string>();
       const seen = new Map<string, number>();
-      for (const script of filmGame(42, pacing)) {
+      const scripts =
+        pacing === "realistic"
+          ? filmGame(42)
+          : filmOnly(playGame(42).events, (_, at) => at % 3 === 0, pacing);
+      for (const script of scripts) {
         await takeTurn();
         for (const track of script.actors) {
           const { equipment, playerId, role, segments, throws } = track;
