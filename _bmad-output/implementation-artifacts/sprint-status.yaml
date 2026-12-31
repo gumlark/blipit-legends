@@ -12,7 +12,7 @@
 #   Its own pull request may then show as closed, so check the files on master.
 # Draft or ready changes often; GitHub has the latest state of each pull request.
 generated: "2026-05-11T18:47:41.946Z"
-last_updated: "2026-12-31T01:08:00.000Z"
+last_updated: "2026-12-31T02:43:00.000Z"
 project: blipit-legends
 project_key: BL
 tracking_system: github
@@ -1832,6 +1832,11 @@ development_status:
     status: review
     priority: P1
     description: "Story 22.37: Asked for by the owner on 2026-12-30. PR 898, reviewed, in the first follow-up batch (PR 902). NOT IN A RELEASE until the studio's new privacy page is live"
+
+  22-38-unit-tests-that-test-one-unit-and-checks-that-are-quick-again:
+    status: in-progress
+    priority: P1
+    description: "Story 22.38: The owner on 2026-12-30: a unit test tests one unit, the rest is mocked. First part (groups, guard, rules, one job) before other work goes on, then the conversions area by area"
 
   epic-22-retrospective:
     status: optional
