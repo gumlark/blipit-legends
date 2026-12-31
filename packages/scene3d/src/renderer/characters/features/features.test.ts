@@ -577,48 +577,66 @@ describe("hair", () => {
     },
   );
 
-  it.each(["cap", "helmet", "catcher_helmet", "hockey_shell"])(
-    "swings below the edge of a %s, not inside it",
-    (part) => {
-      const parts = assets.levels.get("near")!;
-      const hat = { lining: remembered(liningOf(parts, [{ part }], {})!), gap: HAT_GAP.near };
-      const { position: shell, index, zone } = parts.get(part)!;
-      const edge = new Float32Array(72).fill(Infinity);
-      const at = (x: number, z: number) => Math.floor((Math.atan2(x, z) / Math.PI + 1) * 35.99);
-      for (let t = 0; t < index.length; t += 3) {
-        // Straps and pads are no edge.
-        if (!/^(cap|helmet)$/.test(ZONES[zone[index[t]]])) continue;
-        for (let step = 0; step <= 10; step++) {
+  it.each(
+    ["cap", "helmet", "catcher_helmet", "hockey_shell"].flatMap((part) =>
+      (["near", "mid"] as const).map((level) => [part, level] as const),
+    ),
+  )("hangs from under the edge of a %s and swings below it, seen from %s", (part, level) => {
+    const parts = assets.levels.get(level)!;
+    const hat = { lining: remembered(liningOf(parts, [{ part }], {})!), gap: HAT_GAP[level] };
+    const { position: shape, index, zone } = parts.get(part)!;
+    // Straps and pads are no edge.
+    const shell = index.filter((_, i) => /^(cap|helmet)$/.test(ZONES[zone[index[i - (i % 3)]]]));
+    const outside = new HatLining(shape, shell);
+    const edge = new Float32Array(72).fill(Infinity);
+    const at = (x: number, z: number) => Math.floor((Math.atan2(x, z) / Math.PI + 1) * 35.99);
+    for (let i = 0; i < shell.length; i++) {
+      const next = i % 3 === 2 ? i - 2 : i + 1;
+      for (let step = 0; step <= 10; step++) {
+        const [x, y, z] = [0, 1, 2].map((k) => {
+          const [a, b] = [shape[shell[i] * 3 + k], shape[shell[next] * 3 + k]];
+          return a + ((b - a) * step) / 10;
+        });
+        // Hair hangs below a bill, which the classic mask's helmet has behind.
+        if (Math.hypot(x, z - SKULL[2]) > 0.13) continue;
+        const slot = at(x, z - SKULL[2]);
+        edge[slot] = Math.min(edge[slot], y);
+      }
+    }
+    for (const hair of ["straight", "curly", "dreadlocks", "ponytail"] as const) {
+      const [{ geometry }] = pieces({ ...worn({ hair, hairLength: 0.6 }), level, hat });
+      const { position, skinIndex, skinWeight } = geometry.attributes;
+      const places = unsettleHead(position.array.slice() as Float32Array);
+      let [swings, inside, through] = [0, 0, 0];
+      for (let i = 0; i < position.count; i++) {
+        let share = 0;
+        for (let k = 0; k < 4; k++)
+          if (skinIndex.getComponent(i, k) >= HAIR_BONES.length)
+            share += skinWeight.getComponent(i, k);
+        if (share < 0.15) continue;
+        swings++;
+        const [x, y, z] = places.subarray(i * 3, i * 3 + 3);
+        if (y > edge[at(x, z - SKULL[2])] + 0.01) inside++;
+      }
+      expect(swings, hair).toBeGreaterThan(100);
+      expect(inside / swings, hair).toBeLessThan(0.01);
+      // A long straight piece can cut through the shell between two ends that don't.
+      const drawn = geometry.index!.array;
+      for (let i = 0; i < drawn.length; i++) {
+        const next = i % 3 === 2 ? i - 2 : i + 1;
+        for (const share of [0, 0.25, 0.5, 0.75]) {
           const [x, y, z] = [0, 1, 2].map((k) => {
-            const [a, b] = [shell[index[t] * 3 + k], shell[index[t + 1] * 3 + k]];
-            return a + ((b - a) * step) / 10;
+            const [a, b] = [places[drawn[i] * 3 + k], places[drawn[next] * 3 + k]];
+            return a + (b - a) * share - SKULL[k];
           });
-          // Hair hangs below a bill, which the classic mask's helmet has behind.
-          if (Math.hypot(x, z - SKULL[2]) > 0.13) continue;
-          const slot = at(x, z - SKULL[2]);
-          edge[slot] = Math.min(edge[slot], y);
+          if (y + SKULL[1] < edge[at(x, z)] + 0.006) continue;
+          if (Math.hypot(x, y, z) > outside.reach(x, y, z) + 0.004) through++;
         }
       }
-      for (const hair of ["straight", "curly", "dreadlocks", "ponytail"] as const) {
-        const [{ geometry }] = pieces({ ...worn({ hair, hairLength: 0.6 }), hat });
-        const { position, skinIndex, skinWeight } = geometry.attributes;
-        let [swings, inside] = [0, 0];
-        for (let i = 0; i < position.count; i++) {
-          let share = 0;
-          for (let k = 0; k < 4; k++)
-            if (skinIndex.getComponent(i, k) >= HAIR_BONES.length)
-              share += skinWeight.getComponent(i, k);
-          if (share < 0.15) continue;
-          swings++;
-          const place = new Float32Array([position.getX(i), position.getY(i), position.getZ(i)]);
-          const [x, y, z] = unsettleHead(place);
-          if (y > edge[at(x, z - SKULL[2])] + 0.01) inside++;
-        }
-        expect(swings, hair).toBeGreaterThan(1000);
-        expect(inside / swings, hair).toBeLessThan(0.01);
-      }
-    },
-  );
+      // The knot of a ponytail lies right behind the edge.
+      expect(through / drawn.length, hair).toBeLessThan(hair === "ponytail" ? 0.01 : 0.0005);
+    }
+  });
 
   it("needs nothing extra for what is shaved or only painted", () => {
     for (const features of [
