@@ -44,10 +44,8 @@ const RecordingQuestion: React.FunctionComponent = () => {
         <Words>
           <h2 id="recording-question">Can we record your visit?</h2>
           <p>
-            If you say OK, we record your taps, clicks and scrolling in our BlipIt sports games to
-            see what works. A cookie remembers you and which of those games you play. Names and what
-            you type stay hidden. Under 16? Choose No thanks. Change this any time in Settings.
-            Either way, we count visits and errors.
+            Your taps and scrolling show us what works. A cookie remembers you across BlipIt sports
+            games. Names and typing stay hidden. Change it in Settings. Under 16? Choose No thanks.
           </p>
           <p id="recording-counts" hidden={!more}>
             Either way, we count visits, clicks and errors with PostHog, and note your country,
@@ -58,7 +56,7 @@ const RecordingQuestion: React.FunctionComponent = () => {
         <Answers>
           <Links>
             <a href={POLICY} target="_blank" rel="noopener noreferrer">
-              Full privacy policy
+              Privacy policy
             </a>
             <button
               type="button"
@@ -66,7 +64,7 @@ const RecordingQuestion: React.FunctionComponent = () => {
               aria-controls="recording-counts"
               onClick={() => setMore(!more)}
             >
-              What we count
+              What we count anyway
             </button>
             <button type="button" onClick={() => answerQuestion("off")}>
               Don’t count me

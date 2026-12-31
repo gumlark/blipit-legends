@@ -133,7 +133,7 @@ test(
     await page.addInitScript(() => Object.assign(window, { blipitReport: () => {} }));
     const question = page.getByRole("region", { name: /Can we record/ });
     const choices = question.getByRole("button", {
-      name: /^(What we count|Don’t count me|No thanks|OK)$/,
+      name: /^(What we count anyway|Don’t count me|No thanks|OK)$/,
     });
     for (const [width, height] of [
       [360, 640],
