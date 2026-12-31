@@ -182,6 +182,7 @@ After an OK on blipit.net or a subdomain, events and recordings go out under one
 - No thanks and "Don't count me" delete the ID at once, in every game. Saying OK again starts a new one.
 - One answer covers every game. A game's own older No thanks or "Don't count me" is taken in once, and the more private answer wins.
 - Staging, previews and test visits have no ID.
+- The tab's saved visit (`blipit:visit`) keeps only the last four characters of the ID, enough to see that it changed. It is restored only under the ID it was saved with, or again without one, so a reload never joins what comes before a No thanks or a new OK to what follows.
 - An OK after a No thanks starts a new visit, so the return reports count it as a second, returning one, also for somebody new that day.
 - Another BlipIt game joins by using the same question wording and this code.
 - Safari may drop a cookie set by a script after seven days without a visit. Such a player is asked again and gets a new ID. Not yet tried on a real device.
