@@ -1,6 +1,7 @@
 import type { Track } from "@blipit/engine";
 import type { GroundPoint } from "@blipit/scene3d/field/geometry";
 import type { ActorTrack } from "@blipit/scene3d/timeline/types";
+import type { RecordedStep } from "@feat/gameplay/context/playEvents";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { ActorDraft } from "./actorDraft";
@@ -48,7 +49,16 @@ const cast = (...actors: ReturnType<typeof actor>[]) => ({
   actors: new Map(actors.map((a) => [a.track.role, a])),
 });
 const recorded: Track = { every: 1, from: 0, who: [], rows: [] };
-const fall = { type: "fell", who: "a", by: "b", tick: 50, stands: 150, push: [-4, 1] } as const;
+const fall = {
+  n: 2,
+  pitchNo: 1,
+  type: "fell",
+  who: "a",
+  by: "b",
+  tick: 50,
+  stands: 150,
+  push: [-4, 1],
+} satisfies RecordedStep;
 const places: Stop[] = [
   { t: 1, at: [5, 0] },
   { t: 2, at: [10, 0.6] },
@@ -83,7 +93,10 @@ describe("putting a player's path on the engine clock", () => {
     vi.mocked(wayOf).mockReturnValue([]);
     collide(
       cast(a),
-      { track: recorded, steps: [{ type: "touched", runner: "a", bag: 1, tick: 20 }, fall] },
+      {
+        track: recorded,
+        steps: [{ n: 1, pitchNo: 1, type: "touched", runner: "a", bag: 1, tick: 20 }, fall],
+      },
       1,
     );
     expect(a.track.path).toBe(path);
