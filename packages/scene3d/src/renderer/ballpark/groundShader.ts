@@ -268,14 +268,14 @@ vec3 groundColor(vec3 world, vec3 toEye) {
   trodden *= marks;
   #else
   // What has been done to it since the first pitch: chalk rubbed off, and dirt dug up.
-  vec2 seen = (p - wearArea.xy) * wearArea.zw;
-  vec2 wear = texture2D(wearMap, seen).rg * step(abs(seen.x - 0.5), 0.5) * step(abs(seen.y - 0.5), 0.5);
+  vec2 wearSeen = (p - wearArea.xy) * wearArea.zw;
+  vec2 wear = texture2D(wearMap, wearSeen).rg * step(abs(wearSeen.x - 0.5), 0.5) * step(abs(wearSeen.y - 0.5), 0.5);
   // Shoes take it unevenly, grain by grain.
-  float grain = smoothstep(0.25, 0.75, near.b * 0.6 + thin * 0.4);
-  float rubbed = clamp(wear.r * (0.45 + 1.1 * grain), 0.0, 1.0);
-  chalk *= 1.0 - rubbed * 0.96;
-  color = mix(color, vec3(0.50, 0.42, 0.36), dirt * smoothstep(0.15, 0.8, rubbed) * smoothstep(0.45, 0.8, near.g) * 0.3);
-  color *= 1.0 - dirt * wear.g * (0.22 + 0.4 * grain);
+  float shoeGrain = smoothstep(0.25, 0.75, near.b * 0.6 + thin * 0.4);
+  float shoeRubbed = clamp(wear.r * (0.45 + 1.1 * shoeGrain), 0.0, 1.0);
+  chalk *= 1.0 - shoeRubbed * 0.96;
+  color = mix(color, vec3(0.50, 0.42, 0.36), dirt * smoothstep(0.15, 0.8, shoeRubbed) * smoothstep(0.45, 0.8, near.g) * 0.3);
+  color *= 1.0 - dirt * wear.g * (0.22 + 0.4 * shoeGrain);
   // A box that nobody has stood in yet is as the crew left it.
   trodden *= smoothstep(0.0, 0.5, wear.g);
   #endif
