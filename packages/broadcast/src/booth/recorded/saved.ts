@@ -75,6 +75,7 @@ export const saveClips = async (
     if (!cache || !(await hasRoom())) return false;
     const have = await savedClips(known);
     let writes = 0;
+    let retry = false;
     const ready = async () =>
       (await quiet()) && canDownload() && (writes % 32 !== 0 || (await hasRoom()));
     const save = async (url: string): Promise<boolean> => {
@@ -86,7 +87,13 @@ export const saveClips = async (
       if (await cache.match(key, { ignoreVary: true })) return true;
       const response = await fetch(url, { signal: AbortSignal.timeout(15_000) }).catch(() => null);
       if (!response || !canDownload()) return false;
-      // A missing recording must not hold up the others.
+      // Continue this pass, but allow a later call to retry temporary failures.
+      if (
+        response.status === 408 ||
+        response.status === 429 ||
+        (response.status >= 500 && response.status < 600)
+      )
+        retry = true;
       if (isAudio(response)) {
         await keepInCache(cache, key, response, "announcers");
         writes++;
@@ -116,7 +123,7 @@ export const saveClips = async (
       }
       if (!(await save(url))) return false;
     }
-    return true;
+    return !retry;
   } finally {
     filling.delete(list);
   }

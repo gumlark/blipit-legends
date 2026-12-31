@@ -10,6 +10,11 @@ const [consumer, output] = process.argv.slice(2);
 assert(consumer && output, "Give the test installation and a new output folder");
 const from = fileURLToPath(new URL("../../../public/broadcast/booth/", import.meta.url));
 const installed = createRequire(resolve(consumer, "package.json"));
+const game = await import("../../../packages/league/src/teams/nameConstants.ts");
+const names = await import(pathToFileURL(installed.resolve("@gumlark/blipit-voices/names")).href);
+assert.deepEqual(names.FIRST_NAMES, game.FIRST_NAMES);
+assert.deepEqual(names.LAST_NAMES, game.RECORDED_LAST_NAMES);
+assert.deepEqual(names.MORE_LAST_NAMES, game.NEWER_LAST_NAMES);
 const { copyVoices } = await import(
   pathToFileURL(installed.resolve("@gumlark/blipit-voices/build")).href
 );
