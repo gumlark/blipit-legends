@@ -179,7 +179,7 @@ it("a glove shuts around the ball and stays shut until the ball is taken out", a
 
 /** Grounders and flies that got away left the glove open, as if the ball had missed it. */
 it("a glove starts to shut around a ball that jumps out of it, and opens again", async () => {
-  // Three drops from three games, saved. The play itself is all that matters here.
+  // Three drops from two games, saved. The play itself is all that matters here.
   let dropped = 0;
   for (const { seed, event } of savedPlays(drops)) {
     await takeTurn();
