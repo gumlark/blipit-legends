@@ -11,6 +11,7 @@ import {
 import type { GroundPoint, Vec3 } from "../../field/geometry";
 import { sampleBall } from "../../timeline/sampling";
 import type { PlayScript } from "../../timeline/types";
+import { layTrail } from "../ballpark/trail";
 import { type Puff, puffsBetween } from "./dust";
 import { ScuffView } from "./scuffView";
 
@@ -175,6 +176,7 @@ export class DustView {
 
   update(script: PlayScript, time: number, air: DustAir, camera?: Camera): void {
     this.scuffs.update(script, time);
+    layTrail(script.ball, time);
     const ball = camera && sampleBall(script, time);
     const eye = camera?.position.toArray();
     let count = 0;
@@ -202,6 +204,7 @@ export class DustView {
 
   dispose(): void {
     this.scuffs.dispose();
+    layTrail([], 0);
     this.scene.remove(this.mesh);
     this.mesh.geometry.dispose();
     this.mesh.material.dispose();
