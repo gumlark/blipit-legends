@@ -1,0 +1,4 @@
+interface:
+  display_name: "Baseball Radio Director"
+  short_description: "Listen for missed baseball calls and confusing radio coverage"
+  default_prompt: "Use $bmad-agent-radio-director to review this baseball broadcast by ear."

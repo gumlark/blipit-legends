@@ -1,0 +1,77 @@
+import { consent } from "./consent";
+import { pageContext } from "./context";
+import { eligibility } from "./eligibility";
+import { filterPages, publicRoute } from "./routes";
+import { forgetVisits } from "./storage";
+import type { PageFilter, Reporter, VisitConfig, VisitEvent } from "./types";
+import { createVisit } from "./visit";
+export type { Reporter, VisitConfig, VisitEvent } from "./types";
+
+const blocked: PageFilter = () => null;
+
+export function startVisits(win: Window, config: VisitConfig): PageFilter {
+  const policy = eligibility(win, config.host);
+  if (!policy) return blocked;
+  const { environment, isTest, mayRemember, online } = policy;
+  const choices = consent(win, environment, mayRemember);
+  const canSend = (): boolean => online() && report.answer !== "off" && !choices.optedOut();
+  const { helpRoute } = config;
+  const pageOf = (path: string) => helpRoute || publicRoute(path);
+  const { about, arrival } = pageContext(win, config, environment, isTest);
+  let nextFrom = arrival;
+  // The SDK loads asynchronously. Keep a bounded queue and recheck the policy when it drains.
+  let capture: ((event: VisitEvent) => void) | undefined;
+  const pending: Parameters<Reporter>[] = [];
+  const report = ((event: string, details: object, path: string) => {
+    // Events can wait in the game's idle queue. Check again at the point of delivery.
+    if (!canSend()) return;
+    const page = pageOf(path);
+    if (!page) return;
+    if (!capture) {
+      if (pending.length < 100) pending.push([event, details, page]);
+      return;
+    }
+    const session = report.visit;
+    const properties: VisitEvent["properties"] = {
+      ...details,
+      ...about,
+      ...visit.details(),
+      $session_id: session,
+      $pathname: page,
+      $current_url: `https://${about.$host}${page}`,
+    };
+    if (event === "$pageview") {
+      properties.came_from = nextFrom;
+      nextFrom = "game"; // Only the game opens more than one page in a load.
+    }
+    capture({ event, distinct_id: report.tabId, properties });
+  }) as Reporter;
+  report.attach = (deliver) => {
+    if (capture) return;
+    capture = deliver;
+    for (const entry of pending.splice(0)) report(...entry);
+  };
+  report.environment = environment;
+  report.isTest = isTest;
+  report.canSend = canSend;
+
+  report.project = config.project;
+  const visit = createVisit(win, report, mayRemember);
+  choices.attach(
+    report,
+    () => {
+      pending.length = 0;
+      forgetVisits(win, mayRemember);
+      try {
+        report.onForget?.();
+      } catch {
+        /* A blocked SDK must never prevent saving the opt-out. */
+      }
+    },
+    visit.restart,
+  );
+  visit.startVisit();
+  win.blipitReport = report;
+  if (helpRoute) report("$pageview", {}, helpRoute);
+  return isTest ? blocked : filterPages(win.location, pageOf, canSend);
+}
