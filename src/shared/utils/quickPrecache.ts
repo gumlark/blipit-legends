@@ -68,7 +68,8 @@ export class QuickPrecacheController extends PrecacheController {
     if (Object.keys(retained).length)
       await cache.put(index, new Response(JSON.stringify(retained)));
     else if (saved) await cache.delete(index);
-    return { deletedURLs };
+    // Workbox returns deletedURLs at runtime but declares deletedCacheRequests.
+    return { deletedURLs, deletedCacheRequests: deletedURLs };
   }
 
   override install(event: Parameters<Install>[0]): ReturnType<Install> {
