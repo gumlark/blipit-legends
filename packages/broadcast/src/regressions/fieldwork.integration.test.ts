@@ -17,6 +17,7 @@ import type { PlayScript } from "../timeline/playScript";
 import {
   degreesBetween,
   distance,
+  ended,
   film,
   jointsOf,
   type Kinds,
@@ -249,10 +250,6 @@ const watch = (script: PlayScript, track: ActorTrack): void =>
       if (next.t1 - next.t0 > 0.8) watchHeels(script, track, t1);
   });
 
-const ended =
-  (how: RegExp) =>
-  (event: PlayEvent): boolean =>
-    event.kind === "pitch" && how.test(event.result ?? "");
 const OUT_IN_THE_AIR = ended(/^(fly_out|line_out|pop_out|sacrifice_fly)$/);
 const isPitch = ({ kind }: PlayEvent): boolean => kind === "pitch";
 const KINDS: Kinds = [

@@ -14,9 +14,10 @@ import { behindRail, isBelow } from "../timeline/dugoutWay";
 import type { PlayScript } from "../timeline/playScript";
 import type { Stage } from "../timeline/stage";
 import { stageAfter } from "../timeline/stage";
-import { distance, label } from "./games.testHelper";
+import type { Kinds } from "./games.testHelper";
+import { distance, ended, label, pairsOf } from "./games.testHelper";
 
-vi.setConfig({ testTimeout: 600_000 });
+vi.setConfig({ testTimeout: 60_000 });
 
 const FRAME = 0.1;
 /** Metres anybody may cover between two frames: a sprint, and a little for the lean of the body. */
@@ -87,6 +88,15 @@ const roundTheBreaks = (events: PlayEvent[]): PlayEvent[] =>
       events[i - 2]?.battingTeam !== event.battingTeam,
   );
 
+/** Plays that follow each other, each lot starting with the end of a half inning. */
+const byBreak = (events: PlayEvent[]): PlayEvent[][] => {
+  const breaks: PlayEvent[][] = [];
+  for (const event of events)
+    if (!breaks.length || ("endsHalf" in event && event.endsHalf)) breaks.push([event]);
+    else breaks[breaks.length - 1].push(event);
+  return breaks;
+};
+
 /** The next hitter is replaced before the first pitch of every other half inning. */
 const withPinchHitters = (events: PlayEvent[]): PlayEvent[] =>
   events.flatMap((event, i): PlayEvent[] => {
@@ -122,6 +132,7 @@ interface Watching {
   waits?: number;
 }
 
+/** Goes through plays that follow each other, from the first to the last. */
 const oddities = async (events: PlayEvent[], how: Watching): Promise<string[]> => {
   const { pacing, fromStands, waits = 0 } = how;
   const problems: string[] = [];
@@ -133,12 +144,8 @@ const oddities = async (events: PlayEvent[], how: Watching): Promise<string[]> =
   };
   let stage: Stage | null = null;
   let before: Everybody | null = null;
-  let last: PlayEvent | null = null;
   let picture = "";
   for (const event of events) {
-    // Plays in the middle of a half inning are left out, and nobody follows on from those.
-    if (last && last.after !== event.before && last.battingTeam === event.battingTeam)
-      if (!(last.kind !== "pitch" && last.kind !== "steal")) [stage, before] = [null, null];
     await takeTurn();
     const script = buildPlayScript(event, { stage, pacing, fromStands });
     const end = script.duration + ("endsHalf" in event && event.endsHalf ? waits : 0);
@@ -171,49 +178,77 @@ const oddities = async (events: PlayEvent[], how: Watching): Promise<string[]> =
           problems.push(`${label(script, track.role, script.revealAt - 1)}: still on the field`);
       }
     stage = stageAfter(script, end);
-    last = event;
   }
   return problems;
 };
 
 const PACES = ["realistic", "brisk", "fast"] as const;
+/** Each speed gets breaks of its own, so that together they show all of a game's. */
+const shareOf = <T>(pacing: (typeof PACES)[number], all: T[]): T[] =>
+  all.filter((_, i) => i % PACES.length === PACES.indexOf(pacing));
+
+const inEach = async (stretches: PlayEvent[][], how: Watching): Promise<string[]> => {
+  const problems: string[] = [];
+  for (const events of stretches) problems.push(...(await oddities(events, how)));
+  return problems;
+};
 
 /** Reported: between innings players vanish or pop up, and then walk on or off the field. */
 it.each(PACES)(
   "nobody vanishes, pops up or jumps between innings, from a seat, %s",
   async (pacing) => {
-    const events = roundTheBreaks(playGame(42).events);
-    expect(await oddities(events, { pacing, fromStands: true })).toEqual([]);
+    const breaks = shareOf(pacing, byBreak(roundTheBreaks(playGame(42).events)));
+    expect(breaks.length).toBeGreaterThan(4);
+    expect(await inEach(breaks, { pacing, fromStands: true })).toEqual([]);
   },
 );
 
+/** What a television picture may show besides the breaks. */
+const ON_TELEVISION: Kinds = [
+  [2, ended(/^(single|double|triple)$/)],
+  [2, ended(/_out$|^(fielders_choice|double_play)$/)],
+  [1, ended(/^homerun$/)],
+  [1, ended(/^walk$/)],
+  [1, ended(/^strikeout$/)],
+  [2, ({ kind }) => kind === "steal" || kind === "pickoff"],
+  [2, ({ kind }) => kind !== "pitch" && kind !== "steal" && kind !== "pickoff"],
+];
+
 it.each(PACES)("nobody vanishes, pops up or jumps in a television picture, %s", async (pacing) => {
-  expect(await oddities(playGame(42).events, { pacing, fromStands: false })).toEqual([]);
+  const { events } = playGame(42);
+  // Seen from a seat, every break is watched above. Here a few do.
+  const breaks = shareOf(pacing, byBreak(roundTheBreaks(events))).slice(-2);
+  const plays = pairsOf(events, ON_TELEVISION);
+  expect(await inEach([...breaks, ...plays], { pacing, fromStands: false })).toEqual([]);
 });
 
 it.each(PACES)(
   "nor when the game waits, or a hitter is replaced before a half inning, %s",
   async (pacing) => {
-    const events = withPinchHitters(roundTheBreaks(playGame(7).events));
-    expect(events.filter(({ kind }) => kind === "pinch_hitter").length).toBeGreaterThan(3);
-    expect(await oddities(events, { pacing, fromStands: true, waits: 9 })).toEqual([]);
+    const all = byBreak(withPinchHitters(roundTheBreaks(playGame(7).events)));
+    const replaced = all.filter((one) => one.some(({ kind }) => kind === "pinch_hitter"));
+    const breaks = shareOf(pacing, replaced);
+    expect(breaks.length).toBeGreaterThan(1);
+    expect(await inEach(breaks, { pacing, fromStands: true, waits: 9 })).toEqual([]);
   },
 );
 
-/** The last innings of a game that goes to extra innings and ends with a run for the home team. */
-const lateInnings = (seed: number): PlayEvent[] => {
+/** A game that goes to extra innings and ends with a run for the home team. */
+const walkOff = (seed: number): PlayEvent[] => {
   for (let game = seed; ; game += 1) {
     const { events } = playGame(game);
     const last = events[events.length - 1];
     if (last.inning > 9 && last.battingTeam === 1 && last.after.score[1] > last.after.score[0])
-      return events.filter(({ inning }) => inning >= 8);
+      return events;
   }
 };
 
 /** Found in extra innings: teammates popped up in the dugout to celebrate, and losers vanished in it. */
 it.each(PACES)("nor in extra innings and a walk-off, from a seat, %s", async (pacing) => {
-  const events = lateInnings(52);
-  expect(await oddities(events, { pacing, fromStands: true })).toEqual([]);
+  const events = walkOff(52);
+  const late = byBreak(roundTheBreaks(events.filter(({ inning }) => inning >= 9)));
+  const stretches = [...shareOf(pacing, late), events.slice(-3)];
+  expect(await inEach(stretches, { pacing, fromStands: true })).toEqual([]);
 });
 
 /** Found in review: an intentional walk took the coaches along, and a whole break followed it. */

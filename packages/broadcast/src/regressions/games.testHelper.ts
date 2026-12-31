@@ -102,6 +102,12 @@ export const ending =
   (event: PlayEvent): boolean =>
     event.kind === "pitch" && event.result === result;
 
+/** Pitches that ended in one of these ways. */
+export const ended =
+  (how: RegExp) =>
+  (event: PlayEvent): boolean =>
+    event.kind === "pitch" && how.test(event.result ?? "");
+
 export const isShown = ({ visible }: ActorTrack, t: number): boolean =>
   t >= visible[0] && t <= visible[1];
 
