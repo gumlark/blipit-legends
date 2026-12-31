@@ -110,6 +110,16 @@ describe("the dirt on home plate", () => {
     expect(batters[3] - batters[1]).toBeGreaterThan(0.5);
   });
 
+  it("does not repeat the opening sweep after a throw to the automatic runner", () => {
+    const extra = (tag: string, baseLayout: [number, number, number]) =>
+      plateDirt(
+        half({ inning: 10, baseLayout, plays: [{ inning: 10, half: 0, tag, text: "", runs: 0 }] }),
+      );
+    expect(extra("Sub", [0, 1, 0]).due).toBe(true);
+    expect(extra("Safe", [0, 1, 0])).toEqual({ amount: 0, due: false });
+    expect(extra("SB", [0, 0, 1])).toEqual({ amount: 0, due: false });
+  });
+
   describe("during an inning", () => {
     const line = (tag: string, runs = 0, text = "Ruiz does something") => ({
       inning: 3,

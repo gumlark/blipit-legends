@@ -9,6 +9,7 @@ walk, brush, sound and warm-up clearance. Keep the engine and save format unchan
   Only a return to play can imply a sweep omitted by faster playback.
 - In normal playback show progressive cleaning at the recorded brush times.
   Seeking back must restore the earlier picture without changing the play.
+- After a pickoff or steal by the automatic runner, keep the plate clean until a batter finishes or a run scores. Never repeat the opening sweep.
 - Keep the original warm-up clearance, sound and full-game checks intact.
   Check brush contact with the real motion in the integration suite.
 - Compare fresh, worn, partly brushed and clean surfaces. Record physical phone

@@ -250,6 +250,11 @@ export const plateDirt = (state: State): PlateDirt => {
     plays?.filter((line) => line.half === half && line.inning === of) ?? [];
   const runs = runsIn(atBat as Team, inning);
   const pitches = state.balls + state.strikes;
+  const digging = Math.min(0.06, 0.015 * pitches);
+  const lines = linesIn(atBat, inning);
+  // Play has resumed even if a throw to the automatic runner left the count and bases unchanged.
+  if (inning > 9 && lines.some((line) => line.tag !== "Sub") && !lines.some(endsTurn))
+    return { amount: Math.min(1, RUNNER * runs + digging), due: false };
   // Whoever has been up this half is out, has scored or is on base.
   const on = state.baseLayout?.filter(Boolean).length ?? 0;
   // An extra inning starts with a runner on second who has not been up.
@@ -264,8 +269,6 @@ export const plateDirt = (state: State): PlateDirt => {
       : BATTER * (3 + runsIn(half, of)) + RUNNER * runsIn(half, of);
     return { amount: first ? 0 : Math.min(1, amount), due: !first };
   }
-  const digging = Math.min(0.06, 0.015 * pitches);
-  const lines = linesIn(atBat, inning);
   // A save from before there were lines: nobody knows when what happened, so he waits for the break.
   if (!lines.some(endsTurn))
     return { amount: Math.min(1, BATTER * batters + RUNNER * runs + digging), due: false };
