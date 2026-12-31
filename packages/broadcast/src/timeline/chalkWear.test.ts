@@ -1,3 +1,4 @@
+import { Hit } from "@shared/constants/hitTypes";
 import { describe, expect, it } from "vitest";
 
 import { makeState } from "@test/testHelpers";
@@ -39,6 +40,12 @@ describe("the chalk's wear", () => {
     expect(chalkWear(after(20))).toEqual(expect.arrayContaining(early));
   });
 
+  it("keeps a batter's old marks where they were when he gets a hit after an out", () => {
+    const early = chalkWear(after(8));
+    const hit = { ...out(0), inning: 2, half: 0 as const, event: Hit.Single, runs: 0 };
+    expect(chalkWear(after(8, { playLog: [hit] }))).toEqual(expect.arrayContaining(early));
+  });
+
   it("is the same however the game is come to", () => {
     expect(chalkWear(after(30))).toEqual(chalkWear(structuredClone(after(30))));
   });
@@ -69,6 +76,7 @@ describe("the dirt on home plate", () => {
     expect(plateDirt(half({})).due).toBe(true);
     expect(plateDirt(half({ strikes: 1 })).due).toBe(false);
     expect(plateDirt(half({ outs: 1 })).due).toBe(false);
+    expect(plateDirt(half({ inning: 10, baseLayout: [0, 1, 0] })).due).toBe(true);
   });
 
   it("only gets dirtier until then, and most with runs", () => {

@@ -120,29 +120,34 @@ export const chalkWear = (state: State): Scuff[] => {
   const marks: Scuff[] = [];
   const visit = (of: string, scuffs: Scuff[], live = false) =>
     marks.push(...scuffs.map((s) => ({ ...s, of, live })));
-  /** Who has been up from each place in each order: one entry for every time at bat. */
-  const ups = new Map<string, string[]>();
+  /**
+   * How often each player has been up from each place in each order. The feet at the plate go by
+   * that alone, so what one does there stays put whatever he or anybody else does later.
+   */
+  const ups = new Map<string, number>();
+  const atBat = (team: Team, place: number, playerId: string, share = 1) => {
+    const who = `${team} ${place} ${playerId}`;
+    const turn = (ups.get(who) ?? 0) + 1;
+    ups.set(who, turn);
+    const seed = `${state.gameInstanceId} up ${who} ${turn}`;
+    visit(seed, atPlate(seed, sideOf(state, team, playerId), share), share < 1);
+  };
   const books = [
     { name: "hit", entries: state.playLog ?? [], ran: 1 },
     // Not everybody who is out has run for it: some struck out.
     { name: "out", entries: state.outLog ?? [], ran: 0.7 },
   ];
-  for (const { name, entries, ran } of books)
+  for (const { name, entries, ran } of books) {
+    /** The way to first is counted in each book by itself, which only ever grows at its end. */
+    const turns = new Map<string, number>();
     for (const { team, batterNum, playerId } of entries) {
       const slot = `${team} ${batterNum}`;
-      ups.set(slot, [...(ups.get(slot) ?? []), playerId]);
-      const seed = `${state.gameInstanceId} ${name} ${slot} ${ups.get(slot)!.length}`;
+      const turn = (turns.get(slot) ?? 0) + 1;
+      turns.set(slot, turn);
+      const seed = `${state.gameInstanceId} ${name} ${slot} ${turn}`;
       visit(seed, alongLine(seed, 1, 1.5, 21, ran));
+      atBat(team, batterNum, playerId);
     }
-  // The feet at the plate go by the time at bat alone, so what one does there stays where it was
-  // while he was up, however it ends.
-  const atBat = (team: Team, slot: number, turn: number, playerId: string, share = 1) => {
-    const seed = `${state.gameInstanceId} up ${team} ${slot} ${turn}`;
-    visit(seed, atPlate(seed, sideOf(state, team, playerId), share), share < 1);
-  };
-  for (const [slot, players] of ups) {
-    const [team, batterNum] = slot.split(" ").map(Number) as [Team, number];
-    players.forEach((playerId, turn) => atBat(team, batterNum, turn, playerId));
   }
   const runs = (state.score?.[0] ?? 0) + (state.score?.[1] ?? 0);
   for (let run = 0; run < runs; run++) {
@@ -154,8 +159,7 @@ export const chalkWear = (state: State): Scuff[] => {
   const place = state.batterIndex?.[team] ?? 0;
   const up = state.lineupOrder?.[team]?.[place];
   const pitches = state.balls + state.strikes;
-  if (up && pitches > 0)
-    atBat(team, place + 1, ups.get(`${team} ${place + 1}`)?.length ?? 0, up, pitches / 8);
+  if (up && pitches > 0) atBat(team, place + 1, up, pitches / 8);
   return marks;
 };
 
@@ -181,7 +185,10 @@ export const plateDirt = (state: State): PlateDirt => {
   const runs = runsIn(atBat as Team, inning);
   const pitches = state.balls + state.strikes;
   // Whoever has been up this half is out, has scored or is on base.
-  const batters = outs + runs + (state.baseLayout?.filter(Boolean).length ?? 0);
+  const on = state.baseLayout?.filter(Boolean).length ?? 0;
+  // An extra inning starts with a runner on second who has not been up.
+  const placed = inning > 9 && outs === 0 && runs === 0 && on === 1 && !!state.baseLayout?.[1];
+  const batters = outs + runs + on - Number(placed);
   if (batters === 0 && pitches === 0) {
     const first = inning === 1 && atBat === 0;
     const before = atBat === 1 ? runsIn(0, inning) : runsIn(1, inning - 1);
