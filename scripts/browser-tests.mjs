@@ -79,7 +79,10 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const args = again ? ["--retries=0", "--workers=2"] : rest;
   if (failedList) args.push("--retries=1");
   const tests = again
-    ? rest.flatMap((file) => readFileSync(file, "utf8").split("\n")).sort()
+    ? rest
+        .flatMap((file) => readFileSync(file, "utf8").split("\n"))
+        .filter(Boolean)
+        .sort()
     : deal(findTests(args), part);
   if (tests.length === 0) throw new Error("There are no tests in this part.");
   const folder = mkdtempSync(path.join(tmpdir(), "browser-tests-"));
@@ -92,6 +95,11 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   for (const file of new Set(tests.map((line) => line.split(BETWEEN)[1])))
     if (/["']serial["']/.test(readFileSync(path.join(SPECS, file), "utf8")))
       throw new Error(`${file} has tests that must stay together, and the parts separate them.`);
+  // Also when nothing fails: a run keeps the list of an earlier try until there is a newer one.
+  if (failedList) {
+    mkdirSync(path.dirname(failedList), { recursive: true });
+    writeFileSync(failedList, "");
+  }
   const results = path.join(folder, "results.json");
   const { status } = spawnSync("npx", ["playwright", "test", ...partArgs], {
     stdio: "inherit",
@@ -102,7 +110,6 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   if (failedList && status === 1) {
     const failed = toTryAgain(JSON.parse(readFileSync(results, "utf8")));
     if (failed.length > 0) {
-      mkdirSync(path.dirname(failedList), { recursive: true });
       writeFileSync(failedList, failed.join("\n"));
       for (const test of failed)
         console.log(`::warning title=Failed twice, runs again on another machine::${test}`);

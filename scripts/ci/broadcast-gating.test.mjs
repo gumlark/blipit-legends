@@ -179,10 +179,19 @@ test("the checks that master asks for by name fail when any part of the browser 
     spawnSync("bash", ["-e", "-c", script], { cwd, env: { ...process.env, RESULT, AGAIN } }).status;
   const all = ["success", "failure", "cancelled", "skipped"];
   try {
-    // Nothing failed, so nothing ran again.
-    for (const result of all) assert.equal(ends(result, "skipped") === 0, result === "success");
+    // Nothing failed, so nothing ran again. The lists are gone after a week, and then a third try
+    // that failed still counts.
+    const nothingListed = () => {
+      for (const result of all) {
+        assert.equal(ends(result, "skipped") === 0, result === "success");
+        assert.equal(ends("success", result) === 0, result === "skipped");
+      }
+    };
+    nothingListed();
     // Handed-over failures count until they have passed, also when the job for that didn't start.
     mkdirSync(join(cwd, "failed"));
+    writeFileSync(join(cwd, "failed/tablet-1.txt"), "");
+    nothingListed();
     writeFileSync(join(cwd, "failed/webkit-1.txt"), "[tablet] › home.spec.ts › opens");
     for (const result of all) {
       assert.equal(ends("success", result) === 0, result === "success");

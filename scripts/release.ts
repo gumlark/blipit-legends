@@ -686,6 +686,9 @@ const passedOn = (): void => {
 /** A run that starts within this time can still have been asked for before the change. */
 const SETTLES = 60_000;
 
+/** GitHub does the second by itself when the branch that a pull request points at is merged. */
+const NEW_BASE = ["base_ref_changed", "automatic_base_change_succeeded"];
+
 /** When a pull request surely pointed at the branch it points at now, or undefined for always. */
 const lastNewBase = (repo: string, pull: number): number | undefined => {
   let last: number | undefined;
@@ -694,7 +697,7 @@ const lastNewBase = (repo: string, pull: number): number | undefined => {
       `${repo}/issues/${pull}/events?per_page=100&page=${page}`,
     );
     for (const { event, created_at } of events)
-      if (event === "base_ref_changed") last = Math.max(last ?? 0, Date.parse(created_at));
+      if (NEW_BASE.includes(event)) last = Math.max(last ?? 0, Date.parse(created_at));
     if (events.length < 100) return last === undefined ? undefined : last + SETTLES;
   }
   throw new Error(`#${pull} has too many events to read.`);

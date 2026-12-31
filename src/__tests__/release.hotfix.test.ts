@@ -591,25 +591,28 @@ console.log(JSON.stringify(answer));
         expect(tested(head, { pulls: [pull(head), pull(head, "next")] })).toBe(false);
       });
 
-      describe("into master, after it pointed at another branch", () => {
-        const moved = (minute: number) => ({ event: "base_ref_changed", created_at: at(minute) });
-        const labels = Array(100).fill({ event: "labeled", created_at: at(9) });
+      describe.each(["base_ref_changed", "automatic_base_change_succeeded"])(
+        "into master, after it pointed at another branch (%s)",
+        (event) => {
+          const moved = (minute: number) => ({ event, created_at: at(minute) });
+          const labels = Array(100).fill({ event: "labeled", created_at: at(9) });
 
-        it("names the commit when the checks started well after that", () => {
-          const head = brings();
-          expect(tested(head, { events: [[moved(3)]] })).toBe(true);
-          expect(tested(head, { events: [labels, [moved(3)]] })).toBe(true);
-        });
+          it("names the commit when the checks started well after that", () => {
+            const head = brings();
+            expect(tested(head, { events: [[moved(3)]] })).toBe(true);
+            expect(tested(head, { events: [labels, [moved(3)]] })).toBe(true);
+          });
 
-        it("names none when they can be from before", () => {
-          const head = brings();
-          expect(tested(head, { events: [[moved(4)]] })).toBe(false);
-          expect(tested(head, { events: [[moved(1), moved(6)]] })).toBe(false);
-          expect(tested(head, { events: [labels, [moved(6)]] })).toBe(false);
-          // The next page can't be read.
-          expect(tested(head, { events: [labels] })).toBe(false);
-        });
-      });
+          it("names none when they can be from before", () => {
+            const head = brings();
+            expect(tested(head, { events: [[moved(4)]] })).toBe(false);
+            expect(tested(head, { events: [[moved(1), moved(6)]] })).toBe(false);
+            expect(tested(head, { events: [labels, [moved(6)]] })).toBe(false);
+            // The next page can't be read.
+            expect(tested(head, { events: [labels] })).toBe(false);
+          });
+        },
+      );
 
       it("names none for the cut of a release, which can pass without a test", () => {
         git("checkout", "--quiet", "-b", "release/1.2.0");

@@ -247,13 +247,14 @@ jobs:
           PLAYWRIGHT_BLOB_OUTPUT_NAME: report-${{ matrix.browser }}-${{ matrix.shardIndex }}.zip
           FAILED_LIST: failed/${{ matrix.browser }}-${{ matrix.shardIndex }}.txt
 
+      # An empty list says that none did.
       - name: Hand over the tests that failed
         if: env.NEEDED == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: failed-${{ matrix.browser }}-${{ matrix.shardIndex }}
           path: failed/
-          if-no-files-found: ignore
+          if-no-files-found: error
           retention-days: 7
           overwrite: true
 
@@ -379,9 +380,11 @@ jobs:
           AGAIN: ${{ needs.again.result }}
         run: |
           test "$RESULT" = success
-          if ls failed/*.txt > /dev/null 2>&1; then
-            cat failed/*.txt
+          if cat failed/*.txt 2> /dev/null | grep .; then
             test "$AGAIN" = success
+          else
+            # Lists are deleted after a week, and the job can be run again after that.
+            test "$AGAIN" = skipped
           fi
 
   # After all shards complete, download every blob report and merge them into
