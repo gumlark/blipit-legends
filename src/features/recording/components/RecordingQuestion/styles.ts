@@ -54,7 +54,11 @@ export const Words = styled.div`
   }
 
   p {
-    margin: 0 0 ${({ theme }) => theme.spacing.sm};
+    margin: 0;
+  }
+
+  p + p {
+    margin-top: ${({ theme }) => theme.spacing.sm};
   }
 `;
 
@@ -62,7 +66,8 @@ export const Answers = styled.div`
   display: flex;
   flex-wrap: wrap;
   justify-content: flex-end;
-  gap: ${({ theme }) => theme.spacing.sm};
+  /* The links' own tap height is space enough above and below them. */
+  gap: 0 ${({ theme }) => theme.spacing.sm};
   max-width: 82ch;
   margin: 0 auto;
 `;
@@ -75,6 +80,9 @@ export const Links = styled.div`
 
   ${mq.mobile} {
     flex-basis: 100%;
+    /* All three on one line, down to 360px. */
+    column-gap: ${({ theme }) => theme.spacing.sm};
+    font-size: ${({ theme }) => theme.fontSizes.sm};
   }
 
   a,

@@ -8,7 +8,6 @@ import {
 import { settleHead } from "@blipit/scene3d/renderer/characters/head";
 import { applyShapes } from "@blipit/scene3d/renderer/characters/shape";
 import {
-  ABOVE_EARS,
   HAT_GAP,
   HatLining,
   SKULL,
@@ -109,7 +108,6 @@ describe("headgear", () => {
     "%s stays outside every head at the %s level",
     async (hat, level) => {
       const worn = assets.levels.get(level)!.get(hat)!;
-      const lowest = hat === "helmet" ? ABOVE_EARS : undefined;
       const worst: [number, string][] = [];
       for (const [build, shapes] of BUILDS.entries()) {
         await takeTurn();
@@ -119,11 +117,7 @@ describe("headgear", () => {
         for (const [face, { heads }] of assets.faces) {
           const head = heads.get(level)!;
           const { position } = applyShapes(head, shapes);
-          const under = silhouette(
-            head,
-            tuckUnder(position, lining, HAT_GAP[level], lowest),
-            SCALP,
-          );
+          const under = silhouette(head, tuckUnder(position, lining, HAT_GAP[level]), SCALP);
           let most = -1;
           let where = 0;
           under.forEach((r, cell) => {

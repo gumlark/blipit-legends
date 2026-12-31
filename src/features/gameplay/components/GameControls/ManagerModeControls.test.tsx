@@ -1,5 +1,6 @@
 import * as React from "react";
 
+import type SubstitutionPanel from "@feat/gameplay/components/SubstitutionPanel";
 import { EngineContext, EngineGameContext } from "@feat/gameplay/context/engine";
 import { GameContext } from "@feat/gameplay/context/index";
 import * as presentation from "@feat/gameplay/context/presentation";
@@ -15,6 +16,13 @@ vi.mock("@shared/hooks/useTeamWithRoster", () => ({
 }));
 
 import ManagerModeControls from "./ManagerModeControls";
+
+// It has tests of its own.
+vi.mock("@feat/gameplay/components/SubstitutionPanel", () => ({
+  default: (({ teamName, onClose }) => (
+    <button onClick={onClose}>Close substitutions of {teamName}</button>
+  )) satisfies typeof SubstitutionPanel,
+}));
 
 vi.mock("@feat/customTeams/storage/customTeamStore", () => ({
   CustomTeamStore: {
@@ -234,6 +242,16 @@ describe("ManagerModeControls", () => {
       />,
     );
     expect(screen.getByRole("button", { name: /substitution/i })).toBeTruthy();
+  });
+
+  it("opens the substitutions, which close themselves", async () => {
+    const user = userEvent.setup();
+    renderWithContext(<ManagerModeControls {...defaultProps} managerMode gameStarted />);
+    const close = /^Close substitutions/;
+    expect(screen.queryByRole("button", { name: close })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Substitution" }));
+    await user.click(screen.getByRole("button", { name: close }));
+    expect(screen.queryByRole("button", { name: close })).toBeNull();
   });
 
   it("hides substitution button when gameStarted is false", () => {

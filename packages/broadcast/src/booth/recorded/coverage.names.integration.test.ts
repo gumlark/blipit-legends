@@ -65,7 +65,9 @@ it(
   "says who comes to bat when nobody has recorded his name, at every position",
   { timeout: 300_000 },
   () => {
-    const [name] = NAMES_TO_RECORD;
+    // Every name that the game gives is recorded, but players can type in any other.
+    const name = "Zimbrowski";
+    expect(library.find("play_by_play", `Here's ${name}.`)).toBeNull();
     for (const style of ["television", "radio"] as const) {
       const visits = [1, 2, 3, 4].flatMap((seed) => {
         const matchup = makeNamedMatchup(seed);

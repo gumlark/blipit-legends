@@ -1,12 +1,15 @@
-import * as stadium from "@blipit/broadcast/audio";
+import { createStadiumAudio } from "@blipit/broadcast/audio";
 import type { StadiumAudio } from "@blipit/broadcast/audio/types";
-import * as booth from "@blipit/broadcast/booth/practice";
+import { createPracticeWalt } from "@blipit/broadcast/booth/practice";
 import { useBroadcastSettings } from "@blipit/broadcast/components/settings";
 import type { PlayScript } from "@blipit/broadcast/timeline/playScript";
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { usePracticeSound } from "./usePracticeSound";
+
+vi.mock("@blipit/broadcast/audio", () => ({ createStadiumAudio: vi.fn() }));
+vi.mock("@blipit/broadcast/booth/practice", () => ({ createPracticeWalt: vi.fn() }));
 
 const VISIT = { seed: 1, isBack: false, isReady: false };
 const PLATE = [0, 0.9, 0] as const;
@@ -17,17 +20,18 @@ const prepareSounds = vi.fn();
 const playCrowd = vi.fn();
 const walt = {
   ...{ welcome: vi.fn(), welcomesFor: () => 3, swung: vi.fn(), setPaused: vi.fn(), setOn: vi.fn() },
+  setCaptions: vi.fn(),
   dispose: vi.fn(),
 };
 let clock = 0;
 
 beforeEach(() => {
   vi.spyOn(performance, "now").mockImplementation(() => clock * 1000);
-  vi.spyOn(stadium, "createStadiumAudio").mockReturnValue({
+  vi.mocked(createStadiumAudio).mockReturnValue({
     ...{ prepareSounds, playSound, playCrowd, unlock: () => Promise.resolve(), dispose: () => {} },
     ...{ setVolume, setExcitement: () => {}, setPaused: () => {} },
   } as unknown as StadiumAudio);
-  vi.spyOn(booth, "createPracticeWalt").mockReturnValue(walt);
+  vi.mocked(createPracticeWalt).mockReturnValue(walt);
 });
 afterEach(() => {
   vi.restoreAllMocks();
@@ -177,6 +181,22 @@ it("has Walt welcome everybody, new or back, once and while the picture loads", 
   await act(async () => {});
   expect(walt.welcome).toHaveBeenCalledTimes(2);
   late.unmount();
+});
+
+it("greets whoever reads along even if the browser never allows sound", async () => {
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  vi.mocked(createStadiumAudio).mockReturnValue({
+    ...{ unlock: () => new Promise(() => {}), dispose: () => {}, setVolume },
+    ...{ setExcitement: () => {}, setPaused: () => {} },
+  } as unknown as StadiumAudio);
+  walt.welcome.mockClear();
+  const { unmount } = renderHook(() => usePracticeSound("Mesa Foxes", false, VISIT));
+  await vi.advanceTimersByTimeAsync(900);
+  expect(walt.welcome).not.toHaveBeenCalled();
+  await vi.advanceTimersByTimeAsync(200);
+  expect(walt.welcome).toHaveBeenCalledOnce();
+  unmount();
+  vi.useRealTimers();
 });
 
 it("lets a ball that the big net dropped be heard once, when it comes down", () => {

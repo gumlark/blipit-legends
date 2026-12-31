@@ -90,9 +90,11 @@ const nearest = (script: PlayScript): number => {
 };
 
 /** Found in review: the new hitter walked through the one they replaced. */
-it("hitters sent up at Fast pass everybody with room to spare, also three in a row", () => {
-  let chains = 0;
-  for (const seed of [1, 4, 5]) {
+let chains = 0;
+
+it.each([1, 4, 5])(
+  "hitters sent up at Fast pass everybody with room to spare, also three in a row, game %i",
+  (seed) => {
     let stage: Stage | null = null;
     playGame(seed).events.forEach((last, i) => {
       const script = buildPlayScript(last, { stage, pacing: "fast" });
@@ -118,6 +120,10 @@ it("hitters sent up at Fast pass everybody with room to spare, also three in a r
         if (sent > 1) chains++;
       }
     });
-  }
+  },
+  60_000,
+);
+
+it("the games above sent up a second and a third hitter often enough to say so", () => {
   expect(chains).toBeGreaterThan(10);
-}, 60_000);
+});

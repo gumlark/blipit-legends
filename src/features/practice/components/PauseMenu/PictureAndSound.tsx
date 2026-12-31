@@ -4,7 +4,12 @@ import { Note } from "@blipit/broadcast/components/panel/styles";
 import type { PictureControls } from "@blipit/broadcast/components/props";
 import QualityField from "@blipit/broadcast/components/QualityField";
 import type { BroadcastSettings } from "@blipit/broadcast/components/settings";
-import { ChannelField, MotionField, SoundField } from "@blipit/broadcast/components/settingsFields";
+import {
+  CaptionFields,
+  ChannelField,
+  MotionField,
+  SoundField,
+} from "@blipit/broadcast/components/settingsFields";
 
 interface Props {
   settings: BroadcastSettings;
@@ -21,6 +26,7 @@ const PictureAndSound: React.FunctionComponent<Props> = ({ settings, onChange, p
       <ChannelField {...shared} channel="crowd" label="Crowd" />
       <ChannelField {...shared} channel="effects" label="Field sounds" />
       <ChannelField {...shared} channel="booth" label="Announcer" />
+      <CaptionFields {...shared} />
       <QualityField {...shared} picture={picture} />
       <MotionField {...shared} />
       <Note>These count for 3D games too.</Note>
