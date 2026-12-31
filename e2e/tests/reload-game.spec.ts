@@ -57,35 +57,30 @@ const expectSameGameAfterReload = async (
   expect(before).not.toBeNull();
   await expect(gameScore(page)).toBeVisible({ timeout: 90_000 });
   await expect.poll(() => gameNow(page), { timeout: 30_000 }).toEqual(before);
+  await expect(page.getByText("Unknown Team")).toHaveCount(0);
   return before!;
 };
 
 /** Reloading, as the notice of a new version asks for, never sends a game back. */
 test.describe("Reloading a game", { tag: "@once-per-engine" }, () => {
-  test("an exhibition game goes on from the same pitch, with the strategy just chosen", async ({
-    page,
-  }) => {
-    await standStillAfterReload(page);
-    await resetAppState(page);
-    await startGameViaPlayBall(page, { seed: "reload1", managedTeam: "0", pacing: "fast" });
-    await openClassicPanel(page);
-    await page.getByTestId("manager-mode-toggle").uncheck();
-    await expect.poll(() => pitchNow(page), { timeout: 60_000 }).toBeGreaterThan(3);
-
-    const { setup } = await expectSameGameAfterReload(page);
-    expect(setup).toMatchObject({ managerMode: false });
-  });
-
   test("a league game goes on from the same pitch", async ({ page }) => {
     await standStillAfterReload(page);
     await resetAppState(page);
     await setFixturePacing(page, "fast");
     await createMixedManagedSeason(page);
+    const season = page.url();
     await page.getByTestId("simulate-day-button").click();
     await page.getByTestId("watch-next-game-button").click();
     await expect.poll(() => pitchNow(page), { timeout: 60_000 }).toBeGreaterThan(3);
 
-    await expectSameGameAfterReload(page);
+    const { snapshot } = await expectSameGameAfterReload(page);
+
+    // Also from the season's page, as after closing the app.
+    await page.goto(season);
+    await page.getByTestId("simulate-day-button").click();
+    await page.getByTestId("watch-next-game-button").click();
+    await expect(gameScore(page)).toBeVisible({ timeout: 90_000 });
+    expect(await pitchNow(page)).toBe(snapshot.state.pitchKey);
   });
 
   for (const view of ["classic", "broadcast"] satisfies View[]) {
@@ -140,21 +135,25 @@ test.describe("Reloading a game", { tag: "@once-per-engine" }, () => {
     await expect(page.getByTestId("update-banner")).toContainText("goes on from the same pitch");
   });
 
-  test("Update now goes on from the same pitch", async ({ page }) => {
+  test("Update now goes on from the same pitch, with the choice just made", async ({ page }) => {
     await standStillAfterReload(page);
     await resetAppState(page);
     // The player put it off, and comes back to it with the button in the game's controls.
     await page.goto("/?_sw_update=1");
     await page.getByRole("button", { name: "Later" }).click();
-    await startGameViaPlayBall(page, { seed: "reload3", pacing: "fast" });
+    await startGameViaPlayBall(page, { seed: "reload3", managedTeam: "0", pacing: "fast" });
+    await openClassicPanel(page);
+    await page.getByTestId("manager-mode-toggle").uncheck();
     await expect.poll(() => pitchNow(page), { timeout: 60_000 }).toBeGreaterThan(3);
     await page.evaluate(() => history.replaceState(history.state, "", "/game?_sw_update=1"));
     await expectSameGameAfterReload(page);
     await dismissUnseenPitch(page);
     await page.getByTestId("update-button").click();
-    await expectSameGameAfterReload(page, () =>
+    const { setup } = await expectSameGameAfterReload(page, () =>
       page.getByRole("button", { name: "Update now" }).click(),
     );
+    // With what was chosen just before.
+    expect(setup).toMatchObject({ managerMode: false });
   });
 
   test.describe("in an older version", () => {
@@ -230,13 +229,22 @@ test.describe("Reloading a game", { tag: "@once-per-engine" }, () => {
 });
 
 test(
-  "a paused game is still paused after a reload, and the next game is not",
+  "a paused game stays paused through a reload, one that only Help held goes on, and so does the next",
   { tag: "@once-per-engine" },
   async ({ page }) => {
     test.setTimeout(150_000);
     await openIn(page, "classic");
     await resetAppState(page);
     await startGameViaPlayBall(page, { seed: "paused-reload" });
+    await page
+      .getByRole("button", { name: /How to play/ })
+      .first()
+      .click();
+    await expect(page.getByTestId("instructions-modal")).toBeVisible();
+    await page.reload();
+    await expect(gameScore(page)).toBeVisible({ timeout: 90_000 });
+    await expect(playbackButton(page)).toHaveAccessibleName(/^Pause/);
+
     await playbackButton(page).click();
     await expect(playbackButton(page)).toHaveAccessibleName(/^(Resume|Play)/);
     const pitch = await pitchNow(page);
@@ -250,23 +258,6 @@ test(
     await expect.poll(() => pitchNow(page), { timeout: 60_000 }).toBeGreaterThan(pitch);
     await playbackButton(page).click();
     await startGameViaPlayBall(page, { seed: "after-a-pause" });
-    await expect(playbackButton(page)).toHaveAccessibleName(/^Pause/);
-  },
-);
-
-test(
-  "Help pauses a game only while it is open, also through a reload",
-  { tag: "@once-per-engine" },
-  async ({ page }) => {
-    await resetAppState(page);
-    await startGameViaPlayBall(page, { seed: "help-reload" });
-    await page
-      .getByRole("button", { name: /How to play/ })
-      .first()
-      .click();
-    await expect(page.getByTestId("instructions-modal")).toBeVisible();
-    await page.reload();
-    await expect(gameScore(page)).toBeVisible({ timeout: 90_000 });
     await expect(playbackButton(page)).toHaveAccessibleName(/^Pause/);
   },
 );

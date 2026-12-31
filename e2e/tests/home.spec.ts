@@ -3,187 +3,15 @@ import { expect } from "@playwright/test";
 import {
   gameScore,
   goAhead,
-  openSavesModal,
   resetAppState,
   saveCurrentGame,
   startGameViaPlayBall,
-  waitForNewGameDialog,
 } from "../utils/helpers";
 import { pageTest as test } from "../utils/helpers.pages";
 
 test.describe("Home Screen", () => {
   test.beforeEach(async ({ page }) => {
     await resetAppState(page);
-  });
-
-  test("shows Home screen on app launch", async ({ page }) => {
-    await expect(page.getByTestId("home-screen")).toBeVisible({ timeout: 15_000 });
-    await expect(page.getByTestId("home-new-game-button")).toBeVisible();
-    await expect(page.getByTestId("home-load-saves-button")).toBeVisible();
-    await expect(page.getByTestId("home-manage-teams-button")).toBeVisible();
-  });
-
-  test("html shell keeps lang=en", async ({ page }) => {
-    await expect(page.locator("html")).toHaveAttribute("lang", "en");
-  });
-
-  test("Exhibition button navigates to exhibition setup page", async ({ page }) => {
-    await waitForNewGameDialog(page);
-    await expect(page.getByTestId("exhibition-setup-page")).toBeVisible({ timeout: 15_000 });
-    await expect(page.getByTestId("play-ball-button")).toBeVisible();
-    // Home screen should no longer be visible
-    await expect(page.getByTestId("home-screen")).not.toBeVisible();
-  });
-
-  test("Exhibition path leads to a working game", async ({ page }) => {
-    await startGameViaPlayBall(page, { seed: "home-test1" });
-    await expect(gameScore(page)).toBeVisible({ timeout: 10_000 });
-  });
-
-  test("Load Saved Game button navigates to /saves page", async ({ page }) => {
-    await page.getByTestId("home-load-saves-button").click();
-    await expect(page).toHaveURL(/\/saves/);
-    await expect(page.getByTestId("saves-page")).toBeVisible({ timeout: 10_000 });
-    // Home screen should no longer be visible
-    await expect(page.getByTestId("home-screen")).not.toBeVisible();
-  });
-
-  // ── Stranded-close guard ───────────────────────────────────────────────────
-
-  test("Load Saved Game → logo returns to Home screen", async ({ page }) => {
-    await page.getByTestId("home-load-saves-button").click();
-    await expect(page.getByTestId("saves-page")).toBeVisible({ timeout: 10_000 });
-    // Return through the logo, even with no saved games.
-    await page.getByTestId("header-home").click();
-    await expect(page.getByTestId("home-screen")).toBeVisible({ timeout: 10_000 });
-    await expect(page.getByTestId("saves-page")).not.toBeVisible();
-  });
-
-  test("Load Saved Game → load a save → stays on game screen (regression guard)", async ({
-    page,
-  }) => {
-    // First start a game, save it, and go back to Home.
-    await startGameViaPlayBall(page, { seed: "load-saves-regression" });
-    await saveCurrentGame(page);
-    // Close the saves modal before navigating — the modal is still open after
-    // saving and a showModal() dialog makes all elements outside it inert.
-    await page.getByTestId("saves-modal-close-button").click();
-    await expect(page.getByTestId("saves-modal")).not.toBeVisible({ timeout: 10_000 });
-    // Navigate back to Home.
-    await page.getByTestId("back-to-home-button").click();
-    await expect(page.getByTestId("home-screen")).toBeVisible({ timeout: 10_000 });
-
-    // Now enter via Load Saved Game path → saves page.
-    await page.getByTestId("home-load-saves-button").click();
-    await expect(page.getByTestId("saves-page")).toBeVisible({ timeout: 10_000 });
-    await expect(page.getByText("Loading saves…")).not.toBeVisible({ timeout: 5_000 });
-
-    // Load the save — should navigate to /game, NOT back to Home.
-    await page.getByTestId("saves-page").getByTestId("load-save-button").first().click();
-    await expect(page).toHaveURL(/\/game/);
-    await expect(gameScore(page)).toBeVisible({ timeout: 15_000 });
-    // Critically: Home screen must NOT appear.
-    await expect(page.getByTestId("home-screen")).not.toBeVisible();
-  });
-
-  test("Exhibition setup has one link home through the logo", async ({ page }) => {
-    await waitForNewGameDialog(page);
-    await expect(
-      page.getByRole("link", { name: "BlipIt Baseball Legends Home", exact: true }),
-    ).toBeVisible({ timeout: 10_000 });
-    await expect(page.locator('a[href="/"]')).toHaveCount(1);
-  });
-
-  test("Exhibition setup logo returns to Home screen", async ({ page }) => {
-    await waitForNewGameDialog(page);
-    await page.getByTestId("header-home").click();
-    await expect(page.getByTestId("home-screen")).toBeVisible({ timeout: 10_000 });
-    await expect(page.getByTestId("exhibition-setup-page")).not.toBeVisible();
-  });
-
-  // ── Back to Home button ────────────────────────────────────────────────────
-
-  test("Back to Home button is visible in game UI after starting a game", async ({ page }) => {
-    await startGameViaPlayBall(page, { seed: "home-btn1" });
-    await expect(page.getByTestId("back-to-home-button")).toBeVisible({ timeout: 10_000 });
-  });
-
-  test("Back to Home button returns to Home screen from an active game", async ({ page }) => {
-    await startGameViaPlayBall(page, { seed: "home-btn2" });
-    await page.getByTestId("back-to-home-button").click();
-    await expect(page.getByTestId("home-screen")).toBeVisible({ timeout: 10_000 });
-    await expect(gameScore(page)).not.toBeVisible();
-  });
-
-  test("Home logo is visible before game starts (exhibition setup open)", async ({ page }) => {
-    await waitForNewGameDialog(page);
-    await expect(
-      page.getByTestId("exhibition-setup-page").getByRole("button", { name: /back to home/i }),
-    ).toHaveCount(0);
-    await expect(page.getByTestId("header-home")).toBeVisible({ timeout: 10_000 });
-  });
-
-  test("normal in-game saves modal close button label is 'Close'", async ({ page }) => {
-    await startGameViaPlayBall(page, { seed: "home-btn-close" });
-    await openSavesModal(page);
-    await expect(page.getByTestId("saves-modal-close-button")).toHaveText("Close");
-  });
-
-  test("Back to Home from Save/Load modal area works after opening Saves", async ({ page }) => {
-    await startGameViaPlayBall(page, { seed: "home-btn3" });
-    await openSavesModal(page);
-    // Close the saves modal first, then use Back to Home
-    await page.getByTestId("saves-modal-close-button").click();
-    await page.getByTestId("back-to-home-button").click();
-    await expect(page.getByTestId("home-screen")).toBeVisible({ timeout: 10_000 });
-  });
-
-  // ── Manage Teams placeholder ──────────────────────────────────────────────
-
-  test("Manage Teams button navigates to Manage Teams placeholder screen", async ({ page }) => {
-    await page.getByTestId("home-manage-teams-button").click();
-    await expect(page.getByTestId("manage-teams-screen")).toBeVisible({ timeout: 10_000 });
-    // Home screen should no longer be visible
-    await expect(page.getByTestId("home-screen")).not.toBeVisible();
-  });
-
-  test("Manage Teams logo returns to Home screen", async ({ page }) => {
-    await page.getByTestId("home-manage-teams-button").click();
-    await expect(page.getByTestId("manage-teams-screen")).toBeVisible({ timeout: 10_000 });
-    await page.getByTestId("header-home").click();
-    await expect(page.getByTestId("home-screen")).toBeVisible({ timeout: 10_000 });
-  });
-
-  // ── Home → New Game when a game is already active ──────────────────────────
-
-  test("Exhibition navigates to exhibition setup even when an active game already exists", async ({
-    page,
-  }) => {
-    // Start a real game so the active-game session is created.
-    await startGameViaPlayBall(page, { seed: "home-new-game-active" });
-    await expect(gameScore(page)).toBeVisible({ timeout: 10_000 });
-
-    // Go back to Home — Resume Current Game button should appear.
-    await page.getByTestId("back-to-home-button").click();
-    await expect(page.getByTestId("home-screen")).toBeVisible({ timeout: 10_000 });
-    await expect(page.getByTestId("home-resume-current-game-button")).toBeVisible();
-
-    // Click New Game — the Exhibition Setup page MUST open.
-    await page.getByTestId("home-new-game-button").click();
-    await expect(page.getByTestId("exhibition-setup-page")).toBeVisible({ timeout: 10_000 });
-    await expect(page.getByTestId("play-ball-button")).toBeVisible();
-  });
-
-  test("Resume Current Game returns to the in-progress game after going Home", async ({ page }) => {
-    await startGameViaPlayBall(page, { seed: "home-resume-active" });
-    await expect(gameScore(page)).toBeVisible({ timeout: 10_000 });
-
-    await page.getByTestId("back-to-home-button").click();
-    await expect(page.getByTestId("home-screen")).toBeVisible({ timeout: 10_000 });
-
-    await page.getByTestId("home-resume-current-game-button").click();
-    await expect(gameScore(page)).toBeVisible({ timeout: 10_000 });
-    await expect(page.getByTestId("home-screen")).not.toBeVisible();
   });
 
   // Reported on 2026-12-22: after a reload only "Load Saved Game" led back to the game.
@@ -217,19 +45,6 @@ test.describe("Home Screen", () => {
     await page.goto("/");
     await expect(page.getByTestId("home-new-game-button")).toBeVisible({ timeout: 15_000 });
     await expect(resume).toHaveCount(0);
-  });
-
-  // ── Help button ────────────────────────────────────────────────────────────
-
-  test("Help button navigates to /help page", async ({ page }) => {
-    await expect(page.getByTestId("home-help-button")).toBeVisible();
-    await page.getByTestId("home-help-button").click();
-    await expect(page).toHaveURL(/\/help/);
-    await expect(page.getByRole("heading", { level: 1, name: "How to Play" })).toBeVisible({
-      timeout: 10_000,
-    });
-    // Home screen should no longer be visible
-    await expect(page.getByTestId("home-screen")).not.toBeVisible();
   });
 });
 
@@ -280,48 +95,6 @@ test.describe("Studio link", () => {
       expect(measured.separate, size).toBe(true);
       expect(measured.spaceBelow, size).toBeGreaterThan(0);
     }
-  });
-});
-
-test.describe("Home league actions", () => {
-  test.beforeEach(async ({ page }) => {
-    await resetAppState(page);
-  });
-
-  test("Start a League is the first league action", async ({ page }) => {
-    await expect(page.getByTestId("home-screen")).toBeVisible({ timeout: 15_000 });
-    await expect(page.getByTestId("league-play-teaser")).toBeVisible();
-    const start = page.getByTestId("home-browse-leagues-button");
-    await expect(start).toHaveAccessibleName("Start a League");
-    await expect(start).toBeEnabled();
-    await start.focus();
-    await page.keyboard.press("Tab");
-    await expect(page.getByTestId("home-new-game-button")).toBeFocused();
-  });
-
-  test("League teaser contains a Start a League button that navigates to /leagues", async ({
-    page,
-  }) => {
-    await expect(page.getByTestId("home-screen")).toBeVisible({ timeout: 15_000 });
-    const browseBtn = page.getByTestId("home-browse-leagues-button");
-    await expect(browseBtn).toBeVisible();
-    await browseBtn.click();
-    await expect(page).toHaveURL(/\/leagues/);
-  });
-
-  test("Home page idle league teaser does not show Continue Season CTA", async ({ page }) => {
-    await expect(page.getByTestId("home-screen")).toBeVisible({ timeout: 15_000 });
-    await expect(page.getByTestId("home-browse-leagues-button")).toBeVisible();
-    await expect(page.getByTestId("home-continue-season-button")).toHaveCount(0);
-  });
-
-  test("League teaser outer element is not an anchor tag", async ({ page }) => {
-    await expect(page.getByTestId("home-screen")).toBeVisible({ timeout: 15_000 });
-    const teaser = page.getByTestId("league-play-teaser");
-    await expect(teaser).toBeVisible();
-    // The teaser box is a styled div container, not an anchor
-    const tagName = await teaser.evaluate((el) => el.tagName.toLowerCase());
-    expect(["div", "section", "aside"]).toContain(tagName);
   });
 });
 

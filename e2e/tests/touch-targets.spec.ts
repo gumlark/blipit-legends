@@ -49,7 +49,7 @@ test.describe("touch target hit expansion", () => {
   });
 
   test(
-    "Help has a full tap target and the instructions close icon expands via ::before",
+    "Help, the close button and the buttons of a save are larger to the finger than they look",
     { tag: "@every-screen" },
     async ({ page }) => {
       await startGameViaPlayBall(page, { seed: "touch-target-help" });
@@ -63,14 +63,9 @@ test.describe("touch target hit expansion", () => {
 
       const closeButton = page.getByTestId("instructions-close-button");
       await assertPseudoInsetAndEdgeProbe(page, closeButton, 8);
-    },
-  );
+      await page.keyboard.press("Escape");
+      await expect(page.getByTestId("instructions-modal")).toBeHidden();
 
-  test(
-    "expands save-slot action button hit areas via ::before",
-    { tag: "@every-screen" },
-    async ({ page }) => {
-      await startGameViaPlayBall(page, { seed: "touch-target-saves" });
       await saveCurrentGame(page);
 
       await assertPseudoInsetAndEdgeProbe(page, page.getByTestId("load-save-button").first(), 6);

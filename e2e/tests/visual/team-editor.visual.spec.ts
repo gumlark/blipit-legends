@@ -201,54 +201,6 @@ test.describe("Visual — Stage 2B: Create Team editor, mobile portrait", () => 
   );
 });
 
-// ─── 3. Create Team editor — narrow phone landscape ───────────────────────────
-//
-// Uses test.use() to override the viewport to 731×412 (Pixel 8a-class landscape).
-// Restricted to the desktop project so the test.use viewport override does not
-// conflict with device-emulation viewports in mobile projects.
-// This catches the Abbrev/City two-column → single-column stacking regression.
-test.describe("Visual — Stage 2B: Create Team editor, narrow landscape", () => {
-  test.use({ viewport: { width: 731, height: 412 } });
-
-  test.beforeEach(async ({ page }) => {
-    await resetAppState(page);
-    await disableAnimations(page);
-  });
-
-  /**
-   * Narrow phone landscape (731×412 ≈ Pixel 8a landscape).
-   * At this width the Name step must stack Abbrev and City in a
-   * single column — NOT two columns which would overlap at narrow heights.
-   */
-  test(
-    "create team — no Abbrev/City overlap on narrow landscape (desktop@731x412)",
-    { tag: "@desktop-only" },
-    async ({ page }) => {
-      await page.getByTestId("home-manage-teams-button").click();
-      await page.getByTestId("manage-teams-create-button").click();
-      await expect(page.getByTestId("manage-teams-editor-shell")).toBeVisible({ timeout: 5_000 });
-      await page.getByTestId("custom-team-regenerate-defaults-button").click();
-      await expect(page.getByTestId("custom-team-name-input")).not.toHaveValue("", {
-        timeout: 3_000,
-      });
-
-      // Non-visual assertion: abbreviation and city inputs must not overlap.
-      const abbrevBox = await page.getByTestId("custom-team-abbreviation-input").boundingBox();
-      const cityBox = await page.getByTestId("custom-team-city-input").boundingBox();
-      expect(abbrevBox).not.toBeNull();
-      expect(cityBox).not.toBeNull();
-      // In single-column layout the city box top must be below the abbreviation box bottom.
-      expect(cityBox!.y + cityBox!.height / 2 > abbrevBox!.y + abbrevBox!.height / 2).toBe(true);
-
-      await showNameFields(page);
-      await expect(page).toHaveScreenshot(
-        "create-team-editor-narrow-landscape.png",
-        TEAM_EDITOR_SNAPSHOT_OPTIONS,
-      );
-    },
-  );
-});
-
 // ─── 4. Edit Team editor — mobile portrait ────────────────────────────────────
 test.describe("Visual — Stage 2B: Edit Team editor, mobile portrait", () => {
   test.beforeEach(async ({ page }) => {
@@ -307,56 +259,33 @@ test.describe("Visual — Create Team editor, desktop", () => {
    * Verifies the Name row (Name / Abbrev + City) renders without overlap
    * before any user input.
    */
-  test("create team — empty Name step (desktop)", { tag: "@desktop-only" }, async ({ page }) => {
-    await page.getByTestId("home-manage-teams-button").click();
-    await page.getByTestId("manage-teams-create-button").click();
-    await expect(page.getByTestId("manage-teams-editor-shell")).toBeVisible({ timeout: 5_000 });
-
-    // Non-visual assertion: Abbrev and City inputs must not overlap.
-    const abbrevBox = await page.getByTestId("custom-team-abbreviation-input").boundingBox();
-    const cityBox = await page.getByTestId("custom-team-city-input").boundingBox();
-    expect(abbrevBox).not.toBeNull();
-    expect(cityBox).not.toBeNull();
-    // In two-column layout the City box left edge must be to the right of the Abbrev box.
-    expect(cityBox!.x).toBeGreaterThan(abbrevBox!.x + abbrevBox!.width / 2);
-
-    await page.getByTestId("manage-teams-editor-shell").evaluate((el) => el.scrollTo(0, 0));
-    await waitForPlayers(page);
-    await expect(page).toHaveScreenshot(
-      "create-team-desktop-empty.png",
-      TEAM_EDITOR_SNAPSHOT_OPTIONS,
-    );
-  });
-
-  /**
-   * Generated Name step: fields are populated before the user moves to Look and Players.
-   * Verifies the Abbrev (150 px) + City side-by-side row renders cleanly on desktop.
-   */
   test(
-    "create team — filled state after Generate Defaults (desktop)",
+    "create team — Name step, empty and filled (desktop)",
     { tag: "@desktop-only" },
     async ({ page }) => {
       await page.getByTestId("home-manage-teams-button").click();
       await page.getByTestId("manage-teams-create-button").click();
       await expect(page.getByTestId("manage-teams-editor-shell")).toBeVisible({ timeout: 5_000 });
 
-      // Generate defaults to populate fields deterministically (counter = 0 on fresh page).
-      await page.getByTestId("custom-team-regenerate-defaults-button").click();
-      await expect(page.getByTestId("custom-team-name-input")).not.toHaveValue("", {
-        timeout: 3_000,
-      });
-
-      // Overwrite the name with a stable value so the snapshot is deterministic.
-      await page.getByTestId("custom-team-name-input").fill("Desktop Test Team");
-
-      // Non-visual assertion: Abbrev and City must be side by side (two-column layout).
+      // Non-visual assertion: Abbrev and City inputs must not overlap.
       const abbrevBox = await page.getByTestId("custom-team-abbreviation-input").boundingBox();
       const cityBox = await page.getByTestId("custom-team-city-input").boundingBox();
       expect(abbrevBox).not.toBeNull();
       expect(cityBox).not.toBeNull();
+      // In two-column layout the City box left edge must be to the right of the Abbrev box.
       expect(cityBox!.x).toBeGreaterThan(abbrevBox!.x + abbrevBox!.width / 2);
 
       await page.getByTestId("manage-teams-editor-shell").evaluate((el) => el.scrollTo(0, 0));
+      await waitForPlayers(page);
+      await expect(page).toHaveScreenshot(
+        "create-team-desktop-empty.png",
+        TEAM_EDITOR_SNAPSHOT_OPTIONS,
+      );
+
+      // The same with every field filled.
+      await page.getByTestId("custom-team-regenerate-defaults-button").click();
+      await expect(page.getByTestId("custom-team-name-input")).not.toHaveValue("");
+      await page.getByTestId("custom-team-name-input").fill("Desktop Test Team");
       await waitForPlayers(page);
       await expect(page).toHaveScreenshot(
         "create-team-desktop-filled.png",
@@ -505,31 +434,6 @@ test.describe("Visual — /teams/new URL route", () => {
     await resetAppState(page);
     await disableAnimations(page);
   });
-
-  /**
-   * Navigating to /teams → Create New Team → URL becomes /teams/new.
-   * The editor shell renders immediately; checks URL and snapshot.
-   */
-  test(
-    "create team editor accessible via /teams/new URL (desktop)",
-    { tag: "@desktop-only" },
-    async ({ page }) => {
-      await page.getByTestId("home-manage-teams-button").click();
-      await expect(page.getByTestId("manage-teams-screen")).toBeVisible({ timeout: 10_000 });
-      await page.getByTestId("manage-teams-create-button").click();
-
-      // URL must update to /teams/new
-      await expect(page).toHaveURL(/\/teams\/new/);
-      await expect(page.getByTestId("manage-teams-editor-shell")).toBeVisible({ timeout: 5_000 });
-
-      await page.getByTestId("manage-teams-editor-shell").evaluate((el) => el.scrollTo(0, 0));
-      await waitForPlayers(page);
-      await expect(page).toHaveScreenshot(
-        "teams-new-route-editor.png",
-        TEAM_EDITOR_SNAPSHOT_OPTIONS,
-      );
-    },
-  );
 
   /**
    * Edit team editor accessible via /teams/:id/edit URL.

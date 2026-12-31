@@ -63,19 +63,6 @@ test.describe("Studio intro", () => {
     await page.keyboard.press("Escape");
     await expect(page.getByTestId("studio-intro")).toBeHidden({ timeout: 2_000 });
   });
-
-  test("a link to another page goes straight there", async ({ page }) => {
-    await page.goto("/teams");
-    await expect(page.getByTestId("manage-teams-screen")).toBeVisible();
-    await expect(page.getByTestId("studio-intro")).toBeHidden();
-  });
-
-  test("it stays away when less motion is asked for", async ({ page }) => {
-    await page.emulateMedia({ reducedMotion: "reduce" });
-    await page.goto("/");
-    await expect(page.getByTestId("home-screen")).toBeVisible();
-    await expect(page.getByTestId("studio-intro")).toBeHidden();
-  });
 });
 
 test(

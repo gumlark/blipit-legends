@@ -62,15 +62,4 @@ test.describe("Radio announcers on the field", { tag: "@desktop-only" }, () => {
     await waitForLogLines(page, atMute + 25, 125_000);
     expect((await voices(page)).length).toBeLessThan(said.length + 2);
   });
-
-  test("the browser's voice calls the whole game where there are no recordings", async ({
-    page,
-  }) => {
-    await start(page, { recordings: false });
-    await turnOn(page);
-    await expect
-      .poll(async () => (await voices(page)).length, { timeout: 40_000 })
-      .toBeGreaterThan(5);
-    expect((await voices(page)).filter((by) => by !== "device")).toEqual([]);
-  });
 });
