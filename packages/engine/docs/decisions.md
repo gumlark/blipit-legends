@@ -66,7 +66,7 @@ An order that isn't possible comes back as a `refused` event with a reason, and 
 
 It decides steals, bunts, intentional walks, pinch hitters, the strategy, and when the pitcher comes out and who replaces them. The simplest answers are in `PROMPTS` itself: it puts the shift on, takes at 3-0, and protects the plate at 0-2. Players' own choices of pitch and swing do use the seeded dice.
 
-From the seventh on, a team that still needs more runners for the tying run to come to the plate takes a patient approach. With the tying run at bat or on base, it attacks. In the last three innings a lead of four or five calls for a setup arm instead of the last rested arm in the pen. The conditions for using the closer stay the same. A manager holding the seat keeps control.
+From the seventh on, a team that still needs more runners for the tying run to come to the plate takes a patient approach. With the tying run at bat or on base, it attacks. In the last three innings a lead of three to five before the last inning, or four to five in the last inning, calls for a setup arm instead of the last rested arm in the pen. The conditions for using the closer stay the same. A manager holding the seat keeps control.
 
 ## What a strategy is worth
 

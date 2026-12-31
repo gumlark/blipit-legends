@@ -1,6 +1,6 @@
 import { beforeEach, expect, it, vi } from "vitest";
 
-import { ballAt, crossingFirst, isOnBag, LEG } from "../physics";
+import { ballAt, crossingFirst, isOnBag, LEG, roundBag } from "../physics";
 import { runnerBrain } from "./run";
 import { type FieldView, type Reading, type Runner, runnerTo } from "./view";
 
@@ -11,11 +11,12 @@ vi.mock(
       ballAt: vi.fn<typeof ballAt>(),
       crossingFirst: vi.fn<typeof crossingFirst>(),
       isOnBag: vi.fn<typeof isOnBag>(),
+      roundBag: vi.fn<typeof roundBag>(),
       LEG: 27.432,
       TICKS: 50,
     }) satisfies Pick<
       typeof import("../physics"),
-      "ballAt" | "crossingFirst" | "isOnBag" | "LEG" | "TICKS"
+      "ballAt" | "crossingFirst" | "isOnBag" | "roundBag" | "LEG" | "TICKS"
     >,
 );
 
@@ -74,6 +75,7 @@ const race = (me: Runner, ball: FieldView["ball"], spare: number) => {
   return (changes: Partial<FieldView> = {}) => runnerBrain({ ...view, ...changes }, read, me.id).do;
 };
 beforeEach(() => {
+  vi.mocked(roundBag).mockReturnValue(6.93);
   vi.mocked(runnerTo).mockReturnValue(3);
   vi.mocked(crossingFirst).mockReturnValue(false);
   vi.mocked(isOnBag).mockReturnValue(false);
@@ -88,6 +90,17 @@ it("holds a secondary lead on a grounder until the fielder controls it", () => {
   expect(race({ ...runner, mustReturn: true }, ground, -1)()).toBe("retreat");
   expect(race(runner, ground, 0.5)()).toBe("advance");
 });
+
+it.each([8, 9.3])(
+  "doesn't penalize a faster hitter taking the same turn at second (speed %s)",
+  (speed) => {
+    vi.mocked(isOnBag).mockReturnValue(true);
+    const batter: Runner = { ...runner, from: 0, along: 2 * LEG, pace: 6.93, speed };
+    expect(race(batter, ground, -0.05)()).toBe("advance");
+    expect(race({ ...batter, pace: 5.99 }, ground, -0.05)()).toBe("hold");
+    expect(race(batter, ground, -0.25)()).toBe("hold");
+  },
+);
 
 it("accounts for the tag at third when rounding second at speed", () => {
   vi.mocked(isOnBag).mockReturnValue(true);

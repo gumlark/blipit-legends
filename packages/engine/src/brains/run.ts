@@ -1,6 +1,6 @@
 import type { Bag, PlayerId, RunIntent } from "../contract";
 import { clamp, hypot } from "../math";
-import { ballAt, crossingFirst, isOnBag, LEG, TICKS } from "../physics";
+import { ballAt, crossingFirst, isOnBag, LEG, roundBag, TICKS } from "../physics";
 import type { FieldView, Reading, Runner } from "./view";
 import { runnerTo, TAG } from "./view";
 
@@ -99,7 +99,9 @@ export const runnerBrain = (
   );
   // A hitter already rounding second can beat the tag at third even if the ball
   // gets there first. A hitter who pulled up still wants a clear margin.
-  const rounding = me.from === 0 && next === 3 && me.pace > 0.75 * me.speed;
+  // A full-speed turn can be slower than three quarters of a sprinter's straight-line speed.
+  const rounding =
+    me.from === 0 && next === 3 && me.pace >= Math.min(0.75 * me.speed, roundBag(me.speed));
   const spare = read.ballTo(next) - runnerTo(view, me, next);
   // Measured over 280 games: a catch and a tag take time too, so a tie goes to the runner.
   const likely = clamp(0.95 + spare * (spare < 0 ? 2.5 : 0.2), 0.05, 0.98);
