@@ -14,15 +14,12 @@
  *   - After adding new fixture teams
  *
  * The script reads each `e2e/fixtures/*.json` file that has `"type":
- * "customTeams"`, strips the stale per-player `sig` and `fingerprint` fields,
+ * "customTeams"` and signed players, strips the stale per-player `sig` and `fingerprint` fields,
  * then calls `exportCustomTeams` to regenerate them correctly, and writes the
  * result back to disk.
  */
 
-import {
-  exportCustomTeams,
-  parseExportedCustomTeams,
-} from "@feat/customTeams/storage/customTeamTeamBundle";
+import { exportCustomTeams } from "@feat/customTeams/storage/customTeamTeamBundle";
 import { readdirSync, readFileSync, writeFileSync } from "fs";
 import { dirname, join } from "path";
 import { fileURLToPath } from "url";
@@ -45,9 +42,11 @@ function regenerateFixture(filePath: string): boolean {
   const obj = parsed as Record<string, unknown>;
   if (obj.type !== "customTeams") return false; // not a team bundle — skip
 
-  // Validate it's parseable first (may throw if badly malformed)
-  const bundle = parseExportedCustomTeams(raw);
-  const teams: TeamWithRoster[] = bundle.payload.teams as TeamWithRoster[];
+  // Not checked against its signatures, which are out of date after an edit: that's why this runs.
+  const { teams } = obj.payload as { teams: TeamWithRoster[] };
+  // A file from before players were signed is kept as an example of one.
+  const isSigned = teams.some(({ roster }) => roster.lineup.some((player) => "sig" in player));
+  if (!isSigned) return false;
 
   // Strip stale per-player sig/fingerprint fields so exportCustomTeams recomputes them
   const cleanTeams: TeamWithRoster[] = teams.map((team) => {
