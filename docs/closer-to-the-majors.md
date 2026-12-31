@@ -48,6 +48,37 @@ yarn tsx scripts/engine/compareSeasons.ts baseline.jsonl candidate.jsonl
 
 Each line contains one final score and raw observations. For a split run, concatenate the pieces in seed order. The comparison requires complete 40-game leagues, the same seeds in order and one revision per file. It pools opportunities before computing rates. The paired standard error comes from omitting one league at a time on both sides and recomputing the difference. With 15 leagues, the variance estimate is 14/15 times the sum of squared deviations of those differences from their mean. This describes sampling variation across leagues, without allowing any extra tolerance in the tests.
 
+### Pitch comparisons
+
+For an independent check on the earlier estimates we sampled [MLB regular-season games](https://statsapi.mlb.com/api/v1/schedule?sportId=1&season=2026&gameType=R) on December 31, 2026. Sort the distinct final games by official date and gamePk, excluding cancellations. Take the tenth game and every twentieth after that, through the end of the season. Count only play events marked `isPitch` from each game's `game/{gamePk}/playByPlay` on the same service. Use the exact [pitch type](https://statsapi.mlb.com/api/v1/pitchTypes), leaving sweepers separate from sliders and knuckle curves separate from curves.
+
+Use [calls](https://statsapi.mlb.com/api/v1/pitchCodes) S, W and Q as misses. Add F, R, T, X, E, D, Y, J and Z for the swing denominator. A held tip (T) counts as contact. Exclude explicit bunt strikes, including missed bunts. The in-play codes can include a fair bunt. The engine excludes all bunts. The standard errors below cannot account for that difference or a systematic bias in the schedule sample.
+
+There were 2,429 distinct completed game IDs and 121 sampled games, from [March 26](https://statsapi.mlb.com/api/v1/game/824541/playByPlay) to [September 26](https://statsapi.mlb.com/api/v1/game/823733/playByPlay). These are pooled misses per swing, with a jackknife standard error in percentage points from leaving out one game at a time. Pitch share is out of 35,716 pitches. The all-types row includes uncommon pitches omitted here.
+
+| Pitch              | MLB share | MLB misses / swings | Held tips | MLB miss rate |   SE | Engine 31 |
+| ------------------ | --------: | ------------------: | --------: | ------------: | ---: | --------: |
+| Four-seam (FF)     |    31.17% |         999 / 5,448 |       186 |        18.34% | 0.68 |    29.26% |
+| Sinker (SI)        |    16.45% |         337 / 2,687 |        62 |        12.54% | 0.67 |    24.65% |
+| Cutter (FC)        |     8.64% |         326 / 1,536 |        35 |        21.22% | 1.12 |    29.56% |
+| Slider (SL)        |    12.52% |         689 / 2,173 |        40 |        31.71% | 1.19 |    34.11% |
+| Curve (CU)         |     6.43% |           255 / 912 |        12 |        27.96% | 1.56 |    32.70% |
+| Changeup (CH)      |    11.23% |         605 / 2,046 |        44 |        29.57% | 1.20 |    33.19% |
+| Splitter (FS)      |     3.25% |           228 / 592 |         8 |        38.51% | 2.20 |    34.72% |
+| Sweeper (ST)       |     7.71% |         371 / 1,246 |        17 |        29.78% | 1.54 |         — |
+| Knuckle curve (KC) |     1.71% |            86 / 265 |         7 |        32.45% | 2.73 |         — |
+| All types          |   100.00% |      3,930 / 17,062 |       413 |        23.03% | 0.44 |    30.37% |
+
+Counting held tips as misses raises the MLB sample rate to 25.45%. The four-seam and sinker gaps persist either way. The sample also suggests too few misses on splitters, with much greater uncertainty than for fastballs. The engine groups seven types. A direct comparison of the slider's usage with SL alone would leave out sweepers. Keep testing the shares of hard, breaking and offspeed pitches as families.
+
+The same engine 31 leagues threw 31.95% four-seamers, 18.02% sinkers, 6.80% cutters, 30.46% breaking balls and 12.76% offspeed pitches. All five shares are inside the existing mix limits. Keep the pitcher's repertoire, count, handedness and prior swings in control of pitch choice. The main discrepancy is what the batter does with those pitches.
+
+### What to look for in close games
+
+Of the 600 games on engine 31, 525 ended in nine innings. The 186 decided by one run in regulation (35.4%) included 115 home wins. Of the 75 that went to extra innings, 64 were decided by one run (85.3%), including 44 home wins. Extra innings account for about one quarter of the one-run games. The regulation share alone exceeds the engine's 33.5% upper bound for all games.
+
+In new comparisons the counter also reports ties after eight innings and walk-offs. A team's first pitcher supplies the outs, pitches and games with at least ten strikeouts for the starter figures. Count a chase when the simulated pitch location is beyond one normalized zone unit in either direction and the call records a swing. Exclude bunts from both sides of that fraction. Count a hard-hit ball at [95 mph or higher](https://www.mlb.com/glossary/statcast/hard-hit-rate) among the non-bunt balls tracked for exit speed. The historical export predates these additional counters. The comparison reports them only if both samples have them.
+
 ## Historical report from the unpublished patch
 
 The following observations belong to the previous experiment. They do not measure this reconstruction.

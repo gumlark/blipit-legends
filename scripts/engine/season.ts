@@ -10,7 +10,20 @@ import assert from "node:assert/strict";
 
 type Swings = { swings: number; misses: number; tips: number; fouls: number; checks: number };
 
+// Optional so that the engine 31 historical export remains readable.
+interface Detail {
+  outside: number;
+  chases: number;
+  hardHit: number;
+  starterOuts: number;
+  starterPitches: number;
+  tenStrikeouts: number;
+  tiedAfterEight: boolean;
+  walkOff: boolean;
+}
+
 export interface GameRow {
+  detail?: Detail;
   revision: string;
   engine: string;
   seed: number;
@@ -37,23 +50,58 @@ const main = async () => {
     const byPitch: Partial<Record<PitchKind, Swings>> = {};
     let kind: PitchKind | undefined;
     let bunt = false;
-    tally.play({ ...setup, tracks: false }, physics, (events) => {
+    let outside = false;
+    const detail: Detail = {
+      outside: 0,
+      chases: 0,
+      hardHit: 0,
+      starterOuts: 0,
+      starterPitches: 0,
+      tenStrikeouts: 0,
+      tiedAfterEight: false,
+      walkOff: false,
+    };
+    const { book } = tally.play({ ...setup, tracks: false }, physics, (events) => {
       for (const event of events) {
-        if (event.type === "pitch") kind = event.flight.kind;
+        if (event.type === "pitch") {
+          kind = event.flight.kind;
+          const { x, y } = event.flight.spot;
+          outside = Math.abs(x) > 1 || Math.abs(y) > 1;
+        }
+        if (
+          event.type === "playOver" &&
+          event.launch &&
+          event.ruling.batter &&
+          !bunt &&
+          event.launch.speed * 2.23694 >= 95
+        )
+          detail.hardHit++;
         if (event.type === "swing") bunt = event.answer.swing === "bunt";
         if (event.type !== "call" || bunt) continue;
+        if (outside) detail.outside++;
         const { call, tip, check } = event;
         if (call !== "inPlay" && call !== "foul" && call !== "swingingStrike") continue;
         assert(kind);
         const seen = (byPitch[kind] ??= { swings: 0, misses: 0, tips: 0, fouls: 0, checks: 0 });
         seen.swings++;
+        if (outside) detail.chases++;
         if (check) seen.checks++;
         if (call === "foul") seen.fouls++;
         if (tip) seen.tips++;
         else if (call === "swingingStrike") seen.misses++;
       }
     });
+    const afterEight = book.teams.map(({ line, pitchers, mound }) => {
+      const starter = pitchers[mound[0]!]!;
+      detail.starterOuts += starter.outs;
+      detail.starterPitches += starter.pitches;
+      if (starter.so >= 10) detail.tenStrikeouts++;
+      return line.slice(0, 8).reduce((runs, n) => runs + n, 0);
+    });
+    detail.tiedAfterEight = afterEight[0] === afterEight[1];
+    detail.walkOff = book.walkOff;
     const row: GameRow = {
+      detail,
       revision,
       engine: ENGINE_VERSION,
       seed,

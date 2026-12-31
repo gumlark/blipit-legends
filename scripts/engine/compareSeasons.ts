@@ -13,6 +13,10 @@ const read = (path: string) => {
     .split(/\r?\n/)
     .map((line) => JSON.parse(line) as GameRow);
   const first = rows[0]!;
+  assert(
+    rows.every((row) => Boolean(row.detail) === Boolean(first.detail)),
+    "Incomplete detail for this revision",
+  );
   assert(first.revision && first.engine && (first.seed - 1) % LEAGUE === 0);
   assert(rows.length >= 2 * LEAGUE && rows.length % LEAGUE === 0, "Expected complete leagues");
   for (const [i, row] of rows.entries()) {
@@ -53,6 +57,23 @@ const measures = (rows: GameRow[]) => {
   const values: Record<string, number> = {};
   for (const [key, rate] of Object.entries(season)) values[key] = rate.value;
   values.runSD = season.runs.luck * Math.sqrt(total.runs.length);
+  if (withDetail) {
+    const sum = (key: keyof NonNullable<GameRow["detail"]>) =>
+      rows.reduce((n, row) => n + Number(row.detail![key]), 0);
+    const teams = total.runs.length;
+    values.chase = sum("chases") / sum("outside");
+    values.hardHit = sum("hardHit") / total.sums.hit;
+    values.starterInnings = sum("starterOuts") / (3 * teams);
+    values.starterPitches = sum("starterPitches") / teams;
+    values.tenStrikeouts = sum("tenStrikeouts") / teams;
+    values.tiedAfterEight = sum("tiedAfterEight") / rows.length;
+    values.walkOff = sum("walkOff") / rows.length;
+  }
+  const fouls = rows.reduce(
+    (count, row) => count + Object.values(row.byPitch).reduce((n, pitch) => n + pitch.fouls, 0),
+    0,
+  );
+  values.foulPerSwing = fouls / swings.get("all")!.swings;
   for (const [kind, row] of swings) {
     values["miss/" + kind] = row.misses / row.swings;
     values["swingingStrike/" + kind] = (row.misses + row.tips) / row.swings;
@@ -68,6 +89,7 @@ assert.deepEqual(
   before.map((r) => r.seed),
   after.map((r) => r.seed),
 );
+const withDetail = Boolean(before[0]!.detail && after[0]!.detail);
 const a = measures(before);
 const b = measures(after);
 const blocks = before.length / LEAGUE;
@@ -95,6 +117,7 @@ process.stdout.write(
       start: before[0]!.seed,
       games: before.length,
       blocks,
+      withDetail,
       revisions: [before[0]!.revision, after[0]!.revision],
       swings: [a.swings, b.swings],
       results,
