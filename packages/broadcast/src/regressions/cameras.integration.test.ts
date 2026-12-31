@@ -11,12 +11,10 @@ import { MathUtils, PerspectiveCamera, Vector3 } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { beforeAll, expect, it } from "vitest";
 
-import { playUntil } from "@test/helpers/broadcast";
 import { takeTurn } from "@test/helpers/takeTurn";
 
 import type { PlayScript } from "../timeline/playScript";
-import { ending, filmGame, label } from "./games.testHelper";
-import { filmOnly } from "./only.testHelper";
+import { ending, filmGame, filmUntil, label } from "./games.testHelper";
 
 const FRAME = 1 / 30;
 /** Picture heights a second. The reported cameras whipped round at 19. */
@@ -118,17 +116,10 @@ it.each([
   board.dispose();
 });
 
-const DUGOUT = /homerun|strikeout/;
 /** Games with a few home runs and dugout shots of both teams. */
 let game: PlayScript[] = [];
 beforeAll(async () => {
-  game = playUntil(11, { wanted: ending("homerun"), count: 3 }).flatMap((events) =>
-    // The dugout is looked into mostly after a home run, a strikeout or the last out of a half.
-    filmOnly(
-      events,
-      (event) => event.kind === "pitch" && (event.endsHalf || DUGOUT.test(event.result ?? "")),
-    ),
-  );
+  game = await filmUntil(11, { wanted: ending("homerun"), count: 3 });
 }, 300_000);
 
 /** Reported: home run replays pointed at the sky, or at a part of the park without the ball. */

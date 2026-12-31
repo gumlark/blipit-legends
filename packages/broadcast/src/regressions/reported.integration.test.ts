@@ -4,21 +4,17 @@ import { sampleRoot } from "@blipit/scene3d/timeline/sampling";
 import { PerspectiveCamera, Vector3 } from "three";
 import { expect, it } from "vitest";
 
-import { playUntil } from "@test/helpers/broadcast";
 import { takeTurn } from "@test/helpers/takeTurn";
+import walks from "@test/plays/saved/walks.json";
 
-import { distance, ending, filmGame, isShown, label } from "./games.testHelper";
-import { filmOnly } from "./only.testHelper";
+import { filmSaved } from "../timeline/filmSaved.testHelper";
+import { distance, filmGame, isShown, label } from "./games.testHelper";
 
 /** Reported: a walked batter was never shown walking, and at Fast stopped 20 metres short. */
 it.each(["realistic", "brisk", "fast"] as const)(
   "walks end at first base, %s",
   async (pacing) => {
-    const walks = { wanted: ending("walk"), count: 3 };
-    const scripts = playUntil(42, walks).flatMap((events) =>
-      filmOnly(events, ending("walk"), pacing),
-    );
-    const ends = scripts.map((script) => {
+    const ends = filmSaved(walks, pacing).map((script) => {
       const batter = script.actors.find(({ role }) => role === "batter")!;
       return distance(sampleRoot(batter, script.duration).at, FIRST);
     });
