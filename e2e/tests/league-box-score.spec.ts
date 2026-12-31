@@ -5,7 +5,7 @@ import { createAutogenSeason } from "../utils/helpers";
 /** A finished league game opens its box score, and Back returns to the same spot. */
 test.describe("League box score", { tag: "@league" }, () => {
   test(
-    "opens from the schedule and goes back to where it was",
+    "opens from the schedule and a team's results, and goes back to where it was",
     { tag: "@desktop-only" },
     async ({ page }) => {
       await createAutogenSeason(page);
@@ -15,7 +15,8 @@ test.describe("League box score", { tag: "@league" }, () => {
         await expect(page.getByText(`Day ${day} / 14`)).toBeVisible({ timeout: 60_000 });
         await expect(simulate).toBeEnabled({ timeout: 60_000 });
       }
-      await page.goto(`${page.url()}/schedule`);
+      const season = page.url();
+      await page.goto(`${season}/schedule`);
       const finished = page.getByRole("link", { name: /Open the box score/ });
       await page.getByRole("button", { name: "Yesterday" }).click();
       await expect(finished).toHaveCount(4);
@@ -55,42 +56,37 @@ test.describe("League box score", { tag: "@league" }, () => {
       await expect
         .poll(async () => Math.abs((await lastGame.boundingBox())!.y - before))
         .toBeLessThan(3);
+
+      // The same from a team's own results.
+      await page.goto(season);
+      await page.getByTitle("View team").first().click();
+      const team = await page
+        .getByTestId("season-team")
+        .getByRole("heading", { level: 1 })
+        .innerText();
+      const rows = page.getByRole("table", { name: "Game results" }).getByRole("row");
+
+      /** Taps the right end of a row, where the result is, and comes back from what it opened. */
+      const openAndReturn = async (row: Locator, opened: Locator) => {
+        await row.scrollIntoViewIfNeeded();
+        const { y, width, height } = (await row.boundingBox())!;
+        await row.click({ position: { x: width - 20, y: height / 2 } });
+        await expect(opened).toBeVisible();
+        await page.getByRole("button", { name: `Back to ${team}` }).click();
+        await expect
+          .poll(async () => Math.abs(((await row.boundingBox())?.y ?? Infinity) - y))
+          .toBeLessThan(3);
+      };
+
+      // Each row opens its own game, not the one below it.
+      for (const day of [1, 2]) {
+        await openAndReturn(rows.nth(day), page.getByText(`Day ${day} · Final`));
+      }
+      const reliever = page
+        .getByRole("list", { name: "Pitcher availability" })
+        .getByRole("link")
+        .last();
+      await openAndReturn(reliever, page.getByTestId("season-player"));
     },
   );
-
-  test("opens from a team's results, and Back returns to the row", async ({ page }) => {
-    await createAutogenSeason(page);
-    for (const day of [2, 3]) {
-      await page.getByTestId("simulate-day-button").click();
-      await expect(page.getByText(`Day ${day} / 14`)).toBeVisible({ timeout: 60_000 });
-    }
-    await page.getByTitle("View team").first().click();
-    const team = await page
-      .getByTestId("season-team")
-      .getByRole("heading", { level: 1 })
-      .innerText();
-    const rows = page.getByRole("table", { name: "Game results" }).getByRole("row");
-
-    /** Taps the right end of a row, where the result is, and comes back from what it opened. */
-    const openAndReturn = async (row: Locator, opened: Locator) => {
-      await row.scrollIntoViewIfNeeded();
-      const { y, width, height } = (await row.boundingBox())!;
-      await row.click({ position: { x: width - 20, y: height / 2 } });
-      await expect(opened).toBeVisible();
-      await page.getByRole("button", { name: `Back to ${team}` }).click();
-      await expect
-        .poll(async () => Math.abs(((await row.boundingBox())?.y ?? Infinity) - y))
-        .toBeLessThan(3);
-    };
-
-    // Each row opens its own game, not the one below it.
-    for (const day of [1, 2]) {
-      await openAndReturn(rows.nth(day), page.getByText(`Day ${day} · Final`));
-    }
-    const reliever = page
-      .getByRole("list", { name: "Pitcher availability" })
-      .getByRole("link")
-      .last();
-    await openAndReturn(reliever, page.getByTestId("season-player"));
-  });
 });

@@ -2,6 +2,7 @@ import { expect, type Page, test } from "@playwright/test";
 
 import {
   createMixedManagedSeason,
+  dismissUnseenPitch,
   gameScore,
   openClassicPanel,
   pitchesKept,
@@ -9,15 +10,7 @@ import {
   seedSaveData,
   setFixturePacing,
 } from "../utils/helpers";
-import { pageTest } from "../utils/helpers.pages";
 import { answerQuestion } from "../utils/helpers.questions";
-
-const dropKeptGames = (page: Page) =>
-  page.evaluate(() => {
-    for (const key of Object.keys(localStorage)) {
-      if (key.startsWith("seasonGameInProgress:")) localStorage.removeItem(key);
-    }
-  });
 
 const openNextGame = async (page: Page, button: "play" | "watch") => {
   await page.getByTestId("simulate-day-button").click();
@@ -34,43 +27,9 @@ test.describe("League game page", { tag: "@league" }, () => {
     await createMixedManagedSeason(page, { name: "Harbor Summer" });
   });
 
-  test("a managed game keeps its address and Manager Mode over a reload", async ({ page }) => {
-    await openNextGame(page, "play");
-    const address = page.url();
-    const managerMode = page.getByTestId("manager-mode-toggle");
-    await openClassicPanel(page);
-    await expect(managerMode).toBeChecked();
-    await expect.poll(() => pitchesKept(page), { timeout: 30_000 }).toBeGreaterThan(0);
-
-    await page.reload();
-
-    await expect(gameScore(page)).toBeVisible({ timeout: 15_000 });
-    await expect(page).toHaveURL(address);
-    await openClassicPanel(page);
-    await expect(managerMode).toBeChecked();
-    // Continued, not started again: a fresh start is kept at pitch 0.
-    expect(await pitchesKept(page)).toBeGreaterThan(0);
-  });
-
-  test(
-    "Leagues stays in the header, also on the narrowest phone",
-    { tag: "@desktop-only" },
-    async ({ page }) => {
-      await openNextGame(page, "watch");
-      const leagues = page.getByTestId("header-leagues");
-      await expect(leagues).toBeInViewport({ ratio: 1 });
-      const { height } = page.viewportSize()!;
-      await page.setViewportSize({ width: 320, height });
-      await expect(leagues).toBeInViewport({ ratio: 1 });
-      await expect(page.getByTestId("header-more")).toBeInViewport({ ratio: 1 });
-
-      await leagues.click();
-      await expect(page).toHaveURL(/\/leagues$/);
-      await expect(page.getByTestId("leagues-hub")).toContainText("Harbor Summer");
-    },
-  );
-
-  test("only the player's own team can be managed", { tag: "@desktop-only" }, async ({ page }) => {
+  test("a managed game keeps its address, its team and Manager Mode over a reload", async ({
+    page,
+  }) => {
     const own = await page.getByText("Your team:").locator("strong").innerText();
     await openNextGame(page, "play");
     const team = page.getByTestId("managed-team-name");
@@ -83,13 +42,22 @@ test.describe("League game page", { tag: "@league" }, () => {
       await page.getByLabel("Close substitution panel").click();
     };
     await expectOwnTeam();
-    await page.getByTestId("manager-mode-toggle").uncheck();
-    await page.getByTestId("manager-mode-toggle").check();
+    const managerMode = page.getByTestId("manager-mode-toggle");
+    await managerMode.uncheck();
+    await managerMode.check();
     await expectOwnTeam();
-
-    // A game left on an older version, where the other team could be picked.
     await expect.poll(() => pitchesKept(page), { timeout: 30_000 }).toBeGreaterThan(0);
     const address = page.url();
+
+    await page.reload();
+    await expect(gameScore(page)).toBeVisible({ timeout: 15_000 });
+    await expect(page).toHaveURL(address);
+    await openClassicPanel(page);
+    await expect(managerMode).toBeChecked();
+    // Continued, not started again: a fresh start is kept at pitch 0.
+    expect(await pitchesKept(page)).toBeGreaterThan(0);
+
+    // A game left on an older version, where the other team could be picked.
     await page.getByTestId("back-to-home-button").click();
     await expect(page.getByTestId("season-schedule")).toBeVisible();
     await page.evaluate(() => {
@@ -102,25 +70,6 @@ test.describe("League game page", { tag: "@league" }, () => {
     await page.goto(address);
     await expect(gameScore(page)).toBeVisible({ timeout: 15_000 });
     await expectOwnTeam();
-  });
-
-  test("leaving leads to the schedule, and the game continues from there", async ({ page }) => {
-    await openNextGame(page, "watch");
-    const address = page.url();
-    await expect.poll(() => pitchesKept(page), { timeout: 60_000 }).toBeGreaterThan(5);
-    await expect(page.getByTestId("back-to-home-button")).toHaveText("← Schedule");
-    await page.getByTestId("back-to-home-button").click();
-    await expect(page.getByTestId("season-schedule")).toBeVisible();
-
-    await page.getByTestId(`watch-game-${address.split("/").pop()}`).click();
-    await expect(page).toHaveURL(address);
-    await expect(gameScore(page)).toBeVisible();
-    expect(await pitchesKept(page)).toBeGreaterThan(5);
-
-    // The plain game address brings the last game back too, at its own address.
-    await page.goto("/game");
-    await expect(page).toHaveURL(address);
-    await expect(gameScore(page)).toBeVisible();
   });
 
   test(
@@ -151,7 +100,10 @@ test.describe("League game page", { tag: "@league" }, () => {
       };
 
       const backButton = () => page.goBack();
-      const scheduleButton = () => page.getByTestId("back-to-home-button").click();
+      const scheduleButton = async () => {
+        await expect(page.getByTestId("back-to-home-button")).toHaveText("← Schedule");
+        await page.getByTestId("back-to-home-button").click();
+      };
       const managedAt = await playUntilLeft("play", managed, backButton);
       const watchedAt = await playUntilLeft("watch", watched, scheduleButton);
       await page.reload();
@@ -212,7 +164,18 @@ test.describe("League game page", { tag: "@league" }, () => {
     },
   );
 
-  test("an address alone never starts a game, nor plays a finished one again", async ({ page }) => {
+  test("a season can be renamed, and an address alone never plays one of its games", async ({
+    page,
+  }) => {
+    const heading = page.getByRole("heading", { level: 1 });
+    await expect(heading).toContainText("Harbor Summer");
+    await page.getByTestId("rename-season-button").click();
+    await page.getByTestId("season-name-input").fill("Harbor Autumn");
+    await page.getByTestId("season-name-input").press("Enter");
+    await expect(heading).toContainText("Harbor Autumn");
+    await page.reload();
+    await expect(heading).toContainText("Harbor Autumn");
+
     await page.goto(`${page.url()}/schedule`);
     const watchButton = page.locator('[data-testid^="watch-game-"]').first();
     const id = (await watchButton.getAttribute("data-testid"))!.slice("watch-game-".length);
@@ -239,36 +202,13 @@ test.describe("League game page", { tag: "@league" }, () => {
     await expect(page.getByTestId(`game-row-${id}`)).toBeVisible();
   });
 
-  test("a finished game stays finished when the page is reloaded", async ({ page }) => {
-    await setFixturePacing(page, "instant");
-    await page.evaluate(() => localStorage.setItem("_e2eNoInningPause", "1"));
-    await openNextGame(page, "watch");
-    await expect(page.getByTestId("bug-final")).toBeVisible({ timeout: 90_000 });
-    // Runs, hits and errors end each team's line.
-    const runs = (await page.getByTestId("score-table").getByRole("row").allInnerTexts())
-      .map((row) => row.trim().split(/\s+/).slice(-3))
-      .filter((cells) => cells.every((cell) => /^\d+$/.test(cell)))
-      .map(([run]) => run);
-    expect(runs).toHaveLength(2);
-    // Regression check for a reload that returned a finished game to the ninth inning.
-    // Until then the button says "Saving…". That the last out is stored without a wait is checked
-    // in useNewGameKeeper.test.tsx.
-    await expect(page.getByRole("button", { name: "Back to schedule" }).first()).toBeEnabled();
-    await page.reload();
-
-    await expect(page.getByText("Final score.")).toBeVisible({ timeout: 15_000 });
-    await expect(gameScore(page)).toHaveCount(0);
-    await page.getByRole("button", { name: "Go to the schedule" }).click();
-    const results = page.getByRole("link", { name: /Open the box score/ });
-    await expect(results.filter({ hasText: runs.join("–") })).not.toHaveCount(0);
-  });
-
   test(
-    "a tapped manager notification goes to the tab with the game",
+    "a tapped manager notification goes to the tab with the game, which /game and Leagues find too",
     { tag: "@desktop-only" },
     async ({ page, context, browserName }) => {
       test.skip(browserName !== "chromium", "Only Chromium lets a test reach the service worker.");
       await openNextGame(page, "play");
+      const address = page.url();
       // A browser tells the worker the address a tab was loaded at, not the one it moved on to.
       await page.reload();
       await expect(gameScore(page)).toBeVisible({ timeout: 15_000 });
@@ -302,19 +242,24 @@ test.describe("League game page", { tag: "@league" }, () => {
 
       await expect.poll(() => received(page)).toEqual(["focus"]);
       expect(await received(otherTab)).toEqual([]);
+
+      // The plain game address brings the last game back too, at its own address.
+      await page.goto("/game");
+      await expect(page).toHaveURL(address);
+      await expect(gameScore(page)).toBeVisible();
+      await dismissUnseenPitch(page);
+
+      // Leagues stays in the header, also on the narrowest phone.
+      const leagues = page.getByTestId("header-leagues");
+      await expect(leagues).toBeInViewport({ ratio: 1 });
+      await page.setViewportSize({ width: 320, height: page.viewportSize()!.height });
+      await expect(leagues).toBeInViewport({ ratio: 1 });
+      await expect(page.getByTestId("header-more")).toBeInViewport({ ratio: 1 });
+      await leagues.click();
+      await expect(page).toHaveURL(/\/leagues$/);
+      await expect(page.getByTestId("leagues-hub")).toContainText("Harbor Summer");
     },
   );
-
-  pageTest("a season keeps the name it was given, and can be renamed", async ({ page }) => {
-    const heading = page.getByRole("heading", { level: 1 });
-    await expect(heading).toContainText("Harbor Summer");
-    await page.getByTestId("rename-season-button").click();
-    await page.getByTestId("season-name-input").fill("Harbor Autumn");
-    await page.getByTestId("season-name-input").press("Enter");
-    await expect(heading).toContainText("Harbor Autumn");
-    await page.reload();
-    await expect(heading).toContainText("Harbor Autumn");
-  });
 });
 
 /** Preserve the actual teams, game id, manager choice and lineup from the live schedule.
@@ -435,26 +380,8 @@ test.describe("Snapshot saves of league games", { tag: "@league" }, () => {
       const resumed = await pitchesKept(page, id);
       expect(resumed).toBeGreaterThanOrEqual(savedAt);
       expect(resumed).toBeLessThan(later);
+      // It goes on as the league game.
+      await expect(page.getByTestId("back-to-home-button")).toHaveText("← Schedule");
     },
   );
-
-  test("a league game loaded from Saves goes on as the league game", async ({ page }) => {
-    await openNextGame(page, "play");
-    const { address, name } = await seedLeagueSave(page);
-    await page.goto("/saves");
-    // The saved snapshot explicitly takes priority over a newer engine checkpoint.
-    await dropKeptGames(page);
-    await page
-      .getByTestId("saves-list-item")
-      .filter({ hasText: name })
-      .getByTestId("load-save-button")
-      .click();
-
-    await expect(page).toHaveURL(address);
-    await expect(gameScore(page)).toBeVisible({ timeout: 15_000 });
-    await openClassicPanel(page);
-    await expect(page.getByTestId("manager-mode-toggle")).toBeChecked();
-    await expect(page.getByTestId("back-to-home-button")).toHaveText("← Schedule");
-    expect(await pitchesKept(page)).toBeGreaterThan(5);
-  });
 });

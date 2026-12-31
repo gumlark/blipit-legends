@@ -256,15 +256,30 @@ test.describe("League engine sessions", () => {
     await expect(gameScore(page)).toBeVisible({ timeout: 15_000 });
   };
 
-  test("a watched game counts, and its box score has the errors", async ({ page }) => {
+  test("a watched game counts, stays finished, and its box score has the errors", async ({
+    page,
+  }) => {
     await watch(page, "instant");
     const id = page.url().split("/").pop()!;
     // After the last out this button takes the place of the one that leaves the game.
     const back = page
       .getByTestId("new-game-button")
       .and(page.getByRole("button", { name: "Back to schedule", exact: true }));
-    await back.click({ timeout: 75_000 });
-    await page.locator(`a[href*="${id}"]`).first().click();
+    await expect(back).toBeEnabled({ timeout: 75_000 });
+    // Runs, hits and errors end each team's line.
+    const runs = (await page.getByTestId("score-table").getByRole("row").allInnerTexts())
+      .map((row) => row.trim().split(/\s+/).slice(-3))
+      .filter((cells) => cells.every((cell) => /^\d+$/.test(cell)))
+      .map(([run]) => run);
+    expect(runs).toHaveLength(2);
+    // A reload once returned a finished game to the ninth inning.
+    await page.reload();
+    await expect(page.getByText("Final score.")).toBeVisible({ timeout: 15_000 });
+    await expect(gameScore(page)).toHaveCount(0);
+    await page.getByRole("button", { name: "Go to the schedule" }).click();
+    const result = page.locator(`a[href*="${id}"]`).first();
+    await expect(result).toContainText(runs.join("–"));
+    await result.click();
     const lineScore = page.getByTestId("box-line-score");
     await expect(lineScore.getByRole("columnheader", { name: "Errors" })).toBeVisible();
     await expect(page.getByTestId("pitcher-results")).toBeVisible();

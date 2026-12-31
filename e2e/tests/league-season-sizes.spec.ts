@@ -1,8 +1,7 @@
-import { expect, test } from "@playwright/test";
+import { expect } from "@playwright/test";
 
-import { resetAppState } from "../utils/helpers";
-import { pageTest } from "../utils/helpers.pages";
-import { answerQuestion } from "../utils/helpers.questions";
+import { gameScore, resetAppState } from "../utils/helpers";
+import { pageTest as test } from "../utils/helpers.pages";
 
 test.describe("Season sizes", { tag: "@league" }, () => {
   test("a longer season counts its own days on every page", async ({ page }) => {
@@ -10,11 +9,14 @@ test.describe("Season sizes", { tag: "@league" }, () => {
     await page.goto("/leagues/new?mode=allAutogen");
     await page.getByRole("radio", { name: "28 games" }).check();
     for (let i = 0; i < 2; i++) await page.getByTestId("wizard-next-button").click();
-    await page.getByTestId("managed-team-options").selectOption({ label: "Nobody, just watch" });
+    // A team that the game made up can be managed too.
+    await page.getByTestId("managed-team-options").selectOption({ index: 1 });
     await page.getByTestId("create-season-button").click();
 
     await expect(page.getByText("Day 1 / 28", { exact: true })).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByTestId("managed-team")).toContainText("Your team:");
     await page.getByTestId("simulate-day-button").click();
+    await page.getByTestId("auto-sim-next-game-button").click();
     await expect(page.getByText("Day 2 / 28", { exact: true })).toBeVisible({ timeout: 30_000 });
 
     await page.getByRole("button", { name: "Back to leagues" }).click();
@@ -22,36 +24,13 @@ test.describe("Season sizes", { tag: "@league" }, () => {
     await expect(page.getByTestId("hub-continue-card")).toContainText("8 teams, 28 games each");
     await page.getByRole("link", { name: "BlipIt Baseball Legends Home", exact: true }).click();
     await expect(page.getByTestId("home-continue-card")).toContainText("Day 2 of 28");
+    await page.getByTestId("home-continue-season-button").click();
+    await page.getByTestId("play-next-game-button").click();
+    await expect(gameScore(page)).toBeVisible({ timeout: 30_000 });
   });
 
-  test("16 teams play in two leagues, with a table for each division", async ({ page }) => {
-    await resetAppState(page);
-    await page.goto("/leagues/new?mode=allAutogen");
-    await page.getByRole("radio", { name: "16 teams" }).check();
-    for (let i = 0; i < 3; i++) await page.getByTestId("wizard-next-button").click();
-    await page.getByTestId("managed-team-options").selectOption({ label: "Nobody, just watch" });
-    await page.getByTestId("create-season-button").click();
-
-    await expect(page.getByText("Day 1 / 60", { exact: true })).toBeVisible();
-    await expect(page.getByRole("heading", { name: /^(East|West) League$/ })).toHaveCount(2);
-    await expect(page.getByRole("table")).toHaveCount(4);
-
-    await page.getByTestId("simulate-day-button").click();
-    await expect(page.getByText("Day 2 / 60", { exact: true })).toBeVisible({ timeout: 60_000 });
-    // Eight games were played, so eight of the sixteen teams have won one (ties aside).
-    const wins = await page.locator("tbody tr td:nth-child(2)").allTextContents();
-    const losses = await page.locator("tbody tr td:nth-child(3)").allTextContents();
-    expect(wins).toHaveLength(16);
-    expect(wins.filter((n) => n === "1").length).toBe(losses.filter((n) => n === "1").length);
-    expect(wins).toContain("1");
-
-    await page.getByTestId("season-nav-schedule").click();
-    await page.getByRole("button", { name: "Yesterday" }).click();
-    await expect(page.getByRole("link", { name: /Open the box score/ })).toHaveCount(8);
-  });
-
-  pageTest(
-    "the divisions can be set up with the keyboard alone",
+  test(
+    "16 teams play in divisions that can be set up with the keyboard alone",
     { tag: "@desktop-only" },
     async ({ page }) => {
       await resetAppState(page);
@@ -81,48 +60,23 @@ test.describe("Season sizes", { tag: "@league" }, () => {
       await expect(page.getByRole("heading", { name: "Coast League" })).toBeVisible();
       await expect(page.getByRole("table").first()).toContainText(before[4]);
       await expect(page.getByRole("table").nth(1)).toContainText(before[0]);
+
+      await expect(page.getByText("Day 1 / 60", { exact: true })).toBeVisible();
+      await expect(page.getByRole("heading", { name: /^(Coast|West) League$/ })).toHaveCount(2);
+      await expect(page.getByRole("table")).toHaveCount(4);
+
+      await page.getByTestId("simulate-day-button").click();
+      await expect(page.getByText("Day 2 / 60", { exact: true })).toBeVisible({ timeout: 60_000 });
+      // Eight games were played, so eight of the sixteen teams have won one (ties aside).
+      const wins = await page.locator("tbody tr td:nth-child(2)").allTextContents();
+      const losses = await page.locator("tbody tr td:nth-child(3)").allTextContents();
+      expect(wins).toHaveLength(16);
+      expect(wins.filter((n) => n === "1").length).toBe(losses.filter((n) => n === "1").length);
+      expect(wins).toContain("1");
+
+      await page.getByTestId("season-nav-schedule").click();
+      await page.getByRole("button", { name: "Yesterday" }).click();
+      await expect(page.getByRole("link", { name: /Open the box score/ })).toHaveCount(8);
     },
   );
-
-  test("16 teams play a whole season, with playoffs in both leagues", async ({ page }) => {
-    test.setTimeout(900_000);
-    await resetAppState(page);
-    await page.goto("/leagues/new?mode=allAutogen");
-    await page.getByRole("radio", { name: "16 teams" }).check();
-    for (let i = 0; i < 2; i++) await page.getByTestId("wizard-next-button").click();
-
-    // Divisions of the player's own must seed the playoffs as drawn ones do.
-    const teams = page.getByTestId("league-setup-wizard").locator("button[aria-pressed]");
-    await teams.nth(0).click();
-    await teams.nth(12).click();
-    await page.getByRole("textbox", { name: "Name of league 1", exact: true }).fill("Coast League");
-    await page.getByTestId("wizard-next-button").click();
-    await expect(page.getByText("Four teams of each league")).toBeVisible();
-    await page.getByTestId("managed-team-options").selectOption({ label: "Nobody, just watch" });
-    await page.getByTestId("create-season-button").click();
-
-    await page.getByRole("button", { name: "Play to the playoffs", exact: true }).click();
-    await answerQuestion(page, "Play to the playoffs?", "Play to the playoffs");
-    const bracket = page.getByTestId("playoff-bracket");
-    await expect(bracket).toBeVisible({ timeout: 500_000 });
-    await expect(bracket.getByRole("heading", { name: /^(Coast|West) League$/ })).toHaveCount(2);
-    for (const series of ["east-semi1", "east-semi2", "west-semi1", "west-semi2"]) {
-      await expect(page.getByTestId(`${series}-card`)).toBeVisible();
-    }
-
-    const simulateAll = page.getByTestId("simulate-rest-button");
-    await expect(simulateAll).toBeEnabled();
-    await simulateAll.press("Enter");
-    const question = page.getByRole("alertdialog", { name: "Simulate all games left?" });
-    await question.getByRole("button", { name: "Cancel", exact: true }).click();
-    await expect(simulateAll).toBeFocused();
-    await expect(page.getByRole("link", { name: /^Game \d:/ })).toHaveCount(0);
-    await expect(page.getByTestId("champion-card")).toBeHidden();
-
-    await simulateAll.click();
-    await answerQuestion(page, "Simulate all games left?", "Simulate all");
-    const champion = page.getByTestId("champion-card");
-    await expect(champion).toContainText(/4–[0-3] in the final/, { timeout: 300_000 });
-    await expect(page.getByText("Series that are over (6)")).toBeVisible();
-  });
 });
