@@ -3,7 +3,7 @@ import { sampleActor, sampleBall } from "@blipit/scene3d/timeline/sampling";
 import type { PlayEvent } from "@feat/gameplay/context/playEvents";
 import { describe, expect, it } from "vitest";
 
-import { playGame } from "@test/helpers/broadcast";
+import { makeMatchupState } from "@test/helpers/broadcast";
 
 import { buildPlayScript } from "./buildScript";
 import { defenseOf } from "./cast";
@@ -11,14 +11,22 @@ import { buildLoosening } from "./loosenUp";
 import type { PlayScript } from "./playScript";
 import { stageAfter } from "./stage";
 
-/** The start of a game, as the player hands it over. */
+/** The start of a game, as the player hands it over. Its name deals the small differences. */
 const opening = (seed: number): PlayEvent => {
-  const { seq, before, inning, battingTeam } = playGame(seed).events[0];
-  const state = { ...before, gameInstanceId: `game-${seed}` };
-  return { kind: "session", seq, before: state, after: state, inning, battingTeam };
+  const before = { ...makeMatchupState(), gameInstanceId: `game-${seed}` };
+  const { inning, atBat: battingTeam } = before;
+  return { kind: "session", seq: 0, before, after: before, inning, battingTeam };
 };
-const build = (seed: number, seconds = 23, fromStands = false): PlayScript =>
+const loosen = (seed: number, seconds: number, fromStands: boolean): PlayScript =>
   buildLoosening(opening(seed), { seconds, fromStands });
+const built = new Map<string, PlayScript>();
+/** Built once for all the tests, so don't change anything in it. */
+const build = (seed: number, seconds = 23, fromStands = false): PlayScript => {
+  const name = `${seed} ${seconds} ${fromStands}`;
+  const script = built.get(name) ?? loosen(seed, seconds, fromStands);
+  built.set(name, script);
+  return script;
+};
 /** The players on the grass: nobody on a bench or in a bullpen, and no umpires. */
 const onTheGrass = ({ actors }: PlayScript) =>
   actors.filter(({ role }) => !/^(bench|pen|ump)_/.test(role));
@@ -52,7 +60,7 @@ describe("the teams loosening up before a game", () => {
   });
 
   it("is the same every time for one game", () => {
-    expect(build(42)).toEqual(build(42));
+    expect(loosen(42, 23, false)).toEqual(build(42));
   });
 
   it("ends with the visitors on the way in and the home side still out there", () => {

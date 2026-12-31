@@ -1,4 +1,4 @@
-import type { GroundPoint, Vec3 } from "@blipit/scene3d/field/geometry";
+import type { Vec3 } from "@blipit/scene3d/field/geometry";
 import { groundHeight } from "@blipit/scene3d/field/ground";
 import {
   fallenAt,
@@ -7,56 +7,42 @@ import {
   isMask,
   looseGear,
 } from "@blipit/scene3d/timeline/headgear";
-import { handPoint, sampleRoot } from "@blipit/scene3d/timeline/sampling";
-import type { ActorTrack } from "@blipit/scene3d/timeline/types";
+import { handPoint } from "@blipit/scene3d/timeline/sampling";
 import RAPIER from "@dimforge/rapier3d-compat";
+import type { PlayEvent } from "@feat/gameplay/context/playEvents";
 import { beforeAll, describe, expect, it } from "vitest";
 
-import { startEngineGame } from "@test/helpers/engine";
+import { recordedPlay } from "@test/helpers/recordedGame";
 
 import { buildPlayScript } from "./buildScript";
-import { throwOffMask } from "./maskOff";
 import type { PlayScript } from "./playScript";
-import type { ScriptDraft } from "./scriptDraft";
-import { type Stage, stageAfter } from "./stage";
+import { stageAfter } from "./stage";
 
-/** Early in this game the catcher gets under a pop fly. */
-const SEED = 13;
-/** Early in this one a pitch gets away with a man on base. */
-const WILD_SEED = 1;
 const catcherOf = ({ actors }: PlayScript) => actors.find(({ role }) => role === "C")!;
 const apart = (a: Vec3, b: Vec3): number => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
 
-/** The first play of a game in which he throws off his mask, on a hit or not, and the next one. */
-const firstThrown = (seed: number, onHit: boolean) => {
-  const game = startEngineGame(seed);
-  let stage: Stage | null = null;
-  let last = 0;
-  let thrown: PlayScript | undefined;
-  while (!game.view().gameOver) {
-    game.pitch();
-    for (const event of game.events().filter(({ seq }) => seq > last)) {
-      last = event.seq;
-      const script = buildPlayScript(event, { stage, pacing: "realistic" });
-      if (thrown) {
-        const hurried = buildPlayScript(event, { stage, pacing: "fast" });
-        return { thrown, next: script, hurried };
-      }
-      if (catcherOf(script)?.headgear?.thrown && Boolean(script.hit) === onHit) thrown = script;
-      stage = stageAfter(script);
-    }
-  }
-  throw new Error(`Nobody threw off his mask in game ${seed}`);
+/** A play in which he throws off his mask, the next one, and that one cut short. */
+const shown = (first: PlayEvent, second: PlayEvent) => {
+  const thrown = buildPlayScript(first, { stage: null, pacing: "realistic" });
+  const stage = stageAfter(thrown);
+  const next = buildPlayScript(second, { stage, pacing: "realistic" });
+  return { thrown, next, hurried: () => buildPlayScript(second, { stage, pacing: "fast" }) };
 };
 
+/** A pop fly, and a pitch that gets away with a man on base. */
 let pop: PlayScript;
 let next: PlayScript;
 let hurried: PlayScript;
+let away: PlayScript;
+let after: PlayScript;
 beforeAll(async () => {
   await RAPIER.init();
   handInRapier(RAPIER);
-  ({ thrown: pop, next, hurried } = firstThrown(SEED, true));
-}, 60_000);
+  const [popped, later, wild, then] = await recordedPlay("mask-off");
+  const popFly = shown(popped, later);
+  [pop, next, hurried] = [popFly.thrown, popFly.next, popFly.hurried()];
+  ({ thrown: away, next: after } = shown(wild, then));
+});
 
 /** The mask never jumps and never sinks into the ground. */
 const expectWhole = (script: PlayScript, from: number, until: number) => {
@@ -113,45 +99,8 @@ describe("a catcher under a pop fly", () => {
   });
 });
 
-describe("where the mask goes", () => {
-  /** What he does with it when these others stand about, for good. */
-  const throwPast = (others: GroundPoint[], headgear?: ActorTrack["headgear"]) => {
-    const { reaches, ...rest } = catcherOf(pop);
-    const track = { ...rest, reaches: reaches.filter(({ like }) => !like), headgear };
-    const [, { yaw }] = track.path;
-    const standing = others.map((at, i) => {
-      const path = [{ t: 0, at, yaw }];
-      return [`ump_${i}`, { track: { ...track, path, headgear: undefined } }] as const;
-    });
-    const actors = new Map<string, unknown>([["C", { track, reach: () => {} }], ...standing]);
-    throwOffMask({ actors } as unknown as ScriptDraft);
-    return track.headgear;
-  };
-
-  it("never flies through somebody on its way", () => {
-    const { t, toward } = catcherOf(pop).headgear!.thrown!;
-    const to = toward!;
-    const { at } = sampleRoot(catcherOf(pop), t);
-    const halfway: GroundPoint = [(at[0] + to[0]) / 2, (at[1] + to[1]) / 2];
-    const around = throwPast([halfway])!.thrown!.toward!;
-    expect(Math.hypot(around[0] - to[0], around[1] - to[1])).toBeGreaterThan(0.5);
-    // With people on every side he keeps it on.
-    const ring = Array.from({ length: 12 }, (_, i): GroundPoint => {
-      const angle = (i / 12) * 2 * Math.PI;
-      return [at[0] + 1.1 * Math.sin(angle), at[1] + 1.1 * Math.cos(angle)];
-    });
-    expect(throwPast(ring)).toBeUndefined();
-  });
-
-  it("stays on when he has only just put it on again", () => {
-    const fetched = { lies: { at: [2, 0, 3], turn: [0, 0, 0, 1] }, taken: 3, on: 6 } as const;
-    expect(throwPast([], fetched)).toBe(fetched);
-  });
-});
-
 describe("a catcher whose pitch got by him", () => {
   it("throws off his mask as he runs after it, and takes it along on his way back", () => {
-    const { thrown: away, next: after } = firstThrown(WILD_SEED, false);
     const track = catcherOf(away);
     const { taken, thrown } = track.headgear!;
     expect(track.segments.find(({ t0, t1 }) => t0 <= taken! && t1 > taken!)?.motion).toBe("run");

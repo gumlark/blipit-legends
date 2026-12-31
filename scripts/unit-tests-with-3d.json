@@ -1,5 +1,3 @@
 [
-  "packages/broadcast/src/regressions/savedLooks.test.ts",
-  "packages/broadcast/src/timeline/flightSpan.test.ts",
-  "packages/broadcast/src/timeline/intoBigNet.test.ts"
+  "packages/broadcast/src/regressions/savedLooks.test.ts"
 ]

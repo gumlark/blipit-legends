@@ -162,7 +162,7 @@ Nobody goes through anybody or anything: `regressions/touching.testHelper.ts` me
 
 A ball between the knees and the shoulders is taken in front of the chest (`field_catch_chest`), a higher one over the head, and `field_catch_run` gets the height of the ball so the arm goes there. Whoever catches on the run takes the glove along instead of leaving it where the ball was (`carried` in the scene's `sampling.ts`). `catchHeight.integration.test.ts` measures both over whole games.
 
-On a tipped fly, the first glove touch lets runners leave. Wait for control before showing an out, even when a teammate makes the catch. If the ball comes free on landing, follow its recorded path to the next pickup. `recordedDoubles.integration.test.ts` and `recordedLanding.integration.test.ts` check the replay in both directions, including the joints that place the glove on screen.
+On a tipped fly, the first glove touch lets runners leave. Wait for control before showing an out, even when a teammate makes the catch. If the ball comes free on landing, follow its recorded path to the next pickup. The `recorded*.integration.test.ts` files of the timeline check the replay in both directions, including the joints that place the glove on screen.
 
 ## The grounds crew at work
 
@@ -172,7 +172,7 @@ On a tipped fly, the first glove touch lets runners leave. Wait for control befo
 - Players and umpires have the way. The hose and the cart step aside (`keepApart` with `movable`). Whoever pulls a mat has more to keep clear: `timeline/clearMats.ts` looks for the cheapest way round everybody for him, the ropes and the mat at once, and tries setting off a little sooner or later if that is easier. It runs as a break begins, so keep it quick.
 - Before a game the dirt starts without any chalk. Two carts lay the foul lines toward home and a third the runner's lane. For each batter's box somebody lays a stencil down, walks round it with a can of chalk and lifts it off. The catcher's box is done before anybody tunes in, because the stencils would overlap. The plate umpire waits on the grass until both batter's boxes are done.
 - Chalk is only ever where somebody has laid it: `groundCare.ts` works it out from where the cart or the person is, and `groundsCrew.integration.test.ts` checks that it is within an arm's length of the hand. Don't switch a whole line on at once.
-- Everybody goes through the dugout steps in turn. Check the times in `loosenUp.integration.test.ts` when a job gets longer.
+- Everybody goes through the dugout steps in turn. Check the times in `loosenUp.test.ts` when a job gets longer.
 - `onMat` in the same file says whether somebody stands on a mat; `groundsCrew.integration.test.ts` checks a whole game with it.
 - `timeline/groundCare.ts` works out what the dirt looks like from the inning, the outs and the plan alone. A reopened game and a replay get the same field, with nothing saved.
 - The crew has roles `crew_0` to `crew_9` and no team. Other jobs, such as pulling a tarp, can be further plans of the same kind.

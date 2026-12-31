@@ -3,25 +3,21 @@ import { handPoint } from "@blipit/scene3d/timeline/sampling";
 import type { ActorTrack, Lying } from "@blipit/scene3d/timeline/types";
 import { describe, expect, it } from "vitest";
 
-import { playGame } from "@test/helpers/broadcast";
-
-import { buildPlayScript } from "./buildScript";
 import { fillWaits, wipeForehead } from "./waiting";
 
 const SECONDS = 60;
-const [event] = playGame(42).events.filter(({ kind }) => kind === "pitch");
-const pitcher = buildPlayScript(event, { stage: null, pacing: "realistic" }).actors.find(
-  ({ role }) => role === "P",
-)!;
 /** The pitcher with a minute to himself. */
 const waiting: ActorTrack = {
-  ...pitcher,
-  headgear: undefined,
+  role: "P",
+  team: 1,
+  playerId: "pitcher",
+  physique: { height: 1, heavy: 0, lean: 0, power: 0 },
+  throws: "R",
   reaches: [],
+  equipment: { glove: "field", head: "cap" },
+  visible: [0, SECONDS],
   path: [{ t: 0, at: [0, -18.4], yaw: 0 }],
-  segments: [
-    { motion: "stand", t0: 0, t1: SECONDS, offset: 0, params: pitcher.segments[0].params },
-  ],
+  segments: [{ motion: "stand", t0: 0, t1: SECONDS, offset: 0, params: { side: "R" } }],
 };
 const wait = (track: ActorTrack, seed: string) =>
   fillWaits(track, { quiet: [[0, SECONDS]], seed, duration: SECONDS });

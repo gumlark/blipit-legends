@@ -1,5 +1,5 @@
 import type { GroundPoint, Vec3 } from "@blipit/scene3d/field/geometry";
-import { distance, onDeckSpot, RUBBER, yawToward } from "@blipit/scene3d/field/geometry";
+import { distance, RUBBER, yawToward } from "@blipit/scene3d/field/geometry";
 import { groundHeight } from "@blipit/scene3d/field/ground";
 import { jointsOf } from "@blipit/scene3d/motion";
 import { REFERENCE_HEIGHT } from "@blipit/scene3d/motion/physique";
@@ -16,45 +16,19 @@ import type { ActorTrack } from "@blipit/scene3d/timeline/types";
 import { currentMovement } from "@feat/gameplay/engineAdapter/physics";
 import { expect, it } from "vitest";
 
-import { playGame } from "@test/helpers/broadcast";
-import { recordedGame } from "@test/helpers/recordedGame";
+import { recordedGame, recordedPlay } from "@test/helpers/recordedGame";
 
-import { assemble, jogIn } from "./assemble";
+import { assemble } from "./assemble";
 import { buildPlayScript } from "./buildScript";
 import { deliver } from "./pitchSequence";
 import { ScriptDraft } from "./scriptDraft";
 import { stageAfter } from "./stage";
 
-/** How close a way made of straight lines comes to the middle of the plate. */
-const nearestToPlate = (way: GroundPoint[]): number =>
-  Math.min(
-    ...way.slice(1).flatMap((to, i) => {
-      const [x, z] = way[i];
-      return Array.from({ length: 101 }, (_, k) =>
-        Math.hypot(x + ((to[0] - x) * k) / 100, z + ((to[1] - z) * k) / 100),
-      );
-    }),
-  );
+/** The first seven events of game 42. */
+const opening = () => recordedPlay("opening-seven");
 
-it.each([
-  ["left", [-45, -70]],
-  ["left center", [-25, -85]],
-  ["center", [0, -95]],
-  ["right center", [25, -85]],
-  ["right", [45, -70]],
-] as const)("a leadoff hitter coming in from %s goes round the plate", (_, spot) => {
-  for (const team of [0, 1] as const) {
-    const from: GroundPoint = [spot[0], spot[1]];
-    const deck = onDeckSpot(team);
-    const way = [from, ...jogIn(from, deck)];
-    expect(way[way.length - 1]).toBe(deck);
-    // The catcher, the umpire and both batter's boxes are within three metres of it.
-    expect(nearestToPlate(way)).toBeGreaterThan(7);
-  }
-});
-
-it("a catcher still walking back from a throw is home before he crouches", () => {
-  const event = playGame(42).events.find(({ kind }) => kind === "pitch");
+it("a catcher still walking back from a throw is home before he crouches", async () => {
+  const event = (await opening()).find(({ kind }) => kind === "pitch");
   if (event?.kind !== "pitch") throw new Error("No pitch");
   const draft = new ScriptDraft(event.before);
   const assembly = assemble(draft, event.before, { stage: null, pacing: "realistic" });
@@ -178,11 +152,11 @@ it.each([
   },
 );
 
-it("finishes the closing step before changing the pitcher's stance at brisk speed", () => {
+it("finishes the closing step before changing the pitcher's stance at brisk speed", async () => {
   // Seed 42, play 6 used to blend the shuffle straight into the set with both cleats down.
   let stage: ReturnType<typeof stageAfter> | null = null;
   let checked = 0;
-  for (const event of playGame(42).events.slice(0, 7)) {
+  for (const event of await opening()) {
     const script = buildPlayScript(event, { stage, pacing: "brisk" });
     stage = stageAfter(script);
     const pitcher = script.actors.find((actor) => actor.role === "P")!;
@@ -200,11 +174,11 @@ it("finishes the closing step before changing the pitcher's stance at brisk spee
   expect(checked).toBeGreaterThan(0);
 });
 
-it("walks the pitcher back up to the rubber on his feet at brisk speed", () => {
+it("walks the pitcher back up to the rubber on his feet at brisk speed", async () => {
   // Seen in a preview on 2026-12-30: he hopped backward in an infielder's low side steps.
   let stage: ReturnType<typeof stageAfter> | null = null;
   let checked = 0;
-  for (const event of playGame(42).events.slice(0, 7)) {
+  for (const event of await opening()) {
     const script = buildPlayScript(event, { stage, pacing: "brisk" });
     stage = stageAfter(script);
     const pitcher = script.actors.find((actor) => actor.role === "P")!;

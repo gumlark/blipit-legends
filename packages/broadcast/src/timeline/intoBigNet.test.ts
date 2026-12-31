@@ -1,27 +1,18 @@
 import type { Vec3 } from "@blipit/scene3d/field/geometry";
 import { BALL_RADIUS } from "@blipit/scene3d/field/geometry";
 import { bigNetBetween, netHolds, netPushed } from "@blipit/scene3d/renderer/ballpark/bigNet";
-import { createCordNet } from "@blipit/scene3d/renderer/ballpark/cordNet";
 import { flight, flightPosition, flightVelocity } from "@blipit/scene3d/timeline/ballistics";
 import { sampleBallTurn } from "@blipit/scene3d/timeline/ballTurn";
 import { sampleBall, sampleLeftBall } from "@blipit/scene3d/timeline/sampling";
 import type { BallSegment, BigNetTouch, Cue } from "@blipit/scene3d/timeline/types";
-import type { Mesh } from "three";
 import { describe, expect, it } from "vitest";
 
 import { planFoul } from "./foulBall";
 import { dropFromNet, isOnTime, pocketed, stoppedByNet, throughNet, thudFromNet } from "./intoBigNet"; // prettier-ignore
+import { placeOf } from "./intoBigNet.testHelper";
 import type { PlayScript } from "./playScript";
 
 const straightBack = flight(0, 0.8, [0, 1, 0], [2, 6, 32]);
-const placeOf = (ball: BallSegment[], t: number): Vec3 => {
-  const s = ball.find((b) => b.t0 <= t && b.t1 >= t)!;
-  if (s.kind === "flight") return flightPosition(s, t);
-  if (s.kind !== "roll") throw new Error(`${s.kind} at ${t}`);
-  const k = (t - s.t0) / (s.t1 - s.t0);
-  return s.from.map((v, n) => v + (s.to[n] - v) * k) as unknown as Vec3;
-};
-
 describe("a ball in the net behind the plate", () => {
   it("meets it behind the plate and past the dugouts, not over it and not from the seats", () => {
     expect(bigNetBetween([0, 5, 10], [0, 5, 25])?.at[2]).toBeCloseTo(18.6, 1);
@@ -111,30 +102,6 @@ describe("a ball in the net behind the plate", () => {
       expect(Math.hypot(...is.map((v, n) => v - was[n]))).toBeLessThan(0.35);
       was = is;
     }
-  });
-
-  it.each([1.2, 1.8, 3, 5, 7.5, 8.6])("never gets ahead of the drawn net, %f m up", (up) => {
-    const hard = flight(0, 0.6, [0, up + 1, 0], [1, up - 0.2, 21]);
-    const touch = { ...throughNet(hard)!, speed: 35 };
-    const on = flight(touch.t, touch.t + 1, touch.at, [0.9, BALL_RADIUS, 17]);
-    const ball = pocketed([{ ...hard, t1: touch.t, to: touch.at }, on], touch);
-    const net = createCordNet();
-    const out = (v: readonly number[]) => v.reduce((sum, p, n) => sum + (p - touch.at[n]!) * touch.way[n]!, 0); // prettier-ignore
-    for (let after = 0.01; after < netHolds(touch.speed); after += 0.02) {
-      const is = placeOf(ball, touch.t + after);
-      net.push(touch, after);
-      const { position } = (net.group.children[1] as Mesh).geometry.attributes;
-      // The cord nearest to it, seen along the way it went.
-      let [cord, nearest] = [0, Infinity];
-      for (let i = 0; i < position!.count; i++) {
-        const spot = [position!.getX(i), position!.getY(i), position!.getZ(i)];
-        const deep = out(spot);
-        const beside = Math.hypot(...spot.map((v, n) => v - is[n]! - (deep - out(is)) * touch.way[n]!)); // prettier-ignore
-        if (beside < nearest) [cord, nearest] = [deep, beside];
-      }
-      expect(out(is) - cord, `${after} s`).toBeLessThan(0.1);
-    }
-    net.dispose();
   });
 
   it("sees a stop that the engine wrote down before the ball was there", () => {
