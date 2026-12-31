@@ -2,6 +2,7 @@ import type { Vec3 } from "@blipit/scene3d/field/geometry";
 import { groundHeight } from "@blipit/scene3d/field/ground";
 import { headAt, headPoint, isMask, looseGear } from "@blipit/scene3d/timeline/headgear";
 import { handPoint } from "@blipit/scene3d/timeline/sampling";
+import type { PlayEvent } from "@feat/gameplay/context/playEvents";
 import { beforeAll, describe, expect, it } from "vitest";
 
 import { startEngineGame } from "@test/helpers/engine";
@@ -19,24 +20,28 @@ interface Pair {
   hurried: PlayScript;
 }
 /** The first four balls put in play, each with the play after it. */
-let pairs: Pair[] = [];
+const pairs: Pair[] = [];
 /** Those, and a few pitches out of the zone. */
 let scripts: PlayScript[] = [];
+let events: readonly PlayEvent[] = [];
+const pitched = (outcome: string) =>
+  events.flatMap((e, i) => (e.kind === "pitch" && e.outcome === outcome ? [i] : []));
+const film = (i: number, stage: Stage | null, pacing: "realistic" | "fast" = "realistic") =>
+  buildPlayScript(events[i], { stage, pacing });
+// One step at a time, because the limit on a step also has to hold on GitHub's slowest machines.
 beforeAll(() => {
   const game = startEngineGame(13);
   while (game.events().length < 40) game.pitch();
-  const events = game.events();
-  const pitched = (outcome: string) =>
-    events.flatMap((e, i) => (e.kind === "pitch" && e.outcome === outcome ? [i] : []));
-  const film = (i: number, stage: Stage | null, pacing: "realistic" | "fast" = "realistic") =>
-    buildPlayScript(events[i], { stage, pacing });
-  pairs = pitched("in_play")
-    .slice(0, 4)
-    .map((i) => {
-      const off = film(i, null);
-      const stage = stageAfter(off);
-      return { off, next: film(i + 1, stage), hurried: film(i + 1, stage, "fast") };
-    });
+  events = game.events();
+});
+for (const nth of [0, 1, 2, 3])
+  beforeAll(() => {
+    const i = pitched("in_play")[nth];
+    const off = film(i, null);
+    const stage = stageAfter(off);
+    pairs.push({ off, next: film(i + 1, stage), hurried: film(i + 1, stage, "fast") });
+  });
+beforeAll(() => {
   const balls = pitched("ball")
     .slice(0, 3)
     .map((i) => film(i, null));
