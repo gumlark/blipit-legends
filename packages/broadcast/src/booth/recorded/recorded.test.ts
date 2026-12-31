@@ -1,46 +1,23 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { playGame } from "@test/helpers/broadcast";
-
 import { BOOTH_CACHE } from "../../offline/cacheNames";
-import { makeNamedMatchup, narrate } from "../testing/transcript";
+import { handPitch } from "../testing/hand.testHelper";
+import { makeNamedMatchup } from "../testing/transcript";
 import type { BoothLine } from "../types";
 import { createVoiceEngine } from "../voice/index";
 import type { VoicePack } from "../voice/pack";
-import { BANTER } from "../writer/banter/index";
 import { createCommentaryWriter } from "../writer/index";
 import { createRecordedVoice } from "./engine";
 import type { ClipLibrary, RecordedManifest } from "./library";
 import { createClipLibrary, keyOf, sentencesOf } from "./library";
 import type { GameRecordings } from "./oneVoice";
 import { forOneGame } from "./oneVoice";
+import { banter, manifest } from "./recordings.testHelper";
 
 const HERE = "/broadcast/booth/";
 const absolute = (url: string) => new URL(url, location.href).href;
 
-const CALLS = [
-  "Oh and one.",
-  "One and two.",
-  "Just misses.",
-  "Foul ball.",
-  "Swing and a miss, strike three!",
-  "Called strike.",
-  "Base hit!",
-  "One out.",
-  "Two down.",
-];
-const banter = BANTER.slice(0, 40).flatMap((exchange) => exchange.lines);
-
 let alternates: RecordedManifest["alternates"];
-const manifest = (): RecordedManifest => {
-  const clips: RecordedManifest["clips"] = { play_by_play: {}, color: {} };
-  CALLS.forEach((text, i) => (clips.play_by_play[keyOf(text)] = `w${i}`));
-  banter.forEach(({ speaker, text }, i) => (clips[speaker][keyOf(text)] = `b${i}`));
-  clips.play_by_play["here's nash"] = "nash";
-  clips.play_by_play["here's ortiz"] = "ortiz";
-  if (alternates) clips.color["foul ball"] = "jim";
-  return { styles: ["television"], clips, names: ["nash", "ortiz"], alternates };
-};
 
 /** Just enough of Cache Storage. */
 let saved: Map<string, Response>;
@@ -80,7 +57,7 @@ beforeEach(() => {
     fetched.push(url);
     if (stuck.has(url)) return new Promise(() => undefined);
     // The list is kept by the service worker, along with whatever clips were saved.
-    if (url.endsWith("manifest.json")) return new Response(JSON.stringify(manifest()));
+    if (url.endsWith("manifest.json")) return new Response(JSON.stringify(manifest(alternates)));
     if (!online && !saved.has(absolute(url))) throw new TypeError("offline");
     // Unknown addresses answer with the app's own page.
     if (missing.has(url))
@@ -482,23 +459,6 @@ describe("alternate takes", () => {
 });
 
 describe("a broadcast spoken from recordings", () => {
-  it("never chooses a line that was not recorded, for either announcer", async () => {
-    const library = await open();
-    const initial = makeNamedMatchup(4);
-    const beats = narrate(playGame(4, initial).events, initial, { library });
-    const lines = beats.flatMap((b) => b.lines);
-    expect(lines.length).toBeGreaterThan(100);
-    expect(lines.filter((l) => !l.clips?.length)).toEqual([]);
-    expect(new Set(lines.map((l) => l.speaker)).size).toBe(2);
-  });
-
-  it("still names the players where this style has no recordings", async () => {
-    const library = await open();
-    const initial = makeNamedMatchup(4);
-    const beats = narrate(playGame(4, initial).events, initial, { library, style: "radio" });
-    expect(beats.flatMap((b) => b.lines).every((l) => !l.clips)).toBe(true);
-  });
-
   it("fetches nothing while the announcers are off, and starts when they are turned on", async () => {
     const recordings = forOneGame(createClipLibrary(HERE));
     const engine = createVoiceEngine({ output: speaker().output, recordings });
@@ -639,7 +599,12 @@ describe("a broadcast spoken from recordings", () => {
   it("never hands the game to another voice when the connection drops half way", async () => {
     const library = await open();
     const initial = makeNamedMatchup(4);
-    const { events } = playGame(4, initial);
+    // Pitches written by hand: balls and strikes, by turns.
+    const events = Array.from({ length: 120 }, (_, seq) => {
+      const strike = seq % 2 === 0;
+      const after = { ...initial, balls: strike ? 0 : 1, strikes: strike ? 1 : 2 };
+      return handPitch(initial, { seq, after, outcome: strike ? "called_strike" : "ball" });
+    });
     const writer = createCommentaryWriter(undefined, library);
     writer.reset(initial);
     const write = (event: (typeof events)[number]) =>
