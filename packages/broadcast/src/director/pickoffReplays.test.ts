@@ -1,14 +1,14 @@
 import type { PlayEvent } from "@feat/gameplay/context/playEvents";
 import { describe, expect, it, vi } from "vitest";
 
-import { Director } from "../director/Director";
-import { buildPlayScript } from "./buildScript";
-import type { PlayScript } from "./playScript";
-import { samplePlay } from "./samples.testHelper";
+import { buildPlayScript } from "../timeline/buildScript";
+import type { PlayScript } from "../timeline/playScript";
+import { samplePlay } from "../timeline/samples.testHelper";
+import { Director } from "./Director";
 
 vi.mock("@feat/gameplay/engineAdapter/physics", () => ({ currentMovement: () => undefined }));
-vi.mock("./buildScript", () => ({ buildPlayScript: vi.fn() }));
-vi.mock("./stage", () => ({ stageAfter: () => null }));
+vi.mock("../timeline/buildScript", () => ({ buildPlayScript: vi.fn() }));
+vi.mock("../timeline/stage", () => ({ stageAfter: () => null }));
 
 vi.mocked(buildPlayScript).mockImplementation(
   (event) =>
