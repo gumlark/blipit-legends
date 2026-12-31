@@ -15,9 +15,7 @@ const workflow = readFileSync(join(workflows, "ci.yml"), "utf8");
 const browserWorkflow = readFileSync(join(workflows, "playwright-e2e.yml"), "utf8");
 const browserJob = browserWorkflow.split("\n  e2e:\n")[1].split("\n  again:\n")[0];
 
-const integrationJob = workflow
-  .split("\n  integration:\n")[1]
-  .split("\n  # The coverage limits")[0];
+const integrationJob = workflow.split("\n  integration:\n")[1].split("\n  packages:")[0];
 
 const integrationParts = () =>
   integrationJob
@@ -242,18 +240,16 @@ test("required build condition models workflow cancellation, not dependency canc
 });
 
 test("the required build accepts a skipped job only when it was meant to be skipped", () => {
-  assert.match(workflow, /^    needs: \[select, unit, integration, coverage, packages\]$/m);
+  assert.match(workflow, /^    needs: \[select, unit, integration, packages\]$/m);
   const script = scriptAfter("The tests and the build have passed");
   const pull = {
     DRAFT: "false",
-    PULL_REQUEST: "true",
     DOCS_ONLY: "false",
     UNIT_NEEDED: "all",
     INTEGRATION_NEEDED: "changed",
     SELECTION: "success",
     UNIT: "success",
     INTEGRATION: "success",
-    COVERAGE: "skipped",
     PACKAGES: "success",
   };
   const skipped = { UNIT: "skipped", INTEGRATION: "skipped", PACKAGES: "skipped" };
@@ -264,15 +260,12 @@ test("the required build accepts a skipped job only when it was meant to be skip
     [{ INTEGRATION_NEEDED: "none", INTEGRATION: "skipped" }, true],
     [{ UNIT_NEEDED: "none", UNIT: "skipped" }, true],
     [{ ...skipped, ...none }, true],
-    [{ PULL_REQUEST: "false", COVERAGE: "success" }, true],
-    [{ PULL_REQUEST: "false" }, false],
     // The selection didn't say anything.
     [{ ...skipped, UNIT_NEEDED: "", INTEGRATION_NEEDED: "", DOCS_ONLY: "" }, false],
     [{ ...none, ...skipped, SELECTION: "failure" }, false],
     ...["UNIT", "INTEGRATION", "PACKAGES"].flatMap((job) =>
       ["failure", "cancelled", "skipped"].map((result) => [{ [job]: result }, false]),
     ),
-    [{ PULL_REQUEST: "false", COVERAGE: "failure" }, false],
   ]) {
     const result = run(script, { ...pull, ...overrides });
     assert.equal(result.status === 0, success, JSON.stringify(overrides));

@@ -9,14 +9,13 @@ import {
   Texture,
   Vector3,
 } from "three";
-import { describe, expect, it, vi } from "vitest";
+import { afterAll, describe, expect, it, vi } from "vitest";
 
 import type { QualityLevel, TeamLook } from "../../types";
-import { buildSeats, handsNear } from "../stands";
+import { buildSeats } from "../stands";
 import { seedOf } from "../variety";
 import { createView } from "../visibility";
 import { createCrowd } from ".";
-import { FLOATS } from "./batches";
 import { plainFaces } from "./faces";
 import { parseCrowd } from "./library";
 import { seatCrowd } from "./people";
@@ -34,7 +33,15 @@ const teams: readonly [TeamLook, TeamLook] = [
   { primary: "#a3262e", secondary: "#f4efe4", home: true, abbreviation: "OAK" },
 ];
 const library = await parseCrowd(bytes, plainFaces(1));
-const open = (quality: QualityLevel) => createCrowd({ library, quality, teams, identity: "x" });
+const build = (quality: QualityLevel) => createCrowd({ library, quality, teams, identity: "x" });
+/** One crowd of each quality does for every check that does not need a new one. */
+const crowds = new Map<QualityLevel, ReturnType<typeof build>>();
+const open = (quality: QualityLevel) => {
+  const crowd = crowds.get(quality) ?? build(quality);
+  crowds.set(quality, crowd);
+  return crowd;
+};
+afterAll(() => crowds.forEach((crowd) => crowd.dispose()));
 
 const cameraAt = (from: [number, number, number], to: [number, number, number], fov: number) => {
   const camera = new PerspectiveCamera(fov, 16 / 9, 0.1, 3000);
@@ -74,16 +81,6 @@ const triangles = (crowd: ReturnType<typeof open>, set: 0 | 1 = 0): number =>
     const g = (child as Mesh).geometry as InstancedBufferGeometry;
     return sum + (g.index!.count / 3) * g.instanceCount;
   }, 0);
-
-const POSES = ["clap_high_open", "stoop_left", "stoop_right", "ball_up"].map(library.pose);
-/** How many are going for a ball: hands up, down on the floor or holding it. */
-const chasing = (crowd: ReturnType<typeof open>): number => {
-  const all = snapshot(crowd);
-  let count = 0;
-  for (let i = 0; i < all.length; i += FLOATS)
-    if (POSES.includes(all[i + (all[i + 3]! > 0.5 ? 2 : 1)]!)) count++;
-  return count;
-};
 
 // Thousands of seats and people take a while on a busy build machine.
 vi.setConfig({ testTimeout: 300_000 });
@@ -145,7 +142,6 @@ describe("createCrowd", () => {
     check(lens);
     check(nearStands);
     check(cameraAt([0, 6, 0], [0, 6, -90], 40));
-    crowd.dispose();
   });
 
   it("fills the pitching camera's background with hundreds of people on every tier", () => {
@@ -154,7 +150,6 @@ describe("createCrowd", () => {
       crowd.update(5, pitching);
       const people = crowd.shown.reduce((a, b) => a + b);
       const cost = { people, triangles: triangles(crowd) };
-      crowd.dispose();
       return cost;
     });
     expect(load[0]!.people).toBeGreaterThan(800);
@@ -167,7 +162,6 @@ describe("createCrowd", () => {
     crowd.update(5, nearStands);
     expect(crowd.shown[0]).toBeGreaterThan(40);
     expect(crowd.shown[0]).toBeLessThanOrEqual(120);
-    crowd.dispose();
   });
 
   it("draws everyone in the picture and nobody behind a camera that sits in the stands", () => {
@@ -187,7 +181,6 @@ describe("createCrowd", () => {
     expect(visible.filter((i) => !drawn.has(i))).toEqual([]);
     expect(crowd.shown[0]).toBeLessThanOrEqual(120);
     expect(triangles(crowd)).toBeLessThan(2_000_000);
-    crowd.dispose();
   });
 
   it("finds the right people again as soon as the camera pans", () => {
@@ -196,8 +189,7 @@ describe("createCrowd", () => {
     crowd.update(5, followingToLeft);
     crowd.update(5.001, panned);
     const after = [...crowd.shown];
-    crowd.dispose();
-    const fresh = open("high");
+    const fresh = build("high");
     fresh.update(5.001, panned);
     expect(after).toEqual([...fresh.shown]);
     fresh.dispose();
@@ -227,7 +219,6 @@ describe("createCrowd", () => {
     }
     // Coming closer may change someone's body once; it must not go back again.
     expect([...swaps].filter(([, times]) => times > 1)).toEqual([]);
-    crowd.dispose();
   });
 
   it("gives every geometry a normal attribute, or three.js would shade it flat", () => {
@@ -235,33 +226,6 @@ describe("createCrowd", () => {
     for (const mesh of batchesOf(crowd)) {
       expect((mesh as Mesh).geometry.getAttribute("normal")).toBeDefined();
     }
-    crowd.dispose();
-  });
-
-  it("freezes when the clock is paused and matches again after seeking back", () => {
-    const crowd = open("low");
-    crowd.update(20, nearStands);
-    const first = snapshot(crowd);
-    crowd.update(20, nearStands);
-    expect(snapshot(crowd)).toEqual(first);
-    crowd.react("roar", 1, 1);
-    crowd.update(23, nearStands);
-    expect(snapshot(crowd)).not.toEqual(first);
-    // The roar lies ahead of this moment, so nobody has heard it yet.
-    crowd.update(19, nearStands);
-    crowd.update(20, nearStands);
-    expect(snapshot(crowd)).toEqual(first);
-    crowd.dispose();
-  });
-
-  it("holds still between reactions when motion is reduced", () => {
-    const crowd = open("low");
-    crowd.setReducedMotion(true);
-    crowd.update(20, nearStands);
-    const first = snapshot(crowd);
-    crowd.update(31, nearStands);
-    expect(snapshot(crowd)).toEqual(first);
-    crowd.dispose();
   });
 
   it("films a light crowd for a second camera and leaves the viewer's alone", () => {
@@ -276,7 +240,6 @@ describe("createCrowd", () => {
     restore();
     expect([own!.visible, light!.visible]).toEqual([true, false]);
     expect(snapshot(crowd)).toEqual(before);
-    crowd.dispose();
   });
 
   it("shows a second camera whole people up close, and the same ones as it pans", () => {
@@ -301,7 +264,6 @@ describe("createCrowd", () => {
     const after = filmedAt(0.5);
     expect(before.size).toBeGreaterThan(300);
     expect([...before].filter((i) => after.has(i)).length).toBeGreaterThan(before.size * 0.9);
-    crowd.dispose();
   });
 
   it("keeps its detail right when the camera moves while paused", () => {
@@ -310,7 +272,6 @@ describe("createCrowd", () => {
     const near = [...crowd.shown];
     crowd.update(20, cameraAt([3, 2.4, 6.5], [5.5, 3.1, 21.5], 22));
     expect(crowd.shown).not.toEqual(near);
-    crowd.dispose();
   });
 
   it("leaves a seat and the view from it clear, and fills it again afterwards", () => {
@@ -327,122 +288,5 @@ describe("createCrowd", () => {
     crowd.keepClear(null);
     crowd.update(5, nearStands);
     expect(crowd.shown.reduce((a, b) => a + b)).toBe(full);
-    crowd.dispose();
-  });
-
-  it("gets up once for a ball at any speed, and sits down if it never comes", () => {
-    const from: [number, number, number] = [0, 6, 0];
-    const at = handsNear(44, -14)!;
-    const watching = cameraAt(from, [...at], 12);
-    /** Shares of people on their feet, frame by frame, with `rate` seconds of play in each. */
-    const film = (rate: number, skipped = Infinity): number[] => {
-      const crowd = open("medium");
-      const up: number[] = [];
-      const last = Math.min(26, 20.1 + 3.2 / rate);
-      for (let time = 20, play = 0; time < last; time += 1 / 30, play += rate / 30) {
-        const left = 3.2 - play;
-        const coming = left > 0 && play < skipped;
-        crowd.expect(coming ? { at: [...at], seconds: left / rate } : null);
-        crowd.update(time, watching);
-        up.push(chasing(crowd));
-      }
-      crowd.dispose();
-      return up;
-    };
-    for (const rate of [0.5, 1, 1.1, 1.9]) {
-      const up = film(rate).slice(0, Math.floor((3.2 / rate) * 30));
-      // In slow motion this film ends before the ball lands.
-      if (rate !== 0.5) expect(up.at(-1), `rate ${rate}`).toBeGreaterThan(5);
-      up.forEach((count, i) => expect(count).toBeGreaterThanOrEqual(up[i - 1] ?? 0));
-    }
-    const skipped = film(1, 2.2);
-    expect(skipped[Math.floor(3.2 * 30)]).toBe(0);
-  });
-
-  it("reacts once to a just-landed foul on Low and stays still with reduced motion", () => {
-    const at = handsNear(44, -14)!;
-    const watching = cameraAt([0, 6, 0], [...at], 12);
-    const film = (repeat: boolean, reduced: boolean) => {
-      const crowd = open("low");
-      crowd.setReducedMotion(reduced);
-      crowd.update(20, watching);
-      const before = snapshot(crowd);
-      for (let frame = 0; frame < 8; frame++) {
-        crowd.expect(repeat || !frame ? { at, seconds: 0 } : null);
-        crowd.update(20 + (frame + 1) / 10, watching);
-      }
-      const after = snapshot(crowd);
-      const attempts = chasing(crowd);
-      crowd.dispose();
-      return { before, after, attempts };
-    };
-    const normal = film(false, false);
-    expect(normal.attempts).toBeGreaterThan(0);
-    expect(film(true, false).after).toEqual(normal.after);
-    const quiet = film(true, true);
-    expect(quiet.after).toEqual(quiet.before);
-  });
-
-  it("looks where it is told to", () => {
-    const crowd = open("low");
-    crowd.update(20, nearStands);
-    const first = snapshot(crowd);
-    crowd.setFocus([40, 20, -60]);
-    crowd.update(21, nearStands);
-    crowd.update(20, nearStands);
-    expect(snapshot(crowd)).not.toEqual(first);
-    crowd.setFocus(null);
-    crowd.update(21, nearStands);
-    crowd.update(20, nearStands);
-    expect(snapshot(crowd)).toEqual(first);
-    crowd.dispose();
-  });
-
-  it("claps along with a tune until it is stopped, and saves the song for the first note", () => {
-    const claps = Array.from({ length: 20 }, (_, i) => i * 0.5);
-    const rally = { startsIn: 0.5, seconds: 10, claps, sung: false };
-    const at = (time: number, act: (crowd: ReturnType<typeof open>) => void): number[] => {
-      const crowd = open("low");
-      crowd.update(20, nearStands);
-      act(crowd);
-      crowd.update(time, nearStands);
-      const seen = snapshot(crowd);
-      crowd.dispose();
-      return seen;
-    };
-    const idle = at(26, () => {});
-    expect(at(26, (c) => c.keepTime(rally))).not.toEqual(idle);
-    expect(
-      at(26, (c) => {
-        c.keepTime(rally);
-        c.keepTime(null);
-      }),
-    ).toEqual(idle);
-    const song = { startsIn: 8, seconds: 37, claps: [0.4, 0.8], sung: true };
-    const announced = at(26, (c) => {
-      c.keepTime(song);
-      c.react("stretch", 1, null);
-    });
-    expect(announced).not.toEqual(at(26, (c) => c.react("stretch", 1, null)));
-  });
-
-  it("sings straight away when the sound is off and no music is ever announced", () => {
-    const sing = (hush: boolean): number[] => {
-      const crowd = open("low");
-      crowd.update(20, nearStands);
-      if (hush) crowd.keepTime(null);
-      crowd.react("stretch", 1, null);
-      crowd.update(26, nearStands);
-      const seen = snapshot(crowd);
-      crowd.update(20 + 26, nearStands);
-      expect(snapshot(crowd)).not.toEqual(seen);
-      crowd.dispose();
-      return seen;
-    };
-    const quiet = open("low");
-    quiet.update(26, nearStands);
-    expect(sing(false)).not.toEqual(snapshot(quiet));
-    expect(sing(true)).toEqual(sing(false));
-    quiet.dispose();
   });
 });

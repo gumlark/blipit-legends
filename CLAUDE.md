@@ -20,7 +20,7 @@ yarn build:help             # build the help into public/help/ (yarn build does 
 yarn test                   # run all unit and integration tests once (Vitest)
 yarn test src/path/file.test.ts   # run a single test file
 yarn test -- --watch src/path/file.test.ts  # watch mode
-yarn test:coverage          # unit and integration tests with coverage (90% lines/functions/statements, 80% branches)
+yarn test:coverage          # the app's unit tests with coverage, held to the limits in vite.config.ts
 
 yarn test:e2e               # build + run 8 normal Playwright projects (2 more are opt-in)
 yarn test:e2e:ui            # Playwright interactive UI

@@ -46,7 +46,7 @@ yarn typecheck:e2e                 # Type-check Playwright E2E suite
 node scripts/check-spec-sizes.mjs  # Enforce per-spec file size limits
 
 # CI workflow (ci.yml)
-yarn test:coverage  # Vitest with coverage (lines/functions/statements ≥ 90%, branches ≥ 80%)
+yarn test:coverage  # the app's unit tests with coverage, held to the limits in vite.config.ts
 yarn packages:typecheck # Turborepo package type-checks only (packages/*)
 yarn packages:test      # Turborepo package tests only (packages/*)
 yarn packages:check # Type-check and test packages/ (the game engine, the league rules, 3D)
@@ -176,6 +176,8 @@ Do the same when GitHub doesn't let the workflow push, which can happen when `ma
 A released number is never used again. Open and installed copies of the game stay on an old release for days, so compare analytics by `version`, never by date.
 
 ### What runs on every commit
+
+On a branch from before [#942](https://github.com/gumlark/blipit-legends/pull/942), also in a worktree, Git skips the hook and only prints a hint: join master there before you commit.
 
 The commit hook (`.husky/pre-commit`, which `yarn install` switches on, and lint-staged) works on the files you staged:
 
