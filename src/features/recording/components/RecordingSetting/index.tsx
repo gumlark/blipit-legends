@@ -29,7 +29,9 @@ const RecordingSetting: React.FunctionComponent = () => {
         Don’t count me
       </Choice>
       <Note>
-        Under 16? Please leave recording off.{" "}
+        Records your taps, clicks and scrolling in all BlipIt sports games, and a cookie tells us
+        when you come back and which BlipIt sports games you play. Under 16? Please leave recording
+        off.{" "}
         <a href={POLICY} target="_blank" rel="noopener noreferrer">
           Full privacy policy
         </a>

@@ -1,15 +1,17 @@
 import * as React from "react";
 
-import type { KitShade, PlayerLook } from "@blipit/league";
+import { type CatcherMask, catcherMaskOf, type KitShade, type PlayerLook } from "@blipit/league";
 
 import { ChoiceRow, SwatchesRow } from "./controls";
 import { ControlRow, Toggle, ToggleTrack } from "./controlStyles";
 
 /** The gear that is being changed, for the picture to show it. */
-export type GearInView = "legs" | "sleeves" | "glove" | "bat";
+export type GearInView = "legs" | "sleeves" | "glove" | "bat" | "mask";
 
 type Props = {
   look: PlayerLook;
+  /** Set for a catcher, who also has a mask. */
+  catcherId?: string;
   onChange: (look: PlayerLook, shows: GearInView) => void;
 };
 
@@ -17,6 +19,11 @@ const SHADES: readonly { value: KitShade; label: string }[] = [
   { value: "club", label: "Team" },
   { value: "black", label: "Black" },
   { value: "light", label: "Light" },
+];
+
+const MASKS: readonly { value: CatcherMask; label: string }[] = [
+  { value: "classic", label: "Classic" },
+  { value: "hockey", label: "Hockey style" },
 ];
 
 /** The leathers and woods that new players are drawn with. */
@@ -41,7 +48,7 @@ const TOGGLES = [
 ] as const;
 
 /** What a player wears and holds. The picture moves to whatever is changed. */
-export const GearPanel: React.FunctionComponent<Props> = ({ look, onChange }) => {
+export const GearPanel: React.FunctionComponent<Props> = ({ look, catcherId, onChange }) => {
   const set = (patch: Partial<PlayerLook>, shows: GearInView) =>
     onChange({ ...look, ...patch }, shows);
   return (
@@ -60,6 +67,14 @@ export const GearPanel: React.FunctionComponent<Props> = ({ look, onChange }) =>
           </Toggle>
         ))}
       </ControlRow>
+      {catcherId !== undefined && (
+        <ChoiceRow
+          label="Catcher’s mask"
+          value={catcherMaskOf(catcherId, look)}
+          options={MASKS}
+          onChange={(catcherMask) => set({ catcherMask }, "mask")}
+        />
+      )}
       <ChoiceRow<KitShade | "none">
         label="Batting gloves"
         value={look.battingGloves ? look.battingGloveShade : "none"}

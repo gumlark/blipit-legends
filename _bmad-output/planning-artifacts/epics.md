@@ -323,6 +323,19 @@ In the code every bat wraps the same painted piece of wood around it, and only i
 - **When:** After the first release of `next`.
 - **Depends on:** Nothing unfinished. **Owner:** Make the 3D picture look real
 
+### Story 12.35: Every batter has a stance and swing of his own
+
+The owner on 2026-12-30: "not all batters stand in the box the same and not all of them hit in the same way". It is for batters what 12.30 is for pitchers.
+
+- **Today:** There are five stances, picked by who the player is, and all of them swing much alike. The first swings by real forces (18.68) are learned from one way of swinging.
+- **What differs:** Feet open, square or closed, and how wide. Crouched or upright. Hands high or low, and how the bat is held while he waits. A leg kick, a small stride or hardly any. A finish with both hands or with one. Build and strength shape the swing too, through 18.68.
+- **Everybody has one from the start:** A player nobody has edited gets a style that suits him, about as common as in the majors, from a source that is named. It is the same in every game. A player who exists keeps the stance he has now.
+- **Only a look:** When the bat meets the ball, how hard, where it goes, and every result stay as the engine says, checked over whole games with the same seed. Feet stay in the batter's box.
+- **With the learned swings:** Every stance has to lead into them without a jump, and the bat still meets the ball at every place a pitch can come. A trial says which is better: swings learned for each style, or one set that every stance flows into.
+- **Done when:** Next to each other, batters are easy to tell apart by how they wait and swing, for lefties and righties, in games and in batting practice, and no foot, hand or bat jumps. The size of the download and the frame rate are measured. The owner sees several side by side first.
+- **Order:** After the learned swings reach every pitch, which comes first.
+- **Depends on:** 18.68. **Owner:** Make batters swing with real strength
+
 ## Epic 13: A ballpark and picture that pass for television
 
 The park, light, sound and cameras feel like a real broadcast.
@@ -697,6 +710,7 @@ Step 1 of the [one-world plan](one-physics-world/architecture.md#steps), and the
 - **Done when:** Hair and long beards hang, trail and settle with movement, gravity and the game's wind. They are links with springs in one picture world for everybody, so hair can touch a shoulder or a wall. Two or three heads near the camera get full detail, the others one chain. Nothing folds, stretches or goes through the head, neck, shirt or cap, also in a slide, in the catcher's crouch, in a helmet, under a dome, right after a cut, in a replay, while paused and in the team editor. No result of a game depends on it. It takes no more than 3 ms a picture on a real phone in 95 of 100 pictures. Today's hair stays for one release as the way back.
 - **Later:** This hair moves into the one stadium world with 18.52.
 - **Order:** Can be built now, on top of PR 677. It waits for no other step of the plan. 13.49 (single hairs) comes on top of it later. **Owner:** Let players customize faces and beards, with Switch to the new engine for the world and Make the 3D sky match the weather for the wind
+- **Live with 4.0.0:** Since 2026-12-30.
 
 ### Story 13.52: Flags and loose cloth as soft bodies
 
@@ -708,7 +722,7 @@ Step 8 of the [one-world plan](one-physics-world/architecture.md#steps), in the 
 
 ### Story 13.53: Dirt that reacts to slides and hops
 
-The owner's wish of 2026-12-29, for later. It builds on the dust of 13.31.
+The owner's wish of 2026-12-29. On 2026-12-30 it became a first-priority follow-up to 4.0.0, with the dusty dirt (13.61, [#899](https://github.com/gumlark/blipit-legends/pull/899)). It builds on the dust of 13.31.
 
 - **Done when:** Where and how hard a slide, a dive, a foot or a hop meets the dirt decides how much dust rises and which mark stays. Marks last until the grounds crew drags the infield (13.24). Wet dirt marks more and dusts less. A hop off the grass leaves none. No grains are simulated, no result depends on it, and it costs no visible pictures on a phone.
 - **Depends on:** 13.31, 13.24. Better after 18.46, which gives truer contacts. **Owner:** Make the 3D picture look real
@@ -769,10 +783,22 @@ The owner on 2026-12-30: "Maybe let me zoom in and control movement more? I seem
 
 The owner on 2026-12-30: "Also walking on the grass should have pressure by players too?"
 
+- **Priority:** Part of the dusty-dirt wish, so a first-priority follow-up to 4.0.0: trails in the grass matter too.
 - **What it does:** Blades press down under shoes and stand up slowly, shoes sink in, and heavier players press more. Slides, dives and rolling balls leave a trace if it is cheap. Only the places near the camera are kept.
 - **Done when:** The traces come from the recorded steps alone, so a replay shows the same. Blades never stand through a shoe. The cost is measured on a phone; the guess is well under half a millisecond a frame.
 - **When:** After the real grass (13.29) and players' weights (18.47). How deep feet go is agreed with the movement work.
+- **State:** Shoes in [#919](https://github.com/gumlark/blipit-legends/pull/919) and the rolling ball in [#918](https://github.com/gumlark/blipit-legends/pull/918), in the second batch ([#921](https://github.com/gumlark/blipit-legends/pull/921)). Weight that presses deeper waits for 18.47.
 - **Depends on:** 13.29, 18.47. **Owner:** Make the 3D picture look real
+
+### Story 13.61: Loose dirt with grains
+
+The owner on 2026-12-30: the dusty dirt is important too. Up close the infield dirt looks like a slab of stone.
+
+- **What it does:** Loose grains and small clods lie on the dirt wherever it is near enough to tell them apart, and the clay under them is grainier and less blotchy.
+- **The rest of the same wish:** Puffs of dust, hop marks and cleat marks are 13.53, trails in the grass are 13.60, and cleats that grip are 18.74.
+- **Done when:** Close up the dirt looks loose and dusty, next to a photo of a real infield. Low keeps a simpler version. The ball stays easy to see, and the cost is measured on a phone.
+- **State:** Draft [#899](https://github.com/gumlark/blipit-legends/pull/899), stacked on the real grass (#870).
+- **Depends on:** 13.29. **Owner:** Make the grass look real
 
 ## Epic 14: Broadcast presentation and ways to watch
 
@@ -1010,6 +1036,8 @@ The owner on 2026-12-29: put the names into the game, record them, and can't the
 - **Goes with:** 19.32, which puts the names into the game without waiting for the recordings.
 - **Runs next to** the work for the shared world, the owner's word of the same evening.
 - **State:** 102 names in eight calls each by Walt are live with 3.12.0 since 2026-12-30 ([#775](https://github.com/gumlark/blipit-legends/pull/775), [#831](https://github.com/gumlark/blipit-legends/pull/831)). The other 99 are listed in `namesToRecord.ts`, and Jim's follow.
+- **State:** Draft [#901](https://github.com/gumlark/blipit-legends/pull/901) collects the names as they pass the checks.
+- **Taking over:** The recordings are made on the owner's recording computer, folder announcer-voices, which holds the guide. The order of the lists, the scripts and what makes a good take are in [the handoff](../../docs/legends-3x-handoff.md#voice-recordings-taking-over).
 - **Depends on:** Nothing unfinished.
 
 ### Story 14.33: Ads for each other's games
@@ -1143,6 +1171,16 @@ The owner on 2026-12-29 missed Ultra on an Android phone, where it had looked fi
 - **Keep in step:** `docs/broadcast/display-settings.md` and the help, which say that phones don't get Ultra.
 - **Order:** After 24.12, which changes the same settings.
 - **Depends on:** 24.12. **Owner:** Make the 3D picture look real
+
+### Story 15.16: A live game without hitches
+
+The owner on 2026-12-30: make the live game better and not janky.
+
+- **What it is:** Everything that makes a watched, managed or listened-to game stop for a moment, or a button answer late: between pitches, at contact, at a change of camera, at an inning break and when a menu opens.
+- **Measure first:** The engine's thread times the page's hitches in whole games on 4.0.0: how often, how long, and what the page was doing. The list is ranked by what a player would notice, and mended from the top.
+- **What is known:** The largest part measured so far is planning the 3D picture of each play on the page, and the engine's own step is much smaller. Both are 18.50, with the numbers. The pauses at inning breaks on a computer are 15.6.
+- **Done when:** The numbers before and after are in the pull requests, on a computer, an Android phone and an iPhone. In a complete game on High on a computer no picture takes longer than 100 ms after the first pitch (the goal of 15.6), and a tap shows its answer at once also while a play is worked out. Phones get a goal of their own once they are measured. Nothing is made uglier or left out to get there without the owner seeing it.
+- **Depends on:** Nothing. **Owner:** Switch to the new engine for the measuring and 18.50, with the 3D lead for the picture
 
 ## Epic 16: Regular game fixes
 
@@ -1393,7 +1431,9 @@ Scores are too close as well. Over all 12,148 major league games from 2021 to 20
 
 With Rapier's ball (18.67) too few balls fell in. [#833](https://github.com/gumlark/blipit-legends/pull/833) brings the majors' mix of grounders, line drives, flies and pop-ups. Hitters now put a small misread right and stay fooled by a big one. In 240 games of an independent check a team had 4.45 runs, 8.52 hits, 1.16 home runs and 22.3% strikeouts. The majors have 4.48, 8.20, 1.15 and 22.1%. It is reviewed and waits for its last tests, for `next`.
 
-Next in the tuning: a quarter too many doubles (1.9 a game for a team, majors 1.5), only 31% of the balls leave the bat at 95 mph or more, and about 40% of the games are won by one run. The share of hard-hit balls still has to be held against its source.
+**The owner wants these brought to the majors' level** (2026-12-30), without pushing runs off, in 600 games of 4.0.0: doubles 1.93 a game for a team against 1.54, and one-run games about 40% (from an earlier test of 4.0.0) against 28%. Runs are 4.44 against 4.48. Before 4.0.0 there were 1.61 doubles and about 36% one-run games. The whole spread of scores and the swings and misses for each kind of pitch are being measured against the majors.
+
+Also next: only 31% of the balls leave the bat at 95 mph or more. The share of hard-hit balls still has to be held against its source.
 
 - **Done when:** Each number in the table under "How real it must be" was read at its source page, with the date noted; 10,000 games between average teams are inside every row; shutouts, blowouts and one-run games have rows in that table too, with a source; stock, starter, generated and strong teams each keep strikeouts and walks in range; innings per start and the share of starts with 10 or more strikeouts have rows too, and generated league teams are inside them; steals are offered to the teams that ship, and each 5-point band with 5,000 tries succeeds within 2 points of its forecast (FR-19).
 - **In parts:** check the source numbers, which can start today; pitch and contact; how long starters last, right after 18.3; fielding; leads, running and steals. Lock each before the next
@@ -1599,6 +1639,7 @@ Step 5 of the [one-world plan](one-physics-world/architecture.md#steps). Today t
 - **First trial, 2026-12-29:** On 574 solid hits the usual hit is within 0.1 m/s and 0.2 degrees of today's when Rapier starts at the moment of touch. Letting bat and ball run into each other in normal steps loses hits, so the sweep that finds the touch stays ([#712](https://github.com/gumlark/blipit-legends/pull/712)).
 - **Done when:** A game has one Rapier world, made when it opens and freed when it closes, that is built again from the engine's numbers and never saved. Bat on ball is found there. Two games at once, such as one that is watched and one that is skipped, don't disturb each other. A turning bat meets the ball at every starting moment, at half the step as well. Over 10,000 games, runs, hits, home runs and extra bases move by no more than was expected. Running games and leagues go on. The picture shows the ball where the engine recorded it, within 2 cm. The old check stays for one release as the way back.
 - **Works either way:** Whether Rapier or our formulas move the ball is decided by 18.36 and built in 18.41. This story doesn't wait for a yes there, only for the result.
+- **Live with 4.0.0:** Since 2026-12-30.
 - **Depends on:** 18.36, 26.1. **Owner:** Switch to the new engine, with Make 3D players move naturally
 
 ### Story 18.38: Play skipped games in a web worker
@@ -1611,6 +1652,7 @@ The owner asked on 2026-12-29 whether Rapier's work can move to a worker. Today 
 - **Not part of it:** Games you watch or manage (18.50).
 - **Details:** Step 2 of the [one-world plan](one-physics-world/architecture.md#steps).
 - **Order:** Can be built now, on top of PR 677, and reaches master after it. It waits for no other step of the plan. **Owner:** Switch to the new engine, with Improve leagues, stats and saves for the saving.
+- **Live with 4.0.0:** Since 2026-12-30.
 
 ### Story 18.39: One definition for every ball, bat and surface
 
@@ -1618,6 +1660,7 @@ The owner asked for it on 2026-12-29: another ball should be simple. Today sizes
 
 - **Done when:** A ball, a bat, a base, a wall, grass and dirt are each defined once, with their physical values, and any number of them can be made from that, in one world or in several. Bounce and friction of ball and surface are multiplied, and a test fails if a new surface forgets to ask Rapier for that, because Rapier averages them by default. The world, the definitions, the air and the making of bodies sit in a package of their own that knows nothing about baseball, and the rules of the game build on it. It can move to the studio's shared packages later (owner, 2026-12-29); nothing moves now. With the baseball's definition, games come out as before. A kickball or a bowling ball needs only another definition and a 3D model, and no change to the code for bat, walls or ground.
 - **To settle in 18.36:** A bounce that gets weaker with speed, which one number can't describe.
+- **Since 4.0.0:** Balls, surfaces and walls are definitions ([#717](https://github.com/gumlark/blipit-legends/pull/717)). Whether bats and bases are too, and a test with a second kind of ball, is still to be checked.
 - **Depends on:** Nothing unfinished. **Owner:** Switch to the new engine
 
 ### Story 18.40: Our own small build of Rapier
@@ -1626,6 +1669,7 @@ Decided by the owner on 2026-12-29. Rapier cuts a ball's spin to an eighth of a 
 
 - **Done when:** A script that anybody can repeat builds release 0.21.0 with the switch, with the same deterministic setting as the published package. With the switch off, both give the same bytes. The switch is on for the ball only, because fast turning breaks Rapier's own check for fast contacts for things that aren't round. The app, the worker and the picture use this one build, `@gumlark/blipit-physics` included, and none is shipped twice. The license stays with it, and changed files are marked, as Apache 2.0 asks. Download size and time are written down.
 - **Dropped again:** Once the JavaScript package has the switch (18.51 offers it to its makers).
+- **Live with 4.0.0:** Since 2026-12-30.
 - **Depends on:** Nothing unfinished. **Owner:** Switch to the new engine
 
 ### Story 18.41: Rapier moves the ball in games
@@ -1635,6 +1679,7 @@ The step that swaps. The owner saw the trial (18.36) on 2026-12-29 and said to k
 - **Done when:** Rapier moves pitches, hits and throws, and the formulas it replaces are gone. Fielders and runners judge the ball by the same path, and a new touch changes it for all of them. 10,000 games against the old code show no shift that wasn't expected, before leagues in progress move over. `ENGINE_VERSION` goes up. A skipped game takes no longer than the owner accepted. It is a release of its own, and the old code stays for one release as the way back.
 - **Before that:** Wind acts on the ball as today, which the trial left out. The number of steps a second is fixed and part of `ENGINE_VERSION`, because it changes how far a ground ball rolls. How far hard ground balls really roll is checked against more real plays.
 - **License:** The built Rapier file ships with its license and with the notices of the other Rust packages inside it.
+- **Live with 4.0.0:** Since 2026-12-30.
 - **Depends on:** 18.36, 26.1. It comes before 18.37, and whichever is built first makes the world that lasts a game. **Owner:** Switch to the new engine
 
 ### Story 18.42: A ball that hits a base
@@ -1643,6 +1688,7 @@ One of three new plays that the owner chose on 2026-12-29. A grounder or a throw
 
 - **Done when:** It happens as often as in real games, from a source that is named, or within a stated range where no count exists. The ruling and the scoring follow the rule book, and Gil (umpire) has checked them. In 3D the cause can be seen, players react, and the announcers have a line for it. Classic says it too. It can be left out by itself if something is wrong.
 - **State:** Batted balls bounce off bases, and off the mound as a hill ([#733](https://github.com/gumlark/blipit-legends/pull/733)), in [#729](https://github.com/gumlark/blipit-legends/pull/729), reviewed. Throws and dropped balls bounce off them too in [#784](https://github.com/gumlark/blipit-legends/pull/784). The announcers' line and the count against real games are still to come.
+- **Live with 4.0.0:** Since 2026-12-30.
 - **Depends on:** 18.41. A release of its own. **Owner:** Switch to the new engine, with Make 3D players move naturally and Improve sound and announcers
 
 ### Story 18.43: A comebacker off the pitcher
@@ -1650,6 +1696,7 @@ One of three new plays that the owner chose on 2026-12-29. A grounder or a throw
 One of three new plays that the owner chose on 2026-12-29. A hard hit through the middle strikes the pitcher and bounces to somebody else, or stays there. Nobody gets hurt in the first version.
 
 - **Done when:** It happens as often as in real games, from a source that is named, or within a stated range where no count exists. The ruling and the scoring follow the rule book, and Gil (umpire) has checked them. In 3D the cause can be seen, players react, and the announcers have a line for it. Classic says it too. It can be left out by itself if something is wrong.
+- **Live with 4.0.0:** [#756](https://github.com/gumlark/blipit-legends/pull/756). Still to come: the announcers' line.
 - **Depends on:** 18.46 for the pitcher's body and glove, and after 18.42. A release of its own. **Owner:** Switch to the new engine, with Make 3D players move naturally and Improve sound and announcers
 
 ### Story 18.44: A throw that hits a runner
@@ -1658,6 +1705,7 @@ One of three new plays that the owner chose on 2026-12-29. A throw strikes a run
 
 - **Done when:** It happens as often as in real games, from a source that is named, or within a stated range where no count exists. The ruling and the scoring follow the rule book, and Gil (umpire) has checked them. In 3D the cause can be seen, players react, and the announcers have a line for it. Classic says it too. It can be left out by itself if something is wrong.
 - **State:** [#804](https://github.com/gumlark/blipit-legends/pull/804), on top of [#784](https://github.com/gumlark/blipit-legends/pull/784). Fielders look for a clear lane, throw half a meter past a runner, or step aside for up to 0.4 seconds. Without that, a runner was hit in every seventh game. With it, 9 were hit in 363 games. He is not out, the ball stays live, and it is the thrower's error if somebody gets a base for it. The announcers' line is still to come.
+- **Live with 4.0.0:** Since 2026-12-30.
 - **Depends on:** 18.46 for the runner's body, and after 18.43. A release of its own. **Owner:** Switch to the new engine, with Make 3D players move naturally and Improve sound and announcers
 
 ### Story 18.45: Walls, fences and the net in the shared world
@@ -1670,6 +1718,7 @@ Step 6 of the [one-world plan](one-physics-world/architecture.md#steps), moved u
 - **Foul poles of steel:** Each is a solid pole with its screen, as high as the drawn one. A ball that hits it rings and jumps off hard. In the air it is a home run, wherever it goes from there. After a bounce it is two bases. Practice counts it the same way.
 - **State:** The shapes of everything in the park that a ball can hit are in [#721](https://github.com/gumlark/blipit-legends/pull/721), on `next` with batch 3. A park can describe its own walls, dugouts, poles and net since [#815](https://github.com/gumlark/blipit-legends/pull/815). The picture follows in 13.58.
 - **Done when:** The wall or net that is drawn, the one that the ball meets and the one that a fielder plans for have one shape. A ball in the air that hits the pole or its screen is a home run, in games and in practice, and the steel can be heard. No ball goes through at any speed that a game can reach. A ball off the backstop or the net comes back as far as in real games, from a source that is named, or within a stated range. The rulings on balls that touch the net or a fence are right, and Gil (umpire) has checked them. A foul ball over the net still reaches the fans. The net spoils no camera and no seat, on a phone too. A game has the same events with the soft picture on and off. Extra bases, wild pitches and passed balls stay in balance over 10,000 games. The old check stays for one release.
+- **Live with 4.0.0:** Since 2026-12-30.
 - **Depends on:** 18.41, 18.39, and 13.51 for the net's picture. **Owner:** Switch to the new engine, with Make the 3D picture look real
 
 ### Story 18.46: Mitts, tags, slides and bodies in the shared world
@@ -1689,6 +1738,7 @@ Step 7 of the [one-world plan](one-physics-world/architecture.md#steps), one kin
   - Relays, pickoffs, the lob back to the pitcher and warm-ups use the same glove, so that all of them look alike.
 - **In the picture:** The glove shuts around the ball and stays shut until the bare hand takes it out, in [#738](https://github.com/gumlark/blipit-legends/pull/738).
 - **Order:** Together with the bat (18.37), after the walls. The owner asked for bats and gloves next on 2026-12-29.
+- **Live with 4.0.0:** Every kind named with a number above, but for the liner back at the pitcher, which follows in [#902](https://github.com/gumlark/blipit-legends/pull/902). So does a foul tip that isn't held: it pops out of the mitt and falls, in [#916](https://github.com/gumlark/blipit-legends/pull/916). The owner on 2026-12-30: the liner "still seems eh, but let's ship it for now", and the catch itself seems unnatural. A second pass compares it with how real pitchers snag liners.
 - **Depends on:** 18.45, 18.37. **Owner:** Switch to the new engine, with Make 3D players move naturally
 
 ### Story 18.47: Players, umpires and coaches as Rapier characters
@@ -1730,11 +1780,19 @@ The owner's wish of 2026-12-29: balls can hit heads, helmets, masks and faces to
 
 The owner asked on 2026-12-29 how a live game can use the worker of the skipped games (18.38), and pointed out that the next play can't be worked out ahead when somebody manages or bats.
 
-- **How it works:** The worker holds the running game. The page asks for the next step and shows it. The page keeps the picture, the saving and the buttons.
+- **Measured on 2026-12-30:** When a live game hitches, the larger part is planning the 3D picture of a play, not the engine. On one computer the planning takes 40 ms in a typical play and 86 ms in the worst, and 164 and 436 ms at a quarter of the speed. The engine takes 8 to 13 ms a pitch. Looking for the ball in the pitcher's glove is a third of the planning.
+- **In this order:**
+  1. Plan each play's picture in a worker, while the picture on the screen keeps moving. The way it works today stays as the fallback.
+  2. Make that planning cheaper, starting with the ball in the pitcher's glove.
+  3. The engine's own step beside the page, a person's swing included.
+- **Pull requests:** [#909](https://github.com/gumlark/blipit-legends/pull/909) plans each play's picture beside the page, and [#911](https://github.com/gumlark/blipit-legends/pull/911) works out the next pitch ahead, both in [#902](https://github.com/gumlark/blipit-legends/pull/902)
+- **How the third step works:** The worker holds the running game. The page asks for the next step and shows it. The page keeps the picture, the saving and the buttons.
 - **Never ahead of a person:** In a managed game, nothing is worked out past the next question to the manager. A play is worked out after the answer, never before and then thrown away, so nothing that hasn't happened can leak or be lost. A game that is only watched may be one step ahead.
-- **Batting and pitching yourself (Epic 27):** The moment of contact stays on the page, because a swing needs its answer at once.
-- **Measure first:** Slow pictures while a play is worked out, with Rapier moving the ball, on a computer, an Android phone and an iPhone. It is built only if that shows a gain.
-- **Done when:** The same seed and the same choices give the same game with and without the worker. Manager Mode keeps all it can do: every question comes in time and every answer counts. Speed changes, pausing, leaving the page, a second tab, saving and reopening work as before. Only what the page needs is sent, since the whole state of a game is about 700 KB. If the worker fails in the middle of a game, the page goes on from the last step without losing a pitch. It works offline and right after an update.
+- **A person's swing, planned in from the start:** Batting in a game (27.1, 27.4) is built on this worker, so the messages between page and worker have a place for a swing and for a pitch that is still in the air. The page notes the time of the tap itself, so a busy page or a slow message never makes a swing late. The worker works out what the bat did with it.
+- **After that, practice:** Batting practice, and pitching practice later (27.15), use the same worker, so there is one of it. Practice moves over only if the time from the tap to the hit is measured to be no longer than today, on a phone too. Otherwise the moment of contact stays on the page there.
+- **Why now:** The owner on 2026-12-30: a live game that is smoother and not janky is a first priority, with the other follow-ups after 4.0.0. The page then only draws and takes taps, and the math runs beside it.
+- **Still to measure:** The same numbers on an Android phone and an iPhone, and all of them again after each step. The other causes of hitches are 15.16.
+- **Done when:** Each step can go out without the next, and practice doesn't hold up the others. The picture of a play is the same whether the worker or the page planned it. The same seed and the same choices give the same game with and without the worker. Manager Mode keeps all it can do: every question comes in time and every answer counts. Speed changes, pausing, leaving the page, a second tab, saving and reopening work as before. Only what the page needs is sent, since the whole state of a game is about 700 KB. If the worker fails in the middle of a game, the page goes on from the last step without losing a pitch. It works offline and right after an update.
 - **Depends on:** 18.38, 18.41. **Owner:** Switch to the new engine
 
 ### Story 18.51: Offer our Rapier change to its makers
@@ -1803,11 +1861,11 @@ Later that evening the owner widened it: the pitcher should push for real, with 
 - **Plan:** [The real throw](one-physics-world/the-throw.md), with the trial's numbers, comes with [#755](https://github.com/gumlark/blipit-legends/pull/755). A fastball of 91 mph and a curveball of 79 mph came out of forces alone. Working out one pitch takes about half a second, so each arm slot and pitch is worked out once and shipped as numbers.
 - **State:** Batting practice throws both ([#782](https://github.com/gumlark/blipit-legends/pull/782), [#800](https://github.com/gumlark/blipit-legends/pull/800)), on `next`. Overhand, three-quarter, sidearm and submarine at big league speed are in [#814](https://github.com/gumlark/blipit-legends/pull/814), on `next` with batch 4 too. Left, in this order:
   - The other pitches, and 20 different bodies against the full throw.
-  - The fastball spins about 15% too little, and the slider rises too much for one.
+  - The slider and the curveball spin about 10% too little: 2,199 against 2,411 turns a minute, and 2,270 against 2,531, at the usual arm angle in 4.0.0. The other five are within 2%. The owner wants them right, from the throw itself and never by adding spin (2026-12-30).
   - The overhand fastball loads the elbow more than the strongest pitchers measured.
   - Each pitcher keeps his own delivery: the throws are learned along the first recorded one too, not only along one form for each arm slot.
-  - The games, in draft [#867](https://github.com/gumlark/blipit-legends/pull/867).
-  - All 28 throws learned again within what real joints can do, with spin close to the majors', in draft [#869](https://github.com/gumlark/blipit-legends/pull/869). The first ones bent the wrist up to five times as far as a real one goes.
+  - The games: done with 4.0.0, in [#867](https://github.com/gumlark/blipit-legends/pull/867).
+  - All 28 throws learned again within what real joints can do, with spin close to the majors': done with 4.0.0, in [#869](https://github.com/gumlark/blipit-legends/pull/869), with mended idle fingers in [#887](https://github.com/gumlark/blipit-legends/pull/887). The first ones bent the wrist up to five times as far as a real one goes.
   - Pitches of one arm slot should leave the hand close together. From the side and from below they are up to half a meter apart in height, so a hitter could tell them apart.
 - **Left out on purpose, for later:** The ring finger is placed beside the ball and doesn't press on it, and the elbow is bent more at release than a real one. Both are 18.73.
 - **The hand in the glove:** Before a throw the pitcher's bare hand goes into the glove through its opening and stays out of the leather, in [#846](https://github.com/gumlark/blipit-legends/pull/846), on `next` with batch 5 ([#834](https://github.com/gumlark/blipit-legends/pull/834)). The owner saw it go through on 2026-12-30.
@@ -1832,7 +1890,7 @@ Since 12.30 every pitcher has a form, an arm height and a reach of his own, but 
 - **Done when:** The form makes the pitch, so a sidearm pitcher's ball runs to the side because of his arm. Forms differ much more: over the top, three-quarter, sidearm and now and then from below, high leg kicks and quick slide steps, big turns and compact ones. Each is a delivery that a real body can do, and each is about as common as in the majors, from a source that is named. A pitcher keeps his form from game to game. His kinds of pitches stay his (18.24, 18.34), and fit his arm. Strikeouts, walks and runs stay in balance over 10,000 games.
 - **The owner sees it first:** Different forms side by side, before they go in.
 - **Open:** What happens to a pitcher in a league that has begun, if his new form throws his pitches differently.
-- **Later:** The slot can be chosen by hand in the team editor (21.35).
+- **Later:** The slot can be chosen by hand in the team editor (21.35). Everything else about a pitcher's form is chosen in 21.34.
 - **Depends on:** 18.57. **Owner:** Plan live pitching and swinging, with Make 3D players move naturally
 
 ### Story 18.60: The net as a real soft body
@@ -1842,6 +1900,7 @@ The owner said yes to it on 2026-12-29. With 18.45 a simple shape stops the ball
 - **Done when:** The net behind home plate is a soft body in Rapier, hung from its posts and cables. A ball pushes it in, loses its speed there and drops down along it, and the net swings back. What is seen is what Rapier worked out. A skipped game ends the same as a watched one. If the soft net can't promise that, the simple shape goes on deciding where the ball goes, and the owner gets the numbers. The net is awake only when it is hit. The cage in batting practice works the same way. It keeps the picture smooth on a phone.
 - **State:** [#750](https://github.com/gumlark/blipit-legends/pull/750), on `next` with batch 4: the drawn net hangs by the real weight of its cord, and the ball falls as that net lets it go. The simple shape in the engine goes on deciding, as said above.
 - **Part of:** the one stadium world (18.52), and the first soft thing in it.
+- **Live with 4.0.0:** Since 2026-12-30.
 - **Depends on:** 18.45. **Owner:** Make the 3D sky match the weather
 
 ### Story 18.61: Gloves that are broken in and really close
@@ -1853,6 +1912,7 @@ The owner on 2026-12-29: a glove should close much more, and be much more pliabl
 - **In steps:** First softer leather that closes further, on the gloves of 18.46. Then the shared hand (18.58) moves it from inside. The first step doesn't wait for the second.
 - **Uses what is there:** The physical gloves of [#731](https://github.com/gumlark/blipit-legends/pull/731) have the three kinds already. A first baseman's mitt isn't drawn yet.
 - **State:** The drawn glove shuts at the catch in [#738](https://github.com/gumlark/blipit-legends/pull/738). Everybody has a broken-in glove that folds shut around the ball, the catcher a padded mitt and the first baseman a long scoop, in [#772](https://github.com/gumlark/blipit-legends/pull/772). Sculpted shapes for both mitts are in [#774](https://github.com/gumlark/blipit-legends/pull/774), on `next` with batch 5 ([#834](https://github.com/gumlark/blipit-legends/pull/834)). Gloves that give with a hard catch ([#849](https://github.com/gumlark/blipit-legends/pull/849), [#862](https://github.com/gumlark/blipit-legends/pull/862)) are in batch 6 ([#858](https://github.com/gumlark/blipit-legends/pull/858)).
+- **Live with 4.0.0:** Since 2026-12-30.
 - **Depends on:** 18.46. **Owner:** Make 3D players move naturally, with Make the 3D picture look real
 
 ### Story 18.62: Fielders throw for real
@@ -1884,6 +1944,7 @@ The owner on 2026-12-29: a cap can fall off a head, and it is a soft body. Someb
 - **The first version is for the eye only:** Headgear lands away from the ball, the bat and everybody's feet, so no result and no engine version changes. The same game shows the same hat at the same moment. Without Rapier, or on a slow device, it follows a worked-out path to the same place.
 - **After that:** Wind that takes a cap, a ball that knocks off a helmet or a mask (18.49), a ball that touches gear on the ground, and batters who take their helmet off.
 - **State:** Whole heads are live with 3.11.0 ([#802](https://github.com/gumlark/blipit-legends/pull/802)). In `master` since 2026-12-30, not released yet, all with [#805](https://github.com/gumlark/blipit-legends/pull/805): the mask on a pop fly, the mask after a pitch that got away ([#808](https://github.com/gumlark/blipit-legends/pull/808)), the runner's helmet ([#809](https://github.com/gumlark/blipit-legends/pull/809)), the soft cap ([#813](https://github.com/gumlark/blipit-legends/pull/813)), how Rapier makes them fall and a hand puts them back on ([#826](https://github.com/gumlark/blipit-legends/pull/826)), and the cap lifted to wipe the brow ([#829](https://github.com/gumlark/blipit-legends/pull/829)). Left is what stands under "After that".
+- **Next:** The catcher takes either kind of mask off and puts it on with his hand, and so does the plate umpire, in [#912](https://github.com/gumlark/blipit-legends/pull/912). A ponytail hangs from the head under caps and helmets ([#914](https://github.com/gumlark/blipit-legends/pull/914)), and the batting helmet is as narrow as a real one ([#923](https://github.com/gumlark/blipit-legends/pull/923)).
 - **Depends on:** Nothing for the first version. **Uses:** the hair of 13.51 and the hand of 18.58, if they are there by then, and 18.49 for what comes after. **Owner:** Let players customize faces and beards, with Make 3D players move naturally and Switch to the new engine
 
 ### Story 18.64: Players only react to what they can see
@@ -1922,7 +1983,8 @@ The owner on 2026-12-29: whatever isn't bone and muscle, such as fat, should mov
 - **How:** A few soft masses on springs for each player in the shared world, with the jersey lying on them. If that costs too much, only the nearest players have it, and a slow device leaves it out.
 - **Done when:** Running, swinging, pitching, sliding and being hit show it on a lean, a middle and a heavy player, next to video of real players. This movement never changes a play: the game comes out the same with it, without it, watched and skipped. What the layer does at a touch belongs to 18.47, and is the same in all of them. No jersey, belt or arm goes through the body. It holds its frame rate on a phone.
 - **The owner sees it first:** The lean and the heavy player side by side, at normal speed and slowed down.
-- **Depends on:** 18.47, 18.52, 21.29. **Owner:** Make 3D players move naturally, with Let players customize faces and beards
+- **Comes with the bodies:** Draft [#860](https://github.com/gumlark/blipit-legends/pull/860) does it with 18.47 and 18.71. It no longer waits for the one stadium world (18.52), which it joins when that exists.
+- **Depends on:** 18.47. **Owner:** Make 3D players move naturally, with Let players customize faces and beards
 
 ### Story 18.67: Throws, pickoffs and dropped balls fly in Rapier
 
@@ -1932,6 +1994,7 @@ The batted ball already flies in Rapier. Throws, pickoffs and balls that get awa
 - **Measured:** In 360 games with the walls of 18.45, a team has 4.18 runs, 8.06 hits and 0.80 double plays. The majors have 4.48, 8.20 and 0.75. Computer batters see a pitch a little better than before (they keep 56% of their first mistake, not 58%), because Rapier's ball had brought the runs down to about 4.0. What is still off goes on in 18.12.
 - **State:** [#784](https://github.com/gumlark/blipit-legends/pull/784), on `next` with batch 4 ([#821](https://github.com/gumlark/blipit-legends/pull/821)). Shorter games follow from [#822](https://github.com/gumlark/blipit-legends/pull/822): a throw that is caught isn't worked out to its end, which saves about a fifth of the time and changes no result.
 - **Done when:** No ball in a game flies by the older formulas while the physics is loaded. The same seed gives the same game, a skipped league day takes no longer than the limit in 18.38, and the counts stay within luck.
+- **Live with 4.0.0:** Since 2026-12-30.
 - **Depends on:** 18.41. **Owner:** Switch to the new engine
 
 ### Story 18.68: Batters swing with their own strength
@@ -1945,6 +2008,7 @@ The owner asked on 2026-12-30 whether batters use real muscle power yet, and sai
 - **First a trial:** One right-handed and one left-handed batter, at pitches high, low, inside and outside, next to today's swing. The owner sees it before it goes into games.
 - **Done when:** In games and in batting practice, bat speed, the path of the bat and the hit come from the body's forces, for lefties and righties, light and heavy players, full, checked and defensive swings. Hands and bat never part. Average bat speed, its spread between hitters and the speed of the ball off the bat stay close to real ones, and so do hits, home runs and strikeouts. A game with the same seed is the same watched and skipped.
 - **State:** The trial began on 2026-12-30.
+- **Next, a style for each batter:** 12.35 gives every hitter a stance and swing of his own, and 21.24 lets you choose it.
 - **Not in here:** Everybody else on the field as a jointed body. That stays a question (18.48).
 - **Batting yourself in games doesn't wait for it:** 27.1 to 27.7 work with today's swing. When this comes after them, their measurements are repeated.
 - **Swipes wait for it:** Aiming (27.21) and swinging hard (27.22) push on this body.
@@ -2020,6 +2084,25 @@ The owner on 2026-12-30, about a shortcut in the pitchers' real throws: "Can we 
 - **Not here:** How those two fingers look is being fixed now with 18.57: they were tipped and turned in a way no hand can do.
 - **When:** A later round, after the first release of `next`.
 - **Depends on:** 18.57. **Owner:** Plan live pitching and swinging for the throws, Switch to the new engine for the full games
+
+### Story 18.74: Cleats grip the ground
+
+The owner on 2026-12-30, with the dusty dirt: cleats should grip.
+
+- **What it does:** A player's cleats hold the ground when he starts, stops, turns, plants and slides. How well they hold follows from what he stands on (grass, dirt, a base, wet ground), his weight and how hard he pushes. Feet that are planted don't skate.
+- **Done when:** Starts, stops and turns show planted feet on grass and on dirt, for a light and a heavy player, watched in slow motion. Steals, infield hits and extra bases stay in balance over many games, and watched and skipped games come out the same.
+- **Order:** With 18.47 and 18.71, whose bodies and weights it uses.
+- **Depends on:** 18.47. **Owner:** Give players real weight and bodies
+
+### Story 18.75: Skipped games work out only what counts
+
+The owner on 2026-12-30, about the time a simulated game takes: it should only need the things that matter.
+
+- **Today:** Four games at once bring a week of 28 games from 35 seconds down to 19 (#885), about as before 4.0.0. A single simulated game is still slower than it was.
+- **What changes:** A skipped game works out only what can change a result or a stat. What is just for the eye is left out: where a dead ball rolls to a stop, a net that swings, a cap that falls, a player's way back to the dugout.
+- **Measure first:** Where the time goes inside one skipped game. The numbers go to the owner.
+- **Done when:** With the same seed a watched and a skipped game have the same plays, score, stats and tiredness, over many games and also when one is opened again halfway and watched. The time for one game and for a week is measured before and after, on a computer and a phone. Saved games and leagues from before open and play on.
+- **Depends on:** 18.38. **Owner:** Switch to the new engine
 
 ## Epic 19: Teams, saves, leagues and stats
 
@@ -2556,28 +2639,34 @@ One of the ideas for a player's look that the owner said yes to on 2026-12-29.
 
 ### Story 21.24: Choose a batting stance
 
-One of the ideas for a player's look that the owner said yes to on 2026-12-29.
+A player's stance was one of the ideas that the owner said yes to on 2026-12-29. On 2026-12-30 the owner asked for more than the stance, because batters don't all hit the same way either, and for it to stay with the player until it is changed.
 
-- **Done when:** You can choose a hitter's stance and see it in 3D. The swing still starts and meets the ball at the same moment, so results don't change. Feet stay in the batter's box. Saved in the same optional part of the look as 21.19, and nobody who exists changes. Shown in 3D in the editor and in the game, on every picture quality.
-- **Order:** After 21.23, agreed with Make 3D players move naturally. **Owner:** Let players customize faces and beards.
+- **Done when:** A hitter has a Batting section. You choose how his feet stand (open, square or closed), how deep he crouches, how high he holds his hands, a leg kick, a small stride or hardly any, and a finish with one hand or two, each in plain words. The 3D player beside it takes one swing after each choice, the same as in a game, and again when you ask. It can be stopped, and with less motion turned on in the device's settings it waits for you.
+- **It stays with him:** The choice is saved in an optional part of his look, like `pitching` in 21.34. It goes along to another team, into leagues, an export, an import and a backup, and lasts until somebody changes it. Saves from before open as they are.
+- **Nobody changes by himself:** A hitter without a choice keeps the style he has from 12.35, also as an imported copy, which gets a new id today. One button brings his own style back.
+- **Only a look:** The swing still starts and meets the ball at the same moment, so results don't change, and he can change it at any time, also in a running season. Whether a style should ever help or cost something, such as a leg kick for more power, is a question for the owner once the engine's own swing comes from the body. It would need its own balance.
+- **Where:** On the one player page (27.17), built with 21.34 so that both sections look and work alike. The owner sees pictures first.
+- **Depends on:** 12.35, 27.17. **Owner:** Improve screens for new users, with Make batters swing with real strength for the swings
 
 ### Story 21.25: Choose a player's walk-up song
 
 One of the ideas for a player's look that the owner said yes to on 2026-12-29.
 
 - **Done when:** You can choose the song that plays when a player of your team walks up at home, and listen to it first. Only songs that the game has, each with its source and license. Without a choice, the song follows the batting order as today. Saved in the same optional part of the look as 21.19, and nobody who exists changes.
-- **Order:** After 21.24, agreed with Improve sound and announcers. **Owner:** Let players customize faces and beards.
+- **Order:** After 21.23, agreed with Improve sound and announcers. **Owner:** Let players customize faces and beards.
 
 ### Story 21.27: Choose the catcher's mask
 
 The owner on 2026-12-29: consider the other kind of catcher's mask as an option too.
 
 - **Two kinds:** The traditional one of today, bars and pads over a skull cap, and the one-piece helmet that looks like a hockey goalie's.
+- **In steps** (the owner, 2026-12-30): First the new traditional mask goes on every catcher, as a small change of its own in the follow-up release right after 4.0.0. Then the one-piece helmet and the choice in the team editor, taking both off and putting them back on, and removing the old gear. Both models are in [#850](https://github.com/gumlark/blipit-legends/pull/850).
 - **Done when:** You can choose the kind for each catcher in the team editor, and see it in 3D there and in the game, in the team's colors, on every picture quality. Saved in the same optional part of the look as 21.19. Without a choice a catcher keeps what he has. Teams that the game makes get both kinds, about seven traditional masks to three of the other, as counted among professional catchers in 2015. The shape that a ball meets is the one that is drawn, so it leaves each of them in its own way. The head and beard fit inside.
 - **Taken off (18.63):** The traditional mask is flipped off and the skull cap stays on. The one-piece helmet comes off whole.
 - **Under both:** a whole head with hair, as in 18.63.
 - **Umpires:** They wear both kinds too, if it is the same work.
-- **Depends on:** 18.49. **Owner:** Let players customize faces and beards, with Switch to the new engine
+- **State:** The regular mask in [#907](https://github.com/gumlark/blipit-legends/pull/907), part of [#902](https://github.com/gumlark/blipit-legends/pull/902). The one-piece mask, the choice in the team editor and both taken off by hand in [#912](https://github.com/gumlark/blipit-legends/pull/912), for the second batch.
+- **Depends on:** Nothing unfinished. It uses the shapes a ball meets, made with the fouls off the mask. **Owner:** Let players customize faces and beards, with Switch to the new engine
 
 ### Story 21.28: Choose glasses, headbands and bandanas
 
@@ -2589,6 +2678,7 @@ The owner on 2026-12-29 asked for sunglasses, then for different kinds of glasse
 - **Done when:** You can choose all of this for a player in the team editor and see it in 3D there and in the game, on every picture quality. Nothing goes through the face, ears, hair, beard, cap, helmet or mask. The sky and the lamps shine in the lenses, and you can still tell who it is. Saved in the same optional part of the look as 21.19, so nobody who exists changes. Teams that the game makes wear them now and then. Every choice works with a keyboard and a screen reader.
 - **The owner sees it first:** Pictures of every kind, on several faces.
 - **Later parts:** What sunglasses do against glare is 18.64. How they move and fall off is 18.65.
+- **State:** Three pairs of glasses, a tied bandana and two headbands are modeled in draft [#922](https://github.com/gumlark/blipit-legends/pull/922). Nobody wears them yet.
 - **Depends on:** 21.19. **Owner:** Let players customize faces and beards
 
 ### Story 21.29: A face that fits the body
@@ -2639,12 +2729,13 @@ From a test that the owner passed on on 2026-12-30.
 
 The owner asked on 2026-12-30 whether any of a pitcher's options can be set, and said "Yes please" to a Pitching section in the team editor. Today only ratings can, such as velocity, control and movement. How he throws follows from who he is. This story is the section and everything in it that is only a look. The arm slot is 21.35.
 
-- **Done when:** A pitcher has a Pitching section, for any player who is on the pitching staff. You choose windup, or always from the stretch, how high he kicks, how far he turns, and where he holds his hands, each in plain words. The 3D player beside it throws one pitch after each choice, with the same throw as in a game, and again when you ask. It can be stopped, and with less motion turned on in the device's settings it waits for you. With a runner on base he still pitches from the stretch.
+- **Done when:** A pitcher has a Pitching section, for any player who is on the pitching staff. You choose windup, or always from the stretch, how high he kicks, how far he turns, and where he holds his hands, each in plain words. The 3D player beside it throws one pitch after each choice, with the same throw as in a game, and again when you ask. How he stands while he takes the sign and comes set is part of it. It can be stopped, and with less motion turned on in the device's settings it waits for you. With a runner on base he still pitches from the stretch.
 - **Only a look:** Speed, movement, strikes and stolen bases stay the same, checked over whole games with the same seed. So it may change at any time, also in a running season, like hair.
-- **Nobody changes by himself:** A pitcher without a choice keeps exactly the form he has now. The choices are saved in the optional part `pitching` of his look, whose names are agreed, and go along in an export, an import and a backup.
+- **It stays with him:** The owner on 2026-12-30: chosen for each player, and it stays with him until it is changed. It goes along to another team and into leagues too.
+- **Nobody changes by himself:** A pitcher without a choice keeps exactly the form he has now, the same in every game. The form follows from his id today and an imported copy gets a new one, so his form is stored before he is copied. The choices are saved in the optional part `pitching` of his look, whose names are agreed, and go along in an export, an import and a backup.
 - **Pitches in the same place:** His pitches (18.34, 18.35) are shown here too once they are stored, so that there is one place for everything about his pitching.
-- **When:** After the first release of `next`. The owner sees pictures of the section first.
-- **Depends on:** 12.30, 21.19, 18.57 for the preview. **Owner:** Improve screens for new users, with Plan live pitching and swinging for the throws
+- **When:** After the first release of `next`, together with the Batting section (21.24), on the one player page (27.17). The owner sees pictures of the section first.
+- **Depends on:** 12.30, 21.19, 18.57 for the preview, 27.17. **Owner:** Improve screens for new users, with Plan live pitching and swinging for the throws
 
 ### Story 21.35: Choose a pitcher's arm slot
 
@@ -2654,7 +2745,7 @@ The second part of the owner's yes of 2026-12-30: overhand, three-quarter, sidea
 - **Nobody changes by himself:** Today the slot follows from the player's id, and an imported copy gets a new id, so its pitcher can throw from another slot. A stored slot ends that. Every existing pitcher gets the one he has now, and a team saved without a choice plays exactly as before with the same seed.
 - **No slot is simply the best:** Tests over thousands of games find none that always wins, and runs, strikeouts and walks stay within the targets.
 - **Games and seasons under way:** Each keeps the slot it started with, like the pitches in 18.34.
-- **Proposed, not decided:** You can choose until the team is saved the first time, then it is locked like the ratings. The owner decides whether teams saved before this may choose once.
+- **To settle with the owner:** The owner said later on 2026-12-30 that a style stays with the player until it is changed. For the slot, which changes results, that could mean: change it at any time, and games and seasons under way keep the old one. The proposal before that was: you can choose until the team is saved the first time, then it is locked like the ratings. The owner decides whether teams saved before this may choose once.
 - **Together with 18.34 and 18.35:** Slot, pitches and best pitch are stored in one step, so that saved players change their format only once. Pitches fit the arm, as 18.59 asks.
 - **Not here:** A grip for each pitch comes with 27.29, in practice first. Whether an own grip may be used in real games is still open.
 - **When:** After the first release of `next`.
@@ -2941,6 +3032,17 @@ The owner on 2026-12-30: the question with three buttons is confusing and may sc
 - **Later:** On a phone held sideways the two answers can lie below the edge until you scroll; beside the words they would show. The country in the text comes from Vercel Analytics. Look at that sentence again when it goes. The studio's policy has to name the same button for people under 16.
 - **Since then:** [#886](https://github.com/gumlark/blipit-legends/pull/886) keeps both answers in sight on a phone held sideways and puts the choice and the policy link in Settings.
 - **Depends on:** Nothing unfinished. **Owner:** Run releases, analytics and search
+
+### Story 22.37: One player ID across BlipIt's sports games, only after OK
+
+The owner asked for it on 2026-12-30: know when the same player comes back, and which of the studio's sports games he plays, if he said OK to it.
+
+- **Without an OK nothing changes:** Visits are counted as before, and nobody is recognized from one visit to the next.
+- **After OK:** One random ID in a cookie that only blipit.net and its subdomains can read. It ends half a year after the last visit, and at the latest a year after the OK. Then the question comes again. An earlier OK is asked again too, because the question didn't mention this.
+- **No thanks and "Don't count me"** delete the ID at once, in every game, also in a window that is open somewhere else, and what comes before is never joined to what comes after.
+- **Done when:** The question, Settings, Help and the studio's policy say the same. The policy is live before the release. The saved charts that count unique users are looked at again, since one person is now one user.
+- **State:** [#898](https://github.com/gumlark/blipit-legends/pull/898), reviewed several times, in the first follow-up batch ([#902](https://github.com/gumlark/blipit-legends/pull/902)).
+- **Depends on:** 22.36. **Owner:** Run releases, analytics and search
 
 ## Epic 23: Later, once the current work is in
 
@@ -3620,7 +3722,7 @@ Today the 3D picture is built from a finished, recorded play. Here the flight ha
 - **Done when:** The picture shows the windup and the flight, the swing starts on the frame after the tap, and the recorded play takes over at contact without a visible jump, at the frame rate of a normal game. The tap means the moment the bat reaches the plate, which is what `at` means in the engine's answer. The data given to the picture has no field for the kind of pitch or its landing spot. Works at 1, 1.5, 2 and 2.5 times the real flight time, slowing the pitcher and batter along with the ball. A scripted answer stands in for a person.
 - **What practice already has:** Each practice pitch is a small game of its own whose picture is built twice, for a pitch let go and again at the tap. In a real game the count, runners, fielders and pitcher go on, so a finished game can't be thrown away. Start from that code (`engineAdapter/practice.ts`).
 - **Waits for:** The first release of `next`, since the pitch, the ball and the bat come from there. Removing the old engine (18.7) isn't needed: all games play on the new one since 18.18. The two change the same files, so they don't run at the same time.
-- **Depends on:** 18.18
+- **Depends on:** 18.18, 18.50 (the math runs beside the page, and the worker takes the swing)
 - **Owner:** 3D movement, with the engine
 
 ### Story 27.2: Measure real thumbs and real phones
@@ -3656,7 +3758,7 @@ You tap as the ball reaches the plate, or let it go by. The hitter's ratings dec
 - **Done when:** All of that works in an exhibition game behind a setting. Taps count from the time of the touch itself. Swiping never reloads or leaves the page. Fed the computer hitters' own timing, this path gives the same totals as today in 2,000 games. With timing errors of 10, 15, 20, 25 and 35 ms, 1,000 games each, results fall evenly, and good hitters beat poor ones at every step. Always guessing fastball isn't better than never guessing.
 - **The batter's own strength (18.68):** Not needed first. When it comes, this path asks for the same swing as the computer's hitters, so taps, screens and saves stay. The two measurements above are then repeated, because bat speed moves the results.
 - **Waits for:** 27.1 for a pitch in a real game, 27.2 for the starting speed.
-- **Depends on:** 27.1, 27.2
+- **Depends on:** 27.1, 27.2, 18.50 (the math runs beside the page, and the worker takes the swing)
 - **Owner:** Screens, with the engine
 
 ### Story 27.5: Pause, leave and come back in the middle of an at-bat
@@ -3767,6 +3869,7 @@ Agreed with the owner on 2026-12-29, as a follow-up to PR 677.
 - **Faces:** Plain faces show at once. Real ones are drawn on phones only after a real phone was timed.
 - **Done when:** Editing a team's players and batting practice use this one page. Every control works at 320 px, with doubled text, sideways, by keyboard and with a screen reader. Changes that aren't saved, and Undo, survive Done and switching players.
 - **One copy:** The component knows nothing about baseball, so that other games can use it, and there is one copy of it. The owner sees pictures before it is built.
+- **State:** Draft [#903](https://github.com/gumlark/blipit-legends/pull/903).
 - **Depends on:** 27.14, and PR [#876](https://github.com/gumlark/blipit-legends/pull/876). **Owner:** Improve screens for new users, with Plan live pitching and swinging for practice's side and Let players customize faces and beards for the Hair and Face tabs
 
 ### Story 27.18: A funky home run derby
@@ -3926,6 +4029,22 @@ Two things from playing batting practice on 2026-12-30. A pitch that hit the hit
 The owner asked for a quick way to change the level while batting, and then for a design round first.
 
 - **What it does:** A small control on the picture lowers or raises the level without leaving practice.
+- **State:** Draft [#895](https://github.com/gumlark/blipit-legends/pull/895): the level at the right edge, the layout the owner picked.
 - **Done when:** The owner has picked a design from pictures. It works at 320 px, with doubled text, sideways and by keyboard, it never covers the result, and the new level counts from the next pitch.
 - **When:** In its own pull request after [#876](https://github.com/gumlark/blipit-legends/pull/876), which had a first version that was taken out for this.
 - **Depends on:** 27.23. **Owner:** Polish batting practice
+
+### Story 27.36: A batting language of swipes
+
+The owner on 2026-12-30: a flat line is a bunt, an L one way does this, an L the other way does that. "We can have our own batting language."
+
+- **What it does:** You draw a shape and the hitter does what it stands for. A flat line is a bunt. The game has one list of shapes, and each means one thing everywhere.
+- **The pitcher never waits:** The owner's rule of the same day. Drawing a shape must not hold up the pitch, in practice, in a game, or when two people play on two phones (Epic 26), where one pitches and the other swings at nearly the same moment. Whoever hasn't finished drawing plays without the shape.
+- **Chosen by the owner on 2026-12-30: draw anywhere, then tap.** The batter draws his plan anywhere on the picture during the windup, until the ball leaves the pitcher's hand. After that a touch is today's swing, flick included. So the clock tells a bunt from a flick to the side (27.21), and there is always time to draw.
+- **The first shapes:** A flat line is a bunt. A V protects the plate. A circle takes the pitch. An L is kept free until something in the rules needs it.
+- **Without drawing:** A button and a key do the same for each of them.
+- **On two phones:** Each batter is timed on his own phone, so the pitcher never waits for a drawing.
+- **Done when:** The owner has tried the shapes on a phone. No pitch comes later because of a shape, measured on one device and on two. A crooked, small or slow shape is still understood. One that isn't clear does nothing and says so, and never swings or bunts by itself. Everything a shape does also has a button and a key, named for a screen reader. A help page shows the list with pictures. The shapes work for left- and right-handed hitters, and Android's back gesture doesn't get in the way.
+- **In a game:** Only what the rules and the moment allow counts.
+- **Before building:** The engine has a bunt, a take and protecting the plate as orders. Hit and run, and showing a bunt and then swinging, would be new to it. Bunting for a hit goes with 18.72.
+- **Depends on:** 18.68, 27.21. **Owner:** Plan live pitching and swinging, with Switch to the new engine for the new plans

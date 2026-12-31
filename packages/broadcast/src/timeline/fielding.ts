@@ -177,7 +177,9 @@ export const pursue = (
   const spot = actor.spotFor(motion, "catch", at, yaw, target);
   let running = false;
   let late = 0;
-  if (motion === "field_catch_run") {
+  if (motion === "field_stab") {
+    // No time for a step: he does it from where he is, out of whatever he was doing.
+  } else if (motion === "field_catch_run") {
     actor.go({ t0, t1: t, via: [spot], carry: true, gait: "run" });
     actor.coast(t, PULLS_UP);
   } else {

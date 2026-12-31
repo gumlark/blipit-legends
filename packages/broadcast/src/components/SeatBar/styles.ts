@@ -14,7 +14,14 @@ export const Bar = styled(CornerBar)<{ $hidden: boolean }>`
     opacity: 1;
   }
   ${cq.narrow} {
-    margin-top: ${({ theme }) => theme.spacing.md};
+    /* Under the score, however many lines it has: a fixed distance from the top covered the names. */
+    position: relative;
+    top: auto;
+    right: auto;
+    grid-area: lower;
+    align-self: start;
+    justify-self: end;
+    margin: ${({ theme }) => `${theme.spacing.sm} ${theme.spacing.sm} 0 0`};
 
     button {
       padding: 0 ${({ theme }) => theme.spacing.md};

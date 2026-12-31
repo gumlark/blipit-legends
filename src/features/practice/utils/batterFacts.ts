@@ -4,7 +4,7 @@ import { positionName } from "@feat/customTeams/components/CustomTeamEditor/play
 
 import type { TeamPlayer } from "@storage/types";
 
-export const BATS = { R: "Bats right", L: "Bats left", S: "Bats both ways" } as const;
+const BATS = { R: "Bats right", L: "Bats left", S: "Bats both ways" } as const;
 const CM_PER_INCH = 2.54;
 
 const inFeet = (cm: number): string => {
@@ -15,6 +15,8 @@ const inFeet = (cm: number): string => {
 interface Facts {
   /** Saved with the player. Whoever has none yet gets a body when their team is next saved. */
   look?: PlayerLook;
+  /** Position and the side they bat from. */
+  short: string;
   /** Position, sides and height in one line. */
   about: string;
   /** Only what makes a difference at the plate. */
@@ -29,14 +31,11 @@ export const factsOf = (batter: TeamPlayer): Facts => {
     throwingHand(handedness, batter.role === "batter" ? batter.throwingHand : undefined) === "L"
       ? "left"
       : "right";
+  const short = `${positionName(position) || position}, ${BATS[handedness].toLowerCase()}`;
   return {
     look,
-    about: [
-      positionName(position) || position,
-      BATS[handedness].toLowerCase(),
-      `throws ${throws}`,
-      ...(look ? [inFeet(look.height)] : []),
-    ].join(", "),
+    short,
+    about: [short, `throws ${throws}`, ...(look ? [inFeet(look.height)] : [])].join(", "),
     ratings: batting
       ? [
           ["Contact", batting.contact],

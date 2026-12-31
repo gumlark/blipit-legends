@@ -22,6 +22,7 @@ import { attempt } from "../../director/attempt";
 import type { Clip } from "../../director/Director";
 import { Director } from "../../director/Director";
 import { rememberIntroduced, wasIntroduced } from "../../director/introduced";
+import { WorkerPlanner } from "../../director/planner";
 import { breakdownFor, breakdownNow, hasTimeForReplays, replaysFor } from "../../director/replays";
 import { floatingNotice } from "../../floating/drawFloatingFrame";
 import { createFieldPicture } from "../../floating/fieldPicture";
@@ -297,6 +298,20 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
     if (!import.meta.env.DEV || status.phase !== "ready") return;
     Object.assign(window, { broadcastDebug: { director, scene: status.scene } });
   }, [director, status]);
+
+  // The next play is worked out beside the page, so that the picture never stands still for it.
+  const isDrawn = status.phase === "ready" || onRadio;
+  React.useEffect(() => {
+    if (!isDrawn) return;
+    const planner = new WorkerPlanner();
+    const players = (liveRef.current.playerOverrides ?? []).flatMap((team) => Object.values(team));
+    planner.start(players.flatMap(({ physical }) => physical ?? []));
+    director.setPlanner(planner);
+    return () => {
+      director.setPlanner(null);
+      planner.close();
+    };
+  }, [isDrawn, director]);
 
   const { watching } = settings;
   const { section, row, place } = settings.seat ?? DEFAULT_SEAT;

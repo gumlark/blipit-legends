@@ -124,3 +124,49 @@ it("stops, and picks up again under the new ids after a no and another yes", asy
   expect(posthog.startSessionRecording).toHaveBeenCalled();
   expect(posthog.init).not.toHaveBeenCalled();
 });
+
+it("drops a piece recorded under an ID that another window replaced, and starts again", async () => {
+  const live = { ...reporter, tabId: "old" } as unknown as Reporter & { tabId: string };
+  await startRecorder(live);
+  const send = vi.mocked(posthog.init).mock.calls[0][1]!.before_send as (
+    event: object,
+  ) => object | null;
+  posthog.__loaded = true;
+  vi.mocked(posthog.get_distinct_id).mockReturnValue("old");
+  const shot = { event: "$snapshot", properties: {} };
+  expect(send(shot)).not.toBeNull();
+
+  live.tabId = "new"; // No thanks and then OK in another window.
+  expect(send(shot)).toBeNull();
+  expect(send(shot)).toBeNull();
+  await vi.waitFor(() => expect(posthog.startSessionRecording).toHaveBeenCalled());
+  expect(posthog.stopSessionRecording).toHaveBeenCalledTimes(1);
+  expect(posthog.reset).toHaveBeenCalledWith(true);
+  expect(posthog.reset).toHaveBeenLastCalledWith({
+    resetDeviceID: true,
+    bootstrap: { distinctID: "new", sessionID: "visit" },
+  });
+  expect(send(shot)).not.toBeNull();
+});
+
+it("sends nothing held under the old ID when asked to start under a new one", async () => {
+  const live = { ...reporter, tabId: "old" } as unknown as Reporter & { tabId: string };
+  await startRecorder(live);
+  const send = vi.mocked(posthog.init).mock.calls[0][1]!.before_send as (
+    event: object,
+  ) => object | null;
+  posthog.__loaded = true;
+  vi.mocked(posthog.get_distinct_id).mockReturnValue("old");
+  // The SDK hands over what it holds while it resets.
+  const flushed: (object | null)[] = [];
+  vi.mocked(posthog.reset).mockImplementation(() => {
+    flushed.push(send({ event: "$snapshot", properties: {} }));
+  });
+
+  live.tabId = "new";
+  await startRecorder(live);
+  expect(flushed[0]).toBeNull();
+  expect(posthog.reset).toHaveBeenNthCalledWith(1, true);
+  expect(posthog.startSessionRecording).toHaveBeenCalled();
+  vi.mocked(posthog.reset).mockReset();
+});
