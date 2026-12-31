@@ -1437,6 +1437,8 @@ Related evidence from [#636 on stadium physics and live player contact](3x-revie
 
 ### Story 18.12: Tune the whole engine to MLB averages
 
+**Owner hold, December 31.** [#946](https://github.com/gumlark/blipit-legends/pull/946) must wait for both [solid players in #860](#story-1847-players-umpires-and-coaches-as-rapier-characters) and [gameplay swings in #880](#story-1868-batters-swing-with-their-own-strength) to land and for the owner to lift the hold. No calibration, validation or merge of #946 before then. Both changes can alter scoring. Record the final engine version and inputs, retire tuning games and validate on fresh games against that combined baseline. Keep the acceptance checks on each prerequisite.
+
 The rates of 18.2 and 18.3 were measured apart: 18.2 without the new fielders, 18.3 with made-up batted balls. Now measure them together. Runners also start to choose their own leads (FR-10), because steals can't be tuned without them.
 
 Starters on generated league teams also stay in too long. In 5,000 games on today's engine they average 7.4 innings and 105 pitches, and 20% of them reach 10 strikeouts. The majors are near 5.25 innings and 5%, figures still to be checked at their source. The main cause is the generator, which gives starters 72 to 90 stamina where the tuning teams have 60. Too few walks add to it. Today's engine isn't tuned for this; the new one hasn't been measured.
@@ -1757,6 +1759,8 @@ Step 7 of the [one-world plan](one-physics-world/architecture.md#steps), one kin
 
 ### Story 18.47: Players, umpires and coaches as Rapier characters
 
+**First in order, December 31.** [#860](https://github.com/gumlark/blipit-legends/pull/860) owns the shared body measurements, movement, contact and recovery. Check segment mass, joint frames, torque and speed across builds. Keep bracing distinct from powered motion. Require owner review of synchronized running, stopping and collision comparisons and verify phone performance. After merge, the same owner takes [18.68](#story-1868-batters-swing-with-their-own-strength) in #880. Keep [18.12](#story-1812-tune-the-whole-engine-to-mlb-averages) on hold through both merges and owner clearance.
+
 The owner's wish of 2026-12-29. Rapier's character controller moves one body at a time, stops it at things and lets it slide along them. It moves no arms or legs.
 
 - **Firm inside, soft outside:** The owner on 2026-12-30: "The bodies need to be rigid inside with soft outside", and weight and frame should change how a player runs, and be seen. Bones and muscle are the firm inside, made from his own height, weight and build. It decides where he stands and what he can't go through. A layer over it gives in at a touch, by a size that is measured or named, and springs back. The drawn body is the same one: what is wide in the picture is wide in the world. How that layer moves by itself is 18.66, how weight changes his running is 18.71.
@@ -2012,6 +2016,8 @@ The batted ball already flies in Rapier. Throws, pickoffs and balls that get awa
 - **Depends on:** 18.41. **Owner:** Switch to the new engine
 
 ### Story 18.68: Batters swing with their own strength
+
+**Two stages in [#880](https://github.com/gumlark/blipit-legends/pull/880), December 31.** After [18.47](#story-1847-players-umpires-and-coaches-as-rapier-characters) lands, correct the visual trial. Both initial corner films were rejected. Require separate owner approval of the revised high-inside and low-outside comparisons before full offline training. Then use the shared body, joint torques, grip, balance and timing to determine the bat's speed and path at impact and the resulting play in games and practice. Keep the draft open until the engine, replay, old saves, batting distributions, physical phones and owner review all pass. The visual trial alone cannot close this story. [27.21](#story-2721-swipe-left-or-right-to-aim) follows the complete story. [18.12](#story-1812-tune-the-whole-engine-to-mlb-averages) also requires owner clearance.
 
 The owner asked on 2026-12-30 whether batters use real muscle power yet, and said to do it whenever it makes sense. It comes right after solid players (18.47). Today the bat has its real weight and shape, and Rapier decides how the ball comes off it. The swing itself plays a recorded movement, and its speed is a number.
 
@@ -3937,6 +3943,8 @@ The owner on 2026-12-29 asked whether the length and direction of a swipe change
 - **Depends on:** 27.14, 27.19, 27.23. **Owner:** Plan live pitching and swinging
 
 ### Story 27.21: Swipe left or right to aim
+
+**Dependency, December 31.** After 27.20 and the complete gameplay version of [18.68](#story-1868-batters-swing-with-their-own-strength) land, open a separate PR from master. Recheck the swipe measurements against the physical swing. The earlier 18.48 reference in the swipe plan does not release this hold.
 
 The second step of the swings shaped by a swipe. The owner decided on 2026-12-29 that it waits for the jointed bat.
 
