@@ -507,6 +507,9 @@ const longToss = (
 
 /* ---------------------------------------------------------------- all of it */
 
+/** Seconds from the last stroke of the umpire's brush until he is out of the pitcher's line. */
+const UMPIRE_LEAVES = 2.2;
+
 /** Seconds a coach needs to be clear of the pitcher's line, either side of being on it. */
 const STEPS_CLEAR = 1.2;
 const SHIFTS = [0, 0.5, 1, 1.5, 2];
@@ -549,7 +552,9 @@ export const warmUp = (
   const [pitcher, catcher] = [draft.get("P"), draft.get("C")];
   const person = personOf(pitcher.track);
   const lead = windupLead(person);
-  const opening = Math.max(pitcher.idleFrom, catcher.idleFrom) + 0.4 + SET + lead;
+  // Nor does anybody throw while the umpire is in front of the plate with his brush.
+  const swept = draft.brushed ? draft.brushed.until + UMPIRE_LEAVES - lead : 0;
+  const opening = Math.max(pitcher.idleFrom, catcher.idleFrom, swept) + 0.4 + SET + lead;
   const armedBy = ready - armedBefore();
 
   const lastFor = ({ seconds, turning }: Ending): number => armedBy - turning - seconds;
