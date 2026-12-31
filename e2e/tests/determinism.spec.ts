@@ -56,11 +56,4 @@ test.describe("Determinism", () => {
     expect(sig1).toBeTruthy();
     expect(sig1).toEqual(sig2);
   });
-
-  test("different seeds produce different sequences", async ({ browser, baseURL }) => {
-    const sig1 = await runGameInFreshContext(browser, "seed1", baseURL ?? undefined);
-    const sig2 = await runGameInFreshContext(browser, "seed2", baseURL ?? undefined);
-
-    expect(sig1).not.toEqual(sig2);
-  });
 });

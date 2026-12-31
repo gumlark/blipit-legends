@@ -1,15 +1,24 @@
 import type { PlayEvent } from "@feat/gameplay/context/index";
-import { beforeAll, describe, expect, it, vi } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 
 import { playEngineGame } from "@test/helpers/engineBroadcast";
 
 import { Director } from "./Director";
 
-vi.setConfig({ testTimeout: 300_000, hookTimeout: 300_000 });
+/**
+ * Every way for a play to end comes with the last pitch of a turn at bat, or with the break after an
+ * inning. The other pitches tell no more than their call, so some of those are enough.
+ */
+const tellsMost = (event: PlayEvent, index: number, all: PlayEvent[]): boolean =>
+  event.kind !== "pitch" ||
+  event.result !== null ||
+  event.outs > 0 ||
+  all[index + 1]?.battingTeam !== event.battingTeam ||
+  index % 8 === 0;
 
 let events: PlayEvent[];
 beforeAll(async () => {
-  events = await playEngineGame(42);
+  events = (await playEngineGame(42)).filter(tellsMost);
 });
 
 /** Said or heard only by somebody who knows how the play ended. */
@@ -55,7 +64,7 @@ describe("what happened, and what has been shown", () => {
         director.advance(0.25);
       }
       expect(early).toEqual([]);
-      expect(told).toBeGreaterThan(events.length / 4);
+      expect(told).toBeGreaterThan(events.length);
     },
   );
 });

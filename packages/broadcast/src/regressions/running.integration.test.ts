@@ -5,13 +5,17 @@ import { sampleActor, sampleRoot, toWorld } from "@blipit/scene3d/timeline/sampl
 import type { ActorTrack } from "@blipit/scene3d/timeline/types";
 import { beforeAll, describe, expect, it } from "vitest";
 
+import { playGame, playUntil } from "@test/helpers/broadcast";
+import walks from "@test/plays/saved/walks.json";
+
+import { filmSaved } from "../timeline/filmSaved.testHelper";
 import type { PlayScript } from "../timeline/playScript";
 import {
   degreesBetween,
   distance,
   ending,
   filmGame,
-  filmUntil,
+  filmWhere,
   isShown,
   jointsOf,
   label,
@@ -60,10 +64,14 @@ it("runs without hanging in the air between steps", () => {
 }, 300_000);
 
 /** A full-speed single needs a run-out, but the broadcast must not invent a bid for second. */
-it("runs through first when an outfield single records no attempt at second", async () => {
+it("runs through first when an outfield single records no attempt at second", () => {
   const problems: string[] = [];
   let singles = 0;
-  for (const script of await filmUntil(42, { wanted: ending("single"), count: 20 })) {
+  const wanted = ending("single");
+  const singlesInGames = playUntil(42, { wanted, count: 20 }).flatMap((events, i) =>
+    i === 0 ? game.filter(({ event }) => wanted(event)) : filmWhere(events, wanted),
+  );
+  for (const script of singlesInGames) {
     const { event } = script;
     if (event.kind !== "pitch" || event.result !== "single") continue;
     const batter = script.actors.find((a) => a.role === "batter")!;
@@ -220,7 +228,13 @@ it("has no fielder run faster than a ballplayer can", () => {
 it("keeps going past the plate after scoring, and never brakes on it", () => {
   const problems: string[] = [];
   let scored = 0;
-  for (const script of [...game, ...filmGame(3), ...filmGame(11)]) {
+  const scores = [3, 11].flatMap((seed) =>
+    filmWhere(
+      playGame(seed).events,
+      (event) => "moves" in event && event.moves.some((move) => move.to === "home"),
+    ),
+  );
+  for (const script of [...game, ...scores]) {
     // Whoever scores the run that wins it stops on purpose, to turn round for the hitter.
     if ("endsGame" in script.event && script.event.endsGame) continue;
     for (const track of script.actors) {
@@ -248,12 +262,9 @@ describe("walks", () => {
   it.each(["realistic", "brisk", "fast"] as const)(
     "walks end at first base, %s",
     async (pacing) => {
-      const walks = { wanted: ending("walk"), count: 3 };
-      const ends = (await filmUntil(42, walks, pacing)).flatMap((script) => {
-        const { event } = script;
-        if (event.kind !== "pitch" || event.result !== "walk") return [];
+      const ends = filmSaved(walks, pacing).map((script) => {
         const batter = script.actors.find(({ role }) => role === "batter")!;
-        return [distance(sampleRoot(batter, script.duration).at, FIRST)];
+        return distance(sampleRoot(batter, script.duration).at, FIRST);
       });
       expect(ends.length).toBeGreaterThan(2);
       expect(Math.max(...ends)).toBeLessThan(3);

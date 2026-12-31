@@ -1,7 +1,6 @@
 import * as React from "react";
 
 import { type Release, releaseOnline } from "@shared/utils/release";
-import { useRegisterSW } from "virtual:pwa-register/react";
 
 export interface ServiceWorkerUpdateHook {
   /** A new version is ready and not in use yet. Closing the notice doesn't change that. */
@@ -39,14 +38,14 @@ const withStorage = <T>(action: (storage: Storage) => T): T | undefined => {
 const isForced = () => new URLSearchParams(window.location.search).has("_sw_update");
 
 /**
- * Registers the service worker via vite-plugin-pwa's `useRegisterSW` and follows new versions of
+ * Registers the service worker and follows new versions of
  * the app until they are in use.
  *
  * A new service worker installs and then waits, so that it never swaps the app under a game. It
  * takes over with `updateNow()`, or when every window of the app has been closed.
  *
- * The plugin tells of the first waiting version only, and a long session can see several. So this
- * watches the registration itself.
+ * Register directly. The plugin also reloads on controller changes, even in a window whose
+ * player has not asked to update. Only updateNow should reload this window.
  *
  * Update checks are also triggered on tab focus and every 60 minutes so the app detects new
  * versions even when installed as a PWA (where the browser's built-in navigation-based update
@@ -54,7 +53,8 @@ const isForced = () => new URLSearchParams(window.location.search).has("_sw_upda
  */
 export function useServiceWorkerUpdate(): ServiceWorkerUpdateHook {
   const registrationRef = React.useRef<ServiceWorkerRegistration | undefined>(undefined);
-  const lastWaitingRef = React.useRef<ServiceWorker | null>(null);
+  const offered = React.useRef<ServiceWorker | null>(null);
+  const attempt = React.useRef<AbortController | null>(null);
   const [update, setUpdate] = React.useState<{ release: Release | null } | null>(null);
   const [isNoticeOpen, setIsNoticeOpen] = React.useState(false);
   const [step, setStep] = React.useState<ServiceWorkerUpdateHook["step"]>(null);
@@ -69,27 +69,44 @@ export function useServiceWorkerUpdate(): ServiceWorkerUpdateHook {
     setIsNoticeOpen(release ? release.sha !== closed : !closed);
   }, []);
 
-  const { updateServiceWorker } = useRegisterSW({
-    onRegisteredSW(_swUrl, registration) {
+  React.useEffect(() => {
+    if (!import.meta.env.PROD || !navigator.serviceWorker) return;
+    const lifetime = new AbortController();
+    const { signal } = lifetime;
+    const register = async () => {
+      const scope = import.meta.env.BASE_URL;
+      const registration = await navigator.serviceWorker
+        .register(`${scope}sw.js`, { scope })
+        .catch(() => undefined);
+      if (!registration || signal.aborted) return;
       registrationRef.current = registration;
-      if (!registration) return;
+      offered.current = null;
       const look = () => {
         const { waiting, active } = registration;
         // Without an active one this is the first visit, and nothing is being replaced.
-        if (!waiting || !active || waiting === lastWaitingRef.current) return;
-        lastWaitingRef.current = waiting;
+        if (!waiting || !active || waiting === offered.current) return;
+        offered.current = waiting;
         // This page came from the server, so it is the new version already: `updateNow` went around
         // the old one, which another window still uses. There is nothing to tell, only to finish.
         if (navigator.serviceWorker?.controller === null)
           return waiting.postMessage({ type: "SKIP_WAITING" });
         void tell();
       };
-      const follow = () => registration.installing?.addEventListener("statechange", look);
+      const follow = () =>
+        registration.installing?.addEventListener("statechange", look, { signal });
       look();
       follow();
-      registration.addEventListener("updatefound", follow);
-    },
-  });
+      registration.addEventListener("updatefound", follow, { signal });
+    };
+    if (document.readyState === "complete") void register();
+    else window.addEventListener("load", register, { once: true, signal });
+    return () => {
+      lifetime.abort();
+      registrationRef.current = undefined;
+    };
+  }, [tell]);
+
+  React.useEffect(() => () => attempt.current?.abort(), []);
 
   React.useEffect(() => {
     if (isForced()) void tell();
@@ -119,24 +136,74 @@ export function useServiceWorkerUpdate(): ServiceWorkerUpdateHook {
   const openNotice = React.useCallback(() => setIsNoticeOpen(true), []);
 
   const updateNow = React.useCallback(async () => {
-    const reload = () => window.location.reload();
+    if (attempt.current) return;
+    const handoff = new AbortController();
+    attempt.current = handoff;
+    const { signal } = handoff;
+    const failed = () => {
+      if (attempt.current !== handoff) return;
+      handoff.abort();
+      attempt.current = null;
+      setStep("failed");
+    };
+    const reload = () => {
+      if (signal.aborted) return;
+      handoff.abort();
+      try {
+        window.location.reload();
+      } catch {
+        failed();
+      }
+    };
     const registration = registrationRef.current;
     // Another window may have put the new version in use already.
-    if (!registration?.waiting) return reload();
+    if (!registration?.waiting) {
+      if (offered.current && navigator.serviceWorker.controller !== offered.current)
+        return failed();
+      return reload();
+    }
+    const waiting = registration.waiting;
     setStep("updating");
-    // The plugin reloads by itself, but not in the session that installed the app.
-    navigator.serviceWorker.addEventListener("controllerchange", reload, { once: true });
-    void updateServiceWorker(true);
+    const tookOver = () => navigator.serviceWorker.controller === waiting;
+    navigator.serviceWorker.addEventListener(
+      "controllerchange",
+      () => {
+        if (tookOver()) reload();
+      },
+      { signal },
+    );
 
-    // Chrome keeps the version in use until it has nothing left to do, for up to five minutes. One
-    // request that hangs is enough, from any window, and a reload doesn't end it. Without the
-    // registration a reload gets the new version from the server, which then installs itself.
-    await new Promise((done) => setTimeout(done, LET_GO_MS));
-    // The version in use is all there is without a connection.
-    const isGone = (await releaseOnline()) && (await registration.unregister().catch(() => false));
-    if (isGone) reload();
-    else setStep("failed");
-  }, [updateServiceWorker]);
+    // A hung download can keep the old worker in use. Only go around it while
+    // this particular worker still waits and the server can serve the new app.
+    await new Promise<void>((resolve) => {
+      const timer = setTimeout(resolve, LET_GO_MS);
+      signal.addEventListener(
+        "abort",
+        () => {
+          clearTimeout(timer);
+          resolve();
+        },
+        { once: true },
+      );
+      try {
+        waiting.postMessage({ type: "SKIP_WAITING" });
+      } catch {
+        failed();
+      }
+    });
+    if (signal.aborted) return;
+    const online = await releaseOnline();
+    if (signal.aborted) return;
+    if (tookOver()) return reload();
+    if (
+      online &&
+      !registration.installing &&
+      registration.waiting === waiting &&
+      (await registration.unregister().catch(() => false))
+    )
+      return reload();
+    if (!signal.aborted) failed();
+  }, []);
 
   return {
     isWaiting: update !== null,

@@ -94,7 +94,7 @@ export const useGameControls = ({
   const { pendingDecision, teams, inning, atBat, gameOver, score } = currentState;
 
   const [safeSpeed, setSpeed] = useGameSpeed();
-  const volume = useVolumeControls();
+  const volume = useVolumeControls(1, true);
   const [managerMode, setManagerMode] = useLocalStorage("managerMode", false);
   const [strategy, setStrategy] = useLocalStorage<Strategy>("strategy", "balanced");
   const [managedTeam, setManagedTeam] = useLocalStorage<0 | 1>("managedTeam", 0);
@@ -140,7 +140,8 @@ export const useGameControls = ({
   const safeStrategy: Strategy = VALID_STRATEGIES.includes(strategy) ? strategy : "balanced";
   const pickedTeam: 0 | 1 = managedTeam === 0 || managedTeam === 1 ? managedTeam : 0;
   const safeManagedTeam = leagueTeam ?? pickedTeam;
-  useClassicControls(paused, safeSpeed, volume.announcementVolume, volume.musicVolume);
+  // Stadium music is already in the mix. No second music multiplier.
+  useClassicControls(paused, safeSpeed, volume.announcementVolume, 1);
   const safeManagerMode = managerModeAllowed && managerMode === true;
   const decisionValues: ManagerDecisionValues = sanitizeManagerDecisionValues(
     rawDecisionValues ?? {},

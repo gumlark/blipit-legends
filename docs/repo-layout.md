@@ -73,13 +73,10 @@ new code. Its [README](../packages/league/README.md) has the rules it keeps to.
 │   │   ├── layout.spec.ts          # Layout pixel-diff snapshots
 │   │   ├── manage-teams-and-custom-game-flow.spec.ts  # Full Create/Edit/Delete team + start custom game
 │   │   ├── custom-team-editor.spec.ts  # Team editor: guide, team page, player screens, keyboard dragging
-│   │   ├── custom-team-editor-mobile-and-regressions.spec.ts  # Mobile team editor regressions
 │   │   ├── stats.spec.ts           # Live batting stats + play-by-play lines
-│   │   ├── batting-stats.spec.ts   # Stat-budget regression
 │   │   ├── stat-budget.spec.ts     # Stat-budget smoke
 │   │   ├── starting-pitcher-selection.spec.ts  # Custom-game starting pitcher selector
 │   │   ├── manager-mode.spec.ts    # Manager Mode toggle + strategy selector
-│   │   ├── notifications.spec.ts   # Browser notification permission + service worker message
 │   │   ├── substitution.spec.ts    # Pinch hitter substitution flow
 │   │   ├── qa-regression.spec.ts   # Miscellaneous QA regression tests
 │   │   └── visual/                 # Pixel-diff snapshots per page (baselines per project)

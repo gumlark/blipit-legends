@@ -1,4 +1,7 @@
-/** The playoffs from the player's side, on the real pages and with really played games. */
+/**
+ * The playoffs from the player's side, on the real pages. One final is really played, the other
+ * games that are simulated here are made up.
+ */
 import "fake-indexeddb/auto";
 
 import * as React from "react";
@@ -9,6 +12,7 @@ import {
   FOUR_TEAM_FORMAT,
   HEAD_TO_HEAD_RULESET,
 } from "@blipit/league";
+import type { HeadlessGameOptions } from "@feat/gameplay/sim/headless";
 import { makeLeagueStore } from "@feat/league/storage/leagueStore";
 import type { SeasonGameRecord, SeasonRecord } from "@feat/league/storage/types";
 import { settleActiveSeasons, settleSeason } from "@feat/league/utils/settleSeason";
@@ -32,6 +36,18 @@ vi.mock("@storage/db", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@storage/db")>();
   const mockedGetDb = vi.fn();
   return { ...actual, getDb: mockedGetDb };
+});
+
+const games = vi.hoisted(() => ({ areReal: false }));
+vi.mock("@feat/gameplay/engineAdapter", async (importActual) => {
+  const actual = await importActual<typeof import("@feat/gameplay/engineAdapter")>();
+  return {
+    ...actual,
+    runEngineGameSim: async (options: HeadlessGameOptions) =>
+      games.areReal
+        ? actual.runEngineGameSim(options)
+        : (await import("@test/safetyNet/madeUpGame")).playMadeUpGame(options),
+  };
 });
 
 const SEASON = "s_1";
@@ -146,6 +162,7 @@ const openPage = (path = `/leagues/${SEASON}`) => {
 };
 
 beforeEach(async () => {
+  games.areReal = false;
   db = await createTestDb(getRxStorageMemory());
   vi.mocked(getDb).mockResolvedValue(db);
   store = makeLeagueStore(() => Promise.resolve(db));
@@ -157,6 +174,7 @@ afterEach(async () => {
 
 describe("the final of a season", () => {
   it("is simulated game by game, and its winner is the champion", async () => {
+    games.areReal = true;
     await startSeason(null);
     await playRegularSeason();
     expect(await readSeason()).toMatchObject({ status: "active", currentGameDay: LAST_DAY + 1 });

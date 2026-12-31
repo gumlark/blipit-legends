@@ -3,6 +3,7 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 
 import { deal, listTests, toTryAgain } from "../../scripts/browser-tests.mjs";
+import ESTIMATES from "../../scripts/integration-estimates.json";
 import SECONDS from "../../scripts/integration-seconds.json";
 import {
   isIntegration,
@@ -59,7 +60,9 @@ describe("the integration tests in parts", () => {
 
   it("lists the seconds only of files that are there", () => {
     const listed = Object.entries(readSeconds()).filter(([, seconds]) => seconds !== 4);
-    expect(listed.length).toBe(Object.keys(SECONDS).length);
+    expect(listed.length).toBe(Object.keys(ESTIMATES).length);
+    const files = new Set(listFiles());
+    for (const file of Object.keys(SECONDS)) expect(files.has(file), file).toBe(true);
   });
 });
 

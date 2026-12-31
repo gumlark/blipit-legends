@@ -121,5 +121,6 @@ export const classicRequests = (event: PlayEvent, pace: ClassicPace): BoothReque
   }
   // A runner thrown out leaves the same hitter at the plate.
   if (introduces) return [...calls, at("matchup")];
-  return isPlay ? calls : [...calls, at("between_pitches")];
+  // In Classic the next pitch waits for every reply. Leave room for the calls and short insights.
+  return isPlay ? calls : [...calls, { ...at("between_pitches"), minQuietPitches: 18 }];
 };

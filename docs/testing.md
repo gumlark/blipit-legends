@@ -17,7 +17,7 @@ Follows the [test pyramid](https://martinfowler.com/bliki/TestPyramid.html): man
    - A guard fails a unit test that loads Three.js or Rapier. `makeIdleEngine` stands in for a game.
 3. **A test whose point is that parts agree is an integration test.** It uses the real parts, says so in its name, and is as small as it can be. So is one where a mock would leave nothing to test: real physics, movement measured on real models, a rate over many games, an upgrade of a real old database. Give it the file ending. Don't use the ending to get round the guard or the time limit.
 4. **Cut a mixed file in two.** The sums and the screens go in `thing.test.ts`, and the few cases that need the real parts in `thing.integration.test.ts`.
-5. **Play and film as little as you can.** Look for a test that already plays that seed before you play another. Use one hand-made play before a whole game, and look only at the moments you measure.
+5. **Play and film as little as you can.** Look for a test that already plays that seed before you play another. Use one hand-made play first, then a [saved play](../src/test/plays/saved/README.md). A whole game is only for a test that searches many plays for something nobody has thought of. Look only at the moments you measure.
 6. **Check a thing once.** What a unit test proves, no integration or browser test repeats for its own sake. Before you add a test, search for one that has it.
 7. **Never mend a slow or unsteady test with a longer wait or a looser limit.** Wait for what the next step needs, or make the test do less for the same answer.
 8. **A new test has to fail when the code is broken.** Break the code by hand once and see it. That goes for a test you have just given a mock, too.

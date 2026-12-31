@@ -166,10 +166,9 @@ async function waitForExactStableGameState(page: Page, count: number): Promise<v
 }
 
 /**
- * Load a fixed, paused game and wait for its saved plays and layout to settle.
+ * Load a fixed, paused game and wait for its saved plays.
  */
-async function setupLayout(page: Page, viewport: Viewport): Promise<void> {
-  await page.setViewportSize(viewport);
+async function openGame(page: Page): Promise<void> {
   // Fixed state is more stable than waiting for 30 live pitches: autoplay can
   // advance between the count assertion and pause, producing a different
   // inning/log/runner state from run to run.
@@ -180,6 +179,10 @@ async function setupLayout(page: Page, viewport: Viewport): Promise<void> {
   // while autoplay is racing toward a moving count.
   await pauseGame(page);
   await waitForExactStableGameState(page, 21);
+}
+
+async function setSize(page: Page, viewport: Viewport): Promise<void> {
+  await page.setViewportSize(viewport);
   await waitForStableSnapshot(page);
   // The pause button can scroll the phone’s game a few pixels. Capture its starting position.
   await page
@@ -192,130 +195,35 @@ async function setupLayout(page: Page, viewport: Viewport): Promise<void> {
   }
 }
 
-test.describe("Game layout snapshots", { tag: "@desktop-only" }, () => {
-  // Leave time for fixture loading and a settled, folded field on a shared runner.
-  test.describe.configure({ timeout: 180_000 });
+/** The least of the width that the game takes, and of the height that the field takes. */
+const SIZES = [
+  { name: "mobile-portrait", width: 390, height: 844 },
+  { name: "tablet-portrait", width: 820, height: 1180, ofWidth: 0.75, field: 300 },
+  { name: "tablet-landscape", width: 1368, height: 912, ofWidth: 0.85, field: 350 },
+  { name: "desktop", width: 1280, height: 800, ofWidth: 0.85, field: 350 },
+  { name: "large-desktop", width: 1728, height: 1117, ofWidth: 0.85, field: 400 },
+];
 
-  test("game layout - mobile portrait (390×844)", async ({ page }) => {
-    const vp: Viewport = { width: 390, height: 844 };
-    await setupLayout(page, vp);
-
-    await expect(page).toHaveScreenshot("game-layout-mobile-portrait.png", {
-      maxDiffPixelRatio: 0.05,
-    });
-
-    // No horizontal overflow
-    const overflow = await page.evaluate(
-      () => document.documentElement.scrollWidth - window.innerWidth,
-    );
-    expect(overflow).toBeLessThanOrEqual(1);
-  });
-
-  test("game layout - tablet portrait (820×1180)", async ({ page }) => {
-    const vp: Viewport = { width: 820, height: 1180 };
-    await setupLayout(page, vp);
-
-    const gameDiv = page.locator("main").first();
-    await expect(page).toHaveScreenshot("game-layout-tablet-portrait.png", {
-      maxDiffPixelRatio: 0.05,
-    });
-
-    // Container should use most of the viewport width (>= 75%)
-    const box = await gameDiv.boundingBox();
-    expect(box).not.toBeNull();
-    expect(box!.width).toBeGreaterThan(vp.width * 0.75);
-
-    // Field should be visible and substantially sized
-    const field = page.getByTestId("field-view");
-    const fieldBox = await field.boundingBox();
-    expect(fieldBox).not.toBeNull();
-    expect(fieldBox!.height).toBeGreaterThan(300);
-
-    // No horizontal overflow
-    const overflow = await page.evaluate(
-      () => document.documentElement.scrollWidth - window.innerWidth,
-    );
-    expect(overflow).toBeLessThanOrEqual(1);
-  });
-
-  test("game layout - tablet landscape (1368×912)", async ({ page }) => {
-    const vp: Viewport = { width: 1368, height: 912 };
-    await setupLayout(page, vp);
-
-    const gameDiv = page.locator("main").first();
-    await expect(page).toHaveScreenshot("game-layout-tablet-landscape.png", {
-      maxDiffPixelRatio: 0.05,
-    });
-
-    // Container should use most of the viewport width (>= 85%)
-    const box = await gameDiv.boundingBox();
-    expect(box).not.toBeNull();
-    expect(box!.width).toBeGreaterThan(vp.width * 0.85);
-
-    // Field should be substantially sized on a large viewport
-    const field = page.getByTestId("field-view");
-    const fieldBox = await field.boundingBox();
-    expect(fieldBox).not.toBeNull();
-    expect(fieldBox!.height).toBeGreaterThan(350);
-
-    // No horizontal overflow
-    const overflow = await page.evaluate(
-      () => document.documentElement.scrollWidth - window.innerWidth,
-    );
-    expect(overflow).toBeLessThanOrEqual(1);
-  });
-
-  test("game layout - desktop (1280×800)", async ({ page }) => {
-    const vp: Viewport = { width: 1280, height: 800 };
-    await setupLayout(page, vp);
-
-    const gameDiv = page.locator("main").first();
-    await expect(page).toHaveScreenshot("game-layout-desktop.png", {
-      maxDiffPixelRatio: 0.05,
-    });
-
-    // Container should use most of the viewport width (>= 85%)
-    const box = await gameDiv.boundingBox();
-    expect(box).not.toBeNull();
-    expect(box!.width).toBeGreaterThan(vp.width * 0.85);
-
-    // Field should be substantially sized
-    const field = page.getByTestId("field-view");
-    const fieldBox = await field.boundingBox();
-    expect(fieldBox).not.toBeNull();
-    expect(fieldBox!.height).toBeGreaterThan(350);
-
-    // No horizontal overflow
-    const overflow = await page.evaluate(
-      () => document.documentElement.scrollWidth - window.innerWidth,
-    );
-    expect(overflow).toBeLessThanOrEqual(1);
-  });
-
-  test("game layout - large desktop (1728×1117)", async ({ page }) => {
-    const vp: Viewport = { width: 1728, height: 1117 };
-    await setupLayout(page, vp);
-
-    const gameDiv = page.locator("main").first();
-    await expect(page).toHaveScreenshot("game-layout-large-desktop.png", {
-      maxDiffPixelRatio: 0.05,
-    });
-
-    // Container should use most of the viewport width (>= 85%)
-    const box = await gameDiv.boundingBox();
-    expect(box).not.toBeNull();
-    expect(box!.width).toBeGreaterThan(vp.width * 0.85);
-
-    // Field should be the largest of all viewports (max cap of ~560 px)
-    const field = page.getByTestId("field-view");
-    const fieldBox = await field.boundingBox();
-    expect(fieldBox).not.toBeNull();
-    expect(fieldBox!.height).toBeGreaterThan(400);
-
-    // No horizontal overflow
-    const overflow = await page.evaluate(
-      () => document.documentElement.scrollWidth - window.innerWidth,
-    );
-    expect(overflow).toBeLessThanOrEqual(1);
-  });
-});
+test(
+  "the game fills a phone, a tablet and a computer",
+  { tag: "@desktop-only" },
+  async ({ page }) => {
+    // Leave time for fixture loading and a settled field on a shared runner.
+    test.setTimeout(180_000);
+    const { width, height } = SIZES[0];
+    await page.setViewportSize({ width, height });
+    await openGame(page);
+    for (const { name, width, height, ofWidth = 0, field = 0 } of SIZES) {
+      await setSize(page, { width, height });
+      await expect(page).toHaveScreenshot(`game-layout-${name}.png`, { maxDiffPixelRatio: 0.05 });
+      const main = await page.locator("main").first().boundingBox();
+      expect(main!.width, name).toBeGreaterThan(width * ofWidth);
+      const drawn = await page.getByTestId("field-view").boundingBox();
+      expect(drawn!.height, name).toBeGreaterThan(field);
+      const overflow = await page.evaluate(
+        () => document.documentElement.scrollWidth - window.innerWidth,
+      );
+      expect(overflow, name).toBeLessThanOrEqual(1);
+    }
+  },
+);

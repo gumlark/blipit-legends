@@ -159,8 +159,8 @@ export interface ActorTrack {
     head: "cap" | "helmet" | "mask" | "hockey";
     /** Which ear a batting helmet covers: the one toward the pitcher. */
     earFlap?: "l" | "r";
-    /** What somebody of the grounds crew works with, or the bucket of baseballs of a coach. */
-    tool?: "mat" | "hose" | "cart" | "stencil" | "bucket";
+    /** What somebody of the grounds crew works with, a coach's bucket, or an umpire's brush. */
+    tool?: "mat" | "hose" | "cart" | "stencil" | "bucket" | "brush";
     /** Bat is in hand until this time; undefined = never holds one. */
     batUntil?: number;
   };
@@ -269,6 +269,7 @@ export type SoundId =
   | "basket_knock"
   | "ball_knock"
   | "slide"
+  | "plate_brush"
   | "run_steps"
   | "bat_drop"
   | "pitch_effort"
@@ -480,6 +481,8 @@ export interface PlayScript<Event extends PlayFacts = PlayFacts> {
   /** Where a batted ball goes; null when nothing was put in play. */
   hit: BattedDirection | null;
   fieldwork?: Fieldwork;
+  /** When the plate umpire sweeps home plate clean, seconds into the play. */
+  brushed?: { from: number; until: number };
   /** From a seat: somebody is not where the last play left them, so time has passed in between. */
   skips?: boolean;
   /** Only before the first pitch: what is up on the screen from when on. */

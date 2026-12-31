@@ -1,39 +1,35 @@
 import { expect, test } from "@playwright/test";
 
-import { loadFixture, openClassicPanel, resetAppState } from "../utils/helpers";
+import {
+  loadFixture,
+  openClassicPanel,
+  resetAppState,
+  showEveryPitch,
+  startGameViaPlayBall,
+} from "../utils/helpers";
 
-/**
- * E2E coverage for the Manager Mode → Decision Tuning panel:
- *
- *   1. The new TouchTooltip ⓘ buttons toggle their popovers on tap and behave
- *      correctly across mobile + desktop projects (tap = click = toggle).
- *      Opening a second tooltip closes the first.
- *
- *   2. The "Reset to defaults" button restores both slider values and toggle
- *      states to their `DEFAULT_MANAGER_DECISION_VALUES`.
- *
- * All selectors are `data-testid` / `aria-label` based so the test is robust
- * to copy edits.
- *
- * Uses the `pending-decision.json` fixture which has `managerMode=true`.
- * Open Manager before using the tuning controls.
- */
-test.describe("Manager Mode — Decision Tuning panel", () => {
-  test.beforeEach(async ({ page }) => {
+/** The Decision Tuning panel, and what is left of the defensive shift in old saves and settings. */
+test.describe("Manager Mode, Decision Tuning panel", () => {
+  test("an old shift prompt is gone, explanations open one at a time, and reset asks first", async ({
+    page,
+  }) => {
+    await page.addInitScript(() => localStorage.setItem("__blip_ab_decision_variant", "a"));
     await resetAppState(page);
+    // The save waits on the question about a shift, which the game no longer asks.
     await loadFixture(page, "pending-decision.json");
-
-    // Expand the Decision Tuning panel.
     await openClassicPanel(page);
-    const tuningToggle = page.getByTestId("manager-decision-tuning-toggle");
-    await expect(tuningToggle).toBeVisible({ timeout: 10_000 });
-    await tuningToggle.click();
-    await expect(page.getByTestId("manager-decision-tuning-panel")).toBeVisible({
-      timeout: 5_000,
-    });
-  });
+    await expect(page.getByTestId("manager-mode-toggle")).toBeChecked();
+    await showEveryPitch(page);
+    await expect(page.getByText("Shift the infield?")).toHaveCount(0);
+    await expect(page.getByTestId("play-by-play-log")).toContainText(
+      /ball 1|strike 1|out|single|base hit|double|triple|home run|foul/i,
+      { timeout: 30_000 },
+    );
+    await expect(page.getByTestId("play-by-play-log")).not.toContainText("Defensive shift on");
+    const toggle = page.getByTestId("manager-decision-tuning-toggle");
+    if (!(await toggle.isVisible())) await openClassicPanel(page);
+    await toggle.click();
 
-  test("TouchTooltip ⓘ buttons toggle on tap and only one is open at a time", async ({ page }) => {
     // TouchTooltip triggers now use a short generic aria-label ("More info"),
     // so we scope each one within its corresponding setting row label and
     // pick the adjacent ⓘ button.
@@ -99,9 +95,7 @@ test.describe("Manager Mode — Decision Tuning panel", () => {
     const onlyBubble = page.getByRole("tooltip").filter({ visible: true });
     await expect(onlyBubble).toHaveCount(1);
     await expect(onlyBubble.first()).toContainText(/sacrifice bunt/i);
-  });
 
-  test("Reset to defaults restores slider and toggle values", async ({ page }) => {
     const slider = page.getByTestId("manager-steal-min-pct-slider");
     const sliderValue = page.getByTestId("manager-steal-min-pct-value");
     const stealToggle = page.getByTestId("steal-enabled-toggle");
@@ -120,6 +114,9 @@ test.describe("Manager Mode — Decision Tuning panel", () => {
     // The reset flow is two-step: first click opens a confirmation row, then
     // the user must confirm with "Yes, reset" to prevent accidental resets.
     await resetButton.click();
+    await page.getByTestId("manager-decision-tuning-reset-cancel").click();
+    await expect(slider).toHaveValue("80");
+    await resetButton.click();
     const confirmButton = page.getByTestId("manager-decision-tuning-reset-confirm");
     await expect(confirmButton).toBeVisible();
     await confirmButton.click();
@@ -131,5 +128,47 @@ test.describe("Manager Mode — Decision Tuning panel", () => {
     await expect(sliderValue).toHaveText("72%", { timeout: 5_000 });
     await expect(slider).toHaveValue("72", { timeout: 5_000 });
     await expect(stealToggle).toBeChecked({ timeout: 5_000 });
+    await expect(page.getByTestId("bunt-enabled-toggle")).toBeChecked();
   });
+
+  test(
+    "an old shift setting is ignored, and variant b starts without bunts",
+    {
+      tag: "@desktop-only",
+    },
+    async ({ page }) => {
+      await page.addInitScript(() => {
+        localStorage.setItem("__blip_ab_decision_variant", "b");
+        if (!localStorage.getItem("managerDecisionValues"))
+          localStorage.setItem(
+            "managerDecisionValues",
+            JSON.stringify({ defensiveShiftEnabled: true }),
+          );
+      });
+      await startGameViaPlayBall(page, {
+        seed: "asked",
+        pacing: "fast",
+        managedTeam: "1",
+        teamsFixture: "full-squad-teams.json",
+      });
+      await openClassicPanel(page);
+      await expect(page.getByTestId("manager-mode-toggle")).toBeChecked();
+      await showEveryPitch(page);
+      const log = page.getByTestId("play-by-play-log");
+      await expect(log).toContainText(/\d+ degrees, .*wind/);
+      // Wait for either the first pitch after the weather or the old prompt, before it can time out.
+      const firstPitch = log.locator('[data-log-index="1"]');
+      const question = page.getByTestId("manager-decision-panel");
+      await expect(firstPitch.or(question)).toBeVisible({ timeout: 15_000 });
+      await expect(question).toHaveCount(0, { timeout: 1_000 });
+      await expect(firstPitch).toBeVisible();
+
+      await page.getByTestId("manager-decision-tuning-toggle").click();
+      await expect(page.getByTestId("ibb-enabled-toggle")).toBeVisible();
+      await expect(page.getByTestId("defensive-shift-enabled-toggle")).toHaveCount(0);
+      await page.getByTestId("manager-decision-tuning-reset").click();
+      await page.getByTestId("manager-decision-tuning-reset-confirm").click();
+      await expect(page.getByTestId("bunt-enabled-toggle")).not.toBeChecked();
+    },
+  );
 });

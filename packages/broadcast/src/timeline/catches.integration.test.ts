@@ -6,43 +6,26 @@ import { contactOf } from "@blipit/scene3d/timeline/contact";
 import { flightSpanAt } from "@blipit/scene3d/timeline/flightSpan";
 import { sampleActor, sampleBall, sampleRoot, toWorld } from "@blipit/scene3d/timeline/sampling";
 import type { ActorTrack } from "@blipit/scene3d/timeline/types";
-import type { PitchEvent } from "@feat/gameplay/context/playEvents";
+import type { PitchEvent, PlayEvent } from "@feat/gameplay/context/playEvents";
 import { battedBallOf } from "@feat/gameplay/context/playEvents";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 
-import { playGame } from "@test/helpers/broadcast";
 import { takeTurn } from "@test/helpers/takeTurn";
 
-import { buildPlayScript } from "./buildScript";
 import { bagSpot } from "./fielding";
+import { filmPlaysOf } from "./filmPlays.testHelper";
 import type { PlayScript } from "./playScript";
 import { recordedSpot } from "./recordedPlay";
-import type { Stage } from "./stage";
-import { stageAfter } from "./stage";
 
 /** Gumlark, 2026-12-22: "No jumping at the wall to try to catch or anything? Diving catches?
  * Catch runner tagging up?" */
-vi.setConfig({ testTimeout: 300_000, hookTimeout: 300_000 });
+vi.setConfig({ testTimeout: 300_000 });
 
 const DIVES: ReadonlySet<MotionName> = new Set(["field_dive", "field_layout"]);
 const LEAPS: ReadonlySet<MotionName> = new Set(["field_leap", "field_wall_leap"]);
 const AT_WALL: ReadonlySet<MotionName> = new Set(["field_wall_catch", "field_wall_leap"]);
-/** Games enough to see every kind of catch, whichever games they are. */
+/** The first game looked at, and no more games than this if a kind of play stays away. */
 const FIRST = 103;
-const ENOUGH = {
-  dive: 4,
-  leap: 2,
-  wall: 2,
-  missed: 1,
-  tagging: 2,
-  wild: 2,
-  third: 1,
-  gone: 2,
-  first: 1,
-  twoOut: 1,
-};
-/** Games shown from start to end; of any more, only the rare plays are. */
-const WHOLE = 8;
 const MOST_GAMES = 60;
 /** Seconds in the air from which a runner on third is back on the bag. */
 const UP = 2.5;
@@ -69,15 +52,6 @@ const isWild = ({ event, ball }: Pick<Play, "event" | "ball">): boolean =>
   ball.error?.kind === "throw" &&
   !ball.error.position.endsWith("F") &&
   ball.error.position === ball.fielder?.position;
-
-const isRare = (event: PitchEvent): boolean => {
-  const ball = battedBallOf(event);
-  if (!ball) return false;
-  const { effort, missedDive } = ball;
-  if (effort === "dive" || effort === "leap" || missedDive || isWild({ event, ball })) return true;
-  if (event.result === "homerun" && event.before.baseLayout.some(Boolean)) return true;
-  return event.moves.some(({ from, to }) => from === 2 && to === "home") && ball.caught;
-};
 
 const missesDive = (script: PlayScript, { missedDive }: Play["ball"]): boolean =>
   missedDive ? whoDid(script, DIVES).includes(missedDive.position) : false;
@@ -123,46 +97,90 @@ const highWithThird = ({ script, event }: Pick<Play, "script" | "event" | "ball"
   return t1 - t0 > UP && script.hit?.fielder?.endsWith("F") === true;
 };
 
-describe("catches, dives and tag-ups over whole games", () => {
+type Ball = Play["ball"];
+/** Outfield balls fielded within this many metres of the fence count as at the wall. */
+const NEAR_WALL = 2;
+const fromWall = ({ fieldedAt }: Ball): number => {
+  if (!fieldedAt) return Infinity;
+  const [x, z] = recordedSpot(fieldedAt);
+  return fenceDistance(Math.atan2(x, -z)) - Math.hypot(x, z);
+};
+const outfield = ({ fielder }: Ball): boolean => fielder?.position.endsWith("F") === true;
+const onFirstOrSecond = ({ before }: PitchEvent): boolean =>
+  !!(before.baseLayout[0] || before.baseLayout[1]);
+
+/**
+ * The kinds of play that the tests here are about, told apart by the event alone, and how many of
+ * each are filmed.
+ */
+const KINDS: Record<string, [number, (event: PitchEvent, ball: Ball) => boolean]> = {
+  dive: [4, (_, { effort }) => effort === "dive"],
+  leap: [2, (_, { effort }) => effort === "leap"],
+  wall: [3, (_, ball) => !!ball.effort && fromWall(ball) < NEAR_WALL],
+  missed: [3, (_, { missedDive }) => !!missedDive],
+  tagUp: [
+    3,
+    ({ moves, before }, ball) =>
+      before.outs < 2 &&
+      ball.caught &&
+      outfield(ball) &&
+      moves.some(({ from, to }) => from !== "batter" && from > 0 && to !== from),
+  ],
+  wild: [2, (event, ball) => isWild({ event, ball })],
+  third: [
+    3,
+    ({ result, before }, ball) =>
+      before.outs < 2 &&
+      !!before.baseLayout[2] &&
+      result !== "homerun" &&
+      outfield(ball) &&
+      ball.hangTime > UP,
+  ],
+  gone: [2, gone],
+  onFirst: [
+    1,
+    ({ result, before }) => result === "homerun" && before.outs < 2 && !!before.baseLayout[0],
+  ],
+  twoOutHomer: [
+    1,
+    ({ result, before }) => result === "homerun" && before.outs === 2 && !!before.baseLayout[0],
+  ],
+  twoOutCatch: [
+    2,
+    (event, ball) =>
+      event.before.outs === 2 && ball.caught && outfield(ball) && onFirstOrSecond(event),
+  ],
+  twoOutOn: [18, (event) => event.before.outs === 2 && onFirstOrSecond(event)],
+  grounder: [28, ({ result }, ball) => result === "ground_out" && !outfield(ball)],
+  // For the checks on who runs into whom, on balls that get through.
+  hit: [8, ({ result }) => result === "single" || result === "double" || result === "triple"],
+};
+
+describe("catches, dives and tag-ups in picked plays of whole games", () => {
   const plays: Play[] = [];
-  beforeAll(async () => {
-    const seen = {
-      dive: 0,
-      leap: 0,
-      wall: 0,
-      missed: 0,
-      tagging: 0,
-      wild: 0,
-      third: 0,
-      gone: 0,
-      first: 0,
-      twoOut: 0,
-    };
-    const short = (): boolean =>
-      (Object.keys(ENOUGH) as (keyof typeof ENOUGH)[]).some((kind) => seen[kind] < ENOUGH[kind]);
-    for (let seed = FIRST; short() && seed < FIRST + MOST_GAMES; seed += 1) {
-      let stage: Stage | null = null;
-      for (const event of playGame(seed).events) {
-        const rare = event.kind === "pitch" && isRare(event);
-        if (seed >= FIRST + WHOLE && !rare) continue;
-        await takeTurn();
-        const script = buildPlayScript(event, { stage, pacing: "realistic" });
-        stage = seed < FIRST + WHOLE ? stageAfter(script) : null;
-        const ball = event.kind === "pitch" ? battedBallOf(event) : null;
-        if (!ball || event.kind !== "pitch") continue;
-        if (ball.effort === "dive" || ball.effort === "leap") seen[ball.effort] += 1;
-        if (whoDid(script, AT_WALL).length > 0) seen.wall += 1;
-        if (gone(event)) seen.gone += 1;
-        if (event.result === "homerun" && event.before.baseLayout[0])
-          seen[event.before.outs < 2 ? "first" : "twoOut"] += 1;
-        if (missesDive(script, ball)) seen.missed += 1;
-        if (isWild({ event, ball })) seen.wild += 1;
-        if (highWithThird({ script, event, ball })) seen.third += 1;
-        if (whoDid(script, new Set<MotionName>(["runner_tag_break"])).length > 0) seen.tagging += 1;
-        plays.push({ id: `${seed} #${event.seq}`, script, event, ball });
+  const taken = new Map<string, number>();
+  const short = (kind: string): boolean => (taken.get(kind) ?? 0) < KINDS[kind][0];
+  /** Whether a play is of a kind that there aren't enough of yet. */
+  const wanted = (event: PlayEvent): boolean => {
+    const ball = event.kind === "pitch" ? battedBallOf(event) : null;
+    if (!ball || event.kind !== "pitch") return false;
+    const kinds = Object.keys(KINDS).filter((kind) => KINDS[kind][1](event, ball));
+    if (!kinds.some(short)) return false;
+    for (const kind of kinds) taken.set(kind, (taken.get(kind) ?? 0) + 1);
+    return true;
+  };
+  // A quarter of a game at a time: the limit on a step also has to hold on slow machines.
+  for (let part = 0; part < 4 * MOST_GAMES; part++)
+    beforeAll(() => {
+      if (!Object.keys(KINDS).some(short)) return;
+      const seed = FIRST + Math.floor(part / 4);
+      const isNow = (i: number, { length }: { length: number }): boolean =>
+        Math.floor((4 * i) / length) === part % 4;
+      for (const script of filmPlaysOf(seed, (e, i, events) => isNow(i, events) && wanted(e))) {
+        const event = script.event as PitchEvent;
+        plays.push({ id: `${seed} #${event.seq}`, script, event, ball: battedBallOf(event)! });
       }
-    }
-  });
+    });
 
   it("shows a dive or a leap when the game had one, and never otherwise", () => {
     let dives = 0;

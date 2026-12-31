@@ -3,16 +3,16 @@ import { describe, expect, it } from "vitest";
 
 import { playGame } from "@test/helpers/broadcast";
 
-import { airGame, makeNamedMatchup } from "../testing/transcript";
+import { airTimedGame, makeNamedMatchup } from "../testing/transcript";
 import { commercialPool } from "./commercials";
 
 const SPOTS = SPONSORS.flatMap((sponsor) => commercialPool(sponsor));
 const LINES = new Set(SPOTS.flat());
 
 /** What is heard of the commercials in a whole game with the timing of the 3D view. */
-const heardIn = (seed: number, options: Parameters<typeof airGame>[2]) => {
+const heardIn = (seed: number, options: Parameters<typeof airTimedGame>[2]) => {
   const initial = makeNamedMatchup(seed);
-  return airGame(playGame(seed, initial).events, initial, options).flatMap(
+  return airTimedGame(playGame(seed, initial).events, initial, options).flatMap(
     ({ beat, event, heard }) => {
       const said = heard.map(({ text }) => text).filter((text) => LINES.has(text));
       return said.length ? [{ beat, event, said }] : [];
@@ -20,7 +20,7 @@ const heardIn = (seed: number, options: Parameters<typeof airGame>[2]) => {
   );
 };
 
-describe("commercials between innings", { timeout: 300_000 }, () => {
+describe("commercials between innings", () => {
   it.each(["television", "radio"] as const)("are whole, rare and never the same on %s", (style) => {
     for (const seed of [1, 2, 3]) {
       const spots = heardIn(seed, { style });

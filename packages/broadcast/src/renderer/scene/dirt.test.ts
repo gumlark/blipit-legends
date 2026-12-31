@@ -53,6 +53,17 @@ describe("dirt on uniforms", () => {
     };
   };
 
+  it.each(["slide_hook", "slide_popup"] as const)("marks the hip during a %s", (motion) => {
+    const laundry = new Laundry();
+    const batter = trackOf(scripts[0], "batter");
+    const track = { ...batter, segments: [{ ...batter.segments[0], motion, t0: 0 }] };
+    const script = { ...scripts[0], actors: [track] };
+    laundry.watch(script);
+    expect(laundry.dirtOf(script, track, 0).hip).toBe(0);
+    expect(laundry.dirtOf(script, track, 1).hip).toBeGreaterThanOrEqual(0.6);
+    expect(laundry.dirtOf(script, track, 1).chest).toBe(0);
+  });
+
   it("builds up through a game, and never washes off", () => {
     const laundry = new Laundry();
     const worn = new Map<string, number>();

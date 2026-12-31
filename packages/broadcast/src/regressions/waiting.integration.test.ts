@@ -3,8 +3,10 @@ import { bodyAt, sampleActor, sampleRoot } from "@blipit/scene3d/timeline/sampli
 import type { ActorTrack } from "@blipit/scene3d/timeline/types";
 import { beforeAll, expect, it } from "vitest";
 
+import { playGame } from "@test/helpers/broadcast";
+
 import type { PlayScript } from "../timeline/playScript";
-import { distance, filmGame, isShown, jointsOf, label, segmentAt } from "./games.testHelper";
+import { distance, filmWhere, isShown, jointsOf, label, segmentAt } from "./games.testHelper";
 
 /** Seconds of standing in one place that are judged at a time. */
 const WAIT = 4;
@@ -32,9 +34,9 @@ const waitsIn = (script: PlayScript): Wait[] =>
 let waits: Wait[] = [];
 beforeAll(() => {
   // Every fifth play still covers all innings, and keeps this quick.
-  waits = filmGame(42)
-    .filter((_, i) => i % 5 === 0)
-    .flatMap(waitsIn);
+  const { events } = playGame(42);
+  const selected = new Set(events.filter((_, i) => i % 5 === 0));
+  waits = filmWhere(events, (event) => selected.has(event)).flatMap(waitsIn);
   expect(waits.length).toBeGreaterThan(1000);
 }, 300_000);
 

@@ -1,4 +1,4 @@
-import type { GroundPoint } from "@blipit/scene3d/field/geometry";
+import type { GroundPoint, Vec3 } from "@blipit/scene3d/field/geometry";
 import {
   distance,
   dugoutDoor,
@@ -9,6 +9,7 @@ import {
   yawToward,
 } from "@blipit/scene3d/field/geometry";
 import { getMotionExit, getMotionInfo, slideSeconds, turnSeconds } from "@blipit/scene3d/motion";
+import { BRUSHES } from "@blipit/scene3d/motion/clips/betweenField";
 import type { Cosmetic } from "@blipit/scene3d/timeline/cosmetic";
 import { cosmeticFor } from "@blipit/scene3d/timeline/cosmetic";
 import { turnBy } from "@blipit/scene3d/timeline/sampling";
@@ -16,6 +17,9 @@ import type { ActorRole, Fieldwork, Pacing, ShotKind } from "@blipit/scene3d/tim
 import type { State } from "@feat/gameplay/context/index";
 
 import { type ActorDraft, runKeepsFacing } from "./actorDraft";
+import { brushPlate } from "./brushPlate";
+import { battingSide } from "./cast";
+import { plateDirt } from "./chalkWear";
 import { coachCrosses } from "./coachWalk";
 import {
   behindRail,
@@ -36,7 +40,7 @@ import type { Stage, StagePlayer } from "./stage";
 import { castFor, matchStage, nearDugout } from "./stage";
 import { putOnUmpiresMask } from "./umpireMask";
 import type { WarmupMoment } from "./warmups";
-import { CLOSE_ENOUGH, roundTheHorn, warmUp } from "./warmups";
+import { CLOSE_ENOUGH, roundTheHorn, UMPIRE_LEAVES, warmUp } from "./warmups";
 import { weariness } from "./weariness";
 
 type CastMember = ReturnType<typeof castFor>[number];
@@ -244,6 +248,10 @@ const backToPost = (from: GroundPoint, to: GroundPoint, seconds: number): Ground
 /** Where the plate umpire waits until the boxes are chalked. */
 const ASIDE: GroundPoint = [-2, 4.6];
 
+/** A small brush is only there for whoever listens for it, between the crowd and the organ. */
+const BRUSH_HEARD = 0.16;
+const ON_PLATE: Vec3 = [0, 0.05, -0.215];
+
 /**
  * The crew, on the way back to their posts from wherever the last play took them. Returns when the
  * plate umpire has his mask on again, if he had it off. With `waits` the next pitch does so for him.
@@ -256,12 +264,15 @@ export const addUmpires = (
     edits,
     boxed,
     waits: held = false,
+    brushes = null,
   }: {
     ready: number;
     edits: boolean;
     /** Before a game: when the catcher's box, where the plate umpire will stand, is chalked. */
     boxed?: number;
     waits?: boolean;
+    /** Home plate is too dirty: he brushes it, going round the side this hitter doesn't stand on. */
+    brushes?: "L" | "R" | null;
   },
 ): number => {
   let masked = 0;
@@ -293,7 +304,18 @@ export const addUmpires = (
       idle: "stand",
     });
     if (was) {
-      const back = bring(actor, { at, yaw }, { start, deadline });
+      const swept =
+        plate && brushes && !edits
+          ? brushPlate(actor, { at, yaw }, { start, deadline, batter: brushes })
+          : null;
+      if (swept) {
+        draft.brushed = swept.brushed;
+        const { from, until } = swept.brushed;
+        for (let t = from; t < until - 1e-3; t += BRUSHES.stroke)
+          draft.sound(t, "plate_brush", ON_PLATE, BRUSH_HEARD);
+        actor.track.equipment = { ...actor.track.equipment, tool: "brush" };
+      }
+      const back = swept?.back ?? bring(actor, { at, yaw }, { start, deadline });
       if (was.holdsMask && !edits)
         masked = putOnUmpiresMask(actor, { back, ready: held ? Infinity : ready }) ?? 0;
     }
@@ -940,7 +962,12 @@ export const assemble = (
       });
       edited ||= cut;
     });
-  const masked = addUmpires(draft, stage, { ready, edits, waits: !BREAKS.has(kind) });
+  const masked = addUmpires(draft, stage, {
+    ready,
+    edits,
+    waits: !BREAKS.has(kind),
+    brushes: batterId !== null && plateDirt(state).due ? battingSide(state, batterId) : null,
+  });
   if (!inPlace)
     keepApart(draft.actors.values(), {
       until: ready,
@@ -1022,6 +1049,9 @@ const clearRelease = (
   return LATER.map((wait) => from + wait).find(isClear) ?? home;
 };
 
+/** Seconds the umpire takes from the pitcher's line round the catcher, who has the ball. */
+const GOES_ROUND = 0.7;
+
 /** Metres a second of a throw back to the mound: a toss from close by, on a line from the outfield. */
 const easyPace = (metres: number): number => Math.min(27, Math.max(21, 21 + (metres - 20) * 0.2));
 
@@ -1062,7 +1092,11 @@ const returnBall = (
   // Wait for the pitcher to finish walking back to the mound.
   const settled = draft.get("P").idleFrom;
   const flying = Math.max(0.6, metres / easyPace(metres));
-  const release = clearRelease(draft, { holder, flying, from: Math.max(1.5, settled + 0.8) });
+  // The catcher keeps the ball while the umpire brushes the plate, and until he has gone round them.
+  const swept =
+    holder === "C" && draft.brushed ? draft.brushed.until + UMPIRE_LEAVES + GOES_ROUND : 0;
+  const from = Math.max(1.5, settled + 0.8, swept);
+  const release = clearRelease(draft, { holder, flying, from });
   const arrive = release + flying;
   if (arrive > ready - 0.8 && pacing !== "realistic") {
     draft.hold(0, "P", "glove");

@@ -1,5 +1,8 @@
 import { PrecacheController } from "workbox-precaching";
 
+export const isAppChunk = (url: URL) =>
+  /^\/assets\/[^/]+-[\w-]{8}\.(js|css)$/.test(url.pathname) && !url.search;
+
 type Install = PrecacheController["install"];
 
 /** Enough to make up for slow answers on a phone, and few enough to leave room for the game. */
@@ -25,6 +28,48 @@ const goodAnswersOnly = {
 export class QuickPrecacheController extends PrecacheController {
   constructor() {
     super({ plugins: [goodAnswersOnly] });
+  }
+
+  // Workbox would evict every retired file when another tab accepts an update.
+  // A tab that chose Later still imports its original hashed modules offline.
+  override activate(event: ExtendableEvent) {
+    const done = this.clean();
+    event.waitUntil(done);
+    return done;
+  }
+
+  private async clean() {
+    const cache = await caches.open(this.strategy.cacheName);
+    const current = new Set(this.getURLsToCacheKeys().values());
+    const windows = await (self as unknown as ServiceWorkerGlobalScope).clients.matchAll({
+      type: "window",
+      includeUncontrolled: true,
+    });
+    const live = new Set(windows.map(({ id }) => id));
+    const index = new URL("/__retired_chunks", self.location.origin).href;
+    const saved = await cache.match(index);
+    const previous: Record<string, string[]> = saved ? await saved.json() : {};
+    const retained: Record<string, string[]> = {};
+    const deletedURLs: string[] = [];
+    for (const { url } of await cache.keys()) {
+      if (url === index || current.has(url)) continue;
+      if (isAppChunk(new URL(url))) {
+        // Only clients present at retirement can still need this file. New tabs
+        // must not keep every preceding release alive across future updates.
+        const owners = previous[url]?.filter((id) => live.has(id)) ?? [...live];
+        if (owners.length) {
+          retained[url] = owners;
+          continue;
+        }
+      }
+      await cache.delete(url);
+      deletedURLs.push(url);
+    }
+    if (Object.keys(retained).length)
+      await cache.put(index, new Response(JSON.stringify(retained)));
+    else if (saved) await cache.delete(index);
+    // Workbox returns deletedURLs at runtime but declares deletedCacheRequests.
+    return { deletedURLs, deletedCacheRequests: deletedURLs };
   }
 
   override install(event: Parameters<Install>[0]): ReturnType<Install> {

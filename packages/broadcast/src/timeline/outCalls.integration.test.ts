@@ -6,6 +6,7 @@ import { readFileSync } from "node:fs";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { playGame } from "@test/helpers/broadcast";
+import { playEngineGame } from "@test/helpers/engineBroadcast";
 
 import type { ClipLibrary } from "../booth/recorded/library";
 import { createClipLibrary } from "../booth/recorded/library";
@@ -18,6 +19,8 @@ const SAVED = ["ground-ball-double-plays", "ground-ball-single-outs"];
 /** Games without recorded positions, whose plays the picture works out by itself. */
 const EARLIER = 3;
 const GROUNDERS = /grounder/;
+/** Games to look through for a double play as the engine turns it now. */
+const LIVE = 10;
 
 interface Play {
   name: string;
@@ -44,6 +47,8 @@ const saved = (file: string): { name: string; event: PitchEvent }[] => {
 };
 
 const plays: Play[] = [];
+const isTurned = ({ event }: Play): boolean => event.outs === 2;
+let live: string[] = [];
 const film = (name: string, event: PlayEvent): void => {
   if (event.kind !== "pitch" || !GROUNDERS.test(event.contact ?? "")) return;
   if (event.result !== "double_play" && event.result !== "fielders_choice") return;
@@ -57,6 +62,9 @@ const film = (name: string, event: PlayEvent): void => {
 beforeAll(async () => {
   // Also loads the physics, whose movement profile the playback uses.
   await loadGameEngine();
+  for (let seed = 1; seed <= LIVE && !plays.some(isTurned); seed++)
+    for (const event of await playEngineGame(seed)) film(`live game ${seed}`, event);
+  live = names(plays.filter(isTurned));
   for (const { name, event } of SAVED.flatMap(saved)) film(name, event);
   for (let seed = 1; seed <= EARLIER; seed++)
     playGame(seed).events.forEach((event) => film(`snapshot fixture ${seed}`, event));
@@ -70,11 +78,15 @@ const apart = ({ event }: Play): number => {
 };
 /** Now and then the outs are so close together that one call has to do for both. */
 const isQuick = (play: Play): boolean => apart(play) < 1.25;
-const doubled = () => plays.filter(({ event }) => event.outs === 2);
+const doubled = () => plays.filter(isTurned);
 const single = () => plays.filter(({ event }) => event.outs === 1);
 const names = (some: Play[]) => some.map(({ name }) => name);
 
 describe("the outs of a ground ball", () => {
+  it("are looked at in a game played now, not only in saved plays", () => {
+    expect(live.length).toBeGreaterThan(0);
+  });
+
   it("get a cue each on a double play", () => {
     expect(doubled().length).toBeGreaterThan(15);
     const silent = doubled().filter((play) => !play.at.first_out && !isQuick(play));

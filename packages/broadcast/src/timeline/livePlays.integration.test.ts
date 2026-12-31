@@ -43,7 +43,7 @@ const findLive = async <T>(
         const script = buildPlayScript(event, {
           stage: null,
           pacing: "realistic",
-          movement: currentMovement(),
+          movement: currentMovement,
         });
         const found = look(script);
         if (found !== undefined) return { script, found };

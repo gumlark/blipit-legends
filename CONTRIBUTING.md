@@ -63,7 +63,7 @@ Run `yarn lint:fix && yarn format` to auto-fix import order and Prettier issues 
 
 - Start with a unit test. Mock 3D, Rapier, whole games, the database and sound.
 - A test that needs real parts is named `*.integration.test.ts`. Don't use the name to get past the guard. Draw 3D only in browser tests.
-- Search for an existing test before you add one, and share played games.
+- Search for an existing test before you add one. Start from a saved play (`src/test/plays/saved`) instead of filming a whole game.
 - Never add a longer wait or a looser limit.
 - Break the code once and see the new test fail. All the rules: [`docs/testing.md`](docs/testing.md).
 

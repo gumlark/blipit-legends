@@ -1,25 +1,33 @@
 import { CameraRig } from "@blipit/scene3d/renderer/cameras/CameraRig";
 import { sampleActor, toWorld } from "@blipit/scene3d/timeline/sampling";
+import type { PitchEvent, PlayEvent } from "@feat/gameplay/context/playEvents";
 import { PerspectiveCamera, Vector3 } from "three";
 import { beforeAll, expect, it } from "vitest";
 
 import { breakdownClip } from "../../closePitch/breakdown";
+import { closeLookOf } from "../../closePitch/closeLook";
 import type { Filmed } from "../zone/pitches.testHelper";
-import { filmGame } from "../zone/pitches.testHelper";
+import { filmPitches, playPitches } from "../zone/pitches.testHelper";
 
 const SCREENS = { upright: 0.46, tablet: 0.72, wide: 1.78, sideways: 2.16 };
 /** Metres from the middle of a hitter's hips to the front of him. */
 const BELLY = 0.15;
 
 const replayed: Filmed[] = [];
-beforeAll(async () => {
-  for (const seed of [3, 4, 5])
-    replayed.push(
-      ...(await filmGame(seed, { lefties: true })).filter(({ script }) =>
-        breakdownClip(script, "realistic"),
-      ),
-    );
-}, 300_000);
+const isReplayed = (event: PitchEvent): boolean => closeLookOf(event)?.level === "breakdown";
+/** Well off the side of the plate, where picture and hitter are hardest to fit together. */
+const isWide = (event: PitchEvent): boolean => Math.abs(event.recorded!.flight.spot.x) > 1.25;
+for (const seed of [4, 3, 5]) {
+  let events: PlayEvent[];
+  beforeAll(async () => {
+    events = await playPitches(seed, { lefties: true });
+  });
+  const wanted = (event: PitchEvent) => isReplayed(event) && (seed === 4 || isWide(event));
+  for (const half of [0, 1])
+    beforeAll(() => {
+      replayed.push(...filmPitches(events, (e) => e.inning % 2 === half && wanted(e)));
+    });
+}
 
 it.each(Object.entries(SCREENS))("shows zone, pitch and hitter close up (%s)", (name, aspect) => {
   expect(replayed.length).toBeGreaterThan(10);

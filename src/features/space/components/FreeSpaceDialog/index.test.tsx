@@ -95,7 +95,7 @@ describe("FreeSpaceDialog", () => {
     kept = new Map([["ballgame-booth-voices-3", new Map([["/voice", UNREADABLE]])]]);
     await open();
     expect(await screen.findByRole("listitem", { hidden: true })).toHaveTextContent(
-      /^Studio voices Your/,
+      /^Studio voices Games without recorded announcers continue with captions\./,
     );
   });
 

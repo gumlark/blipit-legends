@@ -612,7 +612,7 @@ development_status:
   14-5-radio-announcer-and-name-recordings:
     status: in-progress
     priority: P2
-    description: "Story 14.5: Television names are in (PRs 357, 362, 364, 375). The rest of them come with 14.12, then the radio set"
+    description: "Story 14.5: Television names are in (PRs 357, 362, 364, 375). 14.32 tracks remaining names. 14.34 supersedes a separate radio set"
 
   14-6-announcers-mention-every-substitution-shift-and-run:
     status: done
@@ -723,7 +723,7 @@ development_status:
   14-31-choose-which-written-lines-get-recorded:
     status: backlog
     priority: P2
-    description: "Story 14.31: After PR 646. 276 lines and 1,123 of banter have no recording. The original pack may grow from 18 to 38 MB (owner, 2026-12-29), in a follow-up to PR 646"
+    description: "Story 14.31: After PR 646. 276 lines and 1,123 of banter have no recording. Originals including both lists under 45 MB per #974 (owner, 2026-12-31)"
 
   14-32-record-the-201-new-last-names:
     status: in-progress
@@ -734,6 +734,16 @@ development_status:
     status: backlog
     priority: P3
     description: "Story 14.33: Asked for by the owner on 2026-12-30. Later, once the hockey game is playable for everyone"
+
+  14-34-blipit-broadcast-one-call-for-tv-and-radio:
+    status: in-progress
+    priority: P1
+    description: "Story 14.34: BlipIt Broadcast uses one recorded call for TV and Radio in PR 974. Owner decision 2026-12-31"
+
+  14-35-consider-a-tv-only-break:
+    status: backlog
+    priority: P3
+    description: "Story 14.35: Optional viewing experiment after 14.34 and owner approval. Outside PR 974"
 
   epic-14-retrospective:
     status: optional

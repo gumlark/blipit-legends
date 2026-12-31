@@ -1,16 +1,37 @@
 import { CameraRig } from "@blipit/scene3d/renderer/cameras/CameraRig";
 import { sampleActor, toWorld } from "@blipit/scene3d/timeline/sampling";
+import type { PlayEvent } from "@feat/gameplay/context/index";
 import { PerspectiveCamera, Vector3 } from "three";
-import { expect, it, vi } from "vitest";
+import { beforeAll, expect, it } from "vitest";
 
 import { playGame } from "@test/helpers/broadcast";
-import { takeTurn } from "@test/helpers/takeTurn";
 
-import { buildPlayScript } from "../../timeline/buildScript";
-import type { Stage } from "../../timeline/stage";
-import { stageAfter } from "../../timeline/stage";
+import { filmWhere } from "../../regressions/games.testHelper";
+import type { PlayScript } from "../../timeline/playScript";
 
-vi.setConfig({ testTimeout: 300_000 });
+const batterOf = (event: PlayEvent) => ("batterId" in event ? event.batterId : null);
+
+/** The first inning, every later hitter's first pitch until the fourth, and then the first of each half. */
+const plays: PlayScript[] = [];
+let events: PlayEvent[];
+let wanted: PlayEvent[];
+beforeAll(() => {
+  events = playGame(42).events;
+  const opens = (event: PlayEvent, i: number) => events[i - 1]?.battingTeam !== event.battingTeam;
+  const comesUp = (event: PlayEvent, i: number) =>
+    opens(event, i) || batterOf(events[i - 1]) !== batterOf(event);
+  wanted = events.filter(
+    (event, i) => event.inning === 1 || (event.inning < 4 ? comesUp(event, i) : opens(event, i)),
+  );
+});
+// A part at a time, so that no step is long on a slow computer.
+const PARTS = 8;
+for (let part = 0; part < PARTS; part++)
+  beforeAll(() => {
+    const size = Math.ceil(wanted.length / PARTS);
+    const now = new Set(wanted.slice(part * size, (part + 1) * size));
+    plays.push(...filmWhere(events, (event) => now.has(event)));
+  });
 
 /** Tallest a card gets, and the controls below it, in CSS pixels. The browser tests hold it to this. */
 const CARD_AND_CONTROLS = { phone: 138, wide: 150 };
@@ -28,17 +49,14 @@ it.each([
   ["phone, sideways", 844, 366],
   ["tablet, sideways", 1180, 640],
   ["desktop", 1920, 1080],
-])("cards stay clear of a batter coming up (%s)", async (_, width, height) => {
+])("cards stay clear of a batter coming up (%s)", (_, width, height) => {
   const phone = width <= 640;
   const camera = new PerspectiveCamera(30, width / height, 0.3, 900);
   const rig = new CameraRig(camera);
   const covered: string[] = [];
   let looks = 0;
-  let stage: Stage | null = null;
-  for (const event of playGame(42).events) {
-    await takeTurn();
-    const script = buildPlayScript(event, { stage, pacing: "realistic" });
-    stage = stageAfter(script);
+  for (const script of plays) {
+    const { event } = script;
     const batter = script.actors.find(({ role }) => role === "batter");
     if (event.kind !== "pitch" || !batter) continue;
     script.shots.forEach((shot, i) => {
@@ -74,6 +92,7 @@ it.each([
       }
     });
   }
+  expect(plays.length).toBe(wanted.length);
   expect(looks).toBeGreaterThan(50);
   expect(covered.slice(0, 10)).toEqual([]);
 });

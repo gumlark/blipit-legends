@@ -225,9 +225,9 @@ describe("hit by a pitch", () => {
   const plunked: Plunked[] = [];
   const HEIGHTS = [1.1, 0.6, 0.1, -0.4, -1, -1.5];
 
-  beforeAll(async () => {
+  beforeAll(() => {
     let n = 0;
-    for (const event of await playEngineGame(3)) {
+    for (const event of games[0]) {
       if (event.kind !== "pitch" || !event.recorded || event.seq % 10) continue;
       const plain = buildPlayScript(event, { stage: null, pacing: "realistic" });
       const spot = plain.actors.find(({ role }) => role === "batter")!.path[0].at;

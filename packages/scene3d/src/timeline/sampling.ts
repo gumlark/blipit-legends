@@ -495,7 +495,7 @@ const segmentPose = (track: ActorTrack, seg: ActorSegment, t: number, root: Root
     });
   // Poses are for the reference height, so distances are measured in the same units.
   const scale = track.physique.height;
-  return sampleMotion(seg.motion, localTime(seg, t), {
+  const pose = sampleMotion(seg.motion, localTime(seg, t), {
     ...seg.params,
     ...watched(seg, root),
     speed: root.speed / scale,
@@ -504,6 +504,13 @@ const segmentPose = (track: ActorTrack, seg: ActorSegment, t: number, root: Root
     way: wayOf(track, { seg, root, scale }),
     ...(RUNS.has(seg.motion) && { turning: turningAt(track, { seg, t }) }),
   });
+  // The recorded walker has bare hands. Carry the glove outside the thigh as the
+  // pitcher turns back to the rubber, before blending the walk with the follow-through.
+  if (seg.motion !== "walk" || !track.role.startsWith("pen_") || track.equipment.glove !== "field")
+    return pose;
+  const left = track.throws === "R";
+  const wrist = left ? "handL" : "handR";
+  return { ...pose, [wrist]: add(pose[wrist], [left ? 0.04 : -0.04, 0, 0]) };
 };
 
 /** Re-expresses a pose from one root frame in another, so the body does not move in the world. */

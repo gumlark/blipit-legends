@@ -5,7 +5,7 @@ import { track } from "./events";
 
 /** Says once, when the panel closes, whether anybody found something to change in it. */
 export const usePanelReport = (
-  panel: "settings" | "camera" | null,
+  panel: "settings" | "camera" | "menu" | null,
   settings: BroadcastSettings,
   /** What the panel sets and other places keep: the alerts and the header's own volumes. */
   elsewhere: readonly unknown[] = [],

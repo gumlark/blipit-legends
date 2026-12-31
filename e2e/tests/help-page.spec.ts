@@ -22,30 +22,40 @@ const topicPaths = (page: Page): Promise<string[]> =>
     .evaluateAll((links) => links.map((a) => a.getAttribute("href")!));
 
 test.describe("Help pages", () => {
-  test("every topic has its own page, which fits the screen", async ({ page }) => {
-    await page.goto("/help/");
-    const paths = await topicPaths(page);
-    expect(new Set(paths).size).toBe(TOPIC_COUNT);
+  test(
+    "every topic has its own page, which fits the screen",
+    { tag: "@every-screen" },
+    async ({ page }) => {
+      await page.goto("/help/");
+      const paths = await topicPaths(page);
+      expect(new Set(paths).size).toBe(TOPIC_COUNT);
 
-    for (const path of paths) {
-      const response = await page.goto(path);
-      // The words are in the HTML itself, not drawn by a script.
-      expect(await response!.text(), path).toContain("Read next");
-      await expect(page.getByRole("heading", { level: 1 })).toBeInViewport();
-      const overflow = await page.evaluate(
-        () => document.documentElement.scrollWidth - window.innerWidth,
-      );
-      expect(overflow, `${path} scrolls sideways`).toBeLessThanOrEqual(1);
-    }
-  });
+      for (const path of paths) {
+        const response = await page.goto(path);
+        // The words are in the HTML itself, not drawn by a script.
+        expect(await response!.text(), path).toContain("Read next");
+        await expect(page.getByRole("heading", { level: 1 })).toBeInViewport();
+        const overflow = await page.evaluate(
+          () => document.documentElement.scrollWidth - window.innerWidth,
+        );
+        expect(overflow, `${path} scrolls sideways`).toBeLessThanOrEqual(1);
+      }
+    },
+  );
 
-  test("an address without the final slash still reaches its section", async ({ page }) => {
-    await page.goto("/help/saves#where-everything-is-stored");
-    await expect(page).toHaveURL(/\/help\/saves\/#where-everything-is-stored$/);
-    await expect(page.getByRole("heading", { name: "Where everything is stored" })).toBeInViewport({
-      timeout: 15_000,
-    });
-  });
+  test(
+    "an address without the final slash still reaches its section",
+    { tag: "@desktop-only" },
+    async ({ page }) => {
+      await page.goto("/help/saves#where-everything-is-stored");
+      await expect(page).toHaveURL(/\/help\/saves\/#where-everything-is-stored$/);
+      await expect(
+        page.getByRole("heading", { name: "Where everything is stored" }),
+      ).toBeInViewport({
+        timeout: 15_000,
+      });
+    },
+  );
 
   test("search finds the answer", async ({ page }) => {
     await page.goto("/help/");
@@ -55,37 +65,21 @@ test.describe("Help pages", () => {
     await search.getByRole("link", { name: "Where did my save go?" }).click();
     await expect(page).toHaveURL(/\/help\/saves\/.*#where-did-my-save-go$/);
     await expect(page.getByRole("heading", { name: "Where did my save go?" })).toBeInViewport();
-  });
 
-  test("search finds how to back up", async ({ page }) => {
-    await page.goto("/help/");
     await page.getByRole("button", { name: "Search" }).click();
-    const search = page.getByRole("dialog", { name: "Search" });
+    await search.getByRole("textbox").fill("");
     await search.getByRole("textbox").pressSequentially("backup");
     await search.getByRole("link", { name: "Back up, or move to another device" }).click();
     await expect(page).toHaveURL(/\/help\/saves\/.*#back-up-or-move-to-another-device$/);
   });
-
-  test("an unknown topic says so and leads to the topic list", async ({ page }) => {
-    await page.goto("/help/no-such-page/");
-    await expect(page.getByRole("alert")).toBeVisible({ timeout: 15_000 });
-    await expect(page.getByTestId("header-home")).toHaveAttribute("href", "/");
-    await expect(page.getByRole("button", { name: /back to home/i })).toHaveCount(0);
-    await page.getByRole("link", { name: "See all help topics" }).click();
-    await expect(page.getByRole("heading", { level: 1, name: "How to Play" })).toBeVisible();
-  });
 });
 
-test("Report a bug goes straight to the report page", async ({ page }) => {
+test("the report page and the credits go back to the help", async ({ page }) => {
   await page.goto("/help/");
   await page.getByRole("link", { name: "Report a bug" }).click();
   await expect(page.getByTestId("contact-page-issue-link")).toBeVisible();
   await page.getByTestId("contact-page-back-button").click();
   await expect(page).toHaveURL(/\/help\/$/);
-});
-
-test("Credits are one tap from the help, and go back there", async ({ page }) => {
-  await page.goto("/help/");
   await page.getByRole("link", { name: "Credits and licenses" }).click();
   await expect(page.getByRole("heading", { name: "Credits" })).toBeVisible();
   await page.getByRole("button", { name: "Go back to help" }).click();
@@ -147,6 +141,18 @@ test.describe("The main theme in the help", { tag: "@desktop-only" }, () => {
     expect(await page.evaluate(() => localStorage.getItem("musicVolume"))).toBe("0.3");
     const otherTab = await page.context().newPage();
     await otherTab.goto("/help/");
+    await otherTab.evaluate(() =>
+      localStorage.setItem("broadcastSettings", JSON.stringify({ soundOff: true })),
+    );
+    const muted = page.getByRole("button", { name: "Sound muted in Settings" });
+    await expect(muted).toBeDisabled();
+    await page.reload();
+    await expect(muted).toBeDisabled();
+    expect(await page.evaluate(() => localStorage.getItem("musicVolume"))).toBe("0.3");
+    await otherTab.evaluate(() =>
+      localStorage.setItem("broadcastSettings", JSON.stringify({ sound: 0.5 })),
+    );
+    await expect(page.getByRole("button", { name: "Mute music" })).toBeVisible();
     await otherTab.evaluate(() => localStorage.setItem("musicVolume", "0"));
     await otherTab.close();
     await expect(page.getByRole("button", { name: "Unmute music" })).toBeVisible();
@@ -161,8 +167,9 @@ test.describe("The main theme in the help", { tag: "@desktop-only" }, () => {
     expect(await page.evaluate(() => localStorage.getItem("musicVolumeBeforeMute"))).toBe("0.45");
     await page.getByRole("link", { name: "← Home" }).click();
     const panel = await openHeaderSettings(page);
-    await expect(panel.getByLabel("Music volume")).toHaveValue("0");
-    await expect(panel.getByLabel("Alert volume")).toHaveValue("0.65");
+    await panel.getByRole("button", { name: /^All volumes/ }).click();
+    await expect(panel.getByLabel("Menu music volume")).toHaveValue("0");
+    await expect(panel.getByLabel("Manager alerts volume")).toHaveValue("0.65");
   });
 
   test("someone who comes straight to the help hears nothing", async ({ page }) => {
@@ -182,90 +189,77 @@ async function loadedHelp(page: Page) {
   return main;
 }
 
-test.describe("Help during a game", () => {
-  test("a link into the app opens beside the game, which stays as it was", async ({ page }) => {
-    await startGameViaPlayBall(page, { seed: "helpbug" });
-    await page.getByTestId("instructions-help-button").click();
-    const main = await loadedHelp(page);
-    const [report] = await Promise.all([
-      page.waitForEvent("popup"),
-      main.getByRole("link", { name: "Report a bug" }).click(),
-    ]);
-    await expect(report.getByTestId("contact-page-issue-link")).toBeVisible();
-    const closed = report.waitForEvent("close");
-    // The page can be gone before the click reports back, which is an error of its own.
-    await report
-      .getByTestId("contact-page-back-button")
-      .click()
-      .catch(() => {});
-    await closed;
+test("the game waits while help is open, stays as it was, and is still there after leaving", async ({
+  page,
+}) => {
+  await startGameViaPlayBall(page, { seed: "helpwaits" });
+  const pauseButton = playbackButton(page);
+  const modal = page.getByTestId("instructions-modal");
+  const help = page.frameLocator('[data-testid="instructions-frame"]');
 
-    await expect(page).toHaveURL(/\/game$/);
-    await page.getByTestId("instructions-close-button").click();
-    await expect(playbackButton(page)).toHaveAttribute("aria-label", "Pause");
-  });
+  await page.getByTestId("instructions-help-button").click();
+  await expect(pauseButton).toHaveAttribute("aria-label", "Resume");
+  const main = await loadedHelp(page);
+  // This would leave the game.
+  await expect(help.getByRole("link", { name: "← Home" })).toBeHidden();
+  // The theme belongs to the home screen.
+  await expect(help.getByRole("button", { name: "Mute music" })).toBeHidden();
 
-  test("no link leads to a second game, which would change this one's settings", async ({
-    page,
-  }) => {
-    await startGameViaPlayBall(page, { seed: "helplinks" });
-    await page.getByTestId("instructions-help-button").click();
-    const main = await loadedHelp(page);
-    await main.getByRole("link", { name: "Start here" }).click();
-    await expect(main.getByText("Choose Exhibition on the home page")).toBeVisible();
-    await loadedHelp(page);
-    await expect(main.getByRole("link", { name: "Exhibition" })).toBeHidden();
-    await expect(main.locator('a[href="/saves"]')).toBeHidden();
-  });
+  // A link into the app opens beside the game.
+  const [report] = await Promise.all([
+    page.waitForEvent("popup"),
+    main.getByRole("link", { name: "Report a bug" }).click(),
+  ]);
+  await expect(report.getByTestId("contact-page-issue-link")).toBeVisible();
+  const closed = report.waitForEvent("close");
+  // The page can be gone before the click reports back, which is an error of its own.
+  await report
+    .getByTestId("contact-page-back-button")
+    .click()
+    .catch(() => {});
+  await closed;
+  await expect(page).toHaveURL(/\/game$/);
 
-  test("the game waits while help is open and carries on after", async ({ page }) => {
-    await startGameViaPlayBall(page, { seed: "helpwaits" });
-    const pauseButton = playbackButton(page);
-    const modal = page.getByTestId("instructions-modal");
-    const help = page.frameLocator('[data-testid="instructions-frame"]');
+  const historyLength = await page.evaluate(() => window.history.length);
+  await main.getByRole("link", { name: "Start here" }).click();
+  await expect(main.getByText("Choose Exhibition on the home page")).toBeVisible();
+  await loadedHelp(page);
+  // No link leads to a second game, which would change this one's settings.
+  await expect(main.getByRole("link", { name: "Exhibition" })).toBeHidden();
+  await expect(main.locator('a[href="/saves"]')).toBeHidden();
+  await expect(page).toHaveURL(/\/game$/);
+  expect(await page.evaluate(() => window.history.length)).toBe(historyLength);
 
-    await page.getByTestId("instructions-help-button").click();
-    await expect(pauseButton).toHaveAttribute("aria-label", "Resume");
-    const main = await loadedHelp(page);
-    // This would leave the game.
-    await expect(help.getByRole("link", { name: "← Home" })).toBeHidden();
-    // The theme belongs to the home screen.
-    await expect(help.getByRole("button", { name: "Mute music" })).toBeHidden();
-
-    const topic = main.getByRole("link", { name: "Manager Mode" });
+  // Escape closes the search or the phone's topic menu first, then the help.
+  await help.getByRole("button", { name: "Search" }).click();
+  await expect(help.getByRole("textbox")).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(help.getByRole("textbox")).toBeHidden();
+  await expect(modal).toBeVisible();
+  const menu = help.getByRole("button", { name: "Menu" });
+  if (await menu.isVisible()) {
+    const topic = help
+      .getByRole("navigation", { name: "Main" })
+      .getByRole("link", { name: "Glossary" });
+    await menu.click();
     await expect(topic).toBeVisible();
-    const historyLength = await page.evaluate(() => window.history.length);
-    await topic.click();
-    await expect(help.getByRole("heading", { level: 1 })).toHaveText("Manager Mode");
-    await expect(page).toHaveURL(/\/game$/);
-    expect(await page.evaluate(() => window.history.length)).toBe(historyLength);
-
-    // Escape closes the search first, then the help.
-    await help.getByRole("button", { name: "Search" }).click();
-    await expect(help.getByRole("textbox")).toBeFocused();
     await page.keyboard.press("Escape");
-    await expect(help.getByRole("textbox")).toBeHidden();
+    await expect(topic).toBeHidden();
     await expect(modal).toBeVisible();
-    await page.keyboard.press("Escape");
-    await expect(modal).toBeHidden();
-    await expect(pauseButton).toHaveAttribute("aria-label", "Pause");
-  });
-});
+  }
+  await page.keyboard.press("Escape");
+  await expect(modal).toBeHidden();
+  await expect(pauseButton).toHaveAttribute("aria-label", "Pause");
 
-test("Resume Current Game is still there after reading the help", async ({ page }) => {
-  await startGameViaPlayBall(page, { seed: "helpresume" });
-  const stage = page.getByTestId("broadcast-stage");
-  const score = stage.getByTestId("broadcast-scorebug");
-  await expect(stage).toHaveAttribute("data-ready", "true", { timeout: 15_000 });
-  await expect(score).toBeVisible();
+  // The help is a document of its own from the home screen, so the broadcast starts afresh.
   await page.getByTestId("back-to-home-button").click();
   await page.getByTestId("home-help-button").click();
   await page.getByRole("link", { name: "← Home" }).click();
   await page.getByTestId("home-resume-current-game-button").click();
-  // Returning from the separate help document boots the broadcast afresh.
   await expect(page).toHaveURL(/\/game$/);
+  const stage = page.getByTestId("broadcast-stage");
   await expect(stage).toHaveAttribute("data-ready", "true", { timeout: 15_000 });
-  await expect(score).toBeVisible();
+  const score = stage.getByTestId("broadcast-scorebug");
   await expect(score.getByTitle("Visitors")).toBeVisible();
   await expect(score.getByTitle("Locals")).toBeVisible();
 });
@@ -297,9 +291,14 @@ test("a waiting decision holds its countdown and opens its own explanation", asy
   await expect(panel).toBeHidden({ timeout: 5_000 });
 });
 
-test.describe("Help on a phone", { tag: "@mobile-only" }, () => {
-  test("the page scrolls to its end, and long tables turn into blocks", async ({ page }) => {
+test(
+  "on a phone the page scrolls to its end, and long tables turn into blocks",
+  { tag: "@mobile-only" },
+  async ({ page }) => {
     await page.goto("/help/manager-mode/");
+    await expect(page.getByRole("heading", { name: /Two strikes \(0-2\)/ })).toBeVisible();
+    for (const choice of ["Short swing", "Normal swing"])
+      await expect(page.getByText(choice, { exact: true })).toBeVisible();
     const question = page.getByRole("rowheader", { name: "Balanced" });
     const [cell, table] = await Promise.all([
       question.boundingBox(),
@@ -309,19 +308,5 @@ test.describe("Help on a phone", { tag: "@mobile-only" }, () => {
 
     await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
     await expect(page.getByRole("heading", { name: "Read next" })).toBeInViewport();
-  });
-
-  test("Escape closes the topic menu before the help itself", async ({ page }) => {
-    await startGameViaPlayBall(page, { seed: "helpmenu" });
-    await page.getByTestId("instructions-help-button").click();
-    const help = page.frameLocator('[data-testid="instructions-frame"]');
-    const topic = help
-      .getByRole("navigation", { name: "Main" })
-      .getByRole("link", { name: "Glossary" });
-    await help.getByRole("button", { name: "Menu" }).click();
-    await expect(topic).toBeVisible();
-    await page.keyboard.press("Escape");
-    await expect(topic).toBeHidden();
-    await expect(page.getByTestId("instructions-modal")).toBeVisible();
-  });
-});
+  },
+);

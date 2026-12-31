@@ -10,6 +10,7 @@ import type { PitchEvent, PlayEvent, StealEvent } from "@feat/gameplay/context/p
 import type { Assembly } from "./assemble";
 import { everyoneWaits } from "./baserunning";
 import { showCall } from "./calls";
+import { battingSide } from "./cast";
 import type { Occasion, Raking } from "./coverage";
 import { coverContact, coverTrot, coverWait, crowdLook, MIN_LOOK, TIRED } from "./coverage";
 import { crowdWaits, looksDeep, tension } from "./crowdBefore";
@@ -86,6 +87,7 @@ export const directBuildUp = (
     if (!horn || t > assembly.armed + 0.2) draft.shot({ t, ...look });
     t += hold + (spare * shares[i]) / whole;
   });
+  if (!horn && draft.brushed && cuts.chance(BRUSHING_SEEN)) showBrushing(draft, live);
   // There is seldom time for the longer signs that a runner on second needs, so take them.
   if (!horn && cuts.chance(before.baseLayout[1] ? 1 : 0.3))
     showSigns(draft, { live, tired: weariness(before) >= TIRED });
@@ -106,6 +108,31 @@ export const directBuildUp = (
   });
   draft.cue({ t: delivery.release - 1.2, kind: "booth", beat: "windup" });
   crowdWaits(draft, before, ready);
+};
+
+/** How often the picture goes to the umpire brushing the plate, and seconds around the brushing. */
+const BRUSHING_SEEN = 0.3;
+const AROUND_BRUSHING = { before: 1.7, after: 1 };
+/** … and at least so long for the pictures on either side. */
+const BESIDE = 2;
+
+/** Goes to the umpire while he brushes home plate, and then back to what was on. */
+const showBrushing = (draft: ScriptDraft, live: number): void => {
+  if (!draft.brushed) return;
+  const from = Math.max(BESIDE, draft.brushed.from - AROUND_BRUSHING.before);
+  const until = draft.brushed.until + AROUND_BRUSHING.after;
+  if (from > draft.brushed.from || until > live - BESIDE) return;
+  const { shots } = draft;
+  const next = shots.findLast(({ t }) => t <= until)!;
+  // Nothing is on for less than a moment on either side.
+  const kept = shots.filter(({ t }) => t <= from - BESIDE || t >= until + BESIDE);
+  shots.splice(0, shots.length, ...kept);
+  const batter = draft.get("batter").track.playerId;
+  // From the side the hitter doesn't come to, so that nobody stands in front of him.
+  const kind =
+    battingSide(draft.state, batter ?? "") === "R" ? "first_base_side" : "third_base_side";
+  draft.shot({ t: from, kind, subject: null });
+  draft.shot({ ...next, t: until });
 };
 
 /** Seconds of the signs' picture before the first finger, at the least. */

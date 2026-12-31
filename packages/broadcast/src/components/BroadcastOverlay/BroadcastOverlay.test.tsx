@@ -623,6 +623,58 @@ describe("manager decisions", () => {
     expect(dispatch).toHaveBeenCalledWith(action);
   });
 
+  const bench = { kind: "pinch_hitter", candidates, teamIdx: 0, lineupIdx: 3 } as const;
+  const empty = { ...bench, candidates: [] };
+  const prompts: DecisionType[] = [
+    { kind: "steal", ...steal },
+    { kind: "bunt" },
+    { kind: "count30" },
+    { kind: "count02" },
+    { kind: "ibb" },
+    bench,
+    empty,
+  ];
+  it.each(prompts)("skips only the current question for %j", (pendingDecision) => {
+    const { dispatch } = setup({ pendingDecision });
+    press(/^Skip$/i);
+    expect(dispatch.mock.calls).toEqual([[{ type: "skip_decision" }]]);
+  });
+
+  it.each(["balanced", "aggressive", "patient", "contact", "power"] as const)(
+    "uses the %s strategy when the bench is empty",
+    (style) => {
+      const { dispatch } = setup({ pendingDecision: empty });
+      press(new RegExp("^" + style, "i"));
+      expect(dispatch.mock.calls).toEqual([
+        [{ type: "set_pinch_hitter_strategy", payload: style }],
+      ]);
+    },
+  );
+
+  it("holds the countdown during a replay and resumes at the same second", () => {
+    const pendingDecision: DecisionType = { kind: "bunt" };
+    const { update, dispatch } = setup({ pendingDecision });
+    const clock = () =>
+      screen.getByRole("progressbar", { name: /Decision countdown/ }).getAttribute("aria-valuenow");
+    act(() => vi.advanceTimersByTime(2000));
+    const left = clock();
+    expect(left).toBe("8");
+    update(
+      { pendingDecision },
+      {
+        replay: { position: 0.4, onSeek: vi.fn(), rate: 1, onRateChange: vi.fn(), onExit: vi.fn() },
+      },
+    );
+    expect(screen.getByText("timer paused")).toBeVisible();
+    act(() => vi.advanceTimersByTime(11000));
+    expect(clock()).toBe(left);
+    expect(dispatch).not.toHaveBeenCalled();
+    update({ pendingDecision });
+    expect(screen.getByText("auto-skip 8s")).toBeVisible();
+    act(() => vi.advanceTimersByTime(8000));
+    expect(dispatch).toHaveBeenCalledWith({ type: "skip_decision" });
+  });
+
   it("times out only while the decision can be seen", () => {
     const pendingDecision: DecisionType = { kind: "bunt" };
     const { dispatch, update, props } = setup({ pendingDecision });
@@ -631,7 +683,11 @@ describe("manager decisions", () => {
     update({ pendingDecision });
     Object.defineProperty(document, "hidden", { value: true, configurable: true });
     act(() => void document.dispatchEvent(new Event("visibilitychange")));
+    expect(screen.getByText("timer paused")).toBeVisible();
+    const timer = screen.getByRole("progressbar", { name: /Decision countdown/ });
+    const left = timer.getAttribute("aria-valuenow");
     act(() => vi.advanceTimersByTime(30_000));
+    expect(timer).toHaveAttribute("aria-valuenow", left);
     expect(dispatch).not.toHaveBeenCalled();
     Object.defineProperty(document, "hidden", { value: false, configurable: true });
     act(() => void document.dispatchEvent(new Event("visibilitychange")));
@@ -728,7 +784,11 @@ describe("manager decisions", () => {
       { manager: { controls: null, tuning: { ...tuning, spectatorMode: true } } },
     );
     expect(screen.queryByTestId("manager-decision-panel")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Manager" })).toBeNull();
     press("Simulation");
+    expect(screen.getByRole("heading", { name: "Simulation" })).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Substitution" })).toBeNull();
+    expect(screen.getByTestId("manager-decision-tuning-container")).toBeVisible();
     expect(screen.getByTestId("manager-decision-tuning-toggle")).toBeInTheDocument();
     expect(screen.queryByTestId("manager-mode-toggle")).toBeNull();
   });
@@ -925,7 +985,8 @@ describe("controls", () => {
     expect(props.onSettingsChange).toHaveBeenLastCalledWith({ soundOff: true });
     update({}, { settings: { ...DEFAULT_BROADCAST_SETTINGS, sound: 0.4, soundOff: true } });
     expect(screen.getByLabelText("Sound volume")).toHaveValue("0");
-    expect(screen.getByLabelText("Announcers")).toHaveValue("television");
+    expect(screen.getByLabelText("Announcers")).toHaveDisplayValue("BlipIt Broadcast");
+    expect(screen.getByText("Walt and Jim call the game on TV and Radio.")).toBeVisible();
     press("Mute all sound");
     expect(props.onSettingsChange).toHaveBeenLastCalledWith({ sound: 0.4, soundOff: false });
     fireEvent.change(screen.getByLabelText("Sound volume"), { target: { value: "25" } });

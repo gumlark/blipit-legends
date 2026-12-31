@@ -8,6 +8,7 @@ import {
 } from "@blipit/scene3d/renderer/ballpark/practiceGear";
 import type { Seat } from "@blipit/scene3d/renderer/ballpark/stands";
 import type { ZoneHelp } from "@blipit/scene3d/renderer/ballpark/timingFrame";
+import type { Scuff } from "@blipit/scene3d/renderer/ballpark/wear";
 import type { CameraMode } from "@blipit/scene3d/renderer/cameras/CameraRig";
 import { CameraRig } from "@blipit/scene3d/renderer/cameras/CameraRig";
 import { FreeCamera } from "@blipit/scene3d/renderer/cameras/FreeCamera";
@@ -64,6 +65,13 @@ import type { RenderScale } from "../../components/settings";
 import { GraphicsLost } from "../../downloadProblem";
 import { LOADED } from "../../loading";
 import { gateOpen } from "../../timeline/bullpen";
+import {
+  chalkWear,
+  plateAt,
+  type PlateDirt,
+  plateDirt,
+  slideMemory,
+} from "../../timeline/chalkWear";
 import { groundCareAt } from "../../timeline/groundCare";
 import type { SavedPlayerLooks } from "../../timeline/physique";
 import type { PlayScript } from "../../timeline/playScript";
@@ -201,6 +209,9 @@ export class BroadcastScene {
   /** Seconds at the start of a play during which nobody should be missing. */
   readonly settingUp = SETTING_UP;
   private calm: boolean;
+  /** The script whose chalk and plate are on the field. */
+  private worn?: { script: PlayScript; plate: PlateDirt; chalk: Scuff[]; slid: number };
+  private readonly slid = slideMemory();
   private clock = 0;
   private size: readonly [number, number] | null = null;
   private resized = false;
@@ -641,6 +652,18 @@ export class BroadcastScene {
       this.park.turnSign(half);
       this.park.setPlayed(half + Math.min(outs, 2) / 3);
       this.park.tendGround(groundCareAt(frame.script, frame.time));
+      const slid = this.slid(frame.script, frame.time);
+      if (this.worn?.script !== frame.script || this.worn.slid !== slid.length) {
+        // A slide adds to its path several times a second, the rest is worked out once for each play.
+        if (this.worn?.script !== frame.script) {
+          const { before } = frame.script.event;
+          const [chalk, plate] = [chalkWear(before), plateDirt(before)];
+          this.worn = { script: frame.script, plate, chalk, slid: 0 };
+        }
+        this.worn.slid = slid.length;
+        this.park.wearGround([...this.worn.chalk, ...slid]);
+      }
+      this.park.dirtyPlate(...plateAt(frame.script, frame.time, this.worn.plate));
       // The net says where a ball in it is, so it comes before whatever draws or follows that ball.
       const { inNet = null } = frame.script;
       this.park.pushNet(inNet, inNet ? frame.time - inNet.t : 0);

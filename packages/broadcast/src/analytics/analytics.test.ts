@@ -518,6 +518,12 @@ describe("the panels over the picture", () => {
     expect(reports("broadcast_panel")).toEqual([{ panel: "settings", changed: "yes" }]);
   });
 
+  it("distinguishes the main menu from settings over a game", () => {
+    const view = renderHook(() => usePanelReport("menu", DEFAULT_BROADCAST_SETTINGS));
+    view.unmount();
+    expect(reports("broadcast_panel")).toEqual([{ panel: "menu", changed: "no" }]);
+  });
+
   it("reports a camera menu that was closed without a choice", () => {
     const view = open("camera");
     view.rerender({ panel: null, settings: DEFAULT_BROADCAST_SETTINGS });

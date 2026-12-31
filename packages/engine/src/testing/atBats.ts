@@ -37,7 +37,7 @@ export const throwAtBats = (
 ): PitchSeen[] => {
   const seen: PitchSeen[] = [];
   let ready = advance(createGame(setup), { until: "phase" }).game;
-  const { teams } = ready.now;
+  const { teams, ...rest } = { teams: ready.now.teams, ...start };
   for (let atBat = 0; atBat < atBats; atBat++) {
     const { batting } = ready.now;
     const up = atBat % 9;
@@ -45,11 +45,12 @@ export const throwAtBats = (
       ...ready.now,
       ...{ balls: 0, strikes: 0, outs: 0, thrown: [], asked: ["met"], order: null },
       ...{ bases: [null, null, null], score: [0, 0], going: null, inning: 1 },
+      ...rest,
+      // Everybody bats in turn, whatever the teams start with.
       teams: [
         { ...teams[0], up },
         { ...teams[1], up },
       ],
-      ...start,
     };
     let game: Game = { ...ready, now, phase: { at: "between" }, waiting: [] };
     let flight: PitchFlight | null = null;

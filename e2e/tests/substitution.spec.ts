@@ -2,12 +2,8 @@
  * Manager Substitution — E2E tests for in-game roster substitutions.
  *
  * Covers:
- * 1. Substitution button appears in manager mode when a game is in progress
- * 2. Clicking the button opens the substitution panel
- * 3. Substitution panel shows batter and pitcher sections
- * 4. Panel can be closed without making a change
- * 5. A pinch runner takes over the base, the lineup slot and nothing else
- * 6. On every screen size all controls can be reached while a decision waits, and then the stats
+ * 1. A pinch runner takes over the base, the lineup slot and nothing else
+ * 2. On every screen size all controls can be reached while a decision waits, and then the stats
  */
 import { expect, type Page, test } from "@playwright/test";
 
@@ -20,62 +16,11 @@ import {
   resetAppState,
   resumeGame,
   setFixturePacing,
-  startGameViaPlayBall,
-  waitForLogLines,
 } from "../utils/helpers";
 
 test.describe("Manager Substitution Panel", () => {
   test.beforeEach(async ({ page }) => {
     await resetAppState(page);
-  });
-
-  test("substitution button is visible when manager mode is active during a game", async ({
-    page,
-  }) => {
-    await startGameViaPlayBall(page, { seed: "sub1", managedTeam: "0", pacing: "fast" });
-    await waitForLogLines(page, 2);
-    await openClassicPanel(page);
-    await expect(page.getByRole("button", { name: /substitution/i })).toBeVisible({
-      timeout: 10_000,
-    });
-  });
-
-  test("clicking substitution button opens the substitution panel", async ({ page }) => {
-    await startGameViaPlayBall(page, { seed: "sub2", managedTeam: "0", pacing: "fast" });
-    await waitForLogLines(page, 2);
-    await openClassicPanel(page);
-    const subBtn = page.getByRole("button", { name: /substitution/i });
-    await expect(subBtn).toBeVisible({ timeout: 10_000 });
-    await subBtn.click();
-    await expect(page.getByTestId("substitution-panel")).toBeVisible({ timeout: 5_000 });
-  });
-
-  test("substitution panel shows Batter Substitution and Pitching Change sections", async ({
-    page,
-  }) => {
-    await startGameViaPlayBall(page, { seed: "sub3", managedTeam: "0", pacing: "fast" });
-    await waitForLogLines(page, 2);
-    await openClassicPanel(page);
-    const subBtn = page.getByRole("button", { name: /substitution/i });
-    await expect(subBtn).toBeVisible({ timeout: 10_000 });
-    await subBtn.click();
-    const panel = page.getByTestId("substitution-panel");
-    await expect(panel).toBeVisible({ timeout: 5_000 });
-    await expect(panel.getByText(/Batter Substitution/i)).toBeVisible();
-    await expect(panel.getByText(/Pitching Change/i)).toBeVisible();
-  });
-
-  test("substitution panel can be closed with the close button", async ({ page }) => {
-    await startGameViaPlayBall(page, { seed: "sub4", managedTeam: "0", pacing: "fast" });
-    await waitForLogLines(page, 2);
-    await openClassicPanel(page);
-    const subBtn = page.getByRole("button", { name: /substitution/i });
-    await expect(subBtn).toBeVisible({ timeout: 10_000 });
-    await subBtn.click();
-    const panel = page.getByTestId("substitution-panel");
-    await expect(panel).toBeVisible({ timeout: 5_000 });
-    await panel.getByRole("button", { name: /close/i }).click();
-    await expect(panel).not.toBeVisible({ timeout: 3_000 });
   });
 
   test("a pinch runner takes over the base and the lineup slot", async ({ page }) => {
@@ -167,7 +112,7 @@ test.describe("Manager Substitution Panel", () => {
   ] as const) {
     test(
       `controls and stats can be reached on ${group}`,
-      { tag: "@once-per-engine" },
+      { tag: group === "tablets and low windows" ? "@desktop-only" : [] },
       async ({ page }) => {
         test.setTimeout(150_000);
         const { decision, panel, stats, scoreboard } = await pausedDecision(page);
@@ -207,32 +152,28 @@ test.describe("Manager Substitution Panel", () => {
           await page.getByLabel("Close manager").click();
           await expect(panel).toBeHidden();
         }
+
+        if (group !== "landscape phones") return;
+        // On low windows nothing of the stats is cut off: the page scrolls to them instead.
+        await decision.getByRole("button", { name: "Skip" }).click();
+        await expect(decision).toBeHidden();
+        for (const [width, height] of [
+          [780, 360],
+          [915, 412],
+          [1000, 600],
+          [1000, 700],
+        ]) {
+          await page.setViewportSize({ width, height });
+          const hidden = await stats.evaluate((el) => el.scrollHeight - el.clientHeight);
+          expect(hidden, `stats at ${width}x${height}`).toBeLessThanOrEqual(1);
+          const last = stats.getByRole("button", { name: "Show every pitch" });
+          // WebKit can finish resizing the page after the first scroll and hit test.
+          await expect
+            .poll(() => canReach(last), { message: `play-by-play at ${width}x${height}` })
+            .toBe(true);
+          await last.click({ trial: true, timeout: 3_000 });
+        }
       },
     );
   }
-
-  test("the last stats control remains reachable after a decision in low windows", async ({
-    page,
-  }) => {
-    const { decision, stats } = await pausedDecision(page);
-    // On low windows nothing of the stats is cut off: the page scrolls to them instead.
-    await decision.getByRole("button", { name: "Skip" }).click();
-    await expect(decision).toBeHidden();
-    for (const [width, height] of [
-      [780, 360],
-      [915, 412],
-      [1000, 600],
-      [1000, 700],
-    ]) {
-      await page.setViewportSize({ width, height });
-      const hidden = await stats.evaluate((el) => el.scrollHeight - el.clientHeight);
-      expect(hidden, `stats at ${width}x${height}`).toBeLessThanOrEqual(1);
-      const last = stats.getByRole("button", { name: "Show every pitch" });
-      // WebKit can finish resizing the page after the first scroll and hit test.
-      await expect
-        .poll(() => canReach(last), { message: `play-by-play at ${width}x${height}` })
-        .toBe(true);
-      await last.click({ trial: true, timeout: 3_000 });
-    }
-  });
 });

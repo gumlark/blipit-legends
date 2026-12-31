@@ -1,12 +1,22 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { getInitialMusicVolume, getMusicVolumeBeforeMute } from "./musicVolume";
+import { getInitialMusicVolume, getMusicVolumeBeforeMute, readSoundLevel } from "./musicVolume";
 
 afterEach(() => {
   vi.restoreAllMocks();
   localStorage.clear();
 });
 describe("music settings", () => {
+  it.each([
+    ['{"soundOff":true,"sound":0.6}', 0],
+    ['{"sound":0}', 0],
+    ['{"sound":0.6}', 0.6],
+    ['{"sound":2}', 1],
+    ["invalid", 1],
+  ] as const)("reads global Sound on Help from %s", (raw, expected) => {
+    localStorage.setItem("broadcastSettings", raw);
+    expect(readSoundLevel()).toBe(expected);
+  });
   it.each([0, 0.45, 1])("migrates an old alert level of %s only once", (level) => {
     localStorage.setItem("alertVolume", String(level));
     expect(getInitialMusicVolume()).toBe(level);

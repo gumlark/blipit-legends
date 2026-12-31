@@ -1,6 +1,6 @@
 {
   "name": "blipit-legends",
-  "version": "4.3.0",
+  "version": "4.4.0",
   "author": "Gumlark <hello@gumlark.com>",
   "license": "GPL-3.0-only",
   "packageManager": "yarn@4.19.0",
@@ -41,6 +41,7 @@
     "release:check": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/release.ts check",
     "test": "vitest run --reporter=verbose",
     "test:unit": "node scripts/unit-tests.mjs",
+    "plays:save": "SAVE_PLAYS=1 vitest run src/test/plays/saved/savedPlays.integration.test.ts",
     "test:coverage": "node scripts/unit-tests.mjs app --coverage",
     "test:e2e": "yarn build && playwright test",
     "test:e2e:build": "yarn build",

@@ -6,6 +6,12 @@ import type { CreateCustomTeamInput, UpdateCustomTeamInput } from "@storage/type
 import { makePlayer } from "@test/helpers/customTeams";
 import { createTestDb } from "@test/helpers/db";
 
+import {
+  editorReducer,
+  editorStateToCreateInput,
+  hitterBudgetOf,
+  initEditorState,
+} from "../components/CustomTeamEditor/editorState";
 import { makeCustomTeamStore } from "./customTeamStore";
 import { CustomTeamGoneError } from "./errors";
 
@@ -34,6 +40,29 @@ afterEach(async () => {
 });
 
 describe("updateCustomTeam", () => {
+  it("reopens a hitter with the fielding rating saved in the editor", async () => {
+    const id = await store.createCustomTeam(makeInput());
+    const open = async () => {
+      const team = await store.getCustomTeam(id);
+      if (!team) throw new Error("Missing saved team");
+      return initEditorState(team);
+    };
+    const original = await open();
+    expect(original.lineup[0].fielding).toBeUndefined();
+    const adjust = (fielding: number) =>
+      editorReducer(original, {
+        type: "UPDATE_PLAYER",
+        section: "lineup",
+        index: 0,
+        player: { fielding },
+      });
+    expect(hitterBudgetOf(adjust(91).lineup[0]).overCap).toBe(true);
+    const changed = adjust(31);
+    expect(hitterBudgetOf(changed.lineup[0]).overCap).toBe(false);
+    await store.updateCustomTeam(id, { roster: editorStateToCreateInput(changed).roster });
+    expect((await open()).lineup[0]).toMatchObject({ fielding: 31, givenFielding: 31 });
+  });
+
   it("updates name", async () => {
     const id = await store.createCustomTeam(makeInput({ name: "Old Name" }));
     await store.updateCustomTeam(id, { name: "New Name" });

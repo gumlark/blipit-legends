@@ -8,8 +8,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { playEngineGame } from "@test/helpers/engineBroadcast";
 
-import { buildPlayScript } from "../timeline/buildScript";
-import { stageAfter } from "../timeline/stage";
+import { filmWhere } from "./games.testHelper";
 
 const CLOTHES = [
   ["jersey", false],
@@ -83,9 +82,14 @@ const seeTriangle = (front: Front, [a, b, c]: readonly Point[]) => {
   const n = Math.ceil((long / STEP) * 1.5) + 1;
   for (let i = 0; i <= n; i++)
     for (let j = 0; i + j <= n; j++) {
-      const [u, w] = [i / n, j / n];
-      const [x, y, z] = [0, 1, 2].map((k) => a[k] + (b[k] - a[k]) * u + (c[k] - a[k]) * w);
-      see(front, x, y, z);
+      const u = i / n;
+      const w = j / n;
+      see(
+        front,
+        a[0] + (b[0] - a[0]) * u + (c[0] - a[0]) * w,
+        a[1] + (b[1] - a[1]) * u + (c[1] - a[1]) * w,
+        a[2] + (b[2] - a[2]) * u + (c[2] - a[2]) * w,
+      );
     }
 };
 
@@ -135,12 +139,12 @@ beforeAll(async () => {
   looks = PEOPLE.map(() => []);
   const pitches = PEOPLE.map(() => 0);
   for (const seed of [3, 42]) {
-    let stage: Parameters<typeof buildPlayScript>[1]["stage"] = null;
-    for (const entry of await playEngineGame(seed)) {
-      const script = buildPlayScript(entry, { stage, pacing: "realistic" });
-      stage = stageAfter(script);
-      // Those that the bat touched.
-      if (entry.kind !== "pitch" || !script.thrownAt || !entry.recorded?.launch) continue;
+    const contacts = filmWhere(
+      await playEngineGame(seed),
+      (entry) => entry.kind === "pitch" && !!entry.recorded?.launch,
+    );
+    for (const script of contacts) {
+      if (!script.thrownAt) continue;
       PEOPLE.forEach((person, i) => {
         const { role, home, when, stands } = person;
         const actor = script.actors.find((a) => a.role === role)!;
@@ -163,6 +167,7 @@ beforeAll(async () => {
         }
         looks[i].push(compare(drawn, frontOf(engineBody(person, physique.height * 183), home)));
       });
+      if (looks.every((samples) => samples.length === LOOKS)) return;
     }
   }
 });

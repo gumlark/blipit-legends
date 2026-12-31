@@ -66,8 +66,7 @@ const measure = (script: PlayScript, track: ActorTrack, { motion, t0, t1 }: Segm
   const at = (t: number) => jointsOf(sampleActor(track, t).pose);
   const [before, now, after] = [at(release - STEP), at(release), at(t1 - 0.02)];
   const trunk = minus(now.neck_01, now.pelvis);
-  const leanAt = (t: number): number => {
-    const joints = at(t);
+  const leanAt = (joints: typeof now): number => {
     const [, y, z] = minus(joints.neck_01, joints.pelvis);
     return (Math.atan2(z, y) * 180) / Math.PI;
   };
@@ -78,14 +77,14 @@ const measure = (script: PlayScript, track: ActorTrack, { motion, t0, t1 }: Segm
     motion,
     side: track.throws,
     hand: distance(now[`hand_${side}`], before[`hand_${side}`]) / STEP,
-    lean: leanAt(release),
+    lean: leanAt(now),
     raised: 180 - angle(trunk, arm),
     stride: distance(now[side === "l" ? "foot_r" : "foot_l"], at(t0)[`foot_${side}`]) / TALL,
     carried: after.pelvis[2] - now.pelvis[2],
     // The glove side is to the left, +x, of somebody who throws right.
     over: ((Math.atan2(trunk[0], trunk[1]) * 180) / Math.PI) * (side === "r" ? 1 : -1),
     tucked: (now[`hand_${glove}`][1] - now.pelvis[1]) / trunk[1],
-    bow: Math.max(...[0.1, 0.15, 0.2, 0.25, 0.3].map((later) => leanAt(release + later))),
+    bow: Math.max(...[0.1, 0.15, 0.2, 0.25, 0.3].map((later) => leanAt(at(release + later)))),
   };
 };
 
@@ -102,6 +101,7 @@ const deliver = (script: PlayScript, track: ActorTrack, { motion, t0 }: Segment)
     );
   const ball = thrown ? sampleBall(script, t0 + release + 0.001) : null;
   const lifted = Array.from({ length: 20 }, (_, i) => at(top - 0.2 + i * 0.03));
+  const highest = at(top);
   const back = Array.from({ length: 50 }, (_, i) => {
     return at(release + i * 0.015)[front === "foot_l" ? "foot_r" : "foot_l"][1];
   });
@@ -110,7 +110,7 @@ const deliver = (script: PlayScript, track: ActorTrack, { motion, t0 }: Segment)
     height: ball ? ball[1] : NaN,
     high: Math.max(...lifted.map((joints) => joints[glove][1] - joints.head[1])),
     step: at((top + plant) / 2)[front][1],
-    apart: distance(at(top).hand_l, at(top).hand_r),
+    apart: distance(highest.hand_l, highest.hand_r),
     kicked: Math.max(...back),
     drop: Math.max(...back.slice(1).map((y, i) => (back[i] - y) / 0.015)),
   };

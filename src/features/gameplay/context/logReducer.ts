@@ -1,5 +1,3 @@
-import { announce } from "@feat/gameplay/utils/announce";
-
 export type LogAction =
   | { type: "log"; payload: string; preprocessor?: (text: string) => string }
   | { type: "reset" };
@@ -11,7 +9,7 @@ export const logReducer = (
   switch (action.type) {
     case "log": {
       const message = action.payload;
-      announce(message, { preprocessor: action.preprocessor });
+      // The booth owns narration. Log entries can arrive before the booth mounts or switches views.
       return { ...state, announcements: [message, ...state.announcements] };
     }
     case "reset":

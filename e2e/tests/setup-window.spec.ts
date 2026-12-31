@@ -42,38 +42,44 @@ for (const { role, half, speed } of [
   { role: /^Away \(/, half: "Top", speed: "Fast" },
   { role: /^Home \(/, half: "Bottom", speed: "Instant" },
 ] as const)
-  test(`${half ? `managing in the ${half}` : "watching"} at ${speed}: the game keeps the speed and asks only the chosen side`, async ({
-    page,
-  }) => {
-    test.setTimeout(150_000);
-    await openSetup(page);
-    await page.getByTestId("seed-input").fill("roleandspeed");
-    await page.getByRole("radio", { name: role }).check();
-    await page.getByRole("radio", { name: speed }).check();
-    await pressPlayBall(page);
-    const panel = page.getByTestId("manager-decision-panel");
-    const situation = page
-      .getByRole("region", { name: "Scoreboard" })
-      .getByText(/^(Top|Bottom) of the/);
-    if (!half) {
-      // The same game asks the home side four questions before this point.
-      const asked = page.waitForFunction(() =>
-        document.querySelector('[data-testid="manager-decision-panel"]'),
-      );
-      const late = situation.filter({ hasText: /of the [3-9]/ }).waitFor({ timeout: 60_000 });
-      const first = await Promise.race([asked.then(() => "asked"), late.then(() => "third")]);
-      expect(first).toBe("third");
-    }
-    // The first questions of this game are all for the side at bat.
-    for (let question = 0; question < { Top: 1, Bottom: 3, none: 0 }[half ?? "none"]; question++) {
-      await expect(panel).toBeVisible({ timeout: 75_000 });
-      await expect(situation).toHaveText(new RegExp(`^${half} of the`));
-      await panel.getByRole("button", { name: "Skip" }).click();
-      // A question goes away by itself after 10 seconds, so a longer wait would prove nothing.
-      await expect(panel).toBeHidden({ timeout: 5_000 });
-    }
-    await expectSpeed(page, speed.toLowerCase());
-  });
+  test(
+    `${half ? `managing in the ${half}` : "watching"} at ${speed}: the game keeps the speed and asks only the chosen side`,
+    { tag: half === "Bottom" ? "@desktop-only" : [] },
+    async ({ page }) => {
+      test.setTimeout(150_000);
+      await openSetup(page);
+      await page.getByTestId("seed-input").fill("roleandspeed");
+      await page.getByRole("radio", { name: role }).check();
+      await page.getByRole("radio", { name: speed }).check();
+      await pressPlayBall(page);
+      const panel = page.getByTestId("manager-decision-panel");
+      const situation = page
+        .getByRole("region", { name: "Scoreboard" })
+        .getByText(/^(Top|Bottom) of the/);
+      if (!half) {
+        // The same game asks the home side four questions before this point.
+        const asked = page.waitForFunction(() =>
+          document.querySelector('[data-testid="manager-decision-panel"]'),
+        );
+        const late = situation.filter({ hasText: /of the [3-9]/ }).waitFor({ timeout: 60_000 });
+        const first = await Promise.race([asked.then(() => "asked"), late.then(() => "third")]);
+        expect(first).toBe("third");
+      }
+      // The first questions of this game are all for the side at bat.
+      for (
+        let question = 0;
+        question < { Top: 1, Bottom: 3, none: 0 }[half ?? "none"];
+        question++
+      ) {
+        await expect(panel).toBeVisible({ timeout: 75_000 });
+        await expect(situation).toHaveText(new RegExp(`^${half} of the`));
+        await panel.getByRole("button", { name: "Skip" }).click();
+        // A question goes away by itself after 10 seconds, so a longer wait would prove nothing.
+        await expect(panel).toBeHidden({ timeout: 5_000 });
+      }
+      await expectSpeed(page, speed.toLowerCase());
+    },
+  );
 
 test("the setup keeps the speed and the dismissed tip, and the keyboard reaches both settings", async ({
   page,

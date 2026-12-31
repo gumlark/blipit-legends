@@ -1,12 +1,4 @@
-/**
- * Starting Pitcher Selection — E2E tests for the pregame pitcher selector.
- *
- * Covers:
- * 1. Pitcher selector is absent when no team is managed
- * 2. Pitcher selector appears for the managed team in a custom game
- * 3. Selector only shows SP-eligible pitchers (SP or SP/RP roles)
- * 4. Selecting a starter and starting the game applies the chosen pitcher
- */
+/** Follow the selected starter from setup into the game. Eligibility is covered by ExhibitionSetupPage. */
 import { expect } from "@playwright/test";
 
 import {
@@ -47,47 +39,6 @@ test.describe("Starting pitcher selector — Exhibition Setup page", { tag: "@de
   test.beforeEach(async ({ page }) => {
     await resetAppState(page);
     await disableAnimations(page);
-  });
-
-  test("pitcher selector is absent when no team is managed (just watch)", async ({ page }) => {
-    await createAndSaveTeam(page, "SP Test Home 1");
-    await createAndSaveTeam(page, "SP Test Away 1");
-
-    await waitForNewGameDialog(page);
-    await expect(
-      page.getByTestId("new-game-custom-away-team-select").locator("option"),
-    ).toHaveCount(2, { timeout: 5_000 });
-
-    // "None, just watch" is the default; pitcher selector should not appear
-    await expect(page.getByTestId("starting-pitcher-select")).not.toBeVisible();
-  });
-
-  test("pitcher selector appears for the managed team in a custom game", async ({ page }) => {
-    await createAndSaveTeam(page, "SP Test Home 2");
-    await createAndSaveTeam(page, "SP Test Away 2");
-
-    await waitForNewGameDialog(page);
-    await expect(
-      page.getByTestId("new-game-custom-away-team-select").locator("option"),
-    ).toHaveCount(2, { timeout: 5_000 });
-
-    // Select managed away team
-    await page.locator('input[name="managed"][value="0"]').check();
-
-    // Pitcher selector should appear with at least one SP-eligible option.
-    await expect(page.getByTestId("starting-pitcher-select")).toBeVisible({ timeout: 3_000 });
-    const options = page.getByTestId("starting-pitcher-select").locator("option");
-    const count = await options.count();
-    expect(count).toBeGreaterThanOrEqual(1);
-
-    // Every option must be SP or SP/RP — pure RP pitchers must not appear.
-    // Default rosters always include 3 RP relievers; this confirms they are filtered out.
-    const optionTexts = await options.allTextContents();
-    for (const text of optionTexts) {
-      // Option format: "Name (role)" or just "Name" when role is unset.
-      // A pure RP pitcher always renders as "Name (RP)".
-      expect(text).not.toContain("(RP)");
-    }
   });
 
   test("selecting a starter and starting the game applies the chosen pitcher", async ({ page }) => {

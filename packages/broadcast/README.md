@@ -2,6 +2,8 @@
 
 The broadcast layer for BlipIt Legends: timeline scripts, director, announcers, stadium audio, UI overlays, and regression coverage for presenting a simulated game in 3D.
 
+On a game-ending hit with an out on the bases, the booth finishes the tag and winner calls together. The organist remembers at least six selections across inning breaks. Hook slides and pop-up slides mark the hip like other feet-first slides.
+
 The booth reads the same Ink dialogue on Windows and Unix. The parser accepts CRLF and LF before it strips comments, so a checkout can use either line ending.
 
 App routes and gameplay state still live in `src/`; this package reads authoritative game events and renders/presents them.
@@ -39,6 +41,11 @@ They leave the game's speed, replay choices and sound controls alone.
 
 The gear opens a short first page: one level for all sound, speed, announcers, and rows that say what is set and lead to a second page (`settingsPages` in `components/SettingsPanel`). A new setting goes on one of those pages. The first page must fit a phone without scrolling. `sound` and `soundOff` lie on top of the volume of each channel, so read a level with `effectiveVolume`, never from `volumes` alone.
 
+The main menu uses the same `SettingsPanel` with `menu` set, `picture={null}` and no live voice.
+It reads and updates the same preferences through `useBroadcastSettings`. Speed, announcer selection
+and game shortcuts stay in the game. Automatic shows the measured level and pixel count only when
+a scene is running.
+
 The parts of such a panel are in `components/panel`: the heading with its ways back and out, rows (`SelectField`, `SwitchField`, `VolumeField`, `SegmentField`, `ChoiceField`, `PageList`), the card itself and `usePages`, which keeps the focus right between pages. They know nothing about baseball or the broadcast. Batting practice builds its pause menu from them, with the picture and sound rows of `components/settingsFields.tsx` and `QualityField`. Add a new kind of row there, not in one of the panels.
 
 **Camera** has where the picture is taken from: the TV cameras, a seat, or somebody's eyes. The three ways stay on top at one place, and only what is below them changes. It has buttons, so that arrow keys never change a running game. Radio has no picture, and no Camera button.
@@ -70,6 +77,20 @@ To resume voice work, start with the scripts in `src/booth/writer/phrases`. Each
 | Before play | `opening.ts` welcome replies and `pregame.ts` starter and lineup replies                |
 | During play | `breaks.ts` scoreless, quiet and tied breaks, pitching change, pinch hitter and stretch |
 | After play  | `breaks.ts` comeback, one-run final, shutout, starting pitcher and two farewells        |
+
+When no recordings are available, Classic keeps the play log and releases the next pitch.
+TV and Radio keep caption timing while waiting for recordings or a downloaded studio pack.
+None of these views automatically reads the play log or captions with the browser's voice.
+
+Walt and Jim can talk about the thermos in extra innings or a cracked voice after a home run.
+In recorded mode the booth needs every reply before it starts an exchange. Mark new occasional
+lines as `rare` so they stay out of the starter. The starter has a 5 MB limit. The full set of
+originals, including the starter and both lists, has a 45 MB limit. Alternate takes have a
+separate 36 MB limit.
+
+In Classic, the pitch waits for the voices. Allow at least 18 pitches without a play after a
+conversation before starting another between pitches. Short comments on the game can still
+come sooner. The 3D broadcast keeps its three-pitch gap.
 
 Check [the recording guide](../../scripts/broadcast/voices/recorded/README.md) before making takes.
 The manifest counts installed performances. A writer test with a simulated recording only checks
@@ -171,6 +192,7 @@ On a tipped fly, the first glove touch lets runners leave. Wait for control befo
 - They set off a few seconds into a break, when the sides have mostly changed over, and never make anybody wait. The last of them is gone before the pitcher comes set. Where a break is too short for that, they stay in and the dirt is simply raked. The same goes for every break at Brisk and Fast.
 - Players and umpires have the way. The hose and the cart step aside (`keepApart` with `movable`). Whoever pulls a mat has more to keep clear: `timeline/clearMats.ts` looks for the cheapest way round everybody for him, the ropes and the mat at once, and tries setting off a little sooner or later if that is easier. It runs as a break begins, so keep it quick.
 - Before a game the dirt starts without any chalk. Two carts lay the foul lines toward home and a third the runner's lane. For each batter's box somebody lays a stencil down, walks round it with a can of chalk and lifts it off. The catcher's box is done before anybody tunes in, because the stencils would overlap. The plate umpire waits on the grass until both batter's boxes are done.
+- `plateDirt` says when home plate is due: before every half inning after the first, and during one once four batters or a run have been over it, before the next hitter's first pitch. It reads the lines of the play-by-play, so a reopened game agrees. `timeline/brushPlate.ts` then sends the plate umpire round to the front of it. He brushes it with his back to the field and is at his post again long before the pitch, so it never holds up the game. The catcher keeps the ball until he is out of the way, and nobody warms up over him. `script.brushed` says when the brush is at work, and the drawing takes the dirt off by it. Where waits are cut short he does it out of sight. Often the picture goes to him.
 - Chalk is only ever where somebody has laid it: `groundCare.ts` works it out from where the cart or the person is, and `groundsCrew.integration.test.ts` checks that it is within an arm's length of the hand. Don't switch a whole line on at once.
 - Everybody goes through the dugout steps in turn. Check the times in `loosenUp.test.ts` when a job gets longer.
 - `onMat` in the same file says whether somebody stands on a mat; `groundsCrew.integration.test.ts` checks a whole game with it.
