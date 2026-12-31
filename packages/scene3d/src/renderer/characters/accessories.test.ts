@@ -5,7 +5,7 @@ import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.j
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
-import { crossing } from "./accessoryFit.testHelper";
+import { clearNape, contactLining, crossing, pressContacts } from "./accessoryFit.testHelper";
 import { assemble } from "./assemble";
 import {
   type CharacterAssets,
@@ -22,21 +22,14 @@ import { Shirt } from "./features/shirt";
 import { withoutHair } from "./features/skull";
 import { unsettleHead } from "./head";
 import people from "./people.json";
-import { RIG_BONES } from "./rig";
+import { RIG_BONES, ZONES } from "./rig";
 import { applyShapes } from "./shape";
 import { HAT_GAP, HatLining, remembered, SKULL, tuckUnder } from "./tuck";
 
 const bytes = (url: string) => new Uint8Array(readFileSync("public" + url)).buffer;
 let assets: CharacterAssets;
 const levels: Level[] = ["near", "mid", "far"];
-const styles = [
-  "sunglasses-wrap",
-  "sunglasses-flat",
-  "glasses-clear",
-  "bandana",
-  "headband-narrow",
-  "headband-wide",
-];
+const styles = ["sunglasses-wrap", "sunglasses-flat", "glasses-clear", "bandana", "headband-wide"];
 const load = async (name: string, level: Level) => {
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
   const data = bytes(`/broadcast/characters/${name}-${level}.glb`);
@@ -146,37 +139,45 @@ describe.each(levels)("player accessories at %s", (level) => {
     }
   });
 
-  it.each(styles)("%s clears the cap and both ear flap sides", async (style) => {
-    const { parts } = await load(style, level);
-    const kit = assets.levels.get(level)!;
-    const cap = kit.get("cap")!,
-      helmet = kit.get("helmet")!;
-    for (const p of parts) {
-      expect(crossing(fitted(p, "under_cap"), cap)).toBeNull();
-      const under = fitted(p, "under_helmet");
-      expect(crossing(under, helmet)).toBeNull();
-      expect(
-        crossing(under, { ...helmet, position: helmet.position.map((v, i) => (i % 3 ? v : -v)) }),
-      ).toBeNull();
-    }
-    if (style.includes("glasses")) {
-      // Moving it a few millimetres down must touch the bill.
-      const perched = parts.map((p) => fitted(p, "on_brim"));
-      for (const p of perched) expect(crossing(p, cap)).toBeNull();
-      expect(
-        perched.some((p) =>
-          crossing(
-            { ...p, position: p.position.map((v, i) => (i % 3 === 1 ? v - 0.004 : v)) },
-            cap,
+  it.each(styles)(
+    "%s clears the cap, both ear flap sides and both catchers with cages",
+    async (style) => {
+      const { parts } = await load(style, level);
+      const kit = assets.levels.get(level)!;
+      const cap = kit.get("cap")!,
+        helmet = kit.get("helmet")!;
+      for (const p of parts) {
+        expect(crossing(fitted(p, "under_cap"), cap)).toBeNull();
+        if (style.includes("glasses")) expect(crossing(fitted(p, "wide"), cap)).toBeNull();
+        const under = fitted(p, "under_helmet");
+        for (const n of ["catcher_helmet", "mask", "hockey_shell", "hockey_cage"]) {
+          expect(crossing(under, kit.get(n)!), n).toBeNull();
+        }
+        expect(crossing(under, helmet)).toBeNull();
+        expect(
+          crossing(under, { ...helmet, position: helmet.position.map((v, i) => (i % 3 ? v : -v)) }),
+        ).toBeNull();
+      }
+      if (style.includes("glasses")) {
+        // Moving it a few millimetres down must touch the bill.
+        const perched = parts.map((p) => fitted(p, "on_brim"));
+        for (const p of perched) expect(crossing(p, cap)).toBeNull();
+        expect(
+          perched.some((p) =>
+            crossing(
+              { ...p, position: p.position.map((v, i) => (i % 3 === 1 ? v - 0.004 : v)) },
+              cap,
+            ),
           ),
-        ),
-      ).toBe(true);
-    }
-  });
+        ).toBe(true);
+      }
+    },
+  );
 
   it.each(styles)("%s fits every head and leaves the eyes unobstructed", async (style) => {
     const { parts } = await load(style, level);
     const lining = liningOf(parts);
+    const contacts = contactLining(lining, !style.includes("glasses"));
     for (const [name, face] of assets.faces) {
       for (const head of [
         face.heads.get(level)!,
@@ -186,8 +187,8 @@ describe.each(levels)("player accessories at %s", (level) => {
         ),
       ]) {
         if (!head) continue;
-        const v = tuckUnder(head.position, lining, HAT_GAP[level]);
-        expect(outside(v, lining), name).toBe(0);
+        const v = pressContacts(head.position, contacts, 0.0015);
+        expect(outside(v, lining, 1.64), name).toBe(0);
       }
       for (const side of [-1, 1]) {
         const near = face.heads.get("near")!;
@@ -202,92 +203,202 @@ describe.each(levels)("player accessories at %s", (level) => {
       for (const { parts: glasses } of sets.slice(0, 3)) {
         for (const { parts: cloth } of sets.slice(3)) {
           for (const p of glasses) {
-            expect(crossing(fitted(p, target), fitted(cloth[0], target)), target).toBeNull();
+            const fabric = fitted(cloth[0], target);
+            expect(crossing(fitted(p, target), fabric), target).toBeNull();
+            if (target !== "under_helmet")
+              expect(crossing(fitted(p, "wide"), fabric), target).toBeNull();
           }
         }
       }
     }
   });
 
-  it("fits generated hair and beards on all faces", async () => {
-    const outfit = { paints: {} } as never;
-    const jersey = assemble(
-      assets.levels.get("near")!,
-      [{ part: "jersey" }, { part: "collar" }],
-      outfit,
-      {},
-      true,
-    );
-    const shirt = new Shirt(jersey);
-    const kit = assets.levels.get(level)!;
-    const lenses = await load("sunglasses-wrap", level);
-    const band = await load("bandana", level);
-    const beards = ["full", "long", "goatee", "short", "chinstrap", "mustache"] as const;
-    for (const h of ["helmet", "cap"]) {
-      const worn = [...lenses.parts, ...band.parts].map((p) => fitted(p, "under_" + h));
-      const lining = liningOf([...worn, kit.get(h)!]);
-      const guard = liningOf(worn);
-      const tie = worn[worn.length - 1];
-      let tailDepth = -Infinity;
-      if (h === "helmet") {
-        const z = Array.from(tie.position).filter(
-          (_, i) => i % 3 === 2 && tie.position[i - 1] < 1.64,
-        );
-        tailDepth = Math.max(...z);
-        expect(tailDepth).toBeLessThan(-0.03);
-      }
-      const hat = { lining, gap: HAT_GAP[level], helmet: false };
-      const comb = { lining: remembered(lining), gap: hat.gap, open: h === "cap" };
-      for (const [j, [name, face]] of [...assets.faces].entries()) {
-        const head = withoutHair((face.cropped ?? face.heads).get(level)!);
-        const skin = assemble(
-          new Map([["head", head]]),
-          [{ part: "head" }],
-          outfit,
-          {},
-          false,
-          hat,
-        );
-        // Cover every head in both hats, rotating through the style pairs.
-        const i = (j + Number(h === "cap") * 3) % HAIR_STYLES.length;
-        const hair = HAIR_STYLES[i];
-        const grown = atOnce(
-          growHair({
-            skin,
-            features: { hair, hairLength: 1, beard: beards[i] },
-            hairColor: 0x332211,
-            level,
-            quality: "high",
-            hat: comb,
-            shirt,
-          }),
-        );
-        for (const piece of [grown.hair, grown.beard]) {
-          if (!piece) continue;
-          const points = unsettleHead(piece.geometry.attributes.position.array as Float32Array);
-          // Paths are tucked before growing. Check their actual ribbon edges once spread.
-          const fitted = tuckUnder(points, guard, 0.003);
-          // Hair below the skull can hang past a tie. Here the clearance is in
-          // depth at the nape instead of along a ray through the player's shoulder.
-          if (h === "helmet") {
-            let nearest = Infinity;
-            for (let k = 0; k < fitted.length; k += 3) {
-              if (fitted[k + 1] < 1.64 && fitted[k + 1] > 1.58 && Math.abs(fitted[k]) < 0.056) {
-                fitted[k + 2] = Math.max(fitted[k + 2], -0.03);
-                nearest = Math.min(nearest, fitted[k + 2]);
-              }
-            }
-            expect(nearest).toBeGreaterThan(tailDepth);
-          }
-          expect(
-            outside(fitted, guard, 1.64),
-            [name, h, hair, piece === grown.hair ? "hair" : "beard"].join(" "),
-          ).toBe(0);
-          piece.geometry.dispose();
+  it("covers the crown up to the pole and turns the sweatband back into the forehead", async () => {
+    const {
+      parts: [cloth],
+    } = await load("bandana", level);
+    for (const target of ["bare", "under_cap", "under_helmet"]) {
+      const cap = liningOf([fitted(cloth, target)]);
+      for (const height of [0.1, 0.6, 1, 4]) {
+        for (let i = 0; i < 24; i++) {
+          const a = (i * Math.PI) / 12;
+          expect(cap.reach(Math.cos(a), height, Math.sin(a))).toBeLessThan(0.13);
         }
-        skin.dispose();
       }
+      expect(cap.reach(0, 1, 0)).toBeGreaterThan(0.045);
     }
-    jersey.dispose();
+    const {
+      parts: [band],
+    } = await load("headband-wide", level);
+    const front = forward(band, 0, 1.755),
+      upper = forward(band, 0, 1.786);
+    expect(front - upper).toBeGreaterThan(0.01);
+    expect(front - upper).toBeLessThan(0.018);
+    // At the lower rear edge a close crop exposes any extra stand-off.
+    const back = liningOf([band]).reach(0, 1.72 - SKULL[1], -0.09);
+    expect(back).toBeGreaterThan(0.093);
+    expect(back).toBeLessThan(0.104);
   });
+
+  it.each(["helmet", "cap", "catcher_helmet", "hockey_shell"])(
+    "fits hair and beards under %s",
+    async (h) => {
+      const outfit = { paints: {} } as never;
+      const jersey = assemble(
+        assets.levels.get("near")!,
+        [{ part: "jersey" }, { part: "collar" }],
+        outfit,
+        {},
+        true,
+      );
+      const shirt = new Shirt(jersey);
+      const kit = assets.levels.get(level)!;
+      const sets = await Promise.all(styles.map((style) => load(style, level)));
+      const beards = ["full", "long", "goatee", "short", "chinstrap", "mustache"] as const;
+      const rigid = h !== "cap";
+      const kitParts = [kit.get(h)!];
+      if (h === "catcher_helmet") kitParts.push(kit.get("mask")!);
+      if (h === "hockey_shell") kitParts.push(kit.get("hockey_cage")!);
+      const edges = ["construction-male-08", "sports-male-03", "male-adult-10"];
+      for (const [j, [name, face]] of [...assets.faces].entries()) {
+        const edge = edges.includes(name);
+        if (!edge && kitParts.length === 2) continue;
+        const head = withoutHair((face.cropped ?? face.heads).get(level)!);
+        // Rotate through the styles on every face. On the width extremes
+        // check all three frames with short and long hair in every kit.
+        const i = (j + Number(h === "cap") * 3) % HAIR_STYLES.length;
+        for (const pair of edge ? [0, 1, 2] : [j % 3]) {
+          const broad = name === "male-adult-10" || name === "sports-male-03";
+          const arms = rigid ? "under_helmet" : broad ? "wide" : "bare";
+          const glasses = sets[pair].parts.map((p) => fitted(p, arms));
+          const cloth = sets[3 + (pair % 2)].parts.map((p) =>
+            fitted(p, rigid ? "under_helmet" : "under_cap"),
+          );
+          const worn = [...glasses, ...cloth];
+          const lining = liningOf([...worn, ...kitParts]);
+          const guard = liningOf(worn);
+          const tie = cloth[1];
+          let tailDepth = -Infinity;
+          if (rigid && tie) {
+            // Below the neck the tails and hair both angle back. Compare them
+            // in a plane with the same slope to detect crossing along their length.
+            for (let k = 0; k < tie.position.length; k += 3) {
+              const y = tie.position[k + 1];
+              if (y < 1.64)
+                tailDepth = Math.max(tailDepth, tie.position[k + 2] + 0.63 * (1.65 - y));
+            }
+            expect(Number.isFinite(tailDepth)).toBe(true);
+            expect(tailDepth).toBeLessThan(-0.01);
+          }
+          const hat = { lining, gap: HAT_GAP[level], helmet: false };
+          const comb = { lining: remembered(lining), gap: hat.gap };
+          const skin = assemble(
+            new Map([["head", head]]),
+            [{ part: "head" }],
+            outfit,
+            {},
+            false,
+            hat,
+          );
+          for (const hair of edge ? (["buzz", "straight"] as const) : [HAIR_STYLES[i]]) {
+            const grown = atOnce(
+              growHair({
+                skin,
+                features: { hair, hairLength: 1, beard: beards[i] },
+                hairColor: 0x332211,
+                level,
+                quality: "high",
+                hat: comb,
+                shirt,
+              }),
+            );
+            for (const piece of [grown.hair, grown.beard]) {
+              if (!piece) continue;
+              const points = unsettleHead(piece.geometry.attributes.position.array as Float32Array);
+              // Paths are tucked before growing. Check their actual ribbon edges once spread.
+              const tucked = tuckUnder(points, guard, 0.003);
+              // Hair below the skull can hang past a tie. Here the clearance is in
+              // depth at the nape instead of along a ray through the player's shoulder.
+              if (rigid && tie) {
+                clearNape(tucked);
+                let nearest = Infinity;
+                for (let k = 0; k < tucked.length; k += 3) {
+                  if (tucked[k + 1] < 1.64 && tucked[k + 1] > 1.58 && Math.abs(tucked[k]) < 0.056) {
+                    nearest = Math.min(nearest, tucked[k + 2] + 0.63 * (1.65 - tucked[k + 1]));
+                  }
+                }
+                expect(nearest).toBeGreaterThan(tailDepth);
+              }
+              expect(
+                outside(tucked, guard, 1.64),
+                [name, h, hair, piece === grown.hair ? "hair" : "beard"].join(" "),
+              ).toBe(0);
+              piece.geometry.dispose();
+            }
+          }
+          skin.dispose();
+        }
+      }
+      jersey.dispose();
+    },
+    90000,
+  );
 });
+/** Sample at lid height, not through the centre of the eyeball behind the lid. */
+function forward(part: PartGeometry, x: number, y: number) {
+  const ray = new Ray(new Vector3(x, y, 0.26), new Vector3(0, 0, -1));
+  const a = new Vector3(),
+    b = new Vector3(),
+    c = new Vector3(),
+    hit = new Vector3();
+  let front = -Infinity;
+  for (let i = 0; i < part.index.length; i += 3) {
+    a.fromArray(part.position, 3 * part.index[i]);
+    b.fromArray(part.position, 3 * part.index[i + 1]);
+    c.fromArray(part.position, 3 * part.index[i + 2]);
+    if (ray.intersectTriangle(a, b, c, false, hit)) front = Math.max(front, hit.z);
+  }
+  return front;
+}
+
+it.each(styles.slice(0, 3))(
+  "%s follows the cheeks and sits 12 to 14 mm ahead of the lids",
+  async (style) => {
+    const {
+      parts: [frame, lens],
+    } = await load(style, "near");
+    for (const side of [-1, 1]) {
+      const at = (x: number) => forward(lens, side * x, 1.719);
+      const centre = at(0.033);
+      const outer = at(0.055);
+      // The innermost pad point must reach the bare nose before compression.
+      let pad = new Vector3(0, 0, Infinity);
+      for (let i = 0; i < frame.count; i++) {
+        const point = new Vector3().fromArray(frame.position, i * 3);
+        if (ZONES[frame.zone[i]] === "pad" && point.x * side > 0 && point.z < pad.z) pad = point;
+      }
+      expect(pad.z).toBeGreaterThan(0.15);
+      expect(centre - outer).toBeGreaterThan(0.009);
+      expect(centre - at(0.061)).toBeGreaterThan(0.016);
+      for (const [name, face] of assets.faces) {
+        const head = face.heads.get("near")!;
+        expect(pad.z, name).toBeLessThanOrEqual(forward(head, pad.x, pad.y));
+        const gap = centre - forward(head, side * 0.033, 1.719);
+        expect(gap, name).toBeGreaterThanOrEqual(0.0119);
+        expect(gap, name).toBeLessThanOrEqual(0.0141);
+      }
+      // Measure the inner side of the arm above the ear, away from hinge pins.
+      const temple = (p: PartGeometry) => {
+        let inner = Infinity;
+        for (let i = 0; i < p.count; i++) {
+          const [x, y, z] = p.position.subarray(3 * i, 3 * i + 3);
+          if (x * side > 0 && z > 0.065 && z < 0.086 && y > 1.72) inner = Math.min(inner, x * side);
+        }
+        return inner;
+      };
+      expect(temple(frame)).toBeGreaterThan(0.074);
+      expect(temple(frame)).toBeLessThan(0.079);
+      expect(temple(fitted(frame, "wide")) - temple(frame)).toBeCloseTo(0.006, 3);
+    }
+  },
+);

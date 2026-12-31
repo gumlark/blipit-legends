@@ -34,59 +34,68 @@ def tube(mesh, path, radii, sides, up, loop=False, zone="cage"):
             )
 
 
-def surface(x, y, wrap):
-    # A continuous optical surface, with more curvature at the shield's wings.
-    bend, wing = (0.0053, 2.4e-7) if wrap else (0.0030, 1.3e-7)
-    z = 191 - bend * x**2 - wing * x**4 - 0.003 * (y - 1700) ** 2
-    p = np.stack([x, y, z], axis=-1)
+# Brow and cheek sections across the 35 near heads, from centre to hinge.
+# At the pupil (x = 33), the lids are at z = 150 and the lens is at 163.
+X = [0, 10, 20, 33, 45, 55, 60, 65, 69, 72]
+BEND = {
+    "wrap": PchipInterpolator(X, [174, 170, 165, 163, 158, 151, 146, 137, 126, 116]),
+    "flat": PchipInterpolator(X, [173, 169, 164, 163, 159, 151, 144, 134, 122, 112]),
+    "clear": PchipInterpolator(X, [173, 169, 164, 163, 158, 151, 143, 133, 121, 111]),
+}
+
+
+def surface(style, x, y):
+    curve = BEND[style]
+    # Cant the upper edge over the brow. Keep the optical axis level.
+    h = (y - 1719) / 20
+    z = curve(abs(x)) + 2 * h + 2.5 * h * h
     n = np.stack(
-        [2 * bend * x + 4 * wing * x**3, 0.006 * (y - 1700), np.ones_like(x)], axis=-1
+        [-np.sign(x) * curve(abs(x), 1), -0.1 - 0.25 * h, np.ones_like(x)], axis=-1
     )
-    return p, unit(n)
+    return np.stack([x, y, z], axis=-1), unit(n)
 
 
 def shield(frame, lenses, lod, sides):
-    # The bottom edge comes back up in the centre to clear the nose.
-    stations = [0, 5, 10, 16, 22, 36, 53, 66, 74, 78, 80]
-    top = [1725, 1725, 1725, 1725, 1725, 1725, 1724, 1723, 1722, 1721, 1719]
-    bottom = [1707, 1706, 1699, 1686, 1679, 1676, 1677, 1682, 1691, 1701, 1711]
+    stations = [0, 5, 10, 16, 22, 36, 53, 61, 66, 69, 71]
+    top = [1740, 1740, 1740, 1740, 1740, 1740, 1738, 1735, 1732, 1730, 1729]
+    bottom = [1723, 1722, 1716, 1704, 1698, 1696, 1697, 1700, 1706, 1712, 1721]
     half = [
-        np.linspace(0, 80, 27),
-        np.linspace(0, 80, 15),
-        np.array([0, 7, 16, 23, 42, 62, 74, 80]),
+        np.linspace(0, 71, 29),
+        np.linspace(0, 71, 16),
+        np.array([0, 7, 16, 23, 41, 57, 65, 71]),
     ][lod]
     x = np.r_[-half[:0:-1], half]
     heights = [PchipInterpolator(stations, edge)(abs(x)) for edge in [bottom, top]]
     rows = [6, 4, 2][lod]
     y = np.linspace(*heights, rows)
-    p, n = surface(np.broadcast_to(x, y.shape), y, True)
+    p, n = surface("wrap", np.broadcast_to(x, y.shape), y)
     lenses.add("metal", p.reshape(-1, 3), grid(rows, len(x)), n.reshape(-1, 3))
-    tube(frame, p[-1], (3.1, 2.7), sides, [0, 1, 0])
+    tube(frame, p[-1], (2.65, 2.3), sides, [0, 1, 0])
     bridge = np.array(
         [-20, -15, -9, -5, 0, 5, 9, 15, 20] if lod < 2 else [-20, -9, 0, 9, 20]
     )
-    path = surface(bridge, PchipInterpolator(stations, bottom)(abs(bridge)), True)[0]
-    tube(frame, path, (2.1, 3.0), sides, [0, 0, 1])
+    path = surface("wrap", bridge, PchipInterpolator(stations, bottom)(abs(bridge)))[0]
+    tube(frame, path, (1.9, 2.25), sides, [0, 0, 1])
 
 
-def twin(frame, lenses, lod, sides, clear):
-    # Rounded square prescription rims and a wider, pitched sunglass aperture.
-    steps = [40, 22, 12][lod]
-    rings = [4, 2, 1][lod]
+def twin(frame, lenses, lod, sides, style):
+    clear = style == "clear"
+    steps = [44, 24, 12][lod]
+    rings = [5, 3, 1][lod]
     t = np.arange(steps) * 2 * np.pi / steps
 
     def rounded(a):
-        return np.sign(a) * abs(a) ** (0.67 if clear else 0.59)
+        return np.sign(a) * abs(a) ** (0.72 if clear else 0.62)
 
     wide = rounded(np.cos(t))
     high = rounded(np.sin(t))
-    x = (41 if clear else 43) + (31 if clear else 34) * wide + high * 1.8
-    y = 1701 + (19 if clear else 21) * high + wide * (1.5 if clear else 3.5)
+    x = (37 if clear else 38) + (26.5 if clear else 28) * wide + high * 1.1
+    y = 1718 + (17 if clear else 18.5) * high + wide * (1.5 if clear else 2.5)
     outline = np.column_stack([x, y])
     centre = outline.mean(0)
     xy = centre + np.linspace(1 / rings, 1, rings)[:, None, None] * (outline - centre)
     points = np.vstack([centre, xy.reshape(-1, 2)])
-    p, n = surface(*points.T, False)
+    p, n = surface(style, *points.T)
     k = np.arange(steps)
     faces = np.column_stack([k * 0, k + 1, (k + 1) % steps + 1])
     if rings > 1:
@@ -97,129 +106,121 @@ def twin(frame, lenses, lod, sides, clear):
     for side in [-1, 1]:
         sign = [side, 1, 1]
         lenses.add("metal", p * sign, faces[:, ::side], n * sign)
-        r = (1.9 if clear else 2.6) + (high + 1) * 0.40
-        tube(
-            frame,
-            p[-steps:] * sign,
-            np.column_stack([r, 1.15 * r]),
-            sides,
-            [0, 0, 1],
-            True,
-        )
-    tube(
-        frame,
-        [
-            [-12, 1705, 190],
-            [-6, 1709, 191],
-            [0, 1710, 191],
-            [6, 1709, 191],
-            [12, 1705, 190],
-        ],
-        (2.9, 2.5),
-        sides,
-        [0, 1, 0],
-    )
-
-
-def arms(frame, lod, sides, wrap, clear, helmet=False):
-    start = [78, 1719, 147] if wrap else [72, 1713, 172] if clear else [76, 1716, 169]
-    # Taper behind the hinge, then curl down just behind the top of the ear.
-    arm = [
-        start,
-        [81, 1718, 142 if wrap else 163],
-        [85, 1718, 131 if wrap else 150],
-        [87, 1718, 121],
-        [89, 1718, 100],
-        [87, 1717, 76],
-        [86, 1715, 55],
-        [85, 1712, 43],
-        [84, 1707, 30],
-        [82, 1700, 21],
-        [81, 1699, 19],
+        r = np.full_like(high, 1.58) if clear else 2.35 + (high + 1) * 0.32
+        tube(frame, p[-steps:] * sign, np.column_stack([r, r]), sides, [0, 0, 1], True)
+    bridge = [
+        [-11, 1723, 169],
+        [-6, 1726, 173],
+        [0, 1727, 174],
+        [6, 1726, 173],
+        [11, 1723, 169],
     ]
-    if helmet:
-        # Curve in ahead of the padded ear flap, then back out at the ear.
-        for point, x in zip(arm[1:7], [78, 77, 77, 79, 84, 86]):
-            point[0] = x
-            if lod == 2:
-                point[1] -= 3
-    widths = [4, 6, 6, 5, 4, 3.4, 3.2, 3.3, 3.4, 3, 1.4]
-    keep = [range(len(arm)), [0, 1, 2, 4, 6, 8, 10], [0, 1, 4, 6, 10]][lod]
+    tube(frame, bridge, (1.65, 1.65) if clear else (2.5, 2.2), sides, [0, 1, 0])
+
+
+def rests(frame, lod, sides, style):
+    # Small integral pads. Start inside the rim and turn in alongside the
+    # nasal bridge, with a wider contact patch and a rolled-off end.
     for s in [-1, 1]:
-        path = np.array(arm)[list(keep)] * [s, 1, 1]
-        tube(
-            frame,
-            path,
-            [(2.4, widths[i] * (0.78 if clear else 1)) for i in keep],
-            sides,
-            [0, 1, 0],
-        )
-        # Short rubber nose rests sit behind the optical surface.
+        start = [9, 1717, 171] if style == "wrap" else [10, 1718, 169]
+        path = [
+            start,
+            [11, 1717, 164],
+            [9.7, 1715, 158],
+            [9.6, 1711, 154.2],
+            [10.2, 1709, 154.8],
+        ]
+        section = [(1.45, 1.5), (1.4, 1.4), (2.7, 1.6), (2.5, 1.7), (1.1, 1.15)]
+        if lod == 2:
+            path, section = path[::2], section[::2]
+        tube(frame, np.array(path) * [s, 1, 1], section, sides, [1, 0, 0], zone="pad")
+
+
+def arms(frame, lod, sides, style, fit):
+    # Start in the actual lens rim, then arch above the ear and hook inward.
+    turn = {
+        "wrap": [70, 1729, 122],
+        "flat": [65, 1727, 134],
+        "clear": [62.8, 1726, 139],
+    }[style]
+    path = np.array(
+        [
+            turn,
+            [70, 1729, 121],
+            [72, 1729, 109],
+            [74, 1729, 98],
+            [77, 1729, 84],
+            [79, 1729, 70],
+            [80, 1728, 56],
+            [80, 1726, 44],
+            [79, 1721, 33],
+            [77, 1712, 24],
+            [76, 1706, 19],
+            [75, 1705, 17],
+        ],
+        float,
+    )
+    if style == "wrap":
+        path[1] = [71, 1728, 117]
+        path[2] = [72, 1727, 106]
+    if fit == "wide":
+        path[1:, 0] += [1, 3, 5, 6, 6, 6, 6, 6, 6, 6, 6]
+    elif fit == "under_helmet":
+        path[1:, 0] = [68, 69, 70, 72, 74, 76, 77, 76, 74, 73, 72]
+        if lod == 2:
+            path[7:, 0] -= [3, 5, 7, 8, 9]
+    elif fit == "on_brim":
+        path[1:, 0] = [74, 77, 79, 81, 82, 83, 83, 83, 82, 82, 82]
+    widths = [3.5, 4.4, 4.5, 4, 3.4, 3, 2.8, 2.9, 3.2, 3.2, 2.7, 1.25]
+    keep = [range(len(path)), [0, 1, 2, 4, 6, 8, 10, 11], [0, 2, 5, 7, 11]][lod]
+    for side in [-1, 1]:
+        line = path[list(keep)] * [side, 1, 1]
+        dims = [(1.75, widths[i] * (0.76 if style == "clear" else 1)) for i in keep]
+        tube(frame, line, dims, sides, [0, 1, 0])
         if lod < 2:
-            pad = [
-                [s * 9, 1702, 188],
-                [s * 12, 1701, 186],
-                [s * 15, 1695, 184],
-                [s * 18, 1690, 184],
-            ]
-            tube(frame, pad, (2.6, 3.6), sides, [1, 0, 0], zone="pad")
-            hinge = path[2].copy()
+            hinge = line[2]
             tube(
                 frame,
-                [hinge, hinge + [s * 3.0, 0, 0]],
-                (1.9, 1.9),
+                [hinge, hinge + [side * 2.2, 0, 0]],
+                (1.45, 1.45),
                 sides,
                 [0, 1, 0],
                 zone="metal",
             )
 
 
-def seat(parts):
-    """The pupil centres are 1718–1720 mm high. Tip the temples toward the ears."""
-    for part in parts.values():
-        for _, p, _ in part.parts:
-            z = p[:, 2]
-            p[:, 1] += 7 + 8.5 * np.clip((z - 55) / 80, 0, 1)
-            p[:, 2] -= 11 * np.clip((z - 62) / 70, 0, 1)
-
-
 def build():
-    for style, tint in [
+    for name, tint in [
         ("sunglasses-wrap", (0.009, 0.127, 0.21)),
         ("sunglasses-flat", (0.18, 0.043, 0.009)),
         ("glasses-clear", (0.75, 0.91, 1.0)),
     ]:
-        wrap = style == "sunglasses-wrap"
-        clear = style == "glasses-clear"
+        style = name.split("-")[-1]
+        clear = style == "clear"
         for lod, level in enumerate(LEVELS):
-            frame, lenses = Mesh(), Mesh()
-            sides = [8, 6, 4][lod]
-            if wrap:
-                shield(frame, lenses, lod, sides)
+            base, lenses = Mesh(), Mesh()
+            sides = [8, 6, 3][lod]
+            if style == "wrap":
+                shield(base, lenses, lod, sides)
             else:
-                twin(frame, lenses, lod, sides, clear)
-            tucked = deepcopy(frame)
-            arms(frame, lod, sides, wrap, clear)
-            arms(tucked, lod, sides, wrap, clear, True)
-            parts = {"glasses_frame": frame, "glasses_lens": lenses}
+                twin(base, lenses, lod, sides, style)
+            rests(base, lod, sides, style)
+            variants = {}
+            for fit in ["default", "wide", "under_helmet", "on_brim"]:
+                frame = deepcopy(base)
+                arms(frame, lod, sides, style, fit)
+                parts = {"glasses_frame": frame, "glasses_lens": lenses}
+                if fit == "on_brim":
+                    parts["glasses_lens"] = deepcopy(lenses)
+                    lift = {"wrap": 69.8, "flat": 70.1, "clear": 67.4}[style]
+                    for part in parts.values():
+                        for _, points, _ in part.parts:
+                            points += [0, lift, 24]
+                variants[fit] = parts
             materials = [
                 material("frame", (0.024, 0.034, 0.055), 0.36),
                 material(
                     "lens", tint, 0.115, 0.0 if clear else 0.69, 0.12 if clear else 1.0
                 ),
             ]
-            helmet = {"glasses_frame": tucked, "glasses_lens": lenses}
-            brim = deepcopy(parts)
-            lift = 89.1 if wrap else 85.6 if clear else 89.6
-            for part in brim.values():
-                for _, p, _ in part.parts:
-                    p += [0, lift, 6]
-            seat(parts)
-            seat({"glasses_frame": tucked})
-            save(
-                style,
-                level,
-                parts,
-                materials,
-                {"under_helmet": helmet, "on_brim": brim},
-            )
+            save(name, level, variants.pop("default"), materials, variants)
