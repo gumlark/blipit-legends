@@ -339,7 +339,6 @@ describe.each(levels)("player accessories at %s", (level) => {
       }
       jersey.dispose();
     },
-    90000,
   );
 });
 /** Sample at lid height, not through the centre of the eyeball behind the lid. */
