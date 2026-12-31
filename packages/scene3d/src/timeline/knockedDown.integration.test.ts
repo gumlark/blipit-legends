@@ -1,5 +1,5 @@
 import RAPIER from "@dimforge/rapier3d-compat";
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 
 import type { Vec3 } from "../field/geometry";
 import { jointsOf } from "../motion/solver";
@@ -85,6 +85,75 @@ describe("somebody who is knocked down", () => {
       last = now;
     }
     expect(wrong).toEqual([]);
+  });
+
+  it.each([
+    { weightKg: 75, bulk: -0.6, softness: 0.1 },
+    { weightKg: 95, bulk: 0, softness: 0.2 },
+    { weightKg: 115, bulk: 0.8, softness: 0.6 },
+  ])("falls with $weightKg kg of body mass and recovers on the recorded clock", (build) => {
+    const track = struck([3, -7]);
+    const heightCm = 186;
+    track.physique = { ...track.physique, height: heightCm / 183 };
+    track.movement = {
+      heightCm,
+      body: { heightCm, ...build },
+      massKg: build.weightKg + 0.595,
+      stepSeconds: 0.02,
+      run: [],
+      slide: [],
+      field: [],
+      throw: [],
+    };
+    const step = RAPIER.World.prototype.step;
+    const masses: number[] = [];
+    const watch = vi.spyOn(RAPIER.World.prototype, "step").mockImplementationOnce(function (
+      this: InstanceType<typeof RAPIER.World>,
+    ) {
+      this.forEachRigidBody((body) => masses.push(body.mass()));
+      step.call(this);
+    });
+    try {
+      const start = jointsAt(track, HIT);
+      const ground = jointsAt(track, HIT + 0.75);
+      const back = jointsAt(track, STANDS + 0.3);
+      expect(masses).toHaveLength(11);
+      expect(masses.reduce((a, b) => a + b, 0)).toBeCloseTo(build.weightKg, 4);
+      expect(start.pelvis[1]).toBeGreaterThan(0.7);
+      expect(ground.pelvis[1]).toBeLessThan(0.35);
+      expect(ground.head[1]).toBeLessThan(0.45);
+      // At a recorded frame the arm must follow the same arc when sampled
+      // just before or just after it. Re-planning the reach made it pop out.
+      for (const frame of [171, 175, 179]) {
+        const at = frame / 60;
+        const centre = jointsAt(track, at);
+        for (const offset of [-0.00001, 0.00001]) {
+          const other = jointsAt(track, at + offset);
+          for (const key of ["lowerarm_l", "lowerarm_r"]) {
+            expect(Math.hypot(...other[key].map((v, i) => v - centre[key][i]))).toBeLessThan(0.001);
+          }
+        }
+      }
+      // The roll starts 0.55 s before he starts rising. Check the solved
+      // elbows on both arms throughout it, not only the wrist goals.
+      // Probe at solver frequency. A 60 Hz check missed the elbow
+      // switching sides between frames. Guard against a 5 cm snap in 4 ms.
+      let previous = jointsAt(track, STANDS - 1.15 - 0.55 - 1 / 240);
+      for (let frame = 0; frame <= 132; frame++) {
+        const t = STANDS - 1.15 - 0.55 + frame / 240;
+        const rolling = jointsAt(track, t);
+        for (const key of ["lowerarm_l", "lowerarm_r"]) {
+          expect(rolling[key][1], `${key} at ${t} s`).toBeGreaterThanOrEqual(0);
+          const travel = Math.hypot(...rolling[key].map((v, i) => v - previous[key][i]));
+          expect(travel, `${key} at ${t} s`).toBeLessThan(0.05);
+        }
+        previous = rolling;
+      }
+      expect(back.pelvis[1]).toBeGreaterThan(0.8);
+      expect(watch).toHaveBeenCalledTimes((STANDS - HIT - 1.15) * 60 * 4);
+    } finally {
+      watch.mockRestore();
+    }
   });
 
   it("falls the same in a replay", () => {

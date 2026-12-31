@@ -1,5 +1,9 @@
 import type { Vec3 } from "../field/geometry";
 import { blendArms, mixFingers, mixLoose } from "../motion";
+import { FOREARM, UPPER_ARM } from "../motion/arms";
+import { shoulderOf } from "../motion/frame";
+import { REST_SKELETON, SIDES } from "../motion/skeleton";
+import { solveJoint, solveTorso } from "../motion/solver";
 import type { BodyPose } from "../motion/types";
 import {
   add,
@@ -10,6 +14,7 @@ import {
   sub,
   toYawPitchRoll,
 } from "../motion/vec";
+import { bendAngle, supportElbow } from "./rollSupport";
 
 const mix = (a: number, b: number, k: number): number => a + (b - a) * k;
 
@@ -59,6 +64,19 @@ export const blendPoses = (a: BodyPose, b: BodyPose, k: number): BodyPose => {
   return blendArms({ a, b, body: out }, k);
 };
 
+/** The solver already chose the arm path. Running the reach planner between
+ * adjacent samples would move the elbow out and back at every frame boundary. */
+export const sampleFall = (a: BodyPose, b: BodyPose, k: number): BodyPose => {
+  if (k <= 0) return a;
+  if (k >= 1) return b;
+  const out = { ...a };
+  for (const key of POINTS) out[key] = mixTuple(a[key], b[key], k);
+  for (const key of ANGLES)
+    out[key] = toYawPitchRoll(slerp(fromYawPitchRoll(a[key]), fromYawPitchRoll(b[key]), k));
+  for (const key of DIRECTIONS) out[key] = mixDirection(a[key], b[key], k);
+  return out;
+};
+
 /** Turns a pose about the origin and then shifts it over the ground. */
 export const movePose = (pose: BodyPose, x: number, z: number, yaw: number): BodyPose => {
   const c = Math.cos(yaw);
@@ -101,6 +119,23 @@ export const rollOver = (a: BodyPose, b: BodyPose, k: number): BodyPose => {
   for (const key of DIRECTIONS) {
     const [p, q] = [rotate(conjugate(from), a[key]), rotate(conjugate(to), b[key])];
     out[key] = rotate(turn, mixDirection(p, q, k));
+  }
+  const [first, last, torso] = [a, b, out].map((pose) => solveTorso(pose, REST_SKELETON));
+  for (const side of SIDES) {
+    const wrist = side === "l" ? out.handL : out.handR;
+    const elbow = side === "l" ? "elbowL" : "elbowR";
+    const angle = (pose: BodyPose, body: typeof torso) => {
+      const hand = side === "l" ? pose.handL : pose.handR;
+      const start = shoulderOf(body, side, hand);
+      const arm = solveJoint(start, hand, pose[elbow], UPPER_ARM, FOREARM);
+      return bendAngle(start, arm);
+    };
+    const shoulder = shoulderOf(torso, side, wrist);
+    out[elbow] = supportElbow(
+      shoulder,
+      solveJoint(shoulder, wrist, out[elbow], UPPER_ARM, FOREARM),
+      mix(angle(a, first), angle(b, last), k),
+    );
   }
   return out;
 };

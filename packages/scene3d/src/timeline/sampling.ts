@@ -66,6 +66,7 @@ import {
   rotate,
   sub,
 } from "../motion/vec";
+import { letBodyFall } from "../physics/bodyFall";
 import { flightPosition } from "./ballistics";
 import { knockAt } from "./knock";
 import { knockedDown } from "./knockedDown";
@@ -1805,9 +1806,14 @@ export const sampleActor = (track: ActorTrack, t: number): ActorFrame => {
     const actor = {
       rootAt: (when: number) => sampleRoot(track, when),
       poseAt: (when: number) => sampleActor(untouched, when).pose,
+      body: track.movement?.body,
       size: scale,
     };
-    pose = knockedDown(startedRapier(), down, actor, { t, pose });
+    const rapier = startedRapier();
+    pose = knockedDown(rapier ? (input) => letBodyFall(rapier, input) : null, down, actor, {
+      t,
+      pose,
+    });
   }
   const onBall = graspAt(track, t);
   const holding = { hasBat: holdsBat(track, t), onBall, grip: gripAt(track, t) };

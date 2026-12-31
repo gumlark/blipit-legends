@@ -1,3 +1,12 @@
+import {
+  ANATOMY,
+  type BodyDimensions,
+  type BodyJoint,
+  braceStrength,
+  braceTorque,
+  fallSegments,
+  measureBody,
+} from "@blipit/league";
 import type { ImpulseJoint, RigidBody, World } from "@dimforge/rapier3d-compat";
 
 import type { Vec3 } from "../field/geometry";
@@ -24,6 +33,7 @@ import {
   sub,
   toYawPitchRoll,
 } from "../motion/vec";
+import { jointTravel, tiltStop } from "./fallLimits";
 import type { Rapier } from "./rapier";
 
 /**
@@ -45,6 +55,8 @@ export interface Knocked {
   track: (seconds: number) => readonly [x: number, z: number];
   /** His size, so that he falls as fast as anybody. */
   size: number;
+  /** Roster values, excluding gear. Older movement profiles lack this field. */
+  body?: BodyDimensions;
   seconds: number;
 }
 
@@ -52,21 +64,17 @@ export interface Knocked {
 export const KEPT = 60;
 const STEPS = 4;
 const GRAVITY = 9.81;
-const KG = 84;
-/**
- * Shares of a man's weight, after de Leva (1996), with half of the belly at the pelvis, hands at the
- * forearms and feet at the shins. And how thick each part is, in metres.
- */
-const PARTS = {
-  pelvis: { weighs: 0.194, thick: 0.115 },
-  chest: { weighs: 0.241, thick: 0.13 },
-  head: { weighs: 0.069, thick: 0.095 },
-  upperarm: { weighs: 0.027, thick: 0.05 },
-  forearm: { weighs: 0.022, thick: 0.04 },
-  thigh: { weighs: 0.142, thick: 0.075 },
-  shin: { weighs: 0.057, thick: 0.05 },
-} as const;
-type Part = keyof typeof PARTS;
+/** Radius of each capsule in metres for the reference build. */
+const RADII = {
+  pelvis: 0.115,
+  chest: 0.13,
+  head: 0.095,
+  upperarm: 0.05,
+  forearm: 0.04,
+  thigh: 0.075,
+  shin: 0.05,
+};
+type Part = keyof typeof RADII;
 /**
  * How hard muscles hold each joint where it was, N m for each radian, and how far it turns, in
  * degrees. Estimates: enough to look like somebody who catches himself.
@@ -76,8 +84,8 @@ const JOINTS = {
   neck: { holds: 40, turns: 45 },
   shoulder: { holds: 22, turns: 95 },
   hip: { holds: 60, turns: 75 },
-  elbow: { holds: 12, folds: 145 },
-  knee: { holds: 30, folds: 140 },
+  elbow: { holds: 12, name: "elbow" },
+  knee: { holds: 30, name: "knee" },
 } as const;
 /** A blow meets the chest this share of the way up from the pelvis to the shoulders, and the hips. */
 const MEETS = 0.62;
@@ -135,6 +143,18 @@ const pointed = (way: Vec3): Quat => {
 /** Lets somebody fall, and gives back how he is at every picture, in the frame that he had. */
 export const letBodyFall = (rapier: Rapier, knocked: Knocked): BodyPose[] => {
   const { poses, apart, velocity, push, track, size, seconds } = knocked;
+  const fit = knocked.body ?? {
+    ...ANATOMY.reference,
+    heightCm: size * ANATOMY.reference.heightCm,
+    bulk: 0,
+    softness: 0,
+  };
+  const { weightKg } = fit;
+  const mass = fallSegments(fit);
+  const { width, waistWidth, limb } = measureBody(fit);
+  // Positions and speeds are expressed in model metres. Newton metres therefore
+  // divide by the square of the world scale. Angular speed is unchanged.
+  const strength = braceStrength(fit) / (size * size);
   const [before, now] = poses;
   const [was, is] = poses.map(jointsOf);
   const world: World = new rapier.World({ x: 0, y: -GRAVITY / size, z: 0 });
@@ -150,7 +170,13 @@ export const letBodyFall = (rapier: Rapier, knocked: Knocked): BodyPose[] => {
     const earlier = endsOf(before, was);
     const parts: Record<string, Limb> = {};
     for (const [name, [part, from, to]] of Object.entries(endsOf(now, is))) {
-      const { weighs, thick } = PARTS[part];
+      const girth =
+        part === "pelvis"
+          ? waistWidth
+          : part === "thigh" || part === "upperarm"
+            ? width * Math.sqrt(limb)
+            : width;
+      const thick = RADII[part] * (part === "head" ? 1 : girth / size);
       const [, a, b] = earlier[name];
       const [middle, long] = [mix(from, to, 0.5), length(sub(to, from))];
       const moved = scale(sub(middle, mix(a, b, 0.5)), 1 / apart);
@@ -167,7 +193,7 @@ export const letBodyFall = (rapier: Rapier, knocked: Knocked): BodyPose[] => {
       world.createCollider(
         rapier.ColliderDesc.capsule(Math.max(0.01, long / 2), thick)
           .setRotation(v4(pointed(sub(to, from))))
-          .setMass(KG * weighs)
+          .setMass(mass[part])
           .setFriction(0.7)
           .setRestitution(0)
           .setCollisionGroups(BODY_MEETS),
@@ -178,7 +204,37 @@ export const letBodyFall = (rapier: Rapier, knocked: Knocked): BodyPose[] => {
 
     /** Sets how hard every joint holds on, as a share of what it does at first. */
     const muscles: ((share: number) => void)[] = [];
-    const joined = (a: Limb, b: Limb, at: Vec3, holds: number, turns: number) => {
+    // At impact each body starts unturned. Parent axes are the player's left,
+    // up and forward at that instant. Use the child's motion relative to the parent.
+    const relative = (a: Limb, b: Limb) => {
+      const parent = quat(a.body.rotation());
+      const back = conjugate(parent);
+      const rotation = multiply(back, quat(b.body.rotation()));
+      const rate = rotate(back, sub(vec(b.body.angvel()), vec(a.body.angvel())));
+      return { parent, rotation, rate, travel: jointTravel(rotation) };
+    };
+    const capacity = (joint: BodyJoint, angle: number, speed: number, share: number) => {
+      // Rapier evaluates the spring demand implicitly during the solve. Limit
+      // the available torque even at rest, before the impact starts movement.
+      const { negativeNm, positiveNm } = ANATOMY.joints[joint];
+      const peak = angle * share + 0.12 * speed > 0 ? -negativeNm : positiveNm;
+      return Math.abs(braceTorque(joint, peak * strength * share, speed, strength * share));
+    };
+    const joined = (
+      a: Limb,
+      b: Limb,
+      at: Vec3,
+      kind: "waist" | "neck" | "hip" | "shoulder",
+      mirror = 1,
+    ) => {
+      const { holds, turns } = JOINTS[kind];
+      const names: Record<typeof kind, readonly BodyJoint[]> = {
+        waist: ["bend", "turn", "side"],
+        neck: ["neckBend", "neckTurn", "neckSide"],
+        shoulder: ["shoulder", "armTurn", "lift"],
+        hip: ["hip", "hipTurn", "hipOut"],
+      };
+      const signs = kind === "hip" || kind === "shoulder" ? [-1, mirror, mirror] : [1, 1, 1];
       const joint = world.createImpulseJoint(
         rapier.JointData.spherical(v3(sub(at, a.middle)), v3(sub(at, b.middle))),
         a.body,
@@ -192,10 +248,34 @@ export const letBodyFall = (rapier: Rapier, knocked: Knocked): BodyPose[] => {
         rawSet: { jointSetLimits(handle: number, axis: number, lo: number, hi: number): void };
       };
       const { AngX, AngY, AngZ } = rapier.JointAxis;
-      [AngX, AngY, AngZ].forEach((axis, i) => {
+      const axes = [AngX, AngY, AngZ];
+      axes.forEach((axis, i) => {
         ball.configureMotorModel(axis, rapier.MotorModel.ForceBased);
-        muscles.push((n) => ball.configureMotorPosition(axis, 0, holds * n, holds * 0.12));
         rawSet.jointSetLimits(joint.handle, 3 + i, -turns * DEG, turns * DEG);
+      });
+      muscles.push((share) => {
+        const { parent, rotation, rate, travel } = relative(a, b);
+        axes.forEach((axis, i) => {
+          const sign = signs[i];
+          ball.configureMotorPosition(axis, 0, holds * strength * share, holds * strength * 0.12);
+          ball.setMotorMaxForce(
+            axis,
+            capacity(names[kind][i], sign * travel[i], sign * rate[i], share),
+          );
+        });
+        if (kind === "waist") {
+          // Ligament resistance remains when active effort fades. It cannot
+          // accelerate the whole player or stand in for a ground reaction.
+          const stop = tiltStop(rotation, rate, turns * DEG);
+          if (length(stop) > 0) {
+            const impulse = scale(
+              rotate(parent, stop),
+              (world.timestep * weightKg) / ANATOMY.reference.weightKg,
+            );
+            b.body.applyTorqueImpulse(v3(impulse), true);
+            a.body.applyTorqueImpulse(v3(scale(impulse, -1)), true);
+          }
+        }
       });
     };
     /** Elbows and knees only fold, from straight to flesh on flesh. */
@@ -204,7 +284,7 @@ export const letBodyFall = (rapier: Rapier, knocked: Knocked): BodyPose[] => {
       b: Limb,
       [from, at, to]: readonly [Vec3, Vec3, Vec3],
       pole: Vec3,
-      { holds, folds }: { holds: number; folds: number },
+      { holds, name }: { holds: number; name: "elbow" | "knee" },
     ) => {
       const [above, below] = [normalize(sub(at, from)), normalize(sub(to, at))];
       const folded = cross(above, below);
@@ -219,19 +299,27 @@ export const letBodyFall = (rapier: Rapier, knocked: Knocked): BodyPose[] => {
         b.body,
         true,
       ) as ImpulseJoint & InstanceType<Rapier["RevoluteImpulseJoint"]>;
-      joint.setLimits(Math.min(0, 0.05 - bent), Math.max(0, folds * DEG - bent));
+      const { minDeg, maxDeg } = ANATOMY.joints[name];
+      joint.setLimits(
+        Math.min(0, Math.max(0.05, minDeg * DEG) - bent),
+        Math.max(0, maxDeg * DEG - bent),
+      );
       joint.configureMotorModel(rapier.MotorModel.ForceBased);
-      muscles.push((n) => joint.configureMotorPosition(0, holds * n, holds * 0.12));
+      muscles.push((share) => {
+        const { rate, travel } = relative(a, b);
+        joint.configureMotorPosition(0, holds * strength * share, holds * strength * 0.12);
+        joint.setMotorMaxForce(capacity(name, dot(travel, axis), dot(rate, axis), share));
+      });
     };
-    const { waist, neck, shoulder, hip, elbow, knee } = JOINTS;
+    const { elbow, knee } = JOINTS;
     const { pelvis, chest, head } = parts;
-    joined(pelvis, chest, is.spine_02, waist.holds, waist.turns);
-    joined(chest, head, is.neck_01, neck.holds, neck.turns);
+    joined(pelvis, chest, is.spine_02, "waist");
+    joined(chest, head, is.neck_01, "neck");
     for (const s of SIDES) {
       const [upper, fore] = [parts[`upperarm_${s}`], parts[`forearm_${s}`]];
       const [thigh, shin] = [parts[`thigh_${s}`], parts[`shin_${s}`]];
-      joined(chest, upper, is[`upperarm_${s}`], shoulder.holds, shoulder.turns);
-      joined(pelvis, thigh, is[`thigh_${s}`], hip.holds, hip.turns);
+      joined(chest, upper, is[`upperarm_${s}`], "shoulder", s === "l" ? 1 : -1);
+      joined(pelvis, thigh, is[`thigh_${s}`], "hip", s === "l" ? 1 : -1);
       const left = s === "l";
       hinged(
         upper,
@@ -249,8 +337,8 @@ export const letBodyFall = (rapier: Rapier, knocked: Knocked): BodyPose[] => {
       );
     }
     const struck = mix(is.pelvis, shouldersOf(is), MEETS);
-    chest.body.applyImpulseAtPoint(v3(scale(push, KG * (1 - AT_HIPS))), v3(struck), true);
-    pelvis.body.applyImpulse(v3(scale(push, KG * AT_HIPS)), true);
+    chest.body.applyImpulseAtPoint(v3(scale(push, weightKg * (1 - AT_HIPS))), v3(struck), true);
+    pelvis.body.applyImpulse(v3(scale(push, weightKg * AT_HIPS)), true);
 
     // What the pose is told from.
     const torso = solveTorso(now, REST_SKELETON);
@@ -312,8 +400,8 @@ export const letBodyFall = (rapier: Rapier, knocked: Knocked): BodyPose[] => {
         [0, 0, 0],
       ];
       for (const { body } of all) {
-        at = addScaled(at, vec(body.translation()), body.mass() / KG);
-        goes = addScaled(goes, vec(body.linvel()), body.mass() / KG);
+        at = addScaled(at, vec(body.translation()), body.mass() / weightKg);
+        goes = addScaled(goes, vec(body.linvel()), body.mass() / weightKg);
       }
       return [at, goes];
     };
@@ -324,8 +412,8 @@ export const letBodyFall = (rapier: Rapier, knocked: Knocked): BodyPose[] => {
     for (let picture = 1; picture <= seconds * KEPT; picture++) {
       const [a, b] = [track((picture - 1) * dt), track(picture * dt)];
       const gone = Math.min(1, (picture * dt) / LETS_GO.in);
-      for (const hold of muscles) hold(1 - (1 - LETS_GO.to) * gone);
       for (let step = 0; step < STEPS; step++) {
+        for (const hold of muscles) hold(1 - (1 - LETS_GO.to) * gone);
         const [at, goes] = middleOf();
         // The ground's friction is the engine's own: here only the difference is made up for.
         const pull = [

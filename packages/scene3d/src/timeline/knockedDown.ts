@@ -1,10 +1,11 @@
+import type { BodyDimensions } from "@blipit/league";
+
 import { sampleMotion } from "../motion";
 import { jointsOf } from "../motion/solver";
 import type { BodyPose } from "../motion/types";
 import { smooth } from "../motion/vec";
-import { KEPT, letBodyFall } from "../physics/bodyFall";
-import type { Rapier } from "../physics/rapier";
-import { blendPoses, movePose, rollOver } from "./poseBlend";
+import { KEPT, type Knocked } from "../physics/bodyFall";
+import { blendPoses, movePose, rollOver, sampleFall } from "./poseBlend";
 import type { Root } from "./sampling";
 import type { KnockedDown } from "./types";
 
@@ -34,6 +35,7 @@ interface Actor {
   rootAt: (t: number) => Root;
   poseAt: (t: number) => BodyPose;
   size: number;
+  body?: BodyDimensions;
 }
 
 /** A pose from one moment's frame in another's. */
@@ -43,8 +45,9 @@ const inFrame = (pose: BodyPose, from: Root, to: Root, size: number): BodyPose =
   return movePose(pose, dx * c - dz * s, dx * s + dz * c, from.yaw - to.yaw);
 };
 
+type SolveFall = (input: Knocked) => BodyPose[];
 const falls = new WeakMap<KnockedDown, BodyPose[]>();
-const fallOf = (rapier: Rapier, down: KnockedDown, actor: Actor): BodyPose[] => {
+const fallOf = (solve: SolveFall, down: KnockedDown, actor: Actor): BodyPose[] => {
   const known = falls.get(down);
   if (known) return known;
   const { rootAt, poseAt, size } = actor;
@@ -55,8 +58,9 @@ const fallOf = (rapier: Rapier, down: KnockedDown, actor: Actor): BodyPose[] => 
     [(x * c - z * s) / size, (x * s + z * c) / size] as const;
   const [vx, vz] = local(velocity);
   const [px, pz] = local(push);
-  const fall = letBodyFall(rapier, {
+  const fall = solve({
     poses: [poseAt(t - APART), poseAt(t)],
+    body: actor.body,
     apart: APART,
     velocity: [vx, 0, vz],
     push: [px, 0, pz],
@@ -98,7 +102,7 @@ const gettingUp = (share: number, lies: number | null): BodyPose => {
 
 /** What he does at a moment, instead of `pose` while he is down. */
 export const knockedDown = (
-  rapier: Rapier | null,
+  solve: SolveFall | null,
   down: KnockedDown,
   actor: Actor,
   { t, pose }: { t: number; pose: BodyPose },
@@ -107,22 +111,31 @@ export const knockedDown = (
   if (t < down.t || t >= until + GOES_ON) return pose;
   const rises = until - RISES;
   const share = Math.min(1, Math.max(0, (t - rises) / RISES));
-  if (!rapier) {
+  if (!solve) {
     const lies = gettingUp(share, null);
     if (t >= until) return blendPoses(lies, pose, smooth((t - until) / GOES_ON));
     return blendPoses(pose, lies, smooth((t - down.t) / GOES_DOWN));
   }
-  const fall = fallOf(rapier, down, actor);
+  const fall = fallOf(solve, down, actor);
   const from = actor.rootAt(down.t);
   const lying = (when: number): BodyPose => {
     const picture = Math.min(fall.length - 1, (when - down.t) * KEPT);
     const i = Math.min(fall.length - 2, Math.floor(picture));
-    const fallen = blendPoses(fall[i], fall[i + 1], picture - i);
+    const fallen = sampleFall(fall[i], fall[i + 1], picture - i);
     return inFrame(fallen, from, actor.rootAt(when), actor.size);
   };
   const rolls = rises - ROLLS;
   if (t < rolls) return lying(t);
-  const up = gettingUp(share, headingOf(lying(rolls)));
+  // A roll starts in the last supported fall pose. Sampling the unassisted
+  // fall beyond this point can reverse which arm the player rolls over.
+  const start = lying(rolls);
+  const up = gettingUp(share, headingOf(start));
   if (t >= until) return blendPoses(up, pose, smooth((t - until) / GOES_ON));
-  return t >= rises ? up : rollOver(lying(t), up, smooth((t - rolls) / ROLLS));
+  return t >= rises
+    ? up
+    : rollOver(
+        inFrame(start, actor.rootAt(rolls), actor.rootAt(t), actor.size),
+        up,
+        smooth((t - rolls) / ROLLS),
+      );
 };
