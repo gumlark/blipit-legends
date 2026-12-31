@@ -252,12 +252,12 @@ describe("WorkerPlanner", () => {
   });
 
   it.each([
-    ["a phone", true, 0],
-    ["a computer", false, 1],
-  ])("on %s that doesn't tell its memory", (_, matches, workers) => {
+    ["a phone", true],
+    ["a computer", false],
+  ])("starts one on %s that doesn't tell its memory", (_, matches) => {
     vi.stubGlobal("navigator", { hardwareConcurrency: 6 });
     vi.stubGlobal("matchMedia", () => ({ matches }));
     new WorkerPlanner().start([]);
-    expect(FakeWorker.made).toHaveLength(workers);
+    expect(FakeWorker.made).toHaveLength(1);
   });
 });
