@@ -72,6 +72,7 @@ test("each address opens its own page", async ({ page }) => {
     await expect(screen, address).toBeVisible();
   }
   await expect(page).toHaveURL("/");
+  await expect(page.locator("html")).toHaveAttribute("lang", "en");
 
   await page.goto("/game");
   await expect(page.getByRole("status").filter({ hasText: "No game in progress" })).toBeVisible();
