@@ -48,11 +48,7 @@ export function clearance(win: Window, report: Reporter, permitted: () => boolea
       /* memory only */
     }
   };
-  try {
-    withdrawing = win.localStorage.getItem(pending) === "1";
-  } catch {
-    /* memory only */
-  }
+
   // Hold only the current templated route during initial online admission.
   // Never replay an offline visit or a view from another consent or tab session.
   let view: { path: string; id: string; visit: string; until: number } | undefined;
@@ -87,6 +83,11 @@ export function clearance(win: Window, report: Reporter, permitted: () => boolea
     const wasAllowed = allowed();
     win.clearTimeout(timer);
     try {
+      try {
+        if (win.localStorage.getItem(pending) === "1") withdrawing = true;
+      } catch {
+        /* Keep a memory-only withdrawal pending. */
+      }
       if (!wasAllowed) checked = undefined;
       if (win.navigator.onLine === false) return;
       if (withdrawing) {
@@ -108,6 +109,7 @@ export function clearance(win: Window, report: Reporter, permitted: () => boolea
         checked = undefined;
         return;
       }
+      checked = undefined;
       const data = await res.json();
       const digest = await win.crypto.subtle.digest("SHA-256", new TextEncoder().encode(grant.id));
       const binding = Array.from(new Uint8Array(digest), (b) =>
@@ -147,11 +149,22 @@ export function clearance(win: Window, report: Reporter, permitted: () => boolea
     }
     update();
   };
-  win.addEventListener("online", update);
-  win.addEventListener("pageshow", update);
-  win.addEventListener("focus", update);
+  const reconcile = () => {
+    report.readAnswer();
+    update();
+  };
+  win.addEventListener("online", reconcile);
+  win.addEventListener("pageshow", reconcile);
+  win.addEventListener("focus", reconcile);
   win.addEventListener("storage", (e) => {
-    if (!e.key || e.key === "blipit:countingOff" || e.key === "blipit:recordingAnswer") update();
+    if (
+      !e.key ||
+      e.key === pending ||
+      e.key === "blipit:choiceShared" ||
+      e.key === "blipit:countingOff" ||
+      e.key === "blipit:recordingAnswer"
+    )
+      reconcile();
   });
   update();
   return allowed;

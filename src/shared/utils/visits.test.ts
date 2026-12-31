@@ -1129,3 +1129,17 @@ it("limits cleanup clearance and marks only grants made after chooser disclosure
   expect(stale.canSend()).toBe(true);
   expect(cookie().chooser).toBeUndefined();
 });
+
+it("restores the same local visit on reload and Help while linked delivery waits", () => {
+  const game = visit(HOME);
+  game.page.blipitReport!.setAnswer("yes");
+  const saved = reported(game);
+  vi.spyOn(profileReadiness, "requiresClearance").mockReturnValue(true);
+  for (const url of [HOME, "https://legends.blipit.net/help/"]) {
+    const next = visit(url);
+    const report = next.page.blipitReport!;
+    expect(report.visit).toBe(saved.$session_id);
+    expect(report.canSend()).toBe(false);
+    expect(next.sent()).toEqual([]);
+  }
+});

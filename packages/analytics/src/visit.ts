@@ -84,8 +84,9 @@ export function createVisit(
       /* In memory only. */
     }
   };
-  const startVisit = () => {
-    if (mayRemember && canSend()) {
+  // Restore only local state while the separate network permission is pending.
+  const startVisit = (mayRestore: () => boolean) => {
+    if (mayRemember && mayRestore()) {
       try {
         playedBefore = win.localStorage.getItem("ballgame:studioIntroSeen") === "1";
         const tab = read(win.sessionStorage, TAB);

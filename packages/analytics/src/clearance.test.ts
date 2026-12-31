@@ -18,6 +18,7 @@ const fixture = async () => {
   );
   const report = Object.assign(vi.fn(), {
     visit: "initial",
+    readAnswer: vi.fn(),
     answer: "yes",
     setAnswer: (answer: string) => {
       report.answer = answer;
@@ -55,6 +56,8 @@ const fixture = async () => {
       nav.onLine = false;
       listeners.get("offline")?.();
     },
+    storage: (key: string) =>
+      (listeners.get("storage") as unknown as (e: { key: string }) => void)({ key }),
     focus: () => listeners.get("focus")?.(),
     nav,
     report,
@@ -155,4 +158,37 @@ it("retains a failed withdrawal until the next successful attempt", async () => 
   f.focus();
   await vi.waitFor(() => expect(f.store.size).toBe(0));
   expect(f.allowed()).toBe(false);
+});
+
+it("revokes an existing lease immediately on an invalid renewal", async () => {
+  const f = await fixture();
+  f.online();
+  await vi.waitFor(() => expect(f.allowed()).toBe(true));
+  f.post.mockResolvedValueOnce(
+    Response.json({ binding: "wrong", expiresAt: at + 365 * day, checkedAt: Date.now() }),
+  );
+  f.focus();
+  await vi.waitFor(() => expect(f.allowed()).toBe(false));
+  expect(f.report.onProfileChange).toHaveBeenCalledTimes(2);
+});
+it("a surviving tab delivers another tab's offline withdrawal on reconnect", async () => {
+  const f = await fixture();
+  f.report.answer = "off";
+  f.store.set("blipit:profileWithdrawal", "1");
+  f.storage("blipit:profileWithdrawal");
+  expect(f.post).not.toHaveBeenCalled();
+  f.online();
+  await vi.waitFor(() => expect(f.store.size).toBe(0));
+  expect(f.post.mock.calls[0][0]).toMatch(/withdraw$/);
+});
+it("reads another tab's OK before asking for clearance", async () => {
+  const f = await fixture();
+  f.report.answer = "no";
+  f.online();
+  expect(f.post).not.toHaveBeenCalled();
+  f.report.readAnswer.mockImplementationOnce(() => {
+    f.report.answer = "yes";
+  });
+  f.storage("blipit:recordingAnswer");
+  await vi.waitFor(() => expect(f.allowed()).toBe(true));
 });

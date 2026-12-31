@@ -31,12 +31,13 @@ export function startVisits(win: Window, config: VisitConfig): PageFilter {
     environment === "production" &&
     !isTest &&
     (config.cleanup || requiresClearance() || profilesEnabled());
+  const mayCount = () => online() && report.answer !== "off" && !choices.optedOut();
   // Asked before every event and every piece of a recording.
   const canSend = (): boolean => {
     choices.catchUp();
     // A linked ID can still join an existing profile with processing disabled.
     if (profiles && !cleared() && choices.playerId()) return false;
-    return online() && report.answer !== "off" && !choices.optedOut();
+    return mayCount();
   };
   const { helpRoute } = config;
   const pageOf = (path: string) => helpRoute || publicRoute(path);
@@ -109,7 +110,7 @@ export function startVisits(win: Window, config: VisitConfig): PageFilter {
   );
   if (profiles && config.cleanup)
     cleared = clearance(win, report, () => online() && !choices.optedOut());
-  visit.startVisit();
+  visit.startVisit(mayCount);
   win.blipitReport = report;
   if (helpRoute) {
     report.waitForPage?.(helpRoute);
