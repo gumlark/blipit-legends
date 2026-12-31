@@ -98,8 +98,8 @@ export const move = (
   ...(outAt !== undefined && { outAt }),
 });
 
-/** What everybody does on an ordinary play of that kind: no heroics, no mistakes. */
-const usualMoves = (state: State, result: Result | null): RunnerMove[] => {
+/** What those do who have to on an ordinary play of that kind: no heroics, no mistakes. */
+const forcedMoves = (state: State, result: Result | null): RunnerMove[] => {
   if (result === null) return [];
   const on = ([2, 1, 0] as const).filter((base) => state.baseLayout[base]);
   const go = (from: BaseIndex, by: number) =>
@@ -125,6 +125,16 @@ const usualMoves = (state: State, result: Result | null): RunnerMove[] => {
   return [out];
 };
 
+/** The game's events name the runners who stay where they are, too. */
+const usualMoves = (state: State, result: Result | null): RunnerMove[] => {
+  const moves = forcedMoves(state, result);
+  if (result === null) return moves;
+  const stay = ([2, 1, 0] as const).filter(
+    (base) => state.baseLayout[base] && !moves.some(({ from }) => from === base),
+  );
+  return [...stay.map((base) => move(state, base, base)), ...moves];
+};
+
 /** Where everybody is once these moves are done. */
 const basesAfter = (state: State, moves: RunnerMove[]): State["baseRunnerIds"] => {
   const ids = [...state.baseRunnerIds] as State["baseRunnerIds"];
@@ -135,7 +145,7 @@ const basesAfter = (state: State, moves: RunnerMove[]): State["baseRunnerIds"] =
 
 const LAST = 9;
 type Ending = Pick<PitchEvent, "moves" | "outs" | "runs">;
-/** The book-keeping of one play. The next half inning isn't set up yet, as in the game's events. */
+/** The book-keeping of one play. After a third out the sides have changed, also when it ends the game. */
 const settle = (before: State, { moves, outs, runs }: Ending) => {
   const { atBat, inning } = before;
   const score = [...before.score] as State["score"];
@@ -159,7 +169,7 @@ const settle = (before: State, { moves, outs, runs }: Ending) => {
     baseLayout: ids.map((id) => Number(id !== null)) as State["baseLayout"],
     gameOver: endsGame,
   };
-  if (third && !endsGame)
+  if (third)
     Object.assign(after, {
       outs: 0,
       balls: 0,

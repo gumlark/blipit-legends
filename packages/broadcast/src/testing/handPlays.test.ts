@@ -28,6 +28,16 @@ describe("plays written by hand", () => {
     expect([runs, after.baseLayout]).toEqual([0, [1, 1, 1]]);
   });
 
+  it("name the runners who stay where they are", () => {
+    const before = withRunners(handState(), [false, true, false]);
+    const { moves, outs, after } = handPitch({ before, result: "strikeout" });
+    expect(moves.map(({ from, to }) => [from, to])).toEqual([
+      [1, 1],
+      ["batter", "out"],
+    ]);
+    expect([outs, after.baseLayout]).toEqual([1, [0, 1, 0]]);
+  });
+
   it("go over to the other side after three outs, and end the game in the ninth", () => {
     const outs = { result: "strikeout" } as const;
     const plays = handPlays(handState(), outs, { result: "double" }, outs, outs, outs);
@@ -45,6 +55,7 @@ describe("plays written by hand", () => {
       result: "fly_out",
     });
     expect([last.endsGame, last.after.gameOver]).toEqual([true, true]);
+    expect(last.after).toMatchObject({ inning: 10, atBat: 0, outs: 0 });
     const winner = handPitch({
       before: handState({ inning: 9, atBat: 1, score: [1, 1] }),
       result: "homerun",
