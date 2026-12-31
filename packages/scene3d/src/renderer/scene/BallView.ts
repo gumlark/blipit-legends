@@ -7,7 +7,7 @@ import { groundHeight } from "../../field/ground";
 import { type Surface, surfaceAt } from "../../field/playingSurface";
 import { lerp } from "../../motion/vec";
 import type { BallHold } from "../../timeline/ballHold";
-import { soilOf } from "../../timeline/ballSoil";
+import { marksOf } from "../../timeline/ballSoil";
 import type { BallTurn } from "../../timeline/ballTurn";
 import type { BallSegment } from "../../timeline/types";
 import { distanceToWall } from "../ballpark/layout";
@@ -85,11 +85,13 @@ const GLOW = { near: 0.08, far: 0.25, followed: 0.4 };
 const ALOFT = { usual: 0.3, followed: 1 };
 /** Metres off the ground up to which its own shadow and the color of the ground reach it. */
 const NEAR_GROUND = 0.12;
+/** Metres that the lawn's blades reach up a ball; see LAWNS in ballpark/turf.ts. */
+const GRASS = 0.042;
 /** Metres to the outfield wall from which a ball throws its shadow on it. */
 const NEAR_WALL = 1.5;
 /** What light that comes back up from the ground does to white leather. */
 const FROM_BELOW: Record<Surface, Vec3> = {
-  grass: [0.82, 0.94, 0.62],
+  grass: [0.72, 1.12, 0.42],
   dirt: [1.12, 0.92, 0.74],
   chalk: [1, 0.94, 0.86],
 };
@@ -198,8 +200,12 @@ export class BallView {
     material.emissiveIntensity = GLOW.far * speck * (1 - shining) + inAir * shining;
     const around = material.userData.around as Surroundings;
     around.ground.value = Math.max(0, 1 - up / NEAR_GROUND);
-    around.below.value.set(...FROM_BELOW[surfaceAt([x, z])]);
-    around.soil.value = soilOf(ball, time);
+    const surface = surfaceAt([x, z]);
+    around.below.value.set(...FROM_BELOW[surface]);
+    around.grass.value.set(surface === "grass" && around.ground.value > 0 ? GRASS : 0, ground);
+    const { soil, wear } = marksOf(ball, time);
+    around.soil.value = soil;
+    around.wear.value = wear;
     if (hold) {
       const { bare, glove } = HOLDS;
       const [inBare, inGlove] = [bare, glove].map((hand) => lerp(hand.open, hand.shut, hold.shut));
@@ -215,17 +221,18 @@ export class BallView {
     } else around.opens.value.w = around.rim.value.z = 0;
     // On its own only the park's shadow map throws its shadow on the wall, which is close by then.
     this.mesh.castShadow = !inHand && distanceToWall(x, z) < NEAR_WALL;
+    // Drawn larger than life, it still spins and rolls, until it is a speck without seams. In a
+    // hand that far away nobody sees how it is turned.
+    const seen = wanted < (freedom > 0 ? SPECK : 1) ? turned?.() : undefined;
+    if (seen) this.mesh.quaternion.set(...seen.turn);
     lightRound(this, {
       at,
       gloved: hold && hold.gloved,
       metres,
       inPicture,
       size: share,
+      spin: seen?.spin,
     });
-    // Drawn larger than life, it still spins and rolls, until it is a speck without seams. In a
-    // hand that far away nobody sees how it is turned.
-    const seen = wanted < (freedom > 0 ? SPECK : 1) ? turned?.() : undefined;
-    if (seen) this.mesh.quaternion.set(...seen.turn);
     const smear = (material.userData.smear as Smear).value;
     smear.set(...(seen?.axis ?? [0, 0, 0])).multiplyScalar((seen?.spin ?? 0) * rate * SHUTTER);
     smear.applyQuaternion(this.mesh.quaternion.clone().conjugate());

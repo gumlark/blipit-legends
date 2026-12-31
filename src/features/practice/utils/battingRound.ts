@@ -165,6 +165,11 @@ export class BattingRound {
     return this.time < this.live.release;
   }
 
+  /** This pitch comes in slower than in a real game. */
+  get isSlowed(): boolean {
+    return this.slow > 1;
+  }
+
   /** The coach is on his way to the basket with more balls, or pours them in. */
   get isRefilling(): boolean {
     return this.pours && this.time < this.takes;

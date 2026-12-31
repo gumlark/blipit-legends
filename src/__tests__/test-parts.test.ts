@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { vitestArguments as broadcastArguments } from "../../scripts/broadcast-tests.mjs";
-import { deal, listTests } from "../../scripts/browser-tests.mjs";
+import { deal, listTests, toTryAgain } from "../../scripts/browser-tests.mjs";
 import long from "../../scripts/long-unit-tests.json";
 import { split, vitestArguments } from "../../scripts/unit-tests.mjs";
 
@@ -52,8 +52,8 @@ describe("the unit tests in parts", () => {
           .filter(([file]) => file.startsWith("packages/broadcast/"))
           .map(([file, seconds]) => [file.slice("packages/broadcast/".length), seconds]),
       );
-      const parts = Array.from({ length: 5 }, (_, index) =>
-        broadcastArguments(["long", `${index + 1}/5`], listed),
+      const parts = Array.from({ length: 6 }, (_, index) =>
+        broadcastArguments(["long", `${index + 1}/6`], listed),
       );
       expect(parts.every(Boolean)).toBe(true);
       expect(
@@ -162,6 +162,38 @@ describe("the browser tests in parts", () => {
     const tests = ["a", "b", "c", "d", "e"];
     const parts = ["1/3", "2/3", "3/3"].map((part) => deal(tests, part));
     expect(parts).toEqual([["a", "d"], ["b", "e"], ["c"]]);
+  });
+
+  describe("that failed on one machine", () => {
+    const ended = (count: number, status: string, errors: unknown[] = []) => ({
+      errors,
+      suites: [
+        {
+          title: "home.spec.ts",
+          file: "home.spec.ts",
+          specs: Array.from({ length: count }, (_, i) => ({
+            title: `test ${i}`,
+            file: "home.spec.ts",
+            tests: [
+              { projectName: "desktop", status },
+              { projectName: "tablet", status: "flaky" },
+              { projectName: "pixel-7", status: "expected" },
+            ],
+          })),
+        },
+      ],
+    });
+
+    it("run again on another when they are few", () => {
+      expect(toTryAgain(ended(1, "unexpected"))).toEqual(["[desktop] › home.spec.ts › test 0"]);
+      expect(toTryAgain(ended(15, "unexpected"))).toHaveLength(15);
+    });
+
+    it("don't when they are many, or when something besides a test failed", () => {
+      expect(toTryAgain(ended(16, "unexpected"))).toEqual([]);
+      expect(toTryAgain(ended(1, "unexpected", [{ message: "No server" }]))).toEqual([]);
+      expect(toTryAgain(ended(1, "skipped"))).toEqual([]);
+    });
   });
 
   it.each([undefined, "", "0/3", "4/3", "--project=desktop"])("refuses %j", (part) => {

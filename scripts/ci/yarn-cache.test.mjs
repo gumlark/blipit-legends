@@ -13,7 +13,7 @@ test("dependency-installing jobs use the cache with the right container image", 
     "lint.yml": 1,
     "photo-booth.yml": 1,
     "playwright-3d.yml": 2,
-    "playwright-e2e.yml": 2,
+    "playwright-e2e.yml": 3,
     "release-pr.yml": 1,
     "update-visual-snapshots.yml": 1,
   };

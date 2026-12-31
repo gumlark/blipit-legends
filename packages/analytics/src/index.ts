@@ -9,12 +9,24 @@ export type { Reporter, VisitConfig, VisitEvent } from "./types";
 
 const blocked: PageFilter = () => null;
 
+/**
+ * Puts this site's older answer into the shared cookie without counting anything, for a page that
+ * only hands a player on to another address. Call it on blipit.net itself, nowhere else.
+ */
+export const shareChoice = (win: Window): void => {
+  consent(win, "production", true).share();
+};
+
 export function startVisits(win: Window, config: VisitConfig): PageFilter {
   const policy = eligibility(win, config.host);
   if (!policy) return blocked;
   const { environment, isTest, mayRemember, online } = policy;
   const choices = consent(win, environment, mayRemember);
-  const canSend = (): boolean => online() && report.answer !== "off" && !choices.optedOut();
+  // Asked before every event and every piece of a recording.
+  const canSend = (): boolean => {
+    choices.catchUp();
+    return online() && report.answer !== "off" && !choices.optedOut();
+  };
   const { helpRoute } = config;
   const pageOf = (path: string) => helpRoute || publicRoute(path);
   const { about, arrival } = pageContext(win, config, environment, isTest);
@@ -37,6 +49,8 @@ export function startVisits(win: Window, config: VisitConfig): PageFilter {
       ...about,
       ...visit.details(),
       $session_id: session,
+      // This tab's own ID, for the return reports: after an OK the events go out under the player's.
+      tab: visit.tab(),
       $pathname: page,
       $current_url: `https://${about.$host}${page}`,
     };
@@ -49,6 +63,7 @@ export function startVisits(win: Window, config: VisitConfig): PageFilter {
   report.attach = (deliver) => {
     if (capture) return;
     capture = deliver;
+    canSend(); // An answer changed elsewhere is taken up before anything waiting goes out.
     for (const entry of pending.splice(0)) report(...entry);
   };
   report.environment = environment;
@@ -56,7 +71,7 @@ export function startVisits(win: Window, config: VisitConfig): PageFilter {
   report.canSend = canSend;
 
   report.project = config.project;
-  const visit = createVisit(win, report, mayRemember);
+  const visit = createVisit(win, report, mayRemember, choices.playerId);
   choices.attach(
     report,
     () => {
@@ -68,7 +83,14 @@ export function startVisits(win: Window, config: VisitConfig): PageFilter {
         /* A blocked SDK must never prevent saving the opt-out. */
       }
     },
-    visit.restart,
+    {
+      // Events that still wait for the SDK belong to the visit that ends here.
+      restart: () => {
+        pending.length = 0;
+        visit.restart();
+      },
+      answered: visit.answered,
+    },
   );
   visit.startVisit();
   win.blipitReport = report;

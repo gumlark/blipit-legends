@@ -1,8 +1,9 @@
 import type { GroundPoint } from "@blipit/scene3d/field/geometry";
 import type { MotionName } from "@blipit/scene3d/motion/types";
-import { canFall } from "@blipit/scene3d/timeline/headgear";
+import { canFall, isMask } from "@blipit/scene3d/timeline/headgear";
 import { sampleRoot } from "@blipit/scene3d/timeline/sampling";
 import type { ActorTrack } from "@blipit/scene3d/timeline/types";
+import { LIFTS } from "@blipit/scene3d/timeline/worn";
 
 import { clearOf } from "./looseGear";
 import type { ScriptDraft } from "./scriptDraft";
@@ -16,9 +17,9 @@ const TURNS = 0.2;
 /** How far behind the plate he picks up a ball that got by him, metres. Nearer, he just reaches. */
 const BEHIND = 2.5;
 /** Seconds from taking the mask to letting go of it. */
-const FLINGS = 0.33;
-/** Both hands are free again this long before the catch. */
-const HANDS_FREE = 0.95;
+const FLINGS = LIFTS + 0.32;
+/** Seconds at least from letting go of it to the catch. */
+const HANDS_FREE = 0.62;
 /** How far the arm's movement reaches on either side. */
 const ARM = 0.75;
 /** Where the mask may go, metres to the side of the free hand and ahead of him. */
@@ -79,7 +80,7 @@ const chaseOf = (draft: ScriptDraft, { segments, reaches, path }: ActorTrack) =>
  */
 export const throwOffMask = (draft: ScriptDraft): void => {
   const catcher = draft.actors.get("C");
-  if (!canFall() || !catcher || catcher.track.equipment.head !== "mask") return;
+  if (!canFall() || !catcher || !isMask(catcher.track.equipment.head)) return;
   const { track } = catcher;
   // One he has only just fetched stays on, and one that still lies there can't be thrown.
   if (track.headgear) return;
@@ -88,7 +89,7 @@ export const throwOffMask = (draft: ScriptDraft): void => {
   const { taken, gets } = chase;
   const thrown = taken + FLINGS;
   // No time for it: he gets this one with the mask on.
-  if (thrown > gets - HANDS_FREE + FLINGS) return;
+  if (thrown > gets - HANDS_FREE) return;
   const { at, yaw } = sampleRoot(track, thrown);
   const soon = sampleRoot(track, thrown + 0.1).at;
   const going = [0, 1].map((i) => ((soon[i] - at[i]) / 0.1) * CARRIED);

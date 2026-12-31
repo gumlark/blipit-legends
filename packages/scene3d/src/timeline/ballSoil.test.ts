@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { Vec3 } from "../field/geometry";
 import { BALL_RADIUS } from "../field/geometry";
-import { soilOf } from "./ballSoil";
+import { marksOf, soilOf } from "./ballSoil";
 import type { BallSegment } from "./types";
 
 const low = (x: number, z: number): Vec3 => [x, BALL_RADIUS, z];
@@ -45,6 +45,13 @@ describe("the dirt on a ball", () => {
     expect(soilOf([flight(0, BAT, GRASS), flight(1, GRASS, low(0, -82))], 9)).toBe(0);
     expect(soilOf([flight(0, BAT, [0, 1, 2])], 9)).toBe(0);
     expect(soilOf([{ t0: 0, t1: 9, kind: "held", by: "C", hand: "glove" }], 5)).toBe(0);
+  });
+  it("comes with wear, which the grass leaves too, a little less than the dirt", () => {
+    const wear = (spot: Vec3, t = 1) => marksOf([flight(0, BAT, spot)], t).wear;
+    expect(wear(GRASS, 0.9)).toBe(0);
+    expect(wear(GRASS)).toBeGreaterThan(0.2);
+    expect(wear(GRASS)).toBeLessThan(wear(DIRT));
+    expect(marksOf([{ t0: 0, t1: 9, kind: "held", by: "P", hand: "glove" }], 5).wear).toBe(0);
   });
   it("grows as the ball rolls, stays when it is picked up, and starts from what it is given", () => {
     const roll: BallSegment = { t0: 0, t1: 1, kind: "roll", from: DIRT, to: low(3, 1.2) };

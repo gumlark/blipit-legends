@@ -88,12 +88,19 @@ export const swungBat = (...swing: Parameters<typeof planBat>): SwungBat => {
 };
 
 /** A ball that only brushed the bat goes on the way it came, a little slower. */
-const brushed = ({ x, y, z }: Vector): Launch => {
+const brushed = ({
+  position,
+  velocity,
+  spin,
+}: Record<"position" | "velocity" | "spin", Vector>): Launch => {
+  const { x, y, z } = velocity;
   const flat = hypot(x, z);
   return {
     speed: keep(hypot(flat, y) * 0.9, 2),
     angle: keep((atan2(y, flat) * 180) / PI, 2),
     spray: keep((atan2(x, -z) * 180) / PI, 2),
+    origin: measured(position),
+    spin: measured(spin),
   };
 };
 
@@ -149,7 +156,7 @@ export const sweptSwingAt = (
   // An unresolved tangent is not evidence that the ball changed course.
   if (!touch)
     return WOOD.some((wood) => sweep(wood, BRUSH).status === "hit")
-      ? { hit: "tip", deflection: brushed(velocity) }
+      ? { hit: "tip", deflection: brushed(incoming) }
       : { hit: "miss" };
   const atContact = direction(first - late + touch.time);
   const after = first + touch.time;

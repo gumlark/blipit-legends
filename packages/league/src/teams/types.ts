@@ -5,6 +5,9 @@ import type { PlayerFeatures } from "./features";
 /** The color of something that some match to their club, whichever that is. */
 export type KitShade = "club" | "black" | "light";
 
+/** A cage in front of a skullcap, or one that covers the whole head like a goalkeeper's in hockey. */
+export type CatcherMask = "classic" | "hockey";
+
 /** What a player chooses to wear and carry. Colors are "#rrggbb". */
 export interface PlayerKit {
   highSocks: boolean;
@@ -14,6 +17,8 @@ export interface PlayerKit {
   shoeShade: KitShade;
   gloveColor: string;
   batColor: string;
+  /** What he wears behind the plate. Absent until somebody picks one (`catcherMaskOf`). */
+  catcherMask?: CatcherMask;
 }
 
 /**

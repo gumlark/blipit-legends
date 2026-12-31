@@ -90,6 +90,7 @@ def add_reviewed(pack, source, report, reviewed, *, apply=False):
 
     if apply:
         created = []
+        replaced = False
         old_common = small.read_bytes() if small.exists() else None
         with tempfile.TemporaryDirectory(dir=pack) as tmp:
             pending = Path(tmp) / path.name
@@ -105,13 +106,15 @@ def add_reviewed(pack, source, report, reviewed, *, apply=False):
                 if path.read_bytes() != before:
                     raise ValueError("Manifest changed during import")
                 pending_small.replace(small)
+                replaced = True
                 pending.replace(path)
             except BaseException:
                 for target in created:
                     target.unlink(missing_ok=True)
-                if old_common is None:
+                # Another import may have written the small list since, so only this one's is undone.
+                if replaced and old_common is None:
                     small.unlink(missing_ok=True)
-                else:
+                elif replaced:
                     small.write_bytes(old_common)
                 raise
     return dict(added=len(additions), primary=len(originals), optional=len(extras),

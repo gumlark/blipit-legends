@@ -5,12 +5,12 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
-import { belowThreshold, parseBlob, summarize, thresholdsFrom } from "../coverage-reports.mjs";
-import { assertReportSet } from "../ci/validate-report-set.mjs";
 import {
   expectedPlaywrightReports,
   validatePlaywrightReports,
 } from "../ci/validate-playwright-reports.mjs";
+import { assertReportSet } from "../ci/validate-report-set.mjs";
+import { belowThreshold, parseBlob, summarize, thresholdsFrom } from "../coverage-reports.mjs";
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
 
@@ -59,7 +59,7 @@ test("reads a flatted blob report", () => {
 });
 
 test("requires every Playwright shard report and rejects missing or extra blobs", () => {
-  assert.equal(expectedPlaywrightReports.length, 10);
+  assert.equal(expectedPlaywrightReports.length, 11);
   assertReportSet(expectedPlaywrightReports, expectedPlaywrightReports, "Playwright blob reports");
   assert.throws(
     () =>
@@ -86,12 +86,14 @@ test("Playwright report validation checks the downloaded directory before mergin
   try {
     for (const name of expectedPlaywrightReports) writeFileSync(join(directory, name), "blob");
     validatePlaywrightReports(directory);
+    writeFileSync(join(directory, "report-again-1.zip"), "blob");
+    validatePlaywrightReports(directory);
     // The leagues don't run on the phones that a pull request left out.
     assert.throws(
       () => validatePlaywrightReports(directory, "extra"),
       /unexpected: report-league-/,
     );
-    rmSync(join(directory, "report-league-1.zip"));
+    for (const part of [1, 2]) rmSync(join(directory, `report-league-${part}.zip`));
     validatePlaywrightReports(directory, "extra");
     assert.throws(() => validatePlaywrightReports(directory, "all"), /missing: report-league-/);
     rmSync(join(directory, expectedPlaywrightReports[0]));

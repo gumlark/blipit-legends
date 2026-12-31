@@ -14,10 +14,17 @@ const reporterToAsk = (): Reporter | undefined => {
 let wanted = false;
 let recorderAsked = false;
 const listeners = new Set<() => void>();
+/**
+ * The answer and ID last acted on. The reporter can take up another window's answer by itself,
+ * between two looks.
+ */
+let followed: string | undefined;
+const inUse = () => `${currentAnswer()} ${reporterToAsk()?.tabId}`;
 
 /** Starts or stops recording, whichever the answer now calls for. */
 const follow = (): void => {
   const reporter = reporterToAsk();
+  followed = inUse();
   wanted = reporter?.answer === "yes" && reporter.canSend?.() !== false;
   if (reporter && (wanted || recorderAsked)) {
     recorderAsked = true;
@@ -49,7 +56,7 @@ export const startRecordingIfAllowed = (): void => {
   const lookAgain = () => {
     const before = currentAnswer();
     reporterToAsk()?.readAnswer();
-    if (currentAnswer() !== before) follow();
+    if (currentAnswer() !== before || inUse() !== followed) follow();
   };
   window.addEventListener("storage", (event) => {
     if (!event.key || event.key === "blipit:recordingAnswer" || event.key === "blipit:countingOff")
@@ -57,6 +64,12 @@ export const startRecordingIfAllowed = (): void => {
   });
   window.addEventListener("online", follow);
   window.addEventListener("offline", follow);
+  // Another BlipIt game, on its own address, may have changed the answer meanwhile.
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") lookAgain();
+  });
+  // Two windows side by side are both in view.
+  window.addEventListener("focus", lookAgain);
   // A page that comes back as it was left has missed those messages.
   window.addEventListener("pageshow", (event) => event.persisted && lookAgain());
   follow();

@@ -2,6 +2,7 @@ import type { Vec3 } from "@blipit/scene3d/field/geometry";
 import { HOME, RUBBER } from "@blipit/scene3d/field/geometry";
 import { getMotionInfo } from "@blipit/scene3d/motion";
 import type { FaceCue, Mood } from "@blipit/scene3d/renderer/types";
+import { contactOf } from "@blipit/scene3d/timeline/contact";
 import { cosmeticFor, styleOf } from "@blipit/scene3d/timeline/cosmetic";
 import { sampleRoot } from "@blipit/scene3d/timeline/sampling";
 import type { ActorTrack } from "@blipit/scene3d/timeline/types";
@@ -154,6 +155,30 @@ const soreness = (
   return { mood: "annoyed", intensity: 0.5 * clamp((duration - time) / 3) };
 };
 
+/** Seconds after contact until a face shows that the ball is coming at it. */
+const SEES_IT = 0.05;
+/** Seconds after the catch in which a pitcher still winces, and then lets out his breath. */
+const FRIGHT = { winces: 0.3, breathes: 1.9 };
+/** When a pitcher has a line drive hit back at him, and when he has it. */
+const stabAt = ({ role, segments }: ActorTrack): number | null => {
+  const stab = role === "P" ? segments.find(({ motion }) => motion === "field_stab") : undefined;
+  return stab ? stab.t0 - stab.offset + getMotionInfo(stab.motion).markers.catch! : null;
+};
+
+/** A line drive right at him: first the fright, then a deep breath, and only then the out. */
+const fright = (
+  script: PlayScript,
+  track: ActorTrack,
+  time: number,
+): { mood: Mood; intensity: number } | null => {
+  const caught = stabAt(track);
+  if (caught === null || time < contactOf(script) + SEES_IT) return null;
+  const since = time - caught;
+  if (since < FRIGHT.winces) return { mood: "hurt", intensity: 1 };
+  if (since > FRIGHT.breathes) return null;
+  return { mood: "tired", intensity: 0.9 * clamp(2 * (FRIGHT.breathes - since)) };
+};
+
 const moodOf = (
   script: PlayScript,
   track: ActorTrack,
@@ -164,6 +189,8 @@ const moodOf = (
   const { team, playerId, role } = track;
   const sore = soreness(script, track, time);
   if (sore) return sore;
+  const scared = fright(script, track, time);
+  if (scared) return scared;
   if (team === null) return { mood: "focused", intensity: time < revealAt ? 0.35 : 0 };
 
   const style = styleOf(playerId);
@@ -195,6 +222,8 @@ const moodOf = (
   return { mood: "focused", intensity: duel ? 0.55 + 0.4 * style : 0.35 };
 };
 
+/** Seconds a pitcher looks at a line drive that he has just found in his glove. */
+const BELIEVES_IT = 1.1;
 /** Nearer than this, a person is holding the ball rather than watching it. */
 const IN_HAND = 1.3;
 const EYE_LEVEL = 1.6;
@@ -211,6 +240,8 @@ const gazeOf = (
   if (!ball || time > script.revealAt + 1.5) return null;
   const { at } = sampleRoot(track, time);
   if (Math.hypot(ball[0] - at[0], ball[2] - at[1]) > IN_HAND) return ball;
+  const caught = stabAt(track);
+  if (caught !== null && time > caught - 0.5 && time < caught + BELIEVES_IT) return ball;
   if (track.role === "P") return PLATE;
   return track.role === "C" ? MOUND : null;
 };

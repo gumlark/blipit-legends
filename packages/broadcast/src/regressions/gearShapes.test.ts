@@ -12,15 +12,24 @@ import { afterAll, beforeAll, expect, it, vi } from "vitest";
 
 /** What falls has to be what is drawn. After a change to a model, run this with -u. */
 
-const KINDS = ["mask", "helmet", "cap"] as const;
+const KINDS = ["mask", "hockey", "helmet", "cap"] as const;
+/** The parts of a model that are one thing. */
+const PARTS: Record<Gear, readonly string[]> = {
+  mask: ["mask"],
+  hockey: ["hockey_shell", "hockey_cage"],
+  helmet: ["helmet"],
+  cap: ["cap"],
+};
 /** Metres that a hull may be short of the model, in any direction. */
 const SHORT = 0.003;
 /** Share of a part that stops air: a helmet has two walls, and a cage is mostly open. */
-const STOPS: Record<Gear, number> = { mask: 0.5, helmet: 0.6, cap: 1 };
+const STOPS: Record<Gear, number> = { mask: 0.5, hockey: 0.6, helmet: 0.6, cap: 1 };
+/** The same for straps. Each piece weighs as much as it stops, and elastic is light. */
+const STRAPS = 0.1;
 
 interface Model {
   points: Vec3[];
-  triangles: [number, number, number][];
+  triangles: Vec3[];
 }
 const models = {} as Record<Gear, Model>;
 
@@ -37,16 +46,19 @@ beforeAll(async () => {
     faces: ["sports-male-01"],
   });
   for (const kind of KINDS) {
-    const { position, index } = levels.get("near")!.get(kind) as PartGeometry;
     const three = <T>(list: ArrayLike<number>): T[] =>
       Array.from({ length: list.length / 3 }, (_, i) =>
         Array.from({ length: 3 }, (_, k) => list[3 * i + k]),
       ) as T[];
-    models[kind] = {
+    models[kind] = { points: [], triangles: [] };
+    for (const part of PARTS[kind]) {
+      const { position, index } = levels.get("near")!.get(part) as PartGeometry;
+      const { points, triangles } = models[kind];
+      const before = points.length;
+      triangles.push(...three<Vec3>(index).map((corners) => corners.map((i) => i + before) as unknown as Vec3)); // prettier-ignore
       // As it sits on a head, which is where it is drawn.
-      points: three<Vec3>(settleHead(position)).map((point) => sub(point, CENTER[kind])),
-      triangles: three(index),
-    };
+      points.push(...three<Vec3>(settleHead(position)).map((point) => sub(point, CENTER[kind])));
+    }
   }
 });
 afterAll(() => {
@@ -80,7 +92,20 @@ const eighth = ([x, , z]: Vec3, behind: number): number =>
   Math.floor((Math.atan2(x, z + behind) / (2 * Math.PI) + 0.5) * 8 + 0.5) % 8;
 /** Which piece a spot belongs to. A hollow thing needs several, each without a hollow. */
 const pieceAt: Record<Gear, (spot: Vec3) => string> = {
-  mask: ([x, y]) => (y > 0.04 ? "t" : y < -0.04 ? "c" : "m") + third(x, 0.03),
+  mask: (spot) => {
+    const [x, y, z] = spot;
+    // The harness goes around the shell and over it.
+    if (y > 0.12) return `strap${z < -0.17 ? 0 : z < -0.08 ? 1 : 2}`;
+    if (z < -0.06) return `strap${z < -0.15 ? "back" : "side"}${third(x, 0.05)}`;
+    return (y > 0.04 ? "t" : y < -0.04 ? "c" : "m") + third(x, 0.03);
+  },
+  hockey: (spot) => {
+    const [x, y, z] = spot;
+    // Bars and chin in front, and the shell around the hollow for the head.
+    if (z > 0.1 && y < 0.05) return (y < -0.06 ? "chin" : y < 0 ? "low" : "high") + third(x, 0.04);
+    const round = eighth(spot, 0);
+    return y > 0.09 ? `top${round >> 1}` : (y > 0 ? "b" : "a") + round;
+  },
   helmet: (spot) => {
     const [x, y, z] = spot;
     if (z > 0.098 && y < 0.045 && Math.abs(x) < 0.09) return `brim${third(x, 0.03)}`;
@@ -128,7 +153,7 @@ const piecesOf = (kind: Gear) => {
       panel: [
         ...mm(scale(piece.middle, 1 / (piece.area || 1))),
         ...normalize(piece.out).map((value) => Number(value.toFixed(2))),
-        Math.round(length(piece.out) * 1e4 * STOPS[kind]),
+        Math.round(length(piece.out) * 1e4 * (name.startsWith("strap") ? STRAPS : STOPS[kind])),
       ],
     }));
 };
@@ -207,7 +232,7 @@ interface Crown {
   points: readonly number[];
   triangles: readonly number[];
 }
-export const GEAR_SHAPES: Readonly<Record<"mask" | "helmet" | "cap", readonly Piece[]>> & {
+export const GEAR_SHAPES: Readonly<Record<"mask" | "hockey" | "helmet" | "cap", readonly Piece[]>> & {
   crown: Crown;
 } = ${JSON.stringify(shapes)};
 `;

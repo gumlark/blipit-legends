@@ -20,7 +20,7 @@ export const PLAYER_TABS = [
 
 export type PlayerTab = (typeof PLAYER_TABS)[number]["id"];
 
-/** `look` with what `source` wears and holds. */
+/** `look` with what `source` wears and holds. A mask nobody picked is left as it is. */
 export const withGear = (look: PlayerLook, source: PlayerLook): PlayerLook => ({
   ...look,
   highSocks: source.highSocks,
@@ -30,4 +30,5 @@ export const withGear = (look: PlayerLook, source: PlayerLook): PlayerLook => ({
   shoeShade: source.shoeShade,
   gloveColor: source.gloveColor,
   batColor: source.batColor,
+  ...(source.catcherMask && { catcherMask: source.catcherMask }),
 });

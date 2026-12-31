@@ -46,9 +46,11 @@ const sharedRadioSound = (path: string) =>
   /^\/broadcast\/(?:audio\/[a-z0-9_]+\.mp3|(?:voices|booth)\/manifest\.json|booth\/starter\.json)$/.test(
     path,
   );
-// The Radio background ticker worker is shared with Classic and is not 3D code.
+// The Radio background ticker worker is shared with Classic and is not 3D code. The play planner is
+// for 3D, and Classic downloads it on purpose: whoever switches then has it at once.
 const sharedRadioAsset = (path: string) =>
-  sharedRadioSound(path) || /^\/assets\/ticker\.worker-[^.]+\.js(?:\.map)?$/.test(path);
+  sharedRadioSound(path) ||
+  /^\/assets\/(?:ticker|planPlays)\.worker-[^.]+\.js(?:\.map)?$/.test(path);
 /** The list of what a download holds. */
 const LIST = "/broadcast/offline.json";
 
@@ -159,7 +161,10 @@ const goOnline = async (context: BrowserContext, cable: Cable): Promise<void> =>
 };
 
 test.describe("3D offline", { tag: "@desktop-only" }, () => {
-  test("a visitor who stays in Classic downloads nothing for 3D", async ({ page, context }) => {
+  test("a visitor who stays in Classic downloads nothing for 3D but the play planner", async ({
+    page,
+    context,
+  }) => {
     const requests = watch3DRequests(context);
     await prepare(page);
     await startGame(page);
