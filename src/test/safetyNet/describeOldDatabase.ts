@@ -37,6 +37,13 @@ import { _resetDbSingletonForTests, type DbCollections, getDb } from "@storage/d
 /** The league games that are really played, and all that were begun by the real engine. */
 const games = vi.hoisted(() => ({ real: new Set<string>(), begun: [] as string[] }));
 
+/** The engine only notices a value such as how rested a pitcher is once he throws. */
+const expectNumbers = (value: unknown, where: string): void => {
+  if (typeof value === "number") expect(value, where).toSatisfy(Number.isFinite);
+  else if (value && typeof value === "object")
+    for (const [key, inner] of Object.entries(value)) expectNumbers(inner, `${where} ${key}`);
+};
+
 // This is about what is saved, so most games are made up. But the real engine begins each of them,
 // for which it reads both teams with all their pitchers.
 vi.mock("@feat/gameplay/engineAdapter", async (importActual) => {
@@ -50,7 +57,8 @@ vi.mock("@feat/gameplay/engineAdapter", async (importActual) => {
       const { setup } = options;
       games.begun.push(setup.seasonGameId!);
       if (games.real.has(setup.seasonGameId!)) return actual.runEngineGameSim(options);
-      withOwnRandomness(setup.seed, () => start(setUpGame(setup), 1, false));
+      const { running } = withOwnRandomness(setup.seed, () => start(setUpGame(setup), 1, false));
+      for (const team of running.game.setup.teams) expectNumbers(team, team.name);
       return playMadeUpGame(options);
     },
   };
