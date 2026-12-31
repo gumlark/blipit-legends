@@ -165,7 +165,9 @@ describe("a checked swing", () => {
         ...diceFor(4, 1),
         normal: (key: string | number = "") => {
           order.push(String(key));
-          return eyes[key];
+          const value = eyes[key];
+          if (value === undefined) throw new Error(`Unexpected observation: ${key}`);
+          return value;
         },
       };
       const check = ruleOnCheck(0.5, "L", undefined, dice, () => {
@@ -213,6 +215,9 @@ describe("a checked swing", () => {
       const calls = events.filter((e) => e.type === "call");
       const check = calls[0]?.check;
       if (!check?.appeal) continue;
+      const step = advance(game, { until: "phase" });
+      const rest = advance(step.game, { until: "pitch" });
+      expect([...step.events, ...rest.events]).toEqual(events);
       answers.add(check.went);
       expect(calls).toHaveLength(1);
       expect(calls[0]).toMatchObject({
