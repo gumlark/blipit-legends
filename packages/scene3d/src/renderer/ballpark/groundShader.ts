@@ -304,7 +304,7 @@ vec3 groundColor(vec3 world, vec3 toEye) {
   vec2 drag = vec2(mid.b - 0.5, 0.35 + mid.g * 0.5) * 0.3 * wearArea.zw;
   float dragged = max(shoeRubbed, texture2D(wearMap, wearSeen - drag).r);
   float streaks = 0.55 + 0.45 * texture2D(detailMap, p * vec2(1.3, 0.35)).g;
-  color = mix(color, vec3(0.56, 0.50, 0.44), dirt * smoothstep(0.05, 0.75, dragged) * streaks * 0.4);
+  color = mix(color, vec3(0.56, 0.50, 0.44), dirt * smoothstep(0.2, 1.0, dragged) * streaks * 0.22);
   // And all of it has lost its first white, trodden or not.
   chalk *= 1.0 - wearDull * step(abs(wearSeen.x - 0.5), 0.5) * step(abs(wearSeen.y - 0.5), 0.5) * (0.7 + 0.6 * thin);
   color *= 1.0 - dirt * wear.g * (0.22 + 0.4 * shoeGrain);
