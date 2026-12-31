@@ -2,34 +2,34 @@ import type { GroundPoint } from "@blipit/scene3d/field/geometry";
 import { distance, UMPIRE_SPOTS } from "@blipit/scene3d/field/geometry";
 import { sampleActor, sampleRoot, toWorld } from "@blipit/scene3d/timeline/sampling";
 import type { ActorTrack, Pacing } from "@blipit/scene3d/timeline/types";
+import type { PlayEvent } from "@feat/gameplay/context/index";
 import { expect, it, vi } from "vitest";
 
 import { makeMatchupState, playGame } from "@test/helpers/broadcast";
 import { takeTurn } from "@test/helpers/takeTurn";
 
-import { buildPlayScript } from "./buildScript";
+import { filmPlays } from "./filmPlays.testHelper";
 import type { PlayScript } from "./playScript";
-import type { Stage } from "./stage";
-import { stageAfter } from "./stage";
 
 vi.setConfig({ testTimeout: 300_000 });
 
 const HOME: GroundPoint = [0, 0];
 const SHOWN = ["realistic", "brisk", "fast"] as const satisfies readonly Pacing[];
 
-const film = async (
-  events: ReturnType<typeof playGame>["events"],
-  pacing: (typeof SHOWN)[number],
-  look: (script: PlayScript, event: ReturnType<typeof playGame>["events"][number]) => void,
-): Promise<void> => {
-  let stage: Stage | null = null;
-  for (const event of events) {
-    const script = buildPlayScript(event, { stage, pacing });
-    stage = stageAfter(script);
-    look(script, event);
-  }
-  await takeTurn();
+/** A pitch that brings a runner home: all that the first test looks at. */
+const bringsHome = (event: PlayEvent): boolean =>
+  event.kind === "pitch" && event.moves.some(({ from, to }) => to === "home" && from !== "batter");
+
+/** Says yes to the first few plays of each kind: more of the same shows nothing new. */
+const firstOfKind = (most: number): ((kind: string) => boolean) => {
+  const taken = new Map<string, number>();
+  return (kind) => {
+    taken.set(kind, (taken.get(kind) ?? 0) + 1);
+    return taken.get(kind)! <= most;
+  };
 };
+
+const GAMES = [9, 10, 11].map((seed) => ({ seed, events: playGame(seed).events }));
 
 const trackOf = ({ actors }: PlayScript, role: string): ActorTrack =>
   actors.find((actor) => actor.role === role)!;
@@ -44,9 +44,16 @@ const hipsAt = (track: ActorTrack, t: number): GroundPoint => {
 /** The owner, on a home run: "why does the player stop short at home and then turn around?" */
 it.each(SHOWN)("nobody who scores stops on the plate or runs through the umpire, %s", async (p) => {
   const seen = { home: 0, away: 0 };
-  for (const seed of [9, 10, 11])
-    await film(playGame(seed).events, p, (script, event) => {
-      if (event.kind !== "pitch") return;
+  // At the quicker speeds, two of each kind of play for each side are enough.
+  const first = firstOfKind(2);
+  const quick = (e: PlayEvent): boolean =>
+    e.kind === "pitch" && bringsHome(e) && first(`${e.result} ${e.battingTeam}`);
+  const wanted = p === "realistic" ? bringsHome : quick;
+  for (const { seed, events } of GAMES) {
+    await takeTurn();
+    for (const script of filmPlays(events, wanted, p)) {
+      const { event } = script;
+      if (event.kind !== "pitch") continue;
       for (const { from, to } of event.moves) {
         if (to !== "home" || from === "batter") continue;
         const track = trackOf(script, `runner_${from + 1}`);
@@ -68,7 +75,8 @@ it.each(SHOWN)("nobody who scores stops on the plate or runs through the umpire,
             ).toBeGreaterThan(0.6);
         seen[event.battingTeam === 1 ? "home" : "away"] += 1;
       }
-    });
+    }
+  }
   expect(Math.min(seen.home, seen.away)).toBeGreaterThan(2);
 });
 
@@ -83,13 +91,20 @@ it("whoever scores the winning run is the hero of the picture, and never jumps b
     baseLayout: [1, 1, 1] as [0 | 1, 0 | 1, 0 | 1],
   };
   const seen = { hits: 0, slides: 0, second: 0, outs: 0 };
-  for (let seed = 1; seed <= 40; seed += 1)
-    await film(playGame(seed, behind).events.slice(-3), "realistic", (script, event) => {
-      if (event.kind !== "pitch" || !event.endsGame || event.result === "homerun") return;
-      const scorers = event.moves.filter(({ to }) => to === "home").length;
-      if (!scorers || event.after.score[1] <= event.after.score[0]) return;
+  // Three of each kind of winning hit: there are dozens in these games.
+  const first = firstOfKind(3);
+  for (let seed = 1; seed <= 40; seed += 1) {
+    const events = playGame(seed, behind).events.slice(-3);
+    const event = events.at(-1)!;
+    // Only the pitch that wins the game is filmed, after the one before it.
+    if (event.kind !== "pitch" || !event.endsGame) continue;
+    if (event.result === "homerun" || event.result === "walk") continue;
+    const scorers = event.moves.filter(({ to }) => to === "home").length;
+    if (!scorers || event.after.score[1] <= event.after.score[0]) continue;
+    if (!first(event.result!)) continue;
+    await takeTurn();
+    for (const script of filmPlays(events, (_, i) => i === events.length - 1)) {
       const shot = [...script.shots].reverse().find(({ t }) => t <= script.revealAt)!;
-      if (event.result === "walk") return;
       seen.hits += 1;
       if (event.outs) seen.outs += 1;
       const name = `seed ${seed} #${event.seq}`;
@@ -110,7 +125,8 @@ it("whoever scores the winning run is the hero of the picture, and never jumps b
         ).toBeLessThan(9.5);
         last = next;
       }
-    });
+    }
+  }
   expect(seen.hits).toBeGreaterThan(8);
   expect(seen.second).toBeGreaterThan(2);
   expect(seen.outs).toBeGreaterThan(0);

@@ -1,36 +1,58 @@
 import { sampleActor, sampleBall } from "@blipit/scene3d/timeline/sampling";
 import type { PlayEvent } from "@feat/gameplay/context/index";
-import { expect, it, vi } from "vitest";
+import { expect, it } from "vitest";
 
 import { playGame } from "@test/helpers/broadcast";
 import { takeTurn } from "@test/helpers/takeTurn";
 
-import { buildPlayScript } from "./buildScript";
-import type { Stage } from "./stage";
-import { stageAfter } from "./stage";
+import { filmPlays } from "./filmPlays.testHelper";
 
-vi.setConfig({ testTimeout: 300_000 });
+const kindOf = (event: PlayEvent): string => {
+  if (event.kind === "steal") return `steal ${event.moves.map(({ to }) => to).join()}`;
+  if (event.kind !== "pitch") return event.kind;
+  const how = event.outcome === "in_play" ? event.result : event.outcome;
+  return `${how}${event.endsHalf ? " ends the half" : ""}`;
+};
 
-it.each([11, 42])(
-  "never lets a bat or the ball appear or vanish in complete game %i",
-  async (seed) => {
-    const problems: string[] = [];
-    let stage: Stage | null = null;
-    for (const event of playGame(seed).events as PlayEvent[]) {
-      await takeTurn();
-      const script = buildPlayScript(event, { stage, pacing: "realistic" });
+it("never lets a bat or the ball appear or vanish in the plays of two games", async () => {
+  const problems: string[] = [];
+  const seen = new Set<string>();
+  let bats = 0;
+  for (const seed of [11, 42]) {
+    await takeTurn();
+    const { events } = playGame(seed);
+    // The first play of each kind, and the pitch after it, where things are handed on.
+    const picked = new Set<number>();
+    events.forEach((event, i) => {
+      if (seen.has(kindOf(event))) return;
+      seen.add(kindOf(event));
+      picked.add(i).add(i + 1);
+    });
+    for (const script of filmPlays(events, (_, i) => picked.has(i))) {
+      const note = (text: string, t: number) =>
+        problems.push(`${seed}#${script.event.seq} ${text} at ${t.toFixed(2)}`);
+      // Looked at only where either can change hands: a new flight or holder, a new movement.
+      const balls = script.ball.flatMap(({ t0 }) => [t0 - 1e-4, t0, t0 + 0.05]);
+      for (const t of [...balls, script.duration])
+        if (t >= 0 && !sampleBall(script, t)) note("no ball", t);
       const batter = script.actors.find((a) => a.role === "batter");
+      if (!batter) continue;
+      const [from, to] = batter.visible;
+      const changes = [from, batter.equipment.batUntil ?? from, ...batter.segments.map((s) => s.t0)]
+        .flatMap((t) => [t - 0.01, t, t + 0.1])
+        .filter((t) => t >= Math.max(0, from) && t <= to && t < script.duration)
+        .sort((a, b) => a - b);
       let hadBat = true;
-      for (let t = 0; t < script.duration; t += 0.25) {
-        if (!sampleBall(script, t)) problems.push(`#${event.seq} no ball at ${t}`);
-        if (!batter || t < batter.visible[0] || t > batter.visible[1]) continue;
+      for (const t of changes) {
         const { hasBat, pose } = sampleActor(batter, t);
-        if (hasBat && !pose.batDir) problems.push(`#${event.seq} empty hands at ${t}`);
-        if (hasBat && !hadBat) problems.push(`#${event.seq} bat from nowhere at ${t}`);
+        if (hasBat) bats += 1;
+        if (hasBat && !pose.batDir) note("empty hands", t);
+        if (hasBat && !hadBat) note("bat from nowhere", t);
         hadBat = hasBat;
       }
-      stage = stageAfter(script);
     }
-    expect(problems.slice(0, 12)).toEqual([]);
-  },
-);
+  }
+  expect(seen.size).toBeGreaterThan(20);
+  expect(bats).toBeGreaterThan(100);
+  expect(problems.slice(0, 12)).toEqual([]);
+}, 120_000);

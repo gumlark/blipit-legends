@@ -70,7 +70,6 @@
   "packages/broadcast/src/timeline/celebration/celebration.integration.test.ts": 211,
   "packages/broadcast/src/timeline/dives.integration.test.ts": 2,
   "packages/broadcast/src/timeline/equipment.integration.test.ts": 143,
-  "packages/broadcast/src/timeline/facing.integration.test.ts": 139,
   "packages/broadcast/src/timeline/fieldReady.integration.test.ts": 193,
   "packages/broadcast/src/timeline/footing.integration.test.ts": 234,
   "packages/broadcast/src/timeline/greatPlay.integration.test.ts": 11,
