@@ -1019,3 +1019,33 @@ it("never joins a reload to No thanks, also with an event after another window's
   expect(reloaded.$session_id).not.toBe(declined.$session_id);
   expect(reloaded.tab).not.toBe(declined.tab);
 });
+
+it.each(["yes", "no"] as const)(
+  "drops events still waiting for the SDK when a %s is taken back before it loads",
+  (answer) => {
+    const first = visit(HOME, {}, "", { connect: false });
+    first.page.blipitReport!.setAnswer(answer);
+    first.page.blipitReport!("game_started", {}, "/");
+    first.page.blipitReport!.setAnswer(answer === "yes" ? "no" : "yes");
+    first.page.blipitReport!.attach!(first.capture);
+    expect(first.sent()).toEqual([]);
+  },
+);
+
+it("drops waiting events when another window replaced the ID before the SDK loaded", () => {
+  const first = visit(HOME, {}, "", { connect: false });
+  first.page.blipitReport!.setAnswer("yes");
+  first.page.blipitReport!("game_started", {}, "/");
+  elsewhere("no");
+  elsewhere("yes");
+  first.page.blipitReport!.attach!(first.capture);
+  expect(first.sent()).toEqual([]);
+});
+
+it("starts another visit when the ID's cookie is gone", () => {
+  const first = visit(HOME);
+  first.page.blipitReport!.setAnswer("yes");
+  const agreed = reported(first);
+  jar.clear();
+  expect(reported(first).tab).not.toBe(agreed.tab);
+});

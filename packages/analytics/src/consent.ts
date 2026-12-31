@@ -139,7 +139,8 @@ export function consent(win: Window, environment: Reporter["environment"], mayRe
       if (readChoice(win)?.answer === "no") return applyAnswer("no");
       if (report.answer !== "yes") return;
       const id = playerId();
-      if (!id || id === inUse) return;
+      // Also when the ID's cookie is gone: what follows is not to share a visit with it.
+      if (id === inUse) return;
       inUse = id;
       visit.restart();
     };
