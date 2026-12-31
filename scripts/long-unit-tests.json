@@ -84,7 +84,7 @@
   "packages/broadcast/src/timeline/footing.test.ts": 243,
   "packages/broadcast/src/timeline/greatPlay.test.ts": 184,
   "packages/broadcast/src/timeline/groundsCrew.test.ts": 142,
-  "packages/broadcast/src/timeline/keepApart.test.ts": 426,
+  "packages/broadcast/src/timeline/keepApart.test.ts": 210,
   "packages/broadcast/src/timeline/limbs.test.ts": 177,
   "packages/broadcast/src/timeline/mixUp.test.ts": 73,
   "packages/broadcast/src/timeline/moods.test.ts": 84,
