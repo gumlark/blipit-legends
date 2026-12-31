@@ -1009,7 +1009,7 @@ The owner wants less repetition and more banter. Eleven other takes by Jim and t
 
 - **In parts:** Jim first, then Walt. Both views use the same takes (14.34). Jim also needs more chances to speak, before the game, in breaks and after it.
 - **Also to record:** the two lines taken out in 2.0.0 because they sounded cut off or robotic ("And the side is retired." and "Base hit" with the direction), the show promos (14.22), and the short sponsor credits.
-- **Done when:** Every line has three natural takes by the same voice, each listened to in full. The starter stays under 5 MB, the originals under 38 MB (18 MB until the follow-up to PR 646; the owner agreed to the larger download on 2026-12-29) and the other takes under 36 MB. Jim's share of the talk is measured over several games, and Walt never misses a play for it.
+- **Done when:** The frequent lines have three natural takes and the others two, each listened to in full. Follow the [recording budgets and take counts](backlog-decisions.md) approved for #974. The originals and both lists stay under 45 MB, the starter under 5 MB and the other takes under 36 MB. Jim's share of the talk is measured over several games, and Walt never misses a play for it.
 - **Pull request:** [#646](https://github.com/gumlark/blipit-legends/pull/646)
 
 ### Story 14.30: Classic reads plays only with voices on the device
@@ -1021,7 +1021,7 @@ In Classic, the browser may read a line with an online voice, which sends the wo
 
 ### Story 14.31: Choose which written lines get recorded
 
-276 complete lines and 1,123 lines of banter are written but have no recording. A broadcast with recorded voices never uses them, so players hear less than what is written. The original pack has about 322 KB left of its 18 MB, room for roughly 27 clips. Counted for [#646](https://github.com/gumlark/blipit-legends/pull/646) on 2026-12-29. On 2026-12-29 the owner agreed to raise that limit to 38 MB, in a follow-up to PR 646.
+276 complete lines and 1,123 lines of banter are written but have no recording. A broadcast with recorded voices never uses them, so players hear less than what is written. The original pack has about 322 KB left of its 18 MB, room for roughly 27 clips. Counted for [#646](https://github.com/gumlark/blipit-legends/pull/646) on 2026-12-29. The first increase to 38 MB was superseded by the [#974 recording budget](backlog-decisions.md) on 2026-12-31.
 
 - **Choose:** Rank the lines by how often a game would use them and how much repetition they save. Fill the room that is left with the best ones. A bigger limit is the owner's decision.
 - **Done when:** The chosen lines are listed for the recording work of 14.29. Every other line is kept for later with a reason or removed. A count shows how many written lines have no recording, so the gap can't grow unseen.

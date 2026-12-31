@@ -723,7 +723,7 @@ development_status:
   14-31-choose-which-written-lines-get-recorded:
     status: backlog
     priority: P2
-    description: "Story 14.31: After PR 646. 276 lines and 1,123 of banter have no recording. The original pack may grow from 18 to 38 MB (owner, 2026-12-29), in a follow-up to PR 646"
+    description: "Story 14.31: After PR 646. 276 lines and 1,123 of banter have no recording. Originals including both lists under 45 MB per #974 (owner, 2026-12-31)"
 
   14-32-record-the-201-new-last-names:
     status: in-progress

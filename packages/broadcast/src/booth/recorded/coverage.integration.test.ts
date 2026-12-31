@@ -31,6 +31,7 @@ import { NAMES_TO_RECORD } from "./namesToRecord";
 /** The recordings that ship. Whole games are in the two files beside this one. */
 const FOLDER = `${repositoryPath("public/broadcast/booth")}/`;
 const STARTER_BYTES = 5_000_000;
+// The owner approved the larger originals pack in #974. See BMAD backlog-decisions.md.
 const ORIGINAL_BYTES = 45_000_000;
 const EXTRA_BYTES = 36_000_000;
 
