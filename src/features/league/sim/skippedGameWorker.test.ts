@@ -127,7 +127,10 @@ describe("playInWorker", () => {
     { cores: 6, gigabytes: undefined, games: 2 },
     { cores: 10, gigabytes: undefined, games: 4 },
     { cores: 16, gigabytes: undefined, games: 8 },
-    { cores: 8, gigabytes: undefined, touch: true, games: 2 },
+    { cores: 4, gigabytes: undefined, touch: true, games: 4 },
+    { cores: 8, gigabytes: undefined, touch: true, games: 4 },
+    { cores: 8, gigabytes: 4, touch: true, games: 4 },
+    { cores: 8, gigabytes: 2, touch: true, games: 1 },
     { cores: 8, gigabytes: 8, touch: true, games: 4 },
   ])("plays $games at once with $cores cores, $gigabytes GB, touch $touch", async (on) => {
     device(on.cores, on.gigabytes, on.touch);
