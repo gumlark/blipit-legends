@@ -1,0 +1,54 @@
+// Run with the directory where the private code and three baseball tarballs were installed.
+// A new output folder is required. Never write into the game's bundled recordings.
+import assert from "node:assert/strict";
+import { mkdir, readdir, readFile } from "node:fs/promises";
+import { createRequire } from "node:module";
+import { join, resolve } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+
+const [consumer, output] = process.argv.slice(2);
+assert(consumer && output, "Give the test installation and a new output folder");
+const from = fileURLToPath(new URL("../../../public/broadcast/booth/", import.meta.url));
+const installed = createRequire(resolve(consumer, "package.json"));
+const { copyVoices } = await import(
+  pathToFileURL(installed.resolve("@gumlark/blipit-voices/build")).href
+);
+const packs = ["", "-names", "-extra"].map((suffix) =>
+  resolve(consumer, "node_modules/@gumlark/blipit-voices-baseball" + suffix),
+);
+const json = async (folder, file) => JSON.parse(await readFile(join(folder, file), "utf8"));
+const versions = await Promise.all(
+  packs.map(async (pack) => (await json(pack, "package.json")).version),
+);
+assert.equal(new Set(versions).size, 1, "Use packs from the same recording release");
+await mkdir(output);
+const { copied } = await copyVoices({ packs, to: output });
+const original = await json(from, "manifest.json");
+const merged = await json(output, "manifest.json");
+assert.deepEqual(
+  { ...merged, names: merged.names.sort() },
+  { ...original, format: 1, names: original.names.sort() },
+);
+const starter = await json(output, "starter.json");
+assert.deepEqual(starter, await json(from, "starter.json"));
+const common = new Set(Object.values(starter.clips).flatMap(Object.values));
+const extras = new Set(Object.values(merged.alternates).flatMap(Object.values).flat());
+const files = (await readdir(from)).filter((file) => file.endsWith(".mp3"));
+assert.equal(copied, files.length);
+let starterBytes = (await readFile(join(output, "starter.json"))).length;
+let originalBytes = starterBytes + (await readFile(join(output, "manifest.json"))).length;
+let alternateBytes = 0;
+for (const file of files) {
+  const bytes = await readFile(join(output, file));
+  assert(bytes.equals(await readFile(join(from, file))), file);
+  const stem = file.slice(0, -4);
+  if (common.has(stem)) starterBytes += bytes.length;
+  if (extras.has(stem)) alternateBytes += bytes.length;
+  else originalBytes += bytes.length;
+}
+process.stdout.write(
+  JSON.stringify({ copied, starterBytes, originalBytes, alternateBytes }) + "\n",
+);
+assert(starterBytes < 5_000_000);
+assert(originalBytes < 45_000_000);
+assert(alternateBytes < 36_000_000);
