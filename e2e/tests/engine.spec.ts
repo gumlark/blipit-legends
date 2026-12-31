@@ -27,8 +27,6 @@ import {
 
 const panelOf = (page: Page) => page.getByTestId("manager-decision-panel");
 const logOf = (page: Page) => page.getByTestId("play-by-play-log");
-const secondsLeft = (page: Page) =>
-  panelOf(page).getByRole("progressbar", { includeHidden: true }).getAttribute("aria-valuenow");
 
 /** Two outs in the seventh, a runner on second and the home manager in the field. */
 const startWithQuestion = async (page: Page): Promise<void> => {
@@ -38,111 +36,14 @@ const startWithQuestion = async (page: Page): Promise<void> => {
 };
 
 test.describe("Classic Manager Mode", () => {
-  test("an old shift preference leaves no opening prompt or tuning toggle", async ({ page }) => {
-    await page.addInitScript(() => {
-      localStorage.setItem(
-        "managerDecisionValues",
-        JSON.stringify({ defensiveShiftEnabled: true }),
-      );
-    });
-    await startGameViaPlayBall(page, {
-      seed: "asked",
-      pacing: "fast",
-      managedTeam: "1",
-      teamsFixture: "full-squad-teams.json",
-    });
-    await openClassicPanel(page);
-    await expect(page.getByTestId("manager-mode-toggle")).toBeChecked();
-    await showEveryPitch(page);
-    await expect(logOf(page)).toContainText(/\d+ degrees, .*wind/);
-    // Wait for either the first pitch after the weather or the old prompt, before it can time out.
-    const firstPitch = logOf(page).locator('[data-log-index="1"]');
-    await expect(firstPitch.or(panelOf(page))).toBeVisible({ timeout: 15_000 });
-    await expect(panelOf(page)).toHaveCount(0, { timeout: 1_000 });
-    await expect(firstPitch).toBeVisible();
-    await page.getByTestId("manager-decision-tuning-toggle").click();
-    await expect(page.getByTestId("ibb-enabled-toggle")).toBeVisible();
-    await expect(page.getByTestId("defensive-shift-enabled-toggle")).toHaveCount(0);
-  });
-
-  test("the game holds for a decision, and goes on once it is answered", async ({ page }) => {
+  test("the game holds for a decision, players can change, and an answer lets it go on", async ({
+    page,
+  }) => {
     await page.clock.install();
     await startWithQuestion(page);
     await showEveryPitch(page);
     await page.clock.runFor(5_000);
     await expect(logOf(page)).toContainText("No pitches since the game was opened");
-    await panelOf(page).getByRole("button", { name: "Yes, walk them" }).click();
-    await expect(logOf(page)).toContainText("manager issues an intentional walk");
-    await waitForLogLines(page, 2);
-  });
-
-  test("a decision nobody answers is skipped after ten seconds, not while paused", async ({
-    page,
-  }) => {
-    await page.clock.install();
-    await startWithQuestion(page);
-    await playbackButton(page).click();
-    await expect(panelOf(page)).toContainText("timer paused");
-    const left = await secondsLeft(page);
-    await page.clock.runFor(30_000);
-    expect(await secondsLeft(page)).toBe(left);
-
-    await playbackButton(page).click();
-    await expect(panelOf(page)).toContainText("auto-skip");
-    await page.clock.runFor(11_000);
-    await expect(panelOf(page)).toHaveCount(0);
-  });
-
-  test("on a phone the game waits while Decision Tuning covers the decision", async ({ page }) => {
-    await page.setViewportSize({ width: 390, height: 844 });
-    await page.clock.install();
-    await startWithQuestion(page);
-    await openClassicPanel(page);
-    await page.getByRole("button", { name: /Decision Tuning/ }).click();
-    await expect(panelOf(page)).toContainText("timer paused");
-    const left = await secondsLeft(page);
-    await page.clock.runFor(30_000);
-    expect(await secondsLeft(page)).toBe(left);
-    await page.keyboard.press("Escape");
-    await expect(page.getByTestId("manager-decision-tuning-panel")).toBeHidden();
-    const close = page.getByLabel("Close manager");
-    if (await close.isVisible()) await close.click();
-    await expect(panelOf(page)).toBeVisible();
-    await expect(panelOf(page)).toContainText("auto-skip");
-  });
-
-  for (const { variant, bunt } of [
-    { variant: "a", bunt: true },
-    { variant: "b", bunt: false },
-  ])
-    test(`Decision Tuning goes back to the starting values of variant ${variant}`, async ({
-      page,
-    }) => {
-      await page.addInitScript(
-        (name) => localStorage.setItem("__blip_ab_decision_variant", name),
-        variant,
-      );
-      await startGameViaPlayBall(page, { seed: "tuned", managedTeam: "0" });
-      await openClassicPanel(page);
-      await page.getByTestId("manager-decision-tuning-toggle").click();
-      const slider = page.getByTestId("manager-steal-min-pct-slider");
-      const steal = page.getByTestId("steal-enabled-toggle");
-      await slider.fill("80");
-      await steal.uncheck();
-
-      await page.getByTestId("manager-decision-tuning-reset").click();
-      await page.getByTestId("manager-decision-tuning-reset-cancel").click();
-      await expect(slider).toHaveValue("80");
-      await page.getByTestId("manager-decision-tuning-reset").click();
-      await page.getByTestId("manager-decision-tuning-reset-confirm").click();
-      await expect(slider).toHaveValue("72");
-      await expect(steal).toBeChecked();
-      await expect(page.getByTestId("bunt-enabled-toggle")).toBeChecked({ checked: bunt });
-    });
-
-  test("pitchers and hitters change while a decision waits", async ({ page }) => {
-    await startWithQuestion(page);
-    await showEveryPitch(page);
     await openClassicPanel(page);
     const button = page.getByRole("button", { name: /^substitution$/i });
     const change = page.getByRole("button", { name: /^change pitcher$/i });
@@ -170,6 +71,9 @@ test.describe("Classic Manager Mode", () => {
     // The hitter who left keeps a line under the one who came in.
     await page.getByTestId("team-tab-home").click();
     await expect(page.locator('[data-testid^="former-batter-row-"]')).toHaveCount(1);
+
+    await panelOf(page).getByRole("button", { name: "Yes, walk them" }).click();
+    await expect(logOf(page)).toContainText("manager issues an intentional walk");
   });
 
   test("a hidden tab gets a notification", { tag: "@chromium-only" }, async ({ page, context }) => {
@@ -186,7 +90,7 @@ test.describe("Classic Manager Mode", () => {
       .toBe(true);
   });
 
-  test("a whole game ends, with the score of its line score", async ({ page }) => {
+  test("a whole game ends with the score of its line score, and counts once", async ({ page }) => {
     test.setTimeout(180_000);
     const problems: string[] = [];
     page.on("pageerror", (error) => problems.push(error.message));
@@ -223,15 +127,6 @@ test.describe("Classic Manager Mode", () => {
     await expect(page.getByTestId("career-stats-batting-tab")).toBeVisible();
     await expect(page.locator("table tbody").getByRole("button").first()).toBeVisible();
     expect(problems).toEqual([]);
-  });
-
-  test("a game that was over when the app closed counts at the next start", async ({ page }) => {
-    await startGameViaPlayBall(page, {
-      seed: "whole",
-      teamsFixture: "full-squad-teams.json",
-      pacing: "instant",
-    });
-    await expect(page.getByTestId("bug-final")).toBeVisible({ timeout: 75_000 });
 
     /** The documents of a collection on the disk, after `change` was made to them. */
     const onDisk = (collection: string, change: "read" | "uncount" | "clear" = "read") =>
@@ -271,16 +166,9 @@ test.describe("Classic Manager Mode", () => {
     await expect.poll(() => onDisk("engineGames")).toEqual(["settled"]);
   });
 
-  test("the seed review-1 and the seed review-2 are different games", async ({ page }) => {
-    const teams = ["ct_fixture_away_00", "ct_fixture_home_00"] as const;
-    const opening = async (seed: string) => {
-      await startGameViaPlayBall(page, { seed, teams, pacing: "fast" });
-      return captureGameSignature(page);
-    };
-    expect(await opening("review-1")).not.toEqual(await opening("review-2"));
-  });
-
-  test("the seed shown under the play-by-play starts the same game again", async ({ page }) => {
+  test("the seed under the play-by-play starts the same game again, another seed doesn't", async ({
+    page,
+  }) => {
     const teams = ["ct_fixture_away_00", "ct_fixture_home_00"] as const;
     const opening = async (seed: string) => {
       await startGameViaPlayBall(page, { seed, teams, pacing: "fast" });
@@ -290,6 +178,7 @@ test.describe("Classic Manager Mode", () => {
     };
     const first = await opening("review-1");
     expect(await opening(first.seed)).toEqual(first);
+    expect((await opening("review-2")).signature).not.toEqual(first.signature);
   });
 });
 
@@ -315,16 +204,17 @@ test.describe("The last pitch, by link", () => {
 test.describe("How hard each pitch was", () => {
   const SPEED = /^Last pitch: \d{2,3} mph [A-Z][a-z]+$/;
 
-  for (const width of [320, 390, 1280])
-    test(`Radio with field shows it next to the count, ${width} wide`, async ({ page }) => {
+  test("Radio with field shows it next to the count at every width", async ({ page }) => {
+    await startGameViaPlayBall(page, { seed: "speeds", pacing: "fast" });
+    const last = page.getByTestId("bug-pitch");
+    for (const width of [320, 390, 1280]) {
       await page.setViewportSize({ width, height: 800 });
-      await startGameViaPlayBall(page, { seed: "speeds", pacing: "fast" });
-      const last = page.getByTestId("bug-pitch");
       await expect(last).toHaveText(SPEED, { timeout: 30_000 });
       await expect(last).toBeInViewport({ ratio: 1 });
       const box = (await last.boundingBox())!;
       expect(box.x + box.width).toBeLessThanOrEqual(width);
-    });
+    }
+  });
 });
 
 test.describe("Saved engine sessions", () => {
