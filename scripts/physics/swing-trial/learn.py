@@ -252,6 +252,7 @@ if __name__ == "__main__":
     a.add_argument("--squeeze", type=float, default=0, help="newtons a hand; 0 joins hands and bat")
     a.add_argument("--release", type=float, help="seconds after the hit at which the rear hand lets go")
     a.add_argument("--cores", type=int, default=4)
+    a.add_argument("--weights", type=json.loads, default={}, help="what to weigh otherwise, such as '{\"com\": 2}'")
     a.add_argument("--shift", type=float, nargs=3, default=(0, 0, 0), help="metres to move the ball to meet, as a right-hander's: back to front, up, away")
     o = a.parse_args()
     real = o.squeeze > 0
@@ -263,7 +264,7 @@ if __name__ == "__main__":
     if real:
         s.grasp(S.holding(o.squeeze, o.release))
     ball, bat = ball_at(ref, h.scale)
-    lesson = Lesson(s, ball + np.array(o.shift), bat, mph=o.mph, release=o.release)
+    lesson = Lesson(s, ball + np.array(o.shift), bat, mph=o.mph, release=o.release, weights=o.weights)
     plan = np.array(json.load(open(o.start))["plan"]) if o.start else None
 
     def save(plan, cost, seen):
