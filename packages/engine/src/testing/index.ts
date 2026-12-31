@@ -6,6 +6,7 @@ export * from "./check";
 export * from "./gripPitch";
 export * from "./launches";
 export * from "./majors";
+export * from "./onlyInIntegration";
 export * from "./run";
 export * from "./steals";
 export * from "./teams";

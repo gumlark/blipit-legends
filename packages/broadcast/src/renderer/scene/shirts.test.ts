@@ -4,7 +4,8 @@ import { expect, it } from "vitest";
 
 import { makeMatchupState } from "@test/helpers/broadcast";
 
-import { filmGame } from "../../regressions/games.testHelper";
+import { film } from "../../regressions/games.testHelper";
+import { handChange, handPlays, handState } from "../../testing/handPlays.testHelper";
 import type { PlayScript } from "../../timeline/playScript";
 import { squadOf } from "./rosters";
 import { Shirts } from "./shirts";
@@ -65,10 +66,27 @@ it("keeps a team's coaches at home and on the road", () => {
 });
 
 /** Reported: teammates with the same number. */
-it("never shows two people of one team in the same number in a complete game", () => {
+it("never shows two people of one team in the same number while people come and go", () => {
   const shirts = new Shirts();
   const wearers = new Map<string, string>();
-  for (const script of filmGame(11))
+  const [out, single] = [{ result: "strikeout" }, { result: "single" }] as const;
+  const scripts = film(
+    handPlays(
+      handState(),
+      single,
+      (now) => handChange(now, "pitching_change"),
+      (now) => handChange(now, "pinch_hitter"),
+      out,
+      out,
+      out,
+      (now) => handChange(now, "pitching_change"),
+      (now) => handChange(now, "pinch_hitter"),
+      single,
+      (now) => handChange(now, "pitching_change"),
+      single,
+    ),
+  );
+  for (const script of scripts)
     for (const actor of script.actors) {
       if (actor.team === null) continue;
       const { jerseyNumber } = shirts.wornBy(actor, script);
@@ -79,7 +97,7 @@ it("never shows two people of one team in the same number in a complete game", (
       wearers.set(shirt, person);
     }
   expect(wearers.size).toBeGreaterThan(24);
-}, 300_000);
+});
 
 it("shows the numbers saved with the players, and works around them", () => {
   const state = named(makeMatchupState());

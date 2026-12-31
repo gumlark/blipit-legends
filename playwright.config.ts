@@ -27,7 +27,13 @@ export default defineConfig({
   // you start fixing the first failing test while remaining shards are still
   // running, instead of waiting for the full shard to complete.
   reporter: isCI
-    ? [["github"], ["blob"], ["list"]]
+    ? [
+        ["github"],
+        ["blob"],
+        ["list"],
+        // For browser-tests.mjs, which tells another machine what failed.
+        ...(process.env.PLAYWRIGHT_JSON_OUTPUT_FILE ? ([["json"]] as [["json"]]) : []),
+      ]
     : [["line"], ["json", { outputFile: "playwright-report/report.json" }]],
   use: {
     baseURL: "http://localhost:5173",
@@ -93,8 +99,9 @@ export default defineConfig({
       },
     },
 
-    // Tests tagged @once-per-engine come out the same on every device: they set their own screen
-    // size, or check saved games. They run in "desktop" (Chrome) and "iphone-15" (Safari) only.
+    // A test runs in "desktop" (Chrome) and "iphone-15" (Safari). The other devices share those
+    // engines, so they run only tests whose answer depends on the screen: @every-screen, and
+    // @mobile-only on phones. @once-per-engine is an older name for what is now the rule.
     // ── All other tests ────────────────────────────────────────────────────
     {
       name: "desktop",
@@ -115,14 +122,12 @@ export default defineConfig({
         BROADCAST_3D,
         "**/determinism.spec.ts",
         "**/engine.spec.ts",
-        "**/batting-stats.spec.ts",
         "**/metrics-baseline.spec.ts",
         "**/record-database.spec.ts",
         "**/take-screenshots.spec.ts",
       ],
-      // Tablet excludes desktop-, chromium-, iPhone-15-, and phone-only tests.
-      grepInvert:
-        /@desktop-only|@chromium-only|@iphone-15-only|@mobile-only|@once-per-engine|@flaky/,
+      grep: /@every-screen/,
+      grepInvert: /@chromium-only|@flaky/,
       use: { ...devices["iPad (gen 7)"], viewport: { width: 820, height: 1180 } },
     },
     {
@@ -131,13 +136,12 @@ export default defineConfig({
         BROADCAST_3D,
         "**/determinism.spec.ts",
         "**/engine.spec.ts",
-        "**/batting-stats.spec.ts",
         "**/metrics-baseline.spec.ts",
         "**/record-database.spec.ts",
         "**/take-screenshots.spec.ts",
       ],
-      // Pro Max runs mobile tests, but not desktop/chromium/iPhone-15-specific ones.
-      grepInvert: /@desktop-only|@chromium-only|@iphone-15-only|@once-per-engine|@flaky/,
+      grep: /@every-screen|@mobile-only/,
+      grepInvert: /@chromium-only|@flaky/,
       use: { ...devices["iPhone 15 Pro Max"] },
     },
     {
@@ -146,7 +150,6 @@ export default defineConfig({
         BROADCAST_3D,
         "**/determinism.spec.ts",
         "**/engine.spec.ts",
-        "**/batting-stats.spec.ts",
         "**/metrics-baseline.spec.ts",
         "**/record-database.spec.ts",
         "**/take-screenshots.spec.ts",
@@ -161,13 +164,12 @@ export default defineConfig({
         BROADCAST_3D,
         "**/determinism.spec.ts",
         "**/engine.spec.ts",
-        "**/batting-stats.spec.ts",
         "**/metrics-baseline.spec.ts",
         "**/record-database.spec.ts",
         "**/take-screenshots.spec.ts",
       ],
-      // Pixel runs mobile and chromium tests, but excludes desktop/iPhone-15-specific ones.
-      grepInvert: /@desktop-only|@iphone-15-only|@once-per-engine|@flaky/,
+      grep: /@every-screen|@mobile-only/,
+      grepInvert: /@flaky/,
       use: { ...devices["Pixel 7"] },
     },
     {
@@ -176,13 +178,12 @@ export default defineConfig({
         BROADCAST_3D,
         "**/determinism.spec.ts",
         "**/engine.spec.ts",
-        "**/batting-stats.spec.ts",
         "**/metrics-baseline.spec.ts",
         "**/record-database.spec.ts",
         "**/take-screenshots.spec.ts",
       ],
-      // Pixel runs mobile and chromium tests, but excludes desktop/iPhone-15-specific ones.
-      grepInvert: /@desktop-only|@iphone-15-only|@once-per-engine|@flaky/,
+      grep: /@every-screen|@mobile-only/,
+      grepInvert: /@flaky/,
       use: { ...devices["Pixel 5"] },
     },
   ],

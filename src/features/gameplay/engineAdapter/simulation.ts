@@ -10,6 +10,7 @@ import {
   type Game,
   type GameEvent,
   keepUp,
+  offTheMitt,
   type Order,
   playerOf,
   type Running,
@@ -222,8 +223,8 @@ class Teller {
         Object.assign(play, this.signs());
       } else if (e.type === "swing") play.swing = e;
       else if (e.type === "call") {
-        const { call, deflection, check, tip } = e;
-        Object.assign(play, { call, deflection, check, tip });
+        const { call, deflection, check, tip, unheld } = e;
+        Object.assign(play, { call, deflection, check, tip, unheld });
       } else if (e.type === "misplayed") play.misplayed.push(e);
       else if (e.type === "blocked") play.block = e;
       else if (e.type === "playOver") over = e;
@@ -240,13 +241,7 @@ class Teller {
       return;
     }
     const bunt = play.swing?.answer.swing === "bunt";
-    const launch = over.launch ?? play.deflection ?? null;
-    const { weather, tracks } = this.game.setup;
-    // The whole way of the ball, for the picture. A skipped game has none.
-    const pitcher = playerOf(this.game.setup, over.batting === 0 ? 1 : 0, over.pitcher);
-    const path =
-      launch && tracks ? battedPath(launch, 0, weather, this.physics, { pitcher }) : null;
-    const whole: Play = { ...play, bunt, over, path };
+    const whole: Play = { ...play, bunt, over, ...this.wayOf(play, over) };
     this.view = withDecision(show(recordPlay(before, whole), this.running), this.game, shown);
     this.followUp(whole, before);
     // A steal or bunt sign can remain on for the next pitch. Nobody has tried it yet.
@@ -257,6 +252,27 @@ class Teller {
     if (note) this.notes = [...this.notes, note].slice(-NOTES_KEPT);
     this.swing = null;
     this.happened(...pitchEvents(whole, before, this.view));
+  }
+
+  /** The whole way of a ball off the bat, for the picture. A skipped game has none. */
+  private wayOf(
+    { pitch, deflection, unheld }: Omit<Play, "over" | "bunt" | "path">,
+    { launch: hit, batting, pitcher: id }: Play["over"],
+  ): Pick<Play, "path" | "glove"> {
+    const { setup, now } = this.game;
+    const launch = hit ?? deflection;
+    if (!launch || !setup.tracks) return { path: null };
+    const fielding = batting === 0 ? 1 : 0;
+    const { weather } = setup;
+    const { physics } = this;
+    const pitcher = playerOf(setup, fielding, id);
+    if (unheld && pitch) {
+      const { body } = playerOf(setup, fielding, now.teams[fielding].fielders.C);
+      const around = { weather, physics, pitcher, heightCm: body?.heightCm };
+      const popped = offTheMitt(launch, pitch.flight, around);
+      if (popped) return popped;
+    }
+    return { path: battedPath(launch, 0, weather, physics, { pitcher }) };
   }
 
   /** Says how the manager's decision turned out, once it has. */

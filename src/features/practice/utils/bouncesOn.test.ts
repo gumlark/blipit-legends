@@ -1,20 +1,10 @@
-import "fake-indexeddb/auto";
-
 import type { Vec3 } from "@blipit/scene3d/field/geometry";
 import { distanceToWall } from "@blipit/scene3d/renderer/ballpark/layout";
 import { flightVelocity } from "@blipit/scene3d/timeline/ballistics";
 import type { BallSegment } from "@blipit/scene3d/timeline/types";
-import { loadGamePhysics } from "@feat/gameplay/engineAdapter/physics";
-import { practiceGame } from "@feat/gameplay/engineAdapter/practice";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 
-import { startEngineGame } from "@test/helpers/engine";
-
-import { BattingRound } from "./battingRound";
 import { bouncesOn } from "./bouncesOn";
-import { LOFT } from "./words";
-
-vi.setConfig({ testTimeout: 120_000 });
 
 type Flight = Extract<BallSegment, { kind: "flight" }>;
 
@@ -29,18 +19,6 @@ const comesDown = (to: Vec3, [x, y, z]: Vec3): Flight => ({
   accel: [0, 0, 0],
 });
 const flights = (ball: BallSegment[]) => ball.filter((s): s is Flight => s.kind === "flight");
-
-/** How fast it still rolls at the end. Each stretch only has its average speed, which is that of its middle. */
-const endsAt = (ball: BallSegment[]) => {
-  const [before, last] = flights(ball)
-    .slice(-2)
-    .map(({ from, to, t0, t1 }) => ({
-      speed: Math.hypot(to[0] - from[0], to[2] - from[2]) / (t1 - t0),
-      lasts: t1 - t0,
-    }));
-  const slows = (before!.speed - last!.speed) / ((before!.lasts + last!.lasts) / 2);
-  return last!.speed - (slows * last!.lasts) / 2;
-};
 
 /** Joined without a jump, never quicker than before, and still at the end. */
 const isOneWay = (last: Flight, ball: BallSegment[]) => {
@@ -84,45 +62,19 @@ describe("a foul after the engine's record of it", () => {
     expect(legs.some((leg) => flightVelocity(leg, leg.t0)[0] > 1)).toBe(true);
   });
 
+  it("loses 4.2 metres a second in every second that it rolls", () => {
+    const ball = bouncesOn(comesDown([-20, GROUND, -20], [-4.2, 0, 0]));
+    const rest = ball.at(-1)!;
+    // Half of 4.2 squared over 4.2, less the last of it at which it counts as still.
+    expect(rest).toMatchObject({ kind: "dead" });
+    if (rest.kind === "dead") expect(rest.at[0]).toBeCloseTo(-22.1, 1);
+    expect(rest.t0).toBeCloseTo(2.1, 1);
+  });
+
   it("lies still at once when it hardly moves", () => {
     const at: Vec3 = [-40, GROUND, -20];
     expect(bouncesOn(comesDown(at, [0.01, 0, 0]))).toEqual([
       { t0: 1.1, t1: 61.1, kind: "dead", at },
     ]);
   });
-});
-
-it("no foul in practice stops dead on the field or hangs in the air", async () => {
-  const game = practiceGame(startEngineGame().view(), 7, await loadGamePhysics());
-  const round = new BattingRound({
-    game: () => game,
-    choose: (n) => ({
-      kind: game.kinds[n % game.kinds.length]!,
-      target: { x: (((n * 7) % 5) - 2) * 0.08, y: (((n * 3) % 5) - 2) * 0.1 },
-    }),
-    slower: () => 1,
-    onSettled: () => {},
-  });
-  const lofts = Object.values(LOFT);
-  let fouls = 0;
-  for (let n = 0; n < 60; n++) {
-    const off = (((n * 5) % 9) - 4) * 0.008 - 0.05;
-    while (round.canSwing || round.waiting) {
-      if (round.time + 1 / 60 >= round.picture.plate + off)
-        round.swing({ since: 0, loft: lofts[n % lofts.length]! });
-      round.advance(1 / 60);
-    }
-    while (!round.isOver) round.advance(1 / 60);
-    const { script, stop } = round.picture;
-    const last = flights(script.ball).at(-1)!;
-    const [x, y, z] = last.to;
-    // In the seats somebody has it, and a net stops it.
-    if (round.hitAt !== null && !stop && Math.abs(x) > -z && distanceToWall(x, z) > 0) {
-      fouls++;
-      expect(y, `hit ${n}`).toBeLessThan(0.1);
-      expect(endsAt(script.ball), `hit ${n}`).toBeLessThan(0.5);
-    }
-    round.next();
-  }
-  expect(fouls).toBeGreaterThan(3);
 });

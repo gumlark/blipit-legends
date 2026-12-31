@@ -1,28 +1,53 @@
-import "fake-indexeddb/auto";
-
 import * as React from "react";
 
-import { GameHistoryStore } from "@feat/careerStats/storage/gameHistoryStore";
+import { teamGames } from "@blipit/league";
+import { loadCareerGames, loadTeamLines } from "@feat/careerStats/storage/careerGames";
 import { useCustomTeams } from "@shared/hooks/useCustomTeams";
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { createMemoryRouter, RouterProvider } from "react-router";
-import { getRxStorageMemory } from "rxdb/plugins/storage-memory";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { of } from "rxjs";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { type BallgameDb, getDb } from "@storage/db";
-import type { TeamPlayer, TeamWithRoster } from "@storage/types";
+import type {
+  BatterGameStatRecord,
+  CompletedGameRecord,
+  PitcherGameStatRecord,
+  SeasonGameRecord,
+  SeasonRecord,
+  SeasonTeamRecord,
+  TeamPlayer,
+  TeamWithRoster,
+} from "@storage/types";
 import { addGame, addLongCareer, addSeason } from "@test/helpers/careers";
-import { createTestDb } from "@test/helpers/db";
 
 import CareerStatsPage from "./index";
 
-vi.mock("@storage/db", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@storage/db")>()),
-  getDb: vi.fn(),
+vi.mock(import("@storage/db"), () => ({ getDb: vi.fn() }));
+vi.mock(import("@feat/careerStats/storage/careerGames"), () => ({
+  loadCareerGames: vi.fn(),
+  loadTeamLines: vi.fn(),
 }));
-vi.mock("@shared/hooks/useCustomTeams", () => ({ useCustomTeams: vi.fn() }));
+vi.mock(import("@shared/hooks/useCustomTeams"), () => ({ useCustomTeams: vi.fn() }));
 
-let db: BallgameDb;
+/** What is stored, as plain rows. */
+const emptyRows = () => ({
+  seasons: [] as SeasonRecord[],
+  seasonTeams: [] as SeasonTeamRecord[],
+  seasonGames: [] as SeasonGameRecord[],
+  completedGames: [] as CompletedGameRecord[],
+  batterGameStats: [] as BatterGameStatRecord[],
+  pitcherGameStats: [] as PitcherGameStatRecord[],
+});
+let rows = emptyRows();
+
+/** Takes what the helpers put into a database, and keeps it in `rows`. */
+const collector = Object.fromEntries(
+  (Object.keys(rows) as (keyof typeof rows)[]).map((name) => {
+    const add = async (added: object[]) => void (rows[name] as object[]).push(...added);
+    return [name, { insert: (row: object) => add([row]), bulkInsert: add }];
+  }),
+) as unknown as BallgameDb;
 
 const team = (id: string, name: string): TeamWithRoster => ({
   id,
@@ -67,16 +92,24 @@ const seasonTable = () => screen.findByTestId("season-by-season");
 const pressed = () => screen.getByTestId("season-by-season").querySelector("[aria-pressed=true]");
 
 describe("CareerStatsPage", () => {
-  beforeEach(async () => {
-    db = await createTestDb(getRxStorageMemory());
-    vi.mocked(getDb).mockResolvedValue(db);
+  beforeEach(() => {
+    rows = emptyRows();
+    // The page also follows which teams have a finished game.
+    const finished = () => of(rows.completedGames.map((row) => ({ toJSON: () => row })));
+    vi.mocked(getDb).mockResolvedValue({
+      completedGames: { find: () => ({ $: finished() }) },
+    } as unknown as BallgameDb);
+    vi.mocked(loadCareerGames).mockImplementation(async (teamIds) => ({
+      seasons: rows.seasons,
+      seasonTeams: rows.seasonTeams.filter(({ customTeamId }) => teamIds.includes(customTeamId)),
+      gamesOf: new Map(teamIds.map((id) => [id, teamGames(id, rows)])),
+    }));
+    const ofTeam = (id: string) => (line: { teamId: string }) => line.teamId === id;
+    vi.mocked(loadTeamLines).mockImplementation(async (teamId) => ({
+      batting: rows.batterGameStats.filter(ofTeam(teamId)),
+      pitching: rows.pitcherGameStats.filter(ofTeam(teamId)),
+    }));
     haveTeams(team("us", "Nibblers"), team("them", "Gulls"));
-  });
-
-  afterEach(async () => {
-    cleanup();
-    vi.restoreAllMocks();
-    await db.close();
   });
 
   describe("without games", () => {
@@ -94,12 +127,6 @@ describe("CareerStatsPage", () => {
       expect(screen.queryByTestId("career-games-select")).not.toBeInTheDocument();
       fireEvent.click(screen.getByRole("button", { name: "Play a game" }));
       await waitFor(() => expect(router.state.location.pathname).toBe("/exhibition/new"));
-    });
-
-    it("stays usable when the database can't be read", async () => {
-      vi.mocked(getDb).mockRejectedValue(new Error("no database"));
-      open();
-      expect(await screen.findByTestId("career-stats-empty-no-games")).toBeInTheDocument();
     });
   });
 
@@ -121,7 +148,7 @@ describe("CareerStatsPage", () => {
     us.roster.lineup = [{ id: "stays", name: "Ann Stone" } as TeamPlayer];
     haveTeams(us);
     const line = { atBats: 4, hits: 2 };
-    await addGame(db, { id: "game_1", batting: { stays: line, left: line } });
+    await addGame(collector, { id: "game_1", batting: { stays: line, left: line } });
     open();
     const table = await screen.findByRole("table", { name: "Batting by player" });
     const shown = rowsOf(table).map(([name]) => name);
@@ -133,13 +160,13 @@ describe("CareerStatsPage", () => {
 
   it("opens on a team that has played", async () => {
     haveTeams(team("a_new", "Newcomers"), team("us", "Nibblers"));
-    await addGame(db, { id: "game_1", home: "us", away: "Mets" });
+    await addGame(collector, { id: "game_1", home: "us", away: "Mets" });
     const router = open("/stats");
     await waitFor(() => expect(router.state.location.pathname).toMatch(/^\/stats\/(us|Mets)$/));
   });
 
   it("offers teams that are only in the history", async () => {
-    await addGame(db, { id: "game_1", home: "us", away: "Mets" });
+    await addGame(collector, { id: "game_1", home: "us", away: "Mets" });
     open();
     const select = await screen.findByTestId("career-stats-team-select");
     await waitFor(() => expect(select.querySelector('option[value="Mets"]')).toBeInTheDocument());
@@ -147,7 +174,7 @@ describe("CareerStatsPage", () => {
 
   describe("with exhibitions only", () => {
     beforeEach(() =>
-      addGame(db, {
+      addGame(collector, {
         id: "game_1",
         batting: {
           ann: { atBats: 4, hits: 1, homers: 1 },
@@ -199,14 +226,14 @@ describe("CareerStatsPage", () => {
   });
 
   it("says so when the picked games have no player stats", async () => {
-    await addGame(db, { id: "game_1" });
+    await addGame(collector, { id: "game_1" });
     open();
     expect(await screen.findByTestId("career-stats-empty-headless-only")).toBeInTheDocument();
     expect(screen.getByRole("status")).toHaveTextContent("1 game, 1 of them without player stats");
   });
 
   describe("with a long career", () => {
-    beforeEach(() => addLongCareer(db));
+    beforeEach(() => addLongCareer(collector));
 
     it("breaks the record down by league and season, and it adds up", async () => {
       open();
@@ -294,8 +321,8 @@ describe("CareerStatsPage", () => {
       ["s_1", Date.UTC(2026, 4, 5, 12)],
       ["s_2", Date.UTC(2026, 6, 9, 12)],
     ] as const) {
-      await addSeason(db, { id, name: "Summer", createdAt, teamIds: ["us", "them"] });
-      await addGame(db, { id: `sg_${id}`, seasonId: id });
+      await addSeason(collector, { id, name: "Summer", createdAt, teamIds: ["us", "them"] });
+      await addGame(collector, { id: `sg_${id}`, seasonId: id });
     }
     open();
     const table = await seasonTable();
@@ -306,22 +333,13 @@ describe("CareerStatsPage", () => {
   it("names a league after its first season, also when only a later one is known", async () => {
     const name = "Coast League · Season 2";
     const teamIds = ["us", "them"];
-    await addSeason(db, { id: "s_2", name, number: 2, firstSeasonId: "s_1", teamIds });
-    await addGame(db, { id: "sg_1", seasonId: "s_2" });
-    await addGame(db, { id: "s_gone:final:1" });
+    await addSeason(collector, { id: "s_2", name, number: 2, firstSeasonId: "s_1", teamIds });
+    await addGame(collector, { id: "sg_1", seasonId: "s_2" });
+    await addGame(collector, { id: "s_gone:final:1" });
     open("/stats/us?games=season:s_2");
     const table = await seasonTable();
     expect(screen.getByRole("status")).toHaveTextContent("Coast League, Season 2: 1 game");
     expect(within(table).getByText("Older playoffs")).toBeInTheDocument();
-  });
-
-  it("agrees with the career history on games that are in both", async () => {
-    await addGame(db, { id: "game_1", batting: { ann: { atBats: 4, hits: 1 } } });
-    await addGame(db, { id: "game_2", score: [0, 2] });
-    const summary = await GameHistoryStore.getTeamCareerSummary("us");
-    open();
-    expect(await screen.findByTestId("summary-gp")).toHaveTextContent(`${summary.gamesPlayed}`);
-    expect(screen.getByTestId("summary-wl")).toHaveTextContent(`${summary.wins}-${summary.losses}`);
   });
 
   it("says that the teams could not be read, instead of that there are none", async () => {

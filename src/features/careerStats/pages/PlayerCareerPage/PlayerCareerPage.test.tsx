@@ -1,31 +1,59 @@
-import "fake-indexeddb/auto";
-
 import * as React from "react";
 
+import { teamGames } from "@blipit/league";
+import { loadCareerGames } from "@feat/careerStats/storage/careerGames";
+import { GameHistoryStore } from "@feat/careerStats/storage/gameHistoryStore";
 import { useTeamWithRoster } from "@shared/hooks/useTeamWithRoster";
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { createMemoryRouter, parsePath, RouterProvider } from "react-router";
-import { getRxStorageMemory } from "rxdb/plugins/storage-memory";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { type BallgameDb, getDb } from "@storage/db";
-import type { TeamPlayer, TeamWithRoster } from "@storage/types";
+import type {
+  BatterGameStatRecord,
+  CompletedGameRecord,
+  PitcherGameStatRecord,
+  SeasonGameRecord,
+  SeasonRecord,
+  SeasonTeamRecord,
+  TeamPlayer,
+  TeamWithRoster,
+} from "@storage/types";
 import { addGame, addLongCareer, addSeason } from "@test/helpers/careers";
-import { createTestDb } from "@test/helpers/db";
 
 import PlayerCareerPage from "./index";
 
-vi.mock("@storage/db", async (importOriginal) => {
-  const mockedGetDb = vi.fn();
-  return {
-    ...(await importOriginal<typeof import("@storage/db")>()),
-    getDb: mockedGetDb,
-    teamsCollection: async () => (await mockedGetDb()).teams,
-  };
+vi.mock(import("@storage/db"), () => ({ getDb: vi.fn() }));
+vi.mock(import("@feat/careerStats/storage/careerGames"), () => ({ loadCareerGames: vi.fn() }));
+vi.mock("@feat/careerStats/storage/gameHistoryStore", () => ({
+  GameHistoryStore: { getPlayerCareerBatting: vi.fn(), getPlayerCareerPitching: vi.fn() },
+}));
+vi.mock(import("@shared/hooks/useTeamDisplayNames"), () => {
+  const names = new Map([["them", "Harbor Gulls"]]);
+  return { useTeamDisplayNames: () => names };
 });
-vi.mock("@shared/hooks/useTeamWithRoster", () => ({ useTeamWithRoster: vi.fn() }));
+vi.mock(import("@shared/hooks/useTeamWithRoster"), () => ({ useTeamWithRoster: vi.fn() }));
 
-let db: BallgameDb;
+/** What is stored, as plain rows. */
+const emptyRows = () => ({
+  seasons: [] as SeasonRecord[],
+  seasonTeams: [] as SeasonTeamRecord[],
+  seasonGames: [] as SeasonGameRecord[],
+  completedGames: [] as CompletedGameRecord[],
+  batterGameStats: [] as BatterGameStatRecord[],
+  pitcherGameStats: [] as PitcherGameStatRecord[],
+});
+let rows = emptyRows();
+
+/** Takes what the helpers put into a database, and keeps it in `rows`. */
+const collector = Object.fromEntries(
+  (Object.keys(rows) as (keyof typeof rows)[]).map((name) => {
+    const add = async (added: object[]) => void (rows[name] as object[]).push(...added);
+    return [name, { insert: (row: object) => add([row]), bulkInsert: add }];
+  }),
+) as unknown as BallgameDb;
+
+const findPitchers = vi.fn();
 
 const player = (id: string, name: string, rest: Partial<TeamPlayer> = {}) =>
   ({ id, name, role: "batter", ...rest }) as TeamPlayer;
@@ -69,15 +97,29 @@ const rowsOf = (name: string) =>
     .map((row) => [...row.children].map((cell) => cell.textContent));
 
 describe("PlayerCareerPage", () => {
-  beforeEach(async () => {
-    db = await createTestDb(getRxStorageMemory());
-    vi.mocked(getDb).mockResolvedValue(db);
+  beforeEach(() => {
+    vi.clearAllMocks();
+    rows = emptyRows();
+    vi.mocked(loadCareerGames).mockImplementation(async (teamIds) => ({
+      seasons: rows.seasons,
+      seasonTeams: rows.seasonTeams.filter(({ customTeamId }) => teamIds.includes(customTeamId)),
+      gamesOf: new Map(teamIds.map((id) => [id, teamGames(id, rows)])),
+    }));
+    const ofPlayer = (id: string) => (line: { playerId: string }) => line.playerId === id;
+    vi.mocked(GameHistoryStore.getPlayerCareerBatting).mockImplementation(async (id) =>
+      rows.batterGameStats.filter(ofPlayer(id)),
+    );
+    vi.mocked(GameHistoryStore.getPlayerCareerPitching).mockImplementation(async (id) =>
+      rows.pitcherGameStats.filter(ofPlayer(id)),
+    );
+    // Who won and lost a game can depend on everyone who pitched in it.
+    findPitchers.mockImplementation(() => ({
+      exec: async () => rows.pitcherGameStats.map((row) => ({ toJSON: () => row })),
+    }));
+    vi.mocked(getDb).mockResolvedValue({
+      pitcherGameStats: { find: findPitchers },
+    } as unknown as BallgameDb);
     vi.mocked(useTeamWithRoster).mockReturnValue(ROSTER);
-  });
-
-  afterEach(async () => {
-    cleanup();
-    await db.close();
   });
 
   it("shows who the player is, also before the first game", async () => {
@@ -99,14 +141,14 @@ describe("PlayerCareerPage", () => {
   });
 
   it("says that a player has left the team", async () => {
-    await addGame(db, { id: "game_1", batting: { gone: { atBats: 4, hits: 1 } } });
+    await addGame(collector, { id: "game_1", batting: { gone: { atBats: 4, hits: 1 } } });
     open("/stats/us/players/gone");
     expect(await screen.findByRole("heading", { name: "Name gone" })).toBeInTheDocument();
     expect(screen.getByText("Used to play for the Gumbo Nibblers")).toBeInTheDocument();
   });
 
   it("shows an empty card when the stats can't be read", async () => {
-    vi.mocked(getDb).mockRejectedValue(new Error("no database"));
+    vi.mocked(loadCareerGames).mockRejectedValue(new Error("no database"));
     open("/stats/us/players/bat");
     expect(await screen.findByText(/No games yet/)).toBeInTheDocument();
   });
@@ -129,7 +171,7 @@ describe("PlayerCareerPage", () => {
 
   it("works without a team in the address", async () => {
     vi.mocked(useTeamWithRoster).mockReturnValue(null);
-    await addGame(db, { id: "game_1", batting: { bat: { atBats: 4, hits: 1 } } });
+    await addGame(collector, { id: "game_1", batting: { bat: { atBats: 4, hits: 1 } } });
     const router = open("/stats/players/bat");
     expect(await screen.findByRole("heading", { name: "Name bat" })).toBeInTheDocument();
     expect(screen.queryByTestId("player-career-prev")).not.toBeInTheDocument();
@@ -138,7 +180,7 @@ describe("PlayerCareerPage", () => {
   });
 
   describe("with a long career", () => {
-    beforeEach(() => addLongCareer(db));
+    beforeEach(() => addLongCareer(collector));
 
     it("lists the seasons as on a card, and the career leaves out what isn't one", async () => {
       open("/stats/us/players/bat");
@@ -160,6 +202,7 @@ describe("PlayerCareerPage", () => {
       const router = open("/stats/us/players/bat");
       expect(await screen.findByRole("status")).toHaveTextContent("All games: 38 games");
       expect(rowsOf("Game log")).toHaveLength(5);
+      expect(rowsOf("Game log")[0]).toContain("Harbor Gulls");
       fireEvent.click(screen.getByRole("button", { name: "Show all 38 games" }));
       expect(rowsOf("Game log")).toHaveLength(38);
 
@@ -176,7 +219,7 @@ describe("PlayerCareerPage", () => {
   });
 
   it("starts with pitching for a pitcher who also bats", async () => {
-    await addGame(db, {
+    await addGame(collector, {
       id: "game_1",
       batting: { arm: { atBats: 2, hits: 1 } },
       pitching: {
@@ -192,11 +235,11 @@ describe("PlayerCareerPage", () => {
   });
 
   it("shows wins and losses only when they are known", async () => {
-    await addSeason(db, { id: "s_1", name: "Alpha", teamIds: ["us", "them"] });
+    await addSeason(collector, { id: "s_1", name: "Alpha", teamIds: ["us", "them"] });
     const pitching = { arm: { outsPitched: 27, earnedRuns: 1, runsAllowed: 1 } };
     const decision = { winnerId: "arm", loserId: "x" };
-    await addGame(db, { id: "sg_1", seasonId: "s_1", pitching, decision });
-    await addGame(db, { id: "game_1", pitching });
+    await addGame(collector, { id: "sg_1", seasonId: "s_1", pitching, decision });
+    await addGame(collector, { id: "game_1", pitching });
     open("/stats/us/players/arm");
     await screen.findByRole("table", { name: "Pitching by season" });
     expect(screen.getByRole("columnheader", { name: "Wins and losses" })).toBeInTheDocument();
@@ -206,7 +249,7 @@ describe("PlayerCareerPage", () => {
   });
 
   it("works out wins and losses from the line score, as the box score does", async () => {
-    await addSeason(db, { id: "s_1", name: "Alpha", teamIds: ["us", "them"] });
+    await addSeason(collector, { id: "s_1", name: "Alpha", teamIds: ["us", "them"] });
     const boxscore = {
       lineScore: [
         [0, 0, 0, 0, 0, 0, 0, 0, 0],
@@ -214,7 +257,7 @@ describe("PlayerCareerPage", () => {
       ],
       pitchers: [["foe"], ["arm"]],
     };
-    await addGame(db, {
+    await addGame(collector, {
       id: "sg_1",
       seasonId: "s_1",
       score: [1, 0],
@@ -224,24 +267,33 @@ describe("PlayerCareerPage", () => {
     open("/stats/us/players/arm");
     await screen.findByRole("table", { name: "Pitching by season" });
     expect(rowsOf("Pitching by season").find(([name]) => name === "Career")![2]).toBe("1-0");
+    expect(findPitchers).toHaveBeenCalledExactlyOnceWith({
+      selector: { gameId: { $in: ["sg_1"] } },
+    });
   });
 
   it("gives a title only to the team the player was on that season", async () => {
     const teamIds = ["us", "them", "champs"];
-    await addSeason(db, { id: "s_1", name: "Alpha", teamIds, champion: "champs" });
-    await addSeason(db, { id: "s_2", name: "Beta", teamIds, createdAt: 2 });
+    await addSeason(collector, { id: "s_1", name: "Alpha", teamIds, champion: "champs" });
+    await addSeason(collector, { id: "s_2", name: "Beta", teamIds, createdAt: 2 });
     const batting = { bat: { atBats: 4, hits: 1 } };
-    await addGame(db, { id: "sg_1", seasonId: "s_1", batting });
-    await addGame(db, { id: "sg_2", seasonId: "s_1", home: "champs", away: "them" });
+    await addGame(collector, { id: "sg_1", seasonId: "s_1", batting });
+    await addGame(collector, { id: "sg_2", seasonId: "s_1", home: "champs", away: "them" });
     // Then the player went to the champions.
-    await addGame(db, { id: "sg_3", seasonId: "s_2", home: "champs", away: "them", batting });
+    await addGame(collector, {
+      id: "sg_3",
+      seasonId: "s_2",
+      home: "champs",
+      away: "them",
+      batting,
+    });
     open("/stats/us/players/bat");
     expect(await screen.findByText("Career")).toBeInTheDocument();
     expect(screen.queryByText(/champions/i)).not.toBeInTheDocument();
   });
 
   it("lists more numbers of the picked line, and keeps the pick for the next player", async () => {
-    await addLongCareer(db);
+    await addLongCareer(collector);
     const router = open("/stats/us/players/bat");
     expect(await screen.findByText("Also in the career")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /^Gamma League, Season 2/ }));
@@ -252,17 +304,17 @@ describe("PlayerCareerPage", () => {
   });
 
   it("shows an old season that is picked, though old ones are folded away", async () => {
-    await addLongCareer(db);
+    await addLongCareer(collector);
     open("/stats/us/players/bat?games=season:Alpha1");
     const row = await screen.findByRole("button", { name: "Alpha League, Season 1" });
     expect(row).toHaveAttribute("aria-pressed", "true");
   });
 
   it("lets someone who was only in the playoffs pick them", async () => {
-    await addSeason(db, { id: "s_1", name: "Alpha", teamIds: ["us", "them"] });
+    await addSeason(collector, { id: "s_1", name: "Alpha", teamIds: ["us", "them"] });
     const batting = { bat: { atBats: 4, hits: 1 } };
-    await addGame(db, { id: "s_1:final:1", seasonId: "s_1", batting });
-    await addGame(db, { id: "game_1", batting });
+    await addGame(collector, { id: "s_1:final:1", seasonId: "s_1", batting });
+    await addGame(collector, { id: "game_1", batting });
     open("/stats/us/players/bat");
     const picker = await screen.findByTestId("career-games-select");
     fireEvent.change(picker, { target: { value: "playoffs:s_1" } });
@@ -272,11 +324,11 @@ describe("PlayerCareerPage", () => {
   });
 
   it("doesn't let a tied game hide wins and losses", async () => {
-    await addSeason(db, { id: "s_1", name: "Alpha", teamIds: ["us", "them"] });
+    await addSeason(collector, { id: "s_1", name: "Alpha", teamIds: ["us", "them"] });
     const pitching = { arm: { outsPitched: 27 } };
     const decision = { winnerId: "arm", loserId: "x" };
-    await addGame(db, { id: "sg_1", seasonId: "s_1", pitching, decision });
-    await addGame(db, { id: "sg_2", seasonId: "s_1", gameDay: 1, score: [2, 2], pitching });
+    await addGame(collector, { id: "sg_1", seasonId: "s_1", pitching, decision });
+    await addGame(collector, { id: "sg_2", seasonId: "s_1", gameDay: 1, score: [2, 2], pitching });
     open("/stats/us/players/arm");
     await screen.findByText("Career");
     expect(rowsOf("Pitching by season").find(([name]) => name === "Career")![2]).toBe("1-0");

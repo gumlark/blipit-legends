@@ -1,177 +1,128 @@
-import "fake-indexeddb/auto";
-
-import { applySeasonGameResult } from "@feat/leagues/utils/applySeasonGameResult";
-import { getRxStorageMemory } from "rxdb/plugins/storage-memory";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { SeasonGameRecord, SeasonRecord } from "@feat/league/storage/types";
+import type { RxCollection } from "rxdb";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { BallgameDb } from "@storage/db";
-import { createTestDb } from "@test/helpers/db";
-import { makeGameSummary } from "@test/helpers/league";
 
-import { patchAllStored } from "./seasonLock";
+import {
+  assertSeasonUpToDate,
+  isSeasonActive,
+  readStored,
+  withSeasonLock,
+  withSeasonLockIfFree,
+} from "./seasonLock";
 
-const SEASON_ID = "s_lock";
-const TEAMS = ["st_1", "st_2", "st_3"];
+// RxDB only turns the question into its own form here.
+vi.mock(import("rxdb"), () => ({
+  normalizeMangoQuery: vi.fn((_schema, query) => query as never),
+  prepareQuery: vi.fn((_schema, query) => ({ query }) as never),
+}));
 
-let db: BallgameDb;
+/** A table that has `stored` on the disk, while this tab still knows it as `known`. */
+const table = <T extends { id: string }>(stored: T[], known: T[] = stored) => {
+  const query = vi.fn().mockResolvedValue({ documents: stored });
+  return {
+    schema: { jsonSchema: {} },
+    storageInstance: { query },
+    findByIds: () => ({ exec: async () => new Map(known.map((row) => [row.id, row])) }),
+    findOne: (id: string) => ({ exec: async () => known.find((row) => row.id === id) ?? null }),
+  };
+};
 
-const winsByTeam = async () =>
-  Object.fromEntries((await db.seasonTeams.find().exec()).map(({ id, wins }) => [id, wins]));
+const later = () => {
+  let finish = () => {};
+  const done = new Promise<void>((resolve) => (finish = resolve));
+  return { done, finish };
+};
 
-const setWins = (wins: Record<string, number>) =>
-  new Map(Object.entries(wins).map(([id, value]) => [id, { wins: value }]));
-
-beforeEach(async () => {
-  db = await createTestDb(getRxStorageMemory());
-  await db.seasonTeams.bulkInsert(
-    TEAMS.map((id) => ({
-      id,
-      seasonId: SEASON_ID,
-      customTeamId: `ct_${id}`,
-      leagueId: "lg",
-      rosterSnapshot: {},
-      wins: 0,
-      losses: 0,
-      ties: 0,
-      runDifferential: 0,
-    })),
-  );
-});
-
-afterEach(() => db.close());
-
-describe("patchAllStored", () => {
-  it("writes all documents at once and leaves the others alone", async () => {
-    const write = vi.spyOn(db.seasonTeams.storageInstance, "bulkWrite");
-
-    const written = await patchAllStored(db.seasonTeams, setWins({ st_1: 4, st_2: 5 }));
-
-    expect(written).toEqual(["st_1", "st_2"]);
-    expect(await winsByTeam()).toEqual({ st_1: 4, st_2: 5, st_3: 0 });
-    expect(write).toHaveBeenCalledTimes(1);
-  });
-
-  it("asks onlyIf about each document", async () => {
-    await patchAllStored(db.seasonTeams, setWins({ st_1: 9 }));
-
-    const written = await patchAllStored(
-      db.seasonTeams,
-      setWins({ st_1: 1, st_2: 1 }),
-      ({ wins }) => wins === 0,
-    );
-
-    expect(written).toEqual(["st_2"]);
-    expect(await winsByTeam()).toEqual({ st_1: 9, st_2: 1, st_3: 0 });
-  });
-
-  it("tries again only for a document that another tab wrote to in between", async () => {
-    const { storageInstance } = db.seasonTeams;
-    const read = storageInstance.findDocumentsById.bind(storageInstance);
-    vi.spyOn(storageInstance, "findDocumentsById").mockImplementationOnce(async (...args) => {
-      const beforeTheOtherTab = await read(...args);
-      await patchAllStored(db.seasonTeams, new Map([["st_1", { losses: 7 }]]));
-      return beforeTheOtherTab;
-    });
-    const write = vi.spyOn(storageInstance, "bulkWrite");
-
-    const written = await patchAllStored(db.seasonTeams, setWins({ st_1: 4, st_2: 5 }));
-
-    expect(written.sort()).toEqual(["st_1", "st_2"]);
-    expect(await winsByTeam()).toEqual({ st_1: 4, st_2: 5, st_3: 0 });
-    // The other tab's change is still there.
-    expect((await db.seasonTeams.findOne("st_1").exec())?.losses).toBe(7);
-    expect(write.mock.calls.map(([rows]) => rows.length)).toEqual([1, 2, 1]);
-  });
-
-  it("asks onlyIf again when another tab was first", async () => {
-    const { storageInstance } = db.seasonTeams;
-    const read = storageInstance.findDocumentsById.bind(storageInstance);
-    vi.spyOn(storageInstance, "findDocumentsById").mockImplementationOnce(async (...args) => {
-      const beforeTheOtherTab = await read(...args);
-      await patchAllStored(db.seasonTeams, setWins({ st_1: 9 }));
-      return beforeTheOtherTab;
-    });
-
-    const written = await patchAllStored(
-      db.seasonTeams,
-      setWins({ st_1: 1, st_2: 1 }),
-      ({ wins }) => wins === 0,
-    );
-
-    expect(written).toEqual(["st_2"]);
-    expect(await winsByTeam()).toEqual({ st_1: 9, st_2: 1, st_3: 0 });
-  });
-
-  it("gives up on a document that keeps failing", async () => {
-    const { storageInstance } = db.seasonTeams;
-    const failWith = (status: number) =>
-      vi.spyOn(storageInstance, "bulkWrite").mockImplementation(
-        async (rows) =>
-          ({
-            error: rows.map(({ document }) => ({ status, documentId: document.id })),
-          }) as unknown as Awaited<ReturnType<typeof storageInstance.bulkWrite>>,
-      );
-
-    const full = failWith(422);
-    await expect(patchAllStored(db.seasonTeams, setWins({ st_1: 1 }))).rejects.toThrow(/st_1/);
-    expect(full).toHaveBeenCalledTimes(1);
-    vi.restoreAllMocks();
-
-    const busy = failWith(409);
-    await expect(patchAllStored(db.seasonTeams, setWins({ st_1: 1 }))).rejects.toThrow(/st_1/);
-    expect(busy).toHaveBeenCalledTimes(5);
-  });
-
-  it("refuses a document that is gone, before writing any", async () => {
-    await expect(patchAllStored(db.seasonTeams, setWins({ st_1: 1, st_gone: 1 }))).rejects.toThrow(
-      "st_gone is gone",
-    );
-    expect(await winsByTeam()).toEqual({ st_1: 0, st_2: 0, st_3: 0 });
+describe("readStored", () => {
+  it("asks the disk for what matches, and never for what was deleted", async () => {
+    const games = table([{ id: "g1" }]);
+    const found = await readStored(games as unknown as RxCollection, { seasonId: "s1" });
+    expect(found).toEqual([{ id: "g1" }]);
+    const [{ query }] = games.storageInstance.query.mock.calls[0];
+    expect(query.selector).toEqual({ seasonId: "s1", _deleted: false });
   });
 });
 
-describe("recording a result", () => {
-  it("reads the whole season only once, also for the last game", async () => {
-    await db.seasons.insert({
-      id: SEASON_ID,
-      name: "Lock",
-      status: "active",
-      createdAt: 1,
-      preset: "mini",
-      seasonLength: "sprint",
-      masterSeed: "lock",
-      leagues: [],
-      currentGameDay: 0,
-      rulesetVersion: 1,
+describe("the season's lock", () => {
+  // Without the Web Locks API, turns within the tab are what is left.
+  beforeEach(() => vi.stubGlobal("navigator", {}));
+
+  it("runs one task after the other, also after one that failed", async () => {
+    const order: string[] = [];
+    const first = later();
+    const running = withSeasonLock(async () => {
+      await first.done;
+      order.push("first");
+      throw new Error("no");
     });
-    const gameIds = ["sg_1", "sg_2", "sg_3"];
-    await db.seasonGames.bulkInsert(
-      gameIds.map((id, gameDay) => ({
-        id,
-        seasonId: SEASON_ID,
-        gameDay,
-        homeSeasonTeamId: "st_1",
-        awaySeasonTeamId: "st_2",
-        seriesId: "ser",
-        status: "scheduled",
-        boxscore: null,
-        derivedSeed: id,
-        completedAt: null,
-        claimedBy: null,
-      })),
+    const second = withSeasonLock(async () => order.push("second"));
+    first.finish();
+    await expect(running).rejects.toThrow("no");
+    await second;
+    expect(order).toEqual(["first", "second"]);
+  });
+
+  it("skips a task that can wait for another time while one is running", async () => {
+    const first = later();
+    const extra = vi.fn();
+    const running = withSeasonLock(() => first.done);
+    await withSeasonLockIfFree(extra);
+    expect(extra).not.toHaveBeenCalled();
+    first.finish();
+    await running;
+    await withSeasonLockIfFree(extra);
+    expect(extra).toHaveBeenCalledOnce();
+  });
+
+  it("skips it as well when another tab has the lock", async () => {
+    const request = vi.fn((_name: string, _options: object, run: (lock: null) => unknown) =>
+      run(null),
     );
-    const query = vi.spyOn(db.seasonGames.storageInstance, "query");
+    vi.stubGlobal("navigator", { locks: { request } });
+    const extra = vi.fn();
+    await withSeasonLockIfFree(extra);
+    expect(request).toHaveBeenCalledOnce();
+    expect(extra).not.toHaveBeenCalled();
+  });
+});
 
-    for (const id of gameIds) {
-      await applySeasonGameResult(db, id, makeGameSummary({ homeScore: 3, awayScore: 1 }));
-    }
+describe("a season that another tab may have changed", () => {
+  const season = (changes: Partial<SeasonRecord> = {}) =>
+    ({ id: "s1", status: "active", currentGameDay: 3, ...changes }) as SeasonRecord;
+  const game = (status: SeasonGameRecord["status"]) => ({ id: "g1", status }) as SeasonGameRecord;
+  const dbOf = (
+    seasons: ReturnType<typeof table<SeasonRecord>>,
+    seasonGames = table([game("scheduled")]),
+  ) => ({ seasons, seasonGames }) as unknown as BallgameDb;
 
-    const found = await Promise.all(query.mock.results.map(({ value }) => value));
-    const wholeSeasonReads = found.filter(({ documents }) => documents.length === gameIds.length);
-    expect(wholeSeasonReads).toHaveLength(gameIds.length);
-    expect(await db.seasons.findOne(SEASON_ID).exec()).toMatchObject({
-      status: "complete",
-      championTeamId: "st_1",
-    });
+  it.each([
+    [true, [season()]],
+    [false, [season({ status: "abandoned" })]],
+    [false, []],
+  ])("is active: %s", async (isActive, stored) => {
+    expect(await isSeasonActive(dbOf(table(stored)), "s1")).toBe(isActive);
+  });
+
+  it("can go on when this tab knows all of it", async () => {
+    // No team to manage is stored in two ways.
+    const seasons = table([season({ userCustomTeamId: null })], [season()]);
+    await expect(assertSeasonUpToDate(dbOf(seasons), "s1")).resolves.toBeUndefined();
+  });
+
+  it.each([
+    ["has played on", { currentGameDay: 4 }],
+    ["has ended it", { status: "complete" as const }],
+    ["has picked a team to manage", { userCustomTeamId: "owls" }],
+  ])("can't go on here once another tab %s", async (_, changes) => {
+    const seasons = table([season(changes)], [season()]);
+    await expect(assertSeasonUpToDate(dbOf(seasons), "s1")).rejects.toThrow("in another tab");
+  });
+
+  it("can't go on here once another tab has played a game of it", async () => {
+    const games = table([game("completed")], [game("scheduled")]);
+    const db = dbOf(table([season()]), games);
+    await expect(assertSeasonUpToDate(db, "s1")).rejects.toThrow("in another tab");
   });
 });

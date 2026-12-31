@@ -28,6 +28,8 @@ export interface DrawOptions {
   strict?: boolean;
   /** Leave out this many of the lines last heard from this bank, even if nothing else fits. */
   resting?: number;
+  /** Prefer naming the hitter among equally fresh, playable recordings. */
+  preferBatter?: boolean;
   /** Who will say it. Walt, unless told otherwise. */
   by?: Announcer;
 }
@@ -91,7 +93,15 @@ export const createDeck = (seed: string, recorded?: Repertoire): Deck => {
       const fresh = unheard.length
         ? unheard
         : byAge.slice(0, Math.max(1, Math.ceil(byAge.length / 3)));
-      const chosen = fresh[Math.min(fresh.length - 1, Math.floor(hash("draw") * fresh.length))];
+      // Keep the time limit and the rotation ahead of the name. A missing surname
+      // or a short window must never cost the listener the play itself.
+      const named =
+        limited && options.preferBatter
+          ? fresh.filter(({ template }) => template.includes("{batter}"))
+          : [];
+      const choices = named.length ? named : fresh;
+      const chosen =
+        choices[Math.min(choices.length - 1, Math.floor(hash("draw") * choices.length))];
       lastUsed.set(chosen.template, clock);
       return chosen.text;
     },

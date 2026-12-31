@@ -30,7 +30,7 @@ On the #605 full-roster simulation, 1,000 games used 25 independently generated 
 | One-run games                        | 28.3%   | 27.5% | 38.3%   |
 | Wins by at least five                | 28.1%   | 28.6% | 17.7%   |
 
-For context, home runs (1.14), strikeouts (8.42) and walks (3.62) per team game were inside their current limits. Use the app test because it passes actual league rosters to Rapier. From the repo root run `ENGINE_GAMES=1000 yarn vitest run src/features/gameplay/engineAdapter/majors.test.ts --maxWorkers=1` in a POSIX shell. Record the revision and seeds because subsequent changes can alter results.
+For context, home runs (1.14), strikeouts (8.42) and walks (3.62) per team game were inside their current limits. Use the app test because it passes actual league rosters to Rapier. From the repo root run `ENGINE_GAMES=1000 yarn vitest run src/features/gameplay/engineAdapter/majors.integration.test.ts --maxWorkers=1` in a POSIX shell. Record the revision and seeds because subsequent changes can alter results.
 
 ## Next controlled comparisons
 
@@ -42,7 +42,7 @@ For context, home runs (1.14), strikeouts (8.42) and walks (3.62) per team game 
 
 The three-batter minimum is active at `6e98fdcc0`. This baseline predates the follow-up to outfield return throws. The diagnostic driver and the existing app balance check use the same fixture builder. Both use Rapier, full rosters, measured body profiles, balanced team generation version 5 and five rotating starters. The driver observes the completed play stream before tracks are discarded. It checks each game's scorebook and never writes back to the engine.
 
-From the root with Node 24, run `BALANCE_GAMES=80 node node_modules/vitest/vitest.mjs run src/features/gameplay/engineAdapter/balanceReport.test.ts --maxWorkers=1`. In PowerShell set `$env:BALANCE_GAMES="80"` before the Node command. The variable selects games **per group**. Without it the diagnostic is skipped. The output includes elapsed milliseconds, rates, standard errors from `SeasonTally`, rows outside the raw bands, and per-group counts. To repeat the original 1,000-game acceptance check use `ENGINE_GAMES` as above. Passing the diagnostic checks data consistency only.
+From the root with Node 24, build the report with `npx esbuild scripts/engine/balance.ts --bundle --platform=node '--define:import.meta.env={}' --outfile=node_modules/.cache/balance.cjs`, then run `BALANCE_GAMES=80 node --experimental-webstorage --localstorage-file=node_modules/.cache/balance.storage node_modules/.cache/balance.cjs`. In PowerShell set `$env:BALANCE_GAMES="80"` before the Node command. The variable selects games **per group**. Without it the report stops with an error. The output includes elapsed milliseconds, rates, standard errors from `SeasonTally`, rows outside the raw bands, and per-group counts. To repeat the original 1,000-game acceptance check use `ENGINE_GAMES` as above. Passing the diagnostic checks data consistency only.
 
 - The matched group reuses games 1–80 of the earlier run, with leagues `majors-0` and `majors-1`. The holdout uses seeds 28,001–28,080 and leagues `majors-700` and `majors-701`. The seed offset preserves the five starter slots and seven opponent offsets. Within a slot each club plays at home once and away once. Each 40-game block uses eight new clubs. Neither group carries fatigue between games.
 - Each group has 160 team lines for runs, triples and defensive double plays, and 80 final scores for one-run decisions and margins of at least five. All innings count. Compare these small samples descriptively. Teams repeat within a block and these are only two leagues per group. The 1,000-game result remains the larger comparison.
@@ -95,23 +95,24 @@ Each adjacent pair partitions the same 160 games. Starters recorded 5,318 outs, 
 
 The opt-in driver accepts a zero-based `BALANCE_START` and calculates each lineup and starter from its absolute game index. In a single run, `BALANCE_GAMES=1000` means 1,000 matched games and 1,000 holdout games. Set `BALANCE_DIR` to an existing, empty scratch directory for independent 40-game files. Use the same `BALANCE_REV` for every process and never combine different source trees. Only scores, margins and aggregate counters are written. The writer refuses to overwrite an existing file.
 
-On Node 24, run the following POSIX commands from the repo root with `scratch` set to that directory. Each of the three jobs has one Vitest worker. The time limit is two minutes plus eight seconds per game across both groups. The largest job has 98 minutes for 720 games.
+On Node 24, run the following POSIX commands from the repo root with `scratch` set to that directory. Build the report first, as above. Each of the three jobs is one process.
 
 ```sh
 export BALANCE_DIR="$scratch"
 export BALANCE_REV="$(git rev-parse HEAD)"
-driver=src/features/gameplay/engineAdapter/balanceReport.test.ts
-BALANCE_START=0   BALANCE_GAMES=320 node node_modules/vitest/vitest.mjs run "$driver" --maxWorkers=1 &
+export NODE_OPTIONS="--experimental-webstorage --localstorage-file=$scratch/storage"
+driver=node_modules/.cache/balance.cjs
+BALANCE_START=0   BALANCE_GAMES=320 node "$driver" &
 a=$!
-BALANCE_START=320 BALANCE_GAMES=320 node node_modules/vitest/vitest.mjs run "$driver" --maxWorkers=1 &
+BALANCE_START=320 BALANCE_GAMES=320 node "$driver" &
 b=$!
-BALANCE_START=640 BALANCE_GAMES=360 node node_modules/vitest/vitest.mjs run "$driver" --maxWorkers=1 &
+BALANCE_START=640 BALANCE_GAMES=360 node "$driver" &
 c=$!
 wait "$a" && wait "$b" && wait "$c" &&
   node --import tsx scripts/physics/mergeBalance.ts "$scratch" 1000
 ```
 
-For machine-readable output append `--json` to the merge command. The merge checks source and engine revisions, range coverage, score pairs and margins separately in the two groups. It combines raw observations before deriving rates and standard errors. The printed table marks every raw-band miss. The separate check applies the same uncertainty allowance as `majors.test.ts`, one standard error for 1,000 or more games and three for smaller samples. A completed measurement can report a failed statistical check. The existing acceptance test remains independent.
+For machine-readable output append `--json` to the merge command. The merge checks source and engine revisions, range coverage, score pairs and margins separately in the two groups. It combines raw observations before deriving rates and standard errors. The printed table marks every raw-band miss. The separate check applies the same uncertainty allowance as `majors.integration.test.ts`, one standard error for 1,000 or more games and three for smaller samples. A completed measurement can report a failed statistical check. The existing acceptance test remains independent.
 
 For an interrupted run inspect the completed files, then set `BALANCE_START` and `BALANCE_GAMES` to each missing range. Set `BALANCE_ONLY=matched` or `BALANCE_ONLY=holdout` if only one group is missing it. Leave that variable unset for the normal paired run. Keep the seed array and source unchanged. Files are named `balance-<offset>-<start>.json`, with offsets 0 and 28000 respectively.
 

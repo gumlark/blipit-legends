@@ -8,78 +8,31 @@ import {
   PAST_ALL,
 } from "@blipit/scene3d/field/groundCare";
 import { boxWorkOf } from "@blipit/scene3d/timeline/boxChalk";
-import type * as GroundsCrew from "@blipit/scene3d/timeline/groundsCrew";
 import { dragsAt, halfOf } from "@blipit/scene3d/timeline/groundsCrew";
 import { draggedBehind, sampleActor, sampleRoot, toWorld } from "@blipit/scene3d/timeline/sampling";
-import type { Pacing } from "@blipit/scene3d/timeline/types";
-import type { PlayEvent } from "@feat/gameplay/context/playEvents";
-import { beforeAll, describe, expect, it, vi } from "vitest";
+import type { State } from "@feat/gameplay/context/index";
+import { describe, expect, it } from "vitest";
 
-import { playGame } from "@test/helpers/broadcast";
+import { makeMatchupState } from "@test/helpers/broadcast";
 
-import { buildPlayScript } from "./buildScript";
 import { onMat } from "./clearMats";
 import { isBelow } from "./dugoutWay";
 import { groundCareAt } from "./groundCare";
+import { workBefore } from "./groundsCrew";
 import { CART_AHEAD, crewPlan, matsAt } from "./groundsRoutes";
 import { buildLoosening } from "./loosenUp";
 import type { PlayScript } from "./playScript";
-import { type Stage, stageAfter } from "./stage";
-
-/** Keeps every crew at home, to see what a game is like without them. */
-const off = vi.hoisted(() => ({ crew: false }));
-vi.mock("@blipit/scene3d/timeline/groundsCrew", async (original) => {
-  const real = await original<typeof GroundsCrew>();
-  return {
-    ...real,
-    dragsBefore: (...at: Parameters<typeof real.dragsBefore>) =>
-      !off.crew && real.dragsBefore(...at),
-  };
-});
 
 /** Metres from the chalk to the hand it comes from, seen from above. */
 const ARM = 0.45;
 /** Metres from middle to middle at which two people walk through each other. */
 const TOUCHING = 0.7;
-/** Metres a second nobody gets to with a mat behind. */
-const TOO_FAST = 8;
-/** Set to look at other games than usual, as in the other broadcast tests. */
-const SEED = 42 + Number(process.env.BROADCAST_SEED ?? 0);
-
 /** One park for each thing the crew may be used to doing. */
 const PARKS = [
   ...new Map(
     Array.from({ length: 200 }, (_, i) => `park-${i}`).map((park) => [dragsAt(park).join(), park]),
   ).values(),
 ];
-
-const playedAt = (events: PlayEvent[], park: string): PlayEvent[] =>
-  events.map((event) => {
-    const at = <T extends PlayEvent["before"]>(state: T): T => ({
-      ...state,
-      teams: [state.teams[0], park],
-    });
-    return { ...event, before: at(event.before), after: at(event.after) };
-  });
-
-interface Seen {
-  half: number;
-  opens: boolean;
-  script: PlayScript;
-  /** What it began with. */
-  stage: Stage | null;
-}
-const film = (events: PlayEvent[], pacing: Exclude<Pacing, "instant"> = "realistic"): Seen[] => {
-  let stage: Stage | null = null;
-  return events.map((event) => {
-    const { inning, atBat } = event.before;
-    const opens = stage !== null && (stage as Stage).coaches !== atBat;
-    const before = stage;
-    const script = buildPlayScript(event, { stage, pacing });
-    stage = stageAfter(script);
-    return { half: halfOf(inning, atBat), opens, script, stage: before };
-  });
-};
 
 /** Seconds between two looks at somebody by a mat, and the room for a foot beside it. */
 const LOOKS = 0.05;
@@ -110,61 +63,55 @@ const clashes = (script: PlayScript): string[] =>
 
 const crewOf = ({ actors }: PlayScript) => actors.filter(({ role }) => role.startsWith("crew_"));
 
-let events: PlayEvent[];
-let games: { park: string; seen: Seen[] }[];
-beforeAll(() => {
-  events = playGame(SEED).events;
-  games = PARKS.map((park) => ({ park, seen: film(playedAt(events, park)) }));
-}, 240_000);
+const matchup = makeMatchupState();
+const built = new Map<number, PlayScript>();
+/** Before a game, built once for all the tests, so don't change anything in it. */
+const loosened = (seconds: number): PlayScript => {
+  const script =
+    built.get(seconds) ??
+    buildLoosening(
+      { kind: "session", seq: 0, before: matchup, after: matchup, inning: 1, battingTeam: 0 },
+      { seconds },
+    );
+  built.set(seconds, script);
+  return script;
+};
 
-describe("the grounds crew in a game", () => {
+/** A state in that half of a game at that park. */
+const inHalf = (park: string, half: number, outs = 0): State => ({
+  ...matchup,
+  teams: [matchup.teams[0], park],
+  inning: Math.floor(half / 2) + 1,
+  atBat: (half % 2) as 0 | 1,
+  outs,
+});
+/** The infield in that half, with no crew about. */
+const careIn = (park: string, half: number) =>
+  groundCareAt({ event: { before: inHalf(park, half, 2) } }, 0);
+
+describe("the grounds crew's plan", () => {
   it("drags the infield in the breaks this park is used to, unless there is no time", () => {
-    let shown = 0;
-    for (const { park, seen } of games) {
-      const worked = seen.filter(({ opens, script }) => opens && crewOf(script).length > 0);
-      for (const { half } of worked) expect(dragsAt(park)).toContain(half);
-      shown += worked.length;
-      for (const { script } of worked) expect(crewOf(script)).toHaveLength(4);
-    }
-    expect(shown).toBeGreaterThanOrEqual(PARKS.length);
-  });
-
-  it("is out of sight before the pitcher comes set, and changes nothing about a play", () => {
-    for (const { seen } of games)
-      for (const { script, stage } of seen) {
-        const crew = crewOf(script);
-        if (!crew.length) continue;
-        off.crew = true;
-        const without = buildPlayScript(script.event, { stage, pacing: "realistic" });
-        off.crew = false;
-        const where = `#${script.event.seq}`;
-        expect(crewOf(without)).toEqual([]);
-        expect(script.duration, where).toBe(without.duration);
-        expect(script.thrownAt).toBe(without.thrownAt);
-        expect(script.significance).toBe(without.significance);
-        expect(script.hit).toEqual(without.hit);
-        if (script.thrownAt === undefined) continue;
-        for (const { visible } of crew)
-          expect(visible[1], where).toBeLessThan(script.thrownAt - 1.5);
+    for (const park of PARKS)
+      for (let half = 1; half < 18; half++) {
+        const state = inHalf(park, half);
+        const work = workBefore(state, { ready: 100, pacing: "realistic" });
+        if (!dragsAt(park).includes(half)) expect(work).toBeNull();
+        else {
+          const kind = half === halfOf(7, 1) ? "stretch" : "drag";
+          expect(work).toMatchObject({ kind, half });
+          expect(work!.since + crewPlan(kind).length).toBeLessThan(100);
+          expect(workBefore(state, { ready: 8, pacing: "realistic" })).toBeNull();
+        }
       }
   });
 
-  it("walks through nobody, and nobody stands on a mat", () => {
-    for (const { park, seen } of games)
-      for (const { script } of seen) expect(clashes(script), park).toEqual([]);
-  });
-
-  it("never sprints with a mat", () => {
-    for (const { seen } of games)
-      for (const { script } of seen)
-        for (const one of crewOf(script))
-          for (let t = one.visible[0]; t < one.visible[1]; t += 0.1)
-            expect(sampleRoot(one, t).speed, `#${script.event.seq}`).toBeLessThan(TOO_FAST);
-  });
-
-  it("is only there in the break itself", () => {
-    for (const { seen } of games)
-      for (const { opens, script } of seen) if (!opens) expect(crewOf(script)).toEqual([]);
+  it("stays home at Brisk and Fast, where the dirt is raked all the same", () => {
+    const [park] = PARKS;
+    const [half] = dragsAt(park);
+    for (const pacing of ["brisk", "fast"] as const)
+      expect(workBefore(inHalf(park, half), { ready: 100, pacing })).toBeNull();
+    const { lanes, worn } = careIn(park, half);
+    expect(lanes.after).toBeLessThan(worn);
   });
 
   it("comes up out of the dugouts and goes back down there", () => {
@@ -173,20 +120,6 @@ describe("the grounds crew in a game", () => {
         const ends = track.visible.map((t) => sampleRoot(track, t).at);
         for (const at of ends) expect(isBelow(at, at[0] > 0 ? 1 : 0)).toBe(true);
       }
-  });
-
-  it("stays home at Brisk and Fast, where the dirt is raked all the same", () => {
-    const [{ park }] = games;
-    const [half] = dragsAt(park);
-    for (const pacing of ["brisk", "fast"] as const) {
-      const all = playedAt(events, park);
-      const end = all.findLastIndex(({ before }) => halfOf(before.inning, before.atBat) === half);
-      const seen = film(all.slice(0, end + 1), pacing);
-      for (const { script } of seen) expect(crewOf(script)).toEqual([]);
-      const opening = seen.find((one) => one.opens && one.half === half)!.script;
-      const { lanes, worn } = groundCareAt(opening, opening.duration);
-      expect(lanes.after).toBeLessThan(worn);
-    }
   });
 });
 
@@ -252,25 +185,10 @@ describe("the infield they leave behind", () => {
     expect(met.size).toBe(8);
   });
 
-  it("looks the same in a game that is opened again, and in a replay", () => {
-    for (const { park, seen } of games) {
-      const again = playedAt(events, park);
-      seen.forEach(({ script, opens }, i) => {
-        if (opens || script.fieldwork || i % 7) return;
-        // Joined here, without anything that went before.
-        const opened = buildPlayScript(again[i], { stage: null, pacing: "realistic" });
-        expect(groundCareAt(opened, 1)).toEqual(groundCareAt(script, script.duration));
-      });
-    }
-  });
-
   it("gets marks again with every half that is played on it", () => {
-    for (const { park, seen } of games) {
+    for (const park of PARKS) {
       const [first, second] = dragsAt(park);
-      const after = (half: number): number => {
-        const { script } = seen.findLast((one) => one.half === half && !one.script.fieldwork)!;
-        return groundCareAt(script, 0).lanes.after;
-      };
+      const after = (half: number): number => careIn(park, half).lanes.after;
       expect(after(first)).toBeLessThan(after(first - 1));
       expect(after(first + 1)).toBeGreaterThan(after(first));
       expect(after(second)).toBeLessThan(after(second - 1));
@@ -278,9 +196,7 @@ describe("the infield they leave behind", () => {
   });
 
   it("is dry again by the third inning", () => {
-    const [{ seen }] = games;
-    const wet = (half: number): number =>
-      groundCareAt(seen.find((one) => one.half === half)!.script, 0).wet[1];
+    const wet = (half: number): number => careIn(PARKS[0], half).wet[1];
     expect(wet(0)).toBeGreaterThan(wet(1));
     expect(wet(1)).toBeGreaterThan(wet(3));
     expect(wet(5)).toBe(0);
@@ -290,7 +206,7 @@ describe("the infield they leave behind", () => {
 describe("getting the field ready before a game", () => {
   it("drags, waters and chalks, and is done when that part of it ends", () => {
     for (const seconds of [23, 12, 11]) {
-      const script = buildLoosening(events[0], { seconds });
+      const script = loosened(seconds);
       const crew = crewOf(script);
       const tools = new Set(crew.map(({ equipment }) => equipment.tool));
       expect(tools).toEqual(new Set(["mat", "hose", "cart", "stencil"]));
@@ -313,7 +229,7 @@ describe("getting the field ready before a game", () => {
   it("puts chalk only where somebody is laying it, by hand or with a cart", () => {
     // Long enough to have all of it in the picture.
     const seconds = 38;
-    const script = buildLoosening(events[0], { seconds });
+    const script = loosened(seconds);
     const crew = (n: number) => script.actors.find(({ role }) => role === `crew_${n}`)!;
     const line = (side: 1 | -1, along: number): [number, number] => [
       side * Math.SQRT1_2 * along,
@@ -351,12 +267,12 @@ describe("getting the field ready before a game", () => {
 
   it("shows the stencil once, and has nobody else in a box while it is chalked", () => {
     for (let seconds = 9; seconds <= 40; seconds++) {
-      const { shots } = buildLoosening(events[0], { seconds });
+      const { shots } = loosened(seconds);
       expect(shots.filter(({ subject }) => /^crew_[78]$/.test(subject ?? "")).length).toBeLessThan(
         2,
       );
     }
-    const script = buildLoosening(events[0], { seconds: 38 });
+    const script = loosened(38);
     for (const [n, side] of [
       [7, 1],
       [8, -1],

@@ -254,6 +254,18 @@ Almost every page ends with the site footer, which has the way to report a probl
 - From 560px up to the desktop, `mq.twoColumns` puts the picture beside the choices.
 - Nothing may only work by dragging: each player's screen has their place in the list as a select.
 
+### One player (`PlayerStage`)
+
+Batting practice's setup and a player in the team editor are the same page, from `src/shared/components/PlayerStage`. It knows nothing about baseball: the page passes in the picture, the words and the faces. Another page about one player uses it too.
+
+- The title bar says what kind of page it is ("Batting practice", "Player"). Whose page it is stands below the picture.
+- The frame holds the 3D picture with three of its buttons down each side (`buttonsAtSides` of `UniformModel`), and below it the name between two large arrows. A picture lower than 164px has the buttons in a row below it.
+- On a phone the picture in the team editor has a height of its own (`--stage-picture-height`), so a name or a line that takes two rows never makes the player smaller. In a card up to 352px wide (a phone up to 370px) the name's button always has room for a second row of words (`--stage-narrow-name-height`), so the fields below stay where they are.
+- An arrow says who comes next ("Next: Dominic Santos"). It keeps the focus, also at the end of the list (`aria-disabled`). It never makes a new player: that is a button in words, "Add another".
+- Up to a tablet the name is a button that opens everybody in a window. On a desktop the list (`PlayerSide`) stays beside the picture. Rows are plain buttons with a face, the name, the position in words, and what matters on that page: the number in the editor, Contact and Power in practice.
+- A plain face shows at once, and the photo of the player replaces it when it is there. Only a desktop takes photos of people who aren't in the picture.
+- One orange button at the bottom goes on ("Start batting") or back ("Done").
+
 ### Picture options
 
 - `TeamJerseySection` (team editor) shows each choice as a small drawing of the jersey with its name below, over a visually hidden radio. Four fit side by side on a phone. The legend says which one is chosen, and the chosen card has a border and a tick, so it doesn't rely on color.

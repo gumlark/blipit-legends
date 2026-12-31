@@ -7,6 +7,8 @@ announcer's usual pitch wins, so that he sounds like one man from call to call.
 """
 import collections, json, os, re, shutil, statistics, sys
 
+from starter import starter_of
+
 
 def key_of(text):
     """The same rule as `keyOf` in booth/recorded/library.ts."""
@@ -59,6 +61,7 @@ def main():
     manifest["names"] = sorted({f for k, f in said.items() if NAMING.match(k) or k in surnames} |
                                {f for c in manifest["clips"].values() for k, f in c.items() if k in rare})
     json.dump(manifest, open(f"{new}/manifest.json", "w"), indent=0, sort_keys=True)
+    json.dump(starter_of(manifest), open(f"{new}/starter.json", "w"), indent=0, sort_keys=True)
     shutil.rmtree(out, ignore_errors=True); os.replace(new, out)
     print(f"{len(takes)} lines, {size / 1e6:.2f} MB, {seconds / 60:.1f} minutes, usual pitch {usual}")
 

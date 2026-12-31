@@ -1,4 +1,4 @@
-import type { Camera, Scene } from "three";
+import type { Camera, PerspectiveCamera, Scene } from "three";
 import {
   DynamicDrawUsage,
   InstancedBufferAttribute,
@@ -11,7 +11,10 @@ import {
 import type { GroundPoint, Vec3 } from "../../field/geometry";
 import { sampleBall } from "../../timeline/sampling";
 import type { PlayScript } from "../../timeline/types";
+import { layTrail, layTreads } from "../ballpark/trail";
 import { type Puff, puffsBetween } from "./dust";
+import { ScuffView } from "./scuffView";
+import { treadsAt } from "./treads";
 
 /** What the day does to dust. */
 export interface DustAir {
@@ -46,7 +49,7 @@ export interface Cloud {
 
 /** What one of a puff's clouds looks like `age` seconds after it was raised, or null once gone. */
 export const cloudOf = (
-  { t, at, along, force, chalk }: Puff,
+  { t, at, along, force, chalk, shoe }: Puff,
   n: number,
   age: number,
   { wind, wetness }: DustAir,
@@ -69,7 +72,8 @@ export const cloudOf = (
       at[2] + along[1] * thrown + Math.sin(way) * spread + wind[1] * NEAR_GROUND * age,
     ],
     radius: (0.08 + 0.23 * force) * (0.5 + 0.9 * Math.sqrt(k)),
-    alpha: (0.13 + 0.26 * force) * loose * Math.min(1, age / 0.05) * (1 - k) ** 1.4,
+    alpha:
+      (0.13 + 0.26 * force) * (shoe ? 1.8 : 1) * loose * Math.min(1, age / 0.05) * (1 - k) ** 1.4,
   };
 };
 
@@ -143,6 +147,8 @@ export class DustView {
   readonly mesh: Mesh<InstancedBufferGeometry, MeshStandardMaterial>;
   private readonly cloud = new InstancedBufferAttribute(new Float32Array(LIMIT * 4), 4);
   private readonly tint = new InstancedBufferAttribute(new Float32Array(LIMIT * 4), 4);
+  /** What stays behind once the dust has blown away. */
+  readonly scuffs: ScuffView;
 
   constructor(
     private readonly scene: Scene,
@@ -166,9 +172,13 @@ export class DustView {
     this.mesh.frustumCulled = false;
     this.mesh.visible = false;
     scene.add(this.mesh);
+    this.scuffs = new ScuffView(scene);
   }
 
   update(script: PlayScript, time: number, air: DustAir, camera?: Camera): void {
+    this.scuffs.update(script, time);
+    layTrail(script.ball, time);
+    layTreads(camera ? treadsAt(script, time) : [], camera as PerspectiveCamera | undefined);
     const ball = camera && sampleBall(script, time);
     const eye = camera?.position.toArray();
     let count = 0;
@@ -195,6 +205,9 @@ export class DustView {
   }
 
   dispose(): void {
+    this.scuffs.dispose();
+    layTrail([], 0);
+    layTreads([]);
     this.scene.remove(this.mesh);
     this.mesh.geometry.dispose();
     this.mesh.material.dispose();

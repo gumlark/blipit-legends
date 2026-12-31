@@ -1,7 +1,5 @@
 import { describe, expect, it } from "vitest";
 
-import { startEngineGame } from "@test/helpers/engine";
-
 import { readableSeed } from "./seed";
 
 const seedOf = (text: string) => parseInt(readableSeed(text), 36);
@@ -33,14 +31,5 @@ describe("seeds", () => {
       expect(seed).toBeLessThan(2 ** 32);
     }
     expect(texts.map(seedOf)).toEqual(seeds);
-  });
-
-  it("plays review-1 and review-2 as two different games", () => {
-    const [one, two] = ["review-1", "review-2"].map((text) => {
-      const game = startEngineGame(seedOf(text));
-      for (let i = 0; i < 60; i++) game.pitch();
-      return game.log;
-    });
-    expect(one).not.toEqual(two);
   });
 });

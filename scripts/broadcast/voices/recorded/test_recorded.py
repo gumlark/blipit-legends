@@ -11,8 +11,9 @@ from unittest.mock import patch
 
 from batch import conversation, groups
 from import_reviewed import add_reviewed
-from plan import BOOTH, JIM_GROUPS, LEADS, TAIL, jim_analysis, jim_only, sheet
+from plan import BOOTH, JIM_GROUPS, LEADS, TAIL, jim_analysis, jim_only, practice_keys, sheet
 from publish import key_of
+from starter import starter_of
 
 
 class RecordingTests(unittest.TestCase):
@@ -54,6 +55,9 @@ class RecordingTests(unittest.TestCase):
         result = json.loads(self.path.read_text())
         self.assertEqual(result["clips"]["color"]["thanks walt"], self.new)
         self.assertEqual(result["names"], [self.new])
+        # Only the common lines are on the starter's list.
+        small = json.loads((self.pack / "starter.json").read_text())
+        self.assertEqual(small, {"styles": ["radio"], "clips": self.manifest["clips"]})
 
     def test_reject_before_copying(self):
         for entries in ([], [self.entry, self.entry], [self.entry, ["color", "Other?", "rare", "x"]],
@@ -82,6 +86,41 @@ class RecordingTests(unittest.TestCase):
             self.apply(self.entry)
         self.assertEqual(self.path.read_bytes(), before)
         self.assertFalse((self.pack / (self.new + ".mp3")).exists())
+        self.assertFalse((self.pack / "starter.json").exists())
+
+    def test_failed_import_restores_the_small_list(self):
+        small = self.pack / "starter.json"
+        small.write_text("before")
+        real = Path.replace
+
+        def busy(path, target):
+            if target == self.path:
+                raise OSError("busy")
+            return real(path, target)
+
+        with patch.object(Path, "replace", busy), self.assertRaises(OSError):
+            self.apply(self.entry)
+        self.assertEqual(small.read_text(), "before")
+
+    def test_failed_import_keeps_what_another_import_wrote(self):
+        small = self.pack / "starter.json"
+        other = json.dumps(dict(self.manifest, names=["other"]))
+        real = Path.open
+
+        def meanwhile(path, *args, **options):
+            if args == ("xb",):
+                self.path.write_text(other)
+                small.write_text("other")
+            return real(path, *args, **options)
+
+        with patch.object(Path, "open", meanwhile), self.assertRaisesRegex(ValueError, "changed during"):
+            self.apply(self.entry)
+        self.assertEqual(self.path.read_text(), other)
+        self.assertEqual(small.read_text(), "other")
+
+    def test_installed_starter_list(self):
+        full, small = (json.loads((BOOTH / name).read_bytes()) for name in ("manifest.json", "starter.json"))
+        self.assertEqual(small, starter_of(full))
 
     def test_rotation_limit_and_conflicting_reports(self):
         second = self.clip(b"take3", self.source)
@@ -180,17 +219,33 @@ class RecordingTests(unittest.TestCase):
         planned = sheet(manifest, self.source, 11, remaining_takes=True)
         actual = Counter((role, text) for row in planned for role, text in row["lines"][1:-1])
         expected = Counter()
+        starter = starter_of(manifest)["clips"]
         for who, role in [("play_by_play", "0"), ("color", "1")]:
             extras = manifest.get("alternates", {}).get(who, {})
             for text in manifest["clips"][who]:
-                expected[role, text] = 2 - len(extras.get(text, []))
+                third = text in starter[who] or (role == "0" and text in practice_keys())
+                missing = 1 + int(third) - len(extras.get(text, []))
+                if missing > 0:
+                    expected[role, text] = missing
         self.assertEqual(actual, expected)
 
-    def test_jim_analysis_matches_writer_and_rotates_three_passes(self):
+    def test_only_starter_and_walts_practice_get_thirds(self):
+        # Same words spoken by Jim do not inherit Walt's practice exception.
+        words = "back again good"
+        manifest = dict(names=["w", "j", "name", "done", "extra"], clips={
+            "play_by_play": {words: "w", "martin": "name", "smith": "done", "jones": "extra"},
+            "color": {words: "j", "here we go": "starter"},
+        }, alternates={"play_by_play": {"smith": ["s2"], "jones": ["j2", "j3"]}})
+        rows = sheet(manifest, self.source, 11, remaining_takes=True)
+        planned = Counter(tuple(line) for row in rows for line in row["lines"][1:-1])
+        self.assertEqual(planned, {("0", words): 2, ("1", words): 1,
+                                   ("0", "martin"): 1, ("1", "here we go"): 2})
+
+    def test_jim_analysis_matches_writer_and_rotates_two_passes(self):
         rows = jim_analysis(self.manifest, self.source, 3629080)
-        self.assertEqual(len(rows), 12)
-        self.assertEqual([row["seed"] for row in rows], list(range(3629080, 3629092)))
-        self.assertEqual(len({row["out"] for row in rows}), 12)
+        self.assertEqual(len(rows), 8)
+        self.assertEqual([row["seed"] for row in rows], list(range(3629080, 3629088)))
+        self.assertEqual(len({row["out"] for row in rows}), 8)
         self.assertEqual(rows[0]["max"], 631)
         self.assertEqual(rows[0]["lines"][2], ["1", 'I always asked the new guy, "What feels good today?"'])
         for row in rows:
@@ -198,11 +253,11 @@ class RecordingTests(unittest.TestCase):
             self.assertEqual(row["lines"][-1], ["1", TAIL])
             self.assertTrue(row["voices"]["1"].endswith("/jim.flac"))
             self.assertTrue(all(role == "1" for role, _ in row["lines"]))
-        for index in (0, 4, 8):
+        for index in (0, 4):
             words = [s for row in rows[index:index + 4] for _, s in row["lines"][1:-1]]
             self.assertEqual(len(words), 18)
             self.assertCountEqual(words, [line for group in JIM_GROUPS for line in group])
-        self.assertEqual([row["lines"][1][1] for row in rows[::4]], list(JIM_GROUPS[0]))
+        self.assertEqual([row["lines"][1][1] for row in rows[::4]], list(JIM_GROUPS[0][:2]))
 
     def test_jim_analysis_resumes_only_missing_performances_for_jim(self):
         keys = [key_of(line) for group in JIM_GROUPS for line in group]
@@ -212,7 +267,7 @@ class RecordingTests(unittest.TestCase):
         rows = jim_analysis(self.manifest, self.source, 100)
         self.assertEqual([r["seed"] for r in rows], [100, 104, 108])
         self.assertEqual(Counter(key_of(s) for r in rows for _, s in r["lines"][1:-1]),
-                         {keys[0]: 3, keys[1]: 2})
+                         {keys[0]: 2, keys[1]: 2})
         for bad in ((TAIL,), ("This is not the script.",), JIM_GROUPS[0] * 2):
             with patch("plan.JIM_GROUPS", (bad,)), self.assertRaises(ValueError):
                 jim_analysis(self.manifest, self.source, 100)
@@ -230,7 +285,7 @@ class RecordingTests(unittest.TestCase):
         counts = Counter((role, key_of(line)) for row in rows for role, line in row["lines"][1:-1])
         self.assertEqual(counts["1", key], 1)
         self.assertEqual(counts["1", "just once"], 2)
-        self.assertEqual(sum(counts.values()), 17 * 3 + 1 + 2)
+        self.assertEqual(sum(counts.values()), 17 * 2 + 1 + 2)
         self.assertTrue(all(r == "1" for r, _ in counts))
         self.assertEqual(len(rows), len({row["seed"] for row in rows}))
         self.assertEqual(len(rows), len({row["out"] for row in rows}))

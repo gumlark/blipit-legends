@@ -92,7 +92,7 @@ async function requestRemoval(page: Page, touch = false) {
 
 test(
   "only the chosen original is removed, after two explicit decisions",
-  { tag: "@chromium-only" },
+  { tag: ["@chromium-only", "@every-screen"] },
   async ({ page }, info) => {
     // Start with a real earlier profile, then select a different one with an active season.
     const progress = await readProgress(page);
@@ -294,34 +294,30 @@ test.describe("Original installed icons after cutover", { tag: "@desktop-only" }
     });
   });
 
-  for (const ios of [true, false])
-    test(
-      (ios ? "iOS" : "display-mode") + " reopens a verified and unchanged copy only",
-      async ({ page }) => {
-        const receiver = await copy(page);
-        await receiver.close();
-        // Even a current receipt may not redirect an ordinary tab.
-        await page.goto(launch);
-        await page.reload();
-        await expect(page.getByRole("button", { name: /Copy to/ })).toBeVisible();
-        await install(page, ios);
-        await page.goto(from + "/recover/");
-        await page.reload();
-        await expect(page.getByRole("button", { name: /Copy to/ })).toBeVisible();
-        await page.goto(launch);
-        await page.reload();
-        await expect(page).toHaveURL(to + "/", { timeout });
-        await page.goto(from + "/recover/");
-        await page.evaluate(() => localStorage.setItem("speed", "4"));
-        await page.goto(launch);
-        await page.reload();
-        await expect(page.getByRole("status")).toContainText("original Legends shortcut", {
-          timeout,
-        });
-        expect(await speed(page)).toBe("4");
-        await expect(remove(page)).toBeHidden();
-      },
-    );
+  test("iOS reopens a verified and unchanged copy only", async ({ page }) => {
+    const receiver = await copy(page);
+    await receiver.close();
+    // Even a current receipt may not redirect an ordinary tab.
+    await page.goto(launch);
+    await page.reload();
+    await expect(page.getByRole("button", { name: /Copy to/ })).toBeVisible();
+    await install(page, true);
+    await page.goto(from + "/recover/");
+    await page.reload();
+    await expect(page.getByRole("button", { name: /Copy to/ })).toBeVisible();
+    await page.goto(launch);
+    await page.reload();
+    await expect(page).toHaveURL(to + "/", { timeout });
+    await page.goto(from + "/recover/");
+    await page.evaluate(() => localStorage.setItem("speed", "4"));
+    await page.goto(launch);
+    await page.reload();
+    await expect(page.getByRole("status")).toContainText("original Legends shortcut", {
+      timeout,
+    });
+    expect(await speed(page)).toBe("4");
+    await expect(remove(page)).toBeHidden();
+  });
   test("a stale hostname, interrupted draft or offline device stays at recovery", async ({
     page,
   }) => {

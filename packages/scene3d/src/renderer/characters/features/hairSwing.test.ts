@@ -1,9 +1,10 @@
 import { Group, type Object3D, Vector3 } from "three";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { sampleMotion, solvePose } from "../../../motion";
 import { REST_SKELETON } from "../../../motion/skeleton";
 import type { MotionName } from "../../../motion/types";
+import type { PicturePhysics } from "../../../physics/picturePhysics";
 import { CharacterRig } from "../rig";
 import { FALLS, headFallAt, outward } from "./hairFall";
 import { type Chains, curtain, HAIR_BONES, HairSwing, holdAt } from "./hairSwing";
@@ -167,5 +168,54 @@ describe("hair that swings", () => {
       expect(weights.reduce((sum, w) => sum + w)).toBeCloseTo(1);
       for (const bone of bones) expect(bone).toBeLessThan(swing.skeleton.bones.length);
     }
+  });
+
+  describe("with physics", () => {
+    /** Stands in for the physics of a picture: it lets the hair in, or it doesn't. */
+    const physicsThat = (lets: boolean) => ({
+      ready: true,
+      letIn: vi.fn<PicturePhysics["letIn"]>(() => lets),
+      settle: vi.fn<PicturePhysics["settle"]>(() => true),
+      ask: vi.fn<PicturePhysics["ask"]>(),
+      airAt: vi.fn<PicturePhysics["airAt"]>(() => new Vector3()),
+      leave: vi.fn<PicturePhysics["leave"]>(),
+    });
+    const hairWith = (physics: ReturnType<typeof physicsThat>) => {
+      swing = new HairSwing(LONG, rig.skeleton, person, null, physics as unknown as PicturePhysics);
+    };
+    const run = (pictures: number) => {
+      for (let picture = 0; picture < pictures; picture++) walkTo(picture / 60, 6.5);
+    };
+
+    it("goes on by itself while physics has no place for it", () => {
+      const physics = physicsThat(false);
+      hairWith(physics);
+      run(2);
+      const early = tip();
+      for (let picture = 2; picture < 30; picture++) walkTo(picture / 60, 6.5);
+      expect(physics.letIn).toHaveBeenCalledWith(swing);
+      expect(physics.settle).not.toHaveBeenCalled();
+      expect(physics.ask).not.toHaveBeenCalled();
+      expect(tip().distanceTo(early)).toBeGreaterThan(0.004);
+    });
+
+    it("settles once physics lets it in, and asks from the next picture on", () => {
+      const physics = physicsThat(true);
+      hairWith(physics);
+      run(2);
+      expect(physics.settle).toHaveBeenCalledTimes(1);
+      expect(physics.ask).not.toHaveBeenCalled();
+      walkTo(2 / 60, 6.5);
+      expect(physics.ask).toHaveBeenCalledWith(swing);
+      expect(physics.settle).toHaveBeenCalledTimes(1);
+    });
+
+    it("stays whole and hangs down when physics gives up on it", () => {
+      hairWith(physicsThat(true));
+      run(3);
+      swing.giveUp();
+      expect(swing.skeleton.bones[TIP].matrix.elements.every(Number.isFinite)).toBe(true);
+      expect(tip().y).toBeLessThan(0);
+    });
   });
 });

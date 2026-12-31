@@ -14,7 +14,7 @@ const start = async (page: Page, { recordings = true } = {}) => {
   page.on("request", (request) => {
     const { pathname } = new URL(request.url());
     // Setup checks recording availability even when the announcers are muted.
-    if (pathname.startsWith("/broadcast/booth/") && pathname !== "/broadcast/booth/manifest.json")
+    if (pathname.startsWith("/broadcast/booth/") && !pathname.endsWith(".json"))
       asked.push(pathname);
   });
   await installVoices(page, 60, { recordings });
@@ -61,16 +61,5 @@ test.describe("Radio announcers on the field", { tag: "@desktop-only" }, () => {
     const atMute = await page.getByTestId("play-by-play-log").locator("[data-log-index]").count();
     await waitForLogLines(page, atMute + 25, 125_000);
     expect((await voices(page)).length).toBeLessThan(said.length + 2);
-  });
-
-  test("the browser's voice calls the whole game where there are no recordings", async ({
-    page,
-  }) => {
-    await start(page, { recordings: false });
-    await turnOn(page);
-    await expect
-      .poll(async () => (await voices(page)).length, { timeout: 40_000 })
-      .toBeGreaterThan(5);
-    expect((await voices(page)).filter((by) => by !== "device")).toEqual([]);
   });
 });

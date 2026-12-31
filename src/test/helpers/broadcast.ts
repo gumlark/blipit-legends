@@ -1,3 +1,4 @@
+import { onlyInIntegration } from "@blipit/engine/testing/onlyInIntegration";
 import type { GameAction, PlayEvent, State } from "@feat/gameplay/context/index";
 import { DEFAULT_MANAGER_DECISION_VALUES } from "@feat/gameplay/context/managerDecisionValues";
 import type { SimulationState } from "@feat/gameplay/context/playEvents";
@@ -51,6 +52,7 @@ export const playGame = (
   initial: State = makeMatchupState(),
   decisionValues = DEFAULT_MANAGER_DECISION_VALUES,
 ): PlayedGame => {
+  onlyInIntegration();
   reinitSeed((seed + OTHER_GAMES).toString(36));
   const log: string[] = [];
   const step = withPlayEvents(

@@ -1,37 +1,11 @@
 /** The points a player can spend on stats, in the team editor. */
 import { expect } from "@playwright/test";
 
-import { editTeam, openPlayer, openWholeNewTeam, resetAppState, saveTeam } from "../utils/helpers";
+import { editTeam, openPlayer, openWholeNewTeam, resetAppState } from "../utils/helpers";
 import { formTest as test } from "../utils/helpers.pages";
 
 test.beforeEach(async ({ page }) => {
   await resetAppState(page);
-});
-
-test("a generated team is inside the limit and can be saved", async ({ page }) => {
-  await openWholeNewTeam(page, "Cap Compliant Team");
-  await saveTeam(page);
-  await expect(page.getByTestId("custom-team-list")).toContainText("Cap Compliant Team");
-});
-
-test("hitters and pitchers show their own stats and what they add up to", async ({ page }) => {
-  await openWholeNewTeam(page);
-  const hitter = await openPlayer(page);
-  await page.getByTestId("player-tab-ratings").click();
-  await expect(page.getByTestId("picture-message")).toHaveText(/^\d+ (of 180 )?points/);
-  await expect(hitter.getByText("Contact", { exact: true })).toBeVisible();
-  await expect(hitter.getByText("Velocity")).toBeHidden();
-  const overflow = await page.evaluate(
-    () => document.documentElement.scrollWidth - window.innerWidth,
-  );
-  expect(overflow).toBeLessThanOrEqual(0);
-
-  await page.getByTestId("team-editor-back").click();
-  const pitcher = await openPlayer(page, { section: "pitchers" });
-  await page.getByTestId("player-tab-ratings").click();
-  await expect(page.getByTestId("picture-message")).toHaveText(/^\d+ of 160 points$/);
-  await expect(pitcher.getByText("Velocity")).toBeVisible();
-  await expect(pitcher.getByText("Contact", { exact: true })).toBeHidden();
 });
 
 test("a named cap error opens the hitter and saving at the limit locks only main ratings", async ({

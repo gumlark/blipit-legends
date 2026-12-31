@@ -8,6 +8,7 @@ from pathlib import Path
 
 from plan import BOOTH, GUARDS
 from publish import key_of
+from starter import dump, starter_of
 
 STEM = re.compile(r"[0-9a-f]{12}")
 
@@ -21,6 +22,7 @@ def files_of(manifest):
 
 def add_reviewed(pack, source, report, reviewed, *, apply=False):
     path = pack / "manifest.json"
+    small = pack / "starter.json"
     before = path.read_bytes()
     manifest = json.loads(before)
     originals, extras = files_of(manifest)
@@ -72,23 +74,30 @@ def add_reviewed(pack, source, report, reviewed, *, apply=False):
     if not additions:
         raise ValueError("Empty review list")
     manifest["names"].sort()
-    payload = json.dumps(manifest, indent=0, sort_keys=True).encode()
+    payload = dump(manifest)
+    common = dump(starter_of(manifest))
     originals, extras = files_of(manifest)
     sizes = {f.stem: f.stat().st_size for f in pack.glob("*.mp3")}
     sizes.update({stem: len(data) for stem, data in additions.items()})
     # Leave room for a Windows checkout with CRLF lines.
-    metadata = len(payload) + payload.count(b"\n")
-    starter = metadata + sum(sizes[s] for s in originals.difference(manifest["names"]))
+    metadata = sum(len(part) + part.count(b"\n") for part in (payload, common))
+    # The full list is no part of the starter: a game can begin with the small one.
+    starter = len(common) + common.count(b"\n") + sum(sizes[s] for s in originals.difference(manifest["names"]))
     full = metadata + sum(sizes[s] for s in originals)
     extra = sum(sizes[s] for s in extras)
-    if starter >= 5_000_000 or full >= 38_000_000 or extra >= 36_000_000:
+    # The owner approved 45 MB for originals and both lists in #974 (BMAD backlog-decisions.md).
+    if starter >= 5_000_000 or full >= 45_000_000 or extra >= 36_000_000:
         raise ValueError(f"Download budget exceeded: {starter}, {full}, {extra}")
 
     if apply:
         created = []
+        replaced = False
+        old_common = small.read_bytes() if small.exists() else None
         with tempfile.TemporaryDirectory(dir=pack) as tmp:
             pending = Path(tmp) / path.name
             pending.write_bytes(payload)
+            pending_small = Path(tmp) / small.name
+            pending_small.write_bytes(common)
             try:
                 for stem, data in additions.items():
                     target = pack / (stem + ".mp3")
@@ -97,10 +106,17 @@ def add_reviewed(pack, source, report, reviewed, *, apply=False):
                         handle.write(data)
                 if path.read_bytes() != before:
                     raise ValueError("Manifest changed during import")
+                pending_small.replace(small)
+                replaced = True
                 pending.replace(path)
             except BaseException:
                 for target in created:
                     target.unlink(missing_ok=True)
+                # Another import may have written the small list since, so only this one's is undone.
+                if replaced and old_common is None:
+                    small.unlink(missing_ok=True)
+                elif replaced:
+                    small.write_bytes(old_common)
                 raise
     return dict(added=len(additions), primary=len(originals), optional=len(extras),
                 starter_bytes=starter, original_bytes=full, alternate_bytes=extra)

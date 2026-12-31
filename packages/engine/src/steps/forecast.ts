@@ -15,7 +15,7 @@ const SPREAD = 0.27;
 /**
  * The chance a runner steals the next base: the time an average throw takes against the time an
  * average jump does. The computer and a person go by the same number. No race is run for it, since
- * it is needed before every pitch; `steals.test.ts` holds it to thousands of real ones.
+ * it is needed before every pitch; `steals.integration.test.ts` holds it to thousands of real ones.
  */
 export const stealChance = (game: Game, going: PlayerId): number => {
   const { setup, now } = game;

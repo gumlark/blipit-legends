@@ -17,11 +17,13 @@ export interface BoothLine {
   reply?: boolean;
   /** Tells what is just beginning. Left out if it can't start within this many ms of its cue. */
   within?: number;
+  /** Earliest start from the cue in ms of unpaused broadcast time. */
+  startMs?: number;
   /** Recordings that say exactly these words, in order. Without them the line is synthesized. */
   clips?: string[];
   /**
-   * Say it with the studio voice even in a recorded game. Used when the recordings have no line
-   * for this play, and silence would be worse than a second voice for one sentence.
+   * The recordings have no line for this play. A recorded game shows it as a caption for as long as
+   * it takes to read, and never says it with another voice.
    */
   unrecorded?: boolean;
 }
@@ -34,11 +36,15 @@ export interface BoothRequest {
   presented: State;
   /** Seconds before the next beat that must not be talked over. */
   available: number;
+  /** A live windup closes this window. In Classic the game waits for the booth instead. */
+  beforePitch?: boolean;
   style: CommentaryStyle;
   /** 0–1. */
   significance: number;
   /** The next hitter's introduction comes right after this and tells how many are out. */
   outsFollow?: boolean;
+  /** How many pitches to leave between conversations when the next pitch waits for the booth. */
+  minQuietPitches?: number;
   /** Where the play script sends the ball, so words and pictures agree. */
   ball?: BattedDirection;
   /** A runner visibly leaving the bag as the catch is called. The result is still unknown. */

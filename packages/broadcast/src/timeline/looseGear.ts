@@ -1,7 +1,7 @@
 import type { GroundPoint, Vec3 } from "@blipit/scene3d/field/geometry";
 import { distance, yawToward } from "@blipit/scene3d/field/geometry";
 import { groundHeight } from "@blipit/scene3d/field/ground";
-import { fallenAt, gripOn, headPoint } from "@blipit/scene3d/timeline/headgear";
+import { fallenAt, gripOn, headPoint, isMask } from "@blipit/scene3d/timeline/headgear";
 import { sampleRoot } from "@blipit/scene3d/timeline/sampling";
 import type { ActorTrack, Lying } from "@blipit/scene3d/timeline/types";
 
@@ -97,6 +97,12 @@ export const fetchGear = (
   const on = Math.max(back - ON_THE_WAY, taken + WITH_IT);
   track.headgear = { lies, taken, on };
   owner.reach("throwing", taken, grip, STOOPS);
-  owner.reach("throwing", on, null, ARM, `${track.equipment.head}_on`);
+  owner.reach(
+    "throwing",
+    on,
+    null,
+    ARM,
+    isMask(track.equipment.head) ? "mask_on" : `${track.equipment.head as "helmet" | "cap"}_on`,
+  );
   return on + ARM;
 };

@@ -20,7 +20,7 @@ new code. Its [README](../packages/league/README.md) has the rules it keeps to.
 ├── tsconfig.json                   # TypeScript config with path aliases (jsx: react-jsx)
 ├── vite.config.ts                  # Vite + Vitest config: React plugin, path aliases, vite-plugin-pwa, test section
 ├── playwright.config.ts            # Playwright E2E config: 8 normal projects + opt-in screenshots and database-recording projects
-├── package.json                    # Scripts, dependencies, Husky/Commitizen config
+├── package.json                    # Scripts, dependencies, commit hook/Commitizen config
 ├── yarn.lock
 ├── scripts/                        # Build and check scripts; broadcast/ makes the sounds and voices of 3D and films it
 ├── vercel.json                     # Vercel SPA routing + outputDirectory + SW headers (version 2)
@@ -73,13 +73,10 @@ new code. Its [README](../packages/league/README.md) has the rules it keeps to.
 │   │   ├── layout.spec.ts          # Layout pixel-diff snapshots
 │   │   ├── manage-teams-and-custom-game-flow.spec.ts  # Full Create/Edit/Delete team + start custom game
 │   │   ├── custom-team-editor.spec.ts  # Team editor: guide, team page, player screens, keyboard dragging
-│   │   ├── custom-team-editor-mobile-and-regressions.spec.ts  # Mobile team editor regressions
 │   │   ├── stats.spec.ts           # Live batting stats + play-by-play lines
-│   │   ├── batting-stats.spec.ts   # Stat-budget regression
 │   │   ├── stat-budget.spec.ts     # Stat-budget smoke
 │   │   ├── starting-pitcher-selection.spec.ts  # Custom-game starting pitcher selector
 │   │   ├── manager-mode.spec.ts    # Manager Mode toggle + strategy selector
-│   │   ├── notifications.spec.ts   # Browser notification permission + service worker message
 │   │   ├── substitution.spec.ts    # Pinch hitter substitution flow
 │   │   ├── qa-regression.spec.ts   # Miscellaneous QA regression tests
 │   │   └── visual/                 # Pixel-diff snapshots per page (baselines per project)
@@ -102,7 +99,7 @@ new code. Its [README](../packages/league/README.md) has the rules it keeps to.
     │   ├── deviceSpace.ts          # Which writes failed because the device is full; see docs/rxdb-persistence.md
     │   ├── hash.ts                 # fnv1a(str): string — FNV-1a 32-bit hash, 8 hex chars (lives in @blipit/league)
     │   ├── generateId.ts           # nanoid-based ID generators: generateTeamId(), generatePlayerId(), generateSaveId(), generateSeed()
-    │   ├── saveIO.ts               # formatSaveDate, downloadJson, readFileAsText, saveFilename,
+    │   ├── saveIO.ts               # formatSaveDate, downloadJson, saveFilename,
     │   │                           #   teamsFilename, playerFilename, slugify (internal)
     │   └── types.ts                # Central re-export hub — feature-owned types live in their feature's
     │                               #   storage/types.ts; all @storage/types imports remain valid through re-exports
@@ -208,7 +205,6 @@ new code. Its [README](../packages/league/README.md) has the rules it keeps to.
     │   │   │   ├── PlayerRow.tsx       # One line for each player: the handle moves them, a tap opens them
     │   │   │   ├── PlayerScreen.tsx    # Everything about one player
     │   │   │   ├── FillRoster.tsx      # A whole random team, or only the open spots
-    │   │   │   ├── PlayerIndex.tsx     # Player list state and position summaries
     │   │   │   ├── StepNav.tsx         # Name, Look and Players steps for a new team
     │   │   │   ├── PlayerStatFields.tsx    # Core-rating controls plus Fielding and Stamina; saved core ratings are locked
     │   │   │   ├── editorState.ts      # EditorState, EditorAction, editorReducer, validateEditorState

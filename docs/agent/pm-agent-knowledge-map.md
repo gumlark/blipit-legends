@@ -45,7 +45,7 @@ The agent **must cite a source from this map** for every simulator claim. Any an
 | `packages/engine/src/physics/`                     | Pitch, swing, ball flight, movement, and field positioning                                           |
 | `packages/engine/src/random/index.ts`              | Seeded, purpose-keyed draws; new keys do not shift unrelated draws                                   |
 | `packages/engine/src/book/`                        | Box-score facts derived from engine events                                                           |
-| `packages/engine/src/testing/`                     | Whole-game checks and MLB-rate calibration (`rates.test.ts`, `majors.test.ts`)                       |
+| `packages/engine/src/testing/`                     | Whole-game checks and MLB-rate calibration (`majors.integration.test.ts`)                            |
 | `packages/league/src/`                             | League schedules, standings, roster/team rules, player stats, and season state                       |
 | `src/features/gameplay/engineAdapter/`             | Mapping between app state/teams and the engine; includes tests for generated-league-team calibration |
 | `src/features/league/sim/runHeadlessGame.ts`       | Skipped league games, scheduled seeds and result recording                                           |

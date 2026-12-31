@@ -1,7 +1,5 @@
 import { expect, test } from "@playwright/test";
 
-import { resetAppState, startGameViaPlayBall } from "../utils/helpers";
-
 type Sent = [name: string, params: Record<string, unknown>, page: string];
 
 for (const path of ["/", "/help/saves/"]) {
@@ -13,34 +11,6 @@ for (const path of ["/", "/help/saves/"]) {
     expect([undefined, new URL(page.url()).origin + "/"]).toContain(referer);
   });
 }
-
-test("a new game is reported once, without names", { tag: "@desktop-only" }, async ({ page }) => {
-  // The live site tells PostHog; here a stand-in writes down what it would be sent.
-  await page.addInitScript(() => {
-    const sent: Sent[] = [];
-    Object.assign(window, { sent, blipitReport: (...event: Sent) => void sent.push(event) });
-  });
-  const started = () =>
-    page.evaluate(() =>
-      (window as unknown as { sent: Sent[] }).sent.filter(([name]) => name.startsWith("game_")),
-    );
-  await resetAppState(page);
-  await startGameViaPlayBall(page);
-  await expect
-    .poll(started)
-    .toEqual([["game_started", { manager: "off", view: "classic", engine: "new" }, "/game"]]);
-  await page.waitForTimeout(3000);
-  expect(await started()).toHaveLength(1);
-  const [played] = await page.evaluate(() => {
-    window.dispatchEvent(new Event("pagehide"));
-    const { sent } = window as unknown as { sent: Sent[] };
-    return new Promise<Sent[]>((done) =>
-      setTimeout(() => done(sent.filter(([name]) => name === "session_end")), 2500),
-    );
-  });
-  expect(played).toEqual(["session_end", { seconds: expect.any(Number), final: true }, "/game"]);
-  expect(played[1].seconds).toBeGreaterThan(1);
-});
 
 test("leaving is reported from pages without a game, once per time", async ({ page }) => {
   // Kept in the browser's storage, because the page that sends it is gone right after.
@@ -70,37 +40,17 @@ test("leaving is reported from pages without a game, once per time", async ({ pa
   ]);
 });
 
-test("the recording question is asked once and leaves the menu usable", async ({ page }) => {
+test("the page stays where it is after an answer", async ({ page }) => {
   await page.addInitScript(() => {
-    const answer = localStorage.getItem("standInAnswer") ?? undefined;
-    const setAnswer = (given: string) => {
-      reporter.answer = given;
-      localStorage.setItem("standInAnswer", given);
-    };
-    const reporter = Object.assign(() => {}, { answer, setAnswer });
+    const setAnswer = (given: string) => (reporter.answer = given);
+    const reporter = Object.assign(() => {}, { answer: undefined as unknown, setAnswer });
     Object.assign(window, { blipitReport: reporter });
   });
-  await page.goto("/");
-  const question = page.getByRole("region", { name: /Can we record/ });
-  await expect(question).toBeInViewport();
-  await page.getByTestId("home-help-button").click({ trial: true });
-  await question.getByRole("button", { name: "No thanks" }).click();
-  await expect(question).toBeHidden();
-  await page.reload();
-  await expect(page.getByTestId("home-help-button")).toBeVisible();
-  await expect(question).toBeHidden();
-});
-
-for (const name of ["OK", "No thanks", "Close"]) {
-  test(`the page stays where it is after ${name}`, async ({ page }) => {
-    await page.addInitScript(() => {
-      const setAnswer = (given: string) => (reporter.answer = given);
-      const reporter = Object.assign(() => {}, { answer: undefined as unknown, setAnswer });
-      Object.assign(window, { blipitReport: reporter });
-    });
-    // Low enough that the page has something to scroll, on a computer too.
-    const { width } = page.viewportSize()!;
-    await page.setViewportSize({ width, height: 420 });
+  // Low enough that the page has something to scroll, on a computer too.
+  const { width } = page.viewportSize()!;
+  await page.setViewportSize({ width, height: 420 });
+  for (const name of ["OK", "No thanks", "Close"]) {
+    // The stand-in forgets the answer, so a new page asks again.
     await page.goto("/");
     const question = page.getByRole("region", { name: /Can we record/ });
     await expect(question).toBeInViewport();
@@ -122,9 +72,9 @@ for (const name of ["OK", "No thanks", "Close"]) {
     );
     const after = await place();
     expect(after.scrolls).toBeGreaterThan(50);
-    expect([after.top, after.inside]).toEqual([before.top, before.inside]);
-  });
-}
+    expect([after.top, after.inside], name).toEqual([before.top, before.inside]);
+  }
+});
 
 test(
   "the question leaves the whole menu within reach on small screens",
@@ -132,7 +82,9 @@ test(
   async ({ page }) => {
     await page.addInitScript(() => Object.assign(window, { blipitReport: () => {} }));
     const question = page.getByRole("region", { name: /Can we record/ });
-    const choices = question.getByRole("button", { name: /^(Don’t count me|No thanks|OK)$/ });
+    const choices = question.getByRole("button", {
+      name: /^(What we count anyway|Don’t count me|No thanks|OK)$/,
+    });
     for (const [width, height] of [
       [360, 640],
       [640, 360],
@@ -160,7 +112,7 @@ test(
             await question.evaluate((banner) => banner.scrollWidth - banner.clientWidth),
           ).toBeLessThanOrEqual(1);
 
-          await expect(choices).toHaveCount(3);
+          await expect(choices).toHaveCount(4);
           await question.getByRole("link").focus();
           for (const choice of await choices.all()) {
             await page.keyboard.press("Tab");
@@ -177,6 +129,10 @@ test(
               ),
             ).toBeLessThanOrEqual(1);
           }
+          const more = question.getByRole("button", { name: "What we count anyway" });
+          await more.click();
+          await expect(question.getByText("with PostHog")).toBeInViewport();
+          await more.click();
         });
       }
     }

@@ -272,7 +272,11 @@ export const atThePlate = (
   emit(work, { type: "swing", batter: batter.id, answer, ...(bat && { bat }) });
   const check: CheckedSwing | null =
     swing.swing === "check" ? ruleOnCheck(holdUp(ratings, d), side, game.setup.umpires, d) : null;
-  const say = (call: Call, correct = true, more: { deflection?: Launch; tip?: true } = {}) => {
+  const say = (
+    call: Call,
+    correct = true,
+    more: { deflection?: Launch; tip?: true; unheld?: true } = {},
+  ) => {
     pitch = { flight, call, correct };
     emit(work, {
       type: "call",
@@ -335,7 +339,8 @@ export const atThePlate = (
     } else {
       const { deflection } = result;
       call = "foul";
-      say(call, true, deflection && { deflection });
+      const unheld = result.hit === "tip" && { unheld: true as const };
+      say(call, true, { ...(deflection && { deflection }), ...unheld });
     }
   }
 

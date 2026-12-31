@@ -35,8 +35,8 @@ const loadBooth = async (
 };
 
 /**
- * Has the recorded announcer call the Classic view. One voice calls a whole game: if there are no
- * recordings when it begins, the browser's own voice does it, and the two are never mixed.
+ * Let play continue quietly if the recordings are missing or take too long.
+ * The play log stays available even when there is no audio.
  * Nothing is fetched while the announcer is turned off.
  */
 export const useClassicBooth = (options: Options): void => {
@@ -49,8 +49,7 @@ export const useClassicBooth = (options: Options): void => {
 
   const game = state.gameInstanceId ?? null;
   const [booth, setBooth] = React.useState<OpenClassicBooth | null>(null);
-  /** Whose voice has begun to call which game. */
-  const caller = React.useRef<{ game: string | null; by: "browser" | "recordings" } | null>(null);
+  const boothGame = React.useRef<string | null | undefined>(undefined);
   /** The last event that the booth has dealt with. */
   const heardUpTo = React.useRef(-1);
 
@@ -67,24 +66,19 @@ export const useClassicBooth = (options: Options): void => {
   }, [active, game, paused, ready, speed]);
 
   React.useEffect(() => {
-    const known = caller.current?.game === game ? caller.current?.by : null;
-    if (!active || known === "browser") return;
+    if (!active) return;
     // Ignore history on entry, but keep a play that begins while the voice loads.
     const initial = latest.current;
     const seq = initial.events.at(-1)?.seq ?? -1;
     heardUpTo.current = seq;
     let live = true;
     let mine: OpenClassicBooth | null = null;
-    // Until it is known who calls the game, nobody does, and the first pitch waits.
+    // Keep the log quiet for the whole visit, including a timeout or failed import.
     setAnnouncementsSuppressed(true);
     setBoothTalking(true);
     const goWithout = () => {
       live = false;
       setBoothTalking(false);
-      // The recordings had begun this game, and silence is better than another voice.
-      if (known === "recordings") return;
-      caller.current = { game, by: "browser" };
-      setAnnouncementsSuppressed(false);
     };
     const patience = window.setTimeout(goWithout, PATIENCE_MS);
     loadBooth(() => latest.current.series)
@@ -97,7 +91,7 @@ export const useClassicBooth = (options: Options): void => {
         if (!live) return opened?.dispose();
         if (!opened) return goWithout();
         mine = opened;
-        caller.current = { game, by: "recordings" };
+        boothGame.current = game;
         const now = latest.current;
         setBoothTalking(false);
         opened.setVolume(now.volume);
@@ -118,6 +112,7 @@ export const useClassicBooth = (options: Options): void => {
       live = false;
       window.clearTimeout(patience);
       mine?.dispose();
+      boothGame.current = undefined;
       setBooth(null);
       setBoothTalking(false);
       setAnnouncementsSuppressed(false);
@@ -133,7 +128,7 @@ export const useClassicBooth = (options: Options): void => {
 
   React.useEffect(() => {
     if (!active) return;
-    if (!booth || caller.current?.game !== game) {
+    if (!booth || boothGame.current !== game) {
       if (speed === 0) heardUpTo.current = events.at(-1)?.seq ?? -1;
       return;
     }

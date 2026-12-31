@@ -1,19 +1,16 @@
 import type { Vec3 } from "@blipit/scene3d/field/geometry";
 import { batSweetSpot, getMotionInfo } from "@blipit/scene3d/motion";
 import { sampleActor, sampleBall, toWorld } from "@blipit/scene3d/timeline/sampling";
-import type { PitchEvent, PlayEvent, RecordedPitch } from "@feat/gameplay/context/playEvents";
+import type { PitchEvent, RecordedPitch } from "@feat/gameplay/context/playEvents";
 import { expect, it } from "vitest";
 
-import { playUntil } from "@test/helpers/broadcast";
-
 import { buildPlayScript } from "./buildScript";
+import { samplePitch } from "./samples.testHelper";
 
 const distance = (a: Vec3, b: Vec3) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
 
 // Hold the batter and delivery fixed and change only the recorded action.
-const wanted = (e: PlayEvent): e is PitchEvent =>
-  e.kind === "pitch" && e.contact === "bunt" && e.outcome === "in_play";
-const play = playUntil(2, { wanted, count: 1 }).flat().find(wanted)!;
+const play = samplePitch("fieldersChoice");
 const film = (call: "swingingStrike" | "foul" | "inPlay" | "ball", normal = false) => {
   const spot = { x: 0, y: 0 };
   const recorded: RecordedPitch = {

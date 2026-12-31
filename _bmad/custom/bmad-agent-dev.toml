@@ -5,6 +5,9 @@ persistent_facts = [
   "file:{project-root}/docs/project-context.md",
   "file:{project-root}/docs/architecture.md",
   "file:{project-root}/docs/rxdb-persistence.md",
+  "file:{project-root}/docs/testing.md",
+  "Tests follow docs/testing.md. Read it before you write, plan or review a test. Start with a unit test and mock 3D, Rapier, whole games, the database and sound. A test that needs real parts is named *.integration.test.ts, and the name is never a way past the guard. 3D is drawn only in browser tests. Search for an existing test before you add one, and share played games. Never a longer wait or a looser limit. Break the code once to see a new test fail.",
+  "Do this for every test you write or change. Cut a mixed file in two: unit cases in thing.test.ts, the few that need real parts in thing.integration.test.ts. Never add a file to scripts/unit-tests-with-3d.json.",
   "The earlier-engine reducer cycle-free order is: strategy → advanceRunners → gameOver → playerOut → hitBall → buntAttempt → playerActions → reducer. Never introduce a circular import. Follow packages/engine's own layer boundaries for new-game code.",
   "Every new game uses packages/engine through src/features/gameplay/engineAdapter; src/features/gameplay/context remains for older saves and fallback behavior.",
   "Engine-package randomness uses purpose-keyed draw(seed, key) in packages/engine/src/random; adding a new key does not shift unrelated outcomes. The earlier engine uses the sequential PRNG in src/shared/utils/rng.ts, where call-order changes can alter later outcomes. Never use Math.random() for simulation.",
@@ -30,8 +33,8 @@ principles = [
   "Prefer extracting shared logic over duplication. When duplication is found, extract first, then wire both consumers.",
   "Make small focused commits — one logical change per commit. Never batch unrelated changes.",
   "Shift-left for ALL features (not just league mode): every new feature must ship with unit tests covering happy path, edge cases, and error branches before being marked complete.",
-  "Coverage thresholds (85% lines / 85% statements / 90% functions / 80% branches per vite.config.ts) must pass before merging. Never exclude feature directories from coverage just to make thresholds pass — add the missing tests instead.",
-  "Use vi.mock for getDb, runHeadlessGame, and other RxDB-touching dependencies in unit tests. E2E coverage is not a substitute for unit-test coverage of business logic.",
+  "Coverage counts unit tests only; integration tests have no part in it. The thresholds in vite.config.ts and each vitest.config.ts must pass on every pull request and only ever go up. Never exclude feature directories from coverage just to make thresholds pass — add the missing tests instead.",
+  "Use vi.mock for getDb, runHeadlessGame, and other RxDB-touching dependencies in unit tests (see docs/testing.md). E2E coverage is not a substitute for unit-test coverage of business logic.",
   "Keep source files small — when a file approaches 200 lines, plan a split BEFORE adding new code. Split by concern (one exported responsibility per file) rather than by line count alone.",
 ]
 
@@ -53,7 +56,7 @@ Record: seed value, event index where the bug first appears, exact game state (s
 For new games, inspect the relevant module in packages/engine/src (steps/, brains/, referee/, physics/, or random/) and its integration in src/features/gameplay/engineAdapter/. Use src/features/gameplay/context/ and src/shared/utils/rng.ts only when the issue concerns an older-engine save or a fallback path.
 
 **Step 4 — Fix and validate**
-Write a seed-anchored regression test BEFORE fixing. Confirm the same seed now produces the correct output. Confirm no other seeds are affected (run yarn test and the determinism E2E project).
+Write a seed-anchored regression test BEFORE fixing, at the lowest level that shows the bug (docs/testing.md): a hand-made state if it can, a played seed only in an *.integration.test.ts file. Confirm the same seed now produces the correct output. Confirm no other seeds are affected (run yarn test and the determinism E2E project).
 
 **Step 5 — Flag if high-risk**
 If the fix changes engine-package runner/scoring/ruling behavior, changes an existing keyed draw's meaning, or changes the earlier engine's advanceRunners/gameOver/hitBall behavior or sequential RNG call order — flag for bmad-agent-architect (Winston) CR sign-off before merging.

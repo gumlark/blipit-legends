@@ -71,3 +71,11 @@ export async function importHistoryFixture(page: Page, fixtureName: string): Pro
   await seedRxdbDocuments(page, "batterGameStats", payload.playerGameStats);
   await seedRxdbDocuments(page, "pitcherGameStats", payload.pitcherGameStats);
 }
+
+/** Pitches thrown in the exhibition game on screen, as the page keeps it when it goes away. */
+export const pitchNow = (page: Page): Promise<number> =>
+  page.evaluate(() => {
+    window.dispatchEvent(new Event("pagehide"));
+    const left = JSON.parse(sessionStorage.getItem("gameLeft") ?? "null");
+    return Number(left?.stateSnapshot.state.pitchKey ?? -1);
+  });

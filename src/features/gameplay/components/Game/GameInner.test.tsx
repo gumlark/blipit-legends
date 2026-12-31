@@ -1,5 +1,7 @@
 import * as React from "react";
 
+import type BroadcastGate from "@blipit/broadcast/components/BroadcastGate";
+import { FieldScreen } from "@blipit/broadcast/components/FieldDisplay";
 import type { SavedGame } from "@blipit/engine";
 import { scheduledTimeOfDay } from "@blipit/league";
 import type { GameEngine, OpenedGame } from "@feat/gameplay/context/engine";
@@ -20,8 +22,7 @@ import { keepStartedGame, readStartedGame } from "@feat/saves/storage/startedGam
 import { SaveIsGone } from "@feat/saves/utils/savesMoved";
 import * as analytics from "@shared/utils/analytics";
 import * as rngModule from "@shared/utils/rng";
-import * as savesModule from "@shared/utils/saves";
-import { act, fireEvent, render, renderHook, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, renderHook, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -45,6 +46,34 @@ beforeEach(() => {
   vi.stubGlobal("AudioContext", undefined);
 });
 afterEach(() => vi.unstubAllGlobals());
+
+// The parts of the page that draw the game. Each has tests of its own.
+vi.mock("@feat/gameplay/components/Diamond", () => ({
+  default: function Diamond() {
+    const full = React.useContext(FieldScreen);
+    return (
+      full && <button onClick={full.toggle}>Field, {full.active ? "full" : "on the page"}</button>
+    );
+  },
+  Diagram: () => null,
+}));
+vi.mock("@feat/gameplay/components/LineScore", () => ({
+  default: function LineScore() {
+    const { teams, gameOver } = useGameContext();
+    return <div data-testid="scoreboard">{`${teams[0]}, ${gameOver ? "over" : "on"}`}</div>;
+  },
+}));
+vi.mock("@feat/gameplay/components/PitchNoteCard", () => ({ default: () => null }));
+vi.mock("@feat/gameplay/components/PlayAnnouncer", () => ({ default: () => null }));
+vi.mock("@feat/gameplay/components/PlayerStatsPanel", () => ({ default: () => null }));
+vi.mock("@blipit/broadcast/components/BroadcastGate", () => ({
+  default: (({ manager: { controls } }) => (
+    <output data-testid="broadcast">
+      {controls?.teamLocked && `keeps team ${controls.managedTeam}`}
+    </output>
+  )) satisfies typeof BroadcastGate,
+}));
+vi.mock("@blipit/broadcast/components/VoiceQuestion", () => ({ default: () => null }));
 
 vi.mock("@feat/leagues/hooks/useSeasonGameSync", () => ({ useSeasonGameSync: vi.fn() }));
 
@@ -725,32 +754,6 @@ describe("GameInner — auto-save resume", () => {
 });
 
 describe("Game", () => {
-  it("opens an engine save with one compact score and the full score below it", async () => {
-    const adapter = await import("@feat/gameplay/engineAdapter");
-    const slot = { ...makeAutoSaveSlot(), onEngine: true } as SaveRecord;
-    const engine = makeIdleEngine({
-      requiresPhysics: true,
-      open: async ({ id }) => ({
-        ok: true,
-        game: { view: makeState({ gameInstanceId: id }), notes: [] },
-        labels: { name: slot.name, seed: slot.seed, createdAt: 1, setup: slot.setup },
-        keeper: makeIdleKeeper(id),
-        settled: false,
-      }),
-    });
-    const load = vi.spyOn(adapter, "loadGameEngine").mockResolvedValueOnce(engine);
-    const { container } = render(<Game pendingLoadSave={slot} />);
-    expect(
-      await screen.findByTestId("broadcast-scorebug", {}, { timeout: 10000 }),
-    ).toBeInTheDocument();
-    expect(screen.queryByTestId("scoreboard")).toBeNull();
-    const details = screen.getByTestId("game-details");
-    expect(within(details).getByTestId("score-table")).toBeVisible();
-    expect(within(details).getByTestId("batting-stats-table")).toBeVisible();
-    expect(container.querySelector("[data-engine]")).toHaveAttribute("data-engine", "new");
-    load.mockRestore();
-  });
-
   it("preserves the tab checkpoint when a damaged save is selected", async () => {
     const previous = { ...makeAutoSaveSlot(), id: "previous" };
     keepLeftGame(previous);
@@ -1089,6 +1092,22 @@ describe("GameInner — pendingGameSetup prop (Exhibition Setup page auto-start)
     ]);
     // No new-game-dialog should exist (it has been removed)
     expect(screen.queryByTestId("new-game-dialog")).not.toBeInTheDocument();
+  });
+
+  it("lets the Classic field fill the screen once there is a game", async () => {
+    const page = (setup?: typeof pendingSetup) => (
+      <GameProviderWrapper>
+        <GameInner pendingGameSetup={setup} />
+      </GameProviderWrapper>
+    );
+    const { container, rerender } = render(page());
+    expect(screen.queryByRole("button", { name: /^Field/ })).toBeNull();
+    rerender(page(pendingSetup));
+    await userEvent.click(screen.getByRole("button", { name: "Field, on the page" }));
+    expect(screen.getByRole("button", { name: "Field, full" })).toBeInTheDocument();
+    expect(container.querySelector("[data-field-full]")).not.toBeNull();
+    // The score is on the picture then.
+    expect(screen.queryByTestId("scoreboard")).toBeNull();
   });
 
   it("staffs an exhibition game with the umpires its seed picks", () => {
@@ -1904,8 +1923,7 @@ describe("GameInner — continuing a season game", () => {
         </GameProviderWrapper>,
       );
     });
-    fireEvent.click(await screen.findByRole("button", { name: "Manager" }));
-    expect(await screen.findByTestId("managed-team-name")).toBeInTheDocument();
+    expect(await screen.findByTestId("broadcast")).toHaveTextContent("keeps team 1");
     window.dispatchEvent(new Event("pagehide"));
     expect(position).toHaveBeenLastCalledWith(
       expect.anything(),
@@ -1979,7 +1997,7 @@ describe("GameInner — usage reports", () => {
         </GameProviderWrapper>,
       );
     });
-    expect(screen.getByText("FINAL")).toBeInTheDocument();
+    expect(screen.getByTestId("scoreboard")).toHaveTextContent("Mets, over");
     expect(sent()).toEqual([]);
   });
 

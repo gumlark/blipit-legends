@@ -193,13 +193,13 @@ describe("CustomTeamEditor — create mode", () => {
     fireEvent.click(rows()[0]);
     const title = () => screen.getByRole("heading", { level: 1 }).textContent;
     const first = title();
-    expect(screen.getByTestId("previous-player")).toBeDisabled();
+    expect(screen.getByTestId("previous-player")).toHaveAttribute("aria-disabled", "true");
     const next = screen.getByTestId("next-player");
     next.focus();
     fireEvent.click(next);
     expect(title()).not.toBe(first);
     expect(next).toHaveFocus();
-    expect(screen.getByText(/, 2 of 26$/)).toBeInTheDocument();
+    expect(screen.getByTestId("choose-player")).toHaveTextContent(/, 2 of 26/);
     click("previous-player");
     click("previous-player");
     expect(title()).toBe(first);

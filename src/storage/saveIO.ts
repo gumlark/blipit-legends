@@ -30,25 +30,6 @@ export const downloadJson = (json: string, filename: string): void => {
   setTimeout(() => URL.revokeObjectURL(url), 0);
 };
 
-/**
- * Reads a File as a UTF-8 text string, returning a Promise.
- * Rejects with an Error if the FileReader fails.
- */
-export const readFileAsText = (file: File): Promise<string> =>
-  new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = (ev) => {
-      const result = ev.target?.result;
-      if (typeof result === "string") {
-        resolve(result);
-      } else {
-        reject(new Error("Failed to read file"));
-      }
-    };
-    reader.onerror = () => reject(new Error("Failed to read file"));
-    reader.readAsText(file);
-  });
-
 /** Formats a Date as a compact ISO-like timestamp: `YYYYMMDDTHHmmss`. */
 const compactTimestamp = (date: Date): string => {
   const pad = (n: number, len = 2) => String(n).padStart(len, "0");

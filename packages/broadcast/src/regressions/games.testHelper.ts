@@ -25,10 +25,62 @@ export const film = (
   });
 };
 
+/** Only the plays a test is about, each still picked up where the one before it left off. */
+export const filmWhere = (events: PlayEvent[], wanted: (event: PlayEvent) => boolean) => {
+  let last: { index: number; script: PlayScript } | null = null;
+  return events.flatMap((event, index) => {
+    if (!wanted(event)) return [];
+    const prior = index - 1;
+    const before =
+      prior < 0 ? null : last?.index === prior ? last.script : film([events[prior]])[0];
+    const stage = before && stageAfter(before);
+    last = { index, script: buildPlayScript(event, { stage, pacing: "realistic" }) };
+    return [last.script];
+  });
+};
+
+/** What to look at in a game: so many plays of each kind. */
+export type Kinds = readonly (readonly [
+  count: number,
+  is: (event: PlayEvent, earlier: PlayEvent) => boolean,
+])[];
+
+/**
+ * The first plays of each kind in a game, each with the one before it, which says where everybody
+ * comes from and is as good to look at. Most pitches show nothing that others don't.
+ */
+export const pairsOf = (
+  events: readonly PlayEvent[],
+  wanted: Kinds,
+): [earlier: PlayEvent, event: PlayEvent][] => {
+  const left = wanted.map(([count]) => count);
+  return events.flatMap((event, i): [PlayEvent, PlayEvent][] => {
+    if (i === 0) return [];
+    const kinds = wanted.flatMap(([, is], kind) => (is(event, events[i - 1]) ? [kind] : []));
+    if (!kinds.some((kind) => left[kind] > 0)) return [];
+    for (const kind of kinds) left[kind]--;
+    return [[events[i - 1], event]];
+  });
+};
+
+const films = new Map<string, PlayScript[]>();
+/** A film of a complete game takes some 25 MB, so a file that plays many games lets go of old ones. */
+const KEPT = 5;
+
+/** The tests of one file get the same film of a game, so don't change anything in it. */
 export const filmGame = (
   seed: number,
   pacing: Exclude<Pacing, "instant"> = "realistic",
-): PlayScript[] => film(playGame(seed).events, pacing);
+  /** The game's plays, if it has been played already. */
+  played?: PlayEvent[],
+): PlayScript[] => {
+  const name = `${seed} ${pacing}`;
+  const scripts = films.get(name) ?? film(played ?? playGame(seed).events, pacing);
+  films.delete(name);
+  films.set(name, scripts);
+  if (films.size > KEPT) films.delete(films.keys().next().value!);
+  return scripts;
+};
 
 /** As many complete games as it takes to show `count` of the plays a test is about. */
 export const filmUntil = async (
@@ -37,9 +89,9 @@ export const filmUntil = async (
   pacing: Exclude<Pacing, "instant"> = "realistic",
 ): Promise<PlayScript[]> => {
   const scripts: PlayScript[] = [];
-  for (const events of playUntil(seed, sample)) {
+  for (const [nth, events] of playUntil(seed, sample).entries()) {
     await takeTurn();
-    scripts.push(...film(events, pacing));
+    scripts.push(...filmGame(seed + nth, pacing, events));
   }
   return scripts;
 };
@@ -49,6 +101,12 @@ export const ending =
   (result: string) =>
   (event: PlayEvent): boolean =>
     event.kind === "pitch" && event.result === result;
+
+/** Pitches that ended in one of these ways. */
+export const ended =
+  (how: RegExp) =>
+  (event: PlayEvent): boolean =>
+    event.kind === "pitch" && how.test(event.result ?? "");
 
 export const isShown = ({ visible }: ActorTrack, t: number): boolean =>
   t >= visible[0] && t <= visible[1];

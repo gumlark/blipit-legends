@@ -3,6 +3,7 @@ import type {
   Call,
   CheckedSwing,
   EventOf,
+  GloveMoment,
   Launch,
   PitchFlight,
   SwingAnswer,
@@ -82,6 +83,8 @@ export interface RecordedPitch {
   check?: Pick<CheckedSwing, "went" | "by">;
   /** He got a piece of it, and the catcher held on: a strike, but he didn't miss. */
   tip?: true;
+  /** Off the bat into the mitt, which didn't hold it: the ball's way through, part of `path`. */
+  glove?: readonly GloveMoment[];
   /** How the ball left the bat; null for a miss, and for a foul the engine says no more about. */
   launch: Launch | null;
   /** The way it went from there, in ticks of a fiftieth of a second; null without a launch. */

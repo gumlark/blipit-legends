@@ -1,113 +1,154 @@
-import { sampleBall } from "@blipit/scene3d/timeline/sampling";
-import type { ActorTrack } from "@blipit/scene3d/timeline/types";
-import type { PlayEvent } from "@feat/gameplay/context/index";
-import { beforeAll, describe, expect, it, vi } from "vitest";
+import type { GroundPoint, Vec3 } from "@blipit/scene3d/field/geometry";
+import { dugoutSpot, FIRST, HOME, RUBBER, SECOND, THIRD } from "@blipit/scene3d/field/geometry";
+import type { ActorRole, ActorTrack, PathKey } from "@blipit/scene3d/timeline/types";
+import type { PlayEvent } from "@feat/gameplay/context/playEvents";
+import { describe, expect, it } from "vitest";
 
-import { playGame } from "@test/helpers/broadcast";
-
-import { buildPlayScript } from "./buildScript";
 import { faceFor } from "./moods";
 import type { PlayScript } from "./playScript";
-import type { Stage } from "./stage";
-import { stageAfter } from "./stage";
-
-vi.setConfig({ testTimeout: 300_000, hookTimeout: 300_000 });
+import type { SampleName } from "./samples.testHelper";
+import { samplePlay } from "./samples.testHelper";
 
 const REACTIONS = ["happy", "annoyed", "shouting"];
-const face = (script: PlayScript, track: ActorTrack, t: number) =>
-  faceFor(script, track, t, { ball: sampleBall(script, t), earlier: null });
-const actor = (script: PlayScript, role: string) => script.actors.find((a) => a.role === role)!;
-const resultOf = ({ event }: PlayScript) => (event.kind === "pitch" ? event.result : null);
+const REVEAL = 6;
+
+const person = (
+  role: ActorRole,
+  team: 0 | 1 | null,
+  path: PathKey[],
+): ActorTrack & { role: ActorRole } => ({
+  role,
+  team,
+  playerId: `${role}-${team}`,
+  physique: { height: 1, heavy: 0, lean: 0, power: 0 },
+  throws: "R",
+  path,
+  segments: [],
+  reaches: [],
+  equipment: { glove: "none", head: "cap" },
+  visible: [0, 100],
+});
+const standing = (role: ActorRole, team: 0 | 1 | null, at: GroundPoint): ActorTrack =>
+  person(role, team, [{ t: 0, at }]);
+
+/** The batter, the pitcher, an outfielder and the plate umpire, on the sides of this event. */
+const scriptOf = (event: PlayEvent, batterPath?: PathKey[], duration = 14): PlayScript => {
+  const batting = event.battingTeam;
+  const fielding = batting === 0 ? 1 : 0;
+  return {
+    event,
+    duration,
+    revealAt: REVEAL,
+    significance: 0,
+    highlight: [0, duration],
+    actors: [
+      person("batter", batting, batterPath ?? [{ t: 0, at: HOME }]),
+      standing("P", fielding, RUBBER),
+      standing("CF", fielding, [0, -90]),
+      standing("ump_plate", null, [0, 2]),
+    ],
+    ball: [],
+    spareBalls: [],
+    cues: [],
+    shots: [],
+    hit: null,
+  };
+};
+const play = (name: SampleName): PlayScript => scriptOf(samplePlay(name));
+
+const actor = (script: PlayScript, role: ActorRole) => script.actors.find((a) => a.role === role)!;
+const face = (
+  script: PlayScript,
+  role: ActorRole,
+  t: number,
+  { ball = null, earlier = null }: { ball?: Vec3 | null; earlier?: PlayScript | null } = {},
+) => faceFor(script, actor(script, role), t, { ball, earlier });
+
+const KINDS: SampleName[] = [
+  "strikeoutSwinging",
+  "strikeoutLooking",
+  "single",
+  "double",
+  "triple",
+  "homer",
+  "groundOut",
+  "doublePlay",
+  "walk",
+  "steal",
+  "pitchingChange",
+  "lastOut",
+];
 
 describe("moods", () => {
-  const scriptsOf = (seed: number): PlayScript[] => {
-    let stage: Stage | null = null;
-    return (playGame(seed).events as PlayEvent[]).map((event) => {
-      const script = buildPlayScript(event, { stage, pacing: "realistic" });
-      stage = stageAfter(script);
-      return script;
-    });
-  };
-  let scripts: PlayScript[] = [];
-  beforeAll(() => {
-    scripts = scriptsOf(42);
-  });
-
   it("never gives a result away before it is public", () => {
-    const leaks = scripts.flatMap((script) =>
-      script.actors.flatMap((track) =>
+    const leaks = KINDS.flatMap((name) => {
+      const script = play(name);
+      return script.actors.flatMap(({ role }) =>
         [0, 0.3, 0.6, 0.9, 0.999]
-          .map((k) => k * script.revealAt)
-          .filter((t) => REACTIONS.includes(face(script, track, t).mood))
-          .map((t) => `#${script.event.seq} ${track.role} at ${t}`),
-      ),
-    );
+          .map((k) => k * REVEAL)
+          .filter((t) => REACTIONS.includes(face(script, role, t).mood))
+          .map((t) => `${name} ${role} at ${t}`),
+      );
+    });
     expect(leaks).toEqual([]);
   });
 
-  it("annoys the batter who strikes out and pleases the pitcher", () => {
-    const strikeouts = scripts.filter((s) => resultOf(s) === "strikeout" && !endsGame(s));
-    expect(strikeouts.length).toBeGreaterThan(0);
-    for (const script of strikeouts) {
-      const t = script.revealAt + 1.5;
-      expect(face(script, actor(script, "batter"), t).mood).toBe("annoyed");
-      expect(["happy", "shouting"]).toContain(face(script, actor(script, "P"), t).mood);
-    }
-  });
+  it.each(["strikeoutSwinging", "strikeoutLooking"] as const)(
+    "annoys the batter and pleases the pitcher after a %s",
+    (name) => {
+      const script = play(name);
+      expect(face(script, "batter", REVEAL + 1.5).mood).toBe("annoyed");
+      expect(["happy", "shouting"]).toContain(face(script, "P", REVEAL + 1.5).mood);
+    },
+  );
 
-  it("does the reverse for extra-base hits", () => {
-    const hits = scripts.filter((s) => ["double", "triple", "homerun"].includes(resultOf(s) ?? ""));
-    expect(hits.length).toBeGreaterThan(0);
-    for (const script of hits.filter((s) => !endsGame(s))) {
-      const t = script.revealAt + 1.5;
-      expect(["happy", "shouting"]).toContain(face(script, actor(script, "batter"), t).mood);
-      expect(face(script, actor(script, "P"), t).mood).toBe("annoyed");
-    }
+  it.each(["double", "triple", "homer"] as const)("does the reverse for a %s", (name) => {
+    const script = play(name);
+    expect(["happy", "shouting"]).toContain(face(script, "batter", REVEAL + 1.5).mood);
+    expect(face(script, "P", REVEAL + 1.5).mood).toBe("annoyed");
   });
 
   it("keeps a home run hitter smiling all the way around and into the dugout", () => {
-    const homers = scriptsOf(7).filter((s) => resultOf(s) === "homerun");
-    expect(homers.length).toBeGreaterThan(0);
-    for (const script of homers) {
-      const batter = actor(script, "batter");
-      for (let t = script.revealAt + 1.5; t < script.duration; t += 1) {
-        const { mood, intensity } = face(script, batter, t);
-        expect(["happy", "shouting"], `${t}`).toContain(mood);
-        expect(intensity, `${t}`).toBeGreaterThan(0.4);
-      }
+    const bench = dugoutSpot(0);
+    const around: PathKey[] = [HOME, FIRST, SECOND, THIRD, HOME, bench].map((at, i) => ({
+      t: REVEAL + i * 6,
+      at,
+    }));
+    const script = scriptOf(samplePlay("homer"), around, REVEAL + 32);
+    for (let t = REVEAL + 1.5; t < script.duration; t += 1) {
+      const { mood, intensity } = face(script, "batter", t);
+      expect(["happy", "shouting"], `${t}`).toContain(mood);
+      expect(intensity, `${t}`).toBeGreaterThan(0.4);
     }
   });
 
   it("carries a feeling into the next play until the pitch is near", () => {
-    const i = scripts.findIndex(
-      (s) => resultOf(s) === "strikeout" && s.event.after.atBat === s.event.battingTeam,
-    );
-    const [earlier, script] = [scripts[i], scripts[i + 1]];
-    const mood = (t: number) =>
-      faceFor(script, actor(script, "P"), t, { ball: null, earlier }).mood;
+    const earlier = play("strikeoutSwinging");
+    expect(earlier.event.after.atBat).toBe(earlier.event.battingTeam);
+    const next = play("ball");
+    const mood = (t: number) => face(next, "P", t, { earlier }).mood;
     expect(["happy", "shouting"]).toContain(mood(0));
-    expect(face(script, actor(script, "P"), 0).mood).toBe("focused");
-    expect(mood(script.revealAt - 0.01)).not.toBe("annoyed");
+    expect(face(next, "P", 0).mood).toBe("focused");
+    expect(mood(next.revealAt - 0.01)).not.toBe("annoyed");
   });
 
   it("keeps umpires neutral and every value in range", () => {
-    for (const script of scripts)
-      for (const track of script.actors)
-        for (const t of [0, script.revealAt + 1, script.duration]) {
-          const cue = face(script, track, t);
+    for (const name of KINDS) {
+      const script = play(name);
+      for (const { role, team } of script.actors)
+        for (const t of [0, REVEAL + 1, script.duration]) {
+          const cue = face(script, role, t);
           expect(cue.intensity).toBeGreaterThanOrEqual(0);
           expect(cue.intensity).toBeLessThanOrEqual(1);
-          if (track.team === null) expect(REACTIONS).not.toContain(cue.mood);
+          if (team === null) expect(REACTIONS).not.toContain(cue.mood);
         }
+    }
   });
 
   it("has the batter watch the pitcher's ball and the pitcher watch the plate", () => {
-    const script = scripts.find((s) => s.event.kind === "pitch")!;
-    const held = script.ball.find((b) => b.kind === "held" && b.by === "P")!;
-    const t = Math.max(held.t0, held.t1 - 0.5);
-    expect(face(script, actor(script, "batter"), t).lookAt).toEqual(sampleBall(script, t));
-    expect(face(script, actor(script, "P"), t).lookAt?.[2]).toBeCloseTo(0);
+    const script = play("ball");
+    const inHand: Vec3 = [RUBBER[0] + 0.3, 1.5, RUBBER[1]];
+    expect(face(script, "batter", 1, { ball: inHand }).lookAt).toEqual(inHand);
+    expect(face(script, "P", 1, { ball: inHand }).lookAt?.[2]).toBeCloseTo(0);
   });
 });
-
-const endsGame = ({ event }: PlayScript) => event.kind === "pitch" && event.endsGame;

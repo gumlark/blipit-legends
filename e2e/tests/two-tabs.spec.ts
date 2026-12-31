@@ -83,6 +83,7 @@ test.describe("A game in two tabs", { tag: "@once-per-engine" }, () => {
     expect(await storedGames(other)).toHaveLength(1);
   });
 
+  // In Safari too: the browser's own lock is taken away here.
   test("is taken from a tab that never answers", async ({ page, context }) => {
     // Like a tab that the browser put to sleep: it hears nothing of the others.
     await page.addInitScript(() => {
@@ -112,33 +113,37 @@ test.describe("A game in two tabs", { tag: "@once-per-engine" }, () => {
     expect(await storedGames(page)).toHaveLength(1);
   });
 
-  test("a different game in another tab pauses this one", async ({ page, context }) => {
-    await startGameViaPlayBall(page, { pacing: "realistic" });
-    await expect(playbackButton(page)).toHaveAttribute("aria-label", /^Pause/);
+  test(
+    "a different game in another tab pauses this one",
+    { tag: "@desktop-only" },
+    async ({ page, context }) => {
+      await startGameViaPlayBall(page, { pacing: "realistic" });
+      await expect(playbackButton(page)).toHaveAttribute("aria-label", /^Pause/);
 
-    const other = await openInNewTab(context, "/exhibition/new");
-    // The screen picks two teams once they are loaded.
-    for (const side of ["away", "home"])
-      await expect(other.getByTestId(`new-game-custom-${side}-team-select`)).not.toHaveValue("", {
-        timeout: 15_000,
-      });
-    await other.getByTestId("play-ball-button").click();
-    await expectGameOnScreen(other);
-    await expect(playbackButton(other)).toHaveAttribute("aria-label", /^Pause/);
+      const other = await openInNewTab(context, "/exhibition/new");
+      // The screen picks two teams once they are loaded.
+      for (const side of ["away", "home"])
+        await expect(other.getByTestId(`new-game-custom-${side}-team-select`)).not.toHaveValue("", {
+          timeout: 15_000,
+        });
+      await other.getByTestId("play-ball-button").click();
+      await expectGameOnScreen(other);
+      await expect(playbackButton(other)).toHaveAttribute("aria-label", /^Pause/);
 
-    await page.bringToFront();
-    await expect(playbackButton(page)).toHaveAttribute("aria-label", /^Resume/);
-    await expect(movedNote(page)).toHaveCount(0);
+      await page.bringToFront();
+      await expect(playbackButton(page)).toHaveAttribute("aria-label", /^Resume/);
+      await expect(movedNote(page)).toHaveCount(0);
 
-    // Going on here stops the other one in its turn.
-    await resumeGame(page);
-    await other.bringToFront();
-    await expect(playbackButton(other)).toHaveAttribute("aria-label", /^Resume/);
-  });
+      // Going on here stops the other one in its turn.
+      await resumeGame(page);
+      await other.bringToFront();
+      await expect(playbackButton(other)).toHaveAttribute("aria-label", /^Resume/);
+    },
+  );
 });
 
 test.describe("A league game in two tabs", { tag: "@league" }, () => {
-  test("counts once, where it ended", async ({ page, context }) => {
+  test("counts once, where it ended", { tag: "@desktop-only" }, async ({ page, context }) => {
     test.setTimeout(240_000);
     await resetAppState(page);
     await setFixturePacing(page, "fast");

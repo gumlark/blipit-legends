@@ -1,24 +1,8 @@
-import * as React from "react";
-
 import { act, renderHook } from "@testing-library/react";
-import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { Director, REPLAY_COMES_IN } from "../director/Director";
-import { replaysFor } from "../director/replays";
-import { filmGame } from "../regressions/games.testHelper";
-import type { PlayScript } from "../timeline/playScript";
+import type { Director, DirectorSnapshot } from "../director/Director";
 import { useAutoReplay } from "./useAutoReplay";
-
-vi.setConfig({ testTimeout: 300_000, hookTimeout: 300_000 });
-
-const options = { pacing: "realistic", enabled: true, deciding: false } as const;
-
-let game: PlayScript[];
-let at: number;
-beforeAll(() => {
-  game = filmGame(42);
-  at = game.findIndex((script) => replaysFor(script, options));
-});
 
 let stage: HTMLElement;
 beforeEach(() => {
@@ -26,63 +10,76 @@ beforeEach(() => {
   return () => stage.remove();
 });
 
-/** A big play is over and its replay is on its way, with the next play already waiting. */
-const setUp = () => {
-  const director = new Director(
-    "realistic",
-    { onOver: (script) => replaysFor(script, options) },
-    game[at].event.seq - 1,
-  );
-  director.enqueue([game[at].event]);
-  while (!director.snapshot().replayComing) director.advance(0.05);
-  director.enqueue([game[at + 1].event]);
+type Shown = Pick<DirectorSnapshot, "clip" | "replayComing">;
+const COMING: Shown = { clip: null, replayComing: true };
+const SHOWING: Shown = { clip: { kind: "auto" } as DirectorSnapshot["clip"], replayComing: false };
+const LIVE: Shown = { clip: null, replayComing: false };
+
+/** The hook beside a director who has a replay to drop, until it is dropped. */
+const setUp = (shown = SHOWING) => {
+  let replay = shown !== LIVE;
+  const director = {
+    dropAutoReplay: vi.fn<Director["dropAutoReplay"]>(() => {
+      const had = replay;
+      replay = false;
+      return had;
+    }),
+    skip: vi.fn<Director["skip"]>(),
+  };
   const onSkip = vi.fn();
+  const ref = { current: stage };
   const hook = renderHook(
-    ({ wanted }) => {
-      const show = React.useSyncExternalStore(director.subscribe, director.snapshot);
-      const ref = React.useRef(stage);
-      return useAutoReplay({ director, show, stage: ref, wanted, onSkip });
-    },
-    { initialProps: { wanted: true } },
+    ({ wanted, show }) =>
+      useAutoReplay({
+        director: director as unknown as Director,
+        show: show as DirectorSnapshot,
+        stage: ref,
+        wanted,
+        onSkip,
+      }),
+    { initialProps: { wanted: true, show: shown } },
   );
-  const begin = () => act(() => director.advance(REPLAY_COMES_IN + 0.01));
-  const replaying = () => {
-    const now = director.snapshot();
-    return now.replaying || now.replayComing;
-  };
-  const nextPlayIsOn = () => {
-    act(() => director.advance(0.05));
-    return director.frame()?.script.event === game[at + 1].event && !director.snapshot().settled;
-  };
-  return { ...hook, onSkip, begin, replaying, nextPlayIsOn };
+  return { ...hook, director, onSkip, replaying: () => replay };
 };
 
 describe("an automatic replay", () => {
-  it.each(["on its way", "showing"])(
-    "makes room at once for a decision or the viewer's own camera (%s)",
-    (when) => {
-      const { rerender, begin, replaying } = setUp();
-      if (when === "showing") begin();
-      expect(replaying()).toBe(true);
-      rerender({ wanted: false });
-      expect(replaying()).toBe(false);
-    },
-  );
+  it.each([
+    ["on its way", COMING],
+    ["showing", SHOWING],
+  ])("makes room at once for a decision or the viewer's own camera (%s)", (_, show) => {
+    const { rerender, replaying } = setUp(show);
+    expect(replaying()).toBe(true);
+    rerender({ wanted: false, show });
+    expect(replaying()).toBe(false);
+  });
+
+  it("makes room as soon as it comes up during a decision", () => {
+    const { rerender, director } = setUp(LIVE);
+    rerender({ wanted: false, show: LIVE });
+    director.dropAutoReplay.mockClear();
+    rerender({ wanted: false, show: COMING });
+    expect(director.dropAutoReplay).toHaveBeenCalledTimes(1);
+  });
+
+  it("is told from one the viewer asked for", () => {
+    const { result, rerender } = setUp();
+    expect(result.current.autoReplay).toBe(true);
+    rerender({ wanted: true, show: { ...LIVE, clip: { kind: "manual" } as Shown["clip"] } });
+    expect(result.current.autoReplay).toBe(false);
+  });
 
   it.each([
     ["a press on the picture", () => stage.dispatchEvent(new Event("pointerdown"))],
     ["any key", () => window.dispatchEvent(new KeyboardEvent("keydown", { key: "x" }))],
   ])("ends with %s", (_, press) => {
-    const { result, begin, replaying, nextPlayIsOn } = setUp();
-    begin();
-    expect(result.current.autoReplay).toBe(true);
+    const { replaying, director } = setUp();
     act(() => void press());
     expect(replaying()).toBe(false);
-    expect(nextPlayIsOn()).toBe(true);
+    expect(director.skip).not.toHaveBeenCalled();
   });
 
   it("does not let the press that ends it land on what comes up under it", () => {
-    const { begin, replaying } = setUp();
+    const { replaying } = setUp();
     const picture = stage.appendChild(document.createElement("div"));
     const mine = stage.appendChild(document.createElement("button"));
     const newcomer = stage.appendChild(document.createElement("button"));
@@ -94,7 +91,6 @@ describe("an automatic replay", () => {
         from.dispatchEvent(new Event("pointerdown", { bubbles: true }));
         to.dispatchEvent(new Event("click", { bubbles: true, cancelable: true }));
       });
-    begin();
     press(picture, newcomer);
     expect(replaying()).toBe(false);
     expect(clicked).not.toHaveBeenCalled();
@@ -102,20 +98,20 @@ describe("an automatic replay", () => {
     press(newcomer, newcomer);
     expect(clicked).toHaveBeenLastCalledWith("newcomer");
     const again = setUp();
-    again.begin();
     press(mine, mine);
     expect(again.replaying()).toBe(false);
     expect(clicked).toHaveBeenLastCalledWith("mine");
   });
 
   it.each([true, false])("is all that Next play ends (finger or mouse: %s)", (pointer) => {
-    const { result, begin, onSkip, nextPlayIsOn } = setUp();
-    begin();
+    const { result, replaying, director, onSkip } = setUp();
     if (pointer) act(() => void stage.dispatchEvent(new Event("pointerdown")));
     act(() => result.current.skip());
+    expect(replaying()).toBe(false);
+    expect(director.skip).not.toHaveBeenCalled();
     expect(onSkip).not.toHaveBeenCalled();
-    expect(nextPlayIsOn()).toBe(true);
     act(() => result.current.skip());
+    expect(director.skip).toHaveBeenCalledTimes(1);
     expect(onSkip).toHaveBeenCalledTimes(1);
   });
 });

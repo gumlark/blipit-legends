@@ -40,13 +40,17 @@ const SAVED = "3D is saved on this device and works offline.";
 
 /** All broadcast assets, including the shared Radio sound library. */
 const FOR_3D = /^\/(assets\/)?broadcast\/|\.worker-/;
-// Radio uses stadium clips and looks up the two voice manifests. It must not
+// Radio uses stadium clips and looks up the lists of voices. It must not
 // download TV code, graphics, optional voice packs or muted commentary clips.
 const sharedRadioSound = (path: string) =>
-  /^\/broadcast\/(?:audio\/[a-z0-9_]+\.mp3|(?:voices|booth)\/manifest\.json)$/.test(path);
-// The Radio background ticker worker is shared with Classic and is not 3D code.
+  /^\/broadcast\/(?:audio\/[a-z0-9_]+\.mp3|(?:voices|booth)\/manifest\.json|booth\/starter\.json)$/.test(
+    path,
+  );
+// The Radio background ticker worker is shared with Classic and is not 3D code. The play planner is
+// for 3D, and Classic downloads it on purpose: whoever switches then has it at once.
 const sharedRadioAsset = (path: string) =>
-  sharedRadioSound(path) || /^\/assets\/ticker\.worker-[^.]+\.js(?:\.map)?$/.test(path);
+  sharedRadioSound(path) ||
+  /^\/assets\/(?:ticker|planPlays)\.worker-[^.]+\.js(?:\.map)?$/.test(path);
 /** The list of what a download holds. */
 const LIST = "/broadcast/offline.json";
 
@@ -157,7 +161,10 @@ const goOnline = async (context: BrowserContext, cable: Cable): Promise<void> =>
 };
 
 test.describe("3D offline", { tag: "@desktop-only" }, () => {
-  test("a visitor who stays in Classic downloads nothing for 3D", async ({ page, context }) => {
+  test("a visitor who stays in Classic downloads nothing for 3D but the play planner", async ({
+    page,
+    context,
+  }) => {
     const requests = watch3DRequests(context);
     await prepare(page);
     await startGame(page);
@@ -425,7 +432,7 @@ test.describe("3D offline", { tag: "@desktop-only" }, () => {
 
 test.describe("Saved games in 3D", { tag: "@desktop-only" }, () => {
   test("a saved game opens where it was left, and plays on", async ({ page }) => {
-    await installVoices(page);
+    await installVoices(page, undefined, { recordings: true });
     // Set the legacy delay once. Both views then share a live, audible broadcast pace.
     await prepare(page, undefined, "1200");
     await setFixturePacing(page, "fast");
@@ -457,7 +464,24 @@ test.describe("Saved games in 3D", { tag: "@desktop-only" }, () => {
     await expect
       .poll(async () => (await spokenLines(page)).length, { timeout: 60_000 })
       .toBeGreaterThan(saidInClassic + 2);
-    const said = (await spokenLines(page)).slice(saidInClassic).map(({ text }) => text);
-    expect(said.join(" ")).not.toMatch(WELCOME);
+    // Recorded lines identify the played file, including any alternate take.
+    const response = await page.request.get("/broadcast/booth/manifest.json");
+    const list = (await response.json()) as {
+      clips: Record<string, Record<string, string>>;
+      alternates?: Record<string, Record<string, string[]>>;
+    };
+    const welcomes = new Set<string>();
+    for (const [speaker, lines] of Object.entries(list.clips)) {
+      for (const [words, file] of Object.entries(lines)) {
+        if (!WELCOME.test(words)) continue;
+        welcomes.add(file);
+        for (const take of list.alternates?.[speaker]?.[words] ?? []) welcomes.add(take);
+      }
+    }
+    expect(welcomes.size).toBeGreaterThan(0);
+    for (const line of (await spokenLines(page)).slice(saidInClassic)) {
+      expect(line.by).toBe("recorded");
+      expect(welcomes.has(line.recording!.file)).toBe(false);
+    }
   });
 });

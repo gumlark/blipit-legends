@@ -7,7 +7,7 @@
   "type": "module",
   "scripts": {
     "test": "vitest run",
-    "test:coverage": "vitest run --coverage",
+    "test:coverage": "vitest run --coverage --exclude='**/*.integration.test.*'",
     "typecheck": "tsc --noEmit"
   },
   "exports": {
@@ -49,6 +49,7 @@
     "./hooks/pageDeaths": "./src/hooks/pageDeaths.ts",
     "./hooks/useClassicRadio": "./src/hooks/useClassicRadio.ts",
     "./isTouch": "./src/isTouch.ts",
+    "./roomForWorker": "./src/roomForWorker.ts",
     "./loading": "./src/loading.ts",
     "./offline/cacheNames": "./src/offline/cacheNames.ts",
     "./offline/isPage": "./src/offline/isPage.ts",

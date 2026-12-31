@@ -17,53 +17,7 @@ const drawingIn = async (logo: Locator) =>
   (await logo.getAttribute("src"))?.replace(/mascot-clip-\d+/g, "mascot-clip");
 
 test.describe("Team colors", () => {
-  test("a saved team's new name and primary color reach the header, tile and editor", async ({
-    page,
-  }) => {
-    await resetAppState(page);
-    await openWholeNewTeam(page, "QA Comets");
-    await page.getByTestId("custom-team-city-input").fill("Testville");
-    const title = page.getByTestId("team-editor-title");
-    const look = page.getByTestId("team-step-look");
-    const main = page.getByTestId("ct-color-main");
-    const blue = main.getByRole("radio", { name: "Blue", exact: true });
-    const red = main.getByRole("radio", { name: "Red", exact: true });
-    await look.click();
-    await blue.check();
-    await saveTeam(page);
-
-    const teams = page.getByTestId("custom-team-list-item");
-    const comets = teams.filter({ hasText: "Testville QA Comets" });
-    const blueLogo = await drawingIn(comets.getByTestId("team-logo").locator("img"));
-    expect(blueLogo).toContain("svg");
-    await editTeam(page, "QA Comets");
-    await expect(title).toHaveText("Testville QA Comets");
-    await page.getByTestId("team-step-name").click();
-    await page.getByTestId("custom-team-name-input").fill("QA Meteors");
-    await expect(title).toHaveText("Testville QA Meteors");
-    await look.click();
-    await expect(blue).toBeChecked();
-    await red.check();
-    await expect(red).toBeChecked();
-    await page.getByTestId("look-tab-mascot").click();
-    const preview = page.getByTestId("team-logo-section").getByTestId("team-logo");
-    const redLogo = await drawingIn(preview.locator("img"));
-    expect(redLogo).toContain("svg");
-    expect(redLogo).not.toBe(blueLogo);
-    await saveTeam(page);
-    await page.reload();
-
-    const meteors = teams.filter({ hasText: "Testville QA Meteors" });
-    const savedLogo = meteors.getByTestId("team-logo").locator("img");
-    await expect.poll(() => drawingIn(savedLogo)).toBe(redLogo);
-    await expect(comets).toHaveCount(0);
-    await editTeam(page, "QA Meteors");
-    await expect(title).toHaveText("Testville QA Meteors");
-    await look.click();
-    await expect(red).toBeChecked();
-  });
-
-  test("picked colors, mascot, jersey and plain caps are saved and survive a reload", async ({
+  test("picked colors, mascot, jersey and name are saved, changed again, and survive a reload", async ({
     page,
   }) => {
     await resetAppState(page);
@@ -121,6 +75,26 @@ test.describe("Team colors", () => {
       .getByTestId("manage-teams-editor-shell")
       .evaluate((el) => ({ overflow: el.scrollWidth - el.clientWidth }));
     expect(overflow).toBeLessThanOrEqual(0);
+
+    // A saved team gets another name, which moves the mascot a little, and another color.
+    await page.getByTestId("team-step-name").click();
+    await page.getByTestId("custom-team-name-input").fill("QA Meteors");
+    await expect(page.getByTestId("team-editor-title")).toContainText("QA Meteors");
+    await look.click();
+    await page.getByTestId("look-tab-colors").click();
+    await main.getByRole("radio", { name: "Red", exact: true }).check();
+    await page.getByTestId("look-tab-mascot").click();
+    const redFox = await drawingIn(preview.locator("img"));
+    expect(redFox).not.toBe(purpleFox);
+    await saveTeam(page);
+    await page.reload();
+    const meteors = page
+      .getByTestId("custom-team-list-item")
+      .filter({ hasText: "QA Meteors" })
+      .getByTestId("team-logo")
+      .locator("img");
+    await expect.poll(() => drawingIn(meteors), { timeout: 15_000 }).toBe(redFox);
+    await expect(row).toHaveCount(0);
   });
 
   test("explains an unreadable accent and keeps focus on the reset button", async ({ page }) => {

@@ -15,7 +15,7 @@ export interface VoiceEngineOptions {
   pack?: VoicePack;
   /** Lines performed ahead of time, for the broadcast styles that have them. */
   recordings?: GameRecordings;
-  /** "auto" takes the best voice this device can run. */
+  /** Automatic commentary uses recordings or a downloaded studio pack. Device speech is opt-in. */
   prefer?: "auto" | "device" | "silent";
   /** The booth changed voices by itself, with a sentence the settings panel can show. */
   onKindChange?: (kind: VoiceEngineKind, reason: string) => void;
@@ -23,14 +23,7 @@ export interface VoiceEngineOptions {
   betweenPlays?: (takeOver: () => void) => void;
 }
 
-const fallback = (): VoiceEngine =>
-  hasDeviceVoice() ? createDeviceEngine() : createSilentEngine();
-
-/**
- * The device's own voice starts every broadcast, because it can speak at once. Studio voices are
- * timed behind it and take over, once, only on a device that keeps up; one that cannot stays on
- * its own voice. Either way there is always somebody talking.
- */
+// Keep captions timed while recordings load or the studio voices prove they can keep up.
 export const createVoiceEngine = (options: VoiceEngineOptions): VoiceEngine => {
   const { output, pack, recordings, prefer = "auto" } = options;
   const { onKindChange, betweenPlays = (go) => go() } = options;
@@ -38,8 +31,8 @@ export const createVoiceEngine = (options: VoiceEngineOptions): VoiceEngine => {
   let muted = false;
   let gone = false;
   let studio: VoiceEngine | null = null;
-  const backup = prefer === "silent" ? createSilentEngine() : fallback();
-  // With no other voice there is nothing to lose by using the studio voices from the start.
+  const backup =
+    prefer === "device" && hasDeviceVoice() ? createDeviceEngine() : createSilentEngine();
   let onStudio = false;
   const current = () => (onStudio && studio ? studio : backup);
   let onRecordings = false;
@@ -47,6 +40,11 @@ export const createVoiceEngine = (options: VoiceEngineOptions): VoiceEngine => {
   let arriving = false;
   /** The recordings are here and will be used, though nobody has said anything yet. */
   let expected = false;
+  /** This game is called by the recordings, or will be as soon as they are here. */
+  const isRecorded = () =>
+    !!recordings && (onRecordings || (arriving && !recordings.settled()) || recordings.due());
+  /** Times the caption of a line that nobody recorded. */
+  const captions = createSilentEngine();
   const kindNow = () => (onRecordings || expected ? "recorded" : current().kind);
   const switchKind = (next: boolean) => {
     const before = onRecordings || expected;
@@ -82,7 +80,6 @@ export const createVoiceEngine = (options: VoiceEngineOptions): VoiceEngine => {
     if (isSlowDevice()) {
       queueMicrotask(() => onKindChange?.(kindNow(), TOO_SLOW));
     } else {
-      onStudio = backup.kind === "silent";
       studio = createNeuralEngine({
         pack,
         output,
@@ -110,6 +107,7 @@ export const createVoiceEngine = (options: VoiceEngineOptions): VoiceEngine => {
     },
     prepare(line: BoothLine, signal: AbortSignal) {
       if (recorded?.has(line)) return muted ? Promise.resolve() : recorded.prepare(line);
+      if (line.unrecorded && isRecorded()) return Promise.resolve();
       openStudio();
       // Before it is in use, this puts the studio voice to the test. Nobody waits for the result.
       const trial = studio?.prepare(line, signal).catch(() => undefined);
@@ -119,18 +117,13 @@ export const createVoiceEngine = (options: VoiceEngineOptions): VoiceEngine => {
       // A muted booth keeps time in the other engines, which know how long a line takes.
       const voice = recorded?.has(line) && !muted ? recorded : null;
       if (!muted && !voice && recordings) {
-        // A play the recordings never learned still has to be said. One sentence, then the
-        // recorded voice goes on. The kind of voice on the screen does not change for it.
-        if (line.unrecorded) {
-          openStudio();
-          return current()
-            .speak(line, signal)
-            .catch(() => false);
-        }
-        // Written before the recordings were known: one quiet line is better than two voices.
-        const awaited = arriving && !recordings.settled();
-        if (onRecordings || awaited || recordings.due()) return Promise.resolve(false);
-        // Where there is no other voice to be heard, the recordings are still welcome later.
+        // One quiet line is better than two voices. A play that nobody recorded can still be read,
+        // but it was not heard, so nobody answers it.
+        if (isRecorded())
+          return line.unrecorded
+            ? captions.speak(line, signal).then(() => false)
+            : Promise.resolve(false);
+        // Silent captions can give way to recordings when the connection returns.
         if (current().kind !== "silent") recordings.settleForAnother();
       }
       if (!muted) switchKind(voice !== null);
@@ -139,6 +132,7 @@ export const createVoiceEngine = (options: VoiceEngineOptions): VoiceEngine => {
     setPaused(next) {
       recorded?.setPaused(next);
       backup.setPaused(next);
+      captions.setPaused(next);
       studio?.setPaused(next);
     },
     setVolume(next) {
@@ -161,6 +155,7 @@ export const createVoiceEngine = (options: VoiceEngineOptions): VoiceEngine => {
       studio?.dispose();
       studio = null;
       backup.dispose();
+      captions.dispose();
     },
   };
 };

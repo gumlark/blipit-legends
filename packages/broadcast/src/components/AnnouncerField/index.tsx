@@ -10,7 +10,7 @@ type Props = {
   onChange: (patch: Partial<BroadcastSettings>) => void;
 };
 
-/** Television, radio or no announcers. Separate from the picture: radio works with 3D too. */
+/** One play-by-play call, independent of the picture. */
 const AnnouncerField: React.FunctionComponent<Props> = ({ settings, onChange }) => {
   const choice = announcerChoice(settings);
   return (
@@ -21,7 +21,7 @@ const AnnouncerField: React.FunctionComponent<Props> = ({ settings, onChange }) 
         options={ANNOUNCER_OPTIONS}
         onChange={(chosen) => onChange(chooseAnnouncers(settings, chosen))}
       />
-      {choice === "radio" && <Note>Radio describes every play, so you can look away.</Note>}
+      {choice === "radio" && <Note>Walt and Jim call the game on TV and Radio.</Note>}
     </>
   );
 };

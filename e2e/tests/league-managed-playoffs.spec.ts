@@ -127,6 +127,7 @@ async function simulateOne(page: Page, card: Locator, number: number, round: str
 async function playSemifinals(page: Page, missed: boolean) {
   const semis = [page.getByTestId("semi1-card"), page.getByTestId("semi2-card")];
   for (const semi of semis) await expect(semi).toBeVisible();
+  await expect(page.getByTestId("final-card")).toBeHidden();
   if (missed) {
     const bracket = page.getByTestId("playoffs-card");
     await expect(bracket).toContainText("Your Visitors missed the playoffs");
@@ -183,6 +184,7 @@ test(
       );
     }
 
+    await expect(page.getByTestId("playoffs-card")).toBeVisible();
     const games = results(final);
     await expect(games.nth(2)).toBeVisible();
     const count = await games.count();

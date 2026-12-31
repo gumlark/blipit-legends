@@ -1,4 +1,4 @@
-import type { BallPath, Call, EventOf } from "@blipit/engine";
+import type { BallPath, Call, EventOf, Unheld } from "@blipit/engine";
 import type { State } from "@feat/gameplay/context/gameStateTypes";
 import type { BattedBallType } from "@feat/gameplay/context/pitchSimulation";
 import type { BaseIndex, MoveOrigin, RecordedStep } from "@feat/gameplay/context/playEvents";
@@ -14,6 +14,10 @@ export interface Play {
   check?: EventOf<"call">["check"];
   /** The bat only brushed it, and the catcher held on. */
   tip?: EventOf<"call">["tip"];
+  /** The same, but he couldn't hold it. */
+  unheld?: EventOf<"call">["unheld"];
+  /** What the mitt made of that. */
+  glove?: Unheld["glove"];
   /** The catcher went down for it in the dirt. */
   block?: EventOf<"blocked">;
   swing: EventOf<"swing"> | null;

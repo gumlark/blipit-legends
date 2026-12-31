@@ -2,7 +2,7 @@
 
 [Full 4,000-game comparison](pickoff-balance-619.md) · [Balance follow-up](mlb-balance-followup.md) · [Original comparison and open questions](https://github.com/gumlark/blipit-legends/pull/613)
 
-Use the same generated matchup twice to isolate the pickoff setting. [The driver](../src/test/calibration/pickoffComparison.test.ts) clones one `majorsSchedule` fixture before either simulation. Both games use the same seed, rosters, rotation, weather and loaded game physics. Only `rules.pickoffs` differs. Later pitches and outcomes can diverge once a runner moves or is put out.
+Use the same generated matchup twice to isolate the pickoff setting. [The driver](../src/test/calibration/pickoffComparison.integration.test.ts) clones one `majorsSchedule` fixture before either simulation. Both games use the same seed, rosters, rotation, weather and loaded game physics. Only `rules.pickoffs` differs. Later pitches and outcomes can diverge once a runner moves or is put out.
 
 ## Reproduce a pair
 
@@ -12,7 +12,7 @@ From the project root in PowerShell with Node 24 and installed dependencies, run
 $env:PICKOFF_PAIRS = "1"
 $env:PICKOFF_START = "0"
 $env:PICKOFF_REV = git rev-parse HEAD
-node node_modules/vitest/vitest.mjs run src/test/calibration/pickoffComparison.test.ts --maxWorkers=1 --minWorkers=1 --no-file-parallelism
+node node_modules/vitest/vitest.mjs run src/test/calibration/pickoffComparison.integration.test.ts --maxWorkers=1 --minWorkers=1 --no-file-parallelism
 Remove-Item Env:PICKOFF_PAIRS, Env:PICKOFF_START, Env:PICKOFF_REV
 ```
 
@@ -31,7 +31,7 @@ On engine 9 at game revision `3d199f2a4`, seed 1 finished 4–5 with 300 pitches
 
 ## Regulation margins
 
-Set `REGULATION_MARGINS=1` when [recording and merging paired blocks](pickoff-balance-619.md#reproduce-the-full-comparison). The [reader](../scripts/physics/regulationMargins.ts) uses the same games and draws no randomness. With the flag off, the study writes its usual rows and report. For a check of just one matched pair, set `REGULATION_SMOKE=1` and run the [study test](../src/test/calibration/pickoffStudy.test.ts) with one worker. This mode writes no blocks and takes precedence over the study directory. Clear the flag before collecting blocks.
+Set `REGULATION_MARGINS=1` when [recording and merging paired blocks](pickoff-balance-619.md#reproduce-the-full-comparison). The [reader](../scripts/physics/regulationMargins.ts) uses the same games and draws no randomness. With the flag off, the study writes its usual rows and report. For a check of just one matched pair, set `REGULATION_SMOKE=1` and run the [study test](../src/test/calibration/pickoffStudy.integration.test.ts) with one worker. This mode writes no blocks and takes precedence over the study directory. Clear the flag before collecting blocks.
 
 Each schedule and pickoff setting has its own `margins` table. Regulation and extra-inning finishes are divided by final margin into one run, two to four runs and five or more. Within each group, use `games - unknown` as the observed denominator. A historical or truncated line contributes to the final group only. When no complete lines remain, `observed` is null. Inconsistent complete scores stop the merge.
 
