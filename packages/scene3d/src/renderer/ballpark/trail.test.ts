@@ -1,7 +1,8 @@
+import { PerspectiveCamera } from "three";
 import { describe, expect, it } from "vitest";
 
 import type { BallSegment } from "../../timeline/types";
-import { grassTrail, layTrail, RISE, trailOf } from "./trail";
+import { grassTrail, layTrail, layTreads, RISE, trailOf } from "./trail";
 
 const rolling: BallSegment[] = [
   { t0: 0, t1: 2, kind: "roll", from: [0, 0.037, 0], to: [10, 0.037, 0] },
@@ -47,5 +48,27 @@ describe("the trail that a ball leaves in the grass", () => {
     expect([x < 1, y < 0, z > 7, w > 0]).toEqual([true, true, true, true]);
     layTrail([], 1);
     expect(grassTrail.grassTrailCount.value).toBe(0);
+  });
+});
+
+describe("the shoes that the lawn hears of", () => {
+  const camera = (fov: number, z: number) => {
+    const lens = new PerspectiveCamera(fov, 16 / 9, 0.1, 900);
+    lens.position.set(0, 9, z);
+    lens.lookAt(0, 0, -98);
+    return lens;
+  };
+  const feet = [[0, -98, 1]] as const;
+
+  it("includes those that a long lens brings close from far off", () => {
+    layTreads(feet, camera(5, 24));
+    expect(grassTrail.grassTreadCount.value).toBe(1);
+  });
+
+  it("leaves out those too small to show, and those out of the picture", () => {
+    layTreads(feet, camera(45, 24));
+    expect(grassTrail.grassTreadCount.value).toBe(0);
+    layTreads([[40, -98, 1]], camera(5, 24));
+    expect(grassTrail.grassTreadCount.value).toBe(0);
   });
 });

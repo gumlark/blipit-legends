@@ -16,7 +16,7 @@ import {
 import { BALL_AROUND, BALL_LIGHT, nearBall } from "../ballShade";
 import type { QualityLevel } from "../types";
 import { TURF_FLOOR } from "./groundShader";
-import { grassTrail } from "./trail";
+import { grassTrail, TREAD_PRESS } from "./trail";
 import { rowsInView } from "./turfView";
 import { pick } from "./variety";
 
@@ -102,7 +102,7 @@ vec4 turfDice(ivec2 at) {
   }
   return dice;
 }
-`;
+${TREAD_PRESS}`;
 
 const DECLARATIONS = /* glsl */ `
 attribute vec2 along;
@@ -172,6 +172,12 @@ if (here > 0.0) {
   // What the ball went over lies down the way it went, and shows its paler side.
   vec2 went;
   float pressed = trailPress(p, went);
+  vec2 away;
+  float trod = treadPress(p, away);
+  if (trod > pressed) {
+    pressed = trod;
+    went = away;
+  }
   // They lie their whole length, side by side, so they cover more.
   wide *= 1.0 + 0.8 * pressed;
   float t = along.x;
