@@ -100,7 +100,6 @@
   "packages/broadcast/src/timeline/pinchHitter.integration.test.ts": 61,
   "packages/broadcast/src/timeline/scoring.integration.test.ts": 168,
   "packages/broadcast/src/timeline/signsShot.integration.test.ts": 51,
-  "packages/broadcast/src/timeline/slides.integration.test.ts": 4,
   "packages/broadcast/src/timeline/smoothness.integration.test.ts": 21,
   "packages/broadcast/src/timeline/walk.integration.test.ts": 32,
   "packages/broadcast/src/timeline/warmups.integration.test.ts": 292,
