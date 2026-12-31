@@ -1,7 +1,7 @@
 /**
  * Fixture regeneration script — run via:
  *
- *   yarn vitest run scripts/regenerate-fixtures.test.ts
+ *   yarn tsx scripts/regenerate-fixtures.ts
  *
  * Uses the REAL `exportCustomTeams` function from source so the sigs in
  * fixture files are always computed by the same code the app uses at runtime.
@@ -26,7 +26,6 @@ import {
 import { readdirSync, readFileSync, writeFileSync } from "fs";
 import { dirname, join } from "path";
 import { fileURLToPath } from "url";
-import { expect, it } from "vitest";
 
 import type { TeamWithRoster } from "@storage/types";
 
@@ -71,20 +70,9 @@ function regenerateFixture(filePath: string): boolean {
   return true;
 }
 
-it("regenerates all customTeams fixture files using real exportCustomTeams", () => {
-  const files = readdirSync(FIXTURES_DIR).filter((f) => f.endsWith(".json"));
-  const updated: string[] = [];
+const updated = readdirSync(FIXTURES_DIR)
+  .filter((file) => file.endsWith(".json"))
+  .filter((file) => regenerateFixture(join(FIXTURES_DIR, file)));
 
-  for (const file of files) {
-    const filePath = join(FIXTURES_DIR, file);
-    if (regenerateFixture(filePath)) {
-      updated.push(file);
-    }
-  }
-
-  console.log(`\nRegenerated ${updated.length} fixture file(s):`);
-  updated.forEach((f) => console.log(`  ✓ ${f}`));
-
-  // Always pass — the goal is side-effects (file writes), not assertions
-  expect(updated.length).toBeGreaterThanOrEqual(0);
-});
+console.log(`\nRegenerated ${updated.length} fixture file(s):`);
+updated.forEach((file) => console.log(`  ✓ ${file}`));
