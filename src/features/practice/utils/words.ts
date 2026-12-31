@@ -2,8 +2,10 @@ import { pitchName } from "@feat/gameplay/constants/pitchTypes";
 import type { PitchEvent } from "@feat/gameplay/context/playEvents";
 import { milesPerHour } from "@feat/gameplay/engineAdapter/play";
 
+import type { Outcome } from "./battingRound";
 import { type Contact, contactOf } from "./contact";
 import { LEVELS, ON_TIME, speedOf } from "./ladder";
+import type { Plan } from "./plan";
 
 /** How a ball left the bat, in degrees, for want of anybody to catch it. */
 export const SHAPES = [
@@ -87,6 +89,29 @@ export const resultWords = (
   return event.outcome === "ball" || event.result === "walk"
     ? "Good eye, that was a ball"
     : "That one was a strike";
+};
+
+export const PLAN_WORDS: Record<Plan, string> = {
+  bunt: "Bunt",
+  protect: "Protect",
+  take: "Take",
+};
+
+/** What the picture says while a plan stands. */
+export const planNews = (plan: Plan): string =>
+  plan === "bunt"
+    ? "Bunt. Tap as the ball gets there"
+    : plan === "protect"
+      ? "Protect. Tap to swing"
+      : "Take. Let it go";
+
+/** What came of a bunt, or of letting it be. */
+export const buntWords = ({ event, buntOff = null, stopped }: Outcome): string => {
+  if (buntOff === null) return `You pulled the bat back. ${resultWords(event, stopped)}`;
+  if (event.recorded?.swing.swing !== "bunt")
+    return `Too ${buntOff < 0 ? "early" : "late"} to bunt`;
+  if (event.outcome === "foul") return "Bunted foul";
+  return touchedIt(event) ? "Bunt is down" : "Missed the bunt";
 };
 
 /** What was thrown, for after it went by or was swung at. A slower picture still shows a real pitch. */

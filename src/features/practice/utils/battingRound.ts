@@ -7,7 +7,8 @@ import { followOn, isDelivery, type LeftAt } from "./followOn";
 import type { Stop } from "./intoTheNet";
 import { type Forgiving, ON_TIME } from "./ladder";
 import { type Landing, landingOf } from "./landing";
-import { type LivePitch, showPitch, showSwing, TOO_LATE } from "./livePitch";
+import { type LivePitch, showPitch, showSwing, squares, TOO_LATE } from "./livePitch";
+import type { Plan } from "./plan";
 import { LOFT, RAISED, touchedIt } from "./words";
 
 /** The picture slows down just before the ball leaves the hand. */
@@ -47,6 +48,10 @@ export interface Outcome {
   loft: number;
   /** What stopped a ball that was hit. */
   stopped: Stop["by"] | null;
+  /** What the batter had said he would do. */
+  plan?: Plan | null;
+  /** The same as `off`, for a tap to bunt. Null without a tap, and without a bunt. */
+  buntOff?: number | null;
 }
 
 interface Options {
@@ -105,6 +110,11 @@ interface Started {
   isDecided: boolean;
 }
 
+/** A plan this long after the ball left the hand still counts, for a shape begun before. */
+const PLAN_GRACE = 0.2;
+/** Seconds before and after the ball is there in which a tap still gets the bunt down. */
+const BUNT_WINDOW = 0.07;
+
 /** One pitch after another. Knows the clock and the picture, and nothing about the screen. */
 export class BattingRound {
   time = 0;
@@ -123,6 +133,11 @@ export class BattingRound {
   private left: LeftAt | null = null;
   private balls: number | undefined;
   private live!: LivePitch;
+  /** The picture with nothing planned, and the plan. */
+  private unplanned!: LivePitch;
+  private planned: Plan | null = null;
+  /** How far off a tap was that came too early or too late to get a bunt down. */
+  private buntOff: number | null = null;
   private watched!: PitchEvent;
   private slow = 1;
   private forgiving: Forgiving = { timing: 1, read: 1 };
@@ -157,7 +172,29 @@ export class BattingRound {
 
   get canSwing(): boolean {
     const { release, plate } = this.live;
+    if (this.planned === "take" || this.buntOff !== null) return false;
     return !this.started && !this.swung && this.time >= release && this.time <= plate + TOO_LATE;
+  }
+
+  get plan(): Plan | null {
+    return this.planned;
+  }
+
+  /**
+   * What the batter means to do with the pitch on its way. It can be said until the ball leaves the
+   * hand, and for a moment after by somebody who `began` to say it before. Says whether it counts.
+   */
+  setPlan(plan: Plan | null, { began = false } = {}): boolean {
+    const until = this.live.release + (began ? PLAN_GRACE * this.rate : 0);
+    if (this.started || this.swung || this.leavesAt !== null || this.time >= until) return false;
+    this.planned = plan;
+    this.live = this.asPlanned(this.unplanned);
+    return true;
+  }
+
+  private asPlanned(pitch: LivePitch): LivePitch {
+    if (this.planned !== "bunt") return pitch;
+    return squares(pitch, this.pitch.answer({ swing: "bunt" }), this.options.saved);
   }
 
   /** The ball has not left the hand yet. */
@@ -225,12 +262,14 @@ export class BattingRound {
     this.left = this.number > 0 ? { script: this.live.script, time: this.time } : null;
     this.balls = ballsLeft?.();
     this.number += 1;
-    this.game = game(this.number);
-    this.throws(choose(this.number, this.game));
     this.started = this.swung = null;
+    this.planned = null;
+    this.buntOff = null;
     this.landing = null;
     this.settled = this.isShown = false;
     this.leavesAt = null;
+    this.game = game(this.number);
+    this.throws(choose(this.number, this.game));
     this.time = this.begins;
   }
 
@@ -240,7 +279,8 @@ export class BattingRound {
     this.watched = this.pitch.answer({ swing: false });
     const shown = showPitch(this.watched, this.options.saved);
     const { pitch, begins, takes, pours, isNewBucket } = followOn(shown, this.left, this.balls);
-    this.live = pitch;
+    this.unplanned = pitch;
+    this.live = this.asPlanned(pitch);
     this.begins = begins;
     this.takes = takes;
     this.pours = pours;
@@ -308,10 +348,16 @@ export class BattingRound {
   }
 
   private get outcome(): Outcome {
-    const { swung, watched, isHit: touched, stopped } = this;
+    const { swung, watched, isHit: touched, stopped, planned: plan } = this;
+    const came = { touched, stopped, plan };
+    // A bunt is not a swing: its timing is told apart, and it says nothing about the level.
+    if (plan === "bunt") {
+      const buntOff = swung ? swung.off : this.buntOff;
+      return { ...came, event: swung?.event ?? watched, off: null, loft: 0, buntOff };
+    }
     return swung
-      ? { event: swung.event, off: swung.off, loft: swung.loft, touched, stopped }
-      : { event: watched, off: null, loft: 0, touched, stopped };
+      ? { ...came, event: swung.event, off: swung.off, loft: swung.loft }
+      : { ...came, event: watched, off: null, loft: 0 };
   }
 
   private show(): void {
@@ -327,10 +373,32 @@ export class BattingRound {
     this.options.onSettled(this.outcome);
   }
 
+  /** A tap with the bat held out: the ball is met if it is there about now. */
+  private bunt(now: number, lag: number): void {
+    const { live: before, time } = this;
+    const off = (now - lag * this.rate - before.plate) * this.forgiving.timing;
+    if (Math.abs(off) > BUNT_WINDOW) {
+      this.buntOff = off;
+      return;
+    }
+    const event = this.pitch.answer({ swing: "bunt" });
+    const { saved } = this.options;
+    const shown = showSwing(before, event, { now: time, from: time, swings: before.plate, saved });
+    const { meets, cracks, back, ...live } = shown;
+    this.live = live;
+    this.time -= back;
+    this.swung = { event, off, loft: 0, meets, cracks, rate: this.rate };
+    this.landing = event.outcome === "in_play" && !live.stop ? landingOf(live.script, meets) : null;
+  }
+
   swing({ since, loft = 0, isTouch = false, mayFlick = false }: Tap): boolean {
     if (!this.canSwing) return false;
     const { release } = this.live;
     const now = this.time + since * this.rate;
+    if (this.planned === "bunt") {
+      this.bunt(now, isTouch ? LAG.touch : LAG.other);
+      return true;
+    }
     const needs = BAT_NEEDS - (isTouch ? LAG.touch : LAG.other);
     const at = Math.max(0.05, now + needs * this.rate - release);
     const { live: before, time } = this;
@@ -348,6 +416,7 @@ export class BattingRound {
     const { release, plate } = this.live;
     if (this.started || this.swung || this.time < release || this.time > plate + TOO_LATE)
       return null;
+    if (this.planned === "take" || this.buntOff !== null) return null;
     const isNow = Math.abs(this.time - plate) <= ON_TIME / this.forgiving.timing;
     return { ahead: Math.max(0, (plate - this.time) / (plate - release)), isNow };
   }
@@ -381,7 +450,10 @@ export class BattingRound {
       y: spot.y + (seen.y - spot.y) * read + RAISED,
     };
     const off = (at - flight.arrives) * timing;
-    const event = answer({ swing: true, at: flight.arrives + off, aim, shape: { loft } });
+    const event = answer(
+      { swing: true, at: flight.arrives + off, aim, shape: { loft } },
+      { protect: this.planned === "protect" },
+    );
     const { saved } = this.options;
     const { meets, cracks, back, ...live } = showSwing(before, event, {
       now: down.now,

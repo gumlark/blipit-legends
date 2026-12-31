@@ -174,27 +174,71 @@ export const showPitch = (taken: PitchEvent, saved: SavedPlayerLooks = {}): Live
 };
 
 const FOLLOW_THROUGH = 0.53;
+/** Seconds that the bat stays out after it met a bunt. */
+const BUNT_STAYS = 0.45;
+/** Seconds before the ball is there at which somebody who lets it go takes the bat out of its way. */
+const PULLS_BACK = 0.12;
+/** After a bunt the bat goes back the same way as it came out. */
+const getsUpFrom = (motion: string) => (motion === "bat_bunt" ? "bat_bunt_recover" : "bat_recover");
 /** Somebody who practices doesn't run. The hitter comes back into the box and gets ready again. */
 const staysIn = (track: ActorTrack, meets: number): ActorTrack => {
-  const swing = track.segments.findLast(({ motion }) => motion === "bat_swing");
+  const swing = track.segments.findLast(isAtBall);
   const here = track.path.findLast(({ t }) => t <= meets);
   if (!swing || !here) return track;
   const { side, style, shape } = swing.params ?? {};
   const params = { side, style, shape };
-  const done = meets + FOLLOW_THROUGH;
-  const ready = done + getMotionInfo("bat_recover", params).duration;
+  const recovers = getsUpFrom(swing.motion);
+  const done = meets + (swing.motion === "bat_bunt" ? BUNT_STAYS : FOLLOW_THROUGH);
+  const ready = done + getMotionInfo(recovers, params).duration;
   return {
     ...track,
     path: [...track.path.filter(({ t }) => t <= meets), { ...here, t: meets + 0.001 }],
     segments: [
       ...track.segments.filter(({ t0 }) => t0 < swing.t0),
       { ...swing, t1: done },
-      { t0: done, t1: ready, motion: "bat_recover", offset: 0, params },
+      { t0: done, t1: ready, motion: recovers, offset: 0, params },
       { t0: ready, t1: 1e6, motion: "bat_rest", offset: 0, params },
     ],
     // The bat stays in the hands. In a game it is dropped on the way to first.
     equipment: { ...track.equipment, batUntil: Infinity },
   };
+};
+
+/**
+ * The same pitch with the hitter squared to bunt it. He holds the bat out to where the ball comes,
+ * and takes it back if nothing is asked of him. `bunted` is what comes of it if something is.
+ */
+export const squares = (
+  pitch: LivePitch,
+  bunted: PitchEvent,
+  saved: SavedPlayerLooks = {},
+): LivePitch => {
+  const batterOf = ({ actors }: PlayScript) => actors.find(({ role }) => role === "batter")!;
+  const watched = batterOf(pitch.script);
+  const out = batterOf(scriptOf(bunted, saved));
+  const bunt = out.segments.find(({ motion }) => motion === "bat_bunt");
+  if (!bunt) return pitch;
+  const { side, style } = bunt.params ?? {};
+  const params = { side, style };
+  const back = pitch.plate - PULLS_BACK;
+  const ready = back + getMotionInfo("bat_bunt_recover", params).duration;
+  const track: ActorTrack = {
+    ...watched,
+    segments: [
+      ...watched.segments
+        .filter(({ t0 }) => t0 < bunt.t0)
+        .map((segment) => ({ ...segment, t1: Math.min(segment.t1, bunt.t0) })),
+      { ...bunt, t1: back },
+      { t0: back, t1: ready, motion: "bat_bunt_recover", offset: 0, params },
+      { t0: ready, t1: 1e6, motion: "bat_rest", offset: 0, params },
+    ],
+    reaches: [
+      ...watched.reaches.filter(({ t }) => t < bunt.t0),
+      ...out.reaches.filter(({ t }) => t <= pitch.plate),
+    ],
+  };
+  const actors = pitch.script.actors.map((actor) => (actor === watched ? track : actor));
+  return { ...pitch, script: { ...pitch.script, actors } };
 };
 
 /** Seconds after the bat met the ball in which a sound is still that of the bat. */
@@ -243,10 +287,14 @@ const untouched = (script: PlayScript, event: PitchEvent): BallSegment[] => {
   ];
 };
 
+/** A swing, or the bat held out to bunt. */
+const isAtBall = ({ motion }: { motion: string }) =>
+  motion === "bat_swing" || motion === "bat_bunt";
+
 /** When the bat meets the ball in the picture. The engine decides that, and it helps a beginner. */
 const meetsIn = ({ actors }: PlayScript): number | null => {
   const batter = actors.find(({ role }) => role === "batter");
-  const swing = batter?.segments.find(({ motion }) => motion === "bat_swing");
+  const swing = batter?.segments.find(isAtBall);
   if (!swing) return null;
   return swing.t0 - swing.offset + getMotionInfo(swing.motion, swing.params).markers.contact!;
 };

@@ -24,7 +24,7 @@ export interface PracticePitch {
    * What the picture shows for this answer. Nothing is used up: the same pitch can be answered
    * again, so the picture of a pitch let go is there before anybody has swung.
    */
-  answer: (swing: SwingAnswer) => PitchEvent;
+  answer: (swing: SwingAnswer, options?: { protect?: boolean }) => PitchEvent;
 }
 
 export type PitchCall = PitchPlan;
@@ -105,8 +105,13 @@ export const practiceGame = (teams: State, seed: number, loaded?: BatPhysics): P
       const question = askedFor(onItsWay, "swing").id;
       return {
         flight: onItsWay.events.find(isPitch)!.flight,
-        answer: (value) => {
-          const over = advance(onItsWay.game, {
+        answer: (value, { protect = false } = {}) => {
+          const { game } = onItsWay;
+          // In a game a sign from the bench says to protect the plate. Here the batter says it.
+          const told = protect
+            ? { ...game, now: { ...game.now, order: "protect" as const } }
+            : game;
+          const over = advance(told, {
             answer: { question, by: "person", value },
             until: "pitch",
             physics,

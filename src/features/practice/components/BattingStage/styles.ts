@@ -217,6 +217,34 @@ export const Choice = styled.button`
   }
 `;
 
+/** For whoever can't draw a plan. It comes with the Swing button. */
+export const Plans = styled.div<{ $isOff: boolean; $isLeft: boolean }>`
+  position: absolute;
+  bottom: calc(100% + ${({ theme }) => theme.spacing.sm});
+  ${({ $isLeft }) => ($isLeft ? "left" : "right")}: 0;
+  display: flex;
+  flex-direction: column;
+  gap: ${({ theme }) => theme.spacing.xs};
+
+  button {
+    min-width: 104px;
+    min-height: 48px;
+  }
+
+  ${({ $isOff }) =>
+    $isOff &&
+    css`
+      /* Still there for screen readers and for whoever gets to it with Tab. */
+      &:not(:focus-within) {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+      }
+    `}
+`;
+
 /** The picture shows through. Its colors change at once: fading over 3D made pictures drop. */
 export const SwingButton = styled.button<{ $isOff: boolean }>`
   width: 104px;

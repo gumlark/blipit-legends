@@ -33,11 +33,12 @@ import { armOf } from "../../utils/livePitch";
 import { inOneUniform } from "../../utils/matchup";
 import type { Hitter } from "../../utils/picks";
 import { chooseCall, familyAfter } from "../../utils/pitches";
+import { type Plan, planOf, type Point } from "../../utils/plan";
 import type { Control } from "../../utils/practiceReport";
 import { keepProgress, type Landmark, type Progress } from "../../utils/progress";
 import { swingOf } from "../../utils/swingOf";
 import { boardOf, isFarthest, NOTHING, withResult, withSwing } from "../../utils/tally";
-import { distanceWords, flicked, type Height, hitWords, isPerfect, isSolid, LOFT, pitchWords, readAs, resultWords, SPEED_WORDS, swingWords } from "../../utils/words"; // prettier-ignore
+import { buntWords, distanceWords, flicked, type Height, hitWords, isPerfect, isSolid, LOFT, pitchWords, PLAN_WORDS, planNews, readAs, resultWords, SPEED_WORDS, swingWords } from "../../utils/words"; // prettier-ignore
 import LevelStepper from "../LevelStepper";
 import PauseMenu from "../PauseMenu";
 import PitchChoice from "../PitchChoice";
@@ -45,11 +46,13 @@ import { ContactMeter, TimingMeter } from "../SwingMeters";
 import Swipe, { type SwipeLine } from "../Swipe";
 import NoPicture from "./NoPicture";
 import {
+  Choice,
   Controls,
   Feedback,
   FlickLine,
   KeyLine,
   Lesson,
+  Plans,
   Rail,
   Result,
   resultHeight,
@@ -75,6 +78,8 @@ interface Props {
 }
 
 const TAPS = { lift: "tap_up", level: "tap_straight", low: "tap_down" } as const;
+const PLANS = ["bunt", "protect", "take"] as const;
+const PLAN_KEYS: Partial<Record<string, Plan>> = { KeyB: "bunt", KeyR: "protect", KeyT: "take" };
 /** Pitches until the next pitcher takes the mound. */
 const TURN = 10;
 const BattingStage: React.FunctionComponent<Props> = ({
@@ -108,6 +113,9 @@ const BattingStage: React.FunctionComponent<Props> = ({
   const [news, setNews] = React.useState<string | null>(null);
   const [offer, setOffer] = React.useState<"later" | "now" | "over">("later");
   const held = React.useRef<Height | null>(null);
+  /** The plan for the pitch on its way, and what the picture says about it. */
+  const [plan, setPlan] = React.useState<Plan | null>(null);
+  const [planNote, setPlanNote] = React.useState<string | null>(null);
   const [seed] = React.useState(generateFreshSeed);
   const [lessonAt, setLessonAt] = React.useState(FIRST_LESSON);
   const lesson = settings.taught
@@ -146,6 +154,7 @@ const BattingStage: React.FunctionComponent<Props> = ({
   };
   const onSettled = (settled: Outcome) => {
     setWasSlowed(round.isSlowed);
+    setPlanNote(null);
     const { touched, off } = settled;
     setOutcome(settled);
     setBack(false);
@@ -244,6 +253,8 @@ const BattingStage: React.FunctionComponent<Props> = ({
   const { onHeard, onKnocks, onSwing, onLanded, onSwung, welcomesFor } = sound;
   const onShown = (shown: Outcome, landing: Landing | null) => {
     setShown(true);
+    // A bunt says nothing about the level, and is no swing to count.
+    if (shown.off === null) return;
     swung(shown, landing);
     const isGone = shown.event.result === "homerun";
     // After a tap for the next pitch it may still be in the air.
@@ -318,6 +329,8 @@ const BattingStage: React.FunctionComponent<Props> = ({
     onRead,
     onNext: () => {
       setBack(true);
+      setPlan(null);
+      setPlanNote(null);
       if (settings.taught) return;
       const next = lessonAfter(lessonAt, outcome);
       setLessonAt(next);
@@ -330,7 +343,22 @@ const BattingStage: React.FunctionComponent<Props> = ({
     id: number;
     y: number;
     isDrawn?: true | undefined;
+    /** The way of a shape that is drawn before the pitch. */
+    way?: Point[];
   } | null>(null);
+  /** `words` are said when no plan is meant by it, and `began` when it was begun before the throw. */
+  const planIt = (wanted: Plan | null, { began = false, words = "" } = {}) => {
+    if (paused || status.phase !== "ready") return;
+    if (isBack && round.waiting) onRead();
+    if (!round.setPlan(wanted, { began })) {
+      if (wanted) setPlanNote("Too late to plan");
+      return;
+    }
+    setPlan(wanted);
+    setPlanNote(wanted ? planNews(wanted) : words || null);
+  };
+  /** A button or a key takes its plan back when it is pressed again. */
+  const toggle = (wanted: Plan) => planIt(round.plan === wanted ? null : wanted);
   /** Says whether the bat came round. */
   const swing = (stamp: number, control: Control): boolean => {
     if (paused || status.phase !== "ready" || round.skip()) return false;
@@ -344,6 +372,7 @@ const BattingStage: React.FunctionComponent<Props> = ({
       mayFlick: settings.flicks || control === "keyboard",
     };
     if (!round.swing({ ...tap, isTouch: control === "touch" })) return false;
+    if (round.plan === "bunt") return true;
     onSwing();
     setStepping(false);
     report.current?.controlled({
@@ -378,8 +407,8 @@ const BattingStage: React.FunctionComponent<Props> = ({
       stage.current?.querySelector<HTMLElement>('[data-testid="practice-change-level"]')?.focus();
     } else choose({ family: familyAfter(family, round.game.kinds) });
   };
-  const keys = React.useRef({ swing, round, paused, setPaused, hasFailed, shortcut });
-  keys.current = { swing, round, paused, setPaused, hasFailed, shortcut };
+  const keys = React.useRef({ swing, round, paused, setPaused, hasFailed, shortcut, toggle });
+  keys.current = { swing, round, paused, setPaused, hasFailed, shortcut, toggle };
   React.useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       const { code, type, repeat, timeStamp, target } = event;
@@ -396,7 +425,7 @@ const BattingStage: React.FunctionComponent<Props> = ({
       if (isElsewhere || keys.current.hasFailed) return;
       // Choices in the pause screen use the arrows and Space themselves.
       if (keys.current.paused && code !== "KeyP") return;
-      if (/^(Space|Arrow(Up|Down)|Key[LMP])$/.test(code)) setHasKeys(true);
+      if (/^(Space|Arrow(Up|Down)|Key[BLMPRT])$/.test(code)) setHasKeys(true);
       if (code === "ArrowUp" || code === "ArrowDown") {
         held.current = code === "ArrowUp" ? "lift" : "low";
         if (!repeat) keys.current.round.steer(LOFT[held.current]);
@@ -411,6 +440,7 @@ const BattingStage: React.FunctionComponent<Props> = ({
       } else if (repeat) return;
       else if (code === "KeyL" || code === "KeyM") keys.current.shortcut(code);
       else if (code === "KeyP") keys.current.setPaused((was) => !was);
+      else if (PLAN_KEYS[code]) keys.current.toggle(PLAN_KEYS[code]);
     };
     const onVisibility = () => document.hidden && keys.current.setPaused(true);
     const onBlur = () => (held.current = null);
@@ -437,6 +467,11 @@ const BattingStage: React.FunctionComponent<Props> = ({
     event.currentTarget.setPointerCapture?.(event.pointerId);
     finger.current = { id: event.pointerId, y: event.clientY };
     const hasSwung = swing(event.timeStamp, event.pointerType === "mouse" ? "mouse" : "touch");
+    // Before the throw a finger draws what the batter means to do.
+    if (!hasSwung && !paused && status.phase === "ready" && round.waiting) {
+      finger.current.way = [{ x: event.clientX, y: event.clientY }];
+      return;
+    }
     // Without a swing there is nothing to draw.
     if (!hasSwung || !settings.swipe || !settings.flicks) return;
     finger.current.isDrawn = true;
@@ -445,6 +480,18 @@ const BattingStage: React.FunctionComponent<Props> = ({
   const onPointerMove = ({ pointerId, clientX, clientY }: React.PointerEvent) => {
     const { current } = finger;
     if (current?.id !== pointerId) return;
+    if (current.way) {
+      current.way.push({ x: clientX, y: clientY });
+      const first = current.way[0]!;
+      // A tap draws nothing, and neither does a finger that only slips.
+      if (current.isDrawn) swipe.current?.move(clientX, clientY);
+      else if (planOf([first, { x: clientX, y: clientY }]) !== "tap") {
+        current.isDrawn = true;
+        swipe.current?.start(first.x, first.y);
+        for (const { x, y } of current.way.slice(1)) swipe.current?.move(x, y);
+      }
+      return;
+    }
     // Until the crack, or until the bat has missed. The rest of the way says nothing any more.
     if (current.isDrawn && round.isSwinging) swipe.current?.move(clientX, clientY);
     else if (current.isDrawn) {
@@ -458,6 +505,14 @@ const BattingStage: React.FunctionComponent<Props> = ({
     // The phone took the finger away, for a gesture of its own.
     if (type === "pointercancel") round.steer(null);
     round.letGo();
+    const { way } = finger.current;
+    if (way && type !== "pointercancel") {
+      const shape = planOf(way);
+      // A tap takes the plan back. So does a shape that says nothing, and says that it did.
+      if (shape === "tap" || shape === null)
+        planIt(null, { words: shape === null ? "Not a shape for a plan" : "" });
+      else planIt(shape, { began: true });
+    }
     if (finger.current.isDrawn) swipe.current?.end();
     finger.current = null;
   };
@@ -468,7 +523,8 @@ const BattingStage: React.FunctionComponent<Props> = ({
   /** A hit is on its way, and nothing should be in front of it. */
   const isAway = isHit && !isBack;
   const isGood = off !== null && isPerfect(outcome!.event, off);
-  const contact = isHit && settings.meters ? contactOf(outcome.event) : null;
+  const contact =
+    isHit && settings.meters && outcome.plan !== "bunt" ? contactOf(outcome.event) : null;
   const openSide = standsOf(round.picture.script) < 0 ? "right" : "left";
   // The words go next to the meter, so the button and the meter have to share a side.
   const meterSide = isShort && hasButton ? side : openSide;
@@ -524,7 +580,7 @@ const BattingStage: React.FunctionComponent<Props> = ({
       onContextMenu={(event) => event.preventDefault()}
     >
       <canvas ref={canvas} aria-hidden="true" />
-      {settings.swipe && settings.flicks && <Swipe ref={swipe} />}
+      {settings.swipe && <Swipe ref={swipe} />}
       <Controls hidden={isHidden} $isLeft={side === "left"}>
         {!isAway && (!outcome || isBack) && (
           <PitchChoice
@@ -539,14 +595,34 @@ const BattingStage: React.FunctionComponent<Props> = ({
         )}
         {showsKeys && (
           <KeyLine data-testid="practice-keys">
-            Space or click: swing. Hold ↑ or ↓: swing up or down. M: pitches. L: level. P: pause
+            Space or click: swing. Hold ↑ or ↓: swing up or down. B, T, R: bunt, take, protect. M:
+            pitches. L: level. P: pause
           </KeyLine>
         )}
         {showsFlicks && (
           <FlickLine data-testid="practice-flicks">
-            Tap: swing. Flick ↑ or ↓: swing up or down
+            Tap: swing. Flick ↑ or ↓: swing up or down. Before the pitch, draw a flat line to bunt,
+            a circle to take, a V to protect
           </FlickLine>
         )}
+        <Plans
+          $isOff={side === "off"}
+          $isLeft={side === "left"}
+          data-tool
+          role="group"
+          aria-label="Plan for this pitch"
+        >
+          {PLANS.map((each) => (
+            <Choice
+              key={each}
+              type="button"
+              aria-pressed={plan === each}
+              onClick={() => toggle(each)}
+            >
+              {PLAN_WORDS[each]}
+            </Choice>
+          ))}
+        </Plans>
         <SwingButton
           type="button"
           $isOff={side === "off"}
@@ -562,6 +638,11 @@ const BattingStage: React.FunctionComponent<Props> = ({
           <Icon name="back" size={20} /> <Wide>Players</Wide>
         </Tool>
         <Strip data-testid="practice-strip">
+          {planNote && (
+            <span role="status" data-testid="practice-plan">
+              {planNote}
+            </span>
+          )}
           {!isAway && isStepping ? (
             <span>{levelWords}</span>
           ) : (
@@ -612,12 +693,24 @@ const BattingStage: React.FunctionComponent<Props> = ({
       >
         <Result $isShown={outcome !== null} $isGood={isGood}>
           <Said role="status" data-testid="practice-result">
-            {outcome && off === null && resultWords(outcome.event)}
+            {outcome?.plan === "bunt" && (
+              <>
+                {buntWords(outcome)}
+                {isShown && isHit && <small>{hitWords(outcome.event)}</small>}
+              </>
+            )}
+            {outcome && outcome.plan !== "bunt" && off === null && (
+              <>
+                {outcome.plan === "take" && "You took it. "}
+                {resultWords(outcome.event)}
+              </>
+            )}
             {outcome && off !== null && (
               <>
                 {swingWords(outcome.event, off)}
                 <small>
                   {[
+                    outcome.plan === "protect" && "Short swing to protect",
                     readAs(outcome.loft),
                     isShown && resultWords(outcome.event, outcome.stopped),
                     landed !== null && distanceWords(outcome.event, landed),

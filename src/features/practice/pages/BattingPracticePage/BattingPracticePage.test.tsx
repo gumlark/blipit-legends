@@ -345,10 +345,10 @@ describe("batting", () => {
         clientX: 50,
         clientY,
       });
-    // The ball is still in the pitcher's hand.
+    // The ball is still in the pitcher's hand, and a finger that only slips draws no plan.
     finger("pointerDown", 300);
-    finger("pointerMove", 250);
-    finger("pointerUp", 250);
+    finger("pointerMove", 295);
+    finger("pointerUp", 295);
     expect(line()).toBe("");
     play(2.2);
     finger("pointerDown", 300);
@@ -380,6 +380,38 @@ describe("batting", () => {
     expect(steer).toHaveBeenLastCalledWith(5);
   });
 
+  it("takes a plan from a shape, a key or a button, before the throw", async () => {
+    await start();
+    const stage = screen.getByTestId("batting-stage");
+    const note = () => screen.queryByTestId("practice-plan")?.textContent ?? null;
+    const draw = (...places: [number, number][]) =>
+      places.forEach(([clientX, clientY], i) =>
+        fireEvent[i === 0 ? "pointerDown" : i === places.length - 1 ? "pointerUp" : "pointerMove"](
+          stage,
+          { button: 0, pointerId: 1, pointerType: "touch", clientX, clientY },
+        ),
+      );
+    draw([50, 200], [90, 200], [130, 200], [170, 200]);
+    expect(note()).toMatch(/^Bunt/);
+    // A tap takes it back, and so does the same key twice.
+    draw([50, 200], [50, 200]);
+    expect(note()).toBeNull();
+    fireEvent.keyDown(window, { code: "KeyT" });
+    expect(note()).toMatch(/^Take/);
+    fireEvent.keyDown(window, { code: "KeyT" });
+    expect(note()).toBeNull();
+    const protect = screen.getByRole("button", { name: "Protect" });
+    fireEvent.click(protect);
+    expect(note()).toMatch(/^Protect/);
+    expect(protect).toHaveAttribute("aria-pressed", "true");
+    draw([50, 100], [50, 160], [50, 220], [50, 260]);
+    expect(note()).toBe("Not a shape for a plan");
+    // Once the ball is on its way it is too late.
+    play(2.2);
+    fireEvent.click(protect);
+    expect(note()).toBe("Too late to plan");
+  });
+
   it("lets a slipping finger change nothing once Tap is chosen", async () => {
     const steer = vi.spyOn(BattingRound.prototype, "steer");
     const swing = vi.spyOn(BattingRound.prototype, "swing");
@@ -394,7 +426,7 @@ describe("batting", () => {
     fireEvent.pointerDown(stage, { ...finger, clientY: 300 });
     fireEvent.pointerMove(stage, { ...finger, clientY: 180 });
     // No line under the finger either.
-    expect(stage.querySelector("polyline")).toBeNull();
+    expect(stage.querySelector("polyline")!.getAttribute("points")).toBeFalsy();
     fireEvent.pointerUp(stage, { ...finger, clientY: 180 });
     expect(swing).toHaveBeenLastCalledWith(expect.objectContaining({ loft: -10, mayFlick: false }));
     expect(steer).not.toHaveBeenCalled();
