@@ -283,6 +283,7 @@ test(
   { tag: "@mobile-only" },
   async ({ page }) => {
     await page.goto("/help/manager-mode/");
+    await expect(page.getByRole("heading", { name: /Two strikes \(0-2\)/ })).toBeVisible();
     const question = page.getByRole("rowheader", { name: "Balanced" });
     const [cell, table] = await Promise.all([
       question.boundingBox(),

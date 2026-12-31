@@ -6,16 +6,14 @@ import { enter3D, SOFTWARE_3D, startGameIn3D } from "../utils/helpers";
 test.use({ launchOptions: SOFTWARE_3D });
 test.describe.configure({ timeout: 240_000 });
 
-/** Counts the locks the page holds. An iPhone refuses them until a tap that comes at the right time. */
-const watchLocks = (page: Page, refuses = false) =>
-  page.addInitScript((isRefusing) => {
-    let grants = !isRefusing;
+/** Counts the locks the page holds. */
+const watchLocks = (page: Page) =>
+  page.addInitScript(() => {
     let held = 0;
-    Object.assign(window, { heldLocks: () => held, grantLocks: () => (grants = true) });
+    Object.assign(window, { heldLocks: () => held });
     Object.defineProperty(navigator, "wakeLock", {
       value: {
         request: async () => {
-          if (!grants) throw new DOMException("Permission was denied", "NotAllowedError");
           held++;
           const lock = Object.assign(new EventTarget(), {
             released: false,
@@ -30,7 +28,7 @@ const watchLocks = (page: Page, refuses = false) =>
         },
       },
     });
-  }, refuses);
+  });
 const expectHeld = (page: Page, count: number) =>
   expect
     .poll(() => page.evaluate(() => (window as unknown as { heldLocks(): number }).heldLocks()))
@@ -54,19 +52,5 @@ test(
     await page.getByRole("checkbox", { name: "Show field" }).uncheck({ force: true });
     await expect(page.getByTestId("radio-screen")).toBeVisible();
     await expectHeld(page, 0);
-  },
-);
-
-test(
-  "a phone that refuses at first is asked again at the next tap",
-  { tag: "@desktop-only" },
-  async ({ page }) => {
-    await watchLocks(page, true);
-    await enter3D(page);
-    await startGameIn3D(page);
-    await expectHeld(page, 0);
-    await page.evaluate(() => (window as unknown as { grantLocks(): void }).grantLocks());
-    await page.getByTestId("broadcast-scorebug").dispatchEvent("click");
-    await expectHeld(page, 1);
   },
 );

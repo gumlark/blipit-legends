@@ -682,26 +682,32 @@ describe("DecisionPanel — service worker notification paths", () => {
     expect(screen.queryByTestId("manager-decision-panel")).toBeNull();
   });
 
-  it("re-sends notification on visibilitychange when tab becomes hidden", async () => {
-    await act(async () => {
-      renderWithContext(
-        <DecisionPanel strategy="balanced" />,
-        makeContextValue({ pendingDecision: { kind: "bunt" } }),
+  it.each(["bunt", "ibb"] as const)(
+    "re-sends the %s notification when the tab becomes hidden",
+    async (kind) => {
+      await act(async () => {
+        renderWithContext(
+          <DecisionPanel strategy="balanced" />,
+          makeContextValue({ pendingDecision: { kind } }),
+        );
+      });
+      mockReg.showNotification.mockClear();
+      // Simulate the tab becoming hidden
+      Object.defineProperty(document, "hidden", { value: true, configurable: true });
+      act(() => {
+        document.dispatchEvent(new Event("visibilitychange"));
+      });
+      // Give the SW promise time to settle
+      await act(async () => {
+        await new Promise((r) => setTimeout(r, 10));
+      });
+      Object.defineProperty(document, "hidden", { value: false, configurable: true });
+      expect(mockReg.showNotification).toHaveBeenCalledWith(
+        expect.any(String),
+        expect.objectContaining({ data: expect.objectContaining({ decision: { kind } }) }),
       );
-    });
-    mockReg.showNotification.mockClear();
-    // Simulate the tab becoming hidden
-    Object.defineProperty(document, "hidden", { value: true, configurable: true });
-    act(() => {
-      document.dispatchEvent(new Event("visibilitychange"));
-    });
-    // Give the SW promise time to settle
-    await act(async () => {
-      await new Promise((r) => setTimeout(r, 10));
-    });
-    Object.defineProperty(document, "hidden", { value: false, configurable: true });
-    expect(mockReg.showNotification).toHaveBeenCalled();
-  });
+    },
+  );
 });
 
 describe("DecisionPanel — closes notification", () => {
