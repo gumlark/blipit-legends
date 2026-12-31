@@ -2,6 +2,37 @@
 
 Every release of BlipIt Baseball Legends, newest first. Releases began in December 2026.
 
+## 4.1.0
+
+- "Move it yourself": zoom toward your fingers or mouse, get much closer, and two fingers move you across the field.
+- Three in ten catchers wear a hockey-style mask, and you choose each catcher's mask on the Gear tab of the team editor.
+- Catchers lift their mask off over the head before they toss it, and pull it down over the head again, for both kinds.
+- Plate umpires wear either kind too. They take it off with the left hand when the ball is in play, carry it, and put it on again before the next pitch.
+- The infield dirt is loose and dusty now: grains and small clods lie on it, shoes leave marks, runners throw dirt behind them, and the ball leaves dents and a faint line.
+- Walt calls more players by name in hits, outs, home runs and more.
+- Catchers and the plate umpire wear a new mask, with thick pads and a strap that goes around a batting helmet worn backward.
+- Choosing a batter for practice and editing a player now look and work the same: a large picture, arrows to the next player, and everybody's face beside their name.
+- Change the level in batting practice while you play: press Level at the right edge, or L, for a plus and a minus. The buttons and words over the picture take less room, and leave the pitcher and the ball clear.
+- If you said OK to recording, a cookie now tells us when you come back and which BlipIt sports games you play. No thanks and Don't count me delete it, and we ask once more before using it.
+- Real grass: down on the field or zoomed in from a seat, single blades stand up from the lawn, lean the way the mower went, reach over the edge of the dirt and make room for the ball.
+- The ball's leather has a grain, and gets smudges and small nicks from every hop. In the grass, blades throw their shadows on it.
+- From a seat, binoculars bring the field more than twice as close as before.
+- After a wild throw into a dugout every runner gets exactly the bases the rules give him, also when somebody scores on it or tagged up on a bobbled fly.
+- A wild throw that would have beaten the batter to first counts as an error, not as a hit.
+- Fans' caps in 3D fit now, down to the brow, with a real bill, seams and a button.
+- Fans of a team wear its logo on their caps.
+- Grass gives under players' shoes, and footprints rise again behind whoever crosses it (3D broadcast).
+- The grass now lies down where the ball rolls over it, leaving a pale trail that slowly stands up again (3D broadcast).
+- Walt and Jim now call pickoff throws, balks and what the runners do in their own voices, instead of the voice of your device.
+- Games stand still less when a pitch is thrown: the next one is worked out beside the picture, before its time comes.
+- A ponytail comes out from under a cap or batting helmet and hangs from the back of the head, instead of floating behind it.
+- From a seat in 3D on a phone, "Watch the play", "Big screen" and "Change seat" no longer cover the batter and pitcher names.
+- 3D games stand still less between pitches: the next play is worked out beside the picture, which goes on moving meanwhile.
+- A finished game is saved the moment it ends, so closing or reloading right away still shows the final score.
+- A foul tip that the catcher can't hold now hits his mitt, pops out and drops off him, instead of flying on as if he weren't there.
+- When the runner and a wild throw would have got to first at the same moment, the batter keeps his hit.
+- A line drive hit right back at the pitcher looks like one: still falling off the mound, he stabs at it with the glove, winces, looks into the glove to see whether he has it, and lets out his breath.
+
 ## 4.0.0
 
 - Pitchers in games really throw now. How a pitch leaves the hand, how fast it is and how it spins come from the forces of the body, the arm and the fingers that throw it, in games you watch and in games you skip.
