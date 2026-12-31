@@ -1,5 +1,7 @@
 # Pre-Change QA Findings: Walk Rate Inflation & Pitcher Hook Baseline
 
+> **Historic report.** It measured the older pitch-by-pitch simulation, which no game uses any more. The tests it names under `src/test/calibration/` (`simHarness`, `customTeamMetrics`) are gone. Today's measurements: "Simulation Metrics Baseline" in [docs/e2e-testing.md](../../docs/e2e-testing.md#simulation-metrics-baseline).
+
 **Branch:** `copilot/fix-walk-rate-inflation`
 **Date:** 2026-03-07
 **Status:** Pre-fix baseline — recorded before any simulation-balance code changes

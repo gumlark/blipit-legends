@@ -1,8 +1,6 @@
 import type { OrganPiece } from "@blipit/scene3d/timeline/types";
 import { describe, expect, it } from "vitest";
 
-import { playGame } from "@test/helpers/broadcast";
-
 import { accompany } from "./accompany";
 import { arrange, shortestSeconds } from "./arrange";
 import { createOrganIdentity } from "./identity";
@@ -139,26 +137,21 @@ describe("organist", () => {
     expect(performance.duration).toBeGreaterThan(24);
   });
 
-  it("does not repeat itself close together over complete games", () => {
-    for (const seed of [11, 42]) {
-      const organist = organistFor("Mesa Foxes");
-      const heard: string[] = [];
-      let batter: string | undefined;
-      let half = -1;
-      const { events } = playGame(seed);
-      for (const { before } of events) {
-        const { inning, atBat, batterIndex, lineupOrder } = before;
-        const nextHalf = inning * 2 + atBat;
-        if (nextHalf !== half) heard.push(organist.choose("half_inning", 25)!.tune.id);
-        const next = lineupOrder[atBat][batterIndex[atBat]];
-        if (next !== batter) heard.push(organist.choose("at_bat", 8)!.tune.id);
-        half = nextHalf;
-        batter = next;
-      }
-      expect(heard.length).toBeGreaterThan(60);
-      heard.forEach((id, i) => expect(heard.slice(Math.max(0, i - 5), i)).not.toContain(id));
-      expect(new Set(heard).size).toBeGreaterThan(30);
+  // How many came to bat in each half inning of two games.
+  it.each([
+    [[7, 6, 3, 3, 3, 3, 5, 5, 4, 3, 3, 3, 5, 3, 8, 4, 5, 8, 4, 6]],
+    [[3, 3, 4, 3, 4, 3, 3, 4, 4, 3, 3, 5, 7, 4, 5, 7, 3]],
+  ])("does not repeat itself close together over a complete game, %j", (halves) => {
+    const organist = organistFor("Mesa Foxes");
+    const heard: string[] = [];
+    for (const batters of halves) {
+      heard.push(organist.choose("half_inning", 25)!.tune.id);
+      for (let batter = 0; batter < batters; batter++)
+        heard.push(organist.choose("at_bat", 8)!.tune.id);
     }
+    expect(heard.length).toBeGreaterThan(60);
+    heard.forEach((id, i) => expect(heard.slice(Math.max(0, i - 5), i)).not.toContain(id));
+    expect(new Set(heard).size).toBeGreaterThan(30);
   });
 });
 

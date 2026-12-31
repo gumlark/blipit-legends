@@ -229,12 +229,7 @@ A team's optional `fingerprint` is `fnv1a(id + name|abbreviation)`, with the nam
 - Signed with `PLAYER_EXPORT_KEY`.
 - Decoded by `parseExportedCustomPlayer(json)` — throws if tampered.
 
-The former import flow in `useImportCustomTeams` is retained internally but is not exposed by a screen:
-
-1. File upload or paste JSON triggers `importFn(json)`
-2. If `result.requiresDuplicateConfirmation` → surface `duplicatePlayerWarnings`, await user choice
-3. User confirms → `importFn(json, { allowDuplicatePlayers: true })`
-4. User cancels → clear pending state
+No screen imports a team or a player file any more. `importCustomTeams` remains in the team store: it answers `requiresDuplicateConfirmation` with `duplicatePlayerWarnings` when a player is on another team already, and `{ allowDuplicatePlayers: true }` goes ahead anyway.
 
 ### Game Loop Integration
 

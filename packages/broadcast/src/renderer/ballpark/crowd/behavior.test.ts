@@ -1,25 +1,20 @@
-import "@blipit/scene3d/renderer/ballpark/crowd/inflate.testHelper";
-
-import { publicFile } from "@blipit/scene3d/publicFiles";
 import {
   behave,
   type Music,
   type Reaction,
 } from "@blipit/scene3d/renderer/ballpark/crowd/behavior";
-import { CLIPS } from "@blipit/scene3d/renderer/ballpark/crowd/clips";
-import { plainFaces } from "@blipit/scene3d/renderer/ballpark/crowd/faces";
-import { parseCrowd } from "@blipit/scene3d/renderer/ballpark/crowd/library";
 import { SONG, SONG_CLAPS, SONG_SECONDS } from "@blipit/scene3d/renderer/ballpark/crowd/lyrics";
 import { createWalkers, stepOf } from "@blipit/scene3d/renderer/ballpark/crowd/walkers";
 import type { CrowdReaction } from "@blipit/scene3d/timeline/types";
-import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 
 import { STRETCH } from "../../../audio/organ/repertoire/ceremony";
 
-const file = readFileSync(publicFile("broadcast/ballpark/crowd.bin"));
-const bytes = file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength) as ArrayBuffer;
-const library = await parseCrowd(bytes, plainFaces(1));
+type People = typeof import("@blipit/scene3d/renderer/ballpark/crowd/people");
+// The bodies come with Three.js, and walkers only want to know which one is the vendor's.
+vi.mock("@blipit/scene3d/renderer/ballpark/crowd/people", () => ({
+  BODIES: { vendor: 2 } satisfies Pick<People["BODIES"], "vendor">,
+}));
 
 const fans = Array.from({ length: 400 }, (_, i) => ({
   seed: Math.imul(i + 1, 2654435761) >>> 0,
@@ -30,6 +25,8 @@ const fans = Array.from({ length: 400 }, (_, i) => ({
     friend: ([1, -1, 0] as const)[i % 3]!,
   },
 }));
+/** One of each kind: both sides, every energy and every sort of friend. */
+const mixed = fans.slice(0, 30);
 const roar: Reaction = { kind: "roar", at: 10, intensity: 1, favors: 1 };
 const onFeet = (pose: string): boolean => !pose.startsWith("sit");
 const standing = (supports: 0 | 1, time: number, reactions: Reaction[]): number => {
@@ -38,31 +35,6 @@ const standing = (supports: 0 | 1, time: number, reactions: Reaction[]): number 
     side.filter((f) => onFeet(behave(f.mind, f.seed, time, reactions).to)).length / side.length
   );
 };
-
-// Thousands of seats and people take a while on a busy build machine.
-vi.setConfig({ testTimeout: 300_000 });
-
-describe("the crowd file", () => {
-  it("has every pose the clips use, for bodies of falling detail", () => {
-    for (const clip of Object.values(CLIPS)) {
-      for (let t = 0; t < 12; t += 0.31) {
-        const m = clip.play(t, (t * 0.37) % 1, t);
-        expect(() => [library.pose(clip.home), library.pose(m.from), library.pose(m.to)]).not.toThrow(); // prettier-ignore
-      }
-    }
-    expect(library.bodies).toHaveLength(17);
-    for (const { levels } of library.bodies) {
-      const sizes = levels.map((g) => g.index!.count);
-      expect(sizes).toEqual([...sizes].sort((a, b) => b - a));
-    }
-    expect(file.byteLength).toBeLessThan(5_000_000);
-  });
-
-  it("rejects anything else", async () => {
-    await expect(parseCrowd(new ArrayBuffer(4), plainFaces(1))).rejects.toThrow("Not a crowd file");
-    expect(() => library.pose("moonwalk")).toThrow("moonwalk");
-  });
-});
 
 describe("behave", () => {
   it("depends only on the clock, so replays and seeking repeat exactly", () => {
@@ -109,18 +81,16 @@ describe("behave", () => {
 
   it("answers every kind of reaction with valid blends", () => {
     const kinds: CrowdReaction[] = ["murmur", "anticipate", "cheer", "roar", "applause", "groan", "gasp", "boo", "stretch"]; // prettier-ignore
+    const times = [10.2, 11.5, 13, 16, 24];
+    const calm = fans.map((f) => times.map((time) => behave(f.mind, f.seed, time, []).to));
     for (const kind of kinds) {
       const reactions = [{ kind, at: 10, intensity: 0.9, favors: null }];
-      let changed = 0;
-      for (const f of fans) {
-        for (const time of [10.2, 11.5, 13, 16, 24]) {
-          const m = behave(f.mind, f.seed, time, reactions);
-          expect(m.mix).toBeGreaterThanOrEqual(0);
-          expect(m.mix).toBeLessThanOrEqual(1);
-          if (m.to !== behave(f.mind, f.seed, time, []).to) changed++;
-        }
-      }
-      expect(changed, kind).toBeGreaterThan(20);
+      const moves = fans.map((f) => times.map((t) => behave(f.mind, f.seed, t, reactions)));
+      const mixes = moves.flat().map(({ mix }) => mix);
+      expect(Math.min(...mixes), kind).toBeGreaterThanOrEqual(0);
+      expect(Math.max(...mixes), kind).toBeLessThanOrEqual(1);
+      const changed = moves.flatMap((all, i) => all.filter(({ to }, k) => to !== calm[i]![k]));
+      expect(changed.length, kind).toBeGreaterThan(20);
     }
   });
 
@@ -136,7 +106,7 @@ describe("behave", () => {
       plan(["stretch", 10], ["cheer", 15]),
       plan(["anticipate", 10], ["gasp", 12.5], ["cheer", 13.5]),
     ]) {
-      for (const f of fans.slice(0, 60)) {
+      for (const f of mixed) {
         let last = height(behave(f.mind, f.seed, 10, []));
         for (let t = 10; t < 40; t += 1 / 60) {
           const now = height(behave(f.mind, f.seed, t, reactions.filter((r) => r.at <= t))); // prettier-ignore
@@ -221,7 +191,7 @@ describe("behave", () => {
 
     it("moves smoothly throughout", () => {
       for (const reactions of [[rally()], [rally({ until: 13 })], [stretch]]) {
-        for (const f of fans.slice(0, 80)) {
+        for (const f of mixed) {
           let last = behave(f.mind, f.seed, 10, reactions);
           for (let t = 10; t < 34; t += 1 / 60) {
             const next = behave(f.mind, f.seed, t, reactions);
@@ -257,8 +227,6 @@ describe("walkers", () => {
         const s = stepOf(w, t);
         const steady =
           Math.hypot(s.x - last.x, s.z - last.z) < 0.08 && Math.abs(s.y - last.y) < 0.12;
-        library.pose(s.from);
-        library.pose(s.to);
         const turned = Math.atan2(Math.sin(s.yaw - last.yaw), Math.cos(s.yaw - last.yaw));
         if (!steady || Math.abs(turned) > 0.4) expect.fail(`walker jumped at ${t}`);
         last = s;

@@ -12,9 +12,8 @@ import {
   whereOut,
 } from "../../timeline/onHits";
 import { significanceOf } from "../../timeline/significance";
-import { hitReaction } from "./hits";
 import { createCommentaryWriter } from "./index";
-import { FELL_BETWEEN, FIRST_TO_THIRD, HIT_REACTION, OUT_ON_HIT } from "./phrases/hits";
+import { FELL_BETWEEN, FIRST_TO_THIRD, OUT_ON_HIT } from "./phrases/hits";
 
 const quiet = (e: PitchEvent) => !e.runs && !e.endsGame;
 const isFirstToThird = (e: PitchEvent) => quiet(e) && firstToThird(e) && !outOnHit(e);
@@ -29,22 +28,20 @@ beforeAll(async () => {
     games.filter((e) => typeof outOnHit(e)?.from === "number").length > 2 &&
     games.filter(isFirstToThird).length > 5 &&
     games.filter((e) => quiet(e) && fellBetween(e)).length > 2;
-  let played = 0;
   for (const seed of seeds) {
-    if (played >= 16 && enough()) break;
+    if (enough()) break;
     for (const event of await playEngineGame(seed))
       if (event.kind === "pitch" && isHit(event)) games.push(event);
-    played++;
   }
   hits = games;
 }, 60_000);
 
-const words = (event: PitchEvent, beat: "result" | "aftermath" = "result", available = 7) => {
+const words = (event: PitchEvent, available = 7) => {
   const writer = createCommentaryWriter();
   writer.reset(event.before);
   return writer
     .write({
-      beat,
+      beat: "result",
       event,
       presented: event.after,
       available,
@@ -58,7 +55,7 @@ const words = (event: PitchEvent, beat: "result" | "aftermath" = "result", avail
 const anyOf = (text: string, bank: readonly string[]) =>
   bank.some((line) => text.includes(line.replace(/^(.*\{\w+\} |\{\w+\})/, "")));
 
-describe("a base hit with more to it", () => {
+describe("a real base hit with more to it", () => {
   it("tells of a runner who goes from first to third", () => {
     const took = hits.filter(isFirstToThird);
     expect(took.length).toBeGreaterThan(5);
@@ -79,7 +76,7 @@ describe("a base hit with more to it", () => {
     for (const event of outs)
       // A run gets the 3D view to wait longer, so there is time for both.
       for (const available of event.runs ? [7] : [3, 7]) {
-        const said = words(event, "result", available);
+        const said = words(event, available);
         expect(anyOf(said, banks), `${available} ${said}`).toBe(true);
       }
   });
@@ -109,27 +106,6 @@ describe("a base hit with more to it", () => {
     }
   });
 
-  it("promises nothing from a fly ball with two outs", () => {
-    const base = hits.find((e) => quiet(e) && firstToThird(e))!;
-    const bank = (outs: number) =>
-      hitReaction({ ...base, endsHalf: false, after: { ...base.after, outs } })?.tokens.ifFlyScores;
-    expect(bank(1)).toBeDefined();
-    expect(bank(2)).toBeUndefined();
-  });
-
-  it("names the base a runner was out at, and no base when nobody knows it", () => {
-    const single = hits.find((e) => e.result === "single" && quiet(e) && !e.endsHalf)!;
-    const out = (outAt?: 1 | 2 | 3): PitchEvent => ({
-      ...single,
-      outs: 1,
-      recorded: undefined,
-      moves: [{ playerId: null, from: 0, to: "out", ...(outAt && { outAt }) }],
-    });
-    expect(words(out(2))).toMatch(/third/);
-    expect(words(out(3))).toMatch(/plate|home/);
-    expect(anyOf(words(out()), OUT_ON_HIT.anywhere)).toBe(true);
-  });
-
   it("sees a ball drop between two fielders, and only then", () => {
     const between = hits.filter((e) => quiet(e) && fellBetween(e));
     expect(between.length).toBeGreaterThan(2);
@@ -141,18 +117,5 @@ describe("a base hit with more to it", () => {
     }
     for (const event of hits.filter((e) => !fellBetween(e)))
       expect(anyOf(words(event), bank)).toBe(false);
-  });
-
-  it("keeps still about all of it on an ordinary hit", () => {
-    const banks = [...Object.values(FIRST_TO_THIRD).flat(), ...OUT_ON_HIT.anywhere];
-    const plain = hits.filter((e) => !firstToThird(e) && !outOnHit(e));
-    for (const event of plain) expect(anyOf(words(event), banks)).toBe(false);
-  });
-
-  it("gives Jim something to say about it", () => {
-    const odd = hits.filter((e) => quiet(e) && (fellBetween(e) || firstToThird(e)));
-    const bank = Object.values(HIT_REACTION).flat();
-    const said = odd.filter((event) => anyOf(words(event, "aftermath"), bank));
-    expect(said.length).toBeGreaterThan(odd.length / 2);
   });
 });

@@ -1,107 +1,114 @@
-import type { PlayEvent, State } from "@feat/gameplay/context/index";
-import { beforeAll, describe, expect, it } from "vitest";
+import type { State } from "@feat/gameplay/context/index";
+import { createPitcherLogEntry } from "@feat/gameplay/context/pitcherLog";
+import { describe, expect, it } from "vitest";
 
-import { playEngineGame } from "@test/helpers/engineBroadcast";
-
+import type { HandPitch } from "../../testing/handPlays.testHelper";
+import { handPlays, handState } from "../../testing/handPlays.testHelper";
 import type { Booth } from "./context";
 import { createDeck } from "./deck";
-import { createCommentaryWriter } from "./index";
 import { createMemory } from "./memory";
 import { BREAK_THOUGHT, FINAL_THOUGHT } from "./phrases/thoughts";
 import { breakFacts, breakThought, finalFacts, finalThought } from "./thoughts";
 import { estimateSeconds } from "./words";
 
-let games: PlayEvent[][];
-beforeAll(async () => {
-  games = [];
-  for (let seed = 1; seed <= 6; seed++) games.push(await playEngineGame(seed));
-}, 60_000);
-
 const boothOf = () => ({ deck: createDeck("a game"), memory: createMemory() }) as unknown as Booth;
+const over = (more: Partial<State>) => handState({ gameOver: true, ...more });
 
-/** Every break of a game, as the booth comes to it. */
-const breaks = (events: PlayEvent[], booth: Booth, at: (state: State) => void) => {
-  for (const event of events) {
-    booth.memory.watched(event);
-    if ("endsHalf" in event && event.endsHalf && !("endsGame" in event && event.endsGame))
-      at(event.after);
-  }
+const out: HandPitch = { result: "ground_out" };
+const single: HandPitch = { result: "single" };
+const homer: HandPitch = { result: "homerun" };
+
+/** The booth and the board once this half inning is done. */
+const afterHalf = (plays: HandPitch[], more: Partial<State> = {}): [Booth, State] => {
+  const booth = boothOf();
+  const events = handPlays(handState(more), ...plays);
+  events.forEach((event) => booth.memory.watched(event));
+  expect(events.at(-1)).toMatchObject({ endsHalf: true });
+  return [booth, events.at(-1)!.after];
 };
 
 describe("Jim's thoughts by himself", () => {
-  it("has one for a good part of the breaks, a different one each time", () => {
-    for (const events of games) {
-      const booth = boothOf();
-      const said: string[] = [];
-      let count = 0;
-      breaks(events, booth, (state) => {
-        count++;
-        said.push(...breakThought(booth, state, 8).map(({ text }) => text));
-      });
-      expect(said.length).toBeGreaterThan(count / 3);
-      expect(new Set(said).size).toBe(said.length);
-    }
+  // Enough batters before, so that the book goes back to the first inning.
+  const earlier = (inning: number): Partial<State> => ({
+    inning,
+    outLog: Array.from({ length: inning * 6 }, () => ({ team: 0, batterNum: 1, playerId: "x" })),
   });
 
-  it("only says what is true of the inning", () => {
-    for (const events of games) {
-      const booth = boothOf();
-      breaks(events, booth, (state) => {
-        const facts = breakFacts(booth, state);
-        const team = (1 - state.atBat) as 0 | 1;
-        const inning = state.atBat === 1 ? state.inning : state.inning - 1;
-        const runs = state.inningRuns[team][inning - 1] ?? 0;
-        if (facts.includes("bigInning")) expect(runs).toBeGreaterThan(3);
-        if (facts.includes("oneRun")) expect(runs).toBe(1);
-        if (facts.includes("inOrder") || facts.includes("stranded")) expect(runs).toBe(0);
-        expect(facts.includes("early")).toBe(inning <= 2);
-        expect(facts.includes("twoInnings")).toBe(inning === 2 && team === 1);
-        if (facts.includes("oneRun")) expect(inning).toBeLessThan(8);
-        if (facts.includes("tight"))
-          expect(Math.abs(state.score[0] - state.score[1])).toBeLessThan(2);
-      });
-    }
+  it.each<[of: string, facts: string[], plays: HandPitch[], more?: Partial<State>]>([
+    ["three up and three down in the first", ["inOrder", "early"], [out, out, out]],
+    ["two left on", ["stranded", "early"], [single, single, out, out, out]],
+    ["one left on", ["early"], [single, out, out, out]],
+    ["one run", ["oneRun", "early"], [homer, out, out, out]],
+    ["four runs", ["bigInning"], [homer, homer, homer, homer, out, out, out], { inning: 4 }],
+    [
+      "the end of the second",
+      ["inOrder", "twoInnings", "early"],
+      [out, out, out],
+      { inning: 2, atBat: 1 },
+    ],
+    ["the middle of the second", ["inOrder", "early"], [out, out, out], { inning: 2 }],
+    [
+      "a close game in the seventh",
+      ["tight"],
+      [single, out, out, out],
+      { inning: 7, score: [2, 3] },
+    ],
+    [
+      "one run late in a close game",
+      ["tight"],
+      [homer, out, out, out],
+      { inning: 8, score: [2, 3] },
+    ],
+    [
+      "one run that changes nothing",
+      ["oneSided"],
+      [homer, out, out, out],
+      { inning: 5, score: [0, 8] },
+    ],
+    [
+      "nobody with a hit yet",
+      ["noHits", "inOrder"],
+      [out, out, out],
+      { ...earlier(6), score: [0, 3] },
+    ],
+  ])("only says what is true of the inning: %s", (_, facts, plays, more) => {
+    expect(breakFacts(...afterHalf(plays, more))).toEqual(facts);
+  });
+
+  it("knows a pitcher who is tired, and one with many strikeouts", () => {
+    const [booth, state] = afterHalf([single, out, out, out], { inning: 4 });
+    expect(breakFacts(booth, { ...state, pitcherPitchCount: [0, 79] })).toEqual([]);
+    expect(breakFacts(booth, { ...state, pitcherPitchCount: [0, 80] })).toEqual(["tiring"]);
+    const [pitcher] = state.rosterPitchers[1];
+    const after = (strikeoutsRecorded: number): State => {
+      const log = { ...createPitcherLogEntry(1, pitcher, state), strikeoutsRecorded };
+      return { ...state, pitcherGameLog: [[], [log]] };
+    };
+    expect(breakFacts(booth, after(5))).toEqual([]);
+    expect(breakFacts(booth, after(6))).toEqual(["strikeouts"]);
+  });
+
+  it("has a different one each time, until there are none left", () => {
+    const [booth, state] = afterHalf([out, out, out]);
+    const bank: readonly string[] = [...BREAK_THOUGHT.inOrder, ...BREAK_THOUGHT.early];
+    const said = bank.map(() => breakThought(booth, state, 8)[0].text);
+    expect([...said].sort()).toEqual([...bank].sort());
+    expect(breakThought(booth, state, 8)).toEqual([]);
   });
 
   it("looks back on the game that was played", () => {
-    const base = games[0].at(-1)!.after;
     const ended = (score: [number, number], inning = 9) =>
-      finalFacts({ ...base, atBat: 1, score, inning });
+      finalFacts(over({ atBat: 1, score, inning }));
     expect(ended([4, 3])).toEqual(["oneRun"]);
     expect(ended([0, 1], 12)).toEqual(["extras", "oneRun"]);
     expect(ended([8, 0])).toEqual(["shutout", "runaway"]);
     expect(ended([5, 2])).toEqual([]);
-    const said = finalThought(boothOf(), { ...base, score: [4, 3], inning: 9 }, 8);
+    const said = finalThought(boothOf(), over({ atBat: 1, score: [4, 3], inning: 9 }), 8);
     expect(FINAL_THOUGHT.oneRun).toContain(said[0].text);
   });
 
-  it("counts the innings that were played, whoever won", () => {
-    const visitors = games
-      .map((events) => events.at(-1)!.after)
-      .filter(({ score, atBat }) => score[0] > score[1] && atBat === 0);
-    expect(visitors.length).toBeGreaterThan(0);
-    for (const state of visitors) {
-      // The simulator has moved on to the next inning by then.
-      const played = state.inningRuns[0].length;
-      expect(finalFacts(state).includes("extras")).toBe(played > 9);
-      const writer = createCommentaryWriter();
-      writer.reset(games[0][0].before);
-      const event = { kind: "session", seq: 1, before: state, after: state } as PlayEvent;
-      const lines = writer.write({
-        beat: "final",
-        event,
-        presented: state,
-        available: 30,
-        style: "radio",
-        significance: 0,
-      });
-      const said = lines.map(({ text }) => text).join(" ");
-      if (played === 9) expect(said).not.toMatch(/took|innings, but/);
-    }
-  });
-
   it("leaves the game alone once it has won a series", () => {
-    const state: State = { ...games[0].at(-1)!.after, score: [9, 0], inning: 9 };
+    const state = over({ atBat: 1, score: [9, 0], inning: 9 });
     const series = { round: "final", number: 4, bestOf: 7, wins: [3, 0] } as const;
     expect(finalThought({ ...boothOf(), series }, state, 8)).toEqual([]);
     expect(
@@ -110,8 +117,9 @@ describe("Jim's thoughts by himself", () => {
   });
 
   it("stays quiet when there is no time", () => {
-    const booth = boothOf();
-    breaks(games[0], booth, (state) => expect(breakThought(booth, state, 0.5)).toEqual([]));
+    const [booth, state] = afterHalf([out, out, out]);
+    expect(breakThought(booth, state, 0.5)).toEqual([]);
+    expect(breakThought(booth, state, 8)).toHaveLength(1);
   });
 
   it("keeps each of them to one breath, without a name or a number to fill in", () => {

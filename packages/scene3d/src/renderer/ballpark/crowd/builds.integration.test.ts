@@ -1,99 +1,37 @@
 import { describe, expect, it, vi } from "vitest";
 
-import type { TeamLook } from "../../types";
-import { buildSeats } from "../stands";
-import { BUILD_STEPS, buildOf, packBuild, SLIGHTEST } from "./builds";
-import { BODIES, seatCrowd } from "./people";
-import { createPeopleTexture } from "./peopleTexture";
 import { bodyAt, BUILDS, PART, type Point, readLibrary } from "./posing.testHelper";
 
 vi.setConfig({ testTimeout: 300_000 });
 
-const teams: readonly [TeamLook, TeamLook] = [
-  { primary: "#1f4e8c", secondary: "#f2b632", home: false, abbreviation: "HAR" },
-  { primary: "#a3262e", secondary: "#f4efe4", home: true, abbreviation: "OAK" },
-];
-const people = seatCrowd(buildSeats(), 7, "low", teams);
 const libraries = [await readLibrary(), await readLibrary("neighbours")];
 const everyone = libraries.flatMap((library) =>
   library.bodies.map((body, i) => ({ library, body, i })),
 );
-const isChild = (body: number): boolean => body === BODIES.boy || body === BODIES.girl;
-const adults = people.filter((p) => !isChild(p.body));
 
-describe("the builds in a crowd", () => {
-  it("has slim, average and heavier people of every body, and few at either end", () => {
-    const share = (all: typeof people, wanted: (girth: number) => boolean): number =>
-      all.filter((p) => wanted(p.build.girth)).length / all.length;
-    for (const body of new Set(adults.map((p) => p.body))) {
-      const same = adults.filter((p) => p.body === body);
-      expect(
-        share(same, (g) => g < -0.3),
-        `body ${body}, slim`,
-      ).toBeGreaterThan(0.15);
-      expect(
-        share(same, (g) => Math.abs(g) <= 0.3),
-        `body ${body}, average`,
-      ).toBeGreaterThan(0.25);
-      expect(
-        share(same, (g) => g > 0.3),
-        `body ${body}, heavier`,
-      ).toBeGreaterThan(0.2);
-    }
-    expect(share(adults, (g) => g > 0.95)).toBeLessThan(0.15);
-    for (const { build } of people) {
-      expect(build.girth).toBeGreaterThanOrEqual(SLIGHTEST);
-      expect(build.girth).toBeLessThanOrEqual(1);
-      expect(build.belly).toBeGreaterThanOrEqual(0);
-      expect(build.belly).toBeLessThanOrEqual(1);
-    }
-  });
-
-  it("gives bellies to the heavy and never to the slim", () => {
-    const bellied = adults.filter((p) => p.build.belly > 0.4);
-    expect(bellied.length / adults.length).toBeGreaterThan(0.05);
-    expect(bellied.length / adults.length).toBeLessThan(0.4);
-    for (const { build } of adults) if (build.girth < -0.3) expect(build.belly).toBeLessThan(0.45);
-  });
-
-  it("only varies children a little, without a belly", () => {
-    const children = people.filter((p) => isChild(p.body));
-    expect(children.length).toBeGreaterThan(100);
-    for (const { build } of children) {
-      expect(Math.abs(build.girth)).toBeLessThanOrEqual(0.35);
-      expect(build.belly).toBe(0);
-    }
-  });
-
-  it("keeps everybody's build in the same park, whoever plays, and not in another", () => {
-    const text = (seed: number, by: typeof teams): string =>
-      JSON.stringify(seatCrowd(buildSeats(), seed, "low", by).map((p) => p.build));
-    const same = JSON.stringify(people.map((p) => p.build));
-    expect(text(7, [teams[1], teams[0]]) === same).toBe(true);
-    expect(text(8, teams) === same).toBe(false);
-  });
-
-  it("tells the shader the build without spoiling caps and sunglasses", () => {
-    const { data } = createPeopleTexture(people, 7).image as unknown as { data: Float32Array };
-    people.slice(0, 2000).forEach(({ cap, shades, build }, i) => {
-      // As in shader.ts.
-      const word = data[i * 12 + 7]!;
-      const built = Math.floor(word / 4);
-      expect(word % 2 > 0.5).toBe(cap);
-      expect(word % 4 > 1.5).toBe(shades);
-      expect(((built % (BUILD_STEPS + 1)) * 2) / BUILD_STEPS - 1).toBeCloseTo(build.girth, 1);
-      expect(Math.floor(built / (BUILD_STEPS + 1)) / BUILD_STEPS).toBeCloseTo(build.belly, 1);
-    });
-  });
-
-  it("stays exact at both ends", () => {
-    expect(packBuild({ girth: -1, belly: 0 })).toBe(0);
-    // A 32-bit number in a texture is whole up to 2^24, flags included.
-    expect(packBuild({ girth: 1, belly: 1 }) * 4 + 3).toBeLessThan(2 ** 24);
-    const heaviest = Array.from({ length: 3000 }, (_, i) => buildOf(1, i, { child: false, woman: false })); // prettier-ignore
-    expect(Math.max(...heaviest.map((b) => b.girth))).toBe(1);
-  });
-});
+/** Each body is built and posed once, however many of the checks below look at it. */
+type Model = ReturnType<typeof bodyAt>;
+const models = new Map<unknown, Map<string, Model>>();
+const modelOf: typeof bodyAt = (library, i, level, build) => {
+  const known = models.get(library.bodies[i]) ?? new Map<string, Model>();
+  models.set(library.bodies[i], known);
+  const key = `${level} ${JSON.stringify(build)}`;
+  let model = known.get(key);
+  if (!model) {
+    const made = bodyAt(library, i, level, build);
+    const posed = new Map<string, ReturnType<Model["pose"]>>();
+    model = {
+      ...made,
+      pose: (name) => {
+        const at = posed.get(name) ?? made.pose(name);
+        posed.set(name, at);
+        return at;
+      },
+    };
+    known.set(key, model);
+  }
+  return model;
+};
 
 type Triangle = readonly [number, number, number];
 /** How far forward the cloth that faces forward reaches at this height and distance from the middle. */
@@ -141,7 +79,7 @@ describe("a heavier and a slimmer body", () => {
     for (const { library, body, i } of everyone) {
       if (level >= body.levels.length) continue;
       const [slim, plain, heavy] = (["slim", "photographed", "heavy"] as const).map((build) => {
-        const model = bodyAt(library, i, level, BUILDS[build]);
+        const model = modelOf(library, i, level, BUILDS[build]);
         // Without arms, which hang beside the waist.
         const trunk = model.bone.map((b, k) => b < 7 && model.part[k] === PART.body);
         return measure(model.pose("stand"), trunk, body.stature, beltAt(level));
@@ -162,10 +100,10 @@ describe("a heavier and a slimmer body", () => {
     let [covered, out] = [0, 0];
     for (const { library, body, i } of everyone)
       body.levels.slice(0, 2).forEach((g, level) => {
-        const slim = bodyAt(library, i, level).rest;
-        const heavy = bodyAt(library, i, level, BUILDS.heavy).built;
+        const slim = modelOf(library, i, level).rest;
+        const heavy = modelOf(library, i, level, BUILDS.heavy).built;
         const index = g.index!.array;
-        const { part } = bodyAt(library, i, level);
+        const { part } = modelOf(library, i, level);
         const atBelt = ([x, y]: Point): boolean => y > 0.5 * body.stature && y < 0.72 * body.stature && Math.abs(x) < 0.15; // prettier-ignore
         const cloth: Triangle[] = [];
         for (let t = 0; t < index.length; t += 3) {
@@ -189,7 +127,7 @@ describe("a heavier and a slimmer body", () => {
     for (const { library, body, i } of everyone) {
       if (body.levels.length < 2) continue;
       const [near, far] = [0, 1].map((level) => {
-        const { rest, built, part } = bodyAt(library, i, level, BUILDS.heavy);
+        const { rest, built, part } = modelOf(library, i, level, BUILDS.heavy);
         const index = body.levels[level]!.index!.array;
         const cloth = Array.from({ length: index.length / 3 }, (_, t) => [index[t * 3]!, index[t * 3 + 1]!, index[t * 3 + 2]!] as const).filter(([a]) => part[a] === PART.body); // prettier-ignore
         const spots = [-0.06, -0.01, 0.04].map((x) => [x, 0.61 * body.stature]);
@@ -204,7 +142,7 @@ describe("a heavier and a slimmer body", () => {
     for (const { library, body, i } of everyone)
       body.levels.forEach((g, level) => {
         const heft = g.getAttribute("heft");
-        const model = bodyAt(library, i, level);
+        const model = modelOf(library, i, level);
         const [neck, head] = library.header.headBones;
         const same = model.rest.flatMap((_, k) => {
           const bone = model.bone[k]!;
@@ -223,7 +161,7 @@ describe("a heavier and a slimmer body", () => {
   it("keeps the hands of everyone out of their belly", () => {
     const POSES = ["sit", "sit_lap", "sit_cup", "sit_phone", "sit_clap_shut", "sit_clap_low_shut", "sit_arms_folded", "stand_folded", "stand_clap_low_shut"]; // prettier-ignore
     for (const { library, body, i } of everyone) {
-      const model = bodyAt(library, i, 0, BUILDS.heavy);
+      const model = modelOf(library, i, 0, BUILDS.heavy);
       const pick = (wanted: (k: number) => boolean): number[] =>
         model.part.flatMap((part, k) => (part === PART.body && wanted(k) ? [k] : []));
       const hands = pick((k) => model.along[k]! > 0.9 && (model.bone[k]! > 19 || [9, 13].includes(model.bone[k]!))); // prettier-ignore

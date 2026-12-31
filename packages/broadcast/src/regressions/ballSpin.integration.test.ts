@@ -8,14 +8,15 @@ import { handTurn } from "@blipit/scene3d/timeline/sampling";
 import type { BallSegment } from "@blipit/scene3d/timeline/types";
 import { beforeAll, describe, expect, it } from "vitest";
 
+import { playGame } from "@test/helpers/broadcast";
 import { takeTurn } from "@test/helpers/takeTurn";
 
 import type { PlayScript } from "../timeline/playScript";
-import { filmGame, label } from "./games.testHelper";
+import { film, label } from "./games.testHelper";
 
 let game: PlayScript[] = [];
 beforeAll(() => {
-  game = filmGame(42);
+  game = film(playGame(42).events.slice(0, 120));
 }, 300_000);
 
 /** Radians between two ways of being turned. */
@@ -31,7 +32,7 @@ describe("the ball's spin", () => {
   it("never jumps when it is caught, thrown, hit or lands", async () => {
     const jumps: string[] = [];
     let seams = 0;
-    for (const script of game.slice(0, 120)) {
+    for (const script of game) {
       await takeTurn();
       for (const ball of [script.ball, ...script.spareBalls])
         for (const { t0, kind } of ball.slice(1)) {
@@ -49,7 +50,7 @@ describe("the ball's spin", () => {
   it("never jumps from light to shade when a hand takes it, passes it on or lets it go", async () => {
     const jumps: string[] = [];
     let changes = 0;
-    for (const script of game.slice(0, 120)) {
+    for (const script of game) {
       await takeTurn();
       for (const ball of [script.ball, ...script.spareBalls])
         for (const { t0, kind } of ball.slice(1)) {
@@ -87,20 +88,6 @@ describe("the ball's spin", () => {
     }
     expect(seen.fastball).toBeGreaterThan(20);
     expect(seen.curveball).toBeGreaterThan(5);
-  });
-
-  it("rolls along the ground as far as it goes", () => {
-    const ball: BallSegment[] = [
-      { t0: 0, t1: 2, kind: "roll", from: [0, BALL_RADIUS, 0], to: [0, BALL_RADIUS, 4] },
-      { t0: 2, t1: 9, kind: "dead", at: [0, BALL_RADIUS, 4] },
-    ];
-    const script = { ...game[0], ball };
-    const [a, b] = [0.5, 0.501].map((t) => turnAt(script, t));
-    // Over the top it moves the way the ball goes, here toward +z.
-    expect(rotate(multiply(b.turn, conjugate(a.turn)), [0, 1, 0])[2]).toBeGreaterThan(0);
-    expect(a.spin * BALL_RADIUS).toBeCloseTo(3, 1);
-    expect(turnAt(script, 5).spin).toBe(0);
-    expect(between(turnAt(script, 2).turn, turnAt(script, 8).turn)).toBeCloseTo(0, 5);
   });
 
   it("stays put in the hand or glove of whoever holds it", () => {

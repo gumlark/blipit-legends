@@ -8,8 +8,10 @@
  * models, a real database. Its name ends in `.integration.test.ts`. docs/testing.md says when a test
  * is one.
  *
- * Coverage isn't counted here: it is the unit tests' measure. The longest files are listed with their seconds in `integration-seconds.json`, which keeps the parts even. A file
- * that isn't listed counts as a short one, so a new or renamed one still runs.
+ * Coverage isn't counted here: it is the unit tests' measure. The longest files are listed with
+ * their seconds on GitHub in `integration-seconds.json`, which keeps the parts even and tells
+ * `testTimes.ts` when one has grown. A file that isn't listed counts as a short one, so a new or
+ * renamed one still runs.
  */
 import { spawnSync } from "node:child_process";
 import { readdirSync, readFileSync } from "node:fs";
@@ -83,13 +85,26 @@ export const vitestRuns = ([wanted, ...rest], seconds = readSeconds()) => {
   );
 };
 
+/** Names the slowest files, and on GitHub fails one that takes too long. */
+const TIMES = `--reporter=${path.join(import.meta.dirname, "testTimes.ts")}`;
+
+/** Runs Vitest in that folder and gives its exit code. */
+export const runVitest = (name, args) => {
+  // Vitest drops its own reporter once another one is asked for.
+  const reporters = args.some((argument) => argument.startsWith("--reporter"))
+    ? [TIMES]
+    : ["--reporter=default", TIMES];
+  return spawnSync(
+    process.execPath,
+    [path.join(ROOT, "node_modules/vitest/vitest.mjs"), ...args, ...reporters],
+    { cwd: path.join(ROOT, FOLDERS[name].cwd), stdio: "inherit" },
+  ).status;
+};
+
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   for (const [name, args] of Object.entries(vitestRuns(process.argv.slice(2)))) {
     console.log(`\nIntegration tests: ${name}`);
-    const vitest = path.join(ROOT, "node_modules/vitest/vitest.mjs");
-    const cwd = path.join(ROOT, FOLDERS[name].cwd);
-    const { status } = spawnSync(process.execPath, [vitest, ...args], { cwd, stdio: "inherit" });
     // The other folders still run, so that one round shows every failure.
-    if (status !== 0) process.exitCode = 1;
+    if (runVitest(name, args) !== 0) process.exitCode = 1;
   }
 }

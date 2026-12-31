@@ -4,12 +4,20 @@ import { afterEach, expect, it, vi } from "vitest";
 import { makeState } from "@test/testHelpers";
 
 import type { BroadcastScene as Scene } from "../renderer/scene/BroadcastScene";
-import { BroadcastScene } from "../renderer/scene/BroadcastScene";
 import { teamLooks } from "../renderer/scene/teamLooks";
+import { BroadcastScene } from "../renderer/stadium";
 import { PAGE_DEATHS_KEY } from "./pageDeaths";
 import { autoQuality } from "./pictureLevel";
 import { useBroadcastScene } from "./useBroadcastScene";
 
+vi.mock("../renderer/stadium", () => {
+  const picture = { create: vi.fn() };
+  const parts = { createBallpark: vi.fn(), loadCharacterLibrary: vi.fn() };
+  return { BroadcastScene: picture, ...parts } satisfies Record<
+    keyof typeof import("../renderer/stadium"),
+    unknown
+  >;
+});
 vi.mock("../offline/fetchCode", () => ({ fetchCode: async () => {} }));
 vi.mock("@shared/utils/analytics", () => ({ sendEvent: vi.fn() }));
 
@@ -26,7 +34,7 @@ it("marks the picture that is on, and gives a phone a lighter one after losing i
     removeEventListener() {},
   }));
   let lose = () => {};
-  const create = vi.spyOn(BroadcastScene, "create").mockImplementation(async (options) => {
+  const create = vi.mocked(BroadcastScene.create).mockImplementation(async (options) => {
     lose = options.onContextLost;
     expect(mark()).toMatchObject({ quality: "medium", resolution: 100, stage: "loading" });
     expect(options.trial).toBeDefined();
@@ -42,7 +50,7 @@ it("marks the picture that is on, and gives a phone a lighter one after losing i
     state: () => makeState(),
   } as unknown as Parameters<typeof useBroadcastScene>[0];
   const { result, unmount } = renderHook(() => useBroadcastScene(options));
-  await waitFor(() => expect(result.current.phase).toBe("ready"), { timeout: 20_000 });
+  await waitFor(() => expect(result.current.phase).toBe("ready"));
   expect(create.mock.calls[0][0]).toMatchObject({ quality: "medium", adaptive: true });
   expect(mark()).toMatchObject({ quality: "medium", loaded: 100, stage: "playing" });
 
@@ -52,4 +60,4 @@ it("marks the picture that is on, and gives a phone a lighter one after losing i
   expect(autoQuality()).toBe("low");
   unmount();
   host.remove();
-}, 300_000);
+});
