@@ -1,12 +1,15 @@
-import * as stadium from "@blipit/broadcast/audio";
+import { createStadiumAudio } from "@blipit/broadcast/audio";
 import type { StadiumAudio } from "@blipit/broadcast/audio/types";
-import * as booth from "@blipit/broadcast/booth/practice";
+import { createPracticeWalt } from "@blipit/broadcast/booth/practice";
 import { useBroadcastSettings } from "@blipit/broadcast/components/settings";
 import type { PlayScript } from "@blipit/broadcast/timeline/playScript";
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { usePracticeSound } from "./usePracticeSound";
+
+vi.mock("@blipit/broadcast/audio", () => ({ createStadiumAudio: vi.fn() }));
+vi.mock("@blipit/broadcast/booth/practice", () => ({ createPracticeWalt: vi.fn() }));
 
 const VISIT = { seed: 1, isBack: false, isReady: false };
 const PLATE = [0, 0.9, 0] as const;
@@ -23,11 +26,11 @@ let clock = 0;
 
 beforeEach(() => {
   vi.spyOn(performance, "now").mockImplementation(() => clock * 1000);
-  vi.spyOn(stadium, "createStadiumAudio").mockReturnValue({
+  vi.mocked(createStadiumAudio).mockReturnValue({
     ...{ prepareSounds, playSound, playCrowd, unlock: () => Promise.resolve(), dispose: () => {} },
     ...{ setVolume, setExcitement: () => {}, setPaused: () => {} },
   } as unknown as StadiumAudio);
-  vi.spyOn(booth, "createPracticeWalt").mockReturnValue(walt);
+  vi.mocked(createPracticeWalt).mockReturnValue(walt);
 });
 afterEach(() => {
   vi.restoreAllMocks();

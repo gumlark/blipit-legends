@@ -6,15 +6,17 @@
  *   1. Game completes within 3 000 pitches.
  *   2. H ≤ AB for every batter (hits are a subset of at-bats).
  *   3. K ≤ AB (strikeouts always count as official at-bats).
- *   4. AB = PA − BB (walks are the only non-AB plate appearance modelled).
+ *   4. AB = PA − BB − SF (walks and sacrifice flies are the only non-AB plate appearances).
  *   5. PA ordering: each lineup slot has ≥ PA as the next slot.
  *   6. Scoreboard consistency: score[i] == sum of inningRuns[i] for i ∈ {0,1}.
  *   7. Team mapping: every playLog/strikeoutLog/outLog entry carries the correct
  *      team tag (no away-into-home or home-into-away leakage).
  *
- * Seed `30nl0i` is intentionally excluded here — it is covered in depth by the
- * dedicated `battingStats.integration.test.ts` file. These seeds exercise different game
- * trajectories (low-scoring, high-scoring, extra-inning-eligible, etc.).
+ *   8. A whole lineup neither strikes out nor hits more than half the time.
+ *
+ * These seeds exercise different game trajectories (low-scoring, high-scoring,
+ * extra-inning-eligible, etc.). In `30nl0i` the second batter has fewer at-bats than
+ * the third, because of a walk: only plate appearances follow the batting order.
  */
 
 import { selectPitchType } from "@feat/gameplay/constants/pitchTypes";
@@ -33,7 +35,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { makeReducer, makeState } from "@test/testHelpers";
 
 // ---------------------------------------------------------------------------
-// Helpers — identical pattern to battingStats.integration.test.ts
+// Helpers
 // ---------------------------------------------------------------------------
 
 const nextPitchAction = (state: State): GameAction => {
@@ -81,11 +83,11 @@ const runGame = (seed: number): State => {
   return state;
 };
 
-type BatterStats = { ab: number; h: number; bb: number; k: number; pa: number };
+type BatterStats = { ab: number; h: number; bb: number; k: number; pa: number; sf: number };
 
 const computeStats = (team: 0 | 1, state: State): Record<number, BatterStats> => {
   const stats: Record<number, BatterStats> = {};
-  for (let i = 1; i <= 9; i++) stats[i] = { ab: 0, h: 0, bb: 0, k: 0, pa: 0 };
+  for (let i = 1; i <= 9; i++) stats[i] = { ab: 0, h: 0, bb: 0, k: 0, pa: 0, sf: 0 };
 
   for (const e of state.playLog) {
     if (e.team !== team) continue;
@@ -102,7 +104,8 @@ const computeStats = (team: 0 | 1, state: State): Record<number, BatterStats> =>
   }
   for (const e of state.outLog) {
     if (e.team !== team) continue;
-    stats[e.batterNum].ab++;
+    if (e.isSacFly) stats[e.batterNum].sf++;
+    else stats[e.batterNum].ab++;
     stats[e.batterNum].pa++;
   }
   // Hits are in playLog, not outLog — add them back into AB.
@@ -118,6 +121,7 @@ const TEST_SEEDS: Array<{ label: string; seed: number }> = [
   { label: "seed-1a2b3c4d (normal game)", seed: 0x1a2b3c4d },
   { label: "seed-deadc0de (higher-scoring)", seed: 0xdead_c0de },
   { label: "seed-f00d1234 (varied outcomes)", seed: 0xf00d_1234 },
+  { label: "seed-30nl0i (a walk leaves slot 2 behind slot 3)", seed: parseInt("30nl0i", 36) },
 ];
 
 // ---------------------------------------------------------------------------
@@ -126,11 +130,19 @@ const TEST_SEEDS: Array<{ label: string; seed: number }> = [
 
 const assertBattingInvariants = (stats: Record<number, BatterStats>, label: string) => {
   for (let slot = 1; slot <= 9; slot++) {
-    const { ab, h, bb, k, pa } = stats[slot];
+    const { ab, h, bb, k, pa, sf } = stats[slot];
     expect(h, `${label} slot ${slot}: H <= AB`).toBeLessThanOrEqual(ab);
     expect(k, `${label} slot ${slot}: K <= AB`).toBeLessThanOrEqual(ab);
-    expect(ab, `${label} slot ${slot}: AB = PA - BB`).toBe(pa - bb);
+    expect(ab, `${label} slot ${slot}: AB = PA - BB - SF`).toBe(pa - bb - sf);
   }
+};
+
+/** One batter can strike out every time up. A whole lineup does not. */
+const assertRealisticRates = (stats: Record<number, BatterStats>, label: string) => {
+  const sum = (name: keyof BatterStats) =>
+    Object.values(stats).reduce((total, batter) => total + batter[name], 0);
+  expect(sum("k") / sum("pa"), `${label}: strikeouts`).toBeLessThanOrEqual(0.5);
+  expect(sum("h") / sum("ab"), `${label}: batting average`).toBeLessThanOrEqual(0.5);
 };
 
 const assertPaOrdering = (stats: Record<number, BatterStats>, label: string) => {
@@ -187,6 +199,8 @@ const assertTeamMapping = (state: State) => {
 // ---------------------------------------------------------------------------
 
 describe("multi-seed regression — simulation correctness", () => {
+  const scores = new Set<string>();
+
   for (const { label, seed } of TEST_SEEDS) {
     describe(label, () => {
       // Run the full game simulation exactly once per seed. All assertions in
@@ -196,6 +210,7 @@ describe("multi-seed regression — simulation correctness", () => {
 
       beforeAll(() => {
         cachedState = runGame(seed);
+        scores.add(cachedState.score.join("-"));
       });
 
       afterAll(() => {
@@ -206,11 +221,11 @@ describe("multi-seed regression — simulation correctness", () => {
         expect(cachedState.gameOver).toBe(true);
       });
 
-      it("away team (0): batting invariants (H<=AB, K<=AB, AB=PA-BB)", () => {
+      it("away team (0): batting invariants (H<=AB, K<=AB, AB=PA-BB-SF)", () => {
         assertBattingInvariants(computeStats(0, cachedState), `${label} away`);
       });
 
-      it("home team (1): batting invariants (H<=AB, K<=AB, AB=PA-BB)", () => {
+      it("home team (1): batting invariants (H<=AB, K<=AB, AB=PA-BB-SF)", () => {
         assertBattingInvariants(computeStats(1, cachedState), `${label} home`);
       });
 
@@ -220,6 +235,11 @@ describe("multi-seed regression — simulation correctness", () => {
 
       it("home team: PA ordering — earlier lineup slots have >= PA", () => {
         assertPaOrdering(computeStats(1, cachedState), `${label} home`);
+      });
+
+      it("strikes out and hits at realistic rates", () => {
+        assertRealisticRates(computeStats(0, cachedState), `${label} away`);
+        assertRealisticRates(computeStats(1, cachedState), `${label} home`);
       });
 
       it("scoreboard consistency: score[i] == sum(inningRuns[i])", () => {
@@ -233,11 +253,7 @@ describe("multi-seed regression — simulation correctness", () => {
   }
 
   it("each seed produces a distinct final score (seeds are meaningfully different)", () => {
-    const results = TEST_SEEDS.map(({ seed }) => runGame(seed));
-    restoreRng(0);
-    const scores = results.map((s) => `${s.score[0]}-${s.score[1]}`);
-    // Not all three games should have the identical scoreline.
-    const unique = new Set(scores);
-    expect(unique.size).toBeGreaterThan(1);
+    // Not all games should have the identical scoreline.
+    expect(scores.size).toBeGreaterThan(1);
   });
 });

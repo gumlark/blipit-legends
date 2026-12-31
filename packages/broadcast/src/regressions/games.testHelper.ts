@@ -47,9 +47,11 @@ const KEPT = 5;
 export const filmGame = (
   seed: number,
   pacing: Exclude<Pacing, "instant"> = "realistic",
+  /** The game's plays, if it has been played already. */
+  played?: PlayEvent[],
 ): PlayScript[] => {
   const name = `${seed} ${pacing}`;
-  const scripts = films.get(name) ?? film(playGame(seed).events, pacing);
+  const scripts = films.get(name) ?? film(played ?? playGame(seed).events, pacing);
   films.delete(name);
   films.set(name, scripts);
   if (films.size > KEPT) films.delete(films.keys().next().value!);
@@ -63,9 +65,9 @@ export const filmUntil = async (
   pacing: Exclude<Pacing, "instant"> = "realistic",
 ): Promise<PlayScript[]> => {
   const scripts: PlayScript[] = [];
-  for (const nth of playUntil(seed, sample).keys()) {
+  for (const [nth, events] of playUntil(seed, sample).entries()) {
     await takeTurn();
-    scripts.push(...filmGame(seed + nth, pacing));
+    scripts.push(...filmGame(seed + nth, pacing, events));
   }
   return scripts;
 };

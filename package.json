@@ -146,6 +146,9 @@
     ],
     "playwright.config.ts": [
       "prettier --write"
+    ],
+    "{.github/**/*.yml,scripts/**/*,package.json,.nvmrc}": [
+      "node scripts/commit-checks.mjs --workflows"
     ]
   },
   "browserslist": "> 0.5%, last 2 versions, not dead"

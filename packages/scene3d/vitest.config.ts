@@ -25,7 +25,7 @@ export default defineConfig({
       exclude: ["src/**/*.test.ts", "src/**/*.testHelper.ts", "src/**/types.ts"],
       // What the unit tests reach. Raise these when a change adds tests, and never lower them.
       // Integration and browser tests cover much of the drawing code, and have no part in this.
-      thresholds: { lines: 62, functions: 68, branches: 85, statements: 62 },
+      thresholds: { lines: 66, functions: 68, branches: 85, statements: 66 },
     },
   },
 });

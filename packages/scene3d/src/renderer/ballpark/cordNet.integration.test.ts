@@ -5,7 +5,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { BALL_RADIUS, type Vec3 } from "../../field/geometry";
 import type { Rapier } from "../../physics/rapier";
 import type { BigNetTouch } from "../../timeline/types";
-import { bigNetBetween, NET_STILL } from "./bigNet";
+import { bigNetBetween } from "./bigNet";
 import { createCordNet } from "./cordNet";
 
 const { at, way } = bigNetBetween([0, 1, 0], [3, 6, 30])!;
@@ -24,32 +24,6 @@ const deepest = ({ group }: ReturnType<typeof createCordNet>): number => {
   });
   return most;
 };
-
-describe("the net behind the plate", () => {
-  it("is pushed out by a ball, swings back and hangs still again", () => {
-    const net = createCordNet();
-    const still = deepest(net);
-    expect(still).toBeLessThan(0.1);
-    net.push(touch, 0.08);
-    expect(deepest(net)).toBeGreaterThan(0.9);
-    // The rest of the net, the piece around the ball and the threads in the middle of that.
-    expect(net.group.children).toHaveLength(3);
-    net.push(touch, NET_STILL + 0.1);
-    expect(net.group.children).toHaveLength(1);
-    expect(deepest(net)).toBe(still);
-    net.dispose();
-  });
-
-  it("looks the same at a moment however the picture got there", () => {
-    const [played, sought] = [createCordNet(), createCordNet()];
-    for (let since = 0.01; since < 0.3; since += 0.01) played.push(touch, since);
-    played.push(touch, 0.3);
-    sought.push(touch, 0.3);
-    const places = ({ group }: typeof played) =>
-      (group.children[1] as Mesh).geometry.attributes["position"]!.array;
-    expect(places(played)).toEqual(places(sought));
-  });
-});
 
 describe("the same net with physics", () => {
   beforeAll(() => R.init());

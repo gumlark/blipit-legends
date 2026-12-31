@@ -177,11 +177,14 @@ A released number is never used again. Open and installed copies of the game sta
 
 ### What runs on every commit
 
+On a branch from before [#942](https://github.com/gumlark/blipit-legends/pull/942), also in a worktree, Git skips the hook and only prints a hint: join master there before you commit.
+
 The commit hook (`.husky/pre-commit`, which `yarn install` switches on, and lint-staged) works on the files you staged:
 
 1. ESLint and Prettier, which fix what they can.
 2. A type check of the app and of every package that can notice the change. TypeScript remembers the last run in `.cache/types`, so it takes seconds after the first time.
 3. The unit tests that import a changed file, directly or not, in the app and in those packages.
+4. For a workflow, a script or `package.json`: every test of the workflows and scripts.
 
 That is every unit test the change can reach. The hook names the integration tests it leaves out. GitHub runs those once the pull request leaves draft, in checks that block a merge. To run one yourself:
 

@@ -1,8 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { playGame } from "@test/helpers/broadcast";
-
 import { BOOTH_CACHE } from "../../offline/cacheNames";
+import { handInnings } from "../testing/handInnings";
 import { makeNamedMatchup, narrate } from "../testing/transcript";
 import type { BoothLine } from "../types";
 import { createVoiceEngine } from "../voice/index";
@@ -485,18 +484,23 @@ describe("a broadcast spoken from recordings", () => {
   it("never chooses a line that was not recorded, for either announcer", async () => {
     const library = await open();
     const initial = makeNamedMatchup(4);
-    const beats = narrate(playGame(4, initial).events, initial, { library });
+    const beats = narrate(handInnings(initial), initial, { library });
     const lines = beats.flatMap((b) => b.lines);
     expect(lines.length).toBeGreaterThan(100);
-    expect(lines.filter((l) => !l.clips?.length)).toEqual([]);
+    // Only a ruling that has to be heard goes out without one, and is marked: here, a throw to first.
+    const unheard = lines.filter((l) => !l.clips?.length);
+    expect(unheard.filter((l) => !l.unrecorded)).toEqual([]);
+    expect(new Set(unheard.map((l) => l.text))).toEqual(new Set(["Back in time."]));
     expect(new Set(lines.map((l) => l.speaker)).size).toBe(2);
   });
 
   it("still names the players where this style has no recordings", async () => {
     const library = await open();
     const initial = makeNamedMatchup(4);
-    const beats = narrate(playGame(4, initial).events, initial, { library, style: "radio" });
-    expect(beats.flatMap((b) => b.lines).every((l) => !l.clips)).toBe(true);
+    const beats = narrate(handInnings(initial), initial, { library, style: "radio" });
+    const lines = beats.flatMap((b) => b.lines);
+    expect(lines.length).toBeGreaterThan(100);
+    expect(lines.every((l) => !l.clips)).toBe(true);
   });
 
   it("fetches nothing while the announcers are off, and starts when they are turned on", async () => {
@@ -639,7 +643,7 @@ describe("a broadcast spoken from recordings", () => {
   it("never hands the game to another voice when the connection drops half way", async () => {
     const library = await open();
     const initial = makeNamedMatchup(4);
-    const { events } = playGame(4, initial);
+    const events = handInnings(initial);
     const writer = createCommentaryWriter(undefined, library);
     writer.reset(initial);
     const write = (event: (typeof events)[number]) =>
@@ -662,7 +666,7 @@ describe("a broadcast spoken from recordings", () => {
     expect(library.covers("television")).toBe(false);
     const later = events.slice(80).flatMap(write);
     expect(later.length).toBeGreaterThan(5);
-    expect([...before, ...later].filter(({ clips }) => !clips)).toEqual([]);
+    expect([...before, ...later].filter((l) => !l.clips && !l.unrecorded)).toEqual([]);
   });
 
   it("keeps talking in a floating window, when the page itself is hidden", async () => {

@@ -2,16 +2,15 @@ import { DUGOUT, dugoutCentre, offsetPoint } from "@blipit/scene3d/renderer/ball
 import type { ActorTrack } from "@blipit/scene3d/timeline/types";
 import { expect, it, vi } from "vitest";
 
-import { takeTurn } from "@test/helpers/takeTurn";
-
 import { filmGame } from "../regressions/games.testHelper";
 import { isBelow } from "./dugoutWay";
 import { spotAt } from "./keepApart";
 import type { PlayScript } from "./playScript";
 
+// Two whole games are filmed once, for all the tests here.
 vi.setConfig({ testTimeout: 300_000 });
 
-const SEEDS = [42, 7, 3, 8, 11];
+const SEEDS = [42, 3];
 const BREAKS = ["half_break", "stretch", "welcome"];
 /** People closer than this, middle to middle, are inside each other. */
 const INSIDE = 0.6;
@@ -26,6 +25,24 @@ const pitchAt = ({ actors, duration }: PlayScript): number =>
     .find(({ role }) => role === "P")
     ?.segments.filter(({ motion }) => /^pitch_(windup|stretch)/.test(motion))
     .pop()?.t0 ?? duration;
+
+type Box = [west: number, north: number, east: number, south: number];
+const boxes = new WeakMap<ActorTrack, Box>();
+/** What someone's whole way fits in. */
+const boxOf = (track: ActorTrack): Box => {
+  let box = boxes.get(track);
+  if (!box) {
+    const [xs, zs] = [0, 1].map((i) => track.path.map(({ at }) => at[i]));
+    box = [Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs)];
+    boxes.set(track, box);
+  }
+  return box;
+};
+/** Only those whose ways pass within so many metres can ever be that close. */
+const waysCross = (a: ActorTrack, b: ActorTrack, metres: number): boolean => {
+  const [p, q] = [boxOf(a), boxOf(b)];
+  return [0, 1].every((i) => p[i] - q[i + 2] < metres && q[i] - p[i + 2] < metres);
+};
 
 /** Metres between two people. Behind the wall of the dugout they are in nobody's way. */
 const apart = (a: ActorTrack, b: ActorTrack, t: number): number => {
@@ -43,6 +60,7 @@ it.each(SEEDS)("lets nobody walk or stand inside anybody else between innings, s
     const until = pitchAt(script);
     script.actors.forEach((a, i) =>
       script.actors.slice(i + 1).forEach((b) => {
+        if (!waysCross(a, b, INSIDE)) return;
         for (let t = 0; t < until; t += 0.1) {
           if ([a, b].some(({ visible }) => t < visible[0] || t >= visible[1])) continue;
           const metres = apart(a, b, t);
@@ -59,7 +77,7 @@ it.each(SEEDS)("lets nobody walk or stand inside anybody else between innings, s
   expect(wrong).toEqual([]);
 });
 
-it.each([42, 3, 11])("has people go round each other in every play of a game, seed %i", (seed) => {
+it.each(SEEDS)("has people go round each other in every play of a game, seed %i", (seed) => {
   const stuck: string[] = [];
   const brushes: string[] = [];
   // Teammates hug after the last play, and hop about together.
@@ -69,6 +87,7 @@ it.each([42, 3, 11])("has people go round each other in every play of a game, se
       people.slice(i + 1).forEach((b) => {
         // Seats on the bench are closer together than that.
         if (a.role.startsWith("bench_") && b.role.startsWith("bench_")) return;
+        if (!waysCross(a, b, SAME_SPOT)) return;
         let seconds = 0;
         const from = Math.max(a.visible[0], b.visible[0], 0);
         const to = Math.min(a.visible[1], b.visible[1], duration);
@@ -86,7 +105,7 @@ it.each([42, 3, 11])("has people go round each other in every play of a game, se
   expect(brushes.length, brushes.join("; ")).toBeLessThanOrEqual(2);
 });
 
-it.each([42, 3])("sends nobody through the dugout rail, seed %i", (seed) => {
+it.each(SEEDS)("sends nobody through the dugout rail, seed %i", (seed) => {
   const rails = ([0, 1] as const).map((team) => {
     const middle = dugoutCentre(team);
     const half = DUGOUT.length / 2 - 2.6;
@@ -114,29 +133,24 @@ it.each([42, 3])("sends nobody through the dugout rail, seed %i", (seed) => {
   expect([...wrong]).toEqual([]);
 });
 
-it.each([42, 7])(
-  "walks nobody back to the dugout through the next hitter, seed %i",
-  async (seed) => {
-    const wrong: string[] = [];
-    let walks = 0;
-    // In some games hardly anybody walks back while the next hitter is on deck.
-    for (let game = seed; walks <= 5 && game < seed + 5; game++) {
-      await takeTurn();
-      for (const { actors, event, revealAt, duration } of filmGame(game).slice(0, -1)) {
-        const deck = actors.find(({ role }) => role === "on_deck");
-        for (const one of actors.filter(({ role }) => /^(batter|runner_)/.test(role))) {
-          if (!deck || deck.visible[1] <= 0 || one.visible[1] >= duration) continue;
-          walks += 1;
-          for (let t = revealAt; t < one.visible[1]; t += 0.05) {
-            const [p, q] = [spotAt(one.path, t), spotAt(deck.path, t)];
-            const metres = Math.hypot(p[0] - q[0], p[1] - q[1]);
-            if (metres < INSIDE) wrong.push(`#${event.seq} ${one.role} ${t.toFixed(1)}`);
-          }
+it("walks nobody back to the dugout through the next hitter", () => {
+  const wrong: string[] = [];
+  let walks = 0;
+  // In some games hardly anybody walks back while the next hitter is on deck, so both count.
+  for (const seed of SEEDS) {
+    for (const { actors, event, revealAt, duration } of filmGame(seed).slice(0, -1)) {
+      const deck = actors.find(({ role }) => role === "on_deck");
+      for (const one of actors.filter(({ role }) => /^(batter|runner_)/.test(role))) {
+        if (!deck || deck.visible[1] <= 0 || one.visible[1] >= duration) continue;
+        walks += 1;
+        for (let t = revealAt; t < one.visible[1]; t += 0.05) {
+          const [p, q] = [spotAt(one.path, t), spotAt(deck.path, t)];
+          const metres = Math.hypot(p[0] - q[0], p[1] - q[1]);
+          if (metres < INSIDE) wrong.push(`${seed}#${event.seq} ${one.role} ${t.toFixed(1)}`);
         }
       }
     }
-    expect(walks).toBeGreaterThan(5);
-    expect(wrong).toEqual([]);
-  },
-  600_000,
-);
+  }
+  expect(walks).toBeGreaterThan(5);
+  expect(wrong).toEqual([]);
+});

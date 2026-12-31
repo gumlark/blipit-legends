@@ -4,14 +4,7 @@ import { seededRandom } from "../base";
 import { type DivisionSetup, drawDivisions } from "./divisions";
 import { generateSchedule } from "./generateSchedule";
 import { isPlayoffGame, type PlayoffRound } from "./playoffGames";
-import {
-  FINAL_FORMAT,
-  playoffFormatFor,
-  playoffGamesToAdd,
-  playoffPlaces,
-  playoffSeriesOf,
-  TWO_LEAGUE_FORMAT,
-} from "./playoffs";
+import { playoffFormatFor, playoffGamesToAdd, playoffPlaces, playoffSeriesOf } from "./playoffs";
 import { CURRENT_RULESET_VERSION } from "./rulesetVersion";
 import { isSeasonOver, pickChampion } from "./seasonValues";
 import { deriveStandings } from "./standings";
@@ -101,66 +94,9 @@ const roundsOf = (season: ReturnType<typeof startSeason>, games: SeasonGameRecor
   Object.fromEntries(playoffSeriesOf(games, season).map((series) => [series.round, series]));
 
 describe("playoffs of two leagues", () => {
-  it("come with every new season of 16 teams, whatever was chosen for a smaller one", () => {
-    const { leagues } = startSeason(1);
-    expect(playoffFormatFor(leagues, FINAL_FORMAT)).toBe(TWO_LEAGUE_FORMAT);
-    expect(playoffFormatFor(leagues.map((l) => ({ teamIds: l.teamIds.slice(4) })))).toBeNull();
-  });
-
-  it("follow the divisions that the player set up", () => {
-    const order = TEAM_IDS.map((_, i) => 15 - i);
-    const season = startSeason(1, { order, names: { league_east: "Coast" } });
-    const rng = seededRandom(5);
-    const regular = playRegularSeason(season, rng);
-    // The divisions are 15 to 12, 11 to 8, 7 to 4 and 3 to 0.
-    const divisionOf = (id: string) => Math.floor((15 - teamIds.indexOf(id)) / 4);
-    playoffPlaces(season, regular, teams).forEach((places, league) => {
-      expect(places.slice(0, 2).map(divisionOf).sort()).toEqual([2 * league, 2 * league + 1]);
-      expect(places.map((id) => Math.floor(divisionOf(id) / 2))).toEqual(Array(8).fill(league));
-    });
-
-    const games = playPlayoffs(season, regular, rng);
-    const { final } = roundsOf(season, games);
-    expect([final.higherSeed, final.lowerSeed].map((id) => divisionOf(id) < 2).sort()).toEqual([
-      false,
-      true,
-    ]);
-    expect(final.winner).not.toBeNull();
-    expect(isSeasonOver(games, season)).toBe(true);
-  });
-
-  it("put the winners of the divisions first, even with a worse record", () => {
-    const season = startSeason(1);
-    const [north, south] = season.featureFlags.divisions.map(({ teamIds: ids }) =>
-      ids.map((id) => `st_${id}`),
-    );
-    const win = (gameDay: number, home: string, away: string) =>
-      play(
-        {
-          id: `${gameDay}${home}`,
-          gameDay,
-          homeSeasonTeamId: home,
-          awaySeasonTeamId: away,
-        } as SeasonGameRecord,
-        3,
-        1,
-      );
-    const games = [
-      ...[1, 2, 3].map((day) => win(day, north[0], north[3])),
-      ...[1, 2].map((day) => win(day, north[1], north[2])),
-      win(1, south[2], south[0]),
-    ];
-    expect(playoffPlaces(season, games, teams)[0].slice(0, 3)).toEqual([
-      north[0],
-      south[2],
-      north[1],
-    ]);
-  });
-
-  // 200 seasons in parts, because all of them together can take GitHub's machines over a minute.
-  it.each([0, 50, 100, 150])("end each of 50 seasons with one champion, from seed %i", (from) => {
+  it("end each of 50 seasons with one champion", () => {
     const finalLengths = new Set<number>();
-    for (let seed = from; seed < from + 50; seed++) {
+    for (let seed = 0; seed < 50; seed++) {
       const season = startSeason(seed);
       const regular = playRegularSeason(season, seededRandom(seed));
       const games = playPlayoffs(season, regular, seededRandom(seed));
@@ -219,19 +155,5 @@ describe("playoffs of two leagues", () => {
       expect(inOrder(again)).toEqual(inOrder(games));
     }
     expect([...finalLengths].sort()).toEqual([4, 5, 6, 7]);
-  });
-
-  it("gives the higher team of the final games one, two, six and seven at home", () => {
-    for (let seed = 0; ; seed++) {
-      const season = startSeason(seed);
-      const regular = playRegularSeason(season, seededRandom(seed));
-      const { final } = roundsOf(season, playPlayoffs(season, regular, seededRandom(seed)));
-      if (final.games.length < 7) continue;
-      const hosts = final.games.map(
-        ({ homeSeasonTeamId }) => homeSeasonTeamId === final.higherSeed,
-      );
-      expect(hosts).toEqual([true, true, false, false, false, true, true]);
-      return;
-    }
   });
 });

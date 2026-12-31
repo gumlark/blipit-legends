@@ -62,7 +62,7 @@ This holds for every agent, so that the checks stay fast.
 
 GitHub runs a limited number of jobs at once, shared by several repositories.
 
-- Keep a pull request in draft until it is ready to merge. A draft runs lint, unit tests, package tests, types and the build, but no integration tests of the app and broadcast, and no browser tests. So first run the integration tests your change can affect (`node scripts/integration-tests.mjs 1/1 --changed=origin/master`), browser tests and screenshots locally.
+- Keep a pull request in draft until it is ready to merge. A draft runs lint, all unit tests, types and the build, but no integration tests at all, and no browser tests. So first run the integration tests your change can affect (`node scripts/integration-tests.mjs 1/1 --changed=origin/master`), browser tests and screenshots locally.
 - A small piece that is meant for a batch (looks, screens, sounds, documents) points at the batch's branch from the start, so it has no round of its own. Test it locally and have it reviewed all the same.
 - A change to the engine, saves, privacy or the service worker points at `master` and gets a full round of its own before it joins a batch. A fault there has to be easy to pin down.
 - When a pull request joins a batch with others, turn it back into a draft. The batch runs every check. In its last round, start "3D Browser Tests" by hand on its branch as well, and merge once they have passed.

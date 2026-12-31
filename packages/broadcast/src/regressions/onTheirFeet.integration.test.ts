@@ -10,10 +10,12 @@ import { currentMovement } from "@feat/gameplay/engineAdapter/physics";
 import { beforeAll, describe, expect, it } from "vitest";
 
 import { startEngineGame } from "@test/helpers/engine";
+import { recordedPlay } from "@test/helpers/recordedGame";
 import { takeTurn } from "@test/helpers/takeTurn";
 
 import { buildPlayScript } from "../timeline/buildScript";
 import type { PlayScript } from "../timeline/playScript";
+import { samplePair } from "../timeline/samples.testHelper";
 import type { Stage } from "../timeline/stage";
 import { holdsRunner, stageAfter } from "../timeline/stage";
 import { degreesBetween, distance, isShown, jointsOf, label, segmentAt } from "./games.testHelper";
@@ -463,6 +465,53 @@ describe("room at the bags", () => {
   it("whoever takes the ball to a bag himself gets there before he steps off", () => {
     expect(steppingOff.length).toBeGreaterThan(3);
     expect(steppingOff.filter(({ metres }) => metres > 0.9)).toEqual([]);
+  });
+
+  /** Plays in which a runner and somebody in the field come close, with and without positions. */
+  const CLOSE_PLAYS = ["26-56", "37-254", "over-heads-runner", "room-at-bags", "66-36"];
+  const CLOSE_SAMPLES = ["doublePlay", "bunt", "triple", "fieldersChoice"] as const;
+  /** Anybody at all, reaching or not, gets less time this near than the games above allow. */
+  const TOUCHING = 0.45;
+  const PASSING = 0.35;
+
+  it("keeps runners and every fielder out of each other on saved close plays", async () => {
+    const everyFielder = /^(P|C|1B|2B|3B|SS|LF|CF|RF)$/;
+    const plays: [string, PlayEvent[]][] = CLOSE_SAMPLES.map((name) => [name, samplePair(name)]);
+    for (const name of CLOSE_PLAYS) plays.push([name, await recordedPlay(name)]);
+    const crowded: string[] = [];
+    let looked = 0;
+    for (const [name, events] of plays) {
+      let stage: Stage | null = null;
+      for (const event of events) {
+        const script = buildPlayScript(event, {
+          stage,
+          pacing: "realistic",
+          movement: currentMovement,
+        });
+        stage = stageAfter(script);
+        const contact = script.cues.find((c) => c.kind === "sound" && c.sound.startsWith("bat_"));
+        const live = event.kind === "steal" ? script.revealAt - 4 : contact?.t;
+        if (live === undefined || script.revealAt <= live) continue;
+        looked++;
+        const runners = script.actors.filter(({ role }) => RUNNERS.test(role));
+        const fielders = script.actors.filter(({ role }) => everyFielder.test(role));
+        for (const runner of runners)
+          for (const fielder of fielders) {
+            let together = 0;
+            for (let t = live; t < script.revealAt + 1; t += 0.1) {
+              if (!isShown(runner, t) || !isShown(fielder, t)) continue;
+              if (distance(sampleRoot(runner, t).at, sampleRoot(fielder, t).at) < TOUCHING)
+                together += 0.1;
+            }
+            if (together > PASSING)
+              crowded.push(
+                `${name} ${label(script, runner.role, live)} in ${fielder.role} for ${together.toFixed(1)} s`,
+              );
+          }
+      }
+    }
+    expect(looked).toBeGreaterThanOrEqual(plays.length);
+    expect(crowded).toEqual([]);
   });
 });
 
