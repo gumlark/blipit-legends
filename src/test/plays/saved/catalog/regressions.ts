@@ -1,7 +1,7 @@
 import type { Catalog } from "../wanted";
 import { ending } from "../wanted";
 
-/** Plays of the checks in `packages/broadcast/src/regressions`. */
+/** Plays of the 3D package's checks that keep reported faults away. */
 export const CATALOG: Catalog = {
   walks: { from: "playGame", seeds: [42, 43, 44], wanted: ending("walk"), count: 3, leadUp: 1 },
   "dropped-catches": {
