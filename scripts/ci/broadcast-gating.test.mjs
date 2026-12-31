@@ -384,6 +384,37 @@ test("required build accepts only expected coverage skips", () => {
   }
 });
 
+test("a draft runs the quick parts only, and its build can't stand in for the required one", () => {
+  // Leaving draft has to start everything, and a pull request runs the 3D tests only by hand.
+  assert.match(workflow, /^    types: \[opened, synchronize, reopened, ready_for_review\]$/m);
+  assert.doesNotMatch(
+    readFileSync(join(workflows, "playwright-3d.yml"), "utf8").split(/^jobs:$/m)[0],
+    /^  pull_request:/m,
+  );
+  const fill = (expression, github) =>
+    new Function("github", "fromJSON", `return ${expression.replaceAll(".", "?.")}`)(
+      github,
+      JSON.parse,
+    );
+  const unitJob = workflow.split("\n  unit:\n")[1].split("\n  packages:\n")[0];
+  const name = workflow.match(/^  build:\n    name: \$\{\{ (.+) \}\}$/m)[1];
+  for (const [event, draft] of [
+    [{ pull_request: { draft: true } }, true],
+    [{ pull_request: { draft: false } }, false],
+    [{}, false],
+  ]) {
+    for (const job of [unitJob, broadcastJob]) {
+      const exclude = job.match(/^        exclude: >-\n          \$\{\{ (.+) \}\}$/m)[1];
+      const left = fill(exclude, { event }).map(({ part }) => part);
+      assert.deepEqual(
+        broadcastParts(job).filter((part) => !left.includes(part)),
+        draft ? ["counted"] : broadcastParts(job),
+      );
+    }
+    assert.equal(fill(name, { event }) === "build", !draft);
+  }
+});
+
 // GitHub knows a required check by its name alone. A second job of that name counts for it, also
 // when it is skipped, and the pull request then merges without waiting for the tests.
 test("no two jobs have the same name on a pull request", () => {
@@ -391,7 +422,9 @@ test("no two jobs have the same name on a pull request", () => {
   for (const file of readdirSync(workflows)) {
     const [, jobs] = readFileSync(join(workflows, file), "utf8").split(/^jobs:\n/m);
     for (const job of jobs.split(/^(?=  [\w-]+:$)/m).filter((part) => /^  [\w-]/.test(part))) {
-      const name = job.match(/^    name: (.+)$/m)?.[1] ?? job.match(/^  ([\w-]+):/)[1];
+      const written = job.match(/^    name: (.+)$/m)?.[1] ?? job.match(/^  ([\w-]+):/)[1];
+      // The name on anything but a draft.
+      const name = written.replace(/^\$\{\{ .+ \|\| '(.+)' \}\}$/, "$1");
       files.set(name, [...(files.get(name) ?? []), file]);
     }
   }

@@ -7,6 +7,8 @@ on:
   pull_request:
     # No "edited" here: a title or description edit would add an empty run for the same commit,
     # and GitHub then blocks the merge although every required check has passed.
+    # A draft leaves out the long tests, so leaving draft has to start all of them.
+    types: [opened, synchronize, reopened, ready_for_review]
     branches:
       - master
       - next
@@ -110,6 +112,9 @@ jobs:
       fail-fast: false
       matrix:
         part: [counted, long 1/3, long 2/3, long 3/3]
+        # They run once, when the pull request leaves draft.
+        exclude: >-
+          ${{ fromJSON(github.event.pull_request.draft && '[{"part": "long 1/3"}, {"part": "long 2/3"}, {"part": "long 3/3"}]' || '[]') }}
 
     steps:
       - name: Checkout
@@ -320,6 +325,9 @@ jobs:
       max-parallel: 7
       matrix:
         part: [counted, long 1/6, long 2/6, long 3/6, long 4/6, long 5/6, long 6/6]
+        # As above.
+        exclude: >-
+          ${{ fromJSON(github.event.pull_request.draft && '[{"part": "long 1/6"}, {"part": "long 2/6"}, {"part": "long 3/6"}, {"part": "long 4/6"}, {"part": "long 5/6"}, {"part": "long 6/6"}]' || '[]') }}
 
     steps:
       - name: Checkout
@@ -343,7 +351,10 @@ jobs:
           --reporter=default --reporter=github-actions
 
   # The required check. It needs no files, so it takes seconds once the others are done.
+  # On a draft it has another name, because it says nothing about the long tests: if it were called
+  # "build", a pull request that leaves draft could merge before they have run.
   build:
+    name: ${{ github.event.pull_request.draft && 'build (draft, without the long tests)' || 'build' }}
     needs: [unit, packages, select-broadcast, broadcast, engine-coverage-merge]
     # cancelled() refers to the workflow, not needs.*.result. An isolated dependency
     # cancellation still runs this gate and fails its shell checks.

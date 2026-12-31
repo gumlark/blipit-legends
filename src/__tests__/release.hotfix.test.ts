@@ -614,6 +614,48 @@ console.log(JSON.stringify(answer));
         },
       );
 
+      describe("with the 3D tests, which somebody starts by hand on the branch", () => {
+        const byHand = (head: string, runs: Run[], on = "push") => {
+          const { status, stdout } = asking(["tested-in", "playwright-3d.yml"], {}, undefined, {
+            answers: {
+              [`repos/o/r/actions/workflows/playwright-3d.yml/runs?event=workflow_dispatch&head_sha=${head}&per_page=100`]:
+                { workflow_runs: runs.map(({ id, conclusion }) => ({ id, conclusion })) },
+              ...Object.fromEntries(
+                runs.map(({ id, jobs }) => [
+                  `repos/o/r/actions/runs/${id}/jobs?per_page=100`,
+                  { jobs },
+                ]),
+              ),
+            },
+            env: { GITHUB_EVENT_NAME: on },
+          });
+          expect(status).toBe(0);
+          if (stdout) expect(stdout).toBe(`tested-in=${head}\n`);
+          return stdout !== "";
+        };
+        const passes = checks(1, "workflow_dispatch");
+
+        it("names the commit when one run passed", () => {
+          const head = brings();
+          expect(byHand(head, [passes])).toBe(true);
+          expect(byHand(head, [checks(2, "workflow_dispatch", "failure"), passes])).toBe(true);
+          expect(byHand(head, [passes], "workflow_dispatch")).toBe(false);
+        });
+
+        it("names none when it failed, was never started or left its tests out", () => {
+          const head = brings();
+          const skipped = { name: "3D (all)", status: "completed", conclusion: "skipped" };
+          expect(byHand(head, [])).toBe(false);
+          expect(byHand(head, [checks(1, "workflow_dispatch", "failure")])).toBe(false);
+          expect(byHand(head, [{ ...passes, jobs: [passed("needed"), skipped] }])).toBe(false);
+        });
+
+        it("names none when master had something else", () => {
+          const head = brings(() => commit("Else", { "src/else.ts": "else\n" }));
+          expect(byHand(head, [passes])).toBe(false);
+        });
+      });
+
       it("names none for the cut of a release, which can pass without a test", () => {
         git("checkout", "--quiet", "-b", "release/1.2.0");
         expect(run("cut").stderr).toBe("");
