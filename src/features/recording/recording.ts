@@ -62,6 +62,8 @@ export const startRecordingIfAllowed = (): void => {
     if (!event.key || event.key === "blipit:recordingAnswer" || event.key === "blipit:countingOff")
       lookAgain();
   });
+  const reporter = reporterToAsk();
+  if (reporter) reporter.onProfileChange = follow;
   window.addEventListener("online", follow);
   window.addEventListener("offline", follow);
   // Another BlipIt game, on its own address, may have changed the answer meanwhile.
