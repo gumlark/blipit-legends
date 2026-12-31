@@ -25,10 +25,22 @@ export const film = (
   });
 };
 
+const films = new Map<string, PlayScript[]>();
+/** A film of a complete game takes some 25 MB, so a file that plays many games lets go of old ones. */
+const KEPT = 5;
+
+/** The tests of one file get the same film of a game, so don't change anything in it. */
 export const filmGame = (
   seed: number,
   pacing: Exclude<Pacing, "instant"> = "realistic",
-): PlayScript[] => film(playGame(seed).events, pacing);
+): PlayScript[] => {
+  const name = `${seed} ${pacing}`;
+  const scripts = films.get(name) ?? film(playGame(seed).events, pacing);
+  films.delete(name);
+  films.set(name, scripts);
+  if (films.size > KEPT) films.delete(films.keys().next().value!);
+  return scripts;
+};
 
 /** As many complete games as it takes to show `count` of the plays a test is about. */
 export const filmUntil = async (
@@ -37,9 +49,9 @@ export const filmUntil = async (
   pacing: Exclude<Pacing, "instant"> = "realistic",
 ): Promise<PlayScript[]> => {
   const scripts: PlayScript[] = [];
-  for (const events of playUntil(seed, sample)) {
+  for (const nth of playUntil(seed, sample).keys()) {
     await takeTurn();
-    scripts.push(...film(events, pacing));
+    scripts.push(...filmGame(seed + nth, pacing));
   }
   return scripts;
 };

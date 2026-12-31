@@ -11,10 +11,11 @@
  * It prints these outputs. The workflows skip a check only when told to, so if one were missing,
  * the check would run.
  * - docs-only: "true" when there is nothing to test or build.
- * - packages: the packages to check, as arguments for `yarn packages:check`: those that changed and
+ * - packages: the packages whose types to check, as arguments for `yarn packages:typecheck`: those that changed and
  *   those that use them. "none" for none.
- * - unit: which of the app's unit tests run: "all", "changed" (those that import, directly or not,
- *   a file that changed) or "none".
+ * - unit: "all" when the unit tests run, of the app and all packages, or "none".
+ * - integration: which integration tests run: "all", "changed" (those that import, directly or not, a
+ *   file that changed) or "none".
  * - browser: "true" when the browser tests run.
  * - phones: "extra" when they run only on the phones that pull requests leave out, or else "all".
  */
@@ -45,8 +46,14 @@ const PACKAGE_TEST = /\.test\.ts$|^packages\/[^/]+\/vitest\.(config|setup)\.ts$/
 /** Shared by unit tests, also by those of the app and of other packages. */
 const TEST_HELPER = /\.testHelper\.ts$/;
 
-/** Vitest follows imports of these. Anything else in a package may be read in another way. */
-const PACKAGE_CODE = /^packages\/[^/]+\/src\/.+\.(ts|json)$/;
+/**
+ * An integration test sees these only by importing them, so Vitest can tell which tests a change
+ * reaches. Anything else, such as a recording, may be read from the disk.
+ */
+const FOLLOWED = /^(src|packages\/[^/]+\/src)\/.+\.tsx?$/;
+
+/** Set up every test, without being imported by any. */
+const TEST_SETUP = /^(src\/test\/(setup\.ts|helpers\/takeTurn\.ts)|packages\/testing\/)/;
 
 const FOLDER = path.resolve(import.meta.dirname, "../packages");
 
@@ -79,8 +86,19 @@ export const isDocument = (file) =>
   !REPORT_FORM.test(file) &&
   (file.endsWith(".md") || DOCUMENT_FOLDERS.test(file));
 
-const NOTHING = { docsOnly: true, packages: [], unit: "none", browser: false };
+const NOTHING = {
+  docsOnly: true,
+  packages: [],
+  unit: "none",
+  integration: "none",
+  browser: false,
+};
 const EVERYTHING = { packages: PACKAGES, unit: "all", browser: true };
+
+const integrationFor = (file) => {
+  if (/^(e2e|help-site)\//.test(file) || REPORT_FORM.test(file) || isDocument(file)) return "none";
+  return FOLLOWED.test(file) && !TEST_SETUP.test(file) ? "changed" : "all";
+};
 
 /** What one file calls for. A package never imports the app, but the app uses every package. */
 const checksFor = (file) => {
@@ -89,10 +107,9 @@ const checksFor = (file) => {
   const name = file.match(/^packages\/([^/]+)\//)?.[1];
   // A package that is gone can't be checked by itself.
   if (name && !PACKAGES.includes(name)) return EVERYTHING;
-  if (name && PACKAGE_TEST.test(file)) return { packages: [name], unit: "none", browser: false };
+  if (name && PACKAGE_TEST.test(file)) return { packages: [name], unit: "all", browser: false };
   if (name) {
-    const unit = PACKAGE_CODE.test(file) ? "changed" : "all";
-    return { packages: withUsers(name), unit, browser: !TEST_HELPER.test(file) };
+    return { packages: withUsers(name), unit: "all", browser: !TEST_HELPER.test(file) };
   }
 
   if (REPORT_FORM.test(file)) return { packages: [], unit: "all", browser: false };
@@ -114,14 +131,16 @@ const checksFor = (file) => {
   return EVERYTHING;
 };
 
-const UNIT = ["none", "changed", "all"];
+const HOW_MANY = ["none", "changed", "all"];
+const most = (kinds) => HOW_MANY[Math.max(...kinds.map((kind) => HOW_MANY.indexOf(kind)))];
 
 export const whatToCheck = (files) => {
   const checks = files.length > 0 ? files.map(checksFor) : [EVERYTHING];
   return {
     docsOnly: files.length > 0 && files.every(isDocument),
     packages: PACKAGES.filter((name) => checks.some(({ packages }) => packages.includes(name))),
-    unit: UNIT[Math.max(...checks.map(({ unit }) => UNIT.indexOf(unit)))],
+    unit: most(checks.map(({ unit }) => unit)),
+    integration: files.length > 0 ? most(files.map(integrationFor)) : "all",
     browser: checks.some(({ browser }) => browser),
   };
 };
@@ -130,11 +149,13 @@ export const whatToCheck = (files) => {
 export const leftAfter = (files) => {
   const done = whatToCheck(files);
   const packages = PACKAGES.filter((name) => !done.packages.includes(name));
+  // All of them have to pass before a release, so master makes up for the ones left out.
+  const integration = done.integration === "all" ? "none" : "all";
   return {
-    docsOnly: !done.docsOnly && packages.length === 0,
+    docsOnly: !done.docsOnly && packages.length === 0 && integration === "none",
     packages,
-    // Tests of only what changed don't count the coverage.
     unit: done.unit === "all" ? "none" : "all",
+    integration,
     browser: true,
     phones: done.browser ? "extra" : "all",
   };
@@ -166,11 +187,12 @@ const main = () => {
     if (PASSED_ON) return NOTHING;
     return TESTED_IN && files.length > 0 ? leftAfter(files) : whatToCheck(files);
   };
-  const { docsOnly, packages, unit, browser, phones = "all" } = choose();
+  const { docsOnly, packages, unit, integration, browser, phones = "all" } = choose();
   const outputs = [
     `docs-only=${docsOnly}`,
     `packages=${packages.map((name) => `--filter=${MANIFESTS[name].name}`).join(" ") || "none"}`,
     `unit=${unit}`,
+    `integration=${integration}`,
     `browser=${browser}`,
     `phones=${phones}`,
   ].join("\n");

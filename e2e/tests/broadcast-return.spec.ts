@@ -1,6 +1,12 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
 
-import { SOFTWARE_3D, stage, startGameViaPlayBall, waitForPicture } from "../utils/helpers";
+import {
+  skipDrawing,
+  SOFTWARE_3D,
+  stage,
+  startGameViaPlayBall,
+  waitForPicture,
+} from "../utils/helpers";
 
 test.use({
   launchOptions: SOFTWARE_3D,
@@ -49,6 +55,8 @@ test("batting practice gets its picture back", async ({ page }) => {
 });
 
 test("a practice that the phone closed goes on where it was", async ({ page }) => {
+  // About the swings that are kept, which a blank picture counts just as well.
+  await skipDrawing(page);
   await page.addInitScript(() =>
     localStorage.setItem("broadcastSettings", JSON.stringify({ quality: "low" })),
   );

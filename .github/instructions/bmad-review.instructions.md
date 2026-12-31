@@ -40,6 +40,7 @@ Activate only the personas implied by the changed files. Do not activate a perso
 - Prioritize concrete defects and regressions over style opinions.
 - Point to exact file and local context (line numbers) when possible.
 - Flag missing tests when behavior changes.
+- A test is a finding when a unit test loads 3D, physics or whole games, repeats another test, raises a limit or lengthens a wait, or adds to `scripts/unit-tests-with-3d.json` ([`docs/testing.md`](../../docs/testing.md)). So is an `.integration.test.ts` name used to get past the guard.
 - For schema or storage changes, explicitly check migration strategy and backward compatibility.
 - For every UI change, review the [accessibility evidence](../../docs/e2e-testing.md#accessibility-review) for new and returning players on phones and desktops. Include WCAG 2.2 A and AA, keyboard access, focus restoration, touch targets and zoom. Identify any gaps in coverage.
 - If no meaningful issue exists in a lane, skip that lane — do not create filler comments.

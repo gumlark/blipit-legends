@@ -29,7 +29,7 @@ For a change to engine-package odds, run its documented rate and major-league ch
 
 ```bash
 ENGINE_GAMES=1500 yarn workspace @blipit/engine test
-ENGINE_GAMES=1600 yarn test src/features/gameplay/engineAdapter/majors.test.ts
+ENGINE_GAMES=1600 yarn test src/features/gameplay/engineAdapter/majors.integration.test.ts
 ```
 
 Confirm the package layout and test commands in both checkouts. Use the engine tests for league-wide rates and the adapter tests to measure the teams the app generates.

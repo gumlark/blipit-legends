@@ -30,7 +30,7 @@ On the #605 full-roster simulation, 1,000 games used 25 independently generated 
 | One-run games                        | 28.3%   | 27.5% | 38.3%   |
 | Wins by at least five                | 28.1%   | 28.6% | 17.7%   |
 
-For context, home runs (1.14), strikeouts (8.42) and walks (3.62) per team game were inside their current limits. Use the app test because it passes actual league rosters to Rapier. From the repo root run `ENGINE_GAMES=1000 yarn vitest run src/features/gameplay/engineAdapter/majors.test.ts --maxWorkers=1` in a POSIX shell. Record the revision and seeds because subsequent changes can alter results.
+For context, home runs (1.14), strikeouts (8.42) and walks (3.62) per team game were inside their current limits. Use the app test because it passes actual league rosters to Rapier. From the repo root run `ENGINE_GAMES=1000 yarn vitest run src/features/gameplay/engineAdapter/majors.integration.test.ts --maxWorkers=1` in a POSIX shell. Record the revision and seeds because subsequent changes can alter results.
 
 ## Next controlled comparisons
 
@@ -111,7 +111,7 @@ wait "$a" && wait "$b" && wait "$c" &&
   node --import tsx scripts/physics/mergeBalance.ts "$scratch" 1000
 ```
 
-For machine-readable output append `--json` to the merge command. The merge checks source and engine revisions, range coverage, score pairs and margins separately in the two groups. It combines raw observations before deriving rates and standard errors. The printed table marks every raw-band miss. The separate check applies the same uncertainty allowance as `majors.test.ts`, one standard error for 1,000 or more games and three for smaller samples. A completed measurement can report a failed statistical check. The existing acceptance test remains independent.
+For machine-readable output append `--json` to the merge command. The merge checks source and engine revisions, range coverage, score pairs and margins separately in the two groups. It combines raw observations before deriving rates and standard errors. The printed table marks every raw-band miss. The separate check applies the same uncertainty allowance as `majors.integration.test.ts`, one standard error for 1,000 or more games and three for smaller samples. A completed measurement can report a failed statistical check. The existing acceptance test remains independent.
 
 For an interrupted run inspect the completed files, then set `BALANCE_START` and `BALANCE_GAMES` to each missing range. Set `BALANCE_ONLY=matched` or `BALANCE_ONLY=holdout` if only one group is missing it. Leave that variable unset for the normal paired run. Keep the seed array and source unchanged. Files are named `balance-<offset>-<start>.json`, with offsets 0 and 28000 respectively.
 
