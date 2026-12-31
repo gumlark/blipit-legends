@@ -327,7 +327,7 @@ test.describe("A player's screen", () => {
     await expect(help).toBeHidden();
   });
 
-  test("saves a player's appearance and body after a reload", async ({ page }) => {
+  it("saves a player's appearance and body after a reload", async ({ page }) => {
     await openWholeNewTeam(page, "Appearance Team");
     await saveTeam(page);
     await editTeam(page, "Appearance Team");
@@ -380,7 +380,7 @@ test.describe("A player's screen", () => {
     await expect(savedPlayer.getByTestId("player-height")).toHaveText(chosenHeight);
   });
 
-  test("keeps the hair, beard, eyes and nose that were chosen after a reload", async ({ page }) => {
+  it("keeps the hair, beard, eyes and nose that were chosen after a reload", async ({ page }) => {
     await openWholeNewTeam(page, "Bearded Team");
     const player = await openPlayer(page);
     const beards = player.getByRole("radiogroup", { name: "Beard", exact: true });
@@ -655,7 +655,7 @@ test.describe("The team editor on a phone", { tag: "@once-per-engine" }, () => {
 test.describe("Moving players by hand", () => {
   test.use({ viewport: { width: 1280, height: 800 } });
 
-  test("a starter dragged onto the bench trades places with whoever is there", async ({ page }) => {
+  it("a starter dragged onto the bench trades places with whoever is there", async ({ page }) => {
     await openWholeNewTeam(page);
     const lineup = await openRoster(page);
     const bench = page.getByTestId("custom-team-bench-section");
@@ -679,7 +679,7 @@ test.describe("Moving players by hand", () => {
     await expect(bench.getByTestId(names)).toHaveCount(4);
   });
 
-  test("a quick drag moves a hitter on a slow device too", async ({ page, browserName }) => {
+  it("a quick drag moves a hitter on a slow device too", async ({ page, browserName }) => {
     test.skip(browserName !== "chromium", "Only Chrome can be slowed down.");
     await openWholeNewTeam(page);
     const lineup = await openRoster(page);
@@ -696,7 +696,7 @@ test.describe("Moving players by hand", () => {
     await expect(names.nth(2)).toHaveAttribute("id", moved);
   });
 
-  test("the keyboard moves a hitter down the batting order", async ({ page }) => {
+  it("the keyboard moves a hitter down the batting order", async ({ page }) => {
     await openWholeNewTeam(page);
     const lineup = await openRoster(page);
     const names = lineup.getByTestId("custom-team-open-player");

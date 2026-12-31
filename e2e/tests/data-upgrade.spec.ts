@@ -8,8 +8,11 @@ import { importTeamsFixture, resetAppState } from "../utils/helpers";
  * adds that many copies of the first team, to make the upgrade take longer.
  * Returns the original database name and the ids of all teams.
  */
-const downgradeTeams = (page: Page, options: { breakOne?: boolean; copies?: number }) =>
-  page.evaluate(async ({ breakOne = false, copies = 0 }) => {
+const downgradeTeams = async (page: Page, options: { breakOne?: boolean; copies?: number }) => {
+  // The game may still be opening its database. It would upgrade the teams halfway through this,
+  // so do it from a file of the site that runs no code.
+  await page.goto("/robots.txt");
+  return page.evaluate(async ({ breakOne = false, copies = 0 }) => {
     const done = <T>(request: IDBRequest<T>) =>
       new Promise<T>((resolve, reject) => {
         request.onsuccess = () => resolve(request.result);
@@ -72,6 +75,7 @@ const downgradeTeams = (page: Page, options: { breakOne?: boolean; copies?: numb
     target.close();
     return { name, ids: teams.map((team) => String(team.id)).sort() };
   }, options);
+};
 
 /** Repairs the team that `downgradeTeams` broke, as an app version with a fix would cope. */
 const repairTeam = (page: Page) =>
@@ -194,7 +198,7 @@ test.describe("Database upgrades", () => {
     await expect(teamsShown(page).getByText("Visitors")).toBeVisible();
     expect(await present()).toEqual(intact);
     await downgradeTeams(page, { breakOne: true });
-    await page.reload();
+    await page.goto("/teams");
     const erase = page.getByTestId("erase-data");
     await erase.click();
     await expect(page.getByRole("button", { name: "Keep my data" })).toBeFocused();
