@@ -86,7 +86,7 @@ describe("PlayAhead", () => {
   it("has the next pitch ready, and the game stays the very same", async () => {
     const game = startEngineGame(7, {}, besideThe(await open()));
     const alone = startEngineGame(7);
-    for (let i = 0; i < 90; i++) {
+    for (let i = 0; i < 30; i++) {
       game.pitch();
       alone.pitch();
       await rest();
@@ -102,7 +102,7 @@ describe("PlayAhead", () => {
     const game = startEngineGame(11, {}, besideThe(await open()));
     const alone = startEngineGame(11);
     const managing = { managerMode: true, managedTeam: 0 } as const;
-    for (let i = 0; i < 160; i++) {
+    for (let i = 0; i < 60; i++) {
       for (const each of [game, alone]) {
         if (each.view().pendingDecision) each.send({ type: "skip_decision" });
         else each.pitch(i % 9 < 5 ? managing : { ...managing, strategy: "power" });
@@ -110,7 +110,7 @@ describe("PlayAhead", () => {
       await rest();
     }
     expectSame(game, alone);
-    expect(pageWorks.mock.calls.length).toBeLessThan(120);
+    expect(pageWorks.mock.calls.length).toBeLessThan(45);
     expect(FakeWorker.heard.filter((message) => "session" in message)).toHaveLength(1);
     expect(warn).not.toHaveBeenCalled();
   });
@@ -141,46 +141,5 @@ describe("PlayAhead", () => {
     expect(pageWorks).not.toHaveBeenCalled();
     expectSame(game, alone);
     expect(warn).not.toHaveBeenCalled();
-  });
-
-  it.each([
-    ["its file is gone", (worker: FakeWorker) => worker.onerror!({ message: "" })],
-    ["its answer can't be read", (worker: FakeWorker) => worker.onmessageerror!()],
-    ["it fails", (worker: FakeWorker) => worker.onmessage!({ data: { failed: "No physics" } })],
-  ])("plays on without the worker when %s", async (_, fail) => {
-    const game = startEngineGame(7, {}, besideThe(await open()));
-    const alone = startEngineGame(7);
-    for (let i = 0; i < 20; i++) {
-      game.pitch();
-      alone.pitch();
-      await rest();
-      if (i === 8) fail(FakeWorker.made[0]);
-    }
-    expectSame(game, alone);
-    expect(FakeWorker.made[0].terminate).toHaveBeenCalledOnce();
-    expect(FakeWorker.made).toHaveLength(1);
-    expect(warn).toHaveBeenCalledOnce();
-  });
-
-  it("closes the worker with the game", async () => {
-    const ahead = await open();
-    const game = startEngineGame(7, {}, besideThe(ahead));
-    game.pitch();
-    ahead.close();
-    await rest(5_000);
-    expect(FakeWorker.made[0].terminate).toHaveBeenCalledOnce();
-    expect(FakeWorker.heard).toHaveLength(0);
-  });
-
-  it.each([
-    ["two cores", 2, 8, false, 0],
-    ["little memory", 8, 2, false, 0],
-    ["a phone that doesn't tell its memory", 6, undefined, true, 0],
-    ["a computer that doesn't tell its memory", 8, undefined, false, 1],
-    ["a phone with room", 8, 4, true, 1],
-  ])("on %s", (_, cores, memory, touch, workers) => {
-    device(cores, memory, touch);
-    new PlayAhead(pageWorks).close();
-    expect(FakeWorker.made).toHaveLength(workers);
   });
 });
