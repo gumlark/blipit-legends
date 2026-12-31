@@ -62,6 +62,18 @@ describe("the plate umpire brushes home plate", () => {
     }
   });
 
+  it("with a stroke to be heard for each one that is seen", () => {
+    for (const { brushed: brush, cues } of [breaks[0], ...midInning.slice(0, 4)]) {
+      if (!brush) continue;
+      const strokes = cues.flatMap((cue) =>
+        cue.kind === "sound" && cue.sound === "plate_brush" ? [cue.t] : [],
+      );
+      expect(strokes).toHaveLength(6);
+      expect(strokes[0]).toBeCloseTo(brush.from);
+      expect(strokes.at(-1)).toBeLessThan(brush.until);
+    }
+  });
+
   it("without holding up the game", () => {
     // He is done long before the hitter is ready.
     for (const { brushed: brush, thrownAt } of midInning)

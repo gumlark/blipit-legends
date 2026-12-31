@@ -325,7 +325,7 @@ const STROKES: readonly (readonly [x: number, z: number])[] = [
 ];
 const BEAT = 0.3;
 /** Seconds into it at which he brushes, and holds the brush, which comes out of his ball bag. */
-export const BRUSHES = { from: 1.35, until: 1.35 + STROKES.length * BEAT } as const;
+export const BRUSHES = { from: 1.35, until: 1.35 + STROKES.length * BEAT, stroke: BEAT } as const;
 /** The middle of what he sweeps, from his feet and in his own direction. */
 export const SWEEPS_AT = { x: -0.105, z: 0.41 } as const;
 export const HOLDS_BRUSH = { from: 0.45, until: BRUSHES.until + 0.95 } as const;

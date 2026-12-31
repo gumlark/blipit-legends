@@ -269,6 +269,7 @@ export type SoundId =
   | "basket_knock"
   | "ball_knock"
   | "slide"
+  | "plate_brush"
   | "run_steps"
   | "bat_drop"
   | "pitch_effort"

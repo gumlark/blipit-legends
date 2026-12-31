@@ -1,4 +1,4 @@
-import type { GroundPoint } from "@blipit/scene3d/field/geometry";
+import type { GroundPoint, Vec3 } from "@blipit/scene3d/field/geometry";
 import {
   distance,
   dugoutDoor,
@@ -9,6 +9,7 @@ import {
   yawToward,
 } from "@blipit/scene3d/field/geometry";
 import { getMotionExit, getMotionInfo, slideSeconds, turnSeconds } from "@blipit/scene3d/motion";
+import { BRUSHES } from "@blipit/scene3d/motion/clips/betweenField";
 import type { Cosmetic } from "@blipit/scene3d/timeline/cosmetic";
 import { cosmeticFor } from "@blipit/scene3d/timeline/cosmetic";
 import { turnBy } from "@blipit/scene3d/timeline/sampling";
@@ -247,6 +248,10 @@ const backToPost = (from: GroundPoint, to: GroundPoint, seconds: number): Ground
 /** Where the plate umpire waits until the boxes are chalked. */
 const ASIDE: GroundPoint = [-2, 4.6];
 
+/** A small brush is only there for whoever listens for it, between the crowd and the organ. */
+const BRUSH_HEARD = 0.16;
+const ON_PLATE: Vec3 = [0, 0.05, -0.215];
+
 /**
  * The crew, on the way back to their posts from wherever the last play took them. Returns when the
  * plate umpire has his mask on again, if he had it off. With `waits` the next pitch does so for him.
@@ -305,6 +310,9 @@ export const addUmpires = (
           : null;
       if (swept) {
         draft.brushed = swept.brushed;
+        const { from, until } = swept.brushed;
+        for (let t = from; t < until - 1e-3; t += BRUSHES.stroke)
+          draft.sound(t, "plate_brush", ON_PLATE, BRUSH_HEARD);
         actor.track.equipment = { ...actor.track.equipment, tool: "brush" };
       }
       const back = swept?.back ?? bring(actor, { at, yaw }, { start, deadline });
