@@ -9,8 +9,11 @@ type Motion = ActorTrack["segments"][number]["motion"];
  * What gets a uniform dirty, and where: `worn` is for knees and hems, `hip` for one side and the
  * seat, `chest` for the front. Nothing else does, so whoever only stood around stays clean.
  */
+const FEET_FIRST = { hip: 0.75, worn: 0.08 };
 const MARKS: Partial<Record<Motion, Partial<Dirt>>> = {
-  slide_feet: { hip: 0.75, worn: 0.08 },
+  slide_feet: FEET_FIRST,
+  slide_hook: FEET_FIRST,
+  slide_popup: FEET_FIRST,
   slide_head: { hip: 0.1, chest: 0.75, worn: 0.08 },
   field_dive: { hip: 0.15, chest: 0.6, worn: 0.08 },
   field_layout: { hip: 0.05, chest: 0.7, worn: 0.08 },
