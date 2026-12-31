@@ -25,7 +25,7 @@ const WAYS = [
   { value: true, label: "Flick" },
   { value: false, label: "Tap" },
 ];
-const TITLES = { help: "Batting help", shared: "Picture and sound" } as const;
+const TITLES = { help: "Batting help", shared: "Picture, sound and captions" } as const;
 
 interface Props {
   /** The picture and sound settings of the 3D game. */
@@ -53,7 +53,7 @@ const PauseMenu: React.FunctionComponent<Props> = (props) => {
   React.useEffect(() => {
     if (focusesFirst) goOn.current?.focus({ preventScroll: true });
   }, [focusesFirst]);
-  const { quality, renderScale } = shared.settings;
+  const { quality, renderScale, captions } = shared.settings;
   const title = page ? TITLES[page] : "Paused";
   const escape = React.useRef(onResume);
   escape.current = page ? () => setPage(null) : onResume;
@@ -137,7 +137,7 @@ const PauseMenu: React.FunctionComponent<Props> = (props) => {
               {
                 name: "shared",
                 title: TITLES.shared,
-                now: `${labelOf(QUALITY_OPTIONS, quality)}, ${renderScale}%`,
+                now: `${labelOf(QUALITY_OPTIONS, quality)}, ${renderScale}%. Captions ${captions ? "on" : "off"}`,
               },
             ]}
             onPage={setPage}

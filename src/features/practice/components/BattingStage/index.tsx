@@ -1,6 +1,6 @@
 import * as React from "react";
 
-import type { Told } from "@blipit/broadcast/booth/practice";
+import { ANNOUNCERS, type Told } from "@blipit/broadcast/booth/practice";
 import LoadingPicture from "@blipit/broadcast/components/LoadingPicture";
 import { useBroadcastSettings } from "@blipit/broadcast/components/settings";
 import { useFullscreen } from "@blipit/broadcast/components/useFullscreen";
@@ -45,6 +45,7 @@ import { ContactMeter, TimingMeter } from "../SwingMeters";
 import Swipe, { type SwipeLine } from "../Swipe";
 import NoPicture from "./NoPicture";
 import {
+  Call,
   Controls,
   Feedback,
   FlickLine,
@@ -217,6 +218,7 @@ const BattingStage: React.FunctionComponent<Props> = ({
   const [picture, setPicture] = useBroadcastSettings();
   const asksForLess = useMediaQuery("(prefers-reduced-motion: reduce)");
   const reducedMotion = asksForLess || picture.motion === "reduce";
+  React.useEffect(() => report.current?.shows(picture.captions), [report, picture.captions]);
   const [laundry] = React.useState(() => new Laundry());
   const looks = React.useMemo(
     () => inOneUniform(teamLooks(games(0, "R").view, saved)),
@@ -241,7 +243,7 @@ const BattingStage: React.FunctionComponent<Props> = ({
     onTold: (told: Told) => report.current?.announced(told),
   };
   const sound = usePracticeSound(identity, paused, visit);
-  const { onHeard, onKnocks, onSwing, onLanded, onSwung, welcomesFor } = sound;
+  const { onHeard, onKnocks, onSwing, onLanded, onSwung, welcomesFor, caption } = sound;
   const onShown = (shown: Outcome, landing: Landing | null) => {
     setShown(true);
     swung(shown, landing);
@@ -494,6 +496,21 @@ const BattingStage: React.FunctionComponent<Props> = ({
     !isAway &&
     (isWide || !hasButton);
   const isHidden = paused || hasFailed;
+  /** The choice of pitches, while it is open, needs the same place. */
+  const showsCall = caption !== null && !isHidden && !isChoosing;
+  /** The words about a hit have the other place, until the next pitch. */
+  const isCallHigh = showsCall && isHit;
+  const call = showsCall && (
+    <Call
+      $larger={picture.captionSize === "larger"}
+      $isHigh={isCallHigh}
+      $button={side}
+      data-testid="practice-caption"
+    >
+      <strong>{ANNOUNCERS[caption.speaker].first}</strong>
+      {caption.text}
+    </Call>
+  );
   const { weather: conditions } = round.game.view;
   const weather = conditions && weatherParts(conditions);
 
@@ -537,12 +554,12 @@ const BattingStage: React.FunctionComponent<Props> = ({
             onChange={(wanted) => choose({ family: wanted })}
           />
         )}
-        {showsKeys && (
+        {showsKeys && (!showsCall || (isWide && !isSideways)) && (
           <KeyLine data-testid="practice-keys">
             Space or click: swing. Hold ↑ or ↓: swing up or down. M: pitches. L: level. P: pause
           </KeyLine>
         )}
-        {showsFlicks && (
+        {showsFlicks && !showsCall && (
           <FlickLine data-testid="practice-flicks">
             Tap: swing. Flick ↑ or ↓: swing up or down
           </FlickLine>
@@ -566,7 +583,9 @@ const BattingStage: React.FunctionComponent<Props> = ({
             <span>{levelWords}</span>
           ) : (
             <>
-              {!isAway && airWords && <span data-testid="practice-weather">{airWords}</span>}
+              {!isAway && !isCallHigh && airWords && (
+                <span data-testid="practice-weather">{airWords}</span>
+              )}
               {/* Sideways the park's own scoreboard is in the picture. */}
               {!isWide && tally.swings > 0 && (
                 <span data-testid="practice-tally">
@@ -576,6 +595,7 @@ const BattingStage: React.FunctionComponent<Props> = ({
               )}
             </>
           )}
+          {isCallHigh && call}
         </Strip>
         <Rail>
           <Tools>
@@ -661,6 +681,7 @@ const BattingStage: React.FunctionComponent<Props> = ({
           </Lesson>
         )}
       </Feedback>
+      {!isCallHigh && call}
       {status.phase === "loading" && !paused && (
         <LoadingPicture
           words={loadingWords(status.progress)}

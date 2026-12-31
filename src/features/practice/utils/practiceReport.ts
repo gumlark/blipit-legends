@@ -34,6 +34,7 @@ export class PracticeReport {
   private seconds = 0;
   private told = "";
   private announcer: Told | "quiet" = "quiet";
+  private captions: "on" | "off" = "on";
   private readonly chosen = new Set<Choice>();
 
   constructor(
@@ -72,6 +73,11 @@ export class PracticeReport {
     if (TOLD.indexOf(told) > TOLD.indexOf(this.announcer)) this.announcer = told;
   }
 
+  /** Whether what Walt says can be read. A report tells how it was last. */
+  shows(captions: boolean): void {
+    this.captions = captions ? "on" : "off";
+  }
+
   /** Each report has one speed, so what was played at the old one goes first. */
   changeSpeed(speed: Speed): void {
     if (speed === this.speed) return;
@@ -86,6 +92,7 @@ export class PracticeReport {
     // Nobody talks at pitching practice, and there is nothing to choose yet.
     const batting: Record<string, string> = {
       announcer,
+      captions: this.captions,
       level_choice: this.chosen.has("level") ? "changed" : "kept",
       pitch_choice: this.chosen.has("pitches") ? "changed" : "kept",
       shortcuts: this.chosen.has("shortcut") ? "used" : "none",

@@ -136,6 +136,88 @@ describe("createPracticeWalt", () => {
     expect(fetched).toContain(speak.mock.calls[0]![0].text);
   });
 
+  describe("captions", () => {
+    beforeEach(() => void vi.useFakeTimers());
+    afterEach(() => void vi.useRealTimers());
+    const texts = (onLine: ReturnType<typeof vi.fn>) =>
+      onLine.mock.calls.map(([line]) => line?.text ?? null);
+
+    it("shows the words for as long as he says them", async () => {
+      const onLine = vi.fn();
+      let finish = () => {};
+      speak.mockReturnValueOnce(new Promise<boolean>((done) => (finish = () => done(true))));
+      const walt = createPracticeWalt({ seed: 1, output: sound("running"), library, onLine });
+      walt.setCaptions(true);
+      walt.swung(LONG_ONE);
+      await vi.advanceTimersByTimeAsync(20_000);
+      const { text } = speak.mock.calls[0]![0];
+      expect(texts(onLine)).toEqual([text]);
+      finish();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(texts(onLine)).toEqual([text, null]);
+    });
+
+    it.each([
+      ["he is turned off", { state: "running", on: false, list: ["a.mp3"] }],
+      ["the browser holds the sound back", { state: "suspended", on: true, list: ["a.mp3"] }],
+      ["there are no recordings", { state: "running", on: true, list: [] }],
+    ] as const)("go on when %s, and stand still in a pause", async (_, { state, on, list }) => {
+      const onLine = vi.fn();
+      const find = () => (list.length ? ["a.mp3"] : null);
+      const ready = vi.fn(() => Promise.resolve());
+      const kept = { ...library, ready, find, all: () => list } as unknown as ClipLibrary;
+      const walt = createPracticeWalt({ seed: 1, output: sound(state), library: kept, onLine });
+      walt.setCaptions(true);
+      ready.mockClear();
+      walt.setOn(on);
+      walt.swung(LONG_ONE);
+      await vi.advanceTimersByTimeAsync(500);
+      expect(texts(onLine)).toEqual([expect.any(String)]);
+      walt.setPaused(true);
+      await vi.advanceTimersByTimeAsync(20_000);
+      expect(onLine).toHaveBeenCalledOnce();
+      walt.setPaused(false);
+      await vi.advanceTimersByTimeAsync(6000);
+      expect(texts(onLine)).toEqual([expect.any(String), null]);
+      expect(speak).not.toHaveBeenCalled();
+      if (!on) expect(ready).not.toHaveBeenCalled();
+      // Without captions there is nothing to do.
+      walt.setCaptions(false);
+      walt.swung(LONG_ONE);
+      await vi.advanceTimersByTimeAsync(6000);
+      expect(onLine).toHaveBeenCalledTimes(2);
+    });
+
+    it("leave the words up when his voice fails, and count them as said", async () => {
+      const onLine = vi.fn();
+      speak.mockResolvedValue(false);
+      const walt = createPracticeWalt({ seed: 1, output: sound("running"), library, onLine });
+      walt.setCaptions(true);
+      walt.swung(LONG_ONE);
+      await vi.advanceTimersByTimeAsync(500);
+      expect(texts(onLine)).toEqual([expect.any(String)]);
+      await vi.advanceTimersByTimeAsync(6000);
+      walt.swung(LONG_ONE);
+      await vi.advanceTimersByTimeAsync(6000);
+      const [first, , second] = texts(onLine);
+      expect(second).not.toBe(first);
+    });
+
+    it("greet whoever plays without sound, and the first pitch waits as long", async () => {
+      const onLine = vi.fn();
+      const walt = createPracticeWalt({ seed: 1, output: () => null, library, onLine });
+      walt.setCaptions(true);
+      walt.setOn(false);
+      walt.welcome(NEW);
+      await vi.advanceTimersByTimeAsync(100);
+      expect(PRACTICE.hello).toContain(texts(onLine)[0]);
+      expect(walt.welcomesFor()).toBeGreaterThan(2);
+      await vi.advanceTimersByTimeAsync(8000);
+      expect(texts(onLine).at(-1)).toBeNull();
+      expect(walt.welcomesFor()).toBe(0);
+    });
+  });
+
   it("fetches the list of recordings ahead, and is silent when it comes too late", async () => {
     let clock = 0;
     vi.spyOn(performance, "now").mockImplementation(() => clock);

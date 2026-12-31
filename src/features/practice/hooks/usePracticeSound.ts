@@ -3,6 +3,7 @@ import * as React from "react";
 import { createStadiumAudio } from "@blipit/broadcast/audio";
 import type { Lasting, StadiumAudio } from "@blipit/broadcast/audio/types";
 import {
+  type BoothLine,
   createPracticeWalt,
   type PracticeSwing,
   type PracticeWalt,
@@ -46,7 +47,7 @@ interface Heard {
 
 /**
  * Pitch, bat and net, as loud as they are in the 3D broadcast, and now and then a word from Walt.
- * No music.
+ * No music. `caption` is what Walt is saying, for whoever wants to read it.
  */
 export const usePracticeSound = (
   identity: string,
@@ -69,6 +70,7 @@ export const usePracticeSound = (
   const knocks = React.useRef(createKnocks());
   const swish = React.useRef<Lasting | null>(null);
   const [settings] = useBroadcastSettings();
+  const [line, setLine] = React.useState<BoothLine | null>(null);
   React.useEffect(() => {
     const created = createStadiumAudio({ identity });
     audio.current = created;
@@ -76,6 +78,7 @@ export const usePracticeSound = (
       seed,
       output: () => created.boothInput(),
       onTold: (told) => reports.current?.(told),
+      onLine: setLine,
     });
     walt.current = talker;
     const unlock = () => void created.unlock();
@@ -98,6 +101,7 @@ export const usePracticeSound = (
       audio.current = null;
       walt.current = null;
       talker.dispose();
+      setLine(null);
       created.dispose();
     };
   }, [identity, seed]);
@@ -108,6 +112,7 @@ export const usePracticeSound = (
     const booth = effectiveVolume(settings, "booth");
     now?.setVolume("booth", booth);
     walt.current?.setOn(booth > 0);
+    walt.current?.setCaptions(settings.captions);
     for (const channel of ["music", "pa"] as const) now?.setVolume(channel, 0);
     now?.setExcitement(0);
   }, [identity, seed, settings]);
@@ -174,5 +179,13 @@ export const usePracticeSound = (
     return seconds;
   }, []);
 
-  return { onHeard, onKnocks, onSwing, onLanded, onSwung, welcomesFor };
+  return {
+    onHeard,
+    onKnocks,
+    onSwing,
+    onLanded,
+    onSwung,
+    welcomesFor,
+    caption: settings.captions ? line : null,
+  };
 };

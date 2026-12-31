@@ -17,6 +17,7 @@ const prepareSounds = vi.fn();
 const playCrowd = vi.fn();
 const walt = {
   ...{ welcome: vi.fn(), welcomesFor: () => 3, swung: vi.fn(), setPaused: vi.fn(), setOn: vi.fn() },
+  setCaptions: vi.fn(),
   dispose: vi.fn(),
 };
 let clock = 0;
