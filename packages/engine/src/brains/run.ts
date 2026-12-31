@@ -2,7 +2,7 @@ import type { Bag, PlayerId, RunIntent } from "../contract";
 import { clamp, hypot } from "../math";
 import { ballAt, crossingFirst, isOnBag, LEG, TICKS } from "../physics";
 import type { FieldView, Reading, Runner } from "./view";
-import { runnerTo } from "./view";
+import { runnerTo, TAG } from "./view";
 
 const GO: RunIntent = { do: "advance" };
 const BACK: RunIntent = { do: "retreat" };
@@ -97,6 +97,9 @@ export const runnerBrain = (
       r.touched < next ||
       (r.touched === next && r.along < (next + 0.2) * LEG && view.intents[r.id]?.do !== "advance"),
   );
+  // A hitter already rounding second can beat the tag at third even if the ball
+  // gets there first. A hitter who pulled up still wants a clear margin.
+  const rounding = me.from === 0 && next === 3 && me.pace > 0.75 * me.speed;
   const spare = read.ballTo(next) - runnerTo(view, me, next);
   // Measured over 280 games: a catch and a tag take time too, so a tie goes to the runner.
   const likely = clamp(0.95 + spare * (spare < 0 ? 2.5 : 0.2), 0.05, 0.98);
@@ -115,7 +118,7 @@ export const runnerBrain = (
         };
   if (me.from === 3 && !careful && !view.caught && pairs && upMiddle)
     return go(Math.max(likely, 0.95));
-  const need = daylight(view, me, next) - view.dares;
+  const need = daylight(view, me, next) - view.dares - (rounding ? TAG : 0);
   if (home) {
     if (careful || blocked || spare <= need) return STAY;
     return go();
@@ -126,5 +129,19 @@ export const runnerBrain = (
   // Past halfway the way back is the longer one.
   const least = now !== "advance" ? need : halfway ? Math.min(need - 0.4, 0) : need - 0.15;
   if (!blocked && spare > least) return go();
+  // Hold the secondary lead until the grounder is actually picked up. Starting
+  // back now would cost the runner a turn-around if it gets through.
+  if (
+    !careful &&
+    batted &&
+    !up &&
+    !view.caught &&
+    me.from !== 0 &&
+    me.touched === me.from &&
+    now !== "advance" &&
+    me.along > me.from * LEG &&
+    me.along - me.from * LEG <= 7
+  )
+    return STAY;
   return BACK;
 };

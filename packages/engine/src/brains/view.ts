@@ -31,6 +31,9 @@ import {
   TURN,
 } from "../physics";
 
+/** Seconds a tag takes longer than touching the bag. */
+export const TAG = 0.2;
+
 /** What anyone on the field can see. No dice, no throw that is about to go wrong. */
 export interface FieldView {
   reference?: ThrowSupport;

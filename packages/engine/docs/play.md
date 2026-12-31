@@ -76,6 +76,8 @@ In a park with a fence of its own and no `layout.sides`, the low foul rails stre
 
 ## The players
 
+A runner can wait off the bag for a grounder to be fielded, then break or retreat. A force and a return after a catch still come first. A batter rounding second at speed weighs the time to apply a tag at third, the same fifth of a second a fielder budgets. A blocked base still stops the attempt. An outfielder's turn builds up over a 28 m chase. The runner and the defender use the same estimate. The minimum time to release a throw is unchanged.
+
 Brains are in `src/brains`. They get a view of the field (`view.ts`) with no dice in it, and nothing that a player couldn't see, such as that a throw is about to go wrong. `readPlay` works out what all of them read from it: who gets to the ball, who covers which bag, who backs up, who takes a relay.
 
 At each decision, `readPlay` gives the defense and runners one estimate. `forecastBall` in `src/physics/track.ts` measures motion over the last 100 ms. A third observation supplies vertical curvature. Its projection follows the current horizontal direction with gravity, drag and estimated lift. It uses the park surfaces for predicted hops, approximating rolling spin from displacement after the first bounce. A throw starts with its intended target. New observations correct the estimate, including sideways drift, unexpected hops and throws that miss their targets.
