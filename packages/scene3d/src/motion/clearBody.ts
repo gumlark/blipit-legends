@@ -39,7 +39,7 @@ const { max, min } = Math;
  * Keeps hands, gloves and forearms out of their owner's body. Movements are made for one slim
  * figure, while players come in many builds and wear loose clothes: the same hand position that
  * hangs beside a slim hip is inside a bigger one. The outline is measured on the player models
- * (`bodyOutline.test.ts`), so it is known here without loading them.
+ * (`bodyOutline.integration.test.ts`), so it is known here without loading them.
  */
 export type HandWear = "bare" | "glove" | "mitt" | "first";
 export interface Clothed {

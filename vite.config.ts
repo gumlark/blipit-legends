@@ -218,6 +218,7 @@ export default defineConfig(({ mode }) => ({
       "@blipit/testing/setup/react-global",
       "@blipit/testing/setup/crypto-subtle",
       "./test/setup.ts",
+      "./test/no3D.ts",
     ],
     coverage: {
       provider: "v8",

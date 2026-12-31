@@ -45,9 +45,9 @@ the regular glove's turns. It needs Node, the repo's Rapier dependency and the
 Python geometry packages above, but can run without Blender.
 
 After changing a shape, format `src/renderer/characters/gloves.json` with Prettier.
-From `packages/scene3d`, run `yarn vitest run src/renderer/characters/bodyOutline.test.ts -u`
+From `packages/scene3d`, run `yarn vitest run src/renderer/characters/bodyOutline.integration.test.ts -u`
 and inspect the changed hand points in `src/motion/bodyOutline.json`. Then run
-`yarn vitest run bodyOutline.test.ts gloves.test.ts UniformGeometry.test.ts characters.test.ts`
+`yarn vitest run bodyOutline.integration.test.ts gloves.integration.test.ts UniformGeometry.integration.test.ts characters.integration.test.ts`
 without updating snapshots. From `scripts/characters/mitts`, run
 `$P -m unittest test_mitts` to check the packed shells at the recorded grips and
 in between. For the studio views use `$P review_mitts.py /path/to/original-characters`
@@ -89,7 +89,7 @@ Delete `$W/ao.npz` after moving a surface without changing its vertex count, so 
 | `people.py`                                             | Collar, arms, hands, cap, helmet, faces, beards                                                             |
 | `glb.py`, `build.py`                                    | Quantized, meshopt-compressed GLB files                                                                     |
 
-After building faces with `people.py`, run `python necks.py` and then `python sideburns.py`, with the names of the new ones: `python necks.py male-adult-04`. Without names they do all, so never run them without names on files that are done already. The photographs end at a collar, and leave bare skin between ear and sideburn. The first gives everybody a whole neck in his own skin, and writes the color of his arms (`arms` in `people.json`). The second lets his own hair run down along the ear of the model. Both need only NumPy and Pillow. `photographs.test.ts` checks every face.
+After building faces with `people.py`, run `python necks.py` and then `python sideburns.py`, with the names of the new ones: `python necks.py male-adult-04`. Without names they do all, so never run them without names on files that are done already. The photographs end at a collar, and leave bare skin between ear and sideburn. The first gives everybody a whole neck in his own skin, and writes the color of his arms (`arms` in `people.json`). The second lets his own hair run down along the ear of the model. Both need only NumPy and Pillow. `photographs.integration.test.ts` checks every face.
 
 After adding or changing a face, run `python brows.py /tmp/brows.jpg` from this folder. It finds the eyebrows for `features/brows.json` and needs only NumPy and Pillow. Look at the picture: the lines must enclose every eyebrow.
 
@@ -100,7 +100,7 @@ After adding or changing a face, run `python brows.py /tmp/brows.jpg` from this 
 - `build.py` reads the finger joints from `rig.json`, which `people.py` writes after it. When the hand itself changes, run the full `build.py` again after `people.py`. Regenerating the turns also needs Node and the repository's installed packages for Rapier.
 - How it shuts comes from Rapier. `fold.mjs` gives every joint stiff plates cut out of the drawn model, holds a ball in the pocket and pulls. The plates stop at the ball and at each other, so the finger side comes to lie on the thumb side, and the fielder's separate fingers don't pass through each other. A glove shuts the same way each time, so eight moments of that run are stored and `rig.ts` blends between them; no game runs physics for it. Live, one glove would cost about a millisecond a step on a desktop computer.
 - The scanned glove shares the web with the palm (`WEB`). The sewn mitts use `mounts` in `mitts/poses.py` to blend neighboring fingers. Crossbar has ten ties in the two windows at near and middle distance. Far keeps the windows. The two smaller meshes simplify the inside of the wrist.
-- `GLOVE_POCKET` in `src/motion/skeleton.ts` is where the ball lies in all three when shut. `gloves.test.ts` measures it, so run that after any change here.
+- `GLOVE_POCKET` in `src/motion/skeleton.ts` is where the ball lies in all three when shut. `gloves.integration.test.ts` measures it, so run that after any change here.
 - The scan carries its maker's name, a signature and a badge. `plain` in `scans.py` takes them off. Look at the heel, the palm and the outside of the thumb after a change.
 - The spare gloves in the dugout lie on points measured on the model (`shelfGloves.ts`), so a new shape needs new angles there.
 

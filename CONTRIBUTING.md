@@ -59,6 +59,14 @@ yarn test:e2e       # Playwright E2E tests across 8 projects
 
 Run `yarn lint:fix && yarn format` to auto-fix import order and Prettier issues before checking lint.
 
+## Writing tests
+
+- Start with a unit test. Mock 3D, Rapier, whole games, the database and sound.
+- A test that needs real parts is named `*.integration.test.ts`. Don't use the name to get past the guard. Draw 3D only in browser tests.
+- Search for an existing test before you add one, and share played games.
+- Never add a longer wait or a looser limit.
+- Break the code once and see the new test fail. All the rules: [`docs/testing.md`](docs/testing.md).
+
 ---
 
 ## Code organization
@@ -100,6 +108,7 @@ What needs more room, such as how a rule is worked out, goes into a `docs/` fold
 | [`docs/style-guide.md`](docs/style-guide.md)                                                                                                                                                                                           | Before adding or changing any UI element, color, font size, or button variant                                             |
 | [`docs/architecture.md`](docs/architecture.md)                                                                                                                                                                                         | For how the parts fit together, and before touching routes, auto-play, Manager Mode, packages, or the notification system |
 | [`docs/rxdb-persistence.md`](docs/rxdb-persistence.md)                                                                                                                                                                                 | Before changing any RxDB schema, collection, or persistence logic                                                         |
+| [`docs/testing.md`](docs/testing.md)                                                                                                                                                                                                   | Before writing or changing any test                                                                                       |
 | [`docs/e2e-testing.md`](docs/e2e-testing.md)                                                                                                                                                                                           | Before writing or changing E2E tests, fixtures, or visual snapshots                                                       |
 | [`packages/engine`](packages/engine/README.md), [`packages/league`](packages/league/README.md), [`packages/physics`](packages/physics/README.md), [`packages/scene3d`](packages/scene3d/README.md), [`help-site`](help-site/README.md) | Before changing or using that part                                                                                        |
 | [`docs/repo-layout.md`](docs/repo-layout.md)                                                                                                                                                                                           | For a full directory tour and path aliases                                                                                |
@@ -168,20 +177,20 @@ A released number is never used again. Open and installed copies of the game sta
 
 ### What runs on every commit
 
-The commit hook (Husky and lint-staged) works on the files you staged:
+The commit hook (`.husky/pre-commit`, which `yarn install` switches on, and lint-staged) works on the files you staged:
 
 1. ESLint and Prettier, which fix what they can.
 2. A type check of the app and of every package that can notice the change. TypeScript remembers the last run in `.cache/types`, so it takes seconds after the first time.
 3. The unit tests that import a changed file, directly or not, in the app and in those packages.
 
-Test files that take GitHub 20 seconds or more, such as those that play whole games, don't run on a commit. The hook prints their names. GitHub runs them on the pull request, in checks that block a merge. To run one yourself:
+That is every unit test the change can reach. The hook names the integration tests it leaves out. GitHub runs those once the pull request leaves draft, in checks that block a merge. To run one yourself:
 
 ```bash
-yarn test src/recover/restoreSeason.test.ts                          # in the app
-yarn workspace @blipit/scene3d test src/timeline/poseBlend.test.ts  # in a package
+yarn test src/recover/restoreSeason.integration.test.ts                          # in the app
+yarn workspace @blipit/scene3d test src/timeline/poseBlend.integration.test.ts  # in a package
 ```
 
-`scripts/slow-unit-tests.json` and `scripts/long-unit-tests.json` list them with their seconds on GitHub. Add a new slow file to the first one; the second also [splits CI's long tests](docs/e2e-testing.md#ci). A file that is in neither runs on every commit. The hook is `scripts/commit-checks.mjs`.
+The hook is `scripts/commit-checks.mjs`. What makes a test one or the other: [docs/testing.md](docs/testing.md).
 
 ---
 

@@ -6,61 +6,41 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
-import { vitestArguments } from "../broadcast-tests.mjs";
-import { split } from "../unit-tests.mjs";
+import { FOLDERS, listFiles, readSeconds, split, vitestRuns } from "../integration-tests.mjs";
 import { expectedPlaywrightReports } from "./validate-playwright-reports.mjs";
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
 const workflows = join(root, ".github/workflows");
 const workflow = readFileSync(join(workflows, "ci.yml"), "utf8");
-const broadcastJob = workflow.split("\n  broadcast:\n")[1].split("\n  # The required check.")[0];
 const browserWorkflow = readFileSync(join(workflows, "playwright-e2e.yml"), "utf8");
 const browserJob = browserWorkflow.split("\n  e2e:\n")[1].split("\n  again:\n")[0];
 
-const broadcastParts = (job = broadcastJob) => {
-  const matrix = job.match(/^      matrix:\n([\s\S]*?)^    steps:/m)?.[1];
-  assert.ok(matrix, "broadcast matrix is missing");
-  const entries = matrix.match(/^ +part:\s*\[([^\]]*)\]/m)?.[1];
-  assert.ok(entries, "broadcast matrix.part must be a YAML flow list");
-  return entries
-    .split(",")
-    .map((part) => part.trim())
-    .filter(Boolean);
-};
+const integrationJob = workflow
+  .split("\n  integration:\n")[1]
+  .split("\n  # The coverage limits")[0];
 
-test("CLI shards select current listed files once and counted excludes those same files", () => {
-  const listed = Object.keys(
-    JSON.parse(readFileSync(join(root, "scripts/long-unit-tests.json"), "utf8")),
-  )
-    .filter((file) => file.startsWith("packages/broadcast/"))
-    .map((file) => file.slice("packages/broadcast/".length))
-    .sort();
-  const parts = broadcastParts();
-  assert.equal(parts.filter((part) => part === "counted").length, 1);
-  const shards = parts.filter((part) => part.startsWith("long "));
-  const parsed = shards.map((part) => {
-    const match = part.match(/^long (\d+)\/(\d+)$/);
-    assert.ok(match, `invalid broadcast matrix part: ${part}`);
-    return { part, index: Number(match[1]), count: Number(match[2]) };
-  });
-  const count = parsed[0]?.count;
-  assert.ok(count > 0);
-  assert.ok(parsed.every(({ count: shardCount }) => shardCount === count));
+const integrationParts = () =>
+  integrationJob
+    .match(/^        part: \[(.+)\]$/m)[1]
+    .split(",")
+    .map((part) => part.trim());
+
+test("the parts run every integration test once, and take about as long as each other", () => {
+  const parts = integrationParts();
   assert.deepEqual(
-    parsed.map(({ index }) => index).sort((a, b) => a - b),
-    Array.from({ length: count }, (_, index) => index + 1),
+    parts,
+    parts.map((_, index) => `${index + 1}/${parts.length}`),
   );
-  const selected = parsed.flatMap(({ part, index, count: shardCount }) => {
-    const files =
-      vitestArguments(["long", `${index}/${shardCount}`, "--coverage"])?.slice(1, -1) ?? [];
-    assert.ok(files.length > 0, `${part} selects no files`);
-    return files;
-  });
-  assert.deepEqual(selected.sort(), listed);
-  const excluded = vitestArguments(["counted", "--coverage"])
-    .filter((arg) => arg.startsWith("--exclude="))
-    .map((arg) => arg.slice("--exclude=".length));
-  assert.deepEqual(excluded.sort(), listed);
+  const seconds = readSeconds();
+  const selected = parts.map((part) =>
+    Object.entries(vitestRuns([part])).flatMap(([name, [, ...files]]) =>
+      files.map((file) => `${FOLDERS[name].root}${file}`),
+    ),
+  );
+  assert.deepEqual(selected.flat().sort(), listFiles());
+  const totals = selected.map((files) => files.reduce((sum, file) => sum + seconds[file], 0));
+  // One file can force a part longer than the others. Past a fifth, split that file or add a part.
+  assert.ok(Math.max(...totals) <= Math.min(...totals) * 1.2, totals.join(", "));
 });
 
 test("historical rounded averages improve held-out balance without changing historical test work", () => {
@@ -77,9 +57,7 @@ test("historical rounded averages improve held-out balance without changing hist
   );
   const original = Object.fromEntries(Object.entries(seconds).map(([file, [old]]) => [file, old]));
   const previous = split(original, 12);
-  const current = Array.from({ length: 12 }, (_, i) =>
-    vitestArguments(["long", `${i + 1}/12`, "--coverage"], proposed).slice(1, -1),
-  );
+  const current = split(proposed, 12);
   assert.deepEqual(current.flat().sort(), Object.keys(original).sort());
   for (const sample of [1, 2, 3]) {
     const totals = (parts) =>
@@ -92,9 +70,9 @@ test("historical rounded averages improve held-out balance without changing hist
 });
 
 test("one ready PR cannot block another PR or master on a shared shard", () => {
-  for (const [source, job, prefix, size] of [
-    [workflow, broadcastJob, "ci-", 7],
-    [browserWorkflow, browserJob, "playwright-e2e-", 11],
+  for (const [source, job, prefix] of [
+    [workflow, integrationJob, "ci-"],
+    [browserWorkflow, browserJob, "playwright-e2e-"],
   ]) {
     // A run may supersede its own stale revision. Independent runs share only runner capacity.
     assert.match(source, /^  push:\n    branches:\n      - master$/m);
@@ -103,9 +81,8 @@ test("one ready PR cannot block another PR or master on a shared shard", () => {
     assert.match(group, /github\.ref/);
     assert.doesNotMatch(job, /^    concurrency:/m);
     assert.match(job, /^      fail-fast: false$/m);
-    assert.equal(Number(job.match(/max-parallel: (\d+)/)?.[1]), size);
   }
-  assert.equal(new Set(broadcastParts()).size, 7);
+  assert.match(browserJob, /max-parallel: 11$/m);
   assert.match(browserJob, /^    needs: \[select-browser\]$/m);
   assert.match(browserJob, /^    if: \$\{\{ !cancelled\(\) && /m);
   assert.match(
@@ -203,7 +180,7 @@ test("the checks that master asks for by name fail when any part of the browser 
 });
 
 test("jobs time out and retain all merge inputs for retries", () => {
-  for (const job of [broadcastJob, browserJob]) assert.match(job, /^    timeout-minutes: 45$/m);
+  for (const job of [integrationJob, browserJob]) assert.match(job, /^    timeout-minutes: 45$/m);
   assert.match(browserJob, /retention-days: 30/);
   assert.match(browserWorkflow, /select-browser:\n[\s\S]*?run: node scripts\/what-to-check\.mjs/);
   assert.match(
@@ -264,122 +241,40 @@ test("required build condition models workflow cancellation, not dependency canc
   }
 });
 
-test("broadcast selection runs for missing or matching package filters", () => {
-  const script = scriptAfter("Select broadcast tests");
-  const dir = mkdtempSync(join(tmpdir(), "broadcast-gating-"));
-  try {
-    for (const [packages, expected] of [
-      ["", "true"],
-      ["none", "false"],
-      ["--filter=@blipit/league", "false"],
-      ["--filter=@blipit/league --filter=@blipit/broadcast", "true"],
-      ["--filter=@blipit/broadcast-extra", "false"],
-    ]) {
-      const output = join(dir, `${expected}-${packages.length}`);
-      const result = run(script, { PACKAGES: packages, GITHUB_OUTPUT: output });
-      assert.equal(result.status, 0, result.stderr);
-      assert.equal(readFileSync(output, "utf8").trim(), `needed=${expected}`);
-    }
-  } finally {
-    rmSync(dir, { recursive: true });
-  }
-});
-
-test("engine coverage sharding follows package selection", () => {
-  const script = scriptAfter("Select engine coverage shards");
-  const dir = mkdtempSync(join(tmpdir(), "engine-coverage-selection-"));
-  try {
-    for (const [packages, expected] of [
-      ["", "true"],
-      ["none", "false"],
-      ["--filter=@blipit/league", "false"],
-      ["--filter=@blipit/engine", "true"],
-      ["--filter=@blipit/engine --filter=@blipit/broadcast", "true"],
-      ["--filter=@blipit/engine-extra", "false"],
-    ]) {
-      const output = join(dir, `${expected}-${packages.length}`);
-      const result = run(script, { PACKAGES: packages, GITHUB_OUTPUT: output });
-      assert.equal(result.status, 0, result.stderr);
-      assert.equal(readFileSync(output, "utf8").trim(), `needed=${expected}`);
-    }
-  } finally {
-    rmSync(dir, { recursive: true });
-  }
-});
-
-test("remaining package coverage excludes engine and broadcast only", () => {
-  const script = scriptAfter("Test remaining package coverage");
-  const capture = `yarn() { printf '<%s>\\n' "$@"; }\n${script}`;
-  for (const [packages, expected] of [
-    [
-      "",
-      [
-        "<packages:test:coverage>",
-        "<--filter=!@blipit/broadcast>",
-        "<--filter=!@blipit/engine>",
-      ].join("\n"),
-    ],
-    ["--filter=@blipit/engine", ""],
-    [
-      "--filter=@blipit/engine --filter=@blipit/league",
-      ["<packages:test:coverage>", "<--filter=@blipit/league>"].join("\n"),
-    ],
-    [
-      "--filter=@blipit/broadcast --filter=@blipit/league",
-      ["<packages:test:coverage>", "<--filter=@blipit/league>"].join("\n"),
-    ],
-  ]) {
-    const result = run(capture, { PACKAGES: packages });
-    assert.equal(result.status, 0, result.stderr);
-    assert.equal(result.stdout.trim(), expected);
-  }
-});
-
-test("required build accepts only expected coverage skips", () => {
-  assert.match(
-    workflow,
-    /needs: \[select-broadcast\]\s+if: needs\.select-broadcast\.outputs\.needed == 'true'/,
-  );
-  assert.match(workflow, /engine-coverage-merge/);
+test("the required build accepts a skipped job only when it was meant to be skipped", () => {
+  assert.match(workflow, /^    needs: \[select, unit, integration, coverage, packages\]$/m);
   const script = scriptAfter("The tests and the build have passed");
-  const good = {
-    UNIT: "success",
-    PACKAGES: "success",
+  const pull = {
+    DRAFT: "false",
+    PULL_REQUEST: "true",
+    DOCS_ONLY: "false",
+    UNIT_NEEDED: "all",
+    INTEGRATION_NEEDED: "changed",
     SELECTION: "success",
-    BROADCAST_NEEDED: "false",
-    BROADCAST: "skipped",
-    ENGINE_COVERAGE_NEEDED: "false",
-    ENGINE_COVERAGE: "skipped",
+    UNIT: "success",
+    INTEGRATION: "success",
+    COVERAGE: "skipped",
+    PACKAGES: "success",
   };
+  const skipped = { UNIT: "skipped", INTEGRATION: "skipped", PACKAGES: "skipped" };
+  const none = { UNIT_NEEDED: "none", INTEGRATION_NEEDED: "none", DOCS_ONLY: "true" };
   for (const [overrides, success] of [
-    [{ BROADCAST_NEEDED: "true", BROADCAST: "success" }, true],
-    [{ BROADCAST_NEEDED: "false", BROADCAST: "skipped" }, true],
-    [{ ENGINE_COVERAGE_NEEDED: "true", ENGINE_COVERAGE: "success" }, true],
-    [{ ENGINE_COVERAGE_NEEDED: "true", ENGINE_COVERAGE: "skipped" }, false],
-    [{ ENGINE_COVERAGE_NEEDED: "false", ENGINE_COVERAGE: "success" }, false],
-    [{ ENGINE_COVERAGE_NEEDED: "", ENGINE_COVERAGE: "skipped" }, false],
-    [{ BROADCAST_NEEDED: "true", BROADCAST: "skipped" }, false],
-    [{ BROADCAST_NEEDED: "true", BROADCAST: "cancelled" }, false],
-    [{ BROADCAST_NEEDED: "false", BROADCAST: "failure" }, false],
-    [{ BROADCAST_NEEDED: "", BROADCAST: "skipped" }, false],
-    [
-      {
-        UNIT: "failure",
-        BROADCAST_NEEDED: "false",
-        BROADCAST: "skipped",
-      },
-      false,
-    ],
-    [
-      {
-        SELECTION: "failure",
-        BROADCAST_NEEDED: "false",
-        BROADCAST: "skipped",
-      },
-      false,
-    ],
+    [{}, true],
+    [{ DRAFT: "true", INTEGRATION: "skipped" }, true],
+    [{ INTEGRATION_NEEDED: "none", INTEGRATION: "skipped" }, true],
+    [{ UNIT_NEEDED: "none", UNIT: "skipped" }, true],
+    [{ ...skipped, ...none }, true],
+    [{ PULL_REQUEST: "false", COVERAGE: "success" }, true],
+    [{ PULL_REQUEST: "false" }, false],
+    // The selection didn't say anything.
+    [{ ...skipped, UNIT_NEEDED: "", INTEGRATION_NEEDED: "", DOCS_ONLY: "" }, false],
+    [{ ...none, ...skipped, SELECTION: "failure" }, false],
+    ...["UNIT", "INTEGRATION", "PACKAGES"].flatMap((job) =>
+      ["failure", "cancelled", "skipped"].map((result) => [{ [job]: result }, false]),
+    ),
+    [{ PULL_REQUEST: "false", COVERAGE: "failure" }, false],
   ]) {
-    const result = run(script, { ...good, ...overrides });
+    const result = run(script, { ...pull, ...overrides });
     assert.equal(result.status === 0, success, JSON.stringify(overrides));
   }
 });
@@ -392,24 +287,19 @@ test("a draft runs the quick parts only, and its build can't stand in for the re
     /^  pull_request:/m,
   );
   const fill = (expression, github) =>
-    new Function("github", "fromJSON", `return ${expression.replaceAll(".", "?.")}`)(
-      github,
-      JSON.parse,
-    );
-  const unitJob = workflow.split("\n  unit:\n")[1].split("\n  packages:\n")[0];
+    new Function("github", `return ${expression.replaceAll(".", "?.")}`)(github);
   const name = workflow.match(/^  build:\n    name: \$\{\{ (.+) \}\}$/m)[1];
+  const condition = integrationJob
+    .match(/^    if: >-\n      (.+)$/m)[1]
+    .replace(/needs\.[\w.-]+/, "needed");
   for (const [event, draft] of [
     [{ pull_request: { draft: true } }, true],
     [{ pull_request: { draft: false } }, false],
     [{}, false],
   ]) {
-    for (const job of [unitJob, broadcastJob]) {
-      const exclude = job.match(/^        exclude: >-\n          \$\{\{ (.+) \}\}$/m)[1];
-      const left = fill(exclude, { event }).map(({ part }) => part);
-      assert.deepEqual(
-        broadcastParts(job).filter((part) => !left.includes(part)),
-        draft ? ["counted"] : broadcastParts(job),
-      );
+    for (const needed of ["all", "changed", "none"]) {
+      const runs = new Function("needed", "github", `return ${condition.replaceAll(".", "?.")}`);
+      assert.equal(runs(needed, { event }), !draft && needed !== "none");
     }
     assert.equal(fill(name, { event }) === "build", !draft);
   }

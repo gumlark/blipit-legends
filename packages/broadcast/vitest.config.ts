@@ -32,6 +32,7 @@ export default defineConfig({
       fromHere("../testing/src/setup/react-global.ts"),
       fromHere("../testing/src/setup/crypto-subtle.ts"),
       fromHere("../../src/test/setup.ts"),
+      fromHere("../../src/test/no3D.ts"),
     ],
     include: ["src/**/*.test.ts", "src/**/*.test.tsx"],
     coverage: {

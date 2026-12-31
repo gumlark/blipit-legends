@@ -8,16 +8,15 @@
  *    learned in `.cache/types`, so only the first run in a copy of the repository is slow.
  * 2. The tests that import a changed file, directly or not, in the app and in those packages.
  *
- * Test files that take GitHub 20 seconds or more are left to GitHub, where they run in a check that
- * blocks a merge, and the hook says which it left out. They are listed with those seconds:
- * `long-unit-tests.json` has the ones that CI also deals out over several machines, and
- * `slow-unit-tests.json` the others. A file that isn't listed runs on every commit.
+ * That is every unit test the change can reach. The integration tests are left to GitHub, where they
+ * run in a check that blocks a merge, and the hook says which it left out.
  */
 import { spawn } from "node:child_process";
-import { mkdirSync, readFileSync } from "node:fs";
+import { mkdirSync } from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 
+import { isIntegration } from "./integration-tests.mjs";
 import { withUsers } from "./what-to-check.mjs";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
@@ -27,14 +26,6 @@ const APP = ".";
 const BROWSER_TESTS = "e2e";
 /** Sets up the tests of the others, and has none of its own. */
 const TEST_SETUP = "packages/testing";
-
-const readSlow = () =>
-  Object.assign(
-    {},
-    ...["long-unit-tests.json", "slow-unit-tests.json"].map((list) =>
-      JSON.parse(readFileSync(path.join(import.meta.dirname, list), "utf8")),
-    ),
-  );
 
 /** The folders whose types a file can break. Those with tests are among them. */
 const foldersFor = (file) => {
@@ -53,9 +44,9 @@ export const checksFor = (files) => {
 };
 
 /** Splits test files, relative to the repository, into those to run now and those left to GitHub. */
-export const splitTests = (tests, slow = readSlow()) => ({
-  now: tests.filter((test) => !(test in slow)),
-  later: tests.filter((test) => test in slow),
+export const splitTests = (tests) => ({
+  now: tests.filter((test) => !isIntegration(test)),
+  later: tests.filter(isIntegration),
 });
 
 const run = (args, options) =>
@@ -102,7 +93,7 @@ const runTests = async (folder, files) => {
       await vitest.runTestSpecifications(found.filter((test) => now.includes(nameOf(test))));
     }
     if (later.length > 0) {
-      console.log(`\nLeft to GitHub, because they are slow:\n  ${later.join("\n  ")}`);
+      console.log(`\nIntegration tests, left to GitHub:\n  ${later.join("\n  ")}`);
     }
     // A file that doesn't even load has no failed tests, but fails itself.
     const failed = vitest.state.getFiles().some(({ result }) => result?.state === "fail");

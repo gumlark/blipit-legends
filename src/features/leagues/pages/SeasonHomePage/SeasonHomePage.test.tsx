@@ -40,7 +40,7 @@ vi.mock("@feat/league/storage/leagueStore", () => ({
 }));
 vi.mock("@feat/leagues/hooks/usePlayoffs", () => ({ usePlayoffs: () => [] }));
 vi.mock("@feat/leagues/storage/keptLeagueGame", () => ({ keptLeagueGame: vi.fn() }));
-// These read the database themselves. LeaguesHubPage.test.tsx shows them on this page for real.
+// These read the database themselves. LeaguesHubPage.integration.test.tsx shows them on this page for real.
 vi.mock("@feat/leagues/components/SeasonRecap", () => ({ default: () => <p>Recap</p> }));
 vi.mock("@feat/leagues/components/LeagueChampions", () => ({ default: () => null }));
 vi.mock("@feat/leagues/utils/leftGames", () => ({ mayReplayLeftGames: vi.fn() }));

@@ -188,7 +188,7 @@ performance win or warrants a backend selector.
    125% → 100% on a paused picture, then repeat during play. Compare the readout with
    the actual WebGL buffer after each draw. Keep the same canvas and camera. Pausing
    holds the same play and time. Changing scale must never blank the field or advance it.
-2. **DPR and limits.** In `hooks/useBroadcastScene.test.ts` and `regressions/picture.test.ts`,
+2. **DPR and limits.** In `hooks/useBroadcastScene.test.ts` and `regressions/picture.integration.test.ts`,
    cover rotation, zoom and moving between DPR 1 and 2 without a CSS resize. Recompute
    from the original preset. Exercise each cap, an already larger baseline and a lost
    context. Keep the user’s percentage across reload, quality changes and Radio.

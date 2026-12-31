@@ -17,10 +17,10 @@ yarn dev:deploy             # build + vite preview
 yarn dev:help               # help site (help-site/) dev server
 yarn build:help             # build the help into public/help/ (yarn build does this too)
 
-yarn test                   # run all unit tests once (Vitest)
-yarn test src/path/file.test.ts   # run a single unit test file
+yarn test                   # run all unit and integration tests once (Vitest)
+yarn test src/path/file.test.ts   # run a single test file
 yarn test -- --watch src/path/file.test.ts  # watch mode
-yarn test:coverage          # unit tests with coverage (90% lines/functions/statements, 80% branches)
+yarn test:coverage          # unit and integration tests with coverage (90% lines/functions/statements, 80% branches)
 
 yarn test:e2e               # build + run 8 normal Playwright projects (2 more are opt-in)
 yarn test:e2e:ui            # Playwright interactive UI
@@ -36,7 +36,7 @@ yarn packages:check         # Type-check and test workspace packages
 yarn check:circular-deps    # Madge circular dependency analysis
 ```
 
-Pre-commit hooks (Husky + lint-staged) auto-run ESLint fix, Prettier, a type check and the quick related tests on staged files. They print the slow tests they leave to GitHub ([details](CONTRIBUTING.md#what-runs-on-every-commit)).
+The pre-commit hook (lint-staged) runs ESLint fix, Prettier, a type check and every unit test that the staged files can reach. It names the integration tests it leaves to GitHub ([details](CONTRIBUTING.md#what-runs-on-every-commit)).
 
 A pull request that changes what players get needs a note in `.changes/`, and never edits the version. Merges go to staging, releases to blipit.net: "Versioning" in `CONTRIBUTING.md`.
 
@@ -49,6 +49,7 @@ Keep releases small and frequent: "Small releases" in [`AGENTS.md`](AGENTS.md#sm
 | `docs/repo-layout.md`                         | Full directory tree, path aliases, feature ownership                                                                                                                                      |
 | `docs/architecture.md`                        | Route architecture, auto-play scheduler, Manager Mode, notifications                                                                                                                      |
 | `docs/rxdb-persistence.md`                    | RxDB setup, schema versioning/migrations, SaveStore/CustomTeamStore APIs                                                                                                                  |
+| `docs/testing.md`                             | **Read before writing a test**: unit, integration or browser test, and the rules that keep the checks fast                                                                                |
 | `docs/e2e-testing.md`                         | Playwright projects, helpers, `data-testid` reference, visual snapshots, CI                                                                                                               |
 | `docs/style-guide.md`                         | **Consult before any new color, font size, or component** — owned by Sally (`bmad-agent-ux-designer`); color palette, typography, breakpoints, all button variants, forms, modals, tables |
 | `packages/*/README.md`, `help-site/README.md` | **Read before changing that package** and keep up to date with it; deeper docs in `packages/*/docs/`                                                                                      |
@@ -132,8 +133,13 @@ For real-world rules, rates, equipment, movement or audio, use [realism research
 
 For gameplay footage, movement, body physics or an independent baseball audit, use the [baseball realism skills](docs/baseball-realism-review.md).
 
-- Unit tests co-located with source files; `@test/testHelpers` for shared setup.
+- Start with a unit test. Mock 3D, Rapier, whole games, the database and sound.
+- A test that needs real parts is named `*.integration.test.ts`. Don't use the name to get past the guard. Draw 3D only in browser tests.
+- Search for an existing test before you add one, and share played games.
+- Never add a longer wait or a looser limit.
+- Break the code once and see the new test fail. All the rules: [`docs/testing.md`](docs/testing.md).
+- Tests sit next to their source files; `@test/testHelpers` for shared setup.
 - E2E tests in `e2e/tests/` use `@playwright/test` against a `vite preview` build (production, not dev server).
-- For RxDB tests: import `fake-indexeddb/auto` at top of file, use `makeSaveStore(_createTestDb(getRxStorageMemory()))`.
+- A test that opens a real database is an integration test. In it, import `fake-indexeddb/auto` at top of file, use `makeSaveStore(_createTestDb(getRxStorageMemory()))`.
 - Visual regression snapshots must be regenerated inside the Playwright Docker container only.
 - Do not use `@vitest/browser` for E2E tests — use Playwright in `e2e/`.
