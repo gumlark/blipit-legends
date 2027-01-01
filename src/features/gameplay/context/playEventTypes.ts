@@ -1,5 +1,6 @@
 import type {
   BallPath,
+  BatInterval,
   Call,
   CheckedSwing,
   EventOf,
@@ -73,6 +74,9 @@ export type RecordedStep = EventOf<
 export type PictureSwing = Exclude<SwingAnswer, { swing: "check" }>;
 
 export interface RecordedPitch {
+  /** Only on transient practice events made with the experimental stroke. */
+  drill?: true;
+  stroke?: readonly BatInterval[];
   flight: PitchFlight;
   call: Call;
   /** Where the bat went and when, or that it was a bunt or a pitch taken. */

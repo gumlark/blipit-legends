@@ -135,6 +135,30 @@ export const Choices = styled.section`
   }
 `;
 
+export const ExperimentalSwing = styled.div`
+  label {
+    display: flex;
+    align-items: center;
+    gap: ${({ theme }) => theme.spacing.sm};
+    min-height: ${({ theme }) => theme.sizes.btnLg};
+    color: ${({ theme }) => theme.colors.textBody};
+    cursor: pointer;
+  }
+
+  input {
+    width: 1.25rem;
+    height: 1.25rem;
+    margin: 0;
+    accent-color: ${({ theme }) => theme.colors.accentPrimary};
+    cursor: pointer;
+  }
+
+  p {
+    margin: 0;
+    color: ${({ theme }) => theme.colors.textMuted};
+  }
+`;
+
 /** The button stays at the bottom of the screen for as long as its own place is below that. */
 export const InReach = styled.div`
   display: flex;

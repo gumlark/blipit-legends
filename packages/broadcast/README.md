@@ -1,5 +1,7 @@
 # `@blipit/broadcast`
 
+For the experimental batting drill the pitch timeline takes the bat intervals from the practice answer. It transforms the moving pivot, axis and spin into the hitter’s frame at the measured hit or scheduled miss. Normal broadcasts carry no drill samples.
+
 The broadcast layer for BlipIt Legends: timeline scripts, director, announcers, stadium audio, UI overlays, and regression coverage for presenting a simulated game in 3D.
 
 Raising binoculars in a seat frames one broadcast picture with two overlapping lenses. The score and controls stay above the rim. The lenses fit above the measured top of the seat picker, including when it sits over only part of an embedded stage.

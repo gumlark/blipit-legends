@@ -67,7 +67,7 @@ const SECTIONS = WOOD.map(([from, to, radius]) => ({
 }));
 
 /** The turn that takes +y onto a direction of length 1. */
-const upright = ({ x, y, z }: Vector) => {
+export const upright = ({ x, y, z }: Vector) => {
   if (y < -0.999999) return { x: 1, y: 0, z: 0, w: 0 };
   const w = Math.sqrt((1 + y) / 2);
   return { x: z / (2 * w), y: 0, z: -x / (2 * w), w };

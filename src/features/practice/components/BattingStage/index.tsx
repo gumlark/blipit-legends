@@ -69,6 +69,7 @@ import { useBattingPicture } from "./useBattingPicture";
 
 interface Props {
   games: PracticeGames;
+  drill?: "active" | "fallback";
   looks: SavedLooks;
   /** The batter's team, whose ballpark it is and whose pitchers throw. */
   hitter: Hitter;
@@ -82,13 +83,14 @@ const TAPS = { lift: "tap_up", level: "tap_straight", low: "tap_down" } as const
 const TURN = 10;
 const BattingStage: React.FunctionComponent<Props> = ({
   games,
+  drill,
   looks: saved,
   hitter,
   progress,
   onLeave,
 }) => {
   const identity = hitter.team.id;
-  const [settings, update] = useBattingSettings();
+  const [settings, update] = useBattingSettings(!!drill);
   const [side] = useButtonSide();
   const [touches] = React.useState(isTouch);
   /** Somebody pressed a key, so there is a keyboard, on a phone too. */
@@ -267,10 +269,10 @@ const BattingStage: React.FunctionComponent<Props> = ({
   latest.current = { settings, onSettled, onShown };
   // After every swing, since nobody is told before a phone closes the page.
   React.useEffect(() => {
-    if (tally.swings === 0) return;
+    if (drill || tally.swings === 0) return;
     const { current: hits } = marks;
     keepProgress(hitter, { tally, marks: hits, swings: swings.current, level: settings.level });
-  }, [hitter, tally, settings.level]);
+  }, [drill, hitter, tally, settings.level]);
   const [arm, setArm] = React.useState(() => armOf(round.picture.script));
   React.useEffect(() => {
     if (!scene) return;
@@ -590,11 +592,16 @@ const BattingStage: React.FunctionComponent<Props> = ({
           <Icon name="back" size={20} /> <Wide>Players</Wide>
         </Tool>
         <Strip data-testid="practice-strip">
+          {drill && (
+            <span role="status">
+              {drill === "active" ? "Experimental swing" : "Standard swing · trial unavailable"}
+            </span>
+          )}
           {!isAway && isStepping ? (
             <span>{levelWords}</span>
           ) : (
             <>
-              {!isAway && !isCallHigh && airWords && (
+              {!drill && !isAway && !isCallHigh && airWords && (
                 <span data-testid="practice-weather">{airWords}</span>
               )}
               {/* Sideways the park's own scoreboard is in the picture. */}
