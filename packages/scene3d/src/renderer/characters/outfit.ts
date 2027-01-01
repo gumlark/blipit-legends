@@ -122,10 +122,11 @@ const pieces = (spec: CharacterSpec, identity: Identity) => {
   else if (spec.head === "mask") kit.push({ part: "catcher_helmet" }, { part: "mask" });
   else if (spec.head === "hockey") kit.push({ part: "hockey_shell" }, { part: "hockey_cage" });
   // The helmet is modelled with its flap on the left.
-  else if (spec.head !== "none")
-    kit.push({ part: spec.head, mirrored: spec.head === "helmet" && spec.earFlap === "r" });
+  else if (spec.head === "helmet") kit.push({ part: spec.head, mirrored: spec.earFlap === "r" });
   if (covered) kit.push({ part: gloveModel(spec.glove), mirrored: gloveOnRight });
   if (spec.catcherGear) kit.push({ part: "chest_protector" }, ...pair("shin_guard"));
+  // Keep the cap last so the hand can lift it without taking the glove out of the draw range.
+  if (spec.head === "cap") kit.push({ part: "cap" });
   return { skin, kit };
 };
 

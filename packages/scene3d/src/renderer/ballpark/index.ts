@@ -50,6 +50,7 @@ type Options =
         flags: NonNullable<Parameters<typeof createFlags>[3]>;
         seat: () => NonNullable<Parameters<typeof createSeats>[3]>;
         spectator: NonNullable<Parameters<typeof createCrowd>[0]["material"]>;
+        flatSpectator: NonNullable<Parameters<typeof createCrowd>[0]["flatMaterial"]>;
         contact: () => Material;
         stadium: SurroundingMaterials & {
           surface: NonNullable<Parameters<typeof createSurfaces>[2]>;
@@ -165,6 +166,7 @@ const assemble = async (
       attendance: options.attendance,
       neighbours: drawing ? undefined : neighbours,
       material: drawing?.spectator,
+      flatMaterial: drawing?.flatSpectator,
       light: atmosphere.stands,
     }),
   );

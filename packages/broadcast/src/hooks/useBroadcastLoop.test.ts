@@ -489,3 +489,33 @@ it("submits the floating picture once even while browser frames are suspended", 
   expect(advance).not.toHaveBeenCalled();
   view.unmount();
 });
+
+it("counts visible batter setup through render completion, excluding loading and pauses", () => {
+  const sample = vi.fn<(now: number, active: boolean) => void>();
+  const { unmount } = start({}, { signal: new AbortController().signal, frameRate: { sample } });
+  shown = { script: {}, time: 0, elapsed: 0 };
+  scene.prepare.mockReturnValueOnce(true);
+  drawFrame();
+  now = 10;
+  drawFrame();
+  now = 20;
+  drawFrame();
+  shown = { script: {}, time: 0, elapsed: 0 };
+  scene.prepare.mockReturnValueOnce(true);
+  scene.render.mockImplementationOnce(() => {
+    now += 60;
+  });
+  now = 30;
+  drawFrame();
+  paused = true;
+  now = 100;
+  drawFrame();
+  expect(sample.mock.calls).toEqual([
+    [0, false],
+    [10, false],
+    [20, true],
+    [90, true],
+    [100, false],
+  ]);
+  unmount();
+});

@@ -491,11 +491,13 @@ export const useBroadcastLoop = (options: LoopOptions): void => {
       if (!document.hidden && !floating && !still && !scene.manualLow)
         scene.measure(seconds, onTime);
       scene.render(shown, camera, still ? 0 : Math.min(elapsed, 0.1), elapsed + unseen);
-      const active = pictured && !still && !floating && !building && !document.hidden;
-      status.frameRate?.sample(now, active);
+      // Keep visible setup delays in the local readout, even when pacing ignores them.
+      const drawn = performance.now();
+      const active = pictured && !still && !floating && !document.hidden;
+      status.frameRate?.sample(drawn, active);
       status.pacing?.sample(
-        performance.now(),
-        active && status.canvas.dataset.webgpuFrame === "complete",
+        drawn,
+        active && !building && status.canvas.dataset.webgpuFrame === "complete",
       );
       elapsed = unseen = 0;
       latest.current.onFrame?.(scene);
