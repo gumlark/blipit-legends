@@ -69,6 +69,29 @@ export const mixFingers = (a: BodyPose, b: BodyPose, w: number): BodyPose["finge
   return [hand(0), hand(1)];
 };
 
+/** The solver treats a missing blade as an ordinary shoulder, and an
+ * unspecified weight on a recorded shoulder as full control. Each foot's
+ * roll already includes that weight in a partially blended pose. */
+export const mixSwing = (a: BodyPose, b: BodyPose, w: number) => {
+  if (!a.blades && !b.blades && !a.rolls && !b.rolls) return;
+  const out: Pick<BodyPose, "blades" | "learned" | "rolls"> = {};
+  if (a.blades || b.blades) {
+    const from = a.blades ? (a.learned ?? 1) * (1 - w) : 0;
+    const to = b.blades ? (b.learned ?? 1) * w : 0;
+    out.learned = from + to;
+    if (a.blades && b.blades && out.learned > 0) {
+      const share = to / out.learned;
+      out.blades = [slerp(a.blades[0], b.blades[0], share), slerp(a.blades[1], b.blades[1], share)];
+    } else out.blades = a.blades ?? b.blades;
+  }
+  if (a.rolls || b.rolls)
+    out.rolls = [
+      lerp(a.rolls?.[0] ?? 0, b.rolls?.[0] ?? 0, w),
+      lerp(a.rolls?.[1] ?? 0, b.rolls?.[1] ?? 0, w),
+    ];
+  return out;
+};
+
 /** Crossfade between two poses that are expressed in the same frame. */
 export const blendPoses = (a: BodyPose, b: BodyPose, weight: number): BodyPose => {
   const w = clamp(weight, 0, 1);
@@ -99,6 +122,7 @@ export const blendPoses = (a: BodyPose, b: BodyPose, weight: number): BodyPose =
     footR: mix(a.footR, b.footR, w),
     footRotL: [angle(a.footRotL[0], b.footRotL[0], w), lerp(a.footRotL[1], b.footRotL[1], w)],
     footRotR: [angle(a.footRotR[0], b.footRotR[0], w), lerp(a.footRotR[1], b.footRotR[1], w)],
+    ...mixSwing(a, b, w),
     footLoose: mixLoose(a, b, w),
     fingers: mixFingers(a, b, w),
     gripL: lerp(a.gripL, b.gripL, w),

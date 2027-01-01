@@ -74,6 +74,48 @@ it("samples the solved wrist path and takes the short turn across the yaw bounda
   expect(blendArms).not.toHaveBeenCalled();
 });
 
+it("shares the recorded shoulders, spine and foot roll through a swing transition in either direction", () => {
+  const other = makePose(1);
+  const recorded: BodyPose = {
+    ...other,
+    blades: [
+      [0, 0, 0, 1],
+      [1, 0, 0, 0],
+    ],
+    learned: 0.6,
+    rolls: [0.4, -0.2],
+  };
+  for (const pose of [blendPoses(other, recorded, 0.25), blendPoses(recorded, other, 0.75)]) {
+    expect(pose.learned).toBeCloseTo(0.15, 10);
+    expect(pose.blades).toEqual(recorded.blades);
+    expect(pose.rolls).toEqual([expect.closeTo(0.1, 10), expect.closeTo(-0.05, 10)]);
+  }
+});
+
+it("turns the shoulders in proportion to the active part of each swing", () => {
+  const flat: BodyPose = {
+    ...makePose(1),
+    blades: [
+      [0, 0, 0, 1],
+      [0, 0, 0, 1],
+    ],
+  };
+  const q = Math.SQRT1_2;
+  const turned: BodyPose = {
+    ...flat,
+    blades: [
+      [0, q, 0, q],
+      [0, -q, 0, q],
+    ],
+    learned: 0.25,
+  };
+  const halfway = blendPoses(flat, turned, 0.8);
+  // At 80% the two recordings contribute equally (0.2 and 0.8 × 0.25).
+  expect(halfway.learned).toBeCloseTo(0.4, 10);
+  expect(halfway.blades?.[0][1]).toBeCloseTo(Math.sin(Math.PI / 8), 8);
+  expect(halfway.blades?.[1][1]).toBeCloseTo(-Math.sin(Math.PI / 8), 8);
+});
+
 it("passes the interpolated body and grip to the arm planner only between poses", () => {
   const a = makePose(0.2);
   const b = { ...makePose(1), gripR: 1, inGlove: 0.8 };
