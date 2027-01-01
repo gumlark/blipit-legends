@@ -40,10 +40,19 @@ for (const from of [1, 3, 5, 7, 9])
 
 // A change to the number of scoring plays can leave too few dirty plates
 // between batters. Keep all of game 15 and add the mid-inning brushes in 17.
+let other: PlayEvent[];
 beforeAll(async () => {
-  const other = await playEngineGame(17);
-  midInning.push(...filmWhere(other, (event) => !startsHalf(event) && isDue(event)));
+  other = await playEngineGame(17);
 });
+// Keep the previous play available for staging. Include extra innings
+// in the last group, and never build the pictures in the simulation hook.
+for (const from of [1, 3, 5, 7, 9])
+  beforeAll(() => {
+    const isNow = ({ inning }: PlayEvent) => inning >= from && (from === 9 || inning < from + 2);
+    midInning.push(
+      ...filmWhere(other, (event) => isNow(event) && !startsHalf(event) && isDue(event)),
+    );
+  });
 
 describe("the plate umpire brushes home plate", () => {
   it("before each half inning after the first, and during one once it is too dirty", () => {
@@ -132,7 +141,8 @@ describe("the plate umpire brushes home plate", () => {
 
   it("out of sight when the wait is cut short", () => {
     for (const script of [breaks[0], midInning.find((one) => one.brushed)!]) {
-      const before = buildPlayScript(events[events.indexOf(script.event) - 1], {
+      const game = events.includes(script.event) ? events : other;
+      const before = buildPlayScript(game[game.indexOf(script.event) - 1], {
         stage: null,
         pacing: "fast",
       });
