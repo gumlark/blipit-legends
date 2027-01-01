@@ -1453,6 +1453,8 @@ Related evidence from [#636 on stadium physics and live player contact](3x-revie
 
 **Cutoff follow-up.** The [initial turn results](../../docs/closer-to-the-majors.md#initial-turn-results) preserved committed runs. Check whether the runner counts the time until a throw hits the ground even when the cutoff man can catch it sooner. [Test a visible forecast](../../docs/closer-to-the-majors.md#the-cutoff-throw) on fixed states, including misses. Use 262e29d77 as the control on the same six development leagues.
 
+**Cutoff replay after the v4.8.0 sync.** None of the 88 advances during a throw to a named receiver had a subsequent throw. Follow the [95-play review plan](../../docs/closer-to-the-majors.md#review-after-the-v480-sync) after glove integration. Recover the original plays and the seven prior tags. Check whether an earlier legal throw could have led to an actual tag. Separate the original decisions from fresh choices. Keep reserved cohorts sealed.
+
 Report remaining misses separately from the historical patch. Require owner review of the replacement comparison. The video study in 18.28 stays separate. Audit ratings after conversion, freeze both builds and compare 12,148 games apiece within 152 groups of 16 clubs with no rematches. Keep the initial 600 and 2,400 games as nested controls on separate seeds. Check mixed strength separately.
 
 The rates of 18.2 and 18.3 were measured apart: 18.2 without the new fielders, 18.3 with made-up batted balls. Now measure them together. Runners also start to choose their own leads (FR-10), because steals can't be tuned without them.
