@@ -58,7 +58,7 @@ Orders need no question. When they work depends on the order:
 
 A manager may replace a pitcher who finished the previous half before that pitcher returns to play. The engine has no warm-up event, so it treats starting the first pitch or pickoff as the return under [Rule 5.10(g)(2)](https://mktg.mlbstatic.com/mlb/official-information/2026-official-baseball-rules.pdf#page=68). The pitcher must finish the first plate appearance, even after a pinch hitter comes in, or end the half. An intentional walk completes the plate appearance. The three-batter minimum still applies if more batters remain. Watching a replay or waiting on a manager decision does not commit the pitcher.
 
-An order that isn't possible comes back as a `refused` event with a reason, and the game goes on.
+A queued order is checked again before use, including after a reload. A bad team number or an unknown player is refused without losing the following orders. An order that isn't possible comes back as a `refused` event with a reason, and the game goes on.
 
 ## The computer's manager
 

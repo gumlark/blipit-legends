@@ -46,6 +46,11 @@ export const pitcherMinimumRemaining = (game: Game, side: Side): number => {
   return Math.max(0, 3 - team.battersFaced);
 };
 
+// A substitution can originate in a saved queue or a manager decision.
+// Only the two team slots can receive a new pitcher.
+const teamForChange = (game: Game, side: Side) =>
+  side === 0 ? game.now.teams[0] : side === 1 ? game.now.teams[1] : undefined;
+
 const newArm = (team: Game["now"]["teams"][number]): void => {
   team.pitches = 0;
   team.thisHalf = 0;
@@ -74,7 +79,8 @@ export const bringIn = (
   by: By,
 ): RefusalReason | null => {
   const { game } = work;
-  const team = game.now.teams[side];
+  const team = teamForChange(game, side);
+  if (!team) return "notAnOption";
   if (has(team.used, on)) return "alreadyUsed";
   if (!has(team.bench, on)) return "notInGame";
   const slot = team.batting.indexOf(out);
@@ -127,7 +133,8 @@ export const changePitcher = (
   by: By,
 ): RefusalReason | null => {
   const { game } = work;
-  const team = game.now.teams[side];
+  const team = teamForChange(game, side);
+  if (!team) return "notAnOption";
   if (has(team.used, on)) return "alreadyUsed";
   if (!has(team.bullpen, on)) return "notInGame";
   if (pitcherMinimumRemaining(game, side)) return "threeBatterMinimum";
@@ -313,6 +320,11 @@ export const applyWaiting = (work: Work): void => {
   const waiting = game.waiting;
   game.waiting = [];
   for (const order of waiting) {
+    // A queue restored from a save may never have passed through takeOrders.
+    if (!isSound(game, order)) {
+      emit(work, { type: "refused", reason: "notAnOption", order });
+      continue;
+    }
     if (order.do === "changePitcher" && batting(game) === order.side) {
       // Someone is batting or running for the pitcher: the new one comes in with the next half.
       if (!isPitcher(game, order.side, game.now.teams[order.side].fielders.P)) {
