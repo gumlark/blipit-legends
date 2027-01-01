@@ -178,17 +178,29 @@ for (const route of ["default", "absent", "rejected"] as const) {
   });
 }
 
+/** Pausing can leave the camera easing into place. Capture only once two
+ * successive pictures agree, including the score and other overlays. */
+async function settledPicture(page: Page, path: string) {
+  let prior: Buffer | undefined;
+  await expect
+    .poll(async () => {
+      const current = await stage(page).screenshot({ path });
+      const settled = prior?.equals(current) ?? false;
+      prior = current;
+      return settled;
+    })
+    .toBe(true);
+}
+
 test("WebGPU device loss preserves the paused game on a fresh canvas", async ({ page }, info) => {
   await prepare(page, "trial");
   await comparisonGame(page);
   const canvas = surface(page);
   await verifyGPU(canvas);
   await skipIntroductions(page);
-  if (process.env.E2E_FIXED_CAMERA) await page.waitForTimeout(1800);
-  else
-    await expect(stage(page).getByTestId("play-announcer")).toHaveText(/\w+\./, {
-      timeout: 60_000,
-    });
+  await expect(stage(page).getByTestId("play-announcer")).toHaveText(/\w+\./, {
+    timeout: 60_000,
+  });
   const button = (name: string) => page.getByRole("button", { name, exact: true });
   await button("Pause").dispatchEvent("click");
   await expect(button("Resume")).toHaveCount(1);
@@ -203,9 +215,8 @@ test("WebGPU device loss preserves the paused game on a fresh canvas", async ({ 
     ]);
   const dimensions = await framing();
   console.log("Paused native and CSS dimensions", dimensions);
-  await page.waitForTimeout(700);
   await verifyGPU(canvas);
-  await stage(page).screenshot({ path: info.outputPath("paused-webgpu.png") });
+  await settledPicture(page, info.outputPath("paused-webgpu.png"));
   const original = await canvas.elementHandle();
   await original!.evaluate((node) => {
     const ctx = (node as HTMLCanvasElement).getContext("webgpu") as unknown as ConfiguredContext;
@@ -219,8 +230,7 @@ test("WebGPU device loss preserves the paused game on a fresh canvas", async ({ 
   expect(await framing()).toEqual(dimensions);
   await expect(button("Resume")).toHaveCount(1);
   expect(await score.innerText()).toBe(before);
-  await page.waitForTimeout(700);
-  await stage(page).screenshot({ path: info.outputPath("paused-webgl.png") });
+  await settledPicture(page, info.outputPath("paused-webgl.png"));
   await button("Resume").dispatchEvent("click");
   await expect(button("Pause")).toHaveCount(1);
   if (!process.env.E2E_FIXED_CAMERA) {
