@@ -2,6 +2,10 @@
 
 Every release of BlipIt Baseball Legends, newest first. Releases began in December 2026.
 
+## 4.5.1
+
+- If you stop recording while offline and close the game, the other open Legends address can finish your request when it reconnects.
+
 ## 4.5.0
 
 - Legends can now count offline play when you reconnect. Count offline play starts on for OKs from December 31, 2026 (UTC) and off for earlier OKs. Change it in Settings.
