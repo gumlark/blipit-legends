@@ -79,6 +79,8 @@ interface MarkedMotion {
   strides?: number;
   /** Seconds of the motion that are left out at its start, for somebody who gets there late. */
   late?: number;
+  /** Recorded time to finish getting up before a carry. */
+  recoverBy?: number;
 }
 
 interface Move {
@@ -377,13 +379,21 @@ export class ActorDraft {
     height,
     strides,
     late = 0,
+    recoverBy,
   }: MarkedMotion): number {
     const info = getMotionInfo(motion, this.params(motion));
     const lead = info.markers[marker] ?? info.duration / 2;
     const t0 = this.offKnees(motion, Math.max(0, at - lead + late));
-    const end = at - lead + info.duration;
+    const recovery = recoverBy !== undefined && recoverBy > at ? recoverBy : undefined;
+    const end = recovery ?? at - lead + info.duration;
     this.interrupt(t0);
     this.push(motion, t0, end, t0 - (at - lead), target);
+    if (recovery !== undefined) {
+      this.track.segments.at(-1)!.recovery = {
+        after: lead,
+        rate: (info.duration - lead) / (recovery - at),
+      };
+    }
     if (running || clear || turn || height || strides)
       this.adjust({ running, clear, turn, height, strides });
     this.finish(motion, { t0, end }, then);

@@ -49,7 +49,7 @@ import {
   turnToReach,
 } from "../motion/reach";
 import { boneLength, boneOffset, REST_SKELETON, type Side, SIDES } from "../motion/skeleton";
-import { solveJoint, solveTorso } from "../motion/solver";
+import { footTurn, solveJoint, solveTorso } from "../motion/solver";
 import type { BodyPose, MotionName } from "../motion/types";
 import type { Quat } from "../motion/types";
 import {
@@ -489,9 +489,52 @@ const wayOf = (
   };
 };
 
+/** A knee can travel along a circle about the hip-to-ankle line.
+ * Keep the hip and cleat where they are. Turn the bend far enough to
+ * leave room for the pant leg, including when he rolls over one knee. */
+const supportKnees = (legs: BodyPose, clearance: number, roll?: { side: Side; weight: number }) => {
+  const rotation = fromYawPitchRoll(legs.pelvisRot);
+  for (const leg of ["l", "r"] as const) {
+    const pole = leg === "l" ? "kneeL" : "kneeR";
+    const hip = add(legs.pelvis, rotate(rotation, boneOffset(REST_SKELETON, `thigh_${leg}`)));
+    const ankle = leg === "l" ? legs.footL : legs.footR;
+    const { joint, bend } = solveJoint(
+      hip,
+      ankle,
+      legs[pole],
+      boneLength(REST_SKELETON, `thigh_${leg}`, `calf_${leg}`),
+      boneLength(REST_SKELETON, `calf_${leg}`, `foot_${leg}`),
+    );
+    // Roll over the throwing knee after a dive. Keeping the same
+    // bend direction throughout the roll avoids a flip under the hips.
+    const rearLeg = roll?.side === leg;
+    const floor = rearLeg ? 0.085 : clearance;
+    if (!rearLeg && joint[1] >= floor) continue;
+    const axis = normalize(sub(ankle, hip));
+    const radius = length(reject(sub(joint, hip), axis));
+    const up = normalize(reject([0, 1, 0], axis));
+    const lateral = cross(axis, up);
+    const rise = clamp(
+      (bend[1] + (floor - joint[1]) / Math.max(radius, 1e-5)) / Math.max(up[1], 1e-5),
+      -1,
+      1,
+    );
+    const reach =
+      (rearLeg ? (leg === "r" ? -1 : 1) : dot(lateral, bend) < 0 ? -1 : 1) *
+      Math.sqrt(1 - rise * rise);
+    const grounded = addScaled(addScaled([0, 0, 0], up, rise), lateral, reach);
+    legs[pole] = rearLeg ? normalize(mix(bend, grounded, roll.weight)) : grounded;
+  }
+  return legs;
+};
+
 /** How far into its motion a segment is. */
-const localTime = ({ t0, offset, rate = 1 }: ActorSegment, t: number): number =>
-  offset + (t - t0) * rate;
+const localTime = ({ t0, offset, rate = 1, recovery }: ActorSegment, t: number): number => {
+  const elapsed = offset + (t - t0) * rate;
+  return recovery && elapsed > recovery.after
+    ? recovery.after + (elapsed - recovery.after) * recovery.rate
+    : elapsed;
+};
 
 const segmentPose = (track: ActorTrack, seg: ActorSegment, t: number, root: Root): BodyPose => {
   if (seg.motion === "slide_head" && seg.returnDive) {
@@ -516,11 +559,32 @@ const segmentPose = (track: ActorTrack, seg: ActorSegment, t: number, root: Root
     const dy = (rest - palmPoint(pose, side)[1]) * weight;
     return { ...pose, [wrist]: add(pose[wrist], [0, dy, 0]) };
   }
-  if (!isLocomotion(seg.motion))
-    return sampleMotion(seg.motion, localTime(seg, t), {
+  if (!isLocomotion(seg.motion)) {
+    const local = localTime(seg, t);
+    const pose = sampleMotion(seg.motion, local, {
       ...seg.params,
       ...watched(seg, root),
     });
+    // The measured recovery keeps the prone pose long after a routine
+    // gather would have ended. The center of the knee is inside the pants.
+    if (seg.recovery && local > seg.recovery.after) {
+      const legs = { ...pose };
+      // As each heel rises the toe can be lower than the ball of the foot.
+      // Sample the stud and the front of the shoe measured from the ankle
+      // on the reference mesh. Keep this work on the recovering legs only.
+      for (const side of SIDES) {
+        const boot = side === "l" ? "footL" : "footR";
+        const turn = footTurn(legs, side, REST_SKELETON);
+        const edge = 0.025 * Math.abs(rotate(turn, [1, 0, 0])[1]);
+        const low =
+          Math.min(rotate(turn, [0, -0.085, 0.155])[1], rotate(turn, [0, -0.048, 0.206])[1]) - edge;
+        const gap = legs[boot][1] + low;
+        if (gap < 0) legs[boot] = add(legs[boot], [0, -gap, 0]);
+      }
+      return supportKnees(legs, 0.14);
+    }
+    return pose;
+  }
   // Poses are for the reference height, so distances are measured in the same units.
   const scale = track.physique.height;
   const pose = sampleMotion(seg.motion, localTime(seg, t), {
@@ -1498,38 +1562,8 @@ const kneeling = (pose: BodyPose, track: ActorTrack, t: number): BodyPose => {
   // The knee sweeps a circle around the hip-to-ankle axis. Rotate the
   // bend to the dirt boundary if a low dive would fold through it.
   if (tuck < 1) {
-    const rotation = fromYawPitchRoll(legs.pelvisRot);
-    for (const leg of ["l", "r"] as const) {
-      const pole = leg === "l" ? "kneeL" : "kneeR";
-      const hip = add(legs.pelvis, rotate(rotation, boneOffset(REST_SKELETON, `thigh_${leg}`)));
-      const ankle = leg === "l" ? legs.footL : legs.footR;
-      const { joint, bend } = solveJoint(
-        hip,
-        ankle,
-        legs[pole],
-        boneLength(REST_SKELETON, `thigh_${leg}`, `calf_${leg}`),
-        boneLength(REST_SKELETON, `calf_${leg}`, `foot_${leg}`),
-      );
-      // Roll over the throwing knee after a dive. Keeping the same
-      // bend direction throughout the roll avoids a flip under the hips.
-      const rearLeg = diving && leg !== support;
-      const floor = rearLeg ? 0.085 : 0.05;
-      if (!rearLeg && joint[1] >= floor) continue;
-      const axis = normalize(sub(ankle, hip));
-      const radius = length(reject(sub(joint, hip), axis));
-      const up = normalize(reject([0, 1, 0], axis));
-      const lateral = cross(axis, up);
-      const rise = clamp(
-        (bend[1] + (floor - joint[1]) / Math.max(radius, 1e-5)) / Math.max(up[1], 1e-5),
-        -1,
-        1,
-      );
-      const reach =
-        (rearLeg ? -side : dot(lateral, bend) < 0 ? -1 : 1) * Math.sqrt(1 - rise * rise);
-      const grounded = addScaled(addScaled([0, 0, 0], up, rise), lateral, reach);
-      const pressure = smooth(clamp01(Math.min(elapsed, gather - elapsed) / 0.055));
-      legs[pole] = rearLeg ? normalize(mix(bend, grounded, pressure)) : grounded;
-    }
+    const weight = smooth(clamp01(Math.min(elapsed, gather - elapsed) / 0.055));
+    supportKnees(legs, 0.05, diving ? { side: right ? "r" : "l", weight } : undefined);
   }
   return {
     ...legs,
