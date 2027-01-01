@@ -122,6 +122,8 @@ Revision 33 records the checked-swing change in #989. Only a ball can lead to a 
 
 The experimental `physics/measuredSwing.ts` consumes a fixed plan in field coordinates. Each interval moves the pivot in metres per second and turns the bat in radians per second. The solver sweeps the ball relative to the moving pivot, then restores world velocity for impact. The flight is available only after the plan is chosen. The game and practice keep their existing swing until the corner review and gameplay checks pass.
 
+In this experiment `physics/batProfile.ts` uses the same radii and cupped end as the 3D mesh. A test checks every station against `turnedBat.ts`. The unscaled mesh runs from −75 to +775.5 mm relative to the lower hand. The sweep puts those stations on the 860 mm physics bat by multiplying distance from the knob by 860/850.5. The live mesh still follows player scale. The first 200 mm are excluded from scoring a blow. At a confirmed closing contact, Rapier solves the impulse using the whole bat’s mass, centre and inertia. The current live capsule approximation and the offline hand and grip model are unchanged.
+
 Revision 34 on `next` adds player weight, footing and collisions to live plays. A change in the path to a base or the time a fielder gets there can change an out. Format 2 keeps the original plays and starting revision. Resuming a game adds 34 to `continuedBy` once, including for games from the earlier preview on revision 31.
 
 ### Saving
