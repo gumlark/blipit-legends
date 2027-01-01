@@ -124,6 +124,8 @@ function open(reduce: boolean, motion = DEFAULT_BROADCAST_SETTINGS.motion) {
 
 it("waits for the live canvas and the catch before unlocking the next throw", () => {
   const { scene, result, frame, pitch, done, unmount, disconnect } = open(false);
+  // The batter is visible here, but always takes the pitch.
+  expect(vi.mocked(useLastingScene).mock.lastCall?.[0]).toMatchObject({ pitchingOnly: true });
   expect(scene.resize).toHaveBeenCalledWith(640, 480);
   scene.prepare.mockReturnValueOnce(true);
   frame();

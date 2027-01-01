@@ -43,6 +43,7 @@ export function useDelivery({
     [saved],
   );
   const { status, tryAgain } = useLastingScene({
+    pitchingOnly: true,
     canvas,
     looks,
     settings: React.useMemo(() => ({ ...picture, watching: "tv" as const }), [picture]),

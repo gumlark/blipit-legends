@@ -91,7 +91,10 @@ it("builds the park for the time of day the game is played at, not the one in th
 
 describe("a phone that can't carry the picture that was chosen", () => {
   const lost: (() => void)[] = [];
-  const open = (createNext: () => Promise<Scene>, touch = true) => {
+  const open = (
+    createNext: () => Promise<Scene>,
+    { touch = true, pitchingOnly }: { touch?: boolean; pitchingOnly?: boolean } = {},
+  ) => {
     const phone = Object.assign(new EventTarget(), { matches: touch }) as unknown as MediaQueryList;
     vi.spyOn(window, "matchMedia").mockReturnValue(phone);
     const made = () =>
@@ -104,7 +107,14 @@ describe("a phone that can't carry the picture that was chosen", () => {
     });
     const canvas = { current: document.body.appendChild(document.createElement("canvas")) };
     const looks = teamLooks(makeState());
-    const rest = { canvas, looks, identity: "park", timeOfDay: "day", state: () => makeState() };
+    const rest = {
+      canvas,
+      looks,
+      identity: "park",
+      timeOfDay: "day",
+      state: () => makeState(),
+      pitchingOnly,
+    };
     // With the real settings, since giving up changes them.
     const { result } = renderHook(() => {
       const [settings, change] = useBroadcastSettings();
@@ -121,6 +131,14 @@ describe("a phone that can't carry the picture that was chosen", () => {
     vi.mocked(BroadcastScene.create).mockReset();
     localStorage.clear();
     lost.length = 0;
+  });
+
+  it("opens a pitching-only scene without requesting the swing table", async () => {
+    vi.mocked(loadRealSwings).mockClear();
+    const { result, create } = open(async () => ({}) as Scene, { pitchingOnly: true });
+    await waitFor(() => expect(result.current.status.phase).toBe("ready"));
+    expect(create).toHaveBeenCalledOnce();
+    expect(loadRealSwings).not.toHaveBeenCalled();
   });
 
   it("shows the stadium when the optional swing table cannot load", async () => {
@@ -191,7 +209,7 @@ describe("a phone that can't carry the picture that was chosen", () => {
   });
 
   it("lets a computer take its time", async () => {
-    const { result, create } = open(async () => ({}) as BroadcastScene, false);
+    const { result, create } = open(async () => ({}) as BroadcastScene, { touch: false });
     create.mockImplementation((options) => {
       options.onProgress!(0.8, false);
       return new Promise(() => {});

@@ -47,7 +47,9 @@ vi.mock("@blipit/broadcast/components/BroadcastGate/useSavedLooks", () => {
   const looks = {};
   return { useSavedLooks: () => looks };
 });
-vi.mock("@blipit/broadcast/hooks/useBroadcastScene", () => ({ useBroadcastScene: vi.fn() }));
+vi.mock("@blipit/broadcast/hooks/useBroadcastScene", () => ({
+  useBroadcastScene: vi.fn<typeof useBroadcastScene>(),
+}));
 vi.mock("@blipit/broadcast/audio", () => ({
   createStadiumAudio: () => ({
     ...{ playSound, unlock: () => Promise.resolve(), dispose: vi.fn(), setVolume: vi.fn() },
@@ -757,6 +759,7 @@ describe("batting", () => {
     vi.mocked(useBroadcastScene).mockImplementation(ready);
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     expect(vi.mocked(useBroadcastScene).mock.lastCall![0].attempt).toBe(1);
+    expect(vi.mocked(useBroadcastScene).mock.lastCall![0].pitchingOnly).not.toBe(true);
     // It waits for the player.
     expect(screen.getByText("Paused")).toBeVisible();
     expect(swings()).toBe("1");
