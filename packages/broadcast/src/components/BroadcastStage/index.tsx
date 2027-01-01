@@ -2,6 +2,7 @@ import * as React from "react";
 
 import { DEFAULT_SEAT } from "@blipit/scene3d/renderer/seat/seats";
 import { useFieldScreen } from "@feat/gameplay/components/Ball/LiveField";
+import { useGamePlace } from "@feat/gameplay/context/gamePlace";
 import type { PlayEvent } from "@feat/gameplay/context/index";
 import {
   useAuthoritativeGameContext,
@@ -33,6 +34,7 @@ import { buildPlayOfTheGame, buildReel } from "../../highlights/buildReel";
 import { scorebugThen } from "../../highlights/describe";
 import { autoQuality } from "../../hooks/pictureLevel";
 import { radioMix } from "../../hooks/radioMix";
+import { isExhibitionTV } from "../../hooks/rendererEligibility";
 import { useAutoReplay } from "../../hooks/useAutoReplay";
 import { type SceneStatus, useBroadcastLoop } from "../../hooks/useBroadcastScene";
 import { useBroadcastSound } from "../../hooks/useBroadcastSound";
@@ -51,6 +53,7 @@ import { type SavedLooks, teamLooks } from "../../renderer/scene/teamLooks";
 import { isUntouched } from "../../timeline/pregame";
 import Binoculars from "../Binoculars/index";
 import BroadcastOverlay from "../BroadcastOverlay/index";
+import { FrameCounter } from "../FrameCounter";
 import { highlightsRow } from "../highlightsRow";
 import LoadingPicture from "../LoadingPicture/index";
 import { Strip } from "../MatchupStrip/styles";
@@ -71,6 +74,7 @@ import {
 import { useDocumentHidden } from "../useDocumentHidden";
 import { useFullscreen } from "../useFullscreen";
 import { usePlaysUnseen } from "../usePlaysUnseen";
+import { WebGPUAdvice } from "../WebGPUAdvice";
 import { scoreboardFeed } from "./boardStats";
 import { answerNoise, answerScreen } from "./crowdAnswers";
 import { excitementOf } from "./excitement";
@@ -150,6 +154,9 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
   const deviceReducesMotion = useMediaQuery("(prefers-reduced-motion: reduce)");
   const reducedMotion = deviceReducesMotion || settings.motion === "reduce";
   const stageRef = React.useRef<HTMLElement>(null);
+  const returnToSettings = React.useRef(false);
+  const { leadsTo, seasonGameId } = useGamePlace();
+  const exhibitionTV = isExhibitionTV(settings.watching, leadsTo, seasonGameId);
   const [matchupDock, setMatchupDock] = React.useState<HTMLDivElement | null>(null);
   const canvasRef = React.useRef<HTMLCanvasElement>(null);
   const fullscreen = useFullscreen(stageRef);
@@ -252,7 +259,19 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
   const [pictured, setPictured] = React.useState(false);
   if (pictured && status.phase !== "ready") setPictured(false);
   const loaded = status.phase === "loading" ? status.progress : LOADED.drawn;
-  const covered = status.phase === "loading" || (status.phase === "ready" && !pictured);
+  const livePicture = status.phase === "ready" && status.live !== false;
+  const covered =
+    status.phase === "loading" || (status.phase === "ready" && (!livePicture || !pictured));
+
+  React.useEffect(() => {
+    if (covered || !returnToSettings.current) return;
+    returnToSettings.current = false;
+    if (document.activeElement !== document.body) return;
+    const button = stageRef.current?.querySelector<HTMLButtonElement>(
+      'button[aria-label="Broadcast settings"]',
+    );
+    (button ?? stageRef.current)?.focus({ preventScroll: true });
+  }, [covered]);
 
   // The simulator may only continue once there is a picture to show it in, or the radio is on.
   const onRadio = status.phase === "sound";
@@ -268,7 +287,7 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
   const playsUnseen = usePlaysUnseen(byEar, silentAfterGame);
   // Phones take the picture away in the background. Whoever listens there hears the game go on.
   const isHeardOnly = isAway && wasShown && playsUnseen;
-  const ready = status.phase === "ready" || onRadio || isHeardOnly;
+  const ready = livePicture || onRadio || isHeardOnly;
   // Close to 3 MB of voices and shouts would share the connection with the picture.
   const picturing = !isHeardOnly && status.phase === "loading" && status.progress < LOADED.files;
   React.useEffect(() => sound.audio()?.holdClips(picturing), [sound, picturing]);
@@ -300,7 +319,7 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
   }, [director, status]);
 
   // The next play is worked out beside the page, so that the picture never stands still for it.
-  const isDrawn = status.phase === "ready" || onRadio;
+  const isDrawn = livePicture || onRadio;
   React.useEffect(() => {
     if (!isDrawn) return;
     const planner = new WorkerPlanner();
@@ -413,6 +432,7 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
   const [fieldPicture] = React.useState(createFieldPicture);
   const last = events[events.length - 1];
   const countFrame = useBroadcastAnalytics({
+    exhibitionTV,
     settings,
     timeOfDay,
     status,
@@ -469,12 +489,20 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
     const element = stageRef.current;
     if (!element || status.phase !== "ready") return;
     const small = isFloating ? floatingSize() : null;
-    if (small) {
-      status.scene.resize(small.width, small.height);
-      return;
-    }
-    const fit = () => status.scene.resize(element.clientWidth, element.clientHeight);
+    const fit = () => {
+      if (status.signal?.aborted) return;
+      try {
+        status.scene.resize(
+          small?.width ?? element.clientWidth,
+          small?.height ?? element.clientHeight,
+        );
+      } catch (error) {
+        if (!status.recover) throw error;
+        status.recover(error);
+      }
+    };
     fit();
+    if (small || status.signal?.aborted) return;
     const observer = new ResizeObserver(fit);
     observer.observe(element);
     return () => observer.disconnect();
@@ -598,6 +626,16 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
     <>
       <StageFrame
         ref={stageRef}
+        tabIndex={-1}
+        onChangeCapture={(event) => {
+          const field = event.target;
+          if (field instanceof HTMLSelectElement && field.hasAttribute("data-renderer-choice"))
+            returnToSettings.current =
+              field === document.activeElement &&
+              status.phase === "ready" &&
+              exhibitionTV &&
+              field.value !== (status.renderer ?? "webgl");
+        }}
         $fills={fullscreen.fillsViewport}
         $radio={onRadio}
         aria-label={onRadio ? "Radio broadcast" : "3D broadcast"}
@@ -606,6 +644,9 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
         data-picture={status.phase === "ready" && !covered ? "live" : undefined}
       >
         <canvas ref={canvasRef} hidden />
+        {status.phase === "ready" && status.pacing && !covered && !isFloating && !audioOnly && (
+          <WebGPUAdvice pacing={status.pacing} stage={stageRef} />
+        )}
         {covered && (
           <LoadingPicture
             words={loadingWords(loaded)}
@@ -697,6 +738,13 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
                     autoLevel:
                       settings.quality === "auto" ? status.scene.stats().quality : autoQuality(),
                     size: () => status.scene.drawingSize(),
+                    frameCounter: settings.showFps &&
+                      !covered &&
+                      !isFloating &&
+                      status.frameRate &&
+                      status.renderer && (
+                        <FrameCounter rate={status.frameRate} renderer={status.renderer} />
+                      ),
                     onResetView: () => status.scene.resetFreeView(),
                   }
                 : null

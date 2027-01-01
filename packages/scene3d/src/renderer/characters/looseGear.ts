@@ -5,6 +5,7 @@ import { movesByItself } from "../finish/moving";
 import type { QualityLevel, TeamLook } from "../types";
 import { assemble } from "./assemble";
 import type { CharacterAssets } from "./assets";
+import type { CharacterMaterials } from "./character";
 import { bindCrown } from "./crown";
 import { createIdentity } from "./identity";
 import { createKitMaterial } from "./kitMaterial";
@@ -19,6 +20,7 @@ export const looseGear = (
   assets: CharacterAssets,
   quality: QualityLevel,
   { look, head, earFlap }: { look: TeamLook | null; head: Gear; earFlap?: "l" | "r" },
+  materials?: CharacterMaterials,
 ) => {
   const parts = assets.levels.get(quality === "low" ? "mid" : "near");
   const pieces = PIECES[head] ?? [head];
@@ -49,9 +51,10 @@ export const looseGear = (
   const [x, y, z] = CENTER[head];
   geometry.translate(-x, -y, -z);
   if (head === "cap") bindCrown(geometry);
-  const material = createKitMaterial(assets.textures, null, [0, 0, 0], null);
+  materials?.prepareGeometry?.(geometry);
+  const material = (materials?.kit ?? createKitMaterial)(assets.textures, null, [0, 0, 0], null);
   // It flies and is carried, so it stays sharp when the camera swings along with it.
-  const mesh = new Mesh(geometry, movesByItself(material));
+  const mesh = new Mesh(geometry, materials ? material : movesByItself(material));
   mesh.name = `loose-${head}`;
   mesh.castShadow = quality !== "low";
   mesh.receiveShadow = true;

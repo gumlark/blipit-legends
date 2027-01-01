@@ -6,6 +6,7 @@ import {
   HalfFloatType,
   type IUniform,
   LinearFilter,
+  type Material,
   Mesh,
   MeshStandardMaterial,
   Path,
@@ -75,7 +76,7 @@ const flatGeometry = (): BufferGeometry => {
   return new ShapeGeometry(outline).rotateX(-Math.PI / 2);
 };
 
-const moundGeometry = (): BufferGeometry => {
+export const moundGeometry = (): BufferGeometry => {
   const positions: number[] = [0, groundHeight(0, MOUND_CENTRE_Z), MOUND_CENTRE_Z];
   const index: number[] = [];
   for (let r = 1; r <= RINGS; r++) {
@@ -226,7 +227,7 @@ vDirt = dirt;
 };
 
 /** First, second, third and the pitching rubber; home plate is `homePlate.ts`. */
-const basesGeometry = (): BufferGeometry => {
+export const basesGeometry = (): BufferGeometry => {
   const b = new MeshBuilder();
   const white = "#e9e6df";
   BASES.forEach(([x, z], i) => {
@@ -254,18 +255,22 @@ export interface Ground {
   dispose(): void;
 }
 
+export type FieldMaterial = (...args: Parameters<typeof groundMaterial>) => Material;
+
 export const createGround = (
   detail: Texture,
   pictures: GroundPictures,
   design: ParkDesign,
   bumps: boolean,
   look: TurfLook | null = null,
+  surface: FieldMaterial = groundMaterial,
+  plateMaterial?: Parameters<typeof createHomePlate>[0],
 ): Ground => {
   const wall = createWallMap();
   const wetness = { value: 0 };
   const care = careUniforms();
   const worn_ = createWear();
-  const home = createHomePlate();
+  const home = createHomePlate(plateMaterial);
   const tend = ({
     worn,
     lanes,
@@ -312,7 +317,7 @@ export const createGround = (
       dots,
     );
   const [material, pens] = [false, true].map((bullpen) =>
-    groundMaterial(detail, pictures, wall, design, {
+    surface(detail, pictures, wall, design, {
       bumps,
       bullpen,
       care,

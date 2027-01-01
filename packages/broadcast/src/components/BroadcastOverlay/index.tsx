@@ -370,6 +370,7 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
             teamNames={state.teamLabels}
             pitch={pitchReading(thrown)}
           />
+          {picture?.frameCounter}
           {managing && !highlights && <CallResult />}
           {autoReplay && <ReplayTag data-testid="replay-tag">Replay</ReplayTag>}
           {highlights && (

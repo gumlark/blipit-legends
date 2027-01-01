@@ -55,7 +55,7 @@ export const useLastingScene = ({
   park.current = identity;
   // Two failures in a row can come without any loading in between, so each status counts.
   React.useEffect(() => {
-    if (phase === "ready") {
+    if (status.phase === "ready" && status.live !== false) {
       wasReady.current = true;
       shown.current = park.current;
     }

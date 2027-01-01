@@ -25,11 +25,12 @@ export class LooseBat {
   constructor(
     private readonly scene: Scene,
     private readonly saved: SavedPlayerLooks = {},
+    moving = movesByItself,
   ) {
     const outline = BAT_PROFILE.map(([up, radius]) => new Vector2(radius, up));
     this.mesh = new Mesh(
       new LatheGeometry(outline, 18),
-      movesByItself(new MeshStandardMaterial({ roughness: 0.42 })),
+      moving(new MeshStandardMaterial({ roughness: 0.42 })),
     );
     this.mesh.castShadow = this.mesh.receiveShadow = true;
     shadowBat(this.mesh);
