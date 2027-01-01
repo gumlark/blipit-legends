@@ -1,7 +1,7 @@
 import { BufferAttribute, BufferGeometry, Color } from "three";
 
 import { alongArm } from "./alongArm";
-import type { PartGeometry, PartSet } from "./assets";
+import type { PartSet } from "./assets";
 import { withCuff } from "./battingGlove";
 import { DECAL_TILES } from "./decals";
 import { isOnHead, LARGER, settleHead } from "./head";
@@ -9,7 +9,7 @@ import { markAt } from "./leagueMark";
 import type { Outfit, Paint, Piece } from "./outfit";
 import { MIRRORED_BONES, ZONES } from "./rig";
 import { applyShapes } from "./shape";
-import { goesUnder, HatLining, HATS, tuckChest, tuckUnder } from "./tuck";
+import { goesUnder, type HatLining, HATS, liningFor, tuckChest, tuckUnder } from "./tuck";
 import { turnedBat } from "./turnedBat";
 
 const TILES = Object.values(DECAL_TILES);
@@ -119,22 +119,31 @@ export const assemble = (
     normal.set(shaped.normal, v * 3);
     uv.set(part.uv, v * 2);
     skinWeight.set(part.skinWeight, v * 4);
+    const sheetNumber = sheetOf(piece.part, lettering);
+    sheet.fill(sheetNumber, v, v + part.count);
+    if (!piece.mirrored) skinIndex.set(part.skinIndex, v * 4);
     for (let i = 0; i < part.count; i++) {
       const at = (v + i) * 3;
-      position[at] *= flip;
-      normal[at] *= flip;
-      for (let k = 0; k < 4; k++) {
-        const bone = part.skinIndex[i * 4 + k];
-        skinIndex[(v + i) * 4 + k] = flip < 0 ? MIRRORED_BONES[bone] : bone;
+      const four = (v + i) * 4;
+      if (piece.mirrored) {
+        position[at] *= -1;
+        normal[at] *= -1;
+        for (let k = 0; k < 4; k++) skinIndex[four + k] = MIRRORED_BONES[part.skinIndex[i * 4 + k]];
       }
+      const x = part.position[i * 3];
+      const y = part.position[i * 3 + 1];
+      const z = part.position[i * 3 + 2];
       const { base, second, extra } = paints[part.zone[i]];
-      base.toArray(color, at);
-      const [x, y, z] = triple(part, i);
-      if (piece.part === "head") color.fill(hat ? underBrim(y, z, hat.helmet) : 1, at, at + 3);
-      rest.set([x * flip, y, z, alongArm(x, y, z)], (v + i) * 4);
-      sheet[v + i] = sheetOf(piece.part, lettering);
-      second.toArray(trim, (v + i) * 4);
-      trim[(v + i) * 4 + 3] = extra;
+      if (piece.part === "head") {
+        const shade = hat ? underBrim(y, z, hat.helmet) : 1;
+        color[at] = color[at + 1] = color[at + 2] = shade;
+      } else base.toArray(color, at);
+      rest[four] = x * flip;
+      rest[four + 1] = y;
+      rest[four + 2] = z;
+      rest[four + 3] = alongArm(x, y, z);
+      second.toArray(trim, four);
+      trim[four + 3] = extra;
       // Lettering is placed on the unshaped body, so it stretches with a bigger chest.
       decal?.set(decalAt(piece.part, x * flip, y, z), at);
       if (mark)
@@ -149,8 +158,10 @@ export const assemble = (
       const offsets = part.shapes.get(live[k]);
       if (!offsets) return;
       // Expressions grow with the face, or eyelids would stop short of closing.
-      const grown = piece.part === "head" ? offsets.map((d) => d * (1 + LARGER)) : offsets;
-      move.set(grown, v * 3);
+      if (piece.part === "head") {
+        const start = v * 3;
+        for (let i = 0; i < offsets.length; i++) move[start + i] = offsets[i] * (1 + LARGER);
+      } else move.set(offsets, v * 3);
     });
     v += part.count;
     f += part.index.length;
@@ -186,18 +197,8 @@ export const liningOf = (
   const part = hat && parts.get(hat.part);
   if (!part) return null;
   const position = applyShapes(part, shapes).position;
-  if (!hat.mirrored) return new HatLining(position, part.index);
-  return new HatLining(
-    position.map((value, i) => (i % 3 === 0 ? -value : value)),
-    part.index,
-  );
+  return liningFor(part, position, !!hat.mirrored);
 };
-
-const triple = (part: PartGeometry, i: number): [number, number, number] => [
-  part.position[i * 3],
-  part.position[i * 3 + 1],
-  part.position[i * 3 + 2],
-];
 
 /**
  * Tiles seen from behind read right to left. Turning the rectangle rather than the vertices keeps

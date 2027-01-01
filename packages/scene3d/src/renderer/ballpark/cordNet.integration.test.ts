@@ -5,7 +5,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { BALL_RADIUS, type Vec3 } from "../../field/geometry";
 import type { Rapier } from "../../physics/rapier";
 import type { BigNetTouch } from "../../timeline/types";
-import { bigNetBetween, NET_HEIGHT } from "./bigNet";
+import { bigNetBetween, NET_HEIGHT, NET_STILL } from "./bigNet";
 import { createCordNet } from "./cordNet";
 
 const { at, way } = bigNetBetween([0, 1, 0], [3, 6, 30])!;
@@ -25,10 +25,60 @@ const deepest = ({ group }: ReturnType<typeof createCordNet>): number => {
   return most;
 };
 
+describe("the net behind the plate", () => {
+  it("offers the two-sided cord material to shader compilation before the first hit", () => {
+    const net = createCordNet();
+    try {
+      const sheet = net.group.children[0]!;
+      const sample = sheet.children[0] as Mesh;
+      expect(sample).toBeInstanceOf(Mesh);
+      expect(sample.visible).toBe(false);
+      expect(sample.geometry.getAttribute("color").itemSize).toBe(4);
+      net.push(touch, 0.08);
+      const threads = net.group.children[2] as Mesh;
+      expect(threads.material).toBe(sample.material);
+      expect(threads.visible).toBe(true);
+    } finally {
+      net.dispose();
+    }
+  });
+
+  it("keeps the moving net visible at impact without the WebGL cord shader", () => {
+    const full = createCordNet();
+    const sheet = createCordNet("sheet");
+    try {
+      full.push(touch, 0.08);
+      sheet.push(touch, 0.08);
+      expect(sheet.group.children).toHaveLength(2);
+      const patch = (net: typeof full) => (net.group.children[1] as Mesh).geometry;
+      const here = patch(sheet);
+      const there = patch(full);
+      expect(here.getAttribute("position").array).toEqual(there.getAttribute("position").array);
+      const color = here.getAttribute("color");
+      const faded = there.getAttribute("color");
+      // The grid can be clipped by the ground. Find the pocket by its distance out.
+      const points = here.getAttribute("position");
+      const out = (i: number) =>
+        (points.getX(i) - at[0]) * way[0] + (points.getZ(i) - at[2]) * way[2];
+      let middle = 0;
+      for (let i = 1; i < points.count; i++) if (out(i) > out(middle)) middle = i;
+      expect(faded.getW(middle)).toBe(0);
+      expect(color.getW(middle)).toBeGreaterThan(0);
+      expect(out(middle)).toBeGreaterThan(0.9);
+      sheet.push(touch, NET_STILL + 0.1);
+      expect(sheet.group.children).toHaveLength(1);
+      expect(deepest(sheet)).toBeLessThan(0.1);
+    } finally {
+      full.dispose();
+      sheet.dispose();
+    }
+  });
+});
+
 describe("the same net with physics", () => {
   beforeAll(() => R.init());
-  const hung = () => {
-    const net = createCordNet();
+  const hung = (detail?: Parameters<typeof createCordNet>[0]) => {
+    const net = createCordNet(detail);
     net.usePhysics(R as unknown as Rapier);
     return net;
   };
@@ -60,8 +110,13 @@ describe("the same net with physics", () => {
       net.dispose();
     }
   });
-  it.each([2.31, 4.07, 6.86])("holds the ball that it says falls out of it, %f m up", (up) => {
-    const net = hung();
+  it.each([
+    [2.31, "threads"],
+    [4.07, "threads"],
+    [6.86, "threads"],
+    [4.07, "sheet"],
+  ] as const)("holds the ball that it says falls out of it, %f m up (%s)", (up, detail) => {
+    const net = hung(detail);
     const ball = thrown(up);
     // Pictures before the pitch, in which it is worked out.
     for (let picture = 0; picture < 1000; picture++) net.push(ball, -1);

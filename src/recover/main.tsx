@@ -10,6 +10,7 @@ import { BackupPanel } from "@gumlark/blipit-components/game/BackupPanel/index";
 import { matchesTransfer, transferMessage, transferPair } from "@gumlark/blipit-core/progress";
 import { extension, maxFileBytes, SaveFileError } from "@gumlark/blipit-saves";
 import { installIdentity } from "@shared/utils/installation";
+import { showStagingBanner } from "@shared/utils/stagingBanner";
 
 import { directory, exclusive } from "@storage/progressProfile";
 import { noteVerifiedCopy, resetVerifiedCopy } from "@storage/progressReminder";
@@ -27,6 +28,7 @@ import {
 import { allowRecheck, removeAfterRecheck } from "./recheck";
 
 installIdentity();
+showStagingBanner();
 const pair = transferPair(location.origin);
 const from = pair && location.origin === pair.from ? pair : null;
 const to = pair && location.origin === pair.to ? pair : null;
@@ -274,7 +276,8 @@ function App() {
       } catch (error) {
         setDisconnected(true);
         port.close();
-        if (target.closed) throw new Error("The copy window closed. The original was kept.");
+        if (target.closed)
+          throw new Error("The copy window closed. The original was kept.", { cause: error });
         throw error;
       }
       port.postMessage("removed");

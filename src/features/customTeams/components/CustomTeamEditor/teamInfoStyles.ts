@@ -10,6 +10,10 @@ export const NameFields = styled.fieldset`
   padding: 0;
   border: none;
   overflow-wrap: anywhere;
+
+  input:focus-visible {
+    outline-offset: 2px;
+  }
 `;
 
 export const ShortNameAndCity = styled(TeamInfoSecondRow)`

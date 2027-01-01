@@ -137,18 +137,22 @@ export function clearance(win: Window, report: Reporter, permitted: () => boolea
       if (wasAllowed !== allowed()) notify();
     }
   };
+  // The other address shares our cookie but not our local withdrawal flag.
+  // A visit may already have picked up its refusal before the online listener.
+  let previous = report.answer;
   const update = () => {
+    if ((previous === "yes" || checked) && (report.answer === "no" || report.answer === "off")) {
+      view = undefined;
+      checked = undefined;
+      remember(true);
+    }
+    previous = report.answer;
     void refresh();
   };
   const set = report.setAnswer;
   report.setAnswer = (answer) => {
-    const before = report.answer;
     view = undefined;
     set(answer);
-    if ((before === "yes" || checked) && report.answer !== "yes") {
-      checked = undefined;
-      remember(true);
-    }
     update();
   };
   const reconcile = () => {

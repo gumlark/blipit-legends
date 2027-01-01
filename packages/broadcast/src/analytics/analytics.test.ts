@@ -1,6 +1,7 @@
 import * as React from "react";
 
 import type { TimeOfDay } from "@blipit/league";
+import type { QualityLevel } from "@blipit/scene3d/renderer/types";
 import type { PlayEvent } from "@feat/gameplay/context/playEvents";
 import { sendEvent } from "@shared/utils/analytics";
 import * as leaving from "@shared/utils/reportLeaving";
@@ -11,6 +12,7 @@ import type { BroadcastSettings } from "../components/settings";
 import { DEFAULT_BROADCAST_SETTINGS } from "../components/settings";
 import type { DirectorSnapshot } from "../director/Director";
 import { failureReason, GraphicsLost } from "../downloadProblem";
+import { isExhibitionTV } from "../hooks/rendererEligibility";
 import type { SceneStatus } from "../hooks/useBroadcastScene";
 import { downloadStep, type PictureReport, playName } from "./events";
 import { useBroadcastAnalytics } from "./useBroadcastAnalytics";
@@ -18,7 +20,7 @@ import { usePanelReport } from "./usePanelReport";
 import { useStuckReport } from "./useStuckReport";
 import { openVisit, visitDraws, visitFailed, visitFinished, visitReady } from "./visit";
 
-vi.mock("@shared/utils/analytics", () => ({ sendEvent: vi.fn() }));
+vi.mock("@shared/utils/analytics", () => ({ sendEvent: vi.fn<typeof sendEvent>() }));
 
 const reports = (name: string) =>
   vi.mocked(sendEvent).mock.calls.filter(([sent]) => sent === name).map(([, params]) => params); // prettier-ignore
@@ -36,14 +38,25 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-const ready = (quality = "high", ratio = 1.5): SceneStatus =>
-  ({ phase: "ready", scene: { stats: () => ({ quality, ratio }) } }) as unknown as SceneStatus;
+type Ready = Extract<SceneStatus, { phase: "ready" }>;
+const ready = (quality: QualityLevel = "high", ratio = 1.5): Ready => {
+  const scene = {
+    stats: () => ({ quality, ratio, calls: 1, triangles: 1 }),
+  } satisfies Pick<Ready["scene"], "stats">;
+  return {
+    phase: "ready",
+    scene: scene as Ready["scene"],
+    canvas: document.createElement("canvas"),
+  };
+};
 const LOADING: SceneStatus = { phase: "loading", progress: 0 };
 
 interface Props {
   settings?: Partial<BroadcastSettings>;
   timeOfDay?: TimeOfDay;
   status?: SceneStatus;
+  leadsTo?: Parameters<typeof isExhibitionTV>[1];
+  seasonGameId?: string;
   fullScreen?: boolean;
   popOut?: boolean;
   paused?: boolean;
@@ -62,6 +75,8 @@ const visit = (initialProps: Props) =>
       settings,
       timeOfDay = "day",
       status = LOADING,
+      leadsTo = "home",
+      seasonGameId,
       fullScreen = false,
       popOut = false,
       paused = false,
@@ -72,6 +87,11 @@ const visit = (initialProps: Props) =>
     }: Props) =>
       useBroadcastAnalytics({
         isAway,
+        exhibitionTV: isExhibitionTV(
+          settings?.watching ?? DEFAULT_BROADCAST_SETTINGS.watching,
+          leadsTo,
+          seasonGameId,
+        ),
         settings: { ...DEFAULT_BROADCAST_SETTINGS, ...settings },
         timeOfDay,
         status,
@@ -111,6 +131,7 @@ describe("a visit to 3D", () => {
       ({ picture, status }: { picture: boolean; status: SceneStatus }) => {
         React.useLayoutEffect(() => (picture ? openVisit() : undefined), [picture]);
         useBroadcastAnalytics({
+          exhibitionTV: true,
           settings: DEFAULT_BROADCAST_SETTINGS,
           timeOfDay: "day",
           status,
@@ -235,7 +256,16 @@ describe("a visit to 3D", () => {
     const view = watch({ status });
     play(view.result.current, 330);
     expect(reports("broadcast_performance")).toEqual([
-      { quality: "high", sharpness: 150, watch_seconds: 300, fps: 50, slow_percent: 0, freezes: 0 },
+      {
+        renderer: "webgl",
+        view: "exhibition_tv",
+        quality: "high",
+        sharpness: 150,
+        watch_seconds: 300,
+        fps: 50,
+        slow_percent: 0,
+        freezes: 0,
+      },
     ]);
     view.unmount();
     leave();
@@ -243,16 +273,66 @@ describe("a visit to 3D", () => {
     expect(reports("broadcast_closed")).toEqual([{ visit_seconds: 330, finished: "no" }]);
   });
 
+  it("separates Seat, Eyes and Exhibition TV even when the scene is reused", () => {
+    const status = ready();
+    const view = watch({ status });
+    play(view.result.current, 12);
+    view.rerender({ status, settings: { watching: "seat" } });
+    for (let i = 0; i < 300; i++) {
+      vi.advanceTimersByTime(50);
+      view.result.current();
+    }
+    view.rerender({ status, settings: { watching: "eyes" } });
+    play(view.result.current, 11);
+    view.rerender({ status });
+    play(view.result.current, 14);
+    view.unmount();
+    expect(reports("broadcast_performance")).toMatchObject([
+      { view: "exhibition_tv", watch_seconds: 12, fps: 50 },
+      { view: "seat", watch_seconds: 15, fps: 20 },
+      { view: "eyes", watch_seconds: 11, fps: 50 },
+      { view: "exhibition_tv", watch_seconds: 14, fps: 50 },
+    ]);
+  });
+
+  it.each([{ leadsTo: "schedule" }, { leadsTo: "home", seasonGameId: "game" }] as const)(
+    "keeps league TV out of Exhibition comparisons for %o",
+    (place) => {
+      const view = watch({ ...place, status: ready() });
+      play(view.result.current, 12);
+      view.unmount();
+      expect(reports("broadcast_performance")).toMatchObject([
+        { view: "league_tv", renderer: "webgl", watch_seconds: 12 },
+      ]);
+    },
+  );
+
+  it("waits for the verified live frame before reporting a start or measuring FPS", () => {
+    const view = watch({});
+    const scene = ready();
+    const verifying = { ...scene, renderer: "webgpu", live: false } as const;
+    view.rerender({ status: verifying });
+    play(view.result.current, 12);
+    expect(reports("broadcast_ready")).toEqual([]);
+    view.rerender({ status: { ...verifying, live: true } });
+    play(view.result.current, 15);
+    view.unmount();
+    expect(reports("broadcast_ready")).toMatchObject([{ load_seconds: 12 }]);
+    expect(reports("broadcast_performance")).toMatchObject([
+      { view: "exhibition_tv", renderer: "webgpu", watch_seconds: 15, fps: 50 },
+    ]);
+  });
+
   it("reports the old picture quality before measuring the new one", () => {
-    const view = watch({ status: ready("high") });
+    const view = watch({ status: Object.assign(ready("high"), { renderer: "webgpu" as const }) });
     play(view.result.current, 20);
     view.rerender({ status: LOADING });
     view.rerender({ status: ready("low", 1) });
     play(view.result.current, 15);
     view.unmount();
     expect(reports("broadcast_performance")).toMatchObject([
-      { quality: "high", watch_seconds: 20 },
-      { quality: "low", sharpness: 100, watch_seconds: 15 },
+      { renderer: "webgpu", quality: "high", watch_seconds: 20 },
+      { renderer: "webgl", quality: "low", sharpness: 100, watch_seconds: 15 },
     ]);
   });
 
@@ -316,7 +396,13 @@ describe("a visit to 3D", () => {
     }
     view.unmount();
     const [report] = reports("broadcast_performance");
-    expect(report).toEqual({ quality: "high", sharpness: 150, watch_seconds: 25 });
+    expect(report).toEqual({
+      renderer: "webgl",
+      view: "exhibition_tv",
+      quality: "high",
+      sharpness: 150,
+      watch_seconds: 25,
+    });
   });
 
   it("does not count a paused or finished game as watching", () => {

@@ -2,8 +2,8 @@ import type { PlayerFeatures, PlayerLook, TeamRecord } from "@blipit/league";
 import type {
   BufferGeometry,
   Camera,
+  Material,
   Mesh,
-  MeshStandardMaterial,
   Object3D,
   Scene,
   Texture,
@@ -144,6 +144,8 @@ export interface Character {
   setGive?(give: Vec3): void;
   /** Leaves the head out of the picture, for a camera that looks out of it. Its shadow stays. */
   setHeadless?(headless: boolean): void;
+  /** The hand carries the cap while the hair still fits underneath it. */
+  setCapLifted?(lifted: boolean): void;
   /** Pick a level of detail for the distance from the camera in metres. */
   setDistance(metres: number): void;
   /** True once someone built with a borrowed face could be built again with their own. */
@@ -160,7 +162,7 @@ export interface ShelfGlove {
 
 export interface CharacterLibrary {
   /** Available once the equipment models and uniform textures are loaded. */
-  shelfGloves?(places: readonly ShelfGlove[]): Mesh<BufferGeometry, MeshStandardMaterial> | null;
+  shelfGloves?(places: readonly ShelfGlove[]): Mesh<BufferGeometry, Material> | null;
   /**
    * A catcher's mask, a batting helmet or a cap by itself, in the team's colors, about its middle.
    * An umpire's without a team's look.
@@ -168,7 +170,7 @@ export interface CharacterLibrary {
   looseGear?(
     look: TeamLook | null,
     worn: { head: "mask" | "hockey" | "helmet" | "cap"; earFlap?: "l" | "r" },
-  ): Mesh<BufferGeometry, MeshStandardMaterial> | null;
+  ): Mesh<BufferGeometry, Material> | null;
   create(spec: CharacterSpec): Character;
   /** Gets people ready who weren't in the rosters: their saved looks, if any, and their faces. */
   welcome(people: readonly { id: string; look?: PlayerLook }[]): Promise<void>;

@@ -30,6 +30,7 @@ import type { AppShellOutletContext } from "@storage/types";
 const CareerStatsPage = React.lazy(() => import("@feat/careerStats/pages/CareerStatsPage"));
 const ContactPage = React.lazy(() => import("@feat/contact/pages/ContactPage"));
 const PracticePage = React.lazy(() => import("@feat/practice/pages/PracticePage"));
+const PitchingPracticePage = React.lazy(() => import("@feat/practice/pages/PitchingPracticePage"));
 const BattingPracticePage = React.lazy(() => import("@feat/practice/pages/BattingPracticePage"));
 const ExhibitionSetupPage = React.lazy(() => import("@feat/exhibition/pages/ExhibitionSetupPage"));
 const GamePage = React.lazy(() => import("@feat/gameplay/pages/GamePage"));
@@ -287,6 +288,14 @@ export const router = createBrowserRouter([
             element: (
               <LazyRoute>
                 <PracticePage />
+              </LazyRoute>
+            ),
+          },
+          {
+            path: "practice/pitching",
+            element: (
+              <LazyRoute>
+                <PitchingPracticePage />
               </LazyRoute>
             ),
           },

@@ -1,4 +1,4 @@
-import type { Track } from "@blipit/engine";
+import type { SlideTrack, Track } from "@blipit/engine";
 import type { GroundPoint } from "@blipit/scene3d/field/geometry";
 import { BAG_HALF, bagInset, distance, FIRST } from "@blipit/scene3d/field/geometry";
 import { jointsOf } from "@blipit/scene3d/motion";
@@ -357,6 +357,7 @@ export const runAsRecorded = (
   const retreat = (
     { move, way }: Trip,
     track = play.track.slides?.findLast((s) => s.runner === move.playerId && s.way === -1),
+    restart?: Restart,
   ) => {
     const tick = track?.contact ?? track?.points.at(-1)?.[0];
     if (!track || tick === undefined) return;
@@ -366,16 +367,28 @@ export const runAsRecorded = (
     // Split the path where the runner actually reversed. Following the whole
     // route as one run puts a hairpin at full speed and a stop mid-return.
     const base = bagSpot(bag);
+    const from = restart?.start ?? contactAt + 0.2;
     const turn = way.findLast(
       ({ at, t }, i) =>
         i > 0 &&
         i + 1 < way.length &&
+        t >= from &&
         t < clock(track.start) &&
         distance(at, base) >= distance(way[i - 1].at, base) &&
         distance(at, base) > distance(way[i + 1].at, base),
     );
     const start = Math.min(turn?.t ?? clock(track.start), arrive - 0.95);
-    if (start > contactAt + 0.2 && way.length) {
+    if (restart && start > from && way.length) {
+      // A runner who left a secured bag is already on this path. Replaying
+      // the original lead would wipe out the first slide and its touch.
+      follow(draft.get(role), way, {
+        from,
+        until: start,
+        pace: FASTEST,
+        spot: turn?.at,
+        brakeAtTurns: true,
+      });
+    } else if (!restart && start > from && way.length) {
       const runner = draft.get(role);
       const lead = runner.where(contactAt).at;
       const initial = way[0].at;
@@ -424,7 +437,7 @@ export const runAsRecorded = (
 
   /** An overthrow can send the same runner on after a slide. Keep their
    * original role and leave the final call and settlement to the last leg. */
-  const run = (trip: Trip, goal: Goal) => {
+  const run = (trip: Trip, goal: Goal, returning?: SlideTrack) => {
     let restart: Restart | undefined;
     const leg = (next: Goal) => {
       if (!restart && trip.move.to !== "out") {
@@ -433,11 +446,22 @@ export const runAsRecorded = (
       }
       return runLeg(trip, next, restart);
     };
-    const stops = slideStops(play.track.slides, trip.move.playerId, goal.to, trip.way, contactAt);
+    const stops = slideStops(
+      play.track.slides,
+      trip.move.playerId,
+      goal.to,
+      trip.way,
+      contactAt,
+      returning,
+    );
     for (const { slide, bag, arrive, leave } of stops) {
-      if (slide.way === -1) retreat(trip, slide);
+      if (slide.way === -1) retreat(trip, slide, restart);
       else leg({ to: bag, arrive, finish: "slide" });
       restart = { from: bag, start: leave };
+    }
+    if (returning) {
+      const at = retreat(trip, returning, restart) ?? goal.arrive;
+      return { at, finish: "slide" as const, ballAt: undefined };
     }
     return leg(goal);
   };
@@ -453,14 +477,14 @@ export const runAsRecorded = (
     // A tag counts for the bag it was nearest to, which can be the one they came from.
     const behind = (reached === "batter" ? 3 : reached) as Bag;
     const near = distance(here, bagSpot(behind)) < distance(here, bagSpot(ahead)) ? behind : ahead;
-    const advance = play.track.slides?.findLast((s) => s.runner === move.playerId && s.way === 1);
-    const bag = advance ? ((advance.bag - 1) as Bag) : (out.bag ?? near);
+    const last = play.track.slides?.findLast((s) => s.runner === move.playerId);
+    const bag = last ? ((last.bag - 1) as Bag) : (out.bag ?? near);
     const left = distance(here, bagSpot(bag));
     const more = out.t < lastOut || relayToFirst !== undefined;
     let there = out.t;
-    const returned = !advance ? retreat(trip) : undefined;
-    if (returned !== undefined) there = returned;
-    else if (!advance && (back || (out.how === "tag" && (left > SLIDES_FROM || bag !== ahead)))) {
+    if (last?.way === -1) {
+      there = run(trip, { to: bag, arrive: out.t, finish: "slide" }, last).at;
+    } else if (!last && (back || (out.how === "tag" && (left > SLIDES_FROM || bag !== ahead)))) {
       // Caught between two bags, or on the way back to one.
       const start = move.from === "batter" ? leaveBox(live) : contactAt + 0.22;
       follow(draft.get(role), way, { from: start, until: out.t + 0.3, pace: FASTEST });

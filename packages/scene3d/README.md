@@ -1,10 +1,17 @@
 # `@blipit/scene3d`
 
+The optional TV renderer trial reuses the park geometry, illumination, skeletons, equipment
+and ball motion. Its material factories are selected per cast so ordinary WebGL scenes keep
+their own materials. The broadcast package owns device selection and recovery. Scene code
+receives the same camera and timeline samples regardless of backend and never advances play.
+
 Everything that draws a ballgame in 3D: the player models, their skeleton and movements, the ballpark and its crowd, the cameras and the big screen. The app uses it for 3D Broadcast and for the players in the team editor, one at a time or two for the uniforms (`src/renderer/UniformScene.ts`).
 
 It draws a `PlayScript`: who is where at which moment, what they do, and where the ball is. It doesn't know why. The app reads the game and writes the script, in `packages/broadcast/src/timeline/`. [How 3D Broadcast is built](../../docs/broadcast/architecture.md) covers the whole way from a pitch to a picture.
 
 On a manual replay of a double, the automatic camera keeps the high view of a sliding lead runner when the director selected one. A viewer’s own camera choice still takes priority.
+
+The seat camera follows a fly ball within the clear overlap between the lenses. When the seat picker covers the bottom of the stage, the camera aims through the middle of the remaining picture.
 
 The zone camera accepts pitches ending within one nanometer of the contact plane to account for rounding in the flight coordinates.
 
@@ -65,7 +72,7 @@ asset without depending on the current directory or repository layout.
 
 What a ball hits is described a second time in the engine, in `packages/engine/src/physics/parkThings.ts`. If you move a wall, a net, a dugout, the hill or a row of seats in `ballpark/layout.ts`, `field/lawn.ts` or `ballpark/stands.ts`, change it there too: `packages/broadcast/src/regressions/parkAsHit.integration.test.ts` compares the two.
 
-`ballpark/cordNet.ts` draws the tall net behind the plate as thin green cord in 44 mm squares ([a maker's sheet](https://www.sportsfield.com/download/971/bssnucg/28038/bssnucg-ultra-cross-knotless-dyneema-netting-1-75-square-mesh-green.pdf)). `pushNet(touch, time)` on the ballpark pushes it in where a ball hit it, and lets it swing out again; how deep is an estimate, in `ballpark/bigNet.ts`.
+`ballpark/cordNet.ts` draws the tall net behind the plate as thin green cord in 44 mm squares ([a maker's sheet](https://www.sportsfield.com/download/971/bssnucg/28038/bssnucg-ultra-cross-knotless-dyneema-netting-1-75-square-mesh-green.pdf)). `pushNet(touch, time)` on the ballpark pushes it in where a ball hit it, and lets it swing out again; how deep is an estimate, in `ballpark/bigNet.ts`. For WebGL, a hidden mesh with no vertices lets the loading screen compile both sides of the thread material before the first impact.
 
 Once Rapier is here, that push is worked out as a net with weight. `src/physics/netBodies.ts` ties about 270 knots, each as heavy as its share of the cord (44 g a square metre, the maker's number) and of the rope at the foot, with cord that can only pull, and lets the ball fly in. The ball sits still in the squares while the net stops it. As soon as the cords would need more grip than they have to hold it up, it slides and rolls down them, with the net bending around it, and once they press no more it falls freely. Meeting the net again on its way back works the same. How slack the net hangs is a guess, set so that a hard foul goes in about a metre. `src/physics/netSwing.ts` does the work in small portions while the pitch is on its way and writes it down, so that every replay shows the same, and `BigNetTouch.falls` then tells `sampleBall` where the ball is. If half a second of it isn't ready in time, as on a slow phone, the formula in `bigNet.ts` draws the play instead. Only the picture uses it: the engine has its own net, which stands still, and the ball is dead by then. When somebody still gets the ball (`velocity` is missing), it goes where the engine says.
 
@@ -74,6 +81,8 @@ Within 1.4 m of the ball the net isn't a picture on a sheet any more: `ballpark/
 `ballpark/practiceGear.ts` makes the batting cage, the pitcher's screen and his basket of balls (`field/ballBasket.ts` says where it stands), which only practice shows. Whoever draws practice says with `fill` where the balls are. A coach brings more in a bucket: an actor with the `equipment.tool` `bucket` and the motions `bucket_walk`, `bucket_jog`, `bucket_hold` and `bucket_pour`. The bucket hangs from the right hand by its bail, and `bucketOf` in `timeline/bucket.ts` says where it is and how far it is tipped, for whoever draws it and for the physics of the balls in it. What the balls knock on is heard as `bucket_knock`, `basket_knock`, `ball_knock` or `grass`; the knocks are recordings of real baseballs (`packages/broadcast/src/audio/effects/knocks.ts`).
 
 `bat_nudge` knocks away a ball that lies between the hitter and the plate, and steps in. Its `target` is where the sweet spot goes at the `touch` marker: the middle of the ball plus `NUDGES`. It doesn't move the ball. Practice works out from the bat's own speed how the ball rolls off (`src/features/practice/utils/knocksAway.ts`).
+
+When a pitcher's hands are together in the glove, moving one arm away from the body can push the other into it. In `motion/clearBody.ts`, each call to `armShift` places the torso and legs once and computes each hand's outline relative to the wrist only when needed. Further passes move wrists and elbows, so they reuse those shapes and check contact again. The next pose starts fresh.
 
 An `ActorSegment` may have a `rate`, the seconds of its movement in each second of the clock. Practice uses it for a swing that starts late. Whatever asks for a time inside a movement must go through `localTime`. A movement may be cut in several segments with different rates; while the feet are still changing into it, `playingAt` finds the part whose clock counts.
 
@@ -107,6 +116,8 @@ weight does not change the visual shape.
 Selected facial hair is layered over every face, including those photographed with facial hair.
 
 ### Chosen hair, beards and features
+
+A fixed cap or helmet shares its lining and sampled hair distances across players using that mesh and ear flap orientation. A reshaped hat gets its own lining. The lining skips whole direction cells that cannot reach a triangle, checks the ray against the remaining bounding spheres, then uses the original triangle test to find the nearest surface.
 
 `look.features` holds what somebody chose to change (names and rules: `packages/league/src/teams/features.ts`). Without it, a player is drawn exactly as before. `renderer/characters/features/` does the rest, with no extra download:
 
@@ -184,6 +195,39 @@ The balls in the baskets of batting practice are the same ball with fewer corner
 A glove shuts around the ball by itself. An actor's `ballInGlove` says from when to when a ball is in it, and `closeHands` (`timeline/sampling.ts`) brings the gloved hand's grip, `gripL` or for a left-handed thrower `gripR`, to 1 within 0.045 seconds of the touch. For a gloved hand 0 is a glove wide open and 1 is shut around a baseball, never more; a waiting one is at 0.35 to 0.55, as its movement has it. While the pitcher's hand is inside at the ball, the glove stays open for it. A ball that jumps out after 0.02 seconds leaves it half shut.
 
 While a pitcher's hands are together, his bare hand is not placed by itself. A clip's `inGlove` track (`[t, share, metres]`) puts it where `handInGlove` (`motion/handInGlove.ts`) has found it a place in the leather, or that many metres back out the way it went in, over the open heel of the palm. `together(up)` in `clips/pitching.ts` gives both arms by the height of the glove, its opening toward him. So a new pose needs only a glove the other arm can reach into. `handInGlove.integration.test.ts` skins both and fails if an edge of the hand goes through leather.
+
+## Native TV game materials
+
+The WebGPU preview adapts Naftali's Three.js trial in commit `591228966`.
+Both renderers use `ballpark/parkLights.ts` for direct light, shadow fitting,
+sunset lamp banks and weather. Windows, glass, trees and city colors follow
+relighting. WebGPU takes one environment probe at startup and updates its
+intensity during play. WebGL 2 keeps its own evening probe blending,
+fine ball shadows, turf blades and distant crowd pictures. The preview draws
+spectators with geometry and omits the optional close-up neighbours.
+The two paths share the pose clock, ball rotation, dust instances and projected
+contact patches. The native path masks cast patches in shade and marks moving
+props for camera blur. The plate uses the same dirt and brush state. WebGPU
+keeps a textured net at impact where WebGL expands individual cords. Check actual play and replay before drawing conclusions about parity.
+
+Both paths use `JERSEY_GIVE` to weight the front of the shirt from the original
+mesh. Each adds the player's displacement after the bones turn. For a check,
+turn a test skeleton 90 degrees and change the displacement by 20 mm sideways.
+The middle of the weighted area should move 20 mm sideways in the player's
+frame. The collar and back should stay put. Clear the displacement and check
+that the shirt returns without rebuilding the material.
+
+The [live trial](../broadcast/README.md) uses `createPark` in
+`ballpark/index.ts`. The same builders place the mound, dugouts, scoreboard, stands,
+fans and surroundings. Only the preview imports the native material factories. Each
+renderer owns its own device resources. The trial interleaves the player's static color,
+trim, rest coordinates and decals when each detail level is built. This leaves room for the rig, weights, morph targets and lettering on devices with eight vertex buffers.
+
+The two paths still differ in facial and cloth shading, crowd clothing and hair, turf
+wear, sky and lens effects. The native finish combines blur, local shade, glow and
+sharpening in one screen pass. Low draws directly. The native probe uses a painted dome,
+even when the visible sky uses a photograph. Treat these as comparison points.
+Geometry and material tests alone cannot establish how the game looks on a device.
 
 ## Sliding and getting up
 

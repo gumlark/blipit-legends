@@ -62,6 +62,12 @@ html {
   }
 }
 
+// A phone normally scrolls only the game. Let the extra staging notice scroll
+// above the sticky header so a wrapped sign-in link never hides the last controls.
+body:has(> .staging-label) {
+  overflow-y: auto;
+}
+
 // Tablet: remove body padding so GameDiv can fill the full viewport height.
 // overflow-x: hidden prevents horizontal scroll without blocking vertical accessibility.
 @media (min-width: #{$bp-mobile + 1}) and (max-width: #{$bp-desktop - 1}) {

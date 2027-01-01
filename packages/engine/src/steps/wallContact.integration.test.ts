@@ -3,7 +3,7 @@ import R from "@dimforge/rapier3d-compat";
 import { beforeAll, expect, it } from "vitest";
 
 import { advance, createGame } from "../index";
-import { roomAt } from "../physics";
+import { roomAt, TICKS } from "../physics";
 import { diceFor } from "../random";
 import { type PlayFact, tickPlay } from "../referee";
 import { testSetup } from "../testing/teams";
@@ -106,4 +106,62 @@ const collision = (tracks: boolean) => {
 
 it("keeps both fielders inside the fence through a collision with the same falls watched or skipped", () => {
   expect(collision(true)).toEqual(collision(false));
+});
+
+it("retains a secured ball across a saved fall and waits for support before throwing", () => {
+  const { cf, lf, play, hands, dice } = atFence(true, 80);
+  Object.assign(cf, { x: 0, z: -74.6, vx: 0, vz: 0, busyUntil: 100 });
+  Object.assign(lf, { x: 0, z: -74.17, vx: 0, vz: -7, busyUntil: 100 });
+  play.ball = { mode: "held", by: cf.id, since: 0 };
+  play.intents[cf.id] = { do: "throw", to: 2 };
+  const facts: PlayFact[] = [];
+  tickPlay(play, hands, dice, facts, true);
+  const fall = facts.find((fact) => fact.type === "fell" && fact.who === cf.id);
+  if (fall?.type !== "fell") throw Error("missing fall by the ball carrier");
+  expect(fall.by).toBe(lf.id);
+  expect(fall.skid?.stand).toBe(fall.stands);
+  expect(fall.skid!.knees).toBeLessThan(fall.stands);
+  expect(cf.busyUntil).toBe(fall.stands);
+
+  // A short relay normally permits a knee throw. A knockdown needs the
+  // full recovery and the standing drive, even after reloading the play.
+  const windup = 0.26;
+  hands.physics!.body = {
+    windup,
+    kneeWindup: 0.2,
+    drive: 6.9,
+    stop: 15,
+    brace: 13,
+    landing: 2.3,
+    rig: {
+      heightCm: 183,
+      massKg: 84,
+      stepSeconds: 0.02,
+      grip: 0.95,
+      run: [],
+      field: [],
+      slide: [],
+      throw: [],
+    },
+  };
+  const resume = (state: typeof play) => {
+    const events: PlayFact[] = [];
+    const holder = state.fielders.find((f) => f.id === cf.id)!;
+    const ready = fall.stands + windup * TICKS;
+    while (state.tick < ready) {
+      expect(state.ball).toEqual({ mode: "held", by: cf.id, since: 0 });
+      tickPlay(state, hands, dice, events, true);
+      if (state.tick === fall.stands) expect(holder.skid).toBeUndefined();
+    }
+    expect(events.filter((e) => e.type === "fell")).toEqual([]);
+    const throws = events.filter((e) => e.type === "threw");
+    expect(throws).toHaveLength(1);
+    expect(throws[0]).toMatchObject({ by: cf.id, to: 2, tick: ready });
+    expect(throws[0]!.fromKnees).toBeUndefined();
+    expect(state.ball.mode).toBe("thrown");
+    return { last: state.lastThrow, at: [holder.x, holder.z] };
+  };
+  const skipped: typeof play = JSON.parse(JSON.stringify(play));
+  skipped.track = null;
+  expect(resume(play)).toEqual(resume(skipped));
 });

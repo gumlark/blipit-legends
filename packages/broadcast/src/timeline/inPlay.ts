@@ -491,7 +491,7 @@ const advanceSafely = (
     const bag: Bag = target?.bag ?? 1;
     const cover = coverFor(bag, plan.fielder, plan.beaten?.by);
     let from = draft.get(plan.fielder).where(freeAt).at;
-    let metres = distance(from, bagSpot(bag));
+    const metres = distance(from, bagSpot(bag));
     const late = target ? target.arrive + (infield ? 0.12 : vary.range(0.18, 0.7)) : 0;
     // With time in hand they take something off the throw, rather than hold on to the ball.
     const easiest = metres / EASIEST[infield ? "infield" : "outfield"];
@@ -506,7 +506,6 @@ const advanceSafely = (
       const t0 = stepsAfter(caughtAt, plan.fielded.motion);
       from = carry(draft, plan.fielder, { t0, t1: release - 0.4, toward: bagSpot(bag), stopAt: TOSSES }); // prettier-ignore
       flightTime *= distance(from, bagSpot(bag)) / metres;
-      metres = distance(from, bagSpot(bag));
       release = Math.max(release, late - flightTime, covered - flightTime);
     }
     const arrive = release + flightTime;

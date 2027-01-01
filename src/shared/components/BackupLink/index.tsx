@@ -1,8 +1,10 @@
 import * as React from "react";
 
+import { focusRing } from "@shared/utils/focusRing";
 import styled from "styled-components";
 
 const Link = styled.a`
+  ${focusRing}
   position: relative;
   white-space: nowrap;
   color: ${({ theme }) => theme.colors.textLink};

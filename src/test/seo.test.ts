@@ -55,7 +55,13 @@ it("sends an address of the app to the game, but not a missing file", () => {
     expect(destination(address)).toBe("/recover/index.html");
   for (const address of ["/teams/ct_abc123/edit", "/leagues/new", "/help/nope/", "/"])
     expect(destination(address)).toBe("/index.html");
-  for (const address of ["/favicon.ico", "/llms.txt", "/help/nope.xml", "/assets/old.js"])
+  for (const address of [
+    "/favicon.ico",
+    "/llms.txt",
+    "/help/nope.xml",
+    "/assets/old.js",
+    "/staging-sign-in.html",
+  ])
     expect(destination(address)).toBeUndefined();
 });
 
@@ -68,6 +74,8 @@ it("has the service worker leave the same files alone, with or without a query",
     "/broadcast/a.html",
     "/version.json",
     "/version.json?x",
+    "/staging-sign-in.html",
+    "/staging-sign-in.html?at=1",
   ])
     expect(isLeftAlone(address), address).toBe(true);
   for (const address of ["/", "/teams/ct_abc123/edit", "/teams?file=a.json"])

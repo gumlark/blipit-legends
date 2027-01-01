@@ -154,7 +154,14 @@ it("changes the paused picture in place and preserves the selected ceiling acros
   scene.resize(390, 844);
   scene.render(null, "auto", 0);
   const preset = { width: 877, height: 1899 };
-  const initial = { ...preset, preset, ceiling: preset, reduced: false, limit: null };
+  const initial = {
+    ...preset,
+    preset,
+    ceiling: preset,
+    reduced: false,
+    limit: null,
+    backend: "WebGL 2",
+  };
   expect(scene.drawingSize()).toEqual(initial);
   calls.length = 0;
   scene.setResolution(75);
@@ -164,7 +171,7 @@ it("changes the paused picture in place and preserves the selected ceiling acros
   scene.render(null, "auto", 0);
   expect(calls).toEqual(["wipe", "draw"]);
   const ceiling = { width: 658, height: 1424 };
-  const scaled = { ...ceiling, preset, ceiling, reduced: false, limit: null };
+  const scaled = { ...ceiling, preset, ceiling, reduced: false, limit: null, backend: "WebGL 2" };
   expect(scene.drawingSize()).toEqual(scaled);
   struggle(scene);
   expect(scene.drawingSize()).toEqual(scaled);
@@ -172,6 +179,7 @@ it("changes the paused picture in place and preserves the selected ceiling acros
   scene.render(null, "auto", 0);
   expect(ratio).toBe(1.125);
   expect(scene.drawingSize()).toEqual({
+    backend: "WebGL 2",
     width: 949,
     height: 438,
     preset: { width: 1899, height: 877 },
@@ -201,6 +209,7 @@ it("does not downscale a standard desktop at default quality or exceed the chose
   scene.render(null, "auto", 0);
   const ceiling = { width: 960, height: 540 };
   expect(scene.drawingSize()).toEqual({
+    backend: "WebGL 2",
     ...ceiling,
     preset: { width: 1280, height: 720 },
     ceiling,
@@ -223,6 +232,7 @@ it("uses the current display density, with GPU limits and a bounded optional boo
   expect(ratio).toBe(3);
   const preset = { width: 3840, height: 2160 };
   expect(scene.drawingSize()).toEqual({
+    backend: "WebGL 2",
     ...preset,
     preset,
     ceiling: preset,
@@ -254,6 +264,7 @@ it("reports a smaller real buffer without blaming Automatic and clears a lost bu
   scene.render(null, "auto", 0);
   buffer = { width: 1200, height: 600 };
   expect(scene.drawingSize()).toEqual({
+    backend: "WebGL 2",
     ...buffer,
     preset: { width: 1800, height: 900 },
     ceiling: { width: 1800, height: 900 },

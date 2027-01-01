@@ -14,13 +14,13 @@ import { setUpGame } from "@feat/gameplay/sim/headless";
 import type { TeamWithRoster } from "@storage/types";
 
 export interface Matchup {
-  /** A team practices with itself: its own pitcher, and its own players in the field. */
+  battingTeam?: TeamWithRoster;
   team: TeamWithRoster;
   batterId: string;
   pitcherId: string;
 }
 
-/** Added to the ids of the team in the field, since nobody can be on both sides of a game. */
+/** Added to the ids on the opposite side, since nobody can be on both sides of a game. */
 const OTHER_SIDE = "~2";
 const otherId = (id: string): string => id + OTHER_SIDE;
 
@@ -44,7 +44,7 @@ const inTheField = ({ team, batterId, pitcherId }: Matchup): TeamWithRoster => {
   const { lineup, bench = [], pitchers } = team.roster;
   const [sub, ...rest] = bench;
   const plays = lineup.some(({ id }) => id === batterId);
-  return twinOf({
+  return {
     ...team,
     roster: {
       ...team.roster,
@@ -54,7 +54,7 @@ const inTheField = ({ team, batterId, pitcherId }: Matchup): TeamWithRoster => {
       bench: sub && plays ? rest : bench.filter(({ id }) => id !== batterId),
       pitchers: [...pitchers].sort((a, b) => +(b.id === pitcherId) - +(a.id === pitcherId)),
     },
-  });
+  };
 };
 
 /** The batter hits first. Somebody off the bench takes the place of whoever plays that position. */
@@ -73,17 +73,19 @@ const battingFirst = (team: TeamWithRoster, id: string) => {
   };
 };
 
-/** The team on both sides, with the chosen batter up first and the chosen pitcher on the mound. */
+/** The practice teams, with the chosen batter up first and the chosen pitcher on the mound. */
 export const stateFor = (matchup: Matchup): State => {
-  const { team, batterId } = matchup;
-  const field = inTheField(matchup);
+  // Keep the selected player’s original id, which affects the delivery.
+  const team = matchup.battingTeam ? twinOf(matchup.battingTeam) : matchup.team;
+  const batterId = matchup.battingTeam ? otherId(matchup.batterId) : matchup.batterId;
+  const field = matchup.battingTeam ? inTheField(matchup) : twinOf(inTheField(matchup));
   const { order, bench, overrides } = battingFirst(team, batterId);
   return setUpGame({
     seed: "practice",
     awayTeam: team.id,
     homeTeam: field.id,
     awayTeamLabel: customTeamToDisplayName(team),
-    homeTeamLabel: customTeamToDisplayName(team),
+    homeTeamLabel: customTeamToDisplayName(field),
     managedTeam: null,
     timeOfDay: "day",
     playerOverrides: {

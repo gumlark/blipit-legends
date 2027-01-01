@@ -1,4 +1,4 @@
-import type { Texture, WebGLProgramParametersWithUniforms } from "three";
+import type { Color, Material, Texture, WebGLProgramParametersWithUniforms } from "three";
 import {
   BufferAttribute,
   DynamicDrawUsage,
@@ -98,29 +98,16 @@ vec3 shirt = mix(vShirt, vTrim, max(printed * 0.7, band));
 diffuseColor.rgb *= texture2D(sheet, vPicture).rgb + shirt * worn.r + vCap * worn.b;
 `;
 
-interface FlatOptions {
+export interface FlatInputs {
   sheet: Texture;
   people: Texture;
   bodies: number;
-  capacity: number;
   rich: boolean;
   /** Share of the park's light that reaches the stands. */
   light: number;
 }
 
-export const createFlats = (o: FlatOptions) => {
-  const geometry = new InstancedBufferGeometry();
-  const corners = new Float32Array([-0.5, 0, 0, 0.5, 0, 0, 0.5, 1, 0, -0.5, 1, 0]);
-  geometry.setAttribute("position", new BufferAttribute(corners, 3));
-  geometry.setAttribute("normal", new BufferAttribute(new Float32Array(12), 3));
-  geometry.setIndex([0, 1, 2, 0, 2, 3]);
-  const data = new Float32Array(Math.max(1, o.capacity) * CARD);
-  const cards = new InstancedBufferAttribute(data, CARD);
-  cards.setUsage(DynamicDrawUsage);
-  geometry.setAttribute("card", cards);
-  geometry.instanceCount = 0;
-  geometry.boundingSphere = new Sphere(new Vector3(), 400);
-
+function flatMaterial(o: FlatInputs) {
   const material = o.rich ? new MeshStandardMaterial({ roughness: 1 }) : new MeshLambertMaterial();
   material.color.setScalar(o.light);
   material.defines = { ...material.defines, BODIES: o.bodies.toFixed(1) };
@@ -136,6 +123,28 @@ export const createFlats = (o: FlatOptions) => {
       .replace("#include <common>", `#include <common>\n${FRAGMENT_DECLARATIONS}`)
       .replace("#include <map_fragment>", FRAGMENT_COLOR);
   };
+  return material;
+}
+
+export const createFlats = (
+  o: FlatInputs & { capacity: number },
+  materialFor: (options: FlatInputs) => Material & { color: Color } = flatMaterial,
+) => {
+  const geometry = new InstancedBufferGeometry();
+  const corners = new Float32Array([-0.5, 0, 0, 0.5, 0, 0, 0.5, 1, 0, -0.5, 1, 0]);
+  geometry.setAttribute("position", new BufferAttribute(corners, 3));
+  geometry.setAttribute("normal", new BufferAttribute(new Float32Array(12), 3));
+  geometry.setIndex([0, 1, 2, 0, 2, 3]);
+  const data = new Float32Array(Math.max(1, o.capacity) * CARD);
+  const cards = new InstancedBufferAttribute(data, CARD);
+  // WebGPU uploads a dynamic attribute on every draw, including the frames reusing the sheet.
+  // Let flush() request only the changed range there.
+  if (materialFor === flatMaterial) cards.setUsage(DynamicDrawUsage);
+  geometry.setAttribute("card", cards);
+  geometry.instanceCount = 0;
+  geometry.boundingSphere = new Sphere(new Vector3(), 400);
+
+  const material = materialFor(o);
   const mesh = new Mesh(geometry, material);
   mesh.name = "far fans";
   // Whoever is out of the picture never gets here.

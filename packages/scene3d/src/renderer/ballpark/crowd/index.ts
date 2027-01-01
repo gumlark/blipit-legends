@@ -51,6 +51,8 @@ export interface Crowd {
 }
 
 interface CrowdOptions {
+  material?: Parameters<typeof createBatches>[0];
+  flatMaterial?: Parameters<typeof createFlats>[1];
   drawLogo?: DrawFieldLogo;
   library: CrowdLibrary;
   quality: QualityLevel;
@@ -144,10 +146,13 @@ export const createCrowd = ({
   neighbours,
   drawLogo,
   light: atFirst = 1,
+  material,
+  flatMaterial,
 }: CrowdOptions): Crowd => {
   let light = atFirst;
   const seed = seedOf(`crowd:${identity}`);
-  const people = seatCrowd(buildSeats(), seed, quality, teams, attendance, library.flat !== null);
+  const sheet = material && !flatMaterial ? null : library.flat;
+  const people = seatCrowd(buildSeats(), seed, quality, teams, attendance, sheet !== null);
   const seeds = people.map((_, i) => Math.floor(pick(seed, i, 91) * 4294967296));
   const ranges = SECTIONS.map(() => ({ start: 0, count: 0 }));
   const bodies = library.bodies.map(() => 0);
@@ -163,7 +168,7 @@ export const createCrowd = ({
     ...walkers.map((w, i) => dressWalker(w.vendor, w.body, people, i, teams)),
   ];
   const texture = createPeopleTexture(cast, seed);
-  const batches = createBatches();
+  const batches = createBatches(material);
   const rich = quality !== "low";
   const letters = createLetters(teams, drawLogo);
   const base = { library, people: texture, letters, rich, light };
@@ -179,15 +184,11 @@ export const createCrowd = ({
   const low = quality === "low";
   const picturable = low ? people.length : people.filter((p) => p.extra).length;
   const picturing = (into: Group): Flats | null => {
-    if (!library.flat || !picturable) return null;
-    const flats = createFlats({
-      sheet: library.flat,
-      people: texture,
-      bodies: library.bodies.length,
-      capacity: picturable,
-      rich,
-      light,
-    });
+    if (!sheet || !picturable) return null;
+    const flats = createFlats(
+      { sheet, people: texture, bodies: library.bodies.length, capacity: picturable, rich, light },
+      flatMaterial,
+    );
     into.add(flats.mesh);
     return flats;
   };
@@ -435,7 +436,7 @@ export const createCrowd = ({
 
   const film = (time: number, camera: Camera): (() => void) => {
     if (!extras) {
-      const made = createBatches();
+      const made = createBatches(material);
       extras = made;
       group.add(made.group);
       filmed = bodies.map((count, body) =>

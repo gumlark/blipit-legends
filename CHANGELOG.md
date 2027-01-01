@@ -2,6 +2,60 @@
 
 Every release of BlipIt Baseball Legends, newest first. Releases began in December 2026.
 
+## 4.9.1
+
+- WebGPU now shows the same distant fans as WebGL 2. Turn on Show FPS to see the longest gap between frames each second.
+- The 3D broadcast does less work when players come into close-up and prepares the backstop net before the first foul ball reaches it.
+
+## 4.9.0
+
+- Pitching practice is in Beta and subject to change. Draw a pitch or hold and release Space to hit shrinking targets in the bullpen.
+- A banner on the staging sites now shows where test saves live and when to sign in for updates.
+- The Next site now labels work in progress and reminds you where test saves stay.
+
+## 4.8.0
+
+- You can try WebGPU (beta) in Picture quality during Exhibition TV or batting practice. It may stutter or fail on some devices, so WebGL 2 stays the default.
+- Turn on Show FPS to compare the two renderers. You can switch back to WebGL 2 without restarting play.
+
+## 4.7.2
+
+- The broadcast does less work to prepare each pitch when the pitcher holds the ball in the glove.
+- The 3D broadcast spends less time fitting caps and helmets when players come into view.
+
+## 4.7.1
+
+- A brighter outline shows where you are when you tab through game stats, Saves, Help and links at the bottom of the page.
+- Fans reaching for a foul ball keep their footing in crowded rows and rise smoothly even when the ball takes them by surprise.
+
+## 4.7.0
+
+- Both starting pitchers warm up in their bullpens before a 3D game.
+
+## 4.6.1
+
+- Binoculars in the stands now have two round lenses with a clear view of the play between them.
+
+## 4.6.0
+
+- On desktop, Chrome can offer to move your installed Legends app to legends.blipit.net. Back up or copy your games from blipit.net first because changing the app address leaves your saves there.
+
+## 4.5.2
+
+- Walt now pronounces Verticopolis correctly before the game.
+
+## 4.5.1
+
+- If you stop recording while offline and close the game, the other open Legends address can finish your request when it reconnects.
+
+## 4.5.0
+
+- Legends can now count offline play when you reconnect. Count offline play starts on for OKs from December 31, 2026 (UTC) and off for earlier OKs. Change it in Settings.
+- If the server is busy while the announcers are saving for offline play, the game tries the missing recordings again after a later call.
+- On a checked swing, the catcher can ask for a second look only after the plate umpire calls a ball.
+- Saved games now record when play resumes under the updated checked-swing rules.
+- The backstop stays on its cable, and the practice nets stay tied to their frames when a ball hits near the edge.
+
 ## 4.4.1
 
 - If you say OK, Legends groups visits from this browser on both game addresses. Change your answer in Settings to stop and request profile removal.

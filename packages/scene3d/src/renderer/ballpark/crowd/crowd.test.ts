@@ -49,6 +49,7 @@ const snapshot = (crowd: ReturnType<typeof open>): number[] =>
     const pose = g.getAttribute("pose") as unknown as { data: { array: Float32Array; stride: number } }; // prettier-ignore
     return Array.from(pose.data.array.slice(0, g.instanceCount * pose.data.stride));
   });
+
 const POSES = ["clap_high_open", "stoop_left", "stoop_right", "ball_up"].map(library.pose);
 /** How many are going for a ball: hands up, down on the floor or holding it. */
 const chasing = (crowd: ReturnType<typeof open>): number => {

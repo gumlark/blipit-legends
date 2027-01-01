@@ -48,6 +48,7 @@ export interface BroadcastSettings {
   replays: boolean;
   quality: QualityChoice;
   renderScale: RenderScale;
+  showFps: boolean;
   /** For games saved before they had a time of their own. Nothing changes it any more. */
   timeOfDay: TimeOfDay;
   commentary: CommentaryStyle;
@@ -168,6 +169,7 @@ export const DEFAULT_BROADCAST_SETTINGS: BroadcastSettings = {
   replays: true,
   quality: "auto",
   renderScale: 100,
+  showFps: false,
   timeOfDay: "day",
   commentary: BROADCAST,
   studioVoices: "ask",
@@ -226,6 +228,7 @@ export const sanitizeBroadcastSettings = (raw: unknown): BroadcastSettings => {
     replays: flag(source.replays, defaults.replays),
     quality: pick(QUALITY_OPTIONS, source.quality, defaults.quality),
     renderScale: pick(RESOLUTION_OPTIONS, source.renderScale, defaults.renderScale),
+    showFps: flag(source.showFps, defaults.showFps),
     timeOfDay: isTimeOfDay(source.timeOfDay) ? source.timeOfDay : defaults.timeOfDay,
     commentary: BROADCAST,
     studioVoices:

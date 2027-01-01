@@ -11,7 +11,7 @@ import {
   Quaternion,
   Raycaster,
   ShaderLib,
-  type SkinnedMesh,
+  SkinnedMesh,
   Texture,
   TextureLoader,
   Vector3,
@@ -121,6 +121,111 @@ afterAll(() => {
   vi.restoreAllMocks();
 });
 
+it("keeps the glove and all other kit when the hand lifts the cap, even across detail changes", () => {
+  const pitcher = library.create({ ...player, glove: "field" });
+  try {
+    for (const lifted of [true, false, true, false]) {
+      pitcher.setCapLifted!(lifted);
+      for (const metres of [1, 20, 100]) {
+        pitcher.setDistance(metres);
+        const kit = pitcher.object.children.find(
+          (mesh): mesh is SkinnedMesh =>
+            mesh instanceof SkinnedMesh && mesh.visible && mesh.geometry.hasAttribute("decal"),
+        )!;
+        const { index, drawRange, attributes } = kit.geometry;
+        const full = index!.array;
+        const other = full.filter((i) => attributes.decal.getZ(i) !== CAP_TILE);
+        expect(other.length).toBeLessThan(full.length);
+        const drawn = full.subarray(drawRange.start, drawRange.start + drawRange.count);
+        const expected = lifted ? other : full;
+        expect(drawn.length).toBe(expected.length);
+        expect(drawn.every((value, i) => value === expected[i])).toBe(true);
+      }
+    }
+  } finally {
+    pitcher.dispose();
+  }
+});
+
+it("packs spare gear with its final colours and marks only loose pieces as moving", async () => {
+  const { playerNodes } = await import("../ballpark/previewNodes");
+  const native = await loadCharacterLibrary(
+    { quality: "high", baseUrl: "/" },
+    {
+      ...playerNodes,
+      kit: (...args) => {
+        const moving = playerNodes.kit(...args);
+        moving.opacity = 0;
+        moving.blending = NoBlending;
+        return moving;
+      },
+      shelfKit: playerNodes.kit,
+    },
+  );
+  const places = [{ base: [0, 1, 0], yaw: 0, pose: "pocket", tone: 0.7 }] as const;
+  const gloves = native.shelfGloves!(places)!;
+  const original = library.shelfGloves!(places)!;
+  const cap = native.looseGear!(player.look!, { head: "cap" })!;
+  try {
+    expect(gloves.material.opacity).toBe(1);
+    expect(cap.material.opacity).toBe(0);
+    for (const mesh of [gloves, cap]) {
+      expect(mesh.material).toHaveProperty("isNodeMaterial", true);
+      const { color, trim } = mesh.geometry.attributes;
+      expect("data" in color && "data" in trim && color.data === trim.data).toBe(true);
+    }
+    for (const key of ["color", "trim"]) {
+      const packed = gloves.geometry.getAttribute(key);
+      const source = original.geometry.getAttribute(key);
+      for (const i of [0, Math.floor(source.count / 2), source.count - 1]) {
+        for (let k = 0; k < source.itemSize; k++)
+          expect(packed.getComponent(i, k)).toBe(source.getComponent(i, k));
+      }
+    }
+  } finally {
+    for (const mesh of [gloves, original, cap]) {
+      mesh.geometry.dispose();
+      mesh.material.dispose();
+    }
+    native.dispose();
+  }
+});
+
+it("fits every native TV kit into eight vertex buffers without changing the rig or lettering", async () => {
+  const { playerNodes } = await import("../ballpark/previewNodes");
+  const native = await loadCharacterLibrary({ quality: "high", baseUrl: "/" }, playerNodes);
+  try {
+    for (const metres of [1, 20, 100]) {
+      const supported = visible(library, player, metres);
+      const trial = visible(native, player, metres);
+      expect(trial.meshes.length).toBeGreaterThan(0);
+      expect(trial.meshes).toHaveLength(supported.meshes.length);
+      for (const [i, mesh] of trial.meshes.entries()) {
+        const attributes = Object.entries(mesh.geometry.attributes);
+        const streams = new Set(attributes.map(([, a]) => ("data" in a ? a.data : a)));
+        expect(streams.size).toBeLessThanOrEqual(8);
+        const original = supported.meshes[i].geometry;
+        expect(mesh.geometry.index?.count).toBe(original.index?.count);
+        for (const [name, attr] of attributes) {
+          const source = original.getAttribute(
+            name === "tangent" && original.hasAttribute("along") ? "along" : name,
+          );
+          expect(attr.count).toBe(source.count);
+          for (const j of [0, Math.floor(attr.count / 2), attr.count - 1]) {
+            for (let k = 0; k < source.itemSize; k++) {
+              expect(attr.getComponent(j, k)).toBe(source.getComponent(j, k));
+            }
+          }
+        }
+      }
+      supported.character.dispose();
+      trial.character.dispose();
+    }
+  } finally {
+    native.dispose();
+  }
+});
+
 it.each([
   { head: "mask" as const },
   { head: "hockey" as const },
@@ -226,7 +331,7 @@ describe.each(["pocket", "fingers", "wrist"] as const)("dugout fielding gloves, 
       const mesh = shelfGloves(assets, quality, places)!;
       const { geometry, material } = mesh;
       const { position, color, trim, uv } = geometry.attributes;
-      expect(material.normalMap).toBe(assets.textures.kitNormal);
+      expect("normalMap" in material && material.normalMap).toBe(assets.textures.kitNormal);
       expect(geometry.index!.count).toBe(model.index.length * places.length);
       expect(geometry.hasAttribute("skinWeight")).toBe(false);
       expect(position.count).toBe(2 * model.count);

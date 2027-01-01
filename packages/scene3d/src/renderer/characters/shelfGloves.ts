@@ -4,6 +4,7 @@ import rest from "../../motion/skeletonRest.json";
 import type { QualityLevel, ShelfGlove } from "../types";
 import { assemble } from "./assemble";
 import type { CharacterAssets } from "./assets";
+import type { CharacterMaterials } from "./character";
 import { createKitMaterial } from "./kitMaterial";
 
 // Recover the hand frame used by the equipment exporter. In shelf coordinates the
@@ -38,6 +39,7 @@ export const shelfGloves = (
   assets: CharacterAssets,
   quality: QualityLevel,
   places: readonly ShelfGlove[],
+  materials?: CharacterMaterials,
 ) => {
   const level = quality === "high" || quality === "ultra" ? "near" : "mid";
   const parts = assets.levels.get(level);
@@ -95,7 +97,9 @@ export const shelfGloves = (
       position.setXYZ(i, v.x, v.y, v.z);
     }
   }
-  const material = createKitMaterial(assets.textures, null, [0, 0, 0], null);
+  // Pack the finished hide and laces only after the last per-glove colour change.
+  materials?.prepareGeometry?.(geometry);
+  const material = (materials?.kit ?? createKitMaterial)(assets.textures, null, [0, 0, 0], null);
   const mesh = new Mesh(geometry, material);
   mesh.name = "dugout-gloves";
   mesh.receiveShadow = true;

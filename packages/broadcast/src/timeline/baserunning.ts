@@ -516,7 +516,17 @@ const slideInto = (
     // Match the recorded limb from contact on. Before then ease the
     // placement correction into the authored fall. Pinning the hand or
     // foot mid-stride makes the hips brake and spring forward again.
-    const keys = track.points.flatMap(([tick, x, z]) => {
+    // The solver stops at the edge partway through a tick and records
+    // that position at its end. Hold it from the actual touch, including
+    // a reach back. On loss the limb keeps moving through the tick.
+    const points = track.points.slice();
+    for (const touch of [track.contact, track.retouch]) {
+      if (touch === undefined || Number.isInteger(touch)) continue;
+      const i = points.findIndex(([tick]) => tick >= touch);
+      if (i >= 0 && points[i][0] === Math.ceil(touch))
+        points.splice(i, 0, [touch, points[i][1], points[i][2]]);
+    }
+    const keys = points.flatMap(([tick, x, z]) => {
       const t = zero + tick / TICKS;
       if (t < down || t >= end - 0.08) return [];
       const { root, pose, scale } = actor.frame(t);

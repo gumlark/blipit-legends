@@ -2,10 +2,10 @@ import {
   type BufferGeometry,
   Color,
   Group,
+  type Material,
   MathUtils,
   Matrix4,
   Mesh,
-  type MeshStandardMaterial,
   Quaternion,
   SkinnedMesh,
   Sphere,
@@ -18,6 +18,7 @@ import skeletonRest from "../../motion/skeletonRest.json";
 import type { SolvedPose } from "../../motion/types";
 import type { PicturePhysics } from "../../physics/picturePhysics";
 import type { Lining } from "../ballShade";
+import type { movesByItself } from "../finish/moving";
 import { shadowPlayer } from "../scene/contactSources";
 import type { Character, CharacterSpec, QualityLevel } from "../types";
 import { assemble, liningOf } from "./assemble";
@@ -111,6 +112,16 @@ export const chooseLevel = (
   return within("near") ? "near" : within("mid") ? "mid" : "far";
 };
 
+/** An alternative drawing path can dress the same rigs, including late LODs and bats. */
+export interface CharacterMaterials {
+  moving?: typeof movesByItself;
+  /** Prepare each newly assembled mesh once, before binding or uploading it. */
+  prepareGeometry?: (geometry: BufferGeometry) => void;
+  kit: (...args: Parameters<typeof createKitMaterial>) => Material;
+  skin: (...args: Parameters<typeof createSkinMaterial>) => Material;
+  hair?: () => Material;
+}
+
 export const createCharacter = (
   assets: CharacterAssets,
   {
@@ -129,6 +140,7 @@ export const createCharacter = (
     physics: PicturePhysics;
   },
   quality: QualityLevel,
+  materials?: CharacterMaterials,
 ): Character => {
   const outfit = createOutfit(spec, identity);
   const face = assets.faces.get(identity.face);
@@ -143,7 +155,14 @@ export const createCharacter = (
   const softness = softnessOf(identity.shapes);
   const soiled = { amount: dirt, seed: trait(spec.id, "dirt"), give };
   const marks = fitMarks(assets.levels.get("mid")?.get("jersey"), identity.shapes, identity.scale);
-  const kit = createKitMaterial(assets.textures, lettering, outfit.trimming, soiled, marks, team);
+  const kit = (materials?.kit ?? createKitMaterial)(
+    assets.textures,
+    lettering,
+    outfit.trimming,
+    soiled,
+    marks,
+    team,
+  );
   const maps = painted.wear(face, identity);
   const sideburn = maps.sideburn && {
     color: lightOf(maps.sideburn, identity.tint),
@@ -151,7 +170,7 @@ export const createCharacter = (
   };
   // A chosen beard is on the painted face already.
   const beard = identity.features?.beard ? CLEAN : identity.beard;
-  const skin = createSkinMaterial({
+  const skin = (materials?.skin ?? createSkinMaterial)({
     textures: assets.textures,
     face: maps,
     identity: { ...identity, beard },
@@ -180,6 +199,12 @@ export const createCharacter = (
   let current: Level | null = null;
   let disposed = false;
   let headless = false;
+  let capLifted = false;
+  const showCap = (level: Level, geometry: BufferGeometry) => {
+    const cap = assets.levels.get(level)?.get("cap");
+    if (cap && geometry.index)
+      geometry.setDrawRange(0, capLifted ? geometry.index.count - cap.index.length : Infinity);
+  };
   const hairs = new Map<Level, SkinnedMesh[]>();
   /** Every level's hair hangs on the same links, so that it moves on when they change. */
   const swings: Partial<Record<keyof Hair, HairSwing>> = {};
@@ -187,7 +212,8 @@ export const createCharacter = (
   let cancel: (() => void) | null = null;
   const bounds = new Sphere(new Vector3(0, 0.95, 0), REACHABLE);
 
-  const wear = (geometry: BufferGeometry, material: MeshStandardMaterial, bones = rig.skeleton) => {
+  const wear = (geometry: BufferGeometry, material: Material, bones = rig.skeleton) => {
+    materials?.prepareGeometry?.(geometry);
     const mesh = new SkinnedMesh(geometry, material);
     // The skeleton's inverse matrices were taken in this same space.
     mesh.bind(bones, new Matrix4());
@@ -208,13 +234,16 @@ export const createCharacter = (
     const worn = assemble(parts, cloth, outfit, identity.shapes, true);
     return (measured = new Shirt(worn, rig.skeleton));
   };
-  const beardLook = features?.beard ? createBeardMaterial() : null;
+  let nativeHair: Material | undefined;
+  const beardLook = features?.beard && !materials?.hair ? createBeardMaterial() : null;
   const wearHair = (level: Level, grown: Hair) => {
     const worn = (["beard", "hair"] as const).flatMap((kind) => {
       const piece = grown[kind];
       if (!piece) return [];
       const swing = (swings[kind] ??= new HairSwing(piece.chains, rig.skeleton, object, piece.chains && shirt(), physics)); // prettier-ignore
-      const look = (kind === "beard" && beardLook?.material) || hairMaterial();
+      const look = materials?.hair
+        ? (nativeHair ??= materials.hair())
+        : (kind === "beard" && beardLook?.material) || hairMaterial();
       const mesh = wear(piece.geometry, look, swing.skeleton);
       // Single hairs would only cast stripes on each other.
       mesh.castShadow = false;
@@ -234,6 +263,7 @@ export const createCharacter = (
       wear(assemble(parts, outfit.kit, outfit, identity.shapes, true), kit),
       wear(assemble(parts, outfit.skin, outfit, identity.shapes, false, hat, EXPRESSIONS), skin),
     ];
+    if (capLifted) showCap(level, meshes[0].geometry);
     if (features) {
       const job: HairJob = {
         skin: meshes[1].geometry,
@@ -374,7 +404,7 @@ export const createCharacter = (
       }
       living.update(cue, gaze);
       if (cue.habit?.act && !mouth)
-        mouth = new MouthProps(spec.id, object, head, lipsOf(headAt("near")));
+        mouth = new MouthProps(spec.id, object, head, lipsOf(headAt("near")), materials?.moving);
       mouth?.update(cue);
       EXPRESSIONS.forEach((name, i) => (influences[i] = living.values[name]));
       // A beard goes along with the jaw.
@@ -394,6 +424,7 @@ export const createCharacter = (
         // Clay is laid on by height above the ground, which a bat in the hands does not have.
         const { rest } = geometry.attributes;
         for (let i = 0; i < rest.count; i++) rest.setY(i, rest.getY(i) + OFF_THE_GROUND);
+        materials?.prepareGeometry?.(geometry);
         bat = new Mesh(geometry, kit);
         bat.castShadow = bat.receiveShadow = true;
       }
@@ -440,6 +471,11 @@ export const createCharacter = (
         give.value.set(x, y, z).multiplyScalar(softness);
       },
     }),
+    setCapLifted: (lifted) => {
+      if (spec.head !== "cap" || lifted === capLifted) return;
+      capLifted = lifted;
+      for (const [level, meshes] of levels) showCap(level, meshes[0].geometry);
+    },
     setHeadless: (wanted) => {
       if (wanted === headless) return;
       headless = wanted;
@@ -463,6 +499,7 @@ export const createCharacter = (
       mouth?.dispose();
       kit.dispose();
       skin.dispose();
+      nativeHair?.dispose();
       beardLook?.material.dispose();
       maps.release();
       decals?.dispose();

@@ -19,7 +19,7 @@ import {
   timingWords,
 } from "./words";
 
-const sendEvent = vi.hoisted(() => vi.fn());
+const sendEvent = vi.hoisted(() => vi.fn<typeof import("@shared/utils/analytics").sendEvent>());
 vi.mock("@shared/utils/analytics", () => ({ sendEvent }));
 
 describe("the speeds", () => {
@@ -196,6 +196,18 @@ describe("the reports", () => {
   beforeEach(() => sendEvent.mockClear());
   const played = () => sendEvent.mock.calls.filter(([name]) => name === "practice_played");
 
+  it.each(["mouse", "touch", "keyboard"] as const)(
+    "reports the first %s pitch without batting settings",
+    (control) => {
+      const report = new PracticeReport("pitching", "real");
+      report.drew(control, "left");
+      report.drew(control, "right");
+      expect(sendEvent.mock.calls).toEqual([
+        ["practice_opened", { mode: "pitching" }],
+        ["practice_controls", { mode: "pitching", control, side: "left" }],
+      ]);
+    },
+  );
   it("hold only what is new, and one speed each", () => {
     const report = new PracticeReport("batting", "slow");
     report.send();

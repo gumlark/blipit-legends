@@ -1,3 +1,4 @@
+import { focusRing } from "@shared/utils/focusRing";
 import styled from "styled-components";
 
 /** Quiet, because it stands next to the buttons that go on with the season. */
@@ -23,6 +24,7 @@ export const AbandonButton = styled.button`
 `;
 
 export const DangerButton = styled.button`
+  ${focusRing}
   background: none;
   border: 1px solid ${({ theme }) => theme.colors.borderDanger};
   color: ${({ theme }) => theme.colors.dangerText};
@@ -45,6 +47,7 @@ export const DangerButton = styled.button`
 `;
 
 export const CancelButton = styled.button`
+  ${focusRing}
   background: none;
   border: 1px solid ${({ theme }) => theme.colors.borderForm};
   color: ${({ theme }) => theme.colors.textBody};

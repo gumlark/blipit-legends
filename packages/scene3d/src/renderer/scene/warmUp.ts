@@ -46,8 +46,13 @@ export const buildShaders = async (
   // By now, since a material goes on to another program when the light changes.
   const programs = new Set<Program>();
   for (const material of materials) {
-    const { currentProgram } = renderer.properties.get(material) as { currentProgram?: Program };
+    // Three compiles transparent, double-sided materials twice. Only the front is current.
+    const { currentProgram, programs: variants } = renderer.properties.get(material) as {
+      currentProgram?: Program;
+      programs?: ReadonlyMap<string, Program>;
+    };
     if (currentProgram) programs.add(currentProgram);
+    if (variants) for (const program of variants.values()) programs.add(program);
   }
   const total = programs.size;
   while (programs.size) {

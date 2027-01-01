@@ -6,6 +6,7 @@ import type { Plugin } from "vite";
 import { VitePWA } from "vite-plugin-pwa";
 import { defineConfig, type ViteUserConfig } from "vitest/config";
 
+import { chunkBudget, inlineRapier } from "./scripts/broadcast/buildAssets";
 import {
   chunkFileName,
   MAX_RAPIER_BYTES,
@@ -16,6 +17,7 @@ import { offlineList } from "./scripts/broadcast/offlineList";
 import { buildStamp } from "./scripts/buildStamp";
 import { LONG_WITHOUT_CONTEXT, LongestFirst } from "./scripts/longestFirst";
 import { releasesIn } from "./scripts/release";
+import { migrationManifests, variantFiles } from "./src/shared/utils/migrationManifest";
 
 // Vite puts these into the game's code and into index.html.
 process.env.VITE_APP_VERSION = buildStamp.version;
@@ -71,6 +73,8 @@ export default defineConfig(({ mode }) => ({
   build: {
     outDir: path.resolve(__dirname, "dist"),
     emptyOutDir: true,
+    // Per-file checks below retain the 500 kB default for all other chunks.
+    chunkSizeWarningLimit: MAX_RAPIER_BYTES / 1000,
     // PostHog reads these from the live site to show where in the code an error was. The code is
     // public anyway, and only an open developer console downloads them.
     sourcemap: true,
@@ -112,6 +116,7 @@ export default defineConfig(({ mode }) => ({
     // Skipped games run in a worker. Named and split like the page's code, its physics comes out as
     // the same file, so that a device downloads and keeps it once.
     format: "es",
+    plugins: () => [inlineRapier()],
     rollupOptions: {
       output: { topLevelVar: true, chunkFileNames: (chunk) => chunkFileName(chunk, startup) },
     },
@@ -131,6 +136,21 @@ export default defineConfig(({ mode }) => ({
   },
   plugins: [
     react(),
+    inlineRapier(),
+    {
+      name: "legends-migration-manifests",
+      generateBundle() {
+        const base = JSON.parse(
+          readFileSync(path.resolve(__dirname, "public/manifest.webmanifest"), "utf8"),
+        );
+        const staging = JSON.parse(
+          readFileSync(path.resolve(__dirname, "public/staging.webmanifest"), "utf8"),
+        );
+        for (const [fileName, manifest] of Object.entries(migrationManifests(base, staging))) {
+          this.emitFile({ type: "asset", fileName, source: JSON.stringify(manifest) });
+        }
+      },
+    },
     helpPagesInDev(),
     {
       name: "classic-static-imports",
@@ -142,7 +162,11 @@ export default defineConfig(({ mode }) => ({
       // across chunk boundaries even if our source modules have not changed.
       generateBundle(_, bundle) {
         for (const part of Object.values(bundle)) {
-          if (part.type !== "chunk" || part.fileName.startsWith("assets/broadcast/")) continue;
+          if (part.type !== "chunk") continue;
+          const budget = chunkBudget(part.fileName);
+          const bytes = Buffer.byteLength(part.code);
+          if (bytes > budget) this.warn(`${part.fileName} is ${bytes} bytes (budget ${budget})`);
+          if (part.fileName.startsWith("assets/broadcast/")) continue;
           const missing = part.imports.find((file) => file.startsWith("assets/broadcast/"));
           if (missing)
             this.error(`Offline chunk ${part.fileName} needs optional TV code ${missing}`);
@@ -171,9 +195,12 @@ export default defineConfig(({ mode }) => ({
           "images/**",
           "manifest.webmanifest",
           "staging.webmanifest",
+          ...variantFiles,
           "help/pagefind/**",
         ],
         globIgnores: [
+          // Signing in must reach the host even when the installed game is offline.
+          "staging-sign-in.html",
           // 3D Broadcast is large and optional: sw.ts keeps it once someone has opened it.
           "assets/broadcast/**",
           // Only for players who say yes to being recorded, and useless offline.
