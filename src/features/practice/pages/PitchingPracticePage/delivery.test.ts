@@ -46,7 +46,12 @@ it.each([true, false])(
     expect(buildPlayScript).toHaveBeenLastCalledWith(
       hitter
         ? event
-        : expect.objectContaining({ result: null, outcome: "ball", recorded: { call: "ball" } }),
+        : {
+            ...event,
+            result: null,
+            outcome: "ball",
+            recorded: { ...event.recorded, call: "ball" },
+          },
       expect.objectContaining({ pacing: "brisk", stage: null }),
     );
     expect(event.recorded?.call).toBe("hitBatter");

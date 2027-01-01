@@ -17,16 +17,10 @@ vi.mock(
   "@blipit/broadcast/support",
   (): Pick<typeof import("@blipit/broadcast/support"), "canRun3D"> => ({ canRun3D: () => true }),
 );
-vi.mock("@shared/utils/savesData", (): typeof import("@shared/utils/savesData") => ({
-  savesData: () => false,
-}));
 vi.mock("@shared/hooks/useMediaQuery", () => ({
   useMediaQuery: vi.fn<typeof import("@shared/hooks/useMediaQuery").useMediaQuery>(() => false),
 }));
-vi.mock("@feat/customTeams/components/CustomTeamEditor/playerPhotos", () => ({
-  takePhotos:
-    vi.fn<typeof import("@feat/customTeams/components/CustomTeamEditor/playerPhotos").takePhotos>(),
-}));
+vi.mock("@feat/customTeams/components/CustomTeamEditor/playerPhotos");
 
 it("shows a glove on the pitcher's stage and offers the pitching staff with throwing sides and ratings", () => {
   const left = makePlayer({

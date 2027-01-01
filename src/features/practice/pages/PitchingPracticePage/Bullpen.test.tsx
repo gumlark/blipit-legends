@@ -17,21 +17,11 @@ vi.mock("./useDelivery", async () => {
   const { instantDelivery } = await import("@test/helpers/pitchingPractice");
   return { useDelivery: instantDelivery(cancelMotion) };
 });
-vi.mock(
-  "@feat/gameplay/context/playerBody",
-  (): Pick<typeof import("@feat/gameplay/context/playerBody"), "heightOf"> => ({
-    heightOf: () => 183,
-  }),
-);
 vi.mock("@shared/utils/analytics", () => ({
   sendEvent: vi.fn<typeof import("@shared/utils/analytics").sendEvent>(),
 }));
 vi.mock("../../utils/practiceReport");
 vi.mock("./usePitchReport", () => ({ usePitchReport: vi.fn<typeof usePitchReport>() }));
-vi.mock(
-  "../../utils/picks",
-  (): Pick<typeof import("../../utils/picks"), "armOf"> => ({ armOf: () => "R" }),
-);
 vi.mock("./PitchPause", async (load) => ({
   ...(await load<typeof import("./PitchPause")>()),
   PitchPause: ({
@@ -68,6 +58,7 @@ it("limits choices to the arsenal, rewards actual hits and cancels interrupted i
   const pitch = vi.fn<PracticeGame["pitch"]>((_number, call) => middlePitch(call.kind));
   const view = createFreshGameState(["away", "home"]);
   view.lineupOrder[0] = ["batter"];
+  view.playerOverrides[0].batter = { physical: { heightCm: 183 } };
   view.handednessByTeam[0] = { batter: "S" };
   const game: PracticeGame = { pitcher: "pitcher", kinds: ["sinker", "curveball"], pitch, view };
   const hitter = makePlayer({ id: "batter", name: "Switch", handedness: "S" });
@@ -123,6 +114,7 @@ it("aims away from the practice hitter when an older roster has no batting side"
   // The lineup copy bats left while the original ID would bat right.
   const view = createFreshGameState(["away", "home"]);
   view.lineupOrder[0] = ["legacy~2"];
+  view.playerOverrides[0]["legacy~2"] = { physical: { heightCm: 183 } };
   const hitter = makePlayer({ id: "legacy", name: "Legacy" });
   Reflect.deleteProperty(hitter, "handedness");
   const game: PracticeGame = {
