@@ -1,4 +1,4 @@
-import type { Camera, PerspectiveCamera, Scene } from "three";
+import type { Camera, Material, PerspectiveCamera, Scene } from "three";
 import {
   DynamicDrawUsage,
   InstancedBufferAttribute,
@@ -144,7 +144,7 @@ const materialOf = (): MeshStandardMaterial => {
 
 /** The dust and chalk in the air, in one drawing, and in none while there isn't any. */
 export class DustView {
-  readonly mesh: Mesh<InstancedBufferGeometry, MeshStandardMaterial>;
+  readonly mesh: Mesh<InstancedBufferGeometry, Material>;
   private readonly cloud = new InstancedBufferAttribute(new Float32Array(LIMIT * 4), 4);
   private readonly tint = new InstancedBufferAttribute(new Float32Array(LIMIT * 4), 4);
   /** What stays behind once the dust has blown away. */
@@ -154,6 +154,7 @@ export class DustView {
     private readonly scene: Scene,
     /** Soft clouds in one puff. With fewer, each is thicker. */
     private readonly clouds = FULL,
+    drawing?: { cloud: () => Material; scuff: () => Material },
   ) {
     const square = new PlaneGeometry(2, 2);
     // Lit as the ground is, whichever way it is seen from.
@@ -166,13 +167,13 @@ export class DustView {
     geometry.setAttribute("cloud", this.cloud.setUsage(DynamicDrawUsage));
     geometry.setAttribute("tint", this.tint.setUsage(DynamicDrawUsage));
     geometry.instanceCount = 0;
-    this.mesh = new Mesh(geometry, materialOf());
+    this.mesh = new Mesh(geometry, drawing?.cloud() ?? materialOf());
     this.mesh.name = "dust";
     this.mesh.receiveShadow = true;
     this.mesh.frustumCulled = false;
     this.mesh.visible = false;
     scene.add(this.mesh);
-    this.scuffs = new ScuffView(scene);
+    this.scuffs = new ScuffView(scene, drawing?.scuff());
   }
 
   update(script: PlayScript, time: number, air: DustAir, camera?: Camera): void {

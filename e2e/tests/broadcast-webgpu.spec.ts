@@ -1,0 +1,390 @@
+import { expect, type Locator, type Page, test } from "@playwright/test";
+
+import { openSettingsPage, skipIntroductions, stage, startGameIn3D } from "../utils/helpers";
+import { test as networkTest } from "../utils/helpers.network";
+
+// Preview a VITE_WEBGPU_TRIAL=1 build. Keep the ordinary CI browsers and their flags untouched.
+const mode = process.env.E2E_WEBGPU;
+test.skip(!mode, "Requires a trial build and a dedicated graphics slot");
+test.use({
+  ...(process.env.E2E_QUALITY === "ultra"
+    ? { viewport: { width: 1392, height: 896 }, deviceScaleFactor: 1.5 }
+    : {}),
+  video: "off",
+  trace: "off",
+  launchOptions: {
+    channel: "chromium",
+    executablePath: process.env.E2E_CHROMIUM_PATH,
+    args:
+      mode === "software"
+        ? ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--enable-unsafe-webgpu"]
+        : [],
+  },
+});
+test.describe.configure({ timeout: 240_000 });
+
+type Route = "absent" | "rejected" | "trial" | "default";
+async function prepare(page: Page, route: Route, seat = false) {
+  let messages = 0;
+  page.on("pageerror", (e) => console.log("Page error", e.message.slice(0, 350)));
+  page.on("console", (m) => {
+    if ((m.type() === "error" || /WebGPU|shader|WebGLRenderer/.test(m.text())) && messages++ < 10)
+      console.log(m.text().slice(0, 550));
+  });
+  // enter3D normally replaces the WebGL drawing methods with no-ops. Both paths here must draw.
+  await page.addInitScript(
+    ({ route, seat, level, camera }) => {
+      localStorage.setItem("gameView", JSON.stringify("broadcast"));
+      localStorage.setItem("alertVolume", "0");
+      localStorage.setItem(
+        "broadcastSettings",
+        JSON.stringify({
+          quality: level,
+          camera,
+          replays: false,
+          studioVoices: "no",
+          soundOff: true,
+          ...(seat ? { watching: "seat" } : {}),
+        }),
+      );
+      if (route !== "default") sessionStorage.setItem("blipit.webgpu", "1");
+      if (route === "absent" || route === "rejected") {
+        Object.defineProperty(navigator, "gpu", {
+          get() {
+            if (!sessionStorage.getItem("probe")) sessionStorage.setItem("probe", "read");
+            if (route === "absent") return undefined;
+            return {
+              requestAdapter: async () => {
+                sessionStorage.setItem("probe", "rejected");
+                throw Error("Test adapter initialization failure");
+              },
+            };
+          },
+        });
+      }
+    },
+    {
+      route,
+      seat,
+      level: process.env.E2E_QUALITY || "low",
+      camera: process.env.E2E_FIXED_CAMERA || "auto",
+    },
+  );
+}
+
+async function visibleTV(page: Page) {
+  await expect(stage(page)).toHaveAttribute("data-picture", "live", { timeout: 90_000 });
+}
+
+// Use the original teams so a fresh tab gets the same players and park on both backends.
+async function comparisonGame(page: Page) {
+  await page.goto("/");
+  await page.getByTestId("home-new-game-button").click();
+  await page.getByTestId("seed-input").fill("37");
+  const club = (side: string) => page.getByTestId("new-game-custom-" + side + "-team-select");
+  await expect(club("away")).not.toHaveValue("");
+  if (!(await club("away").locator("option:checked").innerText()).includes("Lakewood"))
+    await page.getByRole("button", { name: "Swap home and away" }).click();
+  await expect(club("away").locator("option:checked")).toContainText("Lakewood");
+  await expect(club("home").locator("option:checked")).toContainText("Riverside");
+  await page
+    .locator('input[name="time-of-day"][value="' + (process.env.E2E_NIGHT ? "night" : "day") + '"]')
+    .check({ force: true });
+  await page.getByTestId("play-ball-button").click();
+  await visibleTV(page);
+}
+
+const surface = (page: Page) => stage(page).locator(":scope > canvas");
+async function expectGL(canvas: Locator) {
+  await expect
+    .poll(
+      () =>
+        canvas.evaluate((node: HTMLCanvasElement) => {
+          const gl = node.getContext("webgl2");
+          return (
+            !!gl && !gl.isContextLost() && gl.drawingBufferWidth > 0 && gl.drawingBufferHeight > 0
+          );
+        }),
+      { timeout: 60_000 },
+    )
+    .toBe(true);
+  await expect(canvas).not.toHaveAttribute("data-webgpu-frame", "complete");
+}
+
+interface ConfiguredContext {
+  getConfiguration(): {
+    device: {
+      destroy(): void;
+      queue: { onSubmittedWorkDone(): Promise<void> };
+      adapterInfo?: {
+        vendor: string;
+        architecture: string;
+        description: string;
+        isFallbackAdapter?: boolean;
+      };
+    };
+  };
+}
+
+async function verifyGPU(canvas: Locator) {
+  await expect(canvas).toHaveAttribute("data-webgpu-frame", "complete", { timeout: 20_000 });
+  const details = await canvas.evaluate(async (node: HTMLCanvasElement) => {
+    const ctx = node.getContext("webgpu") as unknown as ConfiguredContext;
+    const { device } = ctx.getConfiguration();
+    await device.queue.onSubmittedWorkDone();
+    const info = device.adapterInfo;
+    return {
+      width: node.width,
+      height: node.height,
+      vendor: info?.vendor,
+      architecture: info?.architecture,
+      description: info?.description,
+      fallback: info?.isFallbackAdapter,
+    };
+  });
+  console.log("Configured WebGPU device", details);
+  expect(details.width * details.height).toBeGreaterThan(0);
+}
+
+for (const route of ["default", "absent", "rejected"] as const) {
+  test(`WebGL 2 on ${route}`, async ({ page }) => {
+    await prepare(page, route);
+    await startGameIn3D(page, { freshView: true });
+    await visibleTV(page);
+    await expectGL(surface(page));
+    if (route !== "default")
+      expect(await page.evaluate(() => sessionStorage.getItem("probe"))).toBe(
+        route === "absent" ? "read" : "rejected",
+      );
+    await page.getByRole("button", { name: "Pause", exact: true }).dispatchEvent("click");
+    await expect(page.getByRole("button", { name: "Resume", exact: true })).toHaveCount(1);
+  });
+}
+
+test("WebGPU device loss preserves the paused game on a fresh canvas", async ({ page }, info) => {
+  await prepare(page, "trial");
+  await comparisonGame(page);
+  const canvas = surface(page);
+  await verifyGPU(canvas);
+  await skipIntroductions(page);
+  if (process.env.E2E_FIXED_CAMERA) await page.waitForTimeout(1800);
+  else
+    await expect(stage(page).getByTestId("play-announcer")).toHaveText(/\w+\./, {
+      timeout: 120_000,
+    });
+  const button = (name: string) => page.getByRole("button", { name, exact: true });
+  await button("Pause").dispatchEvent("click");
+  await expect(button("Resume")).toHaveCount(1);
+  const score = page.getByTestId("broadcast-scorebug");
+  const before = await score.innerText();
+  const framing = () =>
+    canvas.evaluate((node: HTMLCanvasElement) => [
+      node.width,
+      node.height,
+      node.clientWidth,
+      node.clientHeight,
+    ]);
+  const dimensions = await framing();
+  console.log("Paused native and CSS dimensions", dimensions);
+  await page.waitForTimeout(700);
+  await verifyGPU(canvas);
+  await stage(page).screenshot({ path: info.outputPath("paused-webgpu.png") });
+  const original = await canvas.elementHandle();
+  await original!.evaluate((node) => {
+    const ctx = (node as HTMLCanvasElement).getContext("webgpu") as unknown as ConfiguredContext;
+    ctx.getConfiguration().device.destroy();
+  });
+  await expect
+    .poll(() => original!.evaluate((node) => node.isConnected), { timeout: 60_000 })
+    .toBe(false);
+  await visibleTV(page);
+  await expectGL(canvas);
+  expect(await framing()).toEqual(dimensions);
+  await expect(button("Resume")).toHaveCount(1);
+  expect(await score.innerText()).toBe(before);
+  await page.waitForTimeout(700);
+  await stage(page).screenshot({ path: info.outputPath("paused-webgl.png") });
+  await button("Resume").dispatchEvent("click");
+  await expect(button("Pause")).toHaveCount(1);
+  if (!process.env.E2E_FIXED_CAMERA) {
+    const replay = button("Replay the last play");
+    await expect(replay).toBeEnabled();
+    await replay.dispatchEvent("click");
+    const bar = page.getByTestId("replay-bar");
+    await expect(bar).toBeVisible();
+    await bar.getByRole("button").first().dispatchEvent("click");
+    await expect(bar).toHaveCount(0);
+  }
+});
+
+test("Watch and exit a manual replay on WebGPU", async ({ page }) => {
+  await prepare(page, "trial");
+  await comparisonGame(page);
+  const canvas = surface(page);
+  await verifyGPU(canvas);
+  await skipIntroductions(page);
+  const replay = page.getByRole("button", { name: "Replay the last play", exact: true });
+  await expect(replay).toBeEnabled({ timeout: 120_000 });
+  await replay.dispatchEvent("click");
+  const controls = page.getByTestId("replay-bar");
+  await expect(controls).toBeVisible();
+  await verifyGPU(canvas);
+  await controls.getByRole("button", { name: "Live" }).dispatchEvent("click");
+  await expect(controls).toHaveCount(0);
+  await verifyGPU(canvas);
+});
+
+test.describe("touch phone", () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, deviceScaleFactor: 2 });
+  test("WebGL seat controls with the trial requested", async ({ page }, info) => {
+    await prepare(page, "trial", true);
+    await startGameIn3D(page, { freshView: true });
+    await expectGL(surface(page));
+    await page.getByRole("button", { name: "Change seat", exact: true }).tap();
+    const upper = page.getByTestId("seat-picker").getByRole("button", { name: "Upper deck" });
+    await upper.tap();
+    await expect(upper).toHaveAttribute("aria-pressed", "true");
+    await expectGL(surface(page));
+    await stage(page).screenshot({ path: info.outputPath("seat.png") });
+  });
+});
+
+test("WebGPU batting practice", async ({ page }, info) => {
+  await prepare(page, "trial");
+  await page.goto("/practice/batting");
+  await page.getByTestId("start-practice").click();
+  const practice = page.getByTestId("batting-stage");
+  await expect(practice).toHaveAttribute("data-ready", "true", { timeout: 120_000 });
+  const canvas = practice.locator("canvas[data-webgpu-frame]");
+  await verifyGPU(canvas);
+  await page.getByRole("button", { name: "Skip the lesson" }).click();
+  await page.keyboard.press("Space");
+  await practice.screenshot({ path: info.outputPath("batting.png") });
+  await verifyGPU(canvas);
+  await page.keyboard.press("p");
+  const resume = page.getByRole("button", { name: "Close and play" });
+  await expect(resume).toBeVisible();
+  const original = await canvas.elementHandle();
+  await original!.evaluate((node) => {
+    const ctx = (node as HTMLCanvasElement).getContext("webgpu") as unknown as ConfiguredContext;
+    ctx.getConfiguration().device.destroy();
+  });
+  await expect
+    .poll(() => original!.evaluate((node) => node.isConnected), { timeout: 30000 })
+    .toBe(false);
+  await expect(practice).toHaveAttribute("data-ready", "true", { timeout: 120_000 });
+  await expectGL(practice.locator(":scope > canvas").first());
+  await resume.click();
+  await expect(resume).toHaveCount(0);
+  await page.keyboard.press("Space");
+});
+
+networkTest(
+  "first WebGPU game opens offline after a WebGL download",
+  async ({ page, context, cable }) => {
+    await context.route("**/no-such-file", (route) => route.continue());
+    await prepare(page, "default");
+    await startGameIn3D(page, { freshView: true });
+    await expectGL(surface(page));
+    await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
+    await page
+      .getByRole("button", { name: "Broadcast settings", exact: true })
+      .dispatchEvent("click");
+    const settings = await openSettingsPage(page, "Picture quality");
+    await expect(settings).toContainText("3D is saved on this device and works offline.", {
+      timeout: 60_000,
+    });
+    await page.evaluate(() => sessionStorage.setItem("blipit.webgpu", "1"));
+    await cable.unplug();
+    await context.setOffline(true);
+    await page.goto("/");
+    await page.getByTestId("home-new-game-button").click();
+    await page.getByTestId("seed-input").fill("offline");
+    await expect(page.getByTestId("new-game-custom-home-team-select")).not.toHaveValue("", {
+      timeout: 20_000,
+    });
+    await page.getByTestId("play-ball-button").click();
+    await visibleTV(page);
+    await verifyGPU(surface(page));
+  },
+);
+
+// This measures browser cadence during the same seeded introduction. It cannot measure GPU time.
+// Keep screenshot and readback work outside the timed section.
+for (const route of ["default", "trial"] as const) {
+  test(`intro cadence on ${route}`, async ({ page }) => {
+    test.skip(!process.env.E2E_WEBGPU_TIMING, "Separate timed run");
+    await prepare(page, route);
+    await page.addInitScript(() => {
+      document.addEventListener(
+        "click",
+        (event) => {
+          if (
+            event.target instanceof Element &&
+            event.target.closest('[data-testid="play-ball-button"]')
+          )
+            performance.mark("start-tv");
+        },
+        true,
+      );
+    });
+    await comparisonGame(page);
+    const canvas = surface(page);
+    const ready = await page.evaluate(() => performance.measure("tv-ready", "start-tv").duration);
+    const check = route === "trial" ? verifyGPU : expectGL;
+    await check(canvas);
+    const timing = await canvas.evaluate(async (node: HTMLCanvasElement) => {
+      const heap = () =>
+        (performance as Performance & { memory?: { usedJSHeapSize: number } }).memory
+          ?.usedJSHeapSize;
+      const initialHeap = heap();
+      const size = [node.width, node.height];
+      const downloaded = performance
+        .getEntriesByType("resource")
+        .filter((e) => e.name.includes("/assets/broadcast/"))
+        .reduce((sum, e) => sum + (e as PerformanceResourceTiming).transferSize, 0);
+      // Count callbacks with a canvas submission separately from idle browser refreshes.
+      let active = false;
+      const ctx = node.dataset.webgpuFrame ? node.getContext("webgpu") : node.getContext("webgl2");
+      if (!ctx) throw Error("Missing drawing surface");
+      const key = node.dataset.webgpuFrame ? "getCurrentTexture" : "clear";
+      const calls = ctx as unknown as Record<string, (...args: unknown[]) => unknown>;
+      const real = calls[key];
+      calls[key] = function (...args) {
+        active = true;
+        return real.apply(ctx, args);
+      };
+      const start = performance.now();
+      const times: number[] = [];
+      while (times.length < 226) {
+        const now = await new Promise<number>((resolve) => requestAnimationFrame(resolve));
+        if (document.hidden || !node.isConnected) throw Error("Interrupted timing");
+        if (performance.now() - start > 45000) throw Error("No drawing progress");
+        if (node.width !== size[0] || node.height !== size[1])
+          throw Error("Drawing buffer changed");
+        if (active) times.push(now);
+        active = false;
+      }
+      calls[key] = real;
+      const intervals = times
+        .slice(46)
+        .map((end, i) => end - times[i + 45])
+        .sort((a, b) => a - b);
+      return {
+        width: node.width,
+        height: node.height,
+        downloaded,
+        initialHeap,
+        finalHeap: heap(),
+        medianMs: (intervals[89] + intervals[90]) / 2,
+        p95Ms: intervals[170],
+        over50ms: intervals.filter((t) => t > 50).length,
+        over100ms: intervals.filter((t) => t > 100).length,
+        maxMs: intervals.at(-1),
+        fps: 180000 / (times[225] - times[45]),
+      };
+    });
+    await check(canvas);
+    console.log(JSON.stringify({ route, playBallToReadyMs: ready, ...timing }));
+  });
+}

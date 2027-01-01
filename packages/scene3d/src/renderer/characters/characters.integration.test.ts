@@ -121,6 +121,41 @@ afterAll(() => {
   vi.restoreAllMocks();
 });
 
+it("fits every native TV kit into eight vertex buffers without changing the rig or lettering", async () => {
+  const { playerNodes } = await import("../ballpark/previewNodes");
+  const native = await loadCharacterLibrary({ quality: "high", baseUrl: "/" }, playerNodes);
+  try {
+    for (const metres of [1, 20, 100]) {
+      const supported = visible(library, player, metres);
+      const trial = visible(native, player, metres);
+      expect(trial.meshes.length).toBeGreaterThan(0);
+      expect(trial.meshes).toHaveLength(supported.meshes.length);
+      for (const [i, mesh] of trial.meshes.entries()) {
+        const attributes = Object.entries(mesh.geometry.attributes);
+        const streams = new Set(attributes.map(([, a]) => ("data" in a ? a.data : a)));
+        expect(streams.size).toBeLessThanOrEqual(8);
+        const original = supported.meshes[i].geometry;
+        expect(mesh.geometry.index?.count).toBe(original.index?.count);
+        for (const [name, attr] of attributes) {
+          const source = original.getAttribute(
+            name === "tangent" && original.hasAttribute("along") ? "along" : name,
+          );
+          expect(attr.count).toBe(source.count);
+          for (const j of [0, Math.floor(attr.count / 2), attr.count - 1]) {
+            for (let k = 0; k < source.itemSize; k++) {
+              expect(attr.getComponent(j, k)).toBe(source.getComponent(j, k));
+            }
+          }
+        }
+      }
+      supported.character.dispose();
+      trial.character.dispose();
+    }
+  } finally {
+    native.dispose();
+  }
+});
+
 it.each([
   { head: "mask" as const },
   { head: "hockey" as const },

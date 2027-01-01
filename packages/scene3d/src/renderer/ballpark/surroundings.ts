@@ -8,6 +8,7 @@ import {
   Group,
   IcosahedronGeometry,
   InstancedMesh,
+  type Material,
   Matrix4,
   Mesh,
   MeshBasicMaterial,
@@ -30,6 +31,11 @@ import { rowPath } from "./stands";
 import { between, pick } from "./variety";
 
 /** Batter's eye, light towers, trees, hills and the city beyond. */
+
+export interface SurroundingMaterials {
+  city: (facades: Texture, power: number) => Material & { color: Color };
+  trees: (detail: Texture, night: boolean) => Material & { color: Color };
+}
 
 export interface Surroundings {
   group: Group;
@@ -167,7 +173,8 @@ const city = (
   lit: { value: number },
   facades: Texture,
   count: number,
-): Mesh<BufferGeometry, MeshStandardMaterial> => {
+  drawing?: SurroundingMaterials,
+): Mesh<BufferGeometry, Material & { color: Color }> => {
   const positions: number[] = [];
   const normals: number[] = [];
   const uvs: number[] = [];
@@ -215,6 +222,7 @@ const city = (
   geometry.setAttribute("color", new BufferAttribute(new Float32Array(tints), 3));
   geometry.setAttribute("kind", new BufferAttribute(new Float32Array(kinds), 1));
   geometry.setIndex(index);
+  if (drawing) return new Mesh(geometry, drawing.city(facades, lit.value));
   const material = new MeshStandardMaterial({ vertexColors: true, roughness: 0.8 });
   material.defines = { ...material.defines, USE_UV: "" };
   material.onBeforeCompile = (shader) => {
@@ -292,12 +300,7 @@ const crown = (seed: number): BufferGeometry => {
   return geometry;
 };
 
-const trees = (
-  design: ParkDesign,
-  detail: Texture,
-  count: number,
-): InstancedMesh<BufferGeometry, MeshStandardMaterial> => {
-  const geometry = crown(design.seed);
+const treeMaterial = (detail: Texture) => {
   const material = new MeshStandardMaterial({ roughness: 1 });
   material.onBeforeCompile = (shader) => {
     shader.uniforms.detailMap = { value: detail };
@@ -323,6 +326,18 @@ const trees = (
         diffuseColor.rgb *= (0.05 + 1.9 * leaf * leaf) * (0.25 + 1.1 * clump);`,
       );
   };
+  return material;
+};
+
+const trees = (
+  design: ParkDesign,
+  detail: Texture,
+  count: number,
+  night: boolean,
+  drawing?: SurroundingMaterials,
+) => {
+  const geometry = crown(design.seed);
+  const material = (drawing?.trees ?? treeMaterial)(detail, night);
   const mesh = new InstancedMesh(geometry, material, count);
   const matrix = new Matrix4();
   const color = new Color();
@@ -357,13 +372,14 @@ export const createSurroundings = (
   photos: Pick<Photos, "facades">,
   builders: { masonry: MeshBuilder; painted: MeshBuilder; metal: MeshBuilder },
   amount: number,
+  drawing?: SurroundingMaterials,
 ): Surroundings => {
   batterEye(builders.painted, builders.masonry);
   const banks = towers(builders.metal, design);
   const lamps = lampBanks(banks, builders.metal);
-  const windows = { value: 0 };
-  const skyline = city(design, windows, photos.facades, Math.round(130 * amount));
-  const wood = trees(design, detail, Math.round(230 * amount));
+  const windows = { value: Math.sqrt(a.night) };
+  const skyline = city(design, windows, photos.facades, Math.round(130 * amount), drawing);
+  const wood = trees(design, detail, Math.round(230 * amount), a.night > 0.8, drawing);
   const land = new Mesh(
     // Farther than any camera sees, in pieces: two enormous triangles are clipped so coarsely that
     // from some angles they came out in front of the field.

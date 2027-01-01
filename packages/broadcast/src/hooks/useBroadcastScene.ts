@@ -32,7 +32,7 @@ export type SceneStatus =
   /** Radio: there is no picture, and nothing for one is downloaded. */
   | { phase: "sound" }
   | { phase: "loading"; progress: number }
-  | { phase: "ready"; scene: BroadcastScene; canvas: HTMLCanvasElement }
+  | { phase: "ready"; scene: BroadcastScene; canvas: HTMLCanvasElement; recover?: () => void }
   | {
       phase: "failed";
       reason: string;
@@ -49,6 +49,20 @@ const pictureCode = async () => {
   const code = await import("../renderer/stadium");
   arrived = true;
   return code;
+};
+
+const trialRequested = () => {
+  try {
+    return (
+      window.isSecureContext &&
+      !isTouch() &&
+      sessionStorage.getItem("blipit.webgpu") === "1" &&
+      "gpu" in navigator &&
+      !!navigator.gpu
+    );
+  } catch {
+    return false;
+  }
 };
 
 interface Options {
@@ -82,7 +96,7 @@ const STALLED_MS = 5 * 60_000;
 export const useBroadcastScene = (options: Options): SceneStatus => {
   const { canvas, settings, timeOfDay, looks, identity, reducedMotion, laundry } = options;
   const { attempt = 0 } = options;
-  const { attendance } = useGamePlace();
+  const { attendance, seasonGameId, leadsTo } = useGamePlace();
   const state = React.useRef(options.state);
   state.current = options.state;
   const shirtNumbers = React.useRef(options.shirtNumbers);
@@ -93,6 +107,15 @@ export const useBroadcastScene = (options: Options): SceneStatus => {
   const scale = React.useRef(renderScale);
   scale.current = renderScale;
   const pictured = settings.watching !== "radio";
+  // Batting practice uses the default home context. League games always use GL.
+  const [fallback, setFallback] = React.useState(false);
+  const gpu =
+    import.meta.env.VITE_WEBGPU_TRIAL === "1" &&
+    !fallback &&
+    settings.watching === "tv" &&
+    leadsTo === "home" &&
+    seasonGameId == null &&
+    trialRequested();
   const [status, setStatus] = React.useState<SceneStatus>(
     pictured ? { phase: "loading", progress: 0 } : { phase: "sound" },
   );
@@ -134,6 +157,13 @@ export const useBroadcastScene = (options: Options): SceneStatus => {
     const restore = () => surface.replaceWith(host);
     setStatus({ phase: "loading", progress: 0 });
     let failed = false;
+    // The effect teardown restores React's host before the next effect allocates a fresh GL surface.
+    const recover = () => {
+      if (abort.signal.aborted) return;
+      abort.abort();
+      setStatus({ phase: "loading", progress: 0 });
+      setFallback(true);
+    };
     let stuck: number | undefined;
     let downloading = true;
     const stopWaiting = () => {
@@ -144,7 +174,7 @@ export const useBroadcastScene = (options: Options): SceneStatus => {
     const wait = () => {
       window.clearTimeout(stuck);
       // Nothing loads on a page nobody sees.
-      if (!isTouch() || document.hidden) return;
+      if ((!gpu && !isTouch()) || document.hidden) return;
       const giveUp = () =>
         fail(new NeverCame(downloading ? "downloading" : "drawing"), !downloading);
       stuck = window.setTimeout(giveUp, downloading ? STALLED_MS : STUCK_MS);
@@ -152,6 +182,10 @@ export const useBroadcastScene = (options: Options): SceneStatus => {
     const fail = (error: unknown, tooHeavy = false) => {
       // Losing the graphics while loading also ends the loading.
       if (abort.signal.aborted || failed) return;
+      if (gpu) {
+        appLog.warn("[broadcast] WebGPU unavailable, switching to WebGL 2", error);
+        return recover();
+      }
       failed = gaveUp.current = true;
       stopWaiting();
       open3D.end();
@@ -205,7 +239,19 @@ export const useBroadcastScene = (options: Options): SceneStatus => {
           fail(new GraphicsLost("WebGL context lost"), tooHeavy);
         },
       };
-      return BroadcastScene.create(options, { createBallpark, loadCharacterLibrary });
+      const parts = { createBallpark, loadCharacterLibrary };
+      if (import.meta.env.VITE_WEBGPU_TRIAL === "1" && gpu) {
+        downloading = false;
+        wait();
+        const { openPreview } = await import("../renderer/previewTV");
+        const preview = await openPreview(options, recover);
+        if (abort.signal.aborted) {
+          preview.dispose();
+          abort.signal.throwIfAborted();
+        }
+        return BroadcastScene.create(options, parts, preview);
+      }
+      return BroadcastScene.create(options, parts);
     };
     document.addEventListener("visibilitychange", wait);
     wait();
@@ -218,7 +264,12 @@ export const useBroadcastScene = (options: Options): SceneStatus => {
         }
         scene = created;
         open3D.update({ stage: "playing", loaded: 100 });
-        setStatus({ phase: "ready", scene: created, canvas: surface });
+        setStatus({
+          phase: "ready",
+          scene: created,
+          canvas: surface,
+          recover: gpu ? recover : undefined,
+        });
       },
       (error) => fail(error),
     );
@@ -230,7 +281,7 @@ export const useBroadcastScene = (options: Options): SceneStatus => {
       letGo.current();
       restore();
     };
-  }, [canvas, pictured, quality, timeOfDay, looksKey, identity, attendance, laundry, attempt]);
+  }, [canvas, pictured, gpu, quality, timeOfDay, looksKey, identity, attendance, laundry, attempt]);
 
   // A lost picture may wait in the background for long. By now nobody uses its scene any more.
   React.useEffect(() => {
@@ -393,6 +444,7 @@ export const useBroadcastLoop = (options: LoopOptions): void => {
         visited = performance.now();
       } catch (error) {
         budget.reset();
+        if (status.recover) return status.recover();
         if (!broken) visitFailed(failureReason(error), failureCause(error));
         broken = true;
         throw error;

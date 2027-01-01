@@ -195,7 +195,12 @@ export const useBattingPicture = (options: Options) => {
       scene.helpHitter(helpWith(script), latest.current.follows);
       const view = viewNow(script, waits ? 0 : seconds);
       if (!paused && !scene.manualLow) scene.measure(seconds, true);
-      scene.render({ script, time, replaying: false, rate, view }, "auto", waits ? 0 : seconds);
+      try {
+        scene.render({ script, time, replaying: false, rate, view }, "auto", waits ? 0 : seconds);
+      } catch (error) {
+        if (!status.recover) throw error;
+        status.recover();
+      }
     };
     const fit = () => scene.resize(canvas.clientWidth, canvas.clientHeight);
     fit();

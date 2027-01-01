@@ -1,0 +1,55 @@
+// Three's public typings omit the native device. Require positive evidence
+// before displaying WebGPU, even if Three.init resolved using its GL backend.
+interface Device {
+  limits: { maxTextureDimension2D: number };
+  queue: { onSubmittedWorkDone(): Promise<void> };
+  lost: Promise<unknown>;
+  pushErrorScope(scope: "validation"): void;
+  popErrorScope(): Promise<{ message: string } | null>;
+}
+
+/** Start a native validation scope. Finish it after the park and cast rehearse.
+ * Submission is only a startup check. The live game has not drawn yet. */
+export function verifyDevice(
+  renderer: {
+    backend: unknown;
+    info: { render: { drawCalls: number; triangles: number } };
+  },
+  canvas: { getContext(kind: "webgpu"): unknown },
+  signal: AbortSignal,
+  lost: (reason: unknown) => void,
+) {
+  signal.throwIfAborted();
+  const { isWebGPUBackend, device } = renderer.backend as {
+    isWebGPUBackend?: boolean;
+    device?: Device;
+  };
+  if (!isWebGPUBackend || !device || !canvas.getContext("webgpu"))
+    throw new Error("WebGPU did not initialize");
+  // Three ignores intentional device destruction. Also handle it when a
+  // developer simulates a loss, except during our own disposal.
+  void device.lost.then(lost);
+  device.pushErrorScope("validation");
+  const verify = async () => {
+    // Snapshot this submission before another live picture resets the counters.
+    const { drawCalls, triangles } = renderer.info.render;
+    const validation = await device.popErrorScope();
+    if (validation) throw new Error(validation.message);
+    await device.queue.onSubmittedWorkDone();
+    signal.throwIfAborted();
+    // A finish and an output conversion can each draw a full-screen triangle.
+    if (drawCalls < 2 || triangles <= 2) throw new Error("No stadium frame submitted");
+  };
+  let pending = true;
+  return {
+    maxSide: device.limits.maxTextureDimension2D,
+    verify,
+    // The rehearsal behind the loading bar is not evidence of a live picture.
+    beginLive() {
+      if (!pending) return;
+      pending = false;
+      device.pushErrorScope("validation");
+      return verify;
+    },
+  };
+}

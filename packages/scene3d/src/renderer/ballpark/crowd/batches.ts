@@ -1,12 +1,12 @@
 import {
+  type Color,
   DynamicDrawUsage,
   Group,
   InstancedBufferGeometry,
   InstancedInterleavedBuffer,
   InterleavedBufferAttribute,
+  type Material,
   Mesh,
-  type MeshLambertMaterial,
-  type MeshStandardMaterial,
   Sphere,
   type Texture,
   Vector3,
@@ -39,16 +39,22 @@ interface BatchOptions {
   light: number;
 }
 
-export const createBatches = () => {
+export const createBatches = (
+  materialFor: (
+    options: Parameters<typeof createCrowdMaterial>[0],
+  ) => Material & { color: Color } = createCrowdMaterial,
+) => {
   const group = new Group();
   const owned: {
     geometry: InstancedBufferGeometry;
-    material: MeshLambertMaterial | MeshStandardMaterial;
+    material: Material & { color: Color };
   }[] = [];
   const add = (o: BatchOptions): Batch => {
     const source = o.library.bodies[o.body]!.levels[o.level]!;
     const geometry = new InstancedBufferGeometry();
     geometry.setIndex(source.index);
+    if (materialFor !== createCrowdMaterial)
+      geometry.setAttribute("position", source.getAttribute("position"));
     geometry.setAttribute("rest", source.getAttribute("position"));
     // It must be called "normal": without one, three.js falls back to flat shading.
     geometry.setAttribute("normal", source.getAttribute("normal"));
@@ -71,7 +77,7 @@ export const createBatches = () => {
     if (o.walking) geometry.setAttribute("spot", new InterleavedBufferAttribute(buffer, 4, 8));
     geometry.instanceCount = 0;
     geometry.boundingSphere = new Sphere(new Vector3(), 400);
-    const material = createCrowdMaterial(o);
+    const material = materialFor(o);
     const mesh = new Mesh(geometry, material);
     // Sections are culled before people reach a batch.
     mesh.frustumCulled = false;

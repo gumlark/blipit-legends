@@ -10,7 +10,11 @@ import { teamLooks } from "../renderer/scene/teamLooks";
 import { BroadcastScene } from "../renderer/stadium";
 import { useBroadcastScene } from "./useBroadcastScene";
 
-vi.mock("@feat/gameplay/context/gamePlace", () => ({ useGamePlace: () => ({ attendance }) }));
+vi.mock("@feat/gameplay/context/gamePlace", () => ({
+  useGamePlace: () => ({ attendance, leadsTo: "home" }),
+}));
+const preview = vi.hoisted(() => vi.fn());
+vi.mock("../renderer/previewTV", () => ({ openPreview: preview }));
 const attendance = { seed: 4, share: 0.75 };
 vi.mock("../renderer/stadium", () => {
   const picture = { create: vi.fn() };
@@ -187,4 +191,97 @@ describe("a phone that can't carry the picture that was chosen", () => {
     expect(saved()).toMatchObject({ quality: "auto" });
     expect(create).toHaveBeenCalledTimes(2);
   });
+});
+
+describe("desktop WebGPU trial", () => {
+  afterEach(() => vi.useRealTimers());
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+    sessionStorage.clear();
+    preview.mockReset();
+    vi.mocked(BroadcastScene.create).mockReset();
+  });
+
+  it.each(["disabled", "touch", "seat", "eyes", "reject", "loss", "timeout", "lost during init"])(
+    "uses a safe GL surface after %s",
+    async (reason) => {
+      vi.stubEnv("VITE_WEBGPU_TRIAL", reason === "disabled" ? "0" : "1");
+      vi.stubGlobal("isSecureContext", true);
+      vi.stubGlobal("navigator", { gpu: {} });
+      vi.spyOn(window, "matchMedia").mockReturnValue(
+        Object.assign(new EventTarget(), { matches: reason === "touch" }) as MediaQueryList,
+      );
+      sessionStorage.setItem("blipit.webgpu", "1");
+      const host = document.body.appendChild(document.createElement("canvas"));
+      let recover = vi.fn() as () => void;
+      const pending = Promise.withResolvers<void>();
+      const release = vi.fn();
+      let gpu: HTMLCanvasElement | undefined;
+      preview.mockImplementation(async ({ canvas }, lost) => {
+        gpu = canvas;
+        recover = lost;
+        if (reason === "reject") throw new Error("init");
+        if (reason === "timeout" || reason === "lost during init") await pending.promise;
+        return { dispose: release };
+      });
+      const dispose = vi.fn();
+      const create = vi
+        .mocked(BroadcastScene.create)
+        .mockReset()
+        .mockImplementation(
+          async () =>
+            ({ dispose, setResolution: vi.fn(), setReducedMotion: vi.fn() }) as unknown as Scene,
+        );
+      if (reason === "timeout") vi.useFakeTimers();
+      const { result, unmount } = renderHook(useBroadcastScene, {
+        initialProps: {
+          canvas: { current: host },
+          settings: {
+            quality: "high",
+            watching: reason === "seat" || reason === "eyes" ? reason : "tv",
+          },
+          timeOfDay: "day",
+          looks: teamLooks(makeState()),
+          identity: "park",
+          state: () => makeState(),
+        } as unknown as Parameters<typeof useBroadcastScene>[0],
+      });
+      if (reason === "timeout") {
+        await act(async () => {
+          await vi.dynamicImportSettled();
+          await vi.advanceTimersByTimeAsync(61_000);
+        });
+        vi.useRealTimers();
+      }
+      if (reason === "lost during init") {
+        await waitFor(() => expect(preview).toHaveBeenCalledOnce());
+        act(() => recover());
+      }
+      await waitFor(() => expect(result.current.phase).toBe("ready"));
+      if (reason === "timeout" || reason === "lost during init") {
+        await act(async () => pending.resolve());
+        expect(release).toHaveBeenCalledOnce();
+        expect(create).toHaveBeenCalledOnce();
+      }
+      if (reason === "loss") {
+        act(() => {
+          recover();
+          recover();
+        });
+        await waitFor(() => expect(create).toHaveBeenCalledTimes(2));
+        expect(dispose).toHaveBeenCalledOnce();
+      }
+      expect(preview).toHaveBeenCalledTimes(
+        ["loss", "reject", "timeout", "lost during init"].includes(reason) ? 1 : 0,
+      );
+      const last = create.mock.calls.at(-1)!;
+      expect(last[0].canvas).not.toBe(gpu);
+      expect(last[2]).toBeUndefined();
+      unmount();
+      expect(host.isConnected).toBe(true);
+      host.remove();
+    },
+  );
 });

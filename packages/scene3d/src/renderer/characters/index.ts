@@ -3,7 +3,7 @@ import { windAlong } from "../ballpark/wind";
 import type { Character, LoadCharacterLibrary } from "../types";
 import { disposeAssets, loadCharacterAssets } from "./assets";
 import { Casting, type Look, VETERAN_FACES } from "./casting";
-import { createCharacter } from "./character";
+import { type CharacterMaterials, createCharacter } from "./character";
 import { Barber } from "./features/growing";
 import { disposeHair } from "./features/hairMaterial";
 import { PaintedFaces } from "./features/paintedFaces";
@@ -19,7 +19,10 @@ const LENT_ALREADY = 0.15;
 const toneOf = (name: string): number => people.find((p) => p.face === name)!.tone[0];
 
 /** Fetches the models once and builds any number of players, coaches and umpires from them. */
-export const loadCharacterLibrary: LoadCharacterLibrary = async ({ rosters, ...options }) => {
+export const loadCharacterLibrary = async (
+  { rosters, ...options }: Parameters<LoadCharacterLibrary>[0],
+  materials?: CharacterMaterials,
+): ReturnType<LoadCharacterLibrary> => {
   const casting = new Casting(rosters);
   const facesOf = (ids: readonly string[]) =>
     ids.map((id) => casting.lookOf({ id, kind: "player" }).face);
@@ -81,6 +84,7 @@ export const loadCharacterLibrary: LoadCharacterLibrary = async ({ rosters, ...o
           physics,
         },
         options.quality,
+        materials,
       );
       if (!own) character.outdated = () => assets.faces.has(look.face);
       cast.set(character, identity.face);

@@ -1,5 +1,10 @@
 # `@blipit/scene3d`
 
+The optional TV renderer trial reuses the park geometry, illumination, skeletons, equipment
+and ball motion. Its material factories are selected per cast so ordinary WebGL scenes keep
+their own materials. The broadcast package owns device selection and recovery. Scene code
+receives the same camera and timeline samples regardless of backend and never advances play.
+
 Everything that draws a ballgame in 3D: the player models, their skeleton and movements, the ballpark and its crowd, the cameras and the big screen. The app uses it for 3D Broadcast and for the players in the team editor, one at a time or two for the uniforms (`src/renderer/UniformScene.ts`).
 
 It draws a `PlayScript`: who is where at which moment, what they do, and where the ball is. It doesn't know why. The app reads the game and writes the script, in `packages/broadcast/src/timeline/`. [How 3D Broadcast is built](../../docs/broadcast/architecture.md) covers the whole way from a pitch to a picture.
@@ -177,6 +182,28 @@ The balls in the baskets of batting practice are the same ball with fewer corner
 A glove shuts around the ball by itself. An actor's `ballInGlove` says from when to when a ball is in it, and `closeHands` (`timeline/sampling.ts`) brings the gloved hand's grip, `gripL` or for a left-handed thrower `gripR`, to 1 within 0.045 seconds of the touch. For a gloved hand 0 is a glove wide open and 1 is shut around a baseball, never more; a waiting one is at 0.35 to 0.55, as its movement has it. While the pitcher's hand is inside at the ball, the glove stays open for it. A ball that jumps out after 0.02 seconds leaves it half shut.
 
 While a pitcher's hands are together, his bare hand is not placed by itself. A clip's `inGlove` track (`[t, share, metres]`) puts it where `handInGlove` (`motion/handInGlove.ts`) has found it a place in the leather, or that many metres back out the way it went in, over the open heel of the palm. `together(up)` in `clips/pitching.ts` gives both arms by the height of the glove, its opening toward him. So a new pose needs only a glove the other arm can reach into. `handInGlove.integration.test.ts` skins both and fails if an edge of the hand goes through leather.
+
+## Native TV game materials
+
+The WebGPU preview adapts Naftali's Three.js trial in commit `591228966`.
+The lighting in `ballpark/parkLights.ts` follows the main sun and weather. It takes
+one environment probe at startup. WebGL 2 keeps its own evening probe blending,
+fine ball shadows, turf blades and distant crowd pictures. The preview draws
+spectators with geometry and omits the optional close-up neighbours.
+The two paths share the pose clock, ball rotation, dust instances and projected
+contact patches. Check actual play and replay before drawing conclusions about parity.
+
+The [live trial](../broadcast/README.md) uses `createPark` in
+`ballpark/index.ts`. The same builders place the mound, dugouts, scoreboard, stands,
+fans and surroundings. Only the preview imports the native material factories. Each
+renderer owns its own device resources. The trial interleaves the player's static color,
+trim, rest coordinates and decals when each detail level is built. This leaves room for the rig, weights, morph targets and lettering on devices with eight vertex buffers.
+
+The two paths still differ in facial and cloth shading, crowd clothing and hair, turf
+wear, sky and lens effects. The native finish combines blur, local shade, glow and
+sharpening in one screen pass. Low draws directly. The native probe uses a painted dome,
+even when the visible sky uses a photograph. Treat these as comparison points.
+Geometry and material tests alone cannot establish how the game looks on a device.
 
 ## Sliding and getting up
 
