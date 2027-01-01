@@ -4,6 +4,8 @@ Everything that draws a ballgame in 3D: the player models, their skeleton and mo
 
 It draws a `PlayScript`: who is where at which moment, what they do, and where the ball is. It doesn't know why. The app reads the game and writes the script, in `packages/broadcast/src/timeline/`. [How 3D Broadcast is built](../../docs/broadcast/architecture.md) covers the whole way from a pitch to a picture.
 
+The seat camera uses the clear overlap between the binocular lenses to follow a fly ball and keep the batter above an open panel.
+
 The zone camera accepts pitches ending within one nanometer of the contact plane to account for rounding in the flight coordinates.
 
 When someone breaks into a run with a foot in the air, that foot swings on until the run takes over instead of pausing there. Going into anything else, a foot that ends off the ground, like on a bag, gets there early.

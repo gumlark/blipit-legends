@@ -9,6 +9,21 @@ const RESTED = 8;
 /** How far past leaning a viewer has to ask before they are raised as far as they go. */
 const ASK = 6;
 
+/** Percentages of stage width and height. The smaller measurement keeps both lenses round. */
+export const EYEPIECE = {
+  radius: { width: 30, height: 48 },
+  offset: { width: 19, height: 36 },
+  clear: 91,
+};
+
+/** Height of the clear overlap at the centre, as a fraction of the picture height. */
+export const clearHeight = (aspect: number): number => {
+  const { radius, offset, clear } = EYEPIECE;
+  const r = Math.min(radius.width * aspect, radius.height) * (clear / 100);
+  const x = Math.min(offset.width * aspect, offset.height);
+  return (2 * Math.sqrt(r * r - x * x)) / 100;
+};
+
 export interface CloseUp {
   /** What the viewer asked for with fingers, wheel or keys: 1 is their bare eyes. */
   asked: number;

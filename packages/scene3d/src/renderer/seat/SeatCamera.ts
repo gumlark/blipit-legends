@@ -2,11 +2,10 @@ import type { PerspectiveCamera } from "three";
 
 import type { Vec3 } from "../../field/geometry";
 import type { Seat } from "../ballpark/stands";
-import { ask, type CloseUp, magnified, sway, usesGlasses } from "./closeUp";
+import { ask, clearHeight, type CloseUp, magnified, sway, usesGlasses } from "./closeUp";
 import type { Attention, Gaze } from "./gaze";
 import {
   aboveCover,
-  aboveCoverInGlasses,
   awaitPitch,
   BATTER,
   catchUp,
@@ -24,7 +23,7 @@ import { eyeAt, SCREEN } from "./seats";
 
 /** How far a head can tip. */
 const PITCH = { down: -1.1, up: 0.9 };
-const ROUND = 0.9;
+const BINOCULAR_WIDTH = 0.9;
 /** On stages up to this wide, a panel lies over the lower half (`cq.narrow`). */
 const NARROW = 640;
 const KEYS_HELP =
@@ -100,8 +99,11 @@ export class SeatCamera {
   update(ball: Vec3 | null, dt: number, running = false): void {
     const { aspect } = this.camera;
     const { zoom, glasses } = this;
-    /** Binoculars show a circle, however wide the picture is. */
-    const seen = glasses ? Math.min(aspect, ROUND) : aspect;
+    const framing = {
+      aspect: glasses ? Math.min(aspect, BINOCULAR_WIDTH) : aspect,
+      clearHeight: glasses ? clearHeight(aspect) : 1,
+      zoom,
+    };
     const usual = lensFor(this.eye, aspect, 1);
     let wanted = { gaze: this.gaze, fov: glasses ? this.lens : Math.max(usual, LOOKING_ROUND) };
     if (this.attention === "screen") {
@@ -112,7 +114,7 @@ export class SeatCamera {
     } else if (this.attention === "play")
       wanted =
         ball && !this.still
-          ? followBall(this.eye, ball, { fov: usual, aspect: seen, zoom })
+          ? followBall(this.eye, ball, { ...framing, fov: usual })
           : awaitPitch(this.eye, { aspect, zoom });
     // They are raised to see the batter up close, and hold little else.
     if (glasses && this.attention === "play" && (!ball || this.still))
@@ -120,17 +122,13 @@ export class SeatCamera {
     // With motion turned off the view holds still, so it has to suit the pitch and the play.
     if (this.attention === "play" && (this.still || running)) wanted.fov = usual;
     if (this.covered && this.canvas.clientWidth <= NARROW)
-      wanted.gaze = (glasses ? aboveCoverInGlasses : aboveCover)(wanted.gaze, {
-        fov: wanted.fov,
-        aspect,
-        zoom,
-      });
+      wanted.gaze = aboveCover(wanted.gaze, { ...framing, fov: wanted.fov });
     const atOnce = this.jump || this.still;
     if (this.attention !== "own")
       this.gaze = atOnce ? wanted.gaze : drift(this.gaze, wanted.gaze, dt);
     this.lens = atOnce ? wanted.fov : ease(this.lens, wanted.fov, dt);
     if (ball && !atOnce && this.attention === "play")
-      this.gaze = catchUp(this.eye, this.gaze, ball, { fov: this.lens, aspect: seen, zoom, dt });
+      this.gaze = catchUp(this.eye, this.gaze, ball, { ...framing, fov: this.lens, dt });
     this.jump = false;
     this.held = this.glasses && !this.still ? this.held + dt : 0;
     const hands = this.held ? sway(this.held, zoom) : { yaw: 0, pitch: 0 };
