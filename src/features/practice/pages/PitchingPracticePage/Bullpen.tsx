@@ -1,14 +1,21 @@
 import * as React from "react";
 
 import type { PitchKind, PlateSpot } from "@blipit/engine";
+import {
+  resolveEffectiveBatterSide,
+  resolvePlayerHandedness,
+} from "@feat/gameplay/context/handednessMatchup";
+import { heightOf } from "@feat/gameplay/context/playerBody";
 import type { PracticeGame } from "@feat/gameplay/engineAdapter/practice";
 import { useLocalStorage, useMediaQuery } from "usehooks-ts";
 
 import type { TeamPlayer } from "@storage/types";
 
 import {
+  actualSpot,
   curve,
   duration,
+  extendTrace,
   goal,
   grade,
   release,
@@ -100,7 +107,11 @@ export default function Bullpen({ game, pitcher, hitter, leave }: Props) {
     return () => cancelAnimationFrame(frame);
   }, [held]);
   const target = goal(hits);
-  const guide = (at: PlateSpot) => curve({ kind, left: armOf(pitcher) === "L", at });
+  const arm = armOf(pitcher);
+  const side =
+    hitter &&
+    resolveEffectiveBatterSide(resolvePlayerHandedness(hitter.handedness, hitter.id), arm);
+  const guide = (at: PlateSpot) => curve({ kind, left: arm === "L", at });
   function pitch(input: Throw) {
     cancel();
     const { aim, quality, control } = input;
@@ -109,11 +120,12 @@ export default function Bullpen({ game, pitcher, hitter, leave }: Props) {
     try {
       const requested = request({ aim, quality, number });
       // From the mound, first base is on the left. Keep screen coordinates in the UI.
-      const { spot: crossing } = game.pitch(number, {
+      const { flight } = game.pitch(number, {
         kind,
         target: { ...requested, x: -requested.x },
-      }).flight;
-      const spot = { x: -crossing.x, y: crossing.y };
+      });
+      const height = heightOf(game.view, 0, game.view.lineupOrder[0][0]!);
+      const spot = actualSpot(flight, height);
       const hit = Math.hypot(spot.x - target.x, spot.y - target.y) <= target.radius;
       setLast({ ...input, kind, spot, goal: target, hit });
       setCount(number);
@@ -224,9 +236,9 @@ export default function Bullpen({ game, pitcher, hitter, leave }: Props) {
           onPointerDown={begin}
           onPointerMove={(e) => {
             const current = pen.current;
-            if (current?.id === e.pointerId && current.line.length < 512) {
-              current.line.push(point(e));
-              draw([...current.line]);
+            if (current?.id === e.pointerId) {
+              current.line = extendTrace(current.line, point(e));
+              draw(current.line);
             }
           }}
           onPointerUp={finish}
@@ -246,7 +258,7 @@ export default function Bullpen({ game, pitcher, hitter, leave }: Props) {
           }}
         >
           <Lane
-            hitter={hitter}
+            side={side}
             aim={aim}
             goal={target}
             last={trace.length || held !== null ? undefined : last}
@@ -314,7 +326,7 @@ export default function Bullpen({ game, pitcher, hitter, leave }: Props) {
           {reduce ? "when Release appears" : "at the cross"}, or press Enter for an untimed throw.
         </p>
         <p aria-live="polite">
-          Next target {where(target)} · Aim {where(aim)}
+          Selected {kind} · Next target {where(target)} · Aim {where(aim)}
         </p>
         <nav aria-label="Practice options">
           <button

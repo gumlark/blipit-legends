@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 
-import { curve, goal, grade, release, request } from "./drawPitch";
+import { actualSpot, curve, extendTrace, goal, grade, release, request } from "./drawPitch";
 
 it("compares the whole trace with the pitch, including the throwing hand", () => {
   const at = { x: 0, y: 0 };
@@ -29,4 +29,21 @@ it("leaves matching throws to pitcher control and adds error for a poor trace", 
   const aim = { x: 0.4, y: -0.3 };
   expect(request({ aim, quality: 100, number: 1 })).toEqual(aim);
   expect(request({ aim, quality: 0, number: 1 })).not.toEqual(aim);
+});
+
+it("uses the physical crossing at the batter’s height before mirroring", () => {
+  const spot = { x: 0.2, y: -0.2 };
+  const crossing = actualSpot({ spot, crossing: [0.2527, 1.1068, -0.2159] }, 200);
+  expect(crossing.x).toBeCloseTo(-1);
+  expect(crossing.y).toBeCloseTo(1);
+  expect(actualSpot({ spot }, 200)).toEqual({ x: -0.2, y: -0.2 });
+});
+
+it("follows late movement on long pen traces without growing the buffer", () => {
+  const guide = curve({ kind: "curveball", left: false, at: { x: 0.5, y: 0.5 } });
+  let line = [guide(0)];
+  for (let i = 1; i <= 4096; i++) line = extendTrace(line, guide(i / 4096));
+  expect(line.length).toBeLessThanOrEqual(512);
+  expect(line.at(-1)).toEqual(guide(1));
+  expect(grade(line, guide)).toBeGreaterThan(98);
 });

@@ -1,4 +1,17 @@
-import type { PitchKind, PlateSpot } from "@blipit/engine";
+import type { PitchFlight, PitchKind, PlateSpot } from "@blipit/engine";
+import { pitchPoint } from "@blipit/scene3d/field/strikeZone";
+
+/** Invert the shared zone projection at home plate, then face it from the rubber. */
+export function actualSpot(
+  { crossing, spot }: Pick<PitchFlight, "crossing" | "spot">,
+  heightCm: number,
+): PlateSpot {
+  if (!crossing) return { x: -spot.x, y: spot.y };
+  const scale = heightCm / 183;
+  const [, middle] = pitchPoint({ x: 0, y: 0 }, scale, 0);
+  const [right, top] = pitchPoint({ x: 1, y: 1 }, scale, 0);
+  return { x: -crossing[0] / right, y: (crossing[1] - middle) / (top - middle) };
+}
 
 export const start = { x: 0, y: -3.4 };
 export const duration = 900;
@@ -52,6 +65,12 @@ function spaced(line: PlateSpot[]) {
     return { x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f };
   });
 }
+/** Keep the full gesture even when a pen sends hundreds of points per second. */
+export function extendTrace(line: PlateSpot[], next: PlateSpot): PlateSpot[] {
+  const kept = line.length >= 512 ? spaced(line) : line;
+  return [...kept, next];
+}
+
 const score = (error: number) => Math.max(0, Math.round(100 * (1 - error)));
 export const grade = (line: PlateSpot[], guide: Guide) => {
   if (line.length < 2) return 0;

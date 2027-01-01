@@ -1,8 +1,6 @@
 import { render } from "@testing-library/react";
 import { expect, it } from "vitest";
 
-import type { TeamPlayer } from "@storage/types";
-
 import Lane from "./Lane";
 it("shows the previous target, trace and crossing alongside a new target from the mound", () => {
   const aim = { x: 0.2, y: 0.4 },
@@ -19,7 +17,7 @@ it("shows the previous target, trace and crossing alongside a new target from th
     <svg>
       <Lane
         {...props}
-        hitter={{ handedness: "L" } as TeamPlayer}
+        side="L"
         last={{
           aim,
           spot: { x: -0.2, y: 0.6 },

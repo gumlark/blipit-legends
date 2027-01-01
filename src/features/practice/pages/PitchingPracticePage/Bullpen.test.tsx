@@ -9,11 +9,12 @@ import type { TeamPlayer } from "@storage/types";
 import Bullpen from "./Bullpen";
 
 const report = vi.hoisted(() => ({ drew: vi.fn(), pitched: vi.fn() }));
+vi.mock("@feat/gameplay/context/playerBody", () => ({ heightOf: () => 183 }));
 vi.mock("./usePitchReport", () => ({ usePitchReport: () => ({ current: report }) }));
 vi.mock("../../utils/picks", () => ({ armOf: () => "R" }));
 vi.mock("./Lane", () => ({
-  default: ({ goal }: { goal: { radius: number } }) => (
-    <circle data-testid="target" r={goal.radius} />
+  default: ({ goal, side }: { goal: { radius: number }; side?: string }) => (
+    <circle data-testid="target" data-side={side} r={goal.radius} />
   ),
 }));
 
@@ -21,13 +22,19 @@ it("limits choices to the arsenal, rewards actual hits and cancels interrupted i
   const pitch = vi
     .fn<PracticeGame["pitch"]>()
     .mockReturnValue({ flight: { spot: { x: 0, y: 0 } } } as ReturnType<PracticeGame["pitch"]>);
-  const game = { kinds: ["sinker", "curveball"], pitch } as unknown as PracticeGame;
+  const game = {
+    kinds: ["sinker", "curveball"],
+    pitch,
+    view: { lineupOrder: [["batter"]] },
+  } as unknown as PracticeGame;
+  const hitter = { id: "batter", name: "Switch", handedness: "S" } as TeamPlayer;
   const pitcher = { name: "Pitcher" } as TeamPlayer;
   render(
     <ThemeProvider theme={theme}>
-      <Bullpen game={game} pitcher={pitcher} leave={vi.fn()} />
+      <Bullpen game={game} pitcher={pitcher} hitter={hitter} leave={vi.fn()} />
     </ThemeProvider>,
   );
+  expect(screen.getByTestId("target")).toHaveAttribute("data-side", "L");
   const zone = screen.getByRole("application");
   const keys = within(screen.getByRole("navigation", { name: "Repertoire" })).getAllByRole(
     "button",
@@ -35,6 +42,7 @@ it("limits choices to the arsenal, rewards actual hits and cancels interrupted i
   expect(keys.map((b) => b.textContent)).toEqual(["1 sinker", "2 curveball"]);
   fireEvent.click(screen.getByText("Skip lesson"));
   fireEvent.keyDown(zone, { key: "2" });
+  expect(screen.getByText(/Selected curveball/)).toHaveAttribute("aria-live", "polite");
   fireEvent.keyDown(zone, { key: "ArrowRight" });
   fireEvent.keyDown(zone, { key: " " });
   fireEvent.keyDown(zone, { key: "Escape" });

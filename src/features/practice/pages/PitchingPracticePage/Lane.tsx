@@ -1,7 +1,5 @@
 import type { PlateSpot } from "@blipit/engine";
 
-import type { TeamPlayer } from "@storage/types";
-
 import type { Result } from "./Bullpen";
 interface Props {
   goal: PlateSpot & { radius: number };
@@ -10,14 +8,14 @@ interface Props {
   guide: PlateSpot[];
   line: PlateSpot[];
   last?: Result;
-  hitter?: TeamPlayer;
+  side?: "L" | "R";
 }
 const points = (line: PlateSpot[]) => line.map((p) => p.x + "," + -p.y).join(" ");
 function cross({ x, y }: PlateSpot) {
   return "M" + (x - 0.15) + " " + -y + "h.3 M" + x + " " + (-y - 0.15) + "v.3";
 }
 /** Looking toward the plate from the rubber. Screen coordinates grow toward the right and up. */
-export default function Lane({ goal, aim, dot, guide, line, last, hitter }: Props) {
+export default function Lane({ goal, aim, dot, guide, line, last, side }: Props) {
   return (
     <g aria-hidden="true" strokeWidth=".035">
       <rect x="-2.55" y="-1.9" width="5.1" height="3.5" fill="#143944" />
@@ -29,8 +27,8 @@ export default function Lane({ goal, aim, dot, guide, line, last, hitter }: Prop
       <path d="M-1 1.48 H1 L2.55 3.9 H-2.55Z" fill="#8b5132" />
       <path d="M-1.02 1.68 L-2.2 3.9 M1.02 1.68 L2.2 3.9" stroke="#d39357" strokeWidth=".025" />
       <path d="M-.75 1.48 H.75 V1.31 L0 1.15 L-.75 1.31Z" fill="#fff4d5" />
-      {hitter && (
-        <g transform={hitter.handedness === "L" ? "scale(-1 1)" : undefined}>
+      {side && (
+        <g transform={side === "L" ? "scale(-1 1)" : undefined}>
           <path
             d="M1.44 1.4L1.53 .7L1.84 .13L2.09 .69L2.18 1.4"
             fill="none"
