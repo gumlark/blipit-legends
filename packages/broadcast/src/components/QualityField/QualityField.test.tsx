@@ -3,11 +3,24 @@ import * as React from "react";
 import { theme } from "@shared/theme";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { ThemeProvider } from "styled-components";
-import { expect, it, vi } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
 
+import { chooseWebGPU, offersWebGPU, useWebGPUTrial } from "../../hooks/webgpuTrial";
 import QualityField from ".";
 
-it("accepts picture preferences before Automatic has measured a scene", () => {
+vi.mock("../../hooks/webgpuTrial", () => ({
+  chooseWebGPU: vi.fn<typeof chooseWebGPU>(),
+  offersWebGPU: vi.fn<typeof offersWebGPU>(),
+  useWebGPUTrial: vi.fn<typeof useWebGPUTrial>(),
+}));
+
+beforeEach(() => {
+  vi.mocked(chooseWebGPU).mockClear();
+  vi.mocked(offersWebGPU).mockReturnValue(true);
+  vi.mocked(useWebGPUTrial).mockReturnValue(false);
+});
+
+function openField() {
   const change = vi.fn<React.ComponentProps<typeof QualityField>["onChange"]>();
   render(
     <ThemeProvider theme={theme}>
@@ -18,6 +31,11 @@ it("accepts picture preferences before Automatic has measured a scene", () => {
       />
     </ThemeProvider>,
   );
+  return change;
+}
+
+it("accepts picture preferences before Automatic has measured a scene", () => {
+  const change = openField();
   const quality = screen.getByRole("combobox", { name: "Graphics quality" });
   expect(quality).toHaveDisplayValue("Automatic");
   expect(screen.getByRole("combobox", { name: "Renderer" })).toHaveDisplayValue("WebGL 2");
@@ -30,33 +48,22 @@ it("accepts picture preferences before Automatic has measured a scene", () => {
   expect(change).toHaveBeenLastCalledWith({ renderScale: 75 });
 });
 
-it.each([true, false])(
-  "offers an in-memory trial choice only with an adapter API (%s)",
-  (supported) => {
-    vi.stubGlobal("isSecureContext", true);
-    vi.stubGlobal("navigator", supported ? { gpu: { requestAdapter: vi.fn() } } : {});
-    const change = vi.fn();
-    try {
-      render(
-        <ThemeProvider theme={theme}>
-          <QualityField
-            picture={null}
-            settings={{ quality: "low", renderScale: 100 }}
-            onChange={change}
-          />
-        </ThemeProvider>,
-      );
-      const renderer = screen.getByRole("combobox", { name: "Renderer" });
-      expect(renderer).toHaveDisplayValue("WebGL 2");
-      if (!supported) expect(renderer).toBeDisabled();
-      else {
-        fireEvent.change(renderer, { target: { value: "webgpu" } });
-        expect(renderer).toHaveDisplayValue("Try WebGPU");
-        fireEvent.change(renderer, { target: { value: "webgl" } });
-      }
-      expect(change).not.toHaveBeenCalled();
-    } finally {
-      vi.unstubAllGlobals();
-    }
-  },
-);
+it.each([false, true])("sends only the requested renderer when WebGPU is %s", (enabled) => {
+  vi.mocked(useWebGPUTrial).mockReturnValue(enabled);
+  const change = openField();
+  const picker = screen.getByRole("combobox", { name: "Renderer" });
+  expect(picker).toHaveValue(enabled ? "webgpu" : "webgl");
+  fireEvent.change(picker, { target: { value: enabled ? "webgl" : "webgpu" } });
+  expect(chooseWebGPU).toHaveBeenCalledTimes(1);
+  expect(chooseWebGPU).toHaveBeenCalledWith(!enabled);
+  expect(change).not.toHaveBeenCalled();
+});
+
+it("shows a disabled WebGL choice when WebGPU becomes unavailable", () => {
+  vi.mocked(useWebGPUTrial).mockReturnValue(true);
+  vi.mocked(offersWebGPU).mockReturnValue(false);
+  openField();
+  const picker = screen.getByRole("combobox", { name: "Renderer" });
+  expect(picker).toBeDisabled();
+  expect(picker).toHaveDisplayValue("WebGL 2");
+});
