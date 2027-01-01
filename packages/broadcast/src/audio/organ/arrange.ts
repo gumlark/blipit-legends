@@ -96,8 +96,8 @@ export const arrange = (tune: Tune, options: ArrangeOptions): Performance | null
 
   let notes: Note[] = [];
   let claps: number[] = [];
-  let end = beats;
-  let body = beats;
+  let end: number;
+  let body: number;
   if (beats <= room) {
     const again = beats - (tune.pickup ?? 0);
     const choruses =

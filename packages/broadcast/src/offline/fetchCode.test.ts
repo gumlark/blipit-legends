@@ -55,8 +55,12 @@ describe("getting the 3D code before importing it", () => {
     expect(fetched).toEqual([LIST, at(CODE)]);
   });
 
-  it("leaves picture code out of radio and optional swing data out of both preflights", async () => {
-    const files = [CODE, PICTURE, SWINGS].map((path) => ({ path, bytes: 1, hash: "a" }));
+  it("skips optional swings and WebGPU for TV and skips the stadium too for radio", async () => {
+    const files = [CODE, PICTURE, SWINGS, "assets/broadcast/previewTV-abc.js"].map((path) => ({
+      path,
+      bytes: 1,
+      hash: "a",
+    }));
     site.set(LIST, new Response(JSON.stringify({ files })));
     site.set(at(PICTURE), new Response("code"));
     await fetchCode({ picture: false });
@@ -85,7 +89,11 @@ describe("getting the 3D code before importing it", () => {
       await expect(fetchCode({ picture: true })).rejects.toThrow(TypeError);
       expect(fetched).toEqual([LIST]);
 
-      const files = [CODE, PICTURE].map((file) => ({ path: file, bytes: 1, hash: "a" }));
+      const files = [CODE, PICTURE, SWINGS, "assets/broadcast/previewTV-abc.js"].map((file) => ({
+        path: file,
+        bytes: 1,
+        hash: "a",
+      }));
       site.set(LIST, new Response(JSON.stringify({ files })));
       for (const file of files) site.set(at(file.path), new Response("code"));
       await fetchCode({ picture: true });
@@ -93,8 +101,12 @@ describe("getting the 3D code before importing it", () => {
     },
   );
 
-  it("uses saved radio and picture code offline even without the optional swing table", async () => {
-    const files = [CODE, PICTURE, SWINGS].map((path) => ({ path, bytes: 1, hash: "a" }));
+  it("requires the stadium for offline TV but leaves swings and WebGPU optional", async () => {
+    const files = [CODE, PICTURE, SWINGS, "assets/broadcast/previewTV-abc.js"].map((path) => ({
+      path,
+      bytes: 1,
+      hash: "a",
+    }));
     saved.set(MEDIA_CACHE, new Map([[LIST, JSON.stringify({ files })]]));
     const scripts = new Map([[at(CODE), "radio"]]);
     saved.set(CODE_CACHE, scripts);

@@ -53,6 +53,7 @@ export interface FullscreenControls {
 
 /** What is being drawn, for the settings panel. */
 export interface PictureControls {
+  frameCounter?: React.ReactNode;
   /** The level Automatic picked for this device. */
   autoLevel: QualityLevel;
   /** Pixels drawn right now; Automatic changes this while playing. Null before the first frame. */
@@ -63,8 +64,8 @@ export interface PictureControls {
 
 /** Watching from the stands. */
 export interface SeatControls {
-  /** The camera menu is open, which on a narrow stage covers the lower half of the picture. */
-  onCover: (covered: boolean) => void;
+  /** Fraction of the picture below the top of the camera sheet, zero when clear. */
+  onCover: (fraction: number) => void;
   onLook: (at: "play" | "screen") => void;
   attention: () => Attention;
   subscribe: (listener: () => void) => () => void;

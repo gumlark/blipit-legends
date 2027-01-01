@@ -1,4 +1,4 @@
-import type { Scene } from "three";
+import type { Material, Scene } from "three";
 import {
   Color,
   DynamicDrawUsage,
@@ -96,7 +96,7 @@ const UP = new Vector3(0, 1, 0);
 
 /** The marks in the dirt and the crumbs thrown over it, as the play has left them by now. */
 export class ScuffView {
-  readonly marks: InstancedMesh<PlaneGeometry, MeshStandardMaterial>;
+  readonly marks: InstancedMesh<PlaneGeometry, Material>;
   readonly clods: InstancedMesh<IcosahedronGeometry, MeshStandardMaterial>;
   private readonly press = new InstancedBufferAttribute(new Float32Array(MOST_MARKS * 2), 2);
   private readonly matrix = new Matrix4();
@@ -104,10 +104,13 @@ export class ScuffView {
   private readonly place = new Vector3();
   private readonly size = new Vector3();
 
-  constructor(private readonly scene: Scene) {
+  constructor(
+    private readonly scene: Scene,
+    mark: Material = markMaterial(),
+  ) {
     const flat = new PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
     flat.setAttribute("press", this.press.setUsage(DynamicDrawUsage));
-    this.marks = new InstancedMesh(flat, markMaterial(), MOST_MARKS);
+    this.marks = new InstancedMesh(flat, mark, MOST_MARKS);
     this.marks.name = "scuffs";
     this.marks.receiveShadow = true;
     const clay = new MeshStandardMaterial({ roughness: 1, color: new Color(0.2, 0.11, 0.062), flatShading: true }); // prettier-ignore

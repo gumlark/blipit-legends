@@ -1,3 +1,4 @@
+import { focusRing } from "@shared/utils/focusRing";
 import { mq } from "@shared/utils/mediaQueries";
 import styled from "styled-components";
 
@@ -54,6 +55,7 @@ export const DialogTitle = styled.h2`
 `;
 
 export const CloseXButton = styled.button`
+  ${focusRing}
   background: transparent;
   color: ${({ theme }) => theme.colors.textLink};
   border: 1px solid ${({ theme }) => theme.colors.borderForm};

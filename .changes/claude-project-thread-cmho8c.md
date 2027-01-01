@@ -2,4 +2,4 @@
 level: minor
 ---
 
-- Replays show a runner touching the bag, sliding past it and reaching back at the same times as the play.
+- In 3D, batters adjust their full swing to reach pitches high, low, inside and away.

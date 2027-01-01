@@ -1,3 +1,4 @@
+import { focusRing } from "@shared/utils/focusRing";
 import styled from "styled-components";
 
 export const AtTheEnd = styled.div`
@@ -6,6 +7,10 @@ export const AtTheEnd = styled.div`
   flex: none;
   margin-top: auto;
   padding-top: ${({ theme }) => theme.spacing.lg};
+
+  :is(a, button) {
+    ${focusRing}
+  }
 
   a > span {
     color: inherit;

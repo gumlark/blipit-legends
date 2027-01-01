@@ -654,6 +654,40 @@ for (const [screen, [width, height]] of Object.entries(SCREENS))
   });
 
 test(
+  "the binoculars fit above the actual camera sheet on a short fullscreen phone",
+  { tag: "@desktop-only" },
+  async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 640 });
+    await enter3D(page, { watching: "seat" });
+    await startGameIn3D(page);
+    await press(page, "Full screen");
+    await page.waitForFunction(() => document.fullscreenElement !== null);
+    await press(page, "Change seat");
+    const sheet = page.getByRole("region", { name: "Camera" });
+    await expect(sheet).toBeVisible();
+    for (let i = 0; i < 5; i++) await picture(page).dispatchEvent("keydown", { key: "+" });
+    const glasses = page.getByTestId("binoculars");
+    await expect(glasses).toBeVisible();
+
+    const clearance = async () => {
+      const opening = (await glasses.boundingBox())!;
+      const panel = (await sheet.boundingBox())!;
+      return Math.abs(opening.y + opening.height - panel.y);
+    };
+    await expect.poll(clearance).toBeLessThan(1);
+    // A larger font raises the sheet without resizing the stage.
+    const before = (await sheet.boundingBox())!;
+    await page.evaluate(() => {
+      document.documentElement.style.fontSize = "20px";
+    });
+    await expect.poll(async () => (await sheet.boundingBox())!.y).toBeLessThan(before.y);
+    await expect.poll(clearance).toBeLessThan(1);
+    await press(page, "Close camera");
+    await expect(glasses).toHaveCSS("bottom", "0px");
+  },
+);
+
+test(
   "the seat's buttons stay clear of the score on a phone",
   { tag: "@desktop-only" },
   async ({ page }) => {

@@ -89,7 +89,7 @@ const api = {
         baseUrl: "/",
         reducedMotion: false,
         signal: new AbortController().signal,
-        onContextLost: () => console.error("context lost"),
+        onContextLost: () => window.reportError(new Error("Lost the 3D context during capture")),
       },
       { loadCharacterLibrary, createBallpark },
     );

@@ -13,8 +13,10 @@
  * `--sound file.webm` also records the stadium at normal speed; `--fps 0` records only that.
  * Runs on software rendering when no GPU is present, so it is slow and says nothing about speed.
  */
+import { Buffer } from "node:buffer";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
+import { stdout } from "node:process";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 
@@ -89,7 +91,7 @@ try {
     const file = path.join(values.out, `${String(i).padStart(4, "0")}.jpg`);
     writeFileSync(file, Buffer.from(image.split(",")[1], "base64"));
   }
-  console.log(`${count} frames in ${values.out}`);
+  stdout.write(`${count} frames in ${values.out}\n`);
 } finally {
   await shut();
 }

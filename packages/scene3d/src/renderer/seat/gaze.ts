@@ -82,8 +82,11 @@ export interface Lens {
   fov: number;
   aspect: number;
   zoom: number;
+  /** Fraction of the vertical view clear of the rim where the lenses meet. */
+  clearHeight?: number;
 }
 const seenUp = ({ fov, zoom }: Lens): number => radians(zoomed(fov, zoom));
+const visibleUp = (lens: Lens): number => seenUp(lens) * (lens.clearHeight ?? 1);
 const seenAcross = (lens: Lens): number => 2 * Math.atan(Math.tan(seenUp(lens) / 2) * lens.aspect);
 
 const within = (value: number, middle: number, reach: number): number =>
@@ -109,7 +112,7 @@ export const followBall = (eye: Vec3, ball: Vec3, lens: Lens): { gaze: Gaze; fov
   const wanted = degrees((at.pitch - below) / (0.94 - FIELD_SHARE));
   const fov = Math.min(widestFor(lens.aspect), Math.max(lens.fov, wanted));
   const lead = gazeAt(eye, spotToWatch(ball));
-  const seen = seenUp({ ...lens, fov });
+  const seen = visibleUp({ ...lens, fov });
   const across = (seenAcross({ ...lens, fov }) / 2) * LEASH;
   const low = Math.min(lead.pitch, below + seen * (0.5 - FIELD_SHARE));
   const behind = shortest(lead.yaw - at.yaw);
@@ -136,7 +139,7 @@ export const catchUp = (eye: Vec3, gaze: Gaze, ball: Vec3, lens: Lens & { dt: nu
     within(within(off, 0, (seen / 2) * HURRY) - off, 0, limit);
   return {
     yaw: gaze.yaw + toward(shortest(gaze.yaw - at.yaw), seenAcross(lens)),
-    pitch: gaze.pitch + toward(gaze.pitch - at.pitch, seenUp(lens)),
+    pitch: gaze.pitch + toward(gaze.pitch - at.pitch, visibleUp(lens)),
   };
 };
 
@@ -164,13 +167,10 @@ export const awaitPitch = (
 };
 
 /** For a picture whose lower half is covered: the same view, moved up into the rest. */
-export const aboveCover = (gaze: Gaze, lens: Lens, share = COVERED): Gaze => ({
+export const aboveCover = (gaze: Gaze, lens: Lens): Gaze => ({
   ...gaze,
-  pitch: gaze.pitch - seenUp(lens) * share,
+  pitch: gaze.pitch - seenUp(lens) * COVERED,
 });
-/** The same for the circle that binoculars show, which is as wide as an upright picture. */
-export const aboveCoverInGlasses = (gaze: Gaze, lens: Lens): Gaze =>
-  aboveCover(gaze, lens, Math.min(COVERED, lens.aspect * 0.33));
 
 interface Board {
   centre: Vec3;

@@ -49,7 +49,7 @@ const TO_KOKORO: ReadonlyArray<readonly [RegExp, string]> = [
   [/x|ç/g, "k"],
   [/ɬ/g, "l"],
   [/ɪə/g, "iə"],
-  [/[ʲː\u0303\u0329]/g, ""],
+  [/[ʲː]|\u0303|\u0329/g, ""],
   [/o/g, "ɔ"],
 ];
 

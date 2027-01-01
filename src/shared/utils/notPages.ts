@@ -3,4 +3,9 @@
  * license texts, and site maps or missing files (vercel.json has the same rule for the server).
  * It compares them with the path and the query together.
  */
-export const NOT_PAGES = [/^\/broadcast\//, /^[^?]*\.(?:ico|json|txt|xml)(?:\?|$)/];
+export const NOT_PAGES = [
+  /^\/installwebapp\/?(?:\?|$)/,
+  /^\/\.well-known\//,
+  /^\/broadcast\//,
+  /^[^?]*\.(?:ico|json|txt|xml)(?:\?|$)/,
+];

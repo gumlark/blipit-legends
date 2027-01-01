@@ -9,6 +9,7 @@ import {
   Sphere,
   Vector3,
 } from "three";
+import type { MeshStandardNodeMaterial } from "three/webgpu";
 
 import type { QualityLevel } from "../types";
 import { shade } from "./bowl";
@@ -108,7 +109,12 @@ const seatMaterial = (): MeshStandardMaterial => {
   return material;
 };
 
-export const createSeats = (design: ParkDesign, quality: QualityLevel) => {
+export const createSeats = (
+  design: ParkDesign,
+  quality: QualityLevel,
+  light = 1,
+  material: MeshStandardMaterial | MeshStandardNodeMaterial = seatMaterial(),
+) => {
   const seats = buildSeats();
   const places = new Float32Array(seats.length * 4);
   const ranges = SECTIONS.map(() => ({ start: 0, count: 0 }));
@@ -120,7 +126,7 @@ export const createSeats = (design: ParkDesign, quality: QualityLevel) => {
   const nearLimit = quality === "low" ? 0 : quality === "medium" ? 900 : 2400;
   const near = instanced(nearSeat(design.seat), Math.max(1, nearLimit));
   const far = instanced(farSeat(design.seat), seats.length);
-  const material = seatMaterial();
+  material.color.setScalar(light);
   const meshes = [new Mesh(near, material), new Mesh(far, material)];
   const filmed = instanced(farSeat(design.seat), seats.length);
   const filmedMesh = new Mesh(filmed, material);

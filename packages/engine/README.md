@@ -64,6 +64,12 @@ console.log(running.book.teams[0].runs, running.book.teams[1].runs);
 
 **Units** are metric: metres, seconds, metres a second. On the field, `x` grows toward first base and `z` is negative toward center field. At the plate, the strike zone runs from -1 to 1 both ways.
 
+### Fielding measurements under test
+
+The fielding trial measures standing and kneeling release height in metres at peak forward hand speed on the recorded rig. It uses the same response for either throwing side because the rig is mirrored. With no usable frame, keep the old standing or kneeling height.
+
+The glove trial keeps the leather and padding fixed. Only the effective mass and inertia behind them vary with player weight and height. The 84 kg, 183 cm reference preserves the current glove. This is an estimate for comparing the same impact in Rapier. Neither measurement changes decisions or the live simulation yet.
+
 ### Rapier in the game
 
 The app loads the shared Rapier solver and passes its synchronous `sweepSphereCapsule` method, `flyBall`, which [moves a batted ball](../physics/README.md), `strike`, the blow of bat on ball, `flyInto`, the ball in a glove, `meet`, whether a glove touches a runner, two sampled `tagArm` motion curves and a [movement profile](../../docs/realism-body-rig.md) with a `bodyFor` lookup for measured players through `advance(game, { until, physics })`. Supply that port on every call, including watched games, skipped games and after reopening. The engine stores only baseball data. Only comparisons and unit fixtures may omit `physics`. A production startup failure leaves the game available for retry. See [pitch and bat](docs/pitch.md#moving-bat) and [flight after contact](docs/play.md#when-the-launch-has-spin).

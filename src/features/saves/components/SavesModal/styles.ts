@@ -1,3 +1,4 @@
+import { focusRing } from "@shared/utils/focusRing";
 import styled from "styled-components";
 
 export { Button as SavesButton } from "@feat/gameplay/components/GameControls/styles";
@@ -57,6 +58,7 @@ export const SlotDate = styled.span`
 `;
 
 export const SmallButton = styled.button`
+  ${focusRing}
   background: transparent;
   border: 1px solid ${({ theme }) => theme.colors.borderForm};
   color: ${({ theme }) => theme.colors.textLink};
@@ -96,6 +98,7 @@ export const ErrorMsg = styled.p`
 `;
 
 export const CloseButton = styled.button`
+  ${focusRing}
   display: block;
   margin: ${({ theme }) => theme.spacing.lg} auto 0;
   background: ${({ theme }) => theme.colors.accentPrimary};

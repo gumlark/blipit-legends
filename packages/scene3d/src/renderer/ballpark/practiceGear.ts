@@ -3,7 +3,7 @@ import { type BufferAttribute, Color, ConeGeometry, Group, InstancedMesh, Matrix
 import { BASKET, basketSpot, type LooseBall } from "../../field/ballBasket";
 import type { Vec3 } from "../../field/geometry";
 import { CAGE, openSide, SCREEN } from "../../field/practiceNets";
-import { baseballMaterial, baseballShape } from "../scene/baseball";
+import { type BallMaterial, baseballMaterial, baseballShape } from "../scene/baseball";
 import { meshTexture } from "./fences";
 import { MeshBuilder, type Point } from "./meshBuilder";
 import { practiceBulge, type PracticeTouch } from "./practiceBulge";
@@ -109,10 +109,11 @@ const addBasket = (steel: MeshBuilder, [x, ground, z]: Vec3): void => {
 /** Those in the basket, in the bucket of the coach and beside the basket. */
 const MOST_BALLS = 80;
 const PILE_DETAIL = 4;
-const createBalls = () => {
+type PilePaint = () => BallMaterial | MeshStandardMaterial;
+const createBalls = (paintBall: PilePaint) => {
   // The game's own ball, with fewer corners, since there are so many.
   const geometry = baseballShape(PILE_DETAIL);
-  const paint = baseballMaterial();
+  const paint = paintBall();
   paint.emissiveIntensity = 0;
   const balls = new InstancedMesh(geometry, paint, MOST_BALLS);
   balls.count = 0;
@@ -178,7 +179,10 @@ const createCones = () => {
   };
 };
 
-export const createPracticeGear = (arm: "L" | "R"): PracticeGear => {
+export const createPracticeGear = (
+  arm: "L" | "R",
+  paintBall: PilePaint = baseballMaterial,
+): PracticeGear => {
   const steel = new MeshBuilder();
   const net = new MeshBuilder();
   addCage(steel, net);
@@ -195,7 +199,7 @@ export const createPracticeGear = (arm: "L" | "R"): PracticeGear => {
   const bulge = practiceBulge(position.array as Float32Array, arm);
   const group = new Group();
   const { cones, mark, dispose } = createCones();
-  const pile = createBalls();
+  const pile = createBalls(paintBall);
   const timing = createTimingFrame();
   group.add(frame, sheet, cones, timing.group, pile.balls);
   return {
