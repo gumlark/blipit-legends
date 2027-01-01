@@ -7,7 +7,7 @@ level: minor
 - A fielder can keep moving along the wall. Once he stops against the padding the game stops counting steps.
 - When one outfielder knocks another into the fence, the wall stops them there and the game still records who hit whom.
 - A player's weight and build show in how fast he starts, stops and turns. Two players with the same speed rating still reach the same top speed.
-- Up close, a heavy player's belly gives a little under the jersey with every step, start and stop.
+- Up close, a heavy player's belly gives a little under the jersey in the direction of travel, even as he turns.
 - Players need a few steps to stop from a full run, slow down for tight turns and pick up rolling balls on the run.
 - On a quick relay, the fielder turns through both steps without snapping the glove and hips around.
 - Fielders lift both hands for a ball near the shoulders, bring a wide catch back without folding the wrist and get behind a slow ball after a bobble.
@@ -28,7 +28,7 @@ level: minor
 - On a pickoff, the covering fielder's build affects how quickly he reaches the bag and recovers a dropped ball.
 - A fielder covering second stays on the side the thrower aimed for, even if the throw goes wide.
 - The game checks for a collision right up to a runner's last step onto the bag. A tag can catch him if that step carries him off it again. If he falls after touching the bag, the touch still counts.
-- A runner who has to go back after a catch keeps his place on the way back when bumped.
+- A runner forced back after a catch can skid toward the previous base if knocked down, even as he turns back at second.
 - When a batter brushes past a fielder on the way through first, his shoe can touch the bag mid-stride without stopping him. He carries his new speed into the next step.
 - A runner can still be tagged at waist height as he starts to fall. The glove has to reach lower once he lands.
-- A TV replay shows the same fall after skipping a play. Radio can follow the play without calculating those poses.
+- TV shows the same fall after skipping a play or switching from Radio mid-play. Radio can follow the play without calculating those poses.

@@ -53,7 +53,7 @@ export interface Surface {
   /** Uniforms and varyings. */
   head: string;
   /** The same for the vertex shader, and what it works out once the bones are known. */
-  vertex?: { head: string; body: string };
+  vertex?: { head: string; body?: string; afterSkinning?: string };
   /** Replaces three's direct lighting. */
   light: string;
   /** Works out `diffuseColor`, and whatever `rough` and `metal` read. */
@@ -98,6 +98,10 @@ export const applySurface = (material: MeshStandardMaterial, surface: Surface): 
     shader.vertexShader = shader.vertexShader
       .replace("#include <common>", `#include <common>\n${VERTEX_HEAD}${vertex?.head ?? ""}`)
       .replace("#include <begin_vertex>", `${VERTEX_BODY}${vertex?.body ?? ""}`)
+      .replace(
+        "#include <skinning_vertex>",
+        `#include <skinning_vertex>\n${vertex?.afterSkinning ?? ""}`,
+      )
       .replace("#include <shadowmap_vertex>", GRAZED);
     const fragment = spelled(shader.fragmentShader)
       .replace("#include <common>", `#include <common>\n${FRAGMENT_HEAD}${head}`)

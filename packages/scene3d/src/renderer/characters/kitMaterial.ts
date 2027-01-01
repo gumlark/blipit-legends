@@ -274,7 +274,8 @@ const BLANK = [0, 1, 2, 3].map(() => new Color());
 /** What is soft about somebody goes on a little when his bones stop: his belly, under the jersey. */
 const SOFT = {
   head: "uniform vec3 give;\n",
-  body: /* glsl */ `
+  // The mask follows the rest mesh. Give is already in the player's frame.
+  afterSkinning: /* glsl */ `
 transformed += give * smoothstep( 0.95, 1.12, rest.y ) * ( 1.0 - smoothstep( 1.2, 1.4, rest.y ) )
   * smoothstep( -0.02, 0.1, rest.z ) * ( 1.0 - smoothstep( 0.16, 0.24, abs( rest.x ) ) );
 `,
