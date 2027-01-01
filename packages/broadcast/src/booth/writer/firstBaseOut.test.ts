@@ -25,6 +25,21 @@ it("stops at the batter's force even if the fielder throws behind another runner
   );
 });
 
+it("credits the deflection without inventing a throw to first", () => {
+  const deflected = { ...force, out: { ...force.out, credit: ["P", "A2"] } };
+  const pickup = {
+    type: "fielded",
+    n: 3,
+    pitchNo: 32,
+    by: "A2",
+    tick: 48,
+    effort: "routine",
+    inAir: false,
+  } satisfies RecordedStep;
+  expect(firstBaseOut("H3", [pickup, deflected])).toBe("carried");
+  expect(firstBaseOut("H3", [{ ...throwIn, to: 2 }, pickup, deflected])).toBe("carried");
+});
+
 it("distinguishes the throw from the knees from one made standing", () => {
   expect(firstBaseOut("H3", [throwIn, assisted])).toBe("threw");
   expect(firstBaseOut("H3", [{ ...throwIn, fromKnees: true }, assisted])).toBe("knees");
