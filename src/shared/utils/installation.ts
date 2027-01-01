@@ -1,6 +1,10 @@
 /** One build can serve several hosts. Never infer a staging install from a URL parameter. */
 export const LEGENDS_STAGING = "staging.legends.blipit.net";
 
+// Both staging hosts carry test data. Only the Legends subdomain changes manifest.
+export const isStagingHost = (hostname: string) =>
+  hostname === LEGENDS_STAGING || hostname === "staging.blipit.net";
+
 export function installIdentity(hostname = location.hostname) {
   if (hostname !== LEGENDS_STAGING) return;
   const manifest = document.querySelector<HTMLLinkElement>('link[rel="manifest"]');

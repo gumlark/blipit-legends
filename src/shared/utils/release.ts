@@ -1,4 +1,4 @@
-import { LEGENDS_STAGING } from "./installation";
+import { isStagingHost } from "./installation";
 
 /** What /version.json says about the release that an address serves (vite.config.ts). */
 export interface Release {
@@ -16,10 +16,7 @@ export const runningVersion = (hostname = window.location.hostname): string => {
     VITE_APP_SHA: sha,
     VITE_APP_PULL_REQUEST: pullRequest,
   } = import.meta.env;
-  const isTrial =
-    hostname === LEGENDS_STAGING ||
-    hostname === "staging.blipit.net" ||
-    hostname.endsWith(".vercel.app");
+  const isTrial = isStagingHost(hostname) || hostname.endsWith(".vercel.app");
   if (!isTrial) return version;
   return pullRequest ? `${version}, preview of PR ${pullRequest} (${sha})` : `${version} (${sha})`;
 };

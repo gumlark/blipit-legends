@@ -42,7 +42,7 @@
     { "source": "/recover", "destination": "/recover/index.html" },
     { "source": "/recover/", "destination": "/recover/index.html" },
     {
-      "source": "/((?!assets/|broadcast/|.*\\.(?:ico|json|txt|xml)$).*)",
+      "source": "/((?!assets/|broadcast/|staging-sign-in\\.html$|.*\\.(?:ico|json|txt|xml)$).*)",
       "destination": "/index.html"
     }
   ]

@@ -191,6 +191,8 @@ export default defineConfig(({ mode }) => ({
           "help/pagefind/**",
         ],
         globIgnores: [
+          // Signing in must reach the host even when the installed game is offline.
+          "staging-sign-in.html",
           // 3D Broadcast is large and optional: sw.ts keeps it once someone has opened it.
           "assets/broadcast/**",
           // Only for players who say yes to being recorded, and useless offline.
