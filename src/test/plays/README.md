@@ -17,6 +17,7 @@ The ones here were picked by eye for a reason, such as a runner who brakes twice
 - `over-heads-*.json`: the shortstop's throw to first right past the runner on second (seed 99, event 73), and one that gets past first where the batter runs through (seed 2026, event 55).
 - `712-252.json`: the first baseman picks up a grounder 7 m from first and runs it to the bag himself.
 - `233-83.json`: the third baseman runs into the runner who comes round third, and both go down.
+- `860068-278.json` preserves event 292 of the example teams at `34308d68d`. A throw from short hits H1 on his way to first. The first baseman recovers it for the force. `throwAtFirst.testHelper.ts` keeps the situation before that pitch so the live game can reproduce it independently after earlier base touches changed.
 - `1018-278.json`: a line drive of 97 mph right back into the pitcher's glove.
 - `ground-ball-double-plays.json` and `ground-ball-single-outs.json`: the first 18 double plays and 10 single outs on grounders from the games of `startEngineGame` with seeds 1 and up, recorded by engine 30. What all plays share of the state is under `shared`, each `after` has only what changed, and `gone` names what it no longer has. `outCalls.integration.test.ts` puts them together.
 - `mix-ups.json`: four balls that drop between two fielders and one that is dropped (the last), one play each, from `startEngineGame` with seeds 12, 16, 17, 20 and 7, engine 30.

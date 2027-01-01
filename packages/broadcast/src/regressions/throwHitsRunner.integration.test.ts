@@ -10,9 +10,11 @@ import { tellPlay } from "@feat/gameplay/engineAdapter/simulation";
 import { expect, it } from "vitest";
 
 import { startEngineGame } from "@test/helpers/engine";
+import { recordedGame } from "@test/helpers/recordedGame";
 
 import { buildPlayScript } from "../timeline/buildScript";
 import { roleOf } from "../timeline/inPlay";
+import { beforeThrowAtFirst } from "./throwAtFirst.testHelper";
 
 const FRAME = 1 / 60;
 /** Meters the ball may go from one picture to the next: faster than any throw. */
@@ -63,25 +65,57 @@ const checkReplay = (event: Pitch, onFirst: boolean) => {
 };
 
 it("game 860068: a throw comes off the runner it hits and play continues to an out", async () => {
-  const game = startEngineGame(860068, {}, await loadGameEngine());
+  const engine = await loadGameEngine();
+  const game = startEngineGame(860068, {}, engine);
   const all = new Map<number, PlayEvent>();
   game.playOut(() => game.events().forEach((event) => all.set(event.seq, event)));
-  const hits: number[] = [];
+  // A sidestep on event 150 now costs the batter time before his shoe touches
+  // first. The run scores and changes who is batting later in the game.
+  const earlier = all.get(150);
+  if (earlier?.kind !== "pitch") throw Error("missing first-base play");
+  expect(earlier.runs).toBe(1);
+  expect(earlier.recorded?.steps).toContainEqual(
+    expect.objectContaining({ type: "touched", runner: "H9", bag: 1, tick: 222 }),
+  );
   for (const event of all.values()) {
-    if (event.kind !== "pitch" || !event.recorded?.steps.some((s) => s.type === "struck")) continue;
-    checkReplay(event, false);
-    hits.push(event.seq);
+    if (event.kind === "pitch" && event.recorded?.steps.some((s) => s.type === "struck"))
+      checkReplay(event, false);
   }
+
+  // Check the old recording independently of the new game's batting order.
+  const saved = await recordedGame(860068, 278);
+  const hits = saved
+    .filter((e) => e.kind === "pitch" && e.recorded?.steps.some((s) => s.type === "struck"))
+    .map((e) => e.seq);
   expect(hits).toContain(292);
-  const pitch = all.get(292);
-  if (pitch?.kind !== "pitch") throw Error("missing pitch");
-  expect(pitch.recorded?.steps.map((s) => s.type)).toEqual([
-    "fielded",
-    "threw",
-    "struck",
-    "fielded",
-    "out",
-  ]);
+  const original = saved.find((e) => e.seq === 292);
+  if (original?.kind !== "pitch") throw Error("missing recorded throw");
+  checkReplay(original, false);
+
+  // Play the original pitch again, starting before pitch selection. The old
+  // result, flight, runner track and final out are never supplied to advance.
+  const fixture = startEngineGame(860068, {}, engine);
+  const physics = await loadGamePhysics();
+  const start: Game = { ...fixture.session().running.game, ...structuredClone(beforeThrowAtFirst) };
+  const { events } = advance(start, { until: "pitch", physics });
+  const over = events.find((e) => e.type === "playOver");
+  expect(over).toMatchObject({ batter: "H1", pitcher: "A-arm4", pitchNo: 278 });
+  // Compare all coordinates in the save's representation (JSON writes -0 as 0).
+  expect(JSON.stringify(over?.track)).toBe(JSON.stringify(original.recorded?.track));
+  const steps = events.filter(
+    (e) =>
+      e.type === "fielded" ||
+      e.type === "threw" ||
+      e.type === "struck" ||
+      e.type === "out" ||
+      e.type === "touched" ||
+      e.type === "fell" ||
+      e.type === "misplayed" ||
+      e.type === "missed" ||
+      e.type === "ballOver",
+  );
+  expect(JSON.stringify(steps)).toBe(JSON.stringify(original.recorded?.steps));
+  expect(steps.map((s) => s.type)).toEqual(["fielded", "threw", "struck", "fielded", "out"]);
 }, 60_000);
 
 /** Two controlled errant outfield returns. Keep the initial play and the
