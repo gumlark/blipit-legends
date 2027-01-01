@@ -149,7 +149,9 @@ const assemble = async (
   const shelter = quality === "low" ? new MeshBuilder() : builders.masonry;
   const gloves: ShelfGlove[] = [];
   buildDugouts(teams, { ...builders, masonry: shelter, gloves }, design);
-  const fences = own(createFences(design, sheet, builders.painted, builders.metal));
+  const fences = own(
+    createFences(design, sheet, builders.painted, builders.metal, drawing ? "sheet" : "threads"),
+  );
   const neighbours = () => loadNeighbours(options.baseUrl, anisotropy);
   const crowd = own(
     createCrowd({

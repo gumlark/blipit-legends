@@ -27,8 +27,8 @@ const deepest = ({ group }: ReturnType<typeof createCordNet>): number => {
 
 describe("the same net with physics", () => {
   beforeAll(() => R.init());
-  const hung = () => {
-    const net = createCordNet();
+  const hung = (detail?: Parameters<typeof createCordNet>[0]) => {
+    const net = createCordNet(detail);
     net.usePhysics(R as unknown as Rapier);
     return net;
   };
@@ -60,8 +60,13 @@ describe("the same net with physics", () => {
       net.dispose();
     }
   });
-  it.each([2.31, 4.07, 6.86])("holds the ball that it says falls out of it, %f m up", (up) => {
-    const net = hung();
+  it.each([
+    [2.31, "threads"],
+    [4.07, "threads"],
+    [6.86, "threads"],
+    [4.07, "sheet"],
+  ] as const)("holds the ball that it says falls out of it, %f m up (%s)", (up, detail) => {
+    const net = hung(detail);
     const ball = thrown(up);
     // Pictures before the pitch, in which it is worked out.
     for (let picture = 0; picture < 1000; picture++) net.push(ball, -1);
