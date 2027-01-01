@@ -1,12 +1,15 @@
 import { loadGamePhysics } from "@feat/gameplay/engineAdapter/physics";
+import type PlayerList from "@shared/components/PlayerStage/PlayerList";
 import { useCustomTeams } from "@shared/hooks/useCustomTeams";
 import { fireEvent, render, screen } from "@testing-library/react";
+import type * as React from "react";
 import { MemoryRouter } from "react-router";
 import { expect, it, vi } from "vitest";
 
 import type { TeamPlayer } from "@storage/types";
 import { makeTeam, rosterOf } from "@test/helpers/customTeams";
 
+import type TeamPicker from "../../components/TeamPicker";
 import { stateFor } from "../../utils/matchup";
 import PitchingPracticePage from ".";
 
@@ -17,6 +20,24 @@ vi.mock("@feat/gameplay/engineAdapter/practice", () => ({
   practiceGame: () => ({ kinds: ["slider"] }),
 }));
 vi.mock("../../utils/matchup", () => ({ stateFor: vi.fn() }));
+vi.mock("@shared/components/PageLayout/PageContainer", () => ({
+  default: ({ children }: React.PropsWithChildren) => <>{children}</>,
+}));
+vi.mock("@shared/components/Icon", () => ({ default: () => null }));
+vi.mock("../../components/TeamPicker", () => ({
+  default: ({ teams, onTeam }: React.ComponentProps<typeof TeamPicker>) => (
+    <button type="button" onClick={() => onTeam(teams[1]!.id)}>
+      Choose second team
+    </button>
+  ),
+}));
+vi.mock("@shared/components/PlayerStage/PlayerList", () => ({
+  default: ({ groups, onChoose }: React.ComponentProps<typeof PlayerList>) => (
+    <button type="button" onClick={(event) => onChoose(groups[0]!.people.at(-1)!.id, event)}>
+      Choose last pitcher
+    </button>
+  ),
+}));
 vi.mock("./Bullpen", () => ({
   default: ({
     pitcher,
@@ -54,8 +75,8 @@ it("keeps both selections after a failed load and clears the hitter on request",
   open(teams);
   const pitcher = teams[1]!.roster.pitchers.at(-1)!;
   const hitter = teams[0]!.roster.lineup[2]!;
-  fireEvent.change(screen.getByTestId("practice-team"), { target: { value: teams[1]!.id } });
-  fireEvent.click(screen.getAllByTestId("player-choice").at(-1)!);
+  fireEvent.click(screen.getByText("Choose second team"));
+  fireEvent.click(screen.getByText("Choose last pitcher"));
   fireEvent.change(screen.getByLabelText("Hitter’s team"), { target: { value: teams[0]!.id } });
   fireEvent.change(screen.getByLabelText("Hitter"), { target: { value: hitter.id } });
   const enter = () => fireEvent.click(screen.getByText("Enter bullpen"));
