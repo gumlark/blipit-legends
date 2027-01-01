@@ -5,15 +5,15 @@ import styled from "styled-components";
 import { chooseWebGPU, offersWebGPU, useWebGPUTrial } from "../../hooks/webgpuTrial";
 import { isTouch } from "../../isTouch";
 import type { PictureSize } from "../../renderer/scene/BroadcastScene";
-import { Field } from "../panel/styles";
-import { Note } from "../panel/styles";
+import { SwitchField } from "../panel/fields";
+import { Field, Note } from "../panel/styles";
 import type { PictureControls } from "../props";
 import type { BroadcastSettings, QualityChoice } from "../settings";
 import { QUALITY_OPTIONS, qualityOptions, RESOLUTION_OPTIONS } from "../settings";
 import { SelectBox } from "../shared.styles";
 
 type Props = {
-  settings: Pick<BroadcastSettings, "quality" | "renderScale">;
+  settings: Pick<BroadcastSettings, "quality" | "renderScale" | "showFps">;
   picture: Pick<PictureControls, "autoLevel" | "size"> | null;
   onChange: (patch: Partial<BroadcastSettings>) => void;
 };
@@ -161,6 +161,15 @@ const QualityField: React.FunctionComponent<Props> = ({ settings, picture, onCha
           " The boost stops at 8.3 million pixels (4K), 3× pixel density or your device’s limit."}
       </Note>
       <RendererTrial />
+      <SwitchField
+        label="Show FPS"
+        checked={settings.showFps}
+        onChange={(showFps) => onChange({ showFps })}
+      />
+      <Note>
+        Shows the active renderer and frames per second during play. Compare at the same quality and
+        resolution.
+      </Note>
       {picture && <DrawingSize size={picture.size} />}
     </>
   );

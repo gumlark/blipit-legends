@@ -30,7 +30,7 @@ test.use({
 });
 
 type Route = "absent" | "rejected" | "trial" | "default";
-async function prepare(page: Page, route: Route, seat = false) {
+async function prepare(page: Page, route: Route, seat = false, showFps = false) {
   let messages = 0;
   page.on("pageerror", (e) => console.log("Page error", e.message.slice(0, 350)));
   page.on("console", (m) => {
@@ -39,13 +39,14 @@ async function prepare(page: Page, route: Route, seat = false) {
   });
   // enter3D normally replaces the WebGL drawing methods with no-ops. Both paths here must draw.
   await page.addInitScript(
-    ({ route, seat, level, camera }) => {
+    ({ route, seat, level, camera, showFps }) => {
       localStorage.setItem("gameView", JSON.stringify("broadcast"));
       localStorage.setItem("alertVolume", "0");
       localStorage.setItem(
         "broadcastSettings",
         JSON.stringify({
           quality: level,
+          showFps,
           camera,
           replays: false,
           studioVoices: "no",
@@ -72,10 +73,19 @@ async function prepare(page: Page, route: Route, seat = false) {
     {
       route,
       seat,
+      showFps,
       level: process.env.E2E_QUALITY || "low",
       camera: process.env.E2E_FIXED_CAMERA || "auto",
     },
   );
+}
+
+async function expectFPS(page: Page, renderer: "WebGL 2" | "WebGPU") {
+  const counter = page.getByTestId("frame-rate");
+  await expect(counter).toHaveText(new RegExp("^" + renderer + " · [1-9][0-9]* FPS$"), {
+    timeout: 15000,
+  });
+  await expect(counter).toBeInViewport({ ratio: 1 });
 }
 
 async function visibleTV(page: Page) {
@@ -341,7 +351,14 @@ for (const [kind, width, height] of [
         if (await root.getByRole("combobox", { name: "Renderer" }).isVisible()) return root;
         return openSettingsPage(page, "Picture quality");
       };
+      await expect(page.getByTestId("frame-rate")).toHaveCount(0);
       const panel = await settings();
+      const toggle = panel.getByRole("checkbox", { name: "Show FPS" });
+      await toggle.check();
+      await page.getByRole("button", { name: "Close broadcast settings" }).click();
+      await expectFPS(page, "WebGL 2");
+      await page.screenshot({ path: info.outputPath(kind + "-gl-fps.png") });
+      await settings();
       const picker = panel.getByRole("combobox", { name: "Renderer", exact: true });
       await expect(picker).toHaveValue("webgl");
       const original = await canvas.elementHandle();
@@ -349,7 +366,10 @@ for (const [kind, width, height] of [
       await expect.poll(() => original!.evaluate((node) => node.isConnected)).toBe(false);
       await visibleTV(page);
       await verifyGPU(canvas);
+      await expectFPS(page, "WebGPU");
+      await page.screenshot({ path: info.outputPath(kind + "-gpu-fps.png") });
       await settings();
+      await expect(toggle).toBeChecked();
       await expect(panel.getByTestId("broadcast-picture-size")).toContainText(
         "Renderer in use: WebGPU.",
       );
@@ -360,7 +380,10 @@ for (const [kind, width, height] of [
       await picker.selectOption("webgl");
       await visibleTV(page);
       await expectGL(canvas);
+      await expectFPS(page, "WebGL 2");
       await settings();
+      await toggle.uncheck();
+      await expect(page.getByTestId("frame-rate")).toHaveCount(0);
       await expect(panel.getByTestId("broadcast-picture-size")).toContainText(
         "Renderer in use: WebGL 2.",
       );
@@ -385,7 +408,7 @@ test.describe("touch phone", () => {
 });
 
 test("WebGPU batting practice", async ({ page }, info) => {
-  await prepare(page, "trial");
+  await prepare(page, "trial", false, true);
   await page.goto("/practice/batting");
   await page.getByTestId("start-practice").click();
   const practice = page.getByTestId("batting-stage");
@@ -394,6 +417,7 @@ test("WebGPU batting practice", async ({ page }, info) => {
   await verifyGPU(canvas);
   await page.getByRole("button", { name: "Skip the lesson" }).click();
   await page.keyboard.press("Space");
+  await expectFPS(page, "WebGPU");
   await practice.screenshot({ path: info.outputPath("batting.png") });
   await verifyGPU(canvas);
   await page.keyboard.press("p");
@@ -412,6 +436,7 @@ test("WebGPU batting practice", async ({ page }, info) => {
   await resume.click();
   await expect(resume).toHaveCount(0);
   await page.keyboard.press("Space");
+  await expectFPS(page, "WebGL 2");
 });
 
 // Each cold offline opening gets its own connection and one renderer rebuild.

@@ -31,6 +31,7 @@ import { rostersOf } from "../renderer/scene/rosters";
 import { type SavedNumbers, Shirts } from "../renderer/scene/shirts";
 import type { SavedPlayerLooks } from "../timeline/physique";
 import { FrameBudget } from "./frameBudget";
+import { FrameRate } from "./frameRate";
 import { lighterThan, type OpenPicture, pictureOpens } from "./pageDeaths";
 import { PictureTrial } from "./pictureLevel";
 import { isExhibitionTV } from "./rendererEligibility";
@@ -51,6 +52,7 @@ export type SceneStatus =
       live?: boolean;
       recover?: (error: unknown) => void;
       pacing?: WebGPUPacing;
+      frameRate?: FrameRate;
     }
   | {
       phase: "failed";
@@ -294,6 +296,7 @@ export const useBroadcastScene = (options: Options): SceneStatus => {
           live: !gpu,
           recover: gpu ? recover : undefined,
           pacing: gpu ? new WebGPUPacing() : undefined,
+          frameRate: new FrameRate(),
         });
       },
       (error) => fail(error),
@@ -479,6 +482,7 @@ export const useBroadcastLoop = (options: LoopOptions): void => {
       // A highlight opens in the middle of a play, so its people must all be there first. The
       // last picture stays up behind the cover meanwhile.
       if (clip && building && waited < LONGEST_WAIT) {
+        status.frameRate?.sample(now, false);
         status.pacing?.sample(now, false);
         elapsed = 0;
         return;
@@ -487,14 +491,11 @@ export const useBroadcastLoop = (options: LoopOptions): void => {
       if (!document.hidden && !floating && !still && !scene.manualLow)
         scene.measure(seconds, onTime);
       scene.render(shown, camera, still ? 0 : Math.min(elapsed, 0.1), elapsed + unseen);
+      const active = pictured && !still && !floating && !building && !document.hidden;
+      status.frameRate?.sample(now, active);
       status.pacing?.sample(
         performance.now(),
-        pictured &&
-          !still &&
-          !floating &&
-          !building &&
-          !document.hidden &&
-          status.canvas.dataset.webgpuFrame === "complete",
+        active && status.canvas.dataset.webgpuFrame === "complete",
       );
       elapsed = unseen = 0;
       latest.current.onFrame?.(scene);
@@ -543,6 +544,7 @@ export const useBroadcastLoop = (options: LoopOptions): void => {
     // time away must not be made up for on return.
     const onVisibility = () => {
       budget.reset();
+      status.frameRate?.sample(performance.now(), false);
       status.pacing?.sample(performance.now(), false);
       if (!document.hidden) last = visited = performance.now();
     };

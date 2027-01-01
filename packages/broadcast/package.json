@@ -26,6 +26,7 @@
     "./components/InstalledAppOffer": "./src/components/InstalledAppOffer/index.tsx",
     "./components/LoadingPicture": "./src/components/LoadingPicture/index.tsx",
     "./components/OfflineSection": "./src/components/OfflineSection/index.tsx",
+    "./components/FrameCounter": "./src/components/FrameCounter.tsx",
     "./components/QualityField": "./src/components/QualityField/index.tsx",
     "./components/SettingsPanel": "./src/components/SettingsPanel/index.tsx",
     "./components/UniformModel": "./src/components/UniformModel/index.tsx",

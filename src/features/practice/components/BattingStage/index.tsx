@@ -1,6 +1,7 @@
 import * as React from "react";
 
 import { ANNOUNCERS, type Told } from "@blipit/broadcast/booth/practice";
+import { FrameCounter } from "@blipit/broadcast/components/FrameCounter";
 import LoadingPicture from "@blipit/broadcast/components/LoadingPicture";
 import { useBroadcastSettings } from "@blipit/broadcast/components/settings";
 import { useFullscreen } from "@blipit/broadcast/components/useFullscreen";
@@ -605,6 +606,11 @@ const BattingStage: React.FunctionComponent<Props> = ({
               )}
             </>
           )}
+          {picture.showFps &&
+            status.phase === "ready" &&
+            !isHidden &&
+            status.frameRate &&
+            status.renderer && <FrameCounter rate={status.frameRate} renderer={status.renderer} />}
           {isCallHigh && call}
         </Strip>
         <Rail>

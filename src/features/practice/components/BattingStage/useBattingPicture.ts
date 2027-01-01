@@ -197,9 +197,13 @@ export const useBattingPicture = (options: Options) => {
       const view = viewNow(script, waits ? 0 : seconds);
       if (!paused && !scene.manualLow) scene.measure(seconds, true);
       scene.render({ script, time, replaying: false, rate, view }, "auto", waits ? 0 : seconds);
+      status.frameRate?.sample(now, !waits);
       status.pacing?.sample(performance.now(), !waits && canvas.dataset.webgpuFrame === "complete");
     };
-    const resetPacing = () => status.pacing?.sample(performance.now(), false);
+    const resetPacing = () => {
+      status.frameRate?.sample(performance.now(), false);
+      status.pacing?.sample(performance.now(), false);
+    };
     const stop = () => {
       if (isStopped) return;
       isStopped = true;
@@ -243,7 +247,7 @@ export const useBattingPicture = (options: Options) => {
     };
     const observer = new ResizeObserver(fit);
     signal?.addEventListener("abort", stop);
-    if (status.pacing) document.addEventListener("visibilitychange", resetPacing);
+    document.addEventListener("visibilitychange", resetPacing);
     observer.observe(canvas);
     frame = requestAnimationFrame(draw);
     fit();

@@ -47,6 +47,7 @@ const start = (
     signal?: AbortSignal;
     live?: boolean;
     recover?: (error: unknown) => void;
+    frameRate?: { sample: (now: number, active: boolean) => void };
     pacing?: { sample: (now: number, active: boolean) => boolean };
   } = {},
 ) =>
@@ -176,7 +177,8 @@ it("keeps drawing for the floating window while hidden", () => {
 it.each([60, 90, 120])("paces manual Low at 30 draws per second on a %i Hz display", (hz) => {
   scene.manualLow = true;
   const script = {};
-  const { unmount } = start({});
+  const sample = vi.fn<(now: number, active: boolean) => void>();
+  const { unmount } = start({}, { signal: new AbortController().signal, frameRate: { sample } });
   for (let i = 0; i <= hz * 10; i++) {
     now = (i * 1000) / hz;
     shown = { script, time: now / 1000 };
@@ -186,6 +188,7 @@ it.each([60, 90, 120])("paces manual Low at 30 draws per second on a %i Hz displ
   expect(scene.measure).not.toHaveBeenCalled();
   expect(scene.render).toHaveBeenCalledTimes(301); // opening frame, then ten seconds
   expect(onFrame).toHaveBeenCalledTimes(301);
+  expect(sample.mock.calls.filter(([, active]) => active)).toHaveLength(300);
   expect(advance).toHaveBeenCalledTimes(hz * 10 + 1);
   expect(advance.mock.calls.reduce((total, [dt]) => total + dt, 0)).toBeCloseTo(10);
   for (const [, , motion, park] of scene.render.mock.calls.slice(1)) {

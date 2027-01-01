@@ -53,6 +53,7 @@ export interface FullscreenControls {
 
 /** What is being drawn, for the settings panel. */
 export interface PictureControls {
+  frameCounter?: React.ReactNode;
   /** The level Automatic picked for this device. */
   autoLevel: QualityLevel;
   /** Pixels drawn right now; Automatic changes this while playing. Null before the first frame. */

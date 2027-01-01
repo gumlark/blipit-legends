@@ -53,6 +53,7 @@ import { type SavedLooks, teamLooks } from "../../renderer/scene/teamLooks";
 import { isUntouched } from "../../timeline/pregame";
 import Binoculars from "../Binoculars/index";
 import BroadcastOverlay from "../BroadcastOverlay/index";
+import { FrameCounter } from "../FrameCounter";
 import { highlightsRow } from "../highlightsRow";
 import LoadingPicture from "../LoadingPicture/index";
 import { Strip } from "../MatchupStrip/styles";
@@ -737,6 +738,13 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
                     autoLevel:
                       settings.quality === "auto" ? status.scene.stats().quality : autoQuality(),
                     size: () => status.scene.drawingSize(),
+                    frameCounter: settings.showFps &&
+                      !covered &&
+                      !isFloating &&
+                      status.frameRate &&
+                      status.renderer && (
+                        <FrameCounter rate={status.frameRate} renderer={status.renderer} />
+                      ),
                     onResetView: () => status.scene.resetFreeView(),
                   }
                 : null

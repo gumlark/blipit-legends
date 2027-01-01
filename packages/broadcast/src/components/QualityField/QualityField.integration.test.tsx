@@ -22,7 +22,7 @@ it("follows renderer changes without changing picture quality", () => {
       <ThemeProvider theme={theme}>
         <QualityField
           picture={null}
-          settings={{ quality: "low", renderScale: 100 }}
+          settings={{ quality: "low", renderScale: 100, showFps: false }}
           onChange={change}
         />
       </ThemeProvider>,

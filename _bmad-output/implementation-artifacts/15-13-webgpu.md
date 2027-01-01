@@ -64,6 +64,12 @@ The owner ran the preview on a phone and reported frequent skips and stationary 
 - The existing reporting path records fixed renderer selections, starts and recovery reasons. Only a validated first live submission counts as a WebGPU start. Performance reports start a new sample on each view change. Compare only Exhibition TV with an FPS value and matched quality. Renderer starts exclude Seat, Eyes and league games. See [usage reports](../../docs/broadcast/analytics.md). No driver message, frame history or personal data is sent. Preview reporting remains disabled.
 - Real materials, assembled scenes and selector subscriptions run in integration tests. Unit tests use stand-ins for shader operations and renderer-choice state. The hardware scenarios use the existing test time limit.
 
+## Comparing on a phone
+
+In Picture quality turn on **Show FPS**. In batting practice the same option is under **Pause → Picture, sound and captions**. The preference is local to the browser and site, defaults to off and persists through reloads. No debug console is required. Keep the same camera, play, graphics quality and resolution on each renderer. Manual Low limits TV to 30 draws per second. For an uncapped comparison, use a fixed higher level that runs comfortably on the device. Automatic can change resolution.
+
+Check the renderer name after switching and again after recovery. The readout follows the live canvas and measures active game draws in one-second windows. It skips loading, pauses, floating TV and background intervals. A dash means the window is still filling. It does not measure GPU execution time, display refresh or physical presentation. Turning it off stops sampling. The readout adds no reporting or frame history.
+
 ## Reproduction
 
 In the [review preview](https://blipit-legends-git-preview-pr-1004-maniator.vercel.app), open Exhibition TV or batting practice and choose **Picture quality → Renderer → Try WebGPU**. Reopen Picture quality after loading to confirm **Renderer in use**. Reload to return to WebGL 2.

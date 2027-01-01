@@ -26,7 +26,7 @@ function openField() {
     <ThemeProvider theme={theme}>
       <QualityField
         picture={null}
-        settings={{ quality: "auto", renderScale: 100 }}
+        settings={{ quality: "auto", renderScale: 100, showFps: false }}
         onChange={change}
       />
     </ThemeProvider>,
@@ -46,6 +46,15 @@ it("accepts picture preferences before Automatic has measured a scene", () => {
     target: { value: "75" },
   });
   expect(change).toHaveBeenLastCalledWith({ renderScale: 75 });
+});
+
+it("offers FPS without changing the renderer or drawing size", () => {
+  const change = openField();
+  const toggle = screen.getByRole("checkbox", { name: "Show FPS" });
+  expect(toggle).not.toBeChecked();
+  fireEvent.click(toggle);
+  expect(change).toHaveBeenCalledWith({ showFps: true });
+  expect(chooseWebGPU).not.toHaveBeenCalled();
 });
 
 it.each([false, true])("sends only the requested renderer when WebGPU is %s", (enabled) => {
