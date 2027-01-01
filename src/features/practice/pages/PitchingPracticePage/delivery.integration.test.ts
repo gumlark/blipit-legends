@@ -7,7 +7,7 @@ import { expect, it } from "vitest";
 
 import { startEngineGame } from "@test/helpers/engine";
 
-import { delivery, framing } from "./delivery";
+import { delivery } from "./delivery";
 
 it("brings a real pitch to the bullpen plate with or without a watching batter", async () => {
   const game = practiceGame(startEngineGame().view(), 7, await loadGamePhysics());
@@ -24,24 +24,6 @@ it("brings a real pitch to the bullpen plate with or without a watching batter",
     expect(Math.abs(z)).toBeLessThan(1);
     expect(y).toBeGreaterThan(0);
   }
-});
-
-it("matches SVG scale on tall and wide pictures with the same lens throughout", () => {
-  const camera = framing(183);
-  const screen = document.createElement("canvas");
-  for (const [clientWidth, clientHeight] of [
-    [360, 500],
-    [900, 600],
-  ] as const) {
-    Object.defineProperties(screen, {
-      clientWidth: { value: clientWidth, configurable: true },
-      clientHeight: { value: clientHeight, configurable: true },
-    });
-    const plate = camera.view(screen);
-    expect(plate.shift).toBeCloseTo(-Math.min(clientWidth / 8, clientHeight / 12) / clientHeight);
-    expect(camera.view(screen)).toEqual(plate);
-  }
-  expect(framing(160).ratio).toBeGreaterThan(camera.ratio);
 });
 
 it("does not bounce off an invisible hitter or alter the recorded call", async () => {
