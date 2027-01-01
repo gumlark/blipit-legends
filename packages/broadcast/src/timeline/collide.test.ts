@@ -111,6 +111,29 @@ describe("putting a player's path on the engine clock", () => {
     expect(a.track.knockedDown).toBeUndefined();
   });
 
+  it("keeps a recorded turn between two planned stretches out of the overlay", () => {
+    const a = { ...actor("a", "batter"), followed: [{ from: 2, until: 4 }] };
+    vi.mocked(wayOf).mockReturnValue([
+      { t: 0, at: [5, 0] },
+      { t: 0.5, at: [6, 0.5] },
+      { t: 1, at: [7, 0] },
+      { t: 2, at: [8, 0.6] },
+      { t: 3, at: [10, 0.8] },
+      { t: 4, at: [12, 0.6] },
+      { t: 4.1, at: [13, 0] },
+      { t: 4.5, at: [14, 0.4] },
+      { t: 5, at: [15, 0] },
+    ]);
+    a.track.path = [0, 0.5, 1, 2, 3, 4, 4.1, 4.5, 5].map((t) => ({
+      t,
+      at: [10, t === 3 ? 0.8 : 0],
+    }));
+    vi.mocked(spotOn).mockImplementation((way, t) => way.find((s) => s.t === t)?.at ?? [0, 0]);
+    runnersStepAround(cast(a), recorded, 0);
+    const z = (t: number) => a.track.path.find((k) => k.t === t)!.at[1];
+    expect([z(0.5), z(3), z(4.5)]).toEqual([0.5, 0.8, 0.4]);
+  });
+
   it("adds the sideways step between bases once, excluding the slide and fielders", () => {
     const a = actor("a", "batter"),
       b = actor("b", "SS");

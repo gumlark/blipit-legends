@@ -17,3 +17,4 @@ level: minor
 - When a fielder drops a catch on landing, he turns to pick up the ball at the end of the slide without jumping forward.
 - On a diving catch the fielder turns the forearm with the glove and keeps the pocket on the ball as he lands.
 - Saved games keep their earlier plays and record when play continues with the new movement rules.
+- A runner going around a fielder takes the recorded sidestep once, even when he turns back.

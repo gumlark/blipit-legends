@@ -302,6 +302,8 @@ export const follow = (
   }: Follow,
 ): void => {
   const part = way.filter(({ t }) => t >= from && t <= until);
+  if (actor.track.role === "batter" || actor.track.role.startsWith("runner_"))
+    (actor.followed ??= []).push({ from, until });
   // On a relay or a tag-up, a plant before a reversal can last less than
   // a normal pause. Keep ordinary hesitations in stride.
   const runs: [number, number][] = [];

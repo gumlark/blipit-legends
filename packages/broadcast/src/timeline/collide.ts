@@ -12,7 +12,7 @@ import { spotOn, type Stop, wayOf } from "./followTrack";
 import { headingChange, spotAt } from "./keepApart";
 import { TICKS } from "./recordedBall";
 
-type Participant = Pick<ActorDraft, "track" | "where">;
+type Participant = Pick<ActorDraft, "track" | "where" | "followed">;
 interface Cast {
   actors: ReadonlyMap<ActorDraft["track"]["role"], Participant>;
 }
@@ -103,9 +103,20 @@ const untilHeSlides = (track: Track, playerId: string | null, contactAt: number)
 };
 
 export const runnersStepAround = (draft: Cast, track: Track, contactAt: number): void => {
-  for (const actor of draft.actors.values())
-    if (actor.track.role === "batter" || actor.track.role.startsWith("runner_"))
-      stepAround(actor, untilHeSlides(track, actor.track.playerId, contactAt));
+  for (const actor of draft.actors.values()) {
+    if (actor.track.role !== "batter" && !actor.track.role.startsWith("runner_")) continue;
+    let way = untilHeSlides(track, actor.track.playerId, contactAt);
+    // A runner can run straight to first, follow his recorded turn, then
+    // take a planned path to second. Never bridge the turn with a second offset.
+    for (const { from, until } of actor.followed ?? []) {
+      stepAround(
+        actor,
+        way.filter(({ t }) => t < from),
+      );
+      way = way.filter(({ t }) => t > until);
+    }
+    stepAround(actor, way);
+  }
 };
 
 /** Whoever ran into somebody is where the engine had him, and goes down if he did there. */

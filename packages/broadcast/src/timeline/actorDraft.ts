@@ -166,6 +166,8 @@ const STEPS_AT = 1.8;
 /** Mutable builder for one actor. Later calls interrupt earlier ones from their start time on. */
 export class ActorDraft {
   readonly track: ActorTrack;
+  /** Runner intervals whose path already includes the engine's sideways movement. */
+  followed?: { from: number; until: number }[];
   /** Which way round their movements are played: a left-hander's are mirrored. */
   readonly side: "L" | "R";
   /**
