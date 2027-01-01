@@ -19,7 +19,7 @@ import {
   timingWords,
 } from "./words";
 
-const sendEvent = vi.hoisted(() => vi.fn());
+const sendEvent = vi.hoisted(() => vi.fn<typeof import("@shared/utils/analytics").sendEvent>());
 vi.mock("@shared/utils/analytics", () => ({ sendEvent }));
 
 describe("the speeds", () => {

@@ -8,6 +8,7 @@ import { MemoryRouter } from "react-router";
 import { expect, it, vi } from "vitest";
 
 import { makeTeam, rosterOf } from "@test/helpers/customTeams";
+import { middlePitch, readOnlyTeams } from "@test/helpers/pitchingPractice";
 
 import type BatterStage from "../../components/BatterStage";
 import type TeamPicker from "../../components/TeamPicker";
@@ -36,11 +37,18 @@ vi.mock("@shared/utils/rng", () => ({
   generateFreshSeed: vi.fn<typeof import("@shared/utils/rng").generateFreshSeed>(() => 123),
 }));
 vi.mock("@feat/gameplay/engineAdapter/physics", () => ({
-  loadGamePhysics: vi.fn<typeof loadGamePhysics>(),
+  loadGamePhysics: vi
+    .fn<typeof loadGamePhysics>()
+    .mockResolvedValue({ sweepSphereCapsule: () => ({ status: "miss" }) }),
 }));
 vi.mock("@feat/gameplay/engineAdapter/practice", () => ({
   practiceGame: vi.fn<typeof import("@feat/gameplay/engineAdapter/practice").practiceGame>(
-    (view) => ({ view, pitcher: "test", kinds: ["slider"], pitch: vi.fn() }),
+    (view) => ({
+      view,
+      pitcher: "test",
+      kinds: ["slider"],
+      pitch: (_number, call) => middlePitch(call.kind),
+    }),
   ),
 }));
 vi.mock("../../utils/matchup", () => ({
@@ -87,15 +95,7 @@ vi.mock("./Bullpen", () => ({
 const teams = ["ct_a", "ct_b"].map((id) => makeTeam({ id, name: id, roster: rosterOf(id) }));
 function open(available: typeof teams) {
   vi.mocked(stateFor).mockReturnValue(createFreshGameState(["away", "home"]));
-  vi.mocked(useCustomTeams).mockReturnValue({
-    teams: available,
-    failed: false,
-    loading: false,
-    createTeam: vi.fn(),
-    updateTeam: vi.fn(),
-    deleteTeam: vi.fn(),
-    refresh: vi.fn(),
-  });
+  vi.mocked(useCustomTeams).mockReturnValue(readOnlyTeams(available));
   render(
     <MemoryRouter>
       <PitchingPracticePage />

@@ -4,7 +4,6 @@ import {
 } from "@blipit/broadcast/components/settings";
 import { useLastingScene } from "@blipit/broadcast/hooks/useLastingScene";
 import type { BroadcastScene, CameraView } from "@blipit/broadcast/renderer/scene/BroadcastScene";
-import type { PlayScript } from "@blipit/broadcast/timeline/playScript";
 import { createFreshGameState } from "@feat/gameplay/context/initialState";
 import type { PracticeGame } from "@feat/gameplay/engineAdapter/practice";
 import { act, renderHook } from "@testing-library/react";
@@ -32,9 +31,9 @@ const camera = vi.hoisted(() => {
   return { view, read };
 });
 vi.mock("./delivery", (): typeof import("./delivery") => ({
-  delivery: () => ({
+  delivery: (pitch) => ({
     script: {
-      event: { kind: "pitch" } as PlayScript["event"],
+      event: pitch.answer({ swing: false }),
       duration: 0.5,
       revealAt: 0.4,
       significance: 0,
@@ -78,6 +77,7 @@ function open(reduce: boolean, motion = DEFAULT_BROADCAST_SETTINGS.motion) {
     render: vi.fn<BroadcastScene["render"]>(),
     measure: vi.fn<BroadcastScene["measure"]>(),
   };
+  // Keep the real GPU renderer out of the unit test. Check each method used by the hook.
   const picture: Pick<BroadcastScene, keyof typeof scene> = scene;
   vi.mocked(useLastingScene).mockReturnValue({
     status: { phase: "ready", canvas, scene: picture as BroadcastScene },
@@ -85,11 +85,12 @@ function open(reduce: boolean, motion = DEFAULT_BROADCAST_SETTINGS.motion) {
     isAway: false,
     wasShown: true,
   });
-  const disconnect = vi.fn();
+  const disconnect = vi.fn<ResizeObserver["disconnect"]>();
   vi.stubGlobal(
     "ResizeObserver",
-    class {
-      observe = vi.fn();
+    class implements ResizeObserver {
+      observe = vi.fn<ResizeObserver["observe"]>();
+      unobserve = vi.fn<ResizeObserver["unobserve"]>();
       disconnect = disconnect;
     },
   );

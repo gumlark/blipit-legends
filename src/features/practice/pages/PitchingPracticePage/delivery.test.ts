@@ -1,6 +1,5 @@
 import { buildPlayScript } from "@blipit/broadcast/timeline/buildScript";
 import type { PlayScript } from "@blipit/broadcast/timeline/playScript";
-import type { PracticePitch } from "@feat/gameplay/engineAdapter/practice";
 import { expect, it, vi } from "vitest";
 
 import { middlePitch } from "@test/helpers/pitchingPractice";
@@ -14,12 +13,34 @@ vi.mock("@blipit/broadcast/timeline/buildScript", () => ({
 it.each([true, false])(
   "keeps the recorded pitch intact when building the scene with hitter %s",
   (hitter) => {
-    const event = { recorded: { call: "hitBatter" } } as ReturnType<PracticePitch["answer"]>;
-    const answer = vi.fn<PracticePitch["answer"]>().mockReturnValue(event);
-    const { flight } = middlePitch("slider");
-    const actors = ["P", "C", "batter", "SS"].map((role) => ({ role })) as PlayScript["actors"];
-    const play = { actors, thrownAt: 1, duration: hitter ? 2 : 1.3 } as PlayScript;
-    vi.mocked(buildPlayScript).mockReturnValue(play);
+    const { event, flight, answer } = middlePitch("slider", "hitBatter");
+    const roles = ["P", "C", "batter", "SS"] as const;
+    const actors = roles.map<PlayScript["actors"][number]>((role) => ({
+      role,
+      team: role === "batter" ? 0 : 1,
+      playerId: role,
+      physique: { height: 1, heavy: 0, lean: 0, power: 0.2 },
+      throws: "R",
+      path: [],
+      segments: [],
+      reaches: [],
+      equipment: { glove: "none", head: "cap" },
+      visible: [0, 2],
+    }));
+    vi.mocked(buildPlayScript).mockReturnValue({
+      event,
+      actors,
+      thrownAt: 1,
+      duration: hitter ? 2 : 1.3,
+      revealAt: 1,
+      significance: 0,
+      highlight: [0, 1],
+      ball: [],
+      spareBalls: [],
+      cues: [],
+      shots: [],
+      hit: null,
+    });
     const { script, release, end } = delivery({ flight, answer }, { saved: {}, hitter });
     expect(answer).toHaveBeenCalledWith({ swing: false });
     expect(buildPlayScript).toHaveBeenLastCalledWith(

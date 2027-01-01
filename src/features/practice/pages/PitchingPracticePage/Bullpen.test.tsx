@@ -3,30 +3,31 @@ import type { PracticeGame } from "@feat/gameplay/engineAdapter/practice";
 import { theme } from "@shared/theme";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { ThemeProvider } from "styled-components";
-import { expect, it, vi } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
 
 import { makePlayer } from "@test/helpers/customTeams";
 import { middlePitch } from "@test/helpers/pitchingPractice";
 
-import type { PracticeReport } from "../../utils/practiceReport";
+import { PracticeReport } from "../../utils/practiceReport";
 import Bullpen from "./Bullpen";
+import { usePitchReport } from "./usePitchReport";
 
 const cancelMotion = vi.hoisted(() => vi.fn());
 vi.mock("./useDelivery", async () => {
   const { instantDelivery } = await import("@test/helpers/pitchingPractice");
   return { useDelivery: instantDelivery(cancelMotion) };
 });
-const report = vi.hoisted(() => ({
-  drew: vi.fn<PracticeReport["drew"]>(),
-  pitched: vi.fn<PracticeReport["pitched"]>(),
-}));
 vi.mock(
   "@feat/gameplay/context/playerBody",
   (): Pick<typeof import("@feat/gameplay/context/playerBody"), "heightOf"> => ({
     heightOf: () => 183,
   }),
 );
-vi.mock("./usePitchReport", () => ({ usePitchReport: () => ({ current: report }) }));
+vi.mock("@shared/utils/analytics", () => ({
+  sendEvent: vi.fn<typeof import("@shared/utils/analytics").sendEvent>(),
+}));
+vi.mock("../../utils/practiceReport");
+vi.mock("./usePitchReport", () => ({ usePitchReport: vi.fn<typeof usePitchReport>() }));
 vi.mock(
   "../../utils/picks",
   (): Pick<typeof import("../../utils/picks"), "armOf"> => ({ armOf: () => "R" }),
@@ -56,6 +57,12 @@ vi.mock("./Lane", () => ({
     <circle data-testid="target" cx={goal.x} r={goal.radius} />
   ),
 }));
+
+let report: PracticeReport;
+beforeEach(() => {
+  report = new PracticeReport("pitching", "real");
+  vi.mocked(usePitchReport).mockReturnValue({ current: report });
+});
 
 it("limits choices to the arsenal, rewards actual hits and cancels interrupted input", () => {
   const pitch = vi.fn<PracticeGame["pitch"]>((_number, call) => middlePitch(call.kind));

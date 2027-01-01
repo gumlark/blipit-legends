@@ -9,6 +9,7 @@ import { ThemeProvider } from "styled-components";
 import { expect, it, vi } from "vitest";
 
 import { makeTeam, rosterOf } from "@test/helpers/customTeams";
+import { readOnlyTeams } from "@test/helpers/pitchingPractice";
 
 import { stateFor } from "../../utils/matchup";
 import PitchingPracticePage from ".";
@@ -55,15 +56,8 @@ it("throws from a custom roster, keeps the hitter optional and reports only new 
     pitcherId,
   });
   expect(state.rosterPitchers[1][0]).toBe(pitcherId);
-  vi.mocked(useCustomTeams).mockReturnValue({
-    teams,
-    loading: false,
-    failed: false,
-    createTeam: vi.fn(),
-    updateTeam: vi.fn(),
-    deleteTeam: vi.fn(),
-    refresh: vi.fn(),
-  });
+  const store = readOnlyTeams(teams);
+  vi.mocked(useCustomTeams).mockReturnValue(store);
   const view = render(
     <ThemeProvider theme={theme}>
       <MemoryRouter>
@@ -124,5 +118,8 @@ it("throws from a custom roster, keeps the hitter optional and reports only new 
   expect(screen.queryByText(/In the box/)).toBeNull();
   expect(screen.queryByText("Skip lesson")).toBeNull();
   view.unmount();
+  expect(store.createTeam).not.toHaveBeenCalled();
+  expect(store.updateTeam).not.toHaveBeenCalled();
+  expect(store.deleteTeam).not.toHaveBeenCalled();
   expect(JSON.stringify(teams)).toBe(before);
 });

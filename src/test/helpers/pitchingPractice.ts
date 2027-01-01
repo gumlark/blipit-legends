@@ -1,13 +1,62 @@
 import type { StadiumAudio } from "@blipit/broadcast/audio/types";
+import { createFreshGameState } from "@feat/gameplay/context/initialState";
+import type { PitchEvent } from "@feat/gameplay/context/playEvents";
 import type { PracticePitch } from "@feat/gameplay/engineAdapter/practice";
 import type { useDelivery } from "@feat/practice/pages/PitchingPracticePage/useDelivery";
+import type { useCustomTeams } from "@shared/hooks/useCustomTeams";
 import { vi } from "vitest";
 
-/** A pitch down the middle, with no simulation or script building. */
-export const middlePitch = (kind: PracticePitch["flight"]["kind"]): PracticePitch => ({
-  flight: { kind, speed: 38, arrives: 0.4, spot: { x: 0, y: 0 }, seen: { x: 0, y: 0 } },
-  answer: vi.fn<PracticePitch["answer"]>(),
+type Teams = ReturnType<typeof useCustomTeams>;
+
+export const readOnlyTeams = (teams: Teams["teams"]): Teams => ({
+  teams,
+  loading: false,
+  failed: false,
+  createTeam: vi.fn<Teams["createTeam"]>().mockRejectedValue(Error("Practice cannot create teams")),
+  updateTeam: vi.fn<Teams["updateTeam"]>().mockRejectedValue(Error("Practice cannot update teams")),
+  deleteTeam: vi.fn<Teams["deleteTeam"]>().mockRejectedValue(Error("Practice cannot delete teams")),
+  refresh: vi.fn<Teams["refresh"]>(),
 });
+
+/** A pitch down the middle, with no simulation or script building. */
+export function middlePitch(
+  kind: PracticePitch["flight"]["kind"],
+  call: "ball" | "hitBatter" = "ball",
+): PracticePitch & { event: PitchEvent } {
+  const flight = { kind, speed: 38, arrives: 0.4, spot: { x: 0, y: 0 }, seen: { x: 0, y: 0 } };
+  const before = createFreshGameState(["away", "home"]);
+  const event: PitchEvent = {
+    kind: "pitch",
+    seq: 1,
+    before,
+    after: { ...before },
+    inning: 1,
+    battingTeam: 0,
+    pitcherId: "pitcher",
+    batterId: "batter",
+    pitchType: null,
+    location: null,
+    outcome: "ball",
+    result: call === "hitBatter" ? "walk" : null,
+    swung: false,
+    contact: null,
+    recorded: {
+      flight,
+      call,
+      swing: { swing: false },
+      launch: null,
+      path: null,
+      track: null,
+      steps: [],
+    },
+    moves: [],
+    outs: 0,
+    runs: 0,
+    endsHalf: false,
+    endsGame: false,
+  };
+  return { flight, event, answer: vi.fn<PracticePitch["answer"]>().mockReturnValue(event) };
+}
 
 /** Finish a delivery immediately, without loading a graphics context. */
 export const instantDelivery = (cancel: () => void): typeof useDelivery => {
