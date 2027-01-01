@@ -291,7 +291,24 @@ export interface MotionParams {
    */
   shape?: number;
   /** Physical bat at contact in the hitter's local coordinates, before handedness mirroring. */
-  impact?: { pivot: Vec3; direction: Vec3; omega: Vec3; gripOffset: number };
+  impact?: {
+    pivot: Vec3;
+    direction: Vec3;
+    omega: Vec3;
+    gripOffset: number;
+    /** Transient practice only. Offset from the scheduled cut in seconds,
+     * with its measured intervals already transformed into the batter's frame. */
+    drill?: boolean;
+    phase?: number;
+    stroke?: readonly {
+      offset: number;
+      duration: number;
+      pivot: Vec3;
+      velocity: Vec3;
+      direction: Vec3;
+      omega: Vec3;
+    }[];
+  };
   /** Follows straight on from a run, so the body arrives with its speed. */
   running?: boolean;
   /** `catcher_throw`: steps clear of a batter who stands on the throwing side. */

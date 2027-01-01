@@ -1,5 +1,7 @@
 # `@blipit/engine`
 
+Batting practice can supply a measured middle swing for one session. The provider builds a timed stroke from the lower grip and barrel. Only the collision solver sees the ball in flight. A measured miss stays a miss. Games and standard practice keep their usual swing.
+
 One baseball game, pitch by pitch. Every player decides and moves, and the result follows from that. It never rolls "single" and then makes up a play to match.
 
 > The app uses this engine for watched and skipped games. See [how the app connects it](../../docs/architecture.md#the-engine-plugged-in) and the [original requirements](../../_bmad-output/planning-artifacts/new-engine/prd.md).
@@ -120,9 +122,9 @@ Revision 31 has a batting helmet that fits: 2 cm narrower and closer behind the 
 
 Revision 33 records the checked-swing change in #989. Only a ball can lead to a request for help. The same seed can now produce a different call, count or runner outcome. A game saved in format 2 keeps its starting revision and records the new one in `continuedBy` when play resumes.
 
-The experimental `physics/measuredSwing.ts` consumes a fixed plan in field coordinates. Each interval moves the pivot in metres per second and turns the bat in radians per second. The solver sweeps the ball relative to the moving pivot, then restores world velocity for impact. The flight is available only after the plan is chosen. The game and practice keep their existing swing until the corner review and gameplay checks pass.
+The experimental `physics/measuredSwing.ts` consumes a fixed plan in field coordinates. Each interval moves the pivot in metres per second and turns the bat in radians per second. The solver sweeps the ball relative to the moving pivot, then restores world velocity for impact. The flight is available only after the plan is chosen. Only the voluntary batting drill supplies a plan. Normal games and standard practice keep their existing contact solver.
 
-In this experiment `physics/batProfile.ts` uses the same radii and cupped end as the 3D mesh. A test checks every station against `turnedBat.ts`. The unscaled mesh runs from −75 to +775.5 mm relative to the lower hand. The sweep puts those stations on the 860 mm physics bat by multiplying distance from the knob by 860/850.5. The live mesh still follows player scale. The first 200 mm are excluded from scoring a blow. At a confirmed closing contact, Rapier solves the impulse using the whole bat’s mass, centre and inertia. The current live capsule approximation and the offline hand and grip model are unchanged.
+In this experiment `physics/batProfile.ts` uses the same radii and cupped end as the 3D mesh. A test checks every station against `turnedBat.ts`. The unscaled mesh runs from −75 to +775.5 mm relative to the lower hand. The sweep puts those stations on the 860 mm physics bat by multiplying distance from the knob by 860/850.5. The drill fixes the mesh at 860 mm and aligns the lower hand 70 mm from the knob. Other bats follow player scale. The first 200 mm are excluded from scoring a blow. At a confirmed closing contact, Rapier solves the impulse using the whole bat’s mass, centre and inertia. The current live capsule approximation and the offline hand and grip model are unchanged.
 
 Revision 34 on `next` adds player weight, footing and collisions to live plays. A change in the path to a base or the time a fielder gets there can change an out. Format 2 keeps the original plays and starting revision. Resuming a game adds 34 to `continuedBy` once, including for games from the earlier preview on revision 31.
 

@@ -1,5 +1,7 @@
 # `@blipit/scene3d`
 
+The voluntary batting drill loads just the middle recording from the offline body trial. The lower hand holds a fixed 860 mm bat across player sizes. The practice actor uses the measured pivot and rotation through contact. The drill takes precedence over the optional five-swing picture table only on its own measured swings. Loading it leaves every other actor unchanged.
+
 The optional TV renderer trial reuses the park geometry, illumination, skeletons, equipment
 and ball motion. Its material factories are selected per cast so ordinary WebGL scenes keep
 their own materials. The broadcast package owns device selection and recovery. Scene code

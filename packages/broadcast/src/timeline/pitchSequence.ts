@@ -32,6 +32,7 @@ import { stridesFor } from "./pitchRelease";
 import { pitchSounds } from "./pitchSounds";
 import {
   DAYLIGHT,
+  lateness,
   LOWEST_BAT,
   meetsAfter,
   pulled,
@@ -420,7 +421,13 @@ const missWith = (
 /** A swing in which the bat is at a moment where the engine had it then. */
 const withBat = (
   draft: ScriptDraft,
-  { bat, at, aim, shape }: { bat: SwungBat; at: number } & Pick<MotionParams, "aim" | "shape">,
+  {
+    bat,
+    at,
+    aim,
+    shape,
+    recorded,
+  }: { bat: SwungBat; at: number; recorded: RecordedPitch } & Pick<MotionParams, "aim" | "shape">,
 ): number => {
   const batter = draft.get("batter");
   const { root } = batter.frame(at);
@@ -432,11 +439,28 @@ const withBat = (
   const direction = local(bat.direction);
   const pivot = toLocal(root, batter.scale, bat.pivot);
   // Rig grip centre is 70 mm up from the knob. The physical pivot is at 16.5 mm.
-  const gripOffset = 0.07 - 0.0165 / batter.scale;
-  const target = pivot.map((p, i) => p + direction[i] * (gripOffset + 0.62)) as unknown as Vec3;
+  const trial = recorded.drill && recorded.stroke;
+  const gripOffset = trial ? (0.07 - 0.0165) / batter.scale : 0.07 - 0.0165 / batter.scale;
+  const barrel = trial ? 0.62 / batter.scale : 0.62;
+  const target = pivot.map((p, i) => p + direction[i] * (gripOffset + barrel)) as unknown as Vec3;
   const end = batter.sync({ motion: "bat_swing", marker: "contact", at, then: "stand", target });
   const omega = local(bat.angularVelocity);
-  batter.aimSwing(at, { aim, shape, impact: { pivot, direction, omega, gripOffset } });
+  // The recording is in field metres. Carry the same changing pivot and spin
+  // through impact, rather than extrapolating the final pose either way.
+  const xyz = ({ x, y, z }: { x: number; y: number; z: number }): Vec3 => [x, y, z];
+  const drill = trial && {
+    drill: true,
+    phase: wasHit(recorded) ? meetsAfter(recorded) - lateness(recorded) : 0,
+    stroke: trial.map((part) => ({
+      offset: part.offset,
+      duration: part.duration,
+      pivot: toLocal(root, batter.scale, xyz(part.pivot)),
+      velocity: local(xyz(part.velocity)).map((v) => v / batter.scale) as unknown as Vec3,
+      direction: local(xyz(part.direction)),
+      omega: local(xyz(part.angularVelocity)),
+    })),
+  };
+  batter.aimSwing(at, { aim, shape, impact: { pivot, direction, omega, gripOffset, ...drill } });
   return end;
 };
 
@@ -457,7 +481,7 @@ export const swingAsRecorded = (
     // consequences of contact, not instructions for the pre-contact square.
     if (motion === "bat_bunt") return swingAt(draft, delivery, { motion });
     const bat = recorded.launch?.bat;
-    if (bat) return withBat(draft, { bat, at: delivery.cross, aim, shape });
+    if (bat) return withBat(draft, { bat, at: delivery.cross, aim, shape, recorded });
     const end = swingAt(draft, delivery, { motion, loft: underneath(recorded) });
     batter.aimSwing(delivery.cross, { aim, shape });
     return end;
@@ -473,7 +497,8 @@ export const swingAsRecorded = (
     });
   }
   // Where the bat really was, however near the ball.
-  if (recorded.bat) return withBat(draft, { bat: recorded.bat, at: release + swing.at, shape });
+  if (recorded.bat)
+    return withBat(draft, { bat: recorded.bat, at: release + swing.at, shape, recorded });
   const aimed = pitchPoint(swing.aim, batter.scale, CONTACT_Z);
   return missWith(draft, { at: release + swing.at, aimed, passes: cross, ballAt });
 };

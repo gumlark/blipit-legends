@@ -1,7 +1,14 @@
 import { PlayBallButton } from "@feat/exhibition/styles";
+import PageContainer from "@shared/components/PageLayout/PageContainer";
 import { stageTitle } from "@shared/components/PlayerStage/styles";
 import { mq } from "@shared/utils/mediaQueries";
 import styled from "styled-components";
+
+/** When the controls reflow after rotation or a text-size change, anchoring a
+ * field can pull the player arrows up behind the header. Keep the scroll offset. */
+export const SetupPage = styled(PageContainer)`
+  overflow-anchor: none;
+`;
 
 /** One row with the way back, the same as above a player in the team editor. */
 export const Head = styled.header`
@@ -132,6 +139,30 @@ export const Choices = styled.section`
     select {
       padding-inline: ${({ theme }) => theme.spacing.sm} 0;
     }
+  }
+`;
+
+export const ExperimentalSwing = styled.div`
+  label {
+    display: flex;
+    align-items: center;
+    gap: ${({ theme }) => theme.spacing.sm};
+    min-height: ${({ theme }) => theme.sizes.btnLg};
+    color: ${({ theme }) => theme.colors.textBody};
+    cursor: pointer;
+  }
+
+  input {
+    width: 1.25rem;
+    height: 1.25rem;
+    margin: 0;
+    accent-color: ${({ theme }) => theme.colors.accentPrimary};
+    cursor: pointer;
+  }
+
+  p {
+    margin: 0;
+    color: ${({ theme }) => theme.colors.textMuted};
   }
 `;
 

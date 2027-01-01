@@ -14,6 +14,7 @@ import { RECORDED_STRIDES } from "./recorded/people";
 import { CLIPS, GAITS, isLocomotion, type LocomotionName } from "./registry";
 import { BAT, REST_SKELETON } from "./skeleton";
 import { solveTorso } from "./solver";
+import { swungByForce as practiceSwing } from "./swings/practice";
 import { swungByForce } from "./swings/real";
 import type {
   BodyPose,
@@ -451,12 +452,14 @@ const mirrorWay = ({ way, turning }: MotionParams): Pick<MotionParams, "way" | "
     }),
 });
 
-/** A recorded full swing, drawn as it was swung by forces where that draft is on. */
+/** A measured drill follows its own stroke even when the optional picture table is loaded. */
 const swung = (name: ClipName, t: number, params: MotionParams, target?: Vec3): BodyPose => {
   const today = sampleAuthored(name, t, params, target);
-  if (name !== "bat_swing" || !target) return today;
+  if (name !== "bat_swing" || !target || !params.impact) return today;
   const { contact = 0 } = clipFor(name, params, target).clip.markers;
-  return swungByForce(today, t - contact, target, params);
+  return params.impact.drill
+    ? practiceSwing(today, t - contact, params)
+    : swungByForce(today, t - contact, target, params);
 };
 
 export const sampleMotion: SampleMotion = (name, t, params) => {

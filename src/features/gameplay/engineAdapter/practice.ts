@@ -1,6 +1,7 @@
 import {
   type Advance,
   advance,
+  type BatInterval,
   type BatPhysics,
   type EventOf,
   type Game,
@@ -78,7 +79,12 @@ const alone = (physics: BatPhysics): BatPhysics => ({
  * Practice at the plate or on the mound with the real engine. Every pitch starts a game of its
  * own that ends with it, so nobody tires, no count runs, and there is nothing to store.
  */
-export const practiceGame = (teams: State, seed: number, loaded?: BatPhysics): PracticeGame => {
+export const practiceGame = (
+  teams: State,
+  seed: number,
+  loaded?: BatPhysics,
+  drill = false,
+): PracticeGame => {
   const physics = loaded && alone(loaded);
   const ready = (number: number) => {
     const session = start(teams, seed + number);
@@ -106,14 +112,29 @@ export const practiceGame = (teams: State, seed: number, loaded?: BatPhysics): P
       return {
         flight: onItsWay.events.find(isPitch)!.flight,
         answer: (value) => {
+          // Capture only this answer's plan. Practice can ask about the same pitch
+          // repeatedly, so never share its stroke between answers or scenes.
+          let stroke: readonly BatInterval[] | undefined;
+          const measure = drill && physics?.strike && physics.measuredBat;
+          const port: BatPhysics | undefined = measure
+            ? {
+                ...physics,
+                measuredBat: (...inputs) => {
+                  stroke = measure(...inputs);
+                  return stroke;
+                },
+              }
+            : physics;
           const over = advance(onItsWay.game, {
             answer: { question, by: "person", value },
             until: "pitch",
-            physics,
+            physics: port,
           });
           const { events } = tellPlay(session, after(onItsWay, over), physics);
           const event = events.find(({ kind }) => kind === "pitch");
           if (event?.kind !== "pitch") throw new Error("Practice got no pitch to show");
+          if (measure && event.recorded)
+            event.recorded = { ...event.recorded, drill: true, ...(stroke?.length && { stroke }) };
           return { ...event, seq: number * 2 + (value.swing === false ? 1 : 2) };
         },
       };

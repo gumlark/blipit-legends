@@ -380,6 +380,12 @@ export class BattingRound {
       x: spot.x + (seen.x - spot.x) * read,
       y: spot.y + (seen.y - spot.y) * read + RAISED,
     };
+    // One middle swing cannot cover a chase at the feet or reach across
+    // the opposite box. Limit the aim before collision, never the ball.
+    if (this.watched.recorded?.drill) {
+      aim.x = Math.max(-0.5, Math.min(0.5, aim.x));
+      aim.y = Math.max(-0.5, Math.min(0.5, aim.y));
+    }
     const off = (at - flight.arrives) * timing;
     const event = answer({ swing: true, at: flight.arrives + off, aim, shape: { loft } });
     const { saved } = this.options;

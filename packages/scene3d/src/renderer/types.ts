@@ -101,6 +101,8 @@ export interface FaceCue {
 }
 
 export interface BatCarry {
+  /** The practice bat keeps its real dimensions across character scales. */
+  drill?: boolean;
   /** Presentation seconds. */
   time: number;
   /** How fast its holder moves over the ground, in metres a second. */

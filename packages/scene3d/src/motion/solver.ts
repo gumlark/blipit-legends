@@ -196,7 +196,10 @@ const turnFoot = (pose: BodyPose, side: Side, shin: Quat): { foot: Quat; pitch: 
 /** Which way a foot of an unsolved pose faces. */
 export const footTurn = (pose: BodyPose, side: Side, rest: SkeletonRest): Quat => {
   if (!pose.footLoose?.[side === "l" ? 0 : 1])
-    return fromYawPitchRoll([...(side === "l" ? pose.footRotL : pose.footRotR), 0]);
+    return fromYawPitchRoll([
+      ...(side === "l" ? pose.footRotL : pose.footRotR),
+      pose.rolls?.[side === "l" ? 0 : 1] ?? 0,
+    ]);
   const pelvis = fromYawPitchRoll(pose.pelvisRot);
   return turnFoot(pose, side, solveLeg(pose, pelvis, rest, side).lower).foot;
 };

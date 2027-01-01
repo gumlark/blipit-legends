@@ -9,7 +9,6 @@ import { GamePlaceProvider } from "@feat/gameplay/context/gamePlace";
 import CouldNotRead from "@shared/components/CouldNotRead";
 import EmptyState from "@shared/components/EmptyState";
 import Icon from "@shared/components/Icon";
-import PageContainer from "@shared/components/PageLayout/PageContainer";
 import type { ChosenBy } from "@shared/components/PlayerStage";
 import PlayerSide from "@shared/components/PlayerStage/PlayerSide";
 import { usePlayerReport } from "@shared/components/PlayerStage/usePlayerReport";
@@ -34,12 +33,14 @@ import { type Progress, progressOf } from "../../utils/progress";
 import {
   Back,
   Choices,
+  ExperimentalSwing,
   Head,
   InReach,
   PlayPage,
   Ratings,
   Settings,
   Setup,
+  SetupPage,
   StartOver,
   Waiting,
 } from "./styles";
@@ -49,16 +50,18 @@ const PLACE = { leadsTo: "home", attendance: { seed: 27, share: 0.03 } } as cons
 
 interface Round {
   hitter: Hitter;
+  experimental: boolean;
   /** What to go on with. */
   progress: Progress | null;
 }
 
 const Practice: React.FunctionComponent<Round & { onLeave: () => void }> = ({
   hitter,
+  experimental,
   progress,
   onLeave,
 }) => {
-  const { loaded, looks } = usePractice(hitter);
+  const { loaded, looks } = usePractice(hitter, experimental);
   if (loaded.phase === "failed")
     return (
       <Waiting role="alert">
@@ -81,6 +84,7 @@ const Practice: React.FunctionComponent<Round & { onLeave: () => void }> = ({
         looks={looks}
         hitter={hitter}
         progress={progress}
+        drill={experimental ? (loaded.experimental ? "active" : "fallback") : undefined}
         onLeave={onLeave}
       />
     </GamePlaceProvider>
@@ -92,6 +96,8 @@ const BattingPracticePage: React.FunctionComponent = () => {
   const { teams: saved, loading, failed } = useCustomTeams();
   const [settings, update] = useBattingSettings();
   const [playing, setPlaying] = React.useState<Round | null>(null);
+  const [experimental, setExperimental] = React.useState(false);
+  const description = React.useId();
   const [problem] = React.useState(broadcastSupport);
   // How to go on if the last page died under its picture. The next one is lighter already.
   const [comeback, setComeback] = React.useState(comeBack);
@@ -101,7 +107,7 @@ const BattingPracticePage: React.FunctionComponent = () => {
   );
   const hitter = hitterFrom(teams, settings.picked);
 
-  const progress = hitter && progressOf(hitter);
+  const progress = hitter && !experimental ? progressOf(hitter) : null;
 
   const team = hitter?.team;
   const batters = React.useMemo(() => (team ? battersOf(team) : []), [team]);
@@ -122,11 +128,12 @@ const BattingPracticePage: React.FunctionComponent = () => {
     return () => holdMenuMusic(false);
   }, [isPlaying]);
 
-  const start = (round: Round) => {
+  const start = (hitter: Hitter, progress: Progress | null) => {
     if (comeback) comebackShown();
     allowPicture();
     setComeback(null);
-    setPlaying(round);
+    setPlaying({ hitter, progress, experimental });
+    setExperimental(false);
   };
 
   if (playing)
@@ -138,7 +145,7 @@ const BattingPracticePage: React.FunctionComponent = () => {
     );
 
   return (
-    <PageContainer data-testid="batting-practice-page">
+    <SetupPage data-testid="batting-practice-page">
       <Head>
         <Back type="button" onClick={() => navigate("/practice")} aria-label="Back to Practice">
           <Icon name="back" size={22} />
@@ -187,6 +194,21 @@ const BattingPracticePage: React.FunctionComponent = () => {
               />
               <LevelPicker settings={settings} update={update} />
             </Choices>
+            <ExperimentalSwing>
+              <label>
+                <input
+                  type="checkbox"
+                  aria-describedby={description}
+                  checked={experimental}
+                  onChange={(event) => setExperimental(event.currentTarget.checked)}
+                />
+                Experimental swing
+              </label>
+              <p id={description}>
+                Try one recorded physics swing. Aim stays in the middle half of the zone, so pitches
+                outside it can get past you. This drill won’t change your practice progress.
+              </p>
+            </ExperimentalSwing>
             <p>Your team&apos;s own pitchers throw. Nothing here counts in anybody&apos;s stats.</p>
             {problem && (
               <TeamValidationError role="alert">
@@ -206,7 +228,7 @@ const BattingPracticePage: React.FunctionComponent = () => {
                   type="button"
                   disabled={problem !== null}
                   // What there was stays until the first new swing.
-                  onClick={() => start({ hitter, progress: null })}
+                  onClick={() => start(hitter, null)}
                 >
                   Start over
                 </StartOver>
@@ -214,18 +236,20 @@ const BattingPracticePage: React.FunctionComponent = () => {
               <PlayBallButton
                 type="button"
                 disabled={problem !== null}
-                onClick={() => start({ hitter, progress })}
+                onClick={() => start(hitter, progress)}
                 data-testid="start-practice"
               >
-                {progress
-                  ? `Go on: contact ${progress.tally.touched} of ${progress.tally.swings}`
-                  : "Start batting"}
+                {experimental
+                  ? "Start experimental swing"
+                  : progress
+                    ? `Go on: contact ${progress.tally.touched} of ${progress.tally.swings}`
+                    : "Start batting"}
               </PlayBallButton>
             </InReach>
           </Settings>
         </Setup>
       )}
-    </PageContainer>
+    </SetupPage>
   );
 };
 

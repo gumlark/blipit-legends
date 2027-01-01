@@ -1,6 +1,6 @@
 import { afterAll, describe, expect, it } from "vitest";
 
-import { getMotionInfo, jointsOf, sampleMotion } from "../index";
+import { getMotionInfo, jointsOf, loadPracticeMotion, sampleMotion } from "../index";
 import type { MotionParams } from "../types";
 import { dropRealSwings, learnedSwing, loadRealSwings } from "./real";
 
@@ -30,6 +30,25 @@ describe.each(["R", "L"] as const)("a swing by forces, %s", (side) => {
     expect(real.blades).toBeDefined();
     real.batDir?.forEach((v, i) => expect(v).toBeCloseTo(today.batDir?.[i] ?? NaN, 2));
     real.handL.forEach((v, i) => expect(Math.abs(v - today.handL[i])).toBeLessThan(0.1));
+  });
+
+  it("keeps the chosen drill independent of the optional broadcast table", async () => {
+    dropRealSwings();
+    const drill = { ...params, impact: { ...impact, drill: true } };
+    const sample = (p: MotionParams) =>
+      [-0.034, 0, 0.034, 0.1].map((dt) => sampleMotion("bat_swing", contact + dt, p));
+    const ordinary = sample(params);
+    await loadPracticeMotion();
+    const measured = sample(drill);
+    expect(measured[1].blades).toBeDefined();
+    expect(sample(params)).toEqual(ordinary);
+    await loadRealSwings();
+    expect(sample(drill)).toEqual(measured);
+    expect(sample(params)[1].blades).toBeDefined();
+    expect(sample(params)).not.toEqual(measured);
+    dropRealSwings();
+    expect(sample(params)).toEqual(ordinary);
+    expect(sample(drill)).toEqual(measured);
   });
 
   it("leaves a bunt and a swing without a measured bat alone", async () => {

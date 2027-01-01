@@ -87,6 +87,7 @@ const scriptOf = (event: PitchEvent, saved: SavedPlayerLooks): PlayScript => {
     ...script,
     ball,
     actors: script.actors.map((track) => {
+      if (track.role === "batter" && event.recorded?.drill) return { ...track, drill: true };
       if (track.role === "P" && !isHit) return getsNoneBack(track, { ...script, ball });
       return isAbsent(track.role) ? { ...track, visible: NEVER } : track;
     }),
@@ -269,7 +270,11 @@ export const showSwing = (
   const script = scriptOf(swung, saved);
   const watched = pitch.script.actors.find(({ role }) => role === "batter")!;
   const isHit = touchedIt(swung);
-  const meets = (isHit ? meetsIn(script) : null) ?? swings;
+  const timed =
+    swung.recorded?.stroke && swung.recorded.swing.swing === true
+      ? pitch.release + swung.recorded.swing.at
+      : swings;
+  const meets = (isHit ? meetsIn(script) : null) ?? timed;
   // Somebody who is late still hits it where it was, and not where it would be by now.
   const back = isHit ? Math.max(0, from + CRAWLS - meets) : 0;
   const cracks = Math.max(meets, from + CRAWLS - back);

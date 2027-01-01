@@ -138,6 +138,8 @@ export interface KnockedDown {
 }
 
 export interface ActorTrack {
+  /** Practice uses a fixed-size physical bat for the whole round. */
+  drill?: boolean;
   movement?: import("./stance").Movement;
   role: ActorRole;
   team: 0 | 1 | null;
