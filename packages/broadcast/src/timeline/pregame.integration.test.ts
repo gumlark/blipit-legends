@@ -1,3 +1,4 @@
+import { PEN, penSpotAt } from "@blipit/scene3d/field/bullpen";
 import { distance } from "@blipit/scene3d/field/geometry";
 import { sampleActor, sampleRoot } from "@blipit/scene3d/timeline/sampling";
 import type { PlayEvent, State } from "@feat/gameplay/context/index";
@@ -86,6 +87,35 @@ describe("the pregame, with everything in it", () => {
       }
     },
   );
+
+  it("takes both starters through the clubhouse before the dugout entrance from a seat", () => {
+    const first = games[0];
+    const [{ script: warm }, { script: field }] = pregame(first, {
+      pacing: "realistic",
+      fromStands: true,
+    }).acts!;
+    for (const team of [0, 1] as const) {
+      const id = first.rosterPitchers[team][0];
+      const starter = warm.actors.find((a) => a.team === team && a.playerId === id)!;
+      expect(starter.segments.some((s) => s.motion === "pitch_stretch")).toBe(true);
+      const end = starter.visible[1];
+      expect(end).toBeLessThan(warm.duration);
+      const door = penSpotAt(team, sampleRoot(starter, end).at);
+      expect(door.along).toBeCloseTo(PEN.door, 1);
+      expect(door.out).toBeGreaterThan(PEN.bench.out - 1);
+      const others = warm.actors.filter(
+        (a) => a.team === team && a !== starter && a.role.startsWith("pen_"),
+      );
+      for (let t = 0; t < end; t += 0.1) {
+        const root = sampleRoot(starter, t);
+        expect(root.speed).toBeLessThan(8);
+        for (const other of others)
+          expect(distance(root.at, sampleRoot(other, t).at)).toBeGreaterThan(0.6);
+      }
+      const next = field.actors.filter((a) => a.team === team && a.playerId === id);
+      expect(next.map((a) => a.role)).toEqual(team ? ["P"] : []);
+    }
+  });
 
   it("keeps everybody apart on the way to their positions", () => {
     const wrong: string[] = [];
