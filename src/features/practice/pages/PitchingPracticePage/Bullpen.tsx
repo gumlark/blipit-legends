@@ -30,7 +30,7 @@ import {
 } from "../../utils/drawPitch";
 import { armOf } from "../../utils/picks";
 import type { Control } from "../../utils/practiceReport";
-import { advice, type Drill, targetFor } from "./coach";
+import { advice, type Drill, inside, targetFor } from "./coach";
 import Lane from "./Lane";
 import { defaults, PitchPause } from "./PitchPause";
 import { Session } from "./Session";
@@ -60,6 +60,8 @@ interface Throw {
   line?: PlateSpot[];
 }
 export interface Result extends Throw {
+  requested: PlateSpot;
+  command: PlateSpot;
   spot: PlateSpot;
   hit: boolean;
   kind: PitchKind;
@@ -99,6 +101,7 @@ export default function Bullpen({ saved, game, pitcher, hitter, leave }: Props) 
   const { tap, left, auto } = options;
   const [taught, teach] = useLocalStorage("pitchingLessonDone", false);
   const [count, setCount] = React.useState(0);
+  const [aims, setAims] = React.useState(0);
   const [hits, setHits] = React.useState(0);
   const [kind, setKind] = React.useState(game.kinds[0]!);
   const [drill, setDrill] = React.useState<Drill>("Free pitching");
@@ -108,6 +111,7 @@ export default function Bullpen({ saved, game, pitcher, hitter, leave }: Props) 
   const [freeCount, setFreeCount] = React.useState(0);
   const last = chart.at(-1);
   const turn = chart.length;
+  const attempts = drill === "Free pitching" ? freeCount : turn;
   const complete = drill !== "Free pitching" && turn === 5;
   const cancelMotion = picture.cancel;
   const cue = picture.cue;
@@ -176,6 +180,7 @@ export default function Bullpen({ saved, game, pitcher, hitter, leave }: Props) 
     setPrevious(next === drill && complete ? hits : undefined);
     setFreeCount(0);
     setHits(0);
+    setAims(0);
     setChart([]);
     setDrill(next);
     show(false);
@@ -210,16 +215,18 @@ export default function Bullpen({ saved, game, pitcher, hitter, leave }: Props) 
         kind: selected,
         target: { ...requested, x: -requested.x },
       });
+      const command = { x: -delivery.flight.spot.x, y: delivery.flight.spot.y };
       const spot = actualSpot(delivery.flight, height);
-      const hit = Math.hypot(spot.x - target.x, spot.y - target.y) <= target.radius;
+      const hit = inside(spot, target);
       picture.play(delivery, () => {
         setChart((before) => [
           ...before.slice(-19),
-          { ...input, kind: selected, spot, goal: target, hit },
+          { ...input, kind: selected, requested, command, spot, goal: target, hit },
         ]);
         if (drill !== "Free pitching" && turn === 4) show(true);
         if (drill === "Free pitching") setFreeCount((n) => n + 1);
         setCount(number);
+        if (inside(aim, target)) setAims((n) => n + 1);
         if (hit) setHits(hits + 1);
         if (!taught && number >= 3) teach(true);
         report.current?.drew(control, left ? "left" : "right");
@@ -321,7 +328,7 @@ export default function Bullpen({ saved, game, pitcher, hitter, leave }: Props) 
     }
     if (Math.hypot(first.x - start.x, first.y - start.y) > 0.8 || at.y < -1.8) {
       cancel();
-      setError("Start at the ball and draw up into the zone.");
+      setError("Start at the baseball below the zone. Draw up and lift to aim.");
       return;
     }
     const selected = auto ? matchGesture(line, game.kinds, arm === "L") : kind;
@@ -344,8 +351,10 @@ export default function Bullpen({ saved, game, pitcher, hitter, leave }: Props) 
   const tip = keys
     ? held !== null
       ? timing
-      : Math.hypot(aim.x - target.x, aim.y - target.y) > target.radius
-        ? "Move the cross into the ring with arrows"
+      : !inside(aim, target)
+        ? options.target && options.aim
+          ? "Move the cross into the ring with arrows"
+          : "Aim with arrows, then hold Space"
         : "Hold Space until the click or Release"
     : !options.target
       ? tap
@@ -354,9 +363,11 @@ export default function Bullpen({ saved, game, pitcher, hitter, leave }: Props) 
       : tap
         ? "Tap the ring to pitch"
         : count === 0
-          ? "Draw from the ball to the ring · Pause for pitch guide"
+          ? "Draw from the ball to the ring. Even perfect aim can miss."
           : count === 1
-            ? "Lift at the ring · white dot shows the pitch"
+            ? options.feedback
+              ? "Cross = aim · Diamond = finish"
+              : "Lift where you want the pitch to cross"
             : auto || !options.guide
               ? "Bend your line to try another pitch"
               : "Follow the dotted bend to the ring";
@@ -440,7 +451,7 @@ export default function Bullpen({ saved, game, pitcher, hitter, leave }: Props) 
                   flying={!ready}
                   aim={aim}
                   goal={target}
-                  showAim={options.aim}
+                  showAim={keys && options.aim}
                   zone={options.zone}
                   target={options.target}
                   last={!options.feedback || trace.length || held !== null ? undefined : last}
@@ -465,10 +476,15 @@ export default function Bullpen({ saved, game, pitcher, hitter, leave }: Props) 
               </h1>
               {hitter && <p>In the box · {hitter.name}</p>}
               <p>
-                {drill} · {hits}/{drill === "Free pitching" ? freeCount : 5} on target{" "}
-                {drill !== "Free pitching" && " · Throw " + Math.min(5, turn + 1) + "/5"}
-                {previous !== undefined && " · Last " + previous + "/5"}
+                Aim {aims}/{attempts} · Target hits {hits}/{attempts}
               </p>
+              {drill !== "Free pitching" && (
+                <p>
+                  {drill}
+                  {" · Throw " + Math.min(5, turn + 1) + "/5"}
+                  {previous !== undefined && " · Last " + previous + "/5"}
+                </p>
+              )}
             </div>
             <button
               type="button"
@@ -490,16 +506,32 @@ export default function Bullpen({ saved, game, pitcher, hitter, leave }: Props) 
                     timing
                   ) : last ? (
                     <>
-                      {last.hit ? "Target hit" : "Miss"} · {last.kind} ·{" "}
+                      <strong data-accurate={inside(last.aim, last.goal)}>
+                        {options.feedback && (
+                          <span aria-hidden="true" className="aim-symbol">
+                            +{" "}
+                          </span>
+                        )}
+                        {inside(last.aim, last.goal) ? "Good aim" : "Aim outside"}
+                      </strong>{" "}
+                      ·{" "}
                       {last.assisted
                         ? "Assisted"
                         : (last.control === "keyboard" ? "Timing " : "Shape ") + last.quality + "%"}
                       <br />
-                      {advice(last)}
+                      {options.feedback && (
+                        <span
+                          aria-hidden="true"
+                          className={last.hit ? "hit-symbol" : "miss-symbol"}
+                        >
+                          ◆{" "}
+                        </span>
+                      )}
+                      {last.kind} · {advice(last)}
                       <span className="sr">
                         {" "}
-                        Target {where(last.goal)} · Aim {where(last.aim)} · Actual{" "}
-                        {where(last.spot)}
+                        {hits} of {attempts} pitches inside. Target {where(last.goal)} · Aim{" "}
+                        {where(last.aim)} · Actual {where(last.spot)}
                       </span>
                     </>
                   ) : (

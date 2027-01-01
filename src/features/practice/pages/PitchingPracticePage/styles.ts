@@ -150,6 +150,16 @@ export const Court = styled.main<{ $left: boolean }>`
     font-weight: 650;
     display: block;
   }
+  output strong[data-accurate="true"],
+  .aim-symbol {
+    color: #7af9f5;
+  }
+  .miss-symbol {
+    color: #ffac86;
+  }
+  .hit-symbol {
+    color: #a4f7c0;
+  }
   .coach p {
     margin-top: 0.4rem;
     color: #d1e5f3;

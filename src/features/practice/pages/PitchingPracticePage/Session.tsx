@@ -1,7 +1,8 @@
 import * as React from "react";
 
 import type { Result } from "./Bullpen";
-import { advice, type Drill, drills } from "./coach";
+import { advice, correction, type Drill, drills, inside } from "./coach";
+import { PitchMarks } from "./PitchMarks";
 
 export function Session({
   throws,
@@ -17,6 +18,8 @@ export function Session({
   const dialog = React.useRef<HTMLDialogElement>(null);
   const [view, setView] = React.useState(throws.length - 1);
   const selected = throws[view];
+  const result = (point: Result["aim"]) =>
+    selected && inside(point, selected.goal) ? "inside" : "outside";
   React.useEffect(() => {
     const el = dialog.current!;
     el.showModal();
@@ -41,7 +44,7 @@ export function Session({
             <svg
               viewBox="-2.8 -1.95 5.6 5.6"
               role="img"
-              aria-label="Pitch locations from the mound. Gold ring marks the selected target."
+              aria-label="Pitch locations from the mound. Gold marks the target, cyan cross your aim, diamond the selected crossing."
             >
               <rect
                 x="-1"
@@ -79,18 +82,21 @@ export function Session({
                   />
                 </>
               )}
-              {throws.map(({ spot, hit }, i) => (
-                <circle
-                  key={i}
-                  cx={spot.x}
-                  cy={-spot.y}
-                  r={view === i ? 0.14 : 0.08}
-                  fill={hit ? "#74eaca" : "#ffa683"}
-                  opacity={view === i ? 1 : 0.58}
-                  stroke="#06182a"
-                  strokeWidth=".025"
-                />
-              ))}
+              {throws.map(({ spot, hit }, i) =>
+                view === i ? null : (
+                  <circle
+                    key={i}
+                    cx={spot.x}
+                    cy={-spot.y}
+                    r={0.08}
+                    fill={hit ? "#74eaca" : "#ffa683"}
+                    opacity={0.58}
+                    stroke="#06182a"
+                    strokeWidth=".025"
+                  />
+                ),
+              )}
+              {selected && <PitchMarks last={selected} />}
             </svg>
             <div>
               {throws.map((pick, i) => (
@@ -102,10 +108,22 @@ export function Session({
           </div>
           {selected && (
             <p>
+              <strong>{advice(selected)}</strong>
+              <br />
+              Aim {result(selected.aim)} ·{" "}
+              {!selected.assisted && (
+                <>
+                  After {selected.timing === undefined ? "drawing" : "timing"}{" "}
+                  {result(selected.requested)} ·{" "}
+                </>
+              )}
+              After pitcher control {result(selected.command)} · At plate {result(selected.spot)}
+              <br />
               {selected.line && "Cyan shows your trace. White shows the expected path. "}
-              {advice(selected)} · Crossing ({selected.spot.x.toFixed(1)},{" "}
-              {selected.spot.y.toFixed(1)}) · Aim ({selected.aim.x.toFixed(1)},{" "}
-              {selected.aim.y.toFixed(1)})
+              {inside(selected.aim, selected.goal) && correction(selected)}
+              <br />
+              Crossing ({selected.spot.x.toFixed(1)}, {selected.spot.y.toFixed(1)}) · Aim (
+              {selected.aim.x.toFixed(1)}, {selected.aim.y.toFixed(1)})
             </p>
           )}
         </>

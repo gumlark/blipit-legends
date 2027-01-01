@@ -6,34 +6,36 @@ import { expect, it, vi } from "vitest";
 
 import type { TeamPlayer } from "@storage/types";
 
+import type { PracticeReport } from "../../utils/practiceReport";
 import Bullpen from "./Bullpen";
 
 const cancelMotion = vi.hoisted(() => vi.fn());
-vi.mock("./useDelivery", () => ({
-  useDelivery: () => ({
-    phase: "ready",
-    ratio: 1,
-    set: vi.fn(),
-    cancel: cancelMotion,
-    cue: cancelMotion,
-    play: (_pitch: unknown, done: () => void) => done(),
-  }),
+vi.mock("./useDelivery", async () => {
+  const { instantDelivery } = await import("@test/helpers/pitchingPractice");
+  return { useDelivery: instantDelivery(cancelMotion) };
+});
+const report = vi.hoisted(() => ({
+  drew: vi.fn<PracticeReport["drew"]>(),
+  pitched: vi.fn<PracticeReport["pitched"]>(),
 }));
-const report = vi.hoisted(() => ({ drew: vi.fn(), pitched: vi.fn() }));
-vi.mock("@feat/gameplay/context/playerBody", () => ({ heightOf: () => 183 }));
+vi.mock(
+  "@feat/gameplay/context/playerBody",
+  (): Pick<typeof import("@feat/gameplay/context/playerBody"), "heightOf"> => ({
+    heightOf: () => 183,
+  }),
+);
 vi.mock("./usePitchReport", () => ({ usePitchReport: () => ({ current: report }) }));
-vi.mock("../../utils/picks", () => ({ armOf: () => "R" }));
-vi.mock("./PitchPause", () => ({
-  defaults: { buttons: false, coach: true, auto: true },
+vi.mock(
+  "../../utils/picks",
+  (): Pick<typeof import("../../utils/picks"), "armOf"> => ({ armOf: () => "R" }),
+);
+vi.mock("./PitchPause", async (load) => ({
+  ...(await load<typeof import("./PitchPause")>()),
   PitchPause: ({
     chart,
     update,
     resume,
-  }: {
-    chart: () => void;
-    update: (patch: { buttons: boolean }) => void;
-    resume: () => void;
-  }) => (
+  }: Parameters<typeof import("./PitchPause").PitchPause>[0]) => (
     <>
       <button onClick={chart}>Drills &amp; chart</button>
       <button
@@ -48,7 +50,7 @@ vi.mock("./PitchPause", () => ({
   ),
 }));
 vi.mock("./Lane", () => ({
-  default: ({ goal }: { goal: { radius: number; x: number } }) => (
+  default: ({ goal }: Parameters<typeof import("./Lane").default>[0]) => (
     <circle data-testid="target" cx={goal.x} r={goal.radius} />
   ),
 }));
@@ -89,8 +91,13 @@ it("limits choices to the arsenal, rewards actual hits and cancels interrupted i
   expect(pitch).toHaveBeenCalledWith(1, { kind: "curveball", target: { x: -0.1, y: 0 } });
   expect(screen.getByTestId("target")).toHaveAttribute("r", "0.5");
   expect(screen.getByRole("status")).toHaveTextContent("Target hit");
+  for (let i = 0; i < 4; i++) fireEvent.keyDown(zone, { key: "ArrowUp" });
+  for (let i = 0; i < 3; i++) fireEvent.keyDown(zone, { key: "ArrowRight" });
   fireEvent.keyDown(zone, { key: "Enter" });
-  expect(screen.getByRole("status")).toHaveTextContent("Miss");
+  expect(screen.getByRole("status")).toHaveTextContent(
+    /Good aim.*Pitch finished low.*Pitcher variation/,
+  );
+  expect(screen.getByText("Aim 2/2 · Target hits 1/2")).toBeVisible();
   expect(screen.getByTestId("target")).toHaveAttribute("r", "0.5");
   expect(report.pitched).toHaveBeenCalledTimes(2);
   pitch.mockImplementation(() => {
@@ -102,7 +109,7 @@ it("limits choices to the arsenal, rewards actual hits and cancels interrupted i
 });
 
 vi.mock("./Session", () => ({
-  Session: ({ start }: { start: (name: string) => void }) => (
+  Session: ({ start }: Parameters<typeof import("./Session").Session>[0]) => (
     <button onClick={() => start("Low and away")}>Low and away</button>
   ),
 }));

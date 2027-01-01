@@ -1,6 +1,7 @@
 import type { PlateSpot } from "@blipit/engine";
 
 import type { Result } from "./Bullpen";
+import { AimCross, PitchMarks } from "./PitchMarks";
 
 interface Props {
   goal: PlateSpot & { radius: number };
@@ -15,9 +16,6 @@ interface Props {
   showAim?: boolean;
 }
 const points = (line: PlateSpot[]) => line.map((p) => p.x + "," + -p.y).join(" ");
-function cross({ x, y }: PlateSpot) {
-  return "M" + (x - 0.15) + " " + -y + "h.3 M" + x + " " + (-y - 0.15) + "v.3";
-}
 /** Looking toward the plate from the rubber. Screen coordinates grow toward the right and up. */
 export default function Lane({
   goal,
@@ -70,14 +68,10 @@ export default function Lane({
             strokeWidth=".05"
           />
           <polyline points={points(line)} stroke="#7af9f5" strokeWidth=".055" fill="none" />
-          {showAim && <path d={cross(aim)} stroke="#fff" strokeWidth=".045" />}
-          {last && (
-            <>
-              <path d={cross(last.aim)} stroke="#7af9f5" strokeWidth=".07" />
-              <circle cx={last.spot.x} cy={-last.spot.y} r=".094" fill="#fff" stroke="#182935" />
-            </>
-          )}
+          {showAim && <AimCross aim={aim} />}
+          {last && <PitchMarks last={last} />}
           <circle
+            opacity={last ? 0.68 : 1}
             data-testid="pitch-start"
             cx={dot.x}
             cy={-dot.y}

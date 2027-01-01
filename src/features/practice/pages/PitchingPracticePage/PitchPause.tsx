@@ -241,6 +241,13 @@ export function PitchPause({
             {toggle("guide", "Gesture guide and trail")}
             {toggle("feedback", "Last pitch markers")}
             {toggle("coach", "Coaching tips and results")}
+            <Note as="h3">Why a pitch can miss</Note>
+            <Note>
+              The cyan cross marks your aim. Shape measures how closely you followed the pitch
+              gesture. Shape or timing can shift the throw. The pitcher’s control adds variation,
+              even with perfect input. The diamond shows where the ball crossed the plate. Only that
+              crossing counts. See Drills &amp; chart for the steps.
+            </Note>
             <Note as="h3">Keyboard</Note>
             <Note>
               {kinds.map((k, i) => String(i + 1) + " " + k).join(" · ")}. Press 0 for free drawing.

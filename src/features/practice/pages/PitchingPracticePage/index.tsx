@@ -230,8 +230,8 @@ export default function PitchingPracticePage() {
                 </Choices>
               )}
               <p>
-                Draw a pitch to the target. The hitter watches. Nothing counts toward a game or
-                anyone’s stats.
+                Aim for the ring. Your drawing sets the pitch, but even perfect aim can miss. Better
+                control means less spread. The hitter watches. No game or stats are affected.
               </p>
               {problem && <p role="alert">Pitching practice needs 3D. {problem}</p>}
               {comeback && (

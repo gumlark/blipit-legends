@@ -91,6 +91,9 @@ for (const [width, height] of [
       await page.mouse.up();
     }
     await expect(page.locator("main[data-practice-page] output")).toContainText("Shape");
+    await expect(page.locator("main[data-practice-page] output")).toContainText("Good aim");
+    await expect(page.getByTestId("pitch-crossing")).toHaveCount(1);
+    await expect(page.getByText(/Aim 1\/1 · Target hits/)).toBeVisible();
     await page.getByText("Skip lesson").click();
     await zone.press("1");
     await zone.press("ArrowRight");

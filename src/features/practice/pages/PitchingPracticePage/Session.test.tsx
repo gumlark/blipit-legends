@@ -19,6 +19,8 @@ it("compares the selected throw with its own guide and starts a fresh set", () =
   const pick: Result = {
     kind: "slider",
     aim,
+    requested: aim,
+    command: aim,
     hit: true,
     quality: 100,
     spot: aim,
@@ -38,9 +40,14 @@ it("compares the selected throw with its own guide and starts a fresh set", () =
     );
     expect(screen.getByText("Set complete")).toBeVisible();
     expect(screen.getByText(/4 of 5/)).toBeVisible();
-    expect(screen.getByText(/pitch finished left/)).toBeVisible();
+    expect(screen.getByText(/Pitch finished left/)).toBeVisible();
+    expect(
+      screen.getByText(
+        /Aim inside.*After drawing inside.*After pitcher control inside.*At plate outside/,
+      ),
+    ).toBeVisible();
     fireEvent.click(screen.getByText("1 · slider · Hit"));
-    expect(screen.getByText(/On target/)).toBeVisible();
+    expect(screen.getByText(/Target hit/)).toBeVisible();
     expect(view.container.querySelectorAll("polyline")[0]).toHaveAttribute("points", "1,1 0,0");
     fireEvent.click(screen.getByText("Low and away"));
     expect(start).toHaveBeenCalledWith("Low and away");

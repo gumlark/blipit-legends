@@ -40,3 +40,7 @@ Use the same pause sheet and picture, sound and caption controls as batting prac
 By default, score the line against every pitch in this pitcher's repertoire and use the best fit. The engine rejects pitches outside the repertoire. A number locks the pitch, 0 restores free drawing, arrows aim, Space times a release and Enter throws without timing. The options and drawing stay in the session. Only the shared picture and sound preferences follow their existing storage rules.
 
 Pause → Pitch guide shows the pitch list, each number shortcut and the path from the throwing arm’s point of view. Pause → Pitching help switches all helpers together or each one separately.
+
+## Aim and finish
+
+The preview demonstrated a fastball drawn into the center of the lower left target with a 99% shape match. It crossed below the ring. Shape measures gesture similarity. Count aims inside the ring independently of actual crossings. A cyan cross and a diamond distinguish them. Only a crossing inside the ring advances the target. The chart compares the original target with the endpoint, adjusted request, simulated command and actual crossing. The split lives in memory and does not change reports or physics.

@@ -16,20 +16,14 @@ import PitchingPracticePage from ".";
 const cancelMotion = vi.hoisted(() => vi.fn());
 vi.mock("./PitchPause", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./PitchPause")>()),
-  PitchPause: ({ leave }: { leave: () => void }) => (
+  PitchPause: ({ leave }: Parameters<typeof import("./PitchPause").PitchPause>[0]) => (
     <button onClick={leave}>Choose another player</button>
   ),
 }));
-vi.mock("./useDelivery", () => ({
-  useDelivery: () => ({
-    phase: "ready",
-    ratio: 1,
-    set: vi.fn(),
-    cancel: cancelMotion,
-    cue: cancelMotion,
-    play: (_pitch: unknown, done: () => void) => done(),
-  }),
-}));
+vi.mock("./useDelivery", async () => {
+  const { instantDelivery } = await import("@test/helpers/pitchingPractice");
+  return { useDelivery: instantDelivery(cancelMotion) };
+});
 vi.mock("@blipit/broadcast/components/BroadcastGate/useSavedLooks", () => ({
   useSavedLooks: () => ({}),
 }));

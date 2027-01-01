@@ -20,6 +20,8 @@ it("keeps the crossing but clears the old stroke before showing the next guide",
         {...props}
         last={{
           aim,
+          requested: aim,
+          command: aim,
           spot: { x: -0.2, y: 0.6 },
           kind: "slider",
           hit: true,
@@ -31,7 +33,10 @@ it("keeps the crossing but clears the old stroke before showing the next guide",
       />
     </svg>,
   );
-  expect(container.querySelector('circle[cx="-0.2"]')).toHaveAttribute("cy", "-0.6");
+  expect(container.querySelector('[data-testid="pitch-crossing"]')).toHaveAttribute(
+    "transform",
+    "translate(-0.2 -0.6)",
+  );
   expect(container.querySelector('circle[r="0.6"]')).toHaveAttribute("stroke-dasharray");
   expect(container.querySelector('circle[r="0.4"]')).toHaveAttribute("cy", "0.5");
   expect(container.querySelectorAll("polyline")[1]).toHaveAttribute("points", "");

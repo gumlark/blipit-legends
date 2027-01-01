@@ -33,8 +33,39 @@ export function targetFor({
   }
 }
 
+/** The same target for every stage, even after a hit moves the next ring. */
+export function inside(point: Result["spot"], target: Result["goal"]) {
+  return Math.hypot(point.x - target.x, point.y - target.y) <= target.radius;
+}
+
 export function advice(pick: Result) {
-  const { timing, off, quality, goal: target, aim, spot, hit } = pick;
+  const { aim, requested, command, spot, goal, hit } = pick;
+  if (hit) return "Target hit";
+  const dx = spot.x - goal.x;
+  const dy = spot.y - goal.y;
+  const side = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? "right" : "left") : dy > 0 ? "high" : "low";
+  const finish = "Pitch finished " + side;
+  if (!inside(aim, goal)) return finish + " · " + correction(pick);
+  if (!inside(requested, goal)) {
+    const cause = pick.timing === undefined ? "Shape" : "Timing";
+    return finish + " · " + cause + " shifted your aim outside";
+  }
+  return finish + (inside(command, goal) ? " · Movement at the plate" : " · Pitcher variation");
+}
+
+export function correction(pick: Result) {
+  const { timing, off, quality, goal: target, aim } = pick;
+  if (!inside(aim, target)) {
+    const dx = target.x - aim.x;
+    const dy = target.y - aim.y;
+    return Math.abs(dx) > Math.abs(dy)
+      ? dx > 0
+        ? "Aim right"
+        : "Aim left"
+      : dy > 0
+        ? "Aim higher"
+        : "Aim lower";
+  }
   if (timing !== undefined && Math.abs(timing) > 90)
     return timing < 0 ? "Early · hold a little longer" : "Late · release sooner";
   if (pick.line && quality < 85 && off) {
@@ -42,15 +73,5 @@ export function advice(pick: Result) {
       return off.x > 0 ? "Bend the line more to the left" : "Bend the line more to the right";
     return off.y > 0 ? "Keep the arc lower" : "Lift the arc higher";
   }
-  if (hit) return "On target";
-  const missed = Math.hypot(aim.x - target.x, aim.y - target.y) > target.radius;
-  const from = missed ? aim : spot;
-  const dx = target.x - from.x,
-    dy = target.y - from.y;
-  const direction =
-    Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? "right" : "left") : dy > 0 ? "higher" : "lower";
-  return missed
-    ? "Aim " + direction
-    : "Good aim · pitch finished " +
-        (Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? "left" : "right") : dy > 0 ? "low" : "high");
+  return "";
 }
