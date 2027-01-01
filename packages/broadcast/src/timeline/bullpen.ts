@@ -514,12 +514,13 @@ const warmStarter = (
     idle: "stand",
   });
   // A seat sees the starter leave through the clubhouse before the dugout entrance.
+  const catcher = roleFor(team, RELIEVERS);
   const until = starterAt + SET + pitchLead() + FOLLOWS;
   throwAway(draft, {
     team,
     lane: 0,
     pitcher: role,
-    catcher: roleFor(team, RELIEVERS),
+    catcher,
     ball: draft.spareBall(),
     holder: "pitcher",
     from: starterAt,
@@ -528,6 +529,7 @@ const warmStarter = (
     audible: fromStands,
   });
   if (fromStands) {
+    draft.get(catcher).upBy(seconds);
     const door = byTheDoor(team).at;
     const via = [
       penPoint(team, { along: 6, out: 5.6 }),

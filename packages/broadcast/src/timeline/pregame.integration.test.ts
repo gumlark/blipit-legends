@@ -102,6 +102,9 @@ describe("the pregame, with everything in it", () => {
         (p) => p.team === team && p.role.startsWith("pen_") && p.hasBall,
       );
       expect(catcher?.equipment.glove).toBe("mitt");
+      const receiver = warm.actors.find((a) => a.role === catcher?.role)!;
+      const rise = receiver.segments.find((s) => s.motion === "catcher_rise_ball");
+      expect(rise?.t1).toBeCloseTo(warm.duration);
       const nextCatcher = stageAfter(field, 0).players.find((p) => p.role === catcher?.role);
       expect(nextCatcher?.hasBall).toBe(true);
       const end = starter.visible[1];
