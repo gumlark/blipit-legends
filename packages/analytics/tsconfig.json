@@ -1,0 +1,8 @@
+{
+  "extends": "@gumlark/blipit-config/tsconfig.json",
+  "compilerOptions": {
+    "lib": ["ESNext", "DOM"],
+    "types": []
+  },
+  "include": ["src/**/*.ts"]
+}
