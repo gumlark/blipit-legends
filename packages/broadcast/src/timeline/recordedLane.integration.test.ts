@@ -46,3 +46,35 @@ it("keeps the recorded lane when a runner has already followed it off the baseli
   runnersStepAround({ actors: new Map([["runner_1", runner]]) }, track, 1);
   expect(middle()).toEqual(before);
 });
+
+it("keeps a short sidestep when following the recording installed no run", () => {
+  // A step away from the home-to-first line and back, never even a metre away.
+  const track: Track = {
+    who: ["r"],
+    every: 25,
+    from: 0,
+    rows: [
+      [1000, -1000, 0, 0, 0],
+      [1050, -950, 0, 0, 0],
+      [1000, -1000, 0, 0, 0],
+    ],
+  };
+  const runner = new ActorDraft(
+    {
+      role: "batter",
+      team: 0,
+      playerId: "r",
+      side: "R",
+      at: [10, -10],
+      yaw: 0,
+      equipment: { glove: "none", head: "helmet" },
+      idle: "stand",
+    },
+    { height: 1, heavy: 0, lean: 0, power: 0 },
+  );
+  follow(runner, wayOf(track, "r", 1), { from: 1, until: 2 });
+  expect(runner.where(1.5).at).toEqual([10, -10]);
+  runnersStepAround({ actors: new Map([["batter", runner]]) }, track, 1);
+  expect(distance(runner.where(1.5).at, [10.5, -9.5])).toBeLessThan(0.001);
+  expect(distance(runner.where(2).at, [10, -10])).toBeLessThan(0.001);
+});
