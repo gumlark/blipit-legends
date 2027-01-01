@@ -97,14 +97,13 @@ export const Batting = styled.section`
   }
 `;
 
-/** Not there yet, so it stays small and quiet. */
 export const Pitching = styled.section`
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: ${({ theme }) => theme.spacing.md};
   padding: ${({ theme }) => theme.spacing.md} ${({ theme }) => theme.spacing.s18};
-  border: 1px solid ${({ theme }) => theme.colors.borderPanel};
+  border: 1px solid ${({ theme }) => theme.colors.accentPrimary};
   border-radius: ${({ theme }) => theme.radii.hero};
   color: ${({ theme }) => theme.colors.textMuted};
 
@@ -113,7 +112,6 @@ export const Pitching = styled.section`
     min-width: 0;
   }
   h2 {
-    color: ${({ theme }) => theme.colors.textMuted};
     font-size: ${({ theme }) => theme.fontSizes.h2};
   }
   p {
@@ -130,17 +128,4 @@ export const Pitching = styled.section`
       flex: none;
     }
   }
-`;
-
-/** Turned off, so it is words and a lock without anything that looks like a button. */
-export const Soon = styled.button`
-  display: flex;
-  align-items: center;
-  gap: ${({ theme }) => theme.spacing.sm};
-  padding: 0;
-  background: none;
-  border: 0;
-  color: ${({ theme }) => theme.colors.textMuted};
-  font: 600 ${({ theme }) => theme.fontSizes.subLg} ${({ theme }) => theme.fonts.sans};
-  cursor: default;
 `;

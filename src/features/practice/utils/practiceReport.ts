@@ -57,6 +57,11 @@ export class PracticeReport {
     sendEvent("practice_controls", { mode: this.mode, control, side, swing, meters });
   }
 
+  drew(control: Control, side: "left" | "right"): void {
+    if (this.told) return;
+    this.told = "draw";
+    sendEvent("practice_controls", { mode: this.mode, control, side });
+  }
   pitched({ swung, touched }: { swung: boolean; touched: boolean }): void {
     this.counts.pitches += 1;
     if (swung) this.counts.swings += 1;
@@ -89,7 +94,7 @@ export class PracticeReport {
     if (this.counts.pitches === 0) return;
     const { mode, counts, speed, announcer } = this;
     const seconds = Math.round(this.seconds);
-    // Nobody talks at pitching practice, and there is nothing to choose yet.
+    // Nobody talks at pitching practice, so omit the batting settings.
     const batting: Record<string, string> = {
       announcer,
       captions: this.captions,
