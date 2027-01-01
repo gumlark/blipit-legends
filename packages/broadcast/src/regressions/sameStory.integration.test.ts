@@ -277,9 +277,7 @@ describe("the picture tells the same story as the play-by-play", () => {
         const runner = trackOf(one, roleOf(move));
         // A steal goes at the picture's own pace, and is over when the umpire calls it.
         const t = one.event.kind === "steal" ? one.script.revealAt : thrownAt(one) + tick / 50;
-        // By then the batter is drawn finishing his swing, whom the engine has up the line already.
-        const inHisBox = move.from === "batter" && tick < 1.5 * 50;
-        const metres = inHisBox ? 0 : distance(sampleRoot(runner, t).at, spot);
+        const metres = distance(sampleRoot(runner, t).at, spot);
         const called = one.script.actors.some(
           ({ role, segments }) =>
             role.startsWith("ump_") && segments.some(({ motion }) => motion === "umpire_out"),
