@@ -75,6 +75,8 @@ Within 1.4 m of the ball the net isn't a picture on a sheet any more: `ballpark/
 
 `bat_nudge` knocks away a ball that lies between the hitter and the plate, and steps in. Its `target` is where the sweet spot goes at the `touch` marker: the middle of the ball plus `NUDGES`. It doesn't move the ball. Practice works out from the bat's own speed how the ball rolls off (`src/features/practice/utils/knocksAway.ts`).
 
+When a pitcher's hands are together in the glove, moving one arm away from the body can push the other into it. In `motion/clearBody.ts`, each call to `armShift` places the torso and legs once and computes each hand's outline relative to the wrist only when needed. Further passes move wrists and elbows, so they reuse those shapes and check contact again. The next pose starts fresh.
+
 An `ActorSegment` may have a `rate`, the seconds of its movement in each second of the clock. Practice uses it for a swing that starts late. Whatever asks for a time inside a movement must go through `localTime`. A movement may be cut in several segments with different rates; while the feet are still changing into it, `playingAt` finds the part whose clock counts.
 
 Who sets off from standing or from a catch pushes off the foot that stands (`pushOff` in `timeline/sampling.ts`), also when the way is only two steps long; then he settles as the second one comes down. Without it a short dash is one long glide. `regressions/shortChase.integration.test.ts` in `packages/broadcast` measures it.
@@ -103,6 +105,8 @@ weight does not change the visual shape.
 Selected facial hair is layered over every face, including those photographed with facial hair.
 
 ### Chosen hair, beards and features
+
+A fixed cap or helmet shares its lining and sampled hair distances across players using that mesh and ear flap orientation. A reshaped hat gets its own lining. The lining skips triangles whose bounding spheres the ray misses, then uses the original triangle test to find the nearest surface.
 
 `look.features` holds what somebody chose to change (names and rules: `packages/league/src/teams/features.ts`). Without it, a player is drawn exactly as before. `renderer/characters/features/` does the rest, with no extra download:
 

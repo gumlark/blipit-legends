@@ -2,6 +2,11 @@
 
 Every release of BlipIt Baseball Legends, newest first. Releases began in December 2026.
 
+## 4.7.2
+
+- The broadcast does less work to prepare each pitch when the pitcher holds the ball in the glove.
+- The 3D broadcast spends less time fitting caps and helmets when players come into view.
+
 ## 4.7.1
 
 - A brighter outline shows where you are when you tab through game stats, Saves, Help and links at the bottom of the page.

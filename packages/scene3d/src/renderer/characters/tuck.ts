@@ -42,9 +42,11 @@ export interface Lining {
 /** Distance from the skull's middle to the lining of a hat, by direction. */
 export class HatLining implements Lining {
   private readonly cells: number[][] = Array.from({ length: AROUND * UP }, () => []);
+  private readonly bounds: Float64Array;
   private readonly corners: Float32Array;
 
   constructor(position: Float32Array, index: PartGeometry["index"]) {
+    this.bounds = new Float64Array((index.length / 3) * 4);
     this.corners = new Float32Array(index.length * 3);
     for (let i = 0; i < index.length; i++) {
       for (let k = 0; k < 3; k++) this.corners[i * 3 + k] = position[index[i] * 3 + k] - SKULL[k];
@@ -55,6 +57,15 @@ export class HatLining implements Lining {
   /** Lists a triangle under every direction cell it may cover. */
   private file(triangle: number): void {
     const c = this.corners.subarray(triangle * 9, triangle * 9 + 9);
+    // The angular cells are deliberately broad at the crown and the back seam.
+    // Bound the triangle by a sphere about its first corner. The extra margin
+    // covers the barycentric tolerance in cast, even just beyond a vertex.
+    const x = c[0],
+      y = c[1],
+      z = c[2];
+    const square = (i: number) => (c[i] - x) ** 2 + (c[i + 1] - y) ** 2 + (c[i + 2] - z) ** 2;
+    const tangent = x * x + y * y + z * z - Math.max(square(3), square(6)) * 1.001;
+    this.bounds.set([x, y, z, tangent > 0 ? Math.sqrt(tangent) : -Infinity], triangle * 4);
     const columns: number[] = [];
     const rows: number[] = [];
     for (let i = 0; i < 9; i += 3) {
@@ -81,8 +92,12 @@ export class HatLining implements Lining {
     const r = Math.hypot(x, y, z);
     if (r === 0) return Infinity;
     const [dx, dy, dz] = [x / r, y / r, z / r];
+    const bounds = this.bounds;
     let nearest = Infinity;
     for (const t of this.cells[row(dy, 1) * AROUND + column(dx, dz)]) {
+      // A ray reaching the sphere projects its center at least as far as the tangent.
+      const o = t * 4;
+      if (dx * bounds[o] + dy * bounds[o + 1] + dz * bounds[o + 2] < bounds[o + 3]) continue;
       const hit = this.cast(t * 9, dx, dy, dz);
       if (hit > 0 && hit < nearest) nearest = hit;
     }
@@ -114,15 +129,34 @@ export class HatLining implements Lining {
   }
 }
 
+type HatMesh = Pick<PartGeometry, "position" | "index">;
+const regular = new WeakMap<HatMesh, HatLining>();
+const reflected = new WeakMap<HatMesh, HatLining>();
+
+/** Each model level owns its mesh. Only the unmodified one can be shared by different players. */
+export const liningFor = (part: HatMesh, position: Float32Array, mirrored: boolean): HatLining => {
+  const cache = mirrored ? reflected : regular;
+  const fixed = position === part.position;
+  const known = fixed && cache.get(part);
+  if (known) return known;
+  const points = mirrored ? position.map((v, i) => (i % 3 === 0 ? -v : v)) : position;
+  const lining = new HatLining(points, part.index);
+  if (fixed) cache.set(part, lining);
+  return lining;
+};
+
+const directions = new WeakMap<Lining, Lining>();
 const FINE = { around: 256, up: 128 };
 /**
  * Remembers how far away a hat is in every direction it was asked about, to about two millimetres
  * along the hat. That is enough for hair, which asks tens of thousands of times.
  */
 export const remembered = (hat: Lining): Lining => {
+  const previous = directions.get(hat);
+  if (previous) return previous;
   const { around, up } = FINE;
   const known = new Float32Array(around * up).fill(NaN);
-  return {
+  const result: Lining = {
     reach: (x, y, z) => {
       const flat = Math.hypot(x, z);
       const across = Math.min(around - 1, Math.floor((Math.atan2(x, z) / Math.PI + 1) * 0.5 * around)); // prettier-ignore
@@ -137,6 +171,8 @@ export const remembered = (hat: Lining): Lining => {
       return known[cell];
     },
   };
+  directions.set(hat, result);
+  return result;
 };
 
 /** Presses the scalp inside the hat, whatever the head's shape or level of detail. */
