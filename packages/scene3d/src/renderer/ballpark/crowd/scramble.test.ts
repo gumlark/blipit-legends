@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { buildSeats, handsNear, type Seat } from "../stands";
+import { buildSeats, handsNear, type Seat, SEAT_WIDTH } from "../stands";
 import { behave } from "./behavior";
 import { NOTICE, planScramble } from "./scramble";
 
@@ -45,6 +45,55 @@ describe("a ball into the seats", () => {
     expect(holding).toHaveLength(1);
   });
 
+  it("keeps a full row planted around an occupied landing and an empty seat", () => {
+    const seat = { ...people[0]!.seat, y: 0, z: 0, yaw: 0 };
+    for (const places of [
+      [-2, -1, 0, 1, 2],
+      [-2, -1, 1, 2],
+    ]) {
+      const row = places.map((place) => ({ seat: { ...seat, x: place * SEAT_WIDTH, place } }));
+      const chasers = planScramble(row, {
+        spot: [0, 1.5, 0],
+        lands: LANDS,
+        starts: LANDS - NOTICE,
+        seed: 77,
+      });
+      expect(chasers.size).toBe(row.length);
+      for (const { shift } of chasers.values())
+        for (const dt of [-NOTICE, -0.5, 0, 1.6, 3, 5.4])
+          expect(Math.abs(shift(LANDS + dt))).toBe(0);
+    }
+  });
+
+  it("leaves room for one person to stoop for a loose ball", () => {
+    const row = [-1, 0, 1].map((place) => ({
+      seat: { ...people[0]!.seat, x: place * SEAT_WIDTH, y: 0, z: 0, yaw: 0, place },
+    }));
+    const chasers = planScramble(row, {
+      spot: [0, 1.5, 0],
+      lands: LANDS,
+      starts: LANDS,
+      seed: 77,
+    });
+    const diving = new Set<number>();
+    for (const [i, { reaction }] of chasers)
+      for (let t = LANDS; t < LANDS + 3; t += 1 / 30)
+        if (behave(mind, i, t, [reaction]).from.startsWith("stoop")) diving.add(i);
+    expect([...diving]).toEqual([1]);
+
+    // Directly ahead, even someone sitting still can be hit by a stoop.
+    const front = { ...row[1]!.seat, row: row[1]!.seat.row - 1, z: 0.84, y: -0.305 };
+    const packed = planScramble([...row, { seat: front }], {
+      spot: [0, 1.5, 0],
+      lands: LANDS,
+      starts: LANDS,
+      seed: 77,
+      mayJoin: (seat) => seat !== front,
+    });
+    for (let t = LANDS; t < LANDS + 3; t += 1 / 30)
+      expect(behave(mind, 1, t, [packed.get(1)!.reaction]).from).not.toMatch(/^stoop/);
+  });
+
   it("keeps people in one row in order as they crowd together, and nobody jumps", () => {
     const placed = (i: number, time: number): number => {
       const { seat } = people[i]!;
@@ -70,8 +119,14 @@ describe("a ball into the seats", () => {
   });
 
   it("moves from one pose to the next without a jump, whoever gets the ball", () => {
-    for (const seed of [77, 78, 79, 80]) {
-      const chasers = planScramble(people, { spot, lands: LANDS, starts: LANDS - 1, seed });
+    for (const [seed, warning] of [
+      [77, 1],
+      [78, 1],
+      [79, 1],
+      [80, 1],
+      [77, 0],
+    ] as const) {
+      const chasers = planScramble(people, { spot, lands: LANDS, starts: LANDS - warning, seed });
       for (const [i, { reaction }] of chasers) {
         const weights = (time: number): Record<string, number> => {
           const { from, to, mix } = behave(mind, i, time, [reaction]);
@@ -125,6 +180,9 @@ describe("a ball into the seats", () => {
     const holding = [...attempt].filter(
       ([i, { reaction }]) => behave(mind, i, LANDS + 3.3, [reaction]).to === "ball_up",
     );
+    expect(attempt.get(1)!.shift(LANDS + 0.8)).toBeCloseTo(0);
+    expect(attempt.get(1)!.shift(LANDS + 2.2)).toBeCloseTo(-1.1);
+    expect(Math.abs(attempt.get(1)!.shift(LANDS + 5.4))).toBe(0);
     expect(holding.map(([i]) => i)).toEqual([1]);
   });
 
