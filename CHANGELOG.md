@@ -2,6 +2,11 @@
 
 Every release of BlipIt Baseball Legends, newest first. Releases began in December 2026.
 
+## 4.7.1
+
+- A brighter outline shows where you are when you tab through game stats, Saves, Help and links at the bottom of the page.
+- Fans reaching for a foul ball keep their footing in crowded rows and rise smoothly even when the ball takes them by surprise.
+
 ## 4.7.0
 
 - Both starting pitchers warm up in their bullpens before a 3D game.
