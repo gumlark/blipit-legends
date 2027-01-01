@@ -4,6 +4,7 @@ import type { Result } from "./Bullpen";
 import { AimCross, PitchMarks } from "./PitchMarks";
 
 interface Props {
+  ratio: number;
   goal: PlateSpot & { radius: number };
   aim: PlateSpot;
   dot: PlateSpot;
@@ -18,6 +19,7 @@ interface Props {
 const points = (line: PlateSpot[]) => line.map((p) => p.x + "," + -p.y).join(" ");
 /** Looking toward the plate from the rubber. Screen coordinates grow toward the right and up. */
 export default function Lane({
+  ratio,
   goal,
   aim,
   dot,
@@ -70,21 +72,24 @@ export default function Lane({
           <polyline points={points(line)} stroke="#7af9f5" strokeWidth=".055" fill="none" />
           {showAim && <AimCross aim={aim} />}
           {last && <PitchMarks last={last} />}
-          <circle
-            opacity={last ? 0.68 : 1}
-            data-testid="pitch-start"
-            cx={dot.x}
-            cy={-dot.y}
-            r=".29"
-            fill="#fff"
-            stroke="#102e35"
-          />
-          <path
-            transform={"translate(" + dot.x + " " + -dot.y + ")"}
-            d="M-.14 -.14 Q0 0 -.14 .14 M.14 -.14 Q0 0 .14 .14"
-            stroke="#ad352a"
-            fill="none"
-          />
+          {/* Scoring uses zone coordinates. The ball and stitches keep their own proportions. */}
+          <g transform={`translate(${dot.x} 0) scale(${1 / ratio} 1)`}>
+            <circle
+              opacity={last ? 0.68 : 1}
+              data-testid="pitch-start"
+              cx={0}
+              cy={-dot.y}
+              r=".29"
+              fill="#fff"
+              stroke="#102e35"
+            />
+            <path
+              transform={`translate(0 ${-dot.y})`}
+              d="M-.14 -.14 Q0 0 -.14 .14 M.14 -.14 Q0 0 .14 .14"
+              stroke="#ad352a"
+              fill="none"
+            />
+          </g>
         </>
       )}
     </g>

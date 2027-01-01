@@ -110,8 +110,19 @@ export const Court = styled.main<{ $left: boolean }>`
     align-items: flex-start;
     justify-content: space-between;
   }
-  header > button {
-    margin-left: auto;
+  header > button:first-child {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    min-width: 44px;
+  }
+  header > [data-testid="frame-rate"] {
+    position: absolute;
+    top: 100%;
+    left: 50%;
+    transform: translateX(-50%);
+    white-space: nowrap;
+    font-size: 0.75rem;
   }
   header > div,
   .coach {

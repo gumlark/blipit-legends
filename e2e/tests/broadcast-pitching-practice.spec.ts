@@ -69,6 +69,12 @@ for (const [width, height] of [
     const buttons = page.getByRole("navigation", { name: "Repertoire" });
     await expect(buttons).toHaveCount(0);
     await expect(zone).toBeInViewport({ ratio: 0.95 });
+    const marker = await page.getByTestId("pitch-start").boundingBox();
+    expect(Math.abs(marker!.width - marker!.height)).toBeLessThan(0.5);
+    const ring = await zone.locator('circle[stroke="#ffcb56"]').boundingBox();
+    if (width === 390) expect(ring!.width).toBeGreaterThan(55);
+    const back = page.getByTestId("practice-leave");
+    await expect(back).toBeInViewport({ ratio: 1 });
     const [start, end] = await zone.evaluate((el) => {
       const matrix = (el as SVGSVGElement).getScreenCTM()!;
       const ball = el.querySelector<SVGCircleElement>('[data-testid="pitch-start"]')!;
@@ -117,6 +123,9 @@ for (const [width, height] of [
     await page.keyboard.press("Escape");
     await panel.getByText("Picture, sound and captions", { exact: true }).click();
     await expect(panel.getByText("Field sounds", { exact: true })).toBeVisible();
+    const fps = page.getByTestId("frame-rate");
+    await expect(fps).toHaveCount(0);
+    await panel.getByRole("checkbox", { name: "Show FPS" }).check();
     await page.keyboard.press("Escape");
     await panel.getByText("Pitch buttons", { exact: true }).click();
     await panel.getByText("Controls on left").click();
@@ -124,6 +133,8 @@ for (const [width, height] of [
     await expect(zone).toBeFocused();
     await expect(zone.locator("rect")).toHaveCount(0);
     await expect(buttons).toBeVisible();
+    await expect(fps).toBeInViewport({ ratio: 1 });
+    await expect(fps).toHaveText(/WebGL 2 · \d+ FPS · \d+ ms max/);
     const ball = await page.getByTestId("pitch-start").boundingBox();
     const choices = await buttons.boundingBox();
     expect(
@@ -148,7 +159,10 @@ for (const [width, height] of [
     await expect(zone).toHaveAttribute("data-phase", "ready");
     await expect(zone).toBeFocused();
     await expect(page.getByText("Skip lesson")).toHaveCount(0);
-    expect(errors).toEqual([]);
     await expect(buttons).toHaveCount(0);
+    await back.click();
+    await expect(enter).toBeFocused();
+    await expect(fps).toHaveCount(0);
+    expect(errors).toEqual([]);
   });
 }

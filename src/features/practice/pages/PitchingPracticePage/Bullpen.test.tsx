@@ -80,9 +80,10 @@ it("limits choices to the arsenal, rewards actual hits and cancels interrupted i
   const game: PracticeGame = { pitcher: "pitcher", kinds: ["sinker", "curveball"], pitch, view };
   const hitter = makePlayer({ id: "batter", name: "Switch", handedness: "S" });
   const pitcher = makePlayer({ id: "pitcher", name: "Pitcher", role: "pitcher" });
+  const leave = vi.fn();
   render(
     <ThemeProvider theme={theme}>
-      <Bullpen saved={{}} game={game} pitcher={pitcher} hitter={hitter} leave={vi.fn()} />
+      <Bullpen saved={{}} game={game} pitcher={pitcher} hitter={hitter} leave={leave} />
     </ThemeProvider>,
   );
   const zone = screen.getByRole("application");
@@ -120,6 +121,8 @@ it("limits choices to the arsenal, rewards actual hits and cancels interrupted i
   });
   fireEvent.keyDown(zone, { key: "Enter" });
   expect(screen.getByRole("status")).toHaveTextContent("Couldn’t throw");
+  fireEvent.click(screen.getByRole("button", { name: "Players" }));
+  expect(leave).toHaveBeenCalledOnce();
   expect(report.pitched).toHaveBeenCalledTimes(2);
 });
 
