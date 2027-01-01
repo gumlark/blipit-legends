@@ -11,6 +11,15 @@ const mind = { supports: 1, energy: 0.6, party: 3, friend: 0 } as const;
 const spot = handsNear(44, -14)!;
 const LANDS = 12;
 const plan = planScramble(people, { spot, lands: LANDS, starts: LANDS - NOTICE, seed: 77 });
+const clearRow = [-1, 0, 1].map((place) => ({
+  seat: { ...people[0]!.seat, x: place * SEAT_WIDTH, y: 0, z: 0, yaw: 0, place },
+}));
+const surprise = planScramble(clearRow, {
+  spot: [0, 1.5, 0],
+  lands: LANDS,
+  starts: LANDS,
+  seed: 77,
+});
 const metres = ({ x, z }: Seat): number => Math.hypot(x - spot[0], z - spot[2]);
 
 // Thousands of seats and people take a while on a busy build machine.
@@ -66,24 +75,15 @@ describe("a ball into the seats", () => {
   });
 
   it("leaves room for one person to stoop for a loose ball", () => {
-    const row = [-1, 0, 1].map((place) => ({
-      seat: { ...people[0]!.seat, x: place * SEAT_WIDTH, y: 0, z: 0, yaw: 0, place },
-    }));
-    const chasers = planScramble(row, {
-      spot: [0, 1.5, 0],
-      lands: LANDS,
-      starts: LANDS,
-      seed: 77,
-    });
     const diving = new Set<number>();
-    for (const [i, { reaction }] of chasers)
+    for (const [i, { reaction }] of surprise)
       for (let t = LANDS; t < LANDS + 3; t += 1 / 30)
         if (behave(mind, i, t, [reaction]).from.startsWith("stoop")) diving.add(i);
     expect([...diving]).toEqual([1]);
 
     // Directly ahead, even someone sitting still can be hit by a stoop.
-    const front = { ...row[1]!.seat, row: row[1]!.seat.row - 1, z: 0.84, y: -0.305 };
-    const packed = planScramble([...row, { seat: front }], {
+    const front = { ...clearRow[1]!.seat, row: clearRow[1]!.seat.row - 1, z: 0.84, y: -0.305 };
+    const packed = planScramble([...clearRow, { seat: front }], {
       spot: [0, 1.5, 0],
       lands: LANDS,
       starts: LANDS,
@@ -126,7 +126,11 @@ describe("a ball into the seats", () => {
       [80, 1],
       [77, 0],
     ] as const) {
-      const chasers = planScramble(people, { spot, lands: LANDS, starts: LANDS - warning, seed });
+      // A packed front row would suppress the late stoop we need to sample.
+      const chasers =
+        warning === 0
+          ? surprise
+          : planScramble(people, { spot, lands: LANDS, starts: LANDS - warning, seed });
       for (const [i, { reaction }] of chasers) {
         const weights = (time: number): Record<string, number> => {
           const { from, to, mix } = behave(mind, i, time, [reaction]);
