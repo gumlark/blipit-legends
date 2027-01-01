@@ -161,6 +161,17 @@ const isSwing = (swing: SwingAnswer): boolean =>
     isSpot(swing.aim) &&
     isShape(swing.shape));
 
+/** Earlier saves have neither a movement multiplier nor an impact history. */
+const validMovement = ({ quick, pushed }: FielderNow | RunnerNow): boolean =>
+  (quick === undefined || (Number.isFinite(quick) && quick > 0)) &&
+  (pushed === undefined ||
+    (isObject(pushed) &&
+      [pushed.since, pushed.tick, pushed.change].every(Number.isFinite) &&
+      Array.isArray(pushed.push) &&
+      pushed.push.length === 2 &&
+      Number.isFinite(pushed.push[0]) &&
+      Number.isFinite(pushed.push[1])));
+
 /** Beside his line, or on the ground after a collision. */
 const validAside = ({ aside, down }: RunnerNow): boolean =>
   (aside === undefined ||
@@ -297,15 +308,14 @@ const isWholePhase = (phase: Phase): boolean => {
         fielders.length === 9 &&
         fielders.every(
           (f) =>
-            [f.x, f.z, f.vx, f.vz, f.speed, f.quick ?? 1, f.arm, f.ran, f.busyUntil].every(
-              Number.isFinite,
-            ) && validFieldMotion(f, tick),
+            [f.x, f.z, f.vx, f.vz, f.speed, f.arm, f.ran, f.busyUntil].every(Number.isFinite) &&
+            validMovement(f) &&
+            validFieldMotion(f, tick),
         ) &&
         runners.every(
           (r) =>
-            [r.along, r.pace, r.speed, r.quick ?? 1, r.from, r.touched, r.starts].every(
-              Number.isFinite,
-            ) &&
+            [r.along, r.pace, r.speed, r.from, r.touched, r.starts].every(Number.isFinite) &&
+            validMovement(r) &&
             validAside(r) &&
             validSlide(r, tick),
         ) &&

@@ -39,6 +39,35 @@ const live = () => {
 };
 
 describe("mid-play saves with physical movement", () => {
+  it.each(["runner", "fielder"] as const)(
+    "validates the %s's quickness and impact history",
+    (role) => {
+      const data = live();
+      const player = data[role];
+      delete player.quick;
+      delete player.pushed;
+      expect(openSaved(data.saved).ok).toBe(true);
+      const pushed = { since: 1, tick: 2, change: 1.1, push: [0.8, -0.7] };
+      const valid = { quick: 0.9, pushed };
+      Object.assign(player, valid);
+      expect(openSaved(data.saved).ok).toBe(true);
+      const broken = [
+        ...[null, 0, -1, Number.POSITIVE_INFINITY, NaN].map((quick) => ({ quick })),
+        { pushed: null },
+        { pushed: { ...pushed, since: NaN } },
+        { pushed: { ...pushed, tick: null } },
+        { pushed: { ...pushed, change: Infinity } },
+        ...[null, {}, [1], [1, 2, 3], ["x", 1], [1, NaN]].map((push) => ({
+          pushed: { ...pushed, push },
+        })),
+      ];
+      for (const patch of broken) {
+        Object.assign(player, valid, patch);
+        expect(openSaved(data.saved), JSON.stringify(patch)).toEqual({ ok: false, why: "damaged" });
+      }
+    },
+  );
+
   it("refuses a runner whose place beside his line is damaged", () => {
     const { saved, runner } = live();
     runner.aside = { x: 0.2, z: 0, vx: 0, vz: 0 };
