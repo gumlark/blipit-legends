@@ -1,4 +1,6 @@
+import { Card } from "@feat/careerStats/components/CareerCard/styles";
 import { PageContainer } from "@shared/components/PageLayout/styles";
+import { focusRing } from "@shared/utils/focusRing";
 import styled from "styled-components";
 
 export {
@@ -13,7 +15,12 @@ export {
   Th,
 } from "../../styles";
 
-export const PlayerCareerContainer = PageContainer;
+export const PlayerCareerContainer = styled(PageContainer)`
+  /* Keep the card’s dark ink on cream and the ring inside the scrolling table. */
+  ${Card} :is(button, [tabindex]):focus-visible {
+    outline-offset: -2px;
+  }
+`;
 
 /** Prev/Next navigation row. */
 export const NavRow = styled.div`
@@ -24,6 +31,7 @@ export const NavRow = styled.div`
 
 /** Prev/Next button. */
 export const NavBtn = styled.button`
+  ${focusRing}
   background: ${({ theme }) => theme.colors.bgSurfaceAlt};
   border: 1px solid ${({ theme }) => theme.colors.borderLog};
   color: ${({ theme }) => theme.colors.textLight};

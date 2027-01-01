@@ -1,3 +1,4 @@
+import { focusRing } from "@shared/utils/focusRing";
 import styled from "styled-components";
 
 export const Tip = styled.aside`
@@ -20,6 +21,7 @@ export const Text = styled.p`
   line-height: 1.5;
 
   a {
+    ${focusRing}
     position: relative;
     display: inline-block;
     color: ${({ theme }) => theme.colors.textLink};
