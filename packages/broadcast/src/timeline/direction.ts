@@ -257,9 +257,17 @@ const showLeadSlide = (draft: ScriptDraft, event: PitchEvent, contactAt: number,
   const down = actor.track.segments.find(
     (s) => isSlide(s.motion) && s.t0 <= touch && s.t1 >= touch,
   );
-  const back = touch + CATCH_SEEN;
-  if (!down || down.t0 < wide || back - wide < SHORTEST || back >= draft.revealAt) return;
-  draft.shot({ t: wide, kind: "infield_high", subject: actor.track.role });
+  if (!down) return;
+  const start = Math.min(down.t0, wide);
+  const back = Math.max(touch + CATCH_SEEN, start + SHORTEST);
+  if (back >= draft.revealAt) return;
+  // The return can beat the planned outfield cut. Once the ball is
+  // coming in, keep the slide and its outcome together on the infield.
+  for (let i = draft.shots.length - 1; i >= 0; i--) {
+    const shot = draft.shots[i];
+    if (shot.kind === "outfield_high" && shot.t >= start && shot.t < back) draft.shots.splice(i, 1);
+  }
+  draft.shot({ t: start, kind: "infield_high", subject: actor.track.role });
   return back;
 };
 

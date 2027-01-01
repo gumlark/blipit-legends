@@ -12,6 +12,7 @@ export const leadSlide = (
   const target = steps.find((step) => step.type === "threw");
   if (!target) return;
   return slides.find(
-    (slide) => slide.bag === target.to && slide.start >= target.tick && slide.contact !== undefined,
+    (slide) =>
+      slide.bag === target.to && slide.contact !== undefined && slide.contact >= target.tick,
   );
 };

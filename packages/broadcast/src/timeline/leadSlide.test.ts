@@ -26,7 +26,9 @@ it("follows the return to the runner sliding into its target", () => {
   expect(leadSlide("batter", [thrown], [hook])).toBe(hook);
   expect(leadSlide("batter", [], [hook])).toBeUndefined();
   expect(leadSlide("batter", [{ ...thrown, to: 2 }, thrown], [hook])).toBeUndefined();
-  expect(leadSlide("batter", [thrown], [{ ...hook, start: 285 }])).toBeUndefined();
+  const underway = { ...hook, start: 285 };
+  expect(leadSlide("batter", [thrown], [underway])).toBe(underway);
+  expect(leadSlide("batter", [thrown], [{ ...underway, contact: 291.99 }])).toBeUndefined();
   expect(leadSlide("batter", [thrown], [{ ...hook, contact: undefined }])).toBeUndefined();
 });
 
