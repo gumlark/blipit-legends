@@ -3,8 +3,8 @@ import { describe, expect, it } from "vitest";
 import { checkShortChases } from "./shortChase.testHelper";
 
 describe("whoever goes a few steps after a ball on the ground", () => {
-  // This and the other two-game file cover the original eleven pickups
-  // and two recoveries. Neither pair can cover a missing recovery in the other.
+  // Along with games 19 and 4, keep all eleven first pickups and both recoveries.
+  // A second recovery here cannot cover a missing recovery in game 4.
   const total = { first: 0, loose: 0 };
 
   it.each([2, 1])(
