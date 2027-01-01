@@ -112,6 +112,10 @@ Revision 30 settles the bases of everybody on a dead ball before the first runne
 
 Revision 31 has a batting helmet that fits: 2 cm narrower and closer behind the head, and so is the one under the catcher's and the plate umpire's regular mask. `physics/headgearPoints.ts` follows its shape, so a ball that only just met it can miss it, or come off it another way.
 
+Revision 33 records the checked-swing change in #989. Only a ball can lead to a request for help. The same seed can now produce a different call, count or runner outcome. A game saved in format 2 keeps its starting revision and records the new one in `continuedBy` when play resumes.
+
+Revision 34 on `next` adds player weight, footing and collisions to live plays. A change in the path to a base or the time a fielder gets there can change an out. Format 2 keeps the original plays and starting revision. Resuming a game adds 34 to `continuedBy` once, including for games from the earlier preview on revision 31.
+
 ### Saving
 
 `saveGame(running)` gives plain data that can be written after every pitch, or in the middle of a play. The positions kept for the picture (`tracks`) are left out, because they are far bigger than the rest. Once the game is over, `snapshot` is `null` and the box score remains.
