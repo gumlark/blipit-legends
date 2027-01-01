@@ -102,6 +102,7 @@ describe("DataUpgradeFailed", () => {
       "seasonGameWasLast",
       "battingProgress",
       "battingPractice",
+      "pitchingLessonDone",
       "broadcastIntroduced",
       "broadcastBanterHeard",
       "ballgame:import-started-at:33",

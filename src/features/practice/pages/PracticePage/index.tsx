@@ -6,7 +6,8 @@ import PageContainer from "@shared/components/PageLayout/PageContainer";
 import { stackedTitle } from "@shared/utils/mediaQueries";
 import { useNavigate } from "react-router";
 
-import { Batting, Content, Kinds, Lead, Pitching, Soon } from "./styles";
+import { pitchingStatus } from "../../pitchingStatus";
+import { Batting, Content, Kinds, Lead, Pitching } from "./styles";
 
 /** What there is to practice. */
 const PracticePage: React.FunctionComponent = () => {
@@ -16,7 +17,7 @@ const PracticePage: React.FunctionComponent = () => {
     <PageContainer data-testid="practice-page">
       <Content>
         <h1>Practice</h1>
-        <Lead>Batting is ready. Pitching is coming soon.</Lead>
+        <Lead>Take a swing or work on your pitches. Nothing here counts toward your stats.</Lead>
         <Kinds>
           <Batting aria-labelledby={`${id}-batting`}>
             <picture>
@@ -40,18 +41,19 @@ const PracticePage: React.FunctionComponent = () => {
           <Pitching aria-labelledby={`${id}-pitching`}>
             <div>
               <h2 id={`${id}-pitching`}>Pitching practice</h2>
-              <p>Take the mound yourself.</p>
+              <p id={`${id}-status`}>
+                <strong>{pitchingStatus}</strong>
+              </p>
+              <p>Draw pitches at targets in the bullpen.</p>
             </div>
-            {/* Named with its heading, or it would be read out as "Coming soon" alone. */}
-            <Soon
+            <PrimaryBtn
               type="button"
-              disabled
-              id={`${id}-soon`}
-              aria-labelledby={`${id}-pitching ${id}-soon`}
+              onClick={() => navigate("/practice/pitching")}
+              aria-describedby={`${id}-status`}
               data-testid="practice-pitching"
             >
-              <Icon name="lock" size={18} /> Coming soon
-            </Soon>
+              <Icon name="play" size={20} /> Start pitching
+            </PrimaryBtn>
           </Pitching>
         </Kinds>
       </Content>

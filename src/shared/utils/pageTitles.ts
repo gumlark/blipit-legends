@@ -16,6 +16,7 @@ export const PAGE_TITLES: Record<string, string> = {
   "/game/*": "Game Not Found",
   "/exhibition/new": "New Exhibition Game",
   "/practice": "Practice",
+  "/practice/pitching": "Pitching Practice",
   "/practice/batting": "Batting Practice",
   "/teams": "Manage Teams",
   "/teams/new": "Create a Team",

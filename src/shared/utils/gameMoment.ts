@@ -9,7 +9,7 @@ export type GameMoment =
   | "decision"
   | "break"
   | "over"
-  /** Batting practice, not paused. Nothing in it is saved. */
+  /** Practice, not paused. Nothing in it is saved. */
   | "practice";
 
 let moment: GameMoment | null = null;
