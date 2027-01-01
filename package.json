@@ -73,7 +73,7 @@
     "@dnd-kit/utilities": "^3.2.2",
     "@fontsource-variable/inter": "^5.2.8",
     "@fontsource/barlow-condensed": "^5.2.5",
-    "@gumlark/blipit-components": "0.13.2",
+    "@gumlark/blipit-components": "patch:@gumlark/blipit-components@npm%3A0.13.2#~/.yarn/patches/blipit-components-staging.patch",
     "@gumlark/blipit-core": "0.13.2",
     "@gumlark/blipit-physics": "0.13.2",
     "@gumlark/blipit-saves": "0.13.2",
