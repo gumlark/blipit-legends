@@ -16,7 +16,11 @@ The published branch began with the note below. The earlier code could not be re
 
 **#946 is a draft targeting `next`. Auto-merge stays off.** The owner authorized development on [#860](https://github.com/gumlark/blipit-legends/pull/860) before its merge. The first rebase uses [8427ca347](https://github.com/gumlark/blipit-legends/commit/8427ca347afdf0be6f12addb6d37a43107b7636d) with engine 34. [c88acf361](https://github.com/gumlark/blipit-legends/commit/c88acf361762a15e8ea9ebb07643c067eb57212b) then supplied the corrected tag test and the original ninth-inning throw. Revision 35 is provisional for this branch. All 28 commits were rebased on [be07b88b8](https://github.com/gumlark/blipit-legends/commit/be07b88b8297741993461531fb22958e5195d7f4), the verified merge of 8bc055731 into `next`. The merged engine remains at 34. It records which side of second a receiver covered and validates fielding orders. Both checks coexist with this branch’s optional pitcher workload and batter history. Coordinate version numbers, save continuation, replay and changes to movement with #1000 and #880.
 
-The current reference is [#1000 at 166959b31](https://github.com/gumlark/blipit-legends/commit/166959b316112759a9342b801e80c8024767839b), which adds camera and commentary work on top of #860. The engine stays at 34 on the reference and 35 on the draft. Compare both builds on the original six leagues. Before play, audit the effective inputs for all 240 games. Check the first 40 exports against be07b88b8 and bba1857c2, excluding only the source revision. Inspect any difference before pooling. Repeat the comparison with one league omitted at a time. The six leagues are too few for a precise estimate of rare outcomes.
+The measured reference was [#1000 at 166959b31](https://github.com/gumlark/blipit-legends/commit/166959b316112759a9342b801e80c8024767839b), with camera and commentary changes on top of #860. Engine 34 is the reference, and 35 is provisional on this draft. The [six-league comparison](#six-development-leagues-on-the-broadcast-follow-up) covers the input audit, the first 40 repeats and the effect of omitting each league. Six leagues give limited precision for rare outcomes.
+
+The [second rebase](https://github.com/gumlark/blipit-legends/compare/e83f3c01e0446770841e18012ad8d46515365444...0a6afffa49bca744385039b8335aef1bcea04104) replayed all 36 patches unchanged on [#1000 at e83f3c01e](https://github.com/gumlark/blipit-legends/commit/e83f3c01e0446770841e18012ad8d46515365444). The rebuilt season bundles for the reference and draft each matched their measured counterparts byte for byte after replacing the source revision labels. The season results carry over to this rebase. We checked the new broadcast work separately.
+
+The current game 1 provided two of the five required first pickups. At [98c933d8b](https://github.com/gumlark/blipit-legends/commit/98c933d8b8f708a016aefbdaa7f25ef6b2604891), the [short-chase checks](../packages/broadcast/src/regressions/shortChase.loose.integration.test.ts) also exercise the first baseman’s loose-ball recovery at event 4 and the five first pickups at 116, 249, 323, 349 and 351 from engine 34. All six packed plays retained the original recorded fields and tracks. Both live games still run. Raising the sampled soles made the first recovery fail with 1.20 seconds airborne against the 0.18-second limit. Removing that fault gave 15 passes across the two chase files, helmet and diving calls, including the winning run. The motion limits and timeouts are unchanged.
 
 Use development seeds 1–240 for preliminary work. Check workload and recovery, recognition after actual pitches from the same arm, command, contact quality, manager decisions and running. Compare matched games with the same physics, roster inputs and measurement code. Report misses by pitch family alongside launch, exit speed, extra-base hits, scoring and margins. Keep the full-season splitter correction below in view. Preserve #860's collision and replay checks. Reserve seeds 200001–202400 exclusively for the #860 and #880 comparison.
 
@@ -183,7 +187,64 @@ In 980 unblocked opportunities, the batter chose to go 186 times and reached thi
 
 On a fast turn the batter currently subtracts 0.20 seconds from the required margin. Count an allowance-dependent start only when the first unblocked fast read is on the bag, the runner immediately goes, and the time to spare would have failed the original margin. With zero or two outs, 31 such starts produced 21 touches, 12 triples and four tags on the return. Those starts occurred in every league. With one out, 16 starts produced five touches, three triples and seven tags. This subset indicates where the allowance influenced the initial decision. It does not tell us what the runner would choose a moment later.
 
-**Development experiment.** In a separate build, keep the rounding allowance only with one out, when a fly can still score the runner from third. Preserve the existing risk threshold for the first or last out. Compare opportunities and actual results in all six leagues against ec4702073. One out had the highest tag rate in the borderline cases, so retaining the allowance there could preserve a problem. Check for lost scoring, extra-base hits and tag outs after this single change. Leave the live rule alone unless the evidence supports changing it.
+#### One-out diagnostic
+
+A fly can score a runner from third with one out. The draft already asks a batter turning for third for a smaller safety margin with one out than with zero or two. Does it make sense to add the tag allowance only with one out?
+
+For this diagnostic, start from [ec4702073](https://github.com/gumlark/blipit-legends/commit/ec4702073e15c9328d32b99edc5dea5b950a2d88) and replace `rounding ? TAG : 0` with `rounding && view.outs === 1 ? TAG : 0` in the `need` calculation in [runnerBrain](../packages/engine/src/brains/run.ts). This changes the margin both on the bag and on later reads during the turn. It leaves the throw, tag, scoring and other decisions alone. The local trial used the same observers as the passive repeat and kept the parent revision label. It is a separate experiment, outside the PR’s gameplay code.
+
+**Decision. Keep the draft rule for now.** Applying the allowance only with one out reduced triples in all six leagues but increased tag outs from 11 to 17. The higher safety margin could make a runner turn back into a tag after already getting a good start. Test the decision to leave second separately from the decision to keep going before considering a replacement.
+
+All 240 seeds and effective fixture hashes matched both measured builds. The trial reused the same six development leagues and did not add any independent games. In 215 games every exported field matched the draft. The game summaries omit individual turns, so a change of mind can leave the export unchanged. Compare the first changed turn in each game to isolate the local effect before later lineups, pitches and outs can diverge.
+
+| Build | Outs | At second | Open | Fast turn |  Go | Past halfway | Touch third | Triple | Out near second | Out near third | Pull up |
+| ----- | ---: | --------: | ---: | --------: | --: | -----------: | ----------: | -----: | --------------: | -------------: | ------: |
+| Draft |    0 |       406 |  339 |       228 |  66 |           59 |          59 |     40 |               2 |              0 |       5 |
+| Draft |    1 |       411 |  324 |       220 |  65 |           55 |          54 |     35 |               6 |              1 |       4 |
+| Draft |    2 |       396 |  317 |       241 |  55 |           48 |          47 |     38 |               2 |              0 |       6 |
+| Trial |    0 |       410 |  344 |       230 |  50 |           41 |          41 |     28 |               5 |              0 |       4 |
+| Trial |    1 |       411 |  329 |       223 |  62 |           51 |          50 |     34 |               7 |              1 |       4 |
+| Trial |    2 |       391 |  315 |       239 |  45 |           41 |          39 |     32 |               4 |              0 |       2 |
+
+The trial had 988 unblocked chances, 157 attempts to go, 133 committed attempts and 130 touches of third. Of those touches the scorer credited 94 triples, 15 doubles, five singles and 16 errors. Third came at or after the cutoff for a routine mistake on 35 plays. Every triple earned three bases. Right field handled 66 first, center 17 and left 11. Sixteen of the 17 tags came near second. The one-out rule itself stayed the same, but the games produced different opportunities.
+
+In 35 games the turn records differed after excluding only the required margin. Compare the first such record in order. The game, outs, tick at second, first fielder, tick of the first fast read, position on or off the bag and predicted time to spare all matched in those 35 pairs. These are matched observations, with no claim about every movement in the earlier plays.
+
+- On 28 of those first changes, the draft’s margin allowed an immediate start that the trial declined. The trial stayed at second 27 times and broke later once. This avoided three tags and turned ten triples into doubles.
+- On the other seven, both left on the same tick. All seven reached third on the draft. The trial runners went 29–39% of the way, then six were tagged back near second and one pulled up. Six triples became doubles and one error remained an error. For example, in game 7 the batter went on tick 364 with 0.266 seconds to spare against margins of 0.05 and 0.25. At tick 523 the draft runner touched third while the trial runner was tagged on the return. The margin still mattered after the initial turn.
+
+The table below includes all plays, even after the first change. Tags count outs before touching third after trying to advance. Run change subtracts the draft from the trial.
+
+| Seeds   | #1000 triples | Draft triples | Trial triples | Run change per team | Draft tags | Trial tags |
+| ------- | ------------: | ------------: | ------------: | ------------------: | ---------: | ---------: |
+| 1–40    |             9 |            21 |            15 |              0.0000 |          1 |          2 |
+| 41–80   |            10 |            17 |            16 |             -0.1750 |          5 |          6 |
+| 81–120  |            16 |            22 |            18 |             -0.0125 |          1 |          1 |
+| 121–160 |            15 |            24 |            20 |              0.0750 |          3 |          5 |
+| 161–200 |            21 |            16 |            13 |             -0.0375 |          0 |          1 |
+| 201–240 |            15 |            13 |            12 |             -0.1500 |          1 |          2 |
+
+The following comparison uses the same paired league jackknife as above. All changes and omission ranges here compare the trial to the draft. Rate differences are percentage points. Only six leagues contribute, all previously used for development.
+
+| Measure        |  #1000 |  Draft | One out | Change from draft | Approx. 95% interval |    Omit one league |
+| -------------- | -----: | -----: | ------: | ----------------: | -------------------: | -----------------: |
+| Runs / team    |  4.625 |  4.556 |   4.506 |            -0.050 |     -0.126 to +0.026 |   -0.075 to -0.025 |
+| Triples / team |  0.179 |  0.235 |   0.196 |            -0.040 |     -0.059 to -0.020 |   -0.045 to -0.033 |
+| Doubles / team |  2.058 |  1.915 |   1.950 |            +0.035 |     +0.003 to +0.068 |   +0.025 to +0.043 |
+| HR / team      |  1.090 |  1.052 |   1.052 |             0.000 |     -0.026 to +0.026 |   -0.005 to +0.012 |
+| XBH / team     |  3.327 |  3.202 |   3.198 |            -0.004 |     -0.041 to +0.033 |   -0.018 to +0.010 |
+| Run SD         |  2.900 |  2.876 |   2.872 |            -0.004 |     -0.013 to +0.006 |   -0.006 to +0.001 |
+| One-run games  | 38.75% | 32.08% |  32.50% |             +0.42 |       -0.40 to +1.23 |      0.00 to +0.50 |
+| Wins by 5+     | 19.17% | 24.58% |  24.17% |             -0.42 |       -1.23 to +0.40 |      -0.50 to 0.00 |
+| Extra innings  | 10.42% |  9.58% |   8.75% |             -0.83 |       -1.87 to +0.20 |     -1.00 to -0.50 |
+| Hard contact   | 30.62% | 28.62% |  28.64% |             +0.02 |       -0.17 to +0.22 |     -0.04 to +0.08 |
+| K / PA         | 21.45% | 20.22% |  20.26% |             +0.04 |       -0.08 to +0.16 |     +0.01 to +0.09 |
+| BB / PA        |  8.73% |  9.03% |   8.91% |             -0.12 |       -0.18 to -0.05 |     -0.13 to -0.09 |
+| SLG            | 0.4220 | 0.4201 |  0.4187 |           -0.0014 |   -0.0039 to +0.0011 | -0.0021 to -0.0003 |
+
+The trial replaced 113 triples with 94, still well above the roughly 66 expected from the five-season MLB rate over 480 team-games. Doubles rose from 919 to 936. Both builds hit 505 homers, leaving 1,537 and 1,535 extra-base hits. Scoring moved closer to MLB, from 2,187 to 2,163 runs in total, but the already narrow distribution narrowed slightly. One-run games rose from 77 to 78, wins by five or more fell from 59 to 58 and extras fell from 23 to 21. The interval for the scoring change includes zero.
+
+The trial had 18,470 plate appearances and 8,208 misses on 30,715 non-bunt swings (26.72%). Misses by pitch were 2,305/9,724 four-seamers, 948/5,440 sinkers, 613/2,391 cutters, 791/2,620 curves, 2,307/6,701 sliders, 891/2,779 changeups and 353/1,060 splitters. Hits, strikeouts per team, AVG, OBP, average on balls in play, K/PA, doubles, steal success, runners stranded and shutout games still missed the raw bands. No limit changed. The trial leaves final calibration and validation closed.
 
 ### Development on the merged engine
 

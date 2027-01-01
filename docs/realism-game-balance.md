@@ -2,7 +2,7 @@
 
 ## Season balance on the solid-player branch
 
-**Preliminary work only.** [#946](https://github.com/gumlark/blipit-legends/pull/946) uses [#1000 at 166959b31](https://github.com/gumlark/blipit-legends/commit/166959b316112759a9342b801e80c8024767839b) for a matched 240-game development comparison after #860’s merge into `next` at [be07b88b8](https://github.com/gumlark/blipit-legends/commit/be07b88b8297741993461531fb22958e5195d7f4). The [development plan](closer-to-the-majors.md#development-on-the-solid-player-engine) keeps final calibration and validation closed until the full swing physics in #880 are on `next`. No season result is available yet for that combined engine.
+**Preliminary work only.** [#946](https://github.com/gumlark/blipit-legends/pull/946) used [#1000 at 166959b31](https://github.com/gumlark/blipit-legends/commit/166959b316112759a9342b801e80c8024767839b) for a matched 240-game development comparison after #860’s merge into `next` at [be07b88b8](https://github.com/gumlark/blipit-legends/commit/be07b88b8297741993461531fb22958e5195d7f4). The [development plan](closer-to-the-majors.md#development-on-the-solid-player-engine) keeps final calibration and validation closed until the full swing physics in #880 are on `next`. No season result is available yet for that combined engine. The [refresh onto e83f3c01e](closer-to-the-majors.md#development-on-the-solid-player-engine) reproduced both season bundles after substituting revision labels. The measurement uses the same six leagues throughout.
 
 ### Six paired leagues after the #1000 rebase
 
@@ -24,6 +24,8 @@ The [full comparison and uncertainties](closer-to-the-majors.md#six-development-
 | All misses           | 29.97% | 26.74% | 22.91% |
 
 Scoring fell by 0.069 per team. The approximate paired 95% interval spans −0.180 to +0.042. One-run games fell from 93 to 77 and wins by five or more rose from 46 to 59. Both moved closer to MLB across every leave-one-league-out comparison. The scoring spread stayed too narrow. Strikeouts, hard contact and homers fell. Total extra-base hits fell from 1,597 to 1,537 even as triples rose from 86 to 113. See the [turns at second](closer-to-the-majors.md#the-turn-at-second) for the distinction between trying for third, touching the bag and earning a triple.
+
+**The [one-out experiment](closer-to-the-majors.md#one-out-diagnostic) was rejected.** On the same 240 fixtures, keeping the tag allowance only with one out cut triples from 113 to 94 and runs per team from 4.556 to 4.506. Tags rose from 11 to 17. In seven matched turns the batter started for third at the same time in both builds. All seven made it on the draft. The trial produced six tags on the return and one pull-up. Separate the choice to start from the later decision to turn back before changing runner behavior.
 
 ### First 40 paired games with the merged movement changes
 
