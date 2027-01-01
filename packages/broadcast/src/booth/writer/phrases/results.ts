@@ -2,6 +2,17 @@ import type { BattedResult } from "@feat/gameplay/context/playEvents";
 
 export const OUT_AT_FIRST = "Out at first.";
 
+export const CARRIED = [
+  "{carrier} takes it himself at first. {outNumber}.",
+  "{carrier} gets the out himself at first.",
+];
+
+export const CARRIED_ALTERNATIVES = [
+  "They get the out at first. {outNumber}.",
+  "They get the out at first.",
+  "Out at the bag.",
+];
+
 /**
  * Calls made once the outcome is on the screen: the runners are in, so nothing here may still be
  * about to happen. Words that point at a place run on without a comma. A comma there made the

@@ -11,7 +11,8 @@ const calls = (
   event: PitchEvent,
   great: "stop" | null,
   recordings?: ClipLibrary,
-  fielder: "1B" | "3B" = "1B",
+  fielder: "1B" | "3B" | "P" = "1B",
+  style: "television" | "radio" = recordings ? "radio" : "television",
 ) => {
   const writer = createCommentaryWriter(undefined, recordings);
   writer.reset(event.before);
@@ -25,7 +26,7 @@ const calls = (
         event,
         presented: event.after,
         available: 6,
-        style: recordings ? "radio" : "television",
+        style,
         significance: 0.5,
         ball: { toward: third ? "left" : "right", fielder, great },
       })[0],
@@ -74,6 +75,30 @@ it("keeps the assisted call without saying the third baseman got up to throw fro
   expect(lines.join(" ")).not.toContain("he's up");
 });
 
+it("identifies the first baseman in Radio even on a ball deflected by the pitcher", async () => {
+  const event = await pitchAt(712, 252);
+  const out = event.recorded!.steps.find((s) => s.type === "out");
+  if (out?.type !== "out") throw Error("Missing force");
+  expect(out.out.credit).toEqual(["A2"]);
+  for (const call of calls(event, null, undefined, "1B", "radio")) {
+    expect(call.text).toMatch(/first baseman.*himself at first/i);
+    expect(call.text).not.toMatch(/throw/i);
+  }
+  const deflected = {
+    ...event,
+    recorded: {
+      ...event.recorded!,
+      steps: event.recorded!.steps.map((s) =>
+        s === out ? { ...out, out: { ...out.out, credit: ["P", "A2"] } } : s,
+      ),
+    },
+  };
+  for (const call of calls(deflected, null, undefined, "P", "radio")) {
+    expect(call.text).toMatch(/first baseman.*himself at first/i);
+    expect(call.text).not.toMatch(/pitcher|throw/i);
+  }
+});
+
 it("uses the recorded radio call and a truthful short call if the diving line is unavailable", async () => {
   const event = await pitchAt(8, 32);
   const manifest = readFileSync(repositoryPath("public/broadcast/booth/manifest.json"));
@@ -88,6 +113,15 @@ it("uses the recorded radio call and a truthful short call if the diving line is
     for (const other of calls(event, "stop", library)) {
       expect(other.text).toBe("Out at first.");
       expect(other.clips?.length).toBeGreaterThan(0);
+    }
+    const routine = await pitchAt(712, 252);
+    const short = calls(routine, null, library)[0];
+    expect(short.text).toBe("Out at first.");
+    await library.lost(short.clips![0], true);
+    for (const other of calls(routine, null, library)) {
+      expect(other.text).toMatch(/^(They get the out at first\.|Out at the bag\.)/);
+      expect(other.clips?.length).toBeGreaterThan(0);
+      expect(other.clips).not.toContain(short.clips![0]);
     }
   } finally {
     vi.unstubAllGlobals();

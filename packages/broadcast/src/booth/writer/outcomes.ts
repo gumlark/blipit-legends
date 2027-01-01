@@ -15,7 +15,7 @@ const outcomeBank = (event: PitchEvent, tokens: Tokens): readonly string[] => {
   const { result, outcome, endsGame, runs, recorded } = event;
   const walkOff = endsGame && event.battingTeam === 1 && runs > 0;
   if (walkOff) return result === "homerun" ? RES.WALK_OFF_HOMER : RES.WALK_OFF;
-  if (tokens.ifCarried !== undefined) return [RES.OUT_AT_FIRST];
+  if (tokens.ifCarried !== undefined) return RES.CARRIED;
   if (result === "walk") {
     if (outcome === "intentional_walk") return PITCH.INTENTIONAL_WALK;
     if (recorded?.call === "hitBatter")
@@ -40,11 +40,20 @@ export const drawOutcome = (
 ): string | null => {
   if (event.result === "strikeout" && buntAttempt(event) && !(event.endsGame && event.runs > 0))
     return buntCall(deck, event, maxSeconds);
+  const bank = outcomeBank(event, tokens);
+  if (bank === RES.CARRIED) {
+    const named = tokens.carrier ? deck.draw(bank, tokens, { maxSeconds, strict: true }) : null;
+    return (
+      named ??
+      deck.draw([RES.OUT_AT_FIRST], tokens, { maxSeconds }) ??
+      deck.draw(RES.CARRIED_ALTERNATIVES, tokens, { maxSeconds })
+    );
+  }
   const caughtOff = outOnFly(event);
   return (
     askedOut(deck, event, maxSeconds) ??
     (caughtOff && deck.draw(caughtOff, tokens, { maxSeconds })) ??
-    deck.draw(outcomeBank(event, tokens), tokens, {
+    deck.draw(bank, tokens, {
       maxSeconds,
       preferBatter:
         event.result === "double" || event.result === "triple" || event.result === "homerun",
