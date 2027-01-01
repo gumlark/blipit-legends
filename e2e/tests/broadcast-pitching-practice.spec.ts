@@ -2,7 +2,9 @@ import { expect, type Page, test } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 
-test.use({ hasTouch: true });
+import { enter3D, SOFTWARE_3D } from "../utils/helpers";
+test.use({ hasTouch: true, launchOptions: SOFTWARE_3D });
+test.describe.configure({ timeout: 180_000 });
 const axe = readFileSync(createRequire(__filename).resolve("axe-core/axe.min.js"), "utf8");
 async function audit(page: Page) {
   await page.evaluate(axe);
@@ -25,14 +27,18 @@ for (const [width, height] of [
     await page.setViewportSize({ width, height });
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(e.message));
+    await enter3D(page, { soundOff: true });
     await page.goto("/practice");
     await page.getByTestId("practice-pitching").click();
     const enter = page.getByRole("button", { name: "Enter bullpen" });
     await expect(enter).toBeVisible();
+    await expect(page.getByTestId("batter-stage")).toBeVisible();
     await audit(page);
     await page.getByLabel("Hitter’s team").selectOption({ index: 1 });
+    await expect(page.getByRole("button", { name: /^Hitter ·/ })).toBeVisible();
     await enter.click();
     const zone = page.getByRole("application", { name: "Draw a pitch" });
+    await expect(zone).toHaveAttribute("data-phase", "ready", { timeout: 90000 });
     await expect(zone).toBeFocused();
     await audit(page);
     await expect(page.getByText("Leave bullpen")).toBeInViewport({ ratio: 1 });
@@ -60,17 +66,22 @@ for (const [width, height] of [
       await page.mouse.move(end!.x, end!.y, { steps: 12 });
       await page.mouse.up();
     }
-    await expect(page.locator("main[data-practice-page] output")).toContainText("Shape");
+    await expect(page.locator("main[data-practice-page] output")).toContainText("Shape", {
+      timeout: 30000,
+    });
     await page.getByText("Skip lesson").click();
     await zone.press("1");
     await zone.press("ArrowRight");
     await page.keyboard.down("Space");
     await page.keyboard.up("Space");
-    await expect(page.locator("main[data-practice-page] output")).toContainText("Timing");
+    await expect(page.locator("main[data-practice-page] output")).toContainText("Timing", {
+      timeout: 30000,
+    });
     await page.getByText("Controls on left").click();
     await page.getByText("Leave bullpen").click();
     await expect(enter).toBeFocused();
     await enter.click();
+    await expect(zone).toHaveAttribute("data-phase", "ready", { timeout: 90000 });
     await expect(zone).toBeFocused();
     await expect(page.getByText("Skip lesson")).toHaveCount(0);
     expect(errors).toEqual([]);

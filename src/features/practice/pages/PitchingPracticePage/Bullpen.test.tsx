@@ -8,13 +8,20 @@ import type { TeamPlayer } from "@storage/types";
 
 import Bullpen from "./Bullpen";
 
+vi.mock("./useDelivery", () => ({
+  useDelivery: () => ({
+    phase: "ready",
+    ratio: 1,
+    play: (_pitch: unknown, done: () => void) => done(),
+  }),
+}));
 const report = vi.hoisted(() => ({ drew: vi.fn(), pitched: vi.fn() }));
 vi.mock("@feat/gameplay/context/playerBody", () => ({ heightOf: () => 183 }));
 vi.mock("./usePitchReport", () => ({ usePitchReport: () => ({ current: report }) }));
 vi.mock("../../utils/picks", () => ({ armOf: () => "R" }));
 vi.mock("./Lane", () => ({
-  default: ({ goal, side }: { goal: { radius: number }; side?: string }) => (
-    <circle data-testid="target" data-side={side} r={goal.radius} />
+  default: ({ goal }: { goal: { radius: number } }) => (
+    <circle data-testid="target" r={goal.radius} />
   ),
 }));
 
@@ -31,10 +38,9 @@ it("limits choices to the arsenal, rewards actual hits and cancels interrupted i
   const pitcher = { name: "Pitcher" } as TeamPlayer;
   render(
     <ThemeProvider theme={theme}>
-      <Bullpen game={game} pitcher={pitcher} hitter={hitter} leave={vi.fn()} />
+      <Bullpen saved={{}} game={game} pitcher={pitcher} hitter={hitter} leave={vi.fn()} />
     </ThemeProvider>,
   );
-  expect(screen.getByTestId("target")).toHaveAttribute("data-side", "L");
   const zone = screen.getByRole("application");
   const keys = within(screen.getByRole("navigation", { name: "Repertoire" })).getAllByRole(
     "button",

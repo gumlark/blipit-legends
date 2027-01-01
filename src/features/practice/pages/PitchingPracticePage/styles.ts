@@ -1,53 +1,10 @@
 import { mq } from "@shared/utils/mediaQueries";
 import styled from "styled-components";
 
-export const Options = styled.fieldset`
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 1.25rem;
-  border: 0;
-  margin: 1rem auto;
-  padding: 0;
-  min-width: 0;
-  max-width: 56rem;
-  & > div {
-    min-width: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 1rem;
-    background: ${({ theme }) => theme.colors.bgSurface};
-    border-radius: 1rem;
-    padding: 1rem;
-    align-self: start;
-  }
-  & > div:first-child {
-    max-height: 60dvh;
-    overflow: auto;
-  }
-  label {
-    display: grid;
-    gap: 0.4rem;
-  }
-  select {
-    width: 100%;
-    min-height: 44px;
-  }
-  h2,
-  p {
-    margin: 0;
-    overflow-wrap: anywhere;
-  }
-  ${mq.phone} {
-    grid-template-columns: minmax(0, 1fr);
-    & > div:first-child {
-      max-height: 40dvh;
-    }
-  }
-`;
 export const Court = styled.main<{ $left: boolean }>`
   display: flex;
   flex-direction: ${({ $left }) => ($left ? "row-reverse" : "row")};
-  background: #102e35;
+  background: #101a28;
   color: white;
   height: ${({ theme }) => theme.sizes.page};
   overflow: auto;
@@ -58,12 +15,15 @@ export const Court = styled.main<{ $left: boolean }>`
     place-items: center;
     grid-template-rows: minmax(0, 1fr);
     grid-template-columns: minmax(0, 1fr);
-    background: linear-gradient(#173e50, #306068 45%, #225344 45%);
+    position: relative; overflow:hidden; background:#101a28;
     min-height: 270px;
   }
-  svg {
+  >div >canvas, >div >svg {position:absolute;inset:0;width:100%;height:100%;}
+  >div >[role="alert"] {position:relative;z-index:2;}
+  >div >svg {
     display: block;
     touch-action: none;
+    filter:drop-shadow(0 1px 2px #08192c);
     user-select: none;
     width: 100%;
     height: 100%;
@@ -116,9 +76,9 @@ export const Court = styled.main<{ $left: boolean }>`
     min-width: 44px;
     padding: 0.4rem 0.65rem;
     border-radius: 0.65rem;
-    border: 1px solid #9abbbb;
+    border: 1px solid #8da6bd;
     color: white;
-    background: #19434b;
+    background: #20354a;
     font: inherit;
     cursor: pointer;
   }

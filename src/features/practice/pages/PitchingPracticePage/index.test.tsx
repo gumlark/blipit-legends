@@ -1,5 +1,4 @@
 import { loadGamePhysics } from "@feat/gameplay/engineAdapter/physics";
-import type PlayerList from "@shared/components/PlayerStage/PlayerList";
 import { useCustomTeams } from "@shared/hooks/useCustomTeams";
 import { fireEvent, render, screen } from "@testing-library/react";
 import type * as React from "react";
@@ -9,17 +8,25 @@ import { expect, it, vi } from "vitest";
 import type { TeamPlayer } from "@storage/types";
 import { makeTeam, rosterOf } from "@test/helpers/customTeams";
 
+import type BatterStage from "../../components/BatterStage";
 import type TeamPicker from "../../components/TeamPicker";
 import { stateFor } from "../../utils/matchup";
 import PitchingPracticePage from ".";
 
+vi.mock("@blipit/broadcast/components/BroadcastGate/useSavedLooks", () => ({
+  useSavedLooks: () => ({}),
+}));
+vi.mock("@shared/hooks/useMediaQuery", () => ({ useMediaQuery: () => true }));
+vi.mock("@shared/components/PlayerStage/usePlayerReport", () => ({
+  usePlayerReport: () => vi.fn(),
+}));
 vi.mock("@shared/hooks/useCustomTeams", () => ({ useCustomTeams: vi.fn() }));
 vi.mock("@shared/utils/rng", () => ({ generateFreshSeed: () => 123 }));
 vi.mock("@feat/gameplay/engineAdapter/physics", () => ({ loadGamePhysics: vi.fn() }));
 vi.mock("@feat/gameplay/engineAdapter/practice", () => ({
   practiceGame: () => ({ kinds: ["slider"] }),
 }));
-vi.mock("../../utils/matchup", () => ({ stateFor: vi.fn() }));
+vi.mock("../../utils/matchup", () => ({ stateFor: vi.fn(), looksOfBoth: () => ({}) }));
 vi.mock("@shared/components/PageLayout/PageContainer", () => ({
   default: ({ children }: React.PropsWithChildren) => <>{children}</>,
 }));
@@ -31,10 +38,14 @@ vi.mock("../../components/TeamPicker", () => ({
     </button>
   ),
 }));
-vi.mock("@shared/components/PlayerStage/PlayerList", () => ({
-  default: ({ groups, onChoose }: React.ComponentProps<typeof PlayerList>) => (
-    <button type="button" onClick={(event) => onChoose(groups[0]!.people.at(-1)!.id, event)}>
-      Choose last pitcher
+vi.mock("@shared/components/PlayerStage/PlayerSide", () => ({ default: () => null }));
+vi.mock("../../components/BatterStage", () => ({
+  default: ({ batters, pitching, onChoose }: React.ComponentProps<typeof BatterStage>) => (
+    <button
+      type="button"
+      onClick={() => onChoose(pitching ? batters.at(-1)!.id : batters[2]!.id, "arrow")}
+    >
+      {pitching ? "Choose last pitcher" : "Choose third hitter"}
     </button>
   ),
 }));
@@ -78,8 +89,11 @@ it("keeps both selections after a failed load and clears the hitter on request",
   fireEvent.click(screen.getByText("Choose second team"));
   fireEvent.click(screen.getByText("Choose last pitcher"));
   fireEvent.change(screen.getByLabelText("Hitter’s team"), { target: { value: teams[0]!.id } });
-  fireEvent.change(screen.getByLabelText("Hitter"), { target: { value: hitter.id } });
+  fireEvent.click(screen.getByText("Choose third hitter"));
+  fireEvent.click(screen.getByText(/^Pitcher ·/));
+  expect(screen.getByText("Choose last pitcher")).toBeVisible();
   const enter = () => fireEvent.click(screen.getByText("Enter bullpen"));
+  vi.mocked(stateFor).mockClear();
   vi.mocked(loadGamePhysics).mockRejectedValueOnce(Error("offline"));
   enter();
   expect(await screen.findByRole("alert")).toHaveTextContent("Try again");

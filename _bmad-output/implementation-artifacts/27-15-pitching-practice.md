@@ -18,3 +18,9 @@
 - Additional unit coverage exercises the setup retry, empty rosters, target and trace markers, visibility and cleanup. All four additional cases passed on Node 24. The draft unit job had 81.93% line and statement coverage before these tests, below the unchanged 82% limit.
 - Isolated headless Chromium on Windows, one worker with Vite, passed the three pitching flows at 1280×800, 390×844 and 740×360 and both enlarged-text keyboard navigation flows at 320 and 1280. Axe returned no WCAG A/AA violations on the tested screens. The browser run used the installed headless shell, not the CI image. No visual baselines changed.
 - First and returning screenshots exposed an exit below the fold in landscape. Moved it beside the pitcher, restored the top of the controls on each throw and verified the exit fits all three viewports. Repeated the three browser flows, six pitching page tests and changed-file lint successfully.
+
+## 3D revision
+
+The browser results above cover the original diagram. The new setup uses batting practice’s PlayerStage and desktop PlayerSide for both selections. Pitchers wear a glove and show velocity, control, movement and their engine repertoire. The optional hitter uses the lineup and bench. Both controls use the existing player choice report.
+
+The picture uses the broadcast scene and a taken pitch translated into the home bullpen. The pitcher, catcher and optional hitter use the saved uniforms and bodies. Only the aiming and feedback marks are drawn over the picture. Reduced motion keeps the camera at the plate. No renderer, simulation, storage or report schema changes. Check real phones, screen readers and real GPU performance separately.

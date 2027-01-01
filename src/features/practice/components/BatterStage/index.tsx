@@ -21,10 +21,12 @@ import { teamShirtNumbers } from "@shared/utils/teamShirtNumbers";
 import type { TeamPlayer, TeamWithRoster } from "@storage/types";
 
 import { factsOf } from "../../utils/batterFacts";
-import { batterGroups } from "./batterGroups";
+import { armOf } from "../../utils/picks";
+import { batterGroups, pitchingFacts } from "./batterGroups";
 import { Load, Still } from "./styles";
 
 interface Props {
+  pitching?: boolean;
   team: TeamWithRoster;
   batters: readonly TeamPlayer[];
   batter: TeamPlayer;
@@ -32,7 +34,13 @@ interface Props {
 }
 
 /** The batter in the team's uniform, to turn around, and the way to everybody else who bats. */
-const BatterStage: React.FunctionComponent<Props> = ({ team, batters, batter, onChoose }) => {
+const BatterStage: React.FunctionComponent<Props> = ({
+  team,
+  batters,
+  batter,
+  onChoose,
+  pitching = false,
+}) => {
   const isDesktop = useMediaQuery(mq.desktop);
   const [canShow3D] = React.useState(canRun3D);
   const [defer3D] = React.useState(savesData);
@@ -41,7 +49,7 @@ const BatterStage: React.FunctionComponent<Props> = ({ team, batters, batter, on
   const { id, name, city = "", logo, jersey, abbreviation = "" } = team;
   const colors = teamColorsOf(team);
   const numbers = teamShirtNumbers(team);
-  const { short, about } = factsOf(batter);
+  const { short, about } = pitching ? pitchingFacts(batter) : factsOf(batter);
   const place = batters.indexOf(batter);
   const where = `${place + 1} of ${batters.length}`;
   /** After the last one comes the first again. */
@@ -52,8 +60,8 @@ const BatterStage: React.FunctionComponent<Props> = ({ team, batters, batter, on
     lastName: surnameOf(one.name),
     number: `${numbers.get(one.id) ?? ""}`,
     look: factsOf(one).look,
-    holds: "bat",
-    side: one.handedness === "L" ? "L" : "R",
+    holds: pitching ? "glove" : "bat",
+    side: pitching ? armOf(one) : one.handedness === "L" ? "L" : "R",
   });
 
   // Only a desktop shows everybody's face all the time. Without a look there is no face of theirs.
@@ -82,7 +90,7 @@ const BatterStage: React.FunctionComponent<Props> = ({ team, batters, batter, on
   );
   return (
     <PlayerStage
-      aria-label="Batter"
+      aria-label={pitching ? "Pitcher" : "Batter"}
       data-testid="batter-stage"
       picture={
         shows3D ? (
@@ -91,7 +99,7 @@ const BatterStage: React.FunctionComponent<Props> = ({ team, batters, batter, on
             abbreviation={(abbreviation.trim() || "BL").toUpperCase()}
             logo={{ id, name, city, colors, logo, jersey }}
             players={[uniformed(batter)]}
-            label={`${batter.name} with a bat, in the home uniform`}
+            label={`${batter.name} with a ${pitching ? "glove" : "bat"}, in the home uniform`}
             shot="whole"
             site="home"
             focusOnLoad={defer3D}
@@ -109,7 +117,7 @@ const BatterStage: React.FunctionComponent<Props> = ({ team, batters, batter, on
         name: batter.name,
         facts: `${short}, ${where}`,
         wideFacts: `${about}, ${where}`,
-        groups: batterGroups(team),
+        groups: batterGroups(team, pitching),
         onChoose,
         previous: neighbor(-1),
         next: neighbor(1),

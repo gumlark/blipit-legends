@@ -1,28 +1,46 @@
 import * as React from "react";
 
+import { useSavedLooks } from "@blipit/broadcast/components/BroadcastGate/useSavedLooks";
 import {
   customTeamToDisplayName,
   validateCustomTeamForGame,
 } from "@feat/customTeams/adapters/customTeamAdapter";
 import { PlayBallButton, Select } from "@feat/exhibition/styles";
+import { GamePlaceProvider } from "@feat/gameplay/context/gamePlace";
 import { loadGamePhysics } from "@feat/gameplay/engineAdapter/physics";
 import { type PracticeGame, practiceGame } from "@feat/gameplay/engineAdapter/practice";
 import CouldNotRead from "@shared/components/CouldNotRead";
 import Icon from "@shared/components/Icon";
 import PageContainer from "@shared/components/PageLayout/PageContainer";
-import PlayerList from "@shared/components/PlayerStage/PlayerList";
+import type { ChosenBy } from "@shared/components/PlayerStage";
+import PlayerSide from "@shared/components/PlayerStage/PlayerSide";
+import { usePlayerReport } from "@shared/components/PlayerStage/usePlayerReport";
 import { useCustomTeams } from "@shared/hooks/useCustomTeams";
+import { useMediaQuery } from "@shared/hooks/useMediaQuery";
+import { mq } from "@shared/utils/mediaQueries";
 import { generateFreshSeed } from "@shared/utils/rng";
 import { useNavigate } from "react-router";
 
 import type { TeamPlayer } from "@storage/types";
 
+import BatterStage from "../../components/BatterStage";
+import { batterGroups, pitchingFacts } from "../../components/BatterStage/batterGroups";
 import TeamPicker from "../../components/TeamPicker";
-import { stateFor } from "../../utils/matchup";
-import { armOf, battersOf, canPractice } from "../../utils/picks";
-import { Back, Head } from "../BattingPracticePage/styles";
+import { factsOf } from "../../utils/batterFacts";
+import { looksOfBoth, stateFor } from "../../utils/matchup";
+import { battersOf, canPractice } from "../../utils/picks";
+import {
+  Back,
+  Choices,
+  Head,
+  InReach,
+  Ratings,
+  Settings,
+  Setup,
+} from "../BattingPracticePage/styles";
 import Bullpen from "./Bullpen";
-import { Options } from "./styles";
+
+const PLACE = { leadsTo: "home", attendance: { seed: 27, share: 0.03 } } as const;
 
 interface Round {
   game: PracticeGame;
@@ -51,6 +69,37 @@ export default function PitchingPracticePage() {
   const other = teams.find((t) => t.id === opponent);
   const hitters = other ? battersOf(other) : [];
   const hitter = hitters.find((p) => p.id === batter) ?? hitters[0];
+  const savedLooks = useSavedLooks([other?.id ?? team?.id ?? "", team?.id ?? ""]);
+  const looks = React.useMemo(
+    () => savedLooks && team && { ...savedLooks, ...looksOfBoth(savedLooks, other ?? team) },
+    [savedLooks, team, other],
+  );
+  const desktop = useMediaQuery(mq.desktop);
+  const [editHitter, setEditHitter] = React.useState(false);
+  const batting = Boolean(editHitter && other && hitter);
+  const selected = batting ? hitter : pitcher;
+  const roster = batting ? other : team;
+  const report = usePlayerReport("practice");
+  const choose = (id: string, by: ChosenBy) => {
+    report(by);
+    (batting ? setBatter : setPlayer)(id);
+  };
+  const repertoire = React.useMemo(() => {
+    if (!team || !pitcher) return [];
+    try {
+      return practiceGame(
+        stateFor({
+          team,
+          battingTeam: team,
+          pitcherId: pitcher.id,
+          batterId: team.roster.lineup[0]!.id,
+        }),
+        0,
+      ).kinds;
+    } catch {
+      return [];
+    }
+  }, [team, pitcher]);
   async function start() {
     if (!team || !pitcher) return;
     setBusy(true);
@@ -72,15 +121,18 @@ export default function PitchingPracticePage() {
       setBusy(false);
     }
   }
-  if (round)
+  if (round && looks)
     return (
-      <Bullpen
-        {...round}
-        leave={() => {
-          setRound(null);
-          requestAnimationFrame(() => button.current?.focus());
-        }}
-      />
+      <GamePlaceProvider value={PLACE}>
+        <Bullpen
+          {...round}
+          saved={looks}
+          leave={() => {
+            setRound(null);
+            requestAnimationFrame(() => button.current?.focus());
+          }}
+        />
+      </GamePlaceProvider>
     );
   return (
     <PageContainer data-testid="pitching-practice-page">
@@ -100,62 +152,99 @@ export default function PitchingPracticePage() {
             </button>
           </p>
         )}
-        {team && pitcher && (
-          <Options aria-label="Pitching setup" disabled={busy}>
-            <div>
-              <TeamPicker teams={teams} team={team} onTeam={setTeam} />
-              <PlayerList
-                groups={[
-                  {
-                    title: "Pitchers",
-                    people: pitchers.map((p) => ({
-                      id: p.id,
-                      name: p.name,
-                      detail: armOf(p) === "L" ? "Left-handed" : "Right-handed",
-                      aside: [p.position ?? "P"],
-                      face: <Icon name="teams" size={24} />,
-                    })),
-                  },
-                ]}
-                chosen={pitcher.id}
-                onChoose={setPlayer}
+        {team && pitcher && selected && roster && (
+          <Setup>
+            <BatterStage
+              team={roster}
+              batters={batting ? hitters : pitchers}
+              batter={selected}
+              pitching={!batting}
+              onChoose={choose}
+            />
+            {desktop && (
+              <PlayerSide
+                groups={batterGroups(roster, !batting)}
+                chosen={selected.id}
+                onChoose={(id) => choose(id, "list")}
               />
-            </div>
-            <div>
-              <h2>{pitcher.name}</h2>
-              <label>
-                Hitter’s team
-                <Select value={other?.id ?? ""} onChange={(e) => setOpponent(e.target.value)}>
-                  <option value="">No hitter</option>
-                  {teams.map((t) => (
-                    <option key={t.id} value={t.id}>
-                      {customTeamToDisplayName(t)}
-                    </option>
-                  ))}
-                </Select>
-              </label>
-              {hitter && (
+            )}
+            <Settings>
+              <Ratings>
+                {(batting ? factsOf(selected) : pitchingFacts(selected)).ratings.map(
+                  ([key, value]) => (
+                    <li key={key}>
+                      {key} <strong>{value}</strong>
+                    </li>
+                  ),
+                )}
+              </Ratings>
+              {repertoire.length > 0 && (
+                <p>
+                  <strong>{pitcher.name}</strong> · {repertoire.join(" · ")}
+                </p>
+              )}
+              <Choices>
+                <TeamPicker
+                  teams={teams}
+                  team={team}
+                  onTeam={(id) => {
+                    setTeam(id);
+                    setEditHitter(false);
+                  }}
+                />
                 <label>
-                  Hitter
-                  <Select value={hitter.id} onChange={(e) => setBatter(e.target.value)}>
-                    {hitters.map((h) => (
-                      <option key={h.id} value={h.id}>
-                        {h.name}
+                  Hitter’s team
+                  <Select
+                    value={other?.id ?? ""}
+                    onChange={(e) => {
+                      setOpponent(e.target.value);
+                      setEditHitter(Boolean(e.target.value));
+                    }}
+                  >
+                    <option value="">No hitter</option>
+                    {teams.map((t) => (
+                      <option key={t.id} value={t.id}>
+                        {customTeamToDisplayName(t)}
                       </option>
                     ))}
                   </Select>
                 </label>
+              </Choices>
+              {hitter && (
+                <Choices>
+                  <PlayBallButton
+                    type="button"
+                    aria-pressed={!batting}
+                    onClick={() => setEditHitter(false)}
+                  >
+                    Pitcher · {pitcher.name}
+                  </PlayBallButton>
+                  <PlayBallButton
+                    type="button"
+                    aria-pressed={batting}
+                    onClick={() => setEditHitter(true)}
+                  >
+                    Hitter · {hitter.name}
+                  </PlayBallButton>
+                </Choices>
               )}
               <p>
                 Draw a pitch to the target. The hitter watches. Nothing counts toward a game or
                 anyone’s stats.
               </p>
-              <PlayBallButton type="button" ref={button} onClick={start}>
-                {busy ? "Opening…" : "Enter bullpen"}
-              </PlayBallButton>
+              <InReach>
+                <PlayBallButton
+                  disabled={busy || !looks}
+                  type="button"
+                  ref={button}
+                  onClick={start}
+                >
+                  {busy ? "Opening…" : "Enter bullpen"}
+                </PlayBallButton>
+              </InReach>
               {error && <p role="alert">Couldn’t open the bullpen. Try again.</p>}
-            </div>
-          </Options>
+            </Settings>
+          </Setup>
         )}
       </main>
     </PageContainer>

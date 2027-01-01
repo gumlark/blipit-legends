@@ -13,6 +13,18 @@ import { makeTeam, rosterOf } from "@test/helpers/customTeams";
 import { stateFor } from "../../utils/matchup";
 import PitchingPracticePage from ".";
 
+vi.mock("./useDelivery", () => ({
+  useDelivery: () => ({
+    phase: "ready",
+    ratio: 1,
+    play: (_pitch: unknown, done: () => void) => done(),
+  }),
+}));
+vi.mock("@blipit/broadcast/components/BroadcastGate/useSavedLooks", () => ({
+  useSavedLooks: () => ({}),
+}));
+vi.mock("@shared/hooks/useMediaQuery", () => ({ useMediaQuery: () => true }));
+vi.mock("@blipit/broadcast/support", () => ({ canRun3D: () => false }));
 vi.mock("@shared/hooks/useCustomTeams", () => ({ useCustomTeams: vi.fn() }));
 vi.mock("@shared/utils/analytics", async (load) => ({
   ...(await load<object>()),
