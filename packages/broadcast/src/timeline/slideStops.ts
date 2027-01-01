@@ -24,7 +24,13 @@ export const slideStops = (
     // The first free tick can be followed by a wait for the ball to get away.
     const last = Math.max(Math.ceil(slide.retouch ?? slide.contact), slide.points.at(-1)?.[0] ?? 0);
     const free = zero + (last + 1) / TICKS;
-    const waited = way.findLast(({ t, at }) => t >= free && distance(at, BASES[bag]) < 0.05);
-    return [{ slide, bag, arrive, leave: waited?.t ?? free }];
+    let leave = free;
+    for (const { t, at } of way) {
+      if (t < free) continue;
+      // A later return belongs to the next leg of the run.
+      if (distance(at, BASES[bag]) >= 0.05) break;
+      leave = t;
+    }
+    return [{ slide, bag, arrive, leave }];
   });
 };

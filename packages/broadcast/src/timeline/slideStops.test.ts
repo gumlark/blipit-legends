@@ -41,6 +41,31 @@ it("splits a run at each earlier slide and keeps the wait for a loose throw", ()
   ]);
 });
 
+it.each([
+  { waits: true, leave: 3.7 },
+  { waits: false, leave: 3.52 },
+])("keeps the first departure when he returns to second (waits: $waits)", ({ waits, leave }) => {
+  const stops = slideStops(
+    [second],
+    "A1",
+    2,
+    [
+      { t: 3.5, at: [-0.2, -38.6] },
+      ...(waits
+        ? [
+            { t: 3.6, at: SECOND },
+            { t: 3.7, at: SECOND },
+          ]
+        : []),
+      { t: 3.8, at: [-0.2, -38.6] },
+      { t: 4.5, at: SECOND },
+      { t: 5, at: [-1, -37.8] },
+    ],
+    0,
+  );
+  expect(stops).toEqual([{ slide: second, bag: 1, arrive: 3.21, leave }]);
+});
+
 it("waits through a retouch and leaves the final slide to the last leg", () => {
   const back = {
     ...second,
