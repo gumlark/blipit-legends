@@ -4,6 +4,10 @@
 
 **Preliminary work only.** [#946](https://github.com/gumlark/blipit-legends/pull/946) is based on #860’s merge into `next` at [be07b88b8](https://github.com/gumlark/blipit-legends/commit/be07b88b8297741993461531fb22958e5195d7f4). The [development plan](closer-to-the-majors.md#development-on-the-solid-player-engine) keeps final calibration and validation closed until the full swing physics in #880 are on `next`. No season result is available yet for that combined engine.
 
+### First 40 paired games with the merged movement changes
+
+The [one-league comparison](closer-to-the-majors.md#development-on-the-merged-engine) used development games 1–40. The first rebased draft cut misses from 30.09% to 23.72% but cut hard contact from 31.67% to 22.77%. Home runs fell from 82 to 47 and scoring fell from 4.54 to 3.49 runs a team. The correction to the late read recovered hard contact on fixed swings at the cost of more misses. Keep the existing limits until the combined engine has been measured.
+
 ### Why the first reconstruction was rejected
 
 [Calibration A](closer-to-the-majors.md#first-reconstruction-calibration-only) used the same 240 games on each build, seeds 1–240 across six generated leagues. In every league the hitters scored fewer runs and hit fewer home runs. Fewer swings missed, but hard contact fell from 30.67% to 23.60%. The spread in team scores also narrowed. [Retrosheet](https://www.retrosheet.org/gamelogs/index.html) supplied the 12,148 regular-season game logs for 2022–26. Those real teams provide a benchmark for the distribution. The paired inputs apply only to the two simulated builds.

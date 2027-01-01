@@ -26,7 +26,7 @@ The initial independent code review identified the issues above. Revisit those f
 
 ### First checks after the rebase
 
-The first checks on #860’s merged engine passed 223 of 223 tests in one worker. The 196 engine tests covered pitching and workload, older saves, the receiver’s side of second, turns back to a bag, and the order of the shoe touching down and the runner being knocked over. Twenty broadcast and seven app tests passed, including the three live throw controls. This is a regression check. Only the development comparison below can show how scoring changed in those games.
+The first checks on #860’s merged engine passed 223 of 223 tests in one worker. The 196 engine tests covered pitching and workload, older saves, the receiver’s side of second, turns back to a bag, and the order of the shoe touching down and the runner being knocked over. Twenty broadcast and seven app tests passed, including the three live throw controls. This is a regression check. The development comparison below measures scoring separately.
 
 The simplified bat aimed lower on a power swing but still transferred energy best at the same angle. The original strategy check measured 3.575% hard, high drives per at-bat for Power versus 3.675% for another approach. Matching the same point on the ball confirmed that changing the bat path had no effect on exit speed there. The point of best contact now follows the upward path. The original strategy check passed, including the cost in strikeouts. This check uses the simplified bat. The full-physics scoring and home run comparison remains open.
 
@@ -35,6 +35,50 @@ A manager also mistook a leadoff double for a new half with the automatic runner
 The first run passed 85 of 88 focused checks. The two broadcast failures involved 860068/292 and 1092. Both controlled outfield returns, 1039 and 1092, now start from the original contacts on 8427ca347. Diverting their returns toward second broke both tests. One lost the strike on the runner and the other lost the advance. The outfielders, throws, impacts and runners are still simulated.
 
 Game 860068 now has two live checks beginning at contact. In event 150, H9 steps aside and touches first at tick 222 as a run scores. In event 292, the shortstop fields at tick 99 and throws at 138. The throw hits H1 at 188 and the first baseman recovers it at 198 before the out. Every recorded position and step in the second play matched the original. The current game also runs in full to check any new strikes on runners. These checks establish the fielding response. Pitch selection and the resulting contacts can differ from the original game.
+
+### Development on the merged engine
+
+The first 40 games on [next](https://github.com/gumlark/blipit-legends/commit/be07b88b8297741993461531fb22958e5195d7f4) and [the initial rebase](https://github.com/gumlark/blipit-legends/commit/6b07db2ca0bef37feacde92b676e0b25b4b5ff3c) used full app physics with tracks off. Use the export commands below with the corresponding revision and `1 40 original`. The input digest was `ad112c552191…` on both. The same eight distinct rosters supplied different batting orders and defenses and 40 distinct starters. The original schedule has 40 distinct seeds and ordered fixtures, 28 pairs, 12 reverse fixtures and four repeat starter matchups. The exports agreed on every seed and setup hash. Counts below cover 40 games, 80 team scores and the displayed opportunities. With one league there is no independent league-level interval. Keep these results out of validation.
+
+| Measure                                   |    next, be07b88b8 |    Draft, 6b07db2ca |
+| ----------------------------------------- | -----------------: | ------------------: |
+| Runs / team                               |  363 / 80 = 4.5375 |   279 / 80 = 3.4875 |
+| SD of team runs                           |              2.979 |               2.465 |
+| One run / five or more / extras           |         16 / 7 / 3 |         12 / 11 / 9 |
+| Mean margin / shutouts                    |          2.725 / 5 |           2.925 / 4 |
+| AVG / OBP / SLG                           | .259 / .335 / .420 |  .234 / .315 / .339 |
+| Hits / doubles / triples / homers         | 697 / 169 / 9 / 82 | 636 / 119 / 12 / 47 |
+| Strikeouts / PA                           |         662 / 3060 |          601 / 3067 |
+| Walks / PA                                |         280 / 3060 |          295 / 3067 |
+| Steals / caught / double plays            |       57 / 14 / 59 |         54 / 9 / 53 |
+| Pitchers / starter outs / starter pitches |  318 / 1322 / 7116 |   302 / 1409 / 7365 |
+| Exit speed (mph)                          |              87.76 |               85.97 |
+| At least 95 mph                           |         655 / 2068 |          485 / 2130 |
+| Below 10°                                 |         957 / 2068 |         1142 / 2130 |
+| Misses / non-bunt swings                  |        1563 / 5194 |         1218 / 5135 |
+| Four-seam                                 |         478 / 1671 |          317 / 1666 |
+| Sinker                                    |          220 / 840 |           102 / 785 |
+| Cutter                                    |          115 / 464 |            95 / 474 |
+| Curveball                                 |          149 / 456 |           120 / 442 |
+| Slider                                    |         405 / 1144 |          387 / 1144 |
+| Changeup                                  |          169 / 543 |           158 / 538 |
+| Splitter                                  |            27 / 76 |             39 / 86 |
+
+Fewer misses came with more grounders and weaker hits. Runs and homers fell again even with the integrated movement fixes. The narrower sample improved some margins but had nine extra-inning games. Neither the splitter sample nor a single league establishes a new acceptance band.
+
+#### Isolating the late read
+
+Repeat the same 3,360 committed swings for each rule. Use `diceFor(seed, pitchNo)` for 1–40 and 1–84 respectively. Cycle through four-seam, sinker, cutter, slider, curveball, changeup and splitter. Use right-handed hitters on odd seeds and right-handed pitchers when the seed modulo four is zero or one. Use zero ratings, a fresh arm, center target, no prior pitches, `guessArrival`, a balanced unprotected swing with no strikes, and `sweptSwingAt` with app physics. Only the residual location error after the second look changes. Verify the flight apart from `tracked` and the swing time are identical. Count launches classed as `ball` before fielding. Hard means at least 95 mph. The last column adds a 10–35° angle requirement.
+
+| Late error multiplier                                        | Misses | Launches | Hard | Hard at 10–35° |
+| ------------------------------------------------------------ | -----: | -------: | ---: | -------------: |
+| Original error alone                                         |    997 |     1730 |  460 |            247 |
+| Initial draft, 18% of individual error                       |    833 |     1729 |  347 |            144 |
+| Smaller of those two multipliers                             |    785 |     1873 |  478 |            256 |
+| Original error times pitch factor                            |    951 |     1762 |  480 |            254 |
+| Revised, 82% of individual error and neutral splitter factor |    928 |     1780 |  464 |            238 |
+
+For the 2,159 swings where `stillWrong` was below one, the initial draft lost 124 hard launches (447 to 323). The other 1,201 gained only 11 (13 to 24). Capping the error removes pitch differences on accurate reads. Simple scaling removes the softening of both extremes. The revised rule keeps more of the initial read and a small adjustment toward the typical error. It also removes the extra splitter penalty in light of the full-season data. Hard launches in the two groups came to 448 and 16. The gain cost 95 additional misses versus the initial draft. These are controlled swings with equal pitch counts, so they cannot establish the strikeout rate, home runs or scoring in games.
 
 ### Release hold and larger comparison
 
@@ -216,7 +260,7 @@ Checking the original 121 IDs first gave all 35,716 pitches, 413 held tips and *
 | Splitter  |       3,848 / 11,762 | 32.72% |       3,967 / 12,064 | 32.88% |
 | All types |     77,648 / 338,906 | 22.91% |     78,116 / 337,689 | 23.13% |
 
-There were 714,483 pitches in 2026 and 710,084 in 2025. Held tips (7,514 and 7,303) count as contact. **Reverse the earlier splitter recommendation.** The 121-game sample suggested 38.51%. Both full seasons favor master’s 32.73% over A’s 35.65%. On resumption, test removing the extra difficulty assigned to the splitter and check it in fresh gameplay. Six other types are closer on A in this calibration.
+There were 714,483 pitches in 2026 and 710,084 in 2025. Held tips (7,514 and 7,303) count as contact. **Reverse the earlier splitter recommendation.** The 121-game sample suggested 38.51%. Both full seasons favor master’s 32.73% over A’s 35.65%. The new late read removes that extra difficulty. Verify its effect over a fresh season. Six other types are closer on A in this calibration.
 
 Of 124,620 in-play calls in 2026, 124,052 had known exit speed (88.03 mph average, 38.71% at least 95 mph). Of 124,122 with angle recorded, 43.54% were below 10 degrees. These field definitions can include bunts and omit caught fouls. The engine excludes bunts and includes caught fouls. Use these numbers as diagnostics.
 
