@@ -17,6 +17,7 @@ import {
   type BatPhysics,
   crossingFirst,
   distance,
+  fallOf,
   FIRST_TOUCH,
   isOnBag,
   LEG,
@@ -25,7 +26,6 @@ import {
   REACH,
   reachForTag,
   runnerSpot,
-  slidePoint,
   TICKS,
   touchRunner,
 } from "../physics";
@@ -44,7 +44,7 @@ export interface Arrival {
 
 export interface FieldClock {
   previous: Map<FielderNow, GroundSpot>;
-  starts: Map<RunnerNow, number>;
+  starts: Map<RunnerNow, { along: number; spot: GroundSpot; pace: number }>;
   slides?: Map<RunnerNow, NonNullable<RunnerNow["slide"]>>;
   unprotected?: Map<RunnerNow, number>;
   arrivals: Arrival[];
@@ -83,11 +83,15 @@ export const fieldClock = (play: LivePlay): FieldClock | undefined => {
       return;
   }
   const clock: FieldClock = { previous: new Map(), starts: new Map(), arrivals: [], possession: 0 };
-  for (const r of play.runners)
-    if (r.slide && r.done === null) {
+  for (const r of play.runners) {
+    if (r.done !== null) continue;
+    // Save the whole position before a sidestep, collision or first step into a slide.
+    clock.starts.set(r, { along: r.along, spot: runnerSpot(r), pace: r.pace });
+    if (r.slide) {
       (clock.slides ??= new Map()).set(r, { ...r.slide });
       clock.unprotected ??= new Map();
     }
+  }
   return clock;
 };
 
@@ -180,12 +184,23 @@ type Contact =
 /** Metres from the middle of a base within which a foot in full stride is on it. */
 const STRIDE = 0.9;
 /** True for a fielder on his way to first who steps on it before the batter does. He needs no tag. */
-const stepsOnFirst = (holder: FielderNow, spot: GroundSpot, runner: RunnerNow, from: number) => {
-  if (runner.from !== 0 || runner.touched > 0 || runner.pace <= 0) return false;
+const stepsOnFirst = (
+  holder: FielderNow,
+  spot: GroundSpot,
+  runner: RunnerNow,
+  from: number,
+  pace: number,
+) => {
+  if (runner.from !== 0 || runner.touched > 0 || pace <= 0 || from >= FIRST_TOUCH) return false;
   const [dx, dz] = [BASE_MIDDLE[1][0] - spot[0], BASE_MIDDLE[1][1] - spot[1]];
-  const far = hypot(dx, dz);
-  const closing = far && (dx * holder.vx + dz * holder.vz) / far;
-  return closing > 1 && (far - STRIDE) / closing < (FIRST_TOUCH - from) / runner.pace;
+  const { vx, vz } = holder;
+  const toward = dx * vx + dz * vz;
+  if (toward <= hypot(dx, dz)) return false;
+  // A defender can be gaining on first yet run straight past it. Aim for
+  // the force only if the path comes within a stride before the runner.
+  // Actual contact is still decided by plantTime after possession.
+  const closest = Math.min(toward / (vx * vx + vz * vz), (FIRST_TOUCH - from) / pace);
+  return hypot(dx - closest * vx, dz - closest * vz) < STRIDE;
 };
 
 /** Choose one target using only the last observation. A late change in the
@@ -201,12 +216,11 @@ const aimGlove = (
   let target: RunnerNow | undefined;
   let at: GroundSpot = previous;
   let nearest = 3.2;
-  for (const [runner, from] of clock.starts) {
+  for (const [runner, { along: from, spot: point, pace }] of clock.starts) {
     if (runner.done !== null || from < 0.5) continue;
     const slide = clock.slides?.get(runner);
     if (!slide && (isOnBag(from) || crossingFirst(runner, from))) continue;
-    if (stepsOnFirst(holder, previous, runner, from)) continue;
-    const point = slide ? slidePoint(slide) : runnerSpot(runner, from);
+    if (stepsOnFirst(holder, previous, runner, from, pace)) continue;
     const far = distance(previous, point);
     if (far < nearest) {
       target = runner;
@@ -248,7 +262,7 @@ export const contacts = (
     hands.physics && play.tick > since && play.tick >= holder.busyUntil
       ? aimGlove(holder, previous, since, clock, play.tick, hands.physics)
       : undefined;
-  for (const [runner, from] of clock.starts) {
+  for (const [runner, { along: from, spot: first }] of clock.starts) {
     // A shoe crossing the bag is protected even on the last stride to its centre.
     if (runner.done !== null || crossingFirst(runner, from)) continue;
     const arrival = clock.arrivals.find((a) => a.runner === runner);
@@ -315,12 +329,13 @@ export const contacts = (
     if (start < 0 || start >= until) continue;
     if (hands.physics) {
       if (!glove) continue;
-      const first = prior ? slidePoint(prior) : runnerSpot(runner, from);
       const last = runnerSpot(runner);
       const limb = interpolate(first, last, start / until);
+      const fall = fallOf(runner, play.tick);
       const touch =
-        touchRunner(hands.physics, glove, limb, last, slide, start, until) ??
-        (arrival && touchRunner(hands.physics, glove, last, last, slide, until, 1, first));
+        touchRunner(hands.physics, glove, limb, last, slide, start, until, limb, undefined, fall) ??
+        (arrival &&
+          touchRunner(hands.physics, glove, last, last, slide, until, 1, first, undefined, fall));
       if (touch) record("tag", null, touch.when, touch.point);
     } else {
       const part = enters(

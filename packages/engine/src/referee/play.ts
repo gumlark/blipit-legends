@@ -58,7 +58,6 @@ import {
   moveToward,
   nextPace,
   offRunner,
-  onPath,
   type OnTheMound,
   type OnTheRun,
   outOfGlove,
@@ -73,6 +72,7 @@ import {
   sidestep,
   skidFielder,
   slideAlong,
+  stillProne,
   stopAtWall,
   stopsAt,
   strikesHim,
@@ -326,7 +326,9 @@ const peopleMeet = (
 ) => {
   if (!hands.physics?.jostle) return;
   const upright = play.fielders.filter((f) => !f.lunge && !f.skid);
-  const onFoot = runners.filter((r) => r.done === null && !r.slide && !r.sliding && r.along > 0.5);
+  const onFoot = runners.filter(
+    (r) => r.done === null && !r.slide && !r.sliding && r.down === undefined && r.along > 0.5,
+  );
   const spots = [
     ...upright.map((f): GroundSpot => [f.x, f.z]),
     ...onFoot.map((r) => runnerSpot(r)),
@@ -521,7 +523,6 @@ const moveRunner = (
   physical: boolean,
   clock?: FieldClock,
 ) => {
-  clock?.starts.set(r, r.along);
   if (play.tick < r.starts) return;
   if (r.down !== undefined) {
     if (play.tick < r.down) return tumble(r, ahead, behind);
@@ -661,7 +662,8 @@ const stepAside = (play: LivePlay, f: FielderNow, at: GroundSpot): GroundSpot | 
   for (const r of running(play)) {
     if (r.slide) continue;
     for (let gone = 0; gone < far - AT_THE_BAG; gone += f.arm / TICKS) {
-      const spot = onPath(r.along + (r.pace * gone) / f.arm);
+      if (stillProne(r, play.tick + (gone * TICKS) / f.arm)) continue;
+      const spot = runnerSpot(r, r.along + (r.pace * gone) / f.arm);
       const [dx, dz] = [spot[0] - f.x - x * gone, spot[1] - f.z - z * gone];
       if (hypot(dx, dz) < LANE) return dx * z - dz * x > 0 ? [-z, x] : [z, -x];
     }
@@ -1065,10 +1067,16 @@ const strikesRunner = (
   if (ball.mode !== "thrown") return false;
   const runners = running(play);
   const now = placesOf(runners);
-  for (const { id, slide } of runners) {
+  for (const { id, slide, down, pushed } of runners) {
     const [from, to] = [were.get(id), now.get(id)!];
     if (!from) continue;
-    const path = offRunner(hands.physics, ball.path, tick, { id, from, to, slide }, hands.weather);
+    const path = offRunner(
+      hands.physics,
+      ball.path,
+      tick,
+      { id, from, to, slide, down, pushed },
+      hands.weather,
+    );
     // Whoever it is for has it by then.
     const blow = path && path.startTick + path.strikes![0]!.tick;
     const caught = ball.path.startTick + (ball.path.arrives ?? tick);
@@ -1440,7 +1448,8 @@ export const tickPlay = (
   const startedAt = new Map(runners.map((r) => [r, r.along]));
   const inTheWay = hands.physics?.jostle ? play.fielders.filter((f) => playsBall(play, f)) : [];
   runners.forEach((r, i) => {
-    if (r.aside || inTheWay.length) sidestep(r, inTheWay);
+    if ((r.down === undefined || r.down <= play.tick) && (r.aside || inTheWay.length))
+      sidestep(r, inTheWay);
     moveRunner(play, r, runners[i - 1], runners[i + 1], facts, hands, dice, physical, clock);
   });
   peopleMeet(play, hands, runners, startedAt, facts);

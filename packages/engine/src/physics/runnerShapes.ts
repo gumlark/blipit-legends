@@ -1,8 +1,10 @@
 import type { Bag, GroundSpot, RunnerNow } from "../contract";
 import { hypot } from "../math";
+import { TICKS } from "./ball";
 import type { Vector } from "./batPhysics";
 import { BAG_AT, HOME } from "./field";
 import { facing } from "./heads";
+import { add, scale } from "./impact";
 import type { Part, Pose as Placed, Surface } from "./solid";
 
 type Slide = NonNullable<RunnerNow["slide"]>;
@@ -163,6 +165,32 @@ const hook = capsules({
 
 const slides = { feet, head, hook };
 
+// The slide is anchored at the fingers. After a blow the runner's position follows
+// his hips instead, even while he skids. Keep the same segment and surface order.
+const hips = head[0]!.start;
+const centre = (p: Vector) => at(p.x - hips.x, p.y, p.z - hips.z);
+const prone = head.map(({ start, end, radius }) => segment(centre(start), centre(end), radius));
+
+// Estimate the last push to his feet with the same 0.48 s as a dive (dives.ts).
+// The contact envelope rises to a planted crouch over those last field ticks.
+const RISE = Math.round(0.48 * TICKS);
+export const stillProne = (r: RunnerNow, tick: number) =>
+  r.down !== undefined && tick <= r.down - RISE;
+export const fallOf = ({ down, pushed }: Pick<RunnerNow, "down" | "pushed">, tick: number) => {
+  if (down === undefined || tick >= down) return;
+  const up = 1 - (down - tick) / RISE;
+  const between = (a: Vector, b: Vector) => add(scale(a, 1 - up), b, up);
+  const parts =
+    up <= 0
+      ? prone
+      : prone.map(({ start, end, radius }, i) => {
+          const next = lead[i]!;
+          return segment(between(start, next.start), between(end, next.end), radius);
+        });
+  return { parts, push: pushed?.push };
+};
+export type RunnerFall = ReturnType<typeof fallOf>;
+
 /** Cloth over muscle and bone. Shares of what it leaves to the baseball. */
 const BODY: Surface = { bounce: 0.35, grip: 0.8 };
 type Segment = ReturnType<typeof segment>;
@@ -180,7 +208,9 @@ const solid = (segments: Segment[]) => {
     }));
   return { right: parts(1), left: parts(-1) };
 };
-const solids = new Map([run, lead, feet, head, hook].map((one) => [one, solid(one)] as const));
+const solids = new Map(
+  [run, lead, feet, head, hook, prone].map((one) => [one, solid(one)] as const),
+);
 /** Somebody on the bases as a solid body: hands, shoes, helmet and all between, in the order of
  * `runnerShapes`. */
 export const runnerBody = (
@@ -188,7 +218,7 @@ export const runnerBody = (
   [x, z]: GroundSpot,
 ): { parts: readonly Part[]; pose: Placed } => {
   const { parts, x: ahead, z: across, side } = runnerShapes(motion);
-  const { right, left } = solids.get(parts)!;
+  const { right, left } = solids.get(parts) ?? solid(parts);
   const turn = facing({ x: -across, y: 0, z: ahead }, { x: 0, y: 1, z: 0 });
   return { parts: side < 0 ? left : right, pose: { position: { x, y: 0, z }, turn } };
 };
@@ -197,20 +227,24 @@ interface Motion {
   approach: GroundSpot;
   to: GroundSpot;
   slide?: Slide;
+  fall?: RunnerFall;
 }
 
 /** Keep the inbound axis through an overslide or a reach back. A runner
  * taking a lead without moving faces the plate. Only the hook goes around
  * the bag, on the side chosen at the start of the slide. */
-export const runnerShapes = ({ approach, to, slide }: Motion) => {
+export const runnerShapes = ({ approach, to, slide, fall }: Motion) => {
   const planted = !slide && approach[0] === to[0] && approach[1] === to[1];
   const from = slide ? (BAG_AT[(slide.bag - slide.way) as Bag] ?? HOME) : approach;
   const target = slide ? BAG_AT[slide.bag] : planted ? HOME : to;
-  const dx = target[0] - from[0],
-    dz = target[1] - from[1];
+  // Keep the direction of the blow after the skid stops. A slide still uses
+  // its own leading hand or shoe and its chosen line into the base.
+  const push = !slide && fall?.push;
+  const [dx, dz] = push && (push[0] || push[1]) ? push : [target[0] - from[0], target[1] - from[1]];
   const length = hypot(dx, dz);
   const x = length ? dx / length : 1;
   const z = length ? dz / length : 0;
   const side = slide?.kind === "hook" ? Math.sign(slide.aim || slide.lateral || 1) : 1;
-  return { parts: slide ? slides[slide.kind] : planted ? lead : run, x, z, side };
+  const parts = slide ? slides[slide.kind] : (fall?.parts ?? (planted ? lead : run));
+  return { parts, x, z, side };
 };

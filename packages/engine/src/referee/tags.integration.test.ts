@@ -1,4 +1,4 @@
-import { meet } from "@blipit/physics";
+import { flyBall, meet } from "@blipit/physics";
 import R from "@dimforge/rapier3d-compat";
 import { loadPhysics } from "@gumlark/blipit-physics";
 import { beforeAll, describe, expect, it } from "vitest";
@@ -6,18 +6,21 @@ import { beforeAll, describe, expect, it } from "vitest";
 import type { FielderNow, LivePlay, RunnerNow, Umpire } from "../contract";
 import {
   BAG_AT,
+  baseball,
   type BatPhysics,
   LEG,
+  placeOf,
   planted,
   plantTime,
   reachForTag,
+  runnerSpot,
   slidePoint,
   touchRunner,
 } from "../physics";
 import { BASE_MIDDLE } from "../physics/bases";
 import { diceFor } from "../random";
 import { type PlayFact, tickPlay } from "./play";
-import { fieldClock } from "./timing";
+import { contacts, fieldClock } from "./timing";
 
 let physics: BatPhysics;
 beforeAll(async () => {
@@ -207,6 +210,118 @@ describe("tagging a runner with the ball under control", () => {
     expect(play.outs).toHaveLength(0);
     expect(play.runners[0]!.touched).toBe(2);
     expect(play.reached).toHaveLength(0);
+  });
+});
+
+describe("a runner knocked down between first and second", () => {
+  const fallen = () => {
+    const play = atSecond(pose());
+    const runner = play.runners[0]!;
+    delete runner.slide;
+    delete runner.sliding;
+    runner.along = 1.5 * LEG;
+    runner.pace = 0;
+    runner.down = 115;
+    runner.pushed = { since: 5, tick: 6, change: 4, push: [0, 4] };
+    return play;
+  };
+
+  it("sweeps down from waist height before a tag can touch the runner on the dirt", () => {
+    const play = fallen();
+    const [x, z] = runnerSpot(play.runners[0]!);
+    const holder = play.fielders[0]!;
+    holder.x = x - 0.45;
+    holder.z = z;
+    holder.tag!.offset = [0.45, 0.92, 0];
+    step(play);
+    expect(play.outs).toHaveLength(0);
+    expect(holder.tag!.offset[1]).toBeLessThan(0.92);
+    const restored: LivePlay = JSON.parse(JSON.stringify(play));
+    for (const game of [play, restored]) {
+      for (let i = 0; i < 6 && !game.outs.length; i++) step(game);
+      expect(game.outs).toMatchObject([{ id: "R", how: "tag" }]);
+      expect(game.outs[0]!.call!.tagPoint![1]).toBeLessThan(0.4);
+    }
+    expect(restored).toEqual(play);
+  });
+
+  it("deflects a low throw off the runner and lets a waist-high throw pass until he is up", () => {
+    const thrown = (height: number, up = false) => {
+      const play = fallen();
+      const runner = play.runners[0]!;
+      if (up) runner.down = play.tick + 1;
+      const [x, z] = runnerSpot(runner);
+      play.ball = {
+        mode: "thrown",
+        to: 2,
+        wild: false,
+        path: {
+          startTick: play.tick,
+          lands: 10,
+          leaves: null,
+          points: [
+            [0, x - 0.45, height, z],
+            [1, x + 0.15, height, z],
+          ],
+        },
+      };
+      const real: BatPhysics = {
+        ...physics,
+        flyBall: ({ weather, movers, ...start }, see) =>
+          flyBall(R, baseball(weather), start, placeOf(weather?.park), see, movers),
+      };
+      const facts: PlayFact[] = [];
+      tickPlay(play, { physics: real, drop: {}, hard: {}, wild: {} }, dice, facts, true);
+      return facts.find((fact) => fact.type === "struck");
+    };
+    const hit = thrown(0.14);
+    expect(hit).toMatchObject({ runner: "R", tick: 21 });
+    expect(hit?.path?.strikes?.[0]).toMatchObject({ kind: "runner", id: "R" });
+    expect(thrown(0.88)).toBeUndefined();
+    expect(thrown(0.88, true)).toMatchObject({ runner: "R" });
+  });
+});
+
+describe("a receiver choosing between a tag and a force", () => {
+  const attempt = (across: number) => {
+    const play = atSecond(pose());
+    const runner = play.runners[0]!;
+    delete runner.slide;
+    delete runner.sliding;
+    Object.assign(runner, { from: 0, touched: 0, along: LEG - 4, pace: 5 });
+    const holder = play.fielders[0]!;
+    const [x, z] = BASE_MIDDLE[1];
+    Object.assign(holder, { x: x - 2, z, vx: 2, vz: across });
+    const clock = fieldClock(play)!;
+    clock.previous.set(holder, [holder.x, holder.z]);
+    contacts(play, clock, { physics }, dice);
+    return holder.tag;
+  };
+  it("keeps reaching for a tag when the current heading will miss first", () => {
+    expect(attempt(7)?.runner).toBe("R");
+    expect(attempt(0)).toBeUndefined();
+  });
+  it("aims at the last observed runner even as he steps the other way or begins sliding", () => {
+    for (const beginsSlide of [false, true]) {
+      const play = atSecond(pose());
+      const runner = play.runners[0]!;
+      delete runner.slide;
+      delete runner.sliding;
+      runner.along = 2 * LEG - 1;
+      runner.aside = { x: 0.1, z: 0, vx: 0, vz: 0 };
+      const [x, z] = runnerSpot(runner);
+      const holder = play.fielders[0]!;
+      delete holder.tag;
+      holder.x = x - 0.05;
+      holder.z = z;
+      const clock = fieldClock(play)!;
+      clock.previous.set(holder, [holder.x, holder.z]);
+      runner.aside.x = -0.1;
+      if (beginsSlide) runner.slide = pose({ start: play.tick });
+      contacts(play, clock, { physics }, dice);
+      expect(holder.tag!.offset[0]).toBeCloseTo(0.05, 6);
+      expect(holder.tag!.offset[2]).toBeCloseTo(0, 6);
+    }
   });
 });
 
