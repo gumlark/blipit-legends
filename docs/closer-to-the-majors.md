@@ -375,11 +375,17 @@ The combined branch passed 132 focused engine checks, 35 broadcast checks and se
 
 #### Pitcher form in practice
 
-The [4.9.1 backmerge](https://github.com/gumlark/blipit-legends/commit/35c85f4804f472f6aee45b5a5100cfe328ccc00f) includes Pitching Practice Beta. Both practice modes [start an independent game for each throw](../src/features/gameplay/engineAdapter/practice.ts). This resets the count, workload and previous looks. The pitch seed is the session seed plus the pitch number. Using it for the pitcher's day also changes the arm during the same session.
+The [4.9.1 backmerge](https://github.com/gumlark/blipit-legends/commit/35c85f4804f472f6aee45b5a5100cfe328ccc00f) includes Pitching Practice Beta. Both practice modes [start an independent game for each throw](../src/features/gameplay/engineAdapter/practice.ts). This resets the count, workload and previous looks. The pitch seed is the session seed plus the pitch number. Before the fix, this seed also changed the pitcher's form on every throw.
 
 1. Keep the session seed for form, keyed by pitcher, while using the existing delivery seed for command, velocity variation and contact. Keep the ordinary game setup and the default for saves without a session seed. Do not store practice as a game.
 2. Exercise both kinds of matchup. Compare two throws to first deliveries with the same arm and matching pitch inputs. Compare different sessions that share a delivery seed. Check seed zero, a repeat after another throw, counts, answer order, duplicate team IDs, called pitches and access to the controls. Verify the checks fail with the original per-pitch redraw.
 3. Verify unmodified setups, replay and saves. Rerun the affected practice, adapter and playback checks including the loaded force at second and repeat impact. Keep all previous samples, versions and limits. Do not start another season or open validation.
+
+The [practice change](https://github.com/gumlark/blipit-legends/commit/fac085ece5a75562aa876fc1a033287da43ec98f) keeps one form seed per session. The engine still keys form by pitcher. Only practice supplies the optional setup value. Regular games and older saves continue to use the game seed. Format 2 and provisional engine 35 are unchanged.
+
+Before the fix, the two [practice cases](../src/features/practice/utils/pitcherForm.integration.test.ts) gave identical flights for different outings with the same delivery seed. The engine also ignored an outing seed of zero. All three checks now pass. The two practice modes match independent first deliveries on the same outing, with different flight paths across throws and an identical flight on repetition. The 117 focused checks covered 77 app, 32 engine and eight broadcast cases, including the loaded force and repeat impact. Engine type checking, ESLint and Prettier passed. [Draft CI](https://github.com/gumlark/blipit-legends/actions/runs/53181701016) passed 8,681 unit tests, types and build. The hosted integration and browser suites are still pending for a ready PR.
+
+The original setup audit on `35c85f480` and `fac085ece` matched the 240 ordered fingerprints from `16c9107b7` (SHA-256 `528636fd824c640603a1e1c9bb514b9ce7497c656fb00461a3ce64131ee707bd`). No season was replayed. The earlier comparisons still describe their original builds.
 
 #### Review after the v4.8.0 sync
 
@@ -432,6 +438,22 @@ The sole extra out was seed 19, turn 0, pitch 78. The estimate was 6.61%. At 50 
 On seeds 67 and 115, turn 4 and turn 0 respectively, the ball arrived 1.04 and 4.26 ticks before the foot. Neither play had a controlled tag or loss of base contact. These are safe plays with no measurable tag margin. On seed 105, turn 0, the third baseman had control for 133 ms before a hook slide reached the bag. There was no legal tag, even with longer possession than the 123 ms needed on seed 19. A throw request at every opportunity would also replace five successful throws back to second among the seven controls.
 
 **Decision.** Keep the throw threshold unchanged. Review fielding and recovery on the combined build before changing the runner's judgment. Review the one missed tag and the six safe early catches with #880. The experiment cannot separate the effect of glove response from other changes in that patch. Repeat the matched development check on actual gameplay #880 before final calibration or validation.
+
+### The other 14 triples
+
+The [cutoff build](https://github.com/gumlark/blipit-legends/commit/16c9107b71e35952c87f873791b5c5ceace55fe1) had 87 triples. The turn records matched the triple count in each of the 240 development games. Of those 87, 73 were among the 88 advances during a throw to a named receiver. The remaining 14 fall outside the 95-play replay study. For each of these 14, the batter decided to go on the tick of the touch at second.
+
+| Ball at that decision | Triples | Detail                                          |
+| --------------------- | ------: | ----------------------------------------------- |
+| Loose                 |       7 | Five after a throw and two before any throw     |
+| In flight to a base   |       5 | Three to second and two home                    |
+| Held                  |       2 | One by the pitcher and one by the right fielder |
+
+There were two with nobody out, eight with one out and four with two outs. Only games 140 and 233 also have full event logs among these 14. In game 140, pitch 113, the left fielder dropped a diving attempt at tick 326 and recovered at 435. The batter touched third at 552. The throw arrived at 629.
+
+**A play at home.** Game 233, turn 9, pitch 207, event 1225 had one out. The left fielder threw home at tick 353. The batter touched second at 380 and the lead runner scored at 446. The catcher secured the ball at 468 and threw to third at 498. The third baseman secured it at 532 and the batter touched third at 547. Those 15 ticks amount to 300 ms. The events show no tag or error. Without a position track we cannot tell whether the glove could reach the runner.
+
+The [scorer](../packages/engine/src/referee/ruling.ts) credited three bases. [MLB Rule 9.06(b)](https://mktg.mlbstatic.com/mlb/official-information/2026-official-baseball-rules.pdf#page=130) calls for judgment when the defense tries for a lead runner. The current outfield hit calculation counts bases reached before a routine mistake. It does not separately assess whether the throw home allowed the batter to take third. Keep this play for a controlled comparison after #880. Check receiver coverage and glove contact, then whether a direct throw to third was feasible when the outfielder chose home. A throw home alone cannot settle the scoring decision. Keep all measured totals and thresholds unchanged.
 
 ### Development on the merged engine
 

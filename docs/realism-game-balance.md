@@ -20,6 +20,8 @@ All builds used the same 240 games, 480 team-games and six development leagues. 
 
 The cutoff change reduced triples by 0.033 per team compared with the start change alone (approximate 95% interval −0.054 to −0.013). All 88 batters advancing during throws to a named fielder reached third. The absence of tags raises a question about runner caution. Scoring increased in all six leagues and the run distribution remains too narrow. Recheck the decisions with #880’s exchange and movement changes before final calibration. A dash means no comparable count is available.
 
+The [saved play review](closer-to-the-majors.md#what-a-throw-to-third-could-change) found that all 80 early cutoff receipts led to holds on the original build. Under an experimental #880 patch, 15 of the 88 runners stayed at second. Asking for a throw to third on the 63 timely receipts among the 73 advances added one out. The full group of 88 accounts for 73 of the original 87 triples. Among the [other 14](closer-to-the-majors.md#the-other-14-triples), game 233 had a throw home followed by a throw to third with 300 ms of possession before the touch. Check reach and scoring separately when the gameplay changes land. There is no new season estimate.
+
 ### Six paired leagues after the #1000 rebase
 
 The [full comparison and uncertainties](closer-to-the-majors.md#six-development-leagues-on-the-broadcast-follow-up) cover 240 games per build, seeds 1–240. The first 40 repeat the observations below. The MLB column uses [2022–26 Retrosheet game logs](closer-to-the-majors.md#five-season-comparison) and [2026 pitch data](closer-to-the-majors.md#complete-regular-season-pitch-files). Each game uses app physics. Both builds see the same opponents, starters and inputs.
