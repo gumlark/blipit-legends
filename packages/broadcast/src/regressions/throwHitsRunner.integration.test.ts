@@ -1,5 +1,5 @@
-import { advance, ballAt, type Game, type GameEvent, thrownPath } from "@blipit/engine";
-import { BAG_AT } from "@blipit/engine/testing";
+import { advance, ballAt, thrownPath } from "@blipit/engine";
+import { BAG_AT, replayContact } from "@blipit/engine/testing";
 import { distance } from "@blipit/scene3d/field/geometry";
 import { contactOf } from "@blipit/scene3d/timeline/contact";
 import { sampleActor, sampleBall } from "@blipit/scene3d/timeline/sampling";
@@ -15,6 +15,7 @@ import throws from "@test/plays/throws-into-runners.json";
 
 import { buildPlayScript } from "../timeline/buildScript";
 import { roleOf } from "../timeline/inPlay";
+import { outfieldHits } from "./outfieldHits.testHelper";
 import { recordedPitch } from "./recordedPitch.testHelper";
 import { beforeThrowAtFirst } from "./throwAtFirst.testHelper";
 
@@ -125,23 +126,39 @@ it("game 860068: a throw comes off the runner it hits and play continues to an o
  * intended receiver. Replace only the launched ball at the actual release.
  * The engine decides the strike, the bounce, the pickup and whether to run. */
 it.each([
-  { seed: 1039, prior: 0, speed: 34, height: 0.15, endsAt: 0 },
-  { seed: 1092, prior: 1, speed: 33, height: 1, endsAt: 1 },
+  { seed: 1039 as const, by: "H6", speed: 34, height: 0.15, endsAt: 0 },
+  { seed: 1092 as const, by: "H8", speed: 33, height: 1, endsAt: 1 },
 ])(
   "game $seed: a throw strikes the batter standing at first before he finishes at base index $endsAt",
-  async ({ seed, prior, speed, height, endsAt }) => {
+  async ({ seed, by, speed, height, endsAt }) => {
     const fixture = startEngineGame(seed, {}, await loadGameEngine());
     const physics = await loadGamePhysics();
-    for (let p = 0; p < prior; p++) fixture.pitch();
+    fixture.arrange((now) => {
+      now.inning = 1;
+      now.batting = 0;
+      if (seed === 1092) {
+        // The first pitch was a cutter outside to the leadoff hitter.
+        now.pitchNo = 1;
+        now.balls = 1;
+        Object.assign(now.teams[1], { pitches: 1, thisHalf: 1 });
+        now.thrown = [{ kind: "cutter", spot: { x: -1.2077, y: -0.6355 }, call: "ball" }];
+      }
+    });
     const session = fixture.session();
-    let game: Game = { ...session.running.game, held: [] };
-    const events: GameEvent[] = [];
+    const contact = replayContact(
+      { ...session.running.game, held: [] },
+      outfieldHits[seed],
+      physics,
+    );
+    let game = contact.game;
+    const events = contact.events;
     for (let tick = 0; tick < 550; tick++) {
       const next = advance(game, { until: "tick", physics });
       events.push(...next.events);
       game = next.game;
       const threw = next.events.find((e) => e.type === "threw");
       if (!threw) continue;
+      expect(threw).toMatchObject({ by, to: 2 });
       if (game.phase.at !== "live" || game.phase.play.ball.mode !== "thrown")
         throw Error("missing release");
       const ball = game.phase.play.ball;

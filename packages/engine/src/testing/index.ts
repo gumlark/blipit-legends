@@ -11,6 +11,7 @@ export * from "./launches";
 export * from "./majors";
 export { trialBat } from "./measuredBat";
 export * from "./onlyInIntegration";
+export * from "./replayContact";
 export * from "./run";
 export * from "./steals";
 export * from "./teams";

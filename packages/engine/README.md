@@ -14,6 +14,8 @@ One baseball game, pitch by pitch. Every player decides and moves, and the resul
 
 It takes two team sheets, the rules, and a seed, and plays the game: pitches, swings, calls, the ball in flight, nine fielders, the runners, the rulings, the box score, and the decisions of both managers. The same setup and the same answers give the same game on every device.
 
+For a fielding regression, `replayContact(game, contact, physics)` from `@blipit/engine/testing` starts from a prepared count and a recorded pitch, swing and launch. Advance its live game to test the throw and ruling independently of changes to pitch selection or batting.
+
 It knows nothing about seasons. A league's schedule, standings, and rest between games are in [`@blipit/league`](../league/README.md).
 
 ## What it must not do

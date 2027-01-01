@@ -1,0 +1,78 @@
+import type { RecordedContact } from "@blipit/engine/testing";
+
+// From the first and second pitches respectively, with live physics on #860 at 8427ca347.
+// Only the ball into the outfield is fixed. Every pickup, throw and deflection plays out again.
+export const outfieldHits = {
+  "1039": {
+    flight: {
+      kind: "fastball",
+      speed: 42.284,
+      arrives: 0.401,
+      spot: { x: 0.381, y: -0.228 },
+      seen: { x: 0.4059, y: -0.3938 },
+      forced: "forces-three-quarter-fastball",
+      release: [-0.8628, 1.8727, -16.6263],
+      spin: [-192.4826, -102.464, 105.9489],
+      releaseVelocity: [3.0513, -2.242, 42.1141],
+      position: [0.0963, 0.6834, -0.5],
+      velocity: [1.7855, -3.7198, 38.438],
+      crossing: [0.1094, 0.6558, -0.2159],
+      crosses: 0.4084,
+      readTime: 0.4017,
+      tracked: { x: 0.3862, y: -0.2587 },
+    },
+    swing: { swing: true, at: 0.3881, aim: { x: 0.3862, y: -0.2587 } },
+    launch: {
+      speed: 44.63,
+      angle: 1.56,
+      spray: -23.98,
+      spin: [-263.26, 334.37, 150.97],
+      origin: [0.0858, 0.7053, -0.7264],
+      after: -0.0059,
+      bat: {
+        direction: [0.8407, -0.4474, -0.3051],
+        pivot: [-0.4864, 1.0185, -0.4446],
+        angularVelocity: [24.8464, 39.6123, 10.3664],
+        point: [0.0975, 0.7036, -0.6915],
+        surfaceVelocity: [-6.5198, 12.1893, -30.9511],
+        normal: [-0.3192, 0.0458, -0.9466],
+      },
+    },
+  },
+  "1092": {
+    flight: {
+      kind: "splitter",
+      speed: 39.43,
+      arrives: 0.4303,
+      spot: { x: 0.8532, y: -0.1327 },
+      seen: { x: 1.1522, y: -0.3459 },
+      forced: "forces-three-quarter-splitter",
+      release: [-0.8456, 1.8674, -16.6261],
+      spin: [-39.7624, -128.2928, 84.3234],
+      releaseVelocity: [3.4587, -1, 39.2653],
+      position: [0.2156, 0.7104, -0.5],
+      velocity: [1.5546, -4.3467, 35.785],
+      crossing: [0.2278, 0.6756, -0.2159],
+      crosses: 0.4383,
+      readTime: 0.431,
+      tracked: { x: 1.0218, y: -0.214 },
+    },
+    swing: { swing: true, at: 0.4325, aim: { x: 1.0218, y: -0.214 } },
+    launch: {
+      speed: 40.3,
+      angle: 8.65,
+      spray: 21.37,
+      spin: [31.44, -291.44, 73.69],
+      origin: [0.2171, 0.7062, -0.4654],
+      after: 0.001,
+      bat: {
+        direction: [0.8356, -0.5417, 0.0917],
+        pivot: [-0.3246, 1.0374, -0.4558],
+        angularVelocity: [24.3979, 38.8351, 7.091],
+        point: [0.2096, 0.7005, -0.4298],
+        surfaceVelocity: [3.3976, 3.1541, -28.9639],
+        normal: [0.2049, 0.1525, -0.9668],
+      },
+    },
+  },
+} satisfies Record<number, RecordedContact>;
