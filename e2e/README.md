@@ -204,7 +204,7 @@ All stable test selectors used across the suite:
 
 **One player (batting practice and the team editor):** `previous-player`, `next-player`, `choose-player` (up to a tablet, opens `choose-player-window`), `player-side` (desktop), `player-choice` (a row in either list)
 
-**Pitching practice (`/practice/pitching`):** `pitching-practice-page`, `practice-team`, `player-choice`, then the “Draw a pitch” application, `pitch-start`, “Repertoire” navigation and “Drills & chart” button. The broadcast project exercises the picker, gestures, keyboard, a five-pitch set and returning to the mound.
+**Pitching practice (`/practice/pitching`):** `pitching-practice-page`, `practice-team`, `player-choice`, then the “Draw a pitch” application, `pitch-start`, and Pause (P). The broadcast project exercises the picker, free drawing, keyboard controls, the pitch guide, helper switches, picture settings, optional “Repertoire” navigation, a five-pitch set and returning to the mound.
 
 **Batting practice (`/practice/batting`):** `batting-practice-page`, `practice-team`, `batter-stage`, `practice-ratings`, `practice-level`, `practice-climbs`, `practice-throws`, `start-practice`, `batting-stage` (its `data-ready` is `true` once it plays), `swing-button`, `practice-keys`, `practice-flicks`, `practice-change-level`, `practice-weather`, `practice-news`, `practice-offer`, `practice-tally`, `practice-farthest`, `practice-result`, `practice-pitch`, `practice-lesson`, `practice-leave`
 

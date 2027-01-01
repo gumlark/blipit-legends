@@ -4,14 +4,16 @@ import { createStadiumAudio } from "@blipit/broadcast/audio";
 import type { StadiumAudio } from "@blipit/broadcast/audio/types";
 import { effectiveVolume, useBroadcastSettings } from "@blipit/broadcast/components/settings";
 
-export function useBullpenSound(identity: string) {
+export function useBullpenSound(identity: string, paused = false) {
   const [settings] = useBroadcastSettings();
+  const stopped = React.useRef(paused);
+  stopped.current = paused;
   const audio = React.useRef<StadiumAudio | null>(null);
   React.useEffect(() => {
     const park = createStadiumAudio({ identity });
     audio.current = park;
     const unlock = () => void park.unlock();
-    const pause = () => park.setPaused(document.hidden);
+    const pause = () => park.setPaused(stopped.current || document.hidden);
     window.addEventListener("keydown", unlock);
     window.addEventListener("pointerdown", unlock);
     document.addEventListener("visibilitychange", pause);
@@ -24,6 +26,9 @@ export function useBullpenSound(identity: string) {
       audio.current = null;
     };
   }, [identity]);
+  React.useEffect(() => {
+    audio.current?.setPaused(paused || document.hidden);
+  }, [identity, paused]);
   React.useEffect(() => {
     const park = audio.current;
     park?.setVolume("effects", effectiveVolume(settings, "effects"));

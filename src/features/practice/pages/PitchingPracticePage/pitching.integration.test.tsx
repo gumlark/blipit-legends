@@ -14,6 +14,12 @@ import { stateFor } from "../../utils/matchup";
 import PitchingPracticePage from ".";
 
 const cancelMotion = vi.hoisted(() => vi.fn());
+vi.mock("./PitchPause", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./PitchPause")>()),
+  PitchPause: ({ leave }: { leave: () => void }) => (
+    <button onClick={leave}>Choose another player</button>
+  ),
+}));
 vi.mock("./useDelivery", () => ({
   useDelivery: () => ({
     phase: "ready",
@@ -84,7 +90,8 @@ it("throws from a custom roster, keeps the hitter optional and reports only new 
   fireEvent.keyDown(zone, { key: "Enter" });
   fireEvent.keyDown(zone, { key: "Enter" });
   expect(screen.queryByText("Skip lesson")).toBeNull();
-  fireEvent.click(screen.getByText("Leave bullpen"));
+  fireEvent.click(screen.getByText("Pause"));
+  fireEvent.click(screen.getByText("Choose another player"));
   const events = vi.mocked(sendEvent).mock.calls;
   expect(events.filter(([name]) => name === "practice_controls")).toEqual([
     ["practice_controls", { mode: "pitching", control: "keyboard", side: "right" }],

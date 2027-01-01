@@ -31,7 +31,10 @@ vi.mock("@blipit/broadcast/audio", () => ({
   })),
 }));
 it("unlocks on input, pauses in the background and removes all listeners on exit", () => {
-  const { result, unmount } = renderHook(() => useBullpenSound("practice"));
+  const { result, unmount, rerender } = renderHook(
+    (paused: boolean) => useBullpenSound("practice", paused),
+    { initialProps: false },
+  );
   const park = result.current.current!;
   expect(createStadiumAudio).toHaveBeenCalledWith({ identity: "practice" });
   expect(park.unlock).toHaveBeenCalledOnce();
@@ -45,6 +48,8 @@ it("unlocks on input, pauses in the background and removes all listeners on exit
     hidden.mockReturnValue(false);
     fireEvent(document, new Event("visibilitychange"));
     expect(park.setPaused).toHaveBeenLastCalledWith(false);
+    rerender(true);
+    expect(park.setPaused).toHaveBeenLastCalledWith(true);
     unmount();
     expect(park.dispose).toHaveBeenCalledOnce();
     expect(result.current.current).toBeNull();
@@ -52,13 +57,15 @@ it("unlocks on input, pauses in the background and removes all listeners on exit
     fireEvent.pointerDown(window);
     fireEvent(document, new Event("visibilitychange"));
     expect(park.unlock).toHaveBeenCalledTimes(3);
-    expect(park.setPaused).toHaveBeenCalledTimes(2);
+    expect(park.setPaused).toHaveBeenCalledTimes(4);
   } finally {
     hidden.mockRestore();
   }
 });
 it("uses stadium effects, quiet crowd and live mute settings across matchups", () => {
-  const { result, rerender } = renderHook(useBullpenSound, { initialProps: "one" });
+  const { result, rerender } = renderHook((id: string) => useBullpenSound(id), {
+    initialProps: "one",
+  });
   const park = result.current.current!;
   expect(park.setVolume).toHaveBeenCalledWith("effects", 0.4);
   expect(park.setVolume).toHaveBeenCalledWith("crowd", 0.055);

@@ -7,6 +7,7 @@ import {
   resolveEffectiveBatterSide,
   resolvePlayerHandedness,
 } from "@feat/gameplay/context/handednessMatchup";
+import { HeaderPanelOpen } from "@feat/gameplay/context/headerActions";
 import { heightOf } from "@feat/gameplay/context/playerBody";
 import type { PracticeGame } from "@feat/gameplay/engineAdapter/practice";
 import { useLocalStorage, useMediaQuery } from "usehooks-ts";
@@ -21,6 +22,7 @@ import {
   extendTrace,
   type goal,
   grade,
+  matchGesture,
   release,
   request,
   samples,
@@ -30,6 +32,7 @@ import { armOf } from "../../utils/picks";
 import type { Control } from "../../utils/practiceReport";
 import { advice, type Drill, targetFor } from "./coach";
 import Lane from "./Lane";
+import { defaults, PitchPause } from "./PitchPause";
 import { Session } from "./Session";
 import { Court } from "./styles";
 import { useDelivery } from "./useDelivery";
@@ -78,18 +81,28 @@ export default function Bullpen({ saved, game, pitcher, hitter, leave }: Props) 
   const prefersLess = useMediaQuery("(prefers-reduced-motion: reduce)");
   const batterId = game.view.lineupOrder[0][0]!;
   const height = heightOf(game.view, 0, batterId);
-  const picture = useDelivery({ game, height, saved, hitter: !!hitter, reduce: prefersLess });
+  const [open, show] = React.useState(false);
+  const [paused, pause] = React.useState(false);
+  const covered = React.useContext(HeaderPanelOpen);
+  const stopped = paused || open || covered;
+  const picture = useDelivery({
+    paused: stopped,
+    game,
+    height,
+    saved,
+    hitter: !!hitter,
+    reduce: prefersLess,
+  });
   const reduce = picture.reducedMotion;
-  const ready = picture.phase === "ready";
-  const [left, setLeft] = React.useState(false);
-  const [tap, setTap] = React.useState(false);
+  const ready = !stopped && picture.phase === "ready";
+  const [options, update] = React.useState(defaults);
+  const { tap, left, auto } = options;
   const [taught, teach] = useLocalStorage("pitchingLessonDone", false);
   const [count, setCount] = React.useState(0);
   const [hits, setHits] = React.useState(0);
   const [kind, setKind] = React.useState(game.kinds[0]!);
   const [drill, setDrill] = React.useState<Drill>("Free pitching");
   const [chart, setChart] = React.useState<Result[]>([]);
-  const [open, show] = React.useState(false);
   const [keys, keyboard] = React.useState(false);
   const [previous, setPrevious] = React.useState<number>();
   const [freeCount, setFreeCount] = React.useState(0);
@@ -113,6 +126,25 @@ export default function Bullpen({ saved, game, pitcher, hitter, leave }: Props) 
     move(0);
   }, [cancelMotion]);
   const report = usePitchReport(cancel);
+  React.useEffect(() => {
+    if (covered) pause(true);
+    const hide = () => {
+      if (document.hidden) pause(true);
+    };
+    document.addEventListener("visibilitychange", hide);
+    return () => document.removeEventListener("visibilitychange", hide);
+  }, [covered]);
+  function resume() {
+    pause(false);
+  }
+  React.useEffect(() => {
+    if (!stopped) pad.current?.focus();
+  }, [stopped]);
+  function change(patch: Partial<typeof defaults>) {
+    update((prev) => ({ ...prev, ...patch }));
+    keyboard(false);
+  }
+
   React.useEffect(() => {
     if (!ready) cancel();
     else if (document.activeElement === document.body && !open) pad.current?.focus();
@@ -159,7 +191,7 @@ export default function Bullpen({ saved, game, pitcher, hitter, leave }: Props) 
     }
   }
   const guide = (at: PlateSpot) => curve({ kind, left: arm === "L", at });
-  function pitch(input: Throw) {
+  function pitch(input: Throw, selected = kind) {
     if (!ready || open || complete) {
       cancel();
       return;
@@ -175,13 +207,16 @@ export default function Bullpen({ saved, game, pitcher, hitter, leave }: Props) 
       const requested = request({ aim, quality, off: input.off ?? { x: 0, y: 0 } });
       // From the mound, first base is on the left. Keep screen coordinates in the UI.
       const delivery = game.pitch(number, {
-        kind,
+        kind: selected,
         target: { ...requested, x: -requested.x },
       });
       const spot = actualSpot(delivery.flight, height);
       const hit = Math.hypot(spot.x - target.x, spot.y - target.y) <= target.radius;
       picture.play(delivery, () => {
-        setChart((before) => [...before.slice(-19), { ...input, kind, spot, goal: target, hit }]);
+        setChart((before) => [
+          ...before.slice(-19),
+          { ...input, kind: selected, spot, goal: target, hit },
+        ]);
         if (drill !== "Free pitching" && turn === 4) show(true);
         if (drill === "Free pitching") setFreeCount((n) => n + 1);
         setCount(number);
@@ -199,15 +234,25 @@ export default function Bullpen({ saved, game, pitcher, hitter, leave }: Props) 
   function choose(k: PitchKind) {
     cancel();
     setKind(k);
+    update((prev) => ({ ...prev, auto: false }));
     pad.current?.focus();
   }
   function key(e: React.KeyboardEvent) {
     if (!ready || e.altKey || e.ctrlKey || e.metaKey) return;
     if (pen.current) {
-      if (e.key === "Escape") cancel();
+      if (e.key === "Escape") {
+        e.preventDefault();
+        cancel();
+      }
       return;
     }
+    if (e.key === "Tab") return;
     keyboard(true);
+    if (e.key === "0") {
+      cancel();
+      change({ auto: true, tap: false });
+      return;
+    }
     const k = game.kinds[Number(e.key) - 1];
     if (k) {
       choose(k);
@@ -217,6 +262,7 @@ export default function Bullpen({ saved, game, pitcher, hitter, leave }: Props) 
       !["ArrowUp", "ArrowDown", "ArrowRight", "ArrowLeft", " ", "Escape", "Enter"].includes(e.key)
     )
       return;
+    if (e.key === "Escape" && held === null) return;
     e.preventDefault();
     if (e.key === "Escape") {
       cancel();
@@ -278,14 +324,19 @@ export default function Bullpen({ saved, game, pitcher, hitter, leave }: Props) 
       setError("Start at the ball and draw up into the zone.");
       return;
     }
-    pitch({
-      aim: at,
-      line,
-      control: e.pointerType === "mouse" ? "mouse" : "touch",
-      quality: grade(line, guide(at)),
-      expected: samples(guide(at)),
-      off: deviation(line, guide(at)),
-    });
+    const selected = auto ? matchGesture(line, game.kinds, arm === "L") : kind;
+    const shape = curve({ kind: selected, left: arm === "L", at });
+    pitch(
+      {
+        aim: at,
+        line,
+        control: e.pointerType === "mouse" ? "mouse" : "touch",
+        quality: grade(line, shape),
+        expected: samples(shape),
+        off: deviation(line, shape),
+      },
+      selected,
+    );
   }
   const lesson = !taught && count < 3;
   const t = Math.min(1, progress);
@@ -296,191 +347,226 @@ export default function Bullpen({ saved, game, pitcher, hitter, leave }: Props) 
       : Math.hypot(aim.x - target.x, aim.y - target.y) > target.radius
         ? "Move the cross into the ring with arrows"
         : "Hold Space until the click or Release"
-    : tap
-      ? "Tap the ring to pitch"
-      : count === 0
-        ? "Draw from the ball to the ring"
-        : count === 1
-          ? "Lift at the ring · white dot shows the pitch"
-          : "Follow the dotted bend to the ring";
+    : !options.target
+      ? tap
+        ? "Tap where the pitch should cross"
+        : "Draw from the ball toward the catcher"
+      : tap
+        ? "Tap the ring to pitch"
+        : count === 0
+          ? "Draw from the ball to the ring · Pause for pitch guide"
+          : count === 1
+            ? "Lift at the ring · white dot shows the pitch"
+            : auto || !options.guide
+              ? "Bend your line to try another pitch"
+              : "Follow the dotted bend to the ring";
   const flying = picture.phase === "windup" || picture.phase === "flight";
   return (
-    <Court data-practice-page $left={left}>
-      <div>
-        <canvas ref={picture.canvas} aria-hidden="true" />
-        {picture.phase === "loading" && (
-          <LoadingPicture
-            words="Getting the bullpen ready"
-            progress={picture.progress}
-            reducedMotion={reduce}
-          />
-        )}
-        {picture.phase === "failed" && (
-          <div role="alert">
-            Couldn’t show the 3D bullpen.{" "}
-            <button type="button" onClick={picture.again}>
-              Try again
-            </button>
-          </div>
-        )}
-        <svg
-          ref={pad}
-          viewBox="-4 -7 8 12"
-          aria-disabled={!ready}
-          data-phase={picture.phase}
-          role="application"
-          aria-label="Draw a pitch"
-          aria-describedby="pitch-help"
-          tabIndex={0}
-          aria-keyshortcuts="ArrowUp ArrowDown ArrowLeft ArrowRight Space Enter Escape"
-          onPointerDown={begin}
-          onPointerMove={(e) => {
-            const current = pen.current;
-            if (current?.id === e.pointerId) {
-              current.line = extendTrace(current.line, point(e));
-              draw(current.line);
-            }
-          }}
-          onPointerUp={finish}
-          onPointerCancel={(e) => {
-            if (pen.current?.id === e.pointerId) cancel();
-          }}
-          onLostPointerCapture={(e) => {
-            if (pen.current?.id === e.pointerId) cancel();
-          }}
-          onBlur={cancel}
-          onKeyDown={key}
-          onKeyUp={(e) => {
-            if (ready && e.key === " " && held !== null) {
-              e.preventDefault();
-              const elapsed = performance.now() - held;
-              pitch({
-                aim,
-                quality: release(elapsed),
-                timing: elapsed - duration,
-                off: { x: 0, y: duration - elapsed },
-                control: "keyboard",
-              });
-            }
-          }}
-        >
-          {(ready || flying) && (
-            <g transform={"scale(" + picture.ratio + " 1)"}>
-              <Lane
-                flying={!ready}
-                aim={aim}
-                goal={target}
-                last={trace.length || held !== null ? undefined : last}
-                line={trace}
-                guide={tap && !keys ? [] : samples(guide(keys ? aim : target))}
-                dot={held === null || reduce ? start : guide(aim)(t)}
-              />
-            </g>
+    <>
+      <Court
+        data-practice-page
+        $left={left}
+        onKeyDown={(e) => {
+          if (e.defaultPrevented || e.repeat || e.ctrlKey || e.metaKey || e.altKey || stopped)
+            return;
+          if (e.code === "KeyP" || e.key === "p" || e.key === "Escape") {
+            e.preventDefault();
+            cancel();
+            pause(true);
+          }
+        }}
+      >
+        <div>
+          <canvas ref={picture.canvas} aria-hidden="true" />
+          {picture.phase === "loading" && (
+            <LoadingPicture
+              words="Getting the bullpen ready"
+              progress={picture.progress}
+              reducedMotion={reduce}
+            />
           )}
-        </svg>
-      </div>
-
-      <section aria-label="Bullpen controls">
-        <header>
-          <div>
-            <h1>Bullpen · {pitcher.name}</h1>
-            {hitter && <p>In the box · {hitter.name}</p>}
-            <p>
-              {drill} · {hits}/{drill === "Free pitching" ? freeCount : 5} on target{" "}
-              {drill !== "Free pitching" && " · Throw " + Math.min(5, turn + 1) + "/5"}
-              {previous !== undefined && " · Last " + previous + "/5"}
-            </p>
-          </div>
-          <button
-            type="button"
-            disabled={!ready}
-            onClick={() => {
-              cancel();
-              show(true);
+          {picture.phase === "failed" && (
+            <div role="alert">
+              Couldn’t show the 3D bullpen.{" "}
+              <button type="button" onClick={picture.again}>
+                Try again
+              </button>
+            </div>
+          )}
+          <svg
+            ref={pad}
+            viewBox="-4 -7 8 12"
+            aria-disabled={!ready}
+            data-phase={picture.phase}
+            role="application"
+            aria-label="Draw a pitch"
+            aria-describedby="pitch-help"
+            tabIndex={0}
+            aria-keyshortcuts="ArrowUp ArrowDown ArrowLeft ArrowRight Space Enter Escape P 0"
+            onPointerDown={begin}
+            onPointerMove={(e) => {
+              const current = pen.current;
+              if (current?.id === e.pointerId) {
+                current.line = extendTrace(current.line, point(e));
+                draw(current.line);
+              }
+            }}
+            onPointerUp={finish}
+            onPointerCancel={(e) => {
+              if (pen.current?.id === e.pointerId) cancel();
+            }}
+            onLostPointerCapture={(e) => {
+              if (pen.current?.id === e.pointerId) cancel();
+            }}
+            onBlur={cancel}
+            onKeyDown={key}
+            onKeyUp={(e) => {
+              if (ready && e.key === " " && held !== null) {
+                e.preventDefault();
+                const elapsed = performance.now() - held;
+                pitch({
+                  aim,
+                  quality: release(elapsed),
+                  timing: elapsed - duration,
+                  off: { x: 0, y: duration - elapsed },
+                  control: "keyboard",
+                });
+              }
             }}
           >
-            Drills &amp; chart
-          </button>
-          <button type="button" onClick={leave}>
-            Leave bullpen
-          </button>
-        </header>
-        <div className="coach">
-          <output aria-live="polite">
-            {flying
-              ? "Pitch on the way…"
-              : error ||
-                (held !== null ? (
-                  timing
-                ) : last ? (
-                  <>
-                    {last.hit ? "Target hit" : "Miss"} · {last.kind} ·{" "}
-                    {last.assisted
-                      ? "Assisted"
-                      : (last.control === "keyboard" ? "Timing " : "Shape ") + last.quality + "%"}
-                    <br />
-                    {advice(last)}
-                    <span className="sr">
-                      {" "}
-                      Target {where(last.goal)} · Aim {where(last.aim)} · Actual {where(last.spot)}
-                    </span>
-                  </>
-                ) : (
-                  tip
-                ))}
-          </output>
-          {lesson && !flying && (
-            <p aria-live="polite">
-              Pitch {count + 1} of 3 {last && held === null && " · " + tip}{" "}
-              <button
-                type="button"
-                onClick={() => {
-                  teach(true);
-                  pad.current?.focus();
-                }}
-              >
-                Skip lesson
-              </button>
-            </p>
-          )}
+            {(ready || flying) && (
+              <g transform={"scale(" + picture.ratio + " 1)"}>
+                <Lane
+                  flying={!ready}
+                  aim={aim}
+                  goal={target}
+                  showAim={options.aim}
+                  zone={options.zone}
+                  target={options.target}
+                  last={!options.feedback || trace.length || held !== null ? undefined : last}
+                  line={options.guide ? trace : []}
+                  guide={
+                    !options.guide || ((auto || tap) && !keys)
+                      ? []
+                      : samples(guide(keys ? aim : target))
+                  }
+                  dot={held === null || reduce ? start : guide(aim)(t)}
+                />
+              </g>
+            )}
+          </svg>
         </div>
-        <nav aria-label="Repertoire">
-          {game.kinds.map((k, i) => (
+
+        <section aria-label="Bullpen controls">
+          <header>
+            <div className={options.coach ? undefined : "sr"}>
+              <h1>
+                {auto && !keys ? "Free draw" : kind} · {pitcher.name}
+              </h1>
+              {hitter && <p>In the box · {hitter.name}</p>}
+              <p>
+                {drill} · {hits}/{drill === "Free pitching" ? freeCount : 5} on target{" "}
+                {drill !== "Free pitching" && " · Throw " + Math.min(5, turn + 1) + "/5"}
+                {previous !== undefined && " · Last " + previous + "/5"}
+              </p>
+            </div>
             <button
               type="button"
-              key={k}
-              disabled={!ready}
-              aria-pressed={kind === k}
-              onClick={() => choose(k)}
+              aria-keyshortcuts="P"
+              onClick={() => {
+                cancel();
+                pause(true);
+              }}
             >
-              {i + 1} {k}
+              Pause
             </button>
-          ))}
-        </nav>
-        <p className="sr" id="pitch-help">
-          Tap the zone in tap mode or draw from the ball to the ring. Keys 1–{game.kinds.length}{" "}
-          select. Arrows aim. Hold Space and release at the click, or Enter for an untimed throw.
-          Find controls in Drills and chart.
-        </p>
-        <p className="sr" aria-live="polite">
-          Selected {kind} · Next target {where(target)} · Aim {where(aim)}
-        </p>
-      </section>
-      {open && (
-        <Session
-          throws={chart}
-          drill={drill}
-          start={restart}
-          close={close}
-          left={left}
-          swap={() => setLeft(!left)}
-          tap={tap}
-          toggle={() => {
-            keyboard(false);
-            setTap(!tap);
+          </header>
+          <div className={options.coach || error ? "coach" : "sr"}>
+            <output aria-live="polite">
+              {flying
+                ? "Pitch on the way…"
+                : error ||
+                  (held !== null ? (
+                    timing
+                  ) : last ? (
+                    <>
+                      {last.hit ? "Target hit" : "Miss"} · {last.kind} ·{" "}
+                      {last.assisted
+                        ? "Assisted"
+                        : (last.control === "keyboard" ? "Timing " : "Shape ") + last.quality + "%"}
+                      <br />
+                      {advice(last)}
+                      <span className="sr">
+                        {" "}
+                        Target {where(last.goal)} · Aim {where(last.aim)} · Actual{" "}
+                        {where(last.spot)}
+                      </span>
+                    </>
+                  ) : (
+                    tip
+                  ))}
+            </output>
+            {options.coach && lesson && !flying && (
+              <p aria-live="polite">
+                Pitch {count + 1} of 3 {last && held === null && " · " + tip}{" "}
+                <button
+                  type="button"
+                  onClick={() => {
+                    teach(true);
+                    pad.current?.focus();
+                  }}
+                >
+                  Skip lesson
+                </button>
+              </p>
+            )}
+          </div>
+          {options.buttons && (
+            <nav aria-label="Repertoire">
+              {game.kinds.map((k, i) => (
+                <button
+                  type="button"
+                  key={k}
+                  disabled={!ready}
+                  aria-pressed={!auto && kind === k}
+                  onClick={() => choose(k)}
+                >
+                  {i + 1} {k}
+                </button>
+              ))}
+            </nav>
+          )}
+          <p className="sr" id="pitch-help">
+            Tap the zone in tap mode or draw from the ball to the ring. Keys 1–{game.kinds.length}{" "}
+            select. Arrows aim. Hold Space and release at the click, or Enter for an untimed throw.
+            P pauses. Zero restores free drawing.{" "}
+            {game.kinds.map((pitch, i) => String(i + 1) + " " + pitch).join(", ")}.
+          </p>
+          <p className="sr" aria-live="polite">
+            {auto ? "Free drawing. Keyboard pitch " + kind : "Selected " + kind} · Next target{" "}
+            {where(target)} · Aim {where(aim)}
+          </p>
+        </section>
+        {open && <Session throws={chart} drill={drill} start={restart} close={close} />}
+      </Court>
+      {paused && !covered && !open && (
+        <PitchPause
+          options={options}
+          update={change}
+          kind={kind}
+          kinds={game.kinds}
+          arm={arm}
+          choose={setKind}
+          picture={picture.picture}
+          resume={resume}
+          leave={leave}
+          busy={flying}
+          chart={() => {
+            pause(false);
+            show(true);
           }}
         />
       )}
-    </Court>
+    </>
   );
 }

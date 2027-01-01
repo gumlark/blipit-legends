@@ -60,7 +60,10 @@ for (const [width, height] of [
     await expect(zone).toHaveAttribute("data-phase", "ready");
     await expect(zone).toBeFocused();
     await audit(page);
-    await expect(page.getByText("Leave bullpen")).toBeInViewport({ ratio: 1 });
+    const pause = page.getByRole("button", { name: "Pause", exact: true });
+    await expect(pause).toBeInViewport({ ratio: 1 });
+    const buttons = page.getByRole("navigation", { name: "Repertoire" });
+    await expect(buttons).toHaveCount(0);
     await expect(zone).toBeInViewport({ ratio: 0.95 });
     const [start, end] = await zone.evaluate((el) => {
       const matrix = (el as SVGSVGElement).getScreenCTM()!;
@@ -70,13 +73,7 @@ for (const [width, height] of [
         return { x: p.x, y: p.y };
       });
     });
-    const ball = await page.getByTestId("pitch-start").boundingBox();
-    const choices = await page.getByRole("navigation", { name: "Repertoire" }).boundingBox();
-    expect(
-      ball!.y + ball!.height < choices!.y ||
-        choices!.x + choices!.width < ball!.x ||
-        ball!.x + ball!.width < choices!.x,
-    ).toBe(true);
+
     if (width === 390) {
       const session = await page.context().newCDPSession(page);
       const touch = async (
@@ -100,8 +97,35 @@ for (const [width, height] of [
     await page.keyboard.down("Space");
     await page.keyboard.up("Space");
     await expect(page.locator("main[data-practice-page] output")).toContainText("Timing");
-    await page.getByText("Drills & chart").click();
-    await page.getByText("Controls on left").click();
+    await zone.press("p");
+    const panel = page.getByTestId("practice-pause");
+    await expect(panel).toBeVisible();
+    await audit(page);
+    await panel.getByText("Pitch guide", { exact: true }).click();
+    await expect(panel.getByRole("listitem").first()).toContainText("1 ·");
+    await page.keyboard.press("Escape");
+    await panel.getByText("Pitching help", { exact: true }).click();
+    await panel.getByText("Show helpers", { exact: true }).click();
+    await page.keyboard.press("Escape");
+    await panel.getByText("Picture, sound and captions", { exact: true }).click();
+    await expect(panel.getByText("Field sounds", { exact: true })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await panel.getByText("Pitch buttons", { exact: true }).click();
+    await panel.getByText("Controls on left").click();
+    await panel.getByText("Go on").click();
+    await expect(zone).toBeFocused();
+    await expect(zone.locator("rect")).toHaveCount(0);
+    await expect(buttons).toBeVisible();
+    const ball = await page.getByTestId("pitch-start").boundingBox();
+    const choices = await buttons.boundingBox();
+    expect(
+      ball!.y + ball!.height < choices!.y ||
+        choices!.x + choices!.width < ball!.x ||
+        ball!.x + ball!.width < choices!.x,
+    ).toBe(true);
+    await zone.press("0");
+    await pause.click();
+    await panel.getByText("Drills & chart").click();
     await page.getByText("Four corners").click();
     for (let i = 0; i < 5; i++) {
       await zone.press("Enter");
@@ -109,13 +133,14 @@ for (const [width, height] of [
     }
     await expect(page.getByText("Set complete")).toBeVisible();
     await page.getByText("Back to mound").click();
-    await page.getByText("Leave bullpen").click();
+    await pause.click();
+    await panel.getByText("Choose another player").click();
     await expect(enter).toBeFocused();
     await enter.click();
     await expect(zone).toHaveAttribute("data-phase", "ready");
     await expect(zone).toBeFocused();
     await expect(page.getByText("Skip lesson")).toHaveCount(0);
     expect(errors).toEqual([]);
-    await expect(page.getByRole("navigation", { name: "Repertoire" })).toBeVisible();
+    await expect(buttons).toHaveCount(0);
   });
 }

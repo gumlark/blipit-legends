@@ -32,3 +32,11 @@ The stadium mound gives a continuous sightline from behind the pitcher to the mi
 Free practice keeps a chart of the latest 20 throws. Four corners, Low and away and Climb the ladder each take five throws. A completed set can be repeated with the same matchup. The chart separates the selected gesture and its reference path from the next target. Errors in direction or timing now affect the requested location consistently. Only the engine determines the actual flight. Nothing in the drill history is saved or sent. Input and count reports fire after a completed delivery.
 
 The first pass of 59 tests including batting and the app type check passed locally. After additional cases, 21 pitching tests passed, including hidden-page suspension, audio timing, unsupported graphics, the empty box, target progression and coaching. Changed-file lint passed. Physical device, screen-reader and hardware graphics review remain open.
+
+## Pause and free drawing
+
+Use the same pause sheet and picture, sound and caption controls as batting practice. P pauses even during a flight. Pausing cancels an unfinished gesture or held key, freezes an existing delivery and silences the park until play resumes. Leave, drills, the pitch selector and individual helper switches belong in the pause menu. The pitch buttons are optional.
+
+By default, score the line against every pitch in this pitcher's repertoire and use the best fit. The engine rejects pitches outside the repertoire. A number locks the pitch, 0 restores free drawing, arrows aim, Space times a release and Enter throws without timing. The options and drawing stay in the session. Only the shared picture and sound preferences follow their existing storage rules.
+
+Pause → Pitch guide shows the pitch list, each number shortcut and the path from the throwing arm’s point of view. Pause → Pitching help switches all helpers together or each one separately.

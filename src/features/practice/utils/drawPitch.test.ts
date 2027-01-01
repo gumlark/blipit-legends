@@ -7,8 +7,10 @@ import {
   extendTrace,
   goal,
   grade,
+  matchGesture,
   release,
   request,
+  samples,
 } from "./drawPitch";
 
 it("compares the whole trace with the pitch, including the throwing hand", () => {
@@ -66,4 +68,22 @@ it("a straight stroke on either slider consistently misses to the shallow side",
   });
   expect(moved[0]!.x).toBeGreaterThan(0);
   expect(moved[1]!.x).toBeCloseTo(-moved[0]!.x);
+});
+
+it("recognizes free drawings across both throwing arms and only matches available pitches", () => {
+  const kinds = [
+    "fastball",
+    "sinker",
+    "splitter",
+    "slider",
+    "cutter",
+    "changeup",
+    "curveball",
+  ] as const;
+  for (const left of [true, false])
+    for (const kind of kinds) {
+      const line = samples(curve({ kind, left, at: { x: 0.3, y: 0.2 } }));
+      expect(matchGesture(line, kinds, left)).toBe(kind);
+      expect(matchGesture(line, ["fastball"], left)).toBe("fastball");
+    }
 });

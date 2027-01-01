@@ -8,19 +8,11 @@ export function Session({
   drill,
   start,
   close,
-  left,
-  swap,
-  tap,
-  toggle,
 }: {
   throws: Result[];
   drill: Drill;
   start: (drill: Drill) => void;
   close: () => void;
-  left: boolean;
-  swap: () => void;
-  tap: boolean;
-  toggle: () => void;
 }) {
   const dialog = React.useRef<HTMLDialogElement>(null);
   const [view, setView] = React.useState(throws.length - 1);
@@ -130,23 +122,6 @@ export function Session({
             {d}
           </button>
         ))}
-      </nav>
-      <h3>How to pitch</h3>
-      <p>
-        Draw from the baseball along the dotted path. Lift at the ring. The white dot marks the
-        crossing. The cyan line shows your gesture.
-      </p>
-      <p>
-        Number keys select pitches. Arrows aim. Release Space at the click or the Release cue. Use
-        Enter for an untimed throw. Escape cancels the windup.
-      </p>
-      <nav aria-label="Practice options">
-        <button type="button" aria-pressed={tap} onClick={toggle}>
-          Tap to throw
-        </button>
-        <button type="button" onClick={swap}>
-          Controls on {left ? "right" : "left"}
-        </button>
       </nav>
     </dialog>
   );

@@ -1,6 +1,7 @@
 import * as React from "react";
 
 import { useBroadcastSettings } from "@blipit/broadcast/components/settings";
+import { autoQuality } from "@blipit/broadcast/hooks/pictureLevel";
 import { useLastingScene } from "@blipit/broadcast/hooks/useLastingScene";
 import { Laundry } from "@blipit/broadcast/renderer/scene/dirt";
 import { type SavedLooks, teamLooks } from "@blipit/broadcast/renderer/scene/teamLooks";
@@ -23,12 +24,14 @@ export function useDelivery({
   hitter,
   height,
   reduce,
+  paused = false,
 }: {
   game: PracticeGame;
   saved: SavedLooks;
   hitter: boolean;
   height: number;
   reduce: boolean;
+  paused?: boolean;
 }) {
   const canvas = React.useRef<HTMLCanvasElement>(null);
   const [picture] = useBroadcastSettings();
@@ -52,7 +55,7 @@ export function useDelivery({
     playerLooks: players,
   });
   const camera = React.useMemo(() => framing(height), [height]);
-  const audio = useBullpenSound(game.view.teams.join("/"));
+  const audio = useBullpenSound(game.view.teams.join("/"), paused);
   const setting = React.useRef<number | null>(null);
   const active = React.useRef<Throwing | null>(null);
   const [phase, setPhase] = React.useState<"loading" | "ready" | "windup" | "flight" | "failed">(
@@ -62,7 +65,7 @@ export function useDelivery({
   const [attempt, retry] = React.useReducer((n: number) => n + 1, 0);
   React.useEffect(() => {
     const surface = status.phase === "ready" ? status.canvas : null;
-    if (!scene || !surface) return;
+    if (paused || !scene || !surface) return;
     let frame = 0,
       last = performance.now(),
       dirty = true;
@@ -138,7 +141,7 @@ export function useDelivery({
       observer.disconnect();
       cancelAnimationFrame(frame);
     };
-  }, [game, players, hitter, camera, reducedMotion, scene, attempt, status, audio]);
+  }, [game, players, hitter, camera, reducedMotion, scene, attempt, status, audio, paused]);
 
   const cancel = React.useCallback(() => {
     setting.current = null;
@@ -165,6 +168,13 @@ export function useDelivery({
   return {
     canvas,
     ratio: camera.ratio,
+    picture:
+      paused && scene
+        ? {
+            autoLevel: picture.quality === "auto" ? scene.stats().quality : autoQuality(),
+            size: () => scene.drawingSize(),
+          }
+        : undefined,
     play,
     set,
     cancel,

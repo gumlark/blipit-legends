@@ -119,3 +119,18 @@ export function request({
   const amount = ((100 - quality) * 0.011) / length;
   return { x: aim.x + off.x * amount, y: aim.y + off.y * amount };
 }
+
+/** Free drawing chooses among pitches available to the person on the mound. */
+export function matchGesture(line: PlateSpot[], kinds: readonly PitchKind[], left: boolean) {
+  const at = line.at(-1)!;
+  let best = kinds[0]!;
+  let highest = -1;
+  for (const kind of kinds) {
+    const score = grade(line, curve({ kind, left, at }));
+    if (score > highest) {
+      best = kind;
+      highest = score;
+    }
+  }
+  return best;
+}

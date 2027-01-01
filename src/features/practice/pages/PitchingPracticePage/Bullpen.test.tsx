@@ -23,6 +23,30 @@ const report = vi.hoisted(() => ({ drew: vi.fn(), pitched: vi.fn() }));
 vi.mock("@feat/gameplay/context/playerBody", () => ({ heightOf: () => 183 }));
 vi.mock("./usePitchReport", () => ({ usePitchReport: () => ({ current: report }) }));
 vi.mock("../../utils/picks", () => ({ armOf: () => "R" }));
+vi.mock("./PitchPause", () => ({
+  defaults: { buttons: false, coach: true, auto: true },
+  PitchPause: ({
+    chart,
+    update,
+    resume,
+  }: {
+    chart: () => void;
+    update: (patch: { buttons: boolean }) => void;
+    resume: () => void;
+  }) => (
+    <>
+      <button onClick={chart}>Drills &amp; chart</button>
+      <button
+        onClick={() => {
+          update({ buttons: true });
+          resume();
+        }}
+      >
+        Show buttons
+      </button>
+    </>
+  ),
+}));
 vi.mock("./Lane", () => ({
   default: ({ goal }: { goal: { radius: number; x: number } }) => (
     <circle data-testid="target" cx={goal.x} r={goal.radius} />
@@ -46,6 +70,9 @@ it("limits choices to the arsenal, rewards actual hits and cancels interrupted i
     </ThemeProvider>,
   );
   const zone = screen.getByRole("application");
+  expect(screen.queryByRole("navigation", { name: "Repertoire" })).toBeNull();
+  fireEvent.keyDown(zone, { key: "p" });
+  fireEvent.click(screen.getByText("Show buttons"));
   const keys = within(screen.getByRole("navigation", { name: "Repertoire" })).getAllByRole(
     "button",
   );
@@ -96,6 +123,7 @@ it("aims away from the practice hitter when an older roster has no batting side"
       />
     </ThemeProvider>,
   );
+  fireEvent.click(screen.getByText("Pause"));
   fireEvent.click(screen.getByText("Drills & chart"));
   fireEvent.click(screen.getByText("Low and away"));
   expect(screen.getByTestId("target")).toHaveAttribute("cx", "0.56");

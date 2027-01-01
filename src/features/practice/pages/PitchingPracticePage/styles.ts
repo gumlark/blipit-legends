@@ -108,6 +108,10 @@ export const Court = styled.main<{ $left: boolean }>`
     left: 0.65rem;
     right: 0.65rem;
     align-items: flex-start;
+    justify-content: space-between;
+  }
+  header > button {
+    margin-left: auto;
   }
   header > div,
   .coach {
