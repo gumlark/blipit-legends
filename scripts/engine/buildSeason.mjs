@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { writeFileSync } from "node:fs";
 import { relative, sep } from "node:path";
+import process from "node:process";
 
 const [ref, outfile] = process.argv.slice(2);
 assert(ref && outfile && /^[a-f0-9]{7,40}$/.test(ref), "Supply a commit SHA and output file");
