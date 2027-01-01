@@ -10,7 +10,7 @@ const FT = 0.3048;
 const BASE_PATH = Math.hypot(BASES[0][0], BASES[0][1]);
 const f = (n: number): string => n.toFixed(4);
 /** How much paler pressed grass shows. */
-const PALER = f(0.4);
+const PALER = f(0.3);
 
 /**
  * The field is painted per pixel from its real dimensions instead of from a picture, so chalk
@@ -39,6 +39,10 @@ uniform vec4 careSwept[2];
 uniform vec3 careWater;
 // Metres of chalk round the batter's boxes toward first and third, and where the runner's lane begins.
 uniform vec3 careBoxes;
+uniform sampler2D wearMap;
+uniform vec4 wearArea;
+/** How much duller all the chalk has grown, 0 to 1. */
+uniform float wearDull;
 #endif
 #ifdef TURF
 uniform float turfDot;
@@ -188,7 +192,7 @@ vec3 groundColor(vec3 world, vec3 toEye) {
   grass *= vec3(1.0) + lie * vec3(0.33, 0.27, 0.36);
   // Where a ball has just rolled, the blades lie and show their paler side.
   vec2 went;
-  grass *= 1.0 + ${PALER} * trailPress(p, went);
+  grass *= 1.0 + ${PALER} * trailPress(p, went) * clamp(near.g * 2.4 - 0.7, 0.1, 1.0);
   #ifndef BULLPEN
   // Logos are sprayed on the blades: a little ragged at the edge, thinner between the tufts, and
   // with only a hint of the mowing left.
@@ -286,7 +290,29 @@ vec3 groundColor(vec3 world, vec3 toEye) {
   // The batters' feet rub out the inside of the boxes and drag the chalk through the dirt.
   vec2 stand_ = abs(vec2(abs(p.x) - 0.85, p.y + 0.1)) - vec2(0.55, 0.85);
   float trodden = 1.0 - smoothstep(-0.35, 0.45, max(stand_.x, stand_.y) + (mid.b - 0.5) * 0.9);
+  #ifdef BULLPEN
   trodden *= marks;
+  #else
+  // What has been done to it since the first pitch: chalk rubbed off, and dirt dug up.
+  vec2 wearSeen = (vec2(a, b) - wearArea.xy) * wearArea.zw;
+  vec2 wear = texture2D(wearMap, wearSeen).rg * step(abs(wearSeen.x - 0.5), 0.5) * step(abs(wearSeen.y - 0.5), 0.5);
+  // Shoes take it unevenly, grain by grain.
+  float shoeGrain = smoothstep(0.25, 0.75, near.b * 0.6 + thin * 0.4);
+  float shoeRubbed = clamp(wear.r * (0.45 + 1.1 * shoeGrain), 0.0, 1.0);
+  chalk *= 1.0 - shoeRubbed * 0.96;
+  // The chalk that came off lies dragged over the dirt behind the line, in streaks.
+  vec2 drag = (vec2(mid.b - 0.5, mid.g * 0.4) * 0.3 + (near.rg - 0.5) * 0.16) * wearArea.zw;
+  float dragged = max(shoeRubbed, texture2D(wearMap, wearSeen - drag).r);
+  float streaks = 0.55 + 0.45 * texture2D(detailMap, p * vec2(1.3, 0.35)).g;
+  color = mix(color, vec3(0.56, 0.50, 0.44), dirt * smoothstep(0.2, 1.0, dragged) * streaks * 0.18);
+  // And all of it has lost its first white, trodden or not.
+  // Paint on the grass fades much less than loose chalk on the dirt.
+  float faded = clamp(0.2 + mid.g + 0.7 * thin + 0.5 * shoeGrain, 0.3, 2.1);
+  chalk *= 1.0 - wearDull * mix(0.25, 1.0, dirt) * faded;
+  color *= 1.0 - dirt * wear.g * (0.22 + 0.4 * shoeGrain);
+  // A box that nobody has stood in yet is as the crew left it.
+  trodden *= smoothstep(0.0, 0.5, wear.g);
+  #endif
   chalk *= 1.0 - trodden * smoothstep(0.30, 0.62, near.b * 0.55 + thin * 0.45) * 0.95;
   float smear = trodden * smoothstep(0.52, 0.78, texture2D(detailMap, p * vec2(0.31, 0.62) + 0.4).b * 0.6 + near.g * 0.5);
   color = mix(color, vec3(0.50, 0.42, 0.36), smear * 0.42);
@@ -366,7 +392,7 @@ vec3 turfColor(vec2 p, vec3 toEye) {
   grass = mix(grass, grass * vec3(1.75, 1.28, 0.95), clamp(dry, 0.0, 0.75));
   grass *= vec3(1.0) + lie * vec3(0.33, 0.27, 0.36);
   vec2 went;
-  grass *= 1.0 + ${PALER} * trailPress(p, went);
+  grass *= 1.0 + ${PALER} * trailPress(p, went) * clamp(near.g * 2.4 - 0.7, 0.1, 1.0);
   float side = p.x < 0.0 ? -1.0 : 1.0;
   vec2 at = vec2(side * (max(a, b) - ${f(FIELD_LOGO.along)}), min(a, b) + ${f(FIELD_LOGO.outside)}) / ${f(FIELD_LOGO.size)};
   if (max(abs(at.x), abs(at.y)) < 0.5) {

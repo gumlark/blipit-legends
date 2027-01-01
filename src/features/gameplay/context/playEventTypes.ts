@@ -66,7 +66,7 @@ export interface PlayEventBase {
 
 /** One thing somebody did while the ball was live, in the order in which it happened. */
 export type RecordedStep = EventOf<
-  "fielded" | "misplayed" | "missed" | "threw" | "struck" | "touched" | "out" | "ballOver"
+  "fielded" | "misplayed" | "missed" | "threw" | "struck" | "touched" | "out" | "ballOver" | "fell"
 >;
 
 /** What the engine worked out about one pitch, for a picture that shows it as it was. */
@@ -80,7 +80,7 @@ export interface RecordedPitch {
   /** Where the bat was at that moment, hit or miss. Only for a swing that somebody shaped. */
   bat?: SwungBat;
   /** He tried to hold up: what was ruled, and who ruled on it. */
-  check?: Pick<CheckedSwing, "went" | "by">;
+  check?: Pick<CheckedSwing, "went" | "by" | "appeal">;
   /** He got a piece of it, and the catcher held on: a strike, but he didn't miss. */
   tip?: true;
   /** Off the bat into the mitt, which didn't hold it: the ball's way through, part of `path`. */

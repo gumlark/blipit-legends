@@ -39,6 +39,7 @@ import {
 import { LAYING } from "../../motion/clips/groundsWork";
 import { boxWorkOf, chalkedRound } from "../../timeline/boxChalk";
 import { BUCKET, bucketOf } from "../../timeline/bucket";
+import { BRUSH, brushOf } from "../../timeline/plateBrush";
 import { draggedBehind, sampleActor, sampleRoot, toWorld } from "../../timeline/sampling";
 import type { ActorTrack } from "../../timeline/types";
 import { movesByItself } from "../finish/moving";
@@ -117,7 +118,7 @@ const bucketShape = (): LatheGeometry => {
   return new LatheGeometry(outline.map(([x, y]) => new Vector2(x, y)), 28); // prettier-ignore
 };
 
-/** What the grounds crew works with: mats and their ropes, a hose and its water, chalk carts, stencils. A coach's bucket too. */
+/** What the grounds crew works with: mats and their ropes, a hose and its water, chalk carts, stencils. A coach's bucket and an umpire's brush too. */
 export class CrewGear {
   private readonly group = new Group();
   private readonly mats: {
@@ -131,6 +132,7 @@ export class CrewGear {
   private readonly carts: Group[] = [];
   private readonly stencils: Stencil[] = [];
   private bucket: { group: Group; pail: Mesh; bail: Mesh } | null = null;
+  private brush: Group | null = null;
   private readonly white: MeshStandardMaterial;
   private readonly powder: MeshStandardMaterial;
   private readonly body: MeshStandardMaterial;
@@ -268,6 +270,7 @@ export class CrewGear {
     });
     carried.forEach((track, n) => this.placeStencil(track, time, n));
     this.placeBucket(withTool("bucket")[0], time);
+    this.placeBrush(withTool("brush")[0], time);
     const pushed = withTool("cart");
     while (this.carts.length < pushed.length) this.carts.push(this.buildCart());
     this.carts.forEach((cart, n) => {
@@ -278,6 +281,32 @@ export class CrewGear {
       cart.position.set(x, groundHeight(x, z), z);
       cart.rotation.y = yaw;
     });
+  }
+
+  private buildBrush(): Group {
+    const brush = new Group();
+    const { long, wide, block, bristles } = BRUSH;
+    const add = (material: MeshStandardMaterial, size: Vec3, y: number): void => {
+      const mesh = new Mesh(this.shapes.box, material);
+      mesh.scale.set(...size);
+      mesh.position.y = y;
+      mesh.castShadow = true;
+      brush.add(mesh);
+    };
+    add(this.paint(0xa9773f, 0.6), [long, block, wide], 0);
+    add(this.paint(0x2a2622, 0.95), [long - 0.008, bristles, wide - 0.008], -(block + bristles) / 2); // prettier-ignore
+    this.group.add(brush);
+    return brush;
+  }
+
+  private placeBrush(track: ActorTrack | undefined, time: number): void {
+    const held = track ? brushOf(track, time) : null;
+    if (held) this.brush ??= this.buildBrush();
+    if (!this.brush) return;
+    this.brush.visible = held !== null;
+    if (!held) return;
+    this.brush.position.set(...held.at);
+    this.brush.quaternion.set(...held.turn);
   }
 
   /** Only batting practice has one. */

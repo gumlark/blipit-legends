@@ -64,6 +64,11 @@ it("shows the sliding fielder losing the ball on landing before recording a clea
     const { pose, root, scale } = sampleActor(fielder, t);
     return toWorld(root, scale, pose.pelvis);
   };
+  // Straddle the exact handoff as well. Sampling either side of a root
+  // change must not count the slide once in the pose and again on the path.
+  const pivot = fielder.segments.find((s) => s.motion === "field_ground" && s.t0 > landing)!.t0;
+  const before = hips(pivot - 1e-6);
+  expect(Math.hypot(...hips(pivot).map((v, i) => v - before[i]))).toBeLessThan(0.002);
   for (let t = landing; t < recover; t += 0.01) {
     const [x, , z] = hips(t);
     const [nextX, , nextZ] = hips(t + 0.01);

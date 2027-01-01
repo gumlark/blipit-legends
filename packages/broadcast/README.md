@@ -92,7 +92,7 @@ In Classic, the pitch waits for the voices. Allow at least 18 pitches without a 
 conversation before starting another between pitches. Short comments on the game can still
 come sooner. The 3D broadcast keeps its three-pitch gap.
 
-Check [the recording guide](../../scripts/broadcast/voices/recorded/README.md) before making takes.
+Check [the recording guide](https://github.com/gumlark/blipit-core/tree/03b5161d5c4f67b1e2ff431513208e741d8e263f/packages/voices/recorded/baseball) before making takes.
 The manifest counts installed performances. A writer test with a simulated recording only checks
 selection and timing. Run `src/booth/writer/analysis.test.ts` for both styles, then check real
 playback with the installed pack, an older pack and a cold offline start. Let a live pitch
@@ -192,8 +192,10 @@ On a tipped fly, the first glove touch lets runners leave. Wait for control befo
 `timeline/groundsRoutes.ts` holds three fixed plans, each on a clock of its own: getting the field ready before a game (drag, water, chalk), dragging round the corners in an ordinary break, and dragging as far as second base in the seventh-inning stretch. `timeline/groundsCrew.ts` puts a plan in the script that opens the next half, or in the warm-up before a game.
 
 - They set off a few seconds into a break, when the sides have mostly changed over, and never make anybody wait. The last of them is gone before the pitcher comes set. Where a break is too short for that, they stay in and the dirt is simply raked. The same goes for every break at Brisk and Fast.
+- Runners step around a fielder who plays the ball in their way, and people who run into each other go down, just where the game's engine had them (`timeline/collide.ts`). It eases both from the drawn way onto the engine's at no more than 1.5 m/s extra. On a foul ball nobody is shown falling, because its runners stay where they are.
 - Players and umpires have the way. The hose and the cart step aside (`keepApart` with `movable`). Whoever pulls a mat has more to keep clear: `timeline/clearMats.ts` looks for the cheapest way round everybody for him, the ropes and the mat at once, and tries setting off a little sooner or later if that is easier. It runs as a break begins, so keep it quick.
 - Before a game the dirt starts without any chalk. Two carts lay the foul lines toward home and a third the runner's lane. For each batter's box somebody lays a stencil down, walks round it with a can of chalk and lifts it off. The catcher's box is done before anybody tunes in, because the stencils would overlap. The plate umpire waits on the grass until both batter's boxes are done.
+- `plateDirt` says when home plate is due: before every half inning after the first, and during one once four batters or a run have been over it, before the next hitter's first pitch. It reads the lines of the play-by-play, so a reopened game agrees. `timeline/brushPlate.ts` then sends the plate umpire round to the front of it. He brushes it with his back to the field and is at his post again long before the pitch, so it never holds up the game. The catcher keeps the ball until he is out of the way, and nobody warms up over him. `script.brushed` says when the brush is at work, and the drawing takes the dirt off by it. Where waits are cut short he does it out of sight. Often the picture goes to him.
 - Chalk is only ever where somebody has laid it: `groundCare.ts` works it out from where the cart or the person is, and `groundsCrew.integration.test.ts` checks that it is within an arm's length of the hand. Don't switch a whole line on at once.
 - Everybody goes through the dugout steps in turn. Check the times in `loosenUp.test.ts` when a job gets longer.
 - `onMat` in the same file says whether somebody stands on a mat; `groundsCrew.integration.test.ts` checks a whole game with it.

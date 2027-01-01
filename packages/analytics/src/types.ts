@@ -8,6 +8,14 @@ export type VisitEvent = {
 export interface Reporter {
   (name: string, params: object, page: string): void;
   attach: (capture: (event: VisitEvent) => void) => void;
+  waitForPage?: (path: string) => void;
+  onProfileChange?: () => void;
+  setOfflineCounts?: (enabled: boolean) => void;
+  offlineGrant?: () =>
+    | { browserId: string; revision: number; expiresAt: number; production: true; offline: true }
+    | undefined;
+  flushOffline?: () => void;
+  purgeOffline?: () => void;
   onForget?: () => void;
   environment: "production" | "staging" | "preview";
   /** Test visits never load recording or Vercel Analytics. */
@@ -17,6 +25,8 @@ export interface Reporter {
   /** Yes or no to recording, or off for all reporting. */
   answer?: "yes" | "no" | "off";
   setAnswer: (answer: "yes" | "no" | "off") => void;
+  /** The shared cookie ID only, never the fallback tab ID. */
+  browserProfileId?: () => string | undefined;
   /** Looks up the answer again, which another tab may have changed. */
   readAnswer: () => void;
   /** The random id of this tab's current visit. */
@@ -35,6 +45,7 @@ export type VisitConfig = {
   project: Reporter["project"];
   version?: string;
   sha?: string;
+  cleanup?: boolean;
   helpRoute?: string;
 };
 export type PageFilter = (event: {

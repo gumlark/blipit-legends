@@ -271,7 +271,8 @@ export interface MotionParams {
   reads?: number;
   /**
    * Height relative to the reference athlete, for leaning on a rail that is as high for everyone. For
-   * `field_catch_run`, metres up at which the ball comes in.
+   * `field_catch_run`, metres up at which the ball comes in. For `field_catch_chest`, the same
+   * distance in the reference body’s frame.
    */
   height?: number;
   /**

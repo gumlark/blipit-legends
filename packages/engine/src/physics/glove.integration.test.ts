@@ -71,6 +71,36 @@ describe("receiving a throw with the game's Rapier sweep", () => {
 describe("in Rapier", () => {
   beforeAll(() => R.init());
 
+  it.each(["fielder", "first", "catcher"] as const)(
+    "takes the blow at the hand's relative speed on a clean %s catch",
+    (kind) => {
+      const give = (ball: number, hand: number) => {
+        let travel: number | undefined;
+        const real: BatPhysics = {
+          ...physics,
+          flyInto: (...args) => {
+            const result = flyInto(R, ...args);
+            // Measure relative to the moving hand when the glove closes.
+            travel = result?.way.at(-1)?.pouch.position.z;
+            return result;
+          },
+        };
+        const met = gloveContact(real, { ...still, z: ball }, { ...still, z: hand }, 0, 0, {
+          glove: GLOVES[kind],
+        });
+        expect(met.kind).toBe("held");
+        expect(travel).toBeGreaterThan(0);
+        return travel!;
+      };
+      const planted = give(34, 0);
+      expect(give(34, -3)).toBeGreaterThan(planted);
+      expect(give(34, 3)).toBeLessThan(planted);
+      expect(give(37, 3)).toBeCloseTo(planted, 6);
+      // The legacy broadcast uses 20 m/s as a cutoff. The contact must stay continuous there.
+      expect(Math.abs(give(20.01, 0) - give(19.99, 0))).toBeLessThan(0.0001);
+    },
+  );
+
   it("doesn't hold a ball on its way out of a glove that it has turned", () => {
     let last: ReturnType<typeof flyInto> = null;
     const real: BatPhysics = { ...physics, flyInto: (...asked) => (last = flyInto(R, ...asked)) };

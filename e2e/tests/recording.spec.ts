@@ -1,4 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
+import { createHash } from "node:crypto";
 import { gunzipSync } from "node:zlib";
 
 const SERVER = "https://posthog.test";
@@ -227,6 +228,35 @@ test(
   { tag: "@desktop-only" },
   async ({ page }) => {
     const { snapshots, unexpected, matching, events } = await intercept(page, "blipit.net");
+    // Only this consented test can obtain a synthetic clearance. Keep every
+    // other off-site request blocked by the catch-all route above.
+    let leases = 0;
+    await page.route("https://profiles.blipit.net/api/lease", async (route) => {
+      const request = route.request();
+      expect(request.method()).toBe("POST");
+      expect(request.headers()["x-blipit-intent"]).toBe("1");
+      expect(request.postData()).toBeNull();
+      const cookies = await page.context().cookies("http://localhost:5173");
+      const id = cookies.find((c) => c.name === "blipit_id")?.value;
+      const choice = JSON.parse(
+        decodeURIComponent(cookies.find((c) => c.name === "blipit_player")?.value ?? "{}"),
+      );
+      expect(choice.a).toBe("yes");
+      expect(id).toBeTruthy();
+      const headers = {
+        "access-control-allow-origin": "http://localhost:5173",
+        "access-control-allow-credentials": "true",
+      };
+      if (++leases === 1) return route.fulfill({ status: 202, headers });
+      return route.fulfill({
+        headers,
+        json: {
+          binding: createHash("sha256").update(id!).digest("hex"),
+          checkedAt: Date.now(),
+          expiresAt: choice.at + 365 * 86400000,
+        },
+      });
+    });
     const secret = "Secretive";
     const masked = "*".repeat(secret.length);
     // rrweb incremental snapshot (3), input source (5). Other masked
@@ -271,6 +301,7 @@ test(
     // Flush the final input even if no further interaction starts a batch.
     await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent("pagehide")));
     await expect.poll(sawMaskedInput, { timeout: 15_000 }).toBe(true);
+    expect(leases).toBeGreaterThanOrEqual(2);
     expect(snapshots.some((batch) => batch.includes("Play one game"))).toBe(true);
     expect(snapshots.some((batch) => batch.includes(secret))).toBe(false);
     expect(JSON.stringify(events)).not.toContain(secret);

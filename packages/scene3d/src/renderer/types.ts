@@ -20,6 +20,7 @@ import type { Rapier } from "../physics/rapier";
 import type { Sponsor } from "../timeline/commercials";
 import type { ShowKind } from "../timeline/shows";
 import type { BigNetTouch, CrowdReaction, Pacing, PitchGrip } from "../timeline/types";
+import type { Scuff } from "./ballpark/wear";
 
 /** Contracts between the scene runner, the character library and the ballpark. */
 
@@ -139,6 +140,8 @@ export interface Character {
   setFace?(cue: FaceCue): void;
   /** How dirty the uniform is. */
   setDirt?(dirt: Dirt): void;
+  /** How far the softest body would go on against its bones, from `softGive`. Lean men hardly show it. */
+  setGive?(give: Vec3): void;
   /** Leaves the head out of the picture, for a camera that looks out of it. Its shadow stays. */
   setHeadless?(headless: boolean): void;
   /** Pick a level of detail for the distance from the camera in metres. */
@@ -348,6 +351,10 @@ export interface Ballpark {
   turnSign(half: number): void;
   /** Shows the infield as the grounds crew and the players have left it at the moment on screen. */
   tendGround(care: GroundCare): void;
+  /** Shows the chalk as shoes have rubbed it since the first pitch. */
+  wearGround(scuffs: readonly Scuff[]): void;
+  /** How dirty home plate is, and how far across it the umpire's brush has come, both 0 to 1. */
+  dirtyPlate(dirt: number, brushed?: number): void;
   /**
    * How much of the game has been played at the moment on screen, in half innings, with each out as
    * a third of one. A game that starts at sunset gets darker with it. Cheap enough for any frame.

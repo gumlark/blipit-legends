@@ -7,6 +7,7 @@
  *
  * World: x to first base (a right-hander lets go at a negative x), y up, z from the rubber to home.
  */
+import anatomy from "../../../packages/league/src/teams/anatomy.json" with { type: "json" };
 import R from "../../../vendor/rapier/rapier.mjs";
 
 await R.init();
@@ -232,7 +233,14 @@ export const shoulderOf = (chest, upper, fore) => {
   };
 };
 
-const MASS = { hips: 0.27, chest: 0.44, upper: 0.0271, fore: 0.0162, palm: 0.0043 };
+// The partial rig uses effective trunk masses. Its fingers are separate from the palm.
+const MASS = {
+  hips: anatomy.throw.effectiveHips,
+  chest: anatomy.throw.effectiveChest,
+  upper: anatomy.mass.upper,
+  fore: anatomy.mass.fore,
+  palm: anatomy.throw.palm,
+};
 const BALL = { radius: 0.0366, mass: 0.1453 };
 const box3 = (v) => ({ x: v[0], y: v[1], z: v[2] });
 const quat = (q) => ({ x: q[0], y: q[1], z: q[2], w: q[3] });
@@ -497,7 +505,7 @@ export const throwBall = (
     body(
       add(p0.chest, Q.turn(start.chest, bladeAt)),
       start.chest,
-      kg * 0.02,
+      kg * anatomy.throw.blade,
       [0.006, 0.006, 0.006],
       going((p, s) => add(p.chest, Q.turn(s.chest, bladeAt))),
       spinOf("chest"),

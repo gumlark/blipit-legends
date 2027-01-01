@@ -5,6 +5,7 @@ import type { PitchEvent, StealEvent } from "@feat/gameplay/context/playEvents";
 import { headIn } from "./baserunning";
 import { goDown } from "./block";
 import { callIt, showCall } from "./calls";
+import { collide, runnersStepAround } from "./collide";
 import type { LiveBall, Shown } from "./inPlay";
 import { roleOf } from "./inPlay";
 import type { Delivery } from "./pitchSequence";
@@ -148,7 +149,9 @@ export const playGotAway = (
     outs: defense.outs,
     earliest: delivery.release - 0.4,
   });
+  runnersStepAround(draft, away.track, liveAt);
   defense.goOn();
+  collide(draft, away, liveAt);
   draft.revealAt = Math.max(
     calledAt,
     wonAt === null ? settledAt : Math.min(settledAt, wonAt + 0.1),

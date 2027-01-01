@@ -24,6 +24,7 @@ import type { PitchEvent, RecordedPitch, RecordedStep } from "@feat/gameplay/con
 import type { ActorDraft } from "./actorDraft";
 import { behindCenter } from "./behindCenter";
 import { callCatch, callFair } from "./calls";
+import { collide, runnersStepAround } from "./collide";
 import { LONGER } from "./comesDown";
 import type { Bag } from "./fielding";
 import { bagSpot, inFrontOf, offBag, pursue } from "./fielding";
@@ -62,6 +63,7 @@ import { keepApart } from "./keepApart";
 import { backOnField, onFoulPole } from "./offThePole";
 import { cueOuts } from "./outCalls";
 import { outOfTheWay } from "./outOfTheWay";
+import { LIES, LOW, takesWith } from "./pickupMotion";
 import type { Delivery } from "./pitchSequence";
 import type { BallKey } from "./recordedBall";
 import {
@@ -116,22 +118,15 @@ const COVERS = 2;
 const TOSS = 7;
 /** Seconds between a catch at a bag and the next throw that make it one movement. */
 const TURNS = 1.1;
-/** Metres up from which a glove has to leave the ground, and below which it is held low. */
-const LEAPS = 2.45;
-/** Metres up to where somebody gets who stays on the ground. A ball that falls slower than this many
- * metres a second goes by above that, so it takes a jump. A faster one comes down into the glove. */
-const GETS_UP_TO = 2.2;
-const COMES_DOWN = 8;
-const LOW = 0.95;
-/** Metres up to which a ball is taken in front of the chest; above it the glove goes over the head. */
-const CHEST = 1.6;
-const KNEE = 0.45;
 /** Seconds from the bat to the glove in which a pitcher is still falling off the mound. */
 const SUDDEN = 0.55;
 /** Catches out of which an outfielder steps into the throw. */
 const GATHERS_FROM = new Set<MotionName>(["field_ground", "field_catch_high", "field_catch_chest"]);
 /** Seconds after a catch and after a throw at which someone is free to go somewhere else. */
 const FREE = { catch: 0.55, throw: 0.6, deflection: 0.18 };
+/** Metres, and metres a second, that somebody goes on after a pickup, before he sets for the throw. */
+const GATHER_STEP = 1.2;
+const GATHER_PACE = 2.6;
 /** Seconds from a catch until they set off to a bag with the ball themselves. */
 const GATHERS = 0.38;
 /** Metres a second at which they get there when they need the time to come round first. */
@@ -204,30 +199,8 @@ const stanceForTag = (
   return { yaw, at: actor.spotFor("field_tag", "touch", point, yaw) };
 };
 
-/** The movement that takes a ball where it was taken. */
-const takesWith = (
-  { inAir, effort }: Pick<StepOf<"fielded">, "inAir" | "effort">,
-  {
-    height,
-    gloveSide,
-    falls,
-    sudden,
-  }: { height: number; gloveSide: boolean; falls: number; sudden: boolean },
-): MotionName => {
-  if (inAir && sudden && effort !== "dive" && height > KNEE && height < CHEST) return "field_stab";
-  if (height > LEAPS || (effort === "leap" && height > 2)) return "field_leap";
-  if (inAir && height > GETS_UP_TO && falls < COMES_DOWN && effort !== "running")
-    return "field_leap";
-  if (effort === "dive" && height < 1.6) return gloveSide ? "field_dive" : "field_backhand";
-  if (inAir && height > LOW && effort === "running") return "field_catch_run";
-  if (height > LOW) return height < CHEST ? "field_catch_chest" : "field_catch_high";
-  return gloveSide ? "field_ground" : "field_backhand";
-};
-
 /** Seconds before a pickup over which it shows where the ball comes from. */
 const READS = 0.2;
-/** Metres a second below which a ball as good as lies there. */
-const LIES = 1.5;
 /** Radians away from home from which a fielder has to turn to the ball. */
 const FROM_BEHIND = 1;
 /** Metres beyond the pickup that he looks. */
@@ -413,9 +386,21 @@ export class Defense {
     const left = dx * Math.cos(yaw) - dz * Math.sin(yaw);
     const gloveSide = actor.track.throws === "R" ? left > -0.4 : left < 0.4;
     const comes = draft.ball[draft.ball.length - 1];
-    const falls = comes?.kind === "flight" ? -flightVelocity(comes, comes.t1)[1] : 0;
+    const velocity = comes?.kind === "flight" ? flightVelocity(comes, comes.t1) : undefined;
+    const falls = velocity ? -velocity[1] : 0;
     const sudden = role === "P" && !recovering && t - this.clock(0) < SUDDEN;
-    const where = { height: at[1], gloveSide, falls, sudden };
+    // A tipped fly can enter the glove below the end of the incoming flight.
+    // Choose the pose for the pocket we actually reach for.
+    const pocket = inside ? pocketAt(inside[0]!) : at;
+    const height = pocket[1] - groundHeight(pocket[0], pocket[2]);
+    const looseSpeed =
+      this.touched &&
+      !inAir &&
+      velocity &&
+      t - this.free.get(role)! >= REACT + (getMotionInfo("field_ground").markers.catch ?? 0.5)
+        ? Math.hypot(velocity[0], velocity[2])
+        : undefined;
+    const where = { height, scale: actor.scale, gloveSide, falls, sudden, looseSpeed };
     const usual = takesWith({ inAir, effort: step.effort }, where);
     // Whoever drops it stops for it instead of running on.
     const drops = usual === "field_catch_run" && step.type === "misplayed";
@@ -430,7 +415,7 @@ export class Defense {
     pursue(draft, role, {
       t0: this.free.get(role)!,
       t,
-      at: inside ? pocketAt(inside[0]!) : at,
+      at: pocket,
       motion,
       there,
       pace: FULL_TILT,
@@ -744,7 +729,6 @@ export class Defense {
   private gather(role: DefensivePosition, target: GroundPoint, release: number): void {
     const first = this.first;
     if (
-      !role.endsWith("F") ||
       first?.role !== role ||
       first.control !== first.t ||
       !first.motion ||
@@ -755,16 +739,21 @@ export class Defense {
     const start = first.control + 0.08;
     const set = release - THROW_SET;
     const end = Math.min(set - 1 / TICKS, start + 0.44);
-    if (end - start < 0.28) return;
     const way = this.wayFor(role);
     const here = spotOn(way, first.control);
     const after = spotOn(way, set);
-    const travel = distance(here, after);
-    if (travel < 0.18 || travel > 0.9 || travel > (end - start) * 2.4) return;
-    // A catch at rest, retreat or sideways chase does not carry into the throw.
+    const ran = distance(here, after);
+    // Infielders also need a braking step on a hard running pickup. A routine
+    // stop already ends with the feet in position for the throw.
+    if (!role.endsWith("F") && (first.motion !== "field_ground" || ran <= GATHER_STEP)) return;
+    if (end - start < (ran > GATHER_STEP ? 0.2 : 0.28)) return;
+    // Out of a sprint he goes on for longer than there is time to show.
+    const travel = Math.min(ran, GATHER_STEP, (end - start) * GATHER_PACE);
+    if (travel < 0.18) return;
+    // A short retreat or sideways chase does not carry into the throw. A sprint carries him on.
     const forward = yawToward(here, target);
     const heading = yawToward(here, after);
-    if (Math.cos(heading - forward) < 0.7) return;
+    if (ran <= GATHER_STEP && Math.cos(heading - forward) < 0.7) return;
     const actor = this.live.draft.get(role);
     const { at } = actor.where(start);
     const to = offsetBy(at, heading, 0, travel);
@@ -829,10 +818,15 @@ export class Defense {
     const run = actor.track.segments[actor.track.segments.length - 2];
     if (near <= 2 || !isLocomotion(run.motion)) return;
     const over = turnBy(0, yaw - actor.where(run.t1).yaw, 1);
-    const rest = Math.sign(over) * Math.min(Math.abs(over), LAST_STEP);
-    actor.settleFacing(run.t1, yaw - rest, LAST_STRIDES);
+    const reverses = Math.abs(over) > LAST_STEP + Math.PI / 2;
+    const rest = Math.sign(over) * Math.min(Math.abs(over), reverses ? Math.PI / 2 : LAST_STEP);
+    // Turning almost back toward the infield while the stride is still
+    // long crosses the feet. Open up as that stride shortens under braking.
+    const turn = Math.abs(over - rest);
+    const strides = reverses ? Math.max(QUICK_STEP, turn / 5) : LAST_STRIDES;
+    actor.settleFacing(run.t1, yaw - rest, strides);
     // The rest before he puts a foot back for the stretch, or his legs would cross in it.
-    actor.face(run.t1, yaw, Math.max(QUICK_STEP, until - run.t1));
+    actor.face(run.t1, yaw, Math.max(QUICK_STEP, Math.abs(rest) / 4, until - run.t1));
   }
 
   /** Whoever covers first cannot know yet that a throw will get away: he comes for it all the same. */
@@ -1088,14 +1082,20 @@ export class Defense {
   private stepsRound(
     actor: ActorDraft,
     t: number,
-    { to, by }: { to: GroundPoint; by: number },
+    { to, by, caught }: { to: GroundPoint; by: number; caught: number },
   ): number {
     const { at, yaw } = actor.where(t);
     const round = turnBy(0, yawToward(at, to) - yaw, 1);
     const over = Math.abs(round) - OPENS_UP;
     if (over <= 0) return t;
     actor.loop("stand", t);
-    return actor.face(t, yaw + Math.sign(round) * over, Math.max(QUICK_STEP, by - t));
+    // On a high catch the hips can start opening while the arms come down.
+    // Otherwise the whole turn lands on top of the change into standing.
+    const high = actor.track.segments.some(
+      (s) => s.motion === "field_catch_high" && s.t0 <= caught && s.t1 >= t,
+    );
+    const start = high ? Math.min(t, caught + 0.16) : t;
+    return actor.face(start, yaw + Math.sign(round) * over, Math.max(t + QUICK_STEP, by) - start);
   }
 
   /** An out on the bases, and whoever had to carry the ball there. */
@@ -1112,7 +1112,11 @@ export class Defense {
     const metres = distance(actor.setsOffFrom(from).at, spot);
     if (metres > 0.4) {
       actor.keepsBall(from);
-      const t0 = this.stepsRound(actor, from, { to: spot, by: t - metres / HURRIES });
+      const t0 = this.stepsRound(actor, from, {
+        to: spot,
+        by: t - metres / HURRIES,
+        caught: holder.since,
+      });
       const quickest = t0 + metres / SPRINTS;
       actor.go({ t0, t1: Math.max(t, quickest), via: [spot], turnIn: COMES_ROUND });
     }
@@ -1169,7 +1173,7 @@ export class Defense {
       if (step.type === "out") return this.retire(step, steps.slice(i + 1));
       if (step.type === "threw") return this.throwFrom(step, steps.slice(i + 1));
       if (step.type === "struck") return this.strikes(step);
-      if (step.type === "touched" || step.type === "ballOver") return;
+      if (step.type === "touched" || step.type === "ballOver" || step.type === "fell") return;
       const role = this.roles.get(step.by);
       if (!role) return;
       if (step.type === "missed")
@@ -1209,7 +1213,7 @@ export class Defense {
         const since = caught ? this.clock(caught.tick) : -Infinity;
         const high = Math.max(0, actor.hand("glove", Math.min(t, since))[1] - touch[1]);
         const swung = Math.max(t, since + high / SWINGS);
-        actor.reach("glove", swung, touch, late ? 0.35 : running ? 0.3 : 0.17);
+        actor.reach("glove", swung, touch, late || running ? 0.35 : 0.17);
       }
     }
   }
@@ -1416,6 +1420,7 @@ export const playAsRecorded = (
     outs: defense.outs,
     earliest: delivery.release - 0.4,
   });
+  runnersStepAround(draft, play.track, contactAt);
   defense.goOn();
   // The party at the plate waits for whoever ran all the way round.
   if (event.result === "homerun") draft.plateAt = settledAt;
@@ -1444,5 +1449,6 @@ export const playAsRecorded = (
     until: over + 4,
     movable: (role, motion) => out.has(role) && motion === "walk",
   });
+  collide(draft, play, contactAt);
   return over;
 };

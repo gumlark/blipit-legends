@@ -1,6 +1,7 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
-import { gapTo, roundThing } from "./shapes";
+import type { Rapier } from "./ballFlight";
+import { gapTo, inRapier, placed, roundThing } from "./shapes";
 import type { Shape, Thing, Turn, Vector } from "./things";
 
 const surface = { bounce: 0.5, grip: 0.4 };
@@ -58,5 +59,24 @@ describe("roundThing", () => {
     expect(far).toBeLessThanOrEqual(radius);
     // Not needlessly big, or it would keep nothing away.
     expect(radius).toBeLessThan(2 * far);
+  });
+});
+
+describe("a body segment in the collision solver", () => {
+  it.each([
+    { end: at(0, 0.25, 0), half: 0.5 },
+    { end: at(0.3, 1.25, -0.4), half: 0.25 },
+    { end: at(0, 1.25, 0), half: 0 },
+  ])("keeps the joints at both ends of a capsule ending at $end", ({ end, half }) => {
+    const capsule = vi.fn<Rapier["ColliderDesc"]["capsule"]>();
+    const ColliderDesc: Pick<Rapier["ColliderDesc"], "capsule"> = { capsule };
+    const rapier = { ColliderDesc } as Rapier;
+    const from = at(0, 1.25, 0);
+    const { pose } = inRapier(rapier, { kind: "capsule", from, to: end, radius: 0.08 });
+
+    expect(capsule).toHaveBeenCalledExactlyOnceWith(half, 0.08);
+    const joint = (y: number) => placed(pose, { position: at(0, y, 0) }).position;
+    expect(away(joint(-half), from)).toBeLessThan(1e-9);
+    expect(away(joint(half), end)).toBeLessThan(1e-9);
   });
 });

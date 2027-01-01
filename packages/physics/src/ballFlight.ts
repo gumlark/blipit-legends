@@ -1,5 +1,6 @@
 import type { Collider, ColliderDesc, RigidBody, World } from "@dimforge/rapier3d-compat";
 
+import { pushOf } from "./contact";
 import { gapTo, inRapier, lengthOf, ORIGIN, placed, type Round, roundThing } from "./shapes";
 import type { Ball, Hill, Mover, Name, Place, Pose, Surface, Thing, Vector } from "./things";
 
@@ -186,15 +187,6 @@ const climbOf = (place: Place, { x, z }: Vector, velocity: Vector): number => {
   if (!place.hills?.length) return 0;
   const [dx, dz] = [velocity.x * MOMENT, velocity.z * MOMENT];
   return (heightOf(place, x + dx, z + dz) - heightOf(place, x - dx, z - dz)) / (2 * MOMENT);
-};
-
-/** How hard two things pushed each other in the last step. */
-const pushOf = (world: World, one: Collider, other: Collider): number => {
-  let sum = 0;
-  world.contactPair(one, other, (contact) => {
-    for (let i = 0; i < contact.numContacts(); i++) sum += contact.contactImpulse(i);
-  });
-  return sum;
 };
 
 interface Pusher {

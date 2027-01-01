@@ -41,6 +41,7 @@ export {
   getMotionPoint,
   planMotionSteps,
   sampleMotion,
+  stepContacts,
 } from "./sample";
 export { REST_SKELETON } from "./skeleton";
 export { jointsOf } from "./solver";

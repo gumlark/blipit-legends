@@ -34,21 +34,28 @@ const film = (pacing: "realistic" | "fast"): PlayScript[] => {
   });
 };
 
-const camera = new PerspectiveCamera(30, 1, 0.3, 900);
+// Both shot checks inspect the same broadcast. Keep the Fast cut independent.
+let realistic: PlayScript[] | undefined;
+const liveFilm = () => (realistic ??= film("realistic"));
 /** Whether the top of the catcher's mask is outside the picture. */
-const cutOff = (script: PlayScript, time: number, aspect: number): string[] => {
-  camera.aspect = aspect;
-  new CameraRig(camera).update({ script, time, replaying: false }, "auto", 0.3);
-  camera.updateMatrixWorld();
+const cutOff = (script: PlayScript, time: number): string[] => {
   const catcher = script.actors.find(({ role }) => role === "C")!;
   const { root, scale, pose } = sampleActor(catcher, time);
   const [x, y, z] = toWorld(root, scale, jointsOf(pose).head);
-  const top = new Vector3(x, y + 0.24, z).project(camera).y;
-  return top > 1 ? [`${script.event.seq} at ${time.toFixed(2)}: ${top.toFixed(2)}`] : [];
+  // Only the projection depends on the screen. Use exactly the same head position for all three.
+  return [16 / 9, 390 / 560, 390 / 844].flatMap((aspect) => {
+    const camera = new PerspectiveCamera(30, aspect, 0.3, 900);
+    new CameraRig(camera).update({ script, time, replaying: false }, "auto", 0.3);
+    camera.updateMatrixWorld();
+    const top = new Vector3(x, y + 0.24, z).project(camera).y;
+    return top > 1
+      ? [`${script.event.seq} at ${time.toFixed(2)} (${aspect}): ${top.toFixed(2)}`]
+      : [];
+  });
 };
 
 it("shows the catcher's signs now and then, all of them, and is back for the pitch", () => {
-  const pitches = film("realistic").filter(({ event }) => event.kind === "pitch");
+  const pitches = liveFilm().filter(({ event }) => event.kind === "pitch");
   const shown = pitches.filter(({ shots }) => shots.some(({ kind }) => kind === "signs"));
   expect(shown.length / pitches.length).toBeGreaterThan(0.12);
   expect(shown.length / pitches.length).toBeLessThan(0.4);
@@ -66,9 +73,7 @@ it("shows the catcher's signs now and then, all of them, and is back for the pit
     expect(segment.t0 + signs[0].at).toBeGreaterThan(close.t + 0.44);
     const last = signs[signs.length - 1];
     expect(segment.t0 + last.at + last.shown).toBeLessThan(pitch.t);
-    for (const aspect of [16 / 9, 390 / 560, 390 / 844])
-      for (let t = close.t + 0.05; t < pitch.t; t += 0.1)
-        headsOff.push(...cutOff(script, t, aspect));
+    for (let t = close.t + 0.05; t < pitch.t; t += 0.1) headsOff.push(...cutOff(script, t));
     // From past the pitcher, who would hide them from right behind.
     expect(castPlanned(script, i)).toMatch(/^(right|tight)_center$/);
   }
@@ -76,7 +81,7 @@ it("shows the catcher's signs now and then, all of them, and is back for the pit
 });
 
 it("keeps a tired pitcher and a hitter's first picture", () => {
-  for (const { event, shots } of film("realistic")) {
+  for (const { event, shots } of liveFilm()) {
     if (event.kind !== "pitch" || shots.every(({ kind }) => kind !== "signs")) continue;
     if (weariness(event.before) >= 0.3)
       expect(shots.some(({ subject }) => subject === "P")).toBe(true);

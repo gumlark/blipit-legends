@@ -13,6 +13,7 @@ import type { StealEvent } from "@feat/gameplay/context/playEvents";
 
 import { headIn, isSlide, runBases, settleOnBag, slidesWith, slideVariety } from "./baserunning";
 import { callAtBag, showCall } from "./calls";
+import { collide } from "./collide";
 import type { Bag } from "./fielding";
 import { bagSpot, offBag } from "./fielding";
 import type { Delivery } from "./pitchSequence";
@@ -193,6 +194,7 @@ export const playSteal = (
   if (event.success) settleOnBag(draft, role, bag, arrive + 2.2);
   else headIn(draft, role, { t: arrive + 2.4, team: event.battingTeam });
 
+  if (track && steps) collide(draft, { track, steps }, delivery.caught);
   draft.revealAt = calledAt;
   draft.highlight = [Math.max(0, breakAt - 0.8), calledAt + 0.8];
   draft.shot({ t: breakAt + 0.7, kind: "infield_action", subject: role });

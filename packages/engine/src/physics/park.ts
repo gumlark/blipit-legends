@@ -224,6 +224,16 @@ export const isAtFence = (spot: GroundSpot, park?: Ballpark): boolean =>
 const SURELY_IN = 100;
 export const isSurelyIn = (x: number, z: number, park?: Ballpark): boolean =>
   !profile(park) && -z >= Math.abs(x) && x * x + z * z < SURELY_IN * SURELY_IN;
+/** A local plane for a shove within one stride of the fence or a rail. */
+export const wallForContact = (spot: GroundSpot, park?: Ballpark) => {
+  if (isSurelyIn(spot[0], spot[1], park)) return;
+  const gap = roomAt(spot, park) - CLEARANCE;
+  if (gap > 1) return;
+  const normal = intoWall(spot, park);
+  const at: GroundSpot = [spot[0] + normal[0] * gap, spot[1] + normal[1] * gap];
+  return { at, normal };
+};
+
 /** The nearest place inside the wall, with room for a person. */
 export const insidePark = (spot: GroundSpot, park?: Ballpark): GroundSpot => {
   if (isSurelyIn(spot[0], spot[1], park)) return spot;
@@ -231,16 +241,18 @@ export const insidePark = (spot: GroundSpot, park?: Ballpark): GroundSpot => {
   if (over <= 0) return spot;
   const [nx, nz] = intoWall(spot, park);
   const corrected: GroundSpot = [spot[0] - nx * over, spot[1] - nz * over];
-  // Project radially if a sharp corner would push a player through an adjacent panel.
-  if (profile(park) && roomAt(corrected, park) < CLEARANCE - 1e-8) {
+  // The standard foul rails also have sharp joins. If the first correction
+  // leaves a player against the next panel, clear only the remaining overlap.
+  // Starting the radial search from the original step can pull him far down the rail.
+  if (roomAt(corrected, park) < CLEARANCE - 1e-8) {
     let lo = 0,
       hi = 1;
     for (let i = 0; i < 24; i++) {
       const mid = (lo + hi) / 2;
-      if (roomAt([spot[0] * mid, spot[1] * mid], park) >= CLEARANCE) lo = mid;
+      if (roomAt([corrected[0] * mid, corrected[1] * mid], park) >= CLEARANCE) lo = mid;
       else hi = mid;
     }
-    return [spot[0] * lo, spot[1] * lo];
+    return [corrected[0] * lo, corrected[1] * lo];
   }
   return corrected;
 };

@@ -38,7 +38,7 @@ export interface ClipContext {
   level?: "chest" | "knees" | "shins";
   /** Metres that he goes to his left while he goes down. */
   aside?: number;
-  /** Height relative to the reference athlete. */
+  /** Height relative to the reference athlete, or the height of a raised chest catch. */
   height?: number;
 }
 export interface MotionExit {

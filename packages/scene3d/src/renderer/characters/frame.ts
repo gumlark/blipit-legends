@@ -216,6 +216,10 @@ export const bellyOffsets = (part: PartGeometry): Float32Array => offsetsOf(part
 export const frameOf = ({ heavy = 0, lean = 0, power = 0 }: Readonly<Record<string, number>>) =>
   0.85 + 0.6 * power + 0.75 * heavy - 0.55 * lean;
 
+/** How much of him is soft enough to move by itself, 0 to 1. Subtle on the heaviest, and nothing on the lean. */
+export const softnessOf = ({ heavy = 0 }: Readonly<Record<string, number>>) =>
+  Math.min(1, 1.4 * Math.max(0, heavy));
+
 /** How much of that waist: heavy players fill their jerseys. */
 export const waistOf = ({ heavy = 0, power = 0 }: Readonly<Record<string, number>>) =>
   Math.max(0, 1 + 0.25 * power - 1.7 * heavy);

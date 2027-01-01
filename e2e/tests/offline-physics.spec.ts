@@ -39,6 +39,10 @@ withCable(
       return lists.flat();
     });
     expect(saved.filter((url) => RAPIER.test(url))).toHaveLength(1);
+    // A dependency back to each worker would put four different solvers in the precache.
+    expect(saved.filter((url) => /^\/assets\/physicsBindings-[\w-]+\.js$/.test(url))).toHaveLength(
+      1,
+    );
     expect(saved.some((url) => url.startsWith("/assets/broadcast/"))).toBe(false);
 
     // Chromium can leave a worker online even after setOffline, so stop the actual server relay.

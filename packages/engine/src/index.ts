@@ -13,6 +13,7 @@ export {
   placeOf,
   type Ran,
   thrownPath,
+  trunkOf,
   type Unheld,
   validPark,
 } from "./physics";

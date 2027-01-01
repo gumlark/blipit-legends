@@ -55,3 +55,6 @@ help-site/.astro/
 
 # Self-hosted neural voice pack, built by scripts/broadcast/voices
 public/broadcast/voices/
+
+# Assembled from the pinned baseball packs on install
+/public/broadcast/booth/

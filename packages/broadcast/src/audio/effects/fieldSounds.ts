@@ -10,7 +10,7 @@ import type { Knock } from "./knocks";
 import { dirt, grass, seats, wall } from "./landingSounds";
 import { air, effort } from "./pitchSounds";
 import type { Recipe } from "./recipe";
-import { slide, steps } from "./runSounds";
+import { bristles, slide, steps } from "./runSounds";
 
 /** Every sound but the knocks of balls, which are recorded. */
 export type MadeSound = Exclude<SoundId, Knock>;
@@ -40,6 +40,7 @@ const RECIPES: Record<MadeSound, Recipe> = {
   wall,
   seats,
   slide,
+  plate_brush: bristles,
   run_steps: steps,
   pitch_effort: effort,
   pitch_hiss: air,

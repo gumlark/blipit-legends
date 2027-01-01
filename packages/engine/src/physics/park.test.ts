@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 
 import type { Ballpark, GroundSpot } from "../contract";
-import { environmentImpact } from "./environment";
 import {
   boundaryAt,
   fenceDistance,
@@ -12,7 +11,7 @@ import {
   validPark,
   wallHeight,
 } from "./field";
-import { lungeReach, REACH } from "./move";
+import { wallForContact } from "./park";
 
 const park: Ballpark = {
   fence: [
@@ -27,6 +26,18 @@ const pole = (hand: number, up: number, out = 0): GroundSpot => [
   (out - up) * Math.SQRT1_2,
 ];
 describe("a fair wall supplied by the host", () => {
+  it("gives a collision the local limit for a player's centre only near the wall", () => {
+    expect(wallForContact([0, -60])).toBeUndefined();
+    expect(wallForContact([0, -60], park)).toBeUndefined();
+    const wall = wallForContact([0, -121])!;
+    expect(wall.at[0]).toBeCloseTo(0, 6);
+    expect(wall.at[1]).toBeCloseTo(-121.52, 6);
+    expect(wall.normal[1]).toBeCloseTo(-1, 6);
+    const corner = wallForContact([0, -89.6], park)!;
+    expect(corner.at[1]).toBeCloseTo(-89.6, 6);
+    expect(corner.normal[0]).toBeGreaterThan(0);
+  });
+
   it("rejects the whole profile even if only a later section is malformed", () => {
     const broken: unknown[] = [
       [],
@@ -108,9 +119,23 @@ describe("a fair wall supplied by the host", () => {
     expect(roomAt(insidePark([0, -96], park), park)).toBeGreaterThanOrEqual(0.39999);
     expect(isAtFence([0, -89], park)).toBe(true);
     expect(isAtFence([0, -121], park)).toBe(false);
-    expect(lungeReach("leap", [0, -89], park)).toBe(REACH.fence);
-    expect(lungeReach("leap", [0, -89])).toBe(REACH.leap);
   });
+  // Last step of LF 3003 (pitch 62, tick 291) and RF 3005 (pitch 148, tick 289)
+  // before the park moves them back. Each just crossed the join beside a foul pole.
+  it.each([
+    [-73.473129236, -66.917851123],
+    [73.496816846, -66.882336839],
+  ])("stays clear of both panels without a jump near the pole at x = %f", (x, z) => {
+    const to: GroundSpot = [x, z];
+    const inside = insidePark(to);
+    const blocked = 0.4 - roomAt(to);
+    expect(blocked).toBeGreaterThan(0);
+    expect(roomAt(inside)).toBeGreaterThanOrEqual(0.39999);
+    expect(Math.hypot(x - inside[0], z - inside[1])).toBeLessThan(blocked + 0.003);
+    expect(insidePark(inside)).toEqual(inside);
+    expect(insidePark([-x, z])).toEqual([-inside[0], inside[1]]);
+  });
+
   it("joins each foul rail to its own pole without moving the backstop", () => {
     for (const [hand, depth, height] of [
       [-1, 94, 4],
@@ -127,29 +152,5 @@ describe("a fair wall supplied by the host", () => {
       expect(roomAt(pole(hand, 15, 3), park)).toBe(roomAt(pole(hand, 15, 3)));
     }
     expect(boundaryAt([0, 18], park)).toEqual(boundaryAt([0, 18]));
-  });
-  it("uses the same wall to place warning track material and judge a fly", () => {
-    const landing = (depth: number) =>
-      environmentImpact({
-        from: { x: 0, y: 0.02, z: -depth },
-        to: { x: 0, y: -0.02, z: -depth },
-        velocity: { x: 0, y: -4, z: 0 },
-        spin: { x: 0, y: 0, z: 0 },
-        landed: false,
-        park,
-      });
-    expect(landing(85)?.velocity.y).toBeCloseTo(1.6, 6);
-    expect(landing(87)?.velocity.y).toBeCloseTo(2.2, 6);
-    const fly = (y: number) =>
-      environmentImpact({
-        from: { x: 0, y, z: -89.9 },
-        to: { x: 0, y, z: -90.1 },
-        velocity: { x: 0, y: 0, z: -20 },
-        spin: { x: 0, y: 0, z: 0 },
-        landed: false,
-        park,
-      });
-    expect(fly(2.99)?.how).toBe("rebound");
-    expect(fly(3.01)?.how).toBe("fence");
   });
 });

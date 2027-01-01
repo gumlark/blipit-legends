@@ -1,5 +1,14 @@
 import type { Bag, FielderNow, LivePlay, OutMade, PlayerId, RunnerNow } from "../contract";
-import { BAG_AT, distance, isOnBag, LEG, onPath, REACH, TICKS } from "../physics";
+import {
+  BAG_AT,
+  type BatPhysics,
+  distance,
+  LEG,
+  onRunnerBase,
+  REACH,
+  runnerSpot,
+  TICKS,
+} from "../physics";
 
 /** Runners still in the play, lead runner first. */
 export const running = (play: LivePlay): RunnerNow[] => play.runners.filter((r) => r.done === null);
@@ -64,10 +73,10 @@ export const outsNow = (
     else if (runner.mustReturn && runner.from !== 0 && distance(at, BAG_AT[runner.from]) < TOUCH)
       out(runner, "doubledOff", runner.from);
     else if (
-      !isOnBag(runner.along) &&
+      !(runner.touched && onRunnerBase(runner, runner.touched)) &&
       runner.along > 0.5 &&
       play.tick - since > 4 &&
-      distance(at, onPath(runner.along)) < (physical ? REACH.standing.reach : TAG)
+      distance(at, runnerSpot(runner)) < (physical ? REACH.standing.reach : TAG)
     )
       out(runner, physical && forced ? "force" : "tag", null);
     // One at a time: an out can take a force off the others.
@@ -80,11 +89,15 @@ export const outsNow = (
  * Runners off their bag when a ball is caught have to go back and touch it, even one who has
  * already crossed the plate.
  */
-export const caughtFly = (play: LivePlay, tagged?: readonly PlayerId[]): void => {
+export const caughtFly = (
+  play: LivePlay,
+  tagged?: readonly PlayerId[],
+  physics?: BatPhysics,
+): void => {
   play.caught = true;
   for (const runner of play.runners) {
     if (runner.from === 0 || runner.done === "out") continue;
-    if (tagged?.includes(runner.id) || Math.abs(runner.along - runner.from * LEG) <= 0.01) continue;
+    if (tagged?.includes(runner.id) || onRunnerBase(runner, runner.from, physics)) continue;
     runner.mustReturn = true;
     runner.done = null;
     play.scored = play.scored.filter((s) => s.id !== runner.id);

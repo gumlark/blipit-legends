@@ -2,6 +2,23 @@
 
 Every release of BlipIt Baseball Legends, newest first. Releases began in December 2026.
 
+## 4.4.1
+
+- If you say OK, Legends groups visits from this browser on both game addresses. Change your answer in Settings to stop and request profile removal.
+
+## 4.4.0
+
+- In 3D, runners scuff the foul lines, wear away patches of the running lane and dig up dirt around the bases.
+- The grass that a rolling ball presses no longer looks like a painted line.
+- When home plate gets too dirty, the umpire walks round in front of it and brushes it clean, between innings and between hitters.
+- Walt and Jim have more to talk about between pitches, from what's left in the thermos to Walt's voice cracking on a home run call.
+- If the announcers are unavailable, the game keeps the play log and captions without switching to a browser voice.
+- Walt and Jim spread the score, stories and next hitter across the inning break and give you more game context during long waits.
+- TV and Radio now share BlipIt Broadcast. Your old announcer choice updates automatically, and a muted booth stays quiet.
+- You can now adjust sound, captions and voices, picture quality, and motion in Settings before starting a game. Menu music and Stadium music have separate sliders. Muting Sound keeps both silent while you adjust the levels.
+- The broadcast calls the winner after a game-ending tag, spaces out organ tunes, tracks pitches at contact more reliably and shows dirt on hook and pop-up slides.
+- Choosing Update now no longer asks the browser to reload the game twice.
+
 ## 4.3.0
 
 - Walt and Jim repeat themselves less: the calls you hear most, and the ones in batting practice, now come in up to three readings.

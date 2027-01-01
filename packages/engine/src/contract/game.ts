@@ -239,6 +239,15 @@ export interface FieldSkid {
   stand: number;
 }
 
+/** The last time somebody ran into him, and by how much that has changed his speed, in m/s. */
+export interface Pushed {
+  since: number;
+  tick: number;
+  change: number;
+  /** The same with its direction over the ground. */
+  push: GroundSpot;
+}
+
 export interface FielderNow {
   /** Glove offset at the end of the last tag sweep. */
   tag?: { since: number; began?: number; runner: PlayerId; offset: Triple };
@@ -251,6 +260,8 @@ export interface FielderNow {
   vz: number;
   /** Metres a second at full speed. */
   speed: number;
+  /** How well he starts, stops and turns for his weight, 1 for the average and when left out. */
+  quick?: number;
   /** Metres a second on a throw. */
   arm: number;
   /** Tick until which this fielder can't move or play the ball. */
@@ -260,6 +271,7 @@ export interface FielderNow {
   /** In the middle of a dive or a leap, until that tick. */
   lunge: { how: "dive" | "leap"; until: number; kind?: FieldSkid["kind"] } | null;
   skid?: FieldSkid;
+  pushed?: Pushed;
   /** An airborne ball in the closing glove, still to survive landing. */
   pocket?: FlyTouch & {
     landing: number;
@@ -281,6 +293,8 @@ export interface RunnerNow {
   pace: number;
   /** Metres a second at full speed. */
   speed: number;
+  /** How well he starts, stops and turns for his weight, 1 for the average and when left out. */
+  quick?: number;
   /** In a committed slide. Absent for runners on their feet and for older saves. */
   sliding?: boolean;
   /** Persistent motion of the lead hand or shoe in a slide, including a scramble back. */
@@ -304,6 +318,11 @@ export interface RunnerNow {
     lost?: number;
     retouch?: number;
   };
+  /** Metres beside the base path and how fast he goes there, after a step around somebody or a push. */
+  aside?: { x: number; z: number; vx: number; vz: number };
+  /** Knocked down, until this tick. */
+  down?: number;
+  pushed?: Pushed;
   /** Tick from which this runner may move. */
   starts: number;
   /** Has to go back and touch `from` after a catch. */
@@ -412,7 +431,14 @@ export interface FlyTouch {
 export type BallNow =
   | { mode: "batted"; path: BallPath; tip?: FlyTouch }
   | { mode: "loose"; path: BallPath }
-  | { mode: "thrown"; path: BallPath; to: ThrowTo; wild: boolean }
+  | {
+      mode: "thrown";
+      path: BallPath;
+      to: ThrowTo;
+      wild: boolean;
+      /** Which side of second the receiver covered at release. Absent in older saves. */
+      behindSecond?: boolean;
+    }
   | { mode: "held"; by: PlayerId; since: number };
 
 /**
@@ -556,12 +582,14 @@ export type Call = "ball" | "calledStrike" | "swingingStrike" | "foul" | "inPlay
 
 /** A swing the batter tried to hold up, and what the umpires made of it. */
 export interface CheckedSwing {
-  /** How far the bat came around, from 0 to 1. Past a half it is a swing. */
+  /** How far the bat came around, from 0 to 1. A proxy for intent, not a rulebook threshold. */
   reach: number;
   /** What was ruled, right or wrong. */
   went: boolean;
-  /** Who ruled on it. The plate umpire asks down the line when it is close. */
+  /** Who made the final judgment. */
   by: "plate" | "first" | "third";
+  /** Present on new referrals. The answer is by/went above. */
+  appeal?: { initial: "ball"; requestedBy: "catcher" | "manager"; via: "plate" };
 }
 
 /** What is worth keeping of a live play once it is over. */

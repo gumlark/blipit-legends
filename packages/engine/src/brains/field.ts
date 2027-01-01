@@ -67,7 +67,7 @@ const withBall = (view: FieldView, read: Reading, me: Me): FieldIntent => {
     const sure = view.forced[r.id] !== undefined || r.mustReturn;
     const back = view.intents[r.id]?.do === "retreat" || r.mustReturn;
     const arrives = back
-      ? runnerTime(Math.abs(r.along - bag * LEG), -r.pace, r.speed)
+      ? runnerTime(Math.abs(r.along - bag * LEG), -r.pace, r.speed, r.quick)
       : isStranded(view, r, bag)
         ? 9
         : runnerTo(view, r, bag);
@@ -178,6 +178,8 @@ export const fielderBrain = (view: FieldView, read: Reading, id: PlayerId): Fiel
     return (
       lungeFor(view, me, read.ball) ?? {
         do: "go",
+        ball: true,
+        ...(reaches ? {} : { by: Math.ceil(view.tick + read.meetIn * TICKS) }),
         to: insidePark(reaches ?? read.meetAt, view.park),
       }
     );

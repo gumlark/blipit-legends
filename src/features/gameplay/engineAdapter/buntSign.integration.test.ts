@@ -103,10 +103,14 @@ describe("between-pitch sacrifice sign", () => {
 
   it("stays on across two throws but refuses an old cancellation at the same pitch count", () => {
     const game = gameBeforePickoffs(
-      ([one, two]) =>
+      ([one, two], { running }) =>
         one.pickoff.attempt === 1 &&
         one.before.strikes < 2 &&
         one.before.outs < 2 &&
+        // The computer has no tactic of its own on, and there is somebody to move over.
+        !running.game.now.order &&
+        !running.game.now.going &&
+        running.game.now.bases.slice(0, 2).some(Boolean) &&
         [one, two].every(({ pickoff }) => pickoff.result === "return"),
       { throws: 2 },
     );

@@ -45,8 +45,16 @@ const sameId = (report: Reporter): boolean => {
   return false;
 };
 
+const browserProfilePolicy = {
+  browserProfileId: (report: Reporter) =>
+    report.environment === "production" && !report.isTest && report.answer === "yes"
+      ? report.browserProfileId?.()
+      : undefined,
+};
+
 const core = createPostHogClient<Reporter>({
   page: () => window.location.origin + openRoute(),
+  ...browserProfilePolicy,
   diagnostics: window.blipitVisitConfig?.helpRoute ? undefined : gameDiagnostics,
   replay: {
     allowed: (report) =>

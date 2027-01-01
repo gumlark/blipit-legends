@@ -15,7 +15,7 @@ it("uses one SDK for templated visits, exits, errors, recording and numeric Web 
   // Use a synthetic proxy and project for every request.
   const server = "https://proxy.test";
   const beacon = vi.fn((_url: string, _body: Blob) => true);
-  const fetch = vi.fn(async () => new Response("{}", { status: 200 }));
+  const fetch = vi.fn(async (_url: string) => new Response("{}", { status: 200 }));
   // In vmForks, the DOM can stringify the SDK's cross-realm ArrayBuffer as
   // "[object ArrayBuffer]". Node's Blob preserves the actual compressed bytes.
   vi.stubGlobal("Blob", NodeBlob);
@@ -35,7 +35,7 @@ it("uses one SDK for templated visits, exits, errors, recording and numeric Web 
     (event: string, _params: object, path: string) => {
       deliver({
         event,
-        distinct_id: id,
+        distinct_id: report.tabId,
         properties: {
           $pathname: path,
           $current_url: "https://blipit.net" + path,
@@ -66,6 +66,8 @@ it("uses one SDK for templated visits, exits, errors, recording and numeric Web 
     window.dispatchEvent(Object.assign(new Event(type), { persisted }));
   connect(report);
   send("$pageview");
+  expect(sdk.config.person_profiles).toBe("never");
+  expect(sdk.config.persistence).toBe("memory");
   expect(sdk.config.disable_session_recording).toBe(true);
   expect(await startRecording(report)).toBe(false);
   send("$exception");
@@ -109,7 +111,10 @@ it("uses one SDK for templated visits, exits, errors, recording and numeric Web 
     });
     expect(event.properties).not.toHaveProperty("$device_id");
     expect(event.properties).not.toHaveProperty("$referrer");
-    expect(event).not.toHaveProperty("$set");
+    for (const key of ["$set", "$set_once", "$anon_distinct_id", "$alias"]) {
+      expect(event).not.toHaveProperty(key);
+      expect(event.properties).not.toHaveProperty(key);
+    }
   }
   const filter = sdk.config.before_send as (item: object) => VisitEvent | null;
   const metric = {
@@ -169,16 +174,37 @@ it("uses one SDK for templated visits, exits, errors, recording and numeric Web 
   expect(deadClick("manage-teams-back-button")).toBeNull();
   expect(deadClick("new-game-back-home-button")).toBeNull();
   expect(deadClick("team-name-input")).toBeNull();
-  report.answer = "yes";
+  const browserId = "01a29f87-3900-7c18-a214-dc5db859a1bf";
+  Object.assign(report, { answer: "yes", tabId: browserId, browserProfileId: () => browserId });
   expect(await startRecording(report)).toBe(true);
   expect(sdk.config.disable_session_recording).toBe(false);
   expect(beacon).toHaveBeenCalledTimes(8);
+  expect(sdk.get_distinct_id()).toBe(browserId);
+  expect(sdk.config.person_profiles).toBe("always");
+  // A rejected beacon falls back to fetch. Neither a failure before opt-out nor
+  // one still in flight at opt-out should be retried when the page closes.
+  const late = Promise.withResolvers<Response>();
+  fetch.mockClear();
+  fetch
+    .mockResolvedValueOnce(new Response("{}", { status: 503 }))
+    .mockReturnValueOnce(late.promise);
+  beacon.mockReturnValue(false);
+  send("game_started");
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  send("game_started");
+  expect(fetch).toHaveBeenCalledTimes(2);
+  for (const [url] of fetch.mock.calls) expect(new URL(url).origin).toBe(server);
   report.answer = "off";
   report.onForget!();
+  expect(sdk.config.person_profiles).toBe("never");
+  expect(sdk.get_distinct_id()).not.toBe(browserId);
+  late.resolve(new Response("{}", { status: 503 }));
+  await new Promise((resolve) => setTimeout(resolve, 0));
   expect(deadClick("home-leagues-button")).toBeNull();
   send("game_started");
   transition("pagehide");
-  expect(beacon).toHaveBeenCalledTimes(8);
+  expect(beacon).toHaveBeenCalledTimes(10);
+  expect(fetch).toHaveBeenCalledTimes(2);
   report.answer = "no";
   expect(filter(metric)).toBeNull();
 });

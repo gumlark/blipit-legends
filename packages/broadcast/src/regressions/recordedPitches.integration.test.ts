@@ -25,6 +25,7 @@ import { isPlunkReaction } from "../timeline/plunkReaction";
 import type { Stage } from "../timeline/stage";
 import { stageAfter } from "../timeline/stage";
 import { distance, label } from "./games.testHelper";
+import { touchesNet } from "./netContact.testHelper";
 
 /*
  * Asked: "Should try to show as accurate as possible in the rendered game." Compare each recorded
@@ -409,7 +410,9 @@ it("tells a foul only once it is down or in the net, and never lets one end in f
         s.kind === "flight" && s.t0 > release && s.t1 <= script.revealAt + 1e-3 && s.to[1] < 0.15,
     );
     // Nobody can catch it any more from there on, though it still drops.
-    const netted = script.inNet != null && script.inNet.t <= script.revealAt + 1e-3;
+    const netted =
+      (script.inNet != null && script.inNet.t <= script.revealAt + 1e-3) ||
+      touchesNet(script.ball, script.revealAt);
     expect(stopped || landed || netted, label(script, "told", script.revealAt)).toBe(true);
     expect(isFoul(at), label(script, "fair", script.revealAt)).toBe(true);
   }

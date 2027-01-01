@@ -1885,6 +1885,7 @@ Later that evening the owner widened it: the pitcher should push for real, with 
   - The games: done with 4.0.0, in [#867](https://github.com/gumlark/blipit-legends/pull/867).
   - All 28 throws learned again within what real joints can do, with spin close to the majors': done with 4.0.0, in [#869](https://github.com/gumlark/blipit-legends/pull/869), with mended idle fingers in [#887](https://github.com/gumlark/blipit-legends/pull/887). The first ones bent the wrist up to five times as far as a real one goes.
   - Pitches of one arm slot should leave the hand close together. From the side and from below they are up to half a meter apart in height, so a hitter could tell them apart.
+- **Open P1 investigation (December 31, 2026).** The pitching arm snaps forward as the ball leaves the hand in 4.4.0. [Reproduce the release and compare the two delivery paths](one-physics-world/the-throw.md#investigate-the-snap-at-pitch-release) before changing the motion. Keep the ball on the fingers until release and preserve the pitch in games, practice and replays.
 - **Left out on purpose, for later:** The ring finger is placed beside the ball and doesn't press on it, and the elbow is bent more at release than a real one. Both are 18.73.
 - **The hand in the glove:** Before a throw the pitcher's bare hand goes into the glove through its opening and stays out of the leather, in [#846](https://github.com/gumlark/blipit-legends/pull/846), on `next` with batch 5 ([#834](https://github.com/gumlark/blipit-legends/pull/834)). The owner saw it go through on 2026-12-30.
 - **Depends on:** 18.41. **Owner:** Plan live pitching and swinging, with Switch to the new engine for its place in the engine
@@ -2073,7 +2074,7 @@ The owner on 2026-12-30: a player's weight and frame should affect his running, 
 - **Real numbers first:** The numbers of today's rule are checked against times to first base and to top speed by weight and height, from public tracking data. Where nothing is found, a stated range.
 - **Done when:** A light, a middle and a heavy player with the same rating run from home to first, from first to third and after a fly, and the owner sees them side by side. Steals, infield hits, extra bases and double plays stay in balance over 10,000 games. The game is the same watched and skipped, and a league in progress goes on.
 - **Order:** Right behind 18.47, whose bodies it uses. The movement of soft parts (18.66) comes later and rests on it.
-- **State:** The second part of draft [#860](https://github.com/gumlark/blipit-legends/pull/860). Not begun.
+- **State:** In progress in draft [#860](https://github.com/gumlark/blipit-legends/pull/860). See the [shared measurements, remaining tests and owner comparisons for 18.47, 18.71 and 18.66](one-physics-world/solid-players.md).
 - **Depends on:** 18.47. **Owner:** Switch to the new engine, with Make 3D players move naturally
 
 ### Story 18.72: Bunt whenever the manager says so

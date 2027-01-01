@@ -271,12 +271,22 @@ const PALE_BOUNCE = /* glsl */ `
 
 const BLANK = [0, 1, 2, 3].map(() => new Color());
 
+/** What is soft about somebody goes on a little when his bones stop: his belly, under the jersey. */
+const SOFT = {
+  head: "uniform vec3 give;\n",
+  // The mask follows the rest mesh. Give is already in the player's frame.
+  afterSkinning: /* glsl */ `
+transformed += give * smoothstep( 0.95, 1.12, rest.y ) * ( 1.0 - smoothstep( 1.2, 1.4, rest.y ) )
+  * smoothstep( -0.02, 0.1, rest.z ) * ( 1.0 - smoothstep( 0.16, 0.24, abs( rest.x ) ) );
+`,
+};
+
 export const createKitMaterial = (
   textures: CharacterTextures,
   decals: { map: Texture; inks: Color[] } | null,
   trimming: readonly [piping: number, cuffs: number, pinstripes: number],
   /** Null for stationary gear on the bench, outside the player dirt and motion passes. */
-  wear: { amount: IUniform<Vector3>; seed: number } | null,
+  wear: { amount: IUniform<Vector3>; seed: number; give?: IUniform<Vector3> } | null,
   marks: readonly Matrix4[] = MARK_FRAMES,
   team: TeamMark | null = null,
 ): MeshStandardMaterial => {
@@ -293,6 +303,7 @@ export const createKitMaterial = (
     name: "kit",
     stationary: wear === null,
     head: KIT_HEAD,
+    vertex: SOFT,
     light: CLOTH_LIGHT,
     color: KIT_COLOR,
     rough: "detail.b",
@@ -319,6 +330,7 @@ export const createKitMaterial = (
       lettered: { value: decals ? 1 : 0 },
       trimming: { value: new Vector3(...trimming) },
       dirt: dirt.amount,
+      give: wear?.give ?? { value: new Vector3() },
       // Everybody gets dirty in places of their own.
       dirtSeed: { value: new Vector3(dirt.seed * 6, dirt.seed * 17, dirt.seed * 29) },
       decalRects: { value: DECAL_RECTS.map((r) => new Vector4().fromArray(r)) },
