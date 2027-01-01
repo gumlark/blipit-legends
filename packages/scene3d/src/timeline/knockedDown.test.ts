@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { sampleMotion } from "../motion";
-import type { JointPositions } from "../motion/solver";
+import { jointsOf } from "../motion/solver";
 import type { BodyPose } from "../motion/types";
 import type { Knocked } from "../physics/bodyFall";
 import { knockedDown } from "./knockedDown";
@@ -16,13 +16,7 @@ vi.mock(
 vi.mock(
   "../motion/solver",
   (): Pick<typeof import("../motion/solver"), "jointsOf"> => ({
-    jointsOf: vi.fn<typeof import("../motion/solver").jointsOf>(() => {
-      const points = { head: [-1, 0, 0], pelvis: [0, 0, 0] } satisfies Pick<
-        JointPositions,
-        "head" | "pelvis"
-      >;
-      return points as JointPositions;
-    }),
+    jointsOf: vi.fn(),
   }),
 );
 vi.mock(
@@ -84,6 +78,10 @@ const hit = (): KnockedDown => ({ t: 2, until: 4.5, push: [2.2, 0], velocity: [0
 describe("one recorded knockdown", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.mocked(jointsOf, { partial: true }).mockReturnValue({
+      head: [-1, 0, 0],
+      pelvis: [0, 0, 0],
+    });
     vi.mocked(sampleMotion).mockReturnValue(recovery);
     vi.mocked(blendPoses).mockImplementation((first) => first);
     vi.mocked(movePose).mockImplementation((p) => p);
