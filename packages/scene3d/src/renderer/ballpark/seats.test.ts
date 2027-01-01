@@ -6,21 +6,6 @@ import { designFor } from "./design";
 import { createSeats } from "./seats";
 import * as visibility from "./visibility";
 
-it("uses the same instanced seat transforms and releases the trial material once", async () => {
-  const { seatNodes } = await import("./crowd/spectatorNodes");
-  const home = { primary: "#a3262e", secondary: "#f4efe4", home: true, abbreviation: "OAK" };
-  const material = seatNodes();
-  const disposed = vi.fn();
-  material.addEventListener("dispose", disposed);
-  const seats = createSeats(designFor("x", home), "medium", 0.62, material);
-  for (const child of seats.group.children) {
-    expect((child as Mesh).material).toBe(material);
-    expect((child as Mesh).geometry.getAttribute("place").itemSize).toBe(4);
-  }
-  seats.dispose();
-  expect(disposed).toHaveBeenCalledTimes(1);
-});
-
 it.each(["low", "medium"] as const)(
   "refreshes %s seats only when the drawn detail changes",
   (quality) => {

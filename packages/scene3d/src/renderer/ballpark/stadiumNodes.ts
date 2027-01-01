@@ -8,6 +8,7 @@ import {
   fract,
   fwidth,
   int,
+  materialColor,
   max,
   min,
   mix,
@@ -16,6 +17,7 @@ import {
   positionGeometry,
   positionViewDirection,
   positionWorld,
+  reference,
   sin,
   smoothstep,
   step,
@@ -71,14 +73,15 @@ export const stadiumNodes = {
     return material;
   },
 
-  glass(lit: number) {
+  glass(lit: { value: number }) {
     const glass = new MeshStandardNodeMaterial({ roughness: 0.14, metalness: 0.1 });
     glass.colorNode = vec3(0.03);
-    glass.emissiveNode = tint().mul(lit);
+    glass.emissiveNode = tint().mul(reference("value", "float", lit));
     return glass;
   },
 
-  city(facades: Texture, power: number) {
+  city(facades: Texture, windows: { value: number }) {
+    const power = reference("value", "float", windows);
     const wall = new MeshStandardNodeMaterial();
     const layer = int(varying(attribute("kind", "float")).add(0.5));
     const grid = uniformArray<"vec3">(
@@ -93,18 +96,18 @@ export const stadiumNodes = {
     const pane = mix(0.4, edge.x.mul(edge.y), seen);
     const who = fract(sin(dot(floor(bay), vec2(41.3, 289.1))).mul(9173.7));
     const awake = mix(0.35, step(0.62, who), seen);
-    wall.colorNode = photo.rgb.mul(tint()).mul(power > 0.8 ? 0.3 : 1);
+    wall.colorNode = photo.rgb.mul(tint()).mul(materialColor.rgb);
     wall.roughnessNode = mix(0.9, 0.12, pane);
     wall.emissiveNode = vec3(1, 0.76, 0.44)
       .mul(pane)
       .mul(awake)
-      .mul(power * power)
+      .mul(power.mul(power))
       .mul(who.mul(0.5).add(0.35))
       .mul(photo.g.mul(2).add(0.6));
     return wall;
   },
 
-  trees(detail: Texture, night: boolean) {
+  trees(detail: Texture) {
     const leaves = new MeshStandardNodeMaterial({ roughness: 1, alphaTest: 0.5 });
     const p = varying(positionGeometry).add(positionWorld.mul(0.13));
     const leaf = texture(detail, p.xy.mul(0.55))
@@ -113,7 +116,7 @@ export const stadiumNodes = {
     const clump = texture(detail, p.xz.mul(0.21).add(p.y.mul(0.17))).b;
     const edge = abs(dot(normalViewGeometry, positionViewDirection));
     leaves.opacityNode = max(step(0.62, edge), step(edge.oneMinus().mul(0.62), leaf));
-    leaves.colorNode = vec3(night ? 0.13 : 1)
+    leaves.colorNode = materialColor.rgb
       .mul(leaf.mul(leaf).mul(1.9).add(0.05))
       .mul(clump.mul(1.1).add(0.25));
     return leaves;

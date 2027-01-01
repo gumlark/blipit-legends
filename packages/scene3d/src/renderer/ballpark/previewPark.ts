@@ -1,4 +1,4 @@
-import { BackSide, Color, FogExp2, Mesh, type Scene, type Texture } from "three";
+import { BackSide, Color, Mesh, type Scene, type Texture } from "three";
 import {
   asin,
   atan,
@@ -24,6 +24,7 @@ import type { Ballpark, CreateBallpark } from "../types";
 import { createPark } from ".";
 import { seatNodes, spectatorNodes } from "./crowd/spectatorNodes";
 import { flagNodes } from "./flagNodes";
+import { homePlateNodes } from "./homePlateNodes";
 import type { Lighting } from "./lighting";
 import { createParkLights } from "./parkLights";
 import { fieldNodes } from "./previewNodes";
@@ -59,10 +60,13 @@ function previewLights(
   { quality, timeOfDay }: Options,
   photo: Texture | null,
 ): Lighting {
-  let sky = ATMOSPHERES[timeOfDay];
-  const lights = createParkLights(quality, sky);
-  const before = scene.fog;
-  scene.fog = new FogExp2(new Color(sky.fogColor), sky.fogDensity);
+  const sky = ATMOSPHERES[timeOfDay];
+  const before = {
+    fog: scene.fog,
+    intensity: scene.environmentIntensity,
+    environment: scene.environment,
+  };
+  const lights = createParkLights(scene, quality, sky, timeOfDay === "sunset");
   const probe = environment(scene, (park) => {
     const generator = new PMREMGenerator(renderer);
     try {
@@ -84,27 +88,17 @@ function previewLights(
       lights.update(camera);
       visibleSky.position.setFromMatrixPosition(camera.matrixWorld);
     },
-    get toSun() {
-      return sky.sun;
-    },
+    toSun: lights.toSun,
     get night() {
-      return sky.night;
+      return lights.night;
     },
     get direct() {
-      return sky.sunPower / Math.max(1e-6, sky.sunPower + sky.haze);
+      return lights.direct;
     },
     get shade() {
-      const direct = sky.sunPower * sky.sun.y;
-      return direct / Math.max(1e-6, direct + sky.environment * 1.42 + sky.banks);
+      return lights.shade;
     },
-    light(now) {
-      sky = now;
-      lights.light(now);
-      if (scene.fog instanceof FogExp2) {
-        scene.fog.color.set(now.fogColor);
-        scene.fog.density = now.fogDensity;
-      }
-    },
+    light: lights.light,
     // The preview takes one environment probe and updates direct light continuously.
     surround() {},
     async settle() {
@@ -116,7 +110,11 @@ function previewLights(
       if (visibleSky !== probe.dome) visibleSky.material.dispose();
       probe.dispose();
       lights.key.dispose();
-      scene.fog = before;
+      if (scene.fog === lights.fog) {
+        scene.fog = before.fog;
+        scene.environmentIntensity = before.intensity;
+        scene.environment = before.environment;
+      }
     },
   };
 }
@@ -134,6 +132,7 @@ export function previewPark(
     drawing: {
       lights: (sky) => previewLights(scene, renderer, options, sky),
       ground: fieldNodes,
+      plate: homePlateNodes,
       flags: flagNodes,
       seat: seatNodes,
       spectator: spectatorNodes,

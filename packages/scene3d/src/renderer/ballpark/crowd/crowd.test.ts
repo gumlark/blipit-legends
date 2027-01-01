@@ -49,41 +49,6 @@ const snapshot = (crowd: ReturnType<typeof open>): number[] =>
     const pose = g.getAttribute("pose") as unknown as { data: { array: Float32Array; stride: number } }; // prettier-ignore
     return Array.from(pose.data.array.slice(0, g.instanceCount * pose.data.stride));
   });
-const triangles = (crowd: ReturnType<typeof open>, set: 0 | 1 = 0): number =>
-  batchesOf(crowd, set).reduce((sum, child) => {
-    const g = (child as Mesh).geometry as InstancedBufferGeometry;
-    return sum + (g.index!.count / 3) * g.instanceCount;
-  }, 0);
-
-it("feeds the same sections, pose pairs, props and walking paths to both TV materials", async () => {
-  const { spectatorNodes } = await import("./spectatorNodes");
-  const gl = open("medium");
-  const gpu = createCrowd({
-    library,
-    quality: "medium",
-    teams,
-    identity: "x",
-    material: spectatorNodes,
-  });
-  try {
-    for (const [n, camera] of [
-      nearStands,
-      cameraAt([10, 4, 0], [...handsNear(44, -14)!], 24),
-      nearStands,
-    ].entries()) {
-      gl.update(n, camera);
-      gpu.update(n, camera);
-      expect(snapshot(gpu).length).toBeGreaterThan(0);
-      expect(snapshot(gpu)).toEqual(snapshot(gl));
-      expect(triangles(gpu)).toBe(triangles(gl));
-    }
-    for (const mesh of batchesOf(gpu))
-      expect((mesh as Mesh).material).toMatchObject({ isNodeMaterial: true });
-  } finally {
-    gl.dispose();
-    gpu.dispose();
-  }
-});
 
 const POSES = ["clap_high_open", "stoop_left", "stoop_right", "ball_up"].map(library.pose);
 /** How many are going for a ball: hands up, down on the floor or holding it. */

@@ -264,12 +264,13 @@ export const createGround = (
   bumps: boolean,
   look: TurfLook | null = null,
   surface: FieldMaterial = groundMaterial,
+  plateMaterial?: Parameters<typeof createHomePlate>[0],
 ): Ground => {
   const wall = createWallMap();
   const wetness = { value: 0 };
   const care = careUniforms();
   const worn_ = createWear();
-  const home = createHomePlate();
+  const home = createHomePlate(plateMaterial);
   const tend = ({
     worn,
     lanes,

@@ -186,12 +186,16 @@ While a pitcher's hands are together, his bare hand is not placed by itself. A c
 ## Native TV game materials
 
 The WebGPU preview adapts Naftali's Three.js trial in commit `591228966`.
-The lighting in `ballpark/parkLights.ts` follows the main sun and weather. It takes
-one environment probe at startup. WebGL 2 keeps its own evening probe blending,
+Both renderers use `ballpark/parkLights.ts` for direct light, shadow fitting,
+sunset lamp banks and weather. Windows, glass, trees and city colors follow
+relighting. WebGPU takes one environment probe at startup and updates its
+intensity during play. WebGL 2 keeps its own evening probe blending,
 fine ball shadows, turf blades and distant crowd pictures. The preview draws
 spectators with geometry and omits the optional close-up neighbours.
 The two paths share the pose clock, ball rotation, dust instances and projected
-contact patches. Check actual play and replay before drawing conclusions about parity.
+contact patches. The native path masks cast patches in shade and marks moving
+props for camera blur. The plate uses the same dirt and brush state. WebGPU
+keeps a textured net at impact where WebGL expands individual cords. Check actual play and replay before drawing conclusions about parity.
 
 The [live trial](../broadcast/README.md) uses `createPark` in
 `ballpark/index.ts`. The same builders place the mound, dugouts, scoreboard, stands,

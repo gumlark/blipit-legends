@@ -33,8 +33,8 @@ import { between, pick } from "./variety";
 /** Batter's eye, light towers, trees, hills and the city beyond. */
 
 export interface SurroundingMaterials {
-  city: (facades: Texture, power: number) => Material & { color: Color };
-  trees: (detail: Texture, night: boolean) => Material & { color: Color };
+  city: (facades: Texture, windows: { value: number }) => Material & { color: Color };
+  trees: (detail: Texture) => Material & { color: Color };
 }
 
 export interface Surroundings {
@@ -222,7 +222,7 @@ const city = (
   geometry.setAttribute("color", new BufferAttribute(new Float32Array(tints), 3));
   geometry.setAttribute("kind", new BufferAttribute(new Float32Array(kinds), 1));
   geometry.setIndex(index);
-  if (drawing) return new Mesh(geometry, drawing.city(facades, lit.value));
+  if (drawing) return new Mesh(geometry, drawing.city(facades, lit));
   const material = new MeshStandardMaterial({ vertexColors: true, roughness: 0.8 });
   material.defines = { ...material.defines, USE_UV: "" };
   material.onBeforeCompile = (shader) => {
@@ -333,11 +333,10 @@ const trees = (
   design: ParkDesign,
   detail: Texture,
   count: number,
-  night: boolean,
   drawing?: SurroundingMaterials,
 ) => {
   const geometry = crown(design.seed);
-  const material = (drawing?.trees ?? treeMaterial)(detail, night);
+  const material = (drawing?.trees ?? treeMaterial)(detail);
   const mesh = new InstancedMesh(geometry, material, count);
   const matrix = new Matrix4();
   const color = new Color();
@@ -379,7 +378,7 @@ export const createSurroundings = (
   const lamps = lampBanks(banks, builders.metal);
   const windows = { value: Math.sqrt(a.night) };
   const skyline = city(design, windows, photos.facades, Math.round(130 * amount), drawing);
-  const wood = trees(design, detail, Math.round(230 * amount), a.night > 0.8, drawing);
+  const wood = trees(design, detail, Math.round(230 * amount), drawing);
   const land = new Mesh(
     // Farther than any camera sees, in pieces: two enormous triangles are clipped so coarsely that
     // from some angles they came out in front of the field.

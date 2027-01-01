@@ -46,13 +46,14 @@ type Options =
       drawing: {
         lights: (sky: Texture | null) => Lighting;
         ground: NonNullable<Parameters<typeof createGround>[5]>;
+        plate: NonNullable<Parameters<typeof createGround>[6]>;
         flags: NonNullable<Parameters<typeof createFlags>[3]>;
         seat: () => NonNullable<Parameters<typeof createSeats>[3]>;
         spectator: NonNullable<Parameters<typeof createCrowd>[0]["material"]>;
         contact: () => Material;
         stadium: SurroundingMaterials & {
           surface: NonNullable<Parameters<typeof createSurfaces>[2]>;
-          glass: (lit: number) => Material;
+          glass: (lit: { value: number }) => Material;
         };
       };
     });
@@ -132,6 +133,7 @@ const assemble = async (
       quality !== "low",
       drawing ? null : LAWNS[quality],
       drawing?.ground,
+      drawing?.plate,
     ),
   );
   const sheet = createSignSheet(design, quality !== "low");
@@ -192,9 +194,7 @@ const assemble = async (
   const surfaces = createSurfaces(detail, photos.concrete, drawing?.stadium.surface);
   Object.values(surfaces).forEach(own);
   const rooms = { value: 0 };
-  const glow = own(
-    drawing ? drawing.stadium.glass(0.1 + atmosphere.floodlights * 1.1) : createGlass(rooms),
-  );
+  const glow = own((drawing?.stadium.glass ?? createGlass)(rooms));
   const structures = (["masonry", "painted", "metal"] as const).map((kind) => {
     const mesh = new Mesh(own(builders[kind].build()), surfaces[kind]);
     mesh.receiveShadow = true;

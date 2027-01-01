@@ -85,6 +85,32 @@ const triangles = (crowd: ReturnType<typeof open>, set: 0 | 1 = 0): number =>
 // Thousands of seats and people take a while on a busy build machine.
 vi.setConfig({ testTimeout: 300_000 });
 
+it("feeds the same sections, pose pairs, props and walking paths to both TV materials", async () => {
+  const { spectatorNodes } = await import("./spectatorNodes");
+  const gl = build("medium");
+  const gpu = createCrowd({
+    library,
+    quality: "medium",
+    teams,
+    identity: "x",
+    material: spectatorNodes,
+  });
+  try {
+    for (const [n, camera] of [pitching, followingToLeft, nearStands].entries()) {
+      gl.update(n, camera);
+      gpu.update(n, camera);
+      expect(drawnPeople(gpu).size).toBeGreaterThan(0);
+      expect(snapshot(gpu)).toEqual(snapshot(gl));
+      expect(triangles(gpu)).toBe(triangles(gl));
+    }
+    for (const mesh of batchesOf(gpu))
+      expect((mesh as Mesh).material).toMatchObject({ isNodeMaterial: true });
+  } finally {
+    gl.dispose();
+    gpu.dispose();
+  }
+});
+
 describe("createCrowd", () => {
   it("keeps visible fans and walkers on Low through changes of lens, aspect and direction", () => {
     const seed = seedOf("crowd:x");
