@@ -254,6 +254,69 @@ Test a single distinction on the same six development leagues. The hitter can st
 
 Check both decisions with fixed situations. Include an occupied third base, a stopped hitter, a genuinely late throw and a change in the play after departure. Reproduce the earlier faults against those cases. Compare the new build to the published draft, the rejected experiment and the measured reference. Verify each seed and setup hash, and record the first changed turn and later consequences separately. Inspect starts, advances, tags and triple credit by outs. Reject an apparent improvement if it depends on new turnbacks into tags. Report scoring, margins, extra-base hits and uncertainty across all six leagues. No new outcomes beyond seeds 1–240. Final calibration, validation and merging wait for #880 and owner clearance.
 
+#### Initial turn results
+
+**Keep the change for development.** [262e29d77](https://github.com/gumlark/blipit-legends/commit/262e29d7713de21e4a116ec861f0894334d85bd8) protects the double with zero or two outs while the hitter is still at second. A fast runner who has left second keeps the tag allowance. This prevents a needless reversal when a throw is close. It leaves the one-out decision unchanged. Both the original start and the [rejected continuation rule](#one-out-diagnostic) failed three checks each, including a right-field relay with about 0.085 seconds to spare. The new decision passed all 19 checks, 110 engine regressions and 35 broadcast cases. The [draft workflow](https://github.com/gumlark/blipit-legends/actions/runs/53156088505) passed types, build and 8,511 unit tests.
+
+The two rebuilt season bundles matched the earlier measured builds byte for byte after replacing the revision labels. The new bundle changed only the decision and source label. Audit digest `528636fd824c…` and all 240 effective matchup hashes matched. We reused 166959b31 for the reference and ec4702073 for the prior draft. The new full-physics run covers the same six leagues. In 222 games, all summary fields other than the revision matched the prior draft.
+
+To check decisions, observe each unblocked read at second, each change of intent, the first fielder and the final ruling, as in [the turn audit](#the-turn-at-second). Also record distance past second, ball state, visible target or holder and the time to spare when possession or intent changes. Keep these observations separate from simulation state. Check every game’s official triples against the trace. For the first changed turn per game, compare the same fields as in the rejected trial, excluding only the required margin.
+
+| Build    | Outs | At second | Open | Fast turn |  Go | Past halfway | Touch third | Triple | Out near second | Out near third | Pull up |
+| -------- | ---: | --------: | ---: | --------: | --: | -----------: | ----------: | -----: | --------------: | -------------: | ------: |
+| Draft    |    0 |       406 |  339 |       228 |  66 |           59 |          59 |     40 |               2 |              0 |       5 |
+| Draft    |    1 |       411 |  324 |       220 |  65 |           55 |          54 |     35 |               6 |              1 |       4 |
+| Draft    |    2 |       396 |  317 |       241 |  55 |           48 |          47 |     38 |               2 |              0 |       6 |
+| Rejected |    0 |       410 |  344 |       230 |  50 |           41 |          41 |     28 |               5 |              0 |       4 |
+| Rejected |    1 |       411 |  329 |       223 |  62 |           51 |          50 |     34 |               7 |              1 |       4 |
+| Rejected |    2 |       391 |  315 |       239 |  45 |           41 |          39 |     32 |               4 |              0 |       2 |
+| New      |    0 |       408 |  343 |       231 |  47 |           44 |          44 |     32 |               0 |              0 |       3 |
+| New      |    1 |       407 |  322 |       220 |  63 |           53 |          52 |     35 |               6 |              1 |       4 |
+| New      |    2 |       395 |  319 |       242 |  46 |           45 |          44 |     36 |               0 |              0 |       2 |
+
+In 29 games the first different turn matched on the input observations. Nineteen came with nobody out and ten with two outs. In every case the old rule started immediately and the new rule declined. Twenty-eight stayed at second and one went later. Ten triples became doubles and four tags were avoided. The seven earlier failed attempts with matching starts all reproduced the original touches and rulings, including the error. These are first differences only. Later plays can still change.
+
+Across 984 unblocked opportunities, hitters went 156 times, got at least halfway 142 times and reached third 140 times. The 103 triples include 70 first fielded in right, 19 in center and 14 in left. The other 37 touches were 16 doubles, 16 errors and five singles. Every triple earned three bases. Thirty-six touches came at or after the scoring cutoff for a routine mistake.
+
+| Seeds   | #1000 triples | Draft triples | New triples | Run change per team | Draft tags | New tags |
+| ------- | ------------: | ------------: | ----------: | ------------------: | ---------: | -------: |
+| 1–40    |             9 |            21 |          19 |              0.0125 |          1 |        0 |
+| 41–80   |            10 |            17 |          19 |             -0.1125 |          5 |        2 |
+| 81–120  |            16 |            22 |          18 |             -0.0125 |          1 |        1 |
+| 121–160 |            15 |            24 |          21 |              0.0250 |          3 |        3 |
+| 161–200 |            21 |            16 |          14 |             -0.0500 |          0 |        0 |
+| 201–240 |            15 |            13 |          12 |             -0.0750 |          1 |        1 |
+
+The change in each table subtracts the previous draft from the new decision. The paired intervals and omission ranges use the same six whole leagues as above. Rate differences are in percentage points. With this few leagues, the interval for triples nearly reaches zero. The identical five-run counts in each pair of leagues do not imply zero uncertainty in other games.
+
+| Measure        |  #1000 |  Draft | Start only | Change from draft | Approx. 95% interval |    Omit one league |
+| -------------- | -----: | -----: | ---------: | ----------------: | -------------------: | -----------------: |
+| Runs / team    |  4.625 |  4.556 |      4.521 |            -0.035 |     -0.078 to +0.007 |   -0.047 to -0.020 |
+| Triples / team | 0.1792 | 0.2354 |     0.2146 |           -0.0208 |   -0.0415 to -0.0002 | -0.0300 to -0.0150 |
+| Doubles / team |  2.058 |  1.915 |      1.931 |            +0.017 |     -0.004 to +0.037 |   +0.010 to +0.023 |
+| HR / team      |  1.090 |  1.052 |      1.054 |            +0.002 |     -0.011 to +0.015 |   -0.002 to +0.007 |
+| XBH / team     |  3.327 |  3.202 |      3.200 |            -0.002 |     -0.021 to +0.017 |   -0.008 to +0.005 |
+| Run SD         |  2.900 |  2.876 |      2.884 |            +0.008 |     -0.006 to +0.021 |   +0.004 to +0.013 |
+| One-run games  | 38.75% | 32.08% |     33.33% |             +1.25 |       +0.15 to +2.35 |     +1.00 to +1.50 |
+| Wins by 5+     | 19.17% | 24.58% |     24.58% |              0.00 |         0.00 to 0.00 |       0.00 to 0.00 |
+| Extra innings  | 10.42% |  9.58% |      9.17% |             -0.42 |       -1.23 to +0.40 |      -0.50 to 0.00 |
+| Hard contact   | 30.62% | 28.62% |     28.67% |             +0.05 |       -0.12 to +0.21 |     -0.02 to +0.10 |
+| K / PA         | 21.45% | 20.22% |     20.23% |             +0.01 |       -0.07 to +0.10 |     -0.01 to +0.05 |
+| BB / PA        |  8.73% |  9.03% |      8.97% |             -0.06 |       -0.09 to -0.03 |     -0.07 to -0.05 |
+| SLG            | 0.4220 | 0.4201 |     0.4192 |           -0.0009 |   -0.0022 to +0.0003 | -0.0014 to -0.0006 |
+
+Triples fell from 113 to 103, down in five leagues and up by two in one. The new rate is still above the 86 on the reference and the roughly 66 implied by the five-season MLB rate. Against the reference the change was +0.035 per team (approximate paired 95% interval −0.033 to +0.103). The 927 doubles and 506 homers brought extra-base hits to 1,536, down one. The 2,170 runs bring the average closer to MLB. Scoring spread remains too narrow, and one-run games worsened from 77 to 80. Wins by five or more remained at 59 and extra innings fell from 23 to 22.
+
+There were 18,469 plate appearances, 3,737 strikeouts and 1,656 walks. Non-bunt misses were 8,194/30,722, including 2,306/9,744 four-seamers, 942/5,432 sinkers, 612/2,392 cutters, 802/2,629 curves, 2,292/6,690 sliders, 890/2,780 changeups and 350/1,055 splitters. Hits, strikeouts per team, AVG, OBP, average on balls in play, K/PA, doubles, steal success, runners stranded and games with a shutout still missed the raw bands.
+
+#### The cutoff throw
+
+All seven remaining tags started with one out on a throw from right to the second baseman. Six runners reversed as he received it, between 1.66 and 6.01 metres past second. One kept going and was tagged near third. The observers recorded changes of intent and possession, so they cannot reconstruct the last frame before each catch.
+
+A separate fixed example isolates the forecast. Use a stationary cutoff man at (18, −68) metres, arm 34 m/s, and a 42 m throw at 35 m/s reaching him at chest height. With a runner at 7.5 m/s six metres beyond second, the old projection leaves 2.856 seconds for the ball to reach third on tick 57. On tick 58 the cutoff man has it and the estimate drops to 2.449 seconds. Only 0.020 seconds elapsed. The unexplained 0.387 seconds change the intent from advance to retreat. The estimate had charged the throw until projected ground contact. We also checked runners two, four, eight and ten metres off second. Only the six-metre decision flipped on these views.
+
+Test a projection to the receiving glove using the observed flight and the named cutoff man’s position, reach and readiness. Check an overthrow, a receiver who cannot make the catch and identical visible paths with different futures. Do not read a future catch from the simulation. Keep the first decision change separate. Verify the setup and rerun only the candidate on the same six development leagues. Report the costs alongside any gain before deciding whether to keep the forecast.
+
 ### Development on the merged engine
 
 The first 40 games on [next](https://github.com/gumlark/blipit-legends/commit/be07b88b8297741993461531fb22958e5195d7f4), [the initial rebase](https://github.com/gumlark/blipit-legends/commit/6b07db2ca0bef37feacde92b676e0b25b4b5ff3c) and [the revised read](https://github.com/gumlark/blipit-legends/commit/bba1857c201e1cc0c930d83e7b78844763bf680a) used full app physics with tracks off. Use the export commands below with the corresponding revision and `1 40 original`. The input digest was `ad112c552191…` on all three. For the third run, the first two exports were reused after verifying their revisions, sums and game inputs. The same eight distinct rosters supplied different batting orders and defenses and 40 distinct starters. The original schedule has 40 distinct seeds and ordered fixtures, 28 pairs, 12 reverse fixtures and four repeat starter matchups. The exports agreed on every seed and setup hash. Counts below cover 40 games, 80 team scores and the displayed opportunities. With one league there is no independent league-level interval. Keep these results out of validation.
