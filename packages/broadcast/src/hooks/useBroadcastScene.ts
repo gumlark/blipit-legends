@@ -33,6 +33,7 @@ import type { SavedPlayerLooks } from "../timeline/physique";
 import { FrameBudget } from "./frameBudget";
 import { lighterThan, type OpenPicture, pictureOpens } from "./pageDeaths";
 import { PictureTrial } from "./pictureLevel";
+import { isExhibitionTV } from "./rendererEligibility";
 import { WebGPUPacing } from "./webgpuPacing";
 import { offersWebGPU, useWebGPUTrial } from "./webgpuTrial";
 
@@ -46,6 +47,8 @@ export type SceneStatus =
       canvas: HTMLCanvasElement;
       signal?: AbortSignal;
       renderer?: Renderer;
+      /** False only while validating the first draw against the new canvas. */
+      live?: boolean;
       recover?: (error: unknown) => void;
       pacing?: WebGPUPacing;
     }
@@ -115,13 +118,10 @@ export const useBroadcastScene = (options: Options): SceneStatus => {
   React.useEffect(() => {
     if (!requested) setFallback(false);
   }, [requested]);
-  const gpu =
-    requested &&
-    !fallback &&
-    settings.watching === "tv" &&
-    leadsTo === "home" &&
-    seasonGameId == null &&
-    offersWebGPU();
+  const eligible = isExhibitionTV(settings.watching, leadsTo, seasonGameId);
+  const compare = React.useRef(eligible);
+  compare.current = eligible;
+  const gpu = requested && !fallback && eligible && offersWebGPU();
   const [status, setStatus] = React.useState<SceneStatus>(
     pictured ? { phase: "loading", progress: 0 } : { phase: "sound" },
   );
@@ -163,6 +163,7 @@ export const useBroadcastScene = (options: Options): SceneStatus => {
     const restore = () => surface.replaceWith(host);
     setStatus({ phase: "loading", progress: 0 });
     let failed = false;
+    let openingNative = false;
     // The effect teardown restores React's host before the next effect allocates a fresh GL surface.
     const recover = (error: unknown, reason: RecoveryReason = "frame") => {
       if (abort.signal.aborted) return;
@@ -191,7 +192,7 @@ export const useBroadcastScene = (options: Options): SceneStatus => {
     const fail = (error: unknown, tooHeavy = false) => {
       // Losing the graphics while loading also ends the loading.
       if (abort.signal.aborted || failed) return;
-      if (gpu) return recover(error, error instanceof NeverCame ? "timeout" : "startup");
+      if (openingNative) return recover(error, error instanceof NeverCame ? "timeout" : "startup");
       failed = gaveUp.current = true;
       stopWaiting();
       open3D.end();
@@ -211,6 +212,7 @@ export const useBroadcastScene = (options: Options): SceneStatus => {
     const open = async () => {
       const { BroadcastScene, createBallpark, loadCharacterLibrary } = await pictureCode();
       abort.signal.throwIfAborted();
+      if (failed) throw new NeverCame("downloading");
       const game = state.current();
       const shirts = new Shirts(shirtNumbers.current);
       const looks = JSON.parse(looksKey) as [TeamLook, TeamLook];
@@ -247,12 +249,19 @@ export const useBroadcastScene = (options: Options): SceneStatus => {
       };
       const parts = { createBallpark, loadCharacterLibrary };
       if (gpu) {
+        openingNative = true;
         downloading = false;
         wait();
         const { openPreview } = await import("../renderer/previewTV");
         const preview = await openPreview(options, recover, () => {
-          if (!abort.signal.aborted)
-            track("broadcast_renderer", { action: "ready", renderer: "webgpu" });
+          if (abort.signal.aborted) return;
+          open3D.update({ stage: "playing", loaded: 100 });
+          track("broadcast_renderer", { action: "ready", renderer: "webgpu" });
+          setStatus((current) =>
+            current.phase === "ready" && current.canvas === surface
+              ? { ...current, live: true }
+              : current,
+          );
         });
         if (abort.signal.aborted) {
           preview.dispose();
@@ -272,14 +281,17 @@ export const useBroadcastScene = (options: Options): SceneStatus => {
           return;
         }
         scene = created;
-        if (!gpu) track("broadcast_renderer", { action: "ready", renderer: "webgl" });
-        open3D.update({ stage: "playing", loaded: 100 });
+        if (!gpu) {
+          if (compare.current) track("broadcast_renderer", { action: "ready", renderer: "webgl" });
+          open3D.update({ stage: "playing", loaded: 100 });
+        }
         setStatus({
           phase: "ready",
           scene: created,
           canvas: surface,
           signal: abort.signal,
           renderer: gpu ? "webgpu" : "webgl",
+          live: !gpu,
           recover: gpu ? recover : undefined,
           pacing: gpu ? new WebGPUPacing() : undefined,
         });
@@ -393,6 +405,32 @@ export const useBroadcastLoop = (options: LoopOptions): void => {
     if (status.phase !== "ready") return;
     const { scene, signal } = status;
     if (signal?.aborted) return;
+    // Submit the frozen park once. No tick source may advance the play until
+    // validation and queue completion hand us a live scene with a fresh clock.
+    if (status.live === false) {
+      let submitted = false;
+      const submit = () => {
+        if (submitted || signal?.aborted) return;
+        submitted = true;
+        try {
+          const frozen = director.frame();
+          if (frozen && !frozen.replaying) scene.prepare(frozen.script);
+          scene.render(frozen, latest.current.camera, 0, 0);
+        } catch (error) {
+          if (!status.recover) throw error;
+          status.recover(error);
+        }
+      };
+      const first = requestAnimationFrame(submit);
+      overdue.current = () => {
+        if (latest.current.floating) submit();
+      };
+      return () => {
+        submitted = true;
+        overdue.current = () => {};
+        cancelAnimationFrame(first);
+      };
+    }
     let stopped = false;
     let last = performance.now();
     let visited = last;

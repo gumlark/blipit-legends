@@ -58,11 +58,11 @@ The owner ran the preview on a phone and reported frequent skips and stationary 
 
 ## Review follow-up
 
-- Abort cancels pending native validation and queue waits. TV and practice stop queued work before building the fresh WebGL canvas. Practice guards preparation and drawing together.
+- Shared download failures keep their usual retry and update paths. Cancelling native initialization releases the waiting loader and asks Three to dispose of any late device. Abort also cancels pending validation and queue waits. TV and practice stop queued work before building the fresh WebGL canvas. Practice guards preparation and drawing together. Both modes submit a frozen first picture and hold their clocks and controls until the submission passes or a fresh WebGL picture takes over. A floating TV window can submit that frame even when its main tab is hidden.
 - Keyboard selection restores the settings button once TV returns. The warning moves below the score on the narrowest screens and returns focus to play after either action.
-- Both paths share the sunlight, sunset banks, haze and shadow fit. Reflections on WebGPU still use one capture with live intensity. Windows, glass and foliage take live lighting inputs. The plate follows brushing, cast contact shadows account for shade and loose objects retain motion markers.
-- The existing reporting path records fixed renderer selections, starts and recovery reasons. Only a validated first live submission counts as a WebGPU start. Performance reports include the active renderer. See [usage reports](../../docs/broadcast/analytics.md). No driver message, frame history or personal data is sent. Preview reporting remains disabled.
-- Whole-scene and cross-renderer checks run as integration tests. The hardware scenarios use the existing test time limit.
+- Both paths share the sunlight, sunset banks, haze and shadow fit. Reflections on WebGPU still use one capture with live intensity. The visible sky, windows, glass and foliage take live lighting inputs through changes of weather, sunset and replay. The crew draws each batter’s box at its own pace. The plate follows brushing, cast contact shadows account for shade and loose objects retain motion markers.
+- The existing reporting path records fixed renderer selections, starts and recovery reasons. Only a validated first live submission counts as a WebGPU start. Performance reports start a new sample on each view change. Compare only Exhibition TV with an FPS value and matched quality. Renderer starts exclude Seat, Eyes and league games. See [usage reports](../../docs/broadcast/analytics.md). No driver message, frame history or personal data is sent. Preview reporting remains disabled.
+- Real materials, assembled scenes and selector subscriptions run in integration tests. Unit tests use stand-ins for shader operations and renderer-choice state. The hardware scenarios use the existing test time limit.
 
 ## Reproduction
 

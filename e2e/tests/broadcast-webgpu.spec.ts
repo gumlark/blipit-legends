@@ -133,7 +133,8 @@ interface ConfiguredContext {
 }
 
 async function verifyGPU(canvas: Locator) {
-  await expect(canvas).toHaveAttribute("data-webgpu-frame", "complete", { timeout: 20_000 });
+  // The stage has already released play. Do not give validation extra time to catch up.
+  expect(await canvas.getAttribute("data-webgpu-frame")).toBe("complete");
   const details = await canvas.evaluate(async (node: HTMLCanvasElement) => {
     const ctx = node.getContext("webgpu") as unknown as ConfiguredContext;
     const { device } = ctx.getConfiguration();
@@ -343,7 +344,9 @@ for (const [kind, width, height] of [
       const panel = await settings();
       const picker = panel.getByRole("combobox", { name: "Renderer", exact: true });
       await expect(picker).toHaveValue("webgl");
+      const original = await canvas.elementHandle();
       await picker.selectOption("webgpu");
+      await expect.poll(() => original!.evaluate((node) => node.isConnected)).toBe(false);
       await visibleTV(page);
       await verifyGPU(canvas);
       await settings();
@@ -387,7 +390,7 @@ test("WebGPU batting practice", async ({ page }, info) => {
   await page.getByTestId("start-practice").click();
   const practice = page.getByTestId("batting-stage");
   await expect(practice).toHaveAttribute("data-ready", "true", { timeout: 60_000 });
-  const canvas = practice.locator("canvas[data-webgpu-frame]");
+  const canvas = practice.locator(":scope > canvas").first();
   await verifyGPU(canvas);
   await page.getByRole("button", { name: "Skip the lesson" }).click();
   await page.keyboard.press("Space");

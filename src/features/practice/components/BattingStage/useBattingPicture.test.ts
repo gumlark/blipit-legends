@@ -56,3 +56,32 @@ it.each(["lost", "prepare"])("retires an unpaused practice frame on %s", (fault)
   expect(disconnect).toHaveBeenCalledOnce();
   view.unmount();
 });
+
+it("shows a single frozen pitch before verification without starting the lesson or clock", () => {
+  const queued: FrameRequestCallback[] = [];
+  vi.stubGlobal("requestAnimationFrame", (draw: FrameRequestCallback) => queued.push(draw));
+  vi.stubGlobal("cancelAnimationFrame", vi.fn<typeof cancelAnimationFrame>());
+  const scene = { prepare: vi.fn(), render: vi.fn(), resize: vi.fn() };
+  const round = {
+    picture: { script: { actors: [] } },
+    time: 2,
+    rate: 1,
+    advance: vi.fn(),
+    waitFor: vi.fn(),
+  };
+  const options = {
+    round,
+    status: { phase: "ready", scene, canvas: document.createElement("canvas"), live: false },
+    welcomesFor: vi.fn(() => 0),
+    basket: { current: null },
+    onSeen: vi.fn(),
+  } as unknown as Parameters<typeof useBattingPicture>[0];
+  const view = renderHook(() => useBattingPicture(options));
+  queued.shift()!(16);
+  expect(scene.render).toHaveBeenCalledWith(expect.objectContaining({ time: 2 }), "auto", 0);
+  expect(queued).toHaveLength(0);
+  expect(options.onSeen).not.toHaveBeenCalled();
+  expect(round.advance).not.toHaveBeenCalled();
+  expect(round.waitFor).not.toHaveBeenCalled();
+  view.unmount();
+});

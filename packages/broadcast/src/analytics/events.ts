@@ -80,6 +80,8 @@ export type BroadcastEvents = {
   broadcast_left_loading: { seconds: number } & Partial<PictureReport>;
   /** How smoothly it ran since the previous report, measured only while it could be seen. */
   broadcast_performance: {
+    /** Only Exhibition TV offers both renderers. */
+    view: "exhibition_tv" | "league_tv" | "seat" | "eyes";
     renderer: Renderer;
     quality: QualityLevel;
     /** Time the picture was on screen and running, the pop-out window included. */

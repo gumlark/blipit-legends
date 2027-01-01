@@ -4,8 +4,9 @@ import { ANNOUNCERS, type Told } from "@blipit/broadcast/booth/practice";
 import LoadingPicture from "@blipit/broadcast/components/LoadingPicture";
 import { useBroadcastSettings } from "@blipit/broadcast/components/settings";
 import { useFullscreen } from "@blipit/broadcast/components/useFullscreen";
+import { WebGPUAdvice } from "@blipit/broadcast/components/WebGPUAdvice";
 import { autoQuality } from "@blipit/broadcast/hooks/pictureLevel";
-import { useLastingScene, WebGPUAdvice } from "@blipit/broadcast/hooks/useLastingScene";
+import { useLastingScene } from "@blipit/broadcast/hooks/useLastingScene";
 import { isTouch } from "@blipit/broadcast/isTouch";
 import { loadingWords } from "@blipit/broadcast/loading";
 import { Laundry } from "@blipit/broadcast/renderer/scene/dirt";
@@ -237,9 +238,13 @@ const BattingStage: React.FunctionComponent<Props> = ({
     shirtNumbers: Object.fromEntries(Object.entries(saved).map(([id, l]) => [id, l.numbers])),
     playerLooks,
   });
+  const scene = status.phase === "ready" ? status.scene : null;
+  const checking = status.phase === "ready" && status.live === false;
+  const isReady = status.phase === "ready" && !checking;
+  const loading = status.phase === "loading" ? status.progress : checking ? 1 : null;
   const marks = React.useRef<Landmark[]>(progress?.marks ?? []);
   const visit = {
-    ...{ seed, isBack: progress !== null, isReady: status.phase === "ready" },
+    ...{ seed, isBack: progress !== null, isReady },
     onTold: (told: Told) => report.current?.announced(told),
   };
   const sound = usePracticeSound(identity, paused, visit);
@@ -251,10 +256,10 @@ const BattingStage: React.FunctionComponent<Props> = ({
     // After a tap for the next pitch it may still be in the air.
     if (landing && round.time >= landing.t) onLanded({ feet: landing.feet, isGone });
     const at = landing && coneSpot(landing);
-    if (at && status.phase === "ready") {
+    if (at && scene) {
       const mark = { at, isLongest: isFarthest(tally, shown.event, landing) };
       marks.current.push(mark);
-      status.scene.markPractice(mark.at, mark.isLongest);
+      scene.markPractice(mark.at, mark.isLongest);
     }
     setTally((before) => withResult(before, shown, landing));
   };
@@ -267,22 +272,22 @@ const BattingStage: React.FunctionComponent<Props> = ({
   }, [hitter, tally, settings.level]);
   const [arm, setArm] = React.useState(() => armOf(round.picture.script));
   React.useEffect(() => {
-    if (status.phase !== "ready") return;
+    if (!scene) return;
     // The screen stands the other way round for a left-hander. The cones stay where they were.
-    status.scene.setUpPractice(arm);
-    for (const { at, isLongest } of marks.current) status.scene.markPractice(at, isLongest);
+    scene.setUpPractice(arm);
+    for (const { at, isLongest } of marks.current) scene.markPractice(at, isLongest);
     const { current } = basket;
-    if (current?.arm === arm) status.scene.fillBasket(current.balls);
-  }, [status, arm]);
+    if (current?.arm === arm) scene.fillBasket(current.balls);
+  }, [scene, arm]);
   React.useEffect(() => {
-    if (status.phase !== "ready") return;
+    if (!scene) return;
     const [{ abbreviation: away }, { abbreviation: home }] = looks;
     const nothing = { inning: 1, half: 0, balls: 0, strikes: 0, outs: 0 } as const;
-    status.scene.setScoreboard({ away, home, score: [0, 0], ...nothing, practice: boardOf(tally) });
-  }, [status, looks, tally]);
+    scene.setScoreboard({ away, home, score: [0, 0], ...nothing, practice: boardOf(tally) });
+  }, [scene, looks, tally]);
 
   // The notice of a new version waits until the player pauses or leaves.
-  const isBatting = status.phase === "ready" && !paused;
+  const isBatting = isReady && !paused;
   React.useLayoutEffect(() => {
     if (!isBatting) return;
     setGameMoment("practice");
@@ -335,7 +340,7 @@ const BattingStage: React.FunctionComponent<Props> = ({
   } | null>(null);
   /** Says whether the bat came round. */
   const swing = (stamp: number, control: Control): boolean => {
-    if (paused || status.phase !== "ready" || round.skip()) return false;
+    if (!isBatting || round.skip()) return false;
     // A tap before the next pitch comes means that it was read.
     if (isBack && round.waiting) onRead();
     const since = Math.min(0.1, Math.max(0, (stamp - drawnAt.current) / 1000));
@@ -370,7 +375,6 @@ const BattingStage: React.FunctionComponent<Props> = ({
   /** Somebody goes through the buttons with Tab, so Space presses them. */
   const usesTab = React.useRef(false);
   const hasFailed = status.phase === "failed";
-  const scene = status.phase === "ready" ? status.scene : null;
   /** L and M do what a button does, too. */
   const shortcut = (code: "KeyL" | "KeyM") => {
     report.current?.chose("shortcut");
@@ -380,8 +384,8 @@ const BattingStage: React.FunctionComponent<Props> = ({
       stage.current?.querySelector<HTMLElement>('[data-testid="practice-change-level"]')?.focus();
     } else choose({ family: familyAfter(family, round.game.kinds) });
   };
-  const keys = React.useRef({ swing, round, paused, setPaused, hasFailed, shortcut });
-  keys.current = { swing, round, paused, setPaused, hasFailed, shortcut };
+  const keys = React.useRef({ swing, round, paused, setPaused, hasFailed, checking, shortcut });
+  keys.current = { swing, round, paused, setPaused, hasFailed, checking, shortcut };
   React.useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       const { code, type, repeat, timeStamp, target } = event;
@@ -395,7 +399,7 @@ const BattingStage: React.FunctionComponent<Props> = ({
       if (event.ctrlKey || event.metaKey || event.altKey) return;
       // The header and the footer are used as anywhere else.
       const isElsewhere = target instanceof Element && target.closest("header, footer") !== null;
-      if (isElsewhere || keys.current.hasFailed) return;
+      if (isElsewhere || keys.current.hasFailed || keys.current.checking) return;
       // Choices in the pause screen use the arrows and Space themselves.
       if (keys.current.paused && code !== "KeyP") return;
       if (/^(Space|Arrow(Up|Down)|Key[LMP])$/.test(code)) setHasKeys(true);
@@ -495,7 +499,7 @@ const BattingStage: React.FunctionComponent<Props> = ({
     settings.taught &&
     !isAway &&
     (isWide || !hasButton);
-  const isHidden = paused || hasFailed;
+  const isHidden = paused || hasFailed || checking;
   const isLowStage = useMediaQuery("(max-height: 620px)");
   /** The choice of pitches, while it is open, needs the same place. */
   const showsCall = caption !== null && !isHidden && !isChoosing;
@@ -536,7 +540,7 @@ const BattingStage: React.FunctionComponent<Props> = ({
       tabIndex={-1}
       aria-label="Batting practice"
       data-testid="batting-stage"
-      data-ready={status.phase === "ready"}
+      data-ready={isReady}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={onPointerEnd}
@@ -678,7 +682,7 @@ const BattingStage: React.FunctionComponent<Props> = ({
             </Tool>
           </Lesson>
         )}
-        {lesson && !outcome && !isStepping && status.phase === "ready" && (
+        {lesson && !outcome && !isStepping && isReady && (
           <Lesson data-testid="practice-lesson">
             <p>{lesson}</p>
             <Tool type="button" data-tool onClick={() => update({ taught: true })}>
@@ -687,10 +691,10 @@ const BattingStage: React.FunctionComponent<Props> = ({
           </Lesson>
         )}
       </Feedback>
-      {status.phase === "loading" && !paused && (
+      {loading !== null && !paused && (
         <LoadingPicture
-          words={loadingWords(status.progress)}
-          progress={status.progress}
+          words={loadingWords(loading)}
+          progress={loading}
           reducedMotion={reducedMotion}
         />
       )}
@@ -716,7 +720,7 @@ const BattingStage: React.FunctionComponent<Props> = ({
               size: () => scene?.drawingSize() ?? null,
             },
           }}
-          isLoading={status.phase === "loading"}
+          isLoading={loading !== null}
           team={hitter.team}
           settings={settings}
           update={choose}

@@ -32,6 +32,7 @@
     "./components/ViewSwitcher": "./src/components/ViewSwitcher/index.tsx",
     "./components/VoicePackSection": "./src/components/VoicePackSection/index.tsx",
     "./components/VoiceQuestion": "./src/components/VoiceQuestion/index.tsx",
+    "./components/WebGPUAdvice": "./src/components/WebGPUAdvice.tsx",
     "./components/pacing": "./src/components/pacing.ts",
     "./components/panel/PanelHeading": "./src/components/panel/PanelHeading.tsx",
     "./components/panel/fields": "./src/components/panel/fields.tsx",

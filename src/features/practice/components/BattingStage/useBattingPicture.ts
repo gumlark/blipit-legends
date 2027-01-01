@@ -56,7 +56,8 @@ export const useBattingPicture = (options: Options) => {
     const { scene, canvas, signal } = status;
     if (signal?.aborted) return;
     if (import.meta.env.DEV) Object.assign(window, { practiceDebug: round });
-    round.waitFor(latest.current.welcomesFor());
+    const checking = status.live === false;
+    if (!checking) round.waitFor(latest.current.welcomesFor());
     let frame = 0;
     let last = performance.now();
     let rest = 0;
@@ -214,8 +215,19 @@ export const useBattingPicture = (options: Options) => {
     };
     const draw = (now: number) => {
       if (isStopped) return;
-      frame = requestAnimationFrame(draw);
       try {
+        if (checking) {
+          const { script } = round.picture;
+          scene.prepare(script);
+          const view = viewNow(script, 0);
+          scene.render(
+            { script, time: round.time, rate: round.rate, replaying: false, view },
+            "auto",
+            0,
+          );
+          return;
+        }
+        frame = requestAnimationFrame(draw);
         show(now);
       } catch (error) {
         fail(error);

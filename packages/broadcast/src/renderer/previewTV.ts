@@ -14,7 +14,7 @@ import { Mesh, PCFShadowMap, type Scene, SRGBColorSpace } from "three";
 import { WebGPURenderer } from "three/webgpu";
 
 import type { RecoveryReason } from "../analytics/events";
-import { verifyDevice } from "./previewDevice";
+import { initializeDevice, verifyDevice } from "./previewDevice";
 import type { SceneOptions } from "./scene/BroadcastScene";
 
 export async function openPreview(
@@ -35,6 +35,8 @@ export async function openPreview(
     if (closed) return;
     closed = true;
     window.clearTimeout(watchdog);
+    renderer.onDeviceLost = () => {};
+    renderer.onError = () => {};
     void renderer.dispose().catch(() => {});
   };
   const lost = (error: unknown, reason: RecoveryReason = "device_lost") => {
@@ -49,7 +51,7 @@ export async function openPreview(
     renderer.outputColorSpace = SRGBColorSpace;
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = PCFShadowMap;
-    await renderer.init();
+    await initializeDevice(() => renderer.init(), signal, dispose);
     const checks = verifyDevice(renderer, canvas, signal, lost);
     const moving = nativeMovement(quality);
     return {

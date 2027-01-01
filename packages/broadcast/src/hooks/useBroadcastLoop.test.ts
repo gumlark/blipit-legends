@@ -45,6 +45,7 @@ const start = (
   { playsUnseen = false, floating = false },
   extra: {
     signal?: AbortSignal;
+    live?: boolean;
     recover?: (error: unknown) => void;
     pacing?: { sample: (now: number, active: boolean) => boolean };
   } = {},
@@ -451,5 +452,37 @@ it("excludes the time spent preparing a highlight from WebGPU pacing", () => {
   drawFrame();
   expect(sample).toHaveBeenCalledWith(now, false);
   expect(scene.render).not.toHaveBeenCalled();
+  view.unmount();
+});
+
+it("holds the first picture and both clocks while the native frame is being verified", () => {
+  vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+  const signal = new AbortController().signal;
+  const view = start({ playsUnseen: true }, { signal, live: false });
+  now += 16;
+  drawFrame();
+  expect(scene.render).toHaveBeenCalledWith(null, "auto", 0, 0);
+  now += 500;
+  drawFrame();
+  setHidden(true);
+  Ticker.running[0].onmessage!();
+  vi.advanceTimersByTime(500);
+  expect(scene.render).toHaveBeenCalledOnce();
+  expect(advance).not.toHaveBeenCalled();
+  expect(onFirstPicture).not.toHaveBeenCalled();
+  expect(onFrame).not.toHaveBeenCalled();
+  view.unmount();
+});
+
+it("submits the floating picture once even while browser frames are suspended", () => {
+  setHidden(true);
+  const signal = new AbortController().signal;
+  const view = start({ floating: true }, { signal, live: false });
+  Ticker.running[0].onmessage!();
+  expect(scene.render).toHaveBeenCalledOnce();
+  drawFrame();
+  Ticker.running[0].onmessage!();
+  expect(scene.render).toHaveBeenCalledOnce();
+  expect(advance).not.toHaveBeenCalled();
   view.unmount();
 });

@@ -1,6 +1,6 @@
 import { expect, it, vi } from "vitest";
 
-import { verifyDevice } from "./previewDevice";
+import { initializeDevice, verifyDevice } from "./previewDevice";
 
 function setup() {
   const pending = Promise.withResolvers<void>();
@@ -98,3 +98,27 @@ it.each(["validation", "queue"])(
     queued.resolve();
   },
 );
+
+it.each(["resolve", "reject"])("retires a pending init even on a late %s", async (late) => {
+  const abort = new AbortController();
+  const remove = vi.spyOn(abort.signal, "removeEventListener");
+  const pending = Promise.withResolvers<void>();
+  const dispose = vi.fn();
+  const init = initializeDevice(() => pending.promise, abort.signal, dispose);
+  abort.abort();
+  await expect(init).rejects.toBe(abort.signal.reason);
+  expect(dispose).toHaveBeenCalledOnce();
+  expect(remove).toHaveBeenCalledWith("abort", expect.any(Function));
+  if (late === "resolve") pending.resolve();
+  else pending.reject(new Error("The old adapter stopped responding"));
+  await Promise.resolve();
+  expect(dispose).toHaveBeenCalledOnce();
+});
+
+it("hands off disposal after successful init", async () => {
+  const abort = new AbortController();
+  const dispose = vi.fn();
+  await initializeDevice(async () => {}, abort.signal, dispose);
+  abort.abort();
+  expect(dispose).not.toHaveBeenCalled();
+});

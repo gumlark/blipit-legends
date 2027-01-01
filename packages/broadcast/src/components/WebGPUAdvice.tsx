@@ -15,6 +15,17 @@ const Layer = styled.div`
   z-index: 6;
 `;
 
+const Notice = styled.span`
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+`;
+
+const MESSAGE = "WebGPU is skipping. WebGL 2 may be smoother.";
+
 const Prompt = styled.div`
   ${panelSurface}
   position: absolute;
@@ -56,7 +67,6 @@ export function WebGPUAdvice({
   stage: React.RefObject<HTMLElement | null>;
 }) {
   const slow = React.useSyncExternalStore(pacing.subscribe, pacing.shouldWarn);
-  if (!slow) return null;
   const close = () => {
     // The stage survives even when switching replaces the canvas and its controls.
     stage.current?.focus({ preventScroll: true });
@@ -64,26 +74,31 @@ export function WebGPUAdvice({
   };
   return (
     <Layer>
-      <Prompt
-        data-tool=""
-        data-testid="webgpu-advice"
-        onKeyDown={(e) => e.stopPropagation()}
-        onClick={(e) => e.stopPropagation()}
-      >
-        <span role="status">WebGPU is skipping. WebGL 2 may be smoother.</span>
-        <TextButton
-          type="button"
-          onClick={() => {
-            close();
-            chooseWebGPU(false);
-          }}
+      <Notice role="status">
+        {slow ? `${MESSAGE} Choose Switch to WebGL 2 or Keep WebGPU.` : ""}
+      </Notice>
+      {slow && (
+        <Prompt
+          data-tool=""
+          data-testid="webgpu-advice"
+          onKeyDown={(e) => e.stopPropagation()}
+          onClick={(e) => e.stopPropagation()}
         >
-          Switch to WebGL 2
-        </TextButton>
-        <QuietButton type="button" onClick={close}>
-          Keep WebGPU
-        </QuietButton>
-      </Prompt>
+          <span aria-hidden="true">{MESSAGE}</span>
+          <TextButton
+            type="button"
+            onClick={() => {
+              close();
+              chooseWebGPU(false);
+            }}
+          >
+            Switch to WebGL 2
+          </TextButton>
+          <QuietButton type="button" onClick={close}>
+            Keep WebGPU
+          </QuietButton>
+        </Prompt>
+      )}
     </Layer>
   );
 }

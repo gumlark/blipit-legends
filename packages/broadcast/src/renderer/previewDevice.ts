@@ -8,6 +8,28 @@ interface Device {
   popErrorScope(): Promise<{ message: string } | null>;
 }
 
+/** The adapter request itself is not cancellable. Three's dispose waits for any
+ * pending init and releases the backend even when it arrives after recovery. */
+export async function initializeDevice(
+  start: () => Promise<unknown>,
+  signal: AbortSignal,
+  dispose: () => void,
+) {
+  signal.throwIfAborted();
+  const stopped = Promise.withResolvers<never>();
+  const cancel = () => {
+    dispose();
+    stopped.reject(signal.reason);
+  };
+  signal.addEventListener("abort", cancel);
+  try {
+    await Promise.race([start(), stopped.promise]);
+    signal.throwIfAborted();
+  } finally {
+    signal.removeEventListener("abort", cancel);
+  }
+}
+
 /** Start a native validation scope. Finish it after the park and cast rehearse.
  * Submission is only a startup check. The live game has not drawn yet. */
 export function verifyDevice(

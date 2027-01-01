@@ -21,6 +21,7 @@ interface Options {
   settings: BroadcastSettings;
   timeOfDay: TimeOfDay;
   status: SceneStatus;
+  exhibitionTV: boolean;
   /** The picture is gone until the viewer comes back, which is no loading time. */
   isAway?: boolean;
   fullScreen: boolean;
@@ -83,20 +84,29 @@ export const useBroadcastAnalytics = (options: Options): (() => void) => {
   };
 
   const [meter] = React.useState(() => new FrameMeter());
-  const scene = status.phase === "ready" ? status.scene : null;
+  // The first WebGPU picture is still under the loading cover while its submission is checked.
+  const verifying = status.phase === "ready" && status.live === false;
+  const scene = status.phase === "ready" && !verifying ? status.scene : null;
+  const view =
+    settings.watching === "tv"
+      ? options.exhibitionTV
+        ? "exhibition_tv"
+        : "league_tv"
+      : settings.watching;
   const renderer = status.phase === "ready" ? (status.renderer ?? "webgl") : "webgl";
   const report = React.useCallback(() => {
-    if (!scene || meter.seconds < LEAST_SECONDS) return;
+    if (!scene || view === "radio" || meter.seconds < LEAST_SECONDS) return;
     const { quality, ratio } = scene.stats();
     track("broadcast_performance", {
       ...meter.take(),
+      view,
       renderer,
       quality,
       sharpness: Math.round(ratio * 100),
     });
-  }, [meter, scene, renderer]);
+  }, [meter, scene, renderer, view]);
 
-  const phase = options.isAway ? "away" : status.phase;
+  const phase = options.isAway ? "away" : verifying ? "loading" : status.phase;
   const [progress] = React.useState({ loaded: false });
   React.useEffect(() => {
     if (phase === "sound") progress.loaded = false;
@@ -104,7 +114,7 @@ export const useBroadcastAnalytics = (options: Options): (() => void) => {
     const started = performance.now();
     return () => {
       const { status, choices, timeOfDay } = latest.current;
-      if (status.phase !== "ready") return;
+      if (status.phase !== "ready" || status.live === false) return;
       const { full_screen: _full, pop_out: _popOut, ...kept } = choices;
       const again = progress.loaded;
       const seconds = again ? (performance.now() - started) / 1000 : visitReady();
@@ -119,7 +129,7 @@ export const useBroadcastAnalytics = (options: Options): (() => void) => {
     };
   }, [phase, progress]);
 
-  // A rebuilt park starts a new measurement, so the numbers of two qualities are never mixed.
+  // TV, Seat and Eyes can share a scene. Flush on a view change even without a rebuild.
   React.useEffect(() => {
     const onVisibility = () => {
       if (!document.hidden) return;
@@ -165,9 +175,9 @@ export const useBroadcastAnalytics = (options: Options): (() => void) => {
 
   return React.useCallback(() => {
     const { popOut, idle } = latest.current;
-    if (idle || (document.hidden && !popOut)) return meter.interrupt();
+    if (!scene || idle || (document.hidden && !popOut)) return meter.interrupt();
     if (popOut) meter.glance(performance.now());
     else meter.frame(performance.now());
     if (meter.seconds >= REPORT_SECONDS) report();
-  }, [meter, report]);
+  }, [meter, report, scene]);
 };

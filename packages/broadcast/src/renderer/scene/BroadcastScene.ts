@@ -759,7 +759,9 @@ export class BroadcastScene {
     if (!("isWebGPURenderer" in this.renderer)) this.renderer.shadowMap.autoUpdate = !filmed;
     const awake =
       seated || inside ? this.blink.light(frame?.script ?? null, performance.now() / 1000) : 1;
-    const submitted = frame ? this.preview?.beginLive() : undefined;
+    // Before the first play is queued the live camera still draws the stadium.
+    // The loader's offscreen rehearsal calls draw directly, never render.
+    const submitted = this.preview?.beginLive();
     this.renderer.toneMappingExposure = awake;
     this.draw(own ? { ...focus, blur: 0 } : focus, own || this.calm ? 0 : dt);
     this.renderer.toneMappingExposure = 1;

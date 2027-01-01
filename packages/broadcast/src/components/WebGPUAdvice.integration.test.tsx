@@ -37,11 +37,15 @@ it.each([false, true])(
       </ThemeProvider>,
     );
     try {
-      expect(screen.queryByRole("status")).toBeNull();
+      const notice = screen.getByRole("status");
+      expect(notice).toBeEmptyDOMElement();
+      expect(screen.queryByTestId("webgpu-advice")).toBeNull();
       act(() => {
         for (let t = 0; t <= 10000; t += 50) pacing.sample(t, true);
       });
-      expect(screen.getByRole("status")).toHaveTextContent("skipping");
+      expect(screen.getByRole("status")).toBe(notice);
+      expect(notice).toHaveTextContent("skipping");
+      expect(notice).toHaveTextContent("Switch to WebGL 2");
       expect(screen.getByText("GPU")).toBeVisible();
       fireEvent.click(
         screen.getByRole("button", { name: keep ? "Keep WebGPU" : "Switch to WebGL 2" }),
@@ -56,7 +60,9 @@ it.each([false, true])(
       act(() => {
         for (let t = 10100; t < 25000; t += 100) pacing.sample(t, true);
       });
-      expect(screen.queryByRole("status")).toBeNull();
+      expect(screen.getByRole("status")).toBe(notice);
+      expect(notice).toBeEmptyDOMElement();
+      expect(screen.queryByTestId("webgpu-advice")).toBeNull();
     } finally {
       view.unmount();
       chooseWebGPU(false);
