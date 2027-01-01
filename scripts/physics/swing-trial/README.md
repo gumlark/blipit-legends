@@ -28,6 +28,12 @@ Use the engine's full-swing target in the batter's frame. Reflect x for a lefty.
 
 For the control, use `startEngineGame` with the default test lineup. Low outside is seed 58, event 69. High inside is seed 42, event 190. These are new reproducible cases. They cannot establish the pitch locations used for the earlier reports.
 
+## Comparing a torso correction with the same pitch
+
+Use `--posture` on an offline trial to add a cost for excessive tilt and twist. It accepts a JSON object with `waistDeg`, `neckDeg`, `twistDeg`, `chestDeg` and a positive `weight`. Record the chosen targets and the control swing for each comparison. These are experimental targets, not measured anatomical stops. Omit the argument for the original objective.
+
+The first two angles compare adjacent up axes. They include forward and side bend together. The third measures absolute axial twist of the waist after removing tilt. The last measures chest inclination from world up. Each excess in radians contributes a residual multiplied by the weight on every 2 ms step. This lets the solver change its effort before and after contact while preserving the original contact time, target, grip and ground costs. Always replay the result to check what happened to reach, foot support and recovery. A lower cost alone does not qualify the motion for use.
+
 ## Check the solved torso before judging the picture
 
 With `SWING_TRIAL_DIR` pointing to the reference rows and joint chain used to fit each trusted local plan, run the following command from the repository root. Use the paths to the two saved plans. Passing `--squeeze 550` replays the first filmed finger trials with 550 N per hand. Omit that option to use the grip saved with each plan.

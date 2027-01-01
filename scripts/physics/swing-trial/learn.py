@@ -14,6 +14,7 @@ import numpy as np
 import swing as S
 from aim import UNIT
 from body import SWEET
+from posture import Posture
 from scipy.ndimage import gaussian_filter1d
 
 STATE = mujoco.mjtState.mjSTATE_INTEGRATION
@@ -43,11 +44,13 @@ class Lesson:
         release=None,
         weights=None,
         follow=(0, 0, 0),
+        posture=None,
     ):
         self.release = release
         self.s, self.ball, self.bat = swing, ball, bat
         self.fast, self.attack = mph / 2.23694, np.radians(attack)
         self.n = len(swing.names)
+        self.posture = None if posture is None else Posture(swing.names, **posture)
         self.hit = round(-S.START / S.TICK) - 1
         self.every = np.arange(9, len(swing.ticks), 10)
         self.w = {
@@ -183,6 +186,8 @@ class Lesson:
         out.append((over * w["limit"]).ravel())
         P = plan.reshape(S.BUMPS, -1)
         out += [(w["plan"] * P).ravel(), (w["jerk"] * np.diff(P, 2, axis=0)).ravel()]
+        if self.posture is not None:
+            out.append(self.posture.residuals(seen))
         return np.concatenate(out)
 
 
@@ -207,6 +212,7 @@ def lesson_for(options, squeeze=0):
         release=release,
         weights=options.get("weights"),
         follow=follow,
+        posture=options.get("posture"),
     )
 
 
@@ -373,6 +379,9 @@ if __name__ == "__main__":
     a.add_argument("--bulk", type=float, default=0.0, help="roster build, from -1 to 1")
     a.add_argument(
         "--softness", type=float, default=0.0, help="roster softness, from 0 to 0.8"
+    )
+    a.add_argument(
+        "--posture", type=json.loads, help="optional torso targets and weight as JSON"
     )
     a.add_argument("--start")
     a.add_argument("--rounds", type=int, default=25)
