@@ -6,8 +6,10 @@ import { isStagingHost } from "./installation";
 
 /** Call once before the game or recovery page starts. */
 export function showStagingBanner(hostname = location.hostname) {
-  if (!isStagingHost(hostname)) return;
+  const isNext = hostname === "next.blipit.net";
+  if (!isNext && !isStagingHost(hostname)) return;
   const { element, setSignIn } = createStagingBanner(document);
+  if (isNext) element.textContent = "Next · Work in progress. Test saves stay on this site.";
   document.body.prepend(element);
   let checking = false;
   let needsLogin = false;
