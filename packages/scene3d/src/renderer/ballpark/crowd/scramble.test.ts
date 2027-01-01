@@ -1,25 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
 
 import { buildSeats, handsNear, type Seat, SEAT_WIDTH } from "../stands";
-import { behave } from "./behavior";
-import { NOTICE, planScramble } from "./scramble";
+import { type Chaser, NOTICE, planScramble } from "./scramble";
+import { clearRow, LANDS, people, plan, spot, surprise } from "./scramble.testHelper";
 
-const people = buildSeats()
-  .filter((_, i) => i % 5 !== 0)
-  .map((seat) => ({ seat }));
-const mind = { supports: 1, energy: 0.6, party: 3, friend: 0 } as const;
-const spot = handsNear(44, -14)!;
-const LANDS = 12;
-const plan = planScramble(people, { spot, lands: LANDS, starts: LANDS - NOTICE, seed: 77 });
-const clearRow = [-1, 0, 1].map((place) => ({
-  seat: { ...people[0]!.seat, x: place * SEAT_WIDTH, y: 0, z: 0, yaw: 0, place },
-}));
-const surprise = planScramble(clearRow, {
-  spot: [0, 1.5, 0],
-  lands: LANDS,
-  starts: LANDS,
-  seed: 77,
-});
+const holdsBall = ([, { reaction }]: [number, Chaser]): boolean =>
+  reaction.part!.clip.play(0, 1, LANDS + 3.3 - reaction.at).to === "ball_up";
 const metres = ({ x, z }: Seat): number => Math.hypot(x - spot[0], z - spot[2]);
 
 // Thousands of seats and people take a while on a busy build machine.
@@ -37,21 +23,11 @@ describe("a ball into the seats", () => {
     for (const i of plan.keys()) expect(metres(people[i]!.seat)).toBeLessThan(3.5);
   });
 
-  it("has everyone up before it lands and back in their own seat afterwards", () => {
-    for (const [i, { reaction, shift }] of plan) {
-      const upAt = behave(mind, i, LANDS, [reaction]);
-      expect(upAt.to.startsWith("sit")).toBe(false);
+  it("returns everyone to their seat", () => {
+    for (const { shift } of plan.values()) {
       expect(Math.abs(shift(LANDS - 3))).toBe(0);
       expect(Math.abs(shift(LANDS + 13))).toBe(0);
-      expect(behave(mind, i, LANDS + 13, [reaction]).to.startsWith("sit")).toBe(true);
     }
-  });
-
-  it("leaves exactly one fan holding the ball", () => {
-    const holding = [...plan].filter(
-      ([i, { reaction }]) => behave(mind, i, LANDS + 3.3, [reaction]).to === "ball_up",
-    );
-    expect(holding).toHaveLength(1);
   });
 
   it("keeps a full row planted around an occupied landing and an empty seat", () => {
@@ -78,7 +54,7 @@ describe("a ball into the seats", () => {
     const diving = new Set<number>();
     for (const [i, { reaction }] of surprise)
       for (let t = LANDS; t < LANDS + 3; t += 1 / 30)
-        if (behave(mind, i, t, [reaction]).from.startsWith("stoop")) diving.add(i);
+        if (reaction.part!.clip.play(0, 1, t - LANDS).from.startsWith("stoop")) diving.add(i);
     expect([...diving]).toEqual([1]);
 
     // Directly ahead, even someone sitting still can be hit by a stoop.
@@ -91,7 +67,7 @@ describe("a ball into the seats", () => {
       mayJoin: (seat) => seat !== front,
     });
     for (let t = LANDS; t < LANDS + 3; t += 1 / 30)
-      expect(behave(mind, 1, t, [packed.get(1)!.reaction]).from).not.toMatch(/^stoop/);
+      expect(packed.get(1)!.reaction.part!.clip.play(0, 1, t - LANDS).from).not.toMatch(/^stoop/);
   });
 
   it("keeps people in one row in order as they crowd together, and nobody jumps", () => {
@@ -118,38 +94,6 @@ describe("a ball into the seats", () => {
     }
   });
 
-  it("moves from one pose to the next without a jump, whoever gets the ball", () => {
-    for (const [seed, warning] of [
-      [77, 1],
-      [78, 1],
-      [79, 1],
-      [80, 1],
-      [77, 0],
-    ] as const) {
-      // A packed front row would suppress the late stoop we need to sample.
-      const chasers =
-        warning === 0
-          ? surprise
-          : planScramble(people, { spot, lands: LANDS, starts: LANDS - warning, seed });
-      for (const [i, { reaction }] of chasers) {
-        const weights = (time: number): Record<string, number> => {
-          const { from, to, mix } = behave(mind, i, time, [reaction]);
-          return from === to ? { [to]: 1 } : { [from]: 1 - mix, [to]: mix };
-        };
-        let before = weights(LANDS - 1);
-        for (let time = LANDS - 1; time < LANDS + 12; time += 1 / 60) {
-          const now = weights(time);
-          for (const pose of Object.keys({ ...before, ...now })) {
-            if (pose.startsWith("sit")) continue;
-            const jump = Math.abs((now[pose] ?? 0) - (before[pose] ?? 0));
-            expect(jump, `${seed}: ${i} ${pose} at ${time.toFixed(2)}`).toBeLessThan(0.3);
-          }
-          before = now;
-        }
-      }
-    }
-  });
-
   it("does not award a ball to someone too far away, above it or across an aisle", () => {
     const seat = { ...people[0]!.seat, x: 0, y: 0, z: 0, yaw: 0 };
     const catches = (x: number, y: number, z: number) => {
@@ -159,9 +103,7 @@ describe("a ball into the seats", () => {
         starts: LANDS - NOTICE,
         seed: 77,
       });
-      return [...attempt].some(
-        ([i, { reaction }]) => behave(mind, i, LANDS + 3.3, [reaction]).to === "ball_up",
-      );
+      return [...attempt].some(holdsBall);
     };
     expect(catches(2.4, 1.5, 0)).toBe(false);
     expect(catches(0, 3, 0)).toBe(false);
@@ -181,9 +123,7 @@ describe("a ball into the seats", () => {
       starts: LANDS,
       seed: 77,
     });
-    const holding = [...attempt].filter(
-      ([i, { reaction }]) => behave(mind, i, LANDS + 3.3, [reaction]).to === "ball_up",
-    );
+    const holding = [...attempt].filter(holdsBall);
     expect(attempt.get(1)!.shift(LANDS + 0.8)).toBeCloseTo(0);
     expect(attempt.get(1)!.shift(LANDS + 2.2)).toBeCloseTo(-1.1);
     expect(Math.abs(attempt.get(1)!.shift(LANDS + 5.4))).toBe(0);
@@ -193,9 +133,7 @@ describe("a ball into the seats", () => {
   it("gives the ball to somebody even where few seats are taken", () => {
     const few = people.filter((_, i) => i % 9 === 0);
     const chasers = planScramble(few, { spot, lands: LANDS, starts: LANDS - NOTICE, seed: 5 });
-    const holding = [...chasers].filter(
-      ([i, { reaction }]) => behave(mind, i, LANDS + 3.3, [reaction]).to === "ball_up",
-    );
+    const holding = [...chasers].filter(holdsBall);
     expect(holding).toHaveLength(1);
   });
 });
