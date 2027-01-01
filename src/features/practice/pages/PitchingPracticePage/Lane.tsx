@@ -1,5 +1,6 @@
 import type { PlateSpot } from "@blipit/engine";
 
+import baseball from "./baseball.webp?inline";
 import type { Result } from "./Bullpen";
 import { AimCross, PitchMarks } from "./PitchMarks";
 
@@ -16,6 +17,8 @@ interface Props {
   target?: boolean;
   showAim?: boolean;
 }
+// One still from scene3d baseballShape() and baseballMaterial(), shared by every frame.
+const radius = 0.29;
 const points = (line: PlateSpot[]) => line.map((p) => p.x + "," + -p.y).join(" ");
 /** Looking toward the plate from the rubber. Screen coordinates grow toward the right and up. */
 export default function Lane({
@@ -75,19 +78,20 @@ export default function Lane({
           {/* Scoring uses zone coordinates. The ball and stitches keep their own proportions. */}
           <g transform={`translate(${dot.x} 0) scale(${1 / ratio} 1)`}>
             <circle
-              opacity={last ? 0.68 : 1}
               data-testid="pitch-start"
               cx={0}
               cy={-dot.y}
-              r=".29"
-              fill="#fff"
+              r={radius}
+              fill="#102e35"
               stroke="#102e35"
             />
-            <path
-              transform={`translate(0 ${-dot.y})`}
-              d="M-.14 -.14 Q0 0 -.14 .14 M.14 -.14 Q0 0 .14 .14"
-              stroke="#ad352a"
-              fill="none"
+            <image
+              href={baseball}
+              x={-radius}
+              y={-dot.y - radius}
+              width={2 * radius}
+              height={2 * radius}
+              pointerEvents="none"
             />
           </g>
         </>

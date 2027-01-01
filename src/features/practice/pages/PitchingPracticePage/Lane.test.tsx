@@ -24,6 +24,11 @@ it("keeps the crossing but clears the old stroke before showing the next guide",
     "transform",
     "translate(0 0) scale(1.25 1)",
   );
+  const ball = container.querySelector("image");
+  expect(ball).toHaveAttribute("href", expect.stringMatching(/baseball\.webp|^data:image\/webp/));
+  expect(ball).toHaveAttribute("width", "0.58");
+  expect(ball).toHaveAttribute("height", "0.58");
+  expect(Number(ball?.getAttribute("y")) + 0.29).toBeCloseTo(-dot.y);
   expect(vi.mocked(AimCross).mock.calls[0]![0].aim).toEqual(aim);
   expect(PitchMarks).not.toHaveBeenCalled();
   rerender(
@@ -63,4 +68,5 @@ it("keeps the crossing but clears the old stroke before showing the next guide",
   expect(container.querySelector('[data-testid="finish"]')).toBeNull();
   expect(container.querySelector("polyline")).toBeNull();
   expect(container.querySelectorAll("circle")).toHaveLength(1);
+  expect(container.querySelector("image")).toBeNull();
 });
