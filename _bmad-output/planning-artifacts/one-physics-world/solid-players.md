@@ -1,18 +1,18 @@
 ---
 title: "Solid players, movement and shared body measurements"
 status: in progress
-updated: 2026-12-31
+updated: 2027-01-01
 ---
 
 # Solid players
 
-**[Draft #860](https://github.com/gumlark/blipit-legends/pull/860) goes first.** As a viewer I want to see why one player beats a throw, another needs another step to stop and two players who meet cannot pass through each other. Work in the order [18.47](../epics.md#story-1847-players-umpires-and-coaches-as-rapier-characters), 18.71 and 18.66. The shared measurements land here. [#880](https://github.com/gumlark/blipit-legends/pull/880) resumes after integration. The same owner must complete the visual trial and gameplay physics in that draft. [Aiming (27.21)](../epics.md#story-2721-swipe-left-or-right-to-aim) follows the full 18.68.
+**[#860](https://github.com/gumlark/blipit-legends/pull/860) landed on `next`.** [#1000 carries the open checks](solid-players-follow-up.md). As a viewer I want to see why one player beats a throw, another needs another step to stop and two players who meet cannot pass through each other. Work in the order [18.47](../epics.md#story-1847-players-umpires-and-coaches-as-rapier-characters), 18.71 and 18.66. The shared measurements land here. [#880](https://github.com/gumlark/blipit-legends/pull/880) resumes after integration. The same owner must complete the visual trial and gameplay physics in that draft. [Aiming (27.21)](../epics.md#story-2721-swipe-left-or-right-to-aim) follows the full 18.68.
 
-## Owner sequence on December 31
+## Owner sequence on January 1
 
-1. Land #860 with its own balance, replay, movement, phone and owner checks. Record the engine version and the shared body revision at merge. The adapter now follows #979's named imports.
-2. Sync #880 to that master. Obtain approval of both corrected corner comparisons before training the full set. Keep #880 open until joint torques, lever arms, grip, strength, balance and timing determine bat speed, path and contact in games and batting practice. Verify outcomes, ordered pitches, scores, old saves and watched, skipped and replay parity. Repeat mobile checks on the combined build.
-3. Keep [#946](https://github.com/gumlark/blipit-legends/pull/946) calibration, validation and merge on hold until both PRs have landed and the owner explicitly clears it. Supply the final engine version and measurements to its owner. Keep 27.21 separate.
+1. Use [the #860 merge](https://github.com/gumlark/blipit-legends/commit/be07b88b8297741993461531fb22958e5195d7f4) as the starting point for #1000. Engine 34, anatomy 1 and save format 2 are on `next`. The owner asked to carry the remaining balance, replay, movement, phone and review checks into #1000. The adapter now follows #979's named imports.
+2. Sync #880 with `next` and check the shared body with #1000. Obtain approval of both corrected corner comparisons before training the full set. Keep #880 open until joint torques, lever arms, grip, strength, balance and timing determine bat speed, path and contact in games and batting practice. Verify outcomes, ordered pitches, scores, old saves and watched, skipped and replay parity. Repeat mobile checks on the combined build.
+3. [#946](https://github.com/gumlark/blipit-legends/pull/946) can rebase and continue development now. Hold final calibration, reserved validation and merge until gameplay #880 lands on `next` and the owner explicitly clears them. Supply the final engine version and measurements to its owner. Keep 27.21 separate.
 
 ## One physical pose for every player
 

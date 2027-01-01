@@ -64,6 +64,8 @@ export interface ActorSegment {
   motion: MotionName;
   /** A head-first return to a base may need a shorter fall or a quicker recovery. */
   returnDive?: { fall: number; rise: number };
+  /** Finish a dive at the recorded stand. The catch keeps its original local time. */
+  recovery?: { after: number; rate: number };
   /** Motion-local time at `t0`. */
   offset: number;
   /** Seconds of the motion in each second of the script: 1 unless told otherwise. */

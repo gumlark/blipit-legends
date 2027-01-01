@@ -497,7 +497,8 @@ const slideInto = (
     ? `slide_${recordedSlide.track.kind}`
     : chooseSlide({ to, against, hooks: actor.side === "R" }, vary);
   const takeoff = actor.spotFor(slide, "touch", point, heading);
-  const lead = getMotionInfo(slide).markers.touch ?? 0.7;
+  const { touch, plant } = getMotionInfo(slide).markers;
+  const lead = touch ?? 0.7;
   const down = recordedSlide ? slidePoseAt(recordedSlide, arrive) : arrive;
   const t1 = down - lead;
   actor.go({
@@ -541,7 +542,8 @@ const slideInto = (
       ];
     }
   }
-  draft.sound(down - lead * 0.6, "slide", point, 0.7);
+  const scrape = slide === "slide_hook" && plant !== undefined ? t1 + plant : down - lead * 0.6;
+  draft.sound(scrape, "slide", point, 0.7);
 };
 
 /** Back to first behind the bag, metres from the middle of it. */

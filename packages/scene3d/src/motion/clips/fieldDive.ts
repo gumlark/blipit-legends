@@ -54,9 +54,11 @@ export const fieldDive: ClipBuilder = ({ target }): AuthoredClip => {
       [0.26, d * 0.42, 0.62, 0.02],
       [0.36, d * 0.72, 0.5, 0.06],
       [c, d * 0.98, 0.34, 0.1],
-      [0.6, d * 1.2, 0.17, 0.12],
-      [0.8, d * 1.36, 0.15, 0.13],
-      [1.02, d * 1.38, 0.18, 0.13],
+      // The padded belt and the front of the trousers meet the ground
+      // before the hip joint. Settle into that contact before pushing up.
+      [0.6, d * 1.2, 0.19, 0.12],
+      [0.8, d * 1.36, 0.168, 0.13],
+      [1.02, d * 1.38, 0.19, 0.13],
       [1.2, d * 1.37, 0.31, 0.13],
       [1.4, d * 1.36, 0.47, 0.1],
       [1.7, d * 1.35, 0.76, 0.02],

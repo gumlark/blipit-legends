@@ -223,7 +223,7 @@ export class Defense {
   private readonly roles = new Map<string, DefensivePosition>();
   private readonly batted: BallKey[];
   private readonly tracked: BallKey[];
-  private holder: { role: DefensivePosition; since: number } | null = null;
+  private holder: { role: DefensivePosition; since: number; stand?: number } | null = null;
   /** When the ball last left a bat, a hand or a glove. */
   private loose: number;
   private loosePath?: BallPath;
@@ -411,6 +411,29 @@ export class Defense {
       : drops
         ? takesWith({ inAir, effort: "routine" }, where)
         : usual;
+    // An unassisted out keeps the glove on the same player until the force.
+    // A throw from the knees has its own release and can interrupt the dive.
+    const carry =
+      step.type === "fielded" &&
+      step.skid?.kind === "dive" &&
+      this.play.steps
+        .slice(this.play.steps.indexOf(step) + 1)
+        .find(
+          (s) =>
+            s.type === "out" ||
+            s.type === "threw" ||
+            s.type === "fielded" ||
+            s.type === "misplayed",
+        );
+    const recoverBy =
+      carry &&
+      carry.type === "out" &&
+      carry.out.how === "force" &&
+      carry.out.credit.at(-1) === step.by &&
+      step.skid &&
+      (carry.out.call?.contactTick ?? carry.out.tick) > step.skid.stand
+        ? this.clock(step.skid.stand)
+        : undefined;
     const there = way.find(({ at: spot, t: when }) => when >= t || distance(spot, stands) < 0.5)!.t;
     pursue(draft, role, {
       t0: this.free.get(role)!,
@@ -418,6 +441,7 @@ export class Defense {
       at: pocket,
       motion,
       there,
+      recoverBy,
       pace: FULL_TILT,
       falls: step.type === "fielded" ? falls * LONGER : 0,
       yaw:
@@ -493,7 +517,7 @@ export class Defense {
     }
     draft.hold(t, role, "glove");
     draft.sound(t, "glove_catch", at, 0.75);
-    this.holder = { role, since: control };
+    this.holder = { role, since: control, stand: recoverBy };
   }
 
   /**
@@ -1108,7 +1132,9 @@ export class Defense {
     const { draft } = this.live;
     const actor = draft.get(holder.role);
     const spot = out.at ? edgeOf((out.at - 1) as Bag) : spotOn(this.wayFor(holder.role), t);
-    const from = Math.min(this.free.get(holder.role)!, holder.since + GATHERS);
+    // A routine pickup can flow into a run. A recorded skid must first play
+    // through the recovery, even when the fielder makes the out himself.
+    const from = holder.stand ?? Math.min(this.free.get(holder.role)!, holder.since + GATHERS);
     const metres = distance(actor.setsOffFrom(from).at, spot);
     if (metres > 0.4) {
       actor.keepsBall(from);
