@@ -1,19 +1,8 @@
 import type { Launch, PitchFlight, SwingAnswer } from "../contract";
 import { cos, keep, sin } from "../math";
-import type { BatPhysics, BatTouch, Vector } from "./batPhysics";
-import {
-  add,
-  BAT,
-  cross,
-  dot,
-  freeBat,
-  launched,
-  measured,
-  RADIUS,
-  scale,
-  STRUCK_BALL,
-  WOOD,
-} from "./impact";
+import type { BatPhysics, Vector } from "./batPhysics";
+import { struckWood, sweepWood } from "./batProfile";
+import { add, cross, dot, launched, measured, scale, STRUCK_BALL } from "./impact";
 import { pitchAtPlate, type Pitcher3D } from "./pitchFlight3d";
 import type { SwingBy } from "./swing";
 
@@ -38,30 +27,7 @@ function axisAt({ direction, angularVelocity }: BatInterval, seconds: number) {
   return add(turned, axis, dot(axis, direction) * (1 - c));
 }
 
-type Solver = Required<Pick<BatPhysics, "sweepSphereCapsule" | "strike">>;
-
-/** In the frame translating with the handle the capsule only rotates. */
-function firstTouch(
-  physics: Solver,
-  bat: BatInterval,
-  position: Vector,
-  velocity: Vector,
-  duration: number,
-) {
-  const { pivot, direction, angularVelocity } = bat;
-  const along = (at: number) => add(pivot, direction, at - BAT.pivot);
-  const sphere = { position, velocity: add(velocity, bat.velocity, -1), radius: RADIUS };
-  let first: BatTouch | undefined;
-  for (const [lo, hi, radius] of WOOD) {
-    const touch = physics.sweepSphereCapsule({
-      duration,
-      sphere,
-      capsule: { start: along(lo), end: along(hi), radius, pivot, angularVelocity },
-    });
-    if (touch.status === "hit" && (!first || touch.time < first.time)) first = touch;
-  }
-  return first;
-}
+type Solver = Required<Pick<BatPhysics, "strike">>;
 
 type Cut = Extract<SwingAnswer, { swing: true }>;
 
@@ -104,7 +70,14 @@ export function measuredSwing<T>(
       direction: axisAt(interval, shift),
     };
     const position = add(incoming.position, velocity, first);
-    const touch = firstTouch(physics, bat, position, velocity, last - first);
+    const touch = sweepWood(
+      position,
+      add(velocity, bat.velocity, -1),
+      bat.pivot,
+      bat.angularVelocity,
+      (t) => axisAt(bat, t),
+      last - first,
+    );
     if (!touch) continue;
     const { time, normal } = touch;
     const after = first + time;
@@ -112,8 +85,7 @@ export function measuredSwing<T>(
     const direction = axisAt(bat, time);
     const pivot = add(bat.pivot, bat.velocity, time);
     const point = add(touch.point, bat.velocity, time);
-    const spot = BAT.pivot + dot(add(point, pivot, -1), direction);
-    const wood = freeBat(pivot, direction, bat.angularVelocity, spot);
+    const wood = struckWood(pivot, direction, bat.angularVelocity, touch);
     wood.velocity = add(wood.velocity, bat.velocity);
     const exit = physics.strike(STRUCK_BALL, { position: centre, velocity, spin }, wood);
     if (!exit) return null;

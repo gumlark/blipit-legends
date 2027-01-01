@@ -1,6 +1,5 @@
 import { strike } from "@blipit/physics";
 import R from "@dimforge/rapier3d-compat";
-import { loadPhysics } from "@gumlark/blipit-physics";
 import { beforeAll, expect, it } from "vitest";
 
 import { atan2 } from "../math";
@@ -10,9 +9,8 @@ import type { SwingBy } from "./swing";
 
 let physics: Parameters<typeof measuredSwing>[6];
 beforeAll(async () => {
-  const [solver] = await Promise.all([loadPhysics(), R.init()]);
+  await R.init();
   physics = {
-    sweepSphereCapsule: (query) => solver.sweepSphereCapsule(query),
     strike: (ball, met, bat) => strike(R, ball, met, bat),
   };
 });
