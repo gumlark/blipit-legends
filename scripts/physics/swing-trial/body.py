@@ -15,7 +15,9 @@ import numpy as np
 
 DEG = math.pi / 180
 REST = json.loads(
-    (Path(__file__).parents[3] / "packages/scene3d/src/motion/skeletonRest.json").read_text()
+    (
+        Path(__file__).parents[3] / "packages/scene3d/src/motion/skeletonRest.json"
+    ).read_text()
 )["bones"]
 
 # Shares of body weight, where the middle of the weight lies along the part, and how far out it
@@ -203,7 +205,9 @@ class Hitter:
         palm_y = -WRIST_AT * L
         hand = (
             f'<body name="hand{side}" pos="0 {num(-fo)} 0" quat="0 1 0 0">'
-            + self.joint("wrist", (-1, 0, 0), side, 0.001).replace('axis="-1 0 0"', 'axis="-1 0 0"')
+            + self.joint("wrist", (-1, 0, 0), side, 0.001).replace(
+                'axis="-1 0 0"', 'axis="-1 0 0"'
+            )
             + self.joint("wrist_side", (0, 0, x), side, 0.001)
             + f'<inertial pos="0 {num(0.4 * L)} {num(-0.05 * L)}" mass="{num(hm)}" '
             f'diaginertia="{num(hm * 0.0025, hm * 0.0010, hm * 0.0030)}"/>'
@@ -233,7 +237,9 @@ class Hitter:
             f'<body name="roll{side}">'
             + self.joint("forearm", (0, -x, 0), side, 0.002)
             + f'<inertial pos="0 {num(-fo * 0.68)} 0" mass="{num(self.kg * MASS["fore"] * 0.4)}" '
-            f'diaginertia="{num(0.0022 * s, 0.0005, 0.0022 * s)}"/>' + hand + "</body></body></body></body>"
+            f'diaginertia="{num(0.0022 * s, 0.0005, 0.0022 * s)}"/>'
+            + hand
+            + "</body></body></body></body>"
         )
 
     def leg(self, side):
@@ -244,7 +250,7 @@ class Hitter:
         fm = self.kg * MASS["foot"]
         up, ball = 0.093 * s, 0.1316 * s
         low = 0.0267 * s
-        pad = lambda n, px, pz, py: (  # noqa: E731
+        pad = lambda n, px, pz, py: (
             f'<geom name="{n}{side}" type="sphere" pos="{num(px, py, pz)}" size="{num(0.02)}" class="sole"/>'
         )
         sole = -up + 0.02
@@ -330,9 +336,14 @@ class Hitter:
             for side in ("_l", "_r"):
                 for d in [*DIGITS, "thumb"]:
                     coef = (1.0, 0.75, 0.42) if d != "thumb" else (1.0, 0.7, 0.4)
-                    tendons += f'<fixed name="{d}{side}">' + "".join(
-                        f'<joint joint="{d}{n}{side}" coef="{k}"/>' for n, k in enumerate(coef)
-                    ) + "</fixed>"
+                    tendons += (
+                        f'<fixed name="{d}{side}">'
+                        + "".join(
+                            f'<joint joint="{d}{n}{side}" coef="{k}"/>'
+                            for n, k in enumerate(coef)
+                        )
+                        + "</fixed>"
+                    )
                     pulls += f'<motor name="{d}{side}" tendon="{d}{side}" ctrllimited="true" ctrlrange="-2 40"/>'
                     for n in range(3):
                         for wood in ("handle", "knob"):
@@ -345,9 +356,7 @@ class Hitter:
                     f'<weld name="hold{side}" body1="hand{side}" body2="bat" active="false" '
                     'solref="0.004 1" solimp="0.95 0.99 0.001"/>'
                 )
-        moves = "".join(
-            f'<motor name="{n}" joint="{n}"/>' for n, _ in self.muscles
-        )
+        moves = "".join(f'<motor name="{n}" joint="{n}"/>' for n, _ in self.muscles)
         return f"""<mujoco model="hitter">
 <compiler angle="degree" autolimits="true" inertiafromgeom="false" balanceinertia="true"/>
 <option timestep="{self.step}" gravity="0 -9.81 0" integrator="implicitfast" cone="elliptic" impratio="{100 if self.fingers else 10}" iterations="30"/>
@@ -382,7 +391,9 @@ class Hitter:
 if __name__ == "__main__":
     h = Hitter()
     m = h.model
-    print("nv", m.nv, "nu", m.nu, "kg", m.body_mass.sum() - BAT["mass"], "pairs", m.npair)
+    print(
+        "nv", m.nv, "nu", m.nu, "kg", m.body_mass.sum() - BAT["mass"], "pairs", m.npair
+    )
     d = mujoco.MjData(m)
     import time
 

@@ -8,10 +8,9 @@ import json
 
 import mujoco
 import numpy as np
+from body import Hitter
 
-from body import BAT, HANDLE, Hitter
-
-UNIT = lambda v: v / (np.linalg.norm(v) + 1e-12)  # noqa: E731
+UNIT = lambda v: v / (np.linalg.norm(v) + 1e-12)
 
 
 def frame(y, z):
@@ -76,7 +75,9 @@ class Fit:
             """Turns `vec`, fixed in the body, to `target`."""
             J = np.zeros((3, m.nv))
             mujoco.mj_jac(m, d, None, J, d.xpos[body], body)
-            S = np.array([[0, vec[2], -vec[1]], [-vec[2], 0, vec[0]], [vec[1], -vec[0], 0]])
+            S = np.array(
+                [[0, vec[2], -vec[1]], [-vec[2], 0, vec[0]], [vec[1], -vec[0], 0]]
+            )
             rows.append(w * (target - vec))
             jac.append(w * S @ J)
 
@@ -99,7 +100,9 @@ class Fit:
             mujoco.mj_jac(m, d, None, Jl, d.xpos[l], l)
             mujoco.mj_jac(m, d, None, Jr, d.xpos[r], r)
             a, b = Rr[:, k], wish[:, k]
-            S = lambda v: np.array([[0, v[2], -v[1]], [-v[2], 0, v[0]], [v[1], -v[0], 0]])  # noqa: E731
+            S = lambda v: np.array(
+                [[0, v[2], -v[1]], [-v[2], 0, v[0]], [v[1], -v[0], 0]]
+            )
             rows.append(6 * (b - a))
             jac.append(6 * (S(a) @ Jr - S(b) @ Jl))
         spot = knob + Rb @ at
@@ -158,7 +161,14 @@ class Fit:
 def turned(angles):
     """A pose's yaw, pitch and roll as axes in columns."""
     yaw, pitch, roll = angles
-    cy, sy, cp, sp, cr, sr = np.cos(yaw), np.sin(yaw), np.cos(pitch), np.sin(pitch), np.cos(roll), np.sin(roll)
+    cy, sy, cp, sp, cr, sr = (
+        np.cos(yaw),
+        np.sin(yaw),
+        np.cos(pitch),
+        np.sin(pitch),
+        np.cos(roll),
+        np.sin(roll),
+    )
     Ry = np.array([[cy, 0, sy], [0, 1, 0], [-sy, 0, cy]])
     Rx = np.array([[1, 0, 0], [0, cp, -sp], [0, sp, cp]])
     Rz = np.array([[cr, -sr, 0], [sr, cr, 0], [0, 0, 1]])
@@ -173,7 +183,11 @@ def wants(row, drawn, scale):
     hips = turned(p["pelvisRot"])
     head = hips @ turned(p["chestRot"]) @ turned(p["headRot"])
     across = UNIT(J["clavicle_l"] - J["clavicle_r"])
-    low = np.array(p["handL"]) + 0.088 * np.array(p["handDirL"]) + 0.03 * np.array(p["palmL"])
+    low = (
+        np.array(p["handL"])
+        + 0.088 * np.array(p["handDirL"])
+        + 0.03 * np.array(p["palmL"])
+    )
     bat = UNIT(np.array(p["batDir"]))
     want = {
         "points": [("pelvis", J["pelvis"], 12), ("neck", J["neck_01"], 9)],
@@ -192,7 +206,8 @@ def wants(row, drawn, scale):
 
 
 def fit(path, hitter, grip=None, start=-0.36, end=0.36, every=0.008, tweak=None):
-    ref = json.loads(open(path).read())
+    with open(path) as source:
+        ref = json.load(source)
     f = Fit(hitter, grip or grips())
     d = f.d
     names = [n for n, _ in hitter.muscles]
@@ -212,7 +227,16 @@ def fit(path, hitter, grip=None, start=-0.36, end=0.36, every=0.008, tweak=None)
         cost = f.solve(want, before, 300 if before is None else 40)
         before = d.qpos[f.q].copy()
         Rb, knob = f.bat_from("_l")
-        out.append({"t": t, "root": d.qpos[:7].copy(), "q": before, "knob": knob, "Rb": Rb, "cost": cost})
+        out.append(
+            {
+                "t": t,
+                "root": d.qpos[:7].copy(),
+                "q": before,
+                "knob": knob,
+                "Rb": Rb,
+                "cost": cost,
+            }
+        )
     return f, out
 
 
@@ -224,8 +248,37 @@ if __name__ == "__main__":
     for apart in (-1.6, -2.0, -2.4, -2.8):
         f, out = fit(sys.argv[1], h, grips(apart=apart))
         c = [o["cost"] for o in out if o["t"] < 0.15]
-        print("hands apart", apart, "mean cost", np.mean(c).round(3), "worst", np.max(c).round(2), out[int(np.argmax(c))]["t"])
+        print(
+            "hands apart",
+            apart,
+            "mean cost",
+            np.mean(c).round(3),
+            "worst",
+            np.max(c).round(2),
+            out[int(np.argmax(c))]["t"],
+        )
     f, out = fit(sys.argv[1], h, grips())
     names = [n for n, _ in h.muscles]
-    for n in ("waist_turn", "elbow_l", "elbow_r", "lead_plane", "lead_lift", "lead_turn", "rear_plane", "rear_lift", "rear_turn", "forearm_l", "forearm_r", "wrist_l", "wrist_side_l", "wrist_r", "wrist_side_r", "hip_turn_l", "hip_turn_r"):
-        print(f"{n:13s}", " ".join(f"{np.degrees(o['q'][names.index(n)]):5.0f}" for o in out[::5]))
+    for n in (
+        "waist_turn",
+        "elbow_l",
+        "elbow_r",
+        "lead_plane",
+        "lead_lift",
+        "lead_turn",
+        "rear_plane",
+        "rear_lift",
+        "rear_turn",
+        "forearm_l",
+        "forearm_r",
+        "wrist_l",
+        "wrist_side_l",
+        "wrist_r",
+        "wrist_side_r",
+        "hip_turn_l",
+        "hip_turn_r",
+    ):
+        print(
+            f"{n:13s}",
+            " ".join(f"{np.degrees(o['q'][names.index(n)]):5.0f}" for o in out[::5]),
+        )

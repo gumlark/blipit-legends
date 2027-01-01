@@ -1,14 +1,12 @@
 """Writes learned swings as the small table the game draws from: one file, poses 60 times a second.
 
-    python bake.py <out.json> <name>=<learned.json> ...
+python bake.py <out.json> <name>=<learned.json> ...
 """
 
 import json
 import sys
 
 import mujoco
-import numpy as np
-
 import swing as S
 from export import play, pose
 
@@ -30,7 +28,11 @@ def rows(o):
         d.qpos[:] = q
         mujoco.mj_kinematics(s.m, d)
         p = pose(s.m, d, s.h.scale)
-        flat = [v for f in FIELDS for v in p[f]] + [v for b in p["blades"] for v in b] + p["rolls"]
+        flat = (
+            [v for f in FIELDS for v in p[f]]
+            + [v for b in p["blades"] for v in b]
+            + p["rolls"]
+        )
         out.append([round(float(v), 3) for v in flat])
     return out
 
@@ -39,8 +41,13 @@ if __name__ == "__main__":
     swings = {}
     for arg in sys.argv[2:]:
         name, path = arg.split("=")
-        swings[name] = rows(json.load(open(path)))
+        with open(path) as source:
+            swings[name] = rows(json.load(source))
         print(name, len(swings[name]), "poses", flush=True)
     with open(sys.argv[1], "w") as f:
-        json.dump({"FROM": S.START, "EVERY": EVERY, "SWINGS": swings}, f, separators=(",", ":"))
+        json.dump(
+            {"FROM": S.START, "EVERY": EVERY, "SWINGS": swings},
+            f,
+            separators=(",", ":"),
+        )
         f.write("\n")

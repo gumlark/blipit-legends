@@ -2,8 +2,7 @@
 
 import mujoco
 import numpy as np
-
-from body import DIGITS, GRIP, SHARE
+from body import DIGITS, SHARE
 
 SIDES = ("_l", "_r")
 # The thumb presses with about this share of what one hand gives.
@@ -14,7 +13,9 @@ class Grip:
     def __init__(self, swing):
         self.s, m = swing, swing.m
         self.m = m
-        self.pull = {s: [m.actuator(f"{d}{s}").id for d in [*DIGITS, "thumb"]] for s in SIDES}
+        self.pull = {
+            s: [m.actuator(f"{d}{s}").id for d in [*DIGITS, "thumb"]] for s in SIDES
+        }
         self.share = np.array([SHARE[d] for d in DIGITS] + [THUMB])
         self.fq, self.fv = [], []
         for s in SIDES:
@@ -40,7 +41,10 @@ class Grip:
 
     def forces(self, d):
         """Newtons between each hand and the wood: squeezed by the fingers, and carried along the bat."""
-        out = {s: {"fingers": 0.0, "palm": 0.0, "along": 0.0, "squeeze": np.zeros(3)} for s in SIDES}
+        out = {
+            s: {"fingers": 0.0, "palm": 0.0, "along": 0.0, "squeeze": np.zeros(3)}
+            for s in SIDES
+        }
         f = np.zeros(6)
         up = d.xmat[self.bat].reshape(3, 3)[:, 1]
         for i in range(d.ncon):
@@ -72,7 +76,9 @@ class Grip:
         for s in SIDES:
             for k, dgt in enumerate([*DIGITS, "thumb"]):
                 for n, a in enumerate((45, 55, 25) if dgt != "thumb" else (5, 10, 10)):
-                    d.qpos[m.jnt_qposadr[m.joint(f"{dgt}{n}{s}").id]] = np.radians(a) * 0.35
+                    d.qpos[m.jnt_qposadr[m.joint(f"{dgt}{n}{s}").id]] = (
+                        np.radians(a) * 0.35
+                    )
         for k in range(round(seconds / m.opt.timestep)):
             r = min(1, k * m.opt.timestep / (seconds * 0.5))
             self.squeeze(d, {s: newton[s] * (0.05 + 0.95 * r) for s in SIDES})
