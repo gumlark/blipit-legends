@@ -35,7 +35,7 @@ import { alongArm } from "./alongArm";
 import { assemble, DECAL_RECTS, decalAt } from "./assemble";
 import { type CharacterAssets, type Level, loadCharacterAssets, type PartGeometry } from "./assets";
 import { Casting } from "./casting";
-import { chooseLevel } from "./character";
+import { chooseLevel, gripOffset } from "./character";
 import { slump } from "./crown";
 import { createDecals, DECAL_TILES, decalInks } from "./decals";
 import { EXPRESSIONS } from "./expression";
@@ -618,6 +618,54 @@ describe("character", () => {
     expect(aim.distanceTo(direction)).toBeLessThan(1e-4);
     character.setBat(null);
     expect(bat.visible).toBe(false);
+  });
+
+  it.each([173, 183, 198])("keeps the drill bat full size on a %i cm player", (cm) => {
+    const height = cm / 183;
+    const physique = { height, heavy: 0, lean: 0, power: 0 };
+    const character = library.create({ ...player, physique });
+    const root = character.object;
+    const direction = new Vector3(0.3, 0.8, -0.5).normalize();
+    const axis: Vec3 = [direction.x, direction.y, direction.z];
+    try {
+      character.applyPose(pose());
+      root.position.set(2, 0, -3);
+      root.rotation.y = 0.6;
+      const along = direction.clone().applyQuaternion(root.quaternion);
+      for (const hand of ["l", "r"] as const) {
+        const wrist = boneAt(root, `hand_${hand}`);
+        const measure = (knob: number, end: number, radius: number) => {
+          root.updateMatrixWorld(true);
+          const bat = wrist.children.find((child): child is Mesh => "isMesh" in child);
+          if (!bat?.visible) throw Error(`Missing bat in hand ${hand}`);
+          // Anchor the measurement to the hand independently of the bat's own transform.
+          const grip = gripOffset(hand).applyMatrix4(wrist.matrixWorld);
+          const vertices = bat.geometry.getAttribute("position");
+          const point = new Vector3();
+          let low = Infinity;
+          let high = -Infinity;
+          let thickest = 0;
+          for (let i = 0; i < vertices.count; i++) {
+            point.fromBufferAttribute(vertices, i).applyMatrix4(bat.matrixWorld).sub(grip);
+            const up = point.dot(along);
+            low = Math.min(low, up);
+            high = Math.max(high, up);
+            thickest = Math.max(thickest, point.addScaledVector(along, -up).length());
+          }
+          expect(low).toBeCloseTo(knob, 5);
+          expect(high).toBeCloseTo(end, 5);
+          expect(thickest).toBeCloseTo(radius, 5);
+          return bat;
+        };
+        character.setBat(axis, hand, { time: 0, pace: 0, drill: true });
+        const drill = measure(-0.07, 0.79, 0.0329);
+        // The next ordinary carry must restore both the length and the grip offset.
+        character.setBat(axis, hand, { time: 0.1, pace: 0 });
+        expect(measure(-0.075 * height, 0.7755 * height, 0.0329 * height)).toBe(drill);
+      }
+    } finally {
+      character.dispose();
+    }
   });
 
   it("lays a hanging bat against the thigh instead of into it, on any build", () => {

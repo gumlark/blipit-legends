@@ -36,6 +36,7 @@ import {
 
 /** How the bend between pelvis and chest is shared by the spine, lowest bone first. */
 const SPINE_SHARE = [0.3, 0.35, 0.35] as const;
+const LEARNED_SPINE = [0.25, 0.25] as const;
 const NECK_SHARE = 0.4;
 /** Never lock a limb completely straight; people do not, and the bend plane would be lost. */
 const MAX_EXTENSION = 0.998;
@@ -46,22 +47,28 @@ export interface TorsoFrame {
   /** World position of the chest bone and its rotation-carrying parents. */
   chestOrigin: Vec3;
   spine: readonly [Quat, Quat, Quat];
+  blades?: BodyPose["blades"];
+  learned?: number;
 }
 
 /** Forward kinematics from the pelvis to the chest. */
 export const solveTorso = (
-  pose: Pick<BodyPose, "pelvis" | "pelvisRot" | "chestRot">,
+  pose: Pick<BodyPose, "pelvis" | "pelvisRot" | "chestRot" | "blades" | "learned">,
   rest: SkeletonRest,
 ): TorsoFrame => {
   const pelvis = fromYawPitchRoll(pose.pelvisRot);
   const bend = fromYawPitchRoll(pose.chestRot);
-  const s1 = multiply(pelvis, fraction(bend, SPINE_SHARE[0]));
-  const s2 = multiply(pelvis, fraction(bend, SPINE_SHARE[0] + SPINE_SHARE[1]));
+  // A learned swing bends the spine as its own body does.
+  const learned = pose.blades ? (pose.learned ?? 1) : 0;
+  const share = (i: 0 | 1) => SPINE_SHARE[i] + (LEARNED_SPINE[i] - SPINE_SHARE[i]) * learned;
+  const [low, mid] = [share(0), share(1)];
+  const s1 = multiply(pelvis, fraction(bend, low));
+  const s2 = multiply(pelvis, fraction(bend, low + mid));
   const chest = multiply(pelvis, bend);
   let at = add(pose.pelvis, rotate(pelvis, boneOffset(rest, "spine_01")));
   at = add(at, rotate(s1, boneOffset(rest, "spine_02")));
   at = add(at, rotate(s2, boneOffset(rest, "spine_03")));
-  return { pelvis, chest, chestOrigin: at, spine: [s1, s2, chest] };
+  return { pelvis, chest, chestOrigin: at, spine: [s1, s2, chest], blades: pose.blades, learned };
 };
 
 export const clavicleOrigin = (torso: TorsoFrame, rest: SkeletonRest, side: Side): Vec3 =>
@@ -93,7 +100,10 @@ export const solveClavicle = (
     axisAngle([0, 1, 0], -out * (forward + inward)),
     axisAngle([0, 0, 1], out * lift),
   );
-  return multiply(torso.chest, swing);
+  // Reach planning and the final arm solve must start at the same shoulder.
+  const own = multiply(torso.chest, swing);
+  const blade = torso.blades?.[side === "l" ? 0 : 1];
+  return blade ? slerp(own, multiply(torso.chest, blade), torso.learned ?? 1) : own;
 };
 
 /** Where a limb bends, given a preferred direction and a second opinion. */
@@ -178,7 +188,7 @@ const HANGING = axisAngle([1, 0, 0], 38 * DEG);
 const turnFoot = (pose: BodyPose, side: Side, shin: Quat): { foot: Quat; pitch: number } => {
   const [yaw, pitch] = side === "l" ? pose.footRotL : pose.footRotR;
   const loose = pose.footLoose?.[side === "l" ? 0 : 1] ?? 0;
-  const planted = fromYawPitchRoll([yaw, pitch, 0]);
+  const planted = fromYawPitchRoll([yaw, pitch, pose.rolls?.[side === "l" ? 0 : 1] ?? 0]);
   if (loose <= 0) return { foot: planted, pitch };
   return { foot: slerp(planted, multiply(shin, HANGING), loose), pitch: pitch * (1 - loose) };
 };
@@ -186,7 +196,10 @@ const turnFoot = (pose: BodyPose, side: Side, shin: Quat): { foot: Quat; pitch: 
 /** Which way a foot of an unsolved pose faces. */
 export const footTurn = (pose: BodyPose, side: Side, rest: SkeletonRest): Quat => {
   if (!pose.footLoose?.[side === "l" ? 0 : 1])
-    return fromYawPitchRoll([...(side === "l" ? pose.footRotL : pose.footRotR), 0]);
+    return fromYawPitchRoll([
+      ...(side === "l" ? pose.footRotL : pose.footRotR),
+      pose.rolls?.[side === "l" ? 0 : 1] ?? 0,
+    ]);
   const pelvis = fromYawPitchRoll(pose.pelvisRot);
   return turnFoot(pose, side, solveLeg(pose, pelvis, rest, side).lower).foot;
 };

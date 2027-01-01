@@ -452,6 +452,17 @@ export const createCharacter = (
       rig.hold(other, holds[other].toward(holdOf(other, locate(other, turn)), carry));
       bat.quaternion.copy(handTurn).invert().multiply(turn.setFromUnitVectors(UP, along));
       bat.position.copy(GRIPS[bottom]);
+      if (carry?.drill) {
+        // turnedBat spans -75..775.5 mm. The solver uses -70..790 mm
+        // about the lower hand. Cancel inherited player scale on all axes.
+        const size = 1 / object.scale.y;
+        const stretch = 0.86 / 0.8505;
+        bat.scale.set(size, size * stretch, size);
+        bat.position.addScaledVector(
+          asked.copy(UP).applyQuaternion(bat.quaternion),
+          (0.075 * stretch - 0.07) * size,
+        );
+      } else bat.scale.setScalar(1);
     },
     swing: (carry, gradually) => {
       const beard = swings.beard?.update(carry, gradually) ?? false;

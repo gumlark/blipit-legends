@@ -14,6 +14,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { makeTeam, rosterOf } from "@test/helpers/customTeams";
 
 import { BattingRound } from "../../utils/battingRound";
+import * as swingDrill from "../../utils/swingDrill";
 import BattingPracticePage from ".";
 
 const sendEvent = vi.hoisted(() => vi.fn());
@@ -769,6 +770,62 @@ describe("batting", () => {
     fireEvent.keyDown(window, { code: "Space" });
     play(0.6);
   };
+
+  const experimentalSwing = () => screen.getByRole("checkbox", { name: "Experimental swing" });
+  const expectTrialReports = (trial: "active" | "fallback") => {
+    const mode = { mode: "batting", swing_trial: trial };
+    expect(sendEvent).toHaveBeenCalledWith("practice_opened", mode);
+    expect(sendEvent).toHaveBeenCalledWith("practice_controls", expect.objectContaining(mode));
+    expect(sendEvent).toHaveBeenCalledWith(
+      "practice_played",
+      expect.objectContaining({ ...mode, swings: 1 }),
+    );
+  };
+
+  it("starts a fresh experimental drill for one round and keeps the saved practice", async () => {
+    open();
+    expect(experimentalSwing()).not.toBeChecked();
+    expect(experimentalSwing()).toHaveAccessibleDescription(/won’t change your practice progress/);
+    await startBatting();
+    swingOnce();
+    fireEvent.click(screen.getByTestId("practice-leave"));
+    const saved = localStorage.getItem("battingProgress");
+    expect(saved).not.toBeNull();
+    expect(screen.getByTestId("start-practice")).toHaveTextContent(/Go on: contact [01] of 1/);
+    fireEvent.click(experimentalSwing());
+    expect(screen.queryByRole("button", { name: "Start over" })).not.toBeInTheDocument();
+    expect(screen.getByTestId("start-practice")).toHaveAccessibleName("Start experimental swing");
+    await startBatting();
+    expect(screen.getByText("Experimental swing")).toBeInTheDocument();
+    expect(swings()).toBe("0");
+    swingOnce();
+    // Easy mode draws an assisted early miss at the hitter's adjusted time.
+    for (let wait = 0; wait < 30 && swings() === "0"; wait++) play(0.05);
+    expect(swings()).toBe("1");
+    fireEvent.click(screen.getByTestId("practice-leave"));
+    expect(experimentalSwing()).not.toBeChecked();
+    expectTrialReports("active");
+    expect(localStorage.getItem("battingProgress")).toBe(saved);
+    expect(screen.getByTestId("start-practice")).toHaveTextContent(/Go on: contact [01] of 1/);
+    expect(screen.getByRole("button", { name: "Start over" })).toBeInTheDocument();
+  });
+
+  it("announces a missing swing and keeps fallback swings out of practice progress", async () => {
+    const loader = vi.spyOn(swingDrill, "loadDrill").mockRejectedValueOnce(new Error("offline"));
+    try {
+      open();
+      fireEvent.click(experimentalSwing());
+      await startBatting();
+      expect(screen.getByText("Standard swing · trial unavailable")).toBeInTheDocument();
+      swingOnce();
+      expect(swings()).toBe("1");
+      fireEvent.click(screen.getByTestId("practice-leave"));
+      expectTrialReports("fallback");
+      expect(localStorage.getItem("battingProgress")).toBeNull();
+    } finally {
+      loader.mockRestore();
+    }
+  });
 
   it("goes on with the same results after the phone closed the page", async () => {
     await start();

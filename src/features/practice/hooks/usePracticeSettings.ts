@@ -58,10 +58,9 @@ const NEW: BattingSettings = {
 };
 
 /** Kept on this device only, and apart from everything about real games. */
-export const useBattingSettings = (): [
-  BattingSettings,
-  (patch: Partial<BattingSettings>) => void,
-] => {
+export const useBattingSettings = (
+  temporary = false,
+): [BattingSettings, (patch: Partial<BattingSettings>) => void] => {
   const [stored, setStored] = useLocalStorage<Partial<BattingSettings> | null>(
     "battingPractice",
     null,
@@ -88,7 +87,13 @@ export const useBattingSettings = (): [
     (patch: Partial<BattingSettings>) => setStored((before) => ({ ...before, ...patch })),
     [setStored],
   );
-  return [settings, update];
+  // Lessons and automatic promotions are local to an experimental round.
+  const [session, setSession] = React.useState(settings);
+  const revise = React.useCallback(
+    (patch: Partial<BattingSettings>) => setSession((before) => ({ ...before, ...patch })),
+    [],
+  );
+  return temporary ? [session, revise] : [settings, update];
 };
 
 export type ButtonSide = "off" | "left" | "right";

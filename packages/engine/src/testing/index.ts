@@ -1,4 +1,6 @@
 export { BAG_AT, distance, runnerSpot } from "../physics";
+export { BAT_PROFILE } from "../physics/batProfile";
+export { BAT } from "../physics/impact";
 export { isStrike } from "../physics/umpire";
 export * from "./atBats";
 export * from "./balance";
@@ -7,6 +9,7 @@ export * from "./check";
 export * from "./gripPitch";
 export * from "./launches";
 export * from "./majors";
+export { trialBat } from "./measuredBat";
 export * from "./onlyInIntegration";
 export * from "./run";
 export * from "./steals";

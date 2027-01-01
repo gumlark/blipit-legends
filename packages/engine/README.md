@@ -1,5 +1,7 @@
 # `@blipit/engine`
 
+Batting practice can supply a measured middle swing for one session. The provider builds a timed stroke from the lower grip and barrel. Only the collision solver sees the ball in flight. A measured miss stays a miss. Games and standard practice keep their usual swing.
+
 One baseball game, pitch by pitch. Every player decides and moves, and the result follows from that. It never rolls "single" and then makes up a play to match.
 
 > The app uses this engine for watched and skipped games. See [how the app connects it](../../docs/architecture.md#the-engine-plugged-in) and the [original requirements](../../_bmad-output/planning-artifacts/new-engine/prd.md).

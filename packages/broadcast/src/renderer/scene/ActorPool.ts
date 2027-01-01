@@ -296,7 +296,12 @@ export class ActorPool {
     const distance = camera.position.distanceTo(this.sphere.center) * zoom * smaller;
     character.setDistance(distance);
     character.applyPose(solvePose(pose, REST_SKELETON));
-    const carry = { time, pace: hasBat ? paceOf(track, time) : 0, opens };
+    const carry = {
+      time,
+      pace: hasBat ? paceOf(track, time) : 0,
+      opens,
+      ...(track.drill && { drill: true }),
+    };
     character.setBat(hasBat ? pose.batDir : null, bottomHand(track), carry);
     if (hair.at !== time) [hair.at, hair.before] = [time, hair.still];
     const { before } = hair;

@@ -49,6 +49,12 @@ export interface BodyPose {
   fingers?: readonly [left: Fingers, right: Fingers];
   /** Unit direction from knob to barrel when a bat is held; null otherwise. */
   batDir: Vec3 | null;
+  /** Each shoulder blade's turn on the chest, where the pose says it itself (a learned swing). */
+  blades?: readonly [left: Quat, right: Quat];
+  /** How far a swing by forces has taken over, for what only it has: 0 to 1, or 1 when not said. */
+  learned?: number;
+  /** Each foot's roll onto its side, left and right, likewise. */
+  rolls?: readonly [left: number, right: number];
 }
 
 export type MotionName =
@@ -285,7 +291,24 @@ export interface MotionParams {
    */
   shape?: number;
   /** Physical bat at contact in the hitter's local coordinates, before handedness mirroring. */
-  impact?: { pivot: Vec3; direction: Vec3; omega: Vec3; gripOffset: number };
+  impact?: {
+    pivot: Vec3;
+    direction: Vec3;
+    omega: Vec3;
+    gripOffset: number;
+    /** Transient practice only. Offset from the scheduled cut in seconds,
+     * with its measured intervals already transformed into the batter's frame. */
+    drill?: boolean;
+    phase?: number;
+    stroke?: readonly {
+      offset: number;
+      duration: number;
+      pivot: Vec3;
+      velocity: Vec3;
+      direction: Vec3;
+      omega: Vec3;
+    }[];
+  };
   /** Follows straight on from a run, so the body arrives with its speed. */
   running?: boolean;
   /** `catcher_throw`: steps clear of a batter who stands on the throwing side. */
