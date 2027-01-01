@@ -1,12 +1,20 @@
 import { describe, expect, it } from "vitest";
 
 import { DOT } from "../ballpark/turf";
-import { ask, magnified, sway, usesGlasses } from "./closeUp";
+import { ask, clearHeight, magnified, sway, usesGlasses } from "./closeUp";
 import { zoomed } from "./gaze";
 
 const asFarAsItGoes = ask({ asked: 1 }, 100);
 
 describe("looking closer from a seat", () => {
+  it("leaves room for the play between the two rims on wide and upright screens", () => {
+    // Measure the opening down the middle in pixels, inside the soft edges.
+    expect(clearHeight(1280 / 574) * 574).toBeCloseTo(284, 0);
+    expect(clearHeight(390 / 844) * 844).toBeCloseTo(153, 0);
+    expect(clearHeight(390 / 640, 160 / 640) * 640).toBeCloseTo(clearHeight(390 / 160) * 160);
+    expect(clearHeight(390 / 640, 0)).toBe(0);
+  });
+
   it("shows blades of grass 35 metres away on an upright phone", () => {
     // The widest lens there is, on a picture as low as a small phone draws it.
     const fov = zoomed(74, magnified(asFarAsItGoes));

@@ -63,8 +63,8 @@ export interface PictureControls {
 
 /** Watching from the stands. */
 export interface SeatControls {
-  /** The camera menu is open, which on a narrow stage covers the lower half of the picture. */
-  onCover: (covered: boolean) => void;
+  /** Fraction of the picture below the top of the camera sheet, zero when clear. */
+  onCover: (fraction: number) => void;
   onLook: (at: "play" | "screen") => void;
   attention: () => Attention;
   subscribe: (listener: () => void) => () => void;
