@@ -101,6 +101,18 @@ describe("a ballplayer's frame", () => {
     expect(taper(1)).toBeLessThan(taper(0));
   });
 
+  it("still applies an active shape after reusing the neutral mesh", () => {
+    const cap = near("cap");
+    const offsets = new Float32Array(cap.position.length);
+    offsets[0] = 0.01;
+    const part = { ...cap, shapes: new Map([["lift", offsets]]) };
+    expect(applyShapes(part, {}).position).toBe(cap.position);
+    const lifted = applyShapes(part, { lift: 1 });
+    expect(lifted.position[0]).toBeCloseTo(cap.position[0] + 0.01, 6);
+    expect(applyShapes(part, {}).position).toBe(cap.position);
+    expect(applyShapes(part, { lift: 1 }).normal).toEqual(lifted.normal);
+  });
+
   it("leaves heads, hats, hands and shoes alone", () => {
     for (const name of ["cap", "helmet", "hand", "shoe", "bat"]) {
       const { position } = applyShapes(near(name), { heavy: 0, lean: 0, power: 0 });

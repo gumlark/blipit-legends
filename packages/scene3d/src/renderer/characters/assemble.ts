@@ -9,7 +9,7 @@ import { markAt } from "./leagueMark";
 import type { Outfit, Paint, Piece } from "./outfit";
 import { MIRRORED_BONES, ZONES } from "./rig";
 import { applyShapes } from "./shape";
-import { goesUnder, HatLining, HATS, tuckChest, tuckUnder } from "./tuck";
+import { goesUnder, type HatLining, HATS, liningFor, tuckChest, tuckUnder } from "./tuck";
 import { turnedBat } from "./turnedBat";
 
 const TILES = Object.values(DECAL_TILES);
@@ -186,11 +186,7 @@ export const liningOf = (
   const part = hat && parts.get(hat.part);
   if (!part) return null;
   const position = applyShapes(part, shapes).position;
-  if (!hat.mirrored) return new HatLining(position, part.index);
-  return new HatLining(
-    position.map((value, i) => (i % 3 === 0 ? -value : value)),
-    part.index,
-  );
+  return liningFor(part, position, !!hat.mirrored);
 };
 
 const triple = (part: PartGeometry, i: number): [number, number, number] => [
