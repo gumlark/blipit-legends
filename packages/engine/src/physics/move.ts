@@ -68,9 +68,10 @@ export const stopsAt = ({ x, z, vx, vz, quick = 1 }: Mover): GroundSpot => {
   return [x + vx * seconds, z + vz * seconds];
 };
 /** Metres a fielder covers in the first seconds from a standing start. */
-export const fromRest = (seconds: number, top: number): number => {
-  const build = top / FIELDER_PICKUP;
-  return seconds < build ? (FIELDER_PICKUP * seconds * seconds) / 2 : top * (seconds - build / 2);
+export const fromRest = (seconds: number, top: number, quick = 1): number => {
+  const pickup = FIELDER_PICKUP * quick;
+  const build = top / pickup;
+  return seconds < build ? (pickup * seconds * seconds) / 2 : top * (seconds - build / 2);
 };
 /** Seconds a runner needs for a distance along the bases, from the pace they have now. */
 export const runnerTime = (distance: number, pace: number, top: number, quick = 1): number =>

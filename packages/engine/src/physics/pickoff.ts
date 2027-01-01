@@ -27,12 +27,19 @@ const BACKUP: Record<Base, FieldSpot[]> = { 1: ["RF", "C"], 2: ["CF"], 3: ["LF",
 
 /** A missed throw stays live. Chase from the bag or intercept from the
  * defensive alignment. Backups start reading the throw at release. */
-const recovery = (input: PickoffInput, race: PickoffRace) => {
+const recovery = (input: PickoffInput, race: PickoffRace, coverQuick: number) => {
   const { base, receiver } = input;
   const path = race.loose ?? race.path;
   const chase = (spot: FieldSpot, at: GroundSpot, speed: number, start: number) => ({
     spot,
-    mover: { x: at[0], z: at[1], vx: 0, vz: 0, speed },
+    mover: {
+      x: at[0],
+      z: at[1],
+      vx: 0,
+      vz: 0,
+      speed,
+      quick: spot === COVER[base] ? coverQuick : 1,
+    },
     start,
   });
   const fielders = [
@@ -114,9 +121,11 @@ export const pickoffRace = (input: PickoffInput): PickoffRace => {
   // Corners hold their runners. A middle infielder must break from a
   // shortened alignment and cover more ground before the throw arrives.
   const start = base === 2 ? 2.3 : base === 3 ? 1.35 : 0.65;
+  const coverQuick = quicknessOf(receiver.body);
   const covered = fromRest(
     Math.max(0, catchTick / TICKS - firstStep(receiver, COVER[base])),
     fieldSpeed(receiver),
+    coverQuick,
   );
   const short = Math.max(0, start - covered);
   const wide = distance([ball.x, ball.z], bag);
@@ -142,7 +151,7 @@ export const pickoffRace = (input: PickoffInput): PickoffRace => {
     }
   }
   if (race.miss) {
-    return { ...race, ...recovery(input, race) };
+    return { ...race, ...recovery(input, race, coverQuick) };
   }
 
   // Sweep to the returning wrist or thigh. If the glove gets there
