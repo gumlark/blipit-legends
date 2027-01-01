@@ -130,6 +130,7 @@ export interface BatPhysics {
     people: readonly (Trunk & {
       at: GroundSpot;
       velocity: GroundSpot;
+      plant?: number;
       wall?: { at: GroundSpot; normal: GroundSpot };
     })[],
     seconds: number,

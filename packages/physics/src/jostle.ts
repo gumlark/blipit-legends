@@ -8,6 +8,8 @@ export interface Upright {
   /** The middle of his body on the ground, in metres, and how fast it goes, in metres a second. */
   at: readonly [x: number, z: number];
   velocity: readonly [x: number, z: number];
+  /** Seconds until a runner plants. Cancel only his approach then, keeping any shove. */
+  plant?: number;
   mass: number;
   /** Limiting centre and unit outward normal at a fixed obstacle. */
   wall?: { at: readonly [number, number]; normal: readonly [number, number] };
@@ -20,7 +22,7 @@ export interface Upright {
 export interface Jostled {
   /** Index of the strongest direct contact in the input group. */
   by: number | null;
-  /** Velocity change from people alone when a wall also pushed back, in m/s. */
+  /** Velocity change from people alone, excluding wall and plant reactions, in m/s. */
   push?: [x: number, z: number];
   at: [x: number, z: number];
   velocity: [x: number, z: number];
@@ -60,6 +62,14 @@ export const partners = (count: number, pairs: readonly Pair[]): (number | null)
   }
   return by;
 };
+
+/** All stops inside this sample, in time order, retaining the player indices. */
+export const plantsDuring = (people: readonly Pick<Upright, "plant">[], seconds: number) =>
+  people
+    .flatMap(({ plant }, i) =>
+      plant !== undefined && plant > 0 && plant < seconds ? [{ plant, i }] : [],
+    )
+    .sort((a, b) => a.plant - b.plant);
 
 /** Two shirts that rub against each other. */
 const RUB = 0.3;
@@ -132,7 +142,16 @@ export const jostle = (R: Rapier, people: readonly Upright[], seconds: number): 
         };
       }),
     );
-    for (let step = 0; step < steps; step++) {
+    // Split steps at the exact instant a shoe plants. Keep everybody in
+    // one world so partner ranking and pushes span the entire tick.
+    const plants = plantsDuring(people, seconds);
+    let next = 0,
+      elapsed = 0;
+    for (let step = 1; step <= steps; ) {
+      const boundary = (step * seconds) / steps;
+      const end = Math.min(plants[next]?.plant ?? Infinity, boundary);
+      const dt = end - elapsed;
+      if (plants.length) world.timestep = dt;
       // A spring only while they touch: soft parts push, they never pull.
       const springs = pairs.flatMap((pair) => {
         const { one, other, rest } = pair;
@@ -145,7 +164,7 @@ export const jostle = (R: Rapier, people: readonly Upright[], seconds: number): 
         if (!force) return [];
         // Only the rank matters. A joint doesn't report its impulse, so use
         // the spring estimate in N s alongside the measured core impulse.
-        pair.impulse += (force * seconds) / steps;
+        pair.impulse += plants.length ? force * dt : (force * seconds) / steps;
         const middle = { x: 0, y: 0, z: 0 };
         const spring = R.JointData.spring(rest, PUSH, BRAKE, middle, middle);
         return [world.createImpulseJoint(spring, one, other, true)];
@@ -158,11 +177,22 @@ export const jostle = (R: Rapier, people: readonly Upright[], seconds: number): 
         if (pairs.length > 1 || !pair.impulse) pair.impulse += pushOf(world, pair.left, pair.right);
       }
       for (const spring of springs) world.removeImpulseJoint(spring, true);
+      elapsed = end;
+      if (end === boundary) step++;
+      while (plants[next]?.plant === end) {
+        const { i } = plants[next++]!;
+        const body = bodies[i]!;
+        const current = body.linvel();
+        const [vx, vz] = people[i]!.velocity;
+        body.setLinvel({ x: current.x - vx, y: 0, z: current.z - vz }, true);
+      }
     }
     const by = partners(bodies.length, pairs);
     const result = bodies.map((body, i): Jostled => {
       const [at, velocity] = [body.translation(), body.linvel()];
-      return { at: [at.x, at.z], velocity: [velocity.x, velocity.z], by: by[i]! };
+      const hit: Jostled = { at: [at.x, at.z], velocity: [velocity.x, velocity.z], by: by[i]! };
+      if (plants.some((p) => p.i === i) && hit.by !== null) hit.push = [velocity.x, velocity.z];
+      return hit;
     });
     for (const { i, impulse } of walls) {
       const hit = result[i]!;
@@ -170,11 +200,9 @@ export const jostle = (R: Rapier, people: readonly Upright[], seconds: number): 
       // A wall can stop a player or hold him still against a hard blow.
       // Subtract its inward impulse before attributing a fall to his neighbour.
       const { velocity, mass, wall } = people[i]!;
+      const [vx, vz] = hit.push ?? [hit.velocity[0] - velocity[0], hit.velocity[1] - velocity[1]];
       const [nx, nz] = wall!.normal;
-      hit.push = [
-        hit.velocity[0] - velocity[0] + (nx * impulse) / mass,
-        hit.velocity[1] - velocity[1] + (nz * impulse) / mass,
-      ];
+      hit.push = [vx + (nx * impulse) / mass, vz + (nz * impulse) / mass];
     }
     return result;
   } finally {

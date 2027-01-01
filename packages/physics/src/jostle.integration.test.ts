@@ -16,6 +16,20 @@ const momentum = (people: readonly Upright[], speeds: readonly number[]) =>
   people.reduce((sum, { mass }, i) => sum + mass * speeds[i]!, 0);
 
 describe("people who run into each other", () => {
+  it("ends the approach at the plant without erasing another player's push", () => {
+    const arriving = { ...man(-0.11, 8), plant: 0.11 / 8 };
+    const [stopped, clear] = jostle(R, [arriving, man(0.42, 0)], 0.02);
+    expect(stopped!.at[0]).toBeCloseTo(0, 5);
+    expect(stopped!.velocity[0]).toBeCloseTo(0, 5);
+    expect(clear!.by).toBeNull();
+    const [pushed, other] = jostle(R, [arriving, man(0.36, 0)], 0.02);
+    expect(pushed!.by).toBe(1);
+    expect(pushed!.velocity[0]).toBeLessThan(0);
+    expect(pushed!.push![0]).toBeCloseTo(-other!.velocity[0], 4);
+    const later = jostle(R, [arriving, man(0.55, -8)], 0.02);
+    expect(later[0]!.by).toBe(1);
+    expect(later[0]!.push![0]).toBeLessThan(0);
+  });
   it("push by their weight, and nothing is lost or won", () => {
     const people = [man(-0.42, 7, 110), man(0, 0, 75)];
     const after = jostle(R, people, 0.3);

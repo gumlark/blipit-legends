@@ -1,6 +1,19 @@
 import { describe, expect, it } from "vitest";
 
-import { compression, partners } from "./jostle";
+import { compression, partners, plantsDuring } from "./jostle";
+
+it("splits only at mid-stride plants and retains the order of simultaneous stops", () => {
+  expect(
+    plantsDuring(
+      [{ plant: 0.019 }, {}, { plant: 0.02 }, { plant: 0.007 }, { plant: 0 }, { plant: 0.007 }],
+      0.02,
+    ),
+  ).toEqual([
+    { i: 3, plant: 0.007 },
+    { i: 5, plant: 0.007 },
+    { i: 0, plant: 0.019 },
+  ]);
+});
 
 describe("the soft layer", () => {
   it("never pulls, even when the relative speed alone would start a spring", () => {
