@@ -503,8 +503,23 @@ const skid = (
 const APART = 1;
 /** Somebody who was knocked down slides on over the dirt, never as far as a base. */
 const tumble = (r: RunnerNow, ahead?: RunnerNow, behind?: RunnerNow) => {
-  const slower = Math.max(0, Math.abs(r.pace) - (0.5 * 9.81) / TICKS);
-  r.pace = r.pace < 0 ? -slower : slower;
+  // A shove can send him across the path as well as along it. Dirt
+  // slows his actual velocity once, in the direction he is sliding.
+  const drag = (0.5 * 9.81) / TICKS;
+  const side = r.aside;
+  if (side && (side.vx || side.vz)) {
+    const [ux, uz] = headingOf(r.along, r.pace < 0);
+    const speed = hypot(ux * r.pace + side.vx, uz * r.pace + side.vz);
+    const keep = speed > drag ? (speed - drag) / speed : 0;
+    r.pace *= keep;
+    side.vx *= keep;
+    side.vz *= keep;
+    side.x += side.vx / TICKS;
+    side.z += side.vz / TICKS;
+  } else {
+    const slower = Math.max(0, Math.abs(r.pace) - drag);
+    r.pace = r.pace < 0 ? -slower : slower;
+  }
   const backTo = (r.mustReturn ? r.from : r.touched) * LEG;
   const least = Math.max(backTo + (r.along > backTo ? 0.02 : 0), behind?.along ?? 0);
   const most = Math.min((r.touched + 1) * LEG - 0.5, ahead?.along ?? Infinity);

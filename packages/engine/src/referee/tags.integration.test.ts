@@ -249,6 +249,66 @@ describe("a runner knocked down between first and second", () => {
     expect(play.reached).toEqual([]);
   });
 
+  it("skids sideways after a live hit and cannot replay that shove on standing", () => {
+    const play = fallen();
+    const runner = play.runners[0]!;
+    delete runner.down;
+    delete runner.pushed;
+    const [x, z] = runnerSpot(runner);
+    const v = 8 * Math.SQRT1_2;
+    const gap = 0.4 * Math.SQRT1_2;
+    play.fielders.push({
+      ...play.fielders[0]!,
+      id: "P",
+      spot: "P",
+      speed: 8,
+      x: x - gap,
+      z: z + gap,
+      vx: v,
+      vz: -v,
+      busyUntil: 100,
+    });
+    const real: BatPhysics = {
+      ...physics,
+      jostle: (people, seconds) => jostle(R, people, seconds),
+    };
+    const advance = (game: LivePlay) =>
+      tickPlay(game, { physics: real, drop: {}, hard: {}, wild: {} }, dice, [], true);
+    advance(play);
+    expect(runner.down).toBe(play.tick + 110);
+    const speed = (r: RunnerNow) => Math.hypot(r.aside!.vx, r.aside!.vz);
+    const hit = speed(runner);
+    const initial = Math.hypot(hit, runner.pace);
+    expect(hit).toBeGreaterThan(4);
+    const [a, b] = runnerSpot(runner);
+    const skipped: LivePlay = JSON.parse(JSON.stringify(play));
+    skipped.track = null;
+    const until = runner.down!;
+    for (const game of [play, skipped]) {
+      const r = game.runners[0]!;
+      advance(game);
+      const [c, d] = runnerSpot(r);
+      expect(c - a).toBeGreaterThan(0.05);
+      expect(d - b).toBeLessThan(-0.05);
+      expect(speed(r)).toBeLessThan(hit);
+      expect(Math.hypot(speed(r), r.pace)).toBeCloseTo(initial - (0.5 * 9.81) / 50, 6);
+      let last = speed(r);
+      while (game.tick < until - 1) {
+        advance(game);
+        expect(speed(r)).toBeLessThanOrEqual(last);
+        last = speed(r);
+      }
+      expect(last).toBe(0);
+      const at = runnerSpot(r);
+      advance(game);
+      expect(r.down).toBeUndefined();
+      const [e, g] = runnerSpot(r);
+      expect(Math.hypot(e - at[0], g - at[1])).toBeLessThan(0.01);
+      expect(game.outs).toEqual([]);
+    }
+    expect(skipped.runners).toEqual(play.runners);
+  });
+
   it("does not apply another upright shove before the runner stands", () => {
     const collide = (standing: boolean) => {
       const play = fallen();

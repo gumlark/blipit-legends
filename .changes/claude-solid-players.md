@@ -23,7 +23,7 @@ level: minor
 - An infielder charging a grounder carries the ball through his braking step before throwing.
 - A runner going around a fielder takes the recorded sidestep once, even when he turns back.
 - A runner knocked off a base can be tagged until his shoe touches it again. The same play counts in a watched or skipped game.
-- A tag has to reach a fallen runner. A low throw can hit him while a higher throw passes over him.
+- A fallen runner skids sideways with the shove and slows on the dirt before getting up. A tag has to reach him. A low throw can hit him while a higher throw passes over him.
 - After a slide and a loose throw, the broadcast shows the runner touching the first bag and stepping around fielders on the way to the next one.
 - On a pickoff, the covering fielder's build affects how quickly he reaches the bag and recovers a dropped ball.
 - A fielder covering second stays on the side the thrower aimed for, even if the throw goes wide.
