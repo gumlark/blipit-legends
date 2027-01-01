@@ -1,3 +1,4 @@
+import { focusRing } from "@shared/utils/focusRing";
 import styled from "styled-components";
 
 export const Tabs = styled.div`
@@ -7,6 +8,7 @@ export const Tabs = styled.div`
 `;
 
 export const TabBtn = styled.button<{ $active: boolean }>`
+  ${focusRing}
   flex: 1;
   min-width: 0;
   min-height: ${({ theme }) => theme.sizes.btnLg};
