@@ -995,7 +995,7 @@ development_status:
   18-12-tune-the-whole-engine-to-mlb-averages:
     status: in-progress
     priority: P2
-    description: "PAUSED until #860 and gameplay-complete #880 land and the owner clears #946 for calibration, validation and merge. Story 18.12: Doubles (1.93 a game against 1.54) and one-run games (about 40 percent against 28) to the majors' level, asked for by the owner on 2026-12-30. Runs are right with 4.0.0 (4.44)"
+    description: "Development of #946 can proceed on next after #860. Hold final calibration, reserved validation and merge until gameplay #880 lands on next and the owner clears them. Story 18.12: Doubles (1.93 a game against 1.54) and one-run games (about 40 percent against 28) to the majors' level, asked for by the owner on 2026-12-30. Runs are right with 4.0.0 (4.44)"
 
   18-13-proof-at-full-size:
     status: backlog
@@ -1149,7 +1149,7 @@ development_status:
   18-47-players-umpires-and-coaches-as-rapier-characters:
     status: in-progress
     priority: P1
-    description: "Story 18.47: First-priority follow-up to 4.0.0, number 1 (the owner, 2026-12-30). Firm inside, soft outside, bumps ruled by an umpire. Draft #860 owns shared body physics first, then #880 uses it for 18.68. Require running, stopping, collision and phone review"
+    description: "Story 18.47: First-priority follow-up to 4.0.0, number 1 (the owner, 2026-12-30). Firm inside, soft outside, bumps ruled by an umpire. #860 on next supplies the first shared body. #1000 carries remaining checks and #880 uses it for 18.68. Require running, stopping, collision and phone review"
 
   18-48-research-jointed-players-that-follow-our-movements:
     status: backlog
@@ -1242,7 +1242,7 @@ development_status:
   18-66-soft-parts-of-the-body-move-with-it:
     status: in-progress
     priority: P1
-    description: "Story 18.66: First-priority follow-up to 4.0.0, number 1, after 18.71 (the owner, 2026-12-30). Draft PR 860"
+    description: "Story 18.66: First-priority follow-up to 4.0.0, number 1, after 18.71 (the owner, 2026-12-30). Continue in #1000 after #860 on next"
 
   18-67-throws-pickoffs-and-dropped-balls-fly-in-rapier:
     status: done
@@ -1251,7 +1251,7 @@ development_status:
   18-68-batters-swing-with-their-own-strength:
     status: in-progress
     priority: P1
-    description: "PAUSED until #860 lands. Resume #880 then. Story 18.68: First-priority follow-up to 4.0.0, number 2 (the owner, 2026-12-30). Both revised corner films need owner approval before full training. Finish body-driven bat speed, path and outcomes in games and practice with watched, skipped and replay parity in the same PR. Blocks 27.21 and #946"
+    description: "Sync #880 with next after #860 and coordinate shared body changes with #1000. Story 18.68: First-priority follow-up to 4.0.0, number 2 (the owner, 2026-12-30). Both revised corner films need owner approval before full training. Finish body-driven bat speed, path and outcomes in games and practice with watched, skipped and replay parity in the same PR. Blocks 27.21 and final calibration, reserved validation and merge of #946"
 
   18-69-a-few-pitchers-who-throw-102-or-103:
     status: backlog
@@ -1266,7 +1266,7 @@ development_status:
   18-71-a-players-weight-and-frame-show-in-how-he-runs:
     status: in-progress
     priority: P1
-    description: "Story 18.71: First-priority follow-up to 4.0.0, number 1, after 18.47 (the owner, 2026-12-30). Draft PR 860"
+    description: "Story 18.71: First-priority follow-up to 4.0.0, number 1, after 18.47 (the owner, 2026-12-30). Continue in #1000 after #860 on next"
 
   18-72-bunt-whenever-the-manager-says-so:
     status: backlog
