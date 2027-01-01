@@ -2,7 +2,7 @@ import type { Pacing } from "@blipit/scene3d/timeline/types";
 import type { PlayEvent } from "@feat/gameplay/context/index";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { buildPlayScript } from "../timeline/buildScript";
+import { buildPlayScript, prepareFalls } from "../timeline/buildScript";
 import type { PlayScript } from "../timeline/playScript";
 import { Director } from "./Director";
 import { madeUpEvents, madeUpScript } from "./madeUp.testHelper";
@@ -12,8 +12,9 @@ import type { FromPlanner } from "./planner.messages";
 
 vi.mock(
   "../timeline/buildScript",
-  (): Pick<typeof import("../timeline/buildScript"), "buildPlayScript"> => ({
+  (): Pick<typeof import("../timeline/buildScript"), "buildPlayScript" | "prepareFalls"> => ({
     buildPlayScript: vi.fn<typeof buildPlayScript>((event) => madeUpScript(event)),
+    prepareFalls: vi.fn<typeof prepareFalls>(),
   }),
 );
 vi.mock(
@@ -115,6 +116,40 @@ describe("a director whose plays are planned beside the page", () => {
     expect(build).toHaveBeenCalledTimes(2);
     expect(plan).toHaveBeenCalledTimes(2);
     expect(director.snapshot().revealedSeq).toBe(events[2].seq);
+  });
+
+  it("prepares a skipped TV fall before publishing the replay, never on skip or seek", () => {
+    const prepare = vi.mocked(prepareFalls).mockClear();
+    const { director } = waiting();
+    const skipped = madeUpScript(events[1], {
+      actors: [
+        {
+          role: "3B",
+          team: 0,
+          playerId: "third",
+          physique: { height: 1, power: 0, heavy: 0, lean: 0 },
+          equipment: { head: "cap", glove: "field" },
+          throws: "R",
+          visible: [0, 4],
+          path: [],
+          segments: [],
+          reaches: [],
+          knockedDown: [{ t: 1, until: 3, velocity: [1, 0], push: [-2, 0] }],
+        },
+      ],
+    });
+    vi.mocked(buildPlayScript).mockReturnValueOnce(skipped);
+    director.skip();
+    expect(prepare).not.toHaveBeenCalled();
+    const replaying: boolean[] = [];
+    prepare.mockImplementationOnce(() => {
+      replaying.push(director.replay() !== null);
+    });
+    director.startReplay();
+    expect(replaying).toEqual([false]);
+    expect(director.replay()?.script).toBe(skipped);
+    director.seekReplay(0.6);
+    expect(prepare).toHaveBeenCalledExactlyOnceWith(skipped.actors);
   });
 
   it("keeps the picture moving on the last play until the next one is there", async () => {

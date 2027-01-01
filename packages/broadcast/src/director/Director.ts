@@ -4,7 +4,7 @@ import type { PlayEvent } from "@feat/gameplay/context/playEvents";
 import { isSubstitution } from "@feat/gameplay/context/playEvents";
 import { currentMovement } from "@feat/gameplay/engineAdapter/physics";
 
-import { buildPlayScript } from "../timeline/buildScript";
+import { buildPlayScript, prepareFalls } from "../timeline/buildScript";
 import type { PitchingPlans } from "../timeline/bullpen";
 import { isOnTime, thudFromNet } from "../timeline/intoBigNet";
 import type { SavedPlayerLooks } from "../timeline/physique";
@@ -888,6 +888,15 @@ export class Director {
 
   private showClip(index: number): void {
     const clip = this.clips[index];
+    // A skipped play or one planned on Radio may have no solved fall. Complete it once
+    // before making this clip visible. Seeking and sampling never start a solve.
+    const { actors } = clip.script;
+    if (
+      this.listener.drawsPlayers?.() !== false &&
+      actors.some(({ knockedDown }) => knockedDown?.some((down) => !down.frames))
+    ) {
+      attempt("preparing a replay fall", () => prepareFalls(actors));
+    }
     this.clipIndex = index;
     this.replayState = { ...clip, time: clip.from, held: 0 };
     this.thuds.clip = thudFromNet(clip.script, clip.from) !== null;

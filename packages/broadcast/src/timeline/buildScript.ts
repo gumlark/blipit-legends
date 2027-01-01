@@ -39,6 +39,9 @@ import { playAsRecorded, recordedPlayOf } from "./trackPlay";
 import { riseForPlay, takeOffUmpiresMask } from "./umpireMask";
 import { makeRoom, standDown, watchPlay } from "./watching";
 
+/** A skipped play may first need its fall when the viewer asks to see it again. */
+export { prepareFalls };
+
 export interface BuildOptions {
   movement?: MovementSource;
   /** Radio and skipped plays need the timing but never draw the player's fall. */

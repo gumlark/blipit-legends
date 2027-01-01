@@ -14,6 +14,7 @@ import { recordedGame } from "@test/helpers/recordedGame";
 import { buildPlayScript } from "../timeline/buildScript";
 import type { PlayScript } from "../timeline/playScript";
 import { stageAfter } from "../timeline/stage";
+import { Director } from "./Director";
 import { WorkerPlanner } from "./planner";
 import type { FromPlanner, PlanOptions, PlanPlay, Prepare } from "./planner.messages";
 
@@ -120,6 +121,23 @@ describe("WorkerPlanner and the page", () => {
         expect(down.frames).toBeUndefined();
       }
       const local = onPage(event, { ...options, drawsPlayers: true });
+      // The first request to show the missing falls can also come from an automatic replay.
+      let watching = false;
+      const director = new Director("realistic", { drawsPlayers: () => watching });
+      const [from, to] = radio!.highlight;
+      const clip = { script: radio!, from, to, rate: 0.5, look: "replay" } as const;
+      director.playClips([clip], "auto");
+      const impacts = fallen(radio!).map((actor) => actor.knockedDown![0]);
+      for (const down of impacts) expect(down.frames).toBeUndefined();
+      director.endReplay();
+      watching = true;
+      director.playClips([clip], "auto");
+      const solved = impacts.map((down) => down.frames);
+      expect(solved).toEqual(fallen(local).map((actor) => actor.knockedDown![0].frames));
+      director.endReplay();
+      director.playClips([clip]);
+      impacts.forEach((down, i) => expect(down.frames).toBe(solved[i]));
+      director.endReplay();
       for (const actor of fallen(tv!)) {
         const [down] = actor.knockedDown!;
         expect(down.frames!.length).toBeGreaterThan(1);
