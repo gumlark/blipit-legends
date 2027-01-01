@@ -1,5 +1,5 @@
 import type { Vec3 } from "../../../field/geometry";
-import type { Seat } from "../stands";
+import { type Seat, SEAT_WIDTH } from "../stands";
 import { choose, pick } from "../variety";
 import { type Reaction, SETTLE } from "./behavior";
 import type { Clip, Moment } from "./clips";
@@ -21,14 +21,11 @@ const HANDS = 1.5;
 /** Fans can shuffle along their row, then lean an arm's length in any direction. */
 const SHUFFLE = 1.3;
 const ARM = 0.65;
-const approach = (seconds: number): number => ease((seconds - 0.7) / 0.9);
-/** How many get down on the floor for a loose ball; the rest have no room to. */
-const DIVERS = 4;
+const approach = (seconds: number): number => ease((seconds - SETTLE) / 0.9);
 /** Seconds before it lands that the quickest are out of their seats. */
 export const NOTICE = 1.9;
 const CELEBRATION = 4.5;
-/** Room each person keeps along a row once they have crowded together. */
-const ELBOWS = 0.36;
+const CHANGE = 0.34;
 
 type Key = readonly [at: number, pose: string];
 
@@ -44,7 +41,7 @@ const keyed = (keys: readonly Key[]): Clip => ({
     const next = keys[i + 1];
     if (!next) return hold(from);
     // Hold each pose, then change over quickly just before the next one is due.
-    return { ...hold(from), to: next[1], mix: ease((news - next[0] + 0.34) / 0.34) };
+    return { ...hold(from), to: next[1], mix: ease((news - next[0] + CHANGE) / CHANGE) };
   },
 });
 
@@ -73,6 +70,7 @@ export const planScramble = (
   { spot, lands, starts: at, seed, mayJoin }: Landing,
 ): Map<number, Chaser> => {
   const [x, y, z] = spot;
+  const nearby: Seat[] = [];
   const fans: Fan[] = [];
   people.forEach(({ seat }, i) => {
     const dx = x - seat.x;
@@ -80,6 +78,7 @@ export const planScramble = (
     if (Math.abs(dx) > REACH || Math.abs(dz) > REACH) return;
     const metres = Math.hypot(dx, dz);
     if (metres > REACH || Math.abs(seat.y + HANDS - y) > 2) return;
+    nearby.push(seat);
     if (mayJoin && !mayJoin(seat, i)) return;
     fans.push({ i, seat, metres, aside: dx * Math.cos(seat.yaw) - dz * Math.sin(seat.yaw) });
   });
@@ -96,31 +95,49 @@ export const planScramble = (
     const height = seat.y + HANDS - y;
     return across + along * along + height * height <= ARM * ARM;
   };
+  // A stoop reaches about a metre forward, into the row below. Include
+  // spectators who stay seated when checking the space in front.
+  const roomToStoop = ({ seat }: Fan): boolean =>
+    !nearby.some(
+      (other) =>
+        other.section === seat.section &&
+        other.row === seat.row - 1 &&
+        Math.abs(
+          (other.x - seat.x) * Math.cos(seat.yaw) - (other.z - seat.z) * Math.sin(seat.yaw),
+        ) < SEAT_WIDTH,
+    );
   const recipient = fans.find((fan) => reaches(fan, 1));
+  const delay = ({ i, metres }: Fan): number => pick(seed, i, 8) * 0.25 + metres * 0.08;
   const clean =
-    recipient !== undefined && land >= 0.7 && reaches(recipient, approach(land)) && p(1) < 0.45;
+    recipient !== undefined &&
+    land >= 0.7 &&
+    reaches(recipient, approach(land - delay(recipient))) &&
+    p(1) < 0.45;
   const loose = clean ? 0.15 : 1.5 + p(2) * 1.2;
   const back = lands + loose + 1.7;
-  const crowded = new Map<string, number>();
+
   const plan = new Map<number, Chaser>();
   fans.forEach((fan, rank) => {
-    const { i, seat, metres, aside } = fan;
+    const { i, metres, aside } = fan;
     const own = (channel: number): number => pick(seed, i, channel);
     // The farther away, the fewer bother to get up.
     const winner = recipient?.i === i;
     if (!winner && metres > GRABS && own(10) > 0.75 * (1 - (metres - GRABS) / (REACH - GRABS)))
       return;
-    const grabs = reaches(fan, 1);
-    const up = grabs ? "clap_high_open" : "stand";
+    const up = reaches(fan, 1) ? "clap_high_open" : "stand";
+    // A late warning can leave the first stoop in the past by the time this fan is up.
+    const lag = delay(fan);
+    const first = lag + SETTLE + CHANGE;
     const keys: Key[] = [[0, up]];
-    if (!clean && grabs && rank < DIVERS) {
-      const dive = land + 0.3 + own(3) * 0.3;
+    // Two adjacent stoops overlap even at normal seat spacing.
+    if (!clean && winner && reaches(fan, 0) && roomToStoop(fan)) {
+      const dive = Math.max(first, land + 0.3 + own(3) * 0.3);
       for (let k = 0; dive + k * 0.55 < land + loose; k++)
         keys.push([dive + k * 0.55, (k + rank) % 2 ? "stoop_right" : "stoop_left"]);
     }
     const seconds = land + loose + (winner ? CELEBRATION : 2.4 + own(7) * 3.2);
-    const lag = own(8) * 0.25 + metres * 0.08;
-    const settled = land + loose + 0.35 + (winner ? 0 : own(4) * 0.5);
+
+    const settled = Math.max(first, land + loose + 0.35 + (winner ? 0 : own(4) * 0.5));
     if (winner) keys.push([settled, "ball_up"]);
     else if (own(5) < 0.5) {
       for (let k = 0; k < 9; k++)
@@ -130,13 +147,10 @@ export const planScramble = (
       keys.push([settled, sorry], [settled + 1 + own(9) * 1.5, "stand"]);
     }
 
-    // People on the same side of the ball in one row end up shoulder to shoulder, in order.
-    const side = Math.sign(aside) || 1;
-    const line = `${seat.section}:${seat.row}:${side}`;
-    const before = crowded.get(line) ?? 0;
-    crowded.set(line, before + 1);
-    const stops = winner && before === 0 ? 0 : ELBOWS * (before + 0.8);
-    const by = grabs ? side * Math.min(SHUFFLE, Math.max(0, Math.abs(aside) - stops)) : 0;
+    // Only cross empty seats for a ball beyond reach. Everyone else
+    // keeps their footing instead of sliding into the person beside them.
+    const by =
+      winner && !reaches(fan, 0) ? Math.sign(aside) * Math.min(SHUFFLE, Math.abs(aside)) : 0;
     plan.set(i, {
       reaction: {
         kind: "scramble",
@@ -150,8 +164,7 @@ export const planScramble = (
           seconds,
         },
       },
-      // Everyone squeezes up and spreads out together, so nobody passes through a neighbour.
-      shift: (time) => by * approach(time - at) * (1 - ease(time - back)),
+      shift: (time) => by * approach(time - at - lag) * (1 - ease(time - back)),
     });
   });
   return plan;
