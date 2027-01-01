@@ -595,7 +595,7 @@ export default function Bullpen({ saved, game, pitcher, hitter, leave }: Props) 
           picture={picture.picture}
           resume={resume}
           leave={leave}
-          busy={flying}
+          busy={picture.pending}
           chart={() => {
             pause(false);
             show(true);

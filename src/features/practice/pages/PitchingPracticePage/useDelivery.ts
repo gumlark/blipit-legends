@@ -58,6 +58,8 @@ export function useDelivery({
   const audio = useBullpenSound(game.view.teams.join("/"), paused);
   const setting = React.useRef<number | null>(null);
   const active = React.useRef<Throwing | null>(null);
+  // The scene can reload while a paused throw still owns its completion callback.
+  const [pending, setPending] = React.useState(false);
   const [phase, setPhase] = React.useState<"loading" | "ready" | "windup" | "flight" | "failed">(
     "loading",
   );
@@ -123,6 +125,7 @@ export function useDelivery({
               current.time = time;
               if (time >= end) {
                 active.current = null;
+                setPending(false);
                 dirty = true;
                 current.done();
                 setPhase("ready");
@@ -163,11 +166,13 @@ export function useDelivery({
       time: Math.max(0, motion.release - (reducedMotion ? 0.03 : remaining)),
       done,
     };
+    setPending(true);
     setPhase(reducedMotion ? "flight" : "windup");
   }
   return {
     canvas,
     ratio: camera.ratio,
+    pending,
     picture:
       paused && scene
         ? {

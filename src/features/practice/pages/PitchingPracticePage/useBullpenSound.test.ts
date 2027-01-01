@@ -21,15 +21,10 @@ beforeEach(() => {
   vi.mocked(useBroadcastSettings).mockReturnValue([settings, vi.fn()]);
 });
 
-vi.mock("@blipit/broadcast/audio", () => ({
-  createStadiumAudio: vi.fn(() => ({
-    unlock: vi.fn(),
-    setPaused: vi.fn(),
-    setVolume: vi.fn(),
-    setExcitement: vi.fn(),
-    dispose: vi.fn(),
-  })),
-}));
+vi.mock("@blipit/broadcast/audio", async () => {
+  const { practiceAudio } = await import("@test/helpers/pitchingPractice");
+  return { createStadiumAudio: vi.fn<typeof createStadiumAudio>(practiceAudio) };
+});
 it("unlocks on input, pauses in the background and removes all listeners on exit", () => {
   const { result, unmount, rerender } = renderHook(
     (paused: boolean) => useBullpenSound("practice", paused),

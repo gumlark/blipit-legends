@@ -5,10 +5,14 @@ import type { PracticeGame, PracticePitch } from "@feat/gameplay/engineAdapter/p
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 
+import { practiceAudio } from "@test/helpers/pitchingPractice";
+
 import { useDelivery } from "./useDelivery";
 
-vi.mock("./useBullpenSound", () => ({ useBullpenSound: () => sound }));
-const sound = vi.hoisted(() => ({ current: { prepareSounds: vi.fn(), playSound: vi.fn() } }));
+const sound = { current: practiceAudio() };
+vi.mock("./useBullpenSound", (): typeof import("./useBullpenSound") => ({
+  useBullpenSound: () => sound,
+}));
 vi.mock("@blipit/broadcast/hooks/useLastingScene", () => ({ useLastingScene: vi.fn() }));
 vi.mock("@blipit/broadcast/components/settings", () => ({
   useBroadcastSettings: () => [{ motion: "normal", quality: "auto" }],
@@ -23,11 +27,21 @@ const camera = vi.hoisted(() => {
 vi.mock("./delivery", (): typeof import("./delivery") => ({
   delivery: () => ({
     script: {
+      event: { kind: "pitch" } as PlayScript["event"],
+      duration: 0.5,
+      revealAt: 0.4,
+      significance: 0,
+      highlight: [0, 0.5],
+      actors: [],
+      ball: [],
+      spareBalls: [],
+      shots: [],
+      hit: null,
       cues: [
         { kind: "sound", t: 0.25, sound: "pitch_hiss", at: [0, 1, 0], gain: 1 },
         { kind: "sound", t: 0.39, sound: "glove_pop", at: [0, 1, 0], gain: 1 },
       ],
-    } as PlayScript,
+    },
     release: 0.25,
     end: 0.5,
   }),
@@ -162,11 +176,20 @@ it("resumes an in-flight pitch once without counting time in the pause menu", ()
   pitch();
   frame();
   expect(result.current.phase).toBe("flight");
+  const ready = vi.mocked(useLastingScene).mock.results.at(-1)!.value;
+  vi.mocked(useLastingScene).mockReturnValue({
+    ...ready,
+    status: { phase: "loading", progress: 0 },
+  });
   rerender(true);
+  expect(result.current.phase).toBe("loading");
+  expect(result.current.pending).toBe(true);
+  vi.mocked(useLastingScene).mockReturnValue(ready);
   expect(disconnect).toHaveBeenCalledOnce();
   expect(done).not.toHaveBeenCalled();
   rerender(false);
   for (let n = 0; n < 6; n++) frame();
   expect(result.current.phase).toBe("ready");
+  expect(result.current.pending).toBe(false);
   expect(done).toHaveBeenCalledOnce();
 });
