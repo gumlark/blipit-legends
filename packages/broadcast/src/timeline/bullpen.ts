@@ -649,9 +649,13 @@ const fillOne = (
     warmStarter(draft, state, { team, starterAt, vary, seconds, fromStands: audible });
 
   up.forEach((playerId, lane) => {
-    if (playerId === undefined) return;
-    const pitcher = roleFor(team, seats.indexOf(playerId));
     const catcher = roleFor(team, RELIEVERS + lane);
+    if (playerId === undefined) {
+      // A staff catcher carries the last practice ball back to the bench across the cut.
+      if (heldBy(stage, catcher)) draft.spareBall().hold(0, catcher, "glove");
+      return;
+    }
+    const pitcher = roleFor(team, seats.indexOf(playerId));
     const both = Math.max(ready.get(pitcher)!, ready.get(catcher)!);
     throwAway(draft, {
       team,

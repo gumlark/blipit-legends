@@ -98,6 +98,12 @@ describe("the pregame, with everything in it", () => {
       const id = first.rosterPitchers[team][0];
       const starter = warm.actors.find((a) => a.team === team && a.playerId === id)!;
       expect(starter.segments.some((s) => s.motion === "pitch_stretch")).toBe(true);
+      const catcher = stageAfter(warm).players.find(
+        (p) => p.team === team && p.role.startsWith("pen_") && p.hasBall,
+      );
+      expect(catcher?.equipment.glove).toBe("mitt");
+      const nextCatcher = stageAfter(field, 0).players.find((p) => p.role === catcher?.role);
+      expect(nextCatcher?.hasBall).toBe(true);
       const end = starter.visible[1];
       expect(end).toBeLessThan(warm.duration);
       const door = penSpotAt(team, sampleRoot(starter, end).at);
