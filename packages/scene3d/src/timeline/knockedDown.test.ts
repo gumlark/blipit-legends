@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { sampleMotion } from "../motion";
+import { makePose } from "../motion/bodyPose.testHelper";
 import { jointsOf } from "../motion/solver";
 import type { BodyPose } from "../motion/types";
 import type { Knocked } from "../physics/bodyFall";
@@ -36,29 +37,6 @@ vi.mock(
   }),
 );
 
-const makePose = (height: number): BodyPose => ({
-  pelvis: [0, height, 0],
-  pelvisRot: [0, 0, 0],
-  chestRot: [0, 0, 0],
-  headRot: [0, 0, 0],
-  handL: [0.4, 0.8, 0],
-  handR: [-0.4, 0.8, 0],
-  handDirL: [0, -1, 0],
-  handDirR: [0, -1, 0],
-  palmL: [-1, 0, 0],
-  palmR: [1, 0, 0],
-  elbowL: [0, 0, -1],
-  elbowR: [0, 0, -1],
-  kneeL: [0, 0, 1],
-  kneeR: [0, 0, 1],
-  footL: [0.1, 0, 0],
-  footR: [-0.1, 0, 0],
-  footRotL: [0, 0],
-  footRotR: [0, 0],
-  gripL: 0,
-  gripR: 0,
-  batDir: null,
-});
 const pose = makePose(1);
 const prone = makePose(0.12);
 const recovery = makePose(0.36);
