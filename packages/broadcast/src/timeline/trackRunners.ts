@@ -38,6 +38,7 @@ import {
 } from "./inPlay";
 import { meetRunners } from "./meetRunner";
 import { TICKS } from "./recordedBall";
+import { slideStops } from "./slideStops";
 
 /** A ball that got to a bag, in somebody's glove. */
 export interface BallAtBag {
@@ -196,23 +197,23 @@ export const runAsRecorded = (
   const measured = (move: RunnerMove, bag: Bag) =>
     play.track.slides?.find((s) => s.runner === move.playerId && s.bag === bag + 1 && s.way === 1);
 
-  /** Runs somebody to a bag. Returns when they got there, and how. */
-  const run = (
+  type Goal = { to: Bag; arrive: number; finish: Finish; turnLimit?: number };
+  type Restart = { from: Bag; start: number };
+
+  /** Run one stretch, starting from the lead or from a bag already secured. */
+  const runLeg = (
     trip: Trip,
-    {
-      to,
-      arrive,
-      finish: wanted,
-      turnLimit,
-    }: { to: Bag; arrive: number; finish: Finish; turnLimit?: number },
+    { to, arrive, finish: wanted, turnLimit }: Goal,
+    restart?: Restart,
   ): { at: number; finish: Finish; ballAt?: number } => {
-    const { from } = trip.move;
+    const from = restart?.from ?? trip.move.from;
     const slide = measured(trip.move, to);
-    let start = startOf(trip, { to, arrive });
+    let start = restart?.start ?? startOf(trip, { to, arrive });
     let measuredStart = start;
     // A runner racing home can cross standing up. Use the same recorded
     // first step as on a direct slide so the lead does not compress the sprint.
     if (
+      !restart &&
       (slide || to === 3 || to === 1) &&
       from !== "batter" &&
       to === from + 1 &&
@@ -270,7 +271,7 @@ export const runAsRecorded = (
     const plant =
       stops &&
       finish === "round" &&
-      (to === 1 || afterOverthrow) &&
+      (to === 1 || afterOverthrow || !!restart) &&
       trip.move.to === to &&
       arrive > start &&
       !given(arrive) &&
@@ -353,8 +354,10 @@ export const runAsRecorded = (
 
   // A runner scrambling back after a catch already ran part of the next leg.
   // Follow that path to the turn and use the measured limb on the return.
-  const retreat = ({ move, way }: Trip) => {
-    const track = play.track.slides?.findLast((s) => s.runner === move.playerId && s.way === -1);
+  const retreat = (
+    { move, way }: Trip,
+    track = play.track.slides?.findLast((s) => s.runner === move.playerId && s.way === -1),
+  ) => {
     const tick = track?.contact ?? track?.points.at(-1)?.[0];
     if (!track || tick === undefined) return;
     const role = roleOf(move);
@@ -417,6 +420,26 @@ export const runAsRecorded = (
       recordedSlide: { track, zero: contactAt },
     });
     return track.retouch === undefined ? arrive : clock(track.retouch);
+  };
+
+  /** An overthrow can send the same runner on after a slide. Keep their
+   * original role and leave the final call and settlement to the last leg. */
+  const run = (trip: Trip, goal: Goal) => {
+    let restart: Restart | undefined;
+    const leg = (next: Goal) => {
+      if (!restart && trip.move.to !== "out") {
+        const hit = hitOnFirst(trip, next.to, next.arrive, next.finish, next.turnLimit);
+        if (hit) return hit;
+      }
+      return runLeg(trip, next, restart);
+    };
+    const stops = slideStops(play.track.slides, trip.move.playerId, goal.to, trip.way, contactAt);
+    for (const { slide, bag, arrive, leave } of stops) {
+      if (slide.way === -1) retreat(trip, slide);
+      else leg({ to: bag, arrive, finish: "slide" });
+      restart = { from: bag, start: leave };
+    }
+    return leg(goal);
   };
 
   const lastOut = Math.max(...outs.map(({ t }) => t));
@@ -606,8 +629,7 @@ export const runAsRecorded = (
       at: arrive,
       finish,
       ballAt,
-    } = hitOnFirst(trip, bag, trip.arrive, wanted, turnLimit) ??
-    run(trip, { to: bag, arrive: trip.arrive, finish: wanted, turnLimit });
+    } = run(trip, { to: bag, arrive: trip.arrive, finish: wanted, turnLimit });
     // Even without a close throw, the result waits for an overslide to resolve.
     const retouch = measured(move, bag)?.retouch;
     const secured = retouch === undefined ? arrive : clock(retouch);
