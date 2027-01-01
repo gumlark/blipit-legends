@@ -21,7 +21,10 @@ const toneOf = (name: string): number => people.find((p) => p.face === name)!.to
 /** Fetches the models once and builds any number of players, coaches and umpires from them. */
 export const loadCharacterLibrary = async (
   { rosters, ...options }: Parameters<LoadCharacterLibrary>[0],
-  materials?: CharacterMaterials,
+  materials?: CharacterMaterials & {
+    /** Gloves in the dugout blur with the stands when the camera pans. */
+    shelfKit?: CharacterMaterials["kit"];
+  },
 ): ReturnType<LoadCharacterLibrary> => {
   const casting = new Casting(rosters);
   const facesOf = (ids: readonly string[]) =>
@@ -64,9 +67,10 @@ export const loadCharacterLibrary = async (
     return { ...look, face, tint: 1 };
   };
 
+  const shelf = materials && { ...materials, kit: materials.shelfKit ?? materials.kit };
   return {
-    shelfGloves: (places) => shelfGloves(assets, options.quality, places),
-    looseGear: (look, worn) => looseGear(assets, options.quality, { look, ...worn }),
+    shelfGloves: (places) => shelfGloves(assets, options.quality, places, shelf),
+    looseGear: (look, worn) => looseGear(assets, options.quality, { look, ...worn }, materials),
     create: (spec) => {
       const known = casting.lookOf(spec);
       const look = spec.features ? { ...known, features: spec.features } : known;

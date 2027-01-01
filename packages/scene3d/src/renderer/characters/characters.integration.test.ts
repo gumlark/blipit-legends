@@ -121,6 +121,50 @@ afterAll(() => {
   vi.restoreAllMocks();
 });
 
+it("packs spare gear with its final colours and marks only loose pieces as moving", async () => {
+  const { playerNodes } = await import("../ballpark/previewNodes");
+  const native = await loadCharacterLibrary(
+    { quality: "high", baseUrl: "/" },
+    {
+      ...playerNodes,
+      kit: (...args) => {
+        const moving = playerNodes.kit(...args);
+        moving.opacity = 0;
+        moving.blending = NoBlending;
+        return moving;
+      },
+      shelfKit: playerNodes.kit,
+    },
+  );
+  const places = [{ base: [0, 1, 0], yaw: 0, pose: "pocket", tone: 0.7 }] as const;
+  const gloves = native.shelfGloves!(places)!;
+  const original = library.shelfGloves!(places)!;
+  const cap = native.looseGear!(player.look!, { head: "cap" })!;
+  try {
+    expect(gloves.material.opacity).toBe(1);
+    expect(cap.material.opacity).toBe(0);
+    for (const mesh of [gloves, cap]) {
+      expect(mesh.material).toHaveProperty("isNodeMaterial", true);
+      const { color, trim } = mesh.geometry.attributes;
+      expect("data" in color && "data" in trim && color.data === trim.data).toBe(true);
+    }
+    for (const key of ["color", "trim"]) {
+      const packed = gloves.geometry.getAttribute(key);
+      const source = original.geometry.getAttribute(key);
+      for (const i of [0, Math.floor(source.count / 2), source.count - 1]) {
+        for (let k = 0; k < source.itemSize; k++)
+          expect(packed.getComponent(i, k)).toBe(source.getComponent(i, k));
+      }
+    }
+  } finally {
+    for (const mesh of [gloves, original, cap]) {
+      mesh.geometry.dispose();
+      mesh.material.dispose();
+    }
+    native.dispose();
+  }
+});
+
 it("fits every native TV kit into eight vertex buffers without changing the rig or lettering", async () => {
   const { playerNodes } = await import("../ballpark/previewNodes");
   const native = await loadCharacterLibrary({ quality: "high", baseUrl: "/" }, playerNodes);
@@ -261,7 +305,7 @@ describe.each(["pocket", "fingers", "wrist"] as const)("dugout fielding gloves, 
       const mesh = shelfGloves(assets, quality, places)!;
       const { geometry, material } = mesh;
       const { position, color, trim, uv } = geometry.attributes;
-      expect(material.normalMap).toBe(assets.textures.kitNormal);
+      expect("normalMap" in material && material.normalMap).toBe(assets.textures.kitNormal);
       expect(geometry.index!.count).toBe(model.index.length * places.length);
       expect(geometry.hasAttribute("skinWeight")).toBe(false);
       expect(position.count).toBe(2 * model.count);

@@ -224,6 +224,35 @@ test("WebGPU device loss preserves the paused game on a fresh canvas", async ({ 
   }
 });
 
+test.describe("WebGPU pacing", () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, deviceScaleFactor: 2 });
+  test("sustained skipping offers a switch to WebGL 2 on a phone", async ({ page }, info) => {
+    await prepare(page, "trial");
+    await comparisonGame(page);
+    const canvas = surface(page);
+    await verifyGPU(canvas);
+    await skipIntroductions(page);
+    const switcher = page.getByRole("button", { name: "Switch to WebGL 2", exact: true });
+    // Deliberately slow the test page's animation callbacks. This tests recovery, not speed.
+    await page.evaluate(() => {
+      const draw = window.requestAnimationFrame.bind(window);
+      window.requestAnimationFrame = (callback) =>
+        draw(() => window.setTimeout(() => callback(performance.now()), 65));
+    });
+    await expect(switcher).toBeVisible({ timeout: 40_000 });
+    await verifyGPU(canvas);
+    const prompt = await page.getByTestId("webgpu-advice").boundingBox();
+    const score = await page.getByTestId("broadcast-scorebug").boundingBox();
+    expect(prompt!.x).toBeGreaterThanOrEqual(score!.x + score!.width);
+    await page.screenshot({ path: info.outputPath("webgpu-advice.png") });
+    await switcher.tap();
+    await expect(switcher).toHaveCount(0);
+    await visibleTV(page);
+    await expectGL(canvas);
+    await expect(page.getByTestId("broadcast-scorebug")).toBeVisible();
+  });
+});
+
 test("Watch and exit a manual replay on WebGPU", async ({ page }) => {
   await prepare(page, "trial");
   await comparisonGame(page);

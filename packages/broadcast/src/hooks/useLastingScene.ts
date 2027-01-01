@@ -9,6 +9,8 @@ const BACK_FOR_MS = 5000;
 const isUnseen = (): boolean => document.hidden && !document.pictureInPictureElement;
 const STARTING: SceneStatus = { phase: "loading", progress: 0 };
 
+export { WebGPUAdvice } from "../components/WebGPUAdvice";
+
 type Options = Omit<Parameters<typeof useBroadcastScene>[0], "attempt"> & {
   /** The picture was there and went away. */
   onLost?: () => void;

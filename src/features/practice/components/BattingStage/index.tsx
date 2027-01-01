@@ -5,7 +5,7 @@ import LoadingPicture from "@blipit/broadcast/components/LoadingPicture";
 import { useBroadcastSettings } from "@blipit/broadcast/components/settings";
 import { useFullscreen } from "@blipit/broadcast/components/useFullscreen";
 import { autoQuality } from "@blipit/broadcast/hooks/pictureLevel";
-import { useLastingScene } from "@blipit/broadcast/hooks/useLastingScene";
+import { useLastingScene, WebGPUAdvice } from "@blipit/broadcast/hooks/useLastingScene";
 import { isTouch } from "@blipit/broadcast/isTouch";
 import { loadingWords } from "@blipit/broadcast/loading";
 import { Laundry } from "@blipit/broadcast/renderer/scene/dirt";
@@ -544,6 +544,9 @@ const BattingStage: React.FunctionComponent<Props> = ({
       onContextMenu={(event) => event.preventDefault()}
     >
       <canvas ref={canvas} aria-hidden="true" />
+      {status.phase === "ready" && status.pacing && !isHidden && !isAway && (
+        <WebGPUAdvice pacing={status.pacing} />
+      )}
       {settings.swipe && settings.flicks && <Swipe ref={swipe} />}
       <Controls hidden={isHidden} $isLeft={side === "left"}>
         {!isAway && (!outcome || isBack) && (

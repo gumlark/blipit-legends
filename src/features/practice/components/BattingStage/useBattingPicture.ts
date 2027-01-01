@@ -197,6 +197,10 @@ export const useBattingPicture = (options: Options) => {
       if (!paused && !scene.manualLow) scene.measure(seconds, true);
       try {
         scene.render({ script, time, replaying: false, rate, view }, "auto", waits ? 0 : seconds);
+        status.pacing?.sample(
+          performance.now(),
+          !waits && canvas.dataset.webgpuFrame === "complete",
+        );
       } catch (error) {
         if (!status.recover) throw error;
         status.recover();
@@ -204,12 +208,15 @@ export const useBattingPicture = (options: Options) => {
     };
     const fit = () => scene.resize(canvas.clientWidth, canvas.clientHeight);
     fit();
+    const resetPacing = () => status.pacing?.sample(performance.now(), false);
+    if (status.pacing) document.addEventListener("visibilitychange", resetPacing);
     const observer = new ResizeObserver(fit);
     observer.observe(canvas);
     frame = requestAnimationFrame(draw);
     return () => {
       isStopped = true;
       cancelAnimationFrame(frame);
+      document.removeEventListener("visibilitychange", resetPacing);
       observer.disconnect();
     };
   }, [status, round, basket]);

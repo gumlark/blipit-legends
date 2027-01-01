@@ -66,6 +66,7 @@ export async function openPreview({ canvas, signal, quality }: SceneOptions, rec
       players: (options: Parameters<LoadCharacterLibrary>[0]) =>
         loadCharacterLibrary(options, {
           prepareGeometry: playerNodes.prepareGeometry,
+          shelfKit: playerNodes.kit,
           hair: () => moving(playerNodes.hair()),
           kit: (...args) => moving(playerNodes.kit(...args)),
           skin: (...args) => moving(playerNodes.skin(...args)),

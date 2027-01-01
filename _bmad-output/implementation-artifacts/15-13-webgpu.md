@@ -45,6 +45,16 @@ One run per backend on the same build before the hair correction. Same fixture, 
 
 The trial missed the performance target in this sample. These are independent starts, with different wall times and no exact tick alignment. The heap can include garbage awaiting collection. It excludes GPU allocations. Cached resource entries reported zero transfer bytes, so use build sizes for the download comparison. A sustained run, cold network transfer, physical phones and the owner’s blind moving-clip decision remain outstanding.
 
+## Phone review and follow-up
+
+The owner ran the preview on a phone and reported frequent skips and stationary flags. This is a user report. Our own physical measurements are limited to Windows and NVIDIA. The WebGPU option covers Exhibition TV and the live batting drill. The separate player model used on Teams and batter selection stays on WebGL 2.
+
+- The picker now ships without a build flag. Ordinary TV and Radio startup skip the separate WebGPU file. Selecting it loads the file. The explicit offline TV download saves it for later selection. The latest local file was 664,600 bytes, about 189 kB gzipped.
+- A WebGPU scene samples successful draws only. Ignore the first three seconds and reset on pause, background, loading and long interruptions. Suggest WebGL 2 once after two consecutive three-second intervals each under 22 draws per second or each with at least four gaps over 100 ms. The two conditions can alternate. These are initial thresholds for the warning. CPU work, GPU delays and other page activity can all cause skips. The user decides whether to switch. Actual device loss still triggers automatic recovery.
+- A hardware-backed Chromium touch test at 390 × 844 deliberately delayed animation callbacks. The notice appeared alongside the score. Tapping **Switch to WebGL 2** restored the game and visible score. Unit tests cover keeping WebGPU, normal 30 and 60 fps pacing and ignoring isolated skips. Batting practice still accepted a swing, paused, recovered from a deliberate device loss and resumed. No personal measurements or analytics were added.
+- WebGPU now wraps sleeve stripes around each upper arm. New matched day and night frames confirmed the correction. A separate scene using the stadium’s actual flag construction and both materials showed one team design per pole. At 12 mph the frames changed at 0.2 s and 0.4 s. Stopping the clock or removing the wind produced identical successive pictures. The full stadium also drew successfully.
+- Covered arms, batting gloves, leather wear, cap seams and bill stitching use the kit and skin material inputs. Spare gloves and loose headgear now use the selected renderer. Model tests cover packed colors and motion treatment. Grip poses, cap deformation, hair and practice net movement retain their existing simulation. This pass does not establish visual parity in every pose. Other differences remain in changing light, grass, ball wear, hair and close-up net detail.
+
 ## Reproduction
 
 In the [review preview](https://blipit-legends-git-preview-pr-1004-maniator.vercel.app), open Exhibition TV or batting practice and choose **Picture quality → Renderer → Try WebGPU**. Reopen Picture quality after loading to confirm **Renderer in use**. Reload to return to WebGL 2.

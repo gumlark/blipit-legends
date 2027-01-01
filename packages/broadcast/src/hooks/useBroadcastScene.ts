@@ -27,13 +27,20 @@ import type { SavedPlayerLooks } from "../timeline/physique";
 import { FrameBudget } from "./frameBudget";
 import { lighterThan, type OpenPicture, pictureOpens } from "./pageDeaths";
 import { PictureTrial } from "./pictureLevel";
+import { WebGPUPacing } from "./webgpuPacing";
 import { offersWebGPU, useWebGPUTrial } from "./webgpuTrial";
 
 export type SceneStatus =
   /** Radio: there is no picture, and nothing for one is downloaded. */
   | { phase: "sound" }
   | { phase: "loading"; progress: number }
-  | { phase: "ready"; scene: BroadcastScene; canvas: HTMLCanvasElement; recover?: () => void }
+  | {
+      phase: "ready";
+      scene: BroadcastScene;
+      canvas: HTMLCanvasElement;
+      recover?: () => void;
+      pacing?: WebGPUPacing;
+    }
   | {
       phase: "failed";
       reason: string;
@@ -260,6 +267,7 @@ export const useBroadcastScene = (options: Options): SceneStatus => {
           scene: created,
           canvas: surface,
           recover: gpu ? recover : undefined,
+          pacing: gpu ? new WebGPUPacing() : undefined,
         });
       },
       (error) => fail(error),
@@ -418,6 +426,15 @@ export const useBroadcastLoop = (options: LoopOptions): void => {
       if (!document.hidden && !floating && !still && !scene.manualLow)
         scene.measure(seconds, onTime);
       scene.render(shown, camera, still ? 0 : Math.min(elapsed, 0.1), elapsed + unseen);
+      status.pacing?.sample(
+        performance.now(),
+        pictured &&
+          !still &&
+          !floating &&
+          !building &&
+          !document.hidden &&
+          status.canvas.dataset.webgpuFrame === "complete",
+      );
       elapsed = unseen = 0;
       latest.current.onFrame?.(scene);
       if (pictured) return;
@@ -463,6 +480,7 @@ export const useBroadcastLoop = (options: LoopOptions): void => {
     // time away must not be made up for on return.
     const onVisibility = () => {
       budget.reset();
+      status.pacing?.sample(performance.now(), false);
       if (!document.hidden) last = visited = performance.now();
     };
     document.addEventListener("visibilitychange", onVisibility);

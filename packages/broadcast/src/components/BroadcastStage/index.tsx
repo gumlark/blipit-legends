@@ -38,7 +38,7 @@ import { type SceneStatus, useBroadcastLoop } from "../../hooks/useBroadcastScen
 import { useBroadcastSound } from "../../hooks/useBroadcastSound";
 import { useFreshPlays } from "../../hooks/useFreshPlays";
 import { useHeldBack } from "../../hooks/useHeldBack";
-import { useLastingScene } from "../../hooks/useLastingScene";
+import { useLastingScene, WebGPUAdvice } from "../../hooks/useLastingScene";
 import { usePitchingPlans } from "../../hooks/usePitchingPlans";
 import { useStandIn } from "../../hooks/useStandIn";
 import { LOADED, loadingWords } from "../../loading";
@@ -606,6 +606,9 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
         data-picture={status.phase === "ready" && !covered ? "live" : undefined}
       >
         <canvas ref={canvasRef} hidden />
+        {status.phase === "ready" && status.pacing && !covered && !isFloating && !audioOnly && (
+          <WebGPUAdvice pacing={status.pacing} />
+        )}
         {covered && (
           <LoadingPicture
             words={loadingWords(loaded)}

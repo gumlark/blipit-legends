@@ -32,6 +32,7 @@ import {
   normalViewGeometry,
   positionLocal,
   positionView,
+  pow,
   sign,
   sin,
   smoothstep,
@@ -113,7 +114,7 @@ export const playerNodes: CharacterMaterials & { hair: () => MeshStandardNodeMat
     const sheet = varying(float(attribute("sheet", "uint")));
     const dye = varying(attribute("color", "vec3"));
     const photo = texture(face.color).rgb.mul(identity.tint);
-    const arm = texture(textures.arm).rgb.mul(2);
+    const arm = texture(textures.arm).rgb.mul(vec3(1.84, 1.67, 1.6));
     const jaw = uv().sub(vec2(0.25, 0.34)).div(vec2(0.5, 0.3));
     const inside = step(abs(jaw.sub(0.5)), vec2(0.5));
     const beard = min(dot(texture(textures.beards, jaw).rgb, vec3(...identity.beard)), 1)
@@ -122,7 +123,15 @@ export const playerNodes: CharacterMaterials & { hair: () => MeshStandardNodeMat
       .mul(0.92);
     const head = mix(photo.mul(dye), uniform(new Color(identity.drawnBeard)).rgb, beard);
     const limb = step(0.5, sheet);
-    skin.colorNode = mix(head, arm.mul(dye), limb);
+    // Batting gloves and compression sleeves share the arm mesh. Keep the
+    // photographed shading but remove its skin tint where the cloth covers it.
+    const covered = varying(attribute("trim", "vec4")).a.mul(limb);
+    const cloth = vec3(dot(arm, vec3(0.333)).mul(0.5).add(0.5));
+    const bare = arm.mul(dye);
+    const bright = smoothstep(0.28, 0.62, dot(bare, vec3(0.333)));
+    const flesh = bare.mul(bright.mul(0.2).oneMinus());
+    skin.colorNode = mix(head, mix(flesh, cloth.mul(dye), covered), limb);
+    skin.roughnessNode = mix(float(0.68), float(0.72), covered);
     skin.normalNode = normalMap(
       mix(texture(face.normal).rgb, texture(textures.armNormal).rgb, limb),
       vec2(0.9),
@@ -138,8 +147,23 @@ export const playerNodes: CharacterMaterials & { hair: () => MeshStandardNodeMat
     const cloth = texture(textures.cloth).r.mul(1.05);
     const fabric = step(0.5, sheet);
     const plain = step(2.5, sheet);
-    const shade = mix(mix(gear.r, cloth, fabric), 1, plain);
     const rest = varying(attribute("rest", "vec4"));
+    // Negative trim alpha records wear on leather. Only positive values can be metal.
+    const wornLeather = pow(gear.r, max(trim.a.negate(), 0).mul(0.45).add(1));
+    // The hard shell of a helmet shares the cap sheet, but has a smooth finish.
+    const wool = step(0.85, trim.a);
+    const side = rest.z.sub(0.045).mul(0.866);
+    const half = rest.x.mul(0.5);
+    const seam = min(abs(rest.x), min(abs(half.add(side)), abs(half.sub(side))));
+    const crown = step(1.765, rest.y).mul(step(rest.z, 0.15));
+    const panels = smoothstep(0.0004, 0.0014, seam).oneMinus().mul(crown).mul(0.35);
+    const row = rest.z.add(rest.x.mul(rest.x).mul(6)).div(0.0065);
+    const stitches = smoothstep(0.34, 0.46, abs(row.fract().sub(0.5)))
+      .mul(clamp(fwidth(row).mul(2).oneMinus(), 0, 1))
+      .mul(step(0.152, rest.z))
+      .mul(0.22);
+    const capShade = panels.add(stitches).mul(wool).oneMinus();
+    const shade = mix(mix(wornLeather, cloth, fabric), capShade, plain);
     const shirt = fabric.mul(plain.oneMinus());
     const piping = smoothstep(0.001, 0.005, abs(abs(rest.x).sub(0.024)))
       .oneMinus()
@@ -255,7 +279,7 @@ export const playerNodes: CharacterMaterials & { hair: () => MeshStandardNodeMat
     const sewn = step(mark.sub(isTeam.mul(FIRST_OF_TEAM)), 2.5);
     const rough = mix(mix(gear.b, 0.92, fabric), trim.a, plain);
     kit.roughnessNode = mix(rough, mix(0.35, 0.76, sewn), cover);
-    kit.metalnessNode = trim.a.mul(fabric.oneMinus());
+    kit.metalnessNode = max(trim.a, 0).mul(fabric.oneMinus());
     const relief = mix(texture(textures.kitNormal).rgb, texture(textures.clothNormal).rgb, fabric);
     kit.normalNode = normalMap(mix(relief, vec3(0.5, 0.5, 1), plain));
     return kit;
