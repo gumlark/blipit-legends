@@ -1721,7 +1721,7 @@ __metadata:
     "@blipit/scene3d": "workspace:*"
     "@blipit/testing": "workspace:*"
     "@dimforge/rapier3d-compat": "npm:0.21.0"
-    "@gumlark/blipit-components": "npm:0.13.2"
+    "@gumlark/blipit-components": "npm:0.15.0"
     "@gumlark/blipit-tv": "npm:0.13.2"
     "@gumlark/blipit-voices": "npm:0.13.2"
     inkjs: "npm:2.3.2"
@@ -1763,7 +1763,7 @@ __metadata:
   dependencies:
     "@blipit/league": "workspace:*"
     "@dimforge/rapier3d-compat": "npm:0.21.0"
-    "@gumlark/blipit-components": "npm:0.13.2"
+    "@gumlark/blipit-components": "npm:0.15.0"
     "@gumlark/blipit-physics": "npm:0.13.2"
     "@types/three": "npm:0.188.0"
     three: "npm:0.188.0"
@@ -2764,9 +2764,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@gumlark/blipit-components@npm:0.13.2":
-  version: 0.13.2
-  resolution: "@gumlark/blipit-components@npm:0.13.2"
+"@gumlark/blipit-components@npm:0.15.0":
+  version: 0.15.0
+  resolution: "@gumlark/blipit-components@npm:0.15.0"
   peerDependencies:
     react: ">=18 <20"
     styled-components: ^6.3.10
@@ -2775,7 +2775,7 @@ __metadata:
       optional: true
     styled-components:
       optional: true
-  checksum: 10c0/7fa2cbcdc611db6175ad879162667a9d51438b4b1a6fb766edc1e4806bb22dce149c9311f7cbe725c01b409f4b4f74828a32f27bb5ec0a85c2672757a17fd6f5
+  checksum: 10c0/0719665133e609cf625fdd5b283c1a911628d5592694d743896956f4c6996f00b6ddf6cae4bc7735432b77647025b6f55e718a31a8a7983edbdcc74c97ae8968
   languageName: node
   linkType: hard
 
@@ -5810,7 +5810,7 @@ __metadata:
     "@dnd-kit/utilities": "npm:^3.2.2"
     "@fontsource-variable/inter": "npm:^5.2.8"
     "@fontsource/barlow-condensed": "npm:^5.2.5"
-    "@gumlark/blipit-components": "npm:0.13.2"
+    "@gumlark/blipit-components": "npm:0.15.0"
     "@gumlark/blipit-config": "npm:0.13.2"
     "@gumlark/blipit-core": "npm:0.13.2"
     "@gumlark/blipit-physics": "npm:0.13.2"

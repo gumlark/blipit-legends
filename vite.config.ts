@@ -16,6 +16,7 @@ import { offlineList } from "./scripts/broadcast/offlineList";
 import { buildStamp } from "./scripts/buildStamp";
 import { LONG_WITHOUT_CONTEXT, LongestFirst } from "./scripts/longestFirst";
 import { releasesIn } from "./scripts/release";
+
 import { migrationManifests, variantFiles } from "./src/shared/utils/migrationManifest";
 
 // Vite puts these into the game's code and into index.html.
@@ -190,6 +191,8 @@ export default defineConfig(({ mode }) => ({
           "help/pagefind/**",
         ],
         globIgnores: [
+          // Signing in must reach the host even when the installed game is offline.
+          "staging-sign-in.html",
           // 3D Broadcast is large and optional: sw.ts keeps it once someone has opened it.
           "assets/broadcast/**",
           // Only for players who say yes to being recorded, and useless offline.

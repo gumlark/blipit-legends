@@ -6,6 +6,7 @@
 export const NOT_PAGES = [
   /^\/installwebapp\/?(?:\?|$)/,
   /^\/\.well-known\//,
+  /^\/staging-sign-in\.html(?:\?|$)/,
   /^\/broadcast\//,
   /^[^?]*\.(?:ico|json|txt|xml)(?:\?|$)/,
 ];
