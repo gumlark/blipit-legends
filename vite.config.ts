@@ -17,6 +17,8 @@ import { buildStamp } from "./scripts/buildStamp";
 import { LONG_WITHOUT_CONTEXT, LongestFirst } from "./scripts/longestFirst";
 import { releasesIn } from "./scripts/release";
 
+import { migrationManifests, variantFiles } from "./src/shared/utils/migrationManifest";
+
 // Vite puts these into the game's code and into index.html.
 process.env.VITE_APP_VERSION = buildStamp.version;
 process.env.VITE_APP_SHA = buildStamp.sha;
@@ -131,6 +133,20 @@ export default defineConfig(({ mode }) => ({
   },
   plugins: [
     react(),
+    {
+      name: "legends-migration-manifests",
+      generateBundle() {
+        const base = JSON.parse(
+          readFileSync(path.resolve(__dirname, "public/manifest.webmanifest"), "utf8"),
+        );
+        const staging = JSON.parse(
+          readFileSync(path.resolve(__dirname, "public/staging.webmanifest"), "utf8"),
+        );
+        for (const [fileName, manifest] of Object.entries(migrationManifests(base, staging))) {
+          this.emitFile({ type: "asset", fileName, source: JSON.stringify(manifest) });
+        }
+      },
+    },
     helpPagesInDev(),
     {
       name: "classic-static-imports",
@@ -171,6 +187,7 @@ export default defineConfig(({ mode }) => ({
           "images/**",
           "manifest.webmanifest",
           "staging.webmanifest",
+          ...variantFiles,
           "help/pagefind/**",
         ],
         globIgnores: [

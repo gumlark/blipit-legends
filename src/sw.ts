@@ -5,6 +5,7 @@ import { neverAPage } from "@blipit/broadcast/offline/isPage";
 import { WHATS_NEW } from "@feat/help/helpAddress";
 import { isGamePath } from "@shared/utils/gamePath";
 import { createLogger } from "@shared/utils/logger";
+import { manifestEntries } from "@shared/utils/migrationManifest";
 import { NOT_PAGES } from "@shared/utils/notPages";
 import { isAppChunk, QuickPrecacheController } from "@shared/utils/quickPrecache";
 import { clientsClaim } from "workbox-core";
@@ -53,7 +54,7 @@ registerRoute(
 // Its integrity in this manifest prevents a missing script or sign-in page
 // from replacing the working game during a service worker update.
 // ---------------------------------------------------------------------------
-game.precache(self.__WB_MANIFEST);
+game.precache(manifestEntries(self.location.origin, self.__WB_MANIFEST));
 registerRoute(
   new PrecacheRoute(game, {
     // Help addresses may carry a query, such as a share tag or the timestamp its search adds.
