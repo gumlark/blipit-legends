@@ -2,6 +2,10 @@
 
 Every release of BlipIt Baseball Legends, newest first. Releases began in December 2026.
 
+## 4.7.0
+
+- Both starting pitchers warm up in their bullpens before a 3D game.
+
 ## 4.6.1
 
 - Binoculars in the stands now have two round lenses with a clear view of the play between them.

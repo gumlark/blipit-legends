@@ -22,7 +22,7 @@ import type { PlayEvent, SubstitutionEvent } from "@feat/gameplay/context/playEv
 
 import type { ActorDraft, Placement } from "./actorDraft";
 import type { BallDraft } from "./ballDraft";
-import { pitchingHand } from "./cast";
+import { defenseOf, pitchingHand } from "./cast";
 import { keepApart } from "./keepApart";
 import type { PlayScript } from "./playScript";
 import { routeLength } from "./route";
@@ -482,6 +482,70 @@ export const penShot = (team: 0 | 1, t: number, subject: ActorRole | null): Shot
   focus: bullpenSpot(team),
 });
 
+/** Two extra places beyond the regular seats, so no reliever or staff catcher is displaced. */
+const starterRole = (team: 0 | 1): PenRole => `pen_${2 * PLACES.length + team}`;
+export const starterShot = (team: 0 | 1, t: number): Shot => penShot(team, t, starterRole(team));
+
+/** One last delivery. The staff catcher keeps the practice ball. */
+const warmStarter = (
+  draft: ScriptDraft,
+  state: State,
+  {
+    team,
+    starterAt,
+    vary,
+    fromStands,
+    seconds,
+  }: { team: 0 | 1; starterAt: number; vary: Cosmetic; fromStands: boolean; seconds: number },
+): void => {
+  const role = starterRole(team);
+  const playerId = defenseOf(state, team).P;
+  const side = pitchingHand(state, team, playerId);
+  const post = rubberOf(team, 0);
+  const pitcher = draft.add({
+    role,
+    team,
+    playerId,
+    side,
+    throws: side,
+    at: post.at,
+    yaw: post.yaw,
+    equipment: { glove: "field", head: "cap" },
+    idle: "stand",
+  });
+  // A seat sees the starter leave through the clubhouse before the dugout entrance.
+  const catcher = roleFor(team, RELIEVERS);
+  const until = starterAt + SET + pitchLead() + FOLLOWS;
+  throwAway(draft, {
+    team,
+    lane: 0,
+    pitcher: role,
+    catcher,
+    ball: draft.spareBall(),
+    holder: "pitcher",
+    from: starterAt,
+    until,
+    vary,
+    audible: fromStands,
+  });
+  if (fromStands) {
+    draft.get(catcher).upBy(seconds);
+    const door = byTheDoor(team).at;
+    const via = [
+      penPoint(team, { along: 6, out: 5.6 }),
+      penPoint(team, { along: -5, out: 5.6 }),
+      door,
+    ];
+    const t0 = Math.max(until, pitcher.idleFrom);
+    const t1 = t0 + routeLength([post.at, ...via]) / 3.7 + 0.6;
+    pitcher.go({ t0, t1, via });
+    pitcher.hide(t1);
+  } else {
+    // Across the TV cut a two-way player must not walk to the plate through the wall.
+    pitcher.hide(seconds);
+  }
+};
+
 /* ---------------------------------------------------------------- the whole pen */
 
 /** Seconds between the call and the first of them getting up. */
@@ -511,12 +575,14 @@ const fillOne = (
     plans,
     seconds,
     audible,
+    starterAt,
   }: {
     team: 0 | 1;
     stage: Stage | null;
     plans: PitchingPlans;
     seconds: number;
     audible: boolean;
+    starterAt?: number;
   },
 ): void => {
   const called = event.kind === "pitching_change" && event.team === team;
@@ -528,7 +594,8 @@ const fillOne = (
   const seats = seatRelievers(event.before, team, { plans, stage, gone }).map((id) =>
     called && id === event.inId ? undefined : id,
   );
-  const throwing = warmingUp(state, team, plans).filter((id) => seats.includes(id));
+  const throwing =
+    starterAt === undefined ? warmingUp(state, team, plans).filter((id) => seats.includes(id)) : [];
   const up = lanesOf(throwing, team, stage);
   const manned = isManned(stage, team);
   const wait = called ? seesOff(draft, team, seconds) : 0;
@@ -577,13 +644,20 @@ const fillOne = (
     settle(RELIEVERS + lane, {
       playerId: null,
       side: "R",
-      post: up[lane] ? plateOf(team, lane) : null,
+      post: up[lane] || (starterAt !== undefined && lane === 0) ? plateOf(team, lane) : null,
     });
 
+  if (starterAt !== undefined)
+    warmStarter(draft, state, { team, starterAt, vary, seconds, fromStands: audible });
+
   up.forEach((playerId, lane) => {
-    if (playerId === undefined) return;
-    const pitcher = roleFor(team, seats.indexOf(playerId));
     const catcher = roleFor(team, RELIEVERS + lane);
+    if (playerId === undefined) {
+      // A staff catcher carries the last practice ball back to the bench across the cut.
+      if (heldBy(stage, catcher)) draft.spareBall().hold(0, catcher, "glove");
+      return;
+    }
+    const pitcher = roleFor(team, seats.indexOf(playerId));
     const both = Math.max(ready.get(pitcher)!, ready.get(catcher)!);
     throwAway(draft, {
       team,
@@ -607,6 +681,8 @@ const fillOne = (
 };
 
 export interface PenOptions {
+  /** Start of each starter's delivery during the opening warm-ups only. */
+  starters?: [number, number];
   stage: Stage | null;
   plans?: PitchingPlans;
   /** How long the play lasts. */
@@ -619,13 +695,20 @@ export interface PenOptions {
 export const fillPens = (
   draft: ScriptDraft,
   event: PlayEvent,
-  { stage, plans = NO_PLANS, seconds, fromStands }: PenOptions,
+  { stage, plans = NO_PLANS, seconds, fromStands, starters }: PenOptions,
 ): void => {
   const fielding = (1 - event.before.atBat) as 0 | 1;
   if (!fromStands && event.kind === "pitch" && warmingUp(event.before, fielding, plans).length)
     lookIn(draft, fielding, cosmeticFor(`look:${event.seq}:${event.before.pitchKey ?? 0}`));
   for (const team of [0, 1] as const) {
-    fillOne(draft, event, { team, stage, plans, seconds, audible: fromStands });
+    fillOne(draft, event, {
+      team,
+      stage,
+      plans,
+      seconds,
+      audible: fromStands,
+      starterAt: starters?.[team],
+    });
   }
 };
 

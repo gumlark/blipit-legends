@@ -12,7 +12,7 @@ import type { ActorDraft } from "./actorDraft";
 import { addUmpires } from "./assemble";
 import { fillBench } from "./bench";
 import type { PitchingPlans } from "./bullpen";
-import { fillPens } from "./bullpen";
+import { fillPens, starterShot } from "./bullpen";
 import { defenseOf } from "./cast";
 import { wayIn } from "./dugoutWay";
 import { boxedBy, setUpField } from "./groundsCrew";
@@ -108,6 +108,7 @@ const STRETCHES = [0, 1 / 16, 2 / 16] as const;
 
 /** Seconds a picture needs at least, and the longest wide one. */
 const SHORTEST_LOOK = 2.9;
+const PEN_LOOK = 3.8;
 const WIDE_LOOK = 3.2;
 /** The visitors' picture starts once the first of them has turned right round and is moving. */
 const MOVING = 1.6;
@@ -125,10 +126,11 @@ interface Plan {
 }
 
 /** What there is time to look at, and when. */
-const planFor = (seconds: number): Plan => {
+const planFor = (seconds: number, showPens: boolean): Plan => {
   const headsIn = seconds - Math.min(HEADS_IN, seconds * HEADS_IN_SHARE);
-  const showsIn = seconds - headsIn - MOVING >= SHORTEST_LOOK;
-  const until = showsIn ? headsIn + MOVING : seconds;
+  // Leave room for a full delivery in each pen before the cut to the mound.
+  const showsIn = !showPens && seconds - headsIn - MOVING >= SHORTEST_LOOK;
+  const until = showPens ? seconds - 2 * PEN_LOOK : showsIn ? headsIn + MOVING : seconds;
   const count = Math.min(5, Math.max(1, Math.floor(until / SHORTEST_LOOK)));
   const first = count > 1 ? Math.min(WIDE_LOOK, until / count) : until;
   const each = count > 1 ? (until - first) / (count - 1) : 0;
@@ -251,7 +253,8 @@ export const buildLoosening = (
   const state = event.before;
   const vary = cosmeticFor(`loosen:${state.gameInstanceId ?? state.teams.join()}`);
   const draft = new ScriptDraft(state, saved);
-  const { headsIn, looks } = planFor(seconds);
+  const showPens = !fromStands && seconds >= SHORTEST_LOOK + 2 * PEN_LOOK;
+  const { headsIn, looks } = planFor(seconds, showPens);
   const timeOf = (sight: Sight): number | null =>
     looks.find((look) => look.sight === sight)?.t ?? null;
   /** The runners set off as the picture gets to them. */
@@ -260,9 +263,10 @@ export const buildLoosening = (
   const subjects: Partial<Record<Sight, ActorRole>> = {};
 
   for (const team of [0, 1] as const) {
-    const people = squad(state, team);
+    const defense = defenseOf(state, team);
+    const people = squad(state, team).filter(({ playerId }) => !playerId || playerId !== defense.P);
     const goesIn = team === state.atBat;
-    const firstBaseman = defenseOf(state, team)["1B"];
+    const firstBaseman = defense["1B"];
     const stretching = people.length - PAIRS.length * 2 - RUNNERS.length;
     const places = [...PAIRS.flat(), ...STRETCHERS.slice(0, stretching), ...RUNNERS];
     const firstRunner = places.length - RUNNERS.length;
@@ -359,7 +363,14 @@ export const buildLoosening = (
   }
   addUmpires(draft, null, { ready: seconds, edits: false, boxed: boxedBy(seconds) });
   setUpField(draft, seconds);
-  fillPens(draft, event, { stage: null, plans, seconds, fromStands });
+  const starters: [number, number] = showPens
+    ? [seconds - 2 * PEN_LOOK, seconds - PEN_LOOK]
+    : [0, 0.45];
+  if (showPens) {
+    draft.shot(starterShot(0, starters[0]));
+    draft.shot(starterShot(1, starters[1]));
+  }
+  fillPens(draft, event, { stage: null, plans, seconds, fromStands, starters });
   fillBench(draft, event, { stage: null, seconds });
   return draft.finish(event, seconds);
 };
