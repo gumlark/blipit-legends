@@ -16,6 +16,7 @@ from aim import UNIT
 from body import SWEET
 from posture import Posture
 from scipy.ndimage import gaussian_filter1d
+from swing_rotation import hip_turn_rate
 
 STATE = mujoco.mjtState.mjSTATE_INTEGRATION
 
@@ -173,11 +174,7 @@ class Lesson:
         # The hips of measured hitters turn about 714 degrees a second (Welch 1995); without this asked,
         # keeping the back toe down slows them.
         turn = some[self.t < 0.02, 3:7]
-        rate = (
-            2
-            * np.arccos(np.clip(np.abs((turn[1:] * turn[:-1]).sum(1)), 0, 1))
-            / (10 * S.TICK)
-        )
+        rate = hip_turn_rate(turn, 10 * S.TICK)
         out.append([w["hips"] * max(np.radians(700) - rate.max(), 0)])
         # Hitters' front knee is nearly straight at the ball: 11 to 20 degrees (Welch 1995, Escamilla 2009).
         knee = seen[self.hit, 7 + self.s.names.index("knee_l")]

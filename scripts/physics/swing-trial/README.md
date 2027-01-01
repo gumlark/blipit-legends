@@ -26,6 +26,8 @@ The original scratch inputs weren't committed. This reference samples the record
 
 Use the engine's full-swing target in the batter's frame. Reflect x for a lefty. Multiply by the ratio of hitter height to 183 cm and subtract the physical reference returned by `learn.ball_at`. Pass that same difference in meters to both `posed.py` and `learn.py --shift`. The axes are toward the pitcher, up and away from the hitter.
 
+The contact pose samples the reference at zero. To move from middle to the requested pose, the hitter rotates in world coordinates by the target rotation times the inverse middle rotation. An older fit retains its saved turn on replay. Hip speed in the objective uses the heading of the pelvis viewed from above, in line with `measure.py`. Leaning forward alone no longer counts toward the turn. These two changes affect new poses and fitting costs. They do not rewrite saved motion or the five swings in the game.
+
 For the control, use `startEngineGame` with the default test lineup. Low outside is seed 58, event 69. High inside is seed 42, event 190. These are new reproducible cases. They cannot establish the pitch locations used for the earlier reports.
 
 ## Comparing a torso correction with the same pitch

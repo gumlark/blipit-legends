@@ -15,13 +15,14 @@ import numpy as np
 import swing as S
 from body import Hitter
 from scipy.optimize import least_squares
+from swing_rotation import turn_from
 
 h = Hitter(186, 95, 1, fingers=False, step=0.001)
 ref, path = S.load(sys.argv[1], h)
 s = S.Swing(h, path)
 m, d = s.m, mujoco.MjData(s.m)
 ball0, bat0 = learn.ball_at(ref, h.scale)
-root0, q0 = s.root(0.002), s.path(0.002)
+root0, q0 = s.root(0.0), s.path(0.0)
 d.qpos[:7] = root0
 d.qpos[s.q] = q0
 s.place_bat(d)
@@ -139,7 +140,7 @@ with open(sys.argv[2], "w") as f:
         {
             "joints": (x[6:] - mid[6:]).tolist(),
             "move": (x[:3] - mid[:3]).tolist(),
-            "turn": (x[3:6] - mid[3:6]).tolist(),
+            "turn": turn_from(mid[3:6], x[3:6]).tolist(),
             "bat": axis.tolist(),
         },
         f,
