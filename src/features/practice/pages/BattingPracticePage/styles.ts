@@ -1,7 +1,14 @@
 import { PlayBallButton } from "@feat/exhibition/styles";
+import PageContainer from "@shared/components/PageLayout/PageContainer";
 import { stageTitle } from "@shared/components/PlayerStage/styles";
 import { mq } from "@shared/utils/mediaQueries";
 import styled from "styled-components";
+
+/** When the controls reflow after rotation or a text-size change, anchoring a
+ * field can pull the player arrows up behind the header. Keep the scroll offset. */
+export const SetupPage = styled(PageContainer)`
+  overflow-anchor: none;
+`;
 
 /** One row with the way back, the same as above a player in the team editor. */
 export const Head = styled.header`

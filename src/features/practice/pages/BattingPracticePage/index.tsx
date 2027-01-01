@@ -9,7 +9,6 @@ import { GamePlaceProvider } from "@feat/gameplay/context/gamePlace";
 import CouldNotRead from "@shared/components/CouldNotRead";
 import EmptyState from "@shared/components/EmptyState";
 import Icon from "@shared/components/Icon";
-import PageContainer from "@shared/components/PageLayout/PageContainer";
 import type { ChosenBy } from "@shared/components/PlayerStage";
 import PlayerSide from "@shared/components/PlayerStage/PlayerSide";
 import { usePlayerReport } from "@shared/components/PlayerStage/usePlayerReport";
@@ -41,6 +40,7 @@ import {
   Ratings,
   Settings,
   Setup,
+  SetupPage,
   StartOver,
   Waiting,
 } from "./styles";
@@ -145,7 +145,7 @@ const BattingPracticePage: React.FunctionComponent = () => {
     );
 
   return (
-    <PageContainer data-testid="batting-practice-page">
+    <SetupPage data-testid="batting-practice-page">
       <Head>
         <Back type="button" onClick={() => navigate("/practice")} aria-label="Back to Practice">
           <Icon name="back" size={22} />
@@ -249,7 +249,7 @@ const BattingPracticePage: React.FunctionComponent = () => {
           </Settings>
         </Setup>
       )}
-    </PageContainer>
+    </SetupPage>
   );
 };
 
