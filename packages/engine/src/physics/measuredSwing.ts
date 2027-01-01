@@ -35,6 +35,14 @@ type Cut = Extract<SwingAnswer, { swing: true }>;
  * Only the collision step can see the actual pitch. No contact is inferred from
  * proximity. Undefined leaves a non-cut or unavailable plan to the caller. */
 export function measuredSwing<T>(
+  ...request: Parameters<typeof measuredAttempt<T>>
+): Launch | null | undefined {
+  return measuredAttempt(...request)?.launch;
+}
+
+/** Keep the bat at the scheduled time for the swing event. The launch
+ * records the independent instant of first contact, when there is one. */
+export function measuredAttempt<T>(
   flight: PitchFlight,
   pitcher: Pitcher3D,
   answer: SwingAnswer,
@@ -42,7 +50,7 @@ export function measuredSwing<T>(
   measurements: T,
   plan: (inputs: T, by: SwingBy, cut: Cut) => readonly BatInterval[] | undefined,
   physics: Solver,
-): Launch | null | undefined {
+) {
   if (answer.swing !== true) return undefined;
   const path = plan(measurements, by, answer);
   if (!path?.length) return undefined;
@@ -55,6 +63,21 @@ export function measuredSwing<T>(
   }
   const late = answer.at - flight.arrives;
   const incoming = pitchAtPlate(flight, pitcher);
+  const zero = path.find((part) => part.offset <= 0 && part.offset + part.duration >= 0);
+  const bat = zero && {
+    direction: measured(axisAt(zero, -zero.offset)),
+    pivot: measured(add(zero.pivot, zero.velocity, -zero.offset)),
+    angularVelocity: measured(zero.angularVelocity),
+  };
+  return { bat, velocity: incoming.velocity, launch: collide(path, late, incoming, physics) };
+}
+
+function collide(
+  path: readonly BatInterval[],
+  late: number,
+  incoming: ReturnType<typeof pitchAtPlate>,
+  physics: Solver,
+): Launch | null {
   const { velocity, spin } = incoming;
   for (const interval of path) {
     // Same local straight-line approximation as sweptSwingAt. Never extend

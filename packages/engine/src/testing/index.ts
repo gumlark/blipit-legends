@@ -9,6 +9,7 @@ export * from "./check";
 export * from "./gripPitch";
 export * from "./launches";
 export * from "./majors";
+export { trialBat } from "./measuredBat";
 export * from "./onlyInIntegration";
 export * from "./run";
 export * from "./steals";

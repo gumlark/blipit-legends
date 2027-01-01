@@ -1,7 +1,9 @@
-import type { BodyMeasurements, GroundSpot, Weather } from "../contract";
+import type { BodyMeasurements, GroundSpot, SwingAnswer, Weather } from "../contract";
 import type { BodyResponse } from "./bodyResponse";
 import type { Trunk } from "./bump";
+import type { BatInterval } from "./measuredSwing";
 import type { Mover, Name, Part, Pose, Thing } from "./solid";
+import type { SwingBy } from "./swing";
 
 /** Metric, right handed. Positive x toward first, y up and z toward the catcher. */
 export interface Vector {
@@ -81,6 +83,12 @@ export interface Moving {
 
 /** A synchronous subset of the shared physics port. The game never holds a WASM object. */
 export interface BatPhysics {
+  /** Trial only. The hitter plans against the read, before seeing the actual pitch. */
+  measuredBat?(
+    body: BodyMeasurements,
+    by: SwingBy,
+    cut: Extract<SwingAnswer, { swing: true }>,
+  ): readonly BatInterval[] | undefined;
   /**
    * Moves a ball through the park until it lies still, or until `see` answers true. The same start
    * gives the same path on every device. It knows no rules: `see` says what a touch means.

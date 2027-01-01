@@ -20,6 +20,7 @@ import {
   battedPath,
   blockPitch,
   buntAt,
+  classifyLaunch,
   forcedThrowOf,
   freshness,
   getsAway,
@@ -32,6 +33,7 @@ import {
   isSurelyIn,
   keptShape,
   lateLook,
+  measuredAttempt,
   picksHop,
   pitchAtPlate,
   type Pitcher3D,
@@ -265,9 +267,24 @@ export const atThePlate = (
           ...(swing.shape && { shape: keptShape(swing.shape) }),
         }
       : swing;
+  // A single plan drives the event and the ruling, even when nobody watches.
+  const trial =
+    answer.swing === true && physics?.measuredBat && physics.strike
+      ? measuredAttempt(
+          flight,
+          thrower(game),
+          answer,
+          by,
+          { ...batter.body, heightCm: batter.heightCm ?? batter.body?.heightCm },
+          physics.measuredBat,
+          { strike: physics.strike },
+        )
+      : undefined;
   const bat =
     physics && answer.swing === true && answer.shape
-      ? swungBat(answer, by, d, thrower(game).batterHeightCm)
+      ? trial
+        ? trial.bat
+        : swungBat(answer, by, d, thrower(game).batterHeightCm)
       : null;
   emit(work, { type: "swing", batter: batter.id, answer, ...(bat && { bat }) });
   let locationCorrect = true;
@@ -322,9 +339,11 @@ export const atThePlate = (
     const result =
       swing.swing === "bunt"
         ? buntAt(flight, ratings, d)
-        : physics && answer.swing === true
-          ? sweptSwingAt(flight, answer, by, d, physics, thrower(game))
-          : swingAt(flight, swing, by, d);
+        : trial
+          ? classifyLaunch(trial.velocity, trial.launch)
+          : physics && answer.swing === true
+            ? sweptSwingAt(flight, answer, by, d, physics, thrower(game))
+            : swingAt(flight, swing, by, d);
     if (result.hit === "ball") {
       const { launch } = result;
       // In foul ground it is a foul or an out, and nobody knows which until it comes down.

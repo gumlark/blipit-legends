@@ -183,6 +183,11 @@ export const sweptSwingAt = (
     surfaceVelocity: measured(touch.surfaceVelocity),
     normal: measured(touch.normal),
   };
+  return classifyLaunch(velocity, launch);
+};
+
+export const classifyLaunch = (velocity: Vector, launch: Launch | null): SwingResult => {
+  if (!launch) return { hit: "miss" };
   const { angle, spray } = launch;
   if (goesOn(velocity, launch)) return { hit: "tip", deflection: launch };
   if (Math.abs(spray) > 45 && (angle < 25 || Math.abs(spray) > 100))
