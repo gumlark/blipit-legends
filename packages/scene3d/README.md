@@ -210,6 +210,13 @@ contact patches. The native path masks cast patches in shade and marks moving
 props for camera blur. The plate uses the same dirt and brush state. WebGPU
 keeps a textured net at impact where WebGL expands individual cords. Check actual play and replay before drawing conclusions about parity.
 
+Both paths use `JERSEY_GIVE` to weight the front of the shirt from the original
+mesh. Each adds the player's displacement after the bones turn. For a check,
+turn a test skeleton 90 degrees and change the displacement by 20 mm sideways.
+The middle of the weighted area should move 20 mm sideways in the player's
+frame. The collar and back should stay put. Clear the displacement and check
+that the shirt returns without rebuilding the material.
+
 The [live trial](../broadcast/README.md) uses `createPark` in
 `ballpark/index.ts`. The same builders place the mound, dugouts, scoreboard, stands,
 fans and surroundings. Only the preview imports the native material factories. Each

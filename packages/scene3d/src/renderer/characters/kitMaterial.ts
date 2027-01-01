@@ -271,13 +271,23 @@ const PALE_BOUNCE = /* glsl */ `
 
 const BLANK = [0, 1, 2, 3].map(() => new Color());
 
+/** Bind-space bounds in metres. The two renderers weight the same part of the shirt. */
+export const JERSEY_GIVE = {
+  hem: [0.95, 1.12],
+  chest: [1.2, 1.4],
+  front: [-0.02, 0.1],
+  side: [0.16, 0.24],
+} as const;
+
 /** What is soft about somebody goes on a little when his bones stop: his belly, under the jersey. */
 const SOFT = {
   head: "uniform vec3 give;\n",
   // The mask follows the rest mesh. Give is already in the player's frame.
   afterSkinning: /* glsl */ `
-transformed += give * smoothstep( 0.95, 1.12, rest.y ) * ( 1.0 - smoothstep( 1.2, 1.4, rest.y ) )
-  * smoothstep( -0.02, 0.1, rest.z ) * ( 1.0 - smoothstep( 0.16, 0.24, abs( rest.x ) ) );
+transformed += give * smoothstep( ${JERSEY_GIVE.hem.join(", ")}, rest.y )
+  * ( 1.0 - smoothstep( ${JERSEY_GIVE.chest.join(", ")}, rest.y ) )
+  * smoothstep( ${JERSEY_GIVE.front.join(", ")}, rest.z )
+  * ( 1.0 - smoothstep( ${JERSEY_GIVE.side.join(", ")}, abs( rest.x ) ) );
 `,
 };
 

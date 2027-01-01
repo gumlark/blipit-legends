@@ -57,7 +57,7 @@ import { FIELD_LOGO } from "../../field/logos";
 import { DECAL_RECTS } from "../characters/assemble";
 import type { CharacterMaterials } from "../characters/character";
 import { DECAL_TILES } from "../characters/decals";
-import { SHOULDER, SLEEVE_STRIPES, UPPER_ARM } from "../characters/kitMaterial";
+import { JERSEY_GIVE, SHOULDER, SLEEVE_STRIPES, UPPER_ARM } from "../characters/kitMaterial";
 import { FIRST_OF_TEAM, MARK_FRAMES, PLACEMENTS, TEAM_TILES } from "../characters/leagueMark";
 import type { FieldMaterial } from "./ground";
 
@@ -148,7 +148,17 @@ export const playerNodes: CharacterMaterials & { hair: () => MeshStandardNodeMat
     const cloth = texture(textures.cloth).r.mul(1.05);
     const fabric = step(0.5, sheet);
     const plain = step(2.5, sheet);
-    const rest = varying(attribute("rest", "vec4"));
+    const bind = attribute("rest", "vec4");
+    const rest = varying(bind);
+    if (dirt?.give) {
+      // Weight the shirt at rest. Three has already posed positionLocal, so the
+      // bones cannot rotate the player's displacement a second time.
+      const weight = smoothstep(...JERSEY_GIVE.hem, bind.y)
+        .mul(smoothstep(...JERSEY_GIVE.chest, bind.y).oneMinus())
+        .mul(smoothstep(...JERSEY_GIVE.front, bind.z))
+        .mul(smoothstep(...JERSEY_GIVE.side, abs(bind.x)).oneMinus());
+      kit.positionNode = positionLocal.add(uniform(dirt.give.value).mul(weight));
+    }
     // Negative trim alpha records wear on leather. Only positive values can be metal.
     const wornLeather = pow(gear.r, max(trim.a.negate(), 0).mul(0.45).add(1));
     // The hard shell of a helmet shares the cap sheet, but has a smooth finish.
