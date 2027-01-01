@@ -29,10 +29,14 @@ const ontoRealBases = (events: Events): Events => {
 /** Plays from the movement reviews, kept as the game recorded them. Playback has to go on
  * showing them, while a better engine no longer plays them the same way. See plays/README.md.
  * This also loads the physics, whose movement profile the playback uses. */
-export const recordedPlay = async (name: string): Promise<Events> => {
+export const recordedOnCurrentBases = async (name: string): Promise<Events> => {
   await loadGameEngine();
-  return ontoRealBases(JSON.parse(readFileSync(join(PLAYS, `${name}.json`), "utf8")) as Events);
+  return JSON.parse(readFileSync(join(PLAYS, `${name}.json`), "utf8")) as Events;
 };
+
+/** Older recordings need the original corner-to-bag adjustment exactly once. */
+export const recordedPlay = async (name: string): Promise<Events> =>
+  ontoRealBases(await recordedOnCurrentBases(name));
 
 /** The same, by the game's seed and the number of the pitch. */
 export const recordedGame = (seed: number, pitch: number) => recordedPlay(`${seed}-${pitch}`);

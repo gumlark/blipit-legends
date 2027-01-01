@@ -142,7 +142,9 @@ export const pursue = (
     watch = HOME,
     pace = LOW.has(motion) ? RUN : SPRINT,
     falls = 0,
+    recoverBy,
   }: {
+    recoverBy?: number;
     t0: number;
     /** When they are under the ball and wait for it, if that is sooner. */
     there?: number;
@@ -248,6 +250,7 @@ export const pursue = (
     late,
     target,
     height,
+    recoverBy,
     then: traveling ? "jog" : undefined,
   });
   if (traveling) actor.loop("stand", t + PULLS_UP);

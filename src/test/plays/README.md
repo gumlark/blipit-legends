@@ -15,6 +15,8 @@ The ones here were picked by eye for a reason, such as a runner who brakes twice
 - `overthrow.json`: a throw past first, seed 5, pitch 184, in calm weather.
 - `right-*.json` and `centre-charge.json`: seed 37 with runners and outs arranged. `right-dropped.json` is `right-caught.json` with the right fielder made to drop the ball.
 - `over-heads-*.json`: the shortstop's throw to first right past the runner on second (seed 99, event 73), and one that gets past first where the batter runs through (seed 2026, event 55).
+- `riverside-70.json` is the synthetic Riverside double in game 860 from the three-pitch phone review, engine 31. The lead runner hooks third as the batter doubles standing up. Use `recordedOnCurrentBases` to keep the recorded coordinates at third.
+- `8-32.json` comes from the synthetic game 3 phone review save on engine 31. At tick 48 the first baseman dives. At tick 184 he gets the out at first himself. Compare `8-221.json`, where the third baseman throws from his knees.
 - `712-252.json`: the first baseman picks up a grounder 7 m from first and runs it to the bag himself.
 - `233-83.json`: the third baseman runs into the runner who comes round third, and both go down.
 - `860068-278.json` preserves event 292 of the example teams at `34308d68d`. A throw from short hits H1 on his way to first. The first baseman recovers it for the force. `throwAtFirst.testHelper.ts` keeps the situation before that pitch so the live game can reproduce it independently after earlier base touches changed.

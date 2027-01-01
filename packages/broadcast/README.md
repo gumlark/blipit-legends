@@ -4,6 +4,10 @@ The broadcast layer for BlipIt Legends: timeline scripts, director, announcers, 
 
 On a game-ending hit with an out on the bases, the booth finishes the tag and winner calls together. The organist remembers at least six selections across inning breaks. Hook slides and pop-up slides mark the hip like other feet-first slides.
 
+On a standing double with a slide at the target of the outfielder’s throw, the director shows the lead runner through the touch before cutting back to the batter. A close call or a sliding batter keeps its own coverage.
+
+On a force at first, the booth uses the fielders credited with that out. When one fielder made it alone, Walt can call the dive or say “Out at first.” A throw from the knees still gets a throwing call without claiming the fielder stood up.
+
 The booth reads the same Ink dialogue on Windows and Unix. The parser accepts CRLF and LF before it strips comments, so a checkout can use either line ending.
 
 App routes and gameplay state still live in `src/`; this package reads authoritative game events and renders/presents them.
