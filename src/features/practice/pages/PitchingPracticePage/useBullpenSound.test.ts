@@ -1,9 +1,25 @@
 import { createStadiumAudio } from "@blipit/broadcast/audio";
-import { effectiveVolume, useBroadcastSettings } from "@blipit/broadcast/components/settings";
-import { act, fireEvent, renderHook } from "@testing-library/react";
-import { expect, it, vi } from "vitest";
+import {
+  DEFAULT_BROADCAST_SETTINGS,
+  useBroadcastSettings,
+} from "@blipit/broadcast/components/settings";
+import { fireEvent, renderHook } from "@testing-library/react";
+import { beforeEach, expect, it, vi } from "vitest";
 
 import { useBullpenSound } from "./useBullpenSound";
+
+vi.mock("@blipit/broadcast/components/settings", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@blipit/broadcast/components/settings")>()),
+  useBroadcastSettings: vi.fn(),
+}));
+const settings = {
+  ...DEFAULT_BROADCAST_SETTINGS,
+  sound: 0.5,
+  volumes: { ...DEFAULT_BROADCAST_SETTINGS.volumes, crowd: 0.5, effects: 0.8 },
+};
+beforeEach(() => {
+  vi.mocked(useBroadcastSettings).mockReturnValue([settings, vi.fn()]);
+});
 
 vi.mock("@blipit/broadcast/audio", () => ({
   createStadiumAudio: vi.fn(() => ({
@@ -42,21 +58,17 @@ it("unlocks on input, pauses in the background and removes all listeners on exit
   }
 });
 it("uses stadium effects, quiet crowd and live mute settings across matchups", () => {
-  const { result, rerender } = renderHook(
-    (id: string) => ({ audio: useBullpenSound(id), prefs: useBroadcastSettings() }),
-    { initialProps: "one" },
-  );
-  const park = result.current.audio.current!;
-  const [settings, update] = result.current.prefs;
-  expect(park.setVolume).toHaveBeenCalledWith("effects", effectiveVolume(settings, "effects"));
-  expect(park.setVolume).toHaveBeenCalledWith("crowd", effectiveVolume(settings, "crowd") * 0.22);
+  const { result, rerender } = renderHook(useBullpenSound, { initialProps: "one" });
+  const park = result.current.current!;
+  expect(park.setVolume).toHaveBeenCalledWith("effects", 0.4);
+  expect(park.setVolume).toHaveBeenCalledWith("crowd", 0.055);
   for (const channel of ["music", "booth", "pa"])
     expect(park.setVolume).toHaveBeenCalledWith(channel, 0);
-  act(() => update({ soundOff: true }));
+  vi.mocked(useBroadcastSettings).mockReturnValue([{ ...settings, soundOff: true }, vi.fn()]);
+  rerender("one");
   expect(park.setVolume).toHaveBeenCalledWith("effects", 0);
   expect(park.setVolume).toHaveBeenCalledWith("crowd", 0);
   rerender("two");
   expect(park.dispose).toHaveBeenCalledOnce();
-  expect(result.current.audio.current!.setVolume).toHaveBeenCalledWith("effects", 0);
-  act(() => update({ soundOff: settings.soundOff }));
+  expect(result.current.current!.setVolume).toHaveBeenCalledWith("effects", 0);
 });
