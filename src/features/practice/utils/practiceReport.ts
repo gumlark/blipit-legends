@@ -4,6 +4,8 @@ import { sendEvent } from "@shared/utils/analytics";
 import { type Speed } from "./ladder";
 
 export type Mode = "batting" | "pitching";
+/** Only a requested swing trial has a result. Ordinary sessions keep their existing fields. */
+export type SwingTrial = "active" | "fallback";
 export type Control = "touch" | "mouse" | "keyboard";
 /** What decides how high a swing goes: the flick itself, or one choice for every tap. */
 export type SwingChoice = "flick" | "tap_up" | "tap_straight" | "tap_down";
@@ -30,6 +32,7 @@ const TOLD: readonly (Told | "quiet")[] = ["quiet", "muted", "failed", "heard"];
  * only what was added since the last one, because a phone may end a hidden page without a word.
  */
 export class PracticeReport {
+  private readonly session: { mode: Mode; swing_trial?: SwingTrial };
   private counts = { ...NONE };
   private seconds = 0;
   private told = "";
@@ -38,10 +41,12 @@ export class PracticeReport {
   private readonly chosen = new Set<Choice>();
 
   constructor(
-    private readonly mode: Mode,
+    mode: Mode,
     private speed: Speed,
+    trial?: SwingTrial,
   ) {
-    sendEvent("practice_opened", { mode });
+    this.session = mode === "batting" && trial ? { mode, swing_trial: trial } : { mode };
+    sendEvent("practice_opened", this.session);
   }
 
   /** Time during which practice could be seen. */
@@ -54,13 +59,13 @@ export class PracticeReport {
     const told = `${swing} ${meters}`;
     if (this.told === told) return;
     this.told = told;
-    sendEvent("practice_controls", { mode: this.mode, control, side, swing, meters });
+    sendEvent("practice_controls", { ...this.session, control, side, swing, meters });
   }
 
   drew(control: Control, side: "left" | "right"): void {
     if (this.told) return;
     this.told = "draw";
-    sendEvent("practice_controls", { mode: this.mode, control, side });
+    sendEvent("practice_controls", { ...this.session, control, side });
   }
   pitched({ swung, touched }: { swung: boolean; touched: boolean }): void {
     this.counts.pitches += 1;
@@ -92,7 +97,7 @@ export class PracticeReport {
 
   send(): void {
     if (this.counts.pitches === 0) return;
-    const { mode, counts, speed, announcer } = this;
+    const { session, counts, speed, announcer } = this;
     const seconds = Math.round(this.seconds);
     // Nobody talks at pitching practice, so omit the batting settings.
     const batting: Record<string, string> = {
@@ -103,8 +108,11 @@ export class PracticeReport {
       shortcuts: this.chosen.has("shortcut") ? "used" : "none",
     };
     sendEvent("practice_played", {
-      ...{ mode, ...counts, speed, seconds },
-      ...(mode === "batting" ? batting : {}),
+      ...session,
+      ...counts,
+      speed,
+      seconds,
+      ...(session.mode === "batting" ? batting : {}),
     });
     this.chosen.clear();
     this.announcer = "quiet";

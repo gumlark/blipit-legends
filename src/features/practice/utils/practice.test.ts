@@ -208,6 +208,31 @@ describe("the reports", () => {
       ]);
     },
   );
+  it.each(["active", "fallback"] as const)(
+    "keeps the %s swing trial on each report across speeds",
+    (trial) => {
+      const report = new PracticeReport("batting", "slow", trial);
+      const mode = { mode: "batting", swing_trial: trial };
+      const controls = { control: "touch", side: "off", swing: "flick", meters: "on" } as const;
+      report.controlled(controls);
+      report.pitched({ swung: true, touched: false });
+      report.changeSpeed("medium");
+      report.pitched({ swung: true, touched: true });
+      report.send();
+      expect(sendEvent.mock.calls).toEqual([
+        ["practice_opened", mode],
+        ["practice_controls", { ...mode, ...controls }],
+        [
+          "practice_played",
+          expect.objectContaining({ ...mode, speed: "slow", swings: 1, contacts: 0 }),
+        ],
+        [
+          "practice_played",
+          expect.objectContaining({ ...mode, speed: "medium", swings: 1, contacts: 1 }),
+        ],
+      ]);
+    },
+  );
   it("hold only what is new, and one speed each", () => {
     const report = new PracticeReport("batting", "slow");
     report.send();

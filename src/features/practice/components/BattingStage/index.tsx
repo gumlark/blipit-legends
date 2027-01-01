@@ -35,7 +35,7 @@ import { armOf } from "../../utils/livePitch";
 import { inOneUniform } from "../../utils/matchup";
 import type { Hitter } from "../../utils/picks";
 import { chooseCall, familyAfter } from "../../utils/pitches";
-import type { Control } from "../../utils/practiceReport";
+import type { Control, SwingTrial } from "../../utils/practiceReport";
 import { keepProgress, type Landmark, type Progress } from "../../utils/progress";
 import { swingOf } from "../../utils/swingOf";
 import { boardOf, isFarthest, NOTHING, withResult, withSwing } from "../../utils/tally";
@@ -69,7 +69,7 @@ import { useBattingPicture } from "./useBattingPicture";
 
 interface Props {
   games: PracticeGames;
-  drill?: "active" | "fallback";
+  drill?: SwingTrial;
   looks: SavedLooks;
   /** The batter's team, whose ballpark it is and whose pitchers throw. */
   hitter: Hitter;
@@ -119,7 +119,7 @@ const BattingStage: React.FunctionComponent<Props> = ({
     ? null
     : lessonWords(lessonAt, { touches, flicks: settings.flicks });
   const speed = speedOf(settings.level);
-  const report = usePracticeReport("batting", speed);
+  const report = usePracticeReport("batting", speed, drill);
 
   const rung = `${settings.level} ${settings.climbs}`;
   const swungAt = React.useRef(rung);

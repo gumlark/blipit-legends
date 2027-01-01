@@ -772,6 +772,15 @@ describe("batting", () => {
   };
 
   const experimentalSwing = () => screen.getByRole("checkbox", { name: "Experimental swing" });
+  const expectTrialReports = (trial: "active" | "fallback") => {
+    const mode = { mode: "batting", swing_trial: trial };
+    expect(sendEvent).toHaveBeenCalledWith("practice_opened", mode);
+    expect(sendEvent).toHaveBeenCalledWith("practice_controls", expect.objectContaining(mode));
+    expect(sendEvent).toHaveBeenCalledWith(
+      "practice_played",
+      expect.objectContaining({ ...mode, swings: 1 }),
+    );
+  };
 
   it("starts a fresh experimental drill for one round and keeps the saved practice", async () => {
     open();
@@ -795,6 +804,7 @@ describe("batting", () => {
     expect(swings()).toBe("1");
     fireEvent.click(screen.getByTestId("practice-leave"));
     expect(experimentalSwing()).not.toBeChecked();
+    expectTrialReports("active");
     expect(localStorage.getItem("battingProgress")).toBe(saved);
     expect(screen.getByTestId("start-practice")).toHaveTextContent(/Go on: contact [01] of 1/);
     expect(screen.getByRole("button", { name: "Start over" })).toBeInTheDocument();
@@ -810,6 +820,7 @@ describe("batting", () => {
       swingOnce();
       expect(swings()).toBe("1");
       fireEvent.click(screen.getByTestId("practice-leave"));
+      expectTrialReports("fallback");
       expect(localStorage.getItem("battingProgress")).toBeNull();
     } finally {
       loader.mockRestore();
