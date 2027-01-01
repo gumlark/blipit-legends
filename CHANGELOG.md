@@ -2,6 +2,10 @@
 
 Every release of BlipIt Baseball Legends, newest first. Releases began in December 2026.
 
+## 4.6.0
+
+- On desktop, Chrome can offer to move your installed Legends app to legends.blipit.net. Back up or copy your games from blipit.net first because changing the app address leaves your saves there.
+
 ## 4.5.2
 
 - Walt now pronounces Verticopolis correctly before the game.
