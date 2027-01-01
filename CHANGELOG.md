@@ -2,6 +2,11 @@
 
 Every release of BlipIt Baseball Legends, newest first. Releases began in December 2026.
 
+## 4.9.1
+
+- WebGPU now shows the same distant fans as WebGL 2. Turn on Show FPS to see the longest gap between frames each second.
+- The 3D broadcast does less work when players come into close-up and prepares the backstop net before the first foul ball reaches it.
+
 ## 4.9.0
 
 - Pitching practice is in Beta and subject to change. Draw a pitch or hold and release Space to hit shrinking targets in the bullpen.
