@@ -10,6 +10,48 @@ beforeAll(async () => {
   await R.init();
 });
 
+// Both pairs start and finish outside the combined 40 cm width. Only the
+// first pair overlaps between the two sampled positions of the tick.
+it.each([0.38, 0.42])("uses the swept approach for fielders passing %f m apart", (gap) => {
+  const fielder = (id: string, x: number, z: number, vx: number): FielderNow => ({
+    id,
+    spot: id === "L" ? "LF" : "CF",
+    x,
+    z,
+    vx,
+    vz: 0,
+    speed: 8,
+    arm: 34,
+    ran: 0,
+    busyUntil: 0,
+    lunge: null,
+  });
+  const trunk = { core: 0.17, soft: 0.03, mass: 84 };
+  const left = fielder("L", 0.08, -40, 8);
+  const right = fielder("R", -0.08, -40 - gap, -8);
+  const hits = bump(
+    { jostle: (people, seconds) => jostle(R, people, seconds) },
+    [
+      { who: left, trunk },
+      { who: right, trunk },
+    ],
+    () => false,
+  );
+  if (gap < 0.4) {
+    expect(hits.map(({ who, by }) => [who.id, by])).toEqual([
+      ["L", "R"],
+      ["R", "L"],
+    ]);
+    expect(left.vz).toBeGreaterThan(0);
+    expect(right.vz).toBeLessThan(0);
+  } else {
+    expect(hits).toEqual([]);
+    expect([left.x, left.vx, left.vz, right.x, right.vx, right.vz]).toEqual([
+      0.08, 8, 0, -0.08, -8, 0,
+    ]);
+  }
+});
+
 // A wider runner starts compressing the soft layer sooner. Compare the first
 // engine tick at equal width, and both natural builds through separation.
 it.each(["mass only", "mass and width"])("the heavy runner loses less speed with %s", (which) => {

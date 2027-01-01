@@ -16,6 +16,7 @@ level: minor
 - After a throw from one knee, the fielder follows through past the planted knee without putting an arm through the leg.
 - When a fielder drops a catch on landing, he turns to pick up the ball at the end of the slide without jumping forward.
 - On a diving catch the fielder turns the forearm with the glove and keeps the pocket on the ball as he lands.
+- When two fielders cross between ticks, the game checks for contact all the way through the step.
 - Saved games keep their earlier plays and record when play continues with the new movement rules.
 - Fielders get under high line drives earlier and keep their feet apart when turning back for a throw at first.
 - The first baseman starts turning as he lowers a high catch. A pitcher reaching across the line to tag a runner eases back into his stride.

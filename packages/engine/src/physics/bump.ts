@@ -131,6 +131,24 @@ export const bump = (
     (p): GroundSpot => (isRunner(p) ? runnerSpot(p.who) : [p.who.x, p.who.z]),
   );
   const wide = people.map(({ trunk }) => trunk.core + trunk.soft);
+  const motion = people.map((p): GroundSpot => {
+    if (!isRunner(p)) return [p.who.vx, p.who.vz];
+    const [ux, uz] = headingOf(p.before);
+    const pace = settled(p.who) ? 0 : p.who.pace;
+    return [ux * pace + (p.who.aside?.vx ?? 0), uz * pace + (p.who.aside?.vz ?? 0)];
+  });
+  // Only cull pairs separated throughout the tick. Look back from the
+  // endpoints along the same velocities we pass to Rapier. The solver
+  // alone reports whether anybody was pushed and by whom.
+  const closeDuringTick = (a: number, b: number) => {
+    const dx = spots[a]![0] - spots[b]![0];
+    const dz = spots[a]![1] - spots[b]![1];
+    const vx = motion[a]![0] - motion[b]![0];
+    const vz = motion[a]![1] - motion[b]![1];
+    const square = vx * vx + vz * vz;
+    const back = square ? clamp((dx * vx + dz * vz) / square, 0, 1 / TICKS) : 0;
+    return hypot(dx - vx * back, dz - vz * back) <= wide[a]! + wide[b]!;
+  };
   const bumps: Bump[] = [];
   const done = new Set<number>();
   for (let i = 0; i < people.length; i++) {
@@ -141,19 +159,12 @@ export const bump = (
       for (let b = 0; b < people.length; b++) {
         if (group.includes(b) || done.has(b) || (isRunner(people[a]!) && isRunner(people[b]!)))
           continue;
-        if (hypot(spots[a]![0] - spots[b]![0], spots[a]![1] - spots[b]![1]) < wide[a]! + wide[b]!)
-          group.push(b);
+        if (closeDuringTick(a, b)) group.push(b);
       }
     if (group.length < 2) continue;
     group.sort((a, b) => a - b);
     for (const g of group) done.add(g);
-    const velocities = group.map((g): GroundSpot => {
-      const p = people[g]!;
-      if (!isRunner(p)) return [p.who.vx, p.who.vz];
-      const [ux, uz] = headingOf(p.before);
-      const pace = settled(p.who) ? 0 : p.who.pace;
-      return [ux * pace + (p.who.aside?.vx ?? 0), uz * pace + (p.who.aside?.vz ?? 0)];
-    });
+    const velocities = group.map((g) => motion[g]!);
     const starts = group.map(
       (g, k): GroundSpot => [
         spots[g]![0] - velocities[k]![0] / TICKS,
