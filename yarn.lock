@@ -2779,6 +2779,21 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@gumlark/blipit-components@patch:@gumlark/blipit-components@npm%3A0.13.2#~/.yarn/patches/blipit-components-staging.patch":
+  version: 0.13.2
+  resolution: "@gumlark/blipit-components@patch:@gumlark/blipit-components@npm%3A0.13.2#~/.yarn/patches/blipit-components-staging.patch::version=0.13.2&hash=703ff7"
+  peerDependencies:
+    react: ">=18 <20"
+    styled-components: ^6.3.10
+  peerDependenciesMeta:
+    react:
+      optional: true
+    styled-components:
+      optional: true
+  checksum: 10c0/d32c07ded33c423f1d8d73f59e80038409574e63909bedaf7f4cb78a934009087283cf11c54af3d02c4fa6905917297571858757ed5282122f82a0f6b07e5716
+  languageName: node
+  linkType: hard
+
 "@gumlark/blipit-config@npm:0.13.2":
   version: 0.13.2
   resolution: "@gumlark/blipit-config@npm:0.13.2"
@@ -5810,7 +5825,7 @@ __metadata:
     "@dnd-kit/utilities": "npm:^3.2.2"
     "@fontsource-variable/inter": "npm:^5.2.8"
     "@fontsource/barlow-condensed": "npm:^5.2.5"
-    "@gumlark/blipit-components": "npm:0.13.2"
+    "@gumlark/blipit-components": "patch:@gumlark/blipit-components@npm%3A0.13.2#~/.yarn/patches/blipit-components-staging.patch"
     "@gumlark/blipit-config": "npm:0.13.2"
     "@gumlark/blipit-core": "npm:0.13.2"
     "@gumlark/blipit-physics": "npm:0.13.2"
