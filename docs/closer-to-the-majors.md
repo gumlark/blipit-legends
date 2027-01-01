@@ -317,6 +317,62 @@ A separate fixed example isolates the forecast. Use a stationary cutoff man at (
 
 Test a projection to the receiving glove using the observed flight and the named cutoff man’s position, reach and readiness. Check an overthrow, a receiver who cannot make the catch and identical visible paths with different futures. Do not read a future catch from the simulation. Keep the first decision change separate. Verify the setup and rerun only the candidate on the same six development leagues. Report the costs alongside any gain before deciding whether to keep the forecast.
 
+#### Cutoff forecast results
+
+**Development only.** [16c9107b7](https://github.com/gumlark/blipit-legends/commit/16c9107b71e35952c87f873791b5c5ceace55fe1) estimates when a throw can reach a named receiver’s glove. The [runner’s read](../packages/engine/src/brains/view.ts) uses the projected flight from the visible part of the throw. It looks for the first future tick before ground contact when the ready fielder can make a standing catch at his current position. No early credit for a ball beyond his reach or a skidding receiver. Throws directly to a base, the actual catch, transfer, throw speed, umpire and scorer are unchanged.
+
+The [fixed relay test](../packages/engine/src/brains/tracking.integration.test.ts) failed on the prior code. On tick 57 the new projection left 2.489 seconds to third. With the ball held on tick 58 it left 2.449 seconds. The residual shift in the margin fell from 0.387 seconds to 0.020 seconds, one tick. At two, four and six metres past second the runner chose to retreat on both reads. At eight and ten metres the runner continued on both. A high throw and a busy fielder did not get the early catch. Changing the unseen future, including the actual arrival time, left the read and decision unchanged.
+
+The compiled difference from 262e29d77 was limited to the forecast and the revision label. The digest and all effective matchup hashes matched again. Compare the six complete blocks from 262e29d77 and 16c9107b7 with [the same reporter](#repeat-the-comparison). Both had the same provisional engine number. The 204 identical summaries exclude only the revision. Read the turns separately because the summaries omit changes in intent.
+
+| Build      | Outs | At second | Open | Fast turn |  Go | Past halfway | Touch third | Triple | Out near second | Out near third | Pull up |
+| ---------- | ---: | --------: | ---: | --------: | --: | -----------: | ----------: | -----: | --------------: | -------------: | ------: |
+| Start only |    0 |       408 |  343 |       231 |  47 |           44 |          44 |     32 |               0 |              0 |       3 |
+| Start only |    1 |       407 |  322 |       220 |  63 |           53 |          52 |     35 |               6 |              1 |       4 |
+| Start only |    2 |       395 |  319 |       242 |  46 |           45 |          44 |     36 |               0 |              0 |       2 |
+| Relay      |    0 |       412 |  347 |       232 |  37 |           36 |          36 |     22 |               0 |              0 |       1 |
+| Relay      |    1 |       408 |  323 |       217 |  52 |           52 |          52 |     33 |               0 |              0 |       0 |
+| Relay      |    2 |       400 |  306 |       230 |  41 |           41 |          40 |     32 |               0 |              0 |       1 |
+
+The first differing turn record in each game, ignoring the forecast margin itself, gave 48 cases. For 29 of them the batter changed from going to holding. Each matched on the first fielder, outs, second-base touch tick, fast read tick, position on the bag and required margin. The old time to spare cleared that margin and the revised one did not. The ball was heading to the second baseman in 27 cases and the shortstop in two. There were 11 with nobody out, 12 with one out and six with two outs. The other 19 first differences showed no change from holding. One of those did not match on the observed setup at second. Later plays can diverge for reasons other than the batter’s choice.
+
+Among the 29 changed starts, 16 triples became doubles, six runners who had pulled up stayed put, and the seven who had been tagged now held their doubles. In the seven tag cases the estimate of time to spare fell by 0.181 to 0.451 seconds. This fixes the sudden reversal in the examples, but the new willingness to take a risk needs review.
+
+**No batter was tagged between second and third after deciding to go.** Across the 976 unblocked chances, 130 hitters tried, 129 reached halfway and 128 touched third. Of the touches, 87 were triples, 18 doubles, 17 errors and six singles. The official triples matched the observed three credited bases. Of those, 59 were fielded first in right, 14 in center and 14 in left. All 88 who advanced while a throw was en route to a named fielder reached third, compared with 104 of 118 before the change. These are selected attempts. The sample cannot tell us that runners are making realistic mistakes. Check whether they are now too cautious. The two remaining pull-ups included one runner who traveled almost to third.
+
+| Seeds   | #1000 triples | Start only triples | Relay triples | Run change per team | Start only tags | Relay tags |
+| ------- | ------------: | -----------------: | ------------: | ------------------: | --------------: | ---------: |
+| 1–40    |             9 |                 19 |            16 |              0.0250 |               0 |          0 |
+| 41–80   |            10 |                 19 |            13 |              0.1000 |               2 |          0 |
+| 81–120  |            16 |                 18 |            15 |              0.0250 |               1 |          0 |
+| 121–160 |            15 |                 21 |            18 |              0.1250 |               3 |          0 |
+| 161–200 |            21 |                 14 |            13 |              0.1000 |               0 |          0 |
+| 201–240 |            15 |                 12 |            12 |              0.0500 |               1 |          0 |
+
+The relay column includes the initial decision change. The difference subtracts 262e29d77 from 16c9107b7, with the same six-league jackknife and omission ranges. The reference is still the verified #1000 build. Rate differences are in percentage points.
+
+| Measure        |  #1000 | Start only |  Relay | Change from start only | Approx. 95% interval |    Omit one league |
+| -------------- | -----: | ---------: | -----: | ---------------------: | -------------------: | -----------------: |
+| Runs / team    |  4.625 |      4.521 |  4.592 |                 +0.071 |     +0.036 to +0.105 |   +0.060 to +0.080 |
+| Triples / team | 0.1792 |     0.2146 | 0.1812 |                -0.0333 |   -0.0540 to -0.0127 | -0.0400 to -0.0250 |
+| Doubles / team |  2.058 |      1.931 |  1.971 |                 +0.040 |     +0.001 to +0.078 |   +0.022 to +0.050 |
+| HR / team      |  1.090 |      1.054 |  1.060 |                 +0.006 |     -0.010 to +0.023 |    0.000 to +0.012 |
+| XBH / team     |  3.327 |      3.200 |  3.212 |                 +0.012 |     -0.043 to +0.068 |   -0.015 to +0.022 |
+| Run SD         |  2.900 |      2.884 |  2.850 |                 -0.034 |     -0.164 to +0.095 |   -0.070 to +0.025 |
+| One-run games  | 38.75% |     33.33% | 33.33% |                   0.00 |       -1.27 to +1.27 |     -0.50 to +0.50 |
+| Wins by 5+     | 19.17% |     24.58% | 24.58% |                   0.00 |       -1.27 to +1.27 |     -0.50 to +0.50 |
+| Extra innings  | 10.42% |      9.17% |  9.17% |                   0.00 |       -1.79 to +1.79 |     -0.50 to +0.50 |
+| Hard contact   | 30.62% |     28.67% | 28.66% |                 -0.005 |       -0.14 to +0.13 |     -0.05 to +0.04 |
+| K / PA         | 21.45% |     20.23% | 20.15% |                  -0.09 |       -0.20 to +0.03 |     -0.14 to -0.06 |
+| BB / PA        |  8.73% |      8.97% |  9.02% |                  +0.05 |       -0.04 to +0.15 |     +0.03 to +0.08 |
+| SLG            | 0.4220 |     0.4192 | 0.4196 |                +0.0004 |   -0.0025 to +0.0033 | -0.0009 to +0.0012 |
+
+Across 480 team-games there were 87 triples, down from 103 and close to the 86 on the reference. The paired difference from the reference was +0.002 per team (approximate 95% interval −0.051 to +0.055). The 2022–26 Retrosheet rate still implies only about 66. The drop from 103 came with 19 more doubles and three more homers. The resulting 946 doubles, 87 triples and 509 homers total 1,542 extra-base hits. The 2,204 runs increased scoring in every league from the previous draft, farther from MLB’s 4.444 per team, and narrowed the overall spread. One-run games, wins by five or more and extras held at 80, 59 and 22. League counts moved in both directions.
+
+The 18,534 plate appearances included 3,734 strikeouts and 1,672 walks. The 8,192 misses in 30,845 non-bunt swings included 2,308/9,744 four-seamers, 940/5,469 sinkers, 611/2,405 cutters, 798/2,654 curves, 2,282/6,695 sliders, 896/2,795 changeups and 357/1,083 splitters. The same raw bands still missed as in the initial turn result. No threshold changed.
+
+The combined branch passed 132 focused engine checks, 35 broadcast checks and seven adapter checks. [Draft CI](https://github.com/gumlark/blipit-legends/actions/runs/53157453678) passed build, types and 8,511 unit tests. [Lint](https://github.com/gumlark/blipit-legends/actions/runs/53157453694) passed too. Full integration, visual and played-game review remain open. After gameplay #880 lands on `next`, recheck the timing of glove contact and exchange, actual turns and collisions, rating variation and manager aggression. Compare tag risk and holds separately from triple credit before freezing anything. Keep all reserved outcomes sealed.
+
 ### Development on the merged engine
 
 The first 40 games on [next](https://github.com/gumlark/blipit-legends/commit/be07b88b8297741993461531fb22958e5195d7f4), [the initial rebase](https://github.com/gumlark/blipit-legends/commit/6b07db2ca0bef37feacde92b676e0b25b4b5ff3c) and [the revised read](https://github.com/gumlark/blipit-legends/commit/bba1857c201e1cc0c930d83e7b78844763bf680a) used full app physics with tracks off. Use the export commands below with the corresponding revision and `1 40 original`. The input digest was `ad112c552191…` on all three. For the third run, the first two exports were reused after verifying their revisions, sums and game inputs. The same eight distinct rosters supplied different batting orders and defenses and 40 distinct starters. The original schedule has 40 distinct seeds and ordered fixtures, 28 pairs, 12 reverse fixtures and four repeat starter matchups. The exports agreed on every seed and setup hash. Counts below cover 40 games, 80 team scores and the displayed opportunities. With one league there is no independent league-level interval. Keep these results out of validation.
