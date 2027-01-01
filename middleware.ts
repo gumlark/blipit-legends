@@ -1,17 +1,22 @@
-import { legends, manifestFile, original } from "./src/shared/utils/migrationManifest";
+import { manifestPaths, migrationSite } from "./src/shared/utils/migrationManifest";
 
 export const config = {
-  matcher: ["/manifest.webmanifest", "/.well-known/web-app-origin-association", "/installwebapp"],
+  matcher: [
+    "/staging.webmanifest",
+    "/manifest.webmanifest",
+    "/.well-known/web-app-origin-association",
+    "/installwebapp",
+  ],
 };
 
 export default function middleware(request: Request): Response {
   const url = new URL(request.url);
-  const file = manifestFile(url.origin);
-  if (!file) return new Response(null, { headers: { "x-middleware-next": "1" } });
+  const site = migrationSite(url.origin);
+  if (!site) return new Response(null, { headers: { "x-middleware-next": "1" } });
   const headers = { "Cache-Control": "no-store" };
   if (url.pathname === "/installwebapp") {
     return new Response(
-      '<html><head><link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials"></head></html>',
+      `<html><head><link rel="manifest" href="/${site.manifest}" crossorigin="use-credentials"></head></html>`,
       {
         headers: {
           ...headers,
@@ -22,12 +27,12 @@ export default function middleware(request: Request): Response {
     );
   }
   if (url.pathname === "/.well-known/web-app-origin-association") {
-    if (url.origin !== original) return new Response(null, { status: 404, headers });
-    return Response.json({ [legends + "/"]: { allow_migration: true } }, { headers });
+    if (!site.source) return new Response(null, { status: 404, headers });
+    return Response.json({ [site.pair.to + "/"]: { allow_migration: true } }, { headers });
   }
-  if (url.pathname === "/manifest.webmanifest") {
+  if (manifestPaths(url.origin).includes(url.pathname.slice(1))) {
     return new Response(null, {
-      headers: { ...headers, "x-middleware-rewrite": new URL("/" + file, url).href },
+      headers: { ...headers, "x-middleware-rewrite": new URL("/" + site.file, url).href },
     });
   }
   return new Response(null, { headers: { "x-middleware-next": "1" } });

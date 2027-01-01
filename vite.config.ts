@@ -17,7 +17,7 @@ import { buildStamp } from "./scripts/buildStamp";
 import { LONG_WITHOUT_CONTEXT, LongestFirst } from "./scripts/longestFirst";
 import { releasesIn } from "./scripts/release";
 
-import { migrationManifests } from "./src/shared/utils/migrationManifest";
+import { migrationManifests, variantFiles } from "./src/shared/utils/migrationManifest";
 
 // Vite puts these into the game's code and into index.html.
 process.env.VITE_APP_VERSION = buildStamp.version;
@@ -139,7 +139,10 @@ export default defineConfig(({ mode }) => ({
         const base = JSON.parse(
           readFileSync(path.resolve(__dirname, "public/manifest.webmanifest"), "utf8"),
         );
-        for (const [fileName, manifest] of Object.entries(migrationManifests(base))) {
+        const staging = JSON.parse(
+          readFileSync(path.resolve(__dirname, "public/staging.webmanifest"), "utf8"),
+        );
+        for (const [fileName, manifest] of Object.entries(migrationManifests(base, staging))) {
           this.emitFile({ type: "asset", fileName, source: JSON.stringify(manifest) });
         }
       },
@@ -184,8 +187,7 @@ export default defineConfig(({ mode }) => ({
           "images/**",
           "manifest.webmanifest",
           "staging.webmanifest",
-          "original.webmanifest",
-          "legends.webmanifest",
+          ...variantFiles,
           "help/pagefind/**",
         ],
         globIgnores: [

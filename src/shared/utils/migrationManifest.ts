@@ -1,36 +1,70 @@
-export const original = "https://blipit.net";
-export const legends = "https://legends.blipit.net";
+const pairs = [
+  { from: "https://blipit.net", to: "https://legends.blipit.net", prefix: "" },
+  {
+    from: "https://staging.blipit.net",
+    to: "https://staging.legends.blipit.net",
+    prefix: "stage-",
+  },
+] as const;
 
-export function manifestFile(origin: string) {
-  if (origin === original) return "original.webmanifest";
-  if (origin === legends) return "legends.webmanifest";
-  return null;
-}
-
-/** Both installs keep the same icons, scope, launch URL and root-relative identity. */
-export function migrationManifests(base: object) {
+export function migrationSite(origin: string) {
+  const pair = pairs.find(({ from, to }) => origin === from || origin === to);
+  if (!pair) return null;
+  const source = origin === pair.from;
   return {
-    "original.webmanifest": {
-      ...base,
-      migrate_to: { id: legends + "/", install_url: legends + "/installwebapp" },
-    },
-    "legends.webmanifest": {
-      ...base,
-      migrate_from: [
-        { id: original + "/", install_url: original + "/installwebapp", behavior: "suggest" },
-      ],
-    },
+    pair,
+    source,
+    file: pair.prefix + (source ? "original" : "legends") + ".webmanifest",
+    // The staging game switches the destination's manifest after the HTML loads.
+    manifest: pair.prefix && !source ? "staging.webmanifest" : "manifest.webmanifest",
   };
 }
 
-/** The cache key must track the revision of the file actually served on this host. */
+export const variantFiles = pairs.flatMap(({ from, to }) => [
+  migrationSite(from)!.file,
+  migrationSite(to)!.file,
+]);
+
+/** Preserve each game's existing launch identity and keep related apps in the same pair. */
+export function migrationManifests(live: object, staging: object) {
+  const files: Record<string, object> = {};
+  for (const { from, to, prefix } of pairs) {
+    const origin = migrationSite(from)!;
+    const destination = migrationSite(to)!;
+    const related = [from, to].map((site) => ({
+      platform: "webapp",
+      url: site + "/" + migrationSite(site)!.manifest,
+    }));
+    files[origin.file] = {
+      ...live,
+      related_applications: related,
+      migrate_to: { id: to + "/", install_url: to + "/installwebapp" },
+    };
+    files[destination.file] = {
+      ...(prefix ? staging : live),
+      related_applications: related,
+      migrate_from: [{ id: from + "/", install_url: from + "/installwebapp", behavior: "suggest" }],
+    };
+  }
+  return files;
+}
+
+export function manifestPaths(origin: string) {
+  const site = migrationSite(origin);
+  if (!site) return [];
+  return site.pair.prefix
+    ? ["manifest.webmanifest", "staging.webmanifest"]
+    : ["manifest.webmanifest"];
+}
+
+/** Use the generated file's revision for every URL an installed app on this host may request. */
 export function manifestEntries<T extends { url: string }>(origin: string, entries: T[]): T[] {
-  const selected = manifestFile(origin);
+  const site = migrationSite(origin);
+  const paths = manifestPaths(origin);
   return entries.flatMap((entry) => {
     const path = new URL(entry.url, origin).pathname.slice(1);
-    if (path === selected) return [{ ...entry, url: "manifest.webmanifest" }];
-    if (path === "original.webmanifest" || path === "legends.webmanifest") return [];
-    if (selected && path === "manifest.webmanifest") return [];
+    if (path === site?.file) return paths.map((url) => ({ ...entry, url }));
+    if (variantFiles.includes(path) || paths.includes(path)) return [];
     return [entry];
   });
 }
