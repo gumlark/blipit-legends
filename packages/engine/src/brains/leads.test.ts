@@ -111,3 +111,25 @@ it("accounts for the tag at third when rounding second at speed", () => {
   const blocked = { ...runner, id: "lead", from: 3 as const, touched: 3 as const, along: 3 * LEG };
   expect(race(batter, ground, -0.05)({ runners: [blocked, batter] })).toBe("hold");
 });
+
+it.each([0, 2])(
+  "protects the double with %i outs while the hitter can still stop on second",
+  (outs) => {
+    vi.mocked(isOnBag).mockReturnValue(true);
+    const batter: Runner = { ...runner, from: 0, along: 2 * LEG, pace: 7 };
+    // The intent to reach second is still on the board on the tick the batter touches it.
+    const intents: FieldView["intents"] = { runner: { do: "advance" } };
+    const close = race(batter, ground, 0.15);
+    expect(close({ outs, intents })).toBe("hold");
+    expect(close({ outs: 1, intents })).toBe("advance");
+    expect(close({ outs, intents, dares: 0.12 })).toBe("advance");
+    expect(race(batter, ground, 0.35)({ outs, intents })).toBe("advance");
+  },
+);
+
+it.each([0, 2])("still counts the tag once past second with %i outs", (outs) => {
+  const batter: Runner = { ...runner, from: 0, along: 2 * LEG + 6, pace: 7 };
+  const intents: FieldView["intents"] = { runner: { do: "advance" } };
+  expect(race(batter, ground, 0)({ outs, intents })).toBe("advance");
+  expect(race(batter, ground, -0.35)({ outs, intents })).toBe("retreat");
+});

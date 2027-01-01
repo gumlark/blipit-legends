@@ -120,7 +120,11 @@ export const runnerBrain = (
         };
   if (me.from === 3 && !careful && !view.caught && pairs && upMiddle)
     return go(Math.max(likely, 0.95));
-  const need = daylight(view, me, next) - view.dares - (rounding ? TAG : 0);
+  // Don't risk the first or last out at third on the strength of a slow tag.
+  // Once off second, the same close play can be safer than turning back.
+  const atSecond = home && Math.round(me.along / LEG) === 2;
+  const countTag = rounding && (!atSecond || view.outs === 1);
+  const need = daylight(view, me, next) - view.dares - (countTag ? TAG : 0);
   if (home) {
     if (careful || blocked || spare <= need) return STAY;
     return go();

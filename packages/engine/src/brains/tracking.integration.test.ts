@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { BallPath } from "../contract";
-import { LEG } from "../physics";
+import { LEG, roundBag } from "../physics";
 import { diceFor } from "../random";
 import type { PlayFact } from "../referee";
 import { createGame } from "../steps";
@@ -253,6 +253,45 @@ describe("the race to a bag", () => {
     };
     expect([0.05, 0.15, 0.35].map((spare) => goes(1, spare))).toEqual([false, true, true]);
     expect([0.05, 0.15, 0.35].map((spare) => goes(0, spare))).toEqual([false, false, true]);
+  });
+
+  it("protects second against a close relay from right without calling back a committed runner", () => {
+    const right = play.fielders.find((f) => f.spot === "RF")!;
+    const fielders = play.fielders.map((f) => (f === right ? { ...f, x: 36, z: -76, arm: 38 } : f));
+    const batter = {
+      ...play.runners.find((r) => r.from === 0)!,
+      touched: 2 as const,
+      starts: 0,
+      speed: 7.6,
+      quick: 1,
+    };
+    // Two readings of the same play, 0.4 seconds and three metres apart.
+    const readTurn = (outs: number, underway: boolean) => {
+      const runner = {
+        ...batter,
+        along: 2 * LEG + (underway ? 3 : 0),
+        pace: underway ? batter.speed : roundBag(batter.speed),
+      };
+      const now = view({
+        tick: underway ? 120 : 100,
+        outs,
+        ball: { mode: "held", by: right.id, since: 100 },
+        fielders,
+        runners: [runner],
+        intents: { [runner.id]: { do: "advance" } },
+      });
+      const read = readPlay(now);
+      expect(read.relay?.id).toBe(fielders.find((f) => f.spot === "2B")!.id);
+      const spare = read.ballTo(3) - runnerTo(now, runner, 3);
+      expect(spare).toBeGreaterThan(0.05);
+      expect(spare).toBeLessThan(0.1);
+      return runnerBrain(now, read, runner.id).do;
+    };
+    expect(readTurn(1, false)).toBe("advance");
+    for (const outs of [0, 2]) {
+      expect(readTurn(outs, true)).toBe("advance");
+      expect(readTurn(outs, false)).toBe("hold");
+    }
   });
 
   it("counts the thrower's windup, which only starts once he has turned", () => {
