@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import type { FielderNow, RunnerNow } from "../contract";
 import type { BatPhysics } from "./batPhysics";
-import { anyNear, bump, runnerSpot, sidestep, trunkOf } from "./bump";
+import { anyNear, bump, headingOf, runnerSpot, sidestep, trunkOf } from "./bump";
 import { distance, LEG, onPath } from "./field";
 
 // Supply a fixed reply so this test measures how the engine handles it.
@@ -92,6 +92,40 @@ describe("a runner and a fielder who meet", () => {
     expect(Math.hypot(...input.velocity)).toBeCloseTo(8, 8);
     expect(r.along).toBe(2 * LEG);
   });
+  it.each([true, false])(
+    "keeps one forward velocity through first (measured start: %s)",
+    (measured) => {
+      const before = LEG - 0.4;
+      const r = { ...runner(before + 0.16), from: 0 as const };
+      const start = onPath(before);
+      const f = beside(before, 0);
+      const [ux, uz] = headingOf(before);
+      const solve = vi.fn<Solve>(
+        (): ReturnType<Solve> => [
+          { at: [f.x, f.z], velocity: [0, 0], by: 1 },
+          { at: [...onPath(before + 0.14)], velocity: [6 * ux, 6 * uz], by: 0 },
+        ],
+      );
+      bump(
+        { jostle: solve },
+        [
+          { who: f, trunk: trunkOf() },
+          { who: r, trunk: trunkOf(), before, ...(measured && { start }) },
+        ],
+        () => true,
+      );
+      const input = solve.mock.calls[0]![0][1]!;
+      expect(input.plant).toBeUndefined();
+      expect(distance(input.at, start)).toBeLessThan(1e-8);
+      expect(Math.hypot(...input.velocity)).toBeCloseTo(8, 8);
+      expect(r.touched).toBe(1);
+      expect(r.along).toBeCloseTo(before + 0.16, 8);
+      expect(distance(runnerSpot(r), onPath(before + 0.14))).toBeLessThan(1e-8);
+      expect(r.pace).toBeCloseTo(6, 8);
+      expect(Math.hypot(r.aside!.vx, r.aside!.vz)).toBeLessThan(1e-8);
+    },
+  );
+
   it("keeps the retouch destination below a retreating runner after a shove", () => {
     const before = 1.8 * LEG;
     const r = { ...runner(before - 0.12), mustReturn: true, touched: 2 as const, pace: -6 };

@@ -350,14 +350,9 @@ const peopleMeet = (
       movingUntil: clock?.arrivals.find((a) => a.runner === who)?.when,
     })),
   ];
-  // Keep path progress at a plant. The deflection still moves the shoe,
-  // so check its actual contact after the solver has run.
-  const pushed = bump(
-    hands.physics,
-    people,
-    (r) => isOnBag(r.along) || crossingFirst(r),
-    hands.weather?.park,
-  );
+  // A shoe crossing the near edge of first has earned the base but the
+  // runner is still moving. Only a plant stops the approach.
+  const pushed = bump(hands.physics, people, (r) => isOnBag(r.along), hands.weather?.park);
   for (const { who, change, push, by } of pushed) {
     const last = who.pushed && who.pushed.tick >= play.tick - 2 ? who.pushed : null;
     const since = last?.since ?? play.tick;

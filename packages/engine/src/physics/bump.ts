@@ -11,8 +11,9 @@ import { TICKS } from "./ball";
 import type { BatPhysics } from "./batPhysics";
 import { LEG, onPath } from "./field";
 import { CLEAR } from "./giveWay";
+import { roundBag } from "./move";
 import { insidePark, wallForContact } from "./park";
-import { slidePoint } from "./slide";
+import { crossingFirst, slidePoint } from "./slide";
 
 /** Somebody's trunk from above, for when he runs into somebody. */
 export interface Trunk {
@@ -130,7 +131,7 @@ const isRunner = (p: Person): p is Extract<Person, { before: number }> => "befor
 export const bump = (
   physics: Pick<BatPhysics, "jostle">,
   people: readonly Person[],
-  settled: (r: RunnerNow) => boolean,
+  onBag: (r: RunnerNow) => boolean,
   park?: Ballpark,
 ): Bump[] => {
   if (!physics.jostle) return [];
@@ -150,7 +151,7 @@ export const bump = (
       return [(spots[i]![0] - p.start[0]) * scale, (spots[i]![1] - p.start[1]) * scale];
     }
     const [ux, uz] = headingOf(p.before);
-    const pace = settled(p.who) ? 0 : p.who.pace;
+    const pace = onBag(p.who) && !crossingFirst(p.who, p.before) ? 0 : p.who.pace;
     return [ux * pace + (p.who.aside?.vx ?? 0), uz * pace + (p.who.aside?.vz ?? 0)];
   });
   // Only cull pairs separated throughout the tick. Look back from the
@@ -233,15 +234,21 @@ export const bump = (
       }
       const r = p.who;
       const [ux, uz] = headingOf(p.before);
-      if (!settled(r)) {
+      const through = crossingFirst(r, p.before);
+      const stopped = onBag(r) && !through;
+      // Keep a credited first without snapping the runner to the centre.
+      // The offset records displacement from that stride, including a shove.
+      if (!stopped && !through) {
         const leg = Math.floor(p.before / LEG) * LEG;
         const gone = (at[0] - starts[k]![0]) * ux + (at[1] - starts[k]![1]) * uz;
         const backTo = r.mustReturn ? r.from : r.touched;
         r.along = clamp(p.before + gone, Math.max(leg, backTo * LEG), leg + LEG - 0.001);
-        r.pace = clamp(vx * ux + vz * uz, -r.speed, r.speed);
       }
+      // Forward motion goes into pace once. Only the residual velocity
+      // should carry over to the next sidestep.
+      const pace = stopped ? 0 : clamp(vx * ux + vz * uz, through ? 0 : -r.speed, r.speed);
+      if (!stopped) r.pace = through && r.along === LEG ? roundBag(pace, r.quick) : pace;
       const line = onPath(Math.min(r.along, 4 * LEG));
-      const pace = settled(r) ? 0 : r.pace;
       r.aside = {
         x: at[0] - line[0],
         z: at[1] - line[1],

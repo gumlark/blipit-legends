@@ -98,6 +98,52 @@ it.each([0.397, 0.401])("checks the final stride before a plant, with %f m clear
   else expect(r.aside).toBeUndefined();
 });
 
+it.each([0.397, 0.401])("moves through first past a fielder %f m to the side", (gap) => {
+  const before = LEG - 0.4;
+  const [x, z] = onPath(before + 0.08);
+  const [ux, uz] = headingOf(before);
+  const f: FielderNow = {
+    id: "1B",
+    spot: "1B",
+    x: x - uz * gap,
+    z: z + ux * gap,
+    vx: 0,
+    vz: 0,
+    speed: 8,
+    arm: 34,
+    ran: 0,
+    busyUntil: 0,
+    lunge: null,
+  };
+  const r: RunnerNow = {
+    id: "B",
+    from: 0,
+    touched: 1,
+    along: before + 0.16,
+    pace: 8,
+    speed: 8,
+    starts: 0,
+    mustReturn: false,
+    done: null,
+  };
+  const hits = bump(
+    { jostle: (people, seconds) => jostle(R, people, seconds) },
+    [
+      { who: f, trunk: trunkOf() },
+      { who: r, trunk: trunkOf(), before, start: onPath(before) },
+    ],
+    () => true,
+  );
+  expect(hits.map((h) => h.who.id)).toEqual(gap < 0.4 ? ["1B", "B"] : []);
+  expect(r.touched).toBe(1);
+  expect(r.along).toBeCloseTo(before + 0.16, 8);
+  if (gap < 0.4) {
+    expect(Math.hypot(f.vx, f.vz)).toBeGreaterThan(0);
+    expect(r.pace + f.vx * ux + f.vz * uz).toBeCloseTo(8, 4);
+    expect(r.aside!.vx * ux + r.aside!.vz * uz).toBeCloseTo(0, 5);
+  } else expect(r.aside).toBeUndefined();
+});
+
 // A wider runner starts compressing the soft layer sooner. Compare the first
 // engine tick at equal width, and both natural builds through separation.
 it.each(["mass only", "mass and width"])("the heavy runner loses less speed with %s", (which) => {
