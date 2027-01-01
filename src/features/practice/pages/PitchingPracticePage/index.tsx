@@ -39,6 +39,7 @@ import {
   Setup,
 } from "../BattingPracticePage/styles";
 import Bullpen from "./Bullpen";
+import { Role } from "./styles";
 
 const PLACE = { leadsTo: "home", attendance: { seed: 27, share: 0.03 } } as const;
 
@@ -212,20 +213,12 @@ export default function PitchingPracticePage() {
               </Choices>
               {hitter && (
                 <Choices>
-                  <PlayBallButton
-                    type="button"
-                    aria-pressed={!batting}
-                    onClick={() => setEditHitter(false)}
-                  >
+                  <Role type="button" aria-pressed={!batting} onClick={() => setEditHitter(false)}>
                     Pitcher · {pitcher.name}
-                  </PlayBallButton>
-                  <PlayBallButton
-                    type="button"
-                    aria-pressed={batting}
-                    onClick={() => setEditHitter(true)}
-                  >
+                  </Role>
+                  <Role type="button" aria-pressed={batting} onClick={() => setEditHitter(true)}>
                     Hitter · {hitter.name}
-                  </PlayBallButton>
+                  </Role>
                 </Choices>
               )}
               <p>

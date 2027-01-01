@@ -1,6 +1,24 @@
 import { mq } from "@shared/utils/mediaQueries";
 import styled from "styled-components";
 
+export const Role = styled.button`
+  min-height: 44px;
+  padding: 0.55rem;
+  border-radius: 0.65rem;
+  font: inherit;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+  color: ${({ theme }) => theme.colors.textBody};
+  background: ${({ theme }) => theme.colors.bgSurface};
+  border: 1px solid currentColor;
+  &[aria-pressed="true"] {
+    color: ${({ theme }) => theme.colors.btnPrimaryText};
+    background: ${({ theme }) => theme.colors.accentPrimary};
+    border-color: transparent;
+    font-weight: 700;
+  }
+`;
+
 export const Court = styled.main<{ $left: boolean }>`
   display: flex;
   flex-direction: ${({ $left }) => ($left ? "row-reverse" : "row")};
@@ -15,15 +33,26 @@ export const Court = styled.main<{ $left: boolean }>`
     place-items: center;
     grid-template-rows: minmax(0, 1fr);
     grid-template-columns: minmax(0, 1fr);
-    position: relative; overflow:hidden; background:#101a28;
+    position: relative;
+    overflow: hidden;
+    background: #101a28;
     min-height: 270px;
   }
-  >div >canvas, >div >svg {position:absolute;inset:0;width:100%;height:100%;}
-  >div >[role="alert"] {position:relative;z-index:2;}
-  >div >svg {
+  > div > canvas,
+  > div > svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+  > div > [role="alert"] {
+    position: relative;
+    z-index: 2;
+  }
+  > div > svg {
     display: block;
     touch-action: none;
-    filter:drop-shadow(0 1px 2px #08192c);
+    filter: drop-shadow(0 1px 2px #08192c);
     user-select: none;
     width: 100%;
     height: 100%;
