@@ -90,13 +90,13 @@ function RendererTrial() {
           onChange={(event) => chooseWebGPU(event.target.value === "webgpu")}
         >
           <option value="webgl">WebGL 2</option>
-          <option value="webgpu">Try WebGPU</option>
+          <option value="webgpu">Try WebGPU (beta)</option>
         </SelectBox>
       </PictureField>
       <Note id={hint}>
         {available
-          ? "For Exhibition TV and batting practice until reload. If WebGPU fails, the picture returns to WebGL 2. On phones, start with Low."
-          : "WebGPU is unavailable in this browser or connection."}
+          ? "WebGPU is in beta and may stutter or fail on some devices. Try it in Exhibition TV or batting practice. WebGL 2 is the default and returns on failure or reload."
+          : "WebGPU (beta) is unavailable in this browser or connection. WebGL 2 is the default."}
       </Note>
     </>
   );

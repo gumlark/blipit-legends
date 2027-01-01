@@ -48,6 +48,14 @@ it("accepts picture preferences before Automatic has measured a scene", () => {
   expect(change).toHaveBeenLastCalledWith({ renderScale: 75 });
 });
 
+it("explains the beta and recovery before a player selects WebGPU", () => {
+  openField();
+  const renderer = screen.getByRole("combobox", { name: "Renderer" });
+  expect(renderer).toHaveDisplayValue("WebGL 2");
+  expect(screen.getByRole("option", { name: "Try WebGPU (beta)" })).toBeEnabled();
+  expect(renderer).toHaveAccessibleDescription(/WebGPU is in beta.*stutter or fail.*WebGL 2/i);
+});
+
 it("offers FPS without changing the renderer or drawing size", () => {
   const change = openField();
   const toggle = screen.getByRole("checkbox", { name: "Show FPS" });

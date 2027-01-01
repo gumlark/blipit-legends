@@ -28,11 +28,11 @@ it("follows renderer changes without changing picture quality", () => {
       </ThemeProvider>,
     );
     const picker = screen.getByRole("combobox", { name: "Renderer" });
-    expect(picker).toHaveDisplayValue("Try WebGPU");
+    expect(picker).toHaveDisplayValue("Try WebGPU (beta)");
     fireEvent.change(picker, { target: { value: "webgl" } });
     expect(picker).toHaveDisplayValue("WebGL 2");
     fireEvent.change(picker, { target: { value: "webgpu" } });
-    expect(picker).toHaveDisplayValue("Try WebGPU");
+    expect(picker).toHaveDisplayValue("Try WebGPU (beta)");
     fireEvent.change(picker, { target: { value: "webgl" } });
     expect(picker).toHaveDisplayValue("WebGL 2");
     expect(change).not.toHaveBeenCalled();

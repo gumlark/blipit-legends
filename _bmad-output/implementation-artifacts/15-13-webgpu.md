@@ -72,6 +72,6 @@ Check the renderer name after switching and again after recovery. The readout fo
 
 ## Reproduction
 
-In the [review preview](https://blipit-legends-git-preview-pr-1004-maniator.vercel.app), open Exhibition TV or batting practice and choose **Picture quality → Renderer → Try WebGPU**. Reopen Picture quality after loading to confirm **Renderer in use**. Reload to return to WebGL 2.
+In the [review preview](https://blipit-legends-git-preview-pr-1004-maniator.vercel.app), open Exhibition TV or batting practice and choose **Picture quality → Renderer → Try WebGPU (beta)**. Before selection the beta warning explains possible stuttering and device failures, the default renderer and automatic return to WebGL 2. Reopen Picture quality after loading to confirm **Renderer in use**. Reload to return to WebGL 2.
 
 Build with `yarn build` and run `E2E_WEBGPU=1 yarn playwright test e2e/tests/broadcast-webgpu.spec.ts --project=broadcast --workers=1 --retries=0`. Use a clean profile and local preview server. For the matched frames set `E2E_QUALITY=ultra`, `E2E_FIXED_CAMERA=center_field`, filter on `device loss` and repeat with `E2E_NIGHT=1`. For timings omit the camera override, set `E2E_WEBGPU_TIMING=1` and filter on `intro cadence`. The optional `E2E_CHROMIUM_PATH` selects a dedicated testing executable. Record the adapter and keep software results separate.
