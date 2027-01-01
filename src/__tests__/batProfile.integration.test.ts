@@ -1,8 +1,6 @@
+import { BAT, BAT_PROFILE } from "@blipit/engine/testing";
+import { BAT_PROFILE as rows } from "@blipit/scene3d/renderer/characters/turnedBat";
 import { expect, it } from "vitest";
-
-import { BAT_PROFILE } from "../../packages/engine/src/physics/batProfile";
-import { BAT } from "../../packages/engine/src/physics/impact";
-import { BAT_PROFILE as rows } from "../../packages/scene3d/src/renderer/characters/turnedBat";
 
 it("preserves every radius and the cupped end of the renderer's turned bat", () => {
   const from = Math.min(...rows.map(([x]) => x));
