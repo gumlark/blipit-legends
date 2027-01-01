@@ -67,7 +67,7 @@ export const partners = (count: number, pairs: readonly Pair[]): (number | null)
 export const plantsDuring = (people: readonly Pick<Upright, "plant">[], seconds: number) =>
   people
     .flatMap(({ plant }, i) =>
-      plant !== undefined && plant > 0 && plant < seconds ? [{ plant, i }] : [],
+      plant !== undefined && plant > 0 && plant <= seconds ? [{ plant, i }] : [],
     )
     .sort((a, b) => a.plant - b.plant);
 
@@ -148,7 +148,7 @@ export const jostle = (R: Rapier, people: readonly Upright[], seconds: number): 
     let next = 0,
       elapsed = 0;
     for (let step = 1; step <= steps; ) {
-      const boundary = (step * seconds) / steps;
+      const boundary = step === steps ? seconds : (step * seconds) / steps;
       const end = Math.min(plants[next]?.plant ?? Infinity, boundary);
       const dt = end - elapsed;
       if (plants.length) world.timestep = dt;

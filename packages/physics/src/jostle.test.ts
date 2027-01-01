@@ -2,16 +2,25 @@ import { describe, expect, it } from "vitest";
 
 import { compression, partners, plantsDuring } from "./jostle";
 
-it("splits only at mid-stride plants and retains the order of simultaneous stops", () => {
+it("includes plants through the last instant and retains the order of simultaneous stops", () => {
   expect(
     plantsDuring(
-      [{ plant: 0.019 }, {}, { plant: 0.02 }, { plant: 0.007 }, { plant: 0 }, { plant: 0.007 }],
+      [
+        { plant: 0.019 },
+        {},
+        { plant: 0.0201 },
+        { plant: 0.007 },
+        { plant: 0 },
+        { plant: 0.007 },
+        { plant: 0.02 },
+      ],
       0.02,
     ),
   ).toEqual([
     { i: 3, plant: 0.007 },
     { i: 5, plant: 0.007 },
     { i: 0, plant: 0.019 },
+    { i: 6, plant: 0.02 },
   ]);
 });
 
