@@ -27,6 +27,7 @@ import type { SavedPlayerLooks } from "../timeline/physique";
 import { FrameBudget } from "./frameBudget";
 import { lighterThan, type OpenPicture, pictureOpens } from "./pageDeaths";
 import { PictureTrial } from "./pictureLevel";
+import { offersWebGPU, useWebGPUTrial } from "./webgpuTrial";
 
 export type SceneStatus =
   /** Radio: there is no picture, and nothing for one is downloaded. */
@@ -49,20 +50,6 @@ const pictureCode = async () => {
   const code = await import("../renderer/stadium");
   arrived = true;
   return code;
-};
-
-const trialRequested = () => {
-  try {
-    return (
-      window.isSecureContext &&
-      !isTouch() &&
-      sessionStorage.getItem("blipit.webgpu") === "1" &&
-      "gpu" in navigator &&
-      !!navigator.gpu
-    );
-  } catch {
-    return false;
-  }
 };
 
 interface Options {
@@ -109,13 +96,18 @@ export const useBroadcastScene = (options: Options): SceneStatus => {
   const pictured = settings.watching !== "radio";
   // Batting practice uses the default home context. League games always use GL.
   const [fallback, setFallback] = React.useState(false);
+  const requested = useWebGPUTrial();
+  React.useEffect(() => {
+    if (!requested) setFallback(false);
+  }, [requested]);
   const gpu =
     import.meta.env.VITE_WEBGPU_TRIAL === "1" &&
+    requested &&
     !fallback &&
     settings.watching === "tv" &&
     leadsTo === "home" &&
     seasonGameId == null &&
-    trialRequested();
+    offersWebGPU();
   const [status, setStatus] = React.useState<SceneStatus>(
     pictured ? { phase: "loading", progress: 0 } : { phase: "sound" },
   );
@@ -213,7 +205,7 @@ export const useBroadcastScene = (options: Options): SceneStatus => {
         canvas: surface,
         quality: trial.level,
         adaptive: quality === "auto",
-        trial,
+        trial: gpu ? undefined : trial,
         renderScale: scale.current,
         timeOfDay,
         looks,

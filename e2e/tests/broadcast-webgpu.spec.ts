@@ -1,6 +1,13 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
 
-import { openSettingsPage, skipIntroductions, stage, startGameIn3D } from "../utils/helpers";
+import {
+  loadLocalSaveByName,
+  openSettingsPage,
+  seedSaveFixture,
+  skipIntroductions,
+  stage,
+  startGameIn3D,
+} from "../utils/helpers";
 import { test as networkTest } from "../utils/helpers.network";
 
 // Preview a VITE_WEBGPU_TRIAL=1 build. Keep the ordinary CI browsers and their flags untouched.
@@ -234,6 +241,52 @@ test("Watch and exit a manual replay on WebGPU", async ({ page }) => {
   await verifyGPU(canvas);
 });
 
+for (const [kind, width, height] of [
+  ["phone", 390, 844],
+  ["tablet", 1024, 768],
+] as const) {
+  test.describe("touch " + kind, () => {
+    test.use({ viewport: { width, height }, hasTouch: true, deviceScaleFactor: 2 });
+    test("trial selection and actual backend on " + kind, async ({ page }, info) => {
+      await prepare(page, "default");
+      await startGameIn3D(page, { freshView: true });
+      await visibleTV(page);
+      const canvas = surface(page);
+      await expectGL(canvas);
+      const settings = async () => {
+        const root = page.getByTestId("broadcast-settings");
+        if (!(await root.isVisible()))
+          await page
+            .getByRole("button", { name: "Broadcast settings", exact: true })
+            .dispatchEvent("click");
+        if (await root.getByRole("combobox", { name: "Renderer" }).isVisible()) return root;
+        return openSettingsPage(page, "Picture quality");
+      };
+      const panel = await settings();
+      const picker = panel.getByRole("combobox", { name: "Renderer", exact: true });
+      await expect(picker).toHaveValue("webgl");
+      await picker.selectOption("webgpu");
+      await visibleTV(page);
+      await verifyGPU(canvas);
+      await settings();
+      await expect(panel.getByTestId("broadcast-picture-size")).toContainText(
+        "Renderer in use: WebGPU.",
+      );
+      await page.screenshot({ path: info.outputPath(kind + ".png") });
+      await page.setViewportSize({ width: height, height: width });
+      await verifyGPU(canvas);
+      await settings();
+      await picker.selectOption("webgl");
+      await visibleTV(page);
+      await expectGL(canvas);
+      await settings();
+      await expect(panel.getByTestId("broadcast-picture-size")).toContainText(
+        "Renderer in use: WebGL 2.",
+      );
+    });
+  });
+}
+
 test.describe("touch phone", () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, deviceScaleFactor: 2 });
   test("WebGL seat controls with the trial requested", async ({ page }, info) => {
@@ -294,6 +347,7 @@ networkTest(
     await expect(settings).toContainText("3D is saved on this device and works offline.", {
       timeout: 60_000,
     });
+    const save = await seedSaveFixture(page, "mid-game-with-rbi.json");
     await page.evaluate(() => sessionStorage.setItem("blipit.webgpu", "1"));
     await cable.unplug();
     await context.setOffline(true);
@@ -306,6 +360,14 @@ networkTest(
     await page.getByTestId("play-ball-button").click();
     await visibleTV(page);
     await verifyGPU(surface(page));
+    await loadLocalSaveByName(page, save);
+    await visibleTV(page);
+    await verifyGPU(surface(page));
+    await expect(page.getByTestId("bug-inning")).toHaveText("5");
+    await page.getByRole("radio", { name: "Radio", exact: true }).click({ force: true });
+    await expect(
+      page.getByTestId("radio-screen").or(page.getByTestId("field-view")).first(),
+    ).toBeVisible({ timeout: 60000 });
   },
 );
 

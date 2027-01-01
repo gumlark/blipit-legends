@@ -84,6 +84,7 @@ import { type SavedNumbers, Shirts } from "./shirts";
 
 /** The last drawing buffer in pixels, with the targets used for that frame. */
 export interface PictureSize {
+  backend?: "WebGL 2" | "WebGPU" | "Checking WebGPU";
   width: number;
   height: number;
   preset: { width: number; height: number };
@@ -523,7 +524,17 @@ export class BroadcastScene {
             drawingBufferHeight: this.options.canvas.height,
           }
         : this.renderer.getContext();
-    const applied = this.applied;
+    let applied = this.applied;
+    if (import.meta.env.VITE_WEBGPU_TRIAL === "1" && applied) {
+      applied = {
+        ...applied,
+        backend: this.preview
+          ? this.options.canvas.dataset.webgpuFrame === "complete"
+            ? "WebGPU"
+            : "Checking WebGPU"
+          : "WebGL 2",
+      };
+    }
     if (!applied || !width || !height) return null;
     // The browser can allocate a smaller buffer than the one we asked for.
     if (width !== applied.width || height !== applied.height) {

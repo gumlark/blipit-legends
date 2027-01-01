@@ -209,11 +209,11 @@ describe("desktop WebGPU trial", () => {
     async (reason) => {
       vi.stubEnv("VITE_WEBGPU_TRIAL", reason === "disabled" ? "0" : "1");
       vi.stubGlobal("isSecureContext", true);
-      vi.stubGlobal("navigator", { gpu: {} });
+      vi.stubGlobal("navigator", { gpu: { requestAdapter: vi.fn() } });
       vi.spyOn(window, "matchMedia").mockReturnValue(
         Object.assign(new EventTarget(), { matches: reason === "touch" }) as MediaQueryList,
       );
-      sessionStorage.setItem("blipit.webgpu", "1");
+      if (reason !== "touch") sessionStorage.setItem("blipit.webgpu", "1");
       const host = document.body.appendChild(document.createElement("canvas"));
       let recover = vi.fn() as () => void;
       const pending = Promise.withResolvers<void>();

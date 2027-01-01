@@ -20,9 +20,9 @@ Fielders use their recorded throwing hand for their glove and movements, indepen
 
 A batted path measures clearance above the grass. The scene positions the ball by its centre. At a catch, the recorded contact tick fixes when the ball reaches the glove. On stationary stretches at first, the trailing shoe meets the infield edge of the bag for either throwing hand.
 
-## Desktop WebGPU trial (15.13)
+## WebGPU trial (15.13)
 
-Only a build made with `VITE_WEBGPU_TRIAL=1` includes the experimental renderer. In a dedicated secure test tab set `sessionStorage.setItem("blipit.webgpu", "1")` and reload. Desktop Exhibition TV and batting practice can use it. Clear that key and reload to opt out. A coarse primary pointer, Seat, Eyes and league games use WebGL 2. Radio needs neither renderer.
+Only a build made with `VITE_WEBGPU_TRIAL=1` includes the experimental renderer. On a secure origin, open Picture quality and choose Renderer → Try WebGPU for Exhibition TV or batting practice. This works on any device whose browser can run the scene. Reopen Picture quality after loading to see the renderer in use and actual resolution. Choose WebGL 2 or reload to undo the selection. The automated tests can also request a trial at startup with the session key `blipit.webgpu` set to `1`. Seat, Eyes and league games use WebGL 2. Radio needs neither renderer.
 
 The game keeps its director or practice round. The scene loader replaces a failed surface and stays on WebGL 2 for that mounted stage. A live canvas marked `data-webgpu-frame="complete"` has passed device, validation, draw and queue checks. Inspect the actual picture separately. Readiness alone also covers fallback.
 

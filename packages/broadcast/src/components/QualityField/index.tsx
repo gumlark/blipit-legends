@@ -2,6 +2,7 @@ import * as React from "react";
 
 import styled from "styled-components";
 
+import { chooseWebGPU, offersWebGPU, useWebGPUTrial } from "../../hooks/webgpuTrial";
 import { isTouch } from "../../isTouch";
 import type { PictureSize } from "../../renderer/scene/BroadcastScene";
 import { Field } from "../panel/styles";
@@ -31,6 +32,7 @@ const readout = (size: PictureSize | null) => {
   if (!size) return "";
   const { preset, ceiling, reduced, limit } = size;
   const parts = [`Drawing ${dimensions(size)} pixels.`];
+  if (size.backend) parts.push(`Renderer in use: ${size.backend}.`);
   if (reduced) {
     parts.push(`Automatic lowered resolution from ${dimensions(ceiling)} for smoother motion.`);
   }
@@ -71,6 +73,33 @@ const DrawingSize: React.FunctionComponent<Pick<PictureControls, "size">> = ({ s
 
   return drawn ? <Note data-testid="broadcast-picture-size">{drawn}</Note> : null;
 };
+
+function RendererTrial() {
+  const enabled = useWebGPUTrial();
+  const available = offersWebGPU();
+  const hint = React.useId();
+  return (
+    <>
+      <PictureField>
+        Renderer
+        <SelectBox
+          value={enabled && available ? "webgpu" : "webgl"}
+          disabled={!available}
+          aria-describedby={hint}
+          onChange={(event) => chooseWebGPU(event.target.value === "webgpu")}
+        >
+          <option value="webgl">WebGL 2</option>
+          <option value="webgpu">Try WebGPU</option>
+        </SelectBox>
+      </PictureField>
+      <Note id={hint}>
+        {available
+          ? "For Exhibition TV and batting practice until reload. If WebGPU fails, the picture returns to WebGL 2. On phones, start with Low."
+          : "WebGPU is unavailable in this browser or connection."}
+      </Note>
+    </>
+  );
+}
 
 /** Graphics quality, with the level Automatic is using and the size being drawn. */
 const QualityField: React.FunctionComponent<Props> = ({ settings, picture, onChange }) => {
@@ -130,6 +159,7 @@ const QualityField: React.FunctionComponent<Props> = ({ settings, picture, onCha
         {renderScale === 125 &&
           " The boost stops at 8.3 million pixels (4K), 3× pixel density or your device’s limit."}
       </Note>
+      {import.meta.env.VITE_WEBGPU_TRIAL === "1" && <RendererTrial />}
       {picture && <DrawingSize size={picture.size} />}
     </>
   );
