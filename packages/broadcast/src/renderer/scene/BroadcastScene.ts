@@ -525,7 +525,7 @@ export class BroadcastScene {
           }
         : this.renderer.getContext();
     let applied = this.applied;
-    if (import.meta.env.VITE_WEBGPU_TRIAL === "1" && applied) {
+    if (applied) {
       applied = {
         ...applied,
         backend: this.preview

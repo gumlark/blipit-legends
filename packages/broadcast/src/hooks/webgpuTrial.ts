@@ -11,7 +11,6 @@ function subscribe(listener: () => void) {
   };
 }
 function requested() {
-  if (import.meta.env.VITE_WEBGPU_TRIAL !== "1") return false;
   if (choice !== undefined) return choice;
   try {
     return sessionStorage.getItem("blipit.webgpu") === "1";

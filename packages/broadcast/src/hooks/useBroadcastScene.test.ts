@@ -193,10 +193,9 @@ describe("a phone that can't carry the picture that was chosen", () => {
   });
 });
 
-describe("desktop WebGPU trial", () => {
+describe("WebGPU opt-in", () => {
   afterEach(() => vi.useRealTimers());
   afterEach(() => {
-    vi.unstubAllEnvs();
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
     sessionStorage.clear();
@@ -204,16 +203,15 @@ describe("desktop WebGPU trial", () => {
     vi.mocked(BroadcastScene.create).mockReset();
   });
 
-  it.each(["disabled", "touch", "seat", "eyes", "reject", "loss", "timeout", "lost during init"])(
+  it.each(["default", "touch", "http", "seat", "eyes", "reject", "loss", "timeout", "init loss"])(
     "uses a safe GL surface after %s",
     async (reason) => {
-      vi.stubEnv("VITE_WEBGPU_TRIAL", reason === "disabled" ? "0" : "1");
-      vi.stubGlobal("isSecureContext", true);
+      vi.stubGlobal("isSecureContext", reason !== "http");
       vi.stubGlobal("navigator", { gpu: { requestAdapter: vi.fn() } });
       vi.spyOn(window, "matchMedia").mockReturnValue(
         Object.assign(new EventTarget(), { matches: reason === "touch" }) as MediaQueryList,
       );
-      if (reason !== "touch") sessionStorage.setItem("blipit.webgpu", "1");
+      if (reason !== "touch" && reason !== "default") sessionStorage.setItem("blipit.webgpu", "1");
       const host = document.body.appendChild(document.createElement("canvas"));
       let recover = vi.fn() as () => void;
       const pending = Promise.withResolvers<void>();
@@ -223,7 +221,7 @@ describe("desktop WebGPU trial", () => {
         gpu = canvas;
         recover = lost;
         if (reason === "reject") throw new Error("init");
-        if (reason === "timeout" || reason === "lost during init") await pending.promise;
+        if (reason === "timeout" || reason === "init loss") await pending.promise;
         return { dispose: release };
       });
       const dispose = vi.fn();
@@ -255,12 +253,12 @@ describe("desktop WebGPU trial", () => {
         });
         vi.useRealTimers();
       }
-      if (reason === "lost during init") {
+      if (reason === "init loss") {
         await waitFor(() => expect(preview).toHaveBeenCalledOnce());
         act(() => recover());
       }
       await waitFor(() => expect(result.current.phase).toBe("ready"));
-      if (reason === "timeout" || reason === "lost during init") {
+      if (reason === "timeout" || reason === "init loss") {
         await act(async () => pending.resolve());
         expect(release).toHaveBeenCalledOnce();
         expect(create).toHaveBeenCalledOnce();
@@ -274,7 +272,7 @@ describe("desktop WebGPU trial", () => {
         expect(dispose).toHaveBeenCalledOnce();
       }
       expect(preview).toHaveBeenCalledTimes(
-        ["loss", "reject", "timeout", "lost during init"].includes(reason) ? 1 : 0,
+        ["loss", "reject", "timeout", "init loss"].includes(reason) ? 1 : 0,
       );
       const last = create.mock.calls.at(-1)!;
       expect(last[0].canvas).not.toBe(gpu);

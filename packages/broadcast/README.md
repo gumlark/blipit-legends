@@ -22,7 +22,7 @@ A batted path measures clearance above the grass. The scene positions the ball b
 
 ## WebGPU trial (15.13)
 
-Only a build made with `VITE_WEBGPU_TRIAL=1` includes the experimental renderer. On a secure origin, open Picture quality and choose Renderer → Try WebGPU for Exhibition TV or batting practice. This works on any device whose browser can run the scene. Reopen Picture quality after loading to see the renderer in use and actual resolution. Choose WebGL 2 or reload to undo the selection. The automated tests can also request a trial at startup with the session key `blipit.webgpu` set to `1`. Seat, Eyes and league games use WebGL 2. Radio needs neither renderer.
+WebGL 2 is the default. Any build includes the option to try WebGPU. The game loads the renderer when selected, and the optional offline TV download includes it. On a secure origin, open Picture quality and choose Renderer → Try WebGPU for Exhibition TV or batting practice. This works on any device whose browser can run the scene. Reopen Picture quality after loading to see the renderer in use and actual resolution. Choose WebGL 2 or reload to undo the selection. The automated tests can also request a trial at startup with the session key `blipit.webgpu` set to `1`. Seat, Eyes and league games use WebGL 2. Radio needs neither renderer.
 
 The game keeps its director or practice round. The scene loader replaces a failed surface and stays on WebGL 2 for that mounted stage. A live canvas marked `data-webgpu-frame="complete"` has passed device, validation, draw and queue checks. Inspect the actual picture separately. Readiness alone also covers fallback.
 

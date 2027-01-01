@@ -10,9 +10,9 @@ import {
 } from "../utils/helpers";
 import { test as networkTest } from "../utils/helpers.network";
 
-// Preview a VITE_WEBGPU_TRIAL=1 build. Keep the ordinary CI browsers and their flags untouched.
+// This switch schedules the hardware checks. The app itself needs no build flag.
 const mode = process.env.E2E_WEBGPU;
-test.skip(!mode, "Requires a trial build and a dedicated graphics slot");
+test.skip(!mode, "Requires a dedicated graphics slot");
 test.use({
   ...(process.env.E2E_QUALITY === "ultra"
     ? { viewport: { width: 1392, height: 896 }, deviceScaleFactor: 1.5 }

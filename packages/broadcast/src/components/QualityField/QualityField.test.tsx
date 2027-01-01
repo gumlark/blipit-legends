@@ -20,7 +20,7 @@ it("accepts picture preferences before Automatic has measured a scene", () => {
   );
   const quality = screen.getByRole("combobox", { name: "Graphics quality" });
   expect(quality).toHaveDisplayValue("Automatic");
-  expect(screen.queryByRole("combobox", { name: "Renderer" })).toBeNull();
+  expect(screen.getByRole("combobox", { name: "Renderer" })).toHaveDisplayValue("WebGL 2");
   expect(screen.queryByTestId("broadcast-picture-size")).toBeNull();
   fireEvent.change(quality, { target: { value: "low" } });
   expect(change).toHaveBeenCalledWith({ quality: "low" });
@@ -33,7 +33,6 @@ it("accepts picture preferences before Automatic has measured a scene", () => {
 it.each([true, false])(
   "offers an in-memory trial choice only with an adapter API (%s)",
   (supported) => {
-    vi.stubEnv("VITE_WEBGPU_TRIAL", "1");
     vi.stubGlobal("isSecureContext", true);
     vi.stubGlobal("navigator", supported ? { gpu: { requestAdapter: vi.fn() } } : {});
     const change = vi.fn();
@@ -58,7 +57,6 @@ it.each([true, false])(
       expect(change).not.toHaveBeenCalled();
     } finally {
       vi.unstubAllGlobals();
-      vi.unstubAllEnvs();
     }
   },
 );

@@ -159,7 +159,7 @@ const QualityField: React.FunctionComponent<Props> = ({ settings, picture, onCha
         {renderScale === 125 &&
           " The boost stops at 8.3 million pixels (4K), 3× pixel density or your device’s limit."}
       </Note>
-      {import.meta.env.VITE_WEBGPU_TRIAL === "1" && <RendererTrial />}
+      <RendererTrial />
       {picture && <DrawingSize size={picture.size} />}
     </>
   );

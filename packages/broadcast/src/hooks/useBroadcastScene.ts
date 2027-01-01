@@ -101,7 +101,6 @@ export const useBroadcastScene = (options: Options): SceneStatus => {
     if (!requested) setFallback(false);
   }, [requested]);
   const gpu =
-    import.meta.env.VITE_WEBGPU_TRIAL === "1" &&
     requested &&
     !fallback &&
     settings.watching === "tv" &&
@@ -232,7 +231,7 @@ export const useBroadcastScene = (options: Options): SceneStatus => {
         },
       };
       const parts = { createBallpark, loadCharacterLibrary };
-      if (import.meta.env.VITE_WEBGPU_TRIAL === "1" && gpu) {
+      if (gpu) {
         downloading = false;
         wait();
         const { openPreview } = await import("../renderer/previewTV");

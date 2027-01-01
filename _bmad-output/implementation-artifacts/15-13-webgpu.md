@@ -2,7 +2,7 @@
 
 [Plan and trial decision](../planning-artifacts/epics.md#story-1513-compare-webgpu-renderers-with-todays) · [Mobile protocol](../planning-artifacts/mobile-performance.md) · [Draft #1004](https://github.com/gumlark/blipit-legends/pull/1004)
 
-**Decision.** Keep WebGL 2 as default. Offer WebGPU in a trial build on any device capable of running the game’s WebGPU scene. The owner expanded eligibility to phones and tablets on January 1. The full-game and blind visual gates are still open.
+**Decision.** Keep WebGL 2 as default. Offer WebGPU in every build on any device capable of running the game’s WebGPU scene. At the owner’s request the build flag was removed. Selecting WebGPU remains optional. The owner expanded eligibility to phones and tablets on January 1. The full-game and blind visual gates are still open.
 
 ## What the device must do
 
@@ -28,7 +28,7 @@ Chromium touch emulation used the desktop NVIDIA device. Both 390 × 844 and 102
 | Ordinary |     13,229,568 / 4,818,979 |                 16,198,093 | 334 entries, 12,231.94 KiB |
 | Trial    |     13,903,583 / 5,009,459 |                 16,869,015 | 338 entries, 12,234.96 KiB |
 
-The ordinary build omitted the trial renderer and picker. The optional download grew by 670,922 bytes. The 662,571-byte preview chunk appears in the trial offline list and stays outside the service worker precache. Both builds include master’s shared scene changes in this branch. This measures the switch, not a comparison against a separate stock master build.
+These measurements predate removal of the build flag. The earlier ordinary build omitted the renderer and picker. Every build now includes the previously optional picker and lazy renderer. The optional download grew by 670,922 bytes. The 662,571-byte preview chunk appears in the trial offline list and stays outside the service worker precache. Both builds include master’s shared scene changes in this branch. This measures the switch, not a comparison against a separate stock master build.
 
 ### Short Ultra introduction sample
 
@@ -47,4 +47,6 @@ The trial missed the performance target in this sample. These are independent st
 
 ## Reproduction
 
-Build with `VITE_WEBGPU_TRIAL=1 yarn build` and run `E2E_WEBGPU=1 yarn playwright test e2e/tests/broadcast-webgpu.spec.ts --project=broadcast --workers=1 --retries=0`. Use a clean profile and local preview server. For the matched frames set `E2E_QUALITY=ultra`, `E2E_FIXED_CAMERA=center_field`, filter on `device loss` and repeat with `E2E_NIGHT=1`. For timings omit the camera override, set `E2E_WEBGPU_TIMING=1` and filter on `intro cadence`. The optional `E2E_CHROMIUM_PATH` selects a dedicated testing executable. Record the adapter and keep software results separate.
+In the [review preview](https://blipit-legends-git-preview-pr-1004-maniator.vercel.app), open Exhibition TV or batting practice and choose **Picture quality → Renderer → Try WebGPU**. Reopen Picture quality after loading to confirm **Renderer in use**. Reload to return to WebGL 2.
+
+Build with `yarn build` and run `E2E_WEBGPU=1 yarn playwright test e2e/tests/broadcast-webgpu.spec.ts --project=broadcast --workers=1 --retries=0`. Use a clean profile and local preview server. For the matched frames set `E2E_QUALITY=ultra`, `E2E_FIXED_CAMERA=center_field`, filter on `device loss` and repeat with `E2E_NIGHT=1`. For timings omit the camera override, set `E2E_WEBGPU_TIMING=1` and filter on `intro cadence`. The optional `E2E_CHROMIUM_PATH` selects a dedicated testing executable. Record the adapter and keep software results separate.
