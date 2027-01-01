@@ -18,6 +18,18 @@ Use the engine's full-swing target in the batter's frame. Reflect x for a lefty.
 
 For the control, use `startEngineGame` with the default test lineup. Low outside is seed 58, event 69. High inside is seed 42, event 190. These are new reproducible cases. They cannot establish the pitch locations used for the earlier reports.
 
+## Check the solved torso before judging the picture
+
+With `SWING_TRIAL_DIR` pointing to the reference rows and joint chain used to fit each trusted local plan, run the following command from the repository root. Use the paths to the two saved plans. Passing `--squeeze 550` replays the first filmed finger trials with 550 N per hand. Omit that option to use the grip saved with each plan.
+
+```sh
+python scripts/physics/swing-trial/torso_probe.py --squeeze 550 high.json low.json
+```
+
+Read one JSON object per line. Failed inputs are reported by filename and cause a failing exit. The samples use milliseconds relative to the scheduled target. No step searches for a closer approach or changes the target. `missMm` is the signed error of the sweet spot in the solver frame. It does not establish a ball collision. `distanceMm` is its magnitude. Use `--all` to keep every step, including the recovery.
+
+The world tilt columns measure inclination from vertical. Waist and neck tilt compare the child’s up axis with its parent’s. The three signed joint angles follow the solver’s Y, X, Z order, checked against the joint coordinates by `maxHingeDisagreementDeg`. The axial twist column removes the shortest tilt, so it can differ from the first joint angle. `peakAbsMs` gives the time of each largest absolute value. Compare these samples to the export and the final posed mesh at the same times. A solver measurement alone cannot establish what the camera showed.
+
 ## Replaying an earlier start over the same feet
 
 For a saved fit, shift the initial hips in metres and start the muscle pull sooner in seconds. The stance solve bends the legs to leave each foot where it started. A shift that moves a foot by more than 2 mm fails. The control targets ease into the earlier pull and back out before the finish. The pitch, contact time, grip force and muscle limits stay fixed in the comparison.
