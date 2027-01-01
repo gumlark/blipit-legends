@@ -11,13 +11,36 @@ Story 18.68, after the pitcher's [real throw](the-throw.md). The owner on 2026-1
 
 ## Scope and status
 
-**January 1.** [#860 merged into `next`](https://github.com/gumlark/blipit-legends/commit/be07b88b8297741993461531fb22958e5195d7f4) with engine 34, anatomy 1 and save format 2. [#1000](https://github.com/gumlark/blipit-legends/pull/1000) carries the remaining body, movement, playback and phone checks. The owner requested parallel work on both follow-ups. Complete both stages of [18.68](../epics.md#story-1868-batters-swing-with-their-own-strength) in [#880](https://github.com/gumlark/blipit-legends/pull/880) targeting `next`. The game, including batting practice, must use the hitter's body to produce the swing that meets or misses the pitch. The engine decides the play. The picture must show that play.
+**January 1.** [#860 merged into `next`](https://github.com/gumlark/blipit-legends/commit/be07b88b8297741993461531fb22958e5195d7f4) with engine 34, anatomy 1 and save format 2. [#1000 also landed on `next`](https://github.com/gumlark/blipit-legends/commit/b0cdc35cf70d829bf84eaccd260ad8762bcd7394). Keep the lead runner's left knee on the hook slide and the first baseman's support as he rises open in the [body follow-up](solid-players-follow-up.md). The owner requested parallel work on both follow-ups. Complete both stages of [18.68](../epics.md#story-1868-batters-swing-with-their-own-strength) in [#880](https://github.com/gumlark/blipit-legends/pull/880) targeting `next`. The game, including batting practice, must use the hitter's body to produce the swing that meets or misses the pitch. The engine decides the play. The picture must show that play.
 
 **Order and review.** [#946](https://github.com/gumlark/blipit-legends/pull/946) can develop alongside #1000 and #880. Final calibration, reserved validation and merge require the full gameplay swing on `next` and owner clearance. Supply its owner with the final engine version, body data revision, inputs and measured distributions. [27.21](../epics.md#story-2721-swipe-left-or-right-to-aim) follows the gameplay-complete story in a separate PR with new measurements. Keep 27.22 and 27.36 separate.
+
+### Parallel work before gameplay adoption
+
+Work from the same engine 34 revision. Each part must be testable from a saved play. Keep scoring and decisions independent of presentation, including when no scene exists.
+
+- The receiving and throwing work follows the ball into the glove, through the transfer and on to its destination. Keep failed catches and off-line throws in the sample. Include pitchers in the field and catchers throwing from a crouch.
+- The running work follows each runner's own foot or hand to the bag. Show which contacts support the body through the slide and recovery, including the leg behind the runner. Preserve #946's separate decisions about when to advance.
+- The collision work follows runner and fielder contacts with one another and the park. Match impact, possession, loss of support, missed touches and recovery to the same clock. Check interference and obstruction against what the umpire could see.
+- The batting work prepares the same input and comparison tests for a game and practice. Compare identical inputs from watched and skipped play, resume and replay. Keep the live swing unchanged during the trial.
+- The swing integrator owns the shared rig, offline trials, film, public interfaces, engine revision and live adoption. Recheck the latest revision on `next` and coordinate with #946 before changing it. Run the joint checks again after the separate renderer sync.
+
+Record time relative to the same named event, joint positions in metres, the actual support point and its normal force where available. Distinguish joint markers from ground contact. Keep the raw play and its clock intact when inspecting the rendered rig.
 
 ### Stage 1. Validate the physical swing against the current game
 
 The owner rejected both first corner movies because the torso folds unnaturally. Preserve the approved middle, the recorded fallback and the four review fixes. Compare the solver, exported poses and final mesh using #860's versioned anatomical measurements. Distinguish active muscle torque from impact bracing and surface motion. Keep the existing game result fixed during this trial. Verify the same ordered pitches, contacts, scores and replay with the display on, off and its optional data unavailable.
+
+### January 1 corner replay
+
+Both attempts at reducing the torso bend failed. With the same 186 cm, 95 kg right-handed hitter and a grip setting of 550 N per hand, two rounds reduced the total cost while moving the sweet spot farther from its fixed target. In the high control the late rear-foot penalty accounted for about 97% of the cost. Improving that number alone can hide a worse hit.
+
+| Pitch               | Sweet spot error at zero | Waist tilt at zero | Further evidence                                  |
+| ------------------- | ------------------------ | ------------------ | ------------------------------------------------- |
+| High inside, 42/190 | 22.64 → 75.28 mm         | 41.93° → 48.80°    | The lead side lost its load at zero.              |
+| Low outside, 58/69  | 21.00 → 87.84 mm         | 47.45° → 48.95°    | Peak lead forefoot travel rose from 86 to 231 mm. |
+
+Zero is the planned time of contact. Error is the three-dimensional distance to a fixed target. Forefoot travel is the largest horizontal displacement from the marker at −100 ms through +100 ms. These four saved plans compare the physics solver before export. They supply no collision verdict, game outcome or film approval. Preserve the two controls, the joint limits and the unaltered target. Check the difference between the solved middle pose and the path that receives the offset before adjusting the next fit.
 
 ### Evidence at handoff
 
