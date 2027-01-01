@@ -191,7 +191,12 @@ export const pursue = (
   } else {
     const early = Math.max(t0 + 0.1, t - lead);
     // On a bullet the pickup has begun already: running on into it would turn them at once.
-    const short = LOW.has(motion) && t - lead >= t0 + 0.1 && early - t0 < SHORT_WAY;
+    // On a high liner the ball can be over the infielder before the full
+    // standing catch would begin. Finish the approach as the glove goes up.
+    const short =
+      (LOW.has(motion) || motion === "field_catch_high") &&
+      t - lead >= t0 + 0.1 &&
+      early - t0 < SHORT_WAY;
     const needs = distance(from, spot) / UNHURRIED - (early - t0);
     // The first baseman gets out of the way of a runner who has just left his bag.
     const crowded = who === "1B" && draft.actors.has("runner_1");
@@ -249,7 +254,7 @@ export const pursue = (
   actor.reach("glove", t, at, 0.25);
   // Whoever is still moving is somewhere else by the time it is down.
   const waits = motion === "field_catch_high";
-  actor.closesIn(t, t0, { most: STEP_OUT, falls: waits ? falls : 0 });
+  actor.closesIn(t, t0, { most: STEP_OUT, falls: waits ? falls : 0, high: waits });
 };
 
 /** Metres by which a dive comes up short. */

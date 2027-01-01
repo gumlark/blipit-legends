@@ -17,4 +17,7 @@ level: minor
 - When a fielder drops a catch on landing, he turns to pick up the ball at the end of the slide without jumping forward.
 - On a diving catch the fielder turns the forearm with the glove and keeps the pocket on the ball as he lands.
 - Saved games keep their earlier plays and record when play continues with the new movement rules.
+- Fielders get under high line drives earlier and keep their feet apart when turning back for a throw at first.
+- The first baseman starts turning as he lowers a high catch. A pitcher reaching across the line to tag a runner eases back into his stride.
+- An infielder charging a grounder carries the ball through his braking step before throwing.
 - A runner going around a fielder takes the recorded sidestep once, even when he turns back.

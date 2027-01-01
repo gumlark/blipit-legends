@@ -729,7 +729,6 @@ export class Defense {
   private gather(role: DefensivePosition, target: GroundPoint, release: number): void {
     const first = this.first;
     if (
-      !role.endsWith("F") ||
       first?.role !== role ||
       first.control !== first.t ||
       !first.motion ||
@@ -744,6 +743,9 @@ export class Defense {
     const here = spotOn(way, first.control);
     const after = spotOn(way, set);
     const ran = distance(here, after);
+    // Infielders also need a braking step on a hard running pickup. A routine
+    // stop already ends with the feet in position for the throw.
+    if (!role.endsWith("F") && (first.motion !== "field_ground" || ran <= GATHER_STEP)) return;
     if (end - start < (ran > GATHER_STEP ? 0.2 : 0.28)) return;
     // Out of a sprint he goes on for longer than there is time to show.
     const travel = Math.min(ran, GATHER_STEP, (end - start) * GATHER_PACE);
@@ -816,10 +818,15 @@ export class Defense {
     const run = actor.track.segments[actor.track.segments.length - 2];
     if (near <= 2 || !isLocomotion(run.motion)) return;
     const over = turnBy(0, yaw - actor.where(run.t1).yaw, 1);
-    const rest = Math.sign(over) * Math.min(Math.abs(over), LAST_STEP);
-    actor.settleFacing(run.t1, yaw - rest, LAST_STRIDES);
+    const reverses = Math.abs(over) > LAST_STEP + Math.PI / 2;
+    const rest = Math.sign(over) * Math.min(Math.abs(over), reverses ? Math.PI / 2 : LAST_STEP);
+    // Turning almost back toward the infield while the stride is still
+    // long crosses the feet. Open up as that stride shortens under braking.
+    const turn = Math.abs(over - rest);
+    const strides = reverses ? Math.max(QUICK_STEP, turn / 5) : LAST_STRIDES;
+    actor.settleFacing(run.t1, yaw - rest, strides);
     // The rest before he puts a foot back for the stretch, or his legs would cross in it.
-    actor.face(run.t1, yaw, Math.max(QUICK_STEP, until - run.t1));
+    actor.face(run.t1, yaw, Math.max(QUICK_STEP, Math.abs(rest) / 4, until - run.t1));
   }
 
   /** Whoever covers first cannot know yet that a throw will get away: he comes for it all the same. */
@@ -1075,14 +1082,20 @@ export class Defense {
   private stepsRound(
     actor: ActorDraft,
     t: number,
-    { to, by }: { to: GroundPoint; by: number },
+    { to, by, caught }: { to: GroundPoint; by: number; caught: number },
   ): number {
     const { at, yaw } = actor.where(t);
     const round = turnBy(0, yawToward(at, to) - yaw, 1);
     const over = Math.abs(round) - OPENS_UP;
     if (over <= 0) return t;
     actor.loop("stand", t);
-    return actor.face(t, yaw + Math.sign(round) * over, Math.max(QUICK_STEP, by - t));
+    // On a high catch the hips can start opening while the arms come down.
+    // Otherwise the whole turn lands on top of the change into standing.
+    const high = actor.track.segments.some(
+      (s) => s.motion === "field_catch_high" && s.t0 <= caught && s.t1 >= t,
+    );
+    const start = high ? Math.min(t, caught + 0.16) : t;
+    return actor.face(start, yaw + Math.sign(round) * over, Math.max(t + QUICK_STEP, by) - start);
   }
 
   /** An out on the bases, and whoever had to carry the ball there. */
@@ -1099,7 +1112,11 @@ export class Defense {
     const metres = distance(actor.setsOffFrom(from).at, spot);
     if (metres > 0.4) {
       actor.keepsBall(from);
-      const t0 = this.stepsRound(actor, from, { to: spot, by: t - metres / HURRIES });
+      const t0 = this.stepsRound(actor, from, {
+        to: spot,
+        by: t - metres / HURRIES,
+        caught: holder.since,
+      });
       const quickest = t0 + metres / SPRINTS;
       actor.go({ t0, t1: Math.max(t, quickest), via: [spot], turnIn: COMES_ROUND });
     }
@@ -1196,7 +1213,7 @@ export class Defense {
         const since = caught ? this.clock(caught.tick) : -Infinity;
         const high = Math.max(0, actor.hand("glove", Math.min(t, since))[1] - touch[1]);
         const swung = Math.max(t, since + high / SWINGS);
-        actor.reach("glove", swung, touch, late ? 0.35 : running ? 0.3 : 0.17);
+        actor.reach("glove", swung, touch, late || running ? 0.35 : 0.17);
       }
     }
   }
