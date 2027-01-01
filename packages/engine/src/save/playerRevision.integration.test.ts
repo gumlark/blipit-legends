@@ -9,6 +9,8 @@ it.each([
   { engine: "30", continuedBy: ["31"] },
   { engine: "33", continuedBy: [] },
   { engine: "31", continuedBy: ["33"] },
+  { engine: "34", continuedBy: [] },
+  { engine: "31", continuedBy: ["33", "34"] },
 ])("keeps the original play when resuming $engine with history $continuedBy", (history) => {
   const running = startRunning(createGame(testSetup(37)));
   const saved = saveGame(keepUp(running, advance(running.game, { until: "pitch" })));
@@ -18,6 +20,11 @@ it.each([
     engine: history.engine,
     snapshot: { ...saved.snapshot!, ...history },
   };
+  // Neither workload nor batter history existed in these saves.
+  for (const team of old.snapshot.now.teams) {
+    delete team.thisHalf;
+    delete team.facedOnPitches;
+  }
   const original = structuredClone(old);
   const opened = openSaved(old);
   if (!opened.ok) throw new Error(opened.why);

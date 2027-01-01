@@ -1,6 +1,8 @@
+import { loadPhysics } from "@gumlark/blipit-physics";
 import { expect, it } from "vitest";
 
 import type { Game } from "../contract";
+import type { BatPhysics } from "../physics";
 import { awardFirst } from "../referee";
 import { keepUp, openSaved, saveGame, startRunning } from "../save";
 import { testSetup } from "../testing";
@@ -16,8 +18,8 @@ const ready = () => {
   Object.assign(game.now.teams[1], { pitches: 36, battersFaced: 9, thisHalf: 24 });
   return running;
 };
-const thrown = (game: Game) => {
-  const step = advance(game, { until: "phase" });
+const thrown = (game: Game, physics?: BatPhysics) => {
+  const step = advance(game, { until: "phase", physics });
   if (step.game.phase.at !== "flight") throw new Error("Expected the slider in flight");
   return step.game.phase.flight;
 };
@@ -110,4 +112,25 @@ it("rejects invalid or inflated history, and clears the previous arm on a change
   });
   expect(changed.game.now.teams[1].fielders.P).toBe(team.bullpen[0]);
   expect(changed.game.now.teams[1].facedOnPitches ?? []).toEqual([]);
+});
+
+it("replays the same physical slider after a reload and limits familiarity to the batter's read", async () => {
+  const physics = await loadPhysics();
+  const running = ready();
+  const { game } = running;
+  const team = game.now.teams[1];
+  const hitter = batterId(game);
+  const first = thrown(game, physics);
+  expect(first.releaseVelocity).toBeDefined();
+  expect(first.tracked).toBeDefined();
+  team.facedOnPitches = [hitter, hitter];
+  const familiar = thrown(game, physics);
+  expect(familiar.seen).not.toEqual(first.seen);
+  expect(familiar.tracked).not.toEqual(first.tracked);
+  expect({ ...familiar, seen: first.seen, tracked: first.tracked }).toEqual(first);
+  const opened = openSaved(JSON.parse(JSON.stringify(saveGame(running))));
+  if (!opened.ok) throw new Error(opened.why);
+  expect(thrown(opened.running.game, physics)).toEqual(familiar);
+  team.thisHalf = 0;
+  expect(thrown(game, physics).speed).toBeGreaterThan(familiar.speed);
 });
