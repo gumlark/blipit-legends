@@ -14,6 +14,7 @@ const routes = [
   "/exhibition/new",
   "/practice",
   "/practice/batting",
+  "/practice/pitching",
   "/stats",
   "/stats/:teamId",
   "/stats/:teamId/players/:playerId",

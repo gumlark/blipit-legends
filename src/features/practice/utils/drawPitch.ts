@@ -1,0 +1,85 @@
+import type { PitchKind, PlateSpot } from "@blipit/engine";
+
+export const start = { x: 0, y: -3.4 };
+export const duration = 900;
+const bend: Record<PitchKind, number> = {
+  fastball: 0,
+  sinker: -0.45,
+  cutter: 0.35,
+  slider: 0.85,
+  curveball: 1.1,
+  changeup: -0.3,
+  splitter: -0.15,
+};
+const drop: Partial<Record<PitchKind, number>> = {
+  curveball: 0.65,
+  splitter: 0.55,
+  changeup: 0.38,
+  sinker: 0.25,
+};
+type Guide = (progress: number) => PlateSpot;
+interface Shape {
+  kind: PitchKind;
+  left: boolean;
+  at: PlateSpot;
+}
+
+/** Seen from the mound. A glove-side finish starts out toward the throwing arm. */
+export const curve =
+  ({ kind, left, at }: Shape): Guide =>
+  (t) => {
+    const arc = 4 * t * (1 - t);
+    return {
+      x: at.x * t + (left ? -1 : 1) * bend[kind] * arc,
+      y: start.y * (1 - t) + at.y * t + (drop[kind] ?? 0) * arc,
+    };
+  };
+const distance = (a: PlateSpot, b: PlateSpot) => Math.hypot(a.x - b.x, a.y - b.y);
+export const samples = (guide: Guide) => Array.from({ length: 21 }, (_, i) => guide(i / 20));
+
+/** Compare at equal distances along both paths, independent of event rate and drawing speed. */
+function spaced(line: PlateSpot[]) {
+  const lengths = [0];
+  for (let i = 1; i < line.length; i++)
+    lengths.push(lengths[i - 1]! + distance(line[i - 1]!, line[i]!));
+  let j = 1;
+  return samples((t) => {
+    const d = t * lengths.at(-1)!;
+    while (j < line.length - 1 && lengths[j]! < d) j++;
+    const a = line[j - 1]!,
+      b = line[j]!;
+    const f = (d - lengths[j - 1]!) / (lengths[j]! - lengths[j - 1]! || 1);
+    return { x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f };
+  });
+}
+const score = (error: number) => Math.max(0, Math.round(100 * (1 - error)));
+export const grade = (line: PlateSpot[], guide: Guide) => {
+  if (line.length < 2) return 0;
+  const expected = spaced(samples(guide));
+  return score(
+    spaced(line).reduce((sum, p, i) => sum + distance(p, expected[i]!), 0) / expected.length,
+  );
+};
+export const release = (ms: number) => score(Math.abs(ms - duration) / duration);
+export function goal(hits: number) {
+  const centers = [
+    [0, 0],
+    [0.48, 0.5],
+    [-0.5, -0.48],
+    [-0.45, 0.45],
+    [0.5, -0.5],
+  ];
+  const [x, y] = centers[hits % centers.length]!;
+  return { x: x!, y: y!, radius: Math.max(0.22, 0.6 - 0.1 * hits) };
+}
+
+interface Throw {
+  aim: PlateSpot;
+  quality: number;
+  number: number;
+}
+/** Only alter the request. The arm's control and physical flight still decide the crossing. */
+export function request({ aim, quality, number }: Throw) {
+  const miss = (100 - quality) * 0.011;
+  return { x: aim.x + miss * Math.cos(number * 2.4), y: aim.y + miss * Math.sin(number * 2.4) };
+}

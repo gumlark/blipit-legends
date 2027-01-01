@@ -4,18 +4,17 @@ import { expect, it } from "vitest";
 
 import PracticePage from "./index";
 
-it("starts batting, and names the pitching that isn't there yet", () => {
+it.each(["batting", "pitching"])("starts %s", (mode) => {
   const router = createMemoryRouter(
     [
       { path: "/practice", element: <PracticePage /> },
-      { path: "/practice/batting", element: <p>Batter up</p> },
+      { path: "/practice/" + mode, element: <p>Ready</p> },
     ],
     { initialEntries: ["/practice"] },
   );
   render(<RouterProvider router={router} />);
   expect(screen.getByRole("heading", { level: 1, name: "Practice" })).toBeVisible();
   expect(screen.queryByRole("link", { name: "Home" })).not.toBeInTheDocument();
-  expect(screen.getByRole("button", { name: "Pitching practice Coming soon" })).toBeDisabled();
-  fireEvent.click(screen.getByRole("button", { name: "Start batting" }));
-  expect(screen.getByText("Batter up")).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "Start " + mode }));
+  expect(screen.getByText("Ready")).toBeVisible();
 });

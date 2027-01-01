@@ -1,0 +1,78 @@
+import { expect, type Page, test } from "@playwright/test";
+import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
+
+test.use({ hasTouch: true });
+const axe = readFileSync(createRequire(__filename).resolve("axe-core/axe.min.js"), "utf8");
+async function audit(page: Page) {
+  await page.evaluate(axe);
+  const issues = await page.evaluate(async () => {
+    const { violations } = await (window as unknown as { axe: typeof import("axe-core") }).axe.run(
+      document,
+      { runOnly: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"] },
+    );
+    return violations.map((v) => [v.id, ...v.nodes.map((n) => n.html)]);
+  });
+  expect.soft(issues).toEqual([]);
+}
+
+for (const [width, height] of [
+  [1280, 800],
+  [390, 844],
+  [740, 360],
+] as const) {
+  test("Pitching practice at " + width + " @desktop-only", async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    await page.goto("/practice");
+    await page.getByTestId("practice-pitching").click();
+    const enter = page.getByRole("button", { name: "Enter bullpen" });
+    await expect(enter).toBeVisible();
+    await audit(page);
+    await page.getByLabel("Hitter’s team").selectOption({ index: 1 });
+    await enter.click();
+    const zone = page.getByRole("application", { name: "Draw a pitch" });
+    await expect(zone).toBeFocused();
+    await audit(page);
+    await expect(zone).toBeInViewport({ ratio: 0.95 });
+    const [start, end] = await zone.evaluate((el) => {
+      const matrix = (el as SVGSVGElement).getScreenCTM()!;
+      return [3.4, 0].map((y) => {
+        const p = new DOMPoint(0, y).matrixTransform(matrix);
+        return { x: p.x, y: p.y };
+      });
+    });
+    if (width === 390) {
+      const session = await page.context().newCDPSession(page);
+      const touch = async (
+        type: "touchStart" | "touchMove" | "touchEnd",
+        point?: { x: number; y: number },
+      ) => session.send("Input.dispatchTouchEvent", { type, touchPoints: point ? [point] : [] });
+      await touch("touchStart", start);
+      await touch("touchMove", end);
+      await touch("touchEnd");
+      await session.detach();
+    } else {
+      await page.mouse.move(start!.x, start!.y);
+      await page.mouse.down();
+      await page.mouse.move(end!.x, end!.y, { steps: 12 });
+      await page.mouse.up();
+    }
+    await expect(page.locator("main[data-practice-page] output")).toContainText("Shape");
+    await page.getByText("Skip lesson").click();
+    await zone.press("1");
+    await zone.press("ArrowRight");
+    await page.keyboard.down("Space");
+    await page.keyboard.up("Space");
+    await expect(page.locator("main[data-practice-page] output")).toContainText("Timing");
+    await page.getByText("Controls on left").click();
+    await page.getByText("Leave bullpen").click();
+    await expect(enter).toBeFocused();
+    await enter.click();
+    await expect(zone).toBeFocused();
+    await expect(page.getByText("Skip lesson")).toHaveCount(0);
+    expect(errors).toEqual([]);
+    await expect(page.getByRole("navigation", { name: "Repertoire" })).toBeVisible();
+  });
+}
