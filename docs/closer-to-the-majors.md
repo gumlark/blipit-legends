@@ -38,33 +38,36 @@ Game 860068 now has two live checks beginning at contact. In event 150, H9 steps
 
 ### Development on the merged engine
 
-The first 40 games on [next](https://github.com/gumlark/blipit-legends/commit/be07b88b8297741993461531fb22958e5195d7f4) and [the initial rebase](https://github.com/gumlark/blipit-legends/commit/6b07db2ca0bef37feacde92b676e0b25b4b5ff3c) used full app physics with tracks off. Use the export commands below with the corresponding revision and `1 40 original`. The input digest was `ad112c552191…` on both. The same eight distinct rosters supplied different batting orders and defenses and 40 distinct starters. The original schedule has 40 distinct seeds and ordered fixtures, 28 pairs, 12 reverse fixtures and four repeat starter matchups. The exports agreed on every seed and setup hash. Counts below cover 40 games, 80 team scores and the displayed opportunities. With one league there is no independent league-level interval. Keep these results out of validation.
+The first 40 games on [next](https://github.com/gumlark/blipit-legends/commit/be07b88b8297741993461531fb22958e5195d7f4), [the initial rebase](https://github.com/gumlark/blipit-legends/commit/6b07db2ca0bef37feacde92b676e0b25b4b5ff3c) and [the revised read](https://github.com/gumlark/blipit-legends/commit/bba1857c201e1cc0c930d83e7b78844763bf680a) used full app physics with tracks off. Use the export commands below with the corresponding revision and `1 40 original`. The input digest was `ad112c552191…` on all three. For the third run, the first two exports were reused after verifying their revisions, sums and game inputs. The same eight distinct rosters supplied different batting orders and defenses and 40 distinct starters. The original schedule has 40 distinct seeds and ordered fixtures, 28 pairs, 12 reverse fixtures and four repeat starter matchups. The exports agreed on every seed and setup hash. Counts below cover 40 games, 80 team scores and the displayed opportunities. With one league there is no independent league-level interval. Keep these results out of validation.
 
-| Measure                                   |    next, be07b88b8 |    Draft, 6b07db2ca |
-| ----------------------------------------- | -----------------: | ------------------: |
-| Runs / team                               |  363 / 80 = 4.5375 |   279 / 80 = 3.4875 |
-| SD of team runs                           |              2.979 |               2.465 |
-| One run / five or more / extras           |         16 / 7 / 3 |         12 / 11 / 9 |
-| Mean margin / shutouts                    |          2.725 / 5 |           2.925 / 4 |
-| AVG / OBP / SLG                           | .259 / .335 / .420 |  .234 / .315 / .339 |
-| Hits / doubles / triples / homers         | 697 / 169 / 9 / 82 | 636 / 119 / 12 / 47 |
-| Strikeouts / PA                           |         662 / 3060 |          601 / 3067 |
-| Walks / PA                                |         280 / 3060 |          295 / 3067 |
-| Steals / caught / double plays            |       57 / 14 / 59 |         54 / 9 / 53 |
-| Pitchers / starter outs / starter pitches |  318 / 1322 / 7116 |   302 / 1409 / 7365 |
-| Exit speed (mph)                          |              87.76 |               85.97 |
-| At least 95 mph                           |         655 / 2068 |          485 / 2130 |
-| Below 10°                                 |         957 / 2068 |         1142 / 2130 |
-| Misses / non-bunt swings                  |        1563 / 5194 |         1218 / 5135 |
-| Four-seam                                 |         478 / 1671 |          317 / 1666 |
-| Sinker                                    |          220 / 840 |           102 / 785 |
-| Cutter                                    |          115 / 464 |            95 / 474 |
-| Curveball                                 |          149 / 456 |           120 / 442 |
-| Slider                                    |         405 / 1144 |          387 / 1144 |
-| Changeup                                  |          169 / 543 |           158 / 538 |
-| Splitter                                  |            27 / 76 |             39 / 86 |
+| Measure                                   |      next, be07b88b8 |   Initial, 6b07db2ca |   Revised, bba1857c2 |
+| ----------------------------------------- | -------------------: | -------------------: | -------------------: |
+| Runs / team                               |    363 / 80 = 4.5375 |    279 / 80 = 3.4875 |     374 / 80 = 4.675 |
+| SD of team runs                           |                2.979 |                2.465 |                3.165 |
+| One run / five or more / extras           |           16 / 7 / 3 |          12 / 11 / 9 |          12 / 12 / 2 |
+| Mean margin / shutouts                    |            2.725 / 5 |            2.925 / 4 |            3.500 / 3 |
+| AVG / OBP / SLG                           |   .259 / .335 / .420 |   .234 / .315 / .339 |   .265 / .345 / .425 |
+| Hits / doubles / triples / homers         |   697 / 169 / 9 / 82 |  636 / 119 / 12 / 47 |  724 / 162 / 21 / 78 |
+| Extra-base hits                           |                  260 |                  178 |                  261 |
+| Strikeouts / PA                           |  662 / 3060 (21.63%) |  601 / 3067 (19.60%) |  622 / 3114 (19.97%) |
+| Walks / PA                                |   280 / 3060 (9.15%) |   295 / 3067 (9.62%) |   308 / 3114 (9.89%) |
+| Steals / caught / double plays            |         57 / 14 / 59 |          54 / 9 / 53 |          52 / 4 / 63 |
+| Pitchers / starter outs / starter pitches |    318 / 1322 / 7116 |    302 / 1409 / 7365 |    332 / 1289 / 7058 |
+| Exit speed (mph)                          |                87.76 |                85.97 |                87.55 |
+| At least 95 mph                           |  655 / 2068 (31.67%) |  485 / 2130 (22.77%) |  648 / 2140 (30.28%) |
+| Below 10°                                 |  957 / 2068 (46.28%) | 1142 / 2130 (53.62%) | 1004 / 2140 (46.92%) |
+| Misses / non-bunt swings                  | 1563 / 5194 (30.09%) | 1218 / 5135 (23.72%) | 1401 / 5172 (27.09%) |
+| Four-seam                                 |  478 / 1671 (28.61%) |  317 / 1666 (19.03%) |  374 / 1703 (21.96%) |
+| Sinker                                    |   220 / 840 (26.19%) |   102 / 785 (12.99%) |   135 / 758 (17.81%) |
+| Cutter                                    |   115 / 464 (24.78%) |    95 / 474 (20.04%) |   112 / 446 (25.11%) |
+| Slider                                    |  405 / 1144 (35.40%) |  387 / 1144 (33.83%) |  443 / 1189 (37.26%) |
+| Curveball                                 |   149 / 456 (32.68%) |   120 / 442 (27.15%) |   135 / 431 (31.32%) |
+| Changeup                                  |   169 / 543 (31.12%) |   158 / 538 (29.37%) |   169 / 549 (30.78%) |
+| Splitter                                  |     27 / 76 (35.53%) |     39 / 86 (45.35%) |     33 / 96 (34.38%) |
 
-Fewer misses came with more grounders and weaker hits. Runs and homers fell again even with the integrated movement fixes. The narrower sample improved some margins but had nine extra-inning games. Neither the splitter sample nor a single league establishes a new acceptance band.
+The first draft lost 1.050 runs per team relative to next. The revised read added 1.188 relative to that draft and 0.138 relative to next. As a sensitivity check, drop all ten games involving one club on every build, in turn. For those eight sets of 30 remaining games, the revised change in runs per team ranged from +0.650 to +1.650 against the first draft and −0.250 to +0.417 against next. Triples rose by 0.100–0.217 per team against next in those sets. The sets overlap. The ranges cannot serve as confidence intervals.
+
+The revised read recovered much of the hard contact and scoring lost in the first draft, but gave back part of the reduction in misses. Slider and cutter miss rates exceeded both earlier builds. Walks, OBP and triples rose, and 52 of 56 steal attempts succeeded. The nine extra-inning games in the first draft fell to two. Check ball and strike counts, strikeouts by pitch family and the runner’s decision at second against the actual return throw before changing any more behavior. Do not set a target from this sample.
 
 #### Isolating the late read
 
@@ -84,7 +87,7 @@ For the 2,159 swings where `stillWrong` was below one, the initial draft lost 12
 
 **The release hold remains in effect.** Show a replacement comparison to the owner before lifting it. Calibration A is unsuitable for release.
 
-The next comparison will separate recognition from barrel placement and speed, then test workload, runners, throws and strategy. Check actual misses and launch quality for corresponding pitches and counts. Keep only changes with demonstrated gains. No tuning on reserved games. No threshold changes.
+The contact comparison above isolates the late read. Next isolate workload, runner decisions, throws and strategy. Check actual misses and launch quality for corresponding pitches and counts. Keep only changes with demonstrated gains. No tuning on reserved games. No threshold changes.
 
 **Revised before any validation play to avoid rematches.** The new primary uses **100801–112948** (12,148 games per build). Complete **100801–112960** (12,160 games, 24,320 simulations). The same inputs are paired across builds, with no reused seed within either sample. Team generation uses `majors-2520` through `majors-2823` (304 different numeric seeds for 2,432 teams). Retire the old proposed extension 86401–96160 without opening it. Group neighboring eight-club pools into 152 isolated 16-club groups. In each group, interleave the pools around a ring. Each club plays its five neighbors in each direction, once apiece. Split each distance into two rounds five days apart, one home and one away per club. Rotate the starter by day with a fixed club and group offset. Verify five home, five away, ten opponents, two starts per rotation slot and zero unordered repeats in a complete group. The 12,148-game primary uses 151 groups and 68 games of the last. Report all 12,160 games as sensitivity. Use **80-game groups** for paired uncertainty. Report new subsets 100801–101400 and 100801–103200 within this run. Retain the original eight-team schedule on 84001–84600 and 84001–86400 as separate, overlapping controls with 40-game clusters.
 

@@ -6,7 +6,7 @@
 
 ### First 40 paired games with the merged movement changes
 
-The [one-league comparison](closer-to-the-majors.md#development-on-the-merged-engine) used development games 1–40. The first rebased draft cut misses from 30.09% to 23.72% but cut hard contact from 31.67% to 22.77%. Home runs fell from 82 to 47 and scoring fell from 4.54 to 3.49 runs a team. The correction to the late read recovered hard contact on fixed swings at the cost of more misses. Keep the existing limits until the combined engine has been measured.
+The [one-league comparison](closer-to-the-majors.md#development-on-the-merged-engine) used development games 1–40. The first rebased draft cut misses from 30.09% to 23.72% but cut hard contact from 31.67% to 22.77%. Home runs fell from 82 to 47 and scoring fell from 4.54 to 3.49 runs a team. On the same fixtures, the [revised read](https://github.com/gumlark/blipit-legends/commit/bba1857c201e1cc0c930d83e7b78844763bf680a) produced 4.68 runs a team, 78 homers, 30.28% hard contact and 27.09% misses. For each club in turn, omitting its games gave a scoring difference against next between −0.25 and +0.42 runs a team. All eight subsets had more triples. Walks reached 9.89% of plate appearances, and the slider and cutter drew more misses than on either earlier build. One reused league cannot establish a trend. Keep the existing limits until the combined engine has been measured.
 
 ### Why the first reconstruction was rejected
 
