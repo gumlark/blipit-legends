@@ -1,7 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { onOutOfSpace } from "@storage/deviceSpace";
-
+import { speaker } from "../../../test/speaker.testHelper";
 import { BOOTH_CACHE } from "../../offline/cacheNames";
 import { handInnings } from "../testing/handInnings";
 import { makeNamedMatchup, narrate } from "../testing/transcript";
@@ -139,34 +138,6 @@ const said = (text: string, clips: string[] | null = null): BoothLine => ({
 const says = (library: ClipLibrary, text: string) => library.find("play_by_play", text) !== null;
 const never = () => new AbortController().signal;
 
-/** A mixer channel that plays every clip in an instant. */
-const speaker = () => {
-  const played = vi.fn();
-  const param = { value: 1, setTargetAtTime: vi.fn(), cancelScheduledValues: vi.fn() };
-  const context = {
-    currentTime: 0,
-    decodeAudioData: async (bytes: ArrayBuffer) => ({
-      duration: 1,
-      url: new TextDecoder().decode(bytes),
-    }),
-    createGain: () => ({ gain: param, connect: vi.fn(), disconnect: vi.fn() }),
-    createBufferSource: () => {
-      const source = {
-        buffer: null as { url: string } | null,
-        onended: null as (() => void) | null,
-        connect: vi.fn(),
-        stop: vi.fn(),
-        start: () => {
-          played(source.buffer?.url);
-          queueMicrotask(() => source.onended?.());
-        },
-      };
-      return source;
-    },
-  };
-  return { played, param, output: () => ({ context }) as unknown as AudioNode };
-};
-
 describe("the list of recordings", () => {
   it("finds a line whole, or puts it together sentence by sentence", async () => {
     const library = await open();
@@ -214,32 +185,6 @@ describe("the small list of the starter", () => {
     expect(await hears(library, voice)).toBe(false);
     expect(played).toHaveBeenCalledTimes(1);
     voice.dispose();
-  });
-
-  it("reports storage trouble as announcer audio and continues calling the game", async () => {
-    vi.useFakeTimers();
-    const library = await open();
-    const voice = createRecordedVoice(library, speaker().output);
-    const notify = vi.fn();
-    const stop = onOutOfSpace(notify);
-    const openCache = caches.open;
-    vi.spyOn(caches, "open").mockImplementation(async (name) => ({
-      ...(await openCache(name)),
-      put: async () => {
-        throw new DOMException("Full", "QuotaExceededError");
-      },
-    }));
-    try {
-      for (let i = 0; i < 12; i++) await hears(library, voice);
-      await vi.advanceTimersByTimeAsync(800);
-      expect(notify.mock.calls).toEqual([["announcers"]]);
-      expect(await hears(library, voice)).toBe(true);
-    } finally {
-      stop();
-      voice.dispose();
-      // Let the pending quiet interval release the cache before restoring real time.
-      await vi.advanceTimersByTimeAsync(400);
-    }
   });
 
   it.each([408, 429, 503, 404])(

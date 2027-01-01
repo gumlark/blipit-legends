@@ -5,7 +5,7 @@ import type { Reporter } from "./types";
 const id = "019b7530-5d00-7001-8000-000000860553";
 const day = 86400000;
 const at = Math.floor(Date.now() / day) * day;
-const fixture = async () => {
+const fixture = async (initial = "yes") => {
   const store = new Map<string, string>();
   const listeners = new Map<string, () => void>();
   const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(id));
@@ -19,7 +19,7 @@ const fixture = async () => {
   const report = Object.assign(vi.fn(), {
     visit: "initial",
     readAnswer: vi.fn(),
-    answer: "yes",
+    answer: initial as string | undefined,
     setAnswer: (answer: string) => {
       report.answer = answer;
     },
@@ -184,8 +184,7 @@ it("a surviving tab delivers another tab's offline withdrawal on reconnect", asy
   expect(f.post.mock.calls[0][0]).toMatch(/withdraw$/);
 });
 it("reads another tab's OK before asking for clearance", async () => {
-  const f = await fixture();
-  f.report.answer = "no";
+  const f = await fixture("no");
   f.online();
   expect(f.post).not.toHaveBeenCalled();
   f.report.readAnswer.mockImplementationOnce(() => {
@@ -208,4 +207,41 @@ it("waits through a transient failure, drains on approval and purges on rejectio
   f.focus();
   await vi.waitFor(() => expect(f.report.purgeOffline).toHaveBeenCalledOnce());
   expect(f.allowed()).toBe(false);
+});
+
+it.each(["no", "off"])(
+  "remembers a shared %s even when the other origin closed offline",
+  async (answer) => {
+    const f = await fixture();
+    f.report.readAnswer.mockImplementationOnce(() => {
+      f.report.answer = answer;
+    });
+    f.focus();
+    expect(f.store.get("blipit:profileWithdrawal")).toBe("1");
+    expect(f.post).not.toHaveBeenCalled();
+    f.online();
+    await vi.waitFor(() => expect(f.store.size).toBe(0));
+    expect(f.post.mock.calls.map(([url]) => url)).toEqual([
+      "https://profiles.blipit.net/api/withdraw",
+    ]);
+    f.focus();
+    expect(f.post).toHaveBeenCalledTimes(1);
+  },
+);
+it("also withdraws when the reporter adopted the shared refusal before reconnect", async () => {
+  const f = await fixture();
+  f.report.answer = "no";
+  f.online();
+  await vi.waitFor(() => expect(f.post).toHaveBeenCalledTimes(1));
+  expect(f.post.mock.calls[0][0]).toMatch(/withdraw$/);
+});
+
+it("does not infer a withdrawal when a shared answer is simply absent", async () => {
+  const f = await fixture();
+  f.report.readAnswer.mockImplementationOnce(() => {
+    f.report.answer = undefined;
+  });
+  f.online();
+  expect(f.post).not.toHaveBeenCalled();
+  expect(f.store.size).toBe(0);
 });
