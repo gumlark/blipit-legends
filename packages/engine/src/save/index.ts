@@ -161,6 +161,23 @@ const isSwing = (swing: SwingAnswer): boolean =>
     isSpot(swing.aim) &&
     isShape(swing.shape));
 
+/** Earlier saves have neither a movement multiplier nor an impact history. */
+const validMovement = ({ quick, pushed }: FielderNow | RunnerNow): boolean =>
+  (quick === undefined || (Number.isFinite(quick) && quick > 0)) &&
+  (pushed === undefined ||
+    (isObject(pushed) &&
+      [pushed.since, pushed.tick, pushed.change].every(Number.isFinite) &&
+      Array.isArray(pushed.push) &&
+      pushed.push.length === 2 &&
+      Number.isFinite(pushed.push[0]) &&
+      Number.isFinite(pushed.push[1])));
+
+/** Beside his line, or on the ground after a collision. */
+const validAside = ({ aside, down }: RunnerNow): boolean =>
+  (aside === undefined ||
+    (isObject(aside) && [aside.x, aside.z, aside.vx, aside.vz].every(Number.isFinite))) &&
+  (down === undefined || Number.isFinite(down));
+
 const validSlide = (r: RunnerNow, tick: number): boolean => {
   if (r.sliding !== undefined && typeof r.sliding !== "boolean") return false;
   const s = r.slide;
@@ -283,6 +300,9 @@ const isWholePhase = (phase: Phase): boolean => {
       const path = ball.mode === "held" ? null : ball.path;
       return (
         [ball, control, intents, phase.pitch].every(isObject) &&
+        (ball.mode !== "thrown" ||
+          ball.behindSecond === undefined ||
+          (ball.to === 2 && typeof ball.behindSecond === "boolean")) &&
         (ball.mode !== "batted" ||
           ball.tip === undefined ||
           (validFlyTouch(ball.tip, ball.path.startTick) &&
@@ -292,11 +312,14 @@ const isWholePhase = (phase: Phase): boolean => {
         fielders.every(
           (f) =>
             [f.x, f.z, f.vx, f.vz, f.speed, f.arm, f.ran, f.busyUntil].every(Number.isFinite) &&
+            validMovement(f) &&
             validFieldMotion(f, tick),
         ) &&
         runners.every(
           (r) =>
             [r.along, r.pace, r.speed, r.from, r.touched, r.starts].every(Number.isFinite) &&
+            validMovement(r) &&
+            validAside(r) &&
             validSlide(r, tick),
         ) &&
         (path === null ||

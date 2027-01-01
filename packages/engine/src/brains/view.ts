@@ -150,6 +150,7 @@ export const runnerTo = (view: FieldView, r: Runner, bag: Bag): number =>
     (view.physical && r.from === 0 && bag === 1 ? FIRST_TOUCH : bag * LEG) - r.along,
     r.pace,
     r.speed,
+    r.quick,
   ) +
   Math.max(0, bag - r.touched - 1) * TURN.costs;
 

@@ -6,6 +6,7 @@ import {
   HOME,
   yawToward,
 } from "@blipit/scene3d/field/geometry";
+import { groundHeight } from "@blipit/scene3d/field/ground";
 import { getMotionInfo, slideSeconds } from "@blipit/scene3d/motion";
 import type { MotionName } from "@blipit/scene3d/motion/types";
 import { clamp } from "@blipit/scene3d/motion/vec";
@@ -159,13 +160,18 @@ export const pursue = (
   const info = getMotionInfo(motion);
   const lead = info.markers.catch ?? info.duration / 2;
   const traveling = motion === "field_catch_run";
+  const height = traveling
+    ? at[1]
+    : motion === "field_catch_chest"
+      ? (at[1] - groundHeight(at[0], at[2])) / actor.scale
+      : undefined;
   // A catcher comes out after a ball in front of the plate with the field ahead of them.
   const layout = motion === "field_layout";
   const onward = traveling || layout || (who === "C" && LOW.has(motion));
   const home = onward ? yawToward(from, ground) : yawToward(ground, HOME);
   const over = turnBy(
     0,
-    yawToward(from, actor.spotFor(motion, "catch", at, home, target)) - home,
+    yawToward(from, actor.spotFor(motion, "catch", at, home, target, height)) - home,
     1,
   );
   const back =
@@ -174,7 +180,7 @@ export const pursue = (
     Math.abs(over) < Math.PI - ASIDE &&
     distance(from, ground) > SLIDES;
   const yaw = facing ?? (back ? home + over - Math.sign(over) * ACROSS : home);
-  const spot = actor.spotFor(motion, "catch", at, yaw, target);
+  const spot = actor.spotFor(motion, "catch", at, yaw, target, height);
   let running = false;
   let late = 0;
   if (motion === "field_stab") {
@@ -185,7 +191,12 @@ export const pursue = (
   } else {
     const early = Math.max(t0 + 0.1, t - lead);
     // On a bullet the pickup has begun already: running on into it would turn them at once.
-    const short = LOW.has(motion) && t - lead >= t0 + 0.1 && early - t0 < SHORT_WAY;
+    // On a high liner the ball can be over the infielder before the full
+    // standing catch would begin. Finish the approach as the glove goes up.
+    const short =
+      (LOW.has(motion) || motion === "field_catch_high") &&
+      t - lead >= t0 + 0.1 &&
+      early - t0 < SHORT_WAY;
     const needs = distance(from, spot) / UNHURRIED - (early - t0);
     // The first baseman gets out of the way of a runner who has just left his bag.
     const crowded = who === "1B" && draft.actors.has("runner_1");
@@ -236,14 +247,14 @@ export const pursue = (
     running,
     late,
     target,
-    height: traveling ? at[1] : undefined,
+    height,
     then: traveling ? "jog" : undefined,
   });
   if (traveling) actor.loop("stand", t + PULLS_UP);
   actor.reach("glove", t, at, 0.25);
   // Whoever is still moving is somewhere else by the time it is down.
   const waits = motion === "field_catch_high";
-  actor.closesIn(t, t0, { most: STEP_OUT, falls: waits ? falls : 0 });
+  actor.closesIn(t, t0, { most: STEP_OUT, falls: waits ? falls : 0, high: waits });
 };
 
 /** Metres by which a dive comes up short. */

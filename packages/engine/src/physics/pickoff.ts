@@ -6,6 +6,7 @@ import { ballAt, looseFlight, thrownPath, TICKS } from "./ball";
 import type { BatPhysics } from "./batPhysics";
 import { BAG_AT, distance, LEG, onPath, READY } from "./field";
 import { fielderTime, fromRest, REACH, runnerTime } from "./move";
+import { quicknessOf } from "./quickness";
 
 type Base = 1 | 2 | 3;
 interface PickoffInput {
@@ -26,12 +27,19 @@ const BACKUP: Record<Base, FieldSpot[]> = { 1: ["RF", "C"], 2: ["CF"], 3: ["LF",
 
 /** A missed throw stays live. Chase from the bag or intercept from the
  * defensive alignment. Backups start reading the throw at release. */
-const recovery = (input: PickoffInput, race: PickoffRace) => {
+const recovery = (input: PickoffInput, race: PickoffRace, coverQuick: number) => {
   const { base, receiver } = input;
   const path = race.loose ?? race.path;
   const chase = (spot: FieldSpot, at: GroundSpot, speed: number, start: number) => ({
     spot,
-    mover: { x: at[0], z: at[1], vx: 0, vz: 0, speed },
+    mover: {
+      x: at[0],
+      z: at[1],
+      vx: 0,
+      vz: 0,
+      speed,
+      quick: spot === COVER[base] ? coverQuick : 1,
+    },
     start,
   });
   const fielders = [
@@ -94,8 +102,9 @@ export const pickoffRace = (input: PickoffInput): PickoffRace => {
   const reach = dive ? clamp((runner.heightCm ?? 183) * 0.006, 0.95, 1.25) : 0.38;
   const read = clamp(0.26 + 0.065 * error("read"), 0.12, 0.55);
   const pace = runSpeed(runner);
+  const quick = quicknessOf(runner.body);
   const back = (metres: number) =>
-    TICKS * (read + (runnerTime(lead - reach - metres, 0, 8.23) * 8.23) / pace);
+    TICKS * (read + (runnerTime(lead - reach - metres, 0, 8.23, quick) * 8.23) / pace);
   const returnTick = lead > 0 ? back(0) : 0;
   const race: PickoffRace = {
     readTick: read * TICKS,
@@ -112,9 +121,11 @@ export const pickoffRace = (input: PickoffInput): PickoffRace => {
   // Corners hold their runners. A middle infielder must break from a
   // shortened alignment and cover more ground before the throw arrives.
   const start = base === 2 ? 2.3 : base === 3 ? 1.35 : 0.65;
+  const coverQuick = quicknessOf(receiver.body);
   const covered = fromRest(
     Math.max(0, catchTick / TICKS - firstStep(receiver, COVER[base])),
     fieldSpeed(receiver),
+    coverQuick,
   );
   const short = Math.max(0, start - covered);
   const wide = distance([ball.x, ball.z], bag);
@@ -140,7 +151,7 @@ export const pickoffRace = (input: PickoffInput): PickoffRace => {
     }
   }
   if (race.miss) {
-    return { ...race, ...recovery(input, race) };
+    return { ...race, ...recovery(input, race, coverQuick) };
   }
 
   // Sweep to the returning wrist or thigh. If the glove gets there

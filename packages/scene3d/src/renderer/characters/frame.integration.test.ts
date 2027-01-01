@@ -4,7 +4,7 @@ import { Texture, TextureLoader } from "three";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { type CharacterAssets, loadCharacterAssets } from "./assets";
-import { frameOf, girthOf, legOffsets } from "./frame";
+import { frameOf, girthOf, legOffsets, softnessOf } from "./frame";
 import { ZONES } from "./rig";
 import { applyShapes } from "./shape";
 
@@ -180,4 +180,10 @@ describe("a ballplayer's frame", () => {
     expect(frameOf({ lean: 1 })).toBeLessThan(frameOf({}));
     expect(frameOf({ lean: 1 })).toBeGreaterThan(0);
   });
+});
+
+it("gives nothing soft to the lean, and never more than all of it to the heavy", () => {
+  expect(softnessOf({ lean: 0.6, power: 0.4 })).toBe(0);
+  expect(softnessOf({ heavy: 0.3 })).toBeGreaterThan(softnessOf({ heavy: 0.1 }));
+  expect(softnessOf({ heavy: 1 })).toBe(1);
 });

@@ -1,3 +1,5 @@
+import type { BodyDimensions } from "@blipit/league";
+
 import { getMotionInfo } from "../motion";
 import type { BodyPose } from "../motion/types";
 import { clamp, lerp, smooth } from "../motion/vec";
@@ -11,6 +13,10 @@ interface Sample {
   twist: number;
 }
 export interface Movement {
+  /** Measured without equipment, if available. */
+  body?: BodyDimensions;
+  /** With his glove and the ball. */
+  massKg?: number;
   heightCm: number;
   stepSeconds: number;
   run: readonly Sample[];

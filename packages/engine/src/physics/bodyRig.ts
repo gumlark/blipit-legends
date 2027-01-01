@@ -30,6 +30,8 @@ export interface BodyFrame {
 export interface BodyRig {
   heightCm: number;
   stepSeconds: number;
+  /** Locked player measurements before the ball and glove. Absent in older profiles. */
+  body?: { heightCm: number; weightKg: number; bulk: number; softness: number };
   massKg: number;
   grip: number;
   run: BodyFrame[];

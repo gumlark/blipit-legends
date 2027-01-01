@@ -1,4 +1,5 @@
 import type { BodyFrame, BodyRig } from "./bodyRig";
+import type { Trunk } from "./bump";
 
 /** Specific forces (m/s²) and change in vertical speed (m/s). Apply once per
  * plant, never add a complete plant impulse to each live-ball tick. */
@@ -11,6 +12,8 @@ export interface BodyResponse {
   windup: number;
   kneeRatio?: number;
   kneeWindup: number;
+  /** For when he runs into somebody. Left out by older callers: an average man. */
+  trunk?: Trunk;
 }
 
 /** Average the strongest sustained interval, not a single solver spike. */

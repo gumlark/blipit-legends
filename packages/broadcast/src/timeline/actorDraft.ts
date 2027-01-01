@@ -73,7 +73,7 @@ interface MarkedMotion {
   clear?: boolean;
   /** Radians to the left between where the ball comes from and where it goes. */
   turn?: number;
-  /** Metres up at which a catch on the run is made. */
+  /** Height of a catch in metres, relative to the reference body for chest catches. */
   height?: number;
   /** Metres farther down the mound that a throw takes the pitcher. */
   strides?: number;
@@ -166,6 +166,8 @@ const STEPS_AT = 1.8;
 /** Mutable builder for one actor. Later calls interrupt earlier ones from their start time on. */
 export class ActorDraft {
   readonly track: ActorTrack;
+  /** Runner intervals whose path already includes the engine's sideways movement. */
+  followed?: { from: number; until: number }[];
   /** Which way round their movements are played: a left-hander's are mirrored. */
   readonly side: "L" | "R";
   /**
@@ -489,8 +491,9 @@ export class ActorDraft {
     point: Vec3,
     yaw: number,
     target?: Vec3,
+    height?: number,
   ): GroundPoint {
-    const p = getMotionPoint(motion, marker, this.params(motion, target)) ?? ORIGIN;
+    const p = getMotionPoint(motion, marker, { ...this.params(motion, target), height }) ?? ORIGIN;
     return offsetBy([point[0], point[2]], yaw, -p[0] * this.scale, -p[2] * this.scale);
   }
 
@@ -555,7 +558,11 @@ export class ActorDraft {
    * metres at most and not before `since`. Whatever comes after starts from there. A ball that
    * comes down gets to a shorter arm by itself: `falls` is how far, in metres.
    */
-  closesIn(t: number, since: number, { most, falls }: { most: number; falls: number }): void {
+  closesIn(
+    t: number,
+    since: number,
+    { most, falls, high }: { most: number; falls: number; high: boolean },
+  ): void {
     let left = most;
     const missing = (): Vec3 => {
       const track = this.fresh();
@@ -576,17 +583,20 @@ export class ActorDraft {
       const share = Math.min(1, left / off);
       left -= off * share;
       const by = offsetBy([0, 0], this.where(t).yaw, x * share, z * share);
-      const t0 = Math.max(since, t - Math.max(LEAST_STEP, off / STEPS_AT));
-      if (t0 >= t) return;
+      // Get under a high ball before raising the glove. A short adjustment
+      // can finish early. Keep enough time for the peak of the smooth step.
+      const end = high ? Math.min(t, Math.max(since + (1.5 * off) / STEPS_AT, t - LEAST_STEP)) : t;
+      const t0 = Math.max(since, end - Math.max(LEAST_STEP, off / STEPS_AT));
+      if (t0 >= end) return;
       const { path } = this.track;
-      const pieces = Math.ceil((t - t0) / 0.05);
-      const between = Array.from({ length: pieces + 1 }, (_, i) => t0 + ((t - t0) * i) / pieces)
+      const pieces = Math.ceil((end - t0) / 0.05);
+      const between = Array.from({ length: pieces + 1 }, (_, i) => t0 + ((end - t0) * i) / pieces)
         .filter((when) => path.every((key) => Math.abs(key.t - when) > 0.005))
         .map((when) => ({ t: when, ...this.where(when) }));
       this.track.path = [...path, ...between]
         .sort((one, other) => one.t - other.t)
         .map((key) => {
-          const s = Math.min(1, Math.max(0, (key.t - t0) / (t - t0)));
+          const s = Math.min(1, Math.max(0, (key.t - t0) / (end - t0)));
           const far = s * s * (3 - 2 * s);
           return { ...key, at: [key.at[0] + by[0] * far, key.at[1] + by[1] * far] };
         });

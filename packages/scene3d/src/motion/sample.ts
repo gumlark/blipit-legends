@@ -7,7 +7,7 @@ import { RUN_CATCH } from "./clips/fieldAir";
 import { CARRYING, POURING, PULLING, PUSHING } from "./clips/groundsWork";
 import type { AuthoredClip, ClipContext, ContactKind, MotionExit } from "./clips/shared";
 import { finishFrame, type Frame, placeArm, reachGoal } from "./frame";
-import { type Footfall, gaitFrame, type Journey, planFootfalls, WALK } from "./gait";
+import { contactOf, type Footfall, gaitFrame, type Journey, planFootfalls, WALK } from "./gait";
 import { mirrorPose, mirrorVec } from "./pose";
 import { applyReach, ballPoint, leanInto, palmPoint, solePoint } from "./reach";
 import { RECORDED_STRIDES } from "./recorded/people";
@@ -40,6 +40,8 @@ import {
 
 /** Styles are quantized so a whole roster shares a small set of compiled clips. */
 const STYLE_STEPS = 16;
+/** Above the sternum, receive the ball with both hands raised. Metres on the reference player. */
+const UPPER_CHEST = 1.35;
 interface ReadyClip extends CompiledClip<AuthoredClip> {
   /** Contact point at the marker with no target. */
   contact?: Vec3;
@@ -143,9 +145,13 @@ const clipFor = (name: ClipName, params: MotionParams, target?: Vec3): ReadyClip
   );
   const reads = name === "pitch_sign_nod" ? twentieth(params.reads ?? 0) : undefined;
   const height =
-    name.startsWith("rail_") || name === "bucket_pour"
-      ? Math.round((params.height ?? 1) * 50) / 50
-      : undefined;
+    name === "field_catch_chest"
+      ? (params.height ?? 0) >= UPPER_CHEST
+        ? UPPER_CHEST
+        : undefined
+      : name.startsWith("rail_") || name === "bucket_pour"
+        ? Math.round((params.height ?? 1) * 50) / 50
+        : undefined;
   const side = ONE_SIDED.has(name) ? params.side : "R";
   const id = `${name}|${running}|${clear}|${keeps}|${style}|${side}|${far}|${aim?.pull}|${aim?.loft}|${shape}|${way}|${turn}|${level}|${aside}|${height}|${given}|${reads}|${strides}|${form && Object.values(form).map((v) => v.toFixed(2))}`;
   const kept = slides || signs ? slideCache : form ? pitchCache : cache;
@@ -428,6 +434,10 @@ export const planMotionSteps = (
   distanceAt: (t: number) => number,
   journey: Journey,
 ): Footfall[] => (isLocomotion(name) ? planFootfalls(GAITS[name], distanceAt, journey) : []);
+
+/** Metres the body goes on over each of these steps before the foot leaves the ground. */
+export const stepContacts = (name: MotionName, falls: readonly Footfall[]): number[] =>
+  isLocomotion(name) ? falls.map((_, n) => contactOf(GAITS[name], falls, n)) : [];
 
 /** The way ahead as someone who does everything the other way round sees it. */
 const mirrorWay = ({ way, turning }: MotionParams): Pick<MotionParams, "way" | "turning"> => ({

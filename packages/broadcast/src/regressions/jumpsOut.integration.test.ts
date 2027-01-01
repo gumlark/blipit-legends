@@ -39,7 +39,7 @@ const dropsIn = (event: PlayEvent): Seen[] =>
     : [];
 
 // About one game in three has one. A change in the engine moves them to other games.
-const SEEDS = [7, 11, 15, 16, 2, 17, 1];
+const SEEDS = [8, 14, 7, 11, 15, 16, 2, 17, 1];
 const drops: Seen[] = [];
 
 /** The next dropped ball, from as many games as that takes. */

@@ -1,4 +1,5 @@
 import type { Vec3 } from "@blipit/scene3d/field/geometry";
+import { planDive } from "@blipit/scene3d/motion/diveGlove";
 import { gloveBend, openBy, openingTo } from "@blipit/scene3d/motion/reach";
 import type { BodyPose } from "@blipit/scene3d/motion/types";
 import { flight } from "@blipit/scene3d/timeline/ballistics";
@@ -18,6 +19,13 @@ vi.mock(
     gloveBend: vi.fn(),
     openBy: vi.fn(),
     openingTo: vi.fn(),
+  }),
+);
+
+vi.mock(
+  "@blipit/scene3d/motion/diveGlove",
+  (): Pick<typeof import("@blipit/scene3d/motion/diveGlove"), "planDive"> => ({
+    planDive: vi.fn(),
   }),
 );
 
@@ -58,6 +66,7 @@ const catcher = (reaches: ReachConstraint[], motion = "field_catch_chest") => {
   const track = {
     throws: "R",
     reaches,
+    equipment: { glove: "field" },
     segments: [{ t0: 0, motion }],
   } as unknown as ActorTrack;
   return { track, actors: new Map([["1B" as const, { track }]]) };
@@ -72,6 +81,23 @@ const thrownFrom = (angle: number, hand: "glove" | "throwing" = "glove"): BallSe
 };
 
 describe("a glove that catches a ball", () => {
+  it("plans the forearm once for a diving catch and keeps a deflection on its exact opening", () => {
+    const grip = { elbow: 0.3, turn: 1.2, flex: -0.4, wear: "glove" } as const;
+    vi.mocked(planDive).mockReturnValue(grip);
+    const caught = glove(2);
+    const { actors, track } = catcher([caught], "field_dive");
+    openGloves(actors, thrownFrom(0));
+    expect(caught.diveGrip).toBe(grip);
+    expect(caught.opens).toBeUndefined();
+    expect(planDive).toHaveBeenCalledTimes(1);
+    const out = glove(2.04);
+    track.reaches.push(out);
+    openTo(actors, [{ by: "1B", t: 2, toward: looking(0), until: 2.04 }]);
+    expect(caught.diveGrip).toBeUndefined();
+    expect(caught.opens).toBeDefined();
+    expect(out.opens).toBeDefined();
+  });
+
   it("is open to where the ball comes from, as he sees it", () => {
     yaw = 0.5;
     const { track, actors } = catcher([glove(2)]);

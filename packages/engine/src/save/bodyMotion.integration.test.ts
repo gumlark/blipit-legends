@@ -39,6 +39,73 @@ const live = () => {
 };
 
 describe("mid-play saves with physical movement", () => {
+  it("keeps the side of second chosen at release and allows older throws", () => {
+    const { saved, play } = live();
+    play.ball = {
+      mode: "thrown",
+      to: 2,
+      wild: true,
+      path: {
+        startTick: play.tick - 1,
+        points: [
+          [0, 0, 1, -24],
+          [4, 0, 1, -27],
+        ],
+        lands: 4,
+        leaves: null,
+      },
+    };
+    expect(openSaved(saved).ok).toBe(true);
+    for (const behindSecond of [true, false]) {
+      play.ball.behindSecond = behindSecond;
+      const opened = openSaved(saved);
+      expect(opened).toMatchObject({
+        ok: true,
+        running: { game: { phase: { play: { ball: { behindSecond } } } } },
+      });
+    }
+    Object.assign(play.ball, { behindSecond: "no" });
+    expect(openSaved(saved)).toEqual({ ok: false, why: "damaged" });
+    Object.assign(play.ball, { behindSecond: true, to: 3 });
+    expect(openSaved(saved)).toEqual({ ok: false, why: "damaged" });
+  });
+  it.each(["runner", "fielder"] as const)(
+    "validates the %s's quickness and impact history",
+    (role) => {
+      const data = live();
+      const player = data[role];
+      delete player.quick;
+      delete player.pushed;
+      expect(openSaved(data.saved).ok).toBe(true);
+      const pushed = { since: 1, tick: 2, change: 1.1, push: [0.8, -0.7] };
+      const valid = { quick: 0.9, pushed };
+      Object.assign(player, valid);
+      expect(openSaved(data.saved).ok).toBe(true);
+      const broken = [
+        ...[null, 0, -1, Number.POSITIVE_INFINITY, NaN].map((quick) => ({ quick })),
+        { pushed: null },
+        { pushed: { ...pushed, since: NaN } },
+        { pushed: { ...pushed, tick: null } },
+        { pushed: { ...pushed, change: Infinity } },
+        ...[null, {}, [1], [1, 2, 3], ["x", 1], [1, NaN]].map((push) => ({
+          pushed: { ...pushed, push },
+        })),
+      ];
+      for (const patch of broken) {
+        Object.assign(player, valid, patch);
+        expect(openSaved(data.saved), JSON.stringify(patch)).toEqual({ ok: false, why: "damaged" });
+      }
+    },
+  );
+
+  it("refuses a runner whose place beside his line is damaged", () => {
+    const { saved, runner } = live();
+    runner.aside = { x: 0.2, z: 0, vx: 0, vz: 0 };
+    expect(openSaved(saved).ok).toBe(true);
+    Object.assign(runner.aside, { x: null });
+    expect(openSaved(saved)).toEqual({ ok: false, why: "damaged" });
+  });
+
   it("keeps the committed line, call and result through JSON, with no old tracking rows", () => {
     const { saved } = live();
     const opened = openSaved(saved);

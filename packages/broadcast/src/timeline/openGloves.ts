@@ -1,4 +1,5 @@
 import type { Vec3 } from "@blipit/scene3d/field/geometry";
+import { planDive } from "@blipit/scene3d/motion/diveGlove";
 import { gloveBend, openBy, type Opening, openingTo } from "@blipit/scene3d/motion/reach";
 import type { BodyPose } from "@blipit/scene3d/motion/types";
 import { axisAngle, clamp, dot, normalize, rotate, sub } from "@blipit/scene3d/motion/vec";
@@ -98,7 +99,36 @@ export const openTo = (actors: Actors, gloves: readonly Opens[]): void => {
     };
     let reach = reachAt(t);
     if (!reach) track.reaches.push((reach = { t, hand: "glove", target: null, ease: EASE }));
+    if (
+      until === undefined &&
+      reach.target &&
+      track.segments.findLast((s) => s.t0 <= t)?.motion === "field_dive"
+    ) {
+      delete reach.opens;
+      delete reach.diveGrip;
+      const { pose, root } = sampleActor(track, t);
+      // Use the original elbow plane, before pulling this hand to the ball.
+      const before = sampleActor(
+        { ...track, reaches: track.reaches.filter((r) => r !== reach) },
+        t,
+      ).pose;
+      reach.diveGrip = planDive(
+        pose,
+        before,
+        rotate(axisAngle([0, 1, 0], -root.yaw), toward),
+        track.throws,
+        track.equipment.glove === "field"
+          ? "glove"
+          : track.equipment.glove === "none"
+            ? "bare"
+            : track.equipment.glove,
+      );
+      continue;
+    }
     const last = until === undefined ? undefined : reachAt(until);
+    // A drop has two exact openings. Do not turn the same glove twice.
+    delete reach.diveGrip;
+    if (last) delete last.diveGrip;
     // Both before either is set, because each is worked out for an arm that isn't turned yet.
     const first = opens(t, toward);
     const then = last && opens(until!, after, first);

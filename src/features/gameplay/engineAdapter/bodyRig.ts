@@ -1,4 +1,5 @@
 import type { BodyFrame, BodyRig } from "@blipit/engine";
+import { ANATOMY, measureBody } from "@blipit/league";
 import type R from "@dimforge/rapier3d-compat";
 
 type Motion = "run" | "slide" | "field" | "throw" | "knees";
@@ -17,9 +18,9 @@ const DT = 0.02;
 const SUBSTEPS = 2;
 const RAD = Math.PI / 180;
 const G = 9.81;
-const KG = 84;
+const KG = ANATOMY.reference.weightKg;
 const GLOVE = 0.45;
-const ANKLE = 0.093;
+const ANKLE = ANATOMY.frame.ankleM;
 
 const v = (x = 0, y = 0, z = 0) => ({ x, y, z });
 const flex = v(0, 0, 1);
@@ -163,27 +164,16 @@ interface Motor {
 /** The only external forces are gravity and contacts with the playing
  * surface. Body colliders ignore one another but can all meet the dirt. */
 function bake(r: typeof R, motion: Motion, options: Required<Options>) {
-  const { strength, ballKg, friction, heightCm, weightKg, bulk, softness } = options;
-  // Scale the scene3d rest skeleton and the entire initial stance together.
-  // Girth assumes constant density within a bounded range of aspect ratios.
-  const size = heightCm / 183;
-  const width = Math.max(0.8 * size, Math.min(1.25 * size, Math.sqrt(weightKg / KG / size)));
-  // Build is a shape estimate. Shift up to 2% of measured mass between
-  // the waist and both pairs of proximal limbs, leaving total mass fixed.
-  const muscle = bulk - 2 * Math.max(0, bulk) * softness;
-  const shift = 0.02 * muscle;
-  const limb = 1 + shift / (2 * (0.1416 + 0.0271));
-  const waist = 0.1633 - shift;
-  const waistWidth = width * Math.sqrt(waist / 0.1633);
-  const frame = size * (1 + 0.07 * bulk);
-  const hipOffset = 0.114 * frame;
-  const shoulderOffset = 0.213 * frame;
-  const thigh = 0.4404 * size;
-  const shank = 0.4641 * size;
-  const upper = 0.2635 * size;
-  const fore = 0.2806 * size;
-  const lumbar = 0.22 * size;
-  const thorax = 0.249 * size;
+  const { strength, ballKg, friction, weightKg } = options;
+  const { size, width, limb, waist, waistWidth, frame, hipOffset, shoulderOffset } =
+    measureBody(options);
+  const { mass: shares, limbs } = ANATOMY;
+  const thigh = limbs.thigh.lengthM * size;
+  const shank = limbs.shank.lengthM * size;
+  const upper = limbs.upper.lengthM * size;
+  const fore = limbs.fore.lengthM * size;
+  const lumbar = ANATOMY.frame.lumbarM * size;
+  const thorax = ANATOMY.frame.thoraxM * size;
   const profile = drives[motion];
   const throwing = motion === "throw" || motion === "knees";
   const world = new r.World(v(0, -G));
@@ -242,12 +232,11 @@ function bake(r: typeof R, motion: Motion, options: Required<Options>) {
       body: R.RigidBody,
       length: number,
       radius: number,
-      fraction: number,
-      com: number,
-      radii: Point,
+      name: keyof typeof limbs,
       distribution = 1,
     ) => {
-      const kg = weightKg * fraction * distribution;
+      const { center, radii } = limbs[name];
+      const kg = weightKg * shares[name] * distribution;
       const inertia = (k: number) => kg * (k * length) ** 2;
       // Axial inertia scales with girth squared. For a round section each
       // transverse moment receives half the change in axial inertia.
@@ -261,7 +250,7 @@ function bake(r: typeof R, motion: Motion, options: Required<Options>) {
           .setTranslation(0, length / 2, 0)
           .setMassProperties(
             kg,
-            v(0, length * (com - 0.5)),
+            v(0, length * (center - 0.5)),
             v(inertia(radii[0]) + extra, adjusted, inertia(radii[1]) + extra),
             identity,
           ),
@@ -270,7 +259,9 @@ function bake(r: typeof R, motion: Motion, options: Required<Options>) {
     const pelvis = make(v(0, profile.height * size), identity);
     attach(
       pelvis,
-      r.ColliderDesc.cuboid(0.12 * width, 0.095 * size, 0.16 * frame).setMass(weightKg * 0.1117),
+      r.ColliderDesc.cuboid(0.12 * width, 0.095 * size, 0.16 * frame).setMass(
+        weightKg * shares.pelvis,
+      ),
     );
     const trunk = link(
       pelvis,
@@ -303,7 +294,7 @@ function bake(r: typeof R, motion: Motion, options: Required<Options>) {
       chest,
       r.ColliderDesc.cuboid(0.12 * width, thorax / 2, 0.19 * frame)
         .setTranslation(0, thorax / 2, 0)
-        .setMass(weightKg * 0.1596),
+        .setMass(weightKg * shares.chest),
     );
     // The head follows the upper spine. Its mass and off-axis inertia
     // contribute to both the twist and arrest of the torso.
@@ -311,7 +302,7 @@ function bake(r: typeof R, motion: Motion, options: Required<Options>) {
       chest,
       r.ColliderDesc.ball(0.102 * size)
         .setTranslation(0.047 * size, thorax + 0.21 * size, 0)
-        .setMass(weightKg * 0.0694),
+        .setMass(weightKg * shares.head),
     );
 
     const leg = (left: boolean) => {
@@ -330,7 +321,7 @@ function bake(r: typeof R, motion: Motion, options: Required<Options>) {
         [-55, 129],
         270,
       );
-      segment(hip, -thigh, 0.075, 0.1416, 0.4095, [0.329, 0.329, 0.149], limb);
+      segment(hip, -thigh, 0.075, "thigh", limb);
       const knee = link(hip, v(0, -thigh), (b - a) / RAD, kneeTarget, [-145, -2], 235);
       // Bear the load at the distal thigh. Putting the kneecap on the
       // lighter shin instead lets the joint compress through the dirt.
@@ -343,13 +334,13 @@ function bake(r: typeof R, motion: Motion, options: Required<Options>) {
             .setMass(0),
         );
       }
-      segment(knee, -shank, 0.055, 0.0433, 0.4459, [0.255, 0.249, 0.103]);
+      segment(knee, -shank, 0.055, "shank");
       const ankle = link(knee, v(0, -shank), Math.min(49, -b / RAD), ankleTarget, [-53, 49], 145);
       attach(
         ankle,
         r.ColliderDesc.cuboid(0.134 * size, 0.047 * size, 0.055 * size)
           .setTranslation(0.051 * size, (0.047 - ANKLE) * size, 0)
-          .setMass(0.0137 * weightKg),
+          .setMass(shares.foot * weightKg),
       );
       return { knee, ankle };
     };
@@ -369,7 +360,7 @@ function bake(r: typeof R, motion: Motion, options: Required<Options>) {
         windup ? 0.148 : 0.02,
         windup ? 0.112 : 0.15,
       );
-      segment(shoulder, dir * upper, 0.047, 0.0271, 0.5772, [0.285, 0.269, 0.158], limb);
+      segment(shoulder, dir * upper, 0.047, "upper", limb);
       const elbow = link(
         shoulder,
         v(0, dir * upper),
@@ -380,12 +371,12 @@ function bake(r: typeof R, motion: Motion, options: Required<Options>) {
         windup ? 0.14 : 0.03,
         windup ? 0.075 : 0.13,
       );
-      segment(elbow, dir * fore, 0.04, 0.0162, 0.4574, [0.276, 0.265, 0.121]);
+      segment(elbow, dir * fore, 0.04, "fore");
       attach(
         elbow,
         r.ColliderDesc.ball(0.053 * size)
           .setTranslation(0, dir * (fore + 0.068 * size), 0)
-          .setMass(weightKg * 0.0061),
+          .setMass(weightKg * shares.hand),
       );
       const hand = attach(
         elbow,
@@ -466,7 +457,7 @@ export function buildBodyRig(
     strength = 1,
     ballKg = 0.145,
     friction = 0.95,
-    heightCm = 183,
+    heightCm = ANATOMY.reference.heightCm,
     weightKg = KG,
     bulk = 0,
     softness = 0,
@@ -486,6 +477,7 @@ export function buildBodyRig(
     bake(r, motion, { strength, ballKg, friction, heightCm, weightKg, bulk, softness });
   return {
     heightCm,
+    body: { heightCm, weightKg, bulk, softness },
     massKg: round(weightKg + GLOVE + ballKg),
     stepSeconds: DT,
     grip: friction,

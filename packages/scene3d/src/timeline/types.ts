@@ -1,10 +1,11 @@
 import type { GroundPoint, Vec3 } from "../field/geometry";
 import type { CarryKey } from "../motion/carry";
+import type { DiveGrip } from "../motion/diveGlove";
 import type { ForcedThrow } from "../motion/forcedThrow";
 import type { Physique } from "../motion/physique";
 import type { Lean, Opening } from "../motion/reach";
 import type { GloveKind } from "../motion/skeleton";
-import type { MotionName, MotionParams, Quat } from "../motion/types";
+import type { BodyPose, MotionName, MotionParams, Quat } from "../motion/types";
 
 /**
  * A play script is the single timeline that every presentation system reads: actors, ball,
@@ -82,6 +83,8 @@ export interface ReachConstraint {
   ease: number;
   /** How the hand turns meanwhile, for a glove that opens to the ball. */
   opens?: Opening;
+  /** A secure diving catch carries the forearm turn into the landing. */
+  diveGrip?: DiveGrip;
   /** How the arm swings through `target`, for a hand that lets go of a pitch and doesn't stop there. */
   carries?: readonly CarryKey[];
   /** What the body does meanwhile so that the arm is long enough. */
@@ -121,6 +124,17 @@ export interface Knock {
   until: number;
 }
 
+/** Somebody whom a collision took off his feet at `t`, and who is up again at `until`. */
+export interface KnockedDown {
+  t: number;
+  until: number;
+  /** Metres a second over the ground: what the blow changed, and how fast he was before it. */
+  push: readonly [x: number, z: number];
+  velocity: readonly [x: number, z: number];
+  /** In the player's frame at impact. Plain poses travel with the script from the 3D planner. */
+  frames?: readonly BodyPose[];
+}
+
 export interface ActorTrack {
   movement?: import("./stance").Movement;
   role: ActorRole;
@@ -151,6 +165,7 @@ export interface ActorTrack {
   ballInHand?: readonly (readonly [from: number, to: number, grip?: PitchGrip])[];
   /** When a ball is in the glove, which shuts around it. One that jumps out leaves it half shut. */
   ballInGlove?: readonly (readonly [from: number, to: number])[];
+  knockedDown?: readonly KnockedDown[];
   /** For somebody whose mask, helmet or cap comes off, or is still off. */
   headgear?: Headgear;
   equipment: {
