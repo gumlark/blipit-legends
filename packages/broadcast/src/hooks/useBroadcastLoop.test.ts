@@ -41,12 +41,21 @@ const setHidden = (hidden: boolean) => {
   Object.defineProperty(document, "hidden", { configurable: true, get: () => hidden });
   document.dispatchEvent(new Event("visibilitychange"));
 };
-const start = ({ playsUnseen = false, floating = false }) =>
+const start = (
+  { playsUnseen = false, floating = false },
+  extra: {
+    signal?: AbortSignal;
+    live?: boolean;
+    recover?: (error: unknown) => void;
+    frameRate?: { sample: (now: number, active: boolean) => void };
+    pacing?: { sample: (now: number, active: boolean) => boolean };
+  } = {},
+) =>
   renderHook(
     (camera: CameraChoice) =>
       useBroadcastLoop({
         director: director as unknown as Director,
-        status: status as unknown as SceneStatus,
+        status: (extra.signal ? { ...status, ...extra } : status) as unknown as SceneStatus,
         camera,
         playsUnseen,
         floating,
@@ -168,7 +177,8 @@ it("keeps drawing for the floating window while hidden", () => {
 it.each([60, 90, 120])("paces manual Low at 30 draws per second on a %i Hz display", (hz) => {
   scene.manualLow = true;
   const script = {};
-  const { unmount } = start({});
+  const sample = vi.fn<(now: number, active: boolean) => void>();
+  const { unmount } = start({}, { signal: new AbortController().signal, frameRate: { sample } });
   for (let i = 0; i <= hz * 10; i++) {
     now = (i * 1000) / hz;
     shown = { script, time: now / 1000 };
@@ -178,6 +188,7 @@ it.each([60, 90, 120])("paces manual Low at 30 draws per second on a %i Hz displ
   expect(scene.measure).not.toHaveBeenCalled();
   expect(scene.render).toHaveBeenCalledTimes(301); // opening frame, then ten seconds
   expect(onFrame).toHaveBeenCalledTimes(301);
+  expect(sample.mock.calls.filter(([, active]) => active)).toHaveLength(300);
   expect(advance).toHaveBeenCalledTimes(hz * 10 + 1);
   expect(advance.mock.calls.reduce((total, [dt]) => total + dt, 0)).toBeCloseTo(10);
   for (const [, , motion, park] of scene.render.mock.calls.slice(1)) {
@@ -398,4 +409,83 @@ it("does not hide a play that runs on while its people are built", () => {
   drawFrame();
   expect(onFirstPicture).toHaveBeenCalledTimes(1);
   unmount();
+});
+
+it("retires queued frames, background ticks and worker callbacks as soon as the device is lost", () => {
+  vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+  const abort = new AbortController();
+  const view = start({ playsUnseen: true }, { signal: abort.signal });
+  now += 16;
+  drawFrame();
+  expect(advance).toHaveBeenCalledOnce();
+  abort.abort();
+  now += 500;
+  drawFrame();
+  setHidden(true);
+  Ticker.running[0].onmessage!();
+  vi.advanceTimersByTime(500);
+  expect(advance).toHaveBeenCalledOnce();
+  expect(scene.render).toHaveBeenCalledOnce();
+  expect(frames).toHaveLength(0);
+  view.unmount();
+});
+
+it("passes the original scene error to recovery and stops the next draw", () => {
+  const abort = new AbortController();
+  const recover = vi.fn((_error: unknown) => abort.abort());
+  const problem = new Error("lost during draw");
+  scene.render.mockImplementationOnce(() => {
+    throw problem;
+  });
+  const view = start({}, { signal: abort.signal, recover });
+  now += 16;
+  drawFrame();
+  drawFrame();
+  expect(recover).toHaveBeenCalledWith(problem);
+  expect(scene.render).toHaveBeenCalledOnce();
+  view.unmount();
+});
+
+it("excludes the time spent preparing a highlight from WebGPU pacing", () => {
+  const sample = vi.fn(() => false);
+  clip = {};
+  shown = { script: {}, time: 0 };
+  scene.prepare.mockReturnValueOnce(true);
+  const view = start({}, { signal: new AbortController().signal, pacing: { sample } });
+  drawFrame();
+  expect(sample).toHaveBeenCalledWith(now, false);
+  expect(scene.render).not.toHaveBeenCalled();
+  view.unmount();
+});
+
+it("holds the first picture and both clocks while the native frame is being verified", () => {
+  vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+  const signal = new AbortController().signal;
+  const view = start({ playsUnseen: true }, { signal, live: false });
+  now += 16;
+  drawFrame();
+  expect(scene.render).toHaveBeenCalledWith(null, "auto", 0, 0);
+  now += 500;
+  drawFrame();
+  setHidden(true);
+  Ticker.running[0].onmessage!();
+  vi.advanceTimersByTime(500);
+  expect(scene.render).toHaveBeenCalledOnce();
+  expect(advance).not.toHaveBeenCalled();
+  expect(onFirstPicture).not.toHaveBeenCalled();
+  expect(onFrame).not.toHaveBeenCalled();
+  view.unmount();
+});
+
+it("submits the floating picture once even while browser frames are suspended", () => {
+  setHidden(true);
+  const signal = new AbortController().signal;
+  const view = start({ floating: true }, { signal, live: false });
+  Ticker.running[0].onmessage!();
+  expect(scene.render).toHaveBeenCalledOnce();
+  drawFrame();
+  Ticker.running[0].onmessage!();
+  expect(scene.render).toHaveBeenCalledOnce();
+  expect(advance).not.toHaveBeenCalled();
+  view.unmount();
 });

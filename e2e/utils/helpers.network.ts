@@ -61,7 +61,7 @@ const layCable = async (site: string): Promise<Cable & { remove: () => Promise<v
  * `context.setOffline` stops applying to the service worker after about a second.
  */
 export const test = base.extend<{ cable: Cable }>({
-  cable: async ({}, use, testInfo) => {
+  cable: async ({ browserName: _browserName }, use, testInfo) => {
     const cable = await layCable(testInfo.project.use.baseURL ?? "http://localhost:5173");
     await use(cable);
     await cable.remove();

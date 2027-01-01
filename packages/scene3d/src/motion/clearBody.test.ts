@@ -1,5 +1,6 @@
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 
+import * as bodyShape from "./bodyShape";
 import { armShift, shiftArms } from "./clearBody";
 import { sampleMotion } from "./sample";
 import { armOutside } from "./testProbe";
@@ -36,5 +37,16 @@ it("keeps the other arm out of his chest when a raised knee lifts the glove", ()
     // Nearer the spine than this a forearm is inside, not just pressed on the chest.
     for (const side of ["l", "r"] as const)
       expect(armOutside(moved, side), `${side} at ${t.toFixed(2)}`).toBeGreaterThan(0.68);
+  }
+});
+
+it("places the torso and legs once while the hands move together out of the body", () => {
+  const pose = pressed(sampleMotion("pitch_set", 0, { side: "R", style: 0.4 }), 0.12);
+  const place = vi.spyOn(bodyShape, "placeBody");
+  try {
+    armShift(pose, { build: BUILD, throws: "R", glove: "field" });
+    expect(place).toHaveBeenCalledTimes(1);
+  } finally {
+    place.mockRestore();
   }
 });

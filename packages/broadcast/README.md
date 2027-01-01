@@ -2,6 +2,8 @@
 
 The broadcast layer for BlipIt Legends: timeline scripts, director, announcers, stadium audio, UI overlays, and regression coverage for presenting a simulated game in 3D.
 
+Raising binoculars in a seat frames one broadcast picture with two overlapping lenses. The score and controls stay above the rim. The lenses fit above the measured top of the seat picker, including when it sits over only part of an embedded stage.
+
 On a game-ending hit with an out on the bases, the booth finishes the tag and winner calls together. The organist remembers at least six selections across inning breaks. Hook slides and pop-up slides mark the hip like other feet-first slides.
 
 On a standing double with a slide at the target of the outfielder’s throw, the director shows the lead runner through the touch before cutting back to the batter. A close call or a sliding batter keeps its own coverage.
@@ -23,6 +25,16 @@ preserves its sound and announcer choices. Older settings need no reset.
 Fielders use their recorded throwing hand for their glove and movements, independently of their batting side. Without one, they throw from their batting side; switch hitters default to right.
 
 A batted path measures clearance above the grass. The scene positions the ball by its centre. At a catch, the recorded contact tick fixes when the ball reaches the glove. On stationary stretches at first, the trailing shoe meets the infield edge of the bag for either throwing hand.
+
+## WebGPU trial (15.13)
+
+WebGL 2 is the default. Any build includes the option to try WebGPU. The game loads the renderer when selected, and the optional offline TV download includes it. On a secure origin, open Picture quality and choose Renderer → Try WebGPU (beta) for Exhibition TV or batting practice. The beta may stutter or fail to start even on devices that support WebGPU. The game tries WebGL 2 automatically if WebGPU fails. This works on any device whose browser can run the scene. Reopen Picture quality after loading to see the renderer in use and actual resolution. Choose WebGL 2 or reload to undo the selection. The automated tests can also request a trial at startup with the session key `blipit.webgpu` set to `1`. Seat, Eyes and league games use WebGL 2. Radio needs neither renderer.
+
+Turn on **Show FPS** in Picture quality, or in **Pause → Picture, sound and captions** during batting practice. The counter shows the active renderer and updates about once a second while the picture moves. It counts frames drawn by the game, including the 30 FPS limit for manual Low in TV. It cannot tell when the display presents each frame. Keep the camera, quality and resolution the same for comparisons. A WebGPU fallback changes the label to WebGL 2. The counter defaults to off. Only the preference is saved in `localStorage`, as `broadcastSettings.showFps` in the existing JSON object on each site.
+
+If the WebGPU picture keeps skipping, the game offers **Switch to WebGL 2** and **Keep WebGPU** once for that scene. The suggestion uses active draws after warm-up and ignores pauses and hidden tabs. Repeated foreground freezes count. Either choice returns keyboard focus to the playing area. The [renderer reports](../../docs/broadcast/analytics.md) distinguish a selection, a working picture and recovery. The choice remains with the player. The separate Teams and batter selection previews use WebGL 2.
+
+The game keeps its director or practice round. The scene loader replaces a failed surface and stays on WebGL 2 for that mounted stage. A live canvas marked `data-webgpu-frame="complete"` has passed device, validation, draw and queue checks. Inspect the actual picture separately. Readiness alone also covers fallback.
 
 ## Practice
 

@@ -210,7 +210,7 @@ export interface Sky {
 }
 
 /** `photo` is the sky that is seen. The light in the park always comes from the painted one. */
-export const createSky = (detail: Texture, a: Atmosphere, photo: Texture | null): Sky => {
+export const skyInputs = (detail: Texture, a: Atmosphere, photo: Texture | null) => {
   const uniforms = {
     detailMap: { value: detail },
     zenith: { value: new Color() },
@@ -229,6 +229,24 @@ export const createSky = (detail: Texture, a: Atmosphere, photo: Texture | null)
     veil: { value: 0 },
     murk: { value: 0 },
   };
+  const light = (now: Atmosphere): void => {
+    for (const part of ["zenith", "horizon", "glow", "cloud"] as const)
+      uniforms[part].value.set(now[part]);
+    uniforms.earth.value.set(now.fogColor);
+    uniforms.tint.value.set(now.photoTint);
+    uniforms.sun.value.copy(now.west);
+    uniforms.cover.value = now.cloudCover;
+    uniforms.night.value = now.night;
+    uniforms.veil.value = now.veil;
+    uniforms.murk.value = now.murk;
+    uniforms.real.value = photo ? now.photo : 0;
+  };
+  light(a);
+  return { uniforms, light };
+};
+
+export const createSky = (detail: Texture, a: Atmosphere, photo: Texture | null): Sky => {
+  const { uniforms, light } = skyInputs(detail, a, photo);
   const material = new ShaderMaterial({
     side: BackSide,
     depthWrite: false,
@@ -245,18 +263,5 @@ export const createSky = (detail: Texture, a: Atmosphere, photo: Texture | null)
   const mesh = new Mesh(new SphereGeometry(10, 32, 20), material);
   mesh.frustumCulled = false;
   mesh.renderOrder = -10;
-  const light = (now: Atmosphere): void => {
-    for (const part of ["zenith", "horizon", "glow", "cloud"] as const)
-      uniforms[part].value.set(now[part]);
-    uniforms.earth.value.set(now.fogColor);
-    uniforms.tint.value.set(now.photoTint);
-    uniforms.sun.value.copy(now.west);
-    uniforms.cover.value = now.cloudCover;
-    uniforms.night.value = now.night;
-    uniforms.veil.value = now.veil;
-    uniforms.murk.value = now.murk;
-    uniforms.real.value = photo ? now.photo : 0;
-  };
-  light(a);
   return { mesh, light };
 };

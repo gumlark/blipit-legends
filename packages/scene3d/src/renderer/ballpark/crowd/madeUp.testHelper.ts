@@ -14,7 +14,7 @@ export const madeUp = (): CrowdLibrary => {
   ] as const)
     triangle.setAttribute(name, new BufferAttribute(new Float32Array(3 * size), size));
   triangle.setIndex([0, 1, 2]);
-  const body = { levels: Array.from({ length: 5 }, () => triangle), strands: false } as unknown as CrowdLibrary["bodies"][number]; // prettier-ignore
+  const body = { levels: Array.from({ length: 5 }, () => triangle), strands: false, neck:[0,1.4,0], cloth:0.5 } as unknown as CrowdLibrary["bodies"][number]; // prettier-ignore
   return {
     header: { unitsPerMetre: 1000, gape: 0, bones: 2, headBones: [0, 1], poses: [] },
     bodies: Array.from({ length: 24 }, () => body),

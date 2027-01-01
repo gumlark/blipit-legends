@@ -1,7 +1,7 @@
 import type { PlayerFeatures } from "@blipit/league";
 
 import type { Level, PartGeometry } from "../assets";
-import { faceted, weldOf } from "../shape";
+import { normalsAfter } from "../shape";
 import { lipsZone, smooth } from "./faceZones";
 
 type Point = readonly [x: number, y: number, z: number];
@@ -151,15 +151,7 @@ export const reshapeHead = (
     position[at + 1] = y;
     position[at + 2] = z;
   }
-  const weld = weldOf(head);
-  const before = faceted(head.position, head.index, weld);
-  const after = faceted(position, head.index, weld);
-  const normal = head.normal.slice();
-  for (let i = 0; i < normal.length; i += 3) {
-    const n = [0, 1, 2].map((k) => normal[i + k] + after[i + k] - before[i + k]);
-    const length = Math.hypot(...n) || 1;
-    for (let k = 0; k < 3; k++) normal[i + k] = n[k] / length;
-  }
+  const normal = normalsAfter(head, position);
   // A larger lid has further to go to close.
   const shapes = new Map(
     [...head.shapes].map(([name, moves]) => [

@@ -6,6 +6,8 @@ import { sendEvent } from "@shared/utils/analytics";
 import type { AnnouncerChoice, BroadcastSettings, CameraChoice, QualityChoice, RenderScale } from "../components/settings"; // prettier-ignore
 import type { GameView } from "../components/ViewSwitcher/index";
 
+export type Renderer = "webgl" | "webgpu";
+export type RecoveryReason = "startup" | "timeout" | "device_lost" | "frame";
 export type FailureReason = "download" | "old_version" | "graphics_lost" | "never_came" | "crash";
 /**
  * `missing` when the site doesn't have the file, `server` for any other refusal, `offline` without a
@@ -55,6 +57,10 @@ export type BroadcastEvents = {
   game_view_chosen: { view: GameView; place: "setup" | "game" };
   /** This device cannot show 3D at all. At most once per page load. */
   broadcast_unsupported: Record<never, never>;
+  /** A choice, a working picture, or the reason for returning to WebGL 2. */
+  broadcast_renderer:
+    | { action: "selected" | "ready"; renderer: Renderer }
+    | { action: "fallback"; renderer: "webgpu"; reason: RecoveryReason };
   /** 3D started loading. */
   broadcast_opened: Record<never, never>;
   /** The picture appeared. */
@@ -74,6 +80,9 @@ export type BroadcastEvents = {
   broadcast_left_loading: { seconds: number } & Partial<PictureReport>;
   /** How smoothly it ran since the previous report, measured only while it could be seen. */
   broadcast_performance: {
+    /** Only Exhibition TV offers both renderers. */
+    view: "exhibition_tv" | "league_tv" | "seat" | "eyes";
+    renderer: Renderer;
     quality: QualityLevel;
     /** Time the picture was on screen and running, the pop-out window included. */
     watch_seconds: number;

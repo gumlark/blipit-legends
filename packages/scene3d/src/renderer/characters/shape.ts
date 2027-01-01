@@ -13,7 +13,7 @@ import {
 /** Vertices that share a position, so shading stays smooth across texture seams. */
 const welds = new WeakMap<PartGeometry, Uint32Array>();
 
-export const weldOf = (part: PartGeometry): Uint32Array => {
+const weldOf = (part: PartGeometry): Uint32Array => {
   const known = welds.get(part);
   if (known) return known;
   const seen = new Map<string, number>();
@@ -29,11 +29,7 @@ export const weldOf = (part: PartGeometry): Uint32Array => {
   return weld;
 };
 
-export const faceted = (
-  position: Float32Array,
-  index: Uint16Array,
-  weld: Uint32Array,
-): Float32Array => {
+const faceted = (position: Float32Array, index: Uint16Array, weld: Uint32Array): Float32Array => {
   const sum = new Float32Array(position.length);
   for (let t = 0; t < index.length; t += 3) {
     const a = index[t] * 3;
@@ -62,30 +58,17 @@ export const faceted = (
   return out;
 };
 
-/** Applies a person's build and face to a part. */
-export const applyShapes = (
-  part: PartGeometry,
-  amounts: Readonly<Record<string, number>>,
-): Pick<PartGeometry, "position" | "normal"> => {
-  const active = [...part.shapes]
-    .filter(([name]) => (amounts[name] ?? 0) !== 0)
-    .map(([name, offsets]) => [amounts[name], offsets] as const);
-  const frame = [
-    [frameOf(amounts), ballplayerOffsets(part)],
-    [1, legOffsets(part)],
-    [waistOf(amounts), waistOffsets(part)],
-    [girthOf(amounts), girthOffsets(part)],
-    [amounts.heavy ?? 0, bellyOffsets(part)],
-  ] as const;
-  // Bats, hats and the like are the same on everybody.
-  if (!active.length && frame.every(([, offsets]) => offsets.every((v) => v === 0))) return part;
-  const position = part.position.slice();
-  for (const [amount, offsets] of [...active, ...frame]) {
-    for (let i = 0; i < position.length; i++) position[i] += offsets[i] * amount;
-  }
+const fixed = new WeakSet<PartGeometry>();
+const original = new WeakMap<PartGeometry, Float32Array>();
+
+export const normalsAfter = (part: PartGeometry, position: Float32Array): Float32Array => {
   // The stored normals come from the full-resolution model, so only add what the shape changed.
   const weld = weldOf(part);
-  const before = faceted(part.position, part.index, weld);
+  let before = original.get(part);
+  if (!before) {
+    before = faceted(part.position, part.index, weld);
+    original.set(part, before);
+  }
   const after = faceted(position, part.index, weld);
   const normal = part.normal.slice();
   for (let i = 0; i < normal.length; i += 3) {
@@ -97,5 +80,33 @@ export const applyShapes = (
     normal[i + 1] = y / length;
     normal[i + 2] = z / length;
   }
-  return { position, normal };
+  return normal;
+};
+
+/** Applies a person's build and face to a part. */
+export const applyShapes = (
+  part: PartGeometry,
+  amounts: Readonly<Record<string, number>>,
+): Pick<PartGeometry, "position" | "normal"> => {
+  const active = [...part.shapes]
+    .filter(([name]) => (amounts[name] ?? 0) !== 0)
+    .map(([name, offsets]) => [amounts[name], offsets] as const);
+  // A mesh unaffected by body proportions can still have an active expression.
+  if (!active.length && fixed.has(part)) return part;
+  const frame = [
+    [frameOf(amounts), ballplayerOffsets(part)],
+    [1, legOffsets(part)],
+    [waistOf(amounts), waistOffsets(part)],
+    [girthOf(amounts), girthOffsets(part)],
+    [amounts.heavy ?? 0, bellyOffsets(part)],
+  ] as const;
+  if (!active.length && frame.every(([, offsets]) => offsets.every((v) => v === 0))) {
+    fixed.add(part);
+    return part;
+  }
+  const position = part.position.slice();
+  for (const [amount, offsets] of [...active, ...frame]) {
+    for (let i = 0; i < position.length; i++) position[i] += offsets[i] * amount;
+  }
+  return { position, normal: normalsAfter(part, position) };
 };

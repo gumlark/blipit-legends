@@ -1,12 +1,12 @@
 /** Home plate, which gets dirty as it is played on and clean again as the umpire brushes it. */
-import { Mesh, MeshStandardMaterial, Vector2 } from "three";
+import { type Material, Mesh, MeshStandardMaterial, Vector2 } from "three";
 
 import { MeshBuilder } from "./meshBuilder";
 
 /** Half the width of the plate, metres. */
 const HALF = 0.2159;
 
-export const createHomePlate = () => {
+export const createHomePlate = (paint?: (state: Vector2, half: number) => Material) => {
   const b = new MeshBuilder();
   const white = "#e9e6df";
   const y = 0.012;
@@ -15,6 +15,23 @@ export const createHomePlate = () => {
   b.quad([0, y, 0], [w, y, -w], [-w, y, -w], [0, y, 0], white);
   /** How dirty it is, and how far across the brush has come, both 0 to 1. */
   const plate = { value: new Vector2() };
+  const material = paint?.(plate.value, HALF) ?? glPlate(plate);
+  const mesh = new Mesh(b.build(), material);
+  mesh.receiveShadow = true;
+  return {
+    mesh,
+    /** A completed sweep leaves no dirt for the next play. */
+    show(dirt: number, brushed = 0): void {
+      plate.value.set(brushed >= 1 ? 0 : dirt, brushed >= 1 ? 0 : brushed);
+    },
+    dispose(): void {
+      mesh.geometry.dispose();
+      material.dispose();
+    },
+  };
+};
+
+function glPlate(plate: { value: Vector2 }) {
   const material = new MeshStandardMaterial({ vertexColors: true, roughness: 0.6, metalness: 0 });
   material.onBeforeCompile = (shader) => {
     shader.uniforms.plate = plate;
@@ -51,17 +68,5 @@ float plateNoise(vec2 p) {
 }`,
       );
   };
-  const mesh = new Mesh(b.build(), material);
-  mesh.receiveShadow = true;
-  return {
-    mesh,
-    /** `brushed` is how far across the brush has come, 0 before it starts and 1 when it is clean. */
-    show(dirt: number, brushed = 0): void {
-      plate.value.set(brushed >= 1 ? 0 : dirt, brushed >= 1 ? 0 : brushed);
-    },
-    dispose(): void {
-      mesh.geometry.dispose();
-      material.dispose();
-    },
-  };
-};
+  return material;
+}

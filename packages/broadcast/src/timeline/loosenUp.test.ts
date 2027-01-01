@@ -91,6 +91,62 @@ describe("the teams loosening up before a game", () => {
     }
   });
 
+  it("shows each selected starter delivering in their own bullpen", () => {
+    const event = opening(42);
+    const state = event.before;
+    state.activePitcherIdx = [1, 2];
+    const away = state.rosterPitchers[0][1];
+    const home = state.rosterPitchers[1][2];
+    // A starter also named in the batting order only warms up once.
+    state.lineupOrder[0][8] = away;
+    state.handednessByTeam = [{ [away]: "L" }, { [home]: "R" }];
+    for (const seconds of [11, 23]) {
+      const script = buildLoosening(event, { seconds });
+      const looks = script.shots.filter(({ kind }) => kind === "bullpen");
+      expect(looks).toHaveLength(2);
+      for (const team of [0, 1] as const) {
+        const id = team ? home : away;
+        const starters = script.actors.filter((a) => a.team === team && a.playerId === id);
+        expect(starters).toHaveLength(1);
+        const [starter] = starters;
+        expect(stageAfter(script).players.some((p) => p.team === team && p.playerId === id)).toBe(
+          false,
+        );
+        expect(starter.throws).toBe(team ? "R" : "L");
+        expect(starter.equipment.glove).toBe("field");
+        const shot = looks.find(({ subject }) => subject === starter.role)!;
+        expect(Math.sign(shot.focus![0])).toBe(team ? 1 : -1);
+        const cut = script.shots[script.shots.indexOf(shot) + 1]?.t ?? seconds;
+        expect(doing(script, starter.role, [shot.t, cut])).toContain("pitch_stretch");
+        const ball = script.spareBalls.find(
+          ([first]) => first.kind === "held" && first.by === starter.role,
+        )!;
+        const flight = ball.find((b) => b.kind === "flight" && b.t0 >= shot.t && b.t1 <= cut)!;
+        const {
+          at: [x, z],
+          yaw,
+        } = sampleActor(starter, flight.t0).root;
+        const { target } = frameShot(shot.kind, {
+          subject: [x, 1, z],
+          subjectYaw: yaw,
+          person: true,
+          ball: null,
+          ballLive: false,
+          focus: shot.focus!,
+          battingTeam: 0,
+          upright: true,
+        });
+        expect(Math.hypot(target[0] - x, target[2] - z)).toBeLessThan(1);
+        const caught = ball[ball.indexOf(flight) + 1];
+        if (caught.kind !== "held") throw new Error("No catch");
+        const receiver = script.actors.find((a) => a.role === caught.by)!;
+        expect(receiver.team).toBe(team);
+        expect(receiver.equipment.glove).toBe("mitt");
+        expect(doing(script, receiver.role, [shot.t, cut])).toContain("catcher_receive");
+      }
+    }
+  });
+
   it("is the same every time for one game", () => {
     expect(loosen(42, 23, false)).toEqual(build(42));
   });

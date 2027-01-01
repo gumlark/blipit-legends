@@ -6,7 +6,13 @@ import { useGamePlace } from "@feat/gameplay/context/gamePlace";
 import type { State } from "@feat/gameplay/context/index";
 import { appLog } from "@shared/utils/logger";
 
-import type { FailureCause, FailureReason } from "../analytics/events";
+import {
+  type FailureCause,
+  type FailureReason,
+  type RecoveryReason,
+  type Renderer,
+  track,
+} from "../analytics/events";
 import { visitDraws, visitFailed } from "../analytics/visit";
 import type { BroadcastSettings } from "../components/settings";
 import type { Director } from "../director/Director";
@@ -25,14 +31,29 @@ import { rostersOf } from "../renderer/scene/rosters";
 import { type SavedNumbers, Shirts } from "../renderer/scene/shirts";
 import type { SavedPlayerLooks } from "../timeline/physique";
 import { FrameBudget } from "./frameBudget";
+import { FrameRate } from "./frameRate";
 import { lighterThan, type OpenPicture, pictureOpens } from "./pageDeaths";
 import { PictureTrial } from "./pictureLevel";
+import { isExhibitionTV } from "./rendererEligibility";
+import { WebGPUPacing } from "./webgpuPacing";
+import { offersWebGPU, useWebGPUTrial } from "./webgpuTrial";
 
 export type SceneStatus =
   /** Radio: there is no picture, and nothing for one is downloaded. */
   | { phase: "sound" }
   | { phase: "loading"; progress: number }
-  | { phase: "ready"; scene: BroadcastScene; canvas: HTMLCanvasElement }
+  | {
+      phase: "ready";
+      scene: BroadcastScene;
+      canvas: HTMLCanvasElement;
+      signal?: AbortSignal;
+      renderer?: Renderer;
+      /** False only while validating the first draw against the new canvas. */
+      live?: boolean;
+      recover?: (error: unknown) => void;
+      pacing?: WebGPUPacing;
+      frameRate?: FrameRate;
+    }
   | {
       phase: "failed";
       reason: string;
@@ -82,7 +103,7 @@ const STALLED_MS = 5 * 60_000;
 export const useBroadcastScene = (options: Options): SceneStatus => {
   const { canvas, settings, timeOfDay, looks, identity, reducedMotion, laundry } = options;
   const { attempt = 0 } = options;
-  const { attendance } = useGamePlace();
+  const { attendance, seasonGameId, leadsTo } = useGamePlace();
   const state = React.useRef(options.state);
   state.current = options.state;
   const shirtNumbers = React.useRef(options.shirtNumbers);
@@ -93,6 +114,16 @@ export const useBroadcastScene = (options: Options): SceneStatus => {
   const scale = React.useRef(renderScale);
   scale.current = renderScale;
   const pictured = settings.watching !== "radio";
+  // Batting practice uses the default home context. League games always use GL.
+  const [fallback, setFallback] = React.useState(false);
+  const requested = useWebGPUTrial();
+  React.useEffect(() => {
+    if (!requested) setFallback(false);
+  }, [requested]);
+  const eligible = isExhibitionTV(settings.watching, leadsTo, seasonGameId);
+  const compare = React.useRef(eligible);
+  compare.current = eligible;
+  const gpu = requested && !fallback && eligible && offersWebGPU();
   const [status, setStatus] = React.useState<SceneStatus>(
     pictured ? { phase: "loading", progress: 0 } : { phase: "sound" },
   );
@@ -134,6 +165,17 @@ export const useBroadcastScene = (options: Options): SceneStatus => {
     const restore = () => surface.replaceWith(host);
     setStatus({ phase: "loading", progress: 0 });
     let failed = false;
+    let openingNative = false;
+    // The effect teardown restores React's host before the next effect allocates a fresh GL surface.
+    const recover = (error: unknown, reason: RecoveryReason = "frame") => {
+      if (abort.signal.aborted) return;
+      appLog.warn("[broadcast] WebGPU failed, switching to WebGL 2", error);
+      abort.abort();
+      stopWaiting();
+      track("broadcast_renderer", { action: "fallback", renderer: "webgpu", reason });
+      setStatus({ phase: "loading", progress: 0 });
+      setFallback(true);
+    };
     let stuck: number | undefined;
     let downloading = true;
     const stopWaiting = () => {
@@ -144,7 +186,7 @@ export const useBroadcastScene = (options: Options): SceneStatus => {
     const wait = () => {
       window.clearTimeout(stuck);
       // Nothing loads on a page nobody sees.
-      if (!isTouch() || document.hidden) return;
+      if ((!gpu && !isTouch()) || document.hidden) return;
       const giveUp = () =>
         fail(new NeverCame(downloading ? "downloading" : "drawing"), !downloading);
       stuck = window.setTimeout(giveUp, downloading ? STALLED_MS : STUCK_MS);
@@ -152,6 +194,7 @@ export const useBroadcastScene = (options: Options): SceneStatus => {
     const fail = (error: unknown, tooHeavy = false) => {
       // Losing the graphics while loading also ends the loading.
       if (abort.signal.aborted || failed) return;
+      if (openingNative) return recover(error, error instanceof NeverCame ? "timeout" : "startup");
       failed = gaveUp.current = true;
       stopWaiting();
       open3D.end();
@@ -171,6 +214,7 @@ export const useBroadcastScene = (options: Options): SceneStatus => {
     const open = async () => {
       const { BroadcastScene, createBallpark, loadCharacterLibrary } = await pictureCode();
       abort.signal.throwIfAborted();
+      if (failed) throw new NeverCame("downloading");
       const game = state.current();
       const shirts = new Shirts(shirtNumbers.current);
       const looks = JSON.parse(looksKey) as [TeamLook, TeamLook];
@@ -179,7 +223,7 @@ export const useBroadcastScene = (options: Options): SceneStatus => {
         canvas: surface,
         quality: trial.level,
         adaptive: quality === "auto",
-        trial,
+        trial: gpu ? undefined : trial,
         renderScale: scale.current,
         timeOfDay,
         looks,
@@ -205,7 +249,29 @@ export const useBroadcastScene = (options: Options): SceneStatus => {
           fail(new GraphicsLost("WebGL context lost"), tooHeavy);
         },
       };
-      return BroadcastScene.create(options, { createBallpark, loadCharacterLibrary });
+      const parts = { createBallpark, loadCharacterLibrary };
+      if (gpu) {
+        openingNative = true;
+        downloading = false;
+        wait();
+        const { openPreview } = await import("../renderer/previewTV");
+        const preview = await openPreview(options, recover, () => {
+          if (abort.signal.aborted) return;
+          open3D.update({ stage: "playing", loaded: 100 });
+          track("broadcast_renderer", { action: "ready", renderer: "webgpu" });
+          setStatus((current) =>
+            current.phase === "ready" && current.canvas === surface
+              ? { ...current, live: true }
+              : current,
+          );
+        });
+        if (abort.signal.aborted) {
+          preview.dispose();
+          abort.signal.throwIfAborted();
+        }
+        return BroadcastScene.create(options, parts, preview);
+      }
+      return BroadcastScene.create(options, parts);
     };
     document.addEventListener("visibilitychange", wait);
     wait();
@@ -217,8 +283,21 @@ export const useBroadcastScene = (options: Options): SceneStatus => {
           return;
         }
         scene = created;
-        open3D.update({ stage: "playing", loaded: 100 });
-        setStatus({ phase: "ready", scene: created, canvas: surface });
+        if (!gpu) {
+          if (compare.current) track("broadcast_renderer", { action: "ready", renderer: "webgl" });
+          open3D.update({ stage: "playing", loaded: 100 });
+        }
+        setStatus({
+          phase: "ready",
+          scene: created,
+          canvas: surface,
+          signal: abort.signal,
+          renderer: gpu ? "webgpu" : "webgl",
+          live: !gpu,
+          recover: gpu ? recover : undefined,
+          pacing: gpu ? new WebGPUPacing() : undefined,
+          frameRate: new FrameRate(),
+        });
       },
       (error) => fail(error),
     );
@@ -230,7 +309,7 @@ export const useBroadcastScene = (options: Options): SceneStatus => {
       letGo.current();
       restore();
     };
-  }, [canvas, pictured, quality, timeOfDay, looksKey, identity, attendance, laundry, attempt]);
+  }, [canvas, pictured, gpu, quality, timeOfDay, looksKey, identity, attendance, laundry, attempt]);
 
   // A lost picture may wait in the background for long. By now nobody uses its scene any more.
   React.useEffect(() => {
@@ -246,7 +325,13 @@ export const useBroadcastScene = (options: Options): SceneStatus => {
     const { scene } = status;
     let display: MediaQueryList | undefined;
     const refresh = () => {
-      scene.setResolution(renderScale);
+      if (status.signal?.aborted) return;
+      try {
+        scene.setResolution(renderScale);
+      } catch (error) {
+        if (!status.recover) throw error;
+        return status.recover(error);
+      }
       picture.current?.update({ resolution: renderScale });
       display?.removeEventListener("change", refresh);
       display = window.matchMedia?.(`(resolution: ${window.devicePixelRatio || 1}dppx)`);
@@ -321,7 +406,35 @@ export const useBroadcastLoop = (options: LoopOptions): void => {
 
   React.useEffect(() => {
     if (status.phase !== "ready") return;
-    const { scene } = status;
+    const { scene, signal } = status;
+    if (signal?.aborted) return;
+    // Submit the frozen park once. No tick source may advance the play until
+    // validation and queue completion hand us a live scene with a fresh clock.
+    if (status.live === false) {
+      let submitted = false;
+      const submit = () => {
+        if (submitted || signal?.aborted) return;
+        submitted = true;
+        try {
+          const frozen = director.frame();
+          if (frozen && !frozen.replaying) scene.prepare(frozen.script);
+          scene.render(frozen, latest.current.camera, 0, 0);
+        } catch (error) {
+          if (!status.recover) throw error;
+          status.recover(error);
+        }
+      };
+      const first = requestAnimationFrame(submit);
+      overdue.current = () => {
+        if (latest.current.floating) submit();
+      };
+      return () => {
+        submitted = true;
+        overdue.current = () => {};
+        cancelAnimationFrame(first);
+      };
+    }
+    let stopped = false;
     let last = performance.now();
     let visited = last;
     const budget = new FrameBudget();
@@ -369,6 +482,8 @@ export const useBroadcastLoop = (options: LoopOptions): void => {
       // A highlight opens in the middle of a play, so its people must all be there first. The
       // last picture stays up behind the cover meanwhile.
       if (clip && building && waited < LONGEST_WAIT) {
+        status.frameRate?.sample(now, false);
+        status.pacing?.sample(now, false);
         elapsed = 0;
         return;
       }
@@ -376,6 +491,12 @@ export const useBroadcastLoop = (options: LoopOptions): void => {
       if (!document.hidden && !floating && !still && !scene.manualLow)
         scene.measure(seconds, onTime);
       scene.render(shown, camera, still ? 0 : Math.min(elapsed, 0.1), elapsed + unseen);
+      const active = pictured && !still && !floating && !building && !document.hidden;
+      status.frameRate?.sample(now, active);
+      status.pacing?.sample(
+        performance.now(),
+        active && status.canvas.dataset.webgpuFrame === "complete",
+      );
       elapsed = unseen = 0;
       latest.current.onFrame?.(scene);
       if (pictured) return;
@@ -393,17 +514,20 @@ export const useBroadcastLoop = (options: LoopOptions): void => {
         visited = performance.now();
       } catch (error) {
         budget.reset();
+        if (status.recover) return status.recover(error);
         if (!broken) visitFailed(failureReason(error), failureCause(error));
         broken = true;
         throw error;
       }
     };
     const loop = (timestamp: number) => {
+      if (stopped) return;
       frame = requestAnimationFrame(loop);
       if (!document.hidden || latest.current.floating) draw(timestamp, true);
     };
     frame = requestAnimationFrame(loop);
     overdue.current = () => {
+      if (stopped) return;
       if (document.hidden && !latest.current.floating) {
         advance();
         return;
@@ -412,7 +536,7 @@ export const useBroadcastLoop = (options: LoopOptions): void => {
       if (performance.now() - visited >= wait) draw();
     };
     const hidden = window.setInterval(() => {
-      if (!document.hidden) return;
+      if (stopped || !document.hidden) return;
       const seconds = advance();
       if (!director.snapshot().paused) unseen += seconds;
     }, HIDDEN_TICK_MS);
@@ -420,15 +544,22 @@ export const useBroadcastLoop = (options: LoopOptions): void => {
     // time away must not be made up for on return.
     const onVisibility = () => {
       budget.reset();
+      status.frameRate?.sample(performance.now(), false);
+      status.pacing?.sample(performance.now(), false);
       if (!document.hidden) last = visited = performance.now();
     };
     document.addEventListener("visibilitychange", onVisibility);
-    return () => {
+    const stop = () => {
+      if (stopped) return;
+      stopped = true;
+      signal?.removeEventListener("abort", stop);
       overdue.current = () => {};
       cancelAnimationFrame(frame);
       window.clearInterval(hidden);
       document.removeEventListener("visibilitychange", onVisibility);
     };
+    signal?.addEventListener("abort", stop);
+    return stop;
   }, [director, status]);
 
   React.useEffect(() => {

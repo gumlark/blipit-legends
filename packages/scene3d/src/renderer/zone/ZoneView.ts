@@ -1,4 +1,4 @@
-import type { PerspectiveCamera, Scene, WebGLRenderer } from "three";
+import type { Material, PerspectiveCamera, Scene, WebGLRenderer } from "three";
 import {
   BufferAttribute,
   BufferGeometry,
@@ -13,11 +13,17 @@ import {
   Vector3,
   Vector4,
 } from "three";
+import type { WebGPURenderer } from "three/webgpu";
 
 import { BALL_RADIUS } from "../../field/geometry";
 import { BOX_FRAGMENT, BOX_VERTEX, TRAIL_FRAGMENT, TRAIL_VERTEX } from "./shaders";
 import type { ThrownPitch } from "./thrownPitch";
 import type { ZoneShow } from "./zoneShow";
+
+export interface ZoneMaterials {
+  box(values: ZoneView["shared"] & ZoneView["box"]): Material;
+  trail(values: ZoneView["shared"] & ZoneView["trail"]): Material;
+}
 
 /** Points along the way of a pitch. Between two of them it bends by less than a pixel. */
 const POINTS = 40;
@@ -97,8 +103,8 @@ export class ZoneView {
     head: { value: 0 },
     ball: { value: new Vector3() },
   };
-  private readonly boxMesh: Mesh<BufferGeometry, RawShaderMaterial>;
-  private readonly trailMesh: Mesh<BufferGeometry, RawShaderMaterial>;
+  private readonly boxMesh: Mesh<BufferGeometry, Material>;
+  private readonly trailMesh: Mesh<BufferGeometry, Material>;
   private readonly spot = new Vector3();
   private pitch: ThrownPitch | null = null;
 
@@ -106,22 +112,25 @@ export class ZoneView {
   constructor(
     private readonly scene: Scene,
     colors: { strike: string; ball: string },
+    materials?: ZoneMaterials,
   ) {
     this.box.strike.value = ink(colors.strike);
     this.box.miss.value = ink(colors.ball);
     this.boxMesh = new Mesh(
       sheet(),
-      graphic(
-        { vertexShader: BOX_VERTEX, fragmentShader: BOX_FRAGMENT },
-        { ...this.shared, ...this.box },
-      ),
+      materials?.box({ ...this.shared, ...this.box }) ??
+        graphic(
+          { vertexShader: BOX_VERTEX, fragmentShader: BOX_FRAGMENT },
+          { ...this.shared, ...this.box },
+        ),
     );
     this.trailMesh = new Mesh(
       ribbon(),
-      graphic(
-        { vertexShader: TRAIL_VERTEX, fragmentShader: TRAIL_FRAGMENT },
-        { ...this.shared, ...this.trail },
-      ),
+      materials?.trail({ ...this.shared, ...this.trail }) ??
+        graphic(
+          { vertexShader: TRAIL_VERTEX, fragmentShader: TRAIL_FRAGMENT },
+          { ...this.shared, ...this.trail },
+        ),
     );
     this.trailMesh.renderOrder = 1;
     this.group.add(this.boxMesh, this.trailMesh);
@@ -166,7 +175,7 @@ export class ZoneView {
   }
 
   /** Lays the graphics over the picture that is on the canvas. */
-  draw(renderer: WebGLRenderer, camera: PerspectiveCamera, show: ZoneShow): void {
+  draw(renderer: WebGLRenderer | WebGPURenderer, camera: PerspectiveCamera, show: ZoneShow): void {
     const { pitch, opacity, head, verdict } = show;
     this.follow(pitch);
     const { box, trail, spot } = this;
@@ -198,11 +207,14 @@ export class ZoneView {
 
     const { autoClear } = renderer;
     renderer.autoClear = false;
-    renderer.setRenderTarget(null);
-    this.group.visible = true;
-    renderer.render(this.group, camera);
-    this.group.visible = false;
-    renderer.autoClear = autoClear;
+    try {
+      renderer.setRenderTarget(null);
+      this.group.visible = true;
+      renderer.render(this.group, camera);
+    } finally {
+      this.group.visible = false;
+      renderer.autoClear = autoClear;
+    }
   }
 
   dispose(): void {

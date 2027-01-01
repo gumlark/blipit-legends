@@ -618,7 +618,7 @@ function buildStore(getDbFn: GetDb) {
         throw new Error("This save file appears corrupted. Try re-exporting from the source.");
 
       // Import CURRENT_RULESET_VERSION lazily to avoid circular deps.
-      let currentRulesetVersion = 1;
+      let currentRulesetVersion: number;
       try {
         // Dynamic import avoids circular dependency at module load time.
         const rulesetModule = await import("@feat/league/ruleset");
@@ -835,7 +835,7 @@ function buildStore(getDbFn: GetDb) {
      * Call this on app startup after the DB is initialized.
      */
     async checkAndCleanupInterruptedImport(): Promise<void> {
-      let inProgress = false;
+      let inProgress: boolean;
       let startedAt = 0;
       try {
         inProgress = localStorage.getItem(IMPORT_IN_PROGRESS_KEY) === "1";

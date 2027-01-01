@@ -2,6 +2,7 @@
  * Shared styled-components for career stats tables.
  * Used by CareerStatsPage and PlayerCareerPage.
  */
+import { insetFocusRing } from "@shared/utils/focusRing";
 import styled from "styled-components";
 
 /** Row of tab buttons. */
@@ -43,6 +44,7 @@ export const TabBtn = styled.button<{ $active: boolean }>`
 
 /** Scrollable wrapper for the stats table on mobile. */
 export const TableWrapper = styled.div`
+  ${insetFocusRing}
   overflow-x: auto;
   -webkit-overflow-scrolling: touch;
 `;
@@ -56,6 +58,7 @@ export const StatsTable = styled.table`
 
 /** Table header cell. */
 export const Th = styled.th<{ $sortable?: boolean }>`
+  ${insetFocusRing}
   text-align: left;
   padding: ${({ theme }) => theme.spacing.sm};
   border-bottom: 1px solid ${({ theme }) => theme.colors.borderSubtle};

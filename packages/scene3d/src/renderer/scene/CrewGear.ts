@@ -158,7 +158,10 @@ export class CrewGear {
   private readonly steel: MeshStandardMaterial;
   private readonly rope: MeshStandardMaterial;
 
-  constructor(private readonly scene: Scene) {
+  constructor(
+    private readonly scene: Scene,
+    private readonly moving = movesByItself,
+  ) {
     this.steel = this.paint(0x8d8a84, 0.5, 0.7);
     this.rope = this.paint(0xc9b48a, 0.95);
     const { rod, drop } = this.shapes;
@@ -175,15 +178,17 @@ export class CrewGear {
     this.body = this.paint(0x6f2320, 0.75);
     this.rubber = this.paint(0x1d1e20, 0.8);
     this.white = this.paint(0xe6e2da, 1);
-    this.powder = this.paint(0xe6e2da, 1);
-    this.powder.transparent = true;
-    this.powder.opacity = 0.6;
+    // Native movement markers leave transparent chalk alone.
+    this.powder = this.moving(
+      new MeshStandardMaterial({ color: 0xe6e2da, roughness: 1, transparent: true, opacity: 0.6 }),
+    );
+    this.paints.push(this.powder);
     this.group.visible = false;
     scene.add(this.group);
   }
 
   private paint(color: number, roughness: number, metalness = 0): MeshStandardMaterial {
-    const material = movesByItself(new MeshStandardMaterial({ color, roughness, metalness }));
+    const material = this.moving(new MeshStandardMaterial({ color, roughness, metalness }));
     this.paints.push(material);
     return material;
   }

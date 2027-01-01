@@ -1,4 +1,4 @@
-import type { BufferGeometry, MeshStandardMaterial, PerspectiveCamera, Scene } from "three";
+import type { BufferGeometry, Material, PerspectiveCamera, Scene } from "three";
 import { Mesh, Vector3 } from "three";
 
 import type { Vec3 } from "../../field/geometry";
@@ -127,13 +127,16 @@ export interface BallMoment {
 }
 
 export class BallView {
-  private readonly mesh: Mesh<BufferGeometry, MeshStandardMaterial>;
+  private readonly mesh: Mesh<BufferGeometry, Material & { emissiveIntensity: number }>;
 
   private isPitch = false;
   private followed: "near" | "far" | null = null;
 
-  constructor(private readonly scene: Scene) {
-    this.mesh = new Mesh(baseballShape(), movesByItself(baseballMaterial()));
+  constructor(
+    private readonly scene: Scene,
+    mesh?: BallView["mesh"],
+  ) {
+    this.mesh = mesh ?? new Mesh(baseballShape(), movesByItself(baseballMaterial()));
     // Its own shadow is drawn exactly: on the ground by shadowBall, on whoever is close by ballShade.
     this.mesh.receiveShadow = true;
     shadowBall(this.mesh);

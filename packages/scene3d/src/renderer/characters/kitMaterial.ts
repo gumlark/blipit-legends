@@ -22,12 +22,12 @@ import type { TeamMark } from "./teamMarks";
 const PINSTRIPES = "90.0";
 const THREADS = "1000.0";
 /** Per radian around the arm; sixteen in all. */
-const SLEEVE_STRIPES = "2.5465";
+export const SLEEVE_STRIPES = 2.5465;
 const jointAt = (name: "upperarm_l" | "lowerarm_l") =>
   new Vector3().fromArray(REST.bones[name].position);
 const inGlsl = (v: Vector3) => `vec3( ${v.toArray().map((n) => n.toFixed(5))} )`;
-const SHOULDER = jointAt("upperarm_l");
-const UPPER_ARM = jointAt("lowerarm_l").sub(SHOULDER).normalize();
+export const SHOULDER = jointAt("upperarm_l");
+export const UPPER_ARM = jointAt("lowerarm_l").sub(SHOULDER).normalize();
 
 const vec2 = (...numbers: readonly number[]) =>
   `vec2( ${numbers.map((n) => n.toFixed(5)).join(", ")} )`;
