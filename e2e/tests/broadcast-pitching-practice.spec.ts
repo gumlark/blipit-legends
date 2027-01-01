@@ -29,9 +29,13 @@ for (const [width, height] of [
     page.on("pageerror", (e) => errors.push(e.message));
     await enter3D(page, { soundOff: true });
     await page.goto("/practice");
-    await page.getByTestId("practice-pitching").click();
+    const beta = "Beta · Subject to change";
+    const start = page.getByTestId("practice-pitching");
+    await expect(start).toHaveAccessibleDescription(beta);
+    await start.click();
     const enter = page.getByRole("button", { name: "Enter bullpen" });
     await expect(enter).toBeVisible();
+    await expect(enter).toHaveAccessibleDescription(beta);
     const stage = page.getByTestId("batter-stage");
     await expect(stage).toHaveAttribute("aria-label", "Pitcher");
     if (width === 1280) {
@@ -103,6 +107,7 @@ for (const [width, height] of [
     await zone.press("p");
     const panel = page.getByTestId("practice-pause");
     await expect(panel).toBeVisible();
+    await expect(panel.getByText(beta)).toBeVisible();
     await audit(page);
     await panel.getByText("Pitch guide", { exact: true }).click();
     await expect(panel.getByRole("listitem").first()).toContainText("1 ·");

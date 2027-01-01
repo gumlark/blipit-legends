@@ -2,4 +2,4 @@
 level: minor
 ---
 
-- Take the mound in pitching practice. Draw a pitch or hold and release Space to hit smaller and smaller targets in the bullpen.
+- Pitching practice is in Beta and subject to change. Draw a pitch or hold and release Space to hit shrinking targets in the bullpen.

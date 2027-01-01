@@ -64,6 +64,7 @@ it("starts with free drawing and offers keyboard help, helper switches, the char
       </ThemeProvider>
     );
     const view = render(panel());
+    expect(screen.getByText("Beta · Subject to change")).toBeVisible();
     expect(screen.getByText("Go on")).toHaveFocus();
     vi.mocked(SelectField).mock.calls.at(-1)![0].onChange("tap");
     expect(update).toHaveBeenCalledWith({ tap: true, auto: false });

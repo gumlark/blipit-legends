@@ -15,6 +15,13 @@ it.each(["batting", "pitching"])("starts %s", (mode) => {
   render(<RouterProvider router={router} />);
   expect(screen.getByRole("heading", { level: 1, name: "Practice" })).toBeVisible();
   expect(screen.queryByRole("link", { name: "Home" })).not.toBeInTheDocument();
-  fireEvent.click(screen.getByRole("button", { name: "Start " + mode }));
+  const button = screen.getByRole("button", { name: "Start " + mode });
+  if (mode === "pitching") {
+    expect(button).toHaveAccessibleDescription("Beta · Subject to change");
+    expect(screen.getByText("Beta · Subject to change")).toBeVisible();
+  } else {
+    expect(button).not.toHaveAccessibleDescription();
+  }
+  fireEvent.click(button);
   expect(screen.getByText("Ready")).toBeVisible();
 });

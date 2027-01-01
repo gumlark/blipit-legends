@@ -89,6 +89,10 @@ it("offers team management instead of starting with an empty roster", () => {
 });
 it("keeps both selections after a failed load and clears the hitter on request", async () => {
   open(teams);
+  expect(screen.getByText("Beta · Subject to change")).toBeVisible();
+  expect(screen.getByRole("button", { name: "Enter bullpen" })).toHaveAccessibleDescription(
+    "Beta · Subject to change",
+  );
   const pitcher = teams[1]!.roster.pitchers.at(-1)!;
   const hitter = teams[0]!.roster.lineup[2]!;
   fireEvent.click(screen.getByText("Choose second team"));

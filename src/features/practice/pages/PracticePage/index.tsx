@@ -6,6 +6,7 @@ import PageContainer from "@shared/components/PageLayout/PageContainer";
 import { stackedTitle } from "@shared/utils/mediaQueries";
 import { useNavigate } from "react-router";
 
+import { pitchingStatus } from "../../pitchingStatus";
 import { Batting, Content, Kinds, Lead, Pitching } from "./styles";
 
 /** What there is to practice. */
@@ -40,11 +41,15 @@ const PracticePage: React.FunctionComponent = () => {
           <Pitching aria-labelledby={`${id}-pitching`}>
             <div>
               <h2 id={`${id}-pitching`}>Pitching practice</h2>
+              <p id={`${id}-status`}>
+                <strong>{pitchingStatus}</strong>
+              </p>
               <p>Draw pitches at targets in the bullpen.</p>
             </div>
             <PrimaryBtn
               type="button"
               onClick={() => navigate("/practice/pitching")}
+              aria-describedby={`${id}-status`}
               data-testid="practice-pitching"
             >
               <Icon name="play" size={20} /> Start pitching

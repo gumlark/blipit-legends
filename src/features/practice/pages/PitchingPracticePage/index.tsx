@@ -29,6 +29,7 @@ import type { TeamPlayer } from "@storage/types";
 import BatterStage from "../../components/BatterStage";
 import { batterGroups, pitchingFacts } from "../../components/BatterStage/batterGroups";
 import TeamPicker from "../../components/TeamPicker";
+import { pitchingStatus } from "../../pitchingStatus";
 import { factsOf } from "../../utils/batterFacts";
 import { looksOfBoth, stateFor } from "../../utils/matchup";
 import { battersOf, canPractice } from "../../utils/picks";
@@ -55,6 +56,7 @@ interface Round {
 
 export default function PitchingPracticePage() {
   const navigate = useNavigate();
+  const notice = React.useId();
   const { teams: saved, loading, failed } = useCustomTeams();
   const teams = React.useMemo(
     () => saved.filter((t) => canPractice(t) && validateCustomTeamForGame(t) === null),
@@ -150,7 +152,10 @@ export default function PitchingPracticePage() {
           <Back type="button" aria-label="Back to Practice" onClick={() => navigate("/practice")}>
             <Icon name="back" size={22} />
           </Back>
-          <h1>Pitching practice</h1>
+          <div>
+            <h1>Pitching practice</h1>
+            <strong id={notice}>{pitchingStatus}</strong>
+          </div>
         </Head>
         {failed && !team && <CouldNotRead what="Your teams" />}
         {!failed && !loading && !team && (
@@ -245,6 +250,7 @@ export default function PitchingPracticePage() {
                 <PlayBallButton
                   disabled={busy || !looks || !!problem}
                   type="button"
+                  aria-describedby={notice}
                   ref={button}
                   onClick={start}
                 >

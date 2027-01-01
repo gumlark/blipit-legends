@@ -11,6 +11,7 @@ import styled from "styled-components";
 
 import PictureAndSound from "../../components/PauseMenu/PictureAndSound";
 import { GoOn, Leave, Sheet } from "../../components/PauseMenu/styles";
+import { pitchingStatus } from "../../pitchingStatus";
 import { curve, samples, start } from "../../utils/drawPitch";
 
 const Paths = styled.ol`
@@ -262,6 +263,7 @@ export function PitchPause({
         )}
         {!page && (
           <>
+            <Note>{pitchingStatus}</Note>
             <GoOn ref={go} type="button" onClick={resume}>
               Go on
             </GoOn>
