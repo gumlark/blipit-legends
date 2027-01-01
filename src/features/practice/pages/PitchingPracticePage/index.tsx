@@ -1,6 +1,9 @@
 import * as React from "react";
 
 import { useSavedLooks } from "@blipit/broadcast/components/BroadcastGate/useSavedLooks";
+import { allowPicture, comeBack, comebackShown } from "@blipit/broadcast/hooks/pageDeaths";
+import type { SavedLooks } from "@blipit/broadcast/renderer/scene/teamLooks";
+import { broadcastSupport } from "@blipit/broadcast/support";
 import {
   customTeamToDisplayName,
   validateCustomTeamForGame,
@@ -44,6 +47,7 @@ import { Role } from "./styles";
 const PLACE = { leadsTo: "home", attendance: { seed: 27, share: 0.03 } } as const;
 
 interface Round {
+  saved: SavedLooks;
   game: PracticeGame;
   pitcher: TeamPlayer;
   hitter?: TeamPlayer;
@@ -60,6 +64,8 @@ export default function PitchingPracticePage() {
   const [player, setPlayer] = React.useState("");
   const [opponent, setOpponent] = React.useState("");
   const [batter, setBatter] = React.useState("");
+  const [problem] = React.useState(broadcastSupport);
+  const [comeback, setComeback] = React.useState(comeBack);
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState(false);
   const [round, setRound] = React.useState<Round | null>(null);
@@ -102,7 +108,7 @@ export default function PitchingPracticePage() {
     }
   }, [team, pitcher]);
   async function start() {
-    if (!team || !pitcher) return;
+    if (!team || !pitcher || !looks || problem || busy) return;
     setBusy(true);
     setError(false);
     try {
@@ -115,19 +121,21 @@ export default function PitchingPracticePage() {
       });
       const game = practiceGame(state, generateFreshSeed(), physics);
       if (!game.kinds.length) throw Error("No pitches");
-      setRound({ game, pitcher, hitter });
+      if (comeback) comebackShown();
+      allowPicture();
+      setComeback(null);
+      setRound({ game, pitcher, hitter, saved: looks });
     } catch {
       setError(true);
     } finally {
       setBusy(false);
     }
   }
-  if (round && looks)
+  if (round)
     return (
       <GamePlaceProvider value={PLACE}>
         <Bullpen
           {...round}
-          saved={looks}
           leave={() => {
             setRound(null);
             requestAnimationFrame(() => button.current?.focus());
@@ -225,9 +233,17 @@ export default function PitchingPracticePage() {
                 Draw a pitch to the target. The hitter watches. Nothing counts toward a game or
                 anyone’s stats.
               </p>
+              {problem && <p role="alert">Pitching practice needs 3D. {problem}</p>}
+              {comeback && (
+                <p role="status">
+                  {comeback === "lighter"
+                    ? "We’ll use lighter graphics this time."
+                    : "3D stopped last time. You can try again."}
+                </p>
+              )}
               <InReach>
                 <PlayBallButton
-                  disabled={busy || !looks}
+                  disabled={busy || !looks || !!problem}
                   type="button"
                   ref={button}
                   onClick={start}

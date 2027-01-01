@@ -1,3 +1,4 @@
+import { broadcastSupport } from "@blipit/broadcast/support";
 import { loadGamePhysics } from "@feat/gameplay/engineAdapter/physics";
 import { useCustomTeams } from "@shared/hooks/useCustomTeams";
 import { fireEvent, render, screen } from "@testing-library/react";
@@ -16,6 +17,7 @@ import PitchingPracticePage from ".";
 vi.mock("@blipit/broadcast/components/BroadcastGate/useSavedLooks", () => ({
   useSavedLooks: () => ({}),
 }));
+vi.mock("@blipit/broadcast/support", () => ({ broadcastSupport: vi.fn(() => null) }));
 vi.mock("@shared/hooks/useMediaQuery", () => ({ useMediaQuery: () => true }));
 vi.mock("@shared/components/PlayerStage/usePlayerReport", () => ({
   usePlayerReport: () => vi.fn(),
@@ -109,4 +111,11 @@ it("keeps both selections after a failed load and clears the hitter on request",
   fireEvent.change(screen.getByLabelText("Hitter’s team"), { target: { value: "" } });
   enter();
   expect(await screen.findByText(pitcher.name + " against nobody")).toBeVisible();
+});
+
+it("explains unsupported graphics before entering the bullpen", () => {
+  vi.mocked(broadcastSupport).mockReturnValueOnce("WebGL 2 is unavailable.");
+  open(teams);
+  expect(screen.getByRole("alert")).toHaveTextContent("WebGL 2 is unavailable.");
+  expect(screen.getByText("Enter bullpen")).toBeDisabled();
 });

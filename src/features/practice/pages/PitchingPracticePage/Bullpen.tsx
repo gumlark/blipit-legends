@@ -3,6 +3,10 @@ import * as React from "react";
 import LoadingPicture from "@blipit/broadcast/components/LoadingPicture";
 import type { SavedLooks } from "@blipit/broadcast/renderer/scene/teamLooks";
 import type { PitchKind, PlateSpot } from "@blipit/engine";
+import {
+  resolveEffectiveBatterSide,
+  resolvePlayerHandedness,
+} from "@feat/gameplay/context/handednessMatchup";
 import { heightOf } from "@feat/gameplay/context/playerBody";
 import type { PracticeGame } from "@feat/gameplay/engineAdapter/practice";
 import { useLocalStorage, useMediaQuery } from "usehooks-ts";
@@ -12,9 +16,10 @@ import type { TeamPlayer } from "@storage/types";
 import {
   actualSpot,
   curve,
+  deviation,
   duration,
   extendTrace,
-  goal,
+  type goal,
   grade,
   release,
   request,
@@ -23,7 +28,9 @@ import {
 } from "../../utils/drawPitch";
 import { armOf } from "../../utils/picks";
 import type { Control } from "../../utils/practiceReport";
+import { advice, type Drill, targetFor } from "./coach";
 import Lane from "./Lane";
+import { Session } from "./Session";
 import { Court } from "./styles";
 import { useDelivery } from "./useDelivery";
 import { usePitchReport } from "./usePitchReport";
@@ -40,10 +47,13 @@ interface Drawing {
   line: PlateSpot[];
 }
 interface Throw {
+  expected?: PlateSpot[];
   quality: number;
   aim: PlateSpot;
   control: Control;
   assisted?: boolean;
+  timing?: number;
+  off?: PlateSpot;
   line?: PlateSpot[];
 }
 export interface Result extends Throw {
@@ -52,11 +62,7 @@ export interface Result extends Throw {
   kind: PitchKind;
   goal: ReturnType<typeof goal>;
 }
-const lessons = [
-  "Pick a pitch and draw up from the ball.",
-  "Lift at the ring. The dot shows where the pitch went.",
-  "Try another pitch. Follow its bend and finish inside the ring.",
-];
+
 const coordinates = ({ x, y }: PlateSpot) =>
   "(" + Math.round(x * 10) + ", " + Math.round(y * 10) + ")";
 const where = ({ x, y }: PlateSpot) =>
@@ -80,7 +86,17 @@ export default function Bullpen({ saved, game, pitcher, hitter, leave }: Props) 
   const [count, setCount] = React.useState(0);
   const [hits, setHits] = React.useState(0);
   const [kind, setKind] = React.useState(game.kinds[0]!);
-  const [last, setLast] = React.useState<Result>();
+  const [drill, setDrill] = React.useState<Drill>("Free pitching");
+  const [chart, setChart] = React.useState<Result[]>([]);
+  const [open, show] = React.useState(false);
+  const [keys, keyboard] = React.useState(false);
+  const [previous, setPrevious] = React.useState<number>();
+  const [freeCount, setFreeCount] = React.useState(0);
+  const last = chart.at(-1);
+  const turn = chart.length;
+  const complete = drill !== "Free pitching" && turn === 5;
+  const cancelMotion = picture.cancel;
+  const cue = picture.cue;
   const [trace, draw] = React.useState<PlateSpot[]>([]);
   const [aim, setAim] = React.useState({ x: 0, y: 0 });
   const [error, setError] = React.useState("");
@@ -89,37 +105,70 @@ export default function Bullpen({ saved, game, pitcher, hitter, leave }: Props) 
   const pad = React.useRef<SVGSVGElement>(null);
   const pen = React.useRef<Drawing | null>(null);
   const cancel = React.useCallback(() => {
+    cancelMotion();
     pen.current = null;
     hold(null);
     draw([]);
     move(0);
-  }, []);
-  const controls = React.useRef<HTMLElement>(null);
+  }, [cancelMotion]);
   const report = usePitchReport(cancel);
   React.useEffect(() => {
-    if (ready && !controls.current?.contains(document.activeElement)) pad.current?.focus();
-  }, [ready]);
+    if (!ready) cancel();
+    else if (document.activeElement === document.body && !open) pad.current?.focus();
+  }, [ready, open, cancel]);
   React.useEffect(() => {
     if (held === null) return;
     let frame = 0;
+    const sound = window.setTimeout(() => cue(), duration - 110);
     function tick() {
       const t = Math.min(2, (performance.now() - held!) / duration);
       move(t);
       if (t < 2) frame = requestAnimationFrame(tick);
     }
     tick();
-    return () => cancelAnimationFrame(frame);
-  }, [held]);
-  const target = goal(hits);
+    return () => {
+      clearTimeout(sound);
+      cancelAnimationFrame(frame);
+    };
+  }, [held, cue]);
   const arm = armOf(pitcher);
+  const batsLeft = hitter
+    ? resolveEffectiveBatterSide(resolvePlayerHandedness(hitter.handedness, hitter.id), arm) === "L"
+    : false;
+  const target = targetFor({ drill, hits, turn: complete ? 0 : turn, left: batsLeft });
+  function restart(next: Drill) {
+    setPrevious(next === drill && complete ? hits : undefined);
+    setFreeCount(0);
+    setHits(0);
+    setChart([]);
+    setDrill(next);
+    show(false);
+    setError("");
+    setAim({ x: 0, y: 0 });
+    pad.current?.focus();
+  }
+  function close() {
+    if (complete) restart(drill);
+    else {
+      show(false);
+      pad.current?.focus();
+    }
+  }
   const guide = (at: PlateSpot) => curve({ kind, left: arm === "L", at });
   function pitch(input: Throw) {
-    cancel();
+    if (!ready || open || complete) {
+      cancel();
+      return;
+    }
+    pen.current = null;
+    draw([]);
+    hold(null);
+    move(0);
     const { aim, quality, control } = input;
-    if (controls.current) controls.current.scrollTop = 0;
+
     const number = count + 1;
     try {
-      const requested = request({ aim, quality, number });
+      const requested = request({ aim, quality, off: input.off ?? { x: 0, y: 0 } });
       // From the mound, first base is on the left. Keep screen coordinates in the UI.
       const delivery = game.pitch(number, {
         kind,
@@ -128,15 +177,18 @@ export default function Bullpen({ saved, game, pitcher, hitter, leave }: Props) 
       const spot = actualSpot(delivery.flight, height);
       const hit = Math.hypot(spot.x - target.x, spot.y - target.y) <= target.radius;
       picture.play(delivery, () => {
-        setLast({ ...input, kind, spot, goal: target, hit });
+        setChart((before) => [...before.slice(-19), { ...input, kind, spot, goal: target, hit }]);
+        if (drill !== "Free pitching" && turn === 4) show(true);
+        if (drill === "Free pitching") setFreeCount((n) => n + 1);
         setCount(number);
         if (hit) setHits(hits + 1);
         if (!taught && number >= 3) teach(true);
+        report.current?.drew(control, left ? "left" : "right");
+        report.current?.pitched({ swung: false, touched: false });
       });
-      report.current?.drew(control, left ? "left" : "right");
-      report.current?.pitched({ swung: false, touched: false });
       setError("");
     } catch {
+      cancel();
       setError("Couldn’t throw that pitch. Try again or leave the bullpen.");
     }
   }
@@ -151,6 +203,7 @@ export default function Bullpen({ saved, game, pitcher, hitter, leave }: Props) 
       if (e.key === "Escape") cancel();
       return;
     }
+    keyboard(true);
     const k = game.kinds[Number(e.key) - 1];
     if (k) {
       choose(k);
@@ -168,6 +221,7 @@ export default function Bullpen({ saved, game, pitcher, hitter, leave }: Props) 
     if (held !== null) return;
     if (e.key === " ") {
       if (!e.repeat) {
+        picture.set();
         hold(performance.now());
         setError("");
       }
@@ -192,6 +246,8 @@ export default function Bullpen({ saved, game, pitcher, hitter, leave }: Props) 
   }
   function begin(e: React.PointerEvent<SVGSVGElement>) {
     if (!ready || e.button !== 0 || pen.current || held !== null) return;
+    keyboard(false);
+    picture.set();
     e.currentTarget.focus();
     e.currentTarget.setPointerCapture(e.pointerId);
     pen.current = { id: e.pointerId, line: [point(e)] };
@@ -199,7 +255,7 @@ export default function Bullpen({ saved, game, pitcher, hitter, leave }: Props) 
     setError("");
   }
   function finish(e: React.PointerEvent<SVGSVGElement>) {
-    if (pen.current?.id !== e.pointerId) return;
+    if (!ready || pen.current?.id !== e.pointerId) return;
     const at = point(e);
     const line = [...pen.current.line, at];
     const first = line[0]!;
@@ -223,10 +279,27 @@ export default function Bullpen({ saved, game, pitcher, hitter, leave }: Props) 
       line,
       control: e.pointerType === "mouse" ? "mouse" : "touch",
       quality: grade(line, guide(at)),
+      expected: samples(guide(at)),
+      off: deviation(line, guide(at)),
     });
   }
   const lesson = !taught && count < 3;
-  const t = 1 - Math.abs(1 - progress);
+  const t = Math.min(1, progress);
+  const timing = progress < 0.9 ? "Hold" : progress <= 1.1 ? "Release" : "Late";
+  const tip = keys
+    ? held !== null
+      ? timing
+      : Math.hypot(aim.x - target.x, aim.y - target.y) > target.radius
+        ? "Move the cross into the ring with arrows"
+        : "Hold Space and release at the click"
+    : tap
+      ? "Tap the ring to pitch"
+      : count === 0
+        ? "Draw from the ball to the ring"
+        : count === 1
+          ? "Lift at the ring · white dot shows the pitch"
+          : "Follow the dotted bend to the ring";
+  const flying = picture.phase === "windup" || picture.phase === "flight";
   return (
     <Court data-practice-page $left={left}>
       <div>
@@ -248,7 +321,7 @@ export default function Bullpen({ saved, game, pitcher, hitter, leave }: Props) 
         )}
         <svg
           ref={pad}
-          viewBox="-3 -5 6 9"
+          viewBox="-4 -7 8 12"
           aria-disabled={!ready}
           data-phase={picture.phase}
           role="application"
@@ -274,13 +347,20 @@ export default function Bullpen({ saved, game, pitcher, hitter, leave }: Props) 
           onBlur={cancel}
           onKeyDown={key}
           onKeyUp={(e) => {
-            if (e.key === " " && held !== null) {
+            if (ready && e.key === " " && held !== null) {
               e.preventDefault();
-              pitch({ aim, quality: release(performance.now() - held), control: "keyboard" });
+              const elapsed = performance.now() - held;
+              pitch({
+                aim,
+                quality: release(elapsed),
+                timing: elapsed - duration,
+                off: { x: 0, y: duration - elapsed },
+                control: "keyboard",
+              });
             }
           }}
         >
-          {(ready || picture.phase === "flight") && (
+          {(ready || flying) && (
             <g transform={"scale(" + picture.ratio + " 1)"}>
               <Lane
                 flying={!ready}
@@ -288,23 +368,78 @@ export default function Bullpen({ saved, game, pitcher, hitter, leave }: Props) 
                 goal={target}
                 last={trace.length || held !== null ? undefined : last}
                 line={trace}
-                guide={samples(guide(held === null ? target : aim))}
+                guide={tap && !keys ? [] : samples(guide(keys ? aim : target))}
                 dot={held === null || reduce ? start : guide(aim)(t)}
               />
             </g>
           )}
         </svg>
       </div>
-      <section ref={controls} aria-label="Bullpen controls">
+
+      <section aria-label="Bullpen controls">
         <header>
           <div>
             <h1>Bullpen · {pitcher.name}</h1>
             {hitter && <p>In the box · {hitter.name}</p>}
+            <p>
+              {drill} · {hits}/{drill === "Free pitching" ? freeCount : 5} on target{" "}
+              {drill !== "Free pitching" && " · Throw " + Math.min(5, turn + 1) + "/5"}
+              {previous !== undefined && " · Last set " + previous + "/5"}
+            </p>
           </div>
+          <button
+            type="button"
+            disabled={!ready}
+            onClick={() => {
+              cancel();
+              show(true);
+            }}
+          >
+            Drills &amp; chart
+          </button>
           <button type="button" onClick={leave}>
             Leave bullpen
           </button>
         </header>
+        <div className="coach">
+          <output aria-live="polite">
+            {flying
+              ? "Pitch on the way…"
+              : error ||
+                (held !== null ? (
+                  timing
+                ) : last ? (
+                  <>
+                    {last.hit ? "Target hit" : "Miss"} · {last.kind} ·{" "}
+                    {last.assisted
+                      ? "Assisted"
+                      : (last.control === "keyboard" ? "Timing " : "Shape ") + last.quality + "%"}
+                    <br />
+                    {advice(last)}
+                    <span className="sr">
+                      {" "}
+                      Target {where(last.goal)} · Aim {where(last.aim)} · Actual {where(last.spot)}
+                    </span>
+                  </>
+                ) : (
+                  tip
+                ))}
+          </output>
+          {lesson && !flying && (
+            <p aria-live="polite">
+              Pitch {count + 1} of 3 {last && held === null && " · " + tip}{" "}
+              <button
+                type="button"
+                onClick={() => {
+                  teach(true);
+                  pad.current?.focus();
+                }}
+              >
+                Skip lesson
+              </button>
+            </p>
+          )}
+        </div>
         <nav aria-label="Repertoire">
           {game.kinds.map((k, i) => (
             <button
@@ -318,67 +453,30 @@ export default function Bullpen({ saved, game, pitcher, hitter, leave }: Props) 
             </button>
           ))}
         </nav>
-        {reduce && held !== null && (
-          <strong>{progress < 0.9 ? "Hold" : progress <= 1.1 ? "Release" : "Late"}</strong>
-        )}
-        <output aria-live="polite">
-          {picture.phase === "windup" || picture.phase === "flight"
-            ? "Pitch on the way…"
-            : error ||
-              (last ? (
-                <>
-                  {last.hit ? "Target hit" : "Miss"} · {last.kind} ·{" "}
-                  {last.assisted
-                    ? "Assisted"
-                    : (last.control === "keyboard" ? "Timing " : "Shape ") + last.quality + "%"}
-                  <br />
-                  Target {where(last.goal)} · Aim {where(last.aim)} (+) · Actual {where(last.spot)}{" "}
-                  (●)
-                  <br />
-                  {hits} / {count} on target
-                </>
-              ) : (
-                "Follow the dotted line to the gold ring."
-              ))}
-        </output>
-        {lesson && (
-          <p aria-live="polite">
-            Pitch {count + 1} of 3 · {lessons[count]}{" "}
-            <button
-              type="button"
-              onClick={() => {
-                teach(true);
-                pad.current?.focus();
-              }}
-            >
-              Skip lesson
-            </button>
-          </p>
-        )}
-        <p id="pitch-help">
-          {tap ? "Tap the zone to throw." : "Draw from the ball to the ring."} Keys 1–
-          {game.kinds.length} pick a pitch. Arrows aim. Hold Space and release{" "}
-          {reduce ? "when Release appears" : "at the cross"}, or press Enter for an untimed throw.
+        <p className="sr" id="pitch-help">
+          Tap the zone in tap mode or draw from the ball to the ring. Keys 1–{game.kinds.length}{" "}
+          select. Arrows aim. Hold Space and release at the click, or Enter for an untimed throw.
+          Drills and chart has the controls.
         </p>
-        <p aria-live="polite">
+        <p className="sr" aria-live="polite">
           Selected {kind} · Next target {where(target)} · Aim {where(aim)}
         </p>
-        <nav aria-label="Practice options">
-          <button
-            type="button"
-            aria-pressed={tap}
-            onClick={() => {
-              setTap(!tap);
-              pad.current?.focus();
-            }}
-          >
-            Tap to throw
-          </button>
-          <button type="button" onClick={() => setLeft(!left)}>
-            Controls on {left ? "right" : "left"}
-          </button>
-        </nav>
       </section>
+      {open && (
+        <Session
+          throws={chart}
+          drill={drill}
+          start={restart}
+          close={close}
+          left={left}
+          swap={() => setLeft(!left)}
+          tap={tap}
+          toggle={() => {
+            keyboard(false);
+            setTap(!tap);
+          }}
+        />
+      )}
     </Court>
   );
 }

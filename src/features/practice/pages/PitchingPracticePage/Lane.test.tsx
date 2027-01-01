@@ -3,7 +3,7 @@ import { expect, it } from "vitest";
 
 import Lane from "./Lane";
 
-it("shows the previous target, trace and crossing alongside a new target from the mound", () => {
+it("keeps the crossing but clears the old stroke before showing the next guide", () => {
   const aim = { x: 0.2, y: 0.4 },
     dot = { x: 0, y: -3.4 };
   const goal = { x: 0.5, y: -0.5, radius: 0.4 };
@@ -34,7 +34,7 @@ it("shows the previous target, trace and crossing alongside a new target from th
   expect(container.querySelector('circle[cx="-0.2"]')).toHaveAttribute("cy", "-0.6");
   expect(container.querySelector('circle[r="0.6"]')).toHaveAttribute("stroke-dasharray");
   expect(container.querySelector('circle[r="0.4"]')).toHaveAttribute("cy", "0.5");
-  expect(container.querySelectorAll("polyline")[1]).toHaveAttribute("points", "0,3.4 0.2,-0.4");
+  expect(container.querySelectorAll("polyline")[1]).toHaveAttribute("points", "");
   rerender(
     <svg>
       <Lane {...props} flying />

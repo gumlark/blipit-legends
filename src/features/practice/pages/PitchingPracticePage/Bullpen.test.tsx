@@ -8,10 +8,14 @@ import type { TeamPlayer } from "@storage/types";
 
 import Bullpen from "./Bullpen";
 
+const cancelMotion = vi.hoisted(() => vi.fn());
 vi.mock("./useDelivery", () => ({
   useDelivery: () => ({
     phase: "ready",
     ratio: 1,
+    set: vi.fn(),
+    cancel: cancelMotion,
+    cue: cancelMotion,
     play: (_pitch: unknown, done: () => void) => done(),
   }),
 }));

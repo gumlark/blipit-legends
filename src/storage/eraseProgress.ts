@@ -9,6 +9,7 @@ const local = new Set([
   "ballgame:hasDatabase",
   "ballgame:import-in-progress:v1",
   "battingPractice",
+  "pitchingLessonDone",
   "battingProgress",
   "practiceButton",
   "homePicture",

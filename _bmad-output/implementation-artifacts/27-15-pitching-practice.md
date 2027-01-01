@@ -24,3 +24,11 @@
 The browser results above cover the original diagram. The new setup uses batting practice’s PlayerStage and desktop PlayerSide for both selections. Pitchers wear a glove and show velocity, control, movement and their engine repertoire. The optional hitter uses the lineup and bench. Both controls use the existing player choice report.
 
 The picture uses the broadcast scene and a taken pitch translated into the home bullpen. The pitcher, catcher and optional hitter use the saved uniforms and bodies. Only the aiming and feedback marks are drawn over the picture. Reduced motion keeps the camera at the plate. No renderer, simulation, storage or report schema changes. Check real phones, screen readers and real GPU performance separately.
+
+## Follow-up after player and design review
+
+The stadium mound gives a continuous sightline from behind the pitcher to the mitt without the short pen's end wall. The same game timeline supplies the effort, flight and glove cues. Pressing starts the motion. A long hold settles just before release and the next throw returns to the ready stance. The fixed camera keeps the overlay aligned. Reduced motion skips preparatory animation.
+
+Free practice keeps a chart of the latest 20 throws. Four corners, Low and away and Climb the ladder each take five throws. A completed set can be repeated with the same matchup. The chart separates the selected gesture and its reference path from the next target. Errors in direction or timing now affect the requested location consistently. Only the engine determines the actual flight. Nothing in the drill history is saved or sent. Input and count reports fire after a completed delivery.
+
+The first pass of 59 tests including batting and the app type check passed locally. After additional cases, 21 pitching tests passed, including hidden-page suspension, audio timing, unsupported graphics, the empty box, target progression and coaching. Changed-file lint passed. Physical device, screen-reader and hardware graphics review remain open.

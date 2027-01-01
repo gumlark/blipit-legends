@@ -27,8 +27,8 @@ it("shrinks a hit target to a playable minimum and keeps it inside the zone", ()
 
 it("leaves matching throws to pitcher control and adds error for a poor trace", () => {
   const aim = { x: 0.4, y: -0.3 };
-  expect(request({ aim, quality: 100, number: 1 })).toEqual(aim);
-  expect(request({ aim, quality: 0, number: 1 })).not.toEqual(aim);
+  expect(request({ aim, quality: 100, off: { x: 1, y: 0 } })).toEqual(aim);
+  expect(request({ aim, quality: 0, off: { x: 1, y: 0 } })).not.toEqual(aim);
 });
 
 it("uses the physical crossing at the batter’s height before mirroring", () => {

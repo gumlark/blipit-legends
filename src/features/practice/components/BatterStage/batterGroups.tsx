@@ -1,3 +1,4 @@
+import { parseLook } from "@blipit/league";
 import PlayerPicture from "@feat/customTeams/components/CustomTeamEditor/PlayerPicture";
 import Icon from "@shared/components/Icon";
 import type { PlayerGroup } from "@shared/components/PlayerStage/PlayerList";
@@ -18,7 +19,7 @@ export const pitchingFacts = (player: TeamPlayer) => {
         ["Movement", p.movement],
       ]
     : [];
-  return { short, about: short, ratings, look: factsOf(player).look };
+  return { short, about: short, ratings, look: parseLook(player.look) };
 };
 
 /** Everybody on a team who can bat, with what counts at the plate. */

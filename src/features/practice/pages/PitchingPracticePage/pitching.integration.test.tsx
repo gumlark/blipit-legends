@@ -13,10 +13,14 @@ import { makeTeam, rosterOf } from "@test/helpers/customTeams";
 import { stateFor } from "../../utils/matchup";
 import PitchingPracticePage from ".";
 
+const cancelMotion = vi.hoisted(() => vi.fn());
 vi.mock("./useDelivery", () => ({
   useDelivery: () => ({
     phase: "ready",
     ratio: 1,
+    set: vi.fn(),
+    cancel: cancelMotion,
+    cue: cancelMotion,
     play: (_pitch: unknown, done: () => void) => done(),
   }),
 }));
@@ -24,7 +28,10 @@ vi.mock("@blipit/broadcast/components/BroadcastGate/useSavedLooks", () => ({
   useSavedLooks: () => ({}),
 }));
 vi.mock("@shared/hooks/useMediaQuery", () => ({ useMediaQuery: () => true }));
-vi.mock("@blipit/broadcast/support", () => ({ canRun3D: () => false }));
+vi.mock("@blipit/broadcast/support", () => ({
+  canRun3D: () => false,
+  broadcastSupport: () => null,
+}));
 vi.mock("@shared/hooks/useCustomTeams", () => ({ useCustomTeams: vi.fn() }));
 vi.mock("@shared/utils/analytics", async (load) => ({
   ...(await load<object>()),

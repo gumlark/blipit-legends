@@ -92,13 +92,30 @@ export function goal(hits: number) {
   return { x: x!, y: y!, radius: Math.max(0.22, 0.6 - 0.1 * hits) };
 }
 
-interface Throw {
+/** Signed deviation along the gesture, independent of sampling speed. */
+export function deviation(line: PlateSpot[], guide: Guide) {
+  const expected = spaced(samples(guide));
+  return spaced(line).reduce(
+    (off, p, i) => ({
+      x: off.x + (p.x - expected[i]!.x) / expected.length,
+      y: off.y + (p.y - expected[i]!.y) / expected.length,
+    }),
+    { x: 0, y: 0 },
+  );
+}
+
+/** A repeated mistake has a repeatable effect on intent. Only the engine adds pitcher variance. */
+export function request({
+  aim,
+  quality,
+  off,
+}: {
   aim: PlateSpot;
   quality: number;
-  number: number;
-}
-/** Only alter the request. The arm's control and physical flight still decide the crossing. */
-export function request({ aim, quality, number }: Throw) {
-  const miss = (100 - quality) * 0.011;
-  return { x: aim.x + miss * Math.cos(number * 2.4), y: aim.y + miss * Math.sin(number * 2.4) };
+  off: PlateSpot;
+}) {
+  const length = Math.hypot(off.x, off.y);
+  if (!length || quality === 100) return aim;
+  const amount = ((100 - quality) * 0.011) / length;
+  return { x: aim.x + off.x * amount, y: aim.y + off.y * amount };
 }

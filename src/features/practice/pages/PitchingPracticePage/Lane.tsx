@@ -42,7 +42,6 @@ export default function Lane({ goal, aim, dot, guide, line, last, flying }: Prop
       />
       {!flying && (
         <>
-          {" "}
           <polyline
             points={points(guide)}
             fill="none"
@@ -50,12 +49,7 @@ export default function Lane({ goal, aim, dot, guide, line, last, flying }: Prop
             strokeDasharray=".065 .085"
             strokeWidth=".05"
           />
-          <polyline
-            points={points(line.length ? line : (last?.line ?? []))}
-            stroke="#7af9f5"
-            strokeWidth=".055"
-            fill="none"
-          />
+          <polyline points={points(line)} stroke="#7af9f5" strokeWidth=".055" fill="none" />
           <path d={cross(aim)} stroke="#fff" strokeWidth=".045" />
           {last && (
             <>
@@ -63,7 +57,7 @@ export default function Lane({ goal, aim, dot, guide, line, last, flying }: Prop
               <circle cx={last.spot.x} cy={-last.spot.y} r=".094" fill="#fff" stroke="#182935" />
             </>
           )}
-          <circle cx={dot.x} cy={-dot.y} r=".21" fill="#fff" stroke="#102e35" />
+          <circle cx={dot.x} cy={-dot.y} r=".29" fill="#fff" stroke="#102e35" />
           <path
             transform={"translate(" + dot.x + " " + -dot.y + ")"}
             d="M-.14 -.14 Q0 0 -.14 .14 M.14 -.14 Q0 0 .14 .14"

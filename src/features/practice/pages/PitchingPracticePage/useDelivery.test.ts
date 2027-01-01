@@ -5,6 +5,8 @@ import { afterEach, expect, it, vi } from "vitest";
 
 import { useDelivery } from "./useDelivery";
 
+vi.mock("./useBullpenSound", () => ({ useBullpenSound: () => sound }));
+const sound = vi.hoisted(() => ({ current: { prepareSounds: vi.fn(), playSound: vi.fn() } }));
 vi.mock("@blipit/broadcast/hooks/useLastingScene", () => ({ useLastingScene: vi.fn() }));
 vi.mock("@blipit/broadcast/components/settings", () => ({
   useBroadcastSettings: () => [{ motion: "normal" }],
@@ -12,12 +14,22 @@ vi.mock("@blipit/broadcast/components/settings", () => ({
 vi.mock("@blipit/broadcast/renderer/scene/dirt", () => ({ Laundry: class {} }));
 vi.mock("@blipit/broadcast/renderer/scene/teamLooks", () => ({ teamLooks: () => [] }));
 vi.mock("./delivery", () => ({
-  delivery: () => ({ script: {}, release: 0.25, end: 0.5 }),
+  delivery: () => ({
+    script: {
+      cues: [
+        { kind: "sound", t: 0.25, sound: "pitch_hiss" },
+        { kind: "sound", t: 0.39, sound: "glove_pop" },
+      ],
+    },
+    release: 0.25,
+    end: 0.5,
+  }),
   framing: () => ({ ratio: 1, view: (_: HTMLCanvasElement, windup: boolean) => ({ windup }) }),
 }));
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  sound.current.playSound.mockClear();
   vi.restoreAllMocks();
 });
 
@@ -67,7 +79,7 @@ it("waits for the live canvas and the catch before unlocking the next throw", ()
   expect(result.current.phase).toBe("loading");
   frame();
   frame();
-  expect(scene.render).toHaveBeenCalledOnce();
+  expect(scene.render).toHaveBeenCalled();
   pitch();
   frame();
   expect(result.current.phase).toBe("windup");
@@ -101,4 +113,26 @@ it("recovers a failed draw and skips the camera cut for reduced motion", () => {
   frame();
   expect(done).toHaveBeenCalledOnce();
   expect(scene.render.mock.calls.every(([shot]) => !shot.view.windup)).toBe(true);
+});
+
+it("suspends the throw while hidden and plays release and catch once on return", () => {
+  const { frame, scene, result, pitch, done } = open(false);
+  frame();
+  act(() => result.current.set());
+  frame();
+  act(() => result.current.cancel());
+  pitch();
+  const hidden = vi.spyOn(document, "hidden", "get").mockReturnValue(true);
+  const before = scene.render.mock.calls.length;
+  for (let i = 0; i < 8; i++) frame();
+  expect(scene.render.mock.calls).toHaveLength(before);
+  expect(done).not.toHaveBeenCalled();
+  hidden.mockReturnValue(false);
+  for (let i = 0; i < 8; i++) frame();
+  expect(sound.current.playSound.mock.calls.map(([name]) => name)).toEqual([
+    "pitch_hiss",
+    "glove_pop",
+  ]);
+  expect(done).toHaveBeenCalledOnce();
+  expect(scene.render.mock.calls.at(-1)![0].time).toBe(0);
 });

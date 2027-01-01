@@ -2,7 +2,7 @@ import * as React from "react";
 
 import UniformModel, { type PhotoAlbum } from "@blipit/broadcast/components/UniformModel";
 import { canRun3D } from "@blipit/broadcast/support";
-import { surnameOf } from "@blipit/league";
+import { parseLook, surnameOf } from "@blipit/league";
 import type { UniformPlayer } from "@blipit/scene3d/renderer/UniformScene";
 import {
   hasPhoto,
@@ -59,7 +59,7 @@ const BatterStage: React.FunctionComponent<Props> = ({
     id: `${id}:${one.id}`,
     lastName: surnameOf(one.name),
     number: `${numbers.get(one.id) ?? ""}`,
-    look: factsOf(one).look,
+    look: parseLook(one.look),
     holds: pitching ? "glove" : "bat",
     side: pitching ? armOf(one) : one.handedness === "L" ? "L" : "R",
   });

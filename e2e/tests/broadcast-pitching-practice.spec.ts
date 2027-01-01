@@ -88,7 +88,15 @@ for (const [width, height] of [
     await page.keyboard.down("Space");
     await page.keyboard.up("Space");
     await expect(page.locator("main[data-practice-page] output")).toContainText("Timing");
+    await page.getByText("Drills & chart").click();
     await page.getByText("Controls on left").click();
+    await page.getByText("Four corners").click();
+    for (let i = 0; i < 5; i++) {
+      await zone.press("Enter");
+      await expect(zone).toHaveAttribute("data-phase", "ready");
+    }
+    await expect(page.getByText("Set complete")).toBeVisible();
+    await page.getByText("Back to mound").click();
     await page.getByText("Leave bullpen").click();
     await expect(enter).toBeFocused();
     await enter.click();
