@@ -14,7 +14,7 @@ The published branch began with the note below. The earlier code could not be re
 
 ### Development on the solid-player engine
 
-**#946 is a draft targeting `next`. Auto-merge stays off.** The owner authorized development on [#860](https://github.com/gumlark/blipit-legends/pull/860) before its merge. The first rebase uses [8427ca347](https://github.com/gumlark/blipit-legends/commit/8427ca347afdf0be6f12addb6d37a43107b7636d) with engine 34. Revision 35 is provisional for this branch. Verify the actual merge in `origin/next` when it lands and refresh the base. Coordinate version numbers, save continuation, replay and changes to movement with #1000 and #880.
+**#946 is a draft targeting `next`. Auto-merge stays off.** The owner authorized development on [#860](https://github.com/gumlark/blipit-legends/pull/860) before its merge. The first rebase uses [8427ca347](https://github.com/gumlark/blipit-legends/commit/8427ca347afdf0be6f12addb6d37a43107b7636d) with engine 34. [c88acf361](https://github.com/gumlark/blipit-legends/commit/c88acf361762a15e8ea9ebb07643c067eb57212b) then supplied the corrected tag test and the original ninth-inning throw. Revision 35 is provisional for this branch. Verify the actual merge in `origin/next` when it lands and refresh the base. Coordinate version numbers, save continuation, replay and changes to movement with #1000 and #880.
 
 Use development seeds 1–240 for preliminary work. Check workload and recovery, recognition after actual pitches from the same arm, command, contact quality, manager decisions and running. Compare matched games with the same physics, roster inputs and measurement code. Report misses by pitch family alongside launch, exit speed, extra-base hits, scoring and margins. Keep the full-season splitter correction below in view. Preserve #860's collision and replay checks. Reserve seeds 200001–202400 exclusively for the #860 and #880 comparison.
 
@@ -23,6 +23,16 @@ Wait for both #860 and [gameplay #880](https://github.com/gumlark/blipit-legends
 The branch reconstructs the unpublished experiment. The first pass failed on hard contact and scoring. The later fixes for actual trips against one arm, inning resets, manual swings, power aim and turns at second passed 24 focused checks. They have no fresh season result. The next measurement should isolate recognition from swing quality, workload, strategy and play on the bases. Preserve the strict staff walk check.
 
 The initial independent code review identified the issues above. Revisit those findings, the reporting scripts and old saves on the integrated build. Still due are the historical and mixed comparisons, the two full `ENGINE_GAMES=1500` checks, verification of current fixtures and broadcast tests, both balance notes, independent code and played-game review and protected CI. The 11 historical failures and a missing case came from the unpublished code. No exact error list was recovered. A separate trial drop from master (game 1, event 182) gave glove alignment .791 against a requirement above .86. The four original recorded drops pass at their existing limits.
+
+### First checks after the rebase
+
+The simplified bat aimed lower on a power swing but still transferred energy best at the same angle. The original strategy check measured 3.575% hard, high drives per at-bat for Power versus 3.675% for another approach. Matching the same point on the ball confirmed that changing the bat path had no effect on exit speed there. The point of best contact now follows the upward path. The original strategy check passed, including the cost in strikeouts. This check uses the simplified bat. The full-physics scoring and home run comparison remains open.
+
+A manager also mistook a leadoff double for a new half with the automatic runner on second. The manager now checks whether the pitcher finished the previous half. An older save without that flag keeps the existing estimate. Tests cover a revision 34 save, older continuation history, workload and repeated looks at a physical slider. With the same pitch and workload, only the hitter's estimates change after previous turns.
+
+The first run passed 85 of 88 focused checks. The two broadcast failures involved 860068/292 and 1092. Both controlled outfield returns, 1039 and 1092, now start from the original contacts on 8427ca347. Diverting their returns toward second broke both tests. One lost the strike on the runner and the other lost the advance. The outfielders, throws, impacts and runners are still simulated.
+
+Game 860068 now has two live checks beginning at contact. In event 150, H9 steps aside and touches first at tick 222 as a run scores. In event 292, the shortstop fields at tick 99 and throws at 138. The throw hits H1 at 188 and the first baseman recovers it at 198 before the out. Every recorded position and step in the second play matched the original. The current game also runs in full to check any new strikes on runners. These checks establish the fielding response. Pitch selection and the resulting contacts can differ from the original game.
 
 ### Release hold and larger comparison
 

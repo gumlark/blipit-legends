@@ -1,5 +1,24 @@
 # MLB game balance
 
+## Season balance on the solid-player branch
+
+**Preliminary work only.** [#946](https://github.com/gumlark/blipit-legends/pull/946) started from the solid-player changes in #860. The [development plan](closer-to-the-majors.md#development-on-the-solid-player-engine) keeps final calibration and validation closed until the full swing physics in #880 and #860 are on `next`. No season result is available yet for that combined engine.
+
+### Why the first reconstruction was rejected
+
+[Calibration A](closer-to-the-majors.md#first-reconstruction-calibration-only) used the same 240 games on each build, seeds 1–240 across six generated leagues. In every league the hitters scored fewer runs and hit fewer home runs. Fewer swings missed, but hard contact fell from 30.67% to 23.60%. The spread in team scores also narrowed. [Retrosheet](https://www.retrosheet.org/gamelogs/index.html) supplied the 12,148 regular-season game logs for 2022–26. Those real teams provide a benchmark for the distribution. The paired inputs apply only to the two simulated builds.
+
+| Measure                         | Earlier master `632fccdfd` | Rejected `951145c5d` | MLB 2022–26 |
+| ------------------------------- | -------------------------: | -------------------: | ----------: |
+| Runs per team                   |                      4.369 |                3.419 |       4.444 |
+| Standard deviation of team runs |                      2.697 |                2.274 |       3.176 |
+| Home runs per team              |                      1.094 |                0.654 |       1.143 |
+| One-run games                   |                     38.75% |               38.75% |      28.25% |
+| Games decided by five or more   |                     22.50% |               16.25% |      28.07% |
+| Extra innings                   |                     10.83% |               13.75% |       8.65% |
+
+The [complete SportsDataverse pitch files](closer-to-the-majors.md#complete-regular-season-pitch-files) changed the conclusion for splitters. The initial 121 games suggested a 38.51% miss rate. Counting held foul tips as contact and excluding explicit bunt strikes, hitters missed 3,848 of 11,762 splitter swings in 2026 (32.72%) and 3,967 of 12,064 in 2025 (32.88%). The MLB in-play codes may include fair bunts. The engine excludes all bunts. The earlier engine was closer at 32.73% than A at 35.65%. Compare pitch recognition and the bat path separately before changing either again.
+
 ## Engine 28, with the majors' mix of batted balls
 
 Every setting before this one had too many grounders and pop-ups and too few line drives. Hitters now put a small misread right and stay fooled by a big one. That gives more balls that are met well, and as many misses. In return the bat is slower and aims less far below the ball. A person's bat in batting practice keeps its speed.
