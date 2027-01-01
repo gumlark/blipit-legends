@@ -1,3 +1,5 @@
+import { PageList, SelectField, SwitchField } from "@blipit/broadcast/components/panel/fields";
+import { usePages } from "@blipit/broadcast/components/panel/usePages";
 import {
   DEFAULT_BROADCAST_SETTINGS,
   useBroadcastSettings,
@@ -9,12 +11,30 @@ import { expect, it, vi } from "vitest";
 
 import { defaults, PitchPause } from "./PitchPause";
 
+type Heading = typeof import("@blipit/broadcast/components/panel/PanelHeading").default;
+
+vi.mock("@blipit/broadcast/components/panel/fields", () => ({
+  PageList: vi.fn(() => null),
+  SelectField: vi.fn(() => null),
+  SwitchField: vi.fn(() => null),
+}));
+vi.mock("@blipit/broadcast/components/panel/PanelHeading", () => ({
+  default: vi.fn<Heading>(() => null),
+}));
+vi.mock("@blipit/broadcast/components/panel/usePages", () => ({ usePages: vi.fn() }));
 vi.mock("@blipit/broadcast/components/settings", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@blipit/broadcast/components/settings")>()),
   useBroadcastSettings: vi.fn(),
 }));
 it("starts with free drawing and offers keyboard help, helper switches, the chart and resume", () => {
   vi.mocked(useBroadcastSettings).mockReturnValue([DEFAULT_BROADCAST_SETTINGS, vi.fn()]);
+  const menu: ReturnType<typeof usePages> = {
+    page: null,
+    setPage: vi.fn(),
+    reset: vi.fn(),
+    backRef: { current: null },
+  };
+  vi.mocked(usePages).mockReturnValue(menu);
   const original = HTMLDialogElement.prototype.showModal;
   const originalClose = HTMLDialogElement.prototype.close;
   HTMLDialogElement.prototype.showModal = function () {
@@ -27,9 +47,10 @@ it("starts with free drawing and offers keyboard help, helper switches, the char
     resume = vi.fn(),
     chart = vi.fn();
   try {
-    const view = render(
+    const panel = () => (
       <ThemeProvider theme={theme}>
         <PitchPause
+          choose={vi.fn()}
           arm="L"
           kind="sinker"
           kinds={["sinker", "slider"]}
@@ -40,21 +61,29 @@ it("starts with free drawing and offers keyboard help, helper switches, the char
           chart={chart}
           busy={false}
         />
-      </ThemeProvider>,
+      </ThemeProvider>
     );
+    const view = render(panel());
     expect(screen.getByText("Go on")).toHaveFocus();
-    fireEvent.change(screen.getByRole("combobox"), { target: { value: "tap" } });
+    vi.mocked(SelectField).mock.calls.at(-1)![0].onChange("tap");
     expect(update).toHaveBeenCalledWith({ tap: true, auto: false });
-    fireEvent.click(screen.getByText("Pitch guide"));
+    vi.mocked(PageList).mock.calls.at(-1)![0].onPage("guide");
+    expect(menu.setPage).toHaveBeenCalledWith("guide");
+    menu.page = "guide";
+    view.rerender(panel());
     expect(screen.getByText("2 · slider")).toBeVisible();
     expect(screen.getByText("Wide bend left")).toBeVisible();
     expect(screen.getByText("Slight bend right")).toBeVisible();
-    fireEvent.click(screen.getByRole("button", { name: "Back to the pause menu" }));
-    fireEvent.click(screen.getByText("Pitching help"));
+    menu.page = "help";
+    view.rerender(panel());
     expect(screen.getByText(/1 sinker.*2 slider/)).toBeVisible();
-    fireEvent.click(screen.getByText("Strike zone"));
+    const zone = vi.mocked(SwitchField).mock.calls.find(([field]) => field.label === "Strike zone");
+    zone![0].onChange(false);
     expect(update).toHaveBeenCalledWith({ zone: false });
-    fireEvent.click(screen.getByRole("button", { name: "Back to the pause menu" }));
+    fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+    expect(menu.setPage).toHaveBeenLastCalledWith(null);
+    menu.page = null;
+    view.rerender(panel());
     fireEvent.click(screen.getByText("Drills & chart"));
     expect(chart).toHaveBeenCalledOnce();
     fireEvent.keyDown(screen.getByText("Go on"), { code: "KeyP" });
