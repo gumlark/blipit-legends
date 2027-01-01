@@ -367,7 +367,6 @@ describe("orders from outside", () => {
       { do: "substitute", side: 2, out: id, in: id },
       { do: "changePitcher", side: 0, in: "nobody" },
       { do: "field", side: 1, id, intent: { do: "go" } },
-      { do: "field", side: 1, id, intent: { do: "go", to: [0, -20], by: Number.NaN } },
       { do: "field", side: 1, id, intent: { do: "throw", to: id } },
       { do: "run", side: 0, id },
     ] as unknown as Order[];

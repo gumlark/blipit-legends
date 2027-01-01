@@ -1,27 +1,18 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import type { FielderNow, RunnerNow } from "../contract";
 import type { BatPhysics } from "./batPhysics";
 import { anyNear, bump, runnerSpot, sidestep, trunkOf } from "./bump";
 import { distance, onPath } from "./field";
 
-/**
- * Two who touch go on together, as fast as their weight says. The app gives the engine Rapier for
- * this, and `playersMeet.integration.test.ts` there tests the two together.
- */
-const physics: Pick<BatPhysics, "jostle"> = {
-  jostle: (people, seconds) => {
-    const mass = people.reduce((sum, p) => sum + p.mass, 0);
-    const [x, z] = [0, 1].map(
-      (k) => people.reduce((v, p) => v + p.velocity[k]! * p.mass, 0) / mass,
-    );
-    return people.map(({ at }, i) => ({
-      by: 1 - i,
-      at: [at[0] + x! * seconds, at[1] + z! * seconds],
-      velocity: [x!, z!],
-    }));
-  },
-};
+// Supply a fixed reply so this test measures how the engine handles it.
+// The actual difference in pace is measured with Rapier in the integration suite.
+type Solve = NonNullable<BatPhysics["jostle"]>;
+const jostle = vi.fn<Solve>(
+  (people): ReturnType<Solve> =>
+    people.map(({ at }, i) => ({ by: 1 - i, at: [at[0], at[1]], velocity: [-2, -2] })),
+);
+const physics: Pick<BatPhysics, "jostle"> = { jostle };
 
 const fielder = (x: number, z: number): FielderNow => ({
   ...{ id: "SS", spot: "SS", speed: 8, arm: 34, x, z, vx: 0, vz: 0 },
@@ -70,8 +61,11 @@ describe("a runner and a fielder who meet", () => {
     expect(distance(runnerSpot(r), [f.x, f.z])).toBeGreaterThan(0.4);
   });
 
-  it("the heavy runner loses less speed", () => {
-    expect(meet(115).r.pace).toBeGreaterThan(meet(70).r.pace);
+  it.each([70, 115])("sends the runner's actual mass of %i kg to the solver", (weightKg) => {
+    jostle.mockClear();
+    meet(weightKg);
+    expect(jostle).toHaveBeenCalledTimes(1);
+    expect(jostle.mock.calls[0]![0]).toMatchObject([{ mass: 84 }, { mass: weightKg }]);
   });
 
   it("nothing happens to those who don't touch", () => {
@@ -80,7 +74,9 @@ describe("a runner and a fielder who meet", () => {
       { who: f, trunk: trunkOf() },
       { who: r, trunk: trunkOf(), before: 34.84 },
     ];
+    jostle.mockClear();
     expect(bump(physics, people, () => false)).toEqual([]);
+    expect(jostle).not.toHaveBeenCalled();
     expect(r).toEqual(runner());
   });
 });

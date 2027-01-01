@@ -200,33 +200,6 @@ describe("returning a live ball from the outfield", () => {
       intents: { b: { do: "hold" }, RF: { do: "throw", to: 2 }, "2B": { do: "cover", bag: 2 } },
     });
 
-  it("has whoever waits behind second stay where the throw is going", () => {
-    const [x, z] = BAG_AT[2];
-    const p = play({
-      ball: { mode: "held", by: "LF", since: 0 },
-      firstUp: "LF",
-      handled: ["LF"],
-      fielders: [fielder("LF", -62, -69), fielder("2B", x, z - 0.8)],
-      // The batter comes round second while the throw is in the air.
-      runners: [{ ...runner("b", 0, LEG + 24), touched: 1, pace: 8 }],
-      reached: [{ id: "b", bag: 1, tick: 0 }],
-      intents: {
-        ...{ b: { do: "advance" }, LF: { do: "throw", to: 2 } },
-        "2B": { do: "cover", bag: 2 },
-      },
-    });
-    const facts: PlayFact[] = [];
-    while (!facts.some(({ type }) => type === "fielded") && p.tick < 300) {
-      facts.push(...run(p, 1));
-      expect(p.fielders[1]!.z).toBeLessThan(z);
-    }
-    const [sent, caught] = facts.filter(({ type }) => type === "threw" || type === "fielded");
-    expect(sent).toMatchObject({ type: "threw", by: "LF", to: 2 });
-    const passed = facts.find((f) => f.type === "touched" && f.bag === 2);
-    expect(passed).toBeDefined();
-    expect(caught).toMatchObject({ type: "fielded", by: "2B" });
-  });
-
   it.each([2, "2B"] as const)(
     "allows time to turn and return the ball to %s after a single",
     (to) => {

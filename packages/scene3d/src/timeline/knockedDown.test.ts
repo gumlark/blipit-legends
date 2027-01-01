@@ -9,18 +9,38 @@ import { blendPoses, movePose, rollOver } from "./poseBlend";
 import type { Root } from "./sampling";
 import type { KnockedDown } from "./types";
 
-vi.mock("../motion", () => ({ sampleMotion: vi.fn() }));
-vi.mock("../motion/solver", () => ({
-  jointsOf: () =>
-    ({ head: [-1, 0, 0], pelvis: [0, 0, 0] }) satisfies Pick<JointPositions, "head" | "pelvis">,
-}));
-vi.mock("../physics/bodyFall", () => ({ KEPT: 60 }));
-vi.mock("./poseBlend", () => ({
-  blendPoses: vi.fn(),
-  movePose: vi.fn(),
-  rollOver: vi.fn(),
-  sampleFall: (a: BodyPose) => a,
-}));
+vi.mock(
+  "../motion",
+  (): Pick<typeof import("../motion"), "sampleMotion"> => ({ sampleMotion: vi.fn() }),
+);
+vi.mock(
+  "../motion/solver",
+  (): Pick<typeof import("../motion/solver"), "jointsOf"> => ({
+    jointsOf: vi.fn<typeof import("../motion/solver").jointsOf>(() => {
+      const points = { head: [-1, 0, 0], pelvis: [0, 0, 0] } satisfies Pick<
+        JointPositions,
+        "head" | "pelvis"
+      >;
+      return points as JointPositions;
+    }),
+  }),
+);
+vi.mock(
+  "../physics/bodyFall",
+  (): Pick<typeof import("../physics/bodyFall"), "KEPT"> => ({ KEPT: 60 }),
+);
+vi.mock(
+  "./poseBlend",
+  (): Pick<
+    typeof import("./poseBlend"),
+    "blendPoses" | "movePose" | "rollOver" | "sampleFall"
+  > => ({
+    blendPoses: vi.fn(),
+    movePose: vi.fn(),
+    rollOver: vi.fn(),
+    sampleFall: (a: BodyPose) => a,
+  }),
+);
 
 const makePose = (height: number): BodyPose => ({
   pelvis: [0, height, 0],

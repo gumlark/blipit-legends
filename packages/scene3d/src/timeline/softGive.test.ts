@@ -5,8 +5,14 @@ import { runner } from "./runner.testHelper";
 import { sampleRoot } from "./sampling";
 import { softGive } from "./softGive";
 
-vi.mock("./sampling", () => ({ sampleRoot: vi.fn() }));
-vi.mock("./footPushes", () => ({ footPushes: vi.fn() }));
+vi.mock(
+  "./sampling",
+  (): Pick<typeof import("./sampling"), "sampleRoot"> => ({ sampleRoot: vi.fn() }),
+);
+vi.mock(
+  "./footPushes",
+  (): Pick<typeof import("./footPushes"), "footPushes"> => ({ footPushes: vi.fn() }),
+);
 const track = runner([0, 0]);
 const step: FootPush = {
   kg: 100,

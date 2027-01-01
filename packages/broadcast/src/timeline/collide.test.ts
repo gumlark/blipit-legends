@@ -8,27 +8,35 @@ import type { ActorDraft } from "./actorDraft";
 import { collide, runnersStepAround } from "./collide";
 import { spotOn, type Stop, wayOf } from "./followTrack";
 
-vi.mock("./recordedBall", () => ({ TICKS: 50 }));
-vi.mock("./fielding", () => ({
-  bagSpot: (bag: number) =>
-    [
-      [20, 0],
-      [20, 20],
-      [0, 20],
-      [0, 0],
-    ][bag],
-}));
-vi.mock("./followTrack", () => ({ spotOn: vi.fn(), wayOf: vi.fn() }));
-vi.mock("./keepApart", () => ({
-  headingChange: () => 0,
-  spotAt: () => [0, 0],
-}));
-vi.mock("@blipit/scene3d/field/geometry", () => ({
-  distance: (a: GroundPoint, b: GroundPoint) => Math.hypot(a[0] - b[0], a[1] - b[1]),
-}));
-vi.mock("@blipit/scene3d/motion/vec", () => ({
-  smooth: (u: number) => Math.max(0, Math.min(1, u)),
-}));
+vi.mock("./recordedBall", (): Pick<typeof import("./recordedBall"), "TICKS"> => ({ TICKS: 50 }));
+vi.mock(
+  "./fielding",
+  (): Pick<typeof import("./fielding"), "bagSpot"> => ({
+    bagSpot: (bag) =>
+      (
+        [
+          [20, 0],
+          [20, 20],
+          [0, 20],
+          [0, 0],
+        ] as const satisfies readonly GroundPoint[]
+      )[bag],
+  }),
+);
+vi.mock(
+  "./followTrack",
+  (): Pick<typeof import("./followTrack"), "spotOn" | "wayOf"> => ({
+    spotOn: vi.fn(),
+    wayOf: vi.fn(),
+  }),
+);
+vi.mock(
+  "./keepApart",
+  (): Pick<typeof import("./keepApart"), "headingChange" | "spotAt"> => ({
+    headingChange: () => 0,
+    spotAt: () => [0, 0],
+  }),
+);
 
 const actor = (id: string, role: ActorTrack["role"]) => {
   const track: ActorTrack = {

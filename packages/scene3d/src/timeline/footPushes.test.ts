@@ -6,15 +6,27 @@ import { footPushes } from "./footPushes";
 import { runner } from "./runner.testHelper";
 import { footfallsIn, sampleRoot, toWorld, travelTable } from "./sampling";
 
-vi.mock("../field/surface", () => ({ isOnDirt: vi.fn() }));
-vi.mock("../motion/reach", () => ({ solePoint: vi.fn() }));
-vi.mock("./sampling", () => ({
-  sampleRoot: vi.fn(),
-  travelTable: vi.fn(),
-  footfallsIn: vi.fn(),
-  bodyAt: vi.fn(),
-  toWorld: vi.fn(),
-}));
+vi.mock(
+  "../field/surface",
+  (): Pick<typeof import("../field/surface"), "isOnDirt"> => ({ isOnDirt: vi.fn() }),
+);
+vi.mock(
+  "../motion/reach",
+  (): Pick<typeof import("../motion/reach"), "solePoint"> => ({ solePoint: vi.fn() }),
+);
+vi.mock(
+  "./sampling",
+  (): Pick<
+    typeof import("./sampling"),
+    "sampleRoot" | "travelTable" | "footfallsIn" | "bodyAt" | "toWorld"
+  > => ({
+    sampleRoot: vi.fn(),
+    travelTable: vi.fn(),
+    footfallsIn: vi.fn(),
+    bodyAt: vi.fn(),
+    toWorld: vi.fn(),
+  }),
+);
 
 const path = () => {
   const track = runner([0, 0]);
