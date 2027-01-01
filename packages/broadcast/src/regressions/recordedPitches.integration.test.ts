@@ -1,9 +1,7 @@
 import type { Vec3 } from "@blipit/scene3d/field/geometry";
 import { BALL_RADIUS } from "@blipit/scene3d/field/geometry";
 import { batSweetSpot, getMotionInfo, jointsOf } from "@blipit/scene3d/motion";
-import { bigNetBetween } from "@blipit/scene3d/renderer/ballpark/bigNet";
 import { BodyCheck, loadParts } from "@blipit/scene3d/renderer/characters/bodyCheck.testHelper";
-import { flightPosition } from "@blipit/scene3d/timeline/ballistics";
 import {
   sampleActor,
   sampleBall,
@@ -27,6 +25,7 @@ import { isPlunkReaction } from "../timeline/plunkReaction";
 import type { Stage } from "../timeline/stage";
 import { stageAfter } from "../timeline/stage";
 import { distance, label } from "./games.testHelper";
+import { touchesNet } from "./netContact.testHelper";
 
 /*
  * Asked: "Should try to show as accurate as possible in the rendered game." Compare each recorded
@@ -398,15 +397,6 @@ describe("hit by a pitch", () => {
 /** Beyond the lines from home plate. */
 const isFoul = ([x, , z]: Vec3) => Math.abs(x) > -z;
 
-/** Whether a flight ends in the net then. One that is too slow to move it counts too. */
-const touchesNet = ({ ball }: PlayScript, t: number): boolean =>
-  ball.some((leg) => {
-    if (leg.kind !== "flight" || Math.abs(leg.t1 - t) > 1e-3) return false;
-    const [was, is] = [flightPosition(leg, leg.t1 - 0.02), leg.to];
-    const on = is.map((n, i) => n + (n - was[i])) as unknown as Vec3;
-    return bigNetBetween(was, on, true) !== null;
-  });
-
 it("tells a foul only once it is down or in the net, and never lets one end in fair ground", () => {
   const fouls = shown.filter(({ recorded }) => recorded.call === "foul");
   expect(fouls.length).toBeGreaterThan(50);
@@ -422,7 +412,7 @@ it("tells a foul only once it is down or in the net, and never lets one end in f
     // Nobody can catch it any more from there on, though it still drops.
     const netted =
       (script.inNet != null && script.inNet.t <= script.revealAt + 1e-3) ||
-      touchesNet(script, script.revealAt);
+      touchesNet(script.ball, script.revealAt);
     expect(stopped || landed || netted, label(script, "told", script.revealAt)).toBe(true);
     expect(isFoul(at), label(script, "fair", script.revealAt)).toBe(true);
   }
