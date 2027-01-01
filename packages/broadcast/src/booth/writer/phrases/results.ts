@@ -1,5 +1,7 @@
 import type { BattedResult } from "@feat/gameplay/context/playEvents";
 
+export const OUT_AT_FIRST = "Out at first.";
+
 /**
  * Calls made once the outcome is on the screen: the runners are in, so nothing here may still be
  * about to happen. Words that point at a place run on without a comma. A comma there made the
@@ -71,7 +73,7 @@ export const RESULT: Record<BattedResult, string[]> = {
     "Picked, thrown, got it. {outNumber}.",
     "{fielder} to first, in plenty of time.",
     "{ifRecorded}Over to first, in time.",
-    "{ifRecorded}Out at first.",
+    `{ifRecorded}${OUT_AT_FIRST}`,
     "{ifRecorded}Over to first, in time. {batter} is retired.",
     "{ifRecorded}Routine play.",
   ],

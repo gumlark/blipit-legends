@@ -43,7 +43,7 @@ export const drawOutcome = (
   return (
     askedOut(deck, event, maxSeconds) ??
     (caughtOff && deck.draw(caughtOff, tokens, { maxSeconds })) ??
-    deck.draw(outcomeBank(event), tokens, {
+    deck.draw(tokens.ifCarried !== undefined ? [RES.OUT_AT_FIRST] : outcomeBank(event), tokens, {
       maxSeconds,
       preferBatter:
         event.result === "double" || event.result === "triple" || event.result === "homerun",

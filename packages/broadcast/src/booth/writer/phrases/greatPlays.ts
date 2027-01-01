@@ -19,10 +19,10 @@ export const GREAT_PLAY: Record<GreatPlay, string[]> = {
     "Full dive, and it's in the glove! What an effort!",
   ],
   stop: [
-    "He dives, he stops it, and he throws him out! What a play!",
-    "A diving stop, he's up, and he got him! Unbelievable!",
+    "{ifThrow}He dives, he stops it, and he throws him out! What a play!",
+    "{ifUp}A diving stop, he's up, and he got him! Unbelievable!",
     "He dives for it, he's got it, and he gets the out! Oh, what a play!",
-    "Down he goes to stop it, and he still throws him out!",
+    "{ifThrow}Down he goes to stop it, and he still throws him out!",
   ],
   leap: [
     "Up he goes, and he's got it! What a catch!",
@@ -37,10 +37,10 @@ export const GREAT_PLAY: Record<GreatPlay, string[]> = {
     "Still running, and he makes the catch! Beautiful!",
   ],
   hole: [
-    "To his backhand, the long throw, and he got him! What a play!",
-    "Way over to his backhand, and he throws him out! Terrific!",
-    "He went a long way to get it, and what a throw!",
-    "Backhand stop, big throw, got him! Oh, that's pretty!",
+    "{ifThrow}To his backhand, the long throw, and he got him! What a play!",
+    "{ifThrow}Way over to his backhand, and he throws him out! Terrific!",
+    "{ifThrow}He went a long way to get it, and what a throw!",
+    "{ifThrow}Backhand stop, big throw, got him! Oh, that's pretty!",
   ],
   turn: [
     "Double play! They turned that one beautifully!",
@@ -81,7 +81,7 @@ export const GREAT_PLAY_REACTION: Record<GreatPlay, string[]> = {
     "He was moving the second it left the bat!",
     "Good jump, good route, great catch!",
   ],
-  hole: [...ANY, "Look at that arm! That's a long throw!"],
+  hole: [...ANY, "{ifThrow}Look at that arm! That's a long throw!"],
   turn: ["Quick feet, quick hands! That's how you do it!"],
   snag: [...ANY, "That's pure reflex, Walt!", "I think he caught that in self-defense!"],
 };

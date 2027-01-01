@@ -2,6 +2,7 @@ import type { PitchEvent } from "@feat/gameplay/context/playEvents";
 import { battedBallOf } from "@feat/gameplay/context/playEvents";
 
 import type { BattedBall, Booth } from "./context";
+import { firstBaseOut } from "./firstBaseOut";
 import { positionWord, spokenPlayer } from "./names";
 import * as PITCH from "./phrases/pitches";
 import type { Whereabouts } from "./pitchSpot";
@@ -67,6 +68,10 @@ export const pitchTokens = (
   const complete = known.length === scored.length;
   const grounder = event.contact === "weak_grounder" || event.contact === "hard_grounder";
   const left = event.moves.filter((m) => typeof m.to === "number").length;
+  const force =
+    event.result === "ground_out" && event.recorded
+      ? firstBaseOut(event.batterId, event.recorded.steps)
+      : undefined;
   // "The first baseman to first" is not a throw.
   const fielder =
     event.result === "ground_out" && (ball?.fielder === "1B" || ball?.fielder === "batter")
@@ -83,6 +88,9 @@ export const pitchTokens = (
     scorers: complete && known.length > 1 ? listOf(known) : undefined,
     left: left > 0 ? spell(left) : undefined,
     tiedAt: spell(view.state.score[0]),
+    ifCarried: flag(force === "carried"),
+    ifThrow: flag(force !== "carried"),
+    ifUp: flag(force !== "carried" && force !== "knees"),
     ifGround: flag(grounder),
     ifAir: flag(!grounder && event.contact !== "bunt"),
     ifLow: flag(spot === "low"),
