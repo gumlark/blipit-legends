@@ -59,3 +59,10 @@ python "$trial/setup_swing.py" "$out/lo0.json" "$out/low-replay.json" \
 Those values belong to the reconstructed seed 58 event 69 trial. Its 14-round starting plan was learned before the simulation clock fix. Use the same starting plan to reproduce the numbers. A fresh fit can need a different shift and timing. With the same plan and fingers, the error at the fixed target went from (−90, +26, −156) to (−3, −20, −7) mm. Simulated speed was 54.9 mph and tilt was 23.6 degrees. The game uses the engine's measured bat speed and direction. Check the difference in replay before trusting a new pose.
 
 The saved output contains the setup, plan and fresh simulation report. Learning, tuning, measuring, checking a swing and baking use the same pose and grip. Keep the original input alongside the output until review finishes.
+
+Use `learn.py --start` to borrow just the muscle coefficients for a different lesson. To continue the **same pitch**, use `resume_swing.py`. It keeps the recorded setup, pull timing, contact target, grip, release, body and scoring weights. Only the posture objective changes. The default of zero rounds runs the original plan once without starting a worker pool. Compare its report against the input before trying a positive round count. This example uses experimental limits.
+
+```sh
+python "$trial/resume_swing.py" "$out/low-replay.json" "$out/low-control.json" \
+  --posture '{"waistDeg":30,"neckDeg":25,"twistDeg":35,"chestDeg":45,"weight":2}'
+```

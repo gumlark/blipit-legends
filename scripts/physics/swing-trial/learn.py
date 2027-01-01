@@ -1,6 +1,6 @@
 """Teaches a swing: finds what the muscles have to aim along so that the barrel meets the pitch.
 
-python learn.py <pitch> <out.json> [--mph 72] [--cm 186 --kg 95 --strong 1] [--from other.json] [--rounds 25]
+python learn.py <pitch> <out.json> [--mph 72] [--cm 186 --kg 95 --strong 1] [--start other.json] [--rounds 25]
 """
 
 import argparse
@@ -320,6 +320,8 @@ def teach(lesson, plan=None, rounds=25, say=print, cores=4, patience=3, save=Non
     cost, seen, base = attempt(plan)
     damp, stuck = 1.0, 0
     say(0, round(cost, 2), report(lesson, seen))
+    if rounds == 0:
+        return plan, cost, seen
     with Pool(cores, initializer=start_worker, initargs=(lesson,)) as pool:
         for r in range(1, rounds + 1):
             t = time.time()

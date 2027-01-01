@@ -2,9 +2,10 @@
 
 import pickle
 import unittest
-from unittest.mock import patch
+from unittest.mock import create_autospec, patch
 
 import learn
+import numpy as np
 import swing
 
 
@@ -20,3 +21,24 @@ class WorkerTest(unittest.TestCase):
             marker = object()
             learn.start_worker(marker)
             self.assertIs(learn.L, marker)
+
+    @patch("learn.Pool", autospec=True)
+    @patch("learn.report", autospec=True)
+    @patch("learn.attempt", autospec=True)
+    def test_zero_rounds_returns_original_measurement_without_spawning(
+        self, attempt, report, pool
+    ):
+        trial = create_autospec(learn.Lesson, instance=True)
+        trial.s = create_autospec(swing.Swing, instance=True)
+        trial.s.learn = ["hip"]
+        plan = np.zeros(swing.BUMPS)
+        attempt.return_value = (7.0, "motion", None)
+        with patch.object(learn, "L", None):
+            measured, cost, seen = learn.teach(
+                trial, plan, rounds=0, say=lambda *_: None
+            )
+        np.testing.assert_array_equal(measured, plan)
+        self.assertEqual((cost, seen), (7.0, "motion"))
+        attempt.assert_called_once()
+        report.assert_called_once_with(trial, "motion")
+        pool.assert_not_called()
