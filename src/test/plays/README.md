@@ -45,4 +45,6 @@ The following files preserve eight pitches from the example teams of `startEngin
 
 The same revision with the default `startEngineGame(3)` engine gave `helmet-return.json`. The batter reached first on an uncaught third strike and drew a pickoff attempt, events 22 and 23. The helmet test places the helmet beyond the first baseman and checks that the runner goes round him.
 
+The six short chases in `short-chases-34.json` come from game 1 on engine 34 at [e83f3c01e](https://github.com/gumlark/blipit-legends/commit/e83f3c01e0446770841e18012ad8d46515365444). At event 4 the first baseman chased a loose ball. The five initial pickups were events 116, 249, 323, 349 and 351. Record each qualifying pitch once with `pack` from `saved/savedPlays.ts`. The broadcast tests check those plays and the new games 1 and 2.
+
 Engines before 22 slid at a square around the corner where the base paths meet. All of first and third lies inside that corner, so `recordedGame.ts` moves those slides and their tags onto the real base as it reads them.

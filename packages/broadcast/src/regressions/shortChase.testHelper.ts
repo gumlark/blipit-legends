@@ -66,15 +66,20 @@ const inAir = (track: ActorTrack, from: number, until: number): number => {
 
 /** Seen in play: after a drop the first baseman glided to the ball in one leap. */
 export const checkShortChases = async (seed: number): Promise<{ first: number; loose: number }> => {
-  const seen = { first: 0, loose: 0 };
   const engine = await loadGameEngine();
-  const movement = currentMovement();
   const game = startEngineGame(seed, {}, engine);
   const events = new Map<number, PlayEvent>();
   game.playOut(() =>
     (game.events() as PlayEvent[]).forEach((event) => events.set(event.seq, event)),
   );
-  for (const event of events.values()) {
+  return inspectShortChases(seed, events.values());
+};
+
+/** Apply the same foot and hip limits to live games and recorded plays. */
+export const inspectShortChases = (seed: number, events: Iterable<PlayEvent>) => {
+  const seen = { first: 0, loose: 0 };
+  const movement = currentMovement();
+  for (const event of events) {
     if (event.kind !== "pitch") continue;
     const steps = event.recorded?.steps ?? [];
     const takes = steps.filter(({ type }) => type === "fielded" || type === "misplayed");
