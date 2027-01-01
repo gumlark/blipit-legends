@@ -139,8 +139,14 @@ const POSITIONS: Record<string, DefensivePosition> = {
 };
 
 /** Of "shortstop", and of "H SS", as these teams call theirs. */
-const positionIn = (name: string): DefensivePosition =>
-  POSITIONS[name] ?? DEFENSIVE_POSITIONS.find((position) => name.endsWith(` ${position}`))!;
+const positionIn = (name: string): DefensivePosition | undefined =>
+  POSITIONS[name] ?? DEFENSIVE_POSITIONS.find((position) => name.endsWith(` ${position}`));
+
+/** Somebody off the bench goes by his name in the text. */
+const whoErred = (one: Told): DefensivePosition => {
+  const { by } = recordedOf(one).steps.find((step) => step.type === "misplayed")!;
+  return one.script.actors.find(({ playerId }) => playerId === by)!.role as DefensivePosition;
+};
 
 /** How many runs a line of the play-by-play tells. */
 const runsIn = (line: string): number => {
@@ -290,7 +296,7 @@ describe("the picture tells the same story as the play-by-play", () => {
       const name = one.lines.flatMap(
         (line) => line.match(/Error on (?:the )?([\w ]+)\./)?.[1] ?? [],
       )[0];
-      return name ? [{ one, by: positionIn(name), thrown: one.lines.some((l) => /throws it away/.test(l)) }] : []; // prettier-ignore
+      return name ? [{ one, by: positionIn(name) ?? whoErred(one), thrown: one.lines.some((l) => /throws it away/.test(l)) }] : []; // prettier-ignore
     });
     expect(errors.some(({ thrown }) => thrown)).toBe(true);
     expect(errors.some(({ thrown }) => !thrown)).toBe(true);

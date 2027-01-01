@@ -5,7 +5,8 @@ export const CATALOG: Catalog = {
   "outs-at-his-own-bag": {
     from: "playEngineGame",
     weatherSeed: 11,
-    seeds: [1, 2, 3, 4],
+    // Retain the original games. In game 1 the pitcher now covers two of the outs.
+    seeds: [1, 2, 3, 4, 9],
     wanted: (event) =>
       event.kind === "pitch" &&
       event.result === "ground_out" &&

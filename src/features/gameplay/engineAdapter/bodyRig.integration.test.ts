@@ -65,6 +65,7 @@ describe("full body response", () => {
           for (const softness of [0, 0.8]) {
             const rig = buildBodyRig(R, { heightCm, weightKg, bulk, softness });
             expect(rig.heightCm).toBe(heightCm);
+            expect(rig.body).toEqual({ heightCm, weightKg, bulk, softness });
             expect(rig.massKg).toBeCloseTo(weightKg + 0.595, 4);
             for (const motion of ["run", "field", "slide", "throw", "knees"] as const) {
               const frames = rig[motion]!;

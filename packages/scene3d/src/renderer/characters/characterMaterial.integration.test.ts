@@ -1,4 +1,5 @@
 import {
+  Matrix4,
   MeshStandardMaterial,
   ShaderLib,
   Texture,
@@ -61,4 +62,25 @@ it("lets less light into creases of the skin and under a brim, and none of it do
   expect(vertexShader).toContain(
     "shadowNormalBias * ( 1.0 + 2.0 * smoothstep( 1.5, 1.54, rest.y )",
   );
+});
+
+it("moves the belly under the jersey by the give it is handed", () => {
+  const textures = new Proxy({}, { get: () => new Texture() }) as CharacterTextures;
+  const give = { value: new Vector3(0.02, 0, 0) };
+  const amount = { value: new Vector3() };
+  const shader = shadersOf(createKitMaterial(textures, null, [0, 0, 0], { amount, seed: 0, give }));
+  expect(shader.vertexShader).toContain("transformed += give * smoothstep(");
+  expect((shader.uniforms as { give: unknown }).give).toBe(give);
+  // Follow the compiled order at a fully weighted point on the belly.
+  const turn = new Matrix4().makeRotationY(Math.PI / 2);
+  const rest = new Vector3(0, 1.15, 0.13);
+  const placed = rest.clone();
+  for (const line of shader.vertexShader.split("\n")) {
+    if (line.includes("#include <skinning_vertex>")) placed.applyMatrix4(turn);
+    if (line.includes("transformed += give *")) placed.add(give.value);
+    if (line.includes("#include <project_vertex>")) break;
+  }
+  const shift = placed.sub(rest.clone().applyMatrix4(turn));
+  expect(shift.x).toBeCloseTo(0.02, 6);
+  expect(shift.z).toBeCloseTo(0, 6);
 });

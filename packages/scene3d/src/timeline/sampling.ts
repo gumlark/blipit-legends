@@ -29,13 +29,16 @@ import {
   reachWithArm,
   sampleMotion,
   shiftArms,
+  stepContacts,
   throwByForce,
   throwThrough,
   turnRoundBall,
   UNMOVED,
 } from "../motion";
+import { FOREARM, orientHand, UPPER_ARM } from "../motion/arms";
+import { receiveDive } from "../motion/diveGlove";
 import { placedFoot } from "../motion/footwork";
-import { ankleOver, hipDrop } from "../motion/frame";
+import { ankleOver, hipDrop, shoulderOf } from "../motion/frame";
 import {
   easeGlove,
   facingAfter,
@@ -46,7 +49,7 @@ import {
   turnToReach,
 } from "../motion/reach";
 import { boneLength, boneOffset, REST_SKELETON, type Side, SIDES } from "../motion/skeleton";
-import { solveJoint } from "../motion/solver";
+import { solveJoint, solveTorso } from "../motion/solver";
 import type { BodyPose, MotionName } from "../motion/types";
 import type { Quat } from "../motion/types";
 import {
@@ -63,12 +66,16 @@ import {
   normalize,
   reject,
   rotate,
+  slerp,
   sub,
 } from "../motion/vec";
+import { letBodyFall } from "../physics/bodyFall";
 import { flightPosition } from "./ballistics";
 import { knockAt } from "./knock";
+import { knockedDown, planFall } from "./knockedDown";
 import { blendPoses, movePose } from "./poseBlend";
 import { loadStance } from "./stance";
+import { startedRapier } from "./startedRapier";
 import type {
   ActorSegment,
   ActorTrack,
@@ -111,7 +118,7 @@ export const turnBy = (from: number, to: number, k: number): number => {
 };
 
 const travelTables = new WeakMap<ActorTrack, number[]>();
-const travelTable = (track: ActorTrack): number[] => {
+export const travelTable = (track: ActorTrack): number[] => {
   let table = travelTables.get(track);
   if (!table) {
     let total = 0;
@@ -339,6 +346,27 @@ const footfallsOf = (track: ActorTrack, seg: ActorSegment, scale: number): Footf
     plans.set(seg, falls);
   }
   return falls;
+};
+
+/** Everybody's steps of a whole play, journey by journey, in metres of his own size. */
+export const footfallsIn = (track: ActorTrack) => {
+  const seen = new Set<ActorSegment>();
+  return track.segments.flatMap((seg) => {
+    if (!isLocomotion(seg.motion)) return [];
+    const [first, last] = journeyOf(track, seg);
+    if (seen.has(first)) return [];
+    seen.add(first);
+    const falls = footfallsOf(track, first, track.physique.height);
+    // The even steps are the left foot's, and the right one's of who does it the other way round.
+    const [even, odd]: Side[] = first.params.side === "L" ? ["r", "l"] : ["l", "r"];
+    const contacts = stepContacts(first.motion, falls);
+    const steps = falls.map(({ at }, n) => ({
+      at,
+      contact: contacts[n],
+      side: n % 2 ? odd : even,
+    }));
+    return [{ from: first.t0, until: last.t1, falls: steps }];
+  });
 };
 
 /** A foot that comes down on a journey: when, and how fast and hard. */
@@ -908,15 +936,23 @@ const steppingAt = (track: ActorTrack, t: number): BodyPose => {
     const previous = segments[start.leaving];
     // One that runs on does its own travelling for as long as the change takes.
     const { runsOn } = getMotionInfo(previous.motion, previous.params);
-    const old = isLocomotion(previous.motion)
+    // Footwork turns the hips with the path. Holding the earlier catch at
+    // its old world yaw as well would count that turn twice and can switch
+    // the shortest arc halfway through a catch-to-throw transition.
+    // A slide hands its displacement to the path at the pivot. Rebase in
+    // the first frame of the turn so the hips turn about the exit point.
+    // Using the new path origin with the old pose adds the whole slide twice.
+    const travelling = isLocomotion(previous.motion);
+    const pivot = !travelling && !runsOn && change.steps?.turn ? change.steps.from : undefined;
+    const old = travelling
       ? ridingRoot(track, start.t, root)
-      : runsOn
+      : runsOn || pivot
         ? sampleRoot(track, start.t - 1e-4)
         : carriedRoot(track, start.t, root);
     const outgoing = rebasePose(
       equip(segmentPose(track, previous, t, old), previous),
       old,
-      root,
+      pivot ?? root,
       scale,
     );
     // Let it ride along with the new motion, so the crossfade adds no speed of its own.
@@ -1151,6 +1187,8 @@ const onDive = (track: ActorTrack, t: number): boolean =>
 
 /** Seconds before a catch on a dive in which the glove turns to it: nearly from his jump on. */
 const DIVE_REACHES = 0.42;
+/** Seconds to unwind the forearm as the fielder gathers the ball and rises. */
+const DIVE_RECOVERS = 0.55;
 
 /** The points a hand is on its way to or from, and how much each has of it. */
 const pullsOn = (
@@ -1330,6 +1368,43 @@ const closeHands = (pose: BodyPose, track: ActorTrack, t: number, onBall: number
 
 /** The throw starts with a pivot 0.6 seconds before release. */
 const KNEEL_LEAD = 0.6;
+
+/**
+ * A standing throw finishes beside the opposite thigh. On one knee that space
+ * is occupied by the planted leg. Brake in front of it, across the body, then
+ * bring the hand back as the player rises. Leave the delivery and release alone.
+ */
+const acrossKnee = (pose: BodyPose, right: boolean, after: number): BodyPose => {
+  if (after <= 0.035 || after >= 0.45) return pose;
+  const share = smooth(clamp01((after - 0.035) / 0.082)) * smooth(clamp01((0.45 - after) / 0.2));
+  const sign = right ? 1 : -1;
+  const side = right ? "r" : "l";
+  // In the player's frame, +Z is the direction of the throw. Keep the
+  // follow-through beyond the lead foot until the hand has crossed the knee.
+  const lead = right ? pose.footL : pose.footR;
+  const [x, y, z] = pose.pelvis;
+  const ahead: Vec3 = [x - sign * 0.12, y + 0.2, z + 0.74];
+  const across: Vec3 = [lead[0] + sign * 0.17, y + 0.2, lead[2] + 0.25];
+  const back: Vec3 = [x - sign * 0.16, y + 0.1, z + 0.58];
+  const arc = mix(ahead, across, smooth(clamp01((after - 0.04) / 0.14)));
+  const goal = mix(arc, back, smooth(clamp01((after - 0.21) / 0.18)));
+  const target = mix(right ? pose.handR : pose.handL, goal, share);
+  // Keep the elbow outside the line of the throw. Turn the hand with the
+  // solved forearm, including when a short reach leaves the wrist shy of goal.
+  const pole = normalize(mix(right ? pose.elbowR : pose.elbowL, [-sign, -0.2, 0.85], share));
+  const shoulder = shoulderOf(solveTorso(pose, REST_SKELETON), side, target);
+  const { joint, end } = solveJoint(shoulder, target, pole, UPPER_ARM, FOREARM);
+  const follow = orientHand(side, shoulder, joint, end, 55, 12);
+  const was = right
+    ? { dir: pose.handDirR, palm: pose.palmR }
+    : { dir: pose.handDirL, palm: pose.palmL };
+  const turn = slerp(handFrame(was), handFrame(follow), share);
+  const dir = rotate(turn, [0, 0, 1]);
+  const palm = rotate(turn, [0, 1, 0]);
+  return right
+    ? { ...pose, handR: target, elbowR: pole, handDirR: dir, palmR: palm }
+    : { ...pose, handL: target, elbowL: pole, handDirL: dir, palmL: palm };
+};
 
 /** Tuck the throwing-side leg under the hips and plant the opposite cleat.
  * Keep the throwing arc attached to the shoulder as the pelvis drops. */
@@ -1625,6 +1700,25 @@ const turnAt = (track: ActorTrack, { t, target }: ReachConstraint): Quat => {
   return turnToReach(pose, "glove", toLocal(root, height, target!), track.throws);
 };
 
+/** Finish all the falls before the planner hands this play to the renderer. */
+export const prepareFalls = (tracks: readonly ActorTrack[]): void => {
+  const rapier = startedRapier();
+  if (!rapier) return;
+  for (const track of tracks) {
+    if (!track.knockedDown?.length) continue;
+    // Sample the final run or reach on either side of impact without applying a fall to itself.
+    const untouched = { ...track, knockedDown: undefined };
+    const actor = {
+      rootAt: (when: number) => sampleRoot(track, when),
+      poseAt: (when: number) => sampleActor(untouched, when).pose,
+      body: track.movement?.body,
+      size: track.physique.height,
+    };
+    for (const down of track.knockedDown)
+      planFall((input) => letBodyFall(rapier, input), down, actor);
+  }
+};
+
 export const sampleActor = (track: ActorTrack, t: number): ActorFrame => {
   const root = sampleRoot(track, t);
   const scale = track.physique.height;
@@ -1643,6 +1737,7 @@ export const sampleActor = (track: ActorTrack, t: number): ActorFrame => {
   );
   /** The reaches whose opening the glove has already, also halfway from one to the next, and how much. */
   let kept: { opens: readonly Opening[]; share: number } | null = null;
+  const beforeReach = pose;
   const has = (opens: Opening): number => (kept?.opens.includes(opens) ? kept.share : 0);
   for (const hand of ["glove", "throwing"] as const) {
     // From one point to the next in one go: pulled to both in turn, an arm ties itself in knots.
@@ -1712,6 +1807,8 @@ export const sampleActor = (track: ActorTrack, t: number): ActorFrame => {
     }
   }
   pose = letItGo(track, pose, t);
+  if (track.kneeThrows)
+    for (const release of track.kneeThrows) pose = acrossKnee(pose, throws === "R", t - release);
   for (const reach of track.reaches) {
     // A glove that its movement brings to the ball only has to open to it.
     if (!reach.opens) continue;
@@ -1769,12 +1866,37 @@ export const sampleActor = (track: ActorTrack, t: number): ActorFrame => {
     pose = reachWithArm(pose, reach.hand, target, { side, weight: aim, throws });
   }
   pose = knockedBack(track, pose, t);
+  for (const reach of track.reaches) {
+    if (!reach.diveGrip) continue;
+    const ease = easeToward(track, reach, t, t < reach.t ? DIVE_REACHES : DIVE_RECOVERS);
+    const age = Math.abs(t - reach.t);
+    if (age < ease) {
+      const support = smooth(clamp01(Math.min(t - reach.t, ease - age) / 0.1));
+      // Check support with the fingers as closed as the glove will be drawn.
+      const gloved = throws === "R" ? "gripL" : "gripR";
+      const shaped = closeHands(pose, track, t, 0);
+      const held = receiveDive(
+        shaped,
+        beforeReach,
+        throws,
+        reach.diveGrip,
+        smooth(1 - age / ease),
+        support,
+      );
+      pose = { ...held, [gloved]: pose[gloved] };
+    }
+  }
   pose = easeGlove(pose, nearCatch(track, t), throws);
   pose = wipesBrow(track, pose, t);
   if (track.standingPlant !== undefined) pose = stepOntoBag(track, root, pose, t);
   pose = onTopOfBags(track, root, pose, t);
   if (track.spills) pose = followSpill(track, root, scale, pose, t);
   pose = forcedInto(track, pose, t);
+  const down = track.knockedDown?.findLast((one) => t >= one.t);
+  if (down) {
+    const actor = { rootAt: (when: number) => sampleRoot(track, when), size: scale };
+    pose = knockedDown(down, actor, { t, pose });
+  }
   const onBall = graspAt(track, t);
   const holding = { hasBat: holdsBat(track, t), onBall, grip: gripAt(track, t) };
   return {

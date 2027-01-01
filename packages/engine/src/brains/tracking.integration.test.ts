@@ -204,7 +204,7 @@ describe("the ball the defense sees", () => {
       if (choice && choice !== choices.at(-1)) choices.push(choice);
     }
     expect(live.caught).toBe(false);
-    expect(choices).toEqual(["advance", "hold", "advance", "retreat"]);
+    expect(choices).toEqual(["advance", "hold", "retreat", "advance", "retreat"]);
   });
   it("corrects the route as the ball starts to bend", () => {
     const left = decisions(path(-1), 15);

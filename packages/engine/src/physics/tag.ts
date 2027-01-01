@@ -6,7 +6,7 @@ import { facing } from "./heads";
 import { add, dot, measured, scale } from "./impact";
 import { REACH } from "./move";
 import { gloveAt } from "./pocket";
-import { runnerBody, runnerShapes } from "./runnerShapes";
+import { fallOf, runnerBody, type RunnerFall, runnerShapes } from "./runnerShapes";
 import type { Part, Turn } from "./solid";
 
 type Slide = NonNullable<RunnerNow["slide"]>;
@@ -88,7 +88,14 @@ export const reachForTag = (
   const dz = limb[1] - previous[1];
   const reach = (down ? 0.88 : REACH.standing.reach) - GLOVE - BODY;
   const part = reach / Math.max(reach, hypot(dx, dz));
-  const aim: Triple = [dx * part, slide ? 0.15 : down ? 0.45 : 0.92, dz * part];
+  // The glove can follow a fall only after the defender has seen the blow.
+  const fall = runner.pushed?.tick === tick ? undefined : fallOf(runner, tick - 1);
+  const high = down ? 0.45 : 0.92;
+  const aim: Triple = [
+    dx * part,
+    slide ? 0.15 : fall ? Math.min(high, BODY + fall.up * (0.92 - BODY)) : high,
+    dz * part,
+  ];
   const start: Triple =
     holder.tag?.since === since ? holder.tag.offset : [0, down ? 0.39 : 0.92, 0];
   const x = aim[0] - start[0],
@@ -125,10 +132,11 @@ export const touchRunner = (
   end: number,
   approach: GroundSpot = from,
   round = GLOVE,
+  fall?: RunnerFall,
 ): { when: number; point: Triple } | null => {
   if (end <= start) return null;
-  const motion = { approach, to, slide };
-  const { parts, x, z, side } = runnerShapes(motion);
+  const shape = runnerShapes({ approach, to, slide, fall });
+  const { parts, x, z, side } = shape;
   const local = (v: Vector): Vector => ({
     x: v.x * x + v.z * z,
     y: v.y,
@@ -160,7 +168,7 @@ export const touchRunner = (
     minZ <= high.z &&
     maxZ >= low.z;
   if (real) {
-    const body = runnerBody(motion, from);
+    const body = runnerBody(shape, from);
     const limbs = body.parts.filter((_, i) => near(parts[i]!));
     if (!limbs.length) return null;
     const touch = physics.meet!(

@@ -9,6 +9,7 @@ import type {
   Setup,
   Triple,
 } from "../contract";
+import { hypot } from "../math";
 import {
   BAG_AT,
   ballAt,
@@ -16,14 +17,17 @@ import {
   type BatPhysics,
   crossingFirst,
   distance,
+  fallOf,
   FIRST_TOUCH,
   isOnBag,
   LEG,
   onPath,
+  onRunnerBase,
   plantTime,
   REACH,
   reachForTag,
-  slidePoint,
+  runnerSpot,
+  shoeTouch,
   TICKS,
   touchRunner,
 } from "../physics";
@@ -37,12 +41,17 @@ export interface Arrival {
   bag: Bag;
   when: number;
   returning: boolean;
+  /** A displaced stride can continue across the bag after the first shoe contact. */
+  movingUntil?: number;
   call?: BagCall;
 }
 
 export interface FieldClock {
   previous: Map<FielderNow, GroundSpot>;
-  starts: Map<RunnerNow, number>;
+  starts: Map<
+    RunnerNow,
+    { along: number; spot: GroundSpot; pace: number; protected: boolean; offset: boolean }
+  >;
   slides?: Map<RunnerNow, NonNullable<RunnerNow["slide"]>>;
   unprotected?: Map<RunnerNow, number>;
   arrivals: Arrival[];
@@ -53,7 +62,7 @@ const BASES = Object.values(BAG_AT);
 
 /** Sweep every held tick. A new receiver cannot tag immediately, but can
  * beat a runner to a force or retouch and can catch before a first hop. */
-export const fieldClock = (play: LivePlay): FieldClock | undefined => {
+export const fieldClock = (play: LivePlay, physics?: BatPhysics): FieldClock | undefined => {
   const { ball, tick } = play;
   if (ball.mode !== "held") {
     if (ball.path.leaves && tick >= ball.path.leaves.tick) return;
@@ -81,12 +90,88 @@ export const fieldClock = (play: LivePlay): FieldClock | undefined => {
       return;
   }
   const clock: FieldClock = { previous: new Map(), starts: new Map(), arrivals: [], possession: 0 };
-  for (const r of play.runners)
-    if (r.slide && r.done === null) {
+  for (const r of play.runners) {
+    if (r.done !== null) continue;
+    // Save the whole position before a sidestep, collision or first step into a slide.
+    const spot = runnerSpot(r);
+    clock.starts.set(r, {
+      along: r.along,
+      spot,
+      pace: r.pace,
+      offset: !!r.aside,
+      protected: !!r.touched && !r.slide && onRunnerBase(r, r.touched, physics, r.along, spot),
+    });
+    if (r.slide) {
       (clock.slides ??= new Map()).set(r, { ...r.slide });
       clock.unprotected ??= new Map();
     }
+  }
   return clock;
+};
+
+/** Check the plant after movement and collisions, before a throw can be
+ * judged against it. A displaced player at the right distance may still
+ * need to step back onto the bag. Slides already have their own sweep. */
+export const checkSteps = (clock: FieldClock, physics: BatPhysics) => {
+  for (const [runner, before] of clock.starts) {
+    if (runner.slide || clock.slides?.has(runner) || runner.done !== null) continue;
+    const arrival = clock.arrivals.find((a) => a.runner === runner);
+    if (arrival) {
+      const through = runner.from === 0 && arrival.bag === 1 && !arrival.returning;
+      // The solver has already carried a first-base stride through the
+      // lip. Use its actual endpoint, including any change of speed.
+      const end = runnerSpot(runner);
+      // Only an upright stride can queue this arrival. A knockdown at
+      // the end of the same tick cannot erase an earlier shoe contact.
+      let hit = shoeTouch(physics, arrival.bag, before.spot, end);
+      // A knockdown can end the sweep exactly tangent to the bag. A
+      // stationary cast there checks that last instant without extending it.
+      if (hit === undefined && through && shoeTouch(physics, arrival.bag, end, end) !== undefined)
+        hit = 1;
+      const displaced = before.offset || !!(runner.aside?.x || runner.aside?.z);
+      if (hit === undefined) {
+        clock.arrivals.splice(clock.arrivals.indexOf(arrival), 1);
+        if (!through || runner.along >= LEG) runner.pace = 0;
+      } else if (through) {
+        // On the straight path, the planted toe crosses the flat face
+        // exactly at FIRST_TOUCH. Keep that time after the cast confirms
+        // contact so rounding the cast cannot break an exact tie.
+        // Through first, even a purely forward shove changes the time.
+        // Other bases retain the planned plant unless the shoe moved.
+        if (before.offset || runner.aside) arrival.when = hit;
+      } else if (displaced || arrival.when === 0) {
+        // A straight arrival plants at the planned stride time. A lateral
+        // step sweeps the shoe instead, even if the stride ends off the bag.
+        const span = arrival.when || 1;
+        arrival.movingUntil = span;
+        arrival.when = hit * span;
+        if (arrival.bag !== 4 && shoeTouch(physics, arrival.bag, end, end) === undefined) {
+          const back = shoeTouch(physics, arrival.bag, end, before.spot);
+          if (back !== undefined)
+            (clock.unprotected ??= new Map()).set(
+              runner,
+              Math.max(arrival.when, (1 - back) * span),
+            );
+        }
+      }
+      continue;
+    }
+    const bag = runner.touched;
+    if (!bag || runner.down !== undefined || runner.mustReturn || (!before.offset && !runner.aside))
+      continue;
+    const held = before.protected;
+    if (!held && onRunnerBase(runner, bag, physics)) {
+      const when = shoeTouch(physics, bag, before.spot, runnerSpot(runner));
+      if (when !== undefined) clock.arrivals.push({ runner, bag, when, returning: true });
+    } else if (
+      held &&
+      (isOnBag(runner.along) || crossingFirst(runner)) &&
+      !onRunnerBase(runner, bag, physics)
+    ) {
+      const back = shoeTouch(physics, bag, runnerSpot(runner), before.spot);
+      (clock.unprotected ??= new Map()).set(runner, back === undefined ? 0 : 1 - back);
+    }
+  }
 };
 
 const interpolate = (a: GroundSpot, b: GroundSpot, t: number): GroundSpot => [
@@ -175,6 +260,28 @@ type Contact =
       call?: BagCall;
     };
 
+/** Metres from the middle of a base within which a foot in full stride is on it. */
+const STRIDE = 0.9;
+/** True for a fielder on his way to first who steps on it before the batter does. He needs no tag. */
+const stepsOnFirst = (
+  holder: FielderNow,
+  spot: GroundSpot,
+  runner: RunnerNow,
+  from: number,
+  pace: number,
+) => {
+  if (runner.from !== 0 || runner.touched > 0 || pace <= 0 || from >= FIRST_TOUCH) return false;
+  const [dx, dz] = [BASE_MIDDLE[1][0] - spot[0], BASE_MIDDLE[1][1] - spot[1]];
+  const { vx, vz } = holder;
+  const toward = dx * vx + dz * vz;
+  if (toward <= hypot(dx, dz)) return false;
+  // A defender can be gaining on first yet run straight past it. Aim for
+  // the force only if the path comes within a stride before the runner.
+  // Actual contact is still decided by plantTime after possession.
+  const closest = Math.min(toward / (vx * vx + vz * vz), (FIRST_TOUCH - from) / pace);
+  return hypot(dx - closest * vx, dz - closest * vz) < STRIDE;
+};
+
 /** Choose one target using only the last observation. A late change in the
  * runner's route doesn't move the glove until the next sample. */
 const aimGlove = (
@@ -188,11 +295,10 @@ const aimGlove = (
   let target: RunnerNow | undefined;
   let at: GroundSpot = previous;
   let nearest = 3.2;
-  for (const [runner, from] of clock.starts) {
+  for (const [runner, { along: from, spot: point, pace, protected: safe }] of clock.starts) {
     if (runner.done !== null || from < 0.5) continue;
-    const slide = clock.slides?.get(runner);
-    if (!slide && (isOnBag(from) || crossingFirst(runner, from))) continue;
-    const point = slide ? slidePoint(slide) : onPath(from);
+    if (safe) continue;
+    if (stepsOnFirst(holder, previous, runner, from, pace)) continue;
     const far = distance(previous, point);
     if (far < nearest) {
       target = runner;
@@ -234,17 +340,23 @@ export const contacts = (
     hands.physics && play.tick > since && play.tick >= holder.busyUntil
       ? aimGlove(holder, previous, since, clock, play.tick, hands.physics)
       : undefined;
-  for (const [runner, from] of clock.starts) {
-    // A shoe crossing the bag is protected even on the last stride to its centre.
-    if (runner.done !== null || crossingFirst(runner, from)) continue;
+  for (const [runner, { along: from, spot: first, protected: safe }] of clock.starts) {
+    if (runner.done !== null) continue;
     const arrival = clock.arrivals.find((a) => a.runner === runner);
     const until = arrival?.when ?? 1;
-    if (until <= 0) continue;
+    const movingUntil = arrival?.movingUntil ?? until;
+    if (movingUntil <= 0) continue;
     const change = runner.along - from;
-    const along = (t: number) => from + change * (t / until);
+    const along = (t: number) => from + change * Math.min(1, t / movingUntil);
     const appeal = runner.mustReturn && runner.from !== 0 ? runner.from : null;
     const bag = appeal ?? forcedTo(play, runner);
-    const record = (how: BagCall["kind"], at: Bag | null, when: number, point?: Triple) => {
+    const record = (
+      how: BagCall["kind"],
+      at: Bag | null,
+      when: number,
+      point?: Triple,
+      afterLoss = false,
+    ) => {
       if (!(when >= 0 && when <= 1)) return;
       const base =
         at ??
@@ -262,7 +374,7 @@ export const contacts = (
               how,
               interpolate(previous, end, when),
               play.tick - 1 + when,
-              arrival && play.tick - 1 + arrival.when,
+              arrival && !afterLoss ? play.tick - 1 + arrival.when : undefined,
               point,
             )
           : undefined;
@@ -273,7 +385,7 @@ export const contacts = (
       }
       // A mistaken out call still has to precede the arrival in the
       // official ordering. Keep unmodified times on the replay record.
-      const time = Math.min(when, until);
+      const time = afterLoss ? when : Math.min(when, until);
       events.push({ runner, when: time, along: along(time), at, how, ...(call && { call }) });
     };
     if (bag) {
@@ -290,24 +402,61 @@ export const contacts = (
     const prior = clock.slides?.get(runner);
     const slide = prior ?? runner.slide;
     const loss = clock.unprotected?.get(runner);
-    let start = loss ?? 0;
+    const offAgain = loss !== undefined && arrival?.movingUntil !== undefined && loss >= until;
+    let start = offAgain ? 0 : (loss ?? 0);
     if (slide) {
       if (slide.phase === "held" && loss === undefined && !arrival) continue;
-    } else if ((isOnBag(from) && Math.round(from / LEG) === runner.touched) || from <= 0.5) {
+    } else if (loss === undefined && (safe || from <= 0.5)) {
+      if (crossingFirst(runner, from)) continue;
       if (change === 0) continue;
       const edge = from <= 0.5 ? 0.5 : Math.round(from / LEG) * LEG + Math.sign(change) * 0.01;
       start = (until * (edge - from)) / change;
     }
-    if (start < 0 || start >= until) continue;
+    if (start < 0 || (start >= until && !offAgain)) continue;
     if (hands.physics) {
       if (!glove) continue;
-      const first = prior ? slidePoint(prior) : onPath(from);
-      const last = runner.slide ? slidePoint(runner.slide) : onPath(runner.along);
-      const limb = interpolate(first, last, start / until);
-      const touch =
-        touchRunner(hands.physics, glove, limb, last, slide, start, until) ??
-        (arrival && touchRunner(hands.physics, glove, last, last, slide, until, 1, first));
+      const last = runnerSpot(runner);
+      const fall = fallOf(runner, play.tick);
+      // Keep the original stride clock even if the shoe touched early.
+      // A glove held against him can make a new tag once his foot leaves.
+      const swipe = (begin: number, end: number) => {
+        const stop = Math.min(end, movingUntil);
+        const limb = interpolate(first, last, Math.min(1, begin / movingUntil));
+        const finish = stop === movingUntil ? last : interpolate(first, last, stop / movingUntil);
+        return (
+          touchRunner(
+            hands.physics!,
+            glove,
+            limb,
+            finish,
+            slide,
+            begin,
+            stop,
+            limb,
+            undefined,
+            fall,
+          ) ??
+          (end > movingUntil &&
+            touchRunner(
+              hands.physics!,
+              glove,
+              last,
+              last,
+              slide,
+              Math.max(begin, movingUntil),
+              end,
+              first,
+              undefined,
+              fall,
+            ))
+        );
+      };
+      const touch = swipe(start, offAgain ? loss : 1);
       if (touch) record("tag", null, touch.when, touch.point);
+      if (offAgain) {
+        const late = swipe(loss, 1);
+        if (late) record("tag", null, late.when, late.point, true);
+      }
     } else {
       const part = enters(
         interpolate(previous, end, start),

@@ -1,6 +1,7 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
-import { BASE_MIDDLE, fromBase, wayTo } from "./bases";
+import { BASE_MIDDLE, fromBase, reachesBase, wayTo } from "./bases";
+import type { BatPhysics, BatTouch } from "./batPhysics";
 import { BAG_AT } from "./field";
 
 describe("the bases as they lie in the ballpark", () => {
@@ -26,5 +27,74 @@ describe("the bases as they lie in the ballpark", () => {
     expect(wayTo(1, -1).along).toBeCloseTo(-0.2286, 6);
     // Up the middle to second, half of it.
     expect(wayTo(2, 1).along).toBeCloseTo(0, 9);
+  });
+});
+
+describe("sending a shoe or a hand to the base contact solver", () => {
+  const zero = { x: 0, y: 0, z: 0 };
+  const step = { from: [2, -1], velocity: [-4, 2], radius: 0.055 } as const;
+  const sweep = () => vi.fn<BatPhysics["sweepSphereCapsule"]>().mockReturnValue({ status: "miss" });
+
+  it("preserves a stationary toe and box in tenths of a millimetre at first", () => {
+    const meet = vi.fn<NonNullable<BatPhysics["meet"]>>().mockReturnValue(null);
+    const [x, z] = BASE_MIDDLE[1];
+    const from = [x + 0.1, z - 0.1] as const;
+    const physics = { meet, sweepSphereCapsule: sweep() };
+    expect(reachesBase(physics, 1, { ...step, from, velocity: [0, 0] }, 0.02)).toBeUndefined();
+    expect(meet).toHaveBeenCalledOnce();
+    const [tip, base, duration] = meet.mock.calls[0]!;
+    expect(tip.parts[0]?.shape).toEqual({ kind: "ball", radius: 550 });
+    expect(tip.pose.position.x).toBeCloseTo(1414.213562, 5);
+    expect(tip.pose.position.y).toBeCloseTo(230, 5);
+    expect(tip.pose.position.z).toBeCloseTo(0, 5);
+    expect(base.parts[0]?.shape).toEqual({ kind: "box", half: { x: 2286, y: 320, z: 2286 } });
+    expect(base.pose.position).toEqual(zero);
+    expect(tip.velocity).toEqual(zero);
+    expect(base.velocity).toEqual(zero);
+    expect(duration).toBe(0.02);
+    expect(physics.sweepSphereCapsule).not.toHaveBeenCalled();
+  });
+
+  it("keeps a moving contact in world metres and uses the plate's actual hull", () => {
+    const meet = vi
+      .fn<NonNullable<BatPhysics["meet"]>>()
+      .mockReturnValue({ seconds: 0.12, at: zero });
+    const physics = { meet, sweepSphereCapsule: sweep() };
+    expect(reachesBase(physics, 4, step, 0.4)).toBe(0.12);
+    const [shoe, plate] = meet.mock.calls[0]!;
+    expect(shoe.pose.position).toEqual({ x: 2, y: 0.055, z: -1 });
+    expect(shoe.velocity).toEqual({ x: -4, y: 0, z: 2 });
+    expect(plate.parts[0]?.shape.kind).toBe("hull");
+    expect(plate.velocity).toEqual(zero);
+    expect(physics.sweepSphereCapsule).not.toHaveBeenCalled();
+  });
+
+  it("takes the earliest confirmed edge without a shape query and ignores uncertain sweeps", () => {
+    const hit = (time: number): BatTouch => ({
+      status: "hit",
+      time,
+      point: zero,
+      normal: zero,
+      surfaceVelocity: zero,
+    });
+    const sweepSphereCapsule = sweep()
+      .mockReturnValueOnce(hit(0.28))
+      .mockReturnValueOnce({ status: "uncertain", from: 0.01, to: 0.02 })
+      .mockReturnValueOnce(hit(0.15));
+    const physics = { sweepSphereCapsule };
+    expect(reachesBase(physics, 4, step, 0.4)).toBe(0.15);
+    expect(sweepSphereCapsule).toHaveBeenCalledTimes(5);
+    expect(sweepSphereCapsule.mock.calls[0]![0]).toMatchObject({
+      duration: 0.4,
+      sphere: {
+        position: { x: 2, y: 0, z: -1 },
+        velocity: { x: -4, y: 0, z: 2 },
+        radius: expect.closeTo(0.0343, 4),
+      },
+    });
+    expect(reachesBase(physics, 2, step, 0.4)).toBeUndefined();
+    expect(sweepSphereCapsule).toHaveBeenCalledTimes(9);
+    expect(reachesBase(physics, 2, { ...step, from: BASE_MIDDLE[2] }, 0.4)).toBe(0);
+    expect(sweepSphereCapsule).toHaveBeenCalledTimes(9);
   });
 });

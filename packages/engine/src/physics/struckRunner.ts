@@ -5,12 +5,12 @@ import { BODY_SURFACES } from "./bodies";
 import { HEADGEAR_SURFACES } from "./headgear";
 import { RADIUS } from "./impact";
 import { movedLoose } from "./movedThrow";
-import { runnerShapes } from "./runnerShapes";
+import { fallOf, type RunnerFall, runnerShapes } from "./runnerShapes";
 import type { Mover, Surface } from "./solid";
 import { touchRunner } from "./tag";
 
 /** What a runner did in the tick that ends now. */
-export interface Ran {
+export interface Ran extends Pick<RunnerNow, "down" | "pushed"> {
   id: string;
   from: GroundSpot;
   to: GroundSpot;
@@ -30,8 +30,8 @@ const SURFACES: readonly Surface[] = [
 const RUNS_ON = 1;
 
 /** A runner as something hard that moves on. The ball bounces off him, and he doesn't feel it. */
-const bodyOf = ({ id, from, to, slide }: Ran): Mover => {
-  const { parts, x, z, side } = runnerShapes({ approach: from, to, slide });
+const bodyOf = ({ id, from, to, slide }: Ran, fall: RunnerFall): Mover => {
+  const { parts, x, z, side } = runnerShapes({ approach: from, to, slide, fall });
   const turned = (v: Vector): Vector => ({
     x: v.x * x - side * v.z * z,
     y: v.y,
@@ -69,12 +69,13 @@ export const offRunner = (
   const delta = { x: b.x - a.x, y: b.height - a.height, z: b.z - a.z };
   const { from, to, slide } = runner;
   const ball = { from: { x: a.x, y: a.height + RADIUS, z: a.z }, delta };
-  if (!touchRunner(physics, ball, from, to, slide, 0, 1, from, RADIUS)) return null;
+  const fall = fallOf(runner, tick);
+  if (!touchRunner(physics, ball, from, to, slide, 0, 1, from, RADIUS, fall)) return null;
   const since = tick - 1 - path.startTick;
   const [, sx, sy, sz] = path.spins?.reduce((last, row) => (row[0] <= since ? row : last)) ?? [
     0, 0, 0, 0,
   ];
-  const body = bodyOf(runner);
+  const body = bodyOf(runner, fall);
   const off = movedLoose(
     (start, see) => flyBall({ ...start, movers: [body] }, see),
     {

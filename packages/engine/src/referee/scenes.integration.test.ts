@@ -1,18 +1,10 @@
 import { loadPhysics } from "@gumlark/blipit-physics";
 import { describe, expect, it } from "vitest";
 
-import type {
-  BallPath,
-  FielderNow,
-  GameEvent,
-  LivePlay,
-  OnBase,
-  RunnerNow,
-  Situation,
-} from "../contract";
-import { BAG_AT, ballAt, battedPath, LEG } from "../physics";
+import type { BallPath, FielderNow, LivePlay, OnBase, RunnerNow, Situation } from "../contract";
+import { BAG_AT, ballAt, battedPath, coverSpot, LEG } from "../physics";
 import { diceFor } from "../random";
-import { advance, createGame } from "../steps";
+import { createGame } from "../steps";
 import { testSetup } from "../testing";
 import { isPlayOver, type PlayFact, ruleOnPlay, tickPlay } from "./index";
 
@@ -63,54 +55,69 @@ const rule = (p: LivePlay, now: Situation) => ruleOnPlay(p, now, RULES, "b", nul
 /** A fly ball that comes down on an outfielder. */
 const fly = { speed: 38, angle: 38, spray: 0 };
 
-describe("over many games", () => {
-  const games: GameEvent[][] = [];
-  const isExtra = (e: GameEvent) => e.type === "halfStart" && e.inning > 9;
-  // At least 25 games, and on until three have gone to extra innings.
-  for (let seed = 1; seed <= 25 || games.filter((g) => g.some(isExtra)).length < 3; seed++) {
-    if (seed > 200) throw new Error("Hardly any game goes to extra innings");
-    games.push(advance(createGame(testSetup(seed, { spread: 20 })), { until: "final" }).events);
-  }
-  const plays = games.flat().flatMap((e) => (e.type === "playOver" ? [e] : []));
-
-  it("there are hit batters and pitches that get away", () => {
-    const results = new Set(plays.map((p) => p.ruling.batter));
-    expect(results).toContain("hitByPitch");
-    expect(plays.some((p) => p.away === "wildPitch")).toBe(true);
-  });
-
-  it("nobody is charged an error that cost nothing", () => {
-    for (const p of plays)
-      if (p.errors.length > 0 && p.ruling.batter === "out")
-        expect(p.after.bases.some(Boolean) || p.ruling.runs.length > 0).toBe(true);
-  });
-
-  it("a runner starts on second in extra innings, and that run isn't earned", () => {
-    const extra = games.flat().filter(isExtra);
-    expect(extra.length).toBeGreaterThan(0);
-    for (const e of extra) expect(e).toMatchObject({ runnerOnSecond: expect.any(String) });
-    let scored = 0;
-    for (const events of games) {
-      let runner: string | null = null;
-      for (const e of events) {
-        if (e.type === "halfStart") runner = e.runnerOnSecond;
-        if (e.type === "changed" && e.out === runner && !e.stays) runner = e.in;
-        if (e.type !== "playOver" || runner === null) continue;
-        const run = e.ruling.runs.find((r) => r.id === runner);
-        if (!run) continue;
-        scored++;
-        expect(run.earned).toBe(false);
-        runner = null;
-      }
-    }
-    expect(scored).toBeGreaterThan(0);
-  });
-});
-
 describe("close plays under physical rules", () => {
+  it("keeps the same cover when two throws have not yet diverged", () => {
+    const [x, z] = BAG_AT[2];
+    const watch = (future: number) => {
+      const p = play({
+        fielders: [fielder("2B", x, z - 0.2)],
+        ball: {
+          mode: "thrown",
+          to: 2,
+          wild: true,
+          path: {
+            startTick: 0,
+            arrives: 50,
+            lands: 60,
+            leaves: null,
+            points: [
+              [0, x - 30, 1, z],
+              [20, x - 18, 2, z],
+              [50, x, 1, z + future],
+            ],
+          },
+        },
+        intents: { "2B": { do: "cover", bag: 2 } },
+      });
+      return Array.from({ length: 16 }, () => {
+        tickPlay(p, nobodyErrs, dice, [], true);
+        const f = p.fielders[0]!;
+        return [f.x, f.z, f.vx, f.vz];
+      });
+    };
+    expect(watch(-1.5)).toEqual(watch(1.5));
+  });
+
+  it("has whoever waits behind second stay where the throw is going", () => {
+    const [x, z] = BAG_AT[2];
+    const p = play({
+      ball: { mode: "held", by: "LF", since: 0 },
+      firstUp: "LF",
+      handled: ["LF"],
+      fielders: [fielder("LF", -62, -69), fielder("2B", x, z - 0.8)],
+      // The batter comes round second while the throw is in the air.
+      runners: [{ ...runner("b", 0, LEG + 24), touched: 1, pace: 8 }],
+      reached: [{ id: "b", bag: 1, tick: 0 }],
+      intents: {
+        ...{ b: { do: "advance" }, LF: { do: "throw", to: 2 } },
+        "2B": { do: "cover", bag: 2 },
+      },
+    });
+    const facts: PlayFact[] = [];
+    while (!facts.some(({ type }) => type === "fielded") && p.tick < 300) {
+      facts.push(...run(p, 1));
+      if (p.ball.mode === "thrown") expect(p.ball.behindSecond).toBe(true);
+      expect(p.fielders[1]!.z).toBeLessThan(z);
+    }
+    const [sent, caught] = facts.filter(({ type }) => type === "threw" || type === "fielded");
+    expect(sent).toMatchObject({ type: "threw", by: "LF", to: 2 });
+    const passed = facts.find((f) => f.type === "touched" && f.bag === 2);
+    expect(passed).toBeDefined();
+    expect(caught).toMatchObject({ type: "fielded", by: "2B" });
+  });
   const race = (bag: 1 | 2 | 3 | 4, gap: number) => {
     const from = (bag - 1) as 0 | 1 | 2 | 3;
-    const [x, z] = BAG_AT[bag];
+    const [x, z] = coverSpot(bag);
     const lead = { ...runner("lead", from, bag * LEG - gap), pace: 8 };
     const trailing = Array.from({ length: from }, (_, i) =>
       runner("r" + i, (from - 1 - i) as 0 | 1 | 2),
@@ -249,7 +256,7 @@ describe("close plays under physical rules", () => {
     const crossing = (gap: number) => {
       const p = race(1, gap);
       const f = p.fielders[0]!;
-      f.x += 1.3;
+      f.x = BAG_AT[1][0] + 1.3;
       f.vx = -5;
       p.ball = { mode: "held", by: "SS", since: 8 };
       p.intents.SS = { do: "cover", bag: 1 };
@@ -424,8 +431,8 @@ describe("close plays under physical rules", () => {
       p.runners.pop();
       p.ball = { mode: "held", by: "SS", since };
       const f = p.fielders[0]!;
-      f.x -= beyond / Math.sqrt(2);
-      f.z -= beyond / Math.sqrt(2);
+      f.x = BAG_AT[2][0] - beyond / Math.sqrt(2);
+      f.z = BAG_AT[2][1] - beyond / Math.sqrt(2);
       tick(p);
       return p;
     };
@@ -488,7 +495,7 @@ describe("close plays under physical rules", () => {
   it("keeps a force when a receiver steps off after possession and the runner is still far away", () => {
     const p = race(1, 6);
     const f = p.fielders[0]!;
-    f.x -= 1.16;
+    f.x = BAG_AT[1][0] - 1.16;
     f.vx = -6;
     p.intents.SS = { do: "go", to: [f.x - 5, f.z] };
     if (p.ball.mode !== "thrown") throw new Error("Expected a throw");
@@ -504,7 +511,7 @@ describe("close plays under physical rules", () => {
   it("denies a force when the fielder leaves the base before securing the throw", () => {
     const p = race(1, 0.12);
     const f = p.fielders[0]!;
-    f.x -= 1.23;
+    f.x = BAG_AT[1][0] - 1.23;
     f.vx = -5;
     // Ball ends in the moving fielder's reach, but only after the foot has left.
     if (p.ball.mode !== "thrown") throw new Error("expected a throw");

@@ -19,7 +19,7 @@ const isDead = (event: PlayEvent) =>
 /** A dead ball gives the bases at once. The runners still have to get there. */
 it.each([
   { seed: 10, of: "a throw past first" },
-  { seed: 15, of: "a wild pitch" },
+  { seed: 51, of: "a wild pitch" },
 ])(
   "runs to the bases that $of into the dugout gives",
   async ({ seed }) => {

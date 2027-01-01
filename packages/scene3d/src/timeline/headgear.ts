@@ -14,7 +14,8 @@ import {
   SETTLES,
 } from "./worn";
 
-export { canFall, fallenAt, handInRapier, workOnFall } from "./fall";
+export { canFall, fallenAt, workOnFall } from "./fall";
+export { handInRapier } from "./startedRapier";
 export { CENTER, type Gear, gripOn, isMask } from "./worn";
 
 /** Where a mask or hat is that nobody wears, and which way it is turned. */

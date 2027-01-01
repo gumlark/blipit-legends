@@ -66,7 +66,7 @@ export interface PlayEventBase {
 
 /** One thing somebody did while the ball was live, in the order in which it happened. */
 export type RecordedStep = EventOf<
-  "fielded" | "misplayed" | "missed" | "threw" | "struck" | "touched" | "out" | "ballOver"
+  "fielded" | "misplayed" | "missed" | "threw" | "struck" | "touched" | "out" | "ballOver" | "fell"
 >;
 
 /** What the engine worked out about one pitch, for a picture that shows it as it was. */

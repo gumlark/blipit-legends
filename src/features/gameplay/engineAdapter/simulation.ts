@@ -108,6 +108,7 @@ const STEPS = new Set([
   "touched",
   "out",
   "ballOver",
+  "fell",
 ]);
 const isStep = (e: GameEvent): e is RecordedStep => STEPS.has(e.type);
 

@@ -123,6 +123,36 @@ export const reachesBase = (
   if (physics.meet) {
     const { parts, pose } = bag === 4 ? PLATE : BASES[bag - 1]!;
     const limb = { parts: [{ shape: { kind: "ball", radius }, surface: BASE }] as const };
+    // A stopped shoe may be exactly tangent. In the fixed bag's frame
+    // its dimensions and the toe radius are whole tenths of a millimetre.
+    // Preserve that equality across Rapier's f32 boundary without adding
+    // a contact margin. No point needs converting back, only the time.
+    const base = parts[0]!.shape;
+    if (!velocity[0] && !velocity[1] && base.kind === "box") {
+      const unit = 10_000;
+      const { x, y, z } = pose!.position;
+      const dx = position.x - x,
+        dz = position.z - z;
+      const local = {
+        x: (dx - dz) * Math.SQRT1_2 * unit,
+        y: (radius - y) * unit,
+        z: (dx + dz) * Math.SQRT1_2 * unit,
+      };
+      const half = { x: base.half.x * unit, y: base.half.y * unit, z: base.half.z * unit };
+      return physics.meet(
+        {
+          parts: [{ shape: { kind: "ball", radius: radius * unit }, surface: BASE }],
+          pose: { position: local },
+          velocity: STILL,
+        },
+        {
+          parts: [{ shape: { kind: "box", half }, surface: BASE }],
+          pose: { position: STILL },
+          velocity: STILL,
+        },
+        seconds,
+      )?.seconds;
+    }
     const still = { parts, pose: pose!, velocity: STILL };
     return physics.meet({ ...limb, pose: { position }, velocity: towards }, still, seconds)
       ?.seconds;

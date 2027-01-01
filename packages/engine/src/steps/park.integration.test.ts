@@ -49,3 +49,32 @@ it("places and keeps the defence inside a short uneven wall while a batted ball 
     expect(roomAt([cf.x, cf.z], park)).toBeGreaterThanOrEqual(0.39999);
   }
 });
+
+it("keeps a fielder who stops for a throw out of the seats, in the park everybody knows too", () => {
+  const game = advance(createGame(testSetup(31)), { until: "phase" }).game;
+  const dice = diceFor(31, 1);
+  const play = startPlay(
+    game,
+    dice,
+    {
+      start: "contact",
+      launch: { speed: 39, angle: 30, spray: 40, spin: [100, 0, 0] },
+      flight: 0.4,
+      going: null,
+      batterRuns: true,
+      bunt: false,
+      away: null,
+      outs: [],
+    },
+    true,
+  );
+  const rf = play.fielders.find((f) => f.spot === "RF")!;
+  // Flat out toward the seats beside right field, with the ball in his glove, and about to throw.
+  Object.assign(rf, { x: 66, z: -62, vx: 7, vz: 2, busyUntil: 200 });
+  while (roomAt([rf.x, rf.z]) > 1.5) rf.x += 0.1;
+  const hands = handsOf(game, true);
+  for (let i = 0; i < 40; i++) {
+    tickPlay(play, hands, dice, [], true);
+    expect(roomAt([rf.x, rf.z])).toBeGreaterThan(0);
+  }
+});

@@ -8,7 +8,7 @@ import {
 } from "@blipit/scene3d/field/geometry";
 import { getMotionInfo } from "@blipit/scene3d/motion";
 import type { MotionName } from "@blipit/scene3d/motion/types";
-import { turnBy } from "@blipit/scene3d/timeline/sampling";
+import { isLocomotion, turnBy } from "@blipit/scene3d/timeline/sampling";
 
 import type { ActorDraft } from "./actorDraft";
 import { spotAt } from "./keepApart";
@@ -289,7 +289,9 @@ interface Follow {
 
 /** Someone goes where the engine sent them, when it did. */
 export const follow = (
-  actor: ActorDraft,
+  actor: Pick<ActorDraft, "go" | "setsOffFrom" | "followed"> & {
+    track: Pick<ActorDraft["track"], "role" | "segments">;
+  },
   way: Stop[],
   {
     from,
@@ -302,6 +304,16 @@ export const follow = (
   }: Follow,
 ): void => {
   const part = way.filter(({ t }) => t >= from && t <= until);
+  const go = (move: Parameters<ActorDraft["go"]>[0]) => {
+    actor.go(move);
+    if (actor.track.role !== "batter" && !actor.track.role.startsWith("runner_")) return;
+    // go can turn first or stay put. Suppress the separate sidestep only
+    // while a recorded run is actually carrying the runner along the path.
+    const run = actor.track.segments.findLast(
+      (s) => s.t0 >= move.t0 && s.t1 === move.t1 && isLocomotion(s.motion),
+    );
+    if (run) (actor.followed ??= []).push({ from: run.t0, until: run.t1 });
+  };
   // On a relay or a tag-up, a plant before a reversal can last less than
   // a normal pause. Keep ordinary hesitations in stride.
   const runs: [number, number][] = [];
@@ -353,13 +365,13 @@ export const follow = (
       t0 + long / pace + GETS_GOING,
     );
     free = Math.min(until, natural);
-    if (free > t0 + 0.1) actor.go({ t0, t1: free, via: spots, ...(last && { yaw, then }) });
+    if (free > t0 + 0.1) go({ t0, t1: free, via: spots, ...(last && { yaw, then }) });
   });
   if (runs.length || !spot || until === Infinity) return;
   // Only a step or two away.
   const metres = distance(actor.setsOffFrom(from).at, spot);
   const t0 = Math.max(from, until - metres / 3 - 0.8);
-  if (metres > 0.25 && until - t0 > 0.2) actor.go({ t0, t1: until, via: [spot], yaw, then });
+  if (metres > 0.25 && until - t0 > 0.2) go({ t0, t1: until, via: [spot], yaw, then });
 };
 
 /** Fielders go where the engine sent them after a ball that nobody caught. */

@@ -109,6 +109,35 @@ Flies and line drives go into the same glove (`receiveFly`). The hand is farther
 
 A ball that the hand doesn't hold is followed until it is clear of the leather (`outOfGlove`). Its loose path starts at that moment and place, and until then nobody else can take it. Half of them are free within 0.04 s of the touch, nearly all within 0.15 s. With tracks on, the `misplayed` event has the way there as `glove`: where the ball and the middle of the palm are at each moment, and which way the glove looks. A glove right in front of a wall is held back by it. If the ball gets to the wall before it is clear of the leather, it is loose there and comes off the wall. Saves keep the event without `glove`, as they do with tracks.
 
+### Room for everyone
+
+Nobody goes through anybody. `physics/giveWay.ts` keeps players out of each other's way, and `physics/bump.ts` works out what happens when that fails.
+
+- **The runner has the base path.** Whoever covers a base stands beside it, on the inner edge (`coverSpot`), as first basemen do on film. A fielder without a play on the ball waits at the edge of the path until the runner is by, unless he is surely across in time. Mates who stand still are walked around.
+- **Whoever covers first steps on it.** On his way there with the ball he doesn't reach for the batter if his foot is on the base first (`stepsOnFirst` in `src/referee/timing.ts`).
+- **Nobody cuts across a runner at second.** A middle infielder who comes to cover it from the outfield side waits on that side until a runner within 14 m of the base is past (`coversAt`), and throws go to him there.
+- **The fielder who plays the ball has his way to it.** Runners step around him (`sidestep`), at most 0.9 m off their line, and are back on it for the base. A teammate makes room as well.
+- **Whoever still touches somebody is pushed.** Rapier shares the blow out by their weight: a hard core that nothing gets into, and a soft layer around it that gives. That is `jostle` of the `BatPhysics` port. Without it nobody pushes anybody.
+- **A push of 1.5 m/s makes somebody stagger, one of 4 m/s knocks him down.** The event `fell` says who, by whom, how hard and which way he was pushed, and when he is up again. These two numbers, 0.3 s to recover and 2.2 s until he is up are guesses from watching games.
+
+In 60 games, players shared a spot about 78 times a game before. Now about one time in two games somebody touches somebody else, and somebody goes down in about 3 plays in 100 games. The rules about it, obstruction and interference between runners and fielders, are not called yet. `scripts/physics/crowding.ts` counts again.
+
+### What weight does
+
+`quicknessOf` (`src/physics/quickness.ts`) says how well a player gets his own weight going, stops it and turns it. It is 1 for the average player, 1.15 for the lightest generated ones and 0.84 for the heaviest, and 1 for anybody without a weight. It goes into every start, stop, rounded base and pickoff return, on both sides, and into what the runners and fielders expect of each other. Top speed is still the speed rating's alone. Two men who both reach 8.2 m/s, 69 and 109 kg, are 1.8 m apart after 2.7 s.
+
+Slides and bumps go by the weight itself. 300 games with and without quickness score the same within chance: 4.53 and 4.39 runs, .257 and .253.
+
+### How players stop and turn
+
+Everybody loses 9 m/s every second at most (`BRAKE` in `src/physics/move.ts`, with its source), times his quickness, and less on a wet field. So a full sprint ends after about 4 m, and a bend that is too tight can't be run flat out: `moveToward` slows him to what the bend allows. `fielderTime` counts the time for coming round, or for stopping and coming back, and is within 0.4 s of what the movement then takes. The fielder who goes for the ball says by which tick he means to have it (`by`), and slows down only as far as that leaves him time, so he takes a rolling ball on the run.
+
+A throw to a running teammate, such as a relay man, goes to where he will stand once he has stopped (`stopsAt`).
+
+Up to engine 29 fielders stopped more than twice as hard. 160 games with each score the same within chance: 4.47 and 4.56 runs a team, .252 in both. Triples went from 0.11 to 0.17 a team and game (majors about 0.14).
+
+Whoever needs 4 m to stop has to see others earlier. `giveWay` looks farther ahead at somebody who comes the other way, takes a teammate who is about to stop to be where he will stand (`stopsAt`), and never sends a fielder over a runner's path to get beside a base. Crashes that put players on the ground came to 3 in 130 games, against 8 before.
+
 ## Mistakes
 
 A fielder can drop a ball or throw it away. A dive or a leap can come up empty, which is `missed` and never an error. Every mistake carries the effort of the chance: `routine`, `running`, `dive`, or `leap`.

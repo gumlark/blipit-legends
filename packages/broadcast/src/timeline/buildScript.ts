@@ -1,4 +1,5 @@
 import { cosmeticFor } from "@blipit/scene3d/timeline/cosmetic";
+import { prepareFalls } from "@blipit/scene3d/timeline/sampling";
 import type { Pacing } from "@blipit/scene3d/timeline/types";
 import type { PlayEvent } from "@feat/gameplay/context/playEvents";
 
@@ -38,8 +39,13 @@ import { playAsRecorded, recordedPlayOf } from "./trackPlay";
 import { riseForPlay, takeOffUmpiresMask } from "./umpireMask";
 import { makeRoom, standDown, watchPlay } from "./watching";
 
+/** A skipped play may first need its fall when the viewer asks to see it again. */
+export { prepareFalls };
+
 export interface BuildOptions {
   movement?: MovementSource;
+  /** Radio and skipped plays need the timing but never draw the player's fall. */
+  drawsPlayers?: boolean;
   /** Where the previous script left everyone; null when the broadcast joins the game here. */
   stage: Stage | null;
   pacing: Exclude<Pacing, "instant">;
@@ -201,6 +207,7 @@ const plan = (event: PlayEvent, options: BuildOptions): PlayScript => {
 /** Turns one typed event into the complete, synchronized picture of it. Pure. */
 export const buildPlayScript = (event: PlayEvent, options: BuildOptions): PlayScript => {
   const script = plan(event, options);
+  if (options.drawsPlayers !== false) prepareFalls(script.actors);
   const { stage, fromStands } = options;
   // From a seat there is no other picture to cut to.
   return fromStands && skipsAhead(stage, script) ? { ...script, skips: true } : script;

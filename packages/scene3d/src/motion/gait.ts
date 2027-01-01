@@ -290,6 +290,9 @@ const stepAt = (gait: Gait, falls: readonly Footfall[] | undefined, n: number): 
   return { ...fall, length, strike, contact: strike - toeOff };
 };
 
+export const contactOf = (gait: Gait, falls: readonly Footfall[], n: number): number =>
+  stepAt(gait, falls, n).contact;
+
 /** Values of a speed-dependent track, between the jog's and the sprint's. */
 const sampleBoth = (gait: Gait, name: keyof GaitTracks, at: number, k: number): number[] => {
   const own = sampleTrack(tracksOf(gait === WALK ? WALK : JOG)[name], at);

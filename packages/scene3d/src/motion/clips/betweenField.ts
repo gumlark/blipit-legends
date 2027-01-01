@@ -148,7 +148,12 @@ export const fieldOuts: ClipBuilder = ({ style }) => {
 };
 
 /** An easy catch in front of the chest; ends gathered, ready for a warm-up throw. */
-export const fieldCatchChest: ClipBuilder = () => {
+export const fieldCatchChest: ClipBuilder = ({ height }) => {
+  // For a ball at the shoulders, bring the bare hand up with the glove.
+  // Pulling a low glove up by the wrist can turn it inside out on a bobble.
+  const raised = height !== undefined;
+  const elbow = [0.6, -0.8, -0.1] as const;
+  const receive = raised ? { elbow, turn: 30, flex: 15 } : { elbow, turn: 5, flex: -35 };
   const c = 0.6;
   return gesture({
     from: STANDING,
@@ -171,18 +176,32 @@ export const fieldCatchChest: ClipBuilder = () => {
     ],
     look: [
       [0.1, 0, 1.6, 12],
-      [c, 0.05, 1.3, 1.6],
+      [c, 0.05, raised ? 1.5 : 1.3, 1.6],
       [c + 0.3, 0, 1.0, 1.4],
       [1.2, 0, 1.4, 15],
     ],
     armL: [
-      [0.3, hand("l", [-0.02, -0.18, 0.36], { elbow: [0.6, -0.8, -0.1], turn: 10, flex: -20 })],
-      [c, hand("l", [-0.08, -0.1, 0.42], { elbow: [0.6, -0.8, -0.1], turn: 5, flex: -35 })],
-      [c + 0.1, hand("l", [-0.08, -0.14, 0.35], { elbow: [0.6, -0.8, -0.1], turn: 5, flex: -15 })],
+      [
+        0.3,
+        hand("l", [-0.02, -0.18, 0.36], {
+          elbow,
+          turn: raised ? 15 : 10,
+          flex: raised ? 7.5 : -20,
+        }),
+      ],
+      [c, hand("l", [-0.08, raised ? 0.1 : -0.1, 0.42], receive)],
+      [
+        c + 0.1,
+        hand(
+          "l",
+          [-0.08, raised ? 0.04 : -0.14, 0.35],
+          raised ? receive : { elbow, turn: 5, flex: -15 },
+        ),
+      ],
     ],
     armR: [
       [0.35, hand("r", [0.02, -0.2, 0.32], { elbow: [0.6, -0.8, -0.1], turn: 0 })],
-      [c, hand("r", [-0.02, -0.14, 0.36], { elbow: [0.6, -0.8, -0.1], turn: 0, flex: -15 })],
+      [c, hand("r", [-0.02, raised ? 0.04 : -0.14, 0.36], { elbow, turn: 0, flex: -15 })],
     ],
   });
 };
