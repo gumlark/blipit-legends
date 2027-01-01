@@ -3,9 +3,11 @@ import { describe, expect, it } from "vitest";
 import { checkShortChases } from "./shortChase.testHelper";
 
 describe("whoever goes a few steps after a ball on the ground", () => {
+  // This and the other two-game file cover the original eleven pickups
+  // and two recoveries. Neither pair can cover a missing recovery in the other.
   const total = { first: 0, loose: 0 };
 
-  it.each([2, 19, 1, 4])(
+  it.each([2, 1])(
     "takes them on his feet in game %i",
     async (seed) => {
       const seen = await checkShortChases(seed);
@@ -16,7 +18,7 @@ describe("whoever goes a few steps after a ball on the ground", () => {
   );
 
   it("covers first pickups and recoveries of a loose ball", () => {
-    expect(total.first).toBeGreaterThan(1);
-    expect(total.loose).toBeGreaterThan(1);
+    expect(total.first).toBeGreaterThanOrEqual(5);
+    expect(total.loose).toBeGreaterThanOrEqual(1);
   });
 });
