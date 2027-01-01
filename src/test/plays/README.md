@@ -8,6 +8,8 @@ The ones here were picked by eye for a reason, such as a runner who brakes twice
 
 - `<seed>-<pitch>.json`: the example teams with that seed, from after the pitch before it up to that pitch. `42-12.json` has all twelve pitches of its game. Seeds 28006 and 28018 are games of `majorsSchedule`. 37-81, 17-241, 5-288, 15-25 and 113-112 come from the physics before bodies had weight.
 - `exhibition-<pitch>.json`: the stock exhibition from `docs/qa-621.md`.
+- `drops-before-34.json` preserves the three earlier drops, including two scored as errors. Both sets run through the same glove closure checks.
+- `own-bag-before-34.json` keeps the packed plays 1/33, 1/63 and 2/291 from the previous unassisted outs. Use `filmSaved` for these, including the high catch before the turn in 1/63.
 - `room-at-bags.json`: five pitches of seed 37 with a fielder and a runner at the same base.
 - `low-catch-<seed>.json`: outfielders who catch the ball just above the grass, from games without the live physics (pitches 63, 62 and 157).
 - `overthrow.json`: a throw past first, seed 5, pitch 184, in calm weather.

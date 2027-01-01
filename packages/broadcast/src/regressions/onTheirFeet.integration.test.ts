@@ -11,6 +11,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { playEngineGame } from "@test/helpers/engineBroadcast";
 import { recordedPlay } from "@test/helpers/recordedGame";
 
+import earlierOuts from "../../../../src/test/plays/own-bag-before-34.json";
 import ownBag from "../../../../src/test/plays/saved/outs-at-his-own-bag.json";
 import { buildPlayScript } from "../timeline/buildScript";
 import { filmSaved } from "../timeline/filmSaved.testHelper";
@@ -40,6 +41,8 @@ const throws: { where: string; motion: string; crouched: boolean; low: number; r
 /** The catcher's throws back to the pitcher. */
 const lobs: { who: string; motion: string; runners: boolean; hips: number }[] = [];
 const unassisted: { where: string; toBag: number; offBag: number; fastest: number }[] = [];
+// Neighbouring pairs can contain the same play. Different games can reuse a sequence number.
+const measuredTurns = new WeakSet<PlayEvent>();
 const turns: { where: string; onBag: number; fastest: number; crossed: number }[] = [];
 
 /** Metres by which the right foot is to the left of the left one, and the way the hips face. */
@@ -75,7 +78,8 @@ const measureTurns = (script: PlayScript, track: ActorTrack): void => {
     )
       return;
     if (distance(sampleRoot(track, part.t0).at, FIRST) > 1.5) return;
-    if (turns.some(({ where }) => where.startsWith(`#${script.event.seq} `))) return;
+    if (measuredTurns.has(script.event)) return;
+    measuredTurns.add(script.event);
     const times = moments(thrownAt + 0.2, part.t0);
     const yaws = times.map((t) => hipsAt(track, t).yaw);
     // Side steps carry the body themselves: their path stands still, but he does not.
@@ -278,8 +282,15 @@ for (const seed of [6, 37]) {
   for (let part = 0; part < PARTS; part++)
     beforeAll(() => pairs.filter((_, i) => i % PARTS === part).forEach(watchPair));
 }
-beforeAll(() => {
-  for (const script of filmSaved(ownBag)) measureKept(script);
+beforeAll(async () => {
+  for (const script of [...filmSaved(ownBag), ...filmSaved(earlierOuts)]) measureKept(script);
+  // A throw from second and a throw across the diamond, independent of who covers in a new game.
+  for (const name of ["1-59", "10-177"]) {
+    const event = (await recordedPlay(name)).find(isThrownToFirst);
+    if (!event) throw Error(`Missing throw to first in ${name}`);
+    const script = draw(event, null);
+    script.actors.forEach((track) => measureTurns(script, track));
+  }
 });
 
 it("has everybody on their feet for a throw, but for the catcher's lob to the mound", () => {
