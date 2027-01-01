@@ -15,7 +15,7 @@ new code. Its [README](../packages/league/README.md) has the rules it keeps to.
 ├── .yarnrc.yml                     # Yarn Berry config (nodeLinker: node-modules)
 ├── .gitignore
 ├── .nvmrc                          # Node version: 24
-├── .prettierrc                     # Prettier config (double quotes, trailing commas, printWidth 100)
+├── prettier.config.mjs             # Shared BlipIt formatting rules
 ├── eslint.config.mjs               # ESLint flat config (TS + React + import-sort + Prettier + e2e overrides)
 ├── tsconfig.json                   # TypeScript config with path aliases (jsx: react-jsx)
 ├── vite.config.ts                  # Vite + Vitest config: React plugin, path aliases, vite-plugin-pwa, test section

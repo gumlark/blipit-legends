@@ -157,8 +157,7 @@ interface Drawn {
 }
 
 interface Fine {
-  sheet: Drawn;
-  threads: Drawn;
+  surfaces: Drawn[];
   meshes: Mesh[];
 }
 
@@ -285,12 +284,12 @@ const threadsAround = (u: number, up: number, [foot, top]: readonly [number, num
 };
 
 /** The big net, which gives way where a ball flies into it. */
-export const createCordNet = () => {
+export const createCordNet = (detail: "threads" | "sheet" = "threads") => {
   const texture = cordTexture();
   const material = sheer(texture, "#ffffff", 1);
   material.vertexColors = true;
   material.roughness = 1;
-  const cord = cordMaterial();
+  const cord = detail === "threads" ? cordMaterial() : null;
   const whole = sheets(
     NET_STRETCHES.map(({ from, to, foot }) => ({
       us: stops(from, to, 0.6),
@@ -351,21 +350,14 @@ export const createCordNet = () => {
 
     const sheet = sheets([{ us, ys }]);
     const picture = new Mesh(sheet.geometry, material);
-    const threads = threadsAround(u, at[1], [low, high]);
-    const woven = cordMesh(threads.points.length, threads.rows, cord);
-    const meshes = [picture, woven.mesh];
-    for (const mesh of meshes) {
-      mesh.renderOrder = 5;
-      // It moves out of the box that was worked out for it hanging still.
-      mesh.frustumCulled = false;
-      group.add(mesh);
-    }
-    fine = {
-      sheet: {
-        corners: ys.flatMap(
-          (y) =>
-          us.map((one) => cornerAt(one, y, (along, up) => shownAt(along, up) * (1 - threadsAt(along, up)))), // prettier-ignore
-        ),
+    // Only fade the sheet where the renderer can expand the separate cord
+    // vertices into thread-width strips. Both pictures follow the same knots.
+    const showSheet = cord
+      ? (along: number, up: number) => shownAt(along, up) * (1 - threadsAt(along, up))
+      : shownAt;
+    const surfaces: Drawn[] = [
+      {
+        corners: ys.flatMap((y) => us.map((one) => cornerAt(one, y, showSheet))),
         places: sheet.position.array as Float32Array,
         colors: sheet.color.array as Float32Array,
         moved: () => {
@@ -373,9 +365,24 @@ export const createCordNet = () => {
           sheet.geometry.computeVertexNormals();
         },
       },
-      threads: { ...woven, corners: threads.points.map(([one, y]) => cornerAt(one, y, threadsAt)) },
-      meshes,
-    };
+    ];
+    const meshes: Mesh[] = [picture];
+    if (cord) {
+      const threads = threadsAround(u, at[1], [low, high]);
+      const woven = cordMesh(threads.points.length, threads.rows, cord);
+      meshes.push(woven.mesh);
+      surfaces.push({
+        ...woven,
+        corners: threads.points.map(([one, y]) => cornerAt(one, y, threadsAt)),
+      });
+    }
+    for (const mesh of meshes) {
+      mesh.renderOrder = 5;
+      // It moves out of the box that was worked out for it hanging still.
+      mesh.frustumCulled = false;
+      group.add(mesh);
+    }
+    fine = { surfaces, meshes };
     for (let i = 0; i < whole.color.count; i++) {
       const flat = Math.hypot(places[3 * i]! - at[0], places[3 * i + 2]! - at[2]);
       const y = places[3 * i + 1]!;
@@ -429,12 +436,12 @@ export const createCordNet = () => {
       start(touch);
       shown = touch;
       const ready = swing?.of === touch && swing.net.ready ? swing.net : null;
-      woven = ready && weave(ready, [fine!.sheet, fine!.threads], touch);
+      woven = ready && weave(ready, fine!.surfaces, touch);
       touch.falls = ready?.falls;
       touch.known = ready?.known;
       touch.turns = ready?.turns;
     }
-    const all = [fine!.sheet, fine!.threads];
+    const all = fine!.surfaces;
     if (woven) woven.show(since);
     else for (const drawn of all) pushByFormula(touch, since, drawn);
     for (const drawn of all) drawn.moved();
@@ -451,7 +458,7 @@ export const createCordNet = () => {
       hangStill();
       whole.geometry.dispose();
       material.dispose();
-      cord.material.dispose();
+      cord?.material.dispose();
       texture.dispose();
     },
   };

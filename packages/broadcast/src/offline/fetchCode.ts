@@ -11,6 +11,9 @@ const codeIn = ({ files }: OfflineList, picture: boolean): string[] =>
   files
     .map((file) => file.path)
     .filter((path) => /^assets\/broadcast\/.*\.js$/.test(path))
+    // The optional renderer loads on selection. A missing GPU chunk must never
+    // block WebGL 2 or Radio. The explicit offline download still saves every file.
+    .filter((path) => !/^assets\/broadcast\/previewTV-[^/]+\.js$/.test(path))
     .filter((path) => picture || !PICTURE.test(path));
 
 const savedCode = async (): Promise<Set<string>> => {

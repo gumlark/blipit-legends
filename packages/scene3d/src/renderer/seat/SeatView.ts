@@ -41,7 +41,7 @@ export class SeatView {
   private view: SeatCamera | null = null;
   private listeners = new Set<() => void>();
   private still = false;
-  private covered = false;
+  private covered = 0;
   private disposed = false;
   private last = 0;
   private readonly usualNear: number;
@@ -93,10 +93,15 @@ export class SeatView {
     this.view?.setActive(active);
   }
 
-  setCovered(covered: boolean): void {
+  /** The lenses and the camera share the same opening above the seat picker. */
+  cover = (): number => this.covered;
+
+  setCovered = (covered: number): void => {
+    if (this.covered === covered) return;
     this.covered = covered;
     if (this.view) this.view.covered = covered;
-  }
+    this.listeners.forEach((listener) => listener());
+  };
 
   look(attention: Exclude<Attention, "own">): void {
     this.view?.look(attention);

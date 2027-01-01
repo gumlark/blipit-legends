@@ -1,3 +1,4 @@
+import { focusRing, insetFocusRing } from "@shared/utils/focusRing";
 import styled from "styled-components";
 
 // ── PlayerDetails styled-components ────────────────────────────────────────
@@ -24,6 +25,7 @@ export const DetailHeadingRow = styled.div`
 `;
 
 export const DetailToggle = styled.button`
+  ${focusRing}
   min-width: ${({ theme }) => theme.sizes.btnLg};
   min-height: ${({ theme }) => theme.sizes.btnLg};
   background: none;
@@ -77,6 +79,7 @@ export const StatValue = styled.div`
 // ── PlayerStatsPanel (index.tsx) styled-components ─────────────────────────
 
 export const ModeToggle = styled.button<{ $active?: boolean }>`
+  ${focusRing}
   min-height: ${({ theme }) => theme.sizes.btnLg};
   background: none;
   border: 1px solid
@@ -149,10 +152,7 @@ export const StatsTableTr = styled.tr<{ $selected?: boolean; $batting?: boolean 
     background: ${({ $selected, theme }) =>
       $selected ? theme.colors.bgPlayerHover : theme.colors.bgSubtle};
   }
-  &:focus-visible {
-    outline: 1px solid ${({ theme }) => theme.colors.textNav};
-    outline-offset: -1px;
-  }
+  ${insetFocusRing}
 `;
 
 /** Who made errors, under the batting table: "E: Carter 2, Henderson". */

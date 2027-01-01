@@ -54,8 +54,12 @@ describe("getting the 3D code before importing it", () => {
     expect(fetched).toEqual([LIST, at(CODE)]);
   });
 
-  it("leaves out the picture's code for radio", async () => {
-    const files = [CODE, PICTURE].map((path) => ({ path, bytes: 1, hash: "a" }));
+  it("skips WebGPU for ordinary TV and skips the stadium too for radio", async () => {
+    const files = [CODE, PICTURE, "assets/broadcast/previewTV-abc.js"].map((path) => ({
+      path,
+      bytes: 1,
+      hash: "a",
+    }));
     site.set(LIST, new Response(JSON.stringify({ files })));
     site.set(at(PICTURE), new Response("code"));
     await fetchCode({ picture: false });
@@ -75,7 +79,11 @@ describe("getting the 3D code before importing it", () => {
       await expect(fetchCode({ picture: true })).rejects.toThrow(TypeError);
       expect(fetched).toEqual([LIST]);
 
-      const files = [CODE, PICTURE].map((file) => ({ path: file, bytes: 1, hash: "a" }));
+      const files = [CODE, PICTURE, "assets/broadcast/previewTV-abc.js"].map((file) => ({
+        path: file,
+        bytes: 1,
+        hash: "a",
+      }));
       site.set(LIST, new Response(JSON.stringify({ files })));
       for (const file of files) site.set(at(file.path), new Response("code"));
       await fetchCode({ picture: true });
@@ -84,7 +92,11 @@ describe("getting the 3D code before importing it", () => {
   );
 
   it("requires the full saved picture list, but radio can use its own subset", async () => {
-    const files = [CODE, PICTURE].map((path) => ({ path, bytes: 1, hash: "a" }));
+    const files = [CODE, PICTURE, "assets/broadcast/previewTV-abc.js"].map((path) => ({
+      path,
+      bytes: 1,
+      hash: "a",
+    }));
     saved.set(MEDIA_CACHE, new Map([[LIST, JSON.stringify({ files })]]));
     const scripts = new Map([[at(CODE), "radio"]]);
     saved.set(CODE_CACHE, scripts);

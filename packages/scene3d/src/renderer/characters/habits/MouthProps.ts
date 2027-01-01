@@ -46,12 +46,8 @@ export class MouthProps {
   private readonly ball = new SphereGeometry(1, 20, 14);
   private readonly gum: Mesh<SphereGeometry, MeshStandardMaterial>;
   private readonly bits: Mesh<SphereGeometry, MeshStandardMaterial>[] = [];
-  private readonly wet = movesByItself(
-    new MeshStandardMaterial({ color: "#e9eef0", roughness: 0.12 }),
-  );
-  private readonly shell = movesByItself(
-    new MeshStandardMaterial({ color: "#5d554b", roughness: 0.8 }),
-  );
+  private readonly wet: MeshStandardMaterial;
+  private readonly shell: MeshStandardMaterial;
   private readonly from = new Vector3();
   private readonly ahead = new Vector3();
   private readonly side = new Vector3();
@@ -68,12 +64,12 @@ export class MouthProps {
     private readonly head: Bone,
     /** Between the lips, from the head joint. */
     private readonly lips: Vector3,
+    moving = movesByItself,
   ) {
+    this.wet = moving(new MeshStandardMaterial({ color: "#e9eef0", roughness: 0.12 }));
+    this.shell = moving(new MeshStandardMaterial({ color: "#5d554b", roughness: 0.8 }));
     const color = GUM[Math.floor(trait(id, "flavour") * GUM.length)];
-    this.gum = new Mesh(
-      this.ball,
-      movesByItself(new MeshStandardMaterial({ color, roughness: 0.28 })),
-    );
+    this.gum = new Mesh(this.ball, moving(new MeshStandardMaterial({ color, roughness: 0.28 })));
     this.gum.visible = false;
     this.gum.castShadow = true;
     head.add(this.gum);

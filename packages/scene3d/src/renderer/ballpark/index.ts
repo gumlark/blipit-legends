@@ -14,7 +14,7 @@ import { createFences } from "./fences";
 import { loadFieldLogos } from "./fieldLogos";
 import { createFlags } from "./flags";
 import { createGround } from "./ground";
-import { createLighting } from "./lighting";
+import { createLighting, type Lighting } from "./lighting";
 import { createGlass, createSurfaces } from "./materials";
 import { MeshBuilder } from "./meshBuilder";
 import { loadPhotos, type Photos } from "./photos";
@@ -22,7 +22,7 @@ import { createScoreboard } from "./scoreboard";
 import { createSeats } from "./seats";
 import { createSignSheet } from "./signs";
 import { type Atmosphere, ATMOSPHERES, createSky } from "./sky";
-import { createSurroundings } from "./surroundings";
+import { createSurroundings, type SurroundingMaterials } from "./surroundings";
 import { LAWNS } from "./turf";
 import { weathered } from "./weather";
 
@@ -39,9 +39,35 @@ const OVERHEAD = new OrthographicCamera(-250, 250, 250, -250, 1, 900);
 OVERHEAD.position.set(0, 450, -40);
 OVERHEAD.lookAt(0, 0, -40);
 
-export const createBallpark: CreateBallpark = async (options) => {
-  const { baseUrl, quality, renderer } = options;
-  const sharp = quality === "low" ? 2 : Math.min(16, renderer.capabilities.getMaxAnisotropy());
+type Supported = Parameters<CreateBallpark>[0];
+type Options =
+  | Supported
+  | (Omit<Supported, "renderer"> & {
+      drawing: {
+        lights: (sky: Texture | null, detail: Texture) => Lighting;
+        ground: NonNullable<Parameters<typeof createGround>[5]>;
+        plate: NonNullable<Parameters<typeof createGround>[6]>;
+        flags: NonNullable<Parameters<typeof createFlags>[3]>;
+        seat: () => NonNullable<Parameters<typeof createSeats>[3]>;
+        spectator: NonNullable<Parameters<typeof createCrowd>[0]["material"]>;
+        contact: () => Material;
+        stadium: SurroundingMaterials & {
+          surface: NonNullable<Parameters<typeof createSurfaces>[2]>;
+          glass: (lit: { value: number }) => Material;
+        };
+      };
+    });
+
+export const createBallpark: CreateBallpark = (options) => createPark(options);
+
+export async function createPark(options: Options): Promise<Ballpark> {
+  const { baseUrl, quality } = options;
+  const sharp =
+    quality === "low"
+      ? 2
+      : "drawing" in options
+        ? 8
+        : Math.min(16, options.renderer.capabilities.getMaxAnisotropy());
   const [library, photos, logos] = await Promise.all([
     loadCrowd(baseUrl, sharp),
     loadPhotos(baseUrl, sharp, options.timeOfDay),
@@ -60,10 +86,10 @@ export const createBallpark: CreateBallpark = async (options) => {
     dispose();
     throw error;
   }
-};
+}
 
 const assemble = async (
-  options: Parameters<CreateBallpark>[0],
+  options: Options,
   { library, photos, logos }: { library: CrowdLibrary; photos: Photos; logos: Texture },
   anisotropy: number,
   undo: (() => void)[],
@@ -77,22 +103,38 @@ const assemble = async (
   own(library);
   own(photos);
   own(logos);
-  const { scene, renderer, quality, timeOfDay, teams, identity } = options;
+  const { scene, quality, timeOfDay, teams, identity } = options;
   let weather: ParkWeather | null = options.weather ?? null;
   const atmosphere = weathered(ATMOSPHERES[timeOfDay], weather);
+  const drawing = "drawing" in options ? options.drawing : undefined;
   const design = designFor(identity, teams[1]);
   const detail = own(createDetailTexture(DETAIL_SIZE[quality]));
   detail.anisotropy = anisotropy;
 
   const root = new Group();
   root.name = "ballpark";
-  const { mesh: sky, light: lightSky } = createSky(detail, atmosphere, photos.sky);
-  own(sky.geometry);
-  own(sky.material as Material);
   const darkens = timeOfDay === "sunset";
-  const lighting = own(createLighting(scene, renderer, quality, atmosphere, sky, darkens));
+  let lighting: Lighting;
+  let lightSky: ((a: Atmosphere) => void) | undefined;
+  if ("drawing" in options) lighting = own(options.drawing.lights(photos.sky, detail));
+  else {
+    const { mesh: sky, light } = createSky(detail, atmosphere, photos.sky);
+    lightSky = light;
+    own(sky.geometry);
+    own(sky.material as Material);
+    root.add(sky);
+    lighting = own(createLighting(scene, options.renderer, quality, atmosphere, sky, darkens));
+  }
   const ground = own(
-    createGround(detail, { ...photos, logos }, design, quality !== "low", LAWNS[quality]),
+    createGround(
+      detail,
+      { ...photos, logos },
+      design,
+      quality !== "low",
+      drawing ? null : LAWNS[quality],
+      drawing?.ground,
+      drawing?.plate,
+    ),
   );
   const sheet = createSignSheet(design, quality !== "low");
   own(sheet.texture);
@@ -109,7 +151,9 @@ const assemble = async (
   const shelter = quality === "low" ? new MeshBuilder() : builders.masonry;
   const gloves: ShelfGlove[] = [];
   buildDugouts(teams, { ...builders, masonry: shelter, gloves }, design);
-  const fences = own(createFences(design, sheet, builders.painted, builders.metal));
+  const fences = own(
+    createFences(design, sheet, builders.painted, builders.metal, drawing ? "sheet" : "threads"),
+  );
   const neighbours = () => loadNeighbours(options.baseUrl, anisotropy);
   const crowd = own(
     createCrowd({
@@ -119,7 +163,8 @@ const assemble = async (
       teams,
       identity,
       attendance: options.attendance,
-      neighbours,
+      neighbours: drawing ? undefined : neighbours,
+      material: drawing?.spectator,
       light: atmosphere.stands,
     }),
   );
@@ -133,15 +178,23 @@ const assemble = async (
     }),
   );
   const around = own(
-    createSurroundings(design, atmosphere, detail, photos, builders, quality === "low" ? 0.55 : 1),
+    createSurroundings(
+      design,
+      atmosphere,
+      detail,
+      photos,
+      builders,
+      quality === "low" ? 0.55 : 1,
+      drawing?.stadium,
+    ),
   );
 
-  const flags = own(createFlags(design, teams[1], builders.metal));
+  const flags = own(createFlags(design, teams[1], builders.metal, drawing?.flags));
 
-  const surfaces = createSurfaces(detail, photos.concrete);
+  const surfaces = createSurfaces(detail, photos.concrete, drawing?.stadium.surface);
   Object.values(surfaces).forEach(own);
   const rooms = { value: 0 };
-  const glow = own(createGlass(rooms));
+  const glow = own((drawing?.stadium.glass ?? createGlass)(rooms));
   const structures = (["masonry", "painted", "metal"] as const).map((kind) => {
     const mesh = new Mesh(own(builders[kind].build()), surfaces[kind]);
     mesh.receiveShadow = true;
@@ -154,12 +207,11 @@ const assemble = async (
     structures.push(roof);
   }
   const windows = new Mesh(own(builders.glow.build()), glow);
-  const seats = own(createSeats(design, quality));
+  const seats = own(createSeats(design, quality, atmosphere.stands, drawing?.seat()));
 
-  const contacts = own(createContactLayer(scene, lighting));
-  own(createFineShadow(scene, lighting, quality === "low" ? 256 : 512));
+  const contacts = own(createContactLayer(scene, lighting, drawing?.contact()));
+  if (!drawing) own(createFineShadow(scene, lighting, quality === "low" ? 256 : 512));
   root.add(
-    sky,
     lighting.group,
     ground.group,
     fences.group,
@@ -174,7 +226,7 @@ const assemble = async (
   crowd.update(0, OVERHEAD);
   seats.update(OVERHEAD);
   const light = (now: Atmosphere): void => {
-    lightSky(now);
+    lightSky?.(now);
     lighting.light(now);
     around.light(now);
     seats.setLight(now.stands);

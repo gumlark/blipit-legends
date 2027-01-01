@@ -283,6 +283,7 @@ export const createFences = (
   sheet: SignSheet,
   painted: MeshBuilder,
   metal: MeshBuilder,
+  netDetail: Parameters<typeof createCordNet>[0] = "threads",
 ): Fences => {
   const line = fenceAt(Math.PI / 4);
   const [leftPen, rightPen] = [penEnds(0), penEnds(1)];
@@ -399,7 +400,7 @@ export const createFences = (
   boardMesh.receiveShadow = true;
   const turning = turningBoard(sheet, besidePlate, design.seed, boardMaterial);
 
-  const net = createCordNet();
+  const net = createCordNet(netDetail);
   const link = new MeshBuilder();
   for (const [a, b] of pens) {
     link.strip(span(a, b, 0, PEN_WALL), span(a, b, 0, FENCE_HEIGHT), "#ffffff", LINKS);

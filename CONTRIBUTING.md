@@ -211,7 +211,7 @@ The hook is `scripts/commit-checks.mjs`. What makes a test one or the other: [do
 
 ## Code style
 
-- ESLint v9 (flat config) + Prettier v3 enforce style automatically. Run `yarn lint:fix && yarn format` before committing.
+- ESLint 10 and Prettier 3 use the [shared BlipIt settings](docs/shared-config.md). Run `yarn lint:fix && yarn format` before committing.
 - Import order is enforced by `eslint-plugin-simple-import-sort`.
 - Target file length: ≤ 200 lines (≤ 100 lines ideal). Split larger files.
 - Seeded randomness: in `src/`, all `random()` calls go through `src/shared/utils/rng.ts`. `packages/engine` has its own `draw()`. Never call `Math.random()` in simulation code.

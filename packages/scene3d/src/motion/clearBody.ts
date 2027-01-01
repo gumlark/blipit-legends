@@ -125,17 +125,21 @@ interface Arm {
   pole: Vec3;
 }
 
+interface Geometry {
+  torso: Torso;
+  body: readonly Placed[];
+  hands: Partial<Record<Side, Vec3[]>>;
+}
+
 /** The nearest place for one arm where neither forearm nor hand is inside; null if it is fine. */
 const freeArm = (
   pose: BodyPose,
   side: Side,
   wear: HandWear,
-  torso: Torso,
-  body: readonly Placed[],
+  { torso, body, hands }: Geometry,
 ): Arm | null => {
   const left = side === "l";
   const handDirection = normalize(left ? pose.handDirL : pose.handDirR);
-  let points: Vec3[] | null = null;
   let wrist = left ? pose.handL : pose.handR;
   let pole = left ? pose.elbowL : pose.elbowR;
   for (let round = 0; round < ROUNDS; round++) {
@@ -176,7 +180,7 @@ const freeArm = (
     const middleOfHand = addScaled(end, handDirection, HAND_MIDDLE);
     const near = body.filter((part) => isNear(part, middleOfHand, HAND_RADIUS[wear] + HAND_MARGIN));
     if (near.length) {
-      points ??= handPoints(pose, side, wear);
+      const points = (hands[side] ??= handPoints(pose, side, wear));
       const palm = OUTLINE.hands[wear].solid.length;
       points.forEach((point, i) => {
         const finger = i >= palm;
@@ -227,11 +231,9 @@ const farEnough = (way: Vec3, arms: readonly Vec3[]): Vec3 => {
   return far > BEYOND ? addScaled(way, more, BEYOND / far) : out;
 };
 
-const shiftOnce = (pose: BodyPose, wearer: Clothed): ArmShift => {
-  const torso = solveTorso(pose, REST_SKELETON);
-  const body = placeBody(pose, torso, wearer.build, wearer.glove === "mitt");
-  const left = freeArm(pose, "l", wearOn(wearer, "l"), torso, body);
-  const right = freeArm(pose, "r", wearOn(wearer, "r"), torso, body);
+const shiftOnce = (pose: BodyPose, wearer: Clothed, geometry: Geometry): ArmShift => {
+  const left = freeArm(pose, "l", wearOn(wearer, "l"), geometry);
+  const right = freeArm(pose, "r", wearOn(wearer, "r"), geometry);
   if (!left && !right) return UNMOVED;
   const goL = left ? sub(left.wrist, pose.handL) : ORIGIN;
   const goR = right ? sub(right.wrist, pose.handR) : ORIGIN;
@@ -290,11 +292,16 @@ const AGAIN = 3;
  * the glove, may take it into the body: so where they got to is looked at again.
  */
 export const armShift = (pose: BodyPose, wearer: Clothed): ArmShift => {
-  const first = shiftOnce(pose, wearer);
+  // Only wrists and elbows change between passes. The torso and legs stay put.
+  const torso = solveTorso(pose, REST_SKELETON);
+  const body = placeBody(pose, torso, wearer.build, wearer.glove === "mitt");
+  // Grip and orientation stay fixed too. Hand points are relative to the moving wrist.
+  const geometry: Geometry = { torso, body, hands: {} };
+  const first = shiftOnce(pose, wearer, geometry);
   if (first === UNMOVED || !pose.inGlove) return first;
   let moved = shiftArms(pose, first);
   for (let round = 0; round < AGAIN; round++) {
-    const more = shiftOnce(moved, wearer);
+    const more = shiftOnce(moved, wearer, geometry);
     if (more === UNMOVED) break;
     moved = shiftArms(moved, more);
   }

@@ -2,11 +2,10 @@ import type { PerspectiveCamera } from "three";
 
 import type { Vec3 } from "../../field/geometry";
 import type { Seat } from "../ballpark/stands";
-import { ask, type CloseUp, magnified, sway, usesGlasses } from "./closeUp";
+import { ask, clearHeight, type CloseUp, magnified, sway, usesGlasses } from "./closeUp";
 import type { Attention, Gaze } from "./gaze";
 import {
   aboveCover,
-  aboveCoverInGlasses,
   awaitPitch,
   BATTER,
   catchUp,
@@ -24,9 +23,7 @@ import { eyeAt, SCREEN } from "./seats";
 
 /** How far a head can tip. */
 const PITCH = { down: -1.1, up: 0.9 };
-const ROUND = 0.9;
-/** On stages up to this wide, a panel lies over the lower half (`cq.narrow`). */
-const NARROW = 640;
+const BINOCULAR_WIDTH = 0.9;
 const KEYS_HELP =
   "Your view of the ballpark. Arrow keys look around. Plus leans in, then raises binoculars, and minus puts them down. Home goes back to the play.";
 
@@ -46,13 +43,13 @@ export class SeatCamera {
   private readonly controls: LookControls;
   /** False while the television cameras have the picture, as in a replay. */
   private active = true;
-  /** A panel is open, which on a narrow stage covers the lower half of the picture. */
-  covered = false;
+  /** Fraction of the picture covered from below by the seat picker. */
+  covered = 0;
   attention: Attention = "play";
 
   constructor(
     private readonly camera: PerspectiveCamera,
-    private readonly canvas: HTMLCanvasElement,
+    canvas: HTMLCanvasElement,
     /** They look at something else, or raised or lowered their binoculars. */
     private readonly onChange: () => void,
     public still: boolean,
@@ -100,8 +97,12 @@ export class SeatCamera {
   update(ball: Vec3 | null, dt: number, running = false): void {
     const { aspect } = this.camera;
     const { zoom, glasses } = this;
-    /** Binoculars show a circle, however wide the picture is. */
-    const seen = glasses ? Math.min(aspect, ROUND) : aspect;
+    const room = 1 - this.covered;
+    const framing = {
+      aspect: glasses ? Math.min(aspect, BINOCULAR_WIDTH * room) : aspect,
+      clearHeight: glasses ? clearHeight(aspect, room) : 1,
+      zoom,
+    };
     const usual = lensFor(this.eye, aspect, 1);
     let wanted = { gaze: this.gaze, fov: glasses ? this.lens : Math.max(usual, LOOKING_ROUND) };
     if (this.attention === "screen") {
@@ -112,35 +113,35 @@ export class SeatCamera {
     } else if (this.attention === "play")
       wanted =
         ball && !this.still
-          ? followBall(this.eye, ball, { fov: usual, aspect: seen, zoom })
+          ? followBall(this.eye, ball, { ...framing, fov: usual })
           : awaitPitch(this.eye, { aspect, zoom });
     // They are raised to see the batter up close, and hold little else.
     if (glasses && this.attention === "play" && (!ball || this.still))
       wanted.gaze = gazeAt(this.eye, BATTER);
     // With motion turned off the view holds still, so it has to suit the pitch and the play.
     if (this.attention === "play" && (this.still || running)) wanted.fov = usual;
-    if (this.covered && this.canvas.clientWidth <= NARROW)
-      wanted.gaze = (glasses ? aboveCoverInGlasses : aboveCover)(wanted.gaze, {
-        fov: wanted.fov,
-        aspect,
-        zoom,
-      });
+    if (this.covered && !glasses)
+      wanted.gaze = aboveCover(wanted.gaze, { ...framing, fov: wanted.fov });
     const atOnce = this.jump || this.still;
     if (this.attention !== "own")
       this.gaze = atOnce ? wanted.gaze : drift(this.gaze, wanted.gaze, dt);
     this.lens = atOnce ? wanted.fov : ease(this.lens, wanted.fov, dt);
     if (ball && !atOnce && this.attention === "play")
-      this.gaze = catchUp(this.eye, this.gaze, ball, { fov: this.lens, aspect: seen, zoom, dt });
+      this.gaze = catchUp(this.eye, this.gaze, ball, { ...framing, fov: this.lens, dt });
     this.jump = false;
     this.held = this.glasses && !this.still ? this.held + dt : 0;
     const hands = this.held ? sway(this.held, zoom) : { yaw: 0, pitch: 0 };
     const yaw = this.gaze.yaw + hands.yaw;
-    const pitch = this.gaze.pitch + hands.pitch;
+    const fov = zoomed(this.lens, zoom);
+    // The opening's centre is raised by half the covered pixels. Apply that shift
+    // with the current lens after tracking, so following the ball cannot undo it.
+    const lift =
+      glasses && this.covered ? Math.atan(this.covered * Math.tan((fov * Math.PI) / 360)) : 0;
+    const pitch = this.gaze.pitch + hands.pitch - lift;
     const [x, y, z] = this.eye;
     const flat = Math.cos(pitch);
     this.camera.position.set(x, y, z);
     this.camera.lookAt(x + Math.sin(yaw) * flat, y + Math.sin(pitch), z + Math.cos(yaw) * flat);
-    const fov = zoomed(this.lens, this.zoom);
     if (this.camera.fov === fov) return;
     this.camera.fov = fov;
     this.camera.updateProjectionMatrix();
