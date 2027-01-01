@@ -129,8 +129,29 @@ describe("WorkerPlanner and the page", () => {
       const falls = fallen(frame.script).map((actor) => actor.knockedDown![0]);
       expect(falls).toHaveLength(2);
       for (const down of falls) expect(down.frames).toBeUndefined();
+      // The field diagram may be showing an earlier play when the scene arrives.
+      const earlier = await planner.plan(event, { ...options, drawsPlayers: false });
+      const [begin, end] = earlier!.highlight;
+      live.playClips(
+        [{ script: earlier!, from: begin, to: end, rate: 0.5, look: "replay" }],
+        "auto",
+      );
+      live.seekReplay(0.4);
+      const clipTime = live.frame()!.time;
+      const replayFalls = fallen(earlier!).map((actor) => actor.knockedDown![0]);
+      expect(replayFalls).toHaveLength(2);
+      expect(earlier).not.toBe(frame.script);
+      for (const down of replayFalls) expect(down.frames).toBeUndefined();
       drawing = true;
       live.prepareForTV();
+      expect(live.frame()!.script).toBe(earlier);
+      expect(live.frame()!.time).toBe(clipTime);
+      const replayFrames = replayFalls.map((down) => down.frames);
+      expect(replayFrames).toEqual(fallen(local).map((actor) => actor.knockedDown![0].frames));
+      live.seekReplay(0.6);
+      replayFalls.forEach((down, i) => expect(down.frames).toBe(replayFrames[i]));
+      live.endReplay();
+      expect(live.frame()!.script).toBe(frame.script);
       const frames = falls.map((down) => down.frames);
       expect(frames).toEqual(fallen(local).map((actor) => actor.knockedDown![0].frames));
       live.prepareForTV();
