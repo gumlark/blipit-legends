@@ -71,6 +71,9 @@ export interface Weather {
 export interface Setup {
   gameId: string;
   seed: number;
+  /** Practice starts a fresh game for each delivery, but keeps one outing per pitcher.
+   * In a regular game the game seed defines the outing. */
+  pitcherFormSeed?: number;
   teams: readonly [TeamSheet, TeamSheet];
   rules: Rules;
   /** Absent means an average umpire. */

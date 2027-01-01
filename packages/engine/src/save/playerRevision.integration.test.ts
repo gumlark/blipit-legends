@@ -41,3 +41,24 @@ it.each([
     advance(opened.running.game, { until: "pitch" }),
   );
 });
+
+it("retains an explicit outing at seed zero and uses the game seed by default", () => {
+  const setup = testSetup(37);
+  const ordinary = startRunning(createGame(setup));
+  const make = (pitcherFormSeed: number) => startRunning(createGame({ ...setup, pitcherFormSeed }));
+  const pitch = ({ game }: typeof ordinary) => advance(game, { until: "pitch" }).events;
+  expect(saveGame(ordinary).setup).not.toHaveProperty("pitcherFormSeed");
+  expect(pitch(ordinary)).toEqual(pitch(make(setup.seed)));
+
+  const outing = make(0);
+  expect(pitch(outing)).not.toEqual(pitch(ordinary));
+  const saved = saveGame(outing);
+  const reopened = openSaved(JSON.parse(JSON.stringify(saved)));
+  if (!reopened.ok) throw new Error(reopened.why);
+  expect(reopened.running.game.setup.pitcherFormSeed).toBe(0);
+  expect(pitch(reopened.running)).toEqual(pitch(outing));
+  expect(openSaved({ ...saved, setup: { ...saved.setup, pitcherFormSeed: null } })).toEqual({
+    ok: false,
+    why: "damaged",
+  });
+});

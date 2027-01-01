@@ -147,7 +147,7 @@ export const deliver = (work: Work, { plan }: At<"delivery">, physics?: BatPhysi
   const batter = batterNow(game);
   const team = game.now.teams[fielding(game)];
   const fresh = freshness(team, pitcher.ratings.stamina) * pitcherShape(pitcher);
-  const today = pitchingToday(game.setup.seed, pitcher);
+  const today = pitchingToday(game.setup.pitcherFormSeed ?? game.setup.seed, pitcher);
   const looks = looksAtPitcher(team, batter.id);
   const eye = batterRatings(game);
   // His own arm throws it: release, speed and spin come from the forces that were worked out for it.

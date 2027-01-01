@@ -390,6 +390,7 @@ const isWhole = ({ setup, snapshot, book, current }: SavedGame): boolean => {
     (setup.weather?.park?.turf === undefined ||
       ["grass", "synthetic"].includes(setup.weather.park.turf)) &&
     setup.teams.every((sheet) => sheetProblem(sheet) === null) &&
+    (setup.pitcherFormSeed === undefined || Number.isSafeInteger(setup.pitcherFormSeed)) &&
     [setup.seed, setup.rules.innings, now.inning, now.pitchNo].every(Number.isFinite) &&
     now.teams.length === 2 &&
     now.teams.every(isWholeTeam) &&

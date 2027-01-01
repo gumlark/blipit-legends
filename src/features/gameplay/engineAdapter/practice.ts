@@ -88,6 +88,8 @@ export const practiceGame = (
   const physics = loaded && alone(loaded);
   const ready = (number: number) => {
     const session = start(teams, seed + number);
+    // Only the delivery varies with the pitch number. Each pitcher keeps the same form.
+    session.running.game.setup.pitcherFormSeed = seed;
     const orders = seatsOf(session.view).map((seat) => ({ do: "takeSeat", seat }) as const);
     const seated = advance(session.running.game, { orders, until: "now", physics });
     const asked = after(seated, advance(seated.game, { until: "pitch", physics }));
