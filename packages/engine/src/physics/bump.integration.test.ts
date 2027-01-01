@@ -3,8 +3,8 @@ import R from "@dimforge/rapier3d-compat";
 import { beforeAll, expect, it } from "vitest";
 
 import type { FielderNow, RunnerNow } from "../contract";
-import { bump, trunkOf } from "./bump";
-import { onPath } from "./field";
+import { bump, headingOf, trunkOf } from "./bump";
+import { LEG, onPath } from "./field";
 
 beforeAll(async () => {
   await R.init();
@@ -50,6 +50,52 @@ it.each([0.38, 0.42])("uses the swept approach for fielders passing %f m apart",
       0.08, 8, 0, -0.08, -8, 0,
     ]);
   }
+});
+
+it.each([0.397, 0.401])("checks the final stride before a plant, with %f m clearance", (gap) => {
+  const before = 2 * LEG - 0.11;
+  const [x, z] = onPath(before + 0.055);
+  const [ux, uz] = headingOf(before);
+  const f: FielderNow = {
+    id: "SS",
+    spot: "SS",
+    x: x - uz * gap,
+    z: z + ux * gap,
+    vx: 0,
+    vz: 0,
+    speed: 8,
+    arm: 34,
+    ran: 0,
+    busyUntil: 0,
+    lunge: null,
+  };
+  const r: RunnerNow = {
+    id: "R",
+    from: 1,
+    touched: 1,
+    along: 2 * LEG,
+    pace: 8,
+    speed: 8,
+    starts: 0,
+    mustReturn: false,
+    done: null,
+  };
+  const arriving = {
+    who: r,
+    trunk: trunkOf(),
+    before,
+    start: onPath(before),
+    movingUntil: (0.11 / 8) * 50,
+  };
+  const hits = bump(
+    { jostle: (people, seconds) => jostle(R, people, seconds) },
+    [{ who: f, trunk: trunkOf() }, arriving],
+    () => true,
+  );
+  expect(hits.map((h) => h.who.id)).toEqual(gap < 0.4 ? ["SS", "R"] : []);
+  expect(r.along).toBe(2 * LEG);
+  if (gap < 0.4) expect(Math.hypot(f.vx, f.vz)).toBeGreaterThan(0);
+  else expect(r.aside).toBeUndefined();
 });
 
 // A wider runner starts compressing the soft layer sooner. Compare the first
@@ -115,4 +161,26 @@ it.each(["mass only", "mass and width"])("the heavy runner loses less speed with
   const light = meet(70);
   if (which === "mass only") expect(heavy.pace).toBeGreaterThan(light.pace);
   expect(heavy.exitSpeed).toBeGreaterThan(light.exitSpeed);
+});
+
+it("includes a stationary neighbour reached by a secondary impact", () => {
+  const trio = [0.08, 0.44, 0.840001].map((x, i) => ({
+    who: {
+      id: "f" + i,
+      spot: "LF" as const,
+      x,
+      z: -50,
+      vx: i === 0 ? 8 : 0,
+      vz: 0,
+      speed: 8,
+      arm: 34,
+      ran: 0,
+      busyUntil: 0,
+      lunge: null,
+    },
+    trunk: { core: 0.17, soft: 0.03, mass: 84 },
+  }));
+  const hits = bump({ jostle: (people, seconds) => jostle(R, people, seconds) }, trio, () => false);
+  expect(hits.some((h) => h.who.id === "f2" && h.by === "f1")).toBe(true);
+  expect(trio[2]!.who.vx).toBeGreaterThan(0);
 });

@@ -32,7 +32,12 @@ export const trunkOf = (fit: BodyMeasurements = {}): Trunk => {
   const size = (fit.heightCm ?? 183) / 183;
   const mass = fit.weightKg ?? 84;
   const width = clamp(Math.sqrt(mass / 84 / size), 0.8 * size, 1.25 * size);
-  return { mass, core: CORE * width, soft: SOFT * width + BELLY * (fit.softness ?? 0) };
+  const softness = fit.softness ?? 0;
+  return {
+    mass,
+    core: CORE * width,
+    soft: SOFT * width + BELLY * (Number.isFinite(softness) ? softness : 0),
+  };
 };
 
 /** Where a runner is: on the base path, or as far beside it as he stepped or was pushed. */
@@ -107,7 +112,9 @@ export const sidestep = (r: RunnerNow, inTheWay: readonly FielderNow[]): void =>
   else r.aside = { x, z, vx, vz };
 };
 
-type Person = { who: FielderNow; trunk: Trunk } | { who: RunnerNow; trunk: Trunk; before: number };
+type Person =
+  | { who: FielderNow; trunk: Trunk }
+  | { who: RunnerNow; trunk: Trunk; before: number; start?: GroundSpot; movingUntil?: number };
 /** Somebody who was pushed in this tick, by how many m/s, and who did it. */
 export interface Bump {
   who: FielderNow | RunnerNow;
@@ -131,8 +138,17 @@ export const bump = (
     (p): GroundSpot => (isRunner(p) ? runnerSpot(p.who) : [p.who.x, p.who.z]),
   );
   const wide = people.map(({ trunk }) => trunk.core + trunk.soft);
-  const motion = people.map((p): GroundSpot => {
+  // A planted runner still had an approach. Use the measured pre-step
+  // position and the portion of the tick spent moving, including a sidestep.
+  const span = people.map((p) =>
+    isRunner(p) && p.start && p.movingUntil ? clamp(p.movingUntil, 0, 1) : 1,
+  );
+  const motion = people.map((p, i): GroundSpot => {
     if (!isRunner(p)) return [p.who.vx, p.who.vz];
+    if (p.start) {
+      const scale = TICKS / span[i]!;
+      return [(spots[i]![0] - p.start[0]) * scale, (spots[i]![1] - p.start[1]) * scale];
+    }
     const [ux, uz] = headingOf(p.before);
     const pace = settled(p.who) ? 0 : p.who.pace;
     return [ux * pace + (p.who.aside?.vx ?? 0), uz * pace + (p.who.aside?.vz ?? 0)];
@@ -143,6 +159,12 @@ export const bump = (
   const closeDuringTick = (a: number, b: number) => {
     const dx = spots[a]![0] - spots[b]![0];
     const dz = spots[a]![1] - spots[b]![1];
+    // With two different stopping times the relative path has a corner.
+    // Cull only beyond the distance both can travel. Rapier checks each leg.
+    if (span[a] !== 1 || span[b] !== 1) {
+      const travel = (hypot(...motion[a]!) * span[a]! + hypot(...motion[b]!) * span[b]!) / TICKS;
+      return hypot(dx, dz) <= wide[a]! + wide[b]! + travel;
+    }
     const vx = motion[a]![0] - motion[b]![0];
     const vz = motion[a]![1] - motion[b]![1];
     const square = vx * vx + vz * vz;
@@ -162,13 +184,24 @@ export const bump = (
         if (closeDuringTick(a, b)) group.push(b);
       }
     if (group.length < 2) continue;
+    // The first collision may send an initially stationary player into
+    // another. Include the nearby chain once a real sweep needs a solve.
+    // The same broad phase as anyNear keeps distant players out. Rapier
+    // decides if a second contact and any impulse actually occur.
+    for (const a of group)
+      for (let b = 0; b < people.length; b++) {
+        if (done.has(b) || group.includes(b) || (isRunner(people[a]!) && isRunner(people[b]!)))
+          continue;
+        const [x, z] = spots[a]!;
+        if (hypot(x - spots[b]![0], z - spots[b]![1]) < FAR) group.push(b);
+      }
     group.sort((a, b) => a - b);
     for (const g of group) done.add(g);
     const velocities = group.map((g) => motion[g]!);
     const starts = group.map(
       (g, k): GroundSpot => [
-        spots[g]![0] - velocities[k]![0] / TICKS,
-        spots[g]![1] - velocities[k]![1] / TICKS,
+        spots[g]![0] - (velocities[k]![0] * span[g]!) / TICKS,
+        spots[g]![1] - (velocities[k]![1] * span[g]!) / TICKS,
       ],
     );
     const after = physics.jostle(
@@ -176,6 +209,7 @@ export const bump = (
         ...people[g]!.trunk,
         at: starts[k]!,
         velocity: velocities[k]!,
+        ...(span[g]! < 1 && { plant: span[g]! / TICKS }),
         wall: isRunner(people[g]!) ? undefined : wallForContact(spots[g]!, park),
       })),
       1 / TICKS,
@@ -202,7 +236,8 @@ export const bump = (
       if (!settled(r)) {
         const leg = Math.floor(p.before / LEG) * LEG;
         const gone = (at[0] - starts[k]![0]) * ux + (at[1] - starts[k]![1]) * uz;
-        r.along = clamp(p.before + gone, Math.max(leg, r.touched * LEG), leg + LEG - 0.001);
+        const backTo = r.mustReturn ? r.from : r.touched;
+        r.along = clamp(p.before + gone, Math.max(leg, backTo * LEG), leg + LEG - 0.001);
         r.pace = clamp(vx * ux + vz * uz, -r.speed, r.speed);
       }
       const line = onPath(Math.min(r.along, 4 * LEG));
