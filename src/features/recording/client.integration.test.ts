@@ -175,11 +175,12 @@ it("uses one SDK for templated visits, exits, errors, recording and numeric Web 
   expect(deadClick("new-game-back-home-button")).toBeNull();
   expect(deadClick("team-name-input")).toBeNull();
   const browserId = "01a29f87-3900-7c18-a214-dc5db859a1bf";
-  Object.assign(report, { answer: "yes", tabId: browserId });
+  Object.assign(report, { answer: "yes", tabId: browserId, browserProfileId: () => browserId });
   expect(await startRecording(report)).toBe(true);
   expect(sdk.config.disable_session_recording).toBe(false);
   expect(beacon).toHaveBeenCalledTimes(8);
   expect(sdk.get_distinct_id()).toBe(browserId);
+  expect(sdk.config.person_profiles).toBe("always");
   // A rejected beacon falls back to fetch. Neither a failure before opt-out nor
   // one still in flight at opt-out should be retried when the page closes.
   const late = Promise.withResolvers<Response>();
@@ -195,6 +196,8 @@ it("uses one SDK for templated visits, exits, errors, recording and numeric Web 
   for (const [url] of fetch.mock.calls) expect(new URL(url).origin).toBe(server);
   report.answer = "off";
   report.onForget!();
+  expect(sdk.config.person_profiles).toBe("never");
+  expect(sdk.get_distinct_id()).not.toBe(browserId);
   late.resolve(new Response("{}", { status: 503 }));
   await new Promise((resolve) => setTimeout(resolve, 0));
   expect(deadClick("home-leagues-button")).toBeNull();

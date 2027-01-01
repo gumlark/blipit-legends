@@ -92,7 +92,7 @@ In Classic, the pitch waits for the voices. Allow at least 18 pitches without a 
 conversation before starting another between pitches. Short comments on the game can still
 come sooner. The 3D broadcast keeps its three-pitch gap.
 
-Check [the recording guide](../../scripts/broadcast/voices/recorded/README.md) before making takes.
+Check [the recording guide](https://github.com/gumlark/blipit-core/tree/03b5161d5c4f67b1e2ff431513208e741d8e263f/packages/voices/recorded/baseball) before making takes.
 The manifest counts installed performances. A writer test with a simulated recording only checks
 selection and timing. Run `src/booth/writer/analysis.test.ts` for both styles, then check real
 playback with the installed pack, an older pack and a cold offline start. Let a live pitch

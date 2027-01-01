@@ -2,6 +2,10 @@
 
 Every release of BlipIt Baseball Legends, newest first. Releases began in December 2026.
 
+## 4.4.1
+
+- If you say OK, Legends groups visits from this browser on both game addresses. Change your answer in Settings to stop and request profile removal.
+
 ## 4.4.0
 
 - In 3D, runners scuff the foul lines, wear away patches of the running lane and dig up dirt around the bases.

@@ -1,3 +1,4 @@
+import { chooserDisclosed } from "./profiles";
 import { DAY_MS, newId, VISITOR } from "./storage";
 import type { Answer } from "./types";
 
@@ -7,9 +8,12 @@ import type { Answer } from "./types";
  */
 export interface Choice {
   answer: Answer;
+  offline?: true;
+  revision?: number;
   at: number;
 }
 
+const OFFLINE_DEFAULT_FROM = Date.UTC(2026, 11, 31);
 const ANSWER = "blipit_player";
 const PLAYER = "blipit_id";
 /** A yes or a no lasts this long from the day it was given. Visits don't extend it. */
@@ -53,9 +57,21 @@ const writeCookie = (win: Window, name: string, value: string, lastsMs: number):
 
 export const readChoice = (win: Window): Choice | undefined => {
   try {
-    const { a, at } = JSON.parse(decodeURIComponent(readCookie(win, ANSWER)!));
+    const { a, at, offline, revision } = JSON.parse(decodeURIComponent(readCookie(win, ANSWER)!));
     if (a === "off") return { answer: a, at: Date.now() };
-    if ((a === "yes" || a === "no") && validAge(at)) return { answer: a, at };
+    if ((a === "yes" || a === "no") && validAge(at))
+      return {
+        answer: a,
+        at,
+        // A valid OK issued before the switch has neither field. Never default a malformed change to on.
+        ...(a === "yes" &&
+          at >= OFFLINE_DEFAULT_FROM &&
+          revision === undefined &&
+          offline === undefined && { revision: 1, offline: true as const }),
+        ...(a === "yes" &&
+          Number.isSafeInteger(revision) &&
+          revision > 0 && { revision, ...(offline === 1 && { offline: true as const }) }),
+      };
   } catch {
     /* No answer yet, or a damaged one. */
   }
@@ -67,11 +83,23 @@ export const readId = (win: Window): string | undefined => {
 };
 
 /** Only a yes has an ID: any other answer deletes it. */
-export const writeChoice = (win: Window, { answer, at }: Choice): void => {
+export const writeChoice = (win: Window, { answer, at, offline, revision }: Choice): void => {
   // The day only: a time to the millisecond would nearly single out a player who declined.
   const day = answer === "off" ? undefined : Math.floor(at / DAY_MS) * DAY_MS;
   const lasts = day === undefined ? OFF_LASTS_MS : day + ANSWER_LASTS_MS - Date.now();
-  writeCookie(win, ANSWER, encodeURIComponent(JSON.stringify({ a: answer, at: day })), lasts);
+  writeCookie(
+    win,
+    ANSWER,
+    encodeURIComponent(
+      JSON.stringify({
+        a: answer,
+        at: day,
+        ...(answer === "yes" && revision && { revision, ...(offline && { offline: 1 }) }),
+        ...(answer === "yes" && chooserDisclosed() && { chooser: 1 }),
+      }),
+    ),
+    lasts,
+  );
   if (answer !== "yes") forgetId(win);
 };
 

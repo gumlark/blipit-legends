@@ -6,6 +6,7 @@
     "deploymentEnabled": {
       "**": false,
       "master": true,
+      "next": true,
       "production": true,
       "preview/**": true
     }

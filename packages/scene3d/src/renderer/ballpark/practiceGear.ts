@@ -1,11 +1,12 @@
-import { type BufferAttribute, type BufferGeometry, Color, ConeGeometry, Group, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, Quaternion, Vector3 } from "three"; // prettier-ignore
+import { type BufferAttribute, Color, ConeGeometry, Group, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, Quaternion, Vector3 } from "three"; // prettier-ignore
 
 import { BASKET, basketSpot, type LooseBall } from "../../field/ballBasket";
 import type { Vec3 } from "../../field/geometry";
-import { CAGE, NET, type NetHit, openSide, pushedBy, SCREEN } from "../../field/practiceNets";
+import { CAGE, openSide, SCREEN } from "../../field/practiceNets";
 import { baseballMaterial, baseballShape } from "../scene/baseball";
 import { meshTexture } from "./fences";
 import { MeshBuilder, type Point } from "./meshBuilder";
+import { practiceBulge, type PracticeTouch } from "./practiceBulge";
 import { sheer } from "./sheer";
 import { createTimingFrame, type ZoneHelp } from "./timingFrame";
 
@@ -15,7 +16,7 @@ export interface PracticeGear {
   /** Leaves a cone where a ball came down. The longest one stands out until a longer one. */
   mark(at: Vec3, isLongest: boolean): void;
   /** Pushes the net out where a ball flew into it, `since` seconds ago. */
-  push(hit: Pick<NetHit, "at" | "way"> | null, since: number): void;
+  push(hit: PracticeTouch | null, since: number): void;
   /** The balls for the pitcher, in the basket or on their way there. */
   fill(balls: readonly LooseBall[]): void;
   /** Shows the strike zone and when to swing, or neither. */
@@ -139,37 +140,6 @@ const createBalls = () => {
   };
 };
 
-/** Metres around a ball in which the net goes with it. */
-const BULGE = 0.45;
-
-/** Moves the corners of the net's pieces out and back. */
-const createBulge = (geometry: BufferGeometry) => {
-  const position = geometry.getAttribute("position") as BufferAttribute;
-  const still = Float32Array.from(position.array);
-  let isStill = true;
-  return (hit: Pick<NetHit, "at" | "way"> | null, since: number): void => {
-    const depth = hit && since < NET.still ? pushedBy(since) : 0;
-    if (!hit || depth === 0) {
-      if (isStill) return;
-      position.array.set(still);
-      position.needsUpdate = true;
-      isStill = true;
-      return;
-    }
-    const { at, way } = hit;
-    const axis = way.findIndex((v) => v !== 0) as 0 | 1 | 2;
-    for (let i = 0; i < still.length; i += 3) {
-      const off = [0, 1, 2].map((n) => still[i + n]! - at[n]!);
-      const away = Math.hypot(...off);
-      if (away > BULGE * 3 || Math.abs(off[axis]!) > 0.02) continue;
-      position.array[i + axis] =
-        still[i + axis]! + way[axis] * depth * Math.exp(-((away / BULGE) ** 2));
-    }
-    position.needsUpdate = true;
-    isStill = false;
-  };
-};
-
 const CONE = { radius: 0.24, height: 0.5, longest: 1.7 } as const;
 /** The oldest cones make way. */
 const MOST_CONES = 60;
@@ -221,6 +191,8 @@ export const createPracticeGear = (arm: "L" | "R"): PracticeGear => {
   frame.castShadow = frame.receiveShadow = true;
   const sheet = new Mesh(net.build(), netting);
   sheet.renderOrder = 5;
+  const position = sheet.geometry.getAttribute("position") as BufferAttribute;
+  const bulge = practiceBulge(position.array as Float32Array, arm);
   const group = new Group();
   const { cones, mark, dispose } = createCones();
   const pile = createBalls();
@@ -231,7 +203,9 @@ export const createPracticeGear = (arm: "L" | "R"): PracticeGear => {
     mark,
     fill: pile.fill,
     help: timing.help,
-    push: createBulge(sheet.geometry),
+    push(hit, since) {
+      if (bulge(hit, since)) position.needsUpdate = true;
+    },
     dispose: () => {
       dispose();
       pile.dispose();

@@ -575,12 +575,14 @@ export type Call = "ball" | "calledStrike" | "swingingStrike" | "foul" | "inPlay
 
 /** A swing the batter tried to hold up, and what the umpires made of it. */
 export interface CheckedSwing {
-  /** How far the bat came around, from 0 to 1. Past a half it is a swing. */
+  /** How far the bat came around, from 0 to 1. A proxy for intent, not a rulebook threshold. */
   reach: number;
   /** What was ruled, right or wrong. */
   went: boolean;
-  /** Who ruled on it. The plate umpire asks down the line when it is close. */
+  /** Who made the final judgment. */
   by: "plate" | "first" | "third";
+  /** Present on new referrals. The answer is by/went above. */
+  appeal?: { initial: "ball"; requestedBy: "catcher" | "manager"; via: "plate" };
 }
 
 /** What is worth keeping of a live play once it is over. */

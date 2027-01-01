@@ -12,7 +12,7 @@
 #   Its own pull request may then show as closed, so check the files on master.
 # Draft or ready changes often; GitHub has the latest state of each pull request.
 generated: "2026-05-11T18:47:41.946Z"
-last_updated: "2026-12-31T17:44:00.000Z"
+last_updated: "2026-12-31T20:19:45.000Z"
 project: blipit-legends
 project_key: BL
 tracking_system: github
@@ -1199,7 +1199,7 @@ development_status:
   18-57-the-hand-makes-the-pitch:
     status: in-progress
     priority: P1
-    description: "Story 18.57: Live with 4.0.0 in games and in practice (PRs 814, 867, 869, 887). Left: about 10 percent more spin on slider and curveball from the throw itself, and each pitcher along his own delivery"
+    description: "Story 18.57: Live with 4.0.0 in games and in practice (PRs 814, 867, 869, 887). Left: about 10 percent more spin on slider and curveball from the throw itself, and each pitcher along his own delivery. Investigate the arm snap at release in 4.4.0 (1018/278 and pitching-styles). See the-throw.md under 18.57."
 
   18-58-one-hand-for-pitches-throws-the-bat-and-the-glove:
     status: in-progress
