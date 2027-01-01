@@ -17,7 +17,7 @@
   "scripts": {
     "build": "yarn build:help && vite build",
     "build:help": "astro build --root help-site --silent && node scripts/check-help-links.mjs",
-    "vercel-build": "(yarn voices:build || echo 'Voice pack skipped; the booth will use device voices') && yarn build && (node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/broadcast/keepOldCode.ts || echo 'Earlier 3D code skipped')",
+    "build:deployment": "(yarn voices:build || echo 'Voice pack skipped; the booth will use device voices') && yarn build && (node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/broadcast/keepOldCode.ts || echo 'Earlier 3D code skipped')",
     "booth:unrecorded": "UNRECORDED_LIST=coverage/unrecorded-lines.md yarn workspace @blipit/broadcast test src/booth/recorded/unrecorded.test.ts",
     "brand:icons": "node scripts/brand/generate-icons.mjs",
     "voices:build": "node scripts/broadcast/voices/build-pack.mjs",
