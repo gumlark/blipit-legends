@@ -2,6 +2,10 @@
 
 Every release of BlipIt Baseball Legends, newest first. Releases began in December 2026.
 
+## 4.5.2
+
+- Walt now pronounces Verticopolis correctly before the game.
+
 ## 4.5.1
 
 - If you stop recording while offline and close the game, the other open Legends address can finish your request when it reconnects.
