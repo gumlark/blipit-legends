@@ -24,6 +24,15 @@ it("shares a fixed helmet only with the same mesh and ear flap", () => {
   );
 });
 
+it("keeps a small triangle covering only the corners of four direction cells", () => {
+  const points = new Float32Array([
+    -0.0001, 1.7649, 0.145, 0.0001, 1.7649, 0.145, 0, 1.7651, 0.145,
+  ]);
+  const hat = new HatLining(points, triangle);
+  for (const x of [-1e-5, 1e-5])
+    for (const y of [-1e-5, 1e-5]) expect(hat.reach(x, y, 1)).toBeCloseTo(0.1, 6);
+});
+
 it("finds the closest triangle even across the back seam and directly overhead", () => {
   const points = new Float32Array([
     -0.005, 1.865, 0.04, 0.005, 1.865, 0.04, 0, 1.865, 0.051, -0.005, 1.815, 0.04, 0.005, 1.815,

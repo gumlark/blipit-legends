@@ -166,6 +166,7 @@ const joinRecording = (
   contactAt: number,
   t: number,
   stays: number,
+  previous: number,
 ): PathKey[] => {
   const { path } = track;
   const gap = (now: number, at = spotAt(path, now)): GroundPoint => {
@@ -181,17 +182,20 @@ const joinRecording = (
   // If even a straight approach needs more time, start earlier. If the whole
   // path is too short, its first spot carries only the unavoidable remainder.
   const start = approach.seconds === t - before ? before : t - approach.seconds;
-  const from = Math.max(Math.min(path[0].t, t), start);
+  // If a new approach would move an earlier impact or recovery, follow
+  // the recording between the two contacts instead of stacking offsets.
+  const bridge = start < previous;
+  const from = Math.max(Math.min(path[0].t, t), start, previous);
   const end = depart.seconds === after - stays ? after : stays + depart.seconds;
   return moved(
     path,
     [from, end],
     (now, at) => {
-      if (now < t) return approach.offset(t - now);
+      if (now < t && !bridge) return approach.offset(t - now);
       if (now > stays) return depart.offset(now - stays);
       return gap(now, at);
     },
-    [from, t, stays, end],
+    [from, Math.max(t, from), stays, end],
   );
 };
 
@@ -202,6 +206,7 @@ export const collide = (
   contactAt: number,
 ): void => {
   const people = [...draft.actors.values()];
+  const through = new Map<string, number>();
   for (const step of steps) {
     if (step.type !== "fell") continue;
     const [t, until] = [step.tick, step.stands].map((tick) => contactAt + tick / TICKS);
@@ -218,7 +223,11 @@ export const collide = (
       const actor = people.find((one) => one.track.playerId === id);
       const way = wayOf(track, id, contactAt);
       if (!actor || way.length === 0) continue;
-      actor.track.path = joinRecording(actor, way, contactAt, t, stays);
+      const previous = through.get(id) ?? -Infinity;
+      if (stays > previous) {
+        actor.track.path = joinRecording(actor, way, contactAt, t, stays, previous);
+        through.set(id, stays);
+      }
       if (id !== step.who) continue;
       const [before, blow] = [spotOn(way, t - 0.3), spotOn(way, t - 0.1)];
       const { yaw } = actor.where(t);

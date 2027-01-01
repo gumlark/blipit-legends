@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "buildCommand": "yarn vercel-build",
+  "buildCommand": "yarn build:deployment",
   "outputDirectory": "dist",
   "git": {
     "deploymentEnabled": {
@@ -43,7 +43,7 @@
     { "source": "/recover", "destination": "/recover/index.html" },
     { "source": "/recover/", "destination": "/recover/index.html" },
     {
-      "source": "/((?!assets/|broadcast/|.*\\.(?:ico|json|txt|xml)$).*)",
+      "source": "/((?!assets/|broadcast/|staging-sign-in\\.html$|.*\\.(?:ico|json|txt|xml)$).*)",
       "destination": "/index.html"
     }
   ]

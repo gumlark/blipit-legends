@@ -30,7 +30,7 @@ A batted path measures clearance above the grass. The scene positions the ball b
 
 WebGL 2 is the default. Any build includes the option to try WebGPU. The game loads the renderer when selected, and the optional offline TV download includes it. On a secure origin, open Picture quality and choose Renderer → Try WebGPU (beta) for Exhibition TV or batting practice. The beta may stutter or fail to start even on devices that support WebGPU. The game tries WebGL 2 automatically if WebGPU fails. This works on any device whose browser can run the scene. Reopen Picture quality after loading to see the renderer in use and actual resolution. Choose WebGL 2 or reload to undo the selection. The automated tests can also request a trial at startup with the session key `blipit.webgpu` set to `1`. Seat, Eyes and league games use WebGL 2. Radio needs neither renderer.
 
-Turn on **Show FPS** in Picture quality, or in **Pause → Picture, sound and captions** during batting practice. The counter shows the active renderer and updates about once a second while the picture moves. It counts frames drawn by the game, including the 30 FPS limit for manual Low in TV. It cannot tell when the display presents each frame. Keep the camera, quality and resolution the same for comparisons. A WebGPU fallback changes the label to WebGL 2. The counter defaults to off. Only the preference is saved in `localStorage`, as `broadcastSettings.showFps` in the existing JSON object on each site.
+Turn on **Show FPS** in Picture quality, or in **Pause → Picture, sound and captions** during batting practice. The counter shows the active renderer, average FPS and the longest interval between draws in each sample. For example, a reading of **85 ms max** means the game went 85 milliseconds between two draws. It updates about once a second during play. It counts frames drawn by the game, including the 30 FPS limit for manual Low in TV. It cannot tell when the display presents each frame. Keep the camera, quality and resolution the same for comparisons. A WebGPU fallback changes the label to WebGL 2. The counter defaults to off. Only the preference is saved in `localStorage`, as `broadcastSettings.showFps` in the existing JSON object on each site.
 
 If the WebGPU picture keeps skipping, the game offers **Switch to WebGL 2** and **Keep WebGPU** once for that scene. The suggestion uses active draws after warm-up and ignores pauses and hidden tabs. Repeated foreground freezes count. Either choice returns keyboard focus to the playing area. The [renderer reports](../../docs/broadcast/analytics.md) distinguish a selection, a working picture and recovery. The choice remains with the player. The separate Teams and batter selection previews use WebGL 2.
 
@@ -166,6 +166,11 @@ bag, preserve the first slide and the turn as well as the final tag.
 When a pitcher takes a toss on the run and forces the batter at first in the same stride, the glove receives the ball at the fielding tick. The pitcher keeps running until the fractional contact tick, then slows beyond the bag. The engine owns both times and the call.
 
 A slide in the engine track specifies the motion and positions of the leading hand or foot. `timeline/baserunning.ts` lines up the animated pose with those points. Recorded steals and returns use the same clock. On a double, keep the hand or shoe at the recorded position through the tag attempt. An overslide can leave a gap before the runner reaches back.
+
+When collisions follow one another, keep each fielder on the recorded path
+until their own recovery. A short gap can leave too little room to ease
+into the second impact. Follow the recording through that gap so the
+second approach cannot move the first recovery when replayed.
 
 The engine puts whoever covers a bag on the middle of it, where the runner goes too. `timeline/outOfTheWay.ts` lets a fielder without a throw to take end the same run beside it. Only what happens before a catch can move anybody before that catch. A first baseman holds a runner at the bag, hops off it with the pitch, and `setOffFrom` in `timeline/followTrack.ts` joins him to the engine's track from there.
 

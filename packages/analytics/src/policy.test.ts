@@ -22,6 +22,11 @@ it("strips ids and link parameters and rechecks eligibility for each page", () =
   expect(filter({ ...event, type: "event" })).toBeNull();
   expect(filter({ ...event, url: "https://elsewhere.example/teams" })).toBeNull();
   expect(filter({ ...event, url: origin + "/unknown" })).toBeNull();
+  expect(filter({ ...event, url: origin + "/practice/pitching?name=private" })).toEqual({
+    type: "pageview",
+    url: origin + "/practice/pitching",
+  });
+  expect(publicRoute("/practice/pitching/private")).toBeUndefined();
   allowed = false;
   expect(filter(event)).toBeNull();
 });

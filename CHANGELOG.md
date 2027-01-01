@@ -2,6 +2,17 @@
 
 Every release of BlipIt Baseball Legends, newest first. Releases began in December 2026.
 
+## 4.9.1
+
+- WebGPU now shows the same distant fans as WebGL 2. Turn on Show FPS to see the longest gap between frames each second.
+- The 3D broadcast does less work when players come into close-up and prepares the backstop net before the first foul ball reaches it.
+
+## 4.9.0
+
+- Pitching practice is in Beta and subject to change. Draw a pitch or hold and release Space to hit shrinking targets in the bullpen.
+- A banner on the staging sites now shows where test saves live and when to sign in for updates.
+- The Next site now labels work in progress and reminds you where test saves stay.
+
 ## 4.8.0
 
 - You can try WebGPU (beta) in Picture quality during Exhibition TV or batting practice. It may stutter or fail on some devices, so WebGL 2 stays the default.

@@ -1,6 +1,7 @@
 import { renderHook } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 
+import { loadBasket } from "../../utils/ballBasket";
 import { useBattingPicture } from "./useBattingPicture";
 
 vi.mock("../../utils/ballBasket", () => ({
@@ -8,6 +9,7 @@ vi.mock("../../utils/ballBasket", () => ({
 }));
 
 afterEach(() => {
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
   Reflect.deleteProperty(window, "practiceDebug");
 });
@@ -83,5 +85,57 @@ it("shows a single frozen pitch before verification without starting the lesson 
   expect(options.onSeen).not.toHaveBeenCalled();
   expect(round.advance).not.toHaveBeenCalled();
   expect(round.waitFor).not.toHaveBeenCalled();
+  view.unmount();
+});
+
+it("samples draws after practice setup and keeps later visible preparation delays", () => {
+  const queued: FrameRequestCallback[] = [];
+  vi.stubGlobal("requestAnimationFrame", (draw: FrameRequestCallback) => queued.push(draw));
+  vi.stubGlobal("cancelAnimationFrame", vi.fn<typeof cancelAnimationFrame>());
+  vi.mocked(loadBasket).mockRejectedValueOnce(new Error("no basket"));
+  let now = 0;
+  vi.spyOn(performance, "now").mockImplementation(() => now);
+  const sample = vi.fn<(now: number, active: boolean) => void>();
+  const scene = {
+    resize: vi.fn(),
+    prepare: vi
+      .fn(() => true)
+      .mockReturnValueOnce(true)
+      .mockReturnValueOnce(false),
+    pushNet: vi.fn(),
+    helpHitter: vi.fn(),
+    measure: vi.fn(),
+    render: () => {
+      now += 10;
+    },
+  };
+  const options = {
+    round: {
+      picture: { script: { actors: [], cues: [] } },
+      time: 2,
+      hitAt: 1,
+      advance: vi.fn(),
+      waitFor: vi.fn(),
+    },
+    status: {
+      phase: "ready",
+      scene,
+      canvas: document.createElement("canvas"),
+      frameRate: { sample },
+    },
+    welcomesFor: () => 0,
+    basket: { current: null },
+    paused: false,
+    help: { box: false, timing: false, isFaint: false },
+    onSeen: vi.fn(),
+    onHeard: vi.fn(),
+  } as unknown as Parameters<typeof useBattingPicture>[0];
+  const view = renderHook(() => useBattingPicture(options));
+  for (now of [0, 20, 90]) queued.shift()!(now);
+  expect(sample.mock.calls).toEqual([
+    [10, false],
+    [30, true],
+    [100, true],
+  ]);
   view.unmount();
 });

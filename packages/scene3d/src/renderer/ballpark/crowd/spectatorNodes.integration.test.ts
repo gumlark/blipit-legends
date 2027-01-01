@@ -1,10 +1,35 @@
 import { DataArrayTexture, DataTexture, DoubleSide, Texture } from "three";
-import { materialColor } from "three/tsl";
+import { cameraPosition, materialColor } from "three/tsl";
 import { expect, it, vi } from "vitest";
 
 import { inputsOf } from "../materialInputs.testHelper";
 import type { CrowdLibrary } from "./library";
-import { seatNodes, spectatorNodes } from "./spectatorNodes";
+import { flatNodes, seatNodes, spectatorNodes } from "./spectatorNodes";
+
+it.each([false, true])(
+  "binds the native flat fan's seat, atlas mask and light (rich %s)",
+  (rich) => {
+    const sheet = new Texture();
+    const people = new DataTexture();
+    const fan = flatNodes({ sheet, people, bodies: 17, rich, light: 0.42 });
+    try {
+      const position = inputsOf(fan.positionNode);
+      expect(position.has(people)).toBe(true);
+      expect(position.has(cameraPosition)).toBe(true);
+      const color = inputsOf(fan.colorNode);
+      for (const source of [sheet, people, materialColor]) expect(color.has(source)).toBe(true);
+      expect(inputsOf(fan.opacityNode).has(sheet)).toBe(true);
+      expect(fan.alphaTest).toBe(0.2);
+      expect(fan.transparent).toBe(false);
+      expect(fan.color.r).toBeCloseTo(0.42);
+      expect(fan.type).toBe(rich ? "MeshStandardNodeMaterial" : "MeshLambertNodeMaterial");
+    } finally {
+      fan.dispose();
+      sheet.dispose();
+      people.dispose();
+    }
+  },
+);
 
 it("shades empty seats with the light reaching their section", () => {
   const seat = seatNodes();

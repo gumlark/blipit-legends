@@ -199,6 +199,12 @@ export const createCharacter = (
   let current: Level | null = null;
   let disposed = false;
   let headless = false;
+  let capLifted = false;
+  const showCap = (level: Level, geometry: BufferGeometry) => {
+    const cap = assets.levels.get(level)?.get("cap");
+    if (cap && geometry.index)
+      geometry.setDrawRange(0, capLifted ? geometry.index.count - cap.index.length : Infinity);
+  };
   const hairs = new Map<Level, SkinnedMesh[]>();
   /** Every level's hair hangs on the same links, so that it moves on when they change. */
   const swings: Partial<Record<keyof Hair, HairSwing>> = {};
@@ -257,6 +263,7 @@ export const createCharacter = (
       wear(assemble(parts, outfit.kit, outfit, identity.shapes, true), kit),
       wear(assemble(parts, outfit.skin, outfit, identity.shapes, false, hat, EXPRESSIONS), skin),
     ];
+    if (capLifted) showCap(level, meshes[0].geometry);
     if (features) {
       const job: HairJob = {
         skin: meshes[1].geometry,
@@ -464,6 +471,11 @@ export const createCharacter = (
         give.value.set(x, y, z).multiplyScalar(softness);
       },
     }),
+    setCapLifted: (lifted) => {
+      if (spec.head !== "cap" || lifted === capLifted) return;
+      capLifted = lifted;
+      for (const [level, meshes] of levels) showCap(level, meshes[0].geometry);
+    },
     setHeadless: (wanted) => {
       if (wanted === headless) return;
       headless = wanted;

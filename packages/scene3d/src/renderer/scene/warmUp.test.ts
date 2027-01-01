@@ -68,6 +68,21 @@ describe("warmUp", () => {
 describe("buildShaders", () => {
   const view = { scene: new Scene(), camera: new PerspectiveCamera(), into: null };
 
+  it("finishes both sides of transparent cloth even when only the front is current", async () => {
+    const { renderer, programs } = fakeRenderer([0, 1]);
+    const [front, back] = programs;
+    vi.spyOn(renderer.properties, "get").mockReturnValue({
+      currentProgram: front,
+      programs: new Map([
+        ["front", front],
+        ["back", back],
+      ]),
+    });
+    await buildShaders(renderer, view);
+    expect(front.getUniforms).toHaveBeenCalledOnce();
+    expect(back.getUniforms).toHaveBeenCalledOnce();
+  });
+
   it("lets the page go on and tells how far it is while shaders are being built", async () => {
     const { renderer, programs } = fakeRenderer([0, 3, 3, 9]);
     const told: number[] = [];

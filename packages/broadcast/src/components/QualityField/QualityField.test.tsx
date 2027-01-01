@@ -59,6 +59,7 @@ it("explains the beta and recovery before a player selects WebGPU", () => {
 it("offers FPS without changing the renderer or drawing size", () => {
   const change = openField();
   const toggle = screen.getByRole("checkbox", { name: "Show FPS" });
+  expect(screen.getByText(/longest gap between frames/i)).toBeVisible();
   expect(toggle).not.toBeChecked();
   fireEvent.click(toggle);
   expect(change).toHaveBeenCalledWith({ showFps: true });
