@@ -1,5 +1,5 @@
 import type { Bag, GroundSpot, RunnerNow } from "../contract";
-import { hypot } from "../math";
+import { atan2, cos, hypot, sin } from "../math";
 import { TICKS } from "./ball";
 import type { Vector } from "./batPhysics";
 import { BAG_AT, HOME } from "./field";
@@ -171,25 +171,35 @@ const hips = head[0]!.start;
 const centre = (p: Vector) => at(p.x - hips.x, p.y, p.z - hips.z);
 const prone = head.map(({ start, end, radius }) => segment(centre(start), centre(end), radius));
 
-// Estimate the last push to his feet with the same 0.48 s as a dive (dives.ts).
-// The contact envelope rises to a planted crouch over those last field ticks.
-const RISE = Math.round(0.48 * TICKS);
-export const stillProne = (r: RunnerNow, tick: number) =>
-  r.down !== undefined && tick <= r.down - RISE;
+// The recorded blow ends the tick in which it happened. The stand tick is
+// retained in saves even if the last push is absent or belongs to another bump.
+export const KNOCKDOWN_TICKS = Math.round(2.2 * TICKS);
+// Contact estimates in field ticks. Match the unsampled descent and the start
+// of recovery in knockedDown.ts without loading a scene or reading an animation.
+const FALL = 0.4 * TICKS;
+const RISE = 1.15 * TICKS;
+export const stillProne = ({ down }: Pick<RunnerNow, "down">, tick: number) =>
+  down !== undefined && tick >= down - KNOCKDOWN_TICKS + FALL && tick <= down - RISE;
+
 export const fallOf = ({ down, pushed }: Pick<RunnerNow, "down" | "pushed">, tick: number) => {
   if (down === undefined || tick >= down) return;
-  const up = 1 - (down - tick) / RISE;
-  const between = (a: Vector, b: Vector) => add(scale(a, 1 - up), b, up);
-  const parts =
-    up <= 0
-      ? prone
-      : prone.map(({ start, end, radius }, i) => {
-          const next = lead[i]!;
-          return segment(between(start, next.start), between(end, next.end), radius);
-        });
-  return { parts, push: pushed?.push };
+  const elapsed = tick - (down - KNOCKDOWN_TICKS);
+  if (elapsed <= 0) return;
+  const falling = elapsed < FALL;
+  const share = falling ? 1 - elapsed / FALL : Math.max(0, 1 - (down - tick) / RISE);
+  const up = share * share * (3 - 2 * share);
+  return { up, falling, push: pushed?.push };
 };
 export type RunnerFall = ReturnType<typeof fallOf>;
+
+const gettingDown = (upright: typeof prone, up: number) => {
+  if (!up) return prone;
+  const between = (a: Vector, b: Vector) => add(scale(a, 1 - up), b, up);
+  return prone.map(({ start, end, radius }, i) => {
+    const next = upright[i]!;
+    return segment(between(start, next.start), between(end, next.end), radius);
+  });
+};
 
 /** Cloth over muscle and bone. Shares of what it leaves to the baseball. */
 const BODY: Surface = { bounce: 0.35, grip: 0.8 };
@@ -214,10 +224,9 @@ const solids = new Map(
 /** Somebody on the bases as a solid body: hands, shoes, helmet and all between, in the order of
  * `runnerShapes`. */
 export const runnerBody = (
-  motion: Motion,
+  { parts, x: ahead, z: across, side }: ReturnType<typeof runnerShapes>,
   [x, z]: GroundSpot,
 ): { parts: readonly Part[]; pose: Placed } => {
-  const { parts, x: ahead, z: across, side } = runnerShapes(motion);
   const { right, left } = solids.get(parts) ?? solid(parts);
   const turn = facing({ x: -across, y: 0, z: ahead }, { x: 0, y: 1, z: 0 });
   return { parts: side < 0 ? left : right, pose: { position: { x, y: 0, z }, turn } };
@@ -237,14 +246,26 @@ export const runnerShapes = ({ approach, to, slide, fall }: Motion) => {
   const planted = !slide && approach[0] === to[0] && approach[1] === to[1];
   const from = slide ? (BAG_AT[(slide.bag - slide.way) as Bag] ?? HOME) : approach;
   const target = slide ? BAG_AT[slide.bag] : planted ? HOME : to;
-  // Keep the direction of the blow after the skid stops. A slide still uses
-  // its own leading hand or shoe and its chosen line into the base.
-  const push = !slide && fall?.push;
-  const [dx, dz] = push && (push[0] || push[1]) ? push : [target[0] - from[0], target[1] - from[1]];
+  const dx = target[0] - from[0],
+    dz = target[1] - from[1];
   const length = hypot(dx, dz);
   const x = length ? dx / length : 1;
   const z = length ? dz / length : 0;
   const side = slide?.kind === "hook" ? Math.sign(slide.aim || slide.lateral || 1) : 1;
-  const parts = slide ? slides[slide.kind] : (fall?.parts ?? (planted ? lead : run));
-  return { parts, x, z, side };
+  const upright = planted ? lead : run;
+  if (!fall || slide) return { parts: slide ? slides[slide.kind] : upright, x, z, side };
+
+  // Turn from the approach to the direction of the blow as he falls. Keeping
+  // the shorter arc also handles a blow directly against the runner's travel.
+  const { push, up, falling } = fall;
+  const parts = gettingDown(falling ? upright : lead, up);
+  if (!push || (!push[0] && !push[1])) return { parts, x, z, side };
+  if (!up) {
+    const magnitude = hypot(push[0], push[1]);
+    return { parts, x: push[0] / magnitude, z: push[1] / magnitude, side };
+  }
+  const turn = atan2(x * push[1] - z * push[0], x * push[0] + z * push[1]) * (1 - up);
+  const c = cos(turn),
+    s = sin(turn);
+  return { parts, x: x * c - z * s, z: x * s + z * c, side };
 };

@@ -41,6 +41,8 @@ export interface Arrival {
   bag: Bag;
   when: number;
   returning: boolean;
+  /** A displaced stride can continue across the bag after the first shoe contact. */
+  movingUntil?: number;
   call?: BagCall;
 }
 
@@ -122,9 +124,8 @@ export const checkSteps = (clock: FieldClock, physics: BatPhysics) => {
         ? Math.min(LEG, runner.along + ((1 - arrival.when) * runner.pace) / TICKS)
         : runner.along;
       const end = runnerSpot(runner, finish);
-      const from = through || arrival.when === 0 ? before.spot : end;
       const hit =
-        runner.down === undefined ? shoeTouch(physics, arrival.bag, from, end) : undefined;
+        runner.down === undefined ? shoeTouch(physics, arrival.bag, before.spot, end) : undefined;
       if (hit === undefined) {
         clock.arrivals.splice(clock.arrivals.indexOf(arrival), 1);
         runner.along = finish;
@@ -137,7 +138,21 @@ export const checkSteps = (clock: FieldClock, physics: BatPhysics) => {
           arrival.when = hit;
           runner.along = Math.max(FIRST_TOUCH, before.along + (finish - before.along) * hit);
         }
-      } else if (arrival.when === 0) arrival.when = hit;
+      } else if (before.offset || runner.aside || arrival.when === 0) {
+        // A straight arrival plants at the planned stride time. A lateral
+        // step sweeps the shoe instead, even if the stride ends off the bag.
+        const span = arrival.when || 1;
+        arrival.movingUntil = span;
+        arrival.when = hit * span;
+        if (arrival.bag !== 4 && !onRunnerBase(runner, arrival.bag, physics)) {
+          const back = shoeTouch(physics, arrival.bag, end, before.spot);
+          if (back !== undefined)
+            (clock.unprotected ??= new Map()).set(
+              runner,
+              Math.max(arrival.when, (1 - back) * span),
+            );
+        }
+      }
       continue;
     }
     const bag = runner.touched;
@@ -328,12 +343,19 @@ export const contacts = (
     if (runner.done !== null) continue;
     const arrival = clock.arrivals.find((a) => a.runner === runner);
     const until = arrival?.when ?? 1;
-    if (until <= 0) continue;
+    const movingUntil = arrival?.movingUntil ?? until;
+    if (movingUntil <= 0) continue;
     const change = runner.along - from;
-    const along = (t: number) => from + change * (t / until);
+    const along = (t: number) => from + change * Math.min(1, t / movingUntil);
     const appeal = runner.mustReturn && runner.from !== 0 ? runner.from : null;
     const bag = appeal ?? forcedTo(play, runner);
-    const record = (how: BagCall["kind"], at: Bag | null, when: number, point?: Triple) => {
+    const record = (
+      how: BagCall["kind"],
+      at: Bag | null,
+      when: number,
+      point?: Triple,
+      afterLoss = false,
+    ) => {
       if (!(when >= 0 && when <= 1)) return;
       const base =
         at ??
@@ -351,7 +373,7 @@ export const contacts = (
               how,
               interpolate(previous, end, when),
               play.tick - 1 + when,
-              arrival && play.tick - 1 + arrival.when,
+              arrival && !afterLoss ? play.tick - 1 + arrival.when : undefined,
               point,
             )
           : undefined;
@@ -362,7 +384,7 @@ export const contacts = (
       }
       // A mistaken out call still has to precede the arrival in the
       // official ordering. Keep unmodified times on the replay record.
-      const time = Math.min(when, until);
+      const time = afterLoss ? when : Math.min(when, until);
       events.push({ runner, when: time, along: along(time), at, how, ...(call && { call }) });
     };
     if (bag) {
@@ -379,7 +401,8 @@ export const contacts = (
     const prior = clock.slides?.get(runner);
     const slide = prior ?? runner.slide;
     const loss = clock.unprotected?.get(runner);
-    let start = loss ?? 0;
+    const offAgain = loss !== undefined && arrival?.movingUntil !== undefined && loss >= until;
+    let start = offAgain ? 0 : (loss ?? 0);
     if (slide) {
       if (slide.phase === "held" && loss === undefined && !arrival) continue;
     } else if (loss === undefined && (safe || from <= 0.5)) {
@@ -388,17 +411,51 @@ export const contacts = (
       const edge = from <= 0.5 ? 0.5 : Math.round(from / LEG) * LEG + Math.sign(change) * 0.01;
       start = (until * (edge - from)) / change;
     }
-    if (start < 0 || start >= until) continue;
+    if (start < 0 || (start >= until && !offAgain)) continue;
     if (hands.physics) {
       if (!glove) continue;
       const last = runnerSpot(runner);
-      const limb = interpolate(first, last, start / until);
       const fall = fallOf(runner, play.tick);
-      const touch =
-        touchRunner(hands.physics, glove, limb, last, slide, start, until, limb, undefined, fall) ??
-        (arrival &&
-          touchRunner(hands.physics, glove, last, last, slide, until, 1, first, undefined, fall));
+      // Keep the original stride clock even if the shoe touched early.
+      // A glove held against him can make a new tag once his foot leaves.
+      const swipe = (begin: number, end: number) => {
+        const stop = Math.min(end, movingUntil);
+        const limb = interpolate(first, last, Math.min(1, begin / movingUntil));
+        const finish = stop === movingUntil ? last : interpolate(first, last, stop / movingUntil);
+        return (
+          touchRunner(
+            hands.physics!,
+            glove,
+            limb,
+            finish,
+            slide,
+            begin,
+            stop,
+            limb,
+            undefined,
+            fall,
+          ) ??
+          (end > movingUntil &&
+            touchRunner(
+              hands.physics!,
+              glove,
+              last,
+              last,
+              slide,
+              Math.max(begin, movingUntil),
+              end,
+              first,
+              undefined,
+              fall,
+            ))
+        );
+      };
+      const touch = swipe(start, offAgain ? loss : 1);
       if (touch) record("tag", null, touch.when, touch.point);
+      if (offAgain) {
+        const late = swipe(loss, 1);
+        if (late) record("tag", null, late.when, late.point, true);
+      }
     } else {
       const part = enters(
         interpolate(previous, end, start),

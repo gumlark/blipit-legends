@@ -48,6 +48,7 @@ import {
   isOnBag,
   KNEE_SPEED,
   kneeThrow,
+  KNOCKDOWN_TICKS,
   landingDrop,
   leaveFeet,
   LEG,
@@ -315,8 +316,8 @@ const inHisWay = (
 const [STAGGERS, KNOCKS_DOWN] = [1.5, 4];
 /** Ticks for which the push of one collision lasts. */
 const BLOW = 6;
-/** GUESS from the same: seconds until he can play on after a push, and after a fall. */
-const [SHAKES, LIES] = [0.3, 2.2];
+/** GUESS from the same: seconds until he can play on after a push. */
+const SHAKES = 0.3;
 
 /** Nobody goes through anybody: those who touch push each other by their weight. */
 const peopleMeet = (
@@ -324,7 +325,9 @@ const peopleMeet = (
   hands: Hands,
   runners: readonly RunnerNow[],
   before: ReadonlyMap<RunnerNow, number>,
+  were: ReadonlyMap<PlayerId, GroundSpot>,
   facts: PlayFact[],
+  clock?: FieldClock,
 ) => {
   if (!hands.physics?.jostle) return;
   const upright = play.fielders.filter((f) => !f.lunge && !f.skid);
@@ -343,6 +346,8 @@ const peopleMeet = (
       who,
       trunk: hands.runners?.get(who.id)?.trunk ?? average,
       before: before.get(who) ?? who.along,
+      start: were.get(who.id),
+      movingUntil: clock?.arrivals.find((a) => a.runner === who)?.when,
     })),
   ];
   // Keep path progress at a plant. The deflection still moves the shoe,
@@ -369,14 +374,14 @@ const peopleMeet = (
     const falls = all >= KNOCKS_DOWN && all - more < KNOCKS_DOWN;
     if ("along" in who) {
       if (falls && !(who.touched && onRunnerBase(who, who.touched, hands.physics)))
-        who.down = play.tick + Math.round(LIES * TICKS);
+        who.down = play.tick + KNOCKDOWN_TICKS;
       if (!falls || !who.down) continue;
       facts.push({ type: "fell", who: who.id, by, tick: play.tick, stands: who.down, push: blow });
     } else {
       if (isNew) who.busyUntil = Math.max(who.busyUntil, play.tick + Math.round(SHAKES * TICKS));
       if (!falls) continue;
       const skid = groundFielder(who, play.tick, hands.weather, supportOf(hands, who));
-      skid.stand = Math.max(skid.stand, play.tick + Math.round(LIES * TICKS));
+      skid.stand = Math.max(skid.stand, play.tick + KNOCKDOWN_TICKS);
       who.skid = skid;
       who.busyUntil = skid.stand;
       const { stand: stands } = skid;
@@ -1491,7 +1496,7 @@ export const tickPlay = (
       sidestep(r, inTheWay);
     moveRunner(play, r, runners[i - 1], runners[i + 1], facts, hands, dice, physical, clock);
   });
-  peopleMeet(play, hands, runners, startedAt, facts);
+  peopleMeet(play, hands, runners, startedAt, were, facts, clock);
   if (clock && hands.physics) checkSteps(clock, hands.physics);
   if (!strikesRunner(play, hands, were, facts)) moveBall(play, hands, dice, facts, clock, physical);
   if (clock) {

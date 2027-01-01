@@ -28,8 +28,9 @@ const runner: Ran = {
   id: "R",
   from: [2.75, 4],
   to: [2.75, 4.125],
-  down: 140,
-  pushed: { since: 80, tick: 81, change: 4, push: [0, 4] },
+  // Impact at tick 61. This throw passes after landing and before recovery.
+  down: 171,
+  pushed: { since: 60, tick: 61, change: 4, push: [0, 4] },
 };
 const flyBall = vi.fn<NonNullable<BatPhysics["flyBall"]>>();
 const physics = { flyBall, sweepSphereCapsule: vi.fn<BatPhysics["sweepSphereCapsule"]>() };

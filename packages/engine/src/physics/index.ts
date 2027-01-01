@@ -19,7 +19,7 @@ export * from "./pitch";
 export { pitchAtPlate, type Pitcher3D } from "./pitchFlight3d";
 export { quicknessOf } from "./quickness";
 export { onRunnerBase, shoeTouch } from "./runnerFoot";
-export { fallOf, stillProne } from "./runnerShapes";
+export { fallOf, KNOCKDOWN_TICKS, stillProne } from "./runnerShapes";
 export { crossingFirst, FIRST_TOUCH, planted, plantTime, slidePoint } from "./slide";
 export * from "./spots";
 export { offRunner, type Ran } from "./struckRunner";
