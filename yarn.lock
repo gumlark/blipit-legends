@@ -2823,10 +2823,10 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@gumlark/blipit-voices-baseball@npm:1.0.1":
-  version: 1.0.1
-  resolution: "@gumlark/blipit-voices-baseball@npm:1.0.1"
-  checksum: 10c0/8ae507ab44b366736b2046717ed9bbb571ae0e18432b69a7753ed95c3a7430fd2c328d6c1426554dc985f9223137c9c3c3ce03ab3d8bcb4e4372f566fa38e9c8
+"@gumlark/blipit-voices-baseball@npm:1.0.2":
+  version: 1.0.2
+  resolution: "@gumlark/blipit-voices-baseball@npm:1.0.2"
+  checksum: 10c0/f1cf93fb0759f5ea46b40d24d0c8c11a08bc2a568dccd39ef6603d5ec63bd2280b3fb733130b28777a737aa7b4a0470b8bf1e6b62a21c55acd8a8705958ff082
   languageName: node
   linkType: hard
 
@@ -5750,7 +5750,7 @@ __metadata:
     "@gumlark/blipit-physics": "npm:0.13.2"
     "@gumlark/blipit-saves": "npm:0.13.2"
     "@gumlark/blipit-voices": "npm:0.13.2"
-    "@gumlark/blipit-voices-baseball": "npm:1.0.1"
+    "@gumlark/blipit-voices-baseball": "npm:1.0.2"
     "@gumlark/blipit-voices-baseball-extra": "npm:1.0.1"
     "@gumlark/blipit-voices-baseball-names": "npm:1.0.1"
     "@playwright/test": "npm:1.58.2"

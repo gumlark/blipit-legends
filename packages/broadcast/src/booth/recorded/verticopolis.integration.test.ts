@@ -48,11 +48,13 @@ it.each(["television", "radio"] as const)(
         })
         .filter((line) => line.text.includes("Verticopolis"));
     };
+    const current = list.clips.play_by_play[keyOf(credit)];
+    expect(current).toBe("f7e3f7a21a22");
     const old = await opening("6b6e6e494786");
     expect(old).toHaveLength(1);
     expect(old[0]).toMatchObject({ text: fallback, clips: [base + "3964cfae51eb.mp3"] });
-    const updated = await opening("new-credit");
+    const updated = await opening(current);
     expect(updated).toHaveLength(1);
-    expect(updated[0]).toMatchObject({ text: credit, clips: [base + "new-credit.mp3"] });
+    expect(updated[0]).toMatchObject({ text: credit, clips: [base + "f7e3f7a21a22.mp3"] });
   },
 );
