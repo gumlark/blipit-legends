@@ -17,10 +17,10 @@ export const EYEPIECE = {
 };
 
 /** Height of the clear overlap at the centre, as a fraction of the picture height. */
-export const clearHeight = (aspect: number): number => {
+export const clearHeight = (aspect: number, room = 1): number => {
   const { radius, offset, clear } = EYEPIECE;
-  const r = Math.min(radius.width * aspect, radius.height) * (clear / 100);
-  const x = Math.min(offset.width * aspect, offset.height);
+  const r = Math.min(radius.width * aspect, radius.height * room) * (clear / 100);
+  const x = Math.min(offset.width * aspect, offset.height * room);
   return (2 * Math.sqrt(r * r - x * x)) / 100;
 };
 

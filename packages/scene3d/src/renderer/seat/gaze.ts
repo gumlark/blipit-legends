@@ -169,7 +169,7 @@ export const awaitPitch = (
 /** For a picture whose lower half is covered: the same view, moved up into the rest. */
 export const aboveCover = (gaze: Gaze, lens: Lens): Gaze => ({
   ...gaze,
-  pitch: gaze.pitch - visibleUp(lens) * COVERED,
+  pitch: gaze.pitch - seenUp(lens) * COVERED,
 });
 
 interface Board {

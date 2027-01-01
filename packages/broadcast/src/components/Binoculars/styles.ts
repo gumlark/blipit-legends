@@ -13,6 +13,16 @@ export const Eyepiece = styled.div`
   pointer-events: none;
   container-type: size;
 
+  /* Keep the surround black behind the rounded corners of the picker. */
+  &::after {
+    content: "";
+    position: absolute;
+    top: 100%;
+    width: 100%;
+    height: 100vh;
+    background: #000;
+  }
+
   /* Paint the left opening and cut the right one out of the same black surround. */
   &::before {
     content: "";

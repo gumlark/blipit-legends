@@ -11,6 +11,8 @@ describe("looking closer from a seat", () => {
     // Measure the opening down the middle in pixels, inside the soft edges.
     expect(clearHeight(1280 / 574) * 574).toBeCloseTo(284, 0);
     expect(clearHeight(390 / 844) * 844).toBeCloseTo(153, 0);
+    expect(clearHeight(390 / 640, 160 / 640) * 640).toBeCloseTo(clearHeight(390 / 160) * 160);
+    expect(clearHeight(390 / 640, 0)).toBe(0);
   });
 
   it("shows blades of grass 35 metres away on an upright phone", () => {

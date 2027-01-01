@@ -24,8 +24,6 @@ import { eyeAt, SCREEN } from "./seats";
 /** How far a head can tip. */
 const PITCH = { down: -1.1, up: 0.9 };
 const BINOCULAR_WIDTH = 0.9;
-/** On stages up to this wide, a panel lies over the lower half (`cq.narrow`). */
-const NARROW = 640;
 const KEYS_HELP =
   "Your view of the ballpark. Arrow keys look around. Plus leans in, then raises binoculars, and minus puts them down. Home goes back to the play.";
 
@@ -45,13 +43,13 @@ export class SeatCamera {
   private readonly controls: LookControls;
   /** False while the television cameras have the picture, as in a replay. */
   private active = true;
-  /** A panel is open, which on a narrow stage covers the lower half of the picture. */
-  covered = false;
+  /** Fraction of the picture covered from below by the seat picker. */
+  covered = 0;
   attention: Attention = "play";
 
   constructor(
     private readonly camera: PerspectiveCamera,
-    private readonly canvas: HTMLCanvasElement,
+    canvas: HTMLCanvasElement,
     /** They look at something else, or raised or lowered their binoculars. */
     private readonly onChange: () => void,
     public still: boolean,
@@ -99,9 +97,10 @@ export class SeatCamera {
   update(ball: Vec3 | null, dt: number, running = false): void {
     const { aspect } = this.camera;
     const { zoom, glasses } = this;
+    const room = 1 - this.covered;
     const framing = {
-      aspect: glasses ? Math.min(aspect, BINOCULAR_WIDTH) : aspect,
-      clearHeight: glasses ? clearHeight(aspect) : 1,
+      aspect: glasses ? Math.min(aspect, BINOCULAR_WIDTH * room) : aspect,
+      clearHeight: glasses ? clearHeight(aspect, room) : 1,
       zoom,
     };
     const usual = lensFor(this.eye, aspect, 1);
@@ -121,7 +120,7 @@ export class SeatCamera {
       wanted.gaze = gazeAt(this.eye, BATTER);
     // With motion turned off the view holds still, so it has to suit the pitch and the play.
     if (this.attention === "play" && (this.still || running)) wanted.fov = usual;
-    if (this.covered && this.canvas.clientWidth <= NARROW)
+    if (this.covered && !glasses)
       wanted.gaze = aboveCover(wanted.gaze, { ...framing, fov: wanted.fov });
     const atOnce = this.jump || this.still;
     if (this.attention !== "own")
@@ -133,12 +132,16 @@ export class SeatCamera {
     this.held = this.glasses && !this.still ? this.held + dt : 0;
     const hands = this.held ? sway(this.held, zoom) : { yaw: 0, pitch: 0 };
     const yaw = this.gaze.yaw + hands.yaw;
-    const pitch = this.gaze.pitch + hands.pitch;
+    const fov = zoomed(this.lens, zoom);
+    // The opening's centre is raised by half the covered pixels. Apply that shift
+    // with the current lens after tracking, so following the ball cannot undo it.
+    const lift =
+      glasses && this.covered ? Math.atan(this.covered * Math.tan((fov * Math.PI) / 360)) : 0;
+    const pitch = this.gaze.pitch + hands.pitch - lift;
     const [x, y, z] = this.eye;
     const flat = Math.cos(pitch);
     this.camera.position.set(x, y, z);
     this.camera.lookAt(x + Math.sin(yaw) * flat, y + Math.sin(pitch), z + Math.cos(yaw) * flat);
-    const fov = zoomed(this.lens, this.zoom);
     if (this.camera.fov === fov) return;
     this.camera.fov = fov;
     this.camera.updateProjectionMatrix();
