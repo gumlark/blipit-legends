@@ -118,7 +118,7 @@ describe("a ball that was hit in practice", () => {
   });
 
   it("is watched until it lies still, if that isn't long", () => {
-    let landed: number | null = null;
+    let landed: number | null;
     const round = roundOf((_, landing) => (landed = landing?.t ?? null));
     let rolled = 0;
     for (let n = 0; n < 60; n++) {

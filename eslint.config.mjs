@@ -1,9 +1,8 @@
+import base, { browser, node } from "@gumlark/blipit-config/eslint";
+import react from "@ysknsid25/eslint-plugin-react";
 import prettierRecommended from "eslint-plugin-prettier/recommended";
-import react from "eslint-plugin-react";
-import reactHooks from "eslint-plugin-react-hooks";
 import simpleImportSort from "eslint-plugin-simple-import-sort";
 import globals from "globals";
-import tseslint from "typescript-eslint";
 
 const noLongDashes = [
   "Literal[value=/[^—]—|—[^—]/]",
@@ -14,23 +13,20 @@ const noLongDashes = [
   message: "Players read this: use a period, comma or colon instead of a long dash.",
 }));
 
-export default tseslint.config(
+export default [
   // Ignore generated and dependency directories
   { ignores: ["dist/**", "node_modules/**", ".vite/**"] },
 
-  // TypeScript recommended rules
-  ...tseslint.configs.recommended,
+  ...base,
+  browser,
+  { ...node, files: ["packages/*/scripts/**/*.mjs", "packages/*/vite/**/*.mjs"] },
 
   // React flat-config recommended rules
   react.configs.flat.recommended,
 
   // Project-wide rules
   {
-    languageOptions: {
-      globals: globals.browser,
-    },
     plugins: {
-      "react-hooks": reactHooks,
       "simple-import-sort": simpleImportSort,
     },
     settings: {
@@ -40,10 +36,6 @@ export default tseslint.config(
       // React
       "react/react-in-jsx-scope": "off", // Not needed with React 17+ JSX transform
       "react/prop-types": "off", // TypeScript covers this
-
-      // React Hooks
-      "react-hooks/rules-of-hooks": "error",
-      "react-hooks/exhaustive-deps": "warn",
 
       // Import / export ordering
       "simple-import-sort/imports": [
@@ -65,13 +57,6 @@ export default tseslint.config(
       ],
       "simple-import-sort/exports": "error",
 
-      // TypeScript
-      "@typescript-eslint/no-explicit-any": "warn",
-      "@typescript-eslint/no-unused-vars": [
-        "error",
-        { argsIgnorePattern: "^_", varsIgnorePattern: "^_" },
-      ],
-
       // General
       "no-console": "warn",
 
@@ -88,6 +73,18 @@ export default tseslint.config(
             },
           ],
         },
+      ],
+    },
+  },
+
+  {
+    files: ["**/*.{ts,tsx,mts}"],
+    rules: {
+      // TypeScript
+      "@typescript-eslint/no-explicit-any": "warn",
+      "@typescript-eslint/no-unused-vars": [
+        "error",
+        { argsIgnorePattern: "^_", varsIgnorePattern: "^_" },
       ],
     },
   },
@@ -414,4 +411,4 @@ export default tseslint.config(
 
   // Prettier (must be last – disables all conflicting formatting rules)
   prettierRecommended,
-);
+];

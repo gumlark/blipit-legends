@@ -274,7 +274,8 @@ function App() {
       } catch (error) {
         setDisconnected(true);
         port.close();
-        if (target.closed) throw new Error("The copy window closed. The original was kept.");
+        if (target.closed)
+          throw new Error("The copy window closed. The original was kept.", { cause: error });
         throw error;
       }
       port.postMessage("removed");
