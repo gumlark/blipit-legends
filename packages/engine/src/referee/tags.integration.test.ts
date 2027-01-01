@@ -10,6 +10,7 @@ import {
   type BatPhysics,
   FIRST_TOUCH,
   LEG,
+  onPath,
   placeOf,
   planted,
   plantTime,
@@ -406,6 +407,59 @@ describe("a runner displaced sideways", () => {
       expect(watched.reached).toEqual(skipped.reached);
       expect(watched.outs).toEqual(skipped.outs);
       expect(watched.scored).toEqual(skipped.scored);
+    },
+  );
+
+  it.each([1, 4] as const)(
+    "keeps a plant at bag %i that precedes a knockdown in the same tick",
+    (bag) => {
+      const finish = bag === 1 ? FIRST_TOUCH : 4 * LEG;
+      const at = onPath(finish);
+      const run = (push: number, miss = false) => {
+        const play = displaced(bag);
+        const r = play.runners[0]!;
+        if (miss) r.aside = { x: 1, z: 0, vx: 0, vz: 0 };
+        else delete r.aside;
+        play.fielders.push({
+          ...play.fielders[0]!,
+          id: "P",
+          spot: "P",
+          x: at[0] + (miss ? 1 : 0) - 0.25,
+          z: at[1],
+          busyUntil: 100,
+        });
+        const hands: BatPhysics =
+          push === 0
+            ? physics
+            : {
+                ...physics,
+                jostle: (people) =>
+                  people.map((person, i) =>
+                    i === 0
+                      ? { at: [...person.at], velocity: [0, 0], by: null }
+                      : {
+                          at: [at[0] + (miss ? 1 : 0), at[1]],
+                          velocity: [push, 0],
+                          push: [push, 0],
+                          by: 0,
+                        },
+                  ),
+              };
+        tickPlay(play, { physics: hands, drop: {}, hard: {}, wild: {} }, dice, [], true);
+        return play;
+      };
+      const clear = run(0),
+        hit = run(5);
+      expect(clear.reached).toEqual([{ id: "R", bag, tick: 21 }]);
+      expect(clear.runners[0]!.down).toBeUndefined();
+      expect(hit.runners[0]!.down).toBeGreaterThan(21);
+      expect(hit.reached).toEqual(clear.reached);
+      expect(hit.scored).toEqual(clear.scored);
+      expect(hit.scored).toHaveLength(bag === 4 ? 1 : 0);
+      const wide = run(5, true);
+      expect(wide.runners[0]!.down).toBeGreaterThan(21);
+      expect(wide.reached).toEqual([]);
+      expect(wide.scored).toEqual([]);
     },
   );
 

@@ -27,7 +27,7 @@ level: minor
 - After a slide and a loose throw, the broadcast shows the runner touching the first bag and stepping around fielders on the way to the next one.
 - On a pickoff, the covering fielder's build affects how quickly he reaches the bag and recovers a dropped ball.
 - A fielder covering second stays on the side the thrower aimed for, even if the throw goes wide.
-- The game checks for a collision right up to a runner's last step onto the bag. A tag can catch him if that step carries him off it again.
+- The game checks for a collision right up to a runner's last step onto the bag. A tag can catch him if that step carries him off it again. If he falls after touching the bag, the touch still counts.
 - A runner who has to go back after a catch keeps his place on the way back when bumped.
 - A runner can still be tagged at waist height as he starts to fall. The glove has to reach lower once he lands.
 - A TV replay shows the same fall after skipping a play. Radio can follow the play without calculating those poses.

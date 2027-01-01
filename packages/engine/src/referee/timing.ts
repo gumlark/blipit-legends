@@ -124,8 +124,10 @@ export const checkSteps = (clock: FieldClock, physics: BatPhysics) => {
         ? Math.min(LEG, runner.along + ((1 - arrival.when) * runner.pace) / TICKS)
         : runner.along;
       const end = runnerSpot(runner, finish);
-      const hit =
-        runner.down === undefined ? shoeTouch(physics, arrival.bag, before.spot, end) : undefined;
+      // Only an upright stride can queue this arrival. A knockdown at
+      // the end of the same tick cannot erase an earlier shoe contact.
+      const hit = shoeTouch(physics, arrival.bag, before.spot, end);
+      const displaced = before.offset || !!(runner.aside?.x || runner.aside?.z);
       if (hit === undefined) {
         clock.arrivals.splice(clock.arrivals.indexOf(arrival), 1);
         runner.along = finish;
@@ -134,17 +136,17 @@ export const checkSteps = (clock: FieldClock, physics: BatPhysics) => {
         // On the straight path, the planted toe crosses the flat face
         // exactly at FIRST_TOUCH. Keep that time after the cast confirms
         // contact so rounding the cast cannot break an exact tie.
-        if (runner.aside || before.offset) {
+        if (displaced) {
           arrival.when = hit;
           runner.along = Math.max(FIRST_TOUCH, before.along + (finish - before.along) * hit);
         }
-      } else if (before.offset || runner.aside || arrival.when === 0) {
+      } else if (displaced || arrival.when === 0) {
         // A straight arrival plants at the planned stride time. A lateral
         // step sweeps the shoe instead, even if the stride ends off the bag.
         const span = arrival.when || 1;
         arrival.movingUntil = span;
         arrival.when = hit * span;
-        if (arrival.bag !== 4 && !onRunnerBase(runner, arrival.bag, physics)) {
+        if (arrival.bag !== 4 && shoeTouch(physics, arrival.bag, end, end) === undefined) {
           const back = shoeTouch(physics, arrival.bag, end, before.spot);
           if (back !== undefined)
             (clock.unprotected ??= new Map()).set(
