@@ -17,6 +17,8 @@ it.each([true, false])(
       {
         ...pitcher,
         headgear: undefined,
+        path: [{ t: 0, at: [0, -18.4], yaw: 0 }],
+        reaches: [],
         visible: [0, 4.1],
         segments: [{ motion: "cap_wipe", t0: 0, t1: 4.1, offset: 0, params: { side: "R" } }],
       },
@@ -51,6 +53,7 @@ it.each([true, false])(
     const pool = new ActorPool(root, library, [look, look]);
     const camera = new PerspectiveCamera(60, 1.78, 0.3, 900);
     camera.position.set(0, 3, 20);
+    camera.lookAt(0, 1, -18.4);
     camera.updateMatrixWorld();
     while (pool.prepare(alone));
     const close = tucks ? "tucked" : "none";
@@ -68,7 +71,10 @@ it.each([true, false])(
     ] as const;
     for (const [time, head] of [...frames, ...[...frames].reverse()]) {
       pool.update(alone, time, camera);
-      expect(root.children.filter((o) => o.visible).map((o) => heads.get(o))).toEqual([head]);
+      expect(
+        root.children.filter((o) => o.visible).map((o) => heads.get(o)),
+        `time ${time}`,
+      ).toEqual([head]);
       expect(Boolean(looseGear(wiping, time))).toBe(head !== "cap");
     }
     // A cap tumbling away on a pitch must still uncover the head immediately.
