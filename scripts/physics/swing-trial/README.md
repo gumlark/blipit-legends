@@ -46,6 +46,8 @@ python scripts/physics/swing-trial/torso_probe.py --squeeze 550 high.json low.js
 
 Read one JSON object per line. Failed inputs are reported by filename and cause a failing exit. The samples use milliseconds relative to the scheduled target. No step searches for a closer approach or changes the target. `missMm` is the signed error of the sweet spot in the solver frame. It does not establish a ball collision. `distanceMm` is its magnitude. Use `--all` to keep every step, including the recovery.
 
+The `support` object uses a fixed window from 100 ms before the scheduled target to 100 ms after it. Travel is the largest horizontal displacement of the ball of each foot from its position at the start of the window, in millimetres. The normal loads at zero are in body weights. They come from the last solver substep into that sample. `zeroLoadMs` sums intervals ending with zero measured load under both feet. These are force samples at the solver output cadence. Check them against the rendered shoe positions before drawing conclusions about sliding or lift.
+
 The world tilt columns measure inclination from vertical. Waist and neck tilt compare the child’s up axis with its parent’s. The three signed joint angles follow the solver’s Y, X, Z order, checked against the joint coordinates by `maxHingeDisagreementDeg`. The axial twist column removes the shortest tilt, so it can differ from the first joint angle. `peakAbsMs` gives the time of each largest absolute value. Compare these samples to the export and the final posed mesh at the same times. A solver measurement alone cannot establish what the camera showed.
 
 ## Replaying an earlier start over the same feet

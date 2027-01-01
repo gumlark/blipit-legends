@@ -48,6 +48,39 @@ def miss(sweet, target):
     return {"missMm": delta.tolist(), "distanceMm": float(np.linalg.norm(delta))}
 
 
+def support_window(ms, front, rear, loads):
+    """Measured foot marker travel and support in the same fixed window on both pitches."""
+    if not np.all(np.diff(ms) > 0):
+        raise ValueError("Support samples must increase through zero")
+    start, stop = np.searchsorted(ms, [-100, 100])
+    if stop >= len(ms) or ms[start] != -100 or ms[stop] != 100:
+        raise ValueError("Missing endpoints of the 200 ms support window")
+    clock = ms[start : stop + 1]
+    if 0 not in clock or not np.all(np.diff(clock) == clock[1] - clock[0]):
+        raise ValueError("Need a regular support clock including zero")
+    hit = start + int(np.searchsorted(clock, 0))
+
+    def drift(foot):
+        offset = foot[start : stop + 1] - foot[start]
+        return float(1000 * np.hypot(offset[:, 0], offset[:, 2]).max())
+
+    # Each contact force belongs to the step ending at that row. The first
+    # point anchors travel, but the preceding step is outside this window.
+    unsupported = np.all(loads[start + 1 : stop + 1] == 0, axis=1)
+    return {
+        "frontTravelMm": drift(front),
+        "rearTravelMm": drift(rear),
+        "frontLoadAtZeroBW": float(loads[hit, 0]),
+        "rearLoadAtZeroBW": float(loads[hit, 1]),
+        "zeroLoadMs": int(np.diff(clock)[unsupported].sum()),
+    }
+
+
+def foot_samples(seen, n):
+    """Read the two ball-of-foot markers and ground loads from Swing.look."""
+    return seen[:, n + 27 : n + 30], seen[:, n + 32 : n + 35], seen[:, n + 30 : n + 32]
+
+
 def probe(options, squeeze=None, every=False):
     import swing as S
     from learn import lesson_for
@@ -110,6 +143,10 @@ def probe(options, squeeze=None, every=False):
         **miss(sweet, lesson.ball),
         "maxHingeDisagreementDeg": joint_error,
         "peakAbsMs": peaks,
+        "support": support_window(
+            np.array([row["ms"] for row in rows[1:]]),
+            *foot_samples(seen, lesson.n),
+        ),
         "samples": [row for row in rows if every or row["ms"] in keep],
     }
 

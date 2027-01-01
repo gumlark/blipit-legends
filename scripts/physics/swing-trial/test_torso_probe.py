@@ -4,7 +4,7 @@ import math
 import unittest
 
 import numpy as np
-from torso_probe import angles, miss
+from torso_probe import angles, miss, support_window
 
 IDENTITY = np.eye(3)
 C = math.sqrt(3) / 2
@@ -55,6 +55,40 @@ class TorsoTest(unittest.TestCase):
         result = miss(np.array([0.3, 0.7, 0.98]), np.array([0.33, 0.7, 0.94]))
         np.testing.assert_allclose(result["missMm"], [-30, 0, 40])
         self.assertAlmostEqual(result["distanceMm"], 50)
+
+    def test_support_uses_horizontal_displacement_and_only_steps_inside_the_window(
+        self,
+    ):
+        times = np.array([-120, -100, -50, 0, 50, 100, 120])
+        front = np.zeros((len(times), 3))
+        front[0] = front[-1] = [10, 0, 0]
+        front[1] = [0.03, 1, 0.04]
+        rear = np.zeros_like(front)
+        rear[5] = [0.12, 0.6, 0]
+        loads = np.zeros((len(times), 2))
+        loads[3] = [1.1, 0.2]
+        loads[4] = [0, 0.3]
+        result = support_window(times, front, rear, loads)
+        self.assertAlmostEqual(result["frontTravelMm"], 50)
+        self.assertAlmostEqual(result["rearTravelMm"], 120)
+        self.assertAlmostEqual(result["frontLoadAtZeroBW"], 1.1)
+        self.assertAlmostEqual(result["rearLoadAtZeroBW"], 0.2)
+        self.assertEqual(result["zeroLoadMs"], 100)
+
+    def test_support_rejects_an_incomplete_or_shifted_window(self):
+        for times in (
+            [-100, 0, 98],
+            [-100, -1, 1, 100],
+            [-100, 0, 0, 100],
+            [-100, -50, 0, 100],
+        ):
+            with self.subTest(times=times), self.assertRaises(ValueError):
+                support_window(
+                    np.array(times),
+                    np.zeros((len(times), 3)),
+                    np.zeros((len(times), 3)),
+                    np.zeros((len(times), 2)),
+                )
 
 
 if __name__ == "__main__":

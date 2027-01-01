@@ -6,6 +6,7 @@ import mujoco
 import numpy as np
 import swing as S
 from body import Hitter
+from torso_probe import foot_samples
 
 
 class ClockTest(unittest.TestCase):
@@ -55,6 +56,10 @@ class ClockTest(unittest.TestCase):
         np.testing.assert_allclose(
             rows[-1, first : first + 3], end.site_xpos[s.sweet], atol=1e-10
         )
+        front, rear, loads = foot_samples(rows, len(s.names))
+        np.testing.assert_allclose(front[-1], end.site_xpos[s.front], atol=1e-10)
+        np.testing.assert_allclose(rear[-1], end.site_xpos[s.back], atol=1e-10)
+        np.testing.assert_allclose(loads[-1], s.stands(end), atol=1e-10)
         restored = mujoco.MjData(model)
         mujoco.mj_setState(model, restored, checkpoint, state)
         mujoco.mj_forward(model, restored)
