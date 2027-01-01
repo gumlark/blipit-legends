@@ -85,7 +85,8 @@ export const swingAt = (
   const late = swing.at - flight.arrives;
   // The simple bat reaches just below the intended spot on its upward path.
   // Use the same offset for a miss, a tip, a foul and a ball put in play.
-  const aimY = swing.aim.y - powerLoft(by) * 0.008;
+  const loft = powerLoft(by);
+  const aimY = swing.aim.y - loft * 0.008;
   const under = (flight.spot.y - aimY) / (ROOM.y * room);
   const beside = (swing.aim.x - flight.spot.x) / (ROOM.x * room);
   const off = late / (ROOM.at * room);
@@ -107,7 +108,9 @@ export const swingAt = (
   const turnsBy = under < 0 ? DOWN : UP + 44 * under;
   const angle = 15 + under * turnsBy + dice.normal("angle") * 8;
   // The hardest balls leave the bat on a line, a little lower than the one it meets squarely.
-  const square = under + LOW;
+  // A rising bat meets a higher line drive squarely. Move the point of best
+  // contact along the same angle curve, so topping the ball costs more speed.
+  const square = under + LOW - loft / DOWN;
   const flush = 1 - 1.05 * square * square - 0.3 * beside * beside - 0.35 * off * off;
   const speed = clamp(
     17.9 +
