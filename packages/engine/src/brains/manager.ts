@@ -227,7 +227,10 @@ export const hookBrain = (
   // One who came in tired doesn't last as long.
   const most = planned * pitcherShape(pitcher);
   const on = pickReliever(now, side, bullpen, batter, innings);
-  const newInning = now.outs === 0 && !now.bases[0] && !now.bases[2];
+  // A leadoff double can leave the same bases and outs as the automatic runner.
+  // Only older saves need the estimate from the bases.
+  const newInning =
+    now.teams[side].finishedHalf ?? (now.outs === 0 && !now.bases[0] && !now.bases[2]);
   if (newInning) {
     // Nobody starts an inning he won't finish, and a closer closes.
     if (pitches > 0 && pitches >= most * 0.88) return on;

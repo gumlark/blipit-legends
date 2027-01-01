@@ -1,7 +1,7 @@
 import { expect, it, vi } from "vitest";
 
 import type { Player, Situation, TeamNow } from "../contract";
-import { pickReliever, strategyBrain } from "./manager";
+import { hookBrain, pickReliever, strategyBrain } from "./manager";
 
 vi.mock(
   "../people",
@@ -95,4 +95,17 @@ it("needs baserunners late until the tying run comes up", () => {
   ).toBe("aggressive");
   expect(strategyBrain(at(8, [6, 3]), 1)).toBe("patient");
   expect(strategyBrain(at(8, [6, 3]), 0)).toBe("balanced");
+});
+
+it("distinguishes the automatic runner from a leadoff double when planning a pitching change", () => {
+  const pen = [arm("setup", 2), arm("closer", 6)];
+  const manager = (finishedHalf: boolean, runner: boolean) => {
+    const now = at(10, [2, 2]);
+    now.teams[1] = { ...team, pitches: 10, battersFaced: 4, finishedHalf };
+    if (runner) now.bases[1] = { id: "on", pitcher: "p", earned: !finishedHalf };
+    return hookBrain(now, 1, arm("p", 0), pen, arm("b", 0), { starter: false, innings: 9 });
+  };
+  expect(manager(true, true)).toBe("closer");
+  expect(manager(false, true)).toBeNull();
+  expect(manager(false, false)).toBeNull();
 });
