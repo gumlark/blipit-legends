@@ -13,6 +13,15 @@ describe("how well a player gets his weight going", () => {
     expect(quicknessOf({ weightKg: 89.8, softness: 0.2 })).toBeCloseTo(1, 1);
   });
 
+  it.each([NaN, Infinity, -Infinity, "bad", "0.7"])(
+    "uses ordinary softness for a damaged saved value %s",
+    (softness) => {
+      const imported = { weightKg: 105 };
+      Object.assign(imported, { softness });
+      expect(quicknessOf(imported)).toBe(quicknessOf({ weightKg: 105, softness: 0.2 }));
+    },
+  );
+
   it("is less for a heavier man, and least when the weight is fat", () => {
     const muscular = quicknessOf({ weightKg: 113, softness: 0 });
     expect(LIGHT).toBeGreaterThan(1.05);
