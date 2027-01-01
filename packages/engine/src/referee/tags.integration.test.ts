@@ -410,6 +410,44 @@ describe("a runner displaced sideways", () => {
     },
   );
 
+  it.each([0.397, 0.401])("runs across the lip of first past a defender %f m away", (gap) => {
+    const play = displaced(1);
+    const r = play.runners[0]!;
+    delete r.aside;
+    r.along = FIRST_TOUCH - 0.11;
+    r.pace = 8;
+    const [x, z] = onPath(r.along + 0.055);
+    play.fielders.push({
+      ...play.fielders[0]!,
+      id: "P",
+      spot: "P",
+      busyUntil: 100,
+      x: x + gap * Math.SQRT1_2,
+      z: z + gap * Math.SQRT1_2,
+    });
+    const real: BatPhysics = {
+      ...physics,
+      jostle: (people, seconds) => jostle(R, people, seconds),
+    };
+    const skipped = structuredClone(play);
+    skipped.track = null;
+    for (const game of [play, skipped]) {
+      tickPlay(game, { physics: real, drop: {}, hard: {}, wild: {} }, dice, [], true);
+      const runner = game.runners[0]!;
+      if (gap < 0.4) {
+        expect(runner.pushed?.change).toBeGreaterThan(0);
+        expect(runner.pushed!.change).toBeLessThan(0.1);
+      } else expect(runner.pushed).toBeUndefined();
+      expect(runner.pace).toBeGreaterThan(7.9);
+      expect(runner.along).toBeCloseTo(FIRST_TOUCH + 0.05, 2);
+      expect(runner.touched).toBe(1);
+      expect(game.reached).toEqual([{ id: "R", bag: 1, tick: 21 }]);
+      expect(game.outs).toEqual([]);
+    }
+    expect(skipped.runners).toEqual(play.runners);
+    expect(skipped.reached).toEqual(play.reached);
+  });
+
   it.each([1, 4] as const)(
     "keeps a plant at bag %i that precedes a knockdown in the same tick",
     (bag) => {

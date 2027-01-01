@@ -162,21 +162,19 @@ export const LONGEST = 30 * TICKS;
 
 const outsIn = (play: LivePlay) => play.outsBefore + play.outs.length;
 
-// Finish the stride after first contact without granting a jump to the
-// centre or turning toward second before the runner gets there.
-const crossFirst = (r: RunnerNow, fraction: number) => {
-  r.along = Math.min(LEG, r.along + (fraction * r.pace) / TICKS);
-  if (r.along === LEG) r.pace = roundBag(r.pace, r.quick);
+// A shoe can reach first partway through a stride. Move through the whole
+// tick before solving collisions. The touch is still timed at the near edge.
+const reachFirst = (clock: FieldClock, runner: RunnerNow, when: number, end: number) => {
+  clock.arrivals.push({ runner, bag: 1, when, movingUntil: 1, returning: false });
+  runner.along = Math.min(LEG, end);
 };
 
 const touch = (play: LivePlay, runner: RunnerNow, bag: Bag, facts: PlayFact[], when?: number) => {
   runner.touched = bag;
-  if (when !== undefined && crossingFirst(runner)) {
-    crossFirst(runner, 1 - when);
-  } else if (when === undefined) {
+  if (when === undefined) {
     runner.along = bag * LEG;
     runner.pace *= TURN.keeps;
-  } else {
+  } else if (!crossingFirst(runner)) {
     runner.along = bag * LEG;
     runner.pace = runner.sliding || bag === 4 ? 0 : roundBag(runner.pace, runner.quick);
     delete runner.sliding;
@@ -342,13 +340,16 @@ const peopleMeet = (
   const average = trunkOf();
   const people = [
     ...upright.map((who) => ({ who, trunk: supportOf(hands, who)?.trunk ?? average })),
-    ...onFoot.map((who) => ({
-      who,
-      trunk: hands.runners?.get(who.id)?.trunk ?? average,
-      before: before.get(who) ?? who.along,
-      start: were.get(who.id),
-      movingUntil: clock?.arrivals.find((a) => a.runner === who)?.when,
-    })),
+    ...onFoot.map((who) => {
+      const arrival = clock?.arrivals.find((a) => a.runner === who);
+      return {
+        who,
+        trunk: hands.runners?.get(who.id)?.trunk ?? average,
+        before: before.get(who) ?? who.along,
+        start: were.get(who.id),
+        movingUntil: arrival?.movingUntil ?? arrival?.when,
+      };
+    }),
   ];
   // A shoe crossing the near edge of first has earned the base but the
   // runner is still moving. Only a plant stops the approach.
@@ -533,15 +534,16 @@ const moveRunner = (
   }
   if (crossingFirst(r)) {
     r.pace = nextPace(r, 1);
-    return crossFirst(r, 1);
+    r.along = Math.min(LEG, r.along + r.pace / TICKS);
+    if (r.along === LEG) r.pace = roundBag(r.pace, r.quick);
+    return;
   }
   // A saved stride can already be on the lip. Its touch precedes this
   // tick's motion even if the runner stopped exactly at the edge.
   const toFirst = physical && hands.physics && r.from === 0 && r.touched === 0;
   if (toFirst && clock && r.along >= FIRST_TOUCH) {
     r.pace = Math.max(0, r.pace);
-    clock.arrivals.push({ runner: r, bag: 1, when: 0, returning: false });
-    return;
+    return reachFirst(clock, r, 0, r.along + r.pace / TICKS);
   }
   if (r.slide && hands.physics) return skid(play, r, r.slide, hands.physics, clock);
   // The previous plant may have missed to the side. A second try can
@@ -615,6 +617,7 @@ const moveRunner = (
     else if (r.mustReturn) r.pace = 0;
     else if (clock) {
       const when = ((contact - r.along) * TICKS) / r.pace;
+      if (toFirst) return reachFirst(clock, r, when, to);
       clock.arrivals.push({ runner: r, bag: next, when, returning: false });
       // Block the following runner while the play at this base is being resolved.
       r.along = contact;

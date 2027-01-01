@@ -118,28 +118,27 @@ export const checkSteps = (clock: FieldClock, physics: BatPhysics) => {
     const arrival = clock.arrivals.find((a) => a.runner === runner);
     if (arrival) {
       const through = runner.from === 0 && arrival.bag === 1 && !arrival.returning;
-      // First is a running stride. Cast the whole step through the lip, not
-      // just a stationary query at a tangency rounded to single precision.
-      const finish = through
-        ? Math.min(LEG, runner.along + ((1 - arrival.when) * runner.pace) / TICKS)
-        : runner.along;
-      const end = runnerSpot(runner, finish);
+      // The solver has already carried a first-base stride through the
+      // lip. Use its actual endpoint, including any change of speed.
+      const end = runnerSpot(runner);
       // Only an upright stride can queue this arrival. A knockdown at
       // the end of the same tick cannot erase an earlier shoe contact.
-      const hit = shoeTouch(physics, arrival.bag, before.spot, end);
+      let hit = shoeTouch(physics, arrival.bag, before.spot, end);
+      // A knockdown can end the sweep exactly tangent to the bag. A
+      // stationary cast there checks that last instant without extending it.
+      if (hit === undefined && through && shoeTouch(physics, arrival.bag, end, end) !== undefined)
+        hit = 1;
       const displaced = before.offset || !!(runner.aside?.x || runner.aside?.z);
       if (hit === undefined) {
         clock.arrivals.splice(clock.arrivals.indexOf(arrival), 1);
-        runner.along = finish;
-        if (!through || finish >= LEG) runner.pace = 0;
+        if (!through || runner.along >= LEG) runner.pace = 0;
       } else if (through) {
         // On the straight path, the planted toe crosses the flat face
         // exactly at FIRST_TOUCH. Keep that time after the cast confirms
         // contact so rounding the cast cannot break an exact tie.
-        if (displaced) {
-          arrival.when = hit;
-          runner.along = Math.max(FIRST_TOUCH, before.along + (finish - before.along) * hit);
-        }
+        // Through first, even a purely forward shove changes the time.
+        // Other bases retain the planned plant unless the shoe moved.
+        if (before.offset || runner.aside) arrival.when = hit;
       } else if (displaced || arrival.when === 0) {
         // A straight arrival plants at the planned stride time. A lateral
         // step sweeps the shoe instead, even if the stride ends off the bag.

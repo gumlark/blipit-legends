@@ -29,6 +29,6 @@ level: minor
 - A fielder covering second stays on the side the thrower aimed for, even if the throw goes wide.
 - The game checks for a collision right up to a runner's last step onto the bag. A tag can catch him if that step carries him off it again. If he falls after touching the bag, the touch still counts.
 - A runner who has to go back after a catch keeps his place on the way back when bumped.
-- A batter bumped while running through first keeps the touch and carries his new speed into the next step.
+- When a batter brushes past a fielder on the way through first, his shoe can touch the bag mid-stride without stopping him. He carries his new speed into the next step.
 - A runner can still be tagged at waist height as he starts to fall. The glove has to reach lower once he lands.
 - A TV replay shows the same fall after skipping a play. Radio can follow the play without calculating those poses.
