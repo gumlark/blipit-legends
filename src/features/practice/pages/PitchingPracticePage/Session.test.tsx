@@ -2,7 +2,12 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 
 import type { Result } from "./Bullpen";
+import { PitchMarks } from "./PitchMarks";
 import { Session } from "./Session";
+
+vi.mock("./PitchMarks", () => ({
+  PitchMarks: vi.fn<typeof PitchMarks>(() => <g />),
+}));
 
 it("compares the selected throw with its own guide and starts a fresh set", () => {
   const original = HTMLDialogElement.prototype.showModal;
@@ -48,6 +53,7 @@ it("compares the selected throw with its own guide and starts a fresh set", () =
     ).toBeVisible();
     fireEvent.click(screen.getByText("1 · slider · Hit"));
     expect(screen.getByText(/Target hit/)).toBeVisible();
+    expect(vi.mocked(PitchMarks).mock.calls.at(-1)![0].last).toBe(pick);
     expect(view.container.querySelectorAll("polyline")[0]).toHaveAttribute("points", "1,1 0,0");
     fireEvent.click(screen.getByText("Low and away"));
     expect(start).toHaveBeenCalledWith("Low and away");

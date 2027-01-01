@@ -1,7 +1,13 @@
 import { render } from "@testing-library/react";
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 
 import Lane from "./Lane";
+import { AimCross, PitchMarks } from "./PitchMarks";
+
+vi.mock("./PitchMarks", () => ({
+  AimCross: vi.fn<typeof AimCross>(() => <g data-testid="aim" />),
+  PitchMarks: vi.fn<typeof PitchMarks>(() => <g data-testid="finish" />),
+}));
 
 it("keeps the crossing but clears the old stroke before showing the next guide", () => {
   const aim = { x: 0.2, y: 0.4 },
@@ -14,10 +20,13 @@ it("keeps the crossing but clears the old stroke before showing the next guide",
     </svg>,
   );
   expect(container.querySelectorAll("circle")).toHaveLength(2);
+  expect(vi.mocked(AimCross).mock.calls[0]![0].aim).toEqual(aim);
+  expect(PitchMarks).not.toHaveBeenCalled();
   rerender(
     <svg>
       <Lane
         {...props}
+        showAim={false}
         last={{
           aim,
           requested: aim,
@@ -33,10 +42,12 @@ it("keeps the crossing but clears the old stroke before showing the next guide",
       />
     </svg>,
   );
-  expect(container.querySelector('[data-testid="pitch-crossing"]')).toHaveAttribute(
-    "transform",
-    "translate(-0.2 -0.6)",
-  );
+  expect(container.querySelector('[data-testid="aim"]')).toBeNull();
+  expect(vi.mocked(PitchMarks).mock.calls.at(-1)![0].last).toMatchObject({
+    aim,
+    spot: { x: -0.2, y: 0.6 },
+    hit: true,
+  });
   expect(container.querySelector('circle[r="0.6"]')).toHaveAttribute("stroke-dasharray");
   expect(container.querySelector('circle[r="0.4"]')).toHaveAttribute("cy", "0.5");
   expect(container.querySelectorAll("polyline")[1]).toHaveAttribute("points", "");
@@ -45,6 +56,7 @@ it("keeps the crossing but clears the old stroke before showing the next guide",
       <Lane {...props} flying />
     </svg>,
   );
+  expect(container.querySelector('[data-testid="finish"]')).toBeNull();
   expect(container.querySelector("polyline")).toBeNull();
   expect(container.querySelectorAll("circle")).toHaveLength(1);
 });

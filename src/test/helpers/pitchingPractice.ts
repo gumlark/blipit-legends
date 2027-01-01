@@ -2,9 +2,9 @@ import type { useDelivery } from "@feat/practice/pages/PitchingPracticePage/useD
 import { vi } from "vitest";
 
 /** Finish a delivery immediately, without loading a graphics context. */
-export const instantDelivery =
-  (cancel: () => void): typeof useDelivery =>
-  () => ({
+export const instantDelivery = (cancel: () => void): typeof useDelivery => {
+  const cue = vi.fn();
+  return () => ({
     phase: "ready",
     ratio: 1,
     canvas: { current: null },
@@ -14,6 +14,7 @@ export const instantDelivery =
     again: vi.fn(),
     set: vi.fn(),
     cancel,
-    cue: vi.fn(),
+    cue,
     play: (_pitch, done) => done(),
   });
+};
