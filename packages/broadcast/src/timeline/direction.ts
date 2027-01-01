@@ -8,7 +8,7 @@ import type { State } from "@feat/gameplay/context/index";
 import type { PitchEvent, PlayEvent, StealEvent } from "@feat/gameplay/context/playEvents";
 
 import type { Assembly } from "./assemble";
-import { everyoneWaits } from "./baserunning";
+import { everyoneWaits, isSlide } from "./baserunning";
 import { showCall } from "./calls";
 import { battingSide } from "./cast";
 import type { Occasion, Raking } from "./coverage";
@@ -16,8 +16,10 @@ import { coverContact, coverTrot, coverWait, crowdLook, MIN_LOOK, TIRED } from "
 import { crowdWaits, looksDeep, tension } from "./crowdBefore";
 import type { Bag } from "./fielding";
 import { crewPlan } from "./groundsRoutes";
+import { leadSlide } from "./leadSlide";
 import type { Delivery } from "./pitchSequence";
 import { isUntouched } from "./pregame";
+import { TICKS } from "./recordedBall";
 import type { ScriptDraft } from "./scriptDraft";
 import { isTagUp, leadOnCatch } from "./tagUps";
 import { weariness } from "./weariness";
@@ -241,6 +243,26 @@ const waitingOnBag = (draft: ScriptDraft, contactAt: number): ActorRole | null =
   return everyoneWaits((Number(who.at(-1)) - 1) as Bag, fly) ? who : null;
 };
 
+/** Keep the runner on screen from the start of the slide through the touch.
+ * Leave a close call or a sliding double to its own camera. */
+const showLeadSlide = (draft: ScriptDraft, event: PitchEvent, contactAt: number, wide: number) => {
+  if (draft.call || !event.recorded?.track?.slides?.length) return;
+  const slide = leadSlide(event.batterId, event.recorded.steps, event.recorded.track.slides);
+  if (slide?.contact === undefined) return;
+  const actor = [...draft.actors.values()].find(
+    ({ track }) => track.role.startsWith("runner_") && track.playerId === slide.runner,
+  );
+  if (!actor || draft.get("batter").track.segments.some((s) => isSlide(s.motion))) return;
+  const touch = contactAt + slide.contact / TICKS;
+  const down = actor.track.segments.find(
+    (s) => isSlide(s.motion) && s.t0 <= touch && s.t1 >= touch,
+  );
+  const back = touch + CATCH_SEEN;
+  if (!down || down.t0 < wide || back - wide < SHORTEST || back >= draft.revealAt) return;
+  draft.shot({ t: wide, kind: "infield_high", subject: actor.track.role });
+  return back;
+};
+
 /** How often a home run for the home side is also seen on the park's big screen. */
 const ON_SCREEN = 0.4;
 
@@ -333,7 +355,10 @@ export const directContact = (
     if (event.result === "double" && exchange) {
       const wide = exchange.t1 + 0.06;
       const caught = draft.ball.find((part) => part.kind === "held" && part.t0 >= wide);
-      if (
+      const back = showLeadSlide(draft, event, contactAt, wide);
+      if (back !== undefined) {
+        close = Math.max(close, back);
+      } else if (
         caught &&
         wide <= close &&
         caught.t0 > close &&

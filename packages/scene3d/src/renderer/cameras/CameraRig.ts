@@ -149,7 +149,15 @@ export class CameraRig {
       (script.event.result === "single" ||
         script.event.result === "double" ||
         script.event.result === "reached_on_error");
-    const directing = own !== null || (mode === "auto" && (!replaying || wideReturn));
+    // A double can put the play and the slide sound at third while the
+    // batter jogs into second. Keep that runner in the manual replay too.
+    const slideAtBag =
+      replaying &&
+      live.shot.kind === "infield_high" &&
+      live.shot.subject?.startsWith("runner_") === true &&
+      "result" in script.event &&
+      script.event.result === "double";
+    const directing = own !== null || (mode === "auto" && (!replaying || wideReturn || slideAtBag));
     let { kind } = directed;
     if (mode !== "auto") kind = mode;
     else if (!directing) kind = REPLAY_ANGLES[script.event.seq % REPLAY_ANGLES.length];
