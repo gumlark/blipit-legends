@@ -24,8 +24,8 @@ vi.mock("@feat/gameplay/context/playerBody", () => ({ heightOf: () => 183 }));
 vi.mock("./usePitchReport", () => ({ usePitchReport: () => ({ current: report }) }));
 vi.mock("../../utils/picks", () => ({ armOf: () => "R" }));
 vi.mock("./Lane", () => ({
-  default: ({ goal }: { goal: { radius: number } }) => (
-    <circle data-testid="target" r={goal.radius} />
+  default: ({ goal }: { goal: { radius: number; x: number } }) => (
+    <circle data-testid="target" cx={goal.x} r={goal.radius} />
   ),
 }));
 
@@ -36,7 +36,7 @@ it("limits choices to the arsenal, rewards actual hits and cancels interrupted i
   const game = {
     kinds: ["sinker", "curveball"],
     pitch,
-    view: { lineupOrder: [["batter"]] },
+    view: { lineupOrder: [["batter"]], handednessByTeam: [{ batter: "S" }] },
   } as unknown as PracticeGame;
   const hitter = { id: "batter", name: "Switch", handedness: "S" } as TeamPlayer;
   const pitcher = { name: "Pitcher" } as TeamPlayer;
@@ -72,4 +72,31 @@ it("limits choices to the arsenal, rewards actual hits and cancels interrupted i
   fireEvent.keyDown(zone, { key: "Enter" });
   expect(screen.getByRole("status")).toHaveTextContent("Couldn’t throw");
   expect(report.pitched).toHaveBeenCalledTimes(2);
+});
+
+vi.mock("./Session", () => ({
+  Session: ({ start }: { start: (name: string) => void }) => (
+    <button onClick={() => start("Low and away")}>Low and away</button>
+  ),
+}));
+it("aims away from the practice hitter when an older roster has no batting side", () => {
+  // The lineup copy bats left while the original ID would bat right.
+  const game = {
+    kinds: ["sinker"],
+    view: { lineupOrder: [["legacy~2"]], handednessByTeam: [{}] },
+  } as unknown as PracticeGame;
+  render(
+    <ThemeProvider theme={theme}>
+      <Bullpen
+        saved={{}}
+        game={game}
+        pitcher={{ name: "Pitcher" } as TeamPlayer}
+        hitter={{ id: "legacy", name: "Legacy" } as TeamPlayer}
+        leave={vi.fn()}
+      />
+    </ThemeProvider>,
+  );
+  fireEvent.click(screen.getByText("Drills & chart"));
+  fireEvent.click(screen.getByText("Low and away"));
+  expect(screen.getByTestId("target")).toHaveAttribute("cx", "0.56");
 });

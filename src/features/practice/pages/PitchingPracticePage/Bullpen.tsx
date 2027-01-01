@@ -76,7 +76,8 @@ const limit = (n: number) => Math.max(-1.5, Math.min(n, 1.5));
 
 export default function Bullpen({ saved, game, pitcher, hitter, leave }: Props) {
   const prefersLess = useMediaQuery("(prefers-reduced-motion: reduce)");
-  const height = heightOf(game.view, 0, game.view.lineupOrder[0][0]!);
+  const batterId = game.view.lineupOrder[0][0]!;
+  const height = heightOf(game.view, 0, batterId);
   const picture = useDelivery({ game, height, saved, hitter: !!hitter, reduce: prefersLess });
   const reduce = picture.reducedMotion;
   const ready = picture.phase === "ready";
@@ -133,7 +134,10 @@ export default function Bullpen({ saved, game, pitcher, hitter, leave }: Props) 
   }, [held, cue]);
   const arm = armOf(pitcher);
   const batsLeft = hitter
-    ? resolveEffectiveBatterSide(resolvePlayerHandedness(hitter.handedness, hitter.id), arm) === "L"
+    ? resolveEffectiveBatterSide(
+        resolvePlayerHandedness(game.view.handednessByTeam[0][batterId], batterId),
+        arm,
+      ) === "L"
     : false;
   const target = targetFor({ drill, hits, turn: complete ? 0 : turn, left: batsLeft });
   function restart(next: Drill) {
