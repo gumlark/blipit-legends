@@ -158,7 +158,12 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
   const closeRef = React.useRef<HTMLButtonElement>(null);
   const openerRef = React.useRef<Element | null>(null);
   const panelRef = React.useRef<HTMLElement>(null);
-  const isSheet = useSheet(panelRef, overlayRef, asSheet);
+  const isSheet = useSheet(
+    panelRef,
+    overlayRef,
+    asSheet,
+    panel === "camera" ? seat?.onCover : undefined,
+  );
   const fieldCovered = deciding || (panel !== null && !isSheet) || showFinal;
   usePanelReport(asSheet ? panel : null, settings, [
     alerts.volume,
@@ -257,12 +262,11 @@ const BroadcastOverlay: React.FunctionComponent<BroadcastOverlayProps> = ({
 
   // A new view from inside the park has to be in sight while it is being chosen.
   const inPark = seat ?? eyes;
-  const inParkRef = React.useRef(inPark);
-  inParkRef.current = inPark;
-  const choosing = panel === "camera" && (seat ? "seat" : eyes && "eyes");
+  const eyesRef = React.useRef(eyes);
+  eyesRef.current = eyes;
+  const choosing = panel === "camera" && !!eyes;
   React.useEffect(() => {
-    // From a seat to a player, each view hears about its own.
-    const chosen = choosing && inParkRef.current;
+    const chosen = choosing && eyesRef.current;
     if (!chosen) return;
     chosen.onCover(true);
     return () => chosen.onCover(false);

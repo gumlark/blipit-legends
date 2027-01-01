@@ -2,6 +2,8 @@
 
 The broadcast layer for BlipIt Legends: timeline scripts, director, announcers, stadium audio, UI overlays, and regression coverage for presenting a simulated game in 3D.
 
+Raising binoculars in a seat frames one broadcast picture with two overlapping lenses. The score and controls stay above the rim. The lenses fit above the measured top of the seat picker, including when it sits over only part of an embedded stage.
+
 On a game-ending hit with an out on the bases, the booth finishes the tag and winner calls together. The organist remembers at least six selections across inning breaks. Hook slides and pop-up slides mark the hip like other feet-first slides.
 
 The booth reads the same Ink dialogue on Windows and Unix. The parser accepts CRLF and LF before it strips comments, so a checkout can use either line ending.

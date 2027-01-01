@@ -1247,9 +1247,16 @@ describe("through somebody's eyes", () => {
     press("Change person");
     update({}, { settings: { ...settings, watching: "seat" }, eyes: null, seat });
     expect(people.onCover).toHaveBeenLastCalledWith(false);
-    expect(seat.onCover).toHaveBeenLastCalledWith(true);
+    const stage = screen.getByTestId("broadcast-overlay");
+    const sheet = screen.getByRole("region", { name: "Camera" });
+    Object.defineProperty(stage, "clientWidth", { value: 390 });
+    stage.getBoundingClientRect = () => new DOMRect(0, 80, 390, 400);
+    sheet.getBoundingClientRect = () => new DOMRect(0, 380, 390, 384);
+    fireEvent.resize(window);
+    expect(seat.onCover).toHaveBeenLastCalledWith(0.25);
     update({}, { settings: { ...settings, watching: "tv" }, eyes: null, seat: null });
-    expect(seat.onCover).toHaveBeenLastCalledWith(false);
+    fireEvent.resize(window);
+    expect(seat.onCover).toHaveBeenLastCalledWith(0);
   });
 
   it("gives the focus to the camera button when the button that opened the menu is gone", () => {

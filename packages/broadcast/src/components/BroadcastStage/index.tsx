@@ -704,7 +704,7 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
             seat={
               seated
                 ? {
-                    onCover: (covered) => status.scene.seat.setCovered(covered),
+                    onCover: status.scene.seat.setCovered,
                     onLook: (at) => status.scene.seat.look(at),
                     attention: status.scene.seat.attention,
                     subscribe: status.scene.seat.subscribe,
