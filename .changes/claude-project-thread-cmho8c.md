@@ -2,4 +2,4 @@
 level: minor
 ---
 
-- In 3D, batters now swing with their own strength: hips, shoulders, arms and hands drive the bat to the pitch.
+- Replays show a runner touching the bag, sliding past it and reaching back at the same times as the play.

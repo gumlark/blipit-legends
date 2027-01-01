@@ -145,6 +145,12 @@ Fans can wear replicas of any player's jersey. When the park opens, `Shirts.fanS
 
 ## Slides and possession
 
+A touch and a retouch can fall between two recorded ticks. The solver has
+already stopped the hand or shoe at the bag when it writes the next sample.
+Keep that position from the fractional touch. On a loss of contact the limb
+keeps moving. If a runner takes off after a slide and dives back to the same
+bag, preserve the first slide and the turn as well as the final tag.
+
 When a pitcher takes a toss on the run and forces the batter at first in the same stride, the glove receives the ball at the fielding tick. The pitcher keeps running until the fractional contact tick, then slows beyond the bag. The engine owns both times and the call.
 
 A slide in the engine track specifies the motion and positions of the leading hand or foot. `timeline/baserunning.ts` lines up the animated pose with those points. Recorded steals and returns use the same clock. On a double, keep the hand or shoe at the recorded position through the tag attempt. An overslide can leave a gap before the runner reaches back.

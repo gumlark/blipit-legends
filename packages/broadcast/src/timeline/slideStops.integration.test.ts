@@ -1,4 +1,4 @@
-import type { Track } from "@blipit/engine";
+import type { SlideTrack, Track } from "@blipit/engine";
 import { BAG_HALF, bagInset, SECOND, THIRD } from "@blipit/scene3d/field/geometry";
 import { getMotionInfo } from "@blipit/scene3d/motion";
 import { cosmeticFor } from "@blipit/scene3d/timeline/cosmetic";
@@ -6,7 +6,9 @@ import { sampleActor, toWorld } from "@blipit/scene3d/timeline/sampling";
 import { expect, it } from "vitest";
 
 import { handPitch, handState, move, withRunners } from "../testing/handPlays.testHelper";
+import { runBases } from "./baserunning";
 import { runnersStepAround } from "./collide";
+import { TICKS } from "./recordedBall";
 import { ScriptDraft } from "./scriptDraft";
 import { runAsRecorded } from "./trackRunners";
 
@@ -127,4 +129,147 @@ it("slides into second before taking third on a loose throw, with a shoe at both
       (Math.abs(sx - base[0] - bagInset(i + 2)) + Math.abs(sz - base[1])) / Math.SQRT2 - BAG_HALF;
     expect(Math.abs(gap - 0.055)).toBeLessThan(0.01);
   }
+});
+
+const leadOffFirst = () => {
+  const before = withRunners(handState(), [true, false, false]);
+  const runner = before.baseRunnerIds[0]!;
+  const draft = new ScriptDraft(before);
+  const { track } = draft.add({
+    role: "runner_1",
+    team: 0,
+    playerId: runner,
+    side: "R",
+    at: [17, -21.8],
+    yaw: -1,
+    idle: "runner_lead",
+    equipment: { glove: "none", head: "helmet" },
+  });
+  return { before, draft, runner, track };
+};
+
+it("keeps the shoe on the recorded clock through an overslide and a reach back", () => {
+  const { draft, runner, track } = leadOffFirst();
+  const zero = 4;
+  const slide: SlideTrack = {
+    runner,
+    bag: 2,
+    way: 1,
+    kind: "feet",
+    start: 162,
+    contact: 179.25,
+    lost: 190.5,
+    retouch: 202.25,
+    points: [
+      [179, 24, -3855],
+      [180, 20, -3859],
+      [190, -19, -3898],
+      [191, -21, -3900],
+      [196, -27, -3906],
+      [202, -23, -3902],
+      [203, -20, -3899],
+    ],
+  };
+  runBases(draft, "runner_1", {
+    from: 0,
+    to: 1,
+    start: zero,
+    arrive: zero + slide.contact! / TICKS,
+    finish: "slide",
+    recordedSlide: { track: slide, zero },
+  });
+  // Scrub backwards too. At the whole tick after contact the engine has
+  // already stopped the limb against the edge, unlike a free-moving sample.
+  for (const [tick, x, z] of [
+    [202.25, -0.2, -38.99],
+    [196, -0.27, -39.06],
+    [179.25, 0.2, -38.59],
+    [180, 0.2, -38.59],
+    [203, -0.2, -38.99],
+  ]) {
+    const frame = sampleActor(track, zero + tick / TICKS);
+    const [sx, , sz] = toWorld(frame.root, frame.scale, frame.pose.footR);
+    expect(Math.hypot(sx - x, sz - z), `shoe at tick ${tick}`).toBeLessThan(0.01);
+  }
+});
+
+it("keeps the first slide when tagged diving back to the same bag", () => {
+  const { before, draft, runner, track } = leadOffFirst();
+  draft.add({
+    role: "ump_second",
+    team: null,
+    playerId: null,
+    side: "R",
+    at: [3, -41],
+    yaw: 0,
+    idle: "stand",
+    equipment: { glove: "none", head: "cap" },
+  });
+  const zero = 4;
+  const tag = zero + 400 / TICKS;
+  const event = handPitch({ before, outcome: "ball", moves: [move(before, 0, "out", 1)] });
+  const recording: Track = {
+    who: [runner],
+    every: 5,
+    from: 0,
+    rows: Array.from({ length: 81 }, (_, i) => {
+      const lead = Math.max(0, 1 - i / 36);
+      // Wait on second, break for third, check and dive back.
+      const away = Math.max(0, 1 - Math.abs(i - 66) / 14);
+      return [
+        Math.round(1700 * lead - 560 * away),
+        Math.round(-3879 + 1699 * lead + 560 * away),
+        0,
+        120,
+        80,
+      ];
+    }),
+    slides: [
+      {
+        runner,
+        bag: 2,
+        start: 162,
+        kind: "feet",
+        way: 1,
+        contact: 180,
+        points: [[180, 20, -3859]],
+      },
+      {
+        runner,
+        bag: 2,
+        start: 382,
+        kind: "head",
+        way: -1,
+        points: [[400, -36, -3843]],
+      },
+    ],
+  };
+  runAsRecorded(
+    {
+      draft,
+      event,
+      contactAt: zero,
+      vary: cosmeticFor("dive-back"),
+      stage: null,
+      pacing: "realistic",
+    },
+    {
+      earliest: zero,
+      caughtAt: null,
+      byInfield: false,
+      atBags: [],
+      outs: [{ id: runner, t: tag, how: "tag", bag: null }],
+      play: {
+        track: recording,
+        steps: [{ n: 1, pitchNo: 1, type: "touched", runner, bag: 2, tick: 180 }],
+      },
+    },
+  );
+
+  const slides = track.segments.filter((s) => s.motion.startsWith("slide_"));
+  expect(slides.map((s) => s.motion)).toEqual(["slide_feet", "slide_head"]);
+  expect(draft.call?.beaten).toBeCloseTo(tag, 6);
+  const frame = sampleActor(track, tag);
+  const [x, , z] = toWorld(frame.root, frame.scale, frame.pose.handL);
+  expect(Math.hypot(x + 0.36, z + 38.43)).toBeLessThan(0.01);
 });
