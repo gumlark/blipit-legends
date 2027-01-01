@@ -1,12 +1,24 @@
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
+import { chunkBudget } from "../../scripts/broadcast/buildAssets";
 import {
   chunkFileName,
   MAX_RAPIER_BYTES,
   precacheWithPhysics,
   startupModules,
 } from "../../scripts/broadcast/chunkFileName";
+
+describe("production chunk budgets", () => {
+  it("keeps the default for new code, including new optional chunks", () => {
+    expect(chunkBudget("assets/startGame-123.js")).toBe(500_000);
+    expect(chunkBudget("assets/broadcast/new-123.js")).toBe(500_000);
+    expect(chunkBudget("assets/rapier-123.js")).toBe(500_000);
+    expect(chunkBudget("assets/physics/rapier-8J2_XA-W.js")).toBe(MAX_RAPIER_BYTES);
+    expect(chunkBudget("assets/broadcast/characters-123.js")).toBeLessThan(1_000_000);
+    expect(chunkBudget("assets/broadcast/characters-123.js")).toBeGreaterThan(919_890);
+  });
+});
 
 describe("broadcast chunk names", () => {
   const renderer = join(

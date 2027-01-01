@@ -144,6 +144,8 @@ export interface Character {
   setGive?(give: Vec3): void;
   /** Leaves the head out of the picture, for a camera that looks out of it. Its shadow stays. */
   setHeadless?(headless: boolean): void;
+  /** The hand carries the cap while the hair still fits underneath it. */
+  setCapLifted?(lifted: boolean): void;
   /** Pick a level of detail for the distance from the camera in metres. */
   setDistance(metres: number): void;
   /** True once someone built with a borrowed face could be built again with their own. */

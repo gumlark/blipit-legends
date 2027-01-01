@@ -107,11 +107,11 @@ it.each(gloves)(
       character.applyPose(solvePose(pose, REST_SKELETON));
       character.object.updateMatrixWorld(true);
       const ball = new Vector3(...toLocal(root, scale, sampleBall(script, t)!));
-      // Clothes and gear are one mesh. Only a catcher wears anything listed after the glove.
+      // The cap comes last so it can be lifted. Catchers wear guards after the mitt instead.
       const kit = character.object.children.find(
         (child) => (child as SkinnedMesh).geometry?.hasAttribute("decal") && child.visible,
       ) as SkinnedMesh;
-      const after = part === "mitt" ? ["chest_protector", "shin_guard", "shin_guard"] : [];
+      const after = part === "mitt" ? ["chest_protector", "shin_guard", "shin_guard"] : ["cap"];
       const count = (name: string) => parts.get(name)!.index.length;
       const end = kit.geometry.index!.count - after.reduce((sum, name) => sum + count(name), 0);
       let nearest = Infinity;

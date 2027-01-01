@@ -133,8 +133,9 @@ export const siteFor = (
   // release.yml names every commit on `production` like this.
   if (ref === "production" || (!ref && /^Live: [\da-f]{7}\b/.test(subject)))
     return "https://blipit.net/";
-  // Vercel may not name the branch: that is a setting of the project. Then a preview counts as
-  // staging too, which only gives it a few files it doesn't need.
+  // With Git environment variables disabled, recognize the commit made by preview.yml.
+  // A fresh preview has no earlier staging files to inherit.
+  if (!ref && /^Preview of PR \d+ at [\da-f]{40}$/.test(subject.trim())) return null;
   return !ref || ref === "master" ? STAGING : null;
 };
 

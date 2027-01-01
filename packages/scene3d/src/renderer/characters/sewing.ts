@@ -165,6 +165,8 @@ const outsideOpening = ([x, , z]: Point): number => {
 const BELOW = 0.012;
 
 const known = new WeakMap<PartGeometry, PartGeometry>();
+// Many different faces meet the same unshaped collar at each detail level.
+const bands = new WeakMap<PartGeometry, ReturnType<typeof spotsOn>>();
 /**
  * A head without the shoulders that the shirt hides. They move with other bones than the shirt and
  * came through it beside the neck.
@@ -176,7 +178,11 @@ export const withoutShoulders = (
   if (!band) return head;
   const done = known.get(head);
   if (done) return done;
-  const spotOf = spotsOn(band);
+  let spotOf = bands.get(band);
+  if (!spotOf) {
+    spotOf = spotsOn(band);
+    bands.set(band, spotOf);
+  }
   const highest = band.position.reduce((top, y, i) => (i % 3 === 1 ? Math.max(top, y) : top), 0);
   const hidden = Array.from({ length: head.count }, (_, i) => {
     const p = pointAt(head.position, i);
@@ -185,13 +191,19 @@ export const withoutShoulders = (
     const height = corners.reduce((sum, c, n) => sum + band.position[c * 3 + 1] * share[n], 0);
     return p[1] < height - BELOW;
   });
-  const out = {
-    ...head,
-    index: head.index.filter((_, i, all) => {
-      const t = i - (i % 3);
-      return !(hidden[all[t]] && hidden[all[t + 1]] && hidden[all[t + 2]]);
-    }),
-  };
+  // Decide once per triangle and copy its corners together, in their original order.
+  const index = new Uint16Array(head.index.length);
+  let count = 0;
+  for (let t = 0; t < head.index.length; t += 3) {
+    const a = head.index[t];
+    const b = head.index[t + 1];
+    const c = head.index[t + 2];
+    if (hidden[a] && hidden[b] && hidden[c]) continue;
+    index[count++] = a;
+    index[count++] = b;
+    index[count++] = c;
+  }
+  const out = { ...head, index: index.subarray(0, count) };
   known.set(head, out);
   return out;
 };

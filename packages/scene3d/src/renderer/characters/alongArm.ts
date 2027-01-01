@@ -9,8 +9,10 @@ const SLEEVE_RADIUS = 0.11;
 /** 0 at the shoulder and 1 at the elbow; −1 on the trunk. */
 export const alongArm = (x: number, y: number, z: number): number => {
   if (Math.abs(x) <= 0.17) return -1;
-  const q = [Math.abs(x) - SHOULDER[0], y - SHOULDER[1], z - SHOULDER[2]];
-  const t = q.reduce((n, d, k) => n + d * UPPER_ARM[k], 0) / LENGTH;
-  const off = Math.hypot(...q.map((d, k) => d - UPPER_ARM[k] * t));
+  const dx = Math.abs(x) - SHOULDER[0];
+  const dy = y - SHOULDER[1];
+  const dz = z - SHOULDER[2];
+  const t = (dx * UPPER_ARM[0] + dy * UPPER_ARM[1] + dz * UPPER_ARM[2]) / LENGTH;
+  const off = Math.hypot(dx - UPPER_ARM[0] * t, dy - UPPER_ARM[1] * t, dz - UPPER_ARM[2] * t);
   return off > SLEEVE_RADIUS ? -1 : t;
 };

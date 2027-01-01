@@ -49,6 +49,16 @@ export const headAt = (track: ActorTrack, t: number): Worn => {
   return head === "mask" ? "shell" : "none";
 };
 
+/** During a forehead wipe the cap still covers the hair at both ends of the lift.
+ * Allow five centimetres for curls and the lower edge of the tilted crown. */
+export const capOverHair = ({ equipment, headgear }: ActorTrack, t: number): boolean => {
+  if (equipment.head !== "cap" || !headgear) return false;
+  const { taken, on, thrown, lies, hand } = headgear;
+  if (thrown || lies || hand || taken === undefined || on === undefined) return false;
+  const near = Math.min(t - taken, on - t);
+  return t >= taken && t < on && near < SETTLES && comingOn("cap", near).at[1] < 0.05;
+};
+
 /** Seconds in which the crown of a cap springs back once it is picked up. */
 const SPRINGS = 0.5;
 /** Seconds in which the hand's hold gives way to the head's. */

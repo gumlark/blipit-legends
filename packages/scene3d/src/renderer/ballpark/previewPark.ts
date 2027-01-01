@@ -33,7 +33,7 @@ import {
 import { contactNodes } from "../scene/contactNodes";
 import type { Ballpark, CreateBallpark } from "../types";
 import { createPark } from ".";
-import { seatNodes, spectatorNodes } from "./crowd/spectatorNodes";
+import { flatNodes, seatNodes, spectatorNodes } from "./crowd/spectatorNodes";
 import { flagNodes } from "./flagNodes";
 import { homePlateNodes } from "./homePlateNodes";
 import type { Lighting } from "./lighting";
@@ -206,6 +206,7 @@ export function previewPark(
       flags: flagNodes,
       seat: seatNodes,
       spectator: spectatorNodes,
+      flatSpectator: flatNodes,
       contact: contactNodes,
       stadium: stadiumNodes,
     },

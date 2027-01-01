@@ -9,6 +9,7 @@ import {
   startGameViaPlayBall,
 } from "../utils/helpers";
 import { test as networkTest } from "../utils/helpers.network";
+import { hitCadence } from "../utils/hitCadence";
 
 // This switch schedules the hardware checks. The app itself needs no build flag.
 const mode = process.env.E2E_WEBGPU;
@@ -82,9 +83,12 @@ async function prepare(page: Page, route: Route, seat = false, showFps = false) 
 
 async function expectFPS(page: Page, renderer: "WebGL 2" | "WebGPU") {
   const counter = page.getByTestId("frame-rate");
-  await expect(counter).toHaveText(new RegExp("^" + renderer + " · [1-9][0-9]* FPS$"), {
-    timeout: 15000,
-  });
+  await expect(counter).toHaveText(
+    new RegExp("^" + renderer + " · [1-9][0-9]* FPS · [1-9][0-9]* ms max$"),
+    {
+      timeout: 15000,
+    },
+  );
   await expect(counter).toBeInViewport({ ratio: 1 });
 }
 
@@ -161,6 +165,7 @@ async function verifyGPU(canvas: Locator) {
   });
   console.log("Configured WebGPU device", details);
   expect(details.width * details.height).toBeGreaterThan(0);
+  return details;
 }
 
 for (const route of ["default", "absent", "rejected"] as const) {
@@ -497,6 +502,22 @@ for (const saved of [false, true]) {
 // This measures browser cadence during the same seeded introduction. It cannot measure GPU time.
 // Keep screenshot and readback work outside the timed section.
 for (const route of ["default", "trial"] as const) {
+  test(`ball in play cadence on ${route}`, async ({ page }) => {
+    test.skip(!process.env.E2E_WEBGPU_HIT, "Separate timed run on the dev server");
+    await prepare(page, route);
+    await comparisonGame(page);
+    const canvas = surface(page);
+    const check = async () => {
+      if (route === "trial") expect((await verifyGPU(canvas)).fallback).toBe(false);
+      else await expectGL(canvas);
+    };
+    await check();
+    await skipIntroductions(page);
+    const timing = await hitCadence(canvas);
+    await check();
+    console.log(JSON.stringify({ route, ...timing }));
+  });
+
   test(`intro cadence on ${route}`, async ({ page }) => {
     test.skip(!process.env.E2E_WEBGPU_TIMING, "Separate timed run");
     await prepare(page, route);
