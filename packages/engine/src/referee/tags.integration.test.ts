@@ -371,7 +371,7 @@ describe("a runner displaced sideways", () => {
     (bag) => {
       const watched = displaced(bag);
       const skipped = structuredClone(watched);
-      delete skipped.track;
+      skipped.track = null;
       for (const game of [watched, skipped]) {
         step(game);
         expect(game.reached).toHaveLength(0);
