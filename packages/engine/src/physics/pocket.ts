@@ -1,4 +1,4 @@
-import type { FieldSpot } from "../contract";
+import type { BodyMeasurements, FieldSpot } from "../contract";
 import { clamp, cos, hypot, PI, sin } from "../math";
 import type { HeldGlove, Vector } from "./batPhysics";
 import { RADIUS } from "./impact";
@@ -137,6 +137,23 @@ export type Glove = (typeof GLOVES)[GloveKind];
 
 export const gloveAt = (spot: FieldSpot): Glove =>
   GLOVES[spot === "C" ? "catcher" : spot === "1B" ? "first" : "fielder"];
+
+/**
+ * Scale the effective arm behind the leather, leaving the equipment alone. The reference
+ * is the 84 kg, 183 cm rig. The same fraction of the arm moves, with inertia proportional
+ * to mass times length squared. The damping rate stays in inverse seconds.
+ */
+export function wornBy(glove: Glove, body?: BodyMeasurements): HeldGlove {
+  if (!body) return glove.held;
+  const mass = (body.weightKg ?? 84) / 84;
+  const length = (body.heightCm ?? 183) / 183;
+  if (!(mass > 0 && length > 0 && Number.isFinite(mass * length))) return glove.held;
+  return {
+    ...glove.held,
+    mass: glove.mass + ARM.mass * mass,
+    inertia: ARM.inertia * mass * length * length,
+  };
+}
 
 /** How a fielder closes the hand around a ball. */
 export interface Closing {

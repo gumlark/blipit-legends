@@ -16,6 +16,19 @@ export interface BodyResponse {
   trunk?: Trunk;
 }
 
+/** Height in metres at peak forward hand speed on this support. Old profiles
+ * have only the standing throw, or no recorded motion at all. */
+export function releaseHeight(body: BodyResponse | undefined, kneeling: boolean): number {
+  const fallback = kneeling ? 0.84 : 1.2;
+  const rig = body?.rig;
+  if (!rig || !body || !(rig.stepSeconds > 0)) return fallback;
+  const frames = kneeling ? rig.knees : rig.throw;
+  const time = kneeling ? body.kneeWindup : body.windup;
+  const frame = frames?.[Math.round(time / rig.stepSeconds)];
+  const height = frame?.handR[1];
+  return height && height > 0 && Number.isFinite(height) ? height : fallback;
+}
+
 /** Average the strongest sustained interval, not a single solver spike. */
 function support(frames: BodyFrame[], axis: 0 | 1, rig: BodyRig) {
   const width = Math.max(1, Math.round(0.1 / rig.stepSeconds));

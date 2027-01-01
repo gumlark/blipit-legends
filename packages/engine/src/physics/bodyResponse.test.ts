@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { bodyResponse } from "./bodyResponse";
+import { bodyResponse, releaseHeight } from "./bodyResponse";
 import type { BodyFrame, BodyRig } from "./bodyRig";
 
 type Point = BodyFrame["velocity"];
@@ -47,6 +47,18 @@ describe("support measured at the feet and throwing hand", () => {
     expect(result.windup).toBe(0.04);
     expect(result.kneeWindup).toBe(0.02);
     expect(result.kneeRatio).toBeCloseTo(0.7, 10);
+  });
+
+  it("releases at the hand height at peak speed for each supporting limb", () => {
+    const rig = profile(80, 0.8);
+    rig.throw[2]!.handR = [0, 1.69, 0];
+    rig.knees![1]!.handR = [0, 1.07, 0];
+    const body = bodyResponse(rig);
+    expect(releaseHeight(body, false)).toBe(1.69);
+    expect(releaseHeight(body, true)).toBe(1.07);
+    delete rig.knees;
+    expect(releaseHeight(body, true)).toBe(0.84);
+    expect(releaseHeight(undefined, false)).toBe(1.2);
   });
 
   it("reduces acceleration at fixed impulse and limits braking to available grip", () => {
