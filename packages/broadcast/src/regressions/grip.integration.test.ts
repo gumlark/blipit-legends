@@ -6,6 +6,7 @@ import { currentMovement } from "@feat/gameplay/engineAdapter/physics";
 import { beforeAll, expect, it } from "vitest";
 
 import { takeTurn } from "@test/helpers/takeTurn";
+import revision34 from "@test/plays/drops-34.json";
 import earlierDrops from "@test/plays/drops-before-34.json";
 import drops from "@test/plays/saved/dropped-catches.json";
 import { savedPlays } from "@test/plays/saved/savedPlays";
@@ -181,6 +182,7 @@ it("a glove shuts around the ball and stays shut until the ball is taken out", a
 /** Grounders and flies that got away left the glove open, as if the ball had missed it. */
 it.each([
   ["current", drops],
+  ["revision 34", revision34],
   ["before revision 34", earlierDrops],
 ] as const)(
   "a glove starts to shut around a ball that jumps out of it, and opens again (%s)",
