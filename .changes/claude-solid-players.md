@@ -25,4 +25,9 @@ level: minor
 - A runner knocked off a base can be tagged until his shoe touches it again. The same play counts in a watched or skipped game.
 - A tag has to reach a fallen runner. A low throw can hit him while a higher throw passes over him.
 - After a slide and a loose throw, the broadcast shows the runner touching the first bag before taking the next one.
-- The 3D broadcast prepares falls before drawing them. Radio can follow the play without calculating those poses.
+- On a pickoff, the covering fielder's build affects how quickly he reaches the bag and recovers a dropped ball.
+- A fielder covering second stays on the side the thrower aimed for, even if the throw goes wide.
+- The game checks for a collision right up to a runner's last step onto the bag. A tag can catch him if that step carries him off it again.
+- A runner who has to go back after a catch keeps his place on the way back when bumped.
+- A runner can still be tagged at waist height as he starts to fall. The glove has to reach lower once he lands.
+- A TV replay shows the same fall after skipping a play. Radio can follow the play without calculating those poses.
