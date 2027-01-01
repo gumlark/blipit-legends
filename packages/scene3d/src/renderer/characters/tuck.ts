@@ -35,6 +35,14 @@ const column = (x: number, z: number) =>
 const row = (y: number, r: number) =>
   clampIndex(Math.floor((Math.asin(y / r) / Math.PI + 0.5) * UP), UP);
 
+// In a cell, the longest path from the centre is at most half a column plus half a row.
+const HALF_CELL = Math.PI / AROUND + Math.PI / (2 * UP);
+const CENTRES = Array.from({ length: AROUND * UP }, (_, i) => {
+  const turn = ((((i % AROUND) + 0.5) / AROUND) * 2 - 1) * Math.PI;
+  const rise = ((Math.floor(i / AROUND) + 0.5) / UP - 0.5) * Math.PI;
+  return [Math.sin(turn) * Math.cos(rise), Math.sin(rise), Math.cos(turn) * Math.cos(rise)];
+});
+
 /** What a hat looks like from inside. */
 export interface Lining {
   reach(x: number, y: number, z: number): number;
@@ -64,8 +72,13 @@ export class HatLining implements Lining {
       y = c[1],
       z = c[2];
     const square = (i: number) => (c[i] - x) ** 2 + (c[i + 1] - y) ** 2 + (c[i + 2] - z) ** 2;
-    const tangent = x * x + y * y + z * z - Math.max(square(3), square(6)) * 1.001;
-    this.bounds.set([x, y, z, tangent > 0 ? Math.sqrt(tangent) : -Infinity], triangle * 4);
+    const radiusSquared = Math.max(square(3), square(6)) * 1.001;
+    const tangentSquared = x * x + y * y + z * z - radiusSquared;
+    const tangent = tangentSquared > 0 ? Math.sqrt(tangentSquared) : -Infinity;
+    this.bounds.set([x, y, z, tangent], triangle * 4);
+    // Widen the tangent cone by half a cell. Even the nearest edge of a cell outside
+    // this cone cannot see the triangle, so its rays need never check this sphere.
+    const limit = tangent * Math.cos(HALF_CELL) - Math.sqrt(radiusSquared) * Math.sin(HALF_CELL);
     const columns: number[] = [];
     const rows: number[] = [];
     for (let i = 0; i < 9; i += 3) {
@@ -82,7 +95,9 @@ export class HatLining implements Lining {
       const from = whole ? 0 : left - 1;
       const to = whole ? AROUND - 1 : right + 1;
       for (let k = from; k <= to; k++) {
-        this.cells[r * AROUND + ((k + AROUND) % AROUND)].push(triangle);
+        const cell = r * AROUND + ((k + AROUND) % AROUND);
+        const [dx, dy, dz] = CENTRES[cell];
+        if (dx * x + dy * y + dz * z >= limit) this.cells[cell].push(triangle);
       }
     }
   }
