@@ -38,6 +38,153 @@ The first run passed 85 of 88 focused checks. The two broadcast failures involve
 
 Game 860068 now has two live checks beginning at contact. In event 150, H9 steps aside and touches first at tick 222 as a run scores. In event 292, the shortstop fields at tick 99 and throws at 138. The throw hits H1 at 188 and the first baseman recovers it at 198 before the out. Every recorded position and step in the second play matched the original. The current game also runs in full to check any new strikes on runners. These checks establish the fielding response. Pitch selection and the resulting contacts can differ from the original game.
 
+### Six development leagues on the broadcast follow-up
+
+Compare [#1000 at 166959b31](https://github.com/gumlark/blipit-legends/commit/166959b316112759a9342b801e80c8024767839b) with [#946 at ec4702073](https://github.com/gumlark/blipit-legends/commit/ec4702073e15c9328d32b99edc5dea5b950a2d88). The former adds camera and commentary work to #860. The rebase at [2649d6da6](https://github.com/gumlark/blipit-legends/commit/2649d6da6edfb7d0f7f132d0c2ae8a57ada88c97) replayed the 34 balance commits without changing the engine, adapter or physics sources. The two conflicts were in Story 18.12. The [comparison](https://github.com/gumlark/blipit-legends/compare/166959b316112759a9342b801e80c8024767839b...ec4702073e15c9328d32b99edc5dea5b950a2d88) excludes the inherited changes.
+
+Use the [export commands](#repeat-the-comparison) with these revisions and `1 240 original` on each build. The setup audits agreed on digest `528636fd824c640603a1e1c9bb514b9ce7497c656fb00461a3ce64131ee707bd`. The six balanced pools had 48 distinct rosters even after rounding, 48 batting orders, 48 defenses and 240 starters. Each club played five games at home and five away, with every starter at home and away once. All 240 game seeds, ordered matchups and effective fixtures differed within each build. There were 152 unordered pairs and 88 reverse fixtures, including 16 with the same starters. Both builds used the same rotation slots on each side, 48 games per slot, under one set of park rules. The separate validation schedule avoids rematches.
+
+Run each 40-game block separately with full app physics and tracks off. Concatenate by seed. For 1–40 every exported field except the source revision matched the earlier be07b88b8 and bba1857c2 files respectively. These exports cover counts and scores. They cannot establish identity of every pitch path, camera cut or replay frame. The 40 repeated games are included once in the 240 games on each side.
+
+Use [Retrosheet regular seasons](#five-season-comparison) for box scores and [all 2026 pitches](#complete-regular-season-pitch-files) for misses. Retrosheet supplied 12,148 games from 2022–26. Held tips count as contact and bunt swings are excluded from miss rates. The all-pitch MLB denominator includes additional pitch families. A dash leaves the comparison open where definitions or data differ.
+
+Counts are per team-game unless labeled otherwise. Percent changes are in percentage points. Changes subtract #1000 from #946. The paired interval uses 1.96 times the jackknife standard error over six whole leagues. The last column gives the range of the six differences after dropping one league at a time. Both are descriptive with only six reused leagues. They cannot establish acceptance, especially for rare events.
+
+The revision recovered much of the scoring lost in the rejected draft. Across 480 team-games, scoring was 0.069 runs lower than #1000. The interval includes zero. All six omissions still showed fewer one-run games and more wins by five or more. The distribution of team runs stayed narrow, and both builds produced too few shutouts against the five-season reference. Compare these results to the [earlier single league](#development-on-the-merged-engine) below. Its scoring change had the opposite sign.
+
+Hard contact fell by 2.00 percentage points. The 60 fewer extra-base hits combine 69 fewer doubles, 27 more triples and 18 fewer homers. Triples increased in four leagues. Omitting any one league leaves more triples per team, although the approximate interval includes zero. More successful steals per attempt came with fewer attempts. An improvement in one count can hide a worse decision elsewhere.
+
+Miss rates moved closer to 2026 on five pitch families. Sliders and splitters moved farther away. Four-seam and sinker misses still exceed MLB by about five percentage points each. Strikeouts fell by 236 on 43 fewer PA. Recheck which pitches make a two-strike count and which finish it before adjusting recognition. The separate strict walk check passed with its existing allowance. A pooled walk rate cannot substitute for that check.
+
+Point estimates outside the existing engine bands were hits, strikeouts per team, AVG, OBP, SLG, average on balls in play, K/PA, doubles, triples, steal success, runners stranded and shutout games. These are comparisons with the raw limits before sampling allowances. They do not settle either full season test. No acceptance limits changed.
+
+| Measure              |  #1000 |   #946 |    MLB | Paired change | Approx. 95% interval | Leave one league out |
+| -------------------- | -----: | -----: | -----: | ------------: | -------------------: | -------------------: |
+| Runs per team        |  4.625 |  4.556 |  4.444 |        -0.069 |     -0.180 to +0.042 |     -0.110 to -0.032 |
+| Run SD               |  2.900 |  2.876 |  3.176 |        -0.024 |     -0.333 to +0.285 |     -0.121 to +0.102 |
+| One-run games        | 38.75% | 32.08% | 28.25% |         -6.67 |      -16.68 to +3.35 |       -9.50 to -3.50 |
+| Wins by 5+           | 19.17% | 24.58% | 28.07% |         +5.42 |      -2.92 to +13.75 |       +2.50 to +8.50 |
+| Extra innings        | 10.42% |  9.58% |  8.65% |         -0.83 |       -8.80 to +7.13 |       -3.00 to +1.50 |
+| Games with a shutout |  7.92% |  8.75% | 13.20% |         +0.83 |       -5.32 to +6.99 |       -1.50 to +2.50 |
+| Margin               |  2.892 |  3.271 |  3.540 |        +0.379 |     -0.065 to +0.824 |     +0.220 to +0.505 |
+| AVG                  |  0.256 |  0.258 |  0.245 |        +0.002 |     -0.006 to +0.009 |     -0.001 to +0.004 |
+| OBP                  |  0.329 |  0.332 |  0.316 |        +0.003 |     -0.004 to +0.010 |     +0.001 to +0.006 |
+| SLG                  |  0.422 |  0.420 |  0.403 |        -0.002 |     -0.012 to +0.008 |     -0.006 to +0.001 |
+| Hits                 |  8.783 |  8.796 |  8.245 |        +0.012 |     -0.267 to +0.292 |     -0.077 to +0.095 |
+| Singles              |  5.456 |  5.594 |  5.352 |        +0.138 |     -0.156 to +0.431 |     +0.043 to +0.242 |
+| Doubles              |  2.058 |  1.915 |  1.613 |        -0.144 |     -0.215 to -0.072 |     -0.165 to -0.117 |
+| Triples              |  0.179 |  0.235 |  0.138 |        +0.056 |     -0.010 to +0.122 |     +0.038 to +0.080 |
+| Home runs            |  1.090 |  1.052 |  1.143 |        -0.038 |     -0.106 to +0.031 |     -0.057 to -0.015 |
+| K / PA               | 21.45% | 20.22% | 22.42% |         -1.23 |       -1.83 to -0.62 |       -1.42 to -1.05 |
+| BB / PA              |  8.73% |  9.03% |  8.45% |         +0.30 |       -0.05 to +0.64 |       +0.20 to +0.43 |
+| Steal attempts       |  0.802 |  0.704 |  0.862 |        -0.098 |     -0.215 to +0.019 |     -0.142 to -0.068 |
+| SB / attempts        | 81.82% | 85.50% | 77.99% |         +3.68 |      -3.66 to +11.03 |       +1.88 to +6.65 |
+| Double plays         |  0.692 |  0.715 |  0.775 |        +0.023 |     -0.089 to +0.134 |     -0.027 to +0.047 |
+| Pitchers             |  4.002 |  3.960 |  4.275 |        -0.042 |     -0.171 to +0.088 |     -0.085 to +0.008 |
+| Left on base         |  7.423 |  7.504 |  6.752 |        +0.081 |     -0.272 to +0.435 |     -0.025 to +0.192 |
+| Exit speed, mph      | 87.644 | 87.139 |      — |        -0.505 |     -0.801 to -0.209 |     -0.614 to -0.420 |
+| 95 mph or more       | 30.62% | 28.62% |      — |         -2.00 |       -2.64 to -1.37 |       -2.16 to -1.74 |
+| Below 10 degrees     | 45.19% | 46.18% |      — |         +0.99 |       +0.30 to +1.68 |       +0.72 to +1.23 |
+| Chases               | 28.19% | 27.24% |      — |         -0.95 |       -1.50 to -0.40 |       -1.18 to -0.79 |
+| Starter innings      |  5.588 |  5.623 |      — |        +0.035 |     -0.057 to +0.127 |     +0.008 to +0.069 |
+| Starter pitches      | 88.063 | 88.992 |      — |        +0.929 |     +0.004 to +1.855 |     +0.660 to +1.260 |
+| Errors               |  0.554 |  0.481 |  0.520 |        -0.073 |     -0.147 to +0.001 |     -0.093 to -0.042 |
+| PA                   | 38.654 | 38.565 | 37.676 |        -0.090 |     -0.653 to +0.474 |     -0.242 to +0.168 |
+
+#### Contact and pitch selection
+
+| Measure                     |  #1000 |   #946 |    MLB | Paired change | Approx. 95% interval | Leave one league out |
+| --------------------------- | -----: | -----: | -----: | ------------: | -------------------: | -------------------: |
+| All misses                  | 29.97% | 26.74% | 22.91% |         -3.24 |       -3.64 to -2.84 |       -3.37 to -3.10 |
+| Four-seam                   | 29.09% | 23.68% | 18.73% |         -5.40 |       -6.31 to -4.50 |       -5.68 to -5.14 |
+| Sinker                      | 24.64% | 17.32% | 11.66% |         -7.32 |       -8.11 to -6.53 |       -7.67 to -7.13 |
+| Cutter                      | 29.09% | 25.65% | 20.63% |         -3.45 |       -6.15 to -0.74 |       -4.34 to -2.59 |
+| Slider                      | 33.93% | 34.45% | 31.72% |         +0.52 |       -0.58 to +1.61 |       +0.21 to +0.83 |
+| Curveball                   | 31.64% | 30.41% | 29.10% |         -1.22 |       -2.24 to -0.21 |       -1.57 to -0.89 |
+| Changeup                    | 32.28% | 32.23% | 29.72% |         -0.06 |       -2.56 to +2.45 |       -0.86 to +0.57 |
+| Splitter                    | 32.53% | 33.46% | 32.72% |         +0.93 |       -2.06 to +3.91 |       -0.12 to +1.97 |
+| Four-seam share             | 31.14% | 31.34% |      — |         +0.19 |       -0.02 to +0.40 |       +0.13 to +0.26 |
+| Sinker share                | 18.00% | 17.75% |      — |         -0.24 |       -0.64 to +0.15 |       -0.34 to -0.08 |
+| Cutter share                |  7.96% |  7.99% |      — |         +0.03 |       -0.28 to +0.34 |       -0.08 to +0.12 |
+| Slider and curve share      | 30.38% | 30.47% |      — |         +0.10 |       -0.52 to +0.71 |       -0.13 to +0.27 |
+| Changeup and splitter share | 12.52% | 12.45% |      — |         -0.07 |       -0.43 to +0.29 |       -0.16 to +0.08 |
+
+#### Scoring and margins
+
+| Measure          |  #1000 |   #946 |    MLB | Paired change | Approx. 95% interval | Leave one league out |
+| ---------------- | -----: | -----: | -----: | ------------: | -------------------: | -------------------: |
+| Tied after eight | 12.08% | 10.00% |      — |         -2.08 |       -8.83 to +4.66 |       -4.00 to +1.00 |
+| Walk-offs        |  8.75% |  7.08% |      — |         -1.67 |       -5.39 to +2.06 |        -2.50 to 0.00 |
+| 0 runs           |  3.96% |  4.38% |  6.60% |         +0.42 |       -2.66 to +3.49 |       -0.75 to +1.25 |
+| 1 run            |  6.88% | 11.04% | 10.86% |         +4.17 |       +1.92 to +6.42 |       +3.75 to +5.00 |
+| 2 runs           | 13.13% | 11.04% | 13.23% |         -2.08 |       -5.10 to +0.93 |       -3.00 to -0.75 |
+| 3 runs           | 16.04% | 13.33% | 14.13% |         -2.71 |       -5.03 to -0.39 |       -3.50 to -1.75 |
+| 4 runs           | 16.25% | 11.88% | 12.60% |         -4.38 |       -9.01 to +0.26 |       -6.25 to -2.75 |
+| 5 runs           | 10.63% | 14.79% | 10.98% |         +4.17 |       -0.38 to +8.71 |       +2.25 to +5.50 |
+| 6 runs           | 10.83% | 10.83% |  9.00% |          0.00 |       -4.29 to +4.29 |       -1.25 to +1.00 |
+| 7 runs           |  7.08% |  9.17% |  6.73% |         +2.08 |       -0.99 to +5.16 |       +1.25 to +3.25 |
+| 8 runs           |  5.21% |  4.79% |  4.99% |         -0.42 |       -2.38 to +1.55 |       -1.00 to +0.25 |
+| 9 runs           |  3.54% |  2.71% |  3.57% |         -0.83 |       -2.20 to +0.53 |       -1.25 to -0.25 |
+| 10 runs          |  2.50% |  1.88% |  2.60% |         -0.63 |       -2.14 to +0.89 |       -1.25 to -0.25 |
+| 11+ runs         |  3.96% |  4.17% |  4.71% |         +0.21 |       -1.26 to +1.68 |       -0.25 to +0.75 |
+| Margin 1         | 38.75% | 32.08% | 28.25% |         -6.67 |      -16.68 to +3.35 |       -9.50 to -3.50 |
+| Margin 2         | 17.50% | 17.50% | 18.07% |          0.00 |       -5.93 to +5.93 |       -2.50 to +2.00 |
+| Margin 3         | 12.08% | 17.08% | 13.97% |         +5.00 |       +1.00 to +9.00 |       +3.50 to +6.50 |
+| Margin 4         | 12.50% |  8.75% | 11.64% |         -3.75 |       -9.65 to +2.15 |       -5.50 to -2.00 |
+| Margin 5         |  7.08% |  7.50% |  8.26% |         +0.42 |       -4.55 to +5.38 |       -1.00 to +2.50 |
+| Margin 6+        | 12.08% | 17.08% | 19.81% |         +5.00 |       +0.80 to +9.20 |       +3.50 to +6.00 |
+
+#### Opportunities and league totals
+
+| Counts                                   |                 #1000 |                   #946 |
+| ---------------------------------------- | --------------------: | ---------------------: |
+| Team runs                                |                  2220 |                   2187 |
+| One-run / 5+ / extras                    |          93 / 46 / 25 |           77 / 59 / 23 |
+| Hits / 2B / 3B / HR                      | 4216 / 988 / 86 / 523 | 4222 / 919 / 113 / 505 |
+| Extra-base hits                          |                  1597 |                   1537 |
+| K / BB / PA                              |   3979 / 1620 / 18554 |    3743 / 1671 / 18511 |
+| Steals / caught                          |              315 / 70 |               289 / 49 |
+| Grounders / hard hits / batted balls     |   5720 / 3876 / 12657 |    5917 / 3667 / 12813 |
+| Pitches / starter pitches / starter outs |  67617 / 42270 / 8047 |   67592 / 42716 / 8097 |
+| Tied after eight / walk-offs             |               29 / 21 |                24 / 17 |
+| Total misses / swings                    |          9428 / 31454 |           8238 / 30813 |
+| Four-seam misses / swings                |           2872 / 9874 |            2314 / 9771 |
+| Sinker misses / swings                   |           1387 / 5628 |             946 / 5461 |
+| Cutter misses / swings                   |            709 / 2437 |             614 / 2394 |
+| Slider misses / swings                   |           2307 / 6799 |            2309 / 6703 |
+| Curveball misses / swings                |            876 / 2769 |             798 / 2624 |
+| Changeup misses / swings                 |            911 / 2822 |             902 / 2799 |
+| Splitter misses / swings                 |            366 / 1125 |             355 / 1061 |
+
+| Seeds   | #1000 runs per team | #946 runs per team |  Change |
+| ------- | ------------------: | -----------------: | ------: |
+| 1–40    |              4.5375 |             4.6750 | +0.1375 |
+| 41–80   |              4.6250 |             4.5625 | -0.0625 |
+| 81–120  |              4.3750 |             4.3875 | +0.0125 |
+| 121–160 |              4.5125 |             4.4500 | -0.0625 |
+| 161–200 |              4.7500 |             4.5625 | -0.1875 |
+| 201–240 |              4.9500 |             4.7000 | -0.2500 |
+
+#### The turn at second
+
+A runner who has already started toward third can turn back. The broadcast only announces a change of intent. To include continuing runs, observe every live decision, then count each play once. For each batter-runner who has touched second and is still running, record the outs in the first field view at second. Ignore home runs automatically awarded at the fence. In [runnerBrain](../packages/engine/src/brains/run.ts), flag an open chance when the route to third is unblocked at the margin check. Flag a fast turn if the batter also qualifies for the rounding allowance. In [think](../packages/engine/src/steps/play.ts), record the first advance intent after touching second and the farthest position observed between the two bags. Count a committed attempt when the runner reaches the second half of the path or touches third.
+
+At the [official ruling](../packages/engine/src/referee/ruling.ts), check the actual touches and the result after scoring adjustments. Split tags before a touch by the runner’s position relative to halfway. The tag can have no bag listed. A pull-up is an advance decision with neither a touch of third nor a batter out. A runner reaching third on an error may still get credit only for a double. A hit to the fence can end in an inside-the-park home run. A triple requires three credited bases. An infielder handling the ball first limits the hit to a single, and a routine error can cut off credit for the later bases.
+
+The observation added no decisions or draws. The first attempt to read the reduced play summary stopped before a game was recorded. Observing the live ruling instead preserved every field in all 240 game exports, including the setup hashes, scores and counts. No extra game contributes to the season sample.
+
+| Build | Outs | At second | Open | Fast turn |  Go | Past halfway | Touch third | Triple | Out near second | Out near third | Pull up |
+| ----- | ---: | --------: | ---: | --------: | --: | -----------: | ----------: | -----: | --------------: | -------------: | ------: |
+| #946  |    0 |       406 |  339 |       228 |  66 |           59 |          59 |     40 |               2 |              0 |       5 |
+| #946  |    1 |       411 |  324 |       220 |  65 |           55 |          54 |     35 |               6 |              1 |       4 |
+| #946  |    2 |       396 |  317 |       241 |  55 |           48 |          47 |     38 |               2 |              0 |       6 |
+
+In 980 unblocked opportunities, the batter chose to go 186 times and reached third 160 times. The scorer awarded 113 triples, 16 doubles, nine singles, 20 errors and two home runs on those plays. In 44 cases third came at or after the scorer’s cutoff for a routine mistake. All 113 triples had three credited bases before any such cutoff. The right fielder handled 77 first, the center fielder 21 and the left fielder 15. Ten tags came on returns near second and one near third. The out records for those tags carried no bag. Using only the bag field would miss all eleven.
+
+On a fast turn the batter currently subtracts 0.20 seconds from the required margin. Count an allowance-dependent start only when the first unblocked fast read is on the bag, the runner immediately goes, and the time to spare would have failed the original margin. With zero or two outs, 31 such starts produced 21 touches, 12 triples and four tags on the return. Those starts occurred in every league. With one out, 16 starts produced five touches, three triples and seven tags. This subset indicates where the allowance influenced the initial decision. It does not tell us what the runner would choose a moment later.
+
+**Development experiment.** In a separate build, keep the rounding allowance only with one out, when a fly can still score the runner from third. Preserve the existing risk threshold for the first or last out. Compare opportunities and actual results in all six leagues against ec4702073. One out had the highest tag rate in the borderline cases, so retaining the allowance there could preserve a problem. Check for lost scoring, extra-base hits and tag outs after this single change. Leave the live rule alone unless the evidence supports changing it.
+
 ### Development on the merged engine
 
 The first 40 games on [next](https://github.com/gumlark/blipit-legends/commit/be07b88b8297741993461531fb22958e5195d7f4), [the initial rebase](https://github.com/gumlark/blipit-legends/commit/6b07db2ca0bef37feacde92b676e0b25b4b5ff3c) and [the revised read](https://github.com/gumlark/blipit-legends/commit/bba1857c201e1cc0c930d83e7b78844763bf680a) used full app physics with tracks off. Use the export commands below with the corresponding revision and `1 40 original`. The input digest was `ad112c552191…` on all three. For the third run, the first two exports were reused after verifying their revisions, sums and game inputs. The same eight distinct rosters supplied different batting orders and defenses and 40 distinct starters. The original schedule has 40 distinct seeds and ordered fixtures, 28 pairs, 12 reverse fixtures and four repeat starter matchups. The exports agreed on every seed and setup hash. Counts below cover 40 games, 80 team scores and the displayed opportunities. With one league there is no independent league-level interval. Keep these results out of validation.

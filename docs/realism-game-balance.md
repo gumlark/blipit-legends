@@ -4,6 +4,27 @@
 
 **Preliminary work only.** [#946](https://github.com/gumlark/blipit-legends/pull/946) uses [#1000 at 166959b31](https://github.com/gumlark/blipit-legends/commit/166959b316112759a9342b801e80c8024767839b) for a matched 240-game development comparison after #860’s merge into `next` at [be07b88b8](https://github.com/gumlark/blipit-legends/commit/be07b88b8297741993461531fb22958e5195d7f4). The [development plan](closer-to-the-majors.md#development-on-the-solid-player-engine) keeps final calibration and validation closed until the full swing physics in #880 are on `next`. No season result is available yet for that combined engine.
 
+### Six paired leagues after the #1000 rebase
+
+The [full comparison and uncertainties](closer-to-the-majors.md#six-development-leagues-on-the-broadcast-follow-up) cover 240 games per build, seeds 1–240. The first 40 repeat the observations below. The MLB column uses [2022–26 Retrosheet game logs](closer-to-the-majors.md#five-season-comparison) and [2026 pitch data](closer-to-the-majors.md#complete-regular-season-pitch-files). Each game uses app physics. Both builds see the same opponents, starters and inputs.
+
+| Measure              |  #1000 |   #946 |    MLB |
+| -------------------- | -----: | -----: | -----: |
+| Runs per team        |  4.625 |  4.556 |  4.444 |
+| Run SD               |  2.900 |  2.876 |  3.176 |
+| Home runs            |  1.090 |  1.052 |  1.143 |
+| Triples              |  0.179 |  0.235 |  0.138 |
+| One-run games        | 38.75% | 32.08% | 28.25% |
+| Wins by 5+           | 19.17% | 24.58% | 28.07% |
+| Extra innings        | 10.42% |  9.58% |  8.65% |
+| Games with a shutout |  7.92% |  8.75% | 13.20% |
+| BB / PA              |  8.73% |  9.03% |  8.45% |
+| K / PA               | 21.45% | 20.22% | 22.42% |
+| 95 mph or more       | 30.62% | 28.62% |      — |
+| All misses           | 29.97% | 26.74% | 22.91% |
+
+Scoring fell by 0.069 per team. The approximate paired 95% interval spans −0.180 to +0.042. One-run games fell from 93 to 77 and wins by five or more rose from 46 to 59. Both moved closer to MLB across every leave-one-league-out comparison. The scoring spread stayed too narrow. Strikeouts, hard contact and homers fell. Total extra-base hits fell from 1,597 to 1,537 even as triples rose from 86 to 113. See the [turns at second](closer-to-the-majors.md#the-turn-at-second) for the distinction between trying for third, touching the bag and earning a triple.
+
 ### First 40 paired games with the merged movement changes
 
 The [one-league comparison](closer-to-the-majors.md#development-on-the-merged-engine) used development games 1–40. The first rebased draft cut misses from 30.09% to 23.72% but cut hard contact from 31.67% to 22.77%. Home runs fell from 82 to 47 and scoring fell from 4.54 to 3.49 runs a team. On the same fixtures, the [revised read](https://github.com/gumlark/blipit-legends/commit/bba1857c201e1cc0c930d83e7b78844763bf680a) produced 4.68 runs a team, 78 homers, 30.28% hard contact and 27.09% misses. For each club in turn, omitting its games gave a scoring difference against next between −0.25 and +0.42 runs a team. All eight subsets had more triples. Walks reached 9.89% of plate appearances, and the slider and cutter drew more misses than on either earlier build. One reused league cannot establish a trend. Keep the existing limits until the combined engine has been measured.
