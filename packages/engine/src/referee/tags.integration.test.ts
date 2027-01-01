@@ -1,4 +1,4 @@
-import { flyBall, meet } from "@blipit/physics";
+import { flyBall, jostle, meet } from "@blipit/physics";
 import R from "@dimforge/rapier3d-compat";
 import { loadPhysics } from "@gumlark/blipit-physics";
 import { beforeAll, describe, expect, it } from "vitest";
@@ -8,6 +8,7 @@ import {
   BAG_AT,
   baseball,
   type BatPhysics,
+  FIRST_TOUCH,
   LEG,
   placeOf,
   planted,
@@ -226,6 +227,28 @@ describe("a runner knocked down between first and second", () => {
     return play;
   };
 
+  it("does not apply another upright shove before the runner stands", () => {
+    const collide = (standing: boolean) => {
+      const play = fallen();
+      const runner = play.runners[0]!;
+      runner.aside = { x: 0.1, z: 0, vx: 0, vz: 0 };
+      if (standing) runner.down = play.tick + 1;
+      const [x, z] = runnerSpot(runner);
+      Object.assign(play.fielders[0]!, { x: x - 0.3, z, vx: 7, vz: 0, busyUntil: 100 });
+      const real: BatPhysics = {
+        ...physics,
+        jostle: (people, seconds) => jostle(R, people, seconds),
+      };
+      tickPlay(play, { physics: real, drop: {}, hard: {}, wild: {} }, dice, [], true);
+      return runner;
+    };
+    const prone = collide(false);
+    expect(prone.pushed?.tick).toBe(6);
+    expect(prone.aside).toEqual({ x: 0.1, z: 0, vx: 0, vz: 0 });
+    expect(prone.pace).toBe(0);
+    expect(collide(true).pushed?.tick).toBe(21);
+  });
+
   it("sweeps down from waist height before a tag can touch the runner on the dirt", () => {
     const play = fallen();
     const [x, z] = runnerSpot(play.runners[0]!);
@@ -322,6 +345,96 @@ describe("a receiver choosing between a tag and a force", () => {
       expect(holder.tag!.offset[0]).toBeCloseTo(0.05, 6);
       expect(holder.tag!.offset[2]).toBeCloseTo(0, 6);
     }
+  });
+});
+
+describe("a runner displaced sideways", () => {
+  const displaced = (bag: 1 | 2 | 3 | 4, returning = false) => {
+    const play = atSecond(pose(), 20);
+    const r = play.runners[0]!;
+    delete r.slide;
+    delete r.sliding;
+    r.from = returning ? 1 : bag === 1 ? 0 : bag === 2 ? 1 : bag === 3 ? 2 : 3;
+    r.touched = r.from;
+    r.along = returning ? LEG + 0.05 : (bag === 1 ? FIRST_TOUCH : bag * LEG) - 0.05;
+    r.mustReturn = returning;
+    r.pace = returning ? -6 : 6;
+    r.aside = { x: 0.85, z: 0, vx: 0, vz: 0 };
+    const holder = play.fielders[0]!;
+    holder.x = 8;
+    holder.z = -25;
+    return play;
+  };
+
+  it.each([1, 2, 3, 4] as const)(
+    "waits for a real shoe touch after missing bag %i in both a watched and skipped play",
+    (bag) => {
+      const watched = displaced(bag);
+      const skipped = structuredClone(watched);
+      delete skipped.track;
+      for (const game of [watched, skipped]) {
+        step(game);
+        expect(game.reached).toHaveLength(0);
+        expect(game.quiet).toBe(0);
+        expect(game.scored).toHaveLength(0);
+        for (let t = 0; t < 90 && !game.reached.length; t++) step(game);
+        expect(game.reached).toMatchObject([{ id: "R", bag }]);
+        expect(game.reached[0]!.tick).toBeGreaterThan(21);
+        expect(game.scored).toHaveLength(bag === 4 ? 1 : 0);
+      }
+      expect(watched.reached).toEqual(skipped.reached);
+      expect(watched.outs).toEqual(skipped.outs);
+      expect(watched.scored).toEqual(skipped.scored);
+    },
+  );
+
+  it("does not clear a retouch obligation while still beside first", () => {
+    const play = displaced(1, true);
+    step(play);
+    expect(play.runners[0]!.mustReturn).toBe(true);
+    const restored: LivePlay = JSON.parse(JSON.stringify(play));
+    for (const game of [play, restored]) {
+      for (let t = 0; t < 90 && game.runners[0]!.mustReturn; t++) step(game);
+      expect(game.runners[0]!.mustReturn).toBe(false);
+      expect(game.reached).toHaveLength(0);
+    }
+    expect(restored).toEqual(play);
+  });
+
+  it("keeps the play alive and lets a glove tag a runner pushed off second without changing along", () => {
+    const play = displaced(2);
+    const runner = play.runners[0]!;
+    runner.touched = 2;
+    runner.along = 2 * LEG;
+    runner.pace = 0;
+    play.intents.R = { do: "hold" };
+    play.quiet = 9;
+    step(play);
+    expect(play.quiet).toBe(0);
+    const ss = play.fielders[0]!;
+    const [x, z] = runnerSpot(runner);
+    ss.x = x - 0.4;
+    ss.z = z;
+    ss.tag = { since: 20, runner: "R", offset: [0.4, 0.92, 0] };
+    for (let t = 0; t < 7 && !play.outs.length; t++) step(play);
+    expect(play.outs).toMatchObject([{ id: "R", how: "tag", call: { bag: 2 } }]);
+  });
+  it("keeps a saved stopped runner on the very lip of first without pushing him forward", () => {
+    const play = displaced(1);
+    const runner = play.runners[0]!;
+    delete runner.aside;
+    runner.pace = 0;
+    runner.along = FIRST_TOUCH;
+    play.intents.R = { do: "hold" };
+    step(play);
+    expect(play.reached).toEqual([{ id: "R", bag: 1, tick: 21 }]);
+    expect(runner.along).toBe(FIRST_TOUCH);
+  });
+  it("counts a straight approach to the inside edge of first with no extra tick", () => {
+    const play = displaced(1);
+    delete play.runners[0]!.aside;
+    step(play);
+    expect(play.reached).toEqual([{ id: "R", bag: 1, tick: 21 }]);
   });
 });
 

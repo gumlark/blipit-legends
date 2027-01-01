@@ -22,10 +22,12 @@ import {
   isOnBag,
   LEG,
   onPath,
+  onRunnerBase,
   plantTime,
   REACH,
   reachForTag,
   runnerSpot,
+  shoeTouch,
   TICKS,
   touchRunner,
 } from "../physics";
@@ -44,7 +46,10 @@ export interface Arrival {
 
 export interface FieldClock {
   previous: Map<FielderNow, GroundSpot>;
-  starts: Map<RunnerNow, { along: number; spot: GroundSpot; pace: number }>;
+  starts: Map<
+    RunnerNow,
+    { along: number; spot: GroundSpot; pace: number; protected: boolean; offset: boolean }
+  >;
   slides?: Map<RunnerNow, NonNullable<RunnerNow["slide"]>>;
   unprotected?: Map<RunnerNow, number>;
   arrivals: Arrival[];
@@ -55,7 +60,7 @@ const BASES = Object.values(BAG_AT);
 
 /** Sweep every held tick. A new receiver cannot tag immediately, but can
  * beat a runner to a force or retouch and can catch before a first hop. */
-export const fieldClock = (play: LivePlay): FieldClock | undefined => {
+export const fieldClock = (play: LivePlay, physics?: BatPhysics): FieldClock | undefined => {
   const { ball, tick } = play;
   if (ball.mode !== "held") {
     if (ball.path.leaves && tick >= ball.path.leaves.tick) return;
@@ -86,13 +91,71 @@ export const fieldClock = (play: LivePlay): FieldClock | undefined => {
   for (const r of play.runners) {
     if (r.done !== null) continue;
     // Save the whole position before a sidestep, collision or first step into a slide.
-    clock.starts.set(r, { along: r.along, spot: runnerSpot(r), pace: r.pace });
+    const spot = runnerSpot(r);
+    clock.starts.set(r, {
+      along: r.along,
+      spot,
+      pace: r.pace,
+      offset: !!r.aside,
+      protected: !!r.touched && !r.slide && onRunnerBase(r, r.touched, physics, r.along, spot),
+    });
     if (r.slide) {
       (clock.slides ??= new Map()).set(r, { ...r.slide });
       clock.unprotected ??= new Map();
     }
   }
   return clock;
+};
+
+/** Check the plant after movement and collisions, before a throw can be
+ * judged against it. A displaced player at the right distance may still
+ * need to step back onto the bag. Slides already have their own sweep. */
+export const checkSteps = (clock: FieldClock, physics: BatPhysics) => {
+  for (const [runner, before] of clock.starts) {
+    if (runner.slide || clock.slides?.has(runner) || runner.done !== null) continue;
+    const arrival = clock.arrivals.find((a) => a.runner === runner);
+    if (arrival) {
+      const through = runner.from === 0 && arrival.bag === 1 && !arrival.returning;
+      // First is a running stride. Cast the whole step through the lip, not
+      // just a stationary query at a tangency rounded to single precision.
+      const finish = through
+        ? Math.min(LEG, runner.along + ((1 - arrival.when) * runner.pace) / TICKS)
+        : runner.along;
+      const end = runnerSpot(runner, finish);
+      const from = through || arrival.when === 0 ? before.spot : end;
+      const hit =
+        runner.down === undefined ? shoeTouch(physics, arrival.bag, from, end) : undefined;
+      if (hit === undefined) {
+        clock.arrivals.splice(clock.arrivals.indexOf(arrival), 1);
+        runner.along = finish;
+        if (!through || finish >= LEG) runner.pace = 0;
+      } else if (through) {
+        // On the straight path, the planted toe crosses the flat face
+        // exactly at FIRST_TOUCH. Keep that time after the cast confirms
+        // contact so rounding the cast cannot break an exact tie.
+        if (runner.aside || before.offset) {
+          arrival.when = hit;
+          runner.along = Math.max(FIRST_TOUCH, before.along + (finish - before.along) * hit);
+        }
+      } else if (arrival.when === 0) arrival.when = hit;
+      continue;
+    }
+    const bag = runner.touched;
+    if (!bag || runner.down !== undefined || runner.mustReturn || (!before.offset && !runner.aside))
+      continue;
+    const held = before.protected;
+    if (!held && onRunnerBase(runner, bag, physics)) {
+      const when = shoeTouch(physics, bag, before.spot, runnerSpot(runner));
+      if (when !== undefined) clock.arrivals.push({ runner, bag, when, returning: true });
+    } else if (
+      held &&
+      (isOnBag(runner.along) || crossingFirst(runner)) &&
+      !onRunnerBase(runner, bag, physics)
+    ) {
+      const back = shoeTouch(physics, bag, runnerSpot(runner), before.spot);
+      (clock.unprotected ??= new Map()).set(runner, back === undefined ? 0 : 1 - back);
+    }
+  }
 };
 
 const interpolate = (a: GroundSpot, b: GroundSpot, t: number): GroundSpot => [
@@ -216,10 +279,9 @@ const aimGlove = (
   let target: RunnerNow | undefined;
   let at: GroundSpot = previous;
   let nearest = 3.2;
-  for (const [runner, { along: from, spot: point, pace }] of clock.starts) {
+  for (const [runner, { along: from, spot: point, pace, protected: safe }] of clock.starts) {
     if (runner.done !== null || from < 0.5) continue;
-    const slide = clock.slides?.get(runner);
-    if (!slide && (isOnBag(from) || crossingFirst(runner, from))) continue;
+    if (safe) continue;
     if (stepsOnFirst(holder, previous, runner, from, pace)) continue;
     const far = distance(previous, point);
     if (far < nearest) {
@@ -262,9 +324,8 @@ export const contacts = (
     hands.physics && play.tick > since && play.tick >= holder.busyUntil
       ? aimGlove(holder, previous, since, clock, play.tick, hands.physics)
       : undefined;
-  for (const [runner, { along: from, spot: first }] of clock.starts) {
-    // A shoe crossing the bag is protected even on the last stride to its centre.
-    if (runner.done !== null || crossingFirst(runner, from)) continue;
+  for (const [runner, { along: from, spot: first, protected: safe }] of clock.starts) {
+    if (runner.done !== null) continue;
     const arrival = clock.arrivals.find((a) => a.runner === runner);
     const until = arrival?.when ?? 1;
     if (until <= 0) continue;
@@ -321,7 +382,8 @@ export const contacts = (
     let start = loss ?? 0;
     if (slide) {
       if (slide.phase === "held" && loss === undefined && !arrival) continue;
-    } else if ((isOnBag(from) && Math.round(from / LEG) === runner.touched) || from <= 0.5) {
+    } else if (loss === undefined && (safe || from <= 0.5)) {
+      if (crossingFirst(runner, from)) continue;
       if (change === 0) continue;
       const edge = from <= 0.5 ? 0.5 : Math.round(from / LEG) * LEG + Math.sign(change) * 0.01;
       start = (until * (edge - from)) / change;
