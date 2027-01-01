@@ -101,10 +101,12 @@ export const reshapeHead = (
   const { eyeSize = 0, eyeSpacing = 0, noseWidth = 0, noseLength = 0 } = features ?? {};
   const { mouthWidth = 0, lips = 0, jaw = 0 } = features ?? {};
   const position = head.position.slice();
-  const eyeScale = new Float32Array(head.count).fill(1);
+  const eyeScale = eyeSize ? new Float32Array(head.count) : null;
   for (let i = 0; i < head.count; i++) {
     const at = i * 3;
-    let [x, y, z] = head.position.subarray(at, at + 3);
+    let x = head.position[at];
+    let y = head.position[at + 1];
+    let z = head.position[at + 2];
     const side = x < 0 ? -1 : 1;
     const wide = Math.abs(x);
 
@@ -113,7 +115,7 @@ export const reshapeHead = (
     const fromEye = Math.hypot(wide - ex, y - ey, 0.6 * (z - ez));
     const nearEye = around(fromEye, 0.03);
     const larger = MOST.eyeSize * eyeSize * nearEye;
-    eyeScale[i] = 1 + larger;
+    if (eyeScale) eyeScale[i] = 1 + larger;
     x += side * (wide - ex) * larger;
     y += (y - ey) * larger;
     z += (z - ez) * larger;
@@ -153,11 +155,15 @@ export const reshapeHead = (
   }
   const normal = normalsAfter(head, position);
   // A larger lid has further to go to close.
-  const shapes = new Map(
-    [...head.shapes].map(([name, moves]) => [
-      name,
-      moves.map((d, i) => d * eyeScale[Math.floor(i / 3)]),
-    ]),
-  );
+  if (!eyeScale) return { ...head, position, normal };
+  const shapes = new Map<string, Float32Array>();
+  for (const [name, moves] of head.shapes) {
+    const scaled = new Float32Array(moves.length);
+    for (let i = 0; i < head.count; i++) {
+      const scale = eyeScale[i];
+      for (let k = 0; k < 3; k++) scaled[i * 3 + k] = moves[i * 3 + k] * scale;
+    }
+    shapes.set(name, scaled);
+  }
   return { ...head, position, normal, shapes };
 };

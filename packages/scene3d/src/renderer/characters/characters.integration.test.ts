@@ -11,7 +11,7 @@ import {
   Quaternion,
   Raycaster,
   ShaderLib,
-  type SkinnedMesh,
+  SkinnedMesh,
   Texture,
   TextureLoader,
   Vector3,
@@ -119,6 +119,32 @@ afterAll(() => {
   library.dispose();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
+});
+
+it("keeps the glove and all other kit when the hand lifts the cap, even across detail changes", () => {
+  const pitcher = library.create({ ...player, glove: "field" });
+  try {
+    for (const lifted of [true, false, true, false]) {
+      pitcher.setCapLifted!(lifted);
+      for (const metres of [1, 20, 100]) {
+        pitcher.setDistance(metres);
+        const kit = pitcher.object.children.find(
+          (mesh): mesh is SkinnedMesh =>
+            mesh instanceof SkinnedMesh && mesh.visible && mesh.geometry.hasAttribute("decal"),
+        )!;
+        const { index, drawRange, attributes } = kit.geometry;
+        const full = index!.array;
+        const other = full.filter((i) => attributes.decal.getZ(i) !== CAP_TILE);
+        expect(other.length).toBeLessThan(full.length);
+        const drawn = full.subarray(drawRange.start, drawRange.start + drawRange.count);
+        const expected = lifted ? other : full;
+        expect(drawn.length).toBe(expected.length);
+        expect(drawn.every((value, i) => value === expected[i])).toBe(true);
+      }
+    }
+  } finally {
+    pitcher.dispose();
+  }
 });
 
 it("packs spare gear with its final colours and marks only loose pieces as moving", async () => {

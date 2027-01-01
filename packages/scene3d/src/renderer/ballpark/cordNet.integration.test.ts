@@ -26,6 +26,23 @@ const deepest = ({ group }: ReturnType<typeof createCordNet>): number => {
 };
 
 describe("the net behind the plate", () => {
+  it("offers the two-sided cord material to shader compilation before the first hit", () => {
+    const net = createCordNet();
+    try {
+      const sheet = net.group.children[0]!;
+      const sample = sheet.children[0] as Mesh;
+      expect(sample).toBeInstanceOf(Mesh);
+      expect(sample.visible).toBe(false);
+      expect(sample.geometry.getAttribute("color").itemSize).toBe(4);
+      net.push(touch, 0.08);
+      const threads = net.group.children[2] as Mesh;
+      expect(threads.material).toBe(sample.material);
+      expect(threads.visible).toBe(true);
+    } finally {
+      net.dispose();
+    }
+  });
+
   it("keeps the moving net visible at impact without the WebGL cord shader", () => {
     const full = createCordNet();
     const sheet = createCordNet("sheet");

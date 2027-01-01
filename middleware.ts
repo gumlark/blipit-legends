@@ -1,6 +1,7 @@
 import { manifestPaths, migrationSite } from "./src/shared/utils/migrationManifest";
 
 export const config = {
+  runtime: "nodejs",
   matcher: [
     "/staging.webmanifest",
     "/manifest.webmanifest",

@@ -72,7 +72,7 @@ asset without depending on the current directory or repository layout.
 
 What a ball hits is described a second time in the engine, in `packages/engine/src/physics/parkThings.ts`. If you move a wall, a net, a dugout, the hill or a row of seats in `ballpark/layout.ts`, `field/lawn.ts` or `ballpark/stands.ts`, change it there too: `packages/broadcast/src/regressions/parkAsHit.integration.test.ts` compares the two.
 
-`ballpark/cordNet.ts` draws the tall net behind the plate as thin green cord in 44 mm squares ([a maker's sheet](https://www.sportsfield.com/download/971/bssnucg/28038/bssnucg-ultra-cross-knotless-dyneema-netting-1-75-square-mesh-green.pdf)). `pushNet(touch, time)` on the ballpark pushes it in where a ball hit it, and lets it swing out again; how deep is an estimate, in `ballpark/bigNet.ts`.
+`ballpark/cordNet.ts` draws the tall net behind the plate as thin green cord in 44 mm squares ([a maker's sheet](https://www.sportsfield.com/download/971/bssnucg/28038/bssnucg-ultra-cross-knotless-dyneema-netting-1-75-square-mesh-green.pdf)). `pushNet(touch, time)` on the ballpark pushes it in where a ball hit it, and lets it swing out again; how deep is an estimate, in `ballpark/bigNet.ts`. For WebGL, a hidden mesh with no vertices lets the loading screen compile both sides of the thread material before the first impact.
 
 Once Rapier is here, that push is worked out as a net with weight. `src/physics/netBodies.ts` ties about 270 knots, each as heavy as its share of the cord (44 g a square metre, the maker's number) and of the rope at the foot, with cord that can only pull, and lets the ball fly in. The ball sits still in the squares while the net stops it. As soon as the cords would need more grip than they have to hold it up, it slides and rolls down them, with the net bending around it, and once they press no more it falls freely. Meeting the net again on its way back works the same. How slack the net hangs is a guess, set so that a hard foul goes in about a metre. `src/physics/netSwing.ts` does the work in small portions while the pitch is on its way and writes it down, so that every replay shows the same, and `BigNetTouch.falls` then tells `sampleBall` where the ball is. If half a second of it isn't ready in time, as on a slow phone, the formula in `bigNet.ts` draws the play instead. Only the picture uses it: the engine has its own net, which stands still, and the ball is dead by then. When somebody still gets the ball (`velocity` is missing), it goes where the engine says.
 
@@ -117,7 +117,7 @@ Selected facial hair is layered over every face, including those photographed wi
 
 ### Chosen hair, beards and features
 
-A fixed cap or helmet shares its lining and sampled hair distances across players using that mesh and ear flap orientation. A reshaped hat gets its own lining. The lining skips triangles whose bounding spheres the ray misses, then uses the original triangle test to find the nearest surface.
+A fixed cap or helmet shares its lining and sampled hair distances across players using that mesh and ear flap orientation. A reshaped hat gets its own lining. The lining skips whole direction cells that cannot reach a triangle, checks the ray against the remaining bounding spheres, then uses the original triangle test to find the nearest surface.
 
 `look.features` holds what somebody chose to change (names and rules: `packages/league/src/teams/features.ts`). Without it, a player is drawn exactly as before. `renderer/characters/features/` does the rest, with no extra download:
 

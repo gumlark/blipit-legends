@@ -10,12 +10,12 @@ import { FrameCounter } from "./FrameCounter";
 it.each(["webgl", "webgpu"] as const)(
   "updates only the %s label and stops on unmount",
   (renderer) => {
-    let fps: number | null = null;
+    let sample: { fps: number; maxMs: number } | null = null;
     const stop = vi.fn<() => void>();
     const subscribe = vi.fn<React.ComponentProps<typeof FrameCounter>["rate"]["subscribe"]>(
       () => stop,
     );
-    const rate = { read: () => fps, subscribe };
+    const rate = { read: () => sample, subscribe };
     const view = render(
       <ThemeProvider theme={theme}>
         <FrameCounter rate={rate} renderer={renderer} />
@@ -24,10 +24,11 @@ it.each(["webgl", "webgpu"] as const)(
     const label = renderer === "webgpu" ? "WebGPU" : "WebGL 2";
     const counter = screen.getByText(label + " · — FPS");
     act(() => {
-      fps = 44;
+      sample = { fps: 44, maxMs: 72 };
       subscribe.mock.calls[0][0]();
     });
-    expect(counter).toHaveTextContent(label + " · 44 FPS");
+    expect(counter).toHaveTextContent(label + " · 44 FPS · 72 ms max");
+    expect(counter).toHaveAccessibleName(/longest gap between draws/i);
     view.unmount();
     expect(stop).toHaveBeenCalledOnce();
   },
