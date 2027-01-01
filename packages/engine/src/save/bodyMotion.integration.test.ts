@@ -39,6 +39,36 @@ const live = () => {
 };
 
 describe("mid-play saves with physical movement", () => {
+  it("keeps the side of second chosen at release and allows older throws", () => {
+    const { saved, play } = live();
+    play.ball = {
+      mode: "thrown",
+      to: 2,
+      wild: true,
+      path: {
+        startTick: play.tick - 1,
+        points: [
+          [0, 0, 1, -24],
+          [4, 0, 1, -27],
+        ],
+        lands: 4,
+        leaves: null,
+      },
+    };
+    expect(openSaved(saved).ok).toBe(true);
+    for (const behindSecond of [true, false]) {
+      play.ball.behindSecond = behindSecond;
+      const opened = openSaved(saved);
+      expect(opened).toMatchObject({
+        ok: true,
+        running: { game: { phase: { play: { ball: { behindSecond } } } } },
+      });
+    }
+    Object.assign(play.ball, { behindSecond: "no" });
+    expect(openSaved(saved)).toEqual({ ok: false, why: "damaged" });
+    Object.assign(play.ball, { behindSecond: true, to: 3 });
+    expect(openSaved(saved)).toEqual({ ok: false, why: "damaged" });
+  });
   it.each(["runner", "fielder"] as const)(
     "validates the %s's quickness and impact history",
     (role) => {

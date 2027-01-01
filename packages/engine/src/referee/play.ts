@@ -29,6 +29,7 @@ import {
   beginSlide,
   bump,
   closingGlove,
+  coverSecond,
   coverSpot,
   crossingFirst,
   distance,
@@ -418,10 +419,9 @@ const coversAt = (
   runners: readonly OnTheRun[],
 ): GroundSpot => {
   if (bag === 2 && ball.mode === "thrown" && ball.to === bag) {
-    // The throw is on its way to one side of the base, so he stays on that side.
-    const { startTick, arrives, lands } = ball.path;
-    const { x, z } = ballAt(ball.path, startTick + (arrives ?? lands));
-    return coverSpot(bag, [x, z]);
+    // Stay where the thrower aimed. With an older save he only knows
+    // his current side of the base, never where a wild throw will end.
+    return coverSecond(ball.behindSecond ?? f.z < BAG_AT[2][1]);
   }
   return coverSpot(bag, crossingSecond(f, runners) ? [f.x, f.z] : undefined);
 };
@@ -759,6 +759,7 @@ const throwBall = (
     ),
     to,
     wild,
+    ...(to === 2 && { behindSecond: target[1] < BAG_AT[2][1] }),
   };
   f.busyUntil = play.tick + 20;
   facts.push({

@@ -431,7 +431,14 @@ export interface FlyTouch {
 export type BallNow =
   | { mode: "batted"; path: BallPath; tip?: FlyTouch }
   | { mode: "loose"; path: BallPath }
-  | { mode: "thrown"; path: BallPath; to: ThrowTo; wild: boolean }
+  | {
+      mode: "thrown";
+      path: BallPath;
+      to: ThrowTo;
+      wild: boolean;
+      /** Which side of second the receiver covered at release. Absent in older saves. */
+      behindSecond?: boolean;
+    }
   | { mode: "held"; by: PlayerId; since: number };
 
 /**

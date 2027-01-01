@@ -56,6 +56,38 @@ const rule = (p: LivePlay, now: Situation) => ruleOnPlay(p, now, RULES, "b", nul
 const fly = { speed: 38, angle: 38, spray: 0 };
 
 describe("close plays under physical rules", () => {
+  it("keeps the same cover when two throws have not yet diverged", () => {
+    const [x, z] = BAG_AT[2];
+    const watch = (future: number) => {
+      const p = play({
+        fielders: [fielder("2B", x, z - 0.2)],
+        ball: {
+          mode: "thrown",
+          to: 2,
+          wild: true,
+          path: {
+            startTick: 0,
+            arrives: 50,
+            lands: 60,
+            leaves: null,
+            points: [
+              [0, x - 30, 1, z],
+              [20, x - 18, 2, z],
+              [50, x, 1, z + future],
+            ],
+          },
+        },
+        intents: { "2B": { do: "cover", bag: 2 } },
+      });
+      return Array.from({ length: 16 }, () => {
+        tickPlay(p, nobodyErrs, dice, [], true);
+        const f = p.fielders[0]!;
+        return [f.x, f.z, f.vx, f.vz];
+      });
+    };
+    expect(watch(-1.5)).toEqual(watch(1.5));
+  });
+
   it("has whoever waits behind second stay where the throw is going", () => {
     const [x, z] = BAG_AT[2];
     const p = play({
@@ -74,6 +106,7 @@ describe("close plays under physical rules", () => {
     const facts: PlayFact[] = [];
     while (!facts.some(({ type }) => type === "fielded") && p.tick < 300) {
       facts.push(...run(p, 1));
+      if (p.ball.mode === "thrown") expect(p.ball.behindSecond).toBe(true);
       expect(p.fielders[1]!.z).toBeLessThan(z);
     }
     const [sent, caught] = facts.filter(({ type }) => type === "threw" || type === "fielded");

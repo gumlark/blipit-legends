@@ -300,6 +300,9 @@ const isWholePhase = (phase: Phase): boolean => {
       const path = ball.mode === "held" ? null : ball.path;
       return (
         [ball, control, intents, phase.pitch].every(isObject) &&
+        (ball.mode !== "thrown" ||
+          ball.behindSecond === undefined ||
+          (ball.to === 2 && typeof ball.behindSecond === "boolean")) &&
         (ball.mode !== "batted" ||
           ball.tip === undefined ||
           (validFlyTouch(ball.tip, ball.path.startTick) &&

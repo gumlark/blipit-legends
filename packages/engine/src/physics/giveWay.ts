@@ -11,6 +11,10 @@ const BESIDE_BAG = 0.95;
 const BESIDE_HOME = 0.85;
 /** At second he is on the infield side, where a glove gets to the front of the base in time for a tag. */
 const BESIDE_SECOND = 0.85;
+export const coverSecond = (behind: boolean): GroundSpot => {
+  const [x, z] = BAG_AT[2];
+  return [x, behind ? z - BESIDE_SECOND : z + BESIDE_SECOND];
+};
 
 /**
  * Where somebody stands to cover a bag. It leaves the way free from the last one and to the next.
@@ -21,7 +25,7 @@ export const coverSpot = (bag: Bag, from?: GroundSpot): GroundSpot => {
   if (bag === 1) return [x - BESIDE_BAG, z];
   if (bag === 3) return [x + BESIDE_BAG, z];
   if (bag === 4) return [x, z - BESIDE_HOME];
-  return [x, from && from[1] < z ? z - BESIDE_SECOND : z + BESIDE_SECOND];
+  return coverSecond(!!from && from[1] < z);
 };
 
 /** A runner as the fielders see him: where he is, and how fast he goes which way. */
