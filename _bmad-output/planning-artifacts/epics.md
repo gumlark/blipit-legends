@@ -1455,6 +1455,8 @@ Related evidence from [#636 on stadium physics and live player contact](3x-revie
 
 **Cutoff replay after the v4.8.0 sync.** None of the 88 advances during a throw to a named receiver had a subsequent throw. Follow the [95-play review plan](../../docs/closer-to-the-majors.md#review-after-the-v480-sync) after glove integration. Recover the original plays and the seven prior tags. Check whether an earlier legal throw could have led to an actual tag. Separate the original decisions from fresh choices. Keep reserved cohorts sealed.
 
+**Practice after 4.9.1.** One pitcher should bring the same arm to every throw of a practice session. Check batting practice and the new bullpen against the [session plan](../../docs/closer-to-the-majors.md#pitcher-form-in-practice). Keep normal game setup, per-pitch variation, the selected pitcher and fresh counts. Recheck the loaded force and repeated-impact replay. The [95-play study](../../docs/closer-to-the-majors.md#what-a-throw-to-third-could-change) used a local glove experiment. Leave the throw threshold alone and repeat on combined gameplay before drawing season conclusions.
+
 Report remaining misses separately from the historical patch. Require owner review of the replacement comparison. The video study in 18.28 stays separate. Audit ratings after conversion, freeze both builds and compare 12,148 games apiece within 152 groups of 16 clubs with no rematches. Keep the initial 600 and 2,400 games as nested controls on separate seeds. Check mixed strength separately.
 
 The rates of 18.2 and 18.3 were measured apart: 18.2 without the new fielders, 18.3 with made-up batted balls. Now measure them together. Runners also start to choose their own leads (FR-10), because steals can't be tuned without them.
