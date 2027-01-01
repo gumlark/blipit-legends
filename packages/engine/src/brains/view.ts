@@ -403,6 +403,19 @@ const forecast = (view: FieldView) => {
   return forecastBall(ball.path, tick, ball.mode, park, target);
 };
 
+/** A runner sees a cutoff man ready for the throw. The ball may reach his
+ * glove before it hits the ground. Only use the flight projected from sight. */
+const relayIn = (view: FieldView, projected: Ball, receiver: Fielder): number | undefined => {
+  if (receiver.skid) return;
+  const last = projected.startTick + projected.lands;
+  for (let t = Math.max(view.tick + 1, receiver.busyUntil); t < last; t++) {
+    const { x, z, height } = ballAt(projected, t);
+    if (height <= standing.top && distance([receiver.x, receiver.z], [x, z]) < standing.reach)
+      return (t - view.tick) / TICKS;
+  }
+  return;
+};
+
 export const readPlay = (view: FieldView): Reading => {
   const estimated = forecast(view);
   if (estimated && view.ball.mode !== "held")
@@ -462,7 +475,9 @@ export const readPlay = (view: FieldView): Reading => {
       const rest = typeof to === "number" ? Math.max(flies, coverIn(to)) : flies;
       const f = by(typeof to === "number" ? cover[to] : to);
       if (to === bag || !f) return rest;
-      return from(f, typeof to === "number" ? BAG_AT[to] : [f.x, f.z], rest, bag, true);
+      if (typeof to === "number") return from(f, BAG_AT[to], rest, bag, true);
+      const glove = estimated && relayIn(view, estimated, f);
+      return from(f, [f.x, f.z], glove ?? rest, bag, true);
     }
     const f = by(chase.chaser);
     return f ? from(f, chase.meetAt, chase.meetIn, bag, false) : NEVER;

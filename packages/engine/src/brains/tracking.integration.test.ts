@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { BallPath } from "../contract";
-import { LEG, roundBag } from "../physics";
+import { LEG, roundBag, TICKS } from "../physics";
 import { diceFor } from "../random";
 import type { PlayFact } from "../referee";
 import { createGame } from "../steps";
@@ -292,6 +292,81 @@ describe("the race to a bag", () => {
       expect(readTurn(outs, true)).toBe("advance");
       expect(readTurn(outs, false)).toBe("hold");
     }
+  });
+
+  describe("a throw from right to the cutoff man", () => {
+    // A 42 m throw at 35 m/s. On tick 57 it is still 2.1 m from the receiver.
+    const relay = play.fielders.find((f) => f.spot === "2B")!;
+    const runner = play.runners.find((r) => r.from === 0)!;
+    const flight = (height: number): BallPath => ({
+      startTick: 0,
+      points: Array.from(
+        { length: 61 },
+        (_, t) =>
+          [
+            t,
+            18 + 0.42 * (60 - t),
+            height + (2.5 * t * (60 - t)) / 2500,
+            -68 - 0.56 * (60 - t),
+          ] as const,
+      ),
+      lands: 80,
+      arrives: 60,
+      spins: [[0, 0, 0, 0]],
+      leaves: null,
+    });
+    const read = (path: BallPath | null, busyUntil = 0) => {
+      const tick = path ? 57 : 58;
+      const batter = {
+        ...runner,
+        along: 2 * LEG + 6 + (7.5 * (tick - 58)) / TICKS,
+        pace: 7.5,
+        speed: 7.5,
+        starts: 0,
+        touched: 2 as const,
+      };
+      const now = view({
+        tick,
+        outs: 1,
+        throws: 1,
+        ball: path
+          ? { mode: "thrown", path, to: relay.id }
+          : { mode: "held", by: relay.id, since: tick },
+        fielders: play.fielders.map((f) =>
+          f === relay ? { ...f, x: 18, z: -68, busyUntil, arm: 34 } : f,
+        ),
+        runners: [batter],
+        intents: { [runner.id]: { do: "advance" } },
+      });
+      const reading = readPlay(now);
+      return { seconds: reading.ballTo(3), intent: runnerBrain(now, reading, runner.id).do };
+    };
+
+    it("sees the chest-high relay in time to turn back before the catch", () => {
+      const before = read(flight(1.35));
+      const caught = read(null);
+      expect(caught.intent).toBe("retreat");
+      expect(before.intent).toBe(caught.intent);
+      expect(before.seconds).toBeGreaterThan(caught.seconds);
+      expect(before.seconds - caught.seconds).toBeLessThanOrEqual(3 / TICKS);
+    });
+
+    it("does not count a throw over the glove or past a busy receiver", () => {
+      const caught = read(null);
+      expect(read(flight(3.35)).seconds).toBeGreaterThan(caught.seconds + 0.3);
+      expect(read(flight(1.35), 65).seconds).toBeGreaterThan(caught.seconds + 0.3);
+    });
+
+    it("cannot see a later miss or read the actual future arrival time", () => {
+      const arc = flight(1.35);
+      const miss: BallPath = {
+        ...arc,
+        points: [...arc.points.slice(0, 58), [60, 21, 2.8, -67]],
+        lands: 94,
+        arrives: 86,
+      };
+      expect(read(miss)).toEqual(read(arc));
+    });
   });
 
   it("counts the thrower's windup, which only starts once he has turned", () => {
