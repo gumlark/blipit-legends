@@ -98,6 +98,7 @@ class Hitter:
         softness=0.0,
     ):
         self.cm, self.kg, self.strong, self.fingers = cm, kg, strong, fingers
+        self.bulk, self.softness = bulk, softness
         self.mass = segment_shares(bulk, softness)
         # Keep the XML of existing neutral fits reproducible. Rounding redistributed
         # masses separately can add weight, especially across two thighs and arms.
@@ -108,6 +109,19 @@ class Hitter:
         self.step = step
         self.xml = self.build()
         self.model = mujoco.MjModel.from_xml_string(self.xml)
+
+    def without_fingers(self):
+        """Use the same player for the joint chain, which omits the finger joints."""
+        if not self.fingers:
+            return self
+        return Hitter(
+            self.cm,
+            self.kg,
+            self.strong,
+            fingers=False,
+            bulk=self.bulk,
+            softness=self.softness,
+        )
 
     # Strength grows with weight, and with the length of the levers.
     def torque(self, kind):

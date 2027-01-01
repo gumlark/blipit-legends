@@ -560,6 +560,7 @@ def prepare(options, *, squeeze=0, release=None, dense=False):
         options["strong"],
         fingers=real,
         step=0.0005 if real else 0.001,
+        **{key: options[key] for key in ("bulk", "softness") if key in options},
     )
     if dense:
         hitter.model.opt.jacobian = mujoco.mjtJacobian.mjJAC_DENSE
@@ -581,9 +582,4 @@ def load(name, hitter, folder=None):
     ref = json.loads((Path(folder) / "ref" / f"{name}.json").read_text())
     with (Path(folder) / "chain" / f"{name}.pkl").open("rb") as stream:
         chain = pickle.load(stream)
-    bare = (
-        hitter
-        if not hitter.fingers
-        else Hitter(hitter.cm, hitter.kg, hitter.strong, fingers=False)
-    )
-    return ref, drawn_path(ref, bare, chain)
+    return ref, drawn_path(ref, hitter.without_fingers(), chain)

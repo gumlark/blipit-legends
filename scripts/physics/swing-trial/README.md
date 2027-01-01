@@ -2,7 +2,7 @@
 
 ## Anatomy and the control
 
-The offline hitter reads anatomy version 1 from `packages/league/src/teams/anatomy.json`. The 186 cm, 95 kg neutral trial is the reference for the existing fits. Supply the roster's `bulk` and `softness` to `Hitter` for a body-specific mass distribution. Default values preserve the neutral trial. The current fit files do not contain these additional measurements.
+The offline hitter reads anatomy version 1 from `packages/league/src/teams/anatomy.json`. The 186 cm, 95 kg neutral trial is the reference for the existing fits. Pass the roster values to `learn.py` as `--bulk` and `--softness`. Saved plans carry both values into replay, measurement and export. The aiming pass uses the same build when it removes the fingers from the chain. Default values preserve the neutral trial. The current fit files do not contain these additional measurements.
 
 Mass moves from the waist to the upper arms and thighs using the game's formula. The hitter models the hand, forearm roll, toes and shoulder blades separately. Count all their masses exactly once. The powered torso puts 40% of the waist at the pelvis. The fall groups half there. The rear arm reverses the signs of the shoulder turn moments. Motion limits, controller gains, active speed response and the old fit's rounded inertias remain specific to the trial.
 

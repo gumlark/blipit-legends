@@ -36,6 +36,13 @@ class PlaybackTest(unittest.TestCase):
         self.assertEqual(history[2], call.lean(posed))
         np.testing.assert_array_equal(history[3].args[0], self.options["plan"])
 
+    def test_saved_body_build_is_used_when_replaying_a_grip(self):
+        play({**self.options, "bulk": -0.65, "softness": 0.3}, 550)
+        self.hitter.assert_called_once_with(
+            186, 95, 1, fingers=True, step=0.0005, bulk=-0.65, softness=0.3
+        )
+        self.load.assert_called_once_with("middle", self.hitter.return_value)
+
     def test_setup_is_applied_after_the_grip_and_lean(self):
         posed = {"move": [0, -0.02, 0.12]}
         setup = {"hips": [0.12, -0.02, 0.14], "advance": 0.008}

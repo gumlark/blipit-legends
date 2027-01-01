@@ -20,6 +20,8 @@ BLADE = ANATOMY["throw"]["blade"]
 
 def segment_shares(bulk, softness):
     """Apply the game's measureBody transfer to one pair of arms and one pair of legs."""
+    if not (-1 <= bulk <= 1 and 0 <= softness <= 0.8):
+        raise ValueError("Expected bulk in [-1, 1] and softness in [0, 0.8]")
     mass = ANATOMY["mass"]
     shift = ANATOMY["build"]["shift"] * (bulk - 2 * max(0, bulk) * softness)
     limb = 1 + shift / (2 * (mass["thigh"] + mass["upper"]))

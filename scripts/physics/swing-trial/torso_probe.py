@@ -102,6 +102,8 @@ def probe(options, squeeze=None, every=False):
         "cm": options["cm"],
         "kg": options["kg"],
         "strong": options["strong"],
+        "bulk": swing.h.bulk,
+        "softness": swing.h.softness,
         "squeezeN": squeeze,
         "targetM": lesson.ball.tolist(),
         "sweetAtZeroM": sweet.tolist(),

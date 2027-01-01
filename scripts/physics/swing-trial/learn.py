@@ -370,6 +370,10 @@ if __name__ == "__main__":
     a.add_argument("--cm", type=float, default=186)
     a.add_argument("--kg", type=float, default=95)
     a.add_argument("--strong", type=float, default=1)
+    a.add_argument("--bulk", type=float, default=0.0, help="roster build, from -1 to 1")
+    a.add_argument(
+        "--softness", type=float, default=0.0, help="roster softness, from 0 to 0.8"
+    )
     a.add_argument("--start")
     a.add_argument("--rounds", type=int, default=25)
     a.add_argument(

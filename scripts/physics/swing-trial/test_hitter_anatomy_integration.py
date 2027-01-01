@@ -51,6 +51,18 @@ class GameBody(unittest.TestCase):
                     self.compare(h, expected)
                     self.check_moments(h, game["joints"])
 
+    def test_joint_chain_uses_the_same_roster_build_without_fingers(self):
+        full = body.Hitter(198, 112, 1.07, bulk=0.8, softness=0.1)
+        bare = full.without_fingers()
+        self.assertFalse(bare.fingers)
+        self.assertIs(bare.without_fingers(), bare)
+        self.assertEqual(bare.mass, full.mass)
+        self.assertEqual(bare.torque("hip_flex"), full.torque("hip_flex"))
+        self.assertEqual(
+            bare.model.body("pelvis").mass[0], full.model.body("pelvis").mass[0]
+        )
+        self.assertNotEqual(bare.mass, body.Hitter(198, 112).mass)
+
     def check_moments(self, h, joints):
         for kind, key in (
             ("waist_bend", "bend"),
