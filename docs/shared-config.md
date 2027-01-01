@@ -6,7 +6,7 @@ Legends uses the published `@gumlark/blipit-config` presets with Node 24, ESLint
 
 The shared preset registers React Hooks and checks both Hook placement and dependencies. Keep a single registration. The separate React rules come from `@ysknsid25/eslint-plugin-react`, an ESLint 10 compatible fork of `eslint-plugin-react`. The original 7.37.5 release declares support only through ESLint 9.
 
-Keep the recommended React rules and the existing exceptions for the automatic JSX runtime and TypeScript props. The project also owns import ordering, service worker globals, test exceptions and package boundaries. Run `node --test scripts/ci/react-lint.test.mjs` to check a valid component and verify that common JSX and Hook mistakes still fail.
+Keep the recommended React rules and the existing exceptions for the automatic JSX runtime and TypeScript props. The project also owns import ordering, service worker globals, test exceptions and package boundaries.
 
 ## TypeScript and formatting
 
