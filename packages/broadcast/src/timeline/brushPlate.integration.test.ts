@@ -38,6 +38,13 @@ for (const from of [1, 3, 5, 7, 9])
       (startsHalf(script.event) ? breaks : midInning).push(script);
   });
 
+// A change to the number of scoring plays can leave too few dirty plates
+// between batters. Keep all of game 15 and add the mid-inning brushes in 17.
+beforeAll(async () => {
+  const other = await playEngineGame(17);
+  midInning.push(...filmWhere(other, (event) => !startsHalf(event) && isDue(event)));
+});
+
 describe("the plate umpire brushes home plate", () => {
   it("before each half inning after the first, and during one once it is too dirty", () => {
     expect(breaks.length).toBeGreaterThan(14);
