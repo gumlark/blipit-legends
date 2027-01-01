@@ -48,3 +48,44 @@ it("uses the team artwork, arm pattern and photographed cloth in the native TV m
     kit.dispose();
   }
 });
+
+it("keeps batting glove coverage, leather wear and cap stitching in the native materials", async () => {
+  const { playerNodes } = await import("../ballpark/previewNodes");
+  const textures = new Proxy({}, { get: () => new Texture() }) as CharacterTextures;
+  const skin = playerNodes.skin({
+    textures,
+    face: { color: new Texture(), normal: new Texture() },
+    identity: { tint: 1, beard: [0, 0, 0], drawnBeard: 0 },
+    hat: "helmet",
+  }) as import("three/webgpu").MeshStandardNodeMaterial;
+  const kit = playerNodes.kit(
+    textures,
+    null,
+    [0, 0, 0],
+    null,
+  ) as import("three/webgpu").MeshStandardNodeMaterial;
+  const inputs = (node: typeof kit.metalnessNode) => {
+    const found = new Set<unknown>();
+    node?.traverse((n) => {
+      if ("getAttributeName" in n && typeof n.getAttributeName === "function")
+        found.add(n.getAttributeName());
+      if ("method" in n) found.add(n.method);
+      if ("value" in n) found.add(n.value);
+    });
+    return found;
+  };
+  try {
+    for (const node of [skin.colorNode, skin.roughnessNode]) {
+      expect(inputs(node)).toContain("trim");
+    }
+    const color = inputs(kit.colorNode);
+    expect(color).toContain("pow");
+    expect(color).toContain(0.45);
+    expect(color).toContain(1.765);
+    expect(color).toContain(0.0065);
+    expect(inputs(kit.metalnessNode)).toContain("max");
+  } finally {
+    skin.dispose();
+    kit.dispose();
+  }
+});

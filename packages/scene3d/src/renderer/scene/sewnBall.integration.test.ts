@@ -10,6 +10,27 @@ const ball: BallSegment[] = [{ t0: 0, t1: 9, kind: "dead", at: [0, 1, 0] }];
 const turned = () => ({ turn: [0, 1, 0, 0] as const, spin: 240, axis: [1, 0, 0] as const });
 
 describe("the node baseball", () => {
+  it("feeds one local shutter vector into colour, normals, roughness and glow", () => {
+    const material = sewnBall();
+    const spare = sewnBall();
+    const shutter = material.userData.smear.value;
+    expect(shutter).not.toBe(spare.userData.smear.value);
+    for (const output of [
+      material.colorNode,
+      material.normalNode,
+      material.roughnessNode,
+      material.emissiveNode,
+    ]) {
+      let linked = false;
+      output?.traverse((node) => {
+        if ("isUniformNode" in node && "value" in node && node.value === shutter) linked = true;
+      });
+      expect(linked).toBe(true);
+    }
+    material.dispose();
+    spare.dispose();
+  });
+
   it("matches WebGL spin, playback, glow and clearance with independent geometry", () => {
     const scene = new Scene();
     const reference = new Mesh(baseballShape().clone(), baseballMaterial());

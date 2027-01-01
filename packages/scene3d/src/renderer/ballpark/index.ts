@@ -44,7 +44,7 @@ type Options =
   | Supported
   | (Omit<Supported, "renderer"> & {
       drawing: {
-        lights: (sky: Texture | null) => Lighting;
+        lights: (sky: Texture | null, detail: Texture) => Lighting;
         ground: NonNullable<Parameters<typeof createGround>[5]>;
         plate: NonNullable<Parameters<typeof createGround>[6]>;
         flags: NonNullable<Parameters<typeof createFlags>[3]>;
@@ -116,7 +116,7 @@ const assemble = async (
   const darkens = timeOfDay === "sunset";
   let lighting: Lighting;
   let lightSky: ((a: Atmosphere) => void) | undefined;
-  if ("drawing" in options) lighting = own(options.drawing.lights(photos.sky));
+  if ("drawing" in options) lighting = own(options.drawing.lights(photos.sky, detail));
   else {
     const { mesh: sky, light } = createSky(detail, atmosphere, photos.sky);
     lightSky = light;

@@ -1,4 +1,5 @@
 import { Group, Scene, Vector3 } from "three";
+import { output } from "three/tsl";
 import { expect, it } from "vitest";
 
 import { contactNodes } from "./contactNodes";
@@ -38,4 +39,34 @@ it("uses the same signed UVs, opacity and contact positions on both paths", () =
   expect(batches[1]).toEqual(batches[0]);
   expect(batches[1].uv).toEqual([-1, -1, -1, 1, 1, 1, 1, -1]);
   expect(batches[1].strength).toBeCloseTo(0.28);
+});
+
+it("uses each patch's signed UVs and strength to shade the contact disc", () => {
+  const material = contactNodes();
+  try {
+    const inputs = new Set<string>();
+    material.opacityNode?.traverse((node) => {
+      if ("getAttributeName" in node && typeof node.getAttributeName === "function")
+        inputs.add(node.getAttributeName());
+    });
+    expect(inputs).toEqual(new Set(["uv", "strength"]));
+  } finally {
+    material.dispose();
+  }
+});
+
+it("subtracts the native shadow mask only for a projected patch", () => {
+  const material = contactNodes();
+  try {
+    expect(material.isShadowNodeMaterial).toBe(true);
+    expect(material.lights).toBe(true);
+    const graph = new Set<unknown>();
+    material.outputNode?.traverse((node) => graph.add(node));
+    expect(graph.has(output)).toBe(true);
+    expect(graph.has(material.opacityNode)).toBe(true);
+    // Only the cast selector uses the third component of strength.
+    expect([...graph]).toContainEqual(expect.objectContaining({ components: "z" }));
+  } finally {
+    material.dispose();
+  }
 });

@@ -52,6 +52,7 @@ import { MeshStandardNodeMaterial, type Node } from "three/webgpu";
 
 import { FIRST, RUBBER_DISTANCE } from "../../field/geometry";
 import { MOUND_CENTRE_Z, MOUND_RADIUS } from "../../field/ground";
+import { BATTERS_BOX, BOX_ROUND } from "../../field/groundCare";
 import { FIELD_LOGO } from "../../field/logos";
 import { DECAL_RECTS } from "../characters/assemble";
 import type { CharacterMaterials } from "../characters/character";
@@ -286,6 +287,23 @@ export const playerNodes: CharacterMaterials & { hair: () => MeshStandardNodeMat
   },
 };
 
+/** Distance along the stencil, matching roundBox in field/groundCare and groundShader.
+ * The first-base crew starts toward the pitcher, the third-base crew toward the catcher. */
+export function chalkedBox(p: Node<"vec2">, boxes: Node<"vec3">) {
+  const [wide, long] = BATTERS_BOX.half;
+  const half = vec2(wide, long);
+  const first = p.x.greaterThan(0);
+  const z = p.y.add(8.5 * 0.0254);
+  const local = vec2(abs(p.x).sub(BATTERS_BOX.at[0]), first.select(z.negate(), z));
+  const q = clamp(local, half.negate(), half);
+  const left = half.sub(abs(q));
+  const end = q.y.greaterThan(0).select(q.x.negate().add(wide + long), q.x.add(3 * (wide + long)));
+  const outside = q.y.lessThan(0).select(q.y.add(BOX_ROUND), q.y);
+  const side = q.x.lessThan(0).select(q.y.negate().add(2 * (wide + long)), outside);
+  const metres = left.x.greaterThan(left.y).select(end, side);
+  return step(metres, first.select(boxes.x, boxes.y));
+}
+
 // Subset of groundShader's signed distances in metres. Keep the chalk, bags,
 // foul lines and dirt fixed in field space through zooms and camera cuts.
 export const fieldNodes: FieldMaterial = (
@@ -490,10 +508,11 @@ export const fieldNodes: FieldMaterial = (
   const box = abs(vec2(abs(p.x).sub(38.5 * 0.0254), p.y.add(8.5 * 0.0254))).sub(
     vec2(2 * ft, 3 * ft),
   );
+  const boxes = uniform(care.careBoxes.value);
   const boxLine = max(
-    band(box.x.add(0.051), 0.051, wx).mul(step(box.y, 0)),
-    band(box.y.add(0.051), 0.051, wy).mul(step(box.x, 0)),
-  );
+    band(box.x.add(0.051), 0.051, wx).mul(smoothstep(wy.negate(), wy, box.y).oneMinus()),
+    band(box.y.add(0.051), 0.051, wy).mul(smoothstep(wx.negate(), wx, box.x).oneMinus()),
+  ).mul(chalkedBox(p, boxes));
   const catcher = max(
     band(abs(p.x).sub(21.5 * 0.0254), 0.04, wx)
       .mul(step(0.75, p.y))
@@ -503,7 +522,7 @@ export const fieldNodes: FieldMaterial = (
   const laneLine = band(b.add(3 * ft), 0.045, wb)
     .mul(step(path * 0.5, a))
     .mul(step(a, path))
-    .mul(step(uniform(care.careBoxes.value).z, a));
+    .mul(step(boxes.z, a));
   const along = max(a, b),
     across = min(a, b).negate(),
     width = max(wa, wb);
