@@ -7,15 +7,16 @@ import { introSeenAt } from "../utils/studioIntro";
 
 const staging = "https://staging.blipit.net";
 const legends = "https://staging.legends.blipit.net";
+const next = "https://next.blipit.net";
 const other = ["https://blipit.net", "https://legends.blipit.net", "https://preview.vercel.app"];
-const origins = [staging, legends, ...other];
+const origins = [staging, legends, next, ...other];
 const root = resolve("dist");
 
 test.use({
   storageState: { cookies: [], origins: origins.flatMap((url) => introSeenAt(url).origins) },
 });
 
-// Serve both entry points from the same build. An expired session makes the notice wrap.
+// Serve the game and recovery page from the same build. An expired session makes the notice wrap.
 test.beforeEach(async ({ context }) => {
   await context.route("**/*", (route) => {
     const { origin, pathname } = new URL(route.request().url());
@@ -33,13 +34,18 @@ for (const [host, width, height] of [
   [staging, 1280, 800],
   [staging, 640, 400], // The same desktop at 200% zoom.
   [legends, 320, 568],
+  [next, 320, 568],
 ] as const) {
-  test(`staging leaves room for the header and recovery at ${width}px`, async ({ page }) => {
+  test(`${host} leaves room for the header and recovery at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     const notice = page.getByRole("complementary", { name: "Environment" });
     const above = async (content: Locator) => {
       await expect(content).toBeVisible();
-      await expect(notice).toContainText("Staging · Test saves stay on this site");
+      await expect(notice).toContainText(
+        host === next
+          ? "Next · Work in progress. Test saves stay on this site."
+          : "Staging · Test saves stay on this site",
+      );
       await expect(notice.getByRole("link")).toBeVisible();
       await expect(notice).toBeInViewport({ ratio: 1 });
       expect(await notice.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);

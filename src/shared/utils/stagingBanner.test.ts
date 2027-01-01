@@ -34,6 +34,7 @@ it.each([
   "blipit.net",
   "legends.blipit.net",
   "localhost",
+  "next.blipit.net.example.org",
   "staging.legends.blipit.net.example.org",
   "blipit-legends-git-preview-pr-9.vercel.app",
 ])("never adds a notice or checks sign-in on %s", (host) => {
@@ -44,6 +45,7 @@ it.each([
 });
 
 it.each([
+  ["next.blipit.net", 403],
   ["staging.blipit.net", 401],
   ["staging.legends.blipit.net", 403],
   ["staging.legends.blipit.net", 302],
@@ -74,6 +76,14 @@ it.each([
   await vi.advanceTimersByTimeAsync(3600000);
   expect(request).toHaveBeenCalledTimes(3);
   expect(update).toHaveBeenCalledTimes(1);
+});
+
+it("identifies the work in progress on next", () => {
+  request.mockResolvedValue(new Response());
+  stop = showStagingBanner("next.blipit.net");
+  expect(document.querySelector("aside")?.textContent).toBe(
+    "Next · Work in progress. Test saves stay on this site.",
+  );
 });
 
 it("does not turn an outage or a sleeping tab into an expired session", async () => {

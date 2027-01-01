@@ -123,9 +123,7 @@ test.describe("Accessible global navigation", { tag: "@desktop-only" }, () => {
       await page.getByTestId("home-practice-button").press("Enter");
       await expect(page.getByRole("heading", { name: "Practice", exact: true })).toBeVisible();
       await checkFit("practice");
-      await expect(
-        page.getByRole("button", { name: "Pitching practice Coming soon" }),
-      ).toBeDisabled();
+      await expect(page.getByRole("button", { name: "Start pitching" })).toBeEnabled();
       await page.getByTestId("practice-batting").focus();
       await page.keyboard.press("Shift+Tab");
       const home = page.getByRole("link", { name: "BlipIt Baseball Legends Home", exact: true });
