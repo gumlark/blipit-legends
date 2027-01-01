@@ -97,6 +97,9 @@ it("throws from a custom roster, keeps the hitter optional and reports only new 
   fireEvent.click(screen.getByText("Pause"));
   fireEvent.click(screen.getByText("Choose another player"));
   const events = vi.mocked(sendEvent).mock.calls;
+  expect(events.filter(([name]) => name === "player_chosen")).toEqual([
+    ["player_chosen", { where: "practice", how: "list" }],
+  ]);
   expect(events.filter(([name]) => name === "practice_controls")).toEqual([
     ["practice_controls", { mode: "pitching", control: "keyboard", side: "right" }],
   ]);
