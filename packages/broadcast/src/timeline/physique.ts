@@ -1,0 +1,56 @@
+import type { PlayerLook } from "@blipit/league";
+import { type Physique, REFERENCE_HEIGHT, shapeOf } from "@blipit/scene3d/motion/physique";
+import { cosmeticFor } from "@blipit/scene3d/timeline/cosmetic";
+import type { State } from "@feat/gameplay/context/index";
+import { bodyFromId, heightOf } from "@feat/gameplay/context/playerBody";
+
+/** A repeatable value from −1 to 1 that is usually near 0. */
+const own = (id: string, name: string): number => {
+  const vary = cosmeticFor(`${name}:${id}`);
+  return vary.next() + vary.next() - 1;
+};
+
+/** Umpires and coaches: ordinary heights, and a few more years around the middle. */
+const official = (id: string): Physique => ({
+  height: (182 + 9 * own(id, "height")) / REFERENCE_HEIGHT,
+  heavy: 0.6 + 0.2 * own(id, "bulk"),
+  lean: 0,
+  power: 0,
+});
+
+/** Saved with the players of both teams, by team id and then by player id. */
+export type SavedPlayerLooks = Readonly<
+  Record<string, Readonly<Record<string, PlayerLook>> | undefined>
+>;
+
+/** How tall and how solidly built someone is: as saved, or else drawn from their id. */
+export const physiqueOf = (
+  state: State,
+  { team, playerId: known, role }: { team: 0 | 1 | null; playerId: string | null; role: string },
+  saved: SavedPlayerLooks = {},
+): Physique => {
+  if (team === null) return official(known ?? role);
+  if (role.startsWith("coach_")) return official(`${state.teams[team]}:${known ?? role}`);
+  // Someone without a name on the bench still has a body of their own.
+  const playerId = known ?? `${state.teams[team]}:${role}`;
+  const look = saved[state.teams[team]]?.[playerId];
+  // Season measurements are fixed when the roster is locked. A later edit
+  // may change the kit or face but cannot change leverage mid-season.
+  const fit = state.playerOverrides?.[team]?.[playerId]?.physical;
+  if (
+    fit?.heightCm !== undefined &&
+    Number.isFinite(fit.heightCm) &&
+    fit.bulk !== undefined &&
+    Number.isFinite(fit.bulk) &&
+    fit.softness !== undefined &&
+    Number.isFinite(fit.softness)
+  ) {
+    return shapeOf({
+      height: heightOf(state, team, playerId),
+      bulk: Math.max(-1, Math.min(1, fit.bulk)),
+      softness: Math.max(0, Math.min(0.8, fit.softness)),
+    });
+  }
+  if (look) return shapeOf(look);
+  return shapeOf(bodyFromId(state, team, playerId));
+};
