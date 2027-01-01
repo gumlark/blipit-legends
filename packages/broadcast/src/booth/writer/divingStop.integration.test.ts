@@ -45,6 +45,22 @@ it("calls the first baseman’s dive and the out he makes himself", async () => 
   for (const line of calls(await pitchAt(712, 252), null)) expect(line.text).toBe("Out at first.");
 });
 
+it("announces the winning run even when the first baseman takes the bag himself", async () => {
+  const play = await pitchAt(8, 32);
+  const winning: PitchEvent = {
+    ...play,
+    before: { ...play.before, inning: 9, score: [0, 0] },
+    after: { ...play.after, inning: 9, baseRunnerIds: [null, null, null], baseLayout: [0, 0, 0] },
+    moves: play.moves.map((move) => (move.from === 2 ? { ...move, to: "home" } : move)),
+    runs: 1,
+    endsGame: true,
+  };
+  for (const line of calls(winning, "stop")) {
+    expect(line.text).toMatch(/winning run|walks? it off|ball game/i);
+    expect(line.text).not.toMatch(/throw/i);
+  }
+});
+
 it("keeps the assisted call without saying the third baseman got up to throw from his knees", async () => {
   const event = await pitchAt(8, 221);
   expect(event.recorded!.steps).toMatchObject([

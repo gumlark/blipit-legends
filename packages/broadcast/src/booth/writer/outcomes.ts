@@ -11,10 +11,11 @@ import { buntAttempt, swings } from "./playFacts";
 import { askedOut } from "./swingCheck";
 import type { Tokens } from "./tokens";
 
-const outcomeBank = (event: PitchEvent): readonly string[] => {
+const outcomeBank = (event: PitchEvent, tokens: Tokens): readonly string[] => {
   const { result, outcome, endsGame, runs, recorded } = event;
   const walkOff = endsGame && event.battingTeam === 1 && runs > 0;
   if (walkOff) return result === "homerun" ? RES.WALK_OFF_HOMER : RES.WALK_OFF;
+  if (tokens.ifCarried !== undefined) return [RES.OUT_AT_FIRST];
   if (result === "walk") {
     if (outcome === "intentional_walk") return PITCH.INTENTIONAL_WALK;
     if (recorded?.call === "hitBatter")
@@ -43,7 +44,7 @@ export const drawOutcome = (
   return (
     askedOut(deck, event, maxSeconds) ??
     (caughtOff && deck.draw(caughtOff, tokens, { maxSeconds })) ??
-    deck.draw(tokens.ifCarried !== undefined ? [RES.OUT_AT_FIRST] : outcomeBank(event), tokens, {
+    deck.draw(outcomeBank(event, tokens), tokens, {
       maxSeconds,
       preferBatter:
         event.result === "double" || event.result === "triple" || event.result === "homerun",
