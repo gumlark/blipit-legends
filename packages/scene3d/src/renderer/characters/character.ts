@@ -17,6 +17,7 @@ import skeletonRest from "../../motion/skeletonRest.json";
 import type { SolvedPose } from "../../motion/types";
 import type { PicturePhysics } from "../../physics/picturePhysics";
 import type { Lining } from "../ballShade";
+import type { movesByItself } from "../finish/moving";
 import { shadowPlayer } from "../scene/contactSources";
 import type { Character, CharacterSpec, QualityLevel } from "../types";
 import { assemble, liningOf } from "./assemble";
@@ -111,6 +112,7 @@ export const chooseLevel = (
 
 /** An alternative drawing path can dress the same rigs, including late LODs and bats. */
 export interface CharacterMaterials {
+  moving?: typeof movesByItself;
   /** Prepare each newly assembled mesh once, before binding or uploading it. */
   prepareGeometry?: (geometry: BufferGeometry) => void;
   kit: (...args: Parameters<typeof createKitMaterial>) => Material;
@@ -391,7 +393,7 @@ export const createCharacter = (
       }
       living.update(cue, gaze);
       if (cue.habit?.act && !mouth)
-        mouth = new MouthProps(spec.id, object, head, lipsOf(headAt("near")));
+        mouth = new MouthProps(spec.id, object, head, lipsOf(headAt("near")), materials?.moving);
       mouth?.update(cue);
       EXPRESSIONS.forEach((name, i) => (influences[i] = living.values[name]));
       // A beard goes along with the jaw.

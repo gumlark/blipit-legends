@@ -33,10 +33,21 @@ export function verifyDevice(
   const verify = async () => {
     // Snapshot this submission before another live picture resets the counters.
     const { drawCalls, triangles } = renderer.info.render;
-    const validation = await device.popErrorScope();
-    if (validation) throw new Error(validation.message);
-    await device.queue.onSubmittedWorkDone();
     signal.throwIfAborted();
+    // Drivers can stop answering either call. Retire this scene even if the
+    // native promise never settles, without retaining a listener after success.
+    const cancelled = Promise.withResolvers<never>();
+    const cancel = () => cancelled.reject(signal.reason);
+    signal.addEventListener("abort", cancel);
+    try {
+      const validation = await Promise.race([device.popErrorScope(), cancelled.promise]);
+      signal.throwIfAborted();
+      if (validation) throw new Error(validation.message);
+      await Promise.race([device.queue.onSubmittedWorkDone(), cancelled.promise]);
+      signal.throwIfAborted();
+    } finally {
+      signal.removeEventListener("abort", cancel);
+    }
     // A finish and an output conversion can each draw a full-screen triangle.
     if (drawCalls < 2 || triangles <= 2) throw new Error("No stadium frame submitted");
   };

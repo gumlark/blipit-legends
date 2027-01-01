@@ -1,5 +1,4 @@
 const WINDOW_MS = 3_000;
-const BACKGROUND_GAP_MS = 2_000;
 const SLOW_GAP_MS = 100;
 const MIN_DRAWS_PER_SECOND = 22;
 const REPEATED_SKIPS = 4;
@@ -40,7 +39,7 @@ export class WebGPUPacing {
     }
     const previous = this.last;
     this.last = nowMs;
-    if (previous === undefined || nowMs - previous > BACKGROUND_GAP_MS) {
+    if (previous === undefined) {
       this.start = nowMs;
       this.draws = this.skips = 0;
       this.warming = true;

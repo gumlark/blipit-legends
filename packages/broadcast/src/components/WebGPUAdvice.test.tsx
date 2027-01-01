@@ -1,51 +1,39 @@
 import * as React from "react";
 
 import { theme } from "@shared/theme";
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { ThemeProvider } from "styled-components";
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 
-import { WebGPUPacing } from "../hooks/webgpuPacing";
-import { chooseWebGPU, useWebGPUTrial } from "../hooks/webgpuTrial";
+import { chooseWebGPU } from "../hooks/webgpuTrial";
 import { WebGPUAdvice } from "./WebGPUAdvice";
 
-it.each([false, true])(
-  "offers to switch after sustained skips and respects the choice to keep WebGPU (%s)",
-  (keep) => {
-    const pacing = new WebGPUPacing();
-    function Picture() {
-      const gpu = useWebGPUTrial();
-      return (
-        <>
-          <span>{gpu ? "GPU" : "GL"}</span>
-          <WebGPUAdvice pacing={pacing} />
-        </>
-      );
-    }
-    chooseWebGPU(true);
-    const view = render(
+vi.mock("../hooks/webgpuTrial", () => ({ chooseWebGPU: vi.fn<typeof chooseWebGPU>() }));
+
+it.each(["Keep WebGPU", "Switch to WebGL 2"])(
+  "returns keyboard focus to play after %s",
+  async (choice) => {
+    vi.mocked(chooseWebGPU).mockClear();
+    const stage = React.createRef<HTMLElement>();
+    const pacing = {
+      shouldWarn: () => true,
+      subscribe: () => () => {},
+      dismiss: vi.fn(),
+    } satisfies React.ComponentProps<typeof WebGPUAdvice>["pacing"];
+    render(
       <ThemeProvider theme={theme}>
-        <Picture />
+        <section tabIndex={-1} ref={stage}>
+          <WebGPUAdvice stage={stage} pacing={pacing} />
+        </section>
       </ThemeProvider>,
     );
-    try {
-      expect(screen.queryByRole("status")).toBeNull();
-      act(() => {
-        for (let t = 0; t <= 10000; t += 50) pacing.sample(t, true);
-      });
-      expect(screen.getByRole("status")).toHaveTextContent("skipping");
-      expect(screen.getByText("GPU")).toBeVisible();
-      fireEvent.click(
-        screen.getByRole("button", { name: keep ? "Keep WebGPU" : "Switch to WebGL 2" }),
-      );
-      expect(screen.getByText(keep ? "GPU" : "GL")).toBeVisible();
-      act(() => {
-        for (let t = 10100; t < 25000; t += 100) pacing.sample(t, true);
-      });
-      expect(screen.queryByRole("status")).toBeNull();
-    } finally {
-      view.unmount();
-      chooseWebGPU(false);
-    }
+    const user = userEvent.setup();
+    screen.getByRole("button", { name: choice }).focus();
+    await user.keyboard("{Enter}");
+    expect(stage.current).toHaveFocus();
+    expect(pacing.dismiss).toHaveBeenCalledOnce();
+    if (choice === "Keep WebGPU") expect(chooseWebGPU).not.toHaveBeenCalled();
+    else expect(chooseWebGPU).toHaveBeenCalledWith(false);
   },
 );

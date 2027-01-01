@@ -6,7 +6,13 @@ import { useGamePlace } from "@feat/gameplay/context/gamePlace";
 import type { State } from "@feat/gameplay/context/index";
 import { appLog } from "@shared/utils/logger";
 
-import type { FailureCause, FailureReason } from "../analytics/events";
+import {
+  type FailureCause,
+  type FailureReason,
+  type RecoveryReason,
+  type Renderer,
+  track,
+} from "../analytics/events";
 import { visitDraws, visitFailed } from "../analytics/visit";
 import type { BroadcastSettings } from "../components/settings";
 import type { Director } from "../director/Director";
@@ -38,7 +44,9 @@ export type SceneStatus =
       phase: "ready";
       scene: BroadcastScene;
       canvas: HTMLCanvasElement;
-      recover?: () => void;
+      signal?: AbortSignal;
+      renderer?: Renderer;
+      recover?: (error: unknown) => void;
       pacing?: WebGPUPacing;
     }
   | {
@@ -156,9 +164,12 @@ export const useBroadcastScene = (options: Options): SceneStatus => {
     setStatus({ phase: "loading", progress: 0 });
     let failed = false;
     // The effect teardown restores React's host before the next effect allocates a fresh GL surface.
-    const recover = () => {
+    const recover = (error: unknown, reason: RecoveryReason = "frame") => {
       if (abort.signal.aborted) return;
+      appLog.warn("[broadcast] WebGPU failed, switching to WebGL 2", error);
       abort.abort();
+      stopWaiting();
+      track("broadcast_renderer", { action: "fallback", renderer: "webgpu", reason });
       setStatus({ phase: "loading", progress: 0 });
       setFallback(true);
     };
@@ -180,10 +191,7 @@ export const useBroadcastScene = (options: Options): SceneStatus => {
     const fail = (error: unknown, tooHeavy = false) => {
       // Losing the graphics while loading also ends the loading.
       if (abort.signal.aborted || failed) return;
-      if (gpu) {
-        appLog.warn("[broadcast] WebGPU unavailable, switching to WebGL 2", error);
-        return recover();
-      }
+      if (gpu) return recover(error, error instanceof NeverCame ? "timeout" : "startup");
       failed = gaveUp.current = true;
       stopWaiting();
       open3D.end();
@@ -242,7 +250,10 @@ export const useBroadcastScene = (options: Options): SceneStatus => {
         downloading = false;
         wait();
         const { openPreview } = await import("../renderer/previewTV");
-        const preview = await openPreview(options, recover);
+        const preview = await openPreview(options, recover, () => {
+          if (!abort.signal.aborted)
+            track("broadcast_renderer", { action: "ready", renderer: "webgpu" });
+        });
         if (abort.signal.aborted) {
           preview.dispose();
           abort.signal.throwIfAborted();
@@ -261,11 +272,14 @@ export const useBroadcastScene = (options: Options): SceneStatus => {
           return;
         }
         scene = created;
+        if (!gpu) track("broadcast_renderer", { action: "ready", renderer: "webgl" });
         open3D.update({ stage: "playing", loaded: 100 });
         setStatus({
           phase: "ready",
           scene: created,
           canvas: surface,
+          signal: abort.signal,
+          renderer: gpu ? "webgpu" : "webgl",
           recover: gpu ? recover : undefined,
           pacing: gpu ? new WebGPUPacing() : undefined,
         });
@@ -296,7 +310,13 @@ export const useBroadcastScene = (options: Options): SceneStatus => {
     const { scene } = status;
     let display: MediaQueryList | undefined;
     const refresh = () => {
-      scene.setResolution(renderScale);
+      if (status.signal?.aborted) return;
+      try {
+        scene.setResolution(renderScale);
+      } catch (error) {
+        if (!status.recover) throw error;
+        return status.recover(error);
+      }
       picture.current?.update({ resolution: renderScale });
       display?.removeEventListener("change", refresh);
       display = window.matchMedia?.(`(resolution: ${window.devicePixelRatio || 1}dppx)`);
@@ -371,7 +391,9 @@ export const useBroadcastLoop = (options: LoopOptions): void => {
 
   React.useEffect(() => {
     if (status.phase !== "ready") return;
-    const { scene } = status;
+    const { scene, signal } = status;
+    if (signal?.aborted) return;
+    let stopped = false;
     let last = performance.now();
     let visited = last;
     const budget = new FrameBudget();
@@ -419,6 +441,7 @@ export const useBroadcastLoop = (options: LoopOptions): void => {
       // A highlight opens in the middle of a play, so its people must all be there first. The
       // last picture stays up behind the cover meanwhile.
       if (clip && building && waited < LONGEST_WAIT) {
+        status.pacing?.sample(now, false);
         elapsed = 0;
         return;
       }
@@ -452,18 +475,20 @@ export const useBroadcastLoop = (options: LoopOptions): void => {
         visited = performance.now();
       } catch (error) {
         budget.reset();
-        if (status.recover) return status.recover();
+        if (status.recover) return status.recover(error);
         if (!broken) visitFailed(failureReason(error), failureCause(error));
         broken = true;
         throw error;
       }
     };
     const loop = (timestamp: number) => {
+      if (stopped) return;
       frame = requestAnimationFrame(loop);
       if (!document.hidden || latest.current.floating) draw(timestamp, true);
     };
     frame = requestAnimationFrame(loop);
     overdue.current = () => {
+      if (stopped) return;
       if (document.hidden && !latest.current.floating) {
         advance();
         return;
@@ -472,7 +497,7 @@ export const useBroadcastLoop = (options: LoopOptions): void => {
       if (performance.now() - visited >= wait) draw();
     };
     const hidden = window.setInterval(() => {
-      if (!document.hidden) return;
+      if (stopped || !document.hidden) return;
       const seconds = advance();
       if (!director.snapshot().paused) unseen += seconds;
     }, HIDDEN_TICK_MS);
@@ -484,12 +509,17 @@ export const useBroadcastLoop = (options: LoopOptions): void => {
       if (!document.hidden) last = visited = performance.now();
     };
     document.addEventListener("visibilitychange", onVisibility);
-    return () => {
+    const stop = () => {
+      if (stopped) return;
+      stopped = true;
+      signal?.removeEventListener("abort", stop);
       overdue.current = () => {};
       cancelAnimationFrame(frame);
       window.clearInterval(hidden);
       document.removeEventListener("visibilitychange", onVisibility);
     };
+    signal?.addEventListener("abort", stop);
+    return stop;
   }, [director, status]);
 
   React.useEffect(() => {

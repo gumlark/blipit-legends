@@ -269,9 +269,9 @@ export class BroadcastScene {
     this.ball = ball();
     this.spares = Array.from({ length: SPARE_BALLS }, ball);
     this.left = ball();
-    this.bat = new LooseBat(scene, options.playerLooks);
+    this.bat = new LooseBat(scene, options.playerLooks, preview?.moving);
     this.looseGear = new LooseGear(scene, library, options.looks);
-    this.crewGear = new CrewGear(scene);
+    this.crewGear = new CrewGear(scene, preview?.moving);
     this.dust = new DustView(scene, options.quality === "low" ? 3 : undefined, preview?.dust);
     this.zone = new ZoneView(
       scene,

@@ -53,7 +53,8 @@ export const useBattingPicture = (options: Options) => {
 
   React.useEffect(() => {
     if (status.phase !== "ready") return;
-    const { scene, canvas } = status;
+    const { scene, canvas, signal } = status;
+    if (signal?.aborted) return;
     if (import.meta.env.DEV) Object.assign(window, { practiceDebug: round });
     round.waitFor(latest.current.welcomesFor());
     let frame = 0;
@@ -151,8 +152,7 @@ export const useBattingPicture = (options: Options) => {
       return (looking = lookAfter(looking ?? still, { ball, seconds, since: time - hitAt!, lift }));
     };
 
-    const draw = (now: number) => {
-      frame = requestAnimationFrame(draw);
+    const show = (now: number) => {
       const seconds = Math.min(LONGEST_FRAME, Math.max(0, (now - last) / 1000));
       last = now;
       if (document.hidden) return;
@@ -195,30 +195,47 @@ export const useBattingPicture = (options: Options) => {
       scene.helpHitter(helpWith(script), latest.current.follows);
       const view = viewNow(script, waits ? 0 : seconds);
       if (!paused && !scene.manualLow) scene.measure(seconds, true);
-      try {
-        scene.render({ script, time, replaying: false, rate, view }, "auto", waits ? 0 : seconds);
-        status.pacing?.sample(
-          performance.now(),
-          !waits && canvas.dataset.webgpuFrame === "complete",
-        );
-      } catch (error) {
-        if (!status.recover) throw error;
-        status.recover();
-      }
+      scene.render({ script, time, replaying: false, rate, view }, "auto", waits ? 0 : seconds);
+      status.pacing?.sample(performance.now(), !waits && canvas.dataset.webgpuFrame === "complete");
     };
-    const fit = () => scene.resize(canvas.clientWidth, canvas.clientHeight);
-    fit();
     const resetPacing = () => status.pacing?.sample(performance.now(), false);
-    if (status.pacing) document.addEventListener("visibilitychange", resetPacing);
-    const observer = new ResizeObserver(fit);
-    observer.observe(canvas);
-    frame = requestAnimationFrame(draw);
-    return () => {
+    const stop = () => {
+      if (isStopped) return;
       isStopped = true;
+      signal?.removeEventListener("abort", stop);
       cancelAnimationFrame(frame);
       document.removeEventListener("visibilitychange", resetPacing);
       observer.disconnect();
     };
+    const fail = (error: unknown) => {
+      if (!status.recover) throw error;
+      stop();
+      status.recover(error);
+    };
+    const draw = (now: number) => {
+      if (isStopped) return;
+      frame = requestAnimationFrame(draw);
+      try {
+        show(now);
+      } catch (error) {
+        fail(error);
+      }
+    };
+    const fit = () => {
+      if (isStopped) return;
+      try {
+        scene.resize(canvas.clientWidth, canvas.clientHeight);
+      } catch (error) {
+        fail(error);
+      }
+    };
+    const observer = new ResizeObserver(fit);
+    signal?.addEventListener("abort", stop);
+    if (status.pacing) document.addEventListener("visibilitychange", resetPacing);
+    observer.observe(canvas);
+    frame = requestAnimationFrame(draw);
+    fit();
+    return stop;
   }, [status, round, basket]);
 
   return drawnAt;

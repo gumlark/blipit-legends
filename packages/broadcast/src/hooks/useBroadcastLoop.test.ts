@@ -41,12 +41,19 @@ const setHidden = (hidden: boolean) => {
   Object.defineProperty(document, "hidden", { configurable: true, get: () => hidden });
   document.dispatchEvent(new Event("visibilitychange"));
 };
-const start = ({ playsUnseen = false, floating = false }) =>
+const start = (
+  { playsUnseen = false, floating = false },
+  extra: {
+    signal?: AbortSignal;
+    recover?: (error: unknown) => void;
+    pacing?: { sample: (now: number, active: boolean) => boolean };
+  } = {},
+) =>
   renderHook(
     (camera: CameraChoice) =>
       useBroadcastLoop({
         director: director as unknown as Director,
-        status: status as unknown as SceneStatus,
+        status: (extra.signal ? { ...status, ...extra } : status) as unknown as SceneStatus,
         camera,
         playsUnseen,
         floating,
@@ -398,4 +405,51 @@ it("does not hide a play that runs on while its people are built", () => {
   drawFrame();
   expect(onFirstPicture).toHaveBeenCalledTimes(1);
   unmount();
+});
+
+it("retires queued frames, background ticks and worker callbacks as soon as the device is lost", () => {
+  vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+  const abort = new AbortController();
+  const view = start({ playsUnseen: true }, { signal: abort.signal });
+  now += 16;
+  drawFrame();
+  expect(advance).toHaveBeenCalledOnce();
+  abort.abort();
+  now += 500;
+  drawFrame();
+  setHidden(true);
+  Ticker.running[0].onmessage!();
+  vi.advanceTimersByTime(500);
+  expect(advance).toHaveBeenCalledOnce();
+  expect(scene.render).toHaveBeenCalledOnce();
+  expect(frames).toHaveLength(0);
+  view.unmount();
+});
+
+it("passes the original scene error to recovery and stops the next draw", () => {
+  const abort = new AbortController();
+  const recover = vi.fn((_error: unknown) => abort.abort());
+  const problem = new Error("lost during draw");
+  scene.render.mockImplementationOnce(() => {
+    throw problem;
+  });
+  const view = start({}, { signal: abort.signal, recover });
+  now += 16;
+  drawFrame();
+  drawFrame();
+  expect(recover).toHaveBeenCalledWith(problem);
+  expect(scene.render).toHaveBeenCalledOnce();
+  view.unmount();
+});
+
+it("excludes the time spent preparing a highlight from WebGPU pacing", () => {
+  const sample = vi.fn(() => false);
+  clip = {};
+  shown = { script: {}, time: 0 };
+  scene.prepare.mockReturnValueOnce(true);
+  const view = start({}, { signal: new AbortController().signal, pacing: { sample } });
+  drawFrame();
+  expect(sample).toHaveBeenCalledWith(now, false);
+  expect(scene.render).not.toHaveBeenCalled();
+  view.unmount();
 });

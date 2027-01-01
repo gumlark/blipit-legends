@@ -235,7 +235,15 @@ describe("a visit to 3D", () => {
     const view = watch({ status });
     play(view.result.current, 330);
     expect(reports("broadcast_performance")).toEqual([
-      { quality: "high", sharpness: 150, watch_seconds: 300, fps: 50, slow_percent: 0, freezes: 0 },
+      {
+        renderer: "webgl",
+        quality: "high",
+        sharpness: 150,
+        watch_seconds: 300,
+        fps: 50,
+        slow_percent: 0,
+        freezes: 0,
+      },
     ]);
     view.unmount();
     leave();
@@ -244,15 +252,15 @@ describe("a visit to 3D", () => {
   });
 
   it("reports the old picture quality before measuring the new one", () => {
-    const view = watch({ status: ready("high") });
+    const view = watch({ status: Object.assign(ready("high"), { renderer: "webgpu" as const }) });
     play(view.result.current, 20);
     view.rerender({ status: LOADING });
     view.rerender({ status: ready("low", 1) });
     play(view.result.current, 15);
     view.unmount();
     expect(reports("broadcast_performance")).toMatchObject([
-      { quality: "high", watch_seconds: 20 },
-      { quality: "low", sharpness: 100, watch_seconds: 15 },
+      { renderer: "webgpu", quality: "high", watch_seconds: 20 },
+      { renderer: "webgl", quality: "low", sharpness: 100, watch_seconds: 15 },
     ]);
   });
 
@@ -316,7 +324,12 @@ describe("a visit to 3D", () => {
     }
     view.unmount();
     const [report] = reports("broadcast_performance");
-    expect(report).toEqual({ quality: "high", sharpness: 150, watch_seconds: 25 });
+    expect(report).toEqual({
+      renderer: "webgl",
+      quality: "high",
+      sharpness: 150,
+      watch_seconds: 25,
+    });
   });
 
   it("does not count a paused or finished game as watching", () => {

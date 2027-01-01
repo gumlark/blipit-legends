@@ -83,6 +83,7 @@ function RendererTrial() {
       <PictureField>
         Renderer
         <SelectBox
+          data-renderer-choice=""
           value={enabled && available ? "webgpu" : "webgl"}
           disabled={!available}
           aria-describedby={hint}

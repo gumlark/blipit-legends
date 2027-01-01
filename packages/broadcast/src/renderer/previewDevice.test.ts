@@ -72,3 +72,29 @@ it("checks the first live submission separately and captures its own draw counts
   renderer.info.render.triangles = 2000;
   await expect(result).rejects.toThrow("No stadium frame");
 });
+
+it.each(["validation", "queue"])(
+  "cancels a stalled %s wait and removes its listener",
+  async (step) => {
+    const { start, device, abort } = setup();
+    const validating = Promise.withResolvers<null>();
+    const queued = Promise.withResolvers<void>();
+    if (step === "validation") device.popErrorScope.mockReturnValueOnce(validating.promise);
+    else device.queue.onSubmittedWorkDone.mockReturnValueOnce(queued.promise);
+    const remove = vi.spyOn(abort.signal, "removeEventListener");
+    const check = start().verify();
+    await Promise.resolve();
+    await Promise.resolve();
+    if (step === "queue") expect(device.queue.onSubmittedWorkDone).toHaveBeenCalledOnce();
+    abort.abort();
+    // Leave the native call unsettled. A timeout must free the scene immediately.
+    const result = await Promise.race([
+      check.catch((e: unknown) => e),
+      new Promise((resolve) => setTimeout(resolve, 0)),
+    ]);
+    expect(result).toMatchObject({ name: "AbortError" });
+    expect(remove).toHaveBeenCalledWith("abort", expect.any(Function));
+    validating.resolve(null);
+    queued.resolve();
+  },
+);

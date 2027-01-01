@@ -62,6 +62,13 @@ describe("WebGPU draw pacing", () => {
     expect(warnings).toEqual([15_000]);
   });
 
+  it("counts repeated foreground freezes even when each lasts over two seconds", () => {
+    const { repeat, warnings } = playback();
+    repeat(150, 20);
+    repeat(4, 2500);
+    expect(warnings).toEqual([13_000]);
+  });
+
   it.each(["pause", "background"])("forgets partial evidence after a %s", (interruption) => {
     const { draw, repeat, warnings } = playback();
     repeat(170, 50);
@@ -69,6 +76,7 @@ describe("WebGPU draw pacing", () => {
       draw(50, false);
       draw(50);
     } else {
+      draw(0, false);
       draw(2_500);
     }
     repeat(120, 50);

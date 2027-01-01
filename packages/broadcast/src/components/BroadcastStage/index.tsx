@@ -150,6 +150,7 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
   const deviceReducesMotion = useMediaQuery("(prefers-reduced-motion: reduce)");
   const reducedMotion = deviceReducesMotion || settings.motion === "reduce";
   const stageRef = React.useRef<HTMLElement>(null);
+  const returnToSettings = React.useRef(false);
   const [matchupDock, setMatchupDock] = React.useState<HTMLDivElement | null>(null);
   const canvasRef = React.useRef<HTMLCanvasElement>(null);
   const fullscreen = useFullscreen(stageRef);
@@ -253,6 +254,16 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
   if (pictured && status.phase !== "ready") setPictured(false);
   const loaded = status.phase === "loading" ? status.progress : LOADED.drawn;
   const covered = status.phase === "loading" || (status.phase === "ready" && !pictured);
+
+  React.useEffect(() => {
+    if (covered || !returnToSettings.current) return;
+    returnToSettings.current = false;
+    if (document.activeElement !== document.body) return;
+    const button = stageRef.current?.querySelector<HTMLButtonElement>(
+      'button[aria-label="Broadcast settings"]',
+    );
+    (button ?? stageRef.current)?.focus({ preventScroll: true });
+  }, [covered]);
 
   // The simulator may only continue once there is a picture to show it in, or the radio is on.
   const onRadio = status.phase === "sound";
@@ -469,12 +480,20 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
     const element = stageRef.current;
     if (!element || status.phase !== "ready") return;
     const small = isFloating ? floatingSize() : null;
-    if (small) {
-      status.scene.resize(small.width, small.height);
-      return;
-    }
-    const fit = () => status.scene.resize(element.clientWidth, element.clientHeight);
+    const fit = () => {
+      if (status.signal?.aborted) return;
+      try {
+        status.scene.resize(
+          small?.width ?? element.clientWidth,
+          small?.height ?? element.clientHeight,
+        );
+      } catch (error) {
+        if (!status.recover) throw error;
+        status.recover(error);
+      }
+    };
     fit();
+    if (small || status.signal?.aborted) return;
     const observer = new ResizeObserver(fit);
     observer.observe(element);
     return () => observer.disconnect();
@@ -598,6 +617,16 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
     <>
       <StageFrame
         ref={stageRef}
+        tabIndex={-1}
+        onChangeCapture={(event) => {
+          const field = event.target;
+          if (field instanceof HTMLSelectElement && field.hasAttribute("data-renderer-choice"))
+            returnToSettings.current =
+              field === document.activeElement &&
+              status.phase === "ready" &&
+              settings.watching === "tv" &&
+              field.value !== (status.renderer ?? "webgl");
+        }}
         $fills={fullscreen.fillsViewport}
         $radio={onRadio}
         aria-label={onRadio ? "Radio broadcast" : "3D broadcast"}
@@ -607,7 +636,7 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
       >
         <canvas ref={canvasRef} hidden />
         {status.phase === "ready" && status.pacing && !covered && !isFloating && !audioOnly && (
-          <WebGPUAdvice pacing={status.pacing} />
+          <WebGPUAdvice pacing={status.pacing} stage={stageRef} />
         )}
         {covered && (
           <LoadingPicture

@@ -84,15 +84,17 @@ export const useBroadcastAnalytics = (options: Options): (() => void) => {
 
   const [meter] = React.useState(() => new FrameMeter());
   const scene = status.phase === "ready" ? status.scene : null;
+  const renderer = status.phase === "ready" ? (status.renderer ?? "webgl") : "webgl";
   const report = React.useCallback(() => {
     if (!scene || meter.seconds < LEAST_SECONDS) return;
     const { quality, ratio } = scene.stats();
     track("broadcast_performance", {
       ...meter.take(),
+      renderer,
       quality,
       sharpness: Math.round(ratio * 100),
     });
-  }, [meter, scene]);
+  }, [meter, scene, renderer]);
 
   const phase = options.isAway ? "away" : status.phase;
   const [progress] = React.useState({ loaded: false });

@@ -545,7 +545,7 @@ const BattingStage: React.FunctionComponent<Props> = ({
     >
       <canvas ref={canvas} aria-hidden="true" />
       {status.phase === "ready" && status.pacing && !isHidden && !isAway && (
-        <WebGPUAdvice pacing={status.pacing} />
+        <WebGPUAdvice pacing={status.pacing} stage={stage} />
       )}
       {settings.swipe && settings.flicks && <Swipe ref={swipe} />}
       <Controls hidden={isHidden} $isLeft={side === "left"}>

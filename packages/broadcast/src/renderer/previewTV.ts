@@ -1,6 +1,7 @@
 import { playerNodes } from "@blipit/scene3d/renderer/ballpark/previewNodes";
 import { previewPark } from "@blipit/scene3d/renderer/ballpark/previewPark";
 import { loadCharacterLibrary } from "@blipit/scene3d/renderer/characters";
+import { nativeMovement } from "@blipit/scene3d/renderer/finish/moving";
 import { installFilm } from "@blipit/scene3d/renderer/finish/nodeFilm";
 import { createNodeFinish } from "@blipit/scene3d/renderer/finish/NodeFinish";
 import { BallView } from "@blipit/scene3d/renderer/scene/BallView";
@@ -9,14 +10,18 @@ import { dustNodes } from "@blipit/scene3d/renderer/scene/dustNodes";
 import { sewnBall } from "@blipit/scene3d/renderer/scene/sewnBall";
 import type { LoadCharacterLibrary } from "@blipit/scene3d/renderer/types";
 import { zoneNodes } from "@blipit/scene3d/renderer/zone/zoneNodes";
-import { appLog } from "@shared/utils/logger";
-import { type Material, Mesh, NoBlending, PCFShadowMap, type Scene, SRGBColorSpace } from "three";
+import { Mesh, PCFShadowMap, type Scene, SRGBColorSpace } from "three";
 import { WebGPURenderer } from "three/webgpu";
 
+import type { RecoveryReason } from "../analytics/events";
 import { verifyDevice } from "./previewDevice";
 import type { SceneOptions } from "./scene/BroadcastScene";
 
-export async function openPreview({ canvas, signal, quality }: SceneOptions, recover: () => void) {
+export async function openPreview(
+  { canvas, signal, quality }: SceneOptions,
+  recover: (error: unknown, reason: RecoveryReason) => void,
+  live: () => void,
+) {
   signal.throwIfAborted();
   const renderer = new WebGPURenderer({
     canvas,
@@ -32,14 +37,13 @@ export async function openPreview({ canvas, signal, quality }: SceneOptions, rec
     window.clearTimeout(watchdog);
     void renderer.dispose().catch(() => {});
   };
-  const lost = (reason: unknown) => {
+  const lost = (error: unknown, reason: RecoveryReason = "device_lost") => {
     window.clearTimeout(watchdog);
     if (closed || signal.aborted) return;
-    appLog.warn("[broadcast] WebGPU device or frame failed, switching to WebGL 2", reason);
-    recover();
+    recover(error, reason);
   };
-  renderer.onDeviceLost = lost;
-  renderer.onError = lost;
+  renderer.onDeviceLost = (info) => lost(info);
+  renderer.onError = (error) => lost(error, "frame");
   try {
     installFilm(renderer);
     renderer.outputColorSpace = SRGBColorSpace;
@@ -47,16 +51,10 @@ export async function openPreview({ canvas, signal, quality }: SceneOptions, rec
     renderer.shadowMap.type = PCFShadowMap;
     await renderer.init();
     const checks = verifyDevice(renderer, canvas, signal, lost);
-    // NodeFinish reads zero alpha as an independently moving subject.
-    const moving = <T extends Material>(material: T) => {
-      if (quality !== "low") {
-        material.blending = NoBlending;
-        material.opacity = 0;
-      }
-      return material;
-    };
+    const moving = nativeMovement(quality);
     return {
       renderer,
+      moving,
       zone: zoneNodes,
       dust: dustNodes,
       finish: () => createNodeFinish(renderer, quality),
@@ -67,6 +65,7 @@ export async function openPreview({ canvas, signal, quality }: SceneOptions, rec
         loadCharacterLibrary(options, {
           prepareGeometry: playerNodes.prepareGeometry,
           shelfKit: playerNodes.kit,
+          moving,
           hair: () => moving(playerNodes.hair()),
           kit: (...args) => moving(playerNodes.kit(...args)),
           skin: (...args) => moving(playerNodes.skin(...args)),
@@ -81,13 +80,19 @@ export async function openPreview({ canvas, signal, quality }: SceneOptions, rec
         if (!verify) return;
         return () => {
           watchdog = window.setTimeout(
-            () => lost(new Error("First WebGPU frame did not complete within 60 seconds")),
+            () =>
+              lost(new Error("First WebGPU frame did not complete within 60 seconds"), "timeout"),
             60_000,
           );
-          void verify().then(() => {
-            window.clearTimeout(watchdog);
-            if (!closed && !signal.aborted) canvas.dataset.webgpuFrame = "complete";
-          }, lost);
+          void verify().then(
+            () => {
+              window.clearTimeout(watchdog);
+              if (closed || signal.aborted) return;
+              canvas.dataset.webgpuFrame = "complete";
+              live();
+            },
+            (error: unknown) => lost(error, "frame"),
+          );
         };
       },
     };
