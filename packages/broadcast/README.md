@@ -167,6 +167,11 @@ When a pitcher takes a toss on the run and forces the batter at first in the sam
 
 A slide in the engine track specifies the motion and positions of the leading hand or foot. `timeline/baserunning.ts` lines up the animated pose with those points. Recorded steals and returns use the same clock. On a double, keep the hand or shoe at the recorded position through the tag attempt. An overslide can leave a gap before the runner reaches back.
 
+When collisions follow one another, keep each fielder on the recorded path
+until their own recovery. A short gap can leave too little room to ease
+into the second impact. Follow the recording through that gap so the
+second approach cannot move the first recovery when replayed.
+
 The engine puts whoever covers a bag on the middle of it, where the runner goes too. `timeline/outOfTheWay.ts` lets a fielder without a throw to take end the same run beside it. Only what happens before a catch can move anybody before that catch. A first baseman holds a runner at the bag, hops off it with the pitch, and `setOffFrom` in `timeline/followTrack.ts` joins him to the engine's track from there.
 
 Nobody throws to a base out of a crouch: `throwTo` has the thrower up (`upBy` in `timeline/actorDraft.ts`) by the release, and a catcher who gets up to toss the ball back does it only once on his feet. Mostly he stays down for that: `lobsWith` (`timeline/lob.ts`) gives each catcher his own habit, a knee or the crouch, and has him up more often with a runner on. The shares follow a small count of real games. A first baseman comes round to the throw over the last strides (`comesRound` in `timeline/followTrack.ts`), and from close by steps over to the bag sideways. He does the same for a throw that will get away from him (`expects` in `timeline/trackPlay.ts`), so his way to the bag gives nothing away. An infielder who takes the ball to a bag himself is told so with `keepsBall`, so he comes up square instead of setting up for a throw.
