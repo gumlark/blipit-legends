@@ -14,17 +14,19 @@ import { defaults, PitchPause } from "./PitchPause";
 type Heading = typeof import("@blipit/broadcast/components/panel/PanelHeading").default;
 
 vi.mock("@blipit/broadcast/components/panel/fields", () => ({
-  PageList: vi.fn(() => null),
-  SelectField: vi.fn(() => null),
-  SwitchField: vi.fn(() => null),
+  PageList: vi.fn<typeof PageList>(() => <div />),
+  SelectField: vi.fn<typeof SelectField>(() => <div />),
+  SwitchField: vi.fn<typeof SwitchField>(() => null),
 }));
 vi.mock("@blipit/broadcast/components/panel/PanelHeading", () => ({
   default: vi.fn<Heading>(() => null),
 }));
-vi.mock("@blipit/broadcast/components/panel/usePages", () => ({ usePages: vi.fn() }));
+vi.mock("@blipit/broadcast/components/panel/usePages", () => ({
+  usePages: vi.fn<typeof usePages>(),
+}));
 vi.mock("@blipit/broadcast/components/settings", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@blipit/broadcast/components/settings")>()),
-  useBroadcastSettings: vi.fn(),
+  useBroadcastSettings: vi.fn<typeof useBroadcastSettings>(),
 }));
 it("starts with free drawing and offers keyboard help, helper switches, the chart and resume", () => {
   vi.mocked(useBroadcastSettings).mockReturnValue([DEFAULT_BROADCAST_SETTINGS, vi.fn()]);
