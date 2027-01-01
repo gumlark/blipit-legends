@@ -110,20 +110,28 @@ const stepAround = (actor: Participant, way: readonly Stop[]): void => {
   );
 };
 
-/** A slide goes beside the base path as well, and is drawn by itself. */
-const untilHeSlides = (track: Track, playerId: string | null, contactAt: number): Stop[] => {
-  const slides = (track.slides ?? []).filter(({ runner }) => runner === playerId);
-  const starts = Math.min(...slides.map(({ start }) => contactAt + start / TICKS));
-  return wayOf(track, playerId, contactAt).filter(({ t }) => t < starts);
-};
-
+/** Keep displacements out of both the recorded limb path and the drawn
+ * slide through recovery. On an overthrow a new run may follow either. */
 export const runnersStepAround = (draft: Cast, track: Track, contactAt: number): void => {
   for (const actor of draft.actors.values()) {
-    if (actor.track.role !== "batter" && !actor.track.role.startsWith("runner_")) continue;
-    let way = untilHeSlides(track, actor.track.playerId, contactAt);
-    // A runner can run straight to first, follow his recorded turn, then
-    // take a planned path to second. Never bridge the turn with a second offset.
-    for (const { from, until } of actor.followed ?? []) {
+    const { role, playerId, segments } = actor.track;
+    if (role !== "batter" && !role.startsWith("runner_")) continue;
+    let way = wayOf(track, playerId, contactAt);
+    const drawn = [...(actor.followed ?? [])];
+    for (const { motion, t0, t1 } of segments)
+      if (motion.startsWith("slide_")) drawn.push({ from: t0, until: t1 });
+    for (const slide of track.slides ?? []) {
+      if (slide.runner !== playerId) continue;
+      const last = Math.max(
+        slide.start,
+        slide.retouch ?? slide.contact ?? 0,
+        slide.points.at(-1)?.[0] ?? 0,
+      );
+      drawn.push({ from: contactAt + slide.start / TICKS, until: contactAt + last / TICKS });
+    }
+    // Intervals can overlap. Consume each sample once and never interpolate
+    // a correction across a slide, a wait on the bag or a followed turn.
+    for (const { from, until } of drawn.sort((a, b) => a.from - b.from)) {
       stepAround(
         actor,
         way.filter(({ t }) => t < from),

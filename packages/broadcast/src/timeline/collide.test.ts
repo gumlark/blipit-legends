@@ -183,6 +183,50 @@ describe("putting a player's path on the engine clock", () => {
     expect([z(0.5), z(3), z(4.5)]).toEqual([0.5, 0.8, 0.4]);
   });
 
+  it("resumes the lane between two slides without adding to a recovery or followed run", () => {
+    const a = { ...actor("a", "runner_1"), followed: [{ from: 2.2, until: 2.4 }] };
+    a.track.segments.push(
+      { motion: "slide_feet", t0: 0.9, t1: 1.6, offset: 0, params: { side: "R" } },
+      { motion: "slide_hook", t0: 3.9, t1: 4.5, offset: 0, params: { side: "R" } },
+    );
+    const times = [0.5, 1, 1.5, 1.7, 2, 2.1, 2.3, 2.5, 3, 3.5, 4, 4.5, 5];
+    const offsets = [0, 0.3, 0.4, 0, 0.5, 0, 0.5, 0, 0.6, 0, 0.6, 0.7, 0];
+    a.track.path = times.map((t) => ({ t, at: [8, 0] }));
+    vi.mocked(wayOf).mockReturnValue(times.map((t, i) => ({ t, at: [8, offsets[i]] })));
+    vi.mocked(spotOn).mockImplementation((way, t) => way.find((row) => row.t === t)?.at ?? [0, 0]);
+    runnersStepAround(
+      cast(a),
+      {
+        ...recorded,
+        slides: [
+          {
+            runner: "a",
+            start: 50,
+            bag: 2,
+            way: 1,
+            kind: "feet",
+            contact: 55,
+            points: [[60, 0, 0]],
+          },
+          {
+            runner: "a",
+            start: 200,
+            bag: 3,
+            way: 1,
+            kind: "hook",
+            contact: 215,
+            retouch: 228,
+            points: [[218, 0, 0]],
+          },
+        ],
+      },
+      0,
+    );
+    expect(times.map((t) => a.track.path.find((key) => key.t === t)!.at[1])).toEqual([
+      0, 0, 0, 0, 0.5, 0, 0, 0, 0.6, 0, 0, 0, 0,
+    ]);
+  });
+
   it("adds the sideways step between bases once, excluding the slide and fielders", () => {
     const a = actor("a", "batter"),
       b = actor("b", "SS");
