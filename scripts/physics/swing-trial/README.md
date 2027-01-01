@@ -50,6 +50,12 @@ The `support` object uses a fixed window from 100 ms before the scheduled target
 
 The world tilt columns measure inclination from vertical. Waist and neck tilt compare the child’s up axis with its parent’s. The three signed joint angles follow the solver’s Y, X, Z order, checked against the joint coordinates by `maxHingeDisagreementDeg`. The axial twist column removes the shortest tilt, so it can differ from the first joint angle. `peakAbsMs` gives the time of each largest absolute value. Compare these samples to the export and the final posed mesh at the same times. A solver measurement alone cannot establish what the camera showed.
 
+### Keep the starting reach and support
+
+Add `--preserve-hit` to `resume_swing.py` with posture targets to check a proposed step before accepting it. At the scheduled time its sweet spot must be at least as close to the fixed target as in the starting plan. The front foot must still carry some load if it did before. None of the four posture excesses at that instant may increase. The total sampled time with both feet unloaded in the 200 ms window must also stay level or fall. For example, moving the sweet spot 75 mm off target when it started 23 mm away fails even if the overall cost falls. The fitter tries the other lower-cost steps when the cheapest fails. If none qualify it keeps the current plan. Check `planChanged` in the saved result.
+
+This compares a candidate to a control that may itself be poor. It establishes neither actual ball contact nor a natural motion. Keep checking grip, direction, speed, foot travel, ground forces and the entire follow-through. Omit the option to reproduce the original unguarded comparison.
+
 ## Replaying an earlier start over the same feet
 
 For a saved fit, shift the initial hips in metres and start the muscle pull sooner in seconds. The stance solve bends the legs to leave each foot where it started. A shift that moves a foot by more than 2 mm fails. The control targets ease into the earlier pull and back out before the finish. The pitch, contact time, grip force and muscle limits stay fixed in the comparison.

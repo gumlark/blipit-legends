@@ -22,6 +22,16 @@ class WorkerTest(unittest.TestCase):
             learn.start_worker(marker)
             self.assertIs(learn.L, marker)
 
+    def test_a_cheaper_rejected_step_cannot_mask_a_valid_step(self):
+        def accept(start: int, candidate: int) -> bool:
+            return candidate <= start
+
+        choices = [(1.0, 9, None), (3.0, 1, None), (2.0, 2, None)]
+        self.assertEqual(learn.best_step(choices, 4.0, 2), 0)
+        self.assertEqual(learn.best_step(choices, 4.0, 2, accept), 2)
+        self.assertIsNone(learn.best_step(choices, 2.0, 2, accept))
+        self.assertIsNone(learn.best_step(choices, 4.0, 0, accept))
+
     @patch("learn.Pool", autospec=True)
     @patch("learn.report", autospec=True)
     @patch("learn.attempt", autospec=True)

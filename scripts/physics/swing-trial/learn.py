@@ -308,7 +308,30 @@ def report(lesson, seen):
     }
 
 
-def teach(lesson, plan=None, rounds=25, say=print, cores=4, patience=3, save=None):
+def best_step(attempts, current, start, accept=None):
+    """Try lower-cost steps in order. An invalid first choice must not hide a valid one."""
+    for k in sorted(range(len(attempts)), key=lambda i: attempts[i][0]):
+        cost, motion, _ = attempts[k]
+        if (
+            cost < current
+            and motion is not None
+            and (accept is None or accept(start, motion))
+        ):
+            return k
+    return None
+
+
+def teach(
+    lesson,
+    plan=None,
+    rounds=25,
+    say=print,
+    cores=4,
+    patience=3,
+    save=None,
+    *,
+    accept=None,
+):
     global L
     L = lesson
     s = lesson.s
@@ -319,6 +342,7 @@ def teach(lesson, plan=None, rounds=25, say=print, cores=4, patience=3, save=Non
     say(0, round(cost, 2), report(lesson, seen))
     if rounds == 0:
         return plan, cost, seen
+    start = seen
     with Pool(cores, initializer=start_worker, initargs=(lesson,)) as pool:
         for r in range(1, rounds + 1):
             t = time.time()
@@ -345,8 +369,8 @@ def teach(lesson, plan=None, rounds=25, say=print, cores=4, patience=3, save=Non
                 for x, (c, _, res) in zip(steps, got):
                     if c < 1e11:
                         J += np.outer(res - base - J @ x, x) / (x @ x + 1e-9)
-                k = int(np.argmin([c for c, _, _ in got]))
-                if got[k][0] < cost:
+                k = best_step(got, cost, start, accept)
+                if k is not None:
                     small = got[k][0] > 0.99 * cost
                     plan, cost, damp = plan + steps[k], got[k][0], max(tries[k], 1e-3)
                     seen, base = got[k][1], got[k][2]

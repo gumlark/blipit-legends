@@ -62,6 +62,17 @@ class ResumeTest(unittest.TestCase):
         self.assertEqual(learn.teach.call_args.kwargs, {"rounds": 0, "cores": 1})
         self.assertEqual(result["plan"], [1.0])
 
+    @patch("resume_swing.learn", autospec=True)
+    def test_guard_records_when_no_plan_changed(self, learn):
+        learn.teach.return_value = (np.array([1.0]), 1.0, None)
+        result = resume({"plan": [1.0]}, {"weight": 2}, rounds=2, preserve_hit=True)
+        self.assertTrue(result["preserveHit"])
+        self.assertFalse(result["planChanged"])
+        self.assertIs(
+            learn.teach.call_args.kwargs["accept"].args[0],
+            learn.lesson_for.return_value,
+        )
+
     def test_rejects_invalid_job_sizes_before_building_the_hitter(self):
         for args in ({"rounds": -1}, {"cores": 0}):
             with self.assertRaises(ValueError):
