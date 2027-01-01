@@ -1,4 +1,6 @@
 import { useLastingScene } from "@blipit/broadcast/hooks/useLastingScene";
+import type { BroadcastScene, CameraView } from "@blipit/broadcast/renderer/scene/BroadcastScene";
+import type { PlayScript } from "@blipit/broadcast/timeline/playScript";
 import type { PracticeGame, PracticePitch } from "@feat/gameplay/engineAdapter/practice";
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
@@ -13,21 +15,27 @@ vi.mock("@blipit/broadcast/components/settings", () => ({
 }));
 vi.mock("@blipit/broadcast/renderer/scene/dirt", () => ({ Laundry: class {} }));
 vi.mock("@blipit/broadcast/renderer/scene/teamLooks", () => ({ teamLooks: () => [] }));
-vi.mock("./delivery", () => ({
+const camera = vi.hoisted(() => {
+  const view: CameraView = { at: [-1, 2, -37], to: [0, 1, 0], fov: 8, shift: -0.08 };
+  const read = vi.fn<ReturnType<typeof import("./delivery").framing>["view"]>(() => view);
+  return { view, read };
+});
+vi.mock("./delivery", (): typeof import("./delivery") => ({
   delivery: () => ({
     script: {
       cues: [
-        { kind: "sound", t: 0.25, sound: "pitch_hiss" },
-        { kind: "sound", t: 0.39, sound: "glove_pop" },
+        { kind: "sound", t: 0.25, sound: "pitch_hiss", at: [0, 1, 0], gain: 1 },
+        { kind: "sound", t: 0.39, sound: "glove_pop", at: [0, 1, 0], gain: 1 },
       ],
-    },
+    } as PlayScript,
     release: 0.25,
     end: 0.5,
   }),
-  framing: () => ({ ratio: 1, view: (_: HTMLCanvasElement, windup: boolean) => ({ windup }) }),
+  framing: () => ({ ratio: 1, view: camera.read }),
 }));
 
 afterEach(() => {
+  camera.read.mockClear();
   vi.unstubAllGlobals();
   sound.current.playSound.mockClear();
   vi.restoreAllMocks();
@@ -41,7 +49,7 @@ function open(reduce: boolean) {
     drawingSize: () => null,
     resize: vi.fn(),
     prepare: vi.fn(),
-    render: vi.fn(),
+    render: vi.fn<BroadcastScene["render"]>(),
     measure: vi.fn(),
   };
   vi.mocked(useLastingScene).mockReturnValue({
@@ -78,7 +86,7 @@ function open(reduce: boolean) {
   );
   const done = vi.fn();
   const pitch = () => act(() => result.current.play({} as PracticePitch, done));
-  return { scene, result, frame, pitch, done, unmount, disconnect, rerender };
+  return { canvas, scene, result, frame, pitch, done, unmount, disconnect, rerender };
 }
 
 it("waits for the live canvas and the catch before unlocking the next throw", () => {
@@ -106,8 +114,8 @@ it("waits for the live canvas and the catch before unlocking the next throw", ()
   expect(disconnect).toHaveBeenCalledOnce();
 });
 
-it("recovers a failed draw and skips the camera cut for reduced motion", () => {
-  const { scene, result, frame, pitch, done } = open(true);
+it("recovers a failed draw and keeps the mound camera through a reduced-motion pitch", () => {
+  const { canvas, scene, result, frame, pitch, done } = open(true);
   scene.render.mockImplementationOnce(() => {
     throw Error("graphics unavailable");
   });
@@ -122,7 +130,8 @@ it("recovers a failed draw and skips the camera cut for reduced motion", () => {
   frame();
   frame();
   expect(done).toHaveBeenCalledOnce();
-  expect(scene.render.mock.calls.every(([shot]) => !shot.view.windup)).toBe(true);
+  expect(camera.read).toHaveBeenCalledWith(canvas);
+  for (const [shot] of scene.render.mock.calls) expect(shot?.view).toBe(camera.view);
 });
 
 it("suspends the throw while hidden and plays release and catch once on return", () => {
@@ -144,7 +153,7 @@ it("suspends the throw while hidden and plays release and catch once on return",
     "glove_pop",
   ]);
   expect(done).toHaveBeenCalledOnce();
-  expect(scene.render.mock.calls.at(-1)![0].time).toBe(0);
+  expect(scene.render.mock.calls.at(-1)![0]?.time).toBe(0);
 });
 
 it("resumes an in-flight pitch once without counting time in the pause menu", () => {
