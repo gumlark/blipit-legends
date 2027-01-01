@@ -57,8 +57,12 @@ export const planFall = (solve: SolveFall, down: KnockedDown, actor: Actor): voi
     [(x * c - z * s) / size, (x * s + z * c) / size] as const;
   const [vx, vz] = local(velocity);
   const [px, pz] = local(push);
+  // Both sets of joints need the impact axes. The root velocity already includes translation.
+  const earlier = t - APART;
+  const turn = around(rootAt(earlier).yaw - start.yaw);
+  const before = movePose(poseAt(earlier), 0, 0, turn);
   down.frames = solve({
-    poses: [poseAt(t - APART), poseAt(t)],
+    poses: [before, poseAt(t)],
     body: actor.body,
     apart: APART,
     velocity: [vx, 0, vz],

@@ -117,6 +117,26 @@ describe("one recorded knockdown", () => {
     expect(solve).toHaveBeenCalledTimes(1);
   });
 
+  it("turns only the earlier pose into impact axes without adding the root's travel", () => {
+    const down = hit();
+    const solve = vi.fn<(input: Knocked) => BodyPose[]>(() => [prone, prone]);
+    const before = makePose(0.95);
+    const turned = makePose(0.96);
+    vi.mocked(movePose).mockReturnValueOnce(turned);
+    planFall(solve, down, {
+      ...actor,
+      rootAt: (t) => ({
+        ...actor.rootAt(t),
+        yaw: t < down.t ? Math.PI - 0.02 : -Math.PI + 0.02,
+      }),
+      poseAt: (t) => (t < down.t ? before : pose),
+    });
+    expect(movePose).toHaveBeenCalledExactlyOnceWith(before, 0, 0, expect.closeTo(-0.04, 10));
+    const [record] = solve.mock.calls[0];
+    expect(record.poses[0]).toBe(turned);
+    expect(record.poses[1]).toBe(pose);
+  });
+
   it("blends into and out of the recovery on the same clock before physics loads", () => {
     const down = hit();
     knockedDown(down, actor, { t: 2.2, pose });

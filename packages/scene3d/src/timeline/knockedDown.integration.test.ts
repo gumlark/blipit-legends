@@ -3,6 +3,9 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import type { Vec3 } from "../field/geometry";
 import { jointsOf } from "../motion/solver";
+import { letBodyFall } from "../physics/bodyFall";
+import { planFall } from "./knockedDown";
+import { movePose } from "./poseBlend";
 import { prepareFalls, sampleActor } from "./sampling";
 import { handInRapier } from "./startedRapier";
 import type { ActorTrack } from "./types";
@@ -79,6 +82,39 @@ describe("somebody who is knocked down", () => {
     expect(lying.pelvis[1]).toBeLessThan(0.35);
     expect(lying.head[1]).toBeLessThan(0.45);
     expect(hipsAt(track, STANDS + 0.3)).toBeGreaterThan(0.8);
+  });
+
+  it("gives every limb the root speed once when the axes turn but the player does not", () => {
+    const track = beforePlanning([0, 0]);
+    const now = sampleActor(track, HIT - 0.1).pose;
+    // The same orientation in the park, expressed before the root turns 0.04 radians.
+    const before = movePose(now, 0, 0, 0.04);
+    const step = RAPIER.World.prototype.step;
+    const initial: { drift: number; spin: number }[] = [];
+    const watch = vi.spyOn(RAPIER.World.prototype, "step").mockImplementationOnce(function (
+      this: InstanceType<typeof RAPIER.World>,
+    ) {
+      this.forEachRigidBody((body) => {
+        const v = body.linvel();
+        const w = body.angvel();
+        initial.push({ drift: Math.hypot(v.x, v.y, v.z - 8), spin: Math.hypot(w.x, w.y, w.z) });
+      });
+      step.call(this);
+    });
+    try {
+      planFall((input) => letBodyFall(RAPIER, input), track.knockedDown![0], {
+        size: 1,
+        poseAt: (t) => (t < HIT ? before : now),
+        rootAt: (t) => ({ at: [0, 8 * t], yaw: t < HIT ? -0.04 : 0, speed: 8, travelled: 8 * t }),
+      });
+      expect(initial).toHaveLength(11);
+      for (const { drift, spin } of initial) {
+        expect(drift).toBeLessThan(1e-5);
+        expect(spin).toBeLessThan(1e-5);
+      }
+    } finally {
+      watch.mockRestore();
+    }
   });
 
   it("falls the way that he was pushed", () => {
