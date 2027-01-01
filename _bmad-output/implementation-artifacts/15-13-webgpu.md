@@ -1,6 +1,6 @@
 # 15.13 · WebGPU implementation and evidence
 
-[Plan and trial decision](../planning-artifacts/epics.md#story-1513-compare-webgpu-renderers-with-todays) · [Mobile protocol](../planning-artifacts/mobile-performance.md) · [Draft #1004](https://github.com/gumlark/blipit-legends/pull/1004)
+[Plan and trial decision](../planning-artifacts/epics.md#story-1513-compare-webgpu-renderers-with-todays) · [Mobile protocol](../planning-artifacts/mobile-performance.md) · [PR #1004](https://github.com/gumlark/blipit-legends/pull/1004)
 
 **Decision.** Keep WebGL 2 as default. Offer WebGPU in every build on any device capable of running the game’s WebGPU scene. At the owner’s request the build flag was removed. Selecting WebGPU remains optional. The owner expanded eligibility to phones and tablets on January 1. The full-game and blind visual gates are still open.
 
@@ -75,3 +75,19 @@ Check the renderer name after switching and again after recovery. The readout fo
 In the [review preview](https://blipit-legends-git-preview-pr-1004-maniator.vercel.app), open Exhibition TV or batting practice and choose **Picture quality → Renderer → Try WebGPU (beta)**. Before selection the beta warning explains possible stuttering and device failures, the default renderer and automatic return to WebGL 2. Reopen Picture quality after loading to confirm **Renderer in use**. Reload to return to WebGL 2.
 
 Build with `yarn build` and run `E2E_WEBGPU=1 yarn playwright test e2e/tests/broadcast-webgpu.spec.ts --project=broadcast --workers=1 --retries=0`. Use a clean profile and local preview server. For the matched frames set `E2E_QUALITY=ultra`, `E2E_FIXED_CAMERA=center_field`, filter on `device loss` and repeat with `E2E_NIGHT=1`. For timings omit the camera override, set `E2E_WEBGPU_TIMING=1` and filter on `intro cadence`. The optional `E2E_CHROMIUM_PATH` selects a dedicated testing executable. Record the adapter and keep software results separate.
+
+## Follow-up after 4.8.0
+
+[WebGPU beta](https://github.com/gumlark/blipit-legends/pull/1004) shipped in [4.8.0](https://github.com/gumlark/blipit-legends/releases/tag/v4.8.0) with WebGL 2 as the default. Staging started batting practice on WebGL 2 without fetching the optional renderer, exposed the beta warning before selection and completed a native WebGPU frame with Show FPS. The owner saw skips on a phone and reported a desktop drop from about 75 to 23 FPS during a hit and zoom out, a different-looking crowd and a brief overlap between the pitcher’s hair and cap. We need matched runs to measure those effects.
+
+### Plan for the follow-up PR
+
+1. Reuse the crowd sheet already loaded by both renderers. WebGPU currently substitutes full bodies for distant spectators on Low and omits extra seats at higher settings. Match the WebGL 2 seat selection, poses, shirts, light and silhouettes with a WebGPU material for the same two-triangle figures. Keep the body fallback when the sheet is unavailable. Restoring attendance may cost work above Low.
+2. Account for visible draws and show the longest draw interval alongside the optional FPS reading so a short stall is visible even at a high average. Sample at draw completion on both paths. Ignore hidden windows, pauses, covered loading and scene replacement. Keep the sustained slow-device recommendation and the local preference separate. No new event or stored timing history.
+3. Check the cap handoff against the actual lift and return motion. Keep hair tucked while the loose cap still touches the head, then let the existing bare appearance take over. Check forward and reverse seeks, gloves, the bare interval, and detail changes and replay. Leave thrown gear, animation timing, physics and the shared jersey data alone.
+
+### Acceptance and rollback
+
+- Match the same play, camera, crowd, lighting, quality and drawing size. Confirm a hardware device and completed draw on WebGPU. Compare distant fan counts and triangles on Low, and measure a fixed uncapped quality separately. Include the first view, wide view, median, p95, longest gap and intervals over 100 ms. Keep screenshots out of timing runs. Report inconclusive evidence as such.
+- Use focused tests and matched detail views. Verify that the FPS reading resets across pause and renderer changes, stays inside a phone viewport and remains off by default. Keep device loss recovery on a new WebGL canvas. Distinguish desktop, touch emulation and physical phone results.
+- Keep this work separate from the beta release. The owner decides on any later release or change of default. Roll back by reverting the affected changes. Selecting WebGL 2 or reloading remains the immediate workaround for WebGPU issues. No new dependencies, game decisions, replay data, analytics or save changes.
