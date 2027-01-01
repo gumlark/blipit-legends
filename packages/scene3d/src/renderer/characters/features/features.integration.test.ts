@@ -215,6 +215,16 @@ describe("the controls of a face", () => {
     }
   };
 
+  it("reuses expressions for ordinary eyes and leaves them intact after enlarging the eyes", () => {
+    const original = heads.get("near")!.shapes;
+    const blink = original.get("blink")!;
+    const before = blink.slice();
+    expect(reshapeHead(heads, "near", { jaw: 0.5 }).shapes).toBe(original);
+    const larger = reshapeHead(heads, "near", { eyeSize: 1 });
+    expect(larger.shapes.get("blink")).not.toEqual(before);
+    expect(blink).toEqual(before);
+  });
+
   it.each(["eyeSize", "eyeSpacing", "noseWidth", "noseLength", "mouthWidth", "lips", "jaw"])(
     "makes more of it with more %s, a step at a time",
     (name) => {

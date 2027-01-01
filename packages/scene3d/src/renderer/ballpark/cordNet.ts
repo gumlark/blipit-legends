@@ -300,6 +300,13 @@ export const createCordNet = (detail: "threads" | "sheet" = "threads") => {
   rest.renderOrder = 5;
   const group = new Group();
   group.add(rest);
+  // Three's shader compiler visits hidden meshes too. Give it the real cord attributes and
+  // material before the first foul ball, without building a patch or drawing any threads.
+  const sample = cord && cordMesh(0, [], cord).mesh;
+  if (sample) {
+    sample.visible = false;
+    rest.add(sample);
+  }
   const places = whole.position.array;
 
   let fine: Fine | null = null;
@@ -458,6 +465,7 @@ export const createCordNet = (detail: "threads" | "sheet" = "threads") => {
       hangStill();
       whole.geometry.dispose();
       material.dispose();
+      sample?.geometry.dispose();
       cord?.material.dispose();
       texture.dispose();
     },

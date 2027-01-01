@@ -13,6 +13,7 @@ import {
   readFolder,
   readFrom,
   siteFor,
+  STAGING,
 } from "../../scripts/broadcast/keepOldCode";
 
 const LIST = "broadcast/offline.json";
@@ -211,7 +212,10 @@ describe("reading from the site", () => {
 
 describe("the site a build replaces", () => {
   const vercel = { VERCEL: "1" };
+  const preview = `Preview of PR 1024 at ${"a".repeat(40)}\n`;
   it.each([
+    [vercel, preview, null],
+    [{ ...vercel, VERCEL_GIT_COMMIT_REF: "master" }, preview, STAGING],
     [{ ...vercel, VERCEL_GIT_COMMIT_REF: "production" }, "Live: 2d9b96f", "https://blipit.net/"],
     [vercel, "Live: 2d9b96f", "https://blipit.net/"],
     [{ ...vercel, VERCEL_GIT_COMMIT_REF: "master" }, "A change", "https://staging.blipit.net/"],

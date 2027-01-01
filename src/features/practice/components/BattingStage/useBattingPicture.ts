@@ -61,6 +61,7 @@ export const useBattingPicture = (options: Options) => {
     let frame = 0;
     let last = performance.now();
     let rest = 0;
+    let pictured = false;
     /** Until when what came of the last pitch is still told. */
     let tells = round.number > 1 && round.waiting ? round.time : Infinity;
     let isLoading = false;
@@ -197,8 +198,10 @@ export const useBattingPicture = (options: Options) => {
       const view = viewNow(script, waits ? 0 : seconds);
       if (!paused && !scene.manualLow) scene.measure(seconds, true);
       scene.render({ script, time, replaying: false, rate, view }, "auto", waits ? 0 : seconds);
-      status.frameRate?.sample(now, !waits);
-      status.pacing?.sample(performance.now(), !waits && canvas.dataset.webgpuFrame === "complete");
+      const drawn = performance.now();
+      if (!building) pictured = true;
+      status.frameRate?.sample(drawn, pictured && !paused);
+      status.pacing?.sample(drawn, !waits && canvas.dataset.webgpuFrame === "complete");
     };
     const resetPacing = () => {
       status.frameRate?.sample(performance.now(), false);

@@ -26,10 +26,15 @@ interface Props {
 
 /** The renderer that owns the current canvas. Only this label updates while playing. */
 export function FrameCounter({ rate, renderer }: Props) {
-  const fps = React.useSyncExternalStore(rate.subscribe, rate.read);
+  const sample = React.useSyncExternalStore(rate.subscribe, rate.read);
   return (
-    <Reading data-testid="frame-rate">
-      {renderer === "webgpu" ? "WebGPU" : "WebGL 2"} · {fps ?? "—"} FPS
+    <Reading
+      data-testid="frame-rate"
+      role="group"
+      aria-label="Frames per second and longest gap between draws in the same sample"
+    >
+      {renderer === "webgpu" ? "WebGPU" : "WebGL 2"} · {sample?.fps ?? "—"} FPS
+      {sample && ` · ${sample.maxMs} ms max`}
     </Reading>
   );
 }

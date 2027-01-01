@@ -7,7 +7,7 @@ import type {
   CharacterSpec,
   TeamLook,
 } from "@blipit/scene3d/renderer/types";
-import { headAt } from "@blipit/scene3d/timeline/headgear";
+import { capOverHair, headAt } from "@blipit/scene3d/timeline/headgear";
 import {
   bottomHand,
   lookAhead,
@@ -236,10 +236,13 @@ export class ActorPool {
     for (const track of script.actors) {
       if (time < track.visible[0] || time > track.visible[1]) continue;
       // As a play opens, people still being built join over the next frames instead of all in one.
-      const head = headAt(track, time);
+      const lifted = capOverHair(track, time);
+      const head = lifted ? "cap" : headAt(track, time);
       if (time < SETTING_UP && !this.entries.has(keyOf(track, head))) continue;
-      const entry = this.entryFor(track, script, head);
+      let entry = this.entryFor(track, script, head);
+      if (lifted && !entry.character.setCapLifted) entry = this.entryFor(track, script, "none");
       entry.usedAt = this.frameNumber;
+      if (head === "cap") entry.character.setCapLifted?.(lifted);
       entry.character.setHeadless?.(track === own?.track);
       entry.character.setDirt?.(this.laundry.dirtOf(script, track, time));
       const distance = this.place(entry, track, { time, opens }, camera, smaller);

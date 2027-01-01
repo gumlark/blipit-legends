@@ -167,8 +167,8 @@ const QualityField: React.FunctionComponent<Props> = ({ settings, picture, onCha
         onChange={(showFps) => onChange({ showFps })}
       />
       <Note>
-        Shows the active renderer and frames per second during play. Compare at the same quality and
-        resolution.
+        Shows the renderer, frames per second and the longest gap between frames in milliseconds.
+        Longer gaps can mean visible skips. Compare at the same quality and resolution.
       </Note>
       {picture && <DrawingSize size={picture.size} />}
     </>
