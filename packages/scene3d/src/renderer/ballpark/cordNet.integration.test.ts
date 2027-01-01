@@ -5,7 +5,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { BALL_RADIUS, type Vec3 } from "../../field/geometry";
 import type { Rapier } from "../../physics/rapier";
 import type { BigNetTouch } from "../../timeline/types";
-import { bigNetBetween, NET_HEIGHT } from "./bigNet";
+import { bigNetBetween, NET_HEIGHT, NET_STILL } from "./bigNet";
 import { createCordNet } from "./cordNet";
 
 const { at, way } = bigNetBetween([0, 1, 0], [3, 6, 30])!;
@@ -24,6 +24,39 @@ const deepest = ({ group }: ReturnType<typeof createCordNet>): number => {
   });
   return most;
 };
+
+describe("the net behind the plate", () => {
+  it("keeps the moving net visible at impact without the WebGL cord shader", () => {
+    const full = createCordNet();
+    const sheet = createCordNet("sheet");
+    try {
+      full.push(touch, 0.08);
+      sheet.push(touch, 0.08);
+      expect(sheet.group.children).toHaveLength(2);
+      const patch = (net: typeof full) => (net.group.children[1] as Mesh).geometry;
+      const here = patch(sheet);
+      const there = patch(full);
+      expect(here.getAttribute("position").array).toEqual(there.getAttribute("position").array);
+      const color = here.getAttribute("color");
+      const faded = there.getAttribute("color");
+      // The grid can be clipped by the ground. Find the pocket by its distance out.
+      const points = here.getAttribute("position");
+      const out = (i: number) =>
+        (points.getX(i) - at[0]) * way[0] + (points.getZ(i) - at[2]) * way[2];
+      let middle = 0;
+      for (let i = 1; i < points.count; i++) if (out(i) > out(middle)) middle = i;
+      expect(faded.getW(middle)).toBe(0);
+      expect(color.getW(middle)).toBeGreaterThan(0);
+      expect(out(middle)).toBeGreaterThan(0.9);
+      sheet.push(touch, NET_STILL + 0.1);
+      expect(sheet.group.children).toHaveLength(1);
+      expect(deepest(sheet)).toBeLessThan(0.1);
+    } finally {
+      full.dispose();
+      sheet.dispose();
+    }
+  });
+});
 
 describe("the same net with physics", () => {
   beforeAll(() => R.init());
