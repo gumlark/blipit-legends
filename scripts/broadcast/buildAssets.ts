@@ -23,7 +23,7 @@ export const inlineRapier = () =>
     enforce: "pre",
     load: {
       filter: { id: /\/@dimforge\/rapier3d-compat\/rapier\.mjs$/ },
-      handler(id) {
+      handler(this: void, id) {
         const code = readFileSync(id, "utf8");
         if (!code.includes('"AGFzbQE')) return;
         return code.replace(
