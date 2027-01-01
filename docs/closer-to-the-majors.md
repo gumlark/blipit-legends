@@ -2,29 +2,31 @@
 
 ## Reconstruction plan for story 18.12
 
-The published branch began with the note below. The earlier code could not be recovered. Use master 62c19f7a8 with engine 31 as the first comparison, and check the base and next engine number again before merging.
+The published branch began with the note below. The earlier code could not be recovered. The original reference was master 62c19f7a8 with engine 31. Earlier measurements are historical.
 
 1. Measure identical generated eight-team leagues with five rotating starters and the app's real physics. Use `majorsSchedule()(g)` with tracks off and seed `g + 1`. Calibrate on seeds 1–240. Repeat seeds 5001–5600 for historical comparison. Neither set can qualify the result.
 2. Compare batters' guesses and misses by pitch family, foul contact, chase and damage. Check pitch selection and command separately. Keep the 8.2–9.5% walk test with its existing sampling allowance for every staff. Verify that more control still helps.
 3. Test a bounded pitching day keyed by game seed and pitcher, workload within a half and repeated turns through the order. Preserve the batter's limited view. Verify relief, inning changes, save continuation and replay, including older saves without the optional workload.
 4. Inspect decisions at the bases, pickup and throw times, and hard-hit balls before changing leads or transfers. Compare late hitting approaches and bullpen choices in ordinary and close games. Never change a result to match a target.
 5. Recheck practice and the broadcast cases listed in the original pull request against the post-audit tests. Replace brittle searches with small plays that fail on a deliberate fault. Verify the app, broadcast, league and engine with the original limits.
-6. Freeze both builds before running the **152 new groups of 16 clubs** below. Keep the original 15 and 60 leagues as nested controls. Report paired differences and uncertainty by 40-game league, raw opportunities, run spread, margins, extras, hit types, misses and all failed limits. Keep the 2026 game log targets separate from older estimates. If validation leads to more tuning, retire this sample and name a new one before continuing.
+6. Freeze both builds before running the **152 new groups of 16 clubs** below. Keep the original 15 and 60 leagues as nested controls. Report paired differences and uncertainty by 80-game group for the primary comparison and by 40-game league for the controls, raw opportunities, run spread, margins, extras, hit types, misses and all failed limits. Keep the 2026 game log targets separate from older estimates. If validation leads to more tuning, retire this sample and name a new one before continuing.
 7. Publish results here and in [MLB game balance](realism-game-balance.md). Tighten the three score bands only with independent support. Require independent code and played-game reviews, affected checks and protected CI before merging.
 
-### Parked after calibration A
+### Development on the solid-player engine
 
-**Keep #946 in draft until [#860](https://github.com/gumlark/blipit-legends/pull/860) and [#880](https://github.com/gumlark/blipit-legends/pull/880) have both merged into master and the owner clears resumption.** Leave auto-merge off. #860 changes player movement and collisions. #880 must complete Story 18.68, with the simulation applying swing forces in watched games, skipped games and practice. The five-swing visual trial alone does not meet that requirement.
+**#946 is a draft targeting `next`. Auto-merge stays off.** The owner authorized development on [#860](https://github.com/gumlark/blipit-legends/pull/860) before its merge. The first rebase uses [8427ca347](https://github.com/gumlark/blipit-legends/commit/8427ca347afdf0be6f12addb6d37a43107b7636d) with engine 34. Revision 35 is provisional for this branch. Verify the actual merge in `origin/next` when it lands and refresh the base. Coordinate version numbers, save continuation, replay and changes to movement with #1000 and #880.
 
-Only then merge current master into this branch and reconcile the engine version, save compatibility and replay. Establish a fresh master baseline and repeat matched calibration, strict checks and regressions. Repeat independent code review and played-game review on the integrated build. Freeze the reference, candidate and measurement code before opening the reserved games for fresh validation. The owner must review the replacement comparison before this draft advances.
+Use development seeds 1–240 for preliminary work. Check workload and recovery, recognition after actual pitches from the same arm, command, contact quality, manager decisions and running. Compare matched games with the same physics, roster inputs and measurement code. Report misses by pitch family alongside launch, exit speed, extra-base hits, scoring and margins. Keep the full-season splitter correction below in view. Preserve #860's collision and replay checks. Reserve seeds 200001–202400 exclusively for the #860 and #880 comparison.
+
+Wait for both #860 and [gameplay #880](https://github.com/gumlark/blipit-legends/pull/880) on `next` before final calibration, validation or merge. Story 18.68 requires engine swing forces in watched games, skipped games and practice. The five-swing visual trial alone is insufficient. Refresh the combined baseline and recheck engine versions, older saves and replay. Repeat matched calibration, regressions, strict checks and independent code and played-game reviews. Freeze both builds and measurement code before opening reserved games. Require owner review of the replacement comparison before promotion. Recheck differences with `master` before any later promotion there.
 
 The branch reconstructs the unpublished experiment. The first pass failed on hard contact and scoring. The later fixes for actual trips against one arm, inning resets, manual swings, power aim and turns at second passed 24 focused checks. They have no fresh season result. The next measurement should isolate recognition from swing quality, workload, strategy and play on the bases. Preserve the strict staff walk check.
 
 The initial independent code review identified the issues above. Revisit those findings, the reporting scripts and old saves on the integrated build. Still due are the historical and mixed comparisons, the two full `ENGINE_GAMES=1500` checks, verification of current fixtures and broadcast tests, both balance notes, independent code and played-game review and protected CI. The 11 historical failures and a missing case came from the unpublished code. No exact error list was recovered. A separate trial drop from master (game 1, event 182) gave glove alignment .791 against a requirement above .86. The four original recorded drops pass at their existing limits.
 
-### Hold and larger comparison
+### Release hold and larger comparison
 
-**The owner has put #946 on hold.** Keep it in draft with auto-merge off. Show a replacement comparison to the owner before lifting the hold. Calibration A is unsuitable for release.
+**The release hold remains in effect.** Show a replacement comparison to the owner before lifting it. Calibration A is unsuitable for release.
 
 The next comparison will separate recognition from barrel placement and speed, then test workload, runners, throws and strategy. Check actual misses and launch quality for corresponding pitches and counts. Keep only changes with demonstrated gains. No tuning on reserved games. No threshold changes.
 
