@@ -30,9 +30,9 @@ for (const [width, height] of [
     await enter3D(page, { soundOff: true });
     await page.goto("/practice");
     const beta = "Beta · Subject to change";
-    const start = page.getByTestId("practice-pitching");
-    await expect(start).toHaveAccessibleDescription(beta);
-    await start.click();
+    const startPitching = page.getByTestId("practice-pitching");
+    await expect(startPitching).toHaveAccessibleDescription(beta);
+    await startPitching.click();
     const enter = page.getByRole("button", { name: "Enter bullpen" });
     await expect(enter).toBeVisible();
     await expect(enter).toHaveAccessibleDescription(beta);

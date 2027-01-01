@@ -3,16 +3,16 @@ import { holdMenuMusic } from "@shared/utils/menuMusic";
 import { renderHook } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 
+import { PracticeReport } from "../../utils/practiceReport";
 import { usePitchReport } from "./usePitchReport";
-const events = vi.hoisted(() => ({ watched: vi.fn<(s: number) => void>(), send: vi.fn() }));
-vi.mock("@shared/utils/gameMoment", () => ({ setGameMoment: vi.fn() }));
-vi.mock("@shared/utils/menuMusic", () => ({ holdMenuMusic: vi.fn() }));
-vi.mock("../../utils/practiceReport", () => ({
-  PracticeReport: class {
-    watched = events.watched;
-    send = events.send;
-  },
+
+vi.mock("@shared/utils/gameMoment", () => ({ setGameMoment: vi.fn<typeof setGameMoment>() }));
+vi.mock("@shared/utils/menuMusic", () => ({ holdMenuMusic: vi.fn<typeof holdMenuMusic>() }));
+vi.mock("@shared/utils/analytics", () => ({
+  sendEvent: vi.fn<typeof import("@shared/utils/analytics").sendEvent>(),
 }));
+vi.mock("../../utils/practiceReport");
+
 it("leaves out hidden time, cancels held throws and detaches on exit", () => {
   const clock = vi.spyOn(performance, "now").mockReturnValue(1000);
   const cancel = vi.fn();
@@ -22,7 +22,8 @@ it("leaves out hidden time, cancels held throws and detaches on exit", () => {
     });
     expect(setGameMoment).toHaveBeenCalledWith("practice");
     expect(holdMenuMusic).toHaveBeenCalledWith(true);
-    const initial = view.result.current.current;
+    expect(PracticeReport).toHaveBeenCalledWith("pitching", "real");
+    const initial = view.result.current.current!;
     view.rerender(false);
     expect(setGameMoment).toHaveBeenLastCalledWith(null);
     view.rerender(true);
@@ -35,7 +36,8 @@ it("leaves out hidden time, cancels held throws and detaches on exit", () => {
     window.dispatchEvent(new Event("pageshow"));
     clock.mockReturnValue(16000);
     view.unmount();
-    expect(events.watched.mock.calls).toEqual([[2], [1]]);
+    expect(vi.mocked(initial.watched).mock.calls).toEqual([[2], [1]]);
+    expect(initial.send).toHaveBeenCalledTimes(3);
     expect(setGameMoment).toHaveBeenLastCalledWith(null);
     expect(holdMenuMusic).toHaveBeenLastCalledWith(false);
     cancel.mockClear();
