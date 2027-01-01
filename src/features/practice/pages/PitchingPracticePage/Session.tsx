@@ -43,7 +43,7 @@ export function Session({
         <>
           <p>
             {throws.filter((p) => p.hit).length} of {throws.length} on target
-            {drill === "Free pitching" ? " · Last 20 pitches shown" : ""}
+            {drill === "Free pitching" ? " · Latest pitches" : ""}
           </p>
           <div className="chart">
             <svg
@@ -112,7 +112,8 @@ export function Session({
             <p>
               {selected.line && "Cyan shows your trace. White shows the expected path. "}
               {advice(selected)} · Crossing ({selected.spot.x.toFixed(1)},{" "}
-              {selected.spot.y.toFixed(1)})
+              {selected.spot.y.toFixed(1)}) · Aim ({selected.aim.x.toFixed(1)},{" "}
+              {selected.aim.y.toFixed(1)})
             </p>
           )}
         </>
@@ -136,8 +137,8 @@ export function Session({
         crossing. The cyan line shows your gesture.
       </p>
       <p>
-        Number keys select pitches. Arrows aim. Hold Space until the click and release, or use Enter
-        for an untimed throw. Escape cancels the windup.
+        Number keys select pitches. Arrows aim. Release Space at the click or the Release cue. Use
+        Enter for an untimed throw. Escape cancels the windup.
       </p>
       <nav aria-label="Practice options">
         <button type="button" aria-pressed={tap} onClick={toggle}>

@@ -57,7 +57,14 @@ export default function Lane({ goal, aim, dot, guide, line, last, flying }: Prop
               <circle cx={last.spot.x} cy={-last.spot.y} r=".094" fill="#fff" stroke="#182935" />
             </>
           )}
-          <circle cx={dot.x} cy={-dot.y} r=".29" fill="#fff" stroke="#102e35" />
+          <circle
+            data-testid="pitch-start"
+            cx={dot.x}
+            cy={-dot.y}
+            r=".29"
+            fill="#fff"
+            stroke="#102e35"
+          />
           <path
             transform={"translate(" + dot.x + " " + -dot.y + ")"}
             d="M-.14 -.14 Q0 0 -.14 .14 M.14 -.14 Q0 0 .14 .14"

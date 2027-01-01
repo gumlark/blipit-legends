@@ -291,8 +291,8 @@ export const Court = styled.main<{ $left: boolean }>`
     }
     .coach {
       top: 25%;
-      left: auto;
-      right: 0.5rem;
+      left: ${({ $left }) => ($left ? "auto" : "0.5rem")};
+      right: ${({ $left }) => ($left ? "0.5rem" : "auto")};
       transform: none;
       text-align: left;
       max-width: 25%;
@@ -304,8 +304,8 @@ export const Court = styled.main<{ $left: boolean }>`
     > section > nav {
       top: 33%;
       bottom: 0.3rem;
-      right: auto;
-      left: 0.3rem;
+      right: ${({ $left }) => ($left ? "auto" : "0.3rem")};
+      left: ${({ $left }) => ($left ? "0.3rem" : "auto")};
       flex-direction: column;
       align-items: stretch;
       max-width: 24%;

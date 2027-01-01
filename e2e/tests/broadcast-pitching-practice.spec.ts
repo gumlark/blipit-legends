@@ -38,7 +38,11 @@ for (const [width, height] of [
       await page.getByTestId("player-side").getByTestId("player-choice").last().click();
     } else {
       await stage.getByTestId("choose-player").click();
-      await page.getByRole("dialog").getByTestId("player-choice").last().click();
+      const picker = page.getByTestId("choose-player-window");
+      await expect(picker.locator('[aria-current="true"]')).toBeFocused();
+      // Like the batting picker, rapid second taps are intentionally ignored.
+      await picker.getByTestId("player-choice").last().press("Enter");
+      await expect(picker).toBeHidden();
     }
     await stage.getByTestId("next-player").click();
     await audit(page);
@@ -60,11 +64,19 @@ for (const [width, height] of [
     await expect(zone).toBeInViewport({ ratio: 0.95 });
     const [start, end] = await zone.evaluate((el) => {
       const matrix = (el as SVGSVGElement).getScreenCTM()!;
-      return [3.4, 0].map((y) => {
+      const ball = el.querySelector<SVGCircleElement>('[data-testid="pitch-start"]')!;
+      return [ball.cy.baseVal.value, 0].map((y) => {
         const p = new DOMPoint(0, y).matrixTransform(matrix);
         return { x: p.x, y: p.y };
       });
     });
+    const ball = await page.getByTestId("pitch-start").boundingBox();
+    const choices = await page.getByRole("navigation", { name: "Repertoire" }).boundingBox();
+    expect(
+      ball!.y + ball!.height < choices!.y ||
+        choices!.x + choices!.width < ball!.x ||
+        ball!.x + ball!.width < choices!.x,
+    ).toBe(true);
     if (width === 390) {
       const session = await page.context().newCDPSession(page);
       const touch = async (

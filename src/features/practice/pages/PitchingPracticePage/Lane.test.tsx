@@ -5,7 +5,7 @@ import Lane from "./Lane";
 
 it("keeps the crossing but clears the old stroke before showing the next guide", () => {
   const aim = { x: 0.2, y: 0.4 },
-    dot = { x: 0, y: -3.4 };
+    dot = { x: 0, y: -2.7 };
   const goal = { x: 0.5, y: -0.5, radius: 0.4 };
   const props = { aim, dot, goal, guide: [dot, aim], line: [] };
   const { container, rerender } = render(

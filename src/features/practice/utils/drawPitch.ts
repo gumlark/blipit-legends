@@ -13,7 +13,7 @@ export function actualSpot(
   return { x: -crossing[0] / right, y: (crossing[1] - middle) / (top - middle) };
 }
 
-export const start = { x: 0, y: -3.4 };
+export const start = { x: 0, y: -2.7 };
 export const duration = 900;
 const bend: Record<PitchKind, number> = {
   fastball: 0,

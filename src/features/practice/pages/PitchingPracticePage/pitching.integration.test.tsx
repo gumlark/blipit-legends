@@ -40,6 +40,8 @@ vi.mock("@shared/utils/analytics", async (load) => ({
 
 it("throws from a custom roster, keeps the hitter optional and reports only new counts", async () => {
   const teams = ["ct_a", "ct_b"].map((id) => makeTeam({ id, name: id, roster: rosterOf(id) }));
+  // Older saved pitchers predate the hand field. They still get the game's fallback.
+  Reflect.deleteProperty(teams[1]!.roster.pitchers.at(-1)!, "handedness");
   const before = JSON.stringify(teams);
   const pitcherId = teams[1]!.roster.pitchers.at(-1)!.id;
   const state = stateFor({

@@ -291,7 +291,7 @@ export default function Bullpen({ saved, game, pitcher, hitter, leave }: Props) 
       ? timing
       : Math.hypot(aim.x - target.x, aim.y - target.y) > target.radius
         ? "Move the cross into the ring with arrows"
-        : "Hold Space and release at the click"
+        : "Hold Space until the click or Release"
     : tap
       ? "Tap the ring to pitch"
       : count === 0
@@ -384,7 +384,7 @@ export default function Bullpen({ saved, game, pitcher, hitter, leave }: Props) 
             <p>
               {drill} · {hits}/{drill === "Free pitching" ? freeCount : 5} on target{" "}
               {drill !== "Free pitching" && " · Throw " + Math.min(5, turn + 1) + "/5"}
-              {previous !== undefined && " · Last set " + previous + "/5"}
+              {previous !== undefined && " · Last " + previous + "/5"}
             </p>
           </div>
           <button
@@ -456,7 +456,7 @@ export default function Bullpen({ saved, game, pitcher, hitter, leave }: Props) 
         <p className="sr" id="pitch-help">
           Tap the zone in tap mode or draw from the ball to the ring. Keys 1–{game.kinds.length}{" "}
           select. Arrows aim. Hold Space and release at the click, or Enter for an untimed throw.
-          Drills and chart has the controls.
+          Find controls in Drills and chart.
         </p>
         <p className="sr" aria-live="polite">
           Selected {kind} · Next target {where(target)} · Aim {where(aim)}

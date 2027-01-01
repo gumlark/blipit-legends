@@ -1,6 +1,15 @@
 import { expect, it } from "vitest";
 
-import { actualSpot, curve, extendTrace, goal, grade, release, request } from "./drawPitch";
+import {
+  actualSpot,
+  curve,
+  deviation,
+  extendTrace,
+  goal,
+  grade,
+  release,
+  request,
+} from "./drawPitch";
 
 it("compares the whole trace with the pitch, including the throwing hand", () => {
   const at = { x: 0, y: 0 };
@@ -46,4 +55,15 @@ it("follows late movement on long pen traces without growing the buffer", () => 
   expect(line.length).toBeLessThanOrEqual(512);
   expect(line.at(-1)).toEqual(guide(1));
   expect(grade(line, guide)).toBeGreaterThan(98);
+});
+
+it("a straight stroke on either slider consistently misses to the shallow side", () => {
+  const aim = { x: 0, y: 0 };
+  const line = [{ x: 0, y: -2.7 }, aim];
+  const moved = [true, false].map((left) => {
+    const guide = curve({ kind: "slider", left, at: aim });
+    return request({ aim, quality: grade(line, guide), off: deviation(line, guide) });
+  });
+  expect(moved[0]!.x).toBeGreaterThan(0);
+  expect(moved[1]!.x).toBeCloseTo(-moved[0]!.x);
 });
