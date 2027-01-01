@@ -2,6 +2,7 @@ import type { Pacing } from "@blipit/scene3d/timeline/types";
 import type { PlayEvent } from "@feat/gameplay/context/index";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { buildPlayScript } from "../timeline/buildScript";
 import type { PlayScript } from "../timeline/playScript";
 import { Director } from "./Director";
 import { madeUpEvents, madeUpScript } from "./madeUp.testHelper";
@@ -9,14 +10,44 @@ import type { PlayPlanner } from "./planner";
 import { WorkerPlanner } from "./planner";
 import type { FromPlanner } from "./planner.messages";
 
-vi.mock("../timeline/buildScript", () => ({
-  buildPlayScript: (event: PlayEvent) => madeUpScript(event),
-}));
-vi.mock("@feat/gameplay/engineAdapter/physics", () => ({ currentMovement: vi.fn() }));
-vi.mock("@blipit/scene3d/timeline/headgear", () => ({ canFall: () => false }));
-vi.mock("../timeline/pregame", () => ({ buildPregame: () => null, isUntouched: () => false }));
-vi.mock("../timeline/stage", () => ({ stageAfter: () => null }));
-vi.mock("../timeline/intoBigNet", () => ({ isOnTime: () => true, thudFromNet: () => null }));
+vi.mock(
+  "../timeline/buildScript",
+  (): Pick<typeof import("../timeline/buildScript"), "buildPlayScript"> => ({
+    buildPlayScript: vi.fn<typeof buildPlayScript>((event) => madeUpScript(event)),
+  }),
+);
+vi.mock(
+  "@feat/gameplay/engineAdapter/physics",
+  (): Pick<typeof import("@feat/gameplay/engineAdapter/physics"), "currentMovement"> => ({
+    currentMovement: vi.fn(),
+  }),
+);
+vi.mock(
+  "@blipit/scene3d/timeline/headgear",
+  (): Pick<typeof import("@blipit/scene3d/timeline/headgear"), "canFall"> => ({
+    canFall: () => false,
+  }),
+);
+vi.mock(
+  "../timeline/pregame",
+  (): Pick<typeof import("../timeline/pregame"), "buildPregame" | "isUntouched"> => ({
+    buildPregame: vi.fn(),
+    isUntouched: () => false,
+  }),
+);
+vi.mock(
+  "../timeline/stage",
+  (): Pick<typeof import("../timeline/stage"), "stageAfter"> => ({
+    stageAfter: () => ({ players: [], holder: null }),
+  }),
+);
+vi.mock(
+  "../timeline/intoBigNet",
+  (): Pick<typeof import("../timeline/intoBigNet"), "isOnTime" | "thudFromNet"> => ({
+    isOnTime: () => true,
+    thudFromNet: () => null,
+  }),
+);
 
 const FRAME = 1 / 60;
 const events = madeUpEvents(24);
@@ -60,6 +91,32 @@ const waiting = (pacing: Pacing = "realistic") => {
 };
 
 describe("a director whose plays are planned beside the page", () => {
+  it("asks for falls only on TV and never rebuilds them when skipping a pending play", () => {
+    const drawsPlayers = vi.fn(() => false);
+    const director = new Director("realistic", { drawsPlayers });
+    const build = vi.mocked(buildPlayScript).mockClear();
+    director.enqueue([events[0]]);
+    expect(build.mock.calls[0][1].drawsPlayers).toBe(false);
+    director.skip();
+
+    const { planner } = slowPlanner();
+    const plan = vi.spyOn(planner, "plan");
+    director.setPlanner(planner);
+    director.enqueue([events[1]]);
+    expect(plan.mock.calls[0][1].drawsPlayers).toBe(false);
+    drawsPlayers.mockReturnValue(true);
+    director.advance(FRAME);
+    expect(plan.mock.calls[1][1].drawsPlayers).toBe(true);
+    director.skip();
+    expect(build.mock.calls[1][1].drawsPlayers).toBe(false);
+
+    director.setPacing("instant");
+    director.enqueue([events[2]]);
+    expect(build).toHaveBeenCalledTimes(2);
+    expect(plan).toHaveBeenCalledTimes(2);
+    expect(director.snapshot().revealedSeq).toBe(events[2].seq);
+  });
+
   it("keeps the picture moving on the last play until the next one is there", async () => {
     const { director, asked, shown, run } = waiting();
     expect(asked).toHaveLength(1);

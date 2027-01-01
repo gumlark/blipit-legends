@@ -46,10 +46,9 @@ const inFrame = (pose: BodyPose, from: Root, to: Root, size: number): BodyPose =
 };
 
 type SolveFall = (input: Knocked) => BodyPose[];
-const falls = new WeakMap<KnockedDown, BodyPose[]>();
-const fallOf = (solve: SolveFall, down: KnockedDown, actor: Actor): BodyPose[] => {
-  const known = falls.get(down);
-  if (known) return known;
+/** Called while planning, after paths, reaches and movements have been settled. */
+export const planFall = (solve: SolveFall, down: KnockedDown, actor: Actor): void => {
+  if (down.frames) return;
   const { rootAt, poseAt, size } = actor;
   const { t, until, push, velocity } = down;
   const start = rootAt(t);
@@ -58,7 +57,7 @@ const fallOf = (solve: SolveFall, down: KnockedDown, actor: Actor): BodyPose[] =
     [(x * c - z * s) / size, (x * s + z * c) / size] as const;
   const [vx, vz] = local(velocity);
   const [px, pz] = local(push);
-  const fall = solve({
+  down.frames = solve({
     poses: [poseAt(t - APART), poseAt(t)],
     body: actor.body,
     apart: APART,
@@ -71,8 +70,6 @@ const fallOf = (solve: SolveFall, down: KnockedDown, actor: Actor): BodyPose[] =
     size,
     seconds: Math.max(FALLS, until - t - RISES),
   });
-  falls.set(down, fall);
-  return fall;
 };
 
 /** Which way somebody who lies there has his head. */
@@ -102,21 +99,21 @@ const gettingUp = (share: number, lies: number | null): BodyPose => {
 
 /** What he does at a moment, instead of `pose` while he is down. */
 export const knockedDown = (
-  solve: SolveFall | null,
   down: KnockedDown,
-  actor: Actor,
+  actor: Pick<Actor, "rootAt" | "size">,
   { t, pose }: { t: number; pose: BodyPose },
 ): BodyPose => {
   const { until } = down;
   if (t < down.t || t >= until + GOES_ON) return pose;
   const rises = until - RISES;
   const share = Math.min(1, Math.max(0, (t - rises) / RISES));
-  if (!solve) {
+  // A play begun on Radio or before Rapier loaded stays seekable on TV.
+  const fall = down.frames;
+  if (!fall) {
     const lies = gettingUp(share, null);
     if (t >= until) return blendPoses(lies, pose, smooth((t - until) / GOES_ON));
     return blendPoses(pose, lies, smooth((t - down.t) / GOES_DOWN));
   }
-  const fall = fallOf(solve, down, actor);
   const from = actor.rootAt(down.t);
   const lying = (when: number): BodyPose => {
     const picture = Math.min(fall.length - 1, (when - down.t) * KEPT);

@@ -5,7 +5,7 @@ import type { ForcedThrow } from "../motion/forcedThrow";
 import type { Physique } from "../motion/physique";
 import type { Lean, Opening } from "../motion/reach";
 import type { GloveKind } from "../motion/skeleton";
-import type { MotionName, MotionParams, Quat } from "../motion/types";
+import type { BodyPose, MotionName, MotionParams, Quat } from "../motion/types";
 
 /**
  * A play script is the single timeline that every presentation system reads: actors, ball,
@@ -131,6 +131,8 @@ export interface KnockedDown {
   /** Metres a second over the ground: what the blow changed, and how fast he was before it. */
   push: readonly [x: number, z: number];
   velocity: readonly [x: number, z: number];
+  /** In the player's frame at impact. Plain poses travel with the script from the 3D planner. */
+  frames?: readonly BodyPose[];
 }
 
 export interface ActorTrack {

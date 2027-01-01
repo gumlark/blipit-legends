@@ -22,3 +22,7 @@ level: minor
 - The first baseman starts turning as he lowers a high catch. A pitcher reaching across the line to tag a runner eases back into his stride.
 - An infielder charging a grounder carries the ball through his braking step before throwing.
 - A runner going around a fielder takes the recorded sidestep once, even when he turns back.
+- A runner knocked off a base can be tagged until his shoe touches it again. The same play counts in a watched or skipped game.
+- A tag has to reach a fallen runner. A low throw can hit him while a higher throw passes over him.
+- After a slide and a loose throw, the broadcast shows the runner touching the first bag before taking the next one.
+- The 3D broadcast prepares falls before drawing them. Radio can follow the play without calculating those poses.

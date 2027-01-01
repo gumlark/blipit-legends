@@ -1,9 +1,9 @@
 import RAPIER from "@dimforge/rapier3d-compat";
-import { beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import type { Vec3 } from "../field/geometry";
 import { jointsOf } from "../motion/solver";
-import { sampleActor } from "./sampling";
+import { prepareFalls, sampleActor } from "./sampling";
 import { handInRapier } from "./startedRapier";
 import type { ActorTrack } from "./types";
 
@@ -11,27 +11,32 @@ const HIT = 2;
 const STANDS = 4.5;
 
 /** Somebody who runs toward second at 8 m/s, is stopped by the blow, and goes down where he is. */
-const struck = (push: [number, number]): ActorTrack =>
-  ({
-    role: "SS",
-    team: 0,
-    playerId: "somebody",
-    equipment: { glove: "R", head: "cap" },
-    throws: "R",
-    physique: { height: 1, heavy: 0, lean: 0, power: 0 },
-    visible: [0, 10],
-    path: [
-      { t: 0, at: [0, -50], yaw: 0 },
-      { t: HIT, at: [0, -34], yaw: 0 },
-      { t: 10, at: [0, -34], yaw: 0 },
-    ],
-    segments: [
-      { motion: "run", t0: 0, t1: HIT, offset: 0, params: { side: "R", style: 0.5 } },
-      { motion: "stand", t0: HIT, t1: 10, offset: 0, params: { side: "R", style: 0.5 } },
-    ],
-    reaches: [],
-    knockedDown: [{ t: HIT, until: STANDS, push, velocity: [0, 8] }],
-  }) as unknown as ActorTrack;
+const beforePlanning = (push: [number, number]): ActorTrack => ({
+  role: "SS",
+  team: 0,
+  playerId: "somebody",
+  equipment: { glove: "field", head: "cap" },
+  throws: "R",
+  physique: { height: 1, heavy: 0, lean: 0, power: 0 },
+  visible: [0, 10],
+  path: [
+    { t: 0, at: [0, -50], yaw: 0 },
+    { t: HIT, at: [0, -34], yaw: 0 },
+    { t: 10, at: [0, -34], yaw: 0 },
+  ],
+  segments: [
+    { motion: "run", t0: 0, t1: HIT, offset: 0, params: { side: "R", style: 0.5 } },
+    { motion: "stand", t0: HIT, t1: 10, offset: 0, params: { side: "R", style: 0.5 } },
+  ],
+  reaches: [],
+  knockedDown: [{ t: HIT, until: STANDS, push, velocity: [0, 8] }],
+});
+
+const struck = (push: [number, number]): ActorTrack => {
+  const track = beforePlanning(push);
+  prepareFalls([track]);
+  return track;
+};
 
 const jointsAt = (track: ActorTrack, t: number): Record<string, Vec3> =>
   jointsOf(sampleActor(track, t).pose);
@@ -51,6 +56,21 @@ describe("somebody who is knocked down", () => {
   beforeAll(async () => {
     await RAPIER.init();
     handInRapier(RAPIER);
+  });
+  afterAll(() => handInRapier(null));
+
+  it("never steps Rapier when TV joins an unplanned Radio fall or replays it", () => {
+    const track = beforePlanning([0, -8]);
+    const watch = vi.spyOn(RAPIER.World.prototype, "step");
+    try {
+      const low = hipsAt(track, HIT + 1);
+      expect(low).toBeLessThan(0.45);
+      expect(hipsAt(track, STANDS + 1)).toBeGreaterThan(0.8);
+      expect(hipsAt(track, HIT + 1)).toBe(low);
+      expect(watch).not.toHaveBeenCalled();
+    } finally {
+      watch.mockRestore();
+    }
   });
 
   it("lies on the ground with his whole body, and stands again when the game says", () => {
@@ -92,10 +112,10 @@ describe("somebody who is knocked down", () => {
     { weightKg: 95, bulk: 0, softness: 0.2 },
     { weightKg: 115, bulk: 0.8, softness: 0.6 },
   ])("falls with $weightKg kg of body mass and recovers on the recorded clock", (build) => {
-    const track = struck([3, -7]);
+    const planned = beforePlanning([3, -7]);
     const heightCm = 186;
-    track.physique = { ...track.physique, height: heightCm / 183 };
-    track.movement = {
+    planned.physique = { ...planned.physique, height: heightCm / 183 };
+    planned.movement = {
       heightCm,
       body: { heightCm, ...build },
       massKg: build.weightKg + 0.595,
@@ -114,6 +134,9 @@ describe("somebody who is knocked down", () => {
       step.call(this);
     });
     try {
+      prepareFalls([planned]);
+      expect(watch).toHaveBeenCalledTimes((STANDS - HIT - 1.15) * 60 * 4);
+      const track = structuredClone(planned);
       const start = jointsAt(track, HIT);
       const ground = jointsAt(track, HIT + 0.75);
       const back = jointsAt(track, STANDS + 0.3);

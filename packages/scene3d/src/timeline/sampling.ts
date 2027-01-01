@@ -72,7 +72,7 @@ import {
 import { letBodyFall } from "../physics/bodyFall";
 import { flightPosition } from "./ballistics";
 import { knockAt } from "./knock";
-import { knockedDown } from "./knockedDown";
+import { knockedDown, planFall } from "./knockedDown";
 import { blendPoses, movePose } from "./poseBlend";
 import { loadStance } from "./stance";
 import { startedRapier } from "./startedRapier";
@@ -1700,6 +1700,25 @@ const turnAt = (track: ActorTrack, { t, target }: ReachConstraint): Quat => {
   return turnToReach(pose, "glove", toLocal(root, height, target!), track.throws);
 };
 
+/** Finish all the falls before the planner hands this play to the renderer. */
+export const prepareFalls = (tracks: readonly ActorTrack[]): void => {
+  const rapier = startedRapier();
+  if (!rapier) return;
+  for (const track of tracks) {
+    if (!track.knockedDown?.length) continue;
+    // Sample the final run or reach on either side of impact without applying a fall to itself.
+    const untouched = { ...track, knockedDown: undefined };
+    const actor = {
+      rootAt: (when: number) => sampleRoot(track, when),
+      poseAt: (when: number) => sampleActor(untouched, when).pose,
+      body: track.movement?.body,
+      size: track.physique.height,
+    };
+    for (const down of track.knockedDown)
+      planFall((input) => letBodyFall(rapier, input), down, actor);
+  }
+};
+
 export const sampleActor = (track: ActorTrack, t: number): ActorFrame => {
   const root = sampleRoot(track, t);
   const scale = track.physique.height;
@@ -1875,18 +1894,8 @@ export const sampleActor = (track: ActorTrack, t: number): ActorFrame => {
   pose = forcedInto(track, pose, t);
   const down = track.knockedDown?.findLast((one) => t >= one.t);
   if (down) {
-    const untouched = { ...track, knockedDown: undefined };
-    const actor = {
-      rootAt: (when: number) => sampleRoot(track, when),
-      poseAt: (when: number) => sampleActor(untouched, when).pose,
-      body: track.movement?.body,
-      size: scale,
-    };
-    const rapier = startedRapier();
-    pose = knockedDown(rapier ? (input) => letBodyFall(rapier, input) : null, down, actor, {
-      t,
-      pose,
-    });
+    const actor = { rootAt: (when: number) => sampleRoot(track, when), size: scale };
+    pose = knockedDown(down, actor, { t, pose });
   }
   const onBall = graspAt(track, t);
   const holding = { hasBat: holdsBat(track, t), onBall, grip: gripAt(track, t) };

@@ -193,6 +193,7 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
     const created = new Director(
       settings.pacing,
       {
+        drawsPlayers: () => sceneRef.current !== null,
         onScript: (script) => {
           // One of them failing is no reason for the others to miss it.
           attempt("the uniforms", () => laundry.watch(script));
@@ -246,7 +247,8 @@ const BroadcastStage: React.FunctionComponent<BroadcastStageProps> = ({
     ),
     playerLooks,
   });
-  sceneRef.current = status.phase === "ready" ? status.scene : null;
+  sceneRef.current =
+    settings.watching !== "radio" && status.phase === "ready" ? status.scene : null;
   // A new scene's canvas is black until the game has been drawn on it.
   // Not the scene itself, which would keep all of it in memory after a switch to Radio.
   const [pictured, setPictured] = React.useState(false);

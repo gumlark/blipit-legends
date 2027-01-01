@@ -4,7 +4,7 @@ import { sampleMotion } from "../motion";
 import { jointsOf } from "../motion/solver";
 import type { BodyPose } from "../motion/types";
 import type { Knocked } from "../physics/bodyFall";
-import { knockedDown } from "./knockedDown";
+import { knockedDown, planFall } from "./knockedDown";
 import { blendPoses, movePose, rollOver } from "./poseBlend";
 import type { Root } from "./sampling";
 import type { KnockedDown } from "./types";
@@ -91,9 +91,14 @@ describe("one recorded knockdown", () => {
   it("transforms the impact, trajectory and body once, even when replay seeks backward", () => {
     const down = hit();
     const solve = vi.fn<(input: Knocked) => BodyPose[]>(() => [prone, prone]);
-    for (const t of [1, 4.75]) expect(knockedDown(solve, down, actor, { t, pose })).toBe(pose);
+    for (const t of [1, 4.75]) expect(knockedDown(down, actor, { t, pose })).toBe(pose);
     expect(solve).not.toHaveBeenCalled();
-    for (const t of [2.5, 2.1]) expect(knockedDown(solve, down, actor, { t, pose })).toBe(prone);
+    planFall(solve, down, actor);
+    expect(solve).toHaveBeenCalledTimes(1);
+    const copy = structuredClone(down);
+    expect(copy.frames).toEqual([prone, prone]);
+    planFall(solve, copy, actor);
+    for (const t of [2.5, 2.1]) expect(knockedDown(copy, actor, { t, pose })).toBe(copy.frames![0]);
     expect(actor.poseAt.mock.calls).toEqual([[1.98], [2]]);
     expect(solve).toHaveBeenCalledTimes(1);
     const [record] = solve.mock.calls[0];
@@ -104,19 +109,19 @@ describe("one recorded knockdown", () => {
     expect(record.push[0]).toBeCloseTo(0);
     expect(record.push[2]).toBeCloseTo(2);
     expect(record.track(0.5)[1]).toBeCloseTo(1);
-    expect(knockedDown(solve, down, actor, { t: 3, pose })).toBe(recovery);
+    expect(knockedDown(copy, actor, { t: 3, pose })).toBe(recovery);
     expect(rollOver).toHaveBeenCalledWith(prone, recovery, expect.any(Number));
     expect(sampleMotion).toHaveBeenCalledWith("field_dive", 1.12, { side: "L" });
-    knockedDown(solve, down, actor, { t: 4.625, pose });
+    knockedDown(copy, actor, { t: 4.625, pose });
     expect(blendPoses).toHaveBeenLastCalledWith(recovery, pose, 0.5);
     expect(solve).toHaveBeenCalledTimes(1);
   });
 
   it("blends into and out of the recovery on the same clock before physics loads", () => {
     const down = hit();
-    knockedDown(null, down, actor, { t: 2.2, pose });
+    knockedDown(down, actor, { t: 2.2, pose });
     expect(blendPoses).toHaveBeenLastCalledWith(pose, recovery, expect.closeTo(0.5));
-    knockedDown(null, down, actor, { t: 4.625, pose });
+    knockedDown(down, actor, { t: 4.625, pose });
     expect(blendPoses).toHaveBeenLastCalledWith(recovery, pose, 0.5);
     expect(actor.poseAt).not.toHaveBeenCalled();
   });

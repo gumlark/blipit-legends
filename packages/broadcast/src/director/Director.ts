@@ -22,6 +22,8 @@ import type { PlanOptions } from "./planner.messages";
  * moment each outcome becomes public come out, always in order and each exactly once.
  */
 export interface DirectorListener {
+  /** Whether a 3D scene is ready to show the next play. Radio uses the same director. */
+  drawsPlayers?(): boolean;
   /** A play is about to be shown; prepare commentary for it. */
   onScript?(script: PlayScript): void;
   /**
@@ -430,6 +432,7 @@ export class Director {
     this.script = attempt("setting the field", () =>
       buildPlayScript(event, {
         movement: currentMovement,
+        drawsPlayers: false,
         stage: null,
         pacing,
         fromStands: this.fromStands,
@@ -557,13 +560,15 @@ export class Director {
     const act = last && actAt(last, time);
     const from =
       joining || !act ? { stage: this.stage } : { script: act.script, at: act.time + lead };
-    return { from, pacing, fromStands, plans, saved };
+    const drawsPlayers = this.listener.drawsPlayers?.() ?? true;
+    return { from, pacing, fromStands, plans, saved, drawsPlayers };
   }
 
-  private build(event: PlayEvent): PlayScript | null {
+  private build(event: PlayEvent, skipping = false): PlayScript | null {
     return attempt("building a play", () => {
       const { from, ...options } = this.optionsIn(0)!;
       const stage = "stage" in from ? from.stage : stageAfter(from.script, from.at);
+      if (skipping) options.drawsPlayers = false;
       return buildPlayScript(event, { ...options, stage, movement: currentMovement });
     });
   }
@@ -573,6 +578,7 @@ export class Director {
       event === this.queue[0] &&
       last === this.script &&
       options.pacing === this.pacing &&
+      options.drawsPlayers === (this.listener.drawsPlayers?.() ?? true) &&
       options.fromStands === this.fromStands &&
       options.plans === this.plans &&
       options.saved === this.saved
@@ -628,7 +634,7 @@ export class Director {
       this.queue.shift();
       return true;
     }
-    const script = now ? this.build(event) : this.nextScript(event);
+    const script = now ? this.build(event, true) : this.nextScript(event);
     if (script === undefined) return false;
     this.planning = null;
     this.queue.shift();
