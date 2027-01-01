@@ -114,6 +114,8 @@ Revision 31 has a batting helmet that fits: 2 cm narrower and closer behind the 
 
 Revision 33 records the checked-swing change in #989. Only a ball can lead to a request for help. The same seed can now produce a different call, count or runner outcome. A game saved in format 2 keeps its starting revision and records the new one in `continuedBy` when play resumes.
 
+The experimental `physics/measuredSwing.ts` consumes a fixed plan in field coordinates. Each interval moves the pivot in metres per second and turns the bat in radians per second. The solver sweeps the ball relative to the moving pivot, then restores world velocity for impact. The flight is available only after the plan is chosen. The game and practice keep their existing swing until the corner review and gameplay checks pass.
+
 Revision 34 on `next` adds player weight, footing and collisions to live plays. A change in the path to a base or the time a fielder gets there can change an out. Format 2 keeps the original plays and starting revision. Resuming a game adds 34 to `continuedBy` once, including for games from the earlier preview on revision 31.
 
 ### Saving
