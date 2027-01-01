@@ -35,6 +35,7 @@ for (const [width, height] of [
     const zone = page.getByRole("application", { name: "Draw a pitch" });
     await expect(zone).toBeFocused();
     await audit(page);
+    await expect(page.getByText("Leave bullpen")).toBeInViewport({ ratio: 1 });
     await expect(zone).toBeInViewport({ ratio: 0.95 });
     const [start, end] = await zone.evaluate((el) => {
       const matrix = (el as SVGSVGElement).getScreenCTM()!;

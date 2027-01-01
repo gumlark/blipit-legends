@@ -88,6 +88,21 @@ export const Court = styled.main<{ $left: boolean }>`
     overflow-wrap: anywhere;
     line-height: 1.35;
   }
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    border-bottom: 1px solid #45666a;
+    padding-bottom: 0.5rem;
+  }
+  header button {
+    flex: none;
+    max-width: 46%;
+  }
+  header p {
+    color: #c2d9d6;
+  }
   h1 {
     font-size: 1.15rem;
   }
@@ -121,6 +136,8 @@ export const Court = styled.main<{ $left: boolean }>`
     outline-offset: 1px;
   }
   output {
+    border-left: 3px solid #ffbd60;
+    padding-left: 0.65rem;
     display: block;
     color: #ffe3a6;
     line-height: 1.35;

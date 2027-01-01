@@ -46,8 +46,8 @@ export interface Result extends Throw {
   goal: ReturnType<typeof goal>;
 }
 const lessons = [
-  "Pick a pitch. Start at the ball below the zone.",
-  "Trace the dotted line upward. Lift your finger or mouse at the ring.",
+  "Pick a pitch and draw up from the ball.",
+  "Lift at the ring. The dot shows where the pitch went.",
   "Try another pitch. Follow its bend and finish inside the ring.",
 ];
 const coordinates = ({ x, y }: PlateSpot) =>
@@ -83,6 +83,7 @@ export default function Bullpen({ game, pitcher, hitter, leave }: Props) {
     draw([]);
     move(0);
   }, []);
+  const controls = React.useRef<HTMLElement>(null);
   const report = usePitchReport(cancel);
   React.useEffect(() => {
     pad.current?.focus();
@@ -103,6 +104,7 @@ export default function Bullpen({ game, pitcher, hitter, leave }: Props) {
   function pitch(input: Throw) {
     cancel();
     const { aim, quality, control } = input;
+    if (controls.current) controls.current.scrollTop = 0;
     const number = count + 1;
     try {
       const requested = request({ aim, quality, number });
@@ -254,9 +256,16 @@ export default function Bullpen({ game, pitcher, hitter, leave }: Props) {
           />
         </svg>
       </div>
-      <section aria-label="Bullpen controls">
-        <h1>Bullpen · {pitcher.name}</h1>
-        {hitter && <p>In the box · {hitter.name}</p>}
+      <section ref={controls} aria-label="Bullpen controls">
+        <header>
+          <div>
+            <h1>Bullpen · {pitcher.name}</h1>
+            {hitter && <p>In the box · {hitter.name}</p>}
+          </div>
+          <button type="button" onClick={leave}>
+            Leave bullpen
+          </button>
+        </header>
         <nav aria-label="Repertoire">
           {game.kinds.map((k, i) => (
             <button type="button" key={k} aria-pressed={kind === k} onClick={() => choose(k)}>
@@ -282,7 +291,7 @@ export default function Bullpen({ game, pitcher, hitter, leave }: Props) {
                 {hits} / {count} on target
               </>
             ) : (
-              "Aim at the gold ring."
+              "Follow the dotted line to the gold ring."
             ))}
         </output>
         {lesson && (
@@ -300,10 +309,9 @@ export default function Bullpen({ game, pitcher, hitter, leave }: Props) {
           </p>
         )}
         <p id="pitch-help">
-          {tap ? "Tap the zone to throw." : "Draw up and release."} With the zone focused, use 1–
-          {game.kinds.length} to choose, arrows to aim, then hold Space and release{" "}
-          {reduce ? "when the word Release appears" : "at the cross"}. Enter throws without timing.
-          Each step is a tenth of the distance from center to edge.
+          {tap ? "Tap the zone to throw." : "Draw from the ball to the ring."} Keys 1–
+          {game.kinds.length} pick a pitch. Arrows aim. Hold Space and release{" "}
+          {reduce ? "when Release appears" : "at the cross"}, or press Enter for an untimed throw.
         </p>
         <p aria-live="polite">
           Next target {where(target)} · Aim {where(aim)}
@@ -321,9 +329,6 @@ export default function Bullpen({ game, pitcher, hitter, leave }: Props) {
           </button>
           <button type="button" onClick={() => setLeft(!left)}>
             Controls on {left ? "right" : "left"}
-          </button>
-          <button type="button" onClick={leave}>
-            Leave bullpen
           </button>
         </nav>
       </section>

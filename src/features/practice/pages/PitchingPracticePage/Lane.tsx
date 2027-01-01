@@ -27,24 +27,31 @@ export default function Lane({ goal, aim, dot, guide, line, last, hitter }: Prop
         strokeWidth=".09"
       />
       <path d="M-1 1.48 H1 L2.55 3.9 H-2.55Z" fill="#8b5132" />
+      <path d="M-1.02 1.68 L-2.2 3.9 M1.02 1.68 L2.2 3.9" stroke="#d39357" strokeWidth=".025" />
       <path d="M-.75 1.48 H.75 V1.31 L0 1.15 L-.75 1.31Z" fill="#fff4d5" />
       {hitter && (
         <g transform={hitter.handedness === "L" ? "scale(-1 1)" : undefined}>
           <path
-            d="M1.44 1.44L1.68 .58L1.84 .13L2.02 .63L2.21 1.44"
+            d="M1.44 1.4L1.53 .7L1.84 .13L2.09 .69L2.18 1.4"
             fill="none"
             stroke="#b6c5cb"
             strokeWidth=".25"
           />
+          <path d="M1.3 1.35h.26v.19h-.46v-.08z M2.05 1.35h.24v.19h-.43v-.08z" fill="#182432" />
           <path d="M1.6 .22 L1.48 -.76 Q1.75 -1 2.03 -.75 L2.08 .22Z" fill="#4986b6" />
+          <path d="M1.6 .14L2.08 .14" stroke="#142434" strokeWidth=".08" />
+          <path
+            d="M1.62 -.8L1.46 -.5L1.68 -.61"
+            fill="none"
+            stroke="#d79c69"
+            strokeWidth=".13"
+            strokeLinejoin="round"
+          />
           <circle cx="1.7" cy="-1.1" r=".26" fill="#efbe8b" />
           <path d="M1.35 -1.16H1.99 Q1.92 -1.66 1.46 -1.3Z" fill="#69b6e2" />
-          <path
-            d="M1.57 -.46L2.27 -1.51"
-            stroke="#fec988"
-            strokeWidth=".09"
-            strokeLinecap="round"
-          />
+          <circle cx="1.57" cy="-1.07" r=".025" fill="#142734" />
+          <path d="M1.83 -1.15v.15" stroke="#69b6e2" strokeWidth=".1" />
+          <path d="M1.5 -.36L2.27 -1.51" stroke="#fec988" strokeWidth=".09" strokeLinecap="round" />
           <path
             d="M1.94 -.68L1.81 -.32L1.56 -.48"
             stroke="#ffe0b6"
