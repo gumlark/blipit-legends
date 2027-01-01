@@ -146,7 +146,9 @@ export const playVictoryFanfare = (): void => {
     n(659.25, 0.6, 0.09); // E5
     n(783.99, 0.7, 0.09); // G5
     n(1046.5, 0.8, 0.55); // C6  (high finish)
-  } catch {}
+  } catch {
+    // The audio context can close during a route change. Music is optional.
+  }
 };
 
 /** Beats a second in the song, a brisk waltz. */
@@ -182,5 +184,7 @@ export const play7thInningStretch = (): void => {
       makeFanfareNote(song, "sine", hz, start, beats / BALL_GAME_PACE, 0.22);
       beat += beats;
     }
-  } catch {}
+  } catch {
+    // The audio context can close during a route change. Music is optional.
+  }
 };

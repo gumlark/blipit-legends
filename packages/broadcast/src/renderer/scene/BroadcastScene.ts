@@ -320,7 +320,6 @@ export class BroadcastScene {
     };
     const scene = new Scene();
     let park: Ballpark | null = null;
-    let library: CharacterLibrary | null = null;
     let people: Promise<CharacterLibrary> | null = null;
     let created: BroadcastScene | null = null;
     try {
@@ -349,6 +348,7 @@ export class BroadcastScene {
             // Missing character data should not cost the viewer the game.
             .catch(() => createSketchLibrary())
         : Promise.resolve(createSketchLibrary());
+      let library: CharacterLibrary;
       [park, library] = await Promise.all([
         parts.createBallpark({
           scene,

@@ -139,7 +139,7 @@ export async function resetAppState(page: Page): Promise<void> {
 
           throw new Error(
             `resetAppState failed after 2 attempts. url=${url} title=${title} body=${bodyText} html=${htmlSnippet} ${consoleLog} ${errorLog}`,
-            { cause: err as Error },
+            { cause: err },
           );
         }
         await page.waitForTimeout(500);
