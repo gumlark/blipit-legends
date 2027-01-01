@@ -118,10 +118,8 @@ describe("a director whose plays are planned beside the page", () => {
     expect(director.snapshot().revealedSeq).toBe(events[2].seq);
   });
 
-  it("prepares a skipped TV fall before publishing the replay, never on skip or seek", () => {
-    const prepare = vi.mocked(prepareFalls).mockClear();
-    const { director } = waiting();
-    const skipped = madeUpScript(events[1], {
+  const falling = () =>
+    madeUpScript(events[1], {
       actors: [
         {
           role: "3B",
@@ -138,6 +136,36 @@ describe("a director whose plays are planned beside the page", () => {
         },
       ],
     });
+
+  it("prepares a live fall once on joining TV without advancing the clock", () => {
+    const prepare = vi
+      .mocked(prepareFalls)
+      .mockReset()
+      .mockImplementationOnce((actors) => {
+        actors[0].knockedDown![0].frames = [];
+      });
+    const live = falling();
+    const drawsPlayers = vi.fn<() => boolean>(() => false);
+    vi.mocked(buildPlayScript).mockReturnValueOnce(live);
+    const director = new Director("realistic", { drawsPlayers });
+    director.enqueue([events[1]]);
+    director.advance(FRAME);
+    const before = director.frame()!;
+    expect(before.script).toBe(live);
+    director.prepareForTV();
+    expect(prepare).not.toHaveBeenCalled();
+    drawsPlayers.mockReturnValue(true);
+    director.prepareForTV();
+    director.prepareForTV();
+    expect(prepare).toHaveBeenCalledExactlyOnceWith(live.actors);
+    expect(director.frame()!.script).toBe(live);
+    expect(director.frame()!.time).toBe(before.time);
+  });
+
+  it("prepares a skipped TV fall before publishing the replay, never on skip or seek", () => {
+    const prepare = vi.mocked(prepareFalls).mockReset();
+    const { director } = waiting();
+    const skipped = falling();
     vi.mocked(buildPlayScript).mockReturnValueOnce(skipped);
     director.skip();
     expect(prepare).not.toHaveBeenCalled();

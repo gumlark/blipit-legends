@@ -112,8 +112,7 @@ describe("WorkerPlanner and the page", () => {
             .sort(),
         ).toEqual(["3B", "runner_2"]);
       }
-      // Radio may be selected after TV has already loaded Rapier. Switching back mid-play
-      // must leave this script usable without starting a solve on the page.
+      // Sampling a Radio script must never start a solve, even with Rapier loaded.
       for (const actor of fallen(radio!)) {
         const [down] = actor.knockedDown!;
         expect(down.frames).toBeUndefined();
@@ -121,6 +120,22 @@ describe("WorkerPlanner and the page", () => {
         expect(down.frames).toBeUndefined();
       }
       const local = onPage(event, { ...options, drawsPlayers: true });
+      // Turn on the picture during the actual play. Both players must land exactly as on TV.
+      let drawing = false;
+      const live = new Director("realistic", { drawsPlayers: () => drawing });
+      live.enqueue([event]);
+      live.advance(0.08);
+      const frame = live.frame()!;
+      const falls = fallen(frame.script).map((actor) => actor.knockedDown![0]);
+      expect(falls).toHaveLength(2);
+      for (const down of falls) expect(down.frames).toBeUndefined();
+      drawing = true;
+      live.prepareForTV();
+      const frames = falls.map((down) => down.frames);
+      expect(frames).toEqual(fallen(local).map((actor) => actor.knockedDown![0].frames));
+      live.prepareForTV();
+      falls.forEach((down, i) => expect(down.frames).toBe(frames[i]));
+      expect(live.frame()!.time).toBe(frame.time);
       // The first request to show the missing falls can also come from an automatic replay.
       let watching = false;
       const director = new Director("realistic", { drawsPlayers: () => watching });

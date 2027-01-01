@@ -886,17 +886,26 @@ export class Director {
     this.publish();
   }
 
-  private showClip(index: number): void {
-    const clip = this.clips[index];
-    // A skipped play or one planned on Radio may have no solved fall. Complete it once
-    // before making this clip visible. Seeking and sampling never start a solve.
-    const { actors } = clip.script;
+  private ensureFalls({ actors }: PlayScript): void {
     if (
       this.listener.drawsPlayers?.() !== false &&
       actors.some(({ knockedDown }) => knockedDown?.some((down) => !down.frames))
     ) {
-      attempt("preparing a replay fall", () => prepareFalls(actors));
+      attempt("preparing a fall for TV", () => prepareFalls(actors));
     }
+  }
+
+  /** A viewer may join TV partway through a play or a replay planned on Radio.
+   * Finish the missing frames before the first picture, never during sampling. */
+  prepareForTV(): void {
+    if (this.script) this.ensureFalls(this.script);
+    if (this.replayState && this.replayState.script !== this.script)
+      this.ensureFalls(this.replayState.script);
+  }
+
+  private showClip(index: number): void {
+    const clip = this.clips[index];
+    this.ensureFalls(clip.script);
     this.clipIndex = index;
     this.replayState = { ...clip, time: clip.from, held: 0 };
     this.thuds.clip = thudFromNet(clip.script, clip.from) !== null;
