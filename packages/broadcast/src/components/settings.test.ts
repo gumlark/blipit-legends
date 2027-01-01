@@ -75,6 +75,19 @@ describe("broadcast settings", () => {
     });
   });
 
+  it("keeps the FPS preference in this browser and ignores invalid values", () => {
+    expect(sanitizeBroadcastSettings(null).showFps).toBe(false);
+    expect(sanitizeBroadcastSettings({ showFps: "true" }).showFps).toBe(false);
+    const first = renderHook(useBroadcastSettings);
+    act(() => first.result.current[1]({ showFps: true }));
+    first.unmount();
+    const next = renderHook(useBroadcastSettings);
+    expect(next.result.current[0].showFps).toBe(true);
+    act(() => next.result.current[1]({ showFps: false }));
+    next.unmount();
+    expect(renderHook(useBroadcastSettings).result.current[0].showFps).toBe(false);
+  });
+
   it("starts with TV captions and preserves a saved choice to turn them off", () => {
     expect(sanitizeBroadcastSettings(undefined)).toMatchObject({ watching: "tv", captions: true });
     expect(sanitizeBroadcastSettings({ captions: false, watching: "radio" })).toMatchObject({

@@ -2,6 +2,7 @@ import {
   BufferAttribute,
   BufferGeometry,
   DynamicDrawUsage,
+  type Material,
   Mesh,
   type Scene,
   ShaderMaterial,
@@ -63,66 +64,17 @@ export const EDGE = { least: 0.005, up: 0.0093 };
  * One dot of that map is often larger than the ball, so its cast shadow is drawn here too. Without
  * it nobody can tell how high the ball is, and one that lies there looks pasted on. Where a player
  * already keeps the light off, it adds nothing. */
-export const createContactLayer = (scene: Scene, light: MainLight = OVERHEAD) => {
+export const createContactLayer = (
+  scene: Scene,
+  light: MainLight = OVERHEAD,
+  surface?: Material,
+) => {
   const geometry = geometryFor();
   const position = new BufferAttribute(new Float32Array(LIMIT * 12), 3).setUsage(DynamicDrawUsage);
   const strength = new BufferAttribute(new Float32Array(LIMIT * 12), 3).setUsage(DynamicDrawUsage);
   geometry.setAttribute("position", position);
   geometry.setAttribute("strength", strength);
-  const material = new ShaderMaterial({
-    transparent: true,
-    depthWrite: false,
-    polygonOffset: true,
-    polygonOffsetUnits: -1,
-    lights: true,
-    uniforms: { ...UniformsUtils.clone(UniformsLib.lights), toPage: { value: false } },
-    // `strength` is how dark it is, how far in its edge begins, and whether the main light casts it; below 0
-    // it lies on grass.
-    vertexShader: /* glsl */ `
-      #include <common>
-      #include <shadowmap_pars_vertex>
-      attribute vec3 strength;
-      varying vec2 spot;
-      varying vec3 look;
-      void main() {
-        spot = uv;
-        look = strength;
-        vec3 transformedNormal = normalMatrix * vec3(0.0, 1.0, 0.0);
-        vec4 worldPosition = modelMatrix * vec4(position, 1.0);
-        vec4 seen = viewMatrix * worldPosition;
-        gl_Position = projectionMatrix * seen;
-        if (strength.z < 0.0) {
-          seen.xyz -= normalize(seen.xyz) * ${OVER_BLADES};
-          vec4 nearer = projectionMatrix * seen;
-          gl_Position.z = nearer.z / nearer.w * gl_Position.w;
-        }
-        #include <shadowmap_vertex>
-      }`,
-    fragmentShader: /* glsl */ `
-      #include <common>
-      #include <packing>
-      #include <bsdfs>
-      #include <lights_pars_begin>
-      #include <shadowmap_pars_fragment>
-      #include <shadowmask_pars_fragment>
-      uniform bool toPage;
-      varying vec2 spot;
-      varying vec3 look;
-      void main() {
-        float out2 = dot(spot, spot);
-        float soft = max(0.0, 1.0 - out2);
-        float shade = look.y > 0.0 ? 1.0 - smoothstep(look.y, 1.0, sqrt(out2)) : soft * soft;
-        if (look.z > 0.0) shade *= getShadowMask();
-        float dark = look.x * shade;
-        // On the page itself half as much is not half as bright.
-        if (toPage && look.z > 0.0) dark = 1.0 - pow(1.0 - dark, 1.0 / 2.2);
-        gl_FragColor = vec4(0.0, 0.0, 0.0, dark);
-      }`,
-  });
-  material.onBeforeRender = (renderer) => {
-    material.uniforms.toPage!.value = renderer.getRenderTarget() === null;
-    material.uniformsNeedUpdate = true;
-  };
+  const material = surface ?? contactMaterial();
   const mesh = new Mesh(geometry, material);
   mesh.name = "field-contact";
   mesh.receiveShadow = true;
@@ -228,3 +180,61 @@ export const createContactLayer = (scene: Scene, light: MainLight = OVERHEAD) =>
     },
   };
 };
+
+export function contactMaterial() {
+  const material = new ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    polygonOffset: true,
+    polygonOffsetUnits: -1,
+    lights: true,
+    uniforms: { ...UniformsUtils.clone(UniformsLib.lights), toPage: { value: false } },
+    // `strength` is how dark it is, how far in its edge begins, and whether the main light casts it; below 0
+    // it lies on grass.
+    vertexShader: /* glsl */ `
+      #include <common>
+      #include <shadowmap_pars_vertex>
+      attribute vec3 strength;
+      varying vec2 spot;
+      varying vec3 look;
+      void main() {
+        spot = uv;
+        look = strength;
+        vec3 transformedNormal = normalMatrix * vec3(0.0, 1.0, 0.0);
+        vec4 worldPosition = modelMatrix * vec4(position, 1.0);
+        vec4 seen = viewMatrix * worldPosition;
+        gl_Position = projectionMatrix * seen;
+        if (strength.z < 0.0) {
+          seen.xyz -= normalize(seen.xyz) * ${OVER_BLADES};
+          vec4 nearer = projectionMatrix * seen;
+          gl_Position.z = nearer.z / nearer.w * gl_Position.w;
+        }
+        #include <shadowmap_vertex>
+      }`,
+    fragmentShader: /* glsl */ `
+      #include <common>
+      #include <packing>
+      #include <bsdfs>
+      #include <lights_pars_begin>
+      #include <shadowmap_pars_fragment>
+      #include <shadowmask_pars_fragment>
+      uniform bool toPage;
+      varying vec2 spot;
+      varying vec3 look;
+      void main() {
+        float out2 = dot(spot, spot);
+        float soft = max(0.0, 1.0 - out2);
+        float shade = look.y > 0.0 ? 1.0 - smoothstep(look.y, 1.0, sqrt(out2)) : soft * soft;
+        if (look.z > 0.0) shade *= getShadowMask();
+        float dark = look.x * shade;
+        // On the page itself half as much is not half as bright.
+        if (toPage && look.z > 0.0) dark = 1.0 - pow(1.0 - dark, 1.0 / 2.2);
+        gl_FragColor = vec4(0.0, 0.0, 0.0, dark);
+      }`,
+  });
+  material.onBeforeRender = (renderer) => {
+    material.uniforms.toPage!.value = renderer.getRenderTarget() === null;
+    material.uniformsNeedUpdate = true;
+  };
+  return material;
+}

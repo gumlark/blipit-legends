@@ -1,16 +1,32 @@
 import type { TimeOfDay } from "@blipit/scene3d/renderer/types";
+import { sendEvent } from "@shared/utils/analytics";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { makeState } from "@test/testHelpers";
 
 import { BROADCAST_SETTINGS_KEY, useBroadcastSettings } from "../components/settings";
+import { fetchCode } from "../offline/fetchCode";
 import type { BroadcastScene as Scene } from "../renderer/scene/BroadcastScene";
 import { teamLooks } from "../renderer/scene/teamLooks";
 import { BroadcastScene } from "../renderer/stadium";
 import { useBroadcastScene } from "./useBroadcastScene";
+import { offersWebGPU, useWebGPUTrial } from "./webgpuTrial";
 
-vi.mock("@feat/gameplay/context/gamePlace", () => ({ useGamePlace: () => ({ attendance }) }));
+vi.mock("./webgpuTrial", () => ({
+  offersWebGPU: vi.fn<typeof offersWebGPU>(() => false),
+  useWebGPUTrial: vi.fn<typeof useWebGPUTrial>(() => false),
+}));
+
+vi.mock("@feat/gameplay/context/gamePlace", () => ({
+  useGamePlace: () => ({ attendance, leadsTo: "home" }),
+}));
+vi.mock("@shared/utils/analytics", () => ({ sendEvent: vi.fn<typeof sendEvent>() }));
+type Open = typeof import("../renderer/previewTV").openPreview;
+const preview = vi.hoisted(() =>
+  vi.fn<(...args: Parameters<Open>) => Promise<Pick<Awaited<ReturnType<Open>>, "dispose">>>(),
+);
+vi.mock("../renderer/previewTV", () => ({ openPreview: preview }));
 const attendance = { seed: 4, share: 0.75 };
 vi.mock("../renderer/stadium", () => {
   const picture = { create: vi.fn() };
@@ -20,7 +36,7 @@ vi.mock("../renderer/stadium", () => {
     unknown
   >;
 });
-vi.mock("../offline/fetchCode", () => ({ fetchCode: async () => {} }));
+vi.mock("../offline/fetchCode", () => ({ fetchCode: vi.fn<typeof fetchCode>() }));
 
 it("builds the park for the time of day the game is played at, not the one in the settings", async () => {
   const setResolution = vi.fn();
@@ -186,5 +202,151 @@ describe("a phone that can't carry the picture that was chosen", () => {
     expect(result.current.status).toMatchObject(heavy);
     expect(saved()).toMatchObject({ quality: "auto" });
     expect(create).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("WebGPU opt-in", () => {
+  afterEach(() => vi.useRealTimers());
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+    vi.mocked(useWebGPUTrial).mockReturnValue(false);
+    vi.mocked(offersWebGPU).mockReturnValue(false);
+    preview.mockReset();
+    vi.mocked(sendEvent).mockClear();
+    vi.mocked(BroadcastScene.create).mockReset();
+  });
+
+  it.each([
+    "default",
+    "touch",
+    "http",
+    "seat",
+    "eyes",
+    "reject",
+    "loss",
+    "timeout",
+    "init loss",
+    "resize",
+  ])("uses a safe GL surface after %s", async (reason) => {
+    vi.mocked(offersWebGPU).mockReturnValue(reason !== "http");
+    vi.mocked(useWebGPUTrial).mockReturnValue(reason !== "touch" && reason !== "default");
+    vi.mocked(sendEvent).mockClear();
+    vi.spyOn(window, "matchMedia").mockReturnValue(
+      Object.assign(new EventTarget(), { matches: reason === "touch" }) as MediaQueryList,
+    );
+    const host = document.body.appendChild(document.createElement("canvas"));
+    let recover: (error: unknown, reason: "device_lost") => void = vi.fn();
+    let live: () => void = vi.fn();
+    const lose = () => recover(new Error("driver message"), "device_lost");
+    const pending = Promise.withResolvers<void>();
+    const release = vi.fn();
+    let gpu: HTMLCanvasElement | undefined;
+    preview.mockImplementation(async ({ canvas }, lost, verified) => {
+      live = verified;
+      gpu = canvas;
+      recover = lost;
+      if (reason === "reject") throw new Error("init");
+      if (reason === "timeout" || reason === "init loss") await pending.promise;
+      return { dispose: release };
+    });
+    const dispose = vi.fn();
+    const resolution = vi.fn<Scene["setResolution"]>();
+    if (reason === "resize")
+      resolution.mockImplementationOnce(() => {
+        throw new Error("resize failed");
+      });
+    const create = vi
+      .mocked(BroadcastScene.create)
+      .mockReset()
+      .mockImplementation(
+        async () =>
+          ({ dispose, setResolution: resolution, setReducedMotion: vi.fn() }) as unknown as Scene,
+      );
+    if (reason === "timeout") vi.useFakeTimers();
+    const { result, unmount } = renderHook(useBroadcastScene, {
+      initialProps: {
+        canvas: { current: host },
+        settings: {
+          quality: "high",
+          watching: reason === "seat" || reason === "eyes" ? reason : "tv",
+        },
+        timeOfDay: "day",
+        looks: teamLooks(makeState()),
+        identity: "park",
+        state: () => makeState(),
+      } as unknown as Parameters<typeof useBroadcastScene>[0],
+    });
+    if (reason === "timeout") {
+      await act(async () => {
+        await vi.dynamicImportSettled();
+        await vi.advanceTimersByTimeAsync(61_000);
+      });
+      vi.useRealTimers();
+    }
+    if (reason === "init loss") {
+      await waitFor(() => expect(preview).toHaveBeenCalledOnce());
+      act(() => lose());
+    }
+    await waitFor(() => expect(result.current.phase).toBe("ready"));
+    if (reason === "timeout" || reason === "init loss") {
+      await act(async () => pending.resolve());
+      expect(release).toHaveBeenCalledOnce();
+      expect(create).toHaveBeenCalledOnce();
+    }
+    if (reason === "loss") {
+      expect(sendEvent).not.toHaveBeenCalledWith("broadcast_renderer", {
+        action: "ready",
+        renderer: "webgpu",
+      });
+      expect(result.current).toMatchObject({ live: false });
+      act(() => live());
+      expect(result.current).toMatchObject({ live: true });
+      act(() => {
+        expect(sendEvent).toHaveBeenCalledWith("broadcast_renderer", {
+          action: "ready",
+          renderer: "webgpu",
+        });
+        lose();
+        lose();
+      });
+      await waitFor(() => expect(create).toHaveBeenCalledTimes(2));
+      expect(dispose).toHaveBeenCalledOnce();
+    }
+    expect(preview).toHaveBeenCalledTimes(
+      ["loss", "reject", "timeout", "init loss", "resize"].includes(reason) ? 1 : 0,
+    );
+    const fallbacks = vi
+      .mocked(sendEvent)
+      .mock.calls.filter(
+        ([name, params]) => name === "broadcast_renderer" && params?.action === "fallback",
+      );
+    const expected =
+      reason === "resize"
+        ? "frame"
+        : reason === "reject"
+          ? "startup"
+          : reason === "timeout"
+            ? "timeout"
+            : reason.includes("loss")
+              ? "device_lost"
+              : null;
+    expect(fallbacks).toEqual(
+      expected
+        ? [["broadcast_renderer", { action: "fallback", renderer: "webgpu", reason: expected }]]
+        : [],
+    );
+    const webgl = { action: "ready", renderer: "webgl" };
+    if (reason === "seat" || reason === "eyes") {
+      expect(sendEvent).not.toHaveBeenCalledWith("broadcast_renderer", webgl);
+    } else {
+      expect(sendEvent).toHaveBeenCalledWith("broadcast_renderer", webgl);
+    }
+    const last = create.mock.calls.at(-1)!;
+    expect(last[0].canvas).not.toBe(gpu);
+    expect(last[2]).toBeUndefined();
+    unmount();
+    expect(host.isConnected).toBe(true);
+    host.remove();
   });
 });

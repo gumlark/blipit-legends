@@ -1,6 +1,13 @@
-import { DoubleSide, FrontSide, MeshStandardMaterial, type Side, type Texture } from "three";
+import {
+  DoubleSide,
+  FrontSide,
+  type Material,
+  MeshStandardMaterial,
+  type Side,
+  type Texture,
+} from "three";
 
-interface SurfaceOptions {
+export interface SurfaceOptions {
   roughness: number;
   metalness?: number;
   /** How strongly the shared speckle and stains show. */
@@ -63,10 +70,14 @@ export const createSurface = (
   return material;
 };
 
-export const createSurfaces = (detail: Texture, concrete: Texture) => ({
-  masonry: createSurface(detail, { roughness: 0.92, wear: 0.75 }, concrete),
-  painted: createSurface(detail, { roughness: 0.62, wear: 0.42 }),
-  metal: createSurface(detail, { roughness: 0.45, metalness: 0.35, wear: 0.2, side: DoubleSide }),
+export const createSurfaces = (
+  detail: Texture,
+  concrete: Texture,
+  surface: (...args: Parameters<typeof createSurface>) => Material = createSurface,
+) => ({
+  masonry: surface(detail, { roughness: 0.92, wear: 0.75 }, concrete),
+  painted: surface(detail, { roughness: 0.62, wear: 0.42 }),
+  metal: surface(detail, { roughness: 0.45, metalness: 0.35, wear: 0.2, side: DoubleSide }),
 });
 
 export type Surfaces = ReturnType<typeof createSurfaces>;

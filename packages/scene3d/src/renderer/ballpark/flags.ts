@@ -3,11 +3,14 @@ import {
   DoubleSide,
   InstancedBufferAttribute,
   InstancedMesh,
+  type IUniform,
+  type Material,
   Matrix4,
   MeshStandardMaterial,
   PlaneGeometry,
   Quaternion,
   SRGBColorSpace,
+  type Texture,
   Vector2,
   Vector3,
 } from "three";
@@ -20,6 +23,13 @@ import type { MeshBuilder, Point } from "./meshBuilder";
 import { SECTIONS, TIERS } from "./stands";
 import { pick } from "./variety";
 import { windAlong } from "./wind";
+
+export interface FlagInputs {
+  map: Texture;
+  wind: IUniform<Vector2>;
+  fly: IUniform<number>;
+  beat: IUniform<number>;
+}
 
 /** Flags of the home team around the park. They fly the way the game's own wind blows. */
 
@@ -119,24 +129,12 @@ vec3 cloth(vec2 at, vec2 size) {
   return vec3(flat_.x, (flutter - at.x * cos(up)), flat_.y) * size.x - vec3(0.0, (1.0 - at.y) * size.y, 0.0);
 }`;
 
-export const createFlags = (
-  { seed, steel }: ParkDesign,
-  home: TeamLook,
-  metal: MeshBuilder,
-): Flags => {
-  const poles = flagPoles();
-  const geometry = new PlaneGeometry(1, 1, 24, 5).translate(0.5, -0.5, 0);
-  const own = new InstancedBufferAttribute(new Float32Array(poles.length * 2), 2);
-  geometry.setAttribute("own", own);
-  const map = paint(home);
+function clothMaterial({ map, wind, fly, beat }: FlagInputs) {
   const material = new MeshStandardMaterial({
     map,
     side: DoubleSide,
     roughness: 0.85,
   });
-  const wind = { value: new Vector2(0, -1) };
-  const fly = { value: 0 };
-  const beat = { value: 0 };
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, { wind, fly, beat });
     // The cloth moves on the graphics card, so the way it faces has to be worked out there too.
@@ -154,6 +152,28 @@ export const createFlags = (
       )
       .replace("#include <begin_vertex>", "vec3 transformed = here / vec3(size, 1.0);");
   };
+  return material;
+}
+
+export const createFlags = (
+  { seed, steel }: ParkDesign,
+  home: TeamLook,
+  metal: MeshBuilder,
+  nativeCloth?: (inputs: FlagInputs) => Material,
+): Flags => {
+  const poles = flagPoles();
+  const geometry = new PlaneGeometry(1, 1, 24, 5).translate(0.5, -0.5, 0);
+  const own = new InstancedBufferAttribute(new Float32Array(poles.length * 2), 2);
+  geometry.setAttribute("own", own);
+  const map = paint(home);
+  const wind = { value: new Vector2(0, -1) };
+  const fly = { value: 0 };
+  const beat = { value: 0 };
+  const size = nativeCloth
+    ? new InstancedBufferAttribute(new Float32Array(poles.length * 2), 2)
+    : null;
+  if (size) geometry.setAttribute("flagSize", size);
+  const material = (nativeCloth ?? clothMaterial)({ map, wind, fly, beat });
   const mesh = new InstancedMesh(geometry, material, poles.length);
   mesh.name = "flags";
   // They move away from where their geometry says they are.
@@ -169,6 +189,7 @@ export const createFlags = (
         new Vector3(long, tall, 1),
       ),
     );
+    size?.setXY(i, long, tall);
     own.setXY(i, pick(seed, i, 90) * 40, i % 2 ? 0 : 1);
   });
 
