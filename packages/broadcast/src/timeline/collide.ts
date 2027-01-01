@@ -35,6 +35,7 @@ const moved = (
   path: readonly PathKey[],
   [from, until]: readonly [number, number],
   by: (t: number, at: GroundPoint) => GroundPoint,
+  anchors: readonly number[] = [],
 ): PathKey[] => {
   const yawAt = (t: number): number | undefined => {
     const next = path.findIndex((key) => key.t > t);
@@ -45,9 +46,17 @@ const moved = (
     return a.yaw + (turn * (t - a.t)) / Math.max(1e-6, b.t - a.t);
   };
   const extra: PathKey[] = [];
+  const add = (t: number): void => {
+    extra.push({ t, at: spotAt(path, t), yaw: yawAt(t) });
+  };
+  // Interpolating across impact would miss it, even if a regular sample fell close by.
+  for (const t of new Set(anchors)) if (!path.some((key) => key.t === t)) add(t);
   for (let t = from; t <= until; t += STEP)
-    if (!path.some((key) => Math.abs(key.t - t) < STEP / 4))
-      extra.push({ t, at: spotAt(path, t), yaw: yawAt(t) });
+    if (
+      !path.some((key) => Math.abs(key.t - t) < STEP / 4) &&
+      !anchors.some((when) => Math.abs(when - t) < STEP / 4)
+    )
+      add(t);
   // Two keys at one moment stay in their order.
   const before = [...path, ...extra].sort((a, b) => a.t - b.t);
   const after = before.map((key): PathKey => {
@@ -58,6 +67,7 @@ const moved = (
   return after.map((key, i) => {
     const [a, b] = [Math.max(0, i - 1), Math.min(after.length - 1, i + 1)];
     if (key.yaw === undefined || key.t < from || key.t > until) return key;
+    if (anchors.length && (key.t === from || key.t === until)) return key;
     const turn = headingChange([before[a].at, before[b].at], [after[a].at, after[b].at]);
     return { ...key, yaw: key.yaw + turn };
   });
@@ -92,7 +102,12 @@ const stepAround = (actor: Participant, way: readonly Stop[]): void => {
   if (first < 0) return;
   const last = aside.findLastIndex(({ at }) => at[0] || at[1]);
   const window = [aside[Math.max(0, first - 1)].t, aside[Math.min(aside.length - 1, last + 1)].t];
-  actor.track.path = moved(actor.track.path, [window[0], window[1]], (t) => spotOn(aside, t));
+  actor.track.path = moved(
+    actor.track.path,
+    [window[0], window[1]],
+    (t) => spotOn(aside, t),
+    window,
+  );
 };
 
 /** A slide goes beside the base path as well, and is drawn by itself. */
@@ -119,6 +134,59 @@ export const runnersStepAround = (draft: Cast, track: Track, contactAt: number):
   }
 };
 
+/** Peak slope of smooth, whose derivative is 30 k² (1 − k)². */
+const PEAK = 1.875;
+
+/** Ease a fixed offset. Chasing a moving gap would add its velocity as well.
+ * With less time, mix in just enough straight travel to stay under the peak. */
+const transition = ([x, z]: GroundPoint, available: number) => {
+  const least = Math.hypot(x, z) / CATCHES_UP;
+  const seconds = Math.max(least, Math.min(available, Math.max(EASES, least * PEAK)));
+  const blend = least ? Math.min(1, (seconds / least - 1) / (PEAK - 1)) : 1;
+  const offset = (away: number): GroundPoint => {
+    if (away >= seconds) return [0, 0];
+    const k = 1 - away / seconds;
+    const share = k + blend * (smooth(k) - k);
+    return [x * share, z * share];
+  };
+  return { seconds, offset };
+};
+
+const joinRecording = (
+  { track }: Participant,
+  way: Stop[],
+  contactAt: number,
+  t: number,
+  stays: number,
+): PathKey[] => {
+  const { path } = track;
+  const gap = (now: number, at = spotAt(path, now)): GroundPoint => {
+    const there = spotOn(way, now);
+    return [there[0] - at[0], there[1] - at[1]];
+  };
+  // Leave a catch or throw in place whenever the distance allows.
+  const targets = track.reaches.filter(({ target }) => target).map((reach) => reach.t);
+  const before = Math.max(contactAt, ...targets.filter((when) => when < t));
+  const after = Math.min(...targets.filter((when) => when > stays));
+  const approach = transition(gap(t), t - before);
+  const depart = transition(gap(stays), after - stays);
+  // If even a straight approach needs more time, start earlier. If the whole
+  // path is too short, its first spot carries only the unavoidable remainder.
+  const start = approach.seconds === t - before ? before : t - approach.seconds;
+  const from = Math.max(Math.min(path[0].t, t), start);
+  const end = depart.seconds === after - stays ? after : stays + depart.seconds;
+  return moved(
+    path,
+    [from, end],
+    (now, at) => {
+      if (now < t) return approach.offset(t - now);
+      if (now > stays) return depart.offset(now - stays);
+      return gap(now, at);
+    },
+    [from, t, stays, end],
+  );
+};
+
 /** Whoever ran into somebody is where the engine had him, and goes down if he did there. */
 export const collide = (
   draft: Cast,
@@ -133,23 +201,16 @@ export const collide = (
       [step.who, until],
       [step.by, t + SHAKEN],
     ] as const) {
+      // If both fall, each has his own recovery. Do not add a second correction for the same blow.
+      if (
+        id !== step.who &&
+        steps.some((other) => other.type === "fell" && other.tick === step.tick && other.who === id)
+      )
+        continue;
       const actor = people.find((one) => one.track.playerId === id);
       const way = wayOf(track, id, contactAt);
       if (!actor || way.length === 0) continue;
-      const eases = (now: number): number =>
-        Math.max(EASES, distance(spotOn(way, now), spotAt(actor.track.path, now)) / CATCHES_UP);
-      const window = [Math.max(contactAt, t - eases(t)), stays + eases(stays)] as const;
-      actor.track.path = moved(actor.track.path, window, (now, at) => {
-        const share = smooth(
-          Math.min(
-            (now - window[0]) / Math.max(1e-6, t - window[0]),
-            (window[1] - now) / (window[1] - stays),
-            1,
-          ),
-        );
-        const there = spotOn(way, now);
-        return [(there[0] - at[0]) * share, (there[1] - at[1]) * share];
-      });
+      actor.track.path = joinRecording(actor, way, contactAt, t, stays);
       if (id !== step.who) continue;
       const [before, blow] = [spotOn(way, t - 0.3), spotOn(way, t - 0.1)];
       const { yaw } = actor.where(t);

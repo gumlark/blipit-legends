@@ -95,6 +95,55 @@ describe("putting a player's path on the engine clock", () => {
     expect(b.track.path.at(-1)?.at).toEqual([0, 0]);
   });
 
+  it.each([
+    { kind: "constant", tick: 200, moving: false },
+    { kind: "moving", tick: 200, moving: true },
+    { kind: "shortened by glove targets", tick: 115, moving: true },
+    { kind: "too short after bat contact", tick: 35, moving: true },
+    { kind: "too short even from the first key", tick: 10, moving: true },
+  ])("bounds every step of the correction for a gap that is $kind", ({ kind, tick, moving }) => {
+    const a = actor("a", "SS");
+    const t = 1 + tick / 50;
+    const until = 1 + (tick + 50) / 50;
+    const targets = kind === "shortened by glove targets" ? [1.2, 6.4] : [];
+    for (const when of targets)
+      a.track.reaches.push({ t: when, hand: "glove", target: [0, 1, 0], ease: 0.2 });
+    // The player stands still on the original path. Only the correction
+    // moves him. The recorded path can keep moving outside the fall.
+    vi.mocked(spotOn).mockImplementation((_way, now) => [
+      1.8 + (moving ? 4 * Math.max(t - now, now - until, 0) : 0),
+      2.4,
+    ]);
+    collide(cast(a), { track: recorded, steps: [{ ...fall, tick, stands: tick + 50 }] }, 1);
+    const { path } = a.track;
+    const at = (when: number) => path.find((key) => key.t === when)!.at;
+    expect(at(t)).toEqual([1.8, 2.4]);
+    expect(at(until)).toEqual([1.8, 2.4]);
+    expect(a.track.knockedDown?.[0]).toMatchObject({ t, until });
+    expect(Math.hypot(...at(0))).toBeCloseTo(Math.max(0, 3 - 1.5 * t), 8);
+    expect(Math.hypot(...path.at(-1)!.at)).toBeCloseTo(0, 8);
+    for (const when of targets) expect(Math.hypot(...at(when))).toBeCloseTo(0, 8);
+    for (let i = 1; i < path.length; ++i) {
+      const [p, q] = [path[i - 1], path[i]];
+      const metres = Math.hypot(q.at[0] - p.at[0], q.at[1] - p.at[1]);
+      expect(metres).toBeLessThanOrEqual(1.5 * (q.t - p.t) + 1e-8);
+    }
+  });
+
+  it("applies one correction per player when both fall at the same instant", () => {
+    const a = actor("a", "runner_2");
+    const b = actor("b", "3B");
+    const other = { ...fall, who: "b", by: "a", stands: 125 };
+    collide(cast(a, b), { track: recorded, steps: [fall, other] }, 1);
+    expect(wayOf).toHaveBeenCalledTimes(2);
+    expect(a.track.knockedDown).toMatchObject([{ t: 2, until: 4 }]);
+    expect(b.track.knockedDown).toMatchObject([{ t: 2, until: 3.5 }]);
+    for (const player of [a, b]) {
+      expect(player.track.path.find((key) => key.t === 2)?.at).toEqual([1, 0]);
+      expect(player.track.path.find((key) => key.t === 3)?.at).toEqual([2, 0]);
+    }
+  });
+
   it("does not invent a fall if a reopened track has no samples for the player", () => {
     const a = actor("a", "batter");
     const path = a.track.path;
