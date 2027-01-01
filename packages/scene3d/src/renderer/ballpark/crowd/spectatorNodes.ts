@@ -1,7 +1,9 @@
-import { DoubleSide } from "three";
+import { DoubleSide, type Texture } from "three";
 import {
   abs,
+  atan,
   attribute,
+  cameraPosition,
   clamp,
   cos,
   dot,
@@ -10,6 +12,7 @@ import {
   fract,
   int,
   ivec2,
+  length,
   materialColor,
   max,
   min,
@@ -33,6 +36,9 @@ import {
 import { MeshLambertNodeMaterial, MeshStandardNodeMaterial, type Node } from "three/webgpu";
 
 import { BROADER, BUILD_STEPS, HEFT } from "./builds";
+import type { FlatInputs } from "./flats";
+import { FLAT_POSES, FLAT_SIDES, FLAT_SIZE } from "./flatSheet";
+import { Pattern } from "./people";
 import { type CrowdMaterialOptions, SHIFT_STEPS } from "./shader";
 
 type V = Node<"vec3">;
@@ -68,6 +74,92 @@ function unpack(value: F) {
   return pow(bytes.div(255), vec3(2.2));
 }
 
+const personTexel = (people: Texture, id: F, k: number) =>
+  textureLoad(people, ivec2(vec2(mod(id, 256).mul(3).add(k), floor(id.div(256)))), 0);
+
+/** Same two-triangle spectators as flats.ts. Keep the person lookup and view choice per vertex. */
+export function flatNodes({ sheet, people, bodies, rich, light }: FlatInputs) {
+  const material = rich
+    ? new MeshStandardNodeMaterial({ roughness: 1 })
+    : new MeshLambertNodeMaterial();
+  const card = attribute("card", "vec3");
+  const seat = personTexel(people, card.x, 0);
+  const tone = personTexel(people, card.x, 1);
+  const worn = personTexel(people, card.x, 2);
+  const toCamera = cameraPosition.xz.sub(seat.xz);
+  const ahead = toCamera.div(max(length(toCamera), 0.000001));
+  const across = vec3(ahead.y, 0, ahead.x.negate());
+  const x = positionGeometry.x.mul(FLAT_SIZE.width);
+  const y = positionGeometry.y.mul(FLAT_SIZE.height);
+  material.positionNode = seat.xyz
+    .add(
+      across
+        .mul(x)
+        .add(vec3(0, y, 0))
+        .mul(worn.z),
+    )
+    .add(vec3(0, card.z, 0));
+  const round = vec3(ahead.x, positionGeometry.y.mul(0.7).sub(0.35), ahead.y).add(
+    across.mul(positionGeometry.x.mul(3.5)),
+  );
+  material.normalNode = normalize(varying(transformNormalToView(normalize(round))));
+
+  // Wrap into [-0.5, 0.5) turns before mirroring the five views around the seat's heading.
+  const bearing = atan(toCamera.x, toCamera.y);
+  const turned = fract(
+    seat.w
+      .sub(bearing)
+      .div(2 * Math.PI)
+      .add(0.5),
+  ).sub(0.5);
+  const side = floor(abs(turned).mul(8).add(0.5));
+  const pose = mod(card.y, FLAT_POSES.length);
+  const body = floor(card.y.div(FLAT_POSES.length));
+  const u = clamp(positionGeometry.x.mul(step(0, turned).mul(2).sub(1)).add(0.5), 0.01, 0.99);
+  const picture = varying(
+    vec2(
+      pose
+        .mul(FLAT_SIDES)
+        .add(side)
+        .add(u)
+        .div(2 * FLAT_POSES.length * FLAT_SIDES),
+      body
+        .add(1)
+        .sub(clamp(positionGeometry.y, 0.01, 0.99))
+        .div(bodies)
+        .oneMinus(),
+    ),
+  );
+
+  const kind = mod(worn.x, 10);
+  const is = (pattern: number) => step(0.5, abs(kind.sub(pattern))).oneMinus();
+  const base = unpack(tone.x);
+  const dull = mix(base, vec3(dot(base, vec3(0.3, 0.6, 0.1))), 0.6).mul(0.6);
+  const shirt = varying(mix(base, dull, is(Pattern.own)));
+  const trim = varying(unpack(tone.y));
+  const cap = varying(mix(vec3(0.02, 0.014, 0.01), unpack(tone.z), step(0.5, mod(tone.w, 2))));
+  const stripes = varying(is(Pattern.stripes));
+  const printed = is(Pattern.jersey)
+    .add(is(Pattern.logo))
+    .add(is(Pattern.sweater))
+    .add(is(Pattern.pinstripe));
+  const hidden = max(step(1.5, side), printed.oneMinus());
+  const chest = varying(vec2(x.add(hidden.mul(9)), y.sub(mix(0.99, 1.33, step(1.5, pose)))));
+
+  const mark = smoothstep(0.02, 0.08, length(chest.mul(vec2(0.6, 1)))).oneMinus();
+  const band = stripes.mul(step(0.5, fract(chest.y.mul(9))));
+  const cloth = mix(shirt, trim, max(mark.mul(0.7), band));
+  const mask = texture(sheet, picture.add(vec2(0.5, 0))).rgb;
+  material.opacityNode = mask.g;
+  material.alphaTest = 0.2;
+  material.color.setScalar(light);
+  material.colorNode = texture(sheet, picture)
+    .rgb.add(cloth.mul(mask.r))
+    .add(cap.mul(mask.b))
+    .mul(materialColor);
+  return material;
+}
+
 export function spectatorNodes({
   library,
   people,
@@ -85,8 +177,7 @@ export function spectatorNodes({
   const skin = attribute("skin", "uvec4").toVec4();
   const pose = attribute("pose", "vec4");
   const gaze = attribute("gaze", "vec4");
-  const personData = (k: number) =>
-    textureLoad(people, ivec2(vec2(mod(pose.x, 256).mul(3).add(k), floor(pose.x.div(256)))), 0);
+  const personData = (k: number) => personTexel(people, pose.x, k);
   const seat = walking ? attribute("spot", "vec4") : personData(0);
   const tone = personData(1);
   const worn = personData(2);

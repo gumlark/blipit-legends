@@ -2,7 +2,14 @@ import "./inflate.testHelper";
 
 import { readFileSync } from "node:fs";
 import type { InstancedBufferGeometry, Mesh, MeshLambertMaterial } from "three";
-import { PerspectiveCamera, Texture, Vector3 } from "three";
+import {
+  DynamicDrawUsage,
+  InstancedBufferAttribute,
+  PerspectiveCamera,
+  StaticDrawUsage,
+  Texture,
+  Vector3,
+} from "three";
 import { describe, expect, it, vi } from "vitest";
 
 import type { QualityLevel, TeamLook } from "../../types";
@@ -11,6 +18,7 @@ import { createCrowd } from ".";
 import { plainFaces } from "./faces";
 import { FLAT_PIXELS, FLAT_POSES, FLAT_SIDES, flatPoseOf } from "./flatSheet";
 import { parseCrowd } from "./library";
+import { flatNodes, spectatorNodes } from "./spectatorNodes";
 
 vi.mock("./letters", async () => {
   const three = await import("three");
@@ -25,8 +33,15 @@ const teams: readonly [TeamLook, TeamLook] = [
 ];
 const library = await parseCrowd(bytes, plainFaces(1), new Texture());
 const bodiesOnly = await parseCrowd(bytes, plainFaces(1));
-const open = (quality: QualityLevel, share = 1, from = library) =>
-  createCrowd({ library: from, quality, teams, identity: "x", attendance: { share, seed: 9 } });
+const open = (quality: QualityLevel, share = 1, from = library, native = false) =>
+  createCrowd({
+    library: from,
+    quality,
+    teams,
+    identity: "x",
+    attendance: { share, seed: 9 },
+    ...(native && { material: spectatorNodes, flatMaterial: flatNodes }),
+  });
 type Crowd = ReturnType<typeof open>;
 
 const cameraAt = (from: [number, number, number], to: [number, number, number], fov: number) => {
@@ -53,6 +68,7 @@ const cards = (crowd: Crowd, set = 0) => {
   const card = g.getAttribute("card");
   return Array.from({ length: g.instanceCount }, (_, k) => ({
     id: card.getX(k),
+    body: Math.floor(card.getY(k) / FLAT_POSES.length),
     pose: card.getY(k) % FLAT_POSES.length,
     lift: card.getZ(k),
   }));
@@ -68,6 +84,60 @@ const seatsIn = (camera: PerspectiveCamera): number =>
 vi.setConfig({ testTimeout: 300_000 });
 
 describe("far-off fans", () => {
+  it.each(["low", "medium", "high", "ultra"] as const)(
+    "matches native and GL attendance, card poses and geometry through a camera cut on %s",
+    (quality) => {
+      const gl = open(quality);
+      const gpu = open(quality, 1, library, true);
+      const disposed = vi.fn();
+      try {
+        for (const [time, camera] of [
+          [5, pitching],
+          [6, nearStands],
+          [6, wide],
+        ] as const) {
+          for (const crowd of [gl, gpu]) {
+            crowd.update(time, camera);
+            if (camera === pitching) crowd.react("roar", 1, 1);
+          }
+          expect(gpu.shown).toEqual(gl.shown);
+          expect(triangles(gpu)).toBe(triangles(gl));
+          if (gpu.shown[4]) expect(cards(gpu)).toEqual(cards(gl));
+        }
+        if (quality === "low") expect(gpu.shown[4]).toBeGreaterThan(3000);
+        const picture = pictures(gpu);
+        expect(Boolean(picture)).toBe(Boolean(pictures(gl)));
+        if (!picture) return;
+        expect(picture.material).toHaveProperty("isNodeMaterial", true);
+        expect(picture.geometry.index?.count).toBe(6);
+        gpu.setLight(0.55);
+        expect((picture.material as MeshLambertMaterial).color.r).toBeCloseTo(0.55);
+        picture.geometry.addEventListener("dispose", disposed);
+        (picture.material as MeshLambertMaterial).addEventListener("dispose", disposed);
+      } finally {
+        gl.dispose();
+        gpu.dispose();
+      }
+      expect(disposed).toHaveBeenCalledTimes(2);
+    },
+  );
+
+  it("keeps the same body-only fallback when the native sheet is missing", () => {
+    const gl = open("low", 1, bodiesOnly);
+    const gpu = open("low", 1, bodiesOnly, true);
+    try {
+      for (const crowd of [gl, gpu]) crowd.update(5, wide);
+      expect(pictures(gpu)).toBeUndefined();
+      expect(gpu.shown[4]).toBe(0);
+      expect(gpu.shown[3]).toBeGreaterThan(0);
+      expect(gpu.shown).toEqual(gl.shown);
+      expect(triangles(gpu)).toBe(triangles(gl));
+    } finally {
+      gl.dispose();
+      gpu.dispose();
+    }
+  });
+
   it.each(["low", "medium", "high", "ultra"] as const)(
     "fill the picture for a final at %s, and leave a small crowd small",
     (quality) => {
@@ -124,11 +194,12 @@ describe("far-off fans", () => {
     crowd.dispose();
   });
 
-  it("are not changed for every frame while the camera stays", () => {
-    const crowd = open("low");
+  it.each([false, true])("reuse unchanged cards while the camera stays (native %s)", (native) => {
+    const crowd = open("low", 1, library, native);
     crowd.update(20, pitching);
-    const drawn = (pictures(crowd)!.geometry as InstancedBufferGeometry).getAttribute("card");
-    const version = () => (drawn as unknown as { version: number }).version;
+    const drawn = pictures(crowd)!.geometry.getAttribute("card") as InstancedBufferAttribute;
+    expect(drawn.usage).toBe(native ? StaticDrawUsage : DynamicDrawUsage);
+    const version = () => drawn.version;
     const first = version();
     crowd.update(20.05, pitching);
     expect(version()).toBe(first);
