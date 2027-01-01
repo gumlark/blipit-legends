@@ -46,6 +46,7 @@ type Options =
       drawing: {
         lights: (sky: Texture | null) => Lighting;
         ground: NonNullable<Parameters<typeof createGround>[5]>;
+        flags: NonNullable<Parameters<typeof createFlags>[3]>;
         seat: () => NonNullable<Parameters<typeof createSeats>[3]>;
         spectator: NonNullable<Parameters<typeof createCrowd>[0]["material"]>;
         contact: () => Material;
@@ -184,7 +185,7 @@ const assemble = async (
     ),
   );
 
-  const flags = own(createFlags(design, teams[1], builders.metal));
+  const flags = own(createFlags(design, teams[1], builders.metal, drawing?.flags));
 
   const surfaces = createSurfaces(detail, photos.concrete, drawing?.stadium.surface);
   Object.values(surfaces).forEach(own);

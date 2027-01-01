@@ -23,6 +23,7 @@ import { contactNodes } from "../scene/contactNodes";
 import type { Ballpark, CreateBallpark } from "../types";
 import { createPark } from ".";
 import { seatNodes, spectatorNodes } from "./crowd/spectatorNodes";
+import { flagNodes } from "./flagNodes";
 import type { Lighting } from "./lighting";
 import { createParkLights } from "./parkLights";
 import { fieldNodes } from "./previewNodes";
@@ -133,6 +134,7 @@ export function previewPark(
     drawing: {
       lights: (sky) => previewLights(scene, renderer, options, sky),
       ground: fieldNodes,
+      flags: flagNodes,
       seat: seatNodes,
       spectator: spectatorNodes,
       contact: contactNodes,

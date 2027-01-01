@@ -9,10 +9,10 @@ import {
 import { expect, it } from "vitest";
 
 import type { CharacterTextures } from "./assets";
-import { createKitMaterial } from "./kitMaterial";
+import { createKitMaterial, SHOULDER, SLEEVE_STRIPES, UPPER_ARM } from "./kitMaterial";
 import { createSkinMaterial } from "./skinMaterial";
 
-it("uses the live team artwork and photographed cloth in the native TV material", async () => {
+it("uses the team artwork, arm pattern and photographed cloth in the native TV material", async () => {
   const { playerNodes } = await import("../ballpark/previewNodes");
   const team = {
     map: { value: new Texture() },
@@ -46,6 +46,9 @@ it("uses the live team artwork and photographed cloth in the native TV material"
       team.chest.value,
       textures.leagueMark,
       textures.clothNormal,
+      SHOULDER,
+      UPPER_ARM,
+      SLEEVE_STRIPES,
     ]) {
       expect(inputs.has(value)).toBe(true);
     }

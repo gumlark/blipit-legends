@@ -12,7 +12,7 @@ import { describe, expect, it } from "vitest";
 
 import type { TeamLook } from "../types";
 import { designFor } from "./design";
-import { createFlags, flagPoles, flying } from "./flags";
+import { createFlags, type FlagInputs, flagPoles, flying } from "./flags";
 import { BATTERS_EYE, distanceToWall } from "./layout";
 import { MeshBuilder } from "./meshBuilder";
 import { windAlong } from "./wind";
@@ -100,6 +100,41 @@ describe("flags", () => {
     flags.update(101, true);
     flags.update(50, false);
     expect(beat()).toBe(now);
+  });
+
+  it("feeds both flag designs, pole sizes, wind and a stoppable clock to the WebGPU cloth", async () => {
+    const { flagNodes } = await import("./flagNodes");
+    let live!: FlagInputs;
+    const flags = createFlags(designFor("x", home), home, new MeshBuilder(), (inputs) => {
+      live = inputs;
+      return flagNodes(inputs);
+    });
+    try {
+      const material = flags.mesh.material as ReturnType<typeof flagNodes>;
+      const references = new Set<unknown>();
+      material.positionNode!.traverse((node) => {
+        if ("object" in node) references.add(node.object);
+      });
+      for (const input of [live.wind, live.fly, live.beat])
+        expect(references.has(input)).toBe(true);
+      const tiles = flags.mesh.geometry.getAttribute("own");
+      const size = flags.mesh.geometry.getAttribute("flagSize");
+      flagPoles().forEach(({ flag }, i) => {
+        expect(tiles.getY(i)).toBe(i % 2 ? 0 : 1);
+        expect(size.getX(i)).toBeCloseTo(flag[0]);
+        expect(size.getY(i)).toBeCloseTo(flag[1]);
+      });
+      flags.setWind({ windMph: 12, windTowardDeg: 90 });
+      flags.update(0.2, false);
+      const beat = live.beat.value;
+      expect(beat).toBeGreaterThan(0);
+      expect(live.wind.value.x).toBeCloseTo(1);
+      expect(live.fly.value).toBe(flying(12));
+      flags.update(0.4, true);
+      expect(live.beat.value).toBe(beat);
+    } finally {
+      flags.dispose();
+    }
   });
 
   it("have one place on their pole each", () => {

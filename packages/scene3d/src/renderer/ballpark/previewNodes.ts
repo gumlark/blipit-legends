@@ -55,6 +55,7 @@ import { FIELD_LOGO } from "../../field/logos";
 import { DECAL_RECTS } from "../characters/assemble";
 import type { CharacterMaterials } from "../characters/character";
 import { DECAL_TILES } from "../characters/decals";
+import { SHOULDER, SLEEVE_STRIPES, UPPER_ARM } from "../characters/kitMaterial";
 import { FIRST_OF_TEAM, MARK_FRAMES, PLACEMENTS, TEAM_TILES } from "../characters/leagueMark";
 import type { FieldMaterial } from "./ground";
 
@@ -145,11 +146,25 @@ export const playerNodes: CharacterMaterials & { hair: () => MeshStandardNodeMat
       .mul(step(0, rest.z))
       .mul(step(1.5, sheet).oneMinus())
       .mul(trimming[0]);
-    const thread = uv().x.mul(90);
-    const stripes = smoothstep(0.035, fwidth(thread).add(0.055), abs(thread.fract().sub(0.5)))
-      .oneMinus()
-      .mul(clamp(max(fwidth(thread), 0.001).reciprocal().mul(0.25), 0, 1))
-      .mul(trimming[2]);
+    let stripes: Node<"float"> = float(0);
+    if (trimming[2]) {
+      // As in kitMaterial, cut the sleeves separately. Use the angle around the
+      // upper arm in the bind pose so stripes run from shoulder to cuff on both arms.
+      const thread = uv().x.mul(90);
+      const thin = fwidth(thread);
+      const arm = vec3(UPPER_ARM);
+      const relative = vec3(abs(rest.x), rest.yz).sub(vec3(SHOULDER));
+      const radial = relative.sub(arm.mul(dot(relative, arm)));
+      const angle = atan(radial.z, dot(radial.xy, vec2(arm.y.negate(), arm.x)));
+      const sleeve = step(1.5, sheet)
+        .oneMinus()
+        .mul(step(0.205, abs(rest.x).add(rest.y.sub(1.35).mul(0.15))));
+      const pin = sleeve.greaterThan(0).select(angle.mul(SLEEVE_STRIPES), thread);
+      stripes = smoothstep(0.035, max(thin, 0.02).add(0.035), abs(pin.fract().sub(0.5)))
+        .oneMinus()
+        .mul(clamp(max(thin, 0.0001).reciprocal().mul(0.25), 0, 1))
+        .mul(trimming[2]);
+    }
     const edge = max(gear.g.mul(fabric.oneMinus()), max(piping, stripes).mul(shirt));
     let color = mix(dye, trim.rgb, edge).mul(shade);
     const decal = varying(attribute("decal", "vec3"));
