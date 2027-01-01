@@ -129,7 +129,10 @@ export default function Bullpen({ saved, game, pitcher, hitter, leave }: Props) 
     draw([]);
     move(0);
   }, [cancelMotion]);
-  const report = usePitchReport(cancel);
+  const report = usePitchReport(
+    cancel,
+    !stopped && picture.phase !== "loading" && picture.phase !== "failed",
+  );
   React.useEffect(() => {
     if (covered) pause(true);
     const hide = () => {
@@ -141,7 +144,7 @@ export default function Bullpen({ saved, game, pitcher, hitter, leave }: Props) 
   function resume() {
     pause(false);
   }
-  React.useEffect(() => {
+  React.useLayoutEffect(() => {
     if (!stopped) pad.current?.focus();
   }, [stopped]);
   function change(patch: Partial<typeof defaults>) {

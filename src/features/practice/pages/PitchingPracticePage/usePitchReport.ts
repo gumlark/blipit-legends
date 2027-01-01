@@ -5,7 +5,12 @@ import { holdMenuMusic } from "@shared/utils/menuMusic";
 
 import { PracticeReport } from "../../utils/practiceReport";
 
-export function usePitchReport(cancel: () => void) {
+export function usePitchReport(cancel: () => void, active: boolean) {
+  React.useEffect(() => {
+    if (!active) return;
+    setGameMoment("practice");
+    return () => setGameMoment(null);
+  }, [active]);
   const ref = React.useRef<PracticeReport | null>(null);
   React.useEffect(() => {
     const report = (ref.current ??= new PracticeReport("pitching", "real"));
@@ -21,7 +26,6 @@ export function usePitchReport(cancel: () => void) {
       else since ??= performance.now();
     }
     holdMenuMusic(true);
-    setGameMoment("practice");
     window.addEventListener("blur", cancel);
     window.addEventListener("pagehide", flush);
     window.addEventListener("pageshow", visible);
@@ -33,7 +37,6 @@ export function usePitchReport(cancel: () => void) {
       document.removeEventListener("visibilitychange", visible);
       flush();
       holdMenuMusic(false);
-      setGameMoment(null);
     };
   }, [cancel]);
   return ref;

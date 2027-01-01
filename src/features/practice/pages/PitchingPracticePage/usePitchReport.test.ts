@@ -17,9 +17,17 @@ it("leaves out hidden time, cancels held throws and detaches on exit", () => {
   const clock = vi.spyOn(performance, "now").mockReturnValue(1000);
   const cancel = vi.fn();
   try {
-    const view = renderHook(() => usePitchReport(cancel));
+    const view = renderHook((active: boolean) => usePitchReport(cancel, active), {
+      initialProps: true,
+    });
     expect(setGameMoment).toHaveBeenCalledWith("practice");
     expect(holdMenuMusic).toHaveBeenCalledWith(true);
+    const initial = view.result.current.current;
+    view.rerender(false);
+    expect(setGameMoment).toHaveBeenLastCalledWith(null);
+    view.rerender(true);
+    expect(setGameMoment).toHaveBeenLastCalledWith("practice");
+    expect(view.result.current.current).toBe(initial);
     clock.mockReturnValue(3000);
     window.dispatchEvent(new Event("pagehide"));
     window.dispatchEvent(new Event("pagehide"));

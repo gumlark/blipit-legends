@@ -38,7 +38,10 @@ it("shows a glove on the pitcher's stage and offers the pitching staff with thro
   const right = makePlayer({ id: "right", role: "pitcher", handedness: "R" });
   const batter = makePlayer({ id: "hitter" });
   const pitchers = [left, right];
-  const team = makeTeam({ id: "team", roster: { lineup: [batter], bench: [], pitchers } });
+  const team = makeTeam({
+    id: "team",
+    roster: { schemaVersion: 1, lineup: [batter], bench: [], pitchers },
+  });
   const onChoose = vi.fn();
   const view = render(
     <BatterStage team={team} batter={left} batters={pitchers} pitching onChoose={onChoose} />,
