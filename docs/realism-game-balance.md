@@ -2,7 +2,7 @@
 
 ## Season balance on the solid-player branch
 
-**Preliminary work only.** [#946](https://github.com/gumlark/blipit-legends/pull/946) started from the solid-player changes in #860. The [development plan](closer-to-the-majors.md#development-on-the-solid-player-engine) keeps final calibration and validation closed until the full swing physics in #880 and #860 are on `next`. No season result is available yet for that combined engine.
+**Preliminary work only.** [#946](https://github.com/gumlark/blipit-legends/pull/946) is based on #860’s merge into `next` at [be07b88b8](https://github.com/gumlark/blipit-legends/commit/be07b88b8297741993461531fb22958e5195d7f4). The [development plan](closer-to-the-majors.md#development-on-the-solid-player-engine) keeps final calibration and validation closed until the full swing physics in #880 are on `next`. No season result is available yet for that combined engine.
 
 ### Why the first reconstruction was rejected
 
