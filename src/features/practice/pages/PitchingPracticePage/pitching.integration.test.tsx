@@ -6,7 +6,7 @@ import { sendEvent } from "@shared/utils/analytics";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { ThemeProvider } from "styled-components";
-import { expect, it, vi } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
 
 import { makeTeam, rosterOf } from "@test/helpers/customTeams";
 import { readOnlyTeams } from "@test/helpers/pitchingPractice";
@@ -42,6 +42,16 @@ vi.mock("@shared/utils/analytics", async (load) => ({
   ...(await load<typeof import("@shared/utils/analytics")>()),
   sendEvent: vi.fn<typeof sendEvent>(),
 }));
+
+beforeEach(() => {
+  const key = "pitchingLessonDone";
+  const previous = localStorage.getItem(key);
+  localStorage.removeItem(key);
+  return () => {
+    if (previous === null) localStorage.removeItem(key);
+    else localStorage.setItem(key, previous);
+  };
+});
 
 it("throws from a custom roster, keeps the hitter optional and reports only new counts", async () => {
   const teams = ["ct_a", "ct_b"].map((id) => makeTeam({ id, name: id, roster: rosterOf(id) }));
@@ -88,6 +98,7 @@ it("throws from a custom roster, keeps the hitter optional and reports only new 
   fireEvent.keyDown(zone, { key: "Enter" });
   fireEvent.keyDown(zone, { key: "Enter" });
   expect(screen.queryByText("Skip lesson")).toBeNull();
+  expect(localStorage.getItem("pitchingLessonDone")).toBe("true");
   fireEvent.click(screen.getByText("Pause"));
   fireEvent.click(screen.getByText("Choose another player"));
   const events = vi.mocked(sendEvent).mock.calls;

@@ -12,6 +12,23 @@ import { PracticeReport } from "../../utils/practiceReport";
 import Bullpen from "./Bullpen";
 import { usePitchReport } from "./usePitchReport";
 
+// A fresh lesson for each mount. The integration test uses the browser's actual storage.
+vi.mock("usehooks-ts", async (load) => {
+  const { useState } = await import("react");
+  const useLocalStorage: typeof import("usehooks-ts").useLocalStorage = <T,>(
+    _key: string,
+    initial: T | (() => T),
+  ) => {
+    const [value, setValue] = useState<T>(initial);
+    return [value, setValue, () => setValue(initial)];
+  };
+  return {
+    ...(await load<typeof import("usehooks-ts")>()),
+    useLocalStorage,
+    useMediaQuery: vi.fn<typeof import("usehooks-ts").useMediaQuery>(() => false),
+  };
+});
+
 const cancelMotion = vi.hoisted(() => vi.fn());
 vi.mock("./useDelivery", async () => {
   const { instantDelivery } = await import("@test/helpers/pitchingPractice");
@@ -77,6 +94,7 @@ it("limits choices to the arsenal, rewards actual hits and cancels interrupted i
   );
   expect(keys.map((b) => b.textContent)).toEqual(["1 sinker", "2 curveball"]);
   fireEvent.click(screen.getByText("Skip lesson"));
+  expect(screen.queryByText("Skip lesson")).toBeNull();
   fireEvent.keyDown(zone, { key: "2" });
   expect(screen.getByText(/Selected curveball/)).toHaveAttribute("aria-live", "polite");
   fireEvent.keyDown(zone, { key: "ArrowRight" });
@@ -134,6 +152,7 @@ it("aims away from the practice hitter when an older roster has no batting side"
       />
     </ThemeProvider>,
   );
+  expect(screen.getByText("Skip lesson")).toBeVisible();
   fireEvent.click(screen.getByText("Pause"));
   fireEvent.click(screen.getByText("Drills & chart"));
   fireEvent.click(screen.getByText("Low and away"));

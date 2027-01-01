@@ -21,6 +21,11 @@ vi.mock("@blipit/broadcast/components/BroadcastGate/useSavedLooks", () => ({
     typeof import("@blipit/broadcast/components/BroadcastGate/useSavedLooks").useSavedLooks
   >(() => ({})),
 }));
+vi.mock("@blipit/broadcast/hooks/pageDeaths", () => ({
+  comeBack: vi.fn<typeof import("@blipit/broadcast/hooks/pageDeaths").comeBack>(() => null),
+  comebackShown: vi.fn<typeof import("@blipit/broadcast/hooks/pageDeaths").comebackShown>(),
+  allowPicture: vi.fn<typeof import("@blipit/broadcast/hooks/pageDeaths").allowPicture>(),
+}));
 vi.mock("@blipit/broadcast/support", () => ({
   broadcastSupport: vi.fn<typeof broadcastSupport>(() => null),
 }));

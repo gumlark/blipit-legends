@@ -1,8 +1,13 @@
+import type PageContainer from "@shared/components/PageLayout/PageContainer";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { createMemoryRouter, RouterProvider } from "react-router";
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 
 import PracticePage from "./index";
+
+vi.mock("@shared/components/PageLayout/PageContainer", () => ({
+  default: vi.fn<typeof PageContainer>(({ children }) => <>{children}</>),
+}));
 
 it.each(["batting", "pitching"])("starts %s", (mode) => {
   const router = createMemoryRouter(
