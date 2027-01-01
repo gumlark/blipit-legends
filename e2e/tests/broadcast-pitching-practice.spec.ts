@@ -160,6 +160,13 @@ for (const [width, height] of [
     await expect(zone).toBeFocused();
     await expect(page.getByText("Skip lesson")).toHaveCount(0);
     await expect(buttons).toHaveCount(0);
+    await expect(fps).toBeVisible();
+    if (width === 390) {
+      await page.setViewportSize({ width: 320, height: 568 });
+      const reading = await fps.boundingBox();
+      const tips = await page.locator("main[data-practice-page] output").boundingBox();
+      expect(reading!.y + reading!.height).toBeLessThanOrEqual(tips!.y);
+    }
     await back.click();
     await expect(enter).toBeFocused();
     await expect(fps).toHaveCount(0);

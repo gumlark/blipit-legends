@@ -506,8 +506,8 @@ export default function Bullpen({ saved, game, pitcher, hitter, leave }: Props) 
             >
               Pause
             </button>
-            {picture.counter && !stopped && <FrameCounter {...picture.counter} />}
           </header>
+          {picture.counter && !stopped && <FrameCounter {...picture.counter} />}
           <div className={options.coach || error ? "coach" : "sr"}>
             <output aria-live="polite">
               {flying

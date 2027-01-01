@@ -103,10 +103,7 @@ export const Court = styled.main<{ $left: boolean }>`
     gap: 0.4rem;
   }
   > section > header {
-    position: absolute;
-    top: 0.65rem;
-    left: 0.65rem;
-    right: 0.65rem;
+    margin: 0.65rem;
     align-items: flex-start;
     justify-content: space-between;
   }
@@ -116,12 +113,10 @@ export const Court = styled.main<{ $left: boolean }>`
     width: 44px;
     min-width: 44px;
   }
-  header > [data-testid="frame-rate"] {
-    position: absolute;
-    top: 100%;
-    left: 50%;
-    transform: translateX(-50%);
-    white-space: nowrap;
+  > section > span {
+    margin: 0.3rem auto;
+    max-width: 100%;
+    text-align: center;
     font-size: 0.75rem;
   }
   header > div,
@@ -256,9 +251,7 @@ export const Court = styled.main<{ $left: boolean }>`
       font-size: 0.78rem;
     }
     > section > header {
-      top: 0.3rem;
-      left: 0.3rem;
-      right: 0.3rem;
+      margin: 0.3rem;
       gap: 0.2rem;
     }
     header > div {
@@ -275,12 +268,10 @@ export const Court = styled.main<{ $left: boolean }>`
       width: 4.5rem;
     }
     .coach {
-      top: 15%;
+      position: static;
+      margin: 0.65rem auto;
       max-width: 90%;
       font-size: 0.81rem;
-      left: 50%;
-      right: auto;
-      transform: translateX(-50%);
       width: max-content;
       box-sizing: border-box;
       text-align: center;
@@ -306,15 +297,15 @@ export const Court = styled.main<{ $left: boolean }>`
       max-width: 30vw;
     }
     > section > header {
-      top: 0.2rem;
-      left: 0.3rem;
-      right: 0.3rem;
+      margin: 0.2rem 0.3rem;
     }
     header button {
       padding: 0.3rem;
       width: auto;
     }
     .coach {
+      position: absolute;
+      margin: 0;
       top: 25%;
       left: ${({ $left }) => ($left ? "auto" : "0.5rem")};
       right: ${({ $left }) => ($left ? "0.5rem" : "auto")};
