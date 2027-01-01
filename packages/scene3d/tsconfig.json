@@ -1,0 +1,12 @@
+{
+  "extends": "@gumlark/blipit-config/tsconfig.json",
+  "compilerOptions": {
+    "lib": ["ESNext", "DOM", "DOM.Iterable"],
+    "types": ["node"],
+    "paths": {
+      "@blipit/league": ["../league/src/index.ts"],
+      "@blipit/league/*": ["../league/src/*"]
+    }
+  },
+  "include": ["src/**/*.ts"]
+}
