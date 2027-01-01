@@ -1,4 +1,5 @@
 import { broadcastSupport } from "@blipit/broadcast/support";
+import { createFreshGameState } from "@feat/gameplay/context/initialState";
 import { loadGamePhysics } from "@feat/gameplay/engineAdapter/physics";
 import { useCustomTeams } from "@shared/hooks/useCustomTeams";
 import { fireEvent, render, screen } from "@testing-library/react";
@@ -6,13 +7,13 @@ import type * as React from "react";
 import { MemoryRouter } from "react-router";
 import { expect, it, vi } from "vitest";
 
-import type { TeamPlayer } from "@storage/types";
 import { makeTeam, rosterOf } from "@test/helpers/customTeams";
 
 import type BatterStage from "../../components/BatterStage";
 import type TeamPicker from "../../components/TeamPicker";
 import { stateFor } from "../../utils/matchup";
 import PitchingPracticePage from ".";
+import type Bullpen from "./Bullpen";
 
 vi.mock("@blipit/broadcast/components/BroadcastGate/useSavedLooks", () => ({
   useSavedLooks: () => ({}),
@@ -26,9 +27,14 @@ vi.mock("@shared/hooks/useCustomTeams", () => ({ useCustomTeams: vi.fn() }));
 vi.mock("@shared/utils/rng", () => ({ generateFreshSeed: () => 123 }));
 vi.mock("@feat/gameplay/engineAdapter/physics", () => ({ loadGamePhysics: vi.fn() }));
 vi.mock("@feat/gameplay/engineAdapter/practice", () => ({
-  practiceGame: () => ({ kinds: ["slider"] }),
+  practiceGame: vi.fn<typeof import("@feat/gameplay/engineAdapter/practice").practiceGame>(
+    (view) => ({ view, pitcher: "test", kinds: ["slider"], pitch: vi.fn() }),
+  ),
 }));
-vi.mock("../../utils/matchup", () => ({ stateFor: vi.fn(), looksOfBoth: () => ({}) }));
+vi.mock("../../utils/matchup", () => ({
+  stateFor: vi.fn<typeof stateFor>(),
+  looksOfBoth: vi.fn<typeof import("../../utils/matchup").looksOfBoth>(() => ({})),
+}));
 vi.mock("@shared/components/PageLayout/PageContainer", () => ({
   default: ({ children }: React.PropsWithChildren) => <>{children}</>,
 }));
@@ -52,15 +58,7 @@ vi.mock("../../components/BatterStage", () => ({
   ),
 }));
 vi.mock("./Bullpen", () => ({
-  default: ({
-    pitcher,
-    hitter,
-    leave,
-  }: {
-    pitcher: TeamPlayer;
-    hitter?: TeamPlayer;
-    leave: () => void;
-  }) => (
+  default: ({ pitcher, hitter, leave }: React.ComponentProps<typeof Bullpen>) => (
     <button type="button" onClick={leave}>
       {pitcher.name} against {hitter?.name ?? "nobody"}
     </button>
@@ -68,11 +66,16 @@ vi.mock("./Bullpen", () => ({
 }));
 const teams = ["ct_a", "ct_b"].map((id) => makeTeam({ id, name: id, roster: rosterOf(id) }));
 function open(available: typeof teams) {
+  vi.mocked(stateFor).mockReturnValue(createFreshGameState(["away", "home"]));
   vi.mocked(useCustomTeams).mockReturnValue({
     teams: available,
     failed: false,
     loading: false,
-  } as ReturnType<typeof useCustomTeams>);
+    createTeam: vi.fn(),
+    updateTeam: vi.fn(),
+    deleteTeam: vi.fn(),
+    refresh: vi.fn(),
+  });
   render(
     <MemoryRouter>
       <PitchingPracticePage />
