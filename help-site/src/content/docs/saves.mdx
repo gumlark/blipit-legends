@@ -1,0 +1,109 @@
+---
+title: "Saves"
+description: "Where your games, teams and seasons are kept, what can make them disappear, and what we measure."
+---
+
+import Icon from "../../components/Icon.astro";
+import { MAX_SAVES } from "@feat/saves/storage/saveLimit";
+
+Exhibition games save themselves in this browser, but only {MAX_SAVES} are kept.
+
+## Where did my save go?
+
+:::caution[Watch out]
+Only {MAX_SAVES} saves are kept. Starting another exhibition game removes the one you haven't played for longest. The game tells you first which one that is.
+:::
+
+Other reasons a save might be missing or lost:
+
+- You are in a different browser, on another device, or in a private window. Saves don't travel between them, unless you [move them with a backup](#back-up-or-move-to-another-device).
+- The browser's site data was cleared.
+- It was a league game. Those are kept with their season instead: [continue them from the schedule](/help/leagues/).
+- The device was full, so it couldn't be saved, or the browser erased it to make room. The game [tells you when that happens](/help/troubleshooting/#the-game-says-this-device-is-out-of-space).
+
+A removed save is gone for good, unless it is in a [backup](#back-up-or-move-to-another-device) you made before.
+
+## When games are saved
+
+- An exhibition game is saved when it starts, after every pitch, and when you go to another screen, another tab or another app.
+- If you reload the page, the game goes on from the same pitch. In 3D, a play that was still being shown counts, but is not shown again.
+- A league game is kept too. Open it from the schedule to go on.
+- If the browser or phone stops suddenly, you can lose the last pitch or two.
+- A game is played in one tab at a time, the newest. When you open it in another tab, the first one saves it and stops. To go on there after all, press **Bring it back here**.
+- Each game has one save. If you delete it while you play, <Icon name="saves" /> **Saves** then **Save current game** puts it back.
+
+## Back up, or move to another device
+
+A backup is one file with all your progress: teams, games, leagues, career stats and settings. Use it to keep a safe copy, or to go on in another browser or on another device.
+
+To make a backup:
+
+1. Outside a game, open **Settings** in the bar at the top (on a phone, under **More**), then [Back up or restore progress](/recover/). **Saves** and **Manage Teams** lead there too.
+2. Close any other tabs or windows with the game.
+3. Press **Prepare backup**, then **Download backup**. The file's name ends in **.blipit**. Keep it somewhere private.
+
+To restore it:
+
+1. Open the game where you want to play, and go to **Back up or restore progress** there.
+2. Under **Open a Legends backup (.blipit)**, choose the file.
+3. Check the date and what is in it, then press **Use this copy**.
+
+Good to know:
+
+- The backup takes the place of everything you have there. It isn't mixed in with it. What you had stays on that device: go back to it under **Earlier progress** on the same page. Earlier progress is not part of a new backup.
+- A league season goes on from where it was, with the same schedule and the same results to come.
+- **Save current progress first** puts what you have in a file of its own before you switch. A damaged file changes nothing.
+- It is a copy from that moment. Games you play later aren't added to it, and two devices don't stay in step. Make a new backup now and then.
+- The same file can be restored only once in a browser. After you restore one, make a new backup.
+- You can't back up a single team, player or game by itself. Files that older versions exported can't be opened any more.
+- Voices and 3D saved for offline aren't in the file. Download them again on the new device.
+- Update the game on both devices first. A backup only opens in a version that stores progress the same way.
+
+## Where everything is stored
+
+Teams, saves, seasons and stats live only in this browser, on this device. There is no account to sign in to and nothing to sync. Clearing the site's data erases all of it, so [make a backup](#back-up-or-move-to-another-device) first.
+
+## Privacy
+
+Your teams, saves, seasons and stats stay on your device. We use PostHog and Vercel Analytics to see how the game is used:
+
+- which pages and views people open, when they leave, what was going on in the game then, and whether they follow a link to our studio's site
+- how fast a page loads and responds, how much the layout shifts and how far people scroll
+- when games start and finish, and whether Manager Mode or 3D is on
+- how long games run in front of them, whether a game gets stuck, and how many of the manager's questions they answer
+- when leagues start, finish or are given up, how big they are, how far they got, and whether they have the player's own teams or a team they manage
+- when a team is saved, and when a save can't be opened
+- whether they practice batting or pitching, for how long, how many pitches they see or throw, and how they control it
+- how long they watch in 3D, which plays they skip or replay, and whether 3D and the announcer voices run well on their device
+- which settings they choose
+- when something breaks: the kind of error and where in our code it happened
+- which version of the game you have
+- whether BlipIt is installed as an app
+- when your device has no space left: what couldn't be saved, and roughly how much space BlipIt uses
+- the kind of device, browser and system, the country, and which site you came from if we recognize it
+
+Without an OK to recording we use no cookie to recognize you. We never send player names, team names or saved games. Usage reports leave out link parameters and the IDs of your teams, players and seasons. If your browser sends Global Privacy Control or Do Not Track, neither provider gets a usage report.
+
+### Counting return visits
+
+We count return visits even if you decline screen recording. A random number stays in this tab for up to a day, so refreshing the page continues the same visit. We keep the first week, the last day you visited and the day we started counting on this device for up to 13 months. Each site keeps its own dates.
+
+We tell PostHog whether you’ve visited before, your first week and whether this is your first visit today or this week. If you’ve already seen the studio intro, we can tell you’ve been here before even if we don’t know the week. Unless you choose **OK** to recording, we don’t send a lasting ID.
+
+Choose **Don’t count me** when the [home screen](/) asks about recording, or later in **Settings**. This stops future usage reports and recording in all BlipIt sports games, deletes your ID and clears the visit dates on this site. The choice stays on this browser until you change it or clear site data. If your browser blocks storage, choose again when you reload.
+
+### Offline counts
+
+**Count offline play** starts on if you chose OK on or after December 31, 2026 (UTC). Earlier OKs start off. You can turn it off in Settings for both Legends addresses. Each Legends address can keep up to 100 encrypted game events (32 KiB) for up to a day and send them with your browser ID when you reconnect. No recordings, typed text or save files are queued. Turn the switch off to discard unsent counts. Each address checks when you use it again. Offline play and saves work either way.
+
+### Screen recording
+
+We record only if you choose **OK**. If you’re under 16, please choose **No thanks**. Then we can see where you tap, click and scroll in BlipIt to help us find problems. Names and what you type are replaced by stars before anything leaves your device. The 3D picture stays hidden. Scores and other numbers of up to three digits stay readable. PostHog stores the recordings for us.
+
+Choose **No thanks** to keep counting visits without recording. Closing the question means the same. To change your answer, open **Settings** at the top of the page (on a phone, under **More**) and use **Record my visits** or **Don’t count me**. Turning recording on also turns counting on. If you choose **OK**, a cookie holds a random ID, so we know when you come back and which BlipIt sports games you play. The ID is deleted half a year after your last visit, and at the latest a year after you said OK. After that year we ask again. It is deleted at once if you choose **No thanks** or **Don’t count me**. A cookie also keeps your answer for all BlipIt sports games, and we remember **No thanks** for a year. Our studio’s [full privacy policy](https://gumlark.com/privacy) covers all our games.
+
+## Read next
+
+- [Fix a problem](/help/troubleshooting/)
+- [Teams and players](/help/teams/)
+- [League Mode](/help/leagues/)

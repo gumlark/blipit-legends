@@ -1,0 +1,35 @@
+/** Balls in play are fielded by real players, and the page shows it. */
+import { expect, test } from "@playwright/test";
+
+import { showEveryPitch, startGameViaPlayBall } from "../utils/helpers";
+
+const SPEED_INSTANT = "0";
+
+test.describe("Hits and fielding", () => {
+  test("a full game ends with fielded plays in the log, errors and weather on the scoreboard", async ({
+    page,
+  }, testInfo) => {
+    const pageErrors: string[] = [];
+    page.on("pageerror", (error) => pageErrors.push(error.message));
+    await page.addInitScript((speed) => localStorage.setItem("speed", speed), SPEED_INSTANT);
+    await startGameViaPlayBall(page, { seed: "fielding1" });
+    await expect(page.getByTestId("score-table").getByTestId("weather")).toContainText(
+      /\d+ degrees/,
+    );
+    await expect(page.getByTestId("bug-final")).toBeVisible({ timeout: 60_000 });
+
+    const scoreboard = page.getByTestId("score-table");
+    await expect(scoreboard.getByRole("columnheader", { name: "Errors" })).toBeVisible();
+    const overflow = await scoreboard.evaluate((el) => el.scrollWidth - el.clientWidth);
+    expect(overflow, "a nine-inning scoreboard fits without scrolling").toBeLessThanOrEqual(1);
+
+    await showEveryPitch(page);
+    const log = page.getByTestId("play-by-play-log");
+    await expect(log).toContainText(/(grounder|line drive|fly ball|pop-up) to/i);
+    await testInfo.attach("game", { body: await page.screenshot(), contentType: "image/png" });
+    // WebKit reports this for the theme recording even when the game itself has finished.
+    expect(
+      pageErrors.filter((message) => !message.includes("due to access control checks")),
+    ).toEqual([]);
+  });
+});
