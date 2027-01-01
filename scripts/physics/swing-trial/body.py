@@ -12,6 +12,7 @@ from pathlib import Path
 
 import mujoco
 import numpy as np
+from hitter_anatomy import BLADE, MUSCLE, REFERENCE, segment_shares
 
 DEG = math.pi / 180
 REST = json.loads(
@@ -20,13 +21,7 @@ REST = json.loads(
     ).read_text()
 )["bones"]
 
-# Shares of body weight, where the middle of the weight lies along the part, and how far out it
-# lies for turning (across and along the part). De Leva 1996, men, as commonly reprinted.
-MASS = {
-    "pelvis": 0.1117, "waist": 0.1633, "chest": 0.1596, "head": 0.0694,
-    "upper": 0.0271, "fore": 0.0162, "hand": 0.0061,
-    "thigh": 0.1416, "shank": 0.0433, "foot": 0.0137,
-}  # fmt: skip
+# Limb centers and inertia radii retain the rounded trial values for the fitted model.
 ALONG = {"upper": 0.577, "fore": 0.457, "thigh": 0.41, "shank": 0.446}
 ROUND = {
     "upper": (0.28, 0.158), "fore": (0.27, 0.121), "thigh": (0.33, 0.149), "shank": (0.25, 0.103),
@@ -45,16 +40,7 @@ GRIP_FRICTION = 0.9
 # radians a second at which nothing is left. Trunk: elite athletes hold 4.2 to 5.2 newton metres a
 # kilogram bending back and 2.2 forward. The rest are estimates from strength tests of men; the
 # sums that can be compared (ground forces, turning speeds) are checked against measured hitters.
-MUSCLE = {
-    "waist_turn": (190, 190, 22), "waist_bend": (230, 420, 18), "waist_side": (260, 260, 18),
-    "neck_turn": (25, 25, 25), "neck_bend": (40, 40, 25), "neck_side": (40, 40, 25),
-    "hip_flex": (220, 320, 26), "hip_out": (190, 220, 22), "hip_turn": (90, 90, 26),
-    "knee": (160, 320, 28), "ankle": (60, 220, 22), "ankle_roll": (50, 50, 22), "toe": (40, 40, 30),
-    "blade_fwd": (130, 130, 16), "blade_up": (130, 130, 16),
-    "lead_plane": (130, 150, 34), "lead_lift": (130, 140, 34), "lead_turn": (75, 55, 45),
-    "rear_plane": (130, 150, 34), "rear_lift": (130, 140, 34), "rear_turn": (55, 75, 45),
-    "elbow": (100, 90, 45), "forearm": (18, 18, 50), "wrist": (30, 20, 45), "wrist_side": (26, 26, 40),
-}  # fmt: skip
+# The shared moment references and the extra swing joints are mapped in hitter_anatomy.py.
 # How far healthy joints go (AAOS). Beyond that bone and ligament push back.
 RANGE = {
     "waist_turn": (-55, 55), "waist_bend": (-35, 70), "waist_side": (-45, 45),
@@ -100,9 +86,23 @@ def at(name, scale):
 class Hitter:
     """One hitter: how tall and heavy, and how strong for his weight."""
 
-    def __init__(self, cm=186, kg=95, strong=1.0, fingers=True, step=0.0005):
+    def __init__(
+        self,
+        cm=186,
+        kg=95,
+        strong=1.0,
+        fingers=True,
+        step=0.0005,
+        *,
+        bulk=0.0,
+        softness=0.0,
+    ):
         self.cm, self.kg, self.strong, self.fingers = cm, kg, strong, fingers
-        self.scale = cm / 183
+        self.mass = segment_shares(bulk, softness)
+        # Keep the XML of existing neutral fits reproducible. Rounding redistributed
+        # masses separately can add weight, especially across two thighs and arms.
+        self._mass_text = num if bulk == 0 else str
+        self.scale = cm / REFERENCE["heightCm"]
         self.hand = cm / 100 * 0.108
         self.muscles = []
         self.step = step
@@ -111,7 +111,7 @@ class Hitter:
 
     # Strength grows with weight, and with the length of the levers.
     def torque(self, kind):
-        k = self.strong * (self.kg / 95) * (self.cm / 186)
+        k = self.strong * (self.kg / REFERENCE["torqueKg"]) * (self.cm / 186)
         plus, minus, fades = MUSCLE[kind]
         return plus * k, minus * k, fades
 
@@ -125,12 +125,12 @@ class Hitter:
         )
 
     def limb(self, part, long, down=True):
-        m = self.kg * MASS[part]
+        m = self.kg * self.mass[part]
         across, along = ROUND[part]
         i, a = m * (long * across) ** 2, m * (long * along) ** 2
         y = -long * ALONG[part]
         return (
-            f'<inertial pos="0 {num(y)} 0" mass="{num(m)}" diaginertia="{num(i, a, i)}"/>'
+            f'<inertial pos="0 {num(y)} 0" mass="{self._mass_text(m)}" diaginertia="{num(i, a, i)}"/>'
             f'<geom type="capsule" fromto="0 0 0 0 {num(-long)} 0" size="{0.05 if part in ("thigh",) else 0.035}" '
             'class="bone"/>'
         )
@@ -141,7 +141,7 @@ class Hitter:
         L = self.hand
         root = (x * root[0] * L, (root[1] - WRIST_AT) * L, root[2] * L)
         r = thick * L * 0.92
-        m = self.kg * MASS["hand"] * 0.02
+        m = self.kg * self.mass["hand"] * 0.02
         out, end = "", ""
         limits = [(-10, 95), (0, 110), (0, 80)]
         for n, share in enumerate(long):
@@ -169,7 +169,7 @@ class Hitter:
                 f'<body name="{name}{n}{side}" pos="{pos}"{turn}>'
                 f'<joint name="{name}{n}{side}" type="hinge" axis="{axis}" range="{lo} {hi}" '
                 'armature="0.00004" damping="0.012" stiffness="0.02" class="finger"/>'
-                f'<inertial pos="0 {num(l / 2)} 0" mass="{num(m)}" diaginertia="{num(i, i / 3, i)}"/>'
+                f'<inertial pos="0 {num(l / 2)} 0" mass="{self._mass_text(m)}" diaginertia="{num(i, i / 3, i)}"/>'
                 f'<geom name="{name}{n}{side}" type="capsule" fromto="0 0 0 0 {num(l)} 0" '
                 f'size="{num(r)}" class="skin"/>'
             )
@@ -196,7 +196,7 @@ class Hitter:
                 + self.joint("rear_lift", (0, 0, -1))
                 + self.joint("rear_turn", (0, 1, 0))
             )
-        hm = self.kg * MASS["hand"] * (0.7 if self.fingers else 1)
+        hm = self.kg * self.mass["hand"] * (0.7 if self.fingers else 1)
         L = self.hand
         digits = ""
         if self.fingers:
@@ -209,7 +209,7 @@ class Hitter:
                 'axis="-1 0 0"', 'axis="-1 0 0"'
             )
             + self.joint("wrist_side", (0, 0, x), side, 0.001)
-            + f'<inertial pos="0 {num(0.4 * L)} {num(-0.05 * L)}" mass="{num(hm)}" '
+            + f'<inertial pos="0 {num(0.4 * L)} {num(-0.05 * L)}" mass="{self._mass_text(hm)}" '
             f'diaginertia="{num(hm * 0.0025, hm * 0.0010, hm * 0.0030)}"/>'
             f'<geom name="palm{side}" type="box" pos="0 {num(palm_y)} 0" '
             f'size="{num(0.2 * L, 0.24 * L, 0.07 * L)}" class="skin"/>'
@@ -221,7 +221,7 @@ class Hitter:
             f'<body name="blade{side}" pos="{num(*collar)}">'
             + self.joint("blade_fwd", (0, -x, 0), side)
             + self.joint("blade_up", (0, 0, x), side)
-            + f'<inertial pos="{num(*(shoulder * 0.7))}" mass="{num(self.kg * 0.02)}" '
+            + f'<inertial pos="{num(*(shoulder * 0.7))}" mass="{self._mass_text(self.kg * BLADE)}" '
             'diaginertia="0.006 0.006 0.006"/>'
             f'<geom type="capsule" fromto="0 0 0 {num(*shoulder)}" size="0.02" class="bone"/>'
             f'<body name="upper{side}" pos="{num(*shoulder)}">'
@@ -231,12 +231,12 @@ class Hitter:
             + f'<body name="fore{side}" pos="0 {num(-up)} 0">'
             + self.joint("elbow", (-1, 0, 0), side)
             + f'<site name="elbow{side}"/>'
-            + f'<inertial pos="0 {num(-fo * 0.3)} 0" mass="{num(self.kg * MASS["fore"] * 0.6)}" '
+            + f'<inertial pos="0 {num(-fo * 0.3)} 0" mass="{self._mass_text(self.kg * self.mass["fore"] * 0.6)}" '
             f'diaginertia="{num(0.0035 * s, 0.0008, 0.0035 * s)}"/>'
             f'<geom type="capsule" fromto="0 0 0 0 {num(-fo)} 0" size="0.032" class="bone"/>'
             f'<body name="roll{side}">'
             + self.joint("forearm", (0, -x, 0), side, 0.002)
-            + f'<inertial pos="0 {num(-fo * 0.68)} 0" mass="{num(self.kg * MASS["fore"] * 0.4)}" '
+            + f'<inertial pos="0 {num(-fo * 0.68)} 0" mass="{self._mass_text(self.kg * self.mass["fore"] * 0.4)}" '
             f'diaginertia="{num(0.0022 * s, 0.0005, 0.0022 * s)}"/>'
             + hand
             + "</body></body></body></body>"
@@ -247,7 +247,7 @@ class Hitter:
         th = np.linalg.norm(at(f"calf{side}", s) - at(f"thigh{side}", s))
         sh = np.linalg.norm(at(f"foot{side}", s) - at(f"calf{side}", s))
         hip = at(f"thigh{side}", s) - at("pelvis", s)
-        fm = self.kg * MASS["foot"]
+        fm = self.kg * self.mass["foot"]
         up, ball = 0.093 * s, 0.1316 * s
         low = 0.0267 * s
         pad = lambda n, px, pz, py: (
@@ -269,7 +269,7 @@ class Hitter:
             + self.joint("ankle", (-1, 0, 0), side)
             + self.joint("ankle_roll", (0, 0, x), side)
             + f'<site name="ankle{side}"/>'
-            + f'<inertial pos="0 {num(-0.045 * s)} {num(0.04 * s)}" mass="{num(fm * 0.8)}" '
+            + f'<inertial pos="0 {num(-0.045 * s)} {num(0.04 * s)}" mass="{self._mass_text(fm * 0.8)}" '
             'diaginertia="0.004 0.0045 0.0012"/>'
             + f'<geom type="capsule" fromto="0 {num(-0.04)} {num(-0.03)} 0 {num(low - up)} {num(ball)}" size="0.025" class="bone"/>'
             + pad("heelin", -0.02 * x, -0.045, sole)
@@ -278,7 +278,7 @@ class Hitter:
             + pad("ballout", 0.045 * x, ball - 0.02, sole)
             + f'<body name="toes{side}" pos="0 {num(low - up)} {num(ball)}">'
             + self.joint("toe", (-1, 0, 0), side, 0.002)
-            + f'<site name="ball{side}"/><inertial pos="0 0 0.03" mass="{num(fm * 0.2)}" diaginertia="0.0003 0.0003 0.0002"/>'
+            + f'<site name="ball{side}"/><inertial pos="0 0 0.03" mass="{self._mass_text(fm * 0.2)}" diaginertia="0.0003 0.0003 0.0002"/>'
             + f'<geom name="tiptoe{side}" type="capsule" fromto="{num(-0.03)} {num(0.018 - low)} 0.06 {num(0.03)} {num(0.018 - low)} 0.055" size="0.018" class="sole"/>'
             + "</body></body></body></body>"
         )
@@ -287,14 +287,17 @@ class Hitter:
         s, kg = self.scale, self.kg
         waist = at("spine_02", s) - at("pelvis", s)
         neck = at("neck_01", s) - at("spine_02", s)
-        chest_m, waist_m = kg * (MASS["chest"] - 0.04), kg * MASS["waist"]
+        chest_m, waist_m = (
+            kg * (self.mass["chest"] - 2 * BLADE),
+            kg * self.mass["waist"],
+        )
         r = kg / 95 * s * s
         torso = (
             f'<body name="chest" pos="{num(*waist)}">'
             + self.joint("waist_turn", (0, 1, 0), armature=0.01)
             + self.joint("waist_bend", (1, 0, 0), armature=0.01)
             + self.joint("waist_side", (0, 0, 1), armature=0.01)
-            + f'<inertial pos="0 {num(0.2 * s)} 0" mass="{num(chest_m + waist_m * 0.6)}" '
+            + f'<inertial pos="0 {num(0.2 * s)} 0" mass="{self._mass_text(chest_m + waist_m * 0.6)}" '
             f'diaginertia="{num(0.62 * r, 0.34 * r, 0.7 * r)}"/>'
             f'<geom type="ellipsoid" pos="0 {num(0.2 * s)} 0" size="0.17 0.24 0.115" class="bone"/>'
             f'<site name="waist"/><site name="neck" pos="{num(*neck)}"/>'
@@ -302,7 +305,7 @@ class Hitter:
             + self.joint("neck_turn", (0, 1, 0))
             + self.joint("neck_bend", (1, 0, 0))
             + self.joint("neck_side", (0, 0, 1))
-            + f'<inertial pos="0 {num(0.13 * s)} 0.03" mass="{num(kg * MASS["head"])}" diaginertia="{num(0.028 * r, 0.018 * r, 0.029 * r)}"/>'
+            + f'<inertial pos="0 {num(0.13 * s)} 0.03" mass="{self._mass_text(kg * self.mass["head"])}" diaginertia="{num(0.028 * r, 0.018 * r, 0.029 * r)}"/>'
             f'<geom type="ellipsoid" pos="0 {num(0.15 * s)} 0.03" size="0.08 0.12 0.1" class="bone"/></body>'
             + self.arm("_l")
             + self.arm("_r")
@@ -310,7 +313,7 @@ class Hitter:
         )
         pelvis = (
             '<body name="pelvis"><freejoint name="root"/>'
-            f'<inertial pos="0 {num(0.0 * s)} 0" mass="{num(kg * MASS["pelvis"] + waist_m * 0.4)}" '
+            f'<inertial pos="0 {num(0.0 * s)} 0" mass="{self._mass_text(kg * self.mass["pelvis"] + waist_m * 0.4)}" '
             f'diaginertia="{num(0.16 * r, 0.17 * r, 0.18 * r)}"/><site name="pelvis"/>'
             f'<geom type="ellipsoid" pos="0 0.02 0" size="0.16 0.1 0.11" class="bone"/>'
             + torso

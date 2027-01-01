@@ -1,5 +1,15 @@
 # Reproduce the two swing trials
 
+## Anatomy and the control
+
+The offline hitter reads anatomy version 1 from `packages/league/src/teams/anatomy.json`. The 186 cm, 95 kg neutral trial is the reference for the existing fits. Supply the roster's `bulk` and `softness` to `Hitter` for a body-specific mass distribution. Default values preserve the neutral trial. The current fit files do not contain these additional measurements.
+
+Mass moves from the waist to the upper arms and thighs using the game's formula. The hitter models the hand, forearm roll, toes and shoulder blades separately. Count all their masses exactly once. The powered torso puts 40% of the waist at the pelvis. The fall groups half there. The rear arm reverses the signs of the shoulder turn moments. Motion limits, controller gains, active speed response and the old fit's rounded inertias remain specific to the trial.
+
+Run `python -m unittest discover -s scripts/physics/swing-trial` from the root. The integration checks build real MuJoCo models with and without fingers and compare them to the TypeScript model. They do not fit a swing, test the final mesh or approve training.
+
+## Inputs
+
 Use Node 24 with the repository dependencies and a separate Python 3.12 environment with MuJoCo, NumPy and SciPy. The reconstruction used 4.2.0, 2.6.0 and 1.18.1 respectively. Keep outputs outside the repository. Set `SWING_TRIAL_DIR` to a new scratch directory with empty `ref` and `chain` subdirectories. Limit BLAS to one thread per worker. The following examples use shell variables.
 
 ```sh
