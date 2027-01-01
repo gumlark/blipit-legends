@@ -347,7 +347,8 @@ const peopleMeet = (
         trunk: hands.runners?.get(who.id)?.trunk ?? average,
         before: before.get(who) ?? who.along,
         start: were.get(who.id),
-        movingUntil: arrival?.movingUntil ?? arrival?.when,
+        // A batter runs through first. Only actual stops cancel approach velocity.
+        plantAt: arrival?.movingUntil === undefined ? arrival?.when : undefined,
       };
     }),
   ];
@@ -391,7 +392,7 @@ const peopleMeet = (
  * base may turn there, so he is seen on the way to the next one too, as far from the corner as he is.
  */
 const asSeen = (r: RunnerNow): OnTheRun[] => {
-  const [ux, uz] = headingOf(r.along);
+  const [ux, uz] = headingOf(r.along, r.pace < 0);
   const now: OnTheRun = { at: runnerSpot(r), velocity: [ux * r.pace, uz * r.pace] };
   const next = (Math.floor(r.along / LEG) + 1) as Bag;
   if (r.slide || r.pace < 2 || next > 3) return [now];
@@ -504,10 +505,8 @@ const APART = 1;
 const tumble = (r: RunnerNow, ahead?: RunnerNow, behind?: RunnerNow) => {
   const slower = Math.max(0, Math.abs(r.pace) - (0.5 * 9.81) / TICKS);
   r.pace = r.pace < 0 ? -slower : slower;
-  const least = Math.max(
-    r.touched * LEG + (r.along > r.touched * LEG ? 0.02 : 0),
-    behind?.along ?? 0,
-  );
+  const backTo = (r.mustReturn ? r.from : r.touched) * LEG;
+  const least = Math.max(backTo + (r.along > backTo ? 0.02 : 0), behind?.along ?? 0);
   const most = Math.min((r.touched + 1) * LEG - 0.5, ahead?.along ?? Infinity);
   const to = r.along + r.pace / TICKS;
   if (to > least && to < most) r.along = to;

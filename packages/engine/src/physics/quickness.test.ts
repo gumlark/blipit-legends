@@ -10,6 +10,8 @@ describe("how well a player gets his weight going", () => {
     expect(quicknessOf()).toBe(1);
     expect(quicknessOf({ heightCm: 190 })).toBe(1);
     expect(quicknessOf({ weightKg: NaN })).toBe(1);
+    for (const weightKg of [0, -1, -179.31818181818184, -Infinity])
+      expect(quicknessOf({ weightKg })).toBe(1);
     expect(quicknessOf({ weightKg: 89.8, softness: 0.2 })).toBeCloseTo(1, 1);
   });
 

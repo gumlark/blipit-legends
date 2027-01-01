@@ -16,7 +16,7 @@ const [WEIGHT, LEAN] = [89.8, 78.9];
  */
 export const quicknessOf = (fit?: BodyMeasurements): number => {
   const kg = fit?.weightKg;
-  if (!kg || !Number.isFinite(kg)) return 1;
+  if (!kg || kg < 0 || !Number.isFinite(kg)) return 1;
   const softness = fit.softness ?? 0.2;
   const lean = kg * (0.92 - 0.2 * clamp(Number.isFinite(softness) ? softness : 0.2, 0, 0.8));
   return keep(clamp((twoThirds(lean / LEAN) * WEIGHT) / kg, 0.8, 1.2), 3);

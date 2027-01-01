@@ -52,50 +52,55 @@ it.each([0.38, 0.42])("uses the swept approach for fielders passing %f m apart",
   }
 });
 
-it.each([0.397, 0.401])("checks the final stride before a plant, with %f m clearance", (gap) => {
-  const before = 2 * LEG - 0.11;
-  const [x, z] = onPath(before + 0.055);
-  const [ux, uz] = headingOf(before);
-  const f: FielderNow = {
-    id: "SS",
-    spot: "SS",
-    x: x - uz * gap,
-    z: z + ux * gap,
-    vx: 0,
-    vz: 0,
-    speed: 8,
-    arm: 34,
-    ran: 0,
-    busyUntil: 0,
-    lunge: null,
-  };
-  const r: RunnerNow = {
-    id: "R",
-    from: 1,
-    touched: 1,
-    along: 2 * LEG,
-    pace: 8,
-    speed: 8,
-    starts: 0,
-    mustReturn: false,
-    done: null,
-  };
-  const arriving = {
-    who: r,
-    trunk: trunkOf(),
-    before,
-    start: onPath(before),
-    movingUntil: (0.11 / 8) * 50,
-  };
-  const hits = bump(
-    { jostle: (people, seconds) => jostle(R, people, seconds) },
-    [{ who: f, trunk: trunkOf() }, arriving],
-    () => true,
-  );
-  expect(hits.map((h) => h.who.id)).toEqual(gap < 0.4 ? ["SS", "R"] : []);
-  expect(r.along).toBe(2 * LEG);
-  if (gap < 0.4) expect(Math.hypot(f.vx, f.vz)).toBeGreaterThan(0);
-  else expect(r.aside).toBeUndefined();
+it.each([0.11, 0.16])("checks a %f m stride before a plant", (stride) => {
+  for (const gap of [0.397, 0.401]) {
+    const before = 2 * LEG - stride;
+    const [x, z] = onPath(before + stride / 2);
+    const [ux, uz] = headingOf(before);
+    const f: FielderNow = {
+      id: "SS",
+      spot: "SS",
+      x: x - uz * gap,
+      z: z + ux * gap,
+      vx: 0,
+      vz: 0,
+      speed: 8,
+      arm: 34,
+      ran: 0,
+      busyUntil: 0,
+      lunge: null,
+    };
+    const r: RunnerNow = {
+      id: "R",
+      from: 1,
+      touched: 1,
+      along: 2 * LEG,
+      pace: 8,
+      speed: 8,
+      starts: 0,
+      mustReturn: false,
+      done: null,
+    };
+    const arriving = {
+      who: r,
+      trunk: trunkOf(),
+      before,
+      start: onPath(before),
+      plantAt: (stride / 8) * 50,
+    };
+    const hits = bump(
+      { jostle: (people, seconds) => jostle(R, people, seconds) },
+      [{ who: f, trunk: trunkOf() }, arriving],
+      () => true,
+    );
+    expect(hits.map((h) => h.who.id)).toEqual(gap < 0.4 ? ["SS", "R"] : []);
+    expect(r.along).toBe(2 * LEG);
+    if (gap < 0.4) {
+      expect(Math.hypot(f.vx, f.vz)).toBeGreaterThan(0);
+      expect(r.aside!.vx).toBeCloseTo(-f.vx, 4);
+      expect(r.aside!.vz).toBeCloseTo(-f.vz, 4);
+    } else expect(r.aside).toBeUndefined();
+  }
 });
 
 it.each([0.397, 0.401])("moves through first past a fielder %f m to the side", (gap) => {

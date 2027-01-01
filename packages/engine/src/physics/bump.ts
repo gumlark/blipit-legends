@@ -30,8 +30,9 @@ export interface Trunk {
 const [CORE, SOFT, BELLY] = [0.155, 0.045, 0.06];
 
 export const trunkOf = (fit: BodyMeasurements = {}): Trunk => {
-  const size = (fit.heightCm ?? 183) / 183;
-  const mass = fit.weightKg ?? 84;
+  const { heightCm, weightKg } = fit;
+  const size = heightCm && heightCm > 0 && Number.isFinite(heightCm) ? heightCm / 183 : 1;
+  const mass = weightKg && weightKg > 0 && Number.isFinite(weightKg) ? weightKg : 84;
   const width = clamp(Math.sqrt(mass / 84 / size), 0.8 * size, 1.25 * size);
   const softness = fit.softness ?? 0;
   return {
@@ -52,9 +53,13 @@ const HEADINGS = [0, 1, 2, 3].map((leg): GroundSpot => {
   const [from, to] = [onPath(leg * LEG), onPath((leg + 1) * LEG)];
   return [(to[0] - from[0]) / LEG, (to[1] - from[1]) / LEG];
 });
+// On the corner itself, take the leg he is moving onto.
+const legIndex = (along: number, backwards: boolean) =>
+  clamp(backwards ? Math.ceil(along / LEG) - 1 : Math.floor(along / LEG), 0, 3);
+
 /** Which way the base path goes where he is, a metre long. */
-export const headingOf = (along: number): Readonly<GroundSpot> =>
-  HEADINGS[clamp(Math.floor(along / LEG), 0, 3)]!;
+export const headingOf = (along: number, backwards = false): Readonly<GroundSpot> =>
+  HEADINGS[legIndex(along, backwards)]!;
 
 /** Metres between two middles beyond which not even the two widest touch. */
 const FAR = 2;
@@ -80,7 +85,7 @@ const LOOKS = 1;
 /** One tick in which a runner steps around those who play the ball, or gets back to his line. */
 export const sidestep = (r: RunnerNow, inTheWay: readonly FielderNow[]): void => {
   const at = runnerSpot(r);
-  const [ux, uz] = headingOf(r.along);
+  const [ux, uz] = headingOf(r.along, r.pace < 0);
   const way = r.pace < 0 ? -1 : 1;
   const pace = Math.abs(r.pace);
   const next = way > 0 ? (r.touched + 1) * LEG - r.along : r.along - r.touched * LEG;
@@ -115,7 +120,7 @@ export const sidestep = (r: RunnerNow, inTheWay: readonly FielderNow[]): void =>
 
 type Person =
   | { who: FielderNow; trunk: Trunk }
-  | { who: RunnerNow; trunk: Trunk; before: number; start?: GroundSpot; movingUntil?: number };
+  | { who: RunnerNow; trunk: Trunk; before: number; start?: GroundSpot; plantAt?: number };
 /** Somebody who was pushed in this tick, by how many m/s, and who did it. */
 export interface Bump {
   who: FielderNow | RunnerNow;
@@ -141,16 +146,19 @@ export const bump = (
   const wide = people.map(({ trunk }) => trunk.core + trunk.soft);
   // A planted runner still had an approach. Use the measured pre-step
   // position and the portion of the tick spent moving, including a sidestep.
-  const span = people.map((p) =>
-    isRunner(p) && p.start && p.movingUntil ? clamp(p.movingUntil, 0, 1) : 1,
+  const plants = people.map((p) =>
+    isRunner(p) && p.start && p.plantAt !== undefined && p.plantAt > 0
+      ? Math.min(p.plantAt, 1)
+      : undefined,
   );
+  const span = plants.map((plant) => plant ?? 1);
   const motion = people.map((p, i): GroundSpot => {
     if (!isRunner(p)) return [p.who.vx, p.who.vz];
     if (p.start) {
       const scale = TICKS / span[i]!;
       return [(spots[i]![0] - p.start[0]) * scale, (spots[i]![1] - p.start[1]) * scale];
     }
-    const [ux, uz] = headingOf(p.before);
+    const [ux, uz] = headingOf(p.before, p.who.along < p.before || p.who.pace < 0);
     const pace = onBag(p.who) && !crossingFirst(p.who, p.before) ? 0 : p.who.pace;
     return [ux * pace + (p.who.aside?.vx ?? 0), uz * pace + (p.who.aside?.vz ?? 0)];
   });
@@ -210,7 +218,7 @@ export const bump = (
         ...people[g]!.trunk,
         at: starts[k]!,
         velocity: velocities[k]!,
-        ...(span[g]! < 1 && { plant: span[g]! / TICKS }),
+        ...(plants[g] !== undefined && { plant: span[g]! / TICKS }),
         wall: isRunner(people[g]!) ? undefined : wallForContact(spots[g]!, park),
       })),
       1 / TICKS,
@@ -233,16 +241,16 @@ export const bump = (
         return;
       }
       const r = p.who;
-      const [ux, uz] = headingOf(p.before);
+      const leg = legIndex(p.before, r.along < p.before || r.pace < 0);
+      const [ux, uz] = HEADINGS[leg]!;
       const through = crossingFirst(r, p.before);
       const stopped = onBag(r) && !through;
       // Keep a credited first without snapping the runner to the centre.
       // The offset records displacement from that stride, including a shove.
       if (!stopped && !through) {
-        const leg = Math.floor(p.before / LEG) * LEG;
         const gone = (at[0] - starts[k]![0]) * ux + (at[1] - starts[k]![1]) * uz;
         const backTo = r.mustReturn ? r.from : r.touched;
-        r.along = clamp(p.before + gone, Math.max(leg, backTo * LEG), leg + LEG - 0.001);
+        r.along = clamp(p.before + gone, Math.max(leg, backTo) * LEG, (leg + 1) * LEG - 0.001);
       }
       // Forward motion goes into pace once. Only the residual velocity
       // should carry over to the next sidestep.

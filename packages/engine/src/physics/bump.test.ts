@@ -30,6 +30,8 @@ const beside = (along: number, off: number) => {
 
 describe("somebody's trunk", () => {
   it("keeps a damaged body estimate out of the collision solver", () => {
+    for (const invalid of [-179.31818181818184, 0, NaN, Infinity])
+      expect(trunkOf({ weightKg: invalid, heightCm: invalid })).toEqual(trunkOf());
     expect(trunkOf({ weightKg: 87, softness: NaN })).toEqual(trunkOf({ weightKg: 87 }));
   });
   it("is wider for a heavy player, and softer for a soft one", () => {
@@ -81,7 +83,7 @@ describe("a runner and a fielder who meet", () => {
       physics,
       [
         { who: f, trunk: trunkOf() },
-        { who: r, trunk: trunkOf(), before, start, movingUntil: 0.5 },
+        { who: r, trunk: trunkOf(), before, start, plantAt: 0.5 },
       ],
       () => true,
     );
@@ -126,31 +128,36 @@ describe("a runner and a fielder who meet", () => {
     },
   );
 
-  it("keeps the retouch destination below a retreating runner after a shove", () => {
-    const before = 1.8 * LEG;
-    const r = { ...runner(before - 0.12), mustReturn: true, touched: 2 as const, pace: -6 };
-    const homeward = onPath(before - 0.118);
-    const f = beside(before, 0.1);
-    const solve: Pick<BatPhysics, "jostle"> = {
-      jostle: () => [
-        { at: [f.x, f.z], velocity: [0, 0], by: 1 },
-        { at: [...homeward], velocity: [3, 3], by: 0 },
-      ],
-    };
-    bump(
-      solve,
-      [
-        { who: f, trunk: trunkOf() },
-        { who: r, trunk: trunkOf(), before },
-      ],
-      () => false,
-    );
-    expect(r.along).toBeCloseTo(before - 0.118, 7);
-    expect(r.aside!.x).toBeCloseTo(0, 7);
-    expect(r.aside!.z).toBeCloseTo(0, 7);
-    expect(r.touched).toBe(2);
-    expect(r.mustReturn).toBe(true);
-  });
+  it.each([1.8, 2])(
+    "keeps a retreat from %f legs on the path back to first after a shove",
+    (legs) => {
+      const before = legs * LEG;
+      const r = { ...runner(before - 0.12), mustReturn: true, touched: 2 as const, pace: -6 };
+      const homeward = onPath(before - 0.118);
+      const f = beside(before, 0.1);
+      const solve: Pick<BatPhysics, "jostle"> = {
+        jostle: () => [
+          { at: [f.x, f.z], velocity: [0, 0], by: 1 },
+          { at: [...homeward], velocity: [3, 3], by: 0 },
+        ],
+      };
+      bump(
+        solve,
+        [
+          { who: f, trunk: trunkOf() },
+          { who: r, trunk: trunkOf(), before },
+        ],
+        () => false,
+      );
+      expect(r.along).toBeCloseTo(before - 0.118, 7);
+      expect(r.pace).toBeCloseTo(-3 * Math.SQRT2, 7);
+      expect(Math.hypot(r.aside!.vx, r.aside!.vz)).toBeLessThan(1e-7);
+      expect(r.aside!.x).toBeCloseTo(0, 7);
+      expect(r.aside!.z).toBeCloseTo(0, 7);
+      expect(r.touched).toBe(2);
+      expect(r.mustReturn).toBe(true);
+    },
+  );
   it("nothing happens to those who don't touch", () => {
     const [r, f] = [runner(), beside(35.35, 0.6)];
     const people = [

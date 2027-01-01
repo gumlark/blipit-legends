@@ -229,6 +229,26 @@ describe("a runner knocked down between first and second", () => {
     return play;
   };
 
+  it("skids back toward first after a knockdown on a required return from second", () => {
+    const play = fallen();
+    const r = play.runners[0]!;
+    r.touched = 2;
+    r.mustReturn = true;
+    r.pace = -6;
+    const before = r.along;
+    step(play);
+    expect(r.along).toBeLessThan(before - 0.11);
+    expect(r.pace).toBeLessThan(-5.8);
+    expect(r.mustReturn).toBe(true);
+    expect(r.touched).toBe(2);
+    expect(play.reached).toEqual([]);
+    r.along = LEG + 0.03;
+    step(play);
+    expect(r.pace).toBe(0);
+    expect(r.along).toBeGreaterThan(LEG);
+    expect(play.reached).toEqual([]);
+  });
+
   it("does not apply another upright shove before the runner stands", () => {
     const collide = (standing: boolean) => {
       const play = fallen();
