@@ -49,6 +49,8 @@ The steps are in `src/steps/pitch.ts` and `src/steps/advance.ts`.
 
 For physical pitches the hitter sees the ball at release and again at 75 and 150 ms. `projectPitch` in `src/physics/pitchRead.ts` fits a quadratic to the three observed positions. The result supplies the estimated clock (`readTime`) for both a human prompt and the computer batter. A later look can refine the computer batter’s aim until 225 ms after release or 150 ms before the predicted contact, whichever comes first. The manual swing keeps its chosen aim and time. Physical contact and the umpire use the original trajectory.
 
+Once the computer hitter commits, the last look moves the multiplier on the location error 18% toward the typical value of one. The pitch factor then accounts for how easy it is to follow. The hitter keeps most of the advantage of a good read. Splitters retain their original drop, initial uncertainty and timing error without a second location penalty. The weight is a modeling choice. See the [controlled contact comparison](../../../docs/closer-to-the-majors.md#isolating-the-late-read).
+
 The observation windows approximate [early trajectory recognition](https://www.sciencedirect.com/science/article/abs/pii/S1469029217306775) and [the time needed for a batting response](https://pmc.ncbi.nlm.nih.gov/articles/PMC4743964/). The 75 ms spacing is a modeling choice. Individual hitters still differ in their location and timing errors. Old saved deliveries without `readTime` retain their original clock.
 
 Each kind has its own row in the tables at the top of the file: how fast it is, how much higher it looks than it ends up (a sinker is beaten into the ground for that reason), how hard it is to read, and how hard to time.

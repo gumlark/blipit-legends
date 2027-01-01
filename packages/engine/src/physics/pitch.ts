@@ -95,11 +95,14 @@ const TRACKING: Record<PitchKind, number> = {
   slider: 1.02,
   curveball: 1,
   changeup: 1.02,
-  splitter: 1.08,
+  splitter: 1,
 };
 
+// The hitter has already committed. A final glimpse can adjust the first read,
+// but the hitter who read it well should keep most of that advantage.
+const LATE_ADJUSTMENT = 0.18;
 export const residualRead = (kind: PitchKind, error: number) =>
-  TRACKING[kind] * (0.82 + 0.18 * error);
+  TRACKING[kind] * (error + LATE_ADJUSTMENT * (1 - error));
 
 export const throwPitch = (
   plan: PitchPlan,
