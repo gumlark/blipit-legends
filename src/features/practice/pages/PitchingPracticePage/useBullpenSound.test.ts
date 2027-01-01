@@ -10,7 +10,7 @@ import { useBullpenSound } from "./useBullpenSound";
 
 vi.mock("@blipit/broadcast/components/settings", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@blipit/broadcast/components/settings")>()),
-  useBroadcastSettings: vi.fn(),
+  useBroadcastSettings: vi.fn<typeof useBroadcastSettings>(),
 }));
 const settings = {
   ...DEFAULT_BROADCAST_SETTINGS,

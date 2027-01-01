@@ -3,16 +3,20 @@ import type { PlayScript } from "@blipit/broadcast/timeline/playScript";
 import type { PracticePitch } from "@feat/gameplay/engineAdapter/practice";
 import { expect, it, vi } from "vitest";
 
+import { middlePitch } from "@test/helpers/pitchingPractice";
+
 import { delivery, framing } from "./delivery";
 
-vi.mock("@blipit/broadcast/timeline/buildScript", () => ({ buildPlayScript: vi.fn() }));
+vi.mock("@blipit/broadcast/timeline/buildScript", () => ({
+  buildPlayScript: vi.fn<typeof buildPlayScript>(),
+}));
 
 it.each([true, false])(
   "keeps the recorded pitch intact when building the scene with hitter %s",
   (hitter) => {
     const event = { recorded: { call: "hitBatter" } } as ReturnType<PracticePitch["answer"]>;
     const answer = vi.fn<PracticePitch["answer"]>().mockReturnValue(event);
-    const flight = { arrives: 0.4 } as PracticePitch["flight"];
+    const { flight } = middlePitch("slider");
     const actors = ["P", "C", "batter", "SS"].map((role) => ({ role })) as PlayScript["actors"];
     const play = { actors, thrownAt: 1, duration: hitter ? 2 : 1.3 } as PlayScript;
     vi.mocked(buildPlayScript).mockReturnValue(play);

@@ -16,16 +16,28 @@ import PitchingPracticePage from ".";
 import type Bullpen from "./Bullpen";
 
 vi.mock("@blipit/broadcast/components/BroadcastGate/useSavedLooks", () => ({
-  useSavedLooks: () => ({}),
+  useSavedLooks: vi.fn<
+    typeof import("@blipit/broadcast/components/BroadcastGate/useSavedLooks").useSavedLooks
+  >(() => ({})),
 }));
-vi.mock("@blipit/broadcast/support", () => ({ broadcastSupport: vi.fn(() => null) }));
-vi.mock("@shared/hooks/useMediaQuery", () => ({ useMediaQuery: () => true }));
+vi.mock("@blipit/broadcast/support", () => ({
+  broadcastSupport: vi.fn<typeof broadcastSupport>(() => null),
+}));
+vi.mock("@shared/hooks/useMediaQuery", () => ({
+  useMediaQuery: vi.fn<typeof import("@shared/hooks/useMediaQuery").useMediaQuery>(() => true),
+}));
 vi.mock("@shared/components/PlayerStage/usePlayerReport", () => ({
-  usePlayerReport: () => vi.fn(),
+  usePlayerReport: vi.fn<
+    typeof import("@shared/components/PlayerStage/usePlayerReport").usePlayerReport
+  >(() => vi.fn()),
 }));
-vi.mock("@shared/hooks/useCustomTeams", () => ({ useCustomTeams: vi.fn() }));
-vi.mock("@shared/utils/rng", () => ({ generateFreshSeed: () => 123 }));
-vi.mock("@feat/gameplay/engineAdapter/physics", () => ({ loadGamePhysics: vi.fn() }));
+vi.mock("@shared/hooks/useCustomTeams", () => ({ useCustomTeams: vi.fn<typeof useCustomTeams>() }));
+vi.mock("@shared/utils/rng", () => ({
+  generateFreshSeed: vi.fn<typeof import("@shared/utils/rng").generateFreshSeed>(() => 123),
+}));
+vi.mock("@feat/gameplay/engineAdapter/physics", () => ({
+  loadGamePhysics: vi.fn<typeof loadGamePhysics>(),
+}));
 vi.mock("@feat/gameplay/engineAdapter/practice", () => ({
   practiceGame: vi.fn<typeof import("@feat/gameplay/engineAdapter/practice").practiceGame>(
     (view) => ({ view, pitcher: "test", kinds: ["slider"], pitch: vi.fn() }),
@@ -36,9 +48,15 @@ vi.mock("../../utils/matchup", () => ({
   looksOfBoth: vi.fn<typeof import("../../utils/matchup").looksOfBoth>(() => ({})),
 }));
 vi.mock("@shared/components/PageLayout/PageContainer", () => ({
-  default: ({ children }: React.PropsWithChildren) => <>{children}</>,
+  default: ({
+    children,
+  }: React.ComponentProps<
+    typeof import("@shared/components/PageLayout/PageContainer").default
+  >) => <>{children}</>,
 }));
-vi.mock("@shared/components/Icon", () => ({ default: () => null }));
+vi.mock("@shared/components/Icon", () => ({
+  default: vi.fn<typeof import("@shared/components/Icon").default>(() => <span />),
+}));
 vi.mock("../../components/TeamPicker", () => ({
   default: ({ teams, onTeam }: React.ComponentProps<typeof TeamPicker>) => (
     <button type="button" onClick={() => onTeam(teams[1]!.id)}>
@@ -46,7 +64,9 @@ vi.mock("../../components/TeamPicker", () => ({
     </button>
   ),
 }));
-vi.mock("@shared/components/PlayerStage/PlayerSide", () => ({ default: () => null }));
+vi.mock("@shared/components/PlayerStage/PlayerSide", () => ({
+  default: vi.fn<typeof import("@shared/components/PlayerStage/PlayerSide").default>(() => null),
+}));
 vi.mock("../../components/BatterStage", () => ({
   default: ({ batters, pitching, onChoose }: React.ComponentProps<typeof BatterStage>) => (
     <button

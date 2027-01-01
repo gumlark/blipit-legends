@@ -25,17 +25,21 @@ vi.mock("./useDelivery", async () => {
   return { useDelivery: instantDelivery(cancelMotion) };
 });
 vi.mock("@blipit/broadcast/components/BroadcastGate/useSavedLooks", () => ({
-  useSavedLooks: () => ({}),
+  useSavedLooks: vi.fn<
+    typeof import("@blipit/broadcast/components/BroadcastGate/useSavedLooks").useSavedLooks
+  >(() => ({})),
 }));
-vi.mock("@shared/hooks/useMediaQuery", () => ({ useMediaQuery: () => true }));
+vi.mock("@shared/hooks/useMediaQuery", () => ({
+  useMediaQuery: vi.fn<typeof import("@shared/hooks/useMediaQuery").useMediaQuery>(() => true),
+}));
 vi.mock("@blipit/broadcast/support", () => ({
-  canRun3D: () => false,
-  broadcastSupport: () => null,
+  canRun3D: vi.fn<typeof import("@blipit/broadcast/support").canRun3D>(() => false),
+  broadcastSupport: vi.fn<typeof import("@blipit/broadcast/support").broadcastSupport>(() => null),
 }));
-vi.mock("@shared/hooks/useCustomTeams", () => ({ useCustomTeams: vi.fn() }));
+vi.mock("@shared/hooks/useCustomTeams", () => ({ useCustomTeams: vi.fn<typeof useCustomTeams>() }));
 vi.mock("@shared/utils/analytics", async (load) => ({
-  ...(await load<object>()),
-  sendEvent: vi.fn(),
+  ...(await load<typeof import("@shared/utils/analytics")>()),
+  sendEvent: vi.fn<typeof sendEvent>(),
 }));
 
 it("throws from a custom roster, keeps the hitter optional and reports only new counts", async () => {
@@ -51,9 +55,15 @@ it("throws from a custom roster, keeps the hitter optional and reports only new 
     pitcherId,
   });
   expect(state.rosterPitchers[1][0]).toBe(pitcherId);
-  vi.mocked(useCustomTeams).mockReturnValue({ teams, loading: false, failed: false } as ReturnType<
-    typeof useCustomTeams
-  >);
+  vi.mocked(useCustomTeams).mockReturnValue({
+    teams,
+    loading: false,
+    failed: false,
+    createTeam: vi.fn(),
+    updateTeam: vi.fn(),
+    deleteTeam: vi.fn(),
+    refresh: vi.fn(),
+  });
   const view = render(
     <ThemeProvider theme={theme}>
       <MemoryRouter>

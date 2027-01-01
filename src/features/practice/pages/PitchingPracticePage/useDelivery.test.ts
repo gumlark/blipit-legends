@@ -1,11 +1,16 @@
+import {
+  DEFAULT_BROADCAST_SETTINGS,
+  useBroadcastSettings,
+} from "@blipit/broadcast/components/settings";
 import { useLastingScene } from "@blipit/broadcast/hooks/useLastingScene";
 import type { BroadcastScene, CameraView } from "@blipit/broadcast/renderer/scene/BroadcastScene";
 import type { PlayScript } from "@blipit/broadcast/timeline/playScript";
-import type { PracticeGame, PracticePitch } from "@feat/gameplay/engineAdapter/practice";
+import { createFreshGameState } from "@feat/gameplay/context/initialState";
+import type { PracticeGame } from "@feat/gameplay/engineAdapter/practice";
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 
-import { practiceAudio } from "@test/helpers/pitchingPractice";
+import { middlePitch, practiceAudio } from "@test/helpers/pitchingPractice";
 
 import { useDelivery } from "./useDelivery";
 
@@ -13,12 +18,14 @@ const sound = { current: practiceAudio() };
 vi.mock("./useBullpenSound", (): typeof import("./useBullpenSound") => ({
   useBullpenSound: () => sound,
 }));
-vi.mock("@blipit/broadcast/hooks/useLastingScene", () => ({ useLastingScene: vi.fn() }));
-vi.mock("@blipit/broadcast/components/settings", () => ({
-  useBroadcastSettings: () => [{ motion: "normal", quality: "auto" }],
+vi.mock("@blipit/broadcast/hooks/useLastingScene", () => ({
+  useLastingScene: vi.fn<typeof useLastingScene>(),
 }));
-vi.mock("@blipit/broadcast/renderer/scene/dirt", () => ({ Laundry: class {} }));
-vi.mock("@blipit/broadcast/renderer/scene/teamLooks", () => ({ teamLooks: () => [] }));
+vi.mock("@blipit/broadcast/components/settings", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@blipit/broadcast/components/settings")>()),
+  useBroadcastSettings: vi.fn<typeof useBroadcastSettings>(),
+}));
+vi.mock("@blipit/broadcast/renderer/scene/dirt");
 const camera = vi.hoisted(() => {
   const view: CameraView = { at: [-1, 2, -37], to: [0, 1, 0], fov: 8, shift: -0.08 };
   const read = vi.fn<ReturnType<typeof import("./delivery").framing>["view"]>(() => view);
@@ -55,20 +62,29 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-function open(reduce: boolean) {
+function open(reduce: boolean, motion = DEFAULT_BROADCAST_SETTINGS.motion) {
+  vi.mocked(useBroadcastSettings).mockReturnValue([
+    { ...DEFAULT_BROADCAST_SETTINGS, motion },
+    vi.fn(),
+  ]);
   const canvas = document.createElement("canvas");
   Object.defineProperties(canvas, { clientWidth: { value: 640 }, clientHeight: { value: 480 } });
   const scene = {
-    stats: () => ({ quality: "low" }),
+    manualLow: false,
+    stats: () => ({ quality: "low" as const, calls: 0, triangles: 0, ratio: 1 }),
     drawingSize: () => null,
-    resize: vi.fn(),
-    prepare: vi.fn(),
+    resize: vi.fn<BroadcastScene["resize"]>(),
+    prepare: vi.fn<BroadcastScene["prepare"]>().mockReturnValue(false),
     render: vi.fn<BroadcastScene["render"]>(),
-    measure: vi.fn(),
+    measure: vi.fn<BroadcastScene["measure"]>(),
   };
+  const picture: Pick<BroadcastScene, keyof typeof scene> = scene;
   vi.mocked(useLastingScene).mockReturnValue({
-    status: { phase: "ready", canvas, scene },
-  } as unknown as ReturnType<typeof useLastingScene>);
+    status: { phase: "ready", canvas, scene: picture as BroadcastScene },
+    tryAgain: vi.fn(),
+    isAway: false,
+    wasShown: true,
+  });
   const disconnect = vi.fn();
   vi.stubGlobal(
     "ResizeObserver",
@@ -88,18 +104,20 @@ function open(reduce: boolean) {
       now += 110;
       callback(now);
     });
-  const game = {
+  const ball = middlePitch("slider");
+  const game: PracticeGame = {
+    pitcher: "pitcher",
     kinds: ["slider"],
-    pitch: vi.fn(),
-    view: { teams: ["away", "home"] },
-  } as unknown as PracticeGame;
+    pitch: vi.fn<PracticeGame["pitch"]>().mockReturnValue(ball),
+    view: createFreshGameState(["away", "home"]),
+  };
   const options = { game, saved: { home: {} }, hitter: true, height: 183, reduce };
   const { result, unmount, rerender } = renderHook(
     (paused: boolean) => useDelivery({ ...options, paused }),
     { initialProps: false },
   );
   const done = vi.fn();
-  const pitch = () => act(() => result.current.play({} as PracticePitch, done));
+  const pitch = () => act(() => result.current.play(ball, done));
   return { canvas, scene, result, frame, pitch, done, unmount, disconnect, rerender };
 }
 
@@ -129,7 +147,8 @@ it("waits for the live canvas and the catch before unlocking the next throw", ()
 });
 
 it("recovers a failed draw and keeps the mound camera through a reduced-motion pitch", () => {
-  const { canvas, scene, result, frame, pitch, done } = open(true);
+  const { canvas, scene, result, frame, pitch, done } = open(false, "reduce");
+  expect(result.current.reducedMotion).toBe(true);
   scene.render.mockImplementationOnce(() => {
     throw Error("graphics unavailable");
   });

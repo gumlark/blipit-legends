@@ -1,6 +1,13 @@
 import type { StadiumAudio } from "@blipit/broadcast/audio/types";
+import type { PracticePitch } from "@feat/gameplay/engineAdapter/practice";
 import type { useDelivery } from "@feat/practice/pages/PitchingPracticePage/useDelivery";
 import { vi } from "vitest";
+
+/** A pitch down the middle, with no simulation or script building. */
+export const middlePitch = (kind: PracticePitch["flight"]["kind"]): PracticePitch => ({
+  flight: { kind, speed: 38, arrives: 0.4, spot: { x: 0, y: 0 }, seen: { x: 0, y: 0 } },
+  answer: vi.fn<PracticePitch["answer"]>(),
+});
 
 /** Finish a delivery immediately, without loading a graphics context. */
 export const instantDelivery = (cancel: () => void): typeof useDelivery => {

@@ -1,10 +1,12 @@
+import { createFreshGameState } from "@feat/gameplay/context/initialState";
 import type { PracticeGame } from "@feat/gameplay/engineAdapter/practice";
 import { theme } from "@shared/theme";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { ThemeProvider } from "styled-components";
 import { expect, it, vi } from "vitest";
 
-import type { TeamPlayer } from "@storage/types";
+import { makePlayer } from "@test/helpers/customTeams";
+import { middlePitch } from "@test/helpers/pitchingPractice";
 
 import type { PracticeReport } from "../../utils/practiceReport";
 import Bullpen from "./Bullpen";
@@ -56,16 +58,13 @@ vi.mock("./Lane", () => ({
 }));
 
 it("limits choices to the arsenal, rewards actual hits and cancels interrupted input", () => {
-  const pitch = vi
-    .fn<PracticeGame["pitch"]>()
-    .mockReturnValue({ flight: { spot: { x: 0, y: 0 } } } as ReturnType<PracticeGame["pitch"]>);
-  const game = {
-    kinds: ["sinker", "curveball"],
-    pitch,
-    view: { lineupOrder: [["batter"]], handednessByTeam: [{ batter: "S" }] },
-  } as unknown as PracticeGame;
-  const hitter = { id: "batter", name: "Switch", handedness: "S" } as TeamPlayer;
-  const pitcher = { name: "Pitcher" } as TeamPlayer;
+  const pitch = vi.fn<PracticeGame["pitch"]>((_number, call) => middlePitch(call.kind));
+  const view = createFreshGameState(["away", "home"]);
+  view.lineupOrder[0] = ["batter"];
+  view.handednessByTeam[0] = { batter: "S" };
+  const game: PracticeGame = { pitcher: "pitcher", kinds: ["sinker", "curveball"], pitch, view };
+  const hitter = makePlayer({ id: "batter", name: "Switch", handedness: "S" });
+  const pitcher = makePlayer({ id: "pitcher", name: "Pitcher", role: "pitcher" });
   render(
     <ThemeProvider theme={theme}>
       <Bullpen saved={{}} game={game} pitcher={pitcher} hitter={hitter} leave={vi.fn()} />
@@ -115,17 +114,23 @@ vi.mock("./Session", () => ({
 }));
 it("aims away from the practice hitter when an older roster has no batting side", () => {
   // The lineup copy bats left while the original ID would bat right.
-  const game = {
+  const view = createFreshGameState(["away", "home"]);
+  view.lineupOrder[0] = ["legacy~2"];
+  const hitter = makePlayer({ id: "legacy", name: "Legacy" });
+  Reflect.deleteProperty(hitter, "handedness");
+  const game: PracticeGame = {
+    pitcher: "pitcher",
     kinds: ["sinker"],
-    view: { lineupOrder: [["legacy~2"]], handednessByTeam: [{}] },
-  } as unknown as PracticeGame;
+    pitch: vi.fn<PracticeGame["pitch"]>(),
+    view,
+  };
   render(
     <ThemeProvider theme={theme}>
       <Bullpen
         saved={{}}
         game={game}
-        pitcher={{ name: "Pitcher" } as TeamPlayer}
-        hitter={{ id: "legacy", name: "Legacy" } as TeamPlayer}
+        pitcher={makePlayer({ id: "pitcher", name: "Pitcher", role: "pitcher" })}
+        hitter={hitter}
         leave={vi.fn()}
       />
     </ThemeProvider>,
