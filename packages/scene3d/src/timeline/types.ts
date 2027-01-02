@@ -64,6 +64,8 @@ export interface ActorSegment {
   motion: MotionName;
   /** A head-first return to a base may need a shorter fall or a quicker recovery. */
   returnDive?: { fall: number; rise: number };
+  /** Keep the arm placement used when fitting an archived batter's return. */
+  keepReturnArm?: boolean;
   /** Finish a dive at the recorded stand. The catch keeps its original local time. */
   recovery?: { after: number; rate: number };
   /** Motion-local time at `t0`. */

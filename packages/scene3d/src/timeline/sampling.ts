@@ -973,12 +973,15 @@ export const bottomHand = ({ segments }: ActorTrack): Side =>
 
 /** What a motion looks like on someone who holds a bat, if it does not say so itself. */
 const withBatOf = (track: ActorTrack, t: number) => {
-  if (!holdsBat(track, t)) return (pose: BodyPose): BodyPose => pose;
+  const holding = holdsBat(track, t);
   const side = bottomHand(track);
-  return (pose: BodyPose, { motion }: ActorSegment): BodyPose => {
-    if (pose.batDir) return pose;
+  return (pose: BodyPose, { motion, keepReturnArm }: ActorSegment): BodyPose => {
+    if (pose.batDir || (!holding && !keepReturnArm)) return pose;
     const carried = placeBatArm(pose, side, RUNS.has(motion) ? "tucked" : "hanging");
-    return { ...carried, batDir: batInFist(carried, side, CARRIED_BAT) };
+    const equipped = { ...carried, batDir: batInFist(carried, side, CARRIED_BAT) };
+    // Keep the fitted arm in the slide itself, so both transitions blend
+    // naturally with their empty-handed neighbours. No prop or grip change.
+    return holding ? equipped : { ...closeOnBat(equipped, side), batDir: null };
   };
 };
 

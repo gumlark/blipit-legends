@@ -28,6 +28,7 @@ import type { LiveBall } from "./inPlay";
 import {
   bagOf,
   CLOSE,
+  dropBat,
   leaveBox,
   MOVES_IN,
   OUT_OF_BOX,
@@ -417,7 +418,7 @@ export const runAsRecorded = (
         };
       });
       follow(runner, route, {
-        from: contactAt + 0.2,
+        from,
         until: start,
         pace: FASTEST,
         spot: turn?.at,
@@ -432,6 +433,14 @@ export const runAsRecorded = (
       finish: "slide",
       recordedSlide: { track, zero: contactAt },
     });
+    // The recorded route includes leaving the box. Schedule the release
+    // after fitting the slide so the bat change cannot move the original path.
+    if (!restart && move.from === "batter") {
+      const hitter = draft.get("batter").track;
+      const slide = hitter.segments.findLast((s) => s.motion === "slide_head");
+      if (track.kind === "head" && slide) slide.keepReturnArm = true;
+      dropBat(live);
+    }
     return track.retouch === undefined ? arrive : clock(track.retouch);
   };
 
