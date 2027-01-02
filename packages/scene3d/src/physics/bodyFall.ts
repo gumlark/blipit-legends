@@ -65,7 +65,7 @@ export const KEPT = 60;
 const STEPS = 4;
 const GRAVITY = 9.81;
 /** Radius of each capsule in metres for the reference build. */
-const RADII = {
+export const RADII = {
   pelvis: 0.115,
   chest: 0.13,
   head: 0.095,

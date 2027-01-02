@@ -47,7 +47,10 @@ export interface Clothed {
   glove: "none" | GloveKind;
   throws: "L" | "R";
 }
-const wearOn = ({ glove, throws }: Clothed, side: Side): HandWear =>
+export const wearOn = (
+  { glove, throws }: Pick<Clothed, "glove" | "throws">,
+  side: Side,
+): HandWear =>
   glove === "none" || (side === "l") !== (throws === "R")
     ? "bare"
     : glove === "field"

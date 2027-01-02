@@ -71,8 +71,9 @@ import {
 } from "../motion/vec";
 import { letBodyFall } from "../physics/bodyFall";
 import { flightPosition } from "./ballistics";
+import { supportFall } from "./fallSupport";
 import { knockAt } from "./knock";
-import { knockedDown, planFall } from "./knockedDown";
+import { fallSupport, knockedDown, planFall } from "./knockedDown";
 import { blendPoses, movePose } from "./poseBlend";
 import { loadStance } from "./stance";
 import { startedRapier } from "./startedRapier";
@@ -1929,7 +1930,23 @@ export const sampleActor = (track: ActorTrack, t: number): ActorFrame => {
   const down = track.knockedDown?.findLast((one) => t >= one.t);
   if (down) {
     const actor = { rootAt: (when: number) => sampleRoot(track, when), size: scale };
-    pose = knockedDown(down, actor, { t, pose });
+    const fallen = knockedDown(down, actor, { t, pose });
+    if (fallen !== pose) {
+      const { settle, hands } = fallSupport(down, t);
+
+      const bag = BAGS.slice(0, 3).find(
+        ([x, z]) => Math.hypot(root.at[0] - x, root.at[1] - z) < 2 * scale,
+      );
+      const floor = (at: Vec3) => {
+        if (!bag) return 0;
+        const [x, , z] = toWorld(root, scale, at);
+        const inside = BAG_HALF - (Math.abs(x - bag[0]) + Math.abs(z - bag[1])) / Math.SQRT2;
+        return (
+          (BAG_TOP / scale) * smooth(clamp01((inside - BAG_EDGE[0]) / (BAG_EDGE[1] - BAG_EDGE[0])))
+        );
+      };
+      pose = supportFall(fallen, settle, hands, { glove: track.equipment.glove, throws }, floor);
+    }
   }
   const onBall = graspAt(track, t);
   const holding = { hasBat: holdsBat(track, t), onBall, grip: gripAt(track, t) };
