@@ -1,4 +1,6 @@
-import { sampleActor, sampleRoot } from "@blipit/scene3d/timeline/sampling";
+import { BAG_HALF, BAG_HEIGHT, bagInset, THIRD } from "@blipit/scene3d/field/geometry";
+import { solePoint } from "@blipit/scene3d/motion/reach";
+import { sampleActor, sampleRoot, toWorld } from "@blipit/scene3d/timeline/sampling";
 import type { ActorTrack } from "@blipit/scene3d/timeline/types";
 import { beforeAll, describe, expect, it } from "vitest";
 
@@ -54,6 +56,48 @@ describe("a runner and a fielder who run into each other", () => {
       expect(sampleActor(track, t + 0.8).pose.pelvis[1]).toBeLessThan(0.4);
       expect(sampleActor(track, until + 0.4).pose.pelvis[1]).toBeGreaterThan(0.75);
     }
+  });
+
+  it("follows the recorded turn after getting up before scoring", () => {
+    const { event } = script;
+    const recorded = "recorded" in event ? event.recorded : undefined;
+    const runner = fallen.find((track) => track.role === "runner_2")!;
+    const [{ t, until }] = runner.knockedDown!;
+    const fall = recorded!.steps.find((s) => s.type === "fell" && s.who === runner.playerId);
+    if (fall?.type !== "fell") throw Error("Missing runner fall");
+    const zero = t - fall.tick / 50;
+    const touches = recorded!.steps.flatMap((s) =>
+      s.type === "touched" && s.runner === runner.playerId ? [[s.bag, s.tick]] : [],
+    );
+    expect(touches).toEqual([
+      [3, 300],
+      [4, 478],
+    ]);
+    const way = wayOf(recorded!.track!, runner.playerId, zero);
+    expect(sampleRoot(runner, until).speed).toBeLessThan(1);
+    expect(sampleRoot(runner, until).yaw).toBeCloseTo(sampleRoot(runner, t).yaw);
+    for (const stop of way) {
+      if (stop.t < until || stop.t > zero + 478 / 50) continue;
+      const [x, z] = sampleRoot(runner, stop.t).at;
+      expect(Math.hypot(x - stop.at[0], z - stop.at[1]), `at ${stop.t - zero}s`).toBeLessThan(0.15);
+    }
+    const feetAt = (tick: number) => {
+      const { root, pose, scale } = sampleActor(runner, zero + tick / 50);
+      return (["l", "r"] as const).map((side) => toWorld(root, scale, solePoint(pose, side)));
+    };
+    const onThird = feetAt(300).some(([x, y, z]) => {
+      const dx = x - THIRD[0] - bagInset(3);
+      return (
+        Math.abs(dx) + Math.abs(z - THIRD[1]) <= BAG_HALF * Math.SQRT2 &&
+        Math.abs(y - BAG_HEIGHT) < 0.01
+      );
+    });
+    expect(onThird).toBe(true);
+    expect(feetAt(478).some(([x, y, z]) => Math.hypot(x, z) < 0.2 && Math.abs(y) < 0.01)).toBe(
+      true,
+    );
+    const [x, z] = sampleRoot(runner, zero + 478 / 50).at;
+    expect(Math.hypot(x, z)).toBeLessThan(0.15);
   });
 
   it("don't get there faster than anybody runs", () => {

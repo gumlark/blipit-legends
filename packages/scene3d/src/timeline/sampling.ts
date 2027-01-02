@@ -1622,7 +1622,7 @@ const stepOntoBag = (track: ActorTrack, root: Root, pose: BodyPose, t: number): 
     const stride = bodyAt(track, touch);
     const side = solePoint(stride, "l")[2] > solePoint(stride, "r")[2] ? "l" : "r";
     const departure = track.segments.find((seg) => seg.t0 > touch && isLocomotion(seg.motion));
-    landing = { side, leaves: departure?.t0 ?? Infinity };
+    landing = { side, leaves: plant.through ? touch + swing : (departure?.t0 ?? Infinity) };
     landings.set(track, landing);
   }
   const { side, leaves } = landing;
