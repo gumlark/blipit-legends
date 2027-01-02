@@ -6,6 +6,7 @@ import { jointsOf } from "../motion/solver";
 import type { BodyPose } from "../motion/types";
 import { smooth } from "../motion/vec";
 import { KEPT, type Knocked } from "../physics/bodyFall";
+import { nearbyPads } from "./fallPadding";
 import { blendPoses, movePose, rollOver, sampleFall } from "./poseBlend";
 import type { Root } from "./sampling";
 import type { KnockedDown } from "./types";
@@ -63,6 +64,7 @@ export const planFall = (solve: SolveFall, down: KnockedDown, actor: Actor): voi
   const turn = around(rootAt(earlier).yaw - start.yaw);
   const before = movePose(poseAt(earlier), 0, 0, turn);
   down.frames = solve({
+    pads: nearbyPads(start, size),
     poses: [before, poseAt(t)],
     body: actor.body,
     apart: APART,

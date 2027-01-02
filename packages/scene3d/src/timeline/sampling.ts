@@ -71,6 +71,7 @@ import {
 } from "../motion/vec";
 import { letBodyFall } from "../physics/bodyFall";
 import { flightPosition } from "./ballistics";
+import { clearPadding } from "./fallPadding";
 import { supportFall } from "./fallSupport";
 import { knockAt } from "./knock";
 import { fallSupport, knockedDown, planFall } from "./knockedDown";
@@ -1946,6 +1947,7 @@ export const sampleActor = (track: ActorTrack, t: number): ActorFrame => {
         );
       };
       pose = supportFall(fallen, settle, hands, { glove: track.equipment.glove, throws }, floor);
+      pose = clearPadding(pose, root, scale);
     }
   }
   const onBall = graspAt(track, t);

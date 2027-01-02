@@ -42,8 +42,17 @@ import type { Rapier } from "./rapier";
  * the pose that he had, but not hard enough to keep him up.
  */
 
+export interface FallPad {
+  normal: readonly [number, number];
+  distance: number;
+  height: number;
+  half: number;
+  middle: number;
+}
+
 /** Everything is in the frame of whoever falls, as he stood when he was hit, and at his size. */
 export interface Knocked {
+  pads?: readonly FallPad[];
   /** How he was a moment before, and at the blow. */
   poses: readonly [before: BodyPose, now: BodyPose];
   /** Seconds between the two. */
@@ -167,6 +176,23 @@ export const letBodyFall = (rapier: Rapier, knocked: Knocked): BodyPose[] => {
         .setFriction(0.7)
         .setRestitution(0),
     );
+    for (const {
+      normal: [nx, nz],
+      distance,
+      height,
+      half,
+      middle,
+    } of knocked.pads ?? []) {
+      const angle = Math.atan2(nx, nz) / 2;
+      const back = distance + 0.1;
+      world.createCollider(
+        rapier.ColliderDesc.cuboid(half, height / 2, 0.1)
+          .setTranslation(nx * back - nz * middle, height / 2, nz * back + nx * middle)
+          .setRotation({ x: 0, y: Math.sin(angle), z: 0, w: Math.cos(angle) })
+          .setFriction(0.45)
+          .setRestitution(0),
+      );
+    }
     const earlier = endsOf(before, was);
     const parts: Record<string, Limb> = {};
     for (const [name, [part, from, to]] of Object.entries(endsOf(now, is))) {
