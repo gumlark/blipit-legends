@@ -1,5 +1,6 @@
 import * as React from "react";
 
+import { FrameCounter } from "@blipit/broadcast/components/FrameCounter";
 import LoadingPicture from "@blipit/broadcast/components/LoadingPicture";
 import type { SavedLooks } from "@blipit/broadcast/renderer/scene/teamLooks";
 import type { PitchKind, PlateSpot } from "@blipit/engine";
@@ -10,6 +11,7 @@ import {
 import { HeaderPanelOpen } from "@feat/gameplay/context/headerActions";
 import { heightOf } from "@feat/gameplay/context/playerBody";
 import type { PracticeGame } from "@feat/gameplay/engineAdapter/practice";
+import Icon from "@shared/components/Icon";
 import { useLocalStorage, useMediaQuery } from "usehooks-ts";
 
 import type { TeamPlayer } from "@storage/types";
@@ -31,6 +33,7 @@ import {
 import { armOf } from "../../utils/picks";
 import type { Control } from "../../utils/practiceReport";
 import { advice, type Drill, inside, targetFor } from "./coach";
+import { laneBox } from "./delivery";
 import Lane from "./Lane";
 import { defaults, PitchPause } from "./PitchPause";
 import { Session } from "./Session";
@@ -409,7 +412,7 @@ export default function Bullpen({ saved, game, pitcher, hitter, leave }: Props) 
           )}
           <svg
             ref={pad}
-            viewBox="-4 -7 8 12"
+            viewBox={laneBox}
             aria-disabled={!ready}
             data-phase={picture.phase}
             role="application"
@@ -451,6 +454,7 @@ export default function Bullpen({ saved, game, pitcher, hitter, leave }: Props) 
             {(ready || flying) && (
               <g transform={"scale(" + picture.ratio + " 1)"}>
                 <Lane
+                  ratio={picture.ratio}
                   flying={!ready}
                   aim={aim}
                   goal={target}
@@ -473,6 +477,9 @@ export default function Bullpen({ saved, game, pitcher, hitter, leave }: Props) 
 
         <section aria-label="Bullpen controls">
           <header>
+            <button type="button" aria-label="Players" data-testid="practice-leave" onClick={leave}>
+              <Icon name="back" size={20} />
+            </button>
             <div className={options.coach ? undefined : "sr"}>
               <h1>
                 {auto && !keys ? "Free draw" : kind} · {pitcher.name}
@@ -500,6 +507,7 @@ export default function Bullpen({ saved, game, pitcher, hitter, leave }: Props) 
               Pause
             </button>
           </header>
+          {picture.counter && !stopped && <FrameCounter {...picture.counter} />}
           <div className={options.coach || error ? "coach" : "sr"}>
             <output aria-live="polite">
               {flying

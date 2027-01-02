@@ -51,6 +51,7 @@ vi.mock("./delivery", (): typeof import("./delivery") => ({
     release: 0.25,
     end: 0.5,
   }),
+  laneBox: "",
   framing: () => ({ ratio: 1, view: camera.read }),
 }));
 
@@ -79,8 +80,22 @@ function open(reduce: boolean, motion = DEFAULT_BROADCAST_SETTINGS.motion) {
   };
   // Keep the real GPU renderer out of the unit test. Check each method used by the hook.
   const picture: Pick<BroadcastScene, keyof typeof scene> = scene;
+  type Ready = Extract<ReturnType<typeof useLastingScene>["status"], { phase: "ready" }>;
+  type Rate = NonNullable<Ready["frameRate"]>;
+  const sample = vi.fn<Rate["sample"]>();
+  const frameRate: Pick<Rate, "sample" | "read" | "subscribe"> = {
+    sample,
+    read: () => null,
+    subscribe: () => () => {},
+  };
   vi.mocked(useLastingScene).mockReturnValue({
-    status: { phase: "ready", canvas, scene: picture as BroadcastScene },
+    status: {
+      phase: "ready",
+      canvas,
+      scene: picture as BroadcastScene,
+      renderer: "webgl",
+      frameRate: frameRate as Rate,
+    },
     tryAgain: vi.fn(),
     isAway: false,
     wasShown: true,
@@ -119,7 +134,7 @@ function open(reduce: boolean, motion = DEFAULT_BROADCAST_SETTINGS.motion) {
   );
   const done = vi.fn();
   const pitch = () => act(() => result.current.play(ball, done));
-  return { canvas, scene, result, frame, pitch, done, unmount, disconnect, rerender };
+  return { canvas, scene, result, frame, pitch, done, unmount, disconnect, rerender, sample };
 }
 
 it("waits for the live canvas and the catch before unlocking the next throw", () => {
@@ -212,4 +227,25 @@ it("resumes an in-flight pitch once without counting time in the pause menu", ()
   expect(result.current.phase).toBe("ready");
   expect(result.current.pending).toBe(false);
   expect(done).toHaveBeenCalledOnce();
+});
+
+it("counts completed bullpen draws and starts a fresh FPS window after hiding or pausing", () => {
+  const { frame, scene, sample, rerender, unmount } = open(false);
+  scene.prepare.mockReturnValueOnce(true);
+  frame();
+  expect(sample).not.toHaveBeenCalledWith(expect.any(Number), true);
+  frame();
+  expect(sample).toHaveBeenLastCalledWith(expect.any(Number), true);
+  expect(scene.render.mock.invocationCallOrder[0]!).toBeLessThan(
+    sample.mock.invocationCallOrder.at(-1)!,
+  );
+  document.dispatchEvent(new Event("visibilitychange"));
+  expect(sample).toHaveBeenLastCalledWith(expect.any(Number), false);
+  frame();
+  rerender(true);
+  expect(sample).toHaveBeenLastCalledWith(expect.any(Number), false);
+  unmount();
+  sample.mockClear();
+  document.dispatchEvent(new Event("visibilitychange"));
+  expect(sample).not.toHaveBeenCalled();
 });

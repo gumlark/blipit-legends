@@ -2,6 +2,10 @@
 
 Every release of BlipIt Baseball Legends, newest first. Releases began in December 2026.
 
+## 4.9.2
+
+- Pitching practice brings the target closer, uses the 3D baseball as the starting point and shows the frame rate when Show FPS is on. Use the back arrow to choose players.
+
 ## 4.9.1
 
 - WebGPU now shows the same distant fans as WebGL 2. Turn on Show FPS to see the longest gap between frames each second.

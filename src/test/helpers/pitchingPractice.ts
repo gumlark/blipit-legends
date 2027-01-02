@@ -65,6 +65,7 @@ export const instantDelivery = (cancel: () => void): typeof useDelivery => {
     phase: "ready",
     pending: false,
     ratio: 1,
+    counter: undefined,
     canvas: { current: null },
     reducedMotion: false,
     picture: undefined,
