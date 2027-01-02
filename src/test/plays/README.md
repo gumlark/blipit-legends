@@ -6,6 +6,7 @@ Plays that a command writes anew when the engine changes are in [`saved`](saved/
 
 The ones here were picked by eye for a reason, such as a runner who brakes twice or a catch on a slide. An engine change plays the same seed differently, so a test that replays seed 145 up to pitch 33 loses its play. A saved play stays.
 
+- `return-to-second.json` is pitch 215 from the seed 67 development recording on `262e29d77`. The batter touches first and second, then dives back toward second and is tagged. The play histories are emptied. Read it with `recordedOnCurrentBases`.
 - `<seed>-<pitch>.json`: the example teams with that seed, from after the pitch before it up to that pitch. `42-12.json` has all twelve pitches of its game. Seeds 28006 and 28018 are games of `majorsSchedule`. 37-81, 17-241, 5-288, 15-25 and 113-112 come from the physics before bodies had weight.
 - `exhibition-<pitch>.json`: the stock exhibition from `docs/qa-621.md`.
 - `drops-before-34.json` preserves the three earlier drops, including two scored as errors. Both sets run through the same glove closure checks.

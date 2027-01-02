@@ -367,7 +367,9 @@ export const runAsRecorded = (
     // Split the path where the runner actually reversed. Following the whole
     // route as one run puts a hairpin at full speed and a stop mid-return.
     const base = bagSpot(bag);
-    const from = restart?.start ?? contactAt + 0.2;
+    // A first-leg retreat bypasses startOf. The batter still leaves the box
+    // once, even when the final slide takes him back to an earlier bag.
+    const from = restart?.start ?? (move.from === "batter" ? leaveBox(live) : contactAt + 0.2);
     const turn = way.findLast(
       ({ at, t }, i) =>
         i > 0 &&
@@ -417,7 +419,7 @@ export const runAsRecorded = (
         };
       });
       follow(runner, route, {
-        from: contactAt + 0.2,
+        from,
         until: start,
         pace: FASTEST,
         spot: turn?.at,
