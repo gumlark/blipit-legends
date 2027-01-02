@@ -139,7 +139,24 @@ By 650 ms the right foot had unloaded. Through the braking phase the left foot a
 
 The sideways motion reversed by one second. The players were still moving backward at 0.267 and 0.208 m/s. Right foot slip accumulated to 186 and 179 mm through braking. The chests loaded the ground at 1.938 and 2.065 s. The same checkpoint checks passed. Both attempts ended in a fall.
 
-Next, check how the legs transfer weight under braking and why the original support foot slips. Require a controlled landing and sustained balance before testing alternating strides at approach speed. Repeat the approach without contact before attributing a fall to the collision. The test does not establish that a step is the only possible response. It does not establish a working get-up, new gameplay or a legal call.
+**Pressure and sliding are different measurements.** Repeat the lateral test with an observer that uses the velocity of the shoe material at each contact. The full state and controller digest matched. In the braking phase 88% and 89% of the right shoe slip occurred below 10% of body weight. These lightly loaded contacts accounted for just 6.2% and 5.2% of the right foot's upward impulse.
+
+From 500 to 750 ms, on steps with at least 10% of body weight on the right foot, its pressure center traveled 37.8 and 43.7 mm between consecutive loaded samples. Material slip totaled 2.4 and 2.0 mm. Pressure can move between pads even when the foot hardly slides. With lighter load the material slipped 46.4 and 35.6 mm. Its net motion was toward the left foot and backward. The speed integral counts travel in both directions. Exclude intervals without a positive impulse from the slip measurement.
+
+**Reject the measured braking trial.** Keep lateral and rear placement, gravity, friction, mass, strength and solver settings fixed. After the landing, use the observed loads, speed and projected balance to decide when to settle. Aim both legs at their measured landing positions relative to the moving pelvis. Adjust the requested load split by the error in the filtered split. No foot is fixed to the dirt. The first 455 frames matched the lateral test, including both landings. All 12 phase and contact restarts and the midpoint restart matched.
+
+| During braking                                     |                      H4 |                      A8 |
+| -------------------------------------------------- | ----------------------: | ----------------------: |
+| Right foot slip from 500 to 750 ms, previous → new |           48.8 → 7.5 mm |           37.6 → 2.9 mm |
+| Left load at 500 ms, requested → measured          |              100% → 48% |              100% → 45% |
+| Left load at 750 ms, requested → measured          |              100% → 92% |              100% → 80% |
+| Projected margin across all loaded pads at 750 ms  |                 −105 mm |                 −103 mm |
+| Backward speed at 750 ms                           |               0.375 m/s |               0.354 m/s |
+| First contact elsewhere on the body                | Left forearm at 1.608 s | Left forearm at 1.650 s |
+
+**The feet slipped less early on, but both players fell sooner.** At 500 ms the projected balance point was inside the full loaded region by 6 and 10 mm. The legs could not transfer enough weight to use that region in time. By one second the point was about 29 cm beyond all loaded pads for each player. Redistributing the same load across those pads could no longer put pressure at that point. This is a simplified balance estimate. A different landing, coordinated upper-body movement or another support step could change the result. The test cannot establish that a second step is necessary.
+
+Require a controlled landing and sustained balance before testing alternating strides at approach speed. Repeat the approach without contact before attributing a fall to the collision. This remains an isolated trial. It establishes neither a working get-up nor a legal call.
 
 ### Parallel work before gameplay adoption
 
