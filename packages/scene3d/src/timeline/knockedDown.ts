@@ -1,10 +1,12 @@
 import type { BodyDimensions } from "@blipit/league";
 
 import { sampleMotion } from "../motion";
+import { ANKLE_HEIGHT } from "../motion/skeleton";
 import { jointsOf } from "../motion/solver";
 import type { BodyPose } from "../motion/types";
 import { smooth } from "../motion/vec";
 import { KEPT, type Knocked } from "../physics/bodyFall";
+import { nearbyPads } from "./fallPadding";
 import { blendPoses, movePose, rollOver, sampleFall } from "./poseBlend";
 import type { Root } from "./sampling";
 import type { KnockedDown } from "./types";
@@ -62,6 +64,7 @@ export const planFall = (solve: SolveFall, down: KnockedDown, actor: Actor): voi
   const turn = around(rootAt(earlier).yaw - start.yaw);
   const before = movePose(poseAt(earlier), 0, 0, turn);
   down.frames = solve({
+    pads: nearbyPads(start, size),
     poses: [before, poseAt(t)],
     body: actor.body,
     apart: APART,
@@ -111,10 +114,39 @@ export const knockedDown = (
   if (t < down.t || t >= until + GOES_ON) return pose;
   const rises = until - RISES;
   const share = Math.min(1, Math.max(0, (t - rises) / RISES));
+  // Set the leading cleat down as the opposite knee takes the load. The
+  // trailing foot comes underneath later. Use the next stance for each
+  // landing so neither foot skates through the blend back to standing.
+  const recover = (lies: number | null) => {
+    const up = gettingUp(share, lies);
+    if (share <= 0.12) return up;
+    const still = 1 - smooth(actor.rootAt(t).speed / 0.5);
+    if (!still) return up;
+    const leftFirst =
+      lies === null || Math.abs(around(lies - HEADS.R)) <= Math.abs(around(lies - HEADS.L));
+    const plant = (early: boolean, height: number) =>
+      still *
+      (1 - smooth((height - ANKLE_HEIGHT) / 0.03)) *
+      smooth(early ? (share - 0.12) / 0.21 : (share - 0.41) / 0.24);
+    const l = plant(leftFirst, pose.footL[1]);
+    const r = plant(!leftFirst, pose.footR[1]);
+    const left = blendPoses(up, pose, l);
+    const right = blendPoses(up, pose, r);
+    return {
+      ...up,
+      footL: left.footL,
+      footR: right.footR,
+      footRotL: left.footRotL,
+      footRotR: right.footRotR,
+      footLoose: [left.footLoose?.[0] ?? 0, right.footLoose?.[1] ?? 0] as const,
+    };
+  };
   // A play begun on Radio or before Rapier loaded stays seekable on TV.
   const fall = down.frames;
   if (!fall) {
-    const lies = gettingUp(share, null);
+    const { yaw } = actor.rootAt(down.t);
+    const across = down.push[0] * Math.cos(yaw) - down.push[1] * Math.sin(yaw);
+    const lies = recover(across < 0 ? HEADS.L : HEADS.R);
     if (t >= until) return blendPoses(lies, pose, smooth((t - until) / GOES_ON));
     return blendPoses(pose, lies, smooth((t - down.t) / GOES_DOWN));
   }
@@ -130,7 +162,7 @@ export const knockedDown = (
   // A roll starts in the last supported fall pose. Sampling the unassisted
   // fall beyond this point can reverse which arm the player rolls over.
   const start = lying(rolls);
-  const up = gettingUp(share, headingOf(start));
+  const up = recover(headingOf(start));
   if (t >= until) return blendPoses(up, pose, smooth((t - until) / GOES_ON));
   return t >= rises
     ? up
@@ -139,4 +171,16 @@ export const knockedDown = (
         up,
         smooth((t - rolls) / ROLLS),
       );
+};
+
+/** Untimed playback without stored frames lands directly on the hands.
+ * The planned fall first rolls from the side onto the chest. */
+export const fallSupport = ({ t: hit, until, frames }: KnockedDown, t: number) => {
+  const rise = until - RISES;
+  const roll = Math.max(hit, rise - ROLLS);
+  const landed = frames ? smooth((t - roll) / 0.12) : smooth((t - hit) / GOES_DOWN);
+  const settle = landed * smooth((until + GOES_ON - t) / GOES_ON);
+  const hands =
+    (frames ? smooth((t - roll) / ROLLS) : landed) * (1 - smooth((t - rise - 0.12) / 0.2));
+  return { settle, hands };
 };

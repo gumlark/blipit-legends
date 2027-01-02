@@ -1,12 +1,16 @@
 import RAPIER from "@dimforge/rapier3d-compat";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
-import type { Vec3 } from "../field/geometry";
+import { fenceDistance, type Vec3 } from "../field/geometry";
+import { ballPoint, solePoint } from "../motion/reach";
+import { ANKLE_HEIGHT, BALL_HEIGHT, SIDES } from "../motion/skeleton";
 import { jointsOf } from "../motion/solver";
 import { letBodyFall } from "../physics/bodyFall";
+import { distanceToWall } from "../renderer/ballpark/layout";
+import { BodyCheck, loadParts } from "../renderer/characters/bodyCheck.testHelper";
 import { planFall } from "./knockedDown";
 import { movePose } from "./poseBlend";
-import { prepareFalls, sampleActor } from "./sampling";
+import { prepareFalls, sampleActor, toWorld } from "./sampling";
 import { handInRapier } from "./startedRapier";
 import type { ActorTrack } from "./types";
 
@@ -44,6 +48,63 @@ const struck = (push: [number, number]): ActorTrack => {
 const jointsAt = (track: ActorTrack, t: number): Record<string, Vec3> =>
   jointsOf(sampleActor(track, t).pose);
 const hipsAt = (track: ActorTrack, t: number): number => jointsAt(track, t).pelvis[1];
+
+it.each(["field", "none"] as const)(
+  "braces on the hands then plants both cleats with %s glove",
+  async (glove) => {
+    const body = new BodyCheck(await loadParts("near"));
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+    const track = beforePlanning([5, 0]);
+    track.equipment.glove = glove;
+    track.path = [
+      { t: 0, at: [0, -80], yaw: 0 },
+      { t: 10, at: [0, -80], yaw: 0 },
+    ];
+    track.segments = [
+      { motion: "stand", t0: 0, t1: 10, offset: 0, params: { side: "R", style: 0.5 } },
+    ];
+    track.knockedDown = [
+      { t: 1, until: 3.2, push: [5, 0], velocity: [0, 0] },
+      { t: 3.4, until: 5.6, push: [-4, 1], velocity: [0, 0] },
+    ];
+    // Like a play opened before Rapier starts, neither fall has stored frames.
+    for (const hit of [1, 3.4, 1]) {
+      const at = (s: number) => sampleActor(track, hit + s).pose;
+      for (const t of [0.4, 0.7, 1.05]) {
+        const pose = at(t);
+        // Inspect the skinned vertices, not the invisible wrist or pocket.
+        body.body(pose, track.physique, { throws: "R", glove });
+        const low = (name: string, mirror: boolean) =>
+          body
+            .skin(body.shape(name, track.physique, mirror))
+            .reduce((y, point) => Math.min(y, point.y), Infinity);
+        expect(Math.abs(low("hand", true))).toBeLessThan(0.005);
+        expect(Math.abs(low(glove === "none" ? "hand" : "glove", false))).toBeLessThan(0.005);
+        if (glove === "field") expect(ballPoint(pose, "glove")[1]).toBeGreaterThan(0.04);
+      }
+      const stood = at(2.2);
+      for (let i = 24; i <= 132; i++) {
+        const pose = at(i / 60);
+        const j = jointsOf(pose);
+        const contact = Math.min(
+          ...SIDES.flatMap((side) => [
+            j[`calf_${side}`][1] - 0.075,
+            j[`foot_${side}`][1] - ANKLE_HEIGHT,
+            j[`ball_${side}`][1] - BALL_HEIGHT,
+          ]),
+        );
+        expect(Math.abs(contact)).toBeLessThan(0.003);
+        for (const side of SIDES) {
+          if (i < (side === (hit === 1 ? "l" : "r") ? 88 : 110)) continue;
+          const sole = solePoint(pose, side);
+          const end = solePoint(stood, side);
+          expect(Math.hypot(...sole.map((v, k) => v - end[k]))).toBeLessThan(0.003);
+        }
+      }
+    }
+  },
+);
 
 // Rapier starts last, so that the first one falls without it.
 describe("somebody who is knocked down before Rapier has started", () => {
@@ -115,6 +176,68 @@ describe("somebody who is knocked down", () => {
     } finally {
       watch.mockRestore();
     }
+  });
+
+  it("meets actual center-field padding during the fall and clears it through recovery", () => {
+    const track = beforePlanning([2.532915, -3.562064]);
+    const depth = fenceDistance(0);
+    // Tick 15 of the held-ball contact fixture run at regulation depth.
+    track.path = [
+      { t: 0, at: [0, -depth + 0.4], yaw: -0.55 },
+      { t: 0.3, at: [0.01, -depth + 0.4], yaw: -0.55 },
+      { t: 0.34, at: [0.03, -depth + 0.4], yaw: -0.55 },
+      { t: 3, at: [0.03, -depth + 0.4], yaw: -0.55 },
+    ];
+    track.segments = [
+      { motion: "stand", t0: 0, t1: 3, offset: 0, params: { side: "R", style: 0.5 } },
+    ];
+    track.knockedDown = [{ t: 0.3, until: 2.5, push: [2.532915, -3.562064], velocity: [0, 0] }];
+    let contacts = 0;
+    const step = RAPIER.World.prototype.step;
+    const watch = vi.spyOn(RAPIER.World.prototype, "step").mockImplementation(function (
+      this: InstanceType<typeof RAPIER.World>,
+    ) {
+      step.call(this);
+      this.forEachCollider((c) => {
+        if (!c.parent() && c.translation().y > 0)
+          this.contactPairsWith(c, (other) => {
+            this.contactPair(c, other, (m) => {
+              for (let i = 0; i < m.numContacts(); i++) if (m.contactImpulse(i) > 0) contacts++;
+            });
+          });
+      });
+    });
+    try {
+      prepareFalls([track]);
+    } finally {
+      watch.mockRestore();
+    }
+    expect(contacts).toBeGreaterThan(0);
+    const replay = structuredClone(track);
+    let closest = Infinity;
+    for (let i = 18; i <= 165; i++) {
+      const t = i / 60;
+      const { pose, root, scale } = sampleActor(replay, t);
+      const j = jointsOf(pose);
+      const gap = (p: Vec3, r: number) => {
+        const [x, , z] = toWorld(root, scale, p);
+        return distanceToWall(x, z) - r * scale;
+      };
+      closest = Math.min(
+        closest,
+        gap(j.pelvis, 0.115),
+        gap(j.head, 0.095),
+        gap(j.spine_03, 0.13),
+        ...SIDES.flatMap((s) => [
+          gap(j[`foot_${s}`], ANKLE_HEIGHT),
+          gap(j[`hand_${s}`], 0.04),
+          gap(j[`calf_${s}`], 0.075),
+        ]),
+      );
+    }
+    expect(closest).toBeGreaterThan(-0.001);
+    expect(closest).toBeLessThan(0.01);
+    expect(hipsAt(replay, 2.5)).toBeGreaterThan(0.8);
   });
 
   it("falls the way that he was pushed", () => {
