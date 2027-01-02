@@ -14,6 +14,8 @@ One baseball game, pitch by pitch. Every player decides and moves, and the resul
 
 It takes two team sheets, the rules, and a seed, and plays the game: pitches, swings, calls, the ball in flight, nine fielders, the runners, the rulings, the box score, and the decisions of both managers. The same setup and the same answers give the same game on every device.
 
+For a fielding regression, `replayContact(game, contact, physics)` from `@blipit/engine/testing` starts from a prepared count and a recorded pitch, swing and launch. Advance its live game to test the throw and ruling independently of changes to pitch selection or batting.
+
 It knows nothing about seasons. A league's schedule, standings, and rest between games are in [`@blipit/league`](../league/README.md).
 
 ## What it must not do
@@ -123,6 +125,8 @@ Revision 31 has a batting helmet that fits: 2 cm narrower and closer behind the 
 Revision 33 records the checked-swing change in #989. Only a ball can lead to a request for help. The same seed can now produce a different call, count or runner outcome. A game saved in format 2 keeps its starting revision and records the new one in `continuedBy` when play resumes.
 
 Revision 34 on `next` adds player weight, footing and collisions to live plays. A change in the path to a base or the time a fielder gets there can change an out. Format 2 keeps the original plays and starting revision. Resuming a game adds 34 to `continuedBy` once, including for games from the earlier preview on revision 31.
+
+Revision 35 tracks the pitches one arm throws without an inning break. A reliever starts at zero. The [pitch model](docs/pitch.md) describes how the arm recovers and what happens on an older save.
 
 ### Saving
 

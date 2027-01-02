@@ -8,11 +8,12 @@ import { askManagers, newBatter, takeAnswer } from "./decide";
 import { applyWaiting, changePitcher, isPitcher, refuseWaiting, takeOrders } from "./orders";
 import { tryPickoff } from "./pickoff";
 import { atThePlate, choosePitch, chooseSwing, deliver, tickLive } from "./pitch";
+import { looksAtPitcher } from "./pitchCondition";
 import { AFTER_WALK, FRESH_HALF, NO_STEAL, RETURNING_PITCHER, unmark } from "./seats";
 import { batterId, batterNow, emit, fielding, go, pitcherNow, startWork, type Work } from "./work";
 
 /** Changes with every release that can make the same seed play differently. */
-export const ENGINE_VERSION = "34";
+export const ENGINE_VERSION = "35";
 
 export const createGame = (setup: Setup): Game => {
   for (const sheet of setup.teams) {
@@ -60,6 +61,7 @@ const startHalf = (work: Work): void => {
   const { now, setup } = game;
   now.batting = now.batting === 0 ? 1 : 0;
   if (now.batting === 0) now.inning++;
+  for (const team of now.teams) team.thisHalf = 0;
   Object.assign(now, {
     outs: 0,
     balls: 0,
@@ -198,6 +200,9 @@ const finishPlay = (work: Work): void => {
     team.up = (team.up + 1) % team.batting.length;
     team.turns[batter] = (team.turns[batter] ?? 0) + 1;
     mound.battersFaced++;
+    // A change of pitcher or hitter clears thrown. A no-pitch walk teaches nothing.
+    if (now.thrown.length > 0 && looksAtPitcher(mound, batter) < 2)
+      (mound.facedOnPitches ??= []).push(batter);
     now.style = null;
     now.thrown = [];
     now.asked = now.asked.filter((mark) => mark.startsWith("half"));

@@ -1,5 +1,71 @@
 # MLB game balance
 
+## Season balance on the solid-player branch
+
+**Preliminary work only.** [#946](https://github.com/gumlark/blipit-legends/pull/946) used [#1000 at 166959b31](https://github.com/gumlark/blipit-legends/commit/166959b316112759a9342b801e80c8024767839b) for a matched 240-game development comparison after #860’s merge into `next` at [be07b88b8](https://github.com/gumlark/blipit-legends/commit/be07b88b8297741993461531fb22958e5195d7f4). The [development plan](closer-to-the-majors.md#development-on-the-solid-player-engine) keeps final calibration and validation closed until the full swing physics in #880 are on `next`. No season result is available yet for that combined engine. The [refresh onto e83f3c01e](closer-to-the-majors.md#development-on-the-solid-player-engine) reproduced both season bundles after substituting revision labels. The measurement uses the same six leagues throughout.
+
+### Current development comparison after the cutoff change
+
+All builds used the same 240 games, 480 team-games and six development leagues. The reference is [#1000 on next](https://github.com/gumlark/blipit-legends/commit/b0cdc35cf70d829bf84eaccd260ad8762bcd7394). The other columns show the original #946 decisions, [the new start from second](closer-to-the-majors.md#initial-turn-results) and [the corrected cutoff estimate](closer-to-the-majors.md#cutoff-forecast-results) in order. MLB uses the [five Retrosheet regular seasons](closer-to-the-majors.md#five-season-comparison). For triples the MLB entry is the expected count over 480 team-games.
+
+| Measure                                 |   next | Prior draft | Start only | With cutoff |    MLB |
+| --------------------------------------- | -----: | ----------: | ---------: | ----------: | -----: |
+| Triples                                 |     86 |         113 |        103 |          87 |    ~66 |
+| Tags before reaching third after trying |      — |          11 |          7 |           0 |      — |
+| Runs per team                           |  4.625 |       4.556 |      4.521 |       4.592 |  4.444 |
+| Run SD                                  |  2.900 |       2.876 |      2.884 |       2.850 |  3.176 |
+| One-run games                           | 38.75% |      32.08% |     33.33% |      33.33% | 28.25% |
+| Wins by 5+                              | 19.17% |      24.58% |     24.58% |      24.58% | 28.07% |
+| Extra innings                           | 10.42% |       9.58% |      9.17% |       9.17% |  8.65% |
+
+The cutoff change reduced triples by 0.033 per team compared with the start change alone (approximate 95% interval −0.054 to −0.013). All 88 batters advancing during throws to a named fielder reached third. The absence of tags raises a question about runner caution. Scoring increased in all six leagues and the run distribution remains too narrow. Recheck the decisions with #880’s exchange and movement changes before final calibration. A dash means no comparable count is available.
+
+The [saved play review](closer-to-the-majors.md#what-a-throw-to-third-could-change) found that all 80 early cutoff receipts led to holds on the original build. Under an experimental #880 patch, 15 of the 88 runners stayed at second. Asking for a throw to third on the 63 timely receipts among the 73 advances added one out. The full group of 88 accounts for 73 of the original 87 triples. Among the [other 14](closer-to-the-majors.md#the-other-14-triples), game 233 had a throw home followed by a throw to third with 300 ms of possession before the touch. Check reach and scoring separately when the gameplay changes land. There is no new season estimate.
+
+### Six paired leagues after the #1000 rebase
+
+The [full comparison and uncertainties](closer-to-the-majors.md#six-development-leagues-on-the-broadcast-follow-up) cover 240 games per build, seeds 1–240. The first 40 repeat the observations below. The MLB column uses [2022–26 Retrosheet game logs](closer-to-the-majors.md#five-season-comparison) and [2026 pitch data](closer-to-the-majors.md#complete-regular-season-pitch-files). Each game uses app physics. Both builds see the same opponents, starters and inputs.
+
+| Measure              |  #1000 |   #946 |    MLB |
+| -------------------- | -----: | -----: | -----: |
+| Runs per team        |  4.625 |  4.556 |  4.444 |
+| Run SD               |  2.900 |  2.876 |  3.176 |
+| Home runs            |  1.090 |  1.052 |  1.143 |
+| Triples              |  0.179 |  0.235 |  0.138 |
+| One-run games        | 38.75% | 32.08% | 28.25% |
+| Wins by 5+           | 19.17% | 24.58% | 28.07% |
+| Extra innings        | 10.42% |  9.58% |  8.65% |
+| Games with a shutout |  7.92% |  8.75% | 13.20% |
+| BB / PA              |  8.73% |  9.03% |  8.45% |
+| K / PA               | 21.45% | 20.22% | 22.42% |
+| 95 mph or more       | 30.62% | 28.62% |      — |
+| All misses           | 29.97% | 26.74% | 22.91% |
+
+Scoring fell by 0.069 per team. The approximate paired 95% interval spans −0.180 to +0.042. One-run games fell from 93 to 77 and wins by five or more rose from 46 to 59. Both moved closer to MLB across every leave-one-league-out comparison. The scoring spread stayed too narrow. Strikeouts, hard contact and homers fell. Total extra-base hits fell from 1,597 to 1,537 even as triples rose from 86 to 113. See the [turns at second](closer-to-the-majors.md#the-turn-at-second) for the distinction between trying for third, touching the bag and earning a triple.
+
+**The [one-out experiment](closer-to-the-majors.md#one-out-diagnostic) was rejected.** On the same 240 fixtures, keeping the tag allowance only with one out cut triples from 113 to 94 and runs per team from 4.556 to 4.506. Tags rose from 11 to 17. In seven matched turns the batter started for third at the same time in both builds. All seven made it on the draft. The trial produced six tags on the return and one pull-up. Separate the choice to start from the later decision to turn back before changing runner behavior.
+
+**[The decision to leave second](closer-to-the-majors.md#initial-turn-results).** After #1000 merged into `next`, 262e29d77 kept the stricter margin only while still on second with zero or two outs. Over the same 240 development games, triples fell from 113 to 103 and tags from 11 to seven. All seven touches lost in the earlier trial were restored. One-run games rose from 77 to 80. Runs per team fell from 4.556 to 4.521 and the standard deviation rose from 2.876 to 2.884. The 103 triples still exceed the reference’s 86 and about 66 at the MLB rate. The cutoff comparison above measures the next change separately.
+
+### First 40 paired games with the merged movement changes
+
+The [one-league comparison](closer-to-the-majors.md#development-on-the-merged-engine) used development games 1–40. The first rebased draft cut misses from 30.09% to 23.72% but cut hard contact from 31.67% to 22.77%. Home runs fell from 82 to 47 and scoring fell from 4.54 to 3.49 runs a team. On the same fixtures, the [revised read](https://github.com/gumlark/blipit-legends/commit/bba1857c201e1cc0c930d83e7b78844763bf680a) produced 4.68 runs a team, 78 homers, 30.28% hard contact and 27.09% misses. For each club in turn, omitting its games gave a scoring difference against next between −0.25 and +0.42 runs a team. All eight subsets had more triples. Walks reached 9.89% of plate appearances, and the slider and cutter drew more misses than on either earlier build. One reused league cannot establish a trend. Keep the existing limits until the combined engine has been measured.
+
+### Why the first reconstruction was rejected
+
+[Calibration A](closer-to-the-majors.md#first-reconstruction-calibration-only) used the same 240 games on each build, seeds 1–240 across six generated leagues. In every league the hitters scored fewer runs and hit fewer home runs. Fewer swings missed, but hard contact fell from 30.67% to 23.60%. The spread in team scores also narrowed. [Retrosheet](https://www.retrosheet.org/gamelogs/index.html) supplied the 12,148 regular-season game logs for 2022–26. Those real teams provide a benchmark for the distribution. The paired inputs apply only to the two simulated builds.
+
+| Measure                         | Earlier master `632fccdfd` | Rejected `951145c5d` | MLB 2022–26 |
+| ------------------------------- | -------------------------: | -------------------: | ----------: |
+| Runs per team                   |                      4.369 |                3.419 |       4.444 |
+| Standard deviation of team runs |                      2.697 |                2.274 |       3.176 |
+| Home runs per team              |                      1.094 |                0.654 |       1.143 |
+| One-run games                   |                     38.75% |               38.75% |      28.25% |
+| Games decided by five or more   |                     22.50% |               16.25% |      28.07% |
+| Extra innings                   |                     10.83% |               13.75% |       8.65% |
+
+The [complete SportsDataverse pitch files](closer-to-the-majors.md#complete-regular-season-pitch-files) changed the conclusion for splitters. The initial 121 games suggested a 38.51% miss rate. Counting held foul tips as contact and excluding explicit bunt strikes, hitters missed 3,848 of 11,762 splitter swings in 2026 (32.72%) and 3,967 of 12,064 in 2025 (32.88%). The MLB in-play codes may include fair bunts. The engine excludes all bunts. The earlier engine was closer at 32.73% than A at 35.65%. Compare pitch recognition and the bat path separately before changing either again.
+
 ## Engine 28, with the majors' mix of batted balls
 
 Every setting before this one had too many grounders and pop-ups and too few line drives. Hitters now put a small misread right and stay fooled by a big one. That gives more balls that are met well, and as many misses. In return the bat is slower and aims less far below the ball. A person's bat in batting practice keeps its speed.

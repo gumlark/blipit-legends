@@ -7,8 +7,9 @@ import type {
   PlayerId,
   Ratings,
   SeenPitch,
+  TeamNow,
 } from "../contract";
-import { clamp, keep } from "../math";
+import { keep } from "../math";
 import type { Dice } from "../random";
 import { measured } from "./impact";
 import { forcedDelivery, pitchAtPlate, type Pitcher3D } from "./pitchFlight3d";
@@ -25,11 +26,23 @@ export const TYPICAL_SPEED: Record<PitchKind, number> = {
 export const WINDUP = 0.9;
 
 /** How much is left of a pitcher after this many pitches: 1 when fresh, never below 0.6. */
-export const freshness = (pitches: number, stamina: number): number =>
-  clamp(1 - Math.max(0, pitches - 70 - stamina * 1.5) * 0.008, 0.6, 1);
+export const freshness = (
+  { pitches, thisHalf = 0 }: Pick<TeamNow, "pitches" | "thisHalf">,
+  stamina: number,
+): number => {
+  const outing = Math.max(0, pitches - 70 - stamina * 1.5) * 0.008;
+  // A long stretch without a break also takes the edge off a fresh arm.
+  const stretch = Math.min(0.28, Math.max(0, thisHalf - 18) * 0.014);
+  return 1 - Math.min(0.4, Math.max(outing, stretch));
+};
 
 /** How far a pitch ends up from where it was aimed, for an average pitcher. */
 const SCATTER = { x: 0.62, y: 0.62 };
+/** Command reduces the variable part of release error. Even a great arm still
+ * has to repeat the delivery. Returns diminish as the pitcher's control improves. */
+export const commandSpread = (control: number): number =>
+  1 - (0.006 * control) / (1 + 0.025 * Math.max(0, control));
+
 /** How much higher than it ends up a pitch looks on the way in, and how hard it is to read. */
 const LOOK: Record<PitchKind, { drop: number; blur: number }> = {
   fastball: { drop: -0.08, blur: 0.295 },
@@ -73,6 +86,24 @@ const FOOLED = 0.7;
 export const stillWrong = (across: number, up: number): number =>
   1 - FOOLED + FOOLED * Math.min((across * across + up * up) / 2, 2.5);
 
+/** The second look follows a straighter pitch more easily. A small part of the
+ * first mistake persists even on a good read, and a big one can still be corrected. */
+const TRACKING: Record<PitchKind, number> = {
+  fastball: 0.84,
+  sinker: 0.75,
+  cutter: 0.9,
+  slider: 1.02,
+  curveball: 1,
+  changeup: 1.02,
+  splitter: 1,
+};
+
+// The hitter has already committed. A final glimpse can adjust the first read,
+// but the hitter who read it well should keep most of that advantage.
+const LATE_ADJUSTMENT = 0.18;
+export const residualRead = (kind: PitchKind, error: number) =>
+  TRACKING[kind] * (error + LATE_ADJUSTMENT * (1 - error));
+
 export const throwPitch = (
   plan: PitchPlan,
   { pitcherId, pitcher, batter, sameSide, fresh, tracking, observer }: PitchBy,
@@ -84,7 +115,7 @@ export const throwPitch = (
       dice.normal("speed") * 0.6,
     3,
   );
-  const wide = (1 - pitcher.control * 0.006) * (1.3 - 0.3 * fresh);
+  const wide = commandSpread(pitcher.control) * (1.3 - 0.3 * fresh);
   const spot = {
     x: keep(plan.target.x + dice.normal("missX") * SCATTER.x * wide, 4),
     y: keep(plan.target.y + dice.normal("missY") * SCATTER.y * wide, 4),
@@ -133,7 +164,8 @@ export const throwPitch = (
   }
   flight.seen = { x: keep(first.x + missedX, 4), y: keep(first.y + drop * break_ + missedY, 4) };
   if (tracking !== undefined) {
-    const left = tracking * stillWrong(missedX / fooled, missedY / fooled);
+    const error = stillWrong(missedX / fooled, missedY / fooled);
+    const left = tracking * residualRead(plan.kind, error);
     flight.tracked = {
       x: keep(later.x + missedX * left * ALONG, 4),
       y: keep(later.y + (drop * break_ + missedY) * left, 4),

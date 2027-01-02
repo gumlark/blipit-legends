@@ -134,7 +134,7 @@ export const releaseTime = (spot: FieldSpot, quick = false): number =>
  */
 export const turnTime = (spot: FieldSpot, ran: number, settled = false): number =>
   (settled ? 0.25 : 1) *
-  (isOutfield(spot) ? clamp(ran / 18, 0, 1) * 1.15 : clamp(ran / 30, 0, 0.4));
+  (isOutfield(spot) ? clamp(ran / 28, 0, 1) * 1.15 : clamp(ran / 30, 0, 0.4));
 
 /**
  * How much that turn differs from play to play, as a share of it. An outfielder plants and throws

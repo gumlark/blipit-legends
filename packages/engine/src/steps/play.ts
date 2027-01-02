@@ -149,7 +149,7 @@ const activePlayer = (game: Game, side: Side, id: PlayerId, physical: boolean) =
   const player = playerOf(game.setup, side, id);
   if (!physical) return player;
   const team = game.now.teams[side];
-  const ready = team.fielders.P === id ? freshness(team.pitches, player.ratings.stamina) : 1;
+  const ready = team.fielders.P === id ? freshness(team, player.ratings.stamina) : 1;
   return onField(player, physical, team.turns[id], ready);
 };
 

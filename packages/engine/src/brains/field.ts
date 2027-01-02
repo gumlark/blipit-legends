@@ -19,7 +19,7 @@ import {
   TICKS,
 } from "../physics";
 import type { FieldView, Reading, Runner } from "./view";
-import { projectedThrow, runnerTo } from "./view";
+import { projectedThrow, runnerTo, TAG } from "./view";
 
 /** Bag where a runner could be put out right now, if any. */
 const catchAt = (view: FieldView, r: Runner): Bag | null => {
@@ -49,8 +49,6 @@ const throwIn = (view: FieldView, read: Reading): FieldIntent => {
 
 /** Chance of an out with so many seconds to spare. Races are never sure to a tenth. */
 const outChance = (spare: number): number => clamp(0.5 + spare * 2.5, 0, 1);
-/** Seconds a tag takes longer than touching the bag. */
-const TAG = 0.2;
 /** What an out at each bag is worth against one at first. */
 const WORTH: Record<Bag, number> = { 1: 1, 2: 1.08, 3: 1.12, 4: 1.6 };
 /** Lowest chance worth a throw: outfielders have to send it somewhere anyway. */

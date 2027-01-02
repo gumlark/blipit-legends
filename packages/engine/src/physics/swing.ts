@@ -58,6 +58,10 @@ export interface SwingBy {
   byHand?: boolean;
 }
 
+/** With a strike to spare, a power hitter can risk a steeper path through the zone. */
+export const powerLoft = ({ strategy, strikes, protect, byHand }: SwingBy): number =>
+  strategy === "power" && strikes < 2 && !protect && !byHand ? 3 : 0;
+
 /** How far around the bat comes before a batter who tries to hold up gets it stopped. */
 export const holdUp = (batter: Ratings, dice: Dice): number =>
   keep(clamp(0.5 - batter.contact * 0.004 + dice.normal("reach") * 0.2, 0.05, 1), 3);
@@ -66,9 +70,10 @@ export const holdUp = (batter: Ratings, dice: Dice): number =>
 export const swingAt = (
   flight: PitchFlight,
   swing: Extract<SwingAnswer, { swing: true }>,
-  { batter, side, strategy, strikes, protect }: SwingBy,
+  by: SwingBy,
   dice: Dice,
 ): SwingResult => {
+  const { batter, side, strategy, strikes, protect } = by;
   const style = STYLE[strategy];
   const cut = protect ? SHORT : strikes === 2 ? TWO_STRIKES : EITHER;
   // The bat doesn't get all of a pitch that is out of reach.
@@ -78,7 +83,11 @@ export const swingAt = (
     (1 + batter.contact * 0.002) *
     Math.max(0.3, 1 - Math.max(0, outsideBy(flight.spot)) * 0.95);
   const late = swing.at - flight.arrives;
-  const under = (flight.spot.y - swing.aim.y) / (ROOM.y * room);
+  // The simple bat reaches just below the intended spot on its upward path.
+  // Use the same offset for a miss, a tip, a foul and a ball put in play.
+  const loft = powerLoft(by);
+  const aimY = swing.aim.y - loft * 0.008;
+  const under = (flight.spot.y - aimY) / (ROOM.y * room);
   const beside = (swing.aim.x - flight.spot.x) / (ROOM.x * room);
   const off = late / (ROOM.at * room);
   // Put this way round, a number that isn't one is a miss and never a ball with no speed.
@@ -99,7 +108,9 @@ export const swingAt = (
   const turnsBy = under < 0 ? DOWN : UP + 44 * under;
   const angle = 15 + under * turnsBy + dice.normal("angle") * 8;
   // The hardest balls leave the bat on a line, a little lower than the one it meets squarely.
-  const square = under + LOW;
+  // A rising bat meets a higher line drive squarely. Move the point of best
+  // contact along the same angle curve, so topping the ball costs more speed.
+  const square = under + LOW - loft / DOWN;
   const flush = 1 - 1.05 * square * square - 0.3 * beside * beside - 0.35 * off * off;
   const speed = clamp(
     17.9 +

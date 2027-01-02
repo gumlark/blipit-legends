@@ -11,6 +11,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { playEngineGame } from "@test/helpers/engineBroadcast";
 import { recordedPlay } from "@test/helpers/recordedGame";
 
+import revision34 from "../../../../src/test/plays/own-bag-34.json";
 import earlierOuts from "../../../../src/test/plays/own-bag-before-34.json";
 import ownBag from "../../../../src/test/plays/saved/outs-at-his-own-bag.json";
 import { buildPlayScript } from "../timeline/buildScript";
@@ -40,7 +41,17 @@ const throws: { where: string; motion: string; crouched: boolean; low: number; r
   [];
 /** The catcher's throws back to the pitcher. */
 const lobs: { who: string; motion: string; runners: boolean; hips: number }[] = [];
-const unassisted: { where: string; toBag: number; offBag: number; fastest: number }[] = [];
+interface Measurements {
+  unassisted: { where: string; toBag: number; offBag: number; fastest: number }[];
+  steppingOff: { where: string; metres: number }[];
+}
+const empty = (): Measurements => ({ unassisted: [], steppingOff: [] });
+const shared = empty();
+// Keep the two six-play samples separate so neither can mask a change to the median.
+const samples = [
+  { name: "current", plays: ownBag, measured: empty() },
+  { name: "revision 34", plays: revision34, measured: empty() },
+];
 // Neighbouring pairs can contain the same play. Different games can reuse a sequence number.
 const measuredTurns = new WeakSet<PlayEvent>();
 const turns: { where: string; onBag: number; fastest: number; crossed: number }[] = [];
@@ -190,7 +201,11 @@ const measureSeam = (script: PlayScript, before: PlayScript | null): void => {
 };
 
 /** Infielders who take the ball to a bag themselves, and then step off it. */
-const measureUnassisted = (script: PlayScript, track: ActorTrack): void => {
+const measureUnassisted = (
+  script: PlayScript,
+  track: ActorTrack,
+  { unassisted }: Measurements,
+): void => {
   const got = script.ball.find((part) => part.kind === "held" && part.t0 > (script.thrownAt ?? 0));
   if (got?.kind !== "held" || got.by !== track.role || !INFIELD.has(track.role)) return;
   const { segments } = track;
@@ -210,8 +225,7 @@ const measureUnassisted = (script: PlayScript, track: ActorTrack): void => {
 };
 
 /** Metres from the bag at which whoever took the ball there himself steps off again. */
-const steppingOff: { where: string; metres: number }[] = [];
-const measureSteppingOff = (script: PlayScript): void =>
+const measureSteppingOff = (script: PlayScript, { steppingOff }: Measurements): void =>
   script.actors.forEach((track) => {
     const { t0: got = Infinity } =
       script.ball.find((part) => part.kind === "held" && part.t0 > (script.thrownAt ?? 0)) ?? {};
@@ -224,9 +238,9 @@ const measureSteppingOff = (script: PlayScript): void =>
   });
 
 /** Both looks at whoever takes the ball to a bag himself. */
-const measureKept = (script: PlayScript): void => {
-  measureSteppingOff(script);
-  script.actors.forEach((track) => measureUnassisted(script, track));
+const measureKept = (script: PlayScript, measured = shared): void => {
+  measureSteppingOff(script, measured);
+  script.actors.forEach((track) => measureUnassisted(script, track, measured));
 };
 
 /** With the ball and body physics of the game people play. */
@@ -283,7 +297,12 @@ for (const seed of [6, 37]) {
     beforeAll(() => pairs.filter((_, i) => i % PARTS === part).forEach(watchPair));
 }
 beforeAll(async () => {
-  for (const script of [...filmSaved(ownBag), ...filmSaved(earlierOuts)]) measureKept(script);
+  for (const script of filmSaved(earlierOuts)) measureKept(script);
+  for (const { plays, measured } of samples) {
+    const films = filmSaved(plays);
+    expect(films).toHaveLength(6);
+    for (const script of films) measureKept(script, measured);
+  }
   // A throw from second and a throw across the diamond, independent of who covers in a new game.
   for (const name of ["1-59", "10-177"]) {
     const event = (await recordedPlay(name)).find(isThrownToFirst);
@@ -323,16 +342,20 @@ it("has the catcher get up no faster than legs can push", () => {
   expect(fromCrouch.filter(({ motion, rise }) => rise > most(motion))).toEqual([]);
 });
 
-it("keeps the legs of an infielder who takes it to the bag himself from crossing", () => {
-  expect(unassisted.length).toBeGreaterThan(2);
-  const crossed = unassisted.map(({ toBag }) => toBag).sort((a, b) => a - b);
-  // Round a bend one foot comes down just past the other.
-  expect(crossed[Math.floor(crossed.length / 2)]).toBeLessThan(0.35);
-  // With the bag behind him he sets off with one long step across; stepping off the bag does not.
-  expect(unassisted.filter(({ toBag }) => toBag > 0.8)).toEqual([]);
-  expect(unassisted.filter(({ offBag }) => offBag > 0.1)).toEqual([]);
-  expect(unassisted.filter(({ fastest }) => fastest > 750)).toEqual([]);
-});
+it.each(samples)(
+  "keeps the legs of an infielder who takes it to the bag himself from crossing ($name)",
+  ({ measured }) => {
+    const unassisted = [...shared.unassisted, ...measured.unassisted];
+    expect(unassisted.length).toBeGreaterThan(2);
+    const crossed = unassisted.map(({ toBag }) => toBag).sort((a, b) => a - b);
+    // Round a bend one foot comes down just past the other.
+    expect(crossed[Math.floor(crossed.length / 2)]).toBeLessThan(0.35);
+    // With the bag behind him he sets off with one long step across; stepping off the bag does not.
+    expect(unassisted.filter(({ toBag }) => toBag > 0.8)).toEqual([]);
+    expect(unassisted.filter(({ offBag }) => offBag > 0.1)).toEqual([]);
+    expect(unassisted.filter(({ fastest }) => fastest > 750)).toEqual([]);
+  },
+);
 
 it("has the first baseman come round to the throw on the way in, not by spinning on the bag", () => {
   expect(turns.length).toBeGreaterThan(10);
@@ -437,10 +460,14 @@ describe("room at the bags", () => {
     expect(turns.filter(({ degrees }) => degrees > 230)).toEqual([]);
   });
 
-  it("whoever takes the ball to a bag himself gets there before he steps off", () => {
-    expect(steppingOff.length).toBeGreaterThan(3);
-    expect(steppingOff.filter(({ metres }) => metres > 0.9)).toEqual([]);
-  });
+  it.each(samples)(
+    "whoever takes the ball to a bag himself gets there before he steps off ($name)",
+    ({ measured }) => {
+      const steppingOff = [...shared.steppingOff, ...measured.steppingOff];
+      expect(steppingOff.length).toBeGreaterThan(3);
+      expect(steppingOff.filter(({ metres }) => metres > 0.9)).toEqual([]);
+    },
+  );
 
   /** Plays in which a runner and somebody in the field come close, with and without positions. */
   const CLOSE_PLAYS = ["26-56", "37-254", "over-heads-runner", "room-at-bags", "66-36"];

@@ -1,17 +1,15 @@
-import type { GloveMoment } from "@blipit/engine";
 import type { Vec3 } from "@blipit/scene3d/field/geometry";
 import { BALL_RADIUS } from "@blipit/scene3d/field/geometry";
 import { dot, length, rotate, scale, sub } from "@blipit/scene3d/motion/vec";
 import { handPoint, handTurn, sampleBall } from "@blipit/scene3d/timeline/sampling";
-import type { PlayEvent } from "@feat/gameplay/context/index";
-import { loadGameEngine } from "@feat/gameplay/engineAdapter";
 import { currentMovement } from "@feat/gameplay/engineAdapter/physics";
 import { expect, it } from "vitest";
 
-import { startEngineGame } from "@test/helpers/engine";
+import drops from "@test/plays/glove-drops.json";
 
 import { buildPlayScript } from "../timeline/buildScript";
 import { pocketAt } from "../timeline/recordedBall";
+import { recordedPitch } from "./recordedPitch.testHelper";
 
 /** Metres between the drawn pocket and the engine's: it speeds up and slows down between two of its places. */
 const CLOSE = 0.03;
@@ -24,46 +22,21 @@ const TURNS = 1.5;
 /** Seconds between two looks at the ball. */
 const STEP = 0.004;
 
-interface Seen {
-  event: PlayEvent;
-  by: string;
-  glove: readonly GloveMoment[];
-}
-
-/** Not from fouls: the picture has those come down without the glove. */
-const dropsIn = (event: PlayEvent): Seen[] =>
-  event.kind === "pitch" && event.outcome !== "foul"
-    ? (event.recorded?.steps ?? []).flatMap((step) =>
-        step.type === "misplayed" && step.glove ? [{ event, by: step.by, glove: step.glove }] : [],
-      )
-    : [];
-
-// About one game in three has one. A change in the engine moves them to other games.
-const SEEDS = [8, 14, 7, 11, 15, 16, 2, 17, 1];
-const drops: Seen[] = [];
-
-/** The next dropped ball, from as many games as that takes. */
-const nextDrop = async (): Promise<Seen> => {
-  const engine = await loadGameEngine();
-  while (drops.length === 0) {
-    const seed = SEEDS.shift();
-    if (seed === undefined) throw new Error("These games have too few dropped balls: add others");
-    const game = startEngineGame(seed, {}, engine);
-    // The game itself keeps only its latest plays.
-    const events = new Map<number, PlayEvent>();
-    game.playOut(() =>
-      (game.events() as PlayEvent[]).forEach((event) => events.set(event.seq, event)),
-    );
-    drops.push(...[...events.values()].flatMap(dropsIn));
-  }
-  return drops.shift()!;
-};
-
 /** Seen in recordings: a dropped ball came out through the back of the leather. */
-it.each(["first", "second", "third", "fourth"])(
-  "a ball that jumps out of a glove goes through the drawn one as the engine has it, the %s",
-  async () => {
-    const { event, by, glove } = await nextDrop();
+it.each([
+  { seed: 7, seq: 156, by: "A5" },
+  { seed: 11, seq: 152, by: "H3" },
+  { seed: 15, seq: 27, by: "A4" },
+  { seed: 16, seq: 249, by: "A5" },
+])(
+  "game $seed, event $seq: the ball jumps out of the drawn glove of $by as recorded",
+  async ({ seed, seq, by }) => {
+    const event = await recordedPitch(drops, { seed, seq });
+    expect(event.outcome).toBe("in_play");
+    const drop = event.recorded!.steps.find((step) => step.type === "misplayed");
+    if (drop?.how !== "drop" || !drop.glove) throw new Error("Missing the drop through the glove");
+    expect(drop.by).toBe(by);
+    const { glove } = drop;
     const movement = currentMovement();
     const script = buildPlayScript(event, { stage: null, pacing: "realistic", movement });
     const track = script.actors.find(({ playerId }) => playerId === by)!;
@@ -112,5 +85,4 @@ it.each(["first", "second", "third", "fourth"])(
         expect(length(sub(next.from, leg.to))).toBeLessThan(BALL_RADIUS / 2);
     });
   },
-  60_000,
 );

@@ -1,7 +1,7 @@
 import type { Game } from "@blipit/engine";
 
 // 860068 on 34308d68d, immediately before pitch 278. Keep the score, pitchers,
-// player fatigue and random draw, but let the live engine decide every contact.
+// player fatigue and random draw, then play the fielding and baserunning live.
 export const beforeThrowAtFirst = {
   now: {
     inning: 9,

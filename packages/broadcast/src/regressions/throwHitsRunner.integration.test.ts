@@ -1,82 +1,48 @@
-import { advance, ballAt, type Game, type GameEvent, thrownPath } from "@blipit/engine";
-import { BAG_AT } from "@blipit/engine/testing";
-import { distance } from "@blipit/scene3d/field/geometry";
-import { contactOf } from "@blipit/scene3d/timeline/contact";
-import { sampleActor, sampleBall } from "@blipit/scene3d/timeline/sampling";
+import { advance, ballAt, thrownPath } from "@blipit/engine";
+import { BAG_AT, replayContact } from "@blipit/engine/testing";
 import type { PlayEvent } from "@feat/gameplay/context/playEvents";
 import { loadGameEngine } from "@feat/gameplay/engineAdapter";
-import { currentMovement, loadGamePhysics } from "@feat/gameplay/engineAdapter/physics";
+import { loadGamePhysics } from "@feat/gameplay/engineAdapter/physics";
 import { tellPlay } from "@feat/gameplay/engineAdapter/simulation";
 import { expect, it } from "vitest";
 
 import { startEngineGame } from "@test/helpers/engine";
 import { recordedGame } from "@test/helpers/recordedGame";
+import throws from "@test/plays/throws-into-runners.json";
 
-import { buildPlayScript } from "../timeline/buildScript";
-import { roleOf } from "../timeline/inPlay";
+import { beforeSidestep, grounder } from "./firstBaseTouch.testHelper";
+import { outfieldHits } from "./outfieldHits.testHelper";
+import { recordedPitch } from "./recordedPitch.testHelper";
+import { checkReplay } from "./runnerImpact.testHelper";
 import { beforeThrowAtFirst } from "./throwAtFirst.testHelper";
 
-const FRAME = 1 / 60;
-/** Meters the ball may go from one picture to the next: faster than any throw. */
-const FARTHEST = 50 * FRAME;
-
-type Pitch = Extract<PlayEvent, { kind: "pitch" }>;
-
-const checkReplay = (event: Pitch, onFirst: boolean) => {
-  const steps = event.recorded!.steps;
-  const struck = steps.find((s) => s.type === "struck");
-  if (!struck?.path) throw Error("missing physical runner strike");
-  const move = event.moves.find((m) => m.playerId === struck.runner)!;
-  const i = steps.indexOf(struck);
-  expect(steps.slice(0, i).findLast((s) => s.type === "threw")?.by).toBe(struck.by);
-  expect(steps.slice(i + 1).find((s) => s.type === "fielded" || s.type === "out")?.type).toBe(
-    "fielded",
+it("game 860068, event 150: the sidestep delays the touch of first and the run scores", async () => {
+  const fixture = startEngineGame(860068, {}, await loadGameEngine());
+  const physics = await loadGamePhysics();
+  fixture.arrange((now) => Object.assign(now, structuredClone(beforeSidestep)));
+  const session = fixture.session();
+  const { book, game } = session.running;
+  book.innings = 5;
+  Object.assign(book.now, { inning: 5, batting: 1, fresh: false, onBase: ["H7"] });
+  Object.assign(book.teams[0], { runs: 2, line: [0, 1, 1, 0, 0] });
+  Object.assign(book.teams[1], { runs: 1, line: [0, 0, 0, 0, 1] });
+  const contact = replayContact({ ...game, held: [] }, grounder, physics);
+  const after = advance(contact.game, { until: "pitch", physics });
+  const events = [...contact.events, ...after.events];
+  const shown = tellPlay(session, { ...after, events }, physics);
+  const earlier = shown.events.find((e) => e.kind === "pitch");
+  if (!earlier) throw Error("missing first-base play");
+  expect(earlier.runs).toBe(1);
+  expect(earlier.recorded?.steps).toContainEqual(
+    expect.objectContaining({ type: "touched", runner: "H9", bag: 1, tick: 222 }),
   );
-  const script = buildPlayScript(event, {
-    ...{ stage: null, pacing: "realistic" },
-    movement: currentMovement,
-  });
-  const impact = struck.path.strikes![0];
-  expect(impact).toMatchObject({ kind: "runner", id: struck.runner });
-  const blow = struck.path.startTick + impact.tick;
-  const t = contactOf(script) + blow / 50;
-  const runner = script.actors.find(({ role }) => role === roleOf(move))!;
-  const [x, y, z] = sampleBall(script, t)!;
-  const { pose, root } = sampleActor(runner, t);
-  // In a slide the hips are well ahead of the spot where he went down.
-  const [sin, cos] = [Math.sin(root.yaw), Math.cos(root.yaw)];
-  const [right, , ahead] = pose.pelvis;
-  const hips = [
-    root.at[0] + right * cos + ahead * sin,
-    root.at[1] - right * sin + ahead * cos,
-  ] as const;
-  expect(distance([x, z], hips)).toBeLessThan(0.9);
-  expect(y).toBeLessThan(2);
-  if (onFirst) {
-    const at = ballAt(struck.path, blow);
-    expect(distance([x, z], [at.x, at.z])).toBeLessThan(0.01);
-    expect(Math.abs(y - at.height)).toBeLessThan(0.01);
-    expect(distance(root.at, BAG_AT[1])).toBeLessThan(0.05);
-  }
-  for (let when = t - 0.3; when < t + 1; when += FRAME) {
-    const [a, b] = [sampleBall(script, when)!, sampleBall(script, when + FRAME)!];
-    expect(Math.hypot(...a.map((v, i) => v - b[i]))).toBeLessThan(FARTHEST);
-  }
-};
+});
 
 it("game 860068: a throw comes off the runner it hits and play continues to an out", async () => {
   const engine = await loadGameEngine();
   const game = startEngineGame(860068, {}, engine);
   const all = new Map<number, PlayEvent>();
   game.playOut(() => game.events().forEach((event) => all.set(event.seq, event)));
-  // A sidestep on event 150 now costs the batter time before his shoe touches
-  // first. The run scores and changes who is batting later in the game.
-  const earlier = all.get(150);
-  if (earlier?.kind !== "pitch") throw Error("missing first-base play");
-  expect(earlier.runs).toBe(1);
-  expect(earlier.recorded?.steps).toContainEqual(
-    expect.objectContaining({ type: "touched", runner: "H9", bag: 1, tick: 222 }),
-  );
   for (const event of all.values()) {
     if (event.kind === "pitch" && event.recorded?.steps.some((s) => s.type === "struck"))
       checkReplay(event, false);
@@ -92,12 +58,16 @@ it("game 860068: a throw comes off the runner it hits and play continues to an o
   if (original?.kind !== "pitch") throw Error("missing recorded throw");
   checkReplay(original, false);
 
-  // Play the original pitch again, starting before pitch selection. The old
-  // result, flight, runner track and final out are never supplied to advance.
+  // The pitch and swing models have changed. Reuse only the measured inputs
+  // through contact. The whole live track, all throws and every out must match.
   const fixture = startEngineGame(860068, {}, engine);
   const physics = await loadGamePhysics();
-  const start: Game = { ...fixture.session().running.game, ...structuredClone(beforeThrowAtFirst) };
-  const { events } = advance(start, { until: "pitch", physics });
+  const start = { ...fixture.session().running.game, ...structuredClone(beforeThrowAtFirst) };
+  const recorded = original.recorded;
+  if (!recorded?.launch || recorded.swing.swing !== true) throw Error("missing contact");
+  const { flight, swing, launch } = recorded;
+  const contact = replayContact(start, { flight, swing, launch }, physics);
+  const { events } = advance(contact.game, { until: "pitch", physics });
   const over = events.find((e) => e.type === "playOver");
   expect(over).toMatchObject({ batter: "H1", pitcher: "A-arm4", pitchNo: 278 });
   // Compare all coordinates in the save's representation (JSON writes -0 as 0).
@@ -122,23 +92,39 @@ it("game 860068: a throw comes off the runner it hits and play continues to an o
  * intended receiver. Replace only the launched ball at the actual release.
  * The engine decides the strike, the bounce, the pickup and whether to run. */
 it.each([
-  { seed: 1039, prior: 0, speed: 34, height: 0.15, endsAt: 0 },
-  { seed: 1092, prior: 1, speed: 33, height: 1, endsAt: 1 },
+  { seed: 1039 as const, by: "H6", speed: 34, height: 0.15, endsAt: 0 },
+  { seed: 1092 as const, by: "H8", speed: 33, height: 1, endsAt: 1 },
 ])(
   "game $seed: a throw strikes the batter standing at first before he finishes at base index $endsAt",
-  async ({ seed, prior, speed, height, endsAt }) => {
+  async ({ seed, by, speed, height, endsAt }) => {
     const fixture = startEngineGame(seed, {}, await loadGameEngine());
     const physics = await loadGamePhysics();
-    for (let p = 0; p < prior; p++) fixture.pitch();
+    fixture.arrange((now) => {
+      now.inning = 1;
+      now.batting = 0;
+      if (seed === 1092) {
+        // The first pitch was a cutter outside to the leadoff hitter.
+        now.pitchNo = 1;
+        now.balls = 1;
+        Object.assign(now.teams[1], { pitches: 1, thisHalf: 1 });
+        now.thrown = [{ kind: "cutter", spot: { x: -1.2077, y: -0.6355 }, call: "ball" }];
+      }
+    });
     const session = fixture.session();
-    let game: Game = { ...session.running.game, held: [] };
-    const events: GameEvent[] = [];
+    const contact = replayContact(
+      { ...session.running.game, held: [] },
+      outfieldHits[seed],
+      physics,
+    );
+    let game = contact.game;
+    const events = contact.events;
     for (let tick = 0; tick < 550; tick++) {
       const next = advance(game, { until: "tick", physics });
       events.push(...next.events);
       game = next.game;
       const threw = next.events.find((e) => e.type === "threw");
       if (!threw) continue;
+      expect(threw).toMatchObject({ by, to: 2 });
       if (game.phase.at !== "live" || game.phase.play.ball.mode !== "thrown")
         throw Error("missing release");
       const ball = game.phase.play.ball;
@@ -174,5 +160,21 @@ it.each([
       return;
     }
     throw Error("no outfield throw");
+  },
+);
+
+it.each([
+  { seed: 1, seq: 295, hit: "A1" },
+  { seed: 43, seq: 171, hit: "A7" },
+])(
+  "game $seed, event $seq: the throw comes off $hit where the runner is seen",
+  async ({ seed, seq, hit }) => {
+    const event = await recordedPitch(throws, { seed, seq });
+    const steps = event.recorded!.steps;
+    const struck = steps.find((step) => step.type === "struck");
+    if (!struck) throw new Error("Missing the throw into the runner");
+    expect(steps).toContainEqual(expect.objectContaining({ type: "threw", by: struck.by, to: 1 }));
+    expect(struck.runner).toBe(hit);
+    checkReplay(event, false);
   },
 );

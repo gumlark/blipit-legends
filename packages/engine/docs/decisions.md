@@ -58,7 +58,7 @@ Orders need no question. When they work depends on the order:
 
 A manager may replace a pitcher who finished the previous half before that pitcher returns to play. The engine has no warm-up event, so it treats starting the first pitch or pickoff as the return under [Rule 5.10(g)(2)](https://mktg.mlbstatic.com/mlb/official-information/2026-official-baseball-rules.pdf#page=68). The pitcher must finish the first plate appearance, even after a pinch hitter comes in, or end the half. An intentional walk completes the plate appearance. The three-batter minimum still applies if more batters remain. Watching a replay or waiting on a manager decision does not commit the pitcher.
 
-An order that isn't possible comes back as a `refused` event with a reason, and the game goes on.
+A queued order is checked again before use, including after a reload. A bad team number or an unknown player is refused without losing the following orders. An order that isn't possible comes back as a `refused` event with a reason, and the game goes on.
 
 ## The computer's manager
 
@@ -66,9 +66,13 @@ An order that isn't possible comes back as a `refused` event with a reason, and 
 
 It decides steals, bunts, intentional walks, pinch hitters, the strategy, and when the pitcher comes out and who replaces them. The simplest answers are in `PROMPTS` itself: it puts the shift on, takes at 3-0, and protects the plate at 0-2. Players' own choices of pitch and swing do use the seeded dice.
 
+When deciding whether to bring a pitcher back for another inning, the manager checks whether that pitcher finished the previous half. A leadoff double can leave a runner on second with no outs just like the automatic runner in extras. The manager uses the bases and outs alone only for older saves without the flag.
+
+From the seventh on, a team that still needs more runners for the tying run to come to the plate takes a patient approach. With the tying run at bat or on base, it attacks. In the last three innings a lead of three to five before the last inning, or four to five in the last inning, calls for a setup arm instead of the last rested arm in the pen. The conditions for using the closer stay the same. A manager holding the seat keeps control.
+
 ## What a strategy is worth
 
-Averages per game for a team that keeps one strategy all game against one that stays on Balanced, 1,500 games each, with stealing, bunts and pinch hitters off:
+Earlier measurements, before revision 32. Averages per game for a team that keeps one strategy all game against one that stays on Balanced, 1,500 games each, with stealing, bunts and pinch hitters off:
 
 | Strategy   | Walks | Strikeouts | Hits | Home runs | Runs | On the bases                       |
 | ---------- | ----- | ---------- | ---- | --------- | ---- | ---------------------------------- |

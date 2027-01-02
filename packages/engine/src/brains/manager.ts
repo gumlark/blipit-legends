@@ -138,8 +138,10 @@ export const walkBrain = (
 export const strategyBrain = (now: Situation, side: Side): Strategy => {
   const ahead = lead(now, side);
   if (now.inning >= 7) {
-    if (ahead <= -2) return "power";
-    if (ahead === -1) return "aggressive";
+    // If the tying run isn't at the plate yet, get someone on ahead of it.
+    const aboard = now.bases.filter(Boolean).length;
+    if (ahead + aboard < -1) return "patient";
+    if (ahead < 0) return "aggressive";
     if (now.outs === 2 && Math.abs(ahead) <= 2) return "aggressive";
   }
   return now.bases[1] || now.bases[2] ? "contact" : "balanced";
@@ -179,7 +181,10 @@ export const pickReliever = (
   const spare = spareArms(arms);
   const bullpen = spare.length > 0 ? spare : arms;
   const save = isSaveSpot(now, side, innings);
-  const close = now.inning >= innings - 2 && Math.abs(lead(now, side)) <= 2;
+  // Trust a setup arm with a late lead. Don't spend the closer early or
+  // mistake a deficit for a lead the bullpen can protect.
+  const ahead = lead(now, side);
+  const close = now.inning >= innings - 2 && ahead >= -2 && ahead <= 5;
   const [first, second] = bullpen.map((arm) => armValue(arm, batter)).sort((a, b) => b - a);
   const worth = (arm: Player): number => {
     const able = armValue(arm, batter);
@@ -222,7 +227,10 @@ export const hookBrain = (
   // One who came in tired doesn't last as long.
   const most = planned * pitcherShape(pitcher);
   const on = pickReliever(now, side, bullpen, batter, innings);
-  const newInning = now.outs === 0 && !now.bases[0] && !now.bases[2];
+  // A leadoff double can leave the same bases and outs as the automatic runner.
+  // Only older saves need the estimate from the bases.
+  const newInning =
+    now.teams[side].finishedHalf ?? (now.outs === 0 && !now.bases[0] && !now.bases[2]);
   if (newInning) {
     // Nobody starts an inning he won't finish, and a closer closes.
     if (pitches > 0 && pitches >= most * 0.88) return on;

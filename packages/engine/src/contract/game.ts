@@ -71,6 +71,9 @@ export interface Weather {
 export interface Setup {
   gameId: string;
   seed: number;
+  /** Practice starts a fresh game for each delivery, but keeps one outing per pitcher.
+   * In a regular game the game seed defines the outing. */
+  pitcherFormSeed?: number;
   teams: readonly [TeamSheet, TeamSheet];
   rules: Rules;
   /** Absent means an average umpire. */
@@ -99,6 +102,10 @@ export interface TeamNow {
   /** Out of the game for good. */
   used: PlayerId[];
   pitches: number;
+  /** Deliveries by this pitcher since taking the field. Older saves start counting on resume. */
+  thisHalf?: number;
+  /** Opponents who completed a turn against this arm with a pitch, twice at most per hitter. */
+  facedOnPitches?: PlayerId[];
   battersFaced: number;
   /** This pitcher retired the side and hasn't returned for another batter. Absent on old saves. */
   finishedHalf?: boolean;

@@ -19,7 +19,8 @@ import {
   WOOD,
 } from "./impact";
 import { pitchAtPlate, type Pitcher3D, plate } from "./pitchFlight3d";
-import type { SwingBy, SwingResult } from "./swing";
+import { powerLoft, type SwingBy, type SwingResult } from "./swing";
+import { outsideBy } from "./umpire";
 
 /** Metres past the wood within which a ball still brushes it: seams stand up, and leather gives. */
 const BRUSH = 0.005;
@@ -36,12 +37,8 @@ const UNDER = 0.008;
 type Cut = Extract<SwingAnswer, { swing: true }>;
 
 /** A rigid swing in the hitting zone. This function only knows the hitter's own read. */
-export const planBat = (
-  swing: Cut,
-  { batter, side, strategy, strikes, protect, byHand }: SwingBy,
-  dice: Dice,
-  height?: number,
-) => {
+export const planBat = (swing: Cut, by: SwingBy, dice: Dice, height?: number) => {
+  const { batter, side, strategy, strikes, protect, byHand } = by;
   const across = side === "R" ? 1 : -1;
   const aim = plate(swing.aim, height);
   // A hitter reaches about a ball and a half outside the zone, and aims just under the center.
@@ -50,22 +47,33 @@ export const planBat = (
   const shorter = protect ? 3.3 : strikes === 2 ? 0.45 : 0;
   // A shorter swing gives more control of the barrel. Each physical input gets its own
   // pitch-keyed draw. Replaying the same pitch uses exactly the same swing.
-  const precision = protect ? 0.7 : strategy === "contact" ? 0.9 : strategy === "power" ? 1.1 : 1;
+  const attacking = strategy === "power" && !byHand;
+  const precision = protect
+    ? 0.7
+    : strategy === "contact"
+      ? 0.9
+      : attacking
+        ? 1.22
+        : strategy === "power"
+          ? 1.1
+          : 1;
   const spread = precision * (1 - batter.contact * 0.009);
   const vary = (key: string) => spread * clamp(dice.normal(key), -3, 3);
   const speed = clamp(
     USUAL_SPEED[byHand ? "byHand" : "computer"] +
       batter.power * 0.18 +
-      DRIVE[strategy] -
+      (attacking ? 0.9 : DRIVE[strategy]) -
       shorter +
       1.6 * vary("batSpeed"),
     22,
     39,
   );
   const rate = speed / (SWEET - BAT.pivot);
-  const attack = radians(10 + (swing.shape?.loft ?? 0) + 4 * vary("attack"));
+  const attack = radians(10 + (swing.shape?.loft ?? powerLoft(by)) + 4 * vary("attack"));
   const tilt = radians(30 - clamp(swing.aim.y, -1.5, 1.5) * 6 + 3.25 * vary("batTilt"));
-  const turn = radians(4 - across * swing.aim.x * 6 + 9 * vary("batHeading"));
+  // Reach is measured from the batter's own aim, never the pitch's final location.
+  const reach = byHand ? 0 : clamp(outsideBy(swing.aim), 0, 0.6);
+  const turn = radians(4 - across * swing.aim.x * 6 + (9 + 12 * reach) * vary("batHeading"));
   const along = { x: across * cos(tilt), y: -sin(tilt) * cos(attack), z: -sin(tilt) * sin(attack) };
   const forward = { x: 0, y: sin(attack), z: -cos(attack) };
   const direction = (offset: number) => {
