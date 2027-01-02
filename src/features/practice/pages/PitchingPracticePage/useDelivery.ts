@@ -66,8 +66,9 @@ export function useDelivery({
   const scene = status.phase === "ready" ? status.scene : null;
   const [attempt, retry] = React.useReducer((n: number) => n + 1, 0);
   React.useEffect(() => {
-    const surface = status.phase === "ready" ? status.canvas : null;
-    if (paused || !scene || !surface) return;
+    if (paused || !scene || status.phase !== "ready") return;
+    const { canvas: surface, frameRate } = status;
+    const resetRate = () => frameRate?.sample(performance.now(), false);
     let frame = 0,
       last = performance.now(),
       dirty = true;
@@ -116,6 +117,7 @@ export function useDelivery({
             if (resting) lastIdle = now;
             if (current && !scene.manualLow) scene.measure(dt, true);
             scene.render({ script, time, replaying: false, rate: 1, view }, "auto", dt);
+            frameRate?.sample(performance.now(), true);
             dirty = false;
             if (current) {
               for (const cue of script.cues) {
@@ -139,8 +141,11 @@ export function useDelivery({
       }
       frame = requestAnimationFrame(paint);
     };
+    document.addEventListener("visibilitychange", resetRate);
     frame = requestAnimationFrame(paint);
     return () => {
+      document.removeEventListener("visibilitychange", resetRate);
+      resetRate();
       observer.disconnect();
       cancelAnimationFrame(frame);
     };
@@ -172,6 +177,16 @@ export function useDelivery({
   return {
     canvas,
     ratio: camera.ratio,
+    counter:
+      picture.showFps &&
+      phase !== "failed" &&
+      phase !== "loading" &&
+      status.phase === "ready" &&
+      status.live !== false &&
+      status.renderer &&
+      status.frameRate
+        ? { rate: status.frameRate, renderer: status.renderer }
+        : undefined,
     pending,
     picture:
       paused && scene

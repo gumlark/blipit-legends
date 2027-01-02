@@ -77,7 +77,9 @@ it("matches SVG scale on tall and wide pictures with the same lens throughout", 
       clientHeight: { value: clientHeight, configurable: true },
     });
     const plate = camera.view(screen);
-    expect(plate.shift).toBeCloseTo(-Math.min(clientWidth / 8, clientHeight / 12) / clientHeight);
+    expect(plate.shift).toBeCloseTo(
+      (-0.75 * Math.min(clientWidth / 5.2, clientHeight / 10)) / clientHeight,
+    );
     expect(camera.view(screen)).toEqual(plate);
   }
   expect(framing(160).ratio).toBeGreaterThan(camera.ratio);

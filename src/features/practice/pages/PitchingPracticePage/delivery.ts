@@ -44,7 +44,11 @@ export function delivery(
 }
 
 // A single center-field lens sees the throwing shoulder and the plate. Match the
-// overlay's 8 by 12 viewBox at the crossing plane, including its vertical offset.
+// overlay at the crossing plane, leaving room for tips above and pitch buttons below.
+const width = 5.2;
+const height = 10;
+const lift = 0.75;
+export const laneBox = [-width / 2, -height / 2 - lift, width, height].join(" ");
 export function framing(heightCm: number) {
   const [, middle] = pitchPoint({ x: 0, y: 0 }, heightCm / 183, 0);
   const [right, top] = pitchPoint({ x: 1, y: 1 }, heightCm / 183, 0);
@@ -52,14 +56,14 @@ export function framing(heightCm: number) {
   return {
     ratio: right / half,
     view: ({ clientWidth: w, clientHeight: h }: HTMLCanvasElement): CameraView => {
-      const unit = Math.min(w / 8, h / 12);
+      const unit = Math.min(w / width, h / height);
       const offset = Math.min(1.56, (1.14 * w) / h);
       const depth = Math.hypot(37 - 0.2159, 2.1 - middle, offset);
       return {
         at: [-offset, 2.1, -37],
         to: [0, middle, -0.2159],
         fov: (360 / Math.PI) * Math.atan((half * h) / (2 * unit * depth)),
-        shift: -unit / h,
+        shift: (-lift * unit) / h,
       };
     },
   };
