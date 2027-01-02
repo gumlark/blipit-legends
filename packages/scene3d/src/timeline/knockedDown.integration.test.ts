@@ -2,8 +2,11 @@ import RAPIER from "@dimforge/rapier3d-compat";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import type { Vec3 } from "../field/geometry";
+import { ballPoint, solePoint } from "../motion/reach";
+import { ANKLE_HEIGHT, BALL_HEIGHT, SIDES } from "../motion/skeleton";
 import { jointsOf } from "../motion/solver";
 import { letBodyFall } from "../physics/bodyFall";
+import { BodyCheck, loadParts } from "../renderer/characters/bodyCheck.testHelper";
 import { planFall } from "./knockedDown";
 import { movePose } from "./poseBlend";
 import { prepareFalls, sampleActor } from "./sampling";
@@ -44,6 +47,63 @@ const struck = (push: [number, number]): ActorTrack => {
 const jointsAt = (track: ActorTrack, t: number): Record<string, Vec3> =>
   jointsOf(sampleActor(track, t).pose);
 const hipsAt = (track: ActorTrack, t: number): number => jointsAt(track, t).pelvis[1];
+
+it.each(["field", "none"] as const)(
+  "braces on the hands then plants both cleats with %s glove",
+  async (glove) => {
+    const body = new BodyCheck(await loadParts("near"));
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+    const track = beforePlanning([5, 0]);
+    track.equipment.glove = glove;
+    track.path = [
+      { t: 0, at: [0, -80], yaw: 0 },
+      { t: 10, at: [0, -80], yaw: 0 },
+    ];
+    track.segments = [
+      { motion: "stand", t0: 0, t1: 10, offset: 0, params: { side: "R", style: 0.5 } },
+    ];
+    track.knockedDown = [
+      { t: 1, until: 3.2, push: [5, 0], velocity: [0, 0] },
+      { t: 3.4, until: 5.6, push: [-4, 1], velocity: [0, 0] },
+    ];
+    // Like a play opened before Rapier starts, neither fall has stored frames.
+    for (const hit of [1, 3.4, 1]) {
+      const at = (s: number) => sampleActor(track, hit + s).pose;
+      for (const t of [0.4, 0.7, 1.05]) {
+        const pose = at(t);
+        // Inspect the skinned vertices, not the invisible wrist or pocket.
+        body.body(pose, track.physique, { throws: "R", glove });
+        const low = (name: string, mirror: boolean) =>
+          body
+            .skin(body.shape(name, track.physique, mirror))
+            .reduce((y, point) => Math.min(y, point.y), Infinity);
+        expect(Math.abs(low("hand", true))).toBeLessThan(0.005);
+        expect(Math.abs(low(glove === "none" ? "hand" : "glove", false))).toBeLessThan(0.005);
+        if (glove === "field") expect(ballPoint(pose, "glove")[1]).toBeGreaterThan(0.04);
+      }
+      const stood = at(2.2);
+      for (let i = 24; i <= 132; i++) {
+        const pose = at(i / 60);
+        const j = jointsOf(pose);
+        const contact = Math.min(
+          ...SIDES.flatMap((side) => [
+            j[`calf_${side}`][1] - 0.075,
+            j[`foot_${side}`][1] - ANKLE_HEIGHT,
+            j[`ball_${side}`][1] - BALL_HEIGHT,
+          ]),
+        );
+        expect(Math.abs(contact)).toBeLessThan(0.003);
+        for (const side of SIDES) {
+          if (i < (side === (hit === 1 ? "l" : "r") ? 88 : 110)) continue;
+          const sole = solePoint(pose, side);
+          const end = solePoint(stood, side);
+          expect(Math.hypot(...sole.map((v, k) => v - end[k]))).toBeLessThan(0.003);
+        }
+      }
+    }
+  },
+);
 
 // Rapier starts last, so that the first one falls without it.
 describe("somebody who is knocked down before Rapier has started", () => {
