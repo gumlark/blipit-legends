@@ -387,6 +387,14 @@ Before the fix, the two [practice cases](../src/features/practice/utils/pitcherF
 
 The original setup audit on `35c85f480` and `fac085ece` matched the 240 ordered fingerprints from `16c9107b7` (SHA-256 `528636fd824c640603a1e1c9bb514b9ce7497c656fb00461a3ce64131ee707bd`). No season was replayed. The earlier comparisons still describe their original builds.
 
+#### Combining pitcher form with the experimental swing
+
+[The batting drill](https://github.com/gumlark/blipit-legends/pull/1032) added an optional bat path and a first-pitch comparison with a seated game. The drill and ordinary practice should see the same incoming pitch. The player can answer it more than once. Only the experimental batting round adds the measured provider to its copy of the physics.
+
+- First run the unmodified seated comparison. Session 7, pitch 1 uses delivery seed 8 and form seed 7. The seated control defaults to form 8. Supply the same outing before taking seats and keep every flight, impact, miss, fallback, save and replay assertion.
+- Check both practice modes, the four grip and height cases, early and late swings, and isolation when the drill is off. Keep the existing contact and position limits.
+- Compare the ordered setup fingerprints with the original 240 development rows. Do not replay the season. The drill leaves the [gameplay dependency](https://github.com/gumlark/blipit-legends/pull/880) and validation hold in place.
+
 #### Review after the v4.8.0 sync
 
 The [new reference](https://github.com/gumlark/blipit-legends/commit/fda65c7237d4ca4c1f5f9eb28199ea72c1267582) includes the [slide replay](https://github.com/gumlark/blipit-legends/pull/1019), [arm and glove measurements](https://github.com/gumlark/blipit-legends/pull/1022) and [v4.8.0 sync](https://github.com/gumlark/blipit-legends/pull/1018). All 43 patches replayed unchanged at [3bdac4fbb](https://github.com/gumlark/blipit-legends/commit/3bdac4fbbd61713f8fbe39b75f983148cadbe9c9). Engine 34 remains the reference and 35 is provisional here. Playback now keeps a runner’s first slide and reach back. The new release height and arm response functions have no live callers. The search for playable points on the ball path now declares its step outside the loop. Each iteration assigns the step before use. This leaves the [cutoff forecast](../packages/engine/src/brains/view.ts) intact. The lockfile, TypeScript and lint settings changed. Keep the original builds and measurements identified separately.
