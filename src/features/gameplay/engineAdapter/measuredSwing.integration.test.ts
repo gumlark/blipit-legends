@@ -28,12 +28,15 @@ it("sends the same pitch and bat to impact in a seated game and in practice", as
   const id = teams.lineupOrder[0][0]!;
   const body = { heightCm: 186, weightKg: 95, bulk: 0, softness: 0 };
   teams.playerOverrides[0][id] = { ...teams.playerOverrides[0][id], physical: body };
-  const practice = practiceGame(teams, 7, physics);
+  const sessionSeed = 7;
+  const pitchNumber = 1;
+  const practice = practiceGame(teams, sessionSeed, physics);
   const call = { kind: practice.kinds[0]!, target: { x: 0, y: 0 } };
-  const pitch = practice.pitch(1, call);
+  const pitch = practice.pitch(pitchNumber, call);
 
-  // Practice starts a fresh game for pitch n with seed + n.
-  const { running, view } = start(teams, 8);
+  // Each practice delivery has its own seed. The pitcher's form lasts for the session.
+  const { running, view } = start(teams, sessionSeed + pitchNumber);
+  running.game.setup.pitcherFormSeed = sessionSeed;
   const seats: Seat[] = [
     { side: 0, role: "player", id: view.lineupOrder[0][0]! },
     { side: 1, role: "player", id: view.rosterPitchers[1][view.activePitcherIdx[1]]! },
@@ -106,6 +109,7 @@ it("sends the same pitch and bat to impact in a seated game and in practice", as
   const waiting = keepUp(keepUp(keepUp(running, seated), asked), thrown);
   const reopened = openSaved(JSON.parse(JSON.stringify(saveGame(waiting))));
   if (!reopened.ok) throw Error(reopened.why);
+  expect(reopened.running.game.setup.pitcherFormSeed).toBe(sessionSeed);
   const repeat = (from: Game) => {
     const again = advance(from, {
       answer: { question: open.id, by: "person", value: shaped },
