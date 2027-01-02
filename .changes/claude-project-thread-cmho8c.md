@@ -2,4 +2,4 @@
 level: minor
 ---
 
-- In 3D, batters adjust their full swing to reach pitches high, low, inside and away.
+- In the experimental batting drill, hitters carry their own stance and stride into the measured swing and keep both hands on the bat through contact.

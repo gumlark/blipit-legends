@@ -15,6 +15,46 @@ Story 18.68, after the pitcher's [real throw](the-throw.md). The owner on 2026-1
 
 **Order and review.** [#946](https://github.com/gumlark/blipit-legends/pull/946) can develop alongside #1000 and #880. Final calibration, reserved validation and merge require the full gameplay swing on `next` and owner clearance. Supply its owner with the final engine version, body data revision, inputs and measured distributions. [27.21](../epics.md#story-2721-swipe-left-or-right-to-aim) follows the gameplay-complete story in a separate PR with new measurements. Keep 27.22 and 27.36 separate.
 
+### Carrying the stance into the measured swing
+
+Keep the [middle practice swing](https://github.com/user-attachments/assets/ff9793c2-67cb-4eeb-a78d-9efaa3b89761) from [the original drill](https://github.com/gumlark/blipit-legends/commit/116bcff38fc3b5ea119d1f234440a7e96c1561ce) as the reference. The owner liked this swing. The two corner swings still need their own films and decisions.
+
+In the #880 draft, replay the same right-handed 183 cm, 85 kg middle fastball from `swingDrill.integration.test.ts`. Keep the pitch, swing decision, body, clock, bat and launch fixed. Change only the batter's style on each segment. Styles 1/16, 2/16 and 3/16 give a wide crouch, an open front foot and a tall hand set. Compare the height of the hands and hips, how the lead foot comes down, and whether the upper hand releases. The shared stroke begins 80 ms before the scheduled cut. The clock on the practice replay can run at a different rate from the motion during the stride.
+
+The stance affects how the player moves into and out of the stroke. This comparison cannot establish different power or exit velocity for different styles. Keep the original corner support, grip, contact and full-body checks.
+
+For the later #946 review, retain build `16c9107b7`, seed 233, turn 9, pitch 207, event 1225. A throw home preceded the relay. Control at tick 532 and arrival at third at 547 leave 300 ms to examine for coverage and legal tag reach. Check the scoring of the advance separately. That record lacks the spatial track and does not establish a missed tag. Keep it separate from the paired collision in `233-83.json`.
+
+### Integrating the shared physics step
+
+This is the integration plan for #880. The current replay cannot prove continuous body contact. In `referee/play.ts`, the engine sends upright players to `physics/src/jostle.ts` for a short solve, records a push and schedules recovery. In the picture, `scene3d/src/physics/bodyFall.ts` creates another world and `timeline/knockedDown.ts` blends into a get-up. A hand or foot placed by that blend gives no evidence of the force supporting the player.
+
+1. Start with the runner and third baseman in `233-83.json`. H4 and A8 fall on tick 159 and have an upright deadline of 269. A8 touches third at 300 and home at 478. The recorded horizontal separation grows to 1.37 m at 190 and drops to 0.30 m by 260, before the deadline. The original engine at `5e7c5bfb6` still steered a downed runner sideways. The current engine waits until the runner is up. Preserve the old path in replay and check the return to running at 269 separately. These five-tick samples contain no normal force or joint history.
+2. At the start of the approach, bind stable body, gear and park IDs to the shared world. Drive motor targets from stance, grip and stride on the engine clock. Keep the same bodies, joints and contact history through the next action. Use metres, kilograms, seconds and radians. Each pair contributes its impulse once. Capture support points and contact direction, velocities and joint transforms through the collision, slide, first push and plant. Compare the reciprocal falls on pitch 283 of game 188 separately.
+3. For batting, keep the ball, two hands and bat through contact. Today `physics/src/strike.ts` returns the ball's corrected velocity and spin and frees its world. The picture continues the planned stroke. Carry the equal and opposite response through the bat and its grip constraints instead. Preserve mass and inertia, centre-of-mass velocity and spin including roll. Account for the existing rebound correction on both bodies or keep it confined to legacy play. The local tangent face identifies contact on the tapered bat and cannot replace its full shape after impact.
+4. Have the baseball engine consume those observations in tick and substep order. Keep control, transfer, release, loss, touch, tag, visible evidence for the umpire and scoring distinct. The shared solver knows no baseball rules. Keep rules, intent and random draws out of rendering. A recording supplies poses and contacts for interpolation and seeking. Playback must never step another world to decide a result.
+5. Before activation, compare the same build watched, skipped, recorded and unrecorded, advanced in chunks and saved and resumed in motion. Require equal ordered facts, decisions, scores, clock, next state and random streams. Persist or deterministically reconstruct everything governing the next step, including contacts, pending actions and body velocities. Verify legacy saves and recordings separately. Pin input and code revisions and report the first difference across builds. Recheck engine version and save migration requirements before adoption. Use the [matched relay controls](https://github.com/gumlark/blipit-legends/blob/2c54b6e9d4584d48ec18c5b508f32ffed46619cf/docs/closer-to-the-majors.md#what-a-throw-to-third-could-change) as diagnostics only.
+
+#### First isolated stepper check
+
+Use the last pre-impact sample of `233-83`, tick 155. Estimate velocity from tick 150 over 0.10 s. Convert the saved centimetres once. Neither player has a physical override, so use the default `trunkOf()` as a controlled input.
+
+| Actor | Ground position x, z (m) | Velocity x, z (m/s) |
+| ----- | ------------------------ | ------------------- |
+| H4    | −19.36, −20.09           | 3.0, 2.4            |
+| A8    | −18.49, −20.30           | −6.1, 6.1           |
+
+- Build one Rapier world with the upright geometry from `jostle.ts`. Each 84 kg body moves in x and z with rotation locked, a 0.155 m solid radius, zero restitution and friction 0.3. Drive the 0.045 m soft layer with the existing compression-only spring before each substep. Its force is separate from the solver's normal impulse.
+- Register the two stable IDs and their core colliders in index order with `createWorldStepper`. Use 20 substeps of 1 ms per 50 Hz tick. Repeated `read()` calls at step zero must not advance time or create a contact. Over ten ticks compare each `advance()` against an independently stepped control using the same initial conditions and host forces. Record the clock, body positions, orientations, linear and angular velocities, pair IDs, separation and impulse. Count one interaction for reciprocal observations.
+- At unchanged incoming velocity the soft envelopes meet after about 51.7 ms and the cores after 61.6 ms. The latter extrapolation ignores compression. Distinguish first compression, first solver contact and first positive impulse. Check momentum, separation and no repeated shove. A parallel run with the runner displaced one metre farther across the path must stay clear.
+- Check chunking and snapshot restore with persistent contacts and both actors registered again. A second read, recording or seeking must not step physics. Never require the old exact fall tick from rounded positions and estimated velocities. This first horizontal control cannot validate ground support or standing up. Require a separate articulated run with the dirt, bag and equipment before adopting recovery.
+
+**Result on [Core #40](https://github.com/gumlark/blipit-core/pull/40) at [bce506c](https://github.com/gumlark/blipit-core/commit/bce506cbe8c1dc2d1bb018b5efaee63674d65d86).** The standalone check used Legends `91b79dde3` with fixture SHA-256 prefix `7220783f21c3`, vendored Rapier module `eedfd1fb91be`, `jostle.ts` `d55f124fda0e` and Core `world.js` `a0ac0714bb3f`. Bind host constraints by body and part IDs. The restored registry orders A8 before H4 even though the host registered H4 first.
+
+The spring first acted in step 53. The core pair began in step 63, the only step with positive normal impulse, and ended in step 86. `touching` was null at every sampled step end. The solver can prevent overlap during a step. The episode length does not measure time under load. Keep the contact time within the step separately. Neither a lingering pair nor the absence of overlap alone establishes grip, support or a tag. Peak linear momentum drift was 0.000283 kg·m/s. The one-metre offset produced neither compression nor a core contact.
+
+Both 200-step paths matched the independent Rapier body states exactly and ended with the positions and velocities from `jostle`. Restoring after step 63 (100 in the offset case) matched every subsequent body and contact frame, both uninterrupted and in chunks of 3, 7, 1 and the remaining steps. This checks in-memory restoration only. No new package pin, game run or save format was needed for this control.
+
 ### Parallel work before gameplay adoption
 
 Work from the same engine 34 revision. Each part must be testable from a saved play. Keep scoring and decisions independent of presentation, including when no scene exists.

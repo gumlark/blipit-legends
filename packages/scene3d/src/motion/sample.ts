@@ -457,9 +457,10 @@ const swung = (name: ClipName, t: number, params: MotionParams, target?: Vec3): 
   const today = sampleAuthored(name, t, params, target);
   if (name !== "bat_swing" || !target || !params.impact) return today;
   const { contact = 0 } = clipFor(name, params, target).clip.markers;
+  const entry = (from: number) => sampleAuthored(name, contact + from, params, target);
   return params.impact.drill
-    ? practiceSwing(today, t - contact, params)
-    : swungByForce(today, t - contact, target, params);
+    ? practiceSwing(today, t - contact, params, entry)
+    : swungByForce(today, t - contact, target, params, entry);
 };
 
 export const sampleMotion: SampleMotion = (name, t, params) => {

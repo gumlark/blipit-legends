@@ -1,6 +1,8 @@
 import type { Vec3 } from "../../field/geometry";
+import { stance } from "../clips/batting";
 import { blendPoses } from "../pose";
-import { BAT, GRIP, handPoint } from "../skeleton";
+import { leanInto } from "../reach";
+import { ARM_REACH, BAT, GRIP, handPoint } from "../skeleton";
 import type { BodyPose, Quat } from "../types";
 import {
   add,
@@ -10,6 +12,7 @@ import {
   cross,
   dot,
   length,
+  mix,
   normalize,
   rotate,
   smooth,
@@ -81,6 +84,57 @@ export const alignHands = (pose: BodyPose, held: Vec3, grip: Vec3, batDir: Vec3)
   };
 };
 
+/** First sampled instant of the measured stroke, in seconds from the planned cut. */
+export const STROKE_START = -0.08;
+/** Settle the shoulders over the supported legs before either arm hits
+ * its reach limit. The hands stay on the measured handle. */
+export const reachHandle = (pose: BodyPose): BodyPose => {
+  const both = { both: true, limit: ARM_REACH * 0.994 };
+  return leanInto(leanInto(pose, "l", both), "r", both);
+};
+
+const balanced = stance(0);
+const offset = (set: number[], base: number[]): Vec3 => [
+  set[0] - base[0],
+  set[1] - base[1],
+  set[2] - base[2],
+];
+
+/** Carry the difference from a balanced setup into the gather. The amount
+ * comes from this hitter's hand set and hip height. Both fade out before
+ * the first measured interval. The lead boot lands once from the hitter's
+ * own kick, without taking a second step from the start of the recording. */
+const gather = (
+  pose: BodyPose,
+  style: number,
+  entry: BodyPose,
+  landing: BodyPose,
+  progress: number,
+  learned: number,
+): BodyPose => {
+  const set = stance(clamp(style, 0, 1));
+  const share = (1 - progress) * learned;
+  const hips = addScaled(pose.pelvis, offset(set.pelvis, balanced.pelvis), share);
+  const hands = offset(set.bat, balanced.bat);
+  return {
+    ...pose,
+    pelvis: hips,
+    handL: addScaled(pose.handL, hands, share),
+    handR: addScaled(pose.handR, hands, share),
+    footL: mix(entry.footL, landing.footL, progress),
+    footRotL: [
+      entry.footRotL[0] * (1 - progress) + landing.footRotL[0] * progress,
+      entry.footRotL[1] * (1 - progress) + landing.footRotL[1] * progress,
+    ],
+  };
+};
+
+interface Stride {
+  style: number;
+  entry: (from: number) => BodyPose;
+  landing: () => BodyPose;
+}
+
 /** Blend the swing into its neighbors at the time stored in the recording. */
 export const handOver = (
   today: BodyPose,
@@ -88,11 +142,22 @@ export const handOver = (
   time: number,
   from: number,
   to: number,
+  stride?: Stride,
 ): BodyPose => {
   const taken = Math.min((time - from) / HANDOVER_IN, (to - time) / HANDOVER_OUT);
-  if (taken >= 1) return pose;
-  // Here the weight measures this recording's contribution over the base pose.
-  // A later transition between segments blends their two existing weights.
   const learned = smooth(taken);
-  return { ...blendPoses(today, pose, learned), learned };
+  if (stride && time < STROKE_START) {
+    const progress = smooth((time - from) / (STROKE_START - from));
+    const loaded = gather(
+      blendPoses(today, pose, learned),
+      stride.style,
+      stride.entry(from),
+      stride.landing(),
+      progress,
+      learned,
+    );
+    return reachHandle(holdHandle(loaded));
+  }
+  if (taken >= 1) return pose;
+  return holdHandle({ ...blendPoses(today, pose, learned), learned });
 };

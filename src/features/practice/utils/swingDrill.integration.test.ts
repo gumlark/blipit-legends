@@ -108,6 +108,14 @@ it.each([
     expect(off(0.86)).toBeLessThan(0.001);
     expect(upper).toBeLessThan(0.001);
   }
+  // The ball has left the bat, but both hands are still on the handle.
+  // A wrist target by itself doesn't prove that the arm reached it.
+  for (const ms of [60, 80, 100, 120]) {
+    const { pose } = sampleActor(batter, cracks + ms / 1000);
+    const joints = jointsOf(pose);
+    expect(distance(joints.hand_l, pose.handL)).toBeLessThan(0.001);
+    expect(distance(joints.hand_r, pose.handR)).toBeLessThan(0.001);
+  }
   for (const timing of [-0.2, 0.2]) {
     const missed = pitch.answer({ ...cut, at: cut.at + timing });
     expect(missed.recorded?.launch).toBeNull();

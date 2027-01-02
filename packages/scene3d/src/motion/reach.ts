@@ -97,7 +97,7 @@ export const solePoint = (pose: BodyPose, side: Side): Vec3 => {
 };
 
 /** Farthest the pelvis can move by `shift` with both planted legs still able to reach. */
-const legsAllow = (pose: BodyPose, shift: Vec3): Vec3 => {
+export const legsAllow = (pose: BodyPose, shift: Vec3): Vec3 => {
   const rotation = fromYawPitchRoll(pose.pelvisRot);
   const fits = (k: number): boolean =>
     (["l", "r"] as const).every((side) => {

@@ -2,7 +2,7 @@
  * Its hand and shaft sites drive the drill's collision sampler and its picture. */
 import type { Vec3 } from "../../field/geometry";
 import { mirrorVec } from "../pose";
-import { leanInto } from "../reach";
+import { leanInto, legsAllow } from "../reach";
 import { ARM_REACH, BAT } from "../skeleton";
 import type { BodyPose, MotionParams } from "../types";
 import {
@@ -14,10 +14,20 @@ import {
   mix,
   normalize,
   rotate,
+  scale,
   smooth,
   sub,
 } from "../vec";
-import { alignHands, gripOf, handOver, holdHandle, poseOf, recordedAt } from "./recording";
+import {
+  alignHands,
+  gripOf,
+  handOver,
+  holdHandle,
+  poseOf,
+  reachHandle,
+  recordedAt,
+  STROKE_START,
+} from "./recording";
 
 type Impact = NonNullable<MotionParams["impact"]>;
 type Row = readonly [number, Vec3, Vec3];
@@ -128,15 +138,48 @@ const follow = (
   };
 };
 
+/** Carry the weight through extension instead of undoing the reach as
+ * soon as the hands start coming round. Keep both cleats within reach. */
+const extensions = new WeakMap<Impact, Vec3>();
+const through = (
+  pose: BodyPose,
+  impact: Impact,
+  side: MotionParams["side"],
+  swing: Swing,
+  phase: number,
+): BodyPose => {
+  if (phase < STROKE_START) return pose;
+  const share = smooth(phase / 0.08) * smooth((swing.to - phase) / (swing.to - 0.09));
+  let body = pose;
+  if (share > 0) {
+    let shift = extensions.get(impact);
+    if (!shift) {
+      const end = follow(swing, impact, side, 0.08 - (impact.phase ?? 0));
+      shift = sub(reachHandle(end).pelvis, end.pelvis);
+      extensions.set(impact, shift);
+    }
+    body = { ...pose, pelvis: add(pose.pelvis, legsAllow(pose, scale(shift, share))) };
+  }
+  if (body.gripR === 1) return reachHandle(body);
+  return body;
+};
+
 export const swungByForce = (
   today: BodyPose,
   seconds: number,
-  { impact, side }: MotionParams,
+  { impact, side, style = 0.5 }: MotionParams,
+  entry: (from: number) => BodyPose,
 ): BodyPose => {
   if (!table || !impact?.drill) return today;
   const phase = seconds + (impact.phase ?? 0);
-  const { from, to } = table;
+  const swing = table;
+  const { from, to } = swing;
   if (phase <= from || phase >= to) return today;
   const pose = follow(table, impact, side, seconds);
-  return handOver(today, pose, phase, from, to);
+  const result = handOver(today, pose, phase, from, to, {
+    style,
+    entry: (from) => entry(from - (impact.phase ?? 0)),
+    landing: () => at(swing, STROKE_START),
+  });
+  return through(result, impact, side, swing, phase);
 };

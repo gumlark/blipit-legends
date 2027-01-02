@@ -2,6 +2,8 @@
 
 The voluntary batting drill loads just the middle recording from the offline body trial. The lower hand holds a fixed 860 mm bat across player sizes. The practice actor uses the measured pivot and rotation through contact. The drill takes precedence over the optional five-swing picture table only on its own measured swings. Loading it leaves every other actor unchanged.
 
+At the start of a recorded swing, the batter has already lifted the lead foot. Take that foot from the hitter's own stride at the recording boundary and bring it to the measured landing once. Carry the hand set and hip height relative to the balanced stance into the gather. Both offsets fade out by the first measured interval, 80 ms before the scheduled cut. Neither changes the collision path. As the arms extend past contact, the practice batter carries the weight forward only as far as both legs allow. The hitter's own finish decides when the top hand lets go.
+
 The optional TV renderer trial reuses the park geometry, illumination, skeletons, equipment
 and ball motion. Its material factories are selected per cast so ordinary WebGL scenes keep
 their own materials. The broadcast package owns device selection and recovery. Scene code

@@ -10,7 +10,15 @@ import { leanInto } from "../reach";
 import { ARM_REACH, BAT } from "../skeleton";
 import type { BodyPose, MotionParams } from "../types";
 import { addScaled, axisAngle, clamp, length, mix, normalize, rotate, smooth, sub } from "../vec";
-import { alignHands, gripOf, handOver, holdHandle, poseOf, recordedAt } from "./recording";
+import {
+  alignHands,
+  gripOf,
+  handOver,
+  holdHandle,
+  poseOf,
+  recordedAt,
+  STROKE_START,
+} from "./recording";
 
 interface Table {
   FROM: number;
@@ -177,11 +185,23 @@ export const swungByForce = (
   seconds: number,
   target: Vec3,
   params: MotionParams,
+  entry?: (from: number) => BodyPose,
 ): BodyPose => {
   if (!table || !params.impact) return today;
   const { from, to } = table;
   if (seconds <= from || seconds >= to) return today;
   const trial = reaching(learnedSwing(seconds, target), reach(target, params), seconds);
   const pose = onTheBall(trial, params, seconds);
-  return handOver(today, pose, seconds, from, to);
+  return handOver(
+    today,
+    pose,
+    seconds,
+    from,
+    to,
+    entry && {
+      style: params.style ?? 0.5,
+      entry,
+      landing: () => learnedSwing(STROKE_START, target),
+    },
+  );
 };
