@@ -1610,6 +1610,62 @@ const squat = (pose: BodyPose): BodyPose => {
 // standing finish the landing is the last one. Use the approaching cleat
 // from the unmodified stride and leave it planted as the hips settle.
 const landings = new WeakMap<ActorTrack, { side: Side; leaves: number }>();
+/** A recorded standing turn can fall inside a single run segment. Its normal
+ * gait passes the same bag during recovery, so use the last ground support
+ * beside the bag until the measured stride instead of choosing the nearest pass. */
+const roundingStep = (track: ActorTrack, root: Root, pose: BodyPose, t: number): BodyPose => {
+  const plant = track.standingPlant;
+  if (!plant?.through) return pose;
+  const dt = t - plant.at;
+  const down = track.knockedDown?.findLast((fall) => fall.until < plant.at);
+  if (!down || dt > 0.32 || t <= down.until - 1.1 || plant.at - down.until > 0.75) return pose;
+  const settle = smooth(clamp01((t - down.until + 1.1) / 0.27));
+  if (!settle) return pose;
+  const [x, z] = BAGS[plant.bag];
+  const scale = track.physique.height;
+  const approach = sampleRoot(track, Math.max(down.until, plant.at - 0.45)).at;
+  const heading = Math.atan2(x - approach[0], z - approach[1]);
+  const [dx, dz] = [Math.sin(heading), Math.cos(heading)];
+  const yaw = heading - root.yaw;
+  if (Math.hypot(x - approach[0], z - approach[1]) > scale) return pose;
+  const stridePose = bodyAt(track, plant.at);
+  const lead = solePoint(stridePose, "l")[2] > solePoint(stridePose, "r")[2] ? "l" : "r";
+  const legs = { ...pose, footLoose: [0, 0] as const, rolls: [0, 0] as const };
+  let sink = -Infinity;
+  for (const side of SIDES) {
+    const ahead = side === lead;
+    const lane = (side === "l" ? 1 : -1) * (ahead ? 0.13 : 0.21) * scale;
+    const stride = ahead ? clamp01(1 + dt / 0.32) : 0;
+    const step = smooth(stride);
+    const back = (1 - step) * (BAG_HALF * Math.SQRT2 + (ahead ? 0.13 : 0) * scale);
+    const height = step * BAG_TOP + 0.13 * scale * Math.sin(Math.PI * stride);
+    const ball = toLocal(root, scale, [
+      x - dx * back + dz * lane * (1 - step),
+      height,
+      z - dz * back - dx * lane * (1 - step),
+    ]);
+    const goal = { ball, yaw, pitch: 0 };
+    const ankle = side === "l" ? "footL" : "footR";
+    const rotation = side === "l" ? "footRotL" : "footRotR";
+    const keep = 1 - smooth(clamp01((dt - (ahead ? 0.07 : -0.105)) / (ahead ? 0.19 : 0.25)));
+    // Give the toe room to rotate clear of turf on recovery, and
+    // over the raised edge when handing back to the next stride.
+    const lift =
+      4 * (settle * (1 - settle) * 0.16 * scale + keep * (1 - keep) * (BAG_TOP + 0.02 * scale));
+    legs[ankle] = add(mix(pose[ankle], ankleOver(goal), keep), [0, lift / scale, 0]);
+    legs[rotation] = [turnBy(pose[rotation][0], yaw, keep), pose[rotation][1] * (1 - keep)];
+    const knee = side === "l" ? "kneeL" : "kneeR";
+    legs[knee] = mix(pose[knee], [Math.sin(yaw), 0, Math.cos(yaw)], keep);
+    const actual = add(ball, sub(legs[ankle], ankleOver(goal)));
+    const drop = hipDrop(pose, { ...goal, ball: actual }, { side, early: 0.14 });
+    // Transfer the load between legs without a cusp where the longer reach changes sides.
+    const overlap = Math.max(0, 0.14 - Math.abs(sink - drop));
+    sink = Math.max(sink, drop) + (overlap * overlap) / (4 * 0.14);
+  }
+  legs.pelvis = add(pose.pelvis, [0, -sink, 0]);
+  return blendPoses(pose, legs, settle * (1 - smooth(clamp01((dt - 0.25) / 0.07))));
+};
+
 const stepOntoBag = (track: ActorTrack, root: Root, pose: BodyPose, t: number): BodyPose => {
   const plant = track.standingPlant;
   const swing = 0.17;
@@ -1622,7 +1678,7 @@ const stepOntoBag = (track: ActorTrack, root: Root, pose: BodyPose, t: number): 
     const stride = bodyAt(track, touch);
     const side = solePoint(stride, "l")[2] > solePoint(stride, "r")[2] ? "l" : "r";
     const departure = track.segments.find((seg) => seg.t0 > touch && isLocomotion(seg.motion));
-    landing = { side, leaves: departure?.t0 ?? Infinity };
+    landing = { side, leaves: plant.through ? touch + swing : (departure?.t0 ?? Infinity) };
     landings.set(track, landing);
   }
   const { side, leaves } = landing;
@@ -1926,11 +1982,13 @@ export const sampleActor = (track: ActorTrack, t: number): ActorFrame => {
   pose = onTopOfBags(track, root, pose, t);
   if (track.spills) pose = followSpill(track, root, scale, pose, t);
   pose = forcedInto(track, pose, t);
+
   const down = track.knockedDown?.findLast((one) => t >= one.t);
   if (down) {
     const actor = { rootAt: (when: number) => sampleRoot(track, when), size: scale };
     pose = knockedDown(down, actor, { t, pose });
   }
+  if (track.standingPlant?.through) pose = roundingStep(track, root, pose, t);
   const onBall = graspAt(track, t);
   const holding = { hasBat: holdsBat(track, t), onBall, grip: gripAt(track, t) };
   return {

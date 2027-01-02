@@ -80,6 +80,20 @@ describe("putting a player's path on the engine clock", () => {
     vi.mocked(spotOn).mockImplementation((_way, t) => [t - 1, 0]);
   });
 
+  it("follows the standing turn up to the approach for a later slide", () => {
+    const a = actor("a", "runner_2");
+    vi.mocked(wayOf).mockReturnValue([...places, { t: 5, at: [18, 0] }]);
+    const track: Track = {
+      ...recorded,
+      slides: [{ runner: "a", bag: 4, kind: "feet", start: 200, way: 1, points: [] }],
+    };
+    const touch = { n: 3, pitchNo: 1, type: "touched", runner: "a", bag: 3, tick: 175 } as const;
+    collide(cast(a), { track, steps: [fall, touch, { ...touch, n: 4, bag: 4, tick: 230 }] }, 0);
+    expect(a.track.standingPlant).toEqual({ bag: 2, at: 3.5, through: true });
+    expect(a.track.path.find((k) => k.t === 3.5)?.at).toEqual([2.5, 0]);
+    expect(a.track.path.find((k) => k.t === 4)?.at).toEqual([0, 0]);
+  });
+
   it("records the incoming velocity and holds only the faller's facing through recovery", () => {
     const a = actor("a", "batter"),
       b = actor("b", "SS");

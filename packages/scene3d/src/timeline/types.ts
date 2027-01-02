@@ -159,8 +159,8 @@ export interface ActorTrack {
    * ball leaves from `at`, which is off a little where the engine doesn't know how tall somebody is.
    */
   forced?: { t: number; thrown: ForcedThrow; at?: Vec3; pace?: number; bow?: number };
-  /** Zero-based bag and time of the final standing step, in script seconds. */
-  standingPlant?: { bag: 1 | 2; at: number };
+  /** Zero-based bag and script time. A runner rounding it releases the foot mid-stride. */
+  standingPlant?: { bag: 1 | 2; at: number; through?: boolean };
   /** Observed positions after the glove loses a sliding catch. */
   spills?: { t: number; at: Vec3 }[][];
   /** Balls that hit the glove hard enough to be seen in the arm. */

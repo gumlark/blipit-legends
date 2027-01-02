@@ -1,5 +1,7 @@
 # `@blipit/scene3d`
 
+When a runner rounds a bag after getting up, the planted shoe releases into the next stride without waiting for a new run animation.
+
 The voluntary batting drill loads just the middle recording from the offline body trial. The lower hand holds a fixed 860 mm bat across player sizes. The practice actor uses the measured pivot and rotation through contact. Loading the data leaves every other actor on the ordinary pose path.
 
 The optional TV renderer trial reuses the park geometry, illumination, skeletons, equipment

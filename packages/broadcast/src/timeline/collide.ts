@@ -2,6 +2,7 @@ import type { Track } from "@blipit/engine";
 import type { GroundPoint } from "@blipit/scene3d/field/geometry";
 import { distance } from "@blipit/scene3d/field/geometry";
 import { smooth } from "@blipit/scene3d/motion/vec";
+import { turnBy } from "@blipit/scene3d/timeline/sampling";
 import type { PathKey } from "@blipit/scene3d/timeline/types";
 import type { RecordedStep } from "@feat/gameplay/context/playEvents";
 
@@ -167,6 +168,7 @@ const joinRecording = (
   t: number,
   stays: number,
   previous: number,
+  slide: number,
 ): PathKey[] => {
   const { path } = track;
   const gap = (now: number, at = spotAt(path, now)): GroundPoint => {
@@ -176,7 +178,7 @@ const joinRecording = (
   // Leave a catch or throw in place whenever the distance allows.
   const targets = track.reaches.filter(({ target }) => target).map((reach) => reach.t);
   const before = Math.max(contactAt, ...targets.filter((when) => when < t));
-  const after = Math.min(...targets.filter((when) => when > stays));
+  const after = Math.min(slide, ...targets.filter((when) => when > stays));
   const approach = transition(gap(t), t - before);
   const depart = transition(gap(stays), after - stays);
   // If even a straight approach needs more time, start earlier. If the whole
@@ -186,13 +188,18 @@ const joinRecording = (
   // the recording between the two contacts instead of stacking offsets.
   const bridge = start < previous;
   const from = Math.max(Math.min(path[0].t, t), start, previous);
-  const end = depart.seconds === after - stays ? after : stays + depart.seconds;
+  // Respect the first measured slide sample even when a long correction
+  // would otherwise keep pulling the runner off the slide.
+  const end = Math.min(slide, depart.seconds === after - stays ? after : stays + depart.seconds);
   return moved(
     path,
     [from, end],
     (now, at) => {
       if (now < t && !bridge) return approach.offset(t - now);
-      if (now > stays) return depart.offset(now - stays);
+      if (now > stays)
+        return depart.offset(
+          now === end ? depart.seconds : ((now - stays) * depart.seconds) / (end - stays),
+        );
       return gap(now, at);
     },
     [from, Math.max(t, from), stays, end],
@@ -224,17 +231,55 @@ export const collide = (
       const way = wayOf(track, id, contactAt);
       if (!actor || way.length === 0) continue;
       const previous = through.get(id) ?? -Infinity;
-      if (stays > previous) {
-        actor.track.path = joinRecording(actor, way, contactAt, t, stays, previous);
-        through.set(id, stays);
+      // The route drawn for a continuous run may already be past the next
+      // bag when a fallen runner gets up. Stay on the recorded path through
+      // the remaining standing touches. A slide owns its own approach.
+      let throughTouch = stays;
+      const slide = Math.min(
+        ...(track.slides ?? [])
+          .filter((s) => s.runner === id && s.start >= step.tick)
+          .map((s) => contactAt + s.start / TICKS),
+      );
+      if (id === step.who) {
+        for (const touch of steps) {
+          if (touch.type !== "touched" || touch.runner !== id) continue;
+          const at = contactAt + touch.tick / TICKS;
+          if (at >= slide || at <= throughTouch || at > way[way.length - 1].t) continue;
+          throughTouch = at;
+          if (
+            !actor.track.standingPlant &&
+            (touch.bag === 2 || touch.bag === 3) &&
+            steps.some((s) => s.type === "touched" && s.runner === id && s.tick > touch.tick)
+          ) {
+            actor.track.standingPlant = { bag: touch.bag === 2 ? 1 : 2, at, through: true };
+          }
+        }
+      }
+      if (throughTouch > previous) {
+        actor.track.path = joinRecording(
+          actor,
+          way,
+          contactAt,
+          t,
+          throughTouch,
+          previous,
+          slide > throughTouch ? slide : Infinity,
+        );
+        through.set(id, throughTouch);
       }
       if (id !== step.who) continue;
       const [before, blow] = [spotOn(way, t - 0.3), spotOn(way, t - 0.1)];
       const { yaw } = actor.where(t);
       // He doesn't turn while he is down.
-      actor.track.path = actor.track.path.map((key) =>
-        key.t > t && key.t < until ? { ...key, yaw } : key,
-      );
+      actor.track.path = actor.track.path.map((key) => {
+        if (key.t <= t) return key;
+        if (key.t < until) return { ...key, yaw };
+        // A runner starts almost still. Face the new leg over the first
+        // quarter second of the rise instead of snapping at the stand tick.
+        if (throughTouch > until && key.t < until + 0.25)
+          return { ...key, yaw: turnBy(yaw, key.yaw ?? yaw, smooth((key.t - until) / 0.25)) };
+        return key;
+      });
       const velocity = [(blow[0] - before[0]) / 0.2, (blow[1] - before[1]) / 0.2] as const;
       actor.track.knockedDown = [
         ...(actor.track.knockedDown ?? []),
