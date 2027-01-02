@@ -8,3 +8,4 @@ src/test/plays/*.json
 vendor/rapier/rapier.mjs
 src/storage/*.recorded.json
 src/test/plays/saved/*.json
+packages/scene3d/src/motion/swings/data.json

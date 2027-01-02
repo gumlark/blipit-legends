@@ -1,6 +1,8 @@
 # `@blipit/scene3d`
 
-The voluntary batting drill loads just the middle recording from the offline body trial. The lower hand holds a fixed 860 mm bat across player sizes. The practice actor uses the measured pivot and rotation through contact. Loading the data leaves every other actor on the ordinary pose path.
+The voluntary batting drill loads just the middle recording from the offline body trial. The lower hand holds a fixed 860 mm bat across player sizes. The practice actor uses the measured pivot and rotation through contact. The drill takes precedence over the optional five-swing picture table only on its own measured swings. Loading it leaves every other actor unchanged.
+
+At the start of a recorded swing, the batter has already lifted the lead foot. Take that foot from the hitter's own stride at the recording boundary and bring it to the measured landing once. Carry the hand set and hip height relative to the balanced stance into the gather. Both offsets fade out by the first measured interval, 80 ms before the scheduled cut. Neither changes the collision path. As the arms extend past contact, the practice batter carries the weight forward only as far as both legs allow. The hitter's own finish decides when the top hand lets go.
 
 The optional TV renderer trial reuses the park geometry, illumination, skeletons, equipment
 and ball motion. Its material factories are selected per cast so ordinary WebGL scenes keep
@@ -97,6 +99,8 @@ Who sets off from standing or from a catch pushes off the foot that stands (`pus
 `field_shuffle` is an infielder's low side steps. With `slide.upright` it is a walk backward out of standing, one foot always on the ground: at brisk speed the pitcher goes back to the rubber with it, with his eyes on the plate.
 
 `MotionParams.shape` goes from -1 (a chop, which finishes low) to 1 (an uppercut, which finishes high). `bat_swing` and `bat_recover` need the same value, so that the way back starts where the swing ended. The clips know five steps of it (`stepShape`), because half a chop would pull the arms across the chest.
+
+`motion/swings/real.ts` draws a full swing as one swung by forces, once `loadRealSwings` has run: five swings learned offline by `scripts/physics/swing-trial` and blended by where the pitch is. For comparison runs a baked corner such as `lowOutside` gets the product of its two axis weights. A missing corner keeps the five-swing blend. The batter plans a lean from both shoulders at impact and spreads it over the swing. Both hands follow the measured bat through contact. The rear hand can still release afterward. The preview changes only the picture. Both recordings share the grip, wrist and interpolation code in `motion/swings/recording.ts`. When a swing passes into another motion, its shoulder and spine influence fades with the pose. The foot rolls already include the recording weight and blend only once. See [the real swing](../../_bmad-output/planning-artifacts/one-physics-world/the-swing.md).
 
 `ballpark/evening.ts` has the times and colors. The park is photographed for three times of the evening while it loads, and `blendedLight.ts` mixes two of them. A change of light sets numbers and draws small textures, and must never add or remove a lamp or a shader define, which would stop the picture while shaders compile. To see it: `node scripts/broadcast/ballpark/preview/shoot.mjs --time sunset --played 0,4,8,13 high plate`.
 

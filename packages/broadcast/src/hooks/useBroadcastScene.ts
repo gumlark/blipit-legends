@@ -1,6 +1,7 @@
 import * as React from "react";
 
 import type { TimeOfDay } from "@blipit/league";
+import { loadRealSwings } from "@blipit/scene3d/motion";
 import type { TeamLook } from "@blipit/scene3d/renderer/types";
 import { useGamePlace } from "@feat/gameplay/context/gamePlace";
 import type { State } from "@feat/gameplay/context/index";
@@ -65,9 +66,14 @@ export type SceneStatus =
 
 /** The picture's code is on the page, so nothing needs to be fetched for it any more. */
 let arrived = false;
-const pictureCode = async () => {
+const pictureCode = async (pitchingOnly: boolean) => {
   if (!arrived) await fetchCode({ picture: true });
-  const code = await import("../renderer/stadium");
+  // Full swings swung by forces (story 18.68) come with the picture. Without them, as when their
+  // file can't be fetched, the recorded swing is drawn.
+  const [code] = await Promise.all([
+    import("../renderer/stadium"),
+    pitchingOnly ? undefined : loadRealSwings().catch(() => {}),
+  ]);
   arrived = true;
   return code;
 };
@@ -89,6 +95,8 @@ interface Options {
   playerLooks: SavedPlayerLooks;
   /** Another number starts a picture that failed again. The canvas must still be on the page. */
   attempt?: number;
+  /** Pitching practice never needs a swing, even with a batter in the box. */
+  pitchingOnly?: boolean;
 }
 
 /**
@@ -102,7 +110,7 @@ const STALLED_MS = 5 * 60_000;
 /** Loads the ballpark and players, and rebuilds them when quality or time of day changes. */
 export const useBroadcastScene = (options: Options): SceneStatus => {
   const { canvas, settings, timeOfDay, looks, identity, reducedMotion, laundry } = options;
-  const { attempt = 0 } = options;
+  const { attempt = 0, pitchingOnly = false } = options;
   const { attendance, seasonGameId, leadsTo } = useGamePlace();
   const state = React.useRef(options.state);
   state.current = options.state;
@@ -212,7 +220,8 @@ export const useBroadcastScene = (options: Options): SceneStatus => {
       });
     };
     const open = async () => {
-      const { BroadcastScene, createBallpark, loadCharacterLibrary } = await pictureCode();
+      const { BroadcastScene, createBallpark, loadCharacterLibrary } =
+        await pictureCode(pitchingOnly);
       abort.signal.throwIfAborted();
       if (failed) throw new NeverCame("downloading");
       const game = state.current();
@@ -309,7 +318,19 @@ export const useBroadcastScene = (options: Options): SceneStatus => {
       letGo.current();
       restore();
     };
-  }, [canvas, pictured, gpu, quality, timeOfDay, looksKey, identity, attendance, laundry, attempt]);
+  }, [
+    canvas,
+    pictured,
+    gpu,
+    quality,
+    timeOfDay,
+    looksKey,
+    identity,
+    attendance,
+    laundry,
+    attempt,
+    pitchingOnly,
+  ]);
 
   // A lost picture may wait in the background for long. By now nobody uses its scene any more.
   React.useEffect(() => {

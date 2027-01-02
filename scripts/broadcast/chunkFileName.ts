@@ -55,6 +55,9 @@ export const chunkFileName = (
     return "assets/broadcast/[name]-[hash].js";
   if (facadeModuleId && normalize(facadeModuleId).includes("/engineAdapter/index."))
     return "assets/engineAdapter-[hash].js";
+  // The swings by forces are only for 3D, so they are kept with it rather than for everyone.
+  if (has(/\/packages\/scene3d\/src\/motion\/swings\/data\.json$/))
+    return "assets/broadcast/swings-[hash].js";
   if (has(/\/node_modules\/posthog-js\//)) return "assets/recording/[name]-[hash].js";
   return "assets/[name]-[hash].js";
 };

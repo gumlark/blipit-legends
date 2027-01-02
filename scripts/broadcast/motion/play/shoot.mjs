@@ -9,11 +9,14 @@
  * metres, lens height, target height and field of view; without it the broadcast's cameras film.
  * `--eye x,y,z,x,y,z,fov` films from one spot toward another instead, as somebody in the stands sees it.
  * `--time sunset --inning 5` films the play as if it happened in the top of that inning.
+ * `--real-swings` draws full swings as the draft swung by forces (story 18.68).
  * `--sound file.webm` also records the stadium at normal speed; `--fps 0` records only that.
  * Runs on software rendering when no GPU is present, so it is slow and says nothing about speed.
  */
+import { Buffer } from "node:buffer";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
+import { stdout } from "node:process";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 
@@ -35,6 +38,7 @@ const { values } = parseArgs({
     time: text("day"),
     inning: { type: "string" },
     sound: { type: "string" },
+    "real-swings": { type: "boolean", default: false },
   },
 });
 const plays = JSON.parse(readFileSync(values.scripts, "utf8"));
@@ -67,6 +71,7 @@ try {
     [script, values.quality, values.time, width, height],
   );
   await page.evaluate((all) => void (window.script = all), script);
+  if (values["real-swings"]) await page.evaluate(() => window.plays.realSwings());
   const [from, to, fps] = [values.from, values.to, values.fps].map(Number);
   if (values.sound) {
     const sound = await page.evaluate(
@@ -86,7 +91,7 @@ try {
     const file = path.join(values.out, `${String(i).padStart(4, "0")}.jpg`);
     writeFileSync(file, Buffer.from(image.split(",")[1], "base64"));
   }
-  console.log(`${count} frames in ${values.out}`);
+  stdout.write(`${count} frames in ${values.out}\n`);
 } finally {
   await shut();
 }

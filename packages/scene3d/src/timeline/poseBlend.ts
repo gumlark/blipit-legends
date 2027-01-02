@@ -2,6 +2,7 @@ import type { Vec3 } from "../field/geometry";
 import { blendArms, mixFingers, mixLoose } from "../motion";
 import { FOREARM, UPPER_ARM } from "../motion/arms";
 import { shoulderOf } from "../motion/frame";
+import { mixSwing } from "../motion/pose";
 import { REST_SKELETON, SIDES } from "../motion/skeleton";
 import { solveJoint, solveTorso } from "../motion/solver";
 import type { BodyPose } from "../motion/types";
@@ -50,7 +51,7 @@ const DIRECTIONS = [
 export const blendPoses = (a: BodyPose, b: BodyPose, k: number): BodyPose => {
   if (k <= 0) return a;
   if (k >= 1) return b;
-  const out = { ...b };
+  const out = { ...b, ...mixSwing(a, b, k) };
   for (const key of ["pelvis", "footL", "footR"] as const) out[key] = mixTuple(a[key], b[key], k);
   for (const key of ANGLES) out[key] = mixAngles(a[key], b[key], k);
   for (const key of ["kneeL", "kneeR"] as const) out[key] = mixDirection(a[key], b[key], k);

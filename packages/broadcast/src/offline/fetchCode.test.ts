@@ -13,6 +13,7 @@ import { fetchCode } from "./fetchCode";
 const at = (path: string) => new URL(`/${path}`, location.href).href;
 const CODE = "assets/broadcast/index-A.js";
 const PICTURE = "assets/broadcast/stadium-A.js";
+const SWINGS = "assets/broadcast/swings-A.js";
 const LIST = at("broadcast/offline.json");
 const list = JSON.stringify({
   files: [CODE, "broadcast/ballpark/crowd.bin"].map((path) => ({ path, bytes: 1, hash: "a" })),
@@ -54,8 +55,8 @@ describe("getting the 3D code before importing it", () => {
     expect(fetched).toEqual([LIST, at(CODE)]);
   });
 
-  it("skips WebGPU for ordinary TV and skips the stadium too for radio", async () => {
-    const files = [CODE, PICTURE, "assets/broadcast/previewTV-abc.js"].map((path) => ({
+  it("skips optional swings and WebGPU for TV and skips the stadium too for radio", async () => {
+    const files = [CODE, PICTURE, SWINGS, "assets/broadcast/previewTV-abc.js"].map((path) => ({
       path,
       bytes: 1,
       hash: "a",
@@ -71,6 +72,15 @@ describe("getting the 3D code before importing it", () => {
     expect(fetched).toEqual([LIST, at(CODE), at(PICTURE)]);
   });
 
+  it("still requires the stadium even if the optional swing table is available", async () => {
+    const files = [CODE, PICTURE, SWINGS].map((path) => ({ path, bytes: 1, hash: "a" }));
+    site.set(LIST, new Response(JSON.stringify({ files })));
+    site.set(at(SWINGS), new Response("swings"));
+    site.set(at(PICTURE), new Response("", { status: 404 }));
+    await expect(fetchCode({ picture: true })).rejects.toThrow(PICTURE);
+    expect(fetched).toEqual([LIST, at(CODE), at(PICTURE)]);
+  });
+
   it.each(["assets/ticker.worker-A.js", "assets/broadcast/characters-A.js"])(
     "does not start the picture import with only %s cached, then retries online",
     async (path) => {
@@ -79,7 +89,7 @@ describe("getting the 3D code before importing it", () => {
       await expect(fetchCode({ picture: true })).rejects.toThrow(TypeError);
       expect(fetched).toEqual([LIST]);
 
-      const files = [CODE, PICTURE, "assets/broadcast/previewTV-abc.js"].map((file) => ({
+      const files = [CODE, PICTURE, SWINGS, "assets/broadcast/previewTV-abc.js"].map((file) => ({
         path: file,
         bytes: 1,
         hash: "a",
@@ -91,8 +101,8 @@ describe("getting the 3D code before importing it", () => {
     },
   );
 
-  it("requires the full saved picture list, but radio can use its own subset", async () => {
-    const files = [CODE, PICTURE, "assets/broadcast/previewTV-abc.js"].map((path) => ({
+  it("requires the stadium for offline TV but leaves swings and WebGPU optional", async () => {
+    const files = [CODE, PICTURE, SWINGS, "assets/broadcast/previewTV-abc.js"].map((path) => ({
       path,
       bytes: 1,
       hash: "a",
