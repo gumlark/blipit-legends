@@ -168,6 +168,7 @@ const joinRecording = (
   t: number,
   stays: number,
   previous: number,
+  slide: number,
 ): PathKey[] => {
   const { path } = track;
   const gap = (now: number, at = spotAt(path, now)): GroundPoint => {
@@ -177,7 +178,7 @@ const joinRecording = (
   // Leave a catch or throw in place whenever the distance allows.
   const targets = track.reaches.filter(({ target }) => target).map((reach) => reach.t);
   const before = Math.max(contactAt, ...targets.filter((when) => when < t));
-  const after = Math.min(...targets.filter((when) => when > stays));
+  const after = Math.min(slide, ...targets.filter((when) => when > stays));
   const approach = transition(gap(t), t - before);
   const depart = transition(gap(stays), after - stays);
   // If even a straight approach needs more time, start earlier. If the whole
@@ -187,13 +188,18 @@ const joinRecording = (
   // the recording between the two contacts instead of stacking offsets.
   const bridge = start < previous;
   const from = Math.max(Math.min(path[0].t, t), start, previous);
-  const end = depart.seconds === after - stays ? after : stays + depart.seconds;
+  // Respect the first measured slide sample even when a long correction
+  // would otherwise keep pulling the runner off the slide.
+  const end = Math.min(slide, depart.seconds === after - stays ? after : stays + depart.seconds);
   return moved(
     path,
     [from, end],
     (now, at) => {
       if (now < t && !bridge) return approach.offset(t - now);
-      if (now > stays) return depart.offset(now - stays);
+      if (now > stays)
+        return depart.offset(
+          now === end ? depart.seconds : ((now - stays) * depart.seconds) / (end - stays),
+        );
       return gap(now, at);
     },
     [from, Math.max(t, from), stays, end],
@@ -229,11 +235,16 @@ export const collide = (
       // bag when a fallen runner gets up. Stay on the recorded path through
       // the remaining standing touches. A slide owns its own approach.
       let throughTouch = stays;
-      if (id === step.who && !track.slides?.some((s) => s.runner === id && s.start >= step.tick)) {
+      const slide = Math.min(
+        ...(track.slides ?? [])
+          .filter((s) => s.runner === id && s.start >= step.tick)
+          .map((s) => contactAt + s.start / TICKS),
+      );
+      if (id === step.who) {
         for (const touch of steps) {
           if (touch.type !== "touched" || touch.runner !== id) continue;
           const at = contactAt + touch.tick / TICKS;
-          if (at <= throughTouch || at > way[way.length - 1].t) continue;
+          if (at >= slide || at <= throughTouch || at > way[way.length - 1].t) continue;
           throughTouch = at;
           if (
             !actor.track.standingPlant &&
@@ -245,7 +256,15 @@ export const collide = (
         }
       }
       if (throughTouch > previous) {
-        actor.track.path = joinRecording(actor, way, contactAt, t, throughTouch, previous);
+        actor.track.path = joinRecording(
+          actor,
+          way,
+          contactAt,
+          t,
+          throughTouch,
+          previous,
+          slide > throughTouch ? slide : Infinity,
+        );
         through.set(id, throughTouch);
       }
       if (id !== step.who) continue;
