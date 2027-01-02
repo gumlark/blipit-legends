@@ -91,7 +91,11 @@ export const fillWaits = (
   const { hand, on = Infinity } = track.headgear ?? {};
   const carried = hand ? on + PUTS_ON : 0;
   const segments = track.segments
-    .flatMap((segment) => split(segment, batUntil))
+    // A returning batter can release the bat during a continuous run.
+    // Splitting it here makes the two halves plan each other's footfalls.
+    .flatMap((segment) =>
+      track.role === "batter" && segment.motion === "run" ? [segment] : split(segment, batUntil),
+    )
     .map((segment): ActorSegment => {
       if (segment.t0 >= batUntil) return segment;
       if (segment.motion === "stand") return { ...segment, motion: "bat_rest", offset: 0 };

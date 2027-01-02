@@ -28,6 +28,7 @@ import type { LiveBall } from "./inPlay";
 import {
   bagOf,
   CLOSE,
+  dropBat,
   leaveBox,
   MOVES_IN,
   OUT_OF_BOX,
@@ -367,9 +368,7 @@ export const runAsRecorded = (
     // Split the path where the runner actually reversed. Following the whole
     // route as one run puts a hairpin at full speed and a stop mid-return.
     const base = bagSpot(bag);
-    // A first-leg retreat bypasses startOf. The batter still leaves the box
-    // once, even when the final slide takes him back to an earlier bag.
-    const from = restart?.start ?? (move.from === "batter" ? leaveBox(live) : contactAt + 0.2);
+    const from = restart?.start ?? contactAt + 0.2;
     const turn = way.findLast(
       ({ at, t }, i) =>
         i > 0 &&
@@ -434,6 +433,14 @@ export const runAsRecorded = (
       finish: "slide",
       recordedSlide: { track, zero: contactAt },
     });
+    // The recorded route includes leaving the box. Schedule the release
+    // after fitting the slide so the bat change cannot move the original path.
+    if (!restart && move.from === "batter") {
+      const hitter = draft.get("batter").track;
+      const slide = hitter.segments.findLast((s) => s.motion === "slide_head");
+      if (track.kind === "head" && slide) slide.keepReturnArm = true;
+      dropBat(live);
+    }
     return track.retouch === undefined ? arrive : clock(track.retouch);
   };
 

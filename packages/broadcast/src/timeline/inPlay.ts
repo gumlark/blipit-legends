@@ -99,13 +99,22 @@ export const CLOSE = 1.1;
 /** Speed at the end of the first strides from the plate, m/s. */
 export const OUT_OF_BOX = 6.5;
 
-/** Drops the bat and gets out of the box. */
-export const leaveBox = ({ draft, event, contactAt }: LiveBall): number => {
-  const batter = draft.get("batter");
-  const t = contactAt + 0.35;
-  const end = batter.play(event.contact === "bunt" ? "bat_bunt_run" : "bat_drop_run", t, "run");
-  batter.track.equipment.batUntil = t + 0.3;
+const departureAt = (live: LiveBall) => live.contactAt + 0.35;
+
+/** Release the bat independently of how the first strides are drawn. */
+export const dropBat = (live: LiveBall): void => {
+  const { draft } = live;
+  const t = departureAt(live);
+  draft.get("batter").track.equipment.batUntil = t + 0.3;
   draft.sound(t + 0.75, "bat_drop", [0.8, 0, 0.3], 0.35);
+};
+
+/** Drops the bat and gets out of the box. */
+export const leaveBox = (live: LiveBall): number => {
+  const t = departureAt(live);
+  const motion = live.event.contact === "bunt" ? "bat_bunt_run" : "bat_drop_run";
+  const end = live.draft.get("batter").play(motion, t, "run");
+  dropBat(live);
   return end;
 };
 

@@ -268,6 +268,7 @@ it("keeps the first slide when tagged diving back to the same bag", () => {
 
   const slides = track.segments.filter((s) => s.motion.startsWith("slide_"));
   expect(slides.map((s) => s.motion)).toEqual(["slide_feet", "slide_head"]);
+  expect(slides.some((s) => s.keepReturnArm)).toBe(false);
   expect(draft.call?.beaten).toBeCloseTo(tag, 6);
   expect(draft.cues.some((cue) => cue.kind === "sound" && cue.sound === "bat_drop")).toBe(false);
   expect(sampleActor(track, tag).hasBat).toBe(false);
