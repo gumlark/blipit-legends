@@ -1634,10 +1634,10 @@ const roundingStep = (track: ActorTrack, root: Root, pose: BodyPose, t: number):
   let sink = -Infinity;
   for (const side of SIDES) {
     const ahead = side === lead;
-    const lane = (side === "l" ? 1 : -1) * 0.13 * scale;
+    const lane = (side === "l" ? 1 : -1) * (ahead ? 0.13 : 0.21) * scale;
     const stride = ahead ? clamp01(1 + dt / 0.32) : 0;
     const step = smooth(stride);
-    const back = (1 - step) * (BAG_HALF * Math.SQRT2 + 0.13 * scale);
+    const back = (1 - step) * (BAG_HALF * Math.SQRT2 + (ahead ? 0.13 : 0) * scale);
     const height = step * BAG_TOP + 0.13 * scale * Math.sin(Math.PI * stride);
     const ball = toLocal(root, scale, [
       x - dx * back + dz * lane * (1 - step),

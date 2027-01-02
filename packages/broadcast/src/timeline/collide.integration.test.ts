@@ -149,6 +149,8 @@ describe("a runner and a fielder who run into each other", () => {
         }
       }
       const joints = jointsOf(pose);
+
+      if (frame >= 670) expect(pose.pelvis[1] * scale).toBeGreaterThan(0.8);
       for (const key of knees) {
         const p = toWorld(root, scale, joints[key]);
         const was = prev.get(key) ?? p;
