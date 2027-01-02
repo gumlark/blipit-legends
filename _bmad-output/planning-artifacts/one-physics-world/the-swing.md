@@ -55,6 +55,92 @@ The spring first acted in step 53. The core pair began in step 63, the only step
 
 Both 200-step paths matched the independent Rapier body states exactly and ended with the positions and velocities from `jostle`. Restoring after step 63 (100 in the offset case) matched every subsequent body and contact frame, both uninterrupted and in chunks of 3, 7, 1 and the remaining steps. This checks in-memory restoration only. No new package pin, game run or save format was needed for this control.
 
+#### Balance before recovery
+
+**Both players fell even when they missed each other.** The isolated test on Legends `4e68fe316` and [Core #40 at `c9b2f2a32`](https://github.com/gumlark/blipit-core/commit/c9b2f2a324df38becf4caa9d932f011a563835bd) took the same approach through tick 320. A single clock advanced 22 dynamic links, the dirt and third base in 3,300 steps of 1 ms. The game and its saves are unchanged. Keep three observations separate.
+
+- The old replay records the falls and the later touch at tick 300. [The replay correction](https://github.com/user-attachments/assets/a7c2a722-8dbe-44f3-925f-cbce81f41f9a) combines [#1037](https://github.com/gumlark/blipit-legends/pull/1037) at `d0f694ce7` with [#1035](https://github.com/gumlark/blipit-legends/pull/1035) at `4eac5ae09`. The close view at 18.43 s shows the shoe at third. The old sideways reversal and upper-body overlap are still visible.
+- The physical reconstruction estimates the starting links from poses at ticks 154 and 155. At the recorded spacing the first opposing impulse arrives on step 33. The controllers detect it on 34. The runner's shoe proxy hits the edge of third during the tumble on step 108. That contact cannot establish a legal touch in the old recording. With the runner displaced one metre along z, neither player touches the other, braces or gets up. Both still fall.
+- Contact reports need a geometric check. A reported 56.5 mm pelvis overlap had inconsistent witness points. On the original controlled pair, the revised collector flags 12 unreliable readings against the dirt. Body states and loaded contacts match the earlier run. Keep the impulse even if the step ends with no verified overlap.
+
+**Moving start.** Both sides of each joint agreed on position within 1.8 µm, but the runner's right shoulder had a relative point speed of 1.281 m/s. Keep the angular rates allowed by each joint, propagate the shared point velocity down the limbs and correct whole-body velocity and spin to preserve momentum. Rotation about each individual limb's long axis is unknown. Its initial estimate was zero. The maximum remaining mismatch was 0.0000092 m/s, with changes below 0.000005 N·s in linear momentum and 0.000002 N·m·s in angular momentum about each player's center.
+
+The third baseman (H4) started with his shoes 18 and 48 mm above the ground. The runner (A8) started with his left shoe sliding at 1.69 m/s and descending at 0.025 m/s. No foot was pinned. The first normal impulse on that shoe dropped from 0.731 to 0.087 N·s. After subtracting gravity, the sum of the magnitudes of individual link momentum changes went from 0.994 to 0.411 N·s for H4 and 13.429 to 2.129 N·s for A8. This includes motor and surface effects. With the correction the first brace efforts occurred at steps 92 and 150 for A8 and H4. At both spacings a restart reproduced all 3,300 steps and each later 60-step check exactly, including the controller state.
+
+**Standing from rest.** To isolate balance, put the players eight metres apart on dirt, clear of the bag. Start the neutral pose with zero linear and angular velocity. Give each foot its own ankle joint and take its mass from the lower leg. Keep the 84 kg total. Move the joints only with bounded internal motors. For each lean, rotate above the ankles at initialization and keep the shoes and the controller reference fixed.
+
+The original capsule ended beneath the ankle, leaving H4's center of mass 11.5 mm behind the back of the support area and A8's 12.4 mm behind. The offline swing model places heel pads 45 mm back. The lowest heel vertices on the posed shoes reach 32.65 and 35.21 mm back. Sample the lowest vertex in each inner and outer heel and forefoot region on both feet. Put a 20 mm radius pad tangent to each of the 16 points. The greatest initial discrepancy was 0.0021 mm. Switch only collision masks between those pads and the original capsules to keep mass, center and inertia identical. The two neutral starting margins become +22.0 and +23.7 mm. This verifies the initial pose only.
+
+**Why the players tipped.** Even after combining posture and pressure before limiting the ankle command, the spring pulling the ankle toward neutral canceled the pressure correction. Track the command at the start of each step and the observed impulses at its end. For each foot, form the convex hull of points carrying positive upward normal impulse. Weight the two regions by their observed shares of the load. The achieved center of pressure is the impulse-weighted mean. Compare it with the projection of the command onto that region.
+
+- At 100 ms H4's right ankle requested −19.34 N·m around the lateral axis. Posture added +19.42 N·m, leaving +0.09 N·m before and after the force limit. Ground normals about the ankle gave −1.65 N·m in the same frame. That last quantity excludes friction, joint reactions and inertia. The pressure center led the body center by 13.1 mm while the body was moving backward at 16.4 mm/s.
+- At 500 ms, limiting pressure first and then adding posture gave A8 a requested forward coordinate of −178.69 mm, a feasible value of −5.58 mm and an actual value of +18.67 mm. Combining both commands before limiting them gave +10.39, +10.39 and +10.40 mm. Coordinates are relative to the initial stance origin. Both feet still carried weight when the players began to lose balance. At 1 s H4 moved at −18.3 mm/s laterally and −16.4 mm/s forward. At 1.75 s A8 moved at +29.2 and −0.6 mm/s. The projected point, center of mass plus horizontal velocity times the square root of height divided by gravity, stayed outside even the full support region for at least 50 ms starting at 1.032 s for H4 and 1.899 s for A8. This is a balance diagnostic. It cannot prove a step would have prevented the fall.
+- Fading both ankle springs under load caused sideways roll. Fade only the pitch spring with measured foot load, keep roll stiffness and damping, compensate for the pressure shift already supplied by the two feet, then use internal hip and knee moments to redistribute weight. Keep the same geometry, strength and speed limits. Compare solver iterations separately.
+
+| Neutral stand for 3.3 s                                                              |           H4 |           A8 |
+| ------------------------------------------------------------------------------------ | -----------: | -----------: |
+| Combined command alone, 12 iterations, final body center margin over loaded contacts |      −5.2 mm |      +8.1 mm |
+| Revised leg control, 4 iterations, horizontal drift                                  |       297 mm |        69 mm |
+| Same control, 12 iterations, horizontal drift                                        |       6.3 mm |       6.9 mm |
+| Same 12 iterations, final horizontal speed                                           |     3.2 mm/s |     5.1 mm/s |
+| Final projected margin at the measured left and right shares                         |     +19.5 mm |     +22.0 mm |
+| Final requested and measured share on the left                                       | 38.8%, 41.6% | 37.6%, 41.8% |
+
+Both players remained upright in the revised 12-iteration check. The iteration count comes from [the existing fall solver](../../../packages/scene3d/src/physics/bodyFall.ts). At each step the test used a 1 ms clock and one internal solver pass per iteration. Peak horizontal pad drift was 6.0 and 3.9 mm. Peak pad penetration reached 7.53 mm. Restoring the midpoint reproduced all 1,650 remaining frames and controller states. A separate pressure audit reproduced the full trace digest `b8b7533cf994`. Only internal motors drive the body. No external lift, recorded root path or trained controller assists it.
+
+**Ten seconds from rest.** The first 3,300 steps matched the earlier digest. Restarting at five seconds reproduced the remaining 5,000 steps exactly. After the first 25 milliseconds both players loaded both feet continuously. Their centers of mass moved 8.6 and 7.3 mm horizontally between the first and last sample. Individual pads moved up to 15.6 and 10.5 mm from their starting positions.
+
+| Final second, all 1,000 samples                    |         H4 |         A8 |
+| -------------------------------------------------- | ---------: | ---------: |
+| Upward impulse from both feet                      | 824.03 N·s | 824.06 N·s |
+| Minimum projected margin at measured shares        |   +15.1 mm |   +16.8 mm |
+| Peak horizontal speed                              |   4.3 mm/s |   5.1 mm/s |
+| Deepest pad below the dirt                         |    6.67 mm |    6.93 mm |
+| Minimum angle reserve to a model stop              |  0.119 rad |  0.118 rad |
+| Minimum motor demand reserve at the observed speed |   18.1 N·m |   19.4 N·m |
+
+Compute the signed gap from the sphere center minus its radius and the dirt height. All 16,000 distances agreed with the direct collider query within 0.37 µm. The penetration is real in this model. The heels carried about 88% of the load. A8’s left outer forefoot carried impulse on 532 steps but ended below the surface on 409. Keep the impact history separate from the final overlap.
+
+The margins are relative to the model’s angle and motor limits. Hip and knee moments still use neutral lever origins. The solver receives symmetric force caps chosen from the pre-step direction. These checks cannot establish achieved directional torque or anatomical range throughout a step.
+
+The instrumented ten-second run took 13.57 s locally, including 4.87 s for the controllers, 5.31 s for physics and contact collection, and 3.38 s for observation and hashing. The separate five-second restart took 6.47 s. This includes two actors in an offline diagnostic. Phone and skipped-game costs remain unknown.
+
+**Leaning from the same footprint.** Rotate the body above the ankle axis before the first step. All 16 initial pad positions matched exactly. Positive margin here means the initial center projects inside the outline of all pad centers, including unloaded pads. All three 3.3 s checks reproduced the 1,650 steps after restart.
+
+| Initial lean  | H4 margin | A8 margin | Result with the feet in place                    |
+| ------------- | --------: | --------: | ------------------------------------------------ |
+| Forward 4°    |  +70.0 mm |  +75.5 mm | Both settled over their feet                     |
+| Backward 0.5° |  +14.3 mm |  +15.5 mm | Both settled over their feet                     |
+| Backward 4°   |  −39.4 mm |  −42.4 mm | Chest first loaded the dirt at 1.359 and 1.407 s |
+
+**A single backward step.** Keep the leg limits, solver and geometry fixed. Choose the foot from the observed loads once the projected balance point remains behind the heels. The half-degree control triggered no step. Its sampled motion, load history summaries and joint limits matched the original test.
+
+At −4° both players selected the left foot at 35 ms. The right foot took their weight. The left foot spent 313 ms clear of the dirt. The controller reached its rearward target within 8 mm but could not stop the sideways motion.
+
+| First attempt                                               |                   H4 |                      A8 |
+| ----------------------------------------------------------- | -------------------: | ----------------------: |
+| Peak clearance of lowest pad                                |              66.5 mm |                 72.2 mm |
+| First upward impulse on the returning foot                  |               426 ms |                  429 ms |
+| Shoe pitch at that impulse, toe down                        |                 2.8° |                    3.0° |
+| Rearward displacement at start of braking                   |               217 mm |                  230 mm |
+| Lateral speed at start of braking                           |            0.423 m/s |               0.425 m/s |
+| Projected margin across all loaded pads at start of braking |               −34 mm |                  −75 mm |
+| Left load requested and achieved at 500 ms                  |         98.7%, 69.7% |            95.4%, 59.7% |
+| First other support on the dirt                             | Left shin at 1.598 s | Left forearm at 1.766 s |
+
+By 650 ms the right foot had unloaded. Through the braking phase the left foot accumulated about 13 and 14 mm of slip and penetrated the dirt up to 16.7 and 17.1 mm. Slip integrates the tangential speed of the loaded material points, weighted by their normal impulse. At transfer, clearance, swing, first load and braking, each checkpoint reproduced the next 100 steps. Restoring from the midpoint reproduced all 1,650 remaining steps. This verifies repeatability of the failed step.
+
+**Changing only the lateral target.** At clearance, project the moving center sideways over the supporting foot for 0.30 s. Limit the new target to a reachable two-leg stance. Keep the same rearward target, motors and solver. At the start of braking the left feet were 151 and 143 mm farther out than at rest. The projected balance point was 3 and 10 mm inside the full loaded area but still 13 and 24 mm outside what the measured load split allowed.
+
+| Time   | H4 left load, requested → measured | A8 left load, requested → measured |
+| ------ | ---------------------------------: | ---------------------------------: |
+| 500 ms |                         100% → 49% |                         100% → 46% |
+| 750 ms |                        43% → 99.7% |                        43% → 99.9% |
+
+The sideways motion reversed by one second. The players were still moving backward at 0.267 and 0.208 m/s. Right foot slip accumulated to 186 and 179 mm through braking. The chests loaded the ground at 1.938 and 2.065 s. The same checkpoint checks passed. Both attempts ended in a fall.
+
+Next, check how the legs transfer weight under braking and why the original support foot slips. Require a controlled landing and sustained balance before testing alternating strides at approach speed. Repeat the approach without contact before attributing a fall to the collision. The test does not establish that a step is the only possible response. It does not establish a working get-up, new gameplay or a legal call.
+
 ### Parallel work before gameplay adoption
 
 Work from the same engine 34 revision. Each part must be testable from a saved play. Keep scoring and decisions independent of presentation, including when no scene exists.
